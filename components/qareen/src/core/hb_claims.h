@@ -307,11 +307,11 @@ static inline const char *hb_claim_axes(const hb_claim_t *c, char *buf, size_t n
     if (!buf || !n) return "";
     if (!c) { snprintf(buf, n, "no capability claim"); return buf; }
     if (c->evidence == HB_EVID_ON_HARDWARE && c->test_id && c->hardware)
-        snprintf(buf, n, "evidence: %s (%s on %s)  confirmation: %s  decision: %s",
+        snprintf(buf, n, "observed: %s (%s on %s)  confirmation: %s  decision: %s",
                  hb_evidence_name(c->evidence), c->test_id, c->hardware,
                  hb_confirm_name(c->confirm), hb_decision_name(c->decision));
     else
-        snprintf(buf, n, "evidence: %s  confirmation: %s  decision: %s",
+        snprintf(buf, n, "observed: %s  confirmation: %s  decision: %s",
                  hb_evidence_name(c->evidence), hb_confirm_name(c->confirm),
                  hb_decision_name(c->decision));
     return buf;
