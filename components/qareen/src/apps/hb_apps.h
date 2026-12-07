@@ -8,6 +8,7 @@ void hb_apps_register_all(void);
 
 lv_obj_t *hb_app_panel(lv_obj_t *parent, const char *title, int h);
 int hb_app_region_h(void);
+void hb_app_body_fit(lv_obj_t *body);
 lv_obj_t *hb_app_body_h(lv_obj_t *panel, int h);
 lv_obj_t *hb_app_row(lv_obj_t *parent, const char *left, const char *right, uint32_t color);
 lv_obj_t *hb_app_note(lv_obj_t *parent, const char *text, uint32_t color);

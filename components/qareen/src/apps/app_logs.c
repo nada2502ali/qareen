@@ -53,6 +53,7 @@ static lv_obj_t *view(lv_obj_t *parent)
     hb_button(bar, "PERSIST", HB_C_BLUE, toggle_cb, NULL);
     hb_button(bar, "CLEAR", HB_C_TXT2, clear_cb, NULL);
     refresh();
+    hb_app_body_fit(body);
     return body;
 }
 

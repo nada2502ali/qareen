@@ -57,6 +57,7 @@ static lv_obj_t *view(lv_obj_t *parent)
     lv_obj_set_flex_flow(bar, LV_FLEX_FLOW_ROW);
     hb_button(bar, "REFRESH", HB_C_BLUE, refresh_cb, NULL);
     refresh();
+    hb_app_body_fit(body);
     return body;
 }
 

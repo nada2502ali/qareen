@@ -25,6 +25,13 @@ lv_obj_t *hb_app_panel(lv_obj_t *parent, const char *title, int h)
 
 int hb_app_region_h(void) { return hb_ui_app_region(); }
 
+/* The width a row inside the last body really gets. A row is a percentage of its
+ * body and the body a percentage of its panel, so the number is only knowable once
+ * the panel has been laid out; before that the row measured itself against the
+ * display and thought it had 30 px more than it does, which is the difference
+ * between "State MONITORING" fitting on one line and not. */
+static lv_coord_t s_body_w;
+
 lv_obj_t *hb_app_body_h(lv_obj_t *panel, int h)
 {
     /* A body sized from the region rather than from a number guessed on one board.
@@ -47,7 +54,35 @@ lv_obj_t *hb_app_body_h(lv_obj_t *panel, int h)
     const int32_t title = hb_fonts()->f_xs->line_height + 2;
     lv_obj_set_height(panel, (lv_coord_t)(pad_t + title + h + pad_b));
     lv_obj_align(b, LV_ALIGN_TOP_LEFT, 0, (lv_coord_t)title);
+    lv_obj_update_layout(panel);
+    const lv_coord_t w = lv_obj_get_content_width(b);
+    if (w > 0) s_body_w = w;
     return b;
+}
+
+void hb_app_body_fit(lv_obj_t *body)
+{
+    /* A scrolling body ends wherever its height ended, which is usually halfway
+     * through a row: the row below the last whole one is drawn as its top half,
+     * sliced through the glyphs, and reads as a defect rather than as "more
+     * below". Measured from the rows that are actually in it, the body is cut
+     * back to the last row boundary that fits, and the panel follows it. */
+    lv_obj_update_layout(body);
+    const int32_t limit = lv_obj_get_height(body);
+    const int32_t gap = (int32_t)lv_obj_get_style_pad_row(body, 0);
+    int32_t sum = 0;
+    uint32_t n = lv_obj_get_child_count(body);
+    for (uint32_t i = 0; i < n; i++) {
+        lv_obj_t *c = lv_obj_get_child(body, i);
+        if (lv_obj_has_flag(c, LV_OBJ_FLAG_HIDDEN)) continue;
+        const int32_t h = (int32_t)lv_obj_get_height(c) + gap;
+        if (sum + h > limit) break;
+        sum += h;
+    }
+    if (sum <= 0 || sum == limit) return;
+    // The body ends on its last whole row; the panel keeps the region's height, so
+    // the list reads as a box with room in it rather than as a box that shrank.
+    lv_obj_set_height(body, (lv_coord_t)sum);
 }
 
 lv_obj_t *hb_app_row(lv_obj_t *parent, const char *left, const char *right, uint32_t color)
@@ -59,9 +94,24 @@ lv_obj_t *hb_app_row(lv_obj_t *parent, const char *left, const char *right, uint
      * the same page needs. It used to be a flat 26. */
     lv_coord_t rh = (lv_coord_t)(hb_fonts()->f_sm->line_height + 6);
     if (rh > 26) rh = 26;
+    /* Two strings in one line only work when both fit in it. On a 170 px board a
+     * name and its value do not ("State" beside "MONITORING"), and the row used to
+     * squeeze the name until it wrapped inside a row one line high. Measured here,
+     * before the row is built: if the pair does not fit, the value goes under the
+     * name and the row grows by one line instead of clipping both. */
+    lv_coord_t avail = lv_obj_get_content_width(parent);
+    if (avail <= 0) avail = s_body_w;
+    if (avail <= 0) avail = lv_display_get_horizontal_resolution(lv_obj_get_display(parent)) - 16;
+    lv_point_t nsz, vsz;
+    lv_txt_get_size(&nsz, left, hb_fonts()->f_sm, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    lv_txt_get_size(&vsz, right, hb_fonts()->f_sm, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    const bool stacked = (nsz.x + vsz.x + 8) > avail;
+    if (stacked) rh = (lv_coord_t)(2 * hb_fonts()->f_sm->line_height + 4);
     lv_obj_set_size(r, lv_pct(100), rh);
-    lv_obj_set_flex_flow(r, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(r, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_flex_flow(r, stacked ? LV_FLEX_FLOW_COLUMN : LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(r, stacked ? LV_FLEX_ALIGN_CENTER : LV_FLEX_ALIGN_SPACE_BETWEEN,
+                          stacked ? LV_FLEX_ALIGN_START : LV_FLEX_ALIGN_CENTER,
+                          stacked ? LV_FLEX_ALIGN_START : LV_FLEX_ALIGN_CENTER);
     lv_obj_clear_flag(r, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_style_border_width(r, 1, 0);
     lv_obj_set_style_border_side(r, LV_BORDER_SIDE_BOTTOM, 0);
@@ -71,9 +121,10 @@ lv_obj_t *hb_app_row(lv_obj_t *parent, const char *left, const char *right, uint
     // shortens with a dot instead.
     lv_obj_t *l = hb_label(r, left, HB_C_TXT, hb_fonts()->f_sm);
     lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
-    lv_obj_set_flex_grow(l, 1);
-    lv_obj_set_style_pad_right(l, 8, 0);
-    hb_label(r, right, color, hb_fonts()->f_sm);
+    if (stacked) lv_obj_set_width(l, lv_pct(100));
+    else { lv_obj_set_flex_grow(l, 1); lv_obj_set_style_pad_right(l, 8, 0); }
+    lv_obj_t *v = hb_label(r, right, color, hb_fonts()->f_sm);
+    if (stacked) { lv_obj_set_width(v, lv_pct(100)); lv_label_set_long_mode(v, LV_LABEL_LONG_DOT); }
     return r;
 }
 

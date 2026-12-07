@@ -68,6 +68,7 @@ static lv_obj_t *view(lv_obj_t *parent)
     hb_button(bar, "SCAN", HB_C_BLUE, scan_cb, NULL);
     s_poll = lv_timer_create(poll_cb, 400, NULL);
     refresh();
+    hb_app_body_fit(body);
     return body;
 }
 
