@@ -1,5 +1,14 @@
 # sim/ - running the real firmware image without a board
 
+**Status on 2026-12-07: no part of Qareen runs under either simulator yet.**
+Espressif QEMU boots the real image and stops in the PSRAM probe; a PSRAM-free
+variant gets further and stalls in early `cpu_start` before `app_main`. Wokwi
+can host an ESP32-S3 project and models octal PSRAM and an SPI LCD, but its
+web editor takes firmware only through a native OS file dialog, which a remote
+browser cannot drive, and its CLI needs a Wokwi CI token. Retry only when
+something external changes: a QEMU build that models octal PSRAM or gets past
+the early stall, a person at a local browser, or a Wokwi CI token.
+
 Two simulator routes were evaluated on 2026-12-07. Neither is a substitute for
 the board. What follows is what was actually observed, not what the vendors claim.
 
@@ -41,7 +50,24 @@ fitted this path is not exercised; on a board with a bad or missing PSRAM die
 the device reboots forever with no screen and no log line of ours. That is a
 defect in its own right, not a simulator artefact.
 
-## Route B: Wokwi - not yet run, and it is the better fit on paper
+## Diagnostic variants (not the product image)
+
+Two extra builds answer "how far does it get without octal PSRAM". They are
+built in separate build directories from a modified sdkconfig copy, they change
+no source, and they are never a deliverable:
+
+- `build-nopsram` (`# CONFIG_SPIRAM is not set`): boots, prints the full app
+  init block, then stalls at about 175 ms right after
+  `W eFuse: calibration efuse version does not match` and never prints
+  `cpu_start: Starting scheduler` or any of our own log lines. Same with
+  `-smp 2`. So QEMU does not reach `app_main` for this firmware either way; the
+  octal build dies at PSRAM, the PSRAM-free build stalls in early cpu_start.
+  Logs: `results/2026-12-07-qemu-nopsram-stall.log`,
+  `results/2026-12-07-qemu-nopsram-smp2-stall.log`.
+- A quad-mode variant was not built: QEMU has quad PSRAM code, but nothing in
+  the esp32s3 machine exposes it, so it would not change the result.
+
+## Route B: Wokwi - reachable, but its firmware upload is a native file dialog
 
 Wokwi documents an ESP32-S3-DevKitC-1 board and custom application firmware:
 press F1 in the editor, "Upload Firmware and Start Simulation", pick a .bin.
@@ -51,14 +77,26 @@ chip. The Wokwi CLI and VS Code extension take `wokwi.toml` + the build output
 instead of the web upload.
 
 That matters because Wokwi models exactly the two things QEMU does not: octal
-PSRAM and an SPI LCD. A Qareen frame could in principle be seen there. It is
-also the only route that can show a display at all, since QEMU esp32s3 has no
-LCD controller.
+PSRAM and an SPI LCD, and it is the only route that could show a display frame
+at all.
 
-Open questions for the next pass: whether the web editor accepts a 1.4 MB merged
-image without an account, whether our ST7789 panel driver talks to a Wokwi
-display part, and whether the WiFi model is deep enough to be worth anything
-(it is a packet-level model, not an RF model).
+What was tried on 2026-12-07, in the cloud browser, on
+https://wokwi.com/projects/new/esp32-s3 (no account needed to open a project):
+
+- The project opens with the ESP32-S3-DevKitC-1 part, and the editor's command
+  palette does contain "Upload Firmware and Start Simulation...", reached by
+  the F1 command palette (dispatched synthetically; the palette lists 146
+  commands and filters to that one).
+- Choosing it opens the operating system's file picker. The page creates no
+  `input[type=file]`, so a remote browser has nothing to hand the file to.
+  "Upload file(s)..." in the file menu behaves the same way.
+- Blocked, therefore, on this route: the firmware cannot be delivered to the
+  web editor without a human clicking a local file dialog. The VS Code
+  extension and the CLI take `wokwi.toml` plus the build output instead, and
+  the CLI needs a Wokwi CI token from a paid plan.
+
+So Wokwi remains the promising route for a display frame, but it needs either a
+person at a local browser or a Wokwi CI token. Neither exists here.
 
 ## What neither route can prove
 

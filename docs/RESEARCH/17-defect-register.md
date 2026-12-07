@@ -72,7 +72,7 @@ The claim strings in file 12 are a document, not a constraint. Marauder shipped 
 | H10 | A HID payload is indistinguishable from a keyboard, runs at the privilege of the logged-in session, and the only real detection is host-side device logging and port control | BadUSB (Nohl and Lell, 2014); HID bypassing OS, group policy and AV in a lab (Nicho and Sabry, 2023) | The authorisation model, not a warning dialog, restricts it to owned or authorised hosts; the audit record names the host |
 | H11 | The board matrix will ship a board that cannot be flashed or recovered, because silicon date codes and errata decide it, not the schematic | USB-OTG download is disabled on chips before Date Code 2219 and cannot be re-enabled ([USBOTG-4289](https://docs.espressif.com/projects/esp-chip-errata/en/latest/esp32s3/03-errata-description/index.html)); PSRAM stability advisory AR2026-002 covers C5 and C61 | Per-board self-test that asserts every radio and the flash path; date-code check at provisioning; documented recovery for every board in the matrix |
 | H12 | Features report success from a return code rather than from an observed effect | Beacon spam with no SSIDs and a deauth that did nothing ([#1694](https://github.com/justcallmekoko/ESP32Marauder/issues/1694)); a CSI monitor at 0 fps that looked healthy ([#1690](https://github.com/justcallmekoko/ESP32Marauder/issues/1690)); an update that said successful and bricked the device ([#595](https://github.com/justcallmekoko/ESP32Marauder/issues/595)) | Every transmit path reads the effect back or reports "not verified"; liveness counters come from the radio, not from the feature |
-| H13 | A board whose PSRAM die is missing or bad reboots forever, with no screen and nothing in the log: ESP-IDF aborts inside `cpu_start`, before `app_main`, so the board profile probe and its safe-profile fallback never run | QEMU `esp32s3` run on 2026-12-07: `E cpu_start: Failed to init external RAM!`, `abort()`, `Rebooting...`, repeating. `port/cpu_start.c` calls `abort()` on `esp_psram_chip_init()` failure unless `CONFIG_SPIRAM_IGNORE_NOTFOUND` is set (file 17, H13 evidence in `sim/results/`) | `CONFIG_SPIRAM_IGNORE_NOTFOUND=y`: boot continues without external RAM, the probe logs `no psram`, the draw buffers fall back to internal RAM and Settings shows PSRAM absent. Cost: Wi-Fi and LWIP buffers drop to their non-PSRAM defaults at compile time, stated on the same row |
+| H13 | A board whose PSRAM die is missing or bad reboots forever, with no screen and nothing in the log: ESP-IDF aborts inside `cpu_start`, before `app_main`, so the board profile probe and its safe-profile fallback never run | QEMU `esp32s3` run on 2026-12-07: `E cpu_start: Failed to init external RAM!`, `abort()`, `Rebooting...`, repeating. `port/cpu_start.c` calls `abort()` on `esp_psram_chip_init()` failure unless `CONFIG_SPIRAM_IGNORE_NOTFOUND` is set (file 17, H13 evidence in `sim/results/`) | `CONFIG_SPIRAM_IGNORE_NOTFOUND=y`: boot continues without external RAM, the probe logs `no psram`, the draw buffers fall back to internal RAM and Settings shows PSRAM absent. Cost: Wi-Fi and LWIP buffers drop to their non-PSRAM defaults at compile time, stated on the same row | Test id `T-H13`.
 
 ---
 
@@ -185,3 +185,21 @@ without hardware: those rows say what is verified and what is not.
 | M7 | closed, claim limited | The lock's claim is "PIN locks this screen, not the flash", stated on the lock screen itself. It has the same review as the update path: see `docs/RECOVERY.md`. |
 | M8, M9, M10, M12 | open | Corpus breadth beyond the RSN element, BLE bonding state across re-init, contracts tested from the caller's side, and BLE false-positive calibration. None of these can be closed without hardware. |
 | B3, B4, B5 | open, decision | Lawful-use review, the authorisation gate, and third-party reliance on the evidence package. Owner decisions, not code. |
+
+## 17.10 Tests that need a board
+
+Every row above that says "open" is open because the test that would close it
+cannot run here. These are the tests themselves, written down so they are
+something to execute rather than something to remember.
+
+| Test id | Closes | Procedure | Pass condition | Why it cannot run today |
+| --- | --- | --- | --- | --- |
+| `T-H13` | H13 | Boot a board whose PSRAM die is absent or faulty: leave the PSRAM line unsoldered, or use a module without it, and watch the first boot with the serial console attached and with it detached | no reboot loop: the probe logs `no psram`, the panel draws the launcher from internal RAM, and Settings shows PSRAM absent. Both with and without a console, because a silent loop and a logged loop are the same defect to the person holding it | the failure lands in ESP-IDF's `cpu_start`, before `app_main`, so nothing of ours can log it and no simulator reaches it. Espressif QEMU aborts on the PSRAM init and never gets to user code with octal PSRAM modelled; the PSRAM-free emulator build gets past that and then stalls in early `cpu_start`. A board is the only route |
+
+And the emulator finding, recorded as a fact rather than a plan: **QEMU cannot
+run this project today.** Not "does not yet run well" - cannot: with octal PSRAM
+modelled it aborts in the PSRAM probe, and without PSRAM the run stalls before
+`app_main`. Wokwi can host the project but takes firmware only through a native
+file dialog or a CI token. So the hardware-dependent proofs in this register stay
+open until there is a board, and no amount of emulator work changes that. The
+evidence for both routes is in `sim/results/` and the harness in `sim/`.

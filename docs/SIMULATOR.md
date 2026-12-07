@@ -5,6 +5,13 @@ compile-verified, and the UI is checked by rendering it on a desktop. Since
 2026-12-07 there is a third route: the real firmware image booting in
 Espressif's QEMU. This page says how, and exactly how far it gets.
 
+**The answer today is: not to `app_main`.** With octal PSRAM modelled, QEMU
+aborts in the PSRAM probe; without PSRAM it stalls in early `cpu_start`. The
+emulator build that drops the ADC path reaches `Calling app_main()`, which is
+where it stops. QEMU cannot run this project today; the logs are in
+`sim/results/` and the defect register carries the test that would close it
+(`T-H13`).
+
 The harness itself lives in `sim/` and was written separately; its `README.md`
 carries the route comparison and the vendor claims. This page is the operator's
 note: what works today, what stops, and what a green run does and does not prove.
