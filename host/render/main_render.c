@@ -67,7 +67,7 @@ static void json_esc(FILE *j, const char *s)
 // height instead of leaving a magic constant to be moved around.
 static void geom_tree(lv_obj_t *o, int depth)
 {
-    if (!o || depth > 5) return;
+    if (!o || depth > 9) return;
     const bool is_label = lv_obj_check_type(o, &lv_label_class);
     printf("%*s%s %d,%d %dx%d", depth * 2, "", is_label ? "label" : "obj",
            (int)lv_obj_get_x(o), (int)lv_obj_get_y(o),

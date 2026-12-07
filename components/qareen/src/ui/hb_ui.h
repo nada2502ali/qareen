@@ -61,6 +61,8 @@ lv_obj_t *hb_ui_header(lv_obj_t *parent, const char *title, const char *chip, ui
  * claim's verdict and the three axes. One owner per fact, chosen by panel. */
 bool hb_ui_header_in_box(void);
 const char *hb_ui_app_title_text(void);
+/* The band's two counters as values only ("NONE / NONE"), for the panels that have no band. */
+const char *hb_ui_app_axes_values(void);
 const char *hb_ui_app_chip_text(void);
 const char *hb_ui_app_axes_text(void);
 /* The same line before the toolkit shortened it; the frame checker needs both. */

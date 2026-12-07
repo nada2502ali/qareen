@@ -5,9 +5,11 @@
 #include "hb_theme.h"
 #include <string.h>
 
-lv_obj_t *hb_app_panel(lv_obj_t *parent, const char *title, int h)
+/* The card every panel and the action bar are built on, with no title of its own: the action bar is a panel
+ * with buttons in it and must not carry the page's title or its counters, and a rule that told the two apart
+ * by their height would be a number chosen to make one case work. */
+static lv_obj_t *panel_new(lv_obj_t *parent, int h)
 {
-    (void)h;
     /* The height is the panel's own content, not a number the app guessed: a
      * panel asked for 130 px held 108 px of rows and spent the rest as a gap that
      * pushed the note under the fold. The card hugs its rows; the page scrolls if
@@ -25,6 +27,28 @@ lv_obj_t *hb_app_panel(lv_obj_t *parent, const char *title, int h)
     const lv_coord_t dh = lv_display_get_vertical_resolution(lv_obj_get_display(parent));
     lv_obj_set_style_max_height(c, (lv_coord_t)(dh - hb_ui_status_height()), 0);
     lv_obj_set_style_pad_all(c, dh < 200 ? 3 : (dh <= 240 ? 6 : 12), 0);
+    return c;
+}
+
+lv_obj_t *hb_app_panel(lv_obj_t *parent, const char *title, int h)
+{
+    lv_obj_t *c = panel_new(parent, h);
+    /* Where the panel has no page header (a 135 px Cardputer) the header's two facts are drawn here: the
+     * page's title on one line, and the band's two counters on the next, as values only. The band is what
+     * the 170 px boards keep - they have the height for it and their body is spent on rows - so this row
+     * exists only on the panel that dropped it, and the title costs nothing extra because the line it takes
+     * is the line the band gave back. */
+    if (hb_ui_header_in_box()) {
+        /* Placed, not stacked: the card is content-sized and its children are aligned, so two labels left to
+         * the layout both sit at its top-left corner and draw through each other. The body below is offset by
+         * the same two line boxes hb_app_body_h reserves for them. */
+        lv_obj_t *t1 = hb_label(c, hb_ui_app_title_text(), HB_C_TXT, hb_fonts()->f_sm);
+        lv_obj_align(t1, LV_ALIGN_TOP_LEFT, 0, 0);
+        lv_obj_t *ax = hb_label(c, hb_ui_app_axes_values(), HB_C_TXT2, hb_fonts()->f_xs);
+        lv_obj_set_width(ax, lv_pct(100));
+        lv_label_set_long_mode(ax, LV_LABEL_LONG_DOT);
+        lv_obj_align(ax, LV_ALIGN_TOP_LEFT, 0, (lv_coord_t)(hb_fonts()->f_sm->line_height + 2));
+    }
     if (title) hb_label(c, title, HB_C_TXT2, hb_fonts()->f_xs);
     return c;
 }
@@ -128,9 +152,16 @@ lv_obj_t *hb_app_body_h(lv_obj_t *panel, int h)
     /* A compact panel has no header row, so it must not reserve one: reserving it pushed the action bar
      * off the page on the boards where compact is needed, which is the same defect in the other
      * direction. The title is the panel's first child when it has one. */
-    const bool has_title = lv_obj_get_child_count(panel) > 0 &&
-                           lv_obj_check_type(lv_obj_get_child(panel, 0), &lv_label_class);
-    const int32_t title = has_title ? hb_fonts()->f_xs->line_height + 2 : 0;
+    /* Every label the panel leads with is a line the body sits below, and each one's own line box is the
+     * line it takes: the panel now leads with the page's title and the counters row where the band was
+     * dropped, and reserving one line for two labels drew the body over the second of them. */
+    int32_t title = 0;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(panel); i++) {
+        lv_obj_t *k = lv_obj_get_child(panel, (int32_t)i);
+        if (!k || !lv_obj_check_type(k, &lv_label_class)) break;
+        title += (int32_t)lv_obj_get_style_text_font(k, 0)->line_height + 2;
+    }
+    const bool has_title = title > 0;
     /* A compact panel spends nothing on itself: its padding goes with its header, because the two of
      * them together are what pushed the action bar off the page on the boards where compact is needed. */
     if (!has_title) {
@@ -165,7 +196,7 @@ lv_obj_t *hb_app_bar(lv_obj_t *parent)
      * button on a 170 px board used to hang off the right edge of the frame with
      * no way to reach it. The bar wraps instead, and the view measures how tall it
      * ended up before it sizes the body above it. */
-    lv_obj_t *b = hb_app_panel(parent, NULL, 44);
+    lv_obj_t *b = panel_new(parent, 44);
     lv_obj_set_width(b, lv_pct(100));
     /* One line, never wrapped. This was LV_SIZE_CONTENT with ROW_WRAP: four text buttons measured 79 px
      * on the cardputer and 173 px on the 170x320 boards - taller than the panel - and the record below it

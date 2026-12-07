@@ -2701,3 +2701,16 @@ back after the layout now. A gate that cannot fail would have called all four fr
 The sweep also counts a refused frame as a failure now. It did not: the expected count was the frames on
 disk, so four refused frames read as "211 frames, 0 failed" - the same family of defect as a checker that
 reports on something other than what the run claims.
+
+## The counters row is a line the panel reserves, not a line it hopes for
+
+Where the band is dropped (the cardputer) the panel leads with the page's title and the counters row in
+values-only form, and the body sits below both. The card is content-sized and its children are aligned, so
+two labels left to the layout both land at its top-left corner and draw through each other; and
+`hb_app_body_h` reserved one line box for "the title" whatever the panel led with.
+
+Candidates: (a) give `hb_card` a flex column so its children stack - rejected, every panel in the tree
+aligns its body by hand and a flow would move all of them; (b) place the two labels and have the body
+reserve the sum of the leading labels' own line boxes - chosen. One pass over the panel's leading labels,
+each one's own font's line height, which is the same number the placement offsets by. A panel that leads
+with one label reserves exactly what it did before.
