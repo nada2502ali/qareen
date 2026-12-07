@@ -7,6 +7,8 @@
 #include "hb_toolkit.h"
 #include "hb_app.h"
 #include "hb_theme.h"
+#include "hb_logo_px.h"
+#include <math.h>
 
 #define W 800
 #define H 480
@@ -68,6 +70,108 @@ static const scene_t SCENES[] = {
     { "07-settings",      NULL,        1, 0 },
 };
 
+// ---------------------------------------------------------------- checks
+// Two assertions that catch the class of bug that shipped an invisible mark:
+// a foreground colour too close to its background, and a pixel grid that only
+// looks right at 1x. Both run without a display and without a device.
+
+static double srgb_lin(double c)
+{
+    c /= 255.0;
+    return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4);
+}
+
+static double luminance(uint32_t hex)
+{
+    double r = srgb_lin((double)((hex >> 16) & 0xFF));
+    double g = srgb_lin((double)((hex >> 8) & 0xFF));
+    double b = srgb_lin((double)(hex & 0xFF));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+static double contrast(uint32_t a, uint32_t b)
+{
+    double la = luminance(a), lb = luminance(b);
+    if (la < lb) { double t = la; la = lb; lb = t; }
+    return (la + 0.05) / (lb + 0.05);
+}
+
+typedef struct { const char *name; uint32_t fg, bg; double min; int fails; } pair_t;
+
+static int contrast_table(void)
+{
+    pair_t pairs[] = {
+        { "ink on paper",        HB_C_TXT,    HB_C_BG, 4.5, 0 },
+        { "dim on paper",        HB_C_TXT2,   HB_C_BG, 3.0, 0 },
+        { "accent on paper",     HB_C_CYAN,   HB_C_BG, 4.5, 0 },
+        { "alert on paper",      HB_C_WARN,   HB_C_BG, 3.0, 0 },
+        { "ink on band",         HB_C_TXT,    HB_C_BG2, 4.5, 0 },
+        { "dim on band",         HB_C_TXT2,   HB_C_BG2, 3.0, 0 },
+        { "hairline on paper",   HB_C_LINE,   HB_C_BG, 1.2, 0 },   /* a rule, not text */
+        { "mark edge on paper",  HB_C_CYAN,   HB_C_BG, 4.5, 0 },
+    };
+    int fails = 0;
+    printf("contrast (WCAG ratio, threshold per role)\n");
+    for (size_t i = 0; i < sizeof(pairs) / sizeof(pairs[0]); i++) {
+        double c = contrast(pairs[i].fg, pairs[i].bg);
+        int ok = c >= pairs[i].min;
+        if (!ok) fails++;
+        printf("  %-20s %6.2f:1  min %4.2f  %s\n", pairs[i].name, c, pairs[i].min,
+               ok ? "ok" : "FAIL");
+    }
+    return fails;
+}
+
+// The mark is two layers: a dark plate and a lime edge. Its visibility is
+// carried by the edge, so the assertion is on the edge (above) plus the
+// structure here: a mark whose accent layer is empty is a plate nobody can see,
+// which is the bug that shipped once already (the shape was 0x101714 on paper
+// 0x080B09, about three percent apart). The fill ratio is printed, not asserted.
+static int mark_check(void)
+{
+    const hb_logo_t *lg = NULL;
+    for (size_t i = 0; i < HB_LOGO_COUNT; i++)
+        if (hb_logos[i].w == 32) lg = &hb_logos[i];
+    if (!lg) { printf("  mark: no 32 grid FAIL\n"); return 1; }
+    int shape = 0, accent = 0;
+    for (int y = 0; y < lg->h; y++)
+        for (int x = 0; x < lg->w; x++) {
+            shape += (lg->shape[y] >> (lg->w - 1 - x)) & 1u;
+            accent += (lg->accent[y] >> (lg->w - 1 - x)) & 1u;
+        }
+    int fails = 0;
+    if (shape < 20) { printf("  mark: shape layer has %d pixels FAIL\n", shape); fails++; }
+    if (accent < 4) { printf("  mark: accent layer has %d pixels, the edge is what makes it visible FAIL\n", accent); fails++; }
+    if (!fails)
+        printf("  mark: %d shape pixels, %d accent pixels, fill vs paper %.2f:1 (edge carries it) ok\n",
+               shape, accent, contrast(HB_C_BG2, HB_C_BG));
+    return fails;
+}
+
+// The mark as pixels, 1 char per pixel, doubled horizontally so the grid reads
+// with square proportions in a terminal. A stroke that is two pixels wide or a
+// gap that closed shows up here before it shows up on a panel.
+static void mark_dump(void)
+{
+    const hb_logo_t *lg = NULL;
+    for (size_t i = 0; i < HB_LOGO_COUNT; i++)
+        if (hb_logos[i].w == 32) lg = &hb_logos[i];
+    if (!lg) { printf("no 32 grid\n"); return; }
+    printf("mark grid %ux%u, shape then accent\n", lg->w, lg->h);
+    for (int y = 0; y < lg->h; y++) {
+        char row[80];
+        int k = 0;
+        for (int x = 0; x < lg->w && k < 70; x++) {
+            int sh = (lg->shape[y] >> (lg->w - 1 - x)) & 1u;
+            int ac = (lg->accent[y] >> (lg->w - 1 - x)) & 1u;
+            row[k++] = ac ? 'O' : sh ? '#' : '.';
+            row[k++] = ac ? 'O' : sh ? '#' : '.';
+        }
+        row[k] = 0;
+        printf("  %s\n", row);
+    }
+}
+
 static void geo_table(void)
 {
     const uint16_t P[][2] = { {240,135}, {170,320}, {320,240}, {480,320}, {800,480}, {1024,600} };
@@ -83,6 +187,13 @@ static void geo_table(void)
 int main(int argc, char **argv)
 {
     if (argc > 1 && !strcmp(argv[1], "geo")) { geo_table(); return 0; }
+    if (argc > 1 && !strcmp(argv[1], "check")) {
+        int f = contrast_table();
+        f += mark_check();
+        mark_dump();
+        printf("%s\n", f ? "CONTRAST FAILED" : "contrast ok");
+        return f ? 1 : 0;
+    }
     lv_init();
     lv_display_t *d = lv_display_create(W, H);
     static uint8_t buf[W * 40 * 4];
