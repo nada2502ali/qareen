@@ -2343,3 +2343,18 @@ because below that the page is not scrollable in any sense a person means. Verif
 05-scope-denied at 320x240 and looking at the frame - the bar is gone and the sentence still fits
 in two lines. The same rule applies to every page built by the same workspace helper, and only
 this one is checked by a frame so far.
+
+## Correction to a commit message
+f19a9a7's message says the device build was clean "on the same tree". It was not run before that
+commit; it was run after it and came back clean (exit 0, zero error lines, "Project build
+complete"). A claim about ordering in history is what the next reader trusts, so the correction
+belongs in the repository rather than in a message about the repository.
+
+## Refusal frames: inject the decision, do not build the device state
+The four new refusal sentences are a layout question, not a reachability question. Reaching
+IMAGE or IMAGE_UNVERIFIED by setting the harness's boot state, and TOKEN by minting a token
+against a fixed clock, would answer reachability with a fixture. The card draws a sentence from
+a decision, so the harness hands it each of the six decisions and renders six frames. A frame
+from an injected decision proves the sentence fits the card and says nothing about whether an
+operator can get to that state; the scene list says so beside each frame, so "rendered" is never
+read as "reachable".
