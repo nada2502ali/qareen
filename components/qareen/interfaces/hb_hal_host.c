@@ -2,6 +2,7 @@
 // It is compiled out of the device firmware entirely.
 #ifdef HB_HOST_BUILD
 #include "hb_hal.h"
+#include "hb_board_profile.h"
 #include <string.h>
 #include <stdlib.h>
 #include <stdio.h>
@@ -11,22 +12,15 @@ static hb_module_t s_m[4];
 
 void hb_hal_init(void)
 {
-    /* The host has no board, so it claims the pins a reference board uses: the
-     * point of the page is that a person can see why a pin is not free, and an
-     * empty table would render a different page from the device's. */
+    /* The host has no board, so it claims the pins of the profile the firmware
+     * would run: the same function the device calls, with the same numbers. The
+     * page then shows the board's own refusals - which pin is held and by what -
+     * instead of a second, hand-written list that drifted from it (Q82). */
     hb_hal_pin_reset();
-    hb_hal_pin_claim(37, "panel cs");
-    hb_hal_pin_claim(34, "panel dc");
-    hb_hal_pin_claim(33, "panel rst");
-    hb_hal_pin_claim(2, "i2c sda");
-    hb_hal_pin_claim(1, "i2c scl");
-    hb_hal_pin_claim(12, "sd cs");
-    hb_hal_pin_claim(10, "batt adc");
-    hb_hal_pin_claim(7, "kb in");
-    hb_hal_pin_claim(6, "kb in");
-    hb_hal_pin_claim(5, "kb in");
-    hb_hal_pin_claim(4, "kb in");
+    hb_profile_init();
+    hb_board_claim_pins(hb_profile_active());
 }
+
 const hb_board_t *hb_hal_board(void)
 {
     snprintf(s_b.name, sizeof(s_b.name), "ESP32-S3 (host render)");

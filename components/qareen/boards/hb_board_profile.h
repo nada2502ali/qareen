@@ -103,6 +103,12 @@ typedef struct {
     const char *keys_doc;
 } hb_board_profile_t;
 
+/* Claim every pin the profile names, so a feature that asks for one is refused
+ * with the holder's name instead of silently taking it from the keyboard, the
+ * panel or the ADC. One implementation for the device and the host: two lists
+ * drifted and the host frame stopped describing the board (Q82). */
+void hb_board_claim_pins(const hb_board_profile_t *bp);
+
 void hb_profile_init(void);
 const hb_board_profile_t *hb_profile_active(void);
 const hb_board_profile_t *hb_profile_built(void);

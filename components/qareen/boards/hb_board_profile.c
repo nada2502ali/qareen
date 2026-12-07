@@ -1,7 +1,9 @@
 #include "hb_board_profile.h"
 #include "hb_hal.h"
 #include "hb_log.h"
-#include "sdkconfig.h"
+#ifndef HB_HOST_BUILD
+#include "sdkconfig.h"   // the device build names the profile from Kconfig
+#endif
 #include <string.h>
 
 // Pin maps come from the vendor's own documentation; docs/REPO.md repeats the

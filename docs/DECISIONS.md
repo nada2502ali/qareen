@@ -1589,3 +1589,36 @@ buffer the caller overwrites, and a value that is NULL, empty, or wider than any
 cell. The rows are drawn by the toolkit's paint path rather than as labels, so the
 scene asserts that the surface survives (height unchanged, identity strip intact, no
 crash) and relies on `make pattern` to turn a kept dangling pointer into a fault.
+
+## D113 - Q82: the pin numbers have one owner, and the host claims the board's own pins
+
+`boards/hb_board_pins.h` carried ten `HB_PIN_*` macros under the instruction
+"Change here, not in drivers". Nothing read them. `hb_hal_host.c` claimed its own
+ten numbers (37, 34, 33, 2, 1, 12, 10, 7, 6, 5), which matched neither the header
+nor any profile, so on the host GPIO 5/6/7 were held and 8/9 free while the device
+held 8/9 and left 5/6/7 free. Every GPIO frame rendered on the host was therefore
+evidence about a board that does not exist.
+
+Candidates:
+1. Make the profiles derive their pins from the header. Rejected on evidence: the
+   six profiles are generated from their own manifests (Cardputer, T-Deck,
+   T-Display-S3, T-Embed, T-Embed CC1101, safe) and the header matches none of them,
+   so this would replace five real vendor maps with one stale sketch.
+2. Keep two lists and compare them in a test. Correct but leaves the drift possible
+   between runs; the test would be the only thing holding the two together.
+3. One claim function, `hb_board_claim_pins()`, called by both backends, with the
+   profile as the only source of numbers, and the dead macros deleted. Chosen: the
+   host and the device cannot disagree because they run the same code over the same
+   generated table, and the header keeps only the two bus numbers the drivers use.
+
+The check is `host/tests/test_board_pins.c`: for all six profiles it claims, then
+asserts that every pin the profile names is held with a holder name and that nothing
+else is held. Proved red by deleting the `batt adc` claim (every profile failed),
+green with it: 522 checks, 0 failed. The frame for `app gpio` on the host now shows
+"Pin none free / Held by the board" for the active profile, which is the board's own
+answer rather than the harness's.
+
+Side effect worth naming: `hb_board_profile.c` was excluded from the host build only
+because of one `sdkconfig.h` include, so the host could not run the profile at all.
+It compiles on the host now (the include is guarded), which is what lets the host
+claim the same pins as the device.

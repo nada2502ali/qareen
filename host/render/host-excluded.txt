@@ -4,7 +4,6 @@
 # which is how hb_sys.c sat outside the gate until Q77 found it.
 #
 # format: <path in components/qareen>  <reason>
-boards/hb_board_profile.c  needs ESP-IDF (esp_* headers or NVS)
 interfaces/hb_hal_ble.c  board driver: needs the ESP-IDF peripheral headers
 interfaces/hb_hal_board.c  board driver: needs the ESP-IDF peripheral headers
 interfaces/hb_hal_gpio.c  board driver: needs the ESP-IDF peripheral headers
