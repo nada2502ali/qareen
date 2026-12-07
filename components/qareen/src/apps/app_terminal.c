@@ -68,9 +68,14 @@ static void cmd_scope(void)
     if (!hb_scope_active()) { out("no active assessment\n"); return; }
     // The token id, not a yes: the id is what the evidence records carry, so it
     // is what an operator reading the terminal can match against a case file.
-    out("%s  %s\nscope %s\ntoken %s\noperator %s\nexpiry %s\ndenied %lu\n", sc->id, sc->name,
+    /* Q213: this printed the mode string under the label "expiry", so the answer to "when does my
+     * authority end" was "session cap" - a sentence with no time in it. The bound and the expiry are
+     * two different facts and both are printed now. */
+    char bound[224];
+    hb_scope_bound_line(bound, sizeof bound);
+    out("%s  %s\nscope %s\ntoken %s\noperator %s\n%sdenied %lu\n", sc->id, sc->name,
         sc->cidr, sc->token_installed ? sc->token_id : "none",
-        sc->token_installed ? sc->operator_name : "-", hb_scope_mode_str(),
+        sc->token_installed ? sc->operator_name : "-", bound,
         (unsigned long)hb_scope_denied());
 }
 

@@ -176,6 +176,50 @@ bool hb_scope_confirmed(void)
 uint32_t hb_scope_token_effects(void) { return s_scope.token_installed ? s_scope.token_effects : 0; }
 const char *hb_scope_last_refusal(void) { return s_last_refusal; }
 
+/* Q213: the terminal printed hb_scope_mode_str() under the label "expiry", so an operator asking when
+ * their authority ends was shown "expiry session cap" - a line shaped like an answer that contains no
+ * time, which is why nobody looks at it twice. Both are shown now: the bound says what kind of limit
+ * it is and whether the instant can be trusted, and expires is the instant or the span. Returns the
+ * number of bytes the line wants, the way snprintf does, so a caller can tell truncation from a full
+ * line. */
+size_t hb_scope_bound_line(char *out, size_t n)
+{
+    if (!out || !n) return 0;
+    out[0] = 0;
+    if (!s_scope.active) {
+        return (size_t)snprintf(out, n, "bound none\nexpires nothing is active\n");
+    }
+    const uint64_t now_ms = (uint64_t)(esp_timer_get_time() / 1000);
+    if (!s_scope.token_installed) {
+        const unsigned long left_s = s_scope.expires_ms > now_ms
+            ? (unsigned long)((s_scope.expires_ms - now_ms) / 1000ull) : 0;
+        return (size_t)snprintf(out, n,
+            "bound none (no token installed, so nothing is authorised)\n"
+            "expires %lu min from now (the requested session length)\n", left_s / 60ul);
+    }
+    const char *mode = hb_scope_mode_str();
+    if (s_scope.monotonic_only || s_scope.max_session_s) {
+        const uint64_t end = s_scope.max_session_s
+            ? s_scope.token_install_ms + (uint64_t)s_scope.max_session_s * 1000ull
+            : s_scope.expires_ms;
+        const unsigned long left_s = end > now_ms ? (unsigned long)((end - now_ms) / 1000ull) : 0;
+        return (size_t)snprintf(out, n,
+            "bound %s (a session cap: counted from the moment the token was installed)\n"
+            "expires %lu min from now\n", mode, left_s / 60ul);
+    }
+    if (s_scope.token_not_after > 0) {
+        if (hb_time_clock() == HB_CLOCK_UNSET) {
+            return (size_t)snprintf(out, n,
+                "bound %s (a wall window, but this device has no disciplined clock)\n"
+                "expires unix %lld, which this device cannot turn into a time\n",
+                mode, (long long)s_scope.token_not_after);
+        }
+        return (size_t)snprintf(out, n,
+            "bound %s (a wall window)\nexpires unix %lld\n", mode, (long long)s_scope.token_not_after);
+    }
+    return (size_t)snprintf(out, n, "bound %s\nexpires not stated by the token\n", mode);
+}
+
 const char *hb_scope_mode_str(void)
 {
     return s_scope.token_installed ? hb_token_mode_name(s_scope.monotonic_only) : "none";

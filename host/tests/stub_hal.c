@@ -52,7 +52,9 @@ hb_result_t hb_hal_storage_usage(uint32_t *u, uint32_t *t)
  * writer, the chain and the config are the logic under test and are linked for real. */
 int64_t hb_time_unix(void) { return 1765000000; }
 const char *hb_time_source_str(void) { return "stub"; }
-const hb_scope_t *hb_scope_current(void)
+/* Weak: a suite that links the real hb_scope.c (test_scope) must get the real one, and the suites
+ * that only need a scope to exist keep this one. Same reason the mutex stubs above are weak. */
+__attribute__((weak)) const hb_scope_t *hb_scope_current(void)
 {
     static hb_scope_t s;
     snprintf(s.id, sizeof s.id, "%s", "SCOPE-STUB");

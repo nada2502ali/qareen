@@ -54,6 +54,9 @@ const char *hb_scope_last_refusal(void); // why the last install failed, or ""
 // "wall window", "session cap", or "none". The two modes are named differently
 // everywhere they are shown, because they are not the same promise.
 const char *hb_scope_mode_str(void);
+/* Q213: the two lines an operator needs about their own authority - what kind of bound it is, and
+ * when it ends. The terminal prints this instead of the mode string under the label "expiry". */
+size_t hb_scope_bound_line(char *out, size_t n);
 // Is this address inside the scope the token names? Four bytes, not an integer:
 // the scope holds the wire order of the token's CIDR, and a caller passing a
 // host-order literal compares two differently ordered numbers. The signature now

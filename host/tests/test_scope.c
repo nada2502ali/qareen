@@ -1,0 +1,63 @@
+// deps: ../../components/qareen/src/core/hb_scope.c ../../components/qareen/src/core/hb_token.c ../tests/stub_hal.c ../tests/stub_log.c
+// libs: mbedcrypto
+// Q213: the terminal printed hb_scope_mode_str() under the label "expiry", so an operator asking when
+// their authority ends was shown "expiry session cap". This suite asserts what the line has to say
+// instead: a bound and an expiry, each labelled, and never the word "expiry" alone with a mode after
+// it. The token branches need a signed token, which test_token.c builds; what is reachable here is
+// asserted, and the assertion that bites on the old string is the one looking for a labelled expiry.
+#include <stdio.h>
+#include <string.h>
+#include <stdbool.h>
+#include "hb_scope.h"
+#include "hb_time.h"
+#include "hb_event.h"
+#include "hb_crypto.h"
+
+/* The scope calls three services this suite does not test: the clock, the event bus and the token
+ * verifier. They are inputs here, and they are named so a reader can see what was replaced. */
+hb_clock_t hb_time_clock(void) { return HB_CLOCK_SNTP; }
+hb_result_t hb_event_publish_simple(hb_ev_type_t t, uint32_t a, uint32_t b)
+{ (void)t; (void)a; (void)b; return HB_OK; }
+hb_result_t hb_crypto_verify_msg(const void *m, size_t l, const uint8_t *sig, size_t sl, uint32_t k)
+{ (void)m; (void)l; (void)sig; (void)sl; (void)k; return HB_ERR_MANIFEST_KEY; }
+
+static int s_pass, s_fail;
+static void check(const char *what, bool ok)
+{
+    if (ok) s_pass++;
+    else { s_fail++; printf("  FAIL %s\n", what); }
+}
+
+int main(void)
+{
+    char line[256] = "";
+
+    hb_scope_init();
+    hb_scope_bound_line(line, sizeof line);
+    printf("  no scope: %s", line);
+    check("with nothing active the bound says none", strstr(line, "bound none") != NULL);
+    check("and the expiry says why there is none", strstr(line, "expires nothing is active") != NULL);
+
+    check("a scope begins", hb_scope_begin("lab assessment", "10.0.0.0/8", 30) == HB_OK);
+    hb_scope_bound_line(line, sizeof line);
+    printf("  session, no token: %s", line);
+    check("an active scope has a bound line", strstr(line, "bound ") != NULL);
+    check("and an expiry line", strstr(line, "expires ") != NULL);
+    check("the expiry carries a span, not a label", strstr(line, "min from now") != NULL);
+    check("the bound says nothing is authorised without a token",
+          strstr(line, "no token installed") != NULL);
+    check("the old string is gone: no bare 'expiry <mode>'", strstr(line, "expiry session") == NULL);
+
+    /* The defect was a label with a mode after it. No reachable state may produce one. */
+    check("no state prints 'expiry ' followed by a mode", strstr(line, "expiry wall") == NULL &&
+                                                          strstr(line, "expiry session") == NULL &&
+                                                          strstr(line, "expiry none") == NULL);
+
+    hb_scope_end();
+    hb_scope_bound_line(line, sizeof line);
+    check("ending the scope returns to 'nothing is active'",
+          strstr(line, "expires nothing is active") != NULL);
+
+    printf("%d passed, %d failed\n", s_pass, s_fail);
+    return s_fail ? 1 : 0;
+}
