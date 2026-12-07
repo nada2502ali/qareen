@@ -4,9 +4,9 @@ MBED_SRC ?= $(HOME)/esp-idf/components/mbedtls/mbedtls
 MBED_BUILD ?= /tmp/mbed-build
 MBED_LIB := $(MBED_BUILD)/library/libmbedcrypto.a
 CFLAGS := -O1 -g -Wall -Wextra -Wno-unused-parameter -Wvla -Werror -fstack-protector-strong \
-          -I../../main -I../../main/core -I$(MBED_BUILD)/include -I$(MBED_SRC)/include
+          -I../../main -I../../components/qareen/src/core -I$(MBED_BUILD)/include -I$(MBED_SRC)/include
 
-SRC := test_crypto.c ../../main/core/hb_manifest.c ../../main/core/hb_crypto.c ../../main/core/hb_chain.c
+SRC := test_crypto.c ../../components/qareen/src/core/hb_manifest.c ../../components/qareen/src/core/hb_crypto.c ../../components/qareen/src/core/hb_chain.c
 
 mbedcrypto:
 	@test -f $(MBED_LIB) || (cmake -S $(MBED_SRC) -B $(MBED_BUILD) -DENABLE_TESTING=Off \
@@ -19,7 +19,7 @@ test: mbedcrypto rsn
 # The RSN parser is pure C with no dependencies, so it is tested against fixed
 # elements instead of only against whatever the air happens to carry.
 rsn:
-	$(CC) -std=c11 -O1 -Wall -Wextra -Wvla -Werror -I../../main/core test_rsn.c ../../main/core/hb_rsn.c -o test_rsn
+	$(CC) -std=c11 -O1 -Wall -Wextra -Wvla -Werror -I../../components/qareen/src/core test_rsn.c ../../components/qareen/src/core/hb_rsn.c -o test_rsn
 	./test_rsn
 
 clean:

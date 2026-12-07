@@ -1,0 +1,28 @@
+# The Qareen platform. Everything the product is lives here: the core services,
+# the screens, the applications, the interfaces a board has to provide, and the
+# board profiles themselves.
+idf_component_register(
+  SRCS
+    "src/qareen.c" "src/core/hb_event.c" "src/core/hb_log.c" "src/core/hb_config.c" "src/core/hb_app.c"
+    "src/core/hb_perm.c" "src/core/hb_scope.c" "src/core/hb_manifest.c" "src/core/hb_crypto.c"
+    "src/core/hb_chain.c" "src/core/hb_claim.c" "src/core/hb_task.c" "src/core/hb_sys.c"
+    "src/core/hb_evidence.c" "src/core/hb_rsn.c" "src/core/hb_time.c" "src/core/hb_lock.c"
+    "src/core/hb_console.c" "src/net/hb_netmgr.c" "src/net/hb_web.c" "boards/hb_board_profile.c"
+    "interfaces/hb_panel.c" "interfaces/hb_hal_board.c" "interfaces/hb_hal_wifi.c"
+    "interfaces/hb_hal_ble.c" "interfaces/hb_hal_gpio.c" "interfaces/hb_hal_ir.c"
+    "interfaces/hb_hal_nfc.c" "interfaces/hb_hal_subghz.c" "interfaces/hb_hal_sensor.c"
+    "interfaces/hb_hal_input.c" "interfaces/hb_hal_storage.c" "interfaces/hb_hal_power.c"
+    "interfaces/hb_hal_host.c" "src/ui/hb_display.c" "src/ui/hb_theme.c" "src/ui/hb_ui.c"
+    "src/ui/hb_widgets.c" "src/ui/screen_home.c" "src/ui/screen_lock.c" "src/ui/screen_settings.c"
+    "src/ui/screen_boot.c" "src/apps/hb_apps_ui.c" "src/apps/apps_registry.c" "src/apps/app_wifi.c"
+    "src/apps/app_ble.c" "src/apps/app_ir.c" "src/apps/app_nfc.c" "src/apps/app_subghz.c"
+    "src/apps/app_gpio.c" "src/apps/app_sensors.c" "src/apps/app_files.c" "src/apps/app_settings.c"
+    "src/apps/app_logs.c" "src/apps/app_monitor.c" "src/apps/app_defense.c" "src/apps/app_mission.c"
+    "src/apps/app_recon.c" "src/apps/app_terminal.c" "src/ui/hb_toolkit.c" "src/core/hb_claims.c"
+    "src/ui/hb_font_5x8.c" "src/ui/hb_font_6x12.c" "src/ui/hb_font_8x16.c" "src/ui/hb_font_12x24.c"
+    "src/ui/hb_font_16x32.c" "src/ui/hb_font_32x64.c"
+  INCLUDE_DIRS "src" "src/core" "src/ui" "src/apps" "src/net" "interfaces" "boards"
+  REQUIRES lvgl mbedtls nvs_flash esp_wifi esp_timer driver esp_adc esp_lcd fatfs vfs app_update json esp_http_server esp_netif
+  PRIV_REQUIRES bt
+)
+target_compile_options(${COMPONENT_LIB} PRIVATE -Wall -Wextra -Wno-unused-parameter -Wvla -Werror -fstack-protector-strong)

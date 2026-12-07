@@ -55,14 +55,23 @@ in [docs/FLASHING.md](docs/FLASHING.md).
 ## Repository layout
 
 ```
-main/core/    app manager, permissions, scope, events, log, config, tasks, system state, evidence
-main/hal/     the only code that touches a driver
-main/ui/      design system, widgets, screens, LVGL port
-main/apps/    one file per application, manifest plus screen
-components/   vendored LVGL 9.2
-docs/         working method, reference study, plan, plan review, decisions, phases, flashing
-host/         desktop renderer and unit tests (not part of the firmware)
+main/                            the entry point only: app_main calls qareen_start()
+components/qareen/src/core/      app manager, permissions, scope, events, log, config, tasks,
+                                 system state, evidence, time, lock, console
+components/qareen/src/ui/        design system, widgets, screens, LVGL port
+components/qareen/src/apps/      one file per application, manifest plus screen
+components/qareen/src/net/       management access point and the HTTP surface
+components/qareen/interfaces/    the only code that touches a driver
+components/qareen/boards/        board profiles, pins, what each board has
+components/lvgl/                 vendored LVGL 9.2
+docs/                            working method, reference study, plan, review, decisions,
+                                 phases, flashing, recovery, generated claim register
+host/                            desktop renderer and unit tests (not part of the firmware)
 ```
+
+The platform is one component, so a second product (a Pi 5 target, a different
+board) can depend on it without inheriting an application. Nothing above the
+`interfaces/` directory includes a driver header.
 
 ## Documentation
 
