@@ -16,3 +16,5 @@ __pycache__/
 *.pyc
 graphify-out/graph.html
 graphify-out/cache/
+host/render/render-pattern
+host/render/obj-pattern/
