@@ -72,6 +72,25 @@ CASES = [
 ]
 
 
+def ensure_mint():
+    """Build the mint tool if it is not there.
+
+    The granted cases need it, and the tool is a separate target - so a run of this
+    script on its own (which is how the verifier calls it, and how anyone debugging one
+    case will call it) has to be able to get it. `make applayer` builds it too; this is
+    the same target, not a second build path.
+    """
+    if os.path.exists(MINT):
+        return True
+    r = subprocess.run(["make", "--no-print-directory", "-C", HERE, "token-mint"],
+                       capture_output=True, text=True)
+    if not os.path.exists(MINT):
+        print("FAIL the token mint tool is not built and could not be built:\n%s%s"
+              % (r.stdout[-800:], r.stderr[-800:]))
+        return False
+    return True
+
+
 def mint(spec):
     """Mint a token that verifies on the device's own path. Fails the run if it cannot."""
     effects, cap = spec
@@ -119,6 +138,8 @@ def field(line, name):
 
 def main():
     failures = checks = 0
+    if any(c["token"] for c in CASES) and not ensure_mint():
+        return 1
     for case in CASES:
         name = case["name"]
         got, raw, token_line = run(case)
