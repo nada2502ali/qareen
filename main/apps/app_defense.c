@@ -7,6 +7,14 @@
 #include <string.h>
 
 #define MAX_SSID 10
+#define MAX_BSS 8
+
+// Stations are counted from what the radio hears: a transmitter address seen in a
+// data frame is a device using that BSS, not an association table. The screen says
+// so, because "clients" would overstate what a passive listener can know.
+typedef struct { uint8_t bssid[6]; uint8_t n; } bss_seen_t;
+static bss_seen_t s_bss[MAX_BSS];
+static volatile int s_nbss;
 static volatile uint32_t s_deauth, s_beacon, s_frames, s_twin;
 static volatile uint8_t s_pmf_capable, s_pmf_required, s_sae;
 static uint32_t s_seen_at_poll;
@@ -27,6 +35,24 @@ static void frame_cb(const uint8_t *f, int len, int8_t rssi)
     s_frames++;
     uint16_t fc = (uint16_t)(f[0] | (f[1] << 8));
     uint8_t type = (fc >> 2) & 3, sub = (fc >> 4) & 0xF;
+    if (type == 2 && len >= 24) {
+        // Data frame: address 1 is the receiver, 2 the transmitter, 3 the BSS.
+        const uint8_t *bss = f + 16;
+        const uint8_t *tx = f + 10;
+        for (int k = 0; k < s_nbss; k++) {
+            if (memcmp(s_bss[k].bssid, bss, 6) == 0) {
+                if (s_bss[k].n < 255) s_bss[k].n++;
+                return;
+            }
+        }
+        if (s_nbss < MAX_BSS) {
+            memcpy(s_bss[s_nbss].bssid, bss, 6);
+            s_bss[s_nbss].n = 1;
+            s_nbss++;
+        }
+        (void)tx;
+        return;
+    }
     if (type != 0) return;
 
     if (sub == 12 || sub == 10) { s_deauth++; return; }   // deauth / disassoc
@@ -82,6 +108,7 @@ static void start_monitor(void)
     s_deauth = s_beacon = s_frames = s_twin = 0;
     s_pmf_capable = s_pmf_required = s_sae = 0;
     s_nssid = 0;
+    s_nbss = 0;
     s_seen_at_poll = 0;
     s_idle_polls = 0;
     if (hb_hal_wifi_promiscuous(true, frame_cb) == HB_OK) {
@@ -149,7 +176,13 @@ static void refresh(void)
     else
         hb_app_row(s_list, "Claim", hb_claim_label(hb_claim_from_rules(s_deauth > 0 ? 1 : 0, s_deauth > 0)),
                    s_deauth ? HB_C_WARN : HB_C_DISABLED);
-    for (int i = 0; i < s_nssid && i < 4; i++)
+    // Per-BSS frame counts. Not an association list: it is what was heard.
+    for (int i = 0; i < s_nbss && i < 3; i++) {
+        snprintf(b, sizeof(b), "%02x:%02x %u frames", s_bss[i].bssid[4], s_bss[i].bssid[5],
+                 (unsigned)s_bss[i].n);
+        hb_app_row(s_list, "BSS seen", b, HB_C_TXT2);
+    }
+    for (int i = 0; i < s_nssid && i < 3; i++)
         hb_app_row(s_list, s_ssid[i], "beacon", HB_C_TXT2);
 }
 
