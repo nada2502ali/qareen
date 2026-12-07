@@ -12,7 +12,7 @@ mbedcrypto:
 	@test -f $(MBED_LIB) || (cmake -S $(MBED_SRC) -B $(MBED_BUILD) -DENABLE_TESTING=Off \
 	  -DENABLE_PROGRAMS=Off -DCMAKE_BUILD_TYPE=Release && make -C $(MBED_BUILD) -j8 mbedcrypto)
 
-test: mbedcrypto rsn detect
+test: mbedcrypto rsn detect gate
 	$(CC) $(CFLAGS) $(SRC) $(MBED_LIB) -o test_crypto
 	./test_crypto fixtures
 
@@ -29,6 +29,12 @@ rsn:
 	$(CC) -std=c11 -O1 -Wall -Wextra -Wvla -Werror -I../../components/qareen/src/core test_rsn.c ../../components/qareen/src/core/hb_rsn.c -o test_rsn
 	./test_rsn
 
+# The gate is pure C over four facts, so its ordering is tested against fixed
+# vectors: the register outranks the image, and the image outranks the scope.
+gate:
+	$(CC) -std=c11 -O1 -Wall -Wextra -Wvla -Werror -I../../components/qareen/src/core test_gate.c -o test_gate
+	./test_gate
+
 # The rule engine is pure C over frames and a clock, so the rules are tested
 # against fixed vectors instead of whatever the air happens to carry.
 detect:
@@ -36,6 +42,6 @@ detect:
 	./test_detect
 
 clean:
-	rm -f test_crypto test_rsn fuzz_rsn test_detect
+	rm -f test_crypto test_rsn fuzz_rsn test_detect test_gate
 
 .PHONY: test mbedcrypto rsn fuzz detect clean

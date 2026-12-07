@@ -577,3 +577,28 @@ Cardputer. They do not: the refused state already fills that panel from y=6 to
 y=127 of 135, and a footer needs a further 14 px. Shrinking the body text to buy
 the room is the one trade the page must not make, so the footer is dropped and
 the state, the meaning and the next step keep their size.
+
+## D81. One gate, and the register outranks everything behind it
+
+Every effect that reaches outside the device asks `hb_gate_check()` and nothing
+else. The four facts it reads are the ones the product already publishes: the
+register's decision for the class, the boot-trust state of the running image, a
+confirmed assessment scope, and the operator's granted capability bits.
+
+The order is fixed and tested: register, then image, then scope, then the bit.
+The register first means a class the product refuses is refused on a fully
+authorised device, so the refusal line is a property of the build rather than of
+the operator's discipline. The app launch path asks this gate instead of reading
+the scope itself; two checks in two places drift, and the drift is always
+permissive, because the permissive branch is the one that keeps working.
+
+A manifest that is absent is not a refusal. A board flashed from source has no
+manifest, the boot page says exactly that, and the gate passes the image test for
+it. A manifest that is present and disowns the running image refuses everything:
+that device is running something its own record contradicts. Unchecked is
+treated as absent, because the check has not answered yet and the boot page
+carries the state.
+
+The evaluation is a pure function over those four facts so the ordering can be
+tested on the host against fixed vectors; the device half only fills the inputs
+and logs the reason for a refusal.

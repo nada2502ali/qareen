@@ -1,4 +1,5 @@
 #include "hb_app.h"
+#include "hb_gate.h"
 #include <string.h>
 #include <stdio.h>
 #include "hb_log.h"
@@ -72,9 +73,14 @@ hb_result_t hb_app_launch(const char *id)
         hb_event_publish_simple(HB_EV_PERM_DENIED, (uint32_t)s->app->perms, 0);
         return HB_ERR_PERM;
     }
-    if (s->app->needs_scope && !hb_scope_confirmed()) {
-        HB_LOGW("app", "%s denied: no confirmed assessment scope", id);
-        return HB_ERR_SCOPE;
+    // The launch path asks the one gate rather than reading the scope itself.
+    // Two checks in two places drift, and the drift is always permissive.
+    if (s->app->needs_scope) {
+        const hb_gate_decision_t g = hb_gate_check(HB_EFFECT_SCOPED_APP);
+        if (g != HB_GATE_ALLOW) {
+            HB_LOGW("app", "%s denied: %s", id, hb_gate_decision_name(g));
+            return g == HB_GATE_REFUSED_SCOPE ? HB_ERR_SCOPE : HB_ERR_PERM;
+        }
     }
     if (s->app->needs_confirm && !s->armed) {
         HB_LOGW("app", "%s denied: not armed", id);
