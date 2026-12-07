@@ -2086,3 +2086,17 @@ that nothing can call.
 `HB_INBOX_MAX_FILES 64` and `HB_INBOX_MAX_BYTES 8 MB`, measured by `inbox_usage()`. The
 refusal prints the count and the bytes and says to delete files on the card, and it is
 logged. A full card that accepts a half-written upload is worse than a refusal.
+
+## Q142 - the artifact is named from its own bytes
+`authz-%05u.json` came from `hb_evidence_count()+1`, and that count only advances on
+success, so two records written concurrently computed the same name: the second overwrote
+the first's artifact and metadata, the chain recorded both, and verify then reported a hash
+mismatch on a record nobody had tampered with. It was also a third copy of the count (the
+index line and the chain counter being the other two). Candidates: take a mutex around the
+whole write (Q129 does that for the writers, but a lock is not a name - a restart still
+leaves the old name reachable), use a monotonic sequence from NVS (a fourth copy of the
+number), name from the digest (chosen). The name is `<stem>-<first 16 hex of sha256>.json`,
+so identical bytes land on the same name and different bytes cannot collide, and the name
+is a fact about the bytes rather than a claim about the order - Q119 and Q128's lesson
+arriving from a third direction. The gate passes only the stem "authz"; the other callers'
+stems are `authorisation`, `effect` and `note-0001`, all truncated at their first '.'.

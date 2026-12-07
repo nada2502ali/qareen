@@ -216,16 +216,34 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
         }
     }
 
-    char dir[64], path[96], sha[65];
+    char dir[64], path[128], sha[65];
+    /* Q142: the artifact's name is a fact about its bytes, not a claim about the order it
+     * was written in. It used to be authz-%05u.json from hb_evidence_count()+1, and that
+     * count only advances on success, so two records written concurrently computed the same
+     * name: the second overwrote the first's artifact and metadata, the chain recorded
+     * both, and verify then reported a hash mismatch on a record nobody had touched. The
+     * name is now <stem>-<first 16 hex of the digest>.json, where the stem is the caller's
+     * name up to its first '.', so identical bytes land on the same name and different
+     * bytes cannot collide. The number is gone from the name entirely; the chain's counter
+     * is the only count there is. */
+    uint8_t digest[32];
+    mbedtls_sha256((const unsigned char *)data, len, digest, 0);
+    hex(digest, 32, sha, sizeof(sha));
+    char fname[40];
+    {
+        size_t sl = 0;
+        while (filename[sl] && filename[sl] != '.' && sl < 16) sl++;
+        snprintf(fname, sizeof fname, "%.*s-%.16s.json", (int)sl, filename, sha);
+    }
     snprintf(dir, sizeof(dir), "%s/cases/%s/captures", hb_hal_storage_root(), s_case);
     mkdir(dir, 0777);
-    snprintf(path, sizeof(path), "%s/%s", dir, filename);
+    snprintf(path, sizeof(path), "%s/%s", dir, fname);
 
     // Temp, flush, rename: a power cut mid-write leaves the previous artifact
     // intact rather than a half file with a good name. Then the bytes are read
     // back and hashed, because a write that returned success is not the same
     // thing as a file that can be read.
-    char tmp[120];
+    char tmp[176];
     tmp_name_for(tmp, sizeof(tmp), path);
     FILE *f = fopen(tmp, "wb");
     if (!f) { HB_LOGE("evidence", "cannot open %s", tmp); return HB_ERR; }
@@ -252,14 +270,10 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
         if (!same) { remove(path); HB_LOGE("evidence", "read back differs %s", path); return HB_ERR; }
     }
 
-    uint8_t digest[32];
-    mbedtls_sha256((const unsigned char *)data, len, digest, 0);
-    hex(digest, 32, sha, sizeof(sha));
-
     char mdir[64], mpath[112];
     snprintf(mdir, sizeof(mdir), "%s/cases/%s/metadata", hb_hal_storage_root(), s_case);
     mkdir(mdir, 0777);
-    snprintf(mpath, sizeof(mpath), "%s/%s.json", mdir, filename);
+    snprintf(mpath, sizeof(mpath), "%s/%s.json", mdir, fname);
     // A wall-clock time is only recorded when the clock has been disciplined;
     // otherwise the record carries the monotonic millisecond and says so.
     const char *tsrc = hb_time_source_str();
@@ -272,7 +286,7 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
                 "{\"file\":\"%s\",\"bytes\":%u,\"sha256\":\"%s\",\"source\":\"%s\","
                 "\"assessment\":\"%s\",\"time_unix\":%ld,\"time_source\":\"%s\","
                 "\"monotonic_ms\":%llu,\"anchor\":\"none\",\"rules\":\"%s\",\"parser\":\"%s\",\"fw\":\"%s\"}\n",
-                filename, (unsigned)len, sha, source_app ? source_app : "?",
+                fname, (unsigned)len, sha, source_app ? source_app : "?",
                 hb_scope_current()->id[0] ? hb_scope_current()->id : "none",
                 (long)t, tsrc,
                 (unsigned long long)(esp_timer_get_time() / 1000),
@@ -308,7 +322,7 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
     char line[320];
     const int llen = snprintf(line, sizeof line,
                 "{\"file\":\"%s\",\"sha256\":\"%s\",\"n\":%u,\"ms\":%lu,\"rules\":\"%s\",\"parser\":\"%s\"}\n",
-                filename, sha, (unsigned)s_chain.count,
+                fname, sha, (unsigned)s_chain.count,
                 (unsigned long)(esp_timer_get_time() / 1000),
                 HB_RULES_VERSION, HB_PARSER_VERSION);
     bool index_ok = false;
@@ -322,12 +336,12 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
         }
     }
     if (!index_ok) {
-        HB_LOGE("evidence", "index line for %s did not land; the chain has the record", filename);
+        HB_LOGE("evidence", "index line for %s did not land; the chain has the record", fname);
         return HB_ERR;
     }
     s_count++;
     if (out_sha && sha_len) snprintf(out_sha, sha_len, "%s", sha);
-    HB_LOGI("evidence", "%s saved (%u bytes)", filename, (unsigned)len);
+    HB_LOGI("evidence", "%s saved (%u bytes)", fname, (unsigned)len);
     return HB_OK;
 }
 

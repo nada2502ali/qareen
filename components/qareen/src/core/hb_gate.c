@@ -53,9 +53,11 @@ static void record_decision(hb_effect_t e, hb_gate_decision_t d, uint32_t target
         hb_scope_mode_str(), hb_time_source_str(), (long)hb_time_unix(),
         (unsigned long long)(esp_timer_get_time() / 1000));
     if (n <= 0 || (size_t)n >= sizeof rec) return;
-    char name[32];
-    snprintf(name, sizeof name, "authz-%05u.json", (unsigned)(hb_evidence_count() + 1));
-    const hb_result_t r = hb_evidence_write(name, rec, (size_t)n, "gate", NULL, 0);
+    /* Q142: the file name is derived from the record's own digest inside
+     * hb_evidence_write. This used to be authz-%05u.json from hb_evidence_count()+1 - a
+     * third copy of the count, and two records written concurrently computed the same
+     * name and overwrote each other. Only the stem is passed now. */
+    const hb_result_t r = hb_evidence_write("authz", rec, (size_t)n, "gate", NULL, 0);
     // No card is a state the product states elsewhere; a card that cannot take
     // the record is a failure worth a line in the log.
     if (r != HB_OK && r != HB_ERR_NO_HW)
