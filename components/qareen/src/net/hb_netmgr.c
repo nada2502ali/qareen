@@ -47,12 +47,22 @@ void hb_netmgr_init(void)
      * be generated at the top of init, at the moment in the boot when the entropy
      * source is least certain, and they are the only thing between the access point
      * and the file surface (Q95). A value that already exists is kept. */
-    if (strlen(s_token) < 8) {
+    /* A first boot where the driver does not come up must not mint the two secrets:
+     * esp_random's strength before the radio is up is the premise behind the ordering
+     * below, and that premise is an IDF implementation fact this tree has NOT verified.
+     * The ordering is right either way, so the safe half is taken: no secrets on a
+     * failed-radio boot, and the AP start path retries the whole init when it is asked
+     * to start. If the radio never comes up the AP refuses and says so, which is the
+     * honest state for a device with no access point. */
+    if (!s_wifi_ok && (strlen(s_token) < 8 || strlen(s_pass) < 8)) {
+        HB_LOGE("net", "no access secrets minted: the radio did not come up, so the "
+                       "entropy source this relies on has not been established");
+    } else if (strlen(s_token) < 8) {
         gen_hex(s_token, 16, NULL);
         hb_config_set_str("ap_token", s_token);
         HB_LOGI("net", "generated a new access token");
     }
-    if (strlen(s_pass) < 8) {
+    if (s_wifi_ok && strlen(s_pass) < 8) {
         // No 0/O/1/l: this gets read off a screen and typed by a person.
         gen_hex(s_pass, 12, "abcdefghjkmnpqrstuvwxyz23456789");
         hb_config_set_str("ap_pass", s_pass);

@@ -3,6 +3,8 @@
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
+#include <fcntl.h>
+#include "hb_log.h"
 
 #define OFF_NAME 8
 
@@ -91,6 +93,24 @@ hb_result_t hb_cap_decode(const uint8_t *in, size_t len, hb_capture_t *out)
     return HB_OK;
 }
 
+/* Open the directory that holds `path` and fsync it, so the rename that put `path`
+ * there survives a power cut. Returns false when the filesystem will not do it. */
+bool hb_store_sync_dir(const char *path)
+{
+    char dir[256];   // a store path is a build-time constant and never near this
+    const int dn = snprintf(dir, sizeof dir, "%s", path ? path : "");
+    if (dn < 0 || dn >= (int)sizeof dir) return false;
+    char *slash = strrchr(dir, '/');
+    if (!slash) return false;
+    if (slash == dir) slash[1] = 0; else *slash = 0;
+    const int fd = open(dir, O_RDONLY);
+    if (fd < 0) { HB_LOGW("store", "cannot open %s to sync it", dir); return false; }
+    const bool ok = fsync(fd) == 0;
+    if (!ok) HB_LOGW("store", "directory %s refused fsync: the rename is not durable", dir);
+    close(fd);
+    return ok;
+}
+
 hb_result_t hb_cap_write(const char *path, const hb_capture_t *c)
 {
     if (!path || !c) return HB_ERR_ARG;
@@ -107,6 +127,12 @@ hb_result_t hb_cap_write(const char *path, const hb_capture_t *c)
     fclose(f);
     if (!ok) { remove(tmp); return HB_ERR; }
     if (rename(tmp, path) != 0) { remove(tmp); return HB_ERR; }
+    /* The bytes are durable but the name is not: a power cut right after the rename
+     * can lose the directory entry while the data survives, so the file the caller was
+     * told about may not exist after a restart (Q93). Best effort by design - FAT on
+     * this part may refuse to fsync a directory, and a refused fsync is logged, not
+     * turned into a write failure the caller cannot act on. */
+    hb_store_sync_dir(path);
     return HB_OK;
 }
 
