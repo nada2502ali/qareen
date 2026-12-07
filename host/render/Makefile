@@ -33,6 +33,8 @@ tests:
 	@/tmp/hb-tests/t-rsn
 	$(CC) -O1 -g -Wall -Wextra -DHB_HOST_BUILD -I../port/include -I../../components/qareen -I../../components/qareen/src/core -o /tmp/hb-tests/t-log ../tests/test_log.c ../../components/qareen/src/core/hb_log.c
 	@/tmp/hb-tests/t-log
+	$(CC) -O1 -g -Wall -Wextra -DHB_HOST_BUILD -I../port/include -I../../components/qareen -I../../components/qareen/src/core -o /tmp/hb-tests/t-lock ../tests/test_lock_backoff.c
+	@/tmp/hb-tests/t-lock
 	$(CC) -O1 -g -Wall -Wextra -DHB_HOST_BUILD -I../port/include -I../../components/qareen -I../../components/qareen/interfaces -I../../components/qareen/boards -I../../components/qareen/src/core -o /tmp/hb-tests/t-pins ../tests/test_pins.c ../../components/qareen/interfaces/hb_hal_pins.c
 	@/tmp/hb-tests/t-pins
 

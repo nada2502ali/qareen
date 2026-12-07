@@ -9,6 +9,7 @@
 static bool s_set;
 static bool s_loaded;
 static uint8_t s_tries;
+static uint8_t s_rounds;      // lockout rounds since the last correct PIN
 static uint64_t s_wait_until_ms;
 
 void hb_lock_hash(const char *pin, const uint8_t salt[16], uint8_t out[32])
@@ -123,6 +124,7 @@ bool hb_lock_verify(const char *pin)
     for (int i = 0; i < 32; i++) diff |= (uint8_t)(want[i] ^ got[i]);
     if (diff == 0) {
         s_tries = 0;
+        s_rounds = 0;
         s_wait_until_ms = 0;
         return true;
     }
@@ -132,10 +134,14 @@ bool hb_lock_verify(const char *pin)
         // Backoff doubles per exhausted round, capped at fifteen minutes. The
         // counter lives in RAM, so a power cycle clears it: this slows a person
         // at the keypad, it does not stop someone with the flash in a reader.
-        uint32_t wait = 30u << (s_tries - HB_LOCK_MAX_TRIES > 5 ? 5 : (s_tries - HB_LOCK_MAX_TRIES));
-        if (wait > 900) wait = 900;
+        /* The round counter, not the try counter: s_tries is cleared below, so
+         * deriving the shift from it made every wait 30 s and left the doubling,
+         * the five shifts and the cap unreachable (Q18). s_rounds advances once
+         * per lockout and is cleared by a correct PIN. */
+        const uint32_t wait = hb_lock_backoff_s(s_rounds);
         s_wait_until_ms = (uint64_t)(esp_timer_get_time() / 1000) + (uint64_t)wait * 1000;
         s_tries = 0;
+        if (s_rounds < 255) s_rounds++;
         HB_LOGW("lock", "too many attempts, waiting %u s", (unsigned)wait);
     }
     return false;

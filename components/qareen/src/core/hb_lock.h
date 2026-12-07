@@ -21,6 +21,17 @@ hb_result_t hb_lock_clear(void);
 bool hb_lock_verify(const char *pin);
 uint8_t hb_lock_tries_left(void);
 uint32_t hb_lock_wait_s(void);          // seconds still to wait, 0 when clear
+/* The lockout schedule, in one place and pure so a host test can hold it: 30 s,
+ * then doubling per exhausted round, capped at fifteen minutes. Q18: the counter
+ * was cleared on the same line that used it, so every wait was 30 s and the
+ * doubling, the five shifts and the cap were unreachable. */
+static inline uint32_t hb_lock_backoff_s(unsigned round)
+{
+    const unsigned shift = round > 5u ? 5u : round;
+    const uint32_t w = 30u << shift;
+    return w > 900u ? 900u : w;
+}
+
 const char *hb_lock_claim(void);        // the sentence the UI must show
 
 // Pure and testable: no storage, no clock.
