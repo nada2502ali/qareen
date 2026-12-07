@@ -54,6 +54,50 @@ static uint8_t cc1101_read_reg(uint8_t reg)
     return rx[1];
 }
 
+
+/* Every pin the profile names is claimed before anything runs, so a feature that
+ * asks for one is refused with the holder's name instead of silently taking it
+ * away from the keyboard, the panel or the ADC (N1). The labels are what the GPIO
+ * app shows when it has no free pin. */
+static void claim(const char *label, int pin)
+{
+    if (pin >= 0) (void)hb_hal_pin_claim(pin, label);
+}
+
+static void claim_board_pins(const hb_board_profile_t *bp)
+{
+    if (!bp) return;
+    claim("panel cs", bp->cs);
+    claim("panel dc", bp->dc);
+    claim("panel sclk", bp->sclk);
+    claim("panel mosi", bp->mosi);
+    claim("panel rst", bp->rst);
+    claim("panel bl", bp->bl);
+    for (int i = 0; i < HB_PANEL_DATA_PINS; i++) claim("panel data", bp->data[i]);
+    claim("panel wr", bp->wr);
+    claim("panel rd", bp->rd);
+    claim("in a", bp->in_a);
+    claim("in b", bp->in_b);
+    claim("in key", bp->in_key);
+    claim("radio cs", bp->radio_cs);
+    claim("radio irq", bp->radio_irq);
+    claim("radio busy", bp->radio_busy);
+    claim("radio rst", bp->radio_rst);
+    claim("radio dio1", bp->radio_dio1);
+    claim("radio sw0", bp->radio_sw0);
+    claim("radio sw1", bp->radio_sw1);
+    claim("i2c sda", bp->i2c_sda);
+    claim("i2c scl", bp->i2c_scl);
+    claim("sd cs", bp->sd_cs);
+    claim("sd mosi", bp->sd_mosi);
+    claim("sd miso", bp->sd_miso);
+    claim("sd sclk", bp->sd_sclk);
+    claim("pwr en", bp->pwr_en);
+    claim("batt adc", bp->batt_adc);
+    for (int i = 0; i < 3; i++) claim("kb sel", bp->kb_sel[i]);
+    for (int i = 0; i < HB_KB_IN_MAX; i++) claim("kb in", bp->kb_in[i]);
+}
+
 void hb_hal_init(void)
 {
     memset(&s_board, 0, sizeof(s_board));
@@ -62,6 +106,8 @@ void hb_hal_init(void)
 
     hb_profile_init();
     const hb_board_profile_t *bp = hb_profile_active();
+    hb_hal_pin_reset();
+    claim_board_pins(bp);
 
     uint8_t mac[6] = { 0 };
     esp_read_mac(mac, ESP_MAC_WIFI_STA);

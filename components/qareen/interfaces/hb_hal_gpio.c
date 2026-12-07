@@ -1,9 +1,18 @@
 #include "hb_hal.h"
+#include "hb_log.h"
 #include "driver/gpio.h"
 
 hb_result_t hb_hal_gpio_config(int pin, bool output)
 {
     if (pin < 0 || pin > 48) return HB_ERR_ARG;
+    /* A pin the board already uses is not the header's to drive: configuring it
+     * here would take it away from the keyboard, the panel or the ADC that the
+     * same boot set up (N1). The refusal names the owner so the caller can say
+     * why rather than showing a dead row. */
+    if (hb_hal_pin_claimed(pin)) {
+        HB_LOGW("gpio", "pin %d is held by %s", pin, hb_hal_pin_owner(pin));
+        return HB_ERR_BUSY;
+    }
     gpio_config_t c = {
         .pin_bit_mask = 1ULL << pin,
         .mode = output ? GPIO_MODE_INPUT_OUTPUT : GPIO_MODE_INPUT,

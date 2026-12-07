@@ -2,7 +2,7 @@ LVGL := ../../components/lvgl
 SRC_LVGL := $(shell find $(LVGL)/src -name '*.c')
 SRC_HB := $(filter-out ../../components/qareen/src/ui/hb_display.c,$(wildcard ../../components/qareen/src/ui/*.c)) $(wildcard ../../components/qareen/src/apps/*.c) \
           ../../components/qareen/src/core/hb_app.c ../../components/qareen/src/core/hb_scope.c ../../components/qareen/src/core/hb_gate.c ../../components/qareen/src/core/hb_token.c ../../components/qareen/src/core/hb_effect.c ../../components/qareen/src/core/hb_claim.c ../../components/qareen/src/core/hb_claims.c ../../components/qareen/src/core/hb_rsn.c ../../components/qareen/src/core/hb_caps.c ../../components/qareen/src/core/hb_detect.c \
-          ../../components/qareen/interfaces/hb_hal_host.c
+          ../../components/qareen/interfaces/hb_hal_host.c ../../components/qareen/interfaces/hb_hal_pins.c
 SRC_HOST := stubs.c main_render.c
 OBJ := $(patsubst %.c,obj/%.o,$(notdir $(SRC_LVGL) $(SRC_HB) $(SRC_HOST)))
 vpath %.c $(shell find $(LVGL)/src -type d) ../../components/qareen/src/ui ../../components/qareen/src/apps ../../components/qareen/src/core ../../components/qareen/interfaces .
@@ -33,6 +33,8 @@ tests:
 	@/tmp/hb-tests/t-rsn
 	$(CC) -O1 -g -Wall -Wextra -DHB_HOST_BUILD -I../port/include -I../../components/qareen -I../../components/qareen/src/core -o /tmp/hb-tests/t-log ../tests/test_log.c ../../components/qareen/src/core/hb_log.c
 	@/tmp/hb-tests/t-log
+	$(CC) -O1 -g -Wall -Wextra -DHB_HOST_BUILD -I../port/include -I../../components/qareen -I../../components/qareen/interfaces -I../../components/qareen/boards -I../../components/qareen/src/core -o /tmp/hb-tests/t-pins ../tests/test_pins.c ../../components/qareen/interfaces/hb_hal_pins.c
+	@/tmp/hb-tests/t-pins
 
 claims: render
 	./render claims
@@ -86,7 +88,15 @@ radio:
 	  echo "radio: the radio has one owner, and this file is not it:"; echo "$$bad"; exit 1; \
 	fi; echo "radio: every Wi-Fi mode change goes through the arbiter"
 
-sweep: render warn radio
+# A pin belongs to the board. Only the HAL layer may configure or drive one; a
+# feature asks for a role and gets a refusal with the holder's name (N1).
+pin:
+	@bad=$$(grep -rn -E "(^|[^_[:alnum:]])gpio_(config|set_level|get_level)\(" ../../components --include=*.c | grep -v "/interfaces/"); \
+	if [ -n "$$bad" ]; then \
+	  echo "pin: a pin belongs to the board, and this file is not the board:"; echo "$$bad"; exit 1; \
+	fi; echo "pin: no pin is driven outside the HAL"
+
+sweep: render warn radio pin
 	@./sweep.sh
 
 clean:

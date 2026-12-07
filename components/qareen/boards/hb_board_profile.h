@@ -27,6 +27,25 @@ typedef enum {
     HB_SIZE_XL,          // 1024x600 and above
 } hb_size_class_t;
 
+/* A feature asks for a role, never for a number.
+ *
+ * The GPIO app used to offer the literal pins {4,5,6,7} on every board; those are
+ * the keyboard matrix on a Cardputer and the panel's reset, chip select and
+ * data/command lines on a T-Display S3, and the app drove them as if the header
+ * were empty (N1). With roles there is no int to hardcode: a board says which pin
+ * a role is, or -1 when it has no such thing, and the app can only ask for a role.
+ * These four are the claimable slots: pins the board exposes and does not use
+ * itself. A board with none answers -1 for all four, and the app says so. */
+typedef enum {
+    HB_ROLE_GPIO_A = 0,
+    HB_ROLE_GPIO_B,
+    HB_ROLE_GPIO_C,
+    HB_ROLE_GPIO_D,
+    HB_ROLE__COUNT
+} hb_pin_role_t;
+
+const char *hb_role_name(hb_pin_role_t r);
+
 hb_size_class_t hb_size_class_for(uint16_t w, uint16_t h);
 const char *hb_size_class_name(hb_size_class_t c);
 

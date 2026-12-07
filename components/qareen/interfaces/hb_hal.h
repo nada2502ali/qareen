@@ -1,5 +1,6 @@
 #pragma once
 #include "hb_types.h"
+#include "hb_board_profile.h"
 
 // Hardware Abstraction Layer. Application and UI code never touch a driver
 // directly; every capability is behind these calls, and every call is allowed
@@ -95,6 +96,24 @@ uint32_t hb_hal_radio_refusals(void);
 /* The Wi-Fi mode, start and stop go through the arbiter, and only interfaces/
  * may call esp_wifi_set_mode, esp_wifi_start or esp_wifi_stop; `make radio`
  * fails the build for anything else (N2). */
+/* Pin ownership. The board claims every pin its profile uses at bring-up; the
+ * HAL refuses to configure a claimed pin, and the GPIO app offers only the free
+ * ones. Nothing outside interfaces/ may touch a pin directly, and `make pin`
+ * fails the build for anything that tries (N1). */
+void hb_hal_pin_reset(void);
+hb_result_t hb_hal_pin_claim(int pin, const char *owner);
+bool hb_hal_pin_claimed(int pin);
+const char *hb_hal_pin_owner(int pin);       // NULL when the pin is free
+int hb_hal_pin_free(int *out, int max);      // total free, writes up to max
+int hb_hal_pin_claimed_list(int *pins, const char **owners, int max);
+hb_result_t hb_hal_pin_release(int pin, const char *owner);   // holder only
+
+/* Roles, not numbers: the app asks for a role and the board answers the pin or
+ * -1. HB_ERR_NO_HW means this board has no such pin. */
+hb_result_t hb_hal_pin_claim_role(hb_pin_role_t role, const char *owner, int *pin);
+hb_result_t hb_hal_pin_release_role(hb_pin_role_t role, const char *owner);
+bool hb_hal_pin_role_exists(hb_pin_role_t role);
+
 hb_result_t hb_hal_radio_wifi_mode(const char *owner, int wifi_mode);
 hb_result_t hb_hal_radio_wifi_start(const char *owner);
 hb_result_t hb_hal_radio_wifi_stop(const char *owner);

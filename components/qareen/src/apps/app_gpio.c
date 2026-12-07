@@ -12,9 +12,19 @@ static lv_obj_t *s_box;
 static int s_pin = 5;
 static int s_level;
 
-static const int PINS[] = { 4, 5, 6, 7 };
-#define PIN_COUNT ((int)(sizeof PINS / sizeof PINS[0]))
-static int s_pin_i = 1;
+/* Roles, not numbers (N1). The board answers which pin a role is, or -1 when it
+ * has no such thing, so there is no int here to go stale against a board's
+ * wiring: {4,5,6,7} were the keyboard matrix on one board and the panel's reset,
+ * chip select and data/command lines on another. */
+static const hb_pin_role_t ROLES[] = { HB_ROLE_GPIO_A, HB_ROLE_GPIO_B, HB_ROLE_GPIO_C, HB_ROLE_GPIO_D };
+#define ROLE_COUNT ((int)(sizeof ROLES / sizeof ROLES[0]))
+static int s_role_i = -1;   // the role we hold, -1 when we hold none
+/* The box keeps the pointer it is given, not a copy, so the strings it draws must
+ * outlive this frame: two stack buffers here were read back as "@@WU" once the
+ * frame was gone, and then as a wild pointer. */
+static char s_pinval[24];
+static char s_held[16];
+static char s_why[72];
 
 static void say(const char *text, uint32_t color)
 {
@@ -35,14 +45,33 @@ static void set_level_text(void)
     hb_appbox_set_value(s_box, "Level", b);
 }
 
+/* Take the next claimable role, giving back the one we hold. A refused claim
+ * names its holder rather than showing a pin the board is already using. */
+static bool claim_next(void)
+{
+    for (int step = 1; step <= ROLE_COUNT; step++) {
+        const int i = (s_role_i + step + ROLE_COUNT) % ROLE_COUNT;
+        int pin = -1;
+        const hb_result_t r = hb_hal_pin_claim_role(ROLES[i], "gpio", &pin);
+        if (r == HB_OK) {
+            if (s_role_i >= 0) hb_hal_pin_release_role(ROLES[s_role_i], "gpio");
+            s_role_i = i;
+            s_pin = pin;
+            return true;
+        }
+    }
+    return false;
+}
+
 static void pin_cb(lv_event_t *e)
 {
     (void)e;
-    s_pin_i = (s_pin_i + 1) % PIN_COUNT;
-    s_pin = PINS[s_pin_i];
-    char b[24];
-    snprintf(b, sizeof(b), "GPIO %d", s_pin);
-    hb_appbox_set_value(s_box, "Pin", b);
+    if (!claim_next()) {
+        say2("No free pin: the board holds every one of them.", "No free pin", HB_C_WARN);
+        return;
+    }
+    snprintf(s_pinval, sizeof s_pinval, "GPIO %d", s_pin);
+    hb_appbox_set_value(s_box, "Pin", s_pinval);
     // The level shown belongs to the pin that was read, so changing the pin
     // clears it rather than leaving the previous pin's value on screen under a
     // new pin's name.
@@ -108,8 +137,41 @@ static lv_obj_t *view(lv_obj_t *parent)
 {
     s_box = hb_appbox_begin(parent, "LOCAL", "gpio");
 
+    /* A board with no claimable pin says so, and names what holds the pins it
+     * does have: on a cyberdeck that is the difference between a dead feature and
+     * a feature the reader can understand. */
+    s_role_i = -1;
+    s_pin = -1;
+    if (!claim_next()) {
+        int pins[8];
+        const char *own[8];
+        const int n = hb_hal_pin_claimed_list(pins, own, 8);
+        snprintf(s_pinval, sizeof s_pinval, "none free");
+        /* The holder's name is copied into this frame's own buffer: an option
+         * holds a pointer, and a pointer into the pin table is one more thing the
+         * box has to still be able to read when it draws. */
+        snprintf(s_held, sizeof s_held, "%s", own[0] ? own[0] : "the board");
+        /* The same six rows as the working page, with the pin named as absent.
+         * A different shape here would be a second layout to keep correct, and the
+         * box is built for one shape. */
+        const hb_opt_t none[] = {
+            { "Pin",       "none free", HB_OPT_READOUT, NULL, NULL },
+            { "Direction", "locked", HB_OPT_READOUT, NULL, NULL },
+            { "Pull",      "locked", HB_OPT_LOCKED,  NULL, NULL },
+            { "Drive",     "locked", HB_OPT_LOCKED,  NULL, NULL },
+            { "Read",      "locked", HB_OPT_LOCKED,  NULL, NULL },
+        };
+        hb_appbox_options(s_box, none, (uint8_t)(sizeof none / sizeof none[0]));
+        hb_appbox_set_state(s_box, "NO PIN", HB_C_WARN);
+        snprintf(s_why, sizeof s_why, "No free pin: %s and %d others belong to the board.",
+                 own[0] ? own[0] : "the header", n > 1 ? n - 1 : 0);
+        say2("No free pin on this board.", "No free pin", HB_C_WARN);
+        return s_box;
+    }
+    snprintf(s_pinval, sizeof s_pinval, "GPIO %d", s_pin);
+
     const hb_opt_t opts[] = {
-        { "Pin",       "GPIO 5",              HB_OPT_CHOICE,  pin_cb,  NULL },
+        { "Pin",       s_pinval,            HB_OPT_CHOICE,  pin_cb,  NULL },
         { "Direction", "action",           HB_OPT_READOUT, NULL,    NULL },
         { "Pull",      "locked",       HB_OPT_LOCKED,  NULL,    NULL },
         { "Level",     "0",                   HB_OPT_READOUT, NULL,    NULL },
@@ -124,8 +186,12 @@ static lv_obj_t *view(lv_obj_t *parent)
 
 static void stop(void)
 {
-    // Leaving the app must not leave a pin driven by a screen that is gone.
-    hb_hal_gpio_config(s_pin, false);
+    // Leaving the app must not leave a pin driven by a screen that is gone, and
+    // must not keep a claim the next app cannot see the owner of.
+    if (s_pin >= 0) hb_hal_gpio_config(s_pin, false);
+    if (s_role_i >= 0) hb_hal_pin_release_role(ROLES[s_role_i], "gpio");
+    s_role_i = -1;
+    s_pin = -1;
     s_box = NULL;
 }
 
