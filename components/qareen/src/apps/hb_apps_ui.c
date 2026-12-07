@@ -31,19 +31,25 @@ int hb_app_body_for(int bar_h)
      * keep their own copy of the arithmetic and drift apart.
      *
      * From the region, minus the button bar, the gap above it and the panel's own
-     * chrome. When that leaves less than two rows the strip gives its lines back
-     * first (D87), because an app squeezed to one row is worse than a shorter
+     * chrome. When that cannot hold even one row the strip gives its lines back
+     * first (D87), because an app squeezed below a row is worse than a shorter
      * activity strip. Then whole lines, rounded up, so text inside the body ends on
      * a line rather than through one; hb_app_body_fit() cuts a row body back to
-     * whole rows afterwards. */
+     * whole rows afterwards. The round-up may not spend room the page does not
+     * have: the panel is capped at the workspace height, and a body 5 px too tall
+     * is a body whose first row the cap cuts. */
     const int lh = hb_fonts()->f_xs->line_height;
     const int rh = hb_app_row_h();
     const int chrome = hb_app_panel_chrome();
     const int gap = bar_h > 0 ? 16 : 0;
-    int body = hb_app_region_h() - bar_h - gap - chrome;
-    if (body < 2 * rh) body = hb_ui_app_region_max() - bar_h - gap - chrome;
-    if (body < rh) body = rh;
-    body = ((body + lh - 1) / lh) * lh;
+    int avail = hb_app_region_h() - bar_h - gap - chrome;
+    if (avail < rh) avail = hb_ui_app_region_max() - bar_h - gap - chrome;
+    if (avail < rh) avail = rh;
+    int body = ((avail + lh - 1) / lh) * lh;
+    if (body > avail) {
+        const int lined = (avail / lh) * lh;
+        body = (lined >= rh) ? lined : rh;
+    }
     return body;
 }
 
@@ -129,6 +135,17 @@ void hb_app_body_fit(lv_obj_t *body)
     lv_obj_update_layout(body);
     const int32_t limit = lv_obj_get_height(body);
     const int32_t gap = (int32_t)lv_obj_get_style_pad_row(body, 0);
+    /* One item taller than the body is the paragraph case: a note, not a list. Its
+     * rows are line boxes, so the body ends on a line of it and never through one. */
+    if (lv_obj_get_child_count(body) > 0) {
+        lv_obj_t *first = lv_obj_get_child(body, 0);
+        if (!lv_obj_has_flag(first, LV_OBJ_FLAG_HIDDEN) && (int32_t)lv_obj_get_height(first) > limit) {
+            const int32_t lh = hb_fonts()->f_xs->line_height;
+            const int32_t lined = (limit / lh) * lh;
+            if (lined >= lh && lined != limit) lv_obj_set_height(body, (lv_coord_t)lined);
+            return;
+        }
+    }
     int32_t sum = 0;
     uint32_t n = lv_obj_get_child_count(body);
     for (uint32_t i = 0; i < n; i++) {
@@ -183,7 +200,13 @@ lv_obj_t *hb_app_row(lv_obj_t *parent, const char *left, const char *right, uint
     if (stacked) lv_obj_set_width(l, lv_pct(100));
     else { lv_obj_set_flex_grow(l, 1); lv_obj_set_style_pad_right(l, 8, 0); }
     lv_obj_t *v = hb_label(r, right, color, hb_fonts()->f_sm);
-    if (stacked) { lv_obj_set_width(v, lv_pct(100)); lv_label_set_long_mode(v, LV_LABEL_LONG_DOT); }
+    /* The value never wraps, in either shape. A row is one line high or two when
+     * stacked, and a value that wraps into the space above it is a value cut in
+     * half: on a 170 px board "CC1101 ready, RX only" did exactly that. A dotted
+     * value says it is short; a wrapped one pretends the row is taller than it is. */
+    lv_label_set_long_mode(v, LV_LABEL_LONG_DOT);
+    lv_obj_set_height(v, hb_fonts()->f_sm->line_height);
+    if (stacked) lv_obj_set_width(v, lv_pct(100));
     return r;
 }
 
