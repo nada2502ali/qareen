@@ -158,10 +158,25 @@ void hb_screen_caps_build(lv_obj_t *parent)
     }
     {
         char line[64];
-        snprintf(line, sizeof line, "%d refused, %d gated, %d built",
+        /* A stub is not a built capability. The register says "the code exists and
+         * does nothing behind the claim", and the page counted those rows in
+         * "N built" and filed them under a heading that says BUILT while each
+         * row's own state word said STUB (Q54): the one screen whose job is to
+         * say what the device does was claiming two capabilities it does not
+         * have. STUB is its own count and its own section. */
+        snprintf(line, sizeof line, "%d refused, %d gated, %d stub, %d built",
                  count_decision(HB_DEC_REFUSED), count_decision(HB_DEC_GATED),
-                 count_decision(HB_DEC_BUILT) + count_decision(HB_DEC_STUB));
-        hb_label(parent, line, HB_C_TXT2, hb_fonts()->f_xs);
+                 count_decision(HB_DEC_STUB), count_decision(HB_DEC_BUILT));
+        lv_obj_t *cnt = hb_label(parent, line, HB_C_TXT2, hb_fonts()->f_xs);
+        /* Four counts make the line 196 px wide, which is 26 px more than a
+         * 170 px page has. Wrapped it is two lines; a content-sized label would
+         * have run off the panel (Q54). */
+        lv_obj_update_layout(parent);
+        const lv_coord_t pw = lv_obj_get_content_width(parent);
+        if (pw > 0) {
+            lv_obj_set_width(cnt, pw);
+            lv_label_set_long_mode(cnt, LV_LABEL_LONG_WRAP);
+        }
     }
 
     const bool two = list_needs_two_lines(parent);
@@ -174,9 +189,14 @@ void hb_screen_caps_build(lv_obj_t *parent)
     for (uint32_t i = 0; i < HB_CLAIM_COUNT; i++)
         if (hb_claims[i].decision == HB_DEC_GATED) claim_row(parent, &hb_claims[i], two);
 
+    section(parent, "STUB");
+    for (uint32_t i = 0; i < HB_CLAIM_COUNT; i++)
+        if (hb_claims[i].decision == HB_DEC_STUB) claim_row(parent, &hb_claims[i], two);
+
     section(parent, "BUILT");
     for (uint32_t i = 0; i < HB_CLAIM_COUNT; i++)
-        if (hb_claims[i].decision != HB_DEC_REFUSED && hb_claims[i].decision != HB_DEC_GATED)
+        if (hb_claims[i].decision != HB_DEC_REFUSED && hb_claims[i].decision != HB_DEC_GATED &&
+            hb_claims[i].decision != HB_DEC_STUB)
             claim_row(parent, &hb_claims[i], two);
 }
 
