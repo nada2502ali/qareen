@@ -53,10 +53,20 @@ static void page_show(lv_obj_t *page)
             lv_obj_add_flag(pages[i], LV_OBJ_FLAG_HIDDEN);
         }
     }
-    if (s_dock) {
-        if (page == s_home) lv_obj_clear_flag(s_dock, LV_OBJ_FLAG_HIDDEN);
-        else lv_obj_add_flag(s_dock, LV_OBJ_FLAG_HIDDEN);
+    // The launcher now draws its own header, pillar rail and footer through the
+    // toolkit, so the shared status band, the content container and the dock are
+    // hidden while it is up. App and settings pages keep the old chrome until
+    // they are rebuilt the same way.
+    bool home = (page == s_home);
+    if (s_bar) {
+        if (home) lv_obj_add_flag(s_bar, LV_OBJ_FLAG_HIDDEN);
+        else lv_obj_clear_flag(s_bar, LV_OBJ_FLAG_HIDDEN);
     }
+    if (s_content) {
+        if (home) lv_obj_add_flag(s_content, LV_OBJ_FLAG_HIDDEN);
+        else lv_obj_clear_flag(s_content, LV_OBJ_FLAG_HIDDEN);
+    }
+    if (s_dock) lv_obj_add_flag(s_dock, LV_OBJ_FLAG_HIDDEN);
 }
 
 void hb_ui_show_home(void)
@@ -198,9 +208,13 @@ void hb_ui_init(void)
     lv_obj_align(s_content, LV_ALIGN_TOP_MID, 0, 34);
     lv_obj_clear_flag(s_content, LV_OBJ_FLAG_SCROLLABLE);
 
-    s_home = lv_obj_create(s_content);
+    // The launcher owns the whole panel: it is a child of the screen, not of the
+    // content container, because its header and footer are the bands the other
+    // pages get from the shared chrome.
+    s_home = lv_obj_create(s_root);
     lv_obj_remove_style_all(s_home);
     lv_obj_set_size(s_home, lv_pct(100), lv_pct(100));
+    lv_obj_set_pos(s_home, 0, 0);
     hb_screen_home_build(s_home);
 
     s_app = lv_obj_create(s_content);

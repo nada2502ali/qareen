@@ -4,6 +4,7 @@
 #include "lvgl.h"
 #include "hb_theme.h"
 #include "hb_icons_px.h"
+#include "hb_claims.h"
 
 /* Geometry for one panel. Every number a screen needs comes from here: no
  * screen hardcodes a pixel. Ported from docs/UI/signal.py (class Geo), which is
@@ -37,13 +38,37 @@ uint16_t hb_measure(const hb_geo_out_t *g);
 
 /* Draw primitives. Each is one lv_obj with a DRAW_MAIN handler: no widget
  * class is instantiated, which is the rule the design system sets.
- * hb_row is implemented; hb_tile, hb_header, hb_footer, hb_progress, hb_bars,
- * hb_waterfall, hb_scroll, hb_detail, hb_readout, hb_rail, hb_dialog, hb_intro
- * and hb_toast are still to be written. */
+ * Written: hb_row, hb_header, hb_footer, hb_tile, hb_rail.
+ * Still to be written: hb_progress, hb_bars, hb_waterfall, hb_scroll,
+ * hb_detail, hb_readout, hb_dialog, hb_intro, hb_toast. */
 lv_obj_t *hb_row(lv_obj_t *parent, const hb_geo_out_t *g, const char *label,
                  const char *value, bool inverse, int w);
 void hb_row_set_value(lv_obj_t *row, const char *value);
 void hb_row_set_inverse(lv_obj_t *row, bool inverse);
+
+/* One launcher cell. `claim_id` is an id from the claim register; the state of
+ * that claim is drawn in the sub-line, and a REFUSED claim makes the tile
+ * unopenable no matter what the caller asked for. `sub` is only used when the
+ * tile has no claim. */
+typedef struct {
+    const char *label;
+    const char *sub;
+    const char *icon;      /* pixel icon key, NULL draws none */
+    const char *claim_id;
+    bool selected;
+    bool locked;           /* unopenable for a reason outside the register */
+} hb_tile_cfg_t;
+
+lv_obj_t *hb_tile(lv_obj_t *parent, const hb_geo_out_t *g, const hb_tile_cfg_t *cfg);
+bool hb_tile_opens(lv_obj_t *tile);
+/* Measured height of one tile: the class cell height, or taller when the icon
+ * for this key is a 24 grid and the class asks for 16. The grid pitch comes
+ * from this, so tiles cannot overlap the row below. */
+uint16_t hb_tile_height(const hb_geo_out_t *g, const char *icon);
+
+/* Pillar rail. Icons only below L; icons plus names from L. */
+lv_obj_t *hb_rail(lv_obj_t *parent, const hb_geo_out_t *g, const char *const *names,
+                  const char *const *icons, uint8_t n, uint8_t active);
 
 lv_obj_t *hb_header(lv_obj_t *parent, const hb_geo_out_t *g, const char *id,
                     const char *scope, uint8_t battery, bool sd_ok);

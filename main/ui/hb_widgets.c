@@ -72,6 +72,47 @@ static const char *icon_key(hb_icon_t icon)
     }
 }
 
+void hb_px_blit(lv_layer_t *layer, const lv_area_t *box, const uint32_t *rows,
+                uint8_t w, uint8_t h, uint8_t scale, uint32_t color)
+{
+    if (!layer || !box || !rows || !w || !h) return;
+    lv_draw_rect_dsc_t d;
+    lv_draw_rect_dsc_init(&d);
+    d.bg_opa = LV_OPA_COVER;
+    d.bg_color = lv_color_hex(color);
+    d.radius = 0;
+    int s = scale ? scale : 1;
+    for (int y = 0; y < h; y++) {
+        int x = 0;
+        while (x < w) {
+            if (!((rows[y] >> (w - 1 - x)) & 1u)) { x++; continue; }
+            int run = 1;
+            while (x + run < w && ((rows[y] >> (w - 1 - (x + run))) & 1u)) run++;
+            lv_area_t a;
+            a.x1 = box->x1 + x * s;
+            a.y1 = box->y1 + y * s;
+            a.x2 = a.x1 + run * s - 1;
+            a.y2 = a.y1 + s - 1;
+            lv_draw_rect(layer, &d, &a);
+            x += run;
+        }
+    }
+}
+
+const hb_px_icon_t *hb_px_icon(const char *key, int size, uint8_t *scale)
+{
+    uint8_t s = 1;
+    const hb_px_icon_t *px = NULL;
+    if (!key) return NULL;
+    if (size <= 16) px = px_lookup(hb_px_icons_16, HB_PX_ICONS_16_COUNT, key);
+    if (!px) {
+        px = px_lookup(hb_px_icons_24, HB_PX_ICONS_24_COUNT, key);
+        if (px && size >= 48) s = 2;
+    }
+    if (scale) *scale = s;
+    return px;
+}
+
 static void icon_draw_cb(lv_event_t *e)
 {
     lv_obj_t *obj = lv_event_get_target(e);
@@ -80,28 +121,7 @@ static void icon_draw_cb(lv_event_t *e)
     if (!c || !c->px || !layer) return;
     lv_area_t box;
     lv_obj_get_coords(obj, &box);
-    lv_draw_rect_dsc_t d;
-    lv_draw_rect_dsc_init(&d);
-    d.bg_opa = LV_OPA_COVER;
-    d.bg_color = lv_color_hex(c->color);
-    d.radius = 0;
-    const hb_px_icon_t *px = c->px;
-    int s = c->scale;
-    for (int y = 0; y < px->h; y++) {
-        int x = 0;
-        while (x < px->w) {
-            if (!((px->rows[y] >> (px->w - 1 - x)) & 1u)) { x++; continue; }
-            int run = 1;
-            while (x + run < px->w && ((px->rows[y] >> (px->w - 1 - (x + run))) & 1u)) run++;
-            lv_area_t a;
-            a.x1 = box.x1 + x * s;
-            a.y1 = box.y1 + y * s;
-            a.x2 = a.x1 + run * s - 1;
-            a.y2 = a.y1 + s - 1;
-            lv_draw_rect(layer, &d, &a);
-            x += run;
-        }
-    }
+    hb_px_blit(layer, &box, c->px->rows, c->px->w, c->px->h, c->scale, c->color);
 }
 
 void hb_ctx_free_cb(lv_event_t *e)
@@ -114,13 +134,8 @@ lv_obj_t *hb_icon(lv_obj_t *parent, hb_icon_t icon, int size, uint32_t color)
 {
     const char *key = icon_key(icon);
     if (!key) return NULL;
-    const hb_px_icon_t *px = NULL;
     uint8_t scale = 1;
-    if (size <= 16) px = px_lookup(hb_px_icons_16, HB_PX_ICONS_16_COUNT, key);
-    if (!px) {
-        px = px_lookup(hb_px_icons_24, HB_PX_ICONS_24_COUNT, key);
-        if (px && size >= 48) scale = 2;
-    }
+    const hb_px_icon_t *px = hb_px_icon(key, size, &scale);
     if (!px) return NULL;
     lv_obj_t *o = lv_obj_create(parent);
     lv_obj_remove_style_all(o);
@@ -146,26 +161,7 @@ typedef struct { const hb_logo_t *lg; uint32_t fill, edge; uint8_t scale; } hb_l
 static void logo_layer(lv_layer_t *layer, const lv_area_t *box, const uint32_t *rows,
                        uint8_t w, uint8_t h, int s, uint32_t color)
 {
-    lv_draw_rect_dsc_t d;
-    lv_draw_rect_dsc_init(&d);
-    d.bg_opa = LV_OPA_COVER;
-    d.bg_color = lv_color_hex(color);
-    d.radius = 0;
-    for (int y = 0; y < h; y++) {
-        int x = 0;
-        while (x < w) {
-            if (!((rows[y] >> (w - 1 - x)) & 1u)) { x++; continue; }
-            int run = 1;
-            while (x + run < w && ((rows[y] >> (w - 1 - (x + run))) & 1u)) run++;
-            lv_area_t a;
-            a.x1 = box->x1 + x * s;
-            a.y1 = box->y1 + y * s;
-            a.x2 = a.x1 + run * s - 1;
-            a.y2 = a.y1 + s - 1;
-            lv_draw_rect(layer, &d, &a);
-            x += run;
-        }
-    }
+    hb_px_blit(layer, box, rows, w, h, (uint8_t)s, color);
 }
 
 static void logo_draw_cb(lv_event_t *e)

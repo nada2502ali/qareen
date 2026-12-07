@@ -92,9 +92,12 @@ uint16_t hb_measure(const hb_geo_out_t *g) { return g->cell_min_h; }
 // A row is drawn, not a widget with states: background, one hairline under it,
 // and the 2 px accent at the leading edge when it is the selected one.
 
+// Strings are copied, never borrowed: a caller may format a value on its own
+// stack, and a borrowed pointer there dangles as soon as the caller returns.
+// That is exactly how the first version of this screen lost every stat value.
 typedef struct {
-    const char *label;
-    const char *value;
+    char label[32];
+    char value[28];
     const lv_font_t *lf, *vf;
     uint32_t fg, fg2;
     bool inverse;
@@ -132,19 +135,21 @@ static void row_draw_cb(lv_event_t *e)
     ld.color = lv_color_hex(c->fg);
     ld.font = c->lf;
     ld.text_local = 1;
-    if (c->label) {
+    if (c->label[0]) {
         ld.text = c->label;
         lv_area_t a = { (lv_coord_t)(box.x1 + 4), box.y1,
                         (lv_coord_t)(box.x2 - 4), (lv_coord_t)(box.y1 + h - 1) };
         lv_draw_label(layer, &ld, &a);
     }
-    if (c->value) {
+    if (c->value[0]) {
         ld.color = lv_color_hex(c->fg2);
         ld.font = c->vf;
         ld.text = c->value;
-        int vw = (int)strlen(c->value) * (int)(c->vf ? 0 : 0);
-        (void)vw;
-        lv_area_t a = { (lv_coord_t)(box.x2 - 4 - 200), box.y1,
+        // Right-aligned by measured width, not by a fixed 200 px window: the
+        // value must not run under the label on a narrow panel.
+        int vw = c->vf ? (int)lv_text_get_width(c->value, (uint32_t)strlen(c->value), c->vf, 0) : 0;
+        if (vw > (box.x2 - box.x1) / 2) vw = (box.x2 - box.x1) / 2;
+        lv_area_t a = { (lv_coord_t)(box.x2 - 4 - vw), box.y1,
                         (lv_coord_t)(box.x2 - 4), (lv_coord_t)(box.y1 + h - 1) };
         lv_draw_label(layer, &ld, &a);
     }
@@ -159,8 +164,8 @@ lv_obj_t *hb_row(lv_obj_t *parent, const hb_geo_out_t *g, const char *label,
     lv_obj_clear_flag(o, LV_OBJ_FLAG_SCROLLABLE);
     row_ctx_t *c = (row_ctx_t *)lv_malloc(sizeof *c);
     if (!c) { lv_obj_delete(o); return NULL; }
-    c->label = label;
-    c->value = value;
+    snprintf(c->label, sizeof c->label, "%s", label ? label : "");
+    snprintf(c->value, sizeof c->value, "%s", value ? value : "");
     c->lf = hb_font_for_cell(g->face->body.cell_h);
     c->vf = hb_font_for_cell(g->face->micro.cell_h);
     c->fg = inverse ? HB_C_BG : HB_C_TXT;
@@ -176,7 +181,7 @@ void hb_row_set_value(lv_obj_t *row, const char *value)
     if (!row) return;
     row_ctx_t *c = (row_ctx_t *)lv_obj_get_user_data(row);
     if (!c) return;
-    c->value = value;
+    snprintf(c->value, sizeof c->value, "%s", value ? value : "");
     lv_obj_invalidate(row);
 }
 
@@ -197,7 +202,7 @@ void hb_row_set_inverse(lv_obj_t *row, bool inverse)
 // panel shows fewer facts instead of half a word.
 
 typedef struct {
-    const char *id, *scope;
+    char id[20], scope[44];
     uint8_t battery;
     bool sd_ok;
     const lv_font_t *f;
@@ -227,14 +232,14 @@ static void header_draw_cb(lv_event_t *e)
     lv_draw_label_dsc_init(&ld);
     ld.font = c->f;
     ld.text_local = 1;
-    if (c->id) {
+    if (c->id[0]) {
         ld.text = c->id;
         ld.color = lv_color_hex(HB_C_TXT);
         lv_area_t a = { (lv_coord_t)(box.x1 + 4), box.y1, (lv_coord_t)(box.x1 + w / 2), box.y2 };
         lv_draw_label(layer, &ld, &a);
     }
     char right[24];
-    if (w >= 300 && c->scope) {
+    if (w >= 300 && c->scope[0]) {
         ld.text = c->scope;
         ld.color = lv_color_hex(HB_C_TXT2);
         lv_area_t a = { (lv_coord_t)(box.x1 + w / 2), box.y1, (lv_coord_t)(box.x2 - 60), box.y2 };
@@ -257,8 +262,8 @@ lv_obj_t *hb_header(lv_obj_t *parent, const hb_geo_out_t *g, const char *id,
     lv_obj_clear_flag(o, LV_OBJ_FLAG_SCROLLABLE);
     header_ctx_t *c = (header_ctx_t *)lv_malloc(sizeof *c);
     if (!c) { lv_obj_delete(o); return NULL; }
-    c->id = id;
-    c->scope = scope;
+    snprintf(c->id, sizeof c->id, "%s", id ? id : "");
+    snprintf(c->scope, sizeof c->scope, "%s", scope ? scope : "");
     c->battery = battery;
     c->sd_ok = sd_ok;
     c->f = hb_font_for_cell(g->face->micro.cell_h);
@@ -271,7 +276,7 @@ lv_obj_t *hb_header(lv_obj_t *parent, const hb_geo_out_t *g, const char *id,
 // Hint band: the key in accent, the action in dim. Items that do not fit are
 // dropped, never clipped mid-word.
 
-typedef struct { const char *keys[4], *acts[4]; uint8_t n; const lv_font_t *f; } footer_ctx_t;
+typedef struct { char keys[4][10], acts[4][24]; uint8_t n; const lv_font_t *f; } footer_ctx_t;
 
 static void footer_draw_cb(lv_event_t *e)
 {
@@ -318,8 +323,268 @@ lv_obj_t *hb_footer(lv_obj_t *parent, const hb_geo_out_t *g, const char *const *
     if (!c) { lv_obj_delete(o); return NULL; }
     c->n = n;
     c->f = hb_font_for_cell(g->face->micro.cell_h);
-    for (uint8_t i = 0; i < n; i++) { c->keys[i] = keys[i]; c->acts[i] = acts[i]; }
+    for (uint8_t i = 0; i < n; i++) {
+        snprintf(c->keys[i], sizeof c->keys[i], "%s", keys[i] ? keys[i] : "");
+        snprintf(c->acts[i], sizeof c->acts[i], "%s", acts[i] ? acts[i] : "");
+    }
     lv_obj_add_event_cb(o, footer_draw_cb, LV_EVENT_DRAW_MAIN, c);
+    lv_obj_add_event_cb(o, hb_ctx_free_cb, LV_EVENT_DELETE, c);
+    return o;
+}
+
+// ---------------------------------------------------------------- tile
+// One launcher cell, drawn from the claim register. The sub-line is the state
+// of a claim, not a caption somebody typed into a screen: a tile whose claim is
+// REFUSED cannot be opened, and hb_tile refuses the click flag itself so a
+// caller cannot opt out of that.
+
+typedef struct {
+    char label[28];
+    char sub[28];
+    const hb_px_icon_t *icon;
+    uint8_t icon_scale;
+    bool selected, locked, has_claim;
+    hb_cap_state_t state;
+    const lv_font_t *lf, *sf;
+    uint16_t pad, gap, icon_px, label_h;
+} tile_ctx_t;
+
+// Cut on a space where one is available: a cell shows fewer words rather than
+// half a word, the same rule the header and footer follow.
+static void fit_text(char *dst, size_t dst_n, const char *src, int max_px, uint8_t advance)
+{
+    if (!dst || dst_n == 0) return;
+    dst[0] = 0;
+    if (!src || !advance) return;
+    int fit = max_px / advance;
+    if (fit < 1) return;
+    size_t len = strlen(src);
+    if ((int)len <= fit) { snprintf(dst, dst_n, "%s", src); return; }
+    if (fit <= 2) return;
+    size_t cut = (size_t)(fit - 2);
+    while (cut > 0 && src[cut] != ' ') cut--;
+    if (cut == 0) cut = (size_t)(fit - 2);
+    snprintf(dst, dst_n, "%.*s..", (int)cut, src);
+}
+
+static void tile_draw_cb(lv_event_t *e)
+{
+    lv_obj_t *obj = lv_event_get_target(e);
+    tile_ctx_t *c = (tile_ctx_t *)lv_event_get_user_data(e);
+    lv_layer_t *layer = lv_event_get_layer(e);
+    if (!c || !layer) return;
+    lv_area_t box;
+    lv_obj_get_coords(obj, &box);
+
+    lv_draw_rect_dsc_t d;
+    lv_draw_rect_dsc_init(&d);
+    d.radius = 0;
+    d.bg_opa = LV_OPA_COVER;
+    d.bg_color = lv_color_hex(HB_C_LINE);
+    lv_area_t right = { box.x2, box.y1, box.x2, box.y2 };
+    lv_draw_rect(layer, &d, &right);
+    lv_area_t bottom = { box.x1, box.y2, box.x2, box.y2 };
+    lv_draw_rect(layer, &d, &bottom);
+    if (c->selected) {
+        d.bg_color = lv_color_hex(HB_C_CYAN);
+        lv_area_t edge = { box.x1, box.y1, (lv_coord_t)(box.x1 + 1), box.y2 };
+        lv_draw_rect(layer, &d, &edge);
+    }
+
+    if (c->icon) {
+        lv_area_t ib;
+        ib.x1 = (lv_coord_t)(box.x1 + c->pad);
+        ib.y1 = (lv_coord_t)(box.y1 + c->pad);
+        ib.x2 = (lv_coord_t)(ib.x1 + c->icon->w * c->icon_scale - 1);
+        ib.y2 = (lv_coord_t)(ib.y1 + c->icon->h * c->icon_scale - 1);
+        hb_px_blit(layer, &ib, c->icon->rows, c->icon->w, c->icon->h, c->icon_scale,
+                   c->locked ? HB_C_DISABLED : HB_C_CYAN);
+    }
+
+    lv_draw_label_dsc_t ld;
+    lv_draw_label_dsc_init(&ld);
+    ld.text_local = 1;
+    int ty = box.y1 + c->pad + c->icon_px + c->gap;
+    if (c->label[0]) {
+        ld.text = c->label;
+        ld.font = c->lf;
+        ld.color = lv_color_hex(c->locked ? HB_C_DISABLED : HB_C_TXT);
+        lv_area_t a = { (lv_coord_t)(box.x1 + c->pad), (lv_coord_t)ty,
+                        (lv_coord_t)(box.x2 - c->pad), (lv_coord_t)(ty + c->label_h) };
+        lv_draw_label(layer, &ld, &a);
+    }
+    if (c->sub[0]) {
+        uint32_t col = HB_C_TXT2;
+        if (c->has_claim && c->state != HB_CAP_PROVEN) col = HB_C_WARN;
+        ld.text = c->sub;
+        ld.font = c->sf;
+        ld.color = lv_color_hex(col);
+        lv_area_t a = { (lv_coord_t)(box.x1 + c->pad),
+                        (lv_coord_t)(ty + c->label_h + 1),
+                        (lv_coord_t)(box.x2 - c->pad), box.y2 };
+        lv_draw_label(layer, &ld, &a);
+    }
+}
+
+uint16_t hb_tile_height(const hb_geo_out_t *g, const char *icon)
+{
+    uint8_t scale = 1;
+    const hb_px_icon_t *px = hb_px_icon(icon, g->icon_px, &scale);
+    uint16_t ic = px ? (uint16_t)(px->h * scale) : g->icon_px;
+    if (ic < g->icon_px) ic = g->icon_px;
+    return (uint16_t)(2 * g->pad + ic + g->gap + g->face->body.cell_h + g->face->micro.cell_h + 3);
+}
+
+lv_obj_t *hb_tile(lv_obj_t *parent, const hb_geo_out_t *g, const hb_tile_cfg_t *cfg)
+{
+    if (!parent || !g || !cfg) return NULL;
+    const hb_claim_t *cl = cfg->claim_id ? hb_claim_by_id(cfg->claim_id) : NULL;
+    bool locked = cfg->locked || (cl && cl->state == HB_CAP_REFUSED);
+
+    lv_obj_t *o = lv_obj_create(parent);
+    lv_obj_remove_style_all(o);
+    lv_obj_set_size(o, g->cell_w, hb_tile_height(g, cfg->icon));
+    lv_obj_clear_flag(o, LV_OBJ_FLAG_SCROLLABLE);
+    if (!locked) lv_obj_add_flag(o, LV_OBJ_FLAG_CLICKABLE);
+
+    tile_ctx_t *c = (tile_ctx_t *)lv_malloc(sizeof *c);
+    if (!c) { lv_obj_delete(o); return NULL; }
+    memset(c, 0, sizeof *c);
+    int max_w = (int)g->cell_w - 2 * (int)g->pad - 2;
+    // The label steps down one face before it is cut: "CREDENTIAL CAPTURE" is
+    // eighteen characters and the body face fits seventeen at this width, so it
+    // is set in the micro face rather than shown as "CREDENTIAL..".
+    c->lf = hb_font_for_cell(g->face->body.cell_h);
+    c->label_h = g->face->body.cell_h;
+    fit_text(c->label, sizeof c->label, cfg->label, max_w, g->face->body.advance);
+    if (cfg->label && strlen(cfg->label) > strlen(c->label)) {
+        char alt[28];
+        fit_text(alt, sizeof alt, cfg->label, max_w, g->face->micro.advance);
+        if (strlen(alt) > strlen(c->label)) {
+            snprintf(c->label, sizeof c->label, "%s", alt);
+            c->lf = hb_font_for_cell(g->face->micro.cell_h);
+            c->label_h = g->face->micro.cell_h;
+        }
+    }
+    const char *sub = cl ? hb_cap_state_name(cl->state) : cfg->sub;
+    fit_text(c->sub, sizeof c->sub, sub, max_w, g->face->micro.advance);
+    c->has_claim = cl != NULL;
+    c->state = cl ? cl->state : HB_CAP_PROVEN;
+    c->locked = locked;
+    c->selected = cfg->selected;
+    c->icon = hb_px_icon(cfg->icon, g->icon_px, &c->icon_scale);
+    c->sf = hb_font_for_cell(g->face->micro.cell_h);
+    c->pad = g->pad;
+    c->gap = g->gap;
+    c->icon_px = g->icon_px;
+    lv_obj_add_event_cb(o, tile_draw_cb, LV_EVENT_DRAW_MAIN, c);
+    lv_obj_add_event_cb(o, hb_ctx_free_cb, LV_EVENT_DELETE, c);
+    return o;
+}
+
+bool hb_tile_opens(lv_obj_t *tile)
+{
+    if (!tile) return false;
+    tile_ctx_t *c = (tile_ctx_t *)lv_obj_get_user_data(tile);
+    return c && !c->locked;
+}
+
+// ---------------------------------------------------------------- rail
+// The pillar rail: a hairline down the right edge and one line per pillar. The
+// active pillar is the only thing on the screen drawn in the accent.
+
+#define HB_RAIL_MAX 8
+
+typedef struct {
+    const char *name[HB_RAIL_MAX];
+    const hb_px_icon_t *icon[HB_RAIL_MAX];
+    uint8_t scale[HB_RAIL_MAX];
+    bool active[HB_RAIL_MAX];
+    uint8_t n;
+    const lv_font_t *f;
+    uint16_t icon_x, label_x, item_h, w;
+    bool labels;
+} rail_ctx_t;
+
+static void rail_draw_cb(lv_event_t *e)
+{
+    lv_obj_t *obj = lv_event_get_target(e);
+    rail_ctx_t *c = (rail_ctx_t *)lv_event_get_user_data(e);
+    lv_layer_t *layer = lv_event_get_layer(e);
+    if (!c || !layer) return;
+    lv_area_t box;
+    lv_obj_get_coords(obj, &box);
+
+    lv_draw_rect_dsc_t d;
+    lv_draw_rect_dsc_init(&d);
+    d.radius = 0;
+    d.bg_opa = LV_OPA_COVER;
+    d.bg_color = lv_color_hex(HB_C_LINE);
+    lv_area_t rule = { (lv_coord_t)(box.x2), box.y1, (lv_coord_t)(box.x2), box.y2 };
+    lv_draw_rect(layer, &d, &rule);
+
+    lv_draw_label_dsc_t ld;
+    lv_draw_label_dsc_init(&ld);
+    ld.text_local = 1;
+    ld.font = c->f;
+    for (uint8_t i = 0; i < c->n; i++) {
+        int y = box.y1 + i * c->item_h;
+        if (y > box.y2) break;
+        if (c->active[i]) {
+            d.bg_color = lv_color_hex(HB_C_CYAN);
+            lv_area_t edge = { box.x1, (lv_coord_t)y, (lv_coord_t)(box.x1 + 1),
+                               (lv_coord_t)(y + c->item_h - 1) };
+            lv_draw_rect(layer, &d, &edge);
+        }
+        if (c->icon[i]) {
+            lv_area_t ib;
+            ib.x1 = (lv_coord_t)(box.x1 + c->icon_x);
+            ib.y1 = (lv_coord_t)y;
+            ib.x2 = (lv_coord_t)(ib.x1 + c->icon[i]->w * c->scale[i] - 1);
+            ib.y2 = (lv_coord_t)(ib.y1 + c->icon[i]->h * c->scale[i] - 1);
+            hb_px_blit(layer, &ib, c->icon[i]->rows, c->icon[i]->w, c->icon[i]->h,
+                       c->scale[i], c->active[i] ? HB_C_CYAN : HB_C_TXT2);
+        }
+        if (c->labels && c->name[i]) {
+            ld.text = c->name[i];
+            ld.color = lv_color_hex(c->active[i] ? HB_C_CYAN : HB_C_TXT2);
+            lv_area_t a = { (lv_coord_t)(box.x1 + c->label_x), (lv_coord_t)y,
+                            (lv_coord_t)(box.x2 - 2), (lv_coord_t)(y + c->item_h) };
+            lv_draw_label(layer, &ld, &a);
+        }
+    }
+}
+
+lv_obj_t *hb_rail(lv_obj_t *parent, const hb_geo_out_t *g, const char *const *names,
+                  const char *const *icons, uint8_t n, uint8_t active)
+{
+    if (!parent || !g) return NULL;
+    if (n > HB_RAIL_MAX) n = HB_RAIL_MAX;
+    lv_obj_t *o = lv_obj_create(parent);
+    lv_obj_remove_style_all(o);
+    lv_obj_set_size(o, g->rail, (uint16_t)(g->bottom - g->top));
+    lv_obj_clear_flag(o, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_clear_flag(o, LV_OBJ_FLAG_CLICKABLE);
+
+    rail_ctx_t *c = (rail_ctx_t *)lv_malloc(sizeof *c);
+    if (!c) { lv_obj_delete(o); return NULL; }
+    memset(c, 0, sizeof *c);
+    c->n = n;
+    c->f = hb_font_for_cell(g->face->body.cell_h);
+    c->icon_x = g->rail_icon_x;
+    c->label_x = g->rail_label_x;
+    c->labels = g->rail_labels != 0;
+    c->w = g->rail;
+    uint16_t tallest = 0;
+    for (uint8_t i = 0; i < n; i++) {
+        c->name[i] = names ? names[i] : NULL;
+        c->icon[i] = icons ? hb_px_icon(icons[i], g->icon_px, &c->scale[i]) : NULL;
+        c->active[i] = (i == active);
+        uint16_t ih = c->icon[i] ? (uint16_t)(c->icon[i]->h * c->scale[i]) : 0;
+        if (ih > tallest) tallest = ih;
+    }
+    c->item_h = (uint16_t)(tallest + 10);
+    lv_obj_add_event_cb(o, rail_draw_cb, LV_EVENT_DRAW_MAIN, c);
     lv_obj_add_event_cb(o, hb_ctx_free_cb, LV_EVENT_DELETE, c);
     return o;
 }

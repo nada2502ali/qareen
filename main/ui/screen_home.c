@@ -1,132 +1,174 @@
 #include "hb_screens.h"
+#include "hb_toolkit.h"
 #include "hb_theme.h"
-#include "hb_widgets.h"
 #include "hb_app.h"
 #include "hb_sys.h"
+#include "hb_widgets.h"
 #include "hb_scope.h"
-#include "hb_log.h"
+#include "hb_claims.h"
 #include <stdio.h>
 #include <string.h>
 
-static lv_obj_t *s_grid;
+// The launcher, built from the toolkit instead of a flex column of cards.
+// Every cell is hb_tile, so the capability state under an app name comes from
+// the claim register by id and cannot be typed into the screen. The refused
+// capabilities are drawn as tiles too: a product that says what it will not do
+// is easier to trust than one that only lists what it has.
 
-static void card_clicked(lv_event_t *e)
+static const char *PILLARS[] = { "TERMINAL", "WI-FI", "FILES", "MISSION", "SETTINGS" };
+static const char *PILLAR_ICONS[] = { "terminal", "wifi", "files", "mission", "settings" };
+#define PILLAR_COUNT 5
+
+// Only refused claims that name a radio act get a tile. C21 (timestamp anchor)
+// is an evidence claim and C25 (message spam) has no radio at all; both belong
+// on their own screens, not in the app grid.
+static const char *REFUSED_TILES[] = { "C17", "C18", "C19", "C22", "C23", "C24" };
+#define REFUSED_TILE_COUNT (sizeof(REFUSED_TILES) / sizeof(REFUSED_TILES[0]))
+
+static void tile_clicked(lv_event_t *e)
 {
     const char *id = (const char *)lv_event_get_user_data(e);
+    if (!id) return;
+    if (!hb_tile_opens(lv_event_get_target(e))) return;
     extern void hb_ui_open_app(const char *id);
     hb_ui_open_app(id);
 }
 
-static void add_stat(lv_obj_t *row, const char *label, const char *value, int pct, uint32_t color)
+static void stat_line(lv_obj_t *panel, const hb_geo_out_t *g, const char *label,
+                      hb_stat_src_t src, const char *value, int w)
 {
-    lv_obj_t *g = hb_gauge(row, 186, label, value, pct, color);
-    (void)g;
+    char buf[24];
+    hb_row(panel, g, label, hb_stat_fmt(src, value, buf, sizeof buf), false, w);
+}
+
+static void count_line(lv_obj_t *panel, const hb_geo_out_t *g, const char *label,
+                       hb_cap_state_t s, int w)
+{
+    char buf[8];
+    snprintf(buf, sizeof buf, "%u", (unsigned)hb_claim_count_state(s));
+    hb_row(panel, g, label, buf, false, w);
+}
+
+static void section_label(lv_obj_t *panel, const char *text)
+{
+    lv_obj_t *l = hb_label(panel, text, HB_C_TXT2, hb_fonts()->f_xs);
+    lv_obj_set_style_pad_top(l, 8, 0);
+    lv_obj_set_style_pad_bottom(l, 2, 0);
 }
 
 void hb_screen_home_build(lv_obj_t *parent)
 {
-    const hb_fonts_t *f = hb_fonts();
     const hb_sys_state_t *st = hb_sys_state();
-    lv_obj_set_style_pad_all(parent, 14, 0);
-    lv_obj_set_style_pad_row(parent, 10, 0);
-    lv_obj_set_flex_flow(parent, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_scroll_dir(parent, LV_DIR_VER);
-    lv_obj_set_scrollbar_mode(parent, LV_SCROLLBAR_MODE_ACTIVE);
+    lv_display_t *disp = lv_display_get_default();
+    int32_t W = disp ? lv_display_get_horizontal_resolution(disp) : lv_obj_get_width(parent);
+    int32_t H = disp ? lv_display_get_vertical_resolution(disp) : lv_obj_get_height(parent);
+    if (W <= 0 || H <= 0) return;
 
-    // hero: identity + mission state
-    lv_obj_t *hero = lv_obj_create(parent);
-    lv_obj_remove_style_all(hero);
-    lv_obj_set_size(hero, lv_pct(100), 62);
-    lv_obj_set_flex_flow(hero, LV_FLEX_FLOW_ROW);
-    lv_obj_set_style_pad_column(hero, 10, 0);
-    lv_obj_clear_flag(hero, LV_OBJ_FLAG_SCROLLABLE);
+    hb_geo_out_t g;
+    hb_geo((uint16_t)W, (uint16_t)H, &g);
 
-    lv_obj_t *id = hb_card(hero, 380, 62, false);
-    lv_obj_set_style_pad_all(id, 10, 0);
-    hb_label(id, "DEVICE", HB_C_TXT2, f->f_xs);
-    lv_obj_t *idv = hb_label(id, st->device_id, HB_C_TXT, f->f_lg);
-    lv_obj_align(idv, LV_ALIGN_TOP_LEFT, 0, 16);
-    lv_obj_t *prof = hb_chip(id, st->profile, HB_C_BLUE);
-    lv_obj_align(prof, LV_ALIGN_TOP_RIGHT, 0, 2);
+    lv_obj_set_size(parent, W, H);
+    lv_obj_set_pos(parent, 0, 0);
+    lv_obj_set_style_bg_color(parent, hb_hex(HB_C_BG), 0);
+    lv_obj_set_style_bg_opa(parent, LV_OPA_COVER, 0);
+    lv_obj_clear_flag(parent, LV_OBJ_FLAG_SCROLLABLE);
 
-    lv_obj_t *mis = hb_card(hero, 380, 62, hb_scope_confirmed());
-    lv_obj_set_style_pad_all(mis, 10, 0);
-    hb_label(mis, "MISSION SCOPE", HB_C_TXT2, f->f_xs);
+    // --- header: device, scope, battery
+    char scope[40];
     const hb_scope_t *sc = hb_scope_current();
-    const char *state = hb_scope_confirmed() ? "CONFIRMED" : (hb_scope_active() ? "AWAITING CONFIRM" : "NO SCOPE");
-    uint32_t col = hb_scope_confirmed() ? HB_C_OK : (hb_scope_active() ? HB_C_WARN : HB_C_DISABLED);
-    lv_obj_t *sv = hb_label(mis, state, col, f->f_md);
-    lv_obj_align(sv, LV_ALIGN_TOP_LEFT, 0, 18);
-    char target[40];
-    snprintf(target, sizeof(target), "%s", hb_scope_active() ? sc->cidr : "gated apps stay locked");
-    lv_obj_t *tv = hb_label(mis, target, HB_C_TXT2, f->f_xs);
-    lv_obj_align(tv, LV_ALIGN_TOP_RIGHT, 0, 22);
+    if (hb_scope_confirmed() && sc) snprintf(scope, sizeof scope, "SCOPE %.20s", sc->cidr);
+    else if (hb_scope_active()) snprintf(scope, sizeof scope, "SCOPE AWAITING CONFIRM");
+    else snprintf(scope, sizeof scope, "NO SCOPE SET");   // claim C02, and it is true
+    hb_header(parent, &g, st->device_id, scope, st->battery_pct, st->sd_ok);
 
-    // system gauges
-    lv_obj_t *row = lv_obj_create(parent);
-    lv_obj_remove_style_all(row);
-    lv_obj_set_size(row, lv_pct(100), 74);
-    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
-    lv_obj_set_style_pad_column(row, 10, 0);
-    lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
-    char buf[16];
-    snprintf(buf, sizeof(buf), "%.0f \xC2\xB0" "C", (double)st->cpu_temp_c);
-    add_stat(row, "SOC TEMP", buf, (int)(st->cpu_temp_c), st->cpu_temp_c > 60 ? HB_C_DANGER : HB_C_CYAN);
-    snprintf(buf, sizeof(buf), "%d%%", st->ram_pct);
-    add_stat(row, "MEMORY", buf, st->ram_pct, HB_C_BLUE);
-    snprintf(buf, sizeof(buf), "%d%%", st->storage_pct);
-    add_stat(row, "STORAGE", buf, st->storage_pct, HB_C_BLUE);
-    snprintf(buf, sizeof(buf), "%d%%", st->battery_pct);
-    add_stat(row, "BATTERY", buf, st->battery_pct, st->battery_pct > 30 ? HB_C_OK : HB_C_WARN);
+    // --- pillar rail
+    lv_obj_t *rail = hb_rail(parent, &g, PILLARS, PILLAR_ICONS, PILLAR_COUNT, 0);
+    if (rail) lv_obj_set_pos(rail, 0, g.top);
 
-    // applications
-    lv_obj_t *hdr = lv_obj_create(parent);
-    lv_obj_remove_style_all(hdr);
-    lv_obj_set_size(hdr, lv_pct(100), 22);
-    lv_obj_set_flex_flow(hdr, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(hdr, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_clear_flag(hdr, LV_OBJ_FLAG_SCROLLABLE);
-    hb_label(hdr, "APPLICATIONS", HB_C_TXT2, f->f_xs);
-    char cnt[24];
-    snprintf(cnt, sizeof(cnt), "%u INSTALLED", (unsigned)hb_app_count());
-    hb_label(hdr, cnt, HB_C_DISABLED, f->f_xs);
-
-    s_grid = lv_obj_create(parent);
-    lv_obj_remove_style_all(s_grid);
-    lv_obj_set_size(s_grid, lv_pct(100), LV_SIZE_CONTENT);
-    lv_obj_set_flex_flow(s_grid, LV_FLEX_FLOW_ROW_WRAP);
-    lv_obj_set_style_pad_row(s_grid, 10, 0);
-    lv_obj_set_style_pad_column(s_grid, 10, 0);
-    lv_obj_clear_flag(s_grid, LV_OBJ_FLAG_SCROLLABLE);
-
+    // --- tile grid
+    uint16_t grid_w = (uint16_t)(g.avail - (g.detail ? g.detail + g.m : 0));
+    uint16_t band = (uint16_t)(g.bottom - g.top);
+    uint16_t pitch = hb_tile_height(&g, "wifi");
     for (size_t i = 0; i < hb_app_count(); i++) {
         const hb_app_t *a = hb_app_at(i);
         if (!a) continue;
-        lv_obj_t *c = hb_card(s_grid, 186, 84, false);
-        lv_obj_add_flag(c, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_set_style_pad_all(c, 10, 0);
-        lv_obj_add_event_cb(c, card_clicked, LV_EVENT_CLICKED, (void *)a->id);
-
-        uint32_t accent = a->cat == HB_CAT_OFFENSIVE ? HB_C_WARN
-                        : a->cat == HB_CAT_DEFENSIVE ? HB_C_OK
-                        : a->cat == HB_CAT_HARDENING ? HB_C_BLUE : HB_C_CYAN;
-        lv_obj_t *ic = hb_icon(c, hb_icon_from_key(a->icon), 24, accent);
-        lv_obj_align(ic, LV_ALIGN_TOP_LEFT, 0, 0);
-
-        lv_obj_t *dot = lv_obj_create(c);
-        lv_obj_remove_style_all(dot);
-        lv_obj_set_size(dot, 6, 6);
-        lv_obj_set_style_radius(dot, 3, 0);
-        lv_obj_set_style_bg_opa(dot, LV_OPA_COVER, 0);
-        lv_obj_set_style_bg_color(dot, hb_hex(hb_app_state(a->id) == HB_APP_RUNNING ? HB_C_OK : HB_C_DISABLED), 0);
-        lv_obj_align(dot, LV_ALIGN_TOP_RIGHT, 0, 2);
-
-        lv_obj_t *n = hb_label(c, a->name, HB_C_TXT, f->f_sm);
-        lv_obj_set_width(n, 166);
-        lv_label_set_long_mode(n, LV_LABEL_LONG_DOT);
-        lv_obj_align(n, LV_ALIGN_BOTTOM_LEFT, 0, -14);
-
-        lv_obj_t *cat = hb_label(c, hb_cat_name(a->cat), HB_C_DISABLED, f->f_xs);
-        lv_obj_align(cat, LV_ALIGN_BOTTOM_LEFT, 0, 0);
+        uint16_t h = hb_tile_height(&g, a->icon);
+        if (h > pitch) pitch = h;
     }
+    uint16_t rows = pitch ? (uint16_t)(band / pitch) : 1;
+    if (rows < 1) rows = 1;
+    uint16_t capacity = (uint16_t)(rows * g.cols);
+    uint16_t total = (uint16_t)(hb_app_count() + REFUSED_TILE_COUNT);
+    uint16_t shown = total < capacity ? total : capacity;
+
+    uint16_t col = 0, row = 0;
+    for (size_t i = 0; i < hb_app_count() && col + row * g.cols < shown; i++) {
+        const hb_app_t *a = hb_app_at(i);
+        if (!a) continue;
+        hb_tile_cfg_t cfg;
+        memset(&cfg, 0, sizeof cfg);
+        cfg.label = a->name;
+        cfg.icon = a->icon;
+        cfg.claim_id = hb_claim_for_app(a->id);
+        lv_obj_t *t = hb_tile(parent, &g, &cfg);
+        if (!t) continue;
+        lv_obj_set_pos(t, (lv_coord_t)(g.x0 + col * g.cell_w), (lv_coord_t)(g.top + row * pitch));
+        lv_obj_add_event_cb(t, tile_clicked, LV_EVENT_CLICKED, (void *)a->id);
+        if (++col >= g.cols) { col = 0; row++; }
+    }
+    for (size_t i = 0; i < REFUSED_TILE_COUNT && col + row * g.cols < shown; i++) {
+        const hb_claim_t *cl = hb_claim_by_id(REFUSED_TILES[i]);
+        if (!cl) continue;
+        hb_tile_cfg_t cfg;
+        memset(&cfg, 0, sizeof cfg);
+        cfg.label = cl->text;
+        cfg.claim_id = cl->id;
+        lv_obj_t *t = hb_tile(parent, &g, &cfg);
+        if (!t) continue;
+        lv_obj_set_pos(t, (lv_coord_t)(g.x0 + col * g.cell_w), (lv_coord_t)(g.top + row * pitch));
+        if (++col >= g.cols) { col = 0; row++; }
+    }
+
+    // --- side panel: system figures with their provenance, then the register
+    if (g.detail) {
+        int pw = (int)g.detail;
+        lv_obj_t *panel = lv_obj_create(parent);
+        lv_obj_remove_style_all(panel);
+        lv_obj_set_size(panel, g.detail, band);
+        lv_obj_set_pos(panel, (lv_coord_t)(g.x0 + grid_w + g.m), (lv_coord_t)g.top);
+        lv_obj_set_flex_flow(panel, LV_FLEX_FLOW_COLUMN);
+        lv_obj_set_style_pad_all(panel, 0, 0);
+        lv_obj_set_style_pad_row(panel, 0, 0);
+        lv_obj_clear_flag(panel, LV_OBJ_FLAG_SCROLLABLE);
+
+        char buf[16];
+        section_label(panel, "SYSTEM");
+        snprintf(buf, sizeof buf, "%.0f \xC2\xB0" "C", (double)st->cpu_temp_c);
+        stat_line(panel, &g, "SOC TEMP", st->temp_src, buf, pw);
+        snprintf(buf, sizeof buf, "%d%%", st->ram_pct);
+        stat_line(panel, &g, "MEMORY", st->ram_src, buf, pw);
+        snprintf(buf, sizeof buf, "%d%%", st->storage_pct);
+        stat_line(panel, &g, "STORAGE", st->storage_src, buf, pw);
+        snprintf(buf, sizeof buf, "%d%%", st->battery_pct);
+        stat_line(panel, &g, "BATTERY", st->battery_src, buf, pw);
+
+        section_label(panel, "CAPABILITIES");
+        count_line(panel, &g, "PROVEN", HB_CAP_PROVEN, pw);
+        count_line(panel, &g, "UNPROVEN", HB_CAP_UNPROVEN, pw);
+        count_line(panel, &g, "NOT VERIFIED", HB_CAP_UNVERIFIED, pw);
+        count_line(panel, &g, "REFUSED", HB_CAP_REFUSED, pw);
+
+        lv_obj_t *leg = hb_label(panel, "~ DECLARED   -- NO SOURCE", HB_C_TXT2, hb_fonts()->f_xs);
+        lv_obj_set_style_pad_top(leg, 6, 0);
+    }
+
+    // --- footer hints
+    static const char *keys[3] = { "A", "B", "X" };
+    char more[16];
+    const char *acts[3] = { "OPEN", "BACK", "SCOPE" };
+    if (shown < total) {
+        snprintf(more, sizeof more, "%u MORE", (unsigned)(total - shown));
+        acts[2] = more;
+    }
+    hb_footer(parent, &g, keys, acts, 3);
 }

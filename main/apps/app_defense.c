@@ -6,7 +6,7 @@
 #include <string.h>
 
 #define MAX_SSID 10
-static volatile uint32_t s_deauth, s_beacon, s_frames;
+static volatile uint32_t s_deauth, s_beacon, s_frames, s_twin;
 static char s_ssid[MAX_SSID][33];
 static uint8_t s_bssid[MAX_SSID][6];
 static volatile int s_nssid;
@@ -40,7 +40,9 @@ static void frame_cb(const uint8_t *f, int len, int8_t rssi)
             name[l] = 0;
             for (int k = 0; k < s_nssid; k++) {
                 if (strcmp(s_ssid[k], name) == 0) {
-                    if (memcmp(s_bssid[k], bssid, 6) != 0) s_deauth += 0;  // second BSSID for same SSID
+                    // Same SSID from a second BSSID: the shape of an evil twin.
+                    // It is a candidate, not a finding, and the row says so.
+                    if (memcmp(s_bssid[k], bssid, 6) != 0) s_twin++;
                     return;
                 }
             }
@@ -63,7 +65,7 @@ static void start_monitor(void)
         HB_LOGW("defense", "radio busy: %s", hb_hal_radio_owner());
         return;
     }
-    s_deauth = s_beacon = s_frames = 0;
+    s_deauth = s_beacon = s_frames = s_twin = 0;
     s_nssid = 0;
     if (hb_hal_wifi_promiscuous(true, frame_cb) == HB_OK) {
         s_monitoring = true;
@@ -94,12 +96,14 @@ static void refresh(void)
     hb_app_row(s_list, "Beacons", b, HB_C_TXT);
     snprintf(b, sizeof(b), "%lu", (unsigned long)s_deauth);
     hb_app_row(s_list, "Deauth / disassoc", b, s_deauth ? HB_C_DANGER : HB_C_TXT);
-    // Stated limits, not hidden internals: 13 channels at a 400 ms dwell is a
-    // 5.2 s cycle, so a one-second burst is heard about 27 percent of the time.
-    hb_app_row(s_list, "Sweep cycle", "13 ch x 400 ms = 5.2 s", HB_C_TXT2);
-    hb_app_row(s_list, "Burst coverage", "1 s burst heard ~27% of sweeps", HB_C_TXT2);
+    snprintf(b, sizeof(b), "%lu", (unsigned long)s_twin);
+    hb_app_row(s_list, "Same SSID, 2nd BSSID", b, s_twin ? HB_C_WARN : HB_C_TXT);
     hb_app_row(s_list, "Claim", hb_claim_label(hb_claim_from_rules(s_deauth > 0 ? 1 : 0, s_deauth > 0)),
                s_deauth ? HB_C_WARN : HB_C_DISABLED);
+    // Stated limits, not hidden internals: 13 channels at a 400 ms dwell is a
+    // 5.2 s cycle. The 27 percent lives in the footnote so the claim row is
+    // never the one that gets pushed off the panel.
+    hb_app_row(s_list, "Sweep cycle", "13 ch x 400 ms = 5.2 s", HB_C_TXT2);
     for (int i = 0; i < s_nssid && i < 4; i++)
         hb_app_row(s_list, s_ssid[i], "beacon", HB_C_TXT2);
 }
@@ -126,7 +130,8 @@ static lv_obj_t *view(lv_obj_t *parent)
     s_list = body;
 
     hb_app_note(parent, "Receive only. These are the frames this radio can hear: it cannot see a network "
-                        "it is out of range of, and it does not transmit anything.", HB_C_TXT2);
+                        "it is out of range of, and it does not transmit anything. A 1 s burst is heard on "
+                        "about 27% of sweeps at the stated dwell.", HB_C_TXT2);
 
     lv_obj_t *bar = hb_app_panel(parent, NULL, 44);
     lv_obj_set_flex_flow(bar, LV_FLEX_FLOW_ROW);

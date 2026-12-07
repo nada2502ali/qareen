@@ -77,7 +77,7 @@ typedef struct { const char *label, *bus; uint16_t budget_ms; } hb_boot_step_t;
 static const hb_boot_step_t hb_boot_steps[] = {
     { "DISPLAY", "ST7789 / SPI 40 MHz", 8 },
     { "PSRAM", "4 MB / octal", 2 },
-    { "STORAGE", "microSD / 412 MB free", 31 },
+    { "STORAGE", "FAT / internal 3.8 MB", 31 },
     { "RADIO CC1101", "SPI2 / 300-928 MHz", 64 },
     { "NFC PN532", "I2C / ISO14443A", 12 },
     { "DEVICE KEY", "eFuse / none", 4 },
