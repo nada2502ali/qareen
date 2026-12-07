@@ -75,3 +75,7 @@ Measured on 116db38, and the reason `callers.sh` prints disagreements instead of
 
 Neither is authoritative alone. A coverage assertion (parsed `.c` count vs tracked `.c` count) belongs in
 whatever runs this on every push, or the map loses a third of the tree without saying so.
+
+## The graph is a build output
+
+`graphify-out/` is not committed and is listed in `.gitignore`. A committed graph is what let every clone inherit a stale one, and the wrapper would then compare a cold run against an inherited graph and either refuse forever or pass on whatever was last committed. Regenerate it; do not store it.
