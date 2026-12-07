@@ -22,7 +22,7 @@ hb_result_t hb_perm_grant(uint32_t mask)
     s_granted |= mask;
     hb_config_set_i32(KEY, (int32_t)s_granted);
     if (s_granted != before) {
-        hb_event_publish_simple(HB_EV_PERM_DENIED, 0, 0);  // listeners refresh permission views
+        hb_event_publish_simple(HB_EV_PERM_CHANGED, 0, 0);  // listeners refresh permission views
         HB_LOGI("perm", "granted 0x%08x -> 0x%08x", (unsigned)mask, (unsigned)s_granted);
     }
     return HB_OK;

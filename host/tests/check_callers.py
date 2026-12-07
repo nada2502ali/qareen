@@ -144,6 +144,16 @@ def main():
                 orphan.append((p.relative_to(ROOT), name, in_header))
 
     base = baseline()
+    # Q190: the baseline is a list of accepted debts and it only shrinks. An entry whose
+    # function has a caller is a stale debt: the pass/fail is right and the number is wrong,
+    # and that number is the list we keep mining for missing setters.
+    now_called = sorted(n for n in base if n not in {o[1] for o in orphan})
+    if now_called:
+        print("check_callers: baseline entries that now have a caller (or no longer exist):")
+        for name in now_called:
+            print("  %s" % name)
+        print("check_callers: prune them - the baseline may only shrink")
+        return 1
     fresh = [o for o in orphan if o[1] not in base]
     if fresh:
         print("check_callers: non-static functions with no caller outside their own file:")

@@ -56,6 +56,9 @@ typedef enum {
     HB_EV_BATTERY,
     HB_EV_EVIDENCE_SAVED,
     HB_EV_PERM_DENIED,
+    /* Q188: a grant published HB_EV_PERM_DENIED, so the listeners the comment promised
+     * would have been told that every grant was a refusal. The event says what happened. */
+    HB_EV_PERM_CHANGED,
     HB_EV_HW_ERROR,
     HB_EV_SCOPE_CHANGED,
     HB_EV_TICK,
