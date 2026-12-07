@@ -1916,3 +1916,17 @@ put the Q80 write back before the refusal branch and the refused-drive case goes
 into the failure branch and the failed-read case goes red ("from '1' to '0'"). Both cases
 are green on the tree as it stands. The third case is the control that shows the row can
 move at all - without it, every "unchanged" assertion would pass for the wrong reason.
+
+## D124 - two rules that came out of the app-layer harness, worth more than the harness
+
+An "unchanged" assertion is only evidence when a control proves the value could have
+changed. The failed-read case passed against the reintroduced Q81 defect because the row
+already read "0" and printing 0 over it changed nothing; the same shape as a gate that
+cannot fail and a mutation survivor that is really an equivalent mutant. Every case from
+here that asserts something stayed the same names the control that shows it could have
+moved.
+
+A test-only path belongs behind `#ifdef HB_HOST_BUILD`, never in the device build.
+HB_FREE_PINS, HB_GPIO_READ_FAIL, HB_GPIO_READ_LEVEL and HB_GPIO_READ_SEQ are the first
+four; the rule is the ifdef, not the plumbing, because a debug hook that ships is the next
+Q89 (a surface that answers to whoever can reach it).
