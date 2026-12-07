@@ -1,4 +1,5 @@
 #include "hb_log.h"
+#include "hb_hal.h"
 #include <stdio.h>
 #include <stdarg.h>
 #include <string.h>
@@ -11,6 +12,29 @@ static hb_log_entry_t s_ring[HB_LOG_RING];
 static size_t s_head, s_count;
 static uint32_t s_seq, s_dropped;
 static bool s_persist;
+
+/* The persistent log is on the same volume as the evidence trail, and it had no cap and no
+ * rotation: anything that can make the device log could fill the card, and the first thing
+ * to fail would be the function the device exists for (Q124). One generation of history is
+ * enough to debug with, and the ceiling is small enough that it can never matter. */
+#define HB_LOG_FILE      "/storage/logs/system.log"
+#define HB_LOG_FILE_MAX  (256u * 1024u)
+/* Below this much free space the log stops writing to the card. The evidence chain is the
+ * device's core function and the log is not: on a volume with one free cluster the log
+ * would take it, the artifact write would come up short, and every failure path logs
+ * another line - a loop that starves the record it is describing (Q125). */
+#define HB_LOG_MIN_FREE_KB 512u
+static size_t s_file_bytes;
+static FILE *s_file;
+
+static void log_rotate_if_needed(void)
+{
+    if (s_file_bytes < HB_LOG_FILE_MAX || !s_file) return;
+    fclose(s_file);
+    s_file = NULL;
+    rename(HB_LOG_FILE, HB_LOG_FILE ".1");   // replaces the previous generation
+    s_file_bytes = 0;
+}
 static SemaphoreHandle_t s_lock;
 static FILE *s_file;
 
@@ -54,11 +78,35 @@ void hb_log_write(hb_log_level_t lvl, const char *tag, const char *fmt, ...)
     if (s_count < HB_LOG_RING) s_count++; else s_dropped++;
 
     if (s_persist) {
-        if (!s_file) s_file = fopen("/storage/logs/system.log", "a");
+        if (!s_file) {
+            s_file = fopen(HB_LOG_FILE, "a");
+            if (s_file) {   // seed the counter with what is already there
+                if (fseek(s_file, 0, SEEK_END) == 0) {
+                    const long at = ftell(s_file);
+                    s_file_bytes = at > 0 ? (size_t)at : 0;
+                }
+            }
+        }
         if (s_file) {
             static const char *L[] = { "D", "I", "W", "E" };
-            fprintf(s_file, "%lu %s %s %s\n", (unsigned long)e->ms, L[lvl & 3], e->tag, e->msg);
+            const int w = fprintf(s_file, "%lu %s %s %s\n", (unsigned long)e->ms, L[lvl & 3], e->tag, e->msg);
             fflush(s_file);
+            if (w > 0) s_file_bytes += (size_t)w;
+            log_rotate_if_needed();
+            /* Checked every 32 lines, not every line: one statfs per log line would cost
+             * more than the log is worth. */
+            if ((s_seq & 31u) == 0) {
+                uint32_t used_kb = 0, total_kb = 0;
+                if (hb_hal_storage_usage(&used_kb, &total_kb) == HB_OK && total_kb > used_kb &&
+                    (total_kb - used_kb) < HB_LOG_MIN_FREE_KB) {
+                    fclose(s_file);
+                    s_file = NULL;
+                    s_file_bytes = 0;
+                    /* One line in the ring, which lives in RAM and costs the volume
+                     * nothing, so the reason is visible after the volume recovers. */
+                    s_dropped++;
+                }
+            }
         }
     }
     xSemaphoreGive(s_lock);

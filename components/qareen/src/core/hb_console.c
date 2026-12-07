@@ -40,6 +40,10 @@
  * console is not in recovery. */
 
 static bool s_recovery;
+/* The boot state the surface was chosen from, kept so help() can say which recovery this
+ * is. Before it, the recovery help told everyone their manifest disowned the image - on a
+ * device that never read one (Q121). */
+static hb_boot_state_t s_boot_state;
 
 /* ---------------------------------------------------------------- reads */
 
@@ -47,13 +51,21 @@ static void help(void)
 {
     printf("\nQareen console, fw %s\n", HB_FW_VERSION);
     if (s_recovery) {
-        printf("  RECOVERY: reads and a restart only. The normal command set is not\n"
-               "  available on a device whose manifest disowns this image.\n");
+        /* Which recovery, said per state. UNCHECKED is the third way to land here - the
+         * storage volume did not mount, so no manifest was read - and it used to print the
+         * REFUSED sentence, blaming a manifest the device never saw (Q121). */
+        const char *why = s_boot_state == HB_BOOT_REFUSED
+              ? "a manifest is present and disowns this image"
+              : s_boot_state == HB_BOOT_UNVERIFIABLE
+              ? "the image could not be checked: no key this device holds"
+              : "the image was not checked: the manifest could not be read";
+        printf("  RECOVERY: reads and a restart only, because %s.\n", why);
         printf("  help            this list\n");
         printf("  info            board, uptime, memory, clock\n");
+        printf("  manifest        the boot decision and its reason\n");
         printf("  verify          verify the evidence chain\n");
         printf("  head            evidence chain head\n");
-        printf("  reboot          restart into the other image\n");
+        printf("  reboot          restart (this image again: no second image is written yet)\n");
         return;
     }
     printf("  reads, always available:\n");
@@ -70,7 +82,7 @@ static void help(void)
     printf("  lock set <pin>  set a 4-8 digit PIN\n");
     printf("  lock clear <pin> clear it, PIN required\n");
     printf("  join <ssid> [pass]   join a network\n");
-    printf("  ap on|off       management access point\n");
+    printf("  ap on|off       management access point (ap token prints its token)\n");
     printf("  xfer on|off     file transfer page (token still required)\n");
     printf("  reboot\n");
 }
@@ -287,10 +299,16 @@ static void run(char *line)
         return;
     }
     if (!strcmp(line, "ap")) {
+        /* The token is not printed here. It is per-device and permanent (NVS ap_token),
+         * and a serial capture is a durable copy of it; printing it on every AP start put
+         * a permanent credential in every log anyone happened to be recording. It is one
+         * command away, asked for by name, and the Settings screen is how an operator
+         * normally reads it. */
         if (arg && !strcmp(arg, "on")) { if (console_write("ap-on", hb_netmgr_effect_ap_on, NULL))
-            printf("ap up: %s, token %s\n", hb_netmgr_ap_ssid(), hb_netmgr_token()); }
+            printf("ap up: %s (ap token prints the management token)\n", hb_netmgr_ap_ssid()); }
+        else if (arg && !strcmp(arg, "token")) printf("ap token %s\n", hb_netmgr_token());
         else if (arg && !strcmp(arg, "off")) { if (console_write("ap-off", hb_netmgr_effect_ap_off, NULL)) printf("ap down\n"); }
-        else printf("ap is %s; usage: ap on|off\n", hb_netmgr_ap_running() ? "up" : "down");
+        else printf("ap is %s; usage: ap on|off|token\n", hb_netmgr_ap_running() ? "up" : "down");
         return;
     }
     if (!strcmp(line, "xfer")) {
@@ -328,13 +346,15 @@ void hb_console_start(void)
     // the normal command set is not offered.
     char why[160] = "";
     const hb_boot_state_t bs = hb_boot_trust_state(why, sizeof why);
-    /* Two ways to land here, and the person is told which one. A manifest that is
-     * present and disowns this image is the REFUSED case; a device that cannot check
-     * the manifest it booted - no key it holds, or the manifest could not be read -
-     * is the UNVERIFIABLE case, and it used to keep the normal console while every
-     * gated effect was refused, which left a device that could not restart at all
-     * except by pulling power (Q99). */
+    /* Three ways to land here, and the person is told which one. REFUSED: a manifest is
+     * present and disowns this image. UNVERIFIABLE: the manifest is present but this
+     * device holds no key to check it - that one used to keep the normal console while
+     * every gated effect was refused, leaving a device that could not restart except by
+     * pulling power (Q99). UNCHECKED: the volume did not mount, so no manifest was read -
+     * and it landed here with no banner at all and a help line blaming a manifest the
+     * device never saw (Q121). */
     s_recovery = hb_boot_requires_recovery(bs);
+    s_boot_state = bs;
     if (bs == HB_BOOT_REFUSED)
         printf("\nRECOVERY CONSOLE: this device booted an image its own manifest disowns\n"
                "(%s). Only reads and a restart are available, and every action here is\n"
@@ -342,6 +362,13 @@ void hb_console_start(void)
     else if (bs == HB_BOOT_UNVERIFIABLE)
         printf("\nRECOVERY CONSOLE: this device could not check the image it booted\n"
                "(%s). Only reads and a restart are available, and every action here is\n"
+               "recorded as recovery. This is not the normal console.\n", why);
+    else if (bs == HB_BOOT_UNCHECKED)
+        /* No banner used to print here at all, so a device whose storage did not mount
+         * dropped into a console that looked like the normal one and was not (Q121). */
+        printf("\nRECOVERY CONSOLE: this device has not checked the image it booted\n"
+               "(%s). The manifest could not be read, so nothing about this image is\n"
+               "known. Only reads and a restart are available, and every action here is\n"
                "recorded as recovery. This is not the normal console.\n", why);
 
     // The UART console needs its VFS driver for line input; without this fgets

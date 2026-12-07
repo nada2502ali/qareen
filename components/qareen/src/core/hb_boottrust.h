@@ -3,6 +3,7 @@
 #include "hb_crypto.h"   // the error codes the state mapping names
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 
 // What the device knows about the manifest it booted under.
 //
@@ -54,6 +55,18 @@ static inline hb_boot_state_t hb_boot_state_for_verify(hb_result_t r)
  * decides whether the bytes are a signature; this only rejects a length no DER sequence
  * can have. */
 #define HB_SIG_DER_MIN 8
+
+// The refusal sentence for a signature length outside the range, built from the same two
+// numbers the guard uses - the floor macro and the key's maximum. It has been wrong in the
+// same direction three times while it was written by hand beside a guard that had a
+// constant: Q97's guard claimed an exact length, its fix made the sentence claim 68, and
+// lowering the floor left the sentence at 68 (Q119). A value that can be derived is.
+static inline void hb_boot_sig_range_str(char *out, size_t n, unsigned siglen,
+                                         unsigned key_id, unsigned key_max)
+{
+    snprintf(out, n, "signature is %u bytes; key %u produces %u to %u",
+             siglen, key_id, (unsigned)HB_SIG_DER_MIN, key_max);
+}
 
 static inline bool hb_boot_sig_len_ok(size_t siglen, size_t key_max)
 {

@@ -160,6 +160,11 @@ cbmc-check:
 
 # Both builds: the plain one for the refusal cases, render-crypto for the granted ones,
 # and the mint tool for the tokens those need.
+# The rule from the audit, as a gate rather than a habit: a non-static function must have a
+# caller outside its own file. Fails on anything not on callers-baseline.txt.
+callers:
+	@python3 ../tests/check_callers.py
+
 applayer: render render-crypto
 	@$(MAKE) --no-print-directory -C ../tests token-mint
 	@python3 ../tests/check_applayer.py

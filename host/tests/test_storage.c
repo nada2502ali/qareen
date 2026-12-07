@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "hb_hal.h"
+#include "hb_store.h"
 
 static int s_pass, s_fail;
 static void check(const char *what, bool ok)
@@ -28,6 +29,23 @@ int main(void)
             check("states are distinct values", all[i] != all[j]);
     check("damaged is not reported as mounted", HB_STORAGE_DAMAGED != HB_STORAGE_MOUNTED);
     check("absent is the zero value, so a static starts honest", HB_STORAGE_ABSENT == 0);
+
+    /* The upload path's confinement, answered by test rather than by reading: a remote
+     * client's file name can only ever land inside the directory it is joined to. This
+     * was a static in hb_web.c, so the only thing between a permanent bearer token and the
+     * evidence chain, the store or the manifest was code no test could call. */
+    check("a plain name is allowed", hb_store_name_ok("token.qrt"));
+    check("traversal with .. is refused", !hb_store_name_ok("../manifest.bin"));
+    check("traversal in the middle is refused", !hb_store_name_ok("a/../b"));
+    check("an absolute path is refused", !hb_store_name_ok("/etc/passwd"));
+    check("a backslash separator is refused", !hb_store_name_ok("a\\b"));
+    check("the directory itself is refused", !hb_store_name_ok("."));
+    check("the parent directory is refused", !hb_store_name_ok(".."));
+    check("an empty name is refused", !hb_store_name_ok(""));
+    check("a name over 64 bytes is refused",
+          !hb_store_name_ok("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"));
+    check("a space is refused", !hb_store_name_ok("a b"));
+    check("a NUL-truncated name cannot smuggle a separator", !hb_store_name_ok("a\0/../b"));
 
     printf("%d passed, %d failed\n", s_pass, s_fail);
     return s_fail ? 1 : 0;

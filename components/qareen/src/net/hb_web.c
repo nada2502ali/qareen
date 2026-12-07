@@ -3,8 +3,11 @@
 #include "hb_sys.h"
 #include "hb_claims.h"
 #include "hb_evidence.h"
+#include "hb_effect.h"
+#include "hb_store.h"
 #include "hb_hal.h"
 #include "hb_log.h"
+#include "esp_timer.h"
 #include "hb_versions.h"
 #include <stdio.h>
 #include <string.h>
@@ -27,11 +30,28 @@ static bool token_ok(httpd_req_t *r)
     return diff == 0;
 }
 
+/* Refusals are counted, not printed one per request. This function is the first thing a
+ * request with no session token reaches, and the log is on the same volume as the evidence
+ * trail: one line per unauthenticated request forever is a way to fill the card without a
+ * token, a gate or an evidence record, and the first thing to fail would be the device's
+ * core function (Q124). The first refusal is logged, then at most one summary line a
+ * minute carrying how many were suppressed. */
+static uint32_t s_denied, s_denied_since_line, s_denied_logged_ms;
+
 static esp_err_t deny(httpd_req_t *r, const char *why)
 {
+    s_denied++;
+    const uint32_t now = (uint32_t)(esp_timer_get_time() / 1000);
+    if (s_denied == 1 || now - s_denied_logged_ms >= 60000u) {
+        HB_LOGW("web", "refused: %s (%u refused in total, %u since the last line)",
+                why, (unsigned)s_denied, (unsigned)s_denied_since_line);
+        s_denied_logged_ms = now;
+        s_denied_since_line = 0;
+    } else {
+        s_denied_since_line++;
+    }
     httpd_resp_set_status(r, "401 Unauthorized");
     httpd_resp_sendstr(r, why);
-    HB_LOGW("web", "refused: %s", why);
     return ESP_OK;
 }
 
@@ -110,19 +130,6 @@ static void inbox_path(char *out, size_t n, const char *leaf)
     snprintf(out, n, "%.100s/inbox/%.64s", hb_hal_storage_root(), leaf ? leaf : "");
 }
 
-static bool name_ok(const char *n)
-{
-    size_t l = strlen(n);
-    if (l == 0 || l > 64) return false;
-    if (strstr(n, "..") || strchr(n, '/') || strchr(n, '\\')) return false;
-    for (size_t i = 0; i < l; i++) {
-        char c = n[i];
-        bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
-                  c == '.' || c == '-' || c == '_';
-        if (!ok) return false;
-    }
-    return true;
-}
 
 static esp_err_t files_get(httpd_req_t *r)
 {
@@ -137,7 +144,7 @@ static esp_err_t files_get(httpd_req_t *r)
     if (d) {
         struct dirent *e;
         while ((e = readdir(d)) != NULL) {
-            if (e->d_name[0] == '.' || !name_ok(e->d_name)) continue;
+            if (e->d_name[0] == '.' || !hb_store_name_ok(e->d_name)) continue;
             char item[96];
             snprintf(item, sizeof item, "%s\"%.64s\"", first ? "" : ",", e->d_name);
             httpd_resp_sendstr_chunk(r, item);
@@ -156,7 +163,7 @@ static esp_err_t get_file(httpd_req_t *r)
     if (!hb_netmgr_xfer_enabled()) return deny(r, "file transfer is off on this device");
     char q[128], name[68];
     if (httpd_req_get_url_query_str(r, q, sizeof q) != ESP_OK ||
-        httpd_query_key_value(q, "name", name, sizeof name) != ESP_OK || !name_ok(name))
+        httpd_query_key_value(q, "name", name, sizeof name) != ESP_OK || !hb_store_name_ok(name))
         return deny(r, "bad name");
     char path[256];
     capture_path(path, sizeof path, name);
@@ -177,7 +184,7 @@ static esp_err_t put_file(httpd_req_t *r)
     if (!hb_netmgr_xfer_enabled()) return deny(r, "file transfer is off on this device");
     char q[128], name[68];
     if (httpd_req_get_url_query_str(r, q, sizeof q) != ESP_OK ||
-        httpd_query_key_value(q, "name", name, sizeof name) != ESP_OK || !name_ok(name))
+        httpd_query_key_value(q, "name", name, sizeof name) != ESP_OK || !hb_store_name_ok(name))
         return deny(r, "bad name");
     if (r->content_len <= 0 || r->content_len > 256 * 1024) {
         httpd_resp_set_status(r, "413 Payload Too Large");
@@ -216,6 +223,26 @@ static esp_err_t put_file(httpd_req_t *r)
     if (fclose(f) != 0) bad = true;
     if (!bad && total != (size_t)r->content_len) bad = true;
     if (!bad && rename(tmp, path) != 0) bad = true;
+    /* The bytes are durable but the name is not until the directory is synced - the same
+     * gap hb_cap_write fixed next to this instead of on it (Q122). Best effort: FAT on
+     * this part may refuse, and a refused fsync is logged rather than turned into a
+     * failure the caller cannot act on. */
+    if (!bad) hb_store_sync_dir(path);
+    /* A remote client just wrote a file to the card. That is the action
+     * HB_EFFECT_CARD_WRITE names, and nothing calls that effect on this path - the
+     * authority here is the management token and the transfer switch, not a signed
+     * scope. Whether it should also require one is an open decision with the user, so
+     * this records what happened and by what authority instead of pretending a gate
+     * allowed it. A remote write to the card is exactly the class of action the chain
+     * exists to record, and until now it left nothing. */
+    if (!bad) {
+        hb_effect_proof_t proof;
+        memset(&proof, 0, sizeof proof);
+        char obs[160];
+        snprintf(obs, sizeof obs, "inbox/%.64s %u bytes, renamed into place", name, (unsigned)total);
+        hb_effect_proof_set(&proof, true, "ungated: management token", obs);
+        hb_effect_record(HB_EFFECT_CARD_WRITE, 0, "web:inbox", HB_OK, &proof);
+    }
     if (bad) {
         remove(tmp);
         HB_LOGE("web", "inbox/%s not stored: %u of %d bytes", name, (unsigned)total, (int)r->content_len);

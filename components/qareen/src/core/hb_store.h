@@ -58,3 +58,17 @@ hb_result_t hb_cap_read(const char *path, hb_capture_t *out);
 // Returns false when the name would escape the directory.
 bool hb_cap_path(char *out, size_t n, const char *root, const hb_cap_kind_t kind, const char *name);
 const char *hb_cap_kind_dir(hb_cap_kind_t kind);
+
+// Is this a plain file name - something that can only ever land inside the directory it
+// is joined to? No separators, no "..", nothing outside [A-Za-z0-9._-], 1..64 bytes, and
+// not "." or "..". It lived as a static in hb_web.c, so the only thing standing between a
+// permanent bearer token and the evidence chain, the store or the manifest was code no
+// test could call (Q124's neighbour).
+bool hb_store_name_ok(const char *name);
+
+// fsync the directory that holds `path`, so a rename that put it there survives a power
+// cut. Best effort by design: FAT on this part may refuse, and a refused fsync is logged
+// rather than turned into a failure the caller cannot act on. Declared here because it
+// lived only in the .c, so the two live rename paths could not call it without an implicit
+// declaration (Q122).
+bool hb_store_sync_dir(const char *path);

@@ -101,6 +101,29 @@ int main(void)
     check("REFUSED needs recovery", hb_boot_requires_recovery(HB_BOOT_REFUSED));
     check("UNVERIFIABLE needs recovery", hb_boot_requires_recovery(HB_BOOT_UNVERIFIABLE));
 
+    /* Q119: the refusal sentence is built from the guard's own numbers, and this checks
+     * both ends against the guard itself rather than against literals - otherwise the
+     * number has just moved to a second place. */
+    {
+        char line[96];
+        const size_t want = 72;
+        hb_boot_sig_range_str(line, sizeof line, 200, 1, (unsigned)want);
+        char floor_txt[16], ceil_txt[16];
+        snprintf(floor_txt, sizeof floor_txt, "produces %u to", (unsigned)HB_SIG_DER_MIN);
+        snprintf(ceil_txt, sizeof ceil_txt, "to %u", (unsigned)want);
+        check("the refusal sentence names the guard's floor",
+              strstr(line, floor_txt) != NULL);
+        check("the refusal sentence names the guard's ceiling",
+              strstr(line, ceil_txt) != NULL);
+        check("the floor in the sentence is one the guard refuses below",
+              !hb_boot_sig_len_ok(HB_SIG_DER_MIN - 1, want));
+        check("the floor in the sentence is one the guard accepts",
+              hb_boot_sig_len_ok(HB_SIG_DER_MIN, want));
+        check("the ceiling in the sentence is one the guard accepts",
+              hb_boot_sig_len_ok(want, want));
+        check("one byte past the ceiling is refused", !hb_boot_sig_len_ok(want + 1, want));
+    }
+
     printf("%d passed, %d failed\n", s_pass, s_fail);
     return s_fail ? 1 : 0;
 }

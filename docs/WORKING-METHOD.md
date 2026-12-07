@@ -33,3 +33,14 @@ someone else from that document alone.
 - ESP32 Marauder is **MIT**. Code may be reused with its copyright notice. We still prefer to
   reimplement on ESP-IDF rather than port Arduino code, and anything genuinely borrowed is
   recorded in `docs/DECISIONS.md` with the file it came from.
+
+## A red proof has to run the binary you patched
+
+`make render` and `make render-crypto` are two builds of the same harness with separate
+object directories (`obj/` and `objc/`). A red proof that patches a source and runs
+`make render` leaves the case that uses `render-crypto` executing the old object, so the
+case passes and the proof reads "0 failed" - a false green from a proof that tested the
+previous binary. `make applayer` builds both and builds the token mint tool; a single
+`make render` does not. Any case that links crypto carries this trap, and the same shape
+applies to any second build of the same sources: when a proof does not fire, check which
+binary the case actually ran before concluding the case is weak.

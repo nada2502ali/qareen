@@ -93,6 +93,22 @@ hb_result_t hb_cap_decode(const uint8_t *in, size_t len, hb_capture_t *out)
     return HB_OK;
 }
 
+bool hb_store_name_ok(const char *n)
+{
+    if (!n) return false;
+    const size_t l = strlen(n);
+    if (l == 0 || l > 64) return false;
+    if (!strcmp(n, ".") || !strcmp(n, "..")) return false;
+    if (strstr(n, "..") || strchr(n, '/') || strchr(n, '\\')) return false;
+    for (size_t i = 0; i < l; i++) {
+        const char c = n[i];
+        const bool ok = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+                        (c >= '0' && c <= '9') || c == '.' || c == '-' || c == '_';
+        if (!ok) return false;
+    }
+    return true;
+}
+
 /* Open the directory that holds `path` and fsync it, so the rename that put `path`
  * there survives a power cut. Returns false when the filesystem will not do it. */
 bool hb_store_sync_dir(const char *path)

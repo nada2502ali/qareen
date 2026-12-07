@@ -1,4 +1,10 @@
 #include "hb_evidence.h"
+#include "hb_store.h"
+
+/* The margin a record keeps in hand: enough for the metadata, the index line, the chain
+ * state and one more record's worth of headroom, so the chain does not fail on the last
+ * cluster while the log happily takes it (Q125). */
+#define HB_EVIDENCE_RESERVE_KB 64u
 
 static void hex(const uint8_t *in, size_t n, char *out, size_t on);
 #include <stdio.h>
@@ -142,6 +148,46 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
 {
     if (!filename || !data || !hb_hal_storage_mounted()) return HB_ERR_NO_HW;
 
+    /* Q126: the metadata length was checked after the artifact had been renamed into
+     * place and verified, so an over-long source_app or scope id returned HB_ERR and left
+     * a file on disk with no metadata, no chain entry and no index line - an orphan
+     * nothing references. The same format is measured here with a placeholder digest of
+     * the right width, before anything is created, so a record either happens completely
+     * or not at all. */
+    static const char sha_placeholder[65] =
+        "0000000000000000000000000000000000000000000000000000000000000000";
+    {
+        const int need = snprintf(NULL, 0,
+                "{\"file\":\"%s\",\"bytes\":%u,\"sha256\":\"%s\",\"source\":\"%s\","
+                "\"assessment\":\"%s\",\"time_unix\":%ld,\"time_source\":\"%s\","
+                "\"monotonic_ms\":%llu,\"anchor\":\"none\",\"rules\":\"%s\",\"parser\":\"%s\",\"fw\":\"%s\"}\n",
+                filename, (unsigned)len, sha_placeholder, source_app ? source_app : "?",
+                hb_scope_current()->id[0] ? hb_scope_current()->id : "none",
+                (long)0, hb_time_source_str(), 0ULL,
+                HB_RULES_VERSION, HB_PARSER_VERSION, HB_FW_VERSION);
+        if (need <= 0 || (size_t)need >= 512) {
+            HB_LOGE("evidence", "record refused before any write: metadata would need %d bytes",
+                    need);
+            return HB_ERR;
+        }
+    }
+
+    /* Q125: the space the record needs is reserved before the first write, instead of
+     * opening on "mounted, not full". Artifact + metadata + index line + chain state, plus
+     * a margin so the next record is not starting on the last cluster. */
+    {
+        uint32_t used_kb = 0, total_kb = 0;
+        if (hb_hal_storage_usage(&used_kb, &total_kb) == HB_OK && total_kb > used_kb) {
+            const uint32_t free_kb = total_kb - used_kb;
+            const uint32_t need_kb = (uint32_t)((len + 2047u) / 1024u) + 4u + HB_EVIDENCE_RESERVE_KB;
+            if (free_kb < need_kb) {
+                HB_LOGE("evidence", "record refused: needs %u KB, %u KB free - the evidence "
+                        "chain is the one writer that asks", (unsigned)need_kb, (unsigned)free_kb);
+                return HB_ERR;
+            }
+        }
+    }
+
     char dir[64], path[96], sha[65];
     snprintf(dir, sizeof(dir), "%s/cases/%s/captures", hb_hal_storage_root(), s_case);
     mkdir(dir, 0777);
@@ -160,6 +206,12 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
     fclose(f);
     if (wrote != len) { remove(tmp); HB_LOGE("evidence", "short write %s", tmp); return HB_ERR; }
     if (rename(tmp, path) != 0) { remove(tmp); HB_LOGE("evidence", "rename failed %s", path); return HB_ERR; }
+    /* Reading the file back proves the contents survived; it says nothing about the name.
+     * A power cut after the rename can lose the directory entry while the data stays, so
+     * the artifact the chain just hashed may not exist after a restart (Q122). The helper
+     * for this landed on a dead function (hb_cap_write) while the two live rename paths
+     * did not call it. */
+    hb_store_sync_dir(path);
 
     {
         FILE *v = fopen(path, "rb");

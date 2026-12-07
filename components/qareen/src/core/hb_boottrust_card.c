@@ -94,12 +94,12 @@ hb_boot_state_t hb_boot_trust_check(void)
                 // signatures as if they were forgeries (Q97).
                 if (!hb_boot_sig_len_ok(siglen, want)) {
                     s_state = HB_BOOT_REFUSED;
-                    // The sentence has to describe the rule that is actually applied.
-                    // It used to say "key 1 produces 72", which is the claim the range
-                    // fix disproved: the key produces 68 to 72 depending on the nonce.
-                    snprintf(s_why, sizeof s_why,
-                             "signature is %u bytes; key %u produces 68 to %u",
-                             (unsigned)siglen, (unsigned)m.key_id, (unsigned)want);
+                    /* The sentence is built from the guard's own two numbers, not written
+                     * beside them: it has been wrong three times that way, most recently
+                     * by still claiming a floor of 68 after the floor became the DER
+                     * minimum (Q119). */
+                    hb_boot_sig_range_str(s_why, sizeof s_why, (unsigned)siglen,
+                                          (unsigned)m.key_id, (unsigned)want);
                     HB_LOGE("boot", "manifest REFUSED: %s", s_why);
                     return s_state;
                 }
