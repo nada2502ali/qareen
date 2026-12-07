@@ -234,6 +234,24 @@ static void manifest_add(const char *name)
     fclose(m);
 }
 
+static void tree_walk(lv_obj_t *o, int depth)
+{
+    /* Q239: the layout report says where the text is, not what the text is a child of, so the mission
+     * page's one-row window could be seen in the frames and not located in the tree. HB_DUMP_TREE=1
+     * prints the tree to stderr - stderr, so the report beside the frame stays valid JSON. */
+    lv_area_t a;
+    lv_obj_get_coords(o, &a);
+    const char *txt = "";
+    if (lv_obj_check_type(o, &lv_label_class)) txt = lv_label_get_text(o);
+    fprintf(stderr, "%*s%s %d,%d-%d,%d h=%d kids=%u %s%.40s\n", depth * 2, "",
+            lv_obj_check_type(o, &lv_label_class) ? "label" :
+            (lv_obj_check_type(o, &lv_obj_class) ? "obj" : "other"),
+            (int)a.x1, (int)a.y1, (int)a.x2, (int)a.y2, (int)lv_obj_get_height(o),
+            (unsigned)lv_obj_get_child_count(o),
+            lv_obj_has_flag(o, LV_OBJ_FLAG_SCROLLABLE) ? "[scroll] " : "", txt);
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) tree_walk(lv_obj_get_child(o, (int32_t)i), depth + 1);
+}
+
 static void dump(const char *name)
 {
     if (!out_dir_ready()) {
@@ -277,6 +295,7 @@ static void dump(const char *name)
          * changed only when something asked. One explicit flush before anything is measured makes the
          * dump a snapshot of a settled tree instead of a participant in laying it out. */
         lv_obj_update_layout(lv_screen_active());
+        if (getenv("HB_DUMP_TREE")) tree_walk(lv_screen_active(), 0);
         /* Q235: the report says which board it is a frame of, so the checker can bind it to that board's
          * manifest instead of trusting whatever size the report happens to carry (Q237). */
         const char *bid = hb_caps_active() ? hb_caps_active()->board : NULL;
