@@ -257,6 +257,10 @@ static void dump(const char *name)
     /* A bar whose buttons do not fit is a render failure, not a second line that takes a row from the
      * record: hb_app_bar_check() measures it and names the board and both numbers, and this refuses to
      * write a frame for a page that cannot be drawn as designed. */
+    if (hb_app_label_overflow()) {
+        fprintf(stderr, "render: %s: a row label does not fit - refusing the frame\n", name);
+        exit(3);
+    }
     if (hb_app_bar_overflow()) {
         fprintf(stderr, "render: %s: the action bar does not fit - refusing the frame\n", name);
         exit(3);

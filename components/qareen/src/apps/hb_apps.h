@@ -12,6 +12,7 @@ int hb_app_region_h(void);
  * the record three whole rows, and how many pixels it is still short of them (0 when it is not). A view
  * that gets a non-zero shortfall is a page the record does not fit on, and the harness says so out loud. */
 int hb_app_bar_overflow(void);
+int hb_app_label_overflow(void);
 void hb_app_bar_check(lv_obj_t *bar);
 int hb_app_body_compact(void);
 int hb_app_body_shortfall(void);

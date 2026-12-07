@@ -197,7 +197,7 @@ static void refresh(void)
     snprintf(b, sizeof(b), "%lu", (unsigned long)s_deauth);
     hb_app_row(s_list, "Deauth / disassoc", b, s_deauth ? HB_C_DANGER : HB_C_TXT);
     snprintf(b, sizeof(b), "%lu", (unsigned long)s_twin);
-    hb_app_row(s_list, "Same SSID, 2nd BSSID", b, s_twin ? HB_C_WARN : HB_C_TXT);
+    hb_app_row(s_list, "Same SSID, 2nd", b, s_twin ? HB_C_WARN : HB_C_TXT);
     // What this network makes visible. PMF required means a forged deauth is
     // dropped before this radio can count it: the detector is blind here, by
     // technology and not by bug.

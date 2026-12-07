@@ -184,6 +184,8 @@ lv_obj_t *hb_app_bar(lv_obj_t *parent)
 }
 
 static int s_bar_overflow;
+static int s_label_overflow;
+int hb_app_label_overflow(void) { return s_label_overflow; }
 
 int hb_app_bar_overflow(void) { return s_bar_overflow; }
 
@@ -314,6 +316,23 @@ lv_obj_t *hb_app_row(lv_obj_t *parent, const char *left, const char *right, uint
      * 130 px row on a 170 px panel for exactly that reason (Q42). */
     if (stacked) lv_obj_set_width(l, lv_pct(100));
     else { lv_obj_set_flex_grow(l, 1); lv_obj_set_style_pad_right(l, 8, 0); }
+    /* A label is never ellipsised: the label is the thing that tells a reader what the value is, and
+     * "Out of..." could be out of scope, out of stock or out of time. A label that does not fit is a naming
+     * problem, and it fails the render the way the bar clamp does. Values may be ellipsised, because the
+     * label beside them says what they are. */
+    lv_obj_update_layout(r);
+    {
+        const lv_coord_t have = lv_obj_get_width(l);
+        lv_point_t need;
+        lv_txt_get_size(&need, left, hb_fonts()->f_sm, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+        if (have > 0 && need.x > have) {
+            const hb_caps_t *cap = hb_caps_active();
+            fprintf(stderr, "render: label '%s' needs %d px and has %d on %s - a label that does not fit "
+                            "is a naming problem\n", left, (int)need.x, (int)have,
+                    cap && cap->board ? cap->board : "?");
+            s_label_overflow = 1;
+        }
+    }
     lv_obj_t *v = hb_label(r, right, color, hb_fonts()->f_sm);
     /* The value never wraps, in either shape. A row is one line high or two when
      * stacked, and a value that wraps into the space above it is a value cut in

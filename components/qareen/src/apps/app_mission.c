@@ -48,7 +48,7 @@ static void render(void)
         hb_app_row(s_body, "Expiry", ex, HB_C_TXT2);
     }
     snprintf(b, sizeof(b), "%lu", (unsigned long)hb_scope_denied());
-    hb_app_row(s_body, narrow ? "Out of scope" : "Out of scope blocked", b,
+    hb_app_row(s_body, narrow ? "Scope" : "Out of scope blocked", b,
                hb_scope_denied() ? HB_C_WARN : HB_C_TXT2);
     hb_app_row(s_body, narrow ? "Case" : "Evidence case", hb_evidence_case(), HB_C_TXT2);
     snprintf(b, sizeof(b), "%u", (unsigned)hb_evidence_count());
