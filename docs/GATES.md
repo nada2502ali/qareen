@@ -26,7 +26,7 @@ shape, and a command that does not is the failure this table exists to make visi
 | caller gate | `make -C host/render callers` | 0 | `check_callers: 326 non-static definitions, 90 on the baseline, none new` |
 | buffer warning gate | `make -C host/render warn` | 0 | `warn: 56 sources fit their buffers` |
 | repo graph | `make -C host/render graph` | 0 | `graph: two runs identical, <sha> graph.json, artifacts copied` |
-| error codes | `make -C host/render codes` | 0 | `check_codes: 29 HB_ERR_* values, all distinct; hb_result_name names every code` |
+| error codes | `make -C host/render codes` | 0 | `check_codes: N HB_ERR_* values, all distinct; hb_result_name names every code, and the console has an arm for every chain code` |
 
 The counts move when the tree grows; the shape does not. A run that prints `tests: 11 of 15
 suites ran, 4 failed` and exits 2 is a failure even though it contains a plausible number, and

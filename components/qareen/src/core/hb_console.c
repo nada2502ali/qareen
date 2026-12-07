@@ -225,6 +225,7 @@ static void run(char *line)
                             : vr == HB_ERR_CHAIN_NOCOUNT ? "NO RECORD COUNT (this device has no count for the case, so a rollback cannot be detected)"
                             : vr == HB_ERR_CHAIN_UNCHECKED ? "UNCHECKED (records agree and a signed head is on the card, but this device has no key for it - whoever holds the station key can check it)"
                             : vr == HB_ERR_CHAIN_UNLISTED ? "UNLISTED ARTIFACTS (something on the card no record names)"
+                            : vr == HB_ERR_CHAIN_UNREADABLE ? "CHAIN STATE UNREADABLE (the state at the new path opened and could not be read; the copy in the case directory is still on the card)"
                             : vr == HB_ERR_IMAGE_HASH ? "CHAIN BROKEN (an artifact does not hash to its record)"
                             : "CHAIN BROKEN";
         printf("case %s: %s (%s)\n", hb_evidence_case(), verdict, why);

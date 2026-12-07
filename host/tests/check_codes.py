@@ -84,6 +84,26 @@ def unnamed():
     return sorted(codes - named), sorted(named - codes)
 
 
+
+
+def console_arms():
+    """Q230: a chain code with a sentence in hb_result_name and no arm in the console's verdict chain
+    prints the default, so the line says CHAIN BROKEN and the reason beside it says "opened and could
+    not be read" - a verdict contradicting its own reason, which is Q214's defect one pass later. The
+    console is the surface an operator reads, and every chain code has to have an arm in it."""
+    con = ROOT / "components" / "qareen" / "src" / "core" / "hb_console.c"
+    arms = set(re.findall(r"vr\s*==\s*(HB_ERR_[A-Z0-9_]+)", con.read_text(errors="replace")))
+    need = set()
+    types = ROOT / "components" / "qareen" / "src" / "core" / "hb_types.h"
+    for m in re.finditer(r"\b(HB_ERR_CHAIN_[A-Z0-9_]+|HB_ERR_NO_RECORDS|HB_ERR_IMAGE_HASH)\s*=",
+                         types.read_text(errors="replace")):
+        need.add(m.group(1))
+    # HB_ERR_CHAIN_BROKEN is the default arm's own sentence: a code that needs no arm because the
+    # fall-through says exactly what it means. Every other code has to be named.
+    need.discard("HB_ERR_CHAIN_BROKEN")
+    return need - arms
+
+
 def main():
     blind = unreadable()
     if blind:
@@ -112,7 +132,14 @@ def main():
             for n in extra:
                 print("  %s" % n)
         return 1
-    print("check_codes: %d HB_ERR_* values, all distinct; hb_result_name names every code"
+    noarm = console_arms()
+    if noarm:
+        print("check_codes: chain codes with no console verdict arm (the console prints the default):")
+        for n in sorted(noarm):
+            print("  %s" % n)
+        return 1
+    print("check_codes: %d HB_ERR_* values, all distinct; hb_result_name names every code, and the "
+          "console has an arm for every chain code"
           % len(seen))
     return 0
 
