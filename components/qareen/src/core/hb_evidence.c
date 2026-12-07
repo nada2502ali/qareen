@@ -7,6 +7,7 @@
 /* The margin lives in hb_evidence.h so the upload path can refuse before it eats it. */
 
 static void hex(const uint8_t *in, size_t n, char *out, size_t on);
+
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -24,6 +25,33 @@ static void hex(const uint8_t *in, size_t n, char *out, size_t on);
 #include "hb_time.h"
 #include "hb_chain.h"
 #include "hb_crypto.h"
+
+/* Q209: the buffers on the write path are sized from the facts they hold, not from numbers someone
+ * picked, and the total is asserted at compile time. The defect this closes: the index line was a
+ * bare 320 while it needed 207 - 192 of format plus rules-1 and parser-1 - so about 112 characters
+ * of version growth would have taken its overflow branch and returned HB_ERR *after* the chain
+ * record and the metadata had already landed. A chain record the index never names is a case
+ * verify reports as a short index while every artifact in it is intact: the operator is told their
+ * evidence is broken when it is only unnamed.
+ *
+ * Why the index line cannot be written before the chain record, which is the ordering question
+ * underneath the defect: the line carries "n", the record's position in the chain, so it needs the
+ * append to have happened. Writing it first would be the inverse defect - an index naming a record
+ * no chain holds - and D8 says a record is complete only once it is listed, so the index stays last
+ * and a late failure is unavoidable. The assertion below is the guard that makes it unreachable
+ * for any reason but a failing card. */
+#define HB_EVIDENCE_NAME_CAP 40u  /* char fname[]: 16 of stem, '-', 16 hex, ".json", NUL */
+#define HB_EVIDENCE_SHA_CAP  65u  /* char sha[]: 64 hex digits and NUL */
+/* The literal text of the index format, counted: {"file":" 9, ","sha256":" 12, ","n": 6, ,"ms": 6,
+ * ,"rules":" 10, ","parser":" 12, "}\n 3. A field added to the format adds its width here; the
+ * assertion under the declaration is what makes that compulsory rather than remembered. */
+#define HB_EVIDENCE_INDEX_TEXT 58u
+#define HB_EVIDENCE_INDEX_CAP                                                              \
+    (HB_EVIDENCE_INDEX_TEXT + (HB_EVIDENCE_NAME_CAP - 1u) + (HB_EVIDENCE_SHA_CAP - 1u)      \
+     + 10u /* uint32 in decimal */ + 20u /* unsigned long in decimal, 32 or 64 bit */       \
+     + (sizeof HB_RULES_VERSION - 1u) + (sizeof HB_PARSER_VERSION - 1u) + 1u /* NUL */)
+_Static_assert(HB_EVIDENCE_INDEX_CAP <= HB_CHAIN_RECORD_MAX,
+               "the index line must fit the record budget, or a record can be chained and never listed");
 
 static char s_case[24] = "CASE-0001";
 static char s_case_name[40] = "unassigned";
@@ -180,7 +208,8 @@ static bool artifact_path_from_meta(const char *mpath, char *out, size_t on,
 {
     FILE *f = fopen(mpath, "rb");
     if (!f) return false;
-    char buf[512];
+    /* Q209: same budget as the writer, so a record the writer accepted is always fully readable. */
+    char buf[HB_CHAIN_RECORD_MAX];
     const size_t got = fread(buf, 1, sizeof buf - 1, f);
     fclose(f);
     buf[got] = 0;
@@ -273,7 +302,7 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
         }
     }
 
-    char dir[64], path[128], sha[65];
+    char dir[64], path[128], sha[HB_EVIDENCE_SHA_CAP];
     /* Q142: the artifact's name is a fact about its bytes, not a claim about the order it
      * was written in. It used to be authz-%05u.json from hb_evidence_count()+1, and that
      * count only advances on success, so two records written concurrently computed the same
@@ -286,7 +315,7 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
     uint8_t digest[32];
     mbedtls_sha256((const unsigned char *)data, len, digest, 0);
     hex(digest, 32, sha, sizeof(sha));
-    char fname[40];
+    char fname[HB_EVIDENCE_NAME_CAP];
     {
         size_t sl = 0;
         while (filename[sl] && filename[sl] != '.' && sl < 16) sl++;
@@ -407,7 +436,18 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
      * verifier now reports the missing line as an index that is short. */
     char ipath[96];
     snprintf(ipath, sizeof(ipath), "%s/cases/%s/index.jsonl", hb_hal_storage_root(), s_case);
-    char line[320];
+    /* Q207: the index line is the same facts as the metadata record, minus the fields the
+     * record adds, so it cannot be longer than HB_CHAIN_RECORD_MAX - and it used to be a bare
+     * 320. It needed 207 of those on the day it was written (192 of format plus rules-1 and
+     * parser-1), so 112 characters of version-string growth would have taken the
+     * `llen < sizeof line` branch below and returned HB_ERR after the chain record and the
+     * metadata had already landed: a chain record the index never names, which verify reports
+     * as a short index on a case whose artifacts are all intact. Same shape as Q206, found the
+     * same way, and the fix is the same constant rather than a second number to keep in step.
+     * No test can demonstrate the difference today - it needs 112 characters of version growth
+     * to reach the old cap - so this is a defensive bound, not a defect with an observed
+     * failure, and it is recorded as such. */
+    char line[HB_EVIDENCE_INDEX_CAP];
     const int llen = snprintf(line, sizeof line,
                 "{\"file\":\"%s\",\"sha256\":\"%s\",\"n\":%u,\"ms\":%lu,\"rules\":\"%s\",\"parser\":\"%s\"}\n",
                 fname, sha, (unsigned)s_chain.count,
@@ -510,7 +550,13 @@ hb_result_t hb_evidence_verify(char *why, size_t wn)
 
         char mpath[176];
         snprintf(mpath, sizeof(mpath), "%s/cases/%s/metadata/%s.json", hb_hal_storage_root(), s_case, file);
-        char meta[512];
+        /* Q209: the reader and the writer share HB_CHAIN_RECORD_MAX, so "writer caps at 511, reader
+         * reads 511" is true by construction rather than by two 512s that happen to agree. A record
+         * on the card cannot be longer than that: the writer refuses an over-long record before it
+         * writes anything (Q126). The metadata's own length has no compile-time maximum, because it
+         * carries the app name and the scope id, which are caller-supplied pointers; the runtime
+         * refusal before the first write is what bounds it. */
+        char meta[HB_CHAIN_RECORD_MAX];
         FILE *mf = fopen(mpath, "rb");
         if (!mf) {
             if (why) snprintf(why, wn, "record %u: metadata for %s is missing", (unsigned)n, file);

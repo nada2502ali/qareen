@@ -2460,3 +2460,34 @@ commit dirty.
    in: 2 of 119 exits 1, 2 of 3 exits 0, an empty dump exits 1, a missing dump exits 2. The floor
    is 60% against a measured 69%, so a file that stops parsing is caught without pinning the gate
    to today's exact count.
+
+## Q209 - the index line was a bare 320, and the assertion is the guard
+Found while answering the auditor's question about Q206 ("is 512 the only cap on that path"). It is
+not. `char line[320]` holds the index line and used 207 of 319 - 192 of format plus rules-1 and
+parser-1 - so about 112 characters of version-string growth would have taken the `llen < sizeof
+line` branch and returned HB_ERR after the chain record and the metadata had already landed. A chain
+record the index never names is a case verify reports as a short index while every artifact in it is
+intact: the operator is told their evidence is broken when it is only unnamed, which is the same
+shape as Q206 and worse in the telling.
+
+Candidates: raise the number to 512 (one line, survives exactly as long as nobody adds a field and
+nobody notices the next number), or derive the total from the fields' own maxima and assert it
+against the record budget at compile time (chosen). The caps are now named - HB_EVIDENCE_NAME_CAP,
+HB_EVIDENCE_SHA_CAP, the format's literal 58 characters counted term by term, 10 for the uint32
+counter, 20 for the unsigned long, and the two version strings by sizeof - and a `_Static_assert`
+fails the build when the total passes HB_CHAIN_RECORD_MAX. Proven able to fail before it was
+trusted: forcing the literal to 600 makes the build stop with "the index line must fit the record
+budget, or a record can be chained and never listed", and restoring it builds and passes.
+
+The metadata pair is now one constant rather than two 512s that happened to agree: the writer's
+record buffer, the verify reader and the duplicate-path reader all use HB_CHAIN_RECORD_MAX, so
+"writer caps at 511, reader reads 511" is true by construction. A compile-time total for the
+metadata is impossible - it carries the app name and the scope id, which are caller-supplied
+pointers - so what bounds it is the writer's refusal of an over-long record before the first write
+(Q126), and the comment says so instead of implying a guarantee the type system cannot make.
+
+The ordering question, answered in the comment: the index line cannot be written first, because it
+carries "n", the record's position in the chain, which needs the append to have happened. Writing it
+before the append would be the inverse defect - an index naming a record no chain holds - and D8
+says a record is complete only once it is listed. So the index stays last, a late failure is
+unavoidable in principle, and the assertion is what keeps it from being reachable in practice.
