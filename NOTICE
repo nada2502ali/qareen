@@ -9,6 +9,41 @@ Third-party components
 - ESP-IDF v5.5.6 (external dependency) - Apache License 2.0, with the
   additional terms in its own LICENSE file.
 
+Fonts
+-----
+- Spleen 2.1.0, by Frederic Cambus (github.com/fcambus/spleen) - BSD-2-Clause.
+  The six generated font tables in components/qareen/src/ui are produced by
+  lv_font_conv from the Spleen 2.1.0 outlines, and each generated file's header
+  records the exact command it was made with: hb_font_5x8.c, hb_font_6x12.c,
+  hb_font_8x16.c, hb_font_12x24.c, hb_font_16x32.c, hb_font_32x64.c. The
+  bitmaps inside those files are derived from Spleen and are covered by this
+  notice. Spleen itself is not modified.
+
+  Copyright (c) 2018-2024, Frederic Cambus
+  All rights reserved.
+
+  Redistribution and use in source and binary forms, with or without
+  modification, are permitted provided that the following conditions are met:
+
+   * Redistributions of source code must retain the above copyright
+  notice, this list of conditions and the following disclaimer.
+
+   * Redistributions in binary form must reproduce the above copyright
+  notice, this list of conditions and the following disclaimer in the
+  documentation and/or other materials provided with the distribution.
+
+  THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+  AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+  IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+  ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS
+  BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+  CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+  SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+  INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+  CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+  ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+  POSSIBILITY OF SUCH DAMAGE.
+
 Reference firmware studied, not copied
 --------------------------------------
 - pr3y/Bruce - GNU AGPL-3.0. Studied as a reference for menu registries,

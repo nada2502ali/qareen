@@ -189,10 +189,12 @@ This is a claim with a boundary. Outside the boundary nothing is claimed.
   and other file counts is roughly 40,000 file pairs per firmware. Pairs below
   the winning row were not read by a human or a model.
 
-## Open item found while scanning (not fixed here)
+## Open item found while scanning (fixed in the commit after this one)
 
 Our shipped fonts are generated from Spleen 2.1.0, which is BSD-2-Clause and
 requires its copyright notice and licence text to be retained in binary
 redistributions. `NOTICE` in the repository does not mention Spleen. That is a
-licence compliance gap, separate from the copying question, and it is recorded
-here rather than fixed in this commit because this run was scoped to the scan.
+licence compliance gap, separate from the copying question, and it was
+closed immediately afterwards: `NOTICE` now carries the Spleen copyright line,
+the BSD-2-Clause text as published at the 2.1.0 tag, and the list of the six
+generated font tables that are covered by it.
