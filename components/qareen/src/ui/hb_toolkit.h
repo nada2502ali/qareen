@@ -24,6 +24,8 @@ typedef struct {
     uint16_t x0, avail;          /* content origin and width */
     uint8_t pad, gap, sub;
     uint16_t cell_min_w, cell_min_h;
+    uint16_t row_h;   // the height a row actually gets once the band is divided
+    uint8_t two_line; // set when a label on this board needs a second line
     uint16_t detail;             /* side panel width, 0 = none */
     uint16_t cols, cell_w;
     uint16_t scope_h;            /* bottom scope strip; 0 when the header carries it */
@@ -47,6 +49,7 @@ uint16_t hb_measure(const hb_geo_out_t *g);
 /* Measured width of a string in a face. Text is measured, never estimated from
  * a character count: the estimate is how "78%" was drawn as "7B%". */
 uint16_t hb_text_w(const char *s, const lv_font_t *f);
+bool hb_label_needs_two(const hb_geo_out_t *g, const char *label);
 
 /* Layout report: every box, string and glyph this toolkit draws, so the render
  * harness can assert geometry instead of a person checking a picture

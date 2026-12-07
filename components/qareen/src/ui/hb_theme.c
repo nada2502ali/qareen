@@ -19,6 +19,7 @@ const lv_font_t *hb_font_for_cell(uint8_t cell_h)
     // every size they exist in, and a number the user reads at a glance cannot
     // be a coin toss against a letter (G1 in check_layout.py measures it).
     switch (cell_h) {
+    case 8:  return &lv_font_montserrat_10;
     case 10: return &lv_font_montserrat_12;
     case 12: return &lv_font_montserrat_14;
     case 14: return &lv_font_montserrat_16;

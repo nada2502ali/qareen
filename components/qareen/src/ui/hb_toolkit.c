@@ -701,7 +701,9 @@ uint16_t hb_tile_height(const hb_geo_out_t *g, const char *icon)
     // One height for every cell: the icon box is a fixed square, so the grid has
     // a single pitch and rows cannot be ragged.
     (void)icon;
-    return g->cell_min_h;
+    // The height the band actually hands this row, so the last row is not followed
+    // by a strip of unused background.
+    return g->row_h ? g->row_h : g->cell_min_h;
 }
 
 lv_obj_t *hb_tile(lv_obj_t *parent, const hb_geo_out_t *g, const hb_tile_cfg_t *cfg)
@@ -750,16 +752,26 @@ lv_obj_t *hb_tile(lv_obj_t *parent, const hb_geo_out_t *g, const hb_tile_cfg_t *
     c->lf = hb_font_for_cell(g->face->body.cell_h);
     c->label_h = c->lf->line_height;
     c->label_trunc = (uint8_t)fit_text(c->label, sizeof c->label, cfg->label, max_w, c->lf);
-    if (cfg->label && strlen(cfg->label) > strlen(c->label)) {
-        // Step down one face before cutting: a shorter word in a smaller face
-        // beats a truncated one in the larger.
+    // Step down through the smaller faces before cutting. A name with a space in it
+    // is not shortened while a face exists that can hold it whole: "Sub-GHz Lab" is
+    // 95 px at the body face, 83 at the micro face, and 71 at the small face, which
+    // is the one that fits an 81 px cell.
+    static const uint8_t k_step[] = { 10, 8 };   // Montserrat 12, then 10
+    for (size_t k = 0; k < sizeof k_step / sizeof k_step[0]; k++) {
+        // Test the marker, not the length: a truncated "Senso.." is the same length
+        // as the word it came from, so a length test stops the step-down early.
+        if (!cfg->label || !c->label_trunc) break;
+        const lv_font_t *sf = hb_font_for_cell(k_step[k]);
+        if (sf == c->lf) continue;
         char alt[28];
-        bool at = fit_text(alt, sizeof alt, cfg->label, max_w, hb_font_for_cell(g->face->micro.cell_h));
-        if (strlen(alt) > strlen(c->label)) {
+        bool at = fit_text(alt, sizeof alt, cfg->label, max_w, sf);
+        if (!alt[0]) continue;
+        if (!at || strlen(alt) > strlen(c->label)) {
             snprintf(c->label, sizeof c->label, "%s", alt);
-            c->lf = hb_font_for_cell(g->face->micro.cell_h);
+            c->lf = sf;
             c->label_h = c->lf->line_height;
             c->label_trunc = (uint8_t)at;
+            if (!at) break;
         }
     }
     c->label_w = hb_text_w(c->label, c->lf);

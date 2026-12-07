@@ -129,6 +129,9 @@ void hb_screen_home_build(lv_obj_t *parent)
     // Spread the rows across the whole band instead of stacking them at the top
     // and leaving dead space above the strip.
     pitch = (uint16_t)(band / rows);
+    // Tiles take the height the row actually gets, so the band is filled instead of
+    // leaving dead space under the last row.
+    g.row_h = (uint16_t)(pitch > g.gap ? pitch - g.gap : pitch);
     uint16_t capacity = (uint16_t)(rows * g.cols);
     // Absent hardware is absent from the menu, not greyed (D78).
     uint16_t avail = 0;
