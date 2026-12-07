@@ -18,3 +18,7 @@ graphify-out/graph.html
 graphify-out/cache/
 host/render/render-pattern
 host/render/obj-pattern/
+
+# universalmutator output, never committed
+*.mutant.*
+.tmp_mutant.*
