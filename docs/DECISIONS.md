@@ -2116,3 +2116,23 @@ verdict. `effect` becomes the machine key (`radio_tx`) with the display name bes
 `schema:1` in every record, in both the effect record and the authorisation record. Without
 it, adding a field makes every older bundle ambiguous: the reader cannot tell a record that
 lacks the field from one written before the field existed.
+
+## Q143 - the token's case and the evidence case are compared, and a mismatch is refused
+The token's case id went into the record's body; the directory came from the evidence
+config; nothing compared them and verify never reads the body field. An operator signed
+"this authorisation belongs to engagement X", the screen said "Evidence case: CASE-0001", the
+record was filed under CASE-0001 saying X. Candidates: write both into the body and let a
+recipient compare (the device still files authorisation under a case the token never named),
+compare and log (an operator reads a log line after the effect ran), compare and refuse the
+record and the action (chosen). `record_decision()` now returns the decision it can stand
+behind, and a mismatch downgrades ALLOW to `HB_GATE_REFUSED_SCOPE` with a log line naming
+both case ids.
+
+## Q155 - "allowed" and "allowed but unrecorded" are different answers
+`record_decision` dropped an over-long record with a bare `return` above the log, so the
+caller was handed ALLOW and nothing was written. Candidates: a static assertion only (it
+bounds the size, it does not tell anyone when it fails at run time), a log line and keep
+ALLOW (still an unrecorded authorisation), a log line plus its own refusal code (chosen:
+`HB_GATE_REFUSED_UNRECORDED`, "refused: the authorisation could not be recorded"). A card
+that is absent is still a stated state (`HB_ERR_NO_HW` keeps the decision); a card that
+cannot take the record now refuses.

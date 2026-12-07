@@ -31,7 +31,7 @@ static bool token_covers(hb_effect_t e, uint32_t target_ip_be)
 // Every decision the gate makes is an evidence record, the allowed ones too:
 // "who authorised this, for what, and when" is the question a client asks after
 // the job, and a chain of only refusals cannot answer it.
-static void record_decision(hb_effect_t e, hb_gate_decision_t d, uint32_t target_ip_be)
+static hb_gate_decision_t record_decision(hb_effect_t e, hb_gate_decision_t d, uint32_t target_ip_be)
 {
     const hb_scope_t *s = hb_scope_current();
     char target[16];
@@ -39,6 +39,21 @@ static void record_decision(hb_effect_t e, hb_gate_decision_t d, uint32_t target
     if (target_ip_be) {
         const uint8_t *b = (const uint8_t *)&target_ip_be;
         snprintf(target, sizeof target, "%u.%u.%u.%u", b[0], b[1], b[2], b[3]);
+    }
+    /* Q143: the token's case id is written into the record's body, while the directory the
+     * record lands in comes from the evidence config - two sources for one fact, and nothing
+     * compared them. An operator signed "this authorisation belongs to engagement X", the
+     * screen said "Evidence case: CASE-0001", the record was filed under CASE-0001 and its
+     * body said X, and verify never looked at the body. A mismatch is refused here: a record
+     * filed under a case the token does not name is worse than no record, because it reads
+     * as authorisation for work the token never covered. */
+    {
+        const char *ev_case = hb_evidence_case();
+        if (s->case_id[0] && ev_case && ev_case[0] && strcmp(s->case_id, ev_case) != 0) {
+            HB_LOGE("gate", "%s NOT recorded: the token names case %s, the evidence case is %s",
+                    hb_gate_effect_key(e), s->case_id, ev_case);
+            return HB_GATE_REFUSED_SCOPE;
+        }
     }
     char rec[560];
     /* Q140/Q141: same shape as the effect record - a schema version, the machine key for the
@@ -55,7 +70,15 @@ static void record_decision(hb_effect_t e, hb_gate_decision_t d, uint32_t target
         s->case_id[0] ? s->case_id : "none",
         hb_scope_mode_str(), hb_time_source_str(), (long)hb_time_unix(),
         (unsigned long long)(esp_timer_get_time() / 1000));
-    if (n <= 0 || (size_t)n >= sizeof rec) return;
+    /* Q155: this return used to sit above the log, so an over-long record was dropped in
+     * silence and the caller was handed ALLOW with nothing written. The worst case is about
+     * 370 of these 560 bytes today, so it cannot fire yet - which is exactly why the drop
+     * path says so out loud and returns a code no caller can read as success. */
+    if (n <= 0 || (size_t)n >= sizeof rec) {
+        HB_LOGE("gate", "authorisation for %s could not be built (%d bytes, room %u) - NOT recorded",
+                hb_gate_effect_key(e), n, (unsigned)sizeof rec);
+        return HB_GATE_REFUSED_UNRECORDED;
+    }
     /* Q142: the file name is derived from the record's own digest inside
      * hb_evidence_write. This used to be authz-%05u.json from hb_evidence_count()+1 - a
      * third copy of the count, and two records written concurrently computed the same
@@ -63,8 +86,13 @@ static void record_decision(hb_effect_t e, hb_gate_decision_t d, uint32_t target
     const hb_result_t r = hb_evidence_write("authz", rec, (size_t)n, "gate", NULL, 0);
     // No card is a state the product states elsewhere; a card that cannot take
     // the record is a failure worth a line in the log.
-    if (r != HB_OK && r != HB_ERR_NO_HW)
+    if (r != HB_OK && r != HB_ERR_NO_HW) {
         HB_LOGE("gate", "authorisation record not written (%d)", (int)r);
+        /* No card is a state the product states elsewhere; a card that cannot take the
+         * record means the authorisation does not exist, and the gate says so. */
+        return HB_GATE_REFUSED_UNRECORDED;
+    }
+    return d;
 }
 #endif
 
@@ -79,7 +107,7 @@ hb_gate_decision_t hb_gate_check_target(hb_effect_t e, uint32_t target_ip_be)
         .token_covers = token_covers(e, target_ip_be),
         .perms = hb_perm_granted(),
     };
-    const hb_gate_decision_t d = hb_gate_eval(e, &in);
+    hb_gate_decision_t d = hb_gate_eval(e, &in);
     if (d != HB_GATE_ALLOW) {
         s_refusals++;
         // The reason is logged, not just the verdict: a refusal nobody can
@@ -88,7 +116,14 @@ hb_gate_decision_t hb_gate_check_target(hb_effect_t e, uint32_t target_ip_be)
                 why[0] ? " - " : "", why);
     }
 #ifndef HB_HOST_BUILD
-    record_decision(e, d, target_ip_be);
+    {
+        const hb_gate_decision_t recorded = record_decision(e, d, target_ip_be);
+        if (recorded != d) {
+            HB_LOGW("gate", "%s: %s - the token's case does not match the evidence case",
+                    hb_gate_effect_name(e), hb_gate_decision_name(recorded));
+            d = recorded;
+        }
+    }
 #endif
     return d;
 }

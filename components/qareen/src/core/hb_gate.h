@@ -74,6 +74,11 @@ typedef enum {
     HB_GATE_REFUSED_SCOPE,    // no scope, or a scope no valid token has authorised
     HB_GATE_REFUSED_TOKEN,    // a valid token that does not cover this effect or target
     HB_GATE_REFUSED_PERM,     // the operator has not granted the capability
+    /* The gate decided to allow and could not write the record that says so. Its own code
+     * because "allowed" and "allowed but unrecorded" were the same value until now (Q155),
+     * and for the effects whose record IS the engagement's product, the unrecorded one has
+     * to be refused rather than announced. */
+    HB_GATE_REFUSED_UNRECORDED,
 } hb_gate_decision_t;
 
 typedef struct {
@@ -181,6 +186,7 @@ static inline const char *hb_gate_decision_name(hb_gate_decision_t d)
     case HB_GATE_REFUSED_SCOPE:    return "refused: no valid scope token";
     case HB_GATE_REFUSED_TOKEN:    return "refused: the token does not cover this action";
     case HB_GATE_REFUSED_PERM:     return "refused: capability not granted";
+    case HB_GATE_REFUSED_UNRECORDED: return "refused: the authorisation could not be recorded";
     default:                       return "refused";
     }
 }
