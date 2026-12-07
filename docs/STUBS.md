@@ -94,3 +94,10 @@ row sits at y=385 in a 320x240 frame, so it never reaches a pixel unless the car
 That is the honest answer to the question the six refusal frames raised: the fabricated count never
 appeared in any frame, because the row it lives in is off-screen in the default scroll position. A
 frame that shows it has to be taken with the card scrolled, and it is correct now.
+
+## host/tests/stub_hal.c - the suites' card
+
+| symbol | class | what it hides | what observes the failure |
+| --- | --- | --- | --- |
+| `hb_hal_storage_usage` | **was a swallow, now an input** (Q223) | returned HB_OK for every call, so `free_kb` was 2600000 in every record any suite ever wrote and the `-1` branch Q185's fix created was dead where it could be checked. The earlier note here credited the Q125 reserve refusal, which is a different branch in a different file. | settable with `stub_storage_usage_rc(HB_ERR)`; `hb_gate_free_kb()` returns -1 and `test_gate` asserts the record's `"free_kb":-1` (proved to fail: with the branch returning 0, the suite reports `FAIL unmeasurable card: free_kb 0, want -1`) |
+| `stub_storage_set` | input | the card's used and total KB | it had **no caller in host/** before Q223 - a settable stub nobody set. `test_gate` now calls it |

@@ -73,10 +73,11 @@ static bool token_covers(hb_effect_t e, uint32_t target_ip_be)
 // "who authorised this, for what, and when" is the question a client asks after
 // the job, and a chain of only refusals cannot answer it.
 /* The machine key for a boot state: the record must not be keyed on a display string. */
-static const char *boot_key(void)
+/* Q185 face 3: this used to read the boot state a second time, so the record and the decision
+ * could disagree if the check ran between them. It now takes the state the decision was made on. */
+static const char *boot_key(hb_boot_state_t b)
 {
-    char why[96];
-    switch (hb_boot_trust_state(why, sizeof why)) {
+    switch (b) {
     case HB_BOOT_VERIFIED:     return "verified";
     case HB_BOOT_ABSENT:       return "absent";
     case HB_BOOT_REFUSED:      return "refused";
@@ -85,18 +86,14 @@ static const char *boot_key(void)
     }
 }
 
-static hb_gate_decision_t record_decision(hb_effect_t e, hb_gate_decision_t d, uint32_t target_ip_be)
+static hb_gate_decision_t record_decision(hb_effect_t e, hb_gate_decision_t d, uint32_t target_ip_be,
+                                          hb_boot_state_t boot)
 {
     const hb_scope_t *s = hb_scope_current();
     /* Q185: -1 is "could not measure", never 0. Zero is the most alarming value this field
      * can carry, and "the card was full" and "the device could not read the card" must not be
      * the same number - a value that means two things means nothing. */
-    int32_t free_kb = -1;
-    {
-        uint32_t used_kb = 0, total_kb = 0;
-        if (hb_hal_storage_usage(&used_kb, &total_kb) == HB_OK && total_kb > used_kb)
-            free_kb = (int32_t)(total_kb - used_kb);
-    }
+    const int32_t free_kb = hb_gate_free_kb();
     char target[16];
     target[0] = '\0';
     if (target_ip_be) {
@@ -118,45 +115,47 @@ static hb_gate_decision_t record_decision(hb_effect_t e, hb_gate_decision_t d, u
             return HB_GATE_REFUSED_SCOPE;
         }
     }
-    char rec[560];
+    char rec[HB_GATE_REC_CAP];
     /* Q140/Q141: same shape as the effect record - a schema version, the machine key for the
-     * effect with its display name beside it. */
-    int n = snprintf(rec, sizeof rec,
-        /* Q171: the boot trust state decides the gate's outcome and had no field in the
-         * record, so a client could not tell whether the authorisation came from a device
-         * running a verified image, one its manifest disowns, or one it could not check -
-         * and the third is the state where everything else proceeds. Q179: whether a PIN
-         * was set, because the product ships without one and the record could not say
-         * whether any authentication stood in front of the device. Q180: the free space the
-         * write had, so a record written on a nearly-full card does not look like one that
-         * was not. All three are values this caller already holds. */
-        "{\"schema\":1,\"effect\":\"%s\",\"effect_name\":\"%s\",\"decision\":\"%s\","
-        "\"boot\":\"%s\",\"pin_set\":%s,\"free_kb\":%d,"
-        "\"target\":\"%s\",\"token\":\"%s\","
-        "\"operator\":\"%s\",\"scope\":\"%s\",\"case\":\"%s\",\"mode\":\"%s\","
-        "\"clock\":\"%s\",\"time_unix\":%ld,\"monotonic_ms\":%llu,\"boot_id\":\"%08lx\"}\n",
-        hb_gate_effect_key(e), hb_gate_effect_name(e), hb_gate_decision_name(d),
-        boot_key(), hb_lock_is_set() ? "true" : "false", (int)free_kb, target,
-        s->token_installed ? s->token_id : "none",
-        s->token_installed ? s->operator_name : "none",
-        s->cidr[0] ? s->cidr : "none",
-        s->case_id[0] ? s->case_id : "none",
-        hb_scope_mode_str(), hb_time_source_str(), (long)hb_time_unix(),
-        (unsigned long long)(esp_timer_get_time() / 1000), (unsigned long)hb_boot_id());
+     * effect with its display name beside it. Q171/Q179/Q180: the boot trust state, whether a PIN
+     * was set, and the free space the write had are all fields, because a record that omits them
+     * cannot answer whether the authorisation came from a device it could verify, from one with no
+     * authentication in front of it, or on a card about to fill. */
+    const hb_gate_record_fields_t f = {
+        .effect_key = hb_gate_effect_key(e),
+        .effect_name = hb_gate_effect_name(e),
+        .decision = hb_gate_decision_name(d),
+        .boot = boot_key(boot),
+        .pin_set = hb_lock_is_set(),
+        .free_kb = free_kb,
+        .target = target,
+        .token = s->token_installed ? s->token_id : "none",
+        .operator_name = s->token_installed ? s->operator_name : "none",
+        .scope = s->cidr[0] ? s->cidr : "none",
+        .case_id = s->case_id[0] ? s->case_id : "none",
+        .mode = hb_scope_mode_str(),
+        .clock = hb_time_source_str(),
+        .time_unix = (long)hb_time_unix(),
+        .monotonic_ms = (unsigned long long)(esp_timer_get_time() / 1000),
+        .boot_id = (unsigned long)hb_boot_id(),
+    };
+    const size_t n = hb_gate_record_build(rec, sizeof rec, &f);
     /* Q155: this return used to sit above the log, so an over-long record was dropped in
-     * silence and the caller was handed ALLOW with nothing written. The worst case is about
-     * 370 of these 560 bytes today, so it cannot fire yet - which is exactly why the drop
-     * path says so out loud and returns a code no caller can read as success. */
-    if (n <= 0 || (size_t)n >= sizeof rec) {
-        HB_LOGE("gate", "authorisation for %s could not be built (%d bytes, room %u) - NOT recorded",
-                hb_gate_effect_key(e), n, (unsigned)sizeof rec);
+     * silence and the caller was handed ALLOW with nothing written. Q185: the worst case used to
+     * be a sentence here - "about 370 of these 560 bytes" - and it was wrong through two changes
+     * to the record. The static assert above proves the buffer holds the worst case now, so this
+     * is a guard against a future field rather than a claim about today, and it still returns a
+     * code no caller can read as success. */
+    if (n == 0) {
+        HB_LOGE("gate", "authorisation for %s could not be built (room %u) - NOT recorded",
+                hb_gate_effect_key(e), (unsigned)sizeof rec);
         return HB_GATE_REFUSED_UNRECORDED;
     }
     /* Q142: the file name is derived from the record's own digest inside
      * hb_evidence_write. This used to be authz-%05u.json from hb_evidence_count()+1 - a
      * third copy of the count, and two records written concurrently computed the same
      * name and overwrote each other. Only the stem is passed now. */
-    const hb_result_t r = hb_evidence_write("authz", rec, (size_t)n, "gate", NULL, 0);
+    const hb_result_t r = hb_evidence_write("authz", rec, n, "gate", NULL, 0);
     switch (record_state(r)) {
     case RECORD_EXISTS:
         /* Includes a record that was already there for these exact bytes: the authorisation
@@ -198,7 +197,7 @@ hb_gate_decision_t hb_gate_check_target(hb_effect_t e, uint32_t target_ip_be)
     }
 #ifndef HB_HOST_BUILD
     {
-        const hb_gate_decision_t recorded = record_decision(e, d, target_ip_be);
+        const hb_gate_decision_t recorded = record_decision(e, d, target_ip_be, in.boot);
         if (recorded != d) {
             /* Q193: two reasons the decision can change, and they must not share a
              * sentence - the case mismatch and a record that could not be written. */

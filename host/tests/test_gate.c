@@ -1,4 +1,4 @@
-// deps: (none: the test carries its own vectors)
+// deps: ../../components/qareen/src/core/hb_gate_record.c ../tests/stub_hal.c
 // Host tests for the one gate. Every refusal path gets a vector, and the
 // ordering test is the important one: a class the register refuses stays refused
 // on a device with a confirmed scope, a granted capability and a verified image.
@@ -187,6 +187,65 @@ int main(void)
         if (!need && got == HB_GATE_REFUSED_PERM) {
             failures++; printf("FAIL effect %u asks for no capability yet is refused for one\n", e);
         }
+    }
+
+    // Q223/Q185: free_kb -1 means "the card could not be measured", and it is the only value that
+    // says the device could not read the card. The stub returned HB_OK in every suite, so this
+    // branch was dead where it could be checked and every record carried the same number.
+    {
+        extern void stub_storage_usage_rc(hb_result_t);
+        extern void stub_storage_set(bool, uint32_t, uint32_t);
+        stub_storage_set(true, 1300000, 3900000);
+        stub_storage_usage_rc(HB_OK);
+        checks++;
+        if (hb_gate_free_kb() != 2600000) {
+            failures++; printf("FAIL measured card: free_kb %d, want 2600000\n", (int)hb_gate_free_kb());
+        }
+        stub_storage_usage_rc(HB_ERR);
+        const int32_t lost = hb_gate_free_kb();
+        checks++;
+        if (lost != -1) { failures++; printf("FAIL unmeasurable card: free_kb %d, want -1\n", (int)lost); }
+
+        // And the record says so: a record that says 0 free KB when nothing was measured accuses the
+        // operator's card of being full.
+        hb_gate_record_fields_t f;
+        memset(&f, 0, sizeof f);
+        f.effect_key = "card_write"; f.effect_name = "Card write"; f.decision = "allow";
+        f.boot = "verified"; f.free_kb = lost; f.target = ""; f.token = "none";
+        f.operator_name = "none"; f.scope = "none"; f.case_id = "none"; f.mode = "token";
+        f.clock = "stub"; f.time_unix = 1765000000; f.monotonic_ms = 1; f.boot_id = 0xabc;
+        char rec[HB_GATE_REC_CAP];
+        const size_t n = hb_gate_record_build(rec, sizeof rec, &f);
+        checks++;
+        if (!n || !strstr(rec, "\"free_kb\":-1")) {
+            failures++; printf("FAIL free_kb -1 not in the record: %s\n", n ? rec : "(no record)");
+        }
+
+        // Q185: the worst case fits the buffer the device uses. Every field at the width the record
+        // can carry; a field that grows past the buffer fails the compile-time assert first, and this
+        // fails the suite if that assert is ever loosened.
+        char wide_token[17], wide_op[25], wide_cidr[20], wide_case[17];
+        memset(wide_token, 't', sizeof wide_token - 1); wide_token[16] = 0;
+        memset(wide_op, 'o', sizeof wide_op - 1); wide_op[24] = 0;
+        memset(wide_cidr, '1', sizeof wide_cidr - 1); wide_cidr[19] = 0;
+        memset(wide_case, 'c', sizeof wide_case - 1); wide_case[16] = 0;
+        f.token = wide_token; f.operator_name = wide_op; f.scope = wide_cidr; f.case_id = wide_case;
+        f.target = "255.255.255.255"; f.free_kb = -2147483647 - 1;
+        f.time_unix = 9223372036854775807L; f.monotonic_ms = 18446744073709551615ULL;
+        f.boot_id = 0xffffffffUL;
+        checks++;
+        const size_t wn = hb_gate_record_build(rec, sizeof rec, &f);
+        if (wn == 0 || wn >= HB_GATE_REC_CAP) {
+            failures++; printf("FAIL worst-case record is %zu of %d bytes\n", wn, HB_GATE_REC_CAP);
+        }
+        // A buffer too small must refuse rather than truncate: the record is evidence, and half a
+        // record that parses is worse than none.
+        checks++;
+        if (hb_gate_record_build(rec, 8, &f) != 0) {
+            failures++; printf("FAIL a record too large for its buffer was not refused\n");
+        }
+        stub_storage_usage_rc(HB_OK);
+        stub_storage_set(true, 1300000, 3900000);
     }
 
     printf("gate: %d checks, %d failed\n", checks, failures);

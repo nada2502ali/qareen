@@ -69,3 +69,13 @@ back to a point at which they agreed, because every value it compares lives on f
 moves them together. That is a limit of the check, not a gap in it. What the device has, what it
 would take to close it, and why none of that is built is in docs/ROLLBACK.md, and the same sentence
 sits beside the comparison in hb_evidence.c so a reader of the code meets it there too.
+
+## Two rules that name three defects in three files
+
+Written after Q185, Q219 and Q222, each of which added a field or a comparison that looked finished.
+
+- Every fix that adds a field adds a value some reader must distinguish from the others. A field whose
+  values all mean the same thing to every reader is a field nobody reads.
+- Every fix that adds a comparison adds a state the comparison cannot separate. `free_kb` could not
+  separate "the card is full" from "the card was not read" until -1 existed; the record could not
+  separate a first write of a token from a swapped one until the digest was there.

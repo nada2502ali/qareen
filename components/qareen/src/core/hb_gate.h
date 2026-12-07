@@ -229,6 +229,28 @@ static inline hb_gate_decision_t hb_gate_eval(hb_effect_t e, const hb_gate_input
 // The device half: fills the inputs from the live state, records the decision in
 // the evidence chain, and returns it. The target is the address the action names,
 // or zero for an effect that does not name one.
+/* Q185: the authorisation record's worst case was a sentence in a comment - "about 370 of these
+ * 560 bytes" - and it had been wrong through two changes to the record, because nothing checked it.
+ * The body is built here, as a pure function over the fields, so the size is a compile-time fact
+ * (the static assert in hb_gate.c) and the values are testable on the host. */
+#define HB_GATE_REC_CAP 560
+typedef struct {
+    const char *effect_key, *effect_name, *decision, *boot;
+    bool pin_set;
+    int32_t free_kb;                  // -1 means the card could not be measured, never 0
+    const char *target, *token, *operator_name, *scope, *case_id, *mode, *clock;
+    long time_unix;
+    unsigned long long monotonic_ms;
+    unsigned long boot_id;
+} hb_gate_record_fields_t;
+
+/* Returns the bytes written, or 0 when the record does not fit cap. */
+size_t hb_gate_record_build(char *out, size_t cap, const hb_gate_record_fields_t *f);
+
+/* Q223: the free-space measurement on its own, so the "could not measure" branch is reachable from a
+ * host test. Returning HB_OK from the stub in every suite made -1 unreachable and free_kb a constant. */
+int32_t hb_gate_free_kb(void);
+
 hb_gate_decision_t hb_gate_check_target(hb_effect_t e, uint32_t target_ip_be);
 hb_gate_decision_t hb_gate_check(hb_effect_t e);
 uint32_t hb_gate_refusals(void);

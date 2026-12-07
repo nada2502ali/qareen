@@ -40,9 +40,21 @@ void stub_storage_set(bool mounted, uint32_t used_kb, uint32_t total_kb)
     s_used_kb = used_kb;
     s_total_kb = total_kb;
 }
+/* Q223: the measurement itself fails on a device - no card, a bus that will not answer - and the gate
+ * records -1 for that. Returning HB_OK unconditionally made the branch unreachable in every suite:
+ * free_kb was 2600000 in every record any test ever wrote, and the test that claims to check -1 could
+ * not. What observes the failure: hb_gate_free_kb() returns -1 and test_gate asserts the record says
+ * "free_kb":-1; hb_evidence_write refuses with its "needs N KB, M KB free" line. */
+static hb_result_t s_usage_rc = HB_OK;
+void stub_storage_usage_rc(hb_result_t rc) { s_usage_rc = rc; }
 bool hb_hal_storage_mounted(void) { return s_mounted; }
 hb_result_t hb_hal_storage_usage(uint32_t *u, uint32_t *t)
 {
+    if (s_usage_rc != HB_OK) {
+        if (u) *u = 0;
+        if (t) *t = 0;
+        return s_usage_rc;
+    }
     if (u) *u = s_used_kb;
     if (t) *t = s_total_kb;
     return HB_OK;

@@ -27,7 +27,28 @@ RULES = [
     "T6  a page ends on a whole row or a whole line (D93)",
     "A4  a drawn string's measured width fits its box",
     "E1  every string the scene declares it must show is present",
+    "E2  a row named as evidence-bearing is visible in the first window (D99)",
 ]
+
+# E2. A vertical scroller makes below-the-fold content legitimate, so T4 and T1
+# exempt it and a green sweep means "nothing clips", not "anything is on screen".
+# At 170x320 the mission page ran to about 660 px in a 320 px window and the
+# artifact count sat at y 607 with the sweep reporting 222 frames, 0 failed
+# (Q219's audit). This table names the rows a person must see without scrolling,
+# and E2 fails when one of them is off the first window or absent.
+#
+# It is per page because the same row means different things on different
+# screens, and it is a list rather than a rule about "important" rows because a
+# rule that decides importance cannot fail on the case that matters.
+MUST_BE_VISIBLE = {
+    "mission": [
+        "Evidence case",
+        "Artifacts this session",
+        "Out of scope blocked",
+        "Bound",
+        "Expiry",
+    ],
+}
 
 # Not asserted here, and why. Stated rather than implied.
 NOT_ASSERTED = [
@@ -146,6 +167,19 @@ def main():
             continue
         if r.get("y1", 0) >= top and r.get("y2", 0) <= bottom:
             have.add(r["t"])
+    # E2: the named rows of this page, in the first window.
+    bottom_v = bottom
+    for w in MUST_BE_VISIBLE.get(d.get("page") or "", []):
+        cand = [t for t in texts if (t.get("t") or "").startswith(w)]
+        if not cand:
+            fail(out, name, "E2", f"'{w}' is not on the page at all")
+            continue
+        t = cand[0]
+        if not t.get("v", 1) or t.get("vy2", t["y2"]) > bottom_v or t.get("vy1", t["y1"]) < top:
+            fail(out, name, "E2",
+                 f"'{w}' must be visible without scrolling, and it sits at y "
+                 f"{t['y1']}-{t['y2']} in a window that ends at {bottom_v}")
+
     joined = "\n".join(have)
     for w in want:
         if w and w not in have and w not in joined:
