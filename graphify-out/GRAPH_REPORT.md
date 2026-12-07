@@ -1,17 +1,17 @@
 # Graph Report - qareen  (2026-12-07)
 
 ## Corpus Check
-- 1708 files · ~6,949,500 words
+- 1709 files · ~6,951,410 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 123 file(s) not represented in the graph (top: (none) 36, .fnt 14, .ttf 13)
 
 ## Summary
-- 19239 nodes · 57485 edges · 615 communities (494 shown, 121 thin omitted)
-- Extraction: 67% EXTRACTED · 33% INFERRED · 0% AMBIGUOUS · INFERRED: 18821 edges (avg confidence: 0.85)
+- 19255 nodes · 57516 edges · 606 communities (490 shown, 116 thin omitted)
+- Extraction: 67% EXTRACTED · 33% INFERRED · 0% AMBIGUOUS · INFERRED: 18828 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `307cd64e`
+- Built from commit: `8941d5bc`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -21,8 +21,8 @@
 - lv_sprintf_builtin.c
 - lv_style_selector_t
 - Picture::Impl
-- lv_test_indev.h
-- lv_memzero
+- lv_palette_main
+- lv_free
 - vg_lite.h
 - lv_chart.c
 - Array
@@ -32,10 +32,10 @@
 - components/lvgl/lvgl.h
 - lv_obj_get_child
 - Result
-- LottieLayer
+- tvgLottieModel.h
 - vg_lite_tvg.cpp
 - tvgSwRaster.cpp
-- lv_obj_set_flex_flow
+- lv_obj_create
 - tvgLottieBuilder.cpp
 - Paint
 - lv_wayland.c
@@ -43,50 +43,50 @@
 - LVGLImage.py
 - hb_scope.c
 - SwStroke
-- lv_point_t
+- lv_obj_get_child_count
 - Shape::Impl
 - pycparser_monkeypatch.py
-- LottieLoader
+- LottieLayer
 - GenericSchemaValidator
-- hb_app.c
+- string
 - main
 - lv_display.c
 - lv_span.c
 - vg_lite_buffer_format
-- tvgSvgLoader.cpp
+- strToFloat
 - analytics_create
-- lv_event_get_code
-- lv_refr_now
+- lv_event_get_target
+- tvgMath.h
 - Fill
 - hb_board_profile.h
 - SwShape
 - render/stubs.c
 - lv_fs_drv_t
-- lv_arc.c
-- lv_result_t
-- stdlib
+- lv_obj_invalidate
+- lv_blend_helium.h
+- qareen_start
 - lv_cache_t
-- lv_vg_lite_utils.c
+- task_draw_cb
 - Schema
-- lv_vg_lite_grad.c
+- lv_refr.c
 - lv_textarea.c
 - lv_label_get_text
 - tvgCapi.cpp
-- string
+- hb_design.h
 - lv_math.c
 - lv_group.c
 - SvgLoaderData
 - lv_anim.c
 - Ch
-- Task
+- LottieLoader
 - lv_windows_input.c
 - tvgLottieExpressions.cpp
-- lv_obj_clean
+- lvgl
 - pika_lv_wegit.c
-- lv_free
+- lv_ll_remove
 - thorvg_capi.h
 - lv_dropdown.c
-- lv_refr.c
+- lv_draw.c
 - RleWorker
 - GenericReader
 - vg_lite_matrix_t
@@ -94,16 +94,16 @@
 - unity.c
 - doc_builder.py
 - stbtt_fontinfo
-- reader.h
+- writer.h
 - lv_lcd_generic_mipi.c
-- lv_wayland_smm.c
+- lv_cache_entry_t
 - lv_draw_sw_vector.c
 - hb_hal_wifi.c
 - test_draw_vector.c
 - lv_vector_stroke_dsc_t
-- tvgCommon.h
+- Text::Impl
 - test_txt.c
-- SvgNode
+- tvgSvgLoader.cpp
 - tvgLoader.cpp
 - lv_fs_read
 - lv_area_t
@@ -112,7 +112,7 @@
 - lv_obj_style.c
 - qrcodegen.c
 - Writer
-- lv_malloc_zeroed
+- lv_display_get_driver_data
 - draw_arc
 - lv_scale_set_line_needle_value
 - LodePNGColorType
@@ -121,7 +121,7 @@
 - lv_display_t
 - GenericSchemaDocument
 - JDEC
-- lv_blend_neon.h
+- lv_result_t
 - lv_fragment_manager.c
 - LodePNGColorMode
 - lv_linux_drm.c
@@ -131,38 +131,38 @@
 - SvgLoader
 - vg_lite_feature
 - memset
-- lv_tick_get
+- lv_freetype_font_create
 - vg_lite_ctx
 - .free
 - lv_monkey.c
-- lv_obj_get_width
-- lv_area_private.h
+- lv_image.c
+- lv_draw_vg_lite.h
 - tvgXmlParser.cpp
 - lv_global_t
 - lv_menu_t
 - GenericDocument
 - LookaheadParserHandler
 - tvgSvgSceneBuilder.cpp
-- lv_group_add_obj
+- lv_bidi.c
 - vg_lite_stroke
 - lv_draw_sw.c
 - Qareen design system — SIGNAL
-- lv_arc_create
+- lv_example_scale_6
 - lv_port_indev_template.c
-- lv_subject_get_int
+- lv_display_set_color_format
 - gen_icons.py
-- vg_lite_ext_linear_gradient
-- .run
+- reader.h
+- test_span.c
 - lv_draw_vglite_arc.c
-- thorvg.h
+- Animation
 - stream.h
 - steps
 - Step 5: decisions (each with its reason)
-- vg_lite_color_ramp
+- _vglite_draw_rect
 - lv_rb.c
 - lv_calendar_set_showed_date
 - lv_blend_arm2d.h
-- Surface
+- lv_vg_lite_utils.c
 - tvgSwRenderer.cpp
 - String
 - LZ4_compress_generic_validated
@@ -186,26 +186,26 @@
 - lodepng_malloc
 - GenericValue
 - PrettyWriter
-- lv_demo_stress.c
+- lv_image_decoder.h
 - lv_obj_t
 - lodepng.h
 - schema.h
-- lv_led.c
+- lv_freetype_font_dsc_t
 - tvgSwCommon.h
-- pika_lvgl.c
+- lv_buttonmatrix.c
 - lv_ffmpeg.c
 - LottieParser
 - lv_obj_class.c
-- lv_obj_remove_flag
+- lv_obj_add_flag
 - link_roles.py
 - gifdec.c
-- block_header_t
-- lv_font_fmt_txt.c
-- lv_table_set_cell_value
+- lv_cache_create
+- SchemaValidatingReader
+- lv_obj_t
 - app_wifi.c
 - lv_timer.c
 - lodepng_encode
-- vg_lite_path
+- lv_fragment_managed_states_t
 - lv_opengles_driver.c
 - lodepng.c
 - Data
@@ -213,10 +213,10 @@
 - lv_indev_t
 - lv_indev.c
 - UnityTestRunnerGenerator
-- lv_table_add_cell_ctrl
-- lv_label.c
-- stdio
-- .enterObject
+- LottieInterpolator
+- lv_obj_set_pos
+- hb_app.c
+- SvgStyleGradient
 - SchemaValidationContext
 - lv_ime_pinyin_t
 - steps
@@ -232,43 +232,42 @@
 - stbtt__buf
 - ttUSHORT
 - vg_lite_blend
-- lv_buttonmatrix.c
+- lv_buttonmatrix_set_map
 - test_animimg.c
 - hb_config.c
 - lv_lru_t
 - lv_anim_t
 - lv_freertos.c
 - lv_glfw_window.c
-- lv_bidi.c
+- lv_draw_label_iterate_characters
 - ParseResult
 - item_repos
 - argparse
 - os
 - lv_nuttx_libuv.c
 - BaseReaderHandler
-- lv_mem_core_builtin.c
 - stbtt_pack_context
 - lv_event.c
 - steps
-- lv_draw_sw_blend_to_i1.c
+- SwRadial
 - getTreeInflateDynamic
 - with
 - pages.yml
-- pika_lvgl_lv_obj.c
-- lv_test_indev_wait
+- pika_lvgl.c
+- lv_image_flags_t
 - lv_draw_sw_mask_line_param_t
 - Size and position
-- lv_freetype_font_dsc_t
-- lv_draw_buf_destroy
+- lv_freetype_outline.c
+- lv_image_decoder.c
 - lv_profiler_builtin.c
-- lv_windows_window_context_t
+- Token
 - lv_draw_task_t
 - lv_indev_data_t
 - jobs
 - lv_keyboard.c
 - lv_ime_pinyin.c
-- lv_barcode_update
-- lv_lottie_set_buffer
+- lv_canvas.c
+- lv_string_builtin.c
 - pika_lvgl_lv_style_t.c
 - steps
 - with
@@ -276,16 +275,16 @@
 - lv_display.h
 - lv_font_t
 - IsArray
-- lv_obj.c
-- library.c
+- lv_font_fmt_txt.c
+- test_font_stress.c
 - lv_image_t
-- stdint.h
-- lv_gridnav.c
+- stdio
+- lv_event_cb_t
 - lv_subject_t
 - main.py
 - 5. Signed update and evidence chain: primitives, parameters, and what the silicon gives us
 - lv_cache_private.h
-- Tvg_Canvas
+- lv_lottie_set_buffer
 - lv_tiny_ttf.c
 - lz4.h
 - stringbuffer.h
@@ -301,30 +300,30 @@
 - steps
 - steps
 - lv_image_decoder_dsc_t
-- lv_draw_sw_blend_to_l8.c
+- lv_draw_sw_blend_to_i1.c
 - app_main
 - subprocess
 - with
 - steps
 - steps
-- lv_event_get_user_data
-- lv_ftsystem.c
+- lv_scale.c
+- lv_roller_t
 - lv_cmsis_rtos2.c
 - lv_pthread.c
 - lv_windows.c
 - code128.c
-- gifdec_mve.h
-- tvgLoadModule.h
+- lv_color.c
+- tvgSwCanvas.cpp
 - micropy.py
 - README.md
 - Step 3: plan
 - 7.1 Pillar A: the offensive environment
-- CompositeMethod
+- lv_fs_win32.c
 - test_api_json
 - lv_draw_sw_blend_to_rgb888.c
 - refr_obj_matrix
 - RAPIDJSON_FORCEINLINE
-- RenderMethod
+- Paint::Impl
 - lv_mqx.c
 - lv_os_none.c
 - lv_rtthread.c
@@ -340,11 +339,11 @@
 - lv_chart_t
 - tvgLottieParser.cpp
 - lv_libinput.c
-- lv_table.c
+- lv_port_fs_template.c
 - Type
-- SwFill
+- SwRleData
 - lv_draw_sw_blend_to_al88.c
-- lv_draw_sw_blend_dsc_t
+- lv_buttonmatrix_get_selected_button
 - lv_string_rtthread.c
 - lv_chart_series_t
 - 19 - The defence side: rules, thresholds, and what can honestly be claimed
@@ -353,11 +352,11 @@
 - steps
 - lvgl/README.md
 - lv_libinput_t
-- lv_renesas_glcdc.c
+- test_draw_label.c
 - lv_draw_vg_lite_unit_t
 - lv_draw_sw_blend_to_rgb565.c
-- vg_lite_yuvinfo
-- block_size
+- lv_fs_arduino_esp_littlefs.cpp
+- lv_fs_arduino_sd.cpp
 - ASCII
 - lv_obj_get_style_text_font
 - lv_rb_node_t
@@ -367,12 +366,12 @@
 - Style properties
 - SchemaErrorCode
 - body
-- lv_demo_music_main.c
+- BitStreamReader
 - LZ4_count
-- lv_draw_sw_blend_to_argb8888.c
-- lv_image_decoder_t
+- lv_color32_t
+- lv_image_decoder_create
 - vg_lite_error
-- lv_indev_state_t
+- lv_tjpgd.c
 - LodePNGColorStats
 - LZ4_decompress_unsafe_generic
 - lv_label_t
@@ -380,13 +379,13 @@
 - 9. Hardening an embedded C codebase of this shape
 - Source ledger
 - directions.py
-- lv_textarea_t
+- unity_support.c
 - style_api_gen.py
-- lv_scale_section_t
-- lv_draw_sw_blend_image_dsc_t
-- lv_obj_invalidate
+- lv_obj_id_builtin.c
+- lv_demos.h
+- lv_obj_send_event
 - UTF16
-- lv_timer_get_user_data
+- lv_timer_t
 - lv_api_map_v8.h
 - LookaheadParsingState
 - 1. Security and defence foundations
@@ -397,50 +396,50 @@
 - body
 - lv_draw_glyph_dsc_t
 - lv_spinbox_t
-- hb_hal_sensor.c
-- lv_port_display_init
+- FreeRTOS.h
+- lv_port_lcd_stm32_template.c
 - lv_draw_sw_blend_fill_dsc_t
 - lv_file_explorer_t
-- lv_glfw_window_t
+- lv_glfw_texture_t
 - 6. Key provisioning: the full lifecycle for one key per device
-- vg_lite_path_point
+- lv_slider_t
 - lv_obj_class_t
-- lv_table_get_cell_value
+- stdlib
 - lv_event_get_param
 - tvgSwRasterAvx.h
 - .operator=
 - encodings.h
-- lv_theme_default_init
-- lv_global.h
+- lv_tileview_private.h
+- lvgl_private.h
 - properties.py
 - lv_buttonmatrix_t
-- lv_text_ap_proc
+- sample_fragment_create_obj
 - Tests for LVGL
-- lv_test_helpers.h
+- lv_test_conf.h
 - 2. Comparative teardown
 - 11 - Deception: attack technique, defence, and the line
 - 13 - The defensive pillar at implementation depth
-- vg_lite_mask_operation
-- Board profiles: a board is a manifest entry and one interface file
-- pika_lv_timer_t.c
+- The GUI/UX reference, turned into checks
+- Toolkit decision
+- Demos
 - CursorStreamWrapper
 - .codecov.yml
 - Layout spec: four panels, one grammar
 - SetInt
 - SetUint
 - TypeHelper<ValueType, const typename ValueType::Ch*>
-- lv_event_private.h
+- lv_event_t
 - Property
 - SchemaValueType
-- lv_glfw_texture_t
+- lv_nuttx_image_cache.c
 - Qareen mark - three directions
-- lv_theme_simple.c
+- my_button_style_observer_cb
 - Phases and what is real
 - Four phases: what each one closes, and what proves it landed
 - Provenance scan: our UI and app sources against the field firmwares
-- lv_example_observer_4.c
+- lv_point_t
 - TypeHelper<ValueType, typename ValueType::Array>
-- Demos
+- Demos for LVGL
 - Text
 - lv_observer_t
 - lv_rlottie_t
@@ -448,7 +447,7 @@
 - UTF32
 - TypeHelper<ValueType, typename ValueType::Object>
 - MatrixState
-- lv_imagebutton_t
+- lv_imagebutton.c
 - tvgRawLoader.cpp
 - lv_ffmpeg_player_t
 - preProcessScanlines
@@ -461,9 +460,9 @@
 - Padding
 - Shadow
 - updates
-- lvgl_private.h
+- lv_conf_internal.h
 - Step 1-2: reference firmware study
-- lv_checkbox_set_text_static
+- lv_canvas_t
 - Qareen fuzz / test-adequacy kit (host, no root)
 - 17 - Defect register
 - lv_vg_lite_pending_destroy
@@ -471,26 +470,26 @@
 - Lawful use
 - Recovery
 - Repository, licences, keys and recovery
-- lv_layer_t
+- lv_color_format_t
 - tvg_engine_init
 - Arc
 - Border
 - How to Create CMSIS-Pack
 - contact_links
-- lv_area_get_height
+- lv_draw_buf.c
 - stbtt_GetGlyphShape
-- lv_barcode_t
+- app_files.c
 - lv_imgfont_create
-- lv_conf_internal.h
-- Pixel-level survey of the firmware class
+- lv_style.h
+- firmware/hb_theme.h
 - Qareen research dossier
-- lv_gif_t
+- lv_obj_style_t
 - manifest.json
 - The provisioning station
 - UTF16BE
 - Margin
 - UTF32BE
-- lv_draw_buf_t
+- lv_draw_buf.h
 - lv_animimg_t
 - GenericMember
 - TypeHelper<ValueType, bool>
@@ -512,12 +511,12 @@
 - lv_msgbox_t
 - Board manifests
 - File 15 walked against this tree
-- vg_lite_linear_gradient
+- lv_draw_unit_t
 - build_html_examples.sh
 - vg_lite_paint_type
-- vg_lite_radial_gradient_parameter
+- lv_image_header_cache.c
 - nothing
-- lvgl
+- vg_lite_pixel_channel_enable
 - Feature matrix across the four reference firmwares
 - setup.sh
 - gen_pack.sh
@@ -536,19 +535,11 @@
 - FORMATS.md
 - fixtures/README.md
 - run-qemu.sh
-- Host stubs: what is an input, what is a sink, and what swallows the logic
-- lv_windows_keypad_context_t
+- lv_checkbox_t
+- hb_hal_nfc.c
 - check_excluded_compiles.sh
-- lv_qrcode_t
-- vg_lite_converter
+- lv_draw_label_hint_t
 - vg_lite_compress_mode
-- vg_lite_filter
-- vg_lite_format
-- vg_lite_info
-- lv_spinner_constructor
-- What a passing run looks like
-- vg_lite_linear_gradient_parameter
-- vg_lite_matrix
 - coverage.sh
 - vg_lite_path_type
 - env.sh
@@ -556,8 +547,6 @@
 - lv_led_t
 - lv_tabview_t
 - lv_sysmon_backend_data_t
-- lv_switch_constructor
-- lv_calendar_chinese_t
 - check-tools.sh
 - regen.sh
 - _copy_draw_dsc
@@ -577,29 +566,29 @@
 10. `lv_obj_add_event_cb()` - 182 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `D128 - Q115: the reads are above the recovery block, as the comment said` --references--> `claims()`  [INFERRED]
-  docs/DECISIONS.md → components/qareen/src/core/hb_console.c
-- `D106 - Q14: the rule engine becomes the shipped path, and the tests join the gate` --references--> `hb_detect_feed_raw()`  [INFERRED]
-  docs/DECISIONS.md → components/qareen/src/core/hb_detect.c
-- `The seven not to copy, as rules the harness can enforce` --references--> `hb_ui_open_app()`  [INFERRED]
-  docs/UI/REFERENCE-CHECKS.md → components/qareen/src/ui/hb_ui.c
-- `Design` --references--> `page_show()`  [INFERRED]
-  docs/PLAN/A2-refusal-surface.md → components/qareen/src/ui/hb_ui.c
 - `Cost of the decision` --references--> `lv_msgbox_create()`  [INFERRED]
   docs/UI/TOOLKIT.md → components/lvgl/src/widgets/msgbox/lv_msgbox.c
+- `1. Applications (16 registered)` --references--> `csi_cb()`  [INFERRED]
+  docs/FEATURE-INVENTORY.md → components/qareen/src/apps/app_csi.c
+- `Pattern 6: the check cannot pass, because the thing it checks does not exist` --references--> `hb_app_bar()`  [INFERRED]
+  docs/UI/REFERENCE-CHECKS.md → components/qareen/src/apps/hb_apps_ui.c
+- `Phase 1: finish the screen pass` --references--> `hb_app_body_for()`  [INFERRED]
+  docs/PLAN/QUEUE.md → components/qareen/src/apps/hb_apps_ui.c
+- `D103 - The settings bar: two buttons have to stay on one row` --references--> `hb_app_row()`  [INFERRED]
+  docs/DECISIONS.md → components/qareen/src/apps/hb_apps_ui.c
 
 ## Import Cycles
 - None detected.
 
-## Communities (615 total, 121 thin omitted)
+## Communities (606 total, 116 thin omitted)
 
 ### Community 0 - "lv_screen_active"
 Cohesion: 0.03
-Nodes (284): card_create(), containers_cb(), containers_with_opa_cb(), containers_with_opa_layer_cb(), containers_with_overlay_cb(), empty_screen_cb(), moving_wallpaper_cb(), multiple_argb_images_cb() (+276 more)
+Nodes (264): card_create(), lv_demo_keypad_encoder(), msgbox_create(), msgbox_event_cb(), selectors_create(), ta_event_cb(), text_input_create(), card_create() (+256 more)
 
 ### Community 1 - "lv_style_t"
-Cohesion: 0.04
-Nodes (202): spinbox_ctrl_create(), tab_layout_create(), obj_child_node_checked_style_init(), obj_child_node_def_style_init(), lv_demo_multilang(), lv_demo_music_list_create(), lv_demo_music(), lv_demo_transform() (+194 more)
+Cohesion: 0.06
+Nodes (104): obj_child_node_def_style_init(), lv_demo_multilang(), lv_demo_transform(), lv_example_style_1(), lv_style_set_align(), lv_style_set_anim(), lv_style_set_anim_duration(), lv_style_set_arc_image_src() (+96 more)
 
 ### Community 2 - "lv_sprintf_builtin.c"
 Cohesion: 0.29
@@ -607,83 +596,83 @@ Nodes (12): _atoi(), _etoa(), _ftoa(), _is_digit(), lv_snprintf(), lv_vsnprintf(
 
 ### Community 3 - "lv_style_selector_t"
 Cohesion: 0.04
-Nodes (184): load_scene(), lv_demo_benchmark(), multiple_arcs_cb(), next_scene_timer_cb(), rnd_reset(), shake_anim_y_cb(), summary_create(), widgets_demo_cb() (+176 more)
+Nodes (167): multiple_arcs_cb(), shake_anim_y_cb(), spinbox_ctrl_create(), create_ctrl_box(), add_to_cell(), arc_core_cb(), arc_image_cb(), arc_normal_cb() (+159 more)
 
 ### Community 4 - "Picture::Impl"
-Cohesion: 0.03
-Nodes (29): Accessor, Picture, accessChildren(), Accessor::gen(), Accessor::set(), Animation::Impl, picture, IteratorAccessor (+21 more)
+Cohesion: 0.04
+Nodes (33): Picture, Animation::frame(), Animation::Impl, picture, Animation::picture(), Animation::segment(), Picture::Impl::load(), Picture::gen() (+25 more)
 
-### Community 5 - "lv_test_indev.h"
-Cohesion: 0.10
-Nodes (13): chart_type_observer_cb(), opa_anim_cb(), test_binding(), btn_clicked_event_cb(), ext_draw_size_event_cb(), tearDown(), event_handler(), mouse_click_on_switch() (+5 more)
+### Community 5 - "lv_palette_main"
+Cohesion: 0.14
+Nodes (56): obj_child_node_checked_style_init(), lv_demo_music_list_create(), style_init(), lv_example_freetype_1(), lv_example_tiny_ttf_1(), lv_example_tiny_ttf_2(), my_button_create(), my_panel_create() (+48 more)
 
-### Community 6 - "lv_memzero"
+### Community 6 - "lv_free"
 Cohesion: 0.05
-Nodes (95): draw_letter(), lv_draw_glyph_cb_t, lv_draw_glyph_dsc_init(), lv_draw_label_iterate_characters(), lv_draw_line_dsc_t, lv_draw_task_get_line_dsc(), lv_draw_box_shadow_dsc_init(), lv_draw_box_shadow_dsc_t (+87 more)
+Nodes (90): lv_draw_arc_dsc_init(), lv_draw_arc_dsc_t, lv_draw_line_dsc_t, lv_draw_task_get_line_dsc(), lv_draw_layer_go_to_xy(), lv_draw_box_shadow_dsc_init(), lv_draw_box_shadow_dsc_t, lv_draw_task_get_box_shadow_dsc() (+82 more)
 
 ### Community 7 - "vg_lite.h"
-Cohesion: 0.02
-Nodes (112): vg_lite_buffer, address, compress_mode, fc_buffer, fc_enable, handle, height, image_mode (+104 more)
+Cohesion: 0.01
+Nodes (185): lv_path_opa_to_path_type(), lv_quality_to_vg(), lv_vg_lite_stroke_dump_info(), vg_lite_get_parameter(), vg_lite_buffer, address, compress_mode, fc_buffer (+177 more)
 
 ### Community 8 - "lv_chart.c"
-Cohesion: 0.12
-Nodes (28): value_changed_event_cb(), add_data(), draw_event_cb(), add_data(), lv_chart_add_cursor(), lv_chart_constructor(), lv_chart_get_cursor_point(), lv_chart_get_pressed_point() (+20 more)
+Cohesion: 0.11
+Nodes (32): value_changed_event_cb(), add_data(), draw_event_cb(), add_data(), get_index_from_x(), invalidate_point(), lv_chart_add_cursor(), lv_chart_constructor() (+24 more)
 
 ### Community 9 - "Array"
 Cohesion: 0.02
-Nodes (96): PathCommand, Close, CubicTo, LineTo, MoveTo, Array, count, data (+88 more)
+Nodes (101): PathCommand, Close, CubicTo, LineTo, MoveTo, Array, count, data (+93 more)
 
 ### Community 10 - "lv_anim_init"
-Cohesion: 0.17
-Nodes (55): arc_anim(), color_anim(), rnd_next(), scroll_anim(), shake_anim(), scroll_event_cb(), lv_demo_music_resume(), track_load() (+47 more)
+Cohesion: 0.04
+Nodes (161): arc_anim(), color_anim(), empty_screen_cb(), rnd_next(), scroll_anim(), shake_anim(), scroll_event_cb(), auto_step_cb() (+153 more)
 
 ### Community 11 - "lv_part_t"
-Cohesion: 0.05
-Nodes (145): triangle_draw_event_cb(), darken(), lv_obj_calculate_ext_draw_size(), lv_obj_init_draw_arc_dsc(), lv_obj_init_draw_image_dsc(), lv_obj_init_draw_label_dsc(), lv_obj_init_draw_line_dsc(), lv_obj_init_draw_rect_dsc() (+137 more)
+Cohesion: 0.06
+Nodes (132): triangle_draw_event_cb(), darken(), lv_layer_type_t, lv_obj_calculate_ext_draw_size(), lv_obj_get_layer_type(), lv_obj_init_draw_arc_dsc(), lv_obj_init_draw_image_dsc(), lv_obj_init_draw_label_dsc() (+124 more)
 
 ### Community 12 - "lv_examples.h"
-Cohesion: 0.01
-Nodes (34): event_cb(), event_cb(), column_gap_anim(), row_gap_anim(), column_gap_anim(), row_gap_anim(), sample_fragment_create_obj(), sample_fragment_ctor() (+26 more)
+Cohesion: 0.02
+Nodes (7): event_cb(), get_imgfont_path(), event_handler(), event_cb(), event_handler(), event_handler(), event_handler()
 
 ### Community 13 - "components/lvgl/lvgl.h"
-Cohesion: 0.02
-Nodes (18): lv_version_major(), lv_version_minor(), lv_version_patch(), lv_obj_style_t, is_local, is_trans, selector, style (+10 more)
+Cohesion: 0.03
+Nodes (5): lv_version_major(), lv_version_minor(), lv_version_patch(), lv_rle_decompress(), lv_animimg_part_t
 
 ### Community 14 - "lv_obj_get_child"
-Cohesion: 0.03
-Nodes (96): btn_click_event_cb(), list_delete_event_cb(), lv_demo_music_list_button_check(), lv_demo_music_get_artist(), lv_demo_music_get_genre(), lv_demo_music_get_title(), lv_demo_music_get_track_length(), create_title_box() (+88 more)
+Cohesion: 0.04
+Nodes (75): birthday_event_cb(), calendar_event_cb(), color_changer_anim_cb(), delete_timer_event_cb(), scale1_indic1_anim_cb(), scale2_timer_cb(), scale3_anim_cb(), scale3_delete_event_cb() (+67 more)
 
 ### Community 15 - "Result"
 Cohesion: 0.02
-Nodes (76): FillRule, EvenOdd, Winding, FillSpread, Pad, Reflect, Repeat, Result (+68 more)
+Nodes (119): BlendMethod, Add, ColorBurn, ColorDodge, Darken, Difference, Exclusion, HardLight (+111 more)
 
-### Community 16 - "LottieLayer"
-Cohesion: 0.01
-Nodes (181): LottieLayer::prepare(), LottieSlot::reset(), LottieComposition, assets, endFrame, expressions, fonts, frameRate (+173 more)
+### Community 16 - "tvgLottieModel.h"
+Cohesion: 0.02
+Nodes (125): LottieEllipse, position, size, LottieFont, ascent, chars, family, name (+117 more)
 
 ### Community 17 - "vg_lite_tvg.cpp"
-Cohesion: 0.06
-Nodes (74): vglite_error_to_string(), grad_free_cb(), lv_vg_lite_dump_info(), ClampColor(), decode_indexed_line(), FLOATVECTOR4, get_format_bytes(), gpu_init() (+66 more)
+Cohesion: 0.04
+Nodes (103): grad_free_cb(), lv_vg_lite_dump_info(), lv_vg_lite_feature_string(), lv_vg_lite_set_scissor_area(), ClampColor(), decode_indexed_line(), FLOATVECTOR4, get_format_bytes() (+95 more)
 
 ### Community 18 - "tvgSwRaster.cpp"
-Cohesion: 0.06
-Nodes (123): MULTIPLY(), A(), IA(), INTERPOLATE8(), SwBBox, max, min, SwImage (+115 more)
+Cohesion: 0.07
+Nodes (101): MULTIPLY(), IA(), INTERPOLATE8(), SwBBox, max, min, SwImage, channelSize (+93 more)
 
-### Community 19 - "lv_obj_set_flex_flow"
+### Community 19 - "lv_obj_create"
 Cohesion: 0.02
-Nodes (269): containers_with_scrolling_cb(), multiple_rectangles_cb(), single_rectangle_cb(), create_cont(), create_handle(), create_icon_box(), create_spectrum_obj(), lv_example_flex_3() (+261 more)
+Nodes (275): color_anim_cb(), containers_cb(), containers_with_opa_cb(), containers_with_opa_layer_cb(), containers_with_overlay_cb(), containers_with_scrolling_cb(), load_scene(), lv_demo_benchmark() (+267 more)
 
 ### Community 20 - "tvgLottieBuilder.cpp"
 Cohesion: 0.05
 Nodes (80): cast(), Inlist, head, tail, _appendCircle(), _appendRect(), _attachFont(), _buildComposition() (+72 more)
 
 ### Community 21 - "Paint"
-Cohesion: 0.03
-Nodes (61): Paint, Canvas::paints(), mathEqual(), mathLength(), mathLog(), mathRad2Deg(), mathRightAngle(), mathScale() (+53 more)
+Cohesion: 0.02
+Nodes (53): Accessor, CompositeMethod, AddMask, AlphaMask, ClipPath, DifferenceMask, IntersectMask, InvAlphaMask (+45 more)
 
 ### Community 22 - "lv_wayland.c"
-Cohesion: 0.05
-Nodes (36): lv_key_t, lv_display_get_user_data(), color_fill(), color_fill_RGB565(), color_fill_XRGB8888(), destroy_graphic_obj(), destroy_window(), draw_window() (+28 more)
+Cohesion: 0.03
+Nodes (84): lv_key_t, lv_display_get_user_data(), attach_decoration(), cache_add_area(), cache_apply_areas(), cache_clear(), cache_purge(), color_fill() (+76 more)
 
 ### Community 23 - "lv_types.h"
 Cohesion: 0.02
@@ -694,140 +683,140 @@ Cohesion: 0.04
 Nodes (29): Enum, bit_extend(), color_pre_multiply(), ColorFormat, CompressMethod, Error, FormatError, LVGLCompressData (+21 more)
 
 ### Community 25 - "hb_scope.c"
-Cohesion: 0.04
-Nodes (57): end_cb(), evidence_cb(), hb_app_mission_register(), install_cb(), new_scope_cb(), render(), hb_event_dropped(), hb_event_init() (+49 more)
+Cohesion: 0.05
+Nodes (53): end_cb(), evidence_cb(), install_cb(), new_scope_cb(), render(), check_cb(), render(), cmd_scope() (+45 more)
 
 ### Community 26 - "SwStroke"
 Cohesion: 0.07
-Nodes (69): SwFixed, SwPoint, x, y, SwStroke, angleIn, angleOut, borders (+61 more)
+Nodes (70): SwFixed, SwPoint, x, y, SwStroke, angleIn, angleOut, borders (+62 more)
 
-### Community 27 - "lv_point_t"
+### Community 27 - "lv_obj_get_child_count"
 Cohesion: 0.05
-Nodes (144): scroll_anim_y_cb(), scroll_anim_y_cb(), lv_obj_allocate_spec_attr(), lv_obj_event(), lv_obj_has_flag_any(), calc_content_height(), calc_content_width(), layout_update_core() (+136 more)
+Nodes (93): scroll_anim_y_cb(), scroll_anim_y_cb(), event_handler(), event_handler_bottom(), event_handler_center(), event_handler_dn(), event_handler_swap(), event_handler_top() (+85 more)
 
 ### Community 28 - "Shape::Impl"
-Cohesion: 0.06
+Cohesion: 0.07
 Nodes (7): Shape::Impl, flag, needComp, opacity, rd, rs, shape
 
 ### Community 29 - "pycparser_monkeypatch.py"
 Cohesion: 0.02
 Nodes (21): run(), STDOut, ArrayDecl, Constant, Decl, EllipsisParam, Enumerator, EnumeratorList (+13 more)
 
-### Community 30 - "LottieLoader"
-Cohesion: 0.05
-Nodes (27): FrameModule, segmentBegin, segmentEnd, LottieLoader::curFrame(), LottieLoader::duration(), LottieLoader::header(), LottieLoader::markersCnt(), LottieLoader::paint() (+19 more)
+### Community 30 - "LottieLayer"
+Cohesion: 0.03
+Nodes (65): LottieExpressions::instance(), LottieLoader::header(), LottieComposition, assets, endFrame, expressions, fonts, frameRate (+57 more)
 
 ### Community 31 - "GenericSchemaValidator"
-Cohesion: 0.04
+Cohesion: 0.05
 Nodes (16): GenericSchemaValidator, currentError_, depth_, documentStack_, error_, flags_, kDefaultDocumentStackCapacity, kDefaultSchemaStackCapacity (+8 more)
 
-### Community 32 - "hb_app.c"
+### Community 32 - "string"
 Cohesion: 0.04
-Nodes (64): imaxdiv(), hb_hal_ir_send_nec(), find_slot(), hb_app_arm(), hb_app_foreground(), hb_app_is_armed(), hb_app_note_crash(), hb_cat_name() (+56 more)
+Nodes (61): hb_hal_ir_send_nec(), hb_claim_by_id(), claims(), console_write(), console_write_effect(), help(), hb_effect_record(), hb_effect_record_ungated() (+53 more)
 
 ### Community 33 - "main"
 Cohesion: 0.04
-Nodes (68): hb_caps_active(), hb_caps_app_available(), hb_caps_has(), hb_caps_hidden_count(), hb_chain_append(), hb_chain_init(), hb_chain_step(), hb_chain_verify() (+60 more)
+Nodes (76): hb_boot_trust_eval(), hb_caps_active(), hb_caps_app_available(), hb_caps_has(), hb_caps_hidden_count(), hb_chain_append(), hb_chain_init(), hb_chain_step() (+68 more)
 
 ### Community 34 - "lv_display.c"
 Cohesion: 0.05
-Nodes (68): inactive_timer_cb(), lv_demo_render_get_scene_name(), invalidate_layout_cb(), lv_display_delete(), lv_display_delete_event(), lv_display_delete_refr_timer(), lv_display_dpx(), lv_display_get_antialiasing() (+60 more)
+Nodes (86): lv_port_display_init(), invalidate_layout_cb(), is_out_anim(), lv_display_add_event_cb(), lv_display_create(), lv_display_delete(), lv_display_delete_event(), lv_display_delete_refr_timer() (+78 more)
 
 ### Community 35 - "lv_span.c"
-Cohesion: 0.07
-Nodes (69): lv_style_get_prop(), convert_indent_pct(), draw_main(), lv_draw_span(), lv_get_snippet(), lv_get_snippet_count(), lv_snippet_clear(), lv_snippet_push() (+61 more)
+Cohesion: 0.09
+Nodes (47): lv_style_get_prop(), lv_text_flag_t, lv_text_get_next_line(), lv_text_get_next_word(), lv_text_is_a_word(), lv_text_is_break_char(), convert_indent_pct(), draw_main() (+39 more)
 
 ### Community 36 - "vg_lite_buffer_format"
 Cohesion: 0.02
 Nodes (105): vg_lite_buffer_format, VG_A_1, VG_A_4, VG_A_8, VG_BW_1, VG_lABGR_8888, VG_lABGR_8888_PRE, VG_lARGB_8888 (+97 more)
 
-### Community 37 - "tvgSvgLoader.cpp"
-Cohesion: 0.06
-Nodes (46): _floatExact(), strToFloat(), _attrParsePolygonPoints(), _attrParseStops(), _attrParseStopsStyle(), _attrParseSvgNode(), _attrParseSymbolNode(), _cloneGradient() (+38 more)
+### Community 37 - "strToFloat"
+Cohesion: 0.09
+Nodes (20): _floatExact(), strToFloat(), _attrParsePolygonPoints(), _attrParseSvgNode(), _attrParseSymbolNode(), _handleStrokeDashArrayAttr(), _handleStrokeDashOffsetAttr(), _handleStrokeMiterlimitAttr() (+12 more)
 
 ### Community 38 - "analytics_create"
-Cohesion: 0.07
-Nodes (91): color_anim_cb(), analytics_create(), create_chart_with_scales(), shop_create(), page_obj_init(), lv_example_chart_1(), lv_example_chart_2(), lv_example_chart_3() (+83 more)
+Cohesion: 0.13
+Nodes (45): analytics_create(), create_chart_with_scales(), create_scale_box(), shop_create(), page_obj_init(), lv_example_chart_1(), lv_example_chart_2(), lv_example_chart_3() (+37 more)
 
-### Community 39 - "lv_event_get_code"
-Cohesion: 0.03
-Nodes (132): table_draw_task_event_cb(), spectrum_draw_event_cb(), create_blend_mode_image_buffer(), lv_demo_vector_graphic_buffered(), chart_event_cb(), slider_event_cb(), event_cb(), btn_event_handler() (+124 more)
+### Community 39 - "lv_event_get_target"
+Cohesion: 0.06
+Nodes (88): spectrum_draw_event_cb(), chart_event_cb(), slider_event_cb(), event_cb(), scroll_event_cb(), event_cb(), event_cb(), lv_example_canvas_1() (+80 more)
 
-### Community 40 - "lv_refr_now"
-Cohesion: 0.09
-Nodes (43): anim_x_cb(), anim_size_cb(), anim_x_cb(), btn_pause_event_handler(), btn_start_event_handler(), set_height(), set_slider_value(), set_width() (+35 more)
+### Community 40 - "tvgMath.h"
+Cohesion: 0.06
+Nodes (31): LottieLayer::prepare(), LottieSlot::reset(), LottieComposition::~LottieComposition(), LottieImage::~LottieImage(), LottieLayer::~LottieLayer(), mathEqual(), mathLength(), mathLog() (+23 more)
 
 ### Community 41 - "Fill"
-Cohesion: 0.04
-Nodes (48): Fill, ColorStop, a, b, g, offset, r, LinearGradient (+40 more)
+Cohesion: 0.03
+Nodes (53): Fill, ColorStop, a, b, g, offset, r, FillSpread (+45 more)
 
 ### Community 42 - "hb_board_profile.h"
 Cohesion: 0.03
-Nodes (73): built_profile(), hb_adc1_channel_for_pin(), hb_board_profile_t, hb_dev_t, hb_input_kind_t, hb_panel_bus_t, hb_pin_role_t, hb_profile_active() (+65 more)
+Nodes (84): built_profile(), hb_adc1_channel_for_pin(), hb_board_profile_t, hb_dev_t, hb_input_kind_t, hb_panel_bus_t, hb_pin_role_t, hb_profile_active() (+76 more)
 
 ### Community 43 - "SwShape"
-Cohesion: 0.04
-Nodes (79): RenderShape, color, fill, path, rule, stroke, HALF_STROKE(), SwDashStroke (+71 more)
+Cohesion: 0.05
+Nodes (73): RenderShape, color, fill, path, rule, stroke, HALF_STROKE(), SwDashStroke (+65 more)
 
 ### Community 44 - "render/stubs.c"
 Cohesion: 0.03
-Nodes (67): body_join(), body_lock_clear(), body_lock_set(), body_reboot(), console_task(), console_write(), console_write_effect(), hb_console_start() (+59 more)
+Nodes (78): hb_boot_state_name(), body_join(), body_lock_clear(), body_lock_set(), body_reboot(), console_task(), info(), run() (+70 more)
 
 ### Community 45 - "lv_fs_drv_t"
-Cohesion: 0.04
-Nodes (98): fs_close(), fs_dir_close(), fs_dir_open(), fs_dir_read(), fs_init(), fs_open(), fs_read(), fs_seek() (+90 more)
+Cohesion: 0.08
+Nodes (53): fs_open(), fs_seek(), fs_open(), fs_seek(), fs_open(), fs_close(), fs_dir_close(), fs_dir_read() (+45 more)
 
-### Community 46 - "lv_arc.c"
-Cohesion: 0.14
-Nodes (37): pika_lvgl_arc_get_angle_end(), pika_lvgl_arc_get_angle_start(), pika_lvgl_arc_get_mode(), lv_draw_arc_get_area(), lv_value_precise_t, get_angle(), get_center(), inv_arc_area() (+29 more)
-
-### Community 47 - "lv_result_t"
+### Community 46 - "lv_obj_invalidate"
 Cohesion: 0.09
-Nodes (51): asm_dsc_t, lv_argb8888_blend_normal_to_argb8888_helium(), lv_argb8888_blend_normal_to_argb8888_mix_mask_opa_helium(), lv_argb8888_blend_normal_to_argb8888_with_mask_helium(), lv_argb8888_blend_normal_to_argb8888_with_opa_helium(), lv_argb8888_blend_normal_to_rgb565_helium(), lv_argb8888_blend_normal_to_rgb565_mix_mask_opa_helium(), lv_argb8888_blend_normal_to_rgb565_with_mask_helium() (+43 more)
+Nodes (43): lv_obj_get_user_data(), lv_obj_invalidate(), scr_load_internal(), lv_bar_anim(), lv_scale_set_rotation(), tick_cb(), hb_app_count(), box_free_cb() (+35 more)
 
-### Community 48 - "stdlib"
+### Community 47 - "lv_blend_helium.h"
 Cohesion: 0.06
-Nodes (34): lv_xkb_deinit(), lv_xkb_init(), lv_xkb_process_key(), _set_keymap(), buf_to_xrgb8888(), create_folders_if_needed(), lv_test_assert_image_eq(), png_release() (+26 more)
+Nodes (49): asm_dsc_t, lv_argb8888_blend_normal_to_argb8888_helium(), lv_argb8888_blend_normal_to_argb8888_mix_mask_opa_helium(), lv_argb8888_blend_normal_to_argb8888_with_mask_helium(), lv_argb8888_blend_normal_to_argb8888_with_opa_helium(), lv_argb8888_blend_normal_to_rgb565_helium(), lv_argb8888_blend_normal_to_rgb565_mix_mask_opa_helium(), lv_argb8888_blend_normal_to_rgb565_with_mask_helium() (+41 more)
+
+### Community 48 - "qareen_start"
+Cohesion: 0.08
+Nodes (28): hb_boot_trust_check(), hb_boot_trust_state(), slurp(), hb_boot_requires_recovery(), hb_boot_sig_len_ok(), hb_boot_sig_range_str(), hb_boot_state_for_verify(), hb_boot_state_t (+20 more)
 
 ### Community 49 - "lv_cache_t"
-Cohesion: 0.04
-Nodes (89): image_decoder_get_info(), lv_image_decoder_add_to_cache(), lv_vg_lite_stroke_drop(), lv_vg_lite_stroke_get_path(), lv_font_get_glyph_bitmap(), lv_font_glyph_dsc_t, lv_font_glyph_release_draw_data(), freetype_get_glyph_dsc_cb() (+81 more)
+Cohesion: 0.08
+Nodes (42): lv_image_decoder_add_to_cache(), lv_vg_lite_stroke_get_path(), lv_font_glyph_dsc_t, freetype_get_glyph_dsc_cb(), freetype_get_glyph_bitmap_cb(), freetype_image_release_cb(), freetype_get_glyph_bitmap_cb(), freetype_release_glyph_cb() (+34 more)
 
-### Community 50 - "lv_vg_lite_utils.c"
-Cohesion: 0.05
-Nodes (98): width_to_stride(), lv_draw_vg_lite_arc(), lv_draw_vg_lite_border(), lv_draw_vg_lite_box_shadow(), check_image_is_supported(), draw_dispatch(), draw_evaluate(), draw_execute() (+90 more)
+### Community 50 - "task_draw_cb"
+Cohesion: 0.08
+Nodes (58): lv_draw_vg_lite_arc(), lv_draw_vg_lite_border(), draw_execute(), lv_draw_vg_lite_fill(), lv_draw_vg_lite_img(), draw_letter_bitmap(), draw_letter_cb(), draw_letter_outline() (+50 more)
 
 ### Community 51 - "Schema"
 Cohesion: 0.04
-Nodes (51): IsPatternMatch(), Schema, additionalItems_, additionalItemsSchema_, additionalProperties_, additionalPropertiesSchema_, allocator_, allOf_ (+43 more)
+Nodes (55): IsPatternMatch(), Schema, additionalItems_, additionalItemsSchema_, additionalProperties_, additionalPropertiesSchema_, allocator_, allOf_ (+47 more)
 
-### Community 52 - "lv_vg_lite_grad.c"
-Cohesion: 0.30
-Nodes (11): grad_cache_release_cb(), grad_compare_cb(), grad_create_cb(), grad_create_color_ramp(), grad_get(), linear_ext_grad_create(), linear_grad_create(), lv_grad_style_to_type() (+3 more)
+### Community 52 - "lv_refr.c"
+Cohesion: 0.12
+Nodes (30): event_cb(), lv_obj_get_ext_draw_size(), alpha_test_area_on_obj(), call_flush_cb(), draw_buf_flush(), layer_get_area(), lv_display_refr_timer(), lv_inv_area() (+22 more)
 
 ### Community 53 - "lv_textarea.c"
-Cohesion: 0.10
-Nodes (56): btnm_event_handler(), textarea_event_handler(), ta_event_cb(), lv_realloc(), auto_hide_characters_cancel(), char_is_accepted(), insert_handler(), is_valid_but_non_printable_char() (+48 more)
+Cohesion: 0.08
+Nodes (61): btnm_event_handler(), textarea_event_handler(), ta_event_cb(), ta_event_cb(), lv_text_ins(), lv_realloc(), lv_label_ins_text(), auto_hide_characters_cancel() (+53 more)
 
 ### Community 54 - "lv_label_get_text"
-Cohesion: 0.17
-Nodes (35): lv_obj_get_style_text_letter_space(), lv_obj_set_style_text_align(), lv_obj_calculate_style_text_align(), lv_text_align_t, lv_text_encoded_letter_next_2(), lv_text_get_width(), calculate_x_coordinate(), get_label_flags() (+27 more)
+Cohesion: 0.09
+Nodes (51): event_cb(), lv_obj_set_style_text_align(), lv_obj_calculate_style_text_align(), lv_bidi_calculate_align(), lv_text_decor_t, lv_text_align_t, lv_text_encoded_letter_next_2(), get_label_flags() (+43 more)
 
 ### Community 55 - "tvgCapi.cpp"
 Cohesion: 0.07
-Nodes (76): Tvg_Animation, Tvg_Paint, Tvg_Saver, tvg_animation_get_duration(), tvg_animation_get_picture(), tvg_animation_get_segment(), tvg_animation_set_frame(), tvg_animation_set_segment() (+68 more)
+Nodes (75): Tvg_Animation, Tvg_Paint, Tvg_Saver, tvg_animation_del(), tvg_animation_get_duration(), tvg_animation_get_segment(), tvg_animation_get_total_frame(), tvg_animation_set_segment() (+67 more)
 
-### Community 56 - "string"
-Cohesion: 0.05
-Nodes (34): root_deleted_cb(), start(), start_csi(), stop(), stop_csi(), toggle_cb(), hb_scope_init(), hb_sys_state() (+26 more)
+### Community 56 - "hb_design.h"
+Cohesion: 0.33
+Nodes (5): hb_boot_step_t, hb_face_t, hb_faces_t, hb_geo_t, hb_pal_signal_t
 
 ### Community 57 - "lv_math.c"
-Cohesion: 0.15
-Nodes (15): anim_path_bezier3_cb(), anim_x_cb(), refer_chart_cubic_bezier(), run_button_event_handler(), slider_event_cb(), do_cubic_bezier(), lv_bezier3(), lv_cubic_bezier() (+7 more)
+Cohesion: 0.17
+Nodes (14): anim_path_bezier3_cb(), lv_global_init(), do_cubic_bezier(), lv_atan2(), lv_bezier3(), lv_cubic_bezier(), lv_rand_set_seed(), lv_sqrt() (+6 more)
 
 ### Community 58 - "lv_group.c"
-Cohesion: 0.08
-Nodes (43): lv_demo_keypad_encoder(), focus_next_core(), get_indev(), lv_group_by_index(), lv_group_create(), lv_group_delete(), lv_group_edge_cb_t, lv_group_focus_cb_t (+35 more)
+Cohesion: 0.07
+Nodes (41): focus_next_core(), get_indev(), lv_group_by_index(), lv_group_create(), lv_group_delete(), lv_group_edge_cb_t, lv_group_focus_cb_t, lv_group_focus_freeze() (+33 more)
 
 ### Community 59 - "SvgLoaderData"
 Cohesion: 0.12
@@ -835,59 +824,59 @@ Nodes (31): _gradientToFloat(), _handleLinearX1Attr(), _handleLinearX2Attr(), _h
 
 ### Community 60 - "lv_anim.c"
 Cohesion: 0.11
-Nodes (35): convert_speed_to_time(), lv_anim_custom_delete(), lv_anim_custom_exec_cb_t, lv_anim_custom_get(), lv_anim_get(), lv_anim_get_delay(), lv_anim_get_playtime(), lv_anim_get_repeat_count() (+27 more)
+Nodes (35): anim_completed_handler(), anim_mark_list_change(), anim_timer(), convert_speed_to_time(), lv_anim_core_deinit(), lv_anim_custom_delete(), lv_anim_custom_exec_cb_t, lv_anim_custom_get() (+27 more)
 
 ### Community 61 - "Ch"
 Cohesion: 0.04
 Nodes (27): AutoUTFInputStream, current_, is_, sizeof, takeFunc_, type_, AutoUTFOutputStream, os_ (+19 more)
 
-### Community 62 - "Task"
-Cohesion: 0.03
-Nodes (41): lv_windows_create_display_data_t, allow_dpi_override, display, hor_res, mutex, simulator_mode, title, ver_res (+33 more)
+### Community 62 - "LottieLoader"
+Cohesion: 0.02
+Nodes (65): lv_windows_create_display_data_t, allow_dpi_override, display, hor_res, mutex, simulator_mode, title, ver_res (+57 more)
 
 ### Community 64 - "lv_windows_input.c"
-Cohesion: 0.06
-Nodes (38): lv_windows_create_frame_buffer(), lv_windows_display_driver_flush_callback(), lv_windows_enable_child_window_dpi_message(), lv_windows_get_dpi_for_window(), lv_windows_get_window_context(), lv_windows_register_touch_window(), lv_windows_window_message_callback(), lv_windows_window_message_callback_nolock() (+30 more)
+Cohesion: 0.07
+Nodes (32): lv_windows_check_display_existence_timer_callback(), lv_windows_create_frame_buffer(), lv_windows_display_driver_flush_callback(), lv_windows_display_timer_callback(), lv_windows_enable_child_window_dpi_message(), lv_windows_get_dpi_for_window(), lv_windows_get_window_context(), lv_windows_register_touch_window() (+24 more)
 
 ### Community 65 - "tvgLottieExpressions.cpp"
 Cohesion: 0.08
 Nodes (55): _add(), _addsub(), _buildLayer(), _buildMath(), _buildPath(), _buildProperty(), _buildTransform(), _clamp() (+47 more)
 
-### Community 66 - "lv_obj_clean"
-Cohesion: 0.02
-Nodes (70): lv_obj_clean(), lv_flex_flow_t, lv_gridnav_ctrl_t, tearDown(), bin_image_create(), c_array_image_create(), img_create(), test_image_formats() (+62 more)
+### Community 66 - "lvgl"
+Cohesion: 0.01
+Nodes (131): arc_anim_cb(), lv_example_arc_1(), value_changed_event_cb(), set_angle(), event_handler(), lv_obj_get_state(), lv_obj_clean(), lv_flex_flow_t (+123 more)
 
 ### Community 67 - "pika_lv_wegit.c"
-Cohesion: 0.05
-Nodes (55): pika_lvgl_arc_get_bg_angle_end(), pika_lvgl_arc_get_bg_angle_start(), pika_lvgl_arc_get_max_value(), pika_lvgl_arc_set_angles(), pika_lvgl_arc_set_bg_angles(), pika_lvgl_arc_set_bg_end_angle(), pika_lvgl_arc_set_bg_start_angle(), pika_lvgl_arc_set_change_rate() (+47 more)
+Cohesion: 0.04
+Nodes (103): pika_lvgl_arc_get_angle_end(), pika_lvgl_arc_get_angle_start(), pika_lvgl_arc_get_bg_angle_end(), pika_lvgl_arc_get_bg_angle_start(), pika_lvgl_arc_get_max_value(), pika_lvgl_arc_get_min_value(), pika_lvgl_arc_get_mode(), pika_lvgl_arc_get_value() (+95 more)
 
-### Community 68 - "lv_free"
-Cohesion: 0.06
-Nodes (63): lv_group_deinit(), lv_obj_style_deinit(), lv_refr_deinit(), buf_free(), lv_draw_deinit(), lv_vector_for_each_destroy_tasks(), lv_draw_vg_lite_deinit(), lv_draw_vg_lite_vector() (+55 more)
+### Community 68 - "lv_ll_remove"
+Cohesion: 0.13
+Nodes (40): lv_group_deinit(), lv_obj_style_deinit(), lv_refr_deinit(), lv_vector_for_each_destroy_tasks(), lv_image_decoder_deinit(), lv_draw_pxp_deinit(), lv_pxp_deinit(), dave2d_execute_dlist_and_flush() (+32 more)
 
 ### Community 69 - "thorvg_capi.h"
 Cohesion: 0.08
-Nodes (30): lv_vector_blend_t, lv_blend_to_tvg(), _set_paint_blend_mode(), _Tvg_Animation, Tvg_Blend_Method, _Tvg_Canvas, Tvg_Color_Stop, Tvg_Colorspace (+22 more)
+Nodes (28): _Tvg_Animation, _Tvg_Canvas, Tvg_Color_Stop, Tvg_Colorspace, Tvg_Composite_Method, Tvg_Fill_Rule, Tvg_Gradient, _Tvg_Gradient (+20 more)
 
 ### Community 70 - "lv_dropdown.c"
-Cohesion: 0.09
-Nodes (53): lv_example_dropdown_2(), event_cb(), lv_example_dropdown_3(), lv_calendar_header_dropdown_set_year_list(), my_constructor(), value_changed_event_cb(), year_event_cb(), draw_box() (+45 more)
+Cohesion: 0.10
+Nodes (41): cont_sub_event_cb(), event_handler(), lv_example_dropdown_2(), lv_group_focus_obj(), lv_group_get_focused(), lv_group_swap_obj(), lv_obj_get_group(), lv_obj_get_style_text_line_space() (+33 more)
 
-### Community 71 - "lv_refr.c"
-Cohesion: 0.04
-Nodes (93): lv_layer_type_t, lv_obj_get_ext_draw_size(), lv_obj_get_layer_type(), alpha_test_area_on_obj(), call_flush_cb(), draw_buf_flush(), get_max_row(), layer_get_area() (+85 more)
+### Community 71 - "lv_draw.c"
+Cohesion: 0.05
+Nodes (52): lv_refr_get_disp_refreshing(), lv_draw_arc(), get_layer_size_kb(), is_independent(), lv_draw_line(), lv_draw_add_task(), lv_draw_deinit(), lv_draw_dispatch() (+44 more)
 
 ### Community 72 - "RleWorker"
-Cohesion: 0.05
-Nodes (67): SwCoord, SwSpan, coverage, len, x, y, Area, Band (+59 more)
+Cohesion: 0.06
+Nodes (57): SwCoord, SwSize, h, w, Area, Band, max, min (+49 more)
 
 ### Community 73 - "GenericReader"
-Cohesion: 0.03
-Nodes (47): EncodedInputStream(), GenericReader, ClearStackOnExit, IterativeParsingState, cIterativeParsingStateCount, IterativeParsingArrayFinishState, IterativeParsingArrayInitialState, IterativeParsingElementDelimiterState (+39 more)
+Cohesion: 0.05
+Nodes (27): GenericReader, ClearStackOnExit, IterativeParsingState, cIterativeParsingStateCount, IterativeParsingArrayFinishState, IterativeParsingArrayInitialState, IterativeParsingElementDelimiterState, IterativeParsingElementState (+19 more)
 
 ### Community 74 - "vg_lite_matrix_t"
-Cohesion: 0.18
-Nodes (36): lv_blend_to_vg(), lv_vg_lite_draw_grad(), blend_method_conv(), canvas_set_target(), fill_rule_conv(), fill_spread_conv(), matrix_conv(), matrix_transform_point() (+28 more)
+Cohesion: 0.12
+Nodes (44): lv_vg_lite_draw_grad(), lv_vg_lite_draw_grad_helper(), blend_method_conv(), canvas_set_target(), fill_rule_conv(), fill_spread_conv(), matrix_conv(), matrix_transform_point() (+36 more)
 
 ### Community 75 - "_gd_GIF"
 Cohesion: 0.06
@@ -902,48 +891,48 @@ Cohesion: 0.05
 Nodes (25): build_define(), build_docstring(), CLASS, clean_name(), DEFINE, ENUM, ENUMVALUE, FILE (+17 more)
 
 ### Community 78 - "stbtt_fontinfo"
-Cohesion: 0.08
-Nodes (62): tiny_ttf_draw_data_cache_create_cb(), tiny_ttf_glyph_cache_create_cb(), main(), stbtt_BakeFontBitmap_internal(), stbtt_FindGlyphIndex(), stbtt_fontinfo, cff, charstrings (+54 more)
+Cohesion: 0.07
+Nodes (68): tiny_ttf_draw_data_cache_create_cb(), main(), my_stbtt_initfont(), stbtt_BakeFontBitmap(), stbtt_BakeFontBitmap_internal(), stbtt_FindGlyphIndex(), stbtt_fontinfo, cff (+60 more)
 
-### Community 79 - "reader.h"
-Cohesion: 0.03
-Nodes (34): namespace(), namespace(), namespace(), namespace(), namespace(), namespace(), namespace(), namespace() (+26 more)
+### Community 79 - "writer.h"
+Cohesion: 0.04
+Nodes (19): namespace(), namespace(), namespace(), namespace(), namespace(), namespace(), namespace(), namespace() (+11 more)
 
 ### Community 80 - "lv_lcd_generic_mipi.c"
 Cohesion: 0.06
 Nodes (37): lv_ili9341_create(), lv_ili9341_send_cmd_list(), lv_ili9341_set_gamma_curve(), lv_ili9341_set_gap(), lv_ili9341_set_invert(), flush_cb(), get_driver(), init() (+29 more)
 
-### Community 81 - "lv_wayland_smm.c"
-Cohesion: 0.08
-Nodes (45): attach_decoration(), cache_apply_areas(), cache_purge(), create_decoration(), detach_decoration(), handle_wl_buffer_release(), resize_window(), sme_free_buffer() (+37 more)
+### Community 81 - "lv_cache_entry_t"
+Cohesion: 0.11
+Nodes (30): lv_vg_lite_stroke_drop(), lv_vg_lite_stroke_get(), lv_cache_entry_acquire_data(), lv_cache_entry_alloc(), lv_cache_entry_dec_ref(), lv_cache_entry_get_cache(), lv_cache_entry_get_entry(), lv_cache_entry_get_node_size() (+22 more)
 
 ### Community 82 - "lv_draw_sw_vector.c"
-Cohesion: 0.13
-Nodes (25): lv_color_to_tvg(), lv_fill_rule_to_tvg(), lv_matrix_to_tvg(), lv_spread_to_tvg(), lv_stroke_cap_to_tvg(), lv_stroke_join_to_tvg(), _set_paint_fill(), _set_paint_fill_gradient() (+17 more)
+Cohesion: 0.12
+Nodes (27): lv_vector_blend_t, lv_blend_to_tvg(), lv_color_to_tvg(), lv_fill_rule_to_tvg(), lv_matrix_to_tvg(), lv_spread_to_tvg(), lv_stroke_cap_to_tvg(), lv_stroke_join_to_tvg() (+19 more)
 
 ### Community 83 - "hb_hal_wifi.c"
 Cohesion: 0.04
-Nodes (67): lv_mutex_t, lv_thread_sync_t, lv_thread_t, hb_cap_t, hb_radio_mode_name(), hb_radio_mode_t, hb_hal_wifi_csi(), hb_hal_wifi_promiscuous() (+59 more)
+Nodes (74): hb_cap_t, hb_radio_mode_name(), hb_radio_mode_t, hb_hal_wifi_csi(), hb_hal_wifi_promiscuous(), hb_hal_wifi_state(), csi_rx(), ensure_ap_netif() (+66 more)
 
 ### Community 84 - "test_draw_vector.c"
 Cohesion: 0.28
 Nodes (5): lv_matrix_transform_path(), lv_matrix_transform_point(), test_draw_lines(), test_draw_shapes(), test_transform()
 
 ### Community 85 - "lv_vector_stroke_dsc_t"
-Cohesion: 0.05
-Nodes (42): lv_vector_draw_style_t, lv_vector_stroke_cap_t, lv_vector_stroke_join_t, lv_vector_draw_dsc_t, blend_mode, fill_dsc, matrix, scissor_area (+34 more)
+Cohesion: 0.03
+Nodes (67): lv_draw_dsc_base_t, lv_draw_mask_rect_dsc_t, area, base, radius, lv_fpoint_t, x, y (+59 more)
 
-### Community 86 - "tvgCommon.h"
-Cohesion: 0.05
-Nodes (17): Text, Size, _nextCommand(), _numberCount(), _parseFlag(), _parseNumber(), _pathAppendArcTo(), _processCommand() (+9 more)
+### Community 86 - "Text::Impl"
+Cohesion: 0.09
+Nodes (8): Text, Text::Impl, changed, fontSize, italic, loader, paint, utf8
 
 ### Community 87 - "test_txt.c"
-Cohesion: 0.09
-Nodes (18): lv_font_default(), lv_font_get_glyph_dsc(), lv_font_get_glyph_width(), lv_font_set_kerning(), lv_text_cut(), lv_text_flag_t, lv_text_get_next_line(), lv_text_get_next_word() (+10 more)
+Cohesion: 0.15
+Nodes (7): lv_text_cut(), test_txt_cut_happy_path(), test_txt_cut_should_handle_len_longer_than_string_length(), test_txt_cut_should_handle_null_pointer_to_txt(), test_txt_next_line_should_handle_empty_string(), test_txt_should_handle_null_pointers_when_inserting(), test_txt_should_insert_string_into_another()
 
-### Community 88 - "SvgNode"
-Cohesion: 0.09
-Nodes (41): _cloneNode(), _clonePostponedNodes(), _copyAttr(), _createCircleNode(), _createClipPathNode(), _createCssStyleNode(), _createDefsNode(), _createEllipseNode() (+33 more)
+### Community 88 - "tvgSvgLoader.cpp"
+Cohesion: 0.08
+Nodes (56): _attrParseStops(), _attrParseStopsStyle(), _attrParseUseNode(), _cloneNode(), _clonePostponedNodes(), _copyAttr(), _createCircleNode(), _createClipPathNode() (+48 more)
 
 ### Community 89 - "tvgLoader.cpp"
 Cohesion: 0.13
@@ -951,55 +940,55 @@ Nodes (20): FileType, Gif, Jpg, Lottie, Png, Raw, Svg, Ttf (+12 more)
 
 ### Community 90 - "lv_fs_read"
 Cohesion: 0.07
-Nodes (53): init_bit_iterator(), load_cmaps(), load_cmaps_tables(), load_glyph(), load_kern(), lv_binfont_create(), lv_binfont_create_from_buffer(), lv_binfont_destroy() (+45 more)
+Nodes (49): init_bit_iterator(), load_cmaps(), load_cmaps_tables(), load_glyph(), load_kern(), lv_binfont_create(), lv_binfont_create_from_buffer(), lv_binfont_destroy() (+41 more)
 
 ### Community 91 - "lv_area_t"
-Cohesion: 0.03
-Nodes (129): get_cos(), get_sin(), disp_flush(), lv_draw_arc_dsc_t, img_decode_and_draw(), lv_draw_image_core_cb, lv_draw_image_dsc_t, antialias (+121 more)
+Cohesion: 0.04
+Nodes (80): get_cos(), get_sin(), get_max_row(), layer_reshape_draw_buf(), lv_refr_join_area(), refr_area(), lv_display_rotate_area(), update_resolution() (+72 more)
 
 ### Community 92 - "document.h"
 Cohesion: 0.05
 Nodes (44): Accept(), CopyFrom(), GenericMemberIterator<false,Encoding,Allocator>, GenericMemberIterator<true,Encoding,Allocator>, GetBool(), GetDouble(), GetFloat(), GetInt64() (+36 more)
 
 ### Community 93 - "lv_mem_core_clib.c"
-Cohesion: 0.07
-Nodes (17): lv_mem_monitor_core(), lv_mem_remove_pool(), lv_free_core(), lv_mem_add_pool(), lv_mem_monitor_core(), lv_mem_remove_pool(), lv_mem_test_core(), lv_mem_monitor_t (+9 more)
+Cohesion: 0.06
+Nodes (18): lv_mem_add_pool(), lv_mem_monitor_core(), lv_mem_remove_pool(), lv_free_core(), lv_mem_add_pool(), lv_mem_monitor_core(), lv_mem_remove_pool(), lv_mem_test_core() (+10 more)
 
 ### Community 94 - "lv_obj_style.c"
-Cohesion: 0.12
-Nodes (40): fade_anim_cb(), fade_in_anim_completed(), full_cache_refresh(), get_local_style(), get_prop_core(), get_selector_style_prop(), get_trans_style(), lv_obj_get_local_style_prop() (+32 more)
+Cohesion: 0.11
+Nodes (45): fade_anim_cb(), fade_in_anim_completed(), full_cache_refresh(), get_local_style(), get_prop_core(), get_selector_style_prop(), get_trans_style(), lv_obj_get_local_style_prop() (+37 more)
 
 ### Community 95 - "qrcodegen.c"
-Cohesion: 0.14
-Nodes (39): addEccAndInterleave(), addRunToHistory(), appendBitsToBuffer(), applyMask(), calcReedSolomonGenerator(), calcReedSolomonRemainder(), calcSegmentBitLength(), drawCodewords() (+31 more)
+Cohesion: 0.06
+Nodes (65): addEccAndInterleave(), addRunToHistory(), appendBitsToBuffer(), applyMask(), calcReedSolomonGenerator(), calcReedSolomonRemainder(), calcSegmentBitLength(), drawCodewords() (+57 more)
 
 ### Community 96 - "Writer"
 Cohesion: 0.07
-Nodes (12): Key(), String(), Writer, hasRoot_, kDefaultLevelDepth, kDefaultMaxDecimalPlaces, Level, inArray (+4 more)
+Nodes (10): Writer, hasRoot_, kDefaultLevelDepth, kDefaultMaxDecimalPlaces, Level, inArray, level_stack_, valueCount (+2 more)
 
-### Community 97 - "lv_malloc_zeroed"
-Cohesion: 0.07
-Nodes (58): lv_display_add_event_cb(), lv_display_create(), lv_display_get_color_format(), lv_display_get_driver_data(), lv_display_render_mode_t, lv_display_set_buffers(), lv_display_set_driver_data(), lv_display_set_flush_cb() (+50 more)
+### Community 97 - "lv_display_get_driver_data"
+Cohesion: 0.04
+Nodes (50): disp_flush(), lv_display_flush_is_last(), lv_display_flush_ready(), lv_display_get_driver_data(), enable_dave2d_drw_interrupt(), flush_direct(), flush_wait_direct(), flush_wait_partial() (+42 more)
 
 ### Community 98 - "draw_arc"
 Cohesion: 0.26
-Nodes (23): delete_event_cb(), draw_arc(), draw_blend(), draw_gradient(), draw_lines(), draw_pattern(), draw_radial_gradient(), draw_shapes() (+15 more)
+Nodes (24): draw_arc(), draw_blend(), draw_gradient(), draw_lines(), draw_pattern(), draw_radial_gradient(), draw_shapes(), draw_vector() (+16 more)
 
 ### Community 99 - "lv_scale_set_line_needle_value"
-Cohesion: 0.20
-Nodes (19): timer_cb(), lv_point_precise_swap(), lv_point_precise_t, line_set_points(), lv_line_constructor(), lv_line_get_point_count(), lv_line_get_points(), lv_line_get_points_mutable() (+11 more)
+Cohesion: 0.10
+Nodes (31): lv_example_style_9(), lv_example_line_1(), set_needle_img_value(), set_needle_line_value(), timer_cb(), lv_point_precise_swap(), lv_point_precise_t, lv_style_set_line_rounded() (+23 more)
 
 ### Community 100 - "LodePNGColorType"
 Cohesion: 0.09
 Nodes (25): checkColorValidity(), getNumColorChannels(), lodepng_decode24(), lodepng_decode24_file(), lodepng_decode32(), lodepng_decode32_file(), lodepng_decode_file(), lodepng_decode_memory() (+17 more)
 
 ### Community 101 - "lv_tabview_add_tab"
-Cohesion: 0.06
-Nodes (53): ctrl_pad_attach(), ctrl_pad_btn_add_event_handler(), ctrl_pad_btn_event_attach(), ctrl_pad_btn_remove_event_handler(), ctrl_pad_checkbox_event_handler(), ctrl_pad_spinbox_event_handler(), FLEX_ALIGN_EVENT_DEF(), flex_flow_event_handler() (+45 more)
+Cohesion: 0.11
+Nodes (40): FLEX_ALIGN_EVENT_DEF(), flex_flow_event_handler(), flex_loader_obj_update(), view_t, obj_child_node_create(), ddlist_create(), tab_align_create(), tab_flex_create() (+32 more)
 
 ### Community 102 - "stb_truetype_htcw.h"
-Cohesion: 0.06
-Nodes (51): equal(), my_stbtt_initfont(), my_stbtt_print(), stbtt__active_edge, next, stbtt__add_point(), stbtt_BakeFontBitmap(), stbtt__compute_crossings_x() (+43 more)
+Cohesion: 0.08
+Nodes (43): equal(), my_stbtt_print(), stbtt__active_edge, next, stbtt__add_point(), stbtt__compute_crossings_x(), stbtt__cuberoot(), stbtt__edge (+35 more)
 
 ### Community 103 - "lv_display_t"
 Cohesion: 0.04
@@ -1010,16 +999,16 @@ Cohesion: 0.07
 Nodes (19): GenericSchemaDocument, allocator_, currentError_, docId_, error_, kInitialSchemaMapSize, kInitialSchemaRefSize, ownAllocator_ (+11 more)
 
 ### Community 105 - "JDEC"
-Cohesion: 0.07
-Nodes (46): decoder_close(), decoder_get_area(), decoder_info(), decoder_open(), is_jpg(), alloc_pool(), bitext(), block_idct() (+38 more)
+Cohesion: 0.08
+Nodes (41): alloc_pool(), bitext(), block_idct(), BYTECLIP(), create_huffman_tbl(), create_qt_tbl(), huffext(), jd_decomp() (+33 more)
 
-### Community 106 - "lv_blend_neon.h"
-Cohesion: 0.07
-Nodes (49): asm_dsc_t, lv_argb8888_blend_normal_to_argb8888_mix_mask_opa_neon(), lv_argb8888_blend_normal_to_argb8888_neon(), lv_argb8888_blend_normal_to_argb8888_with_mask_neon(), lv_argb8888_blend_normal_to_argb8888_with_opa_neon(), lv_argb8888_blend_normal_to_rgb565_mix_mask_opa_neon(), lv_argb8888_blend_normal_to_rgb565_neon(), lv_argb8888_blend_normal_to_rgb565_with_mask_neon() (+41 more)
+### Community 106 - "lv_result_t"
+Cohesion: 0.10
+Nodes (51): asm_dsc_t, lv_argb8888_blend_normal_to_argb8888_mix_mask_opa_neon(), lv_argb8888_blend_normal_to_argb8888_neon(), lv_argb8888_blend_normal_to_argb8888_with_mask_neon(), lv_argb8888_blend_normal_to_argb8888_with_opa_neon(), lv_argb8888_blend_normal_to_rgb565_mix_mask_opa_neon(), lv_argb8888_blend_normal_to_rgb565_neon(), lv_argb8888_blend_normal_to_rgb565_with_mask_neon() (+43 more)
 
 ### Community 107 - "lv_fragment_manager.c"
-Cohesion: 0.06
-Nodes (50): sample_container_delete(), sample_container_delete(), sample_fragment_ctor(), sample_fragment_inc_click(), sample_pop_click(), sample_push_click(), lv_ll_get_tail(), cb_delete_assertion() (+42 more)
+Cohesion: 0.12
+Nodes (32): sample_container_delete(), sample_fragment_ctor(), sample_fragment_inc_click(), sample_pop_click(), sample_push_click(), cb_delete_assertion(), lv_fragment_create(), lv_fragment_create_obj() (+24 more)
 
 ### Community 108 - "LodePNGColorMode"
 Cohesion: 0.08
@@ -1030,52 +1019,52 @@ Cohesion: 0.16
 Nodes (19): drm_add_conn_property(), drm_add_crtc_property(), drm_add_plane_property(), drm_allocate_dumb(), drm_dmabuf_set_plane(), drm_find_connector(), drm_flush(), drm_flush_wait() (+11 more)
 
 ### Community 110 - "lv_array.c"
-Cohesion: 0.14
-Nodes (36): lv_vector_dsc_set_stroke_dash(), lv_vector_path_append_path(), lv_vector_path_get_bounding(), stroke_compare_cb(), stroke_create_cb(), stroke_free_cb(), lv_array_assign(), lv_array_at() (+28 more)
+Cohesion: 0.16
+Nodes (33): lv_vector_dsc_set_stroke_dash(), lv_vector_path_append_path(), lv_vector_path_get_bounding(), lv_array_assign(), lv_array_at(), lv_array_back(), lv_array_capacity(), lv_array_clear() (+25 more)
 
 ### Community 111 - "hb_hal_host.c"
-Cohesion: 0.06
-Nodes (30): hb_hal_board(), hb_ble_dev_t, hb_board_t, hb_wifi_ap_t, hb_hal_ble_results(), hb_hal_ble_scan(), hb_hal_board(), hb_hal_gpio_config() (+22 more)
+Cohesion: 0.05
+Nodes (37): hb_hal_board(), hb_ble_dev_t, hb_board_t, hb_storage_may_format(), hb_storage_state_t, hb_wifi_ap_t, hb_hal_ble_results(), hb_hal_ble_scan() (+29 more)
 
 ### Community 112 - "allocators.h"
-Cohesion: 0.05
-Nodes (20): address(), construct(), CrtAllocator, kNeedFree, destroy(), Free(), IsRefCounted, IsRefCounted<T, typename internal::EnableIfCond<T::kRefCounted>::Type> (+12 more)
+Cohesion: 0.04
+Nodes (23): address(), construct(), CrtAllocator, kNeedFree, destroy(), Free(), IsRefCounted, IsRefCounted<T, typename internal::EnableIfCond<T::kRefCounted>::Type> (+15 more)
 
 ### Community 113 - "SvgLoader"
-Cohesion: 0.07
-Nodes (17): SvgLoader::close(), SvgLoader::paint(), SvgLoader, align, content, copy, filePath, loaderData (+9 more)
+Cohesion: 0.05
+Nodes (24): _copyStyle(), cssApplyStyleToPostponeds(), cssCopyStyleAttr(), cssFindStyleNode(), cssUpdateStyle(), _isImportanceApplicable(), SvgLoader::close(), SvgLoader::header() (+16 more)
 
 ### Community 114 - "vg_lite_feature"
 Cohesion: 0.04
 Nodes (48): vg_lite_feature, gcFEATURE_BIT_VG_16PIXELS_ALIGN, gcFEATURE_BIT_VG_24BIT, gcFEATURE_BIT_VG_24BIT_PLANAR, gcFEATURE_BIT_VG_AYUV_INPUT, gcFEATURE_BIT_VG_BORDER_CULLING, gcFEATURE_BIT_VG_COLOR_KEY, gcFEATURE_BIT_VG_COLOR_TRANSFORMATION (+40 more)
 
 ### Community 115 - "memset"
-Cohesion: 0.05
-Nodes (59): lv_memcpy(), lv_memset(), lv_strdup(), lv_strlcpy(), lv_strlen(), memcpy(), memset(), hb_hal_modules() (+51 more)
+Cohesion: 0.04
+Nodes (67): lv_memcpy(), lv_memset(), lv_strdup(), lv_strlcpy(), lv_strlen(), efi_main(), memcpy(), memset() (+59 more)
 
-### Community 116 - "lv_tick_get"
-Cohesion: 0.10
-Nodes (22): x11_tick_thread(), next_frame_task_cb(), lv_timer_handler(), lv_timer_handler_run_in_period(), lv_timer_periodic_handler(), lv_lock(), lv_lock_isr(), lv_os_init() (+14 more)
+### Community 116 - "lv_freetype_font_create"
+Cohesion: 0.08
+Nodes (25): lv_font_get_glyph_bitmap(), cache_node_cache_compare_cb(), cache_node_cache_create_cb(), lv_freetype_cleanup(), lv_freetype_drop_face_id(), lv_freetype_font_create(), lv_freetype_font_delete(), lv_freetype_font_render_mode_t (+17 more)
 
 ### Community 117 - "vg_lite_ctx"
 Cohesion: 0.08
-Nodes (14): Canvas, SwCanvas, vg_lite_ctx, canvas, clut_16colors, clut_256colors, clut_2colors, clut_4colors (+6 more)
+Nodes (13): Canvas, SwCanvas, vg_lite_ctx, canvas, clut_16colors, clut_256colors, clut_2colors, clut_4colors (+5 more)
 
 ### Community 118 - ".free"
-Cohesion: 0.17
-Nodes (33): strDuplicate(), _attrParseCircleNode(), _attrParseClipPathNode(), _attrParseCssStyleNode(), _attrParseEllipseNode(), _attrParseGNode(), _attrParseImageNode(), _attrParseLinearGradientNode() (+25 more)
+Cohesion: 0.19
+Nodes (30): release_disp_cb(), strDuplicate(), _attrParseCircleNode(), _attrParseClipPathNode(), _attrParseCssStyleNode(), _attrParseEllipseNode(), _attrParseGNode(), _attrParseImageNode() (+22 more)
 
 ### Community 119 - "lv_monkey.c"
 Cohesion: 0.12
-Nodes (19): lv_example_monkey_1(), lv_example_monkey_2(), lv_example_monkey_3(), lv_timer_set_period(), lv_monkey_config_init(), lv_monkey_config_t, input_range, period_range (+11 more)
+Nodes (19): lv_example_monkey_1(), lv_example_monkey_2(), lv_example_monkey_3(), lv_monkey_config_init(), lv_monkey_config_t, input_range, period_range, type (+11 more)
 
-### Community 120 - "lv_obj_get_width"
-Cohesion: 0.10
-Nodes (59): ctrl_pad_obj_update(), set_angle(), set_scale(), lv_obj_refresh_ext_draw_size(), lv_obj_get_width(), lv_obj_set_pos(), lv_display_enable_invalidation(), lv_blend_mode_t (+51 more)
-
-### Community 121 - "lv_area_private.h"
+### Community 120 - "lv_image.c"
 Cohesion: 0.05
-Nodes (46): lv_draw_dsc_base_t, lv_draw_mask_rect_dsc_t, area, base, radius, lv_fpoint_t, x, y (+38 more)
+Nodes (82): _image_set_scale_anim_cb(), set_angle(), set_scale(), ofs_y_anim(), lv_draw_sw_blend_dsc_t, blend_area, blend_mode, color (+74 more)
+
+### Community 121 - "lv_draw_vg_lite.h"
+Cohesion: 0.06
+Nodes (40): check_image_is_supported(), draw_delete(), draw_evaluate(), lv_vg_lite_pending_t, lv_blend_to_vg(), lv_draw_vg_lite_vector(), grad_cache_release_cb(), grad_compare_cb() (+32 more)
 
 ### Community 122 - "tvgXmlParser.cpp"
 Cohesion: 0.08
@@ -1083,7 +1072,7 @@ Nodes (41): _findGradientFactory(), GradientFactoryMethod, _svgLoaderParser(), _
 
 ### Community 123 - "lv_global_t"
 Cohesion: 0.04
-Nodes (41): lv_global_t, anim_state, deinit_in_progress, disp_default, disp_ll, disp_refresh, draw_buf_handlers, draw_info (+33 more)
+Nodes (43): lv_global_t, anim_state, deinit_in_progress, disp_default, disp_ll, disp_refresh, draw_buf_handlers, draw_info (+35 more)
 
 ### Community 124 - "lv_menu_t"
 Cohesion: 0.07
@@ -1098,16 +1087,16 @@ Cohesion: 0.07
 Nodes (18): Value, LookaheadParserHandler::enterArray(), LookaheadParserHandler::enterObject(), LookaheadParserHandler::getBool(), LookaheadParserHandler::getFloat(), LookaheadParserHandler::getInt(), LookaheadParserHandler::getNull(), LookaheadParserHandler::getString() (+10 more)
 
 ### Community 127 - "tvgSvgSceneBuilder.cpp"
-Cohesion: 0.09
-Nodes (29): Shape, _applyRoundedCorner(), _appendClipChild(), _appendClipShape(), _appendClipUseNode(), _appendShape(), _applyComposition(), _applyLinearGradientProperty() (+21 more)
+Cohesion: 0.07
+Nodes (31): Scene, Shape, Size, _applyRoundedCorner(), _appendClipChild(), _appendClipShape(), _appendClipUseNode(), _appendShape() (+23 more)
 
-### Community 129 - "lv_group_add_obj"
-Cohesion: 0.12
-Nodes (44): btn_dec_event_handler(), btn_inc_event_handler(), lv_spinbox_decrement_event_cb(), lv_spinbox_increment_event_cb(), lv_group_add_obj(), lv_group_get_editing(), lv_pow(), lv_spinbox_constructor() (+36 more)
+### Community 129 - "lv_bidi.c"
+Cohesion: 0.09
+Nodes (55): btn_dec_event_handler(), btn_inc_event_handler(), lv_spinbox_decrement_event_cb(), lv_spinbox_increment_event_cb(), bracket_process(), char_change_to_pair(), fill_pos_conv(), get_next_run() (+47 more)
 
 ### Community 130 - "vg_lite_stroke"
 Cohesion: 0.03
-Nodes (61): stroke_cap_conv(), stroke_join_conv(), vg_lite_cap_style_t, vg_lite_join_style_t, vg_lite_path_list, closed, next, path_end (+53 more)
+Nodes (67): vg_lite_path_list, closed, next, path_end, path_points, point_count, vg_lite_path_list_ptr, vg_lite_path_point (+59 more)
 
 ### Community 131 - "lv_draw_sw.c"
 Cohesion: 0.09
@@ -1117,41 +1106,41 @@ Nodes (31): evaluate(), lv_draw_sw_delete(), lv_draw_sw_i1_invert(), lv_draw_sw_
 Cohesion: 0.12
 Nodes (14): 10. Motion and refresh, 11. Implementing it on LVGL, 12. Do and don't, 13. Files, 1. The grid, 2. Type, 3. Colour, 4. Icons (+6 more)
 
-### Community 133 - "lv_arc_create"
-Cohesion: 0.12
-Nodes (22): arc_anim_cb(), pika_lvgl_arc_get_min_value(), pika_lvgl_arc_get_value(), pika_lvgl_arc___init__(), pika_lvgl_arc_set_value(), value_changed_event_cb(), set_angle(), lv_arc_create() (+14 more)
+### Community 133 - "lv_example_scale_6"
+Cohesion: 0.20
+Nodes (28): lv_example_scale_2(), lv_example_scale_4(), lv_example_scale_5(), lv_example_scale_6(), lv_obj_set_style_length(), lv_style_set_arc_color(), lv_style_set_arc_width(), lv_style_set_line_color() (+20 more)
 
 ### Community 134 - "lv_port_indev_template.c"
-Cohesion: 0.16
-Nodes (18): button_get_pressed_id(), button_init(), button_is_pressed(), button_read(), encoder_init(), encoder_read(), keypad_get_key(), keypad_init() (+10 more)
+Cohesion: 0.07
+Nodes (31): lvgl_thread_entry(), lv_user_gui_init(), disp_init(), lv_port_disp_init(), button_get_pressed_id(), button_init(), button_is_pressed(), button_read() (+23 more)
 
-### Community 135 - "lv_subject_get_int"
-Cohesion: 0.08
-Nodes (22): sysmon_perf_observer_cb(), font_size_observer_cb(), app_init(), engine_state_observer_cb(), info_label_observer_cb(), log_out_click_event_cb(), lv_example_observer_2(), textarea_event_cb() (+14 more)
+### Community 135 - "lv_display_set_color_format"
+Cohesion: 0.10
+Nodes (17): lv_demo_render_get_scene_name(), lv_display_set_color_format(), tearDown(), test_render_to_al88(), tearDown(), test_render_to_argb8888(), tearDown(), test_render_to_i1() (+9 more)
 
 ### Community 136 - "gen_icons.py"
 Cohesion: 0.06
 Nodes (6): build(), contact_sheet(), emit_logo(), ghost(), Grid, logo_sheet()
 
-### Community 137 - "vg_lite_ext_linear_gradient"
-Cohesion: 0.08
-Nodes (26): vg_lite_color_ramp_t, vg_lite_ext_linear_gradient, color_ramp, converted_length, converted_ramp, count, image, linear_grad (+18 more)
+### Community 137 - "reader.h"
+Cohesion: 0.07
+Nodes (23): EncodedInputStream(), ParseFlag, kParseCommentsFlag, kParseDefaultFlags, kParseEscapedApostropheFlag, kParseFullPrecisionFlag, kParseInsituFlag, kParseIterativeFlag (+15 more)
 
-### Community 138 - ".run"
-Cohesion: 0.21
-Nodes (9): _copyStyle(), cssApplyStyleToPostponeds(), cssCopyStyleAttr(), cssFindStyleNode(), cssUpdateStyle(), _isImportanceApplicable(), SvgLoader::header(), _inefficientNodeCheck() (+1 more)
+### Community 138 - "test_span.c"
+Cohesion: 0.16
+Nodes (29): lv_span_mode_t, lv_span_set_text(), lv_span_set_text_static(), lv_spangroup_create(), lv_spangroup_get_mode(), lv_spangroup_get_span_count(), lv_spangroup_new_span(), lv_spangroup_set_mode() (+21 more)
 
 ### Community 139 - "lv_draw_vglite_arc.c"
-Cohesion: 0.08
-Nodes (18): _add_arc_path(), _add_split_arc_path(), _comp_bezier_point(), _copy_arc(), _get_arc_control_points(), _get_bez_t_from_pos(), _get_subarc_control_points(), _lerp() (+10 more)
+Cohesion: 0.16
+Nodes (11): _add_arc_path(), _add_split_arc_path(), _comp_bezier_point(), _copy_arc(), _get_arc_control_points(), _get_bez_t_from_pos(), _get_subarc_control_points(), _lerp() (+3 more)
 
-### Community 140 - "thorvg.h"
-Cohesion: 0.03
-Nodes (51): Animation, BlendMethod, Add, ColorBurn, ColorDodge, Darken, Difference, Exclusion (+43 more)
+### Community 140 - "Animation"
+Cohesion: 0.10
+Nodes (6): Animation, LottieAnimation, Animation::gen(), Tvg_Animation* tvg_animation_new()(), Tvg_Animation* tvg_lottie_animation_new()(), LottieAnimation::gen()
 
 ### Community 141 - "stream.h"
 Cohesion: 0.04
-Nodes (26): FileReadStream(), FileWriteStream(), PutN(), namespace(), namespace(), IStreamWrapper, Peek4(), Put() (+18 more)
+Nodes (25): FileReadStream(), FileWriteStream(), PutN(), namespace(), IStreamWrapper, Peek4(), Put(), PutBegin() (+17 more)
 
 ### Community 142 - "steps"
 Cohesion: 0.06
@@ -1159,31 +1148,31 @@ Nodes (40): if, name, runs-on, steps, strategy, name, runs-on, steps (+32 more)
 
 ### Community 143 - "Step 5: decisions (each with its reason)"
 Cohesion: 0.02
-Nodes (96): A scroll bar on a page with nothing below the fold, app_mission shows the outcome of its own button, Board profiles and real panels, Boot trust is verify first, then fall back, Correction to a commit message, D103 - The settings bar: two buttons have to stay on one row, D106 - Q14: the rule engine becomes the shipped path, and the tests join the gate, D108 - Q42: a page that only scrolls down cannot hold a row that is wider than it (+88 more)
+Nodes (91): A scroll bar on a page with nothing below the fold, app_mission shows the outcome of its own button, Board profiles and real panels, Boot trust is verify first, then fall back, Correction to a commit message, D103 - The settings bar: two buttons have to stay on one row, D108 - Q42: a page that only scrolls down cannot hold a row that is wider than it, D109 - Q77: the warn gate now derives its source set, and three buffers that could not hold their worst value (+83 more)
 
-### Community 144 - "vg_lite_color_ramp"
-Cohesion: 0.33
-Nodes (6): vg_lite_color_ramp, alpha, blue, green, red, stop
+### Community 144 - "_vglite_draw_rect"
+Cohesion: 0.07
+Nodes (59): _vglite_draw_arc(), _vglite_draw_border(), _vglite_draw_rect(), _vglite_fill(), _vglite_blit(), _vglite_draw_pattern(), _vglite_recolor(), _vglite_draw_letter() (+51 more)
 
 ### Community 145 - "lv_rb.c"
 Cohesion: 0.29
 Nodes (19): drop_cb(), remove_cb(), lv_rb_destroy(), lv_rb_drop(), lv_rb_drop_node(), lv_rb_find(), lv_rb_insert(), lv_rb_maximum() (+11 more)
 
 ### Community 146 - "lv_calendar_set_showed_date"
-Cohesion: 0.08
-Nodes (45): event_handler(), lv_example_calendar_1(), lv_example_calendar_2(), chinese_calendar_set_day_name(), lv_calendar_get_day_name(), lv_calendar_gregorian_to_chinese(), lv_calendar_set_chinese_mode(), get_day_of_week() (+37 more)
+Cohesion: 0.09
+Nodes (37): chinese_calendar_set_day_name(), lv_calendar_get_day_name(), lv_calendar_gregorian_to_chinese(), lv_calendar_chinese_t, leep_month, today, get_day_of_week(), get_month_length() (+29 more)
 
 ### Community 147 - "lv_blend_arm2d.h"
-Cohesion: 0.11
-Nodes (33): lv_argb8888_blend_normal_to_rgb565_arm2d(), lv_argb8888_blend_normal_to_rgb565_mix_mask_opa_arm2d(), lv_argb8888_blend_normal_to_rgb565_with_mask_arm2d(), lv_argb8888_blend_normal_to_rgb565_with_opa_arm2d(), lv_argb8888_blend_normal_to_rgb888_arm2d(), lv_argb8888_blend_normal_to_rgb888_mix_mask_opa_arm2d(), lv_argb8888_blend_normal_to_rgb888_with_mask_arm2d(), lv_argb8888_blend_normal_to_rgb888_with_opa_arm2d() (+25 more)
+Cohesion: 0.09
+Nodes (35): lv_draw_sw_rgb565_swap_helium(), lv_argb8888_blend_normal_to_rgb565_arm2d(), lv_argb8888_blend_normal_to_rgb565_mix_mask_opa_arm2d(), lv_argb8888_blend_normal_to_rgb565_with_mask_arm2d(), lv_argb8888_blend_normal_to_rgb565_with_opa_arm2d(), lv_argb8888_blend_normal_to_rgb888_arm2d(), lv_argb8888_blend_normal_to_rgb888_mix_mask_opa_arm2d(), lv_argb8888_blend_normal_to_rgb888_with_mask_arm2d() (+27 more)
 
-### Community 148 - "Surface"
-Cohesion: 0.08
-Nodes (29): RenderMesh, triangleCnt, triangles, Surface, channelSize, cs, h, key (+21 more)
+### Community 148 - "lv_vg_lite_utils.c"
+Cohesion: 0.13
+Nodes (24): width_to_stride(), image_dsc_free_cb(), lv_vg_lite_16px_align(), lv_vg_lite_blend_mode(), lv_vg_lite_buffer_check(), lv_vg_lite_buffer_dump_info(), lv_vg_lite_buffer_format_bytes(), lv_vg_lite_buffer_format_string() (+16 more)
 
 ### Community 149 - "tvgSwRenderer.cpp"
 Cohesion: 0.02
-Nodes (69): LottieLoader::read(), CHANNEL_SIZE(), ColorSpace, ABGR8888, ABGR8888S, ARGB8888, ARGB8888S, Grayscale8 (+61 more)
+Nodes (93): CHANNEL_SIZE(), ColorSpace, ABGR8888, ABGR8888S, ARGB8888, ARGB8888S, Grayscale8, Unsupported (+85 more)
 
 ### Community 150 - "String"
 Cohesion: 0.12
@@ -1194,12 +1183,12 @@ Cohesion: 0.22
 Nodes (19): LZ4_clearHash(), LZ4_compress_generic(), LZ4_compress_generic_validated(), LZ4_getIndexOnHash(), LZ4_getPosition(), LZ4_getPositionOnHash(), LZ4_hash4(), LZ4_hashPosition() (+11 more)
 
 ### Community 152 - "lv_nuttx_fbdev.c"
-Cohesion: 0.12
-Nodes (8): fb_fmt_to_color_format(), fbdev_get_pinfo(), fbdev_init_mem2(), lv_nuttx_fbdev_set_file(), align_round_up(), flush_cb(), rounder_cb(), lv_timer_set_cb()
+Cohesion: 0.10
+Nodes (10): lv_linux_fbdev_set_force_refresh(), fb_fmt_to_color_format(), fbdev_get_pinfo(), fbdev_init_mem2(), lv_nuttx_fbdev_set_file(), align_round_up(), conv_touch_sample(), lv_nuttx_touchscreen_create() (+2 more)
 
 ### Community 153 - "ValidateErrorCode"
-Cohesion: 0.04
-Nodes (42): ValidateErrorCode, kValidateErrorAdditionalItems, kValidateErrorAdditionalProperties, kValidateErrorAllOf, kValidateErrorAnyOf, kValidateErrorDependencies, kValidateErrorEnum, kValidateErrorExclusiveMaximum (+34 more)
+Cohesion: 0.06
+Nodes (34): GetPointerParseError_En(), GetSchemaError_En(), GetValidateError_En(), RAPIDJSON_DIAG_OFF(), ValidateErrorCode, kValidateErrorAdditionalItems, kValidateErrorAdditionalProperties, kValidateErrorAllOf (+26 more)
 
 ### Community 154 - "fwd.h"
 Cohesion: 0.05
@@ -1214,15 +1203,15 @@ Cohesion: 0.07
 Nodes (23): OpenApiVersion, kVersion20, kVersion30, kVersion31, kVersionMax, kVersionMin, kVersionNone, kVersionUnknown (+15 more)
 
 ### Community 157 - "hb_netmgr.c"
-Cohesion: 0.10
-Nodes (32): hb_hal_wifi_sta_config(), hb_hal_radio_owner(), hb_store_name_ok(), hb_netmgr_ap_pass(), hb_netmgr_ap_running(), hb_netmgr_ap_ssid(), hb_netmgr_ap_start(), hb_netmgr_ap_stop() (+24 more)
+Cohesion: 0.08
+Nodes (36): hb_hal_radio_owner(), hb_store_name_ok(), gen_hex(), hb_netmgr_ap_pass(), hb_netmgr_ap_running(), hb_netmgr_ap_ssid(), hb_netmgr_ap_start(), hb_netmgr_ap_stop() (+28 more)
 
 ### Community 158 - "Ch"
 Cohesion: 0.08
 Nodes (8): GenericInsituStringStream, dst_, head_, src_, GenericStreamWrapper, GenericStringStream, head_, src_
 
 ### Community 159 - ".skip"
-Cohesion: 0.28
+Cohesion: 0.26
 Nodes (13): LottieParser::parseEllipse(), LottieParser::parseGradientFill(), LottieParser::parseGradientStroke(), LottieParser::parseMarker(), LottieParser::parseMask(), LottieParser::parsePath(), LottieParser::parsePolyStar(), LottieParser::parseRect() (+5 more)
 
 ### Community 160 - "lv_draw_sw_unit_t"
@@ -1234,28 +1223,28 @@ Cohesion: 0.06
 Nodes (35): concurrency, if, runs-on, steps, env, EM_CACHE_FOLDER, EM_VERSION, jobs (+27 more)
 
 ### Community 162 - "lv_tlsf.c"
-Cohesion: 0.16
-Nodes (15): adjust_request_size(), align_up(), block_locate_free(), block_remove(), control_constructor(), default_walker(), lv_tlsf_malloc(), mapping_insert() (+7 more)
+Cohesion: 0.09
+Nodes (69): lv_free_core(), lv_malloc_core(), lv_mem_init(), lv_mem_test_core(), lv_realloc_core(), adjust_request_size(), align_down(), align_ptr() (+61 more)
 
 ### Community 163 - "lz4.c"
 Cohesion: 0.12
 Nodes (29): LZ4_attach_dictionary(), LZ4_compress(), LZ4_compress_continue(), LZ4_compress_default(), LZ4_compress_destSize(), LZ4_compress_destSize_extState(), LZ4_compress_fast(), LZ4_compress_fast_continue() (+21 more)
 
 ### Community 165 - "BitStreamWriter"
-Cohesion: 0.07
-Nodes (26): b64Decode(), BitStreamReader, currBytePos, nextBitPos, numBitsRead, sizeInBits, sizeInBytes, stream (+18 more)
+Cohesion: 0.09
+Nodes (19): b64Decode(), BitStreamWriter, bytesAllocated, currBytePos, granularity, nextBitPos, numBitsWritten, stream (+11 more)
 
 ### Community 166 - "INTERPOLATE"
 Cohesion: 0.23
 Nodes (15): INTERPOLATE(), opBlendInterp(), _AASpans(), _apply(), _arrange(), _calcAAEdge(), _calcHorizCoverage(), _calcIrregularCoverage() (+7 more)
 
 ### Community 167 - "lv_theme.c"
-Cohesion: 0.10
-Nodes (22): new_theme_apply_cb(), apply_theme(), apply_theme_recursion(), lv_theme_apply(), lv_theme_get_color_secondary(), lv_theme_get_font_large(), lv_theme_get_font_normal(), lv_theme_get_font_small() (+14 more)
+Cohesion: 0.09
+Nodes (40): lv_example_led_1(), apply_theme(), apply_theme_recursion(), lv_theme_apply(), lv_theme_apply_cb_t, lv_theme_get_color_primary(), lv_theme_get_color_secondary(), lv_theme_get_font_large() (+32 more)
 
 ### Community 168 - "lv_init"
-Cohesion: 0.04
-Nodes (69): Keypad and Encoder demo, Overview, Run the demo, How the spectrum animation works, Music player demo, Overview, Run the demo, Using spectrum.py (+61 more)
+Cohesion: 0.10
+Nodes (28): Keypad and Encoder demo, Overview, Run the demo, How the spectrum animation works, Music player demo, Overview, Run the demo, Using spectrum.py (+20 more)
 
 ### Community 169 - "lodepng_malloc"
 Cohesion: 0.11
@@ -1269,9 +1258,9 @@ Nodes (22): DoAddMember(), DoClearMembers(), DoEraseMembers(), DoFindMember(), D
 Cohesion: 0.10
 Nodes (6): Key(), PrettyWriter, formatOptions_, indentChar_, indentCharCount_, String()
 
-### Community 172 - "lv_demo_stress.c"
-Cohesion: 0.13
-Nodes (12): arc_set_end_angle_anim(), lv_demo_stress(), lv_demo_stress_finished(), msgbox_delete(), set_width_anim(), set_y_anim(), Overview, Run the demo (+4 more)
+### Community 172 - "lv_image_decoder.h"
+Cohesion: 0.09
+Nodes (24): lv_image_decoder_close_f_t, lv_image_decoder_get_area_cb_t, lv_image_decoder_info_f_t, lv_image_decoder_open_f_t, lv_image_src_t, lv_image_cache_data_t, decoded, decoder (+16 more)
 
 ### Community 173 - "lv_obj_t"
 Cohesion: 0.06
@@ -1285,69 +1274,69 @@ Nodes (43): lodepng(), lodepng_compress_settings_init(), lodepng_decoder_setting
 Cohesion: 0.07
 Nodes (18): IGenericRemoteSchemaDocumentProvider, IRemoteSchemaDocumentProvider, ISchemaStateFactory, PrintInvalidDocumentData(), PrintInvalidKeywordData(), PrintMethodData(), PrintSchemaIdsData(), PrintValidatorPointersData() (+10 more)
 
-### Community 176 - "lv_led.c"
-Cohesion: 0.26
-Nodes (17): lv_example_led_1(), lv_led_constructor(), lv_led_create(), lv_led_get_brightness(), lv_led_off(), lv_led_on(), lv_led_set_brightness(), lv_led_set_color() (+9 more)
+### Community 176 - "lv_freetype_font_dsc_t"
+Cohesion: 0.09
+Nodes (21): freetype_on_font_set_cbs(), freetype_glyph_compare_cb(), freetype_glyph_create_cb(), freetype_glyph_free_cb(), lv_freetype_set_cbs_glyph(), freetype_image_compare_cb(), freetype_image_create_cb(), freetype_image_free_cb() (+13 more)
 
 ### Community 177 - "tvgSwCommon.h"
-Cohesion: 0.14
-Nodes (34): ALPHA_BLEND(), C1(), C2(), C3(), JOIN(), opBlendAdd(), opBlendColorBurn(), opBlendColorDodge() (+26 more)
+Cohesion: 0.23
+Nodes (25): ALPHA_BLEND(), C1(), C2(), C3(), JOIN(), opBlendAdd(), opBlendColorBurn(), opBlendColorDodge() (+17 more)
 
-### Community 178 - "pika_lvgl.c"
-Cohesion: 0.13
-Nodes (13): pika_lvgl_ALIGN___init__(), pika_lvgl_ANIM___init__(), pika_lvgl_EVENT___init__(), pika_lvgl_indev_get_active(), pika_lvgl___init__(), pika_lvgl_obj(), pika_lvgl_OPA___init__(), pika_lvgl_PALETTE___init__() (+5 more)
+### Community 178 - "lv_buttonmatrix.c"
+Cohesion: 0.19
+Nodes (23): button_get_checked(), button_is_checkable(), button_is_checked(), button_is_click_trig(), button_is_hidden(), button_is_inactive(), button_is_popover(), button_is_repeat_disabled() (+15 more)
 
 ### Community 179 - "lv_ffmpeg.c"
 Cohesion: 0.10
-Nodes (24): decoder_close(), decoder_info(), decoder_open(), ffmpeg_close(), ffmpeg_close_dst_ctx(), ffmpeg_close_src_ctx(), ffmpeg_decode_packet(), ffmpeg_get_frame_refr_period() (+16 more)
+Nodes (25): decoder_close(), decoder_info(), decoder_open(), ffmpeg_close(), ffmpeg_close_dst_ctx(), ffmpeg_close_src_ctx(), ffmpeg_decode_packet(), ffmpeg_get_frame_refr_period() (+17 more)
 
 ### Community 180 - "LottieParser"
 Cohesion: 0.10
-Nodes (8): LottieParser::parse(), LottieParser::parseAssets(), LottieParser::parseLayers(), LottieParser::parseMarkers(), LottieParser::parseObject(), LottieParser, comp, dirName
+Nodes (10): LottieParser::parse(), LottieParser::parseAssets(), LottieParser::parseFonts(), LottieParser::parseGroup(), LottieParser::parseLayers(), LottieParser::parseMarkers(), LottieParser::parseObject(), LottieParser (+2 more)
 
 ### Community 181 - "lv_obj_class.c"
-Cohesion: 0.10
-Nodes (15): get_instance_size(), lv_obj_construct(), lv_obj_destruct(), lv_obj_is_editable(), lv_obj_is_group_def(), lv_fs_file_cache_t, buffer, end (+7 more)
+Cohesion: 0.27
+Nodes (4): get_instance_size(), lv_obj_construct(), lv_obj_destruct(), lv_obj_is_group_def()
 
-### Community 182 - "lv_obj_remove_flag"
-Cohesion: 0.05
-Nodes (81): msgbox_create(), lv_example_menu_1(), back_event_handler(), lv_example_menu_2(), lv_example_menu_3(), float_button_event_cb(), back_event_handler(), create_slider() (+73 more)
+### Community 182 - "lv_obj_add_flag"
+Cohesion: 0.03
+Nodes (104): ctrl_pad_attach(), ctrl_pad_btn_add_event_handler(), ctrl_pad_btn_event_attach(), ctrl_pad_btn_remove_event_handler(), ctrl_pad_checkbox_event_handler(), ctrl_pad_spinbox_event_handler(), lv_demo_flex_layout(), obj_child_node_event_handler() (+96 more)
 
 ### Community 183 - "link_roles.py"
 Cohesion: 0.12
 Nodes (5): link_to_translation(), setup(), translation_link, TranslationLinkNodeTransform, LvExample
 
 ### Community 184 - "gifdec.c"
-Cohesion: 0.25
-Nodes (27): add_entry(), discard_sub_blocks(), dispose(), f_gif_close(), f_gif_open(), f_gif_read(), f_gif_seek(), gd_close_gif() (+19 more)
+Cohesion: 0.16
+Nodes (33): add_entry(), discard_sub_blocks(), dispose(), f_gif_close(), f_gif_open(), f_gif_read(), f_gif_seek(), gd_close_gif() (+25 more)
 
-### Community 185 - "block_header_t"
-Cohesion: 0.22
-Nodes (23): align_down(), align_ptr(), block_can_split(), block_insert(), block_link_next(), block_mark_as_free(), block_mark_as_used(), block_prepare_used() (+15 more)
+### Community 185 - "lv_cache_create"
+Cohesion: 0.15
+Nodes (20): lv_draw_create_unit(), lv_image_decoder_init(), lv_draw_sdl_init(), lv_draw_vg_lite_init(), lv_vg_lite_grad_init(), lv_vg_lite_stroke_init(), freetype_on_font_create(), lv_freetype_create_glyph_cache() (+12 more)
 
-### Community 186 - "lv_font_fmt_txt.c"
-Cohesion: 0.11
-Nodes (16): decompress_line(), get_bits(), get_glyph_dsc_id(), get_kern_value(), lv_font_fmt_txt_bitmap_format_t, lv_font_fmt_txt_cmap_t, lv_font_fmt_txt_cmap_type_t, lv_font_fmt_txt_glyph_dsc_t (+8 more)
+### Community 186 - "SchemaValidatingReader"
+Cohesion: 0.09
+Nodes (12): CreatePattern(), PatternProperty, pattern, schema, SchemaValidatingReader, allocator_, error_, invalidDocumentPointer_ (+4 more)
 
-### Community 187 - "lv_table_set_cell_value"
-Cohesion: 0.27
-Nodes (17): lv_table_get_selected_cell(), lv_table_set_cell_value(), lv_table_set_cell_value_fmt(), lv_table_set_column_count(), lv_table_set_row_count(), lv_table_set_selected_cell(), test_table_cell_select_should_not_allow_set_on_table_with_no_rows(), test_table_cell_select_should_not_exceed_table_bounds() (+9 more)
+### Community 187 - "lv_obj_t"
+Cohesion: 0.17
+Nodes (30): change_event_cb(), is_cell_empty(), lv_table_add_cell_ctrl(), lv_table_cell_ctrl_t, lv_table_clear_cell_ctrl(), lv_table_get_cell_user_data(), lv_table_get_column_count(), lv_table_get_selected_cell() (+22 more)
 
 ### Community 188 - "app_wifi.c"
-Cohesion: 0.06
-Nodes (45): scan_cb(), stop(), csi_cb(), claim_next(), drive_cb(), pin_cb(), read_cb(), say() (+37 more)
+Cohesion: 0.09
+Nodes (26): scan_cb(), stop(), auto_arm(), auto_cb(), back_cb(), chart_cb(), cycle_cb(), join_cb() (+18 more)
 
 ### Community 189 - "lv_timer.c"
-Cohesion: 0.12
-Nodes (24): lv_example_gif_1(), refresh_cb(), lv_gif_constructor(), lv_gif_create(), lv_gif_destructor(), lv_gif_get_loop_count(), lv_gif_is_loaded(), lv_gif_pause() (+16 more)
+Cohesion: 0.03
+Nodes (73): arc_set_end_angle_anim(), lv_demo_stress(), lv_demo_stress_finished(), msgbox_delete(), set_width_anim(), set_y_anim(), Overview, Run the demo (+65 more)
 
 ### Community 190 - "lodepng_encode"
 Cohesion: 0.14
 Nodes (43): addChunk_bKGD(), addChunk_cHRM(), addChunk_gAMA(), addChunk_iCCP(), addChunk_IDAT(), addChunk_IEND(), addChunk_IHDR(), addChunk_iTXt() (+35 more)
 
-### Community 191 - "vg_lite_path"
+### Community 191 - "lv_fragment_managed_states_t"
 Cohesion: 0.09
-Nodes (21): lv_path_opa_to_path_type(), lv_vg_lite_stroke_dump_info(), vg_lite_hw_memory_t, vg_lite_int8_t, vg_lite_path, add_end, bounding_box, format (+13 more)
+Nodes (15): lv_fragment_class_t, instance_size, lv_fragment_t, child_manager, cls, managed, obj, lv_fragment_managed_states_t (+7 more)
 
 ### Community 192 - "lv_opengles_driver.c"
 Cohesion: 0.12
@@ -1366,36 +1355,40 @@ Cohesion: 0.11
 Nodes (8): Hasher, kDefaultSize, Number, d, U, i, u, stack_
 
 ### Community 196 - "lv_indev_t"
-Cohesion: 0.06
-Nodes (30): lv_indev_t, btn_points, cursor, disp, driver_data, enabled, event_list, gesture_limit (+22 more)
+Cohesion: 0.03
+Nodes (65): lv_windows_encoder_context_t, enc_diff, indev, state, lv_windows_keypad_context_t, indev, queue, utf16_high_surrogate (+57 more)
 
 ### Community 197 - "lv_indev.c"
 Cohesion: 0.07
-Nodes (57): drag_event_handler(), lv_group_send_data(), lv_obj_has_state(), obj_indev_reset(), lv_sdl_mouse_handler(), lv_sdl_mousewheel_handler(), indev_button_proc(), indev_click_focus() (+49 more)
+Nodes (65): event_handler(), lv_group_send_data(), lv_obj_is_editable(), lv_obj_has_state(), lv_obj_is_scrolling(), obj_delete_core(), obj_indev_reset(), lv_sdl_keyboard_handler() (+57 more)
 
 ### Community 198 - "UnityTestRunnerGenerator"
 Cohesion: 0.11
 Nodes (3): UnityTestRunnerGenerator, TypeSanitizer, YamlHelper
 
-### Community 199 - "lv_table_add_cell_ctrl"
-Cohesion: 0.42
-Nodes (8): change_event_cb(), lv_table_add_cell_ctrl(), lv_table_cell_ctrl_t, lv_table_clear_cell_ctrl(), lv_table_has_cell_ctrl(), test_table_should_clear_selected_cell_ctrl(), test_table_should_identify_cell_with_ctrl(), test_table_should_keep_not_selected_cell_ctrl()
+### Community 199 - "LottieInterpolator"
+Cohesion: 0.21
+Nodes (11): _calcBezier(), _constA(), _constB(), _constC(), _getSlope(), LottieInterpolator, inTangent, key (+3 more)
 
-### Community 200 - "lv_label.c"
-Cohesion: 0.18
-Nodes (18): copy_text_to_label(), lv_label_constructor(), lv_label_cut_text(), lv_label_destructor(), lv_label_dot_tmp_free(), lv_label_get_dot_tmp(), lv_label_get_text_selection_end(), lv_label_get_text_selection_start() (+10 more)
+### Community 200 - "lv_obj_set_pos"
+Cohesion: 0.17
+Nodes (23): lv_example_dropdown_3(), lv_obj_set_pos(), lv_calendar_header_dropdown_set_year_list(), my_constructor(), lv_dropdown_create(), lv_dropdown_get_list(), lv_dropdown_get_selected(), lv_dropdown_open() (+15 more)
 
-### Community 201 - "stdio"
-Cohesion: 0.03
-Nodes (58): lv_vsnprintf(), hb_input_state_t, hb_key_t, hb_storage_may_format(), hb_storage_state_t, hb_hal_storage_state(), hb_storage_state_name(), hb_hal_nfc_poll() (+50 more)
+### Community 201 - "hb_app.c"
+Cohesion: 0.05
+Nodes (52): hb_app_ble_register(), hb_app_csi_register(), hb_app_defense_register(), hb_app_files_register(), hb_app_gpio_register(), hb_app_ir_register(), hb_app_logs_register(), hb_app_mission_register() (+44 more)
+
+### Community 202 - "SvgStyleGradient"
+Cohesion: 0.13
+Nodes (17): _cloneGradient(), _cloneGradStops(), _createLinearGradient(), _createRadialGradient(), _gradientDup(), _inheritGradient(), _inheritLinearX1Attr(), _inheritLinearX2Attr() (+9 more)
 
 ### Community 203 - "SchemaValidationContext"
 Cohesion: 0.07
 Nodes (25): SchemaValidationContext, arrayElementHashCodes, arrayElementIndex, arrayUniqueness, flags, hasher, inArray, invalidCode (+17 more)
 
 ### Community 204 - "lv_ime_pinyin_t"
-Cohesion: 0.11
-Nodes (16): ime_pinyin_k9_py_str_t, lv_ime_pinyin_mode_t, lv_ime_pinyin_t, cand_num, cand_panel, cand_str, dict, input_char (+8 more)
+Cohesion: 0.12
+Nodes (15): lv_ime_pinyin_mode_t, lv_ime_pinyin_t, cand_num, cand_panel, cand_str, dict, input_char, k9_legal_py_ll (+7 more)
 
 ### Community 205 - "steps"
 Cohesion: 0.08
@@ -1411,47 +1404,47 @@ Nodes (5): AddMember(), GenericArray, GenericObject, PushBack(), Set()
 
 ### Community 209 - "GenericPointer"
 Cohesion: 0.05
-Nodes (35): PointerParseErrorCode, kPointerParseErrorCharacterMustPercentEncode, kPointerParseErrorInvalidEscape, kPointerParseErrorInvalidPercentEncoding, kPointerParseErrorNone, kPointerParseErrorTokenMustBeginWithSolidus, Append(), CreateValueByPointer() (+27 more)
+Nodes (29): Append(), CreateValueByPointer(), EraseValueByPointer(), GenericPointer, allocator_, nameBuffer_, ownAllocator_, parseErrorCode_ (+21 more)
 
 ### Community 210 - "tvgLines.cpp"
-Cohesion: 0.07
-Nodes (43): bezAngleAt(), _bezAt(), bezAt(), bezAtApprox(), Bezier, ctrl1, ctrl2, end (+35 more)
+Cohesion: 0.13
+Nodes (24): bezAngleAt(), _bezAt(), bezAt(), bezAtApprox(), Bezier, ctrl1, ctrl2, end (+16 more)
 
 ### Community 211 - "re"
 Cohesion: 0.08
 Nodes (21): fatal(), generate_config(), get_args(), parse_defaults(), device_set(), excluded(), host_set(), baseline() (+13 more)
 
 ### Community 212 - "lv_file_explorer.c"
-Cohesion: 0.12
-Nodes (30): file_explorer_event_handler(), lv_example_file_explorer_1(), file_explorer_event_handler(), lv_example_file_explorer_3(), lv_fs_dir_close(), lv_fs_dir_read(), lv_fs_dir_t, browser_file_event_handler() (+22 more)
+Cohesion: 0.10
+Nodes (34): file_explorer_event_handler(), lv_example_file_explorer_1(), file_explorer_event_handler(), lv_example_file_explorer_3(), lv_fs_dir_close(), lv_fs_dir_open(), lv_fs_dir_read(), lv_fs_dir_t (+26 more)
 
 ### Community 213 - "hb_evidence.c"
-Cohesion: 0.05
-Nodes (56): now_ms(), artifact_path_from_meta(), case_hw_get(), case_hw_key(), case_hw_raise(), case_hw_set(), chain_load(), chain_path() (+48 more)
+Cohesion: 0.06
+Nodes (56): artifact_path_from_meta(), case_hw_get(), case_hw_key(), case_hw_raise(), case_hw_set(), chain_load(), chain_path(), chain_path_legacy() (+48 more)
 
 ### Community 214 - "lv_draw_vector.c"
-Cohesion: 0.12
-Nodes (42): lv_example_canvas_8(), lv_draw_vector(), lv_vector_clear_area(), lv_vector_dsc_create(), lv_vector_dsc_delete(), lv_vector_dsc_rotate(), lv_vector_dsc_scale(), lv_vector_dsc_set_blend_mode() (+34 more)
+Cohesion: 0.13
+Nodes (40): lv_example_canvas_8(), lv_draw_vector(), lv_vector_clear_area(), lv_vector_dsc_create(), lv_vector_dsc_delete(), lv_vector_dsc_rotate(), lv_vector_dsc_scale(), lv_vector_dsc_set_blend_mode() (+32 more)
 
 ### Community 216 - "stbtt__buf"
 Cohesion: 0.25
 Nodes (25): stbtt__buf_get(), stbtt__buf_get8(), stbtt__buf_peek8(), stbtt__buf_range(), stbtt__buf_seek(), stbtt__buf_skip(), stbtt__cff_get_index(), stbtt__cff_index_count() (+17 more)
 
 ### Community 217 - "ttUSHORT"
-Cohesion: 0.20
-Nodes (22): stbtt_CompareUTF8toUTF16_bigendian(), stbtt_CompareUTF8toUTF16_bigendian_internal(), stbtt__CompareUTF8toUTF16_bigendian_prefix(), stbtt__find_table(), stbtt_FindMatchingFont(), stbtt_FindMatchingFont_internal(), stbtt__get_svg(), stbtt_GetCodepointSVG() (+14 more)
+Cohesion: 0.19
+Nodes (23): stbtt_CompareUTF8toUTF16_bigendian(), stbtt_CompareUTF8toUTF16_bigendian_internal(), stbtt__CompareUTF8toUTF16_bigendian_prefix(), stbtt__find_table(), stbtt_FindMatchingFont(), stbtt_FindMatchingFont_internal(), stbtt__get_svg(), stbtt__GetCoverageIndex() (+15 more)
 
 ### Community 218 - "vg_lite_blend"
 Cohesion: 0.07
 Nodes (27): vg_lite_blend, OPENVG_BLEND_ADDITIVE, OPENVG_BLEND_DARKEN, OPENVG_BLEND_DST_IN, OPENVG_BLEND_DST_OVER, OPENVG_BLEND_LIGHTEN, OPENVG_BLEND_MULTIPLY, OPENVG_BLEND_SCREEN (+19 more)
 
-### Community 219 - "lv_buttonmatrix.c"
-Cohesion: 0.10
-Nodes (51): event_cb(), allocate_button_areas_and_controls(), button_get_checked(), button_is_checkable(), button_is_checked(), button_is_click_trig(), button_is_hidden(), button_is_inactive() (+43 more)
+### Community 219 - "lv_buttonmatrix_set_map"
+Cohesion: 0.17
+Nodes (27): lv_buttonmatrix_has_button_ctrl(), lv_buttonmatrix_set_button_ctrl(), lv_buttonmatrix_set_button_ctrl_all(), lv_buttonmatrix_set_button_width(), lv_buttonmatrix_set_map(), event_handler(), tearDown(), test_button_matrix_clear_button_ctrl_all_works() (+19 more)
 
 ### Community 220 - "test_animimg.c"
-Cohesion: 0.15
-Nodes (19): lv_example_animimg_1(), lv_animimg_create(), lv_animimg_get_anim(), lv_animimg_get_duration(), lv_animimg_get_repeat_count(), lv_animimg_get_src(), lv_animimg_get_src_count(), lv_animimg_set_duration() (+11 more)
+Cohesion: 0.18
+Nodes (15): index_change(), lv_animimg_get_duration(), lv_animimg_get_repeat_count(), lv_animimg_get_src(), lv_animimg_get_src_count(), lv_animimg_set_repeat_count(), lv_animimg_set_src(), lv_animimg_start() (+7 more)
 
 ### Community 221 - "hb_config.c"
 Cohesion: 0.20
@@ -1463,23 +1456,27 @@ Nodes (24): lv_lru_cmp_keys(), lv_lru_create(), lv_lru_delete(), lv_lru_free_cb_
 
 ### Community 223 - "lv_anim_t"
 Cohesion: 0.05
-Nodes (41): lv_obj_style_transition_dsc_t, delay, path_cb, prop, selector, time, user_data, lv_anim_bezier3_para_t (+33 more)
+Nodes (40): lv_obj_style_transition_dsc_t, delay, path_cb, prop, selector, time, user_data, lv_anim_bezier3_para_t (+32 more)
 
 ### Community 224 - "lv_freertos.c"
-Cohesion: 0.14
-Nodes (23): lv_freertos_task_switch_in(), lv_freertos_task_switch_out(), lv_mutex_delete(), lv_mutex_init(), lv_mutex_lock(), lv_mutex_lock_isr(), lv_mutex_unlock(), lv_thread_delete() (+15 more)
+Cohesion: 0.13
+Nodes (24): lv_freertos_task_switch_in(), lv_freertos_task_switch_out(), lv_mutex_delete(), lv_mutex_init(), lv_mutex_lock(), lv_mutex_lock_isr(), lv_mutex_unlock(), lv_thread_delete() (+16 more)
 
 ### Community 225 - "lv_glfw_window.c"
-Cohesion: 0.16
-Nodes (16): framebuffer_size_callback(), key_callback(), lv_glew_init(), lv_glfw_get_lv_window_from_window(), lv_glfw_init(), lv_glfw_texture_get_mouse_indev(), lv_glfw_texture_set_opa(), lv_glfw_texture_set_x() (+8 more)
+Cohesion: 0.17
+Nodes (17): framebuffer_size_callback(), key_callback(), lv_glew_init(), lv_glfw_get_lv_window_from_window(), lv_glfw_init(), lv_glfw_texture_get_mouse_indev(), lv_glfw_texture_remove(), lv_glfw_texture_set_opa() (+9 more)
 
-### Community 226 - "lv_bidi.c"
-Cohesion: 0.25
-Nodes (18): bracket_process(), char_change_to_pair(), fill_pos_conv(), get_next_run(), get_txt_len(), lv_base_dir_t, lv_bidi_calculate_align(), lv_bidi_detect_base_dir() (+10 more)
+### Community 226 - "lv_draw_label_iterate_characters"
+Cohesion: 0.16
+Nodes (12): draw_letter(), lv_draw_character(), lv_draw_glyph_cb_t, lv_draw_glyph_dsc_init(), lv_draw_label_iterate_characters(), lv_draw_vglite_label(), lv_font_default(), lv_font_get_glyph_dsc() (+4 more)
+
+### Community 227 - "ParseResult"
+Cohesion: 0.09
+Nodes (12): GetParseErrorFunc, GetPointerParseErrorFunc, GetSchemaErrorFunc, GetValidateErrorFunc, operator==(), ParseResult, PointerParseErrorCode, kPointerParseErrorCharacterMustPercentEncode (+4 more)
 
 ### Community 228 - "item_repos"
 Cohesion: 0.18
-Nodes (25): lv_flex_init(), calc(), calc_cols(), calc_free(), calc_rows(), count_tracks(), div_round_closest(), get_cell_col_align() (+17 more)
+Nodes (25): lv_obj_has_flag_any(), lv_flex_init(), calc(), calc_cols(), calc_free(), calc_rows(), count_tracks(), div_round_closest() (+17 more)
 
 ### Community 229 - "argparse"
 Cohesion: 0.12
@@ -1491,27 +1488,23 @@ Nodes (12): run(), get_path(), get_sdl2(), verify_kconfig(), main(), fail(), mai
 
 ### Community 231 - "lv_nuttx_libuv.c"
 Cohesion: 0.14
-Nodes (15): lv_nuttx_uv_deinit(), lv_nuttx_uv_deinit_cb(), lv_nuttx_uv_disp_poll_cb(), lv_nuttx_uv_disp_refr_req_cb(), lv_nuttx_uv_fb_deinit(), lv_nuttx_uv_fb_init(), lv_nuttx_uv_init(), lv_nuttx_uv_input_deinit() (+7 more)
-
-### Community 233 - "lv_mem_core_builtin.c"
-Cohesion: 0.15
-Nodes (18): lv_free_core(), lv_malloc_core(), lv_mem_add_pool(), lv_mem_deinit(), lv_mem_init(), lv_mem_test_core(), lv_realloc_core(), lv_pool_t (+10 more)
+Nodes (17): lv_nuttx_uv_deinit(), lv_nuttx_uv_deinit_cb(), lv_nuttx_uv_disp_poll_cb(), lv_nuttx_uv_disp_refr_req_cb(), lv_nuttx_uv_fb_deinit(), lv_nuttx_uv_fb_init(), lv_nuttx_uv_init(), lv_nuttx_uv_input_deinit() (+9 more)
 
 ### Community 234 - "stbtt_pack_context"
 Cohesion: 0.08
-Nodes (24): stbrp_pack_rects(), stbrp_rect, h, id, w, was_packed, x, y (+16 more)
+Nodes (25): stbrp_pack_rects(), stbrp_rect, h, id, w, was_packed, x, y (+17 more)
 
 ### Community 235 - "lv_event.c"
-Cohesion: 0.17
-Nodes (14): lv_event_get_count(), lv_event_get_dsc(), lv_event_list_t, lv_event_pop(), lv_event_push(), lv_event_remove(), lv_event_send(), lv_event_stop_bubbling() (+6 more)
+Cohesion: 0.15
+Nodes (16): lv_event_dsc_get_user_data(), lv_event_get_count(), lv_event_get_dsc(), lv_event_list_t, lv_event_mark_deleted(), lv_event_pop(), lv_event_push(), lv_event_remove() (+8 more)
 
 ### Community 236 - "steps"
 Cohesion: 0.08
 Nodes (23): continue-on-error, if, name, runs-on, steps, strategy, jobs, build (+15 more)
 
-### Community 237 - "lv_draw_sw_blend_to_i1.c"
-Cohesion: 0.51
-Nodes (14): al88_image_blend(), argb8888_image_blend(), blend_non_normal_pixel(), clear_bit(), drawbuf_next_row(), get_bit(), i1_image_blend(), l8_image_blend() (+6 more)
+### Community 237 - "SwRadial"
+Cohesion: 0.13
+Nodes (15): SwRadial, a, a11, a12, a13, a21, a22, a23 (+7 more)
 
 ### Community 238 - "getTreeInflateDynamic"
 Cohesion: 0.15
@@ -1525,37 +1518,37 @@ Nodes (23): concurrency, cancel-in-progress, group, runs-on, steps, jobs, graph,
 Cohesion: 0.08
 Nodes (23): concurrency, cancel-in-progress, group, environment, runs-on, steps, name, url (+15 more)
 
-### Community 241 - "pika_lvgl_lv_obj.c"
-Cohesion: 0.13
-Nodes (17): pika_lvgl_lv_event_get_code(), pika_lvgl_lv_event_get_target(), eventListener_getHandler(), eventListener_registerEvent(), __pika_event_cb(), pika_lvgl_lv_obj_add_event_cb(), pika_lvgl_lv_obj_add_state(), pika_lvgl_lv_obj_add_style() (+9 more)
+### Community 241 - "pika_lvgl.c"
+Cohesion: 0.06
+Nodes (32): pika_lvgl_point_t___init__(), pika_lvgl_indev_t_get_vect(), pika_lvgl_lv_event_get_code(), pika_lvgl_lv_event_get_target(), eventListener_getHandler(), eventListener_registerEvent(), __pika_event_cb(), pika_lvgl_lv_obj_add_event_cb() (+24 more)
 
-### Community 242 - "lv_test_indev_wait"
-Cohesion: 0.21
-Nodes (16): lv_test_encoder_press(), lv_test_encoder_read_cb(), lv_test_indev_wait(), lv_test_key_hit(), lv_test_key_press(), lv_test_key_release(), lv_test_keypad_read_cb(), lv_test_mouse_click_at() (+8 more)
+### Community 242 - "lv_image_flags_t"
+Cohesion: 0.15
+Nodes (13): lv_image_flags_t, LV_IMAGE_FLAGS_ALLOCATED, LV_IMAGE_FLAGS_COMPRESSED, LV_IMAGE_FLAGS_MODIFIABLE, LV_IMAGE_FLAGS_PREMULTIPLIED, LV_IMAGE_FLAGS_USER1, LV_IMAGE_FLAGS_USER2, LV_IMAGE_FLAGS_USER3 (+5 more)
 
 ### Community 243 - "lv_draw_sw_mask_line_param_t"
-Cohesion: 0.07
-Nodes (30): lv_draw_sw_mask_type_t, lv_draw_sw_mask_xcb_t, lv_draw_sw_mask_angle_param_t, cfg, delta_deg, dsc, end_line, start_line (+22 more)
+Cohesion: 0.12
+Nodes (16): lv_draw_sw_mask_angle_param_t, cfg, delta_deg, dsc, end_line, start_line, lv_draw_sw_mask_line_param_t, cfg (+8 more)
 
 ### Community 244 - "Size and position"
 Cohesion: 0.09
 Nodes (22): align, height, length, max_height, max_width, min_height, min_width, Size and position (+14 more)
 
-### Community 245 - "lv_freetype_font_dsc_t"
-Cohesion: 0.04
-Nodes (56): freetype_on_font_set_cbs(), lv_freetype_set_cbs_glyph(), lv_freetype_set_cbs_image_font(), lv_freetype_font_render_mode_t, lv_freetype_font_style_t, lv_freetype_outline_t, lv_freetype_outline_type_t, LV_FT_FONT_STYLE (+48 more)
+### Community 245 - "lv_freetype_outline.c"
+Cohesion: 0.10
+Nodes (25): lv_freetype_outline_t, lv_freetype_outline_type_t, freetype_glyph_outline_cmp_cb(), freetype_glyph_outline_create_cb(), freetype_glyph_outline_free_cb(), ft_vector_to_lv_vector(), lv_freetype_is_outline_font(), lv_freetype_outline_get_scale() (+17 more)
 
-### Community 246 - "lv_draw_buf_destroy"
-Cohesion: 0.07
-Nodes (45): lv_draw_buf_destroy(), lv_image_header_t, decoder_close(), decoder_info(), decoder_open(), decoder_open_file(), decoder_open_variable(), image_color32_pre_mul() (+37 more)
+### Community 246 - "lv_image_decoder.c"
+Cohesion: 0.06
+Nodes (42): image_decoder_get_info(), img_width_to_stride(), lv_image_decoder_delete(), lv_image_decoder_get_area(), lv_image_decoder_get_next(), lv_image_decoder_open(), try_cache(), lv_image_header_t (+34 more)
 
 ### Community 247 - "lv_profiler_builtin.c"
 Cohesion: 0.16
 Nodes (12): lv_nuttx_profiler_init(), flush_no_lock(), lv_profiler_builtin_config_init(), lv_profiler_builtin_flush(), lv_profiler_builtin_init(), lv_profiler_builtin_set_enable(), lv_profiler_builtin_uninit(), lv_profiler_builtin_write() (+4 more)
 
-### Community 248 - "lv_windows_window_context_t"
-Cohesion: 0.12
-Nodes (15): lv_windows_window_context_t, allow_dpi_override, display_device_object, display_framebuffer_base, display_framebuffer_context_handle, display_framebuffer_size, display_resolution_changed, display_timer_object (+7 more)
+### Community 248 - "Token"
+Cohesion: 0.15
+Nodes (13): Token, ColonToken, CommaToken, FalseToken, kTokenCount, LeftBracketToken, LeftCurlyBracketToken, NullToken (+5 more)
 
 ### Community 249 - "lv_draw_task_t"
 Cohesion: 0.17
@@ -1563,31 +1556,31 @@ Nodes (12): lv_draw_task_type_t, lv_draw_task_t, area, clip_area, clip_area_orig
 
 ### Community 250 - "lv_indev_data_t"
 Cohesion: 0.06
-Nodes (54): _evdev_calibrate(), _evdev_process_key(), _evdev_process_pointer(), _evdev_read(), lv_evdev_create(), lv_evdev_set_calibration(), lv_evdev_set_swap_axes(), indev_read_cb() (+46 more)
+Nodes (55): _evdev_calibrate(), _evdev_process_key(), _evdev_process_pointer(), _evdev_read(), lv_evdev_create(), lv_evdev_delete(), lv_evdev_set_calibration(), lv_evdev_set_swap_axes() (+47 more)
 
 ### Community 251 - "jobs"
 Cohesion: 0.13
 Nodes (19): runs-on, steps, runs-on, steps, runs-on, steps, jobs, cbmc (+11 more)
 
 ### Community 252 - "lv_keyboard.c"
-Cohesion: 0.27
-Nodes (14): lv_keyboard_constructor(), lv_keyboard_get_button_text(), lv_keyboard_get_map_array(), lv_keyboard_get_mode(), lv_keyboard_get_popovers(), lv_keyboard_get_selected_button(), lv_keyboard_get_textarea(), lv_keyboard_mode_t (+6 more)
+Cohesion: 0.31
+Nodes (13): lv_keyboard_get_button_text(), lv_keyboard_get_map_array(), lv_keyboard_get_mode(), lv_keyboard_get_popovers(), lv_keyboard_get_selected_button(), lv_keyboard_get_textarea(), lv_keyboard_mode_t, lv_keyboard_set_map() (+5 more)
 
 ### Community 253 - "lv_ime_pinyin.c"
-Cohesion: 0.13
-Nodes (24): event_handler(), init_pinyin_dict(), lv_ime_pinyin_cand_panel_event(), lv_ime_pinyin_destructor(), lv_ime_pinyin_get_cand_panel(), lv_ime_pinyin_get_dict(), lv_ime_pinyin_get_kb(), lv_ime_pinyin_kb_event() (+16 more)
-
-### Community 254 - "lv_barcode_update"
-Cohesion: 0.15
-Nodes (26): lv_example_barcode_1(), lv_example_qrcode_1(), lv_barcode_change_buf_size(), lv_barcode_clear(), lv_barcode_constructor(), lv_barcode_create(), lv_barcode_destructor(), lv_barcode_get_dark_color() (+18 more)
-
-### Community 255 - "lv_lottie_set_buffer"
 Cohesion: 0.20
-Nodes (21): lv_example_lottie_1(), lv_draw_buf_align(), tvg_animation_get_frame(), tvg_animation_get_total_frame(), tvg_picture_set_size(), tvg_swcanvas_set_target(), anim_exec_cb(), lottie_update() (+13 more)
+Nodes (19): init_pinyin_dict(), lv_ime_pinyin_cand_panel_event(), lv_ime_pinyin_destructor(), lv_ime_pinyin_get_cand_panel(), lv_ime_pinyin_get_dict(), lv_ime_pinyin_get_kb(), lv_ime_pinyin_kb_event(), lv_ime_pinyin_set_dict() (+11 more)
+
+### Community 254 - "lv_canvas.c"
+Cohesion: 0.06
+Nodes (67): lv_demo_vector_graphic_buffered(), lv_example_barcode_1(), lv_example_qrcode_1(), lv_example_canvas_2(), lv_example_canvas_3(), lv_example_canvas_4(), lv_example_canvas_5(), lv_example_canvas_6() (+59 more)
+
+### Community 255 - "lv_string_builtin.c"
+Cohesion: 0.22
+Nodes (7): lv_memcpy(), lv_memmove(), lv_memset(), lv_strcat(), lv_strcpy(), lv_strdup(), lv_strlen()
 
 ### Community 256 - "pika_lvgl_lv_style_t.c"
-Cohesion: 0.14
-Nodes (12): pika_lvgl_point_t___init__(), pika_lvgl_indev_t_get_vect(), pika_lvgl_style_t_init(), pika_lvgl_style_t_set_bg_color(), pika_lvgl_style_t_set_bg_opa(), pika_lvgl_style_t_set_outline_color(), pika_lvgl_style_t_set_outline_pad(), pika_lvgl_style_t_set_outline_width() (+4 more)
+Cohesion: 0.27
+Nodes (10): pika_lvgl_style_t_init(), pika_lvgl_style_t_set_bg_color(), pika_lvgl_style_t_set_bg_opa(), pika_lvgl_style_t_set_outline_color(), pika_lvgl_style_t_set_outline_pad(), pika_lvgl_style_t_set_outline_width(), pika_lvgl_style_t_set_radius(), pika_lvgl_style_t_set_shadow_color() (+2 more)
 
 ### Community 257 - "steps"
 Cohesion: 0.10
@@ -1602,8 +1595,8 @@ Cohesion: 0.10
 Nodes (20): name, runs-on, steps, GITHUB_TOKEN, jobs, build, name, on (+12 more)
 
 ### Community 260 - "lv_display.h"
-Cohesion: 0.04
-Nodes (30): lv_obj_t, libinput_device, check_stack_size(), lv_global_default(), lv_global_free(), lv_nuttx_ctx_t, image_cache, lv_nuttx_dsc_init() (+22 more)
+Cohesion: 0.03
+Nodes (31): lv_obj_t, libinput_device, lv_libinput_event_t, key_val, point, pressed, lv_xkb_t, keymap (+23 more)
 
 ### Community 261 - "lv_font_t"
 Cohesion: 0.20
@@ -1613,29 +1606,29 @@ Nodes (10): lv_font_t, base_line, dsc, fallback, kerning, line_height, subpx, un
 Cohesion: 0.16
 Nodes (14): Begin(), Capacity(), Clear(), Empty(), End(), Erase(), GetArray(), GetElementsPointer() (+6 more)
 
-### Community 263 - "lv_obj.c"
+### Community 263 - "lv_font_fmt_txt.c"
 Cohesion: 0.06
-Nodes (49): lv_obj_class_editable_t, lv_obj_class_event_cb_t, lv_obj_class_group_def_t, lv_obj_class_theme_inheritable_t, draw_scrollbar(), lv_obj_assign_id(), lv_obj_free_id(), lv_obj_id_compare() (+41 more)
+Nodes (37): lv_obj_class_editable_t, lv_obj_class_event_cb_t, lv_obj_class_group_def_t, lv_obj_class_theme_inheritable_t, lv_obj_get_any(), lv_obj_class_property_get_id(), lv_obj_get_property(), lv_obj_get_style_property() (+29 more)
 
-### Community 264 - "library.c"
-Cohesion: 0.29
-Nodes (7): lv_random_utf8_chars(), RANDOM_CALL_PROCESS(), RANDOM_CALL_PROCESS(), random_one_utf8_char(), random_utf8_chars(), unicode_to_uft8(), unicode_to_utf8_bytes_len()
+### Community 264 - "test_font_stress.c"
+Cohesion: 0.17
+Nodes (12): label_delete(), label_delete_all(), tearDown(), test_font_stress(), update_cb(), lv_random_utf8_chars(), RANDOM_CALL_PROCESS(), RANDOM_CALL_PROCESS() (+4 more)
 
 ### Community 265 - "lv_image_t"
 Cohesion: 0.12
 Nodes (16): lv_image_t, align, antialias, bitmap_mask_src, blend_mode, cf, h, obj (+8 more)
 
-### Community 266 - "stdint.h"
+### Community 266 - "stdio"
 Cohesion: 0.03
-Nodes (52): math_fast_inv_sqrtf(), qrcodegen_Ecc, qrcodegen_Ecc_HIGH, qrcodegen_Ecc_LOW, qrcodegen_Ecc_MEDIUM, qrcodegen_Ecc_QUARTILE, qrcodegen_Mask, qrcodegen_Mask_0 (+44 more)
+Nodes (42): dummy_flush_cb(), hb_input_state_t, hb_key_t, hb_hal_subghz_present(), hb_hal_subghz_status(), module_present(), poll_cb(), csi_cb() (+34 more)
 
-### Community 267 - "lv_gridnav.c"
-Cohesion: 0.31
-Nodes (10): lv_event_dsc_get_cb(), lv_event_dsc_get_user_data(), find_chid(), find_first_focusable(), find_last_focusable(), get_x_center(), get_y_center(), lv_gridnav_remove() (+2 more)
+### Community 267 - "lv_event_cb_t"
+Cohesion: 0.13
+Nodes (23): lv_obj_get_event_count(), lv_obj_get_event_dsc(), lv_obj_remove_event(), lv_obj_remove_event_cb(), lv_obj_remove_event_cb_with_user_data(), lv_obj_remove_event_dsc(), lv_freetype_context_t, cache_node_cache (+15 more)
 
 ### Community 268 - "lv_subject_t"
-Cohesion: 0.12
-Nodes (56): arc_value_observer_cb(), bind_to_bitfield(), dropdown_value_observer_cb(), group_notify_cb(), label_text_observer_cb(), lv_arc_bind_value(), lv_dropdown_bind_value(), lv_label_bind_text() (+48 more)
+Cohesion: 0.06
+Nodes (87): sysmon_perf_observer_cb(), font_size_observer_cb(), app_init(), engine_state_observer_cb(), info_label_observer_cb(), log_out_click_event_cb(), lv_example_observer_2(), textarea_event_cb() (+79 more)
 
 ### Community 269 - "main.py"
 Cohesion: 0.15
@@ -1646,16 +1639,16 @@ Cohesion: 0.10
 Nodes (19): 5.10 Open items to close before implementation, 5.1 The two chains are not the same problem, 5.2 The update chain, 5.3 What happens when a device cannot reach the server, 5.4 Anti-rollback: the constraint most teams miss, 5.5 Flash encryption, and the PSRAM detail, 5.6 What the ESP32-S3 hardware gives us, honestly, 5.7 Documented fault-injection weaknesses, and the mitigations that exist (+11 more)
 
 ### Community 271 - "lv_cache_private.h"
-Cohesion: 0.13
-Nodes (21): lv_cache_add_cb_t, lv_cache_alloc_cb_t, lv_cache_class_t, add_cb, alloc_cb, destroy_cb, drop_all_cb, drop_cb (+13 more)
+Cohesion: 0.08
+Nodes (35): reserve_cond_cb(), lv_cache_set_compare_cb(), lv_cache_set_create_cb(), lv_cache_set_free_cb(), lv_cache_add_cb_t, lv_cache_alloc_cb_t, lv_cache_class_t, add_cb (+27 more)
 
-### Community 272 - "Tvg_Canvas"
-Cohesion: 0.13
-Nodes (15): lv_draw_sw_vector(), Tvg_Canvas, Tvg_Mempool_Policy, tvg_animation_del(), tvg_canvas_clear(), tvg_canvas_destroy(), tvg_canvas_draw(), tvg_canvas_est_viewport() (+7 more)
+### Community 272 - "lv_lottie_set_buffer"
+Cohesion: 0.11
+Nodes (26): lv_draw_buf_set_flag(), lv_draw_sw_vector(), Tvg_Canvas, tvg_animation_get_frame(), tvg_animation_get_picture(), tvg_animation_set_frame(), tvg_canvas_clear(), tvg_canvas_destroy() (+18 more)
 
 ### Community 273 - "lv_tiny_ttf.c"
-Cohesion: 0.16
-Nodes (16): lv_font_kerning_t, lv_tiny_ttf_cache_create(), lv_tiny_ttf_create(), lv_tiny_ttf_create_data_ex(), lv_tiny_ttf_create_file(), lv_tiny_ttf_create_file_ex(), lv_tiny_ttf_destroy(), lv_tiny_ttf_set_size() (+8 more)
+Cohesion: 0.18
+Nodes (16): lv_font_kerning_t, lv_tiny_ttf_create(), lv_tiny_ttf_create_data(), lv_tiny_ttf_create_data_ex(), lv_tiny_ttf_create_file(), lv_tiny_ttf_create_file_ex(), lv_tiny_ttf_destroy(), lv_tiny_ttf_set_size() (+8 more)
 
 ### Community 274 - "lz4.h"
 Cohesion: 0.13
@@ -1674,12 +1667,12 @@ Cohesion: 0.25
 Nodes (13): LZ4_decompress_safe(), LZ4_decompress_safe_continue(), LZ4_decompress_safe_doubleDict(), LZ4_decompress_safe_forceExtDict(), LZ4_decompress_safe_partial(), LZ4_decompress_safe_partial_forceExtDict(), LZ4_decompress_safe_partial_usingDict(), LZ4_decompress_safe_partial_withPrefix64k() (+5 more)
 
 ### Community 278 - "lv_arc_t"
-Cohesion: 0.11
-Nodes (18): lv_arc_t, bg_angle_end, bg_angle_start, chg_rate, dragging, in_out, indic_angle_end, indic_angle_start (+10 more)
+Cohesion: 0.04
+Nodes (44): lv_arc_t, bg_angle_end, bg_angle_start, chg_rate, dragging, in_out, indic_angle_end, indic_angle_start (+36 more)
 
 ### Community 279 - "lv_scale_t"
 Cohesion: 0.11
-Nodes (17): lv_scale_t, angle_range, custom_label_cnt, draw_ticks_on_top, first_tick_width, label_enabled, last_tick_width, major_tick_every (+9 more)
+Nodes (18): lv_scale_mode_t, lv_scale_t, angle_range, custom_label_cnt, draw_ticks_on_top, first_tick_width, label_enabled, last_tick_width (+10 more)
 
 ### Community 280 - "Code inventory"
 Cohesion: 0.11
@@ -1710,12 +1703,12 @@ Cohesion: 0.11
 Nodes (17): jobs, verify-kconfig, name, on, pull_request, push, name, run (+9 more)
 
 ### Community 287 - "lv_image_decoder_dsc_t"
-Cohesion: 0.06
-Nodes (30): lv_image_cache_data_t, decoded, decoder, slot, src, src_type, user_data, lv_image_decoder_args_t (+22 more)
+Cohesion: 0.10
+Nodes (21): lv_image_decoder_args_t, flush_cache, no_cache, premultiply, stride_align, use_indexed, lv_image_decoder_dsc_t, args (+13 more)
 
-### Community 288 - "lv_draw_sw_blend_to_l8.c"
-Cohesion: 0.30
-Nodes (16): al88_image_blend(), argb8888_image_blend(), blend_non_normal_pixel(), drawbuf_next_row(), get_bit(), i1_image_blend(), l8_image_blend(), lv_color_8_8_mix() (+8 more)
+### Community 288 - "lv_draw_sw_blend_to_i1.c"
+Cohesion: 0.20
+Nodes (30): al88_image_blend(), argb8888_image_blend(), blend_non_normal_pixel(), clear_bit(), drawbuf_next_row(), get_bit(), i1_image_blend(), l8_image_blend() (+22 more)
 
 ### Community 289 - "app_main"
 Cohesion: 0.12
@@ -1737,13 +1730,13 @@ Nodes (16): if, name, runs-on, steps, jobs, build, name, on (+8 more)
 Cohesion: 0.12
 Nodes (16): if, name, runs-on, steps, jobs, build, name, on (+8 more)
 
-### Community 294 - "lv_event_get_user_data"
-Cohesion: 0.08
-Nodes (24): roller_key_cb(), slider_key_cb(), btn_click_event_cb(), connect_timer_cb(), download_timer_cb(), fw_update_close_event_cb(), fw_upload_manager_observer_cb(), restart_btn_click_event_cb() (+16 more)
+### Community 294 - "lv_scale.c"
+Cohesion: 0.15
+Nodes (30): lv_point_to_precise(), lv_map(), lv_scale_constructor(), lv_scale_destructor(), lv_scale_event(), lv_scale_get_angle_range(), lv_scale_get_label_show(), lv_scale_get_major_tick_every() (+22 more)
 
-### Community 295 - "lv_ftsystem.c"
-Cohesion: 0.18
-Nodes (5): ft_alloc(), FT_Done_Memory(), ft_free(), FT_New_Memory(), ft_realloc()
+### Community 295 - "lv_roller_t"
+Cohesion: 0.17
+Nodes (9): lv_roller_mode_t, lv_roller_t, inf_page_cnt, mode, moved, obj, option_cnt, sel_opt_id (+1 more)
 
 ### Community 296 - "lv_cmsis_rtos2.c"
 Cohesion: 0.19
@@ -1758,12 +1751,16 @@ Cohesion: 0.18
 Nodes (13): lv_mutex_delete(), lv_mutex_init(), lv_mutex_lock(), lv_mutex_lock_isr(), lv_mutex_unlock(), lv_thread_delete(), lv_thread_init(), lv_thread_sync_delete() (+5 more)
 
 ### Community 299 - "code128.c"
-Cohesion: 0.22
+Cohesion: 0.24
 Nodes (15): code128_alloc_step(), code128_append_code(), code128_append_pattern(), code128_append_stop_code(), code128_do_a_step(), code128_do_b_step(), code128_do_c_step(), code128_do_step() (+7 more)
 
-### Community 301 - "tvgLoadModule.h"
-Cohesion: 0.05
-Nodes (27): GlCanvas, Colorspace, ABGR8888, ABGR8888S, ARGB8888, ARGB8888S, MempoolPolicy, Default (+19 more)
+### Community 300 - "lv_color.c"
+Cohesion: 0.25
+Nodes (10): lv_draw_buf_premultiply(), _gifdec_fill_bg_mve(), lv_color16_premultiply(), lv_color32_make(), lv_color_eq(), lv_color_hsv_t, lv_color_premultiply(), lv_color_rgb_to_hsv() (+2 more)
+
+### Community 301 - "tvgSwCanvas.cpp"
+Cohesion: 0.12
+Nodes (13): Colorspace, ABGR8888, ABGR8888S, ARGB8888, ARGB8888S, MempoolPolicy, Default, Individual (+5 more)
 
 ### Community 302 - "micropy.py"
 Cohesion: 0.26
@@ -1781,9 +1778,9 @@ Nodes (17): 10. Milestones and acceptance, 11. Verification, 12. Risks, 13. Out 
 Cohesion: 0.12
 Nodes (16): 7.1 Pillar A: the offensive environment, 7.2 Pillar B: the defensive centre, detect versus report, 7.3 Pillar C: the platform, as a target, 7.4 What changes in the spec, 7. Threat model for the three pillars as we ship them, A1. Wi-Fi discovery and inventory, A2. Deauthentication as a test action, A3. Beacon and probe flooding (+8 more)
 
-### Community 306 - "CompositeMethod"
-Cohesion: 0.17
-Nodes (11): CompositeMethod, AddMask, AlphaMask, ClipPath, DifferenceMask, IntersectMask, InvAlphaMask, InvLumaMask (+3 more)
+### Community 306 - "lv_fs_win32.c"
+Cohesion: 0.32
+Nodes (10): fs_close(), fs_dir_close(), fs_dir_open(), fs_dir_read(), fs_error_from_win32(), fs_read(), fs_seek(), fs_tell() (+2 more)
 
 ### Community 307 - "test_api_json"
 Cohesion: 0.12
@@ -1801,9 +1798,9 @@ Nodes (11): refr_obj_matrix(), lv_matrix_identity(), lv_matrix_inverse(), lv_mat
 Cohesion: 0.23
 Nodes (12): DoAllocMembers(), DoCopyMembers(), DoReallocMap(), GetMapCapacity(), GetMapIterators(), GetMapLayoutSize(), GetMapMembers(), GetStringPointer() (+4 more)
 
-### Community 311 - "RenderMethod"
-Cohesion: 0.04
-Nodes (21): Scene, Canvas::Impl, paints, refresh, renderer, Status, Drawing, Synced (+13 more)
+### Community 311 - "Paint::Impl"
+Cohesion: 0.03
+Nodes (39): Canvas::Impl, paints, refresh, renderer, Status, Drawing, Synced, Updating (+31 more)
 
 ### Community 312 - "lv_mqx.c"
 Cohesion: 0.20
@@ -1826,7 +1823,7 @@ Cohesion: 0.12
 Nodes (15): lv_span_t, spangroup, static_flag, style, txt, lv_spangroup_t, cache_h, cache_w (+7 more)
 
 ### Community 317 - "lv_table_t"
-Cohesion: 0.14
+Cohesion: 0.13
 Nodes (13): lv_table_cell_t, ctrl, txt, user_data, lv_table_t, cell_data, col_act, col_cnt (+5 more)
 
 ### Community 318 - "3.1 Russian"
@@ -1858,36 +1855,36 @@ Cohesion: 0.12
 Nodes (16): lv_chart_type_t, lv_chart_update_mode_t, lv_chart_t, cursor_ll, hdiv_cnt, obj, point_cnt, pressed_point_id (+8 more)
 
 ### Community 325 - "tvgLottieParser.cpp"
-Cohesion: 0.22
+Cohesion: 0.15
 Nodes (9): LottieParser::getBlendMethod(), LottieParser::getDirection(), LottieParser::getFillRule(), LottieParser::getMatteType(), LottieParser::getStrokeCap(), LottieParser::getStrokeJoin(), LottieParser::parseAsset(), LottieParser::parseFont() (+1 more)
 
 ### Community 326 - "lv_libinput.c"
-Cohesion: 0.17
-Nodes (16): _add_scanned_device(), _create_event(), _delete(), _event_pending(), _get_event(), lv_libinput_capability, lv_libinput_delete(), lv_libinput_find_dev() (+8 more)
+Cohesion: 0.14
+Nodes (20): _add_scanned_device(), _create_event(), _delete(), _event_pending(), _get_event(), lv_libinput_capability, lv_libinput_delete(), lv_libinput_find_dev() (+12 more)
 
-### Community 327 - "lv_table.c"
-Cohesion: 0.23
-Nodes (15): get_cell_area(), get_pressed_cell(), get_row_height(), is_cell_empty(), lv_table_constructor(), lv_table_destructor(), lv_table_event(), lv_table_get_cell_user_data() (+7 more)
+### Community 327 - "lv_port_fs_template.c"
+Cohesion: 0.20
+Nodes (9): fs_close(), fs_dir_close(), fs_dir_open(), fs_dir_read(), fs_init(), fs_read(), fs_tell(), fs_write() (+1 more)
 
 ### Community 328 - "Type"
 Cohesion: 0.11
 Nodes (18): Type, Composition, Ellipse, GradientFill, GradientStroke, Group, Image, Layer (+10 more)
 
-### Community 329 - "SwFill"
-Cohesion: 0.08
-Nodes (36): opBlendNormal(), SwAlpha, SwBlender, SwFill, ctable, spread, SwLinear, dx (+28 more)
+### Community 329 - "SwRleData"
+Cohesion: 0.06
+Nodes (55): A(), opBlendNormal(), SwAlpha, SwBlender, SwFill, ctable, spread, SwLinear (+47 more)
 
 ### Community 330 - "lv_draw_sw_blend_to_al88.c"
 Cohesion: 0.35
 Nodes (16): al88_image_blend(), argb8888_image_blend(), blend_non_normal_pixel(), drawbuf_next_row(), get_bit(), i1_image_blend(), l8_image_blend(), lv_color16a_eq() (+8 more)
 
-### Community 331 - "lv_draw_sw_blend_dsc_t"
-Cohesion: 0.15
-Nodes (13): lv_draw_sw_blend_dsc_t, blend_area, blend_mode, color, mask_area, mask_buf, mask_res, mask_stride (+5 more)
+### Community 331 - "lv_buttonmatrix_get_selected_button"
+Cohesion: 0.22
+Nodes (6): event_handler(), event_cb(), lv_buttonmatrix_get_button_text(), lv_buttonmatrix_get_selected_button(), lv_calendar_get_pressed_date(), buttonmatrix_event_cb()
 
 ### Community 332 - "lv_string_rtthread.c"
-Cohesion: 0.08
-Nodes (15): lv_rt_log(), syslog_print(), lv_log_add(), lv_log_level_t, lv_mutex_t, lv_thread_sync_t, lv_thread_t, lv_vsnprintf() (+7 more)
+Cohesion: 0.07
+Nodes (16): lv_rt_log(), syslog_print(), lv_log_add(), lv_log_level_t, lv_mutex_t, lv_thread_sync_t, lv_thread_t, lv_vsnprintf() (+8 more)
 
 ### Community 333 - "lv_chart_series_t"
 Cohesion: 0.12
@@ -1910,36 +1907,36 @@ Cohesion: 0.14
 Nodes (13): :arrow_forward: Get started, Button with Click Event, Checkboxes with Layout, English, Hebrew (mixed LTR-RTL) and Chinese texts, :handshake: Services, :heart: Sponsor, Hello world label, :ledger: Overview (+5 more)
 
 ### Community 339 - "lv_libinput_t"
-Cohesion: 0.07
-Nodes (23): lv_libinput_event_t, key_val, point, pressed, lv_libinput_t, deinit, end, event_lock (+15 more)
+Cohesion: 0.12
+Nodes (15): lv_libinput_t, deinit, end, event_lock, fd, fds, last_event, libinput_context (+7 more)
 
-### Community 340 - "lv_renesas_glcdc.c"
-Cohesion: 0.08
-Nodes (20): lv_display_flush_is_last(), lv_display_flush_ready(), enable_dave2d_drw_interrupt(), flush_direct(), flush_wait_direct(), flush_wait_partial(), give_vsync_sem_and_yield(), glcdc_callback() (+12 more)
+### Community 340 - "test_draw_label.c"
+Cohesion: 0.27
+Nodes (8): lv_example_label_2(), lv_style_set_text_opa(), all_labels_create(), label_create(), test_draw_label_color(), test_draw_label_color_and_opa(), test_draw_label_normal(), test_draw_label_opa()
 
 ### Community 341 - "lv_draw_vg_lite_unit_t"
 Cohesion: 0.14
 Nodes (12): lv_draw_vg_lite_unit_t, base_unit, flush_count, global_matrix, global_path, grad_cache, grad_pending, image_dsc_pending (+4 more)
 
 ### Community 342 - "lv_draw_sw_blend_to_rgb565.c"
+Cohesion: 0.36
+Nodes (14): al88_image_blend(), argb8888_image_blend(), drawbuf_next_row(), get_bit(), i1_image_blend(), l8_image_blend(), l8_to_rgb565(), lv_color_24_16_mix() (+6 more)
+
+### Community 343 - "lv_fs_arduino_esp_littlefs.cpp"
 Cohesion: 0.20
-Nodes (19): al88_image_blend(), argb8888_image_blend(), drawbuf_next_row(), get_bit(), i1_image_blend(), l8_image_blend(), l8_to_rgb565(), lv_color_24_16_mix() (+11 more)
+Nodes (8): ArduinoEspLittleFile, file, fs_close(), fs_init(), fs_read(), fs_tell(), fs_write(), lv_fs_arduino_esp_littlefs_init()
 
-### Community 343 - "vg_lite_yuvinfo"
-Cohesion: 0.06
-Nodes (32): vg_lite_fc_buffer, address, color, handle, height, memory, stride, width (+24 more)
-
-### Community 344 - "block_size"
-Cohesion: 0.33
-Nodes (15): block_absorb(), block_from_ptr(), block_is_free(), block_is_last(), block_is_prev_free(), block_merge_next(), block_merge_prev(), block_next() (+7 more)
+### Community 344 - "lv_fs_arduino_sd.cpp"
+Cohesion: 0.18
+Nodes (7): fs_close(), fs_read(), fs_seek(), fs_tell(), fs_write(), SdFile, file
 
 ### Community 345 - "ASCII"
 Cohesion: 0.16
 Nodes (4): ASCII, Put(), Take(), TakeBOM()
 
 ### Community 346 - "lv_obj_get_style_text_font"
-Cohesion: 0.14
-Nodes (33): lv_obj_set_y(), lv_obj_get_style_text_font(), lv_obj_get_style_text_line_space(), set_y_anim(), lv_font_get_line_height(), get_label(), get_sel_area(), get_selected_label_width() (+25 more)
+Cohesion: 0.11
+Nodes (35): roller_key_cb(), slider_key_cb(), hour_roller_options_update(), event_handler(), lv_example_roller_1(), lv_obj_set_y(), lv_obj_get_style_text_font(), set_y_anim() (+27 more)
 
 ### Community 347 - "lv_rb_node_t"
 Cohesion: 0.16
@@ -1962,36 +1959,36 @@ Cohesion: 0.15
 Nodes (12): Flex, flex_cross_place, flex_flow, flex_grow, flex_main_place, flex_track_place, Outline, outline_color (+4 more)
 
 ### Community 352 - "SchemaErrorCode"
-Cohesion: 0.08
-Nodes (23): GetPointerParseError_En(), GetSchemaError_En(), GetValidateError_En(), RAPIDJSON_DIAG_OFF(), GetParseErrorFunc, GetPointerParseErrorFunc, GetSchemaErrorFunc, GetValidateErrorFunc (+15 more)
+Cohesion: 0.13
+Nodes (15): SchemaErrorCode, kSchemaErrorNone, kSchemaErrorReadOnlyAndWriteOnly, kSchemaErrorRefCyclical, kSchemaErrorRefInvalid, kSchemaErrorRefNoRemoteProvider, kSchemaErrorRefNoRemoteSchema, kSchemaErrorRefPlainName (+7 more)
 
 ### Community 354 - "body"
 Cohesion: 0.15
 Nodes (12): description, label, placeholder, value, body, attributes, id, type (+4 more)
 
-### Community 355 - "lv_demo_music_main.c"
-Cohesion: 0.13
-Nodes (16): album_fade_anim_cb(), album_gesture_event_cb(), del_counter_timer_cb(), _image_set_scale_anim_cb(), lv_demo_music_album_next(), lv_demo_music_pause(), lv_demo_music_play(), next_click_event_cb() (+8 more)
+### Community 355 - "BitStreamReader"
+Cohesion: 0.20
+Nodes (7): BitStreamReader, currBytePos, nextBitPos, numBitsRead, sizeInBits, sizeInBytes, stream
 
 ### Community 356 - "LZ4_count"
 Cohesion: 0.24
 Nodes (9): LZ4_count(), LZ4_hash5(), LZ4_isLittleEndian(), LZ4_NbCommonBytes(), LZ4_read16(), LZ4_read_ARCH(), LZ4_readLE16(), LZ4_write16() (+1 more)
 
-### Community 357 - "lv_draw_sw_blend_to_argb8888.c"
-Cohesion: 0.39
-Nodes (14): al88_image_blend(), argb8888_image_blend(), blend_non_normal_pixel(), drawbuf_next_row(), get_bit(), i1_image_blend(), l8_image_blend(), lv_color_32_32_mix() (+6 more)
+### Community 357 - "lv_color32_t"
+Cohesion: 0.13
+Nodes (30): lv_draw_image_sup_t, alpha_color, palette, palette_size, al88_image_blend(), argb8888_image_blend(), blend_non_normal_pixel(), drawbuf_next_row() (+22 more)
 
-### Community 358 - "lv_image_decoder_t"
-Cohesion: 0.11
-Nodes (33): lv_image_decoder_close_f_t, lv_image_decoder_create(), lv_image_decoder_delete(), lv_image_decoder_get_area_cb_t, lv_image_decoder_get_next(), lv_image_decoder_info_f_t, lv_image_decoder_open_f_t, lv_image_decoder_set_close_cb() (+25 more)
+### Community 358 - "lv_image_decoder_create"
+Cohesion: 0.44
+Nodes (13): lv_image_decoder_create(), lv_image_decoder_set_close_cb(), lv_image_decoder_set_get_area_cb(), lv_image_decoder_set_info_cb(), lv_image_decoder_set_open_cb(), lv_vg_lite_decoder_init(), lv_bin_decoder_init(), lv_bmp_init() (+5 more)
 
 ### Community 359 - "vg_lite_error"
 Cohesion: 0.15
 Nodes (13): vg_lite_error, VG_LITE_ALREADY_EXISTS, VG_LITE_FLEXA_HANDSHAKE_FAIL, VG_LITE_FLEXA_TIME_OUT, VG_LITE_GENERIC_IO, VG_LITE_INVALID_ARGUMENT, VG_LITE_NO_CONTEXT, VG_LITE_NOT_ALIGNED (+5 more)
 
-### Community 360 - "lv_indev_state_t"
-Cohesion: 0.17
-Nodes (12): lv_windows_encoder_context_t, enc_diff, indev, state, lv_windows_keypad_queue_item_t, key, state, lv_windows_pointer_context_t (+4 more)
+### Community 360 - "lv_tjpgd.c"
+Cohesion: 0.33
+Nodes (6): decoder_close(), decoder_get_area(), decoder_info(), decoder_open(), is_jpg(), lv_fs_make_path_from_buffer()
 
 ### Community 361 - "LodePNGColorStats"
 Cohesion: 0.14
@@ -2021,37 +2018,33 @@ Nodes (12): Advisories and CVEs, Applied layer (files 12 to 16), Authorisation a
 Cohesion: 0.05
 Nodes (16): bars(), Console, dots(), Panel, rowtop(), Signal, wrap(), BitmapFont (+8 more)
 
-### Community 368 - "lv_textarea_t"
-Cohesion: 0.15
-Nodes (12): lv_textarea_t, accepted_chars, cursor, label, max_length, obj, one_line, placeholder_txt (+4 more)
+### Community 368 - "unity_support.c"
+Cohesion: 0.31
+Nodes (7): buf_to_xrgb8888(), create_folders_if_needed(), lv_test_assert_image_eq(), png_release(), read_png_file(), screenshot_compare(), write_png_file()
 
 ### Community 369 - "style_api_gen.py"
 Cohesion: 0.24
 Nodes (8): guard_close(), guard_proc(), local_style_set_c(), obj_style_get(), style_const_set(), style_get_cast(), style_set_c(), style_set_cast()
 
-### Community 370 - "lv_scale_section_t"
-Cohesion: 0.14
-Nodes (14): lv_scale_section_t, first_tick_idx_in_section, first_tick_idx_is_major, first_tick_in_section, first_tick_in_section_width, indicator_style, items_style, last_tick_idx_in_section (+6 more)
+### Community 370 - "lv_obj_id_builtin.c"
+Cohesion: 0.29
+Nodes (7): lv_obj_assign_id(), lv_obj_free_id(), lv_obj_id_compare(), lv_obj_set_id(), lv_obj_stringify_id(), lv_objid_builtin_destroy(), lv_obj_get_child_by_id()
 
-### Community 371 - "lv_draw_sw_blend_image_dsc_t"
-Cohesion: 0.14
-Nodes (14): lv_draw_sw_blend_image_dsc_t, blend_mode, dest_buf, dest_h, dest_stride, dest_w, mask_buf, mask_stride (+6 more)
-
-### Community 372 - "lv_obj_invalidate"
-Cohesion: 0.07
-Nodes (54): msgbox_event_cb(), ta_event_cb(), cont_sub_event_cb(), ta_event_cb(), ta_event_cb(), lv_group_focus_obj(), lv_group_set_editing(), lv_event_get_key() (+46 more)
+### Community 372 - "lv_obj_send_event"
+Cohesion: 0.06
+Nodes (79): ctrl_pad_obj_update(), event_handler(), lv_group_get_editing(), lv_group_set_editing(), event_send_core(), lv_obj_event_base(), lv_obj_send_event(), lv_obj_get_height() (+71 more)
 
 ### Community 373 - "UTF16"
 Cohesion: 0.20
 Nodes (3): UTF16, sizeof, UTF16LE
 
-### Community 374 - "lv_timer_get_user_data"
-Cohesion: 0.18
-Nodes (6): timer_cb(), display_refr_timer_cb(), lv_windows_check_display_existence_timer_callback(), lv_windows_display_timer_callback(), x11_inp_event_handler(), lv_timer_get_user_data()
+### Community 374 - "lv_timer_t"
+Cohesion: 0.22
+Nodes (9): lv_timer_cb_t, lv_timer_t, auto_delete, last_run, paused, period, repeat_count, timer_cb (+1 more)
 
 ### Community 375 - "lv_api_map_v8.h"
-Cohesion: 0.17
-Nodes (10): lv_anim_ready_cb_t, lv_btnmatrix_ctrl_t, lv_coord_t, lv_disp_render_t, lv_disp_rotation_t, lv_disp_t, lv_img_dsc_t, lv_res_t (+2 more)
+Cohesion: 0.14
+Nodes (11): lv_anim_ready_cb_t, lv_btnmatrix_ctrl_t, lv_coord_t, lv_disp_render_t, lv_disp_rotation_t, lv_disp_t, lv_img_dsc_t, lv_obj_move_background() (+3 more)
 
 ### Community 376 - "LookaheadParsingState"
 Cohesion: 0.17
@@ -2089,13 +2082,13 @@ Nodes (10): lv_draw_glyph_dsc_t, bg_coords, color, _draw_buf, format, g, glyph_d
 Cohesion: 0.18
 Nodes (10): lv_spinbox_t, dec_point_pos, digit_count, digit_step_dir, range_max, range_min, rollover, step (+2 more)
 
-### Community 386 - "hb_hal_sensor.c"
-Cohesion: 0.31
-Nodes (8): build_list(), crc8(), driver_for(), hb_hal_sensor_chip(), hb_hal_sensor_count(), hb_hal_sensor_has_driver(), hb_hal_sensor_read(), sht3x_read()
+### Community 386 - "FreeRTOS.h"
+Cohesion: 0.08
+Nodes (19): lv_mutex_t, lv_thread_sync_t, lv_thread_t, build_list(), crc8(), driver_for(), hb_hal_sensor_chip(), hb_hal_sensor_count() (+11 more)
 
-### Community 387 - "lv_port_display_init"
-Cohesion: 0.24
-Nodes (5): lcd_color_transfer_ready_cb(), lcd_io_init(), lcd_send_cmd(), lcd_send_color(), lv_port_display_init()
+### Community 387 - "lv_port_lcd_stm32_template.c"
+Cohesion: 0.25
+Nodes (4): lcd_color_transfer_ready_cb(), lcd_io_init(), lcd_send_cmd(), lcd_send_color()
 
 ### Community 388 - "lv_draw_sw_blend_fill_dsc_t"
 Cohesion: 0.20
@@ -2105,29 +2098,29 @@ Nodes (10): lv_draw_sw_blend_fill_dsc_t, color, dest_buf, dest_h, dest_stride, d
 Cohesion: 0.18
 Nodes (10): lv_file_explorer_t, browser_area, cont, current_path, file_table, head_area, obj, path_label (+2 more)
 
-### Community 390 - "lv_glfw_window_t"
-Cohesion: 0.20
-Nodes (9): lv_glfw_window_t, closing, hor_res, mouse_last_point, mouse_last_state, textures, use_indev, ver_res (+1 more)
+### Community 390 - "lv_glfw_texture_t"
+Cohesion: 0.11
+Nodes (17): lv_glfw_texture_t, area, indev, indev_last_point, indev_last_state, opa, texture_id, window (+9 more)
 
 ### Community 391 - "6. Key provisioning: the full lifecycle for one key per device"
 Cohesion: 0.18
 Nodes (10): 6.1 Key inventory, 6.2 Provisioning sequence, 6.3 What the provisioning database holds, 6.4 Failure modes and the runbook for each, 6.5 What an attacker with the device in hand can do, 6.6 Device identity state machine, 6.7 Revocation design, 6.8 What we deliberately do not do (+2 more)
 
-### Community 392 - "vg_lite_path_point"
-Cohesion: 0.20
-Nodes (10): vg_lite_path_point, curve_type, flatten_flag, length, next, prev, tangentX, tangentY (+2 more)
+### Community 392 - "lv_slider_t"
+Cohesion: 0.22
+Nodes (8): lv_slider_t, bar, dragging, left_knob_area, left_knob_focus, pressed_point, right_knob_area, value_to_set
 
 ### Community 393 - "lv_obj_class_t"
 Cohesion: 0.20
 Nodes (10): lv_obj_class_t, base_class, editable, group_def, height_def, instance_size, name, theme_inheritable (+2 more)
 
-### Community 394 - "lv_table_get_cell_value"
-Cohesion: 0.53
-Nodes (4): exch_table_item(), sort_by_file_kind(), lv_table_get_cell_value(), test_table_cell_value_should_return_empty_string_when_cell_is_empty()
+### Community 394 - "stdlib"
+Cohesion: 0.24
+Nodes (7): btn_event_handler(), dd_event_handler(), file_explorer_event_handler(), exch_table_item(), sort_by_file_kind(), lv_table_get_cell_value(), test_table_cell_value_should_return_empty_string_when_cell_is_empty()
 
 ### Community 395 - "lv_event_get_param"
-Cohesion: 0.07
-Nodes (46): event_is_bubbled(), event_send_core(), lv_cover_res_t, lv_event_get_cover_area(), lv_event_get_current_target_obj(), lv_event_get_hit_test_info(), lv_event_get_indev(), lv_event_get_old_size() (+38 more)
+Cohesion: 0.08
+Nodes (29): table_draw_task_event_cb(), draw_event_cb(), add_faded_area(), draw_event_cb(), hook_division_lines(), draw_event_cb(), draw_event_cb(), lv_event_get_cover_area() (+21 more)
 
 ### Community 396 - "tvgSwRasterAvx.h"
 Cohesion: 0.31
@@ -2137,13 +2130,13 @@ Nodes (5): ALPHA_BLEND(), avxRasterGrayscale8(), avxRasterPixel32(), avxRasterTr
 Cohesion: 0.28
 Nodes (4): Decode(), Encode(), GetRange(), Validate()
 
-### Community 399 - "lv_theme_default_init"
-Cohesion: 0.29
-Nodes (5): lv_theme_default_deinit(), lv_theme_default_get(), lv_theme_default_init(), lv_theme_default_is_inited(), theme_apply()
+### Community 399 - "lv_tileview_private.h"
+Cohesion: 0.25
+Nodes (6): lv_tileview_t, obj, tile_act, lv_tileview_tile_t, dir, obj
 
-### Community 400 - "lv_global.h"
+### Community 400 - "lvgl_private.h"
 Cohesion: 0.03
-Nodes (41): lv_freetype_context_t, lv_nuttx_ctx_t, lv_profiler_builtin_ctx_t, _snippet_stack, lv_draw_task_get_arc_dsc(), lv_draw_task_get_image_dsc(), lv_draw_label_hint_t, coord_y (+33 more)
+Nodes (48): lv_freetype_context_t, lv_nuttx_ctx_t, lv_profiler_builtin_ctx_t, _snippet_stack, lv_cover_res_t, lv_cover_check_info_t, area, res (+40 more)
 
 ### Community 401 - "properties.py"
 Cohesion: 0.33
@@ -2153,9 +2146,9 @@ Nodes (8): find_headers(), main(), Property, read_widget_properties(), match_pro
 Cohesion: 0.20
 Nodes (9): lv_buttonmatrix_t, btn_cnt, btn_id_sel, button_areas, ctrl_bits, map_p, obj, one_check (+1 more)
 
-### Community 403 - "lv_text_ap_proc"
-Cohesion: 0.24
-Nodes (9): lv_ap_get_char_index(), lv_text_ap_calc_bytes_count(), lv_text_ap_proc(), lv_text_is_arabic_vowel(), lv_text_lam_alef(), lv_text_set_text_vfmt(), get_text_length(), copy_cell_txt() (+1 more)
+### Community 403 - "sample_fragment_create_obj"
+Cohesion: 0.33
+Nodes (3): sample_container_delete(), sample_fragment_create_obj(), sample_fragment_ctor()
 
 ### Community 404 - "Tests for LVGL"
 Cohesion: 0.20
@@ -2173,17 +2166,17 @@ Nodes (9): 11.1 The vocabulary the rest of the file uses, 11.2 Deception of mach
 Cohesion: 0.20
 Nodes (9): 13.1 What one radio can observe, as arithmetic, 13.2 The rule set, with parameters and false positives, 13.3 The parser contract, 13.4 The evidence package at the level a third party can rely on, 13.5 What the defensive pillar must refuse to claim, 13 - The defensive pillar at implementation depth, The BLE budget, The Wi-Fi budget (+1 more)
 
-### Community 409 - "vg_lite_mask_operation"
+### Community 409 - "The GUI/UX reference, turned into checks"
 Cohesion: 0.29
-Nodes (7): vg_lite_mask_operation, VG_LITE_CLEAR_MASK, VG_LITE_FILL_MASK, VG_LITE_INTERSECT_MASK, VG_LITE_SET_MASK, VG_LITE_SUBTRACT_MASK, VG_LITE_UNION_MASK
+Nodes (6): Order of work, Pattern 6: the check cannot pass, because the thing it checks does not exist, The GUI/UX reference, turned into checks, The seven not to copy, as rules the harness can enforce, The ten to copy, and the check for each, What already exists
 
-### Community 410 - "Board profiles: a board is a manifest entry and one interface file"
-Cohesion: 0.20
-Nodes (9): Board profiles: a board is a manifest entry and one interface file, The five capability families, The manifest, The porting contract, The T-Deck keyboard, as the vendor drives it, Tiers, in order, Verification tiers, and the question this raises, What this does not do (+1 more)
+### Community 410 - "Toolkit decision"
+Cohesion: 0.29
+Nodes (6): Cost of the decision, Size classes, and what the kit has to expose, The three candidates, judged on the five things that matter, The widget kit this implies, Toolkit decision, Why LovyanGFX under LVGL rather than LVGL's own drivers
 
-### Community 411 - "pika_lv_timer_t.c"
-Cohesion: 0.28
-Nodes (4): pika_lvgl_lv_timer_t__delete(), pika_lvgl_lv_timer_t_set_cb(), pika_lvgl_lv_timer_t_set_period(), __pika_timer_cb()
+### Community 411 - "Demos"
+Cohesion: 0.33
+Nodes (6): Benchmark, Demos, Keypad and encoder, Music player, Stress, Widgets
 
 ### Community 412 - "CursorStreamWrapper"
 Cohesion: 0.20
@@ -2205,45 +2198,45 @@ Nodes (3): SetInt(), TypeHelper<ValueType, int>, TypeHelper<ValueType, long>
 Cohesion: 0.22
 Nodes (3): SetUint(), TypeHelper<ValueType, unsigned>, TypeHelper<ValueType, unsigned long>
 
-### Community 418 - "lv_event_private.h"
-Cohesion: 0.13
-Nodes (14): lv_event_dsc_t, cb, filter, user_data, lv_event_t, code, current_target, deleted (+6 more)
+### Community 418 - "lv_event_t"
+Cohesion: 0.20
+Nodes (10): lv_event_t, code, current_target, deleted, original_target, param, prev, stop_bubbling (+2 more)
 
 ### Community 419 - "Property"
-Cohesion: 0.12
-Nodes (11): Property, dependencies, dependenciesSchema, dependenciesValidatorIndex, name, required, schema, SchemaArray (+3 more)
+Cohesion: 0.22
+Nodes (7): Property, dependencies, dependenciesSchema, dependenciesValidatorIndex, name, required, schema
 
 ### Community 420 - "SchemaValueType"
 Cohesion: 0.22
 Nodes (9): SchemaValueType, kArraySchemaType, kBooleanSchemaType, kIntegerSchemaType, kNullSchemaType, kNumberSchemaType, kObjectSchemaType, kStringSchemaType (+1 more)
 
-### Community 421 - "lv_glfw_texture_t"
-Cohesion: 0.22
-Nodes (8): lv_glfw_texture_t, area, indev, indev_last_point, indev_last_state, opa, texture_id, window
-
 ### Community 422 - "Qareen mark - three directions"
 Cohesion: 0.20
 Nodes (8): qareen_mark_for_px(), 1. MONOLITH, 2. Q SIGIL, 3. BEZEL, Dropping it into the build, Files, Qareen mark - three directions, Regenerating
 
-### Community 423 - "lv_theme_simple.c"
-Cohesion: 0.33
-Nodes (5): lv_theme_simple_deinit(), lv_theme_simple_get(), lv_theme_simple_init(), lv_theme_simple_is_inited(), theme_apply()
+### Community 423 - "my_button_style_observer_cb"
+Cohesion: 0.09
+Nodes (15): my_button_style_observer_cb(), my_panel_style_observer_cb(), new_theme_apply_cb(), lv_obj_report_style_change(), lv_theme_mono_deinit(), lv_theme_mono_init(), lv_theme_mono_is_inited(), style_init_reset() (+7 more)
 
 ### Community 424 - "Phases and what is real"
 Cohesion: 0.25
 Nodes (8): Board matrix, Large panels, Not an ESP-IDF target, Per-app behaviour, Phase 1: core, HAL, UI shell, app set, Phase items from the feature matrix, Phases and what is real, What still needs a real board
 
 ### Community 425 - "Four phases: what each one closes, and what proves it landed"
-Cohesion: 0.12
-Nodes (14): Four phases: what each one closes, and what proves it landed, How a fix is chosen, Phase 1: finish the screen pass, Phase 2: the audit, and the GUI reference, Phase 3: security and the provisioning boundary, Phase 4: the card, and the Terminal's keyboard, The rule, phase by phase, What a phase report says (+6 more)
+Cohesion: 0.22
+Nodes (8): Four phases: what each one closes, and what proves it landed, How a fix is chosen, Phase 1: finish the screen pass, Phase 2: the audit, and the GUI reference, Phase 3: security and the provisioning boundary, Phase 4: the card, and the Terminal's keyboard, The rule, phase by phase, What a phase report says
 
 ### Community 426 - "Provenance scan: our UI and app sources against the field firmwares"
 Cohesion: 0.22
 Nodes (8): Commits compared, Method, in full, One row was wrong and was corrected, not excused, Open item found while scanning (fixed in the commit after this one), Provenance scan: our UI and app sources against the field firmwares, Result, What the highest rows actually contain, What was NOT compared
 
-### Community 429 - "Demos"
-Cohesion: 0.15
-Nodes (12): lv_demos_create(), lv_demos_show_help(), Add the examples to your projects, Benchmark, Configure Demos Entry, Contributing, Demos, Demos for LVGL (+4 more)
+### Community 427 - "lv_point_t"
+Cohesion: 0.07
+Nodes (68): anim_get_x_cb(), drag_event_handler(), calc_content_height(), calc_content_width(), layout_update_core(), lv_clamp_height(), lv_clamp_width(), lv_obj_area_is_visible() (+60 more)
+
+### Community 429 - "Demos for LVGL"
+Cohesion: 0.29
+Nodes (6): lv_demos_create(), lv_demos_show_help(), Add the examples to your projects, Configure Demos Entry, Contributing, Demos for LVGL
 
 ### Community 430 - "Text"
 Cohesion: 0.25
@@ -2251,11 +2244,11 @@ Nodes (8): Text, text_align, text_color, text_decor, text_font, text_letter_spac
 
 ### Community 431 - "lv_observer_t"
 Cohesion: 0.17
-Nodes (11): lv_observer_cb_t, lv_subject_type_t, lv_subject_value_t, lv_observer_t, auto_free_user_data, cb, for_obj, notified (+3 more)
+Nodes (10): lv_subject_type_t, lv_subject_value_t, lv_observer_t, auto_free_user_data, cb, for_obj, notified, subject (+2 more)
 
 ### Community 432 - "lv_rlottie_t"
-Cohesion: 0.09
-Nodes (18): lv_rlottie_constructor(), lv_rlottie_ctrl_t, lv_rlottie_destructor(), lv_rlottie_set_current_frame(), lv_rlottie_set_play_mode(), lv_rlottie_t, allocated_buf, allocated_buffer_size (+10 more)
+Cohesion: 0.11
+Nodes (15): lv_rlottie_ctrl_t, Lottie_Animation_S, lv_rlottie_t, allocated_buf, allocated_buffer_size, animation, current_frame, dest_frame (+7 more)
 
 ### Community 433 - "lv_calendar_t"
 Cohesion: 0.22
@@ -2265,9 +2258,9 @@ Nodes (8): lv_calendar_t, btnm, highlighted_dates, highlighted_dates_num, map, o
 Cohesion: 0.25
 Nodes (8): MatrixState, Matrix, Rotate, Scale, SkewX, SkewY, Translate, Unknown
 
-### Community 437 - "lv_imagebutton_t"
-Cohesion: 0.22
-Nodes (8): lv_imagebutton_src_info_t, header, img_src, lv_imagebutton_t, obj, src_left, src_mid, src_right
+### Community 437 - "lv_imagebutton.c"
+Cohesion: 0.15
+Nodes (19): get_state(), lv_imagebutton_constructor(), lv_imagebutton_event(), lv_imagebutton_get_src_left(), lv_imagebutton_get_src_middle(), lv_imagebutton_get_src_right(), lv_imagebutton_set_src(), lv_imagebutton_set_state() (+11 more)
 
 ### Community 438 - "tvgRawLoader.cpp"
 Cohesion: 0.24
@@ -2282,7 +2275,7 @@ Cohesion: 0.44
 Nodes (9): Adam7_deinterlace(), Adam7_getpassvalues(), Adam7_interlace(), addPaddingBits(), postProcessScanlines(), preProcessScanlines(), readBitFromReversedStream(), removePaddingBits() (+1 more)
 
 ### Community 441 - "tvgSwRasterNeon.h"
-Cohesion: 0.36
+Cohesion: 0.31
 Nodes (5): ALPHA_BLEND(), neonRasterGrayscale8(), neonRasterPixel32(), neonRasterTranslucentRect(), neonRasterTranslucentRle()
 
 ### Community 442 - "Flashing from a clean machine"
@@ -2317,17 +2310,17 @@ Nodes (7): Shadow, shadow_color, shadow_offset_x, shadow_offset_y, shadow_opa, s
 Cohesion: 0.29
 Nodes (6): interval, updates, directory, package-ecosystem, schedule, version
 
-### Community 450 - "lvgl_private.h"
+### Community 450 - "lv_conf_internal.h"
 Cohesion: 0.02
-Nodes (37): Lottie_Animation_S, lv_tlsf_state_t, lv_button_t, obj, lv_buttonmatrix_button_draw_cb_t, lv_calendar_chinese_t, lv_canvas_t, draw_buf (+29 more)
+Nodes (38): lv_draw_pxp_init(), lv_draw_pxp_unit_t, lv_pxp_init(), pxp_cfg_t, pxp_get_default_cfg(), PXP_IRQHandler(), _pxp_zephyr_irq_handler(), lv_font_subpx_t (+30 more)
 
 ### Community 451 - "Step 1-2: reference firmware study"
 Cohesion: 0.29
 Nodes (6): Bruce: shape and architecture, ESP32 Marauder: shape and architecture, Feature comparison, and where we land, Licences first, Step 1-2: reference firmware study, What this means for our plan
 
-### Community 452 - "lv_checkbox_set_text_static"
-Cohesion: 0.29
-Nodes (6): pika_lvgl_checkbox_get_text(), pika_lvgl_checkbox_set_text_static(), lv_checkbox_constructor(), lv_checkbox_destructor(), lv_checkbox_get_text(), lv_checkbox_set_text_static()
+### Community 452 - "lv_canvas_t"
+Cohesion: 0.33
+Nodes (4): lv_canvas_t, draw_buf, img, static_buf
 
 ### Community 453 - "Qareen fuzz / test-adequacy kit (host, no root)"
 Cohesion: 0.29
@@ -2357,9 +2350,9 @@ Nodes (6): 1. Software recovery, when the app still runs, 2. Erase and reflash, 
 Cohesion: 0.29
 Nodes (6): Burn procedure: do not run until the first production board exists, Deploy key, Licence position of the reference firmware, Reference set, Repository, licences, keys and recovery, Where the pin maps came from
 
-### Community 460 - "lv_layer_t"
-Cohesion: 0.15
-Nodes (11): lv_layer_t, all_tasks_added, buf_area, _clip_area, color_format, draw_buf, draw_task_head, next (+3 more)
+### Community 460 - "lv_color_format_t"
+Cohesion: 0.05
+Nodes (64): width_to_stride(), lv_draw_image_dsc_t, antialias, base, bitmap_mask_src, blend_mode, clip_radius, header (+56 more)
 
 ### Community 461 - "tvg_engine_init"
 Cohesion: 0.22
@@ -2381,37 +2374,37 @@ Nodes (5): A. For Windows users, B. For Linux Users, How to Create CMSIS-Pack, S
 Cohesion: 0.33
 Nodes (5): blank_issues_enabled, contact_links, about, name, url
 
-### Community 466 - "lv_area_get_height"
-Cohesion: 0.03
-Nodes (124): lv_display_get_rotation(), lv_display_rotate_area(), lv_display_rotation_t, buf_align(), buf_malloc(), _calculate_draw_buf_size(), draw_buf_free(), draw_buf_get_full_area() (+116 more)
+### Community 466 - "lv_draw_buf.c"
+Cohesion: 0.08
+Nodes (55): delete_event_cb(), buf_align(), buf_free(), buf_malloc(), _calculate_draw_buf_size(), draw_buf_free(), draw_buf_malloc(), lv_draw_buf_adjust_stride() (+47 more)
 
 ### Community 467 - "stbtt_GetGlyphShape"
 Cohesion: 0.46
 Nodes (7): stbtt__close_shape(), stbtt_FreeShape(), stbtt_GetCodepointShape(), stbtt_GetGlyphShape(), stbtt__GetGlyphShapeT2(), stbtt__GetGlyphShapeTT(), stbtt_setvertex()
 
-### Community 468 - "lv_barcode_t"
-Cohesion: 0.25
-Nodes (7): lv_barcode_t, canvas, dark_color, direction, light_color, scale, tiled
+### Community 468 - "app_files.c"
+Cohesion: 0.47
+Nodes (3): list_dir(), refresh(), refresh_cb()
 
 ### Community 469 - "lv_imgfont_create"
 Cohesion: 0.32
 Nodes (5): imgfont_get_glyph_bitmap(), imgfont_get_glyph_dsc(), lv_imgfont_create(), lv_imgfont_destroy(), lv_imgfont_get_path_cb_t
 
-### Community 470 - "lv_conf_internal.h"
-Cohesion: 0.04
-Nodes (31): lv_draw_buf_align_cb, lv_draw_buf_cache_operation_cb, lv_draw_buf_free_cb, lv_draw_buf_handlers_init(), lv_draw_buf_malloc_cb, lv_draw_buf_width_to_stride_cb, lv_draw_buf_handlers_t, align_pointer_cb (+23 more)
+### Community 470 - "lv_style.h"
+Cohesion: 0.06
+Nodes (30): lv_draw_task_state_t, lv_grad_color_t, lv_draw_sw_mask_type_t, lv_draw_sw_mask_xcb_t, lv_draw_sw_mask_common_dsc_t, cb, type, lv_draw_sw_mask_fade_param_t (+22 more)
 
-### Community 471 - "Pixel-level survey of the firmware class"
-Cohesion: 0.12
-Nodes (13): lvgl_thread_entry(), lv_user_gui_init(), disp_init(), lv_port_disp_init(), lv_log_print_g_cb_t, lv_log_register_print_cb(), Bruce: a grid of coloured cells, ESP32 Marauder: a text grid, measured in characters (+5 more)
+### Community 471 - "firmware/hb_theme.h"
+Cohesion: 0.33
+Nodes (5): hb_boot_step_t, hb_face_t, hb_faces_t, hb_geo_t, hb_pal_signal_t
 
 ### Community 472 - "Qareen research dossier"
 Cohesion: 0.33
 Nodes (5): How to use this, Method, Qareen research dossier, What is in here, What we could not verify
 
-### Community 473 - "lv_gif_t"
-Cohesion: 0.25
-Nodes (6): lv_gif_t, gif, img, imgdsc, last_call, timer
+### Community 473 - "lv_obj_style_t"
+Cohesion: 0.40
+Nodes (5): lv_obj_style_t, is_local, is_trans, selector, style
 
 ### Community 474 - "manifest.json"
 Cohesion: 0.33
@@ -2425,9 +2418,9 @@ Nodes (5): Status, The provisioning station, What it is not, What it will hold, 
 Cohesion: 0.40
 Nodes (5): Margin, margin_bottom, margin_left, margin_right, margin_top
 
-### Community 479 - "lv_draw_buf_t"
-Cohesion: 0.29
-Nodes (6): lv_draw_buf_t, data, data_size, handlers, header, unaligned_data
+### Community 479 - "lv_draw_buf.h"
+Cohesion: 0.09
+Nodes (23): lv_draw_buf_align_cb, lv_draw_buf_cache_operation_cb, lv_draw_buf_free_cb, lv_draw_buf_handlers_init(), lv_draw_buf_malloc_cb, lv_draw_buf_t, data, data_size (+15 more)
 
 ### Community 480 - "lv_animimg_t"
 Cohesion: 0.29
@@ -2489,53 +2482,37 @@ Nodes (3): Board manifests, Keyboard fields, The keyboard pin maps are missing
 Cohesion: 0.50
 Nodes (3): File 15 walked against this tree, Platform, Radio and wireless
 
-### Community 506 - "vg_lite_linear_gradient"
-Cohesion: 0.33
-Nodes (6): vg_lite_linear_gradient, colors, count, image, matrix, stops
+### Community 506 - "lv_draw_unit_t"
+Cohesion: 0.40
+Nodes (4): lv_draw_unit_t, clip_area, next, target_layer
 
 ### Community 508 - "vg_lite_paint_type"
 Cohesion: 0.33
 Nodes (6): vg_lite_paint_type, VG_LITE_PAINT_COLOR, VG_LITE_PAINT_LINEAR_GRADIENT, VG_LITE_PAINT_PATTERN, VG_LITE_PAINT_RADIAL_GRADIENT, VG_LITE_PAINT_ZERO
 
-### Community 510 - "vg_lite_radial_gradient_parameter"
-Cohesion: 0.33
-Nodes (6): vg_lite_radial_gradient_parameter, cx, cy, fx, fy, r
+### Community 510 - "lv_image_header_cache.c"
+Cohesion: 0.60
+Nodes (3): image_cache_common_compare(), image_header_cache_compare_cb(), image_header_cache_free_cb()
 
-### Community 544 - "Host stubs: what is an input, what is a sink, and what swallows the logic"
-Cohesion: 0.33
-Nodes (5): host/render/stubs.c - the render harness, Host stubs: what is an input, what is a sink, and what swallows the logic, host/tests/stub_hal.c - the test suites, host/tests/stub_log.c, The rule this leaves
-
-### Community 545 - "lv_windows_keypad_context_t"
+### Community 512 - "vg_lite_pixel_channel_enable"
 Cohesion: 0.40
-Nodes (5): lv_windows_keypad_context_t, indev, queue, utf16_high_surrogate, utf16_low_surrogate
+Nodes (5): vg_lite_pixel_channel_enable, enable_a, enable_b, enable_g, enable_r
 
-### Community 575 - "lv_qrcode_t"
+### Community 544 - "lv_checkbox_t"
 Cohesion: 0.40
-Nodes (4): lv_qrcode_t, canvas, dark_color, light_color
+Nodes (4): lv_checkbox_t, obj, static_txt, txt
+
+### Community 545 - "hb_hal_nfc.c"
+Cohesion: 0.60
+Nodes (3): hb_hal_nfc_poll(), hb_hal_nfc_present(), module_present()
+
+### Community 575 - "lv_draw_label_hint_t"
+Cohesion: 0.50
+Nodes (4): lv_draw_label_hint_t, coord_y, line_start, y
 
 ### Community 577 - "vg_lite_compress_mode"
 Cohesion: 0.40
 Nodes (5): vg_lite_compress_mode, VG_LITE_DEC_DISABLE, VG_LITE_DEC_HSAMPLE, VG_LITE_DEC_HV_SAMPLE, VG_LITE_DEC_NON_SAMPLE
-
-### Community 578 - "vg_lite_filter"
-Cohesion: 0.40
-Nodes (5): vg_lite_filter, VG_LITE_FILTER_BI_LINEAR, VG_LITE_FILTER_GAUSSIAN, VG_LITE_FILTER_LINEAR, VG_LITE_FILTER_POINT
-
-### Community 579 - "vg_lite_format"
-Cohesion: 0.40
-Nodes (5): vg_lite_format, VG_LITE_FP32, VG_LITE_S16, VG_LITE_S32, VG_LITE_S8
-
-### Community 580 - "vg_lite_info"
-Cohesion: 0.40
-Nodes (5): vg_lite_info, api_version, header_version, release_version, reserved
-
-### Community 583 - "vg_lite_linear_gradient_parameter"
-Cohesion: 0.40
-Nodes (5): vg_lite_linear_gradient_parameter, X0, X1, Y0, Y1
-
-### Community 584 - "vg_lite_matrix"
-Cohesion: 0.40
-Nodes (5): vg_lite_matrix, angle, m, scaleX, scaleY
 
 ### Community 586 - "vg_lite_path_type"
 Cohesion: 0.40
@@ -2561,33 +2538,29 @@ Nodes (4): lv_tabview_t, obj, tab_cur, tab_pos
 Cohesion: 0.50
 Nodes (3): lv_sysmon_backend_data_t, subject, timer
 
-### Community 596 - "lv_calendar_chinese_t"
-Cohesion: 0.67
-Nodes (3): lv_calendar_chinese_t, leep_month, today
-
 ### Community 617 - "lv_bar.c"
 Cohesion: 0.11
-Nodes (25): pika_lvgl_bar_get_min_value(), pika_lvgl_bar_get_mode(), pika_lvgl_bar_get_start_value(), pika_lvgl_bar_get_value(), pika_lvgl_bar_set_mode(), pika_lvgl_bar_set_start_value(), lv_bar_anim(), lv_bar_anim_completed() (+17 more)
+Nodes (35): set_temp(), lv_example_bar_4(), set_value(), lv_bar_anim_completed(), lv_bar_constructor(), lv_bar_create(), lv_bar_destructor(), lv_bar_get_max_value() (+27 more)
 
 ## Knowledge Gaps
 - **2754 isolated node(s):** `LCT_GREY`, `LCT_GREY_ALPHA`, `LCT_MAX_OCTET_VALUE`, `LCT_PALETTE`, `LCT_RGB` (+2749 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 6394 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **121 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 6399 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **116 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `String` connect `String` to `lv_screen_active`, `hb_hal_sensor.c`, `Picture::Impl`, `lv_table_get_cell_value`, `thorvg.h`, `vg_lite_tvg.cpp`, `lv_obj_set_flex_flow`, `lv_wayland.c`, `hb_scope.c`, `SwStroke`, `hb_hal_ble.c`, `main`, `lz4.c`, `BitStreamWriter`, `lv_event_get_code`, `GenericValue`, `code128.c`, `hb_board_profile.h`, `lodepng.h`, `stdlib`, `lv_rlottie_t`, `lv_vg_lite_utils.c`, `tvgRawLoader.cpp`, `tvgCapi.cpp`, `gifdec.c`, `lv_label_get_text`, `string`, `app_wifi.c`, `Data`, `lv_obj_clean`, `lv_libinput.c`, `lv_dropdown.c`, `stdio`, `reader.h`, `lv_wayland_smm.c`, `tvgLines.cpp`, `lv_file_explorer.c`, `hb_evidence.c`, `test_txt.c`, `tvgLoader.cpp`, `lv_fs_read`, `lv_area_t`, `document.h`, `lv_obj_get_style_text_font`, `hb_config.c`, `qrcodegen.c`, `tvgXmlParser.cpp`, `stb_truetype_htcw.h`, `JDEC`, `lv_linux_drm.c`, `memset`, `lv_draw_buf_destroy`, `lv_profiler_builtin.c`, `lv_indev_data_t`, `GenericDocument`, `lv_barcode_update`, `tvgSvgSceneBuilder.cpp`?**
-  _High betweenness centrality (0.083) - this node is a cross-community bridge._
+- **Why does `String` connect `String` to `FreeRTOS.h`, `stdlib`, `stdio`, `Result`, `_vglite_draw_rect`, `vg_lite_tvg.cpp`, `lv_obj_create`, `lv_vg_lite_utils.c`, `lv_wayland.c`, `hb_scope.c`, `SwStroke`, `hb_hal_ble.c`, `hb_hal_nfc.c`, `main`, `lz4.c`, `BitStreamWriter`, `tvgMath.h`, `GenericValue`, `code128.c`, `hb_board_profile.h`, `lodepng.h`, `qareen_start`, `tvgRawLoader.cpp`, `tvgCapi.cpp`, `gifdec.c`, `lv_label_get_text`, `lv_obj_add_flag`, `app_wifi.c`, `lv_timer.c`, `Data`, `lvgl`, `lv_libinput.c`, `LottieInterpolator`, `lv_obj_set_pos`, `hb_app.c`, `writer.h`, `lv_file_explorer.c`, `app_files.c`, `test_txt.c`, `tvgLoader.cpp`, `lv_fs_read`, `lv_obj_get_style_text_font`, `document.h`, `hb_config.c`, `qrcodegen.c`, `tvgXmlParser.cpp`, `stb_truetype_htcw.h`, `lv_tjpgd.c`, `JDEC`, `lv_linux_drm.c`, `unity_support.c`, `memset`, `lv_image_decoder.c`, `lv_profiler_builtin.c`, `lv_indev_data_t`, `GenericDocument`, `lv_canvas.c`, `tvgSvgSceneBuilder.cpp`?**
+  _High betweenness centrality (0.095) - this node is a cross-community bridge._
 - **Are the 442 inferred relationships involving `lv_screen_active()` (e.g. with `card_create()` and `containers_cb()`) actually correct?**
   _`lv_screen_active()` has 442 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `LCT_GREY`, `LCT_GREY_ALPHA`, `LCT_MAX_OCTET_VALUE` to the rest of the system?**
   _2754 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `lv_screen_active` be split into smaller, more focused modules?**
-  _Cohesion score 0.027970463190870442 - nodes in this community are weakly interconnected._
-- **Why does `lv_result_t` connect `lv_result_t` to `lv_obj.c`, `lv_event_get_param`, `lv_part_t`, `lv_global.h`, `lv_calendar_set_showed_date`, `lv_blend_arm2d.h`, `lv_types.h`, `lv_point_t`, `lv_display.c`, `lv_event_get_code`, `lv_init`, `lv_cmsis_rtos2.c`, `lv_pthread.c`, `lv_windows.c`, `lv_ffmpeg.c`, `lv_textarea.c`, `lv_mqx.c`, `lv_os_none.c`, `lv_rtthread.c`, `lv_free`, `lv_indev.c`, `lv_refr.c`, `lv_table.c`, `lv_area_get_height`, `lv_conf_internal.h`, `lv_fs_read`, `lv_area_t`, `lv_obj_get_style_text_font`, `lv_mem_core_clib.c`, `lv_freertos.c`, `JDEC`, `lv_blend_neon.h`, `lv_event.c`, `lv_mem_core_builtin.c`, `lv_array.c`, `lv_obj_invalidate`, `lv_freetype_font_dsc_t`, `lv_draw_buf_destroy`, `lv_tick_get`, `lv_barcode_update`?**
-  _High betweenness centrality (0.030) - this node is a cross-community bridge._
+  _Cohesion score 0.02867335562987737 - nodes in this community are weakly interconnected._
+- **Why does `lv_result_t` connect `lv_result_t` to `lv_font_fmt_txt.c`, `lv_part_t`, `lv_blend_arm2d.h`, `lv_types.h`, `lv_obj_get_child_count`, `lv_tlsf.c`, `lv_event_get_target`, `lv_cmsis_rtos2.c`, `lv_pthread.c`, `lv_windows.c`, `lv_color.c`, `lv_blend_helium.h`, `lv_ffmpeg.c`, `lv_refr.c`, `lv_textarea.c`, `lv_obj_add_flag`, `lv_mqx.c`, `lv_cache_create`, `lv_os_none.c`, `lv_rtthread.c`, `lv_timer.c`, `lv_indev.c`, `lv_dropdown.c`, `lv_buttonmatrix_get_selected_button`, `lv_draw_buf.c`, `lv_style.h`, `lv_fs_read`, `lv_area_t`, `lv_obj_get_style_text_font`, `lv_mem_core_clib.c`, `lv_freertos.c`, `lv_tjpgd.c`, `lv_event.c`, `lv_array.c`, `lv_obj_send_event`, `lv_freetype_outline.c`, `lv_image_decoder.c`, `lv_canvas.c`?**
+  _High betweenness centrality (0.024) - this node is a cross-community bridge._
 - **Are the 261 inferred relationships involving `lv_free()` (e.g. with `lv_port_display_init()` and `draw_event_cb()`) actually correct?**
   _`lv_free()` has 261 INFERRED edges - model-reasoned connections that need verification._
 - **Should `lv_style_t` be split into smaller, more focused modules?**
-  _Cohesion score 0.04043171440431714 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.06109380408445829 - nodes in this community are weakly interconnected._
