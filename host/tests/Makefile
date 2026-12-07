@@ -25,9 +25,13 @@ mbedcrypto:
 	@test -f $(MBED_LIB) || (cmake -S $(MBED_SRC) -B $(MBED_BUILD) -DENABLE_TESTING=Off \
 	  -DENABLE_PROGRAMS=Off -DCMAKE_BUILD_TYPE=Release && make -C $(MBED_BUILD) -j8 mbedcrypto)
 
+CRYPTO_LIB_SRC := ../../components/qareen/src/core/hb_manifest.c ../../components/qareen/src/core/hb_crypto.c ../../components/qareen/src/core/hb_boottrust.c
+
 crypto: mbedcrypto
-	$(CC) $(CFLAGS) $(CRYPTO_SRC) $(MBED_LIB) -o test_crypto
+	$(CC) $(CFLAGS) -DHB_HOST_BUILD $(CRYPTO_SRC) stub_log.c $(MBED_LIB) -o test_crypto
 	./test_crypto fixtures
+	$(CC) $(CFLAGS) -DHB_HOST_BUILD test_signfresh.c stub_log.c $(CRYPTO_LIB_SRC) $(MBED_LIB) -o test_signfresh
+	./test_signfresh fixtures
 
 # Sanitizers on: this is the merge gate for the parser contract (fixed buffers,
 # checked lengths, no VLA), not a benchmark.
@@ -37,6 +41,6 @@ fuzz:
 	./fuzz_rsn 200000
 
 clean:
-	rm -f test_crypto fuzz_rsn
+	rm -f test_crypto test_signfresh fuzz_rsn
 
 .PHONY: test crypto mbedcrypto fuzz clean
