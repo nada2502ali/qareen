@@ -112,7 +112,17 @@ static void build(lv_obj_t *parent, bool set_mode)
     memset(&s_pad, 0, sizeof s_pad);
     s_pad.set_mode = set_mode;
 
+    // 400 px is the widest this card ever wants to be, not the width it always
+    // gets: centred on a 320 px panel it hung 40 px off each side and every line
+    // inside it went with it (Q42). It takes the panel width when the panel is
+    // narrower than 400.
     lv_obj_t *card = hb_card(parent, 400, 250, false);
+    {
+        // The parent has not been laid out yet at build time, so ask the display,
+        // not the parent, for the width: lv_obj_get_content_width() answers 0 here.
+        const lv_coord_t pw = lv_display_get_horizontal_resolution(lv_obj_get_display(parent)) - 8;
+        if (pw > 0 && pw < 400) lv_obj_set_width(card, pw);
+    }
     // A real surface, so the screen reads as a card and not as floating text.
     lv_obj_set_style_bg_color(card, lv_color_hex(HB_C_BG2), 0);
     lv_obj_set_style_bg_opa(card, LV_OPA_COVER, 0);

@@ -1399,3 +1399,82 @@ uninitialised driver and failed silently, and `hb_netmgr_init`'s own
 logs a refusal instead of leaving the toggle to redraw as OFF with nothing said.
 `esp_wifi_start()` returning `ESP_ERR_WIFI_STATE` is treated as already-started,
 which it is once the HAL has brought the driver up.
+
+## D108 - Q42: a page that only scrolls down cannot hold a row that is wider than it
+
+The settings page put three cards of 245 px each in a `LV_FLEX_FLOW_ROW` inside a
+page whose scroll direction is vertical only. 735 px of cards in a 320, 240 or
+170 px page means the second and third columns sit off the panel with no gesture
+that reaches them: the permissions, the management toggles and the about card
+were invisible on every board we ship.
+
+Candidates, compared on "correct on all four boards / upkeep / next defect /
+undoable":
+
+- **F1, stack the three cards in a column** (chosen). Each card takes the page
+  width, the page grows downwards, the reader scrolls the way every other page
+  scrolls, and one code path serves 170, 240 and 320 px. Costs: a taller page.
+- F2, make the row scroll sideways. Rejected: it introduces the only
+  horizontally scrolling surface in the product, so the reader has to discover a
+  gesture nothing else uses, and the frame checker can no longer say that any
+  label off the side is a defect.
+- F3, shrink the cards to a third of the page. Rejected: 56 px of card at 170 px
+  holds neither "PERMISSIONS" nor a permission name; it moves the defect from
+  "off the panel" to "unreadable on the panel".
+- F4, one card at a time behind a pager. Rejected: a new interaction to build,
+  wire and verify on four boards, and it hides two of the three facts behind a
+  control the operator has to find.
+
+### The checker rule that was missing, and why it was missing
+
+`check_layout.py` T2 said "a label clipped by an ancestor that does not scroll".
+It was evaluated as `not v and not sc`, where `sc` is true if *any* ancestor can
+scroll. Every page in this product has a vertically scrollable body, so `sc` was
+true on every page and T2 could not fire anywhere. The question it should ask is
+narrower and answerable from the report: is the label inside **its own parent's**
+box, and can **that** parent scroll? The frame dump now carries the parent's box
+(`px1..py2`) and the parent's scroll flag (`psc`) for every text, and T2 asks
+exactly that. A separate rule covers the axis: a label crossing the panel's left
+or right edge is a defect whatever its ancestors can scroll, because no page here
+scrolls horizontally.
+
+Numbers, in the order they happened: 222 frames / 0 failed under the old rule;
+222 / 63 with the new rule and no fixes; 222 / 17 after the three fixes below.
+The count moved only when a fix landed, which is the evidence the rule sees the
+class rather than the page.
+
+Two further defects the new rule found and this change fixes:
+
+- **The status bar on a 170 px panel.** The bar sheds items until it fits, and
+  measured the fit as `lv_obj_get_width(left) + lv_obj_get_width(right)`. A
+  content-sized row that overflows its parent is handed a width of **zero**, so
+  the test read 0 px for a right cluster holding a clock and five icons and
+  declared every 170 px bar a fit; the clock was laid out at x=-23, off the panel,
+  on all 26 narrow frames. It now sums what the clusters hold, and the clock is in
+  the shed list last (time is a fact; the bar gives up its least useful fact
+  first, but a clock outside the panel is not a fact).
+- **The lock card.** `hb_card(parent, 400, 250)` centred on a 320 px panel hangs
+  40 px off each side and every line inside goes with it. It takes the display
+  width when the display is narrower than 400. `lv_obj_get_content_width(parent)`
+  answers 0 at build time, before the parent is laid out, so the width comes from
+  the display.
+- The frame dump also skipped nothing for hidden objects: a shed status-bar item
+  still reported the box the last layout gave it, so a hidden item kept failing
+  the sweep from a position nobody could see. Hidden objects are skipped now.
+
+Still open at the time of writing (15 frames), each named so the next pass does
+not have to rediscover it:
+
+- `hb_app_row` stacked rows whose key wraps to two lines inside a two-line row:
+  "Out of scope blocked", "Artifacts this session", "Same SSID, 2nd BSSID" and
+  their values on `03-defense-center`, `04-mission-center`, `app-mission` and
+  `app-defense`. The key is set to `LV_LABEL_LONG_DOT` with `lv_pct(100)`, so
+  either the percentage is resolving before the parent is laid out or the dot mode
+  is being lost; the row's own measurement says two lines and the key draws two.
+- `08-capabilities`: "C19  CREDENTIAL CAPTURE" is 169 px in a 153 px cell and
+  runs off a 170 px panel.
+- `10-csi-motion`: "no frames: nothing heard" (185 px on a 170 px panel), the
+  readout "0 pkts   metric 0   base" (203 px in a 130 px row), and the vertical
+  "Reading" label, which is 111 px tall inside a 21 px row.
+- `lock` on 170 px: the two digit keys at the end of a pad row at x=-13 and
+  x=167, one digit wider than the card.

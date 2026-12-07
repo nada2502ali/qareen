@@ -78,14 +78,25 @@ def main():
         sc = t.get("sc") or 0          # an ancestor scrolls: a scrolled box is not a defect
         v = t.get("v", 1)              # wholly inside every ancestor
 
-        # T2: a label clipped by an ancestor that does not scroll is content the
-        # person can never reach. This is the rule that was missing entirely.
-        if not v and not sc:
-            fail(out, name, "T2", f"'{s}' clipped by a non-scrolling parent ({x1},{y1}-{x2},{y2})")
+        # T2: a label outside its own parent's box, where that parent cannot
+        # scroll, is content the person can never reach. The old rule exempted the
+        # whole page as soon as any ancestor scrolled, and that cleared the
+        # settings page while three 245 px cards sat in a 170 px row (Q42).
+        px1, py1, px2, py2 = t.get("px1"), t.get("py1"), t.get("px2"), t.get("py2")
+        psc = t.get("psc", 0)
+        if (px1 is not None and not psc
+                and (x1 < px1 or y1 < py1 or x2 > px2 or y2 > py2)):
+            fail(out, name, "T2",
+                 f"'{s}' {x1},{y1}-{x2},{y2} outside its non-scrolling parent "
+                 f"{px1},{py1}-{px2},{py2}")
 
+        # T4 sideways: a vertical scroller cannot reach content pushed off the
+        # side, so this fires whatever the ancestors can scroll.
+        if x1 < 0 or x2 > W:
+            fail(out, name, "T4", f"'{s}' box {x1},{y1}-{x2},{y2} outside {W}x{H} sideways")
         # T4 and T1 only for boxes nothing can scroll to.
         if not sc:
-            if x1 < 0 or y1 < 0 or x2 > W or y2 > H:
+            if y1 < 0 or y2 > H:
                 fail(out, name, "T4", f"'{s}' box {x1},{y1}-{x2},{y2} outside {W}x{H}")
             if y2 >= H:
                 fail(out, name, "T1", f"'{s}' ends on the last row (y2={y2}, H={H})")

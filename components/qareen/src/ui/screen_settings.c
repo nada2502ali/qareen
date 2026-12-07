@@ -97,12 +97,18 @@ void hb_screen_settings_build(lv_obj_t *parent)
     lv_obj_t *cols = lv_obj_create(parent);
     lv_obj_remove_style_all(cols);
     lv_obj_set_size(cols, lv_pct(100), LV_SIZE_CONTENT);
-    lv_obj_set_flex_flow(cols, LV_FLEX_FLOW_ROW);
-    lv_obj_set_style_pad_column(cols, 8, 0);
+    // The three cards stack instead of sitting in a row (Q42, D108). A row of
+    // 245 px cards needs 735 px of width, so on every board narrower than that the
+    // second and third columns sat off the panel with no way to reach them: the
+    // page scrolls vertically and only vertically. Stacked, each card takes the
+    // page width, the page grows downwards, and the reader scrolls like every
+    // other page. The row also asked a 320 px board to fit two 245 px cards.
+    lv_obj_set_flex_flow(cols, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(cols, 10, 0);
     lv_obj_clear_flag(cols, LV_OBJ_FLAG_SCROLLABLE);
 
     // permissions column
-    lv_obj_t *p = hb_card(cols, 245, 250, false);
+    lv_obj_t *p = hb_card(cols, lv_pct(100), 250, false);
     lv_obj_set_style_pad_all(p, 12, 0);
     hb_label(p, "PERMISSIONS", HB_C_TXT2, f->f_xs);
     lv_obj_t *pcol = lv_obj_create(p);
@@ -123,7 +129,7 @@ void hb_screen_settings_build(lv_obj_t *parent)
 
     // management column: off by default, and the token is only readable on the
     // device itself.
-    lv_obj_t *mg = hb_card(cols, 245, 250, false);
+    lv_obj_t *mg = hb_card(cols, lv_pct(100), 250, false);
     lv_obj_set_style_pad_all(mg, 12, 0);
     hb_label(mg, "MANAGEMENT", HB_C_TXT2, f->f_xs);
     lv_obj_t *mcol = lv_obj_create(mg);
@@ -162,7 +168,7 @@ void hb_screen_settings_build(lv_obj_t *parent)
     }
 
     // system column
-    lv_obj_t *s = hb_card(cols, 250, 250, false);
+    lv_obj_t *s = hb_card(cols, lv_pct(100), 250, false);
     lv_obj_set_style_pad_all(s, 12, 0);
     hb_label(s, "SYSTEM", HB_C_TXT2, f->f_xs);
     lv_obj_t *scol = lv_obj_create(s);
@@ -196,8 +202,15 @@ void hb_screen_settings_build(lv_obj_t *parent)
              (unsigned long)hb_event_published());
     hb_kv_row(scol, "Events dropped", b, hb_event_dropped() ? HB_C_WARN : HB_C_TXT);
 
-    lv_obj_t *about = hb_card(parent, lv_pct(100), 54, false);
+    // A content-sized label grows to its text, not to its card: this string is
+    // 478 px wide and the card is 291 px on a 320 px board, so it ran off the
+    // panel and off the page. Wrapped inside the card it costs a second line and
+    // stays readable at 170 px, which is the narrowest panel we ship (Q42).
+    lv_obj_t *about = hb_card(parent, lv_pct(100), LV_SIZE_CONTENT, false);
     lv_obj_set_style_pad_all(about, 12, 0);
-    hb_label(about, "Qareen 1.0.0 - ESP32-S3 build - palette and layout per specification sections 12-13",
-             HB_C_TXT2, f->f_xs);
+    lv_obj_t *ver = hb_label(about,
+        "Qareen 1.0.0 - ESP32-S3 build - palette and layout per specification sections 12-13",
+        HB_C_TXT2, f->f_xs);
+    lv_obj_set_width(ver, lv_pct(100));
+    lv_label_set_long_mode(ver, LV_LABEL_LONG_WRAP);
 }

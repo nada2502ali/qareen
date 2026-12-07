@@ -76,7 +76,7 @@ static void geom_tree(lv_obj_t *o, int depth)
 // written for were bands that had quietly left the screen while the frame still
 // looked finished.
 static void collect_texts(lv_obj_t *o, FILE *j, int *count, int depth, lv_area_t clip,
-                          int scrolls_in)
+                          int scroll_mask, lv_area_t parent_box, lv_obj_t *parent)
 {
     if (!o || depth > 8) return;
     // Visibility is inherited: a label inside a hidden chip is not on the screen,
@@ -86,6 +86,11 @@ static void collect_texts(lv_obj_t *o, FILE *j, int *count, int depth, lv_area_t
     // absolute box, and two of those boxes overlap while neither is drawn twice.
     // "v" says the label is wholly inside every ancestor: only those can be
     // compared with each other.
+    // A hidden object draws nothing, so it cannot clip, overflow or cut a line.
+    // It still holds the box the last layout gave it, and reporting that box is
+    // how a shed status-bar item kept failing the sweep from a position nobody
+    // could see.
+    if (lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN)) return;
     lv_area_t own;
     lv_obj_get_coords(o, &own);
     lv_area_t vis = clip;
@@ -95,7 +100,7 @@ static void collect_texts(lv_obj_t *o, FILE *j, int *count, int depth, lv_area_t
     if (own.y2 < vis.y2) vis.y2 = own.y2;
     const int whole = (own.x1 >= clip.x1 && own.x2 <= clip.x2 &&
                        own.y1 >= clip.y1 && own.y2 <= clip.y2);
-    const int scrolls = scrolls_in || lv_obj_has_flag(o, LV_OBJ_FLAG_SCROLLABLE);
+    const int scrolls = scroll_mask || lv_obj_has_flag(o, LV_OBJ_FLAG_SCROLLABLE);
     if (lv_obj_check_type(o, &lv_label_class)) {
         const char *t = lv_label_get_text(o);
         lv_area_t a;
@@ -119,18 +124,21 @@ static void collect_texts(lv_obj_t *o, FILE *j, int *count, int depth, lv_area_t
             // this report could not answer before: is the visible part of a cut
             // line a whole number of lines, or is the frame showing a slice of one.
             fprintf(j, "\",\"x1\":%d,\"y1\":%d,\"x2\":%d,\"y2\":%d,\"v\":%d,"
-                       "\"tw\":%d,\"lm\":%d,\"sh\":%d,\"sc\":%d,\"miss\":%u,"
+                       "\"tw\":%d,\"lm\":%d,\"sh\":%d,\"sc\":%d,\"px1\":%d,\"py1\":%d,\"px2\":%d,\"py2\":%d,\"psc\":%d,\"miss\":%u,"
                        "\"lh\":%d,\"vy1\":%d,\"vy2\":%d}",
                     (int)a.x1, (int)a.y1, (int)a.x2, (int)a.y2, whole ? 1 : 0,
                     (int)lv_text_get_width(t, strlen(t), f, 0),
                     (int)lv_label_get_long_mode(o), (int)lv_obj_get_self_height(o),
-                    scrolls ? 1 : 0, (unsigned)hb_text_first_missing(f, t),
+                    scrolls ? 1 : 0,
+                    (int)parent_box.x1, (int)parent_box.y1, (int)parent_box.x2, (int)parent_box.y2,
+                    lv_obj_has_flag(parent, LV_OBJ_FLAG_SCROLLABLE) ? 1 : 0,
+                    (unsigned)hb_text_first_missing(f, t),
                     f ? (int)f->line_height : 0, (int)vis.y1, (int)vis.y2);
         }
     }
     uint32_t n = lv_obj_get_child_count(o);
     for (uint32_t i = 0; i < n; i++)
-        collect_texts(lv_obj_get_child(o, i), j, count, depth + 1, vis, scrolls);
+        collect_texts(lv_obj_get_child(o, i), j, count, depth + 1, vis, scrolls, own, o);
 }
 
 // What each page must be able to say, declared beside the frame it belongs to.
@@ -262,7 +270,9 @@ static void dump(const char *name)
                    "\"activity\":%d,\"content\":%d},\"texts\":[", bs, bh, ba, bt, bc);
     }
         lv_area_t screen = { 0, 0, (lv_coord_t)(W - 1), (lv_coord_t)(H - 1) };
-        collect_texts(lv_screen_active(), j, &tn, 0, screen, 0);
+        lv_area_t screen_box;
+        lv_obj_get_coords(lv_screen_active(), &screen_box);
+        collect_texts(lv_screen_active(), j, &tn, 0, screen, 0, screen_box, lv_screen_active());
         fprintf(j, "],\"expect\":[");
         const char *const *want = expect_for(name, hb_ui_current_app());
         for (int i = 0; want && want[i]; i++) fprintf(j, "%s\"%s\"", i ? "," : "", want[i]);

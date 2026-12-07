@@ -255,7 +255,6 @@ lv_obj_t *hb_status_bar(lv_obj_t *parent)
     lv_obj_add_flag(right, LV_OBJ_FLAG_USER_1);   // marker for refresh
 
     lv_obj_t *clock = hb_label(right, "--:--", HB_C_TXT, f->f_sm);
-    (void)clock;
     hb_icon(right, HB_ICON_WIFI, 24, HB_C_CYAN);
     hb_icon(right, HB_ICON_BLE, 24, HB_C_BLUE);
     lv_obj_t *bat = hb_icon(right, HB_ICON_BATTERY, 24, HB_C_OK);
@@ -271,10 +270,33 @@ lv_obj_t *hb_status_bar(lv_obj_t *parent)
     // row, so hiding the lowest-value item and measuring again converges on a bar
     // that fits, on any panel, without a width threshold per board.
     const lv_coord_t avail = lv_display_get_horizontal_resolution(lv_obj_get_display(bar)) - 28;
-    lv_obj_t *const shed[] = { ver, fat, pct, temp, brand, bat };
-    for (size_t i = 0; i < sizeof shed / sizeof shed[0]; i++) {
+    lv_obj_t *const clusters[2] = { left, right };
+    // The clock was missing from this list, so on a 170 px panel the loop ran out
+    // of things to hide with the bar still too wide and the clock was laid out at
+    // x=-23, off the panel entirely: no time and no room. It is last in the list
+    // because time is a fact and the bar gives up its least useful fact first, but
+    // a clock outside the panel is not a fact at all.
+    lv_obj_t *const shed[] = { ver, fat, pct, temp, brand, bat, clock };
+    const size_t n_shed = sizeof shed / sizeof shed[0];
+    for (size_t i = 0; ; i++) {
         lv_obj_update_layout(bar);
-        if (lv_obj_get_width(left) + lv_obj_get_width(right) <= avail) break;
+        /* What the two clusters hold, not the width they were given. A
+         * content-sized row that overflows its parent is handed a width of zero,
+         * so the old test read "0 px" for a right cluster holding a clock and five
+         * icons and called every 170 px bar a fit (Q42). */
+        lv_coord_t w = 0;
+        for (int c = 0; c < 2; c++) {
+            const uint32_t cnt = lv_obj_get_child_count(clusters[c]);
+            uint32_t n = 0;
+            for (uint32_t k = 0; k < cnt; k++) {
+                lv_obj_t *ch = lv_obj_get_child(clusters[c], k);
+                if (lv_obj_has_flag(ch, LV_OBJ_FLAG_HIDDEN)) continue;
+                w += lv_obj_get_width(ch);
+                n++;
+            }
+            if (n > 1) w += lv_obj_get_style_pad_column(clusters[c], 0) * (lv_coord_t)(n - 1);
+        }
+        if (w <= avail || i >= n_shed) break;
         lv_obj_add_flag(shed[i], LV_OBJ_FLAG_HIDDEN);
     }
     // No sensor reading, no temperature slot: an empty "-- C" is a placeholder
@@ -450,8 +472,19 @@ lv_obj_t *hb_kv_row(lv_obj_t *parent, const char *key, const char *value, uint32
     lv_obj_set_flex_align(r, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_clear_flag(r, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_style_pad_ver(r, 3, 0);
-    hb_label(r, key, HB_C_TXT2, hb_fonts()->f_sm);
-    hb_label(r, value, vcolor, hb_fonts()->f_sm);
+    /* Both halves are bounded before the row measures itself. Left unbounded,
+     * a long key only wrapped when the row was already too narrow, which is after
+     * the row's LV_SIZE_CONTENT height had been worked out from one line: the key
+     * then drew two lines and hung 2 px above the row and the value 1 px below it
+     * (Q42, the stat rows on 03/04/mission/defense). Bounding the width first
+     * makes the wrap happen before the height is asked for. */
+    lv_obj_t *k = hb_label(r, key, HB_C_TXT2, hb_fonts()->f_sm);
+    lv_obj_set_width(k, lv_pct(62));
+    lv_label_set_long_mode(k, LV_LABEL_LONG_WRAP);
+    lv_obj_t *v = hb_label(r, value, vcolor, hb_fonts()->f_sm);
+    lv_obj_set_width(v, lv_pct(36));
+    lv_label_set_long_mode(v, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_align(v, LV_TEXT_ALIGN_RIGHT, 0);
     return r;
 }
 
