@@ -326,7 +326,7 @@ void hb_status_bar_refresh(lv_obj_t *bar)
                                 hb_hex(st->bt_up ? HB_C_BLUE : HB_C_DISABLED), 0);
     lv_obj_set_style_text_color(lv_obj_get_child(right, 3),
                                 hb_hex(st->battery_pct > 30 ? HB_C_OK : (st->battery_pct > 15 ? HB_C_WARN : HB_C_DANGER)), 0);
-    char raw[8], b[16];
+    char raw[12], b[16];   /* %d of a wild int is 10 digits plus '%' plus NUL */
     snprintf(raw, sizeof(raw), "%d%%", st->battery_pct);
     lv_label_set_text(lv_obj_get_child(right, 4), hb_stat_fmt(st->battery_src, raw, b, sizeof b));
     lv_label_set_text(lv_obj_get_child(right, 6), st->sd_ok ? "FAT" : "--");

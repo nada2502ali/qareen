@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+"""Fail when the host build compiles a different source set than the device build.
+
+The warn gate is only worth what it can see. hb_sys.c was missing from SRC_HB, so
+its format-truncation never compiled on the host and the gate passed while the
+device build carried the risk. A hand-maintained list will be wrong again, so this
+check derives the device set from components/qareen/CMakeLists.txt and compares it
+with what the host build actually compiles.
+
+A device source that cannot compile on the host is listed in host-excluded.txt with
+the reason. A new source is neither compiled nor excluded: this check fails until
+someone decides which it is.
+"""
+import re, subprocess, sys, pathlib
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+CMAKE = ROOT / "components/qareen/CMakeLists.txt"
+EXCL = pathlib.Path(__file__).resolve().parent / "host-excluded.txt"
+
+def device_set():
+    text = CMAKE.read_text()
+    m = re.search(r"SRCS(.*?)INCLUDE_DIRS", text, re.S)
+    if not m:
+        sys.exit("check_srcset: no SRCS block in CMakeLists.txt")
+    return {s for s in re.findall(r'"([^"]+\.c)"', m.group(1))}
+
+def host_set():
+    out = subprocess.run(["make", "-s", "print-src"], cwd=ROOT / "host/render",
+                         capture_output=True, text=True, check=True).stdout
+    pre = "../../components/qareen/"
+    return {l.strip()[len(pre):] for l in out.split() if l.strip().startswith(pre)}
+
+def excluded():
+    if not EXCL.exists():
+        return {}
+    rows = {}
+    for line in EXCL.read_text().splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        path, _, why = line.partition("  ")
+        rows[path.strip()] = why.strip()
+    return rows
+
+dev, host, exc = device_set(), host_set(), excluded()
+missing = sorted(dev - host - set(exc))
+extra = sorted(host - dev)
+if missing or extra:
+    print("check_srcset: the host build and the device build disagree")
+    for p in missing:
+        print(f"  device only, not compiled and not excluded: {p}")
+    for p in extra:
+        print(f"  host only, not in the device build: {p}")
+    sys.exit(1)
+print(f"srclist: {len(host)} sources compile on the host, {len(dev)} in the device build, "
+      f"{len(exc)} excluded with a reason")

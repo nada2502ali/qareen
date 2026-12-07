@@ -1,7 +1,7 @@
 LVGL := ../../components/lvgl
 SRC_LVGL := $(shell find $(LVGL)/src -name '*.c')
 SRC_HB := $(filter-out ../../components/qareen/src/ui/hb_display.c,$(wildcard ../../components/qareen/src/ui/*.c)) $(wildcard ../../components/qareen/src/apps/*.c) \
-          ../../components/qareen/src/core/hb_app.c ../../components/qareen/src/core/hb_scope.c ../../components/qareen/src/core/hb_gate.c ../../components/qareen/src/core/hb_token.c ../../components/qareen/src/core/hb_effect.c ../../components/qareen/src/core/hb_claim.c ../../components/qareen/src/core/hb_claims.c ../../components/qareen/src/core/hb_rsn.c ../../components/qareen/src/core/hb_caps.c ../../components/qareen/src/core/hb_detect.c \
+          ../../components/qareen/src/core/hb_log.c ../../components/qareen/src/core/hb_app.c ../../components/qareen/src/core/hb_scope.c ../../components/qareen/src/core/hb_gate.c ../../components/qareen/src/core/hb_token.c ../../components/qareen/src/core/hb_effect.c ../../components/qareen/src/core/hb_claim.c ../../components/qareen/src/core/hb_claims.c ../../components/qareen/src/core/hb_rsn.c ../../components/qareen/src/core/hb_caps.c ../../components/qareen/src/core/hb_detect.c \
           ../../components/qareen/interfaces/hb_hal_host.c ../../components/qareen/interfaces/hb_hal_pins.c
 SRC_HOST := stubs.c main_render.c
 OBJ := $(patsubst %.c,obj/%.o,$(notdir $(SRC_LVGL) $(SRC_HB) $(SRC_HOST)))
@@ -72,7 +72,17 @@ docs: render
 # -Werror=format-truncation and the host build does not, and the analysis only
 # runs where GCC optimises: at -O1 it is silent and -fsyntax-only skips it
 # entirely, so this compiles our own sources at -O2 and nothing else changes.
-warn:
+# What the host build compiles, one path per line: check_srcset.py compares this
+# against components/qareen/CMakeLists.txt so the gate cannot drift from the
+# device build the way hb_sys.c did.
+print-src:
+	@for f in $(SRC_HB); do echo $$f; done
+
+# Fails when a device source is neither compiled here nor excluded with a reason.
+srclist:
+	@python3 check_srcset.py
+
+warn: srclist
 	@set -e; n=0; for f in $(SRC_HB); do \
 	  cc -O2 -c -o /dev/null -Wformat-truncation=2 -Werror=format-truncation \
 	     -DHB_HOST_BUILD -DLV_CONF_INCLUDE_SIMPLE $(HOST_INCS) $$f || { \

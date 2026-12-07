@@ -1,4 +1,6 @@
 #include "stubs.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "hb_effect.h"
 #include "hb_boottrust.h"
 // Host-side backends for the renderer. Everything here replaces a service that
@@ -12,6 +14,8 @@
 #include "hb_sys.h"
 #include "hb_app.h"
 #include "hb_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "hb_scope.h"
 #include "hb_perm.h"
 #include "hb_config.h"
@@ -92,33 +96,16 @@ hb_result_t hb_config_set_str(const char *k, const char *v) { (void)k; (void)v; 
 hb_result_t hb_config_erase(void) { return HB_OK; }
 uint32_t hb_config_writes(void) { return 0; }
 
-// ---- log -------------------------------------------------------------------
-#define RING 32
-static hb_log_entry_t s_ring[RING];
-static size_t s_head, s_n;
-void hb_log_init(void) {}
-void hb_log_write(hb_log_level_t l, const char *tag, const char *fmt, ...)
-{
-    char b[HB_MSG_LEN];
-    va_list ap; va_start(ap, fmt); vsnprintf(b, sizeof(b), fmt, ap); va_end(ap);
-    hb_log_entry_t *e = &s_ring[s_head];
-    e->lvl = l; e->ms = 1000 + (uint32_t)s_n;
-    snprintf(e->tag, sizeof(e->tag), "%.11s", tag ? tag : "hb");
-    snprintf(e->msg, sizeof(e->msg), "%.95s", b);
-    s_head = (s_head + 1) % RING;
-    if (s_n < RING) s_n++;
-}
-size_t hb_log_count(void) { return s_n; }
-bool hb_log_get(size_t i, hb_log_entry_t *o)
-{
-    if (i >= s_n) return false;
-    *o = s_ring[(s_head + RING - 1 - i) % RING];
-    return true;
-}
-uint32_t hb_log_dropped(void) { return 0; }
-void hb_log_set_persist(bool on) { (void)on; }
-bool hb_log_persisting(void) { return true; }
-void hb_log_clear(void) { s_head = s_n = 0; }
+// The log ring is the real one: hb_log.c compiles on the host (it is in SRC_HB now),
+// so the harness shows what the device would record instead of a second copy of
+// the logic that can disagree with it.
+
+// ---- FreeRTOS --------------------------------------------------------------
+// The host build is one thread, so the log's mutex costs nothing and guards
+// nothing. The ring itself is the device's own hb_log.c, not a copy of it.
+SemaphoreHandle_t xSemaphoreCreateMutex(void) { return (SemaphoreHandle_t)1; }
+int xSemaphoreTake(SemaphoreHandle_t m, uint32_t t) { (void)m; (void)t; return pdTRUE; }
+int xSemaphoreGive(SemaphoreHandle_t m) { (void)m; return pdTRUE; }
 
 // ---- events ----------------------------------------------------------------
 hb_result_t hb_event_init(void) { return HB_OK; }

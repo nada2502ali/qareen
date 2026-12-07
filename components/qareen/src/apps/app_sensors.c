@@ -25,7 +25,7 @@ static void refresh(void)
             // The probe found a chip this build has no driver for. Name the chip
             // and say so; "driver pending" told the user nothing they could act on.
             char why[40];
-            snprintf(why, sizeof why, "no driver: %s", hb_hal_sensor_chip(i));
+            snprintf(why, sizeof why, "no driver: %.24s", hb_hal_sensor_chip(i));
             hb_app_row(s_body, label, why, HB_C_WARN);
         } else {
             hb_app_row(s_body, label, "read failed", HB_C_DANGER);

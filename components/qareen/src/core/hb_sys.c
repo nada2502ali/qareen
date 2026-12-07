@@ -80,9 +80,11 @@ const hb_sys_state_t *hb_sys_state(void) { return &s_st; }
 
 const char *hb_sys_time_str(void)
 {
-    static char buf[8];
+    /* A wild hour (localtime_r failing left tm uninitialised) formats up to 11
+     * digits per field, so 8 bytes could not hold what %02d can print. */
+    static char buf[24];
     time_t t = time(NULL);
-    struct tm tm;
+    struct tm tm = { 0 };
     localtime_r(&t, &tm);
     snprintf(buf, sizeof(buf), "%02d:%02d", tm.tm_hour, tm.tm_min);
     return buf;

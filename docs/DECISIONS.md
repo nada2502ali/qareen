@@ -1478,3 +1478,34 @@ not have to rediscover it:
   "Reading" label, which is 111 px tall inside a 21 px row.
 - `lock` on 170 px: the two digit keys at the end of a pad row at x=-13 and
   x=167, one digit wider than the card.
+
+## D109 - Q77: the warn gate now derives its source set, and three buffers that could not hold their worst value
+
+`make warn` compiled a hand-written list in `host/render/Makefile`. That list did
+not contain `hb_sys.c`, so the one file Q77 pointed at was never compiled by the
+gate that was supposed to catch it, and the gate passed for months while the
+device build carried the risk.
+
+Candidates:
+1. Add `hb_sys.c` to the list. Closes this instance and nothing else; the next new
+   core file repeats the defect silently.
+2. Derive the compile set from `CMakeLists.txt`. Correct, but 33 of the 82 device
+   sources need ESP-IDF headers the host does not have, so the host would either
+   fail to build or need a per-file filter with no record of why.
+3. Keep the list and add a gate that derives the device set from `CMakeLists.txt`
+   and fails when a source is neither compiled nor excluded with a reason.
+   Chosen: it makes the list self-auditing, keeps every exclusion a written
+   decision (`host-excluded.txt`), and cannot silently pass.
+
+`check_srcset.py` runs first in `make warn` and prints
+`srclist: 48 sources compile on the host, 82 in the device build, 34 excluded with a reason`.
+It failed on its first run (it caught `hb_log.c` and `hb_display.c` before they
+were decided), which is the red run that makes its pass worth something.
+
+Consequences of making the set honest: `hb_log.c` is now in `SRC_HB`, so the
+harness runs the device's real log ring instead of the second implementation in
+`stubs.c`, and the host needs a FreeRTOS mutex stub. Three buffers are sized for
+the worst value they can print: `hb_sys.c` `buf[24]` (a failed `localtime_r` left
+`tm` uninitialised, and `%02d` of a wild int is 11 digits, so 8 bytes could not
+hold it), `hb_widgets.c` `raw[12]` (`%d` of a wild int is 10 digits plus `%`), and
+`app_sensors.c` `why[40]` bounded with `%.24s` for the chip name.

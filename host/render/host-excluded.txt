@@ -1,0 +1,40 @@
+# Device sources the host build cannot compile. The warn gate can only see what it
+# compiles, so every line here is a hole in that gate: the reason says what covers
+# it instead. check_srcset.py fails when a source is neither compiled nor listed,
+# which is how hb_sys.c sat outside the gate until Q77 found it.
+#
+# format: <path in components/qareen>  <reason>
+boards/hb_board_profile.c  needs ESP-IDF (esp_* headers or NVS)
+interfaces/hb_hal_ble.c  board driver: needs the ESP-IDF peripheral headers
+interfaces/hb_hal_board.c  board driver: needs the ESP-IDF peripheral headers
+interfaces/hb_hal_gpio.c  board driver: needs the ESP-IDF peripheral headers
+interfaces/hb_hal_input.c  board driver: needs the ESP-IDF peripheral headers
+interfaces/hb_hal_ir.c  board driver: needs the ESP-IDF peripheral headers
+interfaces/hb_hal_nfc.c  board driver: needs the ESP-IDF peripheral headers
+interfaces/hb_hal_power.c  board driver: needs the ESP-IDF peripheral headers
+interfaces/hb_hal_sensor.c  board driver: needs the ESP-IDF peripheral headers
+interfaces/hb_hal_storage.c  board driver: needs the ESP-IDF peripheral headers
+interfaces/hb_hal_subghz.c  board driver: needs the ESP-IDF peripheral headers
+interfaces/hb_hal_wifi.c  board driver: needs the ESP-IDF peripheral headers
+interfaces/hb_panel.c  board driver: needs the ESP-IDF peripheral headers
+interfaces/hb_radio.c  board driver: needs the ESP-IDF peripheral headers
+src/core/hb_boottrust.c  needs ESP-IDF (esp_* headers or NVS)
+src/core/hb_boottrust_card.c  needs ESP-IDF (esp_* headers or NVS)
+src/core/hb_chain.c  needs ESP-IDF (esp_* headers or NVS)
+src/core/hb_config.c  needs ESP-IDF (esp_* headers or NVS)
+src/core/hb_console.c  needs ESP-IDF (esp_* headers or NVS)
+src/core/hb_crypto.c  needs ESP-IDF (esp_* headers or NVS)
+src/core/hb_event.c  needs ESP-IDF (esp_* headers or NVS)
+src/core/hb_evidence.c  needs ESP-IDF (esp_* headers or NVS)
+src/core/hb_lock.c  needs ESP-IDF (esp_* headers or NVS)
+src/core/hb_manifest.c  needs ESP-IDF (esp_* headers or NVS)
+src/core/hb_perm.c  needs ESP-IDF (esp_* headers or NVS)
+src/core/hb_proto.c  needs ESP-IDF (esp_* headers or NVS)
+src/core/hb_store.c  needs ESP-IDF (esp_* headers or NVS)
+src/core/hb_sys.c  esp_heap_caps.h; its buffers are checked by the device build, which carries -Werror=format-truncation
+src/core/hb_task.c  needs ESP-IDF (esp_* headers or NVS)
+src/core/hb_time.c  needs ESP-IDF (esp_* headers or NVS)
+src/net/hb_netmgr.c  esp_wifi/esp_http_server: needs ESP-IDF
+src/net/hb_web.c  esp_wifi/esp_http_server: needs ESP-IDF
+src/qareen.c  component entry: app_main and the boot sequence need ESP-IDF
+src/ui/hb_display.c  the device panel path; the host build renders through its own display (hb_display is filtered out of SRC_HB on purpose)
