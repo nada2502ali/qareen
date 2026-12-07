@@ -3,6 +3,11 @@
 #include "hb_task.h"
 #include <stdio.h>
 
+// The observer caveat, in the list rather than above it: on a 135 px board it took
+// a fixed slice of the page that the device list then had to fit around.
+#define BLE_NOTE \
+    "Observer scan. Devices are listed as seen, never marked paired or trusted automatically."
+
 static hb_task_t s_task;
 static volatile bool s_dirty, s_busy;
 static lv_obj_t *s_list;
@@ -27,6 +32,8 @@ static void refresh(void)
 {
     if (!s_list) return;
     lv_obj_clean(s_list);
+    // Re-added on every rebuild: the caveat is part of the list, not decoration.
+    hb_app_note(s_list, BLE_NOTE, HB_C_TXT2);
     hb_ble_dev_t d[24];
     size_t n = hb_hal_ble_results(d, 24);
     if (!n) { hb_app_note(s_list, s_busy ? "Scanning..." : "No devices seen yet.", HB_C_TXT2); return; }
@@ -50,22 +57,19 @@ static void scan_cb(lv_event_t *e)
 
 static lv_obj_t *view(lv_obj_t *parent)
 {
-    // Heights come from the region the page will get (D93), not from numbers
-    // measured on one board: the list takes what is left after the title, the
-    // note under it and the button bar, and scrolls inside that.
-    const int region = hb_app_region_h();
-    const int note_h = 2 * hb_fonts()->f_xs->line_height + 4;
-    const int bar_h = hb_fonts()->f_sm->line_height + 16;
-    const int body_h = region - note_h - bar_h - 20;
+    // Heights come from the region the page will get (D93): the list takes what the
+    // button bar leaves and scrolls inside it. The caveat lives in the list, where
+    // it scrolls with the devices, instead of holding a fixed slice of a 135 px
+    // board that the list then had to fit around.
+    lv_obj_t *bar = hb_app_bar(parent);
+    hb_button(bar, "SCAN", HB_C_BLUE, scan_cb, NULL);
+    lv_obj_update_layout(bar);
+    const int body_h = hb_app_body_for((int)lv_obj_get_height(bar));
     lv_obj_t *p = hb_app_panel(parent, "BLE DEVICES", body_h);
     lv_obj_t *body = hb_app_body_h(p, body_h);
     lv_obj_set_style_pad_row(body, 2, 0);
     s_list = body;
-    hb_app_note(parent, "Observer scan. Devices are listed as seen, never marked paired or trusted automatically.",
-                HB_C_TXT2);
-    lv_obj_t *bar = hb_app_panel(parent, NULL, 44);
-    lv_obj_set_flex_flow(bar, LV_FLEX_FLOW_ROW);
-    hb_button(bar, "SCAN", HB_C_BLUE, scan_cb, NULL);
+    lv_obj_move_to_index(p, 0);
     s_poll = lv_timer_create(poll_cb, 400, NULL);
     refresh();
     hb_app_body_fit(body);
