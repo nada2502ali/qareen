@@ -962,4 +962,35 @@ Deleted: the block that built it in `screen_home.c`, the `detail` field on
 and the `detail=` column in the harness's geo table. If it comes back it comes back
 as a decision with a board that has the 100 px, not as a field nobody sets.
 
+## D95 - The provisioning boundary is one-way, and the boot screen says which side of it a unit is on
+
+Decided by the person this firmware is for, on the research agent's evidence, and
+recorded here because the card work depends on it.
+
+Release-mode flash encryption write-protects `SPI_BOOT_CRYPT_CNT` and sets
+`DIS_DOWNLOAD_MANUAL_ENCRYPT` (ESP-IDF v5.5, flash encryption), and eFuse bits
+cannot be cleared. A device that has been through the provisioning ceremony can
+therefore never take a plaintext UART flash again. What follows:
+
+- Development units stay unencrypted with no secure-boot digest. The ceremony is a
+  production build step with tests, not a menu item and not something done by hand.
+- The boot screen states the board id, the firmware version, the build hash and the
+  secure-boot state, so an unprovisioned unit cannot be mistaken for a provisioned
+  one before anything is flashed.
+- The card encryption root is an eFuse HMAC key (purpose 8) burned at provisioning.
+  Card initialisation is refused by name on an unprovisioned device.
+- Metadata and the evidence chain stay plaintext while artefacts are sealed. That is
+  deliberate: a client's ability to verify the record outranks secrecy about what
+  was done.
+
+Two facts from the same study that constrain the design and are easy to get wrong:
+
+- The DS peripheral on this part is RSA-only (TRM v1.8 chapter 22; no ECDSA
+  anywhere). Nothing may assume DS signs ECDSA.
+- While DS is signing it occupies the RSA accelerator and calls the AES
+  accelerator, which cannot be accessed while DS works. A boot-chain signature and
+  a card file write cannot overlap. That is a scheduling constraint to design
+  around, not a defect to find later.
+- GCM is available (`CONFIG_MBEDTLS_GCM_C` is default y and `sdkconfig.defaults`
+  sets no mbedTLS options). XChaCha does not exist in this IDF fork.
 
