@@ -78,6 +78,13 @@ int hb_hal_pin_claimed_list(int *pins, const char **owners, int max)
         if (owners) owners[n] = s_owner[p];
         n++;
     }
+    /* Terminate what was filled. The caller reads entry 0 whenever the list is
+     * non-empty and used to read it unconditionally: with nothing claimed, that
+     * slot held whatever was on the stack, and one render of the GPIO page with an
+     * empty table followed the garbage pointer and died. A list function that
+     * fills fewer entries than the caller asked for has to say where it stopped. */
+    if (owners && n < max) owners[n] = NULL;
+    if (pins && n < max) pins[n] = -1;
     return n;
 }
 

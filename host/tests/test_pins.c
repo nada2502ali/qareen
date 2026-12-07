@@ -66,6 +66,19 @@ int main(void)
     check("pin 49 is refused", hb_hal_pin_claim(49, "gpio") == HB_ERR_ARG, true);
     check("an empty owner is refused", hb_hal_pin_claim(3, "") == HB_ERR_ARG, true);
 
+    // A caller reads entry 0 without first asking how many entries came back. With
+    // nothing claimed, that slot used to hold whatever the stack had, and the GPIO
+    // page followed it and died. The list now writes a terminator where it stopped.
+    hb_hal_pin_reset();
+    int none_pins[8] = { 0 };
+    const char *none_owners[8] = { NULL };
+    check("empty claimed list counts 0",
+          hb_hal_pin_claimed_list(none_pins, none_owners, 8) == 0, true);
+    check("empty claimed list writes a terminator", none_owners[0] == NULL, true);
+    hb_hal_pin_claim(4, "spi mosi");
+    check("one entry is followed by a terminator",
+          hb_hal_pin_claimed_list(none_pins, none_owners, 8) == 1 && none_owners[1] == NULL, true);
+
     printf("%d passed, %d failed\n", s_pass, s_fail);
     return s_fail ? 1 : 0;
 }

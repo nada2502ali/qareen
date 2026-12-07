@@ -24,7 +24,7 @@ static int s_role_i = -1;   // the role we hold, -1 when we hold none
  * frame was gone, and then as a wild pointer. */
 static char s_pinval[24];
 static char s_held[16];
-static char s_why[72];
+static char s_why[96];
 
 static void say(const char *text, uint32_t color)
 {
@@ -67,7 +67,11 @@ static void pin_cb(lv_event_t *e)
 {
     (void)e;
     if (!claim_next()) {
-        say2("No free pin: the board holds every one of them.", "No free pin", HB_C_WARN);
+        const char *holders[2] = { NULL };
+        const int n = hb_hal_pin_claimed_list(NULL, holders, 2);
+        snprintf(s_why, sizeof s_why, "No free pin: %.24s holds the rest.",
+                 (n > 0 && holders[0]) ? holders[0] : "the board");
+        say2(s_why, "No free pin", HB_C_WARN);
         return;
     }
     snprintf(s_pinval, sizeof s_pinval, "GPIO %d", s_pin);
@@ -143,8 +147,8 @@ static lv_obj_t *view(lv_obj_t *parent)
     s_role_i = -1;
     s_pin = -1;
     if (!claim_next()) {
-        int pins[8];
-        const char *own[8];
+        int pins[8] = { 0 };
+        const char *own[8] = { NULL };
         const int n = hb_hal_pin_claimed_list(pins, own, 8);
         snprintf(s_pinval, sizeof s_pinval, "none free");
         /* The holder's name is copied into this frame's own buffer: an option
@@ -156,6 +160,7 @@ static lv_obj_t *view(lv_obj_t *parent)
          * box is built for one shape. */
         const hb_opt_t none[] = {
             { "Pin",       "none free", HB_OPT_READOUT, NULL, NULL },
+            { "Held by",   s_held,      HB_OPT_READOUT, NULL, NULL },
             { "Direction", "locked", HB_OPT_READOUT, NULL, NULL },
             { "Pull",      "locked", HB_OPT_LOCKED,  NULL, NULL },
             { "Drive",     "locked", HB_OPT_LOCKED,  NULL, NULL },
@@ -163,7 +168,7 @@ static lv_obj_t *view(lv_obj_t *parent)
         };
         hb_appbox_options(s_box, none, (uint8_t)(sizeof none / sizeof none[0]));
         hb_appbox_set_state(s_box, "NO PIN", HB_C_WARN);
-        snprintf(s_why, sizeof s_why, "No free pin: %s and %d others belong to the board.",
+        snprintf(s_why, sizeof s_why, "No free pin: %.24s and %d others belong to the board.",
                  own[0] ? own[0] : "the header", n > 1 ? n - 1 : 0);
         say2("No free pin on this board.", "No free pin", HB_C_WARN);
         return s_box;
