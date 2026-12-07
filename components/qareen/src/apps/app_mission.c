@@ -23,6 +23,9 @@ static void render(void)
     hb_app_row(s_body, "Token", sc->token_installed ? sc->token_id : "none",
                hb_scope_confirmed() ? HB_C_OK : HB_C_WARN);
     hb_app_row(s_body, "Operator", sc->token_installed ? sc->operator_name : "-", HB_C_TXT2);
+    // Two expiry modes, two names. A reader must be able to tell a token bounded
+    // by a wall window from one bounded by a session cap without reading a manual.
+    hb_app_row(s_body, "Expiry", hb_scope_mode_str(), HB_C_TXT2);
     snprintf(b, sizeof(b), "%lu", (unsigned long)hb_scope_denied());
     hb_app_row(s_body, "Out of scope blocked", b, hb_scope_denied() ? HB_C_WARN : HB_C_TXT2);
     hb_app_row(s_body, "Evidence case", hb_evidence_case(), HB_C_TXT2);
@@ -40,10 +43,17 @@ static void new_scope_cb(lv_event_t *e)
 static void install_cb(lv_event_t *e)
 {
     (void)e;
+    // A token arrives by the file transfer page, which lands it in inbox/. The
+    // tokens/ directory is the same thing for an operator who copied it onto the
+    // card by hand, so both are tried and the second only if the first is absent.
     char path[96];
-    snprintf(path, sizeof path, "%s/tokens/token.qrt", hb_hal_storage_root());
-    if (hb_scope_install_token_file(path) != HB_OK)
-        HB_LOGW("mission", "token refused: %s", hb_scope_last_refusal());
+    snprintf(path, sizeof path, "%s/inbox/token.qrt", hb_hal_storage_root());
+    hb_result_t r = hb_scope_install_token_file(path);
+    if (r == HB_ERR_NO_HW) {
+        snprintf(path, sizeof path, "%s/tokens/token.qrt", hb_hal_storage_root());
+        r = hb_scope_install_token_file(path);
+    }
+    if (r != HB_OK) HB_LOGW("mission", "token refused: %s", hb_scope_last_refusal());
     render();
 }
 
@@ -94,9 +104,10 @@ static const hb_app_t APP = {
     .id = "mission", .name = "Mission Center", .summary = "Assessment scope, confirmation, evidence",
     .cat = HB_CAT_OFFENSIVE, .perms = HB_PERM_STORAGE_W, .icon = "mission",
     // Creating a scope is the act that unlocks everything else, so this screen
-    // carries the token install step: an armed launch is what writes the record.
-    // It cannot require a scope of its own, or no scope could ever be made.
-    .needs_confirm = true,
+    // carries the token install step and cannot require a token or a confirmation
+    // of its own, or no token could ever be installed. It used to ask to be armed,
+    // which was a second lock on the one door with the key behind it.
+    .needs_confirm = false,
     .view = view,
 };
 

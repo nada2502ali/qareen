@@ -103,16 +103,44 @@ int main(void)
            HB_TOKEN_ERR_NOT_YET);
     expect("no trusted clock", hb_token_verify(b, n, fake_verify, now, HB_CLOCK_UNSET, NULL),
            HB_TOKEN_ERR_CLOCK);
-    // A monotonic clock cannot place the window, but it can still see an
-    // absolute instant that has already passed.
-    expect("monotonic clock, window passed",
+    // A wall-window token does not degrade onto a monotonic clock: the window it
+    // was issued for cannot be placed, so it is refused rather than quietly
+    // continuing under a bound the operator never signed.
+    expect("wall token on a monotonic clock",
+           hb_token_verify(b, n, fake_verify, now, HB_CLOCK_MONOTONIC, NULL),
+           HB_TOKEN_ERR_CLOCK);
+    expect("wall token on a monotonic clock, window passed",
            hb_token_verify(b, n, fake_verify, now + 7200, HB_CLOCK_MONOTONIC, NULL),
-           HB_TOKEN_ERR_EXPIRED);
-    expect("monotonic clock, window open",
-           hb_token_verify(b, n, fake_verify, now, HB_CLOCK_MONOTONIC, NULL), HB_TOKEN_OK);
+           HB_TOKEN_ERR_CLOCK);
+
+    // The other mode: issued as a session cap with no wall window at all. It runs
+    // where there is no disciplined clock, and only that mode does.
+    n = build(b, "192.168.1.0/24", all, 0, 0, 900, 7, HB_TOKEN_FLAG_MONOTONIC_ONLY);
+    expect("session-cap token, no clock at all",
+           hb_token_verify(b, n, fake_verify, -1, HB_CLOCK_UNSET, NULL), HB_TOKEN_ERR_CLOCK);
+    expect("session-cap token, monotonic clock",
+           hb_token_verify(b, n, fake_verify, -1, HB_CLOCK_MONOTONIC, &t), HB_TOKEN_OK);
+    checks++;
+    if (!t.monotonic_only || t.max_session_s != 900 || t.not_after != 0) {
+        failures++;
+        printf("FAIL session-cap fields: mode %d cap %u after %ld\n", (int)t.monotonic_only,
+               (unsigned)t.max_session_s, (long)t.not_after);
+    }
+    expect("session-cap token, sntp clock",
+           hb_token_verify(b, n, fake_verify, now, HB_CLOCK_SNTP, NULL), HB_TOKEN_OK);
+    n = build(b, "192.168.1.0/24", all, 0, 0, 0, 7, HB_TOKEN_FLAG_MONOTONIC_ONLY);
+    expect("session-cap token with no cap", hb_token_verify(b, n, fake_verify, -1, HB_CLOCK_MONOTONIC, NULL),
+           HB_TOKEN_ERR_FORMAT);
+    n = build(b, "192.168.1.0/24", all, now - 60, now + 3600, 900, 7, HB_TOKEN_FLAG_MONOTONIC_ONLY);
+    expect("session-cap token that also carries a window",
+           hb_token_verify(b, n, fake_verify, -1, HB_CLOCK_MONOTONIC, NULL), HB_TOKEN_ERR_FORMAT);
+    n = build(b, "192.168.1.0/24", all, now - 60, now + 3600, 1800, 7, 0x02);
+    expect("a flag this build does not have",
+           hb_token_verify(b, n, fake_verify, now, HB_CLOCK_SNTP, NULL), HB_TOKEN_ERR_FORMAT);
 
     // One flipped byte in the body is caught by the signature, and so is one in
     // the header: the signed range is both.
+    n = build(b, "192.168.1.0/24", all, now - 60, now + 3600, 1800, 7, 0);
     b[30] ^= 0x01;
     expect("body byte flipped", hb_token_verify(b, n, fake_verify, now, HB_CLOCK_SNTP, NULL),
            HB_TOKEN_ERR_SIG);

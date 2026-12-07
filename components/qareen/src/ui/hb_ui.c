@@ -198,6 +198,24 @@ static void fit_workspace(lv_obj_t *w)
     for (uint32_t i = 0; i < n; i++) total += lv_obj_get_height(lv_obj_get_child(w, i));
     if (total <= avail) return;
 
+    // A page that overflows by less than one line box does not need a scroll
+    // region: it needs its own padding back. Left alone it drew a one-pixel
+    // scroll bar, which reads as a speck on the edge rather than "there is more",
+    // and a reader is right to read that as damage.
+    const lv_coord_t lh = hb_fonts()->f_xs->line_height;
+    if (total - avail <= lh) {
+        const lv_coord_t pad = lv_obj_get_style_pad_top(w, 0);
+        if (pad > 2) {
+            lv_obj_set_style_pad_top(w, 2, 0);
+            lv_obj_set_style_pad_bottom(w, 2, 0);
+            lv_obj_update_layout(w);
+            const int32_t avail2 = lv_obj_get_content_height(w);
+            int32_t total2 = gap * (int32_t)(n - 1);
+            for (uint32_t i = 0; i < n; i++) total2 += lv_obj_get_height(lv_obj_get_child(w, i));
+            if (total2 <= avail2) return;
+        }
+    }
+
     // The page is taller than the panel. It used to be scaled down to fit, which
     // meant a paragraph given 37 px for four lines had its last line cut by the
     // frame edge: a finished-looking page that had silently dropped a fact. A
@@ -257,13 +275,20 @@ void hb_ui_open_app(const char *id)
         }
         lv_obj_clean(s_app_workspace);
         lv_obj_clean(s_app_activity);
-        lv_obj_t *msg = hb_label(s_app_workspace, r == HB_ERR_SCOPE
-                                 ? "This application only runs inside a confirmed assessment scope."
-                                 : r == HB_ERR_PERM
-                                 ? "Grant the permissions it declares, then start it again."
-                                 : "It cannot start on this board.", HB_C_TXT2, hb_fonts()->f_sm);
-        lv_obj_set_width(msg, lv_pct(90));
-        lv_label_set_long_mode(msg, LV_LABEL_LONG_WRAP);
+        // Each refusal says the thing that actually refused it. The old pair told
+        // an operator to grant permissions when the app was simply not armed,
+        // which sends them to the wrong screen and leaves the real cause unstated.
+        const char *why = r == HB_ERR_SCOPE
+            ? "This application only runs inside a scope a signed token authorises. Install one in Mission Center."
+            : r == HB_ERR_PERM
+            ? "Grant the permissions it declares, then start it again."
+            : r == HB_ERR_STATE
+            ? "Arm it first: this application asks for a confirmation before it runs."
+            : "It cannot start on this board.";
+        // hb_app_note measures its own wrapped height from the line box. As a raw
+        // label this sentence resolved to zero height on a short board and the
+        // page showed REFUSED with nothing under it.
+        hb_app_note(s_app_workspace, why, HB_C_TXT2);
         fit_workspace(s_app_workspace);
         page_show(s_app);
         return;

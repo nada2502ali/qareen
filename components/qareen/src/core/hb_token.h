@@ -43,6 +43,11 @@
 // this file returns is a status, and the caller installs nothing until it gets
 // HB_TOKEN_OK.
 
+// Flags. A token is issued for one of two clocks, and the device never converts
+// one into the other: a wall-window token is refused wherever the window cannot
+// be evaluated, and only a token issued as monotonic-only runs without a clock.
+#define HB_TOKEN_FLAG_MONOTONIC_ONLY 0x01u
+
 #define HB_TOKEN_MAGIC      "QRT1"
 #define HB_TOKEN_VERSION    1
 #define HB_TOKEN_BODY_LEN   120
@@ -74,6 +79,7 @@ typedef struct {
     int64_t  not_after;
     uint32_t max_session_s;
     uint32_t key_id;
+    bool     monotonic_only;   // issued as a session cap with no wall window
     uint32_t net_be;
     uint32_t mask_be;
 } hb_token_t;
@@ -94,6 +100,10 @@ typedef hb_token_sig_t (*hb_token_verify_fn)(const uint8_t *msg, size_t len,
                                              uint32_t key_id);
 
 const char *hb_token_status_name(hb_token_status_t s);
+
+// How the token's expiry is bounded, in words a screen can show: "wall window"
+// or "session cap". Two modes, two names, never the same one for both.
+const char *hb_token_mode_name(bool monotonic_only);
 
 // Parse and verify. Reads the fields, checks the format, calls the verifier, and
 // only then checks the clock window and the scope. out may be NULL when the

@@ -20,6 +20,11 @@ const char *hb_token_status_name(hb_token_status_t s)
     }
 }
 
+const char *hb_token_mode_name(bool monotonic_only)
+{
+    return monotonic_only ? "session cap" : "wall window";
+}
+
 static uint16_t rd16(const uint8_t *p) { return (uint16_t)(p[0] | ((uint16_t)p[1] << 8)); }
 static uint32_t rd32(const uint8_t *p)
 {
@@ -53,7 +58,7 @@ hb_token_status_t hb_token_verify(const uint8_t *blob, size_t len,
     if (!blob || len < HB_TOKEN_HDR_LEN + 2 || len > HB_TOKEN_MAX_LEN) return HB_TOKEN_ERR_FORMAT;
     if (memcmp(blob, HB_TOKEN_MAGIC, 4) != 0) return HB_TOKEN_ERR_FORMAT;
     if (blob[4] != HB_TOKEN_VERSION) return HB_TOKEN_ERR_FORMAT;
-    if (blob[5] != 0) return HB_TOKEN_ERR_FORMAT;              // unknown flag: refuse, do not ignore
+    if (blob[5] & ~HB_TOKEN_FLAG_MONOTONIC_ONLY) return HB_TOKEN_ERR_FORMAT;  // unknown flag: refuse
     if (rd16(blob + 6) != HB_TOKEN_BODY_LEN) return HB_TOKEN_ERR_FORMAT;
 
     const uint16_t siglen = rd16(blob + HB_TOKEN_HDR_LEN);
@@ -72,13 +77,23 @@ hb_token_status_t hb_token_verify(const uint8_t *blob, size_t len,
     t.not_after = (int64_t)rd64(blob + 112);
     t.max_session_s = rd32(blob + 120);
     t.key_id = rd32(blob + 124);
+    t.monotonic_only = (blob[5] & HB_TOKEN_FLAG_MONOTONIC_ONLY) != 0;
 
     // An effects mask with a bit this build does not have is a token written for
     // a different product: refuse the whole token rather than run with the bits
     // that happen to line up.
     if (t.effects == 0) return HB_TOKEN_ERR_FORMAT;
     if (t.effects & ~((1u << HB_EFFECT__COUNT) - 1u)) return HB_TOKEN_ERR_FORMAT;
-    if (t.not_after <= t.not_before) return HB_TOKEN_ERR_FORMAT;
+    // Each mode has to carry the bound it claims and nothing ambiguous. A
+    // monotonic-only token has no wall window (both instants zero) and must carry
+    // a session cap, or it would be unbounded. A wall-window token has a window;
+    // it may also carry a cap, which is enforced on top.
+    if (t.monotonic_only) {
+        if (t.max_session_s == 0) return HB_TOKEN_ERR_FORMAT;
+        if (t.not_before != 0 || t.not_after != 0) return HB_TOKEN_ERR_FORMAT;
+    } else if (t.not_after <= t.not_before) {
+        return HB_TOKEN_ERR_FORMAT;
+    }
 
     if (!vf) return HB_TOKEN_ERR_KEY;
     const hb_token_sig_t vr = vf(blob, HB_TOKEN_HDR_LEN, blob + HB_TOKEN_HDR_LEN + 2, siglen, t.key_id);
@@ -88,16 +103,15 @@ hb_token_status_t hb_token_verify(const uint8_t *blob, size_t len,
     // From here the bytes are the signer's. Policy is checked on them, and the
     // order is the order the reason is reported in: the clock first, because an
     // expired token that also names a bad scope is, to the operator, expired.
+    // The two modes are answered separately and never blended. A token issued for
+    // a wall window is refused when the device cannot place that window; it does
+    // not fall back to the session cap, because that would be a different
+    // authorisation from the one the operator signed.
     if (clock == HB_CLOCK_UNSET) return HB_TOKEN_ERR_CLOCK;
-    if (clock == HB_CLOCK_SNTP) {
-        if (now_unix < 0) return HB_TOKEN_ERR_CLOCK;
+    if (!t.monotonic_only) {
+        if (clock != HB_CLOCK_SNTP || now_unix < 0) return HB_TOKEN_ERR_CLOCK;
         if (now_unix < t.not_before) return HB_TOKEN_ERR_NOT_YET;
         if (now_unix > t.not_after) return HB_TOKEN_ERR_EXPIRED;
-    } else {
-        // A monotonic clock cannot place us against a wall window. The session
-        // cap below still bounds the token; the window is checked when the
-        // network disciplines the clock, and this verdict is marked in the log.
-        if (now_unix >= 0 && now_unix > t.not_after) return HB_TOKEN_ERR_EXPIRED;
     }
 
     if (hb_token_parse_cidr(t.cidr, &t.net_be, &t.mask_be) != HB_OK) return HB_TOKEN_ERR_SCOPE;
@@ -116,8 +130,8 @@ hb_token_status_t hb_token_covers(const hb_token_t *t, hb_effect_t e,
     if ((t->effects & (1u << (unsigned)e)) == 0) return HB_TOKEN_ERR_EFFECT;
 
     if (clock == HB_CLOCK_UNSET) return HB_TOKEN_ERR_CLOCK;
-    if (clock == HB_CLOCK_SNTP) {
-        if (now_unix < 0) return HB_TOKEN_ERR_CLOCK;
+    if (!t->monotonic_only) {
+        if (clock != HB_CLOCK_SNTP || now_unix < 0) return HB_TOKEN_ERR_CLOCK;
         if (now_unix < t->not_before) return HB_TOKEN_ERR_NOT_YET;
         if (now_unix > t->not_after) return HB_TOKEN_ERR_EXPIRED;
     }

@@ -23,6 +23,7 @@ typedef struct {
     char case_id[17];
     uint32_t token_effects;   // bit per hb_effect_t
     uint32_t max_session_s;   // 0 means the token sets no session cap
+    bool monotonic_only;      // the token was issued as a session cap, no wall window
     int64_t  token_not_after;
     uint64_t token_install_ms;
 } hb_scope_t;
@@ -44,6 +45,9 @@ bool hb_scope_confirmed(void);          // active, token installed, and the toke
 bool hb_scope_token_valid(void);        // the token half alone, re-checked on every call
 uint32_t hb_scope_token_effects(void);  // 0 when no token is installed
 const char *hb_scope_last_refusal(void); // why the last install failed, or ""
+// "wall window", "session cap", or "none". The two modes are named differently
+// everywhere they are shown, because they are not the same promise.
+const char *hb_scope_mode_str(void);
 bool hb_scope_allows(uint32_t ip_be);
 uint32_t hb_scope_denied(void);         // out-of-scope attempts, shown in the audit log
 const hb_scope_t *hb_scope_current(void);

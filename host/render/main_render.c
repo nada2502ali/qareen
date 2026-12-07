@@ -117,7 +117,7 @@ static void collect_texts(lv_obj_t *o, FILE *j, int *count, int depth, lv_area_t
 // The app box: the options surface is the same object in every application, so
 // the frame is expected to carry its counter and the first of its actions.
 static const char *const W_WIFI[]    = { "Scan", NULL };
-static const char *const W_SENSORS[] = { "LIVE READINGS", NULL };
+static const char *const W_SENSORS[] = { "SENSORS", NULL };
 
 // The recovery page carries the same three facts on every board whatever state
 // it is in: which state, what that means, and what to do next. The frame name

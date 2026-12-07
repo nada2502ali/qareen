@@ -83,8 +83,10 @@ hb_result_t hb_app_launch(const char *id)
         }
     }
     if (s->app->needs_confirm && !s->armed) {
+        // Its own code: an unarmed app is not a permissions problem, and saying
+        // so sends the operator to a screen that will not fix it.
         HB_LOGW("app", "%s denied: not armed", id);
-        return HB_ERR_PERM;
+        return HB_ERR_STATE;
     }
     s->armed = false;   // a confirmation covers one launch
 

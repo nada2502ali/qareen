@@ -75,16 +75,6 @@ hb_result_t hb_scope_install_token(const uint8_t *blob, size_t len)
         hb_event_publish_simple(HB_EV_SCOPE_CHANGED, 3, 0);
         return HB_ERR_ARG;
     }
-    // A token with neither a session cap nor a disciplined clock has no bound
-    // this device can enforce, and an unbounded authorisation is the button
-    // again with a signature on it.
-    if (clk != HB_CLOCK_SNTP && t.max_session_s == 0) {
-        snprintf(s_last_refusal, sizeof s_last_refusal, "%.63s", hb_token_status_name(HB_TOKEN_ERR_CLOCK));
-        HB_LOGW("scope", "token refused: no session cap and no trusted clock");
-        hb_event_publish_simple(HB_EV_SCOPE_CHANGED, 3, 0);
-        return HB_ERR_ARG;
-    }
-
     const uint64_t now_ms = (uint64_t)(esp_timer_get_time() / 1000);
     const uint64_t span_ms = t.max_session_s
         ? (uint64_t)t.max_session_s * 1000ull
@@ -104,13 +94,14 @@ hb_result_t hb_scope_install_token(const uint8_t *blob, size_t len)
     snprintf(s_scope.operator_name, sizeof(s_scope.operator_name), "%.24s", t.operator_name);
     snprintf(s_scope.case_id, sizeof(s_scope.case_id), "%.16s", t.case_id);
     s_scope.token_effects = t.effects;
+    s_scope.monotonic_only = t.monotonic_only;
     s_scope.max_session_s = t.max_session_s;
     s_scope.token_not_after = t.not_after;
     s_scope.token_install_ms = now_ms;
     s_last_refusal[0] = '\0';
-    HB_LOGI("scope", "%s authorised by token %s, operator %s, target %s, effects 0x%08x",
+    HB_LOGI("scope", "%s authorised by token %s, operator %s, target %s, effects 0x%08x, %s",
             s_scope.id, s_scope.token_id, s_scope.operator_name, s_scope.cidr,
-            (unsigned)s_scope.token_effects);
+            (unsigned)s_scope.token_effects, hb_token_mode_name(t.monotonic_only));
     hb_event_publish_simple(HB_EV_SCOPE_CHANGED, 2, 0);
     return HB_OK;
 }
@@ -160,9 +151,14 @@ bool hb_scope_token_valid(void)
         const uint64_t cap = (uint64_t)s_scope.max_session_s * 1000ull;
         if (now_ms > s_scope.token_install_ms && now_ms - s_scope.token_install_ms > cap) return false;
     }
+    // The mode decides which bound is checked, and a wall-window token is never
+    // checked against the cap instead of the window: a device that lost its clock
+    // after install stops honouring a wall token, it does not quietly continue on
+    // the cap.
     const hb_clock_t clk = hb_time_clock();
     if (clk == HB_CLOCK_UNSET) return false;
-    if (clk == HB_CLOCK_SNTP) {
+    if (!s_scope.monotonic_only) {
+        if (clk != HB_CLOCK_SNTP) return false;
         const int64_t now = hb_time_unix();
         if (now < 0 || now > s_scope.token_not_after) return false;
     }
@@ -176,6 +172,11 @@ bool hb_scope_confirmed(void)
 
 uint32_t hb_scope_token_effects(void) { return s_scope.token_installed ? s_scope.token_effects : 0; }
 const char *hb_scope_last_refusal(void) { return s_last_refusal; }
+
+const char *hb_scope_mode_str(void)
+{
+    return s_scope.token_installed ? hb_token_mode_name(s_scope.monotonic_only) : "none";
+}
 
 bool hb_scope_allows(uint32_t ip_be)
 {

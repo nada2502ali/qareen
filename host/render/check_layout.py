@@ -162,7 +162,35 @@ def main(layout_path, ppm_path):
     # dominant colour failed every app page for it. A row is clean when its own
     # margin pixels are uniform; a glyph, a box edge or a tile reaching the edge
     # makes them differ.
+    # A scroll bar is chrome, not content. It sits in the last pixels of the
+    # content band by design, and its whole job is to say "there is more below",
+    # so a rule that reads it as ink in the margin is a rule that fires on the
+    # page working correctly. The exemption is narrow: one colour filling the
+    # right edge for at least eight consecutive rows and nothing else, which a
+    # glyph, a rule or a stray tile edge cannot satisfy.
+    def right_is_bar(y):
+        row = px[y * W * 3:(y + 1) * W * 3]
+        right = {row[x * 3:x * 3 + 3] for x in range(W - 4, W)}
+        left = {row[x * 3:x * 3 + 3] for x in range(0, 4)}
+        return len(right) == 1 and right != left
+
+    runs, exempt = [], set()
     for y in range(top, bot + 1):
+        if not right_is_bar(y):
+            continue
+        if runs and y == runs[-1][-1] + 1:
+            runs[-1].append(y)
+        else:
+            runs.append([y])
+    for r in runs:
+        if len(r) >= 8:
+            exempt.update(r)
+    if exempt:
+        print(f'  note: scroll bar in the right margin, {len(exempt)} rows, exempt from P1')
+
+    for y in range(top, bot + 1):
+        if y in exempt:
+            continue
         row = px[y * W * 3:(y + 1) * W * 3]
         cells = [row[x * 3:x * 3 + 3] for x in list(range(0, 4)) + list(range(W - 4, W))]
         if len(set(cells)) > 1:

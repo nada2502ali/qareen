@@ -1,0 +1,50 @@
+#pragma once
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#include "hb_types.h"
+#include "hb_gate.h"
+
+// Running an effect, and recording what actually happened.
+//
+// The gate answers "may this run". That is half of an audit trail. The other half
+// is what the effect did, and a return code is not that: HB_OK from a driver
+// means the call was accepted, not that anything reached the world. A keypress
+// that was typed and a keypress that was executed by the host look identical to
+// the caller.
+//
+// So an effect carries a proof: an observation the effect itself produced and
+// read back, in the effect's own terms. A GPIO drive reads the pin back. A
+// BadUSB payload writes a nonce into a file on its own volume and reads it out
+// again. An IR transmission has nothing to read back until a receiver is in the
+// loop, so its proof is absent and the record says proved=false rather than
+// pretending the return code was evidence.
+//
+// Two records per gated run, and they answer different questions:
+//   hb_gate_check_target() writes "may it run, and under what token";
+//   hb_effect_record()     writes "what it did, and what was observed".
+// A refused run writes only the first, because nothing ran.
+
+#define HB_EFFECT_PROOF_KIND 16
+#define HB_EFFECT_PROOF_VALUE 64
+
+typedef struct {
+    bool proved;                            // the effect was observed to have happened
+    char kind[HB_EFFECT_PROOF_KIND];        // "read-back", "nonce", "rx-count", ...
+    char value[HB_EFFECT_PROOF_VALUE];      // the observation, as the effect reports it
+} hb_effect_proof_t;
+
+// The body of an effect: does the work and fills in whatever proof it can.
+typedef hb_result_t (*hb_effect_body_fn)(void *ctx, hb_effect_proof_t *proof);
+
+void hb_effect_proof_set(hb_effect_proof_t *p, bool proved, const char *kind, const char *value);
+
+// Gate, run, record. Returns the gate's refusal as HB_ERR_PERM without running
+// the body, or the body's own result.
+hb_result_t hb_effect_run(hb_effect_t e, uint32_t target_ip_be, const char *source,
+                          hb_effect_body_fn body, void *ctx);
+
+// Record an outcome for an effect whose gate was asked elsewhere (the IR front
+// end gates itself at the hardware boundary). No gate call, no second decision.
+void hb_effect_record(hb_effect_t e, uint32_t target_ip_be, const char *source,
+                      hb_result_t result, const hb_effect_proof_t *proof);

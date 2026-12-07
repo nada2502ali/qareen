@@ -28,6 +28,7 @@ typedef enum {
     HB_EFFECT_JAM,            // a class the register refuses
     HB_EFFECT_CRED_CAPTURE,   // a class the register refuses
     HB_EFFECT_FLOOD,          // a class the register refuses
+    HB_EFFECT_GPIO_DRIVE,     // drive a pin on the header: an action on the world
     HB_EFFECT__COUNT
 } hb_effect_t;
 
@@ -93,6 +94,7 @@ static inline const char *hb_gate_effect_name(hb_effect_t e)
     case HB_EFFECT_JAM:         return "jamming";
     case HB_EFFECT_CRED_CAPTURE:return "credential capture";
     case HB_EFFECT_FLOOD:       return "flood";
+    case HB_EFFECT_GPIO_DRIVE:  return "pin drive";
     default:                    return "?";
     }
 }

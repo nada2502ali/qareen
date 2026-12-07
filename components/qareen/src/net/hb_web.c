@@ -88,6 +88,16 @@ static void capture_path(char *out, size_t n, const char *leaf)
              hb_hal_storage_root(), hb_evidence_case(), leaf ? leaf : "");
 }
 
+// Where a received file lands. Not the case's captures directory: that is where
+// the device writes artifacts it has hashed and chained, and a file pushed in
+// from the network has neither, so an upload parked there would be an artifact
+// that looks like evidence and is not. The inbox is also how a signed scope token
+// reaches the device, which is why receiving one cannot require a token first.
+static void inbox_path(char *out, size_t n, const char *leaf)
+{
+    snprintf(out, n, "%.100s/inbox/%.64s", hb_hal_storage_root(), leaf ? leaf : "");
+}
+
 static bool name_ok(const char *n)
 {
     size_t l = strlen(n);
@@ -162,8 +172,10 @@ static esp_err_t put_file(httpd_req_t *r)
         httpd_resp_sendstr(r, "limit is 256 KB");
         return ESP_OK;
     }
-    char path[256];
-    capture_path(path, sizeof path, name);
+    char dir[128], path[256];
+    inbox_path(dir, sizeof dir, "");
+    mkdir(dir, 0777);
+    inbox_path(path, sizeof path, name);
     FILE *f = fopen(path, "wb");
     if (!f) { httpd_resp_set_status(r, "507 Insufficient Storage"); httpd_resp_sendstr(r, "cannot write"); return ESP_OK; }
     char buf[512];
@@ -176,8 +188,8 @@ static esp_err_t put_file(httpd_req_t *r)
         left -= got;
     }
     fclose(f);
-    HB_LOGI("web", "stored %s (%d bytes)", name, (int)r->content_len);
-    httpd_resp_sendstr(r, "stored\n");
+    HB_LOGI("web", "stored inbox/%s (%d bytes)", name, (int)r->content_len);
+    httpd_resp_sendstr(r, "stored in inbox\n");
     return ESP_OK;
 }
 

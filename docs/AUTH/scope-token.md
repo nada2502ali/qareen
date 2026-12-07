@@ -32,7 +32,7 @@ into reading a field at a different offset than the signer wrote it.
 | --- | --- | --- |
 | 0 | 4 | magic `QRT1` |
 | 4 | 1 | version, 1 |
-| 5 | 1 | flags, 0 today; an unknown bit refuses the token |
+| 5 | 1 | flags: bit 0 = issued as a session cap (no wall window); any other bit refuses the token |
 | 6 | 2 | body length, must be 120 |
 | 8 | 8 | token id |
 | 16 | 24 | operator, UTF-8, NUL padded |
@@ -66,25 +66,37 @@ Signature before policy is deliberate. A refusal that names "expired" for bytes
 nobody signed would tell an operator their token was fine except for the clock,
 which is a lie that leads them to the wrong fix.
 
-## The clock is the hard part, and it is answered fail-closed
+## Two expiry modes, and they are never the same thing
 
 The device has no battery-backed clock. `hb_time.h` states the rule: nothing
-pretends to know the date until the network has told it.
+pretends to know the date until the network has told it. So a token is issued in
+one of two modes, and the flag byte says which:
 
-- **No disciplined clock (`HB_CLOCK_UNSET`)**: the token is refused, with the
-  reason `no trusted clock, so an expiry cannot be checked`. An expiry that
-  cannot be evaluated is not an expiry, and a token that might have expired last
-  week must not unlock a radio.
-- **SNTP**: the full window is enforced, and re-checked on every gate call, not
-  once at install.
-- **Monotonic only**: the wall window cannot be placed, so an absolute instant
-  that has already passed still refuses, and a token with no session cap is
-  refused at install. A cap alone is a bound this device can actually enforce.
+| flags bit 0 | mode | what bounds it | where it runs |
+| --- | --- | --- | --- |
+| 0 | **wall window** | not-before and not-after, plus an optional cap | only with a disciplined (SNTP) clock |
+| 1 | **session cap** | the cap alone; the window fields must be zero | anywhere, including a device that has never been on a network |
 
-This is the one place where the product is deliberately less useful in exchange
-for being honest: a device that has never been on the network cannot install a
-token at all. The alternative, accepting a token on a clock nobody trusts, is the
-defect this whole file exists to avoid.
+The rules that keep the two apart:
+
+- A **wall-window token on a device without a disciplined clock is refused**, with
+  `no trusted clock, so an expiry cannot be checked`. It does not fall back to its
+  cap. Falling back would be a different authorisation from the one the operator
+  signed, and the operator would have no way to know which one they got.
+- A **session-cap token must carry a cap and must not carry a window.** Both
+  violations are refused as a malformed token, not repaired, because a token that
+  carries both is a token whose author meant something the format cannot say.
+- **A device that loses its clock after install stops honouring a wall token.**
+  `hb_scope_token_valid()` re-reads the mode and the clock on every call, so a
+  wall token does not continue on the cap when SNTP drops.
+- **The mode is named wherever the token is shown.** Mission Center's Expiry row
+  and the terminal's `expiry` line read `wall window`, `session cap` or `none`,
+  and every authz and effect record carries `"mode"` beside `"clock"`.
+
+The monotonic mode is a deliberate, labelled relaxation for field use: the device
+can be authorised without a network, and it says on screen and in the record that
+the only bound is the session cap. The long-term answer for a real window is a
+hardware RTC on the board; that is a product decision and is not built.
 
 ## What an expiry does to a live action
 
@@ -133,8 +145,8 @@ clock to `unset` and the signature check to "key unknown" for that reason.
 
 Built:
 
-- `hb_token.c/.h`: format, verification order, policy. 23 host checks in
-  `host/tests/test_token.c`.
+- `hb_token.c/.h`: format, the two expiry modes, verification order, policy.
+  30 host checks in `host/tests/test_token.c`.
 - `hb_crypto_verify_msg()`: one ECDSA P-256 path, now used by both the manifest
   check and the token, so there is one place a signature is verified.
 - `hb_scope_install_token()` and `hb_scope_install_token_file()`: the only doors
@@ -145,6 +157,14 @@ Built:
   shows its id and operator instead of a yes/no. The terminal's `scope` command
   prints the same two fields.
 - `make tests` in `host/render`, so both vector sets run on every push.
+- `hb_effect.c/.h`: an effect carries a proof. `hb_effect_run()` gates, runs and
+  records the outcome with whatever the effect could observe; `hb_effect_record()`
+  records an outcome for a site that gates at the hardware boundary. Two records
+  per gated run, and they answer different questions: "may it run, under what
+  token" and "what did it do, and what was observed". The GPIO app is the first
+  user: it drives a pin, reads it back, and the record carries `proved` and the
+  observation. The IR front end records `proved=false` because no receiver is in
+  the loop, rather than passing a return code off as evidence.
 
 Not built, and named so nobody assumes it:
 
@@ -155,7 +175,7 @@ Not built, and named so nobody assumes it:
   for the signature and say so in the file header.
 - **Revocation.** A token that is valid is valid until it expires. Revoking one
   early needs a distribution path and a list on the device, and neither exists.
-- **A second clock discipline for the field case.** See the open questions.
+
 
 ## Four review passes
 
@@ -169,8 +189,8 @@ token rather than running with the parts that line up.
 
 **Pass 2, truth.** A token cannot be created on the device, so no screen can show
 an authorisation the operator did not receive. An expired token unlocks nothing
-and says expired. A token with no session cap and no trusted clock is refused
-rather than trusted indefinitely. The harness cannot render an authorised scope
+and says expired. A wall-window token never degrades onto the session cap, and a
+session-cap token cannot be issued without a cap. The harness cannot render an authorised scope
 at all. The doc says plainly that no signed token has been produced in this tree
 and that nothing is PROVEN without hardware.
 
@@ -185,14 +205,11 @@ checks, token 23 checks), `make docs-check` green.
 
 ## Open questions for the parent
 
-1. **Who holds the signing key, and where does it live?** The token reuses the
-   manifest key set, so the answer is whatever already signs manifests. If that
-   is a workstation with a PEM on disk, the token's trust is only as good as that
-   file. A hardware key (the DS peripheral path already used for the evidence
-   head) would be stronger and slower to use.
-2. **The field case with no clock.** Today a device that has never been on the
-   network refuses every token. If the product has to work air-gapped, the honest
-   options are a monotonic-only token mode (cap and no wall window, clearly
-   labelled as such on screen) or a hardware RTC. That is a product decision, not
-   a code decision, so it is not made here.
+1. **The signing key is decided: the DS peripheral path**, the same one that
+   signs the evidence head. A PEM on a workstation would make the token only as
+   good as that file, and the token now unlocks every tier-2 row. The station's
+   tooling is still not in this tree.
+2. **The field case is decided: the labelled session-cap mode** is built and
+   named on screen and in the record. A hardware RTC remains the long-term answer
+   for a real wall window on an air-gapped device.
 3. **Revocation**, if a token is ever issued for a job that gets cancelled.

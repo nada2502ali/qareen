@@ -1,0 +1,82 @@
+#include "hb_effect.h"
+#include "hb_scope.h"
+#include "hb_time.h"
+#include "hb_log.h"
+#include <stdio.h>
+#include <string.h>
+#ifndef HB_HOST_BUILD
+#include "hb_evidence.h"
+#include "esp_timer.h"
+#endif
+
+void hb_effect_proof_set(hb_effect_proof_t *p, bool proved, const char *kind, const char *value)
+{
+    if (!p) return;
+    p->proved = proved;
+    snprintf(p->kind, sizeof p->kind, "%.15s", kind ? kind : "");
+    snprintf(p->value, sizeof p->value, "%.63s", value ? value : "");
+}
+
+#ifndef HB_HOST_BUILD
+static void write_record(hb_effect_t e, uint32_t target_ip_be, const char *source,
+                         hb_result_t result, const hb_effect_proof_t *proof)
+{
+    const hb_scope_t *s = hb_scope_current();
+    char target[16];
+    target[0] = '\0';
+    if (target_ip_be) {
+        const uint8_t *b = (const uint8_t *)&target_ip_be;
+        snprintf(target, sizeof target, "%u.%u.%u.%u", b[0], b[1], b[2], b[3]);
+    }
+    char rec[560];
+    const int n = snprintf(rec, sizeof rec,
+        "{\"effect\":\"%s\",\"outcome\":%d,\"proved\":%s,\"proof_kind\":\"%s\","
+        "\"proof\":\"%s\",\"target\":\"%s\",\"source\":\"%s\",\"token\":\"%s\","
+        "\"operator\":\"%s\",\"mode\":\"%s\",\"clock\":\"%s\",\"time_unix\":%ld,"
+        "\"monotonic_ms\":%llu}\n",
+        hb_gate_effect_name(e), (int)result,
+        (proof && proof->proved) ? "true" : "false",
+        (proof && proof->kind[0]) ? proof->kind : "none",
+        (proof && proof->value[0]) ? proof->value : "none",
+        target, source ? source : "?",
+        s->token_installed ? s->token_id : "none",
+        s->token_installed ? s->operator_name : "none",
+        hb_scope_mode_str(), hb_time_source_str(), (long)hb_time_unix(),
+        (unsigned long long)(esp_timer_get_time() / 1000));
+    if (n <= 0 || (size_t)n >= sizeof rec) return;
+    char name[32];
+    snprintf(name, sizeof name, "effect-%05u.json", (unsigned)(hb_evidence_count() + 1));
+    const hb_result_t r = hb_evidence_write(name, rec, (size_t)n, source ? source : "effect", NULL, 0);
+    if (r != HB_OK && r != HB_ERR_NO_HW)
+        HB_LOGE("effect", "outcome record not written (%d)", (int)r);
+}
+#endif
+
+void hb_effect_record(hb_effect_t e, uint32_t target_ip_be, const char *source,
+                      hb_result_t result, const hb_effect_proof_t *proof)
+{
+#ifndef HB_HOST_BUILD
+    write_record(e, target_ip_be, source, result, proof);
+#else
+    (void)e; (void)target_ip_be; (void)source; (void)result; (void)proof;
+#endif
+    if (proof && proof->proved)
+        HB_LOGI("effect", "%s: proved %s=%s", hb_gate_effect_name(e), proof->kind, proof->value);
+    else
+        HB_LOGI("effect", "%s: %d, unproved", hb_gate_effect_name(e), (int)result);
+}
+
+hb_result_t hb_effect_run(hb_effect_t e, uint32_t target_ip_be, const char *source,
+                          hb_effect_body_fn body, void *ctx)
+{
+    if (!body) return HB_ERR_ARG;
+    // The gate records the decision. A refusal ends it here: nothing ran, so
+    // there is no outcome to record and the record must not suggest otherwise.
+    if (hb_gate_check_target(e, target_ip_be) != HB_GATE_ALLOW) return HB_ERR_PERM;
+
+    hb_effect_proof_t proof;
+    memset(&proof, 0, sizeof proof);
+    const hb_result_t r = body(ctx, &proof);
+    hb_effect_record(e, target_ip_be, source, r, &proof);
+    return r;
+}

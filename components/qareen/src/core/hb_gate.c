@@ -46,14 +46,14 @@ static void record_decision(hb_effect_t e, hb_gate_decision_t d, uint32_t target
     char rec[480];
     int n = snprintf(rec, sizeof rec,
         "{\"effect\":\"%s\",\"decision\":\"%s\",\"target\":\"%s\",\"token\":\"%s\","
-        "\"operator\":\"%s\",\"scope\":\"%s\",\"case\":\"%s\",\"clock\":\"%s\","
-        "\"time_unix\":%ld,\"monotonic_ms\":%llu}\n",
+        "\"operator\":\"%s\",\"scope\":\"%s\",\"case\":\"%s\",\"mode\":\"%s\","
+        "\"clock\":\"%s\",\"time_unix\":%ld,\"monotonic_ms\":%llu}\n",
         hb_gate_effect_name(e), hb_gate_decision_name(d), target,
         s->token_installed ? s->token_id : "none",
         s->token_installed ? s->operator_name : "none",
         s->cidr[0] ? s->cidr : "none",
         s->case_id[0] ? s->case_id : "none",
-        hb_time_source_str(), (long)hb_time_unix(),
+        hb_scope_mode_str(), hb_time_source_str(), (long)hb_time_unix(),
         (unsigned long long)(esp_timer_get_time() / 1000));
     if (n <= 0 || (size_t)n >= sizeof rec) return;
     char name[32];

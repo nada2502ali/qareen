@@ -664,3 +664,42 @@ What this does not do: it does not sign anything (the station does, and its
 tooling is not in this tree yet), and it does not revoke. Both are named in
 `docs/AUTH/scope-token.md` so that "the token exists" is not read as "the token
 lifecycle exists".
+
+## D85. Two expiry modes, named differently wherever they appear
+
+A token's bound is either a wall window or a session cap, never both and never a
+fallback between them. The flags byte says which at issue time, and the device
+answers each mode on its own terms: a wall token on a device with no disciplined
+clock is refused, a session-cap token must carry a cap and no window, and a device
+that loses its clock after install stops honouring a wall token instead of
+continuing on the cap.
+
+The reason is that the two are different promises. "This is authorised until
+14:00 on Tuesday" and "this is authorised for the next thirty minutes of this
+session" are both reasonable, and an operator signing one must not receive the
+other. So the mode is a field on the token, a word on the screen (Mission Center's
+Expiry row, the terminal's expiry line) and a field in every authz and effect
+record, and the words are different: `wall window` and `session cap`.
+
+The monotonic mode exists because the product has to be usable in the field
+without a network. It is a labelled relaxation, not a silent one. A hardware RTC
+remains the answer for a real window on an air-gapped device, and that is a board
+decision, not this one.
+
+## D86. An effect carries a proof, not a return code
+
+HB_OK from a driver means the call was accepted, not that anything reached the
+world. A keystroke that was typed and a keystroke the host executed look identical
+to the caller, which is the H12 defect class on the keyboard path and the reason
+B9 has a fifth piece.
+
+So `hb_effect_run()` takes a body that fills in a proof: an observation the effect
+itself produced and read back, in the effect's own terms. The GPIO app reads the
+pin it just drove and records what the pin said. BadUSB will write a nonce into a
+file on its own volume and read it out again. An effect that cannot observe itself
+records `proved=false` rather than presenting its return code as evidence, which
+is what the IR front end does today because no receiver is in the loop.
+
+The seam exists before the features that need it on purpose: the alternative is
+retrofitting a proof field into every effect call site after they are written, and
+the call site that gets missed is the one nobody looks at.

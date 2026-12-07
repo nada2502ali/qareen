@@ -1,5 +1,6 @@
 #include "hb_apps.h"
 #include "hb_hal.h"
+#include "hb_effect.h"
 #include "hb_appbox.h"
 #include <stdio.h>
 
@@ -56,10 +57,21 @@ static void drive_cb(lv_event_t *e)
     s_level = !s_level;
     hb_hal_gpio_config(s_pin, true);
     hb_hal_gpio_write(s_pin, s_level);
+    // A drive that returned success is not a pin that moved. Read it back and
+    // record what the pin actually says: this is the first effect in the product
+    // whose evidence is an observation rather than a return code.
+    int back = -1;
+    const bool read_ok = hb_hal_gpio_read(s_pin, &back) == HB_OK;
+    hb_effect_proof_t proof;
+    char obs[48];
+    snprintf(obs, sizeof(obs), "pin=%d wrote=%d read=%d", s_pin, s_level ? 1 : 0, back);
+    hb_effect_proof_set(&proof, read_ok && back == (s_level ? 1 : 0), "read-back", obs);
+    hb_effect_record(HB_EFFECT_GPIO_DRIVE, 0, "gpio", read_ok ? HB_OK : HB_ERR_NO_HW, &proof);
     set_level_text();
     char b[64];
     snprintf(b, sizeof(b), "GPIO %d driven %s", s_pin, s_level ? "high" : "low");
-    say(b, HB_C_OK);
+    say(proof.proved ? b : "Driven, but the pin did not read back",
+        proof.proved ? HB_C_OK : HB_C_WARN);
     hb_appbox_set_state(s_box, "DRIVEN", HB_C_OK);
 }
 
