@@ -4,17 +4,29 @@
 #include "hb_log.h"
 #include <stdio.h>
 #include <string.h>
+#include <errno.h>
 
 static hb_boot_state_t s_state = HB_BOOT_UNCHECKED;
 static char s_why[160] = "the check has not run";
 
-static size_t slurp(const char *path, uint8_t *out, size_t max)
+/* Three outcomes, because the caller must not report a read failure as an absent
+ * manifest: "there is no manifest" and "there is one I could not read" route to
+ * different states, and only the first is a device that never had one (Q92). */
+typedef enum { READ_OK = 0, READ_MISSING, READ_UNREADABLE } read_t;
+
+static read_t slurp(const char *path, uint8_t *out, size_t max, size_t *got)
 {
+    *got = 0;
     FILE *f = fopen(path, "rb");
-    if (!f) return 0;
-    size_t n = fread(out, 1, max, f);
+    if (!f) return errno == ENOENT ? READ_MISSING : READ_UNREADABLE;
+    const size_t n = fread(out, 1, max, f);
+    const bool over = (fgetc(f) != EOF);   // a file longer than the buffer is truncated
+    const bool bad = ferror(f) != 0;
     fclose(f);
-    return n;
+    if (bad || over) return READ_UNREADABLE;
+    if (n == 0) return READ_UNREADABLE;    // present and empty is not "absent"
+    *got = n;
+    return READ_OK;
 }
 
 hb_boot_state_t hb_boot_trust_check(void)
@@ -32,13 +44,44 @@ hb_boot_state_t hb_boot_trust_check(void)
     char p[160];
 
     snprintf(p, sizeof p, "%s/manifest.bin", root);
-    size_t mlen = slurp(p, man, sizeof man);
-    if (mlen == 0) {
+    size_t mlen = 0;
+    const read_t mr = slurp(p, man, sizeof man, &mlen);
+    if (mr == READ_MISSING) {
         s_state = hb_boot_trust_eval(NULL, 0, NULL, 0, profile, s_why, sizeof s_why);
+    } else if (mr == READ_UNREADABLE) {
+        s_state = HB_BOOT_UNCHECKED;
+        snprintf(s_why, sizeof s_why, "manifest is present but could not be read");
+        HB_LOGE("boot", "%s", s_why);
+        return s_state;
     } else {
         snprintf(p, sizeof p, "%s/manifest.sig", root);
-        size_t siglen = slurp(p, sig, sizeof sig);
-        s_state = hb_boot_trust_eval(man, mlen, sig, siglen, profile, s_why, sizeof s_why);
+        size_t siglen = 0;
+        const read_t sr = slurp(p, sig, sizeof sig, &siglen);
+        if (sr == READ_UNREADABLE) {
+            s_state = HB_BOOT_UNCHECKED;
+            snprintf(s_why, sizeof s_why, "signature is present but could not be read");
+            HB_LOGE("boot", "%s", s_why);
+            return s_state;
+        }
+        /* The length has to be one the named key can produce. Without this a
+         * truncated or swapped signature was judged as a wrong signature (Q92). */
+        if (sr == READ_OK) {
+            hb_manifest_t m;
+            if (hb_manifest_decode(man, mlen, &m) == HB_OK) {
+                const size_t want = hb_crypto_sig_len_for_key(m.key_id);
+                if (want && siglen != want) {
+                    s_state = HB_BOOT_REFUSED;
+                    snprintf(s_why, sizeof s_why,
+                             "signature is %u bytes; key %u produces %u",
+                             (unsigned)siglen, (unsigned)m.key_id, (unsigned)want);
+                    HB_LOGE("boot", "manifest REFUSED: %s", s_why);
+                    return s_state;
+                }
+            }
+        }
+        s_state = hb_boot_trust_eval(man, mlen, sr == READ_MISSING ? NULL : sig,
+                                     sr == READ_MISSING ? 0 : siglen,
+                                     profile, s_why, sizeof s_why);
     }
     if (s_state == HB_BOOT_VERIFIED) HB_LOGI("boot", "manifest %s", s_why);
     else if (s_state == HB_BOOT_ABSENT) HB_LOGW("boot", "manifest absent: %s", s_why);

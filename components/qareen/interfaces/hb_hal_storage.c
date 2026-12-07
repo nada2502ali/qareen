@@ -6,30 +6,73 @@
 #include "hb_log.h"
 
 static bool s_mounted;
+static hb_storage_state_t s_state = HB_STORAGE_ABSENT;
 static const char *ROOT = "/storage";
 static wl_handle_t s_wl;
 
 const char *hb_hal_storage_root(void) { return ROOT; }
+hb_storage_state_t hb_hal_storage_state(void) { return s_state; }
+
+const char *hb_storage_state_name(hb_storage_state_t st)
+{
+    switch (st) {
+    case HB_STORAGE_MOUNTED:   return "mounted";
+    case HB_STORAGE_FORMATTED: return "formatted (was blank)";
+    case HB_STORAGE_DAMAGED:   return "damaged, not formatted";
+    default:                   return "unavailable";
+    }
+}
+
+/* Is the FAT partition untouched? An unformatted or factory-blank volume reads as
+ * all 0xFF. Anything else has a filesystem on it - possibly a damaged one - and a
+ * damaged filesystem is exactly what must not be erased. */
+static bool partition_is_blank(void)
+{
+    const esp_partition_t *pt = esp_partition_find_first(ESP_PARTITION_TYPE_DATA,
+                                                         ESP_PARTITION_SUBTYPE_DATA_FAT, "storage");
+    if (!pt) return false;
+    uint8_t sec[32];
+    if (esp_partition_read(pt, 0, sec, sizeof sec) != ESP_OK) return false;
+    for (size_t i = 0; i < sizeof sec; i++)
+        if (sec[i] != 0xFF) return false;
+    return true;
+}
 bool hb_hal_storage_mounted(void) { return s_mounted; }
 
 hb_result_t hb_hal_storage_mount(void)
 {
     if (s_mounted) return HB_OK;
-    const esp_vfs_fat_mount_config_t cfg = {
-        .format_if_mount_failed = true,
+    /* First attempt: never format. A volume with a filesystem on it is mounted or
+     * refused; the old code answered any failure by formatting, which is how an
+     * evidence trail disappears without a line in the log. */
+    esp_vfs_fat_mount_config_t cfg = {
+        .format_if_mount_failed = false,
         .max_files = 8,
         .allocation_unit_size = 4096,
     };
     esp_err_t e = esp_vfs_fat_spiflash_mount_rw_wl(ROOT, "storage", &cfg, &s_wl);
+    if (e != ESP_OK && hb_storage_may_format(partition_is_blank())) {
+        /* A blank volume is the one case where formatting loses nothing, and it is
+         * what makes a freshly flashed device work at all. */
+        cfg.format_if_mount_failed = true;
+        HB_LOGW("storage", "volume is blank; formatting it");
+        e = esp_vfs_fat_spiflash_mount_rw_wl(ROOT, "storage", &cfg, &s_wl);
+        if (e == ESP_OK) {
+            s_state = HB_STORAGE_FORMATTED;
+            HB_LOGW("storage", "formatted a blank volume at %s", ROOT);
+        }
+    }
     if (e != ESP_OK) {
-        HB_LOGE("storage", "mount failed: %s", esp_err_to_name(e));
+        s_state = HB_STORAGE_DAMAGED;
+        HB_LOGE("storage", "mount refused, volume left as it is: %s", esp_err_to_name(e));
         return HB_ERR;
     }
     mkdir("/storage/logs", 0777);
     mkdir("/storage/cases", 0777);
     mkdir("/storage/exports", 0777);
     s_mounted = true;
-    HB_LOGI("storage", "mounted at %s", ROOT);
+    if (s_state != HB_STORAGE_FORMATTED) s_state = HB_STORAGE_MOUNTED;
+    if (s_state == HB_STORAGE_MOUNTED) HB_LOGI("storage", "mounted at %s", ROOT);
     return HB_OK;
 }
 

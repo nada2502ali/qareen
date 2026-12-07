@@ -1711,3 +1711,55 @@ failure read as "signature does not verify" - indistinguishable from tampering.
 Proof: device build clean with the key macros absent (the `#error` guard did not
 fire, which is the negative test), host build and 9 suites green, and a new
 `host/tests/test_keys.c` pins the two ids apart and the PEMs distinct.
+
+## D117 - Q88, Q91, Q92: a mount failure no longer erases the record, and "cannot check" stops reading as "wrong"
+
+Q88. `hb_hal_storage.c` set `format_if_mount_failed = true` on the volume that holds
+the authorisation records, the logs, the cases and - the part that changes the
+severity - `manifest.bin`, which `hb_boottrust_card.c` reads to decide whether this
+image is the one the device's record authorises. Any mount failure formatted it, and
+the format was invisible: the same "mounted at /storage" line as a healthy boot. A
+power cut could therefore turn a device into one that accuses its own firmware,
+permanently, with the wrong reason on screen.
+
+Candidates: (1) remove the flag - leaves a freshly flashed device dead on arrival;
+(2) format only when the operator asks - the console's write commands are refused for
+the life of the device (Q04), so a damaged device would be unrecoverable; (3) format
+only a blank volume, identified by its first sector being all 0xFF, and refuse a
+damaged one with a visible state. Chosen: 3. A format can then only ever happen where
+there was nothing to lose. The settings screen names the four states - mounted,
+formatted (was blank), damaged not formatted, unavailable - instead of a yes/no, so a
+refusal is a fact on screen rather than a silence.
+
+Q91. With no key in the device build, a provisioned device would have reported
+`HB_ERR_MANIFEST_KEY`, which `hb_boottrust.c` mapped to REFUSED, and the gate refuses
+every effect on REFUSED: the device would work but decline everything with a reason
+about the image. The return code already distinguished "no key" from "wrong"; the
+mapping threw it away. `hb_boot_state_for_verify()` keeps them apart and a new
+`HB_BOOT_UNVERIFIABLE` names the missing-key case. Named UNVERIFIABLE rather than
+UNCHECKED because `HB_BOOT_UNCHECKED` already means "the check has not run yet", and
+folding the two would hide the distinction this change exists to make. The gate
+refuses both, because an image the device cannot check is not one it may trust; the
+recovery screen gives the unverifiable case its own wording, which does not accuse the
+image.
+
+Q92. `slurp()` returned 0 for a missing file, an empty file and a read error alike, so
+a truncated read was reported as an absent manifest. It returns three outcomes now:
+missing stays ABSENT, unreadable becomes the not-checked state with its own line, and
+a file longer than the buffer counts as unreadable rather than silently truncated. The
+signature's length is checked against the key the manifest names
+(`hb_crypto_sig_len_for_key`: 72 bytes for the P-256 key, 384 for RSA-3072), so a
+truncated or swapped signature is reported as the wrong length instead of as a wrong
+signature.
+
+Not done tonight, recorded as the next design task: the manifest does not belong on
+the same volume as the evidence. Three candidates - a dedicated data partition, NVS,
+or a manifest region inside the app image - and none ships without research and a
+comparison first.
+
+Proof: `test_storage.c` (the format-only-when-blank rule and the four distinct
+states), `test_boottrust.c` (the mapping, that an unverifiable and a refused image
+give the same decision for every effect, that neither allows anything, and that an
+absent manifest is not an image refusal, plus the signature-length rule). The FAT and
+card paths themselves are device code: they are proved by the device build and by
+reading, and the suite says so rather than implying a run.

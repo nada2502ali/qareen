@@ -10,6 +10,7 @@ const char *hb_boot_state_name(hb_boot_state_t s)
     case HB_BOOT_VERIFIED: return "verified";
     case HB_BOOT_ABSENT:   return "absent";
     case HB_BOOT_REFUSED:  return "refused";
+    case HB_BOOT_UNVERIFIABLE: return "unverifiable";
     default:               return "unchecked";
     }
 }
@@ -46,9 +47,17 @@ hb_boot_state_t hb_boot_trust_eval(const uint8_t *manifest, size_t mlen,
     }
     r = hb_manifest_verify(manifest, mlen, sig, siglen, m.key_id);
     if (r != HB_OK) {
-        if (why && wn) snprintf(why, wn, "signature does not verify (%s)",
-                                hb_crypto_strerror(r));
-        return HB_BOOT_REFUSED;
+        /* A missing key is not a bad signature. Saying "signature does not verify"
+         * for a device that holds no key sends the operator to look for tampering
+         * that did not happen (Q91). */
+        if (r == HB_ERR_MANIFEST_KEY) {
+            if (why && wn) snprintf(why, wn,
+                                    "manifest names key %u; this device holds no key to check it",
+                                    (unsigned)m.key_id);
+        } else if (why && wn) {
+            snprintf(why, wn, "signature does not verify (%s)", hb_crypto_strerror(r));
+        }
+        return hb_boot_state_for_verify(r);
     }
     r = hb_manifest_check_target(&m, running_profile);
     if (r != HB_OK) {

@@ -1,4 +1,6 @@
 #pragma once
+#include "hb_types.h"
+#include "hb_crypto.h"   // the error codes the state mapping names
 #include <stddef.h>
 #include <stdint.h>
 
@@ -15,7 +17,21 @@ typedef enum {
     HB_BOOT_VERIFIED,        // present, signature good, names this board
     HB_BOOT_ABSENT,          // no manifest on the device
     HB_BOOT_REFUSED,         // present and wrong, and the reason is known
+    HB_BOOT_UNVERIFIABLE,    // present, but this device holds no key to check it
 } hb_boot_state_t;
+
+/* "I cannot check this" and "I checked and it is wrong" are different states and
+ * must not read the same. The return code already tells them apart; mapping both to
+ * REFUSED one line later threw that away, so a device with no key looked like a
+ * device with a bad image. Named UNVERIFIABLE rather than UNCHECKED because
+ * HB_BOOT_UNCHECKED already means "the check has not run yet" - folding the two
+ * would hide the distinction this exists to make. */
+static inline hb_boot_state_t hb_boot_state_for_verify(hb_result_t r)
+{
+    if (r == HB_OK) return HB_BOOT_VERIFIED;
+    if (r == HB_ERR_MANIFEST_KEY) return HB_BOOT_UNVERIFIABLE;
+    return HB_BOOT_REFUSED;
+}
 
 // The decision itself, with no file system and no logging, so it can be tested
 // against fixed vectors on the host. manifest may be NULL for "nothing there".

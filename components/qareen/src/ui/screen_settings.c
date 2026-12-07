@@ -7,6 +7,7 @@
 #include "hb_event.h"
 #include "hb_log.h"
 #include "hb_ui.h"
+#include "hb_hal.h"
 #include "hb_lock.h"
 #include "hb_netmgr.h"
 #include "hb_effect.h"
@@ -195,7 +196,15 @@ void hb_screen_settings_build(lv_obj_t *parent)
     hb_kv_row(scol, "Device", st->device_id, HB_C_TXT);
     snprintf(b, sizeof(b), "%u s", (unsigned)st->uptime_s);
     hb_kv_row(scol, "Uptime", b, HB_C_TXT);
-    hb_kv_row(scol, "Storage", st->sd_ok ? "mounted" : "unavailable", st->sd_ok ? HB_C_OK : HB_C_WARN);
+    // The storage row names what happened, not just yes/no: a volume that was
+    // formatted as blank and one that was refused are different facts, and the
+    // person needs the second one to know their evidence is not being written.
+    {
+        const hb_storage_state_t ss = hb_hal_storage_state();
+        const bool ok = ss == HB_STORAGE_MOUNTED;
+        hb_kv_row(scol, "Storage", hb_storage_state_name(ss),
+                  ok ? HB_C_OK : (ss == HB_STORAGE_DAMAGED ? HB_C_DANGER : HB_C_WARN));
+    }
     // Read the queue's own counters: a hardcoded zero here would be a stat with
     // no source, which is the defect this screen exists to avoid.
     snprintf(b, sizeof(b), "%lu of %lu", (unsigned long)hb_event_dropped(),

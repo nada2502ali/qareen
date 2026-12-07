@@ -28,6 +28,15 @@ static rec_copy_t copy_for(hb_boot_state_t st)
                              "This image is signed for this board.",
                              "Nothing to do. Any key opens the launcher.",
                              HB_C_OK };
+    case HB_BOOT_UNVERIFIABLE:
+        // Named separately from a refusal: the image may be perfectly good and this
+        // device simply has no key to check it with, so the screen must not accuse
+        // the image of being wrong.
+        return (rec_copy_t){ "UNVERIFIABLE",
+                             "This board has a manifest but no key to check it with.",
+                             "Provision a key on this device, or flash a build that carries "
+                             "none and accept the no-manifest state. Any key opens the launcher.",
+                             HB_C_WARN };
     case HB_BOOT_ABSENT:
         return (rec_copy_t){ "NO MANIFEST",
                              "This board carries no update manifest.",

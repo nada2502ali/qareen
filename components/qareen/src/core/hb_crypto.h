@@ -11,6 +11,18 @@
 #define HB_ERR_MANIFEST_TARGET   (-21)
 #define HB_ERR_MANIFEST_SIG      (-22)
 #define HB_ERR_MANIFEST_KEY      (-23)
+
+/* How many signature bytes the key a manifest names can produce. A signature file
+ * was read to whatever length it held and handed to the verifier with no check that
+ * the length could belong to that key at all, so a truncated or swapped signature
+ * was judged as a wrong signature rather than as an unreadable file (Q92).
+ * ECDSA P-256 in DER is at most 72 bytes; RSA-3072 is 384. */
+static inline size_t hb_crypto_sig_len_for_key(uint32_t key_id)
+{
+    if (key_id == 1u) return 72;    // HB_KEY_MANIFEST_DEV: ECDSA P-256, DER
+    if (key_id == 2u) return 384;   // HB_KEY_EVIDENCE_DEV: RSA-3072
+    return 0;                       // unknown key: no length to expect
+}
 #define HB_ERR_MANIFEST_DOWNGRADE (-24)
 #define HB_ERR_IMAGE_HASH        (-25)
 #define HB_ERR_CHAIN_BROKEN      (-26)

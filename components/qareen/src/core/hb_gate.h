@@ -144,7 +144,11 @@ static inline hb_gate_decision_t hb_gate_eval(hb_effect_t e, const hb_gate_input
     // flashed from source is entitled to it. A manifest that is present and
     // wrong is a device running an image its own record disowns, and that runs
     // nothing.
-    if (in->boot == HB_BOOT_REFUSED) return HB_GATE_REFUSED_IMAGE;
+    /* A manifest this device cannot check is not a manifest it may trust: the
+     * gated effects stay refused either way, and the boot page is where the
+     * difference between "wrong" and "cannot check" is told to the person. */
+    if (in->boot == HB_BOOT_REFUSED || in->boot == HB_BOOT_UNVERIFIABLE)
+        return HB_GATE_REFUSED_IMAGE;
 
     if (!in->scope_active || !in->scope_confirmed) return HB_GATE_REFUSED_SCOPE;
 

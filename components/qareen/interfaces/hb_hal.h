@@ -196,6 +196,25 @@ hb_result_t hb_hal_sensor_read(size_t idx, char *label, size_t ln, float *value,
                                char *unit, size_t un);
 
 // --- storage -----------------------------------------------------------------
+/* What happened to the evidence volume. A mount failure used to be answered by
+ * formatting the FAT volume, and the format was invisible: the same "mounted at
+ * /storage" line as a healthy boot, so a person found out when the Logs app was
+ * empty and a case id no longer resolved. Only a blank volume may be formatted now;
+ * a damaged one is refused and named (Q88). */
+typedef enum {
+    HB_STORAGE_ABSENT = 0,   /* not mounted yet, or no partition */
+    HB_STORAGE_MOUNTED,      /* mounted, contents kept */
+    HB_STORAGE_FORMATTED,    /* was blank, formatted, nothing to lose */
+    HB_STORAGE_DAMAGED,      /* refused: a damaged volume is not erased */
+} hb_storage_state_t;
+
+hb_storage_state_t hb_hal_storage_state(void);
+const char *hb_storage_state_name(hb_storage_state_t st);
+
+/* The decision itself, pure, so the host can check it: a volume is formatted only
+ * when it is blank. Nothing else may destroy an evidence trail. */
+static inline bool hb_storage_may_format(bool blank) { return blank; }
+
 hb_result_t hb_hal_storage_mount(void);
 bool hb_hal_storage_mounted(void);
 hb_result_t hb_hal_storage_usage(uint32_t *used_kb, uint32_t *total_kb);

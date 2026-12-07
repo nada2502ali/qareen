@@ -1,0 +1,34 @@
+// deps: (none: the rule is a header inline, the device FAT path is not host code)
+// Q88: a mount failure used to be answered by formatting the evidence volume, and
+// the format was invisible. The rule is now that only a blank volume may be
+// formatted. The FAT call itself is device code, so what the host can pin is the
+// rule and the state names the screen shows.
+#include <stdio.h>
+#include <string.h>
+#include "hb_hal.h"
+
+static int s_pass, s_fail;
+static void check(const char *what, bool ok)
+{
+    if (ok) s_pass++;
+    else { s_fail++; printf("  FAIL %s\n", what); }
+}
+
+int main(void)
+{
+    check("a blank volume may be formatted", hb_storage_may_format(true));
+    check("a volume with a filesystem may not", !hb_storage_may_format(false));
+
+    // The four states must be distinguishable: a screen that cannot tell "formatted
+    // because blank" from "refused because damaged" tells the person nothing.
+    const hb_storage_state_t all[] = { HB_STORAGE_ABSENT, HB_STORAGE_MOUNTED,
+                                       HB_STORAGE_FORMATTED, HB_STORAGE_DAMAGED };
+    for (size_t i = 0; i < 4; i++)
+        for (size_t j = i + 1; j < 4; j++)
+            check("states are distinct values", all[i] != all[j]);
+    check("damaged is not reported as mounted", HB_STORAGE_DAMAGED != HB_STORAGE_MOUNTED);
+    check("absent is the zero value, so a static starts honest", HB_STORAGE_ABSENT == 0);
+
+    printf("%d passed, %d failed\n", s_pass, s_fail);
+    return s_fail ? 1 : 0;
+}

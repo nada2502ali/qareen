@@ -105,6 +105,8 @@ hb_result_t hb_hal_sensor_read(size_t i, char *l, size_t ln, float *v, char *u, 
     return HB_ERR_ARG;
 }
 hb_result_t hb_hal_storage_mount(void) { return HB_OK; }
+hb_storage_state_t hb_hal_storage_state(void) { return HB_STORAGE_MOUNTED; }
+const char *hb_storage_state_name(hb_storage_state_t st) { switch (st) { case HB_STORAGE_MOUNTED: return "mounted"; case HB_STORAGE_FORMATTED: return "formatted (was blank)"; case HB_STORAGE_DAMAGED: return "damaged, not formatted"; default: return "unavailable"; } }
 bool hb_hal_storage_mounted(void) { return true; }
 hb_result_t hb_hal_storage_usage(uint32_t *u, uint32_t *t) { if (u) *u = 1300000; if (t) *t = 3900000; return HB_OK; }
 const char *hb_hal_storage_root(void) { return "/storage"; }
