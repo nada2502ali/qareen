@@ -1,17 +1,17 @@
 # Graph Report - qareen  (2026-12-07)
 
 ## Corpus Check
-- 1711 files · ~6,954,302 words
+- 1711 files · ~6,954,642 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 123 file(s) not represented in the graph (top: (none) 36, .fnt 14, .ttf 13)
 
 ## Summary
-- 19275 nodes · 57516 edges · 620 communities (493 shown, 127 thin omitted)
-- Extraction: 67% EXTRACTED · 33% INFERRED · 0% AMBIGUOUS · INFERRED: 18795 edges (avg confidence: 0.85)
+- 19275 nodes · 57515 edges · 616 communities (489 shown, 127 thin omitted)
+- Extraction: 67% EXTRACTED · 33% INFERRED · 0% AMBIGUOUS · INFERRED: 18793 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `3bae20c2`
+- Built from commit: `934b8294`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -48,7 +48,7 @@
 - pycparser_monkeypatch.py
 - LottieLayer
 - GenericSchemaValidator
-- string
+- hb_console.c
 - main
 - lv_display.c
 - lv_span.c
@@ -64,7 +64,7 @@
 - lv_fs_drv_t
 - main
 - lv_blend_helium.h
-- hb-token-mint.c
+- stdint.h
 - lv_cache_entry_t
 - task_draw_cb
 - Schema
@@ -102,7 +102,7 @@
 - test_draw_vector.c
 - lv_vector_stroke_dsc_t
 - Paint
-- fill/stubs.c
+- hb_web.c
 - SvgNode
 - tvgLoader.cpp
 - lv_obj_get_style_text_font
@@ -226,7 +226,7 @@
 - tvgLines.cpp
 - re
 - lv_file_explorer.c
-- hb_lock.c
+- string
 - lv_draw_vector.c
 - Canvas
 - stbtt__buf
@@ -234,7 +234,6 @@
 - vg_lite_blend
 - lv_buttonmatrix_set_map
 - tvgSaver.cpp
-- hb_config.c
 - lv_lru_t
 - lv_anim_t
 - lv_freertos.c
@@ -338,7 +337,6 @@
 - hooks
 - lv_chart_t
 - _set_paint_fill
-- stub_hal.c
 - _set_paint_stroke
 - LZ4_FORCE_O2
 - lv_layer_t
@@ -397,7 +395,7 @@
 - hb_hal_sensor.c
 - lv_draw_glyph_dsc_t
 - lv_textarea_t
-- qareen_start
+- hb_event.c
 - lv_port_lcd_stm32_template.c
 - lv_draw_sw_blend_fill_dsc_t
 - lv_file_explorer_t
@@ -449,7 +447,6 @@
 - TypeHelper<ValueType, typename ValueType::Object>
 - MatrixState
 - lv_imagebutton.c
-- qrcodegen_Mode
 - lv_style_set_text_font
 - vg_lite_color_transform
 - Flashing from a clean machine
@@ -481,7 +478,6 @@
 - lv_vector_blend_t
 - lv_imgfont.c
 - lv_obj_style_t
-- firmware/hb_theme.h
 - Qareen research dossier
 - lv_vector_path_t
 - manifest.json
@@ -574,21 +570,21 @@
 10. `lv_obj_add_event_cb()` - 182 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `D128 - Q115: the reads are above the recovery block, as the comment said` --references--> `claims()`  [INFERRED]
-  docs/DECISIONS.md → components/qareen/src/core/hb_console.c
-- `What an expiry does to a live action` --references--> `hb_scope_confirmed()`  [INFERRED]
-  docs/AUTH/scope-token.md → components/qareen/src/core/hb_scope.c
-- `Design` --references--> `page_show()`  [INFERRED]
-  docs/PLAN/A2-refusal-surface.md → components/qareen/src/ui/hb_ui.c
+- `Q146 - the recovery restart is recorded as NOT gated` --references--> `hb_effect_record_ungated()`  [INFERRED]
+  docs/DECISIONS.md → components/qareen/src/core/hb_effect.c
 - `D106 - Q14: the rule engine becomes the shipped path, and the tests join the gate` --references--> `hb_detect_feed_raw()`  [INFERRED]
   docs/DECISIONS.md → components/qareen/src/core/hb_detect.c
 - `Cost of the decision` --references--> `lv_msgbox_create()`  [INFERRED]
   docs/UI/TOOLKIT.md → components/lvgl/src/widgets/msgbox/lv_msgbox.c
+- `Pattern 6: the check cannot pass, because the thing it checks does not exist` --references--> `hb_app_bar()`  [INFERRED]
+  docs/UI/REFERENCE-CHECKS.md → components/qareen/src/apps/hb_apps_ui.c
+- `Phase 1: finish the screen pass` --references--> `hb_app_body_for()`  [INFERRED]
+  docs/PLAN/QUEUE.md → components/qareen/src/apps/hb_apps_ui.c
 
 ## Import Cycles
 - None detected.
 
-## Communities (620 total, 127 thin omitted)
+## Communities (616 total, 127 thin omitted)
 
 ### Community 0 - "lv_screen_active"
 Cohesion: 0.03
@@ -718,13 +714,13 @@ Nodes (55): LottieExpressions::instance(), LottieLoader::header(), LottieLayer::
 Cohesion: 0.04
 Nodes (17): GenericSchemaValidator, currentError_, depth_, documentStack_, error_, flags_, kDefaultDocumentStackCapacity, kDefaultSchemaStackCapacity (+9 more)
 
-### Community 32 - "string"
-Cohesion: 0.03
-Nodes (106): imaxdiv(), hb_hal_ir_send_nec(), end_cb(), install_cb(), new_scope_cb(), cmd_scope(), hb_claim_by_id(), console_task() (+98 more)
+### Community 32 - "hb_console.c"
+Cohesion: 0.04
+Nodes (62): imaxdiv(), hb_hal_ir_send_nec(), hb_claim_by_id(), console_task(), console_write(), console_write_effect(), hb_console_start(), help() (+54 more)
 
 ### Community 33 - "main"
-Cohesion: 0.05
-Nodes (59): hb_boot_state_name(), hb_boot_trust_eval(), hb_caps_active(), hb_caps_app_available(), hb_caps_has(), hb_caps_hidden_count(), hb_chain_append(), hb_chain_init() (+51 more)
+Cohesion: 0.04
+Nodes (61): csi_rx(), prom_cb(), hb_boot_state_name(), hb_boot_trust_eval(), hb_caps_active(), hb_caps_app_available(), hb_caps_has(), hb_caps_hidden_count() (+53 more)
 
 ### Community 34 - "lv_display.c"
 Cohesion: 0.04
@@ -759,8 +755,8 @@ Cohesion: 0.03
 Nodes (77): Fill, ColorStop, a, b, g, offset, r, LinearGradient (+69 more)
 
 ### Community 42 - "hb_board_profile.h"
-Cohesion: 0.03
-Nodes (82): built_profile(), hb_adc1_channel_for_pin(), hb_board_profile_t, hb_dev_t, hb_input_kind_t, hb_panel_bus_t, hb_pin_role_t, hb_profile_active() (+74 more)
+Cohesion: 0.04
+Nodes (55): built_profile(), hb_adc1_channel_for_pin(), hb_board_profile_t, hb_dev_t, hb_input_kind_t, hb_panel_bus_t, hb_profile_active(), hb_profile_all() (+47 more)
 
 ### Community 43 - "SwShape"
 Cohesion: 0.04
@@ -782,9 +778,9 @@ Nodes (79): lv_obj_get_user_data(), tick_cb(), show_list(), show_options(), hb_a
 Cohesion: 0.06
 Nodes (49): asm_dsc_t, lv_argb8888_blend_normal_to_argb8888_helium(), lv_argb8888_blend_normal_to_argb8888_mix_mask_opa_helium(), lv_argb8888_blend_normal_to_argb8888_with_mask_helium(), lv_argb8888_blend_normal_to_argb8888_with_opa_helium(), lv_argb8888_blend_normal_to_rgb565_helium(), lv_argb8888_blend_normal_to_rgb565_mix_mask_opa_helium(), lv_argb8888_blend_normal_to_rgb565_with_mask_helium() (+41 more)
 
-### Community 48 - "hb-token-mint.c"
-Cohesion: 0.08
-Nodes (26): hb_boot_trust_check(), hb_boot_trust_state(), slurp(), hb_boot_requires_recovery(), hb_boot_sig_len_ok(), hb_boot_sig_range_str(), hb_boot_state_for_verify(), hb_boot_state_t (+18 more)
+### Community 48 - "stdint.h"
+Cohesion: 0.02
+Nodes (69): qrcodegen_Ecc, qrcodegen_Ecc_HIGH, qrcodegen_Ecc_LOW, qrcodegen_Ecc_MEDIUM, qrcodegen_Ecc_QUARTILE, qrcodegen_Mode, qrcodegen_Mode_ALPHANUMERIC, qrcodegen_Mode_BYTE (+61 more)
 
 ### Community 49 - "lv_cache_entry_t"
 Cohesion: 0.10
@@ -920,7 +916,7 @@ Nodes (34): lv_matrix_to_tvg(), lv_spread_to_tvg(), _set_paint_fill_gradient(), 
 
 ### Community 83 - "hb_netmgr.c"
 Cohesion: 0.03
-Nodes (95): lv_mutex_t, lv_thread_sync_t, lv_thread_t, hb_cap_t, hb_radio_mode_name(), hb_radio_mode_t, hb_wifi_ap_t, hb_hal_wifi_csi() (+87 more)
+Nodes (93): lv_mutex_t, lv_thread_sync_t, lv_thread_t, hb_cap_t, hb_radio_mode_name(), hb_radio_mode_t, hb_wifi_ap_t, hb_hal_wifi_csi() (+85 more)
 
 ### Community 85 - "lv_vector_stroke_dsc_t"
 Cohesion: 0.05
@@ -930,9 +926,9 @@ Nodes (42): lv_vector_draw_style_t, lv_vector_stroke_cap_t, lv_vector_stroke_joi
 Cohesion: 0.03
 Nodes (36): Accessor, Paint, Text, accessChildren(), Accessor::gen(), Accessor::set(), Canvas::paints(), Paint::Impl::iterator() (+28 more)
 
-### Community 87 - "fill/stubs.c"
-Cohesion: 0.09
-Nodes (19): dev_verify(), hb_boot_trust_state(), hb_crypto_verify_msg(), hb_log_write(), hb_time_clock(), hb_token_covers(), hb_token_id_hex(), hb_token_parse_cidr() (+11 more)
+### Community 87 - "hb_web.c"
+Cohesion: 0.14
+Nodes (24): get32(), hb_cap_decode(), hb_cap_encode(), hb_cap_kind_dir(), hb_cap_path(), hb_cap_read(), hb_cap_write(), hb_store_name_ok() (+16 more)
 
 ### Community 88 - "SvgNode"
 Cohesion: 0.09
@@ -1028,7 +1024,7 @@ Nodes (39): _copy_draw_dsc(), lv_vector_dsc_set_stroke_dash(), lv_vector_path_ap
 
 ### Community 111 - "hb_hal_host.c"
 Cohesion: 0.05
-Nodes (35): hb_hal_board(), hb_ble_dev_t, hb_board_t, hb_storage_may_format(), hb_storage_state_t, hb_hal_ble_results(), hb_hal_ble_scan(), hb_hal_board() (+27 more)
+Nodes (53): hb_pin_role_t, hb_hal_board(), hb_hal_gpio_config(), hb_hal_gpio_read(), hb_hal_gpio_write(), hb_ble_dev_t, hb_board_t, hb_hal_ble_results() (+45 more)
 
 ### Community 112 - "allocators.h"
 Cohesion: 0.05
@@ -1043,8 +1039,8 @@ Cohesion: 0.04
 Nodes (48): vg_lite_feature, gcFEATURE_BIT_VG_16PIXELS_ALIGN, gcFEATURE_BIT_VG_24BIT, gcFEATURE_BIT_VG_24BIT_PLANAR, gcFEATURE_BIT_VG_AYUV_INPUT, gcFEATURE_BIT_VG_BORDER_CULLING, gcFEATURE_BIT_VG_COLOR_KEY, gcFEATURE_BIT_VG_COLOR_TRANSFORMATION (+40 more)
 
 ### Community 115 - "memset"
-Cohesion: 0.06
-Nodes (45): lv_memcpy(), lv_memset(), lv_strdup(), lv_strlcpy(), lv_strlen(), memcpy(), memset(), hb_hal_modules() (+37 more)
+Cohesion: 0.04
+Nodes (60): lv_memcpy(), lv_memset(), lv_strdup(), lv_strlcpy(), lv_strlen(), memcpy(), memset(), hb_hal_modules() (+52 more)
 
 ### Community 116 - "lv_freetype_font_create"
 Cohesion: 0.12
@@ -1179,8 +1175,8 @@ Cohesion: 0.03
 Nodes (60): RenderData, RenderTransform, degree, m, overriding, scale, x, y (+52 more)
 
 ### Community 150 - "String"
-Cohesion: 0.10
-Nodes (40): String, hashcode, length, str, CopyPart(), Free(), GenericUri(), Get() (+32 more)
+Cohesion: 0.12
+Nodes (37): String, hashcode, length, str, CopyPart(), Free(), GenericUri(), Get() (+29 more)
 
 ### Community 151 - "pika_lvgl_lv_obj.c"
 Cohesion: 0.13
@@ -1207,8 +1203,8 @@ Cohesion: 0.09
 Nodes (9): CreatePattern(), IGenericRemoteSchemaDocumentProvider, PatternProperty, pattern, schema, SchemaArray, begin, count (+1 more)
 
 ### Community 157 - "hb_evidence.c"
-Cohesion: 0.06
-Nodes (61): evidence_cb(), artifact_path_from_meta(), case_hw_get(), case_hw_key(), case_hw_raise(), case_hw_set(), chain_load(), chain_path() (+53 more)
+Cohesion: 0.09
+Nodes (37): evidence_cb(), artifact_path_from_meta(), case_hw_get(), case_hw_key(), case_hw_raise(), case_hw_set(), chain_load(), chain_path() (+29 more)
 
 ### Community 158 - "Ch"
 Cohesion: 0.06
@@ -1380,7 +1376,7 @@ Nodes (23): lv_path_opa_to_path_type(), lv_quality_to_vg(), lv_vg_lite_stroke_du
 
 ### Community 201 - "hb_app.c"
 Cohesion: 0.05
-Nodes (51): hb_app_ble_register(), frame_cb(), hb_app_defense_register(), now_ms(), poll_cb(), start(), start_monitor(), stop() (+43 more)
+Nodes (45): frame_cb(), now_ms(), poll_cb(), start(), start_monitor(), stop(), stop_monitor(), toggle_cb() (+37 more)
 
 ### Community 202 - "lv_windows_create_display_data_t"
 Cohesion: 0.09
@@ -1422,9 +1418,9 @@ Nodes (22): fatal(), generate_config(), get_args(), parse_defaults(), get_arg(),
 Cohesion: 0.15
 Nodes (26): lv_example_file_explorer_1(), lv_example_file_explorer_3(), lv_fs_dir_close(), lv_fs_dir_read(), lv_fs_dir_t, browser_file_event_handler(), exch_table_item(), file_explorer_sort() (+18 more)
 
-### Community 213 - "hb_lock.c"
-Cohesion: 0.12
-Nodes (25): ensure_loaded(), hb_lock_backoff_s(), hb_lock_claim(), hb_lock_clear(), hb_lock_hash(), hb_lock_init(), hb_lock_is_set(), hb_lock_set() (+17 more)
+### Community 213 - "string"
+Cohesion: 0.03
+Nodes (76): end_cb(), install_cb(), new_scope_cb(), cmd_scope(), ensure_loaded(), hb_lock_claim(), hb_lock_clear(), hb_lock_hash() (+68 more)
 
 ### Community 214 - "lv_draw_vector.c"
 Cohesion: 0.13
@@ -1449,10 +1445,6 @@ Nodes (33): lv_example_buttonmatrix_1(), event_cb(), lv_buttonmatrix_create(), l
 ### Community 220 - "tvgSaver.cpp"
 Cohesion: 0.10
 Nodes (10): Saver, SaveModule, _find(), Saver::background(), Saver::gen(), Saver::Impl, bg, saveModule (+2 more)
-
-### Community 221 - "hb_config.c"
-Cohesion: 0.19
-Nodes (13): motion_cb(), open_cb(), refresh(), hb_config_erase(), hb_config_get_bool(), hb_config_get_i32(), hb_config_get_str(), hb_config_init() (+5 more)
 
 ### Community 222 - "lv_lru_t"
 Cohesion: 0.16
@@ -1624,7 +1616,7 @@ Nodes (16): lv_image_t, align, antialias, bitmap_mask_src, blend_mode, cf, h, ob
 
 ### Community 266 - "stdio"
 Cohesion: 0.03
-Nodes (51): lv_vsnprintf(), hb_input_state_t, hb_key_t, hb_hal_subghz_present(), hb_hal_subghz_status(), module_present(), poll_cb(), csi_cb() (+43 more)
+Nodes (74): lv_vsnprintf(), hb_input_state_t, hb_key_t, hb_storage_may_format(), hb_storage_state_t, hb_hal_storage_state(), hb_storage_state_name(), hb_hal_nfc_poll() (+66 more)
 
 ### Community 267 - "lv_event.c"
 Cohesion: 0.16
@@ -1858,10 +1850,6 @@ Nodes (16): lv_chart_type_t, lv_chart_update_mode_t, lv_chart_t, cursor_ll, hdiv
 Cohesion: 0.16
 Nodes (11): lv_color_to_tvg(), lv_fill_rule_to_tvg(), _set_paint_fill(), _task_draw_cb(), Tvg_Fill_Rule, tvg_paint_get_bounds(), tvg_shape_append_rect(), tvg_shape_get_fill_rule() (+3 more)
 
-### Community 326 - "stub_hal.c"
-Cohesion: 0.15
-Nodes (5): hb_config_get_str(), hb_config_set_str(), hb_hal_storage_usage(), hb_scope_current(), stub_config_erase()
-
 ### Community 327 - "_set_paint_stroke"
 Cohesion: 0.16
 Nodes (13): lv_stroke_cap_to_tvg(), lv_stroke_join_to_tvg(), _set_paint_stroke(), Tvg_Stroke_Cap, Tvg_Stroke_Join, tvg_shape_get_stroke_cap(), tvg_shape_get_stroke_join(), tvg_shape_set_stroke_cap() (+5 more)
@@ -2090,9 +2078,9 @@ Nodes (10): lv_draw_glyph_dsc_t, bg_coords, color, _draw_buf, format, g, glyph_d
 Cohesion: 0.07
 Nodes (22): lv_spinbox_t, dec_point_pos, digit_count, digit_step_dir, range_max, range_min, rollover, step (+14 more)
 
-### Community 386 - "qareen_start"
-Cohesion: 0.08
-Nodes (18): hb_event_dropped(), hb_event_init(), hb_event_publish(), hb_event_publish_simple(), hb_event_subscribe(), hb_event_unsubscribe(), hb_perm_init(), hb_sys_init() (+10 more)
+### Community 386 - "hb_event.c"
+Cohesion: 0.21
+Nodes (6): hb_event_dropped(), hb_event_init(), hb_event_publish(), hb_event_publish_simple(), hb_event_subscribe(), hb_event_unsubscribe()
 
 ### Community 387 - "lv_port_lcd_stm32_template.c"
 Cohesion: 0.25
@@ -2274,10 +2262,6 @@ Nodes (8): MatrixState, Matrix, Rotate, Scale, SkewX, SkewY, Translate, Unknown
 Cohesion: 0.29
 Nodes (13): draw_main(), get_state(), lv_imagebutton_constructor(), lv_imagebutton_event(), lv_imagebutton_get_src_left(), lv_imagebutton_get_src_middle(), lv_imagebutton_get_src_right(), lv_imagebutton_set_src() (+5 more)
 
-### Community 438 - "qrcodegen_Mode"
-Cohesion: 0.33
-Nodes (6): qrcodegen_Mode, qrcodegen_Mode_ALPHANUMERIC, qrcodegen_Mode_BYTE, qrcodegen_Mode_ECI, qrcodegen_Mode_KANJI, qrcodegen_Mode_NUMERIC
-
 ### Community 439 - "lv_style_set_text_font"
 Cohesion: 0.28
 Nodes (5): lv_example_freetype_1(), lv_example_tiny_ttf_1(), lv_example_tiny_ttf_2(), lv_style_set_text_align(), lv_style_set_text_font()
@@ -2397,10 +2381,6 @@ Nodes (3): imgfont_get_glyph_bitmap(), imgfont_get_glyph_dsc(), lv_imgfont_destr
 ### Community 470 - "lv_obj_style_t"
 Cohesion: 0.40
 Nodes (5): lv_obj_style_t, is_local, is_trans, selector, style
-
-### Community 471 - "firmware/hb_theme.h"
-Cohesion: 0.11
-Nodes (15): qrcodegen_Ecc, qrcodegen_Ecc_HIGH, qrcodegen_Ecc_LOW, qrcodegen_Ecc_MEDIUM, qrcodegen_Ecc_QUARTILE, qrcodegen_Segment, bitLength, data (+7 more)
 
 ### Community 472 - "Qareen research dossier"
 Cohesion: 0.33
@@ -2563,23 +2543,23 @@ Cohesion: 0.08
 Nodes (41): pika_lvgl_bar_get_max_value(), pika_lvgl_bar_get_min_value(), pika_lvgl_bar_get_mode(), pika_lvgl_bar_get_start_value(), pika_lvgl_bar_get_value(), pika_lvgl_bar_set_mode(), pika_lvgl_bar_set_start_value(), pika_lvgl_bar_set_value() (+33 more)
 
 ## Knowledge Gaps
-- **2757 isolated node(s):** `JAVA_HOME`, `JOERN`, `GV`, `LCT_GREY`, `LCT_GREY_ALPHA` (+2752 more)
+- **2757 isolated node(s):** `LCT_GREY`, `LCT_GREY_ALPHA`, `LCT_MAX_OCTET_VALUE`, `LCT_PALETTE`, `LCT_RGB` (+2752 more)
   These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 6418 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **127 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `String` connect `String` to `qareen_start`, `hb_hal_sensor.c`, `lv_fs_read`, `lv_table_get_cell_value`, `stdio`, `thorvg.h`, `_vglite_draw_rect`, `vg_lite_tvg.cpp`, `lv_obj_add_flag`, `lv_conf_internal.h`, `lv_wayland.c`, `lv_vg_lite_utils.c`, `stdlib`, `SwStroke`, `main`, `lz4.c`, `BitStreamWriter`, `lv_event_get_code`, `GenericValue`, `code128.c`, `hb_board_profile.h`, `lodepng.h`, `tvgRawLoader.cpp`, `lv_barcode_update`, `lv_libpng.c`, `lv_textarea.c`, `lv_label_get_text`, `tvgCapi.cpp`, `gifdec.c`, `app_wifi.c`, `lv_timer_create`, `Data`, `lvgl`, `LottieInterpolator`, `hb_app.c`, `lv_obj_invalidate`, `reader.h`, `lv_draw_buf.c`, `hb_lock.c`, `tvgLoader.cpp`, `lv_obj_get_style_text_font`, `document.h`, `hb_config.c`, `qrcodegen.c`, `lv_libinput.c`, `tvgXmlParser.cpp`, `stb_truetype_htcw.h`, `JDEC`, `lv_linux_drm.c`, `memset`, `lv_profiler_builtin.c`, `lv_wayland_smm.c`, `lv_free`, `GenericDocument`, `tvgSvgSceneBuilder.cpp`?**
-  _High betweenness centrality (0.073) - this node is a cross-community bridge._
+- **Why does `String` connect `String` to `hb_event.c`, `hb_hal_sensor.c`, `lv_fs_read`, `lv_table_get_cell_value`, `stdio`, `thorvg.h`, `_vglite_draw_rect`, `vg_lite_tvg.cpp`, `lv_obj_add_flag`, `lv_conf_internal.h`, `lv_wayland.c`, `lv_vg_lite_utils.c`, `stdlib`, `SwStroke`, `main`, `lz4.c`, `BitStreamWriter`, `lv_event_get_code`, `GenericValue`, `code128.c`, `hb_board_profile.h`, `lodepng.h`, `stdint.h`, `tvgRawLoader.cpp`, `lv_barcode_update`, `lv_libpng.c`, `lv_textarea.c`, `lv_label_get_text`, `tvgCapi.cpp`, `gifdec.c`, `app_wifi.c`, `lv_timer_create`, `Data`, `lvgl`, `LottieInterpolator`, `hb_app.c`, `lv_obj_invalidate`, `reader.h`, `lv_draw_buf.c`, `string`, `tvgLoader.cpp`, `lv_obj_get_style_text_font`, `document.h`, `qrcodegen.c`, `lv_libinput.c`, `tvgXmlParser.cpp`, `stb_truetype_htcw.h`, `JDEC`, `lv_linux_drm.c`, `memset`, `lv_profiler_builtin.c`, `lv_wayland_smm.c`, `lv_free`, `GenericDocument`, `tvgSvgSceneBuilder.cpp`?**
+  _High betweenness centrality (0.089) - this node is a cross-community bridge._
 - **Are the 442 inferred relationships involving `lv_screen_active()` (e.g. with `card_create()` and `containers_cb()`) actually correct?**
   _`lv_screen_active()` has 442 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `JAVA_HOME`, `JOERN`, `GV` to the rest of the system?**
+- **What connects `LCT_GREY`, `LCT_GREY_ALPHA`, `LCT_MAX_OCTET_VALUE` to the rest of the system?**
   _2757 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `lv_screen_active` be split into smaller, more focused modules?**
   _Cohesion score 0.03296944601292427 - nodes in this community are weakly interconnected._
-- **Why does `lv_result_t` connect `lv_result_t` to `lv_area_t`, `lv_cache_create`, `lv_fs_read`, `lv_part_t`, `lv_blend_arm2d.h`, `lv_font_fmt_txt.c`, `lv_conf_internal.h`, `lv_types.h`, `lv_obj_get_height`, `lv_buttonmatrix_get_selected_button`, `lv_refr.c`, `lv_display.c`, `lv_tlsf.c`, `lv_draw_image_dsc_t`, `lv_event_get_code`, `lv_libjpeg_turbo.c`, `lv_cmsis_rtos2.c`, `lv_pthread.c`, `lv_obj_refresh_ext_draw_size`, `lv_windows.c`, `lv_blend_helium.h`, `lv_barcode_update`, `lv_ffmpeg.c`, `lv_libpng.c`, `lv_textarea.c`, `lv_mqx.c`, `lv_os_none.c`, `lv_rtthread.c`, `lv_timer_create`, `lv_event_get_user_data`, `lv_indev.c`, `lv_obj_add_state`, `lv_draw.c`, `lv_obj_invalidate`, `lv_area_get_height`, `lv_draw_buf.c`, `lv_obj_get_style_text_font`, `lv_mem_core_builtin.c`, `lv_freertos.c`, `JDEC`, `lv_array.c`, `lv_obj_send_event`, `lv_freetype_outline.c`, `lv_canvas.c`?**
-  _High betweenness centrality (0.036) - this node is a cross-community bridge._
+- **Why does `lv_free()` connect `lv_free` to `lv_screen_active`, `lv_malloc`, `lv_memzero`, `lv_chart.c`, `obj_test_task_cb`, `lv_obj_get_child`, `lv_wayland.c`, `lv_obj_get_height`, `lv_display.c`, `lv_span.c`, `lv_draw_image_dsc_t`, `analytics_create`, `lv_fs_drv_t`, `lv_cache_entry_t`, `task_draw_cb`, `lv_libpng.c`, `lv_textarea.c`, `lv_label_get_text`, `lv_checkbox_set_text_static`, `lv_event_get_user_data`, `lv_wayland_timer_handler`, `lv_ll_remove`, `lv_obj_add_state`, `lv_draw.c`, `lv_obj_invalidate`, `lv_draw_sw_vector.c`, `lv_obj_get_style_text_font`, `lv_area_intersect`, `lv_mem_core_builtin.c`, `lv_obj_style.c`, `lv_display_get_driver_data`, `draw_arc`, `JDEC`, `lv_fragment_manager.c`, `lv_array.c`, `lv_freetype_font_create`, `lv_monkey.c`, `lv_image.c`, `lv_vg_lite_grad.c`, `lv_global.h`, `lv_group.c`, `lv_scale.c`, `lv_fs_read`, `_vglite_draw_rect`, `lv_cache_lru_rb.c`, `lv_blend_arm2d.h`, `lv_vg_lite_utils.c`, `lv_image_cache.c`, `lv_barcode_update`, `lv_obj_remove_flag`, `gifdec.c`, `lv_table.c`, `lv_timer_create`, `lv_buttonmatrix.c`, `LodePNGInfo`, `lv_indev.c`, `lv_file_explorer.c`, `lv_draw_vector.c`, `lv_lru_t`, `item_repos`, `lv_nuttx_libuv.c`, `lv_profiler_builtin.c`, `lv_keyboard.c`, `lv_canvas.c`, `test_font_stress.c`, `lv_event.c`, `lv_subject_t`, `lv_tiny_ttf.c`, `lv_libjpeg_turbo.c`, `lv_text_ap_proc`, `lv_ftsystem.c`, `lv_image_decoder_t`, `style_init`, `lv_area_t`, `lvgl_private.h`, `lv_area_get_height`, `lv_draw_buf.c`, `lv_imgfont.c`, `lv_cache_create`?**
+  _High betweenness centrality (0.047) - this node is a cross-community bridge._
 - **Are the 261 inferred relationships involving `lv_free()` (e.g. with `lv_port_display_init()` and `draw_event_cb()`) actually correct?**
   _`lv_free()` has 261 INFERRED edges - model-reasoned connections that need verification._
 - **Should `lv_style_t` be split into smaller, more focused modules?**
