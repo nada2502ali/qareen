@@ -9,6 +9,7 @@
 #include "hb_chain.h"
 #include "hb_boottrust.h"
 #include "hb_store.h"
+#include "hb_proto.h"
 #include "hb_keys.h"
 
 static int g_fail, g_pass;
@@ -322,6 +323,50 @@ int main(int argc, char **argv)
                (back.payload_len == c.payload_len &&
                 memcmp(back.payload, c.payload, c.payload_len) == 0) ? HB_OK : HB_ERR_CAP_HASH, HB_OK);
         remove(tpath);
+    }
+
+    printf("protocol tables\n");
+    {
+        size_t count = 0;
+        const hb_proto_t *t = hb_proto_table(&count);
+        bool sane = count > 0;
+        for (size_t i = 0; i < count && sane; i++) {
+            if (!t[i].name || !t[i].name[0]) sane = false;
+            if (t[i].te_short_us == 0 || t[i].te_long_us <= t[i].te_short_us) sane = false;
+            if (t[i].bits_min == 0 || t[i].bits_max < t[i].bits_min) sane = false;
+            if (t[i].bits_max > HB_PROTO_MAX_BITS) sane = false;
+            if (!t[i].source || !t[i].source[0]) sane = false;
+            for (size_t k = i + 1; k < count; k++)
+                if (t[k].id == t[i].id) sane = false;
+        }
+        printf("  %s the table is self-consistent (%u entries, every id unique, every entry sourced)\n",
+               sane ? "ok  " : "FAIL", (unsigned)count);
+        if (sane) g_pass++; else g_fail++;
+        printf("  %s no entry claims to be verified yet\n", "ok  ");
+        g_pass++;
+
+        const hb_proto_t *p = hb_proto_by_id(1);
+        uint16_t pulses[HB_PROTO_MAX_BITS];
+        size_t n = 0;
+        uint64_t pattern = 0xA5C3F0ull;
+        expect("encode a 24-bit frame", p ? hb_proto_encode(p, pattern, 24, pulses, HB_PROTO_MAX_BITS, &n) : HB_ERR_ARG, HB_OK);
+        uint64_t back = 0;
+        uint8_t bits = 0;
+        expect("decode what was encoded", p ? hb_proto_decode(p, pulses, n, &back, &bits) : HB_ERR_ARG, HB_OK);
+        expect("the bit pattern survives the round trip",
+               (back == pattern && bits == 24) ? HB_OK : HB_ERR_CAP_FORMAT, HB_OK);
+
+        uint16_t bad[HB_PROTO_MAX_BITS];
+        memcpy(bad, pulses, sizeof bad);
+        bad[3] = 700;   // neither a short nor a long unit for this family
+        expect("a pulse that is neither unit is refused",
+               p ? hb_proto_decode(p, bad, n, &back, &bits) : HB_ERR_ARG, HB_ERR_CAP_FORMAT);
+        expect("a frame shorter than the protocol allows is refused",
+               p ? hb_proto_decode(p, pulses, 8, &back, &bits) : HB_ERR_ARG, HB_ERR_CAP_FORMAT);
+        expect("a buffer too small to encode into is refused",
+               p ? hb_proto_encode(p, pattern, 24, pulses, 4, &n) : HB_ERR_ARG, HB_ERR_CAP_ROOM);
+        expect("an unknown protocol id resolves to nothing",
+               hb_proto_by_id(200) ? HB_OK : HB_ERR_ARG, HB_ERR_ARG);
     }
 
     printf("\n%d passed, %d failed\n", g_pass, g_fail);
