@@ -79,6 +79,13 @@ print-src:
 srclist:
 	@python3 check_srcset.py
 
+# Mutation testing: does the suite notice a changed program? Advisory until the
+# surviving mutants are triaged - it prints the count and the ids rather than
+# failing the build, because a red gate nobody has triaged is a gate people learn
+# to ignore. Target: hb_gate.h with test_gate, then the other header-only units.
+mutation:
+	@python3 ../tests/mutation.py ../../components/qareen/src/core/hb_gate.h ../tests/test_gate.c --max 60
+
 # An uninitialised stack read is invisible until the stack happens to hold a bad
 # value, which is why the GPIO page crashed on one build and rendered on the next.
 # zig ships clang, whose -ftrivial-auto-var-init=pattern fills every automatic

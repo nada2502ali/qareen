@@ -1846,3 +1846,37 @@ run, and that is weaker than the rest of tonight's fixes.
    the header reserves for "the check has not run yet". The check ran and could not
    finish, so both are HB_BOOT_UNVERIFIABLE now - the state the rest of the change was
    built around.
+
+## D122 - Q96 and the mutation runner: the unmounted card is a policy question, and "can this suite fail" is now a number
+
+Q96, written up rather than decided. After Q88 and Q92 the manifest lives on
+`/storage`, so pulling the card leaves the check unable to run; `hb_boottrust_card.c`
+reports that as HB_BOOT_UNCHECKED, and the gate allows an UNCHECKED boot. On a
+provisioned device that is a way past the manifest check by removing a card. The other
+side: a board flashed from source has no manifest either and must keep working, and
+from inside the firmware the two cases are indistinguishable. The owner's leaning,
+recorded as a leaning and not as a decision: keep it allowed for now, because failing
+closed would break every development board. That is an argument for the structural fix
+- the manifest must not live on a removable partition the firmware is willing to
+reformat - and the three candidates are now recorded with that reason attached: a
+dedicated internal partition, NVS, or the manifest region inside the app image.
+
+The boot page distinguishes the cases it can: the unreadable-manifest and
+unreadable-signature paths are UNVERIFIABLE with their own wording, and the
+storage-not-mounted path carries "storage is not mounted, so the manifest was not
+read" as its reason line under the UNCHECKED copy.
+
+Mutation testing. `host/tests/mutation.py` generates mutants with universalmutator,
+builds the suite against the baseline, hashes the executable, and counts: a mutant
+that does not compile is not a survivor, a mutant that compiles to identical bytes is
+equivalent and not a hole, and a mutant that changes the program and still passes is a
+survivor. First run on hb_gate.h against test_gate: 535 mutants generated, 60 sampled,
+9 killed, 41 did not compile, 10 survived (ids 3, 6, 32, 36, 40, 43, 44, 49, 53, 58).
+That is the number the audit's research predicted for this suite: it reaches the lines
+and does not pin them.
+
+`make mutation` is ADVISORY for now. It prints the counts instead of failing, because
+a red gate nobody has triaged is a gate people learn to ignore; it becomes a failing
+gate when the ten survivors are either pinned by new assertions or shown equivalent.
+CBMC is not installable in this box (no root, no apt) and needs the CI runner for the
+same reason.

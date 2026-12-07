@@ -32,6 +32,19 @@ static read_t slurp(const char *path, uint8_t *out, size_t max, size_t *got)
 hb_boot_state_t hb_boot_trust_check(void)
 {
     if (!hb_hal_storage_mounted()) {
+        /* Q96, open policy question, not settled here. The manifest lives on
+         * /storage, so a missing or unreadable card means the check cannot run, and
+         * an UNCHECKED boot is one the gate allows. On a provisioned device that is
+         * a way past the manifest check: pull the card. The other side is that a
+         * board flashed from source has no manifest either and must keep working,
+         * and from inside the firmware the two are indistinguishable.
+         * The owner's leaning, recorded as a leaning and not as a decision: keep it
+         * allowed for now, because failing closed would break every development
+         * board. That is an argument for the structural fix, not against it - the
+         * manifest must not live on a removable partition the firmware will
+         * reformat. Three candidates, none shipped without research and a
+         * comparison: a dedicated internal partition, NVS, or the manifest region
+         * inside the app image. */
         s_state = HB_BOOT_UNCHECKED;
         snprintf(s_why, sizeof s_why, "storage is not mounted, so the manifest was not read");
         HB_LOGW("boot", "manifest unchecked: %s", s_why);
