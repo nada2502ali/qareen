@@ -237,11 +237,14 @@ void hb_ui_snap_page(lv_obj_t *page)
     if (!page) return;
     lv_obj_set_height(page, lv_pct(100));
     lv_obj_update_layout(page);
-    const int32_t content = lv_obj_get_content_height(page);
-    if (content <= 0) return;
     lv_area_t pa;
     lv_obj_get_coords(page, &pa);
     const int32_t pad_t = (int32_t)lv_obj_get_style_pad_top(page, 0);
+    // The bottom padding is not a boundary a page can end on: it is dead space at
+    // the foot of a page that scrolls, and treating it as the limit moved a row
+    // that would have fitted whole to the next screen, leaving an empty region.
+    const int32_t content = (int32_t)lv_obj_get_height(page) - pad_t;
+    if (content <= 0) return;
     // Does anything inside run past the content region? The bottom padding is
     // part of the box but not of the content, so a page whose text overflows the
     // content area is still drawn into that padding and clipped by the box edge
