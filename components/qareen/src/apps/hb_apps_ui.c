@@ -345,7 +345,11 @@ lv_obj_t *hb_app_row(lv_obj_t *parent, const char *left, const char *right, uint
         const lv_coord_t rw = lv_obj_get_content_width(r);
         lv_coord_t vw = rw - nsz.x - 8;
         if (rw > 0) {
-            if (vw < rw / 2) vw = rw / 2;
+            /* The value takes what it needs, with a floor of one short token: the old floor was half the
+             * row, so a nine-pixel value like "0" took 65 px of a 130 px row and the label beside it was
+             * cut to 57 even though the pair fitted with room to spare. A value that needs more than half
+             * still gets it - the label gives, and the label check reports it. */
+            if (vw < 24) vw = 24;
             lv_obj_set_width(v, vw);
             lv_obj_set_style_text_align(v, LV_TEXT_ALIGN_RIGHT, 0);
         }

@@ -2615,3 +2615,21 @@ stay unlabelled and are learned in a session; none of them destroys anything.
 
 Recorded because it is a trade, not an omission: the four symbols are not explained anywhere on the device,
 and the page pays for that with a confirmation step rather than with a row.
+
+## The value takes the width it needs, and the label keeps the rest
+
+hb_app_row's one-line branch floored the value at half the row and gave the label what was left minus 8.
+On a 130 px row that is 57 px for the label whatever the value needed, so "Humidity" (68 px) was drawn
+"Humi..." beside "46.0 %", and "Beacons plus" was cut on a row where the pair fitted with room to spare.
+The floor exists for a real reason - the CSI row is built with "stopped" and then says "no frames: nothing
+heard", and a content-sized value grows to 185 px inside a 130 px row - and that reason is served by
+bounding the value, not by giving it half the row.
+
+Three variants were measured with the sweep after each: every row one line globally (six frames fail),
+the floor at one short token of 24 px (shortened labels 21 to 5, none of them labels, 215 frames green),
+and the per-page label shortening alone (21 to 17, green). The floor at 24 px and the shortened names are
+both kept, because they answer different failures: with the floor gone "Out of scope blocked" draws in
+full but wraps to two lines on the 170 px boards and the record drops from four rows back to two.
+
+The consequence is the one that matters: with the floor at a token, no legitimate label is shortened
+anywhere in the tree, so the render can refuse a shortened label instead of reporting it. It does.

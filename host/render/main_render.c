@@ -153,6 +153,14 @@ static void collect_texts(lv_obj_t *o, FILE *j, int *count, int depth, lv_area_t
 // at: a fact that does not fit is a layout bug, not a fact that may leave.
 // The app box: the options surface is the same object in every application, so
 // the frame is expected to carry its counter and the first of its actions.
+/* The mission page's rows, in the order it draws them. State-aware by omission: "Last save" is not
+ * here because it exists only after a save (s_have_last in app_mission.c), and asking a page for a row
+ * it is right not to draw is how an expectation becomes noise. Every name here is drawn in every state
+ * the sweep renders, and the check reads the whole tree, so a row below the fold on a short board still
+ * counts as present while a row that stopped being built does not. */
+static const char *const W_MISSION[] = {
+    "Bound", "Expiry", "Out of scope", "Case", "Artifacts",
+    "Assessment", "Name", "Target", "Token", "Operator", NULL };
 static const char *const W_WIFI[]    = { "Scan", NULL };
 static const char *const W_SENSORS[] = { "SENSORS", NULL };
 
@@ -199,6 +207,7 @@ static const char *const *expect_for(const char *name, const char *app)
         if (strstr(name, "refuse-perm")) return W_REF_PERM;
     }
     if (!app || !app[0]) return NULL;
+    if (!strcmp(app, "mission")) return W_MISSION;
     if (!strcmp(app, "wifi")) return W_WIFI;
     if (!strcmp(app, "sensors")) return W_SENSORS;
     return NULL;
@@ -257,11 +266,15 @@ static void dump(const char *name)
     /* A bar whose buttons do not fit is a render failure, not a second line that takes a row from the
      * record: hb_app_bar_check() measures it and names the board and both numbers, and this refuses to
      * write a frame for a page that cannot be drawn as designed. */
-    /* The label check is measured and reported, not yet a refusal: run against the settled layout it names
-     * a dozen labels across the tree, several of them 1 to 3 px over their box, which is as likely to be the
-     * label's own padding in the measurement as a name that needs changing. A gate that is red on the day it
-     * lands is a gate nobody reads, so the refusal goes in when the list is empty and the measure is right. */
-    if (hb_app_label_overflow()) fprintf(stderr, "render: %s: a row label was ellipsised\n", name);
+    /* The label check refused nothing while hb_app_row floored the value at half the row: the label lost
+     * the space and the frame drew "Humi..." on a row where the pair fitted with room. With the floor at
+     * one short token the list is empty across every board and every page, so a shortened label is a
+     * failure now - the rule is a label that does not fit is a naming problem, and this is the render
+     * saying so. */
+    if (hb_app_label_overflow()) {
+        fprintf(stderr, "render: %s: a row label does not fit - refusing the frame\n", name);
+        exit(3);
+    }
     if (hb_app_bar_overflow()) {
         fprintf(stderr, "render: %s: the action bar does not fit - refusing the frame\n", name);
         exit(3);

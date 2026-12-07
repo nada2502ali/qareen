@@ -66,6 +66,18 @@ def label_matches(have, want):
     return False
 
 
+def label_exact(have, want):
+    """Is the string the frame drew the string the page asked for?
+
+    Q250: label_matches() was taught (Q233) that a prefix is a correct label, so the one component able
+    to see a shortened label was the component told it is correct. This is the assertion beside it, not
+    a replacement: the prefix matcher keeps its job - a present row is not a missing one - and this one
+    states the other fact, that "Humi..." is not "Humidity". With hb_app_row giving the value only the
+    width it needs, nothing legitimate is shortened, so this can be strict.
+    """
+    return have == want
+
+
 def selftest():
     cases = [
         ("Artifacts this session", "Artifacts this session", True),
@@ -75,13 +87,26 @@ def selftest():
         ("Bound", "Expiry", False),
         ("Artifacts", "Artifacts this session", False),
     ]
+    exact_cases = [
+        ("Artifacts this session", "Artifacts this session", True),
+        ("Artifacts this ...", "Artifacts this session", False),
+        ("Out of scope...", "Out of scope blocked", False),
+        ("Humi...", "Humidity", False),
+        ("Bound", "Bound", True),
+        ("Bound", "Expiry", False),
+    ]
     bad = 0
     for have, want, expect in cases:
         got = label_matches(have, want)
         if got != expect:
             bad += 1
             print("selftest FAIL: %r vs %r -> %s, want %s" % (have, want, got, expect))
-    print("check_layout selftest: %d cases, %d failed" % (len(cases), bad))
+    for have, want, expect in exact_cases:
+        got = label_exact(have, want)
+        if got != expect:
+            bad += 1
+            print("selftest FAIL exact: %r vs %r -> %s, want %s" % (have, want, got, expect))
+    print("check_layout selftest: %d cases, %d failed" % (len(cases) + len(exact_cases), bad))
     return 1 if bad else 0
 
 
@@ -237,7 +262,10 @@ def main():
     for w in want:
         if not w:
             continue
-        if any(label_matches(h, w) for h in have) or w in joined:
+        if w in joined or any(label_exact(h, w) for h in have):
+            continue
+        if any(label_matches(h, w) for h in have):
+            fail(out, name, "E2", f"label '{w[:32]}' is drawn shortened")
             continue
         fail(out, name, "E1", f"expected '{w[:32]}' is not on the page")
 
