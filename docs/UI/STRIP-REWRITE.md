@@ -51,3 +51,24 @@ The strip becomes the same shape:
   pattern that other bands share, or the defense header has its own height disagreement and "two passes
   disagree" does not explain it.
 - The t-embed strip, where something may honestly still have to go: the answer there may be the clock.
+
+## The radio owner gets its own mark (ordered after the first measurement)
+
+The label in the clock's slot is not a stray: `hb_status_bar_refresh` rewrites it to "<radio owner> RF"
+while a radio is held, because one 2.4 GHz module is shared by Wi-Fi and BLE in time slices and no screen
+may imply both are covered. The trade that falls out of it is not acceptable and nobody chose it - while a
+scan runs, the clock disappears, on a device whose purpose is a timestamped record.
+
+So the owner becomes its own compact mark beside the clock, and both are always readable:
+
+- The clock is always a time, so its width is the width of "00:00" and never the width of an owner name.
+  That removes the sizing fault the placement pass hit: the first item no longer has to be the wider of two
+  unrelated strings.
+- The owner mark is one small item - a letter, or a word in the tiny face if it fits - showing which radio
+  holds the module. Its width is measured like every other item's, and it is placed by the same pass.
+- On a 170 px strip the order to shed is: the battery percentage first (the icon already says the state),
+  then the temperature, then the storage tag; then the owner mark shrinks to a single letter; and the clock
+  is the last thing that may go, not the first.
+
+Both the clock and the owner are then placed in the one computed pass described above, with the owner mark
+standing immediately to the left of the clock.
