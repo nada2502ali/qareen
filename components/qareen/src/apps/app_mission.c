@@ -119,10 +119,15 @@ static lv_obj_t *view(lv_obj_t *parent)
     // the rows and the bar at once. Inside the scroll it stays readable and the
     // buttons stay on the screen.
     lv_obj_t *bar = hb_app_bar(parent);
-    hb_button_sm(bar, "NEW", HB_C_BLUE, new_scope_cb, NULL);
-    hb_button_sm(bar, "TOKEN", HB_C_WARN, install_cb, NULL);
-    hb_button_sm(bar, "END", HB_C_TXT2, end_cb, NULL);
-    hb_button_sm(bar, "NOTE", HB_C_CYAN, evidence_cb, NULL);
+    /* Below 240 px the four actions are symbols, because four word labels need 171 px and the bar has
+     * 126 there: + starts a scope, the keyboard installs a token, the stop square ends it, the floppy
+     * saves the note. All four glyphs are in the bar's face - hb_font_has() is 1 for each of them at
+     * runtime - and EDIT (U+F044) is the one LVGL symbol this face does not carry, so it is not used. */
+    const bool narrow = lv_display_get_horizontal_resolution(lv_display_get_default()) < 240;
+    hb_button_sm(bar, narrow ? LV_SYMBOL_PLUS : "NEW", HB_C_BLUE, new_scope_cb, NULL);
+    hb_button_sm(bar, narrow ? LV_SYMBOL_KEYBOARD : "TOKEN", HB_C_WARN, install_cb, NULL);
+    hb_button_sm(bar, narrow ? LV_SYMBOL_STOP : "END", HB_C_TXT2, end_cb, NULL);
+    hb_button_sm(bar, narrow ? LV_SYMBOL_SAVE : "NOTE", HB_C_CYAN, evidence_cb, NULL);
     lv_obj_update_layout(bar);
     const int body_h = hb_app_body_for((int)lv_obj_get_height(bar));
     /* Compact when the panel cannot give the record three rows with the header and the gap in place: the
@@ -130,7 +135,9 @@ static lv_obj_t *view(lv_obj_t *parent)
     const int compact = hb_app_body_compact();
     lv_obj_t *p = hb_app_panel(parent, compact ? NULL : "ASSESSMENT SCOPE", body_h);
     lv_obj_t *body = hb_app_body_h(p, body_h);
-    lv_obj_set_style_pad_row(body, compact ? 0 : 2, 0);
+    /* No row gap: the body is sized in whole rows of 22, and a 2 px gap made three rows need 70 px in a
+     * 66 px body, so the fit cut the row the arithmetic had just granted. */
+    lv_obj_set_style_pad_row(body, 0, 0);
     s_body = body;
     lv_obj_move_to_index(p, 0);
     render();
