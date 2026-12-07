@@ -272,9 +272,17 @@ static void dump(const char *name)
         // Which page this is, and how tall the band that is allowed to run to the
         // edge is: the checker cannot tell a status bar from ink in the margin
         // without being told, and it was failing every app frame for it.
-        fprintf(j, "{\"w\":%d,\"h\":%d,\"page\":\"%s\",\"status_h\":%d,"
+        /* Q236: this dump used to read widget geometry while the tree could still be mid-layout, so
+         * reading coordinates flushed the remaining widgets at a different point and the frames
+         * changed only when something asked. One explicit flush before anything is measured makes the
+         * dump a snapshot of a settled tree instead of a participant in laying it out. */
+        lv_obj_update_layout(lv_screen_active());
+        /* Q235: the report says which board it is a frame of, so the checker can bind it to that board's
+         * manifest instead of trusting whatever size the report happens to carry (Q237). */
+        const char *bid = hb_caps_active() ? hb_caps_active()->board : NULL;
+        fprintf(j, "{\"board\":\"%s\",\"w\":%d,\"h\":%d,\"page\":\"%s\",\"status_h\":%d,"
                    "\"chrome\":{\"top\":%d,\"bottom\":%d},\"n\":%u,\"rects\":[",
-                W, H, hb_ui_current_app()[0] ? hb_ui_current_app() : "home",
+                bid ? bid : "", W, H, hb_ui_current_app()[0] ? hb_ui_current_app() : "home",
                 hb_ui_status_height(), hb_ui_status_height(), hb_ui_activity_height(),
                 (unsigned)n);
         for (uint16_t i = 0; i < n; i++) {
@@ -598,7 +606,15 @@ int main(int argc, char **argv)
     // still overrides, for a size no profile declares.
     {
         const hb_caps_t *cap = hb_caps_active();
-        if (cap && cap->width && cap->height) { W = cap->width; H = cap->height; }
+        /* Q237: every row in the capability table carries a panel size, so the old
+         * `cap && cap->width && cap->height` guard could not separate any case it was written for: it
+         * read as a check and tested nothing. A profile with no panel now refuses to draw a frame
+         * rather than falling through to the default size and rendering some other board's page. */
+        if (!cap || !cap->width || !cap->height) {
+            printf("render: the active profile declares no panel - there is no frame to draw\n");
+            return 2;
+        }
+        W = cap->width; H = cap->height;
     }
     if (getenv("HB_SIZE")) {
         int w = 0, h = 0;

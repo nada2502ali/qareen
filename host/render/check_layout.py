@@ -1,7 +1,14 @@
 #!/usr/bin/env python3
 """Assert docs/LAYOUT.md section 5 against a rendered frame.
 
-Usage: check_layout.py <name.layout> <name.ppm>
+Usage: check_layout.py [--board <id>] <name.layout> <name.ppm>
+
+With --board the frame is bound to the panel its manifest declares (Q237): the report's w and h are
+compared with components/qareen/boards/manifests/<id>.json, and a manifest that declares no panel
+fails, because a frame for a board with no panel is a frame for some other board. Without --board the
+checker still asserts every rule below, but nothing ties the frame's size to a board at all - which is
+how a board added to a manifest and not to the capability table rendered t-deck frames under its own
+name and passed (Q232).
 
 The report is written by ./render beside each frame; the frame is the pixels.
 
@@ -15,6 +22,7 @@ Exit status: 0 when the frame passes, 1 when it does not, 2 when the report is
 missing or unreadable (a frame that cannot be checked is a failure, not a pass).
 """
 import json
+import os
 import sys
 
 # Rules this checker asserts. Each line is the id used in docs/LAYOUT.md.
@@ -27,6 +35,8 @@ RULES = [
     "T6  a page ends on a whole row or a whole line (D93)",
     "A4  a drawn string's measured width fits its box",
     "E1  every string the scene declares it must show is present",
+    "B1  a frame asked for a board is bound to that board's manifest, and the manifest declares a panel",
+    "B2  the frame's size is that board's panel size, and the report names that board",
 ]
 
 # Not asserted here, and why. Stated rather than implied.
@@ -82,10 +92,19 @@ def fail(out, name, kind, detail):
 def main():
     if len(sys.argv) > 1 and sys.argv[1] == "--selftest":
         return selftest()
-    if len(sys.argv) < 2:
-        print("usage: check_layout.py <name.layout> [name.ppm]")
+    argv = sys.argv[1:]
+    board = None
+    if "--board" in argv:
+        i = argv.index("--board")
+        if i + 1 >= len(argv):
+            print("check_layout: --board needs a board id")
+            return 2
+        board = argv[i + 1]
+        del argv[i:i + 2]
+    if not argv:
+        print("usage: check_layout.py [--board <id>] <name.layout> [name.ppm]")
         return 2
-    path = sys.argv[1]
+    path = argv[0]
     name = path.split("/")[-1].replace(".layout", "")
     try:
         with open(path) as f:
@@ -103,6 +122,37 @@ def main():
 
     if W <= 0 or H <= 0:
         fail(out, name, "T4", f"frame is {W}x{H}")
+
+    if board:
+        man = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..",
+                           "components", "qareen", "boards", "manifests", board + ".json")
+        m = None
+        try:
+            with open(man) as f:
+                m = json.load(f)
+        except (OSError, ValueError) as e:
+            fail(out, name, "B1",
+                 f"no readable manifest for board {board!r} ({e}) - a frame with no manifest is bound "
+                 f"to no panel")
+        if m is not None:
+            def num(key):
+                try:
+                    return int(str(m.get(key)).strip('"'))
+                except (TypeError, ValueError):
+                    return 0
+            mw, mh = num("width"), num("height")
+            if mw <= 0 or mh <= 0:
+                fail(out, name, "B1",
+                     f"board {board!r} declares no panel ({mw}x{mh}) - a frame for a board with no "
+                     f"panel is a frame for some other board")
+            elif (W, H) != (mw, mh):
+                fail(out, name, "B2",
+                     f"frame is {W}x{H} but board {board!r} declares a {mw}x{mh} panel - the frame is "
+                     f"some other board under this name")
+            rep = d.get("board")
+            if rep is not None and rep != board:
+                fail(out, name, "B2",
+                     f"the report names board {rep!r} and the sweep asked for {board!r}")
 
     for t in texts:
         s = (t.get("t") or "")[:24]

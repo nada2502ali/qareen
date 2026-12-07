@@ -298,5 +298,5 @@ layout: render
 	  HB_BOARD=$$b ./render >/dev/null 2>&1; \
 	  cp /tmp/hb-render/01-launcher.ppm /tmp/lay-$$b.ppm; \
 	  cp /tmp/hb-render/01-launcher.layout /tmp/lay-$$b.json; \
-	  python3 check_layout.py /tmp/lay-$$b.json /tmp/lay-$$b.ppm || exit 1; \
+	  python3 check_layout.py --board $$b /tmp/lay-$$b.json /tmp/lay-$$b.ppm || exit 1; \
 	done

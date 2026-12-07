@@ -102,3 +102,40 @@ the failure is the proof it can fail:
 It is not in the tree because a rule that fails on every board would have made the sweep red for the
 whole time the layout fix takes, and a red gate everyone learns to ignore is worse than a missing one.
 It lands in the same commit as the layout change that satisfies it.
+
+## A frame is bound to a board, and the dump is a snapshot (Q235, Q236, Q237)
+
+Three defects, one commit, because each one hid the next.
+
+**The report had no board in it.** `check_layout.py` read `w` and `h` out of the report and asserted
+against them, and nothing compared those numbers with the board the sweep asked for. A board added to a
+manifest and not to the capability table rendered t-deck frames under its own name and passed every rule.
+The report now carries `board`, and `check_layout.py --board <id>` compares the frame's size with
+`components/qareen/boards/manifests/<id>.json`, fails a manifest that declares no panel, and fails a
+report whose `board` disagrees with the one the sweep asked for. `sweep.sh` and the `layout` target pass
+`--board` on every frame.
+
+Four runs, the same cardputer frame, are the evidence that the rule can fail:
+
+| asked for | result |
+| --- | --- |
+| `cardputer` | exit 0 |
+| `t-deck` | B2: frame is 240x135 but board declares 320x240; the report names cardputer |
+| `safe-s3` | B1: declares no panel (0x0) - a frame for a board with no panel is a frame for some other board |
+| `t-watch-s3` (no manifest) | B1: no readable manifest, so the frame is bound to no panel |
+
+**The capability guard tested nothing.** `if (cap && cap->width && cap->height)` could not separate any
+case it was written for, because every row in the table carries a size. It is now a refusal: a profile
+with no panel exits 2 with "there is no frame to draw" instead of falling through to the default size and
+rendering another board's page.
+
+**The dump was a participant in layout.** Reading a widget's coordinates forces LVGL to flush the tree,
+so a report field that measured the mission body changed the frames it was measuring: eight T3 failures
+appeared on the wifi page with the field in and vanished with it out. The cause was not the field. The
+dump ran mid-build, and any read re-timed the remaining widgets. One `lv_obj_update_layout()` on the
+active screen before anything is measured makes the dump a snapshot of a settled tree.
+
+The A/B that settles it, same binary, one variable: the probe read (`HB_DUMP_COORDS=1`) versus no read,
+over all 43 frames of the sweep. **0 frames differ.** Before the flush, the same read changed the wifi
+frames and failed the sweep. So the field was innocent and the harness was measuring a tree it was still
+laying out.

@@ -42,7 +42,7 @@ mkdir -p /tmp/hb-render
 
 check() { # check <label> <layout> <ppm>
   n=$((n+1))
-  if ! python3 check_layout.py "$2" "$3" > /tmp/chk.out 2>&1; then
+  if ! python3 check_layout.py --board "$BOARD_ID" "$2" "$3" > /tmp/chk.out 2>&1; then
     fail=$((fail+1)); echo "FAIL $1"; sed -n '1,4p' /tmp/chk.out
   fi
 }
@@ -54,6 +54,7 @@ check() { # check <label> <layout> <ppm>
 skipped=""
 for b in $BOARDS; do
   man=../../components/qareen/boards/manifests/$b.json
+  BOARD_ID=$b
   if ! grep -qE '"width": *"[1-9]' "$man" 2>/dev/null || ! grep -qE '"height": *"[1-9]' "$man" 2>/dev/null; then
     echo "sweep: SKIP $b - its manifest declares no panel size, so there is no frame to render"
     skipped="$skipped $b"
