@@ -703,3 +703,27 @@ is what the IR front end does today because no receiver is in the loop.
 The seam exists before the features that need it on purpose: the alternative is
 retrofitting a proof field into every effect call site after they are written, and
 the call site that gets missed is the one nobody looks at.
+
+## D87. Every band on the app page is derived, and the give-up order is written down
+
+The chrome heights were six constants measured once on one board and then spent on
+all of them. On a 240x240 panel they summed to more than the panel, and the content
+region was given the remainder, which was one pixel. A page with one pixel to
+explain itself in still rendered as if it had explained itself.
+
+So the bands are functions of the line boxes of the faces they hold: the status
+band is one small-face line plus its air, the header is its own rows, the action
+bar is a button label plus padding, the activity strip is its label plus two lines.
+The content region is what is left. Nothing on the page is a number that happened
+to fit.
+
+When the derived bands do not fit, a band gives something up, by decision and in
+this order: the activity strip, because it repeats what the evidence case already
+holds; then the header's axes line, folded from two rows to one of abbreviations;
+then the action bar's padding, never its buttons. The content region never gives,
+and it is held to a floor of four small-face lines, below which the budget is
+wrong rather than the page.
+
+The budget is printed into the harness layout report, so a frame's numbers are
+read rather than guessed. A band that cannot fit is absent from the page; it is
+never shrunk to a pixel and drawn as though it were there.
