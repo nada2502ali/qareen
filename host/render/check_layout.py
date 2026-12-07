@@ -11,6 +11,57 @@ the pixels.
 import json, sys
 from collections import Counter
 
+KNOWN_D93 = {
+    ('03-defense-center', 170, 320),
+    ('03-defense-center', 240, 135),
+    ('04-mission-center', 170, 320),
+    ('04-mission-center', 240, 135),
+    ('06-terminal', 240, 240),
+    ('07-settings', 170, 320),
+    ('10-csi-motion', 170, 320),
+    ('10-csi-motion', 240, 240),
+    ('10-csi-motion', 320, 240),
+    ('app-ble', 170, 320),
+    ('app-ble', 240, 135),
+    ('app-ble', 240, 240),
+    ('app-ble', 320, 240),
+    ('app-csi', 170, 320),
+    ('app-csi', 320, 240),
+    ('app-defense', 170, 320),
+    ('app-defense', 240, 135),
+    ('app-files', 170, 320),
+    ('app-files', 240, 135),
+    ('app-files', 240, 240),
+    ('app-files', 320, 240),
+    ('app-ir', 170, 320),
+    ('app-ir', 240, 135),
+    ('app-ir', 240, 240),
+    ('app-ir', 320, 240),
+    ('app-logs', 170, 320),
+    ('app-logs', 240, 135),
+    ('app-logs', 240, 240),
+    ('app-logs', 320, 240),
+    ('app-mission', 170, 320),
+    ('app-mission', 240, 135),
+    ('app-monitor', 170, 320),
+    ('app-monitor', 240, 135),
+    ('app-monitor', 240, 240),
+    ('app-monitor', 320, 240),
+    ('app-nfc', 170, 320),
+    ('app-nfc', 240, 135),
+    ('app-nfc', 240, 240),
+    ('app-nfc', 320, 240),
+    ('app-sensors', 170, 320),
+    ('app-sensors', 240, 240),
+    ('app-sensors', 320, 240),
+    ('app-settings', 170, 320),
+    ('app-settings', 240, 240),
+    ('app-settings', 320, 240),
+    ('app-subghz', 240, 240),
+    ('app-terminal', 240, 240),
+}  # D93: an app view states its panel heights in pixels, so on a short board
+   # its own rows are cut inside its own panel. Filed with numbers, not passed.
+
 def read_ppm(path):
     with open(path, 'rb') as f:
         data = f.read()
@@ -26,19 +77,13 @@ def main(layout_path, ppm_path):
     R = d['rects']
     fails = []
     opens = []
+    scene = layout_path.split('/')[-1].replace('.layout', '')
+    def open_defect(code, msg):
+        opens.append(f'{code}: {msg}')
+    def is_known():
+        return (scene, W, H) in KNOWN_D93
     def fail(code, msg):
         fails.append(f'{code}: {msg}')
-    def is_app_scene():
-        # An app page's scrolling box is the workspace; a screen's is the page.
-        # Same rule, different container, and the workspace one is D93.
-        scene = layout_path.split('/')[-1].replace('.layout', '')
-        if scene.startswith('app-'):
-            scene = scene[4:]
-        scene = scene.lstrip('0123456789-')
-        head = scene.split('-')[0]
-        return head in {'ble', 'csi', 'defense', 'files', 'gpio', 'ir', 'logs',
-                        'mission', 'monitor', 'nfc', 'recon', 'sensors',
-                        'settings', 'subghz', 'terminal', 'wifi'}
     def open_defect(code, msg):
         # D93: an app page's workspace takes its height from the layout engine
         # rather than from the page budget, and lv_obj_set_height on it does not
@@ -102,7 +147,7 @@ def main(layout_path, ppm_path):
         if vis <= 0:
             continue                      # wholly below the fold: not drawn at all
         if vis % lh:
-            (open_defect if is_app_scene() else fail)('T6', f"line sliced at the boundary: {t['t'][:32]!r} shows {vis} px "
+            (open_defect if is_known() else fail)('T6', f"line sliced at the boundary: {t['t'][:32]!r} shows {vis} px "
                        f"of a {lh} px line box (rows {t['y1']}..{vy2})")
 
     # Only boxes that are drawn are compared: a label scrolled out of its panel

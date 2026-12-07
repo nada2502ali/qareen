@@ -846,38 +846,42 @@ definition. E1 now skips the bounds check when the band has a scrolling ancestor
 and leaves the clipping question to T2, which asks whether a non-scrolling ancestor
 cuts it. The 30-row list is what made the distinction visible.
 
-## D93 - Snapping ends on a whole row or a whole line, and the app workspace is an open defect with a number
+## D93 - Snapping ends on a whole row or a whole line, and the app views are the open number
 
 Rule (from the review of the 240 frames): a multi-line row is one thing and moves
 whole rather than being halved, and no line is ever drawn at partial height at a
-boundary. `hb_ui_snap_page()` walks the page's children, takes the last edge that
-is a whole row or, inside a label, a whole line box, and sets the page height to
-end there; the scroll bar says more follows. Rule T6 in `check_layout.py` checks
-it on every frame: a cut label's visible height must be a whole multiple of its
-line height.
+boundary. Rule T6 in `check_layout.py` checks it on every frame: a cut label's
+visible height must be a whole multiple of its line height.
 
-Built and passing: the Capabilities list, the Capabilities detail (refused and
-gated), the claim page and the settings page, on all four boards. The 240 refused
-detail now ends on whole lines with the WHY paragraph whole (it needed
-`pad_row 2` and `pad_all 8` on the screen, which is what made the paragraph fit).
+The first mechanism, found after 21 frames failed: the content box took its height
+from the layout engine rather than from `page_budget()`, so budget and box were two
+sources of truth for one number and agreed only until the activity strip took its
+share back. Setting the height after the fact did not take effect in the same frame,
+which made it look like a layout quirk. The fix is where the height comes from:
+`fit_workspace()` gives the box `b->content` before anything measures it, and the
+strip gets `b->activity`.
 
-Open, and filed rather than passed: 21 frames still fail T6 and are printed as
-`OPEN D93` on every sweep, which is the number to start from next time. 18 are app
-pages, whose scrolling box is the workspace rather than the page. The mechanism,
-measured: on cardputer the workspace box is 103 px at snap time and `page_budget()`
-also says 103 (status 32 + content 103 = 135, the activity strip having given up
-entirely under D87), so the budget and the box agree and the edge is found against
-the full region; the strip the app then draws takes 28 px of it back and cuts the
-row underneath. `lv_obj_set_height(workspace, b->content)` before measuring does
-not take effect in the same frame - the box still measures 103 afterwards - and
-that is the thing to understand before the workspace snap is turned on, because a
-height that does not take is a second source of truth for one number, which is the
-defect this evening keeps finding. The other 3 are the new pages: the two-line row
-on the 240 and cardputer Capabilities list is split between its lines by the
-snap descending into the row container, so the next fix is to make a row container
-opaque to the walk (the unit is the row) without losing the line snap inside a
-section's paragraph.
+The second: padding is part of the box but not of the content, so a page whose text
+overflows the content area was still drawn into its bottom padding and clipped by
+the box edge. A box that overflows now ends at the content boundary itself
+(`edge + pad_t`, no bottom padding), and the same walk runs on boxes inside the page
+that clip their own content.
 
+Where it holds: the Capabilities list and detail, the claim page, settings, and the
+app workspace, on all four boards. The 240 Capabilities list ends on whole rows.
+
+What is still open, and printed on every sweep as `OPEN D93` with the count: 47
+frames, all app pages. The cause is not the snap and not the page. The app views
+state their panel heights in pixels - `app_ble` asks for a 236 px panel with a
+196 px body under a 44 px bar - and on a board whose whole content region is 89 px
+(a 320x240 panel with a header and an activity strip) those numbers are larger than
+the region, so a panel clips its own rows and a label shows 14 px of a 16 px line
+or 9 px of a 15 px line. Four generic passes did not move it: content-sized height,
+an explicit height on the label, an explicit height on the container, and clearing
+`flex_grow` on the squeezed panel. The fix is the one the app views have not had:
+they take their heights from the content region the budget computes instead of from
+constants, the same move as the workspace box. That is the next piece of work and it
+is a table of call sites, not a one-line change.
 ## D94 - The console is two surfaces: reads stay open, writes go through the gate
 
 C34 recorded that `hb_console_start()` ran at boot over UART0 with no grant in

@@ -135,6 +135,100 @@ void hb_ui_show_home(void)
  * shows a slice of one. */
 static int32_t snap_edge(lv_obj_t *o, int32_t limit, int32_t origin_y);
 
+/* A box that is too short for its own children is a defect, not a boundary: the
+ * height was measured before the text it holds was set, so a two-line note sits in
+ * a one-line box and the second line is drawn over the frame edge. Let such a box
+ * size itself to its content instead, deepest first. */
+static void fit_boxes(lv_obj_t *o)
+{
+    const uint32_t n = lv_obj_get_child_count(o);
+    for (uint32_t i = 0; i < n; i++) {
+        lv_obj_t *c = lv_obj_get_child(o, i);
+        if (lv_obj_has_flag(c, LV_OBJ_FLAG_HIDDEN)) continue;
+        fit_boxes(c);
+        if (lv_obj_check_type(c, &lv_label_class)) {
+            // A label shorter than one of its own line boxes draws a clipped line
+            // whatever is above it. The height was measured before the text was
+            // set; let it size itself.
+            const lv_font_t *f = lv_obj_get_style_text_font(c, LV_PART_MAIN);
+            if (f && lv_obj_get_height(c) < f->line_height) {
+
+                // A stated number, not LV_SIZE_CONTENT: inside a flex column the
+                // content size resolves to the box it is already in and changes
+                // nothing, which is how a 9 px box kept a 15 px line.
+                lv_obj_set_height(c, f->line_height);
+                lv_obj_update_layout(c);
+            }
+            continue;
+        }
+        const uint32_t kn = lv_obj_get_child_count(c);
+        if (!kn) continue;
+        if (lv_obj_has_flag(c, LV_OBJ_FLAG_SCROLLABLE) &&
+            (lv_obj_get_scroll_dir(c) & LV_DIR_VER)) continue;
+        lv_area_t a;
+        lv_obj_get_coords(c, &a);
+        int32_t kid_bot = 0;
+        for (uint32_t k = 0; k < kn; k++) {
+            lv_obj_t *g = lv_obj_get_child(c, k);
+            if (lv_obj_has_flag(g, LV_OBJ_FLAG_HIDDEN)) continue;
+            lv_area_t ga;
+            lv_obj_get_coords(g, &ga);
+            if (ga.y2 > kid_bot) kid_bot = ga.y2;
+        }
+        if (kid_bot > a.y2) {
+            // An explicit number, for the same reason as the label: inside a flex
+            // column LV_SIZE_CONTENT resolves to the box the item already has.
+            const int32_t need = kid_bot - a.y1 + 1
+                                 + (int32_t)lv_obj_get_style_pad_bottom(c, 0);
+            // A panel that was given flex_grow 1 is squeezed by whatever the box
+            // above it gives up, and its rows are cut by the squeeze. It takes the
+            // height its own rows need instead.
+            lv_obj_set_flex_grow(c, 0);
+            lv_obj_set_height(c, (lv_coord_t)need);
+            lv_obj_update_layout(c);
+        }
+    }
+}
+
+/* A box inside the page can clip its own content too, and a section that ends
+ * mid-line shows a half line just as plainly as a page that does. Same rule,
+ * applied to every box that clips: end it on a whole row or a whole line. */
+static void snap_clipped(lv_obj_t *o)
+{
+    const uint32_t n = lv_obj_get_child_count(o);
+    for (uint32_t i = 0; i < n; i++) {
+        lv_obj_t *c = lv_obj_get_child(o, i);
+        if (lv_obj_has_flag(c, LV_OBJ_FLAG_HIDDEN)) continue;
+        const uint32_t kn = lv_obj_get_child_count(c);
+        if (!kn) continue;
+        // Only a box that scrolls clips its content by design. A row that clips
+        // its own children is a layout defect in that row, and cutting it here
+        // would hide the defect behind a tidy edge instead of showing it.
+        if (!lv_obj_has_flag(c, LV_OBJ_FLAG_SCROLLABLE)) continue;
+        if (!(lv_obj_get_scroll_dir(c) & LV_DIR_VER)) continue;
+        lv_area_t a;
+        lv_obj_get_coords(c, &a);
+        int32_t kid_bot = 0;
+        for (uint32_t k = 0; k < kn; k++) {
+            lv_obj_t *g = lv_obj_get_child(c, k);
+            if (lv_obj_has_flag(g, LV_OBJ_FLAG_HIDDEN)) continue;
+            lv_area_t ga;
+            lv_obj_get_coords(g, &ga);
+            if (ga.y2 > kid_bot) kid_bot = ga.y2;
+        }
+        if (kid_bot > a.y2) {
+            const int32_t pad_t = (int32_t)lv_obj_get_style_pad_top(c, 0);
+            const int32_t content = lv_obj_get_content_height(c);
+            const int32_t edge = content > 0 ? snap_edge(c, content, a.y1 + pad_t) : 0;
+            if (edge > 0 && edge < content) {
+                lv_obj_set_height(c, (lv_coord_t)(edge + pad_t));
+                lv_obj_update_layout(c);
+            }
+        }
+        snap_clipped(c);
+    }
+}
+
 /* End a page's visible box on a whole row or a whole line, and leave the rest to
  * the scroll bar. The height is reset first so a second visit measures the whole
  * page again instead of the page the last visit left behind. */
@@ -148,9 +242,29 @@ void hb_ui_snap_page(lv_obj_t *page)
     lv_area_t pa;
     lv_obj_get_coords(page, &pa);
     const int32_t pad_t = (int32_t)lv_obj_get_style_pad_top(page, 0);
-    const int32_t edge = snap_edge(page, content, pa.y1 + pad_t);
-    if (edge <= 0 || edge >= content) return;
+    // Does anything inside run past the content region? The bottom padding is
+    // part of the box but not of the content, so a page whose text overflows the
+    // content area is still drawn into that padding and clipped by the box edge
+    // instead of the content edge, which is what shows half a line at the bottom.
+    bool overflow = false;
+    const uint32_t n = lv_obj_get_child_count(page);
+    for (uint32_t i = 0; i < n; i++) {
+        lv_obj_t *c = lv_obj_get_child(page, i);
+        if (lv_obj_has_flag(c, LV_OBJ_FLAG_HIDDEN)) continue;
+        lv_area_t ca;
+        lv_obj_get_coords(c, &ca);
+        if (ca.y2 + 1 - (pa.y1 + pad_t) > content) { overflow = true; break; }
+    }
+    if (!overflow) { snap_clipped(page); return; }
+    int32_t edge = snap_edge(page, content, pa.y1 + pad_t);
+    if (edge <= 0) edge = 0;
+    // edge is exclusive, so this ends the box on the last whole row or line and
+    // drops the bottom padding with it: the padding would show the next line's top.
     lv_obj_set_height(page, (lv_coord_t)(edge + pad_t));
+    lv_obj_update_layout(page);
+    fit_boxes(page);
+    lv_obj_update_layout(page);
+    snap_clipped(page);
 }
 
 void hb_ui_show_caps(void)
@@ -393,9 +507,19 @@ static int32_t header_height(void)
 }
 
 
-static void fit_workspace(lv_obj_t *w)
+static void fit_workspace(lv_obj_t *w, const page_budget_t *b)
 {
     if (!w) return;
+    // One source of truth for one number. The budget decides how tall the content
+    // region is, and the box is given that height here, before anything measures
+    // it. Giving it the height after the fact did not take effect in the same
+    // frame: the box still measured the whole page, the edge was found against a
+    // region taller than the one the strip below leaves, and the row it kept was
+    // the row the strip then cut in half.
+    if (b && b->content > 0) {
+        lv_obj_set_flex_grow(w, 0);
+        lv_obj_set_height(w, (lv_coord_t)b->content);
+    }
     lv_obj_update_layout(w);
     const int32_t avail = lv_obj_get_content_height(w);
     const uint32_t n = lv_obj_get_child_count(w);
@@ -481,7 +605,7 @@ static int32_t snap_edge(lv_obj_t *o, int32_t limit, int32_t origin_y)
         // is a block, and a block ends on a line of its text.
         if (!lv_obj_check_type(c, &lv_label_class) && bot > limit) {
             const lv_font_t *xs = hb_fonts()->f_xs;
-            const int32_t row_h = 2 * (xs ? (int32_t)xs->line_height : 0);
+            const int32_t row_h = 3 * (xs ? (int32_t)xs->line_height : 0);
             if (row_h > 0 && (a.y2 - a.y1 + 1) <= row_h) {
                 if (top > best) best = top;
                 continue;
@@ -508,26 +632,34 @@ static int32_t snap_edge(lv_obj_t *o, int32_t limit, int32_t origin_y)
  * it were whole. The scroll bar is what says more follows (D87). */
 static int32_t snap_workspace(lv_obj_t *w, const page_budget_t *b)
 {
-    // Open defect, D93: the box takes its height from the layout engine rather
-    // than from the budget, and lv_obj_set_height on it does not take effect in
-    // the same frame, so the edge is found against a region taller than the one
-    // the strip below leaves and a row is cut. Snap only where the strip is the
-    // thing that gave the pixels back, until that is understood.
-    if (!w || b->activity <= 0) return 0;
+    if (!w) return 0;
     lv_obj_update_layout(w);
     const int32_t content = lv_obj_get_content_height(w);
     if (content <= 0) return 0;
     lv_area_t wa;
     lv_obj_get_coords(w, &wa);
     const int32_t pad_t = (int32_t)lv_obj_get_style_pad_top(w, 0);
-    const int32_t pad_b = (int32_t)lv_obj_get_style_pad_bottom(w, 0);
     const int32_t edge = snap_edge(w, content, wa.y1 + pad_t);
-    if (edge <= 0 || edge >= content) return 0;
+    if (edge <= 0 || edge >= content) {
+        // The box itself is not cut, but a panel inside it may be clipping its own
+        // rows, and that shows a half line just as plainly.
+        snap_clipped(w);
+        return 0;
+    }
     const int32_t leftover = content - edge;
     lv_obj_set_flex_grow(w, 0);
-    lv_obj_set_height(w, (lv_coord_t)(edge + pad_t + pad_b));
-    if (s_app_activity)
+    // edge is exclusive, so this height ends the box on the last whole row or the
+    // last whole line. The bottom padding is not added back: it would show the top
+    // of the next line, which is the thing this exists to prevent.
+    lv_obj_set_height(w, (lv_coord_t)(edge + pad_t));
+    // With a strip below, the pixels it gave up go back to it so the page is still
+    // full. Without one they stay as margin, and the bar says more follows.
+    if (s_app_activity && b->activity > 0)
         lv_obj_set_height(s_app_activity, (lv_coord_t)(b->activity + leftover));
+    lv_obj_update_layout(w);
+    fit_boxes(w);
+    lv_obj_update_layout(w);
+    snap_clipped(w);
     return leftover;
 }
 
@@ -683,7 +815,10 @@ void hb_ui_open_app(const char *id)
         // the empty page's workspace happens to have resolved to at this point.
         lv_obj_t *card = hb_card(s_app_workspace, lv_pct(100), LV_SIZE_CONTENT, false);
         hb_app_note(card, why, HB_C_TXT2);
-        fit_workspace(s_app_workspace);
+        const page_budget_t rb = page_budget(cur_actions_used());
+        apply_budget(&rb);
+        fit_workspace(s_app_workspace, &rb);
+        snap_workspace(s_app_workspace, &rb);
         return;
     }
 
@@ -721,6 +856,8 @@ void hb_ui_open_app(const char *id)
     lv_obj_clean(s_app_workspace);
     lv_obj_clean(s_app_activity);
     if (app->view) app->view(s_app_workspace);
+    lv_obj_update_layout(s_app_workspace);
+    fit_boxes(s_app_workspace);
 
     // Fit the page from the panel height down, from the budget and not from a set
     // of numbers measured once on one board.
@@ -728,7 +865,7 @@ void hb_ui_open_app(const char *id)
     const page_budget_t b = page_budget(actions_used);
     apply_budget(&b);
     lv_obj_update_layout(s_app);
-    fit_workspace(s_app_workspace);
+    fit_workspace(s_app_workspace, &b);
     const int32_t leftover = snap_workspace(s_app_workspace, &b);
     lv_obj_update_layout(s_app);
     s_applied = b;

@@ -9,6 +9,8 @@
 #include "hb_netmgr.h"
 #include "hb_web.h"
 #include "hb_config.h"
+#include "hb_gate.h"
+#include "hb_effect.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -18,17 +20,55 @@
 #include "driver/uart.h"
 #include "esp_system.h"
 
+/* The serial console, in two surfaces.
+ *
+ * Reads are open: help, info, claims, time, case, verify, head, manifest and the
+ * lock query only report. There is nothing to authorise about a page of text, and
+ * putting a token in front of it would mean an operator could not ask a device
+ * what it is.
+ *
+ * Writes go through the gate as their own effect class, HB_EFFECT_CONSOLE_WRITE,
+ * and are recorded like any other effect: the lock, the network it joins, the
+ * management access point, the transfer page and a restart. A console write that
+ * did not go through hb_effect_run would be a defect in the same table as the
+ * others (docs/AUDIT/effects.md).
+ *
+ * Recovery is a third thing and it is not the normal command set. It exists only
+ * on a device whose own manifest disowns the image it booted, it runs four
+ * commands that can only make the device bootable again, and it says so on the
+ * console and in every record it writes. A device that can reach the normal
+ * console is not in recovery. */
+
+static bool s_recovery;
+
+/* ---------------------------------------------------------------- reads */
+
 static void help(void)
 {
     printf("\nQareen console, fw %s\n", HB_FW_VERSION);
+    if (s_recovery) {
+        printf("  RECOVERY: reads and a restart only. The normal command set is not\n"
+               "  available on a device whose manifest disowns this image.\n");
+        printf("  help            this list\n");
+        printf("  info            board, uptime, memory, clock\n");
+        printf("  verify          verify the evidence chain\n");
+        printf("  head            evidence chain head\n");
+        printf("  reboot          restart into the other image\n");
+        return;
+    }
+    printf("  reads, always available:\n");
     printf("  help            this list\n");
     printf("  info            board, uptime, memory, clock\n");
     printf("  claims          the claim register as the screens use it\n");
     printf("  time            clock and its source\n");
+    printf("  case            evidence case\n");
+    printf("  verify          verify the evidence chain\n");
+    printf("  head            evidence chain head\n");
+    printf("  manifest        the boot decision and its reason\n");
     printf("  lock            lock state\n");
+    printf("  writes, gated by %s and recorded:\n", hb_gate_effect_name(HB_EFFECT_CONSOLE_WRITE));
     printf("  lock set <pin>  set a 4-8 digit PIN\n");
     printf("  lock clear <pin> clear it, PIN required\n");
-    printf("  case            evidence case\n");
     printf("  join <ssid> [pass]   join a network\n");
     printf("  ap on|off       management access point\n");
     printf("  xfer on|off     file transfer page (token still required)\n");
@@ -38,9 +78,13 @@ static void help(void)
 static void info(void)
 {
     const hb_sys_state_t *st = hb_sys_state();
+    char why[160] = "";
+    const hb_boot_state_t bs = hb_boot_trust_state(why, sizeof why);
     printf("board      %s (%s)\n", st->board, st->profile);
     printf("device     %s\n", st->device_id);
     printf("firmware   %s  rules %s  parser %s\n", HB_FW_VERSION, HB_RULES_VERSION, HB_PARSER_VERSION);
+    printf("boot       %s%s%s\n", hb_boot_state_name(bs), why[0] ? ": " : "", why);
+    printf("console    %s\n", s_recovery ? "RECOVERY (not the normal command set)" : "normal");
     printf("uptime     %lu s\n", (unsigned long)st->uptime_s);
     printf("memory     %u%% used, %lu KB free internal, %lu KB low-water\n",
            (unsigned)st->ram_pct, (unsigned long)st->ram_free_kb, (unsigned long)st->heap_low_kb);
@@ -61,6 +105,118 @@ static void claims(void)
     }
 }
 
+/* ---------------------------------------------------------------- writes */
+
+/* The arguments one write carries. Two strings is enough for every command here,
+ * and a fixed buffer means no write path allocates from the console task. */
+typedef struct {
+    char a[40];
+    char b[40];
+} wargs_t;
+
+static hb_result_t body_lock_set(void *ctx, hb_effect_proof_t *p)
+{
+    wargs_t *w = (wargs_t *)ctx;
+    const hb_result_t r = hb_lock_set(w->a);
+    char v[40];
+    snprintf(v, sizeof v, "lock_is_set=%d", hb_lock_is_set() ? 1 : 0);
+    // The proof is the state read back after the write, not the return code.
+    hb_effect_proof_set(p, r == HB_OK && hb_lock_is_set(), "read-back", v);
+    return r;
+}
+
+static hb_result_t body_lock_clear(void *ctx, hb_effect_proof_t *p)
+{
+    wargs_t *w = (wargs_t *)ctx;
+    if (!hb_lock_is_set()) { hb_effect_proof_set(p, true, "read-back", "lock_is_set=0"); return HB_ERR_STATE; }
+    if (!hb_lock_verify(w->a)) { hb_effect_proof_set(p, false, "read-back", "pin rejected, lock unchanged"); return HB_ERR_STATE; }
+    hb_lock_clear();
+    char v[40];
+    snprintf(v, sizeof v, "lock_is_set=%d", hb_lock_is_set() ? 1 : 0);
+    hb_effect_proof_set(p, !hb_lock_is_set(), "read-back", v);
+    return HB_OK;
+}
+
+static hb_result_t body_join(void *ctx, hb_effect_proof_t *p)
+{
+    wargs_t *w = (wargs_t *)ctx;
+    if (!w->a[0]) { hb_effect_proof_set(p, false, "no-argument", "ssid missing"); return HB_ERR_ARG; }
+    const hb_result_t r = hb_netmgr_join(w->a, w->b[0] ? w->b : NULL);
+    // Nothing on this device reads the association back yet, so the record says
+    // the join was accepted and does not claim the link came up.
+    hb_effect_proof_set(p, false, "no-read-back", r == HB_OK ? "join accepted, association not observed" : "join refused");
+    return r;
+}
+
+static hb_result_t body_ap_on(void *ctx, hb_effect_proof_t *p)
+{
+    (void)ctx;
+    const hb_result_t r = (hb_netmgr_ap_start() == HB_OK && hb_web_start() == HB_OK) ? HB_OK : HB_ERR_STATE;
+    char v[48];
+    snprintf(v, sizeof v, "ap_running=%d", hb_netmgr_ap_running() ? 1 : 0);
+    hb_effect_proof_set(p, r == HB_OK && hb_netmgr_ap_running(), "read-back", v);
+    if (r == HB_OK) printf("ap up: %s, token %s\n", hb_netmgr_ap_ssid(), hb_netmgr_token());
+    return r;
+}
+
+static hb_result_t body_ap_off(void *ctx, hb_effect_proof_t *p)
+{
+    (void)ctx;
+    hb_web_stop();
+    hb_netmgr_ap_stop();
+    char v[48];
+    snprintf(v, sizeof v, "ap_running=%d", hb_netmgr_ap_running() ? 1 : 0);
+    hb_effect_proof_set(p, !hb_netmgr_ap_running(), "read-back", v);
+    return HB_OK;
+}
+
+static hb_result_t body_xfer_on(void *ctx, hb_effect_proof_t *p)
+{
+    (void)ctx;
+    hb_netmgr_set_xfer(true);
+    char v[40];
+    snprintf(v, sizeof v, "xfer=%d", hb_netmgr_xfer_enabled() ? 1 : 0);
+    hb_effect_proof_set(p, hb_netmgr_xfer_enabled(), "read-back", v);
+    return HB_OK;
+}
+
+static hb_result_t body_xfer_off(void *ctx, hb_effect_proof_t *p)
+{
+    (void)ctx;
+    hb_netmgr_set_xfer(false);
+    char v[40];
+    snprintf(v, sizeof v, "xfer=%d", hb_netmgr_xfer_enabled() ? 1 : 0);
+    hb_effect_proof_set(p, !hb_netmgr_xfer_enabled(), "read-back", v);
+    return HB_OK;
+}
+
+static hb_result_t body_reboot(void *ctx, hb_effect_proof_t *p)
+{
+    (void)ctx;
+    // The restart is the effect, and nothing can read it back: the device is
+    // gone before the record could be compared to it. The record says so rather
+    // than treating the accepted call as evidence.
+    hb_effect_proof_set(p, false, "no-read-back", "device restarts, nothing to observe after");
+    return HB_OK;
+}
+
+/* One write: gate, run, record, and the gate's own reason when it refuses. */
+static bool console_write(const char *name, hb_effect_body_fn body, void *ctx)
+{
+    char source[48];
+    snprintf(source, sizeof source, "console:%s", name);
+    hb_gate_decision_t d = HB_GATE_ALLOW;
+    const hb_result_t r = hb_effect_run_gated(HB_EFFECT_CONSOLE_WRITE, 0, source, body, ctx, &d);
+    if (d != HB_GATE_ALLOW) {
+        printf("refused: %s\n", hb_gate_decision_name(d));
+        return false;
+    }
+    if (r != HB_OK) { printf("%s: failed (%d)\n", name, (int)r); return false; }
+    return true;
+}
+
+/* ---------------------------------------------------------------- dispatch */
+
 static void run(char *line)
 {
     // Trim, then split on the first space: the rest of the line is the argument,
@@ -72,63 +228,107 @@ static void run(char *line)
     char *arg = strchr(line, ' ');
     if (arg) { *arg = 0; arg++; while (*arg == ' ') arg++; }
 
-    if (!strcmp(line, "help")) help();
-    else if (!strcmp(line, "info")) info();
-    else if (!strcmp(line, "claims")) claims();
-    else if (!strcmp(line, "time")) {
-        printf("clock source %s, unix %lld\n", hb_time_source_str(), (long long)hb_time_unix());
-    } else if (!strcmp(line, "case")) {
-        printf("case %s, %u artifacts\n", hb_evidence_case(), (unsigned)hb_evidence_count());
-    } else if (!strcmp(line, "verify")) {
+    // Reads first: they are available in both surfaces and none of them changes
+    // anything.
+    if (!strcmp(line, "help")) { help(); return; }
+    if (!strcmp(line, "info")) { info(); return; }
+    if (!strcmp(line, "verify")) {
         char why[160];
         hb_result_t vr = hb_evidence_verify(why, sizeof why);
         printf("case %s: %s (%s)\n", hb_evidence_case(), vr == HB_OK ? "chain ok" : "CHAIN FAILED", why);
-    } else if (!strcmp(line, "head")) {
+        return;
+    }
+    if (!strcmp(line, "head")) {
         uint8_t head[HB_CHAIN_HASH_LEN];
-        uint32_t n = 0;
-        hb_evidence_chain_head(head, &n);
-        printf("case %s: %u records, head ", hb_evidence_case(), (unsigned)n);
+        uint32_t cnt = 0;
+        hb_evidence_chain_head(head, &cnt);
+        printf("case %s: %u records, head ", hb_evidence_case(), (unsigned)cnt);
         for (int i = 0; i < 8; i++) printf("%02x", head[i]);
         printf("...\n");
-    } else if (!strcmp(line, "manifest")) {
+        return;
+    }
+
+    if (s_recovery) {
+        if (!strcmp(line, "reboot")) {
+            hb_effect_proof_t proof;
+            memset(&proof, 0, sizeof proof);
+            hb_effect_proof_set(&proof, false, "no-read-back", "device restarts, nothing to observe after");
+            hb_effect_record(HB_EFFECT_CONSOLE_WRITE, 0, "recovery:reboot", HB_OK, &proof);
+            printf("RECOVERY: restarting into the other image\n");
+            vTaskDelay(pdMS_TO_TICKS(100));
+            esp_restart();
+        }
+        printf("%s: not in recovery. The normal command set is not available on a\n"
+               "device whose manifest disowns this image; reads, verify, head and\n"
+               "reboot are.\n", line);
+        return;
+    }
+
+    if (!strcmp(line, "claims")) { claims(); return; }
+    if (!strcmp(line, "time")) {
+        printf("clock source %s, unix %lld\n", hb_time_source_str(), (long long)hb_time_unix());
+        return;
+    }
+    if (!strcmp(line, "case")) {
+        printf("case %s, %u artifacts\n", hb_evidence_case(), (unsigned)hb_evidence_count());
+        return;
+    }
+    if (!strcmp(line, "manifest")) {
         char why[160];
         hb_boot_state_t st = hb_boot_trust_state(why, sizeof why);
         printf("manifest %s: %s\n", hb_boot_state_name(st), why);
-    } else if (!strcmp(line, "lock")) {
-        if (!arg || !arg[0]) {
-            printf("lock %s, %u tries left, wait %lu s\n", hb_lock_is_set() ? "set" : "not set",
-                   (unsigned)hb_lock_tries_left(), (unsigned long)hb_lock_wait_s());
-        } else if (!strncmp(arg, "set ", 4)) {
-            hb_result_t r = hb_lock_set(arg + 4);
-            printf("%s\n", r == HB_OK ? "PIN set" : "refused: 4 to 8 digits");
-        } else if (!strncmp(arg, "clear ", 6)) {
-            if (!hb_lock_is_set()) printf("no PIN set\n");
-            else if (!hb_lock_verify(arg + 6)) printf("wrong PIN\n");
-            else { hb_lock_clear(); printf("PIN cleared\n"); }
-        } else printf("usage: lock [set <pin> | clear <pin>]\n");
-    } else if (!strcmp(line, "join")) {
-        char *sp = arg ? strchr(arg, ' ') : NULL;
-        if (sp) *sp++ = 0;
-        hb_result_t r = hb_netmgr_join(arg, sp);
-        printf("%s\n", r == HB_OK ? "joining" : "refused: ssid required");
-    } else if (!strcmp(line, "ap")) {
-        if (arg && !strcmp(arg, "on")) {
-            if (hb_netmgr_ap_start() == HB_OK && hb_web_start() == HB_OK) {
-                printf("ap up: %s, token %s\n", hb_netmgr_ap_ssid(), hb_netmgr_token());
-            } else printf("ap failed\n");
-        } else if (arg && !strcmp(arg, "off")) { hb_web_stop(); hb_netmgr_ap_stop(); printf("ap down\n"); }
-        else printf("ap is %s; usage: ap on|off\n", hb_netmgr_ap_running() ? "up" : "down");
-    } else if (!strcmp(line, "xfer")) {
-        if (arg && !strcmp(arg, "on")) { hb_netmgr_set_xfer(true); printf("transfer on: token still required\n"); }
-        else if (arg && !strcmp(arg, "off")) { hb_netmgr_set_xfer(false); printf("transfer off\n"); }
-        else printf("transfer is %s; usage: xfer on|off\n", hb_netmgr_xfer_enabled() ? "on" : "off");
-    } else if (!strcmp(line, "reboot")) {
-        printf("rebooting\n");
-        vTaskDelay(pdMS_TO_TICKS(100));
-        esp_restart();
-    } else {
-        printf("unknown command: %s (try help)\n", line);
+        return;
     }
+    if (!strcmp(line, "lock") && (!arg || !arg[0])) {
+        printf("lock %s, %u tries left, wait %lu s\n", hb_lock_is_set() ? "set" : "not set",
+               (unsigned)hb_lock_tries_left(), (unsigned long)hb_lock_wait_s());
+        return;
+    }
+
+    // Writes.
+    if (!strcmp(line, "lock")) {
+        if (!strncmp(arg ? arg : "", "set ", 4)) {
+            wargs_t w; memset(&w, 0, sizeof w);
+            snprintf(w.a, sizeof w.a, "%.19s", arg + 4);
+            if (console_write("lock-set", body_lock_set, &w)) printf("PIN set\n");
+        } else if (!strncmp(arg ? arg : "", "clear ", 6)) {
+            wargs_t w; memset(&w, 0, sizeof w);
+            snprintf(w.a, sizeof w.a, "%.19s", arg + 6);
+            if (console_write("lock-clear", body_lock_clear, &w)) printf("PIN cleared\n");
+        } else {
+            printf("usage: lock [set <pin> | clear <pin>]\n");
+        }
+        return;
+    }
+    if (!strcmp(line, "join")) {
+        wargs_t w; memset(&w, 0, sizeof w);
+        char *sp = arg ? strchr(arg, ' ') : NULL;
+        if (sp) { *sp++ = 0; snprintf(w.b, sizeof w.b, "%.39s", sp); }
+        snprintf(w.a, sizeof w.a, "%.39s", arg ? arg : "");
+        if (console_write("join", body_join, &w)) printf("joining\n");
+        return;
+    }
+    if (!strcmp(line, "ap")) {
+        if (arg && !strcmp(arg, "on")) { if (console_write("ap-on", body_ap_on, NULL)) printf("ap up\n"); }
+        else if (arg && !strcmp(arg, "off")) { if (console_write("ap-off", body_ap_off, NULL)) printf("ap down\n"); }
+        else printf("ap is %s; usage: ap on|off\n", hb_netmgr_ap_running() ? "up" : "down");
+        return;
+    }
+    if (!strcmp(line, "xfer")) {
+        if (arg && !strcmp(arg, "on")) { if (console_write("xfer-on", body_xfer_on, NULL)) printf("transfer on: token still required\n"); }
+        else if (arg && !strcmp(arg, "off")) { if (console_write("xfer-off", body_xfer_off, NULL)) printf("transfer off\n"); }
+        else printf("transfer is %s; usage: xfer on|off\n", hb_netmgr_xfer_enabled() ? "on" : "off");
+        return;
+    }
+    if (!strcmp(line, "reboot")) {
+        if (console_write("reboot", body_reboot, NULL)) {
+            printf("rebooting\n");
+            vTaskDelay(pdMS_TO_TICKS(100));
+            esp_restart();
+        }
+        return;
+    }
+    printf("unknown command: %s (try help)\n", line);
 }
 
 static void console_task(void *arg)
@@ -143,6 +343,17 @@ static void console_task(void *arg)
 
 void hb_console_start(void)
 {
+    // The surface is decided once, from the boot decision the device already
+    // made: a manifest that is present and disowns this image is the one case
+    // where the device needs to be made bootable again, and the only case where
+    // the normal command set is not offered.
+    char why[160] = "";
+    s_recovery = (hb_boot_trust_state(why, sizeof why) == HB_BOOT_REFUSED);
+    if (s_recovery)
+        printf("\nRECOVERY CONSOLE: this device booted an image its own manifest disowns\n"
+               "(%s). Only reads and a restart are available, and every action here is\n"
+               "recorded as recovery. This is not the normal console.\n", why);
+
     // The UART console needs its VFS driver for line input; without this fgets
     // returns immediately and the console spins.
     uart_vfs_dev_use_driver(UART_NUM_0);

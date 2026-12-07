@@ -29,6 +29,7 @@ typedef enum {
     HB_EFFECT_CRED_CAPTURE,   // a class the register refuses
     HB_EFFECT_FLOOD,          // a class the register refuses
     HB_EFFECT_GPIO_DRIVE,     // drive a pin on the header: an action on the world
+    HB_EFFECT_CONSOLE_WRITE,  // a serial console command that changes the device
     HB_EFFECT__COUNT
 } hb_effect_t;
 
@@ -78,6 +79,10 @@ static inline uint32_t hb_gate_effect_perm(hb_effect_t e)
     case HB_EFFECT_CARD_WRITE: return HB_PERM_HW_NFC;
     case HB_EFFECT_IR_TX:      return HB_PERM_HW_IR;
     case HB_EFFECT_ERASE:      return HB_PERM_SYS_ADMIN;
+    // A console write is a configuration change on the device itself: the lock,
+    // the network it joins, the management access point, a restart. It carries
+    // the same bit as the other administrative effects.
+    case HB_EFFECT_CONSOLE_WRITE: return HB_PERM_SYS_ADMIN;
     default:                   return 0;
     }
 }
@@ -95,6 +100,7 @@ static inline const char *hb_gate_effect_name(hb_effect_t e)
     case HB_EFFECT_CRED_CAPTURE:return "credential capture";
     case HB_EFFECT_FLOOD:       return "flood";
     case HB_EFFECT_GPIO_DRIVE:  return "pin drive";
+    case HB_EFFECT_CONSOLE_WRITE: return "console write";
     default:                    return "?";
     }
 }
