@@ -23,6 +23,9 @@
 // behind it; a promise with no mechanism is worse than an open question.
 
 #ifdef HB_HOST_BUILD
+
+#define HB_KEY_MANIFEST_DEV 1u
+#define HB_KEY_EVIDENCE_DEV 2u
 #define HB_KEY_MANIFEST_DEV_PEM "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEkoDmXFAlEJYjnanN5bpIF1NBjs/Z\nS1Si85VyUJAHysoMQWr6Lk4X/esqJOe37b3qWuxNKeQmHxdTEvD8Kwhi/g==\n-----END PUBLIC KEY-----\n"
 
 #define HB_KEY_EVIDENCE_DEV_PEM "-----BEGIN PUBLIC KEY-----\nMIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAtNZzEtIQA4PAyw0wHniv\nV/idqBD1lMSBu+/g7Vhqdw+woxO8HJWoWSnCLLEKlnf4aM3p/mdZt4cA7FYNO1e1\nhahjkQiJ4VBehDm08j0XCmheqUxFjqC1YlUJbrQda3USNTPNB8Y9PeMFAKaBrLcV\nQNHgeiA2Pg53PGkuE8yw9/sUNYgyDd0/oCzilrCjYZSHU2lSmeCqiJCA9IbDcxvX\nyEs/vrW/L45DjnS+AwX+bdQ3bLrVyuyC/RAf0IgqGf1KLz042oeN+1hh+3n17zsv\n/Ax/yntXmngcK5PZhsD2oxsPLrmvBTKvSU0zXWsszUCA4PUwRjLauyG1g86C+SnQ\ntM3fkTG1kdhXURTnf1aKReV8JaqPtq4q90ibIpmwBxeBhx6iQjxcFQiFQvGoO0nm\nyhB+Usk3K97sDUryTUlZFUhMCeFzCJopJGqFDqnuGDV76EekAAKY7c2HmjyhRN/D\nUleTBFfL40RurcEG0PeZ6JFNO2zo8EngBN+jPxi5c44RAgMBAAE=\n-----END PUBLIC KEY-----\n"

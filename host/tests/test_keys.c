@@ -5,6 +5,7 @@
 // never verify), and each id must name exactly one key.
 #include <stdio.h>
 #include <string.h>
+#include <stdbool.h>
 #include "hb_keys.h"
 
 static int s_pass, s_fail;
