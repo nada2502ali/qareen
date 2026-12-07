@@ -1,4 +1,5 @@
 #include "hb_ui.h"
+#include "hb_apps.h"
 #include "hb_theme.h"
 #include "hb_widgets.h"
 #include "hb_app.h"
