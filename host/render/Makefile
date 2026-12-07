@@ -76,7 +76,17 @@ warn:
 	  n=$$((n+1)); \
 	done; echo "warn: $$n sources fit their buffers"
 
-sweep: render warn
+# The radio has one owner. A mode change made behind the arbiter's back changes
+# the radio under a capture that believes it owns it, which is what hb_netmgr did
+# from four call sites (N2). Only components/qareen/interfaces/ may touch the
+# driver; everything else asks the arbiter.
+radio:
+	@bad=$$(grep -rn -E "esp_wifi_(set_mode|start|stop)" ../../components --include=*.c | grep -v "/interfaces/"); \
+	if [ -n "$$bad" ]; then \
+	  echo "radio: the radio has one owner, and this file is not it:"; echo "$$bad"; exit 1; \
+	fi; echo "radio: every Wi-Fi mode change goes through the arbiter"
+
+sweep: render warn radio
 	@./sweep.sh
 
 clean:

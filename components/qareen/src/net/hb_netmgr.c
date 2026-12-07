@@ -78,16 +78,16 @@ hb_result_t hb_netmgr_ap_start(void)
     c.ap.authmode = WIFI_AUTH_WPA2_PSK;
     c.ap.max_connection = 1;
     c.ap.channel = 6;
-    if (esp_wifi_set_mode(WIFI_MODE_APSTA) != ESP_OK) return HB_ERR;
+    if (hb_hal_radio_wifi_mode("netmgr", WIFI_MODE_APSTA) != HB_OK) {
+        HB_LOGE("net", "AP refused: the radio is held by %s", hb_hal_radio_owner());
+        return HB_ERR_BUSY;
+    }
     if (esp_wifi_set_config(WIFI_IF_AP, &c) != ESP_OK) return HB_ERR;
     /* The driver is already started when the HAL initialised it, and starting it
      * again reports ESP_ERR_WIFI_STATE, which is not a failure here. */
-    {
-        const esp_err_t st = esp_wifi_start();
-        if (st != ESP_OK && st != ESP_ERR_WIFI_STATE) {
-            HB_LOGE("net", "AP start failed (%d)", (int)st);
-            return HB_ERR;
-        }
+    if (hb_hal_radio_wifi_start("netmgr") != HB_OK) {
+        HB_LOGE("net", "AP start failed: the radio is not ours to start");
+        return HB_ERR;
     }
     s_ap = true;
     HB_LOGI("net", "management AP up, one client, WPA2");
@@ -97,7 +97,7 @@ hb_result_t hb_netmgr_ap_start(void)
 void hb_netmgr_ap_stop(void)
 {
     if (!s_ap) return;
-    esp_wifi_stop();
+    hb_hal_radio_wifi_stop("netmgr");
     s_ap = false;
     HB_LOGI("net", "management AP down");
 }
@@ -123,9 +123,12 @@ hb_result_t hb_netmgr_join(const char *ssid, const char *pass)
     memset(&c, 0, sizeof c);
     snprintf((char *)c.sta.ssid, sizeof c.sta.ssid, "%s", ssid);
     if (pass) snprintf((char *)c.sta.password, sizeof c.sta.password, "%s", pass);
-    if (esp_wifi_set_mode(s_ap ? WIFI_MODE_APSTA : WIFI_MODE_STA) != ESP_OK) return HB_ERR;
+    if (hb_hal_radio_wifi_mode("netmgr", s_ap ? WIFI_MODE_APSTA : WIFI_MODE_STA) != HB_OK) {
+        HB_LOGW("net", "join refused: the radio is held by %s", hb_hal_radio_owner());
+        return HB_ERR_BUSY;
+    }
     if (esp_wifi_set_config(WIFI_IF_STA, &c) != ESP_OK) return HB_ERR;
-    if (esp_wifi_start() != ESP_OK) return HB_ERR;
+    if (hb_hal_radio_wifi_start("netmgr") != HB_OK) return HB_ERR;
     hb_config_set_str("sta_ssid", ssid);
     s_joined = true;
     HB_LOGI("net", "joining %s", ssid);

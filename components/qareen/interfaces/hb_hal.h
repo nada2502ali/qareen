@@ -27,6 +27,10 @@ typedef enum { HB_CAP_UNAVAILABLE = 0, HB_CAP_READY, HB_CAP_BUSY } hb_cap_t;
 typedef enum {
     HB_RADIO_IDLE = 0,
     HB_RADIO_SCAN,
+    /* A station or management AP that is up is not a scan: it holds the radio for
+     * as long as the connection lasts, and the arbiter has to be able to say so
+     * instead of reporting "busy: scan" for a link that has been up for an hour. */
+    HB_RADIO_WIFI,
     HB_RADIO_MONITOR,
     HB_RADIO_NFC,
     HB_RADIO_SUBGHZ,
@@ -43,6 +47,7 @@ static inline const char *hb_radio_mode_name(hb_radio_mode_t m)
 {
     switch (m) {
     case HB_RADIO_IDLE:    return "idle";
+    case HB_RADIO_WIFI:    return "wifi";
     case HB_RADIO_SCAN:    return "scan";
     case HB_RADIO_MONITOR: return "monitor";
     case HB_RADIO_NFC:     return "nfc";
@@ -86,6 +91,13 @@ hb_radio_mode_t hb_hal_radio_mode(void);
 const char *hb_hal_radio_owner(void);
 /* Refusals since boot: a shared bus that answers "not found" is usually this. */
 uint32_t hb_hal_radio_refusals(void);
+
+/* The Wi-Fi mode, start and stop go through the arbiter, and only interfaces/
+ * may call esp_wifi_set_mode, esp_wifi_start or esp_wifi_stop; `make radio`
+ * fails the build for anything else (N2). */
+hb_result_t hb_hal_radio_wifi_mode(const char *owner, int wifi_mode);
+hb_result_t hb_hal_radio_wifi_start(const char *owner);
+hb_result_t hb_hal_radio_wifi_stop(const char *owner);
 hb_result_t hb_hal_wifi_scan(uint32_t timeout_ms, size_t *count);
 size_t hb_hal_wifi_results(hb_wifi_ap_t *out, size_t max);
 // Passive monitoring: frames go to the callback, nothing is transmitted.
