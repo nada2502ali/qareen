@@ -30,19 +30,20 @@ static void open_cb(lv_event_t *e) { (void)e; hb_ui_show_settings(); }
 
 static lv_obj_t *view(lv_obj_t *parent)
 {
-    lv_obj_t *p = hb_app_panel(parent, "PREFERENCES", 150);
-    lv_obj_t *body = lv_obj_create(p);
-    lv_obj_remove_style_all(body);
-    lv_obj_set_size(body, lv_pct(100), 110);
-    lv_obj_align(body, LV_ALIGN_TOP_LEFT, 0, 20);
-    lv_obj_set_flex_flow(body, LV_FLEX_FLOW_COLUMN);
-    s_body = body;
-    lv_obj_t *bar = hb_app_panel(parent, NULL, 44);
-    lv_obj_set_flex_flow(bar, LV_FLEX_FLOW_ROW);
-    lv_obj_set_style_pad_column(bar, 8, 0);
+    // Heights from the region (D93). The bar is built first so its height is
+    // measured: two buttons wrap to a second row on a 170 px board.
+    lv_obj_t *bar = hb_app_bar(parent);
     hb_button(bar, "MOTION", HB_C_BLUE, motion_cb, NULL);
     hb_button(bar, "ALL SETTINGS", HB_C_CYAN, open_cb, NULL);
+    lv_obj_update_layout(bar);
+    const int body_h = hb_app_body_for((int)lv_obj_get_height(bar));
+    lv_obj_t *p = hb_app_panel(parent, "PREFERENCES", body_h);
+    lv_obj_t *body = hb_app_body_h(p, body_h);
+    lv_obj_set_flex_flow(body, LV_FLEX_FLOW_COLUMN);
+    s_body = body;
+    lv_obj_move_to_index(p, 0);
     refresh();
+    hb_app_body_fit(body);
     return body;
 }
 
