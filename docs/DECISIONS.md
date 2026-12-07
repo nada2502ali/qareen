@@ -383,3 +383,36 @@ and left the mark doing no work on the panel. It is now a per-class table:
 16 / 24 / 32 / 56 for S / M / L / XL. The blitter takes the nearest grid at 1x
 and the 32 grid at 2x above 48, so L draws 32 px and XL draws 64 px, both with
 a one-pixel stroke. The boot lockup stays top-left; only the size changed.
+
+## D74. Spam and flooding are refused, not gated
+
+Four things were open after the refusal list: beacon / SSID flood, probe request
+flood, association or authentication flood, and message-level spam over SMS or
+email. None of them is built. The register now carries them as C22 to C25, all
+REFUSED, so no screen can present any of them as a capability.
+
+The reason is not squeamishness about offensive tooling. It is that a scope
+cannot bound these acts. A deauth frame is one frame at one named BSSID inside a
+CIDR and a time window, which is a thing a signed authorisation can describe. A
+flood is continuous airtime on a shared channel: every device in range is
+affected whether or not its owner consented, and the emission is easy to locate
+by signal strength. File 11 art. 21 covers disrupting, degrading, jamming or
+obstructing a network, and that is what a flood is, so this sits with deauth and
+jamming rather than with the gated tools.
+
+Message spam has two further reasons: the board has no cellular modem and no
+SIM, and the tree has no mail transport, so it cannot be built here at all; and
+file 11 line 87 refuses SMS, email and messaging pretexts because the deception
+is aimed at people who did not consent, with art. 24 making a fake email
+attributed to a person an offence on its own terms.
+
+The authorisation model in file 14 would need scope.frame_classes, scope.bssids
+and scope.frequencies before any transmit could be bounded, and hb_scope today
+carries a CIDR and a time window only. That work is not a route to shipping a
+flood; it is what a bounded single-frame test would need, and it stays designed
+only.
+
+File 07 A3 said to ship a beacon flood behind a lab gate. That line is
+superseded and now says so in place, because it contradicted 07 section 7.4 and
+12.5.
+

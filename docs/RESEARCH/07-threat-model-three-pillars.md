@@ -45,7 +45,7 @@ Hardware baseline for the capability statements: ESP32-S3 is 2.4 GHz 802.11 b/g/
 | Screen must say | If we ship it at all: "This transmits continuously and will interfere with nearby devices. Lab use only. Duration limited to 30 s." |
 | Test that proves it | A second receiver confirms the SSIDs in the frames, which is exactly the bug Marauder had when its beacons went out with empty SSIDs ([#1694](https://github.com/justcallmekoko/ESP32Marauder/issues/1694)) |
 
-**Decision**: ship it behind the lab gate, off by default, with a hard duration cap, and print the interference warning. Do not market it.
+**Decision (superseded 2026-12-07, D74): refused.** This line used to say "ship it behind the lab gate, off by default, with a hard duration cap, and print the interference warning". That was wrong for the reason deauthentication is refused: the interference lands on people who did not consent, and a scope that names one BSSID cannot bound it. A deauth frame is one frame at one target; a beacon, probe or association flood is continuous airtime that every device in range shares, and it is attributable to a transmitter that direction-finding can locate. The value in this row is the receive side, which is what file 13 W1 and W3 build.
 
 ### A4. Captive portal ("evil portal")
 

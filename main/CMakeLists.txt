@@ -13,7 +13,7 @@ idf_component_register(
     "apps/app_gpio.c" "apps/app_sensors.c" "apps/app_files.c" "apps/app_settings.c"
     "apps/app_logs.c" "apps/app_monitor.c" "apps/app_defense.c" "apps/app_mission.c"
     "apps/app_recon.c" "apps/app_terminal.c"
-    "ui/hb_toolkit.c"
+    "ui/hb_toolkit.c" "core/hb_claims.c"
     "ui/hb_font_5x8.c" "ui/hb_font_6x12.c" "ui/hb_font_8x16.c"
     "ui/hb_font_12x24.c" "ui/hb_font_16x32.c" "ui/hb_font_32x64.c"
   INCLUDE_DIRS "." "core" "hal" "ui" "apps"

@@ -31,6 +31,13 @@ const hb_sys_state_t *hb_sys_state(void)
     s_st.ram_free_kb = 214;
     s_st.psram_free_kb = 7900;
     s_st.storage_pct = 33;
+    /* These numbers are declared by this harness, not read from a sensor or a
+     * filesystem: they are marked as such and the launcher draws the ~ that
+     * says so. A device build reports MEASURED from the HAL instead. */
+    s_st.battery_src = HB_SRC_DECLARED;
+    s_st.temp_src = HB_SRC_DECLARED;
+    s_st.ram_src = HB_SRC_DECLARED;
+    s_st.storage_src = HB_SRC_DECLARED;
     s_st.wifi_up = true;
     s_st.bt_up = true;
     s_st.sd_ok = true;

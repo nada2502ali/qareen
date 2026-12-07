@@ -20,6 +20,12 @@ void hb_sys_init(void)
     snprintf(s_st.device_id, sizeof(s_st.device_id), "%s", b->device_id);
     s_st.host_build = hb_hal_is_host();
     s_st.battery_pct = 100;
+    /* Nothing has been read yet: every figure starts with no source, so the
+     * first frame shows -- rather than a default dressed as a measurement. */
+    s_st.battery_src = HB_SRC_UNAVAILABLE;
+    s_st.temp_src = HB_SRC_UNAVAILABLE;
+    s_st.ram_src = HB_SRC_UNAVAILABLE;
+    s_st.storage_src = HB_SRC_UNAVAILABLE;
     s_st.wifi_up = hb_hal_wifi_state() != HB_CAP_UNAVAILABLE;
     s_st.bt_up = hb_hal_ble_present();
     s_st.radio_present = hb_hal_subghz_present() || hb_hal_nfc_present() || hb_hal_ir_present();
@@ -35,18 +41,24 @@ void hb_sys_tick(void)
     s_st.uptime_s = (uint32_t)(now / 1000);
 
     int pct = 0;
-    if (hb_hal_power_battery(&pct, &s_st.charging) == HB_OK) s_st.battery_pct = (uint8_t)pct;
+    s_st.battery_src = hb_hal_power_battery(&pct, &s_st.charging) == HB_OK ? HB_SRC_MEASURED
+                                                                        : HB_SRC_UNAVAILABLE;
+    if (s_st.battery_src == HB_SRC_MEASURED) s_st.battery_pct = (uint8_t)pct;
     float t = 0;
-    if (hb_hal_power_temp(&t) == HB_OK) s_st.cpu_temp_c = t;
+    s_st.temp_src = hb_hal_power_temp(&t) == HB_OK ? HB_SRC_MEASURED : HB_SRC_UNAVAILABLE;
+    if (s_st.temp_src == HB_SRC_MEASURED) s_st.cpu_temp_c = t;
 
     size_t total = heap_caps_get_total_size(MALLOC_CAP_INTERNAL);
     size_t freeb = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
+    s_st.ram_src = total ? HB_SRC_MEASURED : HB_SRC_UNAVAILABLE;
     if (total) s_st.ram_pct = (uint8_t)(100 - (freeb * 100 / total));
     s_st.ram_free_kb = (uint32_t)(freeb / 1024);
     s_st.psram_free_kb = (uint32_t)(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024);
 
     uint32_t used = 0, cap = 0;
-    if (hb_hal_storage_usage(&used, &cap) == HB_OK && cap)
+    s_st.storage_src = (hb_hal_storage_usage(&used, &cap) == HB_OK && cap) ? HB_SRC_MEASURED
+                                                                        : HB_SRC_UNAVAILABLE;
+    if (s_st.storage_src == HB_SRC_MEASURED)
         s_st.storage_pct = (uint8_t)((uint64_t)used * 100 / cap);
     s_st.sd_ok = hb_hal_storage_mounted();
 }

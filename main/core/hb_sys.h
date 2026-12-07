@@ -1,5 +1,6 @@
 #pragma once
 #include "hb_types.h"
+#include "hb_claims.h"
 
 typedef struct {
     char board[24];
@@ -15,6 +16,9 @@ typedef struct {
     bool wifi_up, bt_up, sd_ok, radio_present;
     uint8_t notifications;
     uint32_t uptime_s;
+    /* Where each figure came from. The UI draws these, so a value the HAL could
+     * not read shows as -- instead of as a default that looks measured. */
+    hb_stat_src_t battery_src, temp_src, ram_src, storage_src;
 } hb_sys_state_t;
 
 void hb_sys_init(void);
