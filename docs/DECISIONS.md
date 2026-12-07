@@ -2580,3 +2580,22 @@ stands, with the activity strip holding its lines) while `hb_app_body_for()` siz
 `hb_ui_app_region_max()` (the region after the strip yields). Both are right and the names hide it: an app
 that asks for "the region" gets a number that changes under it as soon as it asks for body space. Rename
 them `region_now` and `region_after_yield` and have every view take both from the body function.
+
+## The body is the sum of its rows, and there is no vertical slack
+
+The mission page's body height is the sum of the rows it holds, with a 1 px rule under each row doing the
+separating and no inter-row gap. That is a decision, not a tuning value: a 2 px gap made three rows need
+70 px in a 66 px body, so the fit cut the row the arithmetic had just granted, and the gap was then being
+chosen to make a sum close rather than to make the page read.
+
+Measured on the four panels after the change (rows of record visible / actions / bar lines): cardputer
+3 / 4 / 1, t-deck 2 / 4 / 1, t-embed 3 / 4 / 1, t-display-s3 3 / 4 / 1.
+
+Two consequences worth recording with it:
+- A row is one line (22 px) wherever its name and value can be shortened without changing what they say.
+  The cardputer already ellipsised; the 170 px panels stacked, which made rows 36 and 52 px and spent the
+  record's whole height on two of them. Making that uniform in hb_app_row itself fails six frames on other
+  pages (app-nfc 'press poll' visible 8 px is not whole 15 px lines), so it is per page until those pages'
+  rows are reviewed.
+- A value whose truncation would invert its meaning keeps two lines and the body fit reports the shortfall
+  out loud. No row on this page is in that class today.
