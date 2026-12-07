@@ -61,6 +61,18 @@ static const hb_claim_t hb_claims[] = {
      * never been set in a still room on a board, so it is unproven rather than
      * proven. */
     { "C26", "CSI MOTION",            HB_CAP_UNPROVEN },
+    /* Every launcher app carries a row, so no tile and no header chip can show
+     * "no claim" for an app that is in the product. The state is the honest one:
+     * none of these has run on hardware. */
+    { "C27", "GPIO",                  HB_CAP_UNPROVEN },
+    { "C28", "SENSORS",               HB_CAP_UNPROVEN },
+    { "C29", "DEFENCE MONITOR",       HB_CAP_UNPROVEN },
+    { "C30", "ASSESSMENT PLANNER",    HB_CAP_UNVERIFIED },
+    { "C31", "ASSET RECON",           HB_CAP_UNVERIFIED },
+    { "C32", "FILE BROWSER",          HB_CAP_UNPROVEN },
+    { "C33", "EVENT LOG",             HB_CAP_UNPROVEN },
+    { "C34", "CONSOLE",               HB_CAP_UNPROVEN },
+    { "C35", "SETTINGS",              HB_CAP_UNPROVEN },
 };
 #define HB_CLAIM_COUNT (sizeof(hb_claims) / sizeof(hb_claims[0]))
 
@@ -109,6 +121,15 @@ static const hb_app_claim_t hb_app_claims[] = {
     { "gpio",    "C16" },
     { "monitor", "C05" },   /* the coverage duty figure */
     { "csi",     "C26" },
+    { "gpio",     "C27" },
+    { "sensors",  "C28" },
+    { "defense",  "C29" },
+    { "mission",  "C30" },
+    { "recon",    "C31" },
+    { "files",    "C32" },
+    { "logs",     "C33" },
+    { "terminal", "C34" },
+    { "settings", "C35" },
 };
 
 static inline const char *hb_claim_for_app(const char *app)
