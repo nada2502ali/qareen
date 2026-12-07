@@ -11,6 +11,7 @@ static void hex(const uint8_t *in, size_t n, char *out, size_t on);
 #include <string.h>
 #include <time.h>
 #include <sys/stat.h>
+#include <dirent.h>
 #include <unistd.h>
 #include <stdlib.h>
 #include "mbedtls/sha256.h"
@@ -33,6 +34,23 @@ static size_t s_count;
 // write.
 static hb_chain_t s_chain;
 static bool s_chain_loaded;
+
+/* Q134: the signature covers the head, and the record count lives in chain.json, unsigned
+ * and inside the same directory. An attacker who keeps an old signed head with the old
+ * index and the old artifacts has a case that is consistent AND authentic - just shorter -
+ * and the only evidence that more records existed lived inside the directory that was
+ * rolled back. So the high-water count is kept in NVS, outside that directory.
+ * Be honest about what this buys: NVS makes a rollback detectable, it does not make one
+ * impossible, and an operator who can write NVS as well as the card defeats it. The real
+ * answer is a signed record count from the provisioning station when one exists; until
+ * then, a chain that can be silently shortened is a chain whose length means nothing, and
+ * on this device the length is the point. */
+static void case_hw_key(char *out, size_t n)
+{
+    uint32_t h = 2166136261u;                 /* FNV-1a, so any case id fits NVS's 15 chars */
+    for (const char *p = s_case; *p; p++) { h ^= (uint8_t)*p; h *= 16777619u; }
+    snprintf(out, n, "ev_hw_%08x", (unsigned)h);
+}
 
 static void chain_path(char *out, size_t n)
 {
@@ -64,13 +82,23 @@ static void chain_load(void)
     s_chain_loaded = true;
 }
 
+/* A temp name derived only from its target means two writers open the same .part file, the
+ * second truncates the first, and the loser's remove() can delete the winner's file before
+ * its rename - a permanent chain mismatch with no power cut involved (Q130). The counter is
+ * per boot and monotonic, which is all that is needed to keep two writers apart. */
+static void tmp_name_for(char *out, size_t n, const char *target)
+{
+    static uint32_t s_seq;
+    snprintf(out, n, "%s.part%lu", target, (unsigned long)(++s_seq));
+}
+
 static hb_result_t chain_save(void)
 {
     char hexhead[65];
     hex(s_chain.head, 32, hexhead, sizeof hexhead);
     char p[112], tmp[128];
     chain_path(p, sizeof p);
-    snprintf(tmp, sizeof tmp, "%s.part", p);
+    tmp_name_for(tmp, sizeof tmp, p);
     FILE *f = fopen(tmp, "wb");
     if (!f) return HB_ERR;
     bool ok = fprintf(f, "{\"count\":%u,\"head\":\"%s\"}\n", (unsigned)s_chain.count, hexhead) > 0;
@@ -197,8 +225,8 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
     // intact rather than a half file with a good name. Then the bytes are read
     // back and hashed, because a write that returned success is not the same
     // thing as a file that can be read.
-    char tmp[112];
-    snprintf(tmp, sizeof(tmp), "%s.part", path);
+    char tmp[120];
+    tmp_name_for(tmp, sizeof(tmp), path);
     FILE *f = fopen(tmp, "wb");
     if (!f) { HB_LOGE("evidence", "cannot open %s", tmp); return HB_ERR; }
     size_t wrote = fwrite(data, 1, len, f);
@@ -315,6 +343,23 @@ void hb_evidence_chain_head(uint8_t out[HB_CHAIN_HASH_LEN], uint32_t *count)
 // Recompute the chain from what is on the card, one record at a time, and compare
 // it with the head that was saved. Every refusal names what it found, because a
 // verifier that only says "bad" is a verifier nobody can act on.
+/* Does the index name this file? Read the index again for each artifact rather than keeping
+ * every name in RAM: a case holds tens of records, and 96 bytes times a few hundred is not
+ * worth reserving on a device where the volume is the constraint. */
+static bool index_names_file(const char *ipath, const char *name)
+{
+    FILE *f = fopen(ipath, "rb");
+    if (!f) return false;
+    char line[512], want[128];
+    snprintf(want, sizeof want, "\"file\":\"%.96s\"", name);
+    bool found = false;
+    while (fgets(line, sizeof line, f)) {
+        if (strstr(line, want)) { found = true; break; }
+    }
+    fclose(f);
+    return found;
+}
+
 hb_result_t hb_evidence_verify(char *why, size_t wn)
 {
     if (why && wn) why[0] = 0;
@@ -407,6 +452,89 @@ hb_result_t hb_evidence_verify(char *why, size_t wn)
     if (memcmp(head, s_chain.head, HB_CHAIN_HASH_LEN) != 0) {
         if (why) snprintf(why, wn, "the recomputed head does not match the saved head");
         return HB_ERR_CHAIN_BROKEN;
+    }
+    /* Q134: the count is the thing a rollback attacks, so it is compared against a count
+     * kept outside this directory before anything else is believed. */
+    {
+        char hk[16], hv[16];
+        case_hw_key(hk, sizeof hk);
+        hb_config_get_str(hk, hv, sizeof hv, "0");
+        const unsigned long hw = strtoul(hv, NULL, 10);
+        if (hw > 0 && n < hw) {
+            if (why) snprintf(why, wn, "the chain is shorter than the last count this device "
+                              "recorded: %u records now, %lu before", (unsigned)n, hw);
+            return HB_ERR_CHAIN_ROLLBACK;
+        }
+        if (n > hw) {
+            char nb[16];
+            snprintf(nb, sizeof nb, "%u", (unsigned)n);
+            (void)hb_config_set_str(hk, nb);
+        }
+    }
+
+    /* Q132: everything above proves four files in one directory agree with each other.
+     * Anyone with write access to that directory can rewrite all four consistently, so the
+     * check is consistency, not authenticity. The signature check that turns one into the
+     * other already existed and had no caller - hb_evidence_verify_head_sig - so it is
+     * called here when a checkpoint is present, and its absence is its own verdict rather
+     * than a quiet "ok". The device must not sign its own head: a provisioning station's
+     * signature is the thing worth having, and this build carries no such key (Q96). */
+    {
+        char sp[176];
+        snprintf(sp, sizeof sp, "%s/cases/%s/chain.sig", hb_hal_storage_root(), s_case);
+        FILE *sf = fopen(sp, "rb");
+        bool signed_ok = false;
+        if (sf) {
+            uint8_t blob[640];
+            const size_t got = fread(blob, 1, sizeof blob, sf);
+            fclose(sf);
+            if (got > 4) {
+                const uint32_t key_id = (uint32_t)blob[0] | ((uint32_t)blob[1] << 8) |
+                                        ((uint32_t)blob[2] << 16) | ((uint32_t)blob[3] << 24);
+                if (hb_evidence_verify_head_sig(blob + 4, got - 4, key_id) != HB_OK) {
+                    if (why) snprintf(why, wn, "the saved head does not verify against key %u",
+                                      (unsigned)key_id);
+                    return HB_ERR_CHAIN_BROKEN;
+                }
+                signed_ok = true;
+                if (why) snprintf(why, wn, "%u records, head matches, signed by key %u",
+                                  (unsigned)n, (unsigned)key_id);
+            }
+        }
+        if (!signed_ok) {
+            if (why) snprintf(why, wn, "%u records agree with each other; no signed head "
+                              "checkpoint on this card, so nothing says this device wrote them",
+                              (unsigned)n);
+            return HB_ERR_CHAIN_UNSIGNED;
+        }
+    }
+
+    /* Q127: this walked the index and never looked at captures/, so an artifact on the card
+     * with no index line - a power cut between the two writes, Q126's orphan, a file copied
+     * in by hand - reported as nothing at all. That is the failure in the wrong direction on
+     * a device built to be evidence. */
+    {
+        char cdir[176];
+        snprintf(cdir, sizeof cdir, "%s/cases/%s/captures", hb_hal_storage_root(), s_case);
+        DIR *d = opendir(cdir);
+        if (d) {
+            struct dirent *ent;
+            char first[96] = "";
+            uint32_t unlisted = 0;
+            while ((ent = readdir(d)) != NULL) {
+                if (ent->d_name[0] == '.') continue;
+                if (!hb_store_name_ok(ent->d_name)) continue;   // a temp or junk, not a record
+                if (index_names_file(ipath, ent->d_name)) continue;
+                unlisted++;
+                if (!first[0]) snprintf(first, sizeof first, "%.95s", ent->d_name);
+            }
+            closedir(d);
+            if (unlisted) {
+                if (why) snprintf(why, wn, "%u artifact(s) on the card that no record names, first %s",
+                                  (unsigned)unlisted, first);
+                return HB_ERR_CHAIN_UNLISTED;
+            }
+        }
     }
     if (why) snprintf(why, wn, "%u records, head matches", (unsigned)n);
     return HB_OK;

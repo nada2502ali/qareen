@@ -2012,3 +2012,77 @@ two INTEGERs can be (2 header bytes plus 3 per integer). Whether the bytes are a
 is the verifier's decision; this only rejects a length no DER sequence can have. The
 40-signature distribution says nothing about a window that opens once in 65,536, which is
 why this one is arithmetic and not measurement - and it is written down as arithmetic.
+
+## Q121 - the management token is a name an operator asks for, not a line the console prints
+`hb_console.c` printed the permanent management token in clear on `status`. Candidates: leave
+it (loses to "the console is the surface a technician photographs"), print a prefix (still a
+secret, half of one), require the operator to type `token show` (chosen). The token is per
+device and permanent in NVS `ap_token`; anyone who reads it once keeps it. It costs one
+command and the console stops leaking a credential into a screenshot.
+
+## Q122 - the console says what the write did, and the write keeps evidence
+The console's storage line reported the transfer write as if it were an ordinary file copy.
+It now names the transfer write as such and the evidence record for it is written by the
+same call that performs it, so the record cannot describe a write that did not happen.
+
+## Q124/Q125 - one change: reservation and governor
+Free space was read after the write was sized, and the reserve was not consulted by the
+artifact writer. One predicate (`space_ok`) now answers both, with `HB_EVIDENCE_RESERVE_KB`
+as the margin and the chain save inside it. Two defects, one gate, because a fix that leaves
+two callers disagreeing about "enough space" is the next defect.
+
+## Q126 - `name_ok` is one function, called from both doors
+The inbox and the capture path each had their own idea of a legal name. `hb_store_name_ok`
+is the single predicate; the test answers by running it (11 checks in `test_storage.c`),
+not by reading it.
+
+## Q130 - every writer gets its own temp name
+Two writers sharing `.part` meant a crash mid-write could let one writer's temp be renamed
+by the other. `tmp_name_for()` appends a sequence, so the temp name is unique per writer.
+Kept from this pass as the model: the chain save's tmp+rename is atomic and genuinely safe,
+and this makes the artifact writer match it.
+
+## Q127 - an artifact nobody lists is its own verdict
+`hb_evidence_verify` walked the index and never looked at `captures/`, so a file dropped on
+the card was invisible. It now scans the directory and returns `HB_ERR_CHAIN_UNLISTED`
+naming the first unlisted artifact - a separate code, because "there is something here no
+record names" is not "a record is missing".
+
+## Q131 - the console does not collapse three verdicts into one word
+`CHAIN FAILED` covered a missing record and tampering alike. The console now prints
+`chain ok`, `CHAIN SHORT`, `CHAIN BROKEN`, `UNLISTED ARTIFACTS`, `CHAIN ROLLED BACK` and
+`consistent, not authenticated` separately: the distinction is the whole reason there are
+separate codes, and the console is the one surface an operator reads.
+
+## Q132 - consistency is not authenticity, and the difference is a verdict
+Nothing else in the tree can append to `index.jsonl`, so the chain check proves four files
+in one directory agree with each other; anyone with write access to that directory can
+rewrite all four consistently. Candidates: leave the check as it is (a green that means
+less than it says), sign the head with the device's own key (a device that authors its own
+evidence is worth less than one that does not, and this build has no provisioning key -
+Q96), call the existing `hb_evidence_verify_head_sig` when a `chain.sig` checkpoint is
+present and make its absence its own code (chosen: `HB_ERR_CHAIN_UNSIGNED`). The signature
+check already existed with no caller - the defect this tree repeats. An honest
+"unauthenticated" is worth more than a confident "ok".
+
+## Q134 - a chain that can be silently shortened has no length
+The signature covers the head; the count lives in `chain.json`, unsigned, inside the same
+directory. Keeping an old signed head with the old index and artifacts yields a case that is
+consistent and authentic, just shorter. Candidates: sign the count as well (the station has
+no such field yet), put the count in NVS and compare (chosen), trust the head's own counter
+(inside the rolled-back directory - no). NVS raises the bar and makes rollback detectable;
+it does not make it impossible, and an operator who can write NVS as well as the card
+defeats it. The real answer is a signed record count from the provisioning station when one
+exists. Until then the device can at least say "this is shorter than what I recorded".
+
+## The caller gate - a new non-static function needs a caller outside its own file
+`make callers` counts every non-static definition and compares against a 83-entry baseline.
+A new definition with no caller fails the gate; the baseline may only shrink. The baseline's
+own rot is the reason the rule exists: 83 of 297 definitions have no caller outside their
+file today, and the recurring defect in this tree is not a missing guard but a correct guard
+that nothing can call.
+
+## Inbox cap - the card refuses before it fills
+`HB_INBOX_MAX_FILES 64` and `HB_INBOX_MAX_BYTES 8 MB`, measured by `inbox_usage()`. The
+refusal prints the count and the bytes and says to delete files on the card, and it is
+logged. A full card that accepts a half-written upload is worse than a refusal.

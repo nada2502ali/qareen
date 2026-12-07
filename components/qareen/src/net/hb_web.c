@@ -178,6 +178,34 @@ static esp_err_t get_file(httpd_req_t *r)
     return ESP_OK;
 }
 
+/* The inbox is the one directory a remote client can write to, and it had no cap at all: a
+ * token holder could fill the volume with uploads, after which the evidence write's
+ * reservation correctly refuses and the device's core function stops. The reservation
+ * protects the record from the log; it does not protect the volume from the inbox. */
+#define HB_INBOX_MAX_FILES 64u
+#define HB_INBOX_MAX_BYTES (8u * 1024u * 1024u)
+
+static void inbox_usage(uint32_t *files, uint64_t *bytes)
+{
+    *files = 0;
+    *bytes = 0;
+    char dir[128];
+    inbox_path(dir, sizeof dir, "");
+    DIR *d = opendir(dir);
+    if (!d) return;
+    struct dirent *e;
+    while ((e = readdir(d)) != NULL) {
+        if (e->d_name[0] == '.') continue;
+        char p[256];
+        snprintf(p, sizeof p, "%s/%.64s", dir, e->d_name);
+        struct stat st;
+        if (stat(p, &st) != 0) continue;
+        (*files)++;
+        *bytes += (uint64_t)st.st_size;
+    }
+    closedir(d);
+}
+
 static esp_err_t put_file(httpd_req_t *r)
 {
     if (!token_ok(r)) return deny(r, "token required");
@@ -190,6 +218,23 @@ static esp_err_t put_file(httpd_req_t *r)
         httpd_resp_set_status(r, "413 Payload Too Large");
         httpd_resp_sendstr(r, "limit is 256 KB");
         return ESP_OK;
+    }
+    {
+        uint32_t files = 0;
+        uint64_t bytes = 0;
+        inbox_usage(&files, &bytes);
+        if (files >= HB_INBOX_MAX_FILES || bytes + (uint64_t)r->content_len > HB_INBOX_MAX_BYTES) {
+            /* Refused, and said out loud: "your transfer was refused, the inbox is full" is
+             * information the operator needs, not a silent 507. */
+            char msg[128];
+            snprintf(msg, sizeof msg, "inbox is full: %u files, %u KB of %u KB - delete files "
+                     "on the card before uploading", (unsigned)files,
+                     (unsigned)(bytes / 1024u), (unsigned)(HB_INBOX_MAX_BYTES / 1024u));
+            httpd_resp_set_status(r, "507 Insufficient Storage");
+            httpd_resp_sendstr(r, msg);
+            HB_LOGW("web", "upload refused: %s", msg);
+            return ESP_OK;
+        }
     }
     char dir[128], path[256];
     inbox_path(dir, sizeof dir, "");

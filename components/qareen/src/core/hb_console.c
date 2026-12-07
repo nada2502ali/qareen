@@ -212,7 +212,17 @@ static void run(char *line)
     if (!strcmp(line, "verify")) {
         char why[160];
         hb_result_t vr = hb_evidence_verify(why, sizeof why);
-        printf("case %s: %s (%s)\n", hb_evidence_case(), vr == HB_OK ? "chain ok" : "CHAIN FAILED", why);
+        /* The chain code works hard to tell "your card lost a line" from "someone changed
+         * your evidence", and the console threw the distinction away on the one surface an
+         * operator reads (Q131). */
+        const char *verdict = vr == HB_OK ? "chain ok (head signed)"
+                            : vr == HB_ERR_CHAIN_ORDER ? "CHAIN SHORT (records intact, a record is missing from the index)"
+                            : vr == HB_ERR_CHAIN_UNSIGNED ? "chain ok, UNVERIFIED (records agree; no signed head, so nothing says this device wrote them)"
+                            : vr == HB_ERR_CHAIN_ROLLBACK ? "CHAIN ROLLED BACK (fewer records than the last count this device recorded)"
+                            : vr == HB_ERR_CHAIN_UNLISTED ? "UNLISTED ARTIFACTS (something on the card no record names)"
+                            : vr == HB_ERR_IMAGE_HASH ? "CHAIN BROKEN (an artifact does not hash to its record)"
+                            : "CHAIN BROKEN";
+        printf("case %s: %s (%s)\n", hb_evidence_case(), verdict, why);
         return;
     }
     if (!strcmp(line, "head")) {

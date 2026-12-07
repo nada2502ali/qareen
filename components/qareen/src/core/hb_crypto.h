@@ -27,6 +27,16 @@ static inline size_t hb_crypto_sig_len_for_key(uint32_t key_id)
 #define HB_ERR_IMAGE_HASH        (-25)
 #define HB_ERR_CHAIN_BROKEN      (-26)
 #define HB_ERR_CHAIN_ORDER       (-27)
+/* An artifact is on the card that no index line names. Its own code because it is its own
+ * fact: the records that are named all verified, and something else is lying there. */
+#define HB_ERR_CHAIN_UNLISTED    (-28)
+/* The records agree with each other and no signed head checkpoint says the device
+ * produced them: consistency, not authenticity. Its own code because "ok" would be a
+ * claim this device cannot make (Q132). */
+#define HB_ERR_CHAIN_UNSIGNED    (-29)
+/* A consistent, signed case that is SHORTER than the last count this device recorded:
+ * records after the cut are gone and the rollback is visible (Q134). */
+#define HB_ERR_CHAIN_ROLLBACK    (-30)
 #define HB_ERR_CRYPTO            (-28)
 
 #define HB_SHA256_LEN 32
