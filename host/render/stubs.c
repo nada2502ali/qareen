@@ -159,3 +159,16 @@ hb_result_t hb_lock_clear(void) { s_fake_lock = false; return HB_OK; }
 uint8_t hb_lock_tries_left(void) { return 5; }
 uint32_t hb_lock_wait_s(void) { return 0; }
 const char *hb_lock_claim(void) { return "PIN locks this screen, not the flash"; }
+
+// ---- management surface (no radio in the harness) ---------------------------
+bool hb_netmgr_ap_running(void) { return false; }
+hb_result_t hb_netmgr_ap_start(void) { return HB_OK; }
+void hb_netmgr_ap_stop(void) {}
+const char *hb_netmgr_ap_ssid(void) { return "QAREEN-0000"; }
+const char *hb_netmgr_ap_pass(void) { return "----------------"; }
+const char *hb_netmgr_token(void) { return "----------------"; }
+bool hb_netmgr_xfer_enabled(void) { return false; }
+hb_result_t hb_netmgr_set_xfer(bool on) { (void)on; return HB_OK; }
+hb_result_t hb_web_start(void) { return HB_OK; }
+void hb_web_stop(void) {}
+bool hb_web_running(void) { return false; }

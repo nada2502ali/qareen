@@ -8,6 +8,8 @@
 #include "hb_log.h"
 #include "hb_ui.h"
 #include "hb_lock.h"
+#include "hb_netmgr.h"
+#include "hb_web.h"
 #include <stdio.h>
 
 static void perm_toggle(lv_event_t *e)
@@ -34,6 +36,21 @@ static void add_perm(lv_obj_t *col, uint32_t bit)
 }
 
 
+static void ap_toggle(lv_event_t *e)
+{
+    (void)e;
+    if (hb_netmgr_ap_running()) { hb_web_stop(); hb_netmgr_ap_stop(); }
+    else if (hb_netmgr_ap_start() == HB_OK) hb_web_start();
+    hb_ui_refresh_settings();
+}
+
+static void xfer_toggle(lv_event_t *e)
+{
+    (void)e;
+    hb_netmgr_set_xfer(!hb_netmgr_xfer_enabled());
+    hb_ui_refresh_settings();
+}
+
 void hb_screen_settings_build(lv_obj_t *parent)
 {
     const hb_fonts_t *f = hb_fonts();
@@ -50,11 +67,11 @@ void hb_screen_settings_build(lv_obj_t *parent)
     lv_obj_remove_style_all(cols);
     lv_obj_set_size(cols, lv_pct(100), LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(cols, LV_FLEX_FLOW_ROW);
-    lv_obj_set_style_pad_column(cols, 10, 0);
+    lv_obj_set_style_pad_column(cols, 8, 0);
     lv_obj_clear_flag(cols, LV_OBJ_FLAG_SCROLLABLE);
 
     // permissions column
-    lv_obj_t *p = hb_card(cols, 380, 250, false);
+    lv_obj_t *p = hb_card(cols, 245, 250, false);
     lv_obj_set_style_pad_all(p, 12, 0);
     hb_label(p, "PERMISSIONS", HB_C_TXT2, f->f_xs);
     lv_obj_t *pcol = lv_obj_create(p);
@@ -69,8 +86,48 @@ void hb_screen_settings_build(lv_obj_t *parent)
     add_perm(pcol, HB_PERM_HW_NFC);
     add_perm(pcol, HB_PERM_RF_TX);
 
+    // management column: off by default, and the token is only readable on the
+    // device itself.
+    lv_obj_t *mg = hb_card(cols, 245, 250, false);
+    lv_obj_set_style_pad_all(mg, 12, 0);
+    hb_label(mg, "MANAGEMENT", HB_C_TXT2, f->f_xs);
+    lv_obj_t *mcol = lv_obj_create(mg);
+    lv_obj_remove_style_all(mcol);
+    lv_obj_set_size(mcol, lv_pct(100), LV_SIZE_CONTENT);
+    lv_obj_align(mcol, LV_ALIGN_TOP_LEFT, 0, 22);
+    lv_obj_set_flex_flow(mcol, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(mcol, 6, 0);
+    lv_obj_clear_flag(mcol, LV_OBJ_FLAG_SCROLLABLE);
+    {
+        lv_obj_t *row = lv_obj_create(mcol);
+        lv_obj_remove_style_all(row);
+        lv_obj_set_size(row, lv_pct(100), 26);
+        lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+        lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        hb_label(row, "Access point", HB_C_TXT, f->f_sm);
+        hb_button(row, hb_netmgr_ap_running() ? "ON" : "OFF",
+                  hb_netmgr_ap_running() ? HB_C_OK : HB_C_DISABLED, ap_toggle, NULL);
+    }
+    {
+        lv_obj_t *row = lv_obj_create(mcol);
+        lv_obj_remove_style_all(row);
+        lv_obj_set_size(row, lv_pct(100), 26);
+        lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+        lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        hb_label(row, "File transfer", HB_C_TXT, f->f_sm);
+        hb_button(row, hb_netmgr_xfer_enabled() ? "ON" : "OFF",
+                  hb_netmgr_xfer_enabled() ? HB_C_WARN : HB_C_DISABLED, xfer_toggle, NULL);
+    }
+    if (hb_netmgr_ap_running()) {
+        hb_kv_row(mcol, "SSID", hb_netmgr_ap_ssid(), HB_C_TXT);
+        hb_kv_row(mcol, "Pass", hb_netmgr_ap_pass(), HB_C_TXT);
+        hb_kv_row(mcol, "Token", hb_netmgr_token(), HB_C_TXT);
+    } else {
+        hb_kv_row(mcol, "State", "off: nothing listens", HB_C_TXT2);
+    }
+
     // system column
-    lv_obj_t *s = hb_card(cols, 380, 250, false);
+    lv_obj_t *s = hb_card(cols, 250, 250, false);
     lv_obj_set_style_pad_all(s, 12, 0);
     hb_label(s, "SYSTEM", HB_C_TXT2, f->f_xs);
     lv_obj_t *scol = lv_obj_create(s);

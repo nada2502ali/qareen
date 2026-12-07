@@ -8,7 +8,7 @@ OBJ := $(patsubst %.c,obj/%.o,$(notdir $(SRC_LVGL) $(SRC_HB) $(SRC_HOST)))
 vpath %.c $(shell find $(LVGL)/src -type d) ../../main/ui ../../main/apps ../../main/core ../../main/hal .
 
 CFLAGS := -O1 -g -w -MMD -MP -DHB_HOST_BUILD -DLV_CONF_INCLUDE_SIMPLE \
-  -I. -I../port/include -I../../main -I../../main/core -I../../main/hal -I../../main/ui -I../../main/apps -I$(LVGL)
+  -I. -I../port/include -I../../main -I../../main/core -I../../main/net -I../../main/hal -I../../main/ui -I../../main/apps -I$(LVGL)
 
 render: $(OBJ)
 	$(CC) -o render $(OBJ) -lm

@@ -25,3 +25,6 @@ lv_group_t *hb_ui_group(void);
 /* Called by the lock screen when the PIN is accepted, or when a new one is set. */
 void hb_ui_unlock_done(void);
 void hb_ui_show_lock(bool set_mode);
+
+/* Rebuild the settings page in place after a toggle. */
+void hb_ui_refresh_settings(void);

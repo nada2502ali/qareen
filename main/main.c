@@ -13,6 +13,8 @@
 #include "hb_sys.h"
 #include "hb_display.h"
 #include "hb_ui.h"
+#include "hb_console.h"
+#include "hb_netmgr.h"
 #include "hb_apps.h"
 
 static void boot_sequence(void)
@@ -36,6 +38,8 @@ void app_main(void)
 
     hb_display_init();
     boot_sequence();
+    hb_netmgr_init();
+    hb_console_start();
     hb_ui_init();
     hb_ui_boot();
 

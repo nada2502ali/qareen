@@ -272,6 +272,13 @@ void hb_ui_boot(void)
 
 void hb_ui_tick(void) { tick_cb(NULL); }
 
+void hb_ui_refresh_settings(void)
+{
+    if (!s_settings) return;
+    lv_obj_clean(s_settings);
+    hb_screen_settings_build(s_settings);
+}
+
 void hb_ui_show_lock(bool set_mode)
 {
     if (s_lock) { lv_obj_delete(s_lock); s_lock = NULL; }

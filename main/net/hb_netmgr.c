@@ -1,0 +1,113 @@
+#include "hb_netmgr.h"
+#include "hb_config.h"
+#include "hb_log.h"
+#include "esp_random.h"
+#include "esp_wifi.h"
+#include "esp_netif.h"
+#include "esp_event.h"
+#include <string.h>
+#include <stdio.h>
+
+static char s_ssid[24], s_pass[20], s_token[20];
+static bool s_ap, s_joined, s_xfer;
+static char s_ip[16] = "--";
+
+static void gen_hex(char *out, size_t bytes, const char *alphabet)
+{
+    static const char *hexd = "0123456789abcdef";
+    for (size_t i = 0; i < bytes; i++) {
+        uint32_t r = esp_random();
+        out[i] = alphabet ? alphabet[r % strlen(alphabet)] : hexd[r & 0xF];
+    }
+    out[bytes] = 0;
+}
+
+void hb_netmgr_init(void)
+{
+    // A device that has never been configured has no token and no password until
+    // this runs, and both are random per device: nothing to guess, nothing shared
+    // between units.
+    hb_config_get_str("ap_token", s_token, sizeof(s_token), "");
+    if (strlen(s_token) < 8) {
+        gen_hex(s_token, 16, NULL);
+        hb_config_set_str("ap_token", s_token);
+    }
+    hb_config_get_str("ap_pass", s_pass, sizeof(s_pass), "");
+    if (strlen(s_pass) < 8) {
+        // No 0/O/1/l: this gets read off a screen and typed by a person.
+        gen_hex(s_pass, 12, "abcdefghjkmnpqrstuvwxyz23456789");
+        hb_config_set_str("ap_pass", s_pass);
+    }
+    uint8_t mac[6] = { 0 };
+    esp_wifi_get_mac(WIFI_IF_AP, mac);
+    snprintf(s_ssid, sizeof(s_ssid), "QAREEN-%02X%02X", mac[4], mac[5]);
+    s_xfer = hb_config_get_bool("xfer_on", false);
+    HB_LOGI("net", "ap ssid %s, transfer %s", s_ssid, s_xfer ? "enabled" : "off");
+}
+
+hb_result_t hb_netmgr_ap_start(void)
+{
+    if (s_ap) return HB_OK;
+    wifi_config_t c;
+    memset(&c, 0, sizeof c);
+    snprintf((char *)c.ap.ssid, sizeof c.ap.ssid, "%s", s_ssid);
+    snprintf((char *)c.ap.password, sizeof c.ap.password, "%s", s_pass);
+    c.ap.ssid_len = (uint8_t)strlen(s_ssid);
+    c.ap.authmode = WIFI_AUTH_WPA2_PSK;
+    c.ap.max_connection = 1;
+    c.ap.channel = 6;
+    if (esp_wifi_set_mode(WIFI_MODE_APSTA) != ESP_OK) return HB_ERR;
+    if (esp_wifi_set_config(WIFI_IF_AP, &c) != ESP_OK) return HB_ERR;
+    if (esp_wifi_start() != ESP_OK) return HB_ERR;
+    s_ap = true;
+    HB_LOGI("net", "management AP up, one client, WPA2");
+    return HB_OK;
+}
+
+void hb_netmgr_ap_stop(void)
+{
+    if (!s_ap) return;
+    esp_wifi_stop();
+    s_ap = false;
+    HB_LOGI("net", "management AP down");
+}
+
+bool hb_netmgr_ap_running(void) { return s_ap; }
+const char *hb_netmgr_ap_ssid(void) { return s_ssid; }
+const char *hb_netmgr_ap_pass(void) { return s_pass; }
+const char *hb_netmgr_token(void) { return s_token; }
+bool hb_netmgr_xfer_enabled(void) { return s_xfer; }
+
+hb_result_t hb_netmgr_set_xfer(bool on)
+{
+    s_xfer = on;
+    hb_config_set_bool("xfer_on", on);
+    HB_LOGI("net", "file transfer %s", on ? "enabled" : "disabled");
+    return HB_OK;
+}
+
+hb_result_t hb_netmgr_join(const char *ssid, const char *pass)
+{
+    if (!ssid || !ssid[0]) return HB_ERR_ARG;
+    wifi_config_t c;
+    memset(&c, 0, sizeof c);
+    snprintf((char *)c.sta.ssid, sizeof c.sta.ssid, "%s", ssid);
+    if (pass) snprintf((char *)c.sta.password, sizeof c.sta.password, "%s", pass);
+    if (esp_wifi_set_mode(s_ap ? WIFI_MODE_APSTA : WIFI_MODE_STA) != ESP_OK) return HB_ERR;
+    if (esp_wifi_set_config(WIFI_IF_STA, &c) != ESP_OK) return HB_ERR;
+    if (esp_wifi_start() != ESP_OK) return HB_ERR;
+    hb_config_set_str("sta_ssid", ssid);
+    s_joined = true;
+    HB_LOGI("net", "joining %s", ssid);
+    return HB_OK;
+}
+
+hb_result_t hb_netmgr_forget(void)
+{
+    hb_config_set_str("sta_ssid", "");
+    s_joined = false;
+    return HB_OK;
+}
+
+bool hb_netmgr_joined(void) { return s_joined; }
+const char *hb_netmgr_ip(void) { return s_ip; }
