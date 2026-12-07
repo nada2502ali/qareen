@@ -768,3 +768,24 @@ An active scan is a radio transmission and is the class D54 already names as
 `HB_EFFECT_RADIO_TX`. If one is ever wanted it goes behind a signed token like any
 other transmission, with the effect recorded and a proof of what was heard; it is
 not a default and it is not a setting.
+
+## D89. The dock is deleted, not shown conditionally
+
+The bottom dock held five items at 96 px each: 480 px of content in a 320 px
+panel, and 240, 170 on the smaller ones. It was hidden on every page it was
+attached to, and none of its items had a click handler, so it could not be
+reached or used even on the widest board.
+
+The option kept open was to build it only where five items fit at their measured
+width. Measured, they do not fit anywhere. The five labels at the small face are
+34, 34, 53, 59 and 65 px (FILES, WI-FI, MISSION, SETTINGS, TERMINAL), 245 px of
+text; an item adds a 16 px icon and padding, and the row adds a gap each, so the
+five need about 390 px. The widest panel is 320 px before its own margins, and the
+narrowest is 170. Fitting them would mean a label face smaller than the small one,
+or dropping the words and leaving five icons - and an icon row with no words is
+not navigation a first-time operator can read.
+
+So the dock is gone: `hb_dock()`, `hb_dock_set_active()`, the item keys and the
+`s_dock` member are removed rather than left hidden. The launcher's tiles are the
+navigation, and a second navigation element that no board can carry is a surface
+that looks finished and is not.

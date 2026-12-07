@@ -9,7 +9,6 @@
 #include <string.h>
 #include <stdio.h>
 
-static const char *DOCK_KEYS[5] = { "terminal", "wifi", "files", "mission", "settings" };
 
 hb_icon_t hb_icon_from_key(const char *key)
 {
@@ -478,56 +477,3 @@ lv_obj_t *hb_gauge(lv_obj_t *parent, int w, const char *label, const char *value
     return c;
 }
 
-// ---------------------------------------------------------------- dock
-lv_obj_t *hb_dock(lv_obj_t *parent, int active)
-{
-    const hb_fonts_t *f = hb_fonts();
-    lv_obj_t *d = lv_obj_create(parent);
-    lv_obj_remove_style_all(d);
-    lv_obj_set_size(d, lv_pct(100), 62);
-    lv_obj_set_style_bg_color(d, hb_hex(HB_C_BG2), 0);
-    lv_obj_set_style_bg_opa(d, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_width(d, 1, 0);
-    lv_obj_set_style_border_color(d, hb_hex(HB_C_LINE), 0);
-    lv_obj_set_style_border_side(d, LV_BORDER_SIDE_TOP, 0);
-    lv_obj_set_flex_flow(d, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(d, LV_FLEX_ALIGN_SPACE_EVENLY, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_clear_flag(d, LV_OBJ_FLAG_SCROLLABLE);
-
-    static const char *names[5] = { "TERMINAL", "WI-FI", "FILES", "MISSION", "SETTINGS" };
-    for (int i = 0; i < 5; i++) {
-        lv_obj_t *item = lv_obj_create(d);
-        lv_obj_remove_style_all(item);
-        lv_obj_set_size(item, 96, 52);
-        lv_obj_set_flex_flow(item, LV_FLEX_FLOW_COLUMN);
-        lv_obj_set_flex_align(item, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-        lv_obj_set_style_pad_row(item, 3, 0);
-        lv_obj_clear_flag(item, LV_OBJ_FLAG_SCROLLABLE);
-        lv_obj_add_flag(item, LV_OBJ_FLAG_CLICKABLE);
-        hb_icon(item, hb_icon_from_key(DOCK_KEYS[i]), 16, i == active ? HB_C_CYAN : HB_C_TXT2);
-        hb_label(item, names[i], i == active ? HB_C_TXT : HB_C_TXT2, f->f_xs);
-        if (i == active) {
-            lv_obj_t *u = lv_obj_create(item);
-            lv_obj_remove_style_all(u);
-            lv_obj_set_size(u, 22, 2);
-            lv_obj_set_style_bg_color(u, hb_hex(HB_C_CYAN), 0);
-            lv_obj_set_style_bg_opa(u, LV_OPA_COVER, 0);
-            lv_obj_set_style_radius(u, 1, 0);
-        }
-    }
-    return d;
-}
-
-void hb_dock_set_active(lv_obj_t *dock, int idx)
-{
-    if (!dock) return;
-    for (int i = 0; i < 5; i++) {
-        lv_obj_t *item = lv_obj_get_child(dock, i);
-        if (!item) continue;
-        lv_obj_t *icon = lv_obj_get_child(item, 0);
-        lv_obj_t *lab = lv_obj_get_child(item, 1);
-        bool on = i == idx;
-        if (icon) lv_obj_set_style_text_color(icon, hb_hex(on ? HB_C_CYAN : HB_C_TXT2), 0);
-        if (lab) lv_obj_set_style_text_color(lab, hb_hex(on ? HB_C_TXT : HB_C_TXT2), 0);
-    }
-}

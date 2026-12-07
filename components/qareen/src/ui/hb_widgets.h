@@ -37,8 +37,6 @@ bool hb_font_has(const lv_font_t *font, uint32_t cp);
 uint32_t hb_text_first_missing(const lv_font_t *font, const char *t);
 lv_obj_t *hb_button(lv_obj_t *parent, const char *text, uint32_t color,
                     lv_event_cb_t cb, void *user);
-lv_obj_t *hb_dock(lv_obj_t *parent, int active);
-void hb_dock_set_active(lv_obj_t *dock, int idx);
 lv_obj_t *hb_kv_row(lv_obj_t *parent, const char *key, const char *value, uint32_t vcolor);
 lv_obj_t *hb_gauge(lv_obj_t *parent, int w, const char *label, const char *value,
                    int pct, uint32_t color);

@@ -14,7 +14,8 @@
 #include <string.h>
 #include <stdio.h>
 
-static lv_obj_t *s_root, *s_bar, *s_content, *s_home, *s_app, *s_settings, *s_dock, *s_lock;
+static lv_obj_t *s_root, *s_bar, *s_content, *s_home, *s_app, *s_settings, *s_lock;
+
 // The recovery page exists only after a boot that was not verified.
 static lv_obj_t *s_recovery;
 static lv_group_t *s_group;
@@ -108,7 +109,6 @@ static void page_show(lv_obj_t *page)
         if (home) lv_obj_add_flag(s_content, LV_OBJ_FLAG_HIDDEN);
         else lv_obj_clear_flag(s_content, LV_OBJ_FLAG_HIDDEN);
     }
-    if (s_dock) lv_obj_add_flag(s_dock, LV_OBJ_FLAG_HIDDEN);
 }
 
 void hb_ui_show_home(void)
@@ -117,7 +117,6 @@ void hb_ui_show_home(void)
     if (s_recovery) lv_obj_add_flag(s_recovery, LV_OBJ_FLAG_HIDDEN);
     s_cur_app[0] = 0;
     page_show(s_home);
-    if (s_dock) hb_dock_set_active(s_dock, 0);
 }
 
 void hb_ui_show_settings(void)
@@ -151,7 +150,6 @@ void hb_ui_show_recovery(hb_boot_state_t st, const char *why)
     if (s_settings) lv_obj_add_flag(s_settings, LV_OBJ_FLAG_HIDDEN);
     if (s_content) lv_obj_add_flag(s_content, LV_OBJ_FLAG_HIDDEN);
     if (s_bar) lv_obj_add_flag(s_bar, LV_OBJ_FLAG_HIDDEN);
-    if (s_dock) lv_obj_add_flag(s_dock, LV_OBJ_FLAG_HIDDEN);
     lv_obj_clear_flag(s_recovery, LV_OBJ_FLAG_HIDDEN);
     lv_obj_move_foreground(s_recovery);
     snprintf(s_cur_app, sizeof s_cur_app, "recovery");
@@ -789,8 +787,6 @@ void hb_ui_init(void)
     lv_obj_add_flag(s_settings, LV_OBJ_FLAG_HIDDEN);
     hb_screen_settings_build(s_settings);
 
-    s_dock = hb_dock(s_root, 0);
-    lv_obj_align(s_dock, LV_ALIGN_BOTTOM_MID, 0, 0);
 
     if (hb_lock_is_set()) hb_ui_show_lock(false);
     else page_show(s_home);
@@ -815,7 +811,6 @@ void hb_ui_boot(void)
     // boot footer's rows, so two pages were on the screen at once. The lock screen
     // hides the launcher the same way; the boot page must too.
     if (s_home) lv_obj_add_flag(s_home, LV_OBJ_FLAG_HIDDEN);
-    if (s_dock) lv_obj_add_flag(s_dock, LV_OBJ_FLAG_HIDDEN);
     hb_screen_boot_build(boot);
 }
 
@@ -836,7 +831,6 @@ void hb_ui_show_lock(bool set_mode)
     lv_obj_set_size(s_lock, lv_pct(100), lv_pct(100));
     lv_obj_set_pos(s_lock, 0, 0);
     if (s_home) lv_obj_add_flag(s_home, LV_OBJ_FLAG_HIDDEN);
-    if (s_dock) lv_obj_add_flag(s_dock, LV_OBJ_FLAG_HIDDEN);
     if (s_bar) lv_obj_add_flag(s_bar, LV_OBJ_FLAG_HIDDEN);
     hb_screen_lock_build(s_lock, set_mode);
 }
