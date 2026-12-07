@@ -25,6 +25,40 @@ lv_obj_t *hb_app_panel(lv_obj_t *parent, const char *title, int h)
 
 int hb_app_region_h(void) { return hb_ui_app_region(); }
 
+int hb_app_body_for(int bar_h)
+{
+    /* The one place that answers "how tall is the body", so ten views do not each
+     * keep their own copy of the arithmetic and drift apart.
+     *
+     * From the region, minus the button bar, the gap above it and the panel's own
+     * chrome. When that leaves less than two rows the strip gives its lines back
+     * first (D87), because an app squeezed to one row is worse than a shorter
+     * activity strip. Then whole lines, rounded up, so text inside the body ends on
+     * a line rather than through one; hb_app_body_fit() cuts a row body back to
+     * whole rows afterwards. */
+    const int lh = hb_fonts()->f_xs->line_height;
+    const int rh = hb_app_row_h();
+    const int chrome = hb_app_panel_chrome();
+    const int gap = bar_h > 0 ? 16 : 0;
+    int body = hb_app_region_h() - bar_h - gap - chrome;
+    if (body < 2 * rh) body = hb_ui_app_region_max() - bar_h - gap - chrome;
+    if (body < rh) body = rh;
+    body = ((body + lh - 1) / lh) * lh;
+    return body;
+}
+
+int hb_app_panel_chrome(void)
+{
+    /* What a panel spends before its body starts: padding top and bottom and the
+     * title's line box. The panel is capped at the workspace height, so a view that
+     * subtracts only the bar and the gap asks for a panel taller than the page and
+     * the cap is what cuts the body's last row. */
+    const lv_coord_t dh = lv_display_get_vertical_resolution(lv_display_get_default());
+    const int pad = dh < 200 ? 3 : (dh <= 240 ? 6 : 12);
+    return pad * 2 + hb_fonts()->f_xs->line_height + 2;
+}
+
+
 /* The width a row inside the last body really gets. A row is a percentage of its
  * body and the body a percentage of its panel, so the number is only knowable once
  * the panel has been laid out; before that the row measured itself against the
@@ -57,6 +91,31 @@ lv_obj_t *hb_app_body_h(lv_obj_t *panel, int h)
     lv_obj_update_layout(panel);
     const lv_coord_t w = lv_obj_get_content_width(b);
     if (w > 0) s_body_w = w;
+    return b;
+}
+
+int hb_app_row_h(void)
+{
+    /* The height of a one-line row, from the same numbers hb_app_row builds it
+     * with. A body shorter than a row clips the row it exists to hold. */
+    lv_coord_t rh = (lv_coord_t)(hb_fonts()->f_sm->line_height + 6);
+    if (rh > 26) rh = 26;
+    return (int)rh;
+}
+
+lv_obj_t *hb_app_bar(lv_obj_t *parent)
+{
+    /* A row of buttons is not a line of text: it does not shrink, so a fourth
+     * button on a 170 px board used to hang off the right edge of the frame with
+     * no way to reach it. The bar wraps instead, and the view measures how tall it
+     * ended up before it sizes the body above it. */
+    lv_obj_t *b = hb_app_panel(parent, NULL, 44);
+    lv_obj_set_width(b, lv_pct(100));
+    lv_obj_set_height(b, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(b, LV_FLEX_FLOW_ROW_WRAP);
+    lv_obj_set_style_pad_column(b, 8, 0);
+    lv_obj_set_style_pad_row(b, 4, 0);
+    lv_obj_clear_flag(b, LV_OBJ_FLAG_SCROLLABLE);
     return b;
 }
 

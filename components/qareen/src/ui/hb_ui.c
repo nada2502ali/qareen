@@ -775,6 +775,16 @@ static bool column_overflows(lv_obj_t *w, int32_t content)
     return total > avail;
 }
 
+int hb_ui_app_region_max(void)
+{
+    /* The content region if the activity strip gave all its lines back. The strip
+     * is the first thing the page gives up (D87), so this is the largest region a
+     * view can ask for, and asking for it is what makes the strip yield instead of
+     * the app being squeezed into a single row. */
+    const page_budget_t b = page_budget(cur_actions_used());
+    return (int)(b.content + b.activity);
+}
+
 int hb_ui_app_region(void)
 {
     // The content region the app page will get, from the one place that decides
