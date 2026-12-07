@@ -32,5 +32,12 @@
   "sd_miso": "38",
   "sd_sclk": "40",
   "pwr_en": "10",
-  "batt_adc": "4"
+  "batt_adc": "4",
+  "kb_sel": [],
+  "kb_sel_n": 0,
+  "kb_in": [],
+  "kb_in_n": 0,
+  "kb_i2c_addr": 85,
+  "kb_int": 46,
+  "keys_doc": "\"wiki.lilygo.cc T-Deck quick start: keyboard MCU at I2C 0x55 on SDA 18 / SCL 8, interrupt GPIO46 (read 2026-12-07)\""
 }

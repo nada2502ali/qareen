@@ -10,6 +10,7 @@
 // answer drops the board to the safe profile instead of pretending.
 
 #define HB_PANEL_DATA_PINS 8
+#define HB_KB_IN_MAX 8
 
 typedef enum {
     HB_PANEL_NONE = 0,
@@ -69,6 +70,18 @@ typedef struct {
     uint32_t devices;
     int16_t radio_cs, radio_irq, radio_busy, radio_rst, radio_dio1, radio_sw0, radio_sw1;
     int16_t i2c_sda, i2c_scl, sd_cs, sd_mosi, sd_miso, sd_sclk, pwr_en, batt_adc;
+
+    // A keyboard, where the board has one. Two shapes, because the boards use two:
+    // a 74HC138 matrix (three select lines into the decoder, the decoder's outputs
+    // read back on the other pins) and an I2C keyboard MCU (an address and an
+    // interrupt line). Zero means not fitted, and a board that has none says so
+    // rather than reporting a surface that never fires.
+    int16_t kb_sel[3];
+    int16_t kb_in[HB_KB_IN_MAX];
+    uint8_t kb_sel_n, kb_in_n;
+    uint8_t kb_i2c_addr;
+    int16_t kb_int;
+    const char *keys_doc;
 } hb_board_profile_t;
 
 void hb_profile_init(void);

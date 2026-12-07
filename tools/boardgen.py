@@ -30,8 +30,10 @@ def load():
 
 
 def emit_field(key, value, indent="        "):
-    if key == "data":
-        return "%s.data = { %s }," % (indent, ", ".join(str(v) for v in value))
+    # Any list in a manifest is an array initialiser in the profile, not just the
+    # panel's data pins: the keyboard's select and read lines are lists too.
+    if isinstance(value, list):
+        return "%s.%s = { %s }," % (indent, key, ", ".join(str(v) for v in value))
     return "%s.%s = %s," % (indent, key, value)
 
 

@@ -25,5 +25,24 @@
   "sd_miso": "39",
   "sd_sclk": "40",
   "pwr_en": "-1",
-  "batt_adc": "10"
+  "batt_adc": "10",
+  "kb_sel": [
+    11,
+    9,
+    8
+  ],
+  "kb_sel_n": 3,
+  "kb_in": [
+    7,
+    6,
+    5,
+    4,
+    3,
+    15,
+    13
+  ],
+  "kb_in_n": 7,
+  "kb_i2c_addr": 0,
+  "kb_int": -1,
+  "keys_doc": "\"docs.m5stack.com Cardputer pin map: 74HC138 A2/A1/A0 on G11/G9/G8, Y7..Y0 read on G7/G6/G5/G4/G3/G15/G13, 56 keys = 8 x 7 (read 2026-12-07)\""
 }
