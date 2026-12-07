@@ -11,7 +11,7 @@ typedef struct {
     bool charging;
     float cpu_temp_c;
     uint8_t ram_pct;        // internal RAM used: the one that kills the device
-    uint32_t ram_free_kb, psram_free_kb;
+    uint32_t ram_free_kb, psram_free_kb, psram_total_kb;
     uint8_t storage_pct;
     bool wifi_up, bt_up, sd_ok, radio_present;
     uint8_t notifications;

@@ -6,6 +6,8 @@
 #include "driver/i2c.h"
 #include "driver/spi_master.h"
 #include "esp_mac.h"
+#include "esp_psram.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "hb_log.h"
@@ -150,4 +152,16 @@ size_t hb_hal_modules(hb_module_t *out, size_t max)
     size_t n = s_nmods < max ? s_nmods : max;
     if (out) memcpy(out, s_mods, n * sizeof(hb_module_t));
     return n;
+}
+
+// --- external RAM -----------------------------------------------------------
+// esp_psram_is_initialized() is the driver's own answer, after the boot init in
+// cpu_start has run or been skipped. With CONFIG_SPIRAM_IGNORE_NOTFOUND a
+// missing die leaves this false and the rest of the system keeps booting.
+
+bool hb_hal_board_psram_present(void) { return esp_psram_is_initialized(); }
+
+uint32_t hb_hal_board_psram_total_kb(void)
+{
+    return (uint32_t)(heap_caps_get_total_size(MALLOC_CAP_SPIRAM) / 1024);
 }

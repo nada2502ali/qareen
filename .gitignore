@@ -4,3 +4,6 @@ build/
 host/render/obj/
 host/render/render
 sdkconfig.old
+build-sim/
+sdkconfig.sim
+sim/out/

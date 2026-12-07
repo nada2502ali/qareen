@@ -1,0 +1,62 @@
+Adding SPI flash device
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0x1 (POWERON),boot:0x4 (SPI_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2820,len:0x13ec
+load:0x403c8700,len:0xccc
+load:0x403cb700,len:0x2edc
+entry 0x403c8918
+I (24) boot: ESP-IDF v5.5.6 2nd stage bootloader
+I (24) boot: compile time Jan  1 2022 05:00:00
+I (30) boot: chip revision: v0.0
+I (31) boot.esp32s3: Boot SPI Speed : 80MHz
+I (31) boot.esp32s3: SPI Mode       : SLOW READ
+I (31) boot.esp32s3: SPI Flash Size : 16MB
+I (37) boot: Partition Table:
+I (37) boot: ## Label            Usage          Type ST Offset   Length
+I (37) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (38) boot:  1 otadata          OTA data         01 00 0000f000 00002000
+I (38) boot:  2 phy_init         RF data          01 01 00011000 00001000
+I (38) boot:  3 ota_0            OTA app          00 10 00020000 00600000
+I (38) boot:  4 ota_1            OTA app          00 11 00620000 00600000
+I (38) boot:  5 storage          Unknown data     01 81 00c20000 003d0000
+I (39) boot: No factory image, trying OTA 0
+I (41) esp_image: segment 0: paddr=00020020 vaddr=3c110020 size=39acch (236236) map
+I (56) esp_image: segment 1: paddr=00059af4 vaddr=3fca3e00 size=05a4ch ( 23116) load
+I (59) esp_image: segment 2: paddr=0005f548 vaddr=40374000 size=00ad0h (  2768) load
+I (60) esp_image: segment 3: paddr=00060020 vaddr=42000020 size=106c68h (1076328) map
+I (130) esp_image: segment 4: paddr=00166c90 vaddr=40374ad0 size=1f304h (127748) load
+I (138) esp_image: segment 5: paddr=00185f9c vaddr=50000000 size=00020h (    32) load
+I (139) boot: Loaded app from partition at offset 0x20000
+I (141) boot: Set actual ota_seq=1 in otadata[0]
+W (308) rtcinit: o_code calibration fail
+
+E (161) octal_psram: PSRAM chip is not connected, or wrong PSRAM line mode
+E (161) esp_psram: PSRAM enabled but initialization failed. Bailing out.
+E cpu_start: Failed to init external RAM; continuing without it.
+E (161) octal_psram: PSRAM chip is not connected, or wrong PSRAM line mode
+E (161) esp_psram: PSRAM enabled but initialization failed. Bailing out.
+I (162) cpu_start: Multicore app
+I (172) cpu_start: GPIO 44 and 43 are used as console UART I/O pins
+I (174) cpu_start: Pro cpu start user code
+I (174) cpu_start: cpu freq: 240000000 Hz
+I (174) app_init: Application information:
+I (174) app_init: Project name:     qareen
+I (174) app_init: App version:      39b67d6-dirty
+I (174) app_init: Compile time:     Jan  1 2022 05:00:00
+I (174) app_init: ELF file SHA256:  998113adc...
+I (174) app_init: ESP-IDF:          v5.5.6
+I (174) efuse_init: Min chip rev:     v0.0
+I (174) efuse_init: Max chip rev:     v0.99 
+I (174) efuse_init: Chip rev:         v0.0
+I (174) heap_init: Initializing. RAM available for dynamic allocation:
+I (175) heap_init: At 3FCC4908 len 00024E08 (147 KiB): RAM
+I (175) heap_init: At 3FCE9710 len 00005724 (21 KiB): RAM
+I (175) heap_init: At 3FCF0000 len 00008000 (32 KiB): DRAM
+I (175) heap_init: At 600FE000 len 00001FE8 (7 KiB): RTCRAM
+I (178) spi_flash: detected chip: issi
+I (178) spi_flash: flash io: dio
+W (178) eFuse: calibration efuse version does not match, set default version to 0
+qemu-system-xtensa: terminating on signal 15 from pid 60076 (timeout)

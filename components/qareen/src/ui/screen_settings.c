@@ -143,6 +143,11 @@ void hb_screen_settings_build(lv_obj_t *parent)
     hb_kv_row(scol, "Time source", st->clock_src, st->clock_set ? HB_C_TXT2 : HB_C_WARN);
     snprintf(b, sizeof(b), "%lu KB", (unsigned long)st->heap_low_kb);
     hb_kv_row(scol, "Heap low", b, st->heap_low_kb < 40 ? HB_C_WARN : HB_C_TXT2);
+    if (st->psram_total_kb)
+        snprintf(b, sizeof(b), "%lu KB", (unsigned long)st->psram_total_kb);
+    else
+        snprintf(b, sizeof(b), "absent");
+    hb_kv_row(scol, "PSRAM", b, st->psram_total_kb ? HB_C_TXT2 : HB_C_WARN);
     hb_kv_row(scol, "Device lock", hb_lock_is_set() ? "PIN set" : "no PIN",
               hb_lock_is_set() ? HB_C_OK : HB_C_TXT2);
     hb_kv_row(scol, "Profile", st->profile, HB_C_TXT);

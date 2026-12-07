@@ -59,6 +59,7 @@ void hb_sys_tick(void)
     if (total) s_st.ram_pct = (uint8_t)(100 - (freeb * 100 / total));
     s_st.ram_free_kb = (uint32_t)(freeb / 1024);
     s_st.psram_free_kb = (uint32_t)(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024);
+    s_st.psram_total_kb = hb_hal_board_psram_total_kb();
 
     uint32_t used = 0, cap = 0;
     s_st.storage_src = (hb_hal_storage_usage(&used, &cap) == HB_OK && cap) ? HB_SRC_MEASURED

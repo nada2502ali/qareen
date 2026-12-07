@@ -416,3 +416,55 @@ File 07 A3 said to ship a beacon flood behind a lab gate. That line is
 superseded and now says so in place, because it contradicted 07 section 7.4 and
 12.5.
 
+
+## D75. Missing external RAM is a degraded device, not a dead one
+
+ESP-IDF aborts inside `cpu_start` when the octal PSRAM it was built for does
+not answer, and that is before `app_main`, so nothing of ours runs: no board
+profile probe, no safe-profile fallback, no screen, no log line. The emulator
+run found it (register H13).
+
+The options were a pre-init check and `CONFIG_SPIRAM_IGNORE_NOTFOUND`. There is
+no honest pre-init check: the abort is in IDF's own startup path, before any
+code of ours, so "check first" would mean patching the toolchain or the
+bootloader for a condition the app cannot see. `CONFIG_SPIRAM_IGNORE_NOTFOUND`
+is the mechanism the vendor provides for exactly this case, so it is the one
+used.
+
+The cost is real and it is paid at compile time: with that option set, Wi-Fi
+and LWIP buffers fall back to the sizes used when PSRAM is disabled, and
+`SPIRAM_TRY_ALLOCATE_WIFI_LWIP` stops working, on every board, whether or not
+the PSRAM answers. That is the trade: a board that boots and says what it is
+missing, instead of a board that reboots forever in silence. It is recorded on
+the register row rather than buried here.
+
+What the device does without PSRAM: the draw buffers are requested from
+external RAM and fall back to internal RAM, the probe logs `no psram`, Settings
+shows PSRAM absent in warn colour, and the rest of the system runs. The safe
+profile is not forced, because the safe profile is a screenless device, and a
+screenless device is a worse answer than a device that tells you what failed.
+
+## D76. Deauth is gated later, and refused until then
+
+The owner's decision of 2026-12-07: the project is open source, nothing is
+sold, and it ships with a lawful-use statement (`docs/LAWFUL-USE.md`). On that
+basis deauthentication moves from refused to gated, meaning it sits behind the
+signed scope token with the network, the window and a confirmation, and it
+cannot transmit without one.
+
+It is not built, not proven, and the register keeps it REFUSED until the token
+mechanism exists. The bench test still decides whether the call works at all on
+this IDF (register B1). Credential capture and impersonation stay refused; that
+line does not move with the framing.
+
+## D77. The emulator build drops the ADC, and only the emulator build
+
+QEMU's esp32s3 machine never sets the SAR done bit, so ESP-IDF's ADC
+self-calibration constructor spins before `app_main` and the emulator cannot
+reach our code at all. `-DSIM_NO_ADC=ON` compiles the battery and die
+temperature paths out so the constructor is not linked in.
+
+This is a testing route, not a product mode. The shipped image measures both,
+the emulator has neither, and nothing built with that flag is ever flashed. The
+same reasoning as the host renderer: a harness that lies about what it is
+measuring is worse than no harness.

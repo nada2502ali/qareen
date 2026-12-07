@@ -1,0 +1,1705 @@
+Adding SPI flash device
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0x1 (POWERON),boot:0x4 (SPI_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2820,len:0x13ec
+load:0x403c8700,len:0xccc
+load:0x403cb700,len:0x2edc
+entry 0x403c8918
+I (32) boot: ESP-IDF v5.5.6 2nd stage bootloader
+I (32) boot: compile time Jan  1 2022 05:00:00
+I (37) boot: chip revision: v0.0
+I (40) boot.esp32s3: Boot SPI Speed : 80MHz
+I (40) boot.esp32s3: SPI Mode       : SLOW READ
+I (40) boot.esp32s3: SPI Flash Size : 16MB
+I (47) boot: Partition Table:
+I (47) boot: ## Label            Usage          Type ST Offset   Length
+I (48) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (48) boot:  1 otadata          OTA data         01 00 0000f000 00002000
+I (48) boot:  2 phy_init         RF data          01 01 00011000 00001000
+I (48) boot:  3 ota_0            OTA app          00 10 00020000 00600000
+I (48) boot:  4 ota_1            OTA app          00 11 00620000 00600000
+I (49) boot:  5 storage          Unknown data     01 81 00c20000 003d0000
+I (50) boot: No factory image, trying OTA 0
+I (52) esp_image: segment 0: paddr=00020020 vaddr=3c100020 size=356ach (218796) map
+I (74) esp_image: segment 1: paddr=000556d4 vaddr=3fca3c00 size=059fch ( 23036) load
+I (78) esp_image: segment 2: paddr=0005b0d8 vaddr=40374000 size=04f40h ( 20288) load
+I (80) esp_image: segment 3: paddr=00060020 vaddr=42000020 size=f56f8h (1005304) map
+I (180) esp_image: segment 4: paddr=00155720 vaddr=40378f40 size=1ac9ch (109724) load
+I (192) esp_image: segment 5: paddr=001703c4 vaddr=50000000 size=00020h (    32) load
+I (194) boot: Loaded app from partition at offset 0x20000
+I (195) boot: Set actual ota_seq=1 in otadata[0]
+W (425) rtcinit: o_code calibration fail
+
+E (222) octal_psram: PSRAM chip is not connected, or wrong PSRAM line mode
+E cpu_start: Failed to init external RAM!
+
+abort() was called at PC 0x42002f07 on core 0
+
+
+Backtrace: 0x403847a9:0x3fceb230 0x40384771:0x3fceb250 0x4038cead:0x3fceb270 0x42002f07:0x3fceb2f0 0x403757c9:0x3fceb310 0x403ccc19:0x3fceb340 0x403cd055:0x3fceb380 0x403c8981:0x3fceb4b0 0x40045c01:0x3fceb570 0x40043ab6:0x3fceb6f0 0x40034c45:0x3fceb710
+
+
+
+
+ELF file SHA256: 
+
+Rebooting...
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0xc (RTC_SW_CPU_RST),boot:0x4 (SPI_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2820,len:0x13ec
+load:0x403c8700,len:0xccc
+load:0x403cb700,len:0x2edc
+entry 0x403c8918
+I (372) boot: ESP-IDF v5.5.6 2nd stage bootloader
+I (372) boot: compile time Jan  1 2022 05:00:00
+I (376) boot: chip revision: v0.0
+I (377) boot.esp32s3: Boot SPI Speed : 80MHz
+I (377) boot.esp32s3: SPI Mode       : SLOW READ
+I (377) boot.esp32s3: SPI Flash Size : 16MB
+I (385) boot: Partition Table:
+I (385) boot: ## Label            Usage          Type ST Offset   Length
+I (385) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (386) boot:  1 otadata          OTA data         01 00 0000f000 00002000
+I (386) boot:  2 phy_init         RF data          01 01 00011000 00001000
+I (386) boot:  3 ota_0            OTA app          00 10 00020000 00600000
+I (387) boot:  4 ota_1            OTA app          00 11 00620000 00600000
+I (387) boot:  5 storage          Unknown data     01 81 00c20000 003d0000
+I (390) esp_image: segment 0: paddr=00020020 vaddr=3c100020 size=356ach (218796) map
+I (411) esp_image: segment 1: paddr=000556d4 vaddr=3fca3c00 size=059fch ( 23036) load
+I (414) esp_image: segment 2: paddr=0005b0d8 vaddr=40374000 size=04f40h ( 20288) load
+I (418) esp_image: segment 3: paddr=00060020 vaddr=42000020 size=f56f8h (1005304) map
+I (518) esp_image: segment 4: paddr=00155720 vaddr=40378f40 size=1ac9ch (109724) load
+I (534) esp_image: segment 5: paddr=001703c4 vaddr=50000000 size=00020h (    32) load
+I (537) boot: Loaded app from partition at offset 0x20000
+E (549) octal_psram: PSRAM chip is not connected, or wrong PSRAM line mode
+E cpu_start: Failed to init external RAM!
+
+abort() was called at PC 0x42002f07 on core 0
+
+
+Backtrace: 0x403847a9:0x3fceb230 0x40384771:0x3fceb250 0x4038cead:0x3fceb270 0x42002f07:0x3fceb2f0 0x403757c9:0x3fceb310 0x403ccc19:0x3fceb340 0x403cd055:0x3fceb380 0x403c8981:0x3fceb4b0 0x40045c01:0x3fceb570 0x40043ab6:0x3fceb6f0 0x40034c45:0x3fceb710
+
+
+
+
+ELF file SHA256: 
+
+Rebooting...
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0xc (RTC_SW_CPU_RST),boot:0x4 (SPI_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2820,len:0x13ec
+load:0x403c8700,len:0xccc
+load:0x403cb700,len:0x2edc
+entry 0x403c8918
+I (691) boot: ESP-IDF v5.5.6 2nd stage bootloader
+I (691) boot: compile time Jan  1 2022 05:00:00
+I (695) boot: chip revision: v0.0
+I (696) boot.esp32s3: Boot SPI Speed : 80MHz
+I (698) boot.esp32s3: SPI Mode       : SLOW READ
+I (698) boot.esp32s3: SPI Flash Size : 16MB
+I (704) boot: Partition Table:
+I (704) boot: ## Label            Usage          Type ST Offset   Length
+I (704) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (705) boot:  1 otadata          OTA data         01 00 0000f000 00002000
+I (705) boot:  2 phy_init         RF data          01 01 00011000 00001000
+I (705) boot:  3 ota_0            OTA app          00 10 00020000 00600000
+I (705) boot:  4 ota_1            OTA app          00 11 00620000 00600000
+I (706) boot:  5 storage          Unknown data     01 81 00c20000 003d0000
+I (708) esp_image: segment 0: paddr=00020020 vaddr=3c100020 size=356ach (218796) map
+I (732) esp_image: segment 1: paddr=000556d4 vaddr=3fca3c00 size=059fch ( 23036) load
+I (735) esp_image: segment 2: paddr=0005b0d8 vaddr=40374000 size=04f40h ( 20288) load
+I (738) esp_image: segment 3: paddr=00060020 vaddr=42000020 size=f56f8h (1005304) map
+I (835) esp_image: segment 4: paddr=00155720 vaddr=40378f40 size=1ac9ch (109724) load
+I (851) esp_image: segment 5: paddr=001703c4 vaddr=50000000 size=00020h (    32) load
+I (852) boot: Loaded app from partition at offset 0x20000
+E (866) octal_psram: PSRAM chip is not connected, or wrong PSRAM line mode
+E cpu_start: Failed to init external RAM!
+
+abort() was called at PC 0x42002f07 on core 0
+
+
+Backtrace: 0x403847a9:0x3fceb230 0x40384771:0x3fceb250 0x4038cead:0x3fceb270 0x42002f07:0x3fceb2f0 0x403757c9:0x3fceb310 0x403ccc19:0x3fceb340 0x403cd055:0x3fceb380 0x403c8981:0x3fceb4b0 0x40045c01:0x3fceb570 0x40043ab6:0x3fceb6f0 0x40034c45:0x3fceb710
+
+
+
+
+ELF file SHA256: 
+
+Rebooting...
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0xc (RTC_SW_CPU_RST),boot:0x4 (SPI_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2820,len:0x13ec
+load:0x403c8700,len:0xccc
+load:0x403cb700,len:0x2edc
+entry 0x403c8918
+I (1011) boot: ESP-IDF v5.5.6 2nd stage bootloader
+I (1011) boot: compile time Jan  1 2022 05:00:00
+I (1016) boot: chip revision: v0.0
+I (1017) boot.esp32s3: Boot SPI Speed : 80MHz
+I (1017) boot.esp32s3: SPI Mode       : SLOW READ
+I (1017) boot.esp32s3: SPI Flash Size : 16MB
+I (1026) boot: Partition Table:
+I (1026) boot: ## Label            Usage          Type ST Offset   Length
+I (1026) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (1026) boot:  1 otadata          OTA data         01 00 0000f000 00002000
+I (1026) boot:  2 phy_init         RF data          01 01 00011000 00001000
+I (1027) boot:  3 ota_0            OTA app          00 10 00020000 00600000
+I (1027) boot:  4 ota_1            OTA app          00 11 00620000 00600000
+I (1027) boot:  5 storage          Unknown data     01 81 00c20000 003d0000
+I (1029) esp_image: segment 0: paddr=00020020 vaddr=3c100020 size=356ach (218796) map
+I (1054) esp_image: segment 1: paddr=000556d4 vaddr=3fca3c00 size=059fch ( 23036) load
+I (1057) esp_image: segment 2: paddr=0005b0d8 vaddr=40374000 size=04f40h ( 20288) load
+I (1061) esp_image: segment 3: paddr=00060020 vaddr=42000020 size=f56f8h (1005304) map
+I (1160) esp_image: segment 4: paddr=00155720 vaddr=40378f40 size=1ac9ch (109724) load
+I (1176) esp_image: segment 5: paddr=001703c4 vaddr=50000000 size=00020h (    32) load
+I (1177) boot: Loaded app from partition at offset 0x20000
+E (1189) octal_psram: PSRAM chip is not connected, or wrong PSRAM line mode
+E cpu_start: Failed to init external RAM!
+
+abort() was called at PC 0x42002f07 on core 0
+
+
+Backtrace: 0x403847a9:0x3fceb230 0x40384771:0x3fceb250 0x4038cead:0x3fceb270 0x42002f07:0x3fceb2f0 0x403757c9:0x3fceb310 0x403ccc19:0x3fceb340 0x403cd055:0x3fceb380 0x403c8981:0x3fceb4b0 0x40045c01:0x3fceb570 0x40043ab6:0x3fceb6f0 0x40034c45:0x3fceb710
+
+
+
+
+ELF file SHA256: 
+
+Rebooting...
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0xc (RTC_SW_CPU_RST),boot:0x4 (SPI_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2820,len:0x13ec
+load:0x403c8700,len:0xccc
+load:0x403cb700,len:0x2edc
+entry 0x403c8918
+I (1333) boot: ESP-IDF v5.5.6 2nd stage bootloader
+I (1333) boot: compile time Jan  1 2022 05:00:00
+I (1337) boot: chip revision: v0.0
+I (1339) boot.esp32s3: Boot SPI Speed : 80MHz
+I (1339) boot.esp32s3: SPI Mode       : SLOW READ
+I (1339) boot.esp32s3: SPI Flash Size : 16MB
+I (1348) boot: Partition Table:
+I (1348) boot: ## Label            Usage          Type ST Offset   Length
+I (1348) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (1348) boot:  1 otadata          OTA data         01 00 0000f000 00002000
+I (1348) boot:  2 phy_init         RF data          01 01 00011000 00001000
+I (1349) boot:  3 ota_0            OTA app          00 10 00020000 00600000
+I (1349) boot:  4 ota_1            OTA app          00 11 00620000 00600000
+I (1349) boot:  5 storage          Unknown data     01 81 00c20000 003d0000
+I (1352) esp_image: segment 0: paddr=00020020 vaddr=3c100020 size=356ach (218796) map
+I (1375) esp_image: segment 1: paddr=000556d4 vaddr=3fca3c00 size=059fch ( 23036) load
+I (1379) esp_image: segment 2: paddr=0005b0d8 vaddr=40374000 size=04f40h ( 20288) load
+I (1382) esp_image: segment 3: paddr=00060020 vaddr=42000020 size=f56f8h (1005304) map
+I (1477) esp_image: segment 4: paddr=00155720 vaddr=40378f40 size=1ac9ch (109724) load
+I (1493) esp_image: segment 5: paddr=001703c4 vaddr=50000000 size=00020h (    32) load
+I (1495) boot: Loaded app from partition at offset 0x20000
+E (1508) octal_psram: PSRAM chip is not connected, or wrong PSRAM line mode
+E cpu_start: Failed to init external RAM!
+
+abort() was called at PC 0x42002f07 on core 0
+
+
+Backtrace: 0x403847a9:0x3fceb230 0x40384771:0x3fceb250 0x4038cead:0x3fceb270 0x42002f07:0x3fceb2f0 0x403757c9:0x3fceb310 0x403ccc19:0x3fceb340 0x403cd055:0x3fceb380 0x403c8981:0x3fceb4b0 0x40045c01:0x3fceb570 0x40043ab6:0x3fceb6f0 0x40034c45:0x3fceb710
+
+
+
+
+ELF file SHA256: 
+
+Rebooting...
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0xc (RTC_SW_CPU_RST),boot:0x4 (SPI_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2820,len:0x13ec
+load:0x403c8700,len:0xccc
+load:0x403cb700,len:0x2edc
+entry 0x403c8918
+I (1650) boot: ESP-IDF v5.5.6 2nd stage bootloader
+I (1651) boot: compile time Jan  1 2022 05:00:00
+I (1655) boot: chip revision: v0.0
+I (1655) boot.esp32s3: Boot SPI Speed : 80MHz
+I (1655) boot.esp32s3: SPI Mode       : SLOW READ
+I (1655) boot.esp32s3: SPI Flash Size : 16MB
+I (1664) boot: Partition Table:
+I (1664) boot: ## Label            Usage          Type ST Offset   Length
+I (1664) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (1664) boot:  1 otadata          OTA data         01 00 0000f000 00002000
+I (1664) boot:  2 phy_init         RF data          01 01 00011000 00001000
+I (1664) boot:  3 ota_0            OTA app          00 10 00020000 00600000
+I (1664) boot:  4 ota_1            OTA app          00 11 00620000 00600000
+I (1665) boot:  5 storage          Unknown data     01 81 00c20000 003d0000
+I (1667) esp_image: segment 0: paddr=00020020 vaddr=3c100020 size=356ach (218796) map
+I (1690) esp_image: segment 1: paddr=000556d4 vaddr=3fca3c00 size=059fch ( 23036) load
+I (1693) esp_image: segment 2: paddr=0005b0d8 vaddr=40374000 size=04f40h ( 20288) load
+I (1697) esp_image: segment 3: paddr=00060020 vaddr=42000020 size=f56f8h (1005304) map
+I (1796) esp_image: segment 4: paddr=00155720 vaddr=40378f40 size=1ac9ch (109724) load
+I (1811) esp_image: segment 5: paddr=001703c4 vaddr=50000000 size=00020h (    32) load
+I (1813) boot: Loaded app from partition at offset 0x20000
+E (1826) octal_psram: PSRAM chip is not connected, or wrong PSRAM line mode
+E cpu_start: Failed to init external RAM!
+
+abort() was called at PC 0x42002f07 on core 0
+
+
+Backtrace: 0x403847a9:0x3fceb230 0x40384771:0x3fceb250 0x4038cead:0x3fceb270 0x42002f07:0x3fceb2f0 0x403757c9:0x3fceb310 0x403ccc19:0x3fceb340 0x403cd055:0x3fceb380 0x403c8981:0x3fceb4b0 0x40045c01:0x3fceb570 0x40043ab6:0x3fceb6f0 0x40034c45:0x3fceb710
+
+
+
+
+ELF file SHA256: 
+
+Rebooting...
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0xc (RTC_SW_CPU_RST),boot:0x4 (SPI_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2820,len:0x13ec
+load:0x403c8700,len:0xccc
+load:0x403cb700,len:0x2edc
+entry 0x403c8918
+I (1969) boot: ESP-IDF v5.5.6 2nd stage bootloader
+I (1969) boot: compile time Jan  1 2022 05:00:00
+I (1974) boot: chip revision: v0.0
+I (1975) boot.esp32s3: Boot SPI Speed : 80MHz
+I (1975) boot.esp32s3: SPI Mode       : SLOW READ
+I (1975) boot.esp32s3: SPI Flash Size : 16MB
+I (1983) boot: Partition Table:
+I (1983) boot: ## Label            Usage          Type ST Offset   Length
+I (1983) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (1984) boot:  1 otadata          OTA data         01 00 0000f000 00002000
+I (1984) boot:  2 phy_init         RF data          01 01 00011000 00001000
+I (1984) boot:  3 ota_0            OTA app          00 10 00020000 00600000
+I (1984) boot:  4 ota_1            OTA app          00 11 00620000 00600000
+I (1984) boot:  5 storage          Unknown data     01 81 00c20000 003d0000
+I (1987) esp_image: segment 0: paddr=00020020 vaddr=3c100020 size=356ach (218796) map
+I (2010) esp_image: segment 1: paddr=000556d4 vaddr=3fca3c00 size=059fch ( 23036) load
+I (2013) esp_image: segment 2: paddr=0005b0d8 vaddr=40374000 size=04f40h ( 20288) load
+I (2017) esp_image: segment 3: paddr=00060020 vaddr=42000020 size=f56f8h (1005304) map
+I (2118) esp_image: segment 4: paddr=00155720 vaddr=40378f40 size=1ac9ch (109724) load
+I (2132) esp_image: segment 5: paddr=001703c4 vaddr=50000000 size=00020h (    32) load
+I (2134) boot: Loaded app from partition at offset 0x20000
+E (2147) octal_psram: PSRAM chip is not connected, or wrong PSRAM line mode
+E cpu_start: Failed to init external RAM!
+
+abort() was called at PC 0x42002f07 on core 0
+
+
+Backtrace: 0x403847a9:0x3fceb230 0x40384771:0x3fceb250 0x4038cead:0x3fceb270 0x42002f07:0x3fceb2f0 0x403757c9:0x3fceb310 0x403ccc19:0x3fceb340 0x403cd055:0x3fceb380 0x403c8981:0x3fceb4b0 0x40045c01:0x3fceb570 0x40043ab6:0x3fceb6f0 0x40034c45:0x3fceb710
+
+
+
+
+ELF file SHA256: 
+
+Rebooting...
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0xc (RTC_SW_CPU_RST),boot:0x4 (SPI_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2820,len:0x13ec
+load:0x403c8700,len:0xccc
+load:0x403cb700,len:0x2edc
+entry 0x403c8918
+I (2291) boot: ESP-IDF v5.5.6 2nd stage bootloader
+I (2291) boot: compile time Jan  1 2022 05:00:00
+I (2295) boot: chip revision: v0.0
+I (2296) boot.esp32s3: Boot SPI Speed : 80MHz
+I (2297) boot.esp32s3: SPI Mode       : SLOW READ
+I (2297) boot.esp32s3: SPI Flash Size : 16MB
+I (2305) boot: Partition Table:
+I (2305) boot: ## Label            Usage          Type ST Offset   Length
+I (2305) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (2305) boot:  1 otadata          OTA data         01 00 0000f000 00002000
+I (2305) boot:  2 phy_init         RF data          01 01 00011000 00001000
+I (2305) boot:  3 ota_0            OTA app          00 10 00020000 00600000
+I (2307) boot:  4 ota_1            OTA app          00 11 00620000 00600000
+I (2308) boot:  5 storage          Unknown data     01 81 00c20000 003d0000
+I (2309) esp_image: segment 0: paddr=00020020 vaddr=3c100020 size=356ach (218796) map
+I (2332) esp_image: segment 1: paddr=000556d4 vaddr=3fca3c00 size=059fch ( 23036) load
+I (2335) esp_image: segment 2: paddr=0005b0d8 vaddr=40374000 size=04f40h ( 20288) load
+I (2339) esp_image: segment 3: paddr=00060020 vaddr=42000020 size=f56f8h (1005304) map
+I (2438) esp_image: segment 4: paddr=00155720 vaddr=40378f40 size=1ac9ch (109724) load
+I (2453) esp_image: segment 5: paddr=001703c4 vaddr=50000000 size=00020h (    32) load
+I (2455) boot: Loaded app from partition at offset 0x20000
+E (2468) octal_psram: PSRAM chip is not connected, or wrong PSRAM line mode
+E cpu_start: Failed to init external RAM!
+
+abort() was called at PC 0x42002f07 on core 0
+
+
+Backtrace: 0x403847a9:0x3fceb230 0x40384771:0x3fceb250 0x4038cead:0x3fceb270 0x42002f07:0x3fceb2f0 0x403757c9:0x3fceb310 0x403ccc19:0x3fceb340 0x403cd055:0x3fceb380 0x403c8981:0x3fceb4b0 0x40045c01:0x3fceb570 0x40043ab6:0x3fceb6f0 0x40034c45:0x3fceb710
+
+
+
+
+ELF file SHA256: 
+
+Rebooting...
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0xc (RTC_SW_CPU_RST),boot:0x4 (SPI_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2820,len:0x13ec
+load:0x403c8700,len:0xccc
+load:0x403cb700,len:0x2edc
+entry 0x403c8918
+I (2608) boot: ESP-IDF v5.5.6 2nd stage bootloader
+I (2608) boot: compile time Jan  1 2022 05:00:00
+I (2613) boot: chip revision: v0.0
+I (2613) boot.esp32s3: Boot SPI Speed : 80MHz
+I (2613) boot.esp32s3: SPI Mode       : SLOW READ
+I (2613) boot.esp32s3: SPI Flash Size : 16MB
+I (2621) boot: Partition Table:
+I (2621) boot: ## Label            Usage          Type ST Offset   Length
+I (2621) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (2621) boot:  1 otadata          OTA data         01 00 0000f000 00002000
+I (2623) boot:  2 phy_init         RF data          01 01 00011000 00001000
+I (2624) boot:  3 ota_0            OTA app          00 10 00020000 00600000
+I (2624) boot:  4 ota_1            OTA app          00 11 00620000 00600000
+I (2624) boot:  5 storage          Unknown data     01 81 00c20000 003d0000
+I (2626) esp_image: segment 0: paddr=00020020 vaddr=3c100020 size=356ach (218796) map
+I (2648) esp_image: segment 1: paddr=000556d4 vaddr=3fca3c00 size=059fch ( 23036) load
+I (2651) esp_image: segment 2: paddr=0005b0d8 vaddr=40374000 size=04f40h ( 20288) load
+I (2655) esp_image: segment 3: paddr=00060020 vaddr=42000020 size=f56f8h (1005304) map
+I (2754) esp_image: segment 4: paddr=00155720 vaddr=40378f40 size=1ac9ch (109724) load
+I (2770) esp_image: segment 5: paddr=001703c4 vaddr=50000000 size=00020h (    32) load
+I (2771) boot: Loaded app from partition at offset 0x20000
+E (2785) octal_psram: PSRAM chip is not connected, or wrong PSRAM line mode
+E cpu_start: Failed to init external RAM!
+
+abort() was called at PC 0x42002f07 on core 0
+
+
+Backtrace: 0x403847a9:0x3fceb230 0x40384771:0x3fceb250 0x4038cead:0x3fceb270 0x42002f07:0x3fceb2f0 0x403757c9:0x3fceb310 0x403ccc19:0x3fceb340 0x403cd055:0x3fceb380 0x403c8981:0x3fceb4b0 0x40045c01:0x3fceb570 0x40043ab6:0x3fceb6f0 0x40034c45:0x3fceb710
+
+
+
+
+ELF file SHA256: 
+
+Rebooting...
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0xc (RTC_SW_CPU_RST),boot:0x4 (SPI_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2820,len:0x13ec
+load:0x403c8700,len:0xccc
+load:0x403cb700,len:0x2edc
+entry 0x403c8918
+I (2929) boot: ESP-IDF v5.5.6 2nd stage bootloader
+I (2929) boot: compile time Jan  1 2022 05:00:00
+I (2934) boot: chip revision: v0.0
+I (2935) boot.esp32s3: Boot SPI Speed : 80MHz
+I (2936) boot.esp32s3: SPI Mode       : SLOW READ
+I (2936) boot.esp32s3: SPI Flash Size : 16MB
+I (2943) boot: Partition Table:
+I (2944) boot: ## Label            Usage          Type ST Offset   Length
+I (2944) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (2944) boot:  1 otadata          OTA data         01 00 0000f000 00002000
+I (2944) boot:  2 phy_init         RF data          01 01 00011000 00001000
+I (2944) boot:  3 ota_0            OTA app          00 10 00020000 00600000
+I (2945) boot:  4 ota_1            OTA app          00 11 00620000 00600000
+I (2945) boot:  5 storage          Unknown data     01 81 00c20000 003d0000
+I (2948) esp_image: segment 0: paddr=00020020 vaddr=3c100020 size=356ach (218796) map
+I (2972) esp_image: segment 1: paddr=000556d4 vaddr=3fca3c00 size=059fch ( 23036) load
+I (2975) esp_image: segment 2: paddr=0005b0d8 vaddr=40374000 size=04f40h ( 20288) load
+I (2979) esp_image: segment 3: paddr=00060020 vaddr=42000020 size=f56f8h (1005304) map
+I (3078) esp_image: segment 4: paddr=00155720 vaddr=40378f40 size=1ac9ch (109724) load
+I (3093) esp_image: segment 5: paddr=001703c4 vaddr=50000000 size=00020h (    32) load
+I (3095) boot: Loaded app from partition at offset 0x20000
+E (3108) octal_psram: PSRAM chip is not connected, or wrong PSRAM line mode
+E cpu_start: Failed to init external RAM!
+
+abort() was called at PC 0x42002f07 on core 0
+
+
+Backtrace: 0x403847a9:0x3fceb230 0x40384771:0x3fceb250 0x4038cead:0x3fceb270 0x42002f07:0x3fceb2f0 0x403757c9:0x3fceb310 0x403ccc19:0x3fceb340 0x403cd055:0x3fceb380 0x403c8981:0x3fceb4b0 0x40045c01:0x3fceb570 0x40043ab6:0x3fceb6f0 0x40034c45:0x3fceb710
+
+
+
+
+ELF file SHA256: 
+
+Rebooting...
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0xc (RTC_SW_CPU_RST),boot:0x4 (SPI_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2820,len:0x13ec
+load:0x403c8700,len:0xccc
+load:0x403cb700,len:0x2edc
+entry 0x403c8918
+I (3252) boot: ESP-IDF v5.5.6 2nd stage bootloader
+I (3252) boot: compile time Jan  1 2022 05:00:00
+I (3256) boot: chip revision: v0.0
+I (3257) boot.esp32s3: Boot SPI Speed : 80MHz
+I (3257) boot.esp32s3: SPI Mode       : SLOW READ
+I (3257) boot.esp32s3: SPI Flash Size : 16MB
+I (3265) boot: Partition Table:
+I (3265) boot: ## Label            Usage          Type ST Offset   Length
+I (3265) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (3266) boot:  1 otadata          OTA data         01 00 0000f000 00002000
+I (3266) boot:  2 phy_init         RF data          01 01 00011000 00001000
+I (3266) boot:  3 ota_0            OTA app          00 10 00020000 00600000
+I (3267) boot:  4 ota_1            OTA app          00 11 00620000 00600000
+I (3267) boot:  5 storage          Unknown data     01 81 00c20000 003d0000
+I (3269) esp_image: segment 0: paddr=00020020 vaddr=3c100020 size=356ach (218796) map
+I (3292) esp_image: segment 1: paddr=000556d4 vaddr=3fca3c00 size=059fch ( 23036) load
+I (3295) esp_image: segment 2: paddr=0005b0d8 vaddr=40374000 size=04f40h ( 20288) load
+I (3299) esp_image: segment 3: paddr=00060020 vaddr=42000020 size=f56f8h (1005304) map
+I (3397) esp_image: segment 4: paddr=00155720 vaddr=40378f40 size=1ac9ch (109724) load
+I (3414) esp_image: segment 5: paddr=001703c4 vaddr=50000000 size=00020h (    32) load
+I (3416) boot: Loaded app from partition at offset 0x20000
+E (3431) octal_psram: PSRAM chip is not connected, or wrong PSRAM line mode
+E cpu_start: Failed to init external RAM!
+
+abort() was called at PC 0x42002f07 on core 0
+
+
+Backtrace: 0x403847a9:0x3fceb230 0x40384771:0x3fceb250 0x4038cead:0x3fceb270 0x42002f07:0x3fceb2f0 0x403757c9:0x3fceb310 0x403ccc19:0x3fceb340 0x403cd055:0x3fceb380 0x403c8981:0x3fceb4b0 0x40045c01:0x3fceb570 0x40043ab6:0x3fceb6f0 0x40034c45:0x3fceb710
+
+
+
+
+ELF file SHA256: 
+
+Rebooting...
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0xc (RTC_SW_CPU_RST),boot:0x4 (SPI_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2820,len:0x13ec
+load:0x403c8700,len:0xccc
+load:0x403cb700,len:0x2edc
+entry 0x403c8918
+I (3576) boot: ESP-IDF v5.5.6 2nd stage bootloader
+I (3576) boot: compile time Jan  1 2022 05:00:00
+I (3582) boot: chip revision: v0.0
+I (3582) boot.esp32s3: Boot SPI Speed : 80MHz
+I (3582) boot.esp32s3: SPI Mode       : SLOW READ
+I (3582) boot.esp32s3: SPI Flash Size : 16MB
+I (3590) boot: Partition Table:
+I (3590) boot: ## Label            Usage          Type ST Offset   Length
+I (3590) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (3590) boot:  1 otadata          OTA data         01 00 0000f000 00002000
+I (3590) boot:  2 phy_init         RF data          01 01 00011000 00001000
+I (3591) boot:  3 ota_0            OTA app          00 10 00020000 00600000
+I (3592) boot:  4 ota_1            OTA app          00 11 00620000 00600000
+I (3592) boot:  5 storage          Unknown data     01 81 00c20000 003d0000
+I (3596) esp_image: segment 0: paddr=00020020 vaddr=3c100020 size=356ach (218796) map
+I (3617) esp_image: segment 1: paddr=000556d4 vaddr=3fca3c00 size=059fch ( 23036) load
+I (3621) esp_image: segment 2: paddr=0005b0d8 vaddr=40374000 size=04f40h ( 20288) load
+I (3625) esp_image: segment 3: paddr=00060020 vaddr=42000020 size=f56f8h (1005304) map
+I (3721) esp_image: segment 4: paddr=00155720 vaddr=40378f40 size=1ac9ch (109724) load
+I (3737) esp_image: segment 5: paddr=001703c4 vaddr=50000000 size=00020h (    32) load
+I (3738) boot: Loaded app from partition at offset 0x20000
+E (3751) octal_psram: PSRAM chip is not connected, or wrong PSRAM line mode
+E cpu_start: Failed to init external RAM!
+
+abort() was called at PC 0x42002f07 on core 0
+
+
+Backtrace: 0x403847a9:0x3fceb230 0x40384771:0x3fceb250 0x4038cead:0x3fceb270 0x42002f07:0x3fceb2f0 0x403757c9:0x3fceb310 0x403ccc19:0x3fceb340 0x403cd055:0x3fceb380 0x403c8981:0x3fceb4b0 0x40045c01:0x3fceb570 0x40043ab6:0x3fceb6f0 0x40034c45:0x3fceb710
+
+
+
+
+ELF file SHA256: 
+
+Rebooting...
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0xc (RTC_SW_CPU_RST),boot:0x4 (SPI_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2820,len:0x13ec
+load:0x403c8700,len:0xccc
+load:0x403cb700,len:0x2edc
+entry 0x403c8918
+I (3897) boot: ESP-IDF v5.5.6 2nd stage bootloader
+I (3897) boot: compile time Jan  1 2022 05:00:00
+I (3902) boot: chip revision: v0.0
+I (3902) boot.esp32s3: Boot SPI Speed : 80MHz
+I (3903) boot.esp32s3: SPI Mode       : SLOW READ
+I (3903) boot.esp32s3: SPI Flash Size : 16MB
+I (3910) boot: Partition Table:
+I (3911) boot: ## Label            Usage          Type ST Offset   Length
+I (3911) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (3911) boot:  1 otadata          OTA data         01 00 0000f000 00002000
+I (3911) boot:  2 phy_init         RF data          01 01 00011000 00001000
+I (3912) boot:  3 ota_0            OTA app          00 10 00020000 00600000
+I (3912) boot:  4 ota_1            OTA app          00 11 00620000 00600000
+I (3912) boot:  5 storage          Unknown data     01 81 00c20000 003d0000
+I (3915) esp_image: segment 0: paddr=00020020 vaddr=3c100020 size=356ach (218796) map
+I (3938) esp_image: segment 1: paddr=000556d4 vaddr=3fca3c00 size=059fch ( 23036) load
+I (3940) esp_image: segment 2: paddr=0005b0d8 vaddr=40374000 size=04f40h ( 20288) load
+I (3945) esp_image: segment 3: paddr=00060020 vaddr=42000020 size=f56f8h (1005304) map
+I (4045) esp_image: segment 4: paddr=00155720 vaddr=40378f40 size=1ac9ch (109724) load
+I (4061) esp_image: segment 5: paddr=001703c4 vaddr=50000000 size=00020h (    32) load
+I (4062) boot: Loaded app from partition at offset 0x20000
+E (4076) octal_psram: PSRAM chip is not connected, or wrong PSRAM line mode
+E cpu_start: Failed to init external RAM!
+
+abort() was called at PC 0x42002f07 on core 0
+
+
+Backtrace: 0x403847a9:0x3fceb230 0x40384771:0x3fceb250 0x4038cead:0x3fceb270 0x42002f07:0x3fceb2f0 0x403757c9:0x3fceb310 0x403ccc19:0x3fceb340 0x403cd055:0x3fceb380 0x403c8981:0x3fceb4b0 0x40045c01:0x3fceb570 0x40043ab6:0x3fceb6f0 0x40034c45:0x3fceb710
+
+
+
+
+ELF file SHA256: 
+
+Rebooting...
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0xc (RTC_SW_CPU_RST),boot:0x4 (SPI_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2820,len:0x13ec
+load:0x403c8700,len:0xccc
+load:0x403cb700,len:0x2edc
+entry 0x403c8918
+I (4224) boot: ESP-IDF v5.5.6 2nd stage bootloader
+I (4224) boot: compile time Jan  1 2022 05:00:00
+I (4229) boot: chip revision: v0.0
+I (4230) boot.esp32s3: Boot SPI Speed : 80MHz
+I (4230) boot.esp32s3: SPI Mode       : SLOW READ
+I (4230) boot.esp32s3: SPI Flash Size : 16MB
+I (4239) boot: Partition Table:
+I (4239) boot: ## Label            Usage          Type ST Offset   Length
+I (4240) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (4240) boot:  1 otadata          OTA data         01 00 0000f000 00002000
+I (4240) boot:  2 phy_init         RF data          01 01 00011000 00001000
+I (4241) boot:  3 ota_0            OTA app          00 10 00020000 00600000
+I (4241) boot:  4 ota_1            OTA app          00 11 00620000 00600000
+I (4241) boot:  5 storage          Unknown data     01 81 00c20000 003d0000
+I (4244) esp_image: segment 0: paddr=00020020 vaddr=3c100020 size=356ach (218796) map
+I (4267) esp_image: segment 1: paddr=000556d4 vaddr=3fca3c00 size=059fch ( 23036) load
+I (4271) esp_image: segment 2: paddr=0005b0d8 vaddr=40374000 size=04f40h ( 20288) load
+I (4275) esp_image: segment 3: paddr=00060020 vaddr=42000020 size=f56f8h (1005304) map
+I (4372) esp_image: segment 4: paddr=00155720 vaddr=40378f40 size=1ac9ch (109724) load
+I (4388) esp_image: segment 5: paddr=001703c4 vaddr=50000000 size=00020h (    32) load
+I (4389) boot: Loaded app from partition at offset 0x20000
+E (4403) octal_psram: PSRAM chip is not connected, or wrong PSRAM line mode
+E cpu_start: Failed to init external RAM!
+
+abort() was called at PC 0x42002f07 on core 0
+
+
+Backtrace: 0x403847a9:0x3fceb230 0x40384771:0x3fceb250 0x4038cead:0x3fceb270 0x42002f07:0x3fceb2f0 0x403757c9:0x3fceb310 0x403ccc19:0x3fceb340 0x403cd055:0x3fceb380 0x403c8981:0x3fceb4b0 0x40045c01:0x3fceb570 0x40043ab6:0x3fceb6f0 0x40034c45:0x3fceb710
+
+
+
+
+ELF file SHA256: 
+
+Rebooting...
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0xc (RTC_SW_CPU_RST),boot:0x4 (SPI_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2820,len:0x13ec
+load:0x403c8700,len:0xccc
+load:0x403cb700,len:0x2edc
+entry 0x403c8918
+I (4552) boot: ESP-IDF v5.5.6 2nd stage bootloader
+I (4552) boot: compile time Jan  1 2022 05:00:00
+I (4556) boot: chip revision: v0.0
+I (4558) boot.esp32s3: Boot SPI Speed : 80MHz
+I (4558) boot.esp32s3: SPI Mode       : SLOW READ
+I (4558) boot.esp32s3: SPI Flash Size : 16MB
+I (4565) boot: Partition Table:
+I (4565) boot: ## Label            Usage          Type ST Offset   Length
+I (4565) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (4565) boot:  1 otadata          OTA data         01 00 0000f000 00002000
+I (4565) boot:  2 phy_init         RF data          01 01 00011000 00001000
+I (4566) boot:  3 ota_0            OTA app          00 10 00020000 00600000
+I (4566) boot:  4 ota_1            OTA app          00 11 00620000 00600000
+I (4566) boot:  5 storage          Unknown data     01 81 00c20000 003d0000
+I (4568) esp_image: segment 0: paddr=00020020 vaddr=3c100020 size=356ach (218796) map
+I (4592) esp_image: segment 1: paddr=000556d4 vaddr=3fca3c00 size=059fch ( 23036) load
+I (4594) esp_image: segment 2: paddr=0005b0d8 vaddr=40374000 size=04f40h ( 20288) load
+I (4599) esp_image: segment 3: paddr=00060020 vaddr=42000020 size=f56f8h (1005304) map
+I (4696) esp_image: segment 4: paddr=00155720 vaddr=40378f40 size=1ac9ch (109724) load
+I (4712) esp_image: segment 5: paddr=001703c4 vaddr=50000000 size=00020h (    32) load
+I (4713) boot: Loaded app from partition at offset 0x20000
+E (4727) octal_psram: PSRAM chip is not connected, or wrong PSRAM line mode
+E cpu_start: Failed to init external RAM!
+
+abort() was called at PC 0x42002f07 on core 0
+
+
+Backtrace: 0x403847a9:0x3fceb230 0x40384771:0x3fceb250 0x4038cead:0x3fceb270 0x42002f07:0x3fceb2f0 0x403757c9:0x3fceb310 0x403ccc19:0x3fceb340 0x403cd055:0x3fceb380 0x403c8981:0x3fceb4b0 0x40045c01:0x3fceb570 0x40043ab6:0x3fceb6f0 0x40034c45:0x3fceb710
+
+
+
+
+ELF file SHA256: 
+
+Rebooting...
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0xc (RTC_SW_CPU_RST),boot:0x4 (SPI_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2820,len:0x13ec
+load:0x403c8700,len:0xccc
+load:0x403cb700,len:0x2edc
+entry 0x403c8918
+I (4873) boot: ESP-IDF v5.5.6 2nd stage bootloader
+I (4873) boot: compile time Jan  1 2022 05:00:00
+I (4878) boot: chip revision: v0.0
+I (4878) boot.esp32s3: Boot SPI Speed : 80MHz
+I (4878) boot.esp32s3: SPI Mode       : SLOW READ
+I (4879) boot.esp32s3: SPI Flash Size : 16MB
+I (4887) boot: Partition Table:
+I (4887) boot: ## Label            Usage          Type ST Offset   Length
+I (4887) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (4888) boot:  1 otadata          OTA data         01 00 0000f000 00002000
+I (4888) boot:  2 phy_init         RF data          01 01 00011000 00001000
+I (4888) boot:  3 ota_0            OTA app          00 10 00020000 00600000
+I (4888) boot:  4 ota_1            OTA app          00 11 00620000 00600000
+I (4889) boot:  5 storage          Unknown data     01 81 00c20000 003d0000
+I (4892) esp_image: segment 0: paddr=00020020 vaddr=3c100020 size=356ach (218796) map
+I (4916) esp_image: segment 1: paddr=000556d4 vaddr=3fca3c00 size=059fch ( 23036) load
+I (4918) esp_image: segment 2: paddr=0005b0d8 vaddr=40374000 size=04f40h ( 20288) load
+I (4923) esp_image: segment 3: paddr=00060020 vaddr=42000020 size=f56f8h (1005304) map
+I (5021) esp_image: segment 4: paddr=00155720 vaddr=40378f40 size=1ac9ch (109724) load
+I (5037) esp_image: segment 5: paddr=001703c4 vaddr=50000000 size=00020h (    32) load
+I (5038) boot: Loaded app from partition at offset 0x20000
+E (5052) octal_psram: PSRAM chip is not connected, or wrong PSRAM line mode
+E cpu_start: Failed to init external RAM!
+
+abort() was called at PC 0x42002f07 on core 0
+
+
+Backtrace: 0x403847a9:0x3fceb230 0x40384771:0x3fceb250 0x4038cead:0x3fceb270 0x42002f07:0x3fceb2f0 0x403757c9:0x3fceb310 0x403ccc19:0x3fceb340 0x403cd055:0x3fceb380 0x403c8981:0x3fceb4b0 0x40045c01:0x3fceb570 0x40043ab6:0x3fceb6f0 0x40034c45:0x3fceb710
+
+
+
+
+ELF file SHA256: 
+
+Rebooting...
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0xc (RTC_SW_CPU_RST),boot:0x4 (SPI_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2820,len:0x13ec
+load:0x403c8700,len:0xccc
+load:0x403cb700,len:0x2edc
+entry 0x403c8918
+I (5200) boot: ESP-IDF v5.5.6 2nd stage bootloader
+I (5200) boot: compile time Jan  1 2022 05:00:00
+I (5205) boot: chip revision: v0.0
+I (5206) boot.esp32s3: Boot SPI Speed : 80MHz
+I (5206) boot.esp32s3: SPI Mode       : SLOW READ
+I (5207) boot.esp32s3: SPI Flash Size : 16MB
+I (5214) boot: Partition Table:
+I (5214) boot: ## Label            Usage          Type ST Offset   Length
+I (5214) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (5215) boot:  1 otadata          OTA data         01 00 0000f000 00002000
+I (5215) boot:  2 phy_init         RF data          01 01 00011000 00001000
+I (5215) boot:  3 ota_0            OTA app          00 10 00020000 00600000
+I (5215) boot:  4 ota_1            OTA app          00 11 00620000 00600000
+I (5216) boot:  5 storage          Unknown data     01 81 00c20000 003d0000
+I (5218) esp_image: segment 0: paddr=00020020 vaddr=3c100020 size=356ach (218796) map
+I (5242) esp_image: segment 1: paddr=000556d4 vaddr=3fca3c00 size=059fch ( 23036) load
+I (5245) esp_image: segment 2: paddr=0005b0d8 vaddr=40374000 size=04f40h ( 20288) load
+I (5249) esp_image: segment 3: paddr=00060020 vaddr=42000020 size=f56f8h (1005304) map
+I (5351) esp_image: segment 4: paddr=00155720 vaddr=40378f40 size=1ac9ch (109724) load
+I (5368) esp_image: segment 5: paddr=001703c4 vaddr=50000000 size=00020h (    32) load
+I (5369) boot: Loaded app from partition at offset 0x20000
+E (5381) octal_psram: PSRAM chip is not connected, or wrong PSRAM line mode
+E cpu_start: Failed to init external RAM!
+
+abort() was called at PC 0x42002f07 on core 0
+
+
+Backtrace: 0x403847a9:0x3fceb230 0x40384771:0x3fceb250 0x4038cead:0x3fceb270 0x42002f07:0x3fceb2f0 0x403757c9:0x3fceb310 0x403ccc19:0x3fceb340 0x403cd055:0x3fceb380 0x403c8981:0x3fceb4b0 0x40045c01:0x3fceb570 0x40043ab6:0x3fceb6f0 0x40034c45:0x3fceb710
+
+
+
+
+ELF file SHA256: 
+
+Rebooting...
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0xc (RTC_SW_CPU_RST),boot:0x4 (SPI_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2820,len:0x13ec
+load:0x403c8700,len:0xccc
+load:0x403cb700,len:0x2edc
+entry 0x403c8918
+I (5523) boot: ESP-IDF v5.5.6 2nd stage bootloader
+I (5523) boot: compile time Jan  1 2022 05:00:00
+I (5527) boot: chip revision: v0.0
+I (5528) boot.esp32s3: Boot SPI Speed : 80MHz
+I (5529) boot.esp32s3: SPI Mode       : SLOW READ
+I (5529) boot.esp32s3: SPI Flash Size : 16MB
+I (5538) boot: Partition Table:
+I (5538) boot: ## Label            Usage          Type ST Offset   Length
+I (5538) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (5539) boot:  1 otadata          OTA data         01 00 0000f000 00002000
+I (5539) boot:  2 phy_init         RF data          01 01 00011000 00001000
+I (5539) boot:  3 ota_0            OTA app          00 10 00020000 00600000
+I (5539) boot:  4 ota_1            OTA app          00 11 00620000 00600000
+I (5539) boot:  5 storage          Unknown data     01 81 00c20000 003d0000
+I (5542) esp_image: segment 0: paddr=00020020 vaddr=3c100020 size=356ach (218796) map
+I (5566) esp_image: segment 1: paddr=000556d4 vaddr=3fca3c00 size=059fch ( 23036) load
+I (5569) esp_image: segment 2: paddr=0005b0d8 vaddr=40374000 size=04f40h ( 20288) load
+I (5573) esp_image: segment 3: paddr=00060020 vaddr=42000020 size=f56f8h (1005304) map
+I (5671) esp_image: segment 4: paddr=00155720 vaddr=40378f40 size=1ac9ch (109724) load
+I (5687) esp_image: segment 5: paddr=001703c4 vaddr=50000000 size=00020h (    32) load
+I (5689) boot: Loaded app from partition at offset 0x20000
+E (5702) octal_psram: PSRAM chip is not connected, or wrong PSRAM line mode
+E cpu_start: Failed to init external RAM!
+
+abort() was called at PC 0x42002f07 on core 0
+
+
+Backtrace: 0x403847a9:0x3fceb230 0x40384771:0x3fceb250 0x4038cead:0x3fceb270 0x42002f07:0x3fceb2f0 0x403757c9:0x3fceb310 0x403ccc19:0x3fceb340 0x403cd055:0x3fceb380 0x403c8981:0x3fceb4b0 0x40045c01:0x3fceb570 0x40043ab6:0x3fceb6f0 0x40034c45:0x3fceb710
+
+
+
+
+ELF file SHA256: 
+
+Rebooting...
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0xc (RTC_SW_CPU_RST),boot:0x4 (SPI_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2820,len:0x13ec
+load:0x403c8700,len:0xccc
+load:0x403cb700,len:0x2edc
+entry 0x403c8918
+I (5850) boot: ESP-IDF v5.5.6 2nd stage bootloader
+I (5851) boot: compile time Jan  1 2022 05:00:00
+I (5855) boot: chip revision: v0.0
+I (5856) boot.esp32s3: Boot SPI Speed : 80MHz
+I (5856) boot.esp32s3: SPI Mode       : SLOW READ
+I (5856) boot.esp32s3: SPI Flash Size : 16MB
+I (5864) boot: Partition Table:
+I (5864) boot: ## Label            Usage          Type ST Offset   Length
+I (5864) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (5864) boot:  1 otadata          OTA data         01 00 0000f000 00002000
+I (5864) boot:  2 phy_init         RF data          01 01 00011000 00001000
+I (5864) boot:  3 ota_0            OTA app          00 10 00020000 00600000
+I (5864) boot:  4 ota_1            OTA app          00 11 00620000 00600000
+I (5865) boot:  5 storage          Unknown data     01 81 00c20000 003d0000
+I (5868) esp_image: segment 0: paddr=00020020 vaddr=3c100020 size=356ach (218796) map
+I (5893) esp_image: segment 1: paddr=000556d4 vaddr=3fca3c00 size=059fch ( 23036) load
+I (5897) esp_image: segment 2: paddr=0005b0d8 vaddr=40374000 size=04f40h ( 20288) load
+I (5901) esp_image: segment 3: paddr=00060020 vaddr=42000020 size=f56f8h (1005304) map
+I (6002) esp_image: segment 4: paddr=00155720 vaddr=40378f40 size=1ac9ch (109724) load
+I (6018) esp_image: segment 5: paddr=001703c4 vaddr=50000000 size=00020h (    32) load
+I (6020) boot: Loaded app from partition at offset 0x20000
+E (6033) octal_psram: PSRAM chip is not connected, or wrong PSRAM line mode
+E cpu_start: Failed to init external RAM!
+
+abort() was called at PC 0x42002f07 on core 0
+
+
+Backtrace: 0x403847a9:0x3fceb230 0x40384771:0x3fceb250 0x4038cead:0x3fceb270 0x42002f07:0x3fceb2f0 0x403757c9:0x3fceb310 0x403ccc19:0x3fceb340 0x403cd055:0x3fceb380 0x403c8981:0x3fceb4b0 0x40045c01:0x3fceb570 0x40043ab6:0x3fceb6f0 0x40034c45:0x3fceb710
+
+
+
+
+ELF file SHA256: 
+
+Rebooting...
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0xc (RTC_SW_CPU_RST),boot:0x4 (SPI_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2820,len:0x13ec
+load:0x403c8700,len:0xccc
+load:0x403cb700,len:0x2edc
+entry 0x403c8918
+I (6182) boot: ESP-IDF v5.5.6 2nd stage bootloader
+I (6182) boot: compile time Jan  1 2022 05:00:00
+I (6187) boot: chip revision: v0.0
+I (6189) boot.esp32s3: Boot SPI Speed : 80MHz
+I (6189) boot.esp32s3: SPI Mode       : SLOW READ
+I (6189) boot.esp32s3: SPI Flash Size : 16MB
+I (6196) boot: Partition Table:
+I (6196) boot: ## Label            Usage          Type ST Offset   Length
+I (6197) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (6197) boot:  1 otadata          OTA data         01 00 0000f000 00002000
+I (6197) boot:  2 phy_init         RF data          01 01 00011000 00001000
+I (6197) boot:  3 ota_0            OTA app          00 10 00020000 00600000
+I (6197) boot:  4 ota_1            OTA app          00 11 00620000 00600000
+I (6198) boot:  5 storage          Unknown data     01 81 00c20000 003d0000
+I (6202) esp_image: segment 0: paddr=00020020 vaddr=3c100020 size=356ach (218796) map
+I (6224) esp_image: segment 1: paddr=000556d4 vaddr=3fca3c00 size=059fch ( 23036) load
+I (6227) esp_image: segment 2: paddr=0005b0d8 vaddr=40374000 size=04f40h ( 20288) load
+I (6232) esp_image: segment 3: paddr=00060020 vaddr=42000020 size=f56f8h (1005304) map
+I (6332) esp_image: segment 4: paddr=00155720 vaddr=40378f40 size=1ac9ch (109724) load
+I (6348) esp_image: segment 5: paddr=001703c4 vaddr=50000000 size=00020h (    32) load
+I (6350) boot: Loaded app from partition at offset 0x20000
+E (6362) octal_psram: PSRAM chip is not connected, or wrong PSRAM line mode
+E cpu_start: Failed to init external RAM!
+
+abort() was called at PC 0x42002f07 on core 0
+
+
+Backtrace: 0x403847a9:0x3fceb230 0x40384771:0x3fceb250 0x4038cead:0x3fceb270 0x42002f07:0x3fceb2f0 0x403757c9:0x3fceb310 0x403ccc19:0x3fceb340 0x403cd055:0x3fceb380 0x403c8981:0x3fceb4b0 0x40045c01:0x3fceb570 0x40043ab6:0x3fceb6f0 0x40034c45:0x3fceb710
+
+
+
+
+ELF file SHA256: 
+
+Rebooting...
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0xc (RTC_SW_CPU_RST),boot:0x4 (SPI_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2820,len:0x13ec
+load:0x403c8700,len:0xccc
+load:0x403cb700,len:0x2edc
+entry 0x403c8918
+I (6509) boot: ESP-IDF v5.5.6 2nd stage bootloader
+I (6510) boot: compile time Jan  1 2022 05:00:00
+I (6513) boot: chip revision: v0.0
+I (6515) boot.esp32s3: Boot SPI Speed : 80MHz
+I (6515) boot.esp32s3: SPI Mode       : SLOW READ
+I (6515) boot.esp32s3: SPI Flash Size : 16MB
+I (6524) boot: Partition Table:
+I (6524) boot: ## Label            Usage          Type ST Offset   Length
+I (6524) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (6525) boot:  1 otadata          OTA data         01 00 0000f000 00002000
+I (6525) boot:  2 phy_init         RF data          01 01 00011000 00001000
+I (6526) boot:  3 ota_0            OTA app          00 10 00020000 00600000
+I (6526) boot:  4 ota_1            OTA app          00 11 00620000 00600000
+I (6526) boot:  5 storage          Unknown data     01 81 00c20000 003d0000
+I (6528) esp_image: segment 0: paddr=00020020 vaddr=3c100020 size=356ach (218796) map
+I (6551) esp_image: segment 1: paddr=000556d4 vaddr=3fca3c00 size=059fch ( 23036) load
+I (6553) esp_image: segment 2: paddr=0005b0d8 vaddr=40374000 size=04f40h ( 20288) load
+I (6557) esp_image: segment 3: paddr=00060020 vaddr=42000020 size=f56f8h (1005304) map
+I (6655) esp_image: segment 4: paddr=00155720 vaddr=40378f40 size=1ac9ch (109724) load
+I (6670) esp_image: segment 5: paddr=001703c4 vaddr=50000000 size=00020h (    32) load
+I (6672) boot: Loaded app from partition at offset 0x20000
+E (6685) octal_psram: PSRAM chip is not connected, or wrong PSRAM line mode
+E cpu_start: Failed to init external RAM!
+
+abort() was called at PC 0x42002f07 on core 0
+
+
+Backtrace: 0x403847a9:0x3fceb230 0x40384771:0x3fceb250 0x4038cead:0x3fceb270 0x42002f07:0x3fceb2f0 0x403757c9:0x3fceb310 0x403ccc19:0x3fceb340 0x403cd055:0x3fceb380 0x403c8981:0x3fceb4b0 0x40045c01:0x3fceb570 0x40043ab6:0x3fceb6f0 0x40034c45:0x3fceb710
+
+
+
+
+ELF file SHA256: 
+
+Rebooting...
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0xc (RTC_SW_CPU_RST),boot:0x4 (SPI_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2820,len:0x13ec
+load:0x403c8700,len:0xccc
+load:0x403cb700,len:0x2edc
+entry 0x403c8918
+I (6853) boot: ESP-IDF v5.5.6 2nd stage bootloader
+I (6853) boot: compile time Jan  1 2022 05:00:00
+I (6859) boot: chip revision: v0.0
+I (6860) boot.esp32s3: Boot SPI Speed : 80MHz
+I (6860) boot.esp32s3: SPI Mode       : SLOW READ
+I (6860) boot.esp32s3: SPI Flash Size : 16MB
+I (6868) boot: Partition Table:
+I (6868) boot: ## Label            Usage          Type ST Offset   Length
+I (6868) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (6869) boot:  1 otadata          OTA data         01 00 0000f000 00002000
+I (6869) boot:  2 phy_init         RF data          01 01 00011000 00001000
+I (6869) boot:  3 ota_0            OTA app          00 10 00020000 00600000
+I (6870) boot:  4 ota_1            OTA app          00 11 00620000 00600000
+I (6870) boot:  5 storage          Unknown data     01 81 00c20000 003d0000
+I (6873) esp_image: segment 0: paddr=00020020 vaddr=3c100020 size=356ach (218796) map
+I (6897) esp_image: segment 1: paddr=000556d4 vaddr=3fca3c00 size=059fch ( 23036) load
+I (6899) esp_image: segment 2: paddr=0005b0d8 vaddr=40374000 size=04f40h ( 20288) load
+I (6903) esp_image: segment 3: paddr=00060020 vaddr=42000020 size=f56f8h (1005304) map
+I (6998) esp_image: segment 4: paddr=00155720 vaddr=40378f40 size=1ac9ch (109724) load
+I (7014) esp_image: segment 5: paddr=001703c4 vaddr=50000000 size=00020h (    32) load
+I (7016) boot: Loaded app from partition at offset 0x20000
+E (7030) octal_psram: PSRAM chip is not connected, or wrong PSRAM line mode
+E cpu_start: Failed to init external RAM!
+
+abort() was called at PC 0x42002f07 on core 0
+
+
+Backtrace: 0x403847a9:0x3fceb230 0x40384771:0x3fceb250 0x4038cead:0x3fceb270 0x42002f07:0x3fceb2f0 0x403757c9:0x3fceb310 0x403ccc19:0x3fceb340 0x403cd055:0x3fceb380 0x403c8981:0x3fceb4b0 0x40045c01:0x3fceb570 0x40043ab6:0x3fceb6f0 0x40034c45:0x3fceb710
+
+
+
+
+ELF file SHA256: 
+
+Rebooting...
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0xc (RTC_SW_CPU_RST),boot:0x4 (SPI_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2820,len:0x13ec
+load:0x403c8700,len:0xccc
+load:0x403cb700,len:0x2edc
+entry 0x403c8918
+I (7179) boot: ESP-IDF v5.5.6 2nd stage bootloader
+I (7179) boot: compile time Jan  1 2022 05:00:00
+I (7183) boot: chip revision: v0.0
+I (7184) boot.esp32s3: Boot SPI Speed : 80MHz
+I (7185) boot.esp32s3: SPI Mode       : SLOW READ
+I (7185) boot.esp32s3: SPI Flash Size : 16MB
+I (7193) boot: Partition Table:
+I (7193) boot: ## Label            Usage          Type ST Offset   Length
+I (7193) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (7194) boot:  1 otadata          OTA data         01 00 0000f000 00002000
+I (7194) boot:  2 phy_init         RF data          01 01 00011000 00001000
+I (7195) boot:  3 ota_0            OTA app          00 10 00020000 00600000
+I (7195) boot:  4 ota_1            OTA app          00 11 00620000 00600000
+I (7195) boot:  5 storage          Unknown data     01 81 00c20000 003d0000
+I (7197) esp_image: segment 0: paddr=00020020 vaddr=3c100020 size=356ach (218796) map
+I (7220) esp_image: segment 1: paddr=000556d4 vaddr=3fca3c00 size=059fch ( 23036) load
+I (7223) esp_image: segment 2: paddr=0005b0d8 vaddr=40374000 size=04f40h ( 20288) load
+I (7227) esp_image: segment 3: paddr=00060020 vaddr=42000020 size=f56f8h (1005304) map
+I (7325) esp_image: segment 4: paddr=00155720 vaddr=40378f40 size=1ac9ch (109724) load
+I (7342) esp_image: segment 5: paddr=001703c4 vaddr=50000000 size=00020h (    32) load
+I (7343) boot: Loaded app from partition at offset 0x20000
+E (7355) octal_psram: PSRAM chip is not connected, or wrong PSRAM line mode
+E cpu_start: Failed to init external RAM!
+
+abort() was called at PC 0x42002f07 on core 0
+
+
+Backtrace: 0x403847a9:0x3fceb230 0x40384771:0x3fceb250 0x4038cead:0x3fceb270 0x42002f07:0x3fceb2f0 0x403757c9:0x3fceb310 0x403ccc19:0x3fceb340 0x403cd055:0x3fceb380 0x403c8981:0x3fceb4b0 0x40045c01:0x3fceb570 0x40043ab6:0x3fceb6f0 0x40034c45:0x3fceb710
+
+
+
+
+ELF file SHA256: 
+
+Rebooting...
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0xc (RTC_SW_CPU_RST),boot:0x4 (SPI_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2820,len:0x13ec
+load:0x403c8700,len:0xccc
+load:0x403cb700,len:0x2edc
+entry 0x403c8918
+I (7501) boot: ESP-IDF v5.5.6 2nd stage bootloader
+I (7501) boot: compile time Jan  1 2022 05:00:00
+I (7505) boot: chip revision: v0.0
+I (7506) boot.esp32s3: Boot SPI Speed : 80MHz
+I (7506) boot.esp32s3: SPI Mode       : SLOW READ
+I (7506) boot.esp32s3: SPI Flash Size : 16MB
+I (7513) boot: Partition Table:
+I (7514) boot: ## Label            Usage          Type ST Offset   Length
+I (7514) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (7514) boot:  1 otadata          OTA data         01 00 0000f000 00002000
+I (7514) boot:  2 phy_init         RF data          01 01 00011000 00001000
+I (7514) boot:  3 ota_0            OTA app          00 10 00020000 00600000
+I (7515) boot:  4 ota_1            OTA app          00 11 00620000 00600000
+I (7515) boot:  5 storage          Unknown data     01 81 00c20000 003d0000
+I (7517) esp_image: segment 0: paddr=00020020 vaddr=3c100020 size=356ach (218796) map
+I (7541) esp_image: segment 1: paddr=000556d4 vaddr=3fca3c00 size=059fch ( 23036) load
+I (7544) esp_image: segment 2: paddr=0005b0d8 vaddr=40374000 size=04f40h ( 20288) load
+I (7548) esp_image: segment 3: paddr=00060020 vaddr=42000020 size=f56f8h (1005304) map
+I (7649) esp_image: segment 4: paddr=00155720 vaddr=40378f40 size=1ac9ch (109724) load
+I (7666) esp_image: segment 5: paddr=001703c4 vaddr=50000000 size=00020h (    32) load
+I (7667) boot: Loaded app from partition at offset 0x20000
+E (7681) octal_psram: PSRAM chip is not connected, or wrong PSRAM line mode
+E cpu_start: Failed to init external RAM!
+
+abort() was called at PC 0x42002f07 on core 0
+
+
+Backtrace: 0x403847a9:0x3fceb230 0x40384771:0x3fceb250 0x4038cead:0x3fceb270 0x42002f07:0x3fceb2f0 0x403757c9:0x3fceb310 0x403ccc19:0x3fceb340 0x403cd055:0x3fceb380 0x403c8981:0x3fceb4b0 0x40045c01:0x3fceb570 0x40043ab6:0x3fceb6f0 0x40034c45:0x3fceb710
+
+
+
+
+ELF file SHA256: 
+
+Rebooting...
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0xc (RTC_SW_CPU_RST),boot:0x4 (SPI_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2820,len:0x13ec
+load:0x403c8700,len:0xccc
+load:0x403cb700,len:0x2edc
+entry 0x403c8918
+I (7824) boot: ESP-IDF v5.5.6 2nd stage bootloader
+I (7824) boot: compile time Jan  1 2022 05:00:00
+I (7830) boot: chip revision: v0.0
+I (7830) boot.esp32s3: Boot SPI Speed : 80MHz
+I (7831) boot.esp32s3: SPI Mode       : SLOW READ
+I (7831) boot.esp32s3: SPI Flash Size : 16MB
+I (7841) boot: Partition Table:
+I (7841) boot: ## Label            Usage          Type ST Offset   Length
+I (7841) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (7842) boot:  1 otadata          OTA data         01 00 0000f000 00002000
+I (7842) boot:  2 phy_init         RF data          01 01 00011000 00001000
+I (7842) boot:  3 ota_0            OTA app          00 10 00020000 00600000
+I (7842) boot:  4 ota_1            OTA app          00 11 00620000 00600000
+I (7842) boot:  5 storage          Unknown data     01 81 00c20000 003d0000
+I (7845) esp_image: segment 0: paddr=00020020 vaddr=3c100020 size=356ach (218796) map
+I (7868) esp_image: segment 1: paddr=000556d4 vaddr=3fca3c00 size=059fch ( 23036) load
+I (7871) esp_image: segment 2: paddr=0005b0d8 vaddr=40374000 size=04f40h ( 20288) load
+I (7876) esp_image: segment 3: paddr=00060020 vaddr=42000020 size=f56f8h (1005304) map
+I (7975) esp_image: segment 4: paddr=00155720 vaddr=40378f40 size=1ac9ch (109724) load
+I (7991) esp_image: segment 5: paddr=001703c4 vaddr=50000000 size=00020h (    32) load
+I (7993) boot: Loaded app from partition at offset 0x20000
+E (8007) octal_psram: PSRAM chip is not connected, or wrong PSRAM line mode
+E cpu_start: Failed to init external RAM!
+
+abort() was called at PC 0x42002f07 on core 0
+
+
+Backtrace: 0x403847a9:0x3fceb230 0x40384771:0x3fceb250 0x4038cead:0x3fceb270 0x42002f07:0x3fceb2f0 0x403757c9:0x3fceb310 0x403ccc19:0x3fceb340 0x403cd055:0x3fceb380 0x403c8981:0x3fceb4b0 0x40045c01:0x3fceb570 0x40043ab6:0x3fceb6f0 0x40034c45:0x3fceb710
+
+
+
+
+ELF file SHA256: 
+
+Rebooting...
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0xc (RTC_SW_CPU_RST),boot:0x4 (SPI_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2820,len:0x13ec
+load:0x403c8700,len:0xccc
+load:0x403cb700,len:0x2edc
+entry 0x403c8918
+I (8151) boot: ESP-IDF v5.5.6 2nd stage bootloader
+I (8153) boot: compile time Jan  1 2022 05:00:00
+I (8156) boot: chip revision: v0.0
+I (8157) boot.esp32s3: Boot SPI Speed : 80MHz
+I (8157) boot.esp32s3: SPI Mode       : SLOW READ
+I (8157) boot.esp32s3: SPI Flash Size : 16MB
+I (8164) boot: Partition Table:
+I (8164) boot: ## Label            Usage          Type ST Offset   Length
+I (8164) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (8165) boot:  1 otadata          OTA data         01 00 0000f000 00002000
+I (8165) boot:  2 phy_init         RF data          01 01 00011000 00001000
+I (8166) boot:  3 ota_0            OTA app          00 10 00020000 00600000
+I (8166) boot:  4 ota_1            OTA app          00 11 00620000 00600000
+I (8166) boot:  5 storage          Unknown data     01 81 00c20000 003d0000
+I (8169) esp_image: segment 0: paddr=00020020 vaddr=3c100020 size=356ach (218796) map
+I (8191) esp_image: segment 1: paddr=000556d4 vaddr=3fca3c00 size=059fch ( 23036) load
+I (8195) esp_image: segment 2: paddr=0005b0d8 vaddr=40374000 size=04f40h ( 20288) load
+I (8199) esp_image: segment 3: paddr=00060020 vaddr=42000020 size=f56f8h (1005304) map
+I (8297) esp_image: segment 4: paddr=00155720 vaddr=40378f40 size=1ac9ch (109724) load
+I (8313) esp_image: segment 5: paddr=001703c4 vaddr=50000000 size=00020h (    32) load
+I (8314) boot: Loaded app from partition at offset 0x20000
+E (8328) octal_psram: PSRAM chip is not connected, or wrong PSRAM line mode
+E cpu_start: Failed to init external RAM!
+
+abort() was called at PC 0x42002f07 on core 0
+
+
+Backtrace: 0x403847a9:0x3fceb230 0x40384771:0x3fceb250 0x4038cead:0x3fceb270 0x42002f07:0x3fceb2f0 0x403757c9:0x3fceb310 0x403ccc19:0x3fceb340 0x403cd055:0x3fceb380 0x403c8981:0x3fceb4b0 0x40045c01:0x3fceb570 0x40043ab6:0x3fceb6f0 0x40034c45:0x3fceb710
+
+
+
+
+ELF file SHA256: 
+
+Rebooting...
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0xc (RTC_SW_CPU_RST),boot:0x4 (SPI_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2820,len:0x13ec
+load:0x403c8700,len:0xccc
+load:0x403cb700,len:0x2edc
+entry 0x403c8918
+I (8475) boot: ESP-IDF v5.5.6 2nd stage bootloader
+I (8476) boot: compile time Jan  1 2022 05:00:00
+I (8479) boot: chip revision: v0.0
+I (8481) boot.esp32s3: Boot SPI Speed : 80MHz
+I (8481) boot.esp32s3: SPI Mode       : SLOW READ
+I (8481) boot.esp32s3: SPI Flash Size : 16MB
+I (8490) boot: Partition Table:
+I (8490) boot: ## Label            Usage          Type ST Offset   Length
+I (8490) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (8491) boot:  1 otadata          OTA data         01 00 0000f000 00002000
+I (8491) boot:  2 phy_init         RF data          01 01 00011000 00001000
+I (8491) boot:  3 ota_0            OTA app          00 10 00020000 00600000
+I (8491) boot:  4 ota_1            OTA app          00 11 00620000 00600000
+I (8492) boot:  5 storage          Unknown data     01 81 00c20000 003d0000
+I (8496) esp_image: segment 0: paddr=00020020 vaddr=3c100020 size=356ach (218796) map
+I (8517) esp_image: segment 1: paddr=000556d4 vaddr=3fca3c00 size=059fch ( 23036) load
+I (8520) esp_image: segment 2: paddr=0005b0d8 vaddr=40374000 size=04f40h ( 20288) load
+I (8524) esp_image: segment 3: paddr=00060020 vaddr=42000020 size=f56f8h (1005304) map
+I (8624) esp_image: segment 4: paddr=00155720 vaddr=40378f40 size=1ac9ch (109724) load
+I (8639) esp_image: segment 5: paddr=001703c4 vaddr=50000000 size=00020h (    32) load
+I (8641) boot: Loaded app from partition at offset 0x20000
+E (8655) octal_psram: PSRAM chip is not connected, or wrong PSRAM line mode
+E cpu_start: Failed to init external RAM!
+
+abort() was called at PC 0x42002f07 on core 0
+
+
+Backtrace: 0x403847a9:0x3fceb230 0x40384771:0x3fceb250 0x4038cead:0x3fceb270 0x42002f07:0x3fceb2f0 0x403757c9:0x3fceb310 0x403ccc19:0x3fceb340 0x403cd055:0x3fceb380 0x403c8981:0x3fceb4b0 0x40045c01:0x3fceb570 0x40043ab6:0x3fceb6f0 0x40034c45:0x3fceb710
+
+
+
+
+ELF file SHA256: 
+
+Rebooting...
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0xc (RTC_SW_CPU_RST),boot:0x4 (SPI_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2820,len:0x13ec
+load:0x403c8700,len:0xccc
+load:0x403cb700,len:0x2edc
+entry 0x403c8918
+I (8801) boot: ESP-IDF v5.5.6 2nd stage bootloader
+I (8801) boot: compile time Jan  1 2022 05:00:00
+I (8806) boot: chip revision: v0.0
+I (8807) boot.esp32s3: Boot SPI Speed : 80MHz
+I (8808) boot.esp32s3: SPI Mode       : SLOW READ
+I (8808) boot.esp32s3: SPI Flash Size : 16MB
+I (8817) boot: Partition Table:
+I (8817) boot: ## Label            Usage          Type ST Offset   Length
+I (8817) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (8818) boot:  1 otadata          OTA data         01 00 0000f000 00002000
+I (8818) boot:  2 phy_init         RF data          01 01 00011000 00001000
+I (8818) boot:  3 ota_0            OTA app          00 10 00020000 00600000
+I (8818) boot:  4 ota_1            OTA app          00 11 00620000 00600000
+I (8818) boot:  5 storage          Unknown data     01 81 00c20000 003d0000
+I (8820) esp_image: segment 0: paddr=00020020 vaddr=3c100020 size=356ach (218796) map
+I (8843) esp_image: segment 1: paddr=000556d4 vaddr=3fca3c00 size=059fch ( 23036) load
+I (8845) esp_image: segment 2: paddr=0005b0d8 vaddr=40374000 size=04f40h ( 20288) load
+I (8850) esp_image: segment 3: paddr=00060020 vaddr=42000020 size=f56f8h (1005304) map
+I (8948) esp_image: segment 4: paddr=00155720 vaddr=40378f40 size=1ac9ch (109724) load
+I (8965) esp_image: segment 5: paddr=001703c4 vaddr=50000000 size=00020h (    32) load
+I (8966) boot: Loaded app from partition at offset 0x20000
+E (8979) octal_psram: PSRAM chip is not connected, or wrong PSRAM line mode
+E cpu_start: Failed to init external RAM!
+
+abort() was called at PC 0x42002f07 on core 0
+
+
+Backtrace: 0x403847a9:0x3fceb230 0x40384771:0x3fceb250 0x4038cead:0x3fceb270 0x42002f07:0x3fceb2f0 0x403757c9:0x3fceb310 0x403ccc19:0x3fceb340 0x403cd055:0x3fceb380 0x403c8981:0x3fceb4b0 0x40045c01:0x3fceb570 0x40043ab6:0x3fceb6f0 0x40034c45:0x3fceb710
+
+
+
+
+ELF file SHA256: 
+
+Rebooting...
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0xc (RTC_SW_CPU_RST),boot:0x4 (SPI_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2820,len:0x13ec
+load:0x403c8700,len:0xccc
+load:0x403cb700,len:0x2edc
+entry 0x403c8918
+I (9122) boot: ESP-IDF v5.5.6 2nd stage bootloader
+I (9123) boot: compile time Jan  1 2022 05:00:00
+I (9129) boot: chip revision: v0.0
+I (9130) boot.esp32s3: Boot SPI Speed : 80MHz
+I (9130) boot.esp32s3: SPI Mode       : SLOW READ
+I (9130) boot.esp32s3: SPI Flash Size : 16MB
+I (9140) boot: Partition Table:
+I (9141) boot: ## Label            Usage          Type ST Offset   Length
+I (9141) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (9141) boot:  1 otadata          OTA data         01 00 0000f000 00002000
+I (9141) boot:  2 phy_init         RF data          01 01 00011000 00001000
+I (9142) boot:  3 ota_0            OTA app          00 10 00020000 00600000
+I (9142) boot:  4 ota_1            OTA app          00 11 00620000 00600000
+I (9142) boot:  5 storage          Unknown data     01 81 00c20000 003d0000
+I (9145) esp_image: segment 0: paddr=00020020 vaddr=3c100020 size=356ach (218796) map
+I (9168) esp_image: segment 1: paddr=000556d4 vaddr=3fca3c00 size=059fch ( 23036) load
+I (9172) esp_image: segment 2: paddr=0005b0d8 vaddr=40374000 size=04f40h ( 20288) load
+I (9175) esp_image: segment 3: paddr=00060020 vaddr=42000020 size=f56f8h (1005304) map
+I (9276) esp_image: segment 4: paddr=00155720 vaddr=40378f40 size=1ac9ch (109724) load
+I (9293) esp_image: segment 5: paddr=001703c4 vaddr=50000000 size=00020h (    32) load
+I (9294) boot: Loaded app from partition at offset 0x20000
+E (9308) octal_psram: PSRAM chip is not connected, or wrong PSRAM line mode
+E cpu_start: Failed to init external RAM!
+
+abort() was called at PC 0x42002f07 on core 0
+
+
+Backtrace: 0x403847a9:0x3fceb230 0x40384771:0x3fceb250 0x4038cead:0x3fceb270 0x42002f07:0x3fceb2f0 0x403757c9:0x3fceb310 0x403ccc19:0x3fceb340 0x403cd055:0x3fceb380 0x403c8981:0x3fceb4b0 0x40045c01:0x3fceb570 0x40043ab6:0x3fceb6f0 0x40034c45:0x3fceb710
+
+
+
+
+ELF file SHA256: 
+
+Rebooting...
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0xc (RTC_SW_CPU_RST),boot:0x4 (SPI_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2820,len:0x13ec
+load:0x403c8700,len:0xccc
+load:0x403cb700,len:0x2edc
+entry 0x403c8918
+I (9456) boot: ESP-IDF v5.5.6 2nd stage bootloader
+I (9457) boot: compile time Jan  1 2022 05:00:00
+I (9461) boot: chip revision: v0.0
+I (9463) boot.esp32s3: Boot SPI Speed : 80MHz
+I (9463) boot.esp32s3: SPI Mode       : SLOW READ
+I (9463) boot.esp32s3: SPI Flash Size : 16MB
+I (9470) boot: Partition Table:
+I (9470) boot: ## Label            Usage          Type ST Offset   Length
+I (9470) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (9470) boot:  1 otadata          OTA data         01 00 0000f000 00002000
+I (9471) boot:  2 phy_init         RF data          01 01 00011000 00001000
+I (9471) boot:  3 ota_0            OTA app          00 10 00020000 00600000
+I (9471) boot:  4 ota_1            OTA app          00 11 00620000 00600000
+I (9471) boot:  5 storage          Unknown data     01 81 00c20000 003d0000
+I (9474) esp_image: segment 0: paddr=00020020 vaddr=3c100020 size=356ach (218796) map
+I (9497) esp_image: segment 1: paddr=000556d4 vaddr=3fca3c00 size=059fch ( 23036) load
+I (9501) esp_image: segment 2: paddr=0005b0d8 vaddr=40374000 size=04f40h ( 20288) load
+I (9505) esp_image: segment 3: paddr=00060020 vaddr=42000020 size=f56f8h (1005304) map
+I (9603) esp_image: segment 4: paddr=00155720 vaddr=40378f40 size=1ac9ch (109724) load
+I (9620) esp_image: segment 5: paddr=001703c4 vaddr=50000000 size=00020h (    32) load
+I (9621) boot: Loaded app from partition at offset 0x20000
+E (9634) octal_psram: PSRAM chip is not connected, or wrong PSRAM line mode
+E cpu_start: Failed to init external RAM!
+
+abort() was called at PC 0x42002f07 on core 0
+
+
+Backtrace: 0x403847a9:0x3fceb230 0x40384771:0x3fceb250 0x4038cead:0x3fceb270 0x42002f07:0x3fceb2f0 0x403757c9:0x3fceb310 0x403ccc19:0x3fceb340 0x403cd055:0x3fceb380 0x403c8981:0x3fceb4b0 0x40045c01:0x3fceb570 0x40043ab6:0x3fceb6f0 0x40034c45:0x3fceb710
+
+
+
+
+ELF file SHA256: 
+
+Rebooting...
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0xc (RTC_SW_CPU_RST),boot:0x4 (SPI_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2820,len:0x13ec
+load:0x403c8700,len:0xccc
+load:0x403cb700,len:0x2edc
+entry 0x403c8918
+I (9780) boot: ESP-IDF v5.5.6 2nd stage bootloader
+I (9780) boot: compile time Jan  1 2022 05:00:00
+I (9785) boot: chip revision: v0.0
+I (9786) boot.esp32s3: Boot SPI Speed : 80MHz
+I (9786) boot.esp32s3: SPI Mode       : SLOW READ
+I (9786) boot.esp32s3: SPI Flash Size : 16MB
+I (9794) boot: Partition Table:
+I (9795) boot: ## Label            Usage          Type ST Offset   Length
+I (9795) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (9795) boot:  1 otadata          OTA data         01 00 0000f000 00002000
+I (9795) boot:  2 phy_init         RF data          01 01 00011000 00001000
+I (9796) boot:  3 ota_0            OTA app          00 10 00020000 00600000
+I (9796) boot:  4 ota_1            OTA app          00 11 00620000 00600000
+I (9796) boot:  5 storage          Unknown data     01 81 00c20000 003d0000
+I (9799) esp_image: segment 0: paddr=00020020 vaddr=3c100020 size=356ach (218796) map
+I (9821) esp_image: segment 1: paddr=000556d4 vaddr=3fca3c00 size=059fch ( 23036) load
+I (9824) esp_image: segment 2: paddr=0005b0d8 vaddr=40374000 size=04f40h ( 20288) load
+I (9828) esp_image: segment 3: paddr=00060020 vaddr=42000020 size=f56f8h (1005304) map
+I (9933) esp_image: segment 4: paddr=00155720 vaddr=40378f40 size=1ac9ch (109724) load
+I (9950) esp_image: segment 5: paddr=001703c4 vaddr=50000000 size=00020h (    32) load
+I (9951) boot: Loaded app from partition at offset 0x20000
+E (9964) octal_psram: PSRAM chip is not connected, or wrong PSRAM line mode
+E cpu_start: Failed to init external RAM!
+
+abort() was called at PC 0x42002f07 on core 0
+
+
+Backtrace: 0x403847a9:0x3fceb230 0x40384771:0x3fceb250 0x4038cead:0x3fceb270 0x42002f07:0x3fceb2f0 0x403757c9:0x3fceb310 0x403ccc19:0x3fceb340 0x403cd055:0x3fceb380 0x403c8981:0x3fceb4b0 0x40045c01:0x3fceb570 0x40043ab6:0x3fceb6f0 0x40034c45:0x3fceb710
+
+
+
+
+ELF file SHA256: 
+
+Rebooting...
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0xc (RTC_SW_CPU_RST),boot:0x4 (SPI_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2820,len:0x13ec
+load:0x403c8700,len:0xccc
+load:0x403cb700,len:0x2edc
+entry 0x403c8918
+I (10109) boot: ESP-IDF v5.5.6 2nd stage bootloader
+I (10109) boot: compile time Jan  1 2022 05:00:00
+I (10113) boot: chip revision: v0.0
+I (10114) boot.esp32s3: Boot SPI Speed : 80MHz
+I (10114) boot.esp32s3: SPI Mode       : SLOW READ
+I (10114) boot.esp32s3: SPI Flash Size : 16MB
+I (10123) boot: Partition Table:
+I (10123) boot: ## Label            Usage          Type ST Offset   Length
+I (10123) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (10123) boot:  1 otadata          OTA data         01 00 0000f000 00002000
+I (10124) boot:  2 phy_init         RF data          01 01 00011000 00001000
+I (10124) boot:  3 ota_0            OTA app          00 10 00020000 00600000
+I (10124) boot:  4 ota_1            OTA app          00 11 00620000 00600000
+I (10125) boot:  5 storage          Unknown data     01 81 00c20000 003d0000
+I (10127) esp_image: segment 0: paddr=00020020 vaddr=3c100020 size=356ach (218796) map
+I (10152) esp_image: segment 1: paddr=000556d4 vaddr=3fca3c00 size=059fch ( 23036) load
+I (10155) esp_image: segment 2: paddr=0005b0d8 vaddr=40374000 size=04f40h ( 20288) load
+I (10159) esp_image: segment 3: paddr=00060020 vaddr=42000020 size=f56f8h (1005304) map
+I (10261) esp_image: segment 4: paddr=00155720 vaddr=40378f40 size=1ac9ch (109724) load
+I (10277) esp_image: segment 5: paddr=001703c4 vaddr=50000000 size=00020h (    32) load
+I (10279) boot: Loaded app from partition at offset 0x20000
+E (10293) octal_psram: PSRAM chip is not connected, or wrong PSRAM line mode
+E cpu_start: Failed to init external RAM!
+
+abort() was called at PC 0x42002f07 on core 0
+
+
+Backtrace: 0x403847a9:0x3fceb230 0x40384771:0x3fceb250 0x4038cead:0x3fceb270 0x42002f07:0x3fceb2f0 0x403757c9:0x3fceb310 0x403ccc19:0x3fceb340 0x403cd055:0x3fceb380 0x403c8981:0x3fceb4b0 0x40045c01:0x3fceb570 0x40043ab6:0x3fceb6f0 0x40034c45:0x3fceb710
+
+
+
+
+ELF file SHA256: 
+
+Rebooting...
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0xc (RTC_SW_CPU_RST),boot:0x4 (SPI_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2820,len:0x13ec
+load:0x403c8700,len:0xccc
+load:0x403cb700,len:0x2edc
+entry 0x403c8918
+I (10439) boot: ESP-IDF v5.5.6 2nd stage bootloader
+I (10440) boot: compile time Jan  1 2022 05:00:00
+I (10444) boot: chip revision: v0.0
+I (10445) boot.esp32s3: Boot SPI Speed : 80MHz
+I (10445) boot.esp32s3: SPI Mode       : SLOW READ
+I (10445) boot.esp32s3: SPI Flash Size : 16MB
+I (10454) boot: Partition Table:
+I (10454) boot: ## Label            Usage          Type ST Offset   Length
+I (10454) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (10455) boot:  1 otadata          OTA data         01 00 0000f000 00002000
+I (10455) boot:  2 phy_init         RF data          01 01 00011000 00001000
+I (10455) boot:  3 ota_0            OTA app          00 10 00020000 00600000
+I (10455) boot:  4 ota_1            OTA app          00 11 00620000 00600000
+I (10456) boot:  5 storage          Unknown data     01 81 00c20000 003d0000
+I (10458) esp_image: segment 0: paddr=00020020 vaddr=3c100020 size=356ach (218796) map
+I (10480) esp_image: segment 1: paddr=000556d4 vaddr=3fca3c00 size=059fch ( 23036) load
+I (10485) esp_image: segment 2: paddr=0005b0d8 vaddr=40374000 size=04f40h ( 20288) load
+I (10489) esp_image: segment 3: paddr=00060020 vaddr=42000020 size=f56f8h (1005304) map
+I (10587) esp_image: segment 4: paddr=00155720 vaddr=40378f40 size=1ac9ch (109724) load
+I (10604) esp_image: segment 5: paddr=001703c4 vaddr=50000000 size=00020h (    32) load
+I (10606) boot: Loaded app from partition at offset 0x20000
+E (10618) octal_psram: PSRAM chip is not connected, or wrong PSRAM line mode
+E cpu_start: Failed to init external RAM!
+
+abort() was called at PC 0x42002f07 on core 0
+
+
+Backtrace: 0x403847a9:0x3fceb230 0x40384771:0x3fceb250 0x4038cead:0x3fceb270 0x42002f07:0x3fceb2f0 0x403757c9:0x3fceb310 0x403ccc19:0x3fceb340 0x403cd055:0x3fceb380 0x403c8981:0x3fceb4b0 0x40045c01:0x3fceb570 0x40043ab6:0x3fceb6f0 0x40034c45:0x3fceb710
+
+
+
+
+ELF file SHA256: 
+
+Rebooting...
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0xc (RTC_SW_CPU_RST),boot:0x4 (SPI_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2820,len:0x13ec
+load:0x403c8700,len:0xccc
+load:0x403cb700,len:0x2edc
+entry 0x403c8918
+I (10764) boot: ESP-IDF v5.5.6 2nd stage bootloader
+I (10764) boot: compile time Jan  1 2022 05:00:00
+I (10769) boot: chip revision: v0.0
+I (10770) boot.esp32s3: Boot SPI Speed : 80MHz
+I (10770) boot.esp32s3: SPI Mode       : SLOW READ
+I (10770) boot.esp32s3: SPI Flash Size : 16MB
+I (10777) boot: Partition Table:
+I (10777) boot: ## Label            Usage          Type ST Offset   Length
+I (10778) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (10779) boot:  1 otadata          OTA data         01 00 0000f000 00002000
+I (10779) boot:  2 phy_init         RF data          01 01 00011000 00001000
+I (10779) boot:  3 ota_0            OTA app          00 10 00020000 00600000
+I (10779) boot:  4 ota_1            OTA app          00 11 00620000 00600000
+I (10780) boot:  5 storage          Unknown data     01 81 00c20000 003d0000
+I (10782) esp_image: segment 0: paddr=00020020 vaddr=3c100020 size=356ach (218796) map
+I (10805) esp_image: segment 1: paddr=000556d4 vaddr=3fca3c00 size=059fch ( 23036) load
+I (10808) esp_image: segment 2: paddr=0005b0d8 vaddr=40374000 size=04f40h ( 20288) load
+I (10812) esp_image: segment 3: paddr=00060020 vaddr=42000020 size=f56f8h (1005304) map
+I (10909) esp_image: segment 4: paddr=00155720 vaddr=40378f40 size=1ac9ch (109724) load
+I (10926) esp_image: segment 5: paddr=001703c4 vaddr=50000000 size=00020h (    32) load
+I (10927) boot: Loaded app from partition at offset 0x20000
+E (10942) octal_psram: PSRAM chip is not connected, or wrong PSRAM line mode
+E cpu_start: Failed to init external RAM!
+
+abort() was called at PC 0x42002f07 on core 0
+
+
+Backtrace: 0x403847a9:0x3fceb230 0x40384771:0x3fceb250 0x4038cead:0x3fceb270 0x42002f07:0x3fceb2f0 0x403757c9:0x3fceb310 0x403ccc19:0x3fceb340 0x403cd055:0x3fceb380 0x403c8981:0x3fceb4b0 0x40045c01:0x3fceb570 0x40043ab6:0x3fceb6f0 0x40034c45:0x3fceb710
+
+
+
+
+ELF file SHA256: 
+
+Rebooting...
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0xc (RTC_SW_CPU_RST),boot:0x4 (SPI_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2820,len:0x13ec
+load:0x403c8700,len:0xccc
+load:0x403cb700,len:0x2edc
+entry 0x403c8918
+I (11092) boot: ESP-IDF v5.5.6 2nd stage bootloader
+I (11092) boot: compile time Jan  1 2022 05:00:00
+I (11097) boot: chip revision: v0.0
+I (11098) boot.esp32s3: Boot SPI Speed : 80MHz
+I (11098) boot.esp32s3: SPI Mode       : SLOW READ
+I (11098) boot.esp32s3: SPI Flash Size : 16MB
+I (11106) boot: Partition Table:
+I (11106) boot: ## Label            Usage          Type ST Offset   Length
+I (11106) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (11106) boot:  1 otadata          OTA data         01 00 0000f000 00002000
+I (11106) boot:  2 phy_init         RF data          01 01 00011000 00001000
+I (11107) boot:  3 ota_0            OTA app          00 10 00020000 00600000
+I (11107) boot:  4 ota_1            OTA app          00 11 00620000 00600000
+I (11107) boot:  5 storage          Unknown data     01 81 00c20000 003d0000
+I (11110) esp_image: segment 0: paddr=00020020 vaddr=3c100020 size=356ach (218796) map
+I (11136) esp_image: segment 1: paddr=000556d4 vaddr=3fca3c00 size=059fch ( 23036) load
+I (11140) esp_image: segment 2: paddr=0005b0d8 vaddr=40374000 size=04f40h ( 20288) load
+I (11143) esp_image: segment 3: paddr=00060020 vaddr=42000020 size=f56f8h (1005304) map
+I (11242) esp_image: segment 4: paddr=00155720 vaddr=40378f40 size=1ac9ch (109724) load
+I (11259) esp_image: segment 5: paddr=001703c4 vaddr=50000000 size=00020h (    32) load
+I (11260) boot: Loaded app from partition at offset 0x20000
+E (11272) octal_psram: PSRAM chip is not connected, or wrong PSRAM line mode
+E cpu_start: Failed to init external RAM!
+
+abort() was called at PC 0x42002f07 on core 0
+
+
+Backtrace: 0x403847a9:0x3fceb230 0x40384771:0x3fceb250 0x4038cead:0x3fceb270 0x42002f07:0x3fceb2f0 0x403757c9:0x3fceb310 0x403ccc19:0x3fceb340 0x403cd055:0x3fceb380 0x403c8981:0x3fceb4b0 0x40045c01:0x3fceb570 0x40043ab6:0x3fceb6f0 0x40034c45:0x3fceb710
+
+
+
+
+ELF file SHA256: 
+
+Rebooting...
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0xc (RTC_SW_CPU_RST),boot:0x4 (SPI_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2820,len:0x13ec
+load:0x403c8700,len:0xccc
+load:0x403cb700,len:0x2edc
+entry 0x403c8918
+I (11417) boot: ESP-IDF v5.5.6 2nd stage bootloader
+I (11417) boot: compile time Jan  1 2022 05:00:00
+I (11422) boot: chip revision: v0.0
+I (11422) boot.esp32s3: Boot SPI Speed : 80MHz
+I (11423) boot.esp32s3: SPI Mode       : SLOW READ
+I (11423) boot.esp32s3: SPI Flash Size : 16MB
+I (11430) boot: Partition Table:
+I (11430) boot: ## Label            Usage          Type ST Offset   Length
+I (11431) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (11433) boot:  1 otadata          OTA data         01 00 0000f000 00002000
+I (11433) boot:  2 phy_init         RF data          01 01 00011000 00001000
+I (11433) boot:  3 ota_0            OTA app          00 10 00020000 00600000
+I (11433) boot:  4 ota_1            OTA app          00 11 00620000 00600000
+I (11433) boot:  5 storage          Unknown data     01 81 00c20000 003d0000
+I (11436) esp_image: segment 0: paddr=00020020 vaddr=3c100020 size=356ach (218796) map
+I (11459) esp_image: segment 1: paddr=000556d4 vaddr=3fca3c00 size=059fch ( 23036) load
+I (11463) esp_image: segment 2: paddr=0005b0d8 vaddr=40374000 size=04f40h ( 20288) load
+I (11467) esp_image: segment 3: paddr=00060020 vaddr=42000020 size=f56f8h (1005304) map
+I (11566) esp_image: segment 4: paddr=00155720 vaddr=40378f40 size=1ac9ch (109724) load
+I (11582) esp_image: segment 5: paddr=001703c4 vaddr=50000000 size=00020h (    32) load
+I (11583) boot: Loaded app from partition at offset 0x20000
+E (11597) octal_psram: PSRAM chip is not connected, or wrong PSRAM line mode
+E cpu_start: Failed to init external RAM!
+
+abort() was called at PC 0x42002f07 on core 0
+
+
+Backtrace: 0x403847a9:0x3fceb230 0x40384771:0x3fceb250 0x4038cead:0x3fceb270 0x42002f07:0x3fceb2f0 0x403757c9:0x3fceb310 0x403ccc19:0x3fceb340 0x403cd055:0x3fceb380 0x403c8981:0x3fceb4b0 0x40045c01:0x3fceb570 0x40043ab6:0x3fceb6f0 0x40034c45:0x3fceb710
+
+
+
+
+ELF file SHA256: 
+
+Rebooting...
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0xc (RTC_SW_CPU_RST),boot:0x4 (SPI_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2820,len:0x13ec
+load:0x403c8700,len:0xccc
+load:0x403cb700,len:0x2edc
+entry 0x403c8918
+I (11746) boot: ESP-IDF v5.5.6 2nd stage bootloader
+I (11746) boot: compile time Jan  1 2022 05:00:00
+I (11751) boot: chip revision: v0.0
+I (11752) boot.esp32s3: Boot SPI Speed : 80MHz
+I (11752) boot.esp32s3: SPI Mode       : SLOW READ
+I (11752) boot.esp32s3: SPI Flash Size : 16MB
+I (11760) boot: Partition Table:
+I (11760) boot: ## Label            Usage          Type ST Offset   Length
+I (11760) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (11761) boot:  1 otadata          OTA data         01 00 0000f000 00002000
+I (11761) boot:  2 phy_init         RF data          01 01 00011000 00001000
+I (11762) boot:  3 ota_0            OTA app          00 10 00020000 00600000
+I (11762) boot:  4 ota_1            OTA app          00 11 00620000 00600000
+I (11762) boot:  5 storage          Unknown data     01 81 00c20000 003d0000
+I (11764) esp_image: segment 0: paddr=00020020 vaddr=3c100020 size=356ach (218796) map
+I (11789) esp_image: segment 1: paddr=000556d4 vaddr=3fca3c00 size=059fch ( 23036) load
+I (11793) esp_image: segment 2: paddr=0005b0d8 vaddr=40374000 size=04f40h ( 20288) load
+I (11797) esp_image: segment 3: paddr=00060020 vaddr=42000020 size=f56f8h (1005304) map
+I (11896) esp_image: segment 4: paddr=00155720 vaddr=40378f40 size=1ac9ch (109724) load
+I (11912) esp_image: segment 5: paddr=001703c4 vaddr=50000000 size=00020h (    32) load
+I (11913) boot: Loaded app from partition at offset 0x20000
+E (11926) octal_psram: PSRAM chip is not connected, or wrong PSRAM line mode
+E cpu_start: Failed to init external RAM!
+
+abort() was called at PC 0x42002f07 on core 0
+
+
+Backtrace: 0x403847a9:0x3fceb230 0x40384771:0x3fceb250 0x4038cead:0x3fceb270 0x42002f07:0x3fceb2f0 0x403757c9:0x3fceb310 0x403ccc19:0x3fceb340 0x403cd055:0x3fceb380 0x403c8981:0x3fceb4b0 0x40045c01:0x3fceb570 0x40043ab6:0x3fceb6f0 0x40034c45:0x3fceb710
+
+
+
+
+ELF file SHA256: 
+
+Rebooting...
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0xc (RTC_SW_CPU_RST),boot:0x4 (SPI_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2820,len:0x13ec
+load:0x403c8700,len:0xccc
+load:0x403cb700,len:0x2edc
+entry 0x403c8918
+I (12074) boot: ESP-IDF v5.5.6 2nd stage bootloader
+I (12074) boot: compile time Jan  1 2022 05:00:00
+I (12078) boot: chip revision: v0.0
+I (12079) boot.esp32s3: Boot SPI Speed : 80MHz
+I (12079) boot.esp32s3: SPI Mode       : SLOW READ
+I (12079) boot.esp32s3: SPI Flash Size : 16MB
+I (12088) boot: Partition Table:
+I (12088) boot: ## Label            Usage          Type ST Offset   Length
+I (12088) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (12089) boot:  1 otadata          OTA data         01 00 0000f000 00002000
+I (12089) boot:  2 phy_init         RF data          01 01 00011000 00001000
+I (12091) boot:  3 ota_0            OTA app          00 10 00020000 00600000
+I (12091) boot:  4 ota_1            OTA app          00 11 00620000 00600000
+I (12091) boot:  5 storage          Unknown data     01 81 00c20000 003d0000
+I (12093) esp_image: segment 0: paddr=00020020 vaddr=3c100020 size=356ach (218796) map
+I (12116) esp_image: segment 1: paddr=000556d4 vaddr=3fca3c00 size=059fch ( 23036) load
+I (12119) esp_image: segment 2: paddr=0005b0d8 vaddr=40374000 size=04f40h ( 20288) load
+I (12123) esp_image: segment 3: paddr=00060020 vaddr=42000020 size=f56f8h (1005304) map
+I (12224) esp_image: segment 4: paddr=00155720 vaddr=40378f40 size=1ac9ch (109724) load
+I (12239) esp_image: segment 5: paddr=001703c4 vaddr=50000000 size=00020h (    32) load
+I (12240) boot: Loaded app from partition at offset 0x20000
+E (12254) octal_psram: PSRAM chip is not connected, or wrong PSRAM line mode
+E cpu_start: Failed to init external RAM!
+
+abort() was called at PC 0x42002f07 on core 0
+
+
+Backtrace: 0x403847a9:0x3fceb230 0x40384771:0x3fceb250 0x4038cead:0x3fceb270 0x42002f07:0x3fceb2f0 0x403757c9:0x3fceb310 0x403ccc19:0x3fceb340 0x403cd055:0x3fceb380 0x403c8981:0x3fceb4b0 0x40045c01:0x3fceb570 0x40043ab6:0x3fceb6f0 0x40034c45:0x3fceb710
+
+
+
+
+ELF file SHA256: 
+
+Rebooting...
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0xc (RTC_SW_CPU_RST),boot:0x4 (SPI_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2820,len:0x13ec
+load:0x403c8700,len:0xccc
+load:0x403cb700,len:0x2edc
+entry 0x403c8918
+I (12400) boot: ESP-IDF v5.5.6 2nd stage bootloader
+I (12400) boot: compile time Jan  1 2022 05:00:00
+I (12405) boot: chip revision: v0.0
+I (12406) boot.esp32s3: Boot SPI Speed : 80MHz
+I (12406) boot.esp32s3: SPI Mode       : SLOW READ
+I (12406) boot.esp32s3: SPI Flash Size : 16MB
+I (12414) boot: Partition Table:
+I (12414) boot: ## Label            Usage          Type ST Offset   Length
+I (12414) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (12415) boot:  1 otadata          OTA data         01 00 0000f000 00002000
+I (12415) boot:  2 phy_init         RF data          01 01 00011000 00001000
+I (12415) boot:  3 ota_0            OTA app          00 10 00020000 00600000
+I (12416) boot:  4 ota_1            OTA app          00 11 00620000 00600000
+I (12416) boot:  5 storage          Unknown data     01 81 00c20000 003d0000
+I (12419) esp_image: segment 0: paddr=00020020 vaddr=3c100020 size=356ach (218796) map
+I (12442) esp_image: segment 1: paddr=000556d4 vaddr=3fca3c00 size=059fch ( 23036) load
+I (12445) esp_image: segment 2: paddr=0005b0d8 vaddr=40374000 size=04f40h ( 20288) load
+I (12451) esp_image: segment 3: paddr=00060020 vaddr=42000020 size=f56f8h (1005304) map
+qemu-system-xtensa: terminating on signal 15 from pid 19739 (timeout)

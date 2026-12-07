@@ -1,16 +1,26 @@
 #include "hb_hal.h"
 #include "hb_board_pins.h"
+#include "hb_log.h"
+#ifndef HB_SIM_NO_ADC
 #include "esp_adc/adc_oneshot.h"
 #include "driver/temperature_sensor.h"
-#include "hb_log.h"
-
 static adc_oneshot_unit_handle_t s_adc;
 static temperature_sensor_handle_t s_ts;
+#endif
+
+// HB_SIM_NO_ADC is set only for the emulator build. ESP-IDF's esp_adc component
+// runs a SAR self-calibration from a constructor before app_main, and QEMU's
+// esp32s3 machine does not model the SAR done bit, so the boot spins there
+// forever. With the flag, battery and die temperature report "no hardware",
+// which is what the emulator is. The shipped build never defines it.
 
 hb_result_t hb_hal_power_battery(int *pct, bool *charging)
 {
     if (!pct || !charging) return HB_ERR_ARG;
     *charging = false;
+#ifdef HB_SIM_NO_ADC
+    return HB_ERR_NO_HW;
+#else
     if (!s_adc) {
         adc_oneshot_unit_init_cfg_t u = { .unit_id = ADC_UNIT_1 };
         if (adc_oneshot_new_unit(&u, &s_adc) != ESP_OK) return HB_ERR_NO_HW;
@@ -26,11 +36,15 @@ hb_result_t hb_hal_power_battery(int *pct, bool *charging)
     if (p > 100) p = 100;
     *pct = p;
     return HB_OK;
+#endif
 }
 
 hb_result_t hb_hal_power_temp(float *c)
 {
     if (!c) return HB_ERR_ARG;
+#ifdef HB_SIM_NO_ADC
+    return HB_ERR_NO_HW;
+#else
     if (!s_ts) {
         temperature_sensor_config_t cfg = TEMPERATURE_SENSOR_CONFIG_DEFAULT(-10, 80);
         if (temperature_sensor_install(&cfg, &s_ts) != ESP_OK) return HB_ERR_NO_HW;
@@ -38,4 +52,5 @@ hb_result_t hb_hal_power_temp(float *c)
     }
     if (temperature_sensor_get_celsius(s_ts, c) != ESP_OK) return HB_ERR;
     return HB_OK;
+#endif
 }

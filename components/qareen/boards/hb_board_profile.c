@@ -1,4 +1,5 @@
 #include "hb_board_profile.h"
+#include "hb_hal.h"
 #include "hb_log.h"
 #include "sdkconfig.h"
 #include <string.h>
@@ -136,6 +137,14 @@ void hb_profile_report_found(uint32_t found)
     uint32_t claimed = s_built->devices & HB_DEV_PROBE_MASK;
     s_missing = claimed & ~found;
     s_confirmed = (s_missing == 0);
+
+    // External RAM is part of what a board claims. A missing die does not make the
+    // board unusable, so it is reported and the boot continues; the UI says so too.
+    if (hb_hal_board_psram_present()) {
+        HB_LOGI("board", "psram %lu KB available", (unsigned long)hb_hal_board_psram_total_kb());
+    } else {
+        HB_LOGW("board", "no psram: running on internal RAM only, draw buffers fall back");
+    }
 
     if (s_confirmed) {
         s_active = s_built;
