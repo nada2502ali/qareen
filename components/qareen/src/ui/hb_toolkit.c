@@ -292,12 +292,27 @@ static void row_draw_cb(lv_event_t *e)
         ld.text = c->value;
         // Right-aligned by measured width, not by a fixed 200 px window: the
         // value must not run under the label on a narrow panel.
+        const int half = (box.x2 - box.x1) / 2;
         int vw = c->vf ? (int)lv_text_get_width(c->value, (uint32_t)strlen(c->value), c->vf, 0) : 0;
-        if (vw > (box.x2 - box.x1) / 2) vw = (box.x2 - box.x1) / 2;
+        /* A value wider than half the row is shortened with the face's own marker
+         * and drawn from the shortened string, and the report says so. It used to
+         * clamp the width, draw the full string into the clamped area and pass
+         * trunc=0, so the row showed a value cut mid-glyph and the frame checker
+         * was told nothing had been shortened (Q55). The app rows already dot
+         * their value; a toolkit row now says the same thing the same way. */
+        char vbuf[48];
+        bool vcut = false;
+        if (c->vf && vw > half) {
+            vcut = fit_text(vbuf, sizeof vbuf, c->value, half, c->vf);
+            if (vcut) {
+                ld.text = vbuf;
+                vw = (int)hb_text_w(vbuf, c->vf);
+            }
+        }
         lv_area_t a = { (lv_coord_t)(box.x2 - 4 - vw), box.y1,
                         (lv_coord_t)(box.x2 - 4), (lv_coord_t)(box.y1 + h - 1) };
-        hb_lay_add("row.value", &a, vw, HB_LAY_STRING, 0);
-        hb_lay_text(c->value);
+        hb_lay_add("row.value", &a, vw, HB_LAY_STRING, vcut ? 1 : 0);
+        hb_lay_text(ld.text);
         lv_draw_label(layer, &ld, &a);
     }
 }
