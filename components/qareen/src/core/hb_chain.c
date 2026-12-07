@@ -23,6 +23,13 @@ static hb_result_t link(const uint8_t prev[HB_CHAIN_HASH_LEN], uint32_t counter,
     return hb_sha256(buf, HB_CHAIN_HASH_LEN + 4 + len, out);
 }
 
+hb_result_t hb_chain_step(const uint8_t prev[HB_CHAIN_HASH_LEN], uint32_t counter,
+                          const void *record, size_t len, uint8_t out[HB_CHAIN_HASH_LEN])
+{
+    if (!prev || !out) return HB_ERR_ARG;
+    return link(prev, counter, record, len, out);
+}
+
 hb_result_t hb_chain_append(hb_chain_t *c, const void *record, size_t len)
 {
     if (!c) return HB_ERR_ARG;

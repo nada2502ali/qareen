@@ -78,6 +78,17 @@ static void run(char *line)
         printf("clock source %s, unix %lld\n", hb_time_source_str(), (long long)hb_time_unix());
     } else if (!strcmp(line, "case")) {
         printf("case %s, %u artifacts\n", hb_evidence_case(), (unsigned)hb_evidence_count());
+    } else if (!strcmp(line, "verify")) {
+        char why[160];
+        hb_result_t vr = hb_evidence_verify(why, sizeof why);
+        printf("case %s: %s (%s)\n", hb_evidence_case(), vr == HB_OK ? "chain ok" : "CHAIN FAILED", why);
+    } else if (!strcmp(line, "head")) {
+        uint8_t head[HB_CHAIN_HASH_LEN];
+        uint32_t n = 0;
+        hb_evidence_chain_head(head, &n);
+        printf("case %s: %u records, head ", hb_evidence_case(), (unsigned)n);
+        for (int i = 0; i < 8; i++) printf("%02x", head[i]);
+        printf("...\n");
     } else if (!strcmp(line, "lock")) {
         if (!arg || !arg[0]) {
             printf("lock %s, %u tries left, wait %lu s\n", hb_lock_is_set() ? "set" : "not set",

@@ -1,5 +1,6 @@
 #pragma once
 #include "hb_types.h"
+#include "hb_chain.h"
 
 // Minimal, real evidence handling: write the artifact, hash it, then record it.
 // The index line is appended last so a truncated write never claims a complete
@@ -10,3 +11,17 @@ const char *hb_evidence_case(void);
 hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len,
                               const char *source_app, char *out_sha, size_t sha_len);
 size_t hb_evidence_count(void);
+
+/* The chain head the case directory currently records, and how many records it
+ * covers. Zero count and a zero head mean nothing has been recorded yet. */
+void hb_evidence_chain_head(uint8_t out[HB_CHAIN_HASH_LEN], uint32_t *count);
+
+/* Recompute the chain from the card: every artifact re-hashed, every metadata
+ * record re-linked in index order, and the result compared with the saved head.
+ * Refuses with the first thing it found wrong, named. This is the "verify the
+ * case" action; it reads only. */
+hb_result_t hb_evidence_verify(char *why, size_t wn);
+
+/* The saved head against a signature from the provisioning station. Says nothing
+ * about the records: use hb_evidence_verify() for that. */
+hb_result_t hb_evidence_verify_head_sig(const uint8_t *sig, size_t siglen, uint32_t key_id);

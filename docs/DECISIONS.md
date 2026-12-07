@@ -529,3 +529,24 @@ screen renders and that a flow runs; it can never prove hardware. The register
 therefore needs SIMULATED below HARDWARE-PROVEN, and the collision this creates
 with the current UNVERIFIED state is written up in BOARD-PROFILES.md rather than
 resolved by assumption.
+
+## Boot trust is verify first, then fall back
+
+Recorded from the Flipper One sheet, whose recovery path is robust and whose
+trust path is not: the mirror of our problem, since we have a manifest that is
+implemented and not wired, so a failed check today could leave a blank panel.
+
+The shape we build to, when boot verification is wired: the manifest check runs
+first, and any outcome other than a verified manifest lands the device in a
+defined recovery state that draws something readable and offers a way back.
+Three outcomes, three distinct screens, none of them blank and none of them
+looking like a pass:
+
+- **verified**: the manifest names this board and its signature checks out.
+- **absent**: no manifest present. The honest state for a board flashed from
+  source, and it must say so rather than borrow the verified path's colour.
+- **refused**: present and wrong, naming the reason the verifier gave.
+
+A device that refuses to boot on a bad manifest is a brick with a bootloader. A
+device that boots anyway while saying nothing is the defect we are fixing. The
+recovery state is the third option and the only one we ship.

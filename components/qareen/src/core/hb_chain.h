@@ -16,6 +16,12 @@ typedef struct {
 } hb_chain_t;
 
 void hb_chain_init(hb_chain_t *c);
+
+// One link, for a verifier that cannot hold every record in memory at once: give
+// it the previous head, the counter the record claims, and the record bytes, and
+// it returns the next head. hb_chain_append() is this plus bookkeeping.
+hb_result_t hb_chain_step(const uint8_t prev[HB_CHAIN_HASH_LEN], uint32_t counter,
+                          const void *record, size_t len, uint8_t out[HB_CHAIN_HASH_LEN]);
 hb_result_t hb_chain_append(hb_chain_t *c, const void *record, size_t len);
 
 // Recompute a chain from records in the order they claim to be in. Returns

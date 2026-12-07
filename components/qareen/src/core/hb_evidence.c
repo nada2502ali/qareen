@@ -1,4 +1,6 @@
 #include "hb_evidence.h"
+
+static void hex(const uint8_t *in, size_t n, char *out, size_t on);
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -13,10 +15,84 @@
 #include "hb_config.h"
 #include "hb_versions.h"
 #include "hb_time.h"
+#include "hb_chain.h"
+#include "hb_crypto.h"
 
 static char s_case[24] = "CASE-0001";
 static char s_case_name[40] = "unassigned";
 static size_t s_count;
+// The chain head and the number of records it covers. Loaded from the case
+// directory on first use, saved after every append: a record that is written but
+// not chained is the defect this exists to prevent, so a failed save fails the
+// write.
+static hb_chain_t s_chain;
+static bool s_chain_loaded;
+
+static void chain_path(char *out, size_t n)
+{
+    snprintf(out, n, "%s/cases/%s/chain.json", hb_hal_storage_root(), s_case);
+}
+
+static void chain_load(void)
+{
+    if (s_chain_loaded) return;
+    hb_chain_init(&s_chain);
+    char p[112];
+    chain_path(p, sizeof p);
+    FILE *f = fopen(p, "rb");
+    if (f) {
+        char buf[192] = {0};
+        size_t got = fread(buf, 1, sizeof buf - 1, f);
+        fclose(f);
+        unsigned count = 0;
+        char head[80] = {0};
+        if (got && sscanf(buf, "{\"count\":%u,\"head\":\"%64[0-9a-f]\"", &count, head) == 2) {
+            s_chain.count = count;
+            for (int i = 0; i < 32; i++) {
+                unsigned v = 0;
+                if (!head[i * 2] || !head[i * 2 + 1] || sscanf(head + i * 2, "%2x", &v) != 1) break;
+                s_chain.head[i] = (uint8_t)v;
+            }
+        }
+    }
+    s_chain_loaded = true;
+}
+
+static hb_result_t chain_save(void)
+{
+    char hexhead[65];
+    hex(s_chain.head, 32, hexhead, sizeof hexhead);
+    char p[112], tmp[128];
+    chain_path(p, sizeof p);
+    snprintf(tmp, sizeof tmp, "%s.part", p);
+    FILE *f = fopen(tmp, "wb");
+    if (!f) return HB_ERR;
+    bool ok = fprintf(f, "{\"count\":%u,\"head\":\"%s\"}\n", (unsigned)s_chain.count, hexhead) > 0;
+    ok = ok && fflush(f) == 0 && fsync(fileno(f)) == 0;
+    fclose(f);
+    if (!ok || rename(tmp, p) != 0) { remove(tmp); return HB_ERR; }
+    return HB_OK;
+}
+
+// Whole-file SHA-256, streamed: an artifact can be larger than a comfortable
+// buffer and this runs on a handheld.
+static hb_result_t hash_file(const char *path, char *out_hex, size_t on)
+{
+    FILE *f = fopen(path, "rb");
+    if (!f) return HB_ERR_NO_HW;
+    mbedtls_sha256_context ctx;
+    mbedtls_sha256_init(&ctx);
+    mbedtls_sha256_starts(&ctx, 0);
+    uint8_t buf[512];
+    size_t got;
+    while ((got = fread(buf, 1, sizeof buf, f)) > 0) mbedtls_sha256_update(&ctx, buf, got);
+    uint8_t digest[32];
+    mbedtls_sha256_finish(&ctx, digest);
+    mbedtls_sha256_free(&ctx);
+    fclose(f);
+    hex(digest, 32, out_hex, on);
+    return HB_OK;
+}
 
 hb_result_t hb_evidence_init(void)
 {
@@ -108,29 +184,45 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
     // otherwise the record carries the monotonic millisecond and says so.
     const char *tsrc = hb_time_source_str();
     time_t t = (time_t)hb_time_unix();
-    FILE *m = fopen(mpath, "w");
-    if (m) {
-        // A device clock is not evidence of when something happened. The record
-        // carries its time source explicitly and an anchor slot that only an
-        // RFC 3161 timestamp can fill; an unanchored record is never described
-        // as timestamped.
-        fprintf(m, "{\"file\":\"%s\",\"bytes\":%u,\"sha256\":\"%s\",\"source\":\"%s\","
-                   "\"assessment\":\"%s\",\"time_unix\":%ld,\"time_source\":\"%s\","
-                   "\"monotonic_ms\":%llu,\"anchor\":\"none\",\"rules\":\"%s\",\"parser\":\"%s\",\"fw\":\"%s\"}\n",
+    // One record, built once. The bytes that go into the chain are the bytes on
+    // disk, so a reader can recompute the head from the files alone without
+    // trusting this code to remember what it hashed.
+    char meta[512];
+    int mlen = snprintf(meta, sizeof meta,
+                "{\"file\":\"%s\",\"bytes\":%u,\"sha256\":\"%s\",\"source\":\"%s\","
+                "\"assessment\":\"%s\",\"time_unix\":%ld,\"time_source\":\"%s\","
+                "\"monotonic_ms\":%llu,\"anchor\":\"none\",\"rules\":\"%s\",\"parser\":\"%s\",\"fw\":\"%s\"}\n",
                 filename, (unsigned)len, sha, source_app ? source_app : "?",
                 hb_scope_current()->id[0] ? hb_scope_current()->id : "none",
                 (long)t, tsrc,
                 (unsigned long long)(esp_timer_get_time() / 1000),
                 HB_RULES_VERSION, HB_PARSER_VERSION, HB_FW_VERSION);
+    if (mlen <= 0 || (size_t)mlen >= sizeof meta) return HB_ERR;
+    FILE *m = fopen(mpath, "wb");
+    if (m) {
+        size_t wrote_meta = fwrite(meta, 1, (size_t)mlen, m);
+        bool ok = wrote_meta == (size_t)mlen && fflush(m) == 0 && fsync(fileno(m)) == 0;
         fclose(m);
+        if (!ok) { remove(mpath); HB_LOGE("evidence", "metadata write failed %s", mpath); return HB_ERR; }
+    } else {
+        HB_LOGE("evidence", "cannot open %s", mpath);
+        return HB_ERR;
     }
+
+    // Chain before the index claims the record exists: an artifact that is listed
+    // but not chained is the gap this closes.
+    chain_load();
+    hb_result_t cr = hb_chain_append(&s_chain, meta, (size_t)mlen);
+    if (cr != HB_OK) { HB_LOGE("evidence", "chain append failed (%d)", (int)cr); return cr; }
+    if (chain_save() != HB_OK) { HB_LOGE("evidence", "chain state not saved"); return HB_ERR; }
 
     char ipath[96];
     snprintf(ipath, sizeof(ipath), "%s/cases/%s/index.jsonl", hb_hal_storage_root(), s_case);
     FILE *i = fopen(ipath, "a");
     if (i) {
-        fprintf(i, "{\"file\":\"%s\",\"sha256\":\"%s\",\"ms\":%lu,\"rules\":\"%s\",\"parser\":\"%s\"}\n",
-                filename, sha, (unsigned long)(esp_timer_get_time() / 1000),
+        fprintf(i, "{\"file\":\"%s\",\"sha256\":\"%s\",\"n\":%u,\"ms\":%lu,\"rules\":\"%s\",\"parser\":\"%s\"}\n",
+                filename, sha, (unsigned)s_chain.count,
+                (unsigned long)(esp_timer_get_time() / 1000),
                 HB_RULES_VERSION, HB_PARSER_VERSION);
         fclose(i);
     }
@@ -141,3 +233,110 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
 }
 
 size_t hb_evidence_count(void) { return s_count; }
+
+void hb_evidence_chain_head(uint8_t out[HB_CHAIN_HASH_LEN], uint32_t *count)
+{
+    chain_load();
+    if (out) memcpy(out, s_chain.head, HB_CHAIN_HASH_LEN);
+    if (count) *count = s_chain.count;
+}
+
+// Recompute the chain from what is on the card, one record at a time, and compare
+// it with the head that was saved. Every refusal names what it found, because a
+// verifier that only says "bad" is a verifier nobody can act on.
+hb_result_t hb_evidence_verify(char *why, size_t wn)
+{
+    if (why && wn) why[0] = 0;
+    if (!hb_hal_storage_mounted()) {
+        if (why) snprintf(why, wn, "storage is not mounted");
+        return HB_ERR_NO_HW;
+    }
+    chain_load();
+    uint8_t head[HB_CHAIN_HASH_LEN];
+    memset(head, 0, sizeof head);
+
+    char ipath[112];
+    snprintf(ipath, sizeof(ipath), "%s/cases/%s/index.jsonl", hb_hal_storage_root(), s_case);
+    FILE *f = fopen(ipath, "rb");
+    if (!f) {
+        if (s_chain.count == 0) return HB_OK;   // nothing recorded, nothing to check
+        if (why) snprintf(why, wn, "the chain covers %u records but the index is missing",
+                          (unsigned)s_chain.count);
+        return HB_ERR_CHAIN_BROKEN;
+    }
+
+    uint32_t n = 0;
+    char line[512];
+    while (fgets(line, sizeof line, f)) {
+        char file[96] = {0}, sha[80] = {0};
+        if (sscanf(line, "{\"file\":\"%95[^\"]\",\"sha256\":\"%79[^\"]\"", file, sha) != 2) {
+            if (why) snprintf(why, wn, "index line %u is not readable", (unsigned)(n + 1));
+            fclose(f);
+            return HB_ERR_CHAIN_BROKEN;
+        }
+        n++;
+
+        char cap[176];
+        snprintf(cap, sizeof(cap), "%s/cases/%s/captures/%s", hb_hal_storage_root(), s_case, file);
+        char got[65];
+        if (hash_file(cap, got, sizeof got) != HB_OK) {
+            if (why) snprintf(why, wn, "record %u: %s is missing", (unsigned)n, file);
+            fclose(f);
+            return HB_ERR_CHAIN_BROKEN;
+        }
+        if (strcmp(got, sha) != 0) {
+            if (why) snprintf(why, wn, "record %u: %s does not hash to its record", (unsigned)n, file);
+            fclose(f);
+            return HB_ERR_IMAGE_HASH;
+        }
+
+        char mpath[176];
+        snprintf(mpath, sizeof(mpath), "%s/cases/%s/metadata/%s.json", hb_hal_storage_root(), s_case, file);
+        char meta[512];
+        FILE *mf = fopen(mpath, "rb");
+        if (!mf) {
+            if (why) snprintf(why, wn, "record %u: metadata for %s is missing", (unsigned)n, file);
+            fclose(f);
+            return HB_ERR_CHAIN_BROKEN;
+        }
+        size_t mlen = fread(meta, 1, sizeof meta, mf);
+        fclose(mf);
+        if (mlen == 0 || mlen >= sizeof meta) {
+            if (why) snprintf(why, wn, "record %u: metadata for %s is not readable", (unsigned)n, file);
+            fclose(f);
+            return HB_ERR_CHAIN_BROKEN;
+        }
+
+        uint8_t next[HB_CHAIN_HASH_LEN];
+        hb_result_t r = hb_chain_step(head, n, meta, mlen, next);
+        if (r != HB_OK) {
+            if (why) snprintf(why, wn, "record %u: chain step refused (%d)", (unsigned)n, (int)r);
+            fclose(f);
+            return r;
+        }
+        memcpy(head, next, sizeof head);
+    }
+    fclose(f);
+
+    if (n != s_chain.count) {
+        if (why) snprintf(why, wn, "the index holds %u records, the chain covers %u",
+                          (unsigned)n, (unsigned)s_chain.count);
+        return HB_ERR_CHAIN_ORDER;
+    }
+    if (memcmp(head, s_chain.head, HB_CHAIN_HASH_LEN) != 0) {
+        if (why) snprintf(why, wn, "the recomputed head does not match the saved head");
+        return HB_ERR_CHAIN_BROKEN;
+    }
+    if (why) snprintf(why, wn, "%u records, head matches", (unsigned)n);
+    return HB_OK;
+}
+
+// The saved head, signed. On a device the signature comes from the provisioning
+// station (RSA-PSS over SHA-256(head), the only scheme Secure Boot v2 signs);
+// this is the on-demand half of the check, and it verifies nothing about the
+// records themselves, which hb_evidence_verify() does.
+hb_result_t hb_evidence_verify_head_sig(const uint8_t *sig, size_t siglen, uint32_t key_id)
+{
+    chain_load();
+    return hb_evidence_head_verify(s_chain.head, sig, siglen, key_id);
+}

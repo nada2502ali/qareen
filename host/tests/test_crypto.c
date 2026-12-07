@@ -160,6 +160,39 @@ int main(int argc, char **argv)
     expect("tampered record refused", hb_chain_verify(tampered, lens, 3, c.head),
            HB_ERR_CHAIN_BROKEN);
 
+    // The same replay hb_evidence_verify() runs on the card: chain each record in
+    // index order with hb_chain_step and compare the result with the saved head.
+    // A record that was edited after it was chained cannot reproduce the head.
+    printf("evidence chain replay (the path hb_evidence_verify uses)\n");
+    {
+        const uint8_t *recs[3] = { r1, r2, r3 };
+        const size_t rlens[3] = { sizeof r1, sizeof r2, sizeof r3 };
+        // Genesis is all zeroes and the counter is 1-based, because
+        // hb_chain_append() links record number c->count + 1. The record bytes
+        // carry their counter in the first four, as hb_chain_verify() strips it,
+        // so the replay does the same. Getting either of these wrong makes the
+        // verifier refuse an intact case, which is worse than having none.
+        uint8_t prev[HB_CHAIN_HASH_LEN];
+        memset(prev, 0, sizeof prev);
+        hb_result_t rr = HB_OK;
+        for (int i = 0; i < 3 && rr == HB_OK; i++)
+            rr = hb_chain_step(prev, (uint32_t)i + 1, recs[i] + 4, rlens[i] - 4, prev);
+        expect("replay of the saved records reaches the saved head", rr, HB_OK);
+        expect("replayed head equals the recorded head", memcmp(prev, c.head, sizeof prev) == 0
+               ? HB_OK : HB_ERR_CHAIN_BROKEN, HB_OK);
+        uint8_t edited[sizeof r2];
+        memcpy(edited, r2, sizeof edited);
+        edited[5] ^= 0x40;
+        const uint8_t *tampered2[3] = { r1, edited, r3 };
+        uint8_t prev2[HB_CHAIN_HASH_LEN];
+        memset(prev2, 0, sizeof prev2);
+        for (int i = 0; i < 3; i++)
+            hb_chain_step(prev2, (uint32_t)i + 1, tampered2[i] + 4, rlens[i] - 4, prev2);
+        expect("one edited record does not reproduce the head",
+               memcmp(prev2, c.head, sizeof prev2) == 0 ? HB_OK : HB_ERR_CHAIN_BROKEN,
+               HB_ERR_CHAIN_BROKEN);
+    }
+
     printf("evidence head signature\n");
     uint8_t head_sig[512];
     size_t head_len = sizeof(head_sig);
