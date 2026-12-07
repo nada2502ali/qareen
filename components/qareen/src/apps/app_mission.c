@@ -85,6 +85,10 @@ static lv_obj_t *view(lv_obj_t *parent)
 static const hb_app_t APP = {
     .id = "mission", .name = "Mission Center", .summary = "Assessment scope, confirmation, evidence",
     .cat = HB_CAT_OFFENSIVE, .perms = HB_PERM_STORAGE_W, .icon = "mission",
+    // Creating a scope is the act that unlocks everything else, so this screen
+    // carries the confirmation step: an armed launch is what writes the record.
+    // It cannot require a scope of its own, or no scope could ever be made.
+    .needs_confirm = true,
     .view = view,
 };
 

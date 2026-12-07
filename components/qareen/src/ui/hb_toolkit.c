@@ -710,7 +710,7 @@ lv_obj_t *hb_tile(lv_obj_t *parent, const hb_geo_out_t *g, const hb_tile_cfg_t *
 {
     if (!parent || !g || !cfg) return NULL;
     const hb_claim_t *cl = cfg->claim_id ? hb_claim_by_id(cfg->claim_id) : NULL;
-    bool locked = cfg->locked || (cl && cl->state == HB_CAP_REFUSED);
+    bool locked = cfg->locked || (cl && hb_claim_state(cl) == HB_CAP_REFUSED);
 
     lv_obj_t *o = lv_obj_create(parent);
     lv_obj_remove_style_all(o);
@@ -727,9 +727,10 @@ lv_obj_t *hb_tile(lv_obj_t *parent, const hb_geo_out_t *g, const hb_tile_cfg_t *
     // The badge gets the full state word when it fits in 55 percent of the cell,
     // and the register's short form when it does not. Either way it is the
     // register's vocabulary, not a word this screen invented.
-    const char *state_long = cl ? hb_cap_state_name(cl->state) : (cfg->sub ? cfg->sub : "NO CLAIM");
+    const hb_cap_state_t st = hb_claim_state(cl);
+    const char *state_long = cl ? hb_cap_state_name(st) : (cfg->sub ? cfg->sub : "NO CLAIM");
     const char *state_txt = state_long;
-    if (cl && (int)hb_text_w(state_long, c->sf) > (int)(g->cell_w * 55 / 100)) state_txt = hb_cap_state_short(cl->state);
+    if (cl && (int)hb_text_w(state_long, c->sf) > (int)(g->cell_w * 55 / 100)) state_txt = hb_cap_state_short(st);
     c->badge_w = (uint16_t)(hb_text_w(state_txt, c->sf) + 2);
     // Where the badge goes depends on the cell. A wide cell (T-Embed, 170 px) has
     // room for the name and the state word on one line, which is what buys the
@@ -781,7 +782,9 @@ lv_obj_t *hb_tile(lv_obj_t *parent, const hb_geo_out_t *g, const hb_tile_cfg_t *
     c->sub_trunc = (uint8_t)fit_text(c->sub, sizeof c->sub, state_txt, sub_max, c->sf);
     c->sub_w = hb_text_w(c->sub, c->sf);
     c->has_claim = cl != NULL;
-    c->state = cl ? cl->state : HB_CAP_PROVEN;
+    // A tile with no claim is not a proven one: the derived state for a missing
+    // claim is UNPROVEN, and has_claim keeps the badge colour neutral.
+    c->state = hb_claim_state(cl);
     c->locked = locked;
     c->selected = cfg->selected;
     c->icon = hb_px_icon(cfg->icon, g->icon_px, &c->icon_scale);

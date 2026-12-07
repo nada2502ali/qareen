@@ -52,9 +52,12 @@ static void info(void)
 
 static void claims(void)
 {
-    for (size_t i = 0; i < HB_CLAIM_COUNT; i++)
-        printf("  %s  %-18s %s\n", hb_claims[i].id, hb_claims[i].text,
-               hb_cap_state_name(hb_claims[i].state));
+    for (size_t i = 0; i < HB_CLAIM_COUNT; i++) {
+        char axes[128];
+        printf("  %s  %-18s %-12s %s\n", hb_claims[i].id, hb_claims[i].text,
+               hb_cap_state_name(hb_claim_state(&hb_claims[i])),
+               hb_claim_axes(&hb_claims[i], axes, sizeof axes));
+    }
 }
 
 static void run(char *line)

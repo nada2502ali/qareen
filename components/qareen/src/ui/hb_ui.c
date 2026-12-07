@@ -14,7 +14,7 @@
 
 static lv_obj_t *s_root, *s_bar, *s_content, *s_home, *s_app, *s_settings, *s_dock, *s_lock;
 static lv_group_t *s_group;
-static lv_obj_t *s_app_title, *s_app_chip, *s_app_workspace, *s_app_actions, *s_app_activity;
+static lv_obj_t *s_app_title, *s_app_chip, *s_app_axes, *s_app_workspace, *s_app_actions, *s_app_activity;
 static char s_cur_app[HB_ID_LEN];
 static lv_timer_t *s_tick;
 
@@ -160,15 +160,41 @@ void hb_ui_open_app(const char *id)
     {
         const char *cid = hb_claim_for_app(app->id);
         const hb_claim_t *cl = cid ? hb_claim_by_id(cid) : NULL;
+        const hb_cap_state_t st = hb_claim_state(cl);
         lv_obj_clear_flag(s_app_chip, LV_OBJ_FLAG_HIDDEN);
         if (cl) {
-            hb_chip_set_text(s_app_chip, hb_cap_state_name(cl->state));
-            lv_obj_set_style_bg_color(s_app_chip, hb_hex(cl->state == HB_CAP_PROVEN ? HB_C_OK
-                                                        : cl->state == HB_CAP_REFUSED ? HB_C_DANGER
+            // One derived word on the chip. It cannot read PROVEN unless the
+            // register holds hardware evidence that was read back.
+            // A narrow panel cannot hold "UNPROVEN" beside a name and a back
+            // arrow: at 170 px the chip ran off the right edge. Same vocabulary,
+            // the register's short form, chosen by width rather than by hope.
+            hb_chip_set_text(s_app_chip, lv_display_get_horizontal_resolution(NULL) < 260
+                                             ? hb_cap_state_short(st) : hb_cap_state_name(st));
+            lv_obj_set_style_bg_color(s_app_chip, hb_hex(st == HB_CAP_PROVEN ? HB_C_OK
+                                                        : st == HB_CAP_REFUSED ? HB_C_DANGER
                                                         : HB_C_WARN), 0);
         } else {
             hb_chip_set_text(s_app_chip, "NO CLAIM");
             lv_obj_set_style_bg_color(s_app_chip, hb_hex(HB_C_TXT2), 0);
+        }
+        if (s_app_axes) {
+            char ax[128];
+            if (!cl) snprintf(ax, sizeof ax, "NO CAPABILITY CLAIM");
+            else if (cl->test_id && cl->hardware)
+                snprintf(ax, sizeof ax, "EVIDENCE %s (%s)  CONFIRM %s  %s",
+                         hb_evidence_name(cl->evidence), cl->test_id,
+                         hb_confirm_name(cl->confirm), hb_decision_name(cl->decision));
+            else if (lv_display_get_horizontal_resolution(NULL) < 260)
+                // The long form is cut to "EVIDENCE NONE ..." at 170 px, which
+                // drops the two axes that matter. Abbreviate rather than truncate.
+                snprintf(ax, sizeof ax, "EV %s CF %s %s",
+                         hb_evidence_name(cl->evidence), hb_confirm_name(cl->confirm),
+                         hb_decision_name(cl->decision));
+            else
+                snprintf(ax, sizeof ax, "EVIDENCE %s  CONFIRM %s  %s",
+                         hb_evidence_name(cl->evidence), hb_confirm_name(cl->confirm),
+                         hb_decision_name(cl->decision));
+            lv_label_set_text(s_app_axes, ax);
         }
     }
     lv_obj_clean(s_app_workspace);
@@ -248,8 +274,12 @@ void hb_ui_init(void)
     lv_obj_set_style_pad_row(s_app, 0, 0);
     lv_obj_clear_flag(s_app, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_t *hdr = hb_ui_header(s_app, "APPLICATION", "SYSTEM", HB_C_TXT2);
-    s_app_title = lv_obj_get_child(hdr, 1);
-    s_app_chip = lv_obj_get_child(hdr, 2);
+    {
+        lv_obj_t *row = lv_obj_get_child(hdr, 0);
+        s_app_title = lv_obj_get_child(row, 1);
+        s_app_chip = lv_obj_get_child(row, 2);
+        s_app_axes = lv_obj_get_child(hdr, 1);
+    }
     s_app_workspace = hb_ui_workspace(s_app);
     s_app_actions = hb_ui_action_bar(s_app);
     s_app_activity = hb_ui_activity(s_app);
@@ -322,23 +352,41 @@ static void back_cb(lv_event_t *e) { (void)e; hb_ui_back(); }
 
 lv_obj_t *hb_ui_header(lv_obj_t *parent, const char *title, const char *chip, uint32_t chip_color)
 {
+    // Two lines: the application and its one-word verdict on top, the claim's
+    // two axes and decision underneath. A badge alone cannot say whether
+    // "UNPROVEN" means the code is here and has never been run or that the
+    // capability was never built, and that difference is the whole register.
     lv_obj_t *h = lv_obj_create(parent);
     lv_obj_remove_style_all(h);
-    lv_obj_set_size(h, lv_pct(100), 44);
-    lv_obj_set_style_pad_hor(h, 14, 0);
-    lv_obj_set_flex_flow(h, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(h, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_column(h, 10, 0);
+    lv_obj_set_size(h, lv_pct(100), 60);
+    lv_obj_set_flex_flow(h, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(h, 2, 0);
     lv_obj_clear_flag(h, LV_OBJ_FLAG_SCROLLABLE);
 
-    lv_obj_t *back = hb_icon(h, HB_ICON_BACK, 24, HB_C_TXT2);
+    lv_obj_t *row = lv_obj_create(h);
+    lv_obj_remove_style_all(row);
+    lv_obj_set_size(row, lv_pct(100), 34);
+    lv_obj_set_style_pad_hor(row, 14, 0);
+    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(row, 10, 0);
+    lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t *back = hb_icon(row, HB_ICON_BACK, 24, HB_C_TXT2);
     lv_obj_add_flag(back, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(back, back_cb, LV_EVENT_CLICKED, NULL);
 
-    lv_obj_t *t = hb_label(h, title, HB_C_TXT, hb_fonts()->f_lg);
+    lv_obj_t *t = hb_label(row, title, HB_C_TXT, hb_fonts()->f_lg);
     (void)t;
-    lv_obj_t *c = hb_chip(h, chip, chip_color);
+    lv_obj_t *c = hb_chip(row, chip, chip_color);
     lv_obj_add_flag(c, LV_OBJ_FLAG_HIDDEN);
+
+    lv_obj_t *ax = hb_label(h, "", HB_C_TXT2, hb_fonts()->f_xs);
+    lv_obj_set_width(ax, lv_pct(100));
+    // 4 px of inset, not 14: the axes line is the one row on a 170 px panel that
+    // has to carry three facts, and every pixel of margin costs a character.
+    lv_obj_set_style_pad_hor(ax, 4, 0);
+    lv_label_set_long_mode(ax, LV_LABEL_LONG_DOT);
     return h;
 }
 
@@ -353,6 +401,12 @@ lv_obj_t *hb_ui_workspace(lv_obj_t *parent)
     lv_obj_set_flex_flow(w, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_scroll_dir(w, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(w, LV_SCROLLBAR_MODE_ACTIVE);
+    // A flex item does not shrink below its content unless it is allowed to.
+    // Without this the workspace grew past the page on every app that has more
+    // panels than the panel is tall, and pushed the action bar and the activity
+    // strip off the bottom of the screen instead of scrolling inside its box.
+    lv_obj_set_style_min_height(w, 0, 0);
+    lv_obj_set_style_max_height(w, lv_pct(100), 0);
     return w;
 }
 
