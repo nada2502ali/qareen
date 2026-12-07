@@ -23,8 +23,6 @@ static size_t s_naps;
 static SemaphoreHandle_t s_lock;
 static SemaphoreHandle_t s_done;
 static volatile bool s_scan_done;
-static hb_radio_mode_t s_mode = HB_RADIO_IDLE;
-static char s_owner[HB_ID_LEN];
 
 static void lock_init(void)
 {
@@ -52,47 +50,11 @@ static hb_result_t ensure_init(void)
 
 hb_cap_t hb_hal_wifi_state(void)
 {
-    if (s_mode != HB_RADIO_IDLE) return HB_CAP_BUSY;
+    if (hb_hal_radio_mode() != HB_RADIO_IDLE) return HB_CAP_BUSY;
     return HB_CAP_READY;
 }
 
-hb_result_t hb_hal_radio_acquire(const char *owner, hb_radio_mode_t mode)
-{
-    lock_init();
-    if (!owner) return HB_ERR_ARG;
-    if (xSemaphoreTake(s_lock, pdMS_TO_TICKS(50)) != pdTRUE) return HB_ERR_BUSY;
-    hb_result_t r = HB_OK;
-    if (s_mode != HB_RADIO_IDLE && strcmp(s_owner, owner) != 0) {
-        r = HB_ERR_BUSY;
-    } else {
-        if (s_mode != mode && s_mode != HB_RADIO_IDLE) {
-            // switching modes always drops the previous one first
-            if (s_mode == HB_RADIO_MONITOR) esp_wifi_set_promiscuous(false);
-        }
-        s_mode = mode;
-        snprintf(s_owner, sizeof(s_owner), "%s", owner);
-        if (mode == HB_RADIO_MONITOR) {
-            if (ensure_init() != HB_OK) { s_mode = HB_RADIO_IDLE; r = HB_ERR_NO_HW; }
-        }
-    }
-    xSemaphoreGive(s_lock);
-    return r;
-}
 
-void hb_hal_radio_release(const char *owner)
-{
-    lock_init();
-    if (!owner || xSemaphoreTake(s_lock, pdMS_TO_TICKS(50)) != pdTRUE) return;
-    if (strcmp(s_owner, owner) == 0) {
-        if (s_mode == HB_RADIO_MONITOR) esp_wifi_set_promiscuous(false);
-        s_mode = HB_RADIO_IDLE;
-        s_owner[0] = 0;
-    }
-    xSemaphoreGive(s_lock);
-}
-
-hb_radio_mode_t hb_hal_radio_mode(void) { return s_mode; }
-const char *hb_hal_radio_owner(void) { return s_owner; }
 
 static void scan_event_handler(void *arg, esp_event_base_t base, int32_t id, void *data)
 {
@@ -143,6 +105,7 @@ hb_result_t hb_hal_wifi_scan(uint32_t timeout_ms, size_t *count)
             s_aps[i].rssi = recs[i].rssi;
             s_aps[i].channel = recs[i].primary;
             s_aps[i].auth = (uint8_t)recs[i].authmode;
+            memcpy(s_aps[i].bssid, recs[i].bssid, 6);
         }
         s_naps = got;
         xSemaphoreGive(s_lock);

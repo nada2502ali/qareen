@@ -16,6 +16,13 @@ test: mbedcrypto rsn
 	$(CC) $(CFLAGS) $(SRC) $(MBED_LIB) -o test_crypto
 	./test_crypto fixtures
 
+# Sanitizers on: this is the merge gate for the parser contract (fixed buffers,
+# checked lengths, no VLA), not a benchmark.
+fuzz:
+	$(CC) -std=c11 -O1 -g -Wall -Wextra -Wvla -Werror -fsanitize=address,undefined -fno-sanitize-recover=all \
+	  -I../../components/qareen/src/core fuzz_rsn.c ../../components/qareen/src/core/hb_rsn.c -o fuzz_rsn
+	./fuzz_rsn 200000
+
 # The RSN parser is pure C with no dependencies, so it is tested against fixed
 # elements instead of only against whatever the air happens to carry.
 rsn:
@@ -23,6 +30,6 @@ rsn:
 	./test_rsn
 
 clean:
-	rm -f test_crypto test_rsn
+	rm -f test_crypto test_rsn fuzz_rsn
 
-.PHONY: test mbedcrypto rsn clean
+.PHONY: test mbedcrypto rsn fuzz clean

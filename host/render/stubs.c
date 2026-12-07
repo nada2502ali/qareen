@@ -172,3 +172,7 @@ hb_result_t hb_netmgr_set_xfer(bool on) { (void)on; return HB_OK; }
 hb_result_t hb_web_start(void) { return HB_OK; }
 void hb_web_stop(void) {}
 bool hb_web_running(void) { return false; }
+hb_result_t hb_netmgr_join(const char *ssid, const char *pass) { (void)ssid; (void)pass; return HB_ERR_NO_HW; }
+hb_result_t hb_netmgr_forget(void) { return HB_OK; }
+bool hb_netmgr_joined(void) { return false; }
+const char *hb_netmgr_ip(void) { return "--"; }

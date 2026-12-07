@@ -5,6 +5,8 @@
 #include "hb_time.h"
 #include "hb_versions.h"
 #include "hb_evidence.h"
+#include "hb_netmgr.h"
+#include "hb_web.h"
 #include "hb_config.h"
 #include <stdio.h>
 #include <string.h>
@@ -26,6 +28,9 @@ static void help(void)
     printf("  lock set <pin>  set a 4-8 digit PIN\n");
     printf("  lock clear <pin> clear it, PIN required\n");
     printf("  case            evidence case\n");
+    printf("  join <ssid> [pass]   join a network\n");
+    printf("  ap on|off       management access point\n");
+    printf("  xfer on|off     file transfer page (token still required)\n");
     printf("  reboot\n");
 }
 
@@ -82,6 +87,22 @@ static void run(char *line)
             else if (!hb_lock_verify(arg + 6)) printf("wrong PIN\n");
             else { hb_lock_clear(); printf("PIN cleared\n"); }
         } else printf("usage: lock [set <pin> | clear <pin>]\n");
+    } else if (!strcmp(line, "join")) {
+        char *sp = arg ? strchr(arg, ' ') : NULL;
+        if (sp) *sp++ = 0;
+        hb_result_t r = hb_netmgr_join(arg, sp);
+        printf("%s\n", r == HB_OK ? "joining" : "refused: ssid required");
+    } else if (!strcmp(line, "ap")) {
+        if (arg && !strcmp(arg, "on")) {
+            if (hb_netmgr_ap_start() == HB_OK && hb_web_start() == HB_OK) {
+                printf("ap up: %s, token %s\n", hb_netmgr_ap_ssid(), hb_netmgr_token());
+            } else printf("ap failed\n");
+        } else if (arg && !strcmp(arg, "off")) { hb_web_stop(); hb_netmgr_ap_stop(); printf("ap down\n"); }
+        else printf("ap is %s; usage: ap on|off\n", hb_netmgr_ap_running() ? "up" : "down");
+    } else if (!strcmp(line, "xfer")) {
+        if (arg && !strcmp(arg, "on")) { hb_netmgr_set_xfer(true); printf("transfer on: token still required\n"); }
+        else if (arg && !strcmp(arg, "off")) { hb_netmgr_set_xfer(false); printf("transfer off\n"); }
+        else printf("transfer is %s; usage: xfer on|off\n", hb_netmgr_xfer_enabled() ? "on" : "off");
     } else if (!strcmp(line, "reboot")) {
         printf("rebooting\n");
         vTaskDelay(pdMS_TO_TICKS(100));

@@ -2,12 +2,53 @@
 #include "hb_hal.h"
 #include "hb_task.h"
 #include "hb_log.h"
+#include "hb_netmgr.h"
 #include <stdio.h>
 
 static hb_task_t s_task;
 static volatile bool s_dirty, s_busy;
 static lv_obj_t *s_list, *s_meta;
 static lv_timer_t *s_poll;
+static void refresh(void);
+static int s_sel = -1;
+static hb_wifi_ap_t s_picked;
+
+// The auth field is the driver's enumeration, not ours. Names for the ones a
+// person will meet, and a number for anything else rather than a guess.
+static const char *sec_name(uint8_t a)
+{
+    switch (a) {
+    case 0: return "open";
+    case 1: return "WEP";
+    case 2: return "WPA-PSK";
+    case 3: return "WPA2-PSK";
+    case 4: return "WPA/WPA2";
+    case 5: return "WPA2-ENT";
+    case 6: return "WPA3-PSK";
+    case 7: return "WPA2/WPA3";
+    case 8: return "WPA3-ENT";
+    default: return "other";
+    }
+}
+
+static void pick_cb(lv_event_t *e)
+{
+    int i = (int)(intptr_t)lv_event_get_user_data(e);
+    hb_wifi_ap_t aps[24];
+    size_t n = hb_hal_wifi_results(aps, 24);
+    if (i < 0 || (size_t)i >= n) return;
+    s_sel = i;
+    s_picked = aps[i];
+    if (s_meta) {
+        char b[96];
+        snprintf(b, sizeof(b), "%s  %02x:%02x:%02x:%02x:%02x:%02x  ch %u  %d dBm  %s",
+                 s_picked.ssid, s_picked.bssid[0], s_picked.bssid[1], s_picked.bssid[2],
+                 s_picked.bssid[3], s_picked.bssid[4], s_picked.bssid[5],
+                 s_picked.channel, s_picked.rssi, sec_name(s_picked.auth));
+        lv_label_set_text(s_meta, b);
+    }
+    refresh();
+}
 
 static void work(void *arg)
 {
@@ -39,16 +80,36 @@ static void refresh(void)
         char right[26];
         snprintf(right, sizeof(right), "ch %u   %d dBm", aps[i].channel, aps[i].rssi);
         uint32_t col = aps[i].rssi > -60 ? HB_C_OK : aps[i].rssi > -75 ? HB_C_WARN : HB_C_DANGER;
-        hb_app_row(s_list, aps[i].ssid[0] ? aps[i].ssid : "<hidden>", right, col);
+        lv_obj_t *row = hb_app_row(s_list, aps[i].ssid[0] ? aps[i].ssid : "<hidden>", right, col);
+        if (row) {
+            lv_obj_add_flag(row, LV_OBJ_FLAG_CLICKABLE);
+            lv_obj_add_event_cb(row, pick_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i);
+            if (i == s_sel) lv_obj_set_style_bg_color(row, hb_hex(HB_C_BG2), 0);
+        }
     }
-    if (s_meta) {
-        char b[48];
-        snprintf(b, sizeof(b), "%u access points, receive only", (unsigned)n);
+    if (s_meta && s_sel < 0) {
+        char b[64];
+        snprintf(b, sizeof(b), "%u access points, receive only. Pick one to read its details.", (unsigned)n);
         lv_label_set_text(s_meta, b);
     }
 }
 
 static void poll_cb(lv_timer_t *t) { (void)t; if (s_dirty) { s_dirty = false; refresh(); } }
+
+static void join_cb(lv_event_t *e)
+{
+    (void)e;
+    if (s_sel < 0 || !s_meta) { if (s_meta) lv_label_set_text(s_meta, "pick an access point first"); return; }
+    if (s_picked.auth != 0) {
+        // There is no keyboard on this board, so a key is typed at the console and
+        // the screen says exactly that instead of opening a dead dialog.
+        lv_label_set_text_fmt(s_meta, "%s needs a key: console 'join <ssid> <pass>'", s_picked.ssid);
+        return;
+    }
+    hb_result_t r = hb_netmgr_join(s_picked.ssid, NULL);
+    if (r == HB_OK) lv_label_set_text_fmt(s_meta, "joining %s", s_picked.ssid);
+    else lv_label_set_text_fmt(s_meta, "cannot join %s (%d)", s_picked.ssid, (int)r);
+}
 
 static void scan_cb(lv_event_t *e)
 {
@@ -84,6 +145,7 @@ static lv_obj_t *view(lv_obj_t *parent)
     lv_obj_set_flex_flow(bar, LV_FLEX_FLOW_ROW);
     lv_obj_set_style_pad_column(bar, 8, 0);
     hb_button(bar, "SCAN", HB_C_BLUE, scan_cb, NULL);
+    hb_button(bar, "JOIN", HB_C_OK, join_cb, NULL);
     hb_button(bar, "STOP", HB_C_TXT2, stop_cb, NULL);
 
     s_poll = lv_timer_create(poll_cb, 400, NULL);

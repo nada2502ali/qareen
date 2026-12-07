@@ -33,6 +33,7 @@ size_t hb_hal_modules(hb_module_t *out, size_t max)
 hb_result_t hb_hal_rescan(void) { return HB_OK; }
 hb_cap_t hb_hal_wifi_state(void) { return HB_CAP_READY; }
 hb_result_t hb_hal_radio_acquire(const char *o, hb_radio_mode_t m) { (void)o; (void)m; return HB_OK; }
+uint32_t hb_hal_radio_refusals(void) { return 0; }
 void hb_hal_radio_release(const char *o) { (void)o; }
 hb_radio_mode_t hb_hal_radio_mode(void) { return HB_RADIO_IDLE; }
 const char *hb_hal_radio_owner(void) { return ""; }

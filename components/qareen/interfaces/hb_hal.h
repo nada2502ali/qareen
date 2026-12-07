@@ -24,9 +24,22 @@ typedef struct {
 } hb_module_t;
 
 typedef enum { HB_CAP_UNAVAILABLE = 0, HB_CAP_READY, HB_CAP_BUSY } hb_cap_t;
-typedef enum { HB_RADIO_IDLE = 0, HB_RADIO_SCAN, HB_RADIO_MONITOR } hb_radio_mode_t;
+typedef enum {
+    HB_RADIO_IDLE = 0,
+    HB_RADIO_SCAN,
+    HB_RADIO_MONITOR,
+    HB_RADIO_NFC,
+    HB_RADIO_SUBGHZ,
+    HB_RADIO_IR,
+} hb_radio_mode_t;
 
-typedef struct { char ssid[33]; int8_t rssi; uint8_t channel; uint8_t auth; } hb_wifi_ap_t;
+typedef struct {
+    char ssid[33];
+    int8_t rssi;
+    uint8_t channel;
+    uint8_t auth;
+    uint8_t bssid[6];
+} hb_wifi_ap_t;
 typedef struct { char name[24]; uint8_t addr[6]; int8_t rssi; uint8_t addr_type; } hb_ble_dev_t;
 
 // --- lifecycle / board -------------------------------------------------------
@@ -44,6 +57,8 @@ hb_result_t hb_hal_radio_acquire(const char *owner, hb_radio_mode_t mode);
 void hb_hal_radio_release(const char *owner);
 hb_radio_mode_t hb_hal_radio_mode(void);
 const char *hb_hal_radio_owner(void);
+/* Refusals since boot: a shared bus that answers "not found" is usually this. */
+uint32_t hb_hal_radio_refusals(void);
 hb_result_t hb_hal_wifi_scan(uint32_t timeout_ms, size_t *count);
 size_t hb_hal_wifi_results(hb_wifi_ap_t *out, size_t max);
 // Passive monitoring: frames go to the callback, nothing is transmitted.

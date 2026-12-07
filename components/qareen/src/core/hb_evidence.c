@@ -3,6 +3,8 @@
 #include <string.h>
 #include <time.h>
 #include <sys/stat.h>
+#include <unistd.h>
+#include <stdlib.h>
 #include "mbedtls/sha256.h"
 #include "esp_timer.h"
 #include "hb_log.h"
@@ -69,11 +71,30 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
     mkdir(dir, 0777);
     snprintf(path, sizeof(path), "%s/%s", dir, filename);
 
-    FILE *f = fopen(path, "wb");
-    if (!f) { HB_LOGE("evidence", "cannot open %s", path); return HB_ERR; }
+    // Temp, flush, rename: a power cut mid-write leaves the previous artifact
+    // intact rather than a half file with a good name. Then the bytes are read
+    // back and hashed, because a write that returned success is not the same
+    // thing as a file that can be read.
+    char tmp[112];
+    snprintf(tmp, sizeof(tmp), "%s.part", path);
+    FILE *f = fopen(tmp, "wb");
+    if (!f) { HB_LOGE("evidence", "cannot open %s", tmp); return HB_ERR; }
     size_t wrote = fwrite(data, 1, len, f);
+    if (fflush(f) != 0 || fsync(fileno(f)) != 0) { fclose(f); remove(tmp); HB_LOGE("evidence", "flush failed %s", tmp); return HB_ERR; }
     fclose(f);
-    if (wrote != len) { HB_LOGE("evidence", "short write %s", path); return HB_ERR; }
+    if (wrote != len) { remove(tmp); HB_LOGE("evidence", "short write %s", tmp); return HB_ERR; }
+    if (rename(tmp, path) != 0) { remove(tmp); HB_LOGE("evidence", "rename failed %s", path); return HB_ERR; }
+
+    {
+        FILE *v = fopen(path, "rb");
+        if (!v) { HB_LOGE("evidence", "read back failed %s", path); return HB_ERR; }
+        uint8_t *back = (uint8_t *)malloc(len ? len : 1);
+        size_t got = back ? fread(back, 1, len, v) : 0;
+        fclose(v);
+        bool same = back && got == len && memcmp(back, data, len) == 0;
+        free(back);
+        if (!same) { remove(path); HB_LOGE("evidence", "read back differs %s", path); return HB_ERR; }
+    }
 
     uint8_t digest[32];
     mbedtls_sha256((const unsigned char *)data, len, digest, 0);

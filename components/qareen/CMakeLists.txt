@@ -8,7 +8,7 @@ idf_component_register(
     "src/core/hb_chain.c" "src/core/hb_claim.c" "src/core/hb_task.c" "src/core/hb_sys.c"
     "src/core/hb_evidence.c" "src/core/hb_rsn.c" "src/core/hb_time.c" "src/core/hb_lock.c"
     "src/core/hb_console.c" "src/net/hb_netmgr.c" "src/net/hb_web.c" "boards/hb_board_profile.c"
-    "interfaces/hb_panel.c" "interfaces/hb_hal_board.c" "interfaces/hb_hal_wifi.c"
+    "interfaces/hb_panel.c" "interfaces/hb_hal_board.c" "interfaces/hb_radio.c" "interfaces/hb_hal_wifi.c"
     "interfaces/hb_hal_ble.c" "interfaces/hb_hal_gpio.c" "interfaces/hb_hal_ir.c"
     "interfaces/hb_hal_nfc.c" "interfaces/hb_hal_subghz.c" "interfaces/hb_hal_sensor.c"
     "interfaces/hb_hal_input.c" "interfaces/hb_hal_storage.c" "interfaces/hb_hal_power.c"
