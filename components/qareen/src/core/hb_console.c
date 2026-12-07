@@ -266,7 +266,13 @@ static void run(char *line)
             hb_effect_proof_t proof;
             memset(&proof, 0, sizeof proof);
             hb_effect_proof_set(&proof, false, "no-read-back", "device restarts, nothing to observe after");
-            hb_effect_record(HB_EFFECT_CONSOLE_WRITE, 0, "recovery:reboot", HB_OK, &proof);
+            /* Q146: this used to write a CONSOLE_WRITE record with no gate call, so the
+             * chain held an authorised-looking console write on a device whose boot state
+             * would refuse one. It is recorded as what it is: an action that did not pass
+             * the gate, because in recovery there is no gate to ask. */
+            hb_effect_record_ungated(HB_EFFECT_CONSOLE_WRITE, 0, "recovery:reboot", HB_OK, &proof);
+            printf("RECOVERY: this restart is recorded as NOT gated - the device could not\n"
+                   "verify itself, so there was no gate to ask.\n");
             /* There is no other image. Nothing in this tree writes ota_1, there is no
              * esp_ota_* call anywhere, and the bootloader is not pointed at the second
              * slot: the device restarts the same image, re-runs the same check and comes

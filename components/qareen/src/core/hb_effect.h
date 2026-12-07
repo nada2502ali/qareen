@@ -54,5 +54,10 @@ hb_result_t hb_effect_run_gated(hb_effect_t e, uint32_t target_ip_be, const char
 
 // Record an outcome for an effect whose gate was asked elsewhere (the IR front
 // end gates itself at the hardware boundary). No gate call, no second decision.
+// The same record for an action that did NOT pass the gate, with "gated":false. Only for
+// surfaces that run when the gate cannot be asked at all (the recovery console, Q146).
+void hb_effect_record_ungated(hb_effect_t e, uint32_t target_ip_be, const char *source,
+                              hb_result_t result, const hb_effect_proof_t *proof);
+
 void hb_effect_record(hb_effect_t e, uint32_t target_ip_be, const char *source,
                       hb_result_t result, const hb_effect_proof_t *proof);

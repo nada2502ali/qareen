@@ -19,7 +19,7 @@ void hb_effect_proof_set(hb_effect_proof_t *p, bool proved, const char *kind, co
 
 #ifndef HB_HOST_BUILD
 static void write_record(hb_effect_t e, uint32_t target_ip_be, const char *source,
-                         hb_result_t result, const hb_effect_proof_t *proof)
+                         hb_result_t result, const hb_effect_proof_t *proof, bool gated)
 {
     const hb_scope_t *s = hb_scope_current();
     char target[16];
@@ -38,11 +38,12 @@ static void write_record(hb_effect_t e, uint32_t target_ip_be, const char *sourc
      * ambiguous. Q140: the effect is the machine key, with the display name beside it. */
     const int n = snprintf(rec, sizeof rec,
         "{\"schema\":1,\"effect\":\"%s\",\"effect_name\":\"%s\",\"outcome\":%d,"
-        "\"effect_ran\":%s,\"observed\":%s,\"proof_kind\":\"%s\","
+        "\"gated\":%s,\"effect_ran\":%s,\"observed\":%s,\"proof_kind\":\"%s\","
         "\"proof\":\"%s\",\"target\":\"%s\",\"source\":\"%s\",\"token\":\"%s\","
         "\"operator\":\"%s\",\"mode\":\"%s\",\"clock\":\"%s\",\"time_unix\":%ld,"
         "\"monotonic_ms\":%llu}\n",
         hb_gate_effect_key(e), hb_gate_effect_name(e), (int)result,
+        gated ? "true" : "false",
         result == HB_OK ? "true" : "false",
         (proof && proof->proved) ? "true" : "false",
         (proof && proof->kind[0]) ? proof->kind : "none",
@@ -60,11 +61,26 @@ static void write_record(hb_effect_t e, uint32_t target_ip_be, const char *sourc
 }
 #endif
 
+/* Q146: an action that happened WITHOUT passing the gate - the recovery console's restart,
+ * which exists for the case where the device cannot verify itself and therefore has no gate
+ * to ask. It writes the same record with "gated":false rather than a record that looks
+ * authorised. A record that says "allowed" about an action nothing allowed is worse than no
+ * record, because it reads as permission. */
+void hb_effect_record_ungated(hb_effect_t e, uint32_t target_ip_be, const char *source,
+                              hb_result_t result, const hb_effect_proof_t *proof)
+{
+#ifndef HB_HOST_BUILD
+    write_record(e, target_ip_be, source, result, proof, false);
+#else
+    (void)e; (void)target_ip_be; (void)source; (void)result; (void)proof;
+#endif
+}
+
 void hb_effect_record(hb_effect_t e, uint32_t target_ip_be, const char *source,
                       hb_result_t result, const hb_effect_proof_t *proof)
 {
 #ifndef HB_HOST_BUILD
-    write_record(e, target_ip_be, source, result, proof);
+    write_record(e, target_ip_be, source, result, proof, true);
 #else
     (void)e; (void)target_ip_be; (void)source; (void)result; (void)proof;
 #endif

@@ -86,3 +86,12 @@ hb_ui_show_recovery  components/qareen/src/ui/hb_ui.c  no caller found at the ga
 hb_ui_snap_page  components/qareen/src/ui/hb_ui.c  no caller found at the gate's first run
 hb_ui_workspace  components/qareen/src/ui/hb_ui.c  no caller found at the gate's first run
 hb_ui_workspace_height  components/qareen/src/ui/hb_ui.c  no caller found at the gate's first run
+hb_ui_header  multi-line definition the gate could not see until its parser was fixed (2026-12-07): every screen draws its own header
+hb_gauge  multi-line definition the gate could not see until its parser was fixed (2026-12-07): a widget no screen uses yet
+hb_chain_verify  multi-line definition the gate could not see until its parser was fixed (2026-12-07): the replay a verifier would use; no device path verifies a chain yet, hb_claims.h says so
+hb_manifest_check_rollback  multi-line definition the gate could not see until its parser was fixed (2026-12-07): rollback refusal, waiting on the Q96 policy decision
+hb_effect_run  multi-line definition the gate could not see until its parser was fixed (2026-12-07): the UNGATED runner - every live path calls hb_effect_run_gated, so this one is a footgun with no caller
+hb_crypto_sign  multi-line definition the gate could not see until its parser was fixed (2026-12-07): signing for station tooling; the device holds no private key (Q96)
+hb_crypto_sign_rsa  multi-line definition the gate could not see until its parser was fixed (2026-12-07): same, the RSA path
+hb_proto_decode  multi-line definition the gate could not see until its parser was fixed (2026-12-07): protocol codec with no caller yet
+hb_proto_encode  multi-line definition the gate could not see until its parser was fixed (2026-12-07): same

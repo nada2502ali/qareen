@@ -2136,3 +2136,23 @@ ALLOW (still an unrecorded authorisation), a log line plus its own refusal code 
 `HB_GATE_REFUSED_UNRECORDED`, "refused: the authorisation could not be recorded"). A card
 that is absent is still a stated state (`HB_ERR_NO_HW` keeps the decision); a card that
 cannot take the record now refuses.
+
+## Q146 - the recovery restart is recorded as NOT gated
+The recovery console wrote a CONSOLE_WRITE record with no gate call, so the chain held an
+authorised-looking console write on a device whose boot state would refuse one. Candidates:
+route it through the gate (in recovery the gate cannot be asked - the device could not verify
+itself, which is why this console exists), write no record (the restart is the one action a
+stuck device must be able to take, and an unrecorded restart is the gap), record it as
+ungated (chosen: `hb_effect_record_ungated()`, `"gated":false`, and the console says so in
+plain words). Every other effect record now carries `"gated":true` explicitly, so the field
+is a fact rather than an absence.
+
+## The caller gate could not see a multi-line signature
+`check_callers.py` matched one line, so `void f(int a,\n int b)` was invisible: 29
+definitions were uncounted (297 reported against 326 real) and 9 with no caller passed the
+gate unseen, including `hb_effect_run` - the UNGATED runner, which no live path uses because
+everything calls `hb_effect_run_gated`. The parser now joins parameter lists across lines.
+The 9 are on the baseline with a reason each, which raises the ceiling from 83 to 92: a
+visible act in the same commit, as the rule requires, not an amnesty. This is the same
+lesson as the rest of the night - a checker that only sees what it can enumerate hides the
+defect it exists to catch.

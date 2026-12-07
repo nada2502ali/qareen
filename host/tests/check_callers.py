@@ -62,6 +62,14 @@ DEF_RE = re.compile(r"^\s*(?!static\b)([A-Za-z_][A-Za-z0-9_]*(?:\s+[A-Za-z_][A-Z
 
 def definitions(path):
     code = strip_code(path.read_text(errors="replace"))
+    # A signature can span lines. The regex matches one line, so
+    # "void f(int a,\n       int b)\n{" was invisible to this gate - and a gate that only
+    # sees what it can enumerate is the defect it was written to catch. Join the parameter
+    # list before matching, repeatedly, so nested parentheses are handled too.
+    prev = None
+    while prev != code:
+        prev = code
+        code = re.sub(r"\(([^(){};]*)\n([^(){};]*)\)", r"(\1 \2)", code)
     lines = code.splitlines()
     depth = 0
     names = []
