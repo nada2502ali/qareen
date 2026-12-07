@@ -39,7 +39,13 @@ def excluded():
         if not line or line.startswith("#"):
             continue
         path, _, why = line.partition("  ")
-        rows[path.strip()] = why.strip()
+        path, why = path.strip(), why.strip()
+        # A path with no reason is not a decision, it is a hole with a filename.
+        # The check used to accept it and then report "N excluded with a reason",
+        # which counted lines rather than reasons (Q84).
+        if not why:
+            sys.exit(f"check_srcset: {path} is excluded with no reason; say what covers it")
+        rows[path] = why
     return rows
 
 dev, host, exc = device_set(), host_set(), excluded()

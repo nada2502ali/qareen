@@ -1622,3 +1622,21 @@ Side effect worth naming: `hb_board_profile.c` was excluded from the host build 
 because of one `sdkconfig.h` include, so the host could not run the profile at all.
 It compiles on the host now (the include is guarded), which is what lets the host
 claim the same pins as the device.
+
+## D114 - Q84: the exclusion list is checked, and the warn gate now grows by itself
+
+`check_srcset.py` split each exclusion on two spaces and never checked that a reason
+followed, so a line holding only a path was accepted and the closing line still said
+"34 excluded with a reason" - it counted lines, not reasons. A source could be taken
+out of the warn gate by typing its path alone. Fixed: an exclusion with no reason
+fails the check by name, proved red with a path-only line.
+
+The second half is the one that shrinks the hole instead of guarding it. A prose
+reason cannot prove a file *cannot* compile, so the check now compiles every excluded
+source with the same flags `make warn` uses and reports the ones that build. Ten of
+the 33 did: hb_hal_ir.c, hb_hal_nfc.c, hb_hal_subghz.c, hb_boottrust.c,
+hb_boottrust_card.c, hb_chain.c, hb_manifest.c, hb_perm.c, hb_proto.c, hb_store.c.
+`make warn` compiles SRC_HB plus that derived list, so the gate went from 48 sources
+to 60 without a single file being hand-added, and all 60 fit their buffers. The
+remaining 23 genuinely need ESP-IDF and stay excluded, with the count printed every
+run so the number is visible rather than asserted.
