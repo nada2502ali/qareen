@@ -31,6 +31,8 @@ tests:
 	@/tmp/hb-tests/t-detect
 	$(CC) -O1 -g -Wall -Wextra -DHB_HOST_BUILD -I../../components/qareen -I../../components/qareen/src/core -o /tmp/hb-tests/t-rsn ../tests/test_rsn.c ../../components/qareen/src/core/hb_rsn.c
 	@/tmp/hb-tests/t-rsn
+	$(CC) -O1 -g -Wall -Wextra -DHB_HOST_BUILD -I../port/include -I../../components/qareen -I../../components/qareen/src/core -o /tmp/hb-tests/t-log ../tests/test_log.c ../../components/qareen/src/core/hb_log.c
+	@/tmp/hb-tests/t-log
 
 claims: render
 	./render claims
