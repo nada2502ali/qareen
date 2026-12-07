@@ -255,13 +255,24 @@ lv_obj_t *hb_status_bar(lv_obj_t *parent)
     lv_obj_add_flag(right, LV_OBJ_FLAG_USER_1);   // marker for refresh
 
     lv_obj_t *clock = hb_label(right, "--:--", HB_C_TXT, f->f_sm);
-    hb_icon(right, HB_ICON_WIFI, 24, HB_C_CYAN);
-    hb_icon(right, HB_ICON_BLE, 24, HB_C_BLUE);
+    lv_obj_set_user_data(clock, (void *)"clock");
+    lv_obj_t *wifi_i = hb_icon(right, HB_ICON_WIFI, 24, HB_C_CYAN);
+    lv_obj_t *ble_i = hb_icon(right, HB_ICON_BLE, 24, HB_C_BLUE);
     lv_obj_t *bat = hb_icon(right, HB_ICON_BATTERY, 24, HB_C_OK);
     lv_obj_t *pct = hb_label(right, "100%", HB_C_TXT2, f->f_xs);
     lv_obj_t *temp = hb_label(right, "-- \xC2\xB0" "C", HB_C_TXT2, f->f_xs);
-    lv_obj_add_flag(temp, LV_OBJ_FLAG_USER_2);
     lv_obj_t *fat = hb_label(right, "FAT", HB_C_TXT2, f->f_xs);
+    /* Every item is tagged with what it is, and the refresh finds them by the tag. It used to find them by
+     * position - child 0 the clock, 1 and 2 the Wi-Fi and BLE glyphs - so inserting one item shifted every
+     * other one and the bar wrote the battery percentage into the clock. Two places agreeing about a
+     * position rather than about an item is the fault this whole night has been made of. */
+    lv_obj_set_user_data(wifi_i, (void *)"wifi");
+    lv_obj_set_user_data(ble_i, (void *)"ble");
+    lv_obj_set_user_data(bat, (void *)"battery");
+    lv_obj_set_user_data(pct, (void *)"pct");
+    lv_obj_set_user_data(temp, (void *)"temp");
+    lv_obj_set_user_data(fat, (void *)"fat");
+    lv_obj_add_flag(temp, LV_OBJ_FLAG_USER_2);
 
     // The bar sheds what it cannot hold, measured rather than guessed. Both
     // clusters are content-sized inside a space-between row, so when they do not
@@ -305,32 +316,55 @@ lv_obj_t *hb_status_bar(lv_obj_t *parent)
     return bar;
 }
 
+/* Find a strip item by the tag it was created with. NULL when the tag is missing, and the caller says so
+ * out loud: a lookup that quietly returns child 0 writes the wrong value into the wrong box. */
+static lv_obj_t *strip_item(lv_obj_t *right, const char *tag)
+{
+    if (!right || !tag) return NULL;
+    const uint32_t n = lv_obj_get_child_count(right);
+    for (uint32_t i = 0; i < n; i++) {
+        lv_obj_t *c = lv_obj_get_child(right, i);
+        const char *t = (const char *)lv_obj_get_user_data(c);
+        if (t && strcmp(t, tag) == 0) return c;
+    }
+    return NULL;
+}
+
 void hb_status_bar_refresh(lv_obj_t *bar)
 {
     if (!bar) return;
     const hb_sys_state_t *st = hb_sys_state();
     lv_obj_t *right = lv_obj_get_child(bar, 1);
     if (!right) return;
-    uint32_t n = lv_obj_get_child_count(right);
-    if (n < 7) return;
+    lv_obj_t *c_clock = strip_item(right, "clock");
+    lv_obj_t *c_wifi = strip_item(right, "wifi");
+    lv_obj_t *c_ble = strip_item(right, "ble");
+    lv_obj_t *c_bat = strip_item(right, "battery");
+    lv_obj_t *c_pct = strip_item(right, "pct");
+    lv_obj_t *c_fat = strip_item(right, "fat");
+    if (!c_clock || !c_wifi || !c_ble || !c_bat || !c_pct || !c_fat) {
+        HB_LOGE("status", "the strip is missing an item (%s%s%s%s%s%s) - nothing is updated rather than "
+                "something updated in the wrong box",
+                c_clock ? "" : " clock", c_wifi ? "" : " wifi", c_ble ? "" : " ble",
+                c_bat ? "" : " battery", c_pct ? "" : " pct", c_fat ? "" : " fat");
+        return;
+    }
     // One 2.4 GHz module is shared by Wi-Fi and BLE in time slices, so the bar
     // names whichever one holds it. No screen may imply both are covered.
     const char *owner = hb_hal_radio_owner();
     char clock[24];
     if (owner && owner[0]) snprintf(clock, sizeof(clock), "%s RF", owner);
     else snprintf(clock, sizeof(clock), "%s", hb_sys_time_str());
-    lv_label_set_text(lv_obj_get_child(right, 0), clock);
-    lv_obj_set_style_text_color(lv_obj_get_child(right, 1),
-                                hb_hex(st->wifi_up ? HB_C_CYAN : HB_C_DISABLED), 0);
-    lv_obj_set_style_text_color(lv_obj_get_child(right, 2),
-                                hb_hex(st->bt_up ? HB_C_BLUE : HB_C_DISABLED), 0);
-    lv_obj_set_style_text_color(lv_obj_get_child(right, 3),
+    lv_label_set_text(c_clock, clock);
+    lv_obj_set_style_text_color(c_wifi, hb_hex(st->wifi_up ? HB_C_CYAN : HB_C_DISABLED), 0);
+    lv_obj_set_style_text_color(c_ble, hb_hex(st->bt_up ? HB_C_BLUE : HB_C_DISABLED), 0);
+    lv_obj_set_style_text_color(c_bat,
                                 hb_hex(st->battery_pct > 30 ? HB_C_OK : (st->battery_pct > 15 ? HB_C_WARN : HB_C_DANGER)), 0);
     char raw[12], b[16];   /* %d of a wild int is 10 digits plus '%' plus NUL */
     snprintf(raw, sizeof(raw), "%d%%", st->battery_pct);
-    lv_label_set_text(lv_obj_get_child(right, 4), hb_stat_fmt(st->battery_src, raw, b, sizeof b));
-    lv_label_set_text(lv_obj_get_child(right, 6), st->sd_ok ? "FAT" : "--");
-    lv_obj_set_style_text_color(lv_obj_get_child(right, 6), hb_hex(st->sd_ok ? HB_C_TXT2 : HB_C_DISABLED), 0);
+    lv_label_set_text(c_pct, hb_stat_fmt(st->battery_src, raw, b, sizeof b));
+    lv_label_set_text(c_fat, st->sd_ok ? "FAT" : "--");
+    lv_obj_set_style_text_color(c_fat, hb_hex(st->sd_ok ? HB_C_TXT2 : HB_C_DISABLED), 0);
 }
 
 // ---------------------------------------------------------------- primitives
