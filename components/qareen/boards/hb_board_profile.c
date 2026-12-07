@@ -6,77 +6,10 @@
 
 // Pin maps come from the vendor's own documentation; docs/REPO.md repeats the
 // exact pages. Do not edit a pin here without re-reading the source.
-static const hb_board_profile_t s_profiles[] = {
-    {
-        .id = "t-embed-cc1101", .name = "LilyGo T-Embed CC1101",
-        .doc = "wiki.lilygo.cc t-embed-cc1101 + LilyGo/T-Embed-CC1101 README",
-        .panel_bus = HB_PANEL_ST7789_SPI, .width = 170, .height = 320,
-        .swap_xy = true, .mirror_x = true, .mirror_y = false, .invert = true, .no_reset = true,
-        .cs = 41, .dc = 16, .sclk = 11, .mosi = 9, .rst = -1, .bl = 21,
-        .input = HB_INPUT_ENCODER, .in_a = 4, .in_b = 5, .in_key = 0,
-        .devices = HB_DEV_CC1101 | HB_DEV_PN532 | HB_DEV_IR | HB_DEV_ENCODER | HB_DEV_SD | HB_DEV_BATTERY,
-        .radio_cs = 44, .radio_irq = 43, .radio_sw0 = 48, .radio_sw1 = 47,
-        .i2c_sda = 8, .i2c_scl = 18, .sd_cs = 39, .sd_mosi = 9, .sd_miso = 10, .sd_sclk = 11,
-        .pwr_en = 15, .batt_adc = -1,
-    },
-    {
-        .id = "t-deck", .name = "LilyGo T-Deck",
-        .doc = "wiki.lilygo.cc t-deck Pin Mapping",
-        .panel_bus = HB_PANEL_ST7789_SPI, .width = 320, .height = 240,
-        .swap_xy = false, .mirror_x = true, .mirror_y = true, .invert = true, .no_reset = true,
-        .cs = 12, .dc = 11, .sclk = 40, .mosi = 41, .rst = -1, .bl = 42,
-        .input = HB_INPUT_TRACKBALL, .in_a = 3, .in_b = 2, .in_key = 0,
-        .devices = HB_DEV_SX1262 | HB_DEV_KEYBOARD | HB_DEV_TRACKBALL | HB_DEV_SD | HB_DEV_BATTERY,
-        .radio_cs = 9, .radio_busy = 13, .radio_rst = 17, .radio_dio1 = 45,
-        .i2c_sda = 18, .i2c_scl = 8, .sd_cs = 39, .sd_mosi = 41, .sd_miso = 38, .sd_sclk = 40,
-        .pwr_en = 10, .batt_adc = 4,
-    },
-    {
-        .id = "t-display-s3", .name = "LilyGo T-Display S3",
-        .doc = "wiki.lilygo.cc t-display-s3 pin table, 8-bit parallel",
-        .panel_bus = HB_PANEL_ST7789_I80, .width = 170, .height = 320,
-        .swap_xy = true, .mirror_x = true, .mirror_y = false, .invert = true, .no_reset = false,
-        .cs = 6, .dc = 7, .sclk = -1, .mosi = -1, .rst = 5, .bl = 38,
-        .data = { 39, 40, 41, 42, 45, 46, 47, 48 }, .wr = 8, .rd = 9,
-        .input = HB_INPUT_NONE,
-        .devices = HB_DEV_SD,
-        .i2c_sda = 18, .i2c_scl = 17, .sd_cs = -1, .pwr_en = 15, .batt_adc = 4,
-    },
-    {
-        .id = "cardputer", .name = "M5Stack Cardputer",
-        .doc = "docs.m5stack.com Cardputer PinMap",
-        .panel_bus = HB_PANEL_ST7789_SPI, .width = 240, .height = 135,
-        .swap_xy = false, .mirror_x = false, .mirror_y = false, .invert = false, .no_reset = false,
-        .cs = 37, .dc = 34, .sclk = 36, .mosi = 35, .rst = 33, .bl = 38,
-        .input = HB_INPUT_KEYBOARD_MATRIX,
-        .devices = HB_DEV_KEYBOARD | HB_DEV_IR | HB_DEV_SD | HB_DEV_BATTERY,
-        .i2c_sda = 2, .i2c_scl = 1, .sd_cs = 12, .sd_mosi = 14, .sd_miso = 39, .sd_sclk = 40,
-        .pwr_en = -1, .batt_adc = 10,
-    },
-    {
-        // The base T-Embed: 1.9" ST7789V, 24-step encoder, seven APA102 LEDs,
-        // ES7210 mic and MAX98357A speaker, SD. No radio and no NFC - those are
-        // the CC1101 variant above, and claiming them here would be a pin map
-        // for a different board.
-        .id = "t-embed", .name = "LilyGo T-Embed",
-        .doc = "LilyGo/T-Embed examples/factory/pin_config.h (main branch, read 2026-12-07)",
-        .panel_bus = HB_PANEL_ST7789_SPI, .width = 170, .height = 320,
-        .swap_xy = true, .mirror_x = true, .mirror_y = false, .invert = true, .no_reset = false,
-        .cs = 10, .dc = 13, .sclk = 12, .mosi = 11, .rst = 9, .bl = 15,
-        .input = HB_INPUT_ENCODER, .in_a = 2, .in_b = 1, .in_key = 0,
-        .devices = HB_DEV_ENCODER | HB_DEV_SD | HB_DEV_BATTERY,
-        .i2c_sda = 18, .i2c_scl = 8, .sd_cs = 39, .sd_mosi = 41, .sd_miso = 38, .sd_sclk = 40,
-        .pwr_en = 46, .batt_adc = 4,
-    },
-    {
-        .id = "safe-s3", .name = "Generic ESP32-S3 (safe profile)",
-        .doc = "fallback: no panel, no radios, serial log only",
-        .panel_bus = HB_PANEL_NONE, .width = 0, .height = 0,
-        .input = HB_INPUT_NONE,
-        .devices = HB_DEV_NONE,
-        .i2c_sda = -1, .i2c_scl = -1, .sd_cs = -1, .pwr_en = -1, .batt_adc = -1,
-    },
-};
+// The table is generated from components/qareen/boards/manifests/*.json by
+// tools/boardgen.py. Adding a board is a manifest file and one run of that
+// script; nothing here is hand-edited.
+#include "hb_manifest_gen.c"
 
 #define NPROF (sizeof(s_profiles) / sizeof(s_profiles[0]))
 

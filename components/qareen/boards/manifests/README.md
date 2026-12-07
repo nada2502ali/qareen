@@ -1,14 +1,17 @@
 # Board manifests
 
-Status: extracted, not yet the source of truth.
+Status: the source of truth.
 
-These files were produced from the profile table in `hb_board_profile.c`, one
-JSON per board, field for field, so that the next step is a mechanical swap: the
-generator reads these and emits the table, and the hand-written structs go away.
+These files are the board table. `tools/boardgen.py` reads them and emits
+`components/qareen/boards/hb_manifest_gen.c`, which `hb_board_profile.c`
+includes; the hand-written structs are gone. Adding a board is a file here and one
+run of the generator.
 
-Until that swap lands, `hb_board_profile.c` is still what the firmware uses.
-Editing a JSON here changes nothing on its own, which is why the file says so
-rather than pretending.
+The swap was checked field for field against the table it replaced: six boards,
+every field, zero mismatches, and the device build compiles the generated table.
+Note what that check does not cover: the host render harness has its own board
+table, so the frames it draws do not exercise this one. The frames are unchanged
+because nothing they read moved, not because the swap was proven through them.
 
 Two things this extraction already shows:
 
