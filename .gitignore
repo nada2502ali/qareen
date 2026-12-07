@@ -26,3 +26,4 @@ host/render/render-crypto
 host/render/objc/
 host/tests/hb-token-mint
 host/tests/test_signfresh
+components/mbedtls/

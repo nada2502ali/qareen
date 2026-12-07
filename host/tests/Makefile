@@ -10,8 +10,10 @@
 # from the ESP-IDF tree, and the RSN fuzzer needs the sanitizers and a runtime budget.
 # test_crypto is listed in host/tests/excluded.txt for that reason.
 
-MBED_SRC ?= $(HOME)/esp-idf/components/mbedtls/mbedtls
-MBED_BUILD ?= /tmp/mbed-build
+# Same defaults as host/render: the vendored tree `make -C host/render vendor` fetches,
+# overridable for a machine that already has an ESP-IDF checkout.
+MBED_SRC ?= ../../components/mbedtls
+MBED_BUILD ?= /tmp/hb-mbed-$(notdir $(abspath $(MBED_SRC)))
 MBED_LIB := $(MBED_BUILD)/library/libmbedcrypto.a
 CFLAGS := -O1 -g -Wall -Wextra -Wno-unused-parameter -Wvla -Werror -fstack-protector-strong \
           -I../../main -I../../components/qareen/src/core -I$(MBED_BUILD)/include -I$(MBED_SRC)/include

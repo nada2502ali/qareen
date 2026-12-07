@@ -24,8 +24,15 @@ render: $(OBJ)
 # host. Same sources, separate objects: the plain build must stay buildable without the
 # mbedtls tree (a bare archive has no ESP-IDF), and it must stay unable to show an
 # authorised scope, which is why the stub verifier lives behind #ifndef HB_HOST_CRYPTO.
-MBED_SRC ?= $(HOME)/esp-idf/components/mbedtls/mbedtls
-MBED_BUILD ?= /tmp/mbed-build
+# mbedtls is vendored for the same reason LVGL is: a Makefile that ships must not name a
+# path on one machine. The default is the vendored tree `make vendor` fetches; the version
+# is the one the device build links (the ESP-IDF tree's include/mbedtls/version.h reports
+# 3.6.7 for IDF 5.5.6), because a host verifier on a different library would prove
+# something about code the device does not run. MBED_SRC is overridable for a machine that
+# already has an ESP-IDF checkout.
+MBED_VERSION ?= 3.6.7
+MBED_SRC ?= ../../components/mbedtls
+MBED_BUILD ?= /tmp/hb-mbed-$(notdir $(abspath $(MBED_SRC)))
 MBED_LIB := $(MBED_BUILD)/library/libmbedcrypto.a
 OBJC := $(patsubst %.c,objc/%.o,$(notdir $(SRC_LVGL) $(SRC_HB) ../../components/qareen/src/core/hb_crypto.c $(SRC_HOST)))
 CFLAGS_CRYPTO := $(CFLAGS) -DHB_HOST_CRYPTO -I$(MBED_BUILD)/include -I$(MBED_SRC)/include
@@ -58,18 +65,20 @@ TEST_INCS := -I../port/include -I../../components/qareen -I../../components/qare
 tests:
 	@python3 ../tests/check_tests.py
 	@mkdir -p /tmp/hb-tests
-	@set -e; for t in $(TEST_SRC); do \
+	@set -e; skipped=0; for t in $(TEST_SRC); do \
 	  deps=$$(sed -n 's#^// deps: ##p' $$t); \
 	  case "$$deps" in "(none"*) deps="";; esac; \
 	  libs=$$(sed -n 's#^// libs: ##p' $$t); \
 	  extra=""; \
 	  case "$$libs" in *mbedcrypto*) \
 	    if [ ! -f $(MBED_LIB) ]; then \
-	      echo "tests: SKIP $$(basename $$t .c) - it declares libs: mbedcrypto and there is no built mbedtls tree at $(MBED_SRC) (make -C host/tests crypto builds one)"; \
-	      continue; fi; \
+	      echo "tests: SKIP $$(basename $$t .c) - it declares libs: mbedcrypto and there is no built mbedtls tree at $(MBED_SRC); run make -C host/render vendor"; \
+	      skipped=$$((skipped+1)); continue; fi; \
 	    extra="-I$(MBED_BUILD)/include -I$(MBED_SRC)/include $(MBED_LIB)";; esac; \
 	  $(CC) -O1 -g -Wall -Wextra -DHB_HOST_BUILD $(TEST_INCS) -o /tmp/hb-tests/$$(basename $$t .c) $$t $$deps $$extra || { echo "tests: $$t does not build"; exit 1; }; \
-	  echo "== $$(basename $$t .c)"; /tmp/hb-tests/$$(basename $$t .c); done
+	  echo "== $$(basename $$t .c)"; /tmp/hb-tests/$$(basename $$t .c); done; \
+	if [ $$skipped -gt 0 ]; then \
+	  echo "tests: $$skipped suite(s) SKIPPED for a missing mbedtls tree - a skip is not a pass"; fi
 
 # The register page is generated, so a hand edit to it is a defect and the check
 # is mechanical: regenerate into a scratch file and refuse to pass if the
@@ -127,6 +136,18 @@ vendor:
 	  tar xzf /tmp/lvgl-dl/lvgl.tgz -C /tmp/lvgl-dl && \
 	  mv /tmp/lvgl-dl/lvgl-$(LVGL_VERSION) ../../components/lvgl; }
 	@echo "vendor: components/lvgl present (LVGL $(LVGL_VERSION))"
+	@test -d ../../components/mbedtls || { \
+	  echo "vendor: fetching mbedtls v$(MBED_VERSION) into components/mbedtls"; \
+	  mkdir -p /tmp/mbed-dl && \
+	  curl -sSL "https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-$(MBED_VERSION)/mbedtls-$(MBED_VERSION).tar.bz2" \
+	       -o /tmp/mbed-dl/mbedtls.tar.bz2 && \
+	  tar xjf /tmp/mbed-dl/mbedtls.tar.bz2 -C /tmp/mbed-dl && \
+	  mv /tmp/mbed-dl/mbedtls-$(MBED_VERSION) ../../components/mbedtls; }
+	@echo "vendor: components/mbedtls present (mbedtls $(MBED_VERSION))"
+# The release tarball, not the git tag archive: the tag archive has no framework/
+# submodule, and mbedtls 3.6 refuses to configure without it ("ModuleNotFoundError:
+# mbedtls_framework"). The release tarball bundles it, which is what makes a bare
+# archive able to build the crypto suites with one command and no ESP-IDF.
 
 cbmc-check:
 	@python3 ../tests/check_cbmc.py
