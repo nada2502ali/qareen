@@ -300,7 +300,8 @@ int main(int argc, char **argv)
                 settle(250);
             } else if (SCENES[i].settings) hb_ui_show_settings();
             else if (SCENES[i].app) hb_ui_open_app(SCENES[i].app);
-            settle(600);
+            // With the chart fixture on, give the signal trace a few polls to fill.
+            settle(getenv("HB_FAKE_APS") ? 2600 : 600);
             dump(SCENES[i].name);
             _exit(0);
         }

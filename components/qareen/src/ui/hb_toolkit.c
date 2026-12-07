@@ -619,3 +619,147 @@ lv_obj_t *hb_rail(lv_obj_t *parent, const hb_geo_out_t *g, const char *const *na
     lv_obj_add_event_cb(o, hb_ctx_free_cb, LV_EVENT_DELETE, c);
     return o;
 }
+
+// ---------------------------------------------------------------- bars
+// A bar column for counts per channel. The floor is one pixel, so an empty
+// channel reads as empty rather than as absent: a chart that hides zeroes makes
+// a busy channel look average.
+
+#define HB_BARS_MAX 16
+typedef struct { uint8_t v[HB_BARS_MAX]; uint8_t n; int8_t sel; } bars_ctx_t;
+
+static void bars_draw_cb(lv_event_t *e)
+{
+    lv_obj_t *obj = lv_event_get_target(e);
+    bars_ctx_t *c = (bars_ctx_t *)lv_event_get_user_data(e);
+    lv_layer_t *layer = lv_event_get_layer(e);
+    lv_area_t a;
+    lv_obj_get_coords(obj, &a);
+    uint16_t w = (uint16_t)lv_area_get_width(&a);
+    uint16_t h = (uint16_t)lv_area_get_height(&a);
+    uint8_t n = c->n ? c->n : 1;
+    uint16_t gap = 3;
+    if ((uint16_t)((gap * (n - 1)) + n) >= w) gap = 1;
+    uint16_t bw = (uint16_t)((w - gap * (n - 1)) / n);
+    uint8_t mx = 1;
+    for (uint8_t i = 0; i < c->n; i++) if (c->v[i] > mx) mx = c->v[i];
+
+    lv_draw_rect_dsc_t d;
+    lv_draw_rect_dsc_init(&d);
+    d.bg_opa = LV_OPA_COVER;
+    d.radius = 0;
+    for (uint8_t i = 0; i < c->n; i++) {
+        uint16_t bh = (uint16_t)(((uint32_t)(h - 2) * c->v[i]) / mx);
+        if (bh < 1) bh = 1;
+        lv_area_t bar = { (lv_coord_t)(a.x1 + i * (bw + gap)), (lv_coord_t)(a.y2 - bh),
+                          (lv_coord_t)(a.x1 + i * (bw + gap) + bw - 1), a.y2 };
+        d.bg_color = lv_color_hex(i == c->sel ? HB_C_CYAN : HB_C_TXT2);
+        lv_draw_rect(layer, &d, &bar);
+    }
+}
+
+lv_obj_t *hb_bars(lv_obj_t *parent, uint16_t w, uint16_t h)
+{
+    if (!parent) return NULL;
+    lv_obj_t *o = lv_obj_create(parent);
+    lv_obj_remove_style_all(o);
+    lv_obj_set_size(o, w, h);
+    lv_obj_clear_flag(o, LV_OBJ_FLAG_SCROLLABLE);
+    bars_ctx_t *c = (bars_ctx_t *)lv_malloc(sizeof *c);
+    if (!c) { lv_obj_delete(o); return NULL; }
+    memset(c, 0, sizeof *c);
+    c->sel = -1;
+    lv_obj_set_user_data(o, c);
+    lv_obj_add_event_cb(o, bars_draw_cb, LV_EVENT_DRAW_MAIN, c);
+    lv_obj_add_event_cb(o, hb_ctx_free_cb, LV_EVENT_DELETE, c);
+    return o;
+}
+
+void hb_bars_set(lv_obj_t *obj, const uint8_t *values, uint8_t n, int8_t sel)
+{
+    if (!obj || !values) return;
+    bars_ctx_t *c = (bars_ctx_t *)lv_obj_get_user_data(obj);
+    if (!c) return;
+    if (n > HB_BARS_MAX) n = HB_BARS_MAX;
+    memcpy(c->v, values, n);
+    c->n = n;
+    c->sel = sel;
+    lv_obj_invalidate(obj);
+}
+
+// ---------------------------------------------------------------- spark
+// A signal trace. The vertical scale is fixed by the caller (-100 to -30 dBm for
+// Wi-Fi), so the shape of the line means the same thing on every screen and a
+// flat line at the top is a strong signal, not a full buffer.
+
+#define HB_SPARK_MAX 48
+typedef struct { int8_t v[HB_SPARK_MAX]; uint8_t n, head; int8_t lo, hi; } spark_ctx_t;
+
+static void spark_draw_cb(lv_event_t *e)
+{
+    lv_obj_t *obj = lv_event_get_target(e);
+    spark_ctx_t *c = (spark_ctx_t *)lv_event_get_user_data(e);
+    lv_layer_t *layer = lv_event_get_layer(e);
+    lv_area_t a;
+    lv_obj_get_coords(obj, &a);
+    if (c->n < 2) return;
+    uint16_t w = (uint16_t)lv_area_get_width(&a);
+    uint16_t h = (uint16_t)lv_area_get_height(&a);
+    lv_draw_line_dsc_t ld;
+    lv_draw_line_dsc_init(&ld);
+    ld.color = lv_color_hex(HB_C_CYAN);
+    ld.width = 1;
+    int8_t span = (int8_t)(c->hi - c->lo);
+    if (span <= 0) span = 1;
+    lv_point_precise_t prev = { 0, 0 };
+    for (uint8_t i = 0; i < c->n; i++) {
+        uint8_t idx = (uint8_t)((c->head + HB_SPARK_MAX - c->n + i) % HB_SPARK_MAX);
+        int8_t val = c->v[idx];
+        if (val < c->lo) val = c->lo;
+        if (val > c->hi) val = c->hi;
+        lv_point_precise_t p;
+        p.x = a.x1 + (lv_coord_t)((uint32_t)i * (w - 1) / (c->n - 1));
+        p.y = a.y2 - (lv_coord_t)((uint32_t)(val - c->lo) * (h - 1) / span);
+        if (i) { ld.p1 = prev; ld.p2 = p; lv_draw_line(layer, &ld); }
+        prev = p;
+    }
+}
+
+lv_obj_t *hb_spark(lv_obj_t *parent, uint16_t w, uint16_t h, int8_t lo, int8_t hi)
+{
+    if (!parent) return NULL;
+    lv_obj_t *o = lv_obj_create(parent);
+    lv_obj_remove_style_all(o);
+    lv_obj_set_size(o, w, h);
+    lv_obj_clear_flag(o, LV_OBJ_FLAG_SCROLLABLE);
+    spark_ctx_t *c = (spark_ctx_t *)lv_malloc(sizeof *c);
+    if (!c) { lv_obj_delete(o); return NULL; }
+    memset(c, 0, sizeof *c);
+    c->lo = lo;
+    c->hi = hi;
+    lv_obj_set_user_data(o, c);
+    lv_obj_add_event_cb(o, spark_draw_cb, LV_EVENT_DRAW_MAIN, c);
+    lv_obj_add_event_cb(o, hb_ctx_free_cb, LV_EVENT_DELETE, c);
+    return o;
+}
+
+void hb_spark_push(lv_obj_t *obj, int8_t value)
+{
+    if (!obj) return;
+    spark_ctx_t *c = (spark_ctx_t *)lv_obj_get_user_data(obj);
+    if (!c) return;
+    c->v[c->head] = value;
+    c->head = (uint8_t)((c->head + 1) % HB_SPARK_MAX);
+    if (c->n < HB_SPARK_MAX) c->n++;
+    lv_obj_invalidate(obj);
+}
+
+void hb_spark_clear(lv_obj_t *obj)
+{
+    if (!obj) return;
+    spark_ctx_t *c = (spark_ctx_t *)lv_obj_get_user_data(obj);
+    if (!c) return;
+    c->n = 0;
+    c->head = 0;
+    lv_obj_invalidate(obj);
+}

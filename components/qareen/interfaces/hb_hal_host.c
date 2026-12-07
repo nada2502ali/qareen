@@ -3,6 +3,7 @@
 #ifdef HB_HOST_BUILD
 #include "hb_hal.h"
 #include <string.h>
+#include <stdlib.h>
 #include <stdio.h>
 
 static hb_board_t s_b;
@@ -38,7 +39,32 @@ void hb_hal_radio_release(const char *o) { (void)o; }
 hb_radio_mode_t hb_hal_radio_mode(void) { return HB_RADIO_IDLE; }
 const char *hb_hal_radio_owner(void) { return ""; }
 hb_result_t hb_hal_wifi_scan(uint32_t t, size_t *c) { (void)t; if (c) *c = 0; return HB_OK; }
-size_t hb_hal_wifi_results(hb_wifi_ap_t *o, size_t m) { (void)o; (void)m; return 0; }
+// A fixture for checking the chart, not a simulation mode: the default host path
+// has no radio and must show the true empty state, so this only answers when
+// HB_FAKE_APS is set in the environment. RSSI varies per call so a signal trace
+// drawn from it is a line rather than a bar.
+static uint32_t s_fake_tick;
+size_t hb_hal_wifi_results(hb_wifi_ap_t *o, size_t m)
+{
+    if (!o || !m || !getenv("HB_FAKE_APS")) return 0;
+    static const struct { const char *ssid; uint8_t ch, auth; int8_t rssi; } F[] = {
+        { "lab-net", 1, 3, -48 }, { "lab-net", 6, 3, -61 }, { "guest", 1, 0, -72 },
+        { "printer", 6, 3, -80 }, { "neighbour-2", 11, 3, -85 }, { "cafe", 9, 0, -90 },
+    };
+    size_t n = sizeof F / sizeof F[0];
+    if (n > m) n = m;
+    s_fake_tick++;
+    for (size_t i = 0; i < n; i++) {
+        memset(&o[i], 0, sizeof o[i]);
+        snprintf(o[i].ssid, sizeof o[i].ssid, "%s", F[i].ssid);
+        o[i].channel = F[i].ch;
+        o[i].auth = F[i].auth;
+        o[i].rssi = (int8_t)(F[i].rssi + (int8_t)((s_fake_tick * 7 + i * 13) % 9) - 4);
+        o[i].bssid[0] = 0x02;
+        o[i].bssid[5] = (uint8_t)(0x10 + i);
+    }
+    return n;
+}
 bool hb_hal_ble_present(void) { return true; }
 hb_result_t hb_hal_ble_scan(uint32_t t, size_t *c) { (void)t; if (c) *c = 0; return HB_OK; }
 size_t hb_hal_ble_results(hb_ble_dev_t *o, size_t m) { (void)o; (void)m; return 0; }

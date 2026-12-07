@@ -3,6 +3,7 @@
 #include "hb_task.h"
 #include "hb_log.h"
 #include "hb_netmgr.h"
+#include "hb_toolkit.h"
 #include <stdio.h>
 
 static hb_task_t s_task;
@@ -11,6 +12,8 @@ static lv_obj_t *s_list, *s_meta;
 static lv_timer_t *s_poll;
 static void refresh(void);
 static int s_sel = -1;
+static lv_obj_t *s_bars, *s_spark;
+static uint8_t s_chan[13];
 static hb_wifi_ap_t s_picked;
 
 // The auth field is the driver's enumeration, not ours. Names for the ones a
@@ -87,6 +90,25 @@ static void refresh(void)
             if (i == s_sel) lv_obj_set_style_bg_color(row, hb_hex(HB_C_BG2), 0);
         }
     }
+    // Channel occupancy: how many access points sit on each of the thirteen
+    // 2.4 GHz channels, with the selected one in the accent.
+    memset(s_chan, 0, sizeof s_chan);
+    for (size_t i = 0; i < n; i++) {
+        uint8_t ch = aps[i].channel;
+        if (ch >= 1 && ch <= 13) s_chan[ch - 1]++;
+    }
+    if (s_bars) hb_bars_set(s_bars, s_chan, 13, (s_sel >= 0 && s_picked.channel >= 1 && s_picked.channel <= 13)
+                                                   ? (int8_t)(s_picked.channel - 1) : -1);
+
+    // With nothing picked, follow the strongest access point: the trace is live
+    // from the first scan instead of waiting for someone to turn the knob.
+    if (s_sel < 0 && n > 0) {
+        int best = 0;
+        for (size_t i = 1; i < n; i++) if (aps[i].rssi > aps[best].rssi) best = (int)i;
+        s_sel = best;
+        s_picked = aps[best];
+    }
+
     if (s_meta && s_sel < 0) {
         char b[64];
         snprintf(b, sizeof(b), "%u access points, receive only. Pick one to read its details.", (unsigned)n);
@@ -94,7 +116,24 @@ static void refresh(void)
     }
 }
 
-static void poll_cb(lv_timer_t *t) { (void)t; if (s_dirty) { s_dirty = false; refresh(); } }
+static void poll_cb(lv_timer_t *t)
+{
+    (void)t;
+    if (s_dirty) { s_dirty = false; refresh(); }
+    // One real sample per poll for the selected access point, matched on its
+    // BSSID so a scan that reshuffles the list does not draw another AP's signal.
+    if (s_sel >= 0 && s_spark) {
+        hb_wifi_ap_t aps[24];
+        size_t n = hb_hal_wifi_results(aps, 24);
+        for (size_t i = 0; i < n; i++) {
+            if (memcmp(aps[i].bssid, s_picked.bssid, 6) == 0) {
+                s_picked.rssi = aps[i].rssi;
+                hb_spark_push(s_spark, aps[i].rssi);
+                break;
+            }
+        }
+    }
+}
 
 static void join_cb(lv_event_t *e)
 {
@@ -130,14 +169,23 @@ static void stop_cb(lv_event_t *e)
 
 static lv_obj_t *view(lv_obj_t *parent)
 {
-    lv_obj_t *p = hb_app_panel(parent, "ACCESS POINTS", 236);
+    lv_obj_t *p = hb_app_panel(parent, "ACCESS POINTS", 148);
     lv_obj_t *body = lv_obj_create(p);
     lv_obj_remove_style_all(body);
-    lv_obj_set_size(body, lv_pct(100), 196);
+    lv_obj_set_size(body, lv_pct(100), 108);
     lv_obj_align(body, LV_ALIGN_TOP_LEFT, 0, 20);
     lv_obj_set_flex_flow(body, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(body, 2, 0);
     s_list = body;
+
+    // The channel view. Bars are counts per channel; the trace under them is the
+    // selected access point's signal, one sample per poll, with a fixed scale so
+    // the shape means the same thing every time.
+    lv_obj_t *cp = hb_app_panel(parent, "CHANNELS 1-13  /  SELECTED SIGNAL", 132);
+    s_bars = hb_bars(cp, 700, 46);
+    lv_obj_align(s_bars, LV_ALIGN_TOP_LEFT, 0, 18);
+    s_spark = hb_spark(cp, 700, 34, -100, -30);
+    lv_obj_align(s_spark, LV_ALIGN_TOP_LEFT, 0, 70);
 
     s_meta = hb_app_note(parent, "Passive scan: the radio listens, nothing is transmitted.", HB_C_TXT2);
 

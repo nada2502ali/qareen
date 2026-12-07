@@ -80,3 +80,15 @@ lv_obj_t *hb_header(lv_obj_t *parent, const hb_geo_out_t *g, const char *id,
                     bool storage_ok);
 lv_obj_t *hb_footer(lv_obj_t *parent, const hb_geo_out_t *g, const char *const *keys,
                     const char *const *acts, uint8_t n);
+
+/* Bar column: one bar per slot, scaled to the largest value in the set, with the
+ * selected slot in the accent. Values are copied, so the caller keeps its own
+ * buffer and updates with hb_bars_set. */
+lv_obj_t *hb_bars(lv_obj_t *parent, uint16_t w, uint16_t h);
+void hb_bars_set(lv_obj_t *obj, const uint8_t *values, uint8_t n, int8_t sel);
+
+/* Signal trace: a ring of RSSI samples drawn as a polyline. Real samples only;
+ * the caller pushes one per scan poll. */
+lv_obj_t *hb_spark(lv_obj_t *parent, uint16_t w, uint16_t h, int8_t lo, int8_t hi);
+void hb_spark_push(lv_obj_t *obj, int8_t value);
+void hb_spark_clear(lv_obj_t *obj);
