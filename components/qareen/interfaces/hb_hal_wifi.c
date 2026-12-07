@@ -48,6 +48,12 @@ static hb_result_t ensure_init(void)
     return HB_OK;
 }
 
+/* Bring the driver up without doing anything with it. The management AP is the
+ * other caller: it used to be the first Wi-Fi action after power-on and failed
+ * with ESP_ERR_WIFI_NOT_INIT, because the only esp_wifi_init in the tree lived in
+ * this file's scan path (Q16). */
+hb_result_t hb_hal_wifi_ready(void) { return ensure_init(); }
+
 hb_cap_t hb_hal_wifi_state(void)
 {
     if (hb_hal_radio_mode() != HB_RADIO_IDLE) return HB_CAP_BUSY;

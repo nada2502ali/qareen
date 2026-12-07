@@ -27,8 +27,7 @@ static void refresh(void)
     hb_app_row(s_body, "Storage used", b, HB_C_TXT2);
     snprintf(b, sizeof(b), "%lu s", (unsigned long)st->uptime_s);
     hb_app_row(s_body, "Uptime", b, HB_C_TXT2);
-    static const char *M[3] = { "idle", "scan", "monitor" };
-    snprintf(b, sizeof(b), "%s%s%s", M[hb_hal_radio_mode()],
+    snprintf(b, sizeof(b), "%s%s%s", hb_radio_mode_name((hb_radio_mode_t)hb_hal_radio_mode()),
              hb_hal_radio_owner()[0] ? " / " : "", hb_hal_radio_owner());
     hb_app_row(s_body, "Radio", b, HB_C_TXT2);
     snprintf(b, sizeof(b), "%lu", (unsigned long)hb_event_dropped());

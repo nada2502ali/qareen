@@ -16,6 +16,10 @@ static volatile uint16_t s_metric;      // 0..1000, mean absolute deviation
 static uint16_t s_base;                 // slow baseline, updated from the UI
 static bool s_running;
 static lv_obj_t *s_spark, *s_state, *s_read, *s_base_lab;
+// The tick that writes those labels. It is a timer, and a timer is not a child of
+// anything: it kept firing every 500 ms at labels the framework had already
+// deleted when the app was left, which is a write into freed objects (Q15).
+static lv_timer_t *s_tick;
 
 static void csi_cb(const int8_t *buf, uint16_t len, int8_t rssi)
 {
@@ -45,6 +49,13 @@ static void start_csi(void)
     s_base = 0;
     s_running = true;
     if (s_spark) hb_spark_clear(s_spark);
+}
+
+static void root_deleted_cb(lv_event_t *e)
+{
+    (void)e;
+    if (s_tick) { lv_timer_delete(s_tick); s_tick = NULL; }
+    s_spark = s_state = s_read = s_base_lab = NULL;
 }
 
 static void stop_csi(void)
@@ -116,14 +127,25 @@ static lv_obj_t *view(lv_obj_t *parent)
                        "measurement. The threshold is uncalibrated until it is set in a still room on a real board, so "
                        "treat 'motion' as 'the channel changed', and nothing more.", HB_C_TXT2);
 
-    lv_timer_create(tick_cb, 500, NULL);
+    /* One timer, whatever the number of visits: a second view() replaces the first
+     * timer instead of adding another. */
+    if (s_tick) { lv_timer_delete(s_tick); s_tick = NULL; }
+    s_tick = lv_timer_create(tick_cb, 500, NULL);
+    /* And a path that never reaches stop() still cleans up: the timer dies with
+     * the page it writes to. */
+    lv_obj_add_event_cb(parent, root_deleted_cb, LV_EVENT_DELETE, NULL);
     (void)s_base_lab;
     hb_app_body_fit(body);
     return body;
 }
 
 static hb_result_t start(void) { start_csi(); return HB_OK; }
-static void stop(void) { stop_csi(); }
+static void stop(void)
+{
+    // The page is about to be emptied, so the timer that writes to it goes first.
+    if (s_tick) { lv_timer_delete(s_tick); s_tick = NULL; }
+    stop_csi();
+}
 
 static const hb_app_t APP = {
     .id = "csi", .name = "CSI Motion", .summary = "Motion from channel state, receive only",

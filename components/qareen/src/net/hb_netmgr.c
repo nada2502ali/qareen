@@ -2,6 +2,7 @@
 #include "hb_config.h"
 #include "hb_effect.h"
 #include "hb_web.h"
+#include "hb_hal.h"
 #include "hb_log.h"
 #include "esp_random.h"
 #include "esp_wifi.h"
@@ -11,7 +12,7 @@
 #include <stdio.h>
 
 static char s_ssid[24], s_pass[20], s_token[20];
-static bool s_ap, s_joined, s_xfer;
+static bool s_ap, s_joined, s_xfer, s_wifi_ok;
 static char s_ip[16] = "--";
 
 static void gen_hex(char *out, size_t bytes, const char *alphabet)
@@ -40,6 +41,14 @@ void hb_netmgr_init(void)
         gen_hex(s_pass, 12, "abcdefghjkmnpqrstuvwxyz23456789");
         hb_config_set_str("ap_pass", s_pass);
     }
+    /* The driver comes up here, at boot, before anything asks it a question. It
+     * used to be initialised by the Wi-Fi app's first scan, so esp_wifi_get_mac
+     * below and the Settings AP toggle both ran against an uninitialised driver:
+     * the AP could not start until someone opened the Wi-Fi app and scanned once
+     * (Q16). One driver init, no radio activity. */
+    const hb_result_t wr = hb_hal_wifi_ready();
+    s_wifi_ok = (wr == HB_OK);
+    if (!s_wifi_ok) HB_LOGE("net", "wifi driver did not come up (%d): the AP will refuse", (int)wr);
     uint8_t mac[6] = { 0 };
     esp_wifi_get_mac(WIFI_IF_AP, mac);
     snprintf(s_ssid, sizeof(s_ssid), "QAREEN-%02X%02X", mac[4], mac[5]);
@@ -50,6 +59,17 @@ void hb_netmgr_init(void)
 hb_result_t hb_netmgr_ap_start(void)
 {
     if (s_ap) return HB_OK;
+    /* Boot normally has the driver up already; this is the path where it did not,
+     * and the answer is reported rather than leaving the toggle to redraw as OFF
+     * with nothing said. */
+    if (!s_wifi_ok) {
+        const hb_result_t wr = hb_hal_wifi_ready();
+        s_wifi_ok = (wr == HB_OK);
+        if (!s_wifi_ok) {
+            HB_LOGE("net", "AP refused: wifi driver is not up");
+            return wr;
+        }
+    }
     wifi_config_t c;
     memset(&c, 0, sizeof c);
     snprintf((char *)c.ap.ssid, sizeof c.ap.ssid, "%s", s_ssid);
@@ -60,7 +80,15 @@ hb_result_t hb_netmgr_ap_start(void)
     c.ap.channel = 6;
     if (esp_wifi_set_mode(WIFI_MODE_APSTA) != ESP_OK) return HB_ERR;
     if (esp_wifi_set_config(WIFI_IF_AP, &c) != ESP_OK) return HB_ERR;
-    if (esp_wifi_start() != ESP_OK) return HB_ERR;
+    /* The driver is already started when the HAL initialised it, and starting it
+     * again reports ESP_ERR_WIFI_STATE, which is not a failure here. */
+    {
+        const esp_err_t st = esp_wifi_start();
+        if (st != ESP_OK && st != ESP_ERR_WIFI_STATE) {
+            HB_LOGE("net", "AP start failed (%d)", (int)st);
+            return HB_ERR;
+        }
+    }
     s_ap = true;
     HB_LOGI("net", "management AP up, one client, WPA2");
     return HB_OK;

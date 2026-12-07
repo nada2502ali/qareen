@@ -1360,3 +1360,42 @@ failed, up from 34.
 Also fixed while here: `make tests` ran only the gate and token vectors. The
 detect and RSN suites existed and passed when run by hand, which is how Q14's dead
 engine stayed green. All four now run in the gate.
+
+## D107 - Four more high findings, and one of them was a whole class
+
+Q10, two apps indexing a three-entry table with a six-value enum. The terminal's
+`mode` and the Monitor page's Radio row both did `M[hb_hal_radio_mode()]`, so
+holding the NFC, sub-GHz or IR radio read past the end of the array and printed
+whatever pointer followed it. Chosen: `hb_radio_mode_name()` as a static inline
+switch in `hb_hal.h`. The array cannot fall out of step with the enum, because
+adding a mode without naming it is a compiler warning at that switch. Extending
+the two arrays would have been the same bug with three more chances; clamping the
+index hides it.
+
+Q12, a task that finishes before it starts is "running" forever. `xTaskCreate` can
+run the new task on the other core before `hb_task_start` reaches its own
+`t->running = true`, so a short job cleared the flag and the caller set it again:
+the app showed SCANNING until reboot. The flag goes up before the create and comes
+back down if the create fails; and the two callers that ignored the result
+(`app_wifi`, `app_ble`) now read it, clear their own busy flag and, in the Wi-Fi
+app, say why. The semaphore design is better and is recorded as the direction; it
+is a framework change, not a defect fix.
+
+Q15, the CSI timer outliving its labels. `lv_timer_create`'s handle was discarded
+and nothing deleted it, so after leaving the app the timer wrote into labels the
+framework had freed - a use-after-free every 500 ms. The handle is kept and
+deleted in `stop()`, replaced rather than duplicated on a second `view()`, and
+deleted by a `LV_EVENT_DELETE` callback on the page root so a path that never
+reaches `stop()` still cleans up. The other three apps that create timers
+(`app_ble`, `app_wifi`, `app_defense`) already delete theirs in `stop()`; CSI was
+the only one that did not.
+
+Q16, the management AP could not start before a scan. The only `esp_wifi_init` in
+the tree was inside the Wi-Fi HAL's scan path, so the Settings AP toggle - which
+can be the first Wi-Fi action after power-on - called `esp_wifi_set_mode` on an
+uninitialised driver and failed silently, and `hb_netmgr_init`'s own
+`esp_wifi_get_mac` failed the same way. The HAL exposes `hb_hal_wifi_ready()`,
+`hb_netmgr_init()` calls it at boot, and `hb_netmgr_ap_start()` retries it and
+logs a refusal instead of leaving the toggle to redraw as OFF with nothing said.
+`esp_wifi_start()` returning `ESP_ERR_WIFI_STATE` is treated as already-started,
+which it is once the HAL has brought the driver up.

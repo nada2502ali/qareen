@@ -195,7 +195,15 @@ static void scan_cb(lv_event_t *e)
     snprintf(b, sizeof(b), "scanning for %u s", DWELL_MS[s_dwell] / 1000);
     hb_appbox_set_state(s_box, "SCANNING", HB_C_WARN);
     say(b, HB_C_TXT2);
-    hb_task_start(&s_task, "wifi_scan", work, NULL, 6144, 4);
+    /* A refused start used to leave the page SCANNING forever, because the caller
+     * set its own busy flag and never read the result (Q12). */
+    const hb_result_t started = hb_task_start(&s_task, "wifi_scan", work, NULL, 6144, 4);
+    if (started != HB_OK) {
+        s_busy = false;
+        hb_appbox_set_state(s_box, "IDLE", HB_C_TXT2);
+        say(started == HB_ERR_STATE ? "a scan is already running" : "no memory for the scan task",
+            HB_C_WARN);
+    }
 }
 
 static void join_cb(lv_event_t *e)

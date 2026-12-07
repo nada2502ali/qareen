@@ -26,11 +26,17 @@ hb_result_t hb_task_start(hb_task_t *t, const char *name, void (*fn)(void *), vo
     snprintf(t->name, sizeof(t->name), "%s", name ? name : "task");
     t->cancel = false;
     t->progress = 0;
+    /* The flag goes up before the task exists. xTaskCreate may run the new task on
+     * the other core before this function returns, and a job that finishes in that
+     * window cleared the flag that this line then set again: the task read as
+     * running for the life of the device and the app refused to start another
+     * (Q12). A failed create puts the flag back. */
+    t->running = true;
     if (xTaskCreate(task_entry, t->name, stack, tr, prio, &t->handle) != pdPASS) {
+        t->running = false;
         free(tr);
         return HB_ERR_NOMEM;
     }
-    t->running = true;
     return HB_OK;
 }
 

@@ -52,7 +52,10 @@ static void scan_cb(lv_event_t *e)
     (void)e;
     if (s_busy) return;
     s_busy = true;
-    hb_task_start(&s_task, "ble_scan", work, NULL, 6144, 4);
+    // The result is read: a refused start used to leave the page scanning forever,
+    // because the app set its own flag and never asked whether the task existed
+    // (Q12).
+    if (hb_task_start(&s_task, "ble_scan", work, NULL, 6144, 4) != HB_OK) s_busy = false;
 }
 
 static lv_obj_t *view(lv_obj_t *parent)

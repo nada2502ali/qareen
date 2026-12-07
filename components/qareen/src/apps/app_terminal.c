@@ -58,8 +58,7 @@ static void cmd_hw(void)
 
 static void cmd_radio(void)
 {
-    static const char *M[3] = { "idle", "scan", "monitor" };
-    out("mode  %s\nowner %s\n", M[hb_hal_radio_mode()],
+    out("mode  %s\nowner %s\n", hb_radio_mode_name((hb_radio_mode_t)hb_hal_radio_mode()),
         hb_hal_radio_owner()[0] ? hb_hal_radio_owner() : "-");
 }
 

@@ -31,7 +31,27 @@ typedef enum {
     HB_RADIO_NFC,
     HB_RADIO_SUBGHZ,
     HB_RADIO_IR,
+    HB_RADIO__COUNT
 } hb_radio_mode_t;
+
+// The name of a mode, in one place. Two apps each kept a three-entry table and
+// indexed it with this six-value enum, so opening Monitor or typing "mode" in the
+// terminal while the NFC, sub-GHz or IR radio was held read past the end of the
+// array and printed whatever followed it (Q10). A switch cannot fall out of step
+// with the enum: adding a mode without naming it is a compiler warning here.
+static inline const char *hb_radio_mode_name(hb_radio_mode_t m)
+{
+    switch (m) {
+    case HB_RADIO_IDLE:    return "idle";
+    case HB_RADIO_SCAN:    return "scan";
+    case HB_RADIO_MONITOR: return "monitor";
+    case HB_RADIO_NFC:     return "nfc";
+    case HB_RADIO_SUBGHZ:  return "subghz";
+    case HB_RADIO_IR:      return "ir";
+    case HB_RADIO__COUNT:  break;
+    }
+    return "?";
+}
 
 typedef struct {
     char ssid[33];
@@ -55,6 +75,9 @@ hb_result_t hb_hal_rescan(void);
 
 // --- wifi --------------------------------------------------------------------
 hb_cap_t hb_hal_wifi_state(void);
+// Initialise the Wi-Fi driver without using it: idempotent, and the one entry any
+// other component calls before touching esp_wifi_* (Q16).
+hb_result_t hb_hal_wifi_ready(void);
 // One radio, one owner. A second requester gets HB_ERR_BUSY rather than a
 // half-working radio.
 hb_result_t hb_hal_radio_acquire(const char *owner, hb_radio_mode_t mode);
