@@ -40,11 +40,48 @@ NOT_ASSERTED = [
 ]
 
 
+def label_matches(have, want):
+    """Does a drawn string satisfy an expected one?
+
+    Q233: the first E2 rule compared full label text and called a present row absent, because LVGL
+    shortens a label that does not fit: the mission page records "Artifacts this ..." and the rule
+    looked for "Artifacts this session". A matcher that cannot tell a shortened label from a missing
+    row turns every short panel into a false finding. A shortened label matches when it is a prefix of
+    what was expected, and the shortening is LVGL's dot form or the harness's own ellipsis.
+    """
+    if have == want:
+        return True
+    if have.endswith("...") or have.endswith("\u2026"):
+        return want.startswith(have[:-3].rstrip())
+    return False
+
+
+def selftest():
+    cases = [
+        ("Artifacts this session", "Artifacts this session", True),
+        ("Artifacts this ...", "Artifacts this session", True),
+        ("Out of scope...", "Out of scope blocked", True),
+        ("Evidence case", "Artifacts this session", False),
+        ("Bound", "Expiry", False),
+        ("Artifacts", "Artifacts this session", False),
+    ]
+    bad = 0
+    for have, want, expect in cases:
+        got = label_matches(have, want)
+        if got != expect:
+            bad += 1
+            print("selftest FAIL: %r vs %r -> %s, want %s" % (have, want, got, expect))
+    print("check_layout selftest: %d cases, %d failed" % (len(cases), bad))
+    return 1 if bad else 0
+
+
 def fail(out, name, kind, detail):
     out.append(f"{name}: {kind}: {detail}")
 
 
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] == "--selftest":
+        return selftest()
     if len(sys.argv) < 2:
         print("usage: check_layout.py <name.layout> [name.ppm]")
         return 2
@@ -148,8 +185,11 @@ def main():
             have.add(r["t"])
     joined = "\n".join(have)
     for w in want:
-        if w and w not in have and w not in joined:
-            fail(out, name, "E1", f"expected '{w[:32]}' is not on the page")
+        if not w:
+            continue
+        if any(label_matches(h, w) for h in have) or w in joined:
+            continue
+        fail(out, name, "E1", f"expected '{w[:32]}' is not on the page")
 
     if out:
         print(f"{name}: FAIL: {len(out)} violation(s)")

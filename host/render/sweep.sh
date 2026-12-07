@@ -21,6 +21,10 @@
 # change it read stale frames: a page whose row had moved was reported as 222 frames, 0 failed, and
 # the pass was about code that was not in the tree. The make target depends on render; this script
 # cannot assume it was called through make, so it refuses rather than reports on an old binary.
+# The matcher is an instrument too: a rule that cannot tell a shortened label from a missing row turns
+# every short panel into a false finding, so its own cases run before any frame is checked.
+python3 check_layout.py --selftest || exit 1
+
 STALE=$(find ../../components/qareen . ../port -name '*.c' -newer ./render -print -quit 2>/dev/null)
 if [ -n "$STALE" ]; then
   echo "sweep: ./render is older than $STALE - run 'make -C host/render sweep' or 'make render' first"
