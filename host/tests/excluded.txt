@@ -5,5 +5,5 @@
 # unrun while `make tests` printed 6 green lines.
 #
 # format: <file in host/tests>  <reason>
-test_crypto.c  needs mbedtls and the device key store; covered by the device build and the sim image
 fuzz_rsn.c  a fuzzer with a runtime budget, not a pass/fail suite; run by hand with the sanitizers
+stub_log.c  a logging stub linked into the crypto suites, not a suite itself

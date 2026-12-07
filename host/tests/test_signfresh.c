@@ -9,6 +9,8 @@
  * Built and run by host/tests/Makefile's `crypto` target, which links mbedcrypto.
  * Usage: test_signfresh <fixtures-dir>
  */
+// deps: ../../components/qareen/src/core/hb_crypto.c ../../components/qareen/src/core/hb_manifest.c ../../components/qareen/src/core/hb_boottrust.c ../tests/stub_log.c
+// libs: mbedcrypto
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -42,7 +44,7 @@ static char *read_file(const char *dir, const char *name)
 
 int main(int argc, char **argv)
 {
-    const char *dir = argc > 1 ? argv[1] : "fixtures";
+    const char *dir = argc > 1 ? argv[1] : (getenv("HB_FIXTURES") ? getenv("HB_FIXTURES") : "../tests/fixtures");
     char *key = read_file(dir, "manifest-signing.key.pem");
     /* A distinct message each run: with MBEDTLS_ECDSA_DETERMINISTIC the nonce is derived
      * from key and hash, so re-signing one message 40 times would produce one length 40

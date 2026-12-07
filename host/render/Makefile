@@ -1,11 +1,15 @@
 LVGL := ../../components/lvgl
-SRC_LVGL := $(shell find $(LVGL)/src -name '*.c')
+LVGL_SRC_DIR := $(LVGL)/src
+# A bare archive has no components/lvgl until `make vendor` runs, and a find over a missing
+# directory prints two errors before the first command anyone runs has done anything. Ask
+# whether it is there first.
+SRC_LVGL := $(if $(wildcard $(LVGL_SRC_DIR)),$(shell find $(LVGL_SRC_DIR) -name '*.c'))
 SRC_HB := $(filter-out ../../components/qareen/src/ui/hb_display.c,$(wildcard ../../components/qareen/src/ui/*.c)) $(wildcard ../../components/qareen/src/apps/*.c) \
           ../../components/qareen/src/core/hb_log.c ../../components/qareen/src/core/hb_app.c ../../components/qareen/src/core/hb_scope.c ../../components/qareen/src/core/hb_gate.c ../../components/qareen/src/core/hb_token.c ../../components/qareen/src/core/hb_effect.c ../../components/qareen/src/core/hb_claim.c ../../components/qareen/src/core/hb_claims.c ../../components/qareen/src/core/hb_rsn.c ../../components/qareen/src/core/hb_caps.c ../../components/qareen/src/core/hb_detect.c \
           ../../components/qareen/interfaces/hb_hal_host.c ../../components/qareen/interfaces/hb_hal_pins.c ../../components/qareen/interfaces/hb_board_claims.c ../../components/qareen/interfaces/hb_radio.c ../../components/qareen/boards/hb_board_profile.c
 SRC_HOST := stubs.c main_render.c
 OBJ := $(patsubst %.c,obj/%.o,$(notdir $(SRC_LVGL) $(SRC_HB) $(SRC_HOST)))
-vpath %.c $(shell find $(LVGL)/src -type d) ../../components/qareen/src/ui ../../components/qareen/src/apps ../../components/qareen/src/core ../../components/qareen/interfaces ../../components/qareen/boards .
+vpath %.c $(if $(wildcard $(LVGL_SRC_DIR)),$(shell find $(LVGL_SRC_DIR) -type d)) ../../components/qareen/src/ui ../../components/qareen/src/apps ../../components/qareen/src/core ../../components/qareen/interfaces ../../components/qareen/boards .
 
 HOST_INCS := -I. -I../port/include -I../../components/qareen -I../../components/qareen/src/core -I../../components/qareen/src/net -I../../components/qareen/interfaces -I../../components/qareen/src/ui -I../../components/qareen/src/apps -I../../components/qareen/boards -I$(LVGL)
 # -w used to hide every warning here, so the host gate could not see a class the
@@ -14,6 +18,28 @@ CFLAGS := -O1 -g -Werror=implicit-function-declaration -MMD -MP -DHB_HOST_BUILD 
 
 render: $(OBJ)
 	$(CC) -o render $(OBJ) -lm
+
+# A second build of the same harness with the real signature verifier linked in, so a
+# signed token can install and the ALLOW branch of a gated effect can be pressed on a
+# host. Same sources, separate objects: the plain build must stay buildable without the
+# mbedtls tree (a bare archive has no ESP-IDF), and it must stay unable to show an
+# authorised scope, which is why the stub verifier lives behind #ifndef HB_HOST_CRYPTO.
+MBED_SRC ?= $(HOME)/esp-idf/components/mbedtls/mbedtls
+MBED_BUILD ?= /tmp/mbed-build
+MBED_LIB := $(MBED_BUILD)/library/libmbedcrypto.a
+OBJC := $(patsubst %.c,objc/%.o,$(notdir $(SRC_LVGL) $(SRC_HB) ../../components/qareen/src/core/hb_crypto.c $(SRC_HOST)))
+CFLAGS_CRYPTO := $(CFLAGS) -DHB_HOST_CRYPTO -I$(MBED_BUILD)/include -I$(MBED_SRC)/include
+
+render-crypto: $(OBJC) $(MBED_LIB)
+	$(CC) -o render-crypto $(OBJC) $(MBED_LIB) -lm
+
+$(MBED_LIB):
+	cmake -S $(MBED_SRC) -B $(MBED_BUILD) -DENABLE_TESTING=Off -DENABLE_PROGRAMS=Off \
+	  -DCMAKE_BUILD_TYPE=Release && make -C $(MBED_BUILD) -j8 mbedcrypto
+
+objc/%.o: %.c
+	@mkdir -p objc
+	$(CC) $(CFLAGS_CRYPTO) -c $< -o $@
 
 obj/%.o: %.c
 	@mkdir -p obj
@@ -35,7 +61,14 @@ tests:
 	@set -e; for t in $(TEST_SRC); do \
 	  deps=$$(sed -n 's#^// deps: ##p' $$t); \
 	  case "$$deps" in "(none"*) deps="";; esac; \
-	  $(CC) -O1 -g -Wall -Wextra -DHB_HOST_BUILD $(TEST_INCS) -o /tmp/hb-tests/$$(basename $$t .c) $$t $$deps || { echo "tests: $$t does not build"; exit 1; }; \
+	  libs=$$(sed -n 's#^// libs: ##p' $$t); \
+	  extra=""; \
+	  case "$$libs" in *mbedcrypto*) \
+	    if [ ! -f $(MBED_LIB) ]; then \
+	      echo "tests: SKIP $$(basename $$t .c) - it declares libs: mbedcrypto and there is no built mbedtls tree at $(MBED_SRC) (make -C host/tests crypto builds one)"; \
+	      continue; fi; \
+	    extra="-I$(MBED_BUILD)/include -I$(MBED_SRC)/include $(MBED_LIB)";; esac; \
+	  $(CC) -O1 -g -Wall -Wextra -DHB_HOST_BUILD $(TEST_INCS) -o /tmp/hb-tests/$$(basename $$t .c) $$t $$deps $$extra || { echo "tests: $$t does not build"; exit 1; }; \
 	  echo "== $$(basename $$t .c)"; /tmp/hb-tests/$$(basename $$t .c); done
 
 # The register page is generated, so a hand edit to it is a defect and the check
@@ -98,7 +131,10 @@ vendor:
 cbmc-check:
 	@python3 ../tests/check_cbmc.py
 
-applayer: render
+# Both builds: the plain one for the refusal cases, render-crypto for the granted ones,
+# and the mint tool for the tokens those need.
+applayer: render render-crypto
+	@$(MAKE) --no-print-directory -C ../tests token-mint
 	@python3 ../tests/check_applayer.py
 
 # Mutation testing: does the suite notice a changed program? It FAILS when a mutant

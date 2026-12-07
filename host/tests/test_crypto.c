@@ -1,5 +1,7 @@
 // Host tests for the crypto layer. Every refusal path gets a vector: a test that
 // passes because nothing was checked is worse than no test.
+// deps: ../../components/qareen/src/core/hb_manifest.c ../../components/qareen/src/core/hb_crypto.c ../../components/qareen/src/core/hb_chain.c ../../components/qareen/src/core/hb_boottrust.c ../../components/qareen/src/core/hb_store.c ../../components/qareen/src/core/hb_proto.c ../tests/stub_log.c
+// libs: mbedcrypto
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -56,7 +58,8 @@ static void fill_manifest(hb_manifest_t *m, const void *image, size_t len, uint3
 
 int main(int argc, char **argv)
 {
-    snprintf(g_dir, sizeof(g_dir), "%s", argc > 1 ? argv[1] : "fixtures");
+    snprintf(g_dir, sizeof(g_dir), "%s", argc > 1 ? argv[1]
+             : (getenv("HB_FIXTURES") ? getenv("HB_FIXTURES") : "../tests/fixtures"));
     char *ec_key = read_file("manifest-signing.key.pem", NULL);
     char *rsa_key = read_file("evidence-signing.key.pem", NULL);
 

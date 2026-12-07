@@ -25,13 +25,11 @@ mbedcrypto:
 	@test -f $(MBED_LIB) || (cmake -S $(MBED_SRC) -B $(MBED_BUILD) -DENABLE_TESTING=Off \
 	  -DENABLE_PROGRAMS=Off -DCMAKE_BUILD_TYPE=Release && make -C $(MBED_BUILD) -j8 mbedcrypto)
 
-CRYPTO_LIB_SRC := ../../components/qareen/src/core/hb_manifest.c ../../components/qareen/src/core/hb_crypto.c ../../components/qareen/src/core/hb_boottrust.c
-
+# The crypto suites are ordinary suites now: they declare `// libs: mbedcrypto` and the
+# tests loop in host/render builds them with everything else. This target only makes sure
+# the archive exists, so a run without ESP-IDF checked out says SKIP instead of failing.
 crypto: mbedcrypto
-	$(CC) $(CFLAGS) -DHB_HOST_BUILD $(CRYPTO_SRC) stub_log.c $(MBED_LIB) -o test_crypto
-	./test_crypto fixtures
-	$(CC) $(CFLAGS) -DHB_HOST_BUILD test_signfresh.c stub_log.c $(CRYPTO_LIB_SRC) $(MBED_LIB) -o test_signfresh
-	./test_signfresh fixtures
+	$(MAKE) --no-print-directory -C ../render tests
 
 # Sanitizers on: this is the merge gate for the parser contract (fixed buffers,
 # checked lengths, no VLA), not a benchmark.
@@ -41,6 +39,6 @@ fuzz:
 	./fuzz_rsn 200000
 
 clean:
-	rm -f test_crypto test_signfresh fuzz_rsn
+	rm -f hb-token-mint fuzz_rsn
 
 .PHONY: test crypto mbedcrypto fuzz clean
