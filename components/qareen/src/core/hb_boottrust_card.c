@@ -49,7 +49,9 @@ hb_boot_state_t hb_boot_trust_check(void)
     if (mr == READ_MISSING) {
         s_state = hb_boot_trust_eval(NULL, 0, NULL, 0, profile, s_why, sizeof s_why);
     } else if (mr == READ_UNREADABLE) {
-        s_state = HB_BOOT_UNCHECKED;
+        /* The check ran and could not finish: that is UNVERIFIABLE, not the
+         * not-yet-run state, and the distinction is the point of Q91. */
+        s_state = HB_BOOT_UNVERIFIABLE;
         snprintf(s_why, sizeof s_why, "manifest is present but could not be read");
         HB_LOGE("boot", "%s", s_why);
         return s_state;
@@ -58,7 +60,7 @@ hb_boot_state_t hb_boot_trust_check(void)
         size_t siglen = 0;
         const read_t sr = slurp(p, sig, sizeof sig, &siglen);
         if (sr == READ_UNREADABLE) {
-            s_state = HB_BOOT_UNCHECKED;
+            s_state = HB_BOOT_UNVERIFIABLE;
             snprintf(s_why, sizeof s_why, "signature is present but could not be read");
             HB_LOGE("boot", "%s", s_why);
             return s_state;

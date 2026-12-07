@@ -1827,3 +1827,22 @@ static and the harness has no input simulation for app pages - and on the refere
 profile every role pin is claimed, so the GPIO page renders its "no free pin" shape.
 These two are proved by reading the control flow and by the device build, not by a
 run, and that is weaker than the rest of tonight's fixes.
+
+## D121 - The residuals: one test runner, the release before the driver bit, and the state the code actually means
+
+1. `host/tests/Makefile` hand-compiled four suites itself - a second build path for
+   suites the render runner already builds - and it drifted: `make -C host/tests
+   detect` failed with an undefined reference to hb_rsn_parse because only the runner
+   reads a suite's `// deps:` line. The hand-written targets are gone; `test` now calls
+   the runner. What stays in that file is what the runner cannot build: the crypto
+   suite, which links mbedcrypto from the ESP-IDF tree, and the RSN fuzzer, which needs
+   the sanitizers and a runtime budget.
+2. `hb_hal_wifi_csi(false, ...)` and `hb_hal_wifi_promiscuous(false, ...)` cleared the
+   driver bit before releasing capture, so a caller that was not the holder stopped the
+   owner's capture and was then refused the release: the bookkeeping said "held" while
+   the driver had stopped. Release first, clear the driver bit only when the release
+   returned HB_OK.
+3. The two unreadable paths in `hb_boottrust_card.c` assigned HB_BOOT_UNCHECKED, which
+   the header reserves for "the check has not run yet". The check ran and could not
+   finish, so both are HB_BOOT_UNVERIFIABLE now - the state the rest of the change was
+   built around.

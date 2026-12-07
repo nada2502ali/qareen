@@ -1,19 +1,32 @@
-# Host tests. mbedcrypto is built from the Mbed TLS source in the ESP-IDF tree,
-# so the tests exercise the same crypto the firmware links against.
+# Host tests. There is one runner: host/render/Makefile's `tests` target loops over
+# the suites runlist.py reports, reads each suite's `// deps:` line, builds it with
+# -DHB_HOST_BUILD and runs it. This Makefile used to hand-compile four suites itself,
+# and that second path drifted: `make -C host/tests detect` failed with an undefined
+# reference to hb_rsn_parse while the runner built and passed the same suite, because
+# only the runner reads the deps line. Two build paths for one suite is the same
+# defect as two lists (Q84's neighbour, and the eighth hand-written list of the night).
+#
+# What stays here is what the runner cannot build: the crypto suite links mbedcrypto
+# from the ESP-IDF tree, and the RSN fuzzer needs the sanitizers and a runtime budget.
+# test_crypto is listed in host/tests/excluded.txt for that reason.
+
 MBED_SRC ?= $(HOME)/esp-idf/components/mbedtls/mbedtls
 MBED_BUILD ?= /tmp/mbed-build
 MBED_LIB := $(MBED_BUILD)/library/libmbedcrypto.a
 CFLAGS := -O1 -g -Wall -Wextra -Wno-unused-parameter -Wvla -Werror -fstack-protector-strong \
           -I../../main -I../../components/qareen/src/core -I$(MBED_BUILD)/include -I$(MBED_SRC)/include
 
-SRC := test_crypto.c ../../components/qareen/src/core/hb_manifest.c ../../components/qareen/src/core/hb_crypto.c ../../components/qareen/src/core/hb_chain.c ../../components/qareen/src/core/hb_boottrust.c ../../components/qareen/src/core/hb_store.c ../../components/qareen/src/core/hb_proto.c
+CRYPTO_SRC := test_crypto.c ../../components/qareen/src/core/hb_manifest.c ../../components/qareen/src/core/hb_crypto.c ../../components/qareen/src/core/hb_chain.c ../../components/qareen/src/core/hb_boottrust.c ../../components/qareen/src/core/hb_store.c ../../components/qareen/src/core/hb_proto.c
+
+test:
+	$(MAKE) -C ../render tests
 
 mbedcrypto:
 	@test -f $(MBED_LIB) || (cmake -S $(MBED_SRC) -B $(MBED_BUILD) -DENABLE_TESTING=Off \
 	  -DENABLE_PROGRAMS=Off -DCMAKE_BUILD_TYPE=Release && make -C $(MBED_BUILD) -j8 mbedcrypto)
 
-test: mbedcrypto rsn detect gate
-	$(CC) $(CFLAGS) $(SRC) $(MBED_LIB) -o test_crypto
+crypto: mbedcrypto
+	$(CC) $(CFLAGS) $(CRYPTO_SRC) $(MBED_LIB) -o test_crypto
 	./test_crypto fixtures
 
 # Sanitizers on: this is the merge gate for the parser contract (fixed buffers,
@@ -23,25 +36,7 @@ fuzz:
 	  -I../../components/qareen/src/core fuzz_rsn.c ../../components/qareen/src/core/hb_rsn.c -o fuzz_rsn
 	./fuzz_rsn 200000
 
-# The RSN parser is pure C with no dependencies, so it is tested against fixed
-# elements instead of only against whatever the air happens to carry.
-rsn:
-	$(CC) -std=c11 -O1 -Wall -Wextra -Wvla -Werror -I../../components/qareen/src/core test_rsn.c ../../components/qareen/src/core/hb_rsn.c -o test_rsn
-	./test_rsn
-
-# The gate is pure C over four facts, so its ordering is tested against fixed
-# vectors: the register outranks the image, and the image outranks the scope.
-gate:
-	$(CC) -std=c11 -O1 -Wall -Wextra -Wvla -Werror -I../../components/qareen/src/core test_gate.c -o test_gate
-	./test_gate
-
-# The rule engine is pure C over frames and a clock, so the rules are tested
-# against fixed vectors instead of whatever the air happens to carry.
-detect:
-	$(CC) -std=c11 -O1 -Wall -Wextra -Wvla -Werror -I../../components/qareen/src/core test_detect.c ../../components/qareen/src/core/hb_detect.c -o test_detect
-	./test_detect
-
 clean:
-	rm -f test_crypto test_rsn fuzz_rsn test_detect test_gate
+	rm -f test_crypto fuzz_rsn
 
-.PHONY: test mbedcrypto rsn fuzz detect clean
+.PHONY: test crypto mbedcrypto fuzz clean

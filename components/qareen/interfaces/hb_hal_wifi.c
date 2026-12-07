@@ -186,10 +186,16 @@ hb_result_t hb_hal_wifi_csi(const char *owner, bool on,
                             void (*cb)(const int8_t *buf, uint16_t len, int8_t rssi))
 {
     if (!on) {
+        /* Release first: a caller that is not the holder must not be able to stop
+         * the capture for the owner and then be refused the release, which would
+         * leave the bookkeeping saying "held" while the driver had stopped. The
+         * driver bit is cleared only when the release actually succeeded. */
+        const hb_result_t rel = hb_hal_capture_release(owner);
+        if (rel != HB_OK) return rel;
         esp_wifi_set_csi(false);
         esp_wifi_set_promiscuous(false);
         s_csi_cb = NULL;
-        return hb_hal_capture_release(owner);
+        return HB_OK;
     }
     if (ensure_init() != HB_OK) return HB_ERR_NO_HW;
     /* One promiscuous bit, one owner: a second feature is refused here instead of
@@ -233,9 +239,11 @@ hb_result_t hb_hal_wifi_promiscuous(const char *owner, bool on,
                                    void (*cb)(const uint8_t *frame, int len, int8_t rssi))
 {
     if (!on) {
+        const hb_result_t rel = hb_hal_capture_release(owner);
+        if (rel != HB_OK) return rel;
         esp_wifi_set_promiscuous(false);
         s_prom_cb = NULL;
-        return hb_hal_capture_release(owner);
+        return HB_OK;
     }
     if (ensure_init() != HB_OK) return HB_ERR_NO_HW;
     const hb_result_t own = hb_hal_capture_acquire(owner);
