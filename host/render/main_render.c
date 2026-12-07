@@ -346,6 +346,18 @@ int main(int argc, char **argv)
         return 0;
     }
 
+    // "app <id>": open one application view against the fake HAL and dump it, so
+    // an app repair can carry a frame instead of a claim that it compiles.
+    if (argc > 2 && !strcmp(argv[1], "app")) {
+        hb_ui_open_app(argv[2]);
+        settle(400);
+        char name[96];
+        snprintf(name, sizeof name, "app-%s", argv[2]);
+        dump(name);
+        printf("app %s: page '%s'\n", argv[2], hb_ui_current_app());
+        return 0;
+    }
+
     // "focus N": drive the launcher the way an encoder does - LVGL's own key
     // path, the same one the indev calls - so the frames prove that a person can
     // move the cursor and open an app, not merely that a tile was drawn.
