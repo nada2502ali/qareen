@@ -43,23 +43,29 @@ cut, past an edge, or drawn in a face with no glyph for it, and T6 is the snappi
 | 6 | Touch targets at the panel edge | the action bar's inset is a number in the report; a check fails when a cell touches the frame edge |
 | 7 | Colour that needs the manual | every state that is coloured also carries its word in text; a check that each state label's text is non-empty |
 
-## The one thing that blocks pattern 6 today
+## Pattern 6: the check cannot pass, because the thing it checks does not exist
 
-The rule from the reference's section 13 is "a screen where Back is not the last cell is not
-done". Measured today, that check cannot be written against what the harness reports: of
-the 32 scene reports the sweep writes, none contains a text cell labelled `BACK` at all, so
-either the action bar's Back is drawn as an icon, or it is a route the UI provides without
-a labelled cell.
+The reference's section 13 makes this its completion gate: "a screen where Back is not the
+last cell is not done". Measured, and then read in the code, the finding is not a reporting
+gap:
 
-Two ways to settle it, and the choice belongs with the code that draws the bar:
+- `hb_app_bar()` builds the action bar as a wrapping row of buttons, and each app adds its
+  own cells (`SCAN`, `STOP`, and so on). No app adds a `BACK` cell.
+- None of the 32 scene reports the sweep writes contains the word back in any case, and no
+  app file passes it as a button label. The one `BACK` string in the tree is a launcher tile
+  action on the home screen.
+- Back today is the physical key: the encoder's press, the trackball's Esc, the keyboard's
+  backspace, all mapped in `hb_hal_input.c` to `HB_KEY_BACK`.
 
-- have the report carry the action bar's cells with their labels and their order, then
-  assert the last one is Back; or
-- assert it in code, where the bar is built, and keep the frame check for the case where
-  the bar is absent when it should be present.
+So pattern 6 is a behaviour to build rather than a check to write: one labelled Back cell,
+last in the bar, on every page that has a bar. That is a UI change with layout consequences
+on all four boards, because the bar wraps and the body is sized from the bar's measured
+height, which is exactly the path D93 and D96 built. The check that proves it then becomes
+mechanical in two parts: the bar's cells are reported with their labels and order, and the
+last label is Back on every frame whose page has a bar.
 
-Until one of those is chosen, pattern 6 is not done, and the reference's own completion rule
-says so.
+Doing it the other way round - writing the check first - would leave a red check with no
+owner and no behaviour behind it.
 
 ## Order of work
 
