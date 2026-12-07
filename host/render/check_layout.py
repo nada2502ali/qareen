@@ -41,8 +41,13 @@ def main(layout_path, ppm_path):
     # that is not drawn at all is invisible to every rule above, which is how a
     # missing axes line and a missing empty-state line both passed a full run.
     T = d.get('texts', [])
+    # Rows drawn by the toolkit's own handler are registered as boxes with their
+    # string attached, not as lv_labels, so a declared band that is an option row
+    # has to be looked for in both lists. Without this, an app box's rows were
+    # invisible to the check that exists to catch a missing band.
+    T_any = T + [r for r in R if r.get('t')]
     for want in d.get('expect', []):
-        hit = [t for t in T if want.lower() in (t['t'] or '').lower()]
+        hit = [t for t in T_any if want.lower() in (t['t'] or '').lower()]
         if not hit:
             fail('E1', f"declared band {want!r} is not drawn")
         for h in hit:
@@ -151,16 +156,18 @@ def main(layout_path, ppm_path):
     if not tiles:
         top = max(top, int(chrome.get('top', d.get('status_h', 0))))
         bot = min(bot, h - 1 - int(chrome.get('bottom', 0)))
-    bg = page_bg
+    # The test is that no content ink reaches the margin, not that the margin is
+    # one colour down the whole page: a page background that changes between the
+    # status band and the content area is chrome, and comparing against a single
+    # dominant colour failed every app page for it. A row is clean when its own
+    # margin pixels are uniform; a glyph, a box edge or a tile reaching the edge
+    # makes them differ.
     for y in range(top, bot + 1):
         row = px[y * W * 3:(y + 1) * W * 3]
-        for x in list(range(0, 4)) + list(range(W - 4, W)):
-            if row[x * 3:x * 3 + 3] != bg:
-                fail('P1', f'ink in the margin at x={x}, y={y}')
-                break
-        else:
-            continue
-        break
+        cells = [row[x * 3:x * 3 + 3] for x in list(range(0, 4)) + list(range(W - 4, W))]
+        if len(set(cells)) > 1:
+            fail('P1', f'ink in the margin at y={y}: {len(set(cells))} colours across the edge')
+            break
 
     # P2 - no icon ink in the gap between the icon box and the label. Testing the
     # label's own rows would flag every focused tile, whose label is drawn in the

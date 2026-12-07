@@ -4,17 +4,47 @@
 #include "hb_log.h"
 #include "hb_netmgr.h"
 #include "hb_toolkit.h"
+#include "hb_appbox.h"
 #include <stdio.h>
+#include <string.h>
+
+/* Wi-Fi Lab, built on the app box. This is the many-options case: ten rows, a
+ * content region that carries the access point list and the channel chart, and
+ * a surface that has to say how much of itself is out of view on a 135 px
+ * board. Every option below does something real; the two that cannot be done
+ * here say so on their own row instead of being drawn as if they worked. */
 
 static hb_task_t s_task;
 static volatile bool s_dirty, s_busy;
-static lv_obj_t *s_list, *s_meta;
-static lv_timer_t *s_poll;
+static lv_obj_t *s_box, *s_list, *s_bars, *s_chart_row;
+static lv_timer_t *s_poll, *s_auto_timer;
 static void refresh(void);
 static int s_sel = -1;
-static lv_obj_t *s_bars, *s_spark;
-static uint8_t s_chan[13];
 static hb_wifi_ap_t s_picked;
+static uint8_t s_chan[13];
+
+/* The list as drawn, so a click maps to the access point that was drawn and not
+ * to the position it had in a scan that has since been re-sorted. */
+static hb_wifi_ap_t s_view[24];
+static size_t s_view_n;
+
+static uint8_t s_sort;   /* 0 RSSI, 1 SSID, 2 channel */
+static uint8_t s_show;   /* 0 all, 1 open only, 2 secured only */
+static uint8_t s_dwell;  /* 0 3 s, 1 6 s, 2 12 s */
+static uint8_t s_auto;   /* 0 off, 1 15 s, 2 60 s */
+static bool s_chart_on = true;
+
+static const uint16_t DWELL_MS[] = { 3000, 6000, 12000 };
+static const uint16_t AUTO_MS[] = { 0, 15000, 60000 };
+static const char *const SORT_NAME[] = { "RSSI", "SSID", "CH" };
+static const char *const SHOW_NAME[] = { "all", "open only", "secured only" };
+static const char *const DWELL_NAME[] = { "3 s", "6 s", "12 s" };
+static const char *const AUTO_NAME[] = { "off", "15 s", "60 s" };
+
+static void say(const char *text, uint32_t color)
+{
+    hb_appbox_set_footer(s_box, text, color);
+}
 
 // The auth field is the driver's enumeration, not ours. Names for the ones a
 // person will meet, and a number for anything else rather than a guess.
@@ -34,22 +64,22 @@ static const char *sec_name(uint8_t a)
     }
 }
 
+static void show_picked(void)
+{
+    char b[128];
+    snprintf(b, sizeof(b), "%s  ch %u  %d dBm  %s", s_picked.ssid[0] ? s_picked.ssid : "<hidden>",
+             s_picked.channel, s_picked.rssi, sec_name(s_picked.auth));
+    hb_appbox_set_state(s_box, "SELECTED", HB_C_OK);
+    say(b, HB_C_TXT);
+}
+
 static void pick_cb(lv_event_t *e)
 {
     int i = (int)(intptr_t)lv_event_get_user_data(e);
-    hb_wifi_ap_t aps[24];
-    size_t n = hb_hal_wifi_results(aps, 24);
-    if (i < 0 || (size_t)i >= n) return;
+    if (i < 0 || (size_t)i >= s_view_n) return;
     s_sel = i;
-    s_picked = aps[i];
-    if (s_meta) {
-        char b[96];
-        snprintf(b, sizeof(b), "%s  %02x:%02x:%02x:%02x:%02x:%02x  ch %u  %d dBm  %s",
-                 s_picked.ssid, s_picked.bssid[0], s_picked.bssid[1], s_picked.bssid[2],
-                 s_picked.bssid[3], s_picked.bssid[4], s_picked.bssid[5],
-                 s_picked.channel, s_picked.rssi, sec_name(s_picked.auth));
-        lv_label_set_text(s_meta, b);
-    }
+    s_picked = s_view[i];
+    show_picked();
     refresh();
 }
 
@@ -63,33 +93,56 @@ static void work(void *arg)
         return;
     }
     size_t n = 0;
-    hb_hal_wifi_scan(12000, &n);
+    hb_hal_wifi_scan(DWELL_MS[s_dwell], &n);
     hb_hal_radio_release("wifi-lab");
     s_dirty = true;
     s_busy = false;
+}
+
+// Sort and filter are applied to a copy, so the scan result keeps its own order
+// and the two options compose without one undoing the other.
+static bool keep(const hb_wifi_ap_t *a)
+{
+    if (s_show == 1) return a->auth == 0;
+    if (s_show == 2) return a->auth != 0;
+    return true;
+}
+
+static int cmp(const void *pa, const void *pb)
+{
+    const hb_wifi_ap_t *a = (const hb_wifi_ap_t *)pa, *b = (const hb_wifi_ap_t *)pb;
+    if (s_sort == 1) return strcmp(a->ssid, b->ssid);
+    if (s_sort == 2) return (int)a->channel - (int)b->channel;
+    return b->rssi - a->rssi;   // strongest first
 }
 
 static void refresh(void)
 {
     if (!s_list) return;
     lv_obj_clean(s_list);
+
     hb_wifi_ap_t aps[24];
     size_t n = hb_hal_wifi_results(aps, 24);
-    if (n == 0) {
-        hb_app_note(s_list, s_busy ? "Scanning..." : "No scan results yet.", HB_C_TXT2);
-        return;
+    s_view_n = 0;
+    for (size_t i = 0; i < n && s_view_n < 24; i++) if (keep(&aps[i])) s_view[s_view_n++] = aps[i];
+    qsort(s_view, s_view_n, sizeof s_view[0], cmp);
+
+    if (s_view_n == 0) {
+        hb_app_note(s_list, s_busy ? "Scanning..." : "No access points match this view.",
+                    HB_C_TXT2);
     }
-    for (size_t i = 0; i < n; i++) {
+    for (size_t i = 0; i < s_view_n; i++) {
         char right[26];
-        snprintf(right, sizeof(right), "ch %u   %d dBm", aps[i].channel, aps[i].rssi);
-        uint32_t col = aps[i].rssi > -60 ? HB_C_OK : aps[i].rssi > -75 ? HB_C_WARN : HB_C_DANGER;
-        lv_obj_t *row = hb_app_row(s_list, aps[i].ssid[0] ? aps[i].ssid : "<hidden>", right, col);
+        snprintf(right, sizeof(right), "ch %u   %d dBm", s_view[i].channel, s_view[i].rssi);
+        uint32_t col = s_view[i].rssi > -60 ? HB_C_OK : s_view[i].rssi > -75 ? HB_C_WARN : HB_C_DANGER;
+        lv_obj_t *row = hb_app_row(s_list, s_view[i].ssid[0] ? s_view[i].ssid : "<hidden>", right, col);
         if (row) {
             lv_obj_add_flag(row, LV_OBJ_FLAG_CLICKABLE);
             lv_obj_add_event_cb(row, pick_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i);
-            if (i == s_sel) lv_obj_set_style_bg_color(row, hb_hex(HB_C_BG2), 0);
+            if ((int)i == s_sel) lv_obj_set_style_bg_color(row, hb_hex(HB_C_BG2), 0);
         }
     }
+
     // Channel occupancy: how many access points sit on each of the thirteen
     // 2.4 GHz channels, with the selected one in the accent.
     memset(s_chan, 0, sizeof s_chan);
@@ -97,66 +150,57 @@ static void refresh(void)
         uint8_t ch = aps[i].channel;
         if (ch >= 1 && ch <= 13) s_chan[ch - 1]++;
     }
-    if (s_bars) hb_bars_set(s_bars, s_chan, 13, (s_sel >= 0 && s_picked.channel >= 1 && s_picked.channel <= 13)
-                                                   ? (int8_t)(s_picked.channel - 1) : -1);
+    if (s_bars)
+        hb_bars_set(s_bars, s_chan, 13,
+                    (s_sel >= 0 && s_picked.channel >= 1 && s_picked.channel <= 13)
+                        ? (int8_t)(s_picked.channel - 1) : -1);
 
-    // With nothing picked, follow the strongest access point: the trace is live
-    // from the first scan instead of waiting for someone to turn the knob.
-    if (s_sel < 0 && n > 0) {
-        int best = 0;
-        for (size_t i = 1; i < n; i++) if (aps[i].rssi > aps[best].rssi) best = (int)i;
-        s_sel = best;
-        s_picked = aps[best];
+    // With nothing picked, follow the strongest access point in view: the trace
+    // is live from the first scan instead of waiting for someone to turn a knob.
+    if (s_sel < 0 && s_view_n > 0) {
+        s_sel = 0;
+        s_picked = s_view[0];
     }
-
-    if (s_meta && s_sel < 0) {
-        char b[64];
-        snprintf(b, sizeof(b), "%u access points, receive only. Pick one to read its details.", (unsigned)n);
-        lv_label_set_text(s_meta, b);
-    }
+    if (s_view_n > 0 && (size_t)s_sel < s_view_n) s_picked = s_view[s_sel];
 }
 
 static void poll_cb(lv_timer_t *t)
 {
     (void)t;
     if (s_dirty) { s_dirty = false; refresh(); }
-    // One real sample per poll for the selected access point, matched on its
-    // BSSID so a scan that reshuffles the list does not draw another AP's signal.
-    if (s_sel >= 0 && s_spark) {
-        hb_wifi_ap_t aps[24];
-        size_t n = hb_hal_wifi_results(aps, 24);
-        for (size_t i = 0; i < n; i++) {
-            if (memcmp(aps[i].bssid, s_picked.bssid, 6) == 0) {
-                s_picked.rssi = aps[i].rssi;
-                hb_spark_push(s_spark, aps[i].rssi);
-                break;
-            }
-        }
-    }
+}
+
+// --- options -------------------------------------------------------------
+
+static void scan_cb(lv_event_t *e)
+{
+    (void)e;
+    if (s_busy) { say("a scan is already running", HB_C_WARN); return; }
+    s_busy = true;
+    char b[64];
+    snprintf(b, sizeof(b), "scanning for %u s", DWELL_MS[s_dwell] / 1000);
+    hb_appbox_set_state(s_box, "SCANNING", HB_C_WARN);
+    say(b, HB_C_TXT2);
+    hb_task_start(&s_task, "wifi_scan", work, NULL, 6144, 4);
 }
 
 static void join_cb(lv_event_t *e)
 {
     (void)e;
-    if (s_sel < 0 || !s_meta) { if (s_meta) lv_label_set_text(s_meta, "pick an access point first"); return; }
+    if (s_sel < 0) { say("pick an access point first", HB_C_WARN); return; }
     if (s_picked.auth != 0) {
         // There is no keyboard on this board, so a key is typed at the console and
         // the screen says exactly that instead of opening a dead dialog.
-        lv_label_set_text_fmt(s_meta, "%s needs a key: console 'join <ssid> <pass>'", s_picked.ssid);
+        char b[96];
+        snprintf(b, sizeof(b), "%s needs a key: console 'join <ssid> <pass>'", s_picked.ssid);
+        say(b, HB_C_WARN);
         return;
     }
     hb_result_t r = hb_netmgr_join(s_picked.ssid, NULL);
-    if (r == HB_OK) lv_label_set_text_fmt(s_meta, "joining %s", s_picked.ssid);
-    else lv_label_set_text_fmt(s_meta, "cannot join %s (%d)", s_picked.ssid, (int)r);
-}
-
-static void scan_cb(lv_event_t *e)
-{
-    (void)e;
-    if (s_busy) return;
-    s_busy = true;
-    if (s_meta) lv_label_set_text(s_meta, "scanning...");
-    hb_task_start(&s_task, "wifi_scan", work, NULL, 6144, 4);
+    char b[80];
+    if (r == HB_OK) snprintf(b, sizeof(b), "joining %s", s_picked.ssid);
+    else snprintf(b, sizeof(b), "cannot join %s (%d)", s_picked.ssid, (int)r);
+    say(b, r == HB_OK ? HB_C_OK : HB_C_WARN);
 }
 
 static void stop_cb(lv_event_t *e)
@@ -165,48 +209,122 @@ static void stop_cb(lv_event_t *e)
     hb_task_cancel(&s_task);
     hb_hal_radio_release("wifi-lab");
     s_busy = false;
+    hb_appbox_set_state(s_box, "IDLE", HB_C_TXT2);
+    say("scan stopped; the radio is released", HB_C_TXT2);
+}
+
+static void auto_cb(lv_timer_t *t)
+{
+    (void)t;
+    if (!s_busy) scan_cb(NULL);
+}
+
+static void auto_arm(void)
+{
+    if (s_auto == 0) {
+        if (s_auto_timer) { lv_timer_delete(s_auto_timer); s_auto_timer = NULL; }
+        return;
+    }
+    if (!s_auto_timer) {
+        s_auto_timer = lv_timer_create(auto_cb, AUTO_MS[s_auto], NULL);
+        return;
+    }
+    lv_timer_set_period(s_auto_timer, AUTO_MS[s_auto]);
+}
+
+static void cycle_cb(lv_event_t *e)
+{
+    uint8_t *v = (uint8_t *)lv_event_get_user_data(e);
+    const char *key = NULL;
+    const char *val = NULL;
+    if (!v) return;
+    if (v == &s_sort)  { s_sort = (uint8_t)((s_sort + 1) % 3);   key = "Sort";  val = SORT_NAME[s_sort]; }
+    if (v == &s_show)  { s_show = (uint8_t)((s_show + 1) % 3);   key = "Show";  val = SHOW_NAME[s_show]; }
+    if (v == &s_dwell) { s_dwell = (uint8_t)((s_dwell + 1) % 3); key = "Dwell"; val = DWELL_NAME[s_dwell]; }
+    if (v == &s_auto)  { s_auto = (uint8_t)((s_auto + 1) % 3);   key = "Auto";  val = AUTO_NAME[s_auto]; }
+    if (key) hb_appbox_set_value(s_box, key, val);
+    if (v == &s_auto) auto_arm();
+    s_sel = -1;
+    refresh();
+}
+
+static void chart_cb(lv_event_t *e)
+{
+    (void)e;
+    s_chart_on = !s_chart_on;
+    if (s_chart_row) {
+        if (s_chart_on) lv_obj_clear_flag(s_chart_row, LV_OBJ_FLAG_HIDDEN);
+        else lv_obj_add_flag(s_chart_row, LV_OBJ_FLAG_HIDDEN);
+    }
+    hb_appbox_set_value(s_box, "Chart", s_chart_on ? "on" : "off");
+    say(s_chart_on ? "channel chart shown" : "channel chart hidden", HB_C_TXT2);
 }
 
 static lv_obj_t *view(lv_obj_t *parent)
 {
-    lv_obj_t *p = hb_app_panel(parent, "ACCESS POINTS", 148);
-    lv_obj_t *body = lv_obj_create(p);
-    lv_obj_remove_style_all(body);
-    lv_obj_set_size(body, lv_pct(100), 108);
-    lv_obj_align(body, LV_ALIGN_TOP_LEFT, 0, 20);
-    lv_obj_set_flex_flow(body, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_style_pad_row(body, 2, 0);
-    s_list = body;
+    s_box = hb_appbox_begin(parent, "RX ONLY", "wifi");
+    lv_obj_t *body = hb_appbox_body(s_box);
 
-    // The channel view. Bars are counts per channel; the trace under them is the
-    // selected access point's signal, one sample per poll, with a fixed scale so
-    // the shape means the same thing every time.
-    lv_obj_t *cp = hb_app_panel(parent, "CHANNELS 1-13  /  SELECTED SIGNAL", 132);
-    s_bars = hb_bars(cp, 700, 46);
-    lv_obj_align(s_bars, LV_ALIGN_TOP_LEFT, 0, 18);
-    s_spark = hb_spark(cp, 700, 34, -100, -30);
-    lv_obj_align(s_spark, LV_ALIGN_TOP_LEFT, 0, 70);
+    // The chart sits at the top of the content region and can be switched off
+    // from the options surface. Hidden, not deleted: the list keeps the room.
+    /* On a short panel the chart is the first thing to go: a 22 px bar strip
+     * with the access point list squeezed under it shows neither. The option
+     * still exists, so it is a default and not a removal. */
+    if (hb_appbox_height(s_box) < 90) s_chart_on = false;
 
-    s_meta = hb_app_note(parent, "Passive scan: the radio listens, nothing is transmitted.", HB_C_TXT2);
+    s_chart_row = lv_obj_create(body);
+    lv_obj_remove_style_all(s_chart_row);
+    lv_obj_set_size(s_chart_row, lv_pct(100), 22);
+    lv_obj_clear_flag(s_chart_row, LV_OBJ_FLAG_SCROLLABLE);
+    const lv_coord_t w = lv_display_get_horizontal_resolution(NULL) - 26;
+    s_bars = hb_bars(s_chart_row, (uint16_t)(w > 60 ? w : 60), 18);
+    lv_obj_align(s_bars, LV_ALIGN_LEFT_MID, 0, 0);
+    /* A 22 px chart in a body that only got 20 px is a chart drawn over the
+     * list. When the content region is too short for both, the list wins: it
+     * carries the scan result, the chart only illustrates it. */
+    if (!s_chart_on || lv_obj_get_height(body) < 44)
+        lv_obj_add_flag(s_chart_row, LV_OBJ_FLAG_HIDDEN);
 
-    lv_obj_t *bar = hb_app_panel(parent, NULL, 44);
-    lv_obj_set_flex_flow(bar, LV_FLEX_FLOW_ROW);
-    lv_obj_set_style_pad_column(bar, 8, 0);
-    hb_button(bar, "SCAN", HB_C_BLUE, scan_cb, NULL);
-    hb_button(bar, "JOIN", HB_C_OK, join_cb, NULL);
-    hb_button(bar, "STOP", HB_C_TXT2, stop_cb, NULL);
+    s_list = lv_obj_create(body);
+    lv_obj_remove_style_all(s_list);
+    lv_obj_set_width(s_list, lv_pct(100));
+    lv_obj_set_flex_grow(s_list, 1);
+    lv_obj_set_height(s_list, lv_pct(100));
+    lv_obj_set_flex_flow(s_list, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(s_list, 2, 0);
+    lv_obj_set_scroll_dir(s_list, LV_DIR_VER);
+
+    const hb_opt_t opts[] = {
+        { "Scan",  "run",           HB_OPT_ACTION,  scan_cb,  NULL },
+        { "Join",  "selected",      HB_OPT_ACTION,  join_cb,  NULL },
+        { "Stop",  "cancel",        HB_OPT_ACTION,  stop_cb,  NULL },
+        { "Sort",  SORT_NAME[0],    HB_OPT_CHOICE,  cycle_cb, &s_sort },
+        { "Show",  SHOW_NAME[0],    HB_OPT_CHOICE,  cycle_cb, &s_show },
+        { "Dwell", DWELL_NAME[1],   HB_OPT_CHOICE,  cycle_cb, &s_dwell },
+        { "Auto",  AUTO_NAME[0],    HB_OPT_CHOICE,  cycle_cb, &s_auto },
+        { "Chart", s_chart_on ? "on" : "off", HB_OPT_TOGGLE, chart_cb, NULL },
+        { "Band",  "2.4 GHz",       HB_OPT_READOUT, NULL,     NULL },
+        { "Mode",  "passive only",  HB_OPT_LOCKED,  NULL,     NULL },
+    };
+    hb_appbox_options(s_box, opts, (uint8_t)(sizeof opts / sizeof opts[0]));
+    hb_appbox_set_state(s_box, "IDLE", HB_C_TXT2);
+    say("Passive scan: the radio listens, nothing is transmitted.", HB_C_TXT2);
 
     s_poll = lv_timer_create(poll_cb, 400, NULL);
     refresh();
-    return body;
+    return s_box;
 }
 
 static hb_result_t start(void) { s_dirty = true; return HB_OK; }
+
 static void stop(void)
 {
     hb_task_cancel(&s_task);
     hb_hal_radio_release("wifi-lab");
-    if (s_poll) { lv_timer_del(s_poll); s_poll = NULL; }
+    if (s_poll) { lv_timer_delete(s_poll); s_poll = NULL; }
+    if (s_auto_timer) { lv_timer_delete(s_auto_timer); s_auto_timer = NULL; }
+    s_box = s_list = s_bars = s_chart_row = NULL;
+    s_sel = -1;
 }
 
 static const hb_app_t APP = {

@@ -1,20 +1,59 @@
 #include "hb_apps.h"
 #include "hb_hal.h"
+#include "hb_appbox.h"
 #include <stdio.h>
 
-static lv_obj_t *s_val;
+/* GPIO, built on the app box. This is the small-options case on purpose: five
+ * rows, two of them actions, no content region. Everything a person can do to
+ * the pin is visible at once on every board, and nothing is a menu away. */
+
+static lv_obj_t *s_box;
 static int s_pin = 5;
 static int s_level;
 
-static void toggle_cb(lv_event_t *e)
+static const int PINS[] = { 4, 5, 6, 7 };
+#define PIN_COUNT ((int)(sizeof PINS / sizeof PINS[0]))
+static int s_pin_i = 1;
+
+static void say(const char *text, uint32_t color)
+{
+    hb_appbox_set_footer(s_box, text, color);
+}
+
+static void set_level_text(void)
+{
+    char b[16];
+    snprintf(b, sizeof(b), "%d", s_level);
+    hb_appbox_set_value(s_box, "Level", b);
+}
+
+static void pin_cb(lv_event_t *e)
+{
+    (void)e;
+    s_pin_i = (s_pin_i + 1) % PIN_COUNT;
+    s_pin = PINS[s_pin_i];
+    char b[24];
+    snprintf(b, sizeof(b), "GPIO %d", s_pin);
+    hb_appbox_set_value(s_box, "Pin", b);
+    // The level shown belongs to the pin that was read, so changing the pin
+    // clears it rather than leaving the previous pin's value on screen under a
+    // new pin's name.
+    s_level = 0;
+    set_level_text();
+    say("pin changed; nothing has been read on it yet", HB_C_TXT2);
+}
+
+static void drive_cb(lv_event_t *e)
 {
     (void)e;
     s_level = !s_level;
     hb_hal_gpio_config(s_pin, true);
     hb_hal_gpio_write(s_pin, s_level);
-    char b[32];
-    snprintf(b, sizeof(b), "GPIO %d = %d", s_pin, s_level);
-    lv_label_set_text(s_val, b);
+    set_level_text();
+    char b[64];
+    snprintf(b, sizeof(b), "GPIO %d driven %s", s_pin, s_level ? "high" : "low");
+    say(b, HB_C_OK);
+    hb_appbox_set_state(s_box, "DRIVEN", HB_C_OK);
 }
 
 static void read_cb(lv_event_t *e)
@@ -23,36 +62,43 @@ static void read_cb(lv_event_t *e)
     int lvl = 0;
     hb_hal_gpio_config(s_pin, false);
     hb_hal_gpio_read(s_pin, &lvl);
-    char b[32];
+    s_level = lvl;
+    set_level_text();
+    char b[64];
     snprintf(b, sizeof(b), "GPIO %d reads %d", s_pin, lvl);
-    lv_label_set_text(s_val, b);
+    say(b, HB_C_TXT);
+    hb_appbox_set_state(s_box, "READ", HB_C_TXT);
 }
 
 static lv_obj_t *view(lv_obj_t *parent)
 {
-    lv_obj_t *p = hb_app_panel(parent, "PIN CONTROL", 130);
-    lv_obj_t *body = lv_obj_create(p);
-    lv_obj_remove_style_all(body);
-    lv_obj_set_size(body, lv_pct(100), 94);
-    lv_obj_align(body, LV_ALIGN_TOP_LEFT, 0, 20);
-    lv_obj_set_flex_flow(body, LV_FLEX_FLOW_COLUMN);
-    char b[24];
-    snprintf(b, sizeof(b), "GPIO %d", s_pin);
-    hb_app_row(body, "Pin", b, HB_C_TXT);
-    hb_app_row(body, "Mode", "in / out", HB_C_TXT2);
-    hb_app_row(body, "Safety", "no drive on boot", HB_C_OK);
-    s_val = hb_app_note(parent, "idle", HB_C_TXT2);
-    lv_obj_t *bar = hb_app_panel(parent, NULL, 44);
-    lv_obj_set_flex_flow(bar, LV_FLEX_FLOW_ROW);
-    lv_obj_set_style_pad_column(bar, 8, 0);
-    hb_button(bar, "TOGGLE", HB_C_BLUE, toggle_cb, NULL);
-    hb_button(bar, "READ", HB_C_CYAN, read_cb, NULL);
-    return p;
+    s_box = hb_appbox_begin(parent, "LOCAL", "gpio");
+
+    const hb_opt_t opts[] = {
+        { "Pin",       "GPIO 5",              HB_OPT_CHOICE,  pin_cb,  NULL },
+        { "Direction", "action",           HB_OPT_READOUT, NULL,    NULL },
+        { "Pull",      "locked",       HB_OPT_LOCKED,  NULL,    NULL },
+        { "Level",     "0",                   HB_OPT_READOUT, NULL,    NULL },
+        { "Drive",     "toggle",              HB_OPT_ACTION,  drive_cb, NULL },
+        { "Read",      "sample",              HB_OPT_ACTION,  read_cb,  NULL },
+    };
+    hb_appbox_options(s_box, opts, (uint8_t)(sizeof opts / sizeof opts[0]));
+    hb_appbox_set_state(s_box, "IDLE", HB_C_TXT2);
+    say("idle: nothing driven, nothing read", HB_C_TXT2);
+    return s_box;
+}
+
+static void stop(void)
+{
+    // Leaving the app must not leave a pin driven by a screen that is gone.
+    hb_hal_gpio_config(s_pin, false);
+    s_box = NULL;
 }
 
 static const hb_app_t APP = {
     .id = "gpio", .name = "GPIO", .summary = "Pin control and readback",
-    .cat = HB_CAT_LAB, .perms = HB_PERM_HW_GPIO, .icon = "gpio", .view = view,
+    .cat = HB_CAT_LAB, .perms = HB_PERM_HW_GPIO, .icon = "gpio",
+    .stop = stop, .view = view,
 };
 
 void hb_app_gpio_register(void) { hb_app_register(&APP); }

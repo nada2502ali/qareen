@@ -26,6 +26,12 @@ int hb_ui_status_height(void);
  * a band like the status bar: it runs to the panel edge by design. */
 int hb_ui_activity_height(void);
 lv_obj_t *hb_ui_content(void);
+/* The height the app workspace will actually have on this panel, resolved the
+ * same way the page resolves it. An app that lays itself out needs this before
+ * the page has been laid out once: the workspace still holds the previous
+ * page's size when a view is built, so asking the workspace itself returns the
+ * last screen's answer. */
+int hb_ui_workspace_height(void);
 const char *hb_ui_current_app(void);
 
 // helpers shared by application screens

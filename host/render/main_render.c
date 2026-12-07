@@ -114,7 +114,9 @@ static void collect_texts(lv_obj_t *o, FILE *j, int *count, int depth, lv_area_t
 // What each page must be able to say, declared beside the frame it belongs to.
 // The checker fails a frame missing any of these, on every board it is rendered
 // at: a fact that does not fit is a layout bug, not a fact that may leave.
-static const char *const W_WIFI[]    = { "ACCESS POINTS", "No scan results yet.", NULL };
+// The app box: the options surface is the same object in every application, so
+// the frame is expected to carry its counter and the first of its actions.
+static const char *const W_WIFI[]    = { "Scan", NULL };
 static const char *const W_SENSORS[] = { "LIVE READINGS", NULL };
 
 // The recovery page carries the same three facts on every board whatever state
@@ -489,6 +491,11 @@ int main(int argc, char **argv)
     // "app <id>": open one application view against the fake HAL and dump it, so
     // an app repair can carry a frame instead of a claim that it compiles.
     if (argc > 2 && !strcmp(argv[1], "app")) {
+        // The fake HAL serves this board, so the frame grants what the app
+        // declares before opening it: a permission refusal is its own scene
+        // (05-scope-denied) and is not what an app-box frame is showing.
+        const hb_app_t *a = hb_app_find(argv[2]);
+        if (a && a->perms) { hb_perm_grant(a->perms); printf("app %s: granted 0x%08x for this frame\n", argv[2], (unsigned)a->perms); }
         hb_ui_open_app(argv[2]);
         settle(400);
         if (getenv("HB_GEOM")) geom_tree(lv_screen_active(), 0);

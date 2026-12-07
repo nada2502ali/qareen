@@ -46,6 +46,10 @@ typedef struct { char name[24]; uint8_t addr[6]; int8_t rssi; uint8_t addr_type;
 void hb_hal_init(void);
 const hb_board_t *hb_hal_board(void);
 bool hb_hal_is_host(void);
+/* True when the values this build reports are fixtures rather than a device's
+ * own. The UI draws a SIM tag wherever such a value is shown, so simulated data
+ * is never presented as a reading. On a real board this is false. */
+bool hb_hal_simulated(void);
 size_t hb_hal_modules(hb_module_t *out, size_t max);
 hb_result_t hb_hal_rescan(void);
 

@@ -333,6 +333,18 @@ void hb_ui_open_app(const char *id)
 
 int hb_ui_status_height(void) { return HB_STATUS_H; }
 
+int hb_ui_workspace_height(void)
+{
+    const int32_t page_h = (int32_t)lv_display_get_vertical_resolution(NULL) - HB_STATUS_H;
+    const bool actions_used = s_app_actions && lv_obj_get_child_count(s_app_actions) > 0;
+    int32_t h = page_h - header_height() - (actions_used ? HB_ACTION_BAR_H : 0);
+    const int32_t room = page_h - header_height() - (actions_used ? HB_ACTION_BAR_H : 0);
+    if (room - HB_ACTIVITY_H >= HB_ACTIVITY_MIN_ROOM) h -= HB_ACTIVITY_H;
+    const bool shortp = (header_variant() == HDR_SHORT);
+    h -= 2 * (shortp ? 4 : 14);
+    return h > 0 ? (int)h : 0;
+}
+
 int hb_ui_activity_height(void)
 {
     if (!s_app_activity) return 0;

@@ -80,6 +80,10 @@ lv_obj_t *hb_row(lv_obj_t *parent, const hb_geo_out_t *g, const char *label,
                  const char *value, bool inverse, int w);
 void hb_row_set_value(lv_obj_t *row, const char *value);
 void hb_row_set_inverse(lv_obj_t *row, bool inverse);
+/* Per-row colours, for a surface that uses colour to carry a control kind. The
+ * defaults are the launcher's; a row that is dim, alert or accent says so here
+ * rather than by drawing itself a second time. */
+void hb_row_set_colors(lv_obj_t *row, uint32_t fg, uint32_t fg2);
 
 /* One launcher cell. `claim_id` is an id from the claim register; the state of
  * that claim is drawn in the sub-line, and a REFUSED claim makes the tile

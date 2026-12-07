@@ -280,6 +280,13 @@ static void row_draw_cb(lv_event_t *e)
         }
         lv_area_t a = { (lv_coord_t)(box.x1 + 4), box.y1,
                         (lv_coord_t)(box.x2 - 4 - reserve), (lv_coord_t)(box.y1 + h - 1) };
+        // Rows are drawn by this handler, not by an lv_label, so they never
+        // reached the layout report and a frame checker could not see that an
+        // option row was missing. Registering here puts every row in the same
+        // report as the rest of the page.
+        hb_lay_add("row.label", &a, c->lf ? (int)lv_text_get_width(c->label, (uint32_t)strlen(c->label), c->lf, 0) : 0,
+                   HB_LAY_STRING, reserve && (int)lv_text_get_width(c->label, (uint32_t)strlen(c->label), c->lf, 0) > (a.x2 - a.x1) ? 1 : 0);
+        hb_lay_text(c->label);
         lv_draw_label(layer, &ld, &a);
     }
     if (c->value[0]) {
@@ -292,6 +299,8 @@ static void row_draw_cb(lv_event_t *e)
         if (vw > (box.x2 - box.x1) / 2) vw = (box.x2 - box.x1) / 2;
         lv_area_t a = { (lv_coord_t)(box.x2 - 4 - vw), box.y1,
                         (lv_coord_t)(box.x2 - 4), (lv_coord_t)(box.y1 + h - 1) };
+        hb_lay_add("row.value", &a, vw, HB_LAY_STRING, 0);
+        hb_lay_text(c->value);
         lv_draw_label(layer, &ld, &a);
     }
 }
@@ -314,6 +323,12 @@ lv_obj_t *hb_row(lv_obj_t *parent, const hb_geo_out_t *g, const char *label,
     c->inverse = inverse;
     lv_obj_add_event_cb(o, row_draw_cb, LV_EVENT_DRAW_MAIN, c);
     lv_obj_add_event_cb(o, hb_ctx_free_cb, LV_EVENT_DELETE, c);
+    // The context is the row's user data as well as its event data, because
+    // hb_row_set_value and hb_row_set_inverse look it up that way. They were
+    // written to read user data and the row never set it, so both setters were
+    // silent no-ops: a live value updated nothing and no one could tell from
+    // the code, which is why the app box is the first caller that noticed.
+    lv_obj_set_user_data(o, c);
     return o;
 }
 
@@ -334,6 +349,16 @@ void hb_row_set_inverse(lv_obj_t *row, bool inverse)
     c->inverse = inverse;
     c->fg = inverse ? HB_C_BG : HB_C_TXT;
     c->fg2 = inverse ? HB_C_BG : HB_C_TXT2;
+    lv_obj_invalidate(row);
+}
+
+void hb_row_set_colors(lv_obj_t *row, uint32_t fg, uint32_t fg2)
+{
+    if (!row) return;
+    row_ctx_t *c = (row_ctx_t *)lv_obj_get_user_data(row);
+    if (!c) return;
+    c->fg = fg;
+    c->fg2 = fg2;
     lv_obj_invalidate(row);
 }
 
