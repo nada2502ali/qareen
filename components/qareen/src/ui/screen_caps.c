@@ -157,7 +157,7 @@ void hb_screen_caps_build(lv_obj_t *parent)
         hb_label(t, n, HB_C_TXT2, hb_fonts()->f_sm);
     }
     {
-        char line[64];
+        char line[96];
         /* A stub is not a built capability. The register says "the code exists and
          * does nothing behind the claim", and the page counted those rows in
          * "N built" and filed them under a heading that says BUILT while each
