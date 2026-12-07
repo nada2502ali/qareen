@@ -1,0 +1,35 @@
+#pragma once
+#include "hb_types.h"
+
+// An application manifest plus its lifecycle hooks. Applications are registered
+// once at boot; the manager owns state, permission gating and crash accounting.
+typedef struct hb_app {
+    const char *id;
+    const char *name;
+    const char *summary;
+    hb_app_cat_t cat;
+    uint32_t perms;        // required permission bits
+    bool needs_scope;      // refuses to run without a confirmed assessment scope
+    bool needs_confirm;    // refuses to start until the operator arms it
+    const char *icon;      // icon key understood by the UI icon set
+    hb_result_t (*start)(void);
+    void (*stop)(void);
+    void (*tick)(uint32_t dt_ms);
+    lv_obj_t *(*view)(lv_obj_t *parent);   // builds the application screen
+} hb_app_t;
+
+hb_result_t hb_app_register(const hb_app_t *app);
+size_t hb_app_count(void);
+const hb_app_t *hb_app_at(size_t i);
+const hb_app_t *hb_app_find(const char *id);
+hb_result_t hb_app_launch(const char *id);
+hb_result_t hb_app_stop(const char *id);
+hb_result_t hb_app_arm(const char *id);      // confirmation step for gated apps
+bool hb_app_is_armed(const char *id);
+hb_app_state_t hb_app_state(const char *id);
+const char *hb_app_foreground(void);
+void hb_app_set_foreground(const char *id);
+void hb_app_tick(uint32_t dt_ms);
+uint32_t hb_app_crashes(void);
+void hb_app_note_crash(const char *id);
+const char *hb_cat_name(hb_app_cat_t c);

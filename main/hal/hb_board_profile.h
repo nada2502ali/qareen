@@ -1,0 +1,81 @@
+#pragma once
+#include <stdbool.h>
+#include <stdint.h>
+#include "hb_types.h"
+
+// Board profiles. The firmware is one binary per board profile: the profile
+// carries the panel bus, the pin map and the peripherals the board claims.
+// ESP32-S3 has no board ID EEPROM, so the profile is chosen at build time and
+// confirmed by probing the devices it claims at boot. A claim that does not
+// answer drops the board to the safe profile instead of pretending.
+
+#define HB_PANEL_DATA_PINS 8
+
+typedef enum {
+    HB_PANEL_NONE = 0,
+    HB_PANEL_ST7789_SPI,
+    HB_PANEL_ST7789_I80,
+} hb_panel_bus_t;
+
+// Size classes drive layout, not just pixels: the UI must be able to ask for a
+// class and lay itself out, instead of assuming a small handheld panel anywhere.
+typedef enum {
+    HB_SIZE_SMALL = 0,   // up to 320x240 handheld
+    HB_SIZE_MEDIUM,      // 480x320 and similar
+    HB_SIZE_LARGE,       // 800x480
+    HB_SIZE_XL,          // 1024x600 and above
+} hb_size_class_t;
+
+hb_size_class_t hb_size_class_for(uint16_t w, uint16_t h);
+const char *hb_size_class_name(hb_size_class_t c);
+
+typedef enum {
+    HB_INPUT_NONE = 0,
+    HB_INPUT_ENCODER,
+    HB_INPUT_KEYBOARD_I2C,
+    HB_INPUT_KEYBOARD_MATRIX,
+    HB_INPUT_TRACKBALL,
+} hb_input_kind_t;
+
+typedef enum {
+    HB_DEV_NONE      = 0,
+    HB_DEV_CC1101    = 1u << 0,
+    HB_DEV_SX1262    = 1u << 1,
+    HB_DEV_PN532     = 1u << 2,
+    HB_DEV_IR        = 1u << 3,
+    HB_DEV_KEYBOARD  = 1u << 4,
+    HB_DEV_TRACKBALL = 1u << 5,
+    HB_DEV_ENCODER   = 1u << 6,
+    HB_DEV_SD        = 1u << 7,
+    HB_DEV_BATTERY   = 1u << 8,
+} hb_dev_t;
+
+typedef struct {
+    const char *id;
+    const char *name;
+    const char *doc;
+
+    hb_panel_bus_t panel_bus;
+    uint16_t width, height;
+    bool swap_xy, mirror_x, mirror_y, invert, no_reset;
+    int16_t cs, dc, sclk, mosi, rst, bl;
+    int16_t data[HB_PANEL_DATA_PINS];
+    int16_t wr, rd;
+
+    hb_size_class_t size_class;
+    hb_input_kind_t input;
+    int16_t in_a, in_b, in_key;
+
+    uint32_t devices;
+    int16_t radio_cs, radio_irq, radio_busy, radio_rst, radio_dio1, radio_sw0, radio_sw1;
+    int16_t i2c_sda, i2c_scl, sd_cs, sd_mosi, sd_miso, sd_sclk, pwr_en, batt_adc;
+} hb_board_profile_t;
+
+void hb_profile_init(void);
+const hb_board_profile_t *hb_profile_active(void);
+const hb_board_profile_t *hb_profile_built(void);
+bool hb_profile_confirmed(void);
+uint32_t hb_profile_missing(void);
+void hb_profile_report_found(uint32_t found);
+size_t hb_profile_all(const hb_board_profile_t **out, size_t max);
+const char *hb_profile_dev_name(uint32_t dev);

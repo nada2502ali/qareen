@@ -1,0 +1,62 @@
+#pragma once
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#include "hb_types.h"
+#include "hb_manifest.h"
+
+// Specific refusals. A verifier that fails with a generic error is a verifier
+// nobody can debug, so each refusal has its own code.
+#define HB_ERR_MANIFEST_FORMAT   (-20)
+#define HB_ERR_MANIFEST_TARGET   (-21)
+#define HB_ERR_MANIFEST_SIG      (-22)
+#define HB_ERR_MANIFEST_KEY      (-23)
+#define HB_ERR_MANIFEST_DOWNGRADE (-24)
+#define HB_ERR_IMAGE_HASH        (-25)
+#define HB_ERR_CHAIN_BROKEN      (-26)
+#define HB_ERR_CHAIN_ORDER       (-27)
+#define HB_ERR_CRYPTO            (-28)
+
+#define HB_SHA256_LEN 32
+
+typedef struct {
+    uint32_t key_id;
+    const char *pem;   // P-256 public key, SubjectPublicKeyInfo PEM
+} hb_pubkey_t;
+
+hb_result_t hb_sha256(const void *data, size_t len, uint8_t out[HB_SHA256_LEN]);
+
+// Verify a signature over the manifest bytes with the key named by key_id.
+// HB_ERR_MANIFEST_KEY when the key set has no such id, HB_ERR_MANIFEST_SIG when
+// the signature does not verify.
+hb_result_t hb_manifest_verify(const uint8_t *manifest, size_t mlen,
+                              const uint8_t *sig, size_t siglen, uint32_t key_id);
+
+// Sign with a P-256 private key. Used by the host signing and provisioning
+// tools; the device only ever verifies.
+hb_result_t hb_crypto_sign(const void *msg, size_t len, const char *priv_pem,
+                           uint8_t *sig, size_t *siglen);
+
+// RSA-PSS SHA-256 signing, used by the evidence head on the host and by the
+// provisioning station. On the device the DS peripheral does this with a key the
+// firmware cannot read.
+hb_result_t hb_crypto_sign_rsa(const void *msg, size_t len, const char *priv_pem,
+                               uint8_t *sig, size_t *siglen);
+
+// Human-readable name for each refusal code.
+const char *hb_crypto_strerror(hb_result_t r);
+
+typedef struct {
+    uint32_t key_id;
+    const char *pem;   // RSA-3072 public key, SubjectPublicKeyInfo PEM
+} hb_rsa_pubkey_t;
+
+// Evidence chain head and boot chain: RSA-PSS SHA-256, because that is the only
+// Secure Boot v2 scheme on ESP32-S3 and the only thing the DS peripheral signs.
+hb_result_t hb_evidence_head_verify(const uint8_t head[HB_SHA256_LEN],
+                                    const uint8_t *sig, size_t siglen, uint32_t key_id);
+size_t hb_crypto_evidence_keys(const hb_rsa_pubkey_t **out, size_t max);
+
+// The compiled-in key set. Rotation adds a key_id; it never removes the old one
+// while images signed with it may still be in the field.
+size_t hb_crypto_keys(const hb_pubkey_t **out, size_t max);

@@ -1,0 +1,23 @@
+#pragma once
+#include "hb_types.h"
+
+typedef struct {
+    char board[24];
+    char profile[20];
+    char device_id[20];
+    bool host_build;
+    uint8_t battery_pct;
+    bool charging;
+    float cpu_temp_c;
+    uint8_t ram_pct;        // internal RAM used: the one that kills the device
+    uint32_t ram_free_kb, psram_free_kb;
+    uint8_t storage_pct;
+    bool wifi_up, bt_up, sd_ok, radio_present;
+    uint8_t notifications;
+    uint32_t uptime_s;
+} hb_sys_state_t;
+
+void hb_sys_init(void);
+void hb_sys_tick(void);
+const hb_sys_state_t *hb_sys_state(void);
+const char *hb_sys_time_str(void);   // HH:MM, from the RTC/system clock

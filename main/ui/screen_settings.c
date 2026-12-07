@@ -1,0 +1,92 @@
+#include "hb_screens.h"
+#include "hb_theme.h"
+#include "hb_widgets.h"
+#include "hb_sys.h"
+#include "hb_perm.h"
+#include "hb_config.h"
+#include "hb_log.h"
+#include <stdio.h>
+
+static void perm_toggle(lv_event_t *e)
+{
+    uint32_t bit = (uint32_t)(uintptr_t)lv_event_get_user_data(e);
+    if (hb_perm_check(bit)) hb_perm_revoke(bit);
+    else hb_perm_grant(bit);
+    hb_log_write(HB_LOG_INFO, "settings", "permission 0x%x now %s", (unsigned)bit,
+                 hb_perm_check(bit) ? "granted" : "revoked");
+}
+
+static void add_perm(lv_obj_t *col, uint32_t bit)
+{
+    lv_obj_t *row = lv_obj_create(col);
+    lv_obj_remove_style_all(row);
+    lv_obj_set_size(row, lv_pct(100), 30);
+    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
+    hb_label(row, hb_perm_name(bit), HB_C_TXT, hb_fonts()->f_sm);
+    bool on = hb_perm_check(bit);
+    lv_obj_t *b = hb_button(row, on ? "ON" : "OFF", on ? HB_C_OK : HB_C_DISABLED, perm_toggle, (void *)(uintptr_t)bit);
+    lv_obj_set_height(b, 24);
+}
+
+
+void hb_screen_settings_build(lv_obj_t *parent)
+{
+    const hb_fonts_t *f = hb_fonts();
+    const hb_sys_state_t *st = hb_sys_state();
+    lv_obj_set_style_pad_all(parent, 14, 0);
+    lv_obj_set_flex_flow(parent, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(parent, 10, 0);
+    lv_obj_set_scroll_dir(parent, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(parent, LV_SCROLLBAR_MODE_ACTIVE);
+
+    hb_label(parent, "SETTINGS", HB_C_TXT, f->f_xl);
+
+    lv_obj_t *cols = lv_obj_create(parent);
+    lv_obj_remove_style_all(cols);
+    lv_obj_set_size(cols, lv_pct(100), LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(cols, LV_FLEX_FLOW_ROW);
+    lv_obj_set_style_pad_column(cols, 10, 0);
+    lv_obj_clear_flag(cols, LV_OBJ_FLAG_SCROLLABLE);
+
+    // permissions column
+    lv_obj_t *p = hb_card(cols, 380, 250, false);
+    lv_obj_set_style_pad_all(p, 12, 0);
+    hb_label(p, "PERMISSIONS", HB_C_TXT2, f->f_xs);
+    lv_obj_t *pcol = lv_obj_create(p);
+    lv_obj_remove_style_all(pcol);
+    lv_obj_set_size(pcol, lv_pct(100), LV_SIZE_CONTENT);
+    lv_obj_align(pcol, LV_ALIGN_TOP_LEFT, 0, 22);
+    lv_obj_set_flex_flow(pcol, LV_FLEX_FLOW_COLUMN);
+    lv_obj_clear_flag(pcol, LV_OBJ_FLAG_SCROLLABLE);
+    add_perm(pcol, HB_PERM_NET_READ);
+    add_perm(pcol, HB_PERM_STORAGE_W);
+    add_perm(pcol, HB_PERM_HW_GPIO);
+    add_perm(pcol, HB_PERM_HW_NFC);
+    add_perm(pcol, HB_PERM_RF_TX);
+
+    // system column
+    lv_obj_t *s = hb_card(cols, 380, 250, false);
+    lv_obj_set_style_pad_all(s, 12, 0);
+    hb_label(s, "SYSTEM", HB_C_TXT2, f->f_xs);
+    lv_obj_t *scol = lv_obj_create(s);
+    lv_obj_remove_style_all(scol);
+    lv_obj_set_size(scol, lv_pct(100), LV_SIZE_CONTENT);
+    lv_obj_align(scol, LV_ALIGN_TOP_LEFT, 0, 22);
+    lv_obj_set_flex_flow(scol, LV_FLEX_FLOW_COLUMN);
+    lv_obj_clear_flag(scol, LV_OBJ_FLAG_SCROLLABLE);
+    char b[40];
+    hb_kv_row(scol, "Board", st->board, HB_C_TXT);
+    hb_kv_row(scol, "Profile", st->profile, HB_C_TXT);
+    hb_kv_row(scol, "Device", st->device_id, HB_C_TXT);
+    snprintf(b, sizeof(b), "%u s", (unsigned)st->uptime_s);
+    hb_kv_row(scol, "Uptime", b, HB_C_TXT);
+    hb_kv_row(scol, "Storage", st->sd_ok ? "mounted" : "unavailable", st->sd_ok ? HB_C_OK : HB_C_WARN);
+    hb_kv_row(scol, "Events dropped", "0", HB_C_TXT);
+
+    lv_obj_t *about = hb_card(parent, lv_pct(100), 54, false);
+    lv_obj_set_style_pad_all(about, 12, 0);
+    hb_label(about, "Qareen 1.0.0 - ESP32-S3 build - palette and layout per specification sections 12-13",
+             HB_C_TXT2, f->f_xs);
+}

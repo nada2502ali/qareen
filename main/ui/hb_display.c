@@ -1,0 +1,61 @@
+#include "hb_display.h"
+#include <string.h>
+#include "esp_timer.h"
+#include "esp_heap_caps.h"
+#include "hb_log.h"
+#include "hb_panel.h"
+#include "hb_board_profile.h"
+
+// LVGL port. The resolution and the panel come from the active board profile;
+// a board with no panel driver still runs, headless, and says so.
+#define BUF_LINES  60
+
+static lv_display_t *s_disp;
+static uint16_t *s_buf1, *s_buf2;
+static volatile uint32_t s_frames;
+
+static int s_w = 800, s_h = 480;
+
+static void flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *px_map)
+{
+    if (hb_panel_ready())
+        hb_panel_flush(area->x1, area->y1, area->x2 + 1, area->y2 + 1, px_map);
+    s_frames++;
+    lv_display_flush_ready(disp);
+}
+
+static void tick_cb(void *arg)
+{
+    (void)arg;
+    lv_tick_inc(2);
+}
+
+void hb_display_init(void)
+{
+    lv_init();
+    hb_result_t pr = hb_panel_init();
+    if (pr == HB_OK && hb_panel_width() > 0) {
+        s_w = hb_panel_width();
+        s_h = hb_panel_height();
+    } else {
+        HB_LOGW("disp", "no panel driver (%d), running headless at %dx%d", (int)pr, s_w, s_h);
+    }
+    size_t px = (size_t)s_w * BUF_LINES;
+    s_buf1 = heap_caps_malloc(px * sizeof(uint16_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    s_buf2 = heap_caps_malloc(px * sizeof(uint16_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (!s_buf1) s_buf1 = heap_caps_malloc(px * sizeof(uint16_t), MALLOC_CAP_8BIT);
+    if (!s_buf2) s_buf2 = heap_caps_malloc(px * sizeof(uint16_t), MALLOC_CAP_8BIT);
+    if (!s_buf1) { HB_LOGE("disp", "no draw buffer"); return; }
+
+    s_disp = lv_display_create(s_w, s_h);
+    lv_display_set_flush_cb(s_disp, flush_cb);
+    lv_display_set_buffers(s_disp, s_buf1, s_buf2, px * sizeof(uint16_t), LV_DISPLAY_RENDER_MODE_PARTIAL);
+
+    const esp_timer_create_args_t ta = { .callback = tick_cb, .name = "lv_tick" };
+    esp_timer_handle_t th;
+    if (esp_timer_create(&ta, &th) == ESP_OK) esp_timer_start_periodic(th, 2000);
+    HB_LOGI("disp", "%dx%d, %u KB per draw buffer, panel=%d", s_w, s_h,
+            (unsigned)(px * 2 / 1024), (int)hb_panel_ready());
+}
+
+void hb_display_tick(void) { lv_timer_handler(); }

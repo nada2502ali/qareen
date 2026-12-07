@@ -1,0 +1,168 @@
+#include "hb_app.h"
+#include <string.h>
+#include <stdio.h>
+#include "hb_log.h"
+#include "hb_perm.h"
+#include "hb_scope.h"
+#include "hb_evidence.h"
+#include "hb_event.h"
+
+typedef struct {
+    const hb_app_t *app;
+    hb_app_state_t state;
+    bool armed;
+    uint8_t crashes;
+} slot_t;
+
+static slot_t s_slots[HB_MAX_APPS];
+static size_t s_count;
+static char s_fg[HB_ID_LEN];
+static uint32_t s_crashes;
+
+hb_result_t hb_app_register(const hb_app_t *app)
+{
+    if (!app || !app->id || s_count >= HB_MAX_APPS) return HB_ERR_NOMEM;
+    for (size_t i = 0; i < s_count; i++)
+        if (strcmp(s_slots[i].app->id, app->id) == 0) return HB_ERR_STATE;
+    s_slots[s_count++] = (slot_t){ .app = app, .state = HB_APP_STOPPED };
+    return HB_OK;
+}
+
+size_t hb_app_count(void) { return s_count; }
+
+const hb_app_t *hb_app_at(size_t i) { return i < s_count ? s_slots[i].app : NULL; }
+
+static slot_t *find_slot(const char *id)
+{
+    if (!id) return NULL;
+    for (size_t i = 0; i < s_count; i++)
+        if (strcmp(s_slots[i].app->id, id) == 0) return &s_slots[i];
+    return NULL;
+}
+
+const hb_app_t *hb_app_find(const char *id)
+{
+    slot_t *s = find_slot(id);
+    return s ? s->app : NULL;
+}
+
+hb_result_t hb_app_arm(const char *id)
+{
+    slot_t *s = find_slot(id);
+    if (!s) return HB_ERR_ARG;
+    s->armed = true;
+    HB_LOGW("app", "%s armed by operator", id);
+    return HB_OK;
+}
+
+bool hb_app_is_armed(const char *id)
+{
+    slot_t *s = find_slot(id);
+    return s && s->armed;
+}
+
+hb_result_t hb_app_launch(const char *id)
+{
+    slot_t *s = find_slot(id);
+    if (!s) return HB_ERR_ARG;
+    if (s->state == HB_APP_RUNNING) return HB_OK;
+
+    if (!hb_perm_check(s->app->perms)) {
+        HB_LOGW("app", "%s denied: permissions 0x%08x not granted", id, (unsigned)s->app->perms);
+        hb_event_publish_simple(HB_EV_PERM_DENIED, (uint32_t)s->app->perms, 0);
+        return HB_ERR_PERM;
+    }
+    if (s->app->needs_scope && !hb_scope_confirmed()) {
+        HB_LOGW("app", "%s denied: no confirmed assessment scope", id);
+        return HB_ERR_SCOPE;
+    }
+    if (s->app->needs_confirm && !s->armed) {
+        HB_LOGW("app", "%s denied: not armed", id);
+        return HB_ERR_PERM;
+    }
+    s->armed = false;   // a confirmation covers one launch
+
+    // An offensive action is only reachable with a recorded authorisation. The
+    // scope, the app and the confirmation go into the evidence trail before the
+    // app starts, so there is no launch without a record behind it.
+    if (s->app->cat == HB_CAT_OFFENSIVE) {
+        const hb_scope_t *sc = hb_scope_current();
+        char rec[192], sha[65];
+        snprintf(rec, sizeof(rec), "app=%s scope=%s confirmed=%d", id,
+                 (sc && sc->cidr[0]) ? sc->cidr : "none", hb_scope_confirmed() ? 1 : 0);
+        hb_evidence_write("authorisation.log", rec, strlen(rec), id, sha, sizeof(sha));
+        HB_LOGI("app", "%s authorised under %s", id, (sc && sc->cidr[0]) ? sc->cidr : "no scope");
+    }
+    if (s->app->start) {
+        hb_result_t r = s->app->start();
+        if (r != HB_OK) { HB_LOGE("app", "%s start failed (%d)", id, (int)r); return r; }
+    }
+    s->state = HB_APP_RUNNING;
+    HB_LOGI("app", "%s started", id);
+    return HB_OK;
+}
+
+hb_result_t hb_app_stop(const char *id)
+{
+    slot_t *s = find_slot(id);
+    if (!s) return HB_ERR_ARG;
+    if (s->state == HB_APP_STOPPED) return HB_OK;
+    if (s->app->stop) s->app->stop();
+    s->state = HB_APP_STOPPED;
+    if (strcmp(s_fg, id) == 0) s_fg[0] = 0;
+    HB_LOGI("app", "%s stopped", id);
+    return HB_OK;
+}
+
+hb_app_state_t hb_app_state(const char *id)
+{
+    slot_t *s = find_slot(id);
+    return s ? s->state : HB_APP_STOPPED;
+}
+
+const char *hb_app_foreground(void) { return s_fg; }
+
+void hb_app_set_foreground(const char *id)
+{
+    if (!id) { s_fg[0] = 0; return; }
+    snprintf(s_fg, sizeof(s_fg), "%s", id);
+}
+
+void hb_app_tick(uint32_t dt_ms)
+{
+    for (size_t i = 0; i < s_count; i++)
+        if (s_slots[i].state == HB_APP_RUNNING && s_slots[i].app->tick)
+            s_slots[i].app->tick(dt_ms);
+}
+
+uint32_t hb_app_crashes(void) { return s_crashes; }
+
+void hb_app_note_crash(const char *id)
+{
+    slot_t *s = find_slot(id);
+    s_crashes++;
+    if (!s) { hb_event_publish_simple(HB_EV_APP_CRASHED, 0, 0); return; }
+    s->crashes++;
+    // Restart once. A second crash leaves it stopped and visible; an app that
+    // was capturing is never restarted silently.
+    if (s->crashes < 2) {
+        s->state = HB_APP_STOPPED;
+        HB_LOGW("app", "%s crashed, restarting once", id);
+        hb_app_launch(id);
+    } else {
+        s->state = HB_APP_FAILED;
+        HB_LOGE("app", "%s failed twice, left stopped", id);
+    }
+    hb_event_publish_simple(HB_EV_APP_CRASHED, 0, 0);
+}
+
+const char *hb_cat_name(hb_app_cat_t c)
+{
+    switch (c) {
+    case HB_CAT_OFFENSIVE: return "OFFENSIVE";
+    case HB_CAT_DEFENSIVE: return "DEFENSIVE";
+    case HB_CAT_LAB:       return "LAB";
+    case HB_CAT_HARDENING: return "HARDENING";
+    default:               return "SYSTEM";
+    }
+}

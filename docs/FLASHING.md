@@ -1,0 +1,85 @@
+# Flashing from a clean machine
+
+Tested as a build on Linux with ESP-IDF v5.5.6. Not yet tested on a physical board: read the
+last section before you trust the first boot.
+
+## 1. Toolchain
+
+```bash
+sudo apt install -y git wget flex bison gperf python3 python3-pip python3-venv \
+                    cmake ninja-build ccache libffi-dev libssl-dev dfu-util libusb-1.0-0
+
+git clone -b v5.5.6 --depth 1 --recurse-submodules --shallow-submodules \
+    https://github.com/espressif/esp-idf.git ~/esp-idf
+cd ~/esp-idf && ./install.sh esp32s3 && . ./export.sh
+```
+
+`install.sh` downloads the Xtensa toolchain into `~/.espressif` (about 3 GB).
+
+## 2. Build
+
+```bash
+cd qareen
+idf.py -B build set-target esp32s3
+idf.py -B build build
+```
+
+Expected: `build/qareen.bin`, roughly 1.4 MB. The app partition is 6 MB, so there is room
+for the phase 2 work.
+
+## 3. Flash
+
+```bash
+idf.py -B build -p /dev/ttyACM0 flash monitor
+```
+
+`/dev/ttyACM0` is the USB port on most S3 devkits; on macOS it is `/dev/cu.usbmodem*`. If the
+port does not appear, hold BOOT, tap RESET, release BOOT.
+
+Without `idf.py` (esptool directly):
+
+```bash
+python -m esptool --chip esp32s3 -b 460800 --before default_reset --after hard_reset \
+  write_flash --flash_mode dio --flash_size 16MB --flash_freq 80m \
+  0x0     build/bootloader/bootloader.bin \
+  0x8000  build/partition_table/partition-table.bin \
+  0xf000  build/ota_data_initial.bin \
+  0x20000 build/qareen.bin
+```
+
+## 4. Partition table
+
+| Name | Type | Offset | Size |
+|---|---|---|---|
+| nvs | data/nvs | 0x9000 | 24 KB |
+| otadata | data/ota | 0xf000 | 8 KB |
+| phy_init | data/phy | 0x11000 | 4 KB |
+| ota_0 | app | 0x20000 | 6 MB |
+| ota_1 | app | 0x620000 | 6 MB |
+| storage | data/fat | 0xC20000 | 3.8 MB |
+
+`storage` is formatted on first mount and holds `logs/`, `cases/`, `exports/`.
+
+## 5. First boot
+
+1. Splash for about 1.8 s, then the launcher.
+2. The status bar shows the board id, profile and module count detected at boot.
+3. If a module is not wired, its app opens and says "not present". That is the expected state on
+   a bare devkit.
+4. Settings -> Permissions starts with storage read/write and network read granted, everything
+   else off. Grant what you need; gated apps will not start without it.
+
+## 6. Display
+
+This build renders into an LVGL framebuffer and does not drive a panel: no panel driver is
+compiled in yet. On hardware you will get the serial log and a working system, but a black
+screen until the panel driver for your specific display is added (`main/ui/hb_display.c`,
+`flush_cb`). That is the first hardware task, and it is stated here rather than discovered later.
+
+## 7. Known untested paths
+
+- Wi-Fi scan, BLE scan, promiscuous monitoring: written against ESP-IDF APIs, never executed on
+  a board.
+- I2C/SPI module detection: depends on the pins in `main/hal/hb_board_pins.h`.
+- Battery ADC: assumes a 1:2 divider on GPIO3.
+- OTA rollback: mechanics are in place; a real update has not been performed.

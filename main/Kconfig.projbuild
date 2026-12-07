@@ -1,0 +1,24 @@
+menu "Qareen board"
+
+choice HB_BOARD_SELECT
+    prompt "Target board profile"
+    default HB_BOARD_T_EMBED_CC1101
+    help
+        One firmware per board profile. The profile carries the panel bus, the
+        pin map and the peripherals the board claims. At boot the firmware
+        probes those peripherals and falls back to the safe profile if one of
+        them does not answer.
+
+    config HB_BOARD_T_EMBED_CC1101
+        bool "LilyGo T-Embed CC1101 (ST7789 170x320, CC1101, PN532, encoder)"
+    config HB_BOARD_T_DECK
+        bool "LilyGo T-Deck (ST7789 320x240, SX1262, I2C keyboard, trackball)"
+    config HB_BOARD_T_DISPLAY_S3
+        bool "LilyGo T-Display S3 (ST7789 170x320, 8-bit parallel)"
+    config HB_BOARD_CARDPUTER
+        bool "M5Stack Cardputer (ST7789V2 240x135, 56-key matrix keyboard)"
+    config HB_BOARD_SAFE_S3
+        bool "Generic ESP32-S3, safe profile (no panel driver)"
+endchoice
+
+endmenu

@@ -1,0 +1,22 @@
+Qareen firmware
+=====================
+
+Our code: MIT (see LICENSE).
+
+Third-party components
+----------------------
+- LVGL 9.2 (vendored in components/lvgl) - MIT.
+- ESP-IDF v5.5.6 (external dependency) - Apache License 2.0, with the
+  additional terms in its own LICENSE file.
+
+Reference firmware studied, not copied
+--------------------------------------
+- pr3y/Bruce - GNU AGPL-3.0. Studied as a reference for menu registries,
+  config-as-JSON and board pin tables. No code, and no file derived from its
+  code, is present in this repository.
+- justcallmekoko/ESP32Marauder - MIT. Studied for its board/display compile-time
+  guards and its serial command surface. No code copied; if any is ever taken it
+  will appear here with the original copyright line and the file it came from.
+
+See docs/REFERENCE-STUDY.md for what was learned from each and what we
+deliberately did differently.

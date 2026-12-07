@@ -1,0 +1,64 @@
+#include "hb_sys.h"
+#include <string.h>
+#include <stdio.h>
+#include <time.h>
+#include "esp_timer.h"
+#include "esp_system.h"
+#include "esp_heap_caps.h"
+#include "hb_hal.h"
+#include "hb_log.h"
+
+static hb_sys_state_t s_st;
+static uint64_t s_last;
+
+void hb_sys_init(void)
+{
+    memset(&s_st, 0, sizeof(s_st));
+    const hb_board_t *b = hb_hal_board();
+    snprintf(s_st.board, sizeof(s_st.board), "%s", b->name);
+    snprintf(s_st.profile, sizeof(s_st.profile), "%s", b->profile);
+    snprintf(s_st.device_id, sizeof(s_st.device_id), "%s", b->device_id);
+    s_st.host_build = hb_hal_is_host();
+    s_st.battery_pct = 100;
+    s_st.wifi_up = hb_hal_wifi_state() != HB_CAP_UNAVAILABLE;
+    s_st.bt_up = hb_hal_ble_present();
+    s_st.radio_present = hb_hal_subghz_present() || hb_hal_nfc_present() || hb_hal_ir_present();
+    s_st.sd_ok = hb_hal_storage_mounted();
+    hb_sys_tick();
+}
+
+void hb_sys_tick(void)
+{
+    uint64_t now = (uint64_t)(esp_timer_get_time() / 1000);
+    if (s_last && now - s_last < 900) return;   // ~1 Hz
+    s_last = now;
+    s_st.uptime_s = (uint32_t)(now / 1000);
+
+    int pct = 0;
+    if (hb_hal_power_battery(&pct, &s_st.charging) == HB_OK) s_st.battery_pct = (uint8_t)pct;
+    float t = 0;
+    if (hb_hal_power_temp(&t) == HB_OK) s_st.cpu_temp_c = t;
+
+    size_t total = heap_caps_get_total_size(MALLOC_CAP_INTERNAL);
+    size_t freeb = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
+    if (total) s_st.ram_pct = (uint8_t)(100 - (freeb * 100 / total));
+    s_st.ram_free_kb = (uint32_t)(freeb / 1024);
+    s_st.psram_free_kb = (uint32_t)(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024);
+
+    uint32_t used = 0, cap = 0;
+    if (hb_hal_storage_usage(&used, &cap) == HB_OK && cap)
+        s_st.storage_pct = (uint8_t)((uint64_t)used * 100 / cap);
+    s_st.sd_ok = hb_hal_storage_mounted();
+}
+
+const hb_sys_state_t *hb_sys_state(void) { return &s_st; }
+
+const char *hb_sys_time_str(void)
+{
+    static char buf[8];
+    time_t t = time(NULL);
+    struct tm tm;
+    localtime_r(&t, &tm);
+    snprintf(buf, sizeof(buf), "%02d:%02d", tm.tm_hour, tm.tm_min);
+    return buf;
+}

@@ -1,0 +1,39 @@
+#include "hb_task.h"
+#include <string.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+typedef struct { hb_task_t *owner; void (*fn)(void *); void *arg; } tramp_t;
+
+static void task_entry(void *p)
+{
+    tramp_t t = *(tramp_t *)p;
+    free(p);
+    t.fn(t.arg);
+    t.owner->running = false;
+    t.owner->progress = 100;
+    vTaskDelete(NULL);
+}
+
+hb_result_t hb_task_start(hb_task_t *t, const char *name, void (*fn)(void *), void *arg,
+                          uint32_t stack, int prio)
+{
+    if (!t || !fn || t->running) return HB_ERR_STATE;
+    tramp_t *tr = malloc(sizeof(*tr));
+    if (!tr) return HB_ERR_NOMEM;
+    *tr = (tramp_t){ t, fn, arg };
+    memset(t->name, 0, sizeof(t->name));
+    snprintf(t->name, sizeof(t->name), "%s", name ? name : "task");
+    t->cancel = false;
+    t->progress = 0;
+    if (xTaskCreate(task_entry, t->name, stack, tr, prio, &t->handle) != pdPASS) {
+        free(tr);
+        return HB_ERR_NOMEM;
+    }
+    t->running = true;
+    return HB_OK;
+}
+
+void hb_task_cancel(hb_task_t *t) { if (t) t->cancel = true; }
+bool hb_task_should_stop(hb_task_t *t) { return t && t->cancel; }
+void hb_task_finish(hb_task_t *t) { if (t) { t->running = false; t->progress = 100; } }

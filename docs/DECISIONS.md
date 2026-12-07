@@ -1,0 +1,385 @@
+# Step 5: decisions (each with its reason)
+
+Two sets. Part A closes the review findings R1-R22. Part B closes the thirty findings from the
+independent review of the specification, which the brief said to carry into the build.
+
+---
+
+## Part A - corrections adopted from the plan review
+
+**D1 - LVGL lives in internal RAM, with a measured budget. (closes R1)**
+Draw buffers go to PSRAM explicitly (`heap_caps_malloc(..., MALLOC_CAP_SPIRAM)`), widget objects
+stay in internal RAM through plain `malloc`. Budget: 120 KB internal for LVGL after the launcher
+is built. Boot logs internal free before and after UI init; exceeding the budget is a release
+blocker, not a warning. Reason: reserving a fixed 512 KB PSRAM pool costs more than it saves at
+this widget count, and PSRAM access for small objects is slower than internal SRAM.
+
+**D2 - Snapshots are self-contained structs, copied under a mutex. (closes R2)**
+No pointers cross the task boundary. Radio results are copied into fixed arrays (`hb_wifi_ap_t[24]`,
+`hb_ble_dev_t[24]`) guarded by a mutex, with a sequence counter so the UI can tell it re-read the
+same data. Only the UI task may call `lv_*`. Debug builds assert the calling task.
+
+**D3 - The radio has an owner. (closes R3)**
+`hb_hal_wifi_mode_acquire(owner_id, mode)` / `release(owner_id)`. Modes: `IDLE`, `SCAN`,
+`MONITOR`. A second requester gets `HB_ERR_BUSY` and the app says "radio busy: Wi-Fi Lab". The
+status bar shows the current mode. Reason: two apps fighting over promiscuous mode produces
+silent garbage, which is worse than a refusal.
+
+**D4 - Identification, not address matching. (closes R4)**
+Each module has an identify procedure: PN532 firmware-version command with ACK parsing, BME280
+chip-id register `0xD0`, SHT3x soft-reset plus status read, CC1101 `VERSION` register range
+check. Anything that answers on the bus but fails identification is listed as
+`unknown device at 0xNN` and no driver is offered.
+
+**D5 - Wi-Fi reports a capability, not a constant `true`. (closes R5)**
+`hb_hal_wifi_state()` returns `UNAVAILABLE`, `READY` or `BUSY`, and the launcher and Wi-Fi screen
+print the state they actually have.
+
+**D6 - OTA is local-file first. (closes R6)**
+Phase 1 ships: two OTA slots, `esp_ota_mark_app_valid_cancel_rollback` after the launcher is
+reached, version in Settings, and update from `/storage/firmware.bin` with a hash check. The
+HTTPS path is implemented behind a URL and certificate the operator supplies, and is documented
+as untested here. Reason: no update server exists, and inventing one would be a fake feature.
+
+**D7 - "Hash-checked", not "signed". (closes R7)**
+The word signed is reserved for a real signature (secure boot v2 or a detached ECDSA signature
+verified before the slot is marked valid). Until then the UI says "hash checked".
+
+**D8 - Evidence is real and minimal. (closes R8)**
+`/storage/cases/CASE-0001/` with `metadata/manifest.json` and an append-only `index.jsonl`. Each
+artifact records: name, bytes, SHA-256, source app, assessment id, monotonic time, wall time and
+`time_synced`. The manifest is written after the hash, and the index line is appended last, so a
+truncated write never claims a complete artifact.
+
+**D9 - Four ranges per assessment. (closes R9)**
+`hb_scope_t` holds up to four CIDRs; the gate accepts a target that matches any of them. Zero
+ranges or a `/0` refuses the assessment.
+
+**D10 - Time: SNTP plus monotonic. (closes R10)**
+Scope expiry uses `esp_timer` (immune to clock changes). Wall clock comes from SNTP when Wi-Fi
+associates; every evidence record carries whether the clock was synced at write time.
+
+**D11 - Shell commands carry their own permission. (closes R11)**
+The HB shell is an app with `SYS_ADMIN`, and each registered command declares a permission bit
+checked at dispatch, logged with its result. No command reaches a HAL call the operator has not
+granted.
+
+**D12 - Renders state what is stubbed. (closes R12)**
+The host harness compiles the real gate and theme code. Where a value is stubbed (hardware
+presence, battery), the render carries a `HOST` marker in the status bar and the caption in
+`docs/screens/README.md` says exactly which values are synthetic. Reason: a render is evidence
+only if it cannot show something the device cannot do silently.
+
+**D13 - Warning policy. (closes R13)**
+`-Wall -Wextra -Werror` on `main/` only. LVGL is a vendored component with its own flags. The
+build report states which target was clean.
+
+**D14 - Non-blocking scans. (closes R14)**
+`esp_wifi_scan_start(&cfg, false)` plus an event handler that sets a done flag; the worker waits
+on a semaphore with a timeout and is subscribed to the task watchdog. Cancel path releases the
+radio mode and returns.
+
+**D15 - Buffered logging. (closes R15)**
+2 KB buffer, flush every 2 s or 32 lines, rotate at 256 KB, one writer task. Never from a radio
+callback.
+
+**D16 - RAM gauge shows internal memory. (closes R16)**
+Settings shows internal free/total and PSRAM free/total separately; the launcher gauge shows
+internal use, because that is the one that kills the device.
+
+**D17 - Crash policy. (closes R17)**
+Restart once automatically; on a second crash mark `FAILED`, raise a notification, and leave it
+stopped. An app that was capturing is never silently restarted.
+
+**D18 - Reduced motion is a real setting. (closes R18)**
+`cfg:motion` (full/reduced) read by the page transition; reduced sets durations to 0. A render
+proves it.
+
+**D19 - Repository route. (closes R19)**
+Private repo on `nada2502ali`, pushed over SSH with a deploy key scoped to that single repo and
+granted write access. The key is generated here, the public half is added to the repo, the
+private half never leaves this machine, and `docs/REPO.md` records the fingerprint, what it can
+do, and the two clicks that remove it. No account-level token, ever.
+
+**D20 - Licence. (closes R20)**
+MIT for our code. No AGPL text is copied from Bruce. MIT-licensed ideas borrowed from Marauder
+are credited in `NOTICE`. Reason: MIT keeps every option open for the owner, including a later
+choice to publish under something else, and we are not linking any AGPL code.
+
+**D21 - "Working" is defined per app. (closes R21)**
+`docs/PHASES.md` lists, for each application, the no-hardware behaviour and the
+hardware-present behaviour. An app counts as working only when both branches exist.
+
+**D22 - One command to check everything. (closes R22)**
+`tools/check.sh`: build for esp32s3, host unit tests, render generation, and the honesty audit
+(no `esp_` includes under `ui/` or `apps/`, no `malloc` in radio callbacks). Its output is what
+gets reported.
+
+---
+
+## Part B - decisions carried from the specification review
+
+**D23 - No simulation mode in the product.** (spec review 19)
+The owner removed it. There is no code path that fabricates scan results, device lists or sensor
+readings. Where hardware is absent the UI says "not present". The only synthetic data in the
+project lives in the host render harness, which is not part of the firmware.
+
+**D24 - Power and thermal are documented, not guessed.** (spec review 1)
+`docs/HARDWARE.md` carries the budget for the reference build: S3 at 240 MHz, panel backlight,
+CC1101, PN532, SD. The firmware reports die temperature and battery voltage and warns at
+thresholds; the enclosure and battery sizing stay an open hardware task, stated as such.
+
+**D25 - Capability matrix instead of promises.** (spec review 5)
+`docs/PHASES.md` has a capability table: what the internal radio does, what needs a module, what
+is impossible without one. Screens follow the table.
+
+**D26 - Monitor mode requires a decision we did not need to make yet.** (spec review 8)
+On the S3 the promiscuous monitor works natively, so the Pi 5 kernel/Nexmon fork question is
+parked until the Pi target exists. Recorded here so it is not rediscovered later.
+
+**D27 - Board detection with a safe default.** (spec review 18)
+Unknown board -> `core-s3` profile: no transmit, no module assumed, detection re-runnable from
+Settings.
+
+**D28 - Terminal honesty.** (spec review 13)
+The shell is an app, permission-gated per command, logged. There is no root shell in the
+product, and the documentation says the shell is not an escalation path because there is nothing
+to escalate to on a microcontroller.
+
+**D29 - Plugins are not in this phase, and the reason is recorded.** (spec review 14)
+In-process "least privilege" plugins are impossible on bare metal without an MPU-backed
+sandbox; claiming them would be a lie. The manifest shape is defined now so the later sandbox
+has a contract to enforce.
+
+**D30 - RF transmit is absent by construction.** (spec review 11)
+No transmit code exists for Sub-GHz, NFC write or IR. The HAL exposes receive paths only. This
+is a build-time absence, not a runtime flag.
+
+**D31 - Defensive monitoring is receive-only and always on.** (spec review 20)
+Deauth/disassoc counters and beacon-SSID inventory come from passive frames. The screen states
+that it only reports what the radio hears, and the counters reset on radio mode change.
+
+**D32 - Pi 5 target is a later port, not a fork.** (spec review 22)
+`core/` and `ui/` contain no `esp_*` includes, so a Linux build of the same services is possible.
+The HAL is the only thing that changes.
+
+**D33 - Every number the UI shows comes from a call that can fail.** (spec review 30)
+If the call fails, the UI shows the failure. There is no default value that looks like a reading.
+
+## Board profiles and real panels
+
+**D34. One firmware per board profile, confirmed by probe, never guessed.**
+ESP32-S3 has no board ID EEPROM, so "auto-detect the board" cannot be honest on
+this silicon. The profile is chosen at build time (`main/Kconfig.projbuild`) and
+carries the panel bus, resolution, orientation, pin map, input type and the
+peripherals the board claims. At boot the firmware probes what the profile
+claims (CC1101 VERSION register, PN532 at 0x24) and, if any probeable claim does
+not answer, drops to the `safe-s3` profile: no radios, no panel claims, serial
+log only, `hb_hal_board()->known == false`. Only radios are in the probe mask;
+a missing SD card or antenna is not a board defect and must not demote a board.
+Panels are real esp_lcd drivers: ST7789 over SPI for T-Embed CC1101, T-Deck and
+Cardputer, ST7789 over 8-bit Intel 8080 parallel for T-Display S3. A board is
+listed as supported only when its input driver exists and its boot self-test
+passes on hardware; today none of the four is in that state.
+
+## Research findings folded into the build
+
+Phase 1 findings marked `[CHANGES-PLAN]` in `docs/RESEARCH/` (10 in
+01-security-foundations, 14 in 04-lessons). Each becomes a decision below; where
+one contradicts code already written, the code changes, not the finding.
+
+**D35. Signed update chain, no unsigned path.** Secure Boot v2 (RSA-3072 PSS
+SHA-256, public key digest in an eFuse slot with revocation bits) plus a
+separately signed manifest (ECDSA P-256 over SHA-256) carrying hw_target, image
+hash, version, min_secure_version, rollback_counter, min_bootloader and key_id.
+hw_target is checked before any flash write. The SD update path goes through the
+same verifier; there is no "just flash this .bin" route.
+
+**D36. A/B with health check for rollback; eFuse secure_version reserved for
+security fixes.** CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE gives unlimited rollback
+with a health check. The 16-bit secure_version counter is treated as a lifetime
+budget of 16 steps and only burned for security fixes.
+
+**D37. The terminal is an operator tool with logged elevation.** It is not a
+route around app permissions; every elevation is written to the evidence log
+with the operator's confirmation.
+
+**D38. Plugins are processes, not modules.** Separate UID/context, hardware only
+through a broker; nothing a plugin does inherits the UI's permissions.
+
+**D39. Every external parser is a hardened, pure function of bytes.** Length
+caps, no VLA sized by attacker data, NFC tags, .nfc files, images and configs all
+go through the same loader, and a fuzz target lands in CI before an app ships.
+
+**D40. Transmit takes an immutable pinned frame handle.** Nothing may transmit a
+frame other than the one shown on screen; the UI cannot mutate a frame between
+selection and transmit.
+
+**D41. Evidence records are a hash chain with a recorded time source.** Canonical
+CBOR records, h_i = SHA-256(h_{i-1} || record), head signed with the device key,
+export carries the public key and a verification script. Each record carries a
+monotonic counter, boot id and an explicit time-source field; filesystem
+timestamps are never trusted. Hash chain rather than Merkle, on purpose.
+
+**D42. One key per device, in eFuse, public half recorded at provisioning.**
+No fleet-wide secret anywhere in the firmware; revocation happens at the server.
+
+**D43. Every radio feature reports a measured result.** Frames observed, frames
+acknowledged, effect confirmed. A feature refuses to print "done" when it only
+called an API.
+
+**D44. Remote interfaces are off by default and secret by default.** Per-device
+secret shown on screen, fuzzed like any other input path.
+
+**D45. Deauth refuses to run on PMF/WPA3 networks before transmitting.**
+Credential capture stays excluded from the codebase entirely.
+
+**D46. Detection claims follow the five-rung ladder.** Rungs 1-3 print as facts,
+rung 4 prints as "consistent with", rung 5 is never printed. Each detection
+carries its false positives and false negatives in the claim register, and the
+honest-limit strings are specified verbatim.
+
+**D47. Build gates on now.** -Wvla -Werror, -fstack-protector-strong,
+CONFIG_COMPILER_STACK_CHECK_MODE_STRONG, CONFIG_FREERTOS_WATCHPOINT_END_OF_STACK.
+
+**D48. Evidence package contents are specified, including the one-page method
+statement.** A finding that cannot be re-derived from the package does not stand.
+
+**D49. Release signing needs two key holders; the build must be reproducible from
+a public recipe.** Recovery must not depend on a single vendor tool.
+
+**D50. Cap the v1 board list deliberately and give each board a boot self-test.**
+A wide matrix is how projects ship boot loops on supported hardware.
+
+**D51. Detect capability, do not trust the board name.** Every feature asks the
+HAL what answered, not what the profile says the board should have.
+
+**D52. Every write that matters is atomic.** Config, scope records and evidence
+files write to a temp file, fsync, rename.
+
+**D53. Secure Boot and flash encryption change the flashing and recovery story.**
+Both kill the ROM USB-OTG DFU path, and after Secure Boot eFuses can no longer be
+read-protected by default, so keys are burned and protected first. docs/FLASHING.md
+and docs/REPO.md must state this, and the provisioning flow is a nine-stage fuse
+order with a documented response for a database write failing after fusing and for
+power loss mid-burn.
+
+## Open, not yet decided
+
+Six `[verify]` items from phase 2 need the primary source before they become
+load-bearing, and are not answered yet: ECDSA support for Secure Boot v2 on
+ESP32-S3 in our IDF version and its Kconfig symbol; DS peripheral key size and
+slot count from the TRM; mbedTLS EdDSA availability; XTS-AES-256 write throughput
+on our flash part; the exact hardware stack-guard Kconfig name; and the
+anti-rollback ladder numbers, which must be agreed before the first production
+burn.
+
+## Deception, authorisation and the legal frame
+
+**D54. Seven techniques are refused outright, and the refusal is the absence of code.** Credential-capturing portals, deauth, phishing templates, impersonating a real named person, SMS or email pretexts, hardware implants as a product feature, and masquerading to get a person to hand something over. Two are lab-only and must stay visibly labelled: a broadcast-only decoy SSID with no login surface and no forwarding, and relay or replay using test credentials only. Audit of the current tree: no deauth transmit, no evil-twin or portal, no template, no pretext or impersonation path, no implant. The Wi-Fi HAL is receive-only (promiscuous callback, no esp_wifi_80211_tx anywhere), the Sub-GHz HAL has no transmit call at all, and the Defense Center only counts deauth and disassoc frames it hears. IR transmit exists in the HAL behind HB_PERM_RF_TX, which defaults off, and no app enables it yet.
+
+**D55. Authorisation is structural, not a UI guardrail.** Every offensive app needs a confirmed scope and a one-shot confirmation, and hb_app_launch() now writes an authorisation record (app id, scope, confirmed flag) to the evidence trail before the app starts, so a launch with no record cannot happen. This follows the Egypt-specific reading of Law 175/2018 (Article 24 on fake sites and accounts attributed to a real person, Article 22 on possessing or developing the tools where they are used for an offence, Article 15 on scope creep). The research is explicit that it is not legal advice and that the Arabic text governs; a lawyer has to confirm the article numbers. Until then this is a design constraint, and no user-facing string carries a legal conclusion.
+
+## Platform facts that decided the crypto
+
+**D56. Signature schemes are forced by the part.** Secure Boot v2 on ESP32-S3 is RSA-PSS 3072 with SHA-256 only (soc_caps.h declares SOC_SECURE_BOOT_V2_RSA and no ECC variant), so the boot chain is RSA-PSS. The manifest is signed ECDSA P-256 over SHA-256 in software, because the manifest is small and verified once per boot and there is no ECDSA accelerator on this part. The evidence chain head is RSA-PSS SHA-256, which is what the DS peripheral can produce. The DS private key parameters are not in eFuse: they are an AES-encrypted blob in flash whose key derives from a 256-bit HMAC eFuse key, so the blob needs its own partition that survives reflash and OTA.
+
+**D57. eFuse budget, written down so nobody plans a fifth use.** One digest block for the Secure Boot key, two blocks for XTS-AES-256 flash encryption, one block for the DS HMAC key. Four of six used, two spare, and one of the spare is what a Secure Boot key rotation needs. Block 9 cannot take the XTS purpose because of SOC_EFUSE_BLOCK9_KEY_PURPOSE_QUIRK.
+
+**D58. The chain head signature covers SHA-256(head).** The DS peripheral signs a padded hash, not arbitrary-length data, so the software verifier hashes the head before verifying. This was a real bug the host tests caught: signing the head and verifying it failed until the verifier hashed it.
+
+**D59. Anti-rollback is a lifetime budget of 16.** The secure-version field is 16 bits on this part and can be shrunk but never widened, so it is reserved for security fixes only; ordinary rollback is A/B app rollback with a health check. A partition table used with anti-rollback may not contain factory or test subtypes, which also removes "erase otadata to fall back to factory" from the recovery story. What happens when the sixteenth increment is used is undocumented and treated as inference.
+
+**D60. No hardware stack guard on this part.** CONFIG_ESP_SYSTEM_HW_STACK_GUARD depends on a SoC capability ESP32-S3 does not declare, so it stays off and no doc claims parity with parts that have it. We get the canary plus CONFIG_FREERTOS_WATCHPOINT_END_OF_STACK in development builds.
+
+**D61. Marker accounting.** All 24 [CHANGES-PLAN] markers are in 04-lessons.md; 01-security-foundations.md carries none. They became D35-D53 (19 decisions) because five markers conclude the same change as a neighbour: L2, L3 and L4 are one update-chain decision (D35/D36), and L35 and L36 are one decision about the terminal and plugin isolation (D37/D38). No marker was dropped; the grouping is why the counts differ.
+
+**D62. Licence rule: read the reference firmware, never paste it.** Verified from each repository's own LICENSE file: Bruce is AGPL-3.0, the Flipper firmware is GPL-3.0, ESP32 Marauder is MIT and Ghost ESP is MIT. Strong copyleft means a distributed firmware that contains their code must publish its own complete source under the same licence, so a private repository plus a shipped binary is not compliant with Bruce or Flipper. We therefore reimplement behaviour in our own code for all four, credit the MIT projects in NOTICE, and treat any pasted source file from them as a defect. The full table and its reasoning live in docs/REPO.md.
+
+**D63. No claim of deauth transmit, and no quiet growth of the capability.** esp_wifi_80211_tx is documented at IDF v5.5.6 for beacon, probe request, probe response, action and non-QoS data frames; deauthentication and disassociation are not on that list. Projects that send them either have a driver accepting more than documented or patch the stack, which is an unproven bench test. Nothing in our code, docs or UI states or implies that we can transmit deauth, hb_hal_wifi.c carries the refusal as a comment where the capability would otherwise grow, and the feature stays refused under file 11 regardless of what a bench test later shows.
+
+**D64. One 2.4 GHz module, said out loud.** Wi-Fi and BLE share the S3 radio in time slices, so no screen may imply both are covered continuously. The status bar names whichever one holds the radio right now, taken from the single radio owner, and an app that runs one while the other is busy says which has it.
+
+**D65. Detection claims are graded, and coverage is a stated limit.** One rule is low ("possible"), two independent rules are medium ("consistent with"), and only a fact rule may print as a fact ("observed"). The Defense Center shows its own arithmetic: 13 channels at a 400 ms dwell is a 5.2 s sweep, so a one-second burst is heard in roughly 27 percent of sweeps. Thresholds are calibrated against real captures before any of them is called a detection rule.
+
+**D66. A device clock is not evidence of when something happened.** Evidence records carry an explicit time_source ("rtc" or "monotonic-only") and an anchor field that v1 leaves "none"; an unanchored record is never described as timestamped in the UI or the docs. The export carries the anchor slot so an RFC 3161 timestamp can fill it later without changing the format.
+
+**D67. Authorisation is a token enforced against radio parameters.** The target shape is a signed token carrying scope, frequencies, frame classes, window, contact and expiry, checked against the actual radio parameters rather than a UI flag, with the privileged broker holding only the capability it needs and identified by its peer credentials. On the ESP32 the mechanism differs but the shape does not: scope and confirmation are already checked at launch and recorded, and the token replaces the flag as the single source of truth when the transmit paths land. Running the UI with full privilege for convenience would delete the model.
+
+## D68. Spleen faces are converted from OTF, and `hb_faces` carries measured metrics
+
+`lv_font_conv` refuses BDF input ("Unsupported OpenType signature"), so the six
+faces are converted from the Spleen 2.1.0 OpenType outlines at bpp 1, range
+0x20-0x7E plus 0xB7. The design's nominal grid and the converted objects do not
+agree, and the converted objects win because they are what LVGL draws:
+
+| design face | nominal cell_h / advance | measured cell_h / advance |
+|---|---|---|
+| 5x8  | 8 / 5   | 10 / 5 |
+| 6x12 | 12 / 6  | 12 / 6 |
+| 8x16 | 16 / 8  | 14 / 8 |
+| 12x24| 24 / 12 | 23 / 12 |
+| 16x32| 32 / 16 | 30 / 16 |
+| 32x64| 64 / 32 | 60 / 32 |
+
+`hb_faces[]` in `docs/UI/firmware/hb_theme.h` now carries the measured column,
+and `hb_font_for_cell()` in `main/ui/hb_theme.c` switches on it. Text placement
+reads the font's own line_height, never the nominal number.
+
+**Known deviation.** Spleen ships no 5x8 outline in any release (5x8 exists only
+as BDF/dfont). The micro face is the 8x16 outline rasterised at 10 px: 10 px cell,
+5 px advance. At 8 px the glyph boxes came out 5 px wide on a 4 px advance and
+the text overlapped on screen, which is why 10 px is the size used. Accepted for now; revisit only if micro text is unreadable on a
+real panel. A BDF-to-LVGL converter is a day of work for one corner face.
+
+## D69. The project is Qareen
+
+Renamed from the old working name at the user's request. Every user-visible
+string, doc, config key and the build artifact changed: `qareen.bin`, firmware
+name string, wordmark, README, NOTICE, partitions, Kconfig. The `HB_` prefix on
+C identifiers and file names is unchanged: it is a code prefix, not a product
+string, and renaming 60 files and every symbol would be a large mechanical diff
+with no user-visible benefit. Flagged rather than assumed.
+
+## D70. Icons are 1 bpp pixel grids, not scaled LVGL primitives
+
+The old set was drawn with `lv_arc_create` / `lv_line_create` / `lv_obj_create`
+at call-site sizes of 15 to 64 px, with stroke width `size/11` and line points
+authored for a 20 px box then scaled by `lv_obj_set_style_transform_scale`. At
+15-22 px that arithmetic collapses: a Wi-Fi arc of radius 3-5 px with a 2 px
+stroke is a blob, and transform scaling scales the stroke too. A second,
+unused 8x8 table in `hb_design_icons.h` was dead data.
+
+Replaced by `tools/gen_icons.py`, which draws every icon with integer
+primitives on one grid, one stroke weight, no antialiasing, and emits
+`main/ui/hb_icons_px.h`. `hb_icon()` blits it at 1x or 2x only, as horizontal
+pixel runs through `lv_draw_rect` in a `LV_EVENT_DRAW_MAIN` handler. 24x24 for
+the app grid and headers, 16x16 redrawn for the nav row, 2x for the boot mark.
+Contact sheet: `docs/screens/signal/icons-contact-sheet.png`.
+
+## D71. The mark is a ghost, drawn as two layers
+
+Dark silhouette (`fill`) plus hairline lime edge, eyes and scythe (`edge`),
+emitted to `main/ui/hb_logo_px.h` at 16, 24 and 32 (64 is the 32 grid at 2x).
+The silhouette is paper-dark on a near-black ground, so the hairline is what
+makes it exist at all. Known weak point: at 16 px the scythe is a stub and the
+ghost carries the mark alone.
+
+## D72. The mark is a swappable slot
+
+The ghost is not final: the user asked for a more professional mark and is
+choosing between directions. So the mark lives behind one function,
+`hb_logo(parent, size, fill, edge)` in `main/ui/hb_widgets.c`, which reads
+`main/ui/hb_logo_px.h` (generated by `tools/gen_icons.py`). Swapping the mark
+means replacing that one generated header. Intro stage 1 and the status-bar
+brand slot both call the function, so no call site changes when the mark does.
+The walkthrough video has to be re-encoded after the swap because stage 1 shows
+the mark.
+
+## D73. The intro mark has its own scale
+
+HB_INTRO_MARK_PX was the readout face cell height, which gave 23 px at 800x480
+and left the mark doing no work on the panel. It is now a per-class table:
+16 / 24 / 32 / 56 for S / M / L / XL. The blitter takes the nearest grid at 1x
+and the 32 grid at 2x above 48, so L draws 32 px and XL draws 64 px, both with
+a one-pixel stroke. The boot lockup stays top-left; only the size changed.

@@ -1,0 +1,25 @@
+#pragma once
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#include "hb_types.h"
+#include "hb_crypto.h"
+
+// Evidence chain. h_i = SHA-256(h_{i-1} || counter_u32_le || record).
+// Hash chain, not a Merkle tree, on purpose: records arrive one at a time and a
+// single append per record is all a handheld can afford.
+#define HB_CHAIN_HASH_LEN 32
+
+typedef struct {
+    uint8_t  head[HB_CHAIN_HASH_LEN];
+    uint32_t count;
+} hb_chain_t;
+
+void hb_chain_init(hb_chain_t *c);
+hb_result_t hb_chain_append(hb_chain_t *c, const void *record, size_t len);
+
+// Recompute a chain from records in the order they claim to be in. Returns
+// HB_ERR_CHAIN_ORDER when a counter does not advance by one, HB_ERR_CHAIN_BROKEN
+// when the recomputed head differs from the expected head.
+hb_result_t hb_chain_verify(const uint8_t *const *records, const size_t *lens, size_t n,
+                            const uint8_t expected_head[HB_CHAIN_HASH_LEN]);

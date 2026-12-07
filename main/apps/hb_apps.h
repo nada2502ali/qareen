@@ -1,0 +1,11 @@
+#pragma once
+#include "lvgl.h"
+#include "hb_app.h"
+#include "hb_theme.h"
+#include "hb_widgets.h"
+
+void hb_apps_register_all(void);
+
+lv_obj_t *hb_app_panel(lv_obj_t *parent, const char *title, int h);
+lv_obj_t *hb_app_row(lv_obj_t *parent, const char *left, const char *right, uint32_t color);
+lv_obj_t *hb_app_note(lv_obj_t *parent, const char *text, uint32_t color);

@@ -1,0 +1,100 @@
+#include "hb_evidence.h"
+#include <stdio.h>
+#include <string.h>
+#include <time.h>
+#include <sys/stat.h>
+#include "mbedtls/sha256.h"
+#include "esp_timer.h"
+#include "hb_log.h"
+#include "hb_hal.h"
+#include "hb_scope.h"
+#include "hb_config.h"
+
+static char s_case[24] = "CASE-0001";
+static char s_case_name[40] = "unassigned";
+static size_t s_count;
+
+hb_result_t hb_evidence_init(void)
+{
+    hb_config_get_str("case", s_case, sizeof(s_case), "CASE-0001");
+    hb_config_get_str("case_name", s_case_name, sizeof(s_case_name), "unassigned");
+    s_count = 0;
+    return HB_OK;
+}
+
+hb_result_t hb_evidence_case_begin(const char *case_id, const char *name)
+{
+    if (!case_id || !case_id[0]) return HB_ERR_ARG;
+    snprintf(s_case, sizeof(s_case), "%s", case_id);
+    snprintf(s_case_name, sizeof(s_case_name), "%s", name ? name : "unassigned");
+    hb_config_set_str("case", s_case);
+    hb_config_set_str("case_name", s_case_name);
+    HB_LOGI("evidence", "case %s (%s)", s_case, s_case_name);
+    return HB_OK;
+}
+
+const char *hb_evidence_case(void) { return s_case; }
+
+static void hex(const uint8_t *in, size_t n, char *out, size_t on)
+{
+    static const char *d = "0123456789abcdef";
+    size_t j = 0;
+    for (size_t i = 0; i < n && j + 2 < on; i++) { out[j++] = d[in[i] >> 4]; out[j++] = d[in[i] & 0xF]; }
+    out[j] = 0;
+}
+
+hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len,
+                              const char *source_app, char *out_sha, size_t sha_len)
+{
+    if (!filename || !data || !hb_hal_storage_mounted()) return HB_ERR_NO_HW;
+
+    char dir[64], path[96], sha[65];
+    snprintf(dir, sizeof(dir), "%s/cases/%s/captures", hb_hal_storage_root(), s_case);
+    mkdir(dir, 0777);
+    snprintf(path, sizeof(path), "%s/%s", dir, filename);
+
+    FILE *f = fopen(path, "wb");
+    if (!f) { HB_LOGE("evidence", "cannot open %s", path); return HB_ERR; }
+    size_t wrote = fwrite(data, 1, len, f);
+    fclose(f);
+    if (wrote != len) { HB_LOGE("evidence", "short write %s", path); return HB_ERR; }
+
+    uint8_t digest[32];
+    mbedtls_sha256((const unsigned char *)data, len, digest, 0);
+    hex(digest, 32, sha, sizeof(sha));
+
+    char mdir[64], mpath[112];
+    snprintf(mdir, sizeof(mdir), "%s/cases/%s/metadata", hb_hal_storage_root(), s_case);
+    mkdir(mdir, 0777);
+    snprintf(mpath, sizeof(mpath), "%s/%s.json", mdir, filename);
+    time_t t = time(NULL);
+    FILE *m = fopen(mpath, "w");
+    if (m) {
+        // A device clock is not evidence of when something happened. The record
+        // carries its time source explicitly and an anchor slot that only an
+        // RFC 3161 timestamp can fill; an unanchored record is never described
+        // as timestamped.
+        fprintf(m, "{\"file\":\"%s\",\"bytes\":%u,\"sha256\":\"%s\",\"source\":\"%s\","
+                   "\"assessment\":\"%s\",\"time_unix\":%ld,\"time_source\":\"%s\","
+                   "\"anchor\":\"none\"}\n",
+                filename, (unsigned)len, sha, source_app ? source_app : "?",
+                hb_scope_current()->id[0] ? hb_scope_current()->id : "none",
+                (long)t, (t > 1700000000) ? "rtc" : "monotonic-only");
+        fclose(m);
+    }
+
+    char ipath[96];
+    snprintf(ipath, sizeof(ipath), "%s/cases/%s/index.jsonl", hb_hal_storage_root(), s_case);
+    FILE *i = fopen(ipath, "a");
+    if (i) {
+        fprintf(i, "{\"file\":\"%s\",\"sha256\":\"%s\",\"ms\":%lu}\n", filename, sha,
+                (unsigned long)(esp_timer_get_time() / 1000));
+        fclose(i);
+    }
+    s_count++;
+    if (out_sha && sha_len) snprintf(out_sha, sha_len, "%s", sha);
+    HB_LOGI("evidence", "%s saved (%u bytes)", filename, (unsigned)len);
+    return HB_OK;
+}
+
+size_t hb_evidence_count(void) { return s_count; }

@@ -1,0 +1,124 @@
+// Host-side backends for the renderer. Everything here replaces a service that
+// needs FreeRTOS or a radio; the render caption in docs/screens/README.md says
+// which values are synthetic.
+#include <stdio.h>
+#include <string.h>
+#include <stdarg.h>
+#include <stdlib.h>
+#include "hb_types.h"
+#include "hb_sys.h"
+#include "hb_app.h"
+#include "hb_log.h"
+#include "hb_scope.h"
+#include "hb_perm.h"
+#include "hb_config.h"
+#include "hb_hal.h"
+#include "hb_evidence.h"
+#include "hb_task.h"
+
+static hb_sys_state_t s_st;
+static int s_cfg_motion = 1;
+
+const hb_sys_state_t *hb_sys_state(void)
+{
+    memset(&s_st, 0, sizeof(s_st));
+    snprintf(s_st.board, sizeof(s_st.board), "ESP32-S3");
+    snprintf(s_st.profile, sizeof(s_st.profile), "field-kit");
+    snprintf(s_st.device_id, sizeof(s_st.device_id), "HB-0A1B2C");
+    s_st.battery_pct = 78;
+    s_st.cpu_temp_c = 41.5f;
+    s_st.ram_pct = 34;
+    s_st.ram_free_kb = 214;
+    s_st.psram_free_kb = 7900;
+    s_st.storage_pct = 33;
+    s_st.wifi_up = true;
+    s_st.bt_up = true;
+    s_st.sd_ok = true;
+    s_st.uptime_s = 4210;
+    return &s_st;
+}
+const char *hb_sys_time_str(void) { return "14:07"; }
+void hb_sys_tick(void) {}
+
+// ---- apps (real registry logic is in hb_app.c, compiled in) -----------------
+// ---- permissions / config ---------------------------------------------------
+static uint32_t s_perm = HB_PERM_STORAGE_R | HB_PERM_STORAGE_W | HB_PERM_NET_READ | HB_PERM_SYS_ADMIN;
+void hb_perm_init(void) {}
+uint32_t hb_perm_granted(void) { return s_perm; }
+bool hb_perm_check(uint32_t m) { return (s_perm & m) == m; }
+hb_result_t hb_perm_grant(uint32_t m) { s_perm |= m; return HB_OK; }
+hb_result_t hb_perm_revoke(uint32_t m) { s_perm &= ~m; return HB_OK; }
+void hb_perm_revoke_all(void) { s_perm = 0; }
+const char *hb_perm_name(uint32_t b)
+{
+    switch (b) {
+    case HB_PERM_STORAGE_R: return "Storage read";
+    case HB_PERM_STORAGE_W: return "Storage write";
+    case HB_PERM_NET_READ: return "Network read";
+    case HB_PERM_HW_GPIO: return "GPIO";
+    case HB_PERM_HW_NFC: return "NFC reader";
+    case HB_PERM_RF_TX: return "Radio transmit";
+    default: return "?";
+    }
+}
+hb_result_t hb_config_init(void) { return HB_OK; }
+bool hb_config_get_bool(const char *k, bool d) { (void)k; return d; }
+int32_t hb_config_get_i32(const char *k, int32_t d) { if (!strcmp(k, "motion")) return s_cfg_motion; return d; }
+hb_result_t hb_config_set_i32(const char *k, int32_t v) { if (!strcmp(k, "motion")) s_cfg_motion = v; return HB_OK; }
+hb_result_t hb_config_set_bool(const char *k, bool v) { (void)k; (void)v; return HB_OK; }
+hb_result_t hb_config_get_str(const char *k, char *o, size_t n, const char *d) { (void)k; if (d) snprintf(o, n, "%s", d); return HB_OK; }
+hb_result_t hb_config_set_str(const char *k, const char *v) { (void)k; (void)v; return HB_OK; }
+hb_result_t hb_config_erase(void) { return HB_OK; }
+uint32_t hb_config_writes(void) { return 0; }
+
+// ---- log -------------------------------------------------------------------
+#define RING 32
+static hb_log_entry_t s_ring[RING];
+static size_t s_head, s_n;
+void hb_log_init(void) {}
+void hb_log_write(hb_log_level_t l, const char *tag, const char *fmt, ...)
+{
+    char b[HB_MSG_LEN];
+    va_list ap; va_start(ap, fmt); vsnprintf(b, sizeof(b), fmt, ap); va_end(ap);
+    hb_log_entry_t *e = &s_ring[s_head];
+    e->lvl = l; e->ms = 1000 + (uint32_t)s_n;
+    snprintf(e->tag, sizeof(e->tag), "%.11s", tag ? tag : "hb");
+    snprintf(e->msg, sizeof(e->msg), "%.95s", b);
+    s_head = (s_head + 1) % RING;
+    if (s_n < RING) s_n++;
+}
+size_t hb_log_count(void) { return s_n; }
+bool hb_log_get(size_t i, hb_log_entry_t *o)
+{
+    if (i >= s_n) return false;
+    *o = s_ring[(s_head + RING - 1 - i) % RING];
+    return true;
+}
+uint32_t hb_log_dropped(void) { return 0; }
+void hb_log_set_persist(bool on) { (void)on; }
+bool hb_log_persisting(void) { return true; }
+void hb_log_clear(void) { s_head = s_n = 0; }
+
+// ---- events ----------------------------------------------------------------
+hb_result_t hb_event_init(void) { return HB_OK; }
+hb_result_t hb_event_subscribe(hb_ev_type_t t, hb_ev_cb_t cb, void *c) { (void)t; (void)cb; (void)c; return HB_OK; }
+void hb_event_unsubscribe(hb_ev_cb_t cb) { (void)cb; }
+hb_result_t hb_event_publish(const hb_event_t *e) { (void)e; return HB_OK; }
+hb_result_t hb_event_publish_simple(hb_ev_type_t t, uint32_t a, uint32_t b) { (void)t; (void)a; (void)b; return HB_OK; }
+uint32_t hb_event_dropped(void) { return 0; }
+uint32_t hb_event_published(void) { return 0; }
+
+// ---- evidence --------------------------------------------------------------
+hb_result_t hb_evidence_init(void) { return HB_OK; }
+hb_result_t hb_evidence_case_begin(const char *a, const char *b) { (void)a; (void)b; return HB_OK; }
+const char *hb_evidence_case(void) { return "CASE-0001"; }
+hb_result_t hb_evidence_write(const char *f, const void *d, size_t l, const char *s, char *o, size_t on)
+{ (void)f; (void)d; (void)l; (void)s; if (o && on) snprintf(o, on, "deadbeef"); return HB_OK; }
+size_t hb_evidence_count(void) { return 2; }
+
+// ---- tasks (no scheduler on the host) --------------------------------------
+hb_result_t hb_task_start(hb_task_t *t, const char *n, void (*fn)(void *), void *a, uint32_t st, int pr)
+{ (void)t; (void)n; (void)fn; (void)a; (void)st; (void)pr; return HB_ERR; }
+void hb_task_cancel(hb_task_t *t) { (void)t; }
+bool hb_task_should_stop(hb_task_t *t) { (void)t; return true; }
+void hb_task_finish(hb_task_t *t) { (void)t; }

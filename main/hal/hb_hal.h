@@ -1,0 +1,87 @@
+#pragma once
+#include "hb_types.h"
+
+// Hardware Abstraction Layer. Application and UI code never touch a driver
+// directly; every capability is behind these calls, and every call is allowed
+// to answer "no such hardware" instead of inventing a device.
+
+typedef enum { HB_BUS_NONE = 0, HB_BUS_I2C, HB_BUS_SPI, HB_BUS_UART, HB_BUS_USB, HB_BUS_INTERNAL } hb_bus_t;
+
+typedef struct {
+    char name[24];
+    char profile[20];
+    char device_id[20];
+    bool known;      // false: unknown board, running the safe default profile
+} hb_board_t;
+
+typedef struct {
+    char id[HB_ID_LEN];
+    char label[28];
+    char detail[40];
+    hb_bus_t bus;
+    uint8_t addr;
+    bool present;
+} hb_module_t;
+
+typedef enum { HB_CAP_UNAVAILABLE = 0, HB_CAP_READY, HB_CAP_BUSY } hb_cap_t;
+typedef enum { HB_RADIO_IDLE = 0, HB_RADIO_SCAN, HB_RADIO_MONITOR } hb_radio_mode_t;
+
+typedef struct { char ssid[33]; int8_t rssi; uint8_t channel; uint8_t auth; } hb_wifi_ap_t;
+typedef struct { char name[24]; uint8_t addr[6]; int8_t rssi; uint8_t addr_type; } hb_ble_dev_t;
+
+// --- lifecycle / board -------------------------------------------------------
+void hb_hal_init(void);
+const hb_board_t *hb_hal_board(void);
+bool hb_hal_is_host(void);
+size_t hb_hal_modules(hb_module_t *out, size_t max);
+hb_result_t hb_hal_rescan(void);
+
+// --- wifi --------------------------------------------------------------------
+hb_cap_t hb_hal_wifi_state(void);
+// One radio, one owner. A second requester gets HB_ERR_BUSY rather than a
+// half-working radio.
+hb_result_t hb_hal_radio_acquire(const char *owner, hb_radio_mode_t mode);
+void hb_hal_radio_release(const char *owner);
+hb_radio_mode_t hb_hal_radio_mode(void);
+const char *hb_hal_radio_owner(void);
+hb_result_t hb_hal_wifi_scan(uint32_t timeout_ms, size_t *count);
+size_t hb_hal_wifi_results(hb_wifi_ap_t *out, size_t max);
+// Passive monitoring: frames go to the callback, nothing is transmitted.
+hb_result_t hb_hal_wifi_promiscuous(bool on, void (*cb)(const uint8_t *frame, int len, int8_t rssi));
+
+// --- ble ---------------------------------------------------------------------
+bool hb_hal_ble_present(void);
+hb_result_t hb_hal_ble_scan(uint32_t ms, size_t *count);
+size_t hb_hal_ble_results(hb_ble_dev_t *out, size_t max);
+
+// --- gpio --------------------------------------------------------------------
+hb_result_t hb_hal_gpio_config(int pin, bool output);
+hb_result_t hb_hal_gpio_write(int pin, int level);
+hb_result_t hb_hal_gpio_read(int pin, int *level);
+
+// --- ir ----------------------------------------------------------------------
+bool hb_hal_ir_present(void);
+hb_result_t hb_hal_ir_send_nec(uint16_t addr, uint8_t cmd);
+
+// --- nfc ---------------------------------------------------------------------
+bool hb_hal_nfc_present(void);
+hb_result_t hb_hal_nfc_poll(char *uid_hex, size_t n);
+
+// --- sub-ghz -----------------------------------------------------------------
+bool hb_hal_subghz_present(void);
+hb_result_t hb_hal_subghz_status(char *out, size_t n);
+
+// --- sensors -----------------------------------------------------------------
+size_t hb_hal_sensor_count(void);
+hb_result_t hb_hal_sensor_read(size_t idx, char *label, size_t ln, float *value,
+                               char *unit, size_t un);
+
+// --- storage -----------------------------------------------------------------
+hb_result_t hb_hal_storage_mount(void);
+bool hb_hal_storage_mounted(void);
+hb_result_t hb_hal_storage_usage(uint32_t *used_kb, uint32_t *total_kb);
+const char *hb_hal_storage_root(void);
+
+// --- power -------------------------------------------------------------------
+hb_result_t hb_hal_power_battery(int *pct, bool *charging);
+hb_result_t hb_hal_power_temp(float *c);

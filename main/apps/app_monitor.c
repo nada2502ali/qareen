@@ -1,0 +1,57 @@
+#include "hb_apps.h"
+#include "hb_sys.h"
+#include "hb_hal.h"
+#include "hb_event.h"
+#include <stdio.h>
+
+static lv_obj_t *s_body;
+
+static void refresh(void)
+{
+    if (!s_body) return;
+    lv_obj_clean(s_body);
+    const hb_sys_state_t *st = hb_sys_state();
+    char b[48];
+    snprintf(b, sizeof(b), "%.1f C", (double)st->cpu_temp_c);
+    hb_app_row(s_body, "SoC temperature", b, st->cpu_temp_c > 60 ? HB_C_DANGER : HB_C_TXT);
+    snprintf(b, sizeof(b), "%d%%  (%lu KB free)", st->ram_pct, (unsigned long)st->ram_free_kb);
+    hb_app_row(s_body, "Internal RAM", b, st->ram_pct > 80 ? HB_C_WARN : HB_C_TXT);
+    snprintf(b, sizeof(b), "%lu KB", (unsigned long)st->psram_free_kb);
+    hb_app_row(s_body, "PSRAM free", b, HB_C_TXT2);
+    snprintf(b, sizeof(b), "%d%%", st->storage_pct);
+    hb_app_row(s_body, "Storage used", b, HB_C_TXT2);
+    snprintf(b, sizeof(b), "%lu s", (unsigned long)st->uptime_s);
+    hb_app_row(s_body, "Uptime", b, HB_C_TXT2);
+    static const char *M[3] = { "idle", "scan", "monitor" };
+    snprintf(b, sizeof(b), "%s%s%s", M[hb_hal_radio_mode()],
+             hb_hal_radio_owner()[0] ? " / " : "", hb_hal_radio_owner());
+    hb_app_row(s_body, "Radio", b, HB_C_TXT2);
+    snprintf(b, sizeof(b), "%lu", (unsigned long)hb_event_dropped());
+    hb_app_row(s_body, "Events dropped", b, hb_event_dropped() ? HB_C_WARN : HB_C_TXT2);
+}
+
+static void refresh_cb(lv_event_t *e) { (void)e; refresh(); }
+
+static lv_obj_t *view(lv_obj_t *parent)
+{
+    lv_obj_t *p = hb_app_panel(parent, "SYSTEM", 260);
+    lv_obj_t *body = lv_obj_create(p);
+    lv_obj_remove_style_all(body);
+    lv_obj_set_size(body, lv_pct(100), 220);
+    lv_obj_align(body, LV_ALIGN_TOP_LEFT, 0, 20);
+    lv_obj_set_flex_flow(body, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(body, 1, 0);
+    s_body = body;
+    lv_obj_t *bar = hb_app_panel(parent, NULL, 44);
+    lv_obj_set_flex_flow(bar, LV_FLEX_FLOW_ROW);
+    hb_button(bar, "REFRESH", HB_C_BLUE, refresh_cb, NULL);
+    refresh();
+    return body;
+}
+
+static const hb_app_t APP = {
+    .id = "monitor", .name = "System Monitor", .summary = "Thermals, memory, radio mode",
+    .cat = HB_CAT_DEFENSIVE, .perms = 0, .icon = "monitor", .view = view,
+};
+
+void hb_app_monitor_register(void) { hb_app_register(&APP); }

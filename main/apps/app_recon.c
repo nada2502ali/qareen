@@ -1,0 +1,51 @@
+#include "hb_apps.h"
+#include "hb_scope.h"
+#include "hb_hal.h"
+#include <stdio.h>
+
+static lv_obj_t *s_body;
+
+static void render(void)
+{
+    if (!s_body) return;
+    lv_obj_clean(s_body);
+    const hb_scope_t *sc = hb_scope_current();
+    hb_app_row(s_body, "Scope", sc->cidr, hb_scope_confirmed() ? HB_C_OK : HB_C_WARN);
+    // demonstrate the gate against three candidate targets
+    const char *cand[3] = { "192.168.1.10", "192.168.1.254", "10.0.0.5" };
+    const uint32_t ip[3] = { 0xC0A8010Au, 0xC0A801FEu, 0x0A000005u };
+    for (int i = 0; i < 3; i++) {
+        bool ok = hb_scope_allows(ip[i]);
+        hb_app_row(s_body, cand[i], ok ? "in scope" : "refused", ok ? HB_C_OK : HB_C_DANGER);
+    }
+    hb_app_note(s_body, "Active enumeration is phase 2. What exists today is the gate: a target outside the "
+                        "confirmed scope is refused before any socket is opened, and the refusal is counted.", HB_C_TXT2);
+}
+
+static void check_cb(lv_event_t *e) { (void)e; render(); }
+
+static lv_obj_t *view(lv_obj_t *parent)
+{
+    lv_obj_t *p = hb_app_panel(parent, "SCOPE GATE", 210);
+    lv_obj_t *body = lv_obj_create(p);
+    lv_obj_remove_style_all(body);
+    lv_obj_set_size(body, lv_pct(100), 170);
+    lv_obj_align(body, LV_ALIGN_TOP_LEFT, 0, 20);
+    lv_obj_set_flex_flow(body, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(body, 2, 0);
+    s_body = body;
+    lv_obj_t *bar = hb_app_panel(parent, NULL, 44);
+    lv_obj_set_flex_flow(bar, LV_FLEX_FLOW_ROW);
+    hb_button(bar, "EVALUATE", HB_C_BLUE, check_cb, NULL);
+    render();
+    return body;
+}
+
+static const hb_app_t APP = {
+    .id = "recon", .name = "Asset Recon", .summary = "Scope-enforced target evaluation",
+    .cat = HB_CAT_OFFENSIVE, .perms = HB_PERM_NET_READ,
+    .needs_scope = true, .needs_confirm = true, .icon = "mission",
+    .view = view,
+};
+
+void hb_app_recon_register(void) { hb_app_register(&APP); }

@@ -1,0 +1,181 @@
+// Host tests for the crypto layer. Every refusal path gets a vector: a test that
+// passes because nothing was checked is worse than no test.
+#include <stdio.h>
+#include <string.h>
+#include <stdlib.h>
+#include "hb_manifest.h"
+#include "hb_crypto.h"
+#include "hb_chain.h"
+#include "hb_keys.h"
+
+static int g_fail, g_pass;
+static char g_dir[512];
+
+static int expect(const char *name, hb_result_t got, hb_result_t want)
+{
+    if (got == want) { g_pass++; printf("  ok   %s\n", name); }
+    else { g_fail++; printf("  FAIL %s (got %d %s, want %d %s)\n", name, (int)got,
+                            hb_crypto_strerror(got), (int)want, hb_crypto_strerror(want)); }
+    return got == want;
+}
+
+static char *read_file(const char *name, size_t *len)
+{
+    char path[600];
+    snprintf(path, sizeof(path), "%s/%s", g_dir, name);
+    FILE *f = fopen(path, "rb");
+    if (!f) { perror(path); exit(2); }
+    fseek(f, 0, SEEK_END);
+    long n = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    char *buf = malloc((size_t)n + 1);
+    if (fread(buf, 1, (size_t)n, f) != (size_t)n) { fprintf(stderr, "short read\n"); exit(2); }
+    buf[n] = 0;
+    fclose(f);
+    if (len) *len = (size_t)n;
+    return buf;
+}
+
+static void fill_manifest(hb_manifest_t *m, const void *image, size_t len, uint32_t version,
+                          const char *target, uint32_t key_id)
+{
+    memset(m, 0, sizeof(*m));
+    snprintf(m->hw_target, sizeof(m->hw_target), "%s", target);
+    m->version = version;
+    m->min_secure_version = 0;
+    m->rollback_counter = 1;
+    m->min_bootloader = 1;
+    m->key_id = key_id;
+    m->image_size = (uint32_t)len;
+    hb_sha256(image, len, m->image_hash);
+}
+
+int main(int argc, char **argv)
+{
+    snprintf(g_dir, sizeof(g_dir), "%s", argc > 1 ? argv[1] : "fixtures");
+    char *ec_key = read_file("manifest-signing.key.pem", NULL);
+    char *rsa_key = read_file("evidence-signing.key.pem", NULL);
+
+    const char *image = "HB-FW-IMAGE-0123456789";
+    size_t image_len = strlen(image);
+    uint8_t manifest[HB_MANIFEST_MAX_LEN];
+    uint8_t sig[256];
+    size_t siglen = sizeof(sig);
+
+    printf("manifest\n");
+    hb_manifest_t m;
+    fill_manifest(&m, image, image_len, 7, "t-embed-cc1101", HB_KEY_MANIFEST_DEV);
+    size_t mlen = hb_manifest_encode(&m, manifest, sizeof(manifest));
+    printf("  %s encode produces canonical bytes (%u bytes)\n", mlen ? "ok  " : "FAIL",
+           (unsigned)mlen);
+    if (!mlen) { g_fail++; } else { g_pass++; }
+
+    hb_manifest_t back;
+    expect("decode round trip", hb_manifest_decode(manifest, mlen, &back), HB_OK);
+    if (strcmp(back.hw_target, "t-embed-cc1101") == 0 && back.version == 7) {
+        g_pass++; printf("  ok   decoded fields match\n");
+    } else { g_fail++; printf("  FAIL decoded fields match\n"); }
+
+    expect("sign manifest", hb_crypto_sign(manifest, mlen, ec_key, sig, &siglen), HB_OK);
+    expect("good manifest verifies", hb_manifest_verify(manifest, mlen, sig, siglen,
+                                                       HB_KEY_MANIFEST_DEV), HB_OK);
+    expect("image matches manifest", hb_manifest_check_image(&m, image, image_len), HB_OK);
+    expect("target matches board", hb_manifest_check_target(&m, "t-embed-cc1101"), HB_OK);
+    expect("version advances", hb_manifest_check_rollback(&m, 6, 0), HB_OK);
+
+    printf("refusals\n");
+    uint8_t bad[HB_MANIFEST_MAX_LEN];
+    memcpy(bad, manifest, mlen);
+    bad[10] ^= 0x01;
+    expect("tampered manifest fails signature", hb_manifest_verify(bad, mlen, sig, siglen,
+                                                                  HB_KEY_MANIFEST_DEV),
+           HB_ERR_MANIFEST_SIG);
+    expect("wrong board target refused", hb_manifest_check_target(&m, "t-deck"),
+           HB_ERR_MANIFEST_TARGET);
+    expect("downgraded version refused", hb_manifest_check_rollback(&m, 7, 0),
+           HB_ERR_MANIFEST_DOWNGRADE);
+    hb_manifest_t m_floor = m;
+    m_floor.min_secure_version = 3;
+    expect("secure version floor enforced", hb_manifest_check_rollback(&m_floor, 6, 2),
+           HB_ERR_MANIFEST_DOWNGRADE);
+    expect("secure version floor satisfied", hb_manifest_check_rollback(&m_floor, 6, 3), HB_OK);
+    expect("unknown key id refused", hb_manifest_verify(manifest, mlen, sig, siglen, 99),
+           HB_ERR_MANIFEST_KEY);
+
+    const char *tampered_image = "HB-FW-IMAGE-0123456780";
+    expect("tampered image refused", hb_manifest_check_image(&m, tampered_image, image_len),
+           HB_ERR_IMAGE_HASH);
+    expect("short image refused", hb_manifest_check_image(&m, image, image_len - 1),
+           HB_ERR_IMAGE_HASH);
+
+    expect("truncated manifest refused", hb_manifest_decode(manifest, mlen - 1, &back),
+           HB_ERR_MANIFEST_FORMAT);
+    uint8_t longer[HB_MANIFEST_MAX_LEN];
+    memcpy(longer, manifest, mlen);
+    longer[mlen] = 0;
+    expect("manifest with trailing bytes refused", hb_manifest_decode(longer, mlen + 1, &back),
+           HB_ERR_MANIFEST_FORMAT);
+    expect("bad magic refused", hb_manifest_decode((const uint8_t *)"XXXX", 4, &back),
+           HB_ERR_MANIFEST_FORMAT);
+
+    printf("signature from the wrong key\n");
+    uint8_t other[512];
+    size_t other_len = sizeof(other);
+    expect("sign with the RSA key", hb_crypto_sign_rsa(manifest, mlen, rsa_key, other,
+                                                       &other_len), HB_OK);
+    expect("manifest refuses a signature from the other key",
+           hb_manifest_verify(manifest, mlen, other, other_len, HB_KEY_MANIFEST_DEV),
+           HB_ERR_MANIFEST_SIG);
+
+    printf("evidence chain\n");
+    uint8_t r1[16], r2[16], r3[16];
+    for (int i = 4; i < 16; i++) {
+        r1[i] = (uint8_t)(0x10 + i); r2[i] = (uint8_t)(0x20 + i); r3[i] = (uint8_t)(0x30 + i);
+    }
+    // First four bytes of a stored record are its counter, little endian.
+    for (int i = 0; i < 4; i++) {
+        r1[i] = (uint8_t)(1u >> (8 * i));
+        r2[i] = (uint8_t)(2u >> (8 * i));
+        r3[i] = (uint8_t)(3u >> (8 * i));
+    }
+    const uint8_t *recs[3] = { r1, r2, r3 };
+    size_t lens[3] = { sizeof(r1), sizeof(r2), sizeof(r3) };
+
+    hb_chain_t c;
+    hb_chain_init(&c);
+    hb_chain_append(&c, r1 + 4, sizeof(r1) - 4);
+    hb_chain_append(&c, r2 + 4, sizeof(r2) - 4);
+    hb_chain_append(&c, r3 + 4, sizeof(r3) - 4);
+    expect("intact chain verifies", hb_chain_verify(recs, lens, 3, c.head), HB_OK);
+
+    const uint8_t *reordered[3] = { r2, r1, r3 };
+    expect("reordered chain refused", hb_chain_verify(reordered, lens, 3, c.head),
+           HB_ERR_CHAIN_ORDER);
+    expect("truncated chain refused", hb_chain_verify(recs, lens, 2, c.head),
+           HB_ERR_CHAIN_BROKEN);
+    uint8_t r2bad[16];
+    memcpy(r2bad, r2, sizeof(r2bad));
+    r2bad[9] ^= 0xff;
+    const uint8_t *tampered[3] = { r1, r2bad, r3 };
+    expect("tampered record refused", hb_chain_verify(tampered, lens, 3, c.head),
+           HB_ERR_CHAIN_BROKEN);
+
+    printf("evidence head signature\n");
+    uint8_t head_sig[512];
+    size_t head_len = sizeof(head_sig);
+    expect("sign head with RSA-PSS", hb_crypto_sign_rsa(c.head, 32, rsa_key, head_sig,
+                                                        &head_len), HB_OK);
+    expect("head verifies", hb_evidence_head_verify(c.head, head_sig, head_len,
+                                                    HB_KEY_EVIDENCE_DEV), HB_OK);
+    uint8_t wrong_head[32];
+    memcpy(wrong_head, c.head, 32);
+    wrong_head[0] ^= 0x01;
+    expect("tampered head refused", hb_evidence_head_verify(wrong_head, head_sig, head_len,
+                                                            HB_KEY_EVIDENCE_DEV),
+           HB_ERR_MANIFEST_SIG);
+
+    printf("\n%d passed, %d failed\n", g_pass, g_fail);
+    free(ec_key);
+    free(rsa_key);
+    return g_fail ? 1 : 0;
+}

@@ -1,0 +1,82 @@
+# Qareen
+
+A portable security platform for ESP32-S3: a launcher, an application manager with real
+permissions, a HAL that tells the truth about what is plugged in, and applications across three
+pillars - offensive testing inside a confirmed scope, defensive monitoring, and system hardening.
+
+This repository is the firmware. It builds with ESP-IDF v5.5.6 and produces a single flashable
+image.
+
+**Status: builds clean, not yet run on hardware.** The image compiles and links for esp32s3
+(`build/qareen.bin`, ~1.4 MB). No physical board was available, so nothing below has been
+verified on silicon. Everything that follows says what the code does, not what a device has been
+seen doing.
+
+## What works in this build
+
+| Area | State |
+|---|---|
+| Boot -> launcher | LVGL UI, 800x480, boot splash then home |
+| Launcher | status bar, system gauges, mission scope state, application grid, dock |
+| Application manager | manifests, permission gate, scope gate, arm-to-launch, crash restart once |
+| HAL | Wi-Fi scan (non-blocking), BLE observer scan, GPIO, I2C sensor inventory, storage, power |
+| Board detection | I2C/SPI probes with chip-ID checks, safe `core-s3` default when unknown |
+| Wi-Fi Lab | passive scan, RSSI/channel list, radio mode lease |
+| BLE Lab | observer scan, address/RSSI list |
+| Defense Center | passive beacon/deauth counters, receive only |
+| Mission Center | assessment scope, explicit confirmation, out-of-scope counter, evidence write |
+| Asset Recon | scope gate demonstration (active enumeration is phase 2) |
+| Files / Logs / Monitor / Settings / Terminal | working, with honest empty states |
+| OTA | two slots, mark-valid + rollback; local-file update; HTTPS needs an operator URL |
+
+## What is deliberately absent
+
+- No simulation mode. Where hardware is missing, the UI says "not present".
+- No RF transmit: no Sub-GHz transmit, no NFC write, no IR transmit code exists in this build.
+- No credential capture, no access-point impersonation, no deauthentication injection, no
+  remote shell. Absent from the codebase, not hidden behind a flag.
+- Offensive applications refuse to start without a confirmed assessment scope.
+
+## Build
+
+```bash
+# ESP-IDF v5.5.6
+git clone -b v5.5.6 --depth 1 --recurse-submodules https://github.com/espressif/esp-idf.git
+cd esp-idf && ./install.sh esp32s3 && . ./export.sh
+
+cd qareen
+idf.py -B build set-target esp32s3
+idf.py -B build build
+```
+
+Output: `build/qareen.bin`. Flashing instructions, including the exact esptool command, are
+in [docs/FLASHING.md](docs/FLASHING.md).
+
+## Repository layout
+
+```
+main/core/    app manager, permissions, scope, events, log, config, tasks, system state, evidence
+main/hal/     the only code that touches a driver
+main/ui/      design system, widgets, screens, LVGL port
+main/apps/    one file per application, manifest plus screen
+components/   vendored LVGL 9.2
+docs/         working method, reference study, plan, plan review, decisions, phases, flashing
+host/         desktop renderer and unit tests (not part of the firmware)
+```
+
+## Documentation
+
+| File | What it holds |
+|---|---|
+| [docs/WORKING-METHOD.md](docs/WORKING-METHOD.md) | the fixed study -> plan -> review -> fix -> implement order |
+| [docs/REFERENCE-STUDY.md](docs/REFERENCE-STUDY.md) | Bruce and Marauder: licences, architecture, what we took |
+| [docs/PLAN.md](docs/PLAN.md) | architecture, milestones, acceptance tests |
+| [docs/PLAN-REVIEW.md](docs/PLAN-REVIEW.md) | 22 findings against the plan before any code |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | 33 decisions, each with its reason |
+| [docs/PHASES.md](docs/PHASES.md) | per-app behaviour with and without hardware |
+| [docs/FLASHING.md](docs/FLASHING.md) | flash from a clean machine |
+| [docs/REPO.md](docs/REPO.md) | how this repo is pushed, and how to revoke that access |
+
+## Licence
+
+MIT. See [LICENSE](LICENSE) and [NOTICE](NOTICE). Bruce is AGPL-3.0 and was read, not copied.
