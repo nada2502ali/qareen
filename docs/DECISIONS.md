@@ -2429,3 +2429,34 @@ not match its own pattern, and it catches a real call in a scratch file. The box
 neither of the other two tools, so the target exits 2 today and names all three - which is the
 honest finished state, not a blocked one. The pipeline's own interface is unchanged: it takes a
 tarball, and the wrapper makes one.
+
+## The graph hook, second pass: a determinism bug, the scope, and a check that can fail
+Four changes to the hook, one of them a real defect in the pipeline that would have made every
+commit dirty.
+
+1. `merge-graphs` prefixes every node id with `<parent-dir>_<tree-dir>::`, so the same tree in two
+   differently named directories produced the same 3913 nodes and 5229 edges under different ids
+   and different community numbering: a CI checkout named qareen-abc123 would have rewritten
+   merged.json on every commit. Fixed twice over - build_feature_map.sh pins the tree at
+   `<workdir>/graph/qareen`, and build_layer.py normalises the id prefix to `qareen::`. regen.sh
+   now runs its two determinism passes in differently named workdirs, so the fix is exercised by
+   the gate on every run rather than trusted from a research run.
+2. Scope: components/ host/ tools/ sim/. Counts and the cost of the decision are in docs/GATES.md.
+3. verify.sh and who.sh came back as four scripts: env.sh, cpg.sh, callers.sh, verify-tip.sh.
+   env.sh is the precondition the pipeline sources and it stops at the first missing piece, which
+   is right for a pipeline and wrong for someone provisioning a box, so check-tools.sh keeps its
+   own three-part report and its own pinned versions. The duplication is deliberate: one is a gate
+   that must name everything missing at once, the other is a precondition that must not run half
+   provisioned. callers.sh carries the caveat that joern's caller line is the enclosing function's
+   definition line while graphify's is the call site, so the comparable blocks are call sites
+   against graphify's file list.
+4. Coverage. Joern parses 82 of the 119 .c files on the tip and silently drops the rest - every
+   file under host/tests/, the six font data files, hb_manifest_gen.c - which is why the
+   cross-check fires at all: joern has six callers of hb_hal_radio_acquire, graphify has four plus
+   host/tests/test_radio.c:31. Candidates for where the check lives: inline arithmetic in regen.sh
+   (shortest, and untestable without the toolchain - which is exactly the state this box is in) or
+   a script of its own (chosen). coverage.sh takes the dump and the tracked count, prints the
+   share, exits 1 under the floor. It was proved both ways on synthetic dumps before being wired
+   in: 2 of 119 exits 1, 2 of 3 exits 0, an empty dump exits 1, a missing dump exits 2. The floor
+   is 60% against a measured 69%, so a file that stops parsing is caught without pinning the gate
+   to today's exact count.

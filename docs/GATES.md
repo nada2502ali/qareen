@@ -35,9 +35,25 @@ is run in two calls, and the second call finishes it. A warm build is about twen
 `make -C host/render graph` runs host/tools/graph/regen.sh, which: checks joern 4.0.703, a JDK 17
 and graphify 0.9.110 (exits 2 with the install recipe and names each missing one); refuses a
 pipeline that calls `graphify extract`, the non-deterministic path; archives the tip with the
-same exclusions the auditor's archive uses, defined once in make-archive.sh; runs the pipeline
-twice from that clean archive and fails unless the four artifacts are byte-identical; then copies
-graph.json, merged.json, features.json and FEATURES.md into graphify-out/.
+same exclusions the auditor's archive uses, defined once in make-archive.sh; keeps only
+components/, host/, tools/ and sim/ from that archive; runs the pipeline twice in differently
+named workdirs and fails unless the five artifacts are byte-identical; fails when joern parsed
+fewer than 60% of the tracked .c files; then copies graph.json, merged.json, features.json and
+FEATURES.md into graphify-out/.
+
+Scope: docs/ and .github/ are out of the CPG, tools/ stays in. On the full tree 715 of 3897 nodes
+were docs/ and 97 .github/, all leaves with no call edges, and who-calls-what is the reason the
+graph exists. The feature layer is identical either way (16 features, 177 uses, 0 unmatched), so
+the map's meaning does not depend on the prose. The cost is real and it belongs beside the
+decision: a design question - why does this file exist - still means reading docs/, because the
+graph no longer holds them.
+
+Coverage: joern drops a .c file it cannot parse and says nothing. On 116db38 that was 37 of 119,
+every file under host/tests/ plus the six font data files and hb_manifest_gen.c, so joern's
+caller lists never include a test caller. The run fails under a 60% floor and prints the count
+both ways, so the map cannot lose a third of the tree without saying so. Joern is authoritative
+for the files it parsed, not for the tree; callers.sh prints where joern and graphify disagree
+rather than trusting either one.
 
 It installs nothing. On this box the toolchain is not provisioned, so the target exits 2 and
 names joern 4.0.703, JDK 17 (the box has 11) and graphify 0.9.110. Until it is provisioned every

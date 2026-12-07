@@ -1,5 +1,9 @@
 import json,os,re,collections
-ROOT=os.environ.get('FM_ROOT','/downloads/qareen-head'); DUMP=os.environ.get('FM_DUMP','/downloads/cpg-dump'); APPS=os.path.join(ROOT,'components/qareen/src/apps')
+import sys
+ROOT=os.environ.get('FM_ROOT',''); DUMP=os.environ.get('FM_DUMP','')
+if not ROOT or not DUMP:
+    sys.exit('MISSING: set FM_ROOT (tree) and FM_DUMP (dir holding methods/edges/resources.tsv)')
+APPS=os.path.join(ROOT,'components/qareen/src/apps')
 methods=set()
 for line in open(os.path.join(DUMP,'methods.tsv'),errors='ignore'):
     p=line.rstrip('\n').split('\t')

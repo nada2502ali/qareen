@@ -12,15 +12,17 @@ JOERN_VERSION=4.0.703
 JDK_MAJOR=17
 GRAPHIFY_VERSION=0.9.110
 
-JOERN=${JOERN:-$HOME/joern/joern-cli}
-GV=${GV:-$HOME/.venvs/graph/bin/graphify}
+# No sandbox defaults: a path that exists on one machine and nowhere else is how a check starts
+# passing for the wrong reason. Every one of these is an explicit export (see README.md).
+JOERN=${JOERN:-}
+GV=${GV:-}
 missing=0
 
 fail() { echo "graph: $*" >&2; missing=1; }
 
 # 1. Joern, at the pinned version.
 if [ ! -x "$JOERN/joern-parse" ]; then
-    fail "joern $JOERN_VERSION not found at $JOERN (set JOERN to a joern-cli directory)"
+    fail "joern $JOERN_VERSION not found: JOERN is ${JOERN:-unset} (set it to the joern-cli directory holding joern-parse)"
 elif ! "$JOERN/joern-parse" --version 2>&1 | grep -q "$JOERN_VERSION"; then
     fail "joern at $JOERN is not $JOERN_VERSION: $("$JOERN/joern-parse" --version 2>&1 | head -1)"
 fi
@@ -38,7 +40,7 @@ fi
 
 # 3. graphify, pinned.
 if [ ! -x "$GV" ]; then
-    fail "graphify $GRAPHIFY_VERSION not found at $GV (set GV to the graphify executable)"
+    fail "graphify $GRAPHIFY_VERSION not found: GV is ${GV:-unset} (set it to the graphify executable)"
 elif ! "$GV" --version 2>&1 | grep -q "$GRAPHIFY_VERSION"; then
     fail "graphify at $GV is not $GRAPHIFY_VERSION: $("$GV" --version 2>&1 | head -1)"
 fi
@@ -60,8 +62,8 @@ graph: the toolchain is not provisioned. It needs the network once, about 2.6 GB
       unzip into \$HOME/joern, export JOERN=\$HOME/joern/joern-cli
   JDK $JDK_MAJOR                     apt install openjdk-$JDK_MAJOR-jdk  (or a rootless tarball)
       export JAVA_HOME=/path/to/jdk-$JDK_MAJOR
-  graphify $GRAPHIFY_VERSION      python3 -m venv \$HOME/.venvs/graph \\
-      && \$HOME/.venvs/graph/bin/pip install graphify==$GRAPHIFY_VERSION
+  graphify $GRAPHIFY_VERSION    python3 -m venv \$HOME/.venvs/graph \\
+      && \$HOME/.venvs/graph/bin/pip install graphifyy==$GRAPHIFY_VERSION
       export GV=\$HOME/.venvs/graph/bin/graphify
 
 Nothing is installed by this build. A graph built by a different version is a different graph.
