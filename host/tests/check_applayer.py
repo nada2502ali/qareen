@@ -5,60 +5,111 @@ The app layer had no host coverage: every render suite was core-level, and on ev
 board the fake HAL left no claimable pin, so app_gpio built its "no free pin" page and
 its Drive and Read callbacks could not be entered at all. That is the cheapest
 explanation for Q80 (a refused drive still printed "Level 1") and Q81 (a failed read
-printed a level of 0) reaching the tip.
+printed a level at all - the fake HAL returns -1, so the row read "-1") reaching the tip.
 
-Each case presses one or more option rows through ./render appcall and reads the frame
-back after each press. A case that asserts "the row did not change" is only worth
-something if another case shows the row can change, so the third case is the control.
+Each case presses one or more option rows through `./render appcall` and reads the frame
+back after each press.
 
-Every case here was checked against the defect it guards: put the Q80 write back before
-the refusal branch, or the Q81 zero into the failure branch, and the case goes red.
+Two builds of the harness, on purpose. The plain `render` has no crypto stack, so no
+signature verifies and no token installs - that is the product's behaviour on a device
+that has never been handed one. `render-crypto` links the real verifier, so a token
+minted by host/tools/hb-token-mint installs through the same door an operator's file
+takes, and the ALLOW branch of a gated effect can actually be pressed. The granted-drive
+cases use it; without it the ALLOW branch of every gated effect would have no coverage at
+all, which is how Q80's write-before-the-gate survived.
 
-What this does NOT yet guard, stated so nobody reads it as more: the control presses Read,
-not Drive, so it proves the row can move but not that the Drive path could. Delete
-set_level_text() from drive_cb entirely and case 1 would still pass - the row not moving is
-exactly what it expects. The control for that is a granted drive (press 4, expect DRIVEN and
-the row to move, press again and expect it back), which needs a token in the harness, which
-needs the host signer. Until then the refusal half of Q80 is asserted and the ALLOW half is
-not - and the ALLOW branch of every gated effect has no host coverage at all.
+The granted-drive case is the control that guards the defect, and the end-of-file repeat
+is the canonical one: a run where the row never changes makes every "unchanged" case pass
+for the wrong reason. Every case here was checked against the defect it guards: put the
+Q80 write back before the refusal branch, or the Q81 assignment into the failure branch,
+and the case goes red.
 """
 import os
 import re
 import subprocess
 import sys
+import tempfile
 
-RENDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "render", "render")
+HERE = os.path.dirname(os.path.abspath(__file__))
+RENDER = os.path.join(HERE, "..", "render", "render")
+RENDER_CRYPTO = os.path.join(HERE, "..", "render", "render-crypto")
+MINT = os.path.join(HERE, "hb-token-mint")
+KEY = os.path.join(HERE, "fixtures", "manifest-signing.key.pem")
 
-# name, options pressed, env, expected states (one per press), footer must contain
-# (one per press), and which two rows must match: ("before", n) or (n, m).
+# name, options pressed, env, which build, token (effects-hex, session-cap seconds) or
+# None, expected states (one per press), footer prefixes (one per press), expected Level
+# row ([before] + one per press, or None), and two presses that must agree.
 CASES = [
-    ("a refused drive leaves the level row alone", "4", {"HB_FREE_PINS": "1"},
-     ["REFUSED"], ["refused: no valid scope token"], ("before", 0)),
-    ("a failed read leaves the last good level in place", "5,5",
-     {"HB_FREE_PINS": "1", "HB_GPIO_READ_SEQ": "1,fail"},
-     ["READ", "FAILED"], ["GPIO", "Read failed"], (0, 1)),
-    # The control, and the reason the two cases above mean anything: this one shows
-    # the level row can move at all.
-    ("control: a good read does set the level row", "5",
-     {"HB_FREE_PINS": "1", "HB_GPIO_READ_LEVEL": "1"}, ["READ"], ["GPIO"], None),
+    dict(name="a refused drive leaves the level row alone", options="4",
+         env={"HB_FREE_PINS": "1"}, build="render", token=None,
+         states=["REFUSED"], footers=["refused: no valid scope token"],
+         levels=None, same=("before", 0)),
+    dict(name="a failed read leaves the last good level in place", options="5,5",
+         env={"HB_FREE_PINS": "1", "HB_GPIO_READ_SEQ": "1,fail"},
+         build="render", token=None,
+         states=["READ", "FAILED"], footers=["GPIO", "Read failed"],
+         levels=None, same=(0, 1)),
+    # The control that shows the level row can move at all.
+    dict(name="control: a good read does set the level row", options="5",
+         env={"HB_FREE_PINS": "1", "HB_GPIO_READ_LEVEL": "1"}, build="render",
+         token=None, states=["READ"], footers=["GPIO"], levels=["0", "1"], same=None),
+    # The control that guards the defect: a granted drive. HB_EFFECT_GPIO_DRIVE is bit 9,
+    # so 0x200 covers it and 0x2 (radio transmit) does not. The first press must move the
+    # row 0 to 1 and the second must put it back, so a drive that commits nothing, or one
+    # that commits without the gate allowing it, cannot pass.
+    dict(name="a granted drive moves the row 0 to 1 and back", options="4,4",
+         env={"HB_FREE_PINS": "1"}, build="render-crypto", token=("200", 3600),
+         states=["DRIVEN", "DRIVEN"],
+         footers=["GPIO 4 driven high", "GPIO 4 driven low"],
+         levels=["0", "1", "0"], same=None),
+    # The same press with a token that verifies but does not cover this effect: refused,
+    # and the row does not move. Without this, the case above would pass on a gate that
+    # allows everything a signed token touches.
+    dict(name="a token that does not cover the drive refuses it", options="4",
+         env={"HB_FREE_PINS": "1"}, build="render-crypto", token=("2", 3600),
+         states=["REFUSED"], footers=["refused: the token does not cover this action"],
+         levels=["0", "0"], same=None),
 ]
 
 
-def run(options, env):
+def mint(spec):
+    """Mint a token that verifies on the device's own path. Fails the run if it cannot."""
+    effects, cap = spec
+    out = tempfile.NamedTemporaryFile(suffix=".tok", delete=False).name
+    r = subprocess.run([MINT, KEY, out, effects, "60", str(cap)],
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        print("FAIL cannot mint a token: %s%s" % (r.stdout, r.stderr))
+        return None
+    return out
+
+
+def run(case):
+    binary = RENDER_CRYPTO if case["build"] == "render-crypto" else RENDER
     e = dict(os.environ)
-    e.update(env)
-    out = subprocess.run([RENDER, "appcall", "gpio", options],
+    e.update(case["env"])
+    tok = None
+    if case["token"]:
+        tok = mint(case["token"])
+        if not tok:
+            return None, "", None
+        e["HB_SCOPE_TOKEN"] = tok
+    out = subprocess.run([binary, "appcall", "gpio", case["options"]],
                          capture_output=True, text=True, env=e)
+    raw = out.stdout + out.stderr
+    if tok:
+        os.unlink(tok)
     if out.returncode != 0:
-        return None, out.stdout + out.stderr
-    before = None
-    afters = []
+        return None, raw, None
+    before, afters, token_line = None, [], None
     for line in out.stdout.splitlines():
         if line.startswith("before|"):
             before = line
         elif line.startswith("after|"):
             afters.append(line)
-    return (before, afters), out.stdout
+        elif line.startswith("token|"):
+            token_line = line
+    return (before, afters), raw, token_line
 
 
 def field(line, name):
@@ -68,15 +119,24 @@ def field(line, name):
 
 def main():
     failures = checks = 0
-    for name, options, env, states, footers, same in CASES:
-        got, raw = run(options, env)
-        if not got or not got[0] or len(got[1]) != len(states):
+    for case in CASES:
+        name = case["name"]
+        got, raw, token_line = run(case)
+        if case["token"]:
+            # A token that did not install would make the granted-drive case assert the
+            # refusal path and pass for the wrong reason, so the install is checked first.
+            checks += 1
+            if not (token_line or "").startswith("token|installed"):
+                print("FAIL %s: the token did not install (%r)\n%s" % (name, token_line, raw))
+                failures += 1
+                continue
+        if not got or not got[0] or len(got[1]) != len(case["states"]):
             print("FAIL %s: the scene did not print one before and %d after lines\n%s"
-                  % (name, len(states), raw))
+                  % (name, len(case["states"]), raw))
             failures += 1
             continue
         before, afters = got
-        for i, want in enumerate(states):
+        for i, want in enumerate(case["states"]):
             checks += 1
             if field(afters[i], "state") != want:
                 print("FAIL %s: press %d state is %r, want %r"
@@ -85,12 +145,20 @@ def main():
             checks += 1
             # Anchored at the start: a substring match lets "reads" pass on "Read failed",
             # so the assertion would survive a footer that says the opposite.
-            if not (field(afters[i], "footer") or "").lower().startswith(footers[i].lower()):
-                print("FAIL %s: press %d footer is %r, want it to mention %r"
-                      % (name, i + 1, field(afters[i], "footer"), footers[i]))
+            want_footer = case["footers"][i]
+            if not (field(afters[i], "footer") or "").lower().startswith(want_footer.lower()):
+                print("FAIL %s: press %d footer is %r, want it to start with %r"
+                      % (name, i + 1, field(afters[i], "footer"), want_footer))
                 failures += 1
-        if same:
-            a, b = same
+        if case["levels"]:
+            seen = [field(before, "Level")] + [field(a, "Level") for a in afters]
+            checks += 1
+            if seen != case["levels"]:
+                print("FAIL %s: the level row read %r, want %r"
+                      % (name, seen, case["levels"]))
+                failures += 1
+        if case["same"]:
+            a, b = case["same"]
             la = field(before, "Level") if a == "before" else field(afters[a], "Level")
             lb = field(afters[b], "Level")
             checks += 1
@@ -101,7 +169,10 @@ def main():
     # CANONICAL control: the case list above already runs it, and this repeat is the one
     # that carries the weight - a run that never changes the row would make every
     # "unchanged" case pass for the wrong reason. If the two ever disagree, this one wins.
-    got, raw = run("5", {"HB_FREE_PINS": "1", "HB_GPIO_READ_LEVEL": "1"})
+    got, raw, _ = run(dict(name="canonical control", options="5",
+                           env={"HB_FREE_PINS": "1", "HB_GPIO_READ_LEVEL": "1"},
+                           build="render", token=None, states=["READ"],
+                           footers=["GPIO"], levels=None, same=None))
     checks += 1
     if not got or field(got[1][-1], "Level") != "1":
         print("FAIL the control did not reach level 1\n%s" % raw)

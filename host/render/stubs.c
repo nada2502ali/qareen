@@ -185,17 +185,24 @@ hb_boot_state_t hb_boot_trust_state(char *why, size_t wn)
     return HB_BOOT_ABSENT;
 }
 
-// No network and no crypto stack in the harness. The clock is unset and no
-// signature can verify, which is what the product does on a device that has
-// never been handed a token: a frame that showed an authorised scope here would
-// be the harness inventing an authorisation. The token policy itself is covered
-// by host/tests/test_token.c, not by a rendered frame.
+// No network and no clock in the harness. The clock is unset, so a token that needs
+// a wall window cannot install, which is what the product does on a device that has
+// never had a disciplined clock. The token policy itself is covered by
+// host/tests/test_token.c, not by a rendered frame.
 hb_clock_t hb_time_clock(void) { return HB_CLOCK_UNSET; }
 int64_t hb_time_unix(void) { return -1; }
 const char *hb_time_source_str(void) { return "unset"; }
+#ifndef HB_HOST_CRYPTO
+// The plain harness has no crypto stack, so no signature can verify and no token can
+// install: a frame that showed an authorised scope here would be the harness inventing
+// an authorisation. `make render-crypto` links the real verifier instead, so the ALLOW
+// branch of a gated effect can be exercised with a token the device's own code accepts.
+// That build is the only one where a token can install, and install_scope_token() says
+// which verifier it used on its token line.
 hb_result_t hb_crypto_verify_msg(const void *msg, size_t len, const uint8_t *sig,
                                  size_t siglen, uint32_t key_id)
 {
     (void)msg; (void)len; (void)sig; (void)siglen; (void)key_id;
     return HB_ERR_MANIFEST_KEY;
 }
+#endif
