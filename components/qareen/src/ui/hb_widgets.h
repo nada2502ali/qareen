@@ -29,6 +29,12 @@ lv_obj_t *hb_label(lv_obj_t *parent, const char *text, uint32_t color, const lv_
 /* The string as it will be drawn: shortened by measurement, with a visible mark.
  * A line the box cuts is a screen that looks complete and is not. */
 void hb_fit_line(char *out, size_t cap, const char *in, int32_t max_w, const lv_font_t *font);
+/* Whether the face actually carries a glyph for this codepoint. A face that does
+ * not carries none: LVGL then draws its fallback box, which reads as a broken
+ * character rather than as a missing one. */
+bool hb_font_has(const lv_font_t *font, uint32_t cp);
+/* The codepoints in `t` that the face has no glyph for, or 0 if none are missing. */
+uint32_t hb_text_first_missing(const lv_font_t *font, const char *t);
 lv_obj_t *hb_button(lv_obj_t *parent, const char *text, uint32_t color,
                     lv_event_cb_t cb, void *user);
 lv_obj_t *hb_dock(lv_obj_t *parent, int active);

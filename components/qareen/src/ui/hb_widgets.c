@@ -3,6 +3,7 @@
 #include "hb_hal.h"
 #include "hb_theme.h"
 #include "hb_sys.h"
+#include "hb_log.h"
 #include "hb_icons_px.h"
 #include "hb_logo_px.h"
 #include <string.h>
@@ -315,8 +316,14 @@ void hb_status_bar_refresh(lv_obj_t *bar)
 lv_obj_t *hb_label(lv_obj_t *parent, const char *text, uint32_t color, const lv_font_t *font)
 {
     lv_obj_t *l = lv_label_create(parent);
+    const lv_font_t *f = font ? font : hb_fonts()->f_sm;
     lv_label_set_text(l, text ? text : "");
-    hb_theme_label(l, color, font ? font : hb_fonts()->f_sm);
+    hb_theme_label(l, color, f);
+    /* A face that has no glyph for a character draws its fallback box. Naming it
+     * here is the only place that knows both the string and the face; the frame
+     * checker reports the same thing from the other side. */
+    const uint32_t miss = hb_text_first_missing(f, text);
+    if (miss) HB_LOGW("ui", "face has no glyph for U+%04X in '%s'", (unsigned)miss, text ? text : "");
     return l;
 }
 
@@ -348,11 +355,39 @@ lv_obj_t *hb_chip(lv_obj_t *parent, const char *text, uint32_t color)
     return c;
 }
 
+bool hb_font_has(const lv_font_t *font, uint32_t cp)
+{
+    lv_font_glyph_dsc_t d;
+    return font && lv_font_get_glyph_dsc(font, &d, cp, 0);
+}
+
+uint32_t hb_text_first_missing(const lv_font_t *font, const char *t)
+{
+    if (!font || !t) return 0;
+    const unsigned char *p = (const unsigned char *)t;
+    while (*p) {
+        uint32_t cp = *p;
+        int len = 1;
+        if (cp >= 0xC0 && cp < 0xE0) { cp &= 0x1F; len = 2; }
+        else if (cp >= 0xE0 && cp < 0xF0) { cp &= 0x0F; len = 3; }
+        else if (cp >= 0xF0) { cp &= 0x07; len = 4; }
+        for (int i = 1; i < len && p[i]; i++) cp = (cp << 6) | (p[i] & 0x3F);
+        // A line break is the label's own business, not a glyph the face needs.
+        if (cp >= 0x20 && !hb_font_has(font, cp)) return cp;
+        p += len;
+    }
+    return 0;
+}
+
 void hb_fit_line(char *out, size_t cap, const char *in, int32_t max_w, const lv_font_t *f)
 {
     snprintf(out, cap, "%s", in ? in : "");
     if (lv_text_get_width(out, strlen(out), f, 0) <= max_w) return;
-    const char *mark = "\u2026";
+    /* The mark is chosen per face. The ellipsis is one character and the faces
+     * here are subsets that do not all carry it: the small face drew a hollow
+     * box, which reads as a bug in the text rather than as a boundary in it.
+     * Three periods are in every subset. */
+    const char *mark = hb_font_has(f, 0x2026) ? "\u2026" : "...";
     size_t n = strlen(out);
     char probe[192];
     while (n > 0) {

@@ -112,11 +112,11 @@ static void collect_texts(lv_obj_t *o, FILE *j, int *count, int depth, lv_area_t
             // one that is clipped by a parent that will never show the rest.
             const lv_font_t *f = lv_obj_get_style_text_font(o, LV_PART_MAIN);
             fprintf(j, "\",\"x1\":%d,\"y1\":%d,\"x2\":%d,\"y2\":%d,\"v\":%d,"
-                       "\"tw\":%d,\"lm\":%d,\"sh\":%d,\"sc\":%d}",
+                       "\"tw\":%d,\"lm\":%d,\"sh\":%d,\"sc\":%d,\"miss\":%u}",
                     (int)a.x1, (int)a.y1, (int)a.x2, (int)a.y2, whole ? 1 : 0,
                     (int)lv_text_get_width(t, strlen(t), f, 0),
                     (int)lv_label_get_long_mode(o), (int)lv_obj_get_self_height(o),
-                    scrolls ? 1 : 0);
+                    scrolls ? 1 : 0, (unsigned)hb_text_first_missing(f, t));
         }
     }
     uint32_t n = lv_obj_get_child_count(o);

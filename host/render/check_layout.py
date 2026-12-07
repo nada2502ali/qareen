@@ -100,6 +100,12 @@ def main(layout_path, ppm_path):
         # the margin, which only the pixel rule noticed.
         if t['x1'] < 0 or t['x2'] > W - 1:
             fail('T4', f"text box {t['t']!r} runs past the panel edge (x {t['x1']}..{t['x2']} of {W})")
+        # T5 - no face may draw a character it has no glyph for. LVGL draws its
+        # fallback box, and a hollow rectangle reads as a broken character rather
+        # than as a boundary in the text: the activity strip's ellipsis was drawn
+        # in a face that carries 0x20-0x7E and nothing above it.
+        if t.get('miss'):
+            fail('T5', f"{t['t']!r} draws U+{t['miss']:04X}, which this face has no glyph for")
         if not t.get('v', 1) and not t.get('sc', 0):
             fail('T2', f"text box {t['t']!r} is clipped by a parent that does not scroll "
                        f"({t['x1']},{t['y1']},{t['x2']},{t['y2']})")
@@ -359,7 +365,7 @@ def main(layout_path, ppm_path):
         for f in fails[:12]:
             print('   ', f)
         return 1
-    print(f'{name} {W}x{H}: {len(tiles)} tiles, {len(R)} boxes, {len(T)} texts, A1 A2 A4 A6 A7 P1 P2 T1 T2 T3 T4 pass')
+    print(f'{name} {W}x{H}: {len(tiles)} tiles, {len(R)} boxes, {len(T)} texts, A1 A2 A4 A6 A7 P1 P2 T1 T2 T3 T4 T5 pass')
     return 0
 
 

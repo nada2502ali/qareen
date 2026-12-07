@@ -741,3 +741,12 @@ Amended the same day, after the first version was measured rather than trusted:
   gives it: one row at 320 px, two at 240 px, three at 170 px. The abbreviations
   are a give-up that fires only when the height is short, not a style chosen per
   board, and no board in the tree reaches it.
+- The visible content region ends on a row edge. The region is measured, the last
+  descendant edge that fits is found, and the region stops there; the pixels left
+  over go to the band below, so the page is still full and a row is never drawn
+  half-way. The scroll bar says more follows.
+- The mark on a shortened line is chosen per face. The faces are subsets and do not
+  all carry U+2026, and a face that lacks it draws a hollow box, which reads as a
+  broken character rather than as a boundary in the text. Where the face has the
+  ellipsis it is used; where it does not, three periods are, and no label may draw a
+  codepoint its face has no glyph for at all.

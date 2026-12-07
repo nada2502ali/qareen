@@ -10,6 +10,7 @@
 #include "hb_lock.h"
 #include "hb_claims.h"
 #include "hb_config.h"
+#include <stdio.h>
 #include <string.h>
 #include <stdio.h>
 
@@ -200,6 +201,12 @@ typedef struct {
     bool    axes_folded;
 } page_budget_t;
 
+// The budget as applied to the page, after the snap gave the leftover pixels to a
+// band. The computed budget is what the page was planned with; this is what it
+// was built with, and the report quotes this.
+static page_budget_t s_applied;
+static bool s_applied_valid;
+
 /* One description of the header, used both to size the band and to build the
  * rows inside it. Two descriptions is how the 240x240 panel got a header 2 px
  * shorter than its own children, and a band that is clipped by its parent is a
@@ -357,6 +364,69 @@ static void fit_workspace(lv_obj_t *w)
     lv_obj_update_layout(w);
 }
 
+/* The largest descendant edge that fits inside `limit`, in the workspace's own
+ * content coordinates. Rows live inside panels, so the walk goes through them:
+ * stopping at the panel level would call a cut panel "whole". */
+static int32_t snap_edge(lv_obj_t *o, int32_t limit, int32_t origin_y)
+{
+    int32_t best = 0;
+    const uint32_t n = lv_obj_get_child_count(o);
+    for (uint32_t i = 0; i < n; i++) {
+        lv_obj_t *c = lv_obj_get_child(o, i);
+        if (lv_obj_has_flag(c, LV_OBJ_FLAG_HIDDEN)) continue;
+        lv_area_t a;
+        lv_obj_get_coords(c, &a);
+        const int32_t top = a.y1 - origin_y;
+        const int32_t bot = a.y2 + 1 - origin_y;
+        if (top >= limit) continue;
+        // A panel whose own rows run past its box is clipping them, so its bottom
+        // edge is a cut, not a boundary: only its rows can end the region. A panel
+        // that fits and holds everything is a boundary in itself.
+        int32_t kid_bot = 0;
+        const uint32_t kn = lv_obj_get_child_count(c);
+        for (uint32_t k = 0; k < kn; k++) {
+            lv_obj_t *g = lv_obj_get_child(c, k);
+            if (lv_obj_has_flag(g, LV_OBJ_FLAG_HIDDEN)) continue;
+            lv_area_t ga;
+            lv_obj_get_coords(g, &ga);
+            if (ga.y2 + 1 > kid_bot) kid_bot = ga.y2 + 1;
+        }
+        const bool overflows = kn > 0 && kid_bot > a.y2 + 1;
+        int32_t edge = 0;
+        if (!overflows && bot <= limit) edge = bot;
+        if (overflows || bot > limit) {
+            const int32_t inner = snap_edge(c, limit, origin_y);
+            if (inner > edge) edge = inner;
+        }
+        if (edge > best) best = edge;
+    }
+    return best;
+}
+
+/* A row is drawn whole or not at all. The visible region ends where the next row
+ * begins, not in the middle of its glyphs, and the pixels that are left over go to
+ * the band below, so the page is still full and nothing partial is drawn as though
+ * it were whole. The scroll bar is what says more follows (D87). */
+static int32_t snap_workspace(lv_obj_t *w, const page_budget_t *b)
+{
+    if (!w || b->activity <= 0) return 0;
+    lv_obj_update_layout(w);
+    const int32_t content = lv_obj_get_content_height(w);
+    if (content <= 0) return 0;
+    lv_area_t wa;
+    lv_obj_get_coords(w, &wa);
+    const int32_t pad_t = (int32_t)lv_obj_get_style_pad_top(w, 0);
+    const int32_t pad_b = (int32_t)lv_obj_get_style_pad_bottom(w, 0);
+    const int32_t edge = snap_edge(w, content, wa.y1 + pad_t);
+    if (edge <= 0 || edge >= content) return 0;
+    const int32_t leftover = content - edge;
+    lv_obj_set_flex_grow(w, 0);
+    lv_obj_set_height(w, (lv_coord_t)(edge + pad_t + pad_b));
+    if (s_app_activity)
+        lv_obj_set_height(s_app_activity, (lv_coord_t)(b->activity + leftover));
+    return leftover;
+}
+
 // One place builds the axes line, so the launch-refused path cannot leave the
 // previous app's claim on screen and the two paths cannot drift apart. Two forms
 // are built here - the words and their abbreviations - and the budget decides
@@ -483,6 +553,13 @@ void hb_ui_open_app(const char *id)
             lv_obj_set_height(s_app_activity, 0);
             s_activity_lines = 0;
         }
+        {
+            page_budget_t rb = page_budget(false);
+            rb.activity = 0;
+            rb.content = (int32_t)lv_obj_get_height(s_app_workspace);
+            s_applied = rb;
+            s_applied_valid = true;
+        }
         lv_obj_update_layout(s_app);
         // Each refusal says the thing that actually refused it. The old pair told
         // an operator to grant permissions when the app was simply not armed,
@@ -543,13 +620,17 @@ void hb_ui_open_app(const char *id)
 
     // Fit the page from the panel height down, from the budget and not from a set
     // of numbers measured once on one board.
-    {
-        const bool actions_used = lv_obj_get_child_count(s_app_actions) > 0;
-        const page_budget_t b = page_budget(actions_used);
-        apply_budget(&b);
-        lv_obj_update_layout(s_app);
-    }
+    const bool actions_used = lv_obj_get_child_count(s_app_actions) > 0;
+    const page_budget_t b = page_budget(actions_used);
+    apply_budget(&b);
+    lv_obj_update_layout(s_app);
     fit_workspace(s_app_workspace);
+    const int32_t leftover = snap_workspace(s_app_workspace, &b);
+    lv_obj_update_layout(s_app);
+    s_applied = b;
+    s_applied.content = b.content - leftover;
+    s_applied.activity = b.activity + leftover;
+    s_applied_valid = true;
     hb_ui_activity_refresh();
     page_show(s_app);
 }
@@ -564,7 +645,7 @@ int hb_ui_status_height(void)
 void hb_ui_budget(int *status, int *header, int *actions, int *activity, int *content)
 {
     const bool used = s_app_actions && lv_obj_get_child_count(s_app_actions) > 0;
-    const page_budget_t b = page_budget(used);
+    const page_budget_t b = s_applied_valid ? s_applied : page_budget(used);
     if (status) *status = (int)b.status;
     if (header) *header = (int)b.header;
     if (actions) *actions = (int)b.actions;

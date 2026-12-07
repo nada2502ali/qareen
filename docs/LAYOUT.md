@@ -193,6 +193,7 @@ string's measured width. The checker fails the build on:
 | T2 | no text box is clipped by an ancestor that does not scroll |
 | T3 | no label is cut inside its own box: clip mode with a string wider than the box, a wrapped string taller than the box, or a dot-mode label whose cut edge carries no ink |
 | T4 | no text box extends past the panel's left or right edge, drawn or not |
+| T5 | no label draws a codepoint the face it is set in has no glyph for |
 
 A1 to A10 read the layout report the toolkit writes beside each frame; P1 and P2
 read the pixels, because those two defects are invisible to a report: a glyph
@@ -203,6 +204,12 @@ fails on the first violation, and with `make -C host/render sweep`, which render
 every scene and every application on all four panels - 116 frames - through the
 same rules. The sweep is a target rather than a loop in someone's shell history,
 because a sweep that has to be remembered gets shortened on a short afternoon.
+
+T5 exists because the ellipsis is not in every face. The faces here are Spleen
+subsets (`0x20-0x7E, 0xB0, 0xB7`), so U+2026 is absent and LVGL draws its fallback
+box: a hollow rectangle that reads as a broken character rather than as a boundary
+in the text. The mark is now chosen per face by asking the face, and any label that
+would draw a missing codepoint fails the frame.
 
 T1 to T4 were added after the t-watch-s3 Mission Center frame earned them: an
 activity line whose glyph box ended on the frame's last row, and the same line cut
