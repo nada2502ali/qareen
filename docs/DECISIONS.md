@@ -2532,3 +2532,51 @@ the card, but this device recorded 2 record(s) for this case before"; a case tha
 record -> -44 NO_RECORDS. Proven able to fail: against the pre-fix writer two of those three checks
 fail. The deleted-directory check passes on the old code only because the old code cached the chain
 across the deletion, which is exactly why the auditor had to reboot to see it.
+
+## The record gets three rows, and the bar is what gives way
+
+Mission Center has shown one row of the record on every panel, in every frame, for as long as the body
+has been sized from a leftover. The chain, measured with HB_DUMP_TREE and a temporary probe (both
+removed; the dump stays as a harness instrument):
+
+- The action bar measured **79 px on the cardputer, 85 on the t-deck, 173 on the 170x320 boards**. It was
+  `LV_SIZE_CONTENT` with `LV_FLEX_FLOW_ROW_WRAP`, so four text buttons stacked: the largest element on the
+  page, and taller than the panel itself on two boards.
+- The body is `region - bar - gap - chrome`, so the bar left at most one row, and `hb_app_body_for`'s
+  clamp returned 22. The budget said content 96/139/177, which is why the number looked plausible: it was
+  the region, not the room a row could reach.
+- Measured capacity, `hb_app_body_for` itself: no bar 60/105/120/120 (cardputer, t-deck, t-embed,
+  t-display-s3); with a one-line 26 px bar 30/60/75/75. Row 22, line 15.
+
+**Decisions, in the order they have to be built:**
+
+1. **Icons first.** Forcing the bar to one line with text moved the overflow from height to width: four
+   labels do not fit 170 px, and with wrap off they hang off the edge (`'OPEN' box 131,284-172,299 in a
+   170x320 frame`, 26 red frames). A bar of words cannot be one line at 170 px, so the icon strip is a
+   prerequisite for the one-line bar, not a step after it.
+2. **An icon is not allowed to be a guess.** Every icon on the bar must be identifiable without leaving
+   the page: a focus label, a long press that prints the action's name, or the key binding printing it.
+   If an action's icon cannot be made unmistakable, that action goes behind the key instead.
+3. **The bar is one line everywhere**, icons on the smallest panels, abbreviated text where there is room.
+4. **Row-based sizing.** The body is rounded to whole rows of 22, not whole lines of 15: on the smallest
+   panel that rounding cost exactly the row between 60 and 66, and it would cost one again whenever a
+   label's height changed.
+5. **The floor is three whole rows, and it is loud.** The record never shrinks to fit the actions. Per
+   panel, in order: normal chrome and gap; if the floor does not fit, compact (no section header, no gap,
+   chrome zero); if it still does not fit, the actions go behind a key press and the record takes the
+   region. The underflow names what it wanted and what it had - "wanted 66, had 32" - and fails at render
+   time rather than clamping.
+6. **Per-panel outcome with a one-line bar:** t-embed and t-embed-cc1101 reach the floor at step 1 (75 =
+   three rows). The cardputer reaches it at step 2 (compact 69, row-rounded 66). The t-deck is the board
+   that needs step 3: step 1 gives 60 and step 2 gives 44, and only the bar behind the key gives 77, which
+   rounds to 66. The t-deck and the cardputer both have keyboards, so both can carry it.
+
+**Rejected: hiding the actions.** Keeping the record whole by leaving the bar off the page loses the arm
+state, and an operator who cannot see whether the thing is armed will guess. The record wins over the
+bar's height, never over the bar's existence.
+
+**Follow-up, after the layout change:** `hb_app_region_h()` returns `hb_ui_app_region()` (the region as it
+stands, with the activity strip holding its lines) while `hb_app_body_for()` sizes from
+`hb_ui_app_region_max()` (the region after the strip yields). Both are right and the names hide it: an app
+that asks for "the region" gets a number that changes under it as soon as it asks for body space. Rename
+them `region_now` and `region_after_yield` and have every view take both from the body function.
