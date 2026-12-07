@@ -7,6 +7,7 @@
 #include "lvgl.h"
 #include "hb_appbox.h"
 #include "hb_token.h"
+#include "hb_scope.h"
 #include "hb_hal.h"
 #include "hb_ui.h"
 #include "hb_boottrust.h"
@@ -464,6 +465,33 @@ static unsigned timer_count(void)
 }
 
 
+
+static void put16(uint8_t *b, size_t at, uint16_t v) { b[at] = (uint8_t)(v & 0xff); b[at+1] = (uint8_t)(v >> 8); }
+static void put32(uint8_t *b, size_t at, uint32_t v) { for (int i=0;i<4;i++) b[at+i]=(uint8_t)((v>>(8*i))&0xff); }
+static void put64(uint8_t *b, size_t at, int64_t v) { for (int i=0;i<8;i++) b[at+i]=(uint8_t)((v>>(8*i))&0xff); }
+static bool install_test_token(uint32_t effects)
+{
+    uint8_t b[HB_TOKEN_HDR_LEN + 2] = { 0 };
+    memcpy(b, HB_TOKEN_MAGIC, 4);
+    b[4] = HB_TOKEN_VERSION;
+    put16(b, 6, HB_TOKEN_BODY_LEN);
+    for (int i = 0; i < 8; i++) b[8+i] = (uint8_t)(0x40+i);
+    snprintf((char *)b + 16, 25, "harness operator");
+    snprintf((char *)b + 40, 25, "harness scope");
+    snprintf((char *)b + 64, 21, "192.0.2.0/24");
+    snprintf((char *)b + 84, 17, "HARNESS");
+    put32(b, 100, effects);
+    put64(b, 104, 1764999940LL);
+    put64(b, 112, 1765003600LL);
+    put32(b, 120, 0);
+    put32(b, 124, 1);
+    put16(b, 128, 0);
+    const hb_result_t r = hb_scope_install_token(b, sizeof b);
+    printf("token|%s|effects=0x%08x\n", r == HB_OK ? "installed" : hb_scope_last_refusal(),
+           (unsigned)effects);
+    return r == HB_OK;
+}
+
 int main(int argc, char **argv)
 {
     if (argc > 1 && !strcmp(argv[1], "geo")) { geo_table(); return 0; }
@@ -690,6 +718,7 @@ int main(int argc, char **argv)
     if (argc > 3 && !strcmp(argv[1], "appcall")) {
         const hb_app_t *a = hb_app_find(argv[2]);
         if (a && a->perms) hb_perm_grant(a->perms);
+        if (getenv("HB_TEST_TOKEN")) install_test_token(0xffffffffu);
         hb_ui_open_app(argv[2]);
         settle(400);
         lv_obj_t *box = hb_appbox_current();

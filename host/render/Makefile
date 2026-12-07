@@ -10,7 +10,7 @@ vpath %.c $(shell find $(LVGL)/src -type d) ../../components/qareen/src/ui ../..
 HOST_INCS := -I. -I../port/include -I../../components/qareen -I../../components/qareen/src/core -I../../components/qareen/src/net -I../../components/qareen/interfaces -I../../components/qareen/src/ui -I../../components/qareen/src/apps -I../../components/qareen/boards -I$(LVGL)
 # -w used to hide every warning here, so the host gate could not see a class the
 # device build fails on. It is gone: the warnings that appear now are real.
-CFLAGS := -O1 -g -MMD -MP -DHB_HOST_BUILD -DLV_CONF_INCLUDE_SIMPLE $(HOST_INCS)
+CFLAGS := -O1 -g -Werror=implicit-function-declaration -MMD -MP -DHB_HOST_BUILD -DLV_CONF_INCLUDE_SIMPLE $(HOST_INCS)
 
 render: $(OBJ)
 	$(CC) -o render $(OBJ) -lm
