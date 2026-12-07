@@ -680,6 +680,32 @@ int main(int argc, char **argv)
         return 0;
     }
 
+    // "appcall <id> <option>": press one of an app's option rows against the fake HAL
+    // and print what the screen says before and after. The app layer had no host
+    // coverage at all - every render suite was core-level - which is the cheapest
+    // explanation for Q80 and Q81 reaching the tip: a defect in a UI callback was
+    // invisible to every test we ran. This asserts the row, not the state variable.
+    if (argc > 3 && !strcmp(argv[1], "appcall")) {
+        const hb_app_t *a = hb_app_find(argv[2]);
+        if (a && a->perms) hb_perm_grant(a->perms);
+        hb_ui_open_app(argv[2]);
+        settle(400);
+        lv_obj_t *box = hb_appbox_current();
+        if (!box) { printf("appcall: %s built no box\n", argv[2]); return 1; }
+        const char *row = getenv("HB_ROW") ? getenv("HB_ROW") : "Level";
+        printf("before|state=%s|footer=%s|%s=%s\n", hb_appbox_get_state(box),
+               hb_appbox_get_footer(box), row, hb_appbox_get_value(box, row));
+        for (uint8_t i = 0; hb_appbox_option(box, i); i++)
+            printf("option|%u|%s\n", i, hb_tile_label(hb_appbox_option(box, i)));
+        lv_obj_t *opt = hb_appbox_option(box, (uint8_t)atoi(argv[3]));
+        if (!opt) { printf("appcall: no option %s\n", argv[3]); return 1; }
+        lv_obj_send_event(opt, LV_EVENT_CLICKED, NULL);
+        settle(300);
+        printf("after|state=%s|footer=%s|%s=%s\n", hb_appbox_get_state(box),
+               hb_appbox_get_footer(box), row, hb_appbox_get_value(box, row));
+        return 0;
+    }
+
     // "apps": the registry, one id per line. The sweep used to carry a hand-written
     // list of sixteen app ids; this is what makes the list derived, so an app that
     // is registered and never rendered cannot hide.

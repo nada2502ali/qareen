@@ -78,6 +78,9 @@ const hb_lay_rect_t *hb_lay_all(uint16_t *n);
 lv_obj_t *hb_row(lv_obj_t *parent, const hb_geo_out_t *g, const char *label,
                  const char *value, bool inverse, int w);
 void hb_row_set_value(lv_obj_t *row, const char *value);
+/* The value the row is drawing right now, for a test that asserts the screen and
+ * not the variable behind it. Valid until that row is set again. */
+const char *hb_row_get_value(lv_obj_t *row);
 void hb_row_set_inverse(lv_obj_t *row, bool inverse);
 /* Per-row colours, for a surface that uses colour to carry a control kind. The
  * defaults are the launcher's; a row that is dim, alert or accent says so here

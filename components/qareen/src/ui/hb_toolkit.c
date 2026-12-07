@@ -362,6 +362,17 @@ void hb_row_set_value(lv_obj_t *row, const char *value)
     lv_obj_invalidate(row);
 }
 
+/* What the row actually says. Reading the row back is how a test asserts what the
+ * screen shows rather than what the code intended to show: the two came apart in
+ * app_gpio, where a refused drive still printed "Level 1" (Q80). The pointer is the
+ * row's own buffer, valid until the next set on that row. */
+const char *hb_row_get_value(lv_obj_t *row)
+{
+    if (!row) return "";
+    row_ctx_t *c = (row_ctx_t *)lv_obj_get_user_data(row);
+    return c ? c->value : "";
+}
+
 void hb_row_set_inverse(lv_obj_t *row, bool inverse)
 {
     if (!row) return;

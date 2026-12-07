@@ -71,4 +71,15 @@ void hb_appbox_footer2(lv_obj_t *box, const char *wide, const char *narrow, uint
 
 /* Live updates, by option key, so an app never keeps a pointer into the box. */
 void hb_appbox_set_value(lv_obj_t *box, const char *key, const char *value);
+
+/* Read back what the box is drawing. The app-layer harness asserts the screen, not
+ * the variable behind it: a refused drive that still printed "Level 1" beside a
+ * REFUSED chip (Q80) is invisible to any test that reads the state variable. All
+ * four return "" rather than NULL so a caller can print them. */
+const char *hb_appbox_get_value(lv_obj_t *box, const char *key);
+const char *hb_appbox_get_state(lv_obj_t *box);
+const char *hb_appbox_get_footer(lv_obj_t *box);
+/* The box the last app built, and its n-th option row, so a harness can press one. */
+lv_obj_t *hb_appbox_current(void);
+lv_obj_t *hb_appbox_option(lv_obj_t *box, uint8_t i);
 void hb_appbox_set_footer(lv_obj_t *box, const char *text, uint32_t color);

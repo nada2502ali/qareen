@@ -8,6 +8,11 @@
 
 #define HB_OPT_MAX 12
 
+/* The most recently built box: the app-layer harness needs a way to the surface an
+ * app just built, and a caller that has to keep the pointer itself is a caller that
+ * can forget to. */
+static lv_obj_t *s_last_box;
+
 typedef struct {
     lv_obj_t *box, *strip, *strip2, *body, *opts, *counter, *footer, *state;
     int32_t box_h, opts_h, strip_h;
@@ -344,6 +349,7 @@ lv_obj_t *hb_appbox_begin(lv_obj_t *parent, const char *scope, const char *icon_
      * pushes the row off the screen. Nothing is dropped silently - the option
      * counter still says how many there are. */
     if (bh < 46) lv_obj_add_flag(c->footer, LV_OBJ_FLAG_HIDDEN);
+    s_last_box = box;
     return box;
 }
 
@@ -593,6 +599,44 @@ void hb_appbox_set_value(lv_obj_t *box, const char *key, const char *value)
             return;
         }
     }
+}
+
+/* The most recently built box. The app-layer harness needs a way to the surface an
+ * app just built, and a caller that has to keep the pointer itself is a caller that
+ * can forget to. */
+lv_obj_t *hb_appbox_current(void)
+{
+    return s_last_box;
+}
+
+lv_obj_t *hb_appbox_option(lv_obj_t *box, uint8_t i)
+{
+    box_ctx_t *c = ctx_of(box);
+    if (!c || !c->opts) return NULL;
+    uint32_t n = lv_obj_get_child_count(c->opts);
+    return i < n ? lv_obj_get_child(c->opts, (int32_t)i) : NULL;
+}
+
+const char *hb_appbox_get_value(lv_obj_t *box, const char *key)
+{
+    box_ctx_t *c = ctx_of(box);
+    if (!c || !key) return "";
+    for (uint8_t i = 0; i < c->n; i++)
+        if (c->keys[i] && strcmp(c->keys[i], key) == 0)
+            return hb_row_get_value(c->rows[i]);
+    return "";
+}
+
+const char *hb_appbox_get_state(lv_obj_t *box)
+{
+    box_ctx_t *c = ctx_of(box);
+    return (c && c->state) ? lv_label_get_text(c->state) : "";
+}
+
+const char *hb_appbox_get_footer(lv_obj_t *box)
+{
+    box_ctx_t *c = ctx_of(box);
+    return (c && c->footer) ? lv_label_get_text(c->footer) : "";
 }
 
 void hb_appbox_set_state(lv_obj_t *box, const char *text, uint32_t color)
