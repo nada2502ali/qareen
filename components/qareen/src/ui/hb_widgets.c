@@ -552,8 +552,16 @@ void hb_status_bar_refresh(lv_obj_t *bar)
     char raw[12], b[16];   /* %d of a wild int is 10 digits plus '%' plus NUL */
     snprintf(raw, sizeof(raw), "%d%%", st->battery_pct);
     lv_label_set_text(c_pct, hb_stat_fmt(st->battery_src, raw, b, sizeof b));
-    lv_label_set_text(c_fat, st->sd_ok ? "FAT" : "--");
-    lv_obj_set_style_text_color(c_fat, hb_hex(st->sd_ok ? HB_C_TXT2 : HB_C_DISABLED), 0);
+    /* A storage tag with no card behind it is not a fact: "--" in the strip is a dash where the bar has
+     * nothing to say, and on a panel with room to spare that is worse than not drawing it. The tag is
+     * drawn when there is a card, and hidden - which is also what takes it out of the fit's budget. */
+    if (st->sd_ok) {
+        lv_label_set_text(c_fat, "FAT");
+        lv_obj_set_style_text_color(c_fat, hb_hex(HB_C_TXT2), 0);
+        lv_obj_clear_flag(c_fat, LV_OBJ_FLAG_HIDDEN);
+    } else {
+        lv_obj_add_flag(c_fat, LV_OBJ_FLAG_HIDDEN);
+    }
     strip_fit(bar);          /* a reading that arrived since the bar was built can change what fits */
     strip_place(bar, right);
 }
