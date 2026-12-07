@@ -193,8 +193,105 @@ Confidence scale: **high** = primary source, read in full; **medium** = primary 
 
 Additional tracker sources used in files 05 to 09: Marauder #1696 (EAPOL preservation), #1622, #1624, #1655, #1690, #1694, #567; Bruce #3099, #3103, #3144, #3148, #3157, #3165; Flipper #4485, #4526, #4531, #4543, #4544; Momentum #564, #599; Unleashed #1199, #1206, #1235, #1236, #1238, #1241, #1252; Ghost #117. All were listed with URLs in the phase 1 ledger above or in the teardown.
 
+## Deception (file 11)
+
+| Source | URL | Type | Date | Supports | Conf |
+| --- | --- | --- | --- | --- | --- |
+| Han, Kheir, Balzarotti, Deception Techniques in Computer Security: A Research Perspective (ACM CSUR 51(4)) | https://www.s3.eurecom.fr/docs/csur18_deception.pdf | Peer-reviewed survey, full text PDF | 2018 | Field taxonomy; the evaluation gap | high |
+| ACM DL record for the same paper | https://dl.acm.org/doi/10.1145/3214305 | Publisher record | 2018-07-25 | Venue, volume, DOI | high |
+| Almeshekah, Spafford, Planning and Integrating Deception into Computer Security Defenses (NSPW 2014) | https://www.nspw.org/papers/2014/nspw2014-almeshekah.pdf | Peer-reviewed workshop paper, PDF | 2014 | Dissimulation and simulation; dazzling, mimicking, inventing, decoying | high |
+| Heckman, Stech, Schmoker, Thomas, Denial and Deception in Cyber Defense (IEEE Computer 48(4):36-44) | https://doi.org/10.1109/mc.2015.104 | Peer-reviewed article, DOI | 2015 | Denial versus deception; deception as a plan about adversary belief | medium |
+| Heckman et al., Cyber Denial, Deception and Counter Deception | https://link.springer.com/book/10.1007/978-3-319-25133-2 | Book, Springer | 2015 | Framework plus the counter-deception half | medium |
+| Jajodia et al. (eds), Cyber Deception: Building the Scientific Foundation | https://link.springer.com/book/9783319326979 | Edited book, Springer | 2016 | Academic models of deception and decoy placement | medium |
+| Juels, Rivest, Honeywords: Making Password-Cracking Detectable (CCS 2013) | https://people.csail.mit.edu/rivest/pubs/JR13.pdf | Peer-reviewed paper, PDF | 2013 | Honeywords and the honeychecker | high |
+| Provos, A Virtual Honeypot Framework (USENIX Security 2004) | https://www.usenix.org/conference/13th-usenix-security-symposium/virtual-honeypot-framework | Peer-reviewed paper, abstract page | 2004 | What a decoy network is for; monitoring cost | high |
+| Bowen, Salem, Keromytis, Stolfo, Decoy Document Deployment for Effective Masquerade Attack Detection (DIMVA 2011) | https://ids.cs.columbia.edu/sites/default/files/Dimva_2011_final.pdf | Peer-reviewed paper, PDF | 2011 | Decoys as a detection mechanism for impersonation | high |
+| Srinivasa, Pedersen, Vasilomanolakis, Towards systematic honeytoken fingerprinting (SIN 2020) | https://mvasiloma.com/wp-content/uploads/2020/11/honeytokens_sinconf_2020.pdf | Peer-reviewed paper, PDF | 2020 | Honeytokens can be fingerprinted and avoided | high |
+| ACM DL record for the same paper | https://dl.acm.org/doi/10.1145/3433174.3433599 | Publisher record | 2020 | DOI | high |
+| Agarwal, Biswas, Nandi, An Efficient Scheme to Detect Evil Twin Rogue Access Point Attack in 802.11 Wi-Fi Networks (IJWIN 25(2):130-145) | https://cris.bgu.ac.il/en/publications/an-efficient-scheme-to-detect-evil-twin-rogue-access-point-attack/ | Peer-reviewed article, institutional record | 2018-06-01 | Evil twin detection basis | high |
+| Hancke, A Practical Relay Attack on ISO 14443 Proximity Cards | https://rfidblog.org.uk/hancke-rfidrelay.pdf | Technical report, PDF | n/a | Relay attacks and distance bounding | medium |
+| Humphreys et al., Assessing the Spoofing Threat: Development of a Portable GPS Civilian Spoofer (ION GNSS 2008) | https://radionavlab.ae.utexas.edu/images/stories/files/papers/ion2008r01_for_distributionW.pdf | Conference paper, PDF | 2008 | Civil GNSS spoofing | high |
+| Bell, Whaley, Cheating and Deception | https://www.routledge.com/Cheating-and-Deception/Bell/p/book/9780887388682 | Book, Routledge | 1982, reissued 1991 | Dissimulation and simulation model | medium |
+| Mitnick, Simon, The Art of Deception | https://www.wiley.com/en-us/The+Art+of+Deception:+Controlling+the+Human+Element+of+Security-p-9780471237129 | Book, Wiley | 2002 | Human-element attack narratives | medium |
+| Mitnick, Simon, The Art of Intrusion | https://www.wiley.com/en-us/The+Art+of+Intrusion%3A+The+Real+Stories+Behind+the+Exploits+of+Hackers%2C+Intruders+and+Deceivers-p-9780764569593 | Book, Wiley | 2005 | How intrusions unfold, including the human steps | medium |
+| Hadnagy, Social Engineering: The Science of Human Hacking, 2nd edition | https://www.wiley.com/en-us/social-engineering-the-science-of-human-hacking-2nd-edition-p-9781119433385 | Book, Wiley | 2018 | Practitioner checklist of human techniques | medium |
+| Spitzner, Honeypots: Tracking Hackers | https://www.informit.com/store/honeypots-tracking-hackers-9780321108951 | Book, Addison-Wesley | 2002-09-10 | Honeypot vocabulary | medium |
+| NIST SP 800-115, Technical Guide to Information Security Testing and Assessment | https://nvlpubs.nist.gov/nistpubs/legacy/sp/nistspecialpublication800-115.pdf | Standard, PDF | 2008-09 | Section 6.6 legal considerations; Appendix B rules-of-engagement template | high |
+| NIST SP 800-115, CSRC record | https://csrc.nist.gov/pubs/sp/800/115/final | Standard record | 2008-09-30 | Publication metadata | high |
+| PTES, Pre-engagement | http://www.pentest-standard.org/index.php/Pre-engagement | Community standard | n/a | Scoping, legal considerations, scope creep | medium |
+| PTES, Technical Guidelines | http://www.pentest-standard.org/index.php/PTES_Technical_Guidelines | Community standard | n/a | Assessment phases | medium |
+| MITRE ATT&CK T1566 Phishing | https://attack.mitre.org/techniques/T1566/ | Technique taxonomy | current | Phishing and its sub-techniques | high |
+| MITRE ATT&CK T1598 Phishing for Information | https://attack.mitre.org/techniques/T1598/ | Technique taxonomy | current | Information-gathering phishing | high |
+| MITRE ATT&CK T1557 Adversary-in-the-Middle | https://attack.mitre.org/techniques/T1557/ | Technique taxonomy | current | AiTM and its sub-techniques | high |
+| MITRE ATT&CK T1036 Masquerading | https://attack.mitre.org/techniques/T1036/ | Technique taxonomy | current | Masquerading and its sub-techniques | high |
+| MITRE ATT&CK T1200 Hardware Additions | https://attack.mitre.org/techniques/T1200/ | Technique taxonomy | current | Rogue hardware as an initial-access vector | high |
+| Egypt, Law No. 175 of 2018 on Combating Information Technology Crimes (English translation, Andersen Egypt) | https://eg.andersen.com/wp-content/uploads/2025/06/Law-No.-175-of-2018-Concerning-Information-Technology-Crimes.pdf | Statute, translation PDF | 2018 | Arts 14, 15, 16, 21, 22, 23, 24, 27 | high for the translation, medium for reliance on it |
+| 18 U.S.C. section 1030 | https://www.law.cornell.edu/uscode/text/18/1030 | Statute | current | Unauthorized access and exceeding authorized access | high |
+| 18 U.S.C. section 1343 | https://www.law.cornell.edu/uscode/text/18/1343 | Statute | current | Wire fraud | high |
+| Computer Misuse Act 1990 | https://www.legislation.gov.uk/ukpga/1990/18 | Statute | 1990 | Sections 1 to 3 | high |
+| Budapest Convention on Cybercrime | https://www.coe.int/en/web/cybercrime/the-budapest-convention | Treaty | 2001 | Cross-border cooperation on the offences above | high |
+
+## Applied layer (files 12 to 16)
+
+Sources added with the implementation files. Issue URLs for Bruce, Marauder, Ghost ESP and the Flipper line are already in the phase 1 sections above and are not repeated here.
+
+| Source | URL | Type | Date | Supports | Conf |
+| --- | --- | --- | --- | --- | --- |
+| ESP-IDF v5.5.6 Wi-Fi API reference (promiscuous mode, esp_wifi_80211_tx) | https://docs.espressif.com/projects/esp-idf/en/v5.5.6/esp32s3/api-reference/network/esp_wifi.html | Vendor API reference | v5.5.6 | Supported raw-transmit frame types; promiscuous RX and filters | high |
+| ESP-IDF v5.5.6 RF Coexistence | https://docs.espressif.com/projects/esp-idf/en/v5.5.6/esp32s3/api-guides/coexist.html | Vendor guide | v5.5.6 | Single 2.4 GHz module shared by Wi-Fi and BLE in time slices | high |
+| TI CC1101 datasheet (Rev. I) | https://www.ti.com/lit/ds/symlink/cc1101.pdf | Vendor datasheet | Rev. I | Sub-GHz bands, modulations, data rates | high |
+| Eisenbarth et al., On the Power of Power Analysis in the Real World: A Complete Break of the KeeLoq Code Hopping Scheme | https://iacr.org/archive/crypto2008/51570204/51570204.pdf | Peer-reviewed paper, PDF | 2008 | Rolling-code break needs power traces and the manufacturer key; not replay | high |
+| Vanhoef et al., Why MAC Address Randomization is not Enough | https://papers.mathyvanhoef.com/asiaccs2016.pdf | Peer-reviewed paper, PDF | 2016 | Addresses are not identities; tracking via information elements | high |
+| Nohl, Lell, BadUSB: On accessories that turn evil (Black Hat 2014) | https://srlabs.de/_app/immutable/assets/SRLabs-BadUSB-BlackHat-v1.rrIaiEqs.pdf | Vendor research talk, slides | 2014 | Device firmware reprogramming to change device class | medium |
+| Nicho, Sabry, Bypassing Multiple Security Layers Using Malicious USB Human Interface Device | https://www.scitepress.org/Papers/2023/116771/116771.pdf | Peer-reviewed paper, PDF | 2023 | HID payloads bypass OS, group policy and AV controls in a lab | high |
+| Raspberry Pi secure boot documentation (usbboot) | https://github.com/raspberrypi/usbboot/blob/master/docs/secure-boot.md | Vendor documentation | current | OTP fuses, counter-signed bootsys on Pi 5, kernel verification with the customer RSA key | high |
+| systemd.exec(5) | https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html | Manual page | current | Sandboxing directives for the unprivileged services | high |
+| RFC 3161, Internet X.509 PKI Time-Stamp Protocol | https://www.rfc-editor.org/rfc/rfc3161 | Standard | 2001 | Third-party time attestation for evidence anchoring | high |
+| Schneier, Kelsey, Secure Audit Logs to Support Computer Forensics | https://www.schneier.com/academic/archives/1999/05/secure_audit_logs_to.html | Peer-reviewed paper, record | 1999 | Forward integrity for the audit chain | high |
+| NIST SP 800-92, Guide to Computer Security Log Management | https://csrc.nist.gov/pubs/sp/800/92/final | Standard | 2006 | What a log must contain to be useful later | high |
+| NIST SP 800-88 Rev. 1, Guidelines for Media Sanitization | https://csrc.nist.gov/pubs/sp/800/88/r1/final | Standard | 2014 | Clear, purge, destroy; cryptographic erase as the defensible reset | high |
+
+## Defect register (file 17)
+
+| Source | URL | Type | Date | Supports | Conf |
+| --- | --- | --- | --- | --- | --- |
+| ESP32-S3 Chip Errata summary | https://docs.espressif.com/projects/esp-chip-errata/en/latest/esp32s3/02-errata-summary/index.html | Vendor errata | current | Errata affecting v0.0 to v0.2, including CACHE-126, USBOTG-4289, LCD-239, ANALOG-160 | high |
+| ESP32-S3 Chip Errata descriptions | https://docs.espressif.com/projects/esp-chip-errata/en/latest/esp32s3/03-errata-description/index.html | Vendor errata | current | Description and workaround per errata | high |
+| Espressif advisory AR2026-002, PSRAM stability on ESP32-C5 and ESP32-C61 | https://documentation.espressif.com/AR2026-002_Bug_Advisory_for_System_Stability_Issues_When_Using_PSRAM_on_ESP32-C5_and_ESP32-C61_EN.html | Vendor advisory | 2026 | PSRAM boot-loop advisory for C5 and C61 boards | high |
+| ESP32 Marauder issue 1515, deauth fails with ESP_ERR_INVALID_ARG | https://github.com/justcallmekoko/ESP32Marauder/issues/1515 | Project tracker | v1.15.1 | esp_wifi_80211_tx rejects a 26-byte deauth frame while beacon and scan work | medium |
+| esp-idf issue 4359, action frames not allowed though documented | https://github.com/espressif/esp-idf/issues/4359 | Project tracker | 2019 | Documentation versus implementation gap on raw transmit frame types | medium |
+| esp-idf issue 1755, promiscuous capture guidance | https://github.com/espressif/esp-idf/issues/1755 | Project tracker | 2018 | Callback must not do work or it blocks the receive buffer | medium |
+| esp-idf issue 8823, some packets cannot be captured in sniffer mode | https://github.com/espressif/esp-idf/issues/8823 | Project tracker | 2022 | Sniffer mode misses some frames | medium |
+
+## Authorisation and licensing (file 18)
+
+| Source | URL | Type | Date | Supports | Conf |
+| --- | --- | --- | --- | --- | --- |
+| Law 175 of 2018, anti-cyber and information technology crimes (Arabic text) | https://www.fra.gov.eg/wp-content/uploads/2025/01/%D9%82%D8%A7%D9%86%D9%88%D9%86-%D8%B1%D9%82%D9%85-175-%D9%84%D8%B3%D9%86%D8%A9-2018-%D8%A8%D8%AA%D8%A7%D8%B1%D9%8A%D8%AE-2018-08-14.pdf | Primary law | 2018 | Arts 1, 14 to 17, 21 to 24, 27 | high |
+| Telecommunication Regulation Law 10 of 2003, NTRA English translation | https://sherloc.unodc.org/cld/uploads/res/document/egy/2003/egypt_telecommunication_regulation_act_english_html/Egypt_Telecommunications_Act_English.pdf | Primary law (translation) | 2003 | Arts 44, 45, 48, 52, 55, 56, 64 | high |
+| NTRA type approval service description | https://digital.tra.gov.eg/Landing/service/T301 | Regulator service page | current | What type approval certifies | high |
+| NTRA type approval FAQ, March 2024 | https://digital.tra.gov.eg/Content/site/pages/faq/%D8%A7%D9%84%D8%A7%D8%B3%D8%A6%D9%84%D8%A9_%D8%A7%D9%84%D8%B4%D8%A7%D8%A6%D8%B9%D8%A9_%D8%B9%D9%86_%D8%A7%D8%B9%D8%AA%D9%85%D8%A7%D8%AF_%D9%86%D9%88%D8%B9_%D8%A3%D8%AC%D9%87%D8%B2%D8%A9_%D8%A7%D9%84%D8%A7%D8%AA%D8%B5%D8%A7%D9%84%D8%A7%D8%AA.pdf | Regulator FAQ | 2024-03 | Type approval is not an import permit; receive-only needs approval | high |
+| NTRA regulatory rules for wireless devices and spectrum use | https://digital.tra.gov.eg/content/site/pages/licenses/New_Licenses_Terms_And_Conditions.pdf | Regulator rules | current | Licence terms, interception prohibition, sanctions table incl. confiscation | high |
+| Egyptian Supreme Cybersecurity Council (ESCC), PM Decree 2259 of 2014 | https://www.escc.gov.eg/page1_1_en.html | Government body | 2014 | Council mandate: strategy, no licensing function | high |
+| Egyptian Civil Code, Law 131 of 1948 (Arabic text) | https://portal.eta.gov.eg/sites/default/files/2024-10/law-131-1948.pdf | Primary law | 1948 | Arts 44, 46 (capacity), 106 (representation), 135, 136 (void object and cause) | high |
+| FCC, Jammer Enforcement | https://www.fcc.gov/general/jammer-enforcement | Regulator | current | Jammers unlawful to operate, make, market, sell, import; no educational exception | high |
+| 18 U.S.C. 2512, interception devices | https://www.law.cornell.edu/uscode/text/18/2512 | Primary law | current | Object-based offence, primarily useful test, provider and government exceptions | high |
+| Wireless Telegraphy Act 2006, section 68 | https://www.legislation.gov.uk/ukpga/2006/36/section/68 | Primary law | 2006 | Deliberate interference offence, up to two years | high |
+| Computer Misuse Act 1990, section 1 | https://www.legislation.gov.uk/ukpga/1990/18/section/1 | Primary law | 1990 | Unauthorised access offence | high |
+| CPS guidance on the Computer Misuse Act | https://www.cps.gov.uk/prosecution-guidance/computer-misuse-act | Prosecutor guidance | current | Allison: authority is scope-bound, employer must define limits | medium |
+| Hak5 Terms of Service | https://shop.hak5.org/pages/terms-of-service | Vendor terms | current | Tools for authorised auditing only; user responsible for local law | medium |
+| Hak5 Code of Ethics | https://shop.hak5.org/pages/code-of-ethics | Vendor policy | current | Lawful conduct and customer policy as the standard | medium |
+| Saudi NCA, cybersecurity services providers licensing | https://nca.gov.sa/en/services/cybersecurity-services-providers-licensing/ | Regulator | 2025 | Regional contrast: licensing of cybersecurity service providers exists | high |
+| Digital Policy Alert, NTRA Regulatory Framework for Providing Cybersecurity Services | https://digitalpolicyalert.org/change/12355-regulatory-framework-for-providing-cybersecurity-services-in-egypt | Policy tracker | 2025-08-07 | Adopted 2024-06-01, grace to 2024-08-06, in force 2025-08-07 | medium |
+| Legal 500, Egypt TMT country guide 2026 | https://www.legal500.com/guides/wp-content/uploads/sites/1/2026/08/EGYPT-TMT.pdf | Law firm guide | 2026 | Registration certificate required to provide cybersecurity services | medium |
+| SOG, NTRA cybersecurity providers register buyer checklist | https://sog.eg/en/blog/ntra-cybersecurity-providers-register-egypt-buyer-checklist | Practitioner summary | 2026-10-20 | Levels, categories, individual accreditation, Annex 1 services, fees | low |
+
+Unretrievable during this pass: the NTRA Regulatory Framework for Providing Cybersecurity Services itself. The NTRA pages hosting it returned 404 to the fetcher and to a browser session on 2026-12-07, so the framework is cited through the three secondary sources above and marked `[unconfirmed]` in file 18.
+
 ## Link-check exceptions, phase 2
 
 | URL | Code | Why it is still in the dossier |
 | --- | --- | --- |
 | https://standards.ieee.org/ieee/1036/3736/ | 403 | IEEE blocks scripted requests. The standard number and title are verifiable through any library catalogue; the claim drawn from it is the existence of protected management frames, which is also documented by the WPA3 specification cited next to it. |
+| https://doi.org/10.1109/mc.2015.104 | NO_CONTENT_RETURNED | The DOI resolver returns nothing to scripted requests. Title, venue, volume and pages (IEEE Computer 48(4):36-44, 2015) are confirmed by the search metadata cited with it, and the same framework is in the Springer book by the same lead author, which was read. |
+| https://doi.org/10.1007/s10776-018-0396-1 | NO_CONTENT_RETURNED | Same resolver behaviour. The article is cited through the authors institution record instead, which was fetched and carries title, authors, journal, volume, issue, pages and the DOI. |
