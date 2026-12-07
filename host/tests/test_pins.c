@@ -1,3 +1,4 @@
+// deps: ../../components/qareen/interfaces/hb_hal_pins.c
 // A pin belongs to the board.
 //
 // Before N1 there was no table: hb_hal_gpio_config() accepted any pin 0..48 and

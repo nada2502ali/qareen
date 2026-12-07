@@ -1,3 +1,4 @@
+// deps: ../../components/qareen/src/core/hb_log.c
 // The log ring's readers take the lock.
 //
 // hb_log_write() holds a mutex while it fills a slot and advances the head; the

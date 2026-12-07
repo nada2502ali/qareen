@@ -1544,3 +1544,28 @@ honest limit: no shipped app holds the radio at launch (app_wifi takes it inside
 its scan worker and releases it there), so the radio assertion is a guard on the
 path, not a demonstration; the arbiter's own acquire/release is covered by
 `test_radio.c`.
+
+## D111 - Two gates that account for themselves, and a tool that turns "sometimes" into "every time"
+
+**The test set.** `make tests` listed six suites by hand, and the directory held
+eight: `test_crypto.c` (needs mbedtls) and `fuzz_rsn.c` (a fuzzer with a runtime
+budget) never ran, and nothing said so. Candidates: (1) add the two missing lines,
+same defect one level up; (2) run every `test_*.c` from a glob and let a suite
+declare what it links in a `// deps:` line at the top of the file; (3) glob plus a
+gate for everything else in the directory. Chosen: 2 and 3 together. The runner and
+the gate share `runlist.py`, so they cannot disagree; `host/tests/excluded.txt`
+records the two exceptions with their reasons; `check_tests.py` fails on any file
+that is neither run nor excluded. Proved red by dropping `helper.c` into the
+directory (`check_tests: these sources neither run ... nor are excluded`) and green
+without it: 7 suites run, 2 excluded with a reason.
+
+**The crash class.** gcc 11.4 has no `-ftrivial-auto-var-init`, which is why the
+GPIO crash could not be reproduced on demand. `pip install ziglang` gives zig 0.17.1
+with clang inside it, and clang has the flag. `make pattern` builds our sources with
+`-ftrivial-auto-var-init=pattern` and runs eleven app scenes plus the lifecycle. The
+unguarded GPIO page died at rc 139 under it every time; the committed page is clean
+on every board. That is the measurement that was missing, and it costs 17 seconds.
+
+flawfinder 2.0.20 is installed and runs, but it is advisory only: 3 hits at level 4
+or above across `src/` and `interfaces/`, all of them `snprintf`-adjacent patterns
+we already handle. It is not a gate.

@@ -21,25 +21,22 @@ obj/%.o: %.c
 
 # Host tests. The gate vectors are pure policy; the token vectors are the format,
 # the window and the "not a blanket yes" rule. Run on every push.
-tests:
-	@mkdir -p /tmp/hb-tests
-	$(CC) -O1 -g -Wall -Wextra -DHB_HOST_BUILD -I../../components/qareen -I../../components/qareen/src/core -o /tmp/hb-tests/t-gate ../tests/test_gate.c
-	@/tmp/hb-tests/t-gate
-	$(CC) -O1 -g -Wall -Wextra -DHB_HOST_BUILD -I../../components/qareen -I../../components/qareen/src/core -o /tmp/hb-tests/t-token ../tests/test_token.c ../../components/qareen/src/core/hb_token.c
-	@/tmp/hb-tests/t-token
-	$(CC) -O1 -g -Wall -Wextra -DHB_HOST_BUILD -I../../components/qareen -I../../components/qareen/src/core -o /tmp/hb-tests/t-detect ../tests/test_detect.c ../../components/qareen/src/core/hb_detect.c ../../components/qareen/src/core/hb_rsn.c
-	@/tmp/hb-tests/t-detect
-	$(CC) -O1 -g -Wall -Wextra -DHB_HOST_BUILD -I../../components/qareen -I../../components/qareen/src/core -o /tmp/hb-tests/t-rsn ../tests/test_rsn.c ../../components/qareen/src/core/hb_rsn.c
-	@/tmp/hb-tests/t-rsn
-	$(CC) -O1 -g -Wall -Wextra -DHB_HOST_BUILD -I../port/include -I../../components/qareen -I../../components/qareen/src/core -o /tmp/hb-tests/t-log ../tests/test_log.c ../../components/qareen/src/core/hb_log.c
-	@/tmp/hb-tests/t-log
-	$(CC) -O1 -g -Wall -Wextra -DHB_HOST_BUILD -I../port/include -I../../components/qareen -I../../components/qareen/src/core -o /tmp/hb-tests/t-lock ../tests/test_lock_backoff.c
-	@/tmp/hb-tests/t-lock
-	$(CC) -O1 -g -Wall -Wextra -DHB_HOST_BUILD -I../port/include -I../../components/qareen -I../../components/qareen/interfaces -I../../components/qareen/boards -I../../components/qareen/src/core -o /tmp/hb-tests/t-pins ../tests/test_pins.c ../../components/qareen/interfaces/hb_hal_pins.c
-	@/tmp/hb-tests/t-pins
+# Every suite in host/tests runs, and each one declares what it links in a
+# `// deps:` line at the top of the file. A hand-written list of suites is the same
+# defect as a hand-written list of sources: it silently stops covering what it was
+# written for. check_tests.py accounts for any file in the directory that is not a
+# suite, so a new test runs by construction.
+TEST_SRC := $(shell python3 ../tests/runlist.py --files)
+TEST_INCS := -I../port/include -I../../components/qareen -I../../components/qareen/src/core -I../../components/qareen/src/net -I../../components/qareen/interfaces -I../../components/qareen/boards
 
-claims: render
-	./render claims
+tests:
+	@python3 ../tests/check_tests.py
+	@mkdir -p /tmp/hb-tests
+	@set -e; for t in $(TEST_SRC); do \
+	  deps=$$(sed -n 's#^// deps: ##p' $$t); \
+	  case "$$deps" in "(none"*) deps="";; esac; \
+	  $(CC) -O1 -g -Wall -Wextra -DHB_HOST_BUILD $(TEST_INCS) -o /tmp/hb-tests/$$(basename $$t .c) $$t $$deps || { echo "tests: $$t does not build"; exit 1; }; \
+	  echo "== $$(basename $$t .c)"; /tmp/hb-tests/$$(basename $$t .c); done
 
 # The register page is generated, so a hand edit to it is a defect and the check
 # is mechanical: regenerate into a scratch file and refuse to pass if the
@@ -81,6 +78,26 @@ print-src:
 # Fails when a device source is neither compiled here nor excluded with a reason.
 srclist:
 	@python3 check_srcset.py
+
+# An uninitialised stack read is invisible until the stack happens to hold a bad
+# value, which is why the GPIO page crashed on one build and rendered on the next.
+# zig ships clang, whose -ftrivial-auto-var-init=pattern fills every automatic
+# variable with a pattern, so "sometimes" becomes "every time": the unguarded GPIO
+# page died at rc 139 under this build and the fixed one is clean on every board.
+# gcc 11 has no such flag, so this target needs zig (pip install ziglang) and says
+# so instead of passing silently.
+ZIG ?= $(shell python3 -c "import ziglang,os;print(os.path.join(os.path.dirname(ziglang.__file__),'zig'))" 2>/dev/null)
+
+pattern:
+	@test -n "$(ZIG)" || { echo "pattern: no zig installed, skipped (pip install ziglang)"; exit 0; }
+	@mkdir -p obj-pattern
+	@set -e; for f in $(SRC_HB); do \
+	  $(ZIG) cc -O1 -g -ftrivial-auto-var-init=pattern -DHB_HOST_BUILD -DLV_CONF_INCLUDE_SIMPLE $(HOST_INCS) -c $$f -o obj-pattern/$$(basename $$f .c).o; done
+	@$(ZIG) cc -o render-pattern $(filter-out $(patsubst %.c,obj/%.o,$(notdir $(SRC_HB))),$(OBJ)) obj-pattern/*.o -lm
+	@set -e; for a in gpio sensors logs files settings wifi ble csi ir nfc subghz; do \
+	  ./render-pattern app $$a >/dev/null || { echo "pattern: app $$a died under -ftrivial-auto-var-init=pattern"; exit 1; }; done
+	@./render-pattern lifecycle wifi | tail -1
+	@echo "pattern: every automatic variable filled, 11 apps and the lifecycle are clean"
 
 # The launch path itself: launch, relaunch while running, Home, launch again.
 # A second timer or a radio Home did not give back fails here.

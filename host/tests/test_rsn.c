@@ -1,3 +1,4 @@
+// deps: ../../components/qareen/src/core/hb_rsn.c
 #include <stdio.h>
 #include <string.h>
 #include "hb_rsn.h"

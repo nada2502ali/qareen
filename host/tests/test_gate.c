@@ -1,3 +1,4 @@
+// deps: (none: the test carries its own vectors)
 // Host tests for the one gate. Every refusal path gets a vector, and the
 // ordering test is the important one: a class the register refuses stays refused
 // on a device with a confirmed scope, a granted capability and a verified image.

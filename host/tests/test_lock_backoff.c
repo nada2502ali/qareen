@@ -1,3 +1,4 @@
+// deps: (none: the test carries its own vectors)
 // The lockout schedule.
 //
 // Q18: the wait was computed from s_tries and s_tries was cleared on the next

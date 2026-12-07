@@ -1,3 +1,4 @@
+// deps: ../../components/qareen/src/core/hb_token.c
 // Host tests for the signed scope token: the format, the window, the scope, and
 // the rule that a valid token is not a blanket yes.
 //
