@@ -21,7 +21,21 @@ Two things this extraction already shows:
   240x240 panel and a battery, and the render harness draws frames at that size,
   but there is no pin map for it anywhere in the tree. The T-Watch S3 frames are
   layout evidence for a 240x240 panel; they are not evidence that a T-Watch S3
-  profile exists.
+  profile exists. Decision D97: it is off the supported set, and it stays in the
+  harness as a size. The supported set is the boards that have a manifest and an
+  input the firmware drives: t-deck, cardputer, t-embed, t-embed-cc1101.
+  `t-display-s3` and `safe-s3` have manifests but declare `HB_INPUT_NONE`, so they
+  are fallback profiles for a panel and a serial log, not user-facing targets.
+
+## The keyboard pin maps are missing
+
+`cardputer` and `t-deck` both declare `HB_DEV_KEYBOARD`, and neither manifest has a
+single pin for it: no rows, no columns, no interrupt line, no controller address.
+That is why `hb_hal_input.c` drives an encoder or a trackball and says a keyboard
+needs its own driver. Writing that driver without the pins would be inventing them,
+which is what D97 refuses for t-watch-s3. The pins have to come from the same
+documents the rest of each manifest cites (M5Stack's Cardputer pin map, LilyGo's
+T-Deck pin table), read and recorded here before the driver exists.
 
 The five capability families (CC1101 sub-GHz, NRF24, NFC, IR, GPS) get declared
 here as a bus plus a device, per docs/BOARD-PROFILES.md. CC1101, PN532 and IR are

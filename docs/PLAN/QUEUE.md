@@ -44,13 +44,21 @@ existing with tree state, a file inventory with a one-line purpose each, the sen
 and peripheral list read from the code, the board list with screen and input
 differences, and the fragile places named.
 
-**Open inside this phase right now.** One residual: the infrared view on
-t-watch-s3 cuts its first row. Measured: that page's content region is 57 px, the
-panel spends 30 px on its padding and title, and one row is 24 px, which leaves 3 px
-of slack, so rounding the body up to a whole line takes the row away. The other nine
-views are clean on all four boards. The fix is either a shorter panel chrome on a
-240x240 board or a body that is allowed to be one row and not a whole line; it is
-the first item of phase 1, not a note to live with.
+**Closed inside this phase already.** The infrared page on t-watch-s3, which cut its
+first row: 57 px of content, 30 px of chrome, a 24 px row and 3 px of slack. Fixed by
+one rule in `hb_app_body_for()` (a body takes one row when a whole line does not fit)
+rather than by shaving the panel's padding, with the four candidate shapes compared
+in D96.
+
+**Added to this phase on the owner's instruction at 19:51: the input drivers and the
+button map.** Of the four frame boards only t-deck (trackball) and t-embed (encoder)
+respond at all today, and the UI reads no keyboard on either board that has one, so
+the 135 px frames are a display check and not evidence of a usable screen. A board a
+person cannot operate is a broken board, which is a defect fix under this phase's
+"adds nothing" promise. D98 is the map: rotate/press/long-press on the encoder
+boards, trackball plus arrows/Enter/Esc on t-deck, arrows/Enter/Esc on cardputer. The
+check is a per-board input test in the harness plus a keymap table the firmware reads
+instead of a switch scattered across screens.
 
 **Implementation ideas for phase 2.** The auditor starts from the handover, so the
 handover names the fragile places with file and line, and says which check would
@@ -168,6 +176,28 @@ anyone holding the device who can read its flash can reach the key.
 | 2 | the trust in what exists | nothing | yes: it is review, not product |
 | 3 | the boot screen, the claims register | the provisioning state | yes: one thing, and it protects what exists |
 | 4 | the Terminal, the library surface | the card | yes: one feature, and it serves the Terminal |
+
+## How a fix is chosen
+
+Standing rule from the owner, 19:52, and it applies to every defect from here.
+
+Before a defect is fixed, write the candidates: two at minimum, three when the
+defect touches more than one screen or more than one board. Compare them on the
+same criteria every time, so the comparison is reviewable rather than a paragraph of
+taste:
+
+1. correct on all four boards;
+2. maintenance cost;
+3. whether it makes the next defect easier or harder;
+4. whether it can be undone.
+
+Then record the choice in `docs/DECISIONS.md` with the alternatives and the reason
+each lost. The losing options stay in the record even when they lost badly: "we
+tried that and here is the number" is what stopped three reverts in one night. A
+defect with one obvious correct fix gets one line saying so and moves; this is not a
+licence to write an essay about a typo.
+
+D96, D97 and D98 are the first three entries written under the rule.
 
 ## What a phase report says
 

@@ -31,6 +31,10 @@ static const struct { const char *id; uint32_t needs; } s_needs[] = {
 static const hb_caps_t s_host[] = {
     { "t-deck",         HB_DEV_SX1262 | HB_DEV_SD | HB_DEV_BATTERY | HB_DEV_KEYBOARD | HB_DEV_TRACKBALL, 320, 240 },
     { "t-display-s3",   HB_DEV_SD, 170, 320 },
+    // Not a supported target (D97): there is no pin map for this board anywhere in
+    // the tree, so it has no manifest and no input. The row stays because the render
+    // harness draws 240x240 frames and that is the only layout evidence we have for
+    // a panel that size. A person cannot operate a t-watch-s3 with this firmware.
     { "t-watch-s3",     HB_DEV_BATTERY, 240, 240 },
     { "cardputer",      HB_DEV_KEYBOARD | HB_DEV_IR | HB_DEV_SD | HB_DEV_BATTERY, 240, 135 },
     { "t-embed",        HB_DEV_ENCODER | HB_DEV_SD | HB_DEV_BATTERY, 170, 320 },

@@ -994,3 +994,76 @@ Two facts from the same study that constrain the design and are easy to get wron
 - GCM is available (`CONFIG_MBEDTLS_GCM_C` is default y and `sdkconfig.defaults`
   sets no mbedTLS options). XChaCha does not exist in this IDF fork.
 
+## D96 - The infrared page on t-watch-s3: three shapes compared, one chosen, two kept with their numbers
+
+The defect: on a 240x240 board the infrared page cut its first row. Measured, from
+the frame's layout dump: content region 57 px, panel chrome 30 px (6 px padding top
+and bottom plus a 16 px title line and 2 px), one row 24 px. Chrome and a row are
+54, which leaves 3 px of slack, and the body was rounded up to a whole line (32),
+so the panel asked for 62 px in a 57 px region and the cap on the panel cut the row.
+
+The candidates, against the same four criteria.
+
+| Shape | Correct on all four boards | Maintenance | Next defect | Undoable |
+| --- | --- | --- | --- | --- |
+| A. Shave the panel chrome on short boards (padding 6 to 2, title smaller) | yes, and it would change every page on that board to fit one | low today, high later: one more number per board to keep in step | makes the next defect harder, because it teaches pages to shrink their frame instead of their content | yes, but it edits every page |
+| B. The body takes one row when a whole line does not fit | yes: the rule lives in one function, and a body is never taller than the region it computed from | low: no per-board numbers | makes the next defect easier: every page inherits a body that cannot overflow its region | yes, one function |
+| C. The page gets a different shape on that board (title dropped, state moved to the header, or the page refused) | yes | medium: a second layout to design, draw and check per page | makes the next defect easier only for that page | yes, but it is a redesign |
+| D. Let the panel exceed the workspace and scroll the page | no: the panel cap is what stops a button bar being pushed off the screen, and removing it moves the cut to the bar | high | makes the next defect worse, since every page then needs its own overflow check | no, it changes the page model |
+
+Chosen: B. It is the only candidate that is correct on all four boards with no
+per-board number, it leaves the page's cap doing its job, and it is one function to
+undo. C stays open as the page-shape question, not as a fix for this row: if a page
+ever cannot show its own title and one row, the answer is that the page has a
+different shape there, and that is a design decision with its own comparison.
+
+Recorded after the commit that carries it (a2b9f0d), not before, and said so here
+rather than pretending the order was right.
+
+## D97 - t-watch-s3 comes off the supported set, and the register says so
+
+The board has no manifest. It exists as one capability row in `hb_caps.c` (240x240,
+battery) and `manifests/README.md` already says there is no pin map for it anywhere
+in the tree. The harness renders it, so its frames are layout evidence for a 240x240
+panel, not evidence that the board works.
+
+| Candidate | Correct | Maintenance | Next defect | Undoable |
+| --- | --- | --- | --- | --- |
+| A. Write a manifest with its real pins and input | no: no pin map exists in the tree or in any source we have read. A guessed pin map is a fabricated profile that would drive pins that may be wrong | high | makes every later defect worse, because the profile would be believed | no: once flashed it is a wrong board |
+| B. Off the supported set; keep it as a render size; the register says it is not a supported target | yes: it states exactly what is known | low | makes the next defect easier, because "supported" now means something a check can test | yes |
+| C. Delete the capability row and the harness board | yes, but it throws away the only 240x240 layout evidence we have | low | neutral | no |
+
+Chosen: B. The supported set becomes the boards that have a manifest and an input
+the firmware actually drives: t-deck, cardputer, t-embed, t-embed-cc1101. t-display-s3
+and safe-s3 have manifests but declare `HB_INPUT_NONE`, so they are fallback profiles
+for a panel and a serial log, not user-facing targets, and the register says that too.
+t-watch-s3 keeps its frames and gains a state that says it is a size, not a product.
+
+## D98 - The input map: which control is Back, which is Select
+
+The firmware reads no keyboard today (`docs/PHASES.md` lists all four input drivers
+as unwritten, and the UI's only input kinds are ENCODER and TRACKBALL in
+`screen_home.c`), so every board with a keyboard is a screen nobody can drive. The
+map below is the decision the driver is written against.
+
+| Board | Move | Select | Back |
+| --- | --- | --- | --- |
+| t-embed, t-embed-cc1101 (encoder) | rotate | press | long press (600 ms) |
+| t-deck (trackball + keyboard) | trackball, or the arrow keys | trackball click, or Enter | Esc, or Backspace |
+| cardputer (keyboard matrix) | arrow keys | Enter | Esc, or Backspace |
+| t-display-s3, safe-s3 | none declared | none | none: not user-facing targets (D97) |
+
+Why this shape, against the same criteria: one control per action means a person
+never has to learn two; long press for Back is the convention on single-knob devices
+and it cannot be triggered by a rotation; Enter as a second Select on the keyboard
+boards costs nothing because the key is already there. Back is never destructive:
+it leaves a screen, it never confirms a format, a flash or a scope, and those keep
+their own confirmation step. Select never spends money or starts a radio without the
+screen's own gate.
+
+Alternatives considered and kept: a two-button map (press for Select, double-press
+for Back) was rejected because a double press is also how a person retries a press
+that did not register, so the same gesture would both retry and leave the screen.
+A dedicated Back button was rejected because the encoder boards have one control and
+the keyboard boards have no spare key that a person would look for.
+
