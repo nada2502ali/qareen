@@ -5,11 +5,13 @@
 #include "hb_log.h"
 #include "hb_sys.h"
 #include "hb_screens.h"
+#include "hb_display.h"
 #include "hb_config.h"
 #include <string.h>
 #include <stdio.h>
 
 static lv_obj_t *s_root, *s_bar, *s_content, *s_home, *s_app, *s_settings, *s_dock;
+static lv_group_t *s_group;
 static lv_obj_t *s_app_title, *s_app_chip, *s_app_workspace, *s_app_actions, *s_app_activity;
 static char s_cur_app[HB_ID_LEN];
 static lv_timer_t *s_tick;
@@ -211,6 +213,11 @@ void hb_ui_init(void)
     // The launcher owns the whole panel: it is a child of the screen, not of the
     // content container, because its header and footer are the bands the other
     // pages get from the shared chrome.
+    // One focus group for the whole UI. Created before the launcher so its tiles
+    // can join as they are built; the input device is attached at the end.
+    s_group = lv_group_create();
+    lv_group_set_wrap(s_group, true);
+
     s_home = lv_obj_create(s_root);
     lv_obj_remove_style_all(s_home);
     lv_obj_set_size(s_home, lv_pct(100), lv_pct(100));
@@ -242,6 +249,11 @@ void hb_ui_init(void)
     lv_obj_align(s_dock, LV_ALIGN_BOTTOM_MID, 0, 0);
 
     page_show(s_home);
+    hb_display_attach_group(s_group);
+    // Start the cursor on the first tile that can open, so a board with an
+    // encoder has something focused the moment the launcher appears.
+    lv_obj_t *first = hb_screen_home_first();
+    if (first) lv_group_focus_obj(first);
     s_tick = lv_timer_create(tick_cb, 500, NULL);
     (void)s_tick;
     hb_status_bar_refresh(s_bar);
@@ -259,6 +271,7 @@ void hb_ui_boot(void)
 void hb_ui_tick(void) { tick_cb(NULL); }
 
 lv_obj_t *hb_ui_content(void) { return s_content; }
+lv_group_t *hb_ui_group(void) { return s_group; }
 const char *hb_ui_current_app(void) { return s_cur_app; }
 
 // ------------------------------------------------------- shared app chrome

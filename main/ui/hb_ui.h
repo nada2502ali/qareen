@@ -18,3 +18,6 @@ lv_obj_t *hb_ui_header(lv_obj_t *parent, const char *title, const char *chip, ui
 lv_obj_t *hb_ui_workspace(lv_obj_t *parent);
 lv_obj_t *hb_ui_action_bar(lv_obj_t *parent);
 lv_obj_t *hb_ui_activity(lv_obj_t *parent);
+
+/* The focus group every focusable screen object joins. */
+lv_group_t *hb_ui_group(void);

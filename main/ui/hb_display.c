@@ -4,7 +4,10 @@
 #include "esp_heap_caps.h"
 #include "hb_log.h"
 #include "hb_panel.h"
+#include "hb_hal.h"
 #include "hb_board_profile.h"
+
+static void hb_display_input_init(void);
 
 // LVGL port. The resolution and the panel come from the active board profile;
 // a board with no panel driver still runs, headless, and says so.
@@ -56,6 +59,41 @@ void hb_display_init(void)
     if (esp_timer_create(&ta, &th) == ESP_OK) esp_timer_start_periodic(th, 2000);
     HB_LOGI("disp", "%dx%d, %u KB per draw buffer, panel=%d", s_w, s_h,
             (unsigned)(px * 2 / 1024), (int)hb_panel_ready());
+    hb_display_input_init();
 }
 
 void hb_display_tick(void) { lv_timer_handler(); }
+
+// --- input ------------------------------------------------------------------
+// An encoder with a push switch: turn moves focus, press activates it. LVGL's
+// encoder indev does the focus arithmetic; the HAL only reports what the person
+// did. A board with no control surface creates no device, and the UI keeps
+// working with whatever is on screen.
+
+static lv_indev_t *s_indev;
+
+static void indev_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
+{
+    (void)indev;
+    hb_input_state_t st;
+    hb_hal_input_poll(&st);
+    data->enc_diff = st.ticks;
+    data->state = st.pressed ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+    if (st.pressed_edge) data->continue_reading = false;
+}
+
+static void hb_display_input_init(void)
+{
+    hb_hal_input_init();
+    if (!hb_hal_input_present()) return;
+    s_indev = lv_indev_create();
+    lv_indev_set_type(s_indev, LV_INDEV_TYPE_ENCODER);
+    lv_indev_set_read_cb(s_indev, indev_read_cb);
+    lv_indev_set_long_press_time(s_indev, 600);
+    HB_LOGI("disp", "encoder indev ready");
+}
+
+void hb_display_attach_group(lv_group_t *g)
+{
+    if (s_indev && g) lv_indev_set_group(s_indev, g);
+}

@@ -5,7 +5,7 @@ idf_component_register(
     "core/hb_perm.c" "core/hb_scope.c" "core/hb_manifest.c" "core/hb_crypto.c" "core/hb_chain.c" "core/hb_claim.c" "core/hb_task.c" "core/hb_sys.c" "core/hb_evidence.c"
     "hal/hb_board_profile.c" "hal/hb_panel.c"
     "hal/hb_hal_board.c" "hal/hb_hal_wifi.c" "hal/hb_hal_ble.c" "hal/hb_hal_gpio.c"
-    "hal/hb_hal_ir.c" "hal/hb_hal_nfc.c" "hal/hb_hal_subghz.c" "hal/hb_hal_sensor.c"
+    "hal/hb_hal_ir.c" "hal/hb_hal_nfc.c" "hal/hb_hal_subghz.c" "hal/hb_hal_sensor.c" "hal/hb_hal_input.c"
     "hal/hb_hal_storage.c" "hal/hb_hal_power.c" "hal/hb_hal_host.c"
     "ui/hb_display.c" "ui/hb_theme.c" "ui/hb_ui.c" "ui/hb_widgets.c" "ui/screen_home.c"
     "ui/screen_settings.c" "ui/screen_boot.c"

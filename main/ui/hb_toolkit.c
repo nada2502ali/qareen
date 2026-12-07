@@ -402,7 +402,10 @@ static void tile_draw_cb(lv_event_t *e)
     lv_draw_rect(layer, &d, &right);
     lv_area_t bottom = { box.x1, box.y2, box.x2, box.y2 };
     lv_draw_rect(layer, &d, &bottom);
-    if (c->selected) {
+    // Focus comes from LVGL's group machinery, so the tile draws the state
+    // rather than tracking its own cursor. A refused tile is never in the group.
+    bool focused = c->selected || lv_obj_has_state(obj, LV_STATE_FOCUSED);
+    if (focused) {
         d.bg_color = lv_color_hex(HB_C_CYAN);
         lv_area_t edge = { box.x1, box.y1, (lv_coord_t)(box.x1 + 1), box.y2 };
         lv_draw_rect(layer, &d, &edge);
@@ -425,7 +428,7 @@ static void tile_draw_cb(lv_event_t *e)
     if (c->label[0]) {
         ld.text = c->label;
         ld.font = c->lf;
-        ld.color = lv_color_hex(c->locked ? HB_C_DISABLED : HB_C_TXT);
+        ld.color = lv_color_hex(c->locked ? HB_C_DISABLED : (focused ? HB_C_CYAN : HB_C_TXT));
         lv_area_t a = { (lv_coord_t)(box.x1 + c->pad), (lv_coord_t)ty,
                         (lv_coord_t)(box.x2 - c->pad), (lv_coord_t)(ty + c->label_h) };
         lv_draw_label(layer, &ld, &a);
@@ -494,9 +497,20 @@ lv_obj_t *hb_tile(lv_obj_t *parent, const hb_geo_out_t *g, const hb_tile_cfg_t *
     c->pad = g->pad;
     c->gap = g->gap;
     c->icon_px = g->icon_px;
+    // The context is reachable two ways on purpose: the draw callback gets it as
+    // event data, and hb_tile_opens() asks the object itself. Without this the
+    // launcher could draw every tile and open none of them.
+    lv_obj_set_user_data(o, c);
     lv_obj_add_event_cb(o, tile_draw_cb, LV_EVENT_DRAW_MAIN, c);
     lv_obj_add_event_cb(o, hb_ctx_free_cb, LV_EVENT_DELETE, c);
     return o;
+}
+
+const char *hb_tile_label(lv_obj_t *tile)
+{
+    if (!tile) return "";
+    tile_ctx_t *c = (tile_ctx_t *)lv_obj_get_user_data(tile);
+    return c ? c->label : "";
 }
 
 bool hb_tile_opens(lv_obj_t *tile)

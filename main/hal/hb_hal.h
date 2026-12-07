@@ -59,6 +59,26 @@ hb_result_t hb_hal_gpio_config(int pin, bool output);
 hb_result_t hb_hal_gpio_write(int pin, int level);
 hb_result_t hb_hal_gpio_read(int pin, int *level);
 
+// --- input -------------------------------------------------------------------
+// One control surface per board: an encoder with a push switch, a trackball, a
+// keyboard, or nothing at all. The UI consumes events, never GPIO numbers, so a
+// board that has no input says so instead of pretending a key was pressed.
+typedef enum {
+    HB_KEY_NONE = 0, HB_KEY_PREV, HB_KEY_NEXT, HB_KEY_PRESS, HB_KEY_BACK,
+} hb_key_t;
+
+typedef struct {
+    int8_t ticks;        /* detents since the last poll, negative = backwards */
+    bool pressed;        /* the switch is down now */
+    bool pressed_edge;   /* it went down since the last poll */
+    bool released_edge;  /* it came up since the last poll */
+    hb_key_t key;        /* a discrete key, on boards that have keys */
+} hb_input_state_t;
+
+bool hb_hal_input_present(void);
+void hb_hal_input_init(void);
+void hb_hal_input_poll(hb_input_state_t *out);
+
 // --- ir ----------------------------------------------------------------------
 bool hb_hal_ir_present(void);
 hb_result_t hb_hal_ir_send_nec(uint16_t addr, uint8_t cmd);

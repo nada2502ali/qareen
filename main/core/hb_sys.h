@@ -19,6 +19,9 @@ typedef struct {
     /* Where each figure came from. The UI draws these, so a value the HAL could
      * not read shows as -- instead of as a default that looks measured. */
     hb_stat_src_t battery_src, temp_src, ram_src, storage_src;
+    /* hb_input_kind_t as a plain byte: the UI needs the control surface to word
+     * its own hints, and this header should not pull the board model in. */
+    uint8_t input_kind;
 } hb_sys_state_t;
 
 void hb_sys_init(void);

@@ -61,6 +61,7 @@ typedef struct {
 
 lv_obj_t *hb_tile(lv_obj_t *parent, const hb_geo_out_t *g, const hb_tile_cfg_t *cfg);
 bool hb_tile_opens(lv_obj_t *tile);
+const char *hb_tile_label(lv_obj_t *tile);
 /* Measured height of one tile: the class cell height, or taller when the icon
  * for this key is a 24 grid and the class asks for 16. The grid pitch comes
  * from this, so tiles cannot overlap the row below. */

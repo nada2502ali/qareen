@@ -203,6 +203,36 @@ int main(int argc, char **argv)
     hb_ui_init();
     settle(200);
 
+    // "focus N": drive the launcher the way an encoder does - LVGL's own key
+    // path, the same one the indev calls - so the frames prove that a person can
+    // move the cursor and open an app, not merely that a tile was drawn.
+    if (argc > 1 && !strcmp(argv[1], "focus")) {
+        int n = argc > 2 ? atoi(argv[2]) : 0;
+        lv_group_t *g = hb_ui_group();
+        printf("group objects: %u\n", (unsigned)lv_group_get_obj_count(g));
+        // A detent is what lv_indev does with LV_KEY_NEXT: move the group's focus.
+        for (int i = 0; i < n; i++) lv_group_focus_next(g);
+        settle(200);
+        lv_obj_t *f = lv_group_get_focused(g);
+        lv_area_t a = { 0 };
+        if (f) lv_obj_get_coords(f, &a);
+        printf("focused after %d turns: '%s' at %d,%d..%d,%d\n", n, hb_tile_label(f),
+               (int)a.x1, (int)a.y1, (int)a.x2, (int)a.y2);
+        char name[64];
+        snprintf(name, sizeof name, "focus-%d", n);
+        dump(name);
+        if (argc > 3 && !strcmp(argv[3], "open")) {
+            // What the encoder indev sends on release. LVGL owns the key-to-click
+            // mapping; this proves the launcher acts on it.
+            lv_obj_send_event(f, LV_EVENT_CLICKED, NULL);
+            settle(700);
+            printf("page after ENTER: %s\n", hb_ui_current_app());
+            snprintf(name, sizeof name, "focus-%d-open", n);
+            dump(name);
+        }
+        return 0;
+    }
+
     // Each scene runs in its own process so a crash in one screen still leaves
     // the others rendered.
     for (size_t i = 0; i < sizeof(SCENES) / sizeof(SCENES[0]); i++) {

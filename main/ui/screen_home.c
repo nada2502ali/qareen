@@ -6,6 +6,8 @@
 #include "hb_widgets.h"
 #include "hb_scope.h"
 #include "hb_claims.h"
+#include "hb_ui.h"
+#include "hb_board_profile.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -22,6 +24,8 @@ static const char *PILLAR_ICONS[] = { "terminal", "wifi", "files", "mission", "s
 // Only refused claims that name a radio act get a tile. C21 (timestamp anchor)
 // is an evidence claim and C25 (message spam) has no radio at all; both belong
 // on their own screens, not in the app grid.
+static lv_obj_t *s_first_tile;
+
 static const char *REFUSED_TILES[] = { "C17", "C18", "C19", "C22", "C23", "C24" };
 #define REFUSED_TILE_COUNT (sizeof(REFUSED_TILES) / sizeof(REFUSED_TILES[0]))
 
@@ -114,6 +118,13 @@ void hb_screen_home_build(lv_obj_t *parent)
         if (!t) continue;
         lv_obj_set_pos(t, (lv_coord_t)(g.x0 + col * g.cell_w), (lv_coord_t)(g.top + row * pitch));
         lv_obj_add_event_cb(t, tile_clicked, LV_EVENT_CLICKED, (void *)a->id);
+        // Only tiles that can open take focus: a refused act is skipped by the
+        // encoder rather than offered and then declined.
+        lv_group_t *grp = hb_ui_group();
+        if (grp && hb_tile_opens(t)) {
+            lv_group_add_obj(grp, t);
+            if (!s_first_tile) s_first_tile = t;
+        }
         if (++col >= g.cols) { col = 0; row++; }
     }
     for (size_t i = 0; i < REFUSED_TILE_COUNT && col + row * g.cols < shown; i++) {
@@ -162,13 +173,28 @@ void hb_screen_home_build(lv_obj_t *parent)
         lv_obj_set_style_pad_top(leg, 6, 0);
     }
 
-    // --- footer hints
-    static const char *keys[3] = { "A", "B", "X" };
+    // --- footer hints, worded for the control surface this board reports
+    static const char *enc_keys[3] = { "TURN", "PRESS", "HOLD" };
+    static const char *btn_keys[3] = { "A", "B", "X" };
     char more[16];
+    const char *keys[3];
     const char *acts[3] = { "OPEN", "BACK", "SCOPE" };
+    if (st->input_kind == HB_INPUT_ENCODER || st->input_kind == HB_INPUT_TRACKBALL) {
+        for (int i = 0; i < 3; i++) keys[i] = enc_keys[i];
+        acts[0] = "MOVE";
+        acts[1] = "OPEN";
+        acts[2] = "SCOPE";
+    } else {
+        for (int i = 0; i < 3; i++) keys[i] = btn_keys[i];
+    }
     if (shown < total) {
         snprintf(more, sizeof more, "%u MORE", (unsigned)(total - shown));
         acts[2] = more;
     }
     hb_footer(parent, &g, keys, acts, 3);
+}
+
+lv_obj_t *hb_screen_home_first(void)
+{
+    return s_first_tile;
 }

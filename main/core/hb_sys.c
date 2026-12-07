@@ -6,6 +6,7 @@
 #include "esp_system.h"
 #include "esp_heap_caps.h"
 #include "hb_hal.h"
+#include "hb_board_profile.h"
 #include "hb_log.h"
 
 static hb_sys_state_t s_st;
@@ -19,6 +20,8 @@ void hb_sys_init(void)
     snprintf(s_st.profile, sizeof(s_st.profile), "%s", b->profile);
     snprintf(s_st.device_id, sizeof(s_st.device_id), "%s", b->device_id);
     s_st.host_build = hb_hal_is_host();
+    const hb_board_profile_t *prof = hb_profile_active();
+    s_st.input_kind = prof ? (uint8_t)prof->input : (uint8_t)HB_INPUT_NONE;
     s_st.battery_pct = 100;
     /* Nothing has been read yet: every figure starts with no source, so the
      * first frame shows -- rather than a default dressed as a measurement. */

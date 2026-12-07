@@ -15,6 +15,7 @@
 #include "hb_hal.h"
 #include "hb_evidence.h"
 #include "hb_task.h"
+#include "hb_display.h"
 
 static hb_sys_state_t s_st;
 static int s_cfg_motion = 1;
@@ -42,6 +43,9 @@ const hb_sys_state_t *hb_sys_state(void)
     s_st.bt_up = true;
     s_st.sd_ok = false;   // the harness mounts nothing, so the header shows no storage tag
     s_st.uptime_s = 4210;
+    // The harness has no control surface; the encoder value only picks which
+    // hint set the footer draws, and a device reports its own.
+    s_st.input_kind = 1;   /* HB_INPUT_ENCODER */
     return &s_st;
 }
 const char *hb_sys_time_str(void) { return "14:07"; }
@@ -129,3 +133,6 @@ hb_result_t hb_task_start(hb_task_t *t, const char *n, void (*fn)(void *), void 
 void hb_task_cancel(hb_task_t *t) { (void)t; }
 bool hb_task_should_stop(hb_task_t *t) { (void)t; return true; }
 void hb_task_finish(hb_task_t *t) { (void)t; }
+
+// ---- display (the harness owns its own display; the UI still calls this) -----
+void hb_display_attach_group(lv_group_t *g) { (void)g; }
