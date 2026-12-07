@@ -706,7 +706,7 @@ static void set_axes_line(const hb_claim_t *cl)
         snprintf(s_axes_fold_buf, sizeof s_axes_fold_buf, "NO CLAIM");
     } else if (cl->test_id && cl->hardware) {
         snprintf(s_axes_full_buf, sizeof s_axes_full_buf,
-                 "EVIDENCE %s (%s)  CONFIRM %s  %s",
+                 "CLAIM EVIDENCE %s (%s)  CONFIRM %s  %s",
                  hb_evidence_name(cl->evidence), cl->test_id,
                  hb_confirm_name(cl->confirm), hb_decision_name(cl->decision));
         snprintf(s_axes_fold_buf, sizeof s_axes_fold_buf,
@@ -715,7 +715,7 @@ static void set_axes_line(const hb_claim_t *cl)
                  hb_confirm_name(cl->confirm), hb_decision_name(cl->decision));
     } else {
         snprintf(s_axes_full_buf, sizeof s_axes_full_buf,
-                 "EVIDENCE %s  CONFIRM %s  %s",
+                 "CLAIM EVIDENCE %s  CONFIRM %s  %s",
                  hb_evidence_name(cl->evidence), hb_confirm_name(cl->confirm),
                  hb_decision_name(cl->decision));
         snprintf(s_axes_fold_buf, sizeof s_axes_fold_buf, "EV %s CF %s %s",
