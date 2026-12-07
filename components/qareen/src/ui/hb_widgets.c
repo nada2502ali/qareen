@@ -468,7 +468,7 @@ lv_obj_t *hb_button_sm(lv_obj_t *parent, const char *text, uint32_t color,
 {
     /* Same shape as hb_button, one row tall and in the micro face: four of these fit 170 px on one line
      * ("NEW TOK END NOTE"), where four f_sm buttons needed 250 px and the bar wrapped to 173 px. */
-    const lv_font_t *f = hb_font_for_cell(12);
+    const lv_font_t *f = hb_font_for_cell(10);
     lv_obj_t *b = lv_obj_create(parent);
     lv_obj_set_size(b, LV_SIZE_CONTENT, (lv_coord_t)(f->line_height + 6));
     lv_obj_set_style_bg_color(b, hb_hex(color), 0);

@@ -37,7 +37,7 @@ APPS=$(./render apps | tr '\n' ' ')
 [ -n "$APPS" ] || { echo "sweep: the app registry is empty"; exit 1; }
 EXTRA="recovery lock"
 
-fail=0; n=0; expected=0
+fail=0; n=0
 mkdir -p /tmp/hb-render
 
 check() { # check <label> <layout> <ppm>
