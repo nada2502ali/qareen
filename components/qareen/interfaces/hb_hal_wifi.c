@@ -77,7 +77,15 @@ hb_result_t hb_hal_wifi_scan(uint32_t timeout_ms, size_t *count)
         handler_added = true;
     }
     s_scan_done = false;
-    wifi_scan_config_t sc = { .show_hidden = false, .scan_type = WIFI_SCAN_TYPE_ACTIVE };
+    /* Passive, and this is a product claim rather than a preference. D54 records
+     * that the Wi-Fi HAL is receive-only and the README says the same, and an
+     * active scan sends probe requests on every channel: a transmission the tree
+     * says it does not make. The scan is slower and a hidden network appears with
+     * an empty SSID instead of its name, which is the honest cost of the claim.
+     * An active scan is a radio transmission and belongs behind a token as
+     * HB_EFFECT_RADIO_TX if it is ever wanted; it is not a default. */
+    wifi_scan_config_t sc = { .show_hidden = false, .scan_type = WIFI_SCAN_TYPE_PASSIVE };
+    sc.scan_time.passive = 120;   // ms per channel: long enough to hear a beacon
     esp_err_t e = esp_wifi_scan_start(&sc, false);   // non-blocking: the watchdog stays fed
     if (e != ESP_OK) { HB_LOGE("wifi", "scan start failed: %s", esp_err_to_name(e)); return HB_ERR; }
 

@@ -78,8 +78,12 @@ hb_result_t hb_hal_ble_scan(uint32_t ms, size_t *count)
         for (int i = 0; i < 300 && !s_synced; i++) vTaskDelay(pdMS_TO_TICKS(10));
         if (!s_synced) { HB_LOGE("ble", "host did not sync"); return HB_ERR; }
     }
+    /* Passive for the same reason as the Wi-Fi scan: an active BLE scan sends
+     * SCAN_REQ, which is a transmission on a radio. The cost is that a device
+     * which only ever answers a scan request is not discovered, and that cost is
+     * written down rather than paid quietly. */
     struct ble_gap_disc_params p = {
-        .passive = 0, .filter_duplicates = 1, .itvl = 0x10, .window = 0x10,
+        .passive = 1, .filter_duplicates = 1, .itvl = 0x10, .window = 0x10,
     };
     s_duration_ms = ms;
     int rc = ble_gap_disc(s_addr_type, (int16_t)(ms / 10), &p, disc_cb, NULL);

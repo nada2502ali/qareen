@@ -750,3 +750,21 @@ Amended the same day, after the first version was measured rather than trusted:
   broken character rather than as a boundary in the text. Where the face has the
   ellipsis it is used; where it does not, three periods are, and no label may draw a
   codepoint its face has no glyph for at all.
+
+## D88. No scan transmits: the two scans that did are passive now
+
+D54 records that the Wi-Fi HAL is receive-only, and the README and the feature
+matrix say the same in the operator's words. It was not true as built: the Wi-Fi
+scan asked for `WIFI_SCAN_TYPE_ACTIVE`, and the BLE scan asked for `passive = 0`.
+Both send frames - a probe request on every channel, a SCAN_REQ to every advertiser
+that allows one - so the device was transmitting on two radios while the document
+that lists what it will not do said it does not.
+
+Both scans are passive now. The cost is stated rather than hidden: a passive Wi-Fi
+scan takes longer, a hidden network shows as an empty SSID instead of a name, and a
+BLE device that only ever answers a scan request is not discovered.
+
+An active scan is a radio transmission and is the class D54 already names as
+`HB_EFFECT_RADIO_TX`. If one is ever wanted it goes behind a signed token like any
+other transmission, with the effect recorded and a proof of what was heard; it is
+not a default and it is not a setting.
