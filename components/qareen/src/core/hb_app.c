@@ -66,7 +66,11 @@ hb_result_t hb_app_launch(const char *id)
 {
     slot_t *s = find_slot(id);
     if (!s) return HB_ERR_ARG;
-    if (s->state == HB_APP_RUNNING) return HB_OK;
+    /* Already running is not a launch. Returning HB_OK made the caller believe it
+     * had launched an app it never started, and it then cleaned the workspace and
+     * called view() again - a second copy of every widget and a second timer, the
+     * first writing into freed memory (Q61). HB_ERR_STATE says what happened. */
+    if (s->state == HB_APP_RUNNING) return HB_ERR_STATE;
 
     if (!hb_perm_check(s->app->perms)) {
         HB_LOGW("app", "%s denied: permissions 0x%08x not granted", id, (unsigned)s->app->perms);

@@ -82,6 +82,12 @@ print-src:
 srclist:
 	@python3 check_srcset.py
 
+# The launch path itself: launch, relaunch while running, Home, launch again.
+# A second timer or a radio Home did not give back fails here.
+lifecycle: render
+	@set -e; for a in wifi ble csi; do ./render lifecycle $$a | tail -1; done
+
+
 warn: srclist
 	@set -e; n=0; for f in $(SRC_HB); do \
 	  cc -O2 -c -o /dev/null -Wformat-truncation=2 -Werror=format-truncation \

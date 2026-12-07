@@ -117,6 +117,15 @@ static void page_show(lv_obj_t *page)
 
 void hb_ui_show_home(void)
 {
+    /* Leaving by Home is leaving the app, so it is stopped here and every caller
+     * gets the same teardown: the home control, Back, the recovery page and the
+     * boot path all land here. Without it the app's timers kept running after its
+     * widgets were freed, the radio it held was never released (Q60), and its
+     * slot stayed RUNNING so the next tap rebuilt it on top of itself (Q61). */
+    if (s_cur_app[0]) {
+        hb_app_stop(s_cur_app);
+        s_cur_app[0] = 0;
+    }
     hb_app_set_foreground(NULL);
     if (s_recovery) lv_obj_add_flag(s_recovery, LV_OBJ_FLAG_HIDDEN);
     s_cur_app[0] = 0;
@@ -818,6 +827,12 @@ void hb_ui_open_app(const char *id)
     if (!app) { HB_LOGW("ui", "unknown app %s", id ? id : "?"); return; }
 
     hb_result_t r = hb_app_launch(id);
+    if (r == HB_ERR_STATE) {
+        /* It is already running and its page is what should be on screen, so there
+         * is nothing to build. Rebuilding it here was the second half of Q61. */
+        page_show(s_app);
+        return;
+    }
     if (r != HB_OK) {
         lv_label_set_text_fmt(s_app_title, "%s", app->name);
         // One word, on every panel. "PERMISSION REQUIRED" is a 164 px chip that

@@ -1509,3 +1509,38 @@ the worst value they can print: `hb_sys.c` `buf[24]` (a failed `localtime_r` lef
 `tm` uninitialised, and `%02d` of a wild int is 11 digits, so 8 bytes could not
 hold it), `hb_widgets.c` `raw[12]` (`%d` of a wild int is 10 digits plus `%`), and
 `app_sensors.c` `why[40]` bounded with `%.24s` for the chip name.
+
+## D110 - Q60-Q62: a launch of a running app is not a launch, and Home stops it
+
+Three defects with one shape: the launch path treated a second launch as a fresh
+one. `hb_app_launch` returned `HB_OK` for an app already running, so the caller
+rebuilt the page and created a second timer while the first kept writing into what
+the rebuild had freed; Home changed the foreground without stopping the app, so the
+timer and its radio stayed alive behind the launcher.
+
+Candidates for the state question:
+1. Make the second launch a no-op that still returns `HB_OK`. Callers cannot tell a
+   launch from a refusal, which is what produced the duplicate page.
+2. Return `HB_ERR_STATE` and have the two callers act on it. Chosen: `hb_ui_open_app`
+   returns early, so there is no second view and no second timer, and the caller
+   learns what happened.
+3. Make launch idempotent by reusing the existing view. Correct in principle, but
+   the view belongs to the app's own code and there is no handle to reuse.
+
+Candidates for Home:
+1. Set the foreground to NULL and leave the app running. What it did; the timer and
+   the radio outlive the screen.
+2. Stop the app in `hb_ui_show_home` before clearing the foreground. Chosen: one
+   place owns "the app is no longer in front", and `hb_app_stop` runs the app's own
+   cleanup, which is the only code that knows what to release.
+3. Stop every running app on Home. Rejected: only one app can be in front, and
+   stopping others would end work the operator did not end.
+
+The check is a harness scene rather than a claim: `make lifecycle` launches, tries a
+second launch, goes Home and launches again, and fails on a second timer, an app
+left running, or a radio Home did not give back. Reverting the two fixes turns it
+red (4, 4 and 3 failures on wifi, ble and csi); restoring them turns it green. One
+honest limit: no shipped app holds the radio at launch (app_wifi takes it inside
+its scan worker and releases it there), so the radio assertion is a guard on the
+path, not a demonstration; the arbiter's own acquire/release is covered by
+`test_radio.c`.

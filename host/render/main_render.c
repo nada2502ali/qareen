@@ -5,6 +5,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include "lvgl.h"
+#include "hb_hal.h"
 #include "hb_ui.h"
 #include "hb_boottrust.h"
 #include "hb_toolkit.h"
@@ -425,6 +426,15 @@ static void geo_table(void)
     }
 }
 
+// How many timers LVGL is running. A second launch that adds one is the defect
+// this harness can see and a screenshot cannot.
+static unsigned timer_count(void)
+{
+    unsigned n = 0;
+    for (lv_timer_t *t = lv_timer_get_next(NULL); t; t = lv_timer_get_next(t)) n++;
+    return n;
+}
+
 int main(int argc, char **argv)
 {
     if (argc > 1 && !strcmp(argv[1], "geo")) { geo_table(); return 0; }
@@ -641,6 +651,60 @@ int main(int argc, char **argv)
         dump(name);
         printf("app %s: page '%s'\n", argv[2], hb_ui_current_app());
         return 0;
+    }
+
+    // "lifecycle [id] [radio-owner]": the launch path itself, not a picture of it.
+    // Open an app, go Home, open it again, and count what the two launches left
+    // behind. Q60-Q62 were a second timer per launch and a radio the stopped app
+    // still held; this scene fails on either, so the repair has a check instead of
+    // a claim that it compiles.
+    if (argc > 1 && !strcmp(argv[1], "lifecycle")) {
+        const char *id = argc > 2 ? argv[2] : "wifi";
+        const char *radio = argc > 3 ? argv[3] : "wifi-lab";
+        int fail = 0;
+        const hb_app_t *a = hb_app_find(id);
+        if (a && a->perms) hb_perm_grant(a->perms);
+        const unsigned rest = timer_count();
+        hb_ui_open_app(id);
+        settle(300);
+        const unsigned first = timer_count();
+        printf("launch:  state=%d timers=%u (at rest %u) radio='%s'\n",
+               (int)hb_app_state(id), first, rest, hb_hal_radio_owner());
+        // Some apps take the radio when the action starts, not when the page
+        // opens, so the owner is recorded here rather than demanded. What matters
+        // is that Home gives it back, which the check below asserts.
+        char held[32];
+        snprintf(held, sizeof held, "%s", hb_hal_radio_owner());
+        if (!held[0]) printf("  note: this app does not hold the radio at launch\n");
+        (void)radio;
+        const hb_result_t again = hb_app_launch(id);
+        printf("relaunch while running: result=%d\n", (int)again);
+        if (again != HB_ERR_STATE) {
+            printf("  FAIL: a second launch of a running app was accepted\n"); fail++;
+        }
+        hb_ui_show_home();
+        settle(300);
+        printf("home:    state=%d timers=%u radio='%s' fg='%s'\n",
+               (int)hb_app_state(id), timer_count(), hb_hal_radio_owner(), hb_app_foreground());
+        if (hb_app_state(id) != HB_APP_STOPPED) {
+            printf("  FAIL: Home left the app running\n"); fail++;
+        }
+        if (held[0] && hb_hal_radio_owner()[0]) {
+            printf("  FAIL: Home left the radio held by '%s'\n", hb_hal_radio_owner()); fail++;
+        }
+        if (timer_count() != rest) {
+            printf("  FAIL: Home left %d timer(s) behind\n", (int)timer_count() - (int)rest); fail++;
+        }
+        hb_ui_open_app(id);
+        settle(300);
+        const unsigned second = timer_count();
+        printf("relaunch: state=%d timers=%u radio='%s'\n",
+               (int)hb_app_state(id), second, hb_hal_radio_owner());
+        if (second != first) {
+            printf("  FAIL: the second launch added %d timer(s)\n", (int)second - (int)first); fail++;
+        }
+        printf("lifecycle %s: %d failed\n", id, fail);
+        return fail ? 1 : 0;
     }
 
     // "focus N": drive the launcher the way an encoder does - LVGL's own key
