@@ -8,7 +8,6 @@ hb_app_arm  components/qareen/src/core/hb_app.c  no caller found at the gate's f
 hb_app_is_armed  components/qareen/src/core/hb_app.c  no caller found at the gate's first run
 hb_app_note_crash  components/qareen/src/core/hb_app.c  no caller found at the gate's first run
 hb_app_panel_chrome  components/qareen/src/apps/hb_apps_ui.c  no caller found at the gate's first run
-hb_app_row_h  components/qareen/src/apps/hb_apps_ui.c  no caller found at the gate's first run
 hb_appbox_current  components/qareen/src/ui/hb_appbox.c  no caller found at the gate's first run
 hb_appbox_footer  components/qareen/src/ui/hb_appbox.c  no caller found at the gate's first run
 hb_appbox_get_footer  components/qareen/src/ui/hb_appbox.c  no caller found at the gate's first run
@@ -44,7 +43,6 @@ hb_geo_rows  components/qareen/src/ui/hb_toolkit.c  no caller found at the gate'
 hb_hal_pin_free  components/qareen/interfaces/hb_hal_pins.c  no caller found at the gate's first run
 hb_hal_pin_release  components/qareen/interfaces/hb_hal_pins.c  no caller found at the gate's first run
 hb_hal_pin_role_exists  components/qareen/interfaces/hb_hal_pins.c  no caller found at the gate's first run
-hb_lay_add  components/qareen/src/ui/hb_toolkit.c  no caller found at the gate's first run
 hb_lay_text  components/qareen/src/ui/hb_toolkit.c  no caller found at the gate's first run
 hb_lock_hash  components/qareen/src/core/hb_lock.c  no caller found at the gate's first run
 hb_lock_ui_key  components/qareen/src/ui/screen_lock.c  no caller found at the gate's first run

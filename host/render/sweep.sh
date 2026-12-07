@@ -70,7 +70,11 @@ for b in $BOARDS; do
     check "$b $(basename "$f" .layout)" "$f" "${f%.layout}.ppm"
   done
   for a in $APPS; do
-    HB_BOARD=$b HB_FAKE_APS=1 ./render app "$a" >/dev/null 2>&1
+    # A refused frame writes nothing, and this loop counted the frames that exist: four frames refused by
+    # the status bar's overlap check left the sweep reporting "211 frames, 0 failed", because the expected
+    # count is the frames on disk and a frame that was never written is not on disk. The renderer's exit
+    # status is the only thing that says a frame was refused, so it is checked.
+    HB_BOARD=$b HB_FAKE_APS=1 ./render app "$a" >/dev/null 2>&1 || { echo "FAIL $b app $a: render exited non-zero"; fail=$((fail+1)); }
     # An app may render more than its opening surface - the Wi-Fi list lives behind the Results row - so
     # every frame the app wrote is checked, not only the one named after it.
     for f in /tmp/hb-render/app-$a*.layout; do
@@ -79,7 +83,7 @@ for b in $BOARDS; do
     done
   done
   for x in $EXTRA; do
-    HB_BOARD=$b HB_FAKE_APS=1 ./render "$x" >/dev/null 2>&1
+    HB_BOARD=$b HB_FAKE_APS=1 ./render "$x" >/dev/null 2>&1 || { echo "FAIL $b $x: render exited non-zero"; fail=$((fail+1)); }
     for f in /tmp/hb-render/$x*.layout; do
       [ -e "$f" ] || continue
       check "$b $(basename "$f" .layout)" "$f" "${f%.layout}.ppm"

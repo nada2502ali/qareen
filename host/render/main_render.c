@@ -14,6 +14,7 @@
 #include <sys/stat.h>
 #include "hb_boottrust.h"
 #include "hb_toolkit.h"
+#include "hb_widgets.h"
 #include "hb_caps.h"
 #include "hb_lock.h"
 #include "hb_screens.h"
@@ -291,6 +292,14 @@ static void dump(const char *name)
      * saying so. */
     if (hb_app_label_overflow()) {
         fprintf(stderr, "render: %s: a row label does not fit - refusing the frame\n", name);
+        exit(3);
+    }
+    /* The status bar draws two clusters into one row: the fit sheds until they fit, and this refuses a
+     * frame where the right cluster starts inside the left one, because an overlap still renders and looks
+     * like a tight fit. */
+    if (hb_strip_overlap()) {
+        fprintf(stderr, "render: %s: the status bar's right cluster overlaps the left one by %d px - refusing the frame\n",
+                name, hb_strip_overlap());
         exit(3);
     }
     if (hb_app_bar_overflow()) {
@@ -737,6 +746,24 @@ int main(int argc, char **argv)
     lv_display_set_buffers(d, buf, NULL, buf_bytes, LV_DISPLAY_RENDER_MODE_PARTIAL);
     hb_apps_register_all();
     hb_ui_init();
+    /* HB_HOLD_RADIO=<owner>:<mode> holds the radio for this frame, so a frame can show what the strip
+     * draws while a scan owns the radio. The owners and modes are the real ones the apps pass; this is the
+     * harness's own fixture, the same kind as the SIM tag, and it is the only way a host frame reaches the
+     * state the strip is most likely to get wrong. */
+    {
+        const char *hold = getenv("HB_HOLD_RADIO");
+        if (hold && *hold) {
+            char who[32] = "";
+            char what[16] = "";
+            if (sscanf(hold, "%31[^:]:%15s", who, what) == 2) {
+                hb_radio_mode_t m = HB_RADIO_IDLE;
+                for (int k = 0; k < HB_RADIO__COUNT; k++)
+                    if (strcmp(hb_radio_mode_name((hb_radio_mode_t)k), what) == 0) m = (hb_radio_mode_t)k;
+                hb_result_t r = hb_hal_radio_acquire(who, m);
+                printf("hold: %s holds the radio as %s (%d)\n", who, what, (int)r);
+            }
+        }
+    }
     settle(200);
 
     // "glyphs": every character whose shape decides whether a number can be read

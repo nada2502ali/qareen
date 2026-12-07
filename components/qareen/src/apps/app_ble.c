@@ -16,7 +16,7 @@ static lv_timer_t *s_poll;
 static void work(void *arg)
 {
     (void)arg;
-    if (hb_hal_radio_acquire("ble-lab", HB_RADIO_SCAN) != HB_OK) {
+    if (hb_hal_radio_acquire("ble-lab", HB_RADIO_BLE) != HB_OK) {
         s_dirty = true;
         s_busy = false;
         return;

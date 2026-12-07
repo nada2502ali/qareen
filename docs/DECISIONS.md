@@ -2646,3 +2646,58 @@ The band now reads "OBSERVED <evidence> / CONFIRM <confirm>", folded to "OBS <e>
 words do not fit, and the choice is made by measuring the label that will draw it. The budget's width and
 the label's width differed by the label's padding, which is how a one-line band came to be planned and a
 dotted one drawn.
+
+## The strip gives up the percentage first, then the brand, and the clock and the battery are last
+
+The bar hid the battery percentage, the temperature, the storage tag and the battery icon before it would
+hide the wordmark, so on every crowded panel it shed its own charge and kept its own name. That is the
+wrong order for a device whose job is a timestamped record, and it was never chosen: the list was written
+once, in the order the items happened to be created.
+
+The order now, first given up to last kept: the battery's percentage (the icon still says what the number
+was for), the brand - name then mark - the temperature, the storage tag, the build, both radio glyphs, the
+owner's mark (word, then one letter, then gone), the battery, the clock. The percentage is not a whole
+item: it is the battery's own first reduction, which is why it can go before the brand and the battery can
+still be the last thing standing beside the clock.
+
+Two consequences worth naming. On the 170 px boards the radio owner's mark does not survive: with the SIM
+tag in the strip (a host-harness fact, absent on a device) the owner's letter plus the clock plus the
+battery need 134 px of a 132 px budget, and the order says the battery outlives the owner. On the 240 and
+320 px boards the wordmark is what pays for the owner's mark while a scan runs, for the same reason and by
+the same arithmetic: the fit spends the budget from the least useful fact down.
+
+The fit also runs again after every refresh, not once at build: a temperature that arrives later used to
+push the bar back over its width in silence.
+
+## The owner's mark names the radio mode, and the radio layer learned that BLE is a mode
+
+The mark was written from a prefix test on the owner string, "ble" for BLE and "wifi" for everything else.
+The owners are "ble-lab", "nfc-lab", "wifi-lab", "csi" and "defense", so the BLE lab, the NFC lab and
+Defense all made the strip say "wifi" - an indicator that exists to stop a screen implying the wrong radio,
+stating the wrong one.
+
+It now names hb_hal_radio_mode(), the enum the radio layer already arbitrates on, so the mark cannot
+disagree with the layer that granted the radio. That exposed a gap the string test had been hiding: BLE was
+not a mode at all, and its only caller asked for HB_RADIO_SCAN, the same mode the Wi-Fi lab asks for, so the
+layer could not tell the two apart either. HB_RADIO_BLE is a mode now, appended so no existing value moves,
+and the BLE lab acquires it.
+
+## Two clusters in one bar: the fit reserves the gap, and the placement refuses an overlap
+
+The owner's mark was drawn 2 px inside the SIM chip on the 170 px boards. Nothing compared where the right
+cluster ends with where the left one ends: the fit measured the two clusters' widths against the panel and
+called a bar that fitted by zero a fit, and the placement pass placed items without ever asking what was to
+their left.
+
+The fit now reserves the strip's own item gap between the clusters (a number taken from the style, not
+typed beside it), and the placement pass compares the leftmost item it placed with the left cluster's right
+edge plus that gap and refuses the frame when they cross. The refusal is wired into the renderer next to the
+row-label and action-bar refusals, so a frame that overlaps is not written.
+
+The check fired four times before it passed, and it was right to: it was reading coordinates the layout had
+not yet taken, so items that had moved reported the boxes they held before they moved. The boxes are read
+back after the layout now. A gate that cannot fail would have called all four frames green.
+
+The sweep also counts a refused frame as a failure now. It did not: the expected count was the frames on
+disk, so four refused frames read as "211 frames, 0 failed" - the same family of defect as a checker that
+reports on something other than what the run claims.

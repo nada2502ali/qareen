@@ -22,6 +22,8 @@ lv_obj_t *hb_logo(lv_obj_t *parent, int size, uint32_t fill, uint32_t edge);
 void hb_ctx_free_cb(lv_event_t *e);
 lv_obj_t *hb_status_bar(lv_obj_t *parent);
 void hb_status_bar_refresh(lv_obj_t *bar);
+/* Pixels the status bar's right cluster starts inside its left one; 0 when the two clear each other. */
+int hb_strip_overlap(void);
 lv_obj_t *hb_card(lv_obj_t *parent, int w, int h, bool selected);
 lv_obj_t *hb_chip(lv_obj_t *parent, const char *text, uint32_t color);
 void hb_chip_set_text(lv_obj_t *chip, const char *text);

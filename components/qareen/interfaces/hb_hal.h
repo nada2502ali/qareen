@@ -36,6 +36,11 @@ typedef enum {
     HB_RADIO_NFC,
     HB_RADIO_SUBGHZ,
     HB_RADIO_IR,
+    /* BLE was filed under HB_RADIO_SCAN by its only caller, so the layer could not say that the BLE lab
+     * holds the radio: the strip named "scan" for both labs and the arbiter reported the same mode for a
+     * Wi-Fi sweep and a BLE advertisement scan. A mode is what the radio is being used for, and these are
+     * two uses. Appended, so no existing mode changes value. */
+    HB_RADIO_BLE,
     HB_RADIO__COUNT
 } hb_radio_mode_t;
 
@@ -54,6 +59,7 @@ static inline const char *hb_radio_mode_name(hb_radio_mode_t m)
     case HB_RADIO_NFC:     return "nfc";
     case HB_RADIO_SUBGHZ:  return "subghz";
     case HB_RADIO_IR:      return "ir";
+    case HB_RADIO_BLE:     return "ble";
     case HB_RADIO__COUNT:  break;
     }
     return "?";
