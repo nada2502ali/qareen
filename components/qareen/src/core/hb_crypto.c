@@ -87,15 +87,15 @@ static hb_result_t parse_pub(const char *pem, mbedtls_pk_context *pk)
     return rc == 0 ? HB_OK : HB_ERR_CRYPTO;
 }
 
-hb_result_t hb_manifest_verify(const uint8_t *manifest, size_t mlen,
-                               const uint8_t *sig, size_t siglen, uint32_t key_id)
+hb_result_t hb_crypto_verify_msg(const void *msg, size_t len,
+                                 const uint8_t *sig, size_t siglen, uint32_t key_id)
 {
-    if (!manifest || !sig || siglen == 0) return HB_ERR_ARG;
+    if (!msg || !sig || siglen == 0) return HB_ERR_ARG;
     const hb_pubkey_t *k = find_manifest_key(key_id);
     if (!k) return HB_ERR_MANIFEST_KEY;
 
     uint8_t hash[HB_SHA256_LEN];
-    if (hb_sha256(manifest, mlen, hash) != HB_OK) return HB_ERR_CRYPTO;
+    if (hb_sha256(msg, len, hash) != HB_OK) return HB_ERR_CRYPTO;
 
     mbedtls_pk_context pk;
     mbedtls_pk_init(&pk);
@@ -107,6 +107,12 @@ hb_result_t hb_manifest_verify(const uint8_t *manifest, size_t mlen,
     }
     mbedtls_pk_free(&pk);
     return r;
+}
+
+hb_result_t hb_manifest_verify(const uint8_t *manifest, size_t mlen,
+                               const uint8_t *sig, size_t siglen, uint32_t key_id)
+{
+    return hb_crypto_verify_msg(manifest, mlen, sig, siglen, key_id);
 }
 
 hb_result_t hb_evidence_head_verify(const uint8_t head[HB_SHA256_LEN],

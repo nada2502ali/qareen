@@ -24,6 +24,7 @@ static hb_gate_inputs_t full(void)
     in.boot = HB_BOOT_VERIFIED;
     in.scope_active = true;
     in.scope_confirmed = true;
+    in.token_covers = true;
     in.perms = HB_PERM_ALL;
     return in;
 }

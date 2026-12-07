@@ -1,0 +1,183 @@
+// Host tests for the signed scope token: the format, the window, the scope, and
+// the rule that a valid token is not a blanket yes.
+//
+// The signature here is a 32-bit FNV-1a of the signed bytes, not ECDSA. That is
+// deliberate and it is the one thing in this file that is a stand-in: it proves
+// the wiring (the signed range is the header plus the body, and a single flipped
+// byte is caught) without pulling a crypto stack into a host build. The device
+// verifies with mbedtls P-256 through hb_crypto_verify_msg, and that path is
+// exercised by the device build, not by this file.
+#include <stdio.h>
+#include <string.h>
+#include "hb_token.h"
+
+static int failures, checks;
+
+static void expect(const char *what, hb_token_status_t got, hb_token_status_t want)
+{
+    checks++;
+    if (got != want) {
+        failures++;
+        printf("FAIL %s: got %s, want %s\n", what, hb_token_status_name(got),
+               hb_token_status_name(want));
+    }
+}
+
+static uint32_t fnv(const uint8_t *p, size_t n)
+{
+    uint32_t h = 2166136261u;
+    for (size_t i = 0; i < n; i++) { h ^= p[i]; h *= 16777619u; }
+    return h;
+}
+
+static hb_token_sig_t fake_verify(const uint8_t *msg, size_t len, const uint8_t *sig,
+                                  size_t siglen, uint32_t key_id)
+{
+    if (key_id != 7u) return HB_TOKEN_SIG_KEY_UNKNOWN;   // only key 7 is on this "device"
+    if (siglen != 4) return HB_TOKEN_SIG_BAD;
+    const uint32_t want = fnv(msg, len);
+    const uint32_t got = ((uint32_t)sig[0] << 24) | ((uint32_t)sig[1] << 16) |
+                         ((uint32_t)sig[2] << 8) | sig[3];
+    return got == want ? HB_TOKEN_SIG_OK : HB_TOKEN_SIG_BAD;
+}
+
+static void wr16(uint8_t *p, uint16_t v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); }
+static void wr32(uint8_t *p, uint32_t v)
+{
+    p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); p[2] = (uint8_t)(v >> 16); p[3] = (uint8_t)(v >> 24);
+}
+static void wr64(uint8_t *p, uint64_t v) { wr32(p, (uint32_t)v); wr32(p + 4, (uint32_t)(v >> 32)); }
+static void put_field(uint8_t *p, size_t n, const char *s)
+{
+    memset(p, 0, n);
+    memcpy(p, s, strlen(s) < n - 1 ? strlen(s) : n - 1);
+}
+
+// Build a token. Everything a vector wants to bend is a parameter.
+static size_t build(uint8_t *b, const char *cidr, uint32_t effects, int64_t nb, int64_t na,
+                    uint32_t session_s, uint32_t key_id, uint8_t flags)
+{
+    memset(b, 0, HB_TOKEN_MAX_LEN);
+    memcpy(b, HB_TOKEN_MAGIC, 4);
+    b[4] = HB_TOKEN_VERSION;
+    b[5] = flags;
+    wr16(b + 6, HB_TOKEN_BODY_LEN);
+    for (int i = 0; i < 8; i++) b[8 + i] = (uint8_t)(0x10 + i);
+    put_field(b + 16, 24, "M. Kotb");
+    put_field(b + 40, 24, "lab-assessment");
+    put_field(b + 64, 20, cidr);
+    put_field(b + 84, 16, "CASE-0001");
+    wr32(b + 100, effects);
+    wr64(b + 104, (uint64_t)nb);
+    wr64(b + 112, (uint64_t)na);
+    wr32(b + 120, session_s);
+    wr32(b + 124, key_id);
+    const uint32_t h = fnv(b, HB_TOKEN_HDR_LEN);
+    const uint8_t sig[4] = { (uint8_t)(h >> 24), (uint8_t)(h >> 16), (uint8_t)(h >> 8), (uint8_t)h };
+    wr16(b + HB_TOKEN_HDR_LEN, 4);
+    memcpy(b + HB_TOKEN_HDR_LEN + 2, sig, 4);
+    return HB_TOKEN_HDR_LEN + 2 + 4;
+}
+
+int main(void)
+{
+    uint8_t b[HB_TOKEN_MAX_LEN];
+    hb_token_t t;
+    const int64_t now = 1767225600;   // 2026-01-01T00:00:00Z
+    const uint32_t all = (1u << HB_EFFECT__COUNT) - 1u;
+
+    size_t n = build(b, "192.168.1.0/24", all, now - 60, now + 3600, 1800, 7, 0);
+    expect("valid token, sntp, inside window",
+           hb_token_verify(b, n, fake_verify, now, HB_CLOCK_SNTP, &t), HB_TOKEN_OK);
+    checks++;
+    if (strcmp(t.operator_name, "M. Kotb") != 0 || strcmp(t.cidr, "192.168.1.0/24") != 0 ||
+        t.max_session_s != 1800 || t.key_id != 7) {
+        failures++;
+        printf("FAIL parsed fields: operator '%s' cidr '%s' session %u key %u\n",
+               t.operator_name, t.cidr, (unsigned)t.max_session_s, (unsigned)t.key_id);
+    }
+
+    expect("expired", hb_token_verify(b, n, fake_verify, now + 7200, HB_CLOCK_SNTP, NULL),
+           HB_TOKEN_ERR_EXPIRED);
+    expect("not valid yet", hb_token_verify(b, n, fake_verify, now - 3600, HB_CLOCK_SNTP, NULL),
+           HB_TOKEN_ERR_NOT_YET);
+    expect("no trusted clock", hb_token_verify(b, n, fake_verify, now, HB_CLOCK_UNSET, NULL),
+           HB_TOKEN_ERR_CLOCK);
+    // A monotonic clock cannot place the window, but it can still see an
+    // absolute instant that has already passed.
+    expect("monotonic clock, window passed",
+           hb_token_verify(b, n, fake_verify, now + 7200, HB_CLOCK_MONOTONIC, NULL),
+           HB_TOKEN_ERR_EXPIRED);
+    expect("monotonic clock, window open",
+           hb_token_verify(b, n, fake_verify, now, HB_CLOCK_MONOTONIC, NULL), HB_TOKEN_OK);
+
+    // One flipped byte in the body is caught by the signature, and so is one in
+    // the header: the signed range is both.
+    b[30] ^= 0x01;
+    expect("body byte flipped", hb_token_verify(b, n, fake_verify, now, HB_CLOCK_SNTP, NULL),
+           HB_TOKEN_ERR_SIG);
+    b[30] ^= 0x01;
+    b[5] = 0x01;   // an unknown flag must refuse, not be ignored
+    expect("unknown flag", hb_token_verify(b, n, fake_verify, now, HB_CLOCK_SNTP, NULL),
+           HB_TOKEN_ERR_FORMAT);
+
+    n = build(b, "192.168.1.0/24", all, now - 60, now + 3600, 1800, 9, 0);
+    expect("key the device does not hold", hb_token_verify(b, n, fake_verify, now, HB_CLOCK_SNTP, NULL),
+           HB_TOKEN_ERR_KEY);
+
+    n = build(b, "0.0.0.0/0", all, now - 60, now + 3600, 1800, 7, 0);
+    expect("a /0 scope", hb_token_verify(b, n, fake_verify, now, HB_CLOCK_SNTP, NULL),
+           HB_TOKEN_ERR_SCOPE);
+
+    n = build(b, "192.168.1.0/24", 1u << 30, now - 60, now + 3600, 1800, 7, 0);
+    expect("effect bit this build does not have",
+           hb_token_verify(b, n, fake_verify, now, HB_CLOCK_SNTP, NULL), HB_TOKEN_ERR_FORMAT);
+
+    n = build(b, "192.168.1.0/24", all, now + 100, now + 100, 1800, 7, 0);
+    expect("empty window", hb_token_verify(b, n, fake_verify, now, HB_CLOCK_SNTP, NULL),
+           HB_TOKEN_ERR_FORMAT);
+
+    n = build(b, "192.168.1.0/24", all, now - 60, now + 3600, 1800, 7, 0);
+    b[0] = 'X';
+    expect("not a token", hb_token_verify(b, n, fake_verify, now, HB_CLOCK_SNTP, NULL),
+           HB_TOKEN_ERR_FORMAT);
+    n = build(b, "192.168.1.0/24", all, now - 60, now + 3600, 1800, 7, 0);
+    expect("truncated", hb_token_verify(b, n - 1, fake_verify, now, HB_CLOCK_SNTP, NULL),
+           HB_TOKEN_ERR_FORMAT);
+    expect("a header alone", hb_token_verify(b, 40, fake_verify, now, HB_CLOCK_SNTP, NULL),
+           HB_TOKEN_ERR_FORMAT);
+
+    // A valid token that names one effect must not unlock another, and a target
+    // outside the scope it names must not pass. This is the "not a blanket yes"
+    // rule, and it is the vector that fails if someone ever makes the token a
+    // boolean again.
+    n = build(b, "192.168.1.0/24", 1u << HB_EFFECT_CARD_WRITE, now - 60, now + 3600, 1800, 7, 0);
+    expect("install a card-write token", hb_token_verify(b, n, fake_verify, now, HB_CLOCK_SNTP, &t),
+           HB_TOKEN_OK);
+    expect("card write is covered", hb_token_covers(&t, HB_EFFECT_CARD_WRITE, 0, now, HB_CLOCK_SNTP),
+           HB_TOKEN_OK);
+    expect("radio tx is not covered", hb_token_covers(&t, HB_EFFECT_RADIO_TX, 0, now, HB_CLOCK_SNTP),
+           HB_TOKEN_ERR_EFFECT);
+    expect("erase is not covered", hb_token_covers(&t, HB_EFFECT_ERASE, 0, now, HB_CLOCK_SNTP),
+           HB_TOKEN_ERR_EFFECT);
+
+    n = build(b, "192.168.1.0/24", all, now - 60, now + 3600, 1800, 7, 0);
+    hb_token_verify(b, n, fake_verify, now, HB_CLOCK_SNTP, &t);
+    // 192.168.1.77 and 10.0.0.5 in network byte order, the way the radio path
+    // hands them over.
+    const uint8_t ip_in[4] = { 192, 168, 1, 77 };
+    const uint8_t ip_out[4] = { 10, 0, 0, 5 };
+    uint32_t a_in, a_out;
+    memcpy(&a_in, ip_in, 4);
+    memcpy(&a_out, ip_out, 4);
+    expect("target inside the scope", hb_token_covers(&t, HB_EFFECT_SCOPED_APP, a_in, now, HB_CLOCK_SNTP),
+           HB_TOKEN_OK);
+    expect("target outside the scope", hb_token_covers(&t, HB_EFFECT_SCOPED_APP, a_out, now, HB_CLOCK_SNTP),
+           HB_TOKEN_ERR_TARGET);
+    expect("token expired since install",
+           hb_token_covers(&t, HB_EFFECT_SCOPED_APP, a_in, now + 7200, HB_CLOCK_SNTP),
+           HB_TOKEN_ERR_EXPIRED);
+
+    printf("%d checks, %d failures\n", checks, failures);
+    return failures ? 1 : 0;
+}

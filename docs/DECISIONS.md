@@ -638,3 +638,29 @@ That rule only holds if drift is caught mechanically, so `make docs-check` in
 differs. A generated file that nobody checks is a hand-written file with a
 comment claiming otherwise, and the C13 episode was exactly that: the refusal
 page cited a row the register no longer carried, and nothing failed.
+
+## D84. The scope is a signed token the device verifies, not a button
+
+`hb_scope_confirm()` turned a boolean on because a screen asked it to. That made
+the gate a restriction with a UI bypass: anyone holding the device could authorise
+anything, and the evidence chain would faithfully record that an authorisation
+existed without recording who gave it or what it was for.
+
+The scope is now the content of a token signed off the device, naming the
+operator, the target, the effects it covers, a case, and a window. The device
+verifies the signature with the same ECDSA P-256 path the manifest uses, and
+`hb_scope_confirm()` is deleted rather than deprecated: a function that still
+exists is a function something will call.
+
+Three consequences are accepted deliberately. A token with no trusted clock is
+refused, so an air-gapped device that has never seen the network can install
+nothing; the alternative is trusting an expiry nobody can evaluate. A valid token
+is not a blanket yes: every effect and every named target is checked against it.
+And every decision, allowed or refused, is an evidence record, because the audit
+trail a client pays for is the one that says who authorised what, not only who
+was turned away.
+
+What this does not do: it does not sign anything (the station does, and its
+tooling is not in this tree yet), and it does not revoke. Both are named in
+`docs/AUTH/scope-token.md` so that "the token exists" is not read as "the token
+lifecycle exists".

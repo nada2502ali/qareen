@@ -26,6 +26,12 @@ typedef struct {
 
 hb_result_t hb_sha256(const void *data, size_t len, uint8_t out[HB_SHA256_LEN]);
 
+// ECDSA P-256 over SHA-256 of msg, against the public key named by key_id. The
+// manifest check and the scope token both go through here: one signature path,
+// because a second one is a second thing to get wrong.
+hb_result_t hb_crypto_verify_msg(const void *msg, size_t len,
+                                 const uint8_t *sig, size_t siglen, uint32_t key_id);
+
 // Verify a signature over the manifest bytes with the key named by key_id.
 // HB_ERR_MANIFEST_KEY when the key set has no such id, HB_ERR_MANIFEST_SIG when
 // the signature does not verify.

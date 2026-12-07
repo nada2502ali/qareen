@@ -35,14 +35,20 @@ typedef enum {
     HB_GATE_ALLOW = 0,
     HB_GATE_REFUSED_REGISTER, // the register refuses the class, whatever else is true
     HB_GATE_REFUSED_IMAGE,    // a manifest is present and it disowns this image
-    HB_GATE_REFUSED_SCOPE,    // no scope, or a scope that was never confirmed
+    HB_GATE_REFUSED_SCOPE,    // no scope, or a scope no valid token has authorised
+    HB_GATE_REFUSED_TOKEN,    // a valid token that does not cover this effect or target
     HB_GATE_REFUSED_PERM,     // the operator has not granted the capability
 } hb_gate_decision_t;
 
 typedef struct {
     hb_boot_state_t boot;
     bool scope_active;
+    // True only while a token the device verified is installed and still inside
+    // its window. It is derived from the token, never from a button.
     bool scope_confirmed;
+    // True when that token names this effect, and this target if the effect has
+    // one, and the window still holds right now.
+    bool token_covers;
     uint32_t perms;
 } hb_gate_inputs_t;
 
@@ -97,7 +103,8 @@ static inline const char *hb_gate_decision_name(hb_gate_decision_t d)
     case HB_GATE_ALLOW:            return "allowed";
     case HB_GATE_REFUSED_REGISTER: return "refused by the register";
     case HB_GATE_REFUSED_IMAGE:    return "refused: the manifest disowns this image";
-    case HB_GATE_REFUSED_SCOPE:    return "refused: no confirmed scope";
+    case HB_GATE_REFUSED_SCOPE:    return "refused: no valid scope token";
+    case HB_GATE_REFUSED_TOKEN:    return "refused: the token does not cover this action";
     case HB_GATE_REFUSED_PERM:     return "refused: capability not granted";
     default:                       return "refused";
     }
@@ -125,11 +132,18 @@ static inline hb_gate_decision_t hb_gate_eval(hb_effect_t e, const hb_gate_input
 
     if (!in->scope_active || !in->scope_confirmed) return HB_GATE_REFUSED_SCOPE;
 
+    // A token that is valid is not a blanket yes. It names effects, and the
+    // action has to be one of them, on a target the token's scope holds.
+    if (!in->token_covers) return HB_GATE_REFUSED_TOKEN;
+
     const uint32_t need = hb_gate_effect_perm(e);
     if (need && (in->perms & need) != need) return HB_GATE_REFUSED_PERM;
     return HB_GATE_ALLOW;
 }
 
-// The device half: fills the inputs from the live state and records a refusal.
+// The device half: fills the inputs from the live state, records the decision in
+// the evidence chain, and returns it. The target is the address the action names,
+// or zero for an effect that does not name one.
+hb_gate_decision_t hb_gate_check_target(hb_effect_t e, uint32_t target_ip_be);
 hb_gate_decision_t hb_gate_check(hb_effect_t e);
 uint32_t hb_gate_refusals(void);

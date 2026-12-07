@@ -94,8 +94,13 @@ hb_result_t hb_app_launch(const char *id)
     if (s->app->cat == HB_CAT_OFFENSIVE) {
         const hb_scope_t *sc = hb_scope_current();
         char rec[192], sha[65];
-        snprintf(rec, sizeof(rec), "app=%s scope=%s confirmed=%d", id,
-                 (sc && sc->cidr[0]) ? sc->cidr : "none", hb_scope_confirmed() ? 1 : 0);
+        // The token id, not a yes/no: the record has to say who authorised this
+        // launch, and the id is what a client's case file is checked against.
+        snprintf(rec, sizeof(rec), "app=%s scope=%s token=%s operator=%s confirmed=%d", id,
+                 (sc && sc->cidr[0]) ? sc->cidr : "none",
+                 (sc && sc->token_installed) ? sc->token_id : "none",
+                 (sc && sc->token_installed) ? sc->operator_name : "-",
+                 hb_scope_confirmed() ? 1 : 0);
         hb_evidence_write("authorisation.log", rec, strlen(rec), id, sha, sizeof(sha));
         HB_LOGI("app", "%s authorised under %s", id, (sc && sc->cidr[0]) ? sc->cidr : "no scope");
     }

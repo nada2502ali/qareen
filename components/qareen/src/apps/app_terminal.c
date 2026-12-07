@@ -67,8 +67,12 @@ static void cmd_scope(void)
 {
     const hb_scope_t *sc = hb_scope_current();
     if (!hb_scope_active()) { out("no active assessment\n"); return; }
-    out("%s  %s\nscope %s\nconfirmed %s\ndenied %lu\n", sc->id, sc->name, sc->cidr,
-        sc->confirmed ? "yes" : "no", (unsigned long)hb_scope_denied());
+    // The token id, not a yes: the id is what the evidence records carry, so it
+    // is what an operator reading the terminal can match against a case file.
+    out("%s  %s\nscope %s\ntoken %s\noperator %s\ndenied %lu\n", sc->id, sc->name, sc->cidr,
+        sc->token_installed ? sc->token_id : "none",
+        sc->token_installed ? sc->operator_name : "-",
+        (unsigned long)hb_scope_denied());
 }
 
 static void cmd_logs(void)

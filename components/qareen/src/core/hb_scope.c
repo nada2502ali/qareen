@@ -5,35 +5,27 @@
 #include "esp_timer.h"
 #include "hb_log.h"
 #include "hb_event.h"
-
-static uint32_t bswap32(uint32_t v)
-{
-    return ((v & 0x000000FFu) << 24) | ((v & 0x0000FF00u) << 8) |
-           ((v & 0x00FF0000u) >> 8) | ((v & 0xFF000000u) >> 24);
-}
+#include "hb_token.h"
+#include "hb_crypto.h"
+#include "hb_time.h"
 
 static hb_scope_t s_scope;
 static uint32_t s_denied;
 static uint32_t s_seq;
+static char s_last_refusal[64];
 
-void hb_scope_init(void) { memset(&s_scope, 0, sizeof(s_scope)); s_denied = 0; s_seq = 0; }
+void hb_scope_init(void)
+{
+    memset(&s_scope, 0, sizeof(s_scope));
+    s_denied = 0;
+    s_seq = 0;
+    s_last_refusal[0] = '\0';
+}
 
 hb_result_t hb_scope_parse_cidr(const char *cidr, uint32_t *net_be, uint32_t *mask_be)
 {
-    if (!cidr || !net_be || !mask_be) return HB_ERR_ARG;
-    char buf[20];
-    snprintf(buf, sizeof(buf), "%s", cidr);
-    char *slash = strchr(buf, '/');
-    int bits = 32;
-    if (slash) { *slash = 0; bits = atoi(slash + 1); if (bits < 0 || bits > 32) return HB_ERR_ARG; }
-    unsigned a = 0, b = 0, c = 0, d = 0;
-    if (sscanf(buf, "%u.%u.%u.%u", &a, &b, &c, &d) != 4) return HB_ERR_ARG;
-    if (a > 255 || b > 255 || c > 255 || d > 255) return HB_ERR_ARG;
-    uint32_t host = (a << 24) | (b << 16) | (c << 8) | d;
-    uint32_t mask = bits == 0 ? 0u : (0xFFFFFFFFu << (32 - bits));
-    *net_be = bswap32(host) & bswap32(mask);
-    *mask_be = bswap32(mask);
-    return HB_OK;
+    // One parser, in the module that has to police a /0 on its own.
+    return hb_token_parse_cidr(cidr, net_be, mask_be);
 }
 
 hb_result_t hb_scope_begin(const char *name, const char *cidr, uint32_t minutes)
@@ -50,27 +42,99 @@ hb_result_t hb_scope_begin(const char *name, const char *cidr, uint32_t minutes)
     s_scope.started_ms = (uint64_t)(esp_timer_get_time() / 1000);
     s_scope.expires_ms = s_scope.started_ms + (uint64_t)minutes * 60000ull;
     s_scope.active = true;
-    s_scope.confirmed = false;
-    HB_LOGI("scope", "%s created, target %s, %u min, awaiting confirmation", s_scope.id, cidr, (unsigned)minutes);
+    s_scope.token_installed = false;
+    HB_LOGI("scope", "%s requested, target %s, %u min, awaiting a signed token", s_scope.id, cidr,
+            (unsigned)minutes);
     hb_event_publish_simple(HB_EV_SCOPE_CHANGED, 1, 0);
     return HB_OK;
 }
 
-hb_result_t hb_scope_confirm(void)
+// The device's verifier: the same ECDSA P-256 check the manifest uses, behind the
+// token module's three-valued answer.
+static hb_token_sig_t dev_verify(const uint8_t *msg, size_t len, const uint8_t *sig,
+                                 size_t siglen, uint32_t key_id)
 {
-    if (!s_scope.active) return HB_ERR_STATE;
-    s_scope.confirmed = true;
-    HB_LOGW("scope", "%s CONFIRMED by operator: %s", s_scope.id, s_scope.cidr);
+    const hb_result_t r = hb_crypto_verify_msg(msg, len, sig, siglen, key_id);
+    if (r == HB_OK) return HB_TOKEN_SIG_OK;
+    if (r == HB_ERR_MANIFEST_KEY) return HB_TOKEN_SIG_KEY_UNKNOWN;
+    return HB_TOKEN_SIG_BAD;
+}
+
+// The one door to a confirmed scope. Everything the gate later relies on is
+// decided here, on bytes the device verified itself: who signed, which target,
+// which effects, and until when.
+hb_result_t hb_scope_install_token(const uint8_t *blob, size_t len)
+{
+    const hb_clock_t clk = hb_time_clock();
+    const int64_t now = hb_time_unix();
+    hb_token_t t;
+    const hb_token_status_t st = hb_token_verify(blob, len, dev_verify, now, clk, &t);
+    if (st != HB_TOKEN_OK) {
+        snprintf(s_last_refusal, sizeof s_last_refusal, "%.63s", hb_token_status_name(st));
+        HB_LOGW("scope", "token refused: %s", s_last_refusal);
+        hb_event_publish_simple(HB_EV_SCOPE_CHANGED, 3, 0);
+        return HB_ERR_ARG;
+    }
+    // A token with neither a session cap nor a disciplined clock has no bound
+    // this device can enforce, and an unbounded authorisation is the button
+    // again with a signature on it.
+    if (clk != HB_CLOCK_SNTP && t.max_session_s == 0) {
+        snprintf(s_last_refusal, sizeof s_last_refusal, "%.63s", hb_token_status_name(HB_TOKEN_ERR_CLOCK));
+        HB_LOGW("scope", "token refused: no session cap and no trusted clock");
+        hb_event_publish_simple(HB_EV_SCOPE_CHANGED, 3, 0);
+        return HB_ERR_ARG;
+    }
+
+    const uint64_t now_ms = (uint64_t)(esp_timer_get_time() / 1000);
+    const uint64_t span_ms = t.max_session_s
+        ? (uint64_t)t.max_session_s * 1000ull
+        : (uint64_t)(t.not_after - now) * 1000ull;
+
+    memset(&s_scope, 0, sizeof(s_scope));
+    snprintf(s_scope.id, sizeof(s_scope.id), "ASM-%04u", (unsigned)(++s_seq));
+    snprintf(s_scope.name, sizeof(s_scope.name), "%.31s", t.scope_name);
+    snprintf(s_scope.cidr, sizeof(s_scope.cidr), "%.19s", t.cidr);
+    s_scope.net_be = t.net_be;
+    s_scope.mask_be = t.mask_be;
+    s_scope.started_ms = now_ms;
+    s_scope.expires_ms = now_ms + span_ms;
+    s_scope.active = true;
+    s_scope.token_installed = true;
+    hb_token_id_hex(&t, s_scope.token_id);
+    snprintf(s_scope.operator_name, sizeof(s_scope.operator_name), "%.24s", t.operator_name);
+    snprintf(s_scope.case_id, sizeof(s_scope.case_id), "%.16s", t.case_id);
+    s_scope.token_effects = t.effects;
+    s_scope.max_session_s = t.max_session_s;
+    s_scope.token_not_after = t.not_after;
+    s_scope.token_install_ms = now_ms;
+    s_last_refusal[0] = '\0';
+    HB_LOGI("scope", "%s authorised by token %s, operator %s, target %s, effects 0x%08x",
+            s_scope.id, s_scope.token_id, s_scope.operator_name, s_scope.cidr,
+            (unsigned)s_scope.token_effects);
     hb_event_publish_simple(HB_EV_SCOPE_CHANGED, 2, 0);
     return HB_OK;
 }
 
+hb_result_t hb_scope_install_token_file(const char *path)
+{
+    if (!path) return HB_ERR_ARG;
+    FILE *f = fopen(path, "rb");
+    if (!f) {
+        snprintf(s_last_refusal, sizeof s_last_refusal, "no token file at that path");
+        HB_LOGW("scope", "token file not found: %s", path);
+        return HB_ERR_NO_HW;
+    }
+    uint8_t buf[HB_TOKEN_MAX_LEN + 1];
+    const size_t got = fread(buf, 1, sizeof buf, f);
+    fclose(f);
+    return hb_scope_install_token(buf, got);
+}
+
 void hb_scope_end(void)
 {
-    if (!s_scope.active) return;
+    if (!s_scope.active && !s_scope.token_installed) return;
     HB_LOGI("scope", "%s closed", s_scope.id);
-    s_scope.active = false;
-    s_scope.confirmed = false;
+    memset(&s_scope, 0, sizeof(s_scope));
     hb_event_publish_simple(HB_EV_SCOPE_CHANGED, 0, 0);
 }
 
@@ -78,11 +142,40 @@ bool hb_scope_active(void)
 {
     if (!s_scope.active) return false;
     uint64_t now = (uint64_t)(esp_timer_get_time() / 1000);
-    if (now > s_scope.expires_ms) { HB_LOGW("scope", "%s expired", s_scope.id); s_scope.active = false; return false; }
+    if (now > s_scope.expires_ms) {
+        HB_LOGW("scope", "%s expired", s_scope.id);
+        s_scope.active = false;
+        return false;
+    }
     return true;
 }
 
-bool hb_scope_confirmed(void) { return hb_scope_active() && s_scope.confirmed; }
+// Re-checked on every gate call, not once at install: a token that runs out
+// while the operator is mid-action stops unlocking that action.
+bool hb_scope_token_valid(void)
+{
+    if (!s_scope.token_installed) return false;
+    const uint64_t now_ms = (uint64_t)(esp_timer_get_time() / 1000);
+    if (s_scope.max_session_s) {
+        const uint64_t cap = (uint64_t)s_scope.max_session_s * 1000ull;
+        if (now_ms > s_scope.token_install_ms && now_ms - s_scope.token_install_ms > cap) return false;
+    }
+    const hb_clock_t clk = hb_time_clock();
+    if (clk == HB_CLOCK_UNSET) return false;
+    if (clk == HB_CLOCK_SNTP) {
+        const int64_t now = hb_time_unix();
+        if (now < 0 || now > s_scope.token_not_after) return false;
+    }
+    return true;
+}
+
+bool hb_scope_confirmed(void)
+{
+    return hb_scope_active() && s_scope.token_installed && hb_scope_token_valid();
+}
+
+uint32_t hb_scope_token_effects(void) { return s_scope.token_installed ? s_scope.token_effects : 0; }
+const char *hb_scope_last_refusal(void) { return s_last_refusal; }
 
 bool hb_scope_allows(uint32_t ip_be)
 {

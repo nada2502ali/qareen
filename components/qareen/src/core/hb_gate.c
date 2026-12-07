@@ -1,11 +1,72 @@
 #include "hb_gate.h"
 #include "hb_scope.h"
 #include "hb_perm.h"
+#include "hb_token.h"
+#include "hb_time.h"
 #include "hb_log.h"
+#include <stdio.h>
+#include <string.h>
+#include <inttypes.h>
+#ifndef HB_HOST_BUILD
+#include "hb_evidence.h"
+#include "esp_timer.h"
+#endif
 
 static uint32_t s_refusals;
 
-hb_gate_decision_t hb_gate_check(hb_effect_t e)
+// The scope holds the token's fields; rebuild just enough of a token to ask the
+// policy question, so the rule about which effects and which targets a token
+// covers lives in one place (hb_token_covers) and not here.
+static bool token_covers(hb_effect_t e, uint32_t target_ip_be)
+{
+    const hb_scope_t *s = hb_scope_current();
+    if (!s->token_installed) return false;
+    hb_token_t t;
+    memset(&t, 0, sizeof t);
+    t.effects = s->token_effects;
+    t.net_be = s->net_be;
+    t.mask_be = s->mask_be;
+    t.not_after = s->token_not_after;
+    return hb_token_covers(&t, e, target_ip_be, hb_time_unix(), hb_time_clock()) == HB_TOKEN_OK;
+}
+
+#ifndef HB_HOST_BUILD
+// Every decision the gate makes is an evidence record, the allowed ones too:
+// "who authorised this, for what, and when" is the question a client asks after
+// the job, and a chain of only refusals cannot answer it.
+static void record_decision(hb_effect_t e, hb_gate_decision_t d, uint32_t target_ip_be)
+{
+    const hb_scope_t *s = hb_scope_current();
+    char target[16];
+    target[0] = '\0';
+    if (target_ip_be) {
+        const uint8_t *b = (const uint8_t *)&target_ip_be;
+        snprintf(target, sizeof target, "%u.%u.%u.%u", b[0], b[1], b[2], b[3]);
+    }
+    char rec[480];
+    int n = snprintf(rec, sizeof rec,
+        "{\"effect\":\"%s\",\"decision\":\"%s\",\"target\":\"%s\",\"token\":\"%s\","
+        "\"operator\":\"%s\",\"scope\":\"%s\",\"case\":\"%s\",\"clock\":\"%s\","
+        "\"time_unix\":%ld,\"monotonic_ms\":%llu}\n",
+        hb_gate_effect_name(e), hb_gate_decision_name(d), target,
+        s->token_installed ? s->token_id : "none",
+        s->token_installed ? s->operator_name : "none",
+        s->cidr[0] ? s->cidr : "none",
+        s->case_id[0] ? s->case_id : "none",
+        hb_time_source_str(), (long)hb_time_unix(),
+        (unsigned long long)(esp_timer_get_time() / 1000));
+    if (n <= 0 || (size_t)n >= sizeof rec) return;
+    char name[32];
+    snprintf(name, sizeof name, "authz-%05u.json", (unsigned)(hb_evidence_count() + 1));
+    const hb_result_t r = hb_evidence_write(name, rec, (size_t)n, "gate", NULL, 0);
+    // No card is a state the product states elsewhere; a card that cannot take
+    // the record is a failure worth a line in the log.
+    if (r != HB_OK && r != HB_ERR_NO_HW)
+        HB_LOGE("gate", "authorisation record not written (%d)", (int)r);
+}
+#endif
+
+hb_gate_decision_t hb_gate_check_target(hb_effect_t e, uint32_t target_ip_be)
 {
     char why[96];
     why[0] = '\0';
@@ -13,6 +74,7 @@ hb_gate_decision_t hb_gate_check(hb_effect_t e)
         .boot = hb_boot_trust_state(why, sizeof why),
         .scope_active = hb_scope_active(),
         .scope_confirmed = hb_scope_confirmed(),
+        .token_covers = token_covers(e, target_ip_be),
         .perms = hb_perm_granted(),
     };
     const hb_gate_decision_t d = hb_gate_eval(e, &in);
@@ -23,7 +85,12 @@ hb_gate_decision_t hb_gate_check(hb_effect_t e)
         HB_LOGW("gate", "%s: %s%s%s", hb_gate_effect_name(e), hb_gate_decision_name(d),
                 why[0] ? " - " : "", why);
     }
+#ifndef HB_HOST_BUILD
+    record_decision(e, d, target_ip_be);
+#endif
     return d;
 }
+
+hb_gate_decision_t hb_gate_check(hb_effect_t e) { return hb_gate_check_target(e, 0); }
 
 uint32_t hb_gate_refusals(void) { return s_refusals; }

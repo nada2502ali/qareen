@@ -1,6 +1,12 @@
 #pragma once
+#include <stddef.h>
+#include <stdint.h>
 #include "hb_types.h"
 
+// The live scope. It is not a form the operator filled in: it is the content of
+// a signed token the device verified, plus the monotonic clock that bounds the
+// session. There is deliberately no function here that turns confirmation on by
+// itself. The only door is hb_scope_install_token(), and it verifies first.
 typedef struct {
     char id[HB_ID_LEN];
     char name[32];
@@ -9,16 +15,35 @@ typedef struct {
     uint32_t mask_be;
     uint64_t started_ms;
     uint64_t expires_ms;
-    bool confirmed;
     bool active;
+    // From the token. Empty when no token has been installed.
+    bool token_installed;
+    char token_id[17];
+    char operator_name[25];
+    char case_id[17];
+    uint32_t token_effects;   // bit per hb_effect_t
+    uint32_t max_session_s;   // 0 means the token sets no session cap
+    int64_t  token_not_after;
+    uint64_t token_install_ms;
 } hb_scope_t;
 
 void hb_scope_init(void);
+// A scope request: what the operator is asking to be authorised for. It is a
+// draft, it authorises nothing, and it exists so the request can be written down
+// and sent to whoever signs tokens.
 hb_result_t hb_scope_begin(const char *name, const char *cidr, uint32_t minutes);
-hb_result_t hb_scope_confirm(void);     // the explicit confirmation step
+// The only path to a confirmed scope: a token, verified on this device. Returns
+// HB_ERR_ARG on refusal and leaves s_last_refusal naming why.
+hb_result_t hb_scope_install_token(const uint8_t *blob, size_t len);
+// The operator's path: a token file handed over off the device, copied to the
+// card. Same verification, no shortcut for being a file.
+hb_result_t hb_scope_install_token_file(const char *path);
 void hb_scope_end(void);
 bool hb_scope_active(void);
-bool hb_scope_confirmed(void);
+bool hb_scope_confirmed(void);          // active, token installed, and the token still valid now
+bool hb_scope_token_valid(void);        // the token half alone, re-checked on every call
+uint32_t hb_scope_token_effects(void);  // 0 when no token is installed
+const char *hb_scope_last_refusal(void); // why the last install failed, or ""
 bool hb_scope_allows(uint32_t ip_be);
 uint32_t hb_scope_denied(void);         // out-of-scope attempts, shown in the audit log
 const hb_scope_t *hb_scope_current(void);

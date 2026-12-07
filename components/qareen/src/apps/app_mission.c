@@ -1,5 +1,6 @@
 #include "hb_apps.h"
 #include "hb_scope.h"
+#include "hb_hal.h"
 #include "hb_evidence.h"
 #include "hb_log.h"
 #include <stdio.h>
@@ -17,8 +18,11 @@ static void render(void)
                hb_scope_active() ? HB_C_TXT : HB_C_DISABLED);
     hb_app_row(s_body, "Name", hb_scope_active() ? sc->name : "-", HB_C_TXT2);
     hb_app_row(s_body, "Target", hb_scope_active() ? sc->cidr : "-", HB_C_TXT2);
-    hb_app_row(s_body, "Confirmed", hb_scope_confirmed() ? "yes" : "no",
+    // The token id is the row, not a yes/no: "confirmed" is a state a reader has
+    // to take on trust, and the id is the thing the evidence records carry.
+    hb_app_row(s_body, "Token", sc->token_installed ? sc->token_id : "none",
                hb_scope_confirmed() ? HB_C_OK : HB_C_WARN);
+    hb_app_row(s_body, "Operator", sc->token_installed ? sc->operator_name : "-", HB_C_TXT2);
     snprintf(b, sizeof(b), "%lu", (unsigned long)hb_scope_denied());
     hb_app_row(s_body, "Out of scope blocked", b, hb_scope_denied() ? HB_C_WARN : HB_C_TXT2);
     hb_app_row(s_body, "Evidence case", hb_evidence_case(), HB_C_TXT2);
@@ -33,10 +37,13 @@ static void new_scope_cb(lv_event_t *e)
     render();
 }
 
-static void confirm_cb(lv_event_t *e)
+static void install_cb(lv_event_t *e)
 {
     (void)e;
-    if (hb_scope_confirm() == HB_OK) HB_LOGW("mission", "scope confirmed by operator");
+    char path[96];
+    snprintf(path, sizeof path, "%s/tokens/token.qrt", hb_hal_storage_root());
+    if (hb_scope_install_token_file(path) != HB_OK)
+        HB_LOGW("mission", "token refused: %s", hb_scope_last_refusal());
     render();
 }
 
@@ -68,14 +75,15 @@ static lv_obj_t *view(lv_obj_t *parent)
     lv_obj_set_style_pad_row(body, 2, 0);
     s_body = body;
 
-    hb_app_note(parent, "Every offensive application refuses to start without a confirmed scope. The "
-                        "confirmation covers one launch and expires with the assessment.", HB_C_TXT2);
+    hb_app_note(parent, "Every offensive application refuses to start without a signed scope token. The "
+                        "token names the target, the operator and an expiry, the device verifies it, and "
+                        "each action it unlocks is written into the evidence case.", HB_C_TXT2);
 
     lv_obj_t *bar = hb_app_panel(parent, NULL, 44);
     lv_obj_set_flex_flow(bar, LV_FLEX_FLOW_ROW);
     lv_obj_set_style_pad_column(bar, 8, 0);
     hb_button(bar, "NEW", HB_C_BLUE, new_scope_cb, NULL);
-    hb_button(bar, "CONFIRM", HB_C_WARN, confirm_cb, NULL);
+    hb_button(bar, "TOKEN", HB_C_WARN, install_cb, NULL);
     hb_button(bar, "END", HB_C_TXT2, end_cb, NULL);
     hb_button(bar, "SAVE NOTE", HB_C_CYAN, evidence_cb, NULL);
     render();
@@ -86,7 +94,7 @@ static const hb_app_t APP = {
     .id = "mission", .name = "Mission Center", .summary = "Assessment scope, confirmation, evidence",
     .cat = HB_CAT_OFFENSIVE, .perms = HB_PERM_STORAGE_W, .icon = "mission",
     // Creating a scope is the act that unlocks everything else, so this screen
-    // carries the confirmation step: an armed launch is what writes the record.
+    // carries the token install step: an armed launch is what writes the record.
     // It cannot require a scope of its own, or no scope could ever be made.
     .needs_confirm = true,
     .view = view,
