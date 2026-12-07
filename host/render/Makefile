@@ -79,10 +79,12 @@ print-src:
 srclist:
 	@python3 check_srcset.py
 
-# Mutation testing: does the suite notice a changed program? Advisory until the
-# surviving mutants are triaged - it prints the count and the ids rather than
-# failing the build, because a red gate nobody has triaged is a gate people learn
-# to ignore. Target: hb_gate.h with test_gate, then the other header-only units.
+# Mutation testing: does the suite notice a changed program? It FAILS when a mutant
+# changes the object code and the suite still passes, which is the rule the audit set.
+# It is not yet in the per-push chain because the ten survivors of the first run are
+# not triaged: a gate that is red on arrival is a gate people learn to ignore, so it
+# joins the chain when each survivor is pinned or shown equivalent. Target now is
+# hb_gate.h with test_gate; then the other header-only units.
 mutation:
 	@python3 ../tests/mutation.py ../../components/qareen/src/core/hb_gate.h ../tests/test_gate.c --max 60
 
