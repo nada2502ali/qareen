@@ -34,7 +34,7 @@ int main(void)
 
     // ---- the gate: an image this device cannot check runs nothing, and the same
     // refusal class applies whether it was checked and found wrong or never checked
-    int mismatch = 0, allowed = 0, unv_allow = 0;
+    int same = 0, reached = 0, allowed = 0, unv_allow = 0;
     for (unsigned e = 0; e < (unsigned)HB_EFFECT__COUNT; e++) {
         hb_gate_inputs_t refused = { 0 };
         refused.boot = HB_BOOT_REFUSED;
@@ -44,11 +44,16 @@ int main(void)
         const hb_gate_decision_t d_unv = hb_gate_eval((hb_effect_t)e, &unv);
         if (d_ref == HB_GATE_ALLOW) allowed++;
         if (d_unv == HB_GATE_ALLOW) unv_allow++;
-        if (d_ref != d_unv) mismatch++;
+        // The register outranks the image state, so those effects answer the same for
+        // both; every effect that reaches the image check must be told apart (Q100).
+        if (d_ref == HB_GATE_REFUSED_REGISTER) continue;
+        reached++;
+        if (d_ref == d_unv) same++;
     }
     check("a refused image allows no effect", allowed == 0);
     check("an unverifiable image allows no effect", unv_allow == 0);
-    check("both image states give the same decision for every effect", mismatch == 0);
+    check("a wrong image and an uncheckable one are never the same verdict", same == 0);
+    check("the image check is reached by some effect", reached > 0);
 
     // ---- and an absent manifest is still not an image refusal: a board flashed
     // from source keeps working, subject to scope and permission

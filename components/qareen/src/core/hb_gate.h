@@ -38,6 +38,10 @@ typedef enum {
     HB_GATE_ALLOW = 0,
     HB_GATE_REFUSED_REGISTER, // the register refuses the class, whatever else is true
     HB_GATE_REFUSED_IMAGE,    // a manifest is present and it disowns this image
+    /* Present, but this device holds no key to check it. Its own value because the
+     * evidence record stores the decision, and "the manifest disowns this image" is a
+     * false sentence in a record about a device that simply could not check (Q100). */
+    HB_GATE_REFUSED_IMAGE_UNVERIFIED,
     HB_GATE_REFUSED_SCOPE,    // no scope, or a scope no valid token has authorised
     HB_GATE_REFUSED_TOKEN,    // a valid token that does not cover this effect or target
     HB_GATE_REFUSED_PERM,     // the operator has not granted the capability
@@ -119,6 +123,8 @@ static inline const char *hb_gate_decision_name(hb_gate_decision_t d)
     case HB_GATE_ALLOW:            return "allowed";
     case HB_GATE_REFUSED_REGISTER: return "refused by the register";
     case HB_GATE_REFUSED_IMAGE:    return "refused: the manifest disowns this image";
+    case HB_GATE_REFUSED_IMAGE_UNVERIFIED:
+        return "refused: this device could not check the image it booted";
     case HB_GATE_REFUSED_SCOPE:    return "refused: no valid scope token";
     case HB_GATE_REFUSED_TOKEN:    return "refused: the token does not cover this action";
     case HB_GATE_REFUSED_PERM:     return "refused: capability not granted";
@@ -147,8 +153,8 @@ static inline hb_gate_decision_t hb_gate_eval(hb_effect_t e, const hb_gate_input
     /* A manifest this device cannot check is not a manifest it may trust: the
      * gated effects stay refused either way, and the boot page is where the
      * difference between "wrong" and "cannot check" is told to the person. */
-    if (in->boot == HB_BOOT_REFUSED || in->boot == HB_BOOT_UNVERIFIABLE)
-        return HB_GATE_REFUSED_IMAGE;
+    if (in->boot == HB_BOOT_REFUSED) return HB_GATE_REFUSED_IMAGE;
+    if (in->boot == HB_BOOT_UNVERIFIABLE) return HB_GATE_REFUSED_IMAGE_UNVERIFIED;
 
     if (!in->scope_active || !in->scope_confirmed) return HB_GATE_REFUSED_SCOPE;
 

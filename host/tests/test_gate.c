@@ -61,6 +61,19 @@ int main(void)
     expect("scoped app with a disowned image", hb_gate_eval(HB_EFFECT_SCOPED_APP, &in),
            HB_GATE_REFUSED_IMAGE);
 
+    // A manifest the device cannot check is refused with its own word: the evidence
+    // record stores the decision, and telling a record that the manifest disowned an
+    // image the device simply could not read is a false sentence in evidence (Q100).
+    in = full();
+    in.boot = HB_BOOT_UNVERIFIABLE;
+    expect("card write with an uncheckable manifest", hb_gate_eval(HB_EFFECT_CARD_WRITE, &in),
+           HB_GATE_REFUSED_IMAGE_UNVERIFIED);
+    checks++;
+    if (strstr(hb_gate_decision_name(HB_GATE_REFUSED_IMAGE_UNVERIFIED), "disowns")) {
+        failures++;
+        printf("FAIL the uncheckable-manifest verdict still says the manifest disowned it\n");
+    }
+
     // No scope, an unconfirmed scope, and a scope that was ended.
     in = full();
     in.scope_active = false;
@@ -116,6 +129,7 @@ int main(void)
     {
         static const hb_gate_decision_t all[] = {
             HB_GATE_ALLOW, HB_GATE_REFUSED_REGISTER, HB_GATE_REFUSED_IMAGE,
+            HB_GATE_REFUSED_IMAGE_UNVERIFIED,
             HB_GATE_REFUSED_SCOPE, HB_GATE_REFUSED_TOKEN, HB_GATE_REFUSED_PERM,
         };
         const unsigned n = (unsigned)(sizeof all / sizeof all[0]);
