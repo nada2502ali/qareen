@@ -2200,3 +2200,25 @@ so in the log instead of writing a record that cannot be resolved.
 free_kb was 0 both when the card was full and when hb_hal_storage_usage() failed, and 0 is
 the most alarming value the field can carry. It is -1 for unknown now, because a value that
 means two things means nothing.
+
+## Q198 - three pairs of error codes were the same number
+Two headers numbered their own families from -28 upward, so CHAIN_UNLISTED and CRYPTO were both
+-28, CHAIN_UNSIGNED and CAP_FORMAT were both -30 (CAP_HASH at -31 too), CHAIN_ROLLBACK and
+CAP_FORMAT -30, and ALREADY_RECORDED and CAP_HASH both -31. A chain check and a capture check
+could not be told apart by their return value, which is the one thing a device that exists to
+distinguish "these bytes are not what they claim" from "no record names this artifact" must do.
+Candidates: give the crypto family positive values (a sign flip at every call site, and the
+whole tree tests `r < 0`); move the chain codes to a free block (chosen -40..-43, no call site
+changes, nothing else shifts); add a namespace prefix to every name (a rename across 40 files
+for no behaviour). The durable half is `host/tests/check_codes.py`, wired as `make codes`: it
+reads the declarations as text, so a value computed from another macro would slip past it, and
+that limit is written in the file.
+
+## Q201 - the tree had no code-to-text table
+Every refusal log printed a bare integer (`authorisation record not written (-43)`) and a reader
+needed the header open to know what happened. Candidates: a function in a new .c file (a new
+translation unit and two build lists for a table); a static array indexed by -r (breaks the day
+someone adds a positive code); a static inline switch in hb_types.h (chosen - no state, no new
+unit, and a missing case falls to "unrecognised code" instead of reading out of bounds). The
+gate's own else-branch had the same fault in prose: it named a cause for every remaining code,
+so it now says the cause is not identified rather than guessing one.

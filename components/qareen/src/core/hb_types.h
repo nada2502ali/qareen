@@ -31,6 +31,41 @@ typedef enum {
     HB_ERR_UNRECORDED = -9,
 } hb_result_t;
 
+/* Q201: the tree had no code-to-text table anywhere, so every log line printed a bare
+ * integer and a reader needed the header to know what it meant. Static inline because it is a
+ * table, not a service: no state, no caller outside the file that includes it. */
+static inline const char *hb_result_name(hb_result_t r)
+{
+    switch (r) {
+    case HB_OK:                 return "ok";
+    case HB_ERR:                return "failed";
+    case HB_ERR_PERM:           return "permission not granted";
+    case HB_ERR_STATE:          return "wrong state";
+    case HB_ERR_NOMEM:          return "out of memory";
+    case HB_ERR_NO_HW:          return "no hardware (no card)";
+    case HB_ERR_SCOPE:          return "no valid scope";
+    case HB_ERR_BUSY:           return "busy";
+    case HB_ERR_ARG:            return "bad argument";
+    case HB_ERR_UNRECORDED:     return "the authorisation could not be recorded";
+    /* These live in hb_crypto.h and hb_store.h; the guards keep this table compilable in
+     * the files that include only hb_types.h, and a missing case falls to the default. */
+#ifdef HB_ERR_CRYPTO
+    case HB_ERR_CRYPTO:         return "crypto failed";
+#endif
+#ifdef HB_ERR_CAP_FORMAT
+    case HB_ERR_CAP_FORMAT:     return "capture format not recognised";
+    case HB_ERR_CAP_HASH:       return "the bytes do not hash to the hash they carry";
+#endif
+#ifdef HB_ERR_CHAIN_UNLISTED
+    case HB_ERR_CHAIN_UNLISTED: return "an artifact no record names";
+    case HB_ERR_CHAIN_UNSIGNED: return "no signed head on the card";
+    case HB_ERR_CHAIN_ROLLBACK: return "fewer records than the last count";
+    case HB_ERR_ALREADY_RECORDED: return "already recorded (identical bytes)";
+#endif
+    default:                    return "unrecognised code";
+    }
+}
+
 typedef enum { HB_LOG_DEBUG = 0, HB_LOG_INFO, HB_LOG_WARN, HB_LOG_ERROR } hb_log_level_t;
 
 typedef enum { HB_APP_STOPPED = 0, HB_APP_RUNNING, HB_APP_BACKGROUND, HB_APP_FAILED } hb_app_state_t;

@@ -165,6 +165,11 @@ cbmc-check:
 callers:
 	@python3 ../tests/check_callers.py
 
+# Q198: no two HB_ERR_* values may share a number. The two outcomes an evidence device must
+# never confuse were the same integer until this check existed.
+codes:
+	@python3 ../tests/check_codes.py
+
 applayer: render render-crypto
 	@$(MAKE) --no-print-directory -C ../tests token-mint
 	@python3 ../tests/check_applayer.py

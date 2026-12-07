@@ -121,7 +121,7 @@ static hb_gate_decision_t record_decision(hb_effect_t e, hb_gate_decision_t d, u
     // No card is a state the product states elsewhere; a card that cannot take
     // the record is a failure worth a line in the log.
     if (r != HB_OK && r != HB_ERR_NO_HW) {
-        HB_LOGE("gate", "authorisation record not written (%d)", (int)r);
+        HB_LOGE("gate", "authorisation record not written: %s", hb_result_name(r));
         /* No card is a state the product states elsewhere; a card that cannot take the
          * record means the authorisation does not exist, and the gate says so. */
         return HB_GATE_REFUSED_UNRECORDED;
@@ -158,8 +158,13 @@ hb_gate_decision_t hb_gate_check_target(hb_effect_t e, uint32_t target_ip_be)
             if (recorded == HB_GATE_REFUSED_UNRECORDED)
                 HB_LOGW("gate", "%s: %s - the authorisation record could not be written",
                         hb_gate_effect_name(e), hb_gate_decision_name(recorded));
-            else
+            else if (recorded == HB_GATE_REFUSED_SCOPE)
                 HB_LOGW("gate", "%s: %s - the token's case does not match the evidence case",
+                        hb_gate_effect_name(e), hb_gate_decision_name(recorded));
+            else
+                /* Q201: an exhaustive else is a guess. This one says it does not know
+                 * rather than naming a cause it has not established. */
+                HB_LOGW("gate", "%s: %s - cause not identified by this build",
                         hb_gate_effect_name(e), hb_gate_decision_name(recorded));
             d = recorded;
         }
