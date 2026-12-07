@@ -6,6 +6,8 @@
 #include "hb_config.h"
 #include "hb_event.h"
 #include "hb_log.h"
+#include "hb_ui.h"
+#include "hb_lock.h"
 #include <stdio.h>
 
 static void perm_toggle(lv_event_t *e)
@@ -84,6 +86,8 @@ void hb_screen_settings_build(lv_obj_t *parent)
     hb_kv_row(scol, "Time source", st->clock_src, st->clock_set ? HB_C_TXT2 : HB_C_WARN);
     snprintf(b, sizeof(b), "%lu KB", (unsigned long)st->heap_low_kb);
     hb_kv_row(scol, "Heap low", b, st->heap_low_kb < 40 ? HB_C_WARN : HB_C_TXT2);
+    hb_kv_row(scol, "Device lock", hb_lock_is_set() ? "PIN set" : "no PIN",
+              hb_lock_is_set() ? HB_C_OK : HB_C_TXT2);
     hb_kv_row(scol, "Profile", st->profile, HB_C_TXT);
     hb_kv_row(scol, "Device", st->device_id, HB_C_TXT);
     snprintf(b, sizeof(b), "%u s", (unsigned)st->uptime_s);

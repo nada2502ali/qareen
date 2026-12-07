@@ -148,3 +148,14 @@ void hb_hal_wifi_capture_stats(uint32_t *frames, uint32_t *drops)
     if (frames) *frames = 0;
     if (drops) *drops = 0;
 }
+
+// ---- device lock (the harness has no config store) --------------------------
+static bool s_fake_lock;
+bool hb_lock_is_set(void) { return s_fake_lock; }
+void hb_lock_set_fake(bool on) { s_fake_lock = on; }
+bool hb_lock_verify(const char *pin) { (void)pin; return true; }
+hb_result_t hb_lock_set(const char *pin) { (void)pin; s_fake_lock = true; return HB_OK; }
+hb_result_t hb_lock_clear(void) { s_fake_lock = false; return HB_OK; }
+uint8_t hb_lock_tries_left(void) { return 5; }
+uint32_t hb_lock_wait_s(void) { return 0; }
+const char *hb_lock_claim(void) { return "PIN locks this screen, not the flash"; }

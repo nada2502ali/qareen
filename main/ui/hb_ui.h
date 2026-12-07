@@ -21,3 +21,7 @@ lv_obj_t *hb_ui_activity(lv_obj_t *parent);
 
 /* The focus group every focusable screen object joins. */
 lv_group_t *hb_ui_group(void);
+
+/* Called by the lock screen when the PIN is accepted, or when a new one is set. */
+void hb_ui_unlock_done(void);
+void hb_ui_show_lock(bool set_mode);

@@ -5,6 +5,7 @@
 #include "lvgl.h"
 #include "hb_ui.h"
 #include "hb_toolkit.h"
+#include "hb_lock.h"
 #include "hb_app.h"
 #include "hb_theme.h"
 #include "hb_logo_px.h"
@@ -237,6 +238,25 @@ int main(int argc, char **argv)
     hb_apps_register_all();
     hb_ui_init();
     settle(200);
+
+    // "lock": the lock screen driven by the same events a knob produces, so the
+    // frame proves a person can enter a PIN and reach the launcher.
+    if (argc > 1 && !strcmp(argv[1], "lock")) {
+        hb_lock_set_fake(true);
+        hb_ui_show_lock(false);
+        settle(300);
+        dump("lock");
+        // 3241, one turn per digit and a press between them.
+        const int turns[4] = { 3, 2, 4, 1 };
+        for (int i = 0; i < 4; i++) {
+            for (int k = 0; k < turns[i]; k++) hb_lock_ui_key(LV_KEY_NEXT);
+            hb_lock_ui_key(LV_KEY_ENTER);
+        }
+        settle(400);
+        dump("lock-unlocked");
+        printf("after PIN: current app '%s'\n", hb_ui_current_app());
+        return 0;
+    }
 
     // "focus N": drive the launcher the way an encoder does - LVGL's own key
     // path, the same one the indev calls - so the frames prove that a person can

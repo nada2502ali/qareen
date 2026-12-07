@@ -1,0 +1,189 @@
+#include "hb_screens.h"
+#include "hb_theme.h"
+#include "hb_widgets.h"
+#include "hb_ui.h"
+#include "hb_lock.h"
+#include <stdio.h>
+#include <string.h>
+
+// Four digits, one knob. Turn changes the digit under the cursor, press moves to
+// the next box and submits on the last one. Nothing here is a secret: the PIN is
+// held only long enough to hash it.
+
+#define DIGITS 4
+
+typedef struct {
+    uint8_t d[DIGITS];
+    uint8_t cur;
+    uint8_t stage;          // set mode: 0 = first entry, 1 = confirm
+    char first[DIGITS + 1];
+    bool set_mode;
+    lv_obj_t *box[DIGITS];
+    lv_obj_t *lab[DIGITS];
+    lv_obj_t *msg;
+} pad_t;
+
+static pad_t s_pad;
+static lv_obj_t *s_page;
+static lv_obj_t *s_padobj;
+
+static void paint(pad_t *p)
+{
+    for (int i = 0; i < DIGITS; i++) {
+        char b[2] = { (char)('0' + p->d[i]), 0 };
+        lv_label_set_text(p->lab[i], b);
+        bool at = (i == p->cur);
+        lv_obj_set_style_border_color(p->box[i], lv_color_hex(at ? HB_C_CYAN : HB_C_LINE), 0);
+        lv_obj_set_style_border_width(p->box[i], at ? 2 : 1, 0);
+    }
+}
+
+static void submit(void);
+
+static void handle_key(pad_t *p, uint32_t k)
+{
+    if (k == LV_KEY_NEXT) { p->d[p->cur] = (uint8_t)((p->d[p->cur] + 1) % 10); paint(p); }
+    else if (k == LV_KEY_PREV) { p->d[p->cur] = (uint8_t)((p->d[p->cur] + 9) % 10); paint(p); }
+    else if (k == LV_KEY_ENTER) submit();
+}
+
+static void key_cb(lv_event_t *e)
+{
+    handle_key((pad_t *)lv_event_get_user_data(e), lv_event_get_key(e));
+}
+
+static void click_cb(lv_event_t *e)
+{
+    pad_t *p = (pad_t *)lv_event_get_user_data(e);
+    if (p->cur + 1 < DIGITS) { p->cur++; paint(p); }
+    else submit();
+}
+
+static void submit(void)
+{
+    pad_t *p = &s_pad;
+    char pin[DIGITS + 1];
+    for (int i = 0; i < DIGITS; i++) pin[i] = (char)('0' + p->d[i]);
+    pin[DIGITS] = 0;
+
+    if (!p->set_mode) {
+        uint32_t wait = hb_lock_wait_s();
+        if (wait) { lv_label_set_text_fmt(p->msg, "WAIT %u S", (unsigned)wait); return; }
+        if (hb_lock_verify(pin)) {
+            hb_ui_unlock_done();
+            return;
+        }
+        lv_label_set_text_fmt(p->msg, "WRONG PIN, %u LEFT", (unsigned)hb_lock_tries_left());
+        memset(p->d, 0, sizeof p->d);
+        p->cur = 0;
+        paint(p);
+        return;
+    }
+
+    if (p->stage == 0) {
+        memcpy(p->first, pin, sizeof pin);
+        p->stage = 1;
+        memset(p->d, 0, sizeof p->d);
+        p->cur = 0;
+        lv_label_set_text(p->msg, "ENTER IT AGAIN");
+        paint(p);
+        return;
+    }
+    if (strcmp(p->first, pin) != 0) {
+        lv_label_set_text(p->msg, "DID NOT MATCH, START AGAIN");
+        p->stage = 0;
+        memset(p->d, 0, sizeof p->d);
+        p->cur = 0;
+        paint(p);
+        return;
+    }
+    if (hb_lock_set(pin) == HB_OK) {
+        memset(p->first, 0, sizeof p->first);
+        lv_label_set_text(p->msg, "PIN SET");
+        hb_ui_unlock_done();
+    } else {
+        lv_label_set_text(p->msg, "PIN REFUSED");
+    }
+}
+
+static void build(lv_obj_t *parent, bool set_mode)
+{
+    const hb_fonts_t *f = hb_fonts();
+    memset(&s_pad, 0, sizeof s_pad);
+    s_pad.set_mode = set_mode;
+
+    lv_obj_t *card = hb_card(parent, 400, 250, false);
+    // A real surface, so the screen reads as a card and not as floating text.
+    lv_obj_set_style_bg_color(card, lv_color_hex(HB_C_BG2), 0);
+    lv_obj_set_style_bg_opa(card, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(card, lv_color_hex(HB_C_LINE), 0);
+    lv_obj_set_style_border_width(card, 1, 0);
+    lv_obj_align(card, LV_ALIGN_CENTER, 0, -10);
+    lv_obj_set_style_pad_all(card, 18, 0);
+    // A column, so nothing overlaps the title: the labels size themselves and the
+    // card lays them out.
+    lv_obj_set_flex_flow(card, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(card, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_row(card, 8, 0);
+    lv_obj_clear_flag(card, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t *t1 = hb_label(card, set_mode ? "SET PIN" : "LOCKED", HB_C_TXT, f->f_xl);
+    lv_obj_set_width(t1, lv_pct(100));
+    lv_obj_set_style_text_align(t1, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_t *t2 = hb_label(card, set_mode ? "Four digits, entered twice. It locks this screen, not the flash."
+                                           : hb_lock_claim(), HB_C_TXT2, f->f_xs);
+    lv_obj_set_width(t2, lv_pct(100));
+    lv_obj_set_style_text_align(t2, LV_TEXT_ALIGN_CENTER, 0);
+
+    lv_obj_t *row = lv_obj_create(card);
+    lv_obj_remove_style_all(row);
+    lv_obj_set_size(row, LV_SIZE_CONTENT, 62);
+    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+    lv_obj_set_style_pad_column(row, 10, 0);
+    lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
+
+    for (int i = 0; i < DIGITS; i++) {
+        lv_obj_t *b = lv_obj_create(row);
+        lv_obj_remove_style_all(b);
+        lv_obj_set_size(b, 50, 58);
+        lv_obj_set_style_bg_color(b, lv_color_hex(HB_C_BG2), 0);
+        lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
+        lv_obj_set_style_border_color(b, lv_color_hex(HB_C_LINE), 0);
+        lv_obj_set_style_border_width(b, 1, 0);
+        lv_obj_t *l = hb_label(b, "0", HB_C_TXT, f->f_xl);
+        lv_obj_center(l);
+        s_pad.box[i] = b;
+        s_pad.lab[i] = l;
+    }
+
+    s_pad.msg = hb_label(card, "TURN A DIGIT, PRESS TO MOVE", HB_C_TXT2, f->f_xs);
+    lv_obj_set_width(s_pad.msg, lv_pct(100));
+    lv_obj_set_style_text_align(s_pad.msg, LV_TEXT_ALIGN_CENTER, 0);
+
+    // One object takes the keys: the pad itself. It joins the focus group and
+    // holds focus while the screen is up.
+    // A transparent catch-all over the digit row: it takes the keys so the knob
+    // does not have to be over a particular box.
+    s_padobj = lv_obj_create(card);
+    lv_obj_remove_style_all(s_padobj);
+    lv_obj_set_size(s_padobj, 240, 62);
+    lv_obj_add_flag(s_padobj, LV_OBJ_FLAG_IGNORE_LAYOUT);
+    lv_obj_add_flag(s_padobj, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(s_padobj, key_cb, LV_EVENT_KEY, &s_pad);
+    lv_obj_add_event_cb(s_padobj, click_cb, LV_EVENT_CLICKED, &s_pad);
+
+    lv_group_t *g = hb_ui_group();
+    if (g) { lv_group_add_obj(g, s_padobj); lv_group_focus_obj(s_padobj); }
+    paint(&s_pad);
+    (void)s_page;
+}
+
+void hb_screen_lock_build(lv_obj_t *parent, bool set_mode) { build(parent, set_mode); }
+
+// For the harness: feed the pad the same events a knob produces.
+void hb_lock_ui_key(uint32_t key)
+{
+    if (!s_padobj) return;
+    if (key == LV_KEY_ENTER) { if (s_pad.cur + 1 < DIGITS) { s_pad.cur++; paint(&s_pad); } else submit(); }
+    else handle_key(&s_pad, key);
+}

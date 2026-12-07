@@ -6,11 +6,12 @@
 #include "hb_sys.h"
 #include "hb_screens.h"
 #include "hb_display.h"
+#include "hb_lock.h"
 #include "hb_config.h"
 #include <string.h>
 #include <stdio.h>
 
-static lv_obj_t *s_root, *s_bar, *s_content, *s_home, *s_app, *s_settings, *s_dock;
+static lv_obj_t *s_root, *s_bar, *s_content, *s_home, *s_app, *s_settings, *s_dock, *s_lock;
 static lv_group_t *s_group;
 static lv_obj_t *s_app_title, *s_app_chip, *s_app_workspace, *s_app_actions, *s_app_activity;
 static char s_cur_app[HB_ID_LEN];
@@ -248,7 +249,8 @@ void hb_ui_init(void)
     s_dock = hb_dock(s_root, 0);
     lv_obj_align(s_dock, LV_ALIGN_BOTTOM_MID, 0, 0);
 
-    page_show(s_home);
+    if (hb_lock_is_set()) hb_ui_show_lock(false);
+    else page_show(s_home);
     hb_display_attach_group(s_group);
     // Start the cursor on the first tile that can open, so a board with an
     // encoder has something focused the moment the launcher appears.
@@ -269,6 +271,26 @@ void hb_ui_boot(void)
 }
 
 void hb_ui_tick(void) { tick_cb(NULL); }
+
+void hb_ui_show_lock(bool set_mode)
+{
+    if (s_lock) { lv_obj_delete(s_lock); s_lock = NULL; }
+    s_lock = lv_obj_create(s_root);
+    lv_obj_remove_style_all(s_lock);
+    lv_obj_set_size(s_lock, lv_pct(100), lv_pct(100));
+    lv_obj_set_pos(s_lock, 0, 0);
+    if (s_home) lv_obj_add_flag(s_home, LV_OBJ_FLAG_HIDDEN);
+    if (s_dock) lv_obj_add_flag(s_dock, LV_OBJ_FLAG_HIDDEN);
+    if (s_bar) lv_obj_add_flag(s_bar, LV_OBJ_FLAG_HIDDEN);
+    hb_screen_lock_build(s_lock, set_mode);
+}
+
+void hb_ui_unlock_done(void)
+{
+    if (s_lock) { lv_obj_delete(s_lock); s_lock = NULL; }
+    if (s_bar) lv_obj_clear_flag(s_bar, LV_OBJ_FLAG_HIDDEN);
+    page_show(s_home);
+}
 
 lv_obj_t *hb_ui_content(void) { return s_content; }
 lv_group_t *hb_ui_group(void) { return s_group; }
