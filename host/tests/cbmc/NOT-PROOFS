@@ -1,0 +1,6 @@
+# Harnesses that are not proofs. One per line: the file, two spaces, the reason.
+# Anything not listed here must be run by a cbmc step in .github/workflows/gates.yml
+# and must contain at least one __CPROVER_assert.
+stubs.c  support: models the crypto, clock, log and events so the fill proofs can run
+table.c  a printer: it lists each effect's claim row and decision, and asserts nothing
+witness.c  a witness generator run by hand to see the counterexample a proof reports

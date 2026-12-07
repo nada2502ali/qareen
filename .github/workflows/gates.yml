@@ -10,8 +10,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y gcc make
+      - run: sudo apt-get update && sudo apt-get install -y gcc make python3-pip
+      # pattern needs zig, and without it the target used to print "skipped" and exit 0,
+      # so the one gate that catches uninitialised stack reads never ran in CI (Q108).
+      - run: pip3 install --user ziglang
       - run: cd host/render && make render && make warn && make radio && make pin && make tests && make lifecycle && make pattern && make sweep && make applayer
+      # every CBMC harness accounted for, and every step asserting its own bound (Q109)
+      - run: python3 host/tests/check_cbmc.py
 
   cbmc:
     runs-on: ubuntu-latest
@@ -19,21 +24,35 @@ jobs:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y cbmc
       - name: the gate refuses a refused class whatever else is true
-        run: cd host/tests/cbmc && cbmc gate_proof.c -I../../components/qareen/src/core --function main --unwind 12
+        run: cd host/tests/cbmc && cbmc gate_proof.c -I../../components/qareen/src/core --function main --unwind 12 --unwinding-assertions
       - name: any refused class, symbolically
-        run: cd host/tests/cbmc && cbmc gate_symbolic.c -I../../components/qareen/src/core --function main --unwind 64
+        run: cd host/tests/cbmc && cbmc gate_symbolic.c -I../../components/qareen/src/core --function main --unwind 64 --unwinding-assertions
+      - name: twelve effects, twelve assertions
+        run: cd host/tests/cbmc && cbmc gate_per_effect.c -I../../components/qareen/src/core --function main --unwind 64 --unwinding-assertions
       - name: radio transmit is always refused
-        run: cd host/tests/cbmc && cbmc radio.c -I../../components/qareen/src/core --function main
+        run: cd host/tests/cbmc && cbmc radio.c -I../../components/qareen/src/core --function main --unwinding-assertions
       - name: a refused token writes nothing to the scope
-        run: cbmc host/tests/cbmc/fill/fill_proof.c components/qareen/src/core/hb_gate.c host/tests/cbmc/fill/stubs.c -Icomponents/qareen/src/core -Ihost/tests/cbmc/fill/stub -DHB_HOST_BUILD --function main --unwind 4
+        run: cbmc host/tests/cbmc/fill/fill_proof.c components/qareen/src/core/hb_gate.c host/tests/cbmc/fill/stubs.c -Icomponents/qareen/src/core -Ihost/tests/cbmc/fill/stub -DHB_HOST_BUILD --function main --unwind 4 --unwinding-assertions
       - name: confirmed implies installed and active, ALLOW implies a token
-        run: cbmc host/tests/cbmc/fill/gate_tip.c -Icomponents/qareen/src/core --function main --unwind 64
+        run: cbmc host/tests/cbmc/fill/gate_tip.c -Icomponents/qareen/src/core --function main --unwind 64 --unwinding-assertions
       # W3 is expected to FAIL: it is the counterexample that found Q96. Kept here so
       # the failure stays visible until Q96 is decided; do not "fix" it by weakening
       # the property.
-      - name: W3 (expected failure: ALLOW reachable with HB_BOOT_UNCHECKED, Q96)
-        continue-on-error: true
-        run: cbmc host/tests/cbmc/fill/w3.c components/qareen/src/core/hb_gate.c host/tests/cbmc/fill/stubs.c -Icomponents/qareen/src/core -Ihost/tests/cbmc/fill/stub -DHB_HOST_BUILD --function main --unwind 4
+      # Inverted on purpose: the day this stops finding the counterexample, Q96 has been
+      # decided and the note must be updated, so the step fails then (Q110). A
+      # continue-on-error step reports the same colour for "still fails" and "could not run".
+      - name: W3 must still find the counterexample (fails the day it stops)
+        run: |
+          if cbmc host/tests/cbmc/fill/w3.c components/qareen/src/core/hb_gate.c \
+               host/tests/cbmc/fill/stubs.c -Icomponents/qareen/src/core \
+               -Ihost/tests/cbmc/fill/stub -DHB_HOST_BUILD --function main --unwind 4 \
+               --unwinding-assertions; then
+            echo "W3 no longer finds ALLOW with HB_BOOT_UNCHECKED: Q96 has been decided."
+            echo "Update this step and the Q96 note together - a counterexample that"
+            echo "disappears is news, not a green."
+            exit 1
+          fi
+          echo "W3 still finds the counterexample: Q96 is still open, as documented."
 
   fuzz:
     runs-on: ubuntu-latest

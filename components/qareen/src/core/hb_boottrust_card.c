@@ -35,9 +35,14 @@ hb_boot_state_t hb_boot_trust_check(void)
         /* Q96, open policy question, not settled here. The manifest lives on
          * /storage, so a missing or unreadable card means the check cannot run, and
          * an UNCHECKED boot is one the gate allows. On a provisioned device that is
-         * a way past the manifest check: pull the card. The other side is that a
-         * board flashed from source has no manifest either and must keep working,
-         * and from inside the firmware the two are indistinguishable.
+         * a way past the manifest check. The threat is not a card - hb_hal_storage_mount
+         * mounts a FAT partition named "storage" from the internal SPI flash, and there
+         * is no removable medium - it is a mount failure on a damaged volume, which
+         * hb_hal_storage.c refuses to format on purpose after Q88. So the attacker
+         * model here is "corrupt the volume until the mount fails", not "remove the
+         * card". The other side is unchanged: a board flashed from source has no
+         * manifest either and must keep working, and from inside the firmware the two
+         * are indistinguishable.
          * The owner's leaning, recorded as a leaning and not as a decision: keep it
          * allowed for now, because failing closed would break every development
          * board. That is an argument for the structural fix, not against it - the
@@ -89,8 +94,11 @@ hb_boot_state_t hb_boot_trust_check(void)
                 // signatures as if they were forgeries (Q97).
                 if (!hb_boot_sig_len_ok(siglen, want)) {
                     s_state = HB_BOOT_REFUSED;
+                    // The sentence has to describe the rule that is actually applied.
+                    // It used to say "key 1 produces 72", which is the claim the range
+                    // fix disproved: the key produces 68 to 72 depending on the nonce.
                     snprintf(s_why, sizeof s_why,
-                             "signature is %u bytes; key %u produces %u",
+                             "signature is %u bytes; key %u produces 68 to %u",
                              (unsigned)siglen, (unsigned)m.key_id, (unsigned)want);
                     HB_LOGE("boot", "manifest REFUSED: %s", s_why);
                     return s_state;

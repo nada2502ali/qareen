@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""Account for every CBMC harness in the tree, and for what each cbmc step claims.
+
+Three defects this exists to stop, all found on 2026-12-07:
+
+  * a harness nobody runs - gate_per_effect.c carries 12 assertions and was in no
+    workflow step at all;
+  * a harness that asserts nothing - table.c prints and would have reported
+    "VERIFICATION SUCCESSFUL" for a file with no property in it;
+  * a bound presented as a proof - every step used --unwind N without
+    --unwinding-assertions, so a bound that was too small read exactly like a proof
+    that holds.
+
+Every .c under host/tests/cbmc is either a proof the workflow runs, or declared in
+host/tests/cbmc/NOT-PROOFS with the reason it is not one. A proof the workflow runs
+must contain an assertion, and every cbmc invocation must carry --unwinding-assertions.
+"""
+import pathlib
+import re
+import sys
+
+HERE = pathlib.Path(__file__).resolve().parent
+CBMC = HERE / "cbmc"
+NOT_PROOFS = CBMC / "NOT-PROOFS"
+WORKFLOW = HERE.parent.parent / ".github" / "workflows" / "gates.yml"
+
+
+def declared():
+    rows = {}
+    if NOT_PROOFS.exists():
+        for line in NOT_PROOFS.read_text().splitlines():
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            name, sep, why = line.partition("  ")
+            if not sep or not why.strip():
+                raise SystemExit("NOT-PROOFS: %r has no reason. A harness that is not a "
+                                 "proof must say why, or it is a proof nobody runs." % line)
+            rows[name.strip()] = why.strip()
+    return rows
+
+
+def main():
+    problems = []
+    # shell continuations join a command across lines; a checker that reads line by
+    # line would miss half of every step it is checking.
+    workflow = WORKFLOW.read_text().replace("\\\n", " ")
+    steps = [l for l in workflow.splitlines() if "cbmc " in l and "apt-get" not in l]
+    run_names = set()
+    for step in steps:
+        if "--unwinding-assertions" not in step:
+            problems.append("a cbmc step has no --unwinding-assertions, so a bound that is "
+                            "too small reads like a proof: " + step.strip()[:90])
+        for m in re.finditer(r"(?:host/tests/cbmc/|cbmc/)?([A-Za-z0-9_/]+\.c)", step):
+            run_names.add(pathlib.Path(m.group(1)).name)
+
+    skip = declared()
+    for path in sorted(CBMC.rglob("*.c")):
+        rel = path.relative_to(CBMC).as_posix()
+        if path.name in skip:
+            continue
+        if path.name not in run_names:
+            problems.append("%s is not run by any cbmc step and is not declared in "
+                            "NOT-PROOFS: a proof nobody runs is a green nobody earned" % rel)
+        text = path.read_text()
+        if "__CPROVER_assert" not in text:
+            problems.append("%s contains no __CPROVER_assert: cbmc would report SUCCESSFUL "
+                            "for a file that asserts nothing" % rel)
+
+    if problems:
+        for p in problems:
+            print("check_cbmc: " + p)
+        return 1
+    print("check_cbmc: %d harnesses, %d cbmc steps, every step asserts its bound"
+          % (len(list(CBMC.rglob("*.c"))), len(steps)))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

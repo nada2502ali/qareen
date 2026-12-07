@@ -81,6 +81,9 @@ srclist:
 
 # The app layer, asserted through the screen. Q80 and Q81 both lived in a UI callback
 # that no scene could reach, so this runs the callback and reads the row back.
+cbmc-check:
+	@python3 ../tests/check_cbmc.py
+
 applayer: render
 	@python3 ../tests/check_applayer.py
 
@@ -104,12 +107,12 @@ mutation:
 ZIG ?= $(shell python3 -c "import ziglang,os;print(os.path.join(os.path.dirname(ziglang.__file__),'zig'))" 2>/dev/null)
 
 pattern:
-	@test -n "$(ZIG)" || { echo "pattern: no zig installed, skipped (pip install ziglang)"; exit 0; }
+	@test -n "$(ZIG)" || { 	  if [ -n "$$CI" ]; then 	    echo "pattern: no zig installed and CI is set - this gate catches uninitialised"; 	    echo "pattern: stack reads and cannot be skipped silently in CI (Q108)"; exit 1; 	  else echo "pattern: no zig installed, skipped (pip install ziglang)"; exit 0; fi; }
 	@mkdir -p obj-pattern
 	@set -e; for f in $(SRC_HB); do \
 	  $(ZIG) cc -O1 -g -ftrivial-auto-var-init=pattern -DHB_HOST_BUILD -DLV_CONF_INCLUDE_SIMPLE $(HOST_INCS) -c $$f -o obj-pattern/$$(basename $$f .c).o; done
 	@$(ZIG) cc -o render-pattern $(filter-out $(patsubst %.c,obj/%.o,$(notdir $(SRC_HB))),$(OBJ)) obj-pattern/*.o -lm
-	@set -e; for a in gpio sensors logs files settings wifi ble csi ir nfc subghz; do \
+	@set -e; for a in $$(./render apps); do \
 	  ./render-pattern app $$a >/dev/null || { echo "pattern: app $$a died under -ftrivial-auto-var-init=pattern"; exit 1; }; done
 	@./render-pattern rowfmt | tail -1
 	@./render-pattern lifecycle wifi | tail -1

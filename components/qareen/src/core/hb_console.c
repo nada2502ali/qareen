@@ -223,9 +223,10 @@ static void run(char *line)
             vTaskDelay(pdMS_TO_TICKS(100));
             esp_restart();
         }
-        printf("%s: not in recovery. The normal command set is not available on a\n"
-               "device whose manifest disowns this image; reads, verify, head and\n"
-               "reboot are.\n", line);
+        // The command was typed *in* recovery; saying "not in recovery" told the person
+        // the opposite of what was true (Q99).
+        printf("recovery: '%s' is not one of the commands available here. Reads, verify,\n"
+               "head and reboot are; this console is not the normal command set.\n", line);
         return;
     }
 
@@ -314,9 +315,20 @@ void hb_console_start(void)
     // where the device needs to be made bootable again, and the only case where
     // the normal command set is not offered.
     char why[160] = "";
-    s_recovery = (hb_boot_trust_state(why, sizeof why) == HB_BOOT_REFUSED);
-    if (s_recovery)
+    const hb_boot_state_t bs = hb_boot_trust_state(why, sizeof why);
+    /* Two ways to land here, and the person is told which one. A manifest that is
+     * present and disowns this image is the REFUSED case; a device that cannot check
+     * the manifest it booted - no key it holds, or the manifest could not be read -
+     * is the UNVERIFIABLE case, and it used to keep the normal console while every
+     * gated effect was refused, which left a device that could not restart at all
+     * except by pulling power (Q99). */
+    s_recovery = (bs == HB_BOOT_REFUSED || bs == HB_BOOT_UNVERIFIABLE);
+    if (bs == HB_BOOT_REFUSED)
         printf("\nRECOVERY CONSOLE: this device booted an image its own manifest disowns\n"
+               "(%s). Only reads and a restart are available, and every action here is\n"
+               "recorded as recovery. This is not the normal console.\n", why);
+    else if (bs == HB_BOOT_UNVERIFIABLE)
+        printf("\nRECOVERY CONSOLE: this device could not check the image it booted\n"
                "(%s). Only reads and a restart are available, and every action here is\n"
                "recorded as recovery. This is not the normal console.\n", why);
 
