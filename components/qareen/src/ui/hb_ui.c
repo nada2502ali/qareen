@@ -755,6 +755,26 @@ static void apply_budget(const page_budget_t *b)
     s_activity_lines = b->activity_lines;
 }
 
+/* Does the app's column need more room than the region gives it? Measured from
+ * the column itself, so the answer is about this page and not about a constant. */
+static bool column_overflows(lv_obj_t *w, int32_t content)
+{
+    if (!w || content <= 0) return false;
+    const int32_t pad_t = (int32_t)lv_obj_get_style_pad_top(w, 0);
+    const int32_t pad_b = (int32_t)lv_obj_get_style_pad_bottom(w, 0);
+    const int32_t avail = content - pad_t - pad_b;
+    const uint32_t n = lv_obj_get_child_count(w);
+    if (!n) return false;
+    const int32_t gap = (int32_t)lv_obj_get_style_pad_row(w, 0);
+    int32_t total = gap * (int32_t)(n - 1);
+    for (uint32_t i = 0; i < n; i++) {
+        lv_obj_t *c = lv_obj_get_child(w, i);
+        if (lv_obj_has_flag(c, LV_OBJ_FLAG_HIDDEN)) continue;
+        total += (int32_t)lv_obj_get_height(c);
+    }
+    return total > avail;
+}
+
 int hb_ui_app_region(void)
 {
     // The content region the app page will get, from the one place that decides
@@ -872,9 +892,21 @@ void hb_ui_open_app(const char *id)
     // Fit the page from the panel height down, from the budget and not from a set
     // of numbers measured once on one board.
     const bool actions_used = lv_obj_get_child_count(s_app_actions) > 0;
-    const page_budget_t b = page_budget(actions_used);
-    apply_budget(&b);
-    lv_obj_update_layout(s_app);
+    page_budget_t b = page_budget(actions_used);
+    // The activity strip gives up its lines before the app loses a row (D87's
+    // order, applied to the need the column actually has rather than to a
+    // constant): a 240x240 board spends 66 px on the strip and 89 on the app,
+    // and the strip is the part that can go.
+    const int32_t disp_h = (int32_t)lv_display_get_vertical_resolution(NULL);
+    for (int guard = 0; guard <= HB_ACTIVITY_LINES_MAX; guard++) {
+        apply_budget(&b);
+        lv_obj_update_layout(s_app);
+        if (!column_overflows(s_app_workspace, b.content)) break;
+        if (b.activity_lines <= 0) break;
+        b.activity_lines--;
+        b.activity = activity_height(b.activity_lines);
+        b.content = disp_h - b.status - b.header - b.actions - b.activity;
+    }
     fit_workspace(s_app_workspace, &b);
     const int32_t leftover = snap_workspace(s_app_workspace, &b);
     lv_obj_update_layout(s_app);

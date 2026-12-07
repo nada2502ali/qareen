@@ -121,20 +121,35 @@ static void make_cb(lv_event_t *e)
 
 static lv_obj_t *view(lv_obj_t *parent)
 {
-    lv_obj_t *p = hb_app_panel(parent, "HB SHELL", 230);
-    s_out = lv_label_create(p);
+    // Heights from the region the page will get (D93), the app_ble shape: the
+    // output takes what is left after the command bar and the body scrolls, so a
+    // long session is readable instead of drawn over the panel's own edge. On a
+    // board too short for three rows of commands the bar gives up two of them and
+    // scrolls sideways, because the output is what the app is for.
+    const int region = hb_app_region_h();
+    const int rows = region >= 150 ? 3 : 1;
+    const int bar_h = rows * (hb_fonts()->f_sm->line_height + 8) + 8;
+    int out_h = region - bar_h - 20;
+    if (out_h < 3 * hb_fonts()->f_xs->line_height)
+        out_h = 3 * hb_fonts()->f_xs->line_height;
+    lv_obj_t *p = hb_app_panel(parent, "HB SHELL", out_h);
+    lv_obj_t *body = hb_app_body_h(p, out_h);
+    s_out = lv_label_create(body);
     lv_label_set_text(s_out, "QAREEN shell\n> type a command below\n");
     hb_theme_label(s_out, HB_C_CYAN, hb_fonts()->f_xs);
-    lv_obj_set_width(s_out, lv_pct(96));
-    lv_obj_align(s_out, LV_ALIGN_TOP_LEFT, 0, 22);
+    lv_obj_set_width(s_out, lv_pct(100));
     lv_label_set_long_mode(s_out, LV_LABEL_LONG_WRAP);
     s_buf[0] = 0;
     out("QAREEN shell\n> commands are permission checked\n");
 
-    lv_obj_t *bar = hb_app_panel(parent, NULL, 78);
-    lv_obj_set_flex_flow(bar, LV_FLEX_FLOW_ROW_WRAP);
+    lv_obj_t *bar = hb_app_panel(parent, NULL, bar_h);
+    lv_obj_set_flex_flow(bar, rows > 1 ? LV_FLEX_FLOW_ROW_WRAP : LV_FLEX_FLOW_ROW);
     lv_obj_set_style_pad_column(bar, 6, 0);
     lv_obj_set_style_pad_row(bar, 6, 0);
+    if (rows == 1) {
+        lv_obj_set_scroll_dir(bar, LV_DIR_HOR);
+        lv_obj_set_scrollbar_mode(bar, LV_SCROLLBAR_MODE_AUTO);
+    }
     for (size_t i = 0; i < NCMDS; i++)
         hb_button(bar, CMDS[i].name, CMDS[i].perm ? HB_C_CYAN : HB_C_BLUE, make_cb, (void *)CMDS[i].name);
     return p;

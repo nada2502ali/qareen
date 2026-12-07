@@ -891,15 +891,16 @@ so the panel collapsed to its title and clipped the body away. hb_app_body_h() n
 states the panel's height - the title's line box plus the body, with the panel's own
 padding counted in - rather than hoping the layout would find it.
 
-The Terminal, two attempts and both reverted: (a) body height from the region plus
-the panel height stated, which put the output panel's title at the bottom edge of
-the region with the body off-screen on a 240x240 board; (b) the same with the
-command bar giving up two of its three rows and scrolling sideways, which changed
-nothing on that board because the column still sits below the content region. The
-Terminal's problem is one level up from the view: its column is taller than the
-region the page gives it, and the page's snap can only end the page, not make room.
-That is the next piece of work and it is a page-level question, not another view
-rewrite.
+The Terminal, answered at the page level rather than in the view. Two view-level
+attempts failed first and are recorded because they failed for the same reason both
+times: on a 240x240 board the app page spends 66 px on the activity strip and 89 on
+the app, and no arrangement inside 89 px holds an output panel and a command bar. So
+the strip yields: before the page gives the app its region, it measures whether the
+app's column fits and drops activity lines one at a time until it does, which is
+D87's give-up order applied to the need the column actually has instead of to a
+constant. The Terminal then gets 155 px on that board, keeps three rows of commands,
+and the output is whole. On the 135 px board the strip goes entirely and the bar
+drops to one row that scrolls sideways, which is the app's own written give-up.
 
 Still open, and it is not what T6 measures: app views whose rows are laid out at
 absolute offsets inside a fixed-height body draw over their own panel when the body
