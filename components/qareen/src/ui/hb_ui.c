@@ -877,7 +877,15 @@ void hb_ui_open_app(const char *id)
         // Each refusal says the thing that actually refused it. The old pair told
         // an operator to grant permissions when the app was simply not armed,
         // which sends them to the wrong screen and leaves the real cause unstated.
-        const char *why = r == HB_ERR_SCOPE
+        const char *why = r == HB_ERR_REGISTER
+            ? "The register refuses this class of application. No permission changes that."
+            : r == HB_ERR_IMAGE
+            ? "This device's manifest disowns the running image. Flash the signed build, then start it again."
+            : r == HB_ERR_IMAGE_UNVERIFIED
+            ? "The device could not verify its own image, so it will not run this. Check the manifest."
+            : r == HB_ERR_TOKEN
+            ? "The scope token in force does not cover this application. Install one that does."
+            : r == HB_ERR_SCOPE
             ? "This application only runs inside a scope a signed token authorises. Install one in Mission Center."
             : r == HB_ERR_UNRECORDED
             ? "The device could not write the authorisation record. Check the card, then start it again."

@@ -88,10 +88,23 @@ hb_result_t hb_app_launch(const char *id)
             HB_LOGW("app", "%s denied: %s", id, hb_gate_decision_name(g));
             /* Q193: three refusals, three codes. A card that cannot take the record is not
              * a permissions problem, and telling the operator to grant permissions for it
-             * sends them to a screen that cannot fix it. */
-            return g == HB_GATE_REFUSED_SCOPE ? HB_ERR_SCOPE
-                 : g == HB_GATE_REFUSED_UNRECORDED ? HB_ERR_UNRECORDED
-                 : HB_ERR_PERM;
+             * sends them to a screen that cannot fix it. Q200: the same fault for the other
+             * four - the gate answers six refusals for a launch and everything that was not
+             * SCOPE or UNRECORDED came back as HB_ERR_PERM, whose sentence is about granting
+             * a permission that none of them is asking for. */
+            switch (g) {
+            case HB_GATE_REFUSED_SCOPE:            return HB_ERR_SCOPE;
+            case HB_GATE_REFUSED_UNRECORDED:       return HB_ERR_UNRECORDED;
+            case HB_GATE_REFUSED_REGISTER:         return HB_ERR_REGISTER;
+            case HB_GATE_REFUSED_IMAGE:            return HB_ERR_IMAGE;
+            case HB_GATE_REFUSED_IMAGE_UNVERIFIED: return HB_ERR_IMAGE_UNVERIFIED;
+            case HB_GATE_REFUSED_TOKEN:            return HB_ERR_TOKEN;
+            case HB_GATE_REFUSED_PERM:             return HB_ERR_PERM;
+            default:
+                /* Not a refusal this build knows. The caller still refuses to start, and the
+                 * screen says it cannot start rather than naming a cause it has not got. */
+                return HB_ERR;
+            }
         }
     }
     if (s->app->needs_confirm && !s->armed) {

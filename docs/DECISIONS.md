@@ -2236,7 +2236,11 @@ record names), put the artifact back and report the record as existing (chosen).
 fails returns the write error, so a broken record is never reported as a good one. The write
 sequence moved into one helper because the restore path needs exactly the guarantees of the
 first write, and the Q122 directory sync once landed on a dead function while a copy of the
-sequence went without it.
+sequence went without it. The restore's failure modes are the first write's: a failed temp
+write or rename leaves the artifact untouched, a read-back that differs removes the file it
+just wrote (a file whose bytes are not the bytes is worse than no file), and every one of them
+returns the write error, so a half-restored record is refused rather than reported as a good
+one.
 
 ## Q199 face 2 - a boot id, and why the payload carries the wall clock too
 launch_ms is monotonic and restarts near zero at every boot, so the duplicate window was
@@ -2285,3 +2289,12 @@ cannot carry past the NUL - the name in hand is "a". The vector now asserts the 
 instead of a refusal the function cannot perform. The fuzzer stays out of the push gate and the
 reason is written in excluded.txt: `make -C host/tests fuzz` runs a fixed campaign with a fixed
 seed, so a gate on it would measure the seed rather than the parser.
+
+## Q203 follow-up - the two errors, and where the shape of a pass is written down
+The tests gate hid its own failure twice over, independently: check_tests.py counted the list
+of suites and printed it as if it were the run, and `make tests` stopped at the first suite that
+did not build. Either alone would have shown something wrong. Together they produced a line
+that read as coverage, and neither component could see the other's error. Both are fixed, and
+docs/GATES.md records the last line and exit code of every gate so the next person quoting one
+has a shape to compare against instead of a feeling - and so a filtered grep, which is how the
+false number survived nine commits, has nothing to hide behind.

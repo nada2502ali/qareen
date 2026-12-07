@@ -29,6 +29,15 @@ typedef enum {
      * not take the record - the gate already distinguished the two, and the collapse happened
      * on the way to the UI (Q193). */
     HB_ERR_UNRECORDED = -9,
+    /* Q200: an app launch can be refused by six different checks, and four of them were
+     * reported as HB_ERR_PERM, whose sentence tells the operator to grant permissions. None of
+     * these four is fixed by granting one: the register refuses the class, the manifest
+     * disowns or cannot vouch for the running image, and the token in force does not cover the
+     * action. A wrong sentence sends the operator to a screen that cannot help. */
+    HB_ERR_REGISTER = -10,
+    HB_ERR_IMAGE = -11,
+    HB_ERR_IMAGE_UNVERIFIED = -12,
+    HB_ERR_TOKEN = -13,
 
     /* Q202: these were #defines in hb_crypto.h and hb_store.h. A name table in this header
      * could only see them in a translation unit that happened to include both, and the guards
@@ -82,6 +91,10 @@ static inline const char *hb_result_name(hb_result_t r)
     case HB_ERR_BUSY:                return "busy";
     case HB_ERR_ARG:                 return "bad argument";
     case HB_ERR_UNRECORDED:          return "the authorisation could not be recorded";
+    case HB_ERR_REGISTER:            return "the register refuses this class";
+    case HB_ERR_IMAGE:               return "the manifest disowns the running image";
+    case HB_ERR_IMAGE_UNVERIFIED:    return "the running image could not be verified";
+    case HB_ERR_TOKEN:               return "the scope token does not cover this action";
     case HB_ERR_MANIFEST_FORMAT:     return "the manifest cannot be read";
     case HB_ERR_MANIFEST_TARGET:     return "the manifest names another device";
     case HB_ERR_MANIFEST_SIG:        return "the manifest signature does not verify";
