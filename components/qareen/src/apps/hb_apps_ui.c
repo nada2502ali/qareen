@@ -214,7 +214,15 @@ lv_obj_t *hb_app_row(lv_obj_t *parent, const char *left, const char *right, uint
     lv_txt_get_size(&nsz, left, hb_fonts()->f_sm, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
     lv_txt_get_size(&vsz, right, hb_fonts()->f_sm, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
     const bool stacked = (nsz.x + vsz.x + 8) > avail;
-    if (stacked) rh = (lv_coord_t)(2 * hb_fonts()->f_sm->line_height + 4);
+    if (stacked) {
+        /* Two lines is the assumption, not the measurement: "Out of scope blocked"
+         * needs two lines of its own at 130 px, so the row was one line short and
+         * the key hung 2 px above it while the value hung 1 px below (Q42). Ask
+         * the text how tall it is at the width the row will have. */
+        lv_point_t wrapped;
+        lv_txt_get_size(&wrapped, left, hb_fonts()->f_sm, 0, 0, avail, LV_TEXT_FLAG_NONE);
+        rh = (lv_coord_t)(wrapped.y + hb_fonts()->f_sm->line_height + 4);
+    }
     lv_obj_set_size(r, lv_pct(100), rh);
     lv_obj_set_flex_flow(r, stacked ? LV_FLEX_FLOW_COLUMN : LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(r, stacked ? LV_FLEX_ALIGN_CENTER : LV_FLEX_ALIGN_SPACE_BETWEEN,
