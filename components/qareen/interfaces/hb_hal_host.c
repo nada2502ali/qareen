@@ -93,7 +93,8 @@ hb_result_t hb_hal_gpio_read(int p, int *l)
     if (getenv("HB_GPIO_READ_FAIL")) { if (l) *l = -1; return HB_ERR_NO_HW; }
     /* HB_GPIO_READ_SEQ="1,fail" answers 1 to the first read and refuses the second,
      * which is the only way to assert that a failed read leaves the level row at the
-     * value the last good read put there rather than printing a zero over it (Q81). */
+     * value the last good read put there rather than printing the failed read's -1 over
+     * it (Q81). */
     static char seq[64];
     static int at;
     static bool loaded;

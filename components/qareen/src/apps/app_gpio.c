@@ -138,10 +138,13 @@ static void read_cb(lv_event_t *e)
 {
     (void)e;
     int lvl = 0;
-    /* Both return values used to be discarded and lvl started at 0, so a read that
-     * failed was shown as "GPIO 5 reads 0" with the state chip reading READ. The
-     * Sensors app says "read failed" in red for the same case, and this is the same
-     * fact (Q81). */
+    /* The return value used to be discarded and lvl was assigned whatever the HAL left
+     * in it, so a read that failed was shown as a level: the fake HAL returns -1 for a
+     * refused read, so the row read "GPIO 5 reads -1" - a number that is not a pin level -
+     * with the state chip reading READ. (0 was only what appeared when the HAL left the
+     * value untouched; the defect is the row printing a level for a read that did not
+     * happen.) The Sensors app says "read failed" in red for the same case, and this is
+     * the same fact (Q81). */
     if (s_pin < 0 || hb_hal_gpio_config(s_pin, false) != HB_OK) {
         say2("No pin to read: this board exposes none.", "No pin", HB_C_WARN);
         hb_appbox_set_state(s_box, "NO PIN", HB_C_WARN);

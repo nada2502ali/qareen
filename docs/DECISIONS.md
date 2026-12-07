@@ -1816,8 +1816,12 @@ was never driven: the screen said the pin moved and the footer said it did not. 
 flip is a pending value now (`s_pending`), the effect body drives that value, and the
 shown level is committed only when the gate allowed it.
 
-Q81. `read_cb` discarded both return values and started `lvl` at 0, so a read that
-failed was displayed as "GPIO 5 reads 0" with the state chip reading READ. It now
+Q81. `read_cb` discarded both return values and displayed whatever the HAL left in `lvl`,
+so a read that failed was displayed as a level with the state chip reading READ. The fake
+HAL returns -1 for a refused read, so the row read "GPIO 5 reads -1" - a number that is
+not a pin level. (It read 0 only where a HAL left the value untouched, which is why "the
+row showed 0" is the wrong description of this defect: a test that pins 0 would pass for
+the wrong reason against a different fake.) It now
 reports "Read failed: the pin did not answer." in danger red with a FAILED chip, which
 is what the Sensors app already does for the same fact, and a page with no pin says so
 instead of reading pin -1.
@@ -1912,8 +1916,8 @@ Three pieces close it for app_gpio, and they are the pattern for the other thirt
 
 Each case was checked against the defect it guards, which is the only reason to trust it:
 put the Q80 write back before the refusal branch and the refused-drive case goes red
-("the level row moved from '0' to '1' on a path that must not move it"); put the Q81 zero
-into the failure branch and the failed-read case goes red ("from '1' to '0'"). Both cases
+("the level row moved from '0' to '1' on a path that must not move it"); put the Q81
+assignment back into the failure branch and the failed-read case goes red. Both cases
 are green on the tree as it stands. The third case is the control that shows the row can
 move at all - without it, every "unchanged" assertion would pass for the wrong reason.
 
@@ -1921,7 +1925,7 @@ move at all - without it, every "unchanged" assertion would pass for the wrong r
 
 An "unchanged" assertion is only evidence when a control proves the value could have
 changed. The failed-read case passed against the reintroduced Q81 defect because the row
-already read "0" and printing 0 over it changed nothing; the same shape as a gate that
+already read the value the defect wrote and writing it again changed nothing; the same shape as a gate that
 cannot fail and a mutation survivor that is really an equivalent mutant. Every case from
 here that asserts something stayed the same names the control that shows it could have
 moved.

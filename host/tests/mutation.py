@@ -30,6 +30,7 @@ MUTATE = pathlib.Path.home() / ".local/bin/mutate"
 # Seconds for one compile or link. A mutant that hangs the compiler must cost one
 # mutant, not the batch (a run timeout alone does not cover the build).
 BUILD_TIMEOUT = 60
+RUN_TIMEOUT = 20     # a mutant that hangs the suite is unmeasurable, not killed
 
 
 def deps_of(suite):
@@ -75,18 +76,41 @@ def build(suite, sources, include_dir, work, mutant_text=None, mutated=None):
         try:
             r = subprocess.run(cmd, capture_output=True, timeout=BUILD_TIMEOUT)
         except subprocess.TimeoutExpired:
-            return False, None, None
+            return False, None, None, "build timeout"
         if r.returncode != 0:
-            return False, None, None
+            return False, None, None, "does not compile"
         objs.append(str(obj))
     exe = work / "suite"
     link = ["cc", "-o", str(exe)] + objs + ["-lm"]
     try:
         if subprocess.run(link, capture_output=True, timeout=BUILD_TIMEOUT).returncode != 0:
-            return False, None, None
+            return False, None, None, "does not link"
     except subprocess.TimeoutExpired:
-        return False, None, None
-    return True, mutant_obj, exe
+        return False, None, None, "build timeout"
+    return True, mutant_obj, exe, None
+
+
+ORIGINAL = []
+
+
+def changed_lines(mfile):
+    """The original line and the mutant line, so a survivor can be read without a diff.
+
+    A bare mutant number is unactionable: the rd16 finding only became legible because
+    the five survivors all showed the same `p[1] << 8` line with its shift changed.
+    """
+    try:
+        orig = ORIGINAL
+        mut = mfile.read_text().splitlines()
+    except OSError:
+        return ("?", "?")
+    import difflib
+    for a, b in zip(orig, mut):
+        if a != b:
+            return (a.strip(), b.strip())
+    if len(orig) != len(mut):
+        return ("line count %d" % len(orig), "line count %d" % len(mut))
+    return ("(no line differs)", "(no line differs)")
 
 
 def objhash(exe):
@@ -98,7 +122,9 @@ def objhash(exe):
 def main():
     if len(sys.argv) < 3:
         sys.exit(__doc__)
+    global ORIGINAL
     target = pathlib.Path(sys.argv[1]).resolve()
+    ORIGINAL = target.read_text().splitlines()
     suite = pathlib.Path(sys.argv[2]).resolve()
     limit = int(sys.argv[sys.argv.index("--max") + 1]) if "--max" in sys.argv else 0
 
@@ -131,11 +157,11 @@ def main():
             print("mutation: %s is not in the suite's deps line, so mutating it would "
                   "change nothing the suite compiles" % target.name)
             return 1
-        base_ok, base_obj, base_exe = build(suite, sources, inc, work)
+        base_ok, base_obj, base_exe, base_why = build(suite, sources, inc, work)
     else:
         mutated = None
         hdr.write_text(target.read_text())
-        base_ok, base_obj, base_exe = build(suite, sources, inc, work)
+        base_ok, base_obj, base_exe, base_why = build(suite, sources, inc, work)
     if not base_ok:
         print("mutation: the suite does not build against the baseline")
         return 1
@@ -152,33 +178,57 @@ def main():
     blocks = sorted(work.glob(target.stem + ".mutant.*"), key=mnum)
     if limit:
         blocks = blocks[:limit]
-    survivors, equivalent, killed, broken = [], 0, 0, 0
+    survivors, equivalent, killed, broken, unmeasurable = [], 0, 0, 0, []
     for i, mfile in enumerate(blocks):
         if is_c:
-            ok, obj, exe = build(suite, sources, inc, work, mfile.read_text(), mutated)
+            ok, obj, exe, why = build(suite, sources, inc, work, mfile.read_text(), mutated)
         else:
             hdr.write_text(mfile.read_text())
-            ok, obj, exe = build(suite, sources, inc, work)
+            ok, obj, exe, why = build(suite, sources, inc, work)
         if not ok:
-            broken += 1
+            # A mutant the compiler could not even build says nothing about the suite.
+            # A mutant that trips a timeout says nothing either, and it used to look like
+            # a slow run rather than a stuck one: the whole batch waited on it. Both are
+            # excluded, and both are printed - an excluded count nobody sees is how a
+            # score reads as 8% when the real figure is 51%.
+            if why == "build timeout":
+                unmeasurable.append(mnum(mfile))
+            else:
+                broken += 1
             continue
         if objhash(obj if obj else exe) == base_hash:
             equivalent += 1
             continue
         try:
-            run_rc = subprocess.run([str(exe)], capture_output=True, timeout=30).returncode
+            run_rc = subprocess.run([str(exe)], capture_output=True, timeout=RUN_TIMEOUT).returncode
         except subprocess.TimeoutExpired:
-            run_rc = -1     # a mutant that hangs the suite is killed, not a survivor
+            # Neither killed nor survived: the suite did not answer. Folding a hang into
+            # "killed" would credit the suite for a mutant it never judged.
+            unmeasurable.append(mnum(mfile))
+            continue
         if run_rc == 0:
-            survivors.append(mnum(mfile))
+            survivors.append((mnum(mfile), changed_lines(mfile)))
         else:
             killed += 1
 
+    measurable = killed + len(survivors)
+    pct = (100.0 * killed / measurable) if measurable else 0.0
     print(f"mutation: {len(blocks)} mutants, {killed} killed, {equivalent} equivalent, "
-          f"{broken} did not compile, {len(survivors)} survived")
+          f"{broken} did not compile, {len(unmeasurable)} unmeasurable, "
+          f"{len(survivors)} survived")
+    print(f"mutation: score {pct:.0f}% ({killed} of {measurable}) - against mutants that "
+          f"change the binary, not against all {len(blocks)}: a mutant that does not "
+          f"compile was never a question the suite could answer")
+    print("mutation: the object-identity filter is target-dependent, not universal - "
+          "0 of 200 equivalent on hb_token.c, 69 of 101 on hb_gate.h - so the equivalent "
+          "count describes this target, not the technique")
+    if unmeasurable:
+        print("mutation: unmeasurable (timed out, counted as neither killed nor survived):",
+              unmeasurable[:20])
     if survivors:
-        print("mutation: survivors (a changed program the suite still accepts):",
-              survivors[:20])
+        print("mutation: survivors (a changed program the suite still accepts):")
+        for num, pair in survivors[:20]:
+            print(f"  {num}: {pair[0]}   ->   {pair[1]}")
         return 1
     return 0
 

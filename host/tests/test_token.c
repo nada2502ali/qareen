@@ -137,6 +137,27 @@ int main(void)
            hb_token_verify(b, n, fake_verify, now + 7200, HB_CLOCK_MONOTONIC, NULL),
            HB_TOKEN_ERR_CLOCK);
 
+    /* rd64's high half. Every token in this file kept both instants under 2^32, so
+     * rd32(p+4) << 32 could be mutated to << 0, << -1 or << 33 and nothing noticed:
+     * five survivors in one slice, one cause. A window that lives entirely above 2^32
+     * makes the high half load-bearing - read it wrong and a valid token is refused. */
+    const int64_t big = (int64_t)1 << 32;
+    n = build(b, "192.168.1.0/24", all, big + 100, big + 5000, 0, 7, 0);
+    expect("a window above 2^32, now inside it",
+           hb_token_verify(b, n, fake_verify, big + 1000, HB_CLOCK_SNTP, &t), HB_TOKEN_OK);
+    checks++;
+    if (t.not_before != big + 100 || t.not_after != big + 5000) {
+        failures++;
+        printf("FAIL window above 2^32: not_before %ld not_after %ld\n",
+               (long)t.not_before, (long)t.not_after);
+    }
+    expect("a window above 2^32, now before it",
+           hb_token_verify(b, n, fake_verify, big + 50, HB_CLOCK_SNTP, NULL),
+           HB_TOKEN_ERR_NOT_YET);
+    expect("a window above 2^32, now after it",
+           hb_token_verify(b, n, fake_verify, big + 6000, HB_CLOCK_SNTP, NULL),
+           HB_TOKEN_ERR_EXPIRED);
+
     // The other mode: issued as a session cap with no wall window at all. It runs
     // where there is no disciplined clock, and only that mode does.
     n = build(b, "192.168.1.0/24", all, 0, 0, 900, 7, HB_TOKEN_FLAG_MONOTONIC_ONLY);
