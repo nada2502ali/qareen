@@ -1,14 +1,11 @@
-# Test fixtures only
+# Test fixtures
 
-The two key pairs in this directory are test keys for the host crypto suite
-(`host/tests/test_crypto.c`). They exist so the suite can sign a manifest and an
-evidence head and then prove that a tampered one fails.
+These are throwaway keys, generated for the host test suite only. They sign
+nothing outside `host/tests`, they are not compiled into firmware, and they are
+not the repository deploy key (that key lives only in the operator's SSH
+directory and never enters this tree). Their whole purpose is to let the crypto
+and evidence tests run without a device or a network.
 
-- `manifest-signing.*` signs the update manifest in the tests (ECDSA P-256).
-- `evidence-signing.*` signs the evidence head in the tests (RSA-PSS 3072).
-
-They are not device keys, they are not provisioned anywhere, and they must never
-be copied onto a device. The device-side public keys are separate and are
-compiled in or provisioned per unit (file 06). Treat anything signed with these
-keys as worthless: the private halves are in the repository on purpose so the
-suite can run offline.
+If you are reading this because a secret scanner flagged `*.key.pem` here: the
+flag is expected. Rotating them is harmless, just regenerate and re-run
+`make -C host/tests test`.
