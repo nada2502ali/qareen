@@ -81,5 +81,8 @@ done
 if [ "$n" -eq 0 ]; then
   echo "sweep: FAIL - 0 frames checked, so nothing was asserted"; exit 1
 fi
-echo "sweep: $n frames, $fail failed"
+# A pass that does not say what it ran is a number with no denominator: the binary's build time and the
+# newest source it was checked against travel with the count.
+NEWEST=$(find ../../components/qareen . ../port -name '*.c' -printf '%T@ %p\n' 2>/dev/null | sort -rn | head -1 | cut -d' ' -f2-)
+echo "sweep: $n frames, $fail failed (render built $(date -r ./render '+%Y-%m-%dT%H:%M:%S'), newest source ${NEWEST:-none})"
 [ "$fail" -eq 0 ] || exit 1
