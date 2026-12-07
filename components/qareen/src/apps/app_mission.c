@@ -6,12 +6,21 @@
 #include <stdio.h>
 #include <string.h>
 
+// The scope-token caveat, in the list rather than beside it: on a 170 px board it
+// is nine lines and left no room for the rows or the buttons.
+#define MISSION_NOTE \
+    "Every offensive application refuses to start without a signed scope token. The " \
+    "token names the target, the operator and an expiry, the device verifies it, and " \
+    "each action it unlocks is written into the evidence case."
+
 static lv_obj_t *s_body;
 
 static void render(void)
 {
     if (!s_body) return;
     lv_obj_clean(s_body);
+    // Re-added on every rebuild: the caveat is part of the list, not decoration.
+    hb_app_note(s_body, MISSION_NOTE, HB_C_TXT2);
     const hb_scope_t *sc = hb_scope_current();
     char b[64];
     hb_app_row(s_body, "Assessment", hb_scope_active() ? sc->id : "none",
@@ -76,27 +85,24 @@ static void evidence_cb(lv_event_t *e)
 
 static lv_obj_t *view(lv_obj_t *parent)
 {
-    lv_obj_t *p = hb_app_panel(parent, "ASSESSMENT SCOPE", 220);
-    lv_obj_t *body = lv_obj_create(p);
-    lv_obj_remove_style_all(body);
-    lv_obj_set_size(body, lv_pct(100), 180);
-    lv_obj_align(body, LV_ALIGN_TOP_LEFT, 0, 20);
-    lv_obj_set_flex_flow(body, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_style_pad_row(body, 2, 0);
-    s_body = body;
-
-    hb_app_note(parent, "Every offensive application refuses to start without a signed scope token. The "
-                        "token names the target, the operator and an expiry, the device verifies it, and "
-                        "each action it unlocks is written into the evidence case.", HB_C_TXT2);
-
-    lv_obj_t *bar = hb_app_panel(parent, NULL, 44);
-    lv_obj_set_flex_flow(bar, LV_FLEX_FLOW_ROW);
-    lv_obj_set_style_pad_column(bar, 8, 0);
+    // Heights from the region (D93). The note lives in the body, not beside it:
+    // this paragraph is nine lines on a 170 px board and there is no room for it,
+    // the rows and the bar at once. Inside the scroll it stays readable and the
+    // buttons stay on the screen.
+    lv_obj_t *bar = hb_app_bar(parent);
     hb_button(bar, "NEW", HB_C_BLUE, new_scope_cb, NULL);
     hb_button(bar, "TOKEN", HB_C_WARN, install_cb, NULL);
     hb_button(bar, "END", HB_C_TXT2, end_cb, NULL);
     hb_button(bar, "SAVE NOTE", HB_C_CYAN, evidence_cb, NULL);
+    lv_obj_update_layout(bar);
+    const int body_h = hb_app_body_for((int)lv_obj_get_height(bar));
+    lv_obj_t *p = hb_app_panel(parent, "ASSESSMENT SCOPE", body_h);
+    lv_obj_t *body = hb_app_body_h(p, body_h);
+    lv_obj_set_style_pad_row(body, 2, 0);
+    s_body = body;
+    lv_obj_move_to_index(p, 0);
     render();
+    hb_app_body_fit(body);
     return body;
 }
 
