@@ -568,7 +568,7 @@ static void fit_workspace(lv_obj_t *w, const page_budget_t *b)
     // workspace scrolls instead, which is honest and reversible; a clipped line
     // is neither.
     lv_obj_set_scroll_dir(w, LV_DIR_VER);
-    lv_obj_set_scrollbar_mode(w, LV_SCROLLBAR_MODE_ON);
+    lv_obj_set_scrollbar_mode(w, LV_SCROLLBAR_MODE_AUTO);
     lv_obj_update_layout(w);
 }
 
@@ -908,6 +908,13 @@ void hb_ui_open_app(const char *id)
         apply_budget(&rb);
         fit_workspace(s_app_workspace, &rb);
         snap_workspace(s_app_workspace, &rb);
+        /* A scroll bar for four pixels of overflow says "there is more" when there is
+         * nothing more: the card's own bottom padding is the whole scroll range, and the
+         * refused screen drew a bar beside its single sentence with an empty third of the
+         * screen below it. Below a few pixels the page is not scrollable in any sense a
+         * person means, so the bar goes. */
+        if (lv_obj_get_scroll_bottom(s_app_workspace) <= 6)
+            lv_obj_set_scrollbar_mode(s_app_workspace, LV_SCROLLBAR_MODE_OFF);
         return;
     }
 
@@ -1342,11 +1349,14 @@ lv_obj_t *hb_ui_workspace(lv_obj_t *parent)
     lv_obj_set_style_pad_row(w, shortp ? 2 : (tight ? 6 : 10), 0);
     lv_obj_set_flex_flow(w, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_scroll_dir(w, LV_DIR_VER);
-    lv_obj_set_scrollbar_mode(w, LV_SCROLLBAR_MODE_ON);
+    lv_obj_set_scrollbar_mode(w, LV_SCROLLBAR_MODE_AUTO);
     /* A page that continues below the fold has to say so. The default bar is a
      * hairline in the panel colour and reads as nothing, which made a scrollable
      * page look like a page with a line cut off it. Three pixels of ink on the
-     * right edge is the difference between "there is more" and "this is broken". */
+     * right edge is the difference between "there is more" and "this is broken".
+     * AUTO rather than ON, for the same reason read backwards: a bar on a page with
+     * nothing more to scroll to says "there is more" when there is not - the refused
+     * application screen drew one under its single sentence and nothing below it. */
     lv_obj_set_style_width(w, 4, LV_PART_SCROLLBAR);
     lv_obj_set_style_bg_color(w, hb_hex(HB_C_TXT2), LV_PART_SCROLLBAR);
     lv_obj_set_style_bg_opa(w, LV_OPA_70, LV_PART_SCROLLBAR);

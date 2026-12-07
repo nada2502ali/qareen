@@ -2333,3 +2333,13 @@ hb_effect.c's line printed a bare integer and called a duplicate a failure; it n
 result and treats a duplicate as a record that exists. hb_perm_revoke logged "revoked" when the
 bit was already clear, so a reader auditing the log would count a revocation that did not
 happen; it logs only when the mask changed and says so plainly when it did not.
+
+## A scroll bar on a page with nothing below the fold
+The refused-application screen drew a scroll bar beside its single sentence with an empty third
+of the screen underneath: the card's own bottom padding was the entire scroll range, so the bar
+said "there is more" when there was not. Two changes: the workspace bars are AUTO rather than
+ON, and the refusal path turns the bar off when the remaining scroll is six pixels or less,
+because below that the page is not scrollable in any sense a person means. Verified by rendering
+05-scope-denied at 320x240 and looking at the frame - the bar is gone and the sentence still fits
+in two lines. The same rule applies to every page built by the same workspace helper, and only
+this one is checked by a frame so far.
