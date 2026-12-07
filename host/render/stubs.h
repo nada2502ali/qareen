@@ -9,5 +9,13 @@
 #pragma once
 
 #include <stdbool.h>
+#include <stddef.h>
 
 void hb_lock_set_fake(bool on);
+
+/* Q212: the settable inputs a scene uses instead of the harness answering with a constant. */
+#include "hb_types.h"
+void stub_evidence_set_count(size_t n);
+void stub_evidence_set_write_result(hb_result_t r);
+void stub_evidence_set_digest(const char *hex);
+void stub_task_set_start_result(hb_result_t r);

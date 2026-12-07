@@ -69,3 +69,28 @@ A stub is an input only while nothing compares against what it returns. The mome
 reads back something the stub wrote, the stub is the logic under test and must be linked for real
 or replaced with storage. When a new stub is added, it gets a line in this file and one of these
 three words next to it.
+
+## What observes the failure (added with Q212)
+
+A stub becomes a settable input only if a branch under test can still observe its failure. If making
+it settable removes the last path where its failure changes an outcome, it is a swallow with a knob,
+and the branch should be deleted rather than fed. One line per stub that is now settable:
+
+| stub | setter | what observes the failure |
+| --- | --- | --- |
+| `hb_evidence_write` | `stub_evidence_set_write_result` | `app_mission` renders the last-save outcome as a row, so a scene that asks for a failure sees the row change. The count is derived from the writes the scene made, not from a constant. |
+| `hb_evidence_count` | `stub_evidence_set_count` | the same row shows the number; with the count derived, it moves when the scene writes. |
+| `hb_config_get_str` / `set_str` / `get_bool` / `set_bool` | none needed - a real table | a scene that saves a value and re-reads it renders the value it saved. Before Q212 the write was dropped and the default was drawn, which looked correct. |
+| `hb_task_start` | `stub_task_set_start_result` | the app's own row reports the start. What it still cannot show: the task body never runs here, so a frame that depends on the task having done something is a stub render and its filename says so. |
+| `hb_hal_storage_mounted`, `hb_hal_storage_usage` (test stub) | `stub_storage_set` | `hb_evidence_write` refuses with "needs N KB, M KB free", so a suite can now reach the Q125 reserve refusal that a fixed 1.3 of 3.9 GB made unreachable. |
+| `hb_time_source_str` | not settable | returns "unset", which is what a device that never synced reports; "stub" was a value the device can never write into a record. |
+
+## What the frames did and did not change (Q212)
+
+Every app frame was rendered before and after the settable stubs, and compared byte for byte: all
+sixteen are identical. The layout reports are not: `app-mission` draws "Artifacts this session" from
+the count, and it read 2 before and 1 after (1, not 0, because the harness performs one write). The
+row sits at y=385 in a 320x240 frame, so it never reaches a pixel unless the card is scrolled to it.
+That is the honest answer to the question the six refusal frames raised: the fabricated count never
+appeared in any frame, because the row it lives in is off-screen in the default scroll position. A
+frame that shows it has to be taken with the card scrolled, and it is correct now.

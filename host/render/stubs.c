@@ -98,13 +98,50 @@ const char *hb_perm_name(uint32_t b)
  * correct. That is a comparison turned into a constant. It is acceptable here only because the
  * harness renders screens and presses no buttons - but nothing a frame shows about a saved setting
  * is evidence about hb_config.c, and the test suites use a real store instead. */
+/* Q212: these dropped every write and returned the default for every read, so a screen that saved a
+ * setting and read it back drew the default and looked correct. A table now - the same shape as the
+ * test stub - so the harness can show a saved value. What observes the failure: a scene that sets a
+ * value and re-reads it renders the value it set. */
+#define STUB_CFG_SLOTS 24
+static struct { char k[32]; char v[64]; bool used; } s_cfg[STUB_CFG_SLOTS];
+
+static const char *cfg_lookup(const char *k)
+{
+    for (int i = 0; i < STUB_CFG_SLOTS; i++)
+        if (s_cfg[i].used && strcmp(s_cfg[i].k, k) == 0) return s_cfg[i].v;
+    return NULL;
+}
+
+static hb_result_t cfg_store(const char *k, const char *v)
+{
+    for (int i = 0; i < STUB_CFG_SLOTS; i++)
+        if (s_cfg[i].used && strcmp(s_cfg[i].k, k) == 0) { snprintf(s_cfg[i].v, sizeof s_cfg[i].v, "%s", v); return HB_OK; }
+    for (int i = 0; i < STUB_CFG_SLOTS; i++)
+        if (!s_cfg[i].used) {
+            snprintf(s_cfg[i].k, sizeof s_cfg[i].k, "%s", k);
+            snprintf(s_cfg[i].v, sizeof s_cfg[i].v, "%s", v);
+            s_cfg[i].used = true;
+            return HB_OK;
+        }
+    return HB_ERR_NOMEM;
+}
+
 hb_result_t hb_config_init(void) { return HB_OK; }
-bool hb_config_get_bool(const char *k, bool d) { (void)k; return d; }
+bool hb_config_get_bool(const char *k, bool d)
+{
+    const char *v = cfg_lookup(k);
+    return v ? (strcmp(v, "1") == 0) : d;
+}
 int32_t hb_config_get_i32(const char *k, int32_t d) { if (!strcmp(k, "motion")) return s_cfg_motion; return d; }
 hb_result_t hb_config_set_i32(const char *k, int32_t v) { if (!strcmp(k, "motion")) s_cfg_motion = v; return HB_OK; }
-hb_result_t hb_config_set_bool(const char *k, bool v) { (void)k; (void)v; return HB_OK; }
-hb_result_t hb_config_get_str(const char *k, char *o, size_t n, const char *d) { (void)k; if (d) snprintf(o, n, "%s", d); return HB_OK; }
-hb_result_t hb_config_set_str(const char *k, const char *v) { (void)k; (void)v; return HB_OK; }
+hb_result_t hb_config_set_bool(const char *k, bool v) { return cfg_store(k, v ? "1" : "0"); }
+hb_result_t hb_config_get_str(const char *k, char *o, size_t n, const char *d)
+{
+    const char *v = cfg_lookup(k);
+    snprintf(o, n, "%s", v ? v : (d ? d : ""));
+    return HB_OK;
+}
+hb_result_t hb_config_set_str(const char *k, const char *v) { return cfg_store(k, v ? v : ""); }
 hb_result_t hb_config_erase(void) { return HB_OK; }
 /* A counter that never moves is the "number that does not move when the input does" symptom: a
  * frame showing 0 writes proves nothing about how many writes happened. */
@@ -131,21 +168,47 @@ uint32_t hb_event_dropped(void) { return 0; }
 uint32_t hb_event_published(void) { return 0; }
 
 // ---- evidence --------------------------------------------------------------
-/* Q206 lived here. hb_evidence_write below returns HB_OK with a fake digest and writes nothing, so
+/* Q206 lived here. hb_evidence_write used to return HB_OK with a fake digest and write nothing, so
  * every claim about the record path made through the harness was a claim about this function: the
- * real writer refused every record at the chain step and nothing noticed for as long as the stub
- * was the only caller. The record path is covered by host/tests/test_evidence.c against a real card;
- * a rendered frame is not evidence about it. */
+ * real writer refused every record at the chain step and nothing noticed for as long as the stub was
+ * the only caller. The record path is covered by host/tests/test_evidence.c against a real card; a
+ * rendered frame is not evidence about it.
+ *
+ * Q212 (stub audit): the count was a hard 2, so the mission screen's "Artifacts this session" showed
+ * 2 whatever the card held. These are settable inputs now - the scene says what the card holds and
+ * whether a write fails - and the count is derived from what the scene asked to write. What observes
+ * the failure: app_mission renders the count and the last-save outcome, so a scene that sets a
+ * failure sees the row change. */
+static size_t s_ev_count;
+static hb_result_t s_ev_write = HB_OK;
+static char s_ev_digest[65] = "deadbeef";
+
+void stub_evidence_set_count(size_t n) { s_ev_count = n; }
+void stub_evidence_set_write_result(hb_result_t r) { s_ev_write = r; }
+void stub_evidence_set_digest(const char *hex) { snprintf(s_ev_digest, sizeof s_ev_digest, "%s", hex ? hex : ""); }
+
 hb_result_t hb_evidence_init(void) { return HB_OK; }
 hb_result_t hb_evidence_case_begin(const char *a, const char *b) { (void)a; (void)b; return HB_OK; }
 const char *hb_evidence_case(void) { return "CASE-0001"; }
 hb_result_t hb_evidence_write(const char *f, const void *d, size_t l, const char *s, char *o, size_t on)
-{ (void)f; (void)d; (void)l; (void)s; if (o && on) snprintf(o, on, "deadbeef"); return HB_OK; }
-size_t hb_evidence_count(void) { return 2; }
+{
+    (void)f; (void)d; (void)l; (void)s;
+    if (o && on) snprintf(o, on, "%s", s_ev_digest);
+    if (s_ev_write != HB_OK) return s_ev_write;
+    s_ev_count++;
+    return HB_OK;
+}
+size_t hb_evidence_count(void) { return s_ev_count; }
 
 // ---- tasks (no scheduler on the host) --------------------------------------
+/* Q212: this returned HB_ERR, so any app that starts a task rendered as failed - a state the device
+ * does not reach. It returns what a device returns now, and a scene can ask for the failure. What
+ * observes the failure: the app's own row. What it still cannot show: the task body never runs here,
+ * so a frame that depends on the task having done something is a stub render and says so. */
+static hb_result_t s_task_start = HB_OK;
+void stub_task_set_start_result(hb_result_t r) { s_task_start = r; }
 hb_result_t hb_task_start(hb_task_t *t, const char *n, void (*fn)(void *), void *a, uint32_t st, int pr)
-{ (void)t; (void)n; (void)fn; (void)a; (void)st; (void)pr; return HB_ERR; }
+{ (void)t; (void)n; (void)fn; (void)a; (void)st; (void)pr; return s_task_start; }
 void hb_task_cancel(hb_task_t *t) { (void)t; }
 bool hb_task_should_stop(hb_task_t *t) { (void)t; return true; }
 void hb_task_finish(hb_task_t *t) { (void)t; }
@@ -213,6 +276,8 @@ hb_boot_state_t hb_boot_trust_state(char *why, size_t wn)
 // host/tests/test_token.c, not by a rendered frame.
 hb_clock_t hb_time_clock(void) { return HB_CLOCK_UNSET; }
 int64_t hb_time_unix(void) { return -1; }
+/* "unset" is what a device that never synced reports; the harness used to say "stub", a value the
+ * device can never write into a record (Q212). */
 const char *hb_time_source_str(void) { return "unset"; }
 #ifndef HB_HOST_CRYPTO
 // The plain harness has no crypto stack, so no signature can verify and no token can

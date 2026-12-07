@@ -29,11 +29,22 @@ const char *hb_hal_storage_root(void)
     const char *r = getenv("HB_CARD_ROOT");
     return (r && r[0]) ? r : "/tmp/hb-tests-card";
 }
-bool hb_hal_storage_mounted(void) { return true; }
+/* Q212: fixed at "mounted, 1.3 of 3.9 GB" these two made the Q125 reserve refusal unreachable in
+ * any suite. Settable, so a test can ask for a full card; the default is a card with room. What
+ * observes the failure: hb_evidence_write refuses with its "needs N KB, M KB free" line. */
+static bool s_mounted = true;
+static uint32_t s_used_kb = 1300000, s_total_kb = 3900000;
+void stub_storage_set(bool mounted, uint32_t used_kb, uint32_t total_kb)
+{
+    s_mounted = mounted;
+    s_used_kb = used_kb;
+    s_total_kb = total_kb;
+}
+bool hb_hal_storage_mounted(void) { return s_mounted; }
 hb_result_t hb_hal_storage_usage(uint32_t *u, uint32_t *t)
 {
-    if (u) *u = 1300000;
-    if (t) *t = 3900000;
+    if (u) *u = s_used_kb;
+    if (t) *t = s_total_kb;
     return HB_OK;
 }
 
