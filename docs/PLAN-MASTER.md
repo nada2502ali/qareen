@@ -91,11 +91,33 @@ that need hardware are marked `hw` and stay open until Phase 0 runs.
 
 ## Order of work from here
 
-1. Claim register header and the capability states, then `hb_tile` against it.
-2. Launcher, apps and settings rebuilt on the toolkit; intro rebuilt on the same
-   primitives.
-3. Contrast assertion and the 8x mark dump wired into the render harness.
-4. Phases 3 and 4 in that order, because the update path is what makes a
-   shipped gate recoverable.
-5. Phase 0 runs the moment a board exists, and its results land in this file.
-   Until then nothing in the repo may describe a hardware behaviour as observed.
+Revised for D80 (a board is a manifest entry plus one interface file) and the
+curation in `CURATION.md`. Each step names the artifact that proves it landed.
+
+1. **Board manifest.** Schema, loader, and the three LilyGO boards moved out of
+   `hb_board_profile.c` into JSON. The capability bitmask comes from the manifest,
+   so `hb_caps_app_available()` answers from data. Proof: a fourth board added by
+   adding one file, and a manifest with a bad panel driver failing as a manifest
+   error rather than a compile error.
+2. **Boot screen** states board id, firmware version, build hash and secure-boot
+   state. Proof: a frame from the harness with those four fields, and the same
+   fields in the serial banner.
+3. **Signed build manifest** published beside each binary, verified at boot by
+   `hb_crypto_verify_manifest()`, which today has no caller. Proof: a tampered
+   manifest refused on the boot screen.
+4. **Evidence chain** wired: `hb_chain_append()` called from the evidence write,
+   and the case view verifying the chain on open. Proof: a case with a removed
+   record fails verification.
+5. **Per-board identity and touch calibration** in settings, keyed by profile id.
+6. **Background scan task** with a cached count, so the launcher shows a live
+   number without blocking.
+7. **Docs generated per board** from the manifest, including the layout table.
+8. **The five capability families** (sub-GHz, NRF24, NFC, IR, GPS): HAL interface,
+   host fake, claim row, manifest entry. No family ships without all four.
+9. **Verification tiers**: harness golden frames for the screens, and the register
+   rewritten with SIMULATED below HARDWARE-PROVEN. The UNVERIFIED collision in
+   BOARD-PROFILES.md is decided first.
+10. Wardriving to WiGLE CSV, recovery mode, one published scope list, merged
+    per-board image and the browser flasher.
+11. Phase 0 on a real board, whenever one exists. Until then nothing in this
+    repository may describe a hardware behaviour as observed.
