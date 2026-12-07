@@ -70,7 +70,12 @@ uint16_t hb_tile_height(const hb_geo_out_t *g, const char *icon);
 lv_obj_t *hb_rail(lv_obj_t *parent, const hb_geo_out_t *g, const char *const *names,
                   const char *const *icons, uint8_t n, uint8_t active);
 
+/* Status band. The battery figure carries its provenance like any other stat,
+ * and the storage tag is drawn only when a volume is actually mounted. The tag
+ * says FAT, not SD: the mount is the internal flash partition and there is no
+ * SD driver in the tree (B6). */
 lv_obj_t *hb_header(lv_obj_t *parent, const hb_geo_out_t *g, const char *id,
-                    const char *scope, uint8_t battery, bool sd_ok);
+                    const char *scope, uint8_t battery, hb_stat_src_t battery_src,
+                    bool storage_ok);
 lv_obj_t *hb_footer(lv_obj_t *parent, const hb_geo_out_t *g, const char *const *keys,
                     const char *const *acts, uint8_t n);

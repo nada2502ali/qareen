@@ -40,7 +40,7 @@ const hb_sys_state_t *hb_sys_state(void)
     s_st.storage_src = HB_SRC_DECLARED;
     s_st.wifi_up = true;
     s_st.bt_up = true;
-    s_st.sd_ok = true;
+    s_st.sd_ok = false;   // the harness mounts nothing, so the header shows no storage tag
     s_st.uptime_s = 4210;
     return &s_st;
 }

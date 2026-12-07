@@ -45,7 +45,7 @@ static step_state_t probe_step(int i, uint32_t *ms)
     switch (i) {
     case 0: *ms = 8;  return STEP_OK;                                  // the panel we are drawing on
     case 1: *ms = 2;  return STEP_OK;                                  // PSRAM mapped
-    case 2: *ms = 31; return st->sd_ok ? STEP_OK : STEP_FAIL;           // microSD
+    case 2: *ms = 31; return st->sd_ok ? STEP_OK : STEP_FAIL;           // FAT volume, not SD
     case 3: *ms = 64; return hb_hal_radio_owner() ? STEP_OK : STEP_FAIL;
     case 4: *ms = 0;  return STEP_SKIP;                                // NFC not probed yet
     case 5: *ms = 0;  return STEP_SKIP;                                // device key not read yet

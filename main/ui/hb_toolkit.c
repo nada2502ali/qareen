@@ -204,7 +204,8 @@ void hb_row_set_inverse(lv_obj_t *row, bool inverse)
 typedef struct {
     char id[20], scope[44];
     uint8_t battery;
-    bool sd_ok;
+    hb_stat_src_t battery_src;
+    bool storage_ok;
     const lv_font_t *f;
 } header_ctx_t;
 
@@ -238,22 +239,37 @@ static void header_draw_cb(lv_event_t *e)
         lv_area_t a = { (lv_coord_t)(box.x1 + 4), box.y1, (lv_coord_t)(box.x1 + w / 2), box.y2 };
         lv_draw_label(layer, &ld, &a);
     }
-    char right[24];
     if (w >= 300 && c->scope[0]) {
         ld.text = c->scope;
         ld.color = lv_color_hex(HB_C_TXT2);
-        lv_area_t a = { (lv_coord_t)(box.x1 + w / 2), box.y1, (lv_coord_t)(box.x2 - 60), box.y2 };
+        lv_area_t a = { (lv_coord_t)(box.x1 + w / 2), box.y1, (lv_coord_t)(box.x2 - 80), box.y2 };
         lv_draw_label(layer, &ld, &a);
     }
-    snprintf(right, sizeof(right), "%u%%%s", (unsigned)c->battery, c->sd_ok ? " SD" : "");
-    ld.text = right;
-    ld.color = lv_color_hex(c->battery > 30 ? HB_C_OK : HB_C_WARN);
-    lv_area_t a2 = { (lv_coord_t)(box.x2 - 58), box.y1, (lv_coord_t)(box.x2 - 4), box.y2 };
+    // The battery figure goes through hb_stat_fmt, so an unsourced value draws
+    // as -- and a declared one as ~78%. A low battery only turns alert when the
+    // number was measured: colouring a guess is the same lie as printing it.
+    char raw[8], bstr[16];
+    snprintf(raw, sizeof raw, "%u%%", (unsigned)c->battery);
+    hb_stat_fmt(c->battery_src, raw, bstr, sizeof bstr);
+    int bw = (int)lv_text_get_width(bstr, (uint32_t)strlen(bstr), c->f, 0);
+    int bx = box.x2 - 4 - bw;
+    uint32_t bcol = HB_C_TXT2;
+    if (c->battery_src == HB_SRC_MEASURED) bcol = c->battery > 30 ? HB_C_OK : HB_C_WARN;
+    ld.text = bstr;
+    ld.color = lv_color_hex(bcol);
+    lv_area_t a2 = { (lv_coord_t)bx, box.y1, (lv_coord_t)(box.x2 - 4), box.y2 };
     lv_draw_label(layer, &ld, &a2);
+    if (c->storage_ok) {
+        ld.text = "FAT";
+        ld.color = lv_color_hex(HB_C_TXT2);
+        lv_area_t a3 = { (lv_coord_t)(bx - 34), box.y1, (lv_coord_t)(bx - 6), box.y2 };
+        lv_draw_label(layer, &ld, &a3);
+    }
 }
 
 lv_obj_t *hb_header(lv_obj_t *parent, const hb_geo_out_t *g, const char *id,
-                    const char *scope, uint8_t battery, bool sd_ok)
+                    const char *scope, uint8_t battery, hb_stat_src_t battery_src,
+                    bool storage_ok)
 {
     lv_obj_t *o = lv_obj_create(parent);
     lv_obj_remove_style_all(o);
@@ -265,7 +281,8 @@ lv_obj_t *hb_header(lv_obj_t *parent, const hb_geo_out_t *g, const char *id,
     snprintf(c->id, sizeof c->id, "%s", id ? id : "");
     snprintf(c->scope, sizeof c->scope, "%s", scope ? scope : "");
     c->battery = battery;
-    c->sd_ok = sd_ok;
+    c->battery_src = battery_src;
+    c->storage_ok = storage_ok;
     c->f = hb_font_for_cell(g->face->micro.cell_h);
     lv_obj_add_event_cb(o, header_draw_cb, LV_EVENT_DRAW_MAIN, c);
     lv_obj_add_event_cb(o, hb_ctx_free_cb, LV_EVENT_DELETE, c);

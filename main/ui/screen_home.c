@@ -79,7 +79,7 @@ void hb_screen_home_build(lv_obj_t *parent)
     if (hb_scope_confirmed() && sc) snprintf(scope, sizeof scope, "SCOPE %.20s", sc->cidr);
     else if (hb_scope_active()) snprintf(scope, sizeof scope, "SCOPE AWAITING CONFIRM");
     else snprintf(scope, sizeof scope, "NO SCOPE SET");   // claim C02, and it is true
-    hb_header(parent, &g, st->device_id, scope, st->battery_pct, st->sd_ok);
+    hb_header(parent, &g, st->device_id, scope, st->battery_pct, st->battery_src, st->sd_ok);
 
     // --- pillar rail
     lv_obj_t *rail = hb_rail(parent, &g, PILLARS, PILLAR_ICONS, PILLAR_COUNT, 0);

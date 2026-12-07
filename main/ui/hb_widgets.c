@@ -247,7 +247,7 @@ lv_obj_t *hb_status_bar(lv_obj_t *parent)
     hb_label(right, "100%", HB_C_TXT2, f->f_xs);
     lv_obj_t *temp = hb_label(right, "-- \xC2\xB0" "C", HB_C_TXT2, f->f_xs);
     lv_obj_add_flag(temp, LV_OBJ_FLAG_USER_2);
-    hb_label(right, "SD", HB_C_TXT2, f->f_xs);
+    hb_label(right, "FAT", HB_C_TXT2, f->f_xs);
     return bar;
 }
 
@@ -272,10 +272,10 @@ void hb_status_bar_refresh(lv_obj_t *bar)
                                 hb_hex(st->bt_up ? HB_C_BLUE : HB_C_DISABLED), 0);
     lv_obj_set_style_text_color(lv_obj_get_child(right, 3),
                                 hb_hex(st->battery_pct > 30 ? HB_C_OK : (st->battery_pct > 15 ? HB_C_WARN : HB_C_DANGER)), 0);
-    char b[16];
-    snprintf(b, sizeof(b), "%d%%", st->battery_pct);
-    lv_label_set_text(lv_obj_get_child(right, 4), b);
-    lv_label_set_text(lv_obj_get_child(right, 6), st->sd_ok ? "SD" : "--");
+    char raw[8], b[16];
+    snprintf(raw, sizeof(raw), "%d%%", st->battery_pct);
+    lv_label_set_text(lv_obj_get_child(right, 4), hb_stat_fmt(st->battery_src, raw, b, sizeof b));
+    lv_label_set_text(lv_obj_get_child(right, 6), st->sd_ok ? "FAT" : "--");
     lv_obj_set_style_text_color(lv_obj_get_child(right, 6), hb_hex(st->sd_ok ? HB_C_TXT2 : HB_C_DISABLED), 0);
 }
 
