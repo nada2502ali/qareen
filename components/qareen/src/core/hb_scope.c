@@ -80,8 +80,16 @@ hb_result_t hb_scope_install_token(const uint8_t *blob, size_t len)
         ? (uint64_t)t.max_session_s * 1000ull
         : (uint64_t)(t.not_after - now) * 1000ull;
 
+    /* Q218: this used to assign a second id, so a scope requested as ASM-0001 was authorised as
+     * ASM-0002: the log read "ASM-0001 requested" and "ASM-0002 authorised", the mission screen
+     * showed ASM-0002, and every record written in between carried ASM-0001 with token:none. The id
+     * is the only handle tying screen, log and record to one assessment, and it moved at the moment
+     * the assessment became real. Assigned once, in hb_scope_begin. */
+    char keep_id[sizeof s_scope.id];
+    snprintf(keep_id, sizeof keep_id, "%s", s_scope.id);
     memset(&s_scope, 0, sizeof(s_scope));
-    snprintf(s_scope.id, sizeof(s_scope.id), "ASM-%04u", (unsigned)(++s_seq));
+    if (keep_id[0]) snprintf(s_scope.id, sizeof(s_scope.id), "%s", keep_id);
+    else snprintf(s_scope.id, sizeof s_scope.id, "ASM-%04u", (unsigned)(++s_seq));
     snprintf(s_scope.name, sizeof(s_scope.name), "%.31s", t.scope_name);
     snprintf(s_scope.cidr, sizeof(s_scope.cidr), "%.19s", t.cidr);
     s_scope.net_be = t.net_be;
@@ -218,6 +226,35 @@ size_t hb_scope_bound_line(char *out, size_t n)
             "bound %s (a wall window)\nexpires unix %lld\n", mode, (long long)s_scope.token_not_after);
     }
     return (size_t)snprintf(out, n, "bound %s\nexpires not stated by the token\n", mode);
+}
+
+/* Q213, second call site: the mission screen drew hb_scope_mode_str() in a row labelled "Expiry",
+ * the same defect as the terminal's. One value, from the same facts as the two-line block, so the
+ * two screens cannot disagree about when the authority ends. */
+size_t hb_scope_expiry_value(char *out, size_t n)
+{
+    if (!out || !n) return 0;
+    out[0] = 0;
+    if (!s_scope.active) return (size_t)snprintf(out, n, "nothing is active");
+    const uint64_t now_ms = (uint64_t)(esp_timer_get_time() / 1000);
+    if (!s_scope.token_installed) {
+        const unsigned long left_s = s_scope.expires_ms > now_ms
+            ? (unsigned long)((s_scope.expires_ms - now_ms) / 1000ull) : 0;
+        return (size_t)snprintf(out, n, "%lu min (no token)", left_s / 60ul);
+    }
+    if (s_scope.monotonic_only || s_scope.max_session_s) {
+        const uint64_t end = s_scope.max_session_s
+            ? s_scope.token_install_ms + (uint64_t)s_scope.max_session_s * 1000ull
+            : s_scope.expires_ms;
+        const unsigned long left_s = end > now_ms ? (unsigned long)((end - now_ms) / 1000ull) : 0;
+        return (size_t)snprintf(out, n, "%lu min left", left_s / 60ul);
+    }
+    if (s_scope.token_not_after > 0) {
+        return (size_t)snprintf(out, n, hb_time_clock() == HB_CLOCK_UNSET
+                                ? "unix %lld (no clock)" : "unix %lld",
+                                (long long)s_scope.token_not_after);
+    }
+    return (size_t)snprintf(out, n, "not stated by the token");
 }
 
 const char *hb_scope_mode_str(void)

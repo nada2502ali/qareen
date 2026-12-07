@@ -38,9 +38,15 @@ static void render(void)
     hb_app_row(s_body, "Token", sc->token_installed ? sc->token_id : "none",
                hb_scope_confirmed() ? HB_C_OK : HB_C_WARN);
     hb_app_row(s_body, "Operator", sc->token_installed ? sc->operator_name : "-", HB_C_TXT2);
-    // Two expiry modes, two names. A reader must be able to tell a token bounded
-    // by a wall window from one bounded by a session cap without reading a manual.
-    hb_app_row(s_body, "Expiry", hb_scope_mode_str(), HB_C_TXT2);
+    /* Q213: this row was labelled "Expiry" and drew the mode string, so the answer to "when does my
+     * authority end" was "session cap". Two rows now, because they are two facts: the bound is what
+     * kind of limit it is (and whether the instant can be trusted), the expiry is the instant. */
+    hb_app_row(s_body, "Bound", hb_scope_mode_str(), HB_C_TXT2);
+    {
+        char ex[48];
+        hb_scope_expiry_value(ex, sizeof ex);
+        hb_app_row(s_body, "Expiry", ex, HB_C_TXT2);
+    }
     snprintf(b, sizeof(b), "%lu", (unsigned long)hb_scope_denied());
     hb_app_row(s_body, "Out of scope blocked", b, hb_scope_denied() ? HB_C_WARN : HB_C_TXT2);
     hb_app_row(s_body, "Evidence case", hb_evidence_case(), HB_C_TXT2);

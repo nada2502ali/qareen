@@ -57,6 +57,8 @@ const char *hb_scope_mode_str(void);
 /* Q213: the two lines an operator needs about their own authority - what kind of bound it is, and
  * when it ends. The terminal prints this instead of the mode string under the label "expiry". */
 size_t hb_scope_bound_line(char *out, size_t n);
+/* Q213: the same expiry as one value, for a screen that has one row for it. */
+size_t hb_scope_expiry_value(char *out, size_t n);
 // Is this address inside the scope the token names? Four bytes, not an integer:
 // the scope holds the wire order of the token's CIDR, and a caller passing a
 // host-order literal compares two differently ordered numbers. The signature now

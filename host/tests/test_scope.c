@@ -53,6 +53,17 @@ int main(void)
                                                           strstr(line, "expiry session") == NULL &&
                                                           strstr(line, "expiry none") == NULL);
 
+    /* Q213, second call site: the mission screen's Expiry row takes this value. */
+    {
+        char ex[64] = "";
+        hb_scope_expiry_value(ex, sizeof ex);
+        printf("  expiry value: %s\n", ex);
+        check("the expiry value carries a span, not a mode", strstr(ex, "min") != NULL);
+        check("and says no token is installed", strstr(ex, "no token") != NULL);
+        check("it never returns the mode string", strstr(ex, "session cap") == NULL &&
+                                                 strstr(ex, "wall window") == NULL);
+    }
+
     hb_scope_end();
     hb_scope_bound_line(line, sizeof line);
     check("ending the scope returns to 'nothing is active'",
