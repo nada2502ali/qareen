@@ -235,6 +235,24 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
         while (filename[sl] && filename[sl] != '.' && sl < 16) sl++;
         snprintf(fname, sizeof fname, "%.*s-%.16s.json", (int)sl, filename, sha);
     }
+    /* Q184: identical bytes produce the same name, which is right for a store and wrong for
+     * a log - the second write overwrote the artifact and its metadata while the chain
+     * appended a second record, and verify then read record 2's metadata for record 1 and
+     * reported CHAIN_BROKEN. The trigger is one button pressed twice (app_mission's note is a
+     * constant string). An artifact identical to an existing one is not a new artifact, it is
+     * a reference to the same bytes: the record already exists, so this returns the existing
+     * one instead of appending a record that cannot be resolved. */
+    {
+        char mdir0[64], mpath0[128];
+        snprintf(mdir0, sizeof(mdir0), "%s/cases/%s/metadata", hb_hal_storage_root(), s_case);
+        snprintf(mpath0, sizeof(mpath0), "%s/%s.json", mdir0, fname);
+        FILE *ex = fopen(mpath0, "rb");
+        if (ex) {
+            fclose(ex);
+            HB_LOGI("evidence", "%s already recorded (identical bytes) - not a second record", fname);
+            return HB_OK;
+        }
+    }
     snprintf(dir, sizeof(dir), "%s/cases/%s/captures", hb_hal_storage_root(), s_case);
     mkdir(dir, 0777);
     snprintf(path, sizeof(path), "%s/%s", dir, fname);

@@ -49,10 +49,15 @@ static const char *boot_key(void)
 static hb_gate_decision_t record_decision(hb_effect_t e, hb_gate_decision_t d, uint32_t target_ip_be)
 {
     const hb_scope_t *s = hb_scope_current();
-    uint32_t used_kb = 0, total_kb = 0;
-    uint32_t free_kb = 0;
-    if (hb_hal_storage_usage(&used_kb, &total_kb) == HB_OK && total_kb > used_kb)
-        free_kb = total_kb - used_kb;
+    /* Q185: -1 is "could not measure", never 0. Zero is the most alarming value this field
+     * can carry, and "the card was full" and "the device could not read the card" must not be
+     * the same number - a value that means two things means nothing. */
+    int32_t free_kb = -1;
+    {
+        uint32_t used_kb = 0, total_kb = 0;
+        if (hb_hal_storage_usage(&used_kb, &total_kb) == HB_OK && total_kb > used_kb)
+            free_kb = (int32_t)(total_kb - used_kb);
+    }
     char target[16];
     target[0] = '\0';
     if (target_ip_be) {
@@ -87,12 +92,12 @@ static hb_gate_decision_t record_decision(hb_effect_t e, hb_gate_decision_t d, u
          * write had, so a record written on a nearly-full card does not look like one that
          * was not. All three are values this caller already holds. */
         "{\"schema\":1,\"effect\":\"%s\",\"effect_name\":\"%s\",\"decision\":\"%s\","
-        "\"boot\":\"%s\",\"pin_set\":%s,\"free_kb\":%u,"
+        "\"boot\":\"%s\",\"pin_set\":%s,\"free_kb\":%d,"
         "\"target\":\"%s\",\"token\":\"%s\","
         "\"operator\":\"%s\",\"scope\":\"%s\",\"case\":\"%s\",\"mode\":\"%s\","
         "\"clock\":\"%s\",\"time_unix\":%ld,\"monotonic_ms\":%llu}\n",
         hb_gate_effect_key(e), hb_gate_effect_name(e), hb_gate_decision_name(d),
-        boot_key(), hb_lock_is_set() ? "true" : "false", (unsigned)free_kb, target,
+        boot_key(), hb_lock_is_set() ? "true" : "false", (int)free_kb, target,
         s->token_installed ? s->token_id : "none",
         s->token_installed ? s->operator_name : "none",
         s->cidr[0] ? s->cidr : "none",

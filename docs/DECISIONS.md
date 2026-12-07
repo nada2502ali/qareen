@@ -2185,3 +2185,18 @@ with no PIN, and a record could not say whether any authentication stood in fron
 device), and `free_kb` (so a record written on a nearly-full card does not look like one that
 was not). Candidates for the boot field: a display string (a record must not be keyed on a
 label the UI can reword), the reason text (unbounded), the state key (chosen).
+
+## Q184 - an artifact identical to an existing one is a reference, not a new record
+The content-addressed name is right for a store and wrong for a log: identical bytes produce
+the same name, so a second write overwrote the artifact and its metadata while the chain
+appended a second record, and verify then read record 2's metadata for record 1 and reported
+CHAIN_BROKEN. The trigger is one button pressed twice - app_mission's note is a constant
+string. Candidates: salt the name with the counter (that is Q142 again, and the counter only
+advances on success), keep a per-write sequence in the name (a fifth copy of the order),
+recognise the existing metadata and return the existing record (chosen). The device now says
+so in the log instead of writing a record that cannot be resolved.
+
+## Q185 - "could not measure" is not "full"
+free_kb was 0 both when the card was full and when hb_hal_storage_usage() failed, and 0 is
+the most alarming value the field can carry. It is -1 for unknown now, because a value that
+means two things means nothing.
