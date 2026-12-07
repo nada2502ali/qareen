@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include "lvgl.h"
 #include "hb_appbox.h"
+#include "hb_token.h"
 #include "hb_hal.h"
 #include "hb_ui.h"
 #include "hb_boottrust.h"
@@ -461,6 +462,7 @@ static unsigned timer_count(void)
     for (lv_timer_t *t = lv_timer_get_next(NULL); t; t = lv_timer_get_next(t)) n++;
     return n;
 }
+
 
 int main(int argc, char **argv)
 {

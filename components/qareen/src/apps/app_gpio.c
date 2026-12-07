@@ -120,6 +120,11 @@ static void drive_cb(lv_event_t *e)
         hb_appbox_set_state(s_box, "REFUSED", HB_C_WARN);
         return;
     }
+    /* The gate allowed it, so the intent is committed: s_level is what this press
+     * meant, and the row shows it. When the read-back disagrees the footer is where
+     * the evidence goes ("Driven, but the pin did not read back") - s_level is intent,
+     * the footer carries what the pin actually said. Do not "fix" this by refusing to
+     * update the row: the drive did happen, and a row that pretends otherwise hides it. */
     s_level = s_pending;
     set_level_text();
     char b[64];

@@ -119,6 +119,10 @@ hb_token_status_t hb_token_verify(const uint8_t *blob, size_t len,
     }
 
     if (hb_token_parse_cidr(t.cidr, &t.net_be, &t.mask_be) != HB_OK) return HB_TOKEN_ERR_SCOPE;
+    /* The /0 refusal lives here and not in hb_token_parse_cidr, because the parser
+     * returns mask 0 both for an explicit "/0" and for an empty prefix ("1.2.3.4/"),
+     * and returns /32 for a bare address - so moving the guard into the parser would
+     * silently change what a bare address means. */
     if (t.mask_be == 0) return HB_TOKEN_ERR_SCOPE;   // a /0 is never an authorised scope
 
     if (out) *out = t;
@@ -154,6 +158,10 @@ static uint32_t bswap32(uint32_t v)
 
 hb_result_t hb_token_parse_cidr(const char *cidr, uint32_t *net_be, uint32_t *mask_be)
 {
+    /* buf below is 20 bytes; a 20-character scope would be truncated to 19 silently.
+     * Benign today - the only thing a 20th byte can add is trailing junk the parser
+     * ignores - and one line stops it becoming a divergence the day the field grows. */
+    if (cidr && strlen(cidr) >= 20) return HB_ERR_ARG;
     if (!cidr || !net_be || !mask_be) return HB_ERR_ARG;
     char buf[20];
     snprintf(buf, sizeof(buf), "%s", cidr);
