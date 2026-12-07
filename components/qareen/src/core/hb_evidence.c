@@ -175,7 +175,8 @@ static void hex(const uint8_t *in, size_t n, char *out, size_t on)
  * does not carry a plain name: a metadata file that cannot say which artifact it describes is
  * not evidence that anything was recorded, and following a name with a separator in it would
  * let a metadata file point the writer anywhere on the card. */
-static bool artifact_path_from_meta(const char *mpath, char *out, size_t on)
+static bool artifact_path_from_meta(const char *mpath, char *out, size_t on,
+                                    char *name_out, size_t name_on)
 {
     FILE *f = fopen(mpath, "rb");
     if (!f) return false;
@@ -194,6 +195,7 @@ static bool artifact_path_from_meta(const char *mpath, char *out, size_t on)
     memcpy(name, k, n);
     name[n] = 0;
     if (strchr(name, '/') || strstr(name, "..")) return false;
+    if (name_out && name_on) snprintf(name_out, name_on, "%s", name);
     snprintf(out, on, "%s/cases/%s/captures/%s", hb_hal_storage_root(), s_case, name);
     return true;
 }
@@ -309,7 +311,13 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
              * lose its directory entry to a power cut, so metadata with no artifact behind it
              * made this return ALREADY_RECORDED - and hb_app.c reads that code as permission.
              * The record is the artifact, so the artifact is what gets checked. */
-            if (!artifact_path_from_meta(mpath0, apath0, sizeof apath0)) {
+            /* The metadata at this path is content-addressed by the same digest, so the name it
+             * carries must be this write's name. A metadata file naming some other artifact
+             * inside captures/ is a path nothing needs, and following it would make this
+             * branch write where the metadata points. */
+            char named0[48];
+            if (!artifact_path_from_meta(mpath0, apath0, sizeof apath0, named0, sizeof named0) ||
+                strcmp(named0, fname) != 0) {
                 HB_LOGE("evidence", "%s: metadata present but it does not name an artifact - refused",
                         fname);
                 return HB_ERR_UNRECORDED;

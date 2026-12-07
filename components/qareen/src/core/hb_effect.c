@@ -1,6 +1,7 @@
 #include "hb_effect.h"
 #include "hb_scope.h"
 #include "hb_time.h"
+#include "hb_sys.h"
 #include "hb_log.h"
 #include <stdio.h>
 #include <string.h>
@@ -41,7 +42,7 @@ static void write_record(hb_effect_t e, uint32_t target_ip_be, const char *sourc
         "\"gated\":%s,\"effect_ran\":%s,\"observed\":%s,\"proof_kind\":\"%s\","
         "\"proof\":\"%s\",\"target\":\"%s\",\"source\":\"%s\",\"token\":\"%s\","
         "\"operator\":\"%s\",\"mode\":\"%s\",\"clock\":\"%s\",\"time_unix\":%ld,"
-        "\"monotonic_ms\":%llu}\n",
+        "\"monotonic_ms\":%llu,\"boot_id\":\"%08lx\"}\n",
         hb_gate_effect_key(e), hb_gate_effect_name(e), (int)result,
         gated ? "true" : "false",
         result == HB_OK ? "true" : "false",
@@ -52,12 +53,16 @@ static void write_record(hb_effect_t e, uint32_t target_ip_be, const char *sourc
         s->token_installed ? s->token_id : "none",
         s->token_installed ? s->operator_name : "none",
         hb_scope_mode_str(), hb_time_source_str(), (long)hb_time_unix(),
-        (unsigned long long)(esp_timer_get_time() / 1000));
+        (unsigned long long)(esp_timer_get_time() / 1000), (unsigned long)hb_boot_id());
     if (n <= 0 || (size_t)n >= sizeof rec) return;
     /* Q142: the name is derived from the record's digest inside hb_evidence_write. */
     const hb_result_t r = hb_evidence_write("effect", rec, (size_t)n, source ? source : "effect", NULL, 0);
-    if (r != HB_OK && r != HB_ERR_NO_HW)
-        HB_LOGE("effect", "outcome record not written (%d)", (int)r);
+    /* Q201/Q199: this said "not written (-43)" for a record that was already there - the same
+     * false-refusal class as the gate, in a log line. A duplicate is a record that exists. */
+    if (r == HB_ERR_ALREADY_RECORDED)
+        HB_LOGI("effect", "outcome record already present for these exact bytes");
+    else if (r != HB_OK && r != HB_ERR_NO_HW)
+        HB_LOGE("effect", "outcome record not written: %s", hb_result_name(r));
 }
 #endif
 

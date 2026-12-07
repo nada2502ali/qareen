@@ -120,7 +120,9 @@ hb_result_t hb_app_launch(const char *id)
     // app starts, so there is no launch without a record behind it.
     if (s->app->cat == HB_CAT_OFFENSIVE) {
         const hb_scope_t *sc = hb_scope_current();
-        char rec[192], sha[65];
+        /* Q204: at the declared maxima the payload is 192 characters plus a NUL, and this
+         * buffer was 192 bytes, so the size check below refused a launch that was valid. */
+        char rec[320], sha[65];
         // The token id, not a yes/no: the record has to say who authorised this
         // launch, and the id is what a client's case file is checked against.
         /* Q191: this payload carried no clock, so two launches of the same app in the same
@@ -149,7 +151,7 @@ hb_result_t hb_app_launch(const char *id)
         if (need <= 0 || (size_t)need >= sizeof(rec)) {
             HB_LOGE("app", "%s refused: the authorisation record does not fit (%d bytes, room %u)",
                     id, need, (unsigned)sizeof(rec));
-            return HB_ERR_STATE;
+            return HB_ERR_PAYLOAD;
         }
         /* C01 says an offensive app cannot start without an authorisation record
          * written first. The write's result was discarded, so on a device with no

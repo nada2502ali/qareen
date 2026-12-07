@@ -14,6 +14,12 @@
     "each action it unlocks is written into the evidence case."
 
 static lv_obj_t *s_body;
+/* Q: SAVE NOTE is a button whose whole purpose is to add a record to the case, and it
+ * reported the outcome to the log and nowhere else - the screen redrew identically whether
+ * the record was written, already there, or refused. The last outcome is a row now. */
+static char s_last[80];
+static bool s_have_last;
+static bool s_last_ok;
 
 static void render(void)
 {
@@ -40,6 +46,7 @@ static void render(void)
     hb_app_row(s_body, "Evidence case", hb_evidence_case(), HB_C_TXT2);
     snprintf(b, sizeof(b), "%u", (unsigned)hb_evidence_count());
     hb_app_row(s_body, "Artifacts this session", b, HB_C_TXT2);
+    if (s_have_last) hb_app_row(s_body, "Last save", s_last, s_last_ok ? HB_C_OK : HB_C_WARN);
 }
 
 static void new_scope_cb(lv_event_t *e)
@@ -78,8 +85,15 @@ static void evidence_cb(lv_event_t *e)
     (void)e;
     const char *note = "operator note: passive survey, no active testing performed\n";
     char sha[65];
-    hb_result_t r = hb_evidence_write("note-0001.txt", note, strlen(note), "mission", sha, sizeof(sha));
-    HB_LOGI("mission", "evidence write -> %d", (int)r);
+    const hb_result_t r = hb_evidence_write("note-0001.txt", note, strlen(note), "mission", sha, sizeof(sha));
+    HB_LOGI("mission", "evidence write: %s", hb_result_name(r));
+    /* The note is a constant, so a second press produces the same bytes and the store answers
+     * "already recorded". That is a success for the operator - the record for this note is in
+     * the case - and it used to be indistinguishable from a refusal on this screen. */
+    s_last_ok = (r == HB_OK || r == HB_ERR_ALREADY_RECORDED);
+    snprintf(s_last, sizeof s_last, "%s", r == HB_ERR_ALREADY_RECORDED
+             ? "already in the case" : hb_result_name(r));
+    s_have_last = true;
     render();
 }
 

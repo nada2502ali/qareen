@@ -2298,3 +2298,38 @@ that read as coverage, and neither component could see the other's error. Both a
 docs/GATES.md records the last line and exit code of every gate so the next person quoting one
 has a shape to compare against instead of a feeling - and so a filtered grep, which is how the
 false number survived nine commits, has nothing to hide behind.
+
+## Q204 - a payload one byte too long, reported as a permissions problem
+At the declared maxima the launch payload is 192 characters plus a NUL, and the buffer was 192
+bytes, so the size check added with Q199 face 2 refused a launch that was valid - and returned
+HB_ERR_STATE, whose sentence tells the operator to arm an application that is already armed.
+The buffer is 320 bytes, the check stays, and an over-long payload has its own code
+(HB_ERR_PAYLOAD) and its own sentence, because "arm it first" was the third wrong-explanation
+refusal tonight. The check is not widened away: a truncated payload loses its last fields and
+two launches could then collide on the part that fit.
+
+## Q205 - the boot id reaches all three record schemas
+hb_boot_id() was in the launch payload only, so the gate and effect records - the ones carrying
+the proof of what was done - still could not separate two boots. Both format strings carry it
+now. Not widened: 32 bits separates boots at roughly one in a million over a thousand boots, and
+the header says so; a wider field would be a different promise than the one the code keeps.
+
+## The metadata parse is kept, and narrowed
+The duplicate branch parses the metadata to find the write target when the name is already known
+from the digest. That looked like a path nothing needs. It is kept because it proves the
+metadata describes this artifact rather than merely existing, and it is narrowed: the parsed
+name must equal the name this write would use, so a metadata file naming another artifact in
+captures/ is refused rather than followed.
+
+## app_mission shows the outcome of its own button
+SAVE NOTE exists to put a record in the case and reported the result to the log only; the screen
+redrew identically whether the record was written, already there, or refused. The last outcome
+is a row now, and a duplicate says "already in the case" because for the operator it is a
+success - the note they pressed for is in the case. The payload is a constant, so a second press
+is always the duplicate path, which is exactly why the screen had to distinguish them.
+
+## The effect log said "not written" about a record that existed, and revoke logged a no-op
+hb_effect.c's line printed a bare integer and called a duplicate a failure; it now names the
+result and treats a duplicate as a record that exists. hb_perm_revoke logged "revoked" when the
+bit was already clear, so a reader auditing the log would count a revocation that did not
+happen; it logs only when the mask changed and says so plainly when it did not.

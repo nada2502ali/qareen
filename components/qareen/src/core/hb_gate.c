@@ -5,6 +5,7 @@
 #include "hb_perm.h"
 #include "hb_token.h"
 #include "hb_time.h"
+#include "hb_sys.h"
 #include "hb_log.h"
 #include <stdio.h>
 #include <string.h>
@@ -133,7 +134,7 @@ static hb_gate_decision_t record_decision(hb_effect_t e, hb_gate_decision_t d, u
         "\"boot\":\"%s\",\"pin_set\":%s,\"free_kb\":%d,"
         "\"target\":\"%s\",\"token\":\"%s\","
         "\"operator\":\"%s\",\"scope\":\"%s\",\"case\":\"%s\",\"mode\":\"%s\","
-        "\"clock\":\"%s\",\"time_unix\":%ld,\"monotonic_ms\":%llu}\n",
+        "\"clock\":\"%s\",\"time_unix\":%ld,\"monotonic_ms\":%llu,\"boot_id\":\"%08lx\"}\n",
         hb_gate_effect_key(e), hb_gate_effect_name(e), hb_gate_decision_name(d),
         boot_key(), hb_lock_is_set() ? "true" : "false", (int)free_kb, target,
         s->token_installed ? s->token_id : "none",
@@ -141,7 +142,7 @@ static hb_gate_decision_t record_decision(hb_effect_t e, hb_gate_decision_t d, u
         s->cidr[0] ? s->cidr : "none",
         s->case_id[0] ? s->case_id : "none",
         hb_scope_mode_str(), hb_time_source_str(), (long)hb_time_unix(),
-        (unsigned long long)(esp_timer_get_time() / 1000));
+        (unsigned long long)(esp_timer_get_time() / 1000), (unsigned long)hb_boot_id());
     /* Q155: this return used to sit above the log, so an over-long record was dropped in
      * silence and the caller was handed ALLOW with nothing written. The worst case is about
      * 370 of these 560 bytes today, so it cannot fire yet - which is exactly why the drop

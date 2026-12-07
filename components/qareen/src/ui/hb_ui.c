@@ -885,6 +885,8 @@ void hb_ui_open_app(const char *id)
             ? "The device could not verify its own image, so it will not run this. Check the manifest."
             : r == HB_ERR_TOKEN
             ? "The scope token in force does not cover this application. Install one that does."
+            : r == HB_ERR_PAYLOAD
+            ? "The device could not build this application's record. Nothing is wrong with the card or the permissions."
             : r == HB_ERR_SCOPE
             ? "This application only runs inside a scope a signed token authorises. Install one in Mission Center."
             : r == HB_ERR_UNRECORDED

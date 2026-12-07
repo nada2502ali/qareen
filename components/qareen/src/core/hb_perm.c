@@ -42,7 +42,12 @@ hb_result_t hb_perm_revoke(uint32_t mask)
     s_granted &= ~mask;
     hb_config_set_i32(KEY, (int32_t)s_granted);
     perm_changed(before);
-    HB_LOGW("perm", "revoked 0x%08x -> 0x%08x", (unsigned)mask, (unsigned)s_granted);
+    /* A log line that says "revoked" about a bit that was already clear is a claim about an
+     * event that did not happen; a reader auditing the log would count a revocation twice. */
+    if (s_granted != before)
+        HB_LOGW("perm", "revoked 0x%08x -> 0x%08x", (unsigned)mask, (unsigned)s_granted);
+    else
+        HB_LOGI("perm", "revoke 0x%08x changed nothing: already clear", (unsigned)mask);
     return HB_OK;
 }
 
@@ -52,7 +57,8 @@ void hb_perm_revoke_all(void)
     s_granted = 0;
     hb_config_set_i32(KEY, 0);
     perm_changed(before);
-    HB_LOGW("perm", "all permissions revoked");
+    if (before) HB_LOGW("perm", "all permissions revoked (0x%08x)", (unsigned)before);
+    else HB_LOGI("perm", "revoke-all changed nothing: nothing was granted");
 }
 
 const char *hb_perm_name(uint32_t bit)
