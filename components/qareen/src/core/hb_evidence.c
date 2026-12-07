@@ -4,7 +4,7 @@
 /* The margin a record keeps in hand: enough for the metadata, the index line, the chain
  * state and one more record's worth of headroom, so the chain does not fail on the last
  * cluster while the log happily takes it (Q125). */
-#define HB_EVIDENCE_RESERVE_KB 64u
+/* The margin lives in hb_evidence.h so the upload path can refuse before it eats it. */
 
 static void hex(const uint8_t *in, size_t n, char *out, size_t on);
 #include <stdio.h>

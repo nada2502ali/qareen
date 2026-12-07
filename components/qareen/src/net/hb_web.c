@@ -240,6 +240,26 @@ static esp_err_t put_file(httpd_req_t *r)
             HB_LOGW("web", "upload refused: %s", msg);
             return ESP_OK;
         }
+        /* Q160: the file and byte caps bound the inbox; they say nothing about the volume the
+         * evidence chain needs. A client that fills the card to the last cluster leaves the
+         * chain unable to write the record of what it did - the one writer that must not
+         * fail. So the upload is refused while free space is inside the evidence reserve plus
+         * the size of this request. */
+        uint32_t used_kb = 0, total_kb = 0;
+        if (hb_hal_storage_usage(&used_kb, &total_kb) == HB_OK && total_kb > used_kb) {
+            const uint32_t free_kb = total_kb - used_kb;
+            const uint32_t need_kb = (uint32_t)((r->content_len + 1023u) / 1024u) + HB_EVIDENCE_RESERVE_KB;
+            if (free_kb < need_kb) {
+                char msg[128];
+                snprintf(msg, sizeof msg, "upload refused: %u KB free, this needs %u KB and the "
+                         "evidence chain keeps %u KB", (unsigned)free_kb, (unsigned)need_kb,
+                         (unsigned)HB_EVIDENCE_RESERVE_KB);
+                httpd_resp_set_status(r, "507 Insufficient Storage");
+                httpd_resp_sendstr(r, msg);
+                HB_LOGW("web", "%s", msg);
+                return ESP_OK;
+            }
+        }
     }
     char dir[128], path[256];
     inbox_path(dir, sizeof dir, "");

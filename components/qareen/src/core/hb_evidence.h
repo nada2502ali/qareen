@@ -1,4 +1,10 @@
 #pragma once
+/* Q160: the space the evidence chain keeps in hand. The evidence writer refuses to start a
+ * record that would eat it; the upload path must refuse BEFORE it, or a client filling the
+ * inbox can starve the chain that is the reason the device exists. One constant, both
+ * readers. */
+#define HB_EVIDENCE_RESERVE_KB 64u
+
 #include "hb_types.h"
 #include "hb_chain.h"
 
