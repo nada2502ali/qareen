@@ -52,7 +52,13 @@ lv_obj_t *hb_app_row(lv_obj_t *parent, const char *left, const char *right, uint
 lv_obj_t *hb_app_note(lv_obj_t *parent, const char *text, uint32_t color)
 {
     lv_obj_t *l = hb_label(parent, text, color, hb_fonts()->f_xs);
-    lv_obj_set_width(l, lv_pct(100));
+    // The width has to be a number before the height can be measured, and a
+    // percentage is only a number once the parent has been laid out. The refusal
+    // page adds its sentence before that, so a percentage measured zero there and
+    // the page drew nothing at all on a 240 px board.
+    lv_coord_t w = lv_obj_get_content_width(parent);
+    if (w <= 0) w = lv_display_get_horizontal_resolution(lv_obj_get_display(parent)) - 16;
+    lv_obj_set_width(l, w);
     lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
     /* Wrapping is not a height. Left content-sized, the label resolved to zero
      * height inside a column, the page believed it fitted, and the paragraph was

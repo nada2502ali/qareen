@@ -276,6 +276,11 @@ void hb_ui_open_app(const char *id)
         }
         lv_obj_clean(s_app_workspace);
         lv_obj_clean(s_app_activity);
+        // The page has to be on screen and laid out before a paragraph inside it
+        // can be measured. Measured first, the workspace reported a height of one
+        // pixel on the short-panel board and the refusal drew nothing at all.
+        page_show(s_app);
+        lv_obj_update_layout(s_app);
         // Each refusal says the thing that actually refused it. The old pair told
         // an operator to grant permissions when the app was simply not armed,
         // which sends them to the wrong screen and leaves the real cause unstated.
@@ -289,9 +294,12 @@ void hb_ui_open_app(const char *id)
         // hb_app_note measures its own wrapped height from the line box. As a raw
         // label this sentence resolved to zero height on a short board and the
         // page showed REFUSED with nothing under it.
-        hb_app_note(s_app_workspace, why, HB_C_TXT2);
+        // A card, not a bare paragraph in the workspace: the card sizes itself to
+        // its content, so the sentence is measurable and visible whatever height
+        // the empty page's workspace happens to have resolved to at this point.
+        lv_obj_t *card = hb_card(s_app_workspace, lv_pct(100), LV_SIZE_CONTENT, false);
+        hb_app_note(card, why, HB_C_TXT2);
         fit_workspace(s_app_workspace);
-        page_show(s_app);
         return;
     }
 
