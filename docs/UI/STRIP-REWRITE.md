@@ -46,5 +46,8 @@ The strip becomes the same shape:
 
 - A cardputer frame with the clock and the battery in it: the first frame where that corner is not empty.
 - Whether the defense page's cut label ("defense RF", 34 px visible of 16 px lines) goes away with it. If
-  it does, the two-passes symptom was one cause and not two, and that is worth knowing.
+  it does, the two-passes symptom was one cause and not two, and that is worth knowing. If it does not,
+  name which of the two causes it now looks like: either the strip's stale pass is one instance of a
+  pattern that other bands share, or the defense header has its own height disagreement and "two passes
+  disagree" does not explain it.
 - The t-embed strip, where something may honestly still have to go: the answer there may be the clock.
