@@ -550,3 +550,30 @@ looking like a pass:
 A device that refuses to boot on a bad manifest is a brick with a bootloader. A
 device that boots anyway while saying nothing is the defect we are fixing. The
 recovery state is the third option and the only one we ship.
+
+## When the manifest check moves ahead of the boot animation
+
+Recorded as a condition, not a preference, because the order is only correct
+while nothing acts on the answer.
+
+Today the recovery page is drawn after the boot animation. Nothing reads the
+boot-trust state except the page itself, so nothing can act on an unverified
+image before the page appears, and the animation costs nothing.
+
+The first radio, storage writer or network service that consults the state
+changes that. At the moment such a component can act, the check moves ahead of
+the animation and the page is drawn before those components initialise. The test
+is mechanical: grep the tree for readers of hb_boot_trust_state(). One reader is
+the page; two readers mean the order is already wrong.
+
+## The recovery page has no timeout and no footer
+
+No countdown. A page that disappears before it is read is worse than a page that
+waits, and every state says "any key opens the launcher", so nobody is stuck.
+
+No footer either, on this pass. The polish was worth trying only if the board
+name and firmware version fit whole on every board including the 240x135
+Cardputer. They do not: the refused state already fills that panel from y=6 to
+y=127 of 135, and a footer needs a further 14 px. Shrinking the body text to buy
+the room is the one trade the page must not make, so the footer is dropped and
+the state, the meaning and the next step keep their size.
