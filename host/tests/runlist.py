@@ -16,7 +16,14 @@ def excluded():
             line = line.strip()
             if not line or line.startswith("#"):
                 continue
-            name, _, why = line.partition("  ")
+            name, sep, why = line.partition("  ")
+            # A bare name is a suite that silently does not run.
+            if not sep or not why.strip():
+                raise SystemExit(
+                    "excluded.txt: %r has no reason. Every exclusion must say why it "
+                    "does not run; a bare name is a suite that silently never runs, and "
+                    "the summary would still count it as excluded with a reason (Q107)."
+                    % line)
             rows[name.strip()] = why.strip()
     return rows
 

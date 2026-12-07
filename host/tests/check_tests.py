@@ -11,15 +11,10 @@ HERE = pathlib.Path(__file__).resolve().parent
 EXCL = HERE / "excluded.txt"
 
 def excluded():
-    rows = {}
-    if EXCL.exists():
-        for line in EXCL.read_text().splitlines():
-            line = line.strip()
-            if not line or line.startswith("#"):
-                continue
-            name, _, why = line.partition("  ")
-            rows[name.strip()] = why.strip()
-    return rows
+    # One implementation of "excluded with a reason", not a second copy of it: this
+    # file used to carry the same three lines as runlist.py, both of them accepting a
+    # bare name and both printing a count that claimed a reason (Q107).
+    return runlist.excluded()
 
 import runlist
 run = set(runlist.suites())
