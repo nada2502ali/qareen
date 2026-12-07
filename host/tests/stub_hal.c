@@ -5,6 +5,7 @@
  * building - and because the runner aborted at the first suite that did not build, four of
  * them sat unrun while the gate printed a number that looked like coverage. */
 #include <stdint.h>
+#include <stdlib.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include "hb_types.h"
@@ -18,7 +19,13 @@ __attribute__((weak)) void *xSemaphoreCreateMutex(void) { return (void *)1; }
 __attribute__((weak)) int xSemaphoreTake(void *m, uint32_t t) { (void)m; (void)t; return 1; }
 __attribute__((weak)) int xSemaphoreGive(void *m) { (void)m; return 1; }
 
-const char *hb_hal_storage_root(void) { return "/tmp/hb-tests-card"; }
+/* The card root is the test's own directory when it sets one, so a suite can create and remove
+ * a card without touching another suite's files. */
+const char *hb_hal_storage_root(void)
+{
+    const char *r = getenv("HB_CARD_ROOT");
+    return (r && r[0]) ? r : "/tmp/hb-tests-card";
+}
 bool hb_hal_storage_mounted(void) { return true; }
 hb_result_t hb_hal_storage_usage(uint32_t *u, uint32_t *t)
 {

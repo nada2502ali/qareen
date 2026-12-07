@@ -2371,3 +2371,25 @@ fits the card and says nothing about whether an operator can reach that state - 
 comment says so beside the knob, because "rendered" being read as "reachable" is the mistake this
 note exists to prevent. Six scene-table entries were added for the same frames and removed again:
 they produced a layout file and no frame, so they were entries that rendered nothing.
+
+## Review stage, not fixed tonight: the refusal page has nowhere to go
+Every refusal page is mostly empty - about 60% of a 320x240 screen below one sentence - and the
+only control is the back arrow. The SCOPE sentence tells the operator to install a token in
+Mission Center and gives them no way to get there from the screen that refused them. This is a
+navigation question for the whole refusal class, not for one sentence, so it is recorded rather
+than patched.
+
+## Review stage, not fixed tonight: a refusal has no short handle
+Six different refusals arrive on a screen that looks identical, and the sentence carries the
+meaning. Someone reporting one has to retype a sentence; a short code on the page - the number
+we spent Q198 making unique - would let them say "I got a -11". The inverse of Q201: a code with
+no name is useless, and a name with no short handle is harder to report than it needs to be.
+
+## Q197 in progress: the record path on the host
+hb_evidence_write is a stub in the render harness, so every claim about a record's behaviour has
+rested on reading the code. The host build of the real writer needs, beyond hb_evidence.c and
+hb_store.c: hb_crypto.c (hb_chain_init), hb_config.c (hb_config_get_str/set_str), a host stub for
+hb_time_source_str/hb_time_unix, and hb_scope.c (hb_scope_current). stub_hal.c now reads
+HB_CARD_ROOT so a suite can own a card directory. The suite itself asserts the Q199 face 1
+behaviour: a duplicate is a record that exists, a missing artifact is put back, metadata naming
+another artifact is refused.
