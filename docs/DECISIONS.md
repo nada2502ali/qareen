@@ -2358,3 +2358,16 @@ a decision, so the harness hands it each of the six decisions and renders six fr
 from an injected decision proves the sentence fits the card and says nothing about whether an
 operator can get to that state; the scene list says so beside each frame, so "rendered" is never
 read as "reachable".
+
+## The six refusal sentences, rendered
+Q200 gave six refusals six codes and six sentences, and none of them had been seen on a screen.
+Rendering them by building the device state that produces each one would answer reachability with
+a fixture; the sentence is a layout question and reachability is a code question. So
+hb_ui_open_app reads HB_FORCE_REFUSAL (host builds only) and draws the refusal page for that
+result, and the frames are made with `HB_FORCE_REFUSAL=-10 ./render app recon` and its five
+siblings. All six were rendered at 320x240 and inspected: each sentence is two lines inside the
+card, none clipped, no scroll bar under any of them. A frame made this way proves the sentence
+fits the card and says nothing about whether an operator can reach that state - the harness
+comment says so beside the knob, because "rendered" being read as "reachable" is the mistake this
+note exists to prevent. Six scene-table entries were added for the same frames and removed again:
+they produced a layout file and no frame, so they were entries that rendered nothing.

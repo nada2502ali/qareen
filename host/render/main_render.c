@@ -681,6 +681,13 @@ int main(int argc, char **argv)
 
     // "app <id>": open one application view against the fake HAL and dump it, so
     // an app repair can carry a frame instead of a claim that it compiles.
+    //
+    // HB_FORCE_REFUSAL=<code> makes hb_ui_open_app draw the refusal page for that result
+    // instead of the launch's own. It exists so each refusal sentence can be rendered without
+    // the device state that produces it: a frame from it proves the sentence fits the card and
+    // says nothing about whether an operator can reach that state. Reachability is a code
+    // question, not a rendering. The six frames of Q200's sentences were made this way:
+    //   HB_FORCE_REFUSAL=-10 ./render app recon   (and -11, -12, -6, -13, -2)
     if (argc > 2 && !strcmp(argv[1], "app")) {
         // The fake HAL serves this board, so the frame grants what the app
         // declares before opening it: a permission refusal is its own scene

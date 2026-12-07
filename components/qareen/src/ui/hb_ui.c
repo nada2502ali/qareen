@@ -12,6 +12,7 @@
 #include "hb_config.h"
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
 #include <stdio.h>
 
 static lv_obj_t *s_root, *s_bar, *s_content, *s_home, *s_app, *s_settings, *s_lock;
@@ -829,6 +830,14 @@ void hb_ui_open_app(const char *id)
     if (!app) { HB_LOGW("ui", "unknown app %s", id ? id : "?"); return; }
 
     hb_result_t r = hb_app_launch(id);
+#ifdef HB_HOST_BUILD
+    /* Harness fixture, and it is labelled as one: draw the refusal page for an injected
+     * result, so each sentence can be rendered without the device state that would produce it.
+     * A frame from this proves the sentence fits the card; it says nothing about whether an
+     * operator can reach that state, and reachability stays a code question. */
+    if (getenv("HB_FORCE_REFUSAL"))
+        r = (hb_result_t)strtol(getenv("HB_FORCE_REFUSAL"), NULL, 10);
+#endif
     if (r == HB_ERR_STATE) {
         /* It is already running and its page is what should be on screen, so there
          * is nothing to build. Rebuilding it here was the second half of Q61. */
