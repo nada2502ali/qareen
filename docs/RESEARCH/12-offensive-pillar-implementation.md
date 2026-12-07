@@ -55,6 +55,14 @@ Five facts set the ceiling for everything below.
 > Those are held in the internal register outside this repository. A refusal that
 > also withholds the recipe is a stronger position than one that publishes it.
 
+> **What this file publishes, and what it does not.** The analysis is here in full:
+> what the silicon and the radio permit, what each capability can and cannot
+> conclude, which ones are refused and why, and which published failures apply.
+> The operational mechanics are not: no frame construction, no step-by-step for a
+> rogue access point, a deauthentication burst or a credential-capturing surface.
+> Those are held in the internal register outside this repository. A refusal that
+> also withholds the recipe is a stronger position than one that publishes it.
+
 ## 12.3 The ones people get wrong
 
 ### Passive Wi-Fi observation

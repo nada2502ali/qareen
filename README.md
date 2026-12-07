@@ -37,6 +37,21 @@ seen doing.
   remote shell. Absent from the codebase, not hidden behind a flag.
 - Offensive applications refuse to start without a confirmed assessment scope.
 
+## What this repository publishes, and what it withholds
+
+The analysis is public. What each capability can and cannot conclude, why the
+refused ones are refused, what the literature says, what the defect register found,
+the licensing position, and the lessons from other firmwares: all of it is here,
+including the parts that are uncomfortable for the project.
+
+The operational mechanics are not. No file here contains frame construction, a
+step-by-step for a rogue access point, a deauthentication burst, or a
+credential-capturing surface, because those are exactly the things the product
+refuses to ship, and publishing the recipe would undo the refusal. They are held in
+an internal register outside this repository. A refusal whose reasoning is shown and
+whose recipe is withheld is a stronger position than either publishing everything or
+saying nothing.
+
 ## Build
 
 ```bash
