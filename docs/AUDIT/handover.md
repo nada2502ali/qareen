@@ -261,7 +261,7 @@ Known, written down, and not hidden:
 4. **Missing-pin gap**: a board whose manifest declares a device the pins do not cover reports the device as absent rather than guessing a pin.
 5. **`t-watch-s3`**: capability row without a manifest (D97). Off the supported set.
 6. **The token signer does not exist in this tree** and revocation is not built; both are recorded in `docs/AUTH/scope-token.md`. Offensive apps gate on a token that this repository can verify but cannot yet issue.
-7. **The BLE page at 320 px** is clean in the rendered frames but has not been measured on a panel; it stays open until it is.
+7. **The BLE page at 320 px** is measured and closed: on the T-Deck (320x240) the longest line ends at x=307, 13 px inside the right edge, the lowest text ends at y=205, and no row is cut. The same check on t-embed, t-display-s3 and the Cardputer (240x135, margin 8 px) is clean too. This is a measurement of the rendered frame, not of a panel: what a real panel does with those margins is still unverified.
 8. **Layout**: the app region is measured, the bar is built before the body, and the body is cut to whole rows. A page that cannot fit its chrome gets a different shape rather than shaved padding (D96).
 
 ## What is deliberately not here
