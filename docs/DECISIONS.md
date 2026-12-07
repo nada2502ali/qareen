@@ -468,3 +468,39 @@ This is a testing route, not a product mode. The shipped image measures both,
 the emulator has neither, and nothing built with that flag is ever flashed. The
 same reasoning as the host renderer: a harness that lies about what it is
 measuring is worse than no harness.
+
+## D78. The menu is built from what the board proves it has
+
+The launcher will not draw an app whose hardware is not there. The active board
+profile is the only source of truth: it carries the panel, the input kind and
+the device mask, the boot probe confirms the devices it claims, and the app
+list is filtered from that. Absent hardware means the tile does not exist, not
+that it is drawn greyed out: a greyed tile is a promise the board cannot keep
+and a question the operator has to answer every time they look at it.
+
+The filter lives in one table, app id to required capability, so the mapping is
+reviewable in one place instead of being scattered through sixteen
+registrations. Where an app exists for a reason on a board that lacks the
+hardware (an NFC screen on a board with no reader), the screen it opens prints
+the reason and names the missing device; that is a deliberate exception and it
+is the only one.
+
+Board profiles for group 1: T-Deck, T-Display S3, T-Watch S3, Cardputer, and the
+generic ESP32-S3 safe profile. The ESP32 boards (T-Beam, LoRa32) wait until the
+ESP32 target builds and renders clean, because the register never lists a board
+whose own target has not been built.
+
+A profile read from a vendor schematic is UNVERIFIED until a probe on that board
+confirms its peripherals, in the same vocabulary as every claim in the project.
+A profile never lists a sensor it has not read.
+
+## D79. Station mode is a posture change, and it waits for the owner
+
+Rogue DHCP and ARP-spoof detection require the device to join a network as a
+station. That is not a feature flag: the device stops being a listener and
+becomes a participant with an address, and the evidence story changes from
+"frames I heard" to "traffic I was part of". It needs its own claim rows, its
+own wording, and the owner's decision about the posture.
+
+Not built until he answers. The other eight extras do not depend on it and do
+not wait.
