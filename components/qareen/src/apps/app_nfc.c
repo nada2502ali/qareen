@@ -23,22 +23,24 @@ static void poll_cb(lv_event_t *e)
 
 static lv_obj_t *view(lv_obj_t *parent)
 {
+    // Heights from the region (D93), the app_ble shape: the rows and both notes
+    // live in the scrollable list, so the poll button stays on the page on a
+    // 135 px board instead of being pushed under the fold by the caveat.
     bool present = hb_hal_nfc_present();
-    lv_obj_t *p = hb_app_panel(parent, "READER", 120);
-    lv_obj_t *body = lv_obj_create(p);
-    lv_obj_remove_style_all(body);
-    lv_obj_set_size(body, lv_pct(100), 84);
-    lv_obj_align(body, LV_ALIGN_TOP_LEFT, 0, 20);
-    lv_obj_set_flex_flow(body, LV_FLEX_FLOW_COLUMN);
+    lv_obj_t *bar = hb_app_bar(parent);
+    hb_button(bar, "POLL TAG", HB_C_BLUE, poll_cb, NULL);
+    lv_obj_update_layout(bar);
+    const int body_h = hb_app_body_for((int)lv_obj_get_height(bar));
+    lv_obj_t *p = hb_app_panel(parent, "READER", body_h);
+    lv_obj_t *body = hb_app_body_h(p, body_h);
+    lv_obj_move_to_index(p, 0);
+
     hb_app_row(body, "PN532", present ? "detected on I2C" : "not present", present ? HB_C_OK : HB_C_WARN);
     hb_app_row(body, "Emulation", "not implemented", HB_C_DISABLED);
-
-    s_uid = hb_app_note(parent, "press poll", HB_C_TXT2);
-    lv_obj_t *bar = hb_app_panel(parent, NULL, 44);
-    lv_obj_set_flex_flow(bar, LV_FLEX_FLOW_ROW);
-    hb_button(bar, "POLL TAG", HB_C_BLUE, poll_cb, NULL);
-    hb_app_note(parent, "Reading a UID is the limit here. Cloning credentials or bypassing access control is not "
-                        "part of this firmware.", HB_C_TXT2);
+    s_uid = hb_app_note(body, "press poll", HB_C_TXT2);
+    hb_app_note(body, "Reading a UID is the limit here. Cloning credentials or bypassing access control is not "
+                      "part of this firmware.", HB_C_TXT2);
+    hb_app_body_fit(body);
     return p;
 }
 
