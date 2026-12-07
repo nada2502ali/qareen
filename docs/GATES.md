@@ -84,3 +84,19 @@ Written after Q185, Q219 and Q222, each of which added a field or a comparison t
 - Every fix that adds a comparison adds a state the comparison cannot separate. `free_kb` could not
   separate "the card is full" from "the card was not read" until -1 existed; the record could not
   separate a first write of a token from a swapped one until the digest was there.
+
+## A rule that is not in the tree yet, and why (E2)
+
+check_layout.py can only say nothing clips, because below-the-fold content is legitimate in a vertical
+scroller. So a green sweep is a statement about geometry, not about what a person sees. An E2 rule was
+written and run against 3058bbe, naming rows that must be visible in the first window; it failed, and
+the failure is the proof it can fail:
+
+- t-display-s3 app-mission: 'Evidence case' sits at y 569-584, 'Artifacts this session' at 607-638,
+  'Out of scope blocked' at 515-546, in a window that ends at 320.
+- t-deck and safe-s3 app-mission: 'Evidence case' at y 361-376 in a window that ends at 240.
+- cardputer: the same rows are not rendered on the page at all.
+
+It is not in the tree because a rule that fails on every board would have made the sweep red for the
+whole time the layout fix takes, and a red gate everyone learns to ignore is worse than a missing one.
+It lands in the same commit as the layout change that satisfies it.
