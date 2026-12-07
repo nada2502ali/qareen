@@ -66,18 +66,6 @@ def label_matches(have, want):
     return False
 
 
-def label_exact(have, want):
-    """Is the string the frame drew the string the page asked for?
-
-    Q250: label_matches() was taught (Q233) that a prefix is a correct label, so the one component able
-    to see a shortened label was the component told it is correct. This is the assertion beside it, not
-    a replacement: the prefix matcher keeps its job - a present row is not a missing one - and this one
-    states the other fact, that "Humi..." is not "Humidity". With hb_app_row giving the value only the
-    width it needs, nothing legitimate is shortened, so this can be strict.
-    """
-    return have == want
-
-
 def selftest():
     cases = [
         ("Artifacts this session", "Artifacts this session", True),
@@ -87,26 +75,13 @@ def selftest():
         ("Bound", "Expiry", False),
         ("Artifacts", "Artifacts this session", False),
     ]
-    exact_cases = [
-        ("Artifacts this session", "Artifacts this session", True),
-        ("Artifacts this ...", "Artifacts this session", False),
-        ("Out of scope...", "Out of scope blocked", False),
-        ("Humi...", "Humidity", False),
-        ("Bound", "Bound", True),
-        ("Bound", "Expiry", False),
-    ]
     bad = 0
     for have, want, expect in cases:
         got = label_matches(have, want)
         if got != expect:
             bad += 1
             print("selftest FAIL: %r vs %r -> %s, want %s" % (have, want, got, expect))
-    for have, want, expect in exact_cases:
-        got = label_exact(have, want)
-        if got != expect:
-            bad += 1
-            print("selftest FAIL exact: %r vs %r -> %s, want %s" % (have, want, got, expect))
-    print("check_layout selftest: %d cases, %d failed" % (len(cases) + len(exact_cases), bad))
+    print("check_layout selftest: %d cases, %d failed" % (len(cases), bad))
     return 1 if bad else 0
 
 
@@ -262,12 +237,44 @@ def main():
     for w in want:
         if not w:
             continue
-        if w in joined or any(label_exact(h, w) for h in have):
+        if w in joined:
             continue
-        if any(label_matches(h, w) for h in have):
-            fail(out, name, "E2", f"label '{w[:32]}' is drawn shortened")
+        hit = sorted(h for h in have if label_matches(h, w))
+        if hit:
+            # E3: the row is on the page and the toolkit shortened its text to fit.
+            fail(out, name, "E3",
+                 f"label '{hit[0][:32]}' is shortened; the page expects '{w[:32]}' in full")
             continue
         fail(out, name, "E1", f"expected '{w[:32]}' is not on the page")
+
+    # E4: the status band carries the claim's verdict in one line, and a band that
+    # has been shortened has lost the word it exists to show - "OBSERVED NONE
+    # CONFIRM..." does not say what was decided. The report carries the string the
+    # band was set to, so a shortened band is told apart from a short one without
+    # the checker knowing any board's wording. Absent is not a failure here: a
+    # page in compact mode drops the band on purpose, and E1 is where a missing
+    # string belongs.
+    axes = (d.get("axes") or "").strip()
+    if axes:
+        drawn = [(t.get("t") or "") for t in texts]
+        if axes not in drawn:
+            short = [s for s in drawn
+                     if (s.endswith("...") or s.endswith("\u2026")) and axes.startswith(s[:-3].rstrip())]
+            if short:
+                fail(out, name, "E4",
+                     f"status band '{short[0][:32]}' is shortened; it says '{axes[:48]}'")
+
+    # E5: a row's label is the one string on it that may not be cut - the label is
+    # what tells the reader what the value is - and hb_app_row reports the pair it
+    # knows, the text the row was built with and the text the toolkit drew. This
+    # needs no expectation list, so it covers the pages whose labels are made at
+    # runtime: filenames, SSIDs, device names, log lines.
+    for t in texts:
+        src = t.get("src") or ""
+        drawn = t.get("t") or ""
+        if src and drawn != src:
+            fail(out, name, "E5",
+                 f"row label '{drawn[:32]}' is shortened; the row was built with '{src[:48]}'")
 
     if out:
         print(f"{name}: FAIL: {len(out)} violation(s)")

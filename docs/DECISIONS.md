@@ -2633,3 +2633,16 @@ full but wraps to two lines on the 170 px boards and the record drops from four 
 
 The consequence is the one that matters: with the floor at a token, no legitimate label is shortened
 anywhere in the tree, so the render can refuse a shortened label instead of reporting it. It does.
+
+## The band says two counters, and the form it draws is the one that fits its own box
+
+"OBSERVED NONE  CONFIRM NONE  BUILT" was three facts joined by spaces, and on a 240 px panel it drew as
+"OBSERVED NONE / CONFIR..." - a count, a separator and a stop, with the second counter never said. Two
+changes, because there were two faults: the line carried a third fact that is not a per-case count at all
+(the build decision is what the verdict chip above carries), and the form it drew was chosen from a width
+the budget assumed rather than from the box the label actually has.
+
+The band now reads "OBSERVED <evidence> / CONFIRM <confirm>", folded to "OBS <e> / CF <c>" when the full
+words do not fit, and the choice is made by measuring the label that will draw it. The budget's width and
+the label's width differed by the label's padding, which is how a one-line band came to be planned and a
+dotted one drawn.

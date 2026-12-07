@@ -14,7 +14,9 @@ static void refresh(void)
         char right[80];
         snprintf(right, sizeof(right), "%.10s %.60s", e.tag, e.msg);
         uint32_t col = e.lvl == HB_LOG_ERROR ? HB_C_DANGER : e.lvl == HB_LOG_WARN ? HB_C_WARN : HB_C_TXT2;
-        hb_app_row(s_body, right, "", col);
+        /* A log line is a paragraph: a tag and a message of up to 60 characters in a row's label slot was a
+         * wrong widget rather than a wrong label, and no shortening can make a paragraph a row. */
+        hb_app_note(s_body, right, col);
     }
     char b[64];
     snprintf(b, sizeof(b), "persist: %s   dropped: %lu",

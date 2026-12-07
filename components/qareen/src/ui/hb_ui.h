@@ -63,6 +63,8 @@ bool hb_ui_header_in_box(void);
 const char *hb_ui_app_title_text(void);
 const char *hb_ui_app_chip_text(void);
 const char *hb_ui_app_axes_text(void);
+/* The same line before the toolkit shortened it; the frame checker needs both. */
+const char *hb_ui_app_axes_want(void);
 uint32_t hb_ui_app_chip_color(void);
 lv_obj_t *hb_ui_workspace(lv_obj_t *parent);
 lv_obj_t *hb_ui_action_bar(lv_obj_t *parent);

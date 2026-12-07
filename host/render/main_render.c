@@ -132,7 +132,7 @@ static void collect_texts(lv_obj_t *o, FILE *j, int *count, int depth, lv_area_t
             // line a whole number of lines, or is the frame showing a slice of one.
             fprintf(j, "\",\"x1\":%d,\"y1\":%d,\"x2\":%d,\"y2\":%d,\"v\":%d,"
                        "\"tw\":%d,\"lm\":%d,\"sh\":%d,\"sc\":%d,\"px1\":%d,\"py1\":%d,\"px2\":%d,\"py2\":%d,\"psc\":%d,\"miss\":%u,"
-                       "\"lh\":%d,\"vy1\":%d,\"vy2\":%d}",
+                       "\"lh\":%d,\"vy1\":%d,\"vy2\":%d",
                     (int)a.x1, (int)a.y1, (int)a.x2, (int)a.y2, whole ? 1 : 0,
                     (int)lv_text_get_width(t, strlen(t), f, 0),
                     (int)lv_label_get_long_mode(o), (int)lv_obj_get_self_height(o),
@@ -141,6 +141,19 @@ static void collect_texts(lv_obj_t *o, FILE *j, int *count, int depth, lv_area_t
                     lv_obj_has_flag(parent, LV_OBJ_FLAG_SCROLLABLE) ? 1 : 0,
                     (unsigned)hb_text_first_missing(f, t),
                     f ? (int)f->line_height : 0, (int)vis.y1, (int)vis.y2);
+            const char *src = hb_app_row_label_src(o);
+            if (src && src[0]) {
+                fprintf(j, ",\"src\":\"");
+                for (const char *q = src; *q; q++) {
+                    unsigned char ch = (unsigned char)*q;
+                    if (ch == '"' || ch == '\\') fprintf(j, "\\%c", ch);
+                    else if (ch < 0x20) fputc(' ', j);
+                    else fputc(ch, j);
+                }
+                fprintf(j, "\"}");
+            } else {
+                fprintf(j, "}");
+            }
         }
     }
     uint32_t n = lv_obj_get_child_count(o);
@@ -347,7 +360,9 @@ static void dump(const char *name)
         lv_area_t screen_box;
         lv_obj_get_coords(lv_screen_active(), &screen_box);
         collect_texts(lv_screen_active(), j, &tn, 0, screen, 0, screen_box, lv_screen_active());
-        fprintf(j, "],\"expect\":[");
+        fprintf(j, "],\"axes\":\"");
+        json_esc(j, hb_ui_app_axes_want());
+        fprintf(j, "\",\"expect\":[");
         const char *const *want = expect_for(name, hb_ui_current_app());
         for (int i = 0; want && want[i]; i++) fprintf(j, "%s\"%s\"", i ? "," : "", want[i]);
         fprintf(j, "]}\n");

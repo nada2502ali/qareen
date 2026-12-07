@@ -23,4 +23,7 @@ int hb_app_panel_chrome(void);
 int hb_app_body_for(int bar_h);
 lv_obj_t *hb_app_body_h(lv_obj_t *panel, int h);
 lv_obj_t *hb_app_row(lv_obj_t *parent, const char *left, const char *right, uint32_t color);
+/* The text this row's label was built with, or NULL. The frame checker compares it
+ * with what the toolkit drew: a row label is the one string that may not be cut. */
+const char *hb_app_row_label_src(const lv_obj_t *o);
 lv_obj_t *hb_app_note(lv_obj_t *parent, const char *text, uint32_t color);

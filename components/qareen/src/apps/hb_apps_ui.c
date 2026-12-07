@@ -1,5 +1,6 @@
 #include "hb_caps.h"
 #include "hb_apps.h"
+#include <stdio.h>
 #include "hb_ui.h"
 #include "hb_theme.h"
 #include <string.h>
@@ -266,6 +267,54 @@ void hb_app_body_fit(lv_obj_t *body)
     lv_obj_set_height(body, (lv_coord_t)sum);
 }
 
+/* Q250: the label is the one string on a row that may not be cut, and this is the
+ * only place that knows both what the row asked for and what the toolkit drew.
+ * The pair is reported to the frame checker, which is how the rule reaches the
+ * pages whose labels are built at runtime - a filename, an SSID, a device name, a
+ * log line - where no expectation list could ever hold them. The copy is freed by
+ * the label's own delete event, so a rebuilt page leaves nothing behind. */
+#define HB_ROW_SRC_MAX 48
+static struct { lv_obj_t *label; char *src; } s_row_src[HB_ROW_SRC_MAX];
+
+static void row_src_forget(lv_event_t *e)
+{
+    lv_obj_t *o = lv_event_get_target(e);
+    for (int i = 0; i < HB_ROW_SRC_MAX; i++) {
+        if (s_row_src[i].label == o) {
+            if (s_row_src[i].src) lv_free(s_row_src[i].src);
+            s_row_src[i].label = NULL;
+            s_row_src[i].src = NULL;
+            return;
+        }
+    }
+}
+
+static void row_src_note(lv_obj_t *label, const char *src)
+{
+    if (!label || !src) return;
+    for (int i = 0; i < HB_ROW_SRC_MAX; i++) {
+        if (s_row_src[i].label == label) return;
+        if (!s_row_src[i].label) {
+            const size_t n = strlen(src) + 1;
+            char *copy = lv_malloc(n);
+            if (!copy) return;
+            memcpy(copy, src, n);
+            s_row_src[i].label = label;
+            s_row_src[i].src = copy;
+            lv_obj_add_event_cb(label, row_src_forget, LV_EVENT_DELETE, NULL);
+            return;
+        }
+    }
+    fprintf(stderr, "ROWSRCFULL: the label table is full, a row label is unrecorded\n");
+}
+
+const char *hb_app_row_label_src(const lv_obj_t *o)
+{
+    for (int i = 0; i < HB_ROW_SRC_MAX; i++)
+        if (s_row_src[i].label == o) return s_row_src[i].src;
+    return NULL;
+}
+
 lv_obj_t *hb_app_row(lv_obj_t *parent, const char *left, const char *right, uint32_t color)
 {
     lv_obj_t *r = lv_obj_create(parent);
@@ -310,6 +359,7 @@ lv_obj_t *hb_app_row(lv_obj_t *parent, const char *left, const char *right, uint
     // shortens with a dot instead.
     lv_obj_t *l = hb_label(r, left, HB_C_TXT, hb_fonts()->f_sm);
     lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
+    row_src_note(l, left);
     /* A pixel width, not a percentage: a percentage is only a number once the
      * parent is laid out, and the label keeps the content width it measured
      * before that (D104). "no frames: nothing heard" stayed 185 px wide inside a

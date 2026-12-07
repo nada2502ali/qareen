@@ -686,10 +686,35 @@ static int32_t snap_workspace(lv_obj_t *w, const page_budget_t *b)
 static char s_axes_full_buf[192];
 static char s_axes_fold_buf[96];
 
+static const char *s_axes_want = "";
+
+/* The words the band was set to, before the toolkit had a chance to shorten them.
+ * The frame checker compares the drawn line against this: a band that says
+ * "OBSERVED NONE  CONFIRM..." has lost the verdict it exists to carry, and only
+ * the string that was asked for can tell a shortened band from a short one. */
+const char *hb_ui_app_axes_want(void) { return s_axes_want; }
+
+/* Does this string fit the band's own box? Measured on the label that will draw it, not on the width the
+ * budget assumed: the two disagreed by the label's padding, so the band was planned for one line and drawn
+ * as "OBSERVED NONE / CONFIR..." - a count and a stop, with the second counter never said. */
+static bool axes_fits(const char *t)
+{
+    if (!s_app_axes || !t || !t[0]) return true;
+    lv_coord_t w = lv_obj_get_content_width(s_app_axes);
+    if (w <= 0) w = lv_obj_get_width(s_app_axes);
+    if (w <= 0) return true;
+    lv_point_t sz;
+    lv_txt_get_size(&sz, t, hb_fonts()->f_xs, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    return sz.x <= w;
+}
+
 static void axes_draw(bool fold)
 {
     if (!s_app_axes) return;
-    const char *t = (fold && s_axes_fold_buf[0]) ? s_axes_fold_buf : s_axes_full_buf;
+    const bool fold_now = (fold && s_axes_fold_buf[0])
+                          || (!axes_fits(s_axes_full_buf) && s_axes_fold_buf[0] && axes_fits(s_axes_fold_buf));
+    const char *t = fold_now ? s_axes_fold_buf : s_axes_full_buf;
+    s_axes_want = t;
     if (strcmp(lv_label_get_text(s_app_axes), t) == 0) return;
     lv_label_set_text(s_app_axes, t);
     // The label takes its width from the flex row, so it has to be laid out again
@@ -706,21 +731,20 @@ static void set_axes_line(const hb_claim_t *cl)
         snprintf(s_axes_fold_buf, sizeof s_axes_fold_buf, "NO CLAIM");
     } else if (cl->test_id && cl->hardware) {
         snprintf(s_axes_full_buf, sizeof s_axes_full_buf,
-                 "OBSERVED %s (%s)  CONFIRM %s  %s",
-                 hb_evidence_name(cl->evidence), cl->test_id,
-                 hb_confirm_name(cl->confirm), hb_decision_name(cl->decision));
+                 "OBSERVED %s (%s) / CONFIRM %s",
+                 hb_evidence_name(cl->evidence), cl->test_id, hb_confirm_name(cl->confirm));
         snprintf(s_axes_fold_buf, sizeof s_axes_fold_buf,
-                 "OBS %s (%s) CF %s %s",
-                 hb_evidence_name(cl->evidence), cl->test_id,
-                 hb_confirm_name(cl->confirm), hb_decision_name(cl->decision));
+                 "OBS %s (%s) / CF %s",
+                 hb_evidence_name(cl->evidence), cl->test_id, hb_confirm_name(cl->confirm));
     } else {
+        /* Two facts and a separator: "OBSERVED NONE  CONFIRM NONE  BUILT" read as one sentence and was cut
+         * before it said anything. The build decision is not a per-case count - the verdict chip above the
+         * line carries it - and two counters with a separator cannot be read as a phrase. */
         snprintf(s_axes_full_buf, sizeof s_axes_full_buf,
-                 "OBSERVED %s  CONFIRM %s  %s",
-                 hb_evidence_name(cl->evidence), hb_confirm_name(cl->confirm),
-                 hb_decision_name(cl->decision));
-        snprintf(s_axes_fold_buf, sizeof s_axes_fold_buf, "OBS %s CF %s %s",
-                 hb_evidence_name(cl->evidence), hb_confirm_name(cl->confirm),
-                 hb_decision_name(cl->decision));
+                 "OBSERVED %s / CONFIRM %s",
+                 hb_evidence_name(cl->evidence), hb_confirm_name(cl->confirm));
+        snprintf(s_axes_fold_buf, sizeof s_axes_fold_buf, "OBS %s / CF %s",
+                 hb_evidence_name(cl->evidence), hb_confirm_name(cl->confirm));
     }
     s_axes_full = s_axes_full_buf;
     s_axes_fold = s_axes_fold_buf;
