@@ -160,6 +160,26 @@ int main(void)
     snprintf(cmd, sizeof cmd, "%s/chain/CASE-9003.json", root);
     check("the state lives outside the case directory now", exists(cmd));
 
+    /* Q225: the state at the new path opened and did not parse. The code removed the legacy copy on
+     * the strength of the open alone, so a card whose only good state was in the case directory lost
+     * it and verify then said BROKEN. Both halves are asserted: the verdict is its own, and the good
+     * copy is still on the card afterwards. */
+    check("a fifth case begins", hb_evidence_case_begin("CASE-9005", "unreadable") == HB_OK);
+    check("one record for it",
+          hb_evidence_write("u1.txt", "unreadable one\n", 15, "test", NULL, 0) == HB_OK);
+    snprintf(cmd, sizeof cmd, "cp %s/chain/CASE-9005.json %s/cases/CASE-9005/chain.json", root, root);
+    check("a good copy is put in the case directory", system(cmd) == 0);
+    snprintf(cmd, sizeof cmd, "printf 'not a chain' > %s/chain/CASE-9005.json", root);
+    check("the new state is replaced with something that does not parse", system(cmd) == 0);
+    check("the case opens again", hb_evidence_case_begin("CASE-9005", "unreadable") == HB_OK);
+    char whyu[200] = "";
+    const hb_result_t vu = hb_evidence_verify(whyu, sizeof whyu);
+    printf("  verify with an unreadable new state and a good old copy: %d (%s)\n", (int)vu, whyu);
+    check("it is not reported as a broken chain", vu != HB_ERR_CHAIN_BROKEN);
+    check("it has its own verdict", vu == HB_ERR_CHAIN_UNREADABLE);
+    snprintf(cmd, sizeof cmd, "%s/cases/CASE-9005/chain.json", root);
+    check("the good copy in the case directory was not deleted", exists(cmd));
+
     /* Q214: a checkpoint this device cannot check is not a broken chain. The middle branch needs no
      * writer: the blob is written onto the card directly, which is what a station's checkpoint
      * would be. On the pre-Q214 tree this returns CHAIN_BROKEN, so the check is discriminating. */

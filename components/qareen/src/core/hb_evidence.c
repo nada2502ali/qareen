@@ -64,6 +64,9 @@ static hb_chain_t s_chain;
 static bool s_chain_loaded;
 /* Q209: true when the chain state was read from the old in-case location and could not be moved. */
 static bool s_chain_legacy_only;
+/* Q225: the state at the new path opened and did not parse. Distinct from absent, because the code
+ * that treated it as absent deleted the good copy in the case directory and then reported broken. */
+static bool s_chain_unreadable;
 
 /* Q134: the signature covers the head, and the record count lives in chain.json, unsigned
  * and inside the same directory. An attacker who keeps an old signed head with the old
@@ -134,6 +137,11 @@ static void chain_load(void)
 {
     if (s_chain_loaded) return;
     hb_chain_init(&s_chain);
+    /* Q225: these describe the load that is about to run, not the card forever. Left set, the first
+     * unreadable case made every later case report the same verdict - which is how the four checks
+     * after this one in the suite failed on the first version of this fix. */
+    s_chain_unreadable = false;
+    s_chain_legacy_only = false;
     char p[112];
     chain_path(p, sizeof p);
     FILE *f = fopen(p, "rb");
@@ -143,6 +151,7 @@ static void chain_load(void)
         f = fopen(p, "rb");
         if (f) s_chain_legacy_only = true;
     }
+    bool parsed = false;
     if (f) {
         char buf[192] = {0};
         size_t got = fread(buf, 1, sizeof buf - 1, f);
@@ -150,6 +159,7 @@ static void chain_load(void)
         unsigned count = 0;
         char head[80] = {0};
         if (got && sscanf(buf, "{\"count\":%u,\"head\":\"%64[0-9a-f]\"", &count, head) == 2) {
+            parsed = true;
             s_chain.count = count;
             for (int i = 0; i < 32; i++) {
                 unsigned v = 0;
@@ -160,7 +170,16 @@ static void chain_load(void)
     }
     s_chain_loaded = true;
 
-    if (from_new) {
+    if (from_new && !parsed) {
+        /* Q225: the file opened and did not parse. Treating that as "absent" removed the legacy copy
+         * below on the strength of the open alone, so the only good copy of the chain went with it and
+         * verify then said BROKEN about a card that still had a valid state on it. The legacy file is
+         * left exactly where it is, and verify reports this state instead of absence. */
+        s_chain_unreadable = true;
+        HB_LOGE("evidence", "the chain state at %s opened and could not be read: the copy in the case "
+                "directory has not been touched", p);
+    }
+    if (from_new && parsed) {
         /* Q209: the state at the new path is authoritative, so a legacy file left beside it is
          * only a rollback target - the fallback would prefer it the moment the primary is deleted,
          * which is exactly what a rollback does. It goes. */
@@ -608,6 +627,15 @@ hb_result_t hb_evidence_verify(char *why, size_t wn)
         return HB_ERR_NO_HW;
     }
     chain_load();
+    if (s_chain_unreadable) {
+        /* Q225: the new state exists and cannot be read. That is not "nothing recorded" and not a
+         * broken chain: a good copy may still be on the card, and the verdict has to say which file
+         * the device could not read so the operator can look at it. */
+        if (why) snprintf(why, wn, "the chain state at %s/chain/%s.json opened and could not be read; "
+                          "the copy in the case directory is still on the card",
+                          hb_hal_storage_root(), s_case);
+        return HB_ERR_CHAIN_UNREADABLE;
+    }
     if (s_chain_legacy_only) {
         /* Q209: the state is in the old location, inside the directory a rollback removes, and it
          * could not be moved. That is not a silent fallback and not a broken chain: it is a chain
