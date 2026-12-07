@@ -30,8 +30,15 @@ static const hb_pubkey_t *find_manifest_key(uint32_t key_id)
     return NULL;
 }
 
+#ifndef HB_HOST_BUILD
+#ifdef HB_KEY_MANIFEST_DEV_PEM
+#error "a development key is compiled into the device build; see hb_keys.h"
+#endif
+#endif
+
 size_t hb_crypto_keys(const hb_pubkey_t **out, size_t max)
 {
+#ifdef HB_HOST_BUILD
     static const hb_pubkey_t keys[] = {
         { .key_id = HB_KEY_MANIFEST_DEV, .pem = HB_KEY_MANIFEST_DEV_PEM },
     };
@@ -39,10 +46,17 @@ size_t hb_crypto_keys(const hb_pubkey_t **out, size_t max)
     if (n > max) n = max;
     for (size_t i = 0; i < n; i++) out[i] = &keys[i];
     return n;
+#else
+    /* The shipped firmware carries no key: an unprovisioned device refuses every
+     * manifest and every evidence head instead of trusting a key from the tree. */
+    (void)out; (void)max;
+    return 0;
+#endif
 }
 
 size_t hb_crypto_evidence_keys(const hb_rsa_pubkey_t **out, size_t max)
 {
+#ifdef HB_HOST_BUILD
     static const hb_rsa_pubkey_t keys[] = {
         { .key_id = HB_KEY_EVIDENCE_DEV, .pem = HB_KEY_EVIDENCE_DEV_PEM },
     };
@@ -50,6 +64,10 @@ size_t hb_crypto_evidence_keys(const hb_rsa_pubkey_t **out, size_t max)
     if (n > max) n = max;
     for (size_t i = 0; i < n; i++) out[i] = &keys[i];
     return n;
+#else
+    (void)out; (void)max;
+    return 0;
+#endif
 }
 
 static const hb_rsa_pubkey_t *find_evidence_key(uint32_t key_id)

@@ -1678,3 +1678,36 @@ The lifecycle scene now shows the radio genuinely held: `radio='csi'` after laun
 assertion was vacuous. Also: an earlier report of mine said the arbiter was covered by
 `test_radio.c` when no such file existed; it exists now, and the claim was wrong when
 it was made.
+
+## D116 - Q89, Q90: the shipped firmware carries no key, and the evidence key has its own id
+
+Q89. `hb_keys.h` defined two development PEMs with no guard and `hb_crypto.c`
+compiled the manifest one into the key table unconditionally. The matching private
+keys are in this repository (`host/tests/fixtures/`), and the audit compared the
+base64 bodies rather than assuming: the PEM in the header is byte-identical to
+`manifest-signing.pub.pem`. Anyone holding the tree could sign a manifest for a
+modified image and the device would report it VERIFIED; the same material covers the
+evidence head. The header's "must be replaced at provisioning" had no mechanism
+behind it - the table is a static const in firmware and there is no NVS or DS path.
+
+Fix, the narrow one: the ids and PEMs and both key tables are `#ifdef HB_HOST_BUILD`.
+On a device `hb_crypto_keys()` and `hb_crypto_evidence_keys()` return nothing,
+`find_manifest_key()` finds nothing, and `hb_crypto_verify_msg()` /
+`hb_evidence_head_verify()` return `HB_ERR_MANIFEST_KEY`, which every caller already
+treats as a refusal. The device fails closed, which is the honest state of a device
+that has not been provisioned. A `#error` fires if a development PEM is ever visible
+to the device build again, so the hole cannot reopen quietly. The provisioning
+sentence is gone and replaced by the open question, written in the file: DS blob or
+NVS key with a first-boot ceremony, researched and compared before either ships.
+Provisioning is explicitly NOT solved here.
+
+Q90. Both key ids were `1u` and the evidence table held the manifest key, so
+`hb_evidence_head_verify` looked up id 1, got an ECDSA P-256 key, and called
+`mbedtls_pk_verify_ext` with `MBEDTLS_KEY_RSASSA_PSS`: an EC key cannot verify an
+RSA-PSS signature, so the evidence head never verified whatever was signed, and the
+failure read as "signature does not verify" - indistinguishable from tampering.
+`HB_KEY_EVIDENCE_DEV` is `2u` now and the table carries its own entry.
+
+Proof: device build clean with the key macros absent (the `#error` guard did not
+fire, which is the negative test), host build and 9 suites green, and a new
+`host/tests/test_keys.c` pins the two ids apart and the PEMs distinct.
