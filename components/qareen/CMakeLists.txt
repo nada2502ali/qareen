@@ -31,4 +31,8 @@ if(SIM_NO_ADC)
   target_compile_definitions(${COMPONENT_LIB} PRIVATE HB_SIM_NO_ADC=1)
 endif()
 
-target_compile_options(${COMPONENT_LIB} PRIVATE -Wall -Wextra -Wno-unused-parameter -Wvla -Werror -fstack-protector-strong)
+# -Werror=implicit-function-declaration is named rather than implied by -Werror: a call
+# with no declaration gets an int return, which truncates a pointer to 32 bits. The
+# harness hit exactly that (hb_scope_last_refusal), and a device would hit it the same way.
+target_compile_options(${COMPONENT_LIB} PRIVATE -Wall -Wextra -Wno-unused-parameter -Wvla -Werror
+  -Werror=implicit-function-declaration -fstack-protector-strong)

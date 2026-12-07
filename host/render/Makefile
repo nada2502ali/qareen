@@ -130,6 +130,7 @@ WARN_EXTRA := $(shell sh check_excluded_compiles.sh --list 2>/dev/null)
 warn: srclist
 	@set -e; n=0; for f in $(SRC_HB) $(WARN_EXTRA); do \
 	  cc -O2 -c -o /dev/null -Wformat-truncation=2 -Werror=format-truncation \
+	     -Werror=implicit-function-declaration \
 	     -DHB_HOST_BUILD -DLV_CONF_INCLUDE_SIMPLE $(HOST_INCS) $$f || { \
 	     echo "warn: $$f does not fit -Werror=format-truncation"; exit 1; }; \
 	  n=$$((n+1)); \
