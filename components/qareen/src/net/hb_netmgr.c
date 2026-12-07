@@ -31,16 +31,7 @@ void hb_netmgr_init(void)
     // this runs, and both are random per device: nothing to guess, nothing shared
     // between units.
     hb_config_get_str("ap_token", s_token, sizeof(s_token), "");
-    if (strlen(s_token) < 8) {
-        gen_hex(s_token, 16, NULL);
-        hb_config_set_str("ap_token", s_token);
-    }
     hb_config_get_str("ap_pass", s_pass, sizeof(s_pass), "");
-    if (strlen(s_pass) < 8) {
-        // No 0/O/1/l: this gets read off a screen and typed by a person.
-        gen_hex(s_pass, 12, "abcdefghjkmnpqrstuvwxyz23456789");
-        hb_config_set_str("ap_pass", s_pass);
-    }
     /* The driver comes up here, at boot, before anything asks it a question. It
      * used to be initialised by the Wi-Fi app's first scan, so esp_wifi_get_mac
      * below and the Settings AP toggle both ran against an uninitialised driver:
@@ -52,6 +43,21 @@ void hb_netmgr_init(void)
     uint8_t mac[6] = { 0 };
     esp_wifi_get_mac(WIFI_IF_AP, mac);
     snprintf(s_ssid, sizeof(s_ssid), "QAREEN-%02X%02X", mac[4], mac[5]);
+    /* The two secrets are generated only now, after the driver is up. They used to
+     * be generated at the top of init, at the moment in the boot when the entropy
+     * source is least certain, and they are the only thing between the access point
+     * and the file surface (Q95). A value that already exists is kept. */
+    if (strlen(s_token) < 8) {
+        gen_hex(s_token, 16, NULL);
+        hb_config_set_str("ap_token", s_token);
+        HB_LOGI("net", "generated a new access token");
+    }
+    if (strlen(s_pass) < 8) {
+        // No 0/O/1/l: this gets read off a screen and typed by a person.
+        gen_hex(s_pass, 12, "abcdefghjkmnpqrstuvwxyz23456789");
+        hb_config_set_str("ap_pass", s_pass);
+        HB_LOGI("net", "generated a new access point password");
+    }
     s_xfer = hb_config_get_bool("xfer_on", false);
     HB_LOGI("net", "ap ssid %s, transfer %s", s_ssid, s_xfer ? "enabled" : "off");
 }

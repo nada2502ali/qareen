@@ -1780,3 +1780,30 @@ maps to its channel, no divider maps to none, and the pin the profile names is a
 claimed by it.
 
 What this does not prove: that the ADC reads the right voltage. That needs a board.
+
+## D119 - Q93, Q94, Q95: the inbox write is checked, the token cannot walk past its buffer, and the secrets are made after the radio is up
+
+Q93. The upload handler discarded `fwrite`'s return, never flushed, and answered
+"stored in inbox" with the request's `content_len` in the log. A volume that filled
+mid-write left a short file with a good name. The inbox is how a signed scope token
+reaches the device, so a truncated token was then refused as "signature does not
+verify", which points the operator at their signing tool instead of at a full disk.
+Fixed with the shape `hb_evidence.c` already uses: write to `.part`, check every
+write, flush, fsync, close, confirm the byte count equals the request, then rename. A
+failure removes the part file and answers 507 with the number of bytes actually
+written, and the log says what was written rather than what was asked for.
+
+Q94. `snprintf` returns what it would have written, and the page builder added that
+return to `n`, so a token that did not fit pushed `n` past the array and the
+terminating `buf[n] = 0` wrote outside it. Not reachable today - the page is 330 bytes
+and the token 16 - but the token length lives in `hb_netmgr.c` and nothing connected
+the two. The return is clamped to the room actually left.
+
+Q95. The AP password and the web token were generated before `hb_hal_wifi_ready()`,
+at the moment in the boot when the entropy source is least certain, and they are the
+only thing between the access point and the file surface. They are generated after the
+driver is up now, and a value that already exists is kept rather than regenerated.
+
+Not touched, both checked: `name_ok` is an allowlist that refuses `..`, `/`, `\` and
+anything over 64 bytes before a path is built, and the AP is WPA2_PSK with a
+12-character password from a 31-character alphabet (~59 bits, per device).

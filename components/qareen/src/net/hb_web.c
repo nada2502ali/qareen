@@ -8,6 +8,7 @@
 #include "hb_versions.h"
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>   // fsync, fileno
 #include <dirent.h>
 #include <sys/stat.h>
 #include "esp_http_server.h"
@@ -49,7 +50,18 @@ static esp_err_t index_get(httpd_req_t *r)
     // why this page is only served to a client that already has it.
     size_t n = 0;
     for (const char *p = page; *p && n + 40 < sizeof buf; p++) {
-        if (p[0] == 'T' && !strncmp(p, "TOKEN", 5)) { n += (size_t)snprintf(buf + n, sizeof buf - n, "%s", t); p += 4; }
+        if (p[0] == 'T' && !strncmp(p, "TOKEN", 5)) {
+            /* snprintf returns what it WOULD have written, so adding its return to
+             * n pushed n past the array and the terminating buf[n] = 0 wrote
+             * outside it. Not reachable today, but the token length lives in
+             * another file and nothing connected the two (Q94). */
+            const int w = snprintf(buf + n, sizeof buf - n, "%s", t);
+            if (w > 0) {
+                const size_t room = sizeof buf - n - 1;
+                n += ((size_t)w < room) ? (size_t)w : room;
+            }
+            p += 4;
+        }
         else buf[n++] = *p;
     }
     buf[n] = 0;
@@ -176,19 +188,42 @@ static esp_err_t put_file(httpd_req_t *r)
     inbox_path(dir, sizeof dir, "");
     mkdir(dir, 0777);
     inbox_path(path, sizeof path, name);
-    FILE *f = fopen(path, "wb");
+    /* Temp, checked write, flush, fsync, rename - the shape hb_evidence.c uses.
+     * The old code discarded fwrite's return and never flushed, so a volume that
+     * filled mid-write left a short file and still answered "stored in inbox" with
+     * the request's content_len in the log. The inbox is how a signed scope token
+     * reaches the device, so a truncated token was then refused as "signature does
+     * not verify", pointing the operator at their signing tool instead of the disk
+     * (Q93). */
+    char tmp[272];
+    snprintf(tmp, sizeof tmp, "%s.part", path);
+    FILE *f = fopen(tmp, "wb");
     if (!f) { httpd_resp_set_status(r, "507 Insufficient Storage"); httpd_resp_sendstr(r, "cannot write"); return ESP_OK; }
     char buf[512];
     int left = r->content_len;
+    size_t total = 0;
+    bool bad = false;
     while (left > 0) {
-        int want = left < (int)sizeof buf ? left : (int)sizeof buf;
-        int got = httpd_req_recv(r, buf, (size_t)want);
-        if (got <= 0) { fclose(f); remove(path); httpd_resp_set_status(r, "400 Bad Request"); httpd_resp_sendstr(r, "receive failed"); return ESP_OK; }
-        fwrite(buf, 1, (size_t)got, f);
+        const int want = left < (int)sizeof buf ? left : (int)sizeof buf;
+        const int got = httpd_req_recv(r, buf, (size_t)want);
+        if (got <= 0) { bad = true; break; }
+        const size_t w = fwrite(buf, 1, (size_t)got, f);
+        if (w != (size_t)got) { bad = true; break; }
+        total += w;
         left -= got;
     }
-    fclose(f);
-    HB_LOGI("web", "stored inbox/%s (%d bytes)", name, (int)r->content_len);
+    if (!bad && (fflush(f) != 0 || fsync(fileno(f)) != 0)) bad = true;
+    if (fclose(f) != 0) bad = true;
+    if (!bad && total != (size_t)r->content_len) bad = true;
+    if (!bad && rename(tmp, path) != 0) bad = true;
+    if (bad) {
+        remove(tmp);
+        HB_LOGE("web", "inbox/%s not stored: %u of %d bytes", name, (unsigned)total, (int)r->content_len);
+        httpd_resp_set_status(r, "507 Insufficient Storage");
+        httpd_resp_sendstr(r, "not stored\n");
+        return ESP_OK;
+    }
+    HB_LOGI("web", "stored inbox/%s (%u bytes written)", name, (unsigned)total);
     httpd_resp_sendstr(r, "stored in inbox\n");
     return ESP_OK;
 }
