@@ -4,6 +4,7 @@
 #include "hb_evidence.h"
 #include "hb_log.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 // The scope-token caveat, in the list rather than beside it: on a 170 px board it
@@ -48,11 +49,11 @@ static void render(void)
         hb_app_row(s_body, "Expiry", ex, HB_C_TXT2);
     }
     snprintf(b, sizeof(b), "%lu", (unsigned long)hb_scope_denied());
-    hb_app_row(s_body, narrow ? "Scope" : "Out of scope blocked", b,
+    hb_app_row(s_body, "Out of scope", b,
                hb_scope_denied() ? HB_C_WARN : HB_C_TXT2);
-    hb_app_row(s_body, narrow ? "Case" : "Evidence case", hb_evidence_case(), HB_C_TXT2);
+    hb_app_row(s_body, "Case", hb_evidence_case(), HB_C_TXT2);
     snprintf(b, sizeof(b), "%u", (unsigned)hb_evidence_count());
-    hb_app_row(s_body, narrow ? "Artifacts" : "Artifacts this session", b, HB_C_TXT2);
+    hb_app_row(s_body, "Artifacts", b, HB_C_TXT2);
     /* Identity rows: what this engagement is, after the state of the record itself. */
     hb_app_row(s_body, "Assessment", hb_scope_active() ? sc->id : "none",
                hb_scope_active() ? HB_C_TXT : HB_C_DISABLED);
@@ -94,10 +95,30 @@ static void install_cb(lv_event_t *e)
     render();
 }
 
+static bool s_confirm_end;
+
+static void end_yes_cb(lv_event_t *e)
+{
+    (void)e;
+    s_confirm_end = false;
+    hb_scope_end();
+    render();
+}
+
+static void end_no_cb(lv_event_t *e)
+{
+    (void)e;
+    s_confirm_end = false;
+    render();
+}
+
+/* END is the one irreversible action on this page: it closes the case. A symbol bar makes a wrong tap
+ * cheap to make and impossible to undo, and no legend prevents a wrong tap - so END asks first, in the
+ * bar, without costing a record row. */
 static void end_cb(lv_event_t *e)
 {
     (void)e;
-    hb_scope_end();
+    s_confirm_end = true;
     render();
 }
 
@@ -130,10 +151,18 @@ static lv_obj_t *view(lv_obj_t *parent)
      * saves the note. All four glyphs are in the bar's face - hb_font_has() is 1 for each of them at
      * runtime - and EDIT (U+F044) is the one LVGL symbol this face does not carry, so it is not used. */
     const bool narrow = lv_display_get_horizontal_resolution(lv_display_get_default()) < 240;
-    hb_button_sm(bar, narrow ? LV_SYMBOL_PLUS : "NEW", HB_C_BLUE, new_scope_cb, NULL);
-    hb_button_sm(bar, narrow ? LV_SYMBOL_KEYBOARD : "TOKEN", HB_C_WARN, install_cb, NULL);
-    hb_button_sm(bar, narrow ? LV_SYMBOL_STOP : "END", HB_C_TXT2, end_cb, NULL);
-    hb_button_sm(bar, narrow ? LV_SYMBOL_SAVE : "NOTE", HB_C_CYAN, evidence_cb, NULL);
+    /* HB_CONFIRM_END renders the confirmation without a tap, the way HB_FORCE_REFUSAL renders the refusal
+     * pages: the state a destructive action puts the page in has to be a frame somebody looked at. */
+    if (getenv("HB_CONFIRM_END")) s_confirm_end = true;
+    if (s_confirm_end) {
+        hb_button_sm(bar, "CONFIRM END", HB_C_WARN, end_yes_cb, NULL);
+        hb_button_sm(bar, "CANCEL", HB_C_TXT2, end_no_cb, NULL);
+    } else {
+        hb_button_sm(bar, narrow ? LV_SYMBOL_PLUS : "NEW", HB_C_BLUE, new_scope_cb, NULL);
+        hb_button_sm(bar, narrow ? LV_SYMBOL_KEYBOARD : "TOKEN", HB_C_WARN, install_cb, NULL);
+        hb_button_sm(bar, narrow ? LV_SYMBOL_STOP : "END", HB_C_TXT2, end_cb, NULL);
+        hb_button_sm(bar, narrow ? LV_SYMBOL_SAVE : "NOTE", HB_C_CYAN, evidence_cb, NULL);
+    }
     lv_obj_update_layout(bar);
     hb_app_bar_check(bar);
     const int body_h = hb_app_body_for((int)lv_obj_get_height(bar));
