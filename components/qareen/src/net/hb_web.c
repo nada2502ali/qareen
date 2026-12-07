@@ -128,8 +128,17 @@ static void capture_path(char *out, size_t n, const char *leaf)
 // Where a received file lands. Not the case's captures directory: that is where
 // the device writes artifacts it has hashed and chained, and a file pushed in
 // from the network has neither, so an upload parked there would be an artifact
-// that looks like evidence and is not. The inbox is also how a signed scope token
-// reaches the device, which is why receiving one cannot require a token first.
+// that looks like evidence and is not.
+//
+// Q221: this comment used to end "the inbox is also how a signed scope token reaches
+// the device, which is why receiving one cannot require a token first" - a rule the
+// code does not implement and must not. put_file checks the device token before it
+// reads a byte, then the transfer switch, then the name. A token arriving through the
+// inbox does not make the inbox anonymous: a device that has been given a token is not
+// opened to writes from anyone who can reach the port, and a device with none refuses
+// the upload instead of accepting a token from an unauthenticated caller. The comment
+// now states the rule the code implements, because the old one told the next maintainer
+// to remove the check.
 static void inbox_path(char *out, size_t n, const char *leaf)
 {
     snprintf(out, n, "%.100s/inbox/%.64s", hb_hal_storage_root(), leaf ? leaf : "");
