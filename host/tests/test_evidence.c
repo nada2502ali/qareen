@@ -62,6 +62,18 @@ int main(void)
               == HB_ERR_ALREADY_RECORDED);
     check("and the artifact is put back", exists(art));
 
+    /* Q197's fifth check was `v != HB_OK`, which CHAIN_UNSIGNED satisfies on an undamaged case -
+     * the auditor measured -41 on two clean records - so it passed whether or not the damage
+     * happened. This is the assertion that check was trying to make, made positively: a clean case
+     * is exactly CHAIN_UNSIGNED, and the sentence carries the count it verified. */
+    {
+        char whyc[160] = "";
+        const hb_result_t vc = hb_evidence_verify(whyc, sizeof whyc);
+        printf("  verify on a clean case: %d (%s)\n", (int)vc, whyc);
+        check("a clean case with no signed head is CHAIN_UNSIGNED", vc == HB_ERR_CHAIN_UNSIGNED);
+        check("and the sentence carries the count it verified", strstr(whyc, "1 record") != NULL);
+    }
+
     /* A metadata file that names some other artifact is not evidence that anything was
      * recorded: the branch refuses instead of following it. */
     char meta[512];
@@ -81,8 +93,10 @@ int main(void)
 
     char why[128] = "";
     const hb_result_t v = hb_evidence_verify(why, sizeof why);
-    printf("  verify: %d (%s)\n", (int)v, why);
+    printf("  verify after the metadata was rewritten: %d (%s)\n", (int)v, why);
     check("the chain does not claim to be intact after that damage", v != HB_OK);
+    /* and the damage is named for what it is, not just "not ok" */
+    check("the verdict names a broken chain", v == HB_ERR_CHAIN_BROKEN);
 
     /* Q207: chain.json lived inside the case directory, so deleting the directory took the
      * count with it and verify's first branch returned HB_OK - the strongest verdict in the
