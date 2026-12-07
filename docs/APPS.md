@@ -17,7 +17,7 @@ state of every row in this table and it is the first thing a reader should see.
 | Wi-Fi Lab | `app_wifi.c`: acquires the radio, `hb_hal_wifi_scan(12000)`, lists up to 24 APs with SSID, BSSID, channel, RSSI; selecting one fills a detail line | Wi-Fi radio (every board) | Encoder or buttons | A list, and a detail line per AP. Nothing is saved | C10 WI-FI SCAN, UNPROVEN | NONE | NONE | BUILT |
 | BLE Lab | `app_ble.c`: `hb_hal_ble_scan(8000)`, lists up to 24 devices with name, first three address bytes, RSSI | BLE radio (every board) | SCAN button | A list with colour by signal. Nothing saved | C11 BLE SCAN, UNPROVEN | NONE | NONE | BUILT |
 | GPIO | `app_gpio.c`: one pin, `hb_hal_gpio_config/write/read`, TOGGLE and READ | GPIO (every board) | TOGGLE, READ | The level it wrote and the level it read back, as text | C16 GPIO, UNPROVEN | NONE | NONE | BUILT |
-| Sensors | `app_sensors.c`: enumerates `hb_hal_sensor_count()` and reads each through `hb_hal_sensor_read()`; a sensor with no driver prints "driver pending" | I2C sensors | READ NOW | One row per sensor, or "driver pending" | C28 SENSORS, UNPROVEN | NONE | NONE | BUILT |
+| Sensors | `app_sensors.c` reads each sensor the HAL enumerates. The HAL now holds a driver table: SHT3x has a real driver (single shot, six bytes, two CRC8 checks, temperature and humidity), and a chip the probe finds with no table entry is reported as "no driver: <chip>" | I2C sensors | READ NOW | One row per channel, or the chip name and the reason it cannot be read | C28 SENSORS, UNPROVEN | NONE | NONE | BUILT |
 | System Monitor | `app_monitor.c`: SoC temperature, internal RAM, PSRAM, storage used, uptime, radio mode and owner, dropped events | none (reads the system state) | None, it is a live view | Seven readings, with colour thresholds | C04 SHARED RADIO, PROVEN on the host build only | NONE | NONE | BUILT |
 | IR Lab | `app_ir.c`: 26 lines. Draws presence, then two rows that say "driver pending". No capture, no transmit, no callback | IR transceiver | None | Three text rows. It is a stub | C15 IR TRANSMIT, UNPROVEN | NONE | NONE | BUILT |
 | Sub-GHz Lab | `app_subghz.c`: 32 lines. Draws module presence and `hb_hal_subghz_status()`, and states "Transmit not compiled in". No receive list, no capture | CC1101 | None | Three text rows. Status only | C12 SUB-GHZ RX, UNPROVEN | NONE | NONE | BUILT |
@@ -41,9 +41,11 @@ state of every row in this table and it is the first thing a reader should see.
   buffer. C12 SUB-GHZ RX is UNPROVEN, but a user opening the app cannot receive
   anything either, so the row should say implemented-and-unexercised only after
   there is something to exercise.
-- **Sensors will print "driver pending" on every board we have.** The enumeration
-  is real, the drivers are not, so on a T-Embed this app is a list of the same
-  sentence.
+- **Sensors has one real driver and one honest refusal.** The SHT3x path is real:
+  single shot, six bytes, both CRC8s checked, temperature and humidity computed
+  from the raw counts. Everything else the probe finds is reported as a chip with
+  no driver, which is a fact about this build rather than a guess. Before this
+  change the app printed "driver pending" for both cases and named neither.
 - **Asset Recon evaluates a hard-coded candidate list.** It demonstrates the scope
   gate, which is worth having, but it is not reconnaissance and the name says it
   is.

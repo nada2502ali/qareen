@@ -119,6 +119,8 @@ hb_result_t hb_hal_subghz_status(char *out, size_t n);
 
 // --- sensors -----------------------------------------------------------------
 size_t hb_hal_sensor_count(void);
+const char *hb_hal_sensor_chip(size_t idx);
+bool hb_hal_sensor_has_driver(size_t idx);
 hb_result_t hb_hal_sensor_read(size_t idx, char *label, size_t ln, float *value,
                                char *unit, size_t un);
 

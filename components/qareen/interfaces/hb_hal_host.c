@@ -79,6 +79,8 @@ hb_result_t hb_hal_nfc_poll(char *u, size_t n) { if (u && n) u[0] = 0; return HB
 bool hb_hal_subghz_present(void) { return true; }
 hb_result_t hb_hal_subghz_status(char *o, size_t n) { snprintf(o, n, "CC1101 ready, RX only"); return HB_OK; }
 size_t hb_hal_sensor_count(void) { return 2; }
+const char *hb_hal_sensor_chip(size_t i) { return i == 0 ? "SHT3x" : "unclaimed"; }
+bool hb_hal_sensor_has_driver(size_t i) { return i == 0; }
 hb_result_t hb_hal_sensor_read(size_t i, char *l, size_t ln, float *v, char *u, size_t un)
 {
     if (i == 0) { snprintf(l, ln, "Temperature"); snprintf(u, un, "C"); *v = 31.4f; return HB_OK; }
