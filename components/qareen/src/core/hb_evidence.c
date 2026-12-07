@@ -26,7 +26,7 @@ static void hex(const uint8_t *in, size_t n, char *out, size_t on);
 #include "hb_chain.h"
 #include "hb_crypto.h"
 
-/* Q209: the buffers on the write path are sized from the facts they hold, not from numbers someone
+/* Q211: the buffers on the write path are sized from the facts they hold, not from numbers someone
  * picked, and the total is asserted at compile time. The defect this closes: the index line was a
  * bare 320 while it needed 207 - 192 of format plus rules-1 and parser-1 - so about 112 characters
  * of version growth would have taken its overflow branch and returned HB_ERR *after* the chain
@@ -62,6 +62,8 @@ static size_t s_count;
 // write.
 static hb_chain_t s_chain;
 static bool s_chain_loaded;
+/* Q209: true when the chain state was read from the old in-case location and could not be moved. */
+static bool s_chain_legacy_only;
 
 /* Q134: the signature covers the head, and the record count lives in chain.json, unsigned
  * and inside the same directory. An attacker who keeps an old signed head with the old
@@ -92,13 +94,18 @@ static unsigned long case_hw_get(void)
     return strtoul(hv, NULL, 10);
 }
 
-static void case_hw_raise(uint32_t n)
+static hb_result_t case_hw_set(uint32_t n)
 {
-    if ((unsigned long)n <= case_hw_get()) return;
     char hk[16], nb[16];
     case_hw_key(hk, sizeof hk);
     snprintf(nb, sizeof nb, "%u", (unsigned)n);
-    (void)hb_config_set_str(hk, nb);
+    return hb_config_set_str(hk, nb);
+}
+
+static hb_result_t case_hw_raise(uint32_t n)
+{
+    if ((unsigned long)n <= case_hw_get()) return HB_OK;
+    return case_hw_set(n);
 }
 
 
@@ -121,6 +128,8 @@ static void chain_path_legacy(char *out, size_t n)
     snprintf(out, n, "%s/cases/%s/chain.json", hb_hal_storage_root(), s_case);
 }
 
+static hb_result_t chain_save(void);
+
 static void chain_load(void)
 {
     if (s_chain_loaded) return;
@@ -128,9 +137,11 @@ static void chain_load(void)
     char p[112];
     chain_path(p, sizeof p);
     FILE *f = fopen(p, "rb");
+    const bool from_new = (f != NULL);
     if (!f) {
         chain_path_legacy(p, sizeof p);
         f = fopen(p, "rb");
+        if (f) s_chain_legacy_only = true;
     }
     if (f) {
         char buf[192] = {0};
@@ -148,6 +159,28 @@ static void chain_load(void)
         }
     }
     s_chain_loaded = true;
+
+    if (from_new) {
+        /* Q209: the state at the new path is authoritative, so a legacy file left beside it is
+         * only a rollback target - the fallback would prefer it the moment the primary is deleted,
+         * which is exactly what a rollback does. It goes. */
+        char lp[112];
+        chain_path_legacy(lp, sizeof lp);
+        if (remove(lp) == 0) {
+            HB_LOGW("evidence", "removed the old chain state at %s: the state outside the case "
+                    "directory is the one that counts", lp);
+        }
+    } else if (s_chain_legacy_only) {
+        /* A card written before Q209 keeps its state inside the case directory. Move it on the
+         * first load rather than leaving two copies of the truth; if the move fails the card keeps
+         * working from the old location and verify says so instead of falling back silently. */
+        if (chain_save() == HB_OK) {
+            char lp[112];
+            chain_path_legacy(lp, sizeof lp);
+            (void)remove(lp);
+            s_chain_legacy_only = false;
+        }
+    }
 }
 
 /* A temp name derived only from its target means two writers open the same .part file, the
@@ -256,7 +289,7 @@ static bool artifact_path_from_meta(const char *mpath, char *out, size_t on,
 {
     FILE *f = fopen(mpath, "rb");
     if (!f) return false;
-    /* Q209: same budget as the writer, so a record the writer accepted is always fully readable. */
+    /* Q211: same budget as the writer, so a record the writer accepted is always fully readable. */
     char buf[HB_CHAIN_RECORD_MAX];
     const size_t got = fread(buf, 1, sizeof buf - 1, f);
     fclose(f);
@@ -471,10 +504,26 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
     // Chain before the index claims the record exists: an artifact that is listed
     // but not chained is the gap this closes.
     chain_load();
+    /* Q209: the count is a precondition of the write, not a consequence of it. Raised after the
+     * append it could fail with its result swallowed, leaving a record the count does not cover -
+     * and because the comparison is n < hw, a count that is too low never fires, so every later
+     * rollback down to it passes. Raised here, a failed raise refuses the write before the chain
+     * records anything; the append failing puts the count back. */
+    {
+        const hb_result_t hr = case_hw_raise(s_chain.count + 1);
+        if (hr != HB_OK) {
+            HB_LOGE("evidence", "record refused: the count this device keeps outside the card "
+                    "could not be raised (%d)", (int)hr);
+            return hr;
+        }
+    }
     hb_result_t cr = hb_chain_append(&s_chain, meta, (size_t)mlen);
-    if (cr != HB_OK) { HB_LOGE("evidence", "chain append failed (%d)", (int)cr); return cr; }
+    if (cr != HB_OK) {
+        (void)case_hw_set(s_chain.count);   /* the append did not happen, so neither did the count */
+        HB_LOGE("evidence", "chain append failed (%d)", (int)cr);
+        return cr;
+    }
     if (chain_save() != HB_OK) { HB_LOGE("evidence", "chain state not saved"); return HB_ERR; }
-    case_hw_raise(s_chain.count);
 
     /* The index line is the last write, and D8 says a record is only complete
      * once it is listed. Three results used to be ignored here - fopen, the
@@ -559,6 +608,14 @@ hb_result_t hb_evidence_verify(char *why, size_t wn)
         return HB_ERR_NO_HW;
     }
     chain_load();
+    if (s_chain_legacy_only) {
+        /* Q209: the state is in the old location, inside the directory a rollback removes, and it
+         * could not be moved. That is not a silent fallback and not a broken chain: it is a chain
+         * whose count lives somewhere a rollback can reach. */
+        if (why) snprintf(why, wn, "the chain state is in the old location inside the case "
+                          "directory, where a rollback can remove it, and it could not be moved");
+        return HB_ERR_CHAIN_LEGACY;
+    }
     uint8_t head[HB_CHAIN_HASH_LEN];
     memset(head, 0, sizeof head);
 
@@ -613,7 +670,7 @@ hb_result_t hb_evidence_verify(char *why, size_t wn)
 
         char mpath[176];
         snprintf(mpath, sizeof(mpath), "%s/cases/%s/metadata/%s.json", hb_hal_storage_root(), s_case, file);
-        /* Q209: the reader and the writer share HB_CHAIN_RECORD_MAX, so "writer caps at 511, reader
+        /* Q211: the reader and the writer share HB_CHAIN_RECORD_MAX, so "writer caps at 511, reader
          * reads 511" is true by construction rather than by two 512s that happen to agree. A record
          * on the card cannot be longer than that: the writer refuses an over-long record before it
          * writes anything (Q126). The metadata's own length has no compile-time maximum, because it
@@ -673,7 +730,17 @@ hb_result_t hb_evidence_verify(char *why, size_t wn)
                               "recorded: %u records now, %lu before", (unsigned)n, hw);
             return HB_ERR_CHAIN_ROLLBACK;
         }
-        case_hw_raise(n);
+        /* Q210: a count of 0 with records on the card means the detector cannot run at all - NVS
+         * was erased, or the card predates the count being raised at write time. Saying so is not
+         * a rollback refusal (that would be a false alarm on every older card), and it is not a
+         * skipped comparison either. The count is raised here so the next verify can detect one. */
+        if (hw == 0 && n > 0) {
+            (void)case_hw_raise(n);
+            if (why) snprintf(why, wn, "this device has no record count for this case, so a "
+                              "rollback cannot be detected; %u record(s) verified", (unsigned)n);
+            return HB_ERR_CHAIN_NOCOUNT;
+        }
+        (void)case_hw_raise(n);
     }
 
     /* Q132: everything above proves four files in one directory agree with each other.

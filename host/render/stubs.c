@@ -72,6 +72,8 @@ void hb_sys_tick(void) {}
 
 // ---- apps (real registry logic is in hb_app.c, compiled in) -----------------
 // ---- permissions / config ---------------------------------------------------
+/* hb_perm.c is not compiled into this build, so an ALLOW frame proves this mask and not the
+ * product's permission rules. Recorded in docs/STUBS.md; the rules are exercised in the suites. */
 static uint32_t s_perm = HB_PERM_STORAGE_R | HB_PERM_STORAGE_W | HB_PERM_NET_READ | HB_PERM_SYS_ADMIN;
 void hb_perm_init(void) {}
 uint32_t hb_perm_granted(void) { return s_perm; }
@@ -91,6 +93,11 @@ const char *hb_perm_name(uint32_t b)
     default: return "?";
     }
 }
+/* Q207 audit (docs/STUBS.md): the config stubs below DROP every write and return the default for
+ * every read, so a screen that saves a setting and reads it back draws the default and looks
+ * correct. That is a comparison turned into a constant. It is acceptable here only because the
+ * harness renders screens and presses no buttons - but nothing a frame shows about a saved setting
+ * is evidence about hb_config.c, and the test suites use a real store instead. */
 hb_result_t hb_config_init(void) { return HB_OK; }
 bool hb_config_get_bool(const char *k, bool d) { (void)k; return d; }
 int32_t hb_config_get_i32(const char *k, int32_t d) { if (!strcmp(k, "motion")) return s_cfg_motion; return d; }
@@ -99,6 +106,8 @@ hb_result_t hb_config_set_bool(const char *k, bool v) { (void)k; (void)v; return
 hb_result_t hb_config_get_str(const char *k, char *o, size_t n, const char *d) { (void)k; if (d) snprintf(o, n, "%s", d); return HB_OK; }
 hb_result_t hb_config_set_str(const char *k, const char *v) { (void)k; (void)v; return HB_OK; }
 hb_result_t hb_config_erase(void) { return HB_OK; }
+/* A counter that never moves is the "number that does not move when the input does" symptom: a
+ * frame showing 0 writes proves nothing about how many writes happened. */
 uint32_t hb_config_writes(void) { return 0; }
 
 // The log ring is the real one: hb_log.c compiles on the host (it is in SRC_HB now),
@@ -122,6 +131,11 @@ uint32_t hb_event_dropped(void) { return 0; }
 uint32_t hb_event_published(void) { return 0; }
 
 // ---- evidence --------------------------------------------------------------
+/* Q206 lived here. hb_evidence_write below returns HB_OK with a fake digest and writes nothing, so
+ * every claim about the record path made through the harness was a claim about this function: the
+ * real writer refused every record at the chain step and nothing noticed for as long as the stub
+ * was the only caller. The record path is covered by host/tests/test_evidence.c against a real card;
+ * a rendered frame is not evidence about it. */
 hb_result_t hb_evidence_init(void) { return HB_OK; }
 hb_result_t hb_evidence_case_begin(const char *a, const char *b) { (void)a; (void)b; return HB_OK; }
 const char *hb_evidence_case(void) { return "CASE-0001"; }
@@ -148,6 +162,9 @@ void hb_hal_wifi_capture_stats(uint32_t *frames, uint32_t *drops)
 
 // ---- device lock (the harness has no config store) --------------------------
 static bool s_fake_lock;
+/* hb_lock_verify below answers true for any PIN, so an "unlocked" frame proves nothing about
+ * hb_lock.c. The lock's own verification needs its own suite; until then this is a stub that
+ * answers "fine" for the one question the screen exists to ask. */
 bool hb_lock_is_set(void) { return s_fake_lock; }
 void hb_lock_set_fake(bool on) { s_fake_lock = on; }
 bool hb_lock_verify(const char *pin) { (void)pin; return true; }

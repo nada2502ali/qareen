@@ -64,6 +64,13 @@ hb_result_t hb_config_get_str(const char *k, char *out, size_t n, const char *de
     return HB_OK;
 }
 
+/* Q210 needs a card whose count outside it is gone, which on the device is NVS erased. This is
+ * the test's way of doing that; it is a stub helper, not a product function. */
+void stub_config_erase(void)
+{
+    for (int i = 0; i < STUB_CFG_SLOTS; i++) s_cfg[i].used = false;
+}
+
 hb_result_t hb_config_set_str(const char *k, const char *v)
 {
     for (int i = 0; i < STUB_CFG_SLOTS; i++)

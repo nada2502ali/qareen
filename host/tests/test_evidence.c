@@ -138,6 +138,70 @@ int main(void)
     printf("  verify on a case with nothing recorded: %d (%s)\n", (int)v4, why4);
     check("nothing recorded is not chain ok", v4 == HB_ERR_NO_RECORDS);
 
+    /* Q209: a card written before the chain state moved out of the case directory keeps a copy
+     * inside it, and the fallback prefers that copy exactly when the new file is missing - which
+     * is the file a rollback deletes. Two checks: a legacy-only card is migrated on first load
+     * rather than left with two copies of the truth, and the rolled-back case that restores the
+     * old copy is still caught by the count outside the card. */
+    check("a third case begins", hb_evidence_case_begin("CASE-9003", "migration") == HB_OK);
+    check("two records for it",
+          hb_evidence_write("m1.txt", "migration one\n", 14, "test", NULL, 0) == HB_OK &&
+          hb_evidence_write("m2.txt", "migration two\n", 14, "test", NULL, 0) == HB_OK);
+    snprintf(cmd, sizeof cmd,
+             "mv %s/chain/CASE-9003.json %s/cases/CASE-9003/chain.json && rmdir %s/chain", root, root, root);
+    check("the card can be put back in the old layout", system(cmd) == 0);
+    check("the case opens again", hb_evidence_case_begin("CASE-9003", "migration") == HB_OK);
+    char why5[160] = "";
+    const hb_result_t v5 = hb_evidence_verify(why5, sizeof why5);
+    printf("  verify on a card in the old layout: %d (%s)\n", (int)v5, why5);
+    check("a migrated card verifies as a clean unsigned chain", v5 == HB_ERR_CHAIN_UNSIGNED);
+    snprintf(cmd, sizeof cmd, "%s/cases/CASE-9003/chain.json", root);
+    check("the old copy inside the case directory is gone", !exists(cmd));
+    snprintf(cmd, sizeof cmd, "%s/chain/CASE-9003.json", root);
+    check("the state lives outside the case directory now", exists(cmd));
+
+    /* The attack the auditor ran: keep a two-record state, write two more, then put the old state
+     * back in the old location and shorten the index to match it. */
+    check("a fourth case begins", hb_evidence_case_begin("CASE-9004", "rollback") == HB_OK);
+    check("two records", hb_evidence_write("r1.txt", "rollback one\n", 13, "test", NULL, 0) == HB_OK &&
+                         hb_evidence_write("r2.txt", "rollback two\n", 13, "test", NULL, 0) == HB_OK);
+    snprintf(cmd, sizeof cmd, "cp %s/chain/CASE-9004.json /tmp/hb-two-records.json", root);
+    check("the two-record state is saved", system(cmd) == 0);
+    check("two more records", hb_evidence_write("r3.txt", "rollback three\n", 15, "test", NULL, 0) == HB_OK &&
+                               hb_evidence_write("r4.txt", "rollback four\n", 14, "test", NULL, 0) == HB_OK);
+    snprintf(cmd, sizeof cmd,
+             "cp /tmp/hb-two-records.json %s/cases/CASE-9004/chain.json && rm -rf %s/chain && "
+             "head -2 %s/cases/CASE-9004/index.jsonl > /tmp/hb-idx && "
+             "mv /tmp/hb-idx %s/cases/CASE-9004/index.jsonl",
+             root, root, root, root);
+    check("the card can be rolled back to the two-record state", system(cmd) == 0);
+    check("the case opens again", hb_evidence_case_begin("CASE-9004", "rollback") == HB_OK);
+    char why6[160] = "";
+    const hb_result_t v6 = hb_evidence_verify(why6, sizeof why6);
+    printf("  verify after a rollback through the old chain file: %d (%s)\n", (int)v6, why6);
+    check("a rollback through the old chain file is not a clean chain",
+          v6 != HB_ERR_CHAIN_UNSIGNED);
+    check("it is caught by the count outside the card", v6 == HB_ERR_CHAIN_ROLLBACK);
+
+    /* Q210: a count of 0 with records on the card means the detector cannot run - NVS erased, or a
+     * card written before the count was raised at write time. Its own verdict, not a skipped
+     * comparison and not a rollback refusal; the count is raised so the next verify can detect one. */
+    {
+        extern void stub_config_erase(void);
+        check("a fifth case begins", hb_evidence_case_begin("CASE-9005", "no count") == HB_OK);
+        check("one record", hb_evidence_write("n1.txt", "no count here\n", 15, "test", NULL, 0) == HB_OK);
+        stub_config_erase();
+        check("the case opens again", hb_evidence_case_begin("CASE-9005", "no count") == HB_OK);
+        char why7[160] = "";
+        const hb_result_t v7 = hb_evidence_verify(why7, sizeof why7);
+        printf("  verify with no count outside the card: %d (%s)\n", (int)v7, why7);
+        check("no count outside the card is its own verdict", v7 == HB_ERR_CHAIN_NOCOUNT);
+        char why8[160] = "";
+        const hb_result_t v8 = hb_evidence_verify(why8, sizeof why8);
+        printf("  verify again, after the count was raised: %d (%s)\n", (int)v8, why8);
+        check("and the next verify can run the comparison again", v8 == HB_ERR_CHAIN_UNSIGNED);
+    }
+
     snprintf(cmd, sizeof cmd, "rm -rf %s", root);
     if (system(cmd) != 0) printf("  (could not remove %s)\n", root);
     printf("%d passed, %d failed\n", s_pass, s_fail);

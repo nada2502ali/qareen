@@ -79,6 +79,10 @@ typedef enum {
      * "chain ok (head signed)". An empty case is not a verified chain, and the difference is the
      * whole point of the verdict. */
     HB_ERR_NO_RECORDS = -44,
+    /* Q209: the chain state is in the old location, inside the directory a rollback removes. */
+    HB_ERR_CHAIN_LEGACY = -45,
+    /* Q210: there is no record count outside the card, so a rollback cannot be detected. */
+    HB_ERR_CHAIN_NOCOUNT = -46,
 } hb_result_t;
 
 /* Q201: the tree had no code-to-text table anywhere, so every log line printed a bare
@@ -121,6 +125,8 @@ static inline const char *hb_result_name(hb_result_t r)
     case HB_ERR_CHAIN_UNSIGNED:      return "no signed head says this device produced these";
     case HB_ERR_CHAIN_ROLLBACK:      return "fewer records than the last count";
     case HB_ERR_NO_RECORDS:          return "nothing is recorded for this case";
+    case HB_ERR_CHAIN_LEGACY:        return "the chain state is where a rollback can remove it";
+    case HB_ERR_CHAIN_NOCOUNT:       return "no record count outside the card, so a rollback cannot be seen";
     case HB_ERR_ALREADY_RECORDED:    return "already recorded (identical bytes)";
     default:                         return "unrecognised code";
     }
