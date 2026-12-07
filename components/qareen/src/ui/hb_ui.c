@@ -21,19 +21,27 @@ static lv_obj_t *s_app_title, *s_app_chip, *s_app_axes, *s_app_workspace, *s_app
 static lv_obj_t *s_app_header;
 static uint32_t s_app_chip_col = HB_C_TXT2;
 
-// Chrome heights, in one place, because the app page has to fit its panel by
-// construction and a second copy of these numbers is how it stopped fitting.
-#define HB_STATUS_H        34
-#define HB_APP_HEADER_H    60
-#define HB_APP_HEADER_H_NARROW 84
-#define HB_APP_HEADER_H_SHORT  54
-#define HB_ACTION_BAR_H    40
-#define HB_ACTIVITY_H      66
-// Below this the activity strip is not drawn at all: the app's own panels matter
-// more than a log tail, and a strip that is pushed off-screen is worse than one
-// that is honestly absent.
-#define HB_ACTIVITY_MIN_ROOM 120
-#define HB_HEADER_WIDE_MIN 260
+// Chrome heights, derived, in one place.
+//
+// Every band on the app page is a function of the line boxes of the faces it
+// holds, never a number that happened to fit the board it was written on. The
+// constants that used to live here (34 / 60 / 84 / 40 / 66) were measured once,
+// on one board, and then spent on all of them; on a 240x240 panel they added up
+// to more than the panel and the content region was handed one pixel to explain
+// itself in.
+//
+// When the derived bands do not fit, one band gives something up, by decision and
+// in this order (D87): the activity strip first, because it repeats what the
+// evidence case already holds; then the header's axes line, which folds from two
+// rows to one of abbreviations; then the action bar's padding, never its buttons.
+// The content region is never the band that gives.
+#define HB_STATUS_PAD_V      8
+#define HB_HEADER_ROW_GAP    2
+#define HB_BUTTON_PAD_V      10
+#define HB_ACTIVITY_PAD_V    6
+#define HB_CONTENT_MIN_LINES 4
+#define HB_HEADER_WIDE_MIN   260
+
 static char s_cur_app[HB_ID_LEN];
 static lv_timer_t *s_tick;
 
@@ -175,17 +183,63 @@ static hdr_variant_t header_variant(void)
     return w < HB_HEADER_WIDE_MIN ? HDR_NARROW : HDR_WIDE;
 }
 
+typedef struct {
+    int32_t status, header, actions, activity, content;
+    bool    axes_folded;
+} page_budget_t;
+
+static int32_t header_rows_height(bool narrow, bool axes_folded)
+{
+    const lv_font_t *xs = hb_fonts()->f_xs;
+    const lv_font_t *sm = hb_fonts()->f_sm;
+    const lv_font_t *title = narrow ? sm : hb_fonts()->f_lg;
+    int32_t h = title->line_height + 10;                  // row one: the way back and the name
+    if (narrow) h += sm->line_height + 10;                // row two: the verdict chip
+    h += (axes_folded ? 1 : 2) * xs->line_height;         // the axes line, folded or not
+    h += HB_HEADER_ROW_GAP * (narrow ? 3 : 2);
+    return h;
+}
+
+static page_budget_t page_budget(bool actions_used)
+{
+    const lv_font_t *xs = hb_fonts()->f_xs;
+    const lv_font_t *sm = hb_fonts()->f_sm;
+    const int32_t disp_h = (int32_t)lv_display_get_vertical_resolution(NULL);
+    const hdr_variant_t v = header_variant();
+    const bool narrow = (v == HDR_NARROW);
+    const int32_t min_content = HB_CONTENT_MIN_LINES * xs->line_height;
+
+    page_budget_t b;
+    b.status   = sm->line_height + 2 * HB_STATUS_PAD_V;
+    b.header   = (v == HDR_NONE) ? 0 : header_rows_height(narrow, false);
+    b.actions  = actions_used ? (sm->line_height + 2 * HB_BUTTON_PAD_V) : 0;
+    b.activity = 2 * xs->line_height + sm->line_height + 2 * HB_ACTIVITY_PAD_V;
+    b.axes_folded = false;
+
+    int32_t content = disp_h - b.status - b.header - b.actions - b.activity;
+    if (content < min_content && b.activity) {
+        b.activity = 0;
+        content = disp_h - b.status - b.header - b.actions;
+    }
+    if (content < min_content && narrow) {
+        b.header = header_rows_height(narrow, true);
+        b.axes_folded = true;
+        content = disp_h - b.status - b.header - b.actions - b.activity;
+    }
+    if (content < min_content && b.actions) {
+        b.actions = sm->line_height + 4;
+        content = disp_h - b.status - b.header - b.actions - b.activity;
+    }
+    b.content = content;
+    return b;
+}
+
 static int32_t header_height(void)
 {
-    switch (header_variant()) {
-    /* One line taller on a narrow panel: the axes wraps to two lines there
-     * rather than shortening its words. A 170 px panel has 320 px of height and
-     * only 170 of width, so the room it is short of is width, not height. */
-    case HDR_NARROW: return HB_APP_HEADER_H_NARROW + hb_fonts()->f_xs->line_height;
-    case HDR_NONE:   return 0;
-    default:         return HB_APP_HEADER_H;
-    }
+    const bool actions = s_app_actions && lv_obj_get_child_count(s_app_actions) > 0;
+    return page_budget(actions).header;
 }
+
 
 static void fit_workspace(lv_obj_t *w)
 {
@@ -338,50 +392,56 @@ void hb_ui_open_app(const char *id)
     lv_obj_clean(s_app_activity);
     if (app->view) app->view(s_app_workspace);
 
-    // Fit the page by construction, from the panel height down. The header is
-    // fixed; the shared action bar is drawn only if this app actually put
-    // something in it; the activity strip is drawn only if what is left can hold
-    // it. Every term is a constant from the top of this file or a measurement of
-    // the panel, and the boxes then sum to the page height exactly.
+    // Fit the page from the panel height down, from the budget and not from a set
+    // of numbers measured once on one board.
     {
-        const int32_t page_h = lv_obj_get_content_height(s_app);
-        const int32_t hdr_h = header_height();
         const bool actions_used = lv_obj_get_child_count(s_app_actions) > 0;
-        lv_obj_set_height(s_app_actions, actions_used ? HB_ACTION_BAR_H : 0);
-        if (actions_used) lv_obj_clear_flag(s_app_actions, LV_OBJ_FLAG_HIDDEN);
+        const page_budget_t b = page_budget(actions_used);
+        lv_obj_set_height(s_app_header, (lv_coord_t)b.header);
+        lv_obj_set_height(s_app_actions, (lv_coord_t)b.actions);
+        if (b.actions) lv_obj_clear_flag(s_app_actions, LV_OBJ_FLAG_HIDDEN);
         else lv_obj_add_flag(s_app_actions, LV_OBJ_FLAG_HIDDEN);
-
-        int32_t room = page_h - hdr_h - (actions_used ? HB_ACTION_BAR_H : 0);
-        // The strip is worth having only if the app's own panels keep at least
-        // HB_ACTIVITY_MIN_ROOM after it: a log tail is not worth a squeezed screen.
-        if (room - HB_ACTIVITY_H < HB_ACTIVITY_MIN_ROOM) {
+        if (b.activity) {
+            lv_obj_clear_flag(s_app_activity, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_height(s_app_activity, (lv_coord_t)b.activity);
+        } else {
             lv_obj_add_flag(s_app_activity, LV_OBJ_FLAG_HIDDEN);
             lv_obj_set_height(s_app_activity, 0);
-        } else {
-            lv_obj_clear_flag(s_app_activity, LV_OBJ_FLAG_HIDDEN);
-            lv_obj_set_height(s_app_activity, HB_ACTIVITY_H);
         }
+        lv_obj_update_layout(s_app);
     }
     fit_workspace(s_app_workspace);
     hb_ui_activity_refresh();
     page_show(s_app);
 }
 
-int hb_ui_status_height(void) { return HB_STATUS_H; }
+int hb_ui_status_height(void)
+{
+    const bool actions = s_app_actions && lv_obj_get_child_count(s_app_actions) > 0;
+    return page_budget(actions).status;
+}
+
+
+void hb_ui_budget(int *status, int *header, int *actions, int *activity, int *content)
+{
+    const bool used = s_app_actions && lv_obj_get_child_count(s_app_actions) > 0;
+    const page_budget_t b = page_budget(used);
+    if (status) *status = (int)b.status;
+    if (header) *header = (int)b.header;
+    if (actions) *actions = (int)b.actions;
+    if (activity) *activity = (int)b.activity;
+    if (content) *content = (int)b.content;
+}
 
 int hb_ui_workspace_height(void)
 {
-    const int32_t page_h = (int32_t)lv_display_get_vertical_resolution(NULL) - HB_STATUS_H;
-    const bool actions_used = s_app_actions && lv_obj_get_child_count(s_app_actions) > 0;
-    int32_t h = page_h - header_height() - (actions_used ? HB_ACTION_BAR_H : 0);
-    const int32_t room = page_h - header_height() - (actions_used ? HB_ACTION_BAR_H : 0);
-    if (room - HB_ACTIVITY_H >= HB_ACTIVITY_MIN_ROOM) h -= HB_ACTIVITY_H;
-    const bool shortp = (header_variant() == HDR_NONE);
-    // The same padding hb_ui_workspace() sets, or the box is sized against a
-    // workspace that does not exist and leaves a gap under its own footer.
-    h -= 2 * (shortp ? 4 : 8);
+    const bool actions = s_app_actions && lv_obj_get_child_count(s_app_actions) > 0;
+    const page_budget_t b = page_budget(actions);
+    const lv_coord_t pad = (header_variant() == HDR_NONE) ? 4 : 6;
+    const int32_t h = b.content - 2 * (int32_t)pad;
     return h > 0 ? (int)h : 0;
 }
+
 
 bool hb_ui_header_in_box(void) { return header_variant() == HDR_NONE; }
 
@@ -461,9 +521,10 @@ void hb_ui_init(void)
     // because the percentage is a tagged value. That is how the content box came
     // to be 158 px on a 240 px panel while the code read as if it subtracted the
     // status bar.
+    const int32_t status_h = page_budget(false).status;
     lv_obj_set_size(s_content, lv_pct(100),
-                    (lv_coord_t)(lv_display_get_vertical_resolution(NULL) - HB_STATUS_H));
-    lv_obj_align(s_content, LV_ALIGN_TOP_MID, 0, 34);
+                    (lv_coord_t)(lv_display_get_vertical_resolution(NULL) - status_h));
+    lv_obj_align(s_content, LV_ALIGN_TOP_MID, 0, (lv_coord_t)status_h);
     lv_obj_clear_flag(s_content, LV_OBJ_FLAG_SCROLLABLE);
 
     // The launcher owns the whole panel: it is a child of the screen, not of the
@@ -716,7 +777,7 @@ lv_obj_t *hb_ui_action_bar(lv_obj_t *parent)
 {
     lv_obj_t *a = lv_obj_create(parent);
     lv_obj_remove_style_all(a);
-    lv_obj_set_size(a, lv_pct(100), HB_ACTION_BAR_H);
+    lv_obj_set_size(a, lv_pct(100), (lv_coord_t)page_budget(true).actions);
     lv_obj_set_style_pad_hor(a, 14, 0);
     lv_obj_set_flex_flow(a, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(a, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
@@ -729,7 +790,7 @@ lv_obj_t *hb_ui_activity(lv_obj_t *parent)
 {
     lv_obj_t *act = lv_obj_create(parent);
     lv_obj_remove_style_all(act);
-    lv_obj_set_size(act, lv_pct(100), HB_ACTIVITY_H);
+    lv_obj_set_size(act, lv_pct(100), (lv_coord_t)page_budget(true).activity);
     lv_obj_set_style_bg_color(act, hb_hex(HB_C_BG2), 0);
     lv_obj_set_style_bg_opa(act, LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(act, 1, 0);

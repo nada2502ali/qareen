@@ -191,7 +191,12 @@ static void dump(const char *name)
             fprintf(j, "\"}");
         }
         int tn = 0;
-        fprintf(j, "],\"texts\":[");
+        {
+        int bs = 0, bh = 0, ba = 0, bt = 0, bc = 0;
+        hb_ui_budget(&bs, &bh, &ba, &bt, &bc);
+        fprintf(j, "],\"budget\":{\"status\":%d,\"header\":%d,\"actions\":%d,"
+                   "\"activity\":%d,\"content\":%d},\"texts\":[", bs, bh, ba, bt, bc);
+    }
         lv_area_t screen = { 0, 0, (lv_coord_t)(W - 1), (lv_coord_t)(H - 1) };
         collect_texts(lv_screen_active(), j, &tn, 0, screen);
         fprintf(j, "],\"expect\":[");

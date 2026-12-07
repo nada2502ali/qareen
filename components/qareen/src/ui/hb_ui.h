@@ -32,6 +32,11 @@ lv_obj_t *hb_ui_content(void);
  * page's size when a view is built, so asking the workspace itself returns the
  * last screen's answer. */
 int hb_ui_workspace_height(void);
+
+// What each band of the app page costs on this board, in pixels, derived from the
+// line boxes. The harness prints it so a frame's numbers can be read rather than
+// guessed at.
+void hb_ui_budget(int *status, int *header, int *actions, int *activity, int *content);
 const char *hb_ui_current_app(void);
 
 // helpers shared by application screens
