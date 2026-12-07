@@ -3,10 +3,12 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
+#include <unistd.h>
 #include "hb_manifest.h"
 #include "hb_crypto.h"
 #include "hb_chain.h"
 #include "hb_boottrust.h"
+#include "hb_store.h"
 #include "hb_keys.h"
 
 static int g_fail, g_pass;
@@ -237,6 +239,90 @@ int main(int argc, char **argv)
     expect("tampered head refused", hb_evidence_head_verify(wrong_head, head_sig, head_len,
                                                             HB_KEY_EVIDENCE_DEV),
            HB_ERR_MANIFEST_SIG);
+
+    printf("capture store\n");
+    {
+        hb_capture_t c, back;
+        memset(&c, 0, sizeof c);
+        c.kind = HB_CAP_SUBGHZ;
+        snprintf(c.name, sizeof c.name, "gate-433.92-01");
+        c.freq_hz = 433920000u;
+        c.bit_count = 24;
+        c.protocol_id = 1;
+        c.payload_len = 6;
+        memcpy(c.payload, "\xAA\xBB\xCC\xDD\xEE\xFF", 6);
+
+        uint8_t buf[HB_CAP_FILE_MAX];
+        size_t n = hb_cap_encode(&c, buf, sizeof buf);
+        printf("  %s encode produces canonical bytes (%u bytes)\n", n ? "ok  " : "FAIL", (unsigned)n);
+        if (!n) g_fail++; else g_pass++;
+
+        expect("decode round trip", hb_cap_decode(buf, n, &back), HB_OK);
+        bool same = back.kind == c.kind && back.freq_hz == c.freq_hz &&
+                    back.bit_count == c.bit_count && back.protocol_id == c.protocol_id &&
+                    back.payload_len == c.payload_len &&
+                    memcmp(back.payload, c.payload, c.payload_len) == 0 &&
+                    strcmp(back.name, c.name) == 0;
+        printf("  %s decoded fields match\n", same ? "ok  " : "FAIL");
+        if (same) g_pass++; else g_fail++;
+
+        uint8_t bad_magic[HB_CAP_FILE_MAX];
+        memcpy(bad_magic, buf, n);
+        bad_magic[0] = 'X';
+        expect("a file that is not ours is refused", hb_cap_decode(bad_magic, n, &back),
+               HB_ERR_CAP_FORMAT);
+        expect("a truncated capture is refused", hb_cap_decode(buf, n - 1, &back),
+               HB_ERR_CAP_FORMAT);
+        // A length field that disagrees with the file is the case a byte-count
+        // check alone would miss: the file is the right size, the header is not.
+        uint8_t wronglen[HB_CAP_FILE_MAX];
+        memcpy(wronglen, buf, n);
+        size_t nlen = strlen(c.name);
+        wronglen[8 + nlen + 8] = 0xFF;
+        wronglen[8 + nlen + 9] = 0x0F;
+        expect("a payload length past the end of the file is refused",
+               hb_cap_decode(wronglen, n, &back), HB_ERR_CAP_FORMAT);
+        uint8_t longer[HB_CAP_FILE_MAX + 1];
+        memcpy(longer, buf, n);
+        longer[n] = 0;
+        expect("one byte appended is refused", hb_cap_decode(longer, n + 1, &back),
+               HB_ERR_CAP_FORMAT);
+
+        uint8_t edited[HB_CAP_FILE_MAX];
+        memcpy(edited, buf, n);
+        edited[22] ^= 0x01;
+        expect("an edited capture fails its hash", hb_cap_decode(edited, n, &back),
+               HB_ERR_CAP_HASH);
+
+        hb_capture_t over = c;
+        memset(over.name, 'a', HB_CAP_NAME_MAX + 1);
+        over.name[HB_CAP_NAME_MAX + 1] = 0;
+        expect("a name over the limit will not encode",
+               hb_cap_encode(&over, buf, sizeof buf) == 0 ? HB_ERR_CAP_ROOM : HB_OK,
+               HB_ERR_CAP_ROOM);
+        hb_capture_t empty = c;
+        empty.payload_len = 0;
+        expect("an empty payload will not encode",
+               hb_cap_encode(&empty, buf, sizeof buf) == 0 ? HB_ERR_CAP_ROOM : HB_OK,
+               HB_ERR_CAP_ROOM);
+
+        char path[256];
+        printf("  %s a capture name cannot escape its directory\n",
+               hb_cap_path(path, sizeof path, "/s", HB_CAP_SUBGHZ, "../etc/passwd") ? "FAIL" : "ok  ");
+        if (hb_cap_path(path, sizeof path, "/s", HB_CAP_SUBGHZ, "../etc/passwd")) g_fail++; else g_pass++;
+        printf("  %s a plain name builds a path\n",
+               hb_cap_path(path, sizeof path, "/s", HB_CAP_SUBGHZ, "gate-01") ? "ok  " : "FAIL");
+        if (hb_cap_path(path, sizeof path, "/s", HB_CAP_SUBGHZ, "gate-01")) g_pass++; else g_fail++;
+
+        char tpath[128];
+        snprintf(tpath, sizeof tpath, "/tmp/hb-cap-test-%d.qcap", (int)getpid());
+        expect("write a capture to disk", hb_cap_write(tpath, &c), HB_OK);
+        expect("read it back", hb_cap_read(tpath, &back), HB_OK);
+        expect("what came back is what went in",
+               (back.payload_len == c.payload_len &&
+                memcmp(back.payload, c.payload, c.payload_len) == 0) ? HB_OK : HB_ERR_CAP_HASH, HB_OK);
+        remove(tpath);
+    }
 
     printf("\n%d passed, %d failed\n", g_pass, g_fail);
     free(ec_key);

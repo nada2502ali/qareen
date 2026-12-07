@@ -6,7 +6,7 @@ MBED_LIB := $(MBED_BUILD)/library/libmbedcrypto.a
 CFLAGS := -O1 -g -Wall -Wextra -Wno-unused-parameter -Wvla -Werror -fstack-protector-strong \
           -I../../main -I../../components/qareen/src/core -I$(MBED_BUILD)/include -I$(MBED_SRC)/include
 
-SRC := test_crypto.c ../../components/qareen/src/core/hb_manifest.c ../../components/qareen/src/core/hb_crypto.c ../../components/qareen/src/core/hb_chain.c ../../components/qareen/src/core/hb_boottrust.c
+SRC := test_crypto.c ../../components/qareen/src/core/hb_manifest.c ../../components/qareen/src/core/hb_crypto.c ../../components/qareen/src/core/hb_chain.c ../../components/qareen/src/core/hb_boottrust.c ../../components/qareen/src/core/hb_store.c
 
 mbedcrypto:
 	@test -f $(MBED_LIB) || (cmake -S $(MBED_SRC) -B $(MBED_BUILD) -DENABLE_TESTING=Off \
