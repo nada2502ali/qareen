@@ -26,18 +26,22 @@ static void check_cb(lv_event_t *e) { (void)e; render(); }
 
 static lv_obj_t *view(lv_obj_t *parent)
 {
-    lv_obj_t *p = hb_app_panel(parent, "SCOPE GATE", 210);
-    lv_obj_t *body = lv_obj_create(p);
-    lv_obj_remove_style_all(body);
-    lv_obj_set_size(body, lv_pct(100), 170);
-    lv_obj_align(body, LV_ALIGN_TOP_LEFT, 0, 20);
+    // Heights from the region (D93), the app_ble shape: the body takes what the
+    // button bar leaves and scrolls inside it.
+    // The bar is built first so its height is measured, not assumed: a bar sized
+    // to a number is a number the body was then sized around.
+    lv_obj_t *bar = hb_app_bar(parent);
+    hb_button(bar, "EVALUATE", HB_C_BLUE, check_cb, NULL);
+    lv_obj_update_layout(bar);
+    const int body_h = hb_app_body_for((int)lv_obj_get_height(bar));
+    lv_obj_t *p = hb_app_panel(parent, "SCOPE GATE", body_h);
+    lv_obj_t *body = hb_app_body_h(p, body_h);
     lv_obj_set_flex_flow(body, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(body, 2, 0);
     s_body = body;
-    lv_obj_t *bar = hb_app_panel(parent, NULL, 44);
-    lv_obj_set_flex_flow(bar, LV_FLEX_FLOW_ROW);
-    hb_button(bar, "EVALUATE", HB_C_BLUE, check_cb, NULL);
+    lv_obj_move_to_index(p, 0);
     render();
+    hb_app_body_fit(body);
     return body;
 }
 
