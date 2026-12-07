@@ -2599,3 +2599,19 @@ Two consequences worth recording with it:
   rows are reviewed.
 - A value whose truncation would invert its meaning keeps two lines and the body fit reports the shortfall
   out loud. No row on this page is in that class today.
+
+## Symbols below 240 px, no hint strip, and a confirmation on the destructive action
+
+The bar carries symbols on the panels narrower than 240 px, and the risk of a symbol-only bar is a wrong
+tap on the one action that cannot be undone. The cheap answer is a hint strip under the bar explaining the
+four glyphs. The arithmetic says no: a 15 px footer takes the t-embed's body from 88 to 73 px, which at
+22 px a row is three rows becoming two, so the hint costs exactly the row it was written to explain, on the
+two panels that had just gained one.
+
+So the hint is not bought, and the protection goes where the risk actually is. END is the only irreversible
+action on the page - it closes the case - and it now asks first: the bar swaps to CONFIRM END and CANCEL,
+in the same one line, at the same height, with the record keeping every row it had. The other three actions
+stay unlabelled and are learned in a session; none of them destroys anything.
+
+Recorded because it is a trade, not an omission: the four symbols are not explained anywhere on the device,
+and the page pays for that with a confirmation step rather than with a row.
