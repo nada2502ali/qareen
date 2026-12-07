@@ -2,11 +2,15 @@
 #include "hb_claim.h"
 #include "hb_hal.h"
 #include "hb_log.h"
+#include "hb_rsn.h"
 #include <stdio.h>
 #include <string.h>
 
 #define MAX_SSID 10
 static volatile uint32_t s_deauth, s_beacon, s_frames, s_twin;
+static volatile uint8_t s_pmf_capable, s_pmf_required, s_sae;
+static uint32_t s_seen_at_poll;
+static uint8_t s_idle_polls;
 static char s_ssid[MAX_SSID][33];
 static uint8_t s_bssid[MAX_SSID][6];
 static volatile int s_nssid;
@@ -30,29 +34,39 @@ static void frame_cb(const uint8_t *f, int len, int8_t rssi)
     s_beacon++;
 
     const uint8_t *bssid = f + 16;
+    bool seen_ssid = false;
     int i = 36;
     while (i + 1 < len) {
         uint8_t id = f[i], l = f[i + 1];
         if (i + 2 + l > len) break;
-        if (id == 0 && l > 0 && l <= 32) {
+        if (id == 0 && l > 0 && l <= 32 && !seen_ssid) {
+            seen_ssid = true;
             char name[33];
             memcpy(name, &f[i + 2], l);
             name[l] = 0;
-            for (int k = 0; k < s_nssid; k++) {
-                if (strcmp(s_ssid[k], name) == 0) {
-                    // Same SSID from a second BSSID: the shape of an evil twin.
-                    // It is a candidate, not a finding, and the row says so.
-                    if (memcmp(s_bssid[k], bssid, 6) != 0) s_twin++;
-                    return;
-                }
-            }
-            if (s_nssid < MAX_SSID) {
+            int found = -1;
+            for (int k = 0; k < s_nssid; k++)
+                if (strcmp(s_ssid[k], name) == 0) { found = k; break; }
+            if (found >= 0) {
+                // Same SSID from a second BSSID: the shape of an evil twin. It is
+                // a candidate, not a finding, and the row says so.
+                if (memcmp(s_bssid[found], bssid, 6) != 0) s_twin++;
+            } else if (s_nssid < MAX_SSID) {
                 strncpy(s_ssid[s_nssid], name, 32);
                 s_ssid[s_nssid][32] = 0;
                 memcpy(s_bssid[s_nssid], bssid, 6);
                 s_nssid++;
             }
-            return;
+        } else if (id == 48) {
+            // The RSN element follows the SSID, so the walk continues instead of
+            // returning at the name. On a PMF-required network a forged deauth is
+            // dropped before this radio can count it, and the screen says so.
+            hb_rsn_info_t r;
+            if (hb_rsn_parse(&f[i + 2], l, &r)) {
+                if (r.pmf_capable) s_pmf_capable = 1;
+                if (r.pmf_required) s_pmf_required = 1;
+                if (r.sae) s_sae = 1;
+            }
         }
         i += 2 + l;
     }
@@ -66,7 +80,10 @@ static void start_monitor(void)
         return;
     }
     s_deauth = s_beacon = s_frames = s_twin = 0;
+    s_pmf_capable = s_pmf_required = s_sae = 0;
     s_nssid = 0;
+    s_seen_at_poll = 0;
+    s_idle_polls = 0;
     if (hb_hal_wifi_promiscuous(true, frame_cb) == HB_OK) {
         s_monitoring = true;
         HB_LOGI("defense", "passive monitor started");
@@ -88,22 +105,50 @@ static void refresh(void)
     if (!s_list) return;
     lv_obj_clean(s_list);
     char b[40];
-    snprintf(b, sizeof(b), "%s", s_monitoring ? "MONITORING" : "stopped");
-    hb_app_row(s_list, "State", b, s_monitoring ? HB_C_OK : HB_C_DISABLED);
-    snprintf(b, sizeof(b), "%lu", (unsigned long)s_frames);
-    hb_app_row(s_list, "Frames seen", b, HB_C_TXT);
+    // Liveness before anything else: a monitor that has heard nothing is not a
+    // quiet network, it is an unproven one, and it must not look healthy.
+    uint32_t f_now = s_frames;
+    if (s_monitoring) {
+        if (f_now == s_seen_at_poll) { if (s_idle_polls < 255) s_idle_polls++; }
+        else s_idle_polls = 0;
+        s_seen_at_poll = f_now;
+    } else {
+        s_idle_polls = 0;
+    }
+    if (!s_monitoring) snprintf(b, sizeof(b), "stopped");
+    else if (s_idle_polls >= 2) snprintf(b, sizeof(b), "MONITORING, NO FRAMES");
+    else snprintf(b, sizeof(b), "MONITORING");
+    hb_app_row(s_list, "State", b, !s_monitoring ? HB_C_DISABLED : (s_idle_polls >= 2 ? HB_C_WARN : HB_C_OK));
+    // Frames and our own drops on one row: the count is only worth reading next
+    // to what this callback threw away to keep it.
+    uint32_t cap_frames = 0, cap_drops = 0;
+    hb_hal_wifi_capture_stats(&cap_frames, &cap_drops);
+    snprintf(b, sizeof(b), "%lu  (%lu dropped)", (unsigned long)s_frames, (unsigned long)cap_drops);
+    hb_app_row(s_list, "Frames seen", b, cap_drops ? HB_C_WARN : HB_C_TXT);
     snprintf(b, sizeof(b), "%lu", (unsigned long)s_beacon);
     hb_app_row(s_list, "Beacons", b, HB_C_TXT);
     snprintf(b, sizeof(b), "%lu", (unsigned long)s_deauth);
     hb_app_row(s_list, "Deauth / disassoc", b, s_deauth ? HB_C_DANGER : HB_C_TXT);
     snprintf(b, sizeof(b), "%lu", (unsigned long)s_twin);
     hb_app_row(s_list, "Same SSID, 2nd BSSID", b, s_twin ? HB_C_WARN : HB_C_TXT);
-    hb_app_row(s_list, "Claim", hb_claim_label(hb_claim_from_rules(s_deauth > 0 ? 1 : 0, s_deauth > 0)),
-               s_deauth ? HB_C_WARN : HB_C_DISABLED);
-    // Stated limits, not hidden internals: 13 channels at a 400 ms dwell is a
-    // 5.2 s cycle. The 27 percent lives in the footnote so the claim row is
-    // never the one that gets pushed off the panel.
-    hb_app_row(s_list, "Sweep cycle", "13 ch x 400 ms = 5.2 s", HB_C_TXT2);
+    // What this network makes visible. PMF required means a forged deauth is
+    // dropped before this radio can count it: the detector is blind here, by
+    // technology and not by bug.
+    const char *pmf = "--";
+    uint32_t pmf_col = HB_C_DISABLED;
+    if (s_frames) {
+        if (s_pmf_required) { pmf = "required: deauth blind"; pmf_col = HB_C_WARN; }
+        else if (s_sae) { pmf = "WPA3 (SAE), not parsed"; pmf_col = HB_C_WARN; }
+        else if (s_pmf_capable) { pmf = "capable"; pmf_col = HB_C_TXT2; }
+        else { pmf = "none seen"; pmf_col = HB_C_TXT2; }
+    }
+    hb_app_row(s_list, "PMF", pmf, pmf_col);
+
+    if (s_monitoring && s_frames == 0)
+        hb_app_row(s_list, "Claim", "not verified: no frames", HB_C_DISABLED);
+    else
+        hb_app_row(s_list, "Claim", hb_claim_label(hb_claim_from_rules(s_deauth > 0 ? 1 : 0, s_deauth > 0)),
+                   s_deauth ? HB_C_WARN : HB_C_DISABLED);
     for (int i = 0; i < s_nssid && i < 4; i++)
         hb_app_row(s_list, s_ssid[i], "beacon", HB_C_TXT2);
 }
@@ -129,9 +174,10 @@ static lv_obj_t *view(lv_obj_t *parent)
     lv_obj_set_style_pad_row(body, 2, 0);
     s_list = body;
 
-    hb_app_note(parent, "Receive only. These are the frames this radio can hear: it cannot see a network "
-                        "it is out of range of, and it does not transmit anything. A 1 s burst is heard on "
-                        "about 27% of sweeps at the stated dwell.", HB_C_TXT2);
+    hb_app_note(parent, "Receive only: these are the frames this radio can hear. It cannot see a network "
+                        "it is out of range of, and it transmits nothing. One sweep is 13 channels at a "
+                        "400 ms dwell, 5.2 s per cycle, so a 1 s burst is heard on about 27% of sweeps. "
+                        "Loss inside the radio itself cannot be measured from here; only our own drops are.", HB_C_TXT2);
 
     lv_obj_t *bar = hb_app_panel(parent, NULL, 44);
     lv_obj_set_flex_flow(bar, LV_FLEX_FLOW_ROW);

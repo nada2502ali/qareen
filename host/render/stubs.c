@@ -136,3 +136,10 @@ void hb_task_finish(hb_task_t *t) { (void)t; }
 
 // ---- display (the harness owns its own display; the UI still calls this) -----
 void hb_display_attach_group(lv_group_t *g) { (void)g; }
+
+// ---- capture stats ----------------------------------------------------------
+void hb_hal_wifi_capture_stats(uint32_t *frames, uint32_t *drops)
+{
+    if (frames) *frames = 0;
+    if (drops) *drops = 0;
+}

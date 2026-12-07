@@ -9,6 +9,7 @@
 #include "hb_hal.h"
 #include "hb_scope.h"
 #include "hb_config.h"
+#include "hb_versions.h"
 
 static char s_case[24] = "CASE-0001";
 static char s_case_name[40] = "unassigned";
@@ -27,6 +28,20 @@ hb_result_t hb_evidence_case_begin(const char *case_id, const char *name)
     if (!case_id || !case_id[0]) return HB_ERR_ARG;
     snprintf(s_case, sizeof(s_case), "%s", case_id);
     snprintf(s_case_name, sizeof(s_case_name), "%s", name ? name : "unassigned");
+    // The package declares its own versions once, at the top, so a reader does
+    // not have to trust that every artifact came from the same build.
+    char cpath[96];
+    snprintf(cpath, sizeof(cpath), "%s/cases/%s/case.json", hb_hal_storage_root(), s_case);
+    char cdir[64];
+    snprintf(cdir, sizeof(cdir), "%s/cases/%s", hb_hal_storage_root(), s_case);
+    mkdir(cdir, 0777);
+    FILE *cf = fopen(cpath, "w");
+    if (cf) {
+        fprintf(cf, "{\"case\":\"%s\",\"name\":\"%s\",\"rules\":\"%s\",\"parser\":\"%s\","
+                    "\"fw\":\"%s\",\"anchor\":\"none\"}\n",
+                s_case, s_case_name, HB_RULES_VERSION, HB_PARSER_VERSION, HB_FW_VERSION);
+        fclose(cf);
+    }
     hb_config_set_str("case", s_case);
     hb_config_set_str("case_name", s_case_name);
     HB_LOGI("evidence", "case %s (%s)", s_case, s_case_name);
@@ -76,10 +91,11 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
         // as timestamped.
         fprintf(m, "{\"file\":\"%s\",\"bytes\":%u,\"sha256\":\"%s\",\"source\":\"%s\","
                    "\"assessment\":\"%s\",\"time_unix\":%ld,\"time_source\":\"%s\","
-                   "\"anchor\":\"none\"}\n",
+                   "\"anchor\":\"none\",\"rules\":\"%s\",\"parser\":\"%s\",\"fw\":\"%s\"}\n",
                 filename, (unsigned)len, sha, source_app ? source_app : "?",
                 hb_scope_current()->id[0] ? hb_scope_current()->id : "none",
-                (long)t, (t > 1700000000) ? "rtc" : "monotonic-only");
+                (long)t, (t > 1700000000) ? "rtc" : "monotonic-only",
+                HB_RULES_VERSION, HB_PARSER_VERSION, HB_FW_VERSION);
         fclose(m);
     }
 
@@ -87,8 +103,9 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
     snprintf(ipath, sizeof(ipath), "%s/cases/%s/index.jsonl", hb_hal_storage_root(), s_case);
     FILE *i = fopen(ipath, "a");
     if (i) {
-        fprintf(i, "{\"file\":\"%s\",\"sha256\":\"%s\",\"ms\":%lu}\n", filename, sha,
-                (unsigned long)(esp_timer_get_time() / 1000));
+        fprintf(i, "{\"file\":\"%s\",\"sha256\":\"%s\",\"ms\":%lu,\"rules\":\"%s\",\"parser\":\"%s\"}\n",
+                filename, sha, (unsigned long)(esp_timer_get_time() / 1000),
+                HB_RULES_VERSION, HB_PARSER_VERSION);
         fclose(i);
     }
     s_count++;

@@ -167,12 +167,30 @@ size_t hb_hal_wifi_results(hb_wifi_ap_t *out, size_t max)
 
 static void (*s_prom_cb)(const uint8_t *frame, int len, int8_t rssi);
 
+static volatile bool s_in_cb;
+static volatile uint32_t s_cap_frames, s_cap_drops;
+
 static void prom_cb(void *buf, wifi_promiscuous_pkt_type_t type)
 {
     if (!s_prom_cb || !buf) return;
+    // One frame in flight, and nothing that allocates or waits. If the consumer
+    // is still busy the frame is dropped and counted rather than queued: an
+    // unbounded queue inside a receive callback is how a sniffer starves the
+    // radio it is watching, and a silent drop is how a capture lies about what
+    // it saw.
+    if (s_in_cb) { s_cap_drops++; return; }
+    s_in_cb = true;
     const wifi_promiscuous_pkt_t *p = (const wifi_promiscuous_pkt_t *)buf;
+    s_cap_frames++;
     s_prom_cb(p->payload, (int)p->rx_ctrl.sig_len, (int8_t)p->rx_ctrl.rssi);
+    s_in_cb = false;
     (void)type;
+}
+
+void hb_hal_wifi_capture_stats(uint32_t *frames, uint32_t *drops)
+{
+    if (frames) *frames = s_cap_frames;
+    if (drops) *drops = s_cap_drops;
 }
 
 hb_result_t hb_hal_wifi_promiscuous(bool on, void (*cb)(const uint8_t *frame, int len, int8_t rssi))
@@ -180,6 +198,8 @@ hb_result_t hb_hal_wifi_promiscuous(bool on, void (*cb)(const uint8_t *frame, in
     if (on && ensure_init() != HB_OK) return HB_ERR_NO_HW;
     s_prom_cb = cb;
     if (on) {
+        s_cap_frames = s_cap_drops = 0;
+        s_in_cb = false;
         if (esp_wifi_set_promiscuous_rx_cb(prom_cb) != ESP_OK) return HB_ERR;
         if (esp_wifi_set_promiscuous(true) != ESP_OK) return HB_ERR;
         HB_LOGI("wifi", "passive monitor on (receive only)");

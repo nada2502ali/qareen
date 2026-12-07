@@ -79,6 +79,11 @@ bool hb_hal_input_present(void);
 void hb_hal_input_init(void);
 void hb_hal_input_poll(hb_input_state_t *out);
 
+/* Frames this radio handed us and frames our own callback dropped because the
+ * consumer was busy. Radio-level loss cannot be measured from inside the driver
+ * and is never reported as if it were. */
+void hb_hal_wifi_capture_stats(uint32_t *frames, uint32_t *drops);
+
 // --- ir ----------------------------------------------------------------------
 bool hb_hal_ir_present(void);
 hb_result_t hb_hal_ir_send_nec(uint16_t addr, uint8_t cmd);

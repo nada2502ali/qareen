@@ -12,11 +12,17 @@ mbedcrypto:
 	@test -f $(MBED_LIB) || (cmake -S $(MBED_SRC) -B $(MBED_BUILD) -DENABLE_TESTING=Off \
 	  -DENABLE_PROGRAMS=Off -DCMAKE_BUILD_TYPE=Release && make -C $(MBED_BUILD) -j8 mbedcrypto)
 
-test: mbedcrypto
+test: mbedcrypto rsn
 	$(CC) $(CFLAGS) $(SRC) $(MBED_LIB) -o test_crypto
 	./test_crypto fixtures
 
-clean:
-	rm -f test_crypto
+# The RSN parser is pure C with no dependencies, so it is tested against fixed
+# elements instead of only against whatever the air happens to carry.
+rsn:
+	$(CC) -std=c11 -O1 -Wall -Wextra -Wvla -Werror -I../../main/core test_rsn.c ../../main/core/hb_rsn.c -o test_rsn
+	./test_rsn
 
-.PHONY: test mbedcrypto clean
+clean:
+	rm -f test_crypto test_rsn
+
+.PHONY: test mbedcrypto rsn clean

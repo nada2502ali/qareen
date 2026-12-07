@@ -63,7 +63,7 @@ void hb_hal_init(void)
 
     uint8_t mac[6] = { 0 };
     esp_read_mac(mac, ESP_MAC_WIFI_STA);
-    snprintf(s_board.device_id, sizeof(s_board.device_id), "HB-%02X%02X%02X", mac[3], mac[4], mac[5]);
+    snprintf(s_board.device_id, sizeof(s_board.device_id), "QR-%02X%02X%02X", mac[3], mac[4], mac[5]);
     snprintf(s_board.name, sizeof(s_board.name), "%s", bp->name);
     snprintf(s_board.profile, sizeof(s_board.profile), "%s", bp->id);
 

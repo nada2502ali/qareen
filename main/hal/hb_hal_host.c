@@ -13,7 +13,7 @@ const hb_board_t *hb_hal_board(void)
 {
     snprintf(s_b.name, sizeof(s_b.name), "ESP32-S3 (host render)");
     snprintf(s_b.profile, sizeof(s_b.profile), "field-kit");
-    snprintf(s_b.device_id, sizeof(s_b.device_id), "HB-0A1B2C");
+    snprintf(s_b.device_id, sizeof(s_b.device_id), "QR-0A1B2C");
     s_b.known = true;
     return &s_b;
 }

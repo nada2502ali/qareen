@@ -2,7 +2,7 @@ idf_component_register(
   SRCS
     "main.c"
     "core/hb_event.c" "core/hb_log.c" "core/hb_config.c" "core/hb_app.c"
-    "core/hb_perm.c" "core/hb_scope.c" "core/hb_manifest.c" "core/hb_crypto.c" "core/hb_chain.c" "core/hb_claim.c" "core/hb_task.c" "core/hb_sys.c" "core/hb_evidence.c"
+    "core/hb_perm.c" "core/hb_scope.c" "core/hb_manifest.c" "core/hb_crypto.c" "core/hb_chain.c" "core/hb_claim.c" "core/hb_task.c" "core/hb_sys.c" "core/hb_evidence.c" "core/hb_rsn.c"
     "hal/hb_board_profile.c" "hal/hb_panel.c"
     "hal/hb_hal_board.c" "hal/hb_hal_wifi.c" "hal/hb_hal_ble.c" "hal/hb_hal_gpio.c"
     "hal/hb_hal_ir.c" "hal/hb_hal_nfc.c" "hal/hb_hal_subghz.c" "hal/hb_hal_sensor.c" "hal/hb_hal_input.c"
