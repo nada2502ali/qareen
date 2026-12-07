@@ -1807,3 +1807,23 @@ driver is up now, and a value that already exists is kept rather than regenerate
 Not touched, both checked: `name_ok` is an allowlist that refuses `..`, `/`, `\` and
 anything over 64 bytes before a path is built, and the AP is WPA2_PSK with a
 12-character password from a 31-character alphabet (~59 bits, per device).
+
+## D120 - Q80, Q81: a refused drive does not move the level, and a failed read is not a zero
+
+Q80. `drive_cb` flipped `s_level` before asking the gate and wrote the row before the
+refusal branch, so a refused drive showed "Level 1" beside a REFUSED chip on a pin that
+was never driven: the screen said the pin moved and the footer said it did not. The
+flip is a pending value now (`s_pending`), the effect body drives that value, and the
+shown level is committed only when the gate allowed it.
+
+Q81. `read_cb` discarded both return values and started `lvl` at 0, so a read that
+failed was displayed as "GPIO 5 reads 0" with the state chip reading READ. It now
+reports "Read failed: the pin did not answer." in danger red with a FAILED chip, which
+is what the Sensors app already does for the same fact, and a page with no pin says so
+instead of reading pin -1.
+
+Honest limit: neither path can be pressed in the harness - the app's row callbacks are
+static and the harness has no input simulation for app pages - and on the reference
+profile every role pin is claimed, so the GPIO page renders its "no free pin" shape.
+These two are proved by reading the control flow and by the device build, not by a
+run, and that is weaker than the rest of tonight's fixes.

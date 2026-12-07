@@ -88,34 +88,40 @@ static void pin_cb(lv_event_t *e)
  * it. This used to call hb_hal_gpio_write() and then hb_effect_record(), which
  * wrote a record describing an action nothing had authorised - the effects table
  * said the drive was gated and the code recorded it as if it had been (Q41). */
+static int s_pending;   // the level this press would drive, not yet shown
+
 static hb_result_t body_drive(void *ctx, hb_effect_proof_t *p)
 {
     (void)ctx;
     hb_hal_gpio_config(s_pin, true);
-    hb_hal_gpio_write(s_pin, s_level);
+    hb_hal_gpio_write(s_pin, s_pending);
     // A drive that returned success is not a pin that moved. Read it back and
     // report what the pin actually says: evidence as an observation rather than a
     // return code.
     int back = -1;
     const bool read_ok = hb_hal_gpio_read(s_pin, &back) == HB_OK;
     char obs[48];
-    snprintf(obs, sizeof(obs), "pin=%d wrote=%d read=%d", s_pin, s_level ? 1 : 0, back);
-    hb_effect_proof_set(p, read_ok && back == (s_level ? 1 : 0), "read-back", obs);
+    snprintf(obs, sizeof(obs), "pin=%d wrote=%d read=%d", s_pin, s_pending ? 1 : 0, back);
+    hb_effect_proof_set(p, read_ok && back == (s_pending ? 1 : 0), "read-back", obs);
     return read_ok ? HB_OK : HB_ERR_NO_HW;
 }
 
 static void drive_cb(lv_event_t *e)
 {
     (void)e;
-    s_level = !s_level;
+    /* The level flips only if the gate allowed the drive. It used to flip first and
+     * be written to the row before the refusal branch, so a refused drive showed
+     * "Level 1" beside a REFUSED chip on a pin that was never driven (Q80). */
+    s_pending = s_level ? 0 : 1;
     hb_gate_decision_t d = HB_GATE_ALLOW;
     const hb_result_t r = hb_effect_run_gated(HB_EFFECT_GPIO_DRIVE, 0, "gpio", body_drive, NULL, &d);
-    set_level_text();
     if (d != HB_GATE_ALLOW) {
         say(hb_gate_decision_name(d), HB_C_WARN);
         hb_appbox_set_state(s_box, "REFUSED", HB_C_WARN);
         return;
     }
+    s_level = s_pending;
+    set_level_text();
     char b[64];
     snprintf(b, sizeof(b), "GPIO %d driven %s", s_pin, s_level ? "high" : "low");
     say(r == HB_OK ? b : "Driven, but the pin did not read back",
@@ -127,8 +133,21 @@ static void read_cb(lv_event_t *e)
 {
     (void)e;
     int lvl = 0;
-    hb_hal_gpio_config(s_pin, false);
-    hb_hal_gpio_read(s_pin, &lvl);
+    /* Both return values used to be discarded and lvl started at 0, so a read that
+     * failed was shown as "GPIO 5 reads 0" with the state chip reading READ. The
+     * Sensors app says "read failed" in red for the same case, and this is the same
+     * fact (Q81). */
+    if (s_pin < 0 || hb_hal_gpio_config(s_pin, false) != HB_OK) {
+        say2("No pin to read: this board exposes none.", "No pin", HB_C_WARN);
+        hb_appbox_set_state(s_box, "NO PIN", HB_C_WARN);
+        return;
+    }
+    const hb_result_t rr = hb_hal_gpio_read(s_pin, &lvl);
+    if (rr != HB_OK) {
+        say2("Read failed: the pin did not answer.", "read failed", HB_C_DANGER);
+        hb_appbox_set_state(s_box, "FAILED", HB_C_DANGER);
+        return;
+    }
     s_level = lvl;
     set_level_text();
     char b[64];
