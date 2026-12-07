@@ -1,4 +1,5 @@
 #include "hb_widgets.h"
+#include "hb_toolkit.h"
 #include "hb_hal.h"
 #include "hb_hal.h"
 #include "hb_theme.h"
@@ -208,6 +209,8 @@ lv_obj_t *hb_logo(lv_obj_t *parent, int size, uint32_t fill, uint32_t edge)
 }
 
 // ---------------------------------------------------------------- status bar
+static void strip_place(lv_obj_t *bar, lv_obj_t *right);
+
 lv_obj_t *hb_status_bar(lv_obj_t *parent)
 {
     const hb_fonts_t *f = hb_fonts();
@@ -246,16 +249,46 @@ lv_obj_t *hb_status_bar(lv_obj_t *parent)
         lv_obj_set_style_border_color(sim, hb_hex(HB_C_WARN), 0);
     }
 
+    /* The right cluster is placed, not flexed: as a flex child it was laid out at 226..225 - a negative
+     * width - with its children a hundred pixels to its left, so the clock and the battery were never drawn
+     * on any board. One pass places every item from the strip's right edge. */
     lv_obj_t *right = lv_obj_create(bar);
     lv_obj_remove_style_all(right);
-    lv_obj_set_size(right, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-    lv_obj_set_flex_flow(right, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(right, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_size(right, lv_pct(100), lv_pct(100));
+    lv_obj_add_flag(right, LV_OBJ_FLAG_IGNORE_LAYOUT);
+    lv_obj_set_pos(right, 0, 0);
+    lv_obj_clear_flag(right, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_style_pad_column(right, 10, 0);
     lv_obj_add_flag(right, LV_OBJ_FLAG_USER_1);   // marker for refresh
 
     lv_obj_t *clock = hb_label(right, "--:--", HB_C_TXT, f->f_sm);
     lv_obj_set_user_data(clock, (void *)"clock");
+    /* A clock is always a time: its width is the width of "00:00", never the width of whatever it holds. */
+    {
+        lv_point_t wsz;
+        lv_txt_get_size(&wsz, "00:00", f->f_sm, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+        lv_obj_set_width(clock, wsz.x);
+    }
+    /* The radio owner gets its own mark instead of overwriting the clock. One 2.4 GHz module is shared by
+     * Wi-Fi and BLE in time slices and no screen may imply both are covered - but a device that keeps a
+     * timestamped record may not hide its clock while something is being recorded. Sized for the wider of
+     * the two words it can hold, so the items beside it never shift when a scan starts. */
+    lv_obj_t *owner_mark = hb_label(right, "", HB_C_TXT2, f->f_xs);
+    lv_obj_set_user_data(owner_mark, (void *)"owner");
+    {
+        lv_point_t a, b;
+        lv_txt_get_size(&a, "wifi", f->f_xs, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+        lv_txt_get_size(&b, "ble", f->f_xs, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+        lv_obj_set_width(owner_mark, a.x > b.x ? a.x : b.x);
+        lv_obj_set_style_text_align(owner_mark, LV_TEXT_ALIGN_CENTER, 0);
+    }
+    /* Hidden until a radio is held: an empty mark is a blank the strip cannot afford, and the shed loop
+     * measures what it can see - a blank that takes 22 px and a gap is the difference between drawing the
+     * battery and hiding it. */
+    {
+        const char *own = hb_hal_radio_owner();
+        if (!own || !own[0]) lv_obj_add_flag(owner_mark, LV_OBJ_FLAG_HIDDEN);
+    }
     lv_obj_t *wifi_i = hb_icon(right, HB_ICON_WIFI, 24, HB_C_CYAN);
     lv_obj_t *ble_i = hb_icon(right, HB_ICON_BLE, 24, HB_C_BLUE);
     lv_obj_t *bat = hb_icon(right, HB_ICON_BATTERY, 24, HB_C_OK);
@@ -313,6 +346,7 @@ lv_obj_t *hb_status_bar(lv_obj_t *parent)
     // No sensor reading, no temperature slot: an empty "-- C" is a placeholder
     // occupying a fact's space. Refresh unhides it when a reading exists.
     lv_obj_add_flag(temp, LV_OBJ_FLAG_HIDDEN);
+    strip_place(bar, right);
     return bar;
 }
 
@@ -328,6 +362,38 @@ static lv_obj_t *strip_item(lv_obj_t *right, const char *tag)
         if (t && strcmp(t, tag) == 0) return c;
     }
     return NULL;
+}
+
+/* One pass: every visible item placed by its own area, right-aligned against the strip's right edge less
+ * its padding, and registered so the frame report can see it. Called when the bar is built and again after
+ * a refresh, because a refresh can hide or show an item - the radio owner's mark is empty until a radio is
+ * held - and a pass that ran before that would leave the items beside it in the wrong places. */
+static void strip_place(lv_obj_t *bar, lv_obj_t *right)
+{
+    /* One pass: every visible item placed by its own area, right-aligned against the strip's right edge
+     * less its padding, and registered so the frame report can see it. */
+    {
+        lv_obj_update_layout(bar);
+        /* The cluster spans the bar's content area, so its right edge is its own width: using the display
+         * width here put the last item on the panel's last pixel instead of the strip's padding. */
+        const lv_coord_t gap = lv_obj_get_style_pad_column(right, 0);
+        lv_coord_t x = lv_obj_get_width(right);
+        const uint32_t cnt = lv_obj_get_child_count(right);
+        for (int k = (int)cnt - 1; k >= 0; k--) {
+            lv_obj_t *c = lv_obj_get_child(right, k);
+            if (lv_obj_has_flag(c, LV_OBJ_FLAG_HIDDEN)) continue;
+            const lv_coord_t w = lv_obj_get_width(c);
+            const lv_coord_t h = lv_obj_get_height(c);
+            if (w <= 0) continue;
+            x -= w;
+            lv_obj_set_pos(c, x, (lv_coord_t)((34 - h) / 2));
+            lv_area_t a;
+            lv_obj_get_coords(c, &a);
+            hb_lay_add("strip.item", &a, (int)w, HB_LAY_BOX, 0);
+            x -= gap;
+        }
+    }
+
 }
 
 void hb_status_bar_refresh(lv_obj_t *bar)
@@ -352,10 +418,15 @@ void hb_status_bar_refresh(lv_obj_t *bar)
     // One 2.4 GHz module is shared by Wi-Fi and BLE in time slices, so the bar
     // names whichever one holds it. No screen may imply both are covered.
     const char *owner = hb_hal_radio_owner();
-    char clock[24];
-    if (owner && owner[0]) snprintf(clock, sizeof(clock), "%s RF", owner);
-    else snprintf(clock, sizeof(clock), "%s", hb_sys_time_str());
-    lv_label_set_text(c_clock, clock);
+    lv_label_set_text(c_clock, hb_sys_time_str());
+    lv_obj_t *c_owner = strip_item(right, "owner");
+    if (c_owner) {
+        lv_label_set_text(c_owner, (owner && owner[0]) ? (strcmp(owner, "ble") == 0 ? "ble" : "wifi") : "");
+        /* An empty mark is a blank the strip cannot afford: on the cardputer its 22 px and its gap are the
+         * difference between drawing the battery and hiding it. */
+        if (owner && owner[0]) lv_obj_clear_flag(c_owner, LV_OBJ_FLAG_HIDDEN);
+        else lv_obj_add_flag(c_owner, LV_OBJ_FLAG_HIDDEN);
+    }
     lv_obj_set_style_text_color(c_wifi, hb_hex(st->wifi_up ? HB_C_CYAN : HB_C_DISABLED), 0);
     lv_obj_set_style_text_color(c_ble, hb_hex(st->bt_up ? HB_C_BLUE : HB_C_DISABLED), 0);
     lv_obj_set_style_text_color(c_bat,
@@ -365,6 +436,7 @@ void hb_status_bar_refresh(lv_obj_t *bar)
     lv_label_set_text(c_pct, hb_stat_fmt(st->battery_src, raw, b, sizeof b));
     lv_label_set_text(c_fat, st->sd_ok ? "FAT" : "--");
     lv_obj_set_style_text_color(c_fat, hb_hex(st->sd_ok ? HB_C_TXT2 : HB_C_DISABLED), 0);
+    strip_place(bar, right);
 }
 
 // ---------------------------------------------------------------- primitives
