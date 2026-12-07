@@ -177,7 +177,10 @@ static hdr_variant_t header_variant(void)
 static int32_t header_height(void)
 {
     switch (header_variant()) {
-    case HDR_NARROW: return HB_APP_HEADER_H_NARROW;
+    /* One line taller on a narrow panel: the axes wraps to two lines there
+     * rather than shortening its words. A 170 px panel has 320 px of height and
+     * only 170 of width, so the room it is short of is width, not height. */
+    case HDR_NARROW: return HB_APP_HEADER_H_NARROW + hb_fonts()->f_xs->line_height;
     case HDR_NONE:   return 0;
     default:         return HB_APP_HEADER_H;
     }
@@ -289,12 +292,12 @@ void hb_ui_open_app(const char *id)
         if (cl) {
             // One derived word on the chip. It cannot read PROVEN unless the
             // register holds hardware evidence that was read back.
-            // A narrow panel cannot hold "UNPROVEN" beside a name and a back
-            // arrow: at 170 px the chip ran off the right edge. Same vocabulary,
-            // the register's short form, chosen by width rather than by hope.
-            const int dw = (int)lv_display_get_horizontal_resolution(NULL);
-            hb_chip_set_text(s_app_chip, (header_variant() == HDR_WIDE || dw >= 240)
-                                             ? hb_cap_state_name(st) : hb_cap_state_short(st));
+            // The full word, always. It used to shorten to the register's short
+            // form on a narrow panel, and read at native size "UNPROV" is not a
+            // shorter verdict, it is a truncated one. The chip has its own row on
+            // a narrow panel and the box measures its own budget on a short one,
+            // so the word fits both without being cut.
+            hb_chip_set_text(s_app_chip, hb_cap_state_name(st));
             s_app_chip_col = st == HB_CAP_PROVEN ? HB_C_OK
                              : st == HB_CAP_REFUSED ? HB_C_DANGER : HB_C_WARN;
             lv_obj_set_style_bg_color(s_app_chip, hb_hex(s_app_chip_col), 0);
@@ -591,6 +594,13 @@ lv_obj_t *hb_ui_header(lv_obj_t *parent, const char *title, const char *chip, ui
 
     if (v == HDR_NARROW) {
         c = hb_chip(r2, chip, chip_color);
+        /* Measured, not content-sized: the chip's label resolved to a narrower
+         * box than its text and the verdict was drawn as "UNPROV" on the 170 px
+         * panel. A verdict missing its last two letters is not a shorter verdict. */
+        lv_obj_set_width(c, (lv_coord_t)(lv_text_get_width(chip, strlen(chip ? chip : ""),
+                                                           hb_fonts()->f_xs, 0) + 24));
+        lv_obj_t *cl = lv_obj_get_child(c, 0);
+        if (cl) lv_label_set_long_mode(cl, LV_LABEL_LONG_CLIP);
         lv_obj_add_flag(c, LV_OBJ_FLAG_HIDDEN);
     }
     lv_obj_t *axrow = r2;
@@ -603,7 +613,8 @@ lv_obj_t *hb_ui_header(lv_obj_t *parent, const char *title, const char *chip, ui
         // 170 px frame while the report still called the frame complete.
         axrow = lv_obj_create(h);
         lv_obj_remove_style_all(axrow);
-        lv_obj_set_size(axrow, lv_pct(100), narrow ? 22 : 20);
+        lv_obj_set_size(axrow, lv_pct(100),
+                        narrow ? (lv_coord_t)(2 * hb_fonts()->f_xs->line_height + 2) : 20);
         lv_obj_set_style_pad_hor(axrow, 4, 0);
         lv_obj_set_flex_flow(axrow, LV_FLEX_FLOW_ROW);
         lv_obj_set_flex_align(axrow, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
@@ -617,7 +628,11 @@ lv_obj_t *hb_ui_header(lv_obj_t *parent, const char *title, const char *chip, ui
     // 172 px wide on a 170 px screen.
     lv_obj_set_width(ax, 0);
     lv_obj_set_flex_grow(ax, 1);
-    lv_label_set_long_mode(ax, LV_LABEL_LONG_DOT);
+    /* On the 170 px panel the axes gets two lines instead of a dot-ellipsis: it
+     * carries three facts and the panel has the height to spend. Everywhere else
+     * one line, because there the height is the scarce thing. */
+    lv_label_set_long_mode(ax, narrow ? LV_LABEL_LONG_WRAP : LV_LABEL_LONG_DOT);
+    if (narrow) lv_obj_set_height(ax, (lv_coord_t)(2 * hb_fonts()->f_xs->line_height));
     // The dot-ellipsis is drawn at the label's right edge; without this inset it
     // lands in the 4 px margin and the frame checker is right to call it ink.
     // A spacer, not a padding: a label with width 0 and flex grow takes the whole

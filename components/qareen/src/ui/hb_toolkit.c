@@ -310,7 +310,16 @@ lv_obj_t *hb_row(lv_obj_t *parent, const hb_geo_out_t *g, const char *label,
 {
     lv_obj_t *o = lv_obj_create(parent);
     lv_obj_remove_style_all(o);
-    lv_obj_set_size(o, w, g->face->body.cell_h + 6);
+    /* A row is the cell plus its padding, and never less than the font's line
+     * box plus two: sized to the cell alone it clipped the glyph tops and
+     * bottoms, and sized to the line box plus six it wasted four pixels of a
+     * 135 px panel per row. The floor is the line box; the density is the cell. */
+    {
+        int32_t rh = (int32_t)g->face->body.cell_h + 6;
+        const int32_t lh = (int32_t)hb_font_for_cell(g->face->body.cell_h)->line_height + 2;
+        if (rh < lh) rh = lh;
+        lv_obj_set_size(o, w, (lv_coord_t)rh);
+    }
     lv_obj_clear_flag(o, LV_OBJ_FLAG_SCROLLABLE);
     row_ctx_t *c = (row_ctx_t *)lv_malloc(sizeof *c);
     if (!c) { lv_obj_delete(o); return NULL; }
