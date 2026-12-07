@@ -1,10 +1,12 @@
 #include "hb_hal.h"
 #include "hb_board_pins.h"
+#include "hb_board_profile.h"
 #include "hb_log.h"
 #ifndef HB_SIM_NO_ADC
 #include "esp_adc/adc_oneshot.h"
 #include "driver/temperature_sensor.h"
 static adc_oneshot_unit_handle_t s_adc;
+static adc_channel_t s_chan;
 static temperature_sensor_handle_t s_ts;
 #endif
 
@@ -22,13 +24,21 @@ hb_result_t hb_hal_power_battery(int *pct, bool *charging)
     return HB_ERR_NO_HW;
 #else
     if (!s_adc) {
+        /* The channel comes from the board, not from this file. A profile with no
+         * battery divider (-1) reports no hardware instead of reading an unrelated
+         * pin, and a divider on a pin that is not an ADC1 input is a profile error
+         * the reading must not paper over. */
+        const hb_board_profile_t *bp = hb_profile_active();
+        const int ch = bp ? hb_adc1_channel_for_pin(bp->batt_adc) : -1;
+        if (ch < 0) return HB_ERR_NO_HW;
+        s_chan = (adc_channel_t)ch;
         adc_oneshot_unit_init_cfg_t u = { .unit_id = ADC_UNIT_1 };
         if (adc_oneshot_new_unit(&u, &s_adc) != ESP_OK) return HB_ERR_NO_HW;
         adc_oneshot_chan_cfg_t c = { .atten = ADC_ATTEN_DB_12, .bitwidth = ADC_BITWIDTH_12 };
-        adc_oneshot_config_channel(s_adc, ADC_CHANNEL_2, &c);   // GPIO3 = ADC1_CH2
+        if (adc_oneshot_config_channel(s_adc, s_chan, &c) != ESP_OK) return HB_ERR_NO_HW;
     }
     int raw = 0;
-    if (adc_oneshot_read(s_adc, ADC_CHANNEL_2, &raw) != ESP_OK) return HB_ERR_NO_HW;
+    if (adc_oneshot_read(s_adc, s_chan, &raw) != ESP_OK) return HB_ERR_NO_HW;
     // 12-bit raw on a 1:2 divider: 0..4095 -> 0..8.4 V, 3.0 V empty / 4.2 V full
     float v = (float)raw * 8.4f / 4095.0f;
     int p = (int)((v - 3.0f) * 100.0f / 1.2f);

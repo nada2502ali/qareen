@@ -1763,3 +1763,20 @@ give the same decision for every effect, that neither allows anything, and that 
 absent manifest is not an image refusal, plus the signature-length rule). The FAT and
 card paths themselves are device code: they are proved by the device build and by
 reading, and the suite says so rather than implying a run.
+
+## D118 - Q83: the battery channel comes from the board, not from the driver
+
+`hb_hal_power.c` read `ADC_CHANNEL_2` whatever the profile said, while the claim table
+recorded `bp->batt_adc`. On a board whose divider is on another pin the table held the
+right pin and the reading came from the wrong one, and nothing could notice because
+both numbers were plausible.
+
+Fixed at the arithmetic: `hb_adc1_channel_for_pin()` maps a GPIO to an ADC1 channel
+(GPIO1..GPIO10 are channels 0..9 on this chip) and returns -1 otherwise, so a profile
+with no divider reports no hardware instead of reading an unrelated pin, and a divider
+on a pin that is not an ADC1 input is refused rather than papered over. The function is
+a header inline, so `test_board_pins.c` checks it for all six profiles: a named pin
+maps to its channel, no divider maps to none, and the pin the profile names is also
+claimed by it.
+
+What this does not prove: that the ADC reads the right voltage. That needs a board.

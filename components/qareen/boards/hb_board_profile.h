@@ -109,6 +109,16 @@ typedef struct {
  * drifted and the host frame stopped describing the board (Q82). */
 void hb_board_claim_pins(const hb_board_profile_t *bp);
 
+/* ESP32-S3 ADC1 channel for a GPIO, or -1 when that pin is not an ADC1 input.
+ * ADC1 channels 0..9 are GPIO1..GPIO10 on this chip. The battery driver used to
+ * read ADC_CHANNEL_2 whatever the profile said, so on a board whose divider sits
+ * on another pin the table named the right pin and the reading came from the wrong
+ * one (Q83). Pure arithmetic, so the host test can check it for every profile. */
+static inline int hb_adc1_channel_for_pin(int pin)
+{
+    return (pin >= 1 && pin <= 10) ? pin - 1 : -1;
+}
+
 void hb_profile_init(void);
 const hb_board_profile_t *hb_profile_active(void);
 const hb_board_profile_t *hb_profile_built(void);

@@ -62,6 +62,21 @@ int main(void)
         }
         check("no pin is claimed that the profile does not name", nc == distinct, bp->id);
     }
+    // The battery divider's channel is arithmetic on the profile's pin, so it can be
+    // checked without a device: a named pin maps to an ADC1 channel, and -1 (no
+    // divider) maps to nothing. This is the half of Q83 that the host can prove.
+    for (size_t i = 0; i < n; i++) {
+        const hb_board_profile_t *bp = &s_profiles[i];
+        const int ch = hb_adc1_channel_for_pin(bp->batt_adc);
+        if (bp->batt_adc < 0) check("no divider pin maps to no channel", ch < 0, bp->id);
+        else {
+            check("the divider pin maps to a channel", ch >= 0, bp->id);
+            check("the channel belongs to that pin", ch == bp->batt_adc - 1, bp->id);
+        }
+        if (bp->batt_adc > 0) check("the divider pin is held by the profile",
+                                    hb_hal_pin_claimed(bp->batt_adc), bp->id);
+    }
+
     printf("%d passed, %d failed (%d profiles)\n", s_pass, s_fail, (int)n);
     return s_fail ? 1 : 0;
 }
