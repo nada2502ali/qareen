@@ -24,3 +24,14 @@ clean:
 	rm -rf obj render
 
 -include $(OBJ:.o=.d)
+
+# The layout assertions from docs/LAYOUT.md section 5, on every panel we claim
+# to support, at 1x. A board whose frame cannot be asserted is a board we cannot
+# say anything about.
+layout: render
+	@for b in t-deck t-watch-s3 t-embed; do \
+	  HB_BOARD=$$b ./render >/dev/null 2>&1; \
+	  cp /tmp/hb-render/01-launcher.ppm /tmp/lay-$$b.ppm; \
+	  cp /tmp/hb-render/01-launcher.layout /tmp/lay-$$b.json; \
+	  python3 check_layout.py /tmp/lay-$$b.json /tmp/lay-$$b.ppm || exit 1; \
+	done

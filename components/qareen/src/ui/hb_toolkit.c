@@ -9,14 +9,68 @@
 
 static const char *PILLARS[] = { "TERMINAL", "WI-FI", "FILES", "MISSION", "SETTINGS" };
 
+// ------------------------------------------------------------------ measuring
+// Every string in this file is measured with the face that draws it.
+
+uint16_t hb_text_w(const char *s, const lv_font_t *f)
+{
+    if (!s || !*s || !f) return 0;
+    lv_point_t sz = { 0, 0 };
+    lv_text_get_size(&sz, s, f, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    return (uint16_t)(sz.x > 0 ? sz.x : 0);
+}
+
+// ------------------------------------------------------------------- report
+#define HB_LAY_MAX 320
+static hb_lay_rect_t s_lay[HB_LAY_MAX];
+static uint16_t s_lay_n;
+
+void hb_lay_reset(void) { s_lay_n = 0; }
+
+void hb_lay_add(const char *what, const lv_area_t *a, int text_w, uint8_t kind, uint8_t trunc)
+{
+    if (!a || s_lay_n >= HB_LAY_MAX) return;
+    // A widget is redrawn when it is invalidated, so the same box arrives more
+    // than once. Recording it once keeps the report a description of the frame
+    // rather than a log of the draw calls.
+    for (uint16_t i = 0; i < s_lay_n; i++) {
+        const hb_lay_rect_t *o = &s_lay[i];
+        if (o->what == what && o->x1 == (int16_t)a->x1 && o->y1 == (int16_t)a->y1 &&
+            o->x2 == (int16_t)a->x2 && o->y2 == (int16_t)a->y2) return;
+    }
+    hb_lay_rect_t *r = &s_lay[s_lay_n++];
+    r->what = what;
+    r->x1 = (int16_t)a->x1;
+    r->y1 = (int16_t)a->y1;
+    r->x2 = (int16_t)a->x2;
+    r->y2 = (int16_t)a->y2;
+    r->text_w = (int16_t)text_w;
+    r->kind = kind;
+    r->truncated = trunc;
+    r->text[0] = 0;
+}
+
+const hb_lay_rect_t *hb_lay_all(uint16_t *n) { if (n) *n = s_lay_n; return s_lay; }
+
+void hb_lay_text(const char *s)
+{
+    if (!s_lay_n) return;
+    // Copied by hand: the compiler refuses snprintf of a 64 byte buffer into a
+    // 40 byte one, and it is right to.
+    char *d = s_lay[s_lay_n - 1].text;
+    size_t i = 0;
+    for (; s && s[i] && i + 1 < sizeof s_lay[s_lay_n - 1].text; i++) d[i] = s[i];
+    d[i] = 0;
+}
+
+// Defined with the tile below; the header measures its strings with it too.
+static bool fit_text(char *dst, size_t dst_n, const char *src, int max_px, const lv_font_t *f);
+
 void hb_geo(uint16_t w, uint16_t h, hb_geo_out_t *o)
 {
     memset(o, 0, sizeof *o);
     o->w = w;
     o->h = h;
-    // Class from the short side. Do not derive it by pointer arithmetic on
-    // hb_geo_for(): hb_geo_class is a static array in a header, so every
-    // translation unit holds its own copy and the pointers are not comparable.
     uint16_t short_side = w < h ? w : h;
     uint8_t idx = 0;
     for (size_t i = 0; i < HB_GEO_CLASS_COUNT; i++) {
@@ -28,53 +82,101 @@ void hb_geo(uint16_t w, uint16_t h, hb_geo_out_t *o)
     o->cls = idx;
     o->geo = geo;
     o->face = &hb_faces[idx];
-    o->m = geo->margin;
+    // docs/LAYOUT.md section 4: 4 px inside the panel edge, because the T-Embed's
+    // front glass has a rounded mask and a bezel clips the outermost row.
+    o->m = geo->margin < 4 ? 4 : geo->margin;
     o->icon_px = geo->icon_px;
     o->icon_scale = (uint8_t)(geo->icon_px / HB_ICON_GRID);
     if (o->icon_scale < 1) o->icon_scale = 1;
-    o->status_h = o->face->micro.cell_h + 2;
-    o->hints_h = o->face->micro.cell_h + 2;
-    o->top = o->status_h + 1;
-    o->bottom = (uint16_t)(h - o->hints_h - 3);
+    // Fixed strip heights, so the content band is predictable rather than
+    // whatever is left after the strips drew themselves.
+    o->status_h = (uint16_t)(o->face->micro.cell_h + 8);
+    o->hints_h = (uint16_t)(o->face->micro.cell_h + 8);
+    bool narrow = (w < 240);
+    o->scope_h = narrow ? (uint16_t)(o->face->micro.cell_h + 6) : 0;
+    o->top = (uint16_t)(o->status_h + 2);
+    o->bottom = (uint16_t)(h - o->hints_h - 2 - o->scope_h);
 
-    o->rail_labels = (geo->rail == 0);
+    o->rail_labels = (geo->rail == 0) && !narrow;
     if (o->rail_labels) {
-        o->rail_icon_x = o->m + 2;
-        o->rail_label_x = o->rail_icon_x + o->icon_px + 6;
+        o->rail_icon_x = (uint16_t)(o->m + 2);
+        o->rail_label_x = (uint16_t)(o->rail_icon_x + o->icon_px + 6);
         uint16_t lw = 0;
         for (size_t i = 0; i < sizeof(PILLARS) / sizeof(PILLARS[0]); i++) {
-            uint16_t n = (uint16_t)(strlen(PILLARS[i]) * o->face->body.advance);
-            if (n > lw) lw = n;
+            uint16_t n2 = hb_text_w(PILLARS[i], hb_font_for_cell(o->face->body.cell_h));
+            if (n2 > lw) lw = n2;
         }
         o->rail = (uint16_t)(o->rail_label_x + lw + o->m);
     } else {
-        o->rail = geo->rail;
-        o->rail_icon_x = (uint16_t)(geo->margin == 4 ? 2 : 6);
+        // Icons only, and exactly as wide as an icon plus the two margins it
+        // sits between. The first T-Embed attempt inherited the wide rail's
+        // width and drew its glyphs off the left edge (D2).
+        o->rail = (uint16_t)(o->icon_px + 2 * o->m);
+        o->rail_icon_x = o->m;
         o->rail_label_x = 0;
     }
-    o->x0 = o->rail + 1;
+    o->x0 = (uint16_t)(o->rail + 1);
     o->avail = (uint16_t)(w - o->x0 - o->m);
 
-    o->sub = (o->cls != 0);
+    o->sub = (o->cls != 0) || narrow;
     o->pad = geo->cell_pad;
-    o->gap = geo->cell_gap;
+    o->gap = geo->cell_gap < 4 ? 4 : geo->cell_gap;
     o->cell_min_w = geo->cell_min_w;
-    uint16_t lh = o->rail_labels ? o->face->body.cell_h : o->face->micro.cell_h;
-    o->cell_min_h = (uint16_t)(2 * o->pad + o->icon_px + o->gap + lh +
-                               (o->sub ? o->face->micro.cell_h + 2 : 0));
-    // The side panel only exists if the grid still fits beside it: the design
-    // drops it rather than squeezing the launcher into fewer columns.
+    o->cell_min_h = (uint16_t)(2 * o->pad + o->icon_px + o->gap + o->face->body.cell_h + 2);
+    if (o->sub) o->cell_min_h = (uint16_t)(o->cell_min_h + o->face->micro.cell_h);
     o->detail = 0;
     if (geo->detail && o->avail > geo->detail + o->m) {
         uint16_t rest = (uint16_t)(o->avail - geo->detail - o->m);
-        if (rest / o->cell_min_w >= 3) o->detail = geo->detail;
+        if ((rest + o->gap) / (72 + o->gap) >= 3) o->detail = geo->detail;
     }
     uint16_t grid = (uint16_t)(o->avail - (o->detail ? o->detail + o->m : 0));
-    uint16_t cols = o->cell_min_w ? (uint16_t)(grid / o->cell_min_w) : 1;
-    if (cols < 1) cols = 1;
-    if (cols > 5) cols = 5;
+    // Columns: the largest count whose cell is still 72 px wide, capped at four.
+    // One column below 240 px, because two 78 px cells cannot hold a label at the
+    // size this panel's density demands (docs/LAYOUT.md section 4).
+    uint16_t cols = 1;
+    if (!narrow) {
+        cols = (uint16_t)((grid + o->gap) / (72 + o->gap));
+        if (cols < 1) cols = 1;
+        if (cols > 4) cols = 4;
+    }
     o->cols = cols;
-    o->cell_w = (uint16_t)(grid / cols);
+    o->cell_w = (uint16_t)((grid - (cols - 1) * o->gap) / cols);
+}
+
+void hb_geo_fit_icons(hb_geo_out_t *g, uint16_t glyph_px)
+{
+    if (!g || !glyph_px) return;
+    uint16_t want = (uint16_t)(glyph_px + 4);
+    if (want <= g->icon_px) return;
+    g->icon_px = want;
+    g->icon_scale = (uint8_t)(g->icon_px / HB_ICON_GRID);
+    if (g->icon_scale < 1) g->icon_scale = 1;
+    if (g->rail_labels) {
+        g->rail_icon_x = (uint16_t)(g->m + 2);
+        g->rail_label_x = (uint16_t)(g->rail_icon_x + g->icon_px + 6);
+        uint16_t lw = 0;
+        for (size_t i = 0; i < sizeof(PILLARS) / sizeof(PILLARS[0]); i++) {
+            uint16_t n2 = hb_text_w(PILLARS[i], hb_font_for_cell(g->face->body.cell_h));
+            if (n2 > lw) lw = n2;
+        }
+        g->rail = (uint16_t)(g->rail_label_x + lw + g->m);
+    } else {
+        g->rail = (uint16_t)(g->icon_px + 2 * g->m);
+        g->rail_icon_x = g->m;
+    }
+    g->x0 = (uint16_t)(g->rail + 1);
+    g->avail = (uint16_t)(g->w - g->x0 - g->m);
+    g->cell_min_h = (uint16_t)(2 * g->pad + g->icon_px + g->gap + g->face->body.cell_h + 2);
+    if (g->sub) g->cell_min_h = (uint16_t)(g->cell_min_h + g->face->micro.cell_h);
+    uint16_t grid = (uint16_t)(g->avail - (g->detail ? g->detail + g->m : 0));
+    uint16_t cols = 1;
+    if (g->w >= 240) {
+        cols = (uint16_t)((grid + g->gap) / (72 + g->gap));
+        if (cols < 1) cols = 1;
+        if (cols > 4) cols = 4;
+    }
+    g->cols = cols;
+    g->cell_w = (uint16_t)((grid - (cols - 1) * g->gap) / cols);
 }
 
 uint16_t hb_geo_rows(const hb_geo_out_t *g, uint16_t count)
@@ -218,6 +320,7 @@ static void header_draw_cb(lv_event_t *e)
     lv_area_t box;
     lv_obj_get_coords(obj, &box);
     int w = box.x2 - box.x1 + 1;
+    int pad = 4;
 
     lv_draw_rect_dsc_t d;
     lv_draw_rect_dsc_init(&d);
@@ -228,42 +331,69 @@ static void header_draw_cb(lv_event_t *e)
     lv_area_t rule = { box.x1, box.y2, box.x2, box.y2 };
     d.bg_color = lv_color_hex(HB_C_LINE);
     lv_draw_rect(layer, &d, &rule);
+    hb_lay_add("header.box", &box, 0, HB_LAY_BOX, 0);
 
     lv_draw_label_dsc_t ld;
     lv_draw_label_dsc_init(&ld);
     ld.font = c->f;
     ld.text_local = 1;
-    if (c->id[0]) {
-        ld.text = c->id;
-        ld.color = lv_color_hex(HB_C_TXT);
-        lv_area_t a = { (lv_coord_t)(box.x1 + 4), box.y1, (lv_coord_t)(box.x1 + w / 2), box.y2 };
-        lv_draw_label(layer, &ld, &a);
-    }
-    if (w >= 300 && c->scope[0]) {
-        ld.text = c->scope;
-        ld.color = lv_color_hex(HB_C_TXT2);
-        lv_area_t a = { (lv_coord_t)(box.x1 + w / 2), box.y1, (lv_coord_t)(box.x2 - 80), box.y2 };
-        lv_draw_label(layer, &ld, &a);
-    }
-    // The battery figure goes through hb_stat_fmt, so an unsourced value draws
-    // as -- and a declared one as ~78%. A low battery only turns alert when the
-    // number was measured: colouring a guess is the same lie as printing it.
+
+    // Right side first, measured: the battery figure and the storage tag set the
+    // right edge and the id gets what is left. That order is what stops the two
+    // meeting in the middle and clipping each other (D1).
     char raw[8], bstr[16];
     snprintf(raw, sizeof raw, "%u%%", (unsigned)c->battery);
     hb_stat_fmt(c->battery_src, raw, bstr, sizeof bstr);
-    int bw = (int)lv_text_get_width(bstr, (uint32_t)strlen(bstr), c->f, 0);
-    int bx = box.x2 - 4 - bw;
+    int bw = (int)hb_text_w(bstr, c->f);
+    int bx = box.x2 - pad - bw;
     uint32_t bcol = HB_C_TXT2;
     if (c->battery_src == HB_SRC_MEASURED) bcol = c->battery > 30 ? HB_C_OK : HB_C_WARN;
     ld.text = bstr;
     ld.color = lv_color_hex(bcol);
-    lv_area_t a2 = { (lv_coord_t)bx, box.y1, (lv_coord_t)(box.x2 - 4), box.y2 };
+    lv_area_t a2 = { (lv_coord_t)bx, box.y1, (lv_coord_t)(bx + bw), box.y2 };
     lv_draw_label(layer, &ld, &a2);
-    if (c->storage_ok) {
+    hb_lay_add("header.battery", &a2, bw, HB_LAY_STRING, 0);
+    hb_lay_text(bstr);
+
+    int right_limit = bx;
+    int fat_w = (int)hb_text_w("FAT", c->f);
+    if (c->storage_ok && (bx - pad - fat_w) > (box.x1 + w / 2)) {
         ld.text = "FAT";
         ld.color = lv_color_hex(HB_C_TXT2);
-        lv_area_t a3 = { (lv_coord_t)(bx - 34), box.y1, (lv_coord_t)(bx - 6), box.y2 };
+        lv_area_t a3 = { (lv_coord_t)(bx - pad - fat_w), box.y1, (lv_coord_t)(bx - pad), box.y2 };
         lv_draw_label(layer, &ld, &a3);
+        hb_lay_add("header.fat", &a3, fat_w, HB_LAY_STRING, 0);
+        right_limit = bx - pad - fat_w - 4;
+    }
+
+    int id_max = right_limit - pad - (box.x1 + pad);
+    if (id_max < 8) id_max = 8;
+    char idbuf[24];
+    bool idt = fit_text(idbuf, sizeof idbuf, c->id, id_max, c->f);
+    int iw = (int)hb_text_w(idbuf, c->f);
+    if (idbuf[0]) {
+        ld.text = idbuf;
+        ld.color = lv_color_hex(HB_C_TXT);
+        lv_area_t a = { (lv_coord_t)(box.x1 + pad), box.y1, (lv_coord_t)(box.x1 + pad + iw), box.y2 };
+        lv_draw_label(layer, &ld, &a);
+        hb_lay_add("header.id", &a, iw, HB_LAY_STRING, (uint8_t)idt);
+        hb_lay_text(idbuf);
+    }
+
+    // The scope line shares the header only when there is room; on a narrow board
+    // it lives in its own strip (docs/LAYOUT.md, drop order).
+    int scope_x = box.x1 + pad + iw + 10;
+    int scope_max = right_limit - scope_x;
+    if (w >= 300 && c->scope[0] && scope_max > 24) {
+        char sbuf[40];
+        bool st = fit_text(sbuf, sizeof sbuf, c->scope, scope_max, c->f);
+        int sw = (int)hb_text_w(sbuf, c->f);
+        ld.text = sbuf;
+        ld.color = lv_color_hex(HB_C_TXT2);
+        lv_area_t a = { (lv_coord_t)scope_x, box.y1, (lv_coord_t)(scope_x + sw), box.y2 };
+        lv_draw_label(layer, &ld, &a);
+        hb_lay_add("header.scope", &a, sw, HB_LAY_STRING, (uint8_t)st);
+        hb_lay_text(sbuf);
     }
 }
 
@@ -304,27 +434,77 @@ static void footer_draw_cb(lv_event_t *e)
     lv_area_t box;
     lv_obj_get_coords(obj, &box);
     int w = box.x2 - box.x1 + 1;
+    int pad = 4, gapx = 12;
+    hb_lay_add("footer.box", &box, 0, HB_LAY_BOX, 0);
+
     lv_draw_label_dsc_t ld;
     lv_draw_label_dsc_init(&ld);
     ld.font = c->f;
     ld.text_local = 1;
-    int x = box.x1 + 4;
+
+    int kw[4] = { 0 }, aw[4] = { 0 }, itemw[4] = { 0 }, total = 0;
     for (uint8_t i = 0; i < c->n; i++) {
-        int kw = (int)strlen(c->keys[i]) * c->f->line_height / 2;
-        int aw = (int)strlen(c->acts[i]) * c->f->line_height / 2;
-        if (x + kw + aw + 12 > box.x2 - 4) break;
-        ld.text = c->keys[i];
+        kw[i] = (int)hb_text_w(c->keys[i], c->f);
+        aw[i] = (int)hb_text_w(c->acts[i], c->f);
+        itemw[i] = kw[i] + (c->keys[i][0] ? 4 : 0) + aw[i] + gapx;
+        total += itemw[i];
+    }
+    // Measured, so "tight" means what it says. When it is tight the first item
+    // stays and the last is right-aligned: the last carries the count of what is
+    // below the fold, and that count is never the thing that gets cut (D6).
+    bool tight = (total + 2 * pad) > w;
+    if (tight && c->n >= 2) {
+        int x = box.x1 + pad;
+        if (c->keys[0][0]) {
+            ld.text = c->keys[0];
+            ld.color = lv_color_hex(HB_C_CYAN);
+            lv_area_t a = { (lv_coord_t)x, box.y1, (lv_coord_t)(x + kw[0]), box.y2 };
+            lv_draw_label(layer, &ld, &a);
+            hb_lay_add("footer.key0", &a, kw[0], HB_LAY_STRING, 0);
+            hb_lay_text(c->keys[0]);
+            x += kw[0] + 4;
+        }
+        ld.text = c->acts[0];
+        ld.color = lv_color_hex(HB_C_TXT2);
+        lv_area_t b = { (lv_coord_t)x, box.y1, (lv_coord_t)(x + aw[0]), box.y2 };
+        lv_draw_label(layer, &ld, &b);
+        hb_lay_add("footer.act0", &b, aw[0], HB_LAY_STRING, 0);
+        hb_lay_text(c->acts[0]);
+
+        uint8_t l = (uint8_t)(c->n - 1);
+        char last[32];
+        int lw;
+        if (c->keys[l][0]) { snprintf(last, sizeof last, "%s %s", c->keys[l], c->acts[l]); lw = kw[l] + 4 + aw[l]; }
+        else { snprintf(last, sizeof last, "%s", c->acts[l]); lw = aw[l]; }
+        int lx = box.x2 - pad - lw;
+        ld.text = last;
         ld.color = lv_color_hex(HB_C_CYAN);
-        lv_area_t a = { (lv_coord_t)x, box.y1, (lv_coord_t)(x + kw + 2), box.y2 };
-        lv_draw_label(layer, &ld, &a);
-        x += kw + 4;
+        lv_area_t al = { (lv_coord_t)lx, box.y1, (lv_coord_t)(lx + lw), box.y2 };
+        lv_draw_label(layer, &ld, &al);
+        hb_lay_add("footer.last", &al, lw, HB_LAY_STRING, 0);
+        hb_lay_text(last);
+        return;
+    }
+    int x = box.x1 + pad;
+    for (uint8_t i = 0; i < c->n; i++) {
+        if (x + itemw[i] > box.x2 - pad) break;
+        if (c->keys[i][0]) {
+            ld.text = c->keys[i];
+            ld.color = lv_color_hex(HB_C_CYAN);
+            lv_area_t a = { (lv_coord_t)x, box.y1, (lv_coord_t)(x + kw[i]), box.y2 };
+            lv_draw_label(layer, &ld, &a);
+            hb_lay_add(i == 0 ? "footer.key0" : (i == 1 ? "footer.key1" : "footer.key2"), &a, kw[i], HB_LAY_STRING, 0);
+            hb_lay_text(c->keys[i]);
+            x += kw[i] + 4;
+        }
         ld.text = c->acts[i];
         ld.color = lv_color_hex(HB_C_TXT2);
-        lv_area_t b = { (lv_coord_t)x, box.y1, (lv_coord_t)(x + aw + 2), box.y2 };
+        lv_area_t b = { (lv_coord_t)x, box.y1, (lv_coord_t)(x + aw[i]), box.y2 };
         lv_draw_label(layer, &ld, &b);
-        x += aw + 12;
+        hb_lay_add(i == 0 ? "footer.act0" : (i == 1 ? "footer.act1" : "footer.act2"), &b, aw[i], HB_LAY_STRING, 0);
+        hb_lay_text(c->acts[i]);
+        x += aw[i] + gapx;
     }
-    (void)w;
 }
 
 lv_obj_t *hb_footer(lv_obj_t *parent, const hb_geo_out_t *g, const char *const *keys,
@@ -364,24 +544,35 @@ typedef struct {
     hb_cap_state_t state;
     const lv_font_t *lf, *sf;
     uint16_t pad, gap, icon_px, label_h;
+    uint16_t label_w, sub_w;
+    uint8_t label_trunc, sub_trunc;
 } tile_ctx_t;
 
 // Cut on a space where one is available: a cell shows fewer words rather than
 // half a word, the same rule the header and footer follow.
-static void fit_text(char *dst, size_t dst_n, const char *src, int max_px, uint8_t advance)
+// Cut on a space where one is available, and measure the result with the face
+// rather than guessing. Returns true when the string had to be shortened, so the
+// caller records it and the harness can insist the marker is present (A6).
+static bool fit_text(char *dst, size_t dst_n, const char *src, int max_px, const lv_font_t *f)
 {
-    if (!dst || dst_n == 0) return;
+    if (!dst || dst_n < 5) return false;
     dst[0] = 0;
-    if (!src || !advance) return;
-    int fit = max_px / advance;
-    if (fit < 1) return;
+    if (!src || !*src || !f) return false;
+    // Precision-bounded copies: the compiler cannot prove dst_n is large enough
+    // for a plain %s, and -Werror=format-truncation is right not to let it pass.
+    int dn = (int)(dst_n > 1 ? dst_n - 1 : 0);
+    if ((int)hb_text_w(src, f) <= max_px) { snprintf(dst, dst_n, "%.*s", dn, src); return false; }
+    char buf[64];
     size_t len = strlen(src);
-    if ((int)len <= fit) { snprintf(dst, dst_n, "%s", src); return; }
-    if (fit <= 2) return;
-    size_t cut = (size_t)(fit - 2);
-    while (cut > 0 && src[cut] != ' ') cut--;
-    if (cut == 0) cut = (size_t)(fit - 2);
-    snprintf(dst, dst_n, "%.*s..", (int)cut, src);
+    for (size_t cut = len ? len - 1 : 0; cut > 0; cut--) {
+        size_t c = cut;
+        while (c > 0 && src[c] != ' ') c--;
+        if (c == 0) c = cut;
+        if (c + 3 > sizeof buf) continue;
+        snprintf(buf, sizeof buf, "%.*s..", (int)c, src);
+        if ((int)hb_text_w(buf, f) <= max_px) { snprintf(dst, dst_n, "%.*s", dn, buf); return true; }
+    }
+    return true;
 }
 
 static void tile_draw_cb(lv_event_t *e)
@@ -392,6 +583,7 @@ static void tile_draw_cb(lv_event_t *e)
     if (!c || !layer) return;
     lv_area_t box;
     lv_obj_get_coords(obj, &box);
+    hb_lay_add("tile.box", &box, 0, HB_LAY_BOX, 0);
 
     lv_draw_rect_dsc_t d;
     lv_draw_rect_dsc_init(&d);
@@ -402,8 +594,6 @@ static void tile_draw_cb(lv_event_t *e)
     lv_draw_rect(layer, &d, &right);
     lv_area_t bottom = { box.x1, box.y2, box.x2, box.y2 };
     lv_draw_rect(layer, &d, &bottom);
-    // Focus comes from LVGL's group machinery, so the tile draws the state
-    // rather than tracking its own cursor. A refused tile is never in the group.
     bool focused = c->selected || lv_obj_has_state(obj, LV_STATE_FOCUSED);
     if (focused) {
         d.bg_color = lv_color_hex(HB_C_CYAN);
@@ -411,27 +601,37 @@ static void tile_draw_cb(lv_event_t *e)
         lv_draw_rect(layer, &d, &edge);
     }
 
+    // Icon box: the class icon size, square, at the cell's top pad. The glyph is
+    // centred inside it, and the label's y is computed from the box's bottom edge
+    // rather than from the glyph's height, so a taller glyph can never run into
+    // the label (D3).
+    int ib_px = c->icon_px;
+    lv_area_t ib = { (lv_coord_t)(box.x1 + c->pad), (lv_coord_t)(box.y1 + c->pad),
+                     (lv_coord_t)(box.x1 + c->pad + ib_px - 1), (lv_coord_t)(box.y1 + c->pad + ib_px - 1) };
     if (c->icon) {
-        lv_area_t ib;
-        ib.x1 = (lv_coord_t)(box.x1 + c->pad);
-        ib.y1 = (lv_coord_t)(box.y1 + c->pad);
-        ib.x2 = (lv_coord_t)(ib.x1 + c->icon->w * c->icon_scale - 1);
-        ib.y2 = (lv_coord_t)(ib.y1 + c->icon->h * c->icon_scale - 1);
-        hb_px_blit(layer, &ib, c->icon->rows, c->icon->w, c->icon->h, c->icon_scale,
+        int gw = c->icon->w * c->icon_scale;
+        int gh = c->icon->h * c->icon_scale;
+        int gx = ib.x1 + (ib_px - gw) / 2;
+        int gy = ib.y1 + (ib_px - gh) / 2;
+        lv_area_t ga = { (lv_coord_t)gx, (lv_coord_t)gy, (lv_coord_t)(gx + gw - 1), (lv_coord_t)(gy + gh - 1) };
+        hb_px_blit(layer, &ga, c->icon->rows, c->icon->w, c->icon->h, c->icon_scale,
                    c->locked ? HB_C_DISABLED : HB_C_CYAN);
+        hb_lay_add("tile.icon", &ga, 0, HB_LAY_ICON, 0);
     }
 
     lv_draw_label_dsc_t ld;
     lv_draw_label_dsc_init(&ld);
     ld.text_local = 1;
-    int ty = box.y1 + c->pad + c->icon_px + c->gap;
+    int ty = ib.y2 + 1 + c->gap;
     if (c->label[0]) {
         ld.text = c->label;
         ld.font = c->lf;
         ld.color = lv_color_hex(c->locked ? HB_C_DISABLED : (focused ? HB_C_CYAN : HB_C_TXT));
         lv_area_t a = { (lv_coord_t)(box.x1 + c->pad), (lv_coord_t)ty,
-                        (lv_coord_t)(box.x2 - c->pad), (lv_coord_t)(ty + c->label_h) };
+                        (lv_coord_t)(box.x2 - c->pad), (lv_coord_t)(ty + c->label_h - 1) };
         lv_draw_label(layer, &ld, &a);
+        hb_lay_add("tile.label", &a, c->label_w, HB_LAY_STRING, c->label_trunc);
+        hb_lay_text(c->label);
     }
     if (c->sub[0]) {
         uint32_t col = HB_C_TXT2;
@@ -439,20 +639,20 @@ static void tile_draw_cb(lv_event_t *e)
         ld.text = c->sub;
         ld.font = c->sf;
         ld.color = lv_color_hex(col);
-        lv_area_t a = { (lv_coord_t)(box.x1 + c->pad),
-                        (lv_coord_t)(ty + c->label_h + 1),
-                        (lv_coord_t)(box.x2 - c->pad), box.y2 };
+        lv_area_t a = { (lv_coord_t)(box.x1 + c->pad), (lv_coord_t)(ty + c->label_h),
+                        (lv_coord_t)(box.x2 - c->pad), (lv_coord_t)(ty + c->label_h + c->sf->line_height - 1) };
         lv_draw_label(layer, &ld, &a);
+        hb_lay_add("tile.sub", &a, c->sub_w, HB_LAY_STRING, c->sub_trunc);
+        hb_lay_text(c->sub);
     }
 }
 
 uint16_t hb_tile_height(const hb_geo_out_t *g, const char *icon)
 {
-    uint8_t scale = 1;
-    const hb_px_icon_t *px = hb_px_icon(icon, g->icon_px, &scale);
-    uint16_t ic = px ? (uint16_t)(px->h * scale) : g->icon_px;
-    if (ic < g->icon_px) ic = g->icon_px;
-    return (uint16_t)(2 * g->pad + ic + g->gap + g->face->body.cell_h + g->face->micro.cell_h + 3);
+    // One height for every cell: the icon box is a fixed square, so the grid has
+    // a single pitch and rows cannot be ragged.
+    (void)icon;
+    return g->cell_min_h;
 }
 
 lv_obj_t *hb_tile(lv_obj_t *parent, const hb_geo_out_t *g, const hb_tile_cfg_t *cfg)
@@ -470,24 +670,29 @@ lv_obj_t *hb_tile(lv_obj_t *parent, const hb_geo_out_t *g, const hb_tile_cfg_t *
     tile_ctx_t *c = (tile_ctx_t *)lv_malloc(sizeof *c);
     if (!c) { lv_obj_delete(o); return NULL; }
     memset(c, 0, sizeof *c);
-    int max_w = (int)g->cell_w - 2 * (int)g->pad - 2;
+    int max_w = (int)g->cell_w - 2 * (int)g->pad;
     // The label steps down one face before it is cut: "CREDENTIAL CAPTURE" is
     // eighteen characters and the body face fits seventeen at this width, so it
     // is set in the micro face rather than shown as "CREDENTIAL..".
     c->lf = hb_font_for_cell(g->face->body.cell_h);
     c->label_h = g->face->body.cell_h;
-    fit_text(c->label, sizeof c->label, cfg->label, max_w, g->face->body.advance);
+    c->label_trunc = (uint8_t)fit_text(c->label, sizeof c->label, cfg->label, max_w, c->lf);
     if (cfg->label && strlen(cfg->label) > strlen(c->label)) {
+        // Step down one face before cutting: a shorter word in a smaller face
+        // beats a truncated one in the larger.
         char alt[28];
-        fit_text(alt, sizeof alt, cfg->label, max_w, g->face->micro.advance);
+        bool at = fit_text(alt, sizeof alt, cfg->label, max_w, hb_font_for_cell(g->face->micro.cell_h));
         if (strlen(alt) > strlen(c->label)) {
             snprintf(c->label, sizeof c->label, "%s", alt);
             c->lf = hb_font_for_cell(g->face->micro.cell_h);
             c->label_h = g->face->micro.cell_h;
+            c->label_trunc = (uint8_t)at;
         }
     }
-    const char *sub = cl ? hb_cap_state_name(cl->state) : cfg->sub;
-    fit_text(c->sub, sizeof c->sub, sub, max_w, g->face->micro.advance);
+    c->label_w = hb_text_w(c->label, c->lf);
+    const char *sub = cl ? hb_cap_state_name(cl->state) : (cfg->sub ? cfg->sub : "NO CLAIM");
+    c->sub_trunc = (uint8_t)fit_text(c->sub, sizeof c->sub, sub, max_w, hb_font_for_cell(g->face->micro.cell_h));
+    c->sub_w = hb_text_w(c->sub, hb_font_for_cell(g->face->micro.cell_h));
     c->has_claim = cl != NULL;
     c->state = cl ? cl->state : HB_CAP_PROVEN;
     c->locked = locked;
@@ -562,8 +767,10 @@ static void rail_draw_cb(lv_event_t *e)
         int y = box.y1 + i * c->item_h;
         if (y > box.y2) break;
         if (c->active[i]) {
+            // The active marker sits on the rail's inner edge, not at x=0: a
+            // mark at the panel edge is ink in the safe margin (P1).
             d.bg_color = lv_color_hex(HB_C_CYAN);
-            lv_area_t edge = { box.x1, (lv_coord_t)y, (lv_coord_t)(box.x1 + 1),
+            lv_area_t edge = { (lv_coord_t)(box.x2 - 3), (lv_coord_t)y, (lv_coord_t)(box.x2 - 2),
                                (lv_coord_t)(y + c->item_h - 1) };
             lv_draw_rect(layer, &d, &edge);
         }

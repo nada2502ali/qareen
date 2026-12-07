@@ -5,15 +5,18 @@
 #include "lvgl.h"
 #include "hb_ui.h"
 #include "hb_toolkit.h"
+#include "hb_caps.h"
 #include "hb_lock.h"
 #include "hb_app.h"
 #include "hb_theme.h"
 #include "hb_logo_px.h"
 #include <math.h>
 
-#define W 800
-#define H 480
-static uint32_t s_fb[W * H];
+// The panel size is a runtime choice so the same sources can be rendered at the
+// size a real board has. A 170x320 frame that is really an 800x480 frame scaled
+// down proves nothing about the layout.
+static int W = 800, H = 480;
+static uint32_t *s_fb;
 
 static void flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *px)
 {
@@ -33,8 +36,25 @@ static void settle(int ms)
     }
 }
 
+// Printable ASCII only: the report is data, and one stray byte makes the whole
+// file unreadable instead of one field wrong.
+static void json_esc(FILE *j, const char *s)
+{
+    for (; s && *s; s++) {
+        unsigned char ch = (unsigned char)*s;
+        if (ch == '"' || ch == '\\') { fputc('\\', j); fputc(ch, j); }
+        else if (ch >= 0x20 && ch < 0x7F) fputc(ch, j);
+        else fputc('?', j);
+    }
+}
+
 static void dump(const char *name)
 {
+    // Reset, then force one refresh of the active screen, so the report and the
+    // frame describe the same drawing: only the visible screen's boxes.
+    hb_lay_reset();
+    lv_obj_invalidate(lv_screen_active());
+    lv_refr_now(NULL);
     char path[256];
     snprintf(path, sizeof(path), "/tmp/hb-render/%s.ppm", name);
     FILE *f = fopen(path, "wb");
@@ -49,6 +69,29 @@ static void dump(const char *name)
     }
     fclose(f);
     printf("wrote %s\n", path);
+
+    // The layout report goes out beside the frame: every box, string and glyph
+    // with its measured width, for the checker to assert against
+    // (docs/LAYOUT.md section 5).
+    snprintf(path, sizeof(path), "/tmp/hb-render/%s.layout", name);
+    FILE *j = fopen(path, "w");
+    if (j) {
+        uint16_t n = 0;
+        const hb_lay_rect_t *r = hb_lay_all(&n);
+        fprintf(j, "{\"w\":%d,\"h\":%d,\"n\":%u,\"rects\":[", W, H, (unsigned)n);
+        for (uint16_t i = 0; i < n; i++) {
+            fprintf(j, "%s{\"what\":\"%s\",\"x1\":%d,\"y1\":%d,\"x2\":%d,\"y2\":%d,\"tw\":%d,\"k\":%u,\"tr\":%u,\"t\":\"",
+                    i ? "," : "", r[i].what, (int)r[i].x1, (int)r[i].y1, (int)r[i].x2, (int)r[i].y2,
+                    (int)r[i].text_w, (unsigned)r[i].kind, (unsigned)r[i].truncated);
+            json_esc(j, r[i].text);
+            fprintf(j, "\"}");
+        }
+        fprintf(j, "]}\n");
+        fclose(j);
+    }
+    // Each frame's report starts clean, so a later scene cannot inherit boxes
+    // drawn by an earlier one.
+    hb_lay_reset();
 }
 
 #include <unistd.h>
@@ -231,11 +274,26 @@ int main(int argc, char **argv)
         printf("%s\n", f ? "CONTRAST FAILED" : "contrast ok");
         return f ? 1 : 0;
     }
+    // The panel size comes from the board profile, so HB_BOARD=t-deck renders a
+    // 320x240 frame instead of an 800x480 one wearing a T-Deck label. HB_SIZE
+    // still overrides, for a size no profile declares.
+    {
+        const hb_caps_t *cap = hb_caps_active();
+        if (cap && cap->width && cap->height) { W = cap->width; H = cap->height; }
+    }
+    if (getenv("HB_SIZE")) {
+        int w = 0, h = 0;
+        if (sscanf(getenv("HB_SIZE"), "%dx%d", &w, &h) == 2 && w > 0 && h > 0) { W = w; H = h; }
+    }
+    s_fb = calloc((size_t)W * (size_t)H, sizeof(uint32_t));
+    if (!s_fb) { printf("no framebuffer\n"); return 1; }
     lv_init();
-    lv_display_t *d = lv_display_create(W, H);
-    static uint8_t buf[W * 40 * 4];
+    lv_display_t *d = lv_display_create((lv_coord_t)W, (lv_coord_t)H);
+    size_t buf_bytes = (size_t)W * 40u * 4u;
+    uint8_t *buf = malloc(buf_bytes);
+    if (!buf) { printf("no draw buffer\n"); return 1; }
     lv_display_set_flush_cb(d, flush_cb);
-    lv_display_set_buffers(d, buf, NULL, sizeof(buf), LV_DISPLAY_RENDER_MODE_PARTIAL);
+    lv_display_set_buffers(d, buf, NULL, buf_bytes, LV_DISPLAY_RENDER_MODE_PARTIAL);
     hb_apps_register_all();
     hb_ui_init();
     settle(200);

@@ -26,15 +26,47 @@ typedef struct {
     uint16_t cell_min_w, cell_min_h;
     uint16_t detail;             /* side panel width, 0 = none */
     uint16_t cols, cell_w;
+    uint16_t scope_h;            /* bottom scope strip; 0 when the header carries it */
+    uint8_t rail_in_strip;       /* pillars drawn in the strip rather than in a rail */
 } hb_geo_out_t;
 
 void hb_geo(uint16_t w, uint16_t h, hb_geo_out_t *out);
+
+/* Raise the icon box so the largest glyph in the menu fits inside it with a
+ * 2 px margin, and recompute everything that depends on it. Icons in this tree
+ * are drawn on a coarser grid than the class box, and a glyph bigger than its
+ * box is what pushed labels into icons (D3). Call before laying out a grid. */
+void hb_geo_fit_icons(hb_geo_out_t *g, uint16_t glyph_px);
 
 /* Rows the content band actually allows for `count` cells. */
 uint16_t hb_geo_rows(const hb_geo_out_t *g, uint16_t count);
 
 /* Measured block height for one launcher cell, before any drawing. */
 uint16_t hb_measure(const hb_geo_out_t *g);
+
+/* Measured width of a string in a face. Text is measured, never estimated from
+ * a character count: the estimate is how "78%" was drawn as "7B%". */
+uint16_t hb_text_w(const char *s, const lv_font_t *f);
+
+/* Layout report: every box, string and glyph this toolkit draws, so the render
+ * harness can assert geometry instead of a person checking a picture
+ * (docs/LAYOUT.md section 5). Reset at the start of a screen build. */
+typedef enum { HB_LAY_BOX = 0, HB_LAY_STRING, HB_LAY_ICON } hb_lay_kind_t;
+
+typedef struct {
+    const char *what;
+    int16_t x1, y1, x2, y2;
+    int16_t text_w;              /* measured width of the string, 0 for a box */
+    uint8_t kind;
+    uint8_t truncated;
+    char text[40];               /* the string drawn, copied: the caller's buffer dies */
+} hb_lay_rect_t;
+
+void hb_lay_reset(void);
+void hb_lay_add(const char *what, const lv_area_t *a, int text_w, uint8_t kind, uint8_t trunc);
+/* The string just recorded. Called straight after hb_lay_add for a string box. */
+void hb_lay_text(const char *s);
+const hb_lay_rect_t *hb_lay_all(uint16_t *n);
 
 /* Draw primitives. Each is one lv_obj with a DRAW_MAIN handler: no widget
  * class is instantiated, which is the rule the design system sets.

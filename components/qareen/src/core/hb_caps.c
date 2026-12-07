@@ -33,6 +33,7 @@ static const hb_caps_t s_host[] = {
     { "t-display-s3",   HB_DEV_SD, 170, 320 },
     { "t-watch-s3",     HB_DEV_BATTERY, 240, 240 },
     { "cardputer",      HB_DEV_KEYBOARD | HB_DEV_IR | HB_DEV_SD | HB_DEV_BATTERY, 240, 135 },
+    { "t-embed",        HB_DEV_ENCODER | HB_DEV_SD | HB_DEV_BATTERY, 170, 320 },
 };
 const hb_caps_t *hb_caps_active(void)
 {

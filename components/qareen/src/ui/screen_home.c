@@ -71,6 +71,24 @@ void hb_screen_home_build(lv_obj_t *parent)
 
     hb_geo_out_t g;
     hb_geo((uint16_t)W, (uint16_t)H, &g);
+    // The layout report is per frame, so the harness can assert this build.
+    hb_lay_reset();
+    // Size the icon box to the largest glyph in the menu before anything is
+    // placed: a 24 px glyph in a 16 px box is what put labels on top of icons.
+    {
+        uint16_t maxg = 0;
+        for (size_t i = 0; i < hb_app_count(); i++) {
+            const hb_app_t *a = hb_app_at(i);
+            if (!a || !a->icon) continue;
+            uint8_t sc = 1;
+            const hb_px_icon_t *px = hb_px_icon(a->icon, g.icon_px, &sc);
+            if (!px) continue;
+            uint16_t wpx = (uint16_t)(px->w * sc), hpx = (uint16_t)(px->h * sc);
+            if (wpx > maxg) maxg = wpx;
+            if (hpx > maxg) maxg = hpx;
+        }
+        hb_geo_fit_icons(&g, maxg);
+    }
 
     lv_obj_set_size(parent, W, H);
     lv_obj_set_pos(parent, 0, 0);
@@ -92,15 +110,21 @@ void hb_screen_home_build(lv_obj_t *parent)
 
     // --- tile grid
     uint16_t grid_w = (uint16_t)(g.avail - (g.detail ? g.detail + g.m : 0));
-    uint16_t band = (uint16_t)(g.bottom - g.top);
-    uint16_t pitch = hb_tile_height(&g, "wifi");
+    // A 170 px wide panel has no room for the scope line in the header, so the
+    // strip above the hints carries it instead of losing it (D78).
+    bool narrow = g.w < 240;
+    // g.bottom already excludes the scope strip, so the band is just the space
+    // between the strips. The pitch carries the gap: cells that abut look like
+    // one tall cell and the eye loses the row boundary.
+    uint16_t band = (uint16_t)(g.bottom > g.top ? g.bottom - g.top : 0);
+    uint16_t pitch = (uint16_t)(hb_tile_height(&g, "wifi") + g.gap);
     for (size_t i = 0; i < hb_app_count(); i++) {
         const hb_app_t *a = hb_app_at(i);
         if (!a) continue;
         uint16_t h = hb_tile_height(&g, a->icon);
         if (h > pitch) pitch = h;
     }
-    uint16_t rows = pitch ? (uint16_t)(band / pitch) : 1;
+    uint16_t rows = pitch ? (uint16_t)((band + g.gap) / pitch) : 1;
     if (rows < 1) rows = 1;
     uint16_t capacity = (uint16_t)(rows * g.cols);
     // Absent hardware is absent from the menu, not greyed (D78).
@@ -123,7 +147,7 @@ void hb_screen_home_build(lv_obj_t *parent)
         cfg.claim_id = hb_claim_for_app(a->id);
         lv_obj_t *t = hb_tile(parent, &g, &cfg);
         if (!t) continue;
-        lv_obj_set_pos(t, (lv_coord_t)(g.x0 + col * g.cell_w), (lv_coord_t)(g.top + row * pitch));
+        lv_obj_set_pos(t, (lv_coord_t)(g.x0 + col * (g.cell_w + g.gap)), (lv_coord_t)(g.top + row * pitch));
         lv_obj_add_event_cb(t, tile_clicked, LV_EVENT_CLICKED, (void *)a->id);
         // Only tiles that can open take focus: a refused act is skipped by the
         // encoder rather than offered and then declined.
@@ -143,7 +167,7 @@ void hb_screen_home_build(lv_obj_t *parent)
         cfg.claim_id = cl->id;
         lv_obj_t *t = hb_tile(parent, &g, &cfg);
         if (!t) continue;
-        lv_obj_set_pos(t, (lv_coord_t)(g.x0 + col * g.cell_w), (lv_coord_t)(g.top + row * pitch));
+        lv_obj_set_pos(t, (lv_coord_t)(g.x0 + col * (g.cell_w + g.gap)), (lv_coord_t)(g.top + row * pitch));
         if (++col >= g.cols) { col = 0; row++; }
     }
 
@@ -180,6 +204,23 @@ void hb_screen_home_build(lv_obj_t *parent)
         lv_obj_set_style_pad_top(leg, 6, 0);
     }
 
+    if (narrow) {
+        // The scope line gets its own strip under the content band rather than
+        // fighting the header for room (docs/LAYOUT.md, drop order step 5).
+        const lv_font_t *sf = hb_font_for_cell(g.face->micro.cell_h);
+        char sbuf[40];
+        int max_w = (int)g.avail;
+        if ((int)hb_text_w(scope, sf) > max_w) {
+            size_t cut = strlen(scope);
+            while (cut > 0 && (int)hb_text_w(scope, sf) > max_w) cut--;
+            snprintf(sbuf, sizeof sbuf, "%.*s", (int)cut, scope);
+        } else {
+            snprintf(sbuf, sizeof sbuf, "%s", scope);
+        }
+        lv_obj_t *sl = hb_label(parent, sbuf, HB_C_TXT2, sf);
+        lv_obj_set_pos(sl, (lv_coord_t)g.x0, (lv_coord_t)(g.bottom + 3));
+    }
+
     // --- footer hints, worded for the control surface this board reports
     static const char *enc_keys[3] = { "TURN", "PRESS", "HOLD" };
     static const char *btn_keys[3] = { "A", "B", "X" };
@@ -196,9 +237,14 @@ void hb_screen_home_build(lv_obj_t *parent)
     }
     if (shown < total) {
         snprintf(more, sizeof more, "%u MORE", (unsigned)(total - shown));
-        acts[2] = more;
+        // On a narrow panel the footer keeps the first hint and the count, and
+        // the count has no key of its own: it is not something you press.
+        if (g.w < 240) { keys[1] = ""; acts[1] = more; }
+        // The count is not something you press, so it carries no key on either
+        // layout: "HOLD 11 MORE" read as an offer to press HOLD for more.
+        else { keys[2] = ""; acts[2] = more; }
     }
-    hb_footer(parent, &g, keys, acts, 3);
+    hb_footer(parent, &g, keys, acts, (uint8_t)(g.w < 240 && shown < total ? 2 : 3));
 }
 
 lv_obj_t *hb_screen_home_first(void)
