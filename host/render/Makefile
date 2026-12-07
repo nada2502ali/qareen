@@ -46,6 +46,11 @@ docs-check: render
 docs: render
 	@./render claims
 
+# The whole surface: every scene and every app on every panel. Run before a push
+# that touches the UI.
+sweep: render
+	@./sweep.sh
+
 clean:
 	rm -rf obj render
 

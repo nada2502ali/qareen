@@ -348,11 +348,42 @@ lv_obj_t *hb_chip(lv_obj_t *parent, const char *text, uint32_t color)
     return c;
 }
 
+void hb_fit_line(char *out, size_t cap, const char *in, int32_t max_w, const lv_font_t *f)
+{
+    snprintf(out, cap, "%s", in ? in : "");
+    if (lv_text_get_width(out, strlen(out), f, 0) <= max_w) return;
+    const char *mark = "\u2026";
+    size_t n = strlen(out);
+    char probe[192];
+    while (n > 0) {
+        n--;
+        // never cut inside a UTF-8 sequence
+        while (n > 0 && ((unsigned char)out[n] & 0xC0) == 0x80) n--;
+        out[n] = 0;
+        snprintf(probe, sizeof probe, "%s%s", out, mark);
+        if (lv_text_get_width(probe, strlen(probe), f, 0) <= max_w) {
+            snprintf(out, cap, "%s", probe);
+            return;
+        }
+    }
+    snprintf(out, cap, "%s", mark);
+}
+
 void hb_chip_set_text(lv_obj_t *chip, const char *text)
 {
     if (!chip) return;
     lv_obj_t *l = lv_obj_get_child(chip, 0);
     if (l) lv_label_set_text(l, text ? text : "");
+    /* Measured from the word the chip now carries, not from the one it was born
+     * with. The width was set once, for the placeholder, so a longer verdict was
+     * drawn clipped by its own chip: "UNPROVEN" on the 240 px panel, and no report
+     * mentioned it, because a label that is not wholly inside its parent was not
+     * reported at all. */
+    const lv_font_t *f = hb_fonts()->f_xs;
+    const char *t = text ? text : "";
+    const int32_t tw = (int32_t)lv_text_get_width(t, strlen(t), f, 0);
+    if (l) lv_obj_set_width(l, (lv_coord_t)tw);
+    lv_obj_set_width(chip, (lv_coord_t)(tw + 2 * 7 + 8));
 }
 
 lv_obj_t *hb_button(lv_obj_t *parent, const char *text, uint32_t color,

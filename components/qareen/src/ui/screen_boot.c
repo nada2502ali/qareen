@@ -174,14 +174,22 @@ void hb_screen_boot_build(lv_obj_t *parent)
     char bline[96];
     snprintf(bline, sizeof bline, "BOARD  %s  %ux%u", bname,
              (unsigned)(cap ? cap->width : 0), (unsigned)(cap ? cap->height : 0));
-    s_board = hb_label(parent, bline, HB_C_TXT, fonts->f_xs);
-    lv_obj_set_width(s_board, lv_display_get_horizontal_resolution(lv_obj_get_display(parent)) - 2 * m - 4);
+    /* Shortened here, by measurement, with a mark: the dot mode this relied on
+     * drew no dots on either narrow panel, so the line was cut at the last word
+     * that fitted and the frame looked finished. */
+    const int32_t lw = lv_display_get_horizontal_resolution(lv_obj_get_display(parent)) - 2 * m - 4;
+    char bshort[128];
+    hb_fit_line(bshort, sizeof bshort, bline, lw, fonts->f_xs);
+    s_board = hb_label(parent, bshort, HB_C_TXT, fonts->f_xs);
+    lv_obj_set_width(s_board, lw);
     lv_label_set_long_mode(s_board, LV_LABEL_LONG_DOT);
     lv_obj_align(s_board, LV_ALIGN_TOP_LEFT, m, top);
     char pline[96];
     snprintf(pline, sizeof pline, "PROFILE %s  -  no scope  -  no device key", bname);
-    s_profile = hb_label(parent, pline, HB_C_TXT2, fonts->f_xs);
-    lv_obj_set_width(s_profile, lv_display_get_horizontal_resolution(lv_obj_get_display(parent)) - 2 * m - 4);
+    char pshort[128];
+    hb_fit_line(pshort, sizeof pshort, pline, lw, fonts->f_xs);
+    s_profile = hb_label(parent, pshort, HB_C_TXT2, fonts->f_xs);
+    lv_obj_set_width(s_profile, lw);
     lv_label_set_long_mode(s_profile, LV_LABEL_LONG_DOT);
     // Each line is placed from the box above it, measured, not from a font metric
     // guessed at build time: the small face is not the height of the cell it was
@@ -263,7 +271,9 @@ void hb_screen_boot_build(lv_obj_t *parent)
         const int dcol = m + (tight ? 96 : 150);
         const int dw = (int)lv_display_get_horizontal_resolution(lv_obj_get_display(parent))
                        - dcol - 48 - 4;
-        s_rows[i][2] = (dw >= 40) ? hb_label(parent, detail, dg, fonts->f_xs) : NULL;
+        char dshort[96];
+        hb_fit_line(dshort, sizeof dshort, detail, dw >= 40 ? dw : 0, fonts->f_xs);
+        s_rows[i][2] = (dw >= 40) ? hb_label(parent, dshort, dg, fonts->f_xs) : NULL;
         // The bus detail moves with the name face instead of sitting at a fixed
         // 150 px: in the small face the name ends sooner and the two would
         // otherwise leave a gap wide enough to read as two columns of nothing.
@@ -286,7 +296,9 @@ void hb_screen_boot_build(lv_obj_t *parent)
     }
 
     // stage 4/5 footer
-    s_footer[0] = hb_label(parent, "READY  scope none  -  unsigned  -  radio idle", HB_C_CYAN, fonts->f_xs);
+    char ready[96];
+    hb_fit_line(ready, sizeof ready, "READY  scope none  -  unsigned  -  radio idle", lw, fonts->f_xs);
+    s_footer[0] = hb_label(parent, ready, HB_C_CYAN, fonts->f_xs);
     lv_obj_align(s_footer[0], LV_ALIGN_BOTTOM_LEFT, m, -2 * (f->micro.cell_h + 2));
     s_footer[1] = hb_label(parent, "any key opens the launcher", HB_C_TXT2, fonts->f_xs);
     lv_obj_align(s_footer[1], LV_ALIGN_BOTTOM_LEFT, m, -(f->micro.cell_h + 1));

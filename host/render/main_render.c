@@ -72,7 +72,8 @@ static void geom_tree(lv_obj_t *o, int depth)
 // missing, which no amount of margin checking can: the two defects this was
 // written for were bands that had quietly left the screen while the frame still
 // looked finished.
-static void collect_texts(lv_obj_t *o, FILE *j, int *count, int depth, lv_area_t clip)
+static void collect_texts(lv_obj_t *o, FILE *j, int *count, int depth, lv_area_t clip,
+                          int scrolls_in)
 {
     if (!o || depth > 8) return;
     // Visibility is inherited: a label inside a hidden chip is not on the screen,
@@ -91,7 +92,8 @@ static void collect_texts(lv_obj_t *o, FILE *j, int *count, int depth, lv_area_t
     if (own.y2 < vis.y2) vis.y2 = own.y2;
     const int whole = (own.x1 >= clip.x1 && own.x2 <= clip.x2 &&
                        own.y1 >= clip.y1 && own.y2 <= clip.y2);
-    if (whole && lv_obj_check_type(o, &lv_label_class)) {
+    const int scrolls = scrolls_in || lv_obj_has_flag(o, LV_OBJ_FLAG_SCROLLABLE);
+    if (lv_obj_check_type(o, &lv_label_class)) {
         const char *t = lv_label_get_text(o);
         lv_area_t a;
         lv_obj_get_coords(o, &a);
@@ -103,12 +105,23 @@ static void collect_texts(lv_obj_t *o, FILE *j, int *count, int depth, lv_area_t
                 else if (ch < 0x20) fputc(' ', j);
                 else fputc(ch, j);
             }
-            fprintf(j, "\",\"x1\":%d,\"y1\":%d,\"x2\":%d,\"y2\":%d,\"v\":1}",
-                    (int)a.x1, (int)a.y1, (int)a.x2, (int)a.y2);
+            // "tw" is the width the string needs on one line, "lm" its long mode,
+            // "sh" the height its own content needs once wrapped, and "sc" whether
+            // an ancestor scrolls. With those four a check can tell a line that
+            // was shortened from one that was cut, and a box that is scrolled from
+            // one that is clipped by a parent that will never show the rest.
+            const lv_font_t *f = lv_obj_get_style_text_font(o, LV_PART_MAIN);
+            fprintf(j, "\",\"x1\":%d,\"y1\":%d,\"x2\":%d,\"y2\":%d,\"v\":%d,"
+                       "\"tw\":%d,\"lm\":%d,\"sh\":%d,\"sc\":%d}",
+                    (int)a.x1, (int)a.y1, (int)a.x2, (int)a.y2, whole ? 1 : 0,
+                    (int)lv_text_get_width(t, strlen(t), f, 0),
+                    (int)lv_label_get_long_mode(o), (int)lv_obj_get_self_height(o),
+                    scrolls ? 1 : 0);
         }
     }
     uint32_t n = lv_obj_get_child_count(o);
-    for (uint32_t i = 0; i < n; i++) collect_texts(lv_obj_get_child(o, i), j, count, depth + 1, vis);
+    for (uint32_t i = 0; i < n; i++)
+        collect_texts(lv_obj_get_child(o, i), j, count, depth + 1, vis, scrolls);
 }
 
 // What each page must be able to say, declared beside the frame it belongs to.
@@ -198,7 +211,7 @@ static void dump(const char *name)
                    "\"activity\":%d,\"content\":%d},\"texts\":[", bs, bh, ba, bt, bc);
     }
         lv_area_t screen = { 0, 0, (lv_coord_t)(W - 1), (lv_coord_t)(H - 1) };
-        collect_texts(lv_screen_active(), j, &tn, 0, screen);
+        collect_texts(lv_screen_active(), j, &tn, 0, screen, 0);
         fprintf(j, "],\"expect\":[");
         const char *const *want = expect_for(name, hb_ui_current_app());
         for (int i = 0; want && want[i]; i++) fprintf(j, "%s\"%s\"", i ? "," : "", want[i]);
@@ -426,6 +439,23 @@ int main(int argc, char **argv)
     // "glyphs": every character whose shape decides whether a number can be read
     // at a glance, one per cell, in the body face. check_layout.py compares the
     // bitmaps and fails a confusable pair (5/S, 0/O, 1/l/I, 8/B, 2/Z, 6/G).
+    // A width in pixels, so a decision about whether a line of words fits is a
+    // measurement rather than a guess. Prints the three faces the page uses, and
+    // with a width argument the wrapped height at that width.
+    if (argc > 2 && !strcmp(argv[1], "measure")) {
+        const char *m = argv[2];
+        const size_t n = strlen(m);
+        printf("xs %d sm %d lg %d", (int)lv_text_get_width(m, n, hb_fonts()->f_xs, 0),
+               (int)lv_text_get_width(m, n, hb_fonts()->f_sm, 0),
+               (int)lv_text_get_width(m, n, hb_fonts()->f_lg, 0));
+        if (argc > 3) {
+            lv_point_t sz;
+            lv_txt_get_size(&sz, m, hb_fonts()->f_xs, 0, 0, atoi(argv[3]), LV_TEXT_FLAG_NONE);
+            printf("  wrap@%s xs %dx%d", argv[3], (int)sz.x, (int)sz.y);
+        }
+        printf("\n");
+        return 0;
+    }
     if (argc > 1 && !strcmp(argv[1], "glyphs")) {
         static const char *SET = "0123456789OIlSBZGbgqo";
         hb_geo_out_t gg;

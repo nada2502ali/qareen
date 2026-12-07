@@ -727,3 +727,17 @@ wrong rather than the page.
 The budget is printed into the harness layout report, so a frame's numbers are
 read rather than guessed. A band that cannot fit is absent from the page; it is
 never shrunk to a pixel and drawn as though it were there.
+
+Amended the same day, after the first version was measured rather than trusted:
+
+- The activity strip gives up a line at a time before it goes. Its height is its
+  top rule, its padding, its label and its lines, including the gaps between those
+  rows. Leaving the gaps out of the sum is how the box came to be 58 px while its
+  own children needed 66, and the last line ended on the frame's last row.
+- A band and the rows inside it are sized from one description, not two. The
+  header was 88 px while its children needed 90, and the axes line was clipped by
+  its own parent and dropped from the report entirely.
+- The axes line takes the number of rows its words need at the width the panel
+  gives it: one row at 320 px, two at 240 px, three at 170 px. The abbreviations
+  are a give-up that fires only when the height is short, not a style chosen per
+  board, and no board in the tree reaches it.

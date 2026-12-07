@@ -28,6 +28,15 @@ def main(layout_path, ppm_path):
     def fail(code, msg):
         fails.append(f'{code}: {msg}')
 
+    # The pixels are read before the rules rather than beside P1: the text rules
+    # ask whether a shortened line shows its mark, and that is a question about
+    # ink.
+    w, h, px = read_ppm(ppm_path)
+    assert (w, h) == (W, H), f'frame {w}x{h} but report says {W}x{H}'
+    # The page background is the frame's dominant colour; a tile's fill is not a
+    # background for the margin, so a per-row mode would be wrong.
+    page_bg = Counter(px[i * 3:i * 3 + 3] for i in range(0, W * H, 7)).most_common(1)[0][0]
+
     bands = {'header.box', 'footer.box'}
     # A1 - inside the panel, and inside the safe area for anything but a band
     for r in R:
@@ -50,16 +59,73 @@ def main(layout_path, ppm_path):
         hit = [t for t in T_any if want.lower() in (t['t'] or '').lower()]
         if not hit:
             fail('E1', f"declared band {want!r} is not drawn")
-        for h in hit:
-            if h['x1'] < 0 or h['y1'] < 0 or h['x2'] > W - 1 or h['y2'] > H - 1:
-                fail('E1', f"band {want!r} {h['x1']},{h['y1']},{h['x2']},{h['y2']} is outside the panel")
-    for i in range(len(T)):
-        for k in range(i + 1, len(T)):
-            a, b = T[i], T[k]
+        for band in hit:
+            if band['x1'] < 0 or band['y1'] < 0 or band['x2'] > W - 1 or band['y2'] > H - 1:
+                fail('E1', f"band {want!r} {band['x1']},{band['y1']},{band['x2']},{band['y2']} is outside the panel")
+    # Only boxes that are drawn are compared: a label scrolled out of its panel
+    # keeps its absolute coordinates and legitimately overlaps the one above it.
+    D = [t for t in T if t.get('v', 1)]
+    for i in range(len(D)):
+        for k in range(i + 1, len(D)):
+            a, b = D[i], D[k]
             ox = min(a['x2'], b['x2']) - max(a['x1'], b['x1'])
             oy = min(a['y2'], b['y2']) - max(a['y1'], b['y1'])
             if ox > 2 and oy > 2:
                 fail('E3', f"{a['t']!r} and {b['t']!r} are drawn into the same box ({ox}x{oy} px)")
+
+    # T1 / T2 / T3 - the rules the t-watch-s3 Mission Center frame earned.
+    #
+    # T1: a text box may not end on the frame's last row. A glyph box that ends
+    # there is one descender, or one font metric, away from being drawn outside
+    # the frame, and nothing on the screen would say so.
+    #
+    # T2: a text box may not be clipped by an ancestor that does not scroll. That
+    # is how the axes line disappeared from the 240x240 frame while the report
+    # still called the frame complete: the label was 2 px past its parent, so the
+    # harness skipped it as "not wholly visible" and every rule that reads the
+    # report stopped seeing it.
+    #
+    # T3: a label may not be cut inside its own box. Dot and clip modes with a
+    # string wider than the box, and a wrapped string taller than the box, are
+    # both a screen that looks complete and is not. The product shortens its own
+    # strings and marks them; a cut here is a string that was never measured.
+    for t in T:
+        if not t.get('v', 1):
+            continue                      # not drawn: its coordinates are stale
+        if t['y2'] >= H - 1:
+            fail('T1', f"text box {t['t']!r} ends on the frame's last row ({t['y2']} of {H - 1})")
+        # A box that extends past the panel's left or right edge is a fact outside
+        # the frame, drawn or not: no page scrolls sideways. The boot screen's
+        # READY line was 265 px on a 240 px panel and its last glyphs landed in
+        # the margin, which only the pixel rule noticed.
+        if t['x1'] < 0 or t['x2'] > W - 1:
+            fail('T4', f"text box {t['t']!r} runs past the panel edge (x {t['x1']}..{t['x2']} of {W})")
+        if not t.get('v', 1) and not t.get('sc', 0):
+            fail('T2', f"text box {t['t']!r} is clipped by a parent that does not scroll "
+                       f"({t['x1']},{t['y1']},{t['x2']},{t['y2']})")
+        bw = t['x2'] - t['x1'] + 1
+        bh = t['y2'] - t['y1'] + 1
+        lm = t.get('lm', 0)
+        if lm == 4 and t.get('tw', 0) > bw:
+            fail('T3', f"{t['t']!r} needs {t['tw']} px in a {bw} px box and is clipped, not shortened")
+        if lm == 0 and t.get('sh', 0) > bh:
+            fail('T3', f"{t['t']!r} needs {t['sh']} px of height in a {bh} px box")
+        # Dot mode shortens the string and draws the dots itself, so the rule is
+        # not "it must fit" but "the mark must be there": ink in the last four
+        # columns of the box. A dot-mode label that was never given a width of its
+        # own draws its whole string and is cut by its parent instead, which leaves
+        # that edge empty - the Mission Center activity line was exactly that.
+        if lm == 1 and t.get('tw', 0) > bw:
+            marked = False
+            for y in range(max(0, t['y1']), min(H, t['y2'] + 1)):
+                for x in range(max(0, t['x2'] - 3), min(W, t['x2'] + 1)):
+                    if px[(y * W + x) * 3:(y * W + x) * 3 + 3] != page_bg:
+                        marked = True
+                        break
+                if marked:
+                    break
+            if not marked:
+                fail('T3', f"{t['t']!r} needs {t['tw']} px in a {bw} px box and shows no mark")
 
     # A4 / A6 - measured width fits the box, and a shortened string says so
     for r in R:
@@ -141,11 +207,9 @@ def main(layout_path, ppm_path):
                     fail('A10', f"{r['what']} at y2={r['y2']} is behind the footer strip (footer starts {fb[0]['y1']})")
 
     # P1 - no ink in the left and right margin of the content band
-    w, h, px = read_ppm(ppm_path)
-    assert (w, h) == (W, H), f'frame {w}x{h} but report says {W}x{H}'
+    # (read once, above, because the text rules below measure ink)
     # The page background is the frame's dominant colour; a tile's fill is not a
     # background for the margin, so a per-row mode would be wrong.
-    page_bg = Counter(px[i * 3:i * 3 + 3] for i in range(0, W * H, 7)).most_common(1)[0][0]
     top = hb[0]['y2'] + 1 if hb else 0
     bot = fb[0]['y1'] - 1 if fb else h - 1
     # Every page but the launcher draws a status band, and the app page draws an
@@ -295,7 +359,7 @@ def main(layout_path, ppm_path):
         for f in fails[:12]:
             print('   ', f)
         return 1
-    print(f'{name} {W}x{H}: {len(tiles)} tiles, {len(R)} boxes, A1 A2 A4 A6 A7 P1 P2 pass')
+    print(f'{name} {W}x{H}: {len(tiles)} tiles, {len(R)} boxes, {len(T)} texts, A1 A2 A4 A6 A7 P1 P2 T1 T2 T3 T4 pass')
     return 0
 
 

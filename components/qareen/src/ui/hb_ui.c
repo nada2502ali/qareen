@@ -18,6 +18,8 @@ static lv_obj_t *s_root, *s_bar, *s_content, *s_home, *s_app, *s_settings, *s_do
 static lv_obj_t *s_recovery;
 static lv_group_t *s_group;
 static lv_obj_t *s_app_title, *s_app_chip, *s_app_axes, *s_app_workspace, *s_app_actions, *s_app_activity;
+static lv_obj_t *s_hdr_row1, *s_hdr_row2, *s_hdr_axrow;
+static int s_activity_lines;
 static lv_obj_t *s_app_header;
 static uint32_t s_app_chip_col = HB_C_TXT2;
 
@@ -35,11 +37,19 @@ static uint32_t s_app_chip_col = HB_C_TXT2;
 // evidence case already holds; then the header's axes line, which folds from two
 // rows to one of abbreviations; then the action bar's padding, never its buttons.
 // The content region is never the band that gives.
-#define HB_STATUS_PAD_V      8
-#define HB_HEADER_ROW_GAP    2
+#define HB_STATUS_PAD_V       8
+#define HB_HEADER_ROW_GAP     2
+#define HB_HEADER_ROW_PAD_V   7
+#define HB_CHIP_ROW_PAD_V     3
+#define HB_AXES_ROW_PAD_V     2
+#define HB_AXES_PAD_H         4
+#define HB_AXES_GAP           8
+#define HB_AXES_SPACER_W      8
 #define HB_BUTTON_PAD_V      10
-#define HB_ACTIVITY_PAD_V    6
-#define HB_CONTENT_MIN_LINES 4
+#define HB_ACTIVITY_PAD_V     8
+#define HB_ACTIVITY_ROW_GAP   2
+#define HB_ACTIVITY_LINES_MAX 2
+#define HB_CONTENT_MIN_LINES  4
 #define HB_HEADER_WIDE_MIN   260
 
 static char s_cur_app[HB_ID_LEN];
@@ -185,19 +195,77 @@ static hdr_variant_t header_variant(void)
 
 typedef struct {
     int32_t status, header, actions, activity, content;
+    int8_t  activity_lines;
+    int8_t  axes_rows;
     bool    axes_folded;
 } page_budget_t;
 
-static int32_t header_rows_height(bool narrow, bool axes_folded)
+/* One description of the header, used both to size the band and to build the
+ * rows inside it. Two descriptions is how the 240x240 panel got a header 2 px
+ * shorter than its own children, and a band that is clipped by its parent is a
+ * band nobody sees and no report mentions. */
+typedef struct {
+    int32_t row1;   // the way back and the name
+    int32_t row2;   // the verdict chip, narrow only
+    int32_t axes;   // the axes line, as many rows as its words need
+    int32_t gap;
+    int32_t total;
+} header_metrics_t;
+
+static const char *s_axes_full;   // the words
+static const char *s_axes_fold;   // the abbreviations, used only when they fit and the words do not
+
+/* The rows the axes line needs at the width the panel actually offers. Measured,
+ * not assumed: the same words need one row on a 320 px panel, two on a 240 px
+ * one and three on a 170 px one, and a row that was never measured is a row that
+ * either wastes height or cuts a fact. */
+static int32_t axes_rows_needed(const char *text)
+{
+    if (!text || !text[0]) return 1;
+    // The width the label is given, from the same three numbers the row is built
+    // with: its own padding, the gap before the spacer, and the spacer. A width
+    // guessed here and a width laid out there is two answers to one question.
+    const int32_t avail = (int32_t)lv_display_get_horizontal_resolution(NULL)
+                          - 2 * HB_AXES_PAD_H - HB_AXES_GAP - HB_AXES_SPACER_W;
+    lv_point_t sz;
+    lv_txt_get_size(&sz, text, hb_fonts()->f_xs, 0, 0, avail, LV_TEXT_FLAG_NONE);
+    int32_t rows = (sz.y + hb_fonts()->f_xs->line_height - 1) / hb_fonts()->f_xs->line_height;
+    if (rows < 1) rows = 1;
+    if (rows > 3) rows = 3;
+    return rows;
+}
+
+static header_metrics_t header_metrics(hdr_variant_t v, int32_t axes_rows)
 {
     const lv_font_t *xs = hb_fonts()->f_xs;
     const lv_font_t *sm = hb_fonts()->f_sm;
-    const lv_font_t *title = narrow ? sm : hb_fonts()->f_lg;
-    int32_t h = title->line_height + 10;                  // row one: the way back and the name
-    if (narrow) h += sm->line_height + 10;                // row two: the verdict chip
-    h += (axes_folded ? 1 : 2) * xs->line_height;         // the axes line, folded or not
-    h += HB_HEADER_ROW_GAP * (narrow ? 3 : 2);
-    return h;
+    const lv_font_t *title = (v == HDR_WIDE) ? hb_fonts()->f_lg : sm;
+    header_metrics_t m;
+    m.row1 = 0; m.row2 = 0; m.axes = 0; m.total = 0;
+    m.gap = HB_HEADER_ROW_GAP;
+    if (v == HDR_NONE) return m;
+    m.row1 = title->line_height + 2 * HB_HEADER_ROW_PAD_V;
+    m.row2 = (v == HDR_NARROW) ? sm->line_height + 2 * HB_CHIP_ROW_PAD_V : 0;
+    m.axes = axes_rows * xs->line_height + 2 * HB_AXES_ROW_PAD_V;
+    m.total = m.row1 + m.gap + m.axes + (m.row2 ? m.row2 + m.gap : 0);
+    return m;
+}
+
+/* The activity strip: its top rule, its own padding, the label, the lines, and
+ * the gaps between the rows. The gaps are rows too. Leaving them out of the sum
+ * is how the last line came to end on the frame's last row: the box was 58 px
+ * and its own children needed 66. */
+static int32_t activity_height(int32_t lines)
+{
+    if (lines <= 0) return 0;
+    const lv_font_t *xs = hb_fonts()->f_xs;
+    return 1 + 2 * HB_ACTIVITY_PAD_V + xs->line_height
+           + lines * (xs->line_height + HB_ACTIVITY_ROW_GAP);
+}
+
+static bool cur_actions_used(void)
+{
+    return s_app_actions && lv_obj_get_child_count(s_app_actions) > 0;
 }
 
 static page_budget_t page_budget(bool actions_used)
@@ -211,19 +279,26 @@ static page_budget_t page_budget(bool actions_used)
 
     page_budget_t b;
     b.status   = sm->line_height + 2 * HB_STATUS_PAD_V;
-    b.header   = (v == HDR_NONE) ? 0 : header_rows_height(narrow, false);
     b.actions  = actions_used ? (sm->line_height + 2 * HB_BUTTON_PAD_V) : 0;
-    b.activity = 2 * xs->line_height + sm->line_height + 2 * HB_ACTIVITY_PAD_V;
     b.axes_folded = false;
+    b.axes_rows = (v == HDR_NONE) ? 0 : axes_rows_needed(s_axes_full);
+    b.header   = (v == HDR_NONE) ? 0 : header_metrics(v, b.axes_rows).total;
+    b.activity_lines = HB_ACTIVITY_LINES_MAX;
+    b.activity = activity_height(b.activity_lines);
 
     int32_t content = disp_h - b.status - b.header - b.actions - b.activity;
-    if (content < min_content && b.activity) {
-        b.activity = 0;
-        content = disp_h - b.status - b.header - b.actions;
+    // The give-up order (D87): the activity strip gives a line at a time, then
+    // goes; then the axes line folds to its abbreviations; then the action bar
+    // gives its padding and never its buttons. The content region never gives.
+    while (content < min_content && b.activity_lines > 0) {
+        b.activity_lines--;
+        b.activity = activity_height(b.activity_lines);
+        content = disp_h - b.status - b.header - b.actions - b.activity;
     }
-    if (content < min_content && narrow) {
-        b.header = header_rows_height(narrow, true);
+    if (content < min_content && narrow && !b.axes_folded && s_axes_fold && s_axes_fold[0]) {
         b.axes_folded = true;
+        b.axes_rows = axes_rows_needed(s_axes_fold);
+        b.header = header_metrics(v, b.axes_rows).total;
         content = disp_h - b.status - b.header - b.actions - b.activity;
     }
     if (content < min_content && b.actions) {
@@ -283,29 +358,92 @@ static void fit_workspace(lv_obj_t *w)
 }
 
 // One place builds the axes line, so the launch-refused path cannot leave the
-// previous app's claim on screen and the two paths cannot drift apart.
-static void set_axes_line(const hb_claim_t *cl)
+// previous app's claim on screen and the two paths cannot drift apart. Two forms
+// are built here - the words and their abbreviations - and the budget decides
+// which one is drawn, by measuring whether the words fit the rows the panel can
+// afford. The abbreviations are a give-up, not a style.
+static char s_axes_full_buf[192];
+static char s_axes_fold_buf[96];
+
+static void axes_draw(bool fold)
 {
     if (!s_app_axes) return;
-    char ax[128];
-    if (!cl) snprintf(ax, sizeof ax, "NO CAPABILITY CLAIM");
-    else if (cl->test_id && cl->hardware)
-        snprintf(ax, sizeof ax, "EVIDENCE %s (%s)  CONFIRM %s  %s",
-                 hb_evidence_name(cl->evidence), cl->test_id,
-                 hb_confirm_name(cl->confirm), hb_decision_name(cl->decision));
-    else if (header_variant() != HDR_WIDE)
-        snprintf(ax, sizeof ax, "EV %s CF %s %s",
-                 hb_evidence_name(cl->evidence), hb_confirm_name(cl->confirm),
-                 hb_decision_name(cl->decision));
-    else
-        snprintf(ax, sizeof ax, "EVIDENCE %s  CONFIRM %s  %s",
-                 hb_evidence_name(cl->evidence), hb_confirm_name(cl->confirm),
-                 hb_decision_name(cl->decision));
-    lv_label_set_text(s_app_axes, ax);
+    const char *t = (fold && s_axes_fold_buf[0]) ? s_axes_fold_buf : s_axes_full_buf;
+    if (strcmp(lv_label_get_text(s_app_axes), t) == 0) return;
+    lv_label_set_text(s_app_axes, t);
     // The label takes its width from the flex row, so it has to be laid out again
     // after the text changes: a 0-wide label draws its whole string and runs off
     // the panel, which is what the launch-refused path did.
     lv_obj_update_layout(s_app);
+}
+
+static void set_axes_line(const hb_claim_t *cl)
+{
+    if (!s_app_axes) return;
+    if (!cl) {
+        snprintf(s_axes_full_buf, sizeof s_axes_full_buf, "NO CAPABILITY CLAIM");
+        snprintf(s_axes_fold_buf, sizeof s_axes_fold_buf, "NO CLAIM");
+    } else if (cl->test_id && cl->hardware) {
+        snprintf(s_axes_full_buf, sizeof s_axes_full_buf,
+                 "EVIDENCE %s (%s)  CONFIRM %s  %s",
+                 hb_evidence_name(cl->evidence), cl->test_id,
+                 hb_confirm_name(cl->confirm), hb_decision_name(cl->decision));
+        snprintf(s_axes_fold_buf, sizeof s_axes_fold_buf,
+                 "EV %s (%s) CF %s %s",
+                 hb_evidence_name(cl->evidence), cl->test_id,
+                 hb_confirm_name(cl->confirm), hb_decision_name(cl->decision));
+    } else {
+        snprintf(s_axes_full_buf, sizeof s_axes_full_buf,
+                 "EVIDENCE %s  CONFIRM %s  %s",
+                 hb_evidence_name(cl->evidence), hb_confirm_name(cl->confirm),
+                 hb_decision_name(cl->decision));
+        snprintf(s_axes_fold_buf, sizeof s_axes_fold_buf, "EV %s CF %s %s",
+                 hb_evidence_name(cl->evidence), hb_confirm_name(cl->confirm),
+                 hb_decision_name(cl->decision));
+    }
+    s_axes_full = s_axes_full_buf;
+    s_axes_fold = s_axes_fold_buf;
+    axes_draw(page_budget(cur_actions_used()).axes_folded);
+}
+
+// The header is one band and four rows; both are sized here from the same
+// metrics the budget used, so the children always add up to the band.
+static void header_apply(const page_budget_t *b)
+{
+    const hdr_variant_t v = header_variant();
+    const header_metrics_t m = header_metrics(v, b->axes_rows);
+    if (s_app_header) lv_obj_set_height(s_app_header, (lv_coord_t)m.total);
+    if (s_hdr_row1) lv_obj_set_height(s_hdr_row1, (lv_coord_t)m.row1);
+    if (s_hdr_row2) lv_obj_set_height(s_hdr_row2, (lv_coord_t)(v == HDR_NARROW ? m.row2 : m.axes));
+    if (s_hdr_axrow && s_hdr_axrow != s_hdr_row2)
+        lv_obj_set_height(s_hdr_axrow, (lv_coord_t)m.axes);
+    if (s_app_axes && b->axes_rows)
+        lv_obj_set_height(s_app_axes, (lv_coord_t)(b->axes_rows * hb_fonts()->f_xs->line_height));
+    axes_draw(b->axes_folded);
+}
+
+// Every band on the page takes its height from one budget, on both the page that
+// opens and the page that is refused. The refusal path used to leave the header
+// at whatever the last app left it, so a three-row axes line was drawn into a
+// one-row box.
+static void apply_budget(const page_budget_t *b)
+{
+    header_apply(b);
+    if (s_app_actions) {
+        lv_obj_set_height(s_app_actions, (lv_coord_t)b->actions);
+        if (b->actions) lv_obj_clear_flag(s_app_actions, LV_OBJ_FLAG_HIDDEN);
+        else lv_obj_add_flag(s_app_actions, LV_OBJ_FLAG_HIDDEN);
+    }
+    if (s_app_activity) {
+        if (b->activity) {
+            lv_obj_clear_flag(s_app_activity, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_height(s_app_activity, (lv_coord_t)b->activity);
+        } else {
+            lv_obj_add_flag(s_app_activity, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_height(s_app_activity, 0);
+        }
+    }
+    s_activity_lines = b->activity_lines;
 }
 
 void hb_ui_open_app(const char *id)
@@ -334,6 +472,17 @@ void hb_ui_open_app(const char *id)
         // can be measured. Measured first, the workspace reported a height of one
         // pixel on the short-panel board and the refusal drew nothing at all.
         page_show(s_app);
+        {
+            const page_budget_t rb = page_budget(false);
+            apply_budget(&rb);
+        }
+        // A page that never started has no activity to report, and an empty strip
+        // is a band of dead space under the one sentence the page exists to show.
+        if (s_app_activity) {
+            lv_obj_add_flag(s_app_activity, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_height(s_app_activity, 0);
+            s_activity_lines = 0;
+        }
         lv_obj_update_layout(s_app);
         // Each refusal says the thing that actually refused it. The old pair told
         // an operator to grant permissions when the app was simply not armed,
@@ -397,17 +546,7 @@ void hb_ui_open_app(const char *id)
     {
         const bool actions_used = lv_obj_get_child_count(s_app_actions) > 0;
         const page_budget_t b = page_budget(actions_used);
-        lv_obj_set_height(s_app_header, (lv_coord_t)b.header);
-        lv_obj_set_height(s_app_actions, (lv_coord_t)b.actions);
-        if (b.actions) lv_obj_clear_flag(s_app_actions, LV_OBJ_FLAG_HIDDEN);
-        else lv_obj_add_flag(s_app_actions, LV_OBJ_FLAG_HIDDEN);
-        if (b.activity) {
-            lv_obj_clear_flag(s_app_activity, LV_OBJ_FLAG_HIDDEN);
-            lv_obj_set_height(s_app_activity, (lv_coord_t)b.activity);
-        } else {
-            lv_obj_add_flag(s_app_activity, LV_OBJ_FLAG_HIDDEN);
-            lv_obj_set_height(s_app_activity, 0);
-        }
+        apply_budget(&b);
         lv_obj_update_layout(s_app);
     }
     fit_workspace(s_app_workspace);
@@ -474,16 +613,20 @@ void hb_ui_activity_refresh(void)
 {
     if (!s_app_activity) return;
     lv_obj_clean(s_app_activity);
-    hb_label(s_app_activity, "ACTIVITY", HB_C_TXT2, hb_fonts()->f_xs);
-    for (size_t i = 0; i < 4; i++) {
+    const lv_font_t *f = hb_fonts()->f_xs;
+    const int32_t max_w = (int32_t)lv_display_get_horizontal_resolution(NULL)
+                          - 2 * HB_ACTIVITY_PAD_V - 2;
+    hb_label(s_app_activity, "ACTIVITY", HB_C_TXT2, f);
+    for (int i = 0; i < s_activity_lines; i++) {
         hb_log_entry_t e;
-        if (!hb_log_get(i, &e)) break;
-        char line[128];
-        snprintf(line, sizeof(line), "%.10s  %.60s", e.tag, e.msg);
+        if (!hb_log_get((size_t)i, &e)) break;
+        char raw[160], line[192];
+        snprintf(raw, sizeof raw, "%.10s  %.60s", e.tag, e.msg);
+        hb_fit_line(line, sizeof line, raw, max_w, f);
         lv_obj_t *l = hb_label(s_app_activity, line,
                                e.lvl == HB_LOG_ERROR ? HB_C_DANGER
                                : e.lvl == HB_LOG_WARN ? HB_C_WARN : HB_C_TXT2,
-                               hb_fonts()->f_xs);
+                               f);
         lv_obj_set_width(l, lv_pct(100));
         lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
     }
@@ -586,6 +729,12 @@ void hb_ui_boot(void)
     lv_obj_remove_style_all(boot);
     lv_obj_set_size(boot, lv_pct(100), lv_pct(100));
     lv_obj_set_pos(boot, 0, 0);
+    // The launcher is already up at this point, and it was left visible under the
+    // boot page: on the 170 px panel its "NO SCOPE SET" line was drawn into the
+    // boot footer's rows, so two pages were on the screen at once. The lock screen
+    // hides the launcher the same way; the boot page must too.
+    if (s_home) lv_obj_add_flag(s_home, LV_OBJ_FLAG_HIDDEN);
+    if (s_dock) lv_obj_add_flag(s_dock, LV_OBJ_FLAG_HIDDEN);
     hb_screen_boot_build(boot);
 }
 
@@ -642,9 +791,13 @@ lv_obj_t *hb_ui_header(lv_obj_t *parent, const char *title, const char *chip, ui
     lv_obj_set_style_pad_row(h, 2, 0);
     lv_obj_clear_flag(h, LV_OBJ_FLAG_SCROLLABLE);
 
+    const page_budget_t hb = page_budget(cur_actions_used());
+    const header_metrics_t hm = header_metrics(v, hb.axes_rows);
+
     lv_obj_t *r1 = lv_obj_create(h);
     lv_obj_remove_style_all(r1);
-    lv_obj_set_size(r1, lv_pct(100), narrow ? 32 : 32);
+    lv_obj_set_size(r1, lv_pct(100), (lv_coord_t)hm.row1);
+    s_hdr_row1 = r1;
     lv_obj_set_style_pad_hor(r1, 14, 0);
     lv_obj_set_flex_flow(r1, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(r1, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
@@ -672,20 +825,18 @@ lv_obj_t *hb_ui_header(lv_obj_t *parent, const char *title, const char *chip, ui
     // drops two of the three facts the line exists to carry.
     lv_obj_t *r2 = lv_obj_create(h);
     lv_obj_remove_style_all(r2);
-    lv_obj_set_size(r2, lv_pct(100), narrow ? 22 : 20);
-    lv_obj_set_style_pad_hor(r2, 4, 0);
+    lv_obj_set_size(r2, lv_pct(100), (lv_coord_t)(narrow ? hm.row2 : hm.axes));
+    s_hdr_row2 = r2;
+    lv_obj_set_style_pad_hor(r2, HB_AXES_PAD_H, 0);
     lv_obj_set_flex_flow(r2, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(r2, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_column(r2, 8, 0);
+    lv_obj_set_style_pad_column(r2, HB_AXES_GAP, 0);
     lv_obj_clear_flag(r2, LV_OBJ_FLAG_SCROLLABLE);
 
     if (v == HDR_NARROW) {
         c = hb_chip(r2, chip, chip_color);
-        /* Measured, not content-sized: the chip's label resolved to a narrower
-         * box than its text and the verdict was drawn as "UNPROV" on the 170 px
-         * panel. A verdict missing its last two letters is not a shorter verdict. */
-        lv_obj_set_width(c, (lv_coord_t)(lv_text_get_width(chip, strlen(chip ? chip : ""),
-                                                           hb_fonts()->f_xs, 0) + 24));
+        /* The width comes from hb_chip_set_text, which measures the word the
+         * chip is actually carrying. Setting it here measured the placeholder. */
         lv_obj_t *cl = lv_obj_get_child(c, 0);
         if (cl) lv_label_set_long_mode(cl, LV_LABEL_LONG_CLIP);
         lv_obj_add_flag(c, LV_OBJ_FLAG_HIDDEN);
@@ -700,12 +851,12 @@ lv_obj_t *hb_ui_header(lv_obj_t *parent, const char *title, const char *chip, ui
         // 170 px frame while the report still called the frame complete.
         axrow = lv_obj_create(h);
         lv_obj_remove_style_all(axrow);
-        lv_obj_set_size(axrow, lv_pct(100),
-                        narrow ? (lv_coord_t)(2 * hb_fonts()->f_xs->line_height + 2) : 20);
-        lv_obj_set_style_pad_hor(axrow, 4, 0);
+        lv_obj_set_size(axrow, lv_pct(100), (lv_coord_t)hm.axes);
+        s_hdr_axrow = axrow;
+        lv_obj_set_style_pad_hor(axrow, HB_AXES_PAD_H, 0);
         lv_obj_set_flex_flow(axrow, LV_FLEX_FLOW_ROW);
         lv_obj_set_flex_align(axrow, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-        lv_obj_set_style_pad_column(axrow, 8, 0);
+        lv_obj_set_style_pad_column(axrow, HB_AXES_GAP, 0);
         lv_obj_clear_flag(axrow, LV_OBJ_FLAG_SCROLLABLE);
     }
     lv_obj_t *ax = hb_label(axrow, "", HB_C_TXT2, hb_fonts()->f_xs);
@@ -713,13 +864,13 @@ lv_obj_t *hb_ui_header(lv_obj_t *parent, const char *title, const char *chip, ui
     // shortens the text. Without the explicit 0 the label sizes itself to its
     // text and overflows the panel, which is how "EV NONE CF NONE GATED" ended up
     // 172 px wide on a 170 px screen.
-    lv_obj_set_width(ax, 0);
-    lv_obj_set_flex_grow(ax, 1);
+    lv_obj_set_width(ax, (lv_coord_t)((int32_t)lv_display_get_horizontal_resolution(NULL)
+                                      - 2 * HB_AXES_PAD_H - HB_AXES_GAP - HB_AXES_SPACER_W));
     /* On the 170 px panel the axes gets two lines instead of a dot-ellipsis: it
      * carries three facts and the panel has the height to spend. Everywhere else
      * one line, because there the height is the scarce thing. */
     lv_label_set_long_mode(ax, narrow ? LV_LABEL_LONG_WRAP : LV_LABEL_LONG_DOT);
-    if (narrow) lv_obj_set_height(ax, (lv_coord_t)(2 * hb_fonts()->f_xs->line_height));
+    lv_obj_set_height(ax, (lv_coord_t)(hb.axes_rows * hb_fonts()->f_xs->line_height));
     // The dot-ellipsis is drawn at the label's right edge; without this inset it
     // lands in the 4 px margin and the frame checker is right to call it ink.
     // A spacer, not a padding: a label with width 0 and flex grow takes the whole
@@ -728,7 +879,7 @@ lv_obj_t *hb_ui_header(lv_obj_t *parent, const char *title, const char *chip, ui
     // whatever the label does.
     lv_obj_t *sp = lv_obj_create(axrow);
     lv_obj_remove_style_all(sp);
-    lv_obj_set_size(sp, 8, 1);
+    lv_obj_set_size(sp, HB_AXES_SPACER_W, 1);
     lv_obj_clear_flag(sp, LV_OBJ_FLAG_SCROLLABLE);
 
     if (out_title) *out_title = t;
@@ -791,13 +942,14 @@ lv_obj_t *hb_ui_activity(lv_obj_t *parent)
     lv_obj_t *act = lv_obj_create(parent);
     lv_obj_remove_style_all(act);
     lv_obj_set_size(act, lv_pct(100), (lv_coord_t)page_budget(true).activity);
+    s_activity_lines = page_budget(true).activity_lines;
     lv_obj_set_style_bg_color(act, hb_hex(HB_C_BG2), 0);
     lv_obj_set_style_bg_opa(act, LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(act, 1, 0);
     lv_obj_set_style_border_color(act, hb_hex(HB_C_LINE), 0);
     lv_obj_set_style_border_side(act, LV_BORDER_SIDE_TOP, 0);
-    lv_obj_set_style_pad_all(act, 8, 0);
-    lv_obj_set_style_pad_row(act, 2, 0);
+    lv_obj_set_style_pad_all(act, HB_ACTIVITY_PAD_V, 0);
+    lv_obj_set_style_pad_row(act, HB_ACTIVITY_ROW_GAP, 0);
     lv_obj_set_flex_flow(act, LV_FLEX_FLOW_COLUMN);
     lv_obj_clear_flag(act, LV_OBJ_FLAG_SCROLLABLE);
     return act;
