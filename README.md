@@ -27,7 +27,6 @@ seen doing.
 | Mission Center | assessment scope, explicit confirmation, out-of-scope counter, evidence write |
 | Asset Recon | scope gate demonstration (active enumeration is phase 2) |
 | Files / Logs / Monitor / Settings / Terminal | working, with honest empty states |
-| OTA | two slots, mark-valid + rollback; local-file update; HTTPS needs an operator URL |
 
 ## What is deliberately absent
 
@@ -35,6 +34,10 @@ seen doing.
 - No RF transmit: no Sub-GHz transmit, no NFC write, no IR transmit code exists in this build.
 - No credential capture, no access-point impersonation, no deauthentication injection, no
   remote shell. Absent from the codebase, not hidden behind a flag.
+- No over-the-air update path. This table used to claim two slots, mark-valid and
+  rollback; there is no `esp_ota` call, no partition switch and no rollback in the
+  tree, so the claim is gone until the code is. What exists is a manifest
+  verification primitive in `hb_crypto.c` that nothing calls yet.
 - Offensive applications refuse to start without a confirmed assessment scope.
 
 ## What this repository publishes, and what it withholds
