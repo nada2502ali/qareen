@@ -66,6 +66,16 @@ void hb_lay_text(const char *s)
 // Defined with the tile below; the header measures its strings with it too.
 static bool fit_text(char *dst, size_t dst_n, const char *src, int max_px, const lv_font_t *f);
 
+// One ellipsis glyph when the face has it, two dots when it does not. The marker
+// is part of the promise, so the checker asserts the marker that was actually
+// used rather than "something at the end".
+static const char *ellipsis_for(const lv_font_t *f)
+{
+    lv_font_glyph_dsc_t d;
+    if (f && lv_font_get_glyph_dsc(f, &d, 0x2026, 0)) return "\xE2\x80\xA6";
+    return "..";
+}
+
 void hb_geo(uint16_t w, uint16_t h, hb_geo_out_t *o)
 {
     memset(o, 0, sizeof *o);
@@ -90,10 +100,22 @@ void hb_geo(uint16_t w, uint16_t h, hb_geo_out_t *o)
     if (o->icon_scale < 1) o->icon_scale = 1;
     // Fixed strip heights, so the content band is predictable rather than
     // whatever is left after the strips drew themselves.
-    o->status_h = (uint16_t)(o->face->micro.cell_h + 8);
-    o->hints_h = (uint16_t)(o->face->micro.cell_h + 8);
+    // Strips are sized from the body face, not the micro one: the header carries
+    // a device id and a battery figure, and a number read at a glance cannot be
+    // set in a face where 5 and S are the same shape.
+    // Strip heights come from the face's real line height, not from cell_h: a
+    // box shorter than the text it holds is how text ends up outside its strip.
+    // One step up from the body face for the strips: at 16 px the pixel face
+    // renders 5 and S, 0 and O, 8 and B as the same shape, which the glyph probe
+    // in check_layout.py catches. At 20 px they are distinct.
+    const lv_font_t *body_f = hb_font_num(o->face->body.cell_h);
+    const lv_font_t *micro_f = hb_font_for_cell(o->face->micro.cell_h);
+    // docs/LAYOUT.md fixes these strips at 26 and 22; the face's line height is a
+    // floor under that, never a replacement for it.
+    o->status_h = (uint16_t)(body_f->line_height + 8 < 26 ? 26 : body_f->line_height + 8);
+    o->hints_h = (uint16_t)(body_f->line_height + 8 < 22 ? 22 : body_f->line_height + 8);
     bool narrow = (w < 240);
-    o->scope_h = narrow ? (uint16_t)(o->face->micro.cell_h + 6) : 0;
+    o->scope_h = narrow ? (uint16_t)(body_f->line_height + 6 < 20 ? 20 : body_f->line_height + 6) : 0;
     o->top = (uint16_t)(o->status_h + 2);
     o->bottom = (uint16_t)(h - o->hints_h - 2 - o->scope_h);
 
@@ -115,15 +137,19 @@ void hb_geo(uint16_t w, uint16_t h, hb_geo_out_t *o)
         o->rail_icon_x = o->m;
         o->rail_label_x = 0;
     }
-    o->x0 = (uint16_t)(o->rail + 1);
+    // 4 px between the rail and the content: the active marker sits on the
+    // rail's inner edge and 1 px of gap read as a strike-through on the label.
+    o->x0 = (uint16_t)(o->rail + 4);
     o->avail = (uint16_t)(w - o->x0 - o->m);
 
     o->sub = (o->cls != 0) || narrow;
     o->pad = geo->cell_pad;
     o->gap = geo->cell_gap < 4 ? 4 : geo->cell_gap;
     o->cell_min_w = geo->cell_min_w;
-    o->cell_min_h = (uint16_t)(2 * o->pad + o->icon_px + o->gap + o->face->body.cell_h + 2);
-    if (o->sub) o->cell_min_h = (uint16_t)(o->cell_min_h + o->face->micro.cell_h);
+    // The claim state shares the label's line as a badge, so the cell is one
+    // text line shorter and a small panel gets a fourth row back.
+    o->cell_min_h = (uint16_t)(2 * o->pad + o->icon_px + o->gap + body_f->line_height + 2);
+    (void)micro_f;
     o->detail = 0;
     if (geo->detail && o->avail > geo->detail + o->m) {
         uint16_t rest = (uint16_t)(o->avail - geo->detail - o->m);
@@ -141,6 +167,9 @@ void hb_geo(uint16_t w, uint16_t h, hb_geo_out_t *o)
     }
     o->cols = cols;
     o->cell_w = (uint16_t)((grid - (cols - 1) * o->gap) / cols);
+    // A cell too narrow for a badge beside the name carries the claim state on its
+    // own line under the name, and the cell has to be tall enough to hold it.
+    if (o->cell_w < 120) o->cell_min_h = (uint16_t)(o->cell_min_h + hb_font_for_cell(10)->line_height);
 }
 
 void hb_geo_fit_icons(hb_geo_out_t *g, uint16_t glyph_px)
@@ -164,10 +193,10 @@ void hb_geo_fit_icons(hb_geo_out_t *g, uint16_t glyph_px)
         g->rail = (uint16_t)(g->icon_px + 2 * g->m);
         g->rail_icon_x = g->m;
     }
-    g->x0 = (uint16_t)(g->rail + 1);
+    g->x0 = (uint16_t)(g->rail + 4);
     g->avail = (uint16_t)(g->w - g->x0 - g->m);
-    g->cell_min_h = (uint16_t)(2 * g->pad + g->icon_px + g->gap + g->face->body.cell_h + 2);
-    if (g->sub) g->cell_min_h = (uint16_t)(g->cell_min_h + g->face->micro.cell_h);
+    g->cell_min_h = (uint16_t)(2 * g->pad + g->icon_px + g->gap +
+                               hb_font_for_cell(g->face->body.cell_h)->line_height + 2);
     uint16_t grid = (uint16_t)(g->avail - (g->detail ? g->detail + g->m : 0));
     uint16_t cols = 1;
     if (g->w >= 240) {
@@ -177,6 +206,7 @@ void hb_geo_fit_icons(hb_geo_out_t *g, uint16_t glyph_px)
     }
     g->cols = cols;
     g->cell_w = (uint16_t)((grid - (cols - 1) * g->gap) / cols);
+    if (g->cell_w < 120) g->cell_min_h = (uint16_t)(g->cell_min_h + hb_font_for_cell(10)->line_height);
 }
 
 uint16_t hb_geo_rows(const hb_geo_out_t *g, uint16_t count)
@@ -350,7 +380,9 @@ static void header_draw_cb(lv_event_t *e)
     if (c->battery_src == HB_SRC_MEASURED) bcol = c->battery > 30 ? HB_C_OK : HB_C_WARN;
     ld.text = bstr;
     ld.color = lv_color_hex(bcol);
-    lv_area_t a2 = { (lv_coord_t)bx, box.y1, (lv_coord_t)(bx + bw), box.y2 };
+    // 2 px of vertical padding inside the strip: text ink one pixel from the
+    // panel edge is outside the safe area even when the box is inside it.
+    lv_area_t a2 = { (lv_coord_t)bx, (lv_coord_t)(box.y1 + 3), (lv_coord_t)(bx + bw), (lv_coord_t)(box.y2 - 3) };
     lv_draw_label(layer, &ld, &a2);
     hb_lay_add("header.battery", &a2, bw, HB_LAY_STRING, 0);
     hb_lay_text(bstr);
@@ -360,7 +392,8 @@ static void header_draw_cb(lv_event_t *e)
     if (c->storage_ok && (bx - pad - fat_w) > (box.x1 + w / 2)) {
         ld.text = "FAT";
         ld.color = lv_color_hex(HB_C_TXT2);
-        lv_area_t a3 = { (lv_coord_t)(bx - pad - fat_w), box.y1, (lv_coord_t)(bx - pad), box.y2 };
+        lv_area_t a3 = { (lv_coord_t)(bx - pad - fat_w), (lv_coord_t)(box.y1 + 3),
+                         (lv_coord_t)(bx - pad), (lv_coord_t)(box.y2 - 3) };
         lv_draw_label(layer, &ld, &a3);
         hb_lay_add("header.fat", &a3, fat_w, HB_LAY_STRING, 0);
         right_limit = bx - pad - fat_w - 4;
@@ -374,7 +407,8 @@ static void header_draw_cb(lv_event_t *e)
     if (idbuf[0]) {
         ld.text = idbuf;
         ld.color = lv_color_hex(HB_C_TXT);
-        lv_area_t a = { (lv_coord_t)(box.x1 + pad), box.y1, (lv_coord_t)(box.x1 + pad + iw), box.y2 };
+        lv_area_t a = { (lv_coord_t)(box.x1 + pad), (lv_coord_t)(box.y1 + 3),
+                        (lv_coord_t)(box.x1 + pad + iw), (lv_coord_t)(box.y2 - 3) };
         lv_draw_label(layer, &ld, &a);
         hb_lay_add("header.id", &a, iw, HB_LAY_STRING, (uint8_t)idt);
         hb_lay_text(idbuf);
@@ -390,7 +424,8 @@ static void header_draw_cb(lv_event_t *e)
         int sw = (int)hb_text_w(sbuf, c->f);
         ld.text = sbuf;
         ld.color = lv_color_hex(HB_C_TXT2);
-        lv_area_t a = { (lv_coord_t)scope_x, box.y1, (lv_coord_t)(scope_x + sw), box.y2 };
+        lv_area_t a = { (lv_coord_t)scope_x, (lv_coord_t)(box.y1 + 3),
+                        (lv_coord_t)(scope_x + sw), (lv_coord_t)(box.y2 - 3) };
         lv_draw_label(layer, &ld, &a);
         hb_lay_add("header.scope", &a, sw, HB_LAY_STRING, (uint8_t)st);
         hb_lay_text(sbuf);
@@ -413,7 +448,7 @@ lv_obj_t *hb_header(lv_obj_t *parent, const hb_geo_out_t *g, const char *id,
     c->battery = battery;
     c->battery_src = battery_src;
     c->storage_ok = storage_ok;
-    c->f = hb_font_for_cell(g->face->micro.cell_h);
+    c->f = hb_font_num(g->face->body.cell_h);
     lv_obj_add_event_cb(o, header_draw_cb, LV_EVENT_DRAW_MAIN, c);
     lv_obj_add_event_cb(o, hb_ctx_free_cb, LV_EVENT_DELETE, c);
     return o;
@@ -458,7 +493,7 @@ static void footer_draw_cb(lv_event_t *e)
         if (c->keys[0][0]) {
             ld.text = c->keys[0];
             ld.color = lv_color_hex(HB_C_CYAN);
-            lv_area_t a = { (lv_coord_t)x, box.y1, (lv_coord_t)(x + kw[0]), box.y2 };
+            lv_area_t a = { (lv_coord_t)x, (lv_coord_t)(box.y1 + 3), (lv_coord_t)(x + kw[0]), (lv_coord_t)(box.y2 - 3) };
             lv_draw_label(layer, &ld, &a);
             hb_lay_add("footer.key0", &a, kw[0], HB_LAY_STRING, 0);
             hb_lay_text(c->keys[0]);
@@ -466,7 +501,7 @@ static void footer_draw_cb(lv_event_t *e)
         }
         ld.text = c->acts[0];
         ld.color = lv_color_hex(HB_C_TXT2);
-        lv_area_t b = { (lv_coord_t)x, box.y1, (lv_coord_t)(x + aw[0]), box.y2 };
+        lv_area_t b = { (lv_coord_t)x, (lv_coord_t)(box.y1 + 3), (lv_coord_t)(x + aw[0]), (lv_coord_t)(box.y2 - 3) };
         lv_draw_label(layer, &ld, &b);
         hb_lay_add("footer.act0", &b, aw[0], HB_LAY_STRING, 0);
         hb_lay_text(c->acts[0]);
@@ -479,7 +514,7 @@ static void footer_draw_cb(lv_event_t *e)
         int lx = box.x2 - pad - lw;
         ld.text = last;
         ld.color = lv_color_hex(HB_C_CYAN);
-        lv_area_t al = { (lv_coord_t)lx, box.y1, (lv_coord_t)(lx + lw), box.y2 };
+        lv_area_t al = { (lv_coord_t)lx, (lv_coord_t)(box.y1 + 3), (lv_coord_t)(lx + lw), (lv_coord_t)(box.y2 - 3) };
         lv_draw_label(layer, &ld, &al);
         hb_lay_add("footer.last", &al, lw, HB_LAY_STRING, 0);
         hb_lay_text(last);
@@ -491,7 +526,7 @@ static void footer_draw_cb(lv_event_t *e)
         if (c->keys[i][0]) {
             ld.text = c->keys[i];
             ld.color = lv_color_hex(HB_C_CYAN);
-            lv_area_t a = { (lv_coord_t)x, box.y1, (lv_coord_t)(x + kw[i]), box.y2 };
+            lv_area_t a = { (lv_coord_t)x, (lv_coord_t)(box.y1 + 3), (lv_coord_t)(x + kw[i]), (lv_coord_t)(box.y2 - 3) };
             lv_draw_label(layer, &ld, &a);
             hb_lay_add(i == 0 ? "footer.key0" : (i == 1 ? "footer.key1" : "footer.key2"), &a, kw[i], HB_LAY_STRING, 0);
             hb_lay_text(c->keys[i]);
@@ -499,7 +534,7 @@ static void footer_draw_cb(lv_event_t *e)
         }
         ld.text = c->acts[i];
         ld.color = lv_color_hex(HB_C_TXT2);
-        lv_area_t b = { (lv_coord_t)x, box.y1, (lv_coord_t)(x + aw[i]), box.y2 };
+        lv_area_t b = { (lv_coord_t)x, (lv_coord_t)(box.y1 + 3), (lv_coord_t)(x + aw[i]), (lv_coord_t)(box.y2 - 3) };
         lv_draw_label(layer, &ld, &b);
         hb_lay_add(i == 0 ? "footer.act0" : (i == 1 ? "footer.act1" : "footer.act2"), &b, aw[i], HB_LAY_STRING, 0);
         hb_lay_text(c->acts[i]);
@@ -544,7 +579,8 @@ typedef struct {
     hb_cap_state_t state;
     const lv_font_t *lf, *sf;
     uint16_t pad, gap, icon_px, label_h;
-    uint16_t label_w, sub_w;
+    uint16_t label_w, sub_w, badge_w;
+    uint8_t badge_top;   // 1: badge on the icon's row, 0: on the name's row
     uint8_t label_trunc, sub_trunc;
 } tile_ctx_t;
 
@@ -568,8 +604,8 @@ static bool fit_text(char *dst, size_t dst_n, const char *src, int max_px, const
         size_t c = cut;
         while (c > 0 && src[c] != ' ') c--;
         if (c == 0) c = cut;
-        if (c + 3 > sizeof buf) continue;
-        snprintf(buf, sizeof buf, "%.*s..", (int)c, src);
+        if (c + 5 > sizeof buf) continue;
+        snprintf(buf, sizeof buf, "%.*s%s", (int)c, src, ellipsis_for(f));
         if ((int)hb_text_w(buf, f) <= max_px) { snprintf(dst, dst_n, "%.*s", dn, buf); return true; }
     }
     return true;
@@ -628,7 +664,8 @@ static void tile_draw_cb(lv_event_t *e)
         ld.font = c->lf;
         ld.color = lv_color_hex(c->locked ? HB_C_DISABLED : (focused ? HB_C_CYAN : HB_C_TXT));
         lv_area_t a = { (lv_coord_t)(box.x1 + c->pad), (lv_coord_t)ty,
-                        (lv_coord_t)(box.x2 - c->pad), (lv_coord_t)(ty + c->label_h - 1) };
+                        (lv_coord_t)(box.x2 - c->pad - (c->badge_top ? 0 : c->badge_w + 4)),
+                        (lv_coord_t)(ty + c->label_h - 1) };
         lv_draw_label(layer, &ld, &a);
         hb_lay_add("tile.label", &a, c->label_w, HB_LAY_STRING, c->label_trunc);
         hb_lay_text(c->label);
@@ -639,10 +676,22 @@ static void tile_draw_cb(lv_event_t *e)
         ld.text = c->sub;
         ld.font = c->sf;
         ld.color = lv_color_hex(col);
-        lv_area_t a = { (lv_coord_t)(box.x1 + c->pad), (lv_coord_t)(ty + c->label_h),
-                        (lv_coord_t)(box.x2 - c->pad), (lv_coord_t)(ty + c->label_h + c->sf->line_height - 1) };
+        int bh = c->sf->line_height < c->label_h ? c->sf->line_height : c->label_h;
+        lv_area_t a;
+        const char *kind;
+        if (c->badge_w) {
+            int by = ty + (c->label_h - bh) / 2;
+            a = (lv_area_t){ (lv_coord_t)(box.x2 - c->pad - c->badge_w), (lv_coord_t)by,
+                             (lv_coord_t)(box.x2 - c->pad), (lv_coord_t)(by + bh - 1) };
+            kind = "tile.badge";
+        } else {
+            int by = ty + c->label_h;
+            a = (lv_area_t){ (lv_coord_t)(box.x1 + c->pad), (lv_coord_t)by,
+                             (lv_coord_t)(box.x2 - c->pad), (lv_coord_t)(by + bh - 1) };
+            kind = "tile.state";
+        }
         lv_draw_label(layer, &ld, &a);
-        hb_lay_add("tile.sub", &a, c->sub_w, HB_LAY_STRING, c->sub_trunc);
+        hb_lay_add(kind, &a, c->sub_w, HB_LAY_STRING, c->sub_trunc);
         hb_lay_text(c->sub);
     }
 }
@@ -670,12 +719,36 @@ lv_obj_t *hb_tile(lv_obj_t *parent, const hb_geo_out_t *g, const hb_tile_cfg_t *
     tile_ctx_t *c = (tile_ctx_t *)lv_malloc(sizeof *c);
     if (!c) { lv_obj_delete(o); return NULL; }
     memset(c, 0, sizeof *c);
-    int max_w = (int)g->cell_w - 2 * (int)g->pad;
+    // The badge is set one size under the micro face: it has to sit beside a name
+    // in a 90 px cell, and at 14 px "UNPROV" alone is 60 px.
+    c->sf = hb_font_for_cell(10);
+    // The badge gets the full state word when it fits in 55 percent of the cell,
+    // and the register's short form when it does not. Either way it is the
+    // register's vocabulary, not a word this screen invented.
+    const char *state_long = cl ? hb_cap_state_name(cl->state) : (cfg->sub ? cfg->sub : "NO CLAIM");
+    const char *state_txt = state_long;
+    if (cl && (int)hb_text_w(state_long, c->sf) > (int)(g->cell_w * 55 / 100)) state_txt = hb_cap_state_short(cl->state);
+    c->badge_w = (uint16_t)(hb_text_w(state_txt, c->sf) + 2);
+    // Where the badge goes depends on the cell. A wide cell (T-Embed, 170 px) has
+    // room for the name and the state word on one line, which is what buys the
+    // fourth row. A 90 px cell does not: "UNPROV" takes half of it and the name is
+    // left with two letters, so there the badge sits on the icon's row, where the
+    // icon leaves about 50 px free, and the name keeps the full width below it.
+    c->badge_top = 0;
+    if (g->cell_w < 120) c->badge_w = 0;
+    // The label gets what the badge leaves, minus a 4 px gap: a badge that
+    // touches the name reads as part of it.
+    // 6 px of slack against the 4 px gap the draw box leaves: the fit is measured
+    // against a budget, the box is inclusive, and 1 px of rounding is enough to
+    // put a glyph outside it.
+    int max_w = (int)g->cell_w - 2 * (int)g->pad
+                - (c->badge_top ? 0 : (int)c->badge_w + 6);
+    if (max_w < 24) max_w = 24;
     // The label steps down one face before it is cut: "CREDENTIAL CAPTURE" is
     // eighteen characters and the body face fits seventeen at this width, so it
     // is set in the micro face rather than shown as "CREDENTIAL..".
     c->lf = hb_font_for_cell(g->face->body.cell_h);
-    c->label_h = g->face->body.cell_h;
+    c->label_h = c->lf->line_height;
     c->label_trunc = (uint8_t)fit_text(c->label, sizeof c->label, cfg->label, max_w, c->lf);
     if (cfg->label && strlen(cfg->label) > strlen(c->label)) {
         // Step down one face before cutting: a shorter word in a smaller face
@@ -685,14 +758,16 @@ lv_obj_t *hb_tile(lv_obj_t *parent, const hb_geo_out_t *g, const hb_tile_cfg_t *
         if (strlen(alt) > strlen(c->label)) {
             snprintf(c->label, sizeof c->label, "%s", alt);
             c->lf = hb_font_for_cell(g->face->micro.cell_h);
-            c->label_h = g->face->micro.cell_h;
+            c->label_h = c->lf->line_height;
             c->label_trunc = (uint8_t)at;
         }
     }
     c->label_w = hb_text_w(c->label, c->lf);
-    const char *sub = cl ? hb_cap_state_name(cl->state) : (cfg->sub ? cfg->sub : "NO CLAIM");
-    c->sub_trunc = (uint8_t)fit_text(c->sub, sizeof c->sub, sub, max_w, hb_font_for_cell(g->face->micro.cell_h));
-    c->sub_w = hb_text_w(c->sub, hb_font_for_cell(g->face->micro.cell_h));
+    // Without a badge the state has the whole cell width on its own line. Fitting
+    // it to a zero-width badge is what silently emptied it on the 90 px panels.
+    int sub_max = c->badge_w ? (int)c->badge_w - 2 : (int)g->cell_w - 2 * (int)g->pad;
+    c->sub_trunc = (uint8_t)fit_text(c->sub, sizeof c->sub, state_txt, sub_max, c->sf);
+    c->sub_w = hb_text_w(c->sub, c->sf);
     c->has_claim = cl != NULL;
     c->state = cl ? cl->state : HB_CAP_PROVEN;
     c->locked = locked;

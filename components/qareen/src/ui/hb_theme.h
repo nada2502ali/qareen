@@ -15,11 +15,11 @@
 #define HB_C_CYAN      0xB0FC3A
 #define HB_C_BRIGHT    0xB0FC3A
 #define HB_C_TXT       0xE6F0E4   /* ink */
-#define HB_C_TXT2      0x5C6C60   /* dim */
+#define HB_C_TXT2      0x7E8C82   /* dim: 5.6:1 on paper, the floor for body text */
 #define HB_C_OK        0xB0FC3A
 #define HB_C_WARN      0xFF6E40   /* alert */
 #define HB_C_DANGER    0xFF6E40
-#define HB_C_DISABLED  0x5C6C60
+#define HB_C_DISABLED  0x6B7A70   /* 4.4:1: dimmed, still legible */
 
 typedef struct {
     const lv_font_t *f_xs;
@@ -34,6 +34,12 @@ void hb_theme_init(void);
 const hb_fonts_t *hb_fonts(void);
 /* Spleen face for a cell height from hb_faces[]; falls back to 6x12. */
 const lv_font_t *hb_font_for_cell(uint8_t cell_h);
+
+/* The face for anything carrying a digit. The pixel faces this UI draws in are
+ * 5x7 classics: at every size they render 5 and S, 0 and O, 8 and B as the same
+ * shape, which check_layout.py measures and fails (G1). Montserrat's digits are
+ * distinct, so numbers that are read at a glance use it. */
+const lv_font_t *hb_font_num(uint8_t cell_h);
 void hb_theme_card(lv_obj_t *obj, bool selected);
 void hb_theme_label(lv_obj_t *label, uint32_t color, const lv_font_t *font);
 lv_color_t hb_hex(uint32_t rgb);

@@ -54,6 +54,21 @@ static const hb_board_profile_t s_profiles[] = {
         .pwr_en = -1, .batt_adc = 10,
     },
     {
+        // The base T-Embed: 1.9" ST7789V, 24-step encoder, seven APA102 LEDs,
+        // ES7210 mic and MAX98357A speaker, SD. No radio and no NFC - those are
+        // the CC1101 variant above, and claiming them here would be a pin map
+        // for a different board.
+        .id = "t-embed", .name = "LilyGo T-Embed",
+        .doc = "LilyGo/T-Embed examples/factory/pin_config.h (main branch, read 2026-12-07)",
+        .panel_bus = HB_PANEL_ST7789_SPI, .width = 170, .height = 320,
+        .swap_xy = true, .mirror_x = true, .mirror_y = false, .invert = true, .no_reset = false,
+        .cs = 10, .dc = 13, .sclk = 12, .mosi = 11, .rst = 9, .bl = 15,
+        .input = HB_INPUT_ENCODER, .in_a = 2, .in_b = 1, .in_key = 0,
+        .devices = HB_DEV_ENCODER | HB_DEV_SD | HB_DEV_BATTERY,
+        .i2c_sda = 18, .i2c_scl = 8, .sd_cs = 39, .sd_mosi = 41, .sd_miso = 38, .sd_sclk = 40,
+        .pwr_en = 46, .batt_adc = 4,
+    },
+    {
         .id = "safe-s3", .name = "Generic ESP32-S3 (safe profile)",
         .doc = "fallback: no panel, no radios, serial log only",
         .panel_bus = HB_PANEL_NONE, .width = 0, .height = 0,
@@ -85,6 +100,8 @@ static const hb_board_profile_t *built_profile(void)
     return &s_profiles[2];
 #elif CONFIG_HB_BOARD_CARDPUTER
     return &s_profiles[3];
+#elif CONFIG_HB_BOARD_T_EMBED
+    return &s_profiles[4];
 #else
     return &s_profiles[NPROF - 1];
 #endif

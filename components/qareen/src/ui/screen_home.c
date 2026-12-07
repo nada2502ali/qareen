@@ -126,6 +126,9 @@ void hb_screen_home_build(lv_obj_t *parent)
     }
     uint16_t rows = pitch ? (uint16_t)((band + g.gap) / pitch) : 1;
     if (rows < 1) rows = 1;
+    // Spread the rows across the whole band instead of stacking them at the top
+    // and leaving dead space above the strip.
+    pitch = (uint16_t)(band / rows);
     uint16_t capacity = (uint16_t)(rows * g.cols);
     // Absent hardware is absent from the menu, not greyed (D78).
     uint16_t avail = 0;
@@ -218,7 +221,11 @@ void hb_screen_home_build(lv_obj_t *parent)
             snprintf(sbuf, sizeof sbuf, "%s", scope);
         }
         lv_obj_t *sl = hb_label(parent, sbuf, HB_C_TXT2, sf);
-        lv_obj_set_pos(sl, (lv_coord_t)g.x0, (lv_coord_t)(g.bottom + 3));
+        // Inside the strip with 2 px above and below: text touching its own
+        // strip edge is clipped, which is what happened at 288..305 in a strip
+        // ending at 305.
+        lv_obj_set_pos(sl, (lv_coord_t)g.x0, (lv_coord_t)(g.bottom + 2));
+        lv_obj_set_size(sl, g.avail, (lv_coord_t)(g.scope_h - 4));
     }
 
     // --- footer hints, worded for the control surface this board reports

@@ -14,27 +14,38 @@ static lv_style_t s_card, s_card_sel;
 
 const lv_font_t *hb_font_for_cell(uint8_t cell_h)
 {
+    // One face for the whole UI: Montserrat. The 5x7 pixel faces this used to
+    // draw in render 5 and S, 0 and O, 8 and B, 6 and b as the same shape at
+    // every size they exist in, and a number the user reads at a glance cannot
+    // be a coin toss against a letter (G1 in check_layout.py measures it).
     switch (cell_h) {
-    case 10: return &hb_font_5x8;   /* micro, 8x16 outline at 10 px */
-    case 12: return &hb_font_6x12;
-    case 14: return &hb_font_8x16;
-    case 23: return &hb_font_12x24;
-    case 30: return &hb_font_16x32;
-    case 60: return &hb_font_32x64;
-    default: return &hb_font_6x12;
+    case 10: return &lv_font_montserrat_12;
+    case 12: return &lv_font_montserrat_14;
+    case 14: return &lv_font_montserrat_16;
+    case 23: return &lv_font_montserrat_24;
+    case 30: return &lv_font_montserrat_28;
+    case 60: return &lv_font_montserrat_28;
+    default: return &lv_font_montserrat_14;
     }
+}
+
+const lv_font_t *hb_font_num(uint8_t cell_h)
+{
+    if (cell_h >= 22) return &lv_font_montserrat_24;
+    if (cell_h >= 16) return &lv_font_montserrat_20;
+    return &lv_font_montserrat_16;
 }
 
 lv_color_t hb_hex(uint32_t rgb) { return lv_color_hex(rgb); }
 
 void hb_theme_init(void)
 {
-    s_f.f_xs  = &hb_font_5x8;
-    s_f.f_sm  = &hb_font_6x12;
-    s_f.f_md  = &hb_font_6x12;
-    s_f.f_lg  = &hb_font_8x16;
-    s_f.f_xl  = &hb_font_12x24;
-    s_f.f_xxl = &hb_font_16x32;
+    s_f.f_xs  = &lv_font_montserrat_12;
+    s_f.f_sm  = &lv_font_montserrat_14;
+    s_f.f_md  = &lv_font_montserrat_14;
+    s_f.f_lg  = &lv_font_montserrat_16;
+    s_f.f_xl  = &lv_font_montserrat_24;
+    s_f.f_xxl = &lv_font_montserrat_28;
 
     // SIGNAL draws no boxes: a cell is paper plus one hairline rule under it, and
     // the single accent marks only the active thing.

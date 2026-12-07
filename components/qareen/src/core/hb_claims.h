@@ -28,6 +28,20 @@ typedef struct {
     hb_cap_state_t state;
 } hb_claim_t;
 
+/* The compact form for a badge beside an app name, where the full word would
+ * take the whole cell. Same four states, same vocabulary, shorter spelling; the
+ * long form stays on the screen that has room for it. */
+static inline const char *hb_cap_state_short(hb_cap_state_t s)
+{
+    switch (s) {
+    case HB_CAP_PROVEN:     return "PROVEN";
+    case HB_CAP_UNVERIFIED: return "UNVER";
+    case HB_CAP_UNPROVEN:   return "UNPROV";
+    case HB_CAP_REFUSED:    return "REFUSED";
+    default:                return "?";
+    }
+}
+
 static const hb_claim_t hb_claims[] = {
     /* launcher */
     { "C01", "RECORD WRITTEN",        HB_CAP_PROVEN },     /* hb_app_launch writes the record */

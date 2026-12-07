@@ -298,6 +298,35 @@ int main(int argc, char **argv)
     hb_ui_init();
     settle(200);
 
+    // "glyphs": every character whose shape decides whether a number can be read
+    // at a glance, one per cell, in the body face. check_layout.py compares the
+    // bitmaps and fails a confusable pair (5/S, 0/O, 1/l/I, 8/B, 2/Z, 6/G).
+    if (argc > 1 && !strcmp(argv[1], "glyphs")) {
+        static const char *SET = "0123456789OIlSBZGbgqo";
+        hb_geo_out_t gg;
+        hb_geo((uint16_t)W, (uint16_t)H, &gg);
+        const lv_font_t *gf = hb_font_num(gg.face->body.cell_h);
+        lv_obj_t *scr = lv_obj_create(NULL);
+        lv_obj_set_style_bg_color(scr, lv_color_hex(0x000000), 0);
+        lv_obj_set_style_bg_opa(scr, LV_OPA_COVER, 0);
+        lv_screen_load(scr);
+        // As many per row as the panel holds at a 20 px pitch: a narrower panel
+        // wraps rather than losing glyphs off the right edge.
+        int gcols = (W - 4) / 20;
+        if (gcols < 4) gcols = 4;
+        for (int i = 0; SET[i]; i++) {
+            char ch[2] = { SET[i], 0 };
+            lv_obj_t *l = lv_label_create(scr);
+            lv_label_set_text(l, ch);
+            lv_obj_set_style_text_color(l, lv_color_hex(0xFFFFFF), 0);
+            lv_obj_set_style_text_font(l, gf, 0);
+            lv_obj_set_pos(l, (lv_coord_t)(2 + (i % gcols) * 20), (lv_coord_t)(4 + (i / gcols) * 24));
+        }
+        settle(120);
+        dump("glyphs");
+        return 0;
+    }
+
     // "lock": the lock screen driven by the same events a knob produces, so the
     // frame proves a person can enter a PIN and reach the launcher.
     if (argc > 1 && !strcmp(argv[1], "lock")) {

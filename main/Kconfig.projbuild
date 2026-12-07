@@ -13,6 +13,8 @@ choice HB_BOARD_SELECT
         bool "LilyGo T-Embed CC1101 (ST7789 170x320, CC1101, PN532, encoder)"
     config HB_BOARD_T_DECK
         bool "LilyGo T-Deck (ST7789 320x240, SX1262, I2C keyboard, trackball)"
+    config HB_BOARD_T_EMBED
+        bool "LilyGo T-Embed (ST7789 170x320, encoder, SD, battery; no radio)"
     config HB_BOARD_T_DISPLAY_S3
         bool "LilyGo T-Display S3 (ST7789 170x320, 8-bit parallel)"
     config HB_BOARD_CARDPUTER

@@ -44,9 +44,10 @@ def main(layout_path, ppm_path):
         if r['tw'] > box_w:
             fail('A4', f"{r['what']} '{r['t']}' needs {r['tw']} px, box is {box_w}")
         t = r.get('t') or ''
-        if r['tr'] and not t.endswith('..'):
+        marks = [m for m in ('\u2026', '..') if t.endswith(m)]
+        if r['tr'] and not marks:
             fail('A6', f"{r['what']} '{t}' was shortened with no marker")
-        if not r['tr'] and t.endswith('..'):
+        if not r['tr'] and marks:
             fail('A6', f"{r['what']} '{t}' carries a marker but was not shortened")
 
     # A2 - inside a tile: icon, then label below it, then the claim line
@@ -55,17 +56,41 @@ def main(layout_path, ppm_path):
         inside = lambda r: r['x1'] >= t['x1'] and r['x2'] <= t['x2'] and r['y1'] >= t['y1'] and r['y2'] <= t['y2']
         icons = [r for r in R if r['what'] == 'tile.icon' and inside(r)]
         labels = [r for r in R if r['what'] == 'tile.label' and inside(r)]
-        subs = [r for r in R if r['what'] == 'tile.sub' and inside(r)]
+        subs = []
         for i in icons:
             if i['y2'] >= t['y2']:
                 fail('A2', f"icon bottom {i['y2']} reaches the tile bottom {t['y2']}")
             for l in labels:
                 if l['y1'] <= i['y2']:
                     fail('A2', f"label starts at y={l['y1']}, icon ends at y={i['y2']}")
-        for l in labels:
-            for s in subs:
-                if s['y1'] <= l['y2']:
-                    fail('A2', f"claim line starts at y={s['y1']}, label ends at y={l['y2']}")
+        badges = [r for r in R if r['what'] == 'tile.badge' and inside(r)]
+        states = [r for r in R if r['what'] == 'tile.state' and inside(r)]
+        # A2 - the claim state is on the tile and never touches the name. On a wide
+        # cell it is a badge on the name's line; on a narrow one it is its own line
+        # under the name. Both are allowed; neither may overlap the label.
+        for b in states:
+            if b['x1'] <= t['x1'] + 3 or b['x2'] > t['x2'] - 3:
+                fail('A2', f"state {b['x1']}..{b['x2']} is not inside the tile {t['x1']}..{t['x2']}")
+            for l in labels:
+                if b['y1'] <= l['y2']:
+                    fail('A2', f"state at y={b['y1']} is not below the label ending at y={l['y2']}")
+        # Every tile carries its claim state. An empty badge list used to pass
+        # here while the panel showed no state at all.
+        if not badges and not states:
+            fail('A2', 'tile carries no claim state (no badge and no state line)')
+        for b in badges:
+            if b['x1'] <= t['x1'] + 3 or b['x2'] > t['x2'] - 3:
+                fail('A2', f"badge {b['x1']}..{b['x2']} is not inside the tile {t['x1']}..{t['x2']}")
+            for l in labels:
+                # A badge on the icon's row is above the label, not beside it; the
+                # gap rule only applies when they share a row.
+                if b['y1'] <= l['y2'] and b['y2'] >= l['y1'] and b['x1'] <= l['x2'] + 3:
+                    fail('A2', f"badge starts at x={b['x1']}, label ends at x={l['x2']}: under 4 px apart")
+                if b['y1'] <= l['y2'] and b['y2'] >= l['y1'] and b['x1'] <= l['x2']:
+                    fail('A2', f"badge {b['x1']}..{b['x2']} overlaps the label row {l['x1']}..{l['x2']}")
+            for ic in icons:
+                if b['x1'] <= ic['x2'] + 3 and b['y2'] >= ic['y1'] and b['y1'] <= ic['y2']:
+                    fail('A2', f"badge at x={b['x1']} touches the icon ending at x={ic['x2']}")
 
     # A7 - header and footer text inside their strips
     hb = [r for r in R if r['what'] == 'header.box']
@@ -84,7 +109,7 @@ def main(layout_path, ppm_path):
     # defect that hid half a row (D5).
     if hb and fb:
         for r in R:
-            if r['what'] in ('tile.box', 'tile.icon', 'tile.label', 'tile.sub'):
+            if r['what'] in ('tile.box', 'tile.icon', 'tile.label', 'tile.badge', 'tile.state'):
                 if r['y1'] < hb[0]['y2'] + 1:
                     fail('A10', f"{r['what']} at y={r['y1']} is under the header strip")
                 if r['y2'] > fb[0]['y1'] - 1:
@@ -136,6 +161,71 @@ def main(layout_path, ppm_path):
                     fail('P2', f'icon ink in the gap above the label at y={y} in tile {t["x1"]},{t["y1"]}')
                     break
 
+    # C1 - contrast of every drawn string against the pixels behind it
+    def lum(c):
+        def f(v):
+            v = v / 255.0
+            return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
+        return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2])
+
+    def contrast(a, b):
+        la, lb = lum(a), lum(b)
+        hi, lo = max(la, lb), min(la, lb)
+        return (hi + 0.05) / (lo + 0.05)
+
+    for r in R:
+        if r['k'] != 1 or not (r.get('t') or '').strip():
+            continue
+        cols = Counter()
+        for y in range(max(0, r['y1']), min(H, r['y2'] + 1)):
+            for x in range(max(0, r['x1']), min(W, r['x2'] + 1)):
+                cols[px[(y * W + x) * 3:(y * W + x) * 3 + 3]] += 1
+        if len(cols) < 2:
+            continue
+        bgc, _ = cols.most_common(1)[0]
+        # Antialiased text has no single ink colour: the most common non-background
+        # colour is a blend. The ink is the colour furthest from the background.
+        ink = max((c for c in cols if c != bgc),
+                  key=lambda c: abs(lum(c) - lum(bgc)), default=None)
+        if ink is None:
+            continue
+        ratio = contrast(ink, bgc)
+        big = (r['y2'] - r['y1'] + 1) >= 24
+        floor = 3.0 if big else 4.5
+        if ratio < floor:
+            fail('C1', f"{r['what']} '{r['t']}' is {ratio:.2f}:1, floor {floor}")
+
+        # E1 - no ink closer than 4 px to the panel edge
+        ink_pts = [(x, y) for y in range(max(0, r['y1']), min(H, r['y2'] + 1))
+                   for x in range(max(0, r['x1']), min(W, r['x2'] + 1))
+                   if px[(y * W + x) * 3:(y * W + x) * 3 + 3] == ink]
+        if ink_pts:
+            xs = [p[0] for p in ink_pts]; ys = [p[1] for p in ink_pts]
+            if min(xs) < 4 or max(xs) > W - 5 or min(ys) < 4 or max(ys) > H - 5:
+                fail('E1', f"{r['what']} ink reaches the panel edge (x {min(xs)}..{max(xs)}, y {min(ys)}..{max(ys)})")
+
+        # D1 - a number read at a glance is not set in a face too small to tell
+        # its digits from letters (5 and S were indistinguishable at 12 px)
+        if any(ch.isdigit() for ch in r['t']) and (r['y2'] - r['y1'] + 1) < 16:
+            fail('D1', f"{r['what']} '{r['t']}' sets digits in a {r['y2'] - r['y1'] + 1} px box")
+
+    # C2 is not implemented. A frame-derived cluster check needs to tell text from
+    # surfaces first: the panel bands (0x0c0f0d) and the hairlines (0x263029) are
+    # legitimately low contrast, and a raw cluster scan fails them. C1 covers every
+    # string the toolkit reports, which is the enumeration this was meant to
+    # guarantee; a real classifier is the next piece of work.
+
+    # S1 - strip text keeps 2 px of vertical padding inside its strip
+    for band, pre in ((hb, 'header.'), (fb, 'footer.')):
+        if not band:
+            continue
+        b = band[0]
+        for r in R:
+            if not r['what'].startswith(pre) or r['what'] == pre + 'box' or r['k'] != 1:
+                continue
+            if r['y1'] < b['y1'] + 2 or r['y2'] > b['y2'] - 2:
+                fail('S1', f"{r['what']} has under 2 px of vertical padding in its strip")
+
     name = layout_path.split('/')[-1]
     if fails:
         print(f'{name} {W}x{H}: {len(fails)} FAIL')
@@ -145,5 +235,88 @@ def main(layout_path, ppm_path):
     print(f'{name} {W}x{H}: {len(tiles)} tiles, {len(R)} boxes, A1 A2 A4 A6 A7 P1 P2 pass')
     return 0
 
+
+
+SET = "0123456789OIlSBZGbgqo"   # 20 distinct glyphs; 10 per row, 20 px pitch
+PAIRS = [("5", "S"), ("0", "O"), ("1", "l"), ("1", "I"), ("8", "B"), ("2", "Z"), ("6", "G"),
+         ("6", "b"), ("9", "g"), ("0", "o"), ("l", "I"), ("q", "g")]
+
+def glyph_cells(ppm_path):
+    """Slice the glyph frame into the cells the renderer drew.
+
+    The pitch and the per-row count come from the frame itself, so a panel that
+    wraps at a different column count is measured as drawn rather than as
+    assumed. Points are absolute inside the cell: renormalising every glyph to its
+    own bounding box, as this check used to, throws away the stroke and aspect
+    differences that decide whether a digit is readable, and let a full font swap
+    score exactly the same.
+    """
+    w, h, px = read_ppm(ppm_path)
+    ink = set()
+    for y in range(h):
+        for x in range(w):
+            i = (y * w + x) * 3
+            if px[i:i + 3] != b'\x00\x00\x00':
+                ink.add((x, y))
+    cols = max(1, (w - 4) // 20)
+    cells = {}
+    for i, ch in enumerate(SET):
+        x0 = 2 + (i % cols) * 20
+        y0 = 4 + (i // cols) * 24
+        cells[ch] = sorted((x - x0, y - y0) for (x, y) in ink
+                           if x0 <= x < x0 + 20 and y0 <= y < y0 + 24)
+    # Separation: neighbouring cells must be at least one blank column apart, or
+    # the pitch is too tight and the slices are cutting real glyphs.
+    tight = []
+    for i in range(len(SET) - 1):
+        a_, b_ = SET[i], SET[i + 1]
+        if (i + 1) % cols == 0:
+            continue
+        # Absolute frame columns: a cell's ink is stored relative to its own
+        # origin, so the comparison has to add the origins back.
+        xa0 = 2 + (i % cols) * 20
+        xb0 = 2 + ((i + 1) % cols) * 20
+        xa = [p[0] + xa0 for p in cells.get(a_) or []]
+        xb = [p[0] + xb0 for p in cells.get(b_) or []]
+        if xa and xb and max(xa) >= min(xb) - 1:
+            tight.append((a_, b_))
+    return cells, tight
+
+
+def glyph_check(ppm_path):
+    cells, tight = glyph_cells(ppm_path)
+    fails = []
+    if tight:
+        fails.append(f"G1: {tight} touch, so the 20 px cell pitch is too tight to slice")
+    blank = [ch for ch in SET if not cells.get(ch)]
+    if blank:
+        fails.append(f"G1: {blank} rendered no ink at all")
+    # Distinctness on absolute pixels: two glyphs sharing a cell bitmap are the
+    # same shape whatever the outline says.
+    seen = {}
+    for ch in SET:
+        key = tuple(cells.get(ch) or [])
+        if key and key in seen:
+            fails.append(f"G1: '{seen[key]}' and '{ch}' are pixel-identical")
+        seen.setdefault(key, ch)
+    # Each confusable pair must differ in at least 15 percent of its ink.
+    for a, b in PAIRS:
+        pa, pb = set(cells.get(a) or []), set(cells.get(b) or [])
+        if not pa or not pb:
+            continue
+        d = len(pa ^ pb) / float(max(len(pa), len(pb)))
+        if d < 0.15:
+            fails.append(f"G1: '{a}' and '{b}' differ on only {100 * d:.0f}% of their ink")
+    if fails:
+        print(f'glyphs {ppm_path}: {len(fails)} FAIL')
+        for f in fails:
+            print('   ', f)
+        return 1
+    print(f'glyphs {ppm_path}: {len(SET)} glyphs, {len(PAIRS)} confusable pairs distinct, no cell bleed')
+    return 0
+
+
 if __name__ == '__main__':
+    if len(sys.argv) > 2 and sys.argv[1] == '--glyphs':
+        sys.exit(glyph_check(sys.argv[2]))
     sys.exit(main(sys.argv[1], sys.argv[2]))
