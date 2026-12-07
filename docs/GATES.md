@@ -94,7 +94,9 @@ the failure is the proof it can fail:
 
 - t-display-s3 app-mission: 'Evidence case' sits at y 569-584, 'Artifacts this session' at 607-638,
   'Out of scope blocked' at 515-546, in a window that ends at 320.
-- t-deck and safe-s3 app-mission: 'Evidence case' at y 361-376 in a window that ends at 240.
+- t-deck app-mission: 'Evidence case' at y 361-376 in a window that ends at 240. The frame that
+  reported this for safe-s3 was a t-deck frame under safe-s3's name (Q232): safe-s3 has no panel in its
+  manifest, so it has never rendered, and the sweep now says so instead of substituting one.
 - cardputer: the same rows are not rendered on the page at all.
 
 It is not in the tree because a rule that fails on every board would have made the sweep red for the
