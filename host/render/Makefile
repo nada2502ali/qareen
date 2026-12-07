@@ -92,6 +92,7 @@ applayer: render
 # hb_gate.h with test_gate; then the other header-only units.
 mutation:
 	@python3 ../tests/mutation.py ../../components/qareen/src/core/hb_gate.h ../tests/test_gate.c --max 60
+	@python3 ../tests/mutation.py ../../components/qareen/src/core/hb_token.c ../tests/test_token.c --max 60
 
 # An uninitialised stack read is invisible until the stack happens to hold a bad
 # value, which is why the GPIO page crashed on one build and rendered on the next.

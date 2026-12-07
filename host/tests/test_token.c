@@ -216,6 +216,31 @@ int main(void)
            hb_token_covers(&t, HB_EFFECT_SCOPED_APP, a_in, now + 7200, HB_CLOCK_SNTP),
            HB_TOKEN_ERR_EXPIRED);
 
+
+    /* Every status has a name, every name is a word, and no two statuses share one.
+     * Mutation found this hole: three mutants replaced a status name with "" and the
+     * suite passed all three, because nothing asserted what the console prints. */
+    {
+        static const hb_token_status_t all[] = {
+            HB_TOKEN_OK, HB_TOKEN_ERR_FORMAT, HB_TOKEN_ERR_KEY, HB_TOKEN_ERR_SIG,
+            HB_TOKEN_ERR_CLOCK, HB_TOKEN_ERR_NOT_YET, HB_TOKEN_ERR_EXPIRED,
+            HB_TOKEN_ERR_SCOPE, HB_TOKEN_ERR_EFFECT, HB_TOKEN_ERR_TARGET,
+        };
+        for (unsigned a = 0; a < sizeof all / sizeof all[0]; a++) {
+            const char *n = hb_token_status_name(all[a]);
+            checks++;
+            if (!n || !n[0]) { failures++; printf("FAIL status %u has no name\n", a); }
+            for (unsigned b = a + 1; b < sizeof all / sizeof all[0]; b++) {
+                checks++;
+                const char *m = hb_token_status_name(all[b]);
+                if (n && m && strcmp(n, m) == 0) {
+                    failures++;
+                    printf("FAIL statuses %u and %u are both '%s'\n", a, b, n);
+                }
+            }
+        }
+    }
+
     printf("%d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;
 }

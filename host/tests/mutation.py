@@ -29,11 +29,53 @@ CORE = ROOT / "components/qareen/src/core"
 MUTATE = pathlib.Path.home() / ".local/bin/mutate"
 
 
-def build(suite, include_dir, out):
-    cmd = ["cc", "-O1", "-g", "-w", "-DHB_HOST_BUILD", "-I", str(include_dir),
-           "-I", str(CORE), "-I", str(ROOT / "components/qareen"),
-           str(suite), "-o", str(out)]
-    return subprocess.run(cmd, capture_output=True)
+def deps_of(suite):
+    """The sources the suite needs, from its own `// deps:` line - the same line the
+    test runner reads. A second list of dependencies here would be a second thing to
+    keep right."""
+    for line in suite.read_text().splitlines():
+        if line.startswith("// deps:"):
+            spec = line[len("// deps:"):].strip()
+            if spec.startswith("(none"):
+                return []
+            return [(suite.parent / d).resolve() for d in spec.split()]
+    return []
+
+
+def build(suite, sources, include_dir, work, mutant_text=None, mutated=None):
+    """Compile the suite and its deps, substituting the mutant where it belongs.
+
+    For a header target the mutant goes into an include directory that comes first on
+    the search path, which is what the suite includes. For a .c target the mutant must
+    replace the source itself: pointing -I at a mutated copy of a .c file does nothing,
+    because nothing includes a .c file - the build would compile the original, hash the
+    same object for every mutant and report a perfect score from a broken instrument.
+    Returns (ok, path to the object of the mutated source or None, path to the exe).
+    """
+    objs = []
+    mutant_obj = None
+    for src in [suite] + sources:
+        obj = work / (src.stem + ".o")
+        text = None
+        if mutated is not None and src == mutated and mutant_text is not None:
+            text = mutant_text
+        path = src
+        if text is not None:
+            path = work / src.name
+            path.write_text(text)
+            mutant_obj = obj
+        cmd = ["cc", "-O1", "-g", "-w", "-DHB_HOST_BUILD", "-I", str(include_dir),
+               "-I", str(CORE), "-I", str(ROOT / "components/qareen"),
+               "-c", str(path), "-o", str(obj)]
+        r = subprocess.run(cmd, capture_output=True)
+        if r.returncode != 0:
+            return False, None, None
+        objs.append(str(obj))
+    exe = work / "suite"
+    link = ["cc", "-o", str(exe)] + objs + ["-lm"]
+    if subprocess.run(link, capture_output=True).returncode != 0:
+        return False, None, None
+    return True, mutant_obj, exe
 
 
 def objhash(exe):
@@ -70,13 +112,23 @@ def main():
     inc = work / "inc"
     inc.mkdir()
     hdr = inc / target.name
-    hdr.write_text(target.read_text())
-    base_exe = work / "base.exe"
-    r = build(suite, inc, base_exe)
-    if r.returncode != 0:
+    sources = deps_of(suite)
+    is_c = target.suffix == ".c"
+    if is_c:
+        mutated = target.resolve()
+        if mutated not in sources:
+            print("mutation: %s is not in the suite's deps line, so mutating it would "
+                  "change nothing the suite compiles" % target.name)
+            return 1
+        base_ok, base_obj, base_exe = build(suite, sources, inc, work)
+    else:
+        mutated = None
+        hdr.write_text(target.read_text())
+        base_ok, base_obj, base_exe = build(suite, sources, inc, work)
+    if not base_ok:
         print("mutation: the suite does not build against the baseline")
         return 1
-    base_hash = objhash(base_exe)
+    base_hash = objhash(base_obj if base_obj else base_exe)
     run = subprocess.run([str(base_exe)], capture_output=True)
     if run.returncode != 0:
         print("mutation: the suite fails on the baseline")
@@ -91,12 +143,15 @@ def main():
         blocks = blocks[:limit]
     survivors, equivalent, killed, broken = [], 0, 0, 0
     for i, mfile in enumerate(blocks):
-        hdr.write_text(mfile.read_text())
-        exe = work / f"m{i}.exe"
-        if build(suite, inc, exe).returncode != 0:
+        if is_c:
+            ok, obj, exe = build(suite, sources, inc, work, mfile.read_text(), mutated)
+        else:
+            hdr.write_text(mfile.read_text())
+            ok, obj, exe = build(suite, sources, inc, work)
+        if not ok:
             broken += 1
             continue
-        if objhash(exe) == base_hash:
+        if objhash(obj if obj else exe) == base_hash:
             equivalent += 1
             continue
         if subprocess.run([str(exe)], capture_output=True).returncode == 0:
