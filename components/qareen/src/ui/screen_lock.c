@@ -152,10 +152,18 @@ static void build(lv_obj_t *parent, bool set_mode)
     lv_obj_set_style_pad_column(row, 10, 0);
     lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
 
+    /* The keys are as wide as the card can hold, not a flat 50 px: four of them
+     * with three gaps need 230 px and a 170 px panel leaves 126 inside the card,
+     * so the first and last digit sat off the panel at x=-13 and x=167 (Q42). */
+    lv_coord_t cw = lv_obj_get_width(card) - 36;   // the card's 18 px pad, both sides
+    if (cw <= 0) cw = lv_display_get_horizontal_resolution(lv_obj_get_display(card)) - 44;
+    lv_coord_t bw = (cw - 3 * 10) / DIGITS;
+    if (bw > 50) bw = 50;
+    if (bw < 20) bw = 20;
     for (int i = 0; i < DIGITS; i++) {
         lv_obj_t *b = lv_obj_create(row);
         lv_obj_remove_style_all(b);
-        lv_obj_set_size(b, 50, 58);
+        lv_obj_set_size(b, bw, 58);
         lv_obj_set_style_bg_color(b, lv_color_hex(HB_C_BG2), 0);
         lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
         lv_obj_set_style_border_color(b, lv_color_hex(HB_C_LINE), 0);

@@ -237,6 +237,10 @@ lv_obj_t *hb_app_row(lv_obj_t *parent, const char *left, const char *right, uint
     // shortens with a dot instead.
     lv_obj_t *l = hb_label(r, left, HB_C_TXT, hb_fonts()->f_sm);
     lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
+    /* A pixel width, not a percentage: a percentage is only a number once the
+     * parent is laid out, and the label keeps the content width it measured
+     * before that (D104). "no frames: nothing heard" stayed 185 px wide inside a
+     * 130 px row on a 170 px panel for exactly that reason (Q42). */
     if (stacked) lv_obj_set_width(l, lv_pct(100));
     else { lv_obj_set_flex_grow(l, 1); lv_obj_set_style_pad_right(l, 8, 0); }
     lv_obj_t *v = hb_label(r, right, color, hb_fonts()->f_sm);
@@ -246,7 +250,33 @@ lv_obj_t *hb_app_row(lv_obj_t *parent, const char *left, const char *right, uint
      * value says it is short; a wrapped one pretends the row is taller than it is. */
     lv_label_set_long_mode(v, LV_LABEL_LONG_DOT);
     lv_obj_set_height(v, hb_fonts()->f_sm->line_height);
-    if (stacked) lv_obj_set_width(v, lv_pct(100));
+    if (stacked) {
+        /* The row is laid out first, then each label is given the row's own
+         * content width as a number. A percentage is only a number once the
+         * parent is laid out, and a label that has already measured its content
+         * keeps that width instead of shortening to the new one (D104): "no
+         * frames: nothing heard" stayed 185 px wide inside a 130 px row on a
+         * 170 px panel (Q42). */
+        lv_obj_update_layout(r);
+        const lv_coord_t rw = lv_obj_get_content_width(r);
+        if (rw > 0) {
+            lv_obj_set_width(l, rw);
+            lv_obj_set_width(v, rw);
+        }
+    } else {
+        /* The value is bounded even when the pair fits on one line, because the
+         * text is set again later: the CSI row is built with "stopped" and then
+         * says "no frames: nothing heard", and a content-sized label grows to the
+         * new string - 185 px of value in a 130 px row (Q42). */
+        lv_obj_update_layout(r);
+        const lv_coord_t rw = lv_obj_get_content_width(r);
+        lv_coord_t vw = rw - nsz.x - 8;
+        if (rw > 0) {
+            if (vw < rw / 2) vw = rw / 2;
+            lv_obj_set_width(v, vw);
+            lv_obj_set_style_text_align(v, LV_TEXT_ALIGN_RIGHT, 0);
+        }
+    }
     return r;
 }
 

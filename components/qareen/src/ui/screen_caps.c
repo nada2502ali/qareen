@@ -99,6 +99,12 @@ static void claim_row(lv_obj_t *parent, const hb_claim_t *c, bool two_line)
     if (!two_line) {
         lv_obj_set_flex_grow(l, 1);
         lv_obj_set_style_pad_right(l, 8, 0);
+    } else {
+        /* Stacked, the name owns the row's width; left to its content it measured
+         * 169 px inside a 153 px row and ran off a 170 px panel (Q42). */
+        lv_obj_update_layout(r);
+        const lv_coord_t rw = lv_obj_get_content_width(r);
+        if (rw > 0) lv_obj_set_width(l, rw);
     }
     hb_label(r, hb_cap_state_name(st), state_colour(st), f->f_xs);
 
