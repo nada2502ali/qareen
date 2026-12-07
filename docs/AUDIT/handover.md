@@ -194,6 +194,32 @@ One file per app. Every app fills the same interface (`hb_apps.h`), which is why
 | `components/qareen/src/apps/hb_apps.h` | the app interface every app fills in: id, title, build, tick, key handling |
 | `components/qareen/src/apps/hb_apps_ui.c` | The height is the panel's own content, not a number the app guessed: a |
 
+### host/tests
+
+The suites that run on this machine, so a refusal path is checked on every push rather than on a board.
+
+| File | What it is |
+|---|---|
+| `host/tests/test_gate.c` | the one gate: a vector per refusal path, and the accept path |
+| `host/tests/test_token.c` | the signed scope token: format, window, scope, effects, and the refusal order |
+| `host/tests/test_crypto.c` | the crypto layer, with a vector per refusal |
+| `host/tests/test_detect.c` | the defensive rule engine, as a contract of vectors |
+| `host/tests/test_rsn.c` | the RSN information element parser |
+| `host/tests/fuzz_rsn.c` | mutation fuzzing for that parser, built with the sanitizers on |
+| `host/tests/Makefile` | builds and runs them; mbedcrypto comes from the ESP-IDF tree |
+| `host/tests/fixtures/` | the vectors the suites read |
+
+`make tests` in `host/render` runs the gate suite (38 checks) and the token suite (30 checks).
+
+### tools/
+
+Generators. Their output is committed, so a build does not need them.
+
+| File | What it is |
+|---|---|
+| `tools/boardgen.py` | reads the board manifests and writes `hb_manifest_gen.c` |
+| `tools/gen_icons.py` | writes the pixel icon and logo tables |
+
 ### host harness and tests
 
 | File | What it is |
@@ -260,7 +286,7 @@ Known, written down, and not hidden:
 3. **T-Deck keyboard** is unwritten because its MCU shares the I2C bus the PN532 driver owns. The fix is to factor the bus handle out of the NFC driver, not to open a second bus.
 4. **Missing-pin gap**: a board whose manifest declares a device the pins do not cover reports the device as absent rather than guessing a pin.
 5. **`t-watch-s3`**: capability row without a manifest (D97). Off the supported set.
-6. **The token signer does not exist in this tree** and revocation is not built; both are recorded in `docs/AUTH/scope-token.md`. Offensive apps gate on a token that this repository can verify but cannot yet issue.
+6. **The signed scope token has two halves and only one of them is here.** The device half is built and in this firmware: `hb_token.c`/`hb_token.h` verify a token's format, its signature over the header as well as the body, its window, its scope and its effects, and refuse in a fixed order with a distinct reason for each step; the policy vectors are in `host/tests/test_token.c` and run in `make tests`. The signing half is the provisioning station, a separate tool by design: the key must never sit on the device, so nothing in the firmware can mint a token and no screen can show an authorisation that was not received. The station is not in this repository and its tooling does not exist yet, which is recorded in `docs/AUTH/scope-token.md`; the signing key is decided as the DS peripheral path, the same one that signs the evidence head. So no end-to-end signed token has been produced here: the host vectors use a 32-bit hash as a stand-in for the signature and say so in the file header. Revocation is not built either: a valid token is valid until it expires, and revoking one early needs a distribution path and a list on the device, neither of which exists.
 7. **The BLE page at 320 px** is measured and closed: on the T-Deck (320x240) the longest line ends at x=307, 13 px inside the right edge, the lowest text ends at y=205, and no row is cut. The same check on t-embed, t-display-s3 and the Cardputer (240x135, margin 8 px) is clean too. This is a measurement of the rendered frame, not of a panel: what a real panel does with those margins is still unverified.
 8. **Layout**: the app region is measured, the bar is built before the body, and the body is cut to whole rows. A page that cannot fit its chrome gets a different shape rather than shaved padding (D96).
 
