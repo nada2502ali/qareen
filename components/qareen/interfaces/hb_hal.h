@@ -84,6 +84,7 @@ hb_result_t hb_hal_gpio_read(int pin, int *level);
 // board that has no input says so instead of pretending a key was pressed.
 typedef enum {
     HB_KEY_NONE = 0, HB_KEY_PREV, HB_KEY_NEXT, HB_KEY_PRESS, HB_KEY_BACK,
+    HB_KEY_CHAR,   // a printable character, in `ch`
 } hb_key_t;
 
 typedef struct {
@@ -92,6 +93,8 @@ typedef struct {
     bool pressed_edge;   /* it went down since the last poll */
     bool released_edge;  /* it came up since the last poll */
     hb_key_t key;        /* a discrete key, on boards that have keys */
+    char ch;             /* the character, when key == HB_KEY_CHAR */
+    bool shift;          /* a shift key is down: the next character is upper case */
 } hb_input_state_t;
 
 bool hb_hal_input_present(void);

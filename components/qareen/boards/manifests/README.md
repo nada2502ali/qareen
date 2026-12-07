@@ -41,3 +41,11 @@ The five capability families (CC1101 sub-GHz, NRF24, NFC, IR, GPS) get declared
 here as a bus plus a device, per docs/BOARD-PROFILES.md. CC1101, PN532 and IR are
 already in the device bitmask of the T-Embed CC1101; NRF24 and GPS have no entry
 anywhere yet.
+
+### Keyboard fields
+
+`kb_sel` lists the decoder select lines in bit order, lowest bit first (A0, A1, A2 for a
+74HC138), so a driver writes row index `i` bit by bit down the list. `kb_in` lists the
+read-back lines in the order the column chart pairs them, which for the Cardputer is the
+documentation's Y7 first, down to Y0. Both are per-board facts, not driver constants: a
+board with a different decoder changes the manifest, not the code.

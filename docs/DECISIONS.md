@@ -1067,3 +1067,36 @@ that did not register, so the same gesture would both retry and leave the screen
 A dedicated Back button was rejected because the encoder boards have one control and
 the keyboard boards have no spare key that a person would look for.
 
+## D99 - the Cardputer keyboard: mask scan, and which GPIO is A0
+
+The Cardputer keyboard is 56 keys behind a 74HC138 decoder: three select lines pick one
+of eight rows, seven lines are read back, and a pressed key shorts the selected row to
+its column line. Two things had to be decided before the driver could be written.
+
+**One cell or the whole matrix.** The scan returns a bit per key, not the first key it
+finds. Taking the first key down in scan order means that holding shift and then typing
+a letter reports shift and swallows the letter until shift comes back up, because the
+shift cell is scanned first: the classic "keyboard is one key behind" defect. The mask
+costs one pass over 56 cells (already the pass we make) and a pick step that skips
+modifiers. Chosen: mask. The single-cell scan lost because it is only correct when one
+key is held at a time, which is not how people type.
+
+**Which select line is A0.** The M5 documentation lists the decoder pins as A2/A1/A0
+against G11/G9/G8, so the pin order in the docs is not the bit order. The driver writes
+bit 0 of the row index to `kb_sel[0]`, so the manifest now lists the select lines in
+decoder bit order: A0=8, A1=9, A2=11. The alternative, keeping the docs' order and
+reversing the bits in the driver, lost because a manifest that is not in bit order is a
+trap for the next board with a decoder, and because the reversal is invisible at the
+call site. A reversed select order does not fail loudly: it types the wrong row, which
+is worse than typing nothing.
+
+The read lines keep the documentation's order (G7 first, down to G13) because that is
+the order the reference implementation pairs with its column chart, and the column pairs
+(0,1)(2,3)(4,5)(6,7)(8,9)(10,11)(12,13) only line up with that pairing. Neither the
+select order nor the read order can be checked without the board: both are listed as
+hardware-unverified in `docs/AUDIT/handover.md`, and the first thing to test on a real
+Cardputer is that the top-left key is the backtick.
+
+The T-Deck's keyboard is a different animal: an MCU at I2C 0x55 with an interrupt line,
+on the same bus the PN532 driver already owns. It stays reported as undriven until that
+bus handle is factored out, rather than a second driver racing for the same pins.
