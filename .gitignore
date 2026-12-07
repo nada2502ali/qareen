@@ -14,3 +14,5 @@ host/tests/test_rsn
 host/tests/test_gate
 __pycache__/
 *.pyc
+graphify-out/graph.html
+graphify-out/cache/
