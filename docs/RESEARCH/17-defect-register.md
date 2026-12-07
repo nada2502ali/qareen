@@ -176,5 +176,10 @@ without hardware: those rows say what is verified and what is not.
 | B6 | closed | The header's battery carries its provenance, the invented "78% SD" is gone, and the SD tag appears only when a card is mounted. |
 | H1-H5, H8-H11 | open | Hardware, silicon or provisioning work. No board exists here, so none of these can be closed honestly. |
 | M1 | open, next | A real time source. The evidence record already carries `time_source` and says `monotonic-only` when the clock is undisciplined. |
-| M2, M4-M10, M12 | open | Persistence, parser fuzzing, radio arbitration, the management interface, the device lock and BLE calibration. The management interface lands with AP mode, with no default credentials in the build. |
+| M2 | closed in software | Captures are written to `.part`, flushed, fsynced, renamed, then read back and compared before the artifact is recorded. The card's own durability is still the card's. |
+| M4 | closed | `host/tests/fuzz_rsn.c` under ASan and UBSan, corpus seeded from the failure shapes, invariants checked on every accepted element: 200000 iterations, 79130 parsed, no sanitizer report. `-Wvla` stays on every build. |
+| M5 | closed in software | One arbiter in `interfaces/hb_radio.c`, exclusive by owner and mode, depth counted, every refusal logged and shown on the screen that hit it. The NFC reader claims the bus; the module probe at boot is the existing `hb_hal_rescan`. |
+| M6 | closed | The management surface has no default credentials: the AP password and the token are random per device, generated on first boot, and the file page starts off behind both a token and a switch. |
+| M7 | closed, claim limited | The lock's claim is "PIN locks this screen, not the flash", stated on the lock screen itself. It has the same review as the update path: see `docs/RECOVERY.md`. |
+| M8, M9, M10, M12 | open | Corpus breadth beyond the RSN element, BLE bonding state across re-init, contracts tested from the caller's side, and BLE false-positive calibration. None of these can be closed without hardware. |
 | B3, B4, B5 | open, decision | Lawful-use review, the authorisation gate, and third-party reliance on the evidence package. Owner decisions, not code. |
