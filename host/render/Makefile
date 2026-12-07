@@ -1,7 +1,7 @@
 LVGL := ../../components/lvgl
 SRC_LVGL := $(shell find $(LVGL)/src -name '*.c')
 SRC_HB := $(filter-out ../../main/ui/hb_display.c,$(wildcard ../../main/ui/*.c)) $(wildcard ../../main/apps/*.c) \
-          ../../main/core/hb_app.c ../../main/core/hb_scope.c ../../main/core/hb_claim.c ../../main/core/hb_claims.c \
+          ../../main/core/hb_app.c ../../main/core/hb_scope.c ../../main/core/hb_claim.c ../../main/core/hb_claims.c ../../main/core/hb_rsn.c \
           ../../main/hal/hb_hal_host.c
 SRC_HOST := stubs.c main_render.c
 OBJ := $(patsubst %.c,obj/%.o,$(notdir $(SRC_LVGL) $(SRC_HB) $(SRC_HOST)))

@@ -155,3 +155,26 @@ From the ESP32-S3 errata summary and descriptions, revisions v0.0 to v0.2, all m
 - XTS-AES write throughput on our flash part, and whether our build takes the IDF implementation or the ROM one.
 - CACHE-126 exposure under our interrupt load. The errata states no workaround, so this needs a test rather than a reading.
 - Whether any board in the intended matrix uses chips older than Date Code 2219, which decides H11's severity.
+
+---
+
+## 17.9 Status
+
+Closed means the fix is in the tree and something in the tree proves it. Nothing
+is closed on a return code alone, and nothing that touches a radio is closed
+without hardware: those rows say what is verified and what is not.
+
+| ID | State | Where it stands |
+| --- | --- | --- |
+| B7 (new) | closed | Nothing in the tree could be operated: `hb_tile_opens()` read user data that `hb_tile()` never set, so every tap and key press was discarded and the launcher could not open an app. Fixed, and the harness now drives LVGL's own group and click path: 15 focusable tiles, ENTER opens wifi and ble. |
+| H6 | closed in software | One frame in flight in the receive callback, no allocation and no logging there, and our own drops are counted and printed next to the frame count. Radio-level loss is stated as unmeasurable rather than estimated. |
+| H7 | closed | `core/hb_rsn.c` parses the RSN element with every read bounds checked; the defense screen prints PMF as required, capable or none, and says "deauth blind" when the network requires it. 21 host vectors in `host/tests/test_rsn.c`, including truncated and bogus-count elements. |
+| H12 | closed in software | The defense screen reports "MONITORING, NO FRAMES" when the counter has not moved for two polls, and the claim row reads "not verified: no frames" instead of a healthy zero. |
+| M11 | closed | `core/hb_versions.h` carries the rule set, parser and firmware versions; they are written into `case.json` at the top of the package and repeated on every metadata and index line. |
+| L2 | closed | Text is fitted in the widget (`fit_text`), so a long label steps down a face and never gets an unbounded buffer from its caller. |
+| L6 | closed | The serial prefix is QR- everywhere it is shown; no user-visible string carries the old name. |
+| B6 | closed | The header's battery carries its provenance, the invented "78% SD" is gone, and the SD tag appears only when a card is mounted. |
+| H1-H5, H8-H11 | open | Hardware, silicon or provisioning work. No board exists here, so none of these can be closed honestly. |
+| M1 | open, next | A real time source. The evidence record already carries `time_source` and says `monotonic-only` when the clock is undisciplined. |
+| M2, M4-M10, M12 | open | Persistence, parser fuzzing, radio arbitration, the management interface, the device lock and BLE calibration. The management interface lands with AP mode, with no default credentials in the build. |
+| B3, B4, B5 | open, decision | Lawful-use review, the authorisation gate, and third-party reliance on the evidence package. Owner decisions, not code. |
