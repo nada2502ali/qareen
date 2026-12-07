@@ -6,6 +6,7 @@
 #include "hb_manifest.h"
 #include "hb_crypto.h"
 #include "hb_chain.h"
+#include "hb_boottrust.h"
 #include "hb_keys.h"
 
 static int g_fail, g_pass;
@@ -163,6 +164,36 @@ int main(int argc, char **argv)
     // The same replay hb_evidence_verify() runs on the card: chain each record in
     // index order with hb_chain_step and compare the result with the saved head.
     // A record that was edited after it was chained cannot reproduce the head.
+    printf("boot trust states\n");
+    {
+        char why[160];
+        expect("a good manifest resolves verified",
+               hb_boot_trust_eval(manifest, mlen, sig, siglen, "t-embed-cc1101",
+                                  why, sizeof why) == HB_BOOT_VERIFIED ? HB_OK : HB_ERR_MANIFEST_SIG,
+               HB_OK);
+        printf("       %s\n", why);
+        expect("a tampered manifest resolves refused",
+               hb_boot_trust_eval(bad, mlen, sig, siglen, "t-embed-cc1101",
+                                  why, sizeof why) == HB_BOOT_REFUSED ? HB_OK : HB_ERR_MANIFEST_SIG,
+               HB_OK);
+        printf("       %s\n", why);
+        expect("no manifest resolves absent",
+               hb_boot_trust_eval(NULL, 0, NULL, 0, "t-embed-cc1101",
+                                  why, sizeof why) == HB_BOOT_ABSENT ? HB_OK : HB_ERR_MANIFEST_SIG,
+               HB_OK);
+        printf("       %s\n", why);
+        expect("a manifest for another board resolves refused",
+               hb_boot_trust_eval(manifest, mlen, sig, siglen, "t-deck",
+                                  why, sizeof why) == HB_BOOT_REFUSED ? HB_OK : HB_ERR_MANIFEST_SIG,
+               HB_OK);
+        printf("       %s\n", why);
+        expect("an unsigned manifest resolves refused, not absent",
+               hb_boot_trust_eval(manifest, mlen, NULL, 0, "t-embed-cc1101",
+                                  why, sizeof why) == HB_BOOT_REFUSED ? HB_OK : HB_ERR_MANIFEST_SIG,
+               HB_OK);
+        printf("       %s\n", why);
+    }
+
     printf("evidence chain replay (the path hb_evidence_verify uses)\n");
     {
         const uint8_t *recs[3] = { r1, r2, r3 };

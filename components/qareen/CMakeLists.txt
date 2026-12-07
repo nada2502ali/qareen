@@ -6,7 +6,7 @@ idf_component_register(
     "src/qareen.c" "src/core/hb_event.c" "src/core/hb_log.c" "src/core/hb_config.c" "src/core/hb_app.c"
     "src/core/hb_perm.c" "src/core/hb_scope.c" "src/core/hb_manifest.c" "src/core/hb_crypto.c"
     "src/core/hb_chain.c" "src/core/hb_claim.c" "src/core/hb_task.c" "src/core/hb_sys.c"
-    "src/core/hb_evidence.c" "src/core/hb_detect.c" "src/core/hb_caps.c" "src/core/hb_rsn.c" "src/core/hb_time.c" "src/core/hb_lock.c"
+    "src/core/hb_evidence.c" "src/core/hb_boottrust.c" "src/core/hb_boottrust_card.c" "src/core/hb_detect.c" "src/core/hb_caps.c" "src/core/hb_rsn.c" "src/core/hb_time.c" "src/core/hb_lock.c"
     "src/core/hb_console.c" "src/net/hb_netmgr.c" "src/net/hb_web.c" "boards/hb_board_profile.c"
     "interfaces/hb_panel.c" "interfaces/hb_hal_board.c" "interfaces/hb_radio.c" "interfaces/hb_hal_wifi.c"
     "interfaces/hb_hal_ble.c" "interfaces/hb_hal_gpio.c" "interfaces/hb_hal_ir.c"

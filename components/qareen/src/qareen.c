@@ -16,6 +16,7 @@
 #include "hb_console.h"
 #include "hb_netmgr.h"
 #include "hb_apps.h"
+#include "hb_boottrust.h"
 #include "qareen.h"
 
 static void boot_sequence(void)
@@ -24,6 +25,11 @@ static void boot_sequence(void)
     hb_hal_init();
     hb_hal_storage_mount();
     hb_sys_init();
+    // The manifest is checked before anything that could act on it, and the
+    // result is one of verified, absent or refused. Nothing here blocks the boot:
+    // a device that will not start on a bad manifest is a brick with a
+    // bootloader. The recovery screen that consumes this state is the next run.
+    hb_boot_trust_check();
     hb_apps_register_all();
     HB_LOGI("boot", "board %s profile %s, %u applications",
             hb_hal_board()->device_id, hb_hal_board()->profile, (unsigned)hb_app_count());

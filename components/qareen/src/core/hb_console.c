@@ -5,6 +5,7 @@
 #include "hb_time.h"
 #include "hb_versions.h"
 #include "hb_evidence.h"
+#include "hb_boottrust.h"
 #include "hb_netmgr.h"
 #include "hb_web.h"
 #include "hb_config.h"
@@ -89,6 +90,10 @@ static void run(char *line)
         printf("case %s: %u records, head ", hb_evidence_case(), (unsigned)n);
         for (int i = 0; i < 8; i++) printf("%02x", head[i]);
         printf("...\n");
+    } else if (!strcmp(line, "manifest")) {
+        char why[160];
+        hb_boot_state_t st = hb_boot_trust_state(why, sizeof why);
+        printf("manifest %s: %s\n", hb_boot_state_name(st), why);
     } else if (!strcmp(line, "lock")) {
         if (!arg || !arg[0]) {
             printf("lock %s, %u tries left, wait %lu s\n", hb_lock_is_set() ? "set" : "not set",
