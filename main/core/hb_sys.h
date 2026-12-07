@@ -22,6 +22,12 @@ typedef struct {
     /* hb_input_kind_t as a plain byte: the UI needs the control surface to word
      * its own hints, and this header should not pull the board model in. */
     uint8_t input_kind;
+    /* The clock is only as good as its source, so the source travels with it.
+     * heap_low_kb is the lowest free internal RAM since boot: a high-water mark
+     * that catches a leak the instantaneous figure hides. */
+    bool clock_set;
+    char clock_src[16];
+    uint32_t heap_low_kb;
 } hb_sys_state_t;
 
 void hb_sys_init(void);

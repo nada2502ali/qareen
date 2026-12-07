@@ -4,6 +4,7 @@
 #include "hb_sys.h"
 #include "hb_perm.h"
 #include "hb_config.h"
+#include "hb_event.h"
 #include "hb_log.h"
 #include <stdio.h>
 
@@ -78,12 +79,21 @@ void hb_screen_settings_build(lv_obj_t *parent)
     lv_obj_clear_flag(scol, LV_OBJ_FLAG_SCROLLABLE);
     char b[40];
     hb_kv_row(scol, "Board", st->board, HB_C_TXT);
+    hb_kv_row(scol, "Clock", st->clock_set ? hb_sys_time_str() : "--",
+              st->clock_set ? HB_C_TXT : HB_C_DISABLED);
+    hb_kv_row(scol, "Time source", st->clock_src, st->clock_set ? HB_C_TXT2 : HB_C_WARN);
+    snprintf(b, sizeof(b), "%lu KB", (unsigned long)st->heap_low_kb);
+    hb_kv_row(scol, "Heap low", b, st->heap_low_kb < 40 ? HB_C_WARN : HB_C_TXT2);
     hb_kv_row(scol, "Profile", st->profile, HB_C_TXT);
     hb_kv_row(scol, "Device", st->device_id, HB_C_TXT);
     snprintf(b, sizeof(b), "%u s", (unsigned)st->uptime_s);
     hb_kv_row(scol, "Uptime", b, HB_C_TXT);
     hb_kv_row(scol, "Storage", st->sd_ok ? "mounted" : "unavailable", st->sd_ok ? HB_C_OK : HB_C_WARN);
-    hb_kv_row(scol, "Events dropped", "0", HB_C_TXT);
+    // Read the queue's own counters: a hardcoded zero here would be a stat with
+    // no source, which is the defect this screen exists to avoid.
+    snprintf(b, sizeof(b), "%lu of %lu", (unsigned long)hb_event_dropped(),
+             (unsigned long)hb_event_published());
+    hb_kv_row(scol, "Events dropped", b, hb_event_dropped() ? HB_C_WARN : HB_C_TXT);
 
     lv_obj_t *about = hb_card(parent, lv_pct(100), 54, false);
     lv_obj_set_style_pad_all(about, 12, 0);

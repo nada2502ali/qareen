@@ -10,6 +10,7 @@
 #include "hb_scope.h"
 #include "hb_config.h"
 #include "hb_versions.h"
+#include "hb_time.h"
 
 static char s_case[24] = "CASE-0001";
 static char s_case_name[40] = "unassigned";
@@ -82,7 +83,10 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
     snprintf(mdir, sizeof(mdir), "%s/cases/%s/metadata", hb_hal_storage_root(), s_case);
     mkdir(mdir, 0777);
     snprintf(mpath, sizeof(mpath), "%s/%s.json", mdir, filename);
-    time_t t = time(NULL);
+    // A wall-clock time is only recorded when the clock has been disciplined;
+    // otherwise the record carries the monotonic millisecond and says so.
+    const char *tsrc = hb_time_source_str();
+    time_t t = (time_t)hb_time_unix();
     FILE *m = fopen(mpath, "w");
     if (m) {
         // A device clock is not evidence of when something happened. The record
@@ -91,10 +95,11 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
         // as timestamped.
         fprintf(m, "{\"file\":\"%s\",\"bytes\":%u,\"sha256\":\"%s\",\"source\":\"%s\","
                    "\"assessment\":\"%s\",\"time_unix\":%ld,\"time_source\":\"%s\","
-                   "\"anchor\":\"none\",\"rules\":\"%s\",\"parser\":\"%s\",\"fw\":\"%s\"}\n",
+                   "\"monotonic_ms\":%llu,\"anchor\":\"none\",\"rules\":\"%s\",\"parser\":\"%s\",\"fw\":\"%s\"}\n",
                 filename, (unsigned)len, sha, source_app ? source_app : "?",
                 hb_scope_current()->id[0] ? hb_scope_current()->id : "none",
-                (long)t, (t > 1700000000) ? "rtc" : "monotonic-only",
+                (long)t, tsrc,
+                (unsigned long long)(esp_timer_get_time() / 1000),
                 HB_RULES_VERSION, HB_PARSER_VERSION, HB_FW_VERSION);
         fclose(m);
     }

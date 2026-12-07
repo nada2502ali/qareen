@@ -7,6 +7,7 @@
 #include "esp_heap_caps.h"
 #include "hb_hal.h"
 #include "hb_board_profile.h"
+#include "hb_time.h"
 #include "hb_log.h"
 
 static hb_sys_state_t s_st;
@@ -33,6 +34,7 @@ void hb_sys_init(void)
     s_st.bt_up = hb_hal_ble_present();
     s_st.radio_present = hb_hal_subghz_present() || hb_hal_nfc_present() || hb_hal_ir_present();
     s_st.sd_ok = hb_hal_storage_mounted();
+    hb_time_init();
     hb_sys_tick();
 }
 
@@ -64,6 +66,13 @@ void hb_sys_tick(void)
     if (s_st.storage_src == HB_SRC_MEASURED)
         s_st.storage_pct = (uint8_t)((uint64_t)used * 100 / cap);
     s_st.sd_ok = hb_hal_storage_mounted();
+
+    size_t low = heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL);
+    s_st.heap_low_kb = (uint32_t)(low / 1024);
+
+    hb_time_poll(s_st.wifi_up);
+    snprintf(s_st.clock_src, sizeof(s_st.clock_src), "%s", hb_time_source_str());
+    s_st.clock_set = hb_time_clock() == HB_CLOCK_SNTP;
 }
 
 const hb_sys_state_t *hb_sys_state(void) { return &s_st; }

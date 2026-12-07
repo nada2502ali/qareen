@@ -17,6 +17,9 @@ obj/%.o: %.c
 	@mkdir -p obj
 	$(CC) $(CFLAGS) -c $< -o $@
 
+claims: render
+	./render claims
+
 clean:
 	rm -rf obj render
 

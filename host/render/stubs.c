@@ -25,7 +25,7 @@ const hb_sys_state_t *hb_sys_state(void)
     memset(&s_st, 0, sizeof(s_st));
     snprintf(s_st.board, sizeof(s_st.board), "ESP32-S3");
     snprintf(s_st.profile, sizeof(s_st.profile), "field-kit");
-    snprintf(s_st.device_id, sizeof(s_st.device_id), "HB-0A1B2C");
+    snprintf(s_st.device_id, sizeof(s_st.device_id), "QR-0A1B2C");
     s_st.battery_pct = 78;
     s_st.cpu_temp_c = 41.5f;
     s_st.ram_pct = 34;
@@ -46,6 +46,11 @@ const hb_sys_state_t *hb_sys_state(void)
     // The harness has no control surface; the encoder value only picks which
     // hint set the footer draws, and a device reports its own.
     s_st.input_kind = 1;   /* HB_INPUT_ENCODER */
+    // No radio, so no time source: the harness shows the same monotonic-only
+    // state a device shows before its first sync.
+    s_st.clock_set = false;
+    snprintf(s_st.clock_src, sizeof(s_st.clock_src), "monotonic-only");
+    s_st.heap_low_kb = 96;
     return &s_st;
 }
 const char *hb_sys_time_str(void) { return "14:07"; }
