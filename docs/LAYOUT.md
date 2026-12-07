@@ -203,7 +203,7 @@ drawn outside its box, and a mark drawn at the panel edge.
 
 Run them with `make -C host/render layout`, which renders every board at 1x and
 fails on the first violation, and with `make -C host/render sweep`, which renders
-every scene and every application on all four panels - 116 frames - through the
+every scene and every application on all five panels and one extra size - 222 frames - through the
 same rules. The sweep is a target rather than a loop in someone's shell history,
 because a sweep that has to be remembered gets shortened on a short afternoon.
 
@@ -220,6 +220,16 @@ because the harness only reported labels wholly inside their parents, so a label
 2 px past its parent disappeared from the report and the frame still read as
 complete. The report now carries every label with its own measured width, its long
 mode, the height its wrapped text needs, and whether an ancestor scrolls.
+
+`make sweep` also runs `make warn`, which compiles each of our own sources at
+`-O2` with `-Wformat-truncation=2 -Werror=format-truncation`. The optimisation
+level is part of the gate, not a preference: GCC's value-range analysis runs in
+the optimiser, so the same flags at `-O1` never fire and `-fsyntax-only` skips the
+pass entirely. Do not simplify it to a syntax check. A gate that cannot go red is
+the same defect as a checker that cannot see the frame, and this one was added
+because a 64-byte line holding four counts passed every host gate and failed the
+device build, which carries the same warning behind a `-Werror` the host build had
+been hiding with `-w`.
 
 A3 is the one that would have caught D3 and D2 without a human looking: the glyph was
 taller than its box, and the rail was outside the panel.

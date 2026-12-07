@@ -1,3 +1,4 @@
+#include "stubs.h"
 #include "hb_effect.h"
 #include "hb_boottrust.h"
 // Host-side backends for the renderer. Everything here replaces a service that

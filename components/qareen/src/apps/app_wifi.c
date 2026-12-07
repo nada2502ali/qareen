@@ -1,3 +1,4 @@
+#include <stdlib.h>
 #include "hb_apps.h"
 #include "hb_hal.h"
 #include "hb_task.h"
