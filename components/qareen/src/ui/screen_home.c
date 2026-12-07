@@ -1,4 +1,5 @@
 #include "hb_screens.h"
+#include "hb_caps.h"
 #include "hb_toolkit.h"
 #include "hb_theme.h"
 #include "hb_app.h"
@@ -102,13 +103,19 @@ void hb_screen_home_build(lv_obj_t *parent)
     uint16_t rows = pitch ? (uint16_t)(band / pitch) : 1;
     if (rows < 1) rows = 1;
     uint16_t capacity = (uint16_t)(rows * g.cols);
-    uint16_t total = (uint16_t)(hb_app_count() + REFUSED_TILE_COUNT);
+    // Absent hardware is absent from the menu, not greyed (D78).
+    uint16_t avail = 0;
+    for (size_t i = 0; i < hb_app_count(); i++) {
+        const hb_app_t *a = hb_app_at(i);
+        if (a && hb_caps_app_available(a->id)) avail++;
+    }
+    uint16_t total = (uint16_t)(avail + REFUSED_TILE_COUNT);
     uint16_t shown = total < capacity ? total : capacity;
 
     uint16_t col = 0, row = 0;
     for (size_t i = 0; i < hb_app_count() && col + row * g.cols < shown; i++) {
         const hb_app_t *a = hb_app_at(i);
-        if (!a) continue;
+        if (!a || !hb_caps_app_available(a->id)) continue;
         hb_tile_cfg_t cfg;
         memset(&cfg, 0, sizeof cfg);
         cfg.label = a->name;
