@@ -18,11 +18,17 @@ idf_component_register(
     "src/apps/app_ble.c" "src/apps/app_ir.c" "src/apps/app_nfc.c" "src/apps/app_subghz.c"
     "src/apps/app_gpio.c" "src/apps/app_sensors.c" "src/apps/app_files.c" "src/apps/app_settings.c"
     "src/apps/app_logs.c" "src/apps/app_monitor.c" "src/apps/app_defense.c" "src/apps/app_mission.c"
-    "src/apps/app_recon.c" "src/apps/app_terminal.c" "src/ui/hb_toolkit.c" "src/core/hb_claims.c"
+    "src/apps/app_recon.c" "src/apps/app_terminal.c" "src/apps/app_csi.c" "src/ui/hb_toolkit.c" "src/core/hb_claims.c"
     "src/ui/hb_font_5x8.c" "src/ui/hb_font_6x12.c" "src/ui/hb_font_8x16.c" "src/ui/hb_font_12x24.c"
     "src/ui/hb_font_16x32.c" "src/ui/hb_font_32x64.c"
   INCLUDE_DIRS "src" "src/core" "src/ui" "src/apps" "src/net" "interfaces" "boards"
-  REQUIRES lvgl mbedtls nvs_flash esp_wifi esp_timer driver esp_adc esp_lcd fatfs vfs app_update json esp_http_server esp_netif
+  REQUIRES lvgl mbedtls nvs_flash esp_wifi esp_timer driver esp_adc esp_lcd fatfs vfs app_update json esp_http_server esp_netif esp_psram
   PRIV_REQUIRES bt
 )
+# The emulator build (idf.py -DSIM_NO_ADC=ON -B build-sim) drops the ADC and
+# die-temperature paths: QEMU cannot complete ESP-IDF's SAR self-calibration.
+if(SIM_NO_ADC)
+  target_compile_definitions(${COMPONENT_LIB} PRIVATE HB_SIM_NO_ADC=1)
+endif()
+
 target_compile_options(${COMPONENT_LIB} PRIVATE -Wall -Wextra -Wno-unused-parameter -Wvla -Werror -fstack-protector-strong)

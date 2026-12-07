@@ -69,6 +69,7 @@ static const scene_t SCENES[] = {
     { "05-scope-denied",  "recon",     0, 0 },
     { "06-terminal",      "terminal",  0, 0 },
     { "07-settings",      NULL,        1, 0 },
+    { "10-csi-motion",    "csi",       0, 0 },
 };
 
 // ---------------------------------------------------------------- checks

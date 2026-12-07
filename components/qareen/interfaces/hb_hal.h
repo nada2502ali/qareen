@@ -99,6 +99,12 @@ void hb_hal_input_poll(hb_input_state_t *out);
  * and is never reported as if it were. */
 void hb_hal_wifi_capture_stats(uint32_t *frames, uint32_t *drops);
 
+/* Channel state information, receive only: the radio reports the amplitude and
+ * phase of what it heard. The callback runs in the Wi-Fi task, so it must not
+ * allocate, log or wait. */
+hb_result_t hb_hal_wifi_csi(bool on, void (*cb)(const int8_t *buf, uint16_t len, int8_t rssi));
+uint32_t hb_hal_wifi_csi_count(void);
+
 // --- ir ----------------------------------------------------------------------
 bool hb_hal_ir_present(void);
 hb_result_t hb_hal_ir_send_nec(uint16_t addr, uint8_t cmd);
@@ -120,6 +126,11 @@ hb_result_t hb_hal_sensor_read(size_t idx, char *label, size_t ln, float *value,
 hb_result_t hb_hal_storage_mount(void);
 bool hb_hal_storage_mounted(void);
 hb_result_t hb_hal_storage_usage(uint32_t *used_kb, uint32_t *total_kb);
+
+// External RAM as the running chip actually sees it, not as the profile hoped.
+// Absent PSRAM is a degraded device, not a dead one (register H13).
+bool hb_hal_board_psram_present(void);
+uint32_t hb_hal_board_psram_total_kb(void);
 const char *hb_hal_storage_root(void);
 
 // --- power -------------------------------------------------------------------

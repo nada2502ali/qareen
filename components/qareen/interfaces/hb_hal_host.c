@@ -91,6 +91,16 @@ hb_result_t hb_hal_storage_usage(uint32_t *u, uint32_t *t) { if (u) *u = 1300000
 const char *hb_hal_storage_root(void) { return "/storage"; }
 hb_result_t hb_hal_power_battery(int *p, bool *c) { if (p) *p = 78; if (c) *c = false; return HB_OK; }
 hb_result_t hb_hal_power_temp(float *c) { if (c) *c = 41.5f; return HB_OK; }
+// ---- CSI (no radio in the host build) ---------------------------------------
+hb_result_t hb_hal_wifi_csi(bool on, void (*cb)(const int8_t *buf, uint16_t len, int8_t rssi))
+{
+    (void)on; (void)cb; return HB_OK;
+}
+uint32_t hb_hal_wifi_csi_count(void) { return 0; }
+
+// No PSRAM on a desktop: the render harness says so rather than pretending.
+bool hb_hal_board_psram_present(void) { return false; }
+uint32_t hb_hal_board_psram_total_kb(void) { return 0; }
 #else
 int hb_hal_host_unused(void) { return 0; }
 #endif

@@ -57,6 +57,10 @@ static const hb_claim_t hb_claims[] = {
     { "C23", "PROBE FLOOD",           HB_CAP_REFUSED },
     { "C24", "AUTH FLOOD",            HB_CAP_REFUSED },
     { "C25", "MESSAGE SPAM",          HB_CAP_REFUSED },    /* no modem, no mail path */
+    /* CSI motion: the code is here and it is receive only, but the threshold has
+     * never been set in a still room on a board, so it is unproven rather than
+     * proven. */
+    { "C26", "CSI MOTION",            HB_CAP_UNPROVEN },
 };
 #define HB_CLAIM_COUNT (sizeof(hb_claims) / sizeof(hb_claims[0]))
 
@@ -104,6 +108,7 @@ static const hb_app_claim_t hb_app_claims[] = {
     { "ir",      "C15" },
     { "gpio",    "C16" },
     { "monitor", "C05" },   /* the coverage duty figure */
+    { "csi",     "C26" },
 };
 
 static inline const char *hb_claim_for_app(const char *app)

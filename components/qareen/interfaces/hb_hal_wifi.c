@@ -156,6 +156,45 @@ void hb_hal_wifi_capture_stats(uint32_t *frames, uint32_t *drops)
     if (drops) *drops = s_cap_drops;
 }
 
+static void (*s_csi_cb)(const int8_t *buf, uint16_t len, int8_t rssi);
+static volatile uint32_t s_csi_count;
+
+static void csi_rx(void *ctx, wifi_csi_info_t *d)
+{
+    (void)ctx;
+    if (!s_csi_cb || !d || !d->buf || !d->len) return;
+    s_csi_count++;
+    s_csi_cb(d->buf, d->len, (int8_t)d->rx_ctrl.rssi);
+}
+
+hb_result_t hb_hal_wifi_csi(bool on, void (*cb)(const int8_t *buf, uint16_t len, int8_t rssi))
+{
+    if (on && ensure_init() != HB_OK) return HB_ERR_NO_HW;
+    if (!on) {
+        esp_wifi_set_csi(false);
+        esp_wifi_set_promiscuous(false);
+        s_csi_cb = NULL;
+        return HB_OK;
+    }
+    s_csi_cb = cb;
+    s_csi_count = 0;
+    wifi_csi_config_t cfg;
+    memset(&cfg, 0, sizeof cfg);
+    cfg.lltf_en = true;
+    cfg.htltf_en = true;
+    cfg.ltf_merge_en = true;
+    cfg.channel_filter_en = false;
+    cfg.manu_scale = false;
+    if (esp_wifi_set_promiscuous(true) != ESP_OK) return HB_ERR;
+    if (esp_wifi_set_csi_rx_cb(csi_rx, NULL) != ESP_OK) return HB_ERR;
+    if (esp_wifi_set_csi_config(&cfg) != ESP_OK) return HB_ERR;
+    if (esp_wifi_set_csi(true) != ESP_OK) return HB_ERR;
+    HB_LOGI("wifi", "csi on, receive only");
+    return HB_OK;
+}
+
+uint32_t hb_hal_wifi_csi_count(void) { return s_csi_count; }
+
 hb_result_t hb_hal_wifi_promiscuous(bool on, void (*cb)(const uint8_t *frame, int len, int8_t rssi))
 {
     if (on && ensure_init() != HB_OK) return HB_ERR_NO_HW;

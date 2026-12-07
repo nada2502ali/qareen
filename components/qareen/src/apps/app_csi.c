@@ -1,0 +1,132 @@
+#include "hb_apps.h"
+#include "hb_hal.h"
+#include "hb_toolkit.h"
+#include "hb_theme.h"
+#include <stdio.h>
+#include <string.h>
+
+// Channel state information as a motion sensor: a still room gives a flat
+// amplitude profile across the subcarriers, a person moving through the path
+// changes it. Receive only. Nothing here is calibrated, and the screen says so:
+// the threshold is a shape, not a measurement, until it has been set in a still
+// room on a real board.
+
+static volatile uint32_t s_pkts;
+static volatile uint16_t s_metric;      // 0..1000, mean absolute deviation
+static uint16_t s_base;                 // slow baseline, updated from the UI
+static bool s_running;
+static lv_obj_t *s_spark, *s_state, *s_read, *s_base_lab;
+
+static void csi_cb(const int8_t *buf, uint16_t len, int8_t rssi)
+{
+    (void)rssi;
+    // Runs in the Wi-Fi task: no allocation, no logging, no LVGL, one pass to the
+    // mean and one to the deviation.
+    int32_t sum = 0;
+    for (uint16_t i = 0; i < len; i++) sum += buf[i];
+    int32_t mean = len ? sum / (int32_t)len : 0;
+    int32_t dev = 0;
+    for (uint16_t i = 0; i < len; i++) {
+        int32_t d = buf[i] - mean;
+        dev += d < 0 ? -d : d;
+    }
+    int32_t m = len ? dev / (int32_t)len : 0;
+    if (m > 1000) m = 1000;
+    s_metric = (uint16_t)m;
+    s_pkts++;
+}
+
+static void start_csi(void)
+{
+    if (s_running) return;
+    if (hb_hal_radio_acquire("csi", HB_RADIO_MONITOR) != HB_OK) return;
+    if (hb_hal_wifi_csi(true, csi_cb) != HB_OK) { hb_hal_radio_release("csi"); return; }
+    s_pkts = 0;
+    s_base = 0;
+    s_running = true;
+    if (s_spark) hb_spark_clear(s_spark);
+}
+
+static void stop_csi(void)
+{
+    if (!s_running) return;
+    hb_hal_wifi_csi(false, NULL);
+    hb_hal_radio_release("csi");
+    s_running = false;
+}
+
+static void tick_cb(lv_timer_t *t)
+{
+    (void)t;
+    if (!s_read) return;
+    uint16_t m = s_metric;
+    // The baseline follows the room slowly; a spike above twice the baseline is
+    // reported as motion. Uncalibrated on purpose, and labelled that way.
+    if (s_base == 0) s_base = m;
+    else s_base = (uint16_t)((s_base * 15 + m) / 16);
+
+    const char *state;
+    uint32_t col;
+    if (!s_running) { state = "stopped"; col = HB_C_DISABLED; }
+    else if (s_pkts == 0) { state = "no frames: nothing heard"; col = HB_C_WARN; }
+    else if (s_base > 0 && m > (uint16_t)(s_base * 2) && m > 40) { state = "motion"; col = HB_C_WARN; }
+    else { state = "still"; col = HB_C_OK; }
+
+    if (s_state) { lv_label_set_text(s_state, state); lv_obj_set_style_text_color(s_state, hb_hex(col), 0); }
+    if (s_read) {
+        char b[64];
+        snprintf(b, sizeof(b), "%u pkts   metric %u   baseline %u", (unsigned)s_pkts, (unsigned)m, (unsigned)s_base);
+        lv_label_set_text(s_read, b);
+    }
+    if (s_spark && s_running && s_pkts) hb_spark_push(s_spark, (int8_t)(m > 127 ? 127 : m));
+}
+
+static void toggle_cb(lv_event_t *e)
+{
+    (void)e;
+    if (s_running) stop_csi();
+    else start_csi();
+}
+
+static lv_obj_t *view(lv_obj_t *parent)
+{
+    lv_obj_t *p = hb_app_panel(parent, "CSI MOTION", 150);
+    lv_obj_t *body = lv_obj_create(p);
+    lv_obj_remove_style_all(body);
+    lv_obj_set_size(body, lv_pct(100), 110);
+    lv_obj_align(body, LV_ALIGN_TOP_LEFT, 0, 18);
+    lv_obj_set_flex_flow(body, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(body, 4, 0);
+
+    s_state = hb_app_row(body, "State", "stopped", HB_C_DISABLED);
+    s_state = lv_obj_get_child(s_state, 1);
+    s_read = hb_app_row(body, "Reading", "--", HB_C_TXT2);
+    s_read = lv_obj_get_child(s_read, 1);
+
+    lv_obj_t *cp = hb_app_panel(parent, "METRIC OVER TIME", 96);
+    s_spark = hb_spark(cp, 700, 40, 0, 127);
+    lv_obj_align(s_spark, LV_ALIGN_TOP_LEFT, 0, 20);
+
+    hb_app_note(parent, "Receive only. The metric is the mean deviation of the subcarrier amplitudes: a shape, not a "
+                        "measurement. The threshold is uncalibrated until it is set in a still room on a real board, so "
+                        "treat 'motion' as 'the channel changed', and nothing more.", HB_C_TXT2);
+
+    lv_obj_t *bar = hb_app_panel(parent, NULL, 44);
+    lv_obj_set_flex_flow(bar, LV_FLEX_FLOW_ROW);
+    hb_button(bar, "START / STOP", HB_C_OK, toggle_cb, NULL);
+
+    lv_timer_create(tick_cb, 500, NULL);
+    (void)s_base_lab;
+    return body;
+}
+
+static hb_result_t start(void) { start_csi(); return HB_OK; }
+static void stop(void) { stop_csi(); }
+
+static const hb_app_t APP = {
+    .id = "csi", .name = "CSI Motion", .summary = "Motion from channel state, receive only",
+    .cat = HB_CAT_DEFENSIVE, .perms = HB_PERM_NET_READ, .icon = "monitor",
+    .start = start, .stop = stop, .view = view,
+};
+
+void hb_app_csi_register(void) { hb_app_register(&APP); }
