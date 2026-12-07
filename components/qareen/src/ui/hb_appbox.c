@@ -260,10 +260,10 @@ lv_obj_t *hb_appbox_begin(lv_obj_t *parent, const char *scope, const char *icon_
         lv_obj_set_width(ax, lv_pct(82));
         lv_obj_set_height(ax, (lv_coord_t)lh_micro);
         lv_label_set_long_mode(ax, LV_LABEL_LONG_DOT);
-        /* The SIM tag belongs with the data, but on a 240 px row the three chips
-         * squeezed the app's name to "Wi-...". It rides on the second line,
-         * where there is room for it and for the axes. */
-        if (hb_hal_simulated()) chip(r2, "SIM", HB_C_WARN, HB_C_WARN, f_micro, (lv_coord_t)line_micro);
+        /* The fixture tag is drawn by the status bar, which every page carries.
+         * It used to be drawn here as well, and only here: two of the twelve apps
+         * that read the host HAL had a tag and ten had none. One owner, in the
+         * one place no page can omit. */
         /* Line one: the name, what the app may touch, the verdict. Line two: the
          * axes, the fixture tag and the state. The split is by width, measured:
          * with the state on line one the name was squeezed to "Wi-...". */
@@ -288,7 +288,8 @@ lv_obj_t *hb_appbox_begin(lv_obj_t *parent, const char *scope, const char *icon_
          * harness and a value that came from a radio look identical on a screen,
          * which is exactly why this tag is drawn by the product and not by the
          * harness. */
-        if (hb_hal_simulated()) chip(strip, "SIM", HB_C_WARN, HB_C_WARN, f_micro, (lv_coord_t)strip_h - 2);
+        /* Fixture tagging is the status bar's job now: see the comment in the
+         * short-panel branch above. */
 
         c->state = hb_label(strip, "", HB_C_TXT2, f_micro);
         lv_obj_set_style_pad_left(c->state, 4, 0);

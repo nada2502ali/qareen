@@ -1,5 +1,6 @@
 #include "hb_widgets.h"
 #include "hb_hal.h"
+#include "hb_hal.h"
 #include "hb_theme.h"
 #include "hb_sys.h"
 #include "hb_icons_px.h"
@@ -231,6 +232,19 @@ lv_obj_t *hb_status_bar(lv_obj_t *parent)
     lv_obj_t *brand = hb_label(left, "QAREEN", HB_C_TXT, f->f_sm);
     lv_obj_set_style_text_letter_space(brand, 2, 0);
     lv_obj_t *ver = hb_chip(left, "v1.0", HB_C_TXT2);
+    /* The fixture tag lives here, in the one element every page carries, because
+     * a tag that lives inside a panel is a tag the next app forgets. Ten apps
+     * draw values from the host HAL and only two of them had a panel that
+     * remembered to say so; a reader took "CC1101 ready" for a measurement. It is
+     * never shed by the loop below: a bar that drops the tag when it is crowded
+     * has kept the wrong fact. */
+    lv_obj_t *sim = NULL;
+    if (hb_hal_simulated()) {
+        sim = hb_chip(left, "SIM", HB_C_WARN);
+        lv_obj_set_style_bg_opa(sim, LV_OPA_TRANSP, 0);
+        lv_obj_set_style_border_width(sim, 1, 0);
+        lv_obj_set_style_border_color(sim, hb_hex(HB_C_WARN), 0);
+    }
 
     lv_obj_t *right = lv_obj_create(bar);
     lv_obj_remove_style_all(right);

@@ -11,15 +11,16 @@ static lv_obj_t *view(lv_obj_t *parent)
     lv_obj_t *p = hb_app_panel(parent, "SUB-GHZ FRONT END", 130);
     lv_obj_t *body = lv_obj_create(p);
     lv_obj_remove_style_all(body);
-    lv_obj_set_size(body, lv_pct(100), 94);
+    /* Three rows of the row height, measured from the rows themselves: the 94
+     * was a guess that pushed the note under the fold on the 240 px panel. */
+    lv_obj_set_size(body, lv_pct(100), LV_SIZE_CONTENT);
     lv_obj_align(body, LV_ALIGN_TOP_LEFT, 0, 20);
     lv_obj_set_flex_flow(body, LV_FLEX_FLOW_COLUMN);
     hb_app_row(body, "Module", present ? "detected" : "not present", present ? HB_C_OK : HB_C_WARN);
     hb_app_row(body, "Status", st, HB_C_TXT);
-    hb_app_row(body, "Transmit", "not compiled in", HB_C_DISABLED);
 
-    hb_app_note(parent, "There is no transmitter path in this build: no code emits on the sub-GHz band, so the "
-                        "device cannot jam or interfere. Capture lands in phase 2 behind the same boundary.",
+    hb_app_note(parent, "No transmitter path: nothing emits on the sub-GHz band, so it cannot jam or "
+                        "interfere. Capture lands in phase 2 behind the same boundary.",
                 HB_C_TXT2);
     return p;
 }

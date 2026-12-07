@@ -190,30 +190,22 @@ static void fit_workspace(lv_obj_t *w)
 {
     if (!w) return;
     lv_obj_update_layout(w);
-    int32_t avail = lv_obj_get_content_height(w);
-    uint32_t n = lv_obj_get_child_count(w);
+    const int32_t avail = lv_obj_get_content_height(w);
+    const uint32_t n = lv_obj_get_child_count(w);
     if (n == 0 || avail <= 0) return;
-    int32_t gap = (int32_t)lv_obj_get_style_pad_row(w, 0);
+    const int32_t gap = (int32_t)lv_obj_get_style_pad_row(w, 0);
     int32_t total = gap * (int32_t)(n - 1);
     for (uint32_t i = 0; i < n; i++) total += lv_obj_get_height(lv_obj_get_child(w, i));
-    if (total <= avail || total <= 0) return;
+    if (total <= avail) return;
 
-    int32_t budget = avail - gap * (int32_t)(n - 1);
-    // A panel squeezed under 36 px is a panel showing half a line. When the floor
-    // does not fit the space, leave the panels at their real heights and let the
-    // workspace scroll: a scrollbar is honest, a 1 px panel is not.
-    if (budget < 36 * (int32_t)n) return;
-    int32_t used = 0;
-    for (uint32_t i = 0; i < n; i++) {
-        lv_obj_t *c = lv_obj_get_child(w, i);
-        int32_t h = lv_obj_get_height(c);
-        int32_t nh = (int32_t)((int64_t)h * budget / total);
-        if (nh < 36) nh = 36;
-        if (used + nh > budget) nh = budget - used;
-        if (nh < 1) nh = 1;
-        lv_obj_set_height(c, nh);
-        used += nh;
-    }
+    // The page is taller than the panel. It used to be scaled down to fit, which
+    // meant a paragraph given 37 px for four lines had its last line cut by the
+    // frame edge: a finished-looking page that had silently dropped a fact. A
+    // child is never shrunk below the height its own line boxes need. The
+    // workspace scrolls instead, which is honest and reversible; a clipped line
+    // is neither.
+    lv_obj_set_scroll_dir(w, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(w, LV_SCROLLBAR_MODE_ON);
     lv_obj_update_layout(w);
 }
 
@@ -662,11 +654,21 @@ lv_obj_t *hb_ui_workspace(lv_obj_t *parent)
     /* The box is the only child of the workspace and it draws its own frame, so
      * 14 px of page padding top and bottom was 28 px of a 240 px panel spent on
      * nothing the box does not already do. 8 px keeps it off the header rule. */
-    lv_obj_set_style_pad_all(w, shortp ? 4 : 8, 0);
-    lv_obj_set_style_pad_row(w, shortp ? 2 : 10, 0);
+    const lv_coord_t dh = lv_display_get_vertical_resolution(lv_obj_get_display(parent));
+    const bool tight = shortp || dh <= 240;
+    lv_obj_set_style_pad_all(w, shortp ? 4 : (tight ? 6 : 8), 0);
+    lv_obj_set_style_pad_row(w, shortp ? 2 : (tight ? 6 : 10), 0);
     lv_obj_set_flex_flow(w, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_scroll_dir(w, LV_DIR_VER);
-    lv_obj_set_scrollbar_mode(w, LV_SCROLLBAR_MODE_ACTIVE);
+    lv_obj_set_scrollbar_mode(w, LV_SCROLLBAR_MODE_ON);
+    /* A page that continues below the fold has to say so. The default bar is a
+     * hairline in the panel colour and reads as nothing, which made a scrollable
+     * page look like a page with a line cut off it. Three pixels of ink on the
+     * right edge is the difference between "there is more" and "this is broken". */
+    lv_obj_set_style_width(w, 4, LV_PART_SCROLLBAR);
+    lv_obj_set_style_bg_color(w, hb_hex(HB_C_TXT2), LV_PART_SCROLLBAR);
+    lv_obj_set_style_bg_opa(w, LV_OPA_70, LV_PART_SCROLLBAR);
+    lv_obj_set_style_radius(w, 0, LV_PART_SCROLLBAR);
     // A flex item does not shrink below its content unless it is allowed to.
     // Without this the workspace grew past the page on every app that has more
     // panels than the panel is tall, and pushed the action bar and the activity
