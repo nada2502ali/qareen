@@ -1,13 +1,11 @@
 #include "hb_theme.h"
 
-/* Spleen, converted from the design package's outlines with lv_font_conv.
- * One object per cell height used by hb_faces[]. No Montserrat anywhere. */
-extern const lv_font_t hb_font_5x8;
-extern const lv_font_t hb_font_6x12;
-extern const lv_font_t hb_font_8x16;
-extern const lv_font_t hb_font_12x24;
-extern const lv_font_t hb_font_16x32;
-extern const lv_font_t hb_font_32x64;
+/* One face for the whole UI: Montserrat. The 5x7 pixel faces this file used to declare
+ * are gone - they drew 5 and S, 0 and O, 8 and B, 6 and b as the same shape at every size
+ * they exist in, and a number read at a glance cannot be a coin toss against a letter
+ * (G1 in check_layout.py measures it). The header here said "No Montserrat anywhere" for
+ * as long as the code below returned Montserrat, with six dead Spleen externs between the
+ * two statements (Q46). */
 
 static hb_fonts_t s_f;
 static lv_style_t s_card, s_card_sel;

@@ -133,3 +133,9 @@ void hb_bars_set(lv_obj_t *obj, const uint8_t *values, uint8_t n, int8_t sel);
 lv_obj_t *hb_spark(lv_obj_t *parent, uint16_t w, uint16_t h, int8_t lo, int8_t hi);
 void hb_spark_push(lv_obj_t *obj, int8_t value);
 void hb_spark_clear(lv_obj_t *obj);
+
+// Shorten src until it fits max_px in font f, cutting on a space where there is one and
+// marking the cut. Returns true when it had to shorten. One implementation, because a
+// second truncation loop in a second file measured the full string on every pass and ran
+// the text to nothing (Q45).
+bool hb_text_fit(char *dst, size_t dst_n, const char *src, int max_px, const lv_font_t *f);

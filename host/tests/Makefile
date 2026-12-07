@@ -12,7 +12,7 @@
 
 # Same defaults as host/render: the vendored tree `make -C host/render vendor` fetches,
 # overridable for a machine that already has an ESP-IDF checkout.
-MBED_SRC ?= ../../components/mbedtls
+MBED_SRC ?= ../../host/vendor/mbedtls
 MBED_BUILD ?= /tmp/hb-mbed-$(notdir $(abspath $(MBED_SRC)))
 MBED_LIB := $(MBED_BUILD)/library/libmbedcrypto.a
 CFLAGS := -O1 -g -Wall -Wextra -Wno-unused-parameter -Wvla -Werror -fstack-protector-strong \

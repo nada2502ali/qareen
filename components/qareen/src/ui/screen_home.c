@@ -182,14 +182,11 @@ void hb_screen_home_build(lv_obj_t *parent)
         // fighting the header for room (docs/LAYOUT.md, drop order step 5).
         const lv_font_t *sf = hb_font_for_cell(g.face->micro.cell_h);
         char sbuf[40];
-        int max_w = (int)g.avail;
-        if ((int)hb_text_w(scope, sf) > max_w) {
-            size_t cut = strlen(scope);
-            while (cut > 0 && (int)hb_text_w(scope, sf) > max_w) cut--;
-            snprintf(sbuf, sizeof sbuf, "%.*s", (int)cut, scope);
-        } else {
-            snprintf(sbuf, sizeof sbuf, "%s", scope);
-        }
+        /* This loop measured the whole scope string on every pass, so `cut` walked to 0
+         * and the strip printed nothing at all on every narrow profile (Q45). It is the
+         * toolkit's fitter now - the same one the header and footer use - so the cut is
+         * measured against the shortened text and a space, not a byte, is where it lands. */
+        hb_text_fit(sbuf, sizeof sbuf, scope, (int)g.avail, sf);
         lv_obj_t *sl = hb_label(parent, sbuf, HB_C_TXT2, sf);
         // Inside the strip with 2 px above and below: text touching its own
         // strip edge is clipped, which is what happened at 288..305 in a strip

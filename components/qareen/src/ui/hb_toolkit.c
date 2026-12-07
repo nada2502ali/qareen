@@ -64,7 +64,7 @@ void hb_lay_text(const char *s)
 }
 
 // Defined with the tile below; the header measures its strings with it too.
-static bool fit_text(char *dst, size_t dst_n, const char *src, int max_px, const lv_font_t *f);
+bool hb_text_fit(char *dst, size_t dst_n, const char *src, int max_px, const lv_font_t *f);
 
 // One ellipsis glyph when the face has it, two dots when it does not. The marker
 // is part of the promise, so the checker asserts the marker that was actually
@@ -303,7 +303,7 @@ static void row_draw_cb(lv_event_t *e)
         char vbuf[48];
         bool vcut = false;
         if (c->vf && vw > half) {
-            vcut = fit_text(vbuf, sizeof vbuf, c->value, half, c->vf);
+            vcut = hb_text_fit(vbuf, sizeof vbuf, c->value, half, c->vf);
             if (vcut) {
                 ld.text = vbuf;
                 vw = (int)hb_text_w(vbuf, c->vf);
@@ -468,7 +468,7 @@ static void header_draw_cb(lv_event_t *e)
     int id_max = right_limit - pad - (box.x1 + pad);
     if (id_max < 8) id_max = 8;
     char idbuf[24];
-    bool idt = fit_text(idbuf, sizeof idbuf, c->id, id_max, c->f);
+    bool idt = hb_text_fit(idbuf, sizeof idbuf, c->id, id_max, c->f);
     int iw = (int)hb_text_w(idbuf, c->f);
     if (idbuf[0]) {
         ld.text = idbuf;
@@ -486,7 +486,7 @@ static void header_draw_cb(lv_event_t *e)
     int scope_max = right_limit - scope_x;
     if (w >= 300 && c->scope[0] && scope_max > 24) {
         char sbuf[40];
-        bool st = fit_text(sbuf, sizeof sbuf, c->scope, scope_max, c->f);
+        bool st = hb_text_fit(sbuf, sizeof sbuf, c->scope, scope_max, c->f);
         int sw = (int)hb_text_w(sbuf, c->f);
         ld.text = sbuf;
         ld.color = lv_color_hex(HB_C_TXT2);
@@ -655,7 +655,7 @@ typedef struct {
 // Cut on a space where one is available, and measure the result with the face
 // rather than guessing. Returns true when the string had to be shortened, so the
 // caller records it and the harness can insist the marker is present (A6).
-static bool fit_text(char *dst, size_t dst_n, const char *src, int max_px, const lv_font_t *f)
+bool hb_text_fit(char *dst, size_t dst_n, const char *src, int max_px, const lv_font_t *f)
 {
     if (!dst || dst_n < 5) return false;
     dst[0] = 0;
@@ -822,7 +822,7 @@ lv_obj_t *hb_tile(lv_obj_t *parent, const hb_geo_out_t *g, const hb_tile_cfg_t *
     // is set in the micro face rather than shown as "CREDENTIAL..".
     c->lf = hb_font_for_cell(g->face->body.cell_h);
     c->label_h = c->lf->line_height;
-    c->label_trunc = (uint8_t)fit_text(c->label, sizeof c->label, cfg->label, max_w, c->lf);
+    c->label_trunc = (uint8_t)hb_text_fit(c->label, sizeof c->label, cfg->label, max_w, c->lf);
     // Step down through the smaller faces before cutting. A name with a space in it
     // is not shortened while a face exists that can hold it whole: "Sub-GHz Lab" is
     // 95 px at the body face, 83 at the micro face, and 71 at the small face, which
@@ -835,7 +835,7 @@ lv_obj_t *hb_tile(lv_obj_t *parent, const hb_geo_out_t *g, const hb_tile_cfg_t *
         const lv_font_t *sf = hb_font_for_cell(k_step[k]);
         if (sf == c->lf) continue;
         char alt[28];
-        bool at = fit_text(alt, sizeof alt, cfg->label, max_w, sf);
+        bool at = hb_text_fit(alt, sizeof alt, cfg->label, max_w, sf);
         if (!alt[0]) continue;
         if (!at || strlen(alt) > strlen(c->label)) {
             snprintf(c->label, sizeof c->label, "%s", alt);
@@ -849,7 +849,7 @@ lv_obj_t *hb_tile(lv_obj_t *parent, const hb_geo_out_t *g, const hb_tile_cfg_t *
     // Without a badge the state has the whole cell width on its own line. Fitting
     // it to a zero-width badge is what silently emptied it on the 90 px panels.
     int sub_max = c->badge_w ? (int)c->badge_w - 2 : (int)g->cell_w - 2 * (int)g->pad;
-    c->sub_trunc = (uint8_t)fit_text(c->sub, sizeof c->sub, state_txt, sub_max, c->sf);
+    c->sub_trunc = (uint8_t)hb_text_fit(c->sub, sizeof c->sub, state_txt, sub_max, c->sf);
     c->sub_w = hb_text_w(c->sub, c->sf);
     c->has_claim = cl != NULL;
     // A tile with no claim is not a proven one: the derived state for a missing

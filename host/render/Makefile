@@ -31,7 +31,7 @@ render: $(OBJ)
 # something about code the device does not run. MBED_SRC is overridable for a machine that
 # already has an ESP-IDF checkout.
 MBED_VERSION ?= 3.6.7
-MBED_SRC ?= ../../components/mbedtls
+MBED_SRC ?= ../../host/vendor/mbedtls
 MBED_BUILD ?= /tmp/hb-mbed-$(notdir $(abspath $(MBED_SRC)))
 MBED_LIB := $(MBED_BUILD)/library/libmbedcrypto.a
 OBJC := $(patsubst %.c,objc/%.o,$(notdir $(SRC_LVGL) $(SRC_HB) ../../components/qareen/src/core/hb_crypto.c $(SRC_HOST)))
@@ -136,18 +136,24 @@ vendor:
 	  tar xzf /tmp/lvgl-dl/lvgl.tgz -C /tmp/lvgl-dl && \
 	  mv /tmp/lvgl-dl/lvgl-$(LVGL_VERSION) ../../components/lvgl; }
 	@echo "vendor: components/lvgl present (LVGL $(LVGL_VERSION))"
-	@test -d ../../components/mbedtls || { \
-	  echo "vendor: fetching mbedtls v$(MBED_VERSION) into components/mbedtls"; \
-	  mkdir -p /tmp/mbed-dl && \
+	@test -d ../../host/vendor/mbedtls || { \
+	  echo "vendor: fetching mbedtls v$(MBED_VERSION) into host/vendor/mbedtls"; \
+	  mkdir -p /tmp/mbed-dl ../../host/vendor && \
 	  curl -sSL "https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-$(MBED_VERSION)/mbedtls-$(MBED_VERSION).tar.bz2" \
 	       -o /tmp/mbed-dl/mbedtls.tar.bz2 && \
 	  tar xjf /tmp/mbed-dl/mbedtls.tar.bz2 -C /tmp/mbed-dl && \
-	  mv /tmp/mbed-dl/mbedtls-$(MBED_VERSION) ../../components/mbedtls; }
-	@echo "vendor: components/mbedtls present (mbedtls $(MBED_VERSION))"
+	  mv /tmp/mbed-dl/mbedtls-$(MBED_VERSION) ../../host/vendor/mbedtls; }
+	@echo "vendor: host/vendor/mbedtls present (mbedtls $(MBED_VERSION))"
 # The release tarball, not the git tag archive: the tag archive has no framework/
 # submodule, and mbedtls 3.6 refuses to configure without it ("ModuleNotFoundError:
 # mbedtls_framework"). The release tarball bundles it, which is what makes a bare
 # archive able to build the crypto suites with one command and no ESP-IDF.
+#
+# host/vendor/, not components/: ESP-IDF treats every directory under components/ as one
+# of its own components and fails the device build on mbedtls's own CMakeLists. LVGL is
+# different - its tree carries an IDF port and is meant to sit there. Learned by running
+# the device build after vendoring it into components/, which is the only way that would
+# have been noticed.
 
 cbmc-check:
 	@python3 ../tests/check_cbmc.py

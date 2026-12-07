@@ -519,7 +519,16 @@ void hb_appbox_options(lv_obj_t *box, const hb_opt_t *opts, uint8_t n)
     for (uint8_t i = 0; i < n; i++) {
         const hb_opt_t *o = &opts[i];
         lv_obj_t *row = hb_row(c->opts, gr, o->key, o->value, false, lv_pct(100));
-        if (!row) continue;
+        if (!row) {
+            /* c->n is the new count but this slot still holds the previous build's row
+             * and key, and that row was freed by lv_obj_clean above. hb_appbox_set_value()
+             * matches on the key and then writes through the row, so the next refresh that
+             * asked for a key present in both lists wrote through freed memory (Q47). */
+            c->rows[i] = NULL;
+            c->keys[i] = NULL;
+            c->kinds[i] = HB_OPT_READOUT;   // not focusable: nothing here to focus
+            continue;
+        }
 
         /* Colour carries the kind, so the surface reads as one control
          * vocabulary: an action is the accent, a value you can change is ink
@@ -594,7 +603,7 @@ void hb_appbox_set_value(lv_obj_t *box, const char *key, const char *value)
     box_ctx_t *c = ctx_of(box);
     if (!c || !key) return;
     for (uint8_t i = 0; i < c->n; i++) {
-        if (c->keys[i] && strcmp(c->keys[i], key) == 0) {
+        if (c->rows[i] && c->keys[i] && strcmp(c->keys[i], key) == 0) {
             hb_row_set_value(c->rows[i], value);
             return;
         }
