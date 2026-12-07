@@ -5,15 +5,14 @@
 #include "hb_hal.h"
 #include <stdio.h>
 #include <string.h>
-#include <stdlib.h>
 
 #define HB_OPT_MAX 12
 
 typedef struct {
-    lv_obj_t *box, *strip, *body, *opts, *counter, *footer, *state;
-    int32_t box_h, opts_h;
+    lv_obj_t *box, *strip, *strip2, *body, *opts, *counter, *footer, *state;
+    int32_t box_h, opts_h, strip_h;
     uint8_t row_h;
-    bool body_used;
+    bool body_used, body_visible;
     lv_obj_t *rows[HB_OPT_MAX];
     const char *keys[HB_OPT_MAX];
     hb_opt_kind_t kinds[HB_OPT_MAX];
@@ -33,6 +32,50 @@ static lv_obj_t *rule(lv_obj_t *parent)
     lv_obj_set_style_bg_color(r, hb_hex(HB_C_LINE), 0);
     lv_obj_set_style_bg_opa(r, LV_OPA_COVER, 0);
     lv_obj_clear_flag(r, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+    return r;
+}
+
+static int32_t text_width(const char *s, const lv_font_t *f)
+{
+    return (s && s[0]) ? (int32_t)lv_text_get_width(s, (uint32_t)strlen(s), f, 0) : 0;
+}
+
+/* A bordered word. The scope, the claim and the SIM tag are all drawn with this
+ * so the three read as the same kind of statement: a fact about this screen,
+ * not a control. The width is measured from the text rather than left to content
+ * sizing: a content-sized box nested inside a content-sized row resolved to
+ * nothing and the chip came out as "UNPROV" with its borders on the letters. */
+static lv_obj_t *chip(lv_obj_t *parent, const char *text, uint32_t fg, uint32_t border,
+                      const lv_font_t *f, lv_coord_t h)
+{
+    if (!text || !text[0]) return NULL;
+    lv_obj_t *c = lv_obj_create(parent);
+    lv_obj_remove_style_all(c);
+    /* As tall as the line it sits in, not as tall as the font's line box: a chip
+     * taller than its line was drawn over the line below it. */
+    lv_obj_set_size(c, (lv_coord_t)(text_width(text, f) + 10), h);
+    lv_obj_set_style_border_width(c, 1, 0);
+    lv_obj_set_style_border_color(c, hb_hex(border), 0);
+    lv_obj_set_style_pad_hor(c, 4, 0);
+    lv_obj_set_style_pad_ver(c, 0, 0);
+    lv_obj_clear_flag(c, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_flex_flow(c, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(c, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    hb_label(c, text, fg, f);
+    return c;
+}
+
+/* One line of a multi-line identity strip: the fact on the left, the chips that
+ * qualify it on the right. */
+static lv_obj_t *strip_line(lv_obj_t *parent, int32_t h)
+{
+    lv_obj_t *r = lv_obj_create(parent);
+    lv_obj_remove_style_all(r);
+    lv_obj_set_size(r, lv_pct(100), (lv_coord_t)h);
+    lv_obj_set_flex_flow(r, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(r, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(r, 4, 0);
+    lv_obj_clear_flag(r, LV_OBJ_FLAG_SCROLLABLE);
     return r;
 }
 
@@ -102,7 +145,9 @@ lv_obj_t *hb_appbox_begin(lv_obj_t *parent, const char *scope, const char *icon_
     hb_geo_out_t g;
     hb_geo((uint16_t)W, (uint16_t)H, &g);
     const bool small = g.cls <= 1;
-    const lv_coord_t pad = small ? 3 : 6;
+    /* The frame's own padding comes out of the option rows, and on a 135 px
+     * panel 6 px of it top and bottom is most of a row. Small panels get 2. */
+    const lv_coord_t pad = (H < 160) ? 1 : (small ? 3 : 6);
 
     lv_obj_t *box = lv_obj_create(parent);
     lv_obj_remove_style_all(box);
@@ -119,7 +164,10 @@ lv_obj_t *hb_appbox_begin(lv_obj_t *parent, const char *scope, const char *icon_
     lv_obj_set_style_border_color(box, hb_hex(HB_C_LINE), 0);
     lv_obj_set_style_radius(box, 0, 0);
     lv_obj_set_style_pad_all(box, pad, 0);
-    lv_obj_set_style_pad_row(box, small ? 2 : 3, 0);
+    /* A 135 px panel cannot spend two rules and five 2 px gaps on chrome: it
+     * needs the pixels for a second option row. */
+    lv_obj_set_style_pad_row(box, (H < 160) ? 1 : (small ? 2 : 3), 0);
+
     lv_obj_set_flex_flow(box, LV_FLEX_FLOW_COLUMN);
     lv_obj_clear_flag(box, LV_OBJ_FLAG_SCROLLABLE);
 
@@ -132,54 +180,100 @@ lv_obj_t *hb_appbox_begin(lv_obj_t *parent, const char *scope, const char *icon_
     lv_obj_add_event_cb(box, box_free_cb, LV_EVENT_DELETE, c);
 
     /* Identity strip: which application this is, and what it may touch. The
-     * scope word is the box's own statement, not a claim badge; the page header
-     * above already carries the claim state, and one vocabulary per place is
-     * what stops a reader taking a category for a verdict. */
+     * scope word is the box's own statement, not a claim badge; where the page
+     * header exists it carries the claim state, and one vocabulary per place is
+     * what stops a reader taking a category for a verdict. Where the panel has no
+     * page header (a 135 px Cardputer) the strip is the only place the name, the
+     * claim and the three axes can live, so it carries them and takes two lines.
+     * One owner per fact, chosen by panel. */
+    const bool in_box = hb_ui_header_in_box();
+    const int32_t line_body = (int32_t)g.face->body.cell_h + (in_box ? 2 : 4);
+    /* Two lines on a 135 px panel have to pay for themselves: the second one gets
+     * its cell plus four, which is enough for a chip and not a pixel more. */
+    const int32_t line_micro = (int32_t)g.face->micro.cell_h + 2;
+    const int32_t strip_h = in_box ? (line_body + line_micro)
+                                   : (bh < 70 ? line_micro : line_body);
+    c->strip_h = strip_h;
+    const lv_font_t *f_micro = hb_font_for_cell(g.face->micro.cell_h);
+
     lv_obj_t *strip = lv_obj_create(box);
     c->strip = strip;
     lv_obj_remove_style_all(strip);
-    lv_obj_set_size(strip, lv_pct(100), bh < 70 ? g.face->micro.cell_h + 2 : g.face->body.cell_h + 4);
-    lv_obj_set_flex_flow(strip, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(strip, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_column(strip, small ? 4 : 6, 0);
+    lv_obj_set_size(strip, lv_pct(100), strip_h);
     lv_obj_clear_flag(strip, LV_OBJ_FLAG_SCROLLABLE);
 
-    if (icon_key && icon_key[0])
-        hb_icon(strip, hb_icon_from_key(icon_key), small ? 8 : 16, HB_C_TXT2);
+    if (in_box) {
+        lv_obj_set_flex_flow(strip, LV_FLEX_FLOW_ROW);
+        lv_obj_set_flex_align(strip, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        lv_obj_set_style_pad_column(strip, 4, 0);
 
-    if (scope && scope[0]) {
-        lv_obj_t *chip = lv_obj_create(strip);
-        lv_obj_remove_style_all(chip);
-        lv_obj_set_size(chip, LV_SIZE_CONTENT, g.face->micro.cell_h + 2);
-        lv_obj_set_style_border_width(chip, 1, 0);
-        lv_obj_set_style_border_color(chip, hb_hex(HB_C_LINE), 0);
-        lv_obj_set_style_pad_hor(chip, 4, 0);
-        lv_obj_set_style_pad_ver(chip, 0, 0);
-        lv_obj_clear_flag(chip, LV_OBJ_FLAG_SCROLLABLE);
-        lv_obj_set_flex_flow(chip, LV_FLEX_FLOW_ROW);
-        lv_obj_set_flex_align(chip, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-        hb_label(chip, scope, HB_C_TXT2, hb_font_for_cell(g.face->micro.cell_h));
+        lv_obj_t *r1 = strip;
+        lv_obj_set_height(r1, (lv_coord_t)line_body);
+        /* The title at the micro face on a short panel: at the body face it took
+         * the room the claim chip needed and the chip was squeezed. */
+        lv_obj_t *title = hb_label(r1, hb_ui_app_title_text(), HB_C_TXT, f_micro);
+        lv_obj_set_flex_grow(title, 1);
+        /* An explicit height and a clip instead of a wrap: a label left to its own
+         * line box in a 14 px row was drawn half above the row's top edge. */
+        lv_obj_set_height(title, (lv_coord_t)line_body - 2);
+        lv_label_set_long_mode(title, LV_LABEL_LONG_DOT);
+        if (scope && scope[0]) chip(r1, scope, HB_C_TXT2, HB_C_LINE, f_micro, (lv_coord_t)line_body - 2);
+        chip(r1, hb_ui_app_chip_text(), hb_ui_app_chip_color(), hb_ui_app_chip_color(), f_micro,
+             (lv_coord_t)line_body - 2);
+
+
+        /* The second line is a sibling of the first, not a child of a column: two
+         * rows nested inside one strip were laid out six pixels apart and drew
+         * through each other. The box already stacks its children by explicit
+         * height, so the second line uses that instead of a second layout. */
+        lv_obj_t *r2 = strip_line(box, line_micro);
+        c->strip2 = r2;
+        /* The axes line gets the width of the row minus one word, and it does not
+         * wrap: a label's default long mode is WRAP, so a line that did not fit
+         * spilled onto a second row and drew through the line below it. */
+        lv_obj_t *ax = hb_label(r2, hb_ui_app_axes_text(), HB_C_TXT2, f_micro);
+        /* A fixed share of the line rather than a growing one: the label's own
+         * line box is taller than the row, and left to flex it took the row's
+         * height with it and drew over the line above. */
+        lv_obj_set_width(ax, lv_pct(82));
+        lv_obj_set_height(ax, (lv_coord_t)line_micro - 2);
+        lv_label_set_long_mode(ax, LV_LABEL_LONG_DOT);
+        /* The SIM tag belongs with the data, but on a 240 px row the three chips
+         * squeezed the app's name to "Wi-...". It rides on the second line,
+         * where there is room for it and for the axes. */
+        if (hb_hal_simulated()) chip(r2, "SIM", HB_C_WARN, HB_C_WARN, f_micro, (lv_coord_t)line_micro);
+        /* Line one: the name, what the app may touch, the verdict. Line two: the
+         * axes, the fixture tag and the state. The split is by width, measured:
+         * with the state on line one the name was squeezed to "Wi-...". */
+        /* The state word is the one fact that gives way on a short panel. At this
+         * font the axes needs 82% of a 240 px row, and with the state beside it the
+         * axes lost its third fact ("...CF NONE R"). The state is still spoken by
+         * the footer (READY / SCANNING), so nothing is hidden by dropping it here. */
+        c->state = hb_label(r2, "", HB_C_TXT2, f_micro);
+        lv_obj_set_style_pad_left(c->state, 4, 0);
+        if (hb_ui_header_in_box()) lv_obj_add_flag(c->state, LV_OBJ_FLAG_HIDDEN);
+    } else {
+        lv_obj_set_flex_flow(strip, LV_FLEX_FLOW_ROW);
+        lv_obj_set_flex_align(strip, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        lv_obj_set_style_pad_column(strip, small ? 4 : 6, 0);
+
+        if (icon_key && icon_key[0])
+            hb_icon(strip, hb_icon_from_key(icon_key), small ? 8 : 16, HB_C_TXT2);
+
+        if (scope && scope[0]) chip(strip, scope, HB_C_TXT2, HB_C_LINE, f_micro, (lv_coord_t)strip_h - 2);
+
+        /* Fixture data says so on the frame. A value that came from a test
+         * harness and a value that came from a radio look identical on a screen,
+         * which is exactly why this tag is drawn by the product and not by the
+         * harness. */
+        if (hb_hal_simulated()) chip(strip, "SIM", HB_C_WARN, HB_C_WARN, f_micro, (lv_coord_t)strip_h - 2);
+
+        c->state = hb_label(strip, "", HB_C_TXT2, f_micro);
+        lv_obj_set_style_pad_left(c->state, 4, 0);
+        // 170 px holds an icon, a scope chip and one word; a second word is what
+        // pushed the strip into itself, so on a narrow panel the state goes first.
+        if (W < 240) lv_obj_add_flag(c->state, LV_OBJ_FLAG_HIDDEN);
     }
-
-    /* Fixture data says so on the frame. A value that came from a test harness
-     * and a value that came from a radio look identical on a screen, which is
-     * exactly why this tag is drawn by the product and not by the harness. */
-    if (hb_hal_simulated()) {
-        lv_obj_t *sim = lv_obj_create(strip);
-        lv_obj_remove_style_all(sim);
-        lv_obj_set_size(sim, LV_SIZE_CONTENT, g.face->micro.cell_h + 2);
-        lv_obj_set_style_border_width(sim, 1, 0);
-        lv_obj_set_style_border_color(sim, hb_hex(HB_C_WARN), 0);
-        lv_obj_set_style_pad_hor(sim, 4, 0);
-        lv_obj_clear_flag(sim, LV_OBJ_FLAG_SCROLLABLE);
-        hb_label(sim, "SIM", HB_C_WARN, hb_font_for_cell(g.face->micro.cell_h));
-    }
-
-    c->state = hb_label(strip, "", HB_C_TXT2, hb_font_for_cell(g.face->micro.cell_h));
-    lv_obj_set_style_pad_left(c->state, 4, 0);
-    // 170 px holds an icon, a scope chip and one word; a second word is what
-    // pushed the strip into itself, so on a narrow panel the state goes first.
-    if (W < 240) lv_obj_add_flag(c->state, LV_OBJ_FLAG_HIDDEN);
 
     rule(box);
 
@@ -193,7 +287,11 @@ lv_obj_t *hb_appbox_begin(lv_obj_t *parent, const char *scope, const char *icon_
     lv_obj_set_style_pad_row(c->body, 2, 0);
     lv_obj_add_flag(c->body, LV_OBJ_FLAG_HIDDEN);
 
-    c->counter = hb_label(box, "OPTIONS", HB_C_TXT2, hb_font_for_cell(g.face->micro.cell_h));
+    c->counter = hb_label(box, "OPTIONS", HB_C_TXT2, f_micro);
+    /* The height the layout reserves has to be the height the label takes: a
+     * content-sized label is as tall as the font's line box, which is two pixels
+     * more than the cell, and those two pixels came out of the footer. */
+    lv_obj_set_height(c->counter, g.face->micro.cell_h);
     lv_obj_add_flag(c->counter, LV_OBJ_FLAG_HIDDEN);
 
     c->opts = lv_obj_create(box);
@@ -208,11 +306,11 @@ lv_obj_t *hb_appbox_begin(lv_obj_t *parent, const char *scope, const char *icon_
     c->footer = hb_label(box, "", HB_C_TXT2, hb_font_for_cell(g.face->micro.cell_h));
     lv_obj_set_width(c->footer, lv_pct(100));
     lv_label_set_long_mode(c->footer, LV_LABEL_LONG_DOT);
-    /* Pinned to the bottom of the frame rather than placed in the column: the
-     * footer is the box's last word and it must not be the thing that falls off
-     * the panel when the options list is long. */
-    lv_obj_add_flag(c->footer, LV_OBJ_FLAG_IGNORE_LAYOUT);
-    lv_obj_align(c->footer, LV_ALIGN_BOTTOM_LEFT, 0, 0);
+    /* In the column, with its height reserved by the layout below. Pinned to the
+     * bottom of the frame instead, it drew over the rule that separates it from
+     * the options and the rule cut through its glyphs. The box divides its own
+     * height, so the footer cannot fall off the panel either way. */
+    lv_obj_set_height(c->footer, line_micro);
     /* Progressive disclosure, by measured height: on a panel where the box only
      * gets 40 px, the strip and one option row are worth more than a footer that
      * pushes the row off the screen. Nothing is dropped silently - the option
@@ -225,9 +323,24 @@ lv_obj_t *hb_appbox_body(lv_obj_t *box)
 {
     box_ctx_t *c = ctx_of(box);
     if (!c || !c->body) return NULL;
-    lv_obj_clear_flag(c->body, LV_OBJ_FLAG_HIDDEN);
     c->body_used = true;
+    c->body_visible = true;
+    lv_obj_clear_flag(c->body, LV_OBJ_FLAG_HIDDEN);
     return c->body;
+}
+
+void hb_appbox_body_show(lv_obj_t *box, bool show)
+{
+    box_ctx_t *c = ctx_of(box);
+    if (!c || !c->body) return;
+    c->body_visible = show;
+    if (show) {
+        c->body_used = true;
+        lv_obj_clear_flag(c->body, LV_OBJ_FLAG_HIDDEN);
+    } else {
+        lv_obj_add_flag(c->body, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_flex_grow(c->body, 0);
+    }
 }
 
 void hb_appbox_options(lv_obj_t *box, const hb_opt_t *opts, uint8_t n)
@@ -246,13 +359,6 @@ void hb_appbox_options(lv_obj_t *box, const hb_opt_t *opts, uint8_t n)
 
     if (c->box_h < 70) lv_obj_add_flag(c->counter, LV_OBJ_FLAG_HIDDEN);
     else lv_obj_clear_flag(c->counter, LV_OBJ_FLAG_HIDDEN);
-    /* Under 70 px there is no honest way to show content and options in one
-     * frame: the options are the thing a person came to change, so the content
-     * region gives up its share rather than leaving both at two rows each. */
-    if (c->box_h < 70 && c->body) {
-        lv_obj_add_flag(c->body, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_set_flex_grow(c->body, 0);
-    }
     lv_group_t *grp = hb_ui_group();
 
     /* Rows at the body face when they fit, at the micro face when they only fit
@@ -263,55 +369,71 @@ void hb_appbox_options(lv_obj_t *box, const hb_opt_t *opts, uint8_t n)
     tight.body = g.face->micro;
     hb_geo_out_t g_tight = g;
     g_tight.face = &tight;
-    const int32_t fixed = (int32_t)g.face->body.cell_h + 4 + (int32_t)g.face->micro.cell_h +
-                          (int32_t)g.face->micro.cell_h + 3;
-    int32_t avail = c->box_h - fixed - (c->body_used ? (c->box_h * 2) / 5 : 0);
-    const int32_t need_body = (int32_t)n * (g.face->body.cell_h + 6);
-    const int32_t need_micro = (int32_t)n * (g.face->micro.cell_h + 6);
-    const bool use_micro = (need_body > avail) && (need_micro <= avail);
+    const int32_t row_body = (int32_t)g.face->body.cell_h + 6;
+    const int32_t row_micro = (int32_t)g.face->micro.cell_h + 6;
+    const int32_t line_h = (int32_t)g.face->micro.cell_h + 2;
+    /* The counter is one line of the micro face, not a line plus two: on a
+     * 135 px panel those two pixels were the difference between one option row
+     * and two. */
+    const int32_t counter_h = lv_obj_has_flag(c->counter, LV_OBJ_FLAG_HIDDEN)
+                                  ? 0 : (int32_t)g.face->micro.cell_h;
+    /* The label's ink sits one row below its box: a footer given exactly a line
+     * drew its descenders on the frame's bottom border. Reserve the extra row. */
+    const int32_t footer_h = lv_obj_has_flag(c->footer, LV_OBJ_FLAG_HIDDEN) ? 0 : line_h + 2;
+    const int32_t pad = lv_obj_get_style_pad_top(c->box, 0) + lv_obj_get_style_pad_bottom(c->box, 0);
+    const int32_t rules = 2;
+    /* The gaps between the column's children are as real as the children: five
+     * of them at 3 px is 15 px the options were being given twice, which pushed
+     * the footer out of the frame and off the bottom of the panel. */
+    int32_t kids = 0;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(c->box); i++) {
+        lv_obj_t *k = lv_obj_get_child(c->box, i);
+        if (!lv_obj_has_flag(k, LV_OBJ_FLAG_HIDDEN)) kids++;
+    }
+    const int32_t gaps = kids > 1 ? (kids - 1) * (int32_t)lv_obj_get_style_pad_row(c->box, 0) : 0;
+    /* Computed, not read: lv_obj_get_height returns layout coords, and a box that
+     * has not been laid out yet reports zero for its own children. The strip
+     * height is the one the strip was built with, so the two cannot disagree. */
+    int32_t free_h = c->box_h - pad - c->strip_h - counter_h - footer_h - rules - gaps;
+    if (free_h < 0) free_h = 0;
+
+    /* More rows beat bigger rows: on a 240 px panel the options are the thing a
+     * person came to change, and five small rows say more than three large ones. */
+    const bool use_micro = (int32_t)n * row_body > free_h;
     const hb_geo_out_t *gr = use_micro ? &g_tight : &g;
-    c->row_h = (uint8_t)(gr->face->body.cell_h + 6);
+    const int32_t row_h = use_micro ? row_micro : row_body;
+    c->row_h = (uint8_t)row_h;
 
     /* Explicit pixel heights rather than flex growth. A grow child whose own
      * height is content-sized keeps its content height, which drew the fourth
      * option row straight through the footer on the 170 px board. The box knows
-     * its own height, so it can divide it: strip, content, options, footer, and
-     * the options get a whole number of rows so a half row is never drawn. */
-    {
-        const int32_t pad = lv_obj_get_style_pad_top(c->box, 0) + lv_obj_get_style_pad_bottom(c->box, 0);
-        /* Computed, not read: lv_obj_get_height returns layout coords, and a
-         * box that has not been laid out yet reports zero for its own children.
-         * That read zero here and handed the options twelve extra pixels. */
-        const int32_t strip_h = (c->box_h < 70) ? (int32_t)g.face->micro.cell_h + 2
-                                                : (int32_t)g.face->body.cell_h + 4;
-        /* Reserved, not measured: the footer and the counter are given their
-         * text after the options are built, so measuring them here read zero and
-         * the last option row was drawn where the footer then landed. */
-        const int32_t line_h = (int32_t)g.face->micro.cell_h + 2;
-        const int32_t counter_h = lv_obj_has_flag(c->counter, LV_OBJ_FLAG_HIDDEN) ? 0 : line_h;
-        const int32_t footer_h = lv_obj_has_flag(c->footer, LV_OBJ_FLAG_HIDDEN) ? 0 : line_h;
-        const int32_t rules = 2;
-        int32_t free_h = c->box_h - pad - strip_h - counter_h - footer_h - rules;
-        if (free_h < 0) free_h = 0;
-        int32_t opts_h;
-        if (c->body_used && !lv_obj_has_flag(c->body, LV_OBJ_FLAG_HIDDEN)) {
-            const int32_t body_h = free_h / 3;
-            opts_h = free_h - body_h;
+     * its own height, so it divides it: strip, content, options, footer, and the
+     * options get a whole number of rows so a half row is never drawn. */
+    int32_t opts_h;
+    if (c->body_used && c->body_visible) {
+        const int32_t want = (int32_t)n * row_h;
+        const int32_t body_min = 3 * (int32_t)g.face->micro.cell_h + 12;
+        const int32_t body_h = free_h - want;
+        if (body_h < body_min) {
+            /* The options are the surface. Content that would leave them two rows
+             * of ten has taken the screen rather than shared it, so it is not
+             * drawn here; the app offers it behind an action instead. */
+            lv_obj_add_flag(c->body, LV_OBJ_FLAG_HIDDEN);
+            opts_h = free_h;
+        } else {
+            lv_obj_clear_flag(c->body, LV_OBJ_FLAG_HIDDEN);
             lv_obj_set_height(c->body, (lv_coord_t)body_h);
             lv_obj_set_flex_grow(c->body, 0);
-        } else {
-            opts_h = free_h;
+            opts_h = free_h - body_h;
         }
-        opts_h = (opts_h / (int32_t)c->row_h) * (int32_t)c->row_h;
-        lv_obj_set_height(c->opts, (lv_coord_t)opts_h);
-        lv_obj_set_flex_grow(c->opts, 0);
-        c->opts_h = (int32_t)opts_h;
-        if (getenv("HB_APPBOX_DEBUG")) fprintf(stderr,
-            "appbox: box_h %d pad %d strip %d counter %d footer %d free %d opts %d row %d body %d\n",
-            (int)c->box_h, (int)pad, (int)strip_h, (int)counter_h, (int)footer_h,
-            (int)free_h, (int)opts_h, (int)c->row_h,
-            (int)(c->body ? lv_obj_get_height(c->body) : 0));
+    } else {
+        if (c->body) lv_obj_add_flag(c->body, LV_OBJ_FLAG_HIDDEN);
+        opts_h = free_h;
     }
+    opts_h = (opts_h / row_h) * row_h;
+    lv_obj_set_height(c->opts, (lv_coord_t)opts_h);
+    lv_obj_set_flex_grow(c->opts, 0);
+    c->opts_h = opts_h;
 
     for (uint8_t i = 0; i < n; i++) {
         const hb_opt_t *o = &opts[i];
@@ -369,6 +491,21 @@ void hb_appbox_footer(lv_obj_t *box, const char *text, uint32_t color)
 void hb_appbox_set_footer(lv_obj_t *box, const char *text, uint32_t color)
 {
     hb_appbox_footer(box, text, color);
+}
+
+void hb_appbox_footer2(lv_obj_t *box, const char *wide, const char *narrow, uint32_t color)
+{
+    box_ctx_t *c = ctx_of(box);
+    if (!c || !c->footer) return;
+    /* Measured against the box's own width, not guessed from the panel: the
+     * sentence has to end, and a sentence cut to "nothing is tran..." is worse
+     * than a shorter sentence that does. */
+    const int32_t pad = lv_obj_get_style_pad_left(c->box, 0) + lv_obj_get_style_pad_right(c->box, 0);
+    const int32_t inner = (int32_t)lv_display_get_horizontal_resolution(NULL) - pad - 2;
+    const lv_font_t *f = lv_obj_get_style_text_font(c->footer, 0);
+    const char *use = wide;
+    if (!use || !use[0] || (narrow && narrow[0] && text_width(use, f) > inner)) use = narrow;
+    hb_appbox_footer(box, use, color);
 }
 
 void hb_appbox_set_value(lv_obj_t *box, const char *key, const char *value)

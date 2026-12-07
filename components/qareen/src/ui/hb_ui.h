@@ -42,6 +42,15 @@ const char *hb_ui_current_app(void);
  * the out-pointers so a caller sets text without knowing the structure. */
 lv_obj_t *hb_ui_header(lv_obj_t *parent, const char *title, const char *chip, uint32_t chip_color,
                        lv_obj_t **out_title, lv_obj_t **out_chip, lv_obj_t **out_axes);
+
+/* On a panel too short for a page header (a 135 px Cardputer) the header is not
+ * drawn and the app box's identity strip carries these instead: the app name, the
+ * claim's verdict and the three axes. One owner per fact, chosen by panel. */
+bool hb_ui_header_in_box(void);
+const char *hb_ui_app_title_text(void);
+const char *hb_ui_app_chip_text(void);
+const char *hb_ui_app_axes_text(void);
+uint32_t hb_ui_app_chip_color(void);
 lv_obj_t *hb_ui_workspace(lv_obj_t *parent);
 lv_obj_t *hb_ui_action_bar(lv_obj_t *parent);
 lv_obj_t *hb_ui_activity(lv_obj_t *parent);

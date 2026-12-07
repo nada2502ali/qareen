@@ -52,11 +52,22 @@ int hb_appbox_height(lv_obj_t *box);
  * its options alone, and the options take the whole space. */
 lv_obj_t *hb_appbox_body(lv_obj_t *box);
 
-/* Build the options surface. Called once per screen build. */
+/* Show or hide the content region after it is built. An app with more content
+ * than the box can hold at once (a list, a chart) puts it behind an action row
+ * and swaps to it, rather than leaving the options with two rows of ten. */
+void hb_appbox_body_show(lv_obj_t *box, bool show);
+
+/* Build the options surface. Called once per screen build, and again when an app
+ * swaps the surface (the previous rows are cleared first). */
 void hb_appbox_options(lv_obj_t *box, const hb_opt_t *opts, uint8_t n);
 
 /* The app's own last word: a scan result, a refusal, a readback. */
 void hb_appbox_footer(lv_obj_t *box, const char *text, uint32_t color);
+
+/* The same, with a short form for panels that cannot hold the long one. The box
+ * measures and picks: a sentence cut to "nothing is tran..." is worse than a
+ * shorter sentence that ends, especially when the sentence is a safety claim. */
+void hb_appbox_footer2(lv_obj_t *box, const char *wide, const char *narrow, uint32_t color);
 
 /* Live updates, by option key, so an app never keeps a pointer into the box. */
 void hb_appbox_set_value(lv_obj_t *box, const char *key, const char *value);

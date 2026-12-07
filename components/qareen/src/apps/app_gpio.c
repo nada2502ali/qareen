@@ -20,6 +20,13 @@ static void say(const char *text, uint32_t color)
     hb_appbox_set_footer(s_box, text, color);
 }
 
+/* The same, with a short form for the narrow panel: a sentence has to end, and
+ * the box measures which of the two fits rather than cutting one to "...". */
+static void say2(const char *wide, const char *narrow, uint32_t color)
+{
+    hb_appbox_footer2(s_box, wide, narrow, color);
+}
+
 static void set_level_text(void)
 {
     char b[16];
@@ -40,7 +47,7 @@ static void pin_cb(lv_event_t *e)
     // new pin's name.
     s_level = 0;
     set_level_text();
-    say("pin changed; nothing has been read on it yet", HB_C_TXT2);
+    say2("Pin changed. Nothing read yet.", "Pin changed; not read", HB_C_TXT2);
 }
 
 static void drive_cb(lv_event_t *e)
@@ -84,7 +91,7 @@ static lv_obj_t *view(lv_obj_t *parent)
     };
     hb_appbox_options(s_box, opts, (uint8_t)(sizeof opts / sizeof opts[0]));
     hb_appbox_set_state(s_box, "IDLE", HB_C_TXT2);
-    say("idle: nothing driven, nothing read", HB_C_TXT2);
+    say2("Idle: nothing driven, nothing read.", "Idle; nothing driven", HB_C_TXT2);
     return s_box;
 }
 

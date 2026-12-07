@@ -19,6 +19,8 @@ static volatile bool s_dirty, s_busy;
 static lv_obj_t *s_box, *s_list, *s_bars, *s_chart_row;
 static lv_timer_t *s_poll, *s_auto_timer;
 static void refresh(void);
+static void show_options(void);
+static void show_list(void);
 static int s_sel = -1;
 static hb_wifi_ap_t s_picked;
 static uint8_t s_chan[13];
@@ -33,6 +35,13 @@ static uint8_t s_show;   /* 0 all, 1 open only, 2 secured only */
 static uint8_t s_dwell;  /* 0 3 s, 1 6 s, 2 12 s */
 static uint8_t s_auto;   /* 0 off, 1 15 s, 2 60 s */
 static bool s_chart_on = true;
+
+/* Which surface the box is showing. The options and the access point list cannot
+ * share a 240 px panel without starving the options to two rows of ten, so the
+ * list lives behind the Results row and the box shows one of them at a time. */
+static uint8_t s_mode;   /* 0 options, 1 access point list */
+static lv_obj_t *s_body;
+static char s_results[24] = "none yet";
 
 static const uint16_t DWELL_MS[] = { 3000, 6000, 12000 };
 static const uint16_t AUTO_MS[] = { 0, 15000, 60000 };
@@ -162,6 +171,11 @@ static void refresh(void)
         s_picked = s_view[0];
     }
     if (s_view_n > 0 && (size_t)s_sel < s_view_n) s_picked = s_view[s_sel];
+
+    // The options surface carries the count, so a scan that finished while the
+    // list was open still says how much it found when the options come back.
+    snprintf(s_results, sizeof s_results, "%u found", (unsigned)s_view_n);
+    if (s_mode == 0) hb_appbox_set_value(s_box, "Results", s_results);
 }
 
 static void poll_cb(lv_timer_t *t)
@@ -175,7 +189,7 @@ static void poll_cb(lv_timer_t *t)
 static void scan_cb(lv_event_t *e)
 {
     (void)e;
-    if (s_busy) { say("a scan is already running", HB_C_WARN); return; }
+    if (s_busy) { say("scan already running", HB_C_WARN); return; }
     s_busy = true;
     char b[64];
     snprintf(b, sizeof(b), "scanning for %u s", DWELL_MS[s_dwell] / 1000);
@@ -187,7 +201,7 @@ static void scan_cb(lv_event_t *e)
 static void join_cb(lv_event_t *e)
 {
     (void)e;
-    if (s_sel < 0) { say("pick an access point first", HB_C_WARN); return; }
+    if (s_sel < 0) { say("pick an access point", HB_C_WARN); return; }
     if (s_picked.auth != 0) {
         // There is no keyboard on this board, so a key is typed at the console and
         // the screen says exactly that instead of opening a dead dialog.
@@ -210,7 +224,7 @@ static void stop_cb(lv_event_t *e)
     hb_hal_radio_release("wifi-lab");
     s_busy = false;
     hb_appbox_set_state(s_box, "IDLE", HB_C_TXT2);
-    say("scan stopped; the radio is released", HB_C_TXT2);
+    say("scan stopped", HB_C_TXT2);
 }
 
 static void auto_cb(lv_timer_t *t)
@@ -294,25 +308,70 @@ static lv_obj_t *view(lv_obj_t *parent)
     lv_obj_set_style_pad_row(s_list, 2, 0);
     lv_obj_set_scroll_dir(s_list, LV_DIR_VER);
 
-    const hb_opt_t opts[] = {
-        { "Scan",  "run",           HB_OPT_ACTION,  scan_cb,  NULL },
-        { "Join",  "selected",      HB_OPT_ACTION,  join_cb,  NULL },
-        { "Stop",  "cancel",        HB_OPT_ACTION,  stop_cb,  NULL },
-        { "Sort",  SORT_NAME[0],    HB_OPT_CHOICE,  cycle_cb, &s_sort },
-        { "Show",  SHOW_NAME[0],    HB_OPT_CHOICE,  cycle_cb, &s_show },
-        { "Dwell", DWELL_NAME[1],   HB_OPT_CHOICE,  cycle_cb, &s_dwell },
-        { "Auto",  AUTO_NAME[0],    HB_OPT_CHOICE,  cycle_cb, &s_auto },
-        { "Chart", s_chart_on ? "on" : "off", HB_OPT_TOGGLE, chart_cb, NULL },
-        { "Band",  "2.4 GHz",       HB_OPT_READOUT, NULL,     NULL },
-        { "Mode",  "passive only",  HB_OPT_LOCKED,  NULL,     NULL },
-    };
-    hb_appbox_options(s_box, opts, (uint8_t)(sizeof opts / sizeof opts[0]));
+    s_body = body;
     hb_appbox_set_state(s_box, "IDLE", HB_C_TXT2);
-    say("Passive scan: the radio listens, nothing is transmitted.", HB_C_TXT2);
+    show_options();
 
     s_poll = lv_timer_create(poll_cb, 400, NULL);
     refresh();
     return s_box;
+}
+
+static void results_cb(lv_event_t *e)
+{
+    (void)e;
+    show_list();
+}
+
+static void back_cb(lv_event_t *e)
+{
+    (void)e;
+    show_options();
+}
+
+/* The options surface. Every row is one fact or one control, and the count in the
+ * counter says how many are out of view rather than looking like a short list. */
+static void show_options(void)
+{
+    s_mode = 0;
+    hb_appbox_body_show(s_box, false);
+    const hb_opt_t opts[] = {
+        { "Scan",    "run",                        HB_OPT_ACTION,  scan_cb,    NULL },
+        { "Results", s_results,                    HB_OPT_ACTION,  results_cb, NULL },
+        { "Join",    "selected",                   HB_OPT_ACTION,  join_cb,    NULL },
+        { "Stop",    "cancel",                     HB_OPT_ACTION,  stop_cb,    NULL },
+        { "Sort",    SORT_NAME[s_sort],            HB_OPT_CHOICE,  cycle_cb,   &s_sort },
+        { "Show",    SHOW_NAME[s_show],            HB_OPT_CHOICE,  cycle_cb,   &s_show },
+        { "Dwell",   DWELL_NAME[s_dwell],          HB_OPT_CHOICE,  cycle_cb,   &s_dwell },
+        { "Auto",    AUTO_NAME[s_auto],            HB_OPT_CHOICE,  cycle_cb,   &s_auto },
+        { "Chart",   s_chart_on ? "on" : "off",    HB_OPT_TOGGLE,  chart_cb,   NULL },
+        { "Band",    "2.4 GHz",                    HB_OPT_READOUT, NULL,       NULL },
+        { "Mode",    "passive only",               HB_OPT_LOCKED,  NULL,       NULL },
+    };
+    hb_appbox_options(s_box, opts, (uint8_t)(sizeof opts / sizeof opts[0]));
+    hb_appbox_footer2(s_box, "Passive scan. Nothing is transmitted.",
+                      "Passive: listen only", HB_C_TXT2);
+}
+
+/* The access point list, with the whole content region to itself. One row, so the
+ * list gets the room rather than sharing it with nine options it does not need. */
+static void show_list(void)
+{
+    if (!s_body) return;
+    s_mode = 1;
+    hb_appbox_body_show(s_box, true);
+    const hb_opt_t opts[] = {
+        { "Back", "options", HB_OPT_ACTION, back_cb, NULL },
+    };
+    hb_appbox_options(s_box, opts, 1);
+    hb_appbox_footer2(s_box, "Access points from the last scan.", "Last scan results", HB_C_TXT2);
+    /* The chart needs a content region tall enough for a bar strip and a list.
+     * When the swap leaves it short, the list wins: it carries the scan. */
+    lv_obj_update_layout(s_box);
+    if (s_chart_row) {
+        if (s_chart_on && lv_obj_get_height(s_body) >= 44) lv_obj_clear_flag(s_chart_row, LV_OBJ_FLAG_HIDDEN);
+        else lv_obj_add_flag(s_chart_row, LV_OBJ_FLAG_HIDDEN);
+    }
 }
 
 static hb_result_t start(void) { s_dirty = true; return HB_OK; }
@@ -324,6 +383,8 @@ static void stop(void)
     if (s_poll) { lv_timer_delete(s_poll); s_poll = NULL; }
     if (s_auto_timer) { lv_timer_delete(s_auto_timer); s_auto_timer = NULL; }
     s_box = s_list = s_bars = s_chart_row = NULL;
+    s_body = NULL;
+    s_mode = 0;
     s_sel = -1;
 }
 

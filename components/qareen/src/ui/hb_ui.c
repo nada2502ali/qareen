@@ -17,6 +17,8 @@ static lv_obj_t *s_root, *s_bar, *s_content, *s_home, *s_app, *s_settings, *s_do
 static lv_obj_t *s_recovery;
 static lv_group_t *s_group;
 static lv_obj_t *s_app_title, *s_app_chip, *s_app_axes, *s_app_workspace, *s_app_actions, *s_app_activity;
+static lv_obj_t *s_app_header;
+static uint32_t s_app_chip_col = HB_C_TXT2;
 
 // Chrome heights, in one place, because the app page has to fit its panel by
 // construction and a second copy of these numbers is how it stopped fitting.
@@ -157,16 +159,18 @@ void hb_ui_back(void)
    strip, so clamp the children to the space that actually exists. */
 // Which header the panel can hold. Three variants, chosen from the panel size
 // rather than from a guess: a wide panel takes the verdict beside the title; a
-// narrow one puts the verdict on its own line; a short one (a 135 px Cardputer)
-// puts the verdict back beside a small title and keeps only the axes line under
-// it, because two spare rows of chrome there leave the app 17 px to draw in.
-typedef enum { HDR_WIDE = 0, HDR_NARROW, HDR_SHORT } hdr_variant_t;
+// narrow one puts the verdict on its own line; and a short one (a 135 px
+// Cardputer) has no header at all. There the app box's identity strip carries
+// the app name, the claim and the three axes, because 54 px of page chrome on a
+// 135 px panel is a third of the screen spent saying the same thing twice. One
+// owner per fact, and on that panel the box is the owner.
+typedef enum { HDR_WIDE = 0, HDR_NARROW, HDR_NONE } hdr_variant_t;
 
 static hdr_variant_t header_variant(void)
 {
     const int w = (int)lv_display_get_horizontal_resolution(NULL);
     const int h = (int)lv_display_get_vertical_resolution(NULL);
-    if (h < 200) return HDR_SHORT;
+    if (h < 200) return HDR_NONE;
     return w < HB_HEADER_WIDE_MIN ? HDR_NARROW : HDR_WIDE;
 }
 
@@ -174,7 +178,7 @@ static int32_t header_height(void)
 {
     switch (header_variant()) {
     case HDR_NARROW: return HB_APP_HEADER_H_NARROW;
-    case HDR_SHORT:  return HB_APP_HEADER_H_SHORT;
+    case HDR_NONE:   return 0;
     default:         return HB_APP_HEADER_H;
     }
 }
@@ -249,7 +253,8 @@ void hb_ui_open_app(const char *id)
         // already says which permission and why, so the chip only has to say the
         // launch was refused.
         hb_chip_set_text(s_app_chip, "REFUSED");
-        lv_obj_set_style_bg_color(s_app_chip, hb_hex(HB_C_WARN), 0);
+        s_app_chip_col = HB_C_WARN;
+        lv_obj_set_style_bg_color(s_app_chip, hb_hex(s_app_chip_col), 0);
         lv_obj_clear_flag(s_app_chip, LV_OBJ_FLAG_HIDDEN);
         {
             const char *cid = hb_claim_for_app(app->id);
@@ -287,14 +292,16 @@ void hb_ui_open_app(const char *id)
             // A narrow panel cannot hold "UNPROVEN" beside a name and a back
             // arrow: at 170 px the chip ran off the right edge. Same vocabulary,
             // the register's short form, chosen by width rather than by hope.
-            hb_chip_set_text(s_app_chip, header_variant() == HDR_WIDE
+            const int dw = (int)lv_display_get_horizontal_resolution(NULL);
+            hb_chip_set_text(s_app_chip, (header_variant() == HDR_WIDE || dw >= 240)
                                              ? hb_cap_state_name(st) : hb_cap_state_short(st));
-            lv_obj_set_style_bg_color(s_app_chip, hb_hex(st == HB_CAP_PROVEN ? HB_C_OK
-                                                        : st == HB_CAP_REFUSED ? HB_C_DANGER
-                                                        : HB_C_WARN), 0);
+            s_app_chip_col = st == HB_CAP_PROVEN ? HB_C_OK
+                             : st == HB_CAP_REFUSED ? HB_C_DANGER : HB_C_WARN;
+            lv_obj_set_style_bg_color(s_app_chip, hb_hex(s_app_chip_col), 0);
         } else {
             hb_chip_set_text(s_app_chip, "NO CLAIM");
-            lv_obj_set_style_bg_color(s_app_chip, hb_hex(HB_C_TXT2), 0);
+            s_app_chip_col = HB_C_TXT2;
+            lv_obj_set_style_bg_color(s_app_chip, hb_hex(s_app_chip_col), 0);
         }
         set_axes_line(cl);
     }
@@ -340,10 +347,32 @@ int hb_ui_workspace_height(void)
     int32_t h = page_h - header_height() - (actions_used ? HB_ACTION_BAR_H : 0);
     const int32_t room = page_h - header_height() - (actions_used ? HB_ACTION_BAR_H : 0);
     if (room - HB_ACTIVITY_H >= HB_ACTIVITY_MIN_ROOM) h -= HB_ACTIVITY_H;
-    const bool shortp = (header_variant() == HDR_SHORT);
-    h -= 2 * (shortp ? 4 : 14);
+    const bool shortp = (header_variant() == HDR_NONE);
+    // The same padding hb_ui_workspace() sets, or the box is sized against a
+    // workspace that does not exist and leaves a gap under its own footer.
+    h -= 2 * (shortp ? 4 : 8);
     return h > 0 ? (int)h : 0;
 }
+
+bool hb_ui_header_in_box(void) { return header_variant() == HDR_NONE; }
+
+const char *hb_ui_app_title_text(void)
+{
+    return s_app_title ? lv_label_get_text(s_app_title) : "";
+}
+
+const char *hb_ui_app_chip_text(void)
+{
+    lv_obj_t *l = s_app_chip ? lv_obj_get_child(s_app_chip, 0) : NULL;
+    return l ? lv_label_get_text(l) : "";
+}
+
+const char *hb_ui_app_axes_text(void)
+{
+    return s_app_axes ? lv_label_get_text(s_app_axes) : "";
+}
+
+uint32_t hb_ui_app_chip_color(void) { return s_app_chip_col; }
 
 int hb_ui_activity_height(void)
 {
@@ -430,8 +459,12 @@ void hb_ui_init(void)
     lv_obj_set_style_pad_all(s_app, 0, 0);
     lv_obj_set_style_pad_row(s_app, 0, 0);
     lv_obj_clear_flag(s_app, LV_OBJ_FLAG_SCROLLABLE);
-    hb_ui_header(s_app, "APPLICATION", "SYSTEM", HB_C_TXT2,
-                 &s_app_title, &s_app_chip, &s_app_axes);
+    s_app_header = hb_ui_header(s_app, "APPLICATION", "SYSTEM", HB_C_TXT2,
+                                &s_app_title, &s_app_chip, &s_app_axes);
+    // A panel with no room for a header lets the app box carry the name, the
+    // claim and the axes. Hidden, not deleted: the labels still hold the strings
+    // the box reads, so there is one copy of each fact and one owner.
+    if (header_variant() == HDR_NONE) lv_obj_add_flag(s_app_header, LV_OBJ_FLAG_HIDDEN);
     s_app_workspace = hb_ui_workspace(s_app);
     s_app_actions = hb_ui_action_bar(s_app);
     s_app_activity = hb_ui_activity(s_app);
@@ -536,7 +569,7 @@ lv_obj_t *hb_ui_header(lv_obj_t *parent, const char *title, const char *chip, ui
     // The chip only fits beside the title if the title is in the small face, and
     // a chip that does not fit is a fact that silently leaves the screen.
     const lv_font_t *title_f = (v == HDR_WIDE) ? hb_fonts()->f_lg
-                            : (v == HDR_SHORT) ? hb_fonts()->f_xs : hb_fonts()->f_sm;
+                            : (v == HDR_NONE) ? hb_fonts()->f_xs : hb_fonts()->f_sm;
     lv_obj_t *t = hb_label(r1, title, HB_C_TXT, title_f);
     lv_obj_t *c = NULL;
     if (v != HDR_NARROW) {
@@ -610,8 +643,11 @@ lv_obj_t *hb_ui_workspace(lv_obj_t *parent)
     lv_obj_set_flex_grow(w, 1);
     // 135 px of panel cannot spend 28 px on workspace padding and still show a
     // panel title and its one line of content.
-    const bool shortp = (header_variant() == HDR_SHORT);
-    lv_obj_set_style_pad_all(w, shortp ? 4 : 14, 0);
+    const bool shortp = (header_variant() == HDR_NONE);
+    /* The box is the only child of the workspace and it draws its own frame, so
+     * 14 px of page padding top and bottom was 28 px of a 240 px panel spent on
+     * nothing the box does not already do. 8 px keeps it off the header rule. */
+    lv_obj_set_style_pad_all(w, shortp ? 4 : 8, 0);
     lv_obj_set_style_pad_row(w, shortp ? 2 : 10, 0);
     lv_obj_set_flex_flow(w, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_scroll_dir(w, LV_DIR_VER);
