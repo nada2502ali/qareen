@@ -5,6 +5,8 @@
 #include "hb_sys.h"
 #include "hb_toolkit.h"
 #include "hb_hal.h"
+#include "hb_caps.h"
+#include "hb_versions.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -16,6 +18,10 @@ typedef enum { STEP_OK, STEP_FAIL, STEP_SKIP } step_state_t;
 
 static lv_obj_t *s_root, *s_mark, *s_word, *s_meta, *s_rule, *s_board, *s_profile;
 static lv_obj_t *s_rows[HB_BOOT_STEP_COUNT][4];
+// How many step rows the last build actually drew: on a short panel the block is
+// shorter than the step list, and the stage pass must not touch rows that were
+// never created.
+static int s_rows_drawn;
 static lv_obj_t *s_footer[3];
 static int s_stage;
 static int s_forced = -1;
@@ -78,7 +84,7 @@ static void stage_apply(int stage)
     int shown = 0;
     if (stage == 3) shown = 0;
     if (stage >= 4) shown = HB_BOOT_STEP_COUNT;
-    for (int i = 0; i < HB_BOOT_STEP_COUNT; i++) {
+    for (int i = 0; i < s_rows_drawn; i++) {
         int visible = i < shown;
         if (stage == 5 && i > 2) visible = 0;    // nothing after the halt
         for (int c = 0; c < 4; c++) {
@@ -129,12 +135,23 @@ void hb_screen_boot_build(lv_obj_t *parent)
     // 60 at XL) so it reads as the brand line, not a corner label.
     uint8_t cls = face_class();
     int mark_px = HB_INTRO_MARK_PX(cls);
+    const hb_caps_t *cap = hb_caps_active();
+    const char *bname = (cap && cap->board && cap->board[0]) ? cap->board : "unknown";
     const lv_font_t *wface = hb_font_for_cell(cls >= 3 ? 60 : cls == 2 ? 30 : cls == 1 ? 23 : 14);
     s_mark = hb_logo(parent, mark_px, HB_C_TXT, HB_C_CYAN);
     if (s_mark) lv_obj_align(s_mark, LV_ALIGN_TOP_LEFT, m, y);
     s_word = hb_label(parent, "QAREEN", HB_C_TXT, wface);
     lv_obj_align(s_word, LV_ALIGN_TOP_LEFT, m + mark_px + 10, y);
-    s_meta = hb_label(parent, "0.4.0  ESP32-S3  T-EMBED CC1101", HB_C_TXT2, fonts->f_xs);
+    // The version line named the T-Embed on every board: a Cardputer booted
+    // claiming to be a T-Embed. It is built from the active profile and the
+    // firmware's own version string, and it shortens rather than running off a
+    // narrow panel into the margin.
+    char meta[64];
+    snprintf(meta, sizeof meta, "%s  %s", HB_FW_VERSION, bname);
+    s_meta = hb_label(parent, meta, HB_C_TXT2, fonts->f_xs);
+    lv_obj_set_width(s_meta, lv_display_get_horizontal_resolution(lv_obj_get_display(parent))
+                             - (m + mark_px + 10) - 4);
+    lv_label_set_long_mode(s_meta, LV_LABEL_LONG_DOT);
     lv_obj_align(s_meta, LV_ALIGN_TOP_LEFT, m + mark_px + 10,
                  y + (mark_px > 30 ? mark_px : 30) + 2);
 
@@ -144,18 +161,78 @@ void hb_screen_boot_build(lv_obj_t *parent)
     lv_obj_set_size(s_rule, lv_pct(100) - 2 * m, HB_RULE);
     lv_obj_set_style_bg_color(s_rule, hb_hex(HB_C_LINE), 0);
     lv_obj_set_style_bg_opa(s_rule, LV_OPA_COVER, 0);
-    lv_obj_align(s_rule, LV_ALIGN_TOP_LEFT, m, y + 74);
+    // The block under the mark used to start at a fixed 74 px, which is right on
+    // a 240 px panel and 24 px too low on a 135 px one, where it pushed the board
+    // and profile lines into the footer. It starts where the version line ends,
+    // with the designed gap kept where the panel has the room for it.
+    lv_obj_update_layout(parent);
+    const lv_coord_t dh0 = lv_display_get_vertical_resolution(lv_obj_get_display(parent));
+    int top = (int)lv_obj_get_y(s_meta) + (int)lv_obj_get_height(s_meta) + (dh0 >= 200 ? 30 : 4);
+    if (top < y + 40) top = y + 40;
+    lv_obj_align(s_rule, LV_ALIGN_TOP_LEFT, m, top - 6);
 
-    s_board = hb_label(parent, "BOARD  T-EMBED CC1101  ST7789  SPI 40 MHz", HB_C_TXT, fonts->f_xs);
-    lv_obj_align(s_board, LV_ALIGN_TOP_LEFT, m, y + 80);
-    s_profile = hb_label(parent, "PROFILE t-embed-cc1101  -  no scope  -  no device key",
-                         HB_C_TXT2, fonts->f_xs);
-    lv_obj_align(s_profile, LV_ALIGN_TOP_LEFT, m, y + 80 + f->micro.cell_h + 3);
+    char bline[96];
+    snprintf(bline, sizeof bline, "BOARD  %s  %ux%u", bname,
+             (unsigned)(cap ? cap->width : 0), (unsigned)(cap ? cap->height : 0));
+    s_board = hb_label(parent, bline, HB_C_TXT, fonts->f_xs);
+    lv_obj_set_width(s_board, lv_display_get_horizontal_resolution(lv_obj_get_display(parent)) - 2 * m - 4);
+    lv_label_set_long_mode(s_board, LV_LABEL_LONG_DOT);
+    lv_obj_align(s_board, LV_ALIGN_TOP_LEFT, m, top);
+    char pline[96];
+    snprintf(pline, sizeof pline, "PROFILE %s  -  no scope  -  no device key", bname);
+    s_profile = hb_label(parent, pline, HB_C_TXT2, fonts->f_xs);
+    lv_obj_set_width(s_profile, lv_display_get_horizontal_resolution(lv_obj_get_display(parent)) - 2 * m - 4);
+    lv_label_set_long_mode(s_profile, LV_LABEL_LONG_DOT);
+    // Each line is placed from the box above it, measured, not from a font metric
+    // guessed at build time: the small face is not the height of the cell it was
+    // named after, and a 3 px guess put the profile line inside the board line.
+    lv_obj_update_layout(parent);
+    lv_obj_align(s_profile, LV_ALIGN_TOP_LEFT, m,
+                 (int)lv_obj_get_y(s_board) + (int)lv_obj_get_height(s_board) + 2);
+    lv_obj_update_layout(parent);
 
     // stage 3/4: the self test rows, one per step the firmware knows about
-    int row_y = y + 80 + 2 * (f->micro.cell_h + 3) + 10;
+    int row_y = (int)lv_obj_get_y(s_profile) + (int)lv_obj_get_height(s_profile) + 6;
     int row_h = f->body.cell_h + 6;
-    for (int i = 0; i < HB_BOOT_STEP_COUNT; i++) {
+    // The rows are pitched, not free: on a 240 px panel eight of them ran past
+    // the footer and off the bottom, which also made the screen scroll and put a
+    // scrollbar in the right margin. The pitch is now derived from the room the
+    // footer leaves, and the name face follows the pitch, so the block fits the
+    // panel it is drawn on instead of the panel it was designed on.
+    // A boot screen is a fixed composition: it does not scroll, so an overflowing
+    // block is a defect the reader cannot scroll away from, and the scrollbar it
+    // used to raise also drew in the right margin.
+    lv_obj_clear_flag(parent, LV_OBJ_FLAG_SCROLLABLE);
+    const lv_coord_t dh = lv_display_get_vertical_resolution(lv_obj_get_display(parent));
+    const int footer_top = (int)dh - 2 * (f->micro.cell_h + 2) - f->micro.cell_h - 4;
+    int avail = footer_top - row_y;
+    if (avail < 1) avail = 1;
+    if (HB_BOOT_STEP_COUNT > 0 && row_h * HB_BOOT_STEP_COUNT > avail)
+        row_h = avail / HB_BOOT_STEP_COUNT;
+    const bool tight = row_h < f->body.cell_h + 6;
+    const lv_font_t *name_f = tight ? fonts->f_xs : fonts->f_md;
+    if (row_h < fonts->f_xs->line_height) row_h = fonts->f_xs->line_height;
+    // Eight steps at the minimum pitch do not fit under the header block on a
+    // 240 px panel. The rows that fit are drawn and the last slot says how many
+    // did not: a step that is not shown is named, not dropped.
+    int draw = HB_BOOT_STEP_COUNT;
+    int more = 0;
+    memset(s_rows, 0, sizeof s_rows);
+    if (row_h > 0 && row_h * draw > avail) {
+        draw = avail / row_h;
+        more = HB_BOOT_STEP_COUNT - draw;
+        if (draw < 1) {
+            // No room for even one row: draw none. One row squeezed into the
+            // footer is a row nobody can read, and it draws over the line that
+            // says the device is ready.
+            draw = 0;
+            more = HB_BOOT_STEP_COUNT;
+        } else if (more > 0) {
+            if (draw > 1) draw -= 1;
+            else { draw = 0; more = HB_BOOT_STEP_COUNT; }
+        }
+    }
+    for (int i = 0; i < draw; i++) {
         uint32_t ms = 0;
         step_state_t st = probe_step(i, &ms);
         const char *name = hb_boot_steps[i].label;
@@ -178,12 +255,34 @@ void hb_screen_boot_build(lv_obj_t *parent)
         s_rows[i][0] = bg;
         uint32_t fg = (st == STEP_FAIL) ? HB_C_BG : HB_C_TXT;
         uint32_t dg = (st == STEP_FAIL) ? HB_C_BG : HB_C_TXT2;
-        s_rows[i][1] = hb_label(parent, name, fg, fonts->f_md);
+        s_rows[i][1] = hb_label(parent, name, fg, name_f);
         lv_obj_align(s_rows[i][1], LV_ALIGN_TOP_LEFT, m + 2, row_y + i * row_h + 3);
-        s_rows[i][2] = hb_label(parent, detail, dg, fonts->f_xs);
-        lv_obj_align(s_rows[i][2], LV_ALIGN_TOP_LEFT, m + 150, row_y + i * row_h + 4);
+        // The bus column is bounded and shortens, or it is not drawn: at a fixed
+        // 150 px the string ran past the status column and off a 170 px panel,
+        // drawing "ST7789 / SPI 40 MHz" into "OK" and into the right margin.
+        const int dcol = m + (tight ? 96 : 150);
+        const int dw = (int)lv_display_get_horizontal_resolution(lv_obj_get_display(parent))
+                       - dcol - 48 - 4;
+        s_rows[i][2] = (dw >= 40) ? hb_label(parent, detail, dg, fonts->f_xs) : NULL;
+        // The bus detail moves with the name face instead of sitting at a fixed
+        // 150 px: in the small face the name ends sooner and the two would
+        // otherwise leave a gap wide enough to read as two columns of nothing.
+        if (s_rows[i][2]) {
+            lv_obj_set_width(s_rows[i][2], dw);
+            lv_label_set_long_mode(s_rows[i][2], LV_LABEL_LONG_DOT);
+            lv_obj_align(s_rows[i][2], LV_ALIGN_TOP_LEFT, dcol, row_y + i * row_h + 4);
+        }
         s_rows[i][3] = hb_label(parent, status, fg, fonts->f_xs);
         lv_obj_align(s_rows[i][3], LV_ALIGN_TOP_RIGHT, -m - 2, row_y + i * row_h + 4);
+    }
+
+    s_rows_drawn = draw;
+    if (more > 0 && row_y + fonts->f_xs->line_height <= footer_top) {
+        char note[64];
+        snprintf(note, sizeof(note), "+%d more steps in Settings > Self test", more);
+        hb_label(parent, note, HB_C_TXT2, fonts->f_xs);
+        lv_obj_t *l = lv_obj_get_child(parent, lv_obj_get_child_count(parent) - 1);
+        lv_obj_align(l, LV_ALIGN_TOP_LEFT, m, row_y + draw * row_h + 2);
     }
 
     // stage 4/5 footer

@@ -67,6 +67,63 @@ static void geom_tree(lv_obj_t *o, int depth)
     for (uint32_t i = 0; i < n && i < 12; i++) geom_tree(lv_obj_get_child(o, i), depth + 1);
 }
 
+// Every visible label with its absolute box. A report of boxes can say a band is
+// missing, which no amount of margin checking can: the two defects this was
+// written for were bands that had quietly left the screen while the frame still
+// looked finished.
+static void collect_texts(lv_obj_t *o, FILE *j, int *count, int depth, lv_area_t clip)
+{
+    if (!o || depth > 8) return;
+    // Visibility is inherited: a label inside a hidden chip is not on the screen,
+    // and reading its stale coordinates is how a check starts inventing defects.
+    if (lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN)) return;
+    // The clip is inherited too. A label scrolled half out of its panel keeps its
+    // absolute box, and two of those boxes overlap while neither is drawn twice.
+    // "v" says the label is wholly inside every ancestor: only those can be
+    // compared with each other.
+    lv_area_t own;
+    lv_obj_get_coords(o, &own);
+    lv_area_t vis = clip;
+    if (own.x1 > vis.x1) vis.x1 = own.x1;
+    if (own.y1 > vis.y1) vis.y1 = own.y1;
+    if (own.x2 < vis.x2) vis.x2 = own.x2;
+    if (own.y2 < vis.y2) vis.y2 = own.y2;
+    const int whole = (own.x1 >= clip.x1 && own.x2 <= clip.x2 &&
+                       own.y1 >= clip.y1 && own.y2 <= clip.y2);
+    if (whole && lv_obj_check_type(o, &lv_label_class)) {
+        const char *t = lv_label_get_text(o);
+        lv_area_t a;
+        lv_obj_get_coords(o, &a);
+        if (t && t[0] && a.x2 > a.x1 && a.y2 > a.y1) {
+            fprintf(j, "%s{\"t\":\"", (*count)++ ? "," : "");
+            for (const char *q = t; *q; q++) {
+                unsigned char ch = (unsigned char)*q;
+                if (ch == '"' || ch == '\\') fprintf(j, "\\%c", ch);
+                else if (ch < 0x20) fputc(' ', j);
+                else fputc(ch, j);
+            }
+            fprintf(j, "\",\"x1\":%d,\"y1\":%d,\"x2\":%d,\"y2\":%d,\"v\":1}",
+                    (int)a.x1, (int)a.y1, (int)a.x2, (int)a.y2);
+        }
+    }
+    uint32_t n = lv_obj_get_child_count(o);
+    for (uint32_t i = 0; i < n; i++) collect_texts(lv_obj_get_child(o, i), j, count, depth + 1, vis);
+}
+
+// What each page must be able to say, declared beside the frame it belongs to.
+// The checker fails a frame missing any of these, on every board it is rendered
+// at: a fact that does not fit is a layout bug, not a fact that may leave.
+static const char *const W_WIFI[]    = { "ACCESS POINTS", "No scan results yet.", NULL };
+static const char *const W_SENSORS[] = { "LIVE READINGS", NULL };
+
+static const char *const *expect_for(const char *app)
+{
+    if (!app || !app[0]) return NULL;
+    if (!strcmp(app, "wifi")) return W_WIFI;
+    if (!strcmp(app, "sensors")) return W_SENSORS;
+    return NULL;
+}
+
 static void dump(const char *name)
 {
     // Reset, then force one refresh of the active screen, so the report and the
@@ -112,6 +169,13 @@ static void dump(const char *name)
             json_esc(j, r[i].text);
             fprintf(j, "\"}");
         }
+        int tn = 0;
+        fprintf(j, "],\"texts\":[");
+        lv_area_t screen = { 0, 0, (lv_coord_t)(W - 1), (lv_coord_t)(H - 1) };
+        collect_texts(lv_screen_active(), j, &tn, 0, screen);
+        fprintf(j, "],\"expect\":[");
+        const char *const *want = expect_for(hb_ui_current_app());
+        for (int i = 0; want && want[i]; i++) fprintf(j, "%s\"%s\"", i ? "," : "", want[i]);
         fprintf(j, "]}\n");
         fclose(j);
     }

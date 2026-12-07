@@ -207,3 +207,25 @@ taller than its box, and the rail was outside the panel.
 - The rounded corner mask radius on the T-Embed is assumed, not measured, because no
   board is on the bench. The 4 px safe area covers the assumption; when a board
   exists this number gets measured and this line gets deleted.
+
+## 5b. Declared bands: absence is a failure
+
+A margin rule sees ink crossing an edge. It cannot see a fact that was never
+drawn, and two of the defects this document was written to prevent were exactly
+that: the axes line on a narrow panel and the empty-state line on a short one
+both left the screen while every geometric assertion passed.
+
+Every frame therefore declares the bands it must carry. The declaration sits
+beside the frame in the harness (`expect_for()` in `host/render/main_render.c`),
+so it is reviewed with the layout that has to satisfy it, and it is checked on
+every board the frame is rendered at:
+
+- **E1** a declared band is not drawn at all.
+- **E2** a declared band is drawn but clipped, by its container or by the panel.
+- **E3** two strings are drawn into the same box, by measured label geometry.
+
+The report carries every visible label with its absolute box. A label inside a
+hidden object, or one that its container clips, is not a band: it is not
+compared with the others, so the check cannot invent an overlap that is not on
+the screen. A page whose bands are not declared yet is a page whose layout is
+not verified; add them when you touch it.

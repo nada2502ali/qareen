@@ -21,7 +21,7 @@ static lv_obj_t *s_app_title, *s_app_chip, *s_app_axes, *s_app_workspace, *s_app
 #define HB_STATUS_H        34
 #define HB_APP_HEADER_H    60
 #define HB_APP_HEADER_H_NARROW 84
-#define HB_APP_HEADER_H_SHORT  56
+#define HB_APP_HEADER_H_SHORT  54
 #define HB_ACTION_BAR_H    40
 #define HB_ACTIVITY_H      66
 // Below this the activity strip is not drawn at all: the app's own panels matter
@@ -476,9 +476,14 @@ lv_obj_t *hb_ui_header(lv_obj_t *parent, const char *title, const char *chip, ui
     lv_obj_add_flag(back, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(back, back_cb, LV_EVENT_CLICKED, NULL);
 
-    lv_obj_t *t = hb_label(r1, title, HB_C_TXT, v == HDR_WIDE ? hb_fonts()->f_lg : hb_fonts()->f_sm);
+    // A short panel (240x135) has 135 px for a status bar, a header and the page.
+    // The chip only fits beside the title if the title is in the small face, and
+    // a chip that does not fit is a fact that silently leaves the screen.
+    const lv_font_t *title_f = (v == HDR_WIDE) ? hb_fonts()->f_lg
+                            : (v == HDR_SHORT) ? hb_fonts()->f_xs : hb_fonts()->f_sm;
+    lv_obj_t *t = hb_label(r1, title, HB_C_TXT, title_f);
     lv_obj_t *c = NULL;
-    if (v == HDR_WIDE) {
+    if (v != HDR_NARROW) {
         c = hb_chip(r1, chip, chip_color);
         lv_obj_add_flag(c, LV_OBJ_FLAG_HIDDEN);
     }
@@ -488,23 +493,32 @@ lv_obj_t *hb_ui_header(lv_obj_t *parent, const char *title, const char *chip, ui
     // drops two of the three facts the line exists to carry.
     lv_obj_t *r2 = lv_obj_create(h);
     lv_obj_remove_style_all(r2);
-    lv_obj_set_size(r2, lv_pct(100), 22);
+    lv_obj_set_size(r2, lv_pct(100), narrow ? 22 : 20);
     lv_obj_set_style_pad_hor(r2, 4, 0);
     lv_obj_set_flex_flow(r2, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(r2, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(r2, 8, 0);
     lv_obj_clear_flag(r2, LV_OBJ_FLAG_SCROLLABLE);
 
-    if (v != HDR_WIDE) {
+    if (v == HDR_NARROW) {
         c = hb_chip(r2, chip, chip_color);
         lv_obj_add_flag(c, LV_OBJ_FLAG_HIDDEN);
     }
     lv_obj_t *axrow = r2;
-    if (narrow) {
+    if (v != HDR_WIDE) {
+        // Its own line on both the narrow and the short panel: sharing row two
+        // squeezed the axes to "EV NONE CF NONE ..." on the 240 px board, which
+        // says nothing. The row needs its own flex layout - a label with width 0
+        // and flex grow inside a plain container is laid out at zero width and
+        // draws nothing at all, which is how the axes line vanished from the
+        // 170 px frame while the report still called the frame complete.
         axrow = lv_obj_create(h);
         lv_obj_remove_style_all(axrow);
-        lv_obj_set_size(axrow, lv_pct(100), 22);
+        lv_obj_set_size(axrow, lv_pct(100), narrow ? 22 : 20);
         lv_obj_set_style_pad_hor(axrow, 4, 0);
+        lv_obj_set_flex_flow(axrow, LV_FLEX_FLOW_ROW);
+        lv_obj_set_flex_align(axrow, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        lv_obj_set_style_pad_column(axrow, 8, 0);
         lv_obj_clear_flag(axrow, LV_OBJ_FLAG_SCROLLABLE);
     }
     lv_obj_t *ax = hb_label(axrow, "", HB_C_TXT2, hb_fonts()->f_xs);
@@ -538,8 +552,11 @@ lv_obj_t *hb_ui_workspace(lv_obj_t *parent)
     lv_obj_remove_style_all(w);
     lv_obj_set_width(w, lv_pct(100));
     lv_obj_set_flex_grow(w, 1);
-    lv_obj_set_style_pad_all(w, 14, 0);
-    lv_obj_set_style_pad_row(w, 10, 0);
+    // 135 px of panel cannot spend 28 px on workspace padding and still show a
+    // panel title and its one line of content.
+    const bool shortp = (header_variant() == HDR_SHORT);
+    lv_obj_set_style_pad_all(w, shortp ? 4 : 14, 0);
+    lv_obj_set_style_pad_row(w, shortp ? 2 : 10, 0);
     lv_obj_set_flex_flow(w, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_scroll_dir(w, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(w, LV_SCROLLBAR_MODE_ACTIVE);

@@ -230,7 +230,7 @@ lv_obj_t *hb_status_bar(lv_obj_t *parent)
     hb_logo(left, 16, HB_C_TXT2, HB_C_CYAN);
     lv_obj_t *brand = hb_label(left, "QAREEN", HB_C_TXT, f->f_sm);
     lv_obj_set_style_text_letter_space(brand, 2, 0);
-    hb_chip(left, "v1.0", HB_C_TXT2);
+    lv_obj_t *ver = hb_chip(left, "v1.0", HB_C_TXT2);
 
     lv_obj_t *right = lv_obj_create(bar);
     lv_obj_remove_style_all(right);
@@ -240,14 +240,32 @@ lv_obj_t *hb_status_bar(lv_obj_t *parent)
     lv_obj_set_style_pad_column(right, 10, 0);
     lv_obj_add_flag(right, LV_OBJ_FLAG_USER_1);   // marker for refresh
 
-    hb_label(right, "--:--", HB_C_TXT, f->f_sm);
+    lv_obj_t *clock = hb_label(right, "--:--", HB_C_TXT, f->f_sm);
+    (void)clock;
     hb_icon(right, HB_ICON_WIFI, 24, HB_C_CYAN);
     hb_icon(right, HB_ICON_BLE, 24, HB_C_BLUE);
-    hb_icon(right, HB_ICON_BATTERY, 24, HB_C_OK);
-    hb_label(right, "100%", HB_C_TXT2, f->f_xs);
+    lv_obj_t *bat = hb_icon(right, HB_ICON_BATTERY, 24, HB_C_OK);
+    lv_obj_t *pct = hb_label(right, "100%", HB_C_TXT2, f->f_xs);
     lv_obj_t *temp = hb_label(right, "-- \xC2\xB0" "C", HB_C_TXT2, f->f_xs);
     lv_obj_add_flag(temp, LV_OBJ_FLAG_USER_2);
-    hb_label(right, "FAT", HB_C_TXT2, f->f_xs);
+    lv_obj_t *fat = hb_label(right, "FAT", HB_C_TXT2, f->f_xs);
+
+    // The bar sheds what it cannot hold, measured rather than guessed. Both
+    // clusters are content-sized inside a space-between row, so when they do not
+    // fit they are laid out into each other: "v1.0" and the clock were drawn into
+    // the same box on the 320 px board. A hidden child takes no space in a flex
+    // row, so hiding the lowest-value item and measuring again converges on a bar
+    // that fits, on any panel, without a width threshold per board.
+    const lv_coord_t avail = lv_display_get_horizontal_resolution(lv_obj_get_display(bar)) - 28;
+    lv_obj_t *const shed[] = { ver, fat, pct, temp, brand, bat };
+    for (size_t i = 0; i < sizeof shed / sizeof shed[0]; i++) {
+        lv_obj_update_layout(bar);
+        if (lv_obj_get_width(left) + lv_obj_get_width(right) <= avail) break;
+        lv_obj_add_flag(shed[i], LV_OBJ_FLAG_HIDDEN);
+    }
+    // No sensor reading, no temperature slot: an empty "-- C" is a placeholder
+    // occupying a fact's space. Refresh unhides it when a reading exists.
+    lv_obj_add_flag(temp, LV_OBJ_FLAG_HIDDEN);
     return bar;
 }
 

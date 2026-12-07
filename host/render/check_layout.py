@@ -36,6 +36,26 @@ def main(layout_path, ppm_path):
         elif r['what'] not in bands and (r['x1'] < 4 or r['x2'] > W - 5):
             fail('A1', f"{r['what']} crosses the 4 px margin (x {r['x1']}..{r['x2']})")
 
+    # E1 / E3 - a frame must carry the bands it declares with it, and no two
+    # bands may be drawn into the same box. Absence is a failure here: a band
+    # that is not drawn at all is invisible to every rule above, which is how a
+    # missing axes line and a missing empty-state line both passed a full run.
+    T = d.get('texts', [])
+    for want in d.get('expect', []):
+        hit = [t for t in T if want.lower() in (t['t'] or '').lower()]
+        if not hit:
+            fail('E1', f"declared band {want!r} is not drawn")
+        for h in hit:
+            if h['x1'] < 0 or h['y1'] < 0 or h['x2'] > W - 1 or h['y2'] > H - 1:
+                fail('E1', f"band {want!r} {h['x1']},{h['y1']},{h['x2']},{h['y2']} is outside the panel")
+    for i in range(len(T)):
+        for k in range(i + 1, len(T)):
+            a, b = T[i], T[k]
+            ox = min(a['x2'], b['x2']) - max(a['x1'], b['x1'])
+            oy = min(a['y2'], b['y2']) - max(a['y1'], b['y1'])
+            if ox > 2 and oy > 2:
+                fail('E3', f"{a['t']!r} and {b['t']!r} are drawn into the same box ({ox}x{oy} px)")
+
     # A4 / A6 - measured width fits the box, and a shortened string says so
     for r in R:
         if r['k'] != 1:

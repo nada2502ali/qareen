@@ -269,8 +269,17 @@ static void row_draw_cb(lv_event_t *e)
     ld.text_local = 1;
     if (c->label[0]) {
         ld.text = c->label;
+        // The value's measured width is reserved before the label is drawn: two
+        // strings in one box is a defect whichever of them is on top, and the
+        // label used to run under the value on any row whose name was long.
+        int reserve = 0;
+        if (c->value[0]) {
+            int vw = c->vf ? (int)lv_text_get_width(c->value, (uint32_t)strlen(c->value), c->vf, 0) : 0;
+            if (vw > (box.x2 - box.x1) / 2) vw = (box.x2 - box.x1) / 2;
+            reserve = vw + 8;
+        }
         lv_area_t a = { (lv_coord_t)(box.x1 + 4), box.y1,
-                        (lv_coord_t)(box.x2 - 4), (lv_coord_t)(box.y1 + h - 1) };
+                        (lv_coord_t)(box.x2 - 4 - reserve), (lv_coord_t)(box.y1 + h - 1) };
         lv_draw_label(layer, &ld, &a);
     }
     if (c->value[0]) {
@@ -686,8 +695,12 @@ static void tile_draw_cb(lv_event_t *e)
             kind = "tile.badge";
         } else {
             int by = ty + c->label_h;
-            a = (lv_area_t){ (lv_coord_t)(box.x1 + c->pad), (lv_coord_t)by,
-                             (lv_coord_t)(box.x2 - c->pad), (lv_coord_t)(by + bh - 1) };
+            // 4 px per side, not the 3 px the cell pad gives: at 3 the state
+            // word sits exactly on the margin line the frame checker draws, and
+            // one pixel of ink either way decided the assertion. The rule is
+            // right, so the layout moves rather than the rule.
+            a = (lv_area_t){ (lv_coord_t)(box.x1 + c->pad + 1), (lv_coord_t)by,
+                             (lv_coord_t)(box.x2 - c->pad - 1), (lv_coord_t)(by + bh - 1) };
             kind = "tile.state";
         }
         lv_draw_label(layer, &ld, &a);
