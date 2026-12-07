@@ -21,6 +21,8 @@ static char s_last[80];
 static bool s_have_last;
 static bool s_last_ok;
 
+static void evidence_cb(lv_event_t *e);
+
 static void render(void)
 {
     if (!s_body) return;
@@ -34,6 +36,11 @@ static void render(void)
     /* The evidence block comes first, because the first thing a person opens this screen for is whether the
      * record is intact and whether their authority is live. Every board used to show none of it without
      * scrolling: the whole block sat below the fold, three screens down on the smallest panel. */
+    if (lv_display_get_horizontal_resolution(lv_display_get_default()) < 240) {
+        lv_obj_t *r = hb_app_row(s_body, "SAVE NOTE", "action", HB_C_CYAN);
+        lv_obj_add_flag(r, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(r, evidence_cb, LV_EVENT_CLICKED, NULL);
+    }
     hb_app_row(s_body, "Bound", hb_scope_mode_str(), HB_C_TXT2);
     {
         char ex[48];
@@ -117,17 +124,28 @@ static lv_obj_t *view(lv_obj_t *parent)
     // the rows and the bar at once. Inside the scroll it stays readable and the
     // buttons stay on the screen.
     lv_obj_t *bar = hb_app_bar(parent);
-    hb_button(bar, "NEW", HB_C_BLUE, new_scope_cb, NULL);
-    hb_button(bar, "TOKEN", HB_C_WARN, install_cb, NULL);
-    hb_button(bar, "END", HB_C_TXT2, end_cb, NULL);
-    hb_button(bar, "SAVE NOTE", HB_C_CYAN, evidence_cb, NULL);
+    hb_button_sm(bar, "NEW", HB_C_BLUE, new_scope_cb, NULL);
+    hb_button_sm(bar, "TOKEN", HB_C_WARN, install_cb, NULL);
+    hb_button_sm(bar, "END", HB_C_TXT2, end_cb, NULL);
+    /* Four word labels need about 156 px and the 170 px panel gives the bar 150, so on that panel the
+     * note action is the first row of the record instead: three actions stay on the bar and the fourth is
+     * still one press away, visible, rather than wrapped off the bottom edge where nobody can reach it. */
+    if (lv_display_get_horizontal_resolution(lv_display_get_default()) >= 240)
+        hb_button_sm(bar, "NOTE", HB_C_CYAN, evidence_cb, NULL);
     lv_obj_update_layout(bar);
     const int body_h = hb_app_body_for((int)lv_obj_get_height(bar));
-    lv_obj_t *p = hb_app_panel(parent, "ASSESSMENT SCOPE", body_h);
+    /* Compact when the panel cannot give the record three rows with the header and the gap in place: the
+     * header and the gap go, the record stays. */
+    const int compact = hb_app_body_compact();
+    lv_obj_t *p = hb_app_panel(parent, compact ? NULL : "ASSESSMENT SCOPE", body_h);
     lv_obj_t *body = hb_app_body_h(p, body_h);
-    lv_obj_set_style_pad_row(body, 2, 0);
+    lv_obj_set_style_pad_row(body, compact ? 0 : 2, 0);
     s_body = body;
-    lv_obj_move_to_index(p, 0);
+    /* The panel is moved above the bar on a panel tall enough to hold both, so the record reads first.
+     * On a 170x320 panel it is not: the bar would sit below the fold and scroll away, and an action that
+     * scrolls away is one the operator cannot find. There the bar stays at the top and the record scrolls
+     * under it. */
+    if (lv_display_get_horizontal_resolution(lv_display_get_default()) >= 240) lv_obj_move_to_index(p, 0);
     render();
     hb_app_body_fit(body);
     return body;

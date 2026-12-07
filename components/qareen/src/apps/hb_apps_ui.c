@@ -126,10 +126,15 @@ lv_obj_t *hb_app_body_h(lv_obj_t *panel, int h)
     /* A compact panel has no header row, so it must not reserve one: reserving it pushed the action bar
      * off the page on the boards where compact is needed, which is the same defect in the other
      * direction. The title is the panel's first child when it has one. */
-    const int32_t title = (lv_obj_get_child_count(panel) > 0 &&
-                           lv_obj_check_type(lv_obj_get_child(panel, 0), &lv_label_class))
-                              ? hb_fonts()->f_xs->line_height + 2
-                              : 0;
+    const bool has_title = lv_obj_get_child_count(panel) > 0 &&
+                           lv_obj_check_type(lv_obj_get_child(panel, 0), &lv_label_class);
+    const int32_t title = has_title ? hb_fonts()->f_xs->line_height + 2 : 0;
+    /* A compact panel spends nothing on itself: its padding goes with its header, because the two of
+     * them together are what pushed the action bar off the page on the boards where compact is needed. */
+    if (!has_title) {
+        lv_obj_set_style_pad_top(panel, 0, 0);
+        lv_obj_set_style_pad_bottom(panel, 0, 0);
+    }
     lv_obj_set_height(panel, (lv_coord_t)(pad_t + title + h + pad_b));
     lv_obj_align(b, LV_ALIGN_TOP_LEFT, 0, (lv_coord_t)title);
     lv_obj_update_layout(panel);
@@ -162,6 +167,11 @@ lv_obj_t *hb_app_bar(lv_obj_t *parent)
     lv_obj_set_height(b, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(b, LV_FLEX_FLOW_ROW_WRAP);
     lv_obj_set_style_pad_column(b, 2, 0);
+    /* The bar spends nothing above or below its buttons: its padding was the last 6 px that pushed the
+     * record's third row off the smallest panel. */
+    lv_obj_set_style_pad_top(b, 0, 0);
+    lv_obj_set_style_pad_bottom(b, 0, 0);
+    lv_obj_set_style_pad_ver(b, 0, 0);
     lv_obj_set_style_pad_row(b, 0, 0);
     lv_obj_clear_flag(b, LV_OBJ_FLAG_SCROLLABLE);
     return b;
