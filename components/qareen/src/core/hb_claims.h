@@ -47,7 +47,8 @@ typedef enum {
 } hb_confirm_t;
 
 typedef enum {
-    HB_DEC_BUILT = 0,    /* the code path exists in this tree */
+    HB_DEC_BUILT = 0,    /* the code path exists in this tree and does its work */
+    HB_DEC_STUB,         /* the code exists and does nothing behind the claim */
     HB_DEC_GATED,        /* exists, and refuses to act without a confirmed scope */
     HB_DEC_REFUSED,      /* not built, and will not be */
 } hb_decision_t;
@@ -110,6 +111,7 @@ static inline const char *hb_confirm_name(hb_confirm_t c)
 static inline const char *hb_decision_name(hb_decision_t d)
 {
     switch (d) {
+    case HB_DEC_STUB:    return "STUB";
     case HB_DEC_GATED:   return "GATED";
     case HB_DEC_REFUSED: return "REFUSED";
     default:             return "BUILT";
@@ -138,10 +140,10 @@ static inline const char *hb_decision_name(hb_decision_t d)
     /* capabilities */                                                                      \
     X("C10", "WI-FI SCAN",          HB_DEC_BUILT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL)   \
     X("C11", "BLE SCAN",            HB_DEC_BUILT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL)   \
-    X("C12", "SUB-GHZ RX",          HB_DEC_BUILT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL)   \
+    X("C12", "SUB-GHZ RX",          HB_DEC_STUB,  HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL)   \
     X("C13", "SUB-GHZ TRANSMIT",    HB_DEC_REFUSED, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL) \
     X("C14", "NFC READ UID",        HB_DEC_BUILT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL)   \
-    X("C15", "IR TRANSMIT",         HB_DEC_BUILT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL)   \
+    X("C15", "IR TRANSMIT",         HB_DEC_STUB,  HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL)   \
     X("C16", "GPIO",                HB_DEC_BUILT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL)   \
     /* refused: register B1, file 11 and DECISIONS. A refusal is a promise to the
      * user, so it stays in the table even though no code exists. */                         \
@@ -195,7 +197,9 @@ static inline void hb_claims_build_checks(void)
     _Static_assert(!((conf) == HB_RB_READ_BACK && (ev) == HB_EVID_NONE),                        \
                    id ": READ BACK requires something to have been observed");                  \
     _Static_assert(!((dec) == HB_DEC_REFUSED && (ev) != HB_EVID_NONE),                            \
-                   id ": a refused capability cannot carry evidence");
+                   id ": a refused capability cannot carry evidence");                             \
+    _Static_assert(!((dec) == HB_DEC_STUB && (ev) != HB_EVID_NONE),                                \
+                   id ": a stub cannot carry evidence - nothing behind the claim can observe");
     HB_CLAIM_LIST(HB_CLAIM_CHECK)
 #undef HB_CLAIM_CHECK
 }

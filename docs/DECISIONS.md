@@ -602,3 +602,25 @@ carries the state.
 The evaluation is a pure function over those four facts so the ordering can be
 tested on the host against fixed vectors; the device half only fills the inputs
 and logs the reason for a refusal.
+
+## D82. STUB is a decision, not a state
+
+The decision axis gains a fourth value between built and gated: STUB, meaning the
+code exists and does nothing behind the claim. C12 SUB-GHZ RX is a status string
+and C15 IR TRANSMIT is a stub that says "driver pending"; both said BUILT, which
+is true of the file and false of the capability, and a reader takes BUILT for
+implemented.
+
+The alternative was to lower those two rows a level, and there is no level to
+lower them to. The next value down the decision axis is REFUSED, which would be a
+lie about two features we intend to build, and the state axis cannot carry it
+either: UNPROVEN is a statement about observation, and these two are unobserved
+for a different reason than C10, which has a driver and an app. Merging them
+would let "the driver exists and cannot do what the claim says" hide behind
+"nothing has run yet", which is the distinction the register exists to make.
+
+A STUB cannot carry evidence, enforced at compile time like the refused rows: if
+something behind a claim starts observing, the claim stops being a stub in the
+same commit. The evidence axis is untouched. SIMULATED stays an evidence value
+and remains a derivation and display question rather than a new word, so the
+register gains one value on one axis and not two on two.

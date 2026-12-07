@@ -14,10 +14,10 @@ State is derived from the three axes; PROVEN requires evidence ON HARDWARE with 
 | C05 | SYSTEM STATUS | UNPROVEN | NONE | NONE | BUILT | none | launcher header |
 | C10 | WI-FI SCAN | UNPROVEN | NONE | NONE | BUILT | none | launcher header |
 | C11 | BLE SCAN | UNPROVEN | NONE | NONE | BUILT | none | launcher header |
-| C12 | SUB-GHZ RX | UNPROVEN | NONE | NONE | BUILT | none | launcher header |
+| C12 | SUB-GHZ RX | UNPROVEN | NONE | NONE | STUB | none | launcher header |
 | C13 | SUB-GHZ TRANSMIT | REFUSED | NONE | NONE | REFUSED | none | launcher header |
 | C14 | NFC READ UID | UNPROVEN | NONE | NONE | BUILT | none | launcher header |
-| C15 | IR TRANSMIT | UNPROVEN | NONE | NONE | BUILT | none | launcher header |
+| C15 | IR TRANSMIT | UNPROVEN | NONE | NONE | STUB | none | launcher header |
 | C16 | GPIO | UNPROVEN | NONE | NONE | BUILT | none | launcher header |
 | C17 | DEAUTH | REFUSED | NONE | NONE | REFUSED | none | launcher header |
 | C18 | JAMMING | REFUSED | NONE | NONE | REFUSED | none | launcher header |
