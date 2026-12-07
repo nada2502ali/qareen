@@ -34,24 +34,20 @@ static void clear_cb(lv_event_t *e) { (void)e; hb_log_clear(); refresh(); }
 static lv_obj_t *view(lv_obj_t *parent)
 {
     // Heights from the region (D93), the app_ble shape: the body takes what the
-    // bar leaves and scrolls, instead of a number measured on one board.
-    const int region = hb_app_region_h();
-    const int bar_h = 44;
-    int body_h = region - bar_h - 16;
-    const int lh = hb_fonts()->f_xs->line_height;
-    if (body_h < 3 * lh) body_h = 3 * lh;
-    // Whole lines only: a body ending mid-line shows half of the row below it.
-    body_h = (body_h / lh) * lh;
+    // bar leaves and scrolls inside it.
+    // The bar is built first so its height is measured, not assumed: with two
+    // buttons on a 170 px board it wraps to a second row.
+    lv_obj_t *bar = hb_app_bar(parent);
+    hb_button(bar, "PERSIST", HB_C_BLUE, toggle_cb, NULL);
+    hb_button(bar, "CLEAR", HB_C_TXT2, clear_cb, NULL);
+    lv_obj_update_layout(bar);
+    const int body_h = hb_app_body_for((int)lv_obj_get_height(bar));
     lv_obj_t *p = hb_app_panel(parent, "SYSTEM LOG", body_h);
     lv_obj_t *body = hb_app_body_h(p, body_h);
     lv_obj_set_flex_flow(body, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(body, 1, 0);
     s_body = body;
-    lv_obj_t *bar = hb_app_panel(parent, NULL, bar_h);
-    lv_obj_set_flex_flow(bar, LV_FLEX_FLOW_ROW);
-    lv_obj_set_style_pad_column(bar, 8, 0);
-    hb_button(bar, "PERSIST", HB_C_BLUE, toggle_cb, NULL);
-    hb_button(bar, "CLEAR", HB_C_TXT2, clear_cb, NULL);
+    lv_obj_move_to_index(p, 0);
     refresh();
     hb_app_body_fit(body);
     return body;
