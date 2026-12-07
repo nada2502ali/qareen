@@ -153,6 +153,17 @@ static void refresh(void)
         }
     }
 
+    /* A scrolling list whose height is not a whole number of rows shows half a row at its edge, and a
+     * half-drawn line is the one thing a text box may not do (T3 caught it on the t-deck: 7 px of a 16 px
+     * line). Rounded down to whole rows after the rows are in, so the last visible row is a whole one. */
+    lv_obj_update_layout(s_list);
+    const lv_coord_t pitch = hb_app_row_h() + lv_obj_get_style_pad_row(s_list, 0);
+    const lv_coord_t h = lv_obj_get_height(s_list);
+    if (pitch > 0 && h > pitch && (h % pitch)) {
+        lv_obj_set_flex_grow(s_list, 0);
+        lv_obj_set_height(s_list, (lv_coord_t)((h / pitch) * pitch));
+    }
+
     // Channel occupancy: how many access points sit on each of the thirteen
     // 2.4 GHz channels, with the selected one in the accent.
     memset(s_chan, 0, sizeof s_chan);

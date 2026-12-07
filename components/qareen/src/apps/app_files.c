@@ -7,6 +7,29 @@
 
 static lv_obj_t *s_body;
 
+/* A filename carries its meaning in its last few characters as well as its first: a row that shortens
+ * "assessment-2026-12-08T0112.pcap" to "assessment-2026-12-0..." has lost the only part that says what kind
+ * of file it is. So the stem shortens and the extension stays. The box is measured from the row's own
+ * geometry - the body's width less the value's width and the label's padding - rather than from a character
+ * count, because a character count is not a width. */
+static void fit_name(const char *name, lv_coord_t box, char *out, size_t n)
+{
+    lv_point_t sz;
+    lv_txt_get_size(&sz, name, hb_fonts()->f_sm, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    if (box <= 0 || sz.x <= box) { snprintf(out, n, "%s", name); return; }
+    const char *dot = strrchr(name, '.');
+    char ext[8] = "";
+    size_t stem = strlen(name);
+    if (dot && dot != name && strlen(dot) <= 6) { snprintf(ext, sizeof ext, "%s", dot); stem = (size_t)(dot - name); }
+    for (size_t keep = stem; keep > 0; keep--) {
+        char t[64];
+        snprintf(t, sizeof t, "%.*s...%s", (int)keep, name, ext);
+        lv_txt_get_size(&sz, t, hb_fonts()->f_sm, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+        if (sz.x <= box) { snprintf(out, n, "%s", t); return; }
+    }
+    snprintf(out, n, "%s", ext[0] ? ext + 1 : name);
+}
+
 static void list_dir(const char *path, int depth)
 {
     DIR *d = opendir(path);
@@ -20,14 +43,17 @@ static void list_dir(const char *path, int depth)
         struct stat st;
         if (stat(full, &st) != 0) continue;
         char right[24];
-        if (S_ISDIR(st.st_mode)) {
-            snprintf(right, sizeof(right), "dir");
-            hb_app_row(s_body, e->d_name, right, HB_C_BLUE);
-            if (depth < 1) list_dir(full, depth + 1);
-        } else {
-            snprintf(right, sizeof(right), "%ld B", (long)st.st_size);
-            hb_app_row(s_body, e->d_name, right, HB_C_TXT2);
-        }
+        const bool is_dir = S_ISDIR(st.st_mode);
+        if (is_dir) snprintf(right, sizeof(right), "dir");
+        else snprintf(right, sizeof(right), "%ld B", (long)st.st_size);
+        /* The label's box: what the body gives the row, less the value and the label's own 8 px inset. */
+        lv_point_t vsz;
+        lv_txt_get_size(&vsz, right, hb_fonts()->f_sm, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+        const lv_coord_t box = lv_obj_get_content_width(s_body) - vsz.x - 8;
+        char label[64];
+        fit_name(e->d_name, box, label, sizeof label);
+        hb_app_row(s_body, label, right, is_dir ? HB_C_BLUE : HB_C_TXT2);
+        if (is_dir && depth < 1) list_dir(full, depth + 1);
         shown++;
     }
     closedir(d);

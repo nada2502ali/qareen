@@ -80,7 +80,30 @@ size_t hb_hal_wifi_results(hb_wifi_ap_t *o, size_t m)
 }
 bool hb_hal_ble_present(void) { return true; }
 hb_result_t hb_hal_ble_scan(uint32_t t, size_t *c) { (void)t; if (c) *c = 0; return HB_OK; }
-size_t hb_hal_ble_results(hb_ble_dev_t *o, size_t m) { (void)o; (void)m; return 0; }
+/* The same rule as the Wi-Fi fixture: the default host path has no radio and must show the true empty
+ * state, so devices appear only when HB_FAKE_BLE is set. The names are chosen the way a real scan's are -
+ * a keyboard, a pair of buds, a phone, a beacon with no name at all - because a list of tidy test names
+ * would not tell a reader whether the row shape survives a long name or an empty one. */
+size_t hb_hal_ble_results(hb_ble_dev_t *o, size_t m)
+{
+    if (!o || !m || !getenv("HB_FAKE_BLE")) return 0;
+    static const struct { const char *name; uint8_t addr[6]; int8_t rssi; } D[] = {
+        { "HB-Keyboard",     { 0xC4, 0x7C, 0x8D, 0x11, 0x02, 0x9A }, -52 },
+        { "Aura-Buds-Pro",   { 0x5C, 0xF3, 0x70, 0x8A, 0x44, 0x12 }, -61 },
+        { "Pixel 8 Pro",     { 0x3C, 0x28, 0x6D, 0x00, 0xAF, 0x71 }, -70 },
+        { "",                { 0xF1, 0x22, 0x09, 0x4C, 0x8E, 0x03 }, -78 },
+        { "ESP32-C6-0A2B1C", { 0x24, 0x6F, 0x28, 0x0A, 0x2B, 0x1C }, -83 },
+    };
+    size_t n = sizeof D / sizeof D[0];
+    if (n > m) n = m;
+    for (size_t i = 0; i < n; i++) {
+        memset(&o[i], 0, sizeof o[i]);
+        snprintf(o[i].name, sizeof o[i].name, "%s", D[i].name);
+        memcpy(o[i].addr, D[i].addr, 6);
+        o[i].rssi = D[i].rssi;
+    }
+    return n;
+}
 hb_result_t hb_hal_gpio_config(int p, bool o) { (void)p; (void)o; return HB_OK; }
 hb_result_t hb_hal_gpio_write(int p, int l) { (void)p; (void)l; return HB_OK; }
 /* A read that fails is a state the product has a screen for ("Read failed: the pin
@@ -141,7 +164,14 @@ hb_storage_state_t hb_hal_storage_state(void) { return HB_STORAGE_MOUNTED; }
 const char *hb_storage_state_name(hb_storage_state_t st) { switch (st) { case HB_STORAGE_MOUNTED: return "mounted"; case HB_STORAGE_FORMATTED: return "formatted (was blank)"; case HB_STORAGE_DAMAGED: return "damaged, not formatted"; default: return "unavailable"; } }
 bool hb_hal_storage_mounted(void) { return true; }
 hb_result_t hb_hal_storage_usage(uint32_t *u, uint32_t *t) { if (u) *u = 1300000; if (t) *t = 3900000; return HB_OK; }
-const char *hb_hal_storage_root(void) { return "/storage"; }
+/* The scene fixture needs a directory it can fill, and a host run must not write to /storage: a path in
+ * the environment keeps the default true (nothing mounted, the page says so) while letting a frame show a
+ * real listing. */
+const char *hb_hal_storage_root(void)
+{
+    const char *r = getenv("HB_STORAGE_ROOT");
+    return (r && r[0]) ? r : "/storage";
+}
 hb_result_t hb_hal_power_battery(int *p, bool *c) { if (p) *p = 78; if (c) *c = false; return HB_OK; }
 hb_result_t hb_hal_power_temp(float *c) { if (c) *c = 41.5f; return HB_OK; }
 // ---- CSI (no radio in the host build) ---------------------------------------

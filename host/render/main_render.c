@@ -10,6 +10,8 @@
 #include "hb_scope.h"
 #include "hb_hal.h"
 #include "hb_ui.h"
+#include "hb_log.h"
+#include <sys/stat.h>
 #include "hb_boottrust.h"
 #include "hb_toolkit.h"
 #include "hb_caps.h"
@@ -219,6 +221,9 @@ static const char *const *expect_for(const char *name, const char *app)
         if (strstr(name, "refuse-token")) return W_REF_TOKEN;
         if (strstr(name, "refuse-perm")) return W_REF_PERM;
     }
+    /* A surface behind an option row has its own contents: the Wi-Fi list is not the options page, and
+     * asking it for the options page's rows is asking a page for something it is right not to draw. */
+    if (name && strstr(name, "-results")) return NULL;
     if (!app || !app[0]) return NULL;
     if (!strcmp(app, "mission")) return W_MISSION;
     if (!strcmp(app, "wifi")) return W_WIFI;
@@ -380,6 +385,48 @@ static void dump(const char *name)
  * hand with HB_FORCE_REFUSAL in the environment, which is not a scene, so nothing failed if one of those
  * pages stopped drawing. They are scenes now, each with the code that produces it. */
 typedef struct { const char *name; const char *app; int settings; int intro; const char *caps; int force; } scene_t;
+
+/* A page with nothing in it is a page no check can see. app_logs, app_files, app_wifi and app_ble draw
+ * their empty state in the sweep because the harness has no entries, no files and no radio, so the rules
+ * that read a row's label have structure and nothing to look at - and a filename that eats its extension
+ * is exactly the defect those rules exist to catch. The fixture is the harness's own, the same kind of
+ * fixture as the SIM tag: the fake HAL is what the frame is a frame of, and the tag says so. */
+static const char *app_fixture(const char *id)
+{
+    if (!id) return NULL;
+    /* The Wi-Fi Lab shows its options first and the access point list behind the Results row, so the
+     * fixture names the row to press: a frame of the options surface has no scan result on it, and the
+     * point of the scene is the result. */
+    if (!strcmp(id, "wifi")) { setenv("HB_FAKE_APS", "1", 1); return "Results"; }
+    if (!strcmp(id, "ble")) { setenv("HB_FAKE_BLE", "1", 1); return NULL; }
+    if (!strcmp(id, "logs")) {
+        hb_log_init();
+        hb_log_write(HB_LOG_INFO, "boot", "qareen 1.0.0 started on %s", "cardputer");
+        hb_log_write(HB_LOG_INFO, "wifi", "scan started, 6 access points in range");
+        hb_log_write(HB_LOG_WARN, "scope", "assessment scope expires in 12 minutes");
+        hb_log_write(HB_LOG_ERROR, "storage", "write refused: the case directory is full");
+        hb_log_write(HB_LOG_INFO, "evidence", "note-0001.txt recorded, sha256 kept");
+        return NULL;
+    }
+    if (!strcmp(id, "files")) {
+        static const char *const N[] = {
+            "assessment-2026-12-08T0112.pcap", "case-0001-notes.txt", "handshake-lab.pcapng",
+            "scope-token.json", "log-2026-12-08.txt",
+        };
+        const char *root = "/tmp/hb-scene-storage";
+        setenv("HB_STORAGE_ROOT", root, 1);
+        mkdir(root, 0700);
+        char path[160];
+        for (size_t i = 0; i < sizeof N / sizeof N[0]; i++) {
+            snprintf(path, sizeof path, "%s/%s", root, N[i]);
+            FILE *f = fopen(path, "wb");
+            if (!f) continue;
+            fputs("fixture\n", f);
+            fclose(f);
+        }
+    }
+    return NULL;
+}
 
 static const scene_t SCENES[] = {
     { "00-intro-1",       NULL,        0, 1, NULL },
@@ -794,6 +841,7 @@ int main(int argc, char **argv)
         // (05-scope-denied) and is not what an app-box frame is showing.
         const hb_app_t *a = hb_app_find(argv[2]);
         if (a && a->perms) { hb_perm_grant(a->perms); printf("app %s: granted 0x%08x for this frame\n", argv[2], (unsigned)a->perms); }
+        (void)app_fixture(argv[2]);
         hb_ui_open_app(argv[2]);
         settle(400);
         if (getenv("HB_GEOM")) geom_tree(lv_screen_active(), 0);
