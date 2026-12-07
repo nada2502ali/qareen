@@ -1,0 +1,124 @@
+# Hardware verification list
+
+What a real board has to show before these findings can be called closed. Nothing on
+this list can be closed from a host build, a compiler, a model checker or a fuzzer:
+each one is a claim about a physical part that only a physical part can answer.
+
+No board has been attached to this project at any point. Every other finding in the
+register is closed against the source, the host gates, CBMC or the fuzzer, and says so.
+These are the ones that stay open with no date, and this file is the answer to "is the
+firmware finished": not until each line below has a measurement beside it.
+
+Each entry: the finding, the exact thing to measure, and what a pass looks like. A
+measurement that is not written down here did not happen.
+
+---
+
+## Q24 - the battery ADC channel is hardcoded and its configuration is unchecked
+
+**Measure.** On each board that has a battery, read the raw ADC value on the channel
+the board manifest names, and the voltage the vendor's own tool reports for the same
+moment, at three states: charging, idle, and under load.
+
+**Pass.** The two numbers agree within the tolerance the manifest declares, on every
+board with a battery, and the channel the code reads is the channel the manifest
+names. A board with no battery sense reports "no battery", never a plausible voltage.
+
+## Q34 - stopping a Wi-Fi scan releases a radio lease the worker still holds
+
+**Measure.** Start a scan, stop it while the worker is mid-channel-dwell, then start
+a BLE scan. Log the lease counter and the holder at every transition.
+
+**Pass.** The counter returns to zero once the worker has actually exited, no lease
+is held by a task that has stopped, and the second scan starts without waiting for a
+lease that will never be released. Repeat twenty times; a leak shows as a counter that
+climbs.
+
+## Q35 - the radio lease counter saturates at 255 and a mode change discards it
+
+**Measure.** Acquire and release leases in a loop past 255, and change Wi-Fi mode while
+a lease is held. Read the counter after each step.
+
+**Pass.** The counter never wraps or saturates (it is wide enough or it asserts), a mode
+change with a lease held either refuses or carries the lease, and the radio is left in a
+state the next user can acquire.
+
+## Q36 - the GPIO HAL will drive any pin, including the flash pins
+
+**Measure.** Attempt a drive on every pin the board exposes plus the pins the flash
+uses, and confirm what the part does: the flash keeps working, or the device resets.
+
+**Pass.** Every flash pin is refused before the write, by name, with the refusal visible;
+the device does not reset, does not lose the filesystem, and does not brick. A refusal
+that happens after the write is not a pass.
+
+## Q37 - one failed input init latches "ready" and the board has no input for the session
+
+**Measure.** Boot with the keypad or encoder disconnected, then connect it, and use it.
+
+**Pass.** The first failed init does not latch: either the input comes up when the part
+answers, or the UI says "no input" for the session and stays usable from whatever input
+does exist. Silence plus a dead device is a fail.
+
+## Q63 - the Sensors screen blocks the UI while it re-probes the I2C bus
+
+**Measure.** Open Sensors on a board with two or more I2C devices, and time the longest
+frame while it probes, with a scope or the device's own frame counter.
+
+**Pass.** No probe runs on the UI task: the longest frame stays inside the frame budget
+on every board, the screen paints while probes are in flight, and a probe that never
+answers times out and says so rather than freezing the page.
+
+## Q66 - CSI motion detection samples one frame every 500 ms and reports "still" through a walk
+
+**Measure.** Walk past the device at a normal pace with CSI motion detection running,
+twenty times, and count detections. Then stand still in the same spot for the same
+time, twenty times, and count false detections.
+
+**Pass.** Detection rate on the walk is high enough that the number the screen shows is
+honest (the rate is stated on screen as a probability, not a promise), and the false
+rate while still is low enough that "still" means still. Both numbers get printed in the
+finding's closure note.
+
+## Q70 - the battery map spends half its range above 4.2 V
+
+**Measure.** Discharge a full battery to cutoff at a fixed load, logging raw ADC and a
+calibrated voltmeter reading every minute, on every board with a battery.
+
+**Pass.** The mapping from raw to percent is monotonic, reaches 100 at the top of the
+real charge curve and 0 at cutoff, and no more than a fifth of the percentage range sits
+above the voltage a full cell actually reaches on that board.
+
+## Q72 - the keyboard read drops a key whenever the bus is busy
+
+**Measure.** Type a fixed 500-character string as fast as the keyboard reports, on each
+keyboard board, with the radio busy, and diff what the device received.
+
+**Pass.** No dropped characters in ten runs on each board, or a dropped read that is
+retried and reported. A dropped key that the UI never mentions is a fail.
+
+## Q73 - the debounce is counted in polls, so a busy UI changes what a press means
+
+**Measure.** Press one key for 10 ms, 30 ms and 100 ms, with the UI idle and with a
+frame-heavy app open, and record which presses register.
+
+**Pass.** The same physical press registers the same way whether the UI is idle or busy:
+the debounce is counted in time, not in polls. Ten presses at each duration, both
+conditions.
+
+## Q74 - a fast turn of the encoder is counted as one detent
+
+**Measure.** Turn the encoder at a slow, a normal and a fast rate, and count detents
+against the physical clicks felt.
+
+**Pass.** The count matches the clicks at every rate, or the device says it dropped
+some. A fast turn that silently counts as one detent is a fail.
+
+---
+
+## Also needs a board, outside the register
+
+The panel and radio bring-up (Q01, Q02, Q03) is closed against the source and the host
+gates, but the first real boot on each board is still the only thing that proves the
+panel comes up, the PSRAM allocation holds, and the two SPI2 configurations agree on
+hardware. That check belongs on the bench day even though the finding is closed.
