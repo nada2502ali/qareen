@@ -250,7 +250,7 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
                 hb_scope_current()->id[0] ? hb_scope_current()->id : "none",
                 (long)0, hb_time_source_str(), 0ULL,
                 HB_RULES_VERSION, HB_PARSER_VERSION, HB_FW_VERSION);
-        if (need <= 0 || (size_t)need >= 512) {
+        if (need <= 0 || (size_t)need >= HB_CHAIN_RECORD_MAX) {
             HB_LOGE("evidence", "record refused before any write: metadata would need %d bytes",
                     need);
             return HB_ERR;
@@ -369,7 +369,7 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
     // One record, built once. The bytes that go into the chain are the bytes on
     // disk, so a reader can recompute the head from the files alone without
     // trusting this code to remember what it hashed.
-    char meta[512];
+    char meta[HB_CHAIN_RECORD_MAX];
     int mlen = snprintf(meta, sizeof meta,
                 "{\"file\":\"%s\",\"bytes\":%u,\"sha256\":\"%s\",\"source\":\"%s\","
                 "\"assessment\":\"%s\",\"time_unix\":%ld,\"time_source\":\"%s\","

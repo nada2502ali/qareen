@@ -6,6 +6,13 @@
 #include "hb_crypto.h"
 
 // Evidence chain. h_i = SHA-256(h_{i-1} || counter_u32_le || record).
+
+/* The longest record the chain will hash. It was a literal 256 in hb_chain.c while the evidence
+ * writer's own budget for the metadata it hashes was 512, and a real metadata record is about
+ * 304 bytes - so every record write returned HB_ERR_ARG at the chain step and no evidence record
+ * could be written at all. Nothing caught it because nothing had ever run the writer: the host
+ * harness stubbed it and the device has never been flashed. One constant, used by both sides. */
+#define HB_CHAIN_RECORD_MAX 512
 // Hash chain, not a Merkle tree, on purpose: records arrive one at a time and a
 // single append per record is all a handheld can afford.
 #define HB_CHAIN_HASH_LEN 32

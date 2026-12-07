@@ -6,9 +6,11 @@
  * them sat unrun while the gate printed a number that looked like coverage. */
 #include <stdint.h>
 #include <stdlib.h>
+#include <stdio.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include "hb_types.h"
+#include "hb_scope.h"
 
 /* The handle is a void pointer here rather than SemaphoreHandle_t: this file does not include
  * the FreeRTOS headers, and C checks these against their declarations only at the call site,
@@ -33,3 +35,24 @@ hb_result_t hb_hal_storage_usage(uint32_t *u, uint32_t *t)
     if (t) *t = 3900000;
     return HB_OK;
 }
+
+/* Inputs, not logic (Q197). The clock and the scope are what a test supplies; the record
+ * writer, the chain and the config are the logic under test and are linked for real. */
+int64_t hb_time_unix(void) { return 1765000000; }
+const char *hb_time_source_str(void) { return "stub"; }
+const hb_scope_t *hb_scope_current(void)
+{
+    static hb_scope_t s;
+    snprintf(s.id, sizeof s.id, "%s", "SCOPE-STUB");
+    return &s;
+}
+
+/* hb_config is NVS on the device, and NVS is not host code. The evidence writer reads the case
+ * id from it once at init; the suite sets the case directly, so the store is an input here. */
+hb_result_t hb_config_get_str(const char *k, char *out, size_t n, const char *def)
+{
+    (void)k;
+    snprintf(out, n, "%s", def ? def : "");
+    return HB_OK;
+}
+hb_result_t hb_config_set_str(const char *k, const char *v) { (void)k; (void)v; return HB_OK; }

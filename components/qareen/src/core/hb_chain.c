@@ -12,8 +12,11 @@ void hb_chain_init(hb_chain_t *c)
 static hb_result_t link(const uint8_t prev[HB_CHAIN_HASH_LEN], uint32_t counter,
                         const void *record, size_t len, uint8_t out[HB_CHAIN_HASH_LEN])
 {
-    uint8_t buf[HB_CHAIN_HASH_LEN + 4 + 256];
-    if (len > 256) return HB_ERR_ARG;
+    /* 548 bytes of stack on a path that already holds the record itself. The alternative is an
+     * incremental hash (prev, counter, record in three updates) with no copy at all; that is the
+     * better shape and is recorded as such, but it changes the hash path and this fix does not. */
+    uint8_t buf[HB_CHAIN_HASH_LEN + 4 + HB_CHAIN_RECORD_MAX];
+    if (len > HB_CHAIN_RECORD_MAX) return HB_ERR_ARG;
     memcpy(buf, prev, HB_CHAIN_HASH_LEN);
     buf[HB_CHAIN_HASH_LEN + 0] = (uint8_t)(counter);
     buf[HB_CHAIN_HASH_LEN + 1] = (uint8_t)(counter >> 8);

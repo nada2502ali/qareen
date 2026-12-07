@@ -2393,3 +2393,25 @@ hb_time_source_str/hb_time_unix, and hb_scope.c (hb_scope_current). stub_hal.c n
 HB_CARD_ROOT so a suite can own a card directory. The suite itself asserts the Q199 face 1
 behaviour: a duplicate is a record that exists, a missing artifact is put back, metadata naming
 another artifact is refused.
+
+## Q206 - no evidence record could be written at all
+The chain hashed records through a 256-byte buffer with `if (len > 256) return HB_ERR_ARG`, while
+the evidence writer's own budget for the metadata it hands the chain was 512 and a real record is
+304 bytes. So every hb_evidence_write returned HB_ERR_ARG at the chain step. Nothing caught it
+because nothing had ever run the writer: the render harness stubbed hb_evidence_write, and no
+device has been flashed. It was found the first minute the real writer ran on the host (Q197),
+which is the whole argument for Q197. Fix: one constant, HB_CHAIN_RECORD_MAX 512 in hb_chain.h,
+used by the chain's buffer and check and by the writer's own budget check. Candidates: compress
+the metadata (a format change, and the record is the artifact a client reads), hash
+incrementally (no copy at all - the better shape, recorded as a follow-up because it changes the
+hash path and this fix does not), one shared constant (chosen).
+
+## Q197 - the record path runs on the host
+host/tests/test_evidence.c links the real writer, chain, crypto, store and log against a card in
+/tmp, with the clock, the scope, the config store and the storage HAL stubbed as inputs. Thirteen
+checks. Proven able to fail: with the old 256-byte cap, 7 fail; with the pre-Q199-face-1 duplicate
+test, "and the artifact is put back" fails and verify names the missing artifact. Two things found
+on the way that are not fixed here: the metadata file on the card is named <fname>.json.json
+because the writer appends ".json" to a name that already ends in it - consistent with itself, and
+renaming it would orphan every record already written; and the chain's link now copies the record
+into 548 bytes of stack, where an incremental hash would copy nothing.
