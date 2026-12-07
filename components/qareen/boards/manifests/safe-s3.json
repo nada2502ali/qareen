@@ -1,0 +1,15 @@
+{
+  "batt_adc": "-1",
+  "devices": "HB_DEV_NONE",
+  "doc": "\"fallback: no panel",
+  "height": "0",
+  "i2c_scl": "-1",
+  "i2c_sda": "-1",
+  "id": "\"safe-s3\"",
+  "input": "HB_INPUT_NONE",
+  "name": "\"Generic ESP32-S3 (safe profile)\"",
+  "panel_bus": "HB_PANEL_NONE",
+  "pwr_en": "-1",
+  "sd_cs": "-1",
+  "width": "0"
+}
