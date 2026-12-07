@@ -34,7 +34,14 @@ static lv_obj_t *view(lv_obj_t *parent)
     // measured: two buttons wrap to a second row on a 170 px board.
     lv_obj_t *bar = hb_app_bar(parent);
     hb_button(bar, "MOTION", HB_C_BLUE, motion_cb, NULL);
-    hb_button(bar, "ALL SETTINGS", HB_C_CYAN, open_cb, NULL);
+    /* Two buttons have to stay on one row: the bar wraps to 97 px on a 170 px
+     * board, and the 53 px it takes from the region is the difference between
+     * three rows of preferences and one. 'ALL SETTINGS' is 116 px and does not
+     * fit beside MOTION there; 'OPEN' is the affordance the rest of the UI uses
+     * for the same move ('OPEN >' on the settings row), so the narrow board gets
+     * the short word and the wide board keeps the long one. */
+    const int dw = (int)lv_display_get_horizontal_resolution(lv_obj_get_display(parent));
+    hb_button(bar, dw < 220 ? "OPEN" : "ALL SETTINGS", HB_C_CYAN, open_cb, NULL);
     lv_obj_update_layout(bar);
     const int body_h = hb_app_body_for((int)lv_obj_get_height(bar));
     lv_obj_t *p = hb_app_panel(parent, "PREFERENCES", body_h);

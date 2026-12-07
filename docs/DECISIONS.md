@@ -1155,3 +1155,77 @@ place - a wrong guess about a line's polarity is a keyboard that never types, wh
 extra byte read at 50 Hz is a fraction of a 100 kHz bus. The protocol itself is recorded
 in `docs/BOARD-PROFILES.md` with its source.
 
+
+## D101 - The app page was given a region smaller than its own panel
+
+Found by the rewritten sweep, not by eye: `app-subghz` on t-deck drew one row and
+cut the rest, and on t-embed-cc1101 it cut the second row by 2 px. The checker
+measured 14 px of a 16 px line, which is the signature.
+
+The cause was three numbers disagreeing. `hb_app_body_for()` measured the body
+against the workspace box, but the panel is drawn inside the workspace's own
+padding (12 px on a 240 px board), so the body was that much taller than its room.
+And it asked for the region as it stood, while the activity strip still held six
+lines, so the panel was built small; only afterwards did the give-back loop free
+the strip, and the freed pixels went back to the strip rather than to the page.
+
+Candidates, compared on correct-on-all-four-boards / maintenance / next defect /
+undoable:
+
+1. Subtract the workspace padding and keep the standing region. Two rows visible,
+   the page's own note hidden below the fold. Cheap, but it buys a green frame by
+   dropping a fact the page exists to state. Rejected.
+2. Ask for the largest region, keep the panel capped at the workspace. The panel
+   still cannot grow, so the body stays clipped. Measured: 20 failures, worse than
+   the 14 it started from. Rejected.
+3. Ask for the largest region, subtract the padding, and cap the panel at the page
+   rather than the workspace. The strip yields its lines (D87), the workspace grows
+   to hold the panel, and a panel taller than the page is reported by the sweep as
+   a clip instead of being cropped in silence. Chosen.
+4. Rebuild the view after the give-back loop. Correct in principle, but it builds
+   every page twice and doubles whatever side effects a view has. Kept as the
+   fallback if 3 proves insufficient.
+
+Chosen: 3. `hb_ui_app_region()` and `hb_ui_app_region_max()` now subtract the
+workspace padding, `hb_app_body_for()` asks for the maximum, and the panel's
+`max_height` is the page. Sweep: 14 failures before, 12 after (the two it exposed
+were the settings frames, fixed in D102 and D103).
+
+## D102 - `hb_app_body_fit`: a paragraph is a label, a row is a box
+
+The fit function had one branch for "the first child is taller than the body":
+cut the body to whole line boxes. That is right for a note, whose rows are its
+line boxes. It is wrong for a row, which is a box of two labels: a stacked row is
+36 px, and the line arithmetic gave the body 15 px, slicing 'Granted mask' through
+its first line on both 170x320 boards.
+
+Candidates:
+
+1. Apply the line cut only when the first child is a label, and make the floor the
+   first row's own measured height. Chosen.
+2. Force the body to one `hb_app_row_h()` (22 px). The stacked row's second line is
+   still cut - measured, the violation just moved from 'Granted mask' to
+   '0x00000107'. Rejected.
+3. Stop stacking rows and ellipsize the name instead. That trades a sliced row for
+   a lost value. Rejected.
+
+Chosen: 1. A page with less room than one whole row is over-full, and the sweep
+says so; this function no longer hides it.
+
+## D103 - The settings bar: two buttons have to stay on one row
+
+`app-settings` failed on t-embed and t-display-s3 once D101 gave the page the room
+it actually had. The bar wrapped to 97 px on a 170 px board, and 53 px of the
+region is the difference between three rows of preferences and one.
+
+Candidates:
+
+1. Short label on a narrow board: 'OPEN' instead of 'ALL SETTINGS'. Fits beside
+   MOTION in one row (measured 134 px of 154). Chosen.
+2. Move the second action into the panel as a row. The right shape long term, but
+   `hb_app_row()` has no click handler yet; that is a new API, not a fix.
+3. A smaller button face. The design system has four sizes and the bar is already
+   at the smallest that holds a label. Not available.
+
+Chosen: 1, on the width test `dw < 220`. Wide boards keep 'ALL SETTINGS'. The word
+matches the 'OPEN >' affordance the settings screen already uses for the same move.

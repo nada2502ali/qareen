@@ -775,21 +775,41 @@ static bool column_overflows(lv_obj_t *w, int32_t content)
     return total > avail;
 }
 
+/* The workspace's own padding, which a view's panel cannot draw in. A body
+ * measured against the box while it is drawn inside the padding is a body that
+ * much taller than the room it has: that is the 12 px a row of app-subghz lost
+ * on a 240 px panel (sweep app-subghz, t-deck and t-embed-cc1101). */
+static int32_t ws_pad(void)
+{
+    if (s_app_workspace) {
+        return (int32_t)lv_obj_get_style_pad_top(s_app_workspace, 0)
+               + (int32_t)lv_obj_get_style_pad_bottom(s_app_workspace, 0);
+    }
+    const bool shortp = (header_variant() == HDR_NONE);
+    const int32_t dh = (int32_t)lv_display_get_vertical_resolution(NULL);
+    const bool tight = shortp || dh <= 240;
+    return 2 * (shortp ? 4 : (tight ? 6 : 8));
+}
+
 int hb_ui_app_region_max(void)
 {
-    /* The content region if the activity strip gave all its lines back. The strip
-     * is the first thing the page gives up (D87), so this is the largest region a
-     * view can ask for, and asking for it is what makes the strip yield instead of
-     * the app being squeezed into a single row. */
+    /* The content region if the activity strip gave all its lines back, less the
+     * workspace padding the panel cannot use. The strip is the first thing the
+     * page gives up (D87), so this is the largest region a view can ask for, and
+     * asking for it is what makes the strip yield instead of the app being
+     * squeezed into a single row. */
     const page_budget_t b = page_budget(cur_actions_used());
-    return (int)(b.content + b.activity);
+    const int32_t inner = b.content + b.activity - ws_pad();
+    return inner > 0 ? (int)inner : 0;
 }
 
 int hb_ui_app_region(void)
 {
     // The content region the app page will get, from the one place that decides
-    // it. A view that needs a number asks here instead of guessing one for a board.
-    return (int)page_budget(cur_actions_used()).content;
+    // it, less the padding the panel cannot use. A view that needs a number asks
+    // here instead of guessing one for a board.
+    const int32_t inner = page_budget(cur_actions_used()).content - ws_pad();
+    return inner > 0 ? (int)inner : 0;
 }
 
 void hb_ui_open_app(const char *id)

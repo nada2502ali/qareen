@@ -13,11 +13,15 @@ lv_obj_t *hb_app_panel(lv_obj_t *parent, const char *title, int h)
     lv_obj_t *c = hb_card(parent, lv_pct(100), LV_SIZE_CONTENT, false);
     // A panel asked for 148 px on a 135 px board used to keep its 148 and draw
     // its last line below the panel, off the screen: the page looked finished and
-    // had silently dropped a fact. The requested height is a wish; the panel may
-    // not exceed what the workspace has, and on a short board it spends 4 px on
-    // padding rather than 12.
+    // had silently dropped a fact. The cap that answered it (max_height 100% of
+    // the workspace) then made every short region a body clipped through a row,
+    // because the panel could never grow into the lines the activity strip was
+    // about to give back. The cap is the page now, not the workspace: the strip
+    // yields first (D87) and the workspace grows to hold the panel. A panel taller
+    // than the page is caught by the sweep as a clip instead of being cropped
+    // here in silence.
     const lv_coord_t dh = lv_display_get_vertical_resolution(lv_obj_get_display(parent));
-    lv_obj_set_style_max_height(c, lv_pct(100), 0);
+    lv_obj_set_style_max_height(c, (lv_coord_t)(dh - hb_ui_status_height()), 0);
     lv_obj_set_style_pad_all(c, dh < 200 ? 3 : (dh <= 240 ? 6 : 12), 0);
     if (title) hb_label(c, title, HB_C_TXT2, hb_fonts()->f_xs);
     return c;
@@ -42,8 +46,14 @@ int hb_app_body_for(int bar_h)
     const int rh = hb_app_row_h();
     const int chrome = hb_app_panel_chrome();
     const int gap = bar_h > 0 ? 16 : 0;
-    int avail = hb_app_region_h() - bar_h - gap - chrome;
-    if (avail < rh) avail = hb_ui_app_region_max() - bar_h - gap - chrome;
+    /* The largest region the page can give, not the region as it stands (D87:
+     * the activity strip yields its lines before the app loses a row). Asking for
+     * the region as it stood was the defect behind the clipped app page on a
+     * 240 px board: the strip held its lines, the view built a panel to fit that
+     * small region, and only afterwards did the give-back loop free the strip. The
+     * freed pixels went back to the strip and the panel stayed short, with its
+     * second row cut off. */
+    int avail = hb_ui_app_region_max() - bar_h - gap - chrome;
     if (avail < rh) avail = rh;
     int body = ((avail + lh - 1) / lh) * lh;
     if (body > avail) {
@@ -139,7 +149,14 @@ void hb_app_body_fit(lv_obj_t *body)
      * rows are line boxes, so the body ends on a line of it and never through one. */
     if (lv_obj_get_child_count(body) > 0) {
         lv_obj_t *first = lv_obj_get_child(body, 0);
-        if (!lv_obj_has_flag(first, LV_OBJ_FLAG_HIDDEN) && (int32_t)lv_obj_get_height(first) > limit) {
+        /* A paragraph is a label; a row is a box of two labels. Cutting a row to
+         * whole line boxes is what sliced 'Granted mask' through its first line on
+         * both 170x320 boards: the row was 36 px (a stacked row) inside a 22 px
+         * body, and the line arithmetic gave the body 15 px. A row that does not
+         * fit is a page with too little room, and that is fixed where the room is
+         * spent, not by cropping the row here. */
+        if (lv_obj_check_type(first, &lv_label_class) &&
+            !lv_obj_has_flag(first, LV_OBJ_FLAG_HIDDEN) && (int32_t)lv_obj_get_height(first) > limit) {
             const int32_t lh = hb_fonts()->f_xs->line_height;
             const int32_t lined = (limit / lh) * lh;
             if (lined >= lh && lined != limit) lv_obj_set_height(body, (lv_coord_t)lined);
@@ -154,6 +171,21 @@ void hb_app_body_fit(lv_obj_t *body)
         const int32_t h = (int32_t)lv_obj_get_height(c) + gap;
         if (sum + h > limit) break;
         sum += h;
+    }
+    /* A body that ends inside its first row shows that row sliced through its
+     * glyphs, which reads as a defect rather than as "more below". The sum above
+     * is measured before a row's own box has settled and can come out shorter than
+     * the row it is summing, so the floor is that row's own height, measured now:
+     * a stacked row is 36 px, not the 22 px hb_app_row_h() names. A page with less
+     * room than one row is over-full, and the sweep says so instead of this
+     * function quietly cropping the row. */
+    if (n > 0) {
+        lv_obj_t *first = lv_obj_get_child(body, 0);
+        if (!lv_obj_has_flag(first, LV_OBJ_FLAG_HIDDEN)) {
+            const int32_t one = (int32_t)lv_obj_get_height(first);
+            if (sum > 0 && sum < one) sum = one;
+            if (sum <= 0) sum = one;
+        }
     }
     if (sum <= 0 || sum == limit) return;
     // The body ends on its last whole row; the panel keeps the region's height, so
