@@ -7,6 +7,7 @@ void hb_ui_init(void);
 void hb_ui_boot(void);
 void hb_ui_show_home(void);
 void hb_ui_open_app(const char *id);
+int hb_ui_app_region(void);
 void hb_ui_show_settings(void);
 /* The capability register: the list, and the detail page for one claim. */
 void hb_ui_show_caps(void);

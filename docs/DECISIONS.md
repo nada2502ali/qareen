@@ -870,18 +870,29 @@ that clip their own content.
 Where it holds: the Capabilities list and detail, the claim page, settings, and the
 app workspace, on all four boards. The 240 Capabilities list ends on whole rows.
 
-What is still open, and printed on every sweep as `OPEN D93` with the count: 47
-frames, all app pages. The cause is not the snap and not the page. The app views
-state their panel heights in pixels - `app_ble` asks for a 236 px panel with a
-196 px body under a 44 px bar - and on a board whose whole content region is 89 px
-(a 320x240 panel with a header and an activity strip) those numbers are larger than
-the region, so a panel clips its own rows and a label shows 14 px of a 16 px line
-or 9 px of a 15 px line. Four generic passes did not move it: content-sized height,
-an explicit height on the label, an explicit height on the container, and clearing
-`flex_grow` on the squeezed panel. The fix is the one the app views have not had:
-they take their heights from the content region the budget computes instead of from
-constants, the same move as the workspace box. That is the next piece of work and it
-is a table of call sites, not a one-line change.
+What was open and is now closed: the 47 app-page frames. They were a stale count.
+The change that closed them was not the one aimed at them: be0f040 made a page end
+at its box edge rather than at its content box, and the app page's own snap was the
+thing cutting those rows, so the frames were clean from then on while the list of
+excepted frames still excused them. Checked rather than assumed: with the app_ble
+rewrite stashed, the sweep is still 0 failed, so the rule was passing and the
+exclusion list was hiding it. The list is deleted and T6 now applies to every frame
+with nothing excused.
+
+The pattern for an app view, proven on app_ble: it asks `hb_ui_app_region()` for the
+content region the page will get, subtracts the parts it knows (the panel title's
+line box, its note, its button bar), and hands the remainder to `hb_app_body_h()`,
+which starts the body below the title and lets it scroll. No view names a height in
+pixels, and the numbers it needs come from the one place that decides the region.
+
+Still open, and it is not what T6 measures: app views whose rows are laid out at
+absolute offsets inside a fixed-height body draw over their own panel when the body
+is shorter than those offsets. The Terminal on a 240 board is the worst of them -
+"QAREEN shell" is drawn across the HB SHELL panel's edge - and the BLE note on a 320
+board runs past the panel's right edge. Those are overlap and width defects, not
+line slices, so the rule above does not see them and they need the same rewrite view
+by view, starting with the Terminal.
+
 ## D94 - The console is two surfaces: reads stay open, writes go through the gate
 
 C34 recorded that `hb_console_start()` ran at boot over UART0 with no grant in

@@ -1,4 +1,5 @@
 #include "hb_apps.h"
+#include "hb_ui.h"
 #include "hb_theme.h"
 #include <string.h>
 
@@ -20,6 +21,27 @@ lv_obj_t *hb_app_panel(lv_obj_t *parent, const char *title, int h)
     lv_obj_set_style_pad_all(c, dh < 200 ? 3 : (dh <= 240 ? 6 : 12), 0);
     if (title) hb_label(c, title, HB_C_TXT2, hb_fonts()->f_xs);
     return c;
+}
+
+int hb_app_region_h(void) { return hb_ui_app_region(); }
+
+lv_obj_t *hb_app_body_h(lv_obj_t *panel, int h)
+{
+    /* A body sized from the region rather than from a number guessed on one board.
+     * It starts below the panel's title, which is the title's own line box, and it
+     * scrolls: a list longer than the region is readable rather than clipped. */
+    lv_obj_t *b = lv_obj_create(panel);
+    lv_obj_remove_style_all(b);
+    lv_obj_set_width(b, lv_pct(100));
+    if (h < hb_fonts()->f_xs->line_height) h = hb_fonts()->f_xs->line_height;
+    lv_obj_set_height(b, (lv_coord_t)h);
+    lv_obj_set_flex_flow(b, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_scroll_dir(b, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(b, LV_SCROLLBAR_MODE_AUTO);
+    const int32_t pad_t = (int32_t)lv_obj_get_style_pad_top(panel, 0);
+    lv_obj_align(b, LV_ALIGN_TOP_LEFT, 0,
+                 (lv_coord_t)(hb_fonts()->f_xs->line_height + 2 - pad_t + pad_t));
+    return b;
 }
 
 lv_obj_t *hb_app_row(lv_obj_t *parent, const char *left, const char *right, uint32_t color)

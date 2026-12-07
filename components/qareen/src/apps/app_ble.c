@@ -50,12 +50,15 @@ static void scan_cb(lv_event_t *e)
 
 static lv_obj_t *view(lv_obj_t *parent)
 {
-    lv_obj_t *p = hb_app_panel(parent, "BLE DEVICES", 236);
-    lv_obj_t *body = lv_obj_create(p);
-    lv_obj_remove_style_all(body);
-    lv_obj_set_size(body, lv_pct(100), 196);
-    lv_obj_align(body, LV_ALIGN_TOP_LEFT, 0, 20);
-    lv_obj_set_flex_flow(body, LV_FLEX_FLOW_COLUMN);
+    // Heights come from the region the page will get (D93), not from numbers
+    // measured on one board: the list takes what is left after the title, the
+    // note under it and the button bar, and scrolls inside that.
+    const int region = hb_app_region_h();
+    const int note_h = 2 * hb_fonts()->f_xs->line_height + 4;
+    const int bar_h = hb_fonts()->f_sm->line_height + 16;
+    const int body_h = region - note_h - bar_h - 20;
+    lv_obj_t *p = hb_app_panel(parent, "BLE DEVICES", body_h);
+    lv_obj_t *body = hb_app_body_h(p, body_h);
     lv_obj_set_style_pad_row(body, 2, 0);
     s_list = body;
     hb_app_note(parent, "Observer scan. Devices are listed as seen, never marked paired or trusted automatically.",

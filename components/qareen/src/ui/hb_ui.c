@@ -755,6 +755,13 @@ static void apply_budget(const page_budget_t *b)
     s_activity_lines = b->activity_lines;
 }
 
+int hb_ui_app_region(void)
+{
+    // The content region the app page will get, from the one place that decides
+    // it. A view that needs a number asks here instead of guessing one for a board.
+    return (int)page_budget(cur_actions_used()).content;
+}
+
 void hb_ui_open_app(const char *id)
 {
     const hb_app_t *app = hb_app_find(id);
