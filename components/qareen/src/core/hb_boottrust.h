@@ -35,6 +35,27 @@ static inline hb_boot_state_t hb_boot_state_for_verify(hb_result_t r)
 
 // The decision itself, with no file system and no logging, so it can be tested
 // against fixed vectors on the host. manifest may be NULL for "nothing there".
+// Is this signature length one the named key could have produced?
+//
+// DER is a range, not a length. An ECDSA P-256 signature is a SEQUENCE of two
+// INTEGERs, and each INTEGER drops its leading zero bytes, so the same key signs to
+// 68, 70, 71 or 72 bytes depending on the nonce it drew that run. Demanding exactly
+// the key's maximum refused 32 of 40 valid signatures produced with the repo's own
+// fixture key - 12 came out at 70, 20 at 71 and 8 at 72 - which is Q97: a device that
+// cannot verify a manifest it should trust, at random. The floor here only rejects a
+// length no signature for this key can have; whether the bytes are a valid signature is
+// the crypto verifier's decision, not this one's.
+/* 68 is the smallest a P-256 signature can encode to: SEQUENCE and two INTEGER headers
+ * (6 bytes) plus two 32-byte integers with every leading zero trimmed. Anything shorter
+ * cannot be a signature for this curve, and the verifier refuses it anyway. */
+#define HB_SIG_DER_MIN 68
+
+static inline bool hb_boot_sig_len_ok(size_t siglen, size_t key_max)
+{
+    if (key_max == 0) return true;              // no known maximum: the verifier decides
+    return siglen >= HB_SIG_DER_MIN && siglen <= key_max;
+}
+
 hb_boot_state_t hb_boot_trust_eval(const uint8_t *manifest, size_t mlen,
                                    const uint8_t *sig, size_t siglen,
                                    const char *running_profile,

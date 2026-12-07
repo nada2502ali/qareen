@@ -61,8 +61,22 @@ int main(void)
     check("an absent manifest is not an image refusal", absent_image_refusals == 0);
 
     // ---- the signature length a key can produce
-    check("the manifest key takes a 72-byte DER signature",
+    check("the manifest key's maximum DER signature is 72 bytes",
           hb_crypto_sig_len_for_key(1u) == 72);
+    /* The range, and the reason it is a range: 40 signings with the repo's fixture key
+     * came out 12 at 70 bytes, 20 at 71 and 8 at 72, so a check that demanded 72 refused
+     * 32 valid signatures as forgeries (Q97). */
+    check("a 70-byte signature is one the key could have produced",
+          hb_boot_sig_len_ok(70, 72));
+    check("a 71-byte signature is one the key could have produced",
+          hb_boot_sig_len_ok(71, 72));
+    check("a 72-byte signature is one the key could have produced",
+          hb_boot_sig_len_ok(72, 72));
+    check("a 68-byte signature is the smallest a P-256 signature encodes to",
+          hb_boot_sig_len_ok(68, 72));
+    check("a 67-byte signature is not", !hb_boot_sig_len_ok(67, 72));
+    check("a 73-byte signature is not", !hb_boot_sig_len_ok(73, 72));
+    check("an empty signature is not", !hb_boot_sig_len_ok(0, 72));
     check("the evidence key takes a 384-byte RSA signature",
           hb_crypto_sig_len_for_key(2u) == 384);
     check("an unknown key expects no length", hb_crypto_sig_len_for_key(99u) == 0);

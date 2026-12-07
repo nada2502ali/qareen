@@ -84,7 +84,10 @@ hb_boot_state_t hb_boot_trust_check(void)
             hb_manifest_t m;
             if (hb_manifest_decode(man, mlen, &m) == HB_OK) {
                 const size_t want = hb_crypto_sig_len_for_key(m.key_id);
-                if (want && siglen != want) {
+                // A range, not a length: see hb_boot_sig_len_ok. This line used to
+                // demand exactly the key's maximum, which refused 32 of 40 valid
+                // signatures as if they were forgeries (Q97).
+                if (!hb_boot_sig_len_ok(siglen, want)) {
                     s_state = HB_BOOT_REFUSED;
                     snprintf(s_why, sizeof s_why,
                              "signature is %u bytes; key %u produces %u",
