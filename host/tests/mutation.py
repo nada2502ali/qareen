@@ -27,6 +27,9 @@ import tempfile
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CORE = ROOT / "components/qareen/src/core"
 MUTATE = pathlib.Path.home() / ".local/bin/mutate"
+# Seconds for one compile or link. A mutant that hangs the compiler must cost one
+# mutant, not the batch (a run timeout alone does not cover the build).
+BUILD_TIMEOUT = 60
 
 
 def deps_of(suite):
@@ -67,13 +70,21 @@ def build(suite, sources, include_dir, work, mutant_text=None, mutated=None):
         cmd = ["cc", "-O1", "-g", "-w", "-DHB_HOST_BUILD", "-I", str(include_dir),
                "-I", str(CORE), "-I", str(ROOT / "components/qareen"),
                "-c", str(path), "-o", str(obj)]
-        r = subprocess.run(cmd, capture_output=True)
+        # A build timeout as well as a run timeout: one mutant can make the compiler
+        # spin, and without this the whole batch stalls with no result at all.
+        try:
+            r = subprocess.run(cmd, capture_output=True, timeout=BUILD_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            return False, None, None
         if r.returncode != 0:
             return False, None, None
         objs.append(str(obj))
     exe = work / "suite"
     link = ["cc", "-o", str(exe)] + objs + ["-lm"]
-    if subprocess.run(link, capture_output=True).returncode != 0:
+    try:
+        if subprocess.run(link, capture_output=True, timeout=BUILD_TIMEOUT).returncode != 0:
+            return False, None, None
+    except subprocess.TimeoutExpired:
         return False, None, None
     return True, mutant_obj, exe
 
@@ -154,7 +165,11 @@ def main():
         if objhash(obj if obj else exe) == base_hash:
             equivalent += 1
             continue
-        if subprocess.run([str(exe)], capture_output=True).returncode == 0:
+        try:
+            run_rc = subprocess.run([str(exe)], capture_output=True, timeout=30).returncode
+        except subprocess.TimeoutExpired:
+            run_rc = -1     # a mutant that hangs the suite is killed, not a survivor
+        if run_rc == 0:
             survivors.append(mnum(mfile))
         else:
             killed += 1

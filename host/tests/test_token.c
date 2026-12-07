@@ -98,6 +98,29 @@ int main(void)
                t.operator_name, t.cidr, (unsigned)t.max_session_s, (unsigned)t.key_id);
     }
 
+    /* The high byte of both 16-bit length fields. Every token in this file had a zero
+     * there, so five mutants of rd16's `p[1] << 8` - to << 0, << 1, << 9, << 7 and a
+     * negative shift - survived, and a negative shift is undefined behaviour the suite
+     * passed. A body length of 0x0878 reads as 2168 and must be refused; with the shift
+     * dropped it reads as 120, which is exactly the length the format expects, so the
+     * token would parse. */
+    {
+        uint8_t hb[HB_TOKEN_MAX_LEN];   // its own buffer: `b` is still in use below
+        size_t hn = build(hb, "192.168.1.0/24", all, now - 60, now + 3600, 1800, 7, 0);
+        hb[7] = 0x08;
+        expect("body length with a non-zero high byte",
+               hb_token_verify(hb, hn, fake_verify, now, HB_CLOCK_SNTP, NULL),
+               HB_TOKEN_ERR_FORMAT);
+        hn = build(hb, "192.168.1.0/24", all, now - 60, now + 3600, 1800, 7, 0);
+        hb[HB_TOKEN_HDR_LEN + 1] = 0x01;
+        expect("signature length with a non-zero high byte",
+               hb_token_verify(hb, hn, fake_verify, now, HB_CLOCK_SNTP, NULL),
+               HB_TOKEN_ERR_FORMAT);
+    }
+    /* What no test can kill, recorded rather than chased: `p[1] << 7` and `p[1] << 9`
+     * stay equivalent on these two fields, because a non-zero high byte shifts to 128 or
+     * more, and both the real length and the mutated one are out of range there. */
+
     expect("expired", hb_token_verify(b, n, fake_verify, now + 7200, HB_CLOCK_SNTP, NULL),
            HB_TOKEN_ERR_EXPIRED);
     expect("not valid yet", hb_token_verify(b, n, fake_verify, now - 3600, HB_CLOCK_SNTP, NULL),
@@ -218,6 +241,10 @@ int main(void)
 
 
     /* Every status has a name, every name is a word, and no two statuses share one.
+     * The boundary: the words themselves are prose and are NOT pinned - a mutant that
+     * changes "expired" to "not valid" is not a defect worth a test, and pinning prose
+     * makes the suite fail every time someone improves a sentence. What is pinned is
+     * that a name exists and that no two statuses share one.
      * Mutation found this hole: three mutants replaced a status name with "" and the
      * suite passed all three, because nothing asserted what the console prints. */
     {
