@@ -624,3 +624,17 @@ something behind a claim starts observing, the claim stops being a stub in the
 same commit. The evidence axis is untouched. SIMULATED stays an evidence value
 and remains a derivation and display question rather than a new word, so the
 register gains one value on one axis and not two on two.
+
+## D83. Generated pages come before translation, and drift is a build failure
+
+The multi-language string table is scheduled after the pages it would translate,
+because a page generated from the register and then translated is one pass, and a
+page written by hand and then translated is two. Where a string can be produced
+from the register it is produced from the register, never typed twice: the claim
+page, the refusal list and the counts all come from the one list.
+
+That rule only holds if drift is caught mechanically, so `make docs-check` in
+`host/render` regenerates the claim page and fails when the committed copy
+differs. A generated file that nobody checks is a hand-written file with a
+comment claiming otherwise, and the C13 episode was exactly that: the refusal
+page cited a row the register no longer carried, and nothing failed.
