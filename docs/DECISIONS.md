@@ -2156,3 +2156,21 @@ The 9 are on the baseline with a reason each, which raises the ceiling from 83 t
 visible act in the same commit, as the rule requires, not an amnesty. This is the same
 lesson as the rest of the night - a checker that only sees what it can enumerate hides the
 defect it exists to catch.
+
+## Q156 - an empty expected token is never a match, and there is no AP without secrets
+`token_ok()` compared `strlen(want)` with `strlen(tok)`, so an empty expected token and
+`?token=` gave diff 0 and every handler accepted. The empty state was reachable: a boot where
+the radio did not come up mints no secrets, `hb_netmgr_ap_start()` retries the driver itself,
+and on success it configured the AP with the empty password (which selected WIFI_AUTH_OPEN)
+and served with the empty token. Candidates: fix the error path only (the retry is the door),
+refuse an empty expected token and refuse to start the AP without both secrets (chosen), and
+additionally refuse an empty password at the HAL boundary so no future caller can open the AP
+by accident. Three layers because two secrets read from the same two config calls must not
+fail together into "open".
+
+## Q157 - the management AP had no interface to hand out addresses from
+`hb_hal_wifi.c` created only `esp_netif_create_default_wifi_sta()`; `esp_netif_create_default_wifi_ap()`
+and `esp_netif_dhcps` appeared nowhere. A client could associate and never get an address, so
+the web surface was unreachable from the device it manages. The AP netif is now created
+lazily at the moment the AP is configured (not at boot), and the default AP netif brings its
+own DHCP server with it, so there is no separate dhcps call.

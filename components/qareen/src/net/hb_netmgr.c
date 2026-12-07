@@ -88,6 +88,15 @@ hb_result_t hb_netmgr_ap_start(void)
             return wr;
         }
     }
+    /* Q156: the retry above can bring the driver up on a boot that minted no secrets, and
+     * this function then configured the AP with an empty password (WIFI_AUTH_OPEN) and served
+     * with an empty token. Two secrets that come from the same two config reads must not fail
+     * together into "open": without both, there is no access point. */
+    if (strlen(s_token) < 8 || strlen(s_pass) < 8) {
+        HB_LOGE("net", "AP refused: this boot has no access secrets (the radio came up after "
+                       "the point they are minted) - restart the device");
+        return HB_ERR_STATE;
+    }
     if (hb_hal_radio_wifi_mode("netmgr", WIFI_MODE_APSTA) != HB_OK) {
         HB_LOGE("net", "AP refused: the radio is held by %s", hb_hal_radio_owner());
         return HB_ERR_BUSY;

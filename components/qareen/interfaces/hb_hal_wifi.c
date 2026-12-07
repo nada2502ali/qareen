@@ -60,16 +60,36 @@ hb_result_t hb_hal_wifi_mac(bool ap, uint8_t out[6])
     return esp_wifi_get_mac(ap ? WIFI_IF_AP : WIFI_IF_STA, out) == ESP_OK ? HB_OK : HB_ERR;
 }
 
+/* Q157: the only netif this file created was the station one. Nothing called
+ * esp_netif_create_default_wifi_ap() and nothing called esp_netif_dhcps, so a client could
+ * associate with the management AP and never receive an address: the whole web surface was
+ * unreachable from the device it manages. The default AP netif brings its own DHCP server
+ * with it (IDF starts dhcps for it), which is why there is no separate dhcps call here.
+ * Created lazily, at the moment the AP is configured, so a device that never starts its AP
+ * carries no AP interface. */
+static bool ensure_ap_netif(void)
+{
+    static bool s_ap_netif;
+    if (s_ap_netif) return true;
+    if (!esp_netif_create_default_wifi_ap()) return false;
+    s_ap_netif = true;
+    return true;
+}
+
 hb_result_t hb_hal_wifi_ap_config(const char *ssid, const char *pass, uint8_t channel,
                                   uint8_t max_conn)
 {
     if (!ssid || !ssid[0]) return HB_ERR_ARG;
+    /* Q156: an empty password used to select WIFI_AUTH_OPEN here. An access point that
+     * serves the evidence surface is never open; without a password there is no AP. */
+    if (!pass || strlen(pass) < 8) return HB_ERR_ARG;
+    if (!ensure_ap_netif()) return HB_ERR;
     wifi_config_t c;
     memset(&c, 0, sizeof c);
     snprintf((char *)c.ap.ssid, sizeof c.ap.ssid, "%s", ssid);
-    if (pass && pass[0]) snprintf((char *)c.ap.password, sizeof c.ap.password, "%s", pass);
+    snprintf((char *)c.ap.password, sizeof c.ap.password, "%s", pass);
     c.ap.ssid_len = (uint8_t)strlen(ssid);
-    c.ap.authmode = (pass && pass[0]) ? WIFI_AUTH_WPA2_PSK : WIFI_AUTH_OPEN;
+    c.ap.authmode = WIFI_AUTH_WPA2_PSK;
     c.ap.max_connection = max_conn;
     c.ap.channel = channel;
     return esp_wifi_set_config(WIFI_IF_AP, &c) == ESP_OK ? HB_OK : HB_ERR;

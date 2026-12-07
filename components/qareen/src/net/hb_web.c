@@ -24,6 +24,11 @@ static bool token_ok(httpd_req_t *r)
     if (httpd_req_get_url_query_str(r, q, sizeof q) != ESP_OK) return false;
     if (httpd_query_key_value(q, "token", tok, sizeof tok) != ESP_OK) return false;
     const char *want = hb_netmgr_token();
+    /* Q156: with an empty expected token, "?token=" gave a==b==0 and diff==0 - every handler
+     * accepted. That state is reachable: a boot where the radio did not come up mints no
+     * secrets, and ap_start() retries the driver itself. An empty expected secret is never a
+     * match, whatever the request carries. */
+    if (!want || !want[0]) return false;
     size_t a = strlen(want), b = strlen(tok);
     unsigned diff = (unsigned)(a != b);
     for (size_t i = 0; i < a && i < b; i++) diff |= (unsigned)(want[i] ^ tok[i]);
