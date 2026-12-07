@@ -25,20 +25,15 @@ static void render(void)
 {
     if (!s_body) return;
     lv_obj_clean(s_body);
-    /* Q234: the caveat was the first child of the body, re-added on every rebuild. At 240x135 the body
-     * is 96 px and the note runs to about five lines at that width, so the first screen was the caveat
-     * and not one fact - a warning that displaced everything it was warning about. On a panel too short
-     * to hold the note and a few rows, the note goes last: the facts come first and the caveat is still
-     * on the page, one scroll down. On a taller panel it stays where it was. */
-    /* Q234/Q235: the note is last on every panel now. On the short one it displaced the whole screen; on
-     * the taller ones it still pushed the evidence block down, and the block is what the screen is for.
-     * The caveat is not removed and is not decoration - it sits under the rows it applies to. */
+    /* The caveat goes last, on every panel. It used to be the first child, re-added on every rebuild, and
+     * on a short panel the note ran to about five lines at that width: the first screen was the caveat and
+     * not one fact, a warning that displaced everything it was warning about. Last, it still sits under the
+     * rows it applies to and is still on the page, one scroll down. */
     const hb_scope_t *sc = hb_scope_current();
     char b[64];
-    /* Q235: the evidence block comes first. The first thing a person opens this screen for is whether
-     * the record is intact and whether their authority is live; until now every board showed none of it
-     * without scrolling - the whole block sat below the fold on all six panels, three screens down on the
-     * smallest. The identity rows follow and scroll. */
+    /* The evidence block comes first, because the first thing a person opens this screen for is whether the
+     * record is intact and whether their authority is live. Every board used to show none of it without
+     * scrolling: the whole block sat below the fold, three screens down on the smallest panel. */
     hb_app_row(s_body, "Bound", hb_scope_mode_str(), HB_C_TXT2);
     {
         char ex[48];
