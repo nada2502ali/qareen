@@ -1,0 +1,108 @@
+// The defensive rule engine: pure functions over frames and a clock.
+// No LVGL, no radio, no allocation. The radio hands it frames; it hands back
+// findings. Everything it decides is testable on a desktop, and the vectors in
+// host/tests/test_detect.c are its contract.
+//
+// A finding is a statement about what one radio heard in one window. It is not
+// a statement that an attack happened (file 19, 19.3).
+
+#ifndef HB_DETECT_H
+#define HB_DETECT_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+typedef enum {
+    HB_FR_BEACON = 0,
+    HB_FR_PROBE_REQ,
+    HB_FR_DEAUTH,
+    HB_FR_DISASSOC,
+} hb_frame_type_t;
+
+typedef enum { HB_SEC_OPEN = 0, HB_SEC_WEP, HB_SEC_WPA2, HB_SEC_WPA3 } hb_sec_t;
+typedef enum { HB_AKM_PSK = 0, HB_AKM_ENTERPRISE } hb_akm_t;
+typedef enum { HB_PMF_NONE = 0, HB_PMF_CAPABLE, HB_PMF_REQUIRED } hb_pmf_t;
+
+// The security fingerprint used by the twin rules is a class, not a raw tuple
+// (file 19, 19.2 R4b). Comparing tuples reports a network mid-upgrade, which is
+// everywhere, as an attack.
+typedef enum {
+    HB_CLASS_OPEN = 0,
+    HB_CLASS_WEP,
+    HB_CLASS_WPA2_PSK,
+    HB_CLASS_WPA2_ENT,
+    HB_CLASS_WPA3_PSK,
+    HB_CLASS_WPA3_PSK_TRANS,
+    HB_CLASS_WPA3_ENT,
+} hb_sec_class_t;
+
+typedef struct {
+    uint32_t ts_ms;
+    uint8_t type;                 // hb_frame_type_t
+    uint8_t reason;               // deauth/disassoc reason code
+    uint8_t bssid[6];
+    uint8_t src[6];
+    uint8_t ssid_len;
+    char ssid[33];
+    uint8_t sec;                  // hb_sec_t
+    uint8_t akm;                  // hb_akm_t
+    uint8_t transition;           // WPA3 transition mode advertised
+    uint8_t pmf;                  // hb_pmf_t
+    int8_t rssi;
+    uint16_t chan;
+} hb_frame_t;
+
+typedef enum {
+    HB_RULE_DEAUTH = 0,           // R1
+    HB_RULE_BEACON,               // R2
+    HB_RULE_PROBE,                // R3
+    HB_RULE_TWIN_BSSID,           // R4a
+    HB_RULE_TWIN_SEC,             // R4b
+    HB_RULE_TWIN_BASELINE,        // R4c
+    HB_RULE_OPEN_DOWNGRADE,       // R5
+    HB_RULE_COUNT
+} hb_rule_t;
+
+typedef enum { HB_CONF_NONE = 0, HB_CONF_LOW, HB_CONF_MEDIUM, HB_CONF_HIGH } hb_conf_t;
+typedef enum { HB_SEV_NONE = 0, HB_SEV_WATCH, HB_SEV_ALERT } hb_sev_t;
+
+typedef struct {
+    hb_rule_t rule;
+    hb_sev_t sev;
+    hb_conf_t conf;
+    uint32_t count;               // observed frames in the window
+    uint32_t window_ms;           // the window that produced it
+    uint8_t radio;                // which radio heard it: one radio on this board
+    uint16_t chan;                // the channel this frame was heard on
+    uint16_t other_chan;          // the channel the other BSSID was heard on
+    uint32_t gap_ms;              // time between the two sightings
+    uint8_t bssid[6];
+    char ssid[33];
+    uint8_t reason_top[3];        // up to three reason codes, most frequent first
+    uint16_t reason_n[3];
+    bool blind;                   // the frames cannot be seen on this network
+} hb_finding_t;
+
+void hb_detect_reset(void);
+
+// A baseline entry is a network the owner has recorded: the SSID, the security
+// it had, and one BSSID. Storing it is a privacy decision (file 19, 19.6).
+bool hb_detect_baseline_add(const char *ssid, uint8_t sec, const uint8_t bssid[6]);
+size_t hb_detect_baseline_count(void);
+
+// Feed one frame. Returns the number of findings written to out[0..max), which
+// is zero most of the time: findings fire on a transition, not on every frame.
+size_t hb_detect_feed(const hb_frame_t *f, hb_finding_t *out, size_t max);
+
+hb_sec_class_t hb_sec_class_of(const hb_frame_t *f);
+bool hb_class_mismatch(hb_sec_class_t a, hb_sec_class_t b, uint16_t chan_a, uint16_t chan_b);
+const char *hb_class_name(hb_sec_class_t c);
+const char *hb_band_name(uint16_t chan);
+
+const char *hb_rule_name(hb_rule_t r);
+const char *hb_conf_name(hb_conf_t c);
+const char *hb_sev_name(hb_sev_t s);
+const char *hb_rule_false_positives(hb_rule_t r);
+
+#endif

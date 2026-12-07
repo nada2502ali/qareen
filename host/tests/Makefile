@@ -12,7 +12,7 @@ mbedcrypto:
 	@test -f $(MBED_LIB) || (cmake -S $(MBED_SRC) -B $(MBED_BUILD) -DENABLE_TESTING=Off \
 	  -DENABLE_PROGRAMS=Off -DCMAKE_BUILD_TYPE=Release && make -C $(MBED_BUILD) -j8 mbedcrypto)
 
-test: mbedcrypto rsn
+test: mbedcrypto rsn detect
 	$(CC) $(CFLAGS) $(SRC) $(MBED_LIB) -o test_crypto
 	./test_crypto fixtures
 
@@ -29,7 +29,13 @@ rsn:
 	$(CC) -std=c11 -O1 -Wall -Wextra -Wvla -Werror -I../../components/qareen/src/core test_rsn.c ../../components/qareen/src/core/hb_rsn.c -o test_rsn
 	./test_rsn
 
-clean:
-	rm -f test_crypto test_rsn fuzz_rsn
+# The rule engine is pure C over frames and a clock, so the rules are tested
+# against fixed vectors instead of whatever the air happens to carry.
+detect:
+	$(CC) -std=c11 -O1 -Wall -Wextra -Wvla -Werror -I../../components/qareen/src/core test_detect.c ../../components/qareen/src/core/hb_detect.c -o test_detect
+	./test_detect
 
-.PHONY: test mbedcrypto rsn fuzz clean
+clean:
+	rm -f test_crypto test_rsn fuzz_rsn test_detect
+
+.PHONY: test mbedcrypto rsn fuzz detect clean

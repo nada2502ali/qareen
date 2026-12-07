@@ -7,3 +7,4 @@ sdkconfig.old
 build-sim/
 sdkconfig.sim
 sim/out/
+host/tests/test_detect

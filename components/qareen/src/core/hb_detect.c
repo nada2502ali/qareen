@@ -1,0 +1,525 @@
+#include "hb_detect.h"
+#include <string.h>
+
+// Windows and thresholds: file 19, 19.2. Every one of these numbers is a
+// starting value that the bench has to confirm or replace, and the screen shows
+// the confidence word rather than the number.
+
+#define W_DEAUTH_MS   10000u
+#define N_DEAUTH_WATCH 5u
+#define N_DEAUTH_ALERT 20u
+#define W_BEACON_MS   60000u
+#define N_BEACON_ALERT 40u
+#define N_BEACON_RAND 15u
+#define W_PROBE_MS    10000u
+#define N_PROBE_ALERT 100u
+#define W_TWIN_MS     W_BEACON_MS   // one window for the SSID table and the twin rules
+
+#define MAX_BSS     24
+#define MAX_SSID    64
+#define MAX_EVENTS  256
+#define MAX_BASE    16
+
+typedef struct {
+    uint32_t ts;
+    uint8_t reason;
+    uint8_t src[6];
+    uint8_t bssid[6];
+} deauth_ev_t;
+
+typedef struct {
+    uint8_t bssid[6];
+    uint32_t ts;
+    uint32_t n;
+    uint8_t top[3];
+    uint16_t topn[3];
+    hb_sev_t sev;
+} deauth_bss_t;
+
+typedef struct {
+    char ssid[33];
+    bool named;                 // an empty SSID is never a twin match
+    uint8_t bssid[6];
+    uint8_t cls;                // hb_sec_class_t
+    uint8_t pmf;
+    bool rand_mac;
+    uint32_t first_seen;
+    uint32_t last_seen;
+    uint16_t chan;
+    bool twin_bssid_fired;
+    bool twin_sec_fired;
+    bool baseline_fired;
+    bool downgrade_fired;
+} ssid_ev_t;
+
+typedef struct {
+    char ssid[33];
+    uint8_t cls;                // hb_sec_class_t
+    uint8_t bssid[6];
+} baseline_t;
+
+static deauth_ev_t s_dev[MAX_EVENTS];
+static size_t s_dev_head, s_dev_n;
+static deauth_bss_t s_dbss[MAX_BSS];
+static ssid_ev_t s_ssid[MAX_SSID];
+static size_t s_ssid_n;
+static uint32_t s_probe[MAX_EVENTS];
+static size_t s_probe_head, s_probe_n;
+static uint32_t s_probe_fired_at;
+static baseline_t s_base[MAX_BASE];
+static size_t s_base_n;
+
+void hb_detect_reset(void)
+{
+    memset(s_dev, 0, sizeof(s_dev)); s_dev_head = s_dev_n = 0;
+    memset(s_dbss, 0, sizeof(s_dbss));
+    memset(s_ssid, 0, sizeof(s_ssid)); s_ssid_n = 0;
+    memset(s_probe, 0, sizeof(s_probe)); s_probe_head = s_probe_n = 0;
+    s_probe_fired_at = 0;
+}
+
+// --- security classes -------------------------------------------------------
+hb_sec_class_t hb_sec_class_of(const hb_frame_t *f)
+{
+    if (!f) return HB_CLASS_OPEN;
+    switch (f->sec) {
+    case HB_SEC_OPEN: return HB_CLASS_OPEN;
+    case HB_SEC_WEP:  return HB_CLASS_WEP;
+    case HB_SEC_WPA2:
+        return f->akm == HB_AKM_ENTERPRISE ? HB_CLASS_WPA2_ENT : HB_CLASS_WPA2_PSK;
+    case HB_SEC_WPA3:
+        if (f->akm == HB_AKM_ENTERPRISE) return HB_CLASS_WPA3_ENT;
+        return f->transition ? HB_CLASS_WPA3_PSK_TRANS : HB_CLASS_WPA3_PSK;
+    default: return HB_CLASS_OPEN;
+    }
+}
+
+static bool class_psk(hb_sec_class_t c)
+{
+    return c == HB_CLASS_WPA2_PSK || c == HB_CLASS_WPA3_PSK || c == HB_CLASS_WPA3_PSK_TRANS;
+}
+
+static bool class_ent(hb_sec_class_t c)
+{
+    return c == HB_CLASS_WPA2_ENT || c == HB_CLASS_WPA3_ENT;
+}
+
+static bool class_plain(hb_sec_class_t c) { return c == HB_CLASS_OPEN || c == HB_CLASS_WEP; }
+
+static bool class_wpa3(hb_sec_class_t c)
+{
+    return c == HB_CLASS_WPA3_PSK || c == HB_CLASS_WPA3_PSK_TRANS || c == HB_CLASS_WPA3_ENT;
+}
+
+static uint8_t band_of(uint16_t chan)
+{
+    if (chan <= 14) return 0;      // 2.4 GHz
+    if (chan <= 196) return 1;     // 5 GHz
+    return 2;                      // 6 GHz
+}
+
+// True only when the two classes differ in kind, never merely in strength, and
+// never when the difference is explained by the band: 6 GHz mandates WPA3.
+bool hb_class_mismatch(hb_sec_class_t a, hb_sec_class_t b, uint16_t chan_a, uint16_t chan_b)
+{
+    if (a == b) return false;
+    if (class_plain(a) || class_plain(b)) return true;
+    if (band_of(chan_a) != band_of(chan_b) && (class_wpa3(a) || class_wpa3(b))) return false;
+    if (class_psk(a) && class_psk(b)) return false;
+    if (class_ent(a) && class_ent(b)) return false;
+    return true;                   // PSK against enterprise
+}
+
+const char *hb_class_name(hb_sec_class_t c)
+{
+    switch (c) {
+    case HB_CLASS_OPEN: return "open";
+    case HB_CLASS_WEP: return "WEP";
+    case HB_CLASS_WPA2_PSK: return "WPA2-PSK";
+    case HB_CLASS_WPA2_ENT: return "WPA2-enterprise";
+    case HB_CLASS_WPA3_PSK: return "WPA3-PSK";
+    case HB_CLASS_WPA3_PSK_TRANS: return "WPA3-PSK-transition";
+    case HB_CLASS_WPA3_ENT: return "WPA3-enterprise";
+    default: return "?";
+    }
+}
+
+const char *hb_band_name(uint16_t chan)
+{
+    switch (band_of(chan)) {
+    case 0: return "2.4G";
+    case 1: return "5G";
+    default: return "6G";
+    }
+}
+
+bool hb_detect_baseline_add(const char *ssid, uint8_t sec, const uint8_t bssid[6])
+{
+    if (!ssid || s_base_n >= MAX_BASE) return false;
+    baseline_t *b = &s_base[s_base_n++];
+    memset(b, 0, sizeof(*b));
+    size_t l = strlen(ssid);
+    if (l > 32) l = 32;
+    memcpy(b->ssid, ssid, l);
+    b->cls = sec;
+    if (bssid) memcpy(b->bssid, bssid, 6);
+    return true;
+}
+
+size_t hb_detect_baseline_count(void) { return s_base_n; }
+
+static const baseline_t *baseline_find(const char *ssid)
+{
+    for (size_t i = 0; i < s_base_n; i++)
+        if (strncmp(s_base[i].ssid, ssid, 32) == 0) return &s_base[i];
+    return NULL;
+}
+
+// A locally administered, unicast address is what a randomised transmitter
+// looks like: the second-least-significant bit of the first octet.
+static bool mac_randomised(const uint8_t mac[6])
+{
+    return (mac[0] & 0x02) != 0 && (mac[0] & 0x01) == 0;
+}
+
+static bool mac_eq(const uint8_t a[6], const uint8_t b[6]) { return memcmp(a, b, 6) == 0; }
+
+static void copy_ssid(char *dst, const hb_frame_t *f)
+{
+    size_t l = f->ssid_len > 32 ? 32 : f->ssid_len;
+    memset(dst, 0, 33);
+    memcpy(dst, f->ssid, l);
+}
+
+// --- R1 ---------------------------------------------------------------------
+static size_t rule_deauth(const hb_frame_t *f, hb_finding_t *out, size_t max)
+{
+    if (max == 0) return 0;
+    deauth_ev_t *e = &s_dev[s_dev_head % MAX_EVENTS];
+    e->ts = f->ts_ms; e->reason = f->reason;
+    memcpy(e->src, f->src, 6); memcpy(e->bssid, f->bssid, 6);
+    s_dev_head++; if (s_dev_n < MAX_EVENTS) s_dev_n++;
+
+    deauth_bss_t *b = NULL;
+    for (size_t i = 0; i < MAX_BSS; i++)
+        if (s_dbss[i].n && mac_eq(s_dbss[i].bssid, f->bssid)) { b = &s_dbss[i]; break; }
+    if (!b) for (size_t i = 0; i < MAX_BSS; i++) if (!s_dbss[i].n) { b = &s_dbss[i]; break; }
+    if (!b) return 0;
+    if (b->n == 0) { memset(b, 0, sizeof(*b)); memcpy(b->bssid, f->bssid, 6); }
+
+    // Count the window and the reason codes from the ring, so an expired burst
+    // stops counting by itself.
+    uint32_t n = 0; uint8_t codes[16]; uint16_t cn[16]; size_t ncodes = 0;
+    uint32_t cutoff = f->ts_ms > W_DEAUTH_MS ? f->ts_ms - W_DEAUTH_MS : 0;
+    for (size_t i = 0; i < s_dev_n; i++) {
+        const deauth_ev_t *x = &s_dev[(s_dev_head - 1 - i) % MAX_EVENTS];
+        if (x->ts < cutoff) break;
+        if (!mac_eq(x->bssid, f->bssid)) continue;
+        n++;
+        size_t k = 0;
+        for (; k < ncodes; k++) if (codes[k] == x->reason) { cn[k]++; break; }
+        if (k == ncodes && ncodes < 16) { codes[ncodes] = x->reason; cn[ncodes] = 1; ncodes++; }
+    }
+
+    hb_sev_t sev = n >= N_DEAUTH_ALERT ? HB_SEV_ALERT : (n >= N_DEAUTH_WATCH ? HB_SEV_WATCH : HB_SEV_NONE);
+    if (sev <= b->sev) { b->n = n; return 0; }   // fire on the way up only
+
+    b->sev = sev; b->n = n;
+    hb_finding_t *o = &out[0];
+    memset(o, 0, sizeof(*o));
+    o->rule = HB_RULE_DEAUTH;
+    o->sev = sev;
+    o->conf = f->pmf == HB_PMF_REQUIRED ? HB_CONF_NONE
+            : (sev == HB_SEV_ALERT ? (ncodes == 1 ? HB_CONF_HIGH : HB_CONF_MEDIUM) : HB_CONF_LOW);
+    o->blind = f->pmf == HB_PMF_REQUIRED;
+    o->count = n;
+    o->window_ms = W_DEAUTH_MS;
+    o->radio = 0;
+    o->chan = f->chan;
+    memcpy(o->bssid, f->bssid, 6);
+    // Three most frequent reason codes, highest first.
+    for (int t = 0; t < 3; t++) {
+        size_t best = 0; bool any = false;
+        for (size_t k = 0; k < ncodes; k++) {
+            if (cn[k] == 0) continue;
+            if (!any || cn[k] > cn[best]) { best = k; any = true; }
+        }
+        if (!any) break;
+        o->reason_top[t] = codes[best];
+        o->reason_n[t] = cn[best];
+        cn[best] = 0;
+    }
+    return 1;
+}
+
+// --- R2 and the SSID table --------------------------------------------------
+static ssid_ev_t *ssid_slot(const hb_frame_t *f, const char *ssid)
+{
+    for (size_t i = 0; i < s_ssid_n; i++) {
+        if (strncmp(s_ssid[i].ssid, ssid, 32) != 0) continue;
+        if (!mac_eq(s_ssid[i].bssid, f->bssid)) continue;
+        return &s_ssid[i];
+    }
+    if (s_ssid_n >= MAX_SSID) {
+        // Replace the least recently seen entry; the table is a window, not a
+        // history.
+        size_t oldest = 0;
+        for (size_t i = 1; i < s_ssid_n; i++) if (s_ssid[i].last_seen < s_ssid[oldest].last_seen) oldest = i;
+        memset(&s_ssid[oldest], 0, sizeof(s_ssid[oldest]));
+        s_ssid[oldest].first_seen = f->ts_ms;
+        return &s_ssid[oldest];
+    }
+    ssid_ev_t *e = &s_ssid[s_ssid_n++];
+    memset(e, 0, sizeof(*e));
+    e->first_seen = f->ts_ms;
+    return e;
+}
+
+static void ssid_age(uint32_t now_ms)
+{
+    // The table is a window, not a history: an entry older than the beacon
+    // window is dropped, so a twin that has not been heard for a minute cannot
+    // match one heard now (file 19, 19.2 R4).
+    uint32_t cutoff = now_ms > W_BEACON_MS ? now_ms - W_BEACON_MS : 0;
+    size_t w = 0;
+    for (size_t i = 0; i < s_ssid_n; i++) {
+        if (s_ssid[i].last_seen < cutoff) continue;
+        if (w != i) s_ssid[w] = s_ssid[i];
+        w++;
+    }
+    s_ssid_n = w;
+}
+
+static size_t rule_beacon(const hb_frame_t *f, hb_finding_t *out, size_t max)
+{
+    if (max == 0) return 0;
+    ssid_age(f->ts_ms);
+    char ssid[33]; copy_ssid(ssid, f);
+    ssid_ev_t *e = ssid_slot(f, ssid);
+    bool fresh = e->last_seen == 0;
+    memcpy(e->bssid, f->bssid, 6);
+    memcpy(e->ssid, ssid, sizeof(ssid));
+    e->named = f->ssid_len > 0;
+    e->cls = (uint8_t)hb_sec_class_of(f); e->pmf = f->pmf; e->chan = f->chan;
+    e->last_seen = f->ts_ms;
+    e->rand_mac = mac_randomised(f->bssid);
+    if (!fresh) return 0;
+
+    uint32_t cutoff = f->ts_ms > W_BEACON_MS ? f->ts_ms - W_BEACON_MS : 0;
+    uint32_t distinct = 0, rand = 0;
+    for (size_t i = 0; i < s_ssid_n; i++) {
+        if (s_ssid[i].last_seen < cutoff) continue;
+        distinct++;
+        if (s_ssid[i].rand_mac) rand++;
+    }
+    if (distinct < N_BEACON_ALERT && rand < N_BEACON_RAND) return 0;
+
+    hb_finding_t *o = &out[0];
+    memset(o, 0, sizeof(*o));
+    o->rule = HB_RULE_BEACON;
+    o->sev = HB_SEV_ALERT;
+    o->conf = HB_CONF_MEDIUM;
+    o->count = distinct;
+    o->window_ms = W_BEACON_MS;
+    o->radio = 0;
+    o->chan = f->chan;
+    memcpy(o->ssid, ssid, sizeof(ssid));
+    o->reason_top[0] = (uint8_t)(rand > 255 ? 255 : rand);
+    o->reason_n[0] = (uint16_t)(distinct > 65535 ? 65535 : distinct);
+    return 1;
+}
+
+// --- R3 ---------------------------------------------------------------------
+static size_t rule_probe(const hb_frame_t *f, hb_finding_t *out, size_t max)
+{
+    if (max == 0) return 0;
+    s_probe[s_probe_head % MAX_EVENTS] = f->ts_ms;
+    s_probe_head++; if (s_probe_n < MAX_EVENTS) s_probe_n++;
+
+    uint32_t cutoff = f->ts_ms > W_PROBE_MS ? f->ts_ms - W_PROBE_MS : 0;
+    uint32_t n = 0;
+    for (size_t i = 0; i < s_probe_n; i++) {
+        uint32_t ts = s_probe[(s_probe_head - 1 - i) % MAX_EVENTS];
+        if (ts < cutoff) break;
+        n++;
+    }
+    // Fire once, when the window first crosses. A later frame in the same burst
+    // does not produce a second finding.
+    if (n < N_PROBE_ALERT) return 0;
+    if (s_probe_fired_at && f->ts_ms - s_probe_fired_at < W_PROBE_MS) return 0;
+    s_probe_fired_at = f->ts_ms;
+
+    hb_finding_t *o = &out[0];
+    memset(o, 0, sizeof(*o));
+    o->rule = HB_RULE_PROBE;
+    o->sev = HB_SEV_ALERT;
+    o->conf = HB_CONF_LOW;
+    o->count = n;
+    o->window_ms = W_PROBE_MS;
+    o->radio = 0;
+    o->chan = f->chan;
+    return 1;
+}
+
+// --- R4 and R5 --------------------------------------------------------------
+static size_t rule_twin(const hb_frame_t *f, hb_finding_t *out, size_t max)
+{
+    if (max == 0 || s_ssid_n == 0) return 0;
+    ssid_age(f->ts_ms);
+    char ssid[33]; copy_ssid(ssid, f);
+    if (f->ssid_len == 0) return 0;      // unnamed networks are never twins
+    ssid_ev_t *self = NULL;
+    for (size_t i = 0; i < s_ssid_n; i++)
+        if (s_ssid[i].named && strncmp(s_ssid[i].ssid, ssid, 32) == 0 && mac_eq(s_ssid[i].bssid, f->bssid)) { self = &s_ssid[i]; break; }
+    if (!self) return 0;
+
+    size_t wrote = 0;
+    uint32_t cutoff = f->ts_ms > W_TWIN_MS ? f->ts_ms - W_TWIN_MS : 0;
+    const ssid_ev_t *other = NULL;
+    for (size_t i = 0; i < s_ssid_n; i++) {
+        const ssid_ev_t *x = &s_ssid[i];
+        if (x == self || x->last_seen < cutoff || !x->named) continue;
+        if (strncmp(x->ssid, ssid, 32) != 0) continue;
+        if (!mac_eq(x->bssid, f->bssid)) { other = x; break; }
+    }
+
+    if (other && !self->twin_bssid_fired && wrote < max) {
+        self->twin_bssid_fired = true;
+        hb_finding_t *o = &out[wrote++];
+        memset(o, 0, sizeof(*o));
+        o->rule = HB_RULE_TWIN_BSSID;
+        o->sev = HB_SEV_WATCH;
+        o->conf = HB_CONF_LOW;
+        o->count = 2;
+        o->window_ms = W_TWIN_MS;
+        o->radio = 0;
+        o->chan = f->chan;
+        o->other_chan = other->chan;
+        o->gap_ms = f->ts_ms > other->last_seen ? f->ts_ms - other->last_seen : 0;
+        memcpy(o->bssid, f->bssid, 6);
+        memcpy(o->ssid, ssid, sizeof(ssid));
+    }
+
+    if (other && hb_class_mismatch((hb_sec_class_t)other->cls, (hb_sec_class_t)self->cls,
+                                   other->chan, self->chan)
+        && !self->twin_sec_fired && wrote < max) {
+        self->twin_sec_fired = true;
+        hb_finding_t *o = &out[wrote++];
+        memset(o, 0, sizeof(*o));
+        o->rule = HB_RULE_TWIN_SEC;
+        o->sev = HB_SEV_ALERT;
+        o->conf = HB_CONF_HIGH;
+        o->count = 2;
+        o->window_ms = W_TWIN_MS;
+        o->radio = 0;
+        o->chan = f->chan;
+        o->other_chan = other->chan;
+        o->gap_ms = f->ts_ms > other->last_seen ? f->ts_ms - other->last_seen : 0;
+        memcpy(o->bssid, f->bssid, 6);
+        memcpy(o->ssid, ssid, sizeof(ssid));
+        o->reason_top[0] = other->cls;
+        o->reason_n[0] = self->cls;
+    }
+
+    const baseline_t *b = baseline_find(ssid);
+    if (b && !mac_eq(b->bssid, f->bssid) && !self->baseline_fired && wrote < max) {
+        self->baseline_fired = true;
+        hb_finding_t *o = &out[wrote++];
+        memset(o, 0, sizeof(*o));
+        o->rule = HB_RULE_TWIN_BASELINE;
+        o->sev = HB_SEV_WATCH;
+        o->conf = HB_CONF_MEDIUM;
+        o->count = 1;
+        o->window_ms = W_TWIN_MS;
+        o->radio = 0;
+        o->chan = f->chan;
+        memcpy(o->bssid, f->bssid, 6);
+        memcpy(o->ssid, ssid, sizeof(ssid));
+    }
+
+    if (b && b->cls != HB_CLASS_OPEN && self->cls == HB_CLASS_OPEN && !self->downgrade_fired && wrote < max) {
+        self->downgrade_fired = true;
+        hb_finding_t *o = &out[wrote++];
+        memset(o, 0, sizeof(*o));
+        o->rule = HB_RULE_OPEN_DOWNGRADE;
+        o->sev = HB_SEV_ALERT;
+        o->conf = HB_CONF_HIGH;
+        o->count = 1;
+        o->window_ms = W_TWIN_MS;
+        o->radio = 0;
+        o->chan = f->chan;
+        memcpy(o->bssid, f->bssid, 6);
+        memcpy(o->ssid, ssid, sizeof(ssid));
+        o->reason_top[0] = b->cls;
+        o->reason_n[0] = self->cls;
+    }
+    return wrote;
+}
+
+size_t hb_detect_feed(const hb_frame_t *f, hb_finding_t *out, size_t max)
+{
+    if (!f || !out || max == 0) return 0;
+    switch (f->type) {
+    case HB_FR_DEAUTH:
+    case HB_FR_DISASSOC: {
+        size_t n = rule_deauth(f, out, max);
+        return n;
+    }
+    case HB_FR_BEACON: {
+        size_t n = rule_beacon(f, out, max);
+        n += rule_twin(f, out + n, max - n);
+        return n;
+    }
+    case HB_FR_PROBE_REQ:
+        return rule_probe(f, out, max);
+    default:
+        return 0;
+    }
+}
+
+const char *hb_rule_name(hb_rule_t r)
+{
+    switch (r) {
+    case HB_RULE_DEAUTH: return "deauth flood";
+    case HB_RULE_BEACON: return "beacon flood";
+    case HB_RULE_PROBE: return "probe flood";
+    case HB_RULE_TWIN_BSSID: return "same SSID, second BSSID";
+    case HB_RULE_TWIN_SEC: return "same SSID, different security";
+    case HB_RULE_TWIN_BASELINE: return "BSSID not in baseline";
+    case HB_RULE_OPEN_DOWNGRADE: return "known network now open";
+    default: return "?";
+    }
+}
+
+const char *hb_conf_name(hb_conf_t c)
+{
+    switch (c) {
+    case HB_CONF_LOW: return "low";
+    case HB_CONF_MEDIUM: return "medium";
+    case HB_CONF_HIGH: return "high";
+    default: return "none";
+    }
+}
+
+const char *hb_sev_name(hb_sev_t s)
+{
+    switch (s) {
+    case HB_SEV_WATCH: return "watch";
+    case HB_SEV_ALERT: return "alert";
+    default: return "none";
+    }
+}
+
+const char *hb_rule_false_positives(hb_rule_t r)
+{
+    switch (r) {
+    case HB_RULE_DEAUTH: return "a client reconnecting in a loop, a mesh reconverging, the AP's own management";
+    case HB_RULE_BEACON: return "a dense building, a conference floor, phones acting as hotspots";
+    case HB_RULE_PROBE: return "a room of phones waking together";
+    case HB_RULE_TWIN_BSSID: return "every campus, mesh and repeater";
+    case HB_RULE_TWIN_SEC: return "a network deliberately reconfigured during the window";
+    case HB_RULE_TWIN_BASELINE: return "a new access point added to the owner's own network";
+    case HB_RULE_OPEN_DOWNGRADE: return "a legitimate change to open, a captive portal";
+    default: return "";
+    }
+}
