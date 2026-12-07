@@ -216,15 +216,34 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
     if (cr != HB_OK) { HB_LOGE("evidence", "chain append failed (%d)", (int)cr); return cr; }
     if (chain_save() != HB_OK) { HB_LOGE("evidence", "chain state not saved"); return HB_ERR; }
 
+    /* The index line is the last write, and D8 says a record is only complete
+     * once it is listed. Three results used to be ignored here - fopen, the
+     * write, the flush - and the function returned HB_OK anyway, so a full card
+     * left a chain record the index never named and the verifier called it a
+     * broken chain on a case whose artifacts were all intact (Q11). The chain
+     * and the metadata stay: they are consistent with the artifact, and the
+     * verifier now reports the missing line as an index that is short. */
     char ipath[96];
     snprintf(ipath, sizeof(ipath), "%s/cases/%s/index.jsonl", hb_hal_storage_root(), s_case);
-    FILE *i = fopen(ipath, "a");
-    if (i) {
-        fprintf(i, "{\"file\":\"%s\",\"sha256\":\"%s\",\"n\":%u,\"ms\":%lu,\"rules\":\"%s\",\"parser\":\"%s\"}\n",
+    char line[320];
+    const int llen = snprintf(line, sizeof line,
+                "{\"file\":\"%s\",\"sha256\":\"%s\",\"n\":%u,\"ms\":%lu,\"rules\":\"%s\",\"parser\":\"%s\"}\n",
                 filename, sha, (unsigned)s_chain.count,
                 (unsigned long)(esp_timer_get_time() / 1000),
                 HB_RULES_VERSION, HB_PARSER_VERSION);
-        fclose(i);
+    bool index_ok = false;
+    if (llen > 0 && (size_t)llen < sizeof line) {
+        FILE *i = fopen(ipath, "a");
+        if (i) {
+            const bool wrote = fwrite(line, 1, (size_t)llen, i) == (size_t)llen;
+            const bool flushed = fflush(i) == 0 && fsync(fileno(i)) == 0;
+            const bool closed = fclose(i) == 0;
+            index_ok = wrote && flushed && closed;
+        }
+    }
+    if (!index_ok) {
+        HB_LOGE("evidence", "index line for %s did not land; the chain has the record", filename);
+        return HB_ERR;
     }
     s_count++;
     if (out_sha && sha_len) snprintf(out_sha, sha_len, "%s", sha);
@@ -319,8 +338,18 @@ hb_result_t hb_evidence_verify(char *why, size_t wn)
     fclose(f);
 
     if (n != s_chain.count) {
-        if (why) snprintf(why, wn, "the index holds %u records, the chain covers %u",
-                          (unsigned)n, (unsigned)s_chain.count);
+        /* A lost index line is not a broken chain: the records it does hold all
+         * verified, and the chain covers more than the index names. Saying which
+         * is which is the difference between "your card lost a line" and "your
+         * evidence was tampered with" (Q11). */
+        if (why) {
+            if (n < s_chain.count)
+                snprintf(why, wn, "the index is short by %u record(s): it holds %u, the chain covers %u",
+                         (unsigned)(s_chain.count - n), (unsigned)n, (unsigned)s_chain.count);
+            else
+                snprintf(why, wn, "the index holds %u records, the chain covers %u",
+                         (unsigned)n, (unsigned)s_chain.count);
+        }
         return HB_ERR_CHAIN_ORDER;
     }
     if (memcmp(head, s_chain.head, HB_CHAIN_HASH_LEN) != 0) {

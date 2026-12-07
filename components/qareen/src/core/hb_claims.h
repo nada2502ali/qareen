@@ -240,7 +240,7 @@ static inline const char *hb_decision_name(hb_decision_t d)
       "hb_scope_begin/confirm/end and hb_evidence_write live here. It needs no scope of its own, because a scope cannot be created from inside one.")   \
     X("C31", "ASSET RECON",         HB_DEC_GATED, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "a confirmed scope whose token names this action, HB_PERM_NET_READ, and an armed launch", \
-      "app_recon.c asks hb_gate_check(HB_EFFECT_SCOPED_APP) at launch and checks each candidate with hb_scope_allows(); the list is fixed, not enumerated. KNOWN GAP: false in practice today - the scope keeps its CIDR host-order and the token keeps it network-order, so an in-scope target is refused (audit Q07, not yet fixed).")   \
+      "app_recon.c asks hb_gate_check(HB_EFFECT_SCOPED_APP) at launch and checks each candidate with hb_scope_allows(); the list is fixed, not enumerated. Each candidate is passed as four wire-order bytes, the same form the token's CIDR is held in, so an in-scope target reads in scope and an out-of-scope one is refused (audit Q07, fixed).")   \
     X("C32", "FILE BROWSER",        HB_DEC_BUILT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "HB_PERM_STORAGE_R and a mounted volume", \
       "list_dir() reads the storage root; with no card the page says so instead of drawing an empty directory.")   \

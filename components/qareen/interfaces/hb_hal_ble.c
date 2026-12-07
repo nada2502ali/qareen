@@ -28,17 +28,28 @@ static void store_dev(const uint8_t *addr, uint8_t type, int8_t rssi, const uint
     d->addr_type = type;
     d->rssi = rssi;
     d->name[0] = 0;
-    for (uint8_t i = 0; i + 1 < len;) {
-        uint8_t flen = data[i];
+    /* An advertisement is attacker-controlled: any device in radio range writes
+     * these bytes, and the length fields in them are whatever it says. The loop
+     * condition only proves i and i+1 are inside len, so an element declaring
+     * flen = 200 inside a 31-byte advertisement used to copy 175 bytes of the
+     * NimBLE buffer that follows it into the name on screen (Q08).
+     * Two bounds: the element has to end inside the advertisement, and the copy
+     * is clamped to what is left of it. The walk index is a size_t for the same
+     * reason - a uint8_t i wraps when flen is large and the loop never ends. */
+    for (size_t i = 0; i + 1 < len;) {
+        const uint8_t flen = data[i];
         if (flen == 0) break;
-        uint8_t ftype = data[i + 1];
+        if (i + (size_t)flen + 1 > len) break;   // the element runs past the end
+        const uint8_t ftype = data[i + 1];
         if ((ftype == 0x08 || ftype == 0x09) && flen > 1) {
-            uint8_t n = flen - 1;
+            size_t n = (size_t)flen - 1;
+            const size_t room = len - (i + 2);
+            if (n > room) n = room;
             if (n > sizeof(d->name) - 1) n = sizeof(d->name) - 1;
             memcpy(d->name, &data[i + 2], n);
             d->name[n] = 0;
         }
-        i += flen + 1;
+        i += (size_t)flen + 1;
     }
 }
 

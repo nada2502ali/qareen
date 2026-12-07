@@ -116,8 +116,17 @@ int main(void)
     // The other mode: issued as a session cap with no wall window at all. It runs
     // where there is no disciplined clock, and only that mode does.
     n = build(b, "192.168.1.0/24", all, 0, 0, 900, 7, HB_TOKEN_FLAG_MONOTONIC_ONLY);
+    /* The mode the header calls "runs without a clock" has to survive a device
+     * that has never seen SNTP. It used to be refused here, and the gate then
+     * judged a partial copy of it and called it expired: a session-cap token
+     * authorised nothing, ever (Q06). */
     expect("session-cap token, no clock at all",
-           hb_token_verify(b, n, fake_verify, -1, HB_CLOCK_UNSET, NULL), HB_TOKEN_ERR_CLOCK);
+           hb_token_verify(b, n, fake_verify, -1, HB_CLOCK_UNSET, &t), HB_TOKEN_OK);
+    expect("session-cap token covers an effect with no clock",
+           hb_token_covers(&t, HB_EFFECT_GPIO_DRIVE, 0, -1, HB_CLOCK_UNSET), HB_TOKEN_OK);
+    expect("session-cap token still refuses a target outside its scope",
+           hb_token_covers(&t, HB_EFFECT_GPIO_DRIVE, 0x0A000001u, -1, HB_CLOCK_UNSET),
+           HB_TOKEN_ERR_TARGET);
     expect("session-cap token, monotonic clock",
            hb_token_verify(b, n, fake_verify, -1, HB_CLOCK_MONOTONIC, &t), HB_TOKEN_OK);
     checks++;

@@ -13,7 +13,10 @@ static void render(void)
     hb_app_row(s_body, "Scope", sc->cidr, hb_scope_confirmed() ? HB_C_OK : HB_C_WARN);
     // demonstrate the gate against three candidate targets
     const char *cand[3] = { "192.168.1.10", "192.168.1.254", "10.0.0.5" };
-    const uint32_t ip[3] = { 0xC0A8010Au, 0xC0A801FEu, 0x0A000005u };
+    // Four bytes each, in the order they go on the wire. The literals used to be
+    // host-order integers, which the scope compared against its wire-order CIDR
+    // and refused every time (Q07).
+    const uint8_t ip[3][4] = { {192,168,1,10}, {192,168,1,254}, {10,0,0,5} };
     for (int i = 0; i < 3; i++) {
         bool ok = hb_scope_allows(ip[i]);
         hb_app_row(s_body, cand[i], ok ? "in scope" : "refused", ok ? HB_C_OK : HB_C_DANGER);

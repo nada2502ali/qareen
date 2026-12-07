@@ -107,7 +107,11 @@ hb_token_status_t hb_token_verify(const uint8_t *blob, size_t len,
     // a wall window is refused when the device cannot place that window; it does
     // not fall back to the session cap, because that would be a different
     // authorisation from the one the operator signed.
-    if (clock == HB_CLOCK_UNSET) return HB_TOKEN_ERR_CLOCK;
+    /* The clock rule belongs to the mode that needs a clock. A wall-window token
+     * cannot be placed without one; a session-cap token is bounded by the
+     * monotonic timer, which exists on a device that has never seen SNTP, and
+     * hb_token.h documents that mode as the one that "runs without a clock". The
+     * unset check used to sit above the branch and refused exactly that mode. */
     if (!t.monotonic_only) {
         if (clock != HB_CLOCK_SNTP || now_unix < 0) return HB_TOKEN_ERR_CLOCK;
         if (now_unix < t.not_before) return HB_TOKEN_ERR_NOT_YET;
@@ -129,7 +133,7 @@ hb_token_status_t hb_token_covers(const hb_token_t *t, hb_effect_t e,
     if ((unsigned)e >= (unsigned)HB_EFFECT__COUNT) return HB_TOKEN_ERR_EFFECT;
     if ((t->effects & (1u << (unsigned)e)) == 0) return HB_TOKEN_ERR_EFFECT;
 
-    if (clock == HB_CLOCK_UNSET) return HB_TOKEN_ERR_CLOCK;
+    /* Same rule as verify: only the mode that reads a wall clock needs one. */
     if (!t->monotonic_only) {
         if (clock != HB_CLOCK_SNTP || now_unix < 0) return HB_TOKEN_ERR_CLOCK;
         if (now_unix < t->not_before) return HB_TOKEN_ERR_NOT_YET;

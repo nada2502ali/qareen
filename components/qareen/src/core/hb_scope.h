@@ -2,6 +2,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include "hb_types.h"
+#include "hb_token.h"
 
 // The live scope. It is not a form the operator filled in: it is the content of
 // a signed token the device verified, plus the monotonic clock that bounds the
@@ -26,6 +27,11 @@ typedef struct {
     bool monotonic_only;      // the token was issued as a session cap, no wall window
     int64_t  token_not_after;
     uint64_t token_install_ms;
+    // The verified token itself, kept whole. The gate used to rebuild a partial
+    // token out of the fields above and judge that instead, which silently
+    // dropped monotonic_only, not_before and max_session_s and turned a valid
+    // session-cap token into one that expired at the epoch (Q06).
+    hb_token_t token;
 } hb_scope_t;
 
 void hb_scope_init(void);
@@ -48,7 +54,11 @@ const char *hb_scope_last_refusal(void); // why the last install failed, or ""
 // "wall window", "session cap", or "none". The two modes are named differently
 // everywhere they are shown, because they are not the same promise.
 const char *hb_scope_mode_str(void);
-bool hb_scope_allows(uint32_t ip_be);
+// Is this address inside the scope the token names? Four bytes, not an integer:
+// the scope holds the wire order of the token's CIDR, and a caller passing a
+// host-order literal compares two differently ordered numbers. The signature now
+// makes the order impossible to get wrong (Q07).
+bool hb_scope_allows(const uint8_t ip[4]);
 uint32_t hb_scope_denied(void);         // out-of-scope attempts, shown in the audit log
 const hb_scope_t *hb_scope_current(void);
 hb_result_t hb_scope_parse_cidr(const char *cidr, uint32_t *net_be, uint32_t *mask_be);

@@ -1273,4 +1273,59 @@ That left two separate defects, and both were real:
 
 Proved rather than assumed: with the product fix reverted, the sweep goes to 222
 frames, 2 failed, both `E1: expected 'Scan' is not on the page`; with it restored,
-222 frames, 0 failed. A checker that passes both ways would have proved nothing.
+222 frames, 0 failed.
+
+One trap to carry forward, from the parallel LVGL research and not yet hit:
+`lv_obj_pos.c:92-93` returns early when a width or height was written by a layout
+("If the width or height is set by a layout do not modify them"), so once a layout
+writes `w_layout`/`h_layout` a wrong value is never recomputed; upstream issue
+lvgl/lvgl#8051 is that class, closed on master in 2025. We switch layouts in more
+than one place (the stacked row, the wrapping bar). A rule that compares a child's
+size before and after a forced `lv_obj_update_layout` is the cheap harness check
+for it, and it belongs in the same pass that next touches the layout code. A checker that passes both ways would have proved nothing.
+
+## D105 - Four high findings from the audit: what each fix does and what it costs
+
+Q06, the session-cap token that authorised nothing. Two faults, one cause: the
+clock rule was written above the branch that decides which mode needs a clock, in
+`hb_token_verify`, in `hb_token_covers` and in `hb_scope_token_valid`, so the mode
+the header calls "runs without a clock" was refused for having no clock. And
+`hb_gate`'s `token_covers()` rebuilt a partial token out of six scope fields and
+judged that, so a token that did install was then seen as a wall-window token that
+expired at the epoch. Chosen: the clock check moves inside the wall-window branch,
+and the scope keeps the verified `hb_token_t` whole (`hb_scope_t.token`), which
+the gate passes to `hb_token_covers`. The rebuild was the defect: every field not
+copied was a silent policy change, and three were missing. The host suite now
+carries the case that would have caught it - a session-cap token with no clock at
+all verifies, covers an effect it names, and still refuses a target outside its
+scope: 32 checks, 0 failed, up from 30.
+
+Q07, "in scope" refused for an in-scope target. The scope holds its CIDR in wire
+order (`hb_token_parse_cidr` memcpy's the parsed bytes); `app_recon` passed
+host-order literals, so `(0xC0A8010A & 0x00FFFFFF) != 0x0001A8C0` and every
+candidate read "refused". Chosen: `hb_scope_allows(const uint8_t ip[4])` converts
+once inside, and the app passes `{192,168,1,10}`. A byte literal cannot be
+mis-ordered, which a comment cannot promise. The alternative - a `hb_ip4_be()`
+helper callers must remember - fixes only callers who remember. The claim that
+recorded this as a known gap in `hb_claims.h` (C31) now states the fixed
+behaviour, and `docs/CLAIMS.md` is regenerated.
+
+Q08, the BLE advertisement walk. `flen` is written by any device in radio range;
+the loop bounded `i` and `i+1` but not the element body, so an element declaring
+200 bytes inside a 31-byte advertisement copied 175 bytes of the NimBLE buffer
+after it into the name on screen. Chosen: bound the element (`i + flen + 1 > len`
+ends the walk) and clamp the copy to what is left, which keeps a truncated name
+from a well-formed sender whose last element is a byte short. The walk index
+became a `size_t` as well: a `uint8_t` i wraps on a large `flen` and the loop
+never ends. NimBLE's own parser is the better long-term answer and is recorded as
+the direction for the next time the scanner is touched.
+
+Q11, the evidence index that reported success without a line. `fopen`, the write
+and the flush were all unchecked and the function returned HB_OK. Chosen: build
+the line, write it, flush, fsync, close, and return HB_ERR if any of that failed,
+leaving the artifact, its metadata and the chain record in place - they agree with
+each other, and it is the index that is short. The verifier now says so: "the
+index is short by N record(s)" rather than calling it a broken chain, which is the
+difference between a card that lost a line and evidence that was tampered with.
+Removing the artifact on an index failure, as one candidate suggested, would have
+left the chain naming a file that is not there - a worse lie than a missing line.

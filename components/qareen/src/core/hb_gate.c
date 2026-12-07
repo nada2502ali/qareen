@@ -21,13 +21,10 @@ static bool token_covers(hb_effect_t e, uint32_t target_ip_be)
 {
     const hb_scope_t *s = hb_scope_current();
     if (!s->token_installed) return false;
-    hb_token_t t;
-    memset(&t, 0, sizeof t);
-    t.effects = s->token_effects;
-    t.net_be = s->net_be;
-    t.mask_be = s->mask_be;
-    t.not_after = s->token_not_after;
-    return hb_token_covers(&t, e, target_ip_be, hb_time_unix(), hb_time_clock()) == HB_TOKEN_OK;
+    /* The token that was verified, not a partial copy of it. The copy dropped
+     * monotonic_only, not_before and max_session_s, so a valid session-cap token
+     * was judged as a wall-window token that expired at the epoch (Q06). */
+    return hb_token_covers(&s->token, e, target_ip_be, hb_time_unix(), hb_time_clock()) == HB_TOKEN_OK;
 }
 
 #ifndef HB_HOST_BUILD

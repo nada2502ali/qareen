@@ -98,6 +98,7 @@ hb_result_t hb_scope_install_token(const uint8_t *blob, size_t len)
     s_scope.max_session_s = t.max_session_s;
     s_scope.token_not_after = t.not_after;
     s_scope.token_install_ms = now_ms;
+    s_scope.token = t;
     s_last_refusal[0] = '\0';
     HB_LOGI("scope", "%s authorised by token %s, operator %s, target %s, effects 0x%08x, %s",
             s_scope.id, s_scope.token_id, s_scope.operator_name, s_scope.cidr,
@@ -155,9 +156,11 @@ bool hb_scope_token_valid(void)
     // checked against the cap instead of the window: a device that lost its clock
     // after install stops honouring a wall token, it does not quietly continue on
     // the cap.
-    const hb_clock_t clk = hb_time_clock();
-    if (clk == HB_CLOCK_UNSET) return false;
+    /* Only the wall-window mode needs a clock, and the unset check used to sit
+     * above the branch, so a session-cap token - the mode the header says runs
+     * without a clock - was refused before its own rule was read (Q06). */
     if (!s_scope.monotonic_only) {
+        const hb_clock_t clk = hb_time_clock();
         if (clk != HB_CLOCK_SNTP) return false;
         const int64_t now = hb_time_unix();
         if (now < 0 || now > s_scope.token_not_after) return false;
@@ -178,8 +181,16 @@ const char *hb_scope_mode_str(void)
     return s_scope.token_installed ? hb_token_mode_name(s_scope.monotonic_only) : "none";
 }
 
-bool hb_scope_allows(uint32_t ip_be)
+bool hb_scope_allows(const uint8_t ip[4])
 {
+    if (!ip) return false;
+    /* The token's net_be and mask_be are the host value of the wire bytes
+     * (hb_token_parse_cidr memcpy's them), so the target is converted the same
+     * way here and nowhere else. Passing a host-order integer was the defect:
+     * app_recon sent 0xC0A8010A against a scope holding 0x0001A8C0 and every
+     * candidate read "refused" (Q07). */
+    uint32_t ip_be;
+    memcpy(&ip_be, ip, sizeof ip_be);
     if (!hb_scope_confirmed()) return false;
     if ((ip_be & s_scope.mask_be) != s_scope.net_be) { s_denied++; return false; }
     return true;
