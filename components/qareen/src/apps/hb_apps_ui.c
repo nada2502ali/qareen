@@ -1,3 +1,4 @@
+#include "hb_caps.h"
 #include "hb_apps.h"
 #include "hb_ui.h"
 #include "hb_theme.h"
@@ -180,6 +181,29 @@ lv_obj_t *hb_app_bar(lv_obj_t *parent)
     lv_obj_set_style_pad_row(b, 0, 0);
     lv_obj_clear_flag(b, LV_OBJ_FLAG_SCROLLABLE);
     return b;
+}
+
+static int s_bar_overflow;
+
+int hb_app_bar_overflow(void) { return s_bar_overflow; }
+
+void hb_app_bar_check(lv_obj_t *bar)
+{
+    /* The bar is one line by arithmetic, not by luck: this measures what the buttons actually need
+     * against what the bar actually has, and a bar that does not fit is a render failure rather than a
+     * second line that silently takes a row from the record. */
+    lv_obj_update_layout(bar);
+    const int32_t avail = lv_obj_get_content_width(bar);
+    const uint32_t n = lv_obj_get_child_count(bar);
+    int32_t used = 0;
+    for (uint32_t i = 0; i < n; i++) used += lv_obj_get_width(lv_obj_get_child(bar, (int32_t)i));
+    if (n > 1) used += (int32_t)(n - 1) * (int32_t)lv_obj_get_style_pad_column(bar, 0);
+    s_bar_overflow = used > avail ? (int)(used - avail) : 0;
+    if (s_bar_overflow) {
+        const hb_caps_t *c = hb_caps_active();
+        fprintf(stderr, "render: the bar on %s needs %d px of buttons and has %d - over by %d\n",
+                c && c->board ? c->board : "?", (int)used, (int)avail, s_bar_overflow);
+    }
 }
 
 void hb_app_body_fit(lv_obj_t *body)

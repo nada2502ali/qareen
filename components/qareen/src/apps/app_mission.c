@@ -129,6 +129,7 @@ static lv_obj_t *view(lv_obj_t *parent)
     hb_button_sm(bar, narrow ? LV_SYMBOL_STOP : "END", HB_C_TXT2, end_cb, NULL);
     hb_button_sm(bar, narrow ? LV_SYMBOL_SAVE : "NOTE", HB_C_CYAN, evidence_cb, NULL);
     lv_obj_update_layout(bar);
+    hb_app_bar_check(bar);
     const int body_h = hb_app_body_for((int)lv_obj_get_height(bar));
     /* Compact when the panel cannot give the record three rows with the header and the gap in place: the
      * header and the gap go, the record stays. */
