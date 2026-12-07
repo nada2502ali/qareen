@@ -1097,6 +1097,52 @@ select order nor the read order can be checked without the board: both are liste
 hardware-unverified in `docs/AUDIT/handover.md`, and the first thing to test on a real
 Cardputer is that the top-left key is the backtick.
 
-The T-Deck's keyboard is a different animal: an MCU at I2C 0x55 with an interrupt line,
-on the same bus the PN532 driver already owns. It stays reported as undriven until that
-bus handle is factored out, rather than a second driver racing for the same pins.
+The T-Deck's keyboard is a different animal: an MCU at I2C 0x55 with an interrupt line.
+**Corrected:** this entry first said that MCU sits on a bus the PN532 driver owns. It does
+not. `hb_hal_board.c` installs the bus on `HB_I2C_PORT` and the sensor and probe code are
+already clients of it; `hb_hal_nfc.c` contains no I2C access at all. So there is no bus
+handle to factor out, and no second driver to race: the keyboard is another client of a
+bus that is already shared. D100 records what that leaves to decide.
+
+## D100 - the T-Deck keyboard: a client of the shared bus, polled, with the interrupt as a flag
+
+The T-Deck declares a keyboard in its manifest (I2C address 0x55, interrupt line on 46)
+and the firmware reports it as undriven. Before writing it, the question that mattered was
+where the bus lives, and the answer was already in the tree: `hb_hal_board.c` installs the
+bus on `HB_I2C_PORT` from the active profile, and `hb_hal_sensor.c` and the probe code are
+clients of it. Nothing needs to be refactored out of the NFC path, because that path has
+no I2C in it.
+
+**Candidates for getting a key from that module.**
+
+*A, polled client with the interrupt as a flag.* The input poll reads the interrupt line
+as a plain GPIO input; when it is asserted, one short I2C read fetches the key. No GPIO
+interrupt handler, no queue, no task.
+
+*B, interrupt handler posting to a queue.* The interrupt line gets a real ISR that posts
+to a queue the input poll drains.
+
+*C, a separate driver file with its own task that owns the module.* The keyboard gets a
+task, a queue and a file of its own, and the input layer asks it for events.
+
+A wins on all four tests. Correct on all four boards: only the T-Deck declares this
+module, and A keeps the whole decision inside one function that no other board reaches.
+Maintenance: one read call and one edge detect, in the file that already turns hardware
+into the UI's vocabulary; B adds an ISR that must not touch I2C (the driver is not
+interrupt safe) so it needs a queue anyway; C adds a task and a second lifetime to reason
+about for a device that produces a keystroke when a human presses a key. Next defect: A
+leaves the keyboard next to the encoder and the matrix, so a new board's input lands in
+the same place and the UI keeps one vocabulary; C splits it, and the next person has two
+places to look. Undo: A is a branch in `hb_hal_input_poll()` and one init block; B needs
+its handler removed from the interrupt table; C needs a task deleted.
+
+B lost because the ISR cannot do the read itself, so it is A plus a queue for no gain at
+this rate. C lost because it buys concurrency this device does not need and costs a task,
+a queue and a second file.
+
+**Not decided here, because it needs a source first:** the module's wire protocol. What
+the read returns (a character, a scancode, a byte with modifier bits) and what has to be
+written before the read is not in the tree, and inventing it is exactly what D97 refuses.
+The next step is to read LilyGo's keyboard firmware for the T-Deck and record the protocol
+with its source, the way the Cardputer's pins were recorded, before any driver code is
+written.

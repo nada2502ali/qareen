@@ -219,6 +219,7 @@ Generators. Their output is committed, so a build does not need them.
 |---|---|
 | `tools/boardgen.py` | reads the board manifests and writes `hb_manifest_gen.c` |
 | `tools/gen_icons.py` | writes the pixel icon and logo tables |
+| `tools/station/README.md` | the reserved path for the provisioning station: what it will hold, and that nothing is implemented yet |
 
 ### host harness and tests
 
@@ -277,13 +278,32 @@ Read from `components/qareen/boards/manifests/`.
 | SD card | `hb_hal_storage.c` | driven |
 | Sensors | `hb_hal_sensor.c` | driven where a board declares one |
 
+## Not proven
+
+Plainly, so an auditor does not have to infer it from the sections below:
+
+- **Nothing has run on hardware.** Every driver is compile-verified; every screen is
+  render-verified on this machine. No board has been flashed.
+- **No end-to-end signed token has been produced here.** The device verifies tokens and
+  the policy vectors pass, but the signer is the provisioning station, which is a separate
+  tool and is not in this repository (`tools/station/README.md`).
+- **The token tests use a stand-in signature.** The host vectors in
+  `host/tests/test_token.c` use a 32-bit hash where the real signature goes, and the file
+  header says so. Passing those tests proves the policy and the refusal order, not the
+  signature.
+- **Revocation does not exist.** A valid token is valid until it expires.
+- **Screens are measured as frames, not on a panel.** The layout numbers are real for the
+  rendered frame; what a panel does with the same margins is unverified.
+- **Both keyboards are unproven on a board.** The Cardputer's matrix driver has never seen
+  a keypress, and the T-Deck's keyboard has no driver yet.
+
 ## Fragile places
 
 Known, written down, and not hidden:
 
 1. **No hardware.** Every driver is compile-verified only. The first board to arrive will find things the compiler cannot: pin orders, timings, and the polarity of a signal someone else's documentation described.
 2. **Cardputer keyboard pin order** (D99): the select lines are in decoder bit order in the manifest; the read lines follow the documentation's order. Both are unverified on a board. The first test is that the top-left key types a backtick.
-3. **T-Deck keyboard** is unwritten because its MCU shares the I2C bus the PN532 driver owns. The fix is to factor the bus handle out of the NFC driver, not to open a second bus.
+3. **T-Deck keyboard** is unwritten, and the reason first recorded for that was wrong: the bus is not held by the NFC driver. `hb_hal_board.c` installs it on `HB_I2C_PORT` and the sensor and probe code are already clients, so the keyboard is another client of a shared bus (D100). What is missing is the module's wire protocol: what a read returns and what must be written first is not in this tree, and inventing it is what D97 refuses. Next step: read LilyGo's keyboard firmware, record the protocol with its source, then write the driver as a polled client (D100).
 4. **Missing-pin gap**: a board whose manifest declares a device the pins do not cover reports the device as absent rather than guessing a pin.
 5. **`t-watch-s3`**: capability row without a manifest (D97). Off the supported set.
 6. **The signed scope token has two halves and only one of them is here.** The device half is built and in this firmware: `hb_token.c`/`hb_token.h` verify a token's format, its signature over the header as well as the body, its window, its scope and its effects, and refuse in a fixed order with a distinct reason for each step; the policy vectors are in `host/tests/test_token.c` and run in `make tests`. The signing half is the provisioning station, a separate tool by design: the key must never sit on the device, so nothing in the firmware can mint a token and no screen can show an authorisation that was not received. The station is not in this repository and its tooling does not exist yet, which is recorded in `docs/AUTH/scope-token.md`; the signing key is decided as the DS peripheral path, the same one that signs the evidence head. So no end-to-end signed token has been produced here: the host vectors use a 32-bit hash as a stand-in for the signature and say so in the file header. Revocation is not built either: a valid token is valid until it expires, and revoking one early needs a distribution path and a list on the device, neither of which exists.
