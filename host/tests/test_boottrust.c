@@ -77,14 +77,29 @@ int main(void)
           hb_boot_sig_len_ok(71, 72));
     check("a 72-byte signature is one the key could have produced",
           hb_boot_sig_len_ok(72, 72));
-    check("a 68-byte signature is the smallest a P-256 signature encodes to",
+    /* 67 and 68 are both lengths this key can produce: DER trims a leading zero from
+     * either integer, so a 67-byte signature is about a 1-in-128 event. The floor used to
+     * sit at 68 and refused it (Q116) - arithmetic, not measurement. */
+    check("a 68-byte signature is a length the key could have produced",
           hb_boot_sig_len_ok(68, 72));
-    check("a 67-byte signature is not", !hb_boot_sig_len_ok(67, 72));
+    check("so is a 67-byte one", hb_boot_sig_len_ok(67, 72));
+    check("a DER sequence of two integers cannot be shorter than 8 bytes",
+          !hb_boot_sig_len_ok(7, 72));
     check("a 73-byte signature is not", !hb_boot_sig_len_ok(73, 72));
     check("an empty signature is not", !hb_boot_sig_len_ok(0, 72));
     check("the evidence key takes a 384-byte RSA signature",
           hb_crypto_sig_len_for_key(2u) == 384);
     check("an unknown key expects no length", hb_crypto_sig_len_for_key(99u) == 0);
+
+    /* Q13: one predicate decides the recovery surface, and the UI and the console both
+     * ask it. Before it existed they answered differently - the UI sent everything but
+     * VERIFIED to a full-screen stop, the console called ABSENT normal - so every board
+     * built from source booted into a stop screen nobody could get past. */
+    check("VERIFIED needs no recovery", !hb_boot_requires_recovery(HB_BOOT_VERIFIED));
+    check("ABSENT is a development board, not a device in trouble",
+          !hb_boot_requires_recovery(HB_BOOT_ABSENT));
+    check("REFUSED needs recovery", hb_boot_requires_recovery(HB_BOOT_REFUSED));
+    check("UNVERIFIABLE needs recovery", hb_boot_requires_recovery(HB_BOOT_UNVERIFIABLE));
 
     printf("%d passed, %d failed\n", s_pass, s_fail);
     return s_fail ? 1 : 0;

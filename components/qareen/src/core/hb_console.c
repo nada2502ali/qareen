@@ -213,23 +213,6 @@ static void run(char *line)
         return;
     }
 
-    if (s_recovery) {
-        if (!strcmp(line, "reboot")) {
-            hb_effect_proof_t proof;
-            memset(&proof, 0, sizeof proof);
-            hb_effect_proof_set(&proof, false, "no-read-back", "device restarts, nothing to observe after");
-            hb_effect_record(HB_EFFECT_CONSOLE_WRITE, 0, "recovery:reboot", HB_OK, &proof);
-            printf("RECOVERY: restarting into the other image\n");
-            vTaskDelay(pdMS_TO_TICKS(100));
-            esp_restart();
-        }
-        // The command was typed *in* recovery; saying "not in recovery" told the person
-        // the opposite of what was true (Q99).
-        printf("recovery: '%s' is not one of the commands available here. Reads, verify,\n"
-               "head and reboot are; this console is not the normal command set.\n", line);
-        return;
-    }
-
     if (!strcmp(line, "claims")) { claims(); return; }
     if (!strcmp(line, "time")) {
         printf("clock source %s, unix %lld\n", hb_time_source_str(), (long long)hb_time_unix());
@@ -248,6 +231,35 @@ static void run(char *line)
     if (!strcmp(line, "lock") && (!arg || !arg[0])) {
         printf("lock %s, %u tries left, wait %lu s\n", hb_lock_is_set() ? "set" : "not set",
                (unsigned)hb_lock_tries_left(), (unsigned long)hb_lock_wait_s());
+        return;
+    }
+
+    /* The rest of the reads are here, above the recovery block, because the comment
+     * further up says reads are available in both surfaces and change nothing - and for
+     * five of them the code said otherwise: on an UNVERIFIABLE device `manifest`, the one
+     * command that says why the device will not verify, answered "not one of the commands
+     * available here" (Q115). hb_boot_trust_state() is a cache read and a snprintf. */
+    if (s_recovery) {
+        if (!strcmp(line, "reboot")) {
+            hb_effect_proof_t proof;
+            memset(&proof, 0, sizeof proof);
+            hb_effect_proof_set(&proof, false, "no-read-back", "device restarts, nothing to observe after");
+            hb_effect_record(HB_EFFECT_CONSOLE_WRITE, 0, "recovery:reboot", HB_OK, &proof);
+            /* There is no other image. Nothing in this tree writes ota_1, there is no
+             * esp_ota_* call anywhere, and the bootloader is not pointed at the second
+             * slot: the device restarts the same image, re-runs the same check and comes
+             * back to this console. The old line promised a fallback that does not exist,
+             * in the one screen that exists for when the device is in trouble (Q114). */
+            printf("RECOVERY: restarting. This image is the one that will boot again -\n"
+                   "there is no second image to fall back to yet. If this image will not\n"
+                   "verify, the fix is a flash from a workstation, not a reboot.\n");
+            vTaskDelay(pdMS_TO_TICKS(100));
+            esp_restart();
+        }
+        // The command was typed *in* recovery; saying "not in recovery" told the person
+        // the opposite of what was true (Q99).
+        printf("recovery: '%s' is not one of the commands available here. Reads, verify,\n"
+               "head and reboot are; this console is not the normal command set.\n", line);
         return;
     }
 
@@ -322,7 +334,7 @@ void hb_console_start(void)
      * is the UNVERIFIABLE case, and it used to keep the normal console while every
      * gated effect was refused, which left a device that could not restart at all
      * except by pulling power (Q99). */
-    s_recovery = (bs == HB_BOOT_REFUSED || bs == HB_BOOT_UNVERIFIABLE);
+    s_recovery = hb_boot_requires_recovery(bs);
     if (bs == HB_BOOT_REFUSED)
         printf("\nRECOVERY CONSOLE: this device booted an image its own manifest disowns\n"
                "(%s). Only reads and a restart are available, and every action here is\n"

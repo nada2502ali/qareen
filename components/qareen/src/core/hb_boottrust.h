@@ -45,15 +45,32 @@ static inline hb_boot_state_t hb_boot_state_for_verify(hb_result_t r)
 // cannot verify a manifest it should trust, at random. The floor here only rejects a
 // length no signature for this key can have; whether the bytes are a valid signature is
 // the crypto verifier's decision, not this one's.
-/* 68 is the smallest a P-256 signature can encode to: SEQUENCE and two INTEGER headers
- * (6 bytes) plus two 32-byte integers with every leading zero trimmed. Anything shorter
- * cannot be a signature for this curve, and the verifier refuses it anyway. */
-#define HB_SIG_DER_MIN 68
+/* The structural minimum of a DER SEQUENCE of two INTEGERs: 2 header bytes plus 3 for
+ * each INTEGER at its shortest (tag, length, one byte). 8, not 68. The 68 this constant
+ * used to hold assumed both integers fill 32 bytes, but DER trims every leading zero, so
+ * a 67-byte signature occurs about once in a few hundred signings and the floor refused
+ * it - Q97's class at low probability, and arithmetic rather than measurement: the
+ * 40-signature run says nothing about a window that opens once in 65,536. The verifier
+ * decides whether the bytes are a signature; this only rejects a length no DER sequence
+ * can have. */
+#define HB_SIG_DER_MIN 8
 
 static inline bool hb_boot_sig_len_ok(size_t siglen, size_t key_max)
 {
     if (key_max == 0) return true;              // no known maximum: the verifier decides
     return siglen >= HB_SIG_DER_MIN && siglen <= key_max;
+}
+
+// Does this state mean the device should stop at the recovery surface? One predicate,
+// because two places asked the question separately and answered differently: the UI sent
+// every state but VERIFIED to recovery, and the console treated ABSENT as normal - so a
+// board built from source, which has no manifest, booted into a full-screen stop that the
+// console called normal, and nobody had seen the launcher on a real board without first
+// passing a stop screen (Q13). ABSENT is a development board, not a device in trouble:
+// there is nothing present to be wrong.
+static inline bool hb_boot_requires_recovery(hb_boot_state_t st)
+{
+    return st != HB_BOOT_VERIFIED && st != HB_BOOT_ABSENT;
 }
 
 hb_boot_state_t hb_boot_trust_eval(const uint8_t *manifest, size_t mlen,

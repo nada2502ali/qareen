@@ -340,7 +340,9 @@ void hb_ui_after_boot(void)
 {
     char why[160];
     hb_boot_state_t st = hb_boot_trust_state(why, sizeof why);
-    if (st == HB_BOOT_VERIFIED) hb_ui_show_home();
+    // One predicate decides, and it is the console's (Q13): a board with no manifest is
+    // a development board and boots to the launcher, not to a stop screen.
+    if (!hb_boot_requires_recovery(st)) hb_ui_show_home();
     else hb_ui_show_recovery(st, why);
 }
 

@@ -1949,3 +1949,66 @@ green light next to it, and the fix is always to widen the check to the prose or
 prose to the check - never to leave the two disagreeing. Widening usually goes red on
 arrival, so the widening and the fix it demands land in the same commit; a gate that is red
 on arrival is one people learn to ignore (D122).
+
+## D126 - Q114: the recovery console promised a fallback that does not exist
+
+`hb_console.c`'s only recovery command printed "restarting into the other image" and called
+`esp_restart()`. There is no other image: nothing in this tree writes `ota_1`, there is no
+`esp_ota_*` call anywhere, `ROLLBACK_ENABLE` is off, and the bootloader is not pointed at
+the second slot. So the device restarted the same image, re-ran the same check and came
+back to the same console - a loop with a reassuring sentence, in the one screen that exists
+for when the device is in trouble. Q99 made it reachable on every UNVERIFIABLE device.
+
+The message tells the truth now: this image is the one that will boot again, there is no
+second image to fall back to, and the fix for an image that will not verify is a flash from
+a workstation.
+
+Structural work, recorded rather than done: a real A/B switch needs all of the following,
+in this order, and none of them exists today.
+
+1. A partition table with two app slots and an `otadata` partition (the table has the
+   partitions; nothing uses them).
+2. An image writer that fills `ota_1`: `esp_ota_begin`/`esp_ota_write`/`esp_ota_set_boot_partition`
+   from the provisioning path or the console, with the same manifest check on the image it
+   writes.
+3. `CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE` and a rollback story for an image that boots and
+   then fails its own trust check, which is the case this console exists for.
+4. A decision about the manifest's rollback counter across two slots: the counter is
+   per-device today, and a two-slot device needs to know which slot's version it is
+   comparing against.
+
+Prerequisite, stated plainly: pointing the bootloader at `ota_1` today boots nothing,
+because `ota_1` is blank on every device. The switch is not a setting to flip; it is the
+four steps above.
+
+## D127 - Q13: one predicate decides the recovery surface
+
+The UI sent every state but VERIFIED to the recovery page; the console treated ABSENT as
+normal. Two places, two answers, and the disagreement landed on exactly one state - the
+state every board built from source is in, because a from-source build has no manifest. So
+nobody had seen the launcher on a real board without first passing a full-screen stop the
+console called normal.
+
+`hb_boot_requires_recovery(st)` in `hb_boottrust.h` is that predicate now: `st != VERIFIED
+&& st != ABSENT`. ABSENT is a development board - there is nothing present to be wrong -
+and the UI and the console both ask the same function. Four checks in test_boottrust pin
+it, one per state, so a third surface added later cannot answer differently by accident.
+
+## D128 - Q115: the reads are above the recovery block, as the comment said
+
+A comment in `hb_console.c` says reads are available in both surfaces and change nothing.
+Five of them were below the recovery return: `manifest`, `claims`, `case`, `time` and the
+bare `lock` read. On an UNVERIFIABLE device the one that hurts is `manifest` - the command
+that says why the device will not verify answered "not one of the commands available here".
+They are above the block now, where the comment already claimed they were.
+
+## D129 - Q116: the signature floor is the DER minimum, not 68
+
+`HB_SIG_DER_MIN` was 68 with a comment calling it the smallest a P-256 signature can
+encode to. That assumed both integers fill 32 bytes; DER trims every leading zero, so a
+67-byte signature is an ordinary event (about one in a hundred signings), and the floor
+refused it - Q97's class at low probability. The floor is 8 now: the shortest a SEQUENCE of
+two INTEGERs can be (2 header bytes plus 3 per integer). Whether the bytes are a signature
+is the verifier's decision; this only rejects a length no DER sequence can have. The
+40-signature distribution says nothing about a window that opens once in 65,536, which is
+why this one is arithmetic and not measurement - and it is written down as arithmetic.
