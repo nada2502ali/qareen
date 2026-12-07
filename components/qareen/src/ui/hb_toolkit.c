@@ -708,7 +708,9 @@ static void spark_draw_cb(lv_event_t *e)
     lv_draw_line_dsc_t ld;
     lv_draw_line_dsc_init(&ld);
     ld.color = lv_color_hex(HB_C_CYAN);
-    ld.width = 1;
+    // Two pixels: a one-pixel trace on this panel reads as a rule, and a chart
+    // nobody can read is the same defect as a number nobody can trust.
+    ld.width = 2;
     int8_t span = (int8_t)(c->hi - c->lo);
     if (span <= 0) span = 1;
     lv_point_precise_t prev = { 0, 0 };

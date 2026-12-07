@@ -7,6 +7,7 @@
 #include "hb_screens.h"
 #include "hb_display.h"
 #include "hb_lock.h"
+#include "hb_claims.h"
 #include "hb_config.h"
 #include <string.h>
 #include <stdio.h>
@@ -152,11 +153,24 @@ void hb_ui_open_app(const char *id)
     snprintf(s_cur_app, sizeof(s_cur_app), "%s", id);
     hb_app_set_foreground(id);
     lv_label_set_text(s_app_title, app->name);
-    hb_chip_set_text(s_app_chip, hb_cat_name(app->cat));
-    lv_obj_clear_flag(s_app_chip, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_set_style_bg_color(s_app_chip, hb_hex(app->cat == HB_CAT_OFFENSIVE ? HB_C_WARN
-                                                : app->cat == HB_CAT_DEFENSIVE ? HB_C_OK
-                                                : app->cat == HB_CAT_HARDENING ? HB_C_BLUE : HB_C_TXT2), 0);
+    // The chip carries the capability state, not the category. A reader takes a
+    // badge for a verdict, and "LAB" beside a screen the register calls PROVEN is
+    // two vocabularies in one place. An app with no claim says so rather than
+    // showing a category that can be misread as a status.
+    {
+        const char *cid = hb_claim_for_app(app->id);
+        const hb_claim_t *cl = cid ? hb_claim_by_id(cid) : NULL;
+        lv_obj_clear_flag(s_app_chip, LV_OBJ_FLAG_HIDDEN);
+        if (cl) {
+            hb_chip_set_text(s_app_chip, hb_cap_state_name(cl->state));
+            lv_obj_set_style_bg_color(s_app_chip, hb_hex(cl->state == HB_CAP_PROVEN ? HB_C_OK
+                                                        : cl->state == HB_CAP_REFUSED ? HB_C_DANGER
+                                                        : HB_C_WARN), 0);
+        } else {
+            hb_chip_set_text(s_app_chip, "NO CLAIM");
+            lv_obj_set_style_bg_color(s_app_chip, hb_hex(HB_C_TXT2), 0);
+        }
+    }
     lv_obj_clean(s_app_workspace);
     lv_obj_clean(s_app_activity);
     if (app->view) app->view(s_app_workspace);
