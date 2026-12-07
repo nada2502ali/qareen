@@ -48,15 +48,21 @@ static void refresh_cb(lv_event_t *e) { (void)e; refresh(); }
 
 static lv_obj_t *view(lv_obj_t *parent)
 {
-    lv_obj_t *p = hb_app_panel(parent, "STORAGE", 250);
-    lv_obj_t *body = lv_obj_create(p);
-    lv_obj_remove_style_all(body);
-    lv_obj_set_size(body, lv_pct(100), 210);
-    lv_obj_align(body, LV_ALIGN_TOP_LEFT, 0, 20);
+    // Heights from the region (D93), the app_ble shape: the body takes what the
+    // bar leaves and scrolls, instead of a number measured on one board.
+    const int region = hb_app_region_h();
+    const int bar_h = 44;
+    int body_h = region - bar_h - 16;
+    const int lh = hb_fonts()->f_xs->line_height;
+    if (body_h < 3 * lh) body_h = 3 * lh;
+    // Whole lines only: a body ending mid-line shows half of the row below it.
+    body_h = (body_h / lh) * lh;
+    lv_obj_t *p = hb_app_panel(parent, "STORAGE", body_h);
+    lv_obj_t *body = hb_app_body_h(p, body_h);
     lv_obj_set_flex_flow(body, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(body, 1, 0);
     s_body = body;
-    lv_obj_t *bar = hb_app_panel(parent, NULL, 44);
+    lv_obj_t *bar = hb_app_panel(parent, NULL, bar_h);
     lv_obj_set_flex_flow(bar, LV_FLEX_FLOW_ROW);
     hb_button(bar, "REFRESH", HB_C_BLUE, refresh_cb, NULL);
     refresh();
