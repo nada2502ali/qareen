@@ -59,3 +59,13 @@ It installs nothing. On this box the toolchain is not provisioned, so the target
 names joern 4.0.703, JDK 17 (the box has 11) and graphify 0.9.110. Until it is provisioned every
 push leaves the graph describing an older tree - which is now a state the gate reports out loud
 rather than a state nobody can see.
+
+## The evidence chain's rollback detection has a boundary
+
+`hb_evidence_verify` catches a card put back on its own: a deleted case directory, a deleted chain
+state, a shortened index, an older chain file restored beside the index. It does not catch a
+consistent-pair restore, where the chain, the index, the artifacts and the count in NVS are all put
+back to a point at which they agreed, because every value it compares lives on flash and the restore
+moves them together. That is a limit of the check, not a gap in it. What the device has, what it
+would take to close it, and why none of that is built is in docs/ROLLBACK.md, and the same sentence
+sits beside the comparison in hb_evidence.c so a reader of the code meets it there too.

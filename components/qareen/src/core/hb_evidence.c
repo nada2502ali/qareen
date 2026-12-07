@@ -724,6 +724,12 @@ hb_result_t hb_evidence_verify(char *why, size_t wn)
     /* Q134: the count is the thing a rollback attacks, so it is compared against a count
      * kept outside this directory before anything else is believed. */
     {
+        /* Q212: this comparison is a card-only-rollback detector. Both of its operands live on
+         * flash - the count in NVS, the chain on the card - so a restore that puts both back to a
+         * point where they agreed moves them together and this check cannot see it. What is
+         * detected, what is not, and the one thing on this board that would turn "the device cannot
+         * tell" into "the recipient can" (a signed checkpoint from a provisioning station, Q183)
+         * is docs/ROLLBACK.md. Do not read a clean verdict here as more than it is. */
         const unsigned long hw = case_hw_get();
         if (hw > 0 && n < hw) {
             if (why) snprintf(why, wn, "the chain is shorter than the last count this device "
