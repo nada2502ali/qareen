@@ -17,6 +17,16 @@
 # Both lists are derived. A hand-written board list drifted from the manifests (it
 # carried t-watch-s3, which has no manifest, and missed safe-s3), and a hand-written
 # app list is one registration away from skipping an app that nobody renders.
+# A sweep reports on the binary in this directory, whatever its age. Run directly after a source
+# change it read stale frames: a page whose row had moved was reported as 222 frames, 0 failed, and
+# the pass was about code that was not in the tree. The make target depends on render; this script
+# cannot assume it was called through make, so it refuses rather than reports on an old binary.
+STALE=$(find ../../components/qareen . ../port -name '*.c' -newer ./render -print -quit 2>/dev/null)
+if [ -n "$STALE" ]; then
+  echo "sweep: ./render is older than $STALE - run 'make -C host/render sweep' or 'make render' first"
+  exit 1
+fi
+
 BOARDS=$(cd ../../components/qareen/boards/manifests && ls *.json 2>/dev/null | sed 's/\.json$//' | sort | tr '\n' ' ')
 APPS=$(./render apps | tr '\n' ' ')
 [ -n "$BOARDS" ] || { echo "sweep: no board manifests found"; exit 1; }
