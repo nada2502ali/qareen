@@ -13,6 +13,8 @@
 #include <stdio.h>
 
 static lv_obj_t *s_root, *s_bar, *s_content, *s_home, *s_app, *s_settings, *s_dock, *s_lock;
+// The recovery page exists only after a boot that was not verified.
+static lv_obj_t *s_recovery;
 static lv_group_t *s_group;
 static lv_obj_t *s_app_title, *s_app_chip, *s_app_axes, *s_app_workspace, *s_app_actions, *s_app_activity;
 
@@ -90,6 +92,8 @@ static void page_show(lv_obj_t *page)
 void hb_ui_show_home(void)
 {
     hb_app_set_foreground(NULL);
+    if (s_recovery) lv_obj_add_flag(s_recovery, LV_OBJ_FLAG_HIDDEN);
+    s_cur_app[0] = 0;
     page_show(s_home);
     if (s_dock) hb_dock_set_active(s_dock, 0);
 }
@@ -97,6 +101,46 @@ void hb_ui_show_home(void)
 void hb_ui_show_settings(void)
 {
     page_show(s_settings);
+}
+
+// The recovery page is not one of the app pages: it exists only when the boot
+// decision was not verified, it is built fresh each time so the reason is the
+// one the verifier just gave, and any key or tap leaves it for the launcher.
+static void recovery_continue_cb(lv_event_t *e)
+{
+    lv_event_code_t c = lv_event_get_code(e);
+    if (c == LV_EVENT_CLICKED || c == LV_EVENT_KEY || c == LV_EVENT_PRESSED) hb_ui_show_home();
+}
+
+void hb_ui_show_recovery(hb_boot_state_t st, const char *why)
+{
+    hb_app_set_foreground(NULL);
+    if (!s_recovery) {
+        s_recovery = lv_obj_create(lv_screen_active());
+        lv_obj_remove_style_all(s_recovery);
+        lv_obj_set_size(s_recovery, lv_pct(100), lv_pct(100));
+        lv_obj_add_flag(s_recovery, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(s_recovery, recovery_continue_cb, LV_EVENT_CLICKED, NULL);
+        lv_obj_add_event_cb(s_recovery, recovery_continue_cb, LV_EVENT_KEY, NULL);
+    }
+    lv_obj_clean(s_recovery);
+    hb_screen_recovery_build(s_recovery, st, why);
+    if (s_home) lv_obj_add_flag(s_home, LV_OBJ_FLAG_HIDDEN);
+    if (s_settings) lv_obj_add_flag(s_settings, LV_OBJ_FLAG_HIDDEN);
+    if (s_content) lv_obj_add_flag(s_content, LV_OBJ_FLAG_HIDDEN);
+    if (s_bar) lv_obj_add_flag(s_bar, LV_OBJ_FLAG_HIDDEN);
+    if (s_dock) lv_obj_add_flag(s_dock, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_clear_flag(s_recovery, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_move_foreground(s_recovery);
+    snprintf(s_cur_app, sizeof s_cur_app, "recovery");
+}
+
+void hb_ui_after_boot(void)
+{
+    char why[160];
+    hb_boot_state_t st = hb_boot_trust_state(why, sizeof why);
+    if (st == HB_BOOT_VERIFIED) hb_ui_show_home();
+    else hb_ui_show_recovery(st, why);
 }
 
 void hb_ui_back(void)

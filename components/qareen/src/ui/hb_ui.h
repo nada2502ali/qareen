@@ -1,12 +1,21 @@
 #pragma once
 #include "lvgl.h"
 #include "hb_types.h"
+#include "hb_boottrust.h"
 
 void hb_ui_init(void);
 void hb_ui_boot(void);
 void hb_ui_show_home(void);
 void hb_ui_open_app(const char *id);
 void hb_ui_show_settings(void);
+/* The recovery page, for a boot whose manifest is absent, refused or unreadable.
+ * Nothing about it is an error path in the sense of a blank screen: it draws, it
+ * says why, and any key opens the launcher. */
+void hb_ui_show_recovery(hb_boot_state_t st, const char *why);
+/* What the boot sequence hands over to: the launcher when the manifest verified,
+ * the recovery page otherwise. One place decides, so a screen cannot be skipped
+ * by accident on one path and shown on another. */
+void hb_ui_after_boot(void);
 void hb_ui_back(void);
 void hb_ui_tick(void);
 void hb_ui_activity_refresh(void);

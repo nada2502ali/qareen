@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include "lvgl.h"
 #include "hb_ui.h"
+#include "hb_boottrust.h"
 #include "hb_toolkit.h"
 #include "hb_caps.h"
 #include "hb_lock.h"
@@ -116,8 +117,26 @@ static void collect_texts(lv_obj_t *o, FILE *j, int *count, int depth, lv_area_t
 static const char *const W_WIFI[]    = { "ACCESS POINTS", "No scan results yet.", NULL };
 static const char *const W_SENSORS[] = { "LIVE READINGS", NULL };
 
-static const char *const *expect_for(const char *app)
+// The recovery page carries the same three facts on every board whatever state
+// it is in: which state, what that means, and what to do next. The frame name
+// says which of the three it is.
+static const char *const W_REC_VERIFIED[] = {
+    "VERIFIED", "This image is signed for this board.",
+    "Nothing to do. Any key opens the launcher.", NULL };
+static const char *const W_REC_ABSENT[] = {
+    "NO MANIFEST", "This board carries no update manifest.",
+    "Any key opens the launcher.", NULL };
+static const char *const W_REC_REFUSED[] = {
+    "MANIFEST REFUSED", "The manifest on this board is not valid for this image.",
+    "Flash a signed image for this board.", NULL };
+
+static const char *const *expect_for(const char *name, const char *app)
 {
+    if (name) {
+        if (strstr(name, "recovery-verified")) return W_REC_VERIFIED;
+        if (strstr(name, "recovery-absent")) return W_REC_ABSENT;
+        if (strstr(name, "recovery-refused")) return W_REC_REFUSED;
+    }
     if (!app || !app[0]) return NULL;
     if (!strcmp(app, "wifi")) return W_WIFI;
     if (!strcmp(app, "sensors")) return W_SENSORS;
@@ -174,7 +193,7 @@ static void dump(const char *name)
         lv_area_t screen = { 0, 0, (lv_coord_t)(W - 1), (lv_coord_t)(H - 1) };
         collect_texts(lv_screen_active(), j, &tn, 0, screen);
         fprintf(j, "],\"expect\":[");
-        const char *const *want = expect_for(hb_ui_current_app());
+        const char *const *want = expect_for(name, hb_ui_current_app());
         for (int i = 0; want && want[i]; i++) fprintf(j, "%s\"%s\"", i ? "," : "", want[i]);
         fprintf(j, "]}\n");
         fclose(j);
@@ -423,6 +442,28 @@ int main(int argc, char **argv)
         }
         settle(120);
         dump("glyphs");
+        return 0;
+    }
+
+    // "recovery": the three boot-trust states, one frame each. The page must be
+    // able to say which state it is in on every board, so each frame is rendered
+    // at every board profile and each declares its own bands.
+    if (argc > 1 && !strcmp(argv[1], "recovery")) {
+        // The reason line is composed from the board this frame is rendered on,
+        // so a t-deck frame cannot show a t-embed manifest and call it verified.
+        char vwhy[160];
+        snprintf(vwhy, sizeof vwhy, "manifest v7 for %s, signature verified",
+                 hb_caps_active() && hb_caps_active()->board ? hb_caps_active()->board : "unknown");
+        struct { const char *name; hb_boot_state_t st; const char *why; } cases[] = {
+            { "recovery-verified", HB_BOOT_VERIFIED, vwhy },
+            { "recovery-absent",   HB_BOOT_ABSENT,   "no manifest on this device" },
+            { "recovery-refused",  HB_BOOT_REFUSED,  "signature does not verify" },
+        };
+        for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+            hb_ui_show_recovery(cases[i].st, cases[i].why);
+            settle(200);
+            dump(cases[i].name);
+        }
         return 0;
     }
 

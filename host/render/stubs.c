@@ -1,3 +1,4 @@
+#include "hb_boottrust.h"
 // Host-side backends for the renderer. Everything here replaces a service that
 // needs FreeRTOS or a radio; the render caption in docs/screens/README.md says
 // which values are synthetic.
@@ -176,3 +177,13 @@ hb_result_t hb_netmgr_join(const char *ssid, const char *pass) { (void)ssid; (vo
 hb_result_t hb_netmgr_forget(void) { return HB_OK; }
 bool hb_netmgr_joined(void) { return false; }
 const char *hb_netmgr_ip(void) { return "--"; }
+
+// The device half of the boot check reads the card. The harness has no card, so
+// it reports the state a board flashed from source would have, and the recovery
+// frames are driven by the explicit state the scene passes in.
+hb_boot_state_t hb_boot_trust_check(void) { return HB_BOOT_ABSENT; }
+hb_boot_state_t hb_boot_trust_state(char *why, size_t wn)
+{
+    if (why && wn) snprintf(why, wn, "%s", "no manifest on this device");
+    return HB_BOOT_ABSENT;
+}

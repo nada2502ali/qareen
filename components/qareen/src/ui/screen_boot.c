@@ -112,7 +112,7 @@ static void tick_cb(lv_timer_t *t)
     s_stage++;
     stage_apply(s_stage);
     if (s_stage >= 4) {
-        hb_ui_show_home();
+        hb_ui_after_boot();
         if (s_root) lv_obj_add_flag(s_root, LV_OBJ_FLAG_HIDDEN);
         lv_timer_del(t);
     }
