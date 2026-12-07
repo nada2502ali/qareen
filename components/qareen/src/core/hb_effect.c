@@ -108,8 +108,8 @@ hb_result_t hb_effect_run_gated(hb_effect_t e, uint32_t target_ip_be, const char
     return r;
 }
 
-hb_result_t hb_effect_run(hb_effect_t e, uint32_t target_ip_be, const char *source,
-                          hb_effect_body_fn body, void *ctx)
-{
-    return hb_effect_run_gated(e, target_ip_be, source, body, ctx, NULL);
-}
+/* hb_effect_run() was a convenience wrapper over hb_effect_run_gated() with the decision
+ * out-param dropped, and nothing in the tree called it: every live path (the console, the
+ * Settings screen) calls the gated form. An ungated runner that exists is a door someone
+ * opens in six months for a good reason, so it is deleted rather than left on the caller
+ * baseline. The only reachable path is now hb_effect_run_gated(). */

@@ -41,8 +41,6 @@ void hb_effect_proof_set(hb_effect_proof_t *p, bool proved, const char *kind, co
 
 // Gate, run, record. Returns the gate's refusal as HB_ERR_PERM without running
 // the body, or the body's own result.
-hb_result_t hb_effect_run(hb_effect_t e, uint32_t target_ip_be, const char *source,
-                          hb_effect_body_fn body, void *ctx);
 
 // The same run, also returning the gate's decision so the caller can print the
 // reason it was refused. It is one gate call, not two: a caller that asked the
