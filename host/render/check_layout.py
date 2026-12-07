@@ -123,6 +123,14 @@ def main(layout_path, ppm_path):
     page_bg = Counter(px[i * 3:i * 3 + 3] for i in range(0, W * H, 7)).most_common(1)[0][0]
     top = hb[0]['y2'] + 1 if hb else 0
     bot = fb[0]['y1'] - 1 if fb else h - 1
+    # Every page but the launcher draws a status band, and the app page draws an
+    # activity strip, both to the panel edge on purpose. The harness reports both
+    # heights, so the margin rule runs between them instead of failing on a band
+    # that is meant to reach the edge. The launcher is the page with tiles.
+    chrome = d.get('chrome') or {}
+    if not tiles:
+        top = max(top, int(chrome.get('top', d.get('status_h', 0))))
+        bot = min(bot, h - 1 - int(chrome.get('bottom', 0)))
     bg = page_bg
     for y in range(top, bot + 1):
         row = px[y * W * 3:(y + 1) * W * 3]

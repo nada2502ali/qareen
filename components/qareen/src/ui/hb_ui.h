@@ -10,11 +10,23 @@ void hb_ui_show_settings(void);
 void hb_ui_back(void);
 void hb_ui_tick(void);
 void hb_ui_activity_refresh(void);
+/* Height of the status band that runs to the panel edge above every page but the
+ * launcher. The frame checker needs it: ink in that band is by design. */
+int hb_ui_status_height(void);
+/* Height of the activity strip as currently drawn, 0 when it is not. The strip is
+ * a band like the status bar: it runs to the panel edge by design. */
+int hb_ui_activity_height(void);
 lv_obj_t *hb_ui_content(void);
 const char *hb_ui_current_app(void);
 
 // helpers shared by application screens
-lv_obj_t *hb_ui_header(lv_obj_t *parent, const char *title, const char *chip, uint32_t chip_color);
+/* The application header. Two rows by construction: the title row, then the row
+ * that carries the claim's one-word verdict and its two axes. On a panel too
+ * narrow for a back arrow, a title and a chip on one line, the chip moves down
+ * to the second row instead of being clipped. The three labels come back through
+ * the out-pointers so a caller sets text without knowing the structure. */
+lv_obj_t *hb_ui_header(lv_obj_t *parent, const char *title, const char *chip, uint32_t chip_color,
+                       lv_obj_t **out_title, lv_obj_t **out_chip, lv_obj_t **out_axes);
 lv_obj_t *hb_ui_workspace(lv_obj_t *parent);
 lv_obj_t *hb_ui_action_bar(lv_obj_t *parent);
 lv_obj_t *hb_ui_activity(lv_obj_t *parent);

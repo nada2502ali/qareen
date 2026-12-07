@@ -48,6 +48,25 @@ static void json_esc(FILE *j, const char *s)
     }
 }
 
+// Geometry, printed rather than guessed. The app page has to fit its panel by
+// construction, so when it does not, the numbers say which box is claiming the
+// height instead of leaving a magic constant to be moved around.
+static void geom_tree(lv_obj_t *o, int depth)
+{
+    if (!o || depth > 5) return;
+    const bool is_label = lv_obj_check_type(o, &lv_label_class);
+    printf("%*s%s %d,%d %dx%d", depth * 2, "", is_label ? "label" : "obj",
+           (int)lv_obj_get_x(o), (int)lv_obj_get_y(o),
+           (int)lv_obj_get_width(o), (int)lv_obj_get_height(o));
+    if (is_label) {
+        const char *t = lv_label_get_text(o);
+        printf("  \"%s\"", t ? t : "");
+    }
+    printf("%s\n", lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN) ? "  [hidden]" : "");
+    uint32_t n = lv_obj_get_child_count(o);
+    for (uint32_t i = 0; i < n && i < 12; i++) geom_tree(lv_obj_get_child(o, i), depth + 1);
+}
+
 static void dump(const char *name)
 {
     // Reset, then force one refresh of the active screen, so the report and the
@@ -78,7 +97,14 @@ static void dump(const char *name)
     if (j) {
         uint16_t n = 0;
         const hb_lay_rect_t *r = hb_lay_all(&n);
-        fprintf(j, "{\"w\":%d,\"h\":%d,\"n\":%u,\"rects\":[", W, H, (unsigned)n);
+        // Which page this is, and how tall the band that is allowed to run to the
+        // edge is: the checker cannot tell a status bar from ink in the margin
+        // without being told, and it was failing every app frame for it.
+        fprintf(j, "{\"w\":%d,\"h\":%d,\"page\":\"%s\",\"status_h\":%d,"
+                   "\"chrome\":{\"top\":%d,\"bottom\":%d},\"n\":%u,\"rects\":[",
+                W, H, hb_ui_current_app()[0] ? hb_ui_current_app() : "home",
+                hb_ui_status_height(), hb_ui_status_height(), hb_ui_activity_height(),
+                (unsigned)n);
         for (uint16_t i = 0; i < n; i++) {
             fprintf(j, "%s{\"what\":\"%s\",\"x1\":%d,\"y1\":%d,\"x2\":%d,\"y2\":%d,\"tw\":%d,\"k\":%u,\"tr\":%u,\"t\":\"",
                     i ? "," : "", r[i].what, (int)r[i].x1, (int)r[i].y1, (int)r[i].x2, (int)r[i].y2,
@@ -360,6 +386,7 @@ int main(int argc, char **argv)
     if (argc > 2 && !strcmp(argv[1], "app")) {
         hb_ui_open_app(argv[2]);
         settle(400);
+        if (getenv("HB_GEOM")) geom_tree(lv_screen_active(), 0);
         char name[96];
         snprintf(name, sizeof name, "app-%s", argv[2]);
         dump(name);

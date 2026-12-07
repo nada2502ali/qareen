@@ -15,6 +15,20 @@
 static lv_obj_t *s_root, *s_bar, *s_content, *s_home, *s_app, *s_settings, *s_dock, *s_lock;
 static lv_group_t *s_group;
 static lv_obj_t *s_app_title, *s_app_chip, *s_app_axes, *s_app_workspace, *s_app_actions, *s_app_activity;
+
+// Chrome heights, in one place, because the app page has to fit its panel by
+// construction and a second copy of these numbers is how it stopped fitting.
+#define HB_STATUS_H        34
+#define HB_APP_HEADER_H    60
+#define HB_APP_HEADER_H_NARROW 84
+#define HB_APP_HEADER_H_SHORT  56
+#define HB_ACTION_BAR_H    40
+#define HB_ACTIVITY_H      66
+// Below this the activity strip is not drawn at all: the app's own panels matter
+// more than a log tail, and a strip that is pushed off-screen is worse than one
+// that is honestly absent.
+#define HB_ACTIVITY_MIN_ROOM 120
+#define HB_HEADER_WIDE_MIN 260
 static char s_cur_app[HB_ID_LEN];
 static lv_timer_t *s_tick;
 
@@ -97,6 +111,30 @@ void hb_ui_back(void)
 /* Panels inside an app workspace are written with heights chosen per screen.
    When the sum exceeds the workspace the panel would spill over the activity
    strip, so clamp the children to the space that actually exists. */
+// Which header the panel can hold. Three variants, chosen from the panel size
+// rather than from a guess: a wide panel takes the verdict beside the title; a
+// narrow one puts the verdict on its own line; a short one (a 135 px Cardputer)
+// puts the verdict back beside a small title and keeps only the axes line under
+// it, because two spare rows of chrome there leave the app 17 px to draw in.
+typedef enum { HDR_WIDE = 0, HDR_NARROW, HDR_SHORT } hdr_variant_t;
+
+static hdr_variant_t header_variant(void)
+{
+    const int w = (int)lv_display_get_horizontal_resolution(NULL);
+    const int h = (int)lv_display_get_vertical_resolution(NULL);
+    if (h < 200) return HDR_SHORT;
+    return w < HB_HEADER_WIDE_MIN ? HDR_NARROW : HDR_WIDE;
+}
+
+static int32_t header_height(void)
+{
+    switch (header_variant()) {
+    case HDR_NARROW: return HB_APP_HEADER_H_NARROW;
+    case HDR_SHORT:  return HB_APP_HEADER_H_SHORT;
+    default:         return HB_APP_HEADER_H;
+    }
+}
+
 static void fit_workspace(lv_obj_t *w)
 {
     if (!w) return;
@@ -110,6 +148,10 @@ static void fit_workspace(lv_obj_t *w)
     if (total <= avail || total <= 0) return;
 
     int32_t budget = avail - gap * (int32_t)(n - 1);
+    // A panel squeezed under 36 px is a panel showing half a line. When the floor
+    // does not fit the space, leave the panels at their real heights and let the
+    // workspace scroll: a scrollbar is honest, a 1 px panel is not.
+    if (budget < 36 * (int32_t)n) return;
     int32_t used = 0;
     for (uint32_t i = 0; i < n; i++) {
         lv_obj_t *c = lv_obj_get_child(w, i);
@@ -124,6 +166,32 @@ static void fit_workspace(lv_obj_t *w)
     lv_obj_update_layout(w);
 }
 
+// One place builds the axes line, so the launch-refused path cannot leave the
+// previous app's claim on screen and the two paths cannot drift apart.
+static void set_axes_line(const hb_claim_t *cl)
+{
+    if (!s_app_axes) return;
+    char ax[128];
+    if (!cl) snprintf(ax, sizeof ax, "NO CAPABILITY CLAIM");
+    else if (cl->test_id && cl->hardware)
+        snprintf(ax, sizeof ax, "EVIDENCE %s (%s)  CONFIRM %s  %s",
+                 hb_evidence_name(cl->evidence), cl->test_id,
+                 hb_confirm_name(cl->confirm), hb_decision_name(cl->decision));
+    else if (header_variant() != HDR_WIDE)
+        snprintf(ax, sizeof ax, "EV %s CF %s %s",
+                 hb_evidence_name(cl->evidence), hb_confirm_name(cl->confirm),
+                 hb_decision_name(cl->decision));
+    else
+        snprintf(ax, sizeof ax, "EVIDENCE %s  CONFIRM %s  %s",
+                 hb_evidence_name(cl->evidence), hb_confirm_name(cl->confirm),
+                 hb_decision_name(cl->decision));
+    lv_label_set_text(s_app_axes, ax);
+    // The label takes its width from the flex row, so it has to be laid out again
+    // after the text changes: a 0-wide label draws its whole string and runs off
+    // the panel, which is what the launch-refused path did.
+    lv_obj_update_layout(s_app);
+}
+
 void hb_ui_open_app(const char *id)
 {
     const hb_app_t *app = hb_app_find(id);
@@ -132,10 +200,17 @@ void hb_ui_open_app(const char *id)
     hb_result_t r = hb_app_launch(id);
     if (r != HB_OK) {
         lv_label_set_text_fmt(s_app_title, "%s", app->name);
-        hb_chip_set_text(s_app_chip, r == HB_ERR_SCOPE ? "SCOPE REQUIRED"
-                                : r == HB_ERR_PERM ? "PERMISSION REQUIRED" : "UNAVAILABLE");
+        // One word, on every panel. "PERMISSION REQUIRED" is a 164 px chip that
+        // overflowed a 170 px header and a 320 px one alike; the line underneath
+        // already says which permission and why, so the chip only has to say the
+        // launch was refused.
+        hb_chip_set_text(s_app_chip, "REFUSED");
         lv_obj_set_style_bg_color(s_app_chip, hb_hex(HB_C_WARN), 0);
         lv_obj_clear_flag(s_app_chip, LV_OBJ_FLAG_HIDDEN);
+        {
+            const char *cid = hb_claim_for_app(app->id);
+            set_axes_line(cid ? hb_claim_by_id(cid) : NULL);
+        }
         lv_obj_clean(s_app_workspace);
         lv_obj_clean(s_app_activity);
         lv_obj_t *msg = hb_label(s_app_workspace, r == HB_ERR_SCOPE
@@ -168,8 +243,8 @@ void hb_ui_open_app(const char *id)
             // A narrow panel cannot hold "UNPROVEN" beside a name and a back
             // arrow: at 170 px the chip ran off the right edge. Same vocabulary,
             // the register's short form, chosen by width rather than by hope.
-            hb_chip_set_text(s_app_chip, lv_display_get_horizontal_resolution(NULL) < 260
-                                             ? hb_cap_state_short(st) : hb_cap_state_name(st));
+            hb_chip_set_text(s_app_chip, header_variant() == HDR_WIDE
+                                             ? hb_cap_state_name(st) : hb_cap_state_short(st));
             lv_obj_set_style_bg_color(s_app_chip, hb_hex(st == HB_CAP_PROVEN ? HB_C_OK
                                                         : st == HB_CAP_REFUSED ? HB_C_DANGER
                                                         : HB_C_WARN), 0);
@@ -177,32 +252,48 @@ void hb_ui_open_app(const char *id)
             hb_chip_set_text(s_app_chip, "NO CLAIM");
             lv_obj_set_style_bg_color(s_app_chip, hb_hex(HB_C_TXT2), 0);
         }
-        if (s_app_axes) {
-            char ax[128];
-            if (!cl) snprintf(ax, sizeof ax, "NO CAPABILITY CLAIM");
-            else if (cl->test_id && cl->hardware)
-                snprintf(ax, sizeof ax, "EVIDENCE %s (%s)  CONFIRM %s  %s",
-                         hb_evidence_name(cl->evidence), cl->test_id,
-                         hb_confirm_name(cl->confirm), hb_decision_name(cl->decision));
-            else if (lv_display_get_horizontal_resolution(NULL) < 260)
-                // The long form is cut to "EVIDENCE NONE ..." at 170 px, which
-                // drops the two axes that matter. Abbreviate rather than truncate.
-                snprintf(ax, sizeof ax, "EV %s CF %s %s",
-                         hb_evidence_name(cl->evidence), hb_confirm_name(cl->confirm),
-                         hb_decision_name(cl->decision));
-            else
-                snprintf(ax, sizeof ax, "EVIDENCE %s  CONFIRM %s  %s",
-                         hb_evidence_name(cl->evidence), hb_confirm_name(cl->confirm),
-                         hb_decision_name(cl->decision));
-            lv_label_set_text(s_app_axes, ax);
-        }
+        set_axes_line(cl);
     }
     lv_obj_clean(s_app_workspace);
     lv_obj_clean(s_app_activity);
     if (app->view) app->view(s_app_workspace);
+
+    // Fit the page by construction, from the panel height down. The header is
+    // fixed; the shared action bar is drawn only if this app actually put
+    // something in it; the activity strip is drawn only if what is left can hold
+    // it. Every term is a constant from the top of this file or a measurement of
+    // the panel, and the boxes then sum to the page height exactly.
+    {
+        const int32_t page_h = lv_obj_get_content_height(s_app);
+        const int32_t hdr_h = header_height();
+        const bool actions_used = lv_obj_get_child_count(s_app_actions) > 0;
+        lv_obj_set_height(s_app_actions, actions_used ? HB_ACTION_BAR_H : 0);
+        if (actions_used) lv_obj_clear_flag(s_app_actions, LV_OBJ_FLAG_HIDDEN);
+        else lv_obj_add_flag(s_app_actions, LV_OBJ_FLAG_HIDDEN);
+
+        int32_t room = page_h - hdr_h - (actions_used ? HB_ACTION_BAR_H : 0);
+        // The strip is worth having only if the app's own panels keep at least
+        // HB_ACTIVITY_MIN_ROOM after it: a log tail is not worth a squeezed screen.
+        if (room - HB_ACTIVITY_H < HB_ACTIVITY_MIN_ROOM) {
+            lv_obj_add_flag(s_app_activity, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_height(s_app_activity, 0);
+        } else {
+            lv_obj_clear_flag(s_app_activity, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_set_height(s_app_activity, HB_ACTIVITY_H);
+        }
+    }
     fit_workspace(s_app_workspace);
     hb_ui_activity_refresh();
     page_show(s_app);
+}
+
+int hb_ui_status_height(void) { return HB_STATUS_H; }
+
+int hb_ui_activity_height(void)
+{
+    if (!s_app_activity) return 0;
+    if (lv_obj_has_flag(s_app_activity, LV_OBJ_FLAG_HIDDEN)) return 0;
+    return (int)lv_obj_get_height(s_app_activity);
 }
 
 void hb_ui_activity_refresh(void)
@@ -247,7 +338,17 @@ void hb_ui_init(void)
 
     s_content = lv_obj_create(s_root);
     lv_obj_remove_style_all(s_content);
-    lv_obj_set_size(s_content, lv_pct(100), lv_pct(100) - 34 - 74);
+    // The status bar is 34 px and the dock it used to share the panel with is
+    // hidden for good. The content box used to reserve 74 px for that dock,
+    // which is why every app page was 74 px taller than the space it had and
+    // pushed its action bar and activity strip off the bottom of the screen.
+    // Heights here are pixels from the panel, not percentages with arithmetic on
+    // them: lv_pct(100) - 34 is pct(66), not "the panel minus the status bar",
+    // because the percentage is a tagged value. That is how the content box came
+    // to be 158 px on a 240 px panel while the code read as if it subtracted the
+    // status bar.
+    lv_obj_set_size(s_content, lv_pct(100),
+                    (lv_coord_t)(lv_display_get_vertical_resolution(NULL) - HB_STATUS_H));
     lv_obj_align(s_content, LV_ALIGN_TOP_MID, 0, 34);
     lv_obj_clear_flag(s_content, LV_OBJ_FLAG_SCROLLABLE);
 
@@ -273,13 +374,8 @@ void hb_ui_init(void)
     lv_obj_set_style_pad_all(s_app, 0, 0);
     lv_obj_set_style_pad_row(s_app, 0, 0);
     lv_obj_clear_flag(s_app, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_t *hdr = hb_ui_header(s_app, "APPLICATION", "SYSTEM", HB_C_TXT2);
-    {
-        lv_obj_t *row = lv_obj_get_child(hdr, 0);
-        s_app_title = lv_obj_get_child(row, 1);
-        s_app_chip = lv_obj_get_child(row, 2);
-        s_app_axes = lv_obj_get_child(hdr, 1);
-    }
+    hb_ui_header(s_app, "APPLICATION", "SYSTEM", HB_C_TXT2,
+                 &s_app_title, &s_app_chip, &s_app_axes);
     s_app_workspace = hb_ui_workspace(s_app);
     s_app_actions = hb_ui_action_bar(s_app);
     s_app_activity = hb_ui_activity(s_app);
@@ -350,43 +446,89 @@ const char *hb_ui_current_app(void) { return s_cur_app; }
 // ------------------------------------------------------- shared app chrome
 static void back_cb(lv_event_t *e) { (void)e; hb_ui_back(); }
 
-lv_obj_t *hb_ui_header(lv_obj_t *parent, const char *title, const char *chip, uint32_t chip_color)
+lv_obj_t *hb_ui_header(lv_obj_t *parent, const char *title, const char *chip, uint32_t chip_color,
+                       lv_obj_t **out_title, lv_obj_t **out_chip, lv_obj_t **out_axes)
 {
-    // Two lines: the application and its one-word verdict on top, the claim's
-    // two axes and decision underneath. A badge alone cannot say whether
-    // "UNPROVEN" means the code is here and has never been run or that the
-    // capability was never built, and that difference is the whole register.
+    // Two rows, by construction. Row one is the way back and the name; row two
+    // is the claim's verdict and its two axes. At 170 px a back arrow, a title in
+    // the large face and a state chip cannot share a line: the chip used to run
+    // off the right edge, so on a narrow panel it moves to row two instead.
+    const hdr_variant_t v = header_variant();
+    const bool narrow = (v == HDR_NARROW);
+
     lv_obj_t *h = lv_obj_create(parent);
     lv_obj_remove_style_all(h);
-    lv_obj_set_size(h, lv_pct(100), 60);
+    lv_obj_set_size(h, lv_pct(100), (lv_coord_t)header_height());
     lv_obj_set_flex_flow(h, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(h, 2, 0);
     lv_obj_clear_flag(h, LV_OBJ_FLAG_SCROLLABLE);
 
-    lv_obj_t *row = lv_obj_create(h);
-    lv_obj_remove_style_all(row);
-    lv_obj_set_size(row, lv_pct(100), 34);
-    lv_obj_set_style_pad_hor(row, 14, 0);
-    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_column(row, 10, 0);
-    lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_t *r1 = lv_obj_create(h);
+    lv_obj_remove_style_all(r1);
+    lv_obj_set_size(r1, lv_pct(100), narrow ? 32 : 32);
+    lv_obj_set_style_pad_hor(r1, 14, 0);
+    lv_obj_set_flex_flow(r1, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(r1, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(r1, 10, 0);
+    lv_obj_clear_flag(r1, LV_OBJ_FLAG_SCROLLABLE);
 
-    lv_obj_t *back = hb_icon(row, HB_ICON_BACK, 24, HB_C_TXT2);
+    lv_obj_t *back = hb_icon(r1, HB_ICON_BACK, 24, HB_C_TXT2);
     lv_obj_add_flag(back, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(back, back_cb, LV_EVENT_CLICKED, NULL);
 
-    lv_obj_t *t = hb_label(row, title, HB_C_TXT, hb_fonts()->f_lg);
-    (void)t;
-    lv_obj_t *c = hb_chip(row, chip, chip_color);
-    lv_obj_add_flag(c, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_t *t = hb_label(r1, title, HB_C_TXT, v == HDR_WIDE ? hb_fonts()->f_lg : hb_fonts()->f_sm);
+    lv_obj_t *c = NULL;
+    if (v == HDR_WIDE) {
+        c = hb_chip(r1, chip, chip_color);
+        lv_obj_add_flag(c, LV_OBJ_FLAG_HIDDEN);
+    }
 
-    lv_obj_t *ax = hb_label(h, "", HB_C_TXT2, hb_fonts()->f_xs);
-    lv_obj_set_width(ax, lv_pct(100));
-    // 4 px of inset, not 14: the axes line is the one row on a 170 px panel that
-    // has to carry three facts, and every pixel of margin costs a character.
-    lv_obj_set_style_pad_hor(ax, 4, 0);
+    // The verdict and the axes each get a line of their own on a narrow panel.
+    // Sharing one line truncated the axes to "EV NONE C..." at 170 px, which
+    // drops two of the three facts the line exists to carry.
+    lv_obj_t *r2 = lv_obj_create(h);
+    lv_obj_remove_style_all(r2);
+    lv_obj_set_size(r2, lv_pct(100), 22);
+    lv_obj_set_style_pad_hor(r2, 4, 0);
+    lv_obj_set_flex_flow(r2, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(r2, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(r2, 8, 0);
+    lv_obj_clear_flag(r2, LV_OBJ_FLAG_SCROLLABLE);
+
+    if (v != HDR_WIDE) {
+        c = hb_chip(r2, chip, chip_color);
+        lv_obj_add_flag(c, LV_OBJ_FLAG_HIDDEN);
+    }
+    lv_obj_t *axrow = r2;
+    if (narrow) {
+        axrow = lv_obj_create(h);
+        lv_obj_remove_style_all(axrow);
+        lv_obj_set_size(axrow, lv_pct(100), 22);
+        lv_obj_set_style_pad_hor(axrow, 4, 0);
+        lv_obj_clear_flag(axrow, LV_OBJ_FLAG_SCROLLABLE);
+    }
+    lv_obj_t *ax = hb_label(axrow, "", HB_C_TXT2, hb_fonts()->f_xs);
+    // Width 0 plus grow: the label takes what the row has left and the dot mode
+    // shortens the text. Without the explicit 0 the label sizes itself to its
+    // text and overflows the panel, which is how "EV NONE CF NONE GATED" ended up
+    // 172 px wide on a 170 px screen.
+    lv_obj_set_width(ax, 0);
+    lv_obj_set_flex_grow(ax, 1);
     lv_label_set_long_mode(ax, LV_LABEL_LONG_DOT);
+    // The dot-ellipsis is drawn at the label's right edge; without this inset it
+    // lands in the 4 px margin and the frame checker is right to call it ink.
+    // A spacer, not a padding: a label with width 0 and flex grow takes the whole
+    // row, padding and all, and its dot-ellipsis then lands on the last pixel
+    // before the panel edge. An 8 px object at the end of the row reserves the gap
+    // whatever the label does.
+    lv_obj_t *sp = lv_obj_create(axrow);
+    lv_obj_remove_style_all(sp);
+    lv_obj_set_size(sp, 8, 1);
+    lv_obj_clear_flag(sp, LV_OBJ_FLAG_SCROLLABLE);
+
+    if (out_title) *out_title = t;
+    if (out_chip) *out_chip = c;
+    if (out_axes) *out_axes = ax;
     return h;
 }
 
@@ -414,7 +556,7 @@ lv_obj_t *hb_ui_action_bar(lv_obj_t *parent)
 {
     lv_obj_t *a = lv_obj_create(parent);
     lv_obj_remove_style_all(a);
-    lv_obj_set_size(a, lv_pct(100), 40);
+    lv_obj_set_size(a, lv_pct(100), HB_ACTION_BAR_H);
     lv_obj_set_style_pad_hor(a, 14, 0);
     lv_obj_set_flex_flow(a, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(a, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
@@ -427,7 +569,7 @@ lv_obj_t *hb_ui_activity(lv_obj_t *parent)
 {
     lv_obj_t *act = lv_obj_create(parent);
     lv_obj_remove_style_all(act);
-    lv_obj_set_size(act, lv_pct(100), 66);
+    lv_obj_set_size(act, lv_pct(100), HB_ACTIVITY_H);
     lv_obj_set_style_bg_color(act, hb_hex(HB_C_BG2), 0);
     lv_obj_set_style_bg_opa(act, LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(act, 1, 0);
