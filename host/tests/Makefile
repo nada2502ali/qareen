@@ -16,8 +16,6 @@ MBED_LIB := $(MBED_BUILD)/library/libmbedcrypto.a
 CFLAGS := -O1 -g -Wall -Wextra -Wno-unused-parameter -Wvla -Werror -fstack-protector-strong \
           -I../../main -I../../components/qareen/src/core -I$(MBED_BUILD)/include -I$(MBED_SRC)/include
 
-CRYPTO_SRC := test_crypto.c ../../components/qareen/src/core/hb_manifest.c ../../components/qareen/src/core/hb_crypto.c ../../components/qareen/src/core/hb_chain.c ../../components/qareen/src/core/hb_boottrust.c ../../components/qareen/src/core/hb_store.c ../../components/qareen/src/core/hb_proto.c
-
 test:
 	$(MAKE) -C ../render tests
 
@@ -31,6 +29,13 @@ mbedcrypto:
 crypto: mbedcrypto
 	$(MAKE) --no-print-directory -C ../render tests
 
+# The operator's tool, and the thing that makes the ALLOW branch of a gated effect
+# testable: a token the device's own verifier accepts, signed with the development key
+# the tests already use. It is a tool, not a suite, so it has its own target.
+token-mint: mbedcrypto
+	$(CC) $(CFLAGS) -DHB_HOST_BUILD ../tools/hb-token-mint.c stub_log.c \
+	  ../../components/qareen/src/core/hb_crypto.c $(MBED_LIB) -o hb-token-mint
+
 # Sanitizers on: this is the merge gate for the parser contract (fixed buffers,
 # checked lengths, no VLA), not a benchmark.
 fuzz:
@@ -41,4 +46,4 @@ fuzz:
 clean:
 	rm -f hb-token-mint fuzz_rsn
 
-.PHONY: test crypto mbedcrypto fuzz clean
+.PHONY: test crypto mbedcrypto token-mint fuzz clean
