@@ -25,8 +25,14 @@ static void render(void)
 {
     if (!s_body) return;
     lv_obj_clean(s_body);
-    // Re-added on every rebuild: the caveat is part of the list, not decoration.
-    hb_app_note(s_body, MISSION_NOTE, HB_C_TXT2);
+    /* Q234: the caveat was the first child of the body, re-added on every rebuild. At 240x135 the body
+     * is 96 px and the note runs to about five lines at that width, so the first screen was the caveat
+     * and not one fact - a warning that displaced everything it was warning about. On a panel too short
+     * to hold the note and a few rows, the note goes last: the facts come first and the caveat is still
+     * on the page, one scroll down. On a taller panel it stays where it was. */
+    const lv_coord_t panel_h = lv_display_get_vertical_resolution(lv_obj_get_display(s_body));
+    const bool note_first = panel_h >= 240;
+    if (note_first) hb_app_note(s_body, MISSION_NOTE, HB_C_TXT2);
     const hb_scope_t *sc = hb_scope_current();
     char b[64];
     hb_app_row(s_body, "Assessment", hb_scope_active() ? sc->id : "none",
@@ -53,6 +59,7 @@ static void render(void)
     snprintf(b, sizeof(b), "%u", (unsigned)hb_evidence_count());
     hb_app_row(s_body, "Artifacts this session", b, HB_C_TXT2);
     if (s_have_last) hb_app_row(s_body, "Last save", s_last, s_last_ok ? HB_C_OK : HB_C_WARN);
+    if (!note_first) hb_app_note(s_body, MISSION_NOTE, HB_C_TXT2);
 }
 
 static void new_scope_cb(lv_event_t *e)
