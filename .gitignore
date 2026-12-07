@@ -11,3 +11,4 @@ host/tests/test_detect
 host/tests/test_crypto
 host/tests/test_detect
 host/tests/test_rsn
+host/tests/test_gate

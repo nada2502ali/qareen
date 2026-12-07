@@ -32,7 +32,11 @@ int main(void)
 {
     hb_gate_inputs_t in = full();
     expect("scoped app, everything granted", hb_gate_eval(HB_EFFECT_SCOPED_APP, &in), HB_GATE_ALLOW);
-    expect("radio tx, everything granted", hb_gate_eval(HB_EFFECT_RADIO_TX, &in), HB_GATE_ALLOW);
+    // Sub-GHz transmit is a refused row now, so the gate refuses it on a fully
+    // authorised device. This vector is the reason the register check comes
+    // first; if it ever passes, the ordering has moved.
+    expect("radio tx, everything granted", hb_gate_eval(HB_EFFECT_RADIO_TX, &in),
+           HB_GATE_REFUSED_REGISTER);
     expect("card write, everything granted", hb_gate_eval(HB_EFFECT_CARD_WRITE, &in), HB_GATE_ALLOW);
 
     // A class the register refuses is refused even here.
@@ -50,7 +54,7 @@ int main(void)
     in.boot = HB_BOOT_REFUSED;
     expect("deauth with a disowned image", hb_gate_eval(HB_EFFECT_DEAUTH, &in),
            HB_GATE_REFUSED_REGISTER);
-    expect("radio tx with a disowned image", hb_gate_eval(HB_EFFECT_RADIO_TX, &in),
+    expect("card write with a disowned image", hb_gate_eval(HB_EFFECT_CARD_WRITE, &in),
            HB_GATE_REFUSED_IMAGE);
     expect("scoped app with a disowned image", hb_gate_eval(HB_EFFECT_SCOPED_APP, &in),
            HB_GATE_REFUSED_IMAGE);
@@ -58,17 +62,17 @@ int main(void)
     // No scope, an unconfirmed scope, and a scope that was ended.
     in = full();
     in.scope_active = false;
-    expect("no scope", hb_gate_eval(HB_EFFECT_RADIO_TX, &in), HB_GATE_REFUSED_SCOPE);
+    expect("no scope", hb_gate_eval(HB_EFFECT_IR_TX, &in), HB_GATE_REFUSED_SCOPE);
     in = full();
     in.scope_confirmed = false;
     expect("scope not confirmed", hb_gate_eval(HB_EFFECT_SCOPED_APP, &in), HB_GATE_REFUSED_SCOPE);
-    expect("scope not confirmed, radio", hb_gate_eval(HB_EFFECT_RADIO_TX, &in), HB_GATE_REFUSED_SCOPE);
+    expect("scope not confirmed, ir", hb_gate_eval(HB_EFFECT_IR_TX, &in), HB_GATE_REFUSED_SCOPE);
 
     // The capability bit is separate from the scope: a confirmed scope does not
     // grant transmitting.
     in = full();
     in.perms = HB_PERM_STORAGE_R | HB_PERM_STORAGE_W;
-    expect("radio tx without RF_TX", hb_gate_eval(HB_EFFECT_RADIO_TX, &in), HB_GATE_REFUSED_PERM);
+    expect("ir tx without HW_IR", hb_gate_eval(HB_EFFECT_IR_TX, &in), HB_GATE_REFUSED_PERM);
     expect("card write without HW_NFC", hb_gate_eval(HB_EFFECT_CARD_WRITE, &in), HB_GATE_REFUSED_PERM);
     expect("erase without SYS_ADMIN", hb_gate_eval(HB_EFFECT_ERASE, &in), HB_GATE_REFUSED_PERM);
     // An effect with no bit of its own still needs the scope.
@@ -83,9 +87,10 @@ int main(void)
     // not read as a pass either. It passes the image test and still needs a scope.
     in = full();
     in.boot = HB_BOOT_ABSENT;
-    expect("source-flashed, scope and bit granted", hb_gate_eval(HB_EFFECT_RADIO_TX, &in), HB_GATE_ALLOW);
+    expect("source-flashed, card write, scope and bit granted",
+           hb_gate_eval(HB_EFFECT_CARD_WRITE, &in), HB_GATE_ALLOW);
     in.scope_confirmed = false;
-    expect("source-flashed, no confirmed scope", hb_gate_eval(HB_EFFECT_RADIO_TX, &in),
+    expect("source-flashed, no confirmed scope", hb_gate_eval(HB_EFFECT_CARD_WRITE, &in),
            HB_GATE_REFUSED_SCOPE);
 
     // Every effect names a claim or says it has none, and every name is a word.
@@ -96,11 +101,9 @@ int main(void)
         const char *cid = hb_gate_effect_claim((hb_effect_t)e);
         if (cid) {
             checks++;
-            // C13 is cited by radio transmit and is not a row yet: the register
-            // dropped it with the claim that had no code behind it, and it comes
-            // back as a refusal in the next commit. Named here rather than
-            // silently skipped, so the gap is visible until it closes.
-            if (!hb_claim_by_id(cid)) printf("note: effect %u cites %s, which the register does not carry yet\n", e, cid);
+            // Every effect that cites a row must cite one that exists. A gate
+            // pointing at a row nobody can look up is a refusal with no reason.
+            if (!hb_claim_by_id(cid)) { failures++; printf("FAIL effect %u cites %s, which is not a row\n", e, cid); }
         }
     }
 

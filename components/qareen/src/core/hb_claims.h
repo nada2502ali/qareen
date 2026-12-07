@@ -139,6 +139,7 @@ static inline const char *hb_decision_name(hb_decision_t d)
     X("C10", "WI-FI SCAN",          HB_DEC_BUILT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL)   \
     X("C11", "BLE SCAN",            HB_DEC_BUILT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL)   \
     X("C12", "SUB-GHZ RX",          HB_DEC_BUILT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL)   \
+    X("C13", "SUB-GHZ TRANSMIT",    HB_DEC_REFUSED, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL) \
     X("C14", "NFC READ UID",        HB_DEC_BUILT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL)   \
     X("C15", "IR TRANSMIT",         HB_DEC_BUILT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL)   \
     X("C16", "GPIO",                HB_DEC_BUILT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL)   \
