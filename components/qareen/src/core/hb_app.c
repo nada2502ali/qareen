@@ -5,6 +5,7 @@
 #include "hb_log.h"
 #include "hb_perm.h"
 #include "hb_scope.h"
+#include "esp_timer.h"
 #include "hb_evidence.h"
 #include "hb_event.h"
 
@@ -102,11 +103,16 @@ hb_result_t hb_app_launch(const char *id)
         char rec[192], sha[65];
         // The token id, not a yes/no: the record has to say who authorised this
         // launch, and the id is what a client's case file is checked against.
-        snprintf(rec, sizeof(rec), "app=%s scope=%s token=%s operator=%s confirmed=%d", id,
+        /* Q191: this payload carried no clock, so two launches of the same app in the same
+         * scope were byte-identical - the second one hit the duplicate path and (when that
+         * returned HB_OK) started with no record of its own. The launch now carries the
+         * monotonic millisecond, the same clock the effect and gate records use. */
+        snprintf(rec, sizeof(rec), "app=%s scope=%s token=%s operator=%s confirmed=%d launch_ms=%llu", id,
                  (sc && sc->cidr[0]) ? sc->cidr : "none",
                  (sc && sc->token_installed) ? sc->token_id : "none",
                  (sc && sc->token_installed) ? sc->operator_name : "-",
-                 hb_scope_confirmed() ? 1 : 0);
+                 hb_scope_confirmed() ? 1 : 0,
+                 (unsigned long long)(esp_timer_get_time() / 1000));
         /* C01 says an offensive app cannot start without an authorisation record
          * written first. The write's result was discarded, so on a device with no
          * card, an unformatted card or a full one, the app started and the case
@@ -114,7 +120,9 @@ hb_result_t hb_app_launch(const char *id)
          * and false of the product. A card failure is a refusal a person can act
          * on, so the launch stops here and says why (Q22). */
         const hb_result_t wr = hb_evidence_write("authorisation.log", rec, strlen(rec), id, sha, sizeof(sha));
-        if (wr != HB_OK) {
+        /* HB_ERR_ALREADY_RECORDED is success here: the record for these exact bytes exists.
+         * Every other result means the record does not exist and the launch stops. */
+        if (wr != HB_OK && wr != HB_ERR_ALREADY_RECORDED) {
             HB_LOGE("app", "%s refused: authorisation record not written (%d)", id, (int)wr);
             return HB_ERR_STATE;
         }

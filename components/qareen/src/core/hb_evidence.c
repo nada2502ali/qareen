@@ -249,8 +249,12 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
         FILE *ex = fopen(mpath0, "rb");
         if (ex) {
             fclose(ex);
+            /* Q191: the digest is copied out before this return, so a caller that needs the
+             * hash gets it either way, and the result is its own code - a caller that reads
+             * HB_OK as permission must not be told "written" when nothing was written. */
+            if (out_sha && sha_len) snprintf(out_sha, sha_len, "%s", sha);
             HB_LOGI("evidence", "%s already recorded (identical bytes) - not a second record", fname);
-            return HB_OK;
+            return HB_ERR_ALREADY_RECORDED;
         }
     }
     snprintf(dir, sizeof(dir), "%s/cases/%s/captures", hb_hal_storage_root(), s_case);

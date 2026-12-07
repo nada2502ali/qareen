@@ -37,6 +37,11 @@ static inline size_t hb_crypto_sig_len_for_key(uint32_t key_id)
 /* A consistent, signed case that is SHORTER than the last count this device recorded:
  * records after the cut are gone and the rollback is visible (Q134). */
 #define HB_ERR_CHAIN_ROLLBACK    (-30)
+/* The exact bytes are already recorded. Separate from HB_OK because a caller that treats
+ * HB_OK as permission must be able to tell "I wrote your record" from "your record already
+ * existed" - the authorisation path refuses the launch on anything but success, and a
+ * duplicate that returns HB_OK handed it permission with no record of its own (Q191). */
+#define HB_ERR_ALREADY_RECORDED  (-31)
 #define HB_ERR_CRYPTO            (-28)
 
 #define HB_SHA256_LEN 32
