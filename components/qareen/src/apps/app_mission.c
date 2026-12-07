@@ -36,17 +36,23 @@ static void render(void)
     /* The evidence block comes first, because the first thing a person opens this screen for is whether the
      * record is intact and whether their authority is live. Every board used to show none of it without
      * scrolling: the whole block sat below the fold, three screens down on the smallest panel. */
+    /* A row that does not fit its panel stacks its value under its name and becomes two or three lines
+     * high, so on 170 px the record spent its whole height on three rows. The names shorten there, and the
+     * verdict stays: Bound, Expiry, Out of scope, Case, Artifacts. */
+    const bool narrow = lv_display_get_horizontal_resolution(lv_display_get_default()) < 240;
     hb_app_row(s_body, "Bound", hb_scope_mode_str(), HB_C_TXT2);
     {
         char ex[48];
         hb_scope_expiry_value(ex, sizeof ex);
+        if (narrow && !hb_scope_active()) snprintf(ex, sizeof ex, "none");
         hb_app_row(s_body, "Expiry", ex, HB_C_TXT2);
     }
     snprintf(b, sizeof(b), "%lu", (unsigned long)hb_scope_denied());
-    hb_app_row(s_body, "Out of scope blocked", b, hb_scope_denied() ? HB_C_WARN : HB_C_TXT2);
-    hb_app_row(s_body, "Evidence case", hb_evidence_case(), HB_C_TXT2);
+    hb_app_row(s_body, narrow ? "Out of scope" : "Out of scope blocked", b,
+               hb_scope_denied() ? HB_C_WARN : HB_C_TXT2);
+    hb_app_row(s_body, narrow ? "Case" : "Evidence case", hb_evidence_case(), HB_C_TXT2);
     snprintf(b, sizeof(b), "%u", (unsigned)hb_evidence_count());
-    hb_app_row(s_body, "Artifacts this session", b, HB_C_TXT2);
+    hb_app_row(s_body, narrow ? "Artifacts" : "Artifacts this session", b, HB_C_TXT2);
     /* Identity rows: what this engagement is, after the state of the record itself. */
     hb_app_row(s_body, "Assessment", hb_scope_active() ? sc->id : "none",
                hb_scope_active() ? HB_C_TXT : HB_C_DISABLED);
