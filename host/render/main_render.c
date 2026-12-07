@@ -169,6 +169,15 @@ static const char *const W_REC_REFUSED[] = {
     "MANIFEST REFUSED", "The manifest on this board is not valid for this image.",
     "Flash a signed image for this board.", NULL };
 
+/* Q233: the sentence each refusal page must show. E1 asserts it is on the frame, so a page that stops
+ * drawing its reason fails the sweep instead of quietly rendering a bare REFUSED chip. */
+static const char *const W_REF_REGISTER[] = { "register refuses this class", NULL };
+static const char *const W_REF_IMAGE[] = { "manifest disowns the running image", NULL };
+static const char *const W_REF_UNVERIFIED[] = { "could not verify its own image", NULL };
+static const char *const W_REF_SCOPE[] = { "only runs inside a scope", NULL };
+static const char *const W_REF_TOKEN[] = { "token in force does not cover", NULL };
+static const char *const W_REF_PERM[] = { "Grant the permissions it declares", NULL };
+
 static const char *const W_CAPS_LIST[] = { "CAPABILITIES", "REFUSED", NULL };
 static const char *const W_CAPS_REFUSED[] = { "C17", "REFUSED", "WHAT IT NEEDS", NULL };
 static const char *const W_CAPS_GATED[] = { "C31", "GATED", NULL };
@@ -182,6 +191,12 @@ static const char *const *expect_for(const char *name, const char *app)
         if (strstr(name, "recovery-verified")) return W_REC_VERIFIED;
         if (strstr(name, "recovery-absent")) return W_REC_ABSENT;
         if (strstr(name, "recovery-refused")) return W_REC_REFUSED;
+        if (strstr(name, "refuse-register")) return W_REF_REGISTER;
+        if (strstr(name, "refuse-image")) return W_REF_IMAGE;
+        if (strstr(name, "refuse-unverified")) return W_REF_UNVERIFIED;
+        if (strstr(name, "refuse-scope")) return W_REF_SCOPE;
+        if (strstr(name, "refuse-token")) return W_REF_TOKEN;
+        if (strstr(name, "refuse-perm")) return W_REF_PERM;
     }
     if (!app || !app[0]) return NULL;
     if (!strcmp(app, "wifi")) return W_WIFI;
@@ -294,7 +309,10 @@ static void dump(const char *name)
 #include <unistd.h>
 #include <sys/wait.h>
 
-typedef struct { const char *name; const char *app; int settings; int intro; const char *caps; } scene_t;
+/* Q200/Q233: force is an hb_result_t the refusal page must draw. The six refusal frames were made by
+ * hand with HB_FORCE_REFUSAL in the environment, which is not a scene, so nothing failed if one of those
+ * pages stopped drawing. They are scenes now, each with the code that produces it. */
+typedef struct { const char *name; const char *app; int settings; int intro; const char *caps; int force; } scene_t;
 
 static const scene_t SCENES[] = {
     { "00-intro-1",       NULL,        0, 1, NULL },
@@ -313,6 +331,13 @@ static const scene_t SCENES[] = {
     { "08-capabilities-refused", NULL, 0, 0, "C17" },
     { "08-capabilities-gated",   NULL, 0, 0, "C31" },
     { "10-csi-motion",    "csi",       0, 0, NULL },
+    /* One scene per refusal reason the gate can produce, in the order hb_gate.h lists them. */
+    { "05-refuse-register",   "recon", 0, 0, NULL, -10 },
+    { "05-refuse-image",      "recon", 0, 0, NULL, -11 },
+    { "05-refuse-unverified", "recon", 0, 0, NULL, -12 },
+    { "05-refuse-scope",      "recon", 0, 0, NULL, -6 },
+    { "05-refuse-token",      "recon", 0, 0, NULL, -13 },
+    { "05-refuse-perm",       "recon", 0, 0, NULL, -2 },
 };
 
 // ---------------------------------------------------------------- checks
@@ -909,7 +934,14 @@ int main(int argc, char **argv)
                 if (!strcmp(SCENES[i].caps, "list")) hb_ui_show_caps();
                 else hb_ui_show_claim(SCENES[i].caps);
             } else if (SCENES[i].settings) hb_ui_show_settings();
-            else if (SCENES[i].app) hb_ui_open_app(SCENES[i].app);
+            else if (SCENES[i].app) {
+                if (SCENES[i].force) {
+                    char code[16];
+                    snprintf(code, sizeof code, "%d", SCENES[i].force);
+                    setenv("HB_FORCE_REFUSAL", code, 1);
+                }
+                hb_ui_open_app(SCENES[i].app);
+            }
             // With the chart fixture on, give the signal trace a few polls to fill.
             settle(getenv("HB_FAKE_APS") ? 2600 : 600);
             dump(SCENES[i].name);
