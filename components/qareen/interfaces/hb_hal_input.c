@@ -1,8 +1,14 @@
+// The T-Deck keyboard protocol below (I2C 0x55, a one-byte read where 0 means no key,
+// 0x01/0x02 for backlight levels) was read from LilyGo's T-Deck example
+// examples/Keyboard_T_Deck_Master/Keyboard_T_Deck_Master.ino, Xinyuan-LilyGO/T-Deck,
+// MIT, 2023-05-30. The code here is ours; the protocol is theirs.
 #include "hb_hal.h"
 #include "hb_board_profile.h"
 #include "hb_log.h"
 #include "driver/gpio.h"
+#include "driver/i2c.h"
 #include "esp_rom_sys.h"
+#include "hb_board_pins.h"
 #include <string.h>
 
 // Encoder and switch. The only thing this file decides is what the person did;
@@ -64,6 +70,8 @@ static const hb_kb_key_t KB_MAP[4][14] = {
 };
 
 static bool s_kb_ready;
+static bool s_kb_i2c;           // the T-Deck's keyboard MCU, a client of the shared bus
+static uint8_t s_kb_addr;
 static int s_kb_sel[3];
 static int s_kb_in[KB_IN_N];
 static int s_kb_last = -1;       // last cell seen down, -1 for none
@@ -201,7 +209,7 @@ void hb_hal_input_init(void)
         s_present = true;
         HB_LOGI("input", "%s on A=%d B=%d key=%d",
                 p->input == HB_INPUT_ENCODER ? "encoder" : "trackball", s_a, s_b, s_key);
-        return;
+        // no return: the T-Deck carries a keyboard as well as its trackball
     }
     if (p->input == HB_INPUT_KEYBOARD_MATRIX) {
         kb_init(p);
@@ -209,11 +217,16 @@ void hb_hal_input_init(void)
         if (!s_kb_ready) HB_LOGW("input", "keyboard declared but the manifest has no lines for it");
         return;
     }
-    // An I2C keyboard (the T-Deck's MCU at 0x55) needs the shared bus handle the
-    // PN532 driver owns. Until that handle is factored out, the board says so
-    // rather than reporting a surface that never fires.
-    s_present = false;
-    HB_LOGW("input", "input kind %d has no driver in this build", (int)p->input);
+    // The T-Deck's keyboard is a separate MCU at I2C 0x55, on the bus the board
+    // bring-up already installed; the keyboard is a client like the sensors are.
+    if (p->kb_i2c_addr > 0) {
+        s_kb_i2c = true;
+        s_kb_addr = p->kb_i2c_addr;
+        HB_LOGI("input", "keyboard MCU at i2c 0x%02x%s", (unsigned)s_kb_addr,
+                p->kb_int >= 0 ? ", interrupt line declared" : "");
+    }
+    if (!s_present && !s_kb_i2c)
+        HB_LOGW("input", "input kind %d has no driver in this build", (int)p->input);
 }
 
 bool hb_hal_input_present(void)
@@ -222,31 +235,31 @@ bool hb_hal_input_present(void)
     return s_present;
 }
 
-void hb_hal_input_poll(hb_input_state_t *out)
+/* The T-Deck's keyboard MCU: read one byte. Zero means no key since the last read;
+ * anything else is the character, with backspace, enter and tab sent as themselves.
+ * The read happens every poll rather than behind the interrupt line, because the
+ * vendor's own master example reads unconditionally and no source we can cite
+ * states the line's polarity: one byte at 50 Hz is a fraction of the bus, and a
+ * wrong guess about polarity is a keyboard that never types. D100 records it. */
+static void kb_i2c_read(hb_input_state_t *out)
 {
-    if (!out) return;
-    memset(out, 0, sizeof *out);
-    if (!s_ready) hb_hal_input_init();
-    if (!s_present) return;
-
-    if (s_kb_ready) {
-        const uint64_t down = kb_scan();
-        s_kb_shift = (bool)((down >> KB_SHIFT_CELL) & 1ULL);   // shift is down, not latched
-        const int cell = kb_pick(down);
-        if (cell != s_kb_last) {
-            s_kb_last = cell;
-            if (cell >= 0) {
-                out->pressed_edge = true;
-                out->pressed = true;
-                out->shift = s_kb_shift;
-                kb_emit(cell, out);
-            } else {
-                out->released_edge = true;
-            }
-        }
+    uint8_t b = 0;
+    if (i2c_master_read_from_device(HB_I2C_PORT, s_kb_addr, &b, 1, pdMS_TO_TICKS(20)) != ESP_OK)
         return;
+    if (b == 0) return;
+    switch (b) {
+    case '\b': out->key = HB_KEY_BACK; break;
+    case '\r': case '\n': out->key = HB_KEY_PRESS; break;
+    case '\t': out->key = HB_KEY_NEXT; break;
+    case 0x1b: out->key = HB_KEY_BACK; break;   // the module's ESC
+    default: out->key = HB_KEY_CHAR; out->ch = (char)b; break;
     }
+    out->pressed_edge = true;
+    out->pressed = true;
+}
 
+static void poll_surface(hb_input_state_t *out)
+{
     uint8_t ab = (uint8_t)((read_pin(s_a) << 1) | read_pin(s_b));
     if (ab != s_prev_ab) {
         s_accum = (int8_t)(s_accum + ENC_TABLE[(s_prev_ab << 2) | ab]);
@@ -267,4 +280,32 @@ void hb_hal_input_poll(hb_input_state_t *out)
         }
         out->pressed = s_key_stable;
     }
+}
+
+void hb_hal_input_poll(hb_input_state_t *out)
+{
+    if (!out) return;
+    memset(out, 0, sizeof *out);
+    if (!s_ready) hb_hal_input_init();
+
+    if (s_kb_ready) {
+        const uint64_t down = kb_scan();
+        s_kb_shift = (bool)((down >> KB_SHIFT_CELL) & 1ULL);   // shift is down, not latched
+        const int cell = kb_pick(down);
+        if (cell != s_kb_last) {
+            s_kb_last = cell;
+            if (cell >= 0) {
+                out->pressed_edge = true;
+                out->pressed = true;
+                out->shift = s_kb_shift;
+                kb_emit(cell, out);
+            } else {
+                out->released_edge = true;
+            }
+        }
+        return;
+    }
+
+    if (s_present) poll_surface(out);
+    if (s_kb_i2c) kb_i2c_read(out);   // a typed key wins over a surface event in the same poll
 }

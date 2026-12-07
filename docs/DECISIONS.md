@@ -1146,3 +1146,12 @@ written before the read is not in the tree, and inventing it is exactly what D97
 The next step is to read LilyGo's keyboard firmware for the T-Deck and record the protocol
 with its source, the way the Cardputer's pins were recorded, before any driver code is
 written.
+
+**Amended once the protocol was read.** LilyGo's master example reads a byte
+unconditionally in its loop and never consults the interrupt line, and no source we can
+cite states that line's polarity. So the interrupt-as-a-flag part of A is dropped: the
+driver reads one byte per poll. The reason is the same one that made A win in the first
+place - a wrong guess about a line's polarity is a keyboard that never types, while an
+extra byte read at 50 Hz is a fraction of a 100 kHz bus. The protocol itself is recorded
+in `docs/BOARD-PROFILES.md` with its source.
+

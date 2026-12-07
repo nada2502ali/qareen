@@ -95,3 +95,28 @@ the register is rewritten, because it changes every row in CLAIMS.md.
 It does not make a claim provable. Nothing here promotes a row to
 HARDWARE-PROVEN without a device; the harness can only ever produce SIMULATED,
 and a build that compiles proves nothing at all.
+
+## The T-Deck keyboard, as the vendor drives it
+
+Read from LilyGo's own master example, `examples/Keyboard_T_Deck_Master/Keyboard_T_Deck_Master.ino`
+in `Xinyuan-LilyGO/T-Deck` (MIT, dated 2023-05-30). That file is the T-Deck side of the
+pair; the keyboard module runs its own firmware (the sibling `Keyboard_ESP32C3` example).
+
+| Fact | Value |
+|---|---|
+| I2C address | `0x55` |
+| Reading a key | a one-byte read; `0x00` means no key since the last read, anything else is the character |
+| Backlight | write `0x01` then a level 0..255 |
+| Default backlight | write `0x02` then a level 30..255, which ALT+B restores |
+| Power | the peripheral rail pin must be high first, then about 500 ms for the module to boot |
+| Interrupt | the line exists; the example does not use it to gate reads |
+
+So the firmware writes nothing before a read, and a key arrives as an ASCII byte with the
+module applying its own shift and function keys. Backspace, enter and tab arrive as
+themselves. Our driver reads one byte per input poll rather than behind the interrupt
+line, because the vendor reads unconditionally and no source we can cite states the
+line's polarity; a byte at 50 Hz is a fraction of a 100 kHz bus, and guessing the polarity
+wrong is a keyboard that never types (D100).
+
+Not verified: that a real T-Deck behaves exactly as its example does, and whether the
+module sends anything for its function keys that our mapping should treat differently.
