@@ -190,30 +190,58 @@ const char *hb_scope_last_refusal(void) { return s_last_refusal; }
  * it is and whether the instant can be trusted, and expires is the instant or the span. Returns the
  * number of bytes the line wants, the way snprintf does, so a caller can tell truncation from a full
  * line. */
+/* Q226: the last 59 seconds before the end and the first minute after it both printed "0 min from
+ * now" - the line said about to end at the one moment it had ended, and the gate was refusing. Three
+ * states, and the word expired is in the third, because "about to end" and "has ended" are not the
+ * same sentence to a person holding the device. */
+static void span_phrase(char *out, size_t n, uint64_t end_ms, uint64_t now_ms)
+{
+    if (end_ms <= now_ms) {
+        const unsigned long ago = (unsigned long)((now_ms - end_ms) / 1000ull);
+        if (ago < 60) snprintf(out, n, "expired less than a minute ago");
+        else snprintf(out, n, "expired %lu min ago", ago / 60ul);
+    } else {
+        const unsigned long left = (unsigned long)((end_ms - now_ms) / 1000ull);
+        if (left < 60) snprintf(out, n, "less than a minute from now");
+        else snprintf(out, n, "%lu min from now", left / 60ul);
+    }
+}
+
 size_t hb_scope_bound_line(char *out, size_t n)
 {
     if (!out || !n) return 0;
     out[0] = 0;
-    if (!s_scope.active) {
+    const uint64_t now_ms = (uint64_t)(esp_timer_get_time() / 1000);
+    /* Q226: a display reading a cache of a fact it can compute is how the expired state became
+     * reachable at all. This asks the scope itself first, so the line describes the device now. */
+    if (!hb_scope_active()) {
+        /* And "nothing is active" covered two different facts: never had a scope, and had one that has
+         * ended. The second is the one a person needs to see, because the gate is refusing. */
+        if (s_scope.id[0] && s_scope.expires_ms && now_ms > s_scope.expires_ms) {
+            char span[64];
+            span_phrase(span, sizeof span, s_scope.expires_ms, now_ms);
+            return (size_t)snprintf(out, n, "bound none (the scope %s has ended)\nexpires %s\n",
+                                    s_scope.id, span);
+        }
         return (size_t)snprintf(out, n, "bound none\nexpires nothing is active\n");
     }
-    const uint64_t now_ms = (uint64_t)(esp_timer_get_time() / 1000);
     if (!s_scope.token_installed) {
-        const unsigned long left_s = s_scope.expires_ms > now_ms
-            ? (unsigned long)((s_scope.expires_ms - now_ms) / 1000ull) : 0;
+        char span[64];
+        span_phrase(span, sizeof span, s_scope.expires_ms, now_ms);
         return (size_t)snprintf(out, n,
             "bound none (no token installed, so nothing is authorised)\n"
-            "expires %lu min from now (the requested session length)\n", left_s / 60ul);
+            "expires %s (the requested session length)\n", span);
     }
     const char *mode = hb_scope_mode_str();
     if (s_scope.monotonic_only || s_scope.max_session_s) {
         const uint64_t end = s_scope.max_session_s
             ? s_scope.token_install_ms + (uint64_t)s_scope.max_session_s * 1000ull
             : s_scope.expires_ms;
-        const unsigned long left_s = end > now_ms ? (unsigned long)((end - now_ms) / 1000ull) : 0;
+        char span[64];
+        span_phrase(span, sizeof span, end, now_ms);
         return (size_t)snprintf(out, n,
             "bound %s (a session cap: counted from the moment the token was installed)\n"
-            "expires %lu min from now\n", mode, left_s / 60ul);
+            "expires %s\n", mode, span);
     }
     if (s_scope.token_not_after > 0) {
         if (hb_time_clock() == HB_CLOCK_UNSET) {
@@ -235,19 +263,27 @@ size_t hb_scope_expiry_value(char *out, size_t n)
 {
     if (!out || !n) return 0;
     out[0] = 0;
-    if (!s_scope.active) return (size_t)snprintf(out, n, "nothing is active");
     const uint64_t now_ms = (uint64_t)(esp_timer_get_time() / 1000);
+    if (!hb_scope_active()) {
+        if (s_scope.id[0] && s_scope.expires_ms && now_ms > s_scope.expires_ms) {
+            char span[64];
+            span_phrase(span, sizeof span, s_scope.expires_ms, now_ms);
+            return (size_t)snprintf(out, n, "%s", span);
+        }
+        return (size_t)snprintf(out, n, "nothing is active");
+    }
     if (!s_scope.token_installed) {
-        const unsigned long left_s = s_scope.expires_ms > now_ms
-            ? (unsigned long)((s_scope.expires_ms - now_ms) / 1000ull) : 0;
-        return (size_t)snprintf(out, n, "%lu min (no token)", left_s / 60ul);
+        char span[64];
+        span_phrase(span, sizeof span, s_scope.expires_ms, now_ms);
+        return (size_t)snprintf(out, n, "%s (no token)", span);
     }
     if (s_scope.monotonic_only || s_scope.max_session_s) {
         const uint64_t end = s_scope.max_session_s
             ? s_scope.token_install_ms + (uint64_t)s_scope.max_session_s * 1000ull
             : s_scope.expires_ms;
-        const unsigned long left_s = end > now_ms ? (unsigned long)((end - now_ms) / 1000ull) : 0;
-        return (size_t)snprintf(out, n, "%lu min left", left_s / 60ul);
+        char span[64];
+        span_phrase(span, sizeof span, end, now_ms);
+        return (size_t)snprintf(out, n, "%s", span);
     }
     if (s_scope.token_not_after > 0) {
         return (size_t)snprintf(out, n, hb_time_clock() == HB_CLOCK_UNSET

@@ -64,6 +64,22 @@ int main(void)
                                                  strstr(ex, "wall window") == NULL);
     }
 
+    /* Q226: the last 59 seconds before the end and the first minute after it printed the same string,
+     * "0 min from now" - the line said about to end at the moment it had ended and the gate was
+     * refusing. A zero-length session is the reachable form of that boundary on this clock. */
+    check("a scope with no time left begins", hb_scope_begin("boundary", "10.0.0.0/8", 0) == HB_OK);
+    hb_scope_bound_line(line, sizeof line);
+    printf("  at the boundary: %s", line);
+    check("the line says the scope has ended, not that 0 minutes remain",
+          strstr(line, "ended") != NULL || strstr(line, "expired") != NULL);
+    check("and it does not print '0 min from now'", strstr(line, "0 min from now") == NULL);
+    {
+        char exb[64] = "";
+        hb_scope_expiry_value(exb, sizeof exb);
+        printf("  expiry at the boundary: %s\n", exb);
+        check("the expiry value at the boundary does not say 0 min", strstr(exb, "0 min") == NULL);
+    }
+
     hb_scope_end();
     hb_scope_bound_line(line, sizeof line);
     check("ending the scope returns to 'nothing is active'",
