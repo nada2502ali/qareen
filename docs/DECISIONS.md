@@ -1569,3 +1569,23 @@ on every board. That is the measurement that was missing, and it costs 17 second
 flawfinder 2.0.20 is installed and runs, but it is advisory only: 3 hits at level 4
 or above across `src/` and `interfaces/`, all of them `snprintf`-adjacent patterns
 we already handle. It is not a gate.
+
+## D112 - The sixth hand-written list, and the row-value guard
+
+The sweep carried two written lists. Its board list held `t-watch-s3`, which has no
+manifest (D97), and missed `safe-s3`, which has one and renders. Its app list held
+sixteen ids by hand. Both are now derived: the boards from
+`components/qareen/boards/manifests/*.json`, the apps from `./render apps`, which
+walks the registry through `hb_app_count`/`hb_app_at`. The sweep fails when either
+derivation comes back empty, so a broken derivation is a red gate rather than a
+smaller number. That makes five hand-written lists found wrong in one night (sweep
+glob, `make tests`, `SRC_HB`, the warn set, this pair), which is why the rule is now:
+if a human wrote a list of things that should be discovered, derive it or gate it.
+
+The row-value guard is a harness scene, `./render rowfmt`, and it exists because the
+GPIO crash was a class, not an instance: every value a row can receive goes through
+the same setters, including the two that are easiest to get wrong - a pointer into a
+buffer the caller overwrites, and a value that is NULL, empty, or wider than any
+cell. The rows are drawn by the toolkit's paint path rather than as labels, so the
+scene asserts that the surface survives (height unchanged, identity strip intact, no
+crash) and relies on `make pattern` to turn a kept dangling pointer into a fault.

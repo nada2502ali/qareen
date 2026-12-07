@@ -14,8 +14,13 @@
 #
 # recovery and lock were outside the sweep entirely: two full-screen pages a
 # booting device shows, rendered by hand and asserted by nothing.
-BOARDS="t-deck t-embed t-embed-cc1101 t-display-s3 cardputer t-watch-s3"
-APPS="ble csi defense files gpio ir logs mission monitor nfc recon sensors settings subghz terminal wifi"
+# Both lists are derived. A hand-written board list drifted from the manifests (it
+# carried t-watch-s3, which has no manifest, and missed safe-s3), and a hand-written
+# app list is one registration away from skipping an app that nobody renders.
+BOARDS=$(cd ../../components/qareen/boards/manifests && ls *.json 2>/dev/null | sed 's/\.json$//' | sort | tr '\n' ' ')
+APPS=$(./render apps | tr '\n' ' ')
+[ -n "$BOARDS" ] || { echo "sweep: no board manifests found"; exit 1; }
+[ -n "$APPS" ] || { echo "sweep: the app registry is empty"; exit 1; }
 EXTRA="recovery lock"
 
 fail=0; n=0; expected=0

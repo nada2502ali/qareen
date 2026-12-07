@@ -5,6 +5,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include "lvgl.h"
+#include "hb_appbox.h"
 #include "hb_hal.h"
 #include "hb_ui.h"
 #include "hb_boottrust.h"
@@ -428,6 +429,32 @@ static void geo_table(void)
 
 // How many timers LVGL is running. A second launch that adds one is the defect
 // this harness can see and a screenshot cannot.
+// Does any label under `root` show exactly `text`? Used by the row-format scene,
+// which has to read back what the box put on screen rather than trust that it did.
+static bool tree_has_text(lv_obj_t *root, const char *text)
+{
+    if (!root) return false;
+    if (lv_obj_check_type(root, &lv_label_class)) {
+        const char *t = lv_label_get_text(root);
+        if (t && strcmp(t, text) == 0) return true;
+    }
+    const uint32_t n = lv_obj_get_child_count(root);
+    for (uint32_t i = 0; i < n; i++)
+        if (tree_has_text(lv_obj_get_child(root, i), text)) return true;
+    return false;
+}
+
+static void dump_texts(lv_obj_t *root, int depth)
+{
+    if (!root) return;
+    if (lv_obj_check_type(root, &lv_label_class)) {
+        const char *t = lv_label_get_text(root);
+        printf("%*s[label] '%s'\n", depth * 2, "", t ? t : "(null)");
+    }
+    const uint32_t n = lv_obj_get_child_count(root);
+    for (uint32_t i = 0; i < n; i++) dump_texts(lv_obj_get_child(root, i), depth + 1);
+}
+
 static unsigned timer_count(void)
 {
     unsigned n = 0;
@@ -651,6 +678,80 @@ int main(int argc, char **argv)
         dump(name);
         printf("app %s: page '%s'\n", argv[2], hb_ui_current_app());
         return 0;
+    }
+
+    // "apps": the registry, one id per line. The sweep used to carry a hand-written
+    // list of sixteen app ids; this is what makes the list derived, so an app that
+    // is registered and never rendered cannot hide.
+    if (argc > 1 && !strcmp(argv[1], "apps")) {
+        for (size_t i = 0; i < hb_app_count(); i++) {
+            const hb_app_t *a = hb_app_at(i);
+            if (a && a->id) printf("%s\n", a->id);
+        }
+        return 0;
+    }
+
+    // "rowfmt": every value a row can receive, through the same setters the apps
+    // use, including the two that are easiest to get wrong: a pointer into a
+    // buffer the caller overwrites, and a pointer that was never written at all.
+    // The rows are drawn by the toolkit's own paint path rather than as labels, so
+    // the assertion here is that the surface survives - and under `make pattern`
+    // every automatic variable is filled with 0xAA, which turns "kept a dangling
+    // pointer" into a crash instead of a wrong pixel.
+    if (argc > 1 && !strcmp(argv[1], "rowfmt")) {
+        int fail = 0;
+        lv_obj_t *scr = lv_obj_create(lv_screen_active());
+        lv_obj_set_size(scr, 320, 240);
+        lv_obj_update_layout(scr);
+        lv_obj_t *box = hb_appbox_begin(scr, "LOCAL", "chip");
+        lv_obj_set_size(box, 320, 240);
+        lv_obj_update_layout(box);
+        static const hb_opt_t rows[] = {
+            { "Readout", "start", HB_OPT_READOUT, NULL, NULL },
+            { "Choice",  "a",     HB_OPT_CHOICE,  NULL, NULL },
+            { "Toggle",  "on",    HB_OPT_TOGGLE,  NULL, NULL },
+            { "Locked",  "why",   HB_OPT_LOCKED,  NULL, NULL },
+            { "Action",  "run",   HB_OPT_ACTION,  NULL, NULL },
+        };
+        hb_appbox_options(box, rows, 5);
+        lv_obj_update_layout(box);
+        settle(100);
+        const int h0 = hb_appbox_height(box);
+
+        char tmp[64];
+        snprintf(tmp, sizeof tmp, "A1");
+        hb_appbox_set_value(box, "Readout", tmp);
+        snprintf(tmp, sizeof tmp, "B2-overwritten");     // the buffer moves on
+        settle(50);
+        hb_appbox_set_value(box, "Readout", NULL);       // never written
+        settle(50);
+        hb_appbox_set_value(box, "Readout", "");         // empty
+        settle(50);
+        char wide[200];
+        memset(wide, 'x', sizeof wide - 1);
+        wide[sizeof wide - 1] = 0;
+        hb_appbox_set_value(box, "Readout", wide);       // wider than any cell
+        settle(50);
+        hb_appbox_set_value(box, "no such row", "value"); // key that is not there
+        hb_appbox_set_value(box, NULL, "value");          // no key at all
+        hb_appbox_set_footer(box, NULL, HB_C_TXT2);
+        hb_appbox_footer(box, wide, HB_C_TXT2);
+        settle(50);
+
+        char ftmp[64];
+        snprintf(ftmp, sizeof ftmp, "F1");
+        hb_appbox_footer(box, ftmp, HB_C_TXT2);
+        snprintf(ftmp, sizeof ftmp, "F2-overwritten");
+        settle(50);
+
+        if (hb_appbox_height(box) != h0) {
+            printf("  FAIL: the box changed height while values were set\n"); fail++;
+        }
+        if (!tree_has_text(box, "LOCAL")) {
+            printf("  FAIL: the identity strip lost its text\n"); fail++;
+        }
+        printf("rowfmt: %d failed (box %d px, seven setters, no crash)\n", fail, h0);
+        return fail ? 1 : 0;
     }
 
     // "lifecycle [id] [radio-owner]": the launch path itself, not a picture of it.
