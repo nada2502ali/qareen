@@ -26,7 +26,6 @@ typedef struct {
     uint16_t cell_min_w, cell_min_h;
     uint16_t row_h;   // the height a row actually gets once the band is divided
     uint8_t two_line; // set when a label on this board needs a second line
-    uint16_t detail;             /* side panel width, 0 = none */
     uint16_t cols, cell_w;
     uint16_t scope_h;            /* bottom scope strip; 0 when the header carries it */
     uint8_t rail_in_strip;       /* pillars drawn in the strip rather than in a rail */

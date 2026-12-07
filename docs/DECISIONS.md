@@ -908,3 +908,30 @@ to unlock a device.
 
 `hb_effect_run_gated()` was added to return the gate's decision; `hb_effect_run()`
 now delegates to it, so there is one authorisation path rather than two.
+
+## D92 - The launcher's side panel is deleted, with the width it would have needed
+
+The panel drew the system figures with their provenance and the four claim counts
+beside the launcher grid. No board profile in this tree declares it, so it drew on
+no board we build for: the same class as the dock (D89) and for the same reason,
+a surface that draws nowhere makes the tree look finished when it is not.
+
+What it would have needed to be real, measured rather than guessed:
+
+- Width. Its widest line is "REGISTER 30" at 79 px on the xs face, and its stat
+  lines ("MEMORY  78%", "STORAGE  41%", "BATTERY  96%") run to about 90 px. With a
+  2 px gap and no padding, the panel needs 100 px to draw its own text whole.
+- Room beside it. It only appeared when the grid still had three columns of 72 px
+  after it: `avail - detail - margin >= 3 * 72 + 2 * gap`, which is 232 px of grid.
+- So `detail <= avail - 240`. On t-deck (320 wide, 8 px margins) `avail` is 304 and
+  the panel could have been 64 px: 36 px short of the 100 it needed. On t-watch-s3
+  and cardputer (240 wide, `avail` 224) and on t-embed (170 wide, `avail` 154) three
+  columns alone already exceed `avail`, so the panel could never have appeared at
+  any width those boards have.
+
+Deleted: the block that built it in `screen_home.c`, the `detail` field on
+`hb_geo_out_t`, the computation in `hb_toolkit.c` that decided whether it fitted,
+and the `detail=` column in the harness's geo table. If it comes back it comes back
+as a decision with a board that has the 100 px, not as a field nobody sets.
+
+

@@ -150,12 +150,9 @@ void hb_geo(uint16_t w, uint16_t h, hb_geo_out_t *o)
     // text line shorter and a small panel gets a fourth row back.
     o->cell_min_h = (uint16_t)(2 * o->pad + o->icon_px + o->gap + body_f->line_height + 2);
     (void)micro_f;
-    o->detail = 0;
-    if (geo->detail && o->avail > geo->detail + o->m) {
-        uint16_t rest = (uint16_t)(o->avail - geo->detail - o->m);
-        if ((rest + o->gap) / (72 + o->gap) >= 3) o->detail = geo->detail;
-    }
-    uint16_t grid = (uint16_t)(o->avail - (o->detail ? o->detail + o->m : 0));
+    // No side panel (D92): it needed 100 px of width to be readable and the
+    // widest board leaves 64 px once three 72 px columns have their room.
+    uint16_t grid = o->avail;
     // Columns: the largest count whose cell is still 72 px wide, capped at four.
     // One column below 240 px, because two 78 px cells cannot hold a label at the
     // size this panel's density demands (docs/LAYOUT.md section 4).
@@ -197,7 +194,7 @@ void hb_geo_fit_icons(hb_geo_out_t *g, uint16_t glyph_px)
     g->avail = (uint16_t)(g->w - g->x0 - g->m);
     g->cell_min_h = (uint16_t)(2 * g->pad + g->icon_px + g->gap +
                                hb_font_for_cell(g->face->body.cell_h)->line_height + 2);
-    uint16_t grid = (uint16_t)(g->avail - (g->detail ? g->detail + g->m : 0));
+    uint16_t grid = g->avail;
     uint16_t cols = 1;
     if (g->w >= 240) {
         cols = (uint16_t)((grid + g->gap) / (72 + g->gap));

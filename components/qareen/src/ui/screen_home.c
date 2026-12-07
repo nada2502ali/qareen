@@ -109,7 +109,7 @@ void hb_screen_home_build(lv_obj_t *parent)
     if (rail) lv_obj_set_pos(rail, 0, g.top);
 
     // --- tile grid
-    uint16_t grid_w = (uint16_t)(g.avail - (g.detail ? g.detail + g.m : 0));
+    uint16_t grid_w = g.avail;
     // A 170 px wide panel has no room for the scope line in the header, so the
     // strip above the hints carries it instead of losing it (D78).
     bool narrow = g.w < 240;
@@ -175,39 +175,6 @@ void hb_screen_home_build(lv_obj_t *parent)
         if (!t) continue;
         lv_obj_set_pos(t, (lv_coord_t)(g.x0 + col * (g.cell_w + g.gap)), (lv_coord_t)(g.top + row * pitch));
         if (++col >= g.cols) { col = 0; row++; }
-    }
-
-    // --- side panel: system figures with their provenance, then the register
-    if (g.detail) {
-        int pw = (int)g.detail;
-        lv_obj_t *panel = lv_obj_create(parent);
-        lv_obj_remove_style_all(panel);
-        lv_obj_set_size(panel, g.detail, band);
-        lv_obj_set_pos(panel, (lv_coord_t)(g.x0 + grid_w + g.m), (lv_coord_t)g.top);
-        lv_obj_set_flex_flow(panel, LV_FLEX_FLOW_COLUMN);
-        lv_obj_set_style_pad_all(panel, 0, 0);
-        lv_obj_set_style_pad_row(panel, 0, 0);
-        lv_obj_clear_flag(panel, LV_OBJ_FLAG_SCROLLABLE);
-
-        char buf[16];
-        section_label(panel, "SYSTEM");
-        snprintf(buf, sizeof buf, "%.0f \xC2\xB0" "C", (double)st->cpu_temp_c);
-        stat_line(panel, &g, "SOC TEMP", st->temp_src, buf, pw);
-        snprintf(buf, sizeof buf, "%d%%", st->ram_pct);
-        stat_line(panel, &g, "MEMORY", st->ram_src, buf, pw);
-        snprintf(buf, sizeof buf, "%d%%", st->storage_pct);
-        stat_line(panel, &g, "STORAGE", st->storage_src, buf, pw);
-        snprintf(buf, sizeof buf, "%d%%", st->battery_pct);
-        stat_line(panel, &g, "BATTERY", st->battery_src, buf, pw);
-
-        section_label(panel, "CAPABILITIES");
-        count_line(panel, &g, "PROVEN", HB_CAP_PROVEN, pw);
-        count_line(panel, &g, "UNPROVEN", HB_CAP_UNPROVEN, pw);
-        count_line(panel, &g, "NOT VERIFIED", HB_CAP_UNVERIFIED, pw);
-        count_line(panel, &g, "REFUSED", HB_CAP_REFUSED, pw);
-
-        lv_obj_t *leg = hb_label(panel, "~ DECLARED   -- NO SOURCE", HB_C_TXT2, hb_fonts()->f_xs);
-        lv_obj_set_style_pad_top(leg, 6, 0);
     }
 
     if (narrow) {

@@ -369,9 +369,9 @@ static void geo_table(void)
     for (size_t i = 0; i < sizeof(P)/sizeof(P[0]); i++) {
         hb_geo_out_t g;
         hb_geo(P[i][0], P[i][1], &g);
-        printf("%4ux%-4u cls=%u m=%u rail=%u x0=%u avail=%u cols=%u cell_w=%u cell_min=%ux%u detail=%u rows20=%u\n",
+        printf("%4ux%-4u cls=%u m=%u rail=%u x0=%u avail=%u cols=%u cell_w=%u cell_min=%ux%u rows20=%u\n",
                P[i][0], P[i][1], g.cls, g.m, g.rail, g.x0, g.avail, g.cols, g.cell_w,
-               g.cell_min_w, g.cell_min_h, g.detail, hb_geo_rows(&g, 20));
+               g.cell_min_w, g.cell_min_h, hb_geo_rows(&g, 20));
     }
 }
 

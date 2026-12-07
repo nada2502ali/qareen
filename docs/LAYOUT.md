@@ -162,7 +162,9 @@ the small screen gives up", and each step is a board-level decision recorded her
 it is not re-litigated per screen:
 
 1. the stats column (below 480 px wide)
-2. the side panel (below 480)
+2. (removed) the side panel, deleted outright under D92: it needed 100 px of
+   width to be readable and the widest board leaves 64 px once three columns have
+   their room, so it was never a board-level choice but a panel that could not be
 3. the pillar rail's labels, leaving icons (below 320)
 4. the fourth and third grid columns (below 240 and below 160 respectively)
 5. the scope line, which moves from the header to its own strip rather than being dropped (below 240)
@@ -279,5 +281,7 @@ below the fold. One wrapped line costs 28 px and says the same thing.
 
 Both pages are reached from the verdict chip on an app page, which opens that
 app's claim, and from the CAPABILITIES row at the top of Settings, which opens the
-list. The launcher's register summary panel is not an entry point: it draws only
-when the board profile declares a side panel, and no profile in this tree does.
+list. The launcher's register summary panel is not an entry point, and it no
+longer exists: it drew only when the board profile declared a side panel, no
+profile in this tree did, and the panel needed 100 px of width that no board could
+spare (D92).
