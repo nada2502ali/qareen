@@ -1,5 +1,7 @@
 #include "hb_gate.h"
 #include "hb_scope.h"
+#include "hb_lock.h"
+#include "hb_hal.h"
 #include "hb_perm.h"
 #include "hb_token.h"
 #include "hb_time.h"
@@ -31,9 +33,26 @@ static bool token_covers(hb_effect_t e, uint32_t target_ip_be)
 // Every decision the gate makes is an evidence record, the allowed ones too:
 // "who authorised this, for what, and when" is the question a client asks after
 // the job, and a chain of only refusals cannot answer it.
+/* The machine key for a boot state: the record must not be keyed on a display string. */
+static const char *boot_key(void)
+{
+    char why[96];
+    switch (hb_boot_trust_state(why, sizeof why)) {
+    case HB_BOOT_VERIFIED:     return "verified";
+    case HB_BOOT_ABSENT:       return "absent";
+    case HB_BOOT_REFUSED:      return "refused";
+    case HB_BOOT_UNVERIFIABLE: return "unverifiable";
+    default:                   return "unchecked";
+    }
+}
+
 static hb_gate_decision_t record_decision(hb_effect_t e, hb_gate_decision_t d, uint32_t target_ip_be)
 {
     const hb_scope_t *s = hb_scope_current();
+    uint32_t used_kb = 0, total_kb = 0;
+    uint32_t free_kb = 0;
+    if (hb_hal_storage_usage(&used_kb, &total_kb) == HB_OK && total_kb > used_kb)
+        free_kb = total_kb - used_kb;
     char target[16];
     target[0] = '\0';
     if (target_ip_be) {
@@ -59,11 +78,21 @@ static hb_gate_decision_t record_decision(hb_effect_t e, hb_gate_decision_t d, u
     /* Q140/Q141: same shape as the effect record - a schema version, the machine key for the
      * effect with its display name beside it. */
     int n = snprintf(rec, sizeof rec,
+        /* Q171: the boot trust state decides the gate's outcome and had no field in the
+         * record, so a client could not tell whether the authorisation came from a device
+         * running a verified image, one its manifest disowns, or one it could not check -
+         * and the third is the state where everything else proceeds. Q179: whether a PIN
+         * was set, because the product ships without one and the record could not say
+         * whether any authentication stood in front of the device. Q180: the free space the
+         * write had, so a record written on a nearly-full card does not look like one that
+         * was not. All three are values this caller already holds. */
         "{\"schema\":1,\"effect\":\"%s\",\"effect_name\":\"%s\",\"decision\":\"%s\","
+        "\"boot\":\"%s\",\"pin_set\":%s,\"free_kb\":%u,"
         "\"target\":\"%s\",\"token\":\"%s\","
         "\"operator\":\"%s\",\"scope\":\"%s\",\"case\":\"%s\",\"mode\":\"%s\","
         "\"clock\":\"%s\",\"time_unix\":%ld,\"monotonic_ms\":%llu}\n",
-        hb_gate_effect_key(e), hb_gate_effect_name(e), hb_gate_decision_name(d), target,
+        hb_gate_effect_key(e), hb_gate_effect_name(e), hb_gate_decision_name(d),
+        boot_key(), hb_lock_is_set() ? "true" : "false", (unsigned)free_kb, target,
         s->token_installed ? s->token_id : "none",
         s->token_installed ? s->operator_name : "none",
         s->cidr[0] ? s->cidr : "none",

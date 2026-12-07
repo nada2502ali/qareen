@@ -2174,3 +2174,14 @@ and `esp_netif_dhcps` appeared nowhere. A client could associate and never get a
 the web surface was unreachable from the device it manages. The AP netif is now created
 lazily at the moment the AP is configured (not at boot), and the default AP netif brings its
 own DHCP server with it, so there is no separate dhcps call.
+
+## Q171 / Q179 / Q180 - the record says what the device knew when it decided
+The authorisation record carried the effect, the decision, the token, the operator, the case
+and the time, and none of the state the decision depended on. Three fields, all values the
+caller already held: `boot` (the machine key of the boot trust state - verified, absent,
+refused, unverifiable, unchecked - because it is the gate's first check after the register
+and the third state is the one where everything else proceeds), `pin_set` (the product ships
+with no PIN, and a record could not say whether any authentication stood in front of the
+device), and `free_kb` (so a record written on a nearly-full card does not look like one that
+was not). Candidates for the boot field: a display string (a record must not be keyed on a
+label the UI can reword), the reason text (unbounded), the state key (chosen).
