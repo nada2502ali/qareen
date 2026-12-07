@@ -96,6 +96,7 @@ pattern:
 	@$(ZIG) cc -o render-pattern $(filter-out $(patsubst %.c,obj/%.o,$(notdir $(SRC_HB))),$(OBJ)) obj-pattern/*.o -lm
 	@set -e; for a in gpio sensors logs files settings wifi ble csi ir nfc subghz; do \
 	  ./render-pattern app $$a >/dev/null || { echo "pattern: app $$a died under -ftrivial-auto-var-init=pattern"; exit 1; }; done
+	@./render-pattern rowfmt | tail -1
 	@./render-pattern lifecycle wifi | tail -1
 	@echo "pattern: every automatic variable filled, 11 apps and the lifecycle are clean"
 
