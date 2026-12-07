@@ -121,8 +121,8 @@ lv_obj_t *hb_app_body_h(lv_obj_t *panel, int h)
     // parent's content size, so the panel has to be told its height: the title's
     // line box plus the body, with the panel's own padding counted in. Left to
     // itself the panel collapsed to the title and clipped the body away.
-    const int32_t pad_t = (int32_t)lv_obj_get_style_pad_top(panel, 0);
-    const int32_t pad_b = (int32_t)lv_obj_get_style_pad_bottom(panel, 0);
+    int32_t pad_t = (int32_t)lv_obj_get_style_pad_top(panel, 0);
+    int32_t pad_b = (int32_t)lv_obj_get_style_pad_bottom(panel, 0);
     /* A compact panel has no header row, so it must not reserve one: reserving it pushed the action bar
      * off the page on the boards where compact is needed, which is the same defect in the other
      * direction. The title is the panel's first child when it has one. */
@@ -134,6 +134,11 @@ lv_obj_t *hb_app_body_h(lv_obj_t *panel, int h)
     if (!has_title) {
         lv_obj_set_style_pad_top(panel, 0, 0);
         lv_obj_set_style_pad_bottom(panel, 0, 0);
+        /* The height below is computed from these, so they have to be the padding the panel keeps: read
+         * before zeroing, they made a compact panel 6 px taller than its content on the cardputer and
+         * 24 px on the 170x320 boards - a whole row spent on nothing where the shortage was worst. */
+        pad_t = 0;
+        pad_b = 0;
     }
     lv_obj_set_height(panel, (lv_coord_t)(pad_t + title + h + pad_b));
     lv_obj_align(b, LV_ALIGN_TOP_LEFT, 0, (lv_coord_t)title);
