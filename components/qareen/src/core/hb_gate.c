@@ -16,6 +16,44 @@
 
 static uint32_t s_refusals;
 
+/* Q199 face 3: what a record write's result says about whether the record exists. The test
+ * this replaces was two exclusions - not HB_OK, not NO_HW - so HB_ERR_ALREADY_RECORDED, which
+ * means a record does exist, fell into "no record": two identical actions in the same
+ * millisecond made the second one REFUSED_UNRECORDED, a false refusal introduced by the fix
+ * that made the write result matter at all. The groups are named rather than implied so a
+ * code added tomorrow lands in UNKNOWN and is refused with a sentence that says the build
+ * cannot tell, instead of being swept into a claim about the card. */
+typedef enum {
+    RECORD_EXISTS,    /* the record is there */
+    RECORD_ABSENT,    /* it is not, and the card was asked */
+    RECORD_NO_CARD,   /* there is no card: a state the product states elsewhere */
+    RECORD_UNKNOWN,   /* this build does not know what the code means */
+} record_state_t;
+
+static record_state_t record_state(hb_result_t r)
+{
+    switch (r) {
+    /* the record exists */
+    case HB_OK:
+    case HB_ERR_ALREADY_RECORDED:
+        return RECORD_EXISTS;
+    /* no card to write it on */
+    case HB_ERR_NO_HW:
+        return RECORD_NO_CARD;
+    /* the write was attempted and there is no record */
+    case HB_ERR: case HB_ERR_PERM: case HB_ERR_STATE: case HB_ERR_NOMEM: case HB_ERR_SCOPE:
+    case HB_ERR_BUSY: case HB_ERR_ARG: case HB_ERR_UNRECORDED:
+    case HB_ERR_MANIFEST_FORMAT: case HB_ERR_MANIFEST_TARGET: case HB_ERR_MANIFEST_SIG:
+    case HB_ERR_MANIFEST_KEY: case HB_ERR_MANIFEST_DOWNGRADE: case HB_ERR_IMAGE_HASH:
+    case HB_ERR_CHAIN_BROKEN: case HB_ERR_CHAIN_ORDER: case HB_ERR_CRYPTO:
+    case HB_ERR_CAP_FORMAT: case HB_ERR_CAP_HASH: case HB_ERR_CAP_ROOM:
+    case HB_ERR_CHAIN_UNLISTED: case HB_ERR_CHAIN_UNSIGNED: case HB_ERR_CHAIN_ROLLBACK:
+        return RECORD_ABSENT;
+    default:
+        return RECORD_UNKNOWN;
+    }
+}
+
 // The scope holds the token's fields; rebuild just enough of a token to ask the
 // policy question, so the rule about which effects and which targets a token
 // covers lives in one place (hb_token_covers) and not here.
@@ -118,15 +156,23 @@ static hb_gate_decision_t record_decision(hb_effect_t e, hb_gate_decision_t d, u
      * third copy of the count, and two records written concurrently computed the same
      * name and overwrote each other. Only the stem is passed now. */
     const hb_result_t r = hb_evidence_write("authz", rec, (size_t)n, "gate", NULL, 0);
-    // No card is a state the product states elsewhere; a card that cannot take
-    // the record is a failure worth a line in the log.
-    if (r != HB_OK && r != HB_ERR_NO_HW) {
+    switch (record_state(r)) {
+    case RECORD_EXISTS:
+        /* Includes a record that was already there for these exact bytes: the authorisation
+         * does exist, and it is the same authorisation. */
+        return d;
+    case RECORD_NO_CARD:
+        /* No card is a state the product states elsewhere; the decision stands and the
+         * record is absent, which the reader of the case file can see from the card. */
+        return d;
+    case RECORD_ABSENT:
         HB_LOGE("gate", "authorisation record not written: %s", hb_result_name(r));
-        /* No card is a state the product states elsewhere; a card that cannot take the
-         * record means the authorisation does not exist, and the gate says so. */
+        return HB_GATE_REFUSED_UNRECORDED;
+    default:
+        HB_LOGE("gate", "authorisation record state not identified by this build: %s - refused",
+                hb_result_name(r));
         return HB_GATE_REFUSED_UNRECORDED;
     }
-    return d;
 }
 #endif
 

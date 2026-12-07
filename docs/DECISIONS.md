@@ -2222,3 +2222,66 @@ someone adds a positive code); a static inline switch in hb_types.h (chosen - no
 unit, and a missing case falls to "unrecognised code" instead of reading out of bounds). The
 gate's own else-branch had the same fault in prose: it named a cause for every remaining code,
 so it now says the cause is not identified rather than guessing one.
+
+## Q199 face 1 - the duplicate test asked the metadata, not the artifact
+ALREADY_RECORDED was returned when `<case>/metadata/<name>.json` existed. Metadata is written
+before the chain append and the index line, and an artifact can be deleted or lose its
+directory entry to a power cut, so metadata with no artifact behind it made the launch path
+(hb_app.c reads this code as permission) start on a line rather than on bytes. The record is
+the artifact, so the artifact is what gets checked: the metadata is read, the name it carries
+is resolved, and the file is opened. Candidates for the missing case: fall through and write a
+second record (the Q184 defect - the chain would name one artifact twice), refuse and leave the
+record broken (a refusal the operator cannot act on when the bytes in hand are the ones the
+record names), put the artifact back and report the record as existing (chosen). A restore that
+fails returns the write error, so a broken record is never reported as a good one. The write
+sequence moved into one helper because the restore path needs exactly the guarantees of the
+first write, and the Q122 directory sync once landed on a dead function while a copy of the
+sequence went without it.
+
+## Q199 face 2 - a boot id, and why the payload carries the wall clock too
+launch_ms is monotonic and restarts near zero at every boot, so the duplicate window was
+"same monotonic millisecond, different boot", not closed. hb_boot_id() is one esp_random()
+draw per boot. Candidates: a boot counter persisted on the card (a write per boot on a card
+that may be absent), the reset reason (the same value on every ordinary power-on), a random
+draw held in RAM (chosen). The payload also carries time_unix, which is not what makes two
+launches distinct - an undisciplined clock reads the same value at every boot - but the
+metadata beside it carries one, and a reader of the record should not have to open the
+metadata to see when. time_source travels with it so the reader knows whether to trust it.
+A host run has no boots and reports 0, which is visibly not an identity. The payload's
+snprintf result is now checked: a truncated payload loses its last fields, and two launches
+could then collide on the part that fit.
+
+## Q199 face 3 - "not HB_OK and not NO_HW" was a two-way split of a four-way question
+hb_gate.c read anything that was not HB_OK and not NO_HW as "no record", so
+HB_ERR_ALREADY_RECORDED - a record that exists - made a second identical action REFUSED_
+UNRECORDED, a false refusal introduced by the fix that made the write result matter. The
+result is now classified into four named groups - exists, absent, no card, unknown - and the
+unknown group is refused with a sentence that says this build cannot tell, rather than being
+swept into a claim about the card.
+
+## Q202 - one namespace for the codes, and a table that must name all of them
+Seven codes lived as #defines in hb_crypto.h and hb_store.h, so hb_result_name() could only see
+them in a translation unit that included both, and its #ifdefs tested one macro out of each
+group - `#ifdef HB_ERR_CHAIN_UNLISTED` guarded four cases including ALREADY_RECORDED. Every
+code is now an enumerator of hb_result_t in hb_types.h, the guards are gone, and
+check_codes.py fails when a code in the enum has no sentence in the table or the table names a
+code that is not there. Candidates: a .c file with the table (a new translation unit and two
+build lists for a table with no state), keeping the guards (the defect), one enum (chosen: a
+collision and a missing name are both visible in one place). The same file now also refuses a
+declaration it cannot read - an HB_ERR value computed from another macro - so the text-read
+limit is a refusal rather than a silence.
+
+## Q203 - a number that sounded like coverage, and four suites that had not run since 63bea8b
+`make tests` aborted at the first suite that did not build. Q189 added two log calls to
+hb_detect.c without adding hb_log.c to that test's deps, so from 63bea8b onward the loop stopped
+at test_detect and ten suites never ran, while the gate's own line said "15 suites run". The
+number was printed by check_tests.py, which counts what is on the list, not what ran. The loop
+now runs every suite, counts what ran, and fails at the end with the names. Four suites were
+found broken and are fixed: test_detect, test_log and test_radio link a new stub_hal.c (the
+mutex and storage-usage symbols hb_log.c now needs, weak so a suite with its own stubs keeps
+them), and test_storage links hb_store.c and hb_crypto.c with mbedcrypto. test_storage then
+failed a real vector: it asserted that hb_store_name_ok refuses "a\0/../b", which a C string
+cannot carry past the NUL - the name in hand is "a". The vector now asserts the truncation
+instead of a refusal the function cannot perform. The fuzzer stays out of the push gate and the
+reason is written in excluded.txt: `make -C host/tests fuzz` runs a fixed campaign with a fixed
+seed, so a gate on it would measure the seed rather than the parser.

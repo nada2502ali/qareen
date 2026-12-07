@@ -26,4 +26,9 @@ if unaccounted:
     for n in unaccounted:
         print(f"  {n}")
     sys.exit(1)
-print(f"testsets: {len(run)} suites run, {len(exc)} excluded with a reason")
+# Q203: "15 suites run, 2 excluded with a reason" read as fifteen of seventeen, and there is no
+# seventeenth. The two files are not suites and are named for what they are, so the number
+# cannot be mistaken for coverage.
+print(f"check_tests: {len(run)} suites to run, {len(run)} of {len(run)} accounted for")
+for n, why in sorted(exc.items()):
+    print(f"  not a suite: {n} - {why}")

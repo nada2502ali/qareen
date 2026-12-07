@@ -29,6 +29,11 @@
 static hb_sys_state_t s_st;
 static int s_cfg_motion = 1;
 
+/* Q199 face 2: a host run has no boots, so there is no per-boot identity to report. The
+ * payload prints boot_id=0, which is visibly not an identity, rather than a fixture number
+ * that would read like one. */
+uint32_t hb_boot_id(void) { return 0; }
+
 const hb_sys_state_t *hb_sys_state(void)
 {
     memset(&s_st, 0, sizeof(s_st));

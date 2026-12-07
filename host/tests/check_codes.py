@@ -18,8 +18,33 @@ import pathlib, re, sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
 DIRS = [ROOT / "components" / "qareen", ROOT / "main"]
 
-DEF = re.compile(r"#\s*define\s+(HB_ERR_[A-Z0-9_]+)\s+\(?\s*(-\d+)\s*\)?")
-ENUM = re.compile(r"\b(HB_ERR_[A-Z0-9_]+)\s*=\s*(-\d+)")
+DEF = re.compile(r"#\s*define\s+(HB_ERR[A-Z0-9_]*)\s+\(?\s*(-\d+)\s*\)?")
+ENUM = re.compile(r"\b(HB_ERR[A-Z0-9_]*)\s*=\s*(-\d+)")
+# HB_ERR on its own is a code too (-1), and a pattern that required HB_ERR_ after the prefix
+# did not see it: the one value every caller checks for was the one value this check could not.
+# Any HB_ERR declaration the two patterns above cannot read. A value computed from another
+# macro would otherwise be invisible to this check, which is the limit named in the docstring;
+# this turns that limit into a refusal instead of a silence.
+ANY_DEF = re.compile(r"#\s*define\s+(HB_ERR[A-Z0-9_]*)\b(.*)")
+ANY_ENUM = re.compile(r"\b(HB_ERR[A-Z0-9_]*)\s*=\s*([^,}\n]+)")
+LITERAL = re.compile(r"^\s*\(?\s*-\d+\s*\)?\s*(?://.*|/\*.*)?$")
+
+
+def unreadable():
+    """Declarations that carry an HB_ERR_ name but a value these patterns cannot read."""
+    out = []
+    for d in DIRS:
+        for p in sorted(d.rglob("*.h")):
+            if "lvgl" in p.parts:
+                continue
+            text = p.read_text(errors="replace")
+            for m in ANY_DEF.finditer(text):
+                if not LITERAL.match(m.group(2)):
+                    out.append((m.group(1), str(p.relative_to(ROOT)), m.group(2).strip()))
+            for m in ANY_ENUM.finditer(text):
+                if not LITERAL.match(m.group(2)):
+                    out.append((m.group(1), str(p.relative_to(ROOT)), m.group(2).strip()))
+    return out
 
 
 def codes():
@@ -36,7 +61,38 @@ def codes():
     return seen
 
 
+NAMES_FN = re.compile(r"hb_result_name\s*\(hb_result_t\s+\w+\)\s*\{(.*?)\n\}", re.S)
+CASE = re.compile(r"case\s+(HB_[A-Z0-9_]+)\s*:")
+ENUM_T = re.compile(r"typedef\s+enum\s*\{(.*?)\}\s*hb_result_t\s*;", re.S)
+ENUM_M = re.compile(r"\b(HB_[A-Z0-9_]+)\s*=")
+
+
+def unnamed():
+    """Q202: every code in hb_result_t must have a sentence in hb_result_name.
+
+    A switch with a default answers "unrecognised code" for a code nobody named, and nothing
+    goes red. That silence is acceptable only while it cannot outlive the commit, so the
+    completeness of the table is a gate rather than a habit.
+    """
+    types = (ROOT / "components" / "qareen" / "src" / "core" / "hb_types.h").read_text(errors="replace")
+    et = ENUM_T.search(types)
+    fn = NAMES_FN.search(types)
+    if not et or not fn:
+        return ["hb_result_t or hb_result_name not found in hb_types.h"], []
+    codes = set(ENUM_M.findall(et.group(1)))
+    named = set(CASE.findall(fn.group(1)))
+    return sorted(codes - named), sorted(named - codes)
+
+
 def main():
+    blind = unreadable()
+    if blind:
+        print("check_codes: HB_ERR_* declarations whose value this check cannot read:")
+        for n, f, v in blind:
+            print("  %s (%s): %s" % (n, f, v))
+        print("  A value computed from another macro is not checked by a text read. Write it as")
+        print("  a plain negative literal, or teach this check to follow the macro.")
+        return 1
     seen = codes()
     bad = {v: rows for v, rows in seen.items() if len(rows) > 1}
     if bad:
@@ -45,7 +101,19 @@ def main():
             names = ", ".join("%s (%s)" % (n, f) for n, f in bad[v])
             print("  %d: %s" % (v, names))
         return 1
-    print("check_codes: %d HB_ERR_* values, all distinct" % len(seen))
+    missing, extra = unnamed()
+    if missing or extra:
+        if missing:
+            print("check_codes: codes in hb_result_t with no sentence in hb_result_name:")
+            for n in missing:
+                print("  %s" % n)
+        if extra:
+            print("check_codes: sentences for codes that are not in hb_result_t:")
+            for n in extra:
+                print("  %s" % n)
+        return 1
+    print("check_codes: %d HB_ERR_* values, all distinct; hb_result_name names every code"
+          % len(seen))
     return 0
 
 

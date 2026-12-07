@@ -29,40 +29,76 @@ typedef enum {
      * not take the record - the gate already distinguished the two, and the collapse happened
      * on the way to the UI (Q193). */
     HB_ERR_UNRECORDED = -9,
+
+    /* Q202: these were #defines in hb_crypto.h and hb_store.h. A name table in this header
+     * could only see them in a translation unit that happened to include both, and the guards
+     * it used to test one macro out of each group - so a file that included only this header
+     * printed "unrecognised code" for a code it could genuinely receive. One namespace: the
+     * table below is complete, a collision is visible in one place, and
+     * host/tests/check_codes.py fails if any value repeats or any code here has no name. The
+     * comments are the reasons the codes exist. */
+    /* a manifest this device cannot read, that names another device, whose signature does not
+     * verify, or that names a key this device does not hold */
+    HB_ERR_MANIFEST_FORMAT = -20,
+    HB_ERR_MANIFEST_TARGET = -21,
+    HB_ERR_MANIFEST_SIG = -22,
+    HB_ERR_MANIFEST_KEY = -23,
+    /* the card names an older build than the one running: an update being undone */
+    HB_ERR_MANIFEST_DOWNGRADE = -24,
+    HB_ERR_IMAGE_HASH = -25,
+    HB_ERR_CHAIN_BROKEN = -26,
+    HB_ERR_CHAIN_ORDER = -27,
+    HB_ERR_CRYPTO = -28,
+    /* a capture file that is not one this encoder could have written, whose bytes do not hash
+     * to the hash they carry, or whose fields do not fit the buffer */
+    HB_ERR_CAP_FORMAT = -30,
+    HB_ERR_CAP_HASH = -31,
+    HB_ERR_CAP_ROOM = -32,
+    /* Q198: these four were -28..-31, three of which were already taken, so "these bytes are
+     * not what they claim" and "this record already exists" were the same integer. -40..-43
+     * is a free block, and no call site changed because nothing tests a specific number. */
+    HB_ERR_CHAIN_UNLISTED = -40,
+    HB_ERR_CHAIN_UNSIGNED = -41,
+    HB_ERR_CHAIN_ROLLBACK = -42,
+    HB_ERR_ALREADY_RECORDED = -43,
 } hb_result_t;
 
 /* Q201: the tree had no code-to-text table anywhere, so every log line printed a bare
- * integer and a reader needed the header to know what it meant. Static inline because it is a
- * table, not a service: no state, no caller outside the file that includes it. */
+ * integer and a reader needed the header open to know what it meant. Static inline because it
+ * is a table, not a service: no state, and every code it names is in the enum above, so there
+ * is nothing to guard. The default is a deliberate silence: a code added tomorrow without a
+ * name reads "unrecognised code" rather than a wrong sentence, and check_codes.py fails the
+ * test gate for the missing name, so the silence cannot outlive the commit. */
 static inline const char *hb_result_name(hb_result_t r)
 {
     switch (r) {
-    case HB_OK:                 return "ok";
-    case HB_ERR:                return "failed";
-    case HB_ERR_PERM:           return "permission not granted";
-    case HB_ERR_STATE:          return "wrong state";
-    case HB_ERR_NOMEM:          return "out of memory";
-    case HB_ERR_NO_HW:          return "no hardware (no card)";
-    case HB_ERR_SCOPE:          return "no valid scope";
-    case HB_ERR_BUSY:           return "busy";
-    case HB_ERR_ARG:            return "bad argument";
-    case HB_ERR_UNRECORDED:     return "the authorisation could not be recorded";
-    /* These live in hb_crypto.h and hb_store.h; the guards keep this table compilable in
-     * the files that include only hb_types.h, and a missing case falls to the default. */
-#ifdef HB_ERR_CRYPTO
-    case HB_ERR_CRYPTO:         return "crypto failed";
-#endif
-#ifdef HB_ERR_CAP_FORMAT
-    case HB_ERR_CAP_FORMAT:     return "capture format not recognised";
-    case HB_ERR_CAP_HASH:       return "the bytes do not hash to the hash they carry";
-#endif
-#ifdef HB_ERR_CHAIN_UNLISTED
-    case HB_ERR_CHAIN_UNLISTED: return "an artifact no record names";
-    case HB_ERR_CHAIN_UNSIGNED: return "no signed head on the card";
-    case HB_ERR_CHAIN_ROLLBACK: return "fewer records than the last count";
-    case HB_ERR_ALREADY_RECORDED: return "already recorded (identical bytes)";
-#endif
-    default:                    return "unrecognised code";
+    case HB_OK:                      return "ok";
+    case HB_ERR:                     return "failed";
+    case HB_ERR_PERM:                return "permission not granted";
+    case HB_ERR_STATE:               return "wrong state";
+    case HB_ERR_NOMEM:               return "out of memory";
+    case HB_ERR_NO_HW:               return "no hardware (no card)";
+    case HB_ERR_SCOPE:               return "no valid scope";
+    case HB_ERR_BUSY:                return "busy";
+    case HB_ERR_ARG:                 return "bad argument";
+    case HB_ERR_UNRECORDED:          return "the authorisation could not be recorded";
+    case HB_ERR_MANIFEST_FORMAT:     return "the manifest cannot be read";
+    case HB_ERR_MANIFEST_TARGET:     return "the manifest names another device";
+    case HB_ERR_MANIFEST_SIG:        return "the manifest signature does not verify";
+    case HB_ERR_MANIFEST_KEY:        return "the manifest names a key this device does not hold";
+    case HB_ERR_MANIFEST_DOWNGRADE:  return "the card names an older build";
+    case HB_ERR_IMAGE_HASH:          return "the image does not hash to the hash it carries";
+    case HB_ERR_CHAIN_BROKEN:        return "the chain does not recompute";
+    case HB_ERR_CHAIN_ORDER:         return "the records are out of order";
+    case HB_ERR_CRYPTO:              return "crypto failed";
+    case HB_ERR_CAP_FORMAT:          return "not a capture this encoder could have written";
+    case HB_ERR_CAP_HASH:            return "the bytes do not hash to the hash they carry";
+    case HB_ERR_CAP_ROOM:            return "a capture field does not fit its buffer";
+    case HB_ERR_CHAIN_UNLISTED:      return "an artifact no index line names";
+    case HB_ERR_CHAIN_UNSIGNED:      return "no signed head says this device produced these";
+    case HB_ERR_CHAIN_ROLLBACK:      return "fewer records than the last count";
+    case HB_ERR_ALREADY_RECORDED:    return "already recorded (identical bytes)";
+    default:                         return "unrecognised code";
     }
 }
 

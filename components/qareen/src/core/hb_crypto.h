@@ -4,13 +4,11 @@
 #include <stdint.h>
 #include "hb_types.h"
 #include "hb_manifest.h"
+/* The refusal codes for this family are in hb_types.h with every other code (Q202): one
+ * namespace, so a name table is complete and a collision is visible in one place. */
 
 // Specific refusals. A verifier that fails with a generic error is a verifier
 // nobody can debug, so each refusal has its own code.
-#define HB_ERR_MANIFEST_FORMAT   (-20)
-#define HB_ERR_MANIFEST_TARGET   (-21)
-#define HB_ERR_MANIFEST_SIG      (-22)
-#define HB_ERR_MANIFEST_KEY      (-23)
 
 /* How many signature bytes the key a manifest names can produce. A signature file
  * was read to whatever length it held and handed to the verifier with no check that
@@ -23,10 +21,6 @@ static inline size_t hb_crypto_sig_len_for_key(uint32_t key_id)
     if (key_id == 2u) return 384;   // HB_KEY_EVIDENCE_DEV: RSA-3072
     return 0;                       // unknown key: no length to expect
 }
-#define HB_ERR_MANIFEST_DOWNGRADE (-24)
-#define HB_ERR_IMAGE_HASH        (-25)
-#define HB_ERR_CHAIN_BROKEN      (-26)
-#define HB_ERR_CHAIN_ORDER       (-27)
 /* An artifact is on the card that no index line names. Its own code because it is its own
  * fact: the records that are named all verified, and something else is lying there. */
 /* Q198: these four were -28, -29, -30 and -31, and -28/-30/-31 were already taken by
@@ -34,20 +28,15 @@ static inline size_t hb_crypto_sig_len_for_key(uint32_t key_id)
  * and "this record already exists" were the same integer. They are -40..-43 now, and
  * host/tests/check_codes.py fails the test gate if any two HB_ERR_* values ever collide
  * again. */
-#define HB_ERR_CHAIN_UNLISTED    (-40)
 /* The records agree with each other and no signed head checkpoint says the device
  * produced them: consistency, not authenticity. Its own code because "ok" would be a
  * claim this device cannot make (Q132). */
-#define HB_ERR_CHAIN_UNSIGNED    (-41)
 /* A consistent, signed case that is SHORTER than the last count this device recorded:
  * records after the cut are gone and the rollback is visible (Q134). */
-#define HB_ERR_CHAIN_ROLLBACK    (-42)
 /* The exact bytes are already recorded. Separate from HB_OK because a caller that treats
  * HB_OK as permission must be able to tell "I wrote your record" from "your record already
  * existed" - the authorisation path refuses the launch on anything but success, and a
  * duplicate that returns HB_OK handed it permission with no record of its own (Q191). */
-#define HB_ERR_ALREADY_RECORDED  (-43)
-#define HB_ERR_CRYPTO            (-28)
 
 #define HB_SHA256_LEN 32
 

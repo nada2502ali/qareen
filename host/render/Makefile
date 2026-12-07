@@ -62,10 +62,13 @@ obj/%.o: %.c
 TEST_SRC := $(shell python3 ../tests/runlist.py --files)
 TEST_INCS := -I../port/include -I../../components/qareen -I../../components/qareen/src/core -I../../components/qareen/src/net -I../../components/qareen/interfaces -I../../components/qareen/boards
 
+# Q203: this loop used to stop at the first suite that did not build, so a broken suite near
+# the top of the list made every suite after it silently unrun while the line above said "15
+# suites run". It now runs everything, counts what ran and what failed, and prints both.
 tests:
 	@python3 ../tests/check_tests.py
 	@mkdir -p /tmp/hb-tests
-	@set -e; skipped=0; for t in $(TEST_SRC); do \
+	@set -- $(TEST_SRC); total=$$#; ran=0; failed=0; skipped=0; bad=""; for t in $(TEST_SRC); do \
 	  deps=$$(sed -n 's#^// deps: ##p' $$t); \
 	  case "$$deps" in "(none"*) deps="";; esac; \
 	  libs=$$(sed -n 's#^// libs: ##p' $$t); \
@@ -75,10 +78,15 @@ tests:
 	      echo "tests: SKIP $$(basename $$t .c) - it declares libs: mbedcrypto and there is no built mbedtls tree at $(MBED_SRC); run make -C host/render vendor"; \
 	      skipped=$$((skipped+1)); continue; fi; \
 	    extra="-I$(MBED_BUILD)/include -I$(MBED_SRC)/include $(MBED_LIB)";; esac; \
-	  $(CC) -O1 -g -Wall -Wextra -DHB_HOST_BUILD $(TEST_INCS) -o /tmp/hb-tests/$$(basename $$t .c) $$t $$deps $$extra || { echo "tests: $$t does not build"; exit 1; }; \
-	  echo "== $$(basename $$t .c)"; /tmp/hb-tests/$$(basename $$t .c); done; \
-	if [ $$skipped -gt 0 ]; then \
-	  echo "tests: $$skipped suite(s) SKIPPED for a missing mbedtls tree - a skip is not a pass"; fi
+	  if ! $(CC) -O1 -g -Wall -Wextra -DHB_HOST_BUILD $(TEST_INCS) -o /tmp/hb-tests/$$(basename $$t .c) $$t $$deps $$extra; then \
+	    echo "tests: $$(basename $$t .c) DOES NOT BUILD"; \
+	    failed=$$((failed+1)); bad="$$bad $$(basename $$t .c)(build)"; continue; fi; \
+	  echo "== $$(basename $$t .c)"; \
+	  ran=$$((ran+1)); \
+	  /tmp/hb-tests/$$(basename $$t .c) || { failed=$$((failed+1)); bad="$$bad $$(basename $$t .c)"; }; \
+	done; \
+	echo "tests: $$ran of $$total suites ran, $$failed failed, $$skipped skipped$$bad"; \
+	[ $$failed -eq 0 ] || exit 1
 
 # The register page is generated, so a hand edit to it is a defect and the check
 # is mechanical: regenerate into a scratch file and refuse to pass if the

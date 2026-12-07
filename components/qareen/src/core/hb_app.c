@@ -8,6 +8,8 @@
 #include "esp_timer.h"
 #include "hb_evidence.h"
 #include "hb_event.h"
+#include "hb_sys.h"
+#include "hb_time.h"
 
 typedef struct {
     const hb_app_t *app;
@@ -112,12 +114,30 @@ hb_result_t hb_app_launch(const char *id)
          * scope were byte-identical - the second one hit the duplicate path and (when that
          * returned HB_OK) started with no record of its own. The launch now carries the
          * monotonic millisecond, the same clock the effect and gate records use. */
-        snprintf(rec, sizeof(rec), "app=%s scope=%s token=%s operator=%s confirmed=%d launch_ms=%llu", id,
+        /* Q199 face 2: launch_ms is monotonic and restarts near zero at every boot, so the
+         * duplicate window was narrowed to "same monotonic millisecond, different boot" and
+         * never closed. boot_id closes it. time_unix is here as well so a reader of the record
+         * does not have to open the metadata beside it; it is not what makes two launches
+         * distinct, because an undisciplined clock reads the same value every boot, and
+         * time_source says whether to trust it. */
+        const int need = snprintf(rec, sizeof(rec),
+                 "app=%s scope=%s token=%s operator=%s confirmed=%d boot_id=%08lx "
+                 "launch_ms=%llu time_unix=%ld time_source=%s",
+                 id,
                  (sc && sc->cidr[0]) ? sc->cidr : "none",
                  (sc && sc->token_installed) ? sc->token_id : "none",
                  (sc && sc->token_installed) ? sc->operator_name : "-",
                  hb_scope_confirmed() ? 1 : 0,
-                 (unsigned long long)(esp_timer_get_time() / 1000));
+                 (unsigned long)hb_boot_id(),
+                 (unsigned long long)(esp_timer_get_time() / 1000),
+                 (long)hb_time_unix(), hb_time_source_str());
+        /* snprintf truncates in silence, and a truncated payload is a payload whose last
+         * fields are gone - two launches could then collide on the part that fit. */
+        if (need <= 0 || (size_t)need >= sizeof(rec)) {
+            HB_LOGE("app", "%s refused: the authorisation record does not fit (%d bytes, room %u)",
+                    id, need, (unsigned)sizeof(rec));
+            return HB_ERR_STATE;
+        }
         /* C01 says an offensive app cannot start without an authorisation record
          * written first. The write's result was discarded, so on a device with no
          * card, an unformatted card or a full one, the app started and the case

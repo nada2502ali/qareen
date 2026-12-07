@@ -1,4 +1,4 @@
-// deps: ../../components/qareen/src/core/hb_detect.c ../../components/qareen/src/core/hb_rsn.c
+// deps: ../../components/qareen/src/core/hb_detect.c ../../components/qareen/src/core/hb_rsn.c ../../components/qareen/src/core/hb_log.c ../tests/stub_hal.c
 // Vectors for the defensive rule engine. These are the contract: a rule that
 // does not pass every line here is not built, and a rule that fires on a
 // negative control is worse than no rule (file 19, 19.5).

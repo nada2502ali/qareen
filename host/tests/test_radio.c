@@ -1,4 +1,4 @@
-// deps: ../../components/qareen/interfaces/hb_radio.c ../../components/qareen/src/core/hb_log.c
+// deps: ../../components/qareen/interfaces/hb_radio.c ../../components/qareen/src/core/hb_log.c ../tests/stub_hal.c
 // The arbiter's rules, on the host, because they are the rules that keep one
 // feature from turning another feature's capture off (Q86) and that decide what a
 // release by a stranger does (Q87). The device compiles the same file.

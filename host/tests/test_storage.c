@@ -1,4 +1,5 @@
-// deps: (none: the rule is a header inline, the device FAT path is not host code)
+// deps: ../../components/qareen/src/core/hb_store.c ../../components/qareen/src/core/hb_crypto.c ../../components/qareen/src/core/hb_log.c ../tests/stub_hal.c
+// libs: mbedcrypto
 // Q88: a mount failure used to be answered by formatting the evidence volume, and
 // the format was invisible. The rule is now that only a blank volume may be
 // formatted. The FAT call itself is device code, so what the host can pin is the
@@ -45,7 +46,12 @@ int main(void)
     check("a name over 64 bytes is refused",
           !hb_store_name_ok("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"));
     check("a space is refused", !hb_store_name_ok("a b"));
-    check("a NUL-truncated name cannot smuggle a separator", !hb_store_name_ok("a\0/../b"));
+    /* This vector used to assert that the check refuses "a\0/../b". It cannot: a C string ends
+     * at the NUL, so the name in hand is "a" and the rest of the literal is not part of it.
+     * The smuggle is impossible because the bytes cannot be carried, not because the function
+     * sees them, and the check says which of the two it is proving. */
+    check("a NUL ends the name, so nothing after it is carried",
+          strlen("a\0/../b") == 1 && hb_store_name_ok("a\0/../b"));
 
     printf("%d passed, %d failed\n", s_pass, s_fail);
     return s_fail ? 1 : 0;

@@ -17,11 +17,9 @@
 #define HB_CAP_VERSION      1
 #define HB_CAP_NAME_MAX     32
 #define HB_CAP_PAYLOAD_MAX  4096
+/* The capture refusal codes are in hb_types.h with every other code (Q202). */
 #define HB_CAP_FILE_MAX     (20 + HB_CAP_NAME_MAX + HB_CAP_PAYLOAD_MAX + 32)
 
-#define HB_ERR_CAP_FORMAT   (-30)   // not a capture this encoder could have written
-#define HB_ERR_CAP_HASH     (-31)   // the bytes do not hash to the hash they carry
-#define HB_ERR_CAP_ROOM     (-32)   // buffer too small, or a field over its limit
 
 typedef enum {
     HB_CAP_SUBGHZ   = 1,   // a sub-GHz frame, freq_hz + bit_count meaningful

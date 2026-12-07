@@ -1,9 +1,10 @@
 # Test sources that `make tests` does not run, and why. The tests recipe loops over
 # every ../tests/test_*.c, so a new suite runs by construction; this file is only
-# for a suite that cannot run on the host. check_tests.py fails when a source is
+# for a file that cannot run as a suite. check_tests.py fails when a source is
 # neither run nor listed here, which is how test_crypto.c and fuzz_rsn.c sat
 # unrun while `make tests` printed 6 green lines.
 #
 # format: <file in host/tests>  <reason>
-fuzz_rsn.c  a fuzzer with a runtime budget, not a pass/fail suite; run by hand with the sanitizers
+fuzz_rsn.c  a fuzzer with a runtime budget, not a pass/fail suite: `make -C host/tests fuzz` runs a fixed campaign with a fixed seed, so a gate built on it would measure the seed rather than the parser; the real budget is the separate campaign
 stub_log.c  a logging stub linked into the crypto suites, not a suite itself
+stub_hal.c  platform stubs (mutex, storage usage) linked into the suites that need them, not a suite itself

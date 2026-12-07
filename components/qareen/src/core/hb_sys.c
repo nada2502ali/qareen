@@ -9,6 +9,30 @@
 #include "hb_board_profile.h"
 #include "hb_time.h"
 #include "hb_log.h"
+#ifndef HB_HOST_BUILD
+#include "esp_random.h"
+#endif
+
+/* Q199 face 2: a value that is the same for the whole boot and different at the next one.
+ * The authorisation payload carried only a monotonic millisecond, which restarts near zero at
+ * every boot, so two launches of the same app in the same scope on two different boots were
+ * byte-identical and the second one took the duplicate path. esp_random() is seeded from the
+ * hardware RNG at start-up. A host run has no boots, so it returns 0 and the payload prints
+ * boot_id=0, which a reader can see is not an identity. */
+uint32_t hb_boot_id(void)
+{
+    static uint32_t s_id;
+    static bool s_have;
+    if (!s_have) {
+#ifdef HB_HOST_BUILD
+        s_id = 0;
+#else
+        s_id = esp_random();
+#endif
+        s_have = true;
+    }
+    return s_id;
+}
 
 static hb_sys_state_t s_st;
 static uint64_t s_last;

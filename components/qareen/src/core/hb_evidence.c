@@ -171,6 +171,61 @@ static void hex(const uint8_t *in, size_t n, char *out, size_t on)
     out[j] = 0;
 }
 
+/* The artifact a metadata file names, as a full path. False when the file cannot be read or
+ * does not carry a plain name: a metadata file that cannot say which artifact it describes is
+ * not evidence that anything was recorded, and following a name with a separator in it would
+ * let a metadata file point the writer anywhere on the card. */
+static bool artifact_path_from_meta(const char *mpath, char *out, size_t on)
+{
+    FILE *f = fopen(mpath, "rb");
+    if (!f) return false;
+    char buf[512];
+    const size_t got = fread(buf, 1, sizeof buf - 1, f);
+    fclose(f);
+    buf[got] = 0;
+    const char *k = strstr(buf, "\"file\":\"");
+    if (!k) return false;
+    k += 8;
+    const char *end = strchr(k, '"');
+    if (!end || end == k) return false;
+    const size_t n = (size_t)(end - k);
+    char name[48];
+    if (n >= sizeof name) return false;
+    memcpy(name, k, n);
+    name[n] = 0;
+    if (strchr(name, '/') || strstr(name, "..")) return false;
+    snprintf(out, on, "%s/cases/%s/captures/%s", hb_hal_storage_root(), s_case, name);
+    return true;
+}
+
+/* One write path for an artifact: temp, flush, fsync, rename, the directory entry synced, and
+ * the bytes read back. A write that returned success is not a file that can be read, and a
+ * power cut after the rename can lose the entry while the data stays (Q122). */
+static hb_result_t write_artifact_atomic(const char *path, const void *data, size_t len)
+{
+    char tmp[176];
+    tmp_name_for(tmp, sizeof tmp, path);
+    FILE *f = fopen(tmp, "wb");
+    if (!f) { HB_LOGE("evidence", "cannot open %s", tmp); return HB_ERR; }
+    const size_t wrote = fwrite(data, 1, len, f);
+    if (fflush(f) != 0 || fsync(fileno(f)) != 0) {
+        fclose(f); remove(tmp); HB_LOGE("evidence", "flush failed %s", tmp); return HB_ERR;
+    }
+    fclose(f);
+    if (wrote != len) { remove(tmp); HB_LOGE("evidence", "short write %s", tmp); return HB_ERR; }
+    if (rename(tmp, path) != 0) { remove(tmp); HB_LOGE("evidence", "rename failed %s", path); return HB_ERR; }
+    hb_store_sync_dir(path);
+    FILE *v = fopen(path, "rb");
+    if (!v) { HB_LOGE("evidence", "read back failed %s", path); return HB_ERR; }
+    uint8_t *back = (uint8_t *)malloc(len ? len : 1);
+    const size_t got = back ? fread(back, 1, len, v) : 0;
+    fclose(v);
+    const bool same = back && got == len && memcmp(back, data, len) == 0;
+    free(back);
+    if (!same) { remove(path); HB_LOGE("evidence", "read back differs %s", path); return HB_ERR; }
+    return HB_OK;
+}
+
 hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len,
                               const char *source_app, char *out_sha, size_t sha_len)
 {
@@ -243,17 +298,45 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
      * a reference to the same bytes: the record already exists, so this returns the existing
      * one instead of appending a record that cannot be resolved. */
     {
-        char mdir0[64], mpath0[128];
+        char mdir0[64], mpath0[128], apath0[128];
         snprintf(mdir0, sizeof(mdir0), "%s/cases/%s/metadata", hb_hal_storage_root(), s_case);
         snprintf(mpath0, sizeof(mpath0), "%s/%s.json", mdir0, fname);
         FILE *ex = fopen(mpath0, "rb");
         if (ex) {
             fclose(ex);
-            /* Q191: the digest is copied out before this return, so a caller that needs the
-             * hash gets it either way, and the result is its own code - a caller that reads
-             * HB_OK as permission must not be told "written" when nothing was written. */
+            /* Q199 face 1: the duplicate test was the metadata file alone. Metadata is written
+             * before the chain append and the index line, and the artifact can be deleted or
+             * lose its directory entry to a power cut, so metadata with no artifact behind it
+             * made this return ALREADY_RECORDED - and hb_app.c reads that code as permission.
+             * The record is the artifact, so the artifact is what gets checked. */
+            if (!artifact_path_from_meta(mpath0, apath0, sizeof apath0)) {
+                HB_LOGE("evidence", "%s: metadata present but it does not name an artifact - refused",
+                        fname);
+                return HB_ERR_UNRECORDED;
+            }
+            FILE *art = fopen(apath0, "rb");
+            if (art) {
+                fclose(art);
+                /* Q191: the digest is copied out before this return, so a caller that needs the
+                 * hash gets it either way, and the result is its own code - a caller that reads
+                 * HB_OK as permission must not be told "written" when nothing was written. */
+                if (out_sha && sha_len) snprintf(out_sha, sha_len, "%s", sha);
+                HB_LOGI("evidence", "%s already recorded (identical bytes) - not a second record", fname);
+                return HB_ERR_ALREADY_RECORDED;
+            }
+            /* The record exists and its artifact does not. The bytes in hand are the bytes the
+             * record names, so they go back: appending a second record for a record that
+             * already exists is the Q184 defect, and the chain would then name one artifact
+             * twice. A restore that fails leaves the record broken and says so. */
+            const hb_result_t rr = write_artifact_atomic(apath0, data, len);
+            if (rr != HB_OK) {
+                HB_LOGE("evidence", "%s: the record exists but its artifact is missing and could "
+                        "not be put back - the record stays broken", fname);
+                return rr;
+            }
             if (out_sha && sha_len) snprintf(out_sha, sha_len, "%s", sha);
-            HB_LOGI("evidence", "%s already recorded (identical bytes) - not a second record", fname);
+            HB_LOGW("evidence", "%s: the record exists and its artifact was missing - put back, "
+                    "not re-recorded", fname);
             return HB_ERR_ALREADY_RECORDED;
         }
     }
@@ -261,36 +344,11 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
     mkdir(dir, 0777);
     snprintf(path, sizeof(path), "%s/%s", dir, fname);
 
-    // Temp, flush, rename: a power cut mid-write leaves the previous artifact
-    // intact rather than a half file with a good name. Then the bytes are read
-    // back and hashed, because a write that returned success is not the same
-    // thing as a file that can be read.
-    char tmp[176];
-    tmp_name_for(tmp, sizeof(tmp), path);
-    FILE *f = fopen(tmp, "wb");
-    if (!f) { HB_LOGE("evidence", "cannot open %s", tmp); return HB_ERR; }
-    size_t wrote = fwrite(data, 1, len, f);
-    if (fflush(f) != 0 || fsync(fileno(f)) != 0) { fclose(f); remove(tmp); HB_LOGE("evidence", "flush failed %s", tmp); return HB_ERR; }
-    fclose(f);
-    if (wrote != len) { remove(tmp); HB_LOGE("evidence", "short write %s", tmp); return HB_ERR; }
-    if (rename(tmp, path) != 0) { remove(tmp); HB_LOGE("evidence", "rename failed %s", path); return HB_ERR; }
-    /* Reading the file back proves the contents survived; it says nothing about the name.
-     * A power cut after the rename can lose the directory entry while the data stays, so
-     * the artifact the chain just hashed may not exist after a restart (Q122). The helper
-     * for this landed on a dead function (hb_cap_write) while the two live rename paths
-     * did not call it. */
-    hb_store_sync_dir(path);
-
-    {
-        FILE *v = fopen(path, "rb");
-        if (!v) { HB_LOGE("evidence", "read back failed %s", path); return HB_ERR; }
-        uint8_t *back = (uint8_t *)malloc(len ? len : 1);
-        size_t got = back ? fread(back, 1, len, v) : 0;
-        fclose(v);
-        bool same = back && got == len && memcmp(back, data, len) == 0;
-        free(back);
-        if (!same) { remove(path); HB_LOGE("evidence", "read back differs %s", path); return HB_ERR; }
-    }
+    /* Temp, flush, rename, read back, in one place: the duplicate path above has to put a
+     * missing artifact back with exactly the same guarantees as the first write, and two
+     * copies of this sequence is how the Q122 sync landed on a dead function. */
+    const hb_result_t ar = write_artifact_atomic(path, data, len);
+    if (ar != HB_OK) return ar;
 
     char mdir[64], mpath[112];
     snprintf(mdir, sizeof(mdir), "%s/cases/%s/metadata", hb_hal_storage_root(), s_case);

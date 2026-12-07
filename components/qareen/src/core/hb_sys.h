@@ -30,6 +30,10 @@ typedef struct {
     uint32_t heap_low_kb;
 } hb_sys_state_t;
 
+/* A value that is constant for one boot and different at the next. Not an identity: two
+ * boots can draw the same number, so it only separates records written in different runs. */
+uint32_t hb_boot_id(void);
+
 void hb_sys_init(void);
 void hb_sys_tick(void);
 const hb_sys_state_t *hb_sys_state(void);
