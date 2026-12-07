@@ -127,6 +127,32 @@ void hb_ui_show_home(void)
 /* The capability register. Both entry points build the page from the register on
  * every visit rather than caching a copy: a claim's state is derived, and a
  * cached screen would be the second place it could be wrong. */
+/* The largest edge a page may end on without slicing a line.
+ *
+ * A row is one thing: a container that does not fit contributes nothing, so it
+ * moves to the next screen whole rather than being halved. A paragraph is not: a
+ * label that straddles the edge ends on its last whole line, so the frame never
+ * shows a slice of one. */
+static int32_t snap_edge(lv_obj_t *o, int32_t limit, int32_t origin_y);
+
+/* End a page's visible box on a whole row or a whole line, and leave the rest to
+ * the scroll bar. The height is reset first so a second visit measures the whole
+ * page again instead of the page the last visit left behind. */
+void hb_ui_snap_page(lv_obj_t *page)
+{
+    if (!page) return;
+    lv_obj_set_height(page, lv_pct(100));
+    lv_obj_update_layout(page);
+    const int32_t content = lv_obj_get_content_height(page);
+    if (content <= 0) return;
+    lv_area_t pa;
+    lv_obj_get_coords(page, &pa);
+    const int32_t pad_t = (int32_t)lv_obj_get_style_pad_top(page, 0);
+    const int32_t edge = snap_edge(page, content, pa.y1 + pad_t);
+    if (edge <= 0 || edge >= content) return;
+    lv_obj_set_height(page, (lv_coord_t)(edge + pad_t));
+}
+
 void hb_ui_show_caps(void)
 {
     if (!s_caps) return;
@@ -134,6 +160,7 @@ void hb_ui_show_caps(void)
     lv_obj_clean(s_caps);
     hb_screen_caps_build(s_caps);
     page_show(s_caps);
+    hb_ui_snap_page(s_caps);
 }
 
 void hb_ui_show_claim(const char *claim_id)
@@ -143,11 +170,13 @@ void hb_ui_show_claim(const char *claim_id)
     hb_screen_caps_detail_build(s_caps, hb_claim_by_id(claim_id));
     s_caps_detail = true;
     page_show(s_caps);
+    hb_ui_snap_page(s_caps);
 }
 
 void hb_ui_show_settings(void)
 {
     page_show(s_settings);
+    hb_ui_snap_page(s_settings);
 }
 
 // The recovery page is not one of the app pages: it exists only when the boot
@@ -435,8 +464,37 @@ static int32_t snap_edge(lv_obj_t *o, int32_t limit, int32_t origin_y)
         const bool overflows = kn > 0 && kid_bot > a.y2 + 1;
         int32_t edge = 0;
         if (!overflows && bot <= limit) edge = bot;
+        // A label that straddles the edge ends on its last whole line. Without
+        // this the paragraph moved below the fold entirely and the frame showed
+        // nothing of it, which is the other way to lose a sentence.
+        if (lv_obj_check_type(c, &lv_label_class)) {
+            const lv_font_t *f = lv_obj_get_style_text_font(c, LV_PART_MAIN);
+            const int32_t lh = f ? (int32_t)f->line_height : 0;
+            if (bot > limit && lh > 0 && limit > top) {
+                const int32_t lines = (limit - top) / lh;
+                if (lines > 0 && top + lines * lh > edge) edge = top + lines * lh;
+            }
+        }
+        // A row is one thing. A container about a row's height that straddles the
+        // edge moves whole rather than being halved, so it ends the region at its
+        // own top and the walk does not look inside it. Anything taller than that
+        // is a block, and a block ends on a line of its text.
+        if (!lv_obj_check_type(c, &lv_label_class) && bot > limit) {
+            const lv_font_t *xs = hb_fonts()->f_xs;
+            const int32_t row_h = 2 * (xs ? (int32_t)xs->line_height : 0);
+            if (row_h > 0 && (a.y2 - a.y1 + 1) <= row_h) {
+                if (top > best) best = top;
+                continue;
+            }
+        }
         if (overflows || bot > limit) {
-            const int32_t inner = snap_edge(c, limit, origin_y);
+            // Inside a child the boundary is the child's own clip as well as the
+            // region's: a panel that ends at 102 clips its rows there, so the
+            // deepest whole row inside it is the edge, not the panel's bottom.
+            int32_t inner_limit = limit;
+            const int32_t child_bot = a.y2 + 1 - origin_y;
+            if (child_bot < inner_limit) inner_limit = child_bot;
+            const int32_t inner = snap_edge(c, inner_limit, origin_y);
             if (inner > edge) edge = inner;
         }
         if (edge > best) best = edge;
@@ -450,6 +508,11 @@ static int32_t snap_edge(lv_obj_t *o, int32_t limit, int32_t origin_y)
  * it were whole. The scroll bar is what says more follows (D87). */
 static int32_t snap_workspace(lv_obj_t *w, const page_budget_t *b)
 {
+    // Open defect, D93: the box takes its height from the layout engine rather
+    // than from the budget, and lv_obj_set_height on it does not take effect in
+    // the same frame, so the edge is found against a region taller than the one
+    // the strip below leaves and a row is cut. Snap only where the strip is the
+    // thing that gave the pixels back, until that is understood.
     if (!w || b->activity <= 0) return 0;
     lv_obj_update_layout(w);
     const int32_t content = lv_obj_get_content_height(w);
@@ -874,6 +937,7 @@ void hb_ui_refresh_settings(void)
     if (!s_settings) return;
     lv_obj_clean(s_settings);
     hb_screen_settings_build(s_settings);
+    hb_ui_snap_page(s_settings);
 }
 
 void hb_ui_show_lock(bool set_mode)

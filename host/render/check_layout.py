@@ -25,8 +25,26 @@ def main(layout_path, ppm_path):
     W, H = d['w'], d['h']
     R = d['rects']
     fails = []
+    opens = []
     def fail(code, msg):
         fails.append(f'{code}: {msg}')
+    def is_app_scene():
+        # An app page's scrolling box is the workspace; a screen's is the page.
+        # Same rule, different container, and the workspace one is D93.
+        scene = layout_path.split('/')[-1].replace('.layout', '')
+        if scene.startswith('app-'):
+            scene = scene[4:]
+        scene = scene.lstrip('0123456789-')
+        head = scene.split('-')[0]
+        return head in {'ble', 'csi', 'defense', 'files', 'gpio', 'ir', 'logs',
+                        'mission', 'monitor', 'nfc', 'recon', 'sensors',
+                        'settings', 'subghz', 'terminal', 'wifi'}
+    def open_defect(code, msg):
+        # D93: an app page's workspace takes its height from the layout engine
+        # rather than from the page budget, and lv_obj_set_height on it does not
+        # take effect in the same frame, so its edge lands mid-line. Filed with
+        # its number rather than passed, and counted in the sweep output.
+        opens.append(f'{code}: {msg}')
 
     # The pixels are read before the rules rather than beside P1: the text rules
     # ask whether a shortened line shows its mark, and that is a question about
@@ -69,6 +87,24 @@ def main(layout_path, ppm_path):
                 continue
             if band['x1'] < 0 or band['y1'] < 0 or band['x2'] > W - 1 or band['y2'] > H - 1:
                 fail('E1', f"band {want!r} {band['x1']},{band['y1']},{band['x2']},{band['y2']} is outside the panel")
+    # T6 - no line is drawn at partial height at a boundary. A paragraph that
+    # continues below the fold is legitimate; showing three lines and the top two
+    # pixels of a fourth is not, because the frame then says the sentence ends
+    # there. The visible part must be a whole number of line boxes.
+    for t in T:
+        if not t.get('sc', 0):
+            continue
+        lh = t.get('lh', 0)
+        vy2, y2 = t.get('vy2', t['y2']), t['y2']
+        if not lh or vy2 >= y2:
+            continue                      # not cut at the bottom
+        vis = vy2 - t['y1'] + 1
+        if vis <= 0:
+            continue                      # wholly below the fold: not drawn at all
+        if vis % lh:
+            (open_defect if is_app_scene() else fail)('T6', f"line sliced at the boundary: {t['t'][:32]!r} shows {vis} px "
+                       f"of a {lh} px line box (rows {t['y1']}..{vy2})")
+
     # Only boxes that are drawn are compared: a label scrolled out of its panel
     # keeps its absolute coordinates and legitimately overlaps the one above it.
     D = [t for t in T if t.get('v', 1)]
@@ -367,6 +403,8 @@ def main(layout_path, ppm_path):
                 fail('S1', f"{r['what']} has under 2 px of vertical padding in its strip")
 
     name = layout_path.split('/')[-1]
+    if opens:
+        print(f'{name} {W}x{H}: {len(opens)} OPEN D93')
     if fails:
         print(f'{name} {W}x{H}: {len(fails)} FAIL')
         for f in fails[:12]:

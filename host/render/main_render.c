@@ -112,12 +112,18 @@ static void collect_texts(lv_obj_t *o, FILE *j, int *count, int depth, lv_area_t
             // was shortened from one that was cut, and a box that is scrolled from
             // one that is clipped by a parent that will never show the rest.
             const lv_font_t *f = lv_obj_get_style_text_font(o, LV_PART_MAIN);
+            // "lh" is the line box of the face, and "vy1"/"vy2" the part of the
+            // box that survives the clip. With those a check can ask the question
+            // this report could not answer before: is the visible part of a cut
+            // line a whole number of lines, or is the frame showing a slice of one.
             fprintf(j, "\",\"x1\":%d,\"y1\":%d,\"x2\":%d,\"y2\":%d,\"v\":%d,"
-                       "\"tw\":%d,\"lm\":%d,\"sh\":%d,\"sc\":%d,\"miss\":%u}",
+                       "\"tw\":%d,\"lm\":%d,\"sh\":%d,\"sc\":%d,\"miss\":%u,"
+                       "\"lh\":%d,\"vy1\":%d,\"vy2\":%d}",
                     (int)a.x1, (int)a.y1, (int)a.x2, (int)a.y2, whole ? 1 : 0,
                     (int)lv_text_get_width(t, strlen(t), f, 0),
                     (int)lv_label_get_long_mode(o), (int)lv_obj_get_self_height(o),
-                    scrolls ? 1 : 0, (unsigned)hb_text_first_missing(f, t));
+                    scrolls ? 1 : 0, (unsigned)hb_text_first_missing(f, t),
+                    f ? (int)f->line_height : 0, (int)vis.y1, (int)vis.y2);
         }
     }
     uint32_t n = lv_obj_get_child_count(o);

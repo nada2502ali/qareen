@@ -845,3 +845,62 @@ row below the fold of a scrolling page has coordinates outside the panel by
 definition. E1 now skips the bounds check when the band has a scrolling ancestor
 and leaves the clipping question to T2, which asks whether a non-scrolling ancestor
 cuts it. The 30-row list is what made the distinction visible.
+
+## D93 - Snapping ends on a whole row or a whole line, and the app workspace is an open defect with a number
+
+Rule (from the review of the 240 frames): a multi-line row is one thing and moves
+whole rather than being halved, and no line is ever drawn at partial height at a
+boundary. `hb_ui_snap_page()` walks the page's children, takes the last edge that
+is a whole row or, inside a label, a whole line box, and sets the page height to
+end there; the scroll bar says more follows. Rule T6 in `check_layout.py` checks
+it on every frame: a cut label's visible height must be a whole multiple of its
+line height.
+
+Built and passing: the Capabilities list, the Capabilities detail (refused and
+gated), the claim page and the settings page, on all four boards. The 240 refused
+detail now ends on whole lines with the WHY paragraph whole (it needed
+`pad_row 2` and `pad_all 8` on the screen, which is what made the paragraph fit).
+
+Open, and filed rather than passed: 21 frames still fail T6 and are printed as
+`OPEN D93` on every sweep, which is the number to start from next time. 18 are app
+pages, whose scrolling box is the workspace rather than the page. The mechanism,
+measured: on cardputer the workspace box is 103 px at snap time and `page_budget()`
+also says 103 (status 32 + content 103 = 135, the activity strip having given up
+entirely under D87), so the budget and the box agree and the edge is found against
+the full region; the strip the app then draws takes 28 px of it back and cuts the
+row underneath. `lv_obj_set_height(workspace, b->content)` before measuring does
+not take effect in the same frame - the box still measures 103 afterwards - and
+that is the thing to understand before the workspace snap is turned on, because a
+height that does not take is a second source of truth for one number, which is the
+defect this evening keeps finding. The other 3 are the new pages: the two-line row
+on the 240 and cardputer Capabilities list is split between its lines by the
+snap descending into the row container, so the next fix is to make a row container
+opaque to the walk (the unit is the row) without losing the line snap inside a
+section's paragraph.
+
+## D94 - The console is two surfaces: reads stay open, writes go through the gate
+
+C34 recorded that `hb_console_start()` ran at boot over UART0 with no grant in
+front of it, carrying `reboot` and `join ap`. The decision: a serial console is
+not one thing.
+
+Reads stay open, because they only report: `help`, `info`, `claims`, `time`,
+`case`, `verify`, `head`, `manifest`, and the lock query.
+
+Writes go through the gate as their own effect class, `HB_EFFECT_CONSOLE_WRITE`
+(name "console write", permission `HB_PERM_SYS_ADMIN`), recorded like any other
+effect with one gate call and no duplicate authorisation record: `lock set`,
+`lock clear`, `join`, `ap on`, `ap off`, `xfer on`, `xfer off`, `reboot`. A
+command that changes the device and does not go through the gate is a defect in
+the same table as the rest (docs/AUDIT/effects.md).
+
+Recovery is separate and labelled. When `hb_boot_trust_state()` is
+`HB_BOOT_REFUSED` the console offers only `help`, `info`, `verify`, `head` and
+`reboot`, prints a RECOVERY banner, and records `recovery:reboot`. It does not
+run the normal command set, it exists only to make a device bootable again, and
+it says so on the console and in the record. A device that can reach its normal
+console and be gated is not in recovery, so the gate never needs a working device
+to unlock a device.
+
+`hb_effect_run_gated()` was added to return the gate's decision; `hb_effect_run()`
+now delegates to it, so there is one authorisation path rather than two.

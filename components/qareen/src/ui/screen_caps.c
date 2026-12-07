@@ -35,7 +35,11 @@ static uint32_t state_colour(hb_cap_state_t s)
 static void page_init(lv_obj_t *parent)
 {
     lv_obj_set_style_pad_all(parent, 8, 0);
-    lv_obj_set_style_pad_row(parent, 4, 0);
+    // 2 px between blocks rather than 4: the pixels are what let a four-line WHY
+    // paragraph end inside a 208 px page instead of losing its last line. The
+    // sections carry their own 6 px of top padding, so the blocks still read as
+    // separate without the gap between them doing it.
+    lv_obj_set_style_pad_row(parent, 2, 0);
     lv_obj_set_flex_flow(parent, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_scroll_dir(parent, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(parent, LV_SCROLLBAR_MODE_ACTIVE);
@@ -48,7 +52,7 @@ static void page_init(lv_obj_t *parent)
 static void section(lv_obj_t *parent, const char *text)
 {
     lv_obj_t *l = hb_label(parent, text, HB_C_TXT2, hb_fonts()->f_xs);
-    lv_obj_set_style_pad_top(l, 8, 0);
+    lv_obj_set_style_pad_top(l, 6, 0);
     lv_obj_set_style_pad_bottom(l, 0, 0);
 }
 

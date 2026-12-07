@@ -10,6 +10,9 @@ void hb_ui_open_app(const char *id);
 void hb_ui_show_settings(void);
 /* The capability register: the list, and the detail page for one claim. */
 void hb_ui_show_caps(void);
+/* End a scrolling page's visible box on a whole row or a whole line, so the frame
+ * never shows a slice of one. Safe to call more than once. */
+void hb_ui_snap_page(lv_obj_t *page);
 void hb_ui_show_claim(const char *claim_id);
 /* The recovery page, for a boot whose manifest is absent, refused or unreadable.
  * Nothing about it is an error path in the sense of a blank screen: it draws, it
