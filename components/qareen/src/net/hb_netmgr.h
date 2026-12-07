@@ -1,5 +1,6 @@
 #pragma once
 #include "hb_types.h"
+#include "hb_effect.h"
 #include <stdbool.h>
 #include <stddef.h>
 
@@ -18,6 +19,13 @@ const char *hb_netmgr_token(void);
 // File transfer is a separate switch and starts off. Status needs only the token.
 bool hb_netmgr_xfer_enabled(void);
 hb_result_t hb_netmgr_set_xfer(bool on);
+
+/* The AP and the transfer switch as gated effect bodies, so the console and the
+ * Settings screen run one implementation through one gate. */
+hb_result_t hb_netmgr_effect_ap_on(void *ctx, hb_effect_proof_t *p);
+hb_result_t hb_netmgr_effect_ap_off(void *ctx, hb_effect_proof_t *p);
+hb_result_t hb_netmgr_effect_xfer_on(void *ctx, hb_effect_proof_t *p);
+hb_result_t hb_netmgr_effect_xfer_off(void *ctx, hb_effect_proof_t *p);
 
 hb_result_t hb_netmgr_join(const char *ssid, const char *pass);
 hb_result_t hb_netmgr_forget(void);

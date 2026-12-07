@@ -75,7 +75,17 @@ void hb_profile_init(void)
             s_built->width, s_built->height, hb_size_class_name(s_built->size_class));
 }
 
-const hb_board_profile_t *hb_profile_active(void) { return s_active; }
+const hb_board_profile_t *hb_profile_active(void)
+{
+    /* The active profile is a static that only hb_profile_init() assigns, and
+     * several callers reach for it before the board bring-up has run - the panel
+     * is one, the power code another. A NULL here used to read as "this board has
+     * no panel driver", which sends whoever reads the log after a missing driver
+     * instead of a missing call. The built-in profile is compiled in, so there is
+     * nothing to wait for: initialise on first use. */
+    if (!s_active) hb_profile_init();
+    return s_active;
+}
 const hb_board_profile_t *hb_profile_built(void) { return s_built ? s_built : built_profile(); }
 bool hb_profile_confirmed(void) { return s_confirmed; }
 uint32_t hb_profile_missing(void) { return s_missing; }

@@ -84,12 +84,20 @@ void hb_hal_init(void)
     }
 
     if (bp->sclk >= 0 && bp->mosi >= 0) {
+        /* One owner for SPI2, and it sizes the bus for the largest transfer that
+         * will cross it: the panel's partial flush is width * 80 * 2 bytes, far
+         * more than a radio frame. The panel used to initialise the same host a
+         * second time with its own limit and tolerate the "already installed"
+         * error, so whichever ran first decided the limit - and if the board ran
+         * first, every flush over 4 KB was rejected on a bus that looked fine. */
+        uint32_t xfer = 4096;
+        if (bp->width > 0 && (uint32_t)bp->width * 80u * 2u > xfer) xfer = (uint32_t)bp->width * 80u * 2u;
         spi_bus_config_t bus = {
             .mosi_io_num = bp->mosi,
             .miso_io_num = bp->sd_miso >= 0 ? bp->sd_miso : -1,
             .sclk_io_num = bp->sclk,
             .quadwp_io_num = -1, .quadhd_io_num = -1,
-            .max_transfer_sz = 4096,
+            .max_transfer_sz = (int)xfer,
         };
         s_spi_ok = (spi_bus_initialize(HB_SPI_HOST, &bus, SPI_DMA_CH_AUTO) == ESP_OK);
     }

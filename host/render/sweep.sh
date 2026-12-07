@@ -1,28 +1,70 @@
 #!/bin/sh
 # Every scene and every app, on every panel we claim, through the same rules.
-# A sweep that is a loop in someone's shell history is a sweep that gets shortened
-# when the afternoon is short; this one is a target, so the whole surface is
-# checked or the run fails.
-BOARDS="t-deck t-watch-s3 t-embed cardputer"
+#
+# Two defects are why this file looks the way it does (audit Q42, Q43):
+#  - it named four boards, so t-display-s3 and t-embed-cc1101 - both in the
+#    profile list - were never rendered, and it named t-watch-s3, which has no
+#    manifest and is not a supported board (D97). It now sweeps the five profiles
+#    we claim plus the 240x240 size t-watch-s3 would have.
+#  - it counted frames with a glob and printed "0 frames, 0 failed" when the
+#    renderer had written nothing at all, which is a clean report for a run that
+#    checked nothing. It now fails on zero frames, and it compares what the
+#    renderer says it wrote against what this script expected, so a scene that
+#    silently stops rendering is a failure rather than a smaller number.
+#
+# recovery and lock were outside the sweep entirely: two full-screen pages a
+# booting device shows, rendered by hand and asserted by nothing.
+BOARDS="t-deck t-embed t-embed-cc1101 t-display-s3 cardputer t-watch-s3"
 APPS="ble csi defense files gpio ir logs mission monitor nfc recon sensors settings subghz terminal wifi"
-fail=0; n=0
+EXTRA="recovery lock"
+
+fail=0; n=0; expected=0
+mkdir -p /tmp/hb-render
+
+check() { # check <label> <layout> <ppm>
+  n=$((n+1))
+  if ! python3 check_layout.py "$2" "$3" > /tmp/chk.out 2>&1; then
+    fail=$((fail+1)); echo "FAIL $1"; sed -n '1,4p' /tmp/chk.out
+  fi
+}
+
 for b in $BOARDS; do
-  rm -f /tmp/hb-render/*.layout /tmp/hb-render/*.ppm
-  HB_BOARD=$b HB_FAKE_APS=1 ./render >/dev/null 2>&1
+  rm -f /tmp/hb-render/*.layout /tmp/hb-render/*.ppm /tmp/hb-render/frames.txt
+  before=$n
+  if ! HB_BOARD=$b HB_FAKE_APS=1 ./render >/dev/null 2>&1; then
+    echo "FAIL $b: render exited non-zero"; fail=$((fail+1)); continue
+  fi
   for f in /tmp/hb-render/*.layout; do
     [ -e "$f" ] || continue
-    n=$((n+1))
-    if ! python3 check_layout.py "$f" "${f%.layout}.ppm" > /tmp/chk.out 2>&1; then
-      fail=$((fail+1)); echo "FAIL $b $(basename "$f")"; sed -n '2,4p' /tmp/chk.out
-    fi
+    check "$b $(basename "$f" .layout)" "$f" "${f%.layout}.ppm"
   done
   for a in $APPS; do
     HB_BOARD=$b HB_FAKE_APS=1 ./render app "$a" >/dev/null 2>&1
-    n=$((n+1))
-    if ! python3 check_layout.py /tmp/hb-render/app-$a.layout /tmp/hb-render/app-$a.ppm > /tmp/chk.out 2>&1; then
-      fail=$((fail+1)); echo "FAIL $b app-$a"; sed -n '2,4p' /tmp/chk.out
-    fi
+    check "$b app-$a" /tmp/hb-render/app-$a.layout /tmp/hb-render/app-$a.ppm
+  done
+  for x in $EXTRA; do
+    HB_BOARD=$b HB_FAKE_APS=1 ./render "$x" >/dev/null 2>&1
+    for f in /tmp/hb-render/$x*.layout; do
+      [ -e "$f" ] || continue
+      check "$b $(basename "$f" .layout)" "$f" "${f%.layout}.ppm"
+    done
+  done
+  # What the renderer says it wrote for this board, against what was checked here.
+  wb=$(wc -l < /tmp/hb-render/frames.txt 2>/dev/null || echo 0)
+  cb=$((n - before))
+  if [ "$wb" -ne "$cb" ]; then
+    echo "FAIL $b: the renderer wrote $wb frames, this script checked $cb"; fail=$((fail+1))
+  fi
+  for want in recovery-verified recovery-absent recovery-refused lock lock-unlocked; do
+    grep -qx "$want" /tmp/hb-render/frames.txt 2>/dev/null || {
+      echo "FAIL $b: $want was not rendered"; fail=$((fail+1)); }
   done
 done
+
+# A run that checked nothing is a failure, not a pass: that is what this script
+# used to print when the output directory was missing (audit Q43).
+if [ "$n" -eq 0 ]; then
+  echo "sweep: FAIL - 0 frames checked, so nothing was asserted"; exit 1
+fi
 echo "sweep: $n frames, $fail failed"
-[ $fail -eq 0 ]
+[ "$fail" -eq 0 ] || exit 1

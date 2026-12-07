@@ -33,7 +33,7 @@ static void tick_cb(void *arg)
     lv_tick_inc(2);
 }
 
-void hb_display_init(void)
+hb_result_t hb_display_init(void)
 {
     lv_init();
     hb_result_t pr = hb_panel_init();
@@ -45,10 +45,19 @@ void hb_display_init(void)
     }
     size_t px = (size_t)s_w * BUF_LINES;
     s_buf1 = heap_caps_malloc(px * sizeof(uint16_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-    s_buf2 = heap_caps_malloc(px * sizeof(uint16_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-    if (!s_buf1) s_buf1 = heap_caps_malloc(px * sizeof(uint16_t), MALLOC_CAP_8BIT);
-    if (!s_buf2) s_buf2 = heap_caps_malloc(px * sizeof(uint16_t), MALLOC_CAP_8BIT);
-    if (!s_buf1) { HB_LOGE("disp", "no draw buffer"); return; }
+    s_buf2 = s_buf1 ? heap_caps_malloc(px * sizeof(uint16_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) : NULL;
+    if (!s_buf1) {
+        /* No PSRAM on this part: ask for one buffer, not two. Two 96 KB requests
+         * out of internal RAM fail on a board without PSRAM, and the code then
+         * carried on to build the UI against a display that was never created.
+         * LVGL renders correctly with a single buffer. */
+        s_buf1 = heap_caps_malloc(px * sizeof(uint16_t), MALLOC_CAP_8BIT);
+        s_buf2 = NULL;
+    }
+    if (!s_buf1) {
+        HB_LOGE("disp", "no draw buffer for %dx%d, the UI will not be built", s_w, s_h);
+        return HB_ERR_NO_HW;
+    }
 
     s_disp = lv_display_create(s_w, s_h);
     lv_display_set_flush_cb(s_disp, flush_cb);
@@ -57,9 +66,10 @@ void hb_display_init(void)
     const esp_timer_create_args_t ta = { .callback = tick_cb, .name = "lv_tick" };
     esp_timer_handle_t th;
     if (esp_timer_create(&ta, &th) == ESP_OK) esp_timer_start_periodic(th, 2000);
-    HB_LOGI("disp", "%dx%d, %u KB per draw buffer, panel=%d", s_w, s_h,
-            (unsigned)(px * 2 / 1024), (int)hb_panel_ready());
+    HB_LOGI("disp", "%dx%d, %u KB per draw buffer (%s), panel=%d", s_w, s_h,
+            (unsigned)(px * 2 / 1024), s_buf2 ? "double" : "single", (int)hb_panel_ready());
     hb_display_input_init();
+    return HB_OK;
 }
 
 void hb_display_tick(void) { lv_timer_handler(); }

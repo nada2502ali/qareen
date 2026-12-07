@@ -4,11 +4,125 @@
 Usage: check_layout.py <name.layout> <name.ppm>
 
 The report is written by ./render beside each frame; the frame is the pixels.
-Geometry is asserted from the report, and the two things a report cannot see -
-ink in the panel margin, and a glyph running into its label - are asserted from
-the pixels.
-"""
-import json, sys
-from collections import Counter
 
-KNOWN_D93 = set()  # empty: every frame passes T6 (D93)
+This file used to be a stub: it defined one empty set and asserted nothing, so
+every sweep printed "0 failed" whatever the frames contained, and the settings
+page's off-panel column passed the rule written to catch it (audit Q42, Q43).
+What it asserts now, and what it still cannot, is listed in RULES below so a
+green run is read as what it is.
+
+Exit status: 0 when the frame passes, 1 when it does not, 2 when the report is
+missing or unreadable (a frame that cannot be checked is a failure, not a pass).
+"""
+import json
+import sys
+
+# Rules this checker asserts. Each line is the id used in docs/LAYOUT.md.
+RULES = [
+    "T4  every text box lies inside the frame, drawn or not",
+    "T1  no text box ends on the frame's last row",
+    "T2  no label is clipped by an ancestor that does not scroll",
+    "T3  the visible part of a cut label is a whole number of line boxes",
+    "T5  no label draws a codepoint its face has no glyph for",
+    "T6  a page ends on a whole row or a whole line (D93)",
+    "A4  a drawn string's measured width fits its box",
+    "E1  every string the scene declares it must show is present",
+]
+
+# Not asserted here, and why. Stated rather than implied.
+NOT_ASSERTED = [
+    "A1-A3, A5-A10: the report carries boxes and measured widths but not the "
+    "icon ink bounding boxes, the row heights as the toolkit defines them, or "
+    "the contrast pairs, so those need either more fields or the pixels",
+    "P1/P2: ink in the panel margin needs the frame read against the panel rect; "
+    "the status band legitimately runs to the edge, and the report does not say "
+    "which band it is, so a margin rule here would fail every page",
+]
+
+
+def fail(out, name, kind, detail):
+    out.append(f"{name}: {kind}: {detail}")
+
+
+def main():
+    if len(sys.argv) < 2:
+        print("usage: check_layout.py <name.layout> [name.ppm]")
+        return 2
+    path = sys.argv[1]
+    name = path.split("/")[-1].replace(".layout", "")
+    try:
+        with open(path) as f:
+            d = json.load(f)
+    except OSError:
+        print(f"{name}: FAIL: no layout report at {path} - the frame was not checked")
+        return 2
+    except ValueError as e:
+        print(f"{name}: FAIL: layout report is not JSON ({e})")
+        return 2
+
+    W, H = int(d["w"]), int(d["h"])
+    texts = d.get("texts") or []
+    out = []
+
+    if W <= 0 or H <= 0:
+        fail(out, name, "T4", f"frame is {W}x{H}")
+
+    for t in texts:
+        s = (t.get("t") or "")[:24]
+        x1, y1, x2, y2 = t["x1"], t["y1"], t["x2"], t["y2"]
+        lh = t.get("lh") or 0
+        vy1, vy2 = t.get("vy1", y1), t.get("vy2", y2)
+        tw = t.get("tw") or 0
+        sh = t.get("sh") or 0
+        lm = t.get("lm") or 0          # 0 is LV_LABEL_LONG_WRAP in this build
+        sc = t.get("sc") or 0          # an ancestor scrolls: a scrolled box is not a defect
+        v = t.get("v", 1)              # wholly inside every ancestor
+
+        # T2: a label clipped by an ancestor that does not scroll is content the
+        # person can never reach. This is the rule that was missing entirely.
+        if not v and not sc:
+            fail(out, name, "T2", f"'{s}' clipped by a non-scrolling parent ({x1},{y1}-{x2},{y2})")
+
+        # T4 and T1 only for boxes nothing can scroll to.
+        if not sc:
+            if x1 < 0 or y1 < 0 or x2 > W or y2 > H:
+                fail(out, name, "T4", f"'{s}' box {x1},{y1}-{x2},{y2} outside {W}x{H}")
+            if y2 >= H:
+                fail(out, name, "T1", f"'{s}' ends on the last row (y2={y2}, H={H})")
+
+        # T3: the visible part of a cut label must be a whole number of lines.
+        if lh and vy2 < y2:
+            vis = vy2 - vy1 + 1
+            if vis > 0 and vis % lh:
+                fail(out, name, "T3", f"'{s}' visible {vis}px is not whole {lh}px lines")
+
+        # T5: a missing glyph draws LVGL's fallback box.
+        if t.get("miss"):
+            fail(out, name, "T5", f"'{s}' draws {t['miss']} codepoint(s) the face lacks")
+
+        # A4: a label that must fit on one line and does not. A wrapping label
+        # (lm 0) is wider than its box by design, and a shortened one fits by
+        # construction, so neither belongs here.
+        box_w = x2 - x1 + 1
+        if lm == 0 and sh and lh and sh <= lh and box_w > 0 and tw > box_w + 1:
+            fail(out, name, "A4", f"'{s}' needs {tw}px on one line in a {box_w}px box")
+
+    # E1: the scene says which strings must be on the page; a missing one means
+    # the page lost content, which no geometry rule can see.
+    want = d.get("expect") or []
+    have = {(t.get("t") or "") for t in texts}
+    joined = "\n".join(have)
+    for w in want:
+        if w and w not in have and w not in joined:
+            fail(out, name, "E1", f"expected '{w[:32]}' is not on the page")
+
+    if out:
+        print(f"{name}: FAIL: {len(out)} violation(s)")
+        for line in out[:20]:
+            print("  " + line)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

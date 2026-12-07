@@ -148,48 +148,6 @@ static hb_result_t body_join(void *ctx, hb_effect_proof_t *p)
     return r;
 }
 
-static hb_result_t body_ap_on(void *ctx, hb_effect_proof_t *p)
-{
-    (void)ctx;
-    const hb_result_t r = (hb_netmgr_ap_start() == HB_OK && hb_web_start() == HB_OK) ? HB_OK : HB_ERR_STATE;
-    char v[48];
-    snprintf(v, sizeof v, "ap_running=%d", hb_netmgr_ap_running() ? 1 : 0);
-    hb_effect_proof_set(p, r == HB_OK && hb_netmgr_ap_running(), "read-back", v);
-    if (r == HB_OK) printf("ap up: %s, token %s\n", hb_netmgr_ap_ssid(), hb_netmgr_token());
-    return r;
-}
-
-static hb_result_t body_ap_off(void *ctx, hb_effect_proof_t *p)
-{
-    (void)ctx;
-    hb_web_stop();
-    hb_netmgr_ap_stop();
-    char v[48];
-    snprintf(v, sizeof v, "ap_running=%d", hb_netmgr_ap_running() ? 1 : 0);
-    hb_effect_proof_set(p, !hb_netmgr_ap_running(), "read-back", v);
-    return HB_OK;
-}
-
-static hb_result_t body_xfer_on(void *ctx, hb_effect_proof_t *p)
-{
-    (void)ctx;
-    hb_netmgr_set_xfer(true);
-    char v[40];
-    snprintf(v, sizeof v, "xfer=%d", hb_netmgr_xfer_enabled() ? 1 : 0);
-    hb_effect_proof_set(p, hb_netmgr_xfer_enabled(), "read-back", v);
-    return HB_OK;
-}
-
-static hb_result_t body_xfer_off(void *ctx, hb_effect_proof_t *p)
-{
-    (void)ctx;
-    hb_netmgr_set_xfer(false);
-    char v[40];
-    snprintf(v, sizeof v, "xfer=%d", hb_netmgr_xfer_enabled() ? 1 : 0);
-    hb_effect_proof_set(p, !hb_netmgr_xfer_enabled(), "read-back", v);
-    return HB_OK;
-}
-
 static hb_result_t body_reboot(void *ctx, hb_effect_proof_t *p)
 {
     (void)ctx;
@@ -200,19 +158,26 @@ static hb_result_t body_reboot(void *ctx, hb_effect_proof_t *p)
     return HB_OK;
 }
 
-/* One write: gate, run, record, and the gate's own reason when it refuses. */
-static bool console_write(const char *name, hb_effect_body_fn body, void *ctx)
+/* One write: gate, run, record, and the gate's own reason when it refuses. The
+ * effect is a parameter because a PIN change is not the same authority as
+ * changing the network: it asks for a bit an operator can grant (Q04). */
+static bool console_write_effect(const char *name, hb_effect_t eff, hb_effect_body_fn body, void *ctx)
 {
     char source[48];
     snprintf(source, sizeof source, "console:%s", name);
     hb_gate_decision_t d = HB_GATE_ALLOW;
-    const hb_result_t r = hb_effect_run_gated(HB_EFFECT_CONSOLE_WRITE, 0, source, body, ctx, &d);
+    const hb_result_t r = hb_effect_run_gated(eff, 0, source, body, ctx, &d);
     if (d != HB_GATE_ALLOW) {
         printf("refused: %s\n", hb_gate_decision_name(d));
         return false;
     }
     if (r != HB_OK) { printf("%s: failed (%d)\n", name, (int)r); return false; }
     return true;
+}
+
+static bool console_write(const char *name, hb_effect_body_fn body, void *ctx)
+{
+    return console_write_effect(name, HB_EFFECT_CONSOLE_WRITE, body, ctx);
 }
 
 /* ---------------------------------------------------------------- dispatch */
@@ -290,11 +255,11 @@ static void run(char *line)
         if (!strncmp(arg ? arg : "", "set ", 4)) {
             wargs_t w; memset(&w, 0, sizeof w);
             snprintf(w.a, sizeof w.a, "%.19s", arg + 4);
-            if (console_write("lock-set", body_lock_set, &w)) printf("PIN set\n");
+            if (console_write_effect("lock-set", HB_EFFECT_LOCK_SET, body_lock_set, &w)) printf("PIN set\n");
         } else if (!strncmp(arg ? arg : "", "clear ", 6)) {
             wargs_t w; memset(&w, 0, sizeof w);
             snprintf(w.a, sizeof w.a, "%.19s", arg + 6);
-            if (console_write("lock-clear", body_lock_clear, &w)) printf("PIN cleared\n");
+            if (console_write_effect("lock-clear", HB_EFFECT_LOCK_SET, body_lock_clear, &w)) printf("PIN cleared\n");
         } else {
             printf("usage: lock [set <pin> | clear <pin>]\n");
         }
@@ -309,14 +274,15 @@ static void run(char *line)
         return;
     }
     if (!strcmp(line, "ap")) {
-        if (arg && !strcmp(arg, "on")) { if (console_write("ap-on", body_ap_on, NULL)) printf("ap up\n"); }
-        else if (arg && !strcmp(arg, "off")) { if (console_write("ap-off", body_ap_off, NULL)) printf("ap down\n"); }
+        if (arg && !strcmp(arg, "on")) { if (console_write("ap-on", hb_netmgr_effect_ap_on, NULL))
+            printf("ap up: %s, token %s\n", hb_netmgr_ap_ssid(), hb_netmgr_token()); }
+        else if (arg && !strcmp(arg, "off")) { if (console_write("ap-off", hb_netmgr_effect_ap_off, NULL)) printf("ap down\n"); }
         else printf("ap is %s; usage: ap on|off\n", hb_netmgr_ap_running() ? "up" : "down");
         return;
     }
     if (!strcmp(line, "xfer")) {
-        if (arg && !strcmp(arg, "on")) { if (console_write("xfer-on", body_xfer_on, NULL)) printf("transfer on: token still required\n"); }
-        else if (arg && !strcmp(arg, "off")) { if (console_write("xfer-off", body_xfer_off, NULL)) printf("transfer off\n"); }
+        if (arg && !strcmp(arg, "on")) { if (console_write("xfer-on", hb_netmgr_effect_xfer_on, NULL)) printf("transfer on: token still required\n"); }
+        else if (arg && !strcmp(arg, "off")) { if (console_write("xfer-off", hb_netmgr_effect_xfer_off, NULL)) printf("transfer off\n"); }
         else printf("transfer is %s; usage: xfer on|off\n", hb_netmgr_xfer_enabled() ? "on" : "off");
         return;
     }

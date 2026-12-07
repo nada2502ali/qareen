@@ -111,7 +111,10 @@ static void tick_cb(lv_timer_t *t)
     if (s_forced >= 0) { lv_timer_del(t); return; }
     s_stage++;
     stage_apply(s_stage);
-    if (s_stage >= 4) {
+    /* Five stages, five ticks. The terminal condition was 4, so the last frame -
+     * the one that carries the fail state - never appeared, and stage_apply()'s
+     * stage-5 branch was dead code the design and the renders still showed (Q23). */
+    if (s_stage >= 5) {
         hb_ui_after_boot();
         if (s_root) lv_obj_add_flag(s_root, LV_OBJ_FLAG_HIDDEN);
         lv_timer_del(t);

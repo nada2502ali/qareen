@@ -1,5 +1,7 @@
 #include "hb_netmgr.h"
 #include "hb_config.h"
+#include "hb_effect.h"
+#include "hb_web.h"
 #include "hb_log.h"
 #include "esp_random.h"
 #include "esp_wifi.h"
@@ -111,3 +113,51 @@ hb_result_t hb_netmgr_forget(void)
 
 bool hb_netmgr_joined(void) { return s_joined; }
 const char *hb_netmgr_ip(void) { return s_ip; }
+
+/* --- the management AP and the transfer switch, as gated effects -----------
+ * The console reached these through hb_effect_run_gated() and the Settings screen
+ * called hb_netmgr_ap_start() and hb_web_start() straight from a button handler:
+ * one tap brought up a WPA2 access point and a file server with no authorisation,
+ * no record and no permission check, while the console refused the same action
+ * without a token. The bodies live here so both surfaces run the same code, and
+ * each carries the read-back proof the console already had. */
+hb_result_t hb_netmgr_effect_ap_on(void *ctx, hb_effect_proof_t *p)
+{
+    (void)ctx;
+    const hb_result_t r = (hb_netmgr_ap_start() == HB_OK && hb_web_start() == HB_OK) ? HB_OK : HB_ERR_STATE;
+    char v[48];
+    snprintf(v, sizeof v, "ap_running=%d", hb_netmgr_ap_running() ? 1 : 0);
+    hb_effect_proof_set(p, r == HB_OK && hb_netmgr_ap_running(), "read-back", v);
+    return r;
+}
+
+hb_result_t hb_netmgr_effect_ap_off(void *ctx, hb_effect_proof_t *p)
+{
+    (void)ctx;
+    hb_web_stop();
+    hb_netmgr_ap_stop();
+    char v[48];
+    snprintf(v, sizeof v, "ap_running=%d", hb_netmgr_ap_running() ? 1 : 0);
+    hb_effect_proof_set(p, !hb_netmgr_ap_running(), "read-back", v);
+    return HB_OK;
+}
+
+hb_result_t hb_netmgr_effect_xfer_on(void *ctx, hb_effect_proof_t *p)
+{
+    (void)ctx;
+    hb_netmgr_set_xfer(true);
+    char v[40];
+    snprintf(v, sizeof v, "xfer=%d", hb_netmgr_xfer_enabled() ? 1 : 0);
+    hb_effect_proof_set(p, hb_netmgr_xfer_enabled(), "read-back", v);
+    return HB_OK;
+}
+
+hb_result_t hb_netmgr_effect_xfer_off(void *ctx, hb_effect_proof_t *p)
+{
+    (void)ctx;
+    hb_netmgr_set_xfer(false);
+    char v[40];
+    snprintf(v, sizeof v, "xfer=%d", hb_netmgr_xfer_enabled() ? 1 : 0);
+    hb_effect_proof_set(p, !hb_netmgr_xfer_enabled(), "read-back", v);
+    return HB_OK;
+}

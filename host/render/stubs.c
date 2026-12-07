@@ -1,3 +1,4 @@
+#include "hb_effect.h"
 #include "hb_boottrust.h"
 // Host-side backends for the renderer. Everything here replaces a service that
 // needs FreeRTOS or a radio; the render caption in docs/screens/README.md says
@@ -172,6 +173,12 @@ const char *hb_netmgr_ap_pass(void) { return "----------------"; }
 const char *hb_netmgr_token(void) { return "----------------"; }
 bool hb_netmgr_xfer_enabled(void) { return false; }
 hb_result_t hb_netmgr_set_xfer(bool on) { (void)on; return HB_OK; }
+/* The AP and transfer effects are real bodies in hb_netmgr.c, which the harness
+ * does not compile: it renders screens and never presses a button. */
+hb_result_t hb_netmgr_effect_ap_on(void *ctx, hb_effect_proof_t *p) { (void)ctx; (void)p; return HB_ERR_NO_HW; }
+hb_result_t hb_netmgr_effect_ap_off(void *ctx, hb_effect_proof_t *p) { (void)ctx; (void)p; return HB_OK; }
+hb_result_t hb_netmgr_effect_xfer_on(void *ctx, hb_effect_proof_t *p) { (void)ctx; (void)p; return HB_OK; }
+hb_result_t hb_netmgr_effect_xfer_off(void *ctx, hb_effect_proof_t *p) { (void)ctx; (void)p; return HB_OK; }
 hb_result_t hb_web_start(void) { return HB_OK; }
 void hb_web_stop(void) {}
 bool hb_web_running(void) { return false; }

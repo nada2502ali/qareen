@@ -51,27 +51,42 @@ static void pin_cb(lv_event_t *e)
     say2("Pin changed. Nothing read yet.", "Pin changed; not read", HB_C_TXT2);
 }
 
+/* The drive, as an effect body: the pin moves inside the gate rather than after
+ * it. This used to call hb_hal_gpio_write() and then hb_effect_record(), which
+ * wrote a record describing an action nothing had authorised - the effects table
+ * said the drive was gated and the code recorded it as if it had been (Q41). */
+static hb_result_t body_drive(void *ctx, hb_effect_proof_t *p)
+{
+    (void)ctx;
+    hb_hal_gpio_config(s_pin, true);
+    hb_hal_gpio_write(s_pin, s_level);
+    // A drive that returned success is not a pin that moved. Read it back and
+    // report what the pin actually says: evidence as an observation rather than a
+    // return code.
+    int back = -1;
+    const bool read_ok = hb_hal_gpio_read(s_pin, &back) == HB_OK;
+    char obs[48];
+    snprintf(obs, sizeof(obs), "pin=%d wrote=%d read=%d", s_pin, s_level ? 1 : 0, back);
+    hb_effect_proof_set(p, read_ok && back == (s_level ? 1 : 0), "read-back", obs);
+    return read_ok ? HB_OK : HB_ERR_NO_HW;
+}
+
 static void drive_cb(lv_event_t *e)
 {
     (void)e;
     s_level = !s_level;
-    hb_hal_gpio_config(s_pin, true);
-    hb_hal_gpio_write(s_pin, s_level);
-    // A drive that returned success is not a pin that moved. Read it back and
-    // record what the pin actually says: this is the first effect in the product
-    // whose evidence is an observation rather than a return code.
-    int back = -1;
-    const bool read_ok = hb_hal_gpio_read(s_pin, &back) == HB_OK;
-    hb_effect_proof_t proof;
-    char obs[48];
-    snprintf(obs, sizeof(obs), "pin=%d wrote=%d read=%d", s_pin, s_level ? 1 : 0, back);
-    hb_effect_proof_set(&proof, read_ok && back == (s_level ? 1 : 0), "read-back", obs);
-    hb_effect_record(HB_EFFECT_GPIO_DRIVE, 0, "gpio", read_ok ? HB_OK : HB_ERR_NO_HW, &proof);
+    hb_gate_decision_t d = HB_GATE_ALLOW;
+    const hb_result_t r = hb_effect_run_gated(HB_EFFECT_GPIO_DRIVE, 0, "gpio", body_drive, NULL, &d);
     set_level_text();
+    if (d != HB_GATE_ALLOW) {
+        say(hb_gate_decision_name(d), HB_C_WARN);
+        hb_appbox_set_state(s_box, "REFUSED", HB_C_WARN);
+        return;
+    }
     char b[64];
     snprintf(b, sizeof(b), "GPIO %d driven %s", s_pin, s_level ? "high" : "low");
-    say(proof.proved ? b : "Driven, but the pin did not read back",
-        proof.proved ? HB_C_OK : HB_C_WARN);
+    say(r == HB_OK ? b : "Driven, but the pin did not read back",
+        r == HB_OK ? HB_C_OK : HB_C_WARN);
     hb_appbox_set_state(s_box, "DRIVEN", HB_C_OK);
 }
 

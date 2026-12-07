@@ -7,6 +7,7 @@
 #include "hb_event.h"
 #include "hb_log.h"
 #include "hb_perm.h"
+#include "hb_lock.h"
 #include "hb_scope.h"
 #include "hb_app.h"
 #include "hb_hal.h"
@@ -43,12 +44,24 @@ void qareen_start(void)
     hb_perm_init();
     hb_scope_init();
 
-    hb_display_init();
+    /* The board bring-up owns the profile and the buses, and the display needs
+     * both: the panel driver is chosen from the profile and draws over SPI2. The
+     * display used to be initialised first, so the profile was still NULL, the
+     * panel returned "no driver", and every board booted headless with a log line
+     * that read like a missing driver rather than a missing call. */
     boot_sequence();
+    hb_lock_init();
+    const hb_result_t disp = hb_display_init();
     hb_netmgr_init();
     hb_console_start();
-    hb_ui_init();
-    hb_ui_boot();
+    if (disp == HB_OK) {
+        hb_ui_init();
+        hb_ui_boot();
+    } else {
+        /* No display, no UI: building widgets against a NULL screen is a crash on
+         * a device that could still be useful over the console. */
+        HB_LOGE("boot", "no display: console and apps only, no screen");
+    }
 
     uint32_t last = 0;
     for (;;) {

@@ -7,6 +7,7 @@
 #include <string.h>
 
 static bool s_set;
+static bool s_loaded;
 static uint8_t s_tries;
 static uint64_t s_wait_until_ms;
 
@@ -35,9 +36,18 @@ void hb_lock_init(void)
     s_set = h[0] != 0;
     s_tries = 0;
     s_wait_until_ms = 0;
+    s_loaded = true;
 }
 
-bool hb_lock_is_set(void) { return s_set; }
+/* A reader that arrives before the boot sequence has no way of knowing whether a
+ * PIN exists, and the old answer was "no", which unlocked the device: the hash
+ * sat in NVS unused and the launcher opened without a prompt on every boot. */
+static void ensure_loaded(void)
+{
+    if (!s_loaded) hb_lock_init();
+}
+
+bool hb_lock_is_set(void) { ensure_loaded(); return s_set; }
 
 hb_result_t hb_lock_set(const char *pin)
 {
@@ -97,6 +107,7 @@ uint32_t hb_lock_wait_s(void)
 
 bool hb_lock_verify(const char *pin)
 {
+    ensure_loaded();
     if (!s_set || !pin) return false;
     if (hb_lock_wait_s()) return false;
 

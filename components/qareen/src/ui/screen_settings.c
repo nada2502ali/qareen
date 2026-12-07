@@ -9,6 +9,7 @@
 #include "hb_ui.h"
 #include "hb_lock.h"
 #include "hb_netmgr.h"
+#include "hb_effect.h"
 #include "hb_web.h"
 #include "hb_apps.h"
 #include <stdio.h>
@@ -43,19 +44,32 @@ static void add_perm(lv_obj_t *col, uint32_t bit)
 }
 
 
+/* Both of these used to call the network manager directly from a button handler:
+ * one tap brought up a WPA2 access point and the file server with no
+ * authorisation, no record and no permission check, while the console refused the
+ * same action without a token. They now run the same gated effect the console
+ * runs, with the same body and the same read-back proof (Q09). */
+static void run_gated(const char *source, hb_effect_body_fn body)
+{
+    hb_gate_decision_t d = HB_GATE_ALLOW;
+    const hb_result_t r = hb_effect_run_gated(HB_EFFECT_CONSOLE_WRITE, 0, source, body, NULL, &d);
+    if (d != HB_GATE_ALLOW) HB_LOGW("settings", "%s refused: %s", source, hb_gate_decision_name(d));
+    else if (r != HB_OK) HB_LOGW("settings", "%s failed (%d)", source, (int)r);
+    hb_ui_refresh_settings();
+}
+
 static void ap_toggle(lv_event_t *e)
 {
     (void)e;
-    if (hb_netmgr_ap_running()) { hb_web_stop(); hb_netmgr_ap_stop(); }
-    else if (hb_netmgr_ap_start() == HB_OK) hb_web_start();
-    hb_ui_refresh_settings();
+    if (hb_netmgr_ap_running()) run_gated("settings:ap-off", hb_netmgr_effect_ap_off);
+    else run_gated("settings:ap-on", hb_netmgr_effect_ap_on);
 }
 
 static void xfer_toggle(lv_event_t *e)
 {
     (void)e;
-    hb_netmgr_set_xfer(!hb_netmgr_xfer_enabled());
-    hb_ui_refresh_settings();
+    if (hb_netmgr_xfer_enabled()) run_gated("settings:xfer-off", hb_netmgr_effect_xfer_off);
+    else run_gated("settings:xfer-on", hb_netmgr_effect_xfer_on);
 }
 
 void hb_screen_settings_build(lv_obj_t *parent)
@@ -102,6 +116,10 @@ void hb_screen_settings_build(lv_obj_t *parent)
     add_perm(pcol, HB_PERM_HW_GPIO);
     add_perm(pcol, HB_PERM_HW_NFC);
     add_perm(pcol, HB_PERM_RF_TX);
+    // The bit the console's administrative commands ask for. Without a row here it
+    // could never be granted from any surface, so every console write was refused
+    // for the life of the device, including the recovery path for a forgotten PIN.
+    add_perm(pcol, HB_PERM_SYS_ADMIN);
 
     // management column: off by default, and the token is only readable on the
     // device itself.

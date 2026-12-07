@@ -103,7 +103,17 @@ hb_result_t hb_app_launch(const char *id)
                  (sc && sc->token_installed) ? sc->token_id : "none",
                  (sc && sc->token_installed) ? sc->operator_name : "-",
                  hb_scope_confirmed() ? 1 : 0);
-        hb_evidence_write("authorisation.log", rec, strlen(rec), id, sha, sizeof(sha));
+        /* C01 says an offensive app cannot start without an authorisation record
+         * written first. The write's result was discarded, so on a device with no
+         * card, an unformatted card or a full one, the app started and the case
+         * file had no record of the launch - the claim was true of the code path
+         * and false of the product. A card failure is a refusal a person can act
+         * on, so the launch stops here and says why (Q22). */
+        const hb_result_t wr = hb_evidence_write("authorisation.log", rec, strlen(rec), id, sha, sizeof(sha));
+        if (wr != HB_OK) {
+            HB_LOGE("app", "%s refused: authorisation record not written (%d)", id, (int)wr);
+            return HB_ERR_STATE;
+        }
         HB_LOGI("app", "%s authorised under %s", id, (sc && sc->cidr[0]) ? sc->cidr : "no scope");
     }
     if (s->app->start) {

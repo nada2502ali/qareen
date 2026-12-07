@@ -42,19 +42,12 @@ int hb_panel_height(void) { return s_h; }
 
 static hb_result_t panel_spi(const hb_board_profile_t *p)
 {
-    spi_bus_config_t bus = {
-        .mosi_io_num = p->mosi,
-        .miso_io_num = -1,
-        .sclk_io_num = p->sclk,
-        .quadwp_io_num = -1,
-        .quadhd_io_num = -1,
-        .max_transfer_sz = p->width * 80 * 2,
-    };
-    esp_err_t e = spi_bus_initialize(HB_LCD_HOST, &bus, SPI_DMA_CH_AUTO);
-    if (e != ESP_OK && e != ESP_ERR_INVALID_STATE) {
-        HB_LOGE("panel", "spi bus init failed: %s", esp_err_to_name(e));
-        return HB_ERR;
-    }
+    /* The bus belongs to the board bring-up (hb_hal_init), which sizes it for
+     * this panel's largest flush. Initialising it here as well meant two owners
+     * and two limits for one host: the second call got "already installed", was
+     * tolerated by design, and the panel then drew through a bus whose limit may
+     * have been a radio frame. The panel is a client. */
+    esp_err_t e;
 
     esp_lcd_panel_io_spi_config_t io_cfg = {
         .cs_gpio_num = p->cs,

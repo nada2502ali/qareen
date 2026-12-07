@@ -78,7 +78,7 @@ hb_result_t hb_hal_ir_send_nec(uint16_t a, uint8_t c) { (void)a; (void)c; return
 bool hb_hal_nfc_present(void) { return true; }
 hb_result_t hb_hal_nfc_poll(char *u, size_t n) { if (u && n) u[0] = 0; return HB_ERR_NO_HW; }
 bool hb_hal_subghz_present(void) { return true; }
-hb_result_t hb_hal_subghz_status(char *o, size_t n) { snprintf(o, n, "CC1101 ready, RX only"); return HB_OK; }
+hb_result_t hb_hal_subghz_status(char *o, size_t n) { snprintf(o, n, "CC1101 answers on SPI, no receive path yet"); return HB_OK; }
 size_t hb_hal_sensor_count(void) { return 2; }
 const char *hb_hal_sensor_chip(size_t i) { return i == 0 ? "SHT3x" : "unclaimed"; }
 bool hb_hal_sensor_has_driver(size_t i) { return i == 0; }

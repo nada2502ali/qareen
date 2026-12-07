@@ -5,7 +5,7 @@ aliases: [handover, phase1-handover]
 ---
 # Handover: the tree as it stands
 
-This is the state of the tree at `4c39f2f` on `main`, written for the audit pass: what is here, what each file is for, what the boards are, and where the weak points are. It describes the code, not the plan; the plan is `docs/PLAN/`.
+This is the state of the tree on `main` at the commit that carries this line, written for the audit pass and updated with every fix pass (the archive the auditor read was `e1e65e9`): what is here, what each file is for, what the boards are, and where the weak points are. It describes the code, not the plan; the plan is `docs/PLAN/`.
 
 **Read this first:** nothing in this tree has run on hardware. Every claim below is compile-verified or render-verified, and the two are labelled. Where a fact can only come from a board, it is listed under *Fragile places* as unverified rather than stated.
 

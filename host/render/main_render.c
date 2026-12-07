@@ -1,5 +1,7 @@
 // Renders the real UI sources to PNG-ready frames. Not part of the firmware.
 #include <stdio.h>
+#include <sys/stat.h>
+#include <errno.h>
 #include <string.h>
 #include <stdlib.h>
 #include "lvgl.h"
@@ -172,8 +174,43 @@ static const char *const *expect_for(const char *name, const char *app)
     return NULL;
 }
 
+/* Every frame is written here, and the directory is created rather than assumed:
+ * on a machine where /tmp/hb-render did not exist, ./render exited 0 having
+ * written nothing, the sweep's glob matched nothing, and it printed "0 frames, 0
+ * failed" and exited 0. A clean run that checked nothing is the worst report a
+ * harness can give (audit Q43). */
+#define HB_OUT_DIR "/tmp/hb-render"
+#define HB_OUT_MANIFEST HB_OUT_DIR "/frames.txt"
+
+static int out_dir_ready(void)
+{
+    static int ready = -1;
+    if (ready < 0) {
+        if (mkdir(HB_OUT_DIR, 0777) != 0 && errno != EEXIST) {
+            fprintf(stderr, "cannot create %s: %s\n", HB_OUT_DIR, strerror(errno));
+            ready = 0;
+        } else {
+            ready = 1;   // the caller clears the manifest per board, not per process
+        }
+    }
+    return ready == 1;
+}
+
+static void manifest_add(const char *name)
+{
+    FILE *m = fopen(HB_OUT_MANIFEST, "a");
+    if (!m) return;
+    fprintf(m, "%s\n", name);
+    fclose(m);
+}
+
 static void dump(const char *name)
 {
+    if (!out_dir_ready()) {
+        fprintf(stderr, "refusing to render %s: no output directory\n", name);
+        exit(2);
+    }
+    manifest_add(name);
     // Reset, then force one refresh of the active screen, so the report and the
     // frame describe the same drawing: only the visible screen's boxes.
     hb_lay_reset();

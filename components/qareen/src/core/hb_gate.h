@@ -30,6 +30,7 @@ typedef enum {
     HB_EFFECT_FLOOD,          // a class the register refuses
     HB_EFFECT_GPIO_DRIVE,     // drive a pin on the header: an action on the world
     HB_EFFECT_CONSOLE_WRITE,  // a serial console command that changes the device
+    HB_EFFECT_LOCK_SET,       // set or clear the device PIN, from the device itself
     HB_EFFECT__COUNT
 } hb_effect_t;
 
@@ -83,6 +84,12 @@ static inline uint32_t hb_gate_effect_perm(hb_effect_t e)
     // the network it joins, the management access point, a restart. It carries
     // the same bit as the other administrative effects.
     case HB_EFFECT_CONSOLE_WRITE: return HB_PERM_SYS_ADMIN;
+    // A PIN change is the person proving presence on the physical device, not a
+    // privileged action on the world. It asks for a bit an operator can grant,
+    // because requiring SYS_ADMIN here locked out the documented recovery path for
+    // a forgotten PIN: nothing in the UI could grant that bit, so `lock clear`
+    // was refused for the life of the device (Q04).
+    case HB_EFFECT_LOCK_SET:      return HB_PERM_HW_GPIO;
     default:                   return 0;
     }
 }
@@ -101,6 +108,7 @@ static inline const char *hb_gate_effect_name(hb_effect_t e)
     case HB_EFFECT_FLOOD:       return "flood";
     case HB_EFFECT_GPIO_DRIVE:  return "pin drive";
     case HB_EFFECT_CONSOLE_WRITE: return "console write";
+    case HB_EFFECT_LOCK_SET:      return "lock change";
     default:                    return "?";
     }
 }
