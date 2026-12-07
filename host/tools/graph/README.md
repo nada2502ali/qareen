@@ -47,13 +47,29 @@ check for it, and fail loudly; it must not download 2 GB on a commit.
    produced two different `merged.json` files. `build_feature_map.sh` pins the layout and `build_layer.py`
    normalises the prefix to `qareen::`; with both, two runs in differently named workdirs are byte-identical.
 
+## Two c2cpg defects, written down because they are silent
+
+1. **A path component named exactly `tests` is dropped.** No error, no warning, no entry in the scan report.
+   Proved with a four-directory probe: `host/tests`, `host/tst`, `host/testsuite`, `host/unit`, each holding
+   one trivial `.c`; the scan contained three files and the one under `host/tests` was not among them. It is a
+   rule about the directory name, not about the code. On Qareen this hid all 29 files of `host/tests`,
+   including every test caller.
+   `build_feature_map.sh` renames `host/tests` to `host/testsuite` in its private copy and maps both the path
+   form and the slug form (`host_testsuite_`) back afterwards, in the dumps and in graphify's own graph.
+   Use a temp name that cannot collide if you change this; `host/testsuite` collided with 8 existing ids.
+2. **A file whose `#include` does not resolve is dropped**, also silently, and it does not appear in the scan
+   report either. Passing the include paths (`host/port/include`, the cbmc stub dir, `components/qareen/include`)
+   recovered 7 of the 37 files that were missing on Qareen at 116db38.
+
+`cpg.sh` prints `parsed .c N of M` and warns when N < M. That line is the point: a parser that reports zero
+errors while reading two thirds of a tree is the failure mode this whole directory exists to avoid.
+
 ## What the two tools are each blind to
 
 Measured on 116db38, and the reason `callers.sh` prints disagreements instead of trusting one side:
 
-- Joern parsed 82 of the 119 `.c` files. The 37 it dropped are every file under `host/tests/`, the six font
-  data files and `hb_manifest_gen.c`: c2cpg drops a file it cannot parse, silently. So Joern's caller list
-  never includes a test caller.
+- Joern parses 119 of 119 only after the rename and the include paths above; without them it read 82, and with
+  the includes alone 89. Either way the missing files are invisible in the report.
 - graphify parses all of them but loses call edges inside files it does parse. On
   `hb_hal_radio_acquire` it missed `app_ble.c`, `app_nfc.c` and `app_wifi.c`, which Joern has.
 
