@@ -14,6 +14,15 @@ void hb_perm_init(void)
 
 uint32_t hb_perm_granted(void) { return s_granted; }
 
+/* Q188: the event is a property of the mask changing, not a step each function remembers to
+ * take. A grant published HB_EV_PERM_DENIED and both revoke paths published nothing, so the
+ * listener the comment promised would have been told the opposite of a grant and been blind
+ * to every revocation - and the Settings toggle takes the revoke path half the time. */
+static void perm_changed(uint32_t before)
+{
+    if (s_granted != before) hb_event_publish_simple(HB_EV_PERM_CHANGED, 0, 0);
+}
+
 bool hb_perm_check(uint32_t mask) { return (s_granted & mask) == mask; }
 
 hb_result_t hb_perm_grant(uint32_t mask)
@@ -21,25 +30,28 @@ hb_result_t hb_perm_grant(uint32_t mask)
     uint32_t before = s_granted;
     s_granted |= mask;
     hb_config_set_i32(KEY, (int32_t)s_granted);
-    if (s_granted != before) {
-        hb_event_publish_simple(HB_EV_PERM_CHANGED, 0, 0);  // listeners refresh permission views
+    perm_changed(before);
+    if (s_granted != before)
         HB_LOGI("perm", "granted 0x%08x -> 0x%08x", (unsigned)mask, (unsigned)s_granted);
-    }
     return HB_OK;
 }
 
 hb_result_t hb_perm_revoke(uint32_t mask)
 {
+    const uint32_t before = s_granted;
     s_granted &= ~mask;
     hb_config_set_i32(KEY, (int32_t)s_granted);
+    perm_changed(before);
     HB_LOGW("perm", "revoked 0x%08x -> 0x%08x", (unsigned)mask, (unsigned)s_granted);
     return HB_OK;
 }
 
 void hb_perm_revoke_all(void)
 {
+    const uint32_t before = s_granted;
     s_granted = 0;
     hb_config_set_i32(KEY, 0);
+    perm_changed(before);
     HB_LOGW("perm", "all permissions revoked");
 }
 
