@@ -15,6 +15,7 @@
 #include <dirent.h>
 #include <sys/stat.h>
 #include "esp_http_server.h"
+#include "mbedtls/sha256.h"
 
 static httpd_handle_t s_srv;
 
@@ -289,12 +290,23 @@ static esp_err_t put_file(httpd_req_t *r)
     int left = r->content_len;
     size_t total = 0;
     bool bad = false;
+    /* Q222: the record of a remote write named the file and its size, never its bytes, and
+     * rename replaces silently - so a first write of a scope token and a swapped one were the
+     * same record with different timestamps, and when a device refuses everything because the
+     * token will not verify, neither the device nor the recipient could say whether the token
+     * on the card was the one the station issued. The digest is of the stream as it is written,
+     * not of a read-back, and it is streamed because hb_sha256 is one-shot and a 256 KB buffer
+     * on a device that reports its low heap is not an option. */
+    mbedtls_sha256_context sha;
+    mbedtls_sha256_init(&sha);
+    const bool hashing = (mbedtls_sha256_starts(&sha, 0) == 0);
     while (left > 0) {
         const int want = left < (int)sizeof buf ? left : (int)sizeof buf;
         const int got = httpd_req_recv(r, buf, (size_t)want);
         if (got <= 0) { bad = true; break; }
         const size_t w = fwrite(buf, 1, (size_t)got, f);
         if (w != (size_t)got) { bad = true; break; }
+        if (hashing) mbedtls_sha256_update(&sha, (const unsigned char *)buf, w);
         total += w;
         left -= got;
     }
@@ -320,8 +332,16 @@ static esp_err_t put_file(httpd_req_t *r)
         char obs[160];
         snprintf(obs, sizeof obs, "inbox/%.64s %u bytes, renamed into place", name, (unsigned)total);
         hb_effect_proof_set(&proof, true, "ungated: management token", obs);
+        if (hashing) {
+            unsigned char dig[32];
+            if (mbedtls_sha256_finish(&sha, dig) == 0) {
+                for (int i = 0; i < 32; i++)
+                    snprintf(proof.digest + i * 2, 3, "%02x", dig[i]);
+            }
+        }
         hb_effect_record(HB_EFFECT_CARD_WRITE, 0, "web:inbox", HB_OK, &proof);
     }
+    mbedtls_sha256_free(&sha);
     if (bad) {
         remove(tmp);
         HB_LOGE("web", "inbox/%s not stored: %u of %d bytes", name, (unsigned)total, (int)r->content_len);

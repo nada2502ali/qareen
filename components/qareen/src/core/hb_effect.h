@@ -27,11 +27,18 @@
 
 #define HB_EFFECT_PROOF_KIND 16
 #define HB_EFFECT_PROOF_VALUE 64
+/* Q222: the digest of the bytes an effect wrote, when the effect has bytes. 64 hex characters
+ * plus a NUL plus slack, because a truncated digest cannot answer the question it exists for:
+ * "is the file on the card the one that was sent". It is a field of its own rather than folded
+ * into value, because value carries the observation in the effect's own terms and a caller that
+ * has both must not have to choose which one to lose. */
+#define HB_EFFECT_PROOF_DIGEST 72
 
 typedef struct {
     bool proved;                            // the effect was observed to have happened
     char kind[HB_EFFECT_PROOF_KIND];        // "read-back", "nonce", "rx-count", ...
     char value[HB_EFFECT_PROOF_VALUE];      // the observation, as the effect reports it
+    char digest[HB_EFFECT_PROOF_DIGEST];    // sha256 of the bytes written, hex, or empty
 } hb_effect_proof_t;
 
 // The body of an effect: does the work and fills in whatever proof it can.
