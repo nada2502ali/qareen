@@ -504,3 +504,28 @@ own wording, and the owner's decision about the posture.
 
 Not built until he answers. The other eight extras do not depend on it and do
 not wait.
+
+## D80. A board is a manifest entry plus one interface file
+
+The board list stops being three LilyGO panels and becomes whatever declares
+itself in a manifest. The firmware reads panel, pins, buses, devices, input model
+and power from that file; the capability layer turns the declared devices into app
+availability, so a board with no CC1101 says so without a compile-time switch.
+
+Sub-GHz over CC1101, NRF24, NFC, IR and GPS are declared as bus plus device, in
+the same file, and each needs a HAL interface, a host-side fake and a claim row.
+
+The porting contract is written down and is testable: if a new board needs a
+change anywhere outside its manifest and its interface file, the abstraction is
+the defect.
+
+Tier order: our own class of ESP32-S3 handhelds first, then keyboard and encoder
+boards, then external radios once the arbiter and the manifest are real. The
+census is Launcher's public device manifest, 79 builds across 9 vendors.
+
+Verification gains a second honest tier. The harness can run the firmware against
+a simulated HAL and diff frames against golden references, which proves that a
+screen renders and that a flow runs; it can never prove hardware. The register
+therefore needs SIMULATED below HARDWARE-PROVEN, and the collision this creates
+with the current UNVERIFIED state is written up in BOARD-PROFILES.md rather than
+resolved by assumption.
