@@ -160,6 +160,31 @@ int main(void)
     snprintf(cmd, sizeof cmd, "%s/chain/CASE-9003.json", root);
     check("the state lives outside the case directory now", exists(cmd));
 
+    /* Q214: a checkpoint this device cannot check is not a broken chain. The middle branch needs no
+     * writer: the blob is written onto the card directly, which is what a station's checkpoint
+     * would be. On the pre-Q214 tree this returns CHAIN_BROKEN, so the check is discriminating. */
+    {
+        char sig[512];
+        snprintf(sig, sizeof sig, "%s/cases/CASE-9003/chain.sig", root);
+        FILE *sf = fopen(sig, "wb");
+        if (sf) {
+            const unsigned char key_id[4] = { 0x44, 0x33, 0x22, 0x11 };
+            unsigned char body[64] = { 0 };
+            fwrite(key_id, 1, 4, sf);
+            fwrite(body, 1, sizeof body, sf);
+            fclose(sf);
+        }
+        check("a checkpoint can be placed on the card", exists(sig));
+        check("the case opens again", hb_evidence_case_begin("CASE-9003", "migration") == HB_OK);
+        char why9[200] = "";
+        const hb_result_t v9 = hb_evidence_verify(why9, sizeof why9);
+        printf("  verify with a checkpoint and no key: %d (%s)\n", (int)v9, why9);
+        check("a checkpoint this device cannot check is UNCHECKED, not BROKEN",
+              v9 == HB_ERR_CHAIN_UNCHECKED);
+        check("and it is not reported as a broken chain", v9 != HB_ERR_CHAIN_BROKEN);
+        remove(sig);
+    }
+
     /* The attack the auditor ran: keep a two-record state, write two more, then put the old state
      * back in the old location and shorten the index to match it. */
     check("a fourth case begins", hb_evidence_case_begin("CASE-9004", "rollback") == HB_OK);

@@ -768,7 +768,22 @@ hb_result_t hb_evidence_verify(char *why, size_t wn)
             if (got > 4) {
                 const uint32_t key_id = (uint32_t)blob[0] | ((uint32_t)blob[1] << 8) |
                                         ((uint32_t)blob[2] << 16) | ((uint32_t)blob[3] << 24);
-                if (hb_evidence_verify_head_sig(blob + 4, got - 4, key_id) != HB_OK) {
+                /* Q214: this returned CHAIN_BROKEN for two different things - a device with no key,
+                 * and a checkpoint that is present and forged. The day a station writes a
+                 * checkpoint, every unprovisioned device would have told its operator the chain was
+                 * broken, on records that agree with each other and are fine. Three verdicts now:
+                 * no checkpoint is UNCHECKED-adjacent (UNSIGNED below), a checkpoint this device
+                 * cannot check is CHAIN_UNCHECKED, and a signature that is wrong is CHAIN_BROKEN -
+                 * the only one of the three that is a finding about the evidence. */
+                const hb_result_t vr = hb_evidence_verify_head_sig(blob + 4, got - 4, key_id);
+                if (vr == HB_ERR_MANIFEST_KEY) {
+                    if (why) snprintf(why, wn, "%u records agree with each other; a signed head is on "
+                                      "the card under key %u and this device holds no key to check "
+                                      "it, so it is unverified here and checkable by whoever holds "
+                                      "that key", (unsigned)n, (unsigned)key_id);
+                    return HB_ERR_CHAIN_UNCHECKED;
+                }
+                if (vr != HB_OK) {
                     if (why) snprintf(why, wn, "the saved head does not verify against key %u",
                                       (unsigned)key_id);
                     return HB_ERR_CHAIN_BROKEN;
