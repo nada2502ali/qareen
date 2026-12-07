@@ -6,6 +6,14 @@
 #include <stdio.h>
 #include <string.h>
 
+// The receive-only caveat, in the list rather than beside it: it is nine lines on a
+// 170 px board, and the rows and the button need the room it was taking.
+#define DEFENSE_NOTE \
+    "Receive only: these are the frames this radio can hear. It cannot see a network " \
+    "it is out of range of, and it transmits nothing. One sweep is 13 channels at a " \
+    "400 ms dwell, 5.2 s per cycle, so a 1 s burst is heard on about 27% of sweeps. " \
+    "Loss inside the radio itself cannot be measured from here; only our own drops are."
+
 #define MAX_SSID 10
 #define MAX_BSS 8
 
@@ -131,6 +139,8 @@ static void refresh(void)
 {
     if (!s_list) return;
     lv_obj_clean(s_list);
+    // Re-added on every rebuild: the caveat is part of the list, not decoration.
+    hb_app_note(s_list, DEFENSE_NOTE, HB_C_TXT2);
     char b[40];
     // Liveness before anything else: a monitor that has heard nothing is not a
     // quiet network, it is an unproven one, and it must not look healthy.
@@ -198,30 +208,18 @@ static void toggle_cb(lv_event_t *e)
 
 static lv_obj_t *view(lv_obj_t *parent)
 {
-    // Heights from the region (D93), the app_ble shape. The note is created
-    // first so its height is measured rather than reserved: this paragraph wraps
-    // to more lines on a 240 px board than on a 320 px one, and a fixed reserve
-    // is a number that only fits the board it was measured on.
-    const int region = hb_app_region_h();
-    const int bar_h = 44;
-    lv_obj_t *note = hb_app_note(parent, "Receive only: these are the frames this radio can hear. It cannot see a network "
-                        "it is out of range of, and it transmits nothing. One sweep is 13 channels at a "
-                        "400 ms dwell, 5.2 s per cycle, so a 1 s burst is heard on about 27% of sweeps. "
-                        "Loss inside the radio itself cannot be measured from here; only our own drops are.", HB_C_TXT2);
-    const int lh = hb_fonts()->f_xs->line_height;
-    int body_h = region - bar_h - (int)lv_obj_get_height(note) - 16;
-    if (body_h < 3 * lh) body_h = 3 * lh;
-    // Whole lines only: a body ending mid-line shows half of the row below it.
-    body_h = (body_h / lh) * lh;
+    // Heights from the region (D93). The note lives in the body, not beside it:
+    // it runs to nine lines on a 170 px board, which left no room for the rows or
+    // the bar. Inside the scroll it stays readable and the button stays on screen.
+    lv_obj_t *bar = hb_app_bar(parent);
+    hb_button(bar, "START / STOP", HB_C_OK, toggle_cb, NULL);
+    lv_obj_update_layout(bar);
+    const int body_h = hb_app_body_for((int)lv_obj_get_height(bar));
     lv_obj_t *p = hb_app_panel(parent, "WIRELESS DEFENSE", body_h);
     lv_obj_t *body = hb_app_body_h(p, body_h);
     lv_obj_set_style_pad_row(body, 2, 0);
     s_list = body;
     lv_obj_move_to_index(p, 0);
-
-    lv_obj_t *bar = hb_app_panel(parent, NULL, bar_h);
-    lv_obj_set_flex_flow(bar, LV_FLEX_FLOW_ROW);
-    hb_button(bar, "START / STOP", HB_C_OK, toggle_cb, NULL);
     s_poll = lv_timer_create(poll_cb, 600, NULL);
     refresh();
     hb_app_body_fit(body);
