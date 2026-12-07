@@ -178,6 +178,16 @@ callers:
 codes:
 	@python3 ../tests/check_codes.py
 
+# The repo graph, regenerated as the last step before a push (see docs/GATES.md). It installs
+# nothing: without joern, a JDK 17 and graphify at the pinned versions it exits 2 and names
+# what is missing, and a push that skips it is a push with no graph for the change.
+graph:
+	@bash ../../host/tools/graph/regen.sh
+
+# The archive the auditor receives, with the exclusions defined once in the script (Q195).
+archive:
+	@bash ../../host/tools/graph/make-archive.sh $(or $(OUT),/tmp/qareen-archive.tar.gz)
+
 applayer: render render-crypto
 	@$(MAKE) --no-print-directory -C ../tests token-mint
 	@python3 ../tests/check_applayer.py

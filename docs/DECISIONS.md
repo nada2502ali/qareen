@@ -2415,3 +2415,17 @@ on the way that are not fixed here: the metadata file on the card is named <fnam
 because the writer appends ".json" to a name that already ends in it - consistent with itself, and
 renaming it would orphan every record already written; and the chain's link now copies the record
 into 548 bytes of stack, where an incremental hash would copy nothing.
+
+## The graph hook: a target that refuses to run without the tools it was proved on
+The pipeline arrived as seven files and is in the tree unchanged at host/tools/graph/. Three
+scripts were added around it: check-tools.sh (joern 4.0.703, JDK 17, graphify 0.9.110, each
+missing one named with the install recipe, exit 2, installs nothing), make-archive.sh (the
+exclusions the auditor's tarball and the graph's input share, defined once), and regen.sh (archive
+the tip, run the pipeline twice from that clean archive, refuse unless the four artifacts are
+byte-identical, then copy them into graphify-out/). Determinism is checked on every run rather
+than proved once, because a graph that changes bytes every run makes every commit dirty and
+teaches everyone to ignore the diff. The `graphify extract` guard was proved both ways: it does
+not match its own pattern, and it catches a real call in a scratch file. The box has Java 11 and
+neither of the other two tools, so the target exits 2 today and names all three - which is the
+honest finished state, not a blocked one. The pipeline's own interface is unchanged: it takes a
+tarball, and the wrapper makes one.

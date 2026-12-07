@@ -20,6 +20,7 @@ command below is run from the repository root unless it says otherwise.
 | render sweep | `make -C host/render sweep` | 0 | `sweep: 222 frames, 0 failed` |
 | caller gate | `make -C host/render callers` | 0 | `check_callers: 326 non-static definitions, 90 on the baseline, none new` |
 | buffer warning gate | `make -C host/render warn` | 0 | `warn: 56 sources fit their buffers` |
+| repo graph | `make -C host/render graph` | 0 | `graph: two runs identical, <sha> graph.json, artifacts copied` |
 | error codes | `make -C host/render codes` | 0 | `check_codes: 29 HB_ERR_* values, all distinct; hb_result_name names every code` |
 
 The counts move when the tree grows; the shape does not. A run that prints `tests: 11 of 15
@@ -28,3 +29,17 @@ that is exactly the line this gate used to print without the second half.
 
 A cold device build from a fresh unpack takes longer than a single command window allows; it
 is run in two calls, and the second call finishes it. A warm build is about twenty seconds.
+
+## The repo graph is the last step before a push
+
+`make -C host/render graph` runs host/tools/graph/regen.sh, which: checks joern 4.0.703, a JDK 17
+and graphify 0.9.110 (exits 2 with the install recipe and names each missing one); refuses a
+pipeline that calls `graphify extract`, the non-deterministic path; archives the tip with the
+same exclusions the auditor's archive uses, defined once in make-archive.sh; runs the pipeline
+twice from that clean archive and fails unless the four artifacts are byte-identical; then copies
+graph.json, merged.json, features.json and FEATURES.md into graphify-out/.
+
+It installs nothing. On this box the toolchain is not provisioned, so the target exits 2 and
+names joern 4.0.703, JDK 17 (the box has 11) and graphify 0.9.110. Until it is provisioned every
+push leaves the graph describing an older tree - which is now a state the gate reports out loud
+rather than a state nobody can see.
