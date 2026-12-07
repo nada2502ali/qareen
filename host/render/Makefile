@@ -81,6 +81,20 @@ srclist:
 
 # The app layer, asserted through the screen. Q80 and Q81 both lived in a UI callback
 # that no scene could reach, so this runs the callback and reads the row back.
+# LVGL is vendored, not committed: a bare git archive has no components/lvgl, so every
+# render harness - the app-layer cases included - fails to build until this runs. The
+# version is the one the tree is built against (components/lvgl/lv_version.h: 9.2.2).
+LVGL_VERSION ?= 9.2.2
+vendor:
+	@test -d ../../components/lvgl || { \
+	  echo "vendor: fetching LVGL v$(LVGL_VERSION) into components/lvgl"; \
+	  mkdir -p /tmp/lvgl-dl && \
+	  curl -sSL "https://github.com/lvgl/lvgl/archive/refs/tags/v$(LVGL_VERSION).tar.gz" \
+	       -o /tmp/lvgl-dl/lvgl.tgz && \
+	  tar xzf /tmp/lvgl-dl/lvgl.tgz -C /tmp/lvgl-dl && \
+	  mv /tmp/lvgl-dl/lvgl-$(LVGL_VERSION) ../../components/lvgl; }
+	@echo "vendor: components/lvgl present (LVGL $(LVGL_VERSION))"
+
 cbmc-check:
 	@python3 ../tests/check_cbmc.py
 

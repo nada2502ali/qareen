@@ -70,6 +70,16 @@ idf.py -B build build
 Output: `build/qareen.bin`. Flashing instructions, including the exact esptool command, are
 in [docs/FLASHING.md](docs/FLASHING.md).
 
+### Building from a bare archive
+
+LVGL is vendored, not committed, so a source archive has no `components/lvgl`. Run
+
+    make -C host/render vendor
+
+once (it fetches LVGL 9.2.2, the version the tree is built against). Without it every
+render-level harness fails at the first object with a missing `lvgl.h`, and `make applayer`
+reports "no such file: host/render/render".
+
 ## Repository layout
 
 ```
@@ -81,7 +91,8 @@ components/qareen/src/apps/      one file per application, manifest plus screen
 components/qareen/src/net/       management access point and the HTTP surface
 components/qareen/interfaces/    the only code that touches a driver
 components/qareen/boards/        board profiles, pins, what each board has
-components/lvgl/                 vendored LVGL 9.2
+components/lvgl/                 vendored LVGL 9.2.2, not committed: run
+                                 `make -C host/render vendor` on a bare archive
 docs/                            working method, reference study, plan, review, decisions,
                                  phases, flashing, recovery, generated claim register
 host/                            desktop renderer and unit tests (not part of the firmware)

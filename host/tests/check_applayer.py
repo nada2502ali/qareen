@@ -13,6 +13,14 @@ something if another case shows the row can change, so the third case is the con
 
 Every case here was checked against the defect it guards: put the Q80 write back before
 the refusal branch, or the Q81 zero into the failure branch, and the case goes red.
+
+What this does NOT yet guard, stated so nobody reads it as more: the control presses Read,
+not Drive, so it proves the row can move but not that the Drive path could. Delete
+set_level_text() from drive_cb entirely and case 1 would still pass - the row not moving is
+exactly what it expects. The control for that is a granted drive (press 4, expect DRIVEN and
+the row to move, press again and expect it back), which needs a token in the harness, which
+needs the host signer. Until then the refusal half of Q80 is asserted and the ALLOW half is
+not - and the ALLOW branch of every gated effect has no host coverage at all.
 """
 import os
 import re
@@ -25,14 +33,14 @@ RENDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "render"
 # (one per press), and which two rows must match: ("before", n) or (n, m).
 CASES = [
     ("a refused drive leaves the level row alone", "4", {"HB_FREE_PINS": "1"},
-     ["REFUSED"], ["refused"], ("before", 0)),
+     ["REFUSED"], ["refused: no valid scope token"], ("before", 0)),
     ("a failed read leaves the last good level in place", "5,5",
      {"HB_FREE_PINS": "1", "HB_GPIO_READ_SEQ": "1,fail"},
-     ["READ", "FAILED"], ["reads", "Read failed"], (0, 1)),
+     ["READ", "FAILED"], ["GPIO", "Read failed"], (0, 1)),
     # The control, and the reason the two cases above mean anything: this one shows
     # the level row can move at all.
     ("control: a good read does set the level row", "5",
-     {"HB_FREE_PINS": "1", "HB_GPIO_READ_LEVEL": "1"}, ["READ"], ["reads"], None),
+     {"HB_FREE_PINS": "1", "HB_GPIO_READ_LEVEL": "1"}, ["READ"], ["GPIO"], None),
 ]
 
 
@@ -75,7 +83,9 @@ def main():
                       % (name, i + 1, field(afters[i], "state"), want))
                 failures += 1
             checks += 1
-            if footers[i].lower() not in (field(afters[i], "footer") or "").lower():
+            # Anchored at the start: a substring match lets "reads" pass on "Read failed",
+            # so the assertion would survive a footer that says the opposite.
+            if not (field(afters[i], "footer") or "").lower().startswith(footers[i].lower()):
                 print("FAIL %s: press %d footer is %r, want it to mention %r"
                       % (name, i + 1, field(afters[i], "footer"), footers[i]))
                 failures += 1
@@ -88,8 +98,9 @@ def main():
                 print("FAIL %s: the level row moved from %r to %r on a path that must"
                       " not move it" % (name, la, lb))
                 failures += 1
-    # the control's own value: a run that never changes the row would make every
-    # "unchanged" case above pass for the wrong reason.
+    # CANONICAL control: the case list above already runs it, and this repeat is the one
+    # that carries the weight - a run that never changes the row would make every
+    # "unchanged" case pass for the wrong reason. If the two ever disagree, this one wins.
     got, raw = run("5", {"HB_FREE_PINS": "1", "HB_GPIO_READ_LEVEL": "1"})
     checks += 1
     if not got or field(got[1][-1], "Level") != "1":
