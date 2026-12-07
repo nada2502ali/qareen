@@ -83,7 +83,38 @@ hb_result_t hb_hal_ble_scan(uint32_t t, size_t *c) { (void)t; if (c) *c = 0; ret
 size_t hb_hal_ble_results(hb_ble_dev_t *o, size_t m) { (void)o; (void)m; return 0; }
 hb_result_t hb_hal_gpio_config(int p, bool o) { (void)p; (void)o; return HB_OK; }
 hb_result_t hb_hal_gpio_write(int p, int l) { (void)p; (void)l; return HB_OK; }
-hb_result_t hb_hal_gpio_read(int p, int *l) { (void)p; if (l) *l = 0; return HB_OK; }
+/* A read that fails is a state the product has a screen for ("Read failed: the pin
+ * did not answer") and no host scene could produce, so the app that prints it was
+ * untestable. HB_GPIO_READ_FAIL=1 makes the fake pin refuse, which is the only way
+ * to assert that a failed read never prints a level (Q81). */
+hb_result_t hb_hal_gpio_read(int p, int *l)
+{
+    (void)p;
+    if (getenv("HB_GPIO_READ_FAIL")) { if (l) *l = -1; return HB_ERR_NO_HW; }
+    /* HB_GPIO_READ_SEQ="1,fail" answers 1 to the first read and refuses the second,
+     * which is the only way to assert that a failed read leaves the level row at the
+     * value the last good read put there rather than printing a zero over it (Q81). */
+    static char seq[64];
+    static int at;
+    static bool loaded;
+    if (!loaded) {
+        const char *s = getenv("HB_GPIO_READ_SEQ");
+        snprintf(seq, sizeof seq, "%s", s ? s : "");
+        loaded = true;
+    }
+    if (seq[0]) {
+        char tok[16] = {0};
+        int i = 0;
+        while (seq[at] && seq[at] != ',' && i < (int)sizeof tok - 1) tok[i++] = seq[at++];
+        if (seq[at] == ',') at++;
+        if (!strncmp(tok, "fail", 4)) { if (l) *l = -1; return HB_ERR_NO_HW; }
+        if (l) *l = atoi(tok);
+        return HB_OK;
+    }
+    const char *lv = getenv("HB_GPIO_READ_LEVEL");
+    if (l) *l = lv ? atoi(lv) : 0;
+    return HB_OK;
+}
 hb_result_t hb_hal_wifi_promiscuous(const char *owner, bool on, void (*cb)(const uint8_t *, int, int8_t))
 {
     (void)cb;

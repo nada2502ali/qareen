@@ -79,6 +79,11 @@ print-src:
 srclist:
 	@python3 check_srcset.py
 
+# The app layer, asserted through the screen. Q80 and Q81 both lived in a UI callback
+# that no scene could reach, so this runs the callback and reads the row back.
+applayer: render
+	@python3 ../tests/check_applayer.py
+
 # Mutation testing: does the suite notice a changed program? It FAILS when a mutant
 # changes the object code and the suite still passes, which is the rule the audit set.
 # It is not yet in the per-push chain because the ten survivors of the first run are

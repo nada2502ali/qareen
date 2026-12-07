@@ -17,6 +17,9 @@
 #include "hb_board_profile.h"
 #include <stdio.h>
 #include <string.h>
+#ifdef HB_HOST_BUILD
+#include <stdlib.h>
+#endif
 
 #define HB_PIN_TABLE 49
 #define HB_PIN_OWNER_LEN 14
@@ -123,6 +126,19 @@ hb_result_t hb_hal_pin_claim_role(hb_pin_role_t r, const char *owner, int *pin)
 {
     if (pin) *pin = -1;
     if (r < 0 || r >= HB_ROLE__COUNT) return HB_ERR_ARG;
+#ifdef HB_HOST_BUILD
+    /* The harness knob. A board profile that names no GPIO role leaves app_gpio on
+     * its "no free pin" page, so the Drive and Read callbacks cannot be entered by
+     * any scene we have - which is how Q80 and Q81 stayed invisible. HB_FREE_PINS=1
+     * gives the four GPIO roles pins 4..7 in the host build only; the device build
+     * has no such path. */
+    if (getenv("HB_FREE_PINS") && r >= HB_ROLE_GPIO_A && r <= HB_ROLE_GPIO_D) {
+        const int hp = 4 + (int)(r - HB_ROLE_GPIO_A);
+        const hb_result_t hc = hb_hal_pin_claim(hp, owner);
+        if (hc == HB_OK && pin) *pin = hp;
+        return hc;
+    }
+#endif
     const int p = role_pin(r);
     if (p < 0) return HB_ERR_NO_HW;
     const hb_result_t c = hb_hal_pin_claim(p, owner);

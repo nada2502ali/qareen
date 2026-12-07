@@ -697,12 +697,18 @@ int main(int argc, char **argv)
                hb_appbox_get_footer(box), row, hb_appbox_get_value(box, row));
         for (uint8_t i = 0; hb_appbox_option(box, i); i++)
             printf("option|%u|%s\n", i, hb_tile_label(hb_appbox_option(box, i)));
-        lv_obj_t *opt = hb_appbox_option(box, (uint8_t)atoi(argv[3]));
-        if (!opt) { printf("appcall: no option %s\n", argv[3]); return 1; }
-        lv_obj_send_event(opt, LV_EVENT_CLICKED, NULL);
-        settle(300);
-        printf("after|state=%s|footer=%s|%s=%s\n", hb_appbox_get_state(box),
-               hb_appbox_get_footer(box), row, hb_appbox_get_value(box, row));
+        // A comma-separated list presses several options in order, so a case can set
+        // a value and then exercise the path that must not overwrite it.
+        char list[64];
+        snprintf(list, sizeof list, "%s", argv[3]);
+        for (char *tok = strtok(list, ","); tok; tok = strtok(NULL, ",")) {
+            lv_obj_t *opt = hb_appbox_option(box, (uint8_t)atoi(tok));
+            if (!opt) { printf("appcall: no option %s\n", tok); return 1; }
+            lv_obj_send_event(opt, LV_EVENT_CLICKED, NULL);
+            settle(300);
+            printf("after|state=%s|footer=%s|%s=%s\n", hb_appbox_get_state(box),
+                   hb_appbox_get_footer(box), row, hb_appbox_get_value(box, row));
+        }
         return 0;
     }
 

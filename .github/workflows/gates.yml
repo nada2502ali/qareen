@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y gcc make
-      - run: cd host/render && make render && make warn && make radio && make pin && make tests && make lifecycle && make pattern && make sweep
+      - run: cd host/render && make render && make warn && make radio && make pin && make tests && make lifecycle && make pattern && make sweep && make applayer
 
   cbmc:
     runs-on: ubuntu-latest

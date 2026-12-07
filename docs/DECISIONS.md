@@ -1890,3 +1890,29 @@ a red gate nobody has triaged is a gate people learn to ignore; it becomes a fai
 gate when the ten survivors are either pinned by new assertions or shown equivalent.
 CBMC is not installable in this box (no root, no apt) and needs the CI runner for the
 same reason.
+
+## D123 - the app layer is asserted through the screen, and the harness could not reach it
+
+The app layer had no host coverage: all twelve render suites are core-level, so a defect
+inside a UI callback was invisible to everything we run. Worse than untested - on all six
+boards the fake HAL left no claimable pin, so app_gpio built its "no free pin" page and
+its Drive and Read callbacks could not be entered by any scene we had. A callback nothing
+can enter is its own defect class, and it is the cheapest explanation for Q80 and Q81
+reaching the tip.
+
+Three pieces close it for app_gpio, and they are the pattern for the other thirteen apps:
+
+- a read-back surface (hb_row_get_value, hb_appbox_get_value / get_state / get_footer,
+  hb_appbox_current, hb_appbox_option) so a test asserts the row, not the variable;
+- host-only knobs in the fake HAL (HB_FREE_PINS leaves the four GPIO roles claimable,
+  HB_GPIO_READ_FAIL / HB_GPIO_READ_LEVEL / HB_GPIO_READ_SEQ drive the read paths), all
+  under HB_HOST_BUILD so the device build has no such path;
+- `make applayer` running host/tests/check_applayer.py, which presses option rows through
+  `./render appcall gpio <n>[,<m>]` and asserts state, footer and the level row.
+
+Each case was checked against the defect it guards, which is the only reason to trust it:
+put the Q80 write back before the refusal branch and the refused-drive case goes red
+("the level row moved from '0' to '1' on a path that must not move it"); put the Q81 zero
+into the failure branch and the failed-read case goes red ("from '1' to '0'"). Both cases
+are green on the tree as it stands. The third case is the control that shows the row can
+move at all - without it, every "unchanged" assertion would pass for the wrong reason.
