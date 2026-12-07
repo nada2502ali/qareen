@@ -879,6 +879,8 @@ void hb_ui_open_app(const char *id)
         // which sends them to the wrong screen and leaves the real cause unstated.
         const char *why = r == HB_ERR_SCOPE
             ? "This application only runs inside a scope a signed token authorises. Install one in Mission Center."
+            : r == HB_ERR_UNRECORDED
+            ? "The device could not write the authorisation record. Check the card, then start it again."
             : r == HB_ERR_PERM
             ? "Grant the permissions it declares, then start it again."
             : r == HB_ERR_STATE

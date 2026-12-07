@@ -153,8 +153,14 @@ hb_gate_decision_t hb_gate_check_target(hb_effect_t e, uint32_t target_ip_be)
     {
         const hb_gate_decision_t recorded = record_decision(e, d, target_ip_be);
         if (recorded != d) {
-            HB_LOGW("gate", "%s: %s - the token's case does not match the evidence case",
-                    hb_gate_effect_name(e), hb_gate_decision_name(recorded));
+            /* Q193: two reasons the decision can change, and they must not share a
+             * sentence - the case mismatch and a record that could not be written. */
+            if (recorded == HB_GATE_REFUSED_UNRECORDED)
+                HB_LOGW("gate", "%s: %s - the authorisation record could not be written",
+                        hb_gate_effect_name(e), hb_gate_decision_name(recorded));
+            else
+                HB_LOGW("gate", "%s: %s - the token's case does not match the evidence case",
+                        hb_gate_effect_name(e), hb_gate_decision_name(recorded));
             d = recorded;
         }
     }

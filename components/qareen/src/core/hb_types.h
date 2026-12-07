@@ -24,6 +24,11 @@ typedef enum {
     HB_ERR_SCOPE = -6,
     HB_ERR_BUSY = -7,
     HB_ERR_ARG = -8,
+    /* The action was allowed and its authorisation record could not be written. Its own code
+     * because HB_ERR_PERM sent the operator to the permissions screen for a card that could
+     * not take the record - the gate already distinguished the two, and the collapse happened
+     * on the way to the UI (Q193). */
+    HB_ERR_UNRECORDED = -9,
 } hb_result_t;
 
 typedef enum { HB_LOG_DEBUG = 0, HB_LOG_INFO, HB_LOG_WARN, HB_LOG_ERROR } hb_log_level_t;

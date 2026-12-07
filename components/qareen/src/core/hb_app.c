@@ -84,7 +84,12 @@ hb_result_t hb_app_launch(const char *id)
         const hb_gate_decision_t g = hb_gate_check(HB_EFFECT_SCOPED_APP);
         if (g != HB_GATE_ALLOW) {
             HB_LOGW("app", "%s denied: %s", id, hb_gate_decision_name(g));
-            return g == HB_GATE_REFUSED_SCOPE ? HB_ERR_SCOPE : HB_ERR_PERM;
+            /* Q193: three refusals, three codes. A card that cannot take the record is not
+             * a permissions problem, and telling the operator to grant permissions for it
+             * sends them to a screen that cannot fix it. */
+            return g == HB_GATE_REFUSED_SCOPE ? HB_ERR_SCOPE
+                 : g == HB_GATE_REFUSED_UNRECORDED ? HB_ERR_UNRECORDED
+                 : HB_ERR_PERM;
         }
     }
     if (s->app->needs_confirm && !s->armed) {
