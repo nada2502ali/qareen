@@ -895,6 +895,12 @@ void hb_ui_open_app(const char *id)
     }
     lv_obj_clean(s_app_workspace);
     lv_obj_clean(s_app_activity);
+    /* The page has to be on screen and laid out before a view measures anything.
+     * The refusal path below has said so for a while; the normal path did not, so
+     * every view that asked for a width at build time was answered by a workspace
+     * with no size, and a button bar that wraps measured itself as one row. */
+    page_show(s_app);
+    lv_obj_update_layout(s_app);
     if (app->view) app->view(s_app_workspace);
     lv_obj_update_layout(s_app_workspace);
     fit_boxes(s_app_workspace);
