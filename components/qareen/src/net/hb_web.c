@@ -131,7 +131,7 @@ static void capture_path(char *out, size_t n, const char *leaf)
 // from the network has neither, so an upload parked there would be an artifact
 // that looks like evidence and is not.
 //
-// Q221: this comment used to end "the inbox is also how a signed scope token reaches
+// Q164 (filed by the auditor as Q221, which it withdrew as a duplicate): this comment used to end "the inbox is also how a signed scope token reaches
 // the device, which is why receiving one cannot require a token first" - a rule the
 // code does not implement and must not. put_file checks the device token before it
 // reads a byte, then the transfer switch, then the name. A token arriving through the
