@@ -1,4 +1,5 @@
 #include "hb_detect.h"
+#include "hb_rsn.h"
 #include <string.h>
 
 // Windows and thresholds: file 19, 19.2. Every one of these numbers is a
@@ -475,6 +476,65 @@ size_t hb_detect_feed(const hb_frame_t *f, hb_finding_t *out, size_t max)
     default:
         return 0;
     }
+}
+
+/* One 802.11 management frame, parsed with every read bounded by len. The element
+ * walk is the same shape the app used privately, moved here so there is one
+ * parser and it is the one the tests cover. */
+size_t hb_detect_feed_raw(const uint8_t *f, size_t len, int8_t rssi, uint16_t chan,
+                          uint32_t ts_ms, hb_finding_t *out, size_t max)
+{
+    if (!f || len < 24 || !out || max == 0) return 0;
+    const uint16_t fc = (uint16_t)(f[0] | (f[1] << 8));
+    const uint8_t type = (uint8_t)((fc >> 2) & 3);
+    const uint8_t sub = (uint8_t)((fc >> 4) & 0xF);
+    if (type != 0) return 0;                 // management frames are what the rules read
+
+    hb_frame_t fr;
+    memset(&fr, 0, sizeof fr);
+    fr.ts_ms = ts_ms;
+    fr.rssi = rssi;
+    fr.chan = chan;
+    memcpy(fr.bssid, f + 16, 6);             // address 3
+    memcpy(fr.src, f + 10, 6);               // address 2
+
+    size_t body = 36;                        // after the fixed fields of a beacon
+    switch (sub) {
+    case 8:  fr.type = HB_FR_BEACON; break;
+    case 4:  fr.type = HB_FR_PROBE_REQ; body = 24; break;
+    case 12: fr.type = HB_FR_DEAUTH; break;
+    case 10: fr.type = HB_FR_DISASSOC; break;
+    default: return 0;
+    }
+    if (fr.type == HB_FR_DEAUTH || fr.type == HB_FR_DISASSOC) {
+        if (len >= 26) fr.reason = f[24];
+        return hb_detect_feed(&fr, out, max);
+    }
+
+    bool ssid_seen = false, rsn_seen = false;
+    for (size_t i = body; i + 1 < len;) {
+        const uint8_t id = f[i], l = f[i + 1];
+        if (i + 2u + l > len) break;         // the element runs past the frame
+        if (id == 0 && !ssid_seen && l <= 32) {
+            ssid_seen = true;
+            fr.ssid_len = l;
+            memcpy(fr.ssid, &f[i + 2], l);
+            fr.ssid[l] = 0;
+        } else if (id == 48 && !rsn_seen) {
+            rsn_seen = true;
+            hb_rsn_info_t r;
+            if (hb_rsn_parse(&f[i + 2], (int)l, &r)) {
+                fr.sec = r.sae ? HB_SEC_WPA3 : HB_SEC_WPA2;
+                fr.transition = r.sae ? 1 : 0;
+                fr.pmf = r.pmf_required ? HB_PMF_REQUIRED
+                       : r.pmf_capable ? HB_PMF_CAPABLE : HB_PMF_NONE;
+                fr.akm = HB_AKM_PSK;
+            }
+        }
+        i += 2u + l;
+    }
+    if (!rsn_seen) fr.sec = HB_SEC_OPEN;
+    return hb_detect_feed(&fr, out, max);
 }
 
 const char *hb_rule_name(hb_rule_t r)

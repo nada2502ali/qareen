@@ -1,7 +1,7 @@
 LVGL := ../../components/lvgl
 SRC_LVGL := $(shell find $(LVGL)/src -name '*.c')
 SRC_HB := $(filter-out ../../components/qareen/src/ui/hb_display.c,$(wildcard ../../components/qareen/src/ui/*.c)) $(wildcard ../../components/qareen/src/apps/*.c) \
-          ../../components/qareen/src/core/hb_app.c ../../components/qareen/src/core/hb_scope.c ../../components/qareen/src/core/hb_gate.c ../../components/qareen/src/core/hb_token.c ../../components/qareen/src/core/hb_effect.c ../../components/qareen/src/core/hb_claim.c ../../components/qareen/src/core/hb_claims.c ../../components/qareen/src/core/hb_rsn.c ../../components/qareen/src/core/hb_caps.c \
+          ../../components/qareen/src/core/hb_app.c ../../components/qareen/src/core/hb_scope.c ../../components/qareen/src/core/hb_gate.c ../../components/qareen/src/core/hb_token.c ../../components/qareen/src/core/hb_effect.c ../../components/qareen/src/core/hb_claim.c ../../components/qareen/src/core/hb_claims.c ../../components/qareen/src/core/hb_rsn.c ../../components/qareen/src/core/hb_caps.c ../../components/qareen/src/core/hb_detect.c \
           ../../components/qareen/interfaces/hb_hal_host.c
 SRC_HOST := stubs.c main_render.c
 OBJ := $(patsubst %.c,obj/%.o,$(notdir $(SRC_LVGL) $(SRC_HB) $(SRC_HOST)))
@@ -25,6 +25,10 @@ tests:
 	@/tmp/hb-tests/t-gate
 	$(CC) -O1 -g -Wall -Wextra -DHB_HOST_BUILD -I../../components/qareen -I../../components/qareen/src/core -o /tmp/hb-tests/t-token ../tests/test_token.c ../../components/qareen/src/core/hb_token.c
 	@/tmp/hb-tests/t-token
+	$(CC) -O1 -g -Wall -Wextra -DHB_HOST_BUILD -I../../components/qareen -I../../components/qareen/src/core -o /tmp/hb-tests/t-detect ../tests/test_detect.c ../../components/qareen/src/core/hb_detect.c ../../components/qareen/src/core/hb_rsn.c
+	@/tmp/hb-tests/t-detect
+	$(CC) -O1 -g -Wall -Wextra -DHB_HOST_BUILD -I../../components/qareen -I../../components/qareen/src/core -o /tmp/hb-tests/t-rsn ../tests/test_rsn.c ../../components/qareen/src/core/hb_rsn.c
+	@/tmp/hb-tests/t-rsn
 
 claims: render
 	./render claims

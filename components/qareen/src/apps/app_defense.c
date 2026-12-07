@@ -3,8 +3,12 @@
 #include "hb_hal.h"
 #include "hb_log.h"
 #include "hb_rsn.h"
+#include "hb_detect.h"
 #include <stdio.h>
 #include <string.h>
+#ifndef HB_HOST_BUILD
+#include "esp_timer.h"
+#endif
 
 // The receive-only caveat, in the list rather than beside it: it is nine lines on a
 // 170 px board, and the rows and the button need the room it was taking.
@@ -33,6 +37,18 @@ static volatile int s_nssid;
 static bool s_monitoring;
 static lv_obj_t *s_list;
 static lv_timer_t *s_poll;
+
+// The clock the rules window on: monotonic milliseconds, the same unit the host
+// vectors use. On the host build there is no esp_timer, and the vectors drive the
+// engine directly, so a zero is honest rather than a fake time.
+static uint32_t now_ms(void)
+{
+#ifdef HB_HOST_BUILD
+    return 0;
+#else
+    return (uint32_t)(esp_timer_get_time() / 1000);
+#endif
+}
 
 // Runs in the Wi-Fi task: counters and fixed buffers only, no allocation,
 // no logging, no LVGL.
@@ -63,9 +79,24 @@ static void frame_cb(const uint8_t *f, int len, int8_t rssi)
     }
     if (type != 0) return;
 
-    if (sub == 12 || sub == 10) { s_deauth++; return; }   // deauth / disassoc
-    if (sub != 8 || len < 38) return;                      // beacon
-    s_beacon++;
+    if (sub == 12 || sub == 10) { s_deauth++; }            // deauth / disassoc
+    else if (sub == 8 && len >= 38) { s_beacon++; }        // beacon
+    else return;
+
+    /* The rules are the engine's, not this file's. It parses the same frame the
+     * app just counted and answers with findings, so the verdict on screen comes
+     * from the code the host suite tests (Q14). Counting frames is not a rule and
+     * stays here; deciding that two BSSIDs carrying one SSID is a twin is. */
+    {
+        hb_finding_t found[4];
+        const size_t nf = hb_detect_feed_raw(f, (size_t)len, rssi, 0, now_ms(),
+                                             found, sizeof found / sizeof found[0]);
+        for (size_t k = 0; k < nf; k++)
+            if (found[k].rule == HB_RULE_TWIN_BSSID || found[k].rule == HB_RULE_TWIN_SEC ||
+                found[k].rule == HB_RULE_TWIN_BASELINE || found[k].rule == HB_RULE_OPEN_DOWNGRADE)
+                s_twin++;
+    }
+    if (sub != 8) return;
 
     const uint8_t *bssid = f + 16;
     bool seen_ssid = false;
@@ -82,9 +113,8 @@ static void frame_cb(const uint8_t *f, int len, int8_t rssi)
             for (int k = 0; k < s_nssid; k++)
                 if (strcmp(s_ssid[k], name) == 0) { found = k; break; }
             if (found >= 0) {
-                // Same SSID from a second BSSID: the shape of an evil twin. It is
-                // a candidate, not a finding, and the row says so.
-                if (memcmp(s_bssid[found], bssid, 6) != 0) s_twin++;
+                // The twin verdict is the engine's (above); this list only names
+                // the networks the radio has heard.
             } else if (s_nssid < MAX_SSID) {
                 strncpy(s_ssid[s_nssid], name, 32);
                 s_ssid[s_nssid][32] = 0;

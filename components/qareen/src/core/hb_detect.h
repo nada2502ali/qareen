@@ -95,6 +95,16 @@ size_t hb_detect_baseline_count(void);
 // is zero most of the time: findings fire on a transition, not on every frame.
 size_t hb_detect_feed(const hb_frame_t *f, hb_finding_t *out, size_t max);
 
+// Parse one frame exactly as the radio hands it over and feed the rules. This is
+// the shipped path: the promiscuous callback calls it, so the rules the host
+// suite tests are the rules that run on the device. Before it existed the engine
+// was reached only from its own test file and the Defense app counted frames with
+// a private copy of the same rules (Q14).
+// Returns the number of findings written. Management frames only: the rules read
+// beacons, probe requests, deauths and disassociations.
+size_t hb_detect_feed_raw(const uint8_t *f, size_t len, int8_t rssi, uint16_t chan,
+                          uint32_t ts_ms, hb_finding_t *out, size_t max);
+
 hb_sec_class_t hb_sec_class_of(const hb_frame_t *f);
 bool hb_class_mismatch(hb_sec_class_t a, hb_sec_class_t b, uint16_t chan_a, uint16_t chan_b);
 const char *hb_class_name(hb_sec_class_t c);

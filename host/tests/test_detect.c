@@ -209,6 +209,70 @@ int main(void)
         if (out[k].rule == HB_RULE_OPEN_DOWNGRADE && out[k].sev == HB_SEV_ALERT) down_found = 1;
     CHECK(down_found, "R5: a known network now open is an alert");
 
+    // --- the shipped path: raw frames, parsed by the engine --------------------
+    // Everything above feeds hb_frame_t structs, which the app never builds. These
+    // vectors build the bytes the radio hands over, so the parser that runs on the
+    // device is the one under test (Q14).
+    {
+        uint8_t fr[96];
+        // beacon: fc, dur, addr1 broadcast, addr2/addr3 the BSSID, seq, timestamp,
+        // interval, capability, then the SSID element.
+        const uint8_t bssA[6] = {0x02,0,0,0,0,0x0A};
+        const uint8_t bssB[6] = {0x02,0,0,0,0,0x0B};
+        hb_detect_reset();
+        hb_detect_baseline_add("myhome", HB_CLASS_WPA2_PSK, bssA);
+
+        memset(fr, 0, sizeof fr);
+        fr[0] = 0x80;                                  // beacon
+        memset(&fr[4], 0xFF, 6);                       // addr1
+        memcpy(&fr[10], bssB, 6);                      // addr2
+        memcpy(&fr[16], bssB, 6);                      // addr3
+        size_t at = 36;
+        fr[at++] = 0;                                  // SSID element
+        fr[at++] = 6;
+        memcpy(&fr[at], "myhome", 6);
+        at += 6;
+        hb_finding_t raw[4];
+        // The twin rules compare two sightings of one SSID from two BSSIDs, so both
+        // have to be heard: the first from the baseline BSSID, then the second twice
+        // (the rule records a BSSID before it can call it the other one).
+        uint8_t frA[96];
+        memcpy(frA, fr, at);
+        memcpy(&frA[10], bssA, 6);
+        memcpy(&frA[16], bssA, 6);
+        (void)hb_detect_feed_raw(frA, at, -50, 6, 900u, raw, 4);
+        size_t rn = hb_detect_feed_raw(fr, at, -50, 6, 1000u, raw, 4);
+        int twin_seen = 0;
+        for (size_t k = 0; k < rn; k++)
+            if (raw[k].rule == HB_RULE_TWIN_BSSID) twin_seen = 1;
+        CHECK(twin_seen, "raw: a beacon with a baseline SSID from a second BSSID fires R4a");
+
+        // A deauth frame parses to a deauth and produces no finding on its own: the
+        // rule is a rate over a window, not a verdict on one frame.
+        memset(fr, 0, sizeof fr);
+        fr[0] = 0xC0;
+        memcpy(&fr[10], bssB, 6);
+        memcpy(&fr[16], bssB, 6);
+        fr[24] = 7;                                    // reason code
+        rn = hb_detect_feed_raw(fr, 26, -50, 6, 1100u, raw, 4);
+        CHECK(rn == 0, "raw: one deauth is a frame, not a finding");
+
+        // A frame whose element declares more bytes than the frame holds must stop
+        // the walk, not read past it.
+        memset(fr, 0, sizeof fr);
+        fr[0] = 0x80;
+        memset(&fr[4], 0xFF, 6);
+        memcpy(&fr[10], bssB, 6);
+        memcpy(&fr[16], bssB, 6);
+        fr[36] = 0;                                    // SSID element...
+        fr[37] = 60;                                   // ...claiming 60 bytes of a 40 byte frame
+        rn = hb_detect_feed_raw(fr, 40, -50, 6, 1200u, raw, 4);
+        CHECK(rn == 0, "raw: an element that overruns the frame is not read");
+
+        // Too short to be a frame at all.
+        CHECK(hb_detect_feed_raw(fr, 10, -50, 6, 1300u, raw, 4) == 0, "raw: a 10 byte frame is refused");
+    }
+
     printf("%d passed, %d failed\n", s_pass, s_fail);
     return s_fail ? 1 : 0;
 }

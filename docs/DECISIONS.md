@@ -1329,3 +1329,34 @@ index is short by N record(s)" rather than calling it a broken chain, which is t
 difference between a card that lost a line and evidence that was tampered with.
 Removing the artifact on an index failure, as one candidate suggested, would have
 left the chain naming a file that is not there - a worse lie than a missing line.
+
+## D106 - Q14: the rule engine becomes the shipped path, and the tests join the gate
+
+The engine was written, tested and never called: `grep hb_detect_` outside its own
+file returned nothing, and the Defense app counted deauths, beacons and twins with
+a private copy of the same rules. Two implementations of one rule can disagree
+about the same frame and nothing on screen says which one spoke.
+
+Chosen: a raw entry point, `hb_detect_feed_raw()`, that parses one 802.11
+management frame exactly as the radio hands it over and feeds the rules, and the
+Defense app calls it from the promiscuous callback. The app keeps its frame
+counters - counting frames is not a rule - and takes the twin verdict from the
+engine's findings. The auditor's preferred shape was to feed the engine from
+`hb_hal_wifi`'s callback; that puts policy in the HAL and makes the radio layer
+depend on a rule engine, so the parser went into the engine and the app calls it.
+Same single source of truth, one layer further up.
+
+Why the alternatives lost: leaving both implementations is the defect; deleting
+the engine keeps the untested copy; a library nobody calls is what the tree
+already had.
+
+The parser is bounds-checked the same way the BLE walk now is (Q08): an element
+that overruns the frame ends the walk instead of being read. Four vectors cover
+the shipped path - a beacon from a second BSSID firing R4a, one deauth being a
+frame and not a finding, an element claiming 60 bytes of a 40-byte frame, and a
+10-byte frame - so the code under test is the code that runs: detect 38 passed, 0
+failed, up from 34.
+
+Also fixed while here: `make tests` ran only the gate and token vectors. The
+detect and RSN suites existed and passed when run by hand, which is how Q14's dead
+engine stayed green. All four now run in the gate.
