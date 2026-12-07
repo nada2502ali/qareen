@@ -37,6 +37,11 @@ bool hb_font_has(const lv_font_t *font, uint32_t cp);
 uint32_t hb_text_first_missing(const lv_font_t *font, const char *t);
 lv_obj_t *hb_button(lv_obj_t *parent, const char *text, uint32_t color,
                     lv_event_cb_t cb, void *user);
+/* A bar-sized button: one row tall, in the micro face, so four actions fit on one line at 170 px. The
+ * bar must never wrap - wrapped it measured 173 px on the 170x320 boards and left the record one row -
+ * and it must never hang off the edge, so the label size is what gives way, not the line. */
+lv_obj_t *hb_button_sm(lv_obj_t *parent, const char *text, uint32_t color,
+                       lv_event_cb_t cb, void *user);
 lv_obj_t *hb_kv_row(lv_obj_t *parent, const char *key, const char *value, uint32_t vcolor);
 lv_obj_t *hb_gauge(lv_obj_t *parent, int w, const char *label, const char *value,
                    int pct, uint32_t color);

@@ -463,6 +463,31 @@ lv_obj_t *hb_button(lv_obj_t *parent, const char *text, uint32_t color,
     return b;
 }
 
+lv_obj_t *hb_button_sm(lv_obj_t *parent, const char *text, uint32_t color,
+                       lv_event_cb_t cb, void *user)
+{
+    /* Same shape as hb_button, one row tall and in the micro face: four of these fit 170 px on one line
+     * ("NEW TOK END NOTE"), where four f_sm buttons needed 250 px and the bar wrapped to 173 px. */
+    const lv_font_t *f = hb_fonts()->f_xs;
+    lv_obj_t *b = lv_obj_create(parent);
+    lv_obj_set_size(b, LV_SIZE_CONTENT, (lv_coord_t)(f->line_height + 8));
+    lv_obj_set_style_bg_color(b, hb_hex(color), 0);
+    lv_obj_set_style_bg_opa(b, LV_OPA_20, 0);
+    lv_obj_set_style_border_width(b, 1, 0);
+    lv_obj_set_style_border_color(b, hb_hex(color), 0);
+    lv_obj_set_style_radius(b, 6, 0);
+    lv_obj_set_style_pad_hor(b, 1, 0);
+    lv_obj_set_style_pad_ver(b, 0, 0);
+    lv_obj_clear_flag(b, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_t *l = lv_label_create(b);
+    lv_label_set_text(l, text);
+    hb_theme_label(l, color, f);
+    lv_obj_center(l);
+    if (cb) lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, user);
+    return b;
+}
+
 lv_obj_t *hb_kv_row(lv_obj_t *parent, const char *key, const char *value, uint32_t vcolor)
 {
     lv_obj_t *r = lv_obj_create(parent);

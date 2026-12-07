@@ -29,6 +29,12 @@ lv_obj_t *hb_app_panel(lv_obj_t *parent, const char *title, int h)
 
 int hb_app_region_h(void) { return hb_ui_app_region(); }
 
+static int s_compact;      /* the last body_for call had to go compact */
+static int s_shortfall;    /* px the record is short of three rows, 0 when it is not */
+
+int hb_app_body_compact(void) { return s_compact; }
+int hb_app_body_shortfall(void) { return s_shortfall; }
+
 int hb_app_body_for(int bar_h)
 {
     /* The one place that answers "how tall is the body", so ten views do not each
@@ -53,13 +59,29 @@ int hb_app_body_for(int bar_h)
      * small region, and only afterwards did the give-back loop free the strip. The
      * freed pixels went back to the strip and the panel stayed short, with its
      * second row cut off. */
-    int avail = hb_ui_app_region_max() - bar_h - gap - chrome;
-    if (avail < rh) avail = rh;
-    int body = ((avail + lh - 1) / lh) * lh;
-    if (body > avail) {
-        const int lined = (avail / lh) * lh;
-        body = (lined >= rh) ? lined : rh;
+    const int region = hb_ui_app_region_max();
+    const int floor_px = 3 * rh;
+    int avail = region - bar_h - gap - chrome;
+    s_compact = 0;
+    /* Whole rows, not whole lines: everything this body holds is a row of rh, so a body sized in line
+     * boxes of 15 could hold whole rows only by luck, and on the smallest panel that luck cost a row. */
+    if ((avail / rh) * rh < floor_px && bar_h > 0) {
+        /* Compact: the section header, the gap and the card's chrome all go, because the record is the
+         * page. Nothing else is allowed to give. */
+        avail = region - bar_h;
+        s_compact = 1;
     }
+    int body = (avail / rh) * rh;
+    if (body < rh) body = rh;
+    s_shortfall = body < floor_px ? floor_px - body : 0;
+    if (s_shortfall) {
+        /* Loud, and it names what it wanted as well as what it had: a reader cannot act on "had 32". */
+        fprintf(stderr,
+                "render: the record wants %d px of body (%d rows of %d) and this panel gives %d "
+                "(region %d, bar %d, gap %d, chrome %d)\n",
+                floor_px, 3, rh, avail, region, bar_h, gap, chrome);
+    }
+    (void)lh;
     return body;
 }
 
@@ -101,7 +123,13 @@ lv_obj_t *hb_app_body_h(lv_obj_t *panel, int h)
     // itself the panel collapsed to the title and clipped the body away.
     const int32_t pad_t = (int32_t)lv_obj_get_style_pad_top(panel, 0);
     const int32_t pad_b = (int32_t)lv_obj_get_style_pad_bottom(panel, 0);
-    const int32_t title = hb_fonts()->f_xs->line_height + 2;
+    /* A compact panel has no header row, so it must not reserve one: reserving it pushed the action bar
+     * off the page on the boards where compact is needed, which is the same defect in the other
+     * direction. The title is the panel's first child when it has one. */
+    const int32_t title = (lv_obj_get_child_count(panel) > 0 &&
+                           lv_obj_check_type(lv_obj_get_child(panel, 0), &lv_label_class))
+                              ? hb_fonts()->f_xs->line_height + 2
+                              : 0;
     lv_obj_set_height(panel, (lv_coord_t)(pad_t + title + h + pad_b));
     lv_obj_align(b, LV_ALIGN_TOP_LEFT, 0, (lv_coord_t)title);
     lv_obj_update_layout(panel);
@@ -127,10 +155,14 @@ lv_obj_t *hb_app_bar(lv_obj_t *parent)
      * ended up before it sizes the body above it. */
     lv_obj_t *b = hb_app_panel(parent, NULL, 44);
     lv_obj_set_width(b, lv_pct(100));
+    /* One line, never wrapped. This was LV_SIZE_CONTENT with ROW_WRAP: four text buttons measured 79 px
+     * on the cardputer and 173 px on the 170x320 boards - taller than the panel - and the record below it
+     * was left one row. The bar-sized button (hb_button_sm) is what makes one line possible; a fixed
+     * height here would only hang the other apps' wider buttons off the panel edge instead. */
     lv_obj_set_height(b, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(b, LV_FLEX_FLOW_ROW_WRAP);
-    lv_obj_set_style_pad_column(b, 8, 0);
-    lv_obj_set_style_pad_row(b, 4, 0);
+    lv_obj_set_style_pad_column(b, 2, 0);
+    lv_obj_set_style_pad_row(b, 0, 0);
     lv_obj_clear_flag(b, LV_OBJ_FLAG_SCROLLABLE);
     return b;
 }

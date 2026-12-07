@@ -8,6 +8,11 @@ void hb_apps_register_all(void);
 
 lv_obj_t *hb_app_panel(lv_obj_t *parent, const char *title, int h);
 int hb_app_region_h(void);
+/* Whether the last hb_app_body_for() had to drop the section header, the gap and the card chrome to give
+ * the record three whole rows, and how many pixels it is still short of them (0 when it is not). A view
+ * that gets a non-zero shortfall is a page the record does not fit on, and the harness says so out loud. */
+int hb_app_body_compact(void);
+int hb_app_body_shortfall(void);
 void hb_app_body_fit(lv_obj_t *body);
 lv_obj_t *hb_app_bar(lv_obj_t *parent);
 int hb_app_row_h(void);
