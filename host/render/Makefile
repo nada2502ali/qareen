@@ -7,8 +7,10 @@ SRC_HOST := stubs.c main_render.c
 OBJ := $(patsubst %.c,obj/%.o,$(notdir $(SRC_LVGL) $(SRC_HB) $(SRC_HOST)))
 vpath %.c $(shell find $(LVGL)/src -type d) ../../components/qareen/src/ui ../../components/qareen/src/apps ../../components/qareen/src/core ../../components/qareen/interfaces .
 
-CFLAGS := -O1 -g -w -MMD -MP -DHB_HOST_BUILD -DLV_CONF_INCLUDE_SIMPLE \
-  -I. -I../port/include -I../../components/qareen -I../../components/qareen/src/core -I../../components/qareen/src/net -I../../components/qareen/interfaces -I../../components/qareen/src/ui -I../../components/qareen/src/apps -I../../components/qareen/boards -I$(LVGL)
+HOST_INCS := -I. -I../port/include -I../../components/qareen -I../../components/qareen/src/core -I../../components/qareen/src/net -I../../components/qareen/interfaces -I../../components/qareen/src/ui -I../../components/qareen/src/apps -I../../components/qareen/boards -I$(LVGL)
+# -w used to hide every warning here, so the host gate could not see a class the
+# device build fails on. It is gone: the warnings that appear now are real.
+CFLAGS := -O1 -g -MMD -MP -DHB_HOST_BUILD -DLV_CONF_INCLUDE_SIMPLE $(HOST_INCS)
 
 render: $(OBJ)
 	$(CC) -o render $(OBJ) -lm
@@ -58,7 +60,21 @@ docs: render
 
 # The whole surface: every scene and every app on every panel. Run before a push
 # that touches the UI.
-sweep: render
+# A buffer that cannot hold what is written into it passes every host gate and
+# fails the ESP-IDF build after a push: that is how a 64-byte line holding four
+# counts reached main (Q54 fix-up). The device build carries
+# -Werror=format-truncation and the host build does not, and the analysis only
+# runs where GCC optimises: at -O1 it is silent and -fsyntax-only skips it
+# entirely, so this compiles our own sources at -O2 and nothing else changes.
+warn:
+	@set -e; n=0; for f in $(SRC_HB); do \
+	  cc -O2 -c -o /dev/null -Wformat-truncation=2 -Werror=format-truncation \
+	     -DHB_HOST_BUILD -DLV_CONF_INCLUDE_SIMPLE $(HOST_INCS) $$f || { \
+	     echo "warn: $$f does not fit -Werror=format-truncation"; exit 1; }; \
+	  n=$$((n+1)); \
+	done; echo "warn: $$n sources fit their buffers"
+
+sweep: render warn
 	@./sweep.sh
 
 clean:
