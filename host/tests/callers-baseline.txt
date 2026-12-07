@@ -32,7 +32,6 @@ hb_crypto_evidence_keys  components/qareen/src/core/hb_crypto.c  no caller found
 hb_crypto_keys  components/qareen/src/core/hb_crypto.c  no caller found at the gate's first run
 hb_detect_baseline_add  components/qareen/src/core/hb_detect.c  no caller found at the gate's first run
 hb_detect_feed  components/qareen/src/core/hb_detect.c  no caller found at the gate's first run
-hb_detect_reset  components/qareen/src/core/hb_detect.c  no caller found at the gate's first run
 hb_event_publish  components/qareen/src/core/hb_event.c  no caller found at the gate's first run
 hb_event_subscribe  components/qareen/src/core/hb_event.c  no caller found at the gate's first run
 hb_event_unsubscribe  components/qareen/src/core/hb_event.c  no caller found at the gate's first run

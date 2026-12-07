@@ -11,6 +11,7 @@
 #include "hb_config.h"
 #include "hb_gate.h"
 #include "hb_effect.h"
+#include "hb_detect.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -238,6 +239,14 @@ static void run(char *line)
     if (!strcmp(line, "claims")) { claims(); return; }
     if (!strcmp(line, "time")) {
         printf("clock source %s, unix %lld\n", hb_time_source_str(), (long long)hb_time_unix());
+        return;
+    }
+    /* Q189: the reset had no caller, so a baseline that filled up had no way back except a
+     * reboot. This command is the way back; it changes RAM tables only - no pin, no radio,
+     * no card write - which is why it sits with the reads rather than behind the gate. */
+    if (!strcmp(line, "detect") && arg && !strcmp(arg, "reset")) {
+        hb_detect_reset();
+        printf("detection tables cleared, baseline included\n");
         return;
     }
     if (!strcmp(line, "case")) {

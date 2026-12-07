@@ -1,4 +1,5 @@
 #include "hb_detect.h"
+#include "hb_log.h"
 #include "hb_rsn.h"
 #include <string.h>
 
@@ -77,6 +78,12 @@ void hb_detect_reset(void)
     memset(s_ssid, 0, sizeof(s_ssid)); s_ssid_n = 0;
     memset(s_probe, 0, sizeof(s_probe)); s_probe_head = s_probe_n = 0;
     s_probe_fired_at = 0;
+    /* Q189: the reset cleared every table except the baseline, and the baseline is the one
+     * a rule needs to fire - so the only way back from a full baseline was a reboot, and
+     * HB_RULE_TWIN_BASELINE stayed armed and unable to fire. The reset resets everything,
+     * which is what its name says. */
+    memset(s_base, 0, sizeof(s_base)); s_base_n = 0;
+    HB_LOGI("detect", "tables cleared, baseline included");
 }
 
 // --- security classes -------------------------------------------------------
@@ -156,7 +163,15 @@ const char *hb_band_name(uint16_t chan)
 
 bool hb_detect_baseline_add(const char *ssid, uint8_t sec, const uint8_t bssid[6])
 {
-    if (!ssid || s_base_n >= MAX_BASE) return false;
+    /* Q189: this refused in silence at the ceiling, so the operator saw a rule on the rules
+     * screen that could not fire and nothing said why. A refusal nobody can read is
+     * indistinguishable from a bug. */
+    if (!ssid) return false;
+    if (s_base_n >= MAX_BASE) {
+        HB_LOGW("detect", "baseline is full (%u of %d SSIDs) - the twin-baseline rule cannot "
+                          "learn more until it is reset", (unsigned)s_base_n, MAX_BASE);
+        return false;
+    }
     baseline_t *b = &s_base[s_base_n++];
     memset(b, 0, sizeof(*b));
     size_t l = strlen(ssid);
