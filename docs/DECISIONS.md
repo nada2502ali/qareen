@@ -1640,3 +1640,41 @@ hb_boottrust_card.c, hb_chain.c, hb_manifest.c, hb_perm.c, hb_proto.c, hb_store.
 to 60 without a single file being hand-added, and all 60 fit their buffers. The
 remaining 23 genuinely need ESP-IDF and stay excluded, with the count printed every
 run so the number is visible rather than asserted.
+
+## D115 - Q85, Q86, Q87: capture has an owner, the enable comes last, and a release that fails says so
+
+Q85. `hb_hal_wifi_csi(true, ...)` set `esp_wifi_set_promiscuous(true)` before three
+calls that can fail, and returned without undoing anything. A failure there left
+capture running, the driver calling the app's callback, no CSI configured, and the
+app releasing the radio - so the arbiter said idle while every frame on the channel
+was copied. Fixed by configuring first and enabling last, with a single unwind path
+that clears the CSI flag, clears the promiscuous bit, drops the callback and releases
+capture.
+
+Q86. One promiscuous bit, two features, no owner. Candidates: (1) leave it to the
+radio arbiter and document that callers must acquire first - that is what the tree
+did, and nothing enforced it; (2) a second arbiter in the Wi-Fi driver; (3) a capture
+arbiter in `hb_radio.c` next to the existing one, same rules, same lock, refusing a
+second owner by name and counting refusals. Chosen: 3. It copies the mechanism that
+already exists instead of inventing a second one, it lives in a file that now
+compiles on the host, and `host/tests/test_radio.c` exercises it. CSI and the passive
+monitor now pass their owner ("csi", "defense") through the HAL, so a second feature
+asking for capture is refused with the holder's name instead of silently clearing the
+bit under it.
+
+Q87. `hb_hal_radio_release` returned void and gave up if its 50 ms mutex take failed,
+leaving the radio held by a caller that had already gone: every later acquire refused
+with the name of a feature that is not running, only a reboot clearing it. It returns
+`hb_result_t` now, retries the take once, and logs the owner and the current holder on
+failure. A release by someone who does not hold the radio is refused and counted
+rather than treated as a no-op, so a stray release cannot hide a bookkeeping bug.
+
+Proof: `host/tests/test_radio.c` (24 checks) covers acquire, refusal by name, refusal
+counting, no theft by a stranger, nested acquire, mode mismatch, capture single-owner,
+capture refusal and release by a non-holder. The "lock busy" path cannot be provoked on
+the host - there is no way to make a host semaphore time out - and the suite says so.
+The lifecycle scene now shows the radio genuinely held: `radio='csi'` after launch and
+`radio=''` after Home, where before the host stub answered "always OK" and the
+assertion was vacuous. Also: an earlier report of mine said the arbiter was covered by
+`test_radio.c` when no such file existed; it exists now, and the claim was wrong when
+it was made.

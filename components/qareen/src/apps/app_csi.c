@@ -44,7 +44,7 @@ static void start_csi(void)
 {
     if (s_running) return;
     if (hb_hal_radio_acquire("csi", HB_RADIO_MONITOR) != HB_OK) return;
-    if (hb_hal_wifi_csi(true, csi_cb) != HB_OK) { hb_hal_radio_release("csi"); return; }
+    if (hb_hal_wifi_csi("csi", true, csi_cb) != HB_OK) { hb_hal_radio_release("csi"); return; }
     s_pkts = 0;
     s_base = 0;
     s_running = true;
@@ -61,7 +61,7 @@ static void root_deleted_cb(lv_event_t *e)
 static void stop_csi(void)
 {
     if (!s_running) return;
-    hb_hal_wifi_csi(false, NULL);
+    hb_hal_wifi_csi("csi", false, NULL);
     hb_hal_radio_release("csi");
     s_running = false;
 }

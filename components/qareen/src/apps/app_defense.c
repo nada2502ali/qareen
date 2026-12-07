@@ -149,7 +149,7 @@ static void start_monitor(void)
     s_nbss = 0;
     s_seen_at_poll = 0;
     s_idle_polls = 0;
-    if (hb_hal_wifi_promiscuous(true, frame_cb) == HB_OK) {
+    if (hb_hal_wifi_promiscuous("defense", true, frame_cb) == HB_OK) {
         s_monitoring = true;
         HB_LOGI("defense", "passive monitor started");
     } else {
@@ -160,7 +160,7 @@ static void start_monitor(void)
 static void stop_monitor(void)
 {
     if (!s_monitoring) return;
-    hb_hal_wifi_promiscuous(false, NULL);
+    hb_hal_wifi_promiscuous("defense", false, NULL);
     hb_hal_radio_release("defense");
     s_monitoring = false;
 }

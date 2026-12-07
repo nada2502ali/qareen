@@ -87,7 +87,17 @@ hb_result_t hb_hal_wifi_ready(void);
 // One radio, one owner. A second requester gets HB_ERR_BUSY rather than a
 // half-working radio.
 hb_result_t hb_hal_radio_acquire(const char *owner, hb_radio_mode_t mode);
-void hb_hal_radio_release(const char *owner);
+hb_result_t hb_hal_radio_release(const char *owner);
+
+/* Frame capture is one resource on this chip: the driver has a single promiscuous
+ * bit, so CSI and the passive monitor cannot both be on. Two features sharing it by
+ * luck is not sharing: whichever stopped first cleared the bit for the other, whose
+ * screen still said it was watching (Q86). Same rules as the radio arbiter - one
+ * owner, refusals counted and logged with both names. */
+hb_result_t hb_hal_capture_acquire(const char *owner);
+hb_result_t hb_hal_capture_release(const char *owner);
+const char *hb_hal_capture_owner(void);
+uint32_t hb_hal_capture_refusals(void);
 hb_radio_mode_t hb_hal_radio_mode(void);
 const char *hb_hal_radio_owner(void);
 /* Refusals since boot: a shared bus that answers "not found" is usually this. */
@@ -120,7 +130,7 @@ hb_result_t hb_hal_radio_wifi_stop(const char *owner);
 hb_result_t hb_hal_wifi_scan(uint32_t timeout_ms, size_t *count);
 size_t hb_hal_wifi_results(hb_wifi_ap_t *out, size_t max);
 // Passive monitoring: frames go to the callback, nothing is transmitted.
-hb_result_t hb_hal_wifi_promiscuous(bool on, void (*cb)(const uint8_t *frame, int len, int8_t rssi));
+hb_result_t hb_hal_wifi_promiscuous(const char *owner, bool on, void (*cb)(const uint8_t *frame, int len, int8_t rssi));
 
 // --- ble ---------------------------------------------------------------------
 bool hb_hal_ble_present(void);
@@ -163,7 +173,7 @@ void hb_hal_wifi_capture_stats(uint32_t *frames, uint32_t *drops);
 /* Channel state information, receive only: the radio reports the amplitude and
  * phase of what it heard. The callback runs in the Wi-Fi task, so it must not
  * allocate, log or wait. */
-hb_result_t hb_hal_wifi_csi(bool on, void (*cb)(const int8_t *buf, uint16_t len, int8_t rssi));
+hb_result_t hb_hal_wifi_csi(const char *owner, bool on, void (*cb)(const int8_t *buf, uint16_t len, int8_t rssi));
 uint32_t hb_hal_wifi_csi_count(void);
 
 // --- ir ----------------------------------------------------------------------

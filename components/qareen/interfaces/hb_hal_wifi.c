@@ -182,17 +182,21 @@ static void csi_rx(void *ctx, wifi_csi_info_t *d)
     s_csi_cb(d->buf, d->len, (int8_t)d->rx_ctrl.rssi);
 }
 
-hb_result_t hb_hal_wifi_csi(bool on, void (*cb)(const int8_t *buf, uint16_t len, int8_t rssi))
+hb_result_t hb_hal_wifi_csi(const char *owner, bool on,
+                            void (*cb)(const int8_t *buf, uint16_t len, int8_t rssi))
 {
-    if (on && ensure_init() != HB_OK) return HB_ERR_NO_HW;
     if (!on) {
         esp_wifi_set_csi(false);
         esp_wifi_set_promiscuous(false);
         s_csi_cb = NULL;
-        return HB_OK;
+        return hb_hal_capture_release(owner);
     }
-    s_csi_cb = cb;
-    s_csi_count = 0;
+    if (ensure_init() != HB_OK) return HB_ERR_NO_HW;
+    /* One promiscuous bit, one owner: a second feature is refused here instead of
+     * having its capture turned off under it later (Q86). */
+    const hb_result_t own = hb_hal_capture_acquire(owner);
+    if (own != HB_OK) return own;
+
     wifi_csi_config_t cfg;
     memset(&cfg, 0, sizeof cfg);
     cfg.lltf_en = true;
@@ -200,30 +204,55 @@ hb_result_t hb_hal_wifi_csi(bool on, void (*cb)(const int8_t *buf, uint16_t len,
     cfg.ltf_merge_en = true;
     cfg.channel_filter_en = false;
     cfg.manu_scale = false;
-    if (esp_wifi_set_promiscuous(true) != ESP_OK) return HB_ERR;
-    if (esp_wifi_set_csi_rx_cb(csi_rx, NULL) != ESP_OK) return HB_ERR;
-    if (esp_wifi_set_csi_config(&cfg) != ESP_OK) return HB_ERR;
-    if (esp_wifi_set_csi(true) != ESP_OK) return HB_ERR;
-    HB_LOGI("wifi", "csi on, receive only");
+    s_csi_cb = cb;
+    s_csi_count = 0;
+    /* Configure first, enable the promiscuous bit last. The other order left
+     * capture running with no CSI configured and no owner whenever a later call
+     * failed, and the app then released the radio, so the arbiter said idle while
+     * the driver copied every frame on the channel into a callback (Q85). */
+    if (esp_wifi_set_csi_rx_cb(csi_rx, NULL) != ESP_OK) goto fail;
+    if (esp_wifi_set_csi_config(&cfg) != ESP_OK) goto fail;
+    if (esp_wifi_set_csi(true) != ESP_OK) goto fail;
+    if (esp_wifi_set_promiscuous(true) != ESP_OK) goto fail;
+    HB_LOGI("wifi", "csi on, receive only, owner %s", owner);
     return HB_OK;
+
+fail:
+    esp_wifi_set_csi(false);
+    esp_wifi_set_promiscuous(false);
+    esp_wifi_set_csi_rx_cb(NULL, NULL);
+    s_csi_cb = NULL;
+    (void)hb_hal_capture_release(owner);
+    HB_LOGE("wifi", "csi could not start; capture left off");
+    return HB_ERR;
 }
 
 uint32_t hb_hal_wifi_csi_count(void) { return s_csi_count; }
 
-hb_result_t hb_hal_wifi_promiscuous(bool on, void (*cb)(const uint8_t *frame, int len, int8_t rssi))
+hb_result_t hb_hal_wifi_promiscuous(const char *owner, bool on,
+                                   void (*cb)(const uint8_t *frame, int len, int8_t rssi))
 {
-    if (on && ensure_init() != HB_OK) return HB_ERR_NO_HW;
-    s_prom_cb = cb;
-    if (on) {
-        s_cap_frames = s_cap_drops = 0;
-        s_in_cb = false;
-        if (esp_wifi_set_promiscuous_rx_cb(prom_cb) != ESP_OK) return HB_ERR;
-        if (esp_wifi_set_promiscuous(true) != ESP_OK) return HB_ERR;
-        HB_LOGI("wifi", "passive monitor on (receive only)");
-    } else {
+    if (!on) {
         esp_wifi_set_promiscuous(false);
         s_prom_cb = NULL;
-        HB_LOGI("wifi", "passive monitor off");
+        return hb_hal_capture_release(owner);
     }
+    if (ensure_init() != HB_OK) return HB_ERR_NO_HW;
+    const hb_result_t own = hb_hal_capture_acquire(owner);
+    if (own != HB_OK) return own;
+    s_prom_cb = cb;
+    s_cap_frames = s_cap_drops = 0;
+    s_in_cb = false;
+    if (esp_wifi_set_promiscuous_rx_cb(prom_cb) != ESP_OK) goto fail;
+    if (esp_wifi_set_promiscuous(true) != ESP_OK) goto fail;
+    HB_LOGI("wifi", "passive monitor on (receive only), owner %s", owner);
     return HB_OK;
+
+fail:
+    esp_wifi_set_promiscuous(false);
+    esp_wifi_set_promiscuous_rx_cb(NULL);
+    s_prom_cb = NULL;
+    (void)hb_hal_capture_release(owner);
+    HB_LOGE("wifi", "monitor could not start; capture left off");
+    return HB_ERR;
 }

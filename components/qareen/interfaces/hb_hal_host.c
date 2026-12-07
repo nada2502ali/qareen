@@ -44,11 +44,12 @@ size_t hb_hal_modules(hb_module_t *out, size_t max)
 }
 hb_result_t hb_hal_rescan(void) { return HB_OK; }
 hb_cap_t hb_hal_wifi_state(void) { return HB_CAP_READY; }
-hb_result_t hb_hal_radio_acquire(const char *o, hb_radio_mode_t m) { (void)o; (void)m; return HB_OK; }
-uint32_t hb_hal_radio_refusals(void) { return 0; }
-void hb_hal_radio_release(const char *o) { (void)o; }
-hb_radio_mode_t hb_hal_radio_mode(void) { return HB_RADIO_IDLE; }
-const char *hb_hal_radio_owner(void) { return ""; }
+// The radio arbiter is the device's own hb_radio.c, compiled into the harness. A
+// stubbed "always OK" arbiter made the lifecycle scene's radio assertions vacuous,
+// and a capture arbiter that exists only on the device cannot be tested at all.
+hb_result_t hb_hal_radio_wifi_mode(const char *o, int m) { (void)o; (void)m; return HB_OK; }
+hb_result_t hb_hal_radio_wifi_start(const char *o) { (void)o; return HB_OK; }
+hb_result_t hb_hal_radio_wifi_stop(const char *o) { (void)o; return HB_OK; }
 hb_result_t hb_hal_wifi_scan(uint32_t t, size_t *c) { (void)t; if (c) *c = 0; return HB_OK; }
 // A fixture for checking the chart, not a simulation mode: the default host path
 // has no radio and must show the true empty state, so this only answers when
@@ -83,7 +84,11 @@ size_t hb_hal_ble_results(hb_ble_dev_t *o, size_t m) { (void)o; (void)m; return 
 hb_result_t hb_hal_gpio_config(int p, bool o) { (void)p; (void)o; return HB_OK; }
 hb_result_t hb_hal_gpio_write(int p, int l) { (void)p; (void)l; return HB_OK; }
 hb_result_t hb_hal_gpio_read(int p, int *l) { (void)p; if (l) *l = 0; return HB_OK; }
-hb_result_t hb_hal_wifi_promiscuous(bool on, void (*cb)(const uint8_t *, int, int8_t)) { (void)on; (void)cb; return HB_OK; }
+hb_result_t hb_hal_wifi_promiscuous(const char *owner, bool on, void (*cb)(const uint8_t *, int, int8_t))
+{
+    (void)cb;
+    return on ? hb_hal_capture_acquire(owner) : hb_hal_capture_release(owner);
+}
 bool hb_hal_ir_present(void) { return false; }
 hb_result_t hb_hal_ir_send_nec(uint16_t a, uint8_t c) { (void)a; (void)c; return HB_ERR_NO_HW; }
 bool hb_hal_nfc_present(void) { return true; }
@@ -106,9 +111,13 @@ const char *hb_hal_storage_root(void) { return "/storage"; }
 hb_result_t hb_hal_power_battery(int *p, bool *c) { if (p) *p = 78; if (c) *c = false; return HB_OK; }
 hb_result_t hb_hal_power_temp(float *c) { if (c) *c = 41.5f; return HB_OK; }
 // ---- CSI (no radio in the host build) ---------------------------------------
-hb_result_t hb_hal_wifi_csi(bool on, void (*cb)(const int8_t *buf, uint16_t len, int8_t rssi))
+hb_result_t hb_hal_wifi_csi(const char *owner, bool on,
+                            void (*cb)(const int8_t *buf, uint16_t len, int8_t rssi))
 {
-    (void)on; (void)cb; return HB_OK;
+    (void)cb;
+    // No radio on a desktop, but the ownership rules are the device's: the capture
+    // arbiter is real, so a second feature asking for capture is refused here too.
+    return on ? hb_hal_capture_acquire(owner) : hb_hal_capture_release(owner);
 }
 uint32_t hb_hal_wifi_csi_count(void) { return 0; }
 
