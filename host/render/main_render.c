@@ -406,7 +406,10 @@ static const char *app_fixture(const char *id)
     /* The Wi-Fi Lab shows its options first and the access point list behind the Results row, so the
      * fixture names the row to press: a frame of the options surface has no scan result on it, and the
      * point of the scene is the result. */
-    if (!strcmp(id, "wifi")) { setenv("HB_FAKE_APS", "1", 1); return "Results"; }
+    /* Scan first, then the Results row. The list is built from the last scan, and a frame that opened the
+     * list without one drew rows in some runs and an empty surface in others, depending on whether a timer
+     * had fired: a scene that depends on that passes on a fast machine and fails on a slow one. */
+    if (!strcmp(id, "wifi")) { setenv("HB_FAKE_APS", "1", 1); return "Scan,Results"; }
     if (!strcmp(id, "ble")) { setenv("HB_FAKE_BLE", "1", 1); return NULL; }
     if (!strcmp(id, "logs")) {
         hb_log_init();
@@ -868,13 +871,39 @@ int main(int argc, char **argv)
         // (05-scope-denied) and is not what an app-box frame is showing.
         const hb_app_t *a = hb_app_find(argv[2]);
         if (a && a->perms) { hb_perm_grant(a->perms); printf("app %s: granted 0x%08x for this frame\n", argv[2], (unsigned)a->perms); }
-        (void)app_fixture(argv[2]);
+        const char *press = app_fixture(argv[2]);
         hb_ui_open_app(argv[2]);
         settle(400);
         if (getenv("HB_GEOM")) geom_tree(lv_screen_active(), 0);
         char name[96];
         snprintf(name, sizeof name, "app-%s", argv[2]);
         dump(name);
+        /* The fixture names the row or rows to press, and the surface behind them is a frame of its own: a
+         * scene that stops at the options surface has no scan result on it, and the list is where the rows
+         * are dense enough to be clipped. It was dumped by hand once and then removed to keep the tree
+         * green, which meant the only frame of the list was a frame nobody rendered. */
+        if (press) {
+            char list[64];
+            snprintf(list, sizeof list, "%s", press);
+            for (char *tok = strtok(list, ","); tok; tok = strtok(NULL, ",")) {
+                lv_obj_t *box = hb_appbox_current();
+                lv_obj_t *opt = NULL;
+                for (uint8_t i = 0; box && hb_appbox_option(box, i); i++) {
+                    lv_obj_t *o = hb_appbox_option(box, i);
+                    const char *lab = hb_tile_label(o);
+                    if (lab && !strcmp(lab, tok)) { opt = o; break; }
+                }
+                if (!opt) {
+                    fprintf(stderr, "render: %s: the fixture row '%s' is not on this surface\n", argv[2], tok);
+                    exit(3);
+                }
+                lv_obj_send_event(opt, LV_EVENT_CLICKED, NULL);
+                settle(400);
+            }
+            if (getenv("HB_GEOM")) geom_tree(lv_screen_active(), 0);
+            snprintf(name, sizeof name, "app-%s-results", argv[2]);
+            dump(name);
+        }
         printf("app %s: page '%s'\n", argv[2], hb_ui_current_app());
         return 0;
     }

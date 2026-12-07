@@ -153,16 +153,10 @@ static void refresh(void)
         }
     }
 
-    /* A scrolling list whose height is not a whole number of rows shows half a row at its edge, and a
-     * half-drawn line is the one thing a text box may not do (T3 caught it on the t-deck: 7 px of a 16 px
-     * line). Rounded down to whole rows after the rows are in, so the last visible row is a whole one. */
-    lv_obj_update_layout(s_list);
-    const lv_coord_t pitch = hb_app_row_h() + lv_obj_get_style_pad_row(s_list, 0);
-    const lv_coord_t h = lv_obj_get_height(s_list);
-    if (pitch > 0 && h > pitch && (h % pitch)) {
-        lv_obj_set_flex_grow(s_list, 0);
-        lv_obj_set_height(s_list, (lv_coord_t)((h / pitch) * pitch));
-    }
+    /* The box sizes this list to whole rows of the body's content box (hb_appbox_fit_rows): a list cannot
+     * round itself against a panel it is not the clipper of, and the height it ends up with is decided by
+     * the box's layout, not by this refresh. */
+    hb_appbox_fit_rows(s_box);
 
     // Channel occupancy: how many access points sit on each of the thirteen
     // 2.4 GHz channels, with the selected one in the accent.
@@ -291,6 +285,7 @@ static void chart_cb(lv_event_t *e)
         else lv_obj_add_flag(s_chart_row, LV_OBJ_FLAG_HIDDEN);
     }
     hb_appbox_set_value(s_box, "Chart", s_chart_on ? "on" : "off");
+    hb_appbox_fit_rows(s_box);   /* the chart just took or gave 24 px of the list */
     say(s_chart_on ? "channel chart shown" : "channel chart hidden", HB_C_TXT2);
 }
 
@@ -327,6 +322,7 @@ static lv_obj_t *view(lv_obj_t *parent)
     lv_obj_set_flex_flow(s_list, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(s_list, 2, 0);
     lv_obj_set_scroll_dir(s_list, LV_DIR_VER);
+    lv_obj_add_flag(s_list, LV_OBJ_FLAG_USER_4);   /* a row list: the box gives it whole rows */
 
     s_body = body;
     hb_appbox_set_state(s_box, "IDLE", HB_C_TXT2);
@@ -392,6 +388,9 @@ static void show_list(void)
         if (s_chart_on && lv_obj_get_height(s_body) >= 44) lv_obj_clear_flag(s_chart_row, LV_OBJ_FLAG_HIDDEN);
         else lv_obj_add_flag(s_chart_row, LV_OBJ_FLAG_HIDDEN);
     }
+    /* After the chart, not before: showing the chart takes 24 px off the list, and a fit that ran while it
+     * was hidden hands the list a height the panel no longer has. */
+    hb_appbox_fit_rows(s_box);
 }
 
 static hb_result_t start(void) { s_dirty = true; return HB_OK; }

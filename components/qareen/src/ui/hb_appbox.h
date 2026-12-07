@@ -63,6 +63,10 @@ void hb_appbox_options(lv_obj_t *box, const hb_opt_t *opts, uint8_t n);
 
 /* The app's own last word: a scan result, a refusal, a readback. */
 void hb_appbox_footer(lv_obj_t *box, const char *text, uint32_t color);
+/* Give every row list in the box's body (a child marked LV_OBJ_FLAG_USER_4) whole rows of the body's
+ * content box. The box calls it after its own layout; an app calls it after it changes the body's
+ * contents, so a list never draws its last row sliced by a panel edge. */
+void hb_appbox_fit_rows(lv_obj_t *box);
 
 /* The same, with a short form for panels that cannot hold the long one. The box
  * measures and picks: a sentence cut to "nothing is tran..." is worse than a

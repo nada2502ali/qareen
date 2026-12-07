@@ -1,4 +1,5 @@
 #include "hb_appbox.h"
+#include "hb_apps.h"
 #include "hb_theme.h"
 #include "hb_widgets.h"
 #include "hb_ui.h"
@@ -568,6 +569,36 @@ void hb_appbox_options(lv_obj_t *box, const hb_opt_t *opts, uint8_t n)
         }
     }
     counter_update(box);
+    hb_appbox_fit_rows(box);
+}
+
+/* A panel that hands a list a 33 px window and expects the list to round itself to whole rows is two
+ * objects that never compare notes: the box decides the body's height, the app's list decides its own, and
+ * neither knows the other's arithmetic. This is the one place that knows both. A child of the body marked
+ * LV_OBJ_FLAG_USER_4 is a row list, and it is given whole rows of the body's content box - measured after
+ * the box has laid itself out, because the height the list ends up with is decided here and not by the
+ * refresh that built its rows. */
+void hb_appbox_fit_rows(lv_obj_t *box)
+{
+    box_ctx_t *c = ctx_of(box);
+    if (!c || !c->body || lv_obj_has_flag(c->body, LV_OBJ_FLAG_HIDDEN)) return;
+    lv_obj_update_layout(c->body);
+    lv_area_t bc;
+    lv_obj_get_content_coords(c->body, &bc);
+    for (uint32_t i = 0; i < lv_obj_get_child_count(c->body); i++) {
+        lv_obj_t *k = lv_obj_get_child(c->body, (int32_t)i);
+        if (!k || !lv_obj_has_flag(k, LV_OBJ_FLAG_USER_4)) continue;
+        const int32_t pitch = hb_app_row_h() + (int32_t)lv_obj_get_style_pad_row(k, 0);
+        if (pitch <= 0) continue;
+        lv_area_t ka;
+        lv_obj_get_coords(k, &ka);
+        const int32_t room = (int32_t)bc.y2 - (int32_t)ka.y1 + 1;
+        if (room < pitch) continue;
+        const int32_t want = (room / pitch) * pitch;
+        if (want == (int32_t)lv_obj_get_height(k)) continue;
+        lv_obj_set_flex_grow(k, 0);
+        lv_obj_set_height(k, (lv_coord_t)want);
+    }
 }
 
 void hb_appbox_footer(lv_obj_t *box, const char *text, uint32_t color)
