@@ -42,3 +42,25 @@ Two scans were transmitting while D54 and the README said the Wi-Fi and BLE path
 are receive-only. Both are passive now (D88). That is the failure mode this table
 exists to catch: a claim in a document and a call in a HAL drifting apart, with
 every test green because no test asks whether the radio is quiet.
+
+## The shape of the tree, in three numbers
+
+These three belong together, because separately each one flatters the tree:
+
+- **Effect census** (this file): 10 call sites that could touch the world. 3 run through
+  `hb_effect_run_gated` and carry a read-back, 1 (IR) is recorded at the HAL boundary with
+  `proved=false`, 1 (NFC poll) is a stub that returns an error, and 3 effect classes -
+  `ERASE`, `CARD_WRITE`, `RADIO_TX` - have zero call sites anywhere in the tree.
+- **Write table**: 19 places that mutate the card (6 write-opens, 5 renames, 8 removals) in
+  3 files. Every writer now takes its own temp name and renames into place (Q130).
+- **Caller count**: 297 non-static definitions, 83 with no caller outside their own file.
+
+## The recurring defect is not a missing guard
+
+It is a correct guard that nothing can call. `hb_store_name_ok` was static inside
+`hb_web.c` while the upload path needed it; `hb_store_sync_dir`'s only caller is dead code;
+`hb_evidence_verify_head_sig` had no caller at all until Q132 wired it into verify; 83 of
+297 non-static definitions have no caller outside their own file. The gate for this is
+`make callers`: a new non-static definition with no outside caller fails the build, and the
+baseline may only shrink. A green sweep over this tree says the code that runs is fine; it
+says nothing about the code that is supposed to run and is never reached.
