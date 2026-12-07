@@ -146,6 +146,30 @@ static inline const char *hb_gate_effect_name(hb_effect_t e)
     }
 }
 
+/* Q140: the machine value for an effect. hb_gate_effect_name() is a display string - "radio
+ * transmit" - and using it as the value in an evidence record means rewording a label in
+ * the UI silently changes what a record means. Records carry this key, and the display name
+ * rides beside it as effect_name. Never reuse a key for a different effect: a recipient's
+ * schema maps keys, so a key is a durable identifier, not a label. */
+static inline const char *hb_gate_effect_key(hb_effect_t e)
+{
+    switch (e) {
+    case HB_EFFECT_SCOPED_APP:  return "scoped_app";
+    case HB_EFFECT_RADIO_TX:    return "radio_tx";
+    case HB_EFFECT_CARD_WRITE:  return "card_write";
+    case HB_EFFECT_IR_TX:       return "ir_tx";
+    case HB_EFFECT_ERASE:       return "erase";
+    case HB_EFFECT_DEAUTH:      return "deauth";
+    case HB_EFFECT_JAM:         return "jam";
+    case HB_EFFECT_CRED_CAPTURE:return "cred_capture";
+    case HB_EFFECT_FLOOD:       return "flood";
+    case HB_EFFECT_GPIO_DRIVE:  return "gpio_drive";
+    case HB_EFFECT_CONSOLE_WRITE: return "console_write";
+    case HB_EFFECT_LOCK_SET:      return "lock_set";
+    default:                    return "unknown";
+    }
+}
+
 static inline const char *hb_gate_decision_name(hb_gate_decision_t d)
 {
     switch (d) {

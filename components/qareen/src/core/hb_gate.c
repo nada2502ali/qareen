@@ -40,12 +40,15 @@ static void record_decision(hb_effect_t e, hb_gate_decision_t d, uint32_t target
         const uint8_t *b = (const uint8_t *)&target_ip_be;
         snprintf(target, sizeof target, "%u.%u.%u.%u", b[0], b[1], b[2], b[3]);
     }
-    char rec[480];
+    char rec[560];
+    /* Q140/Q141: same shape as the effect record - a schema version, the machine key for the
+     * effect with its display name beside it. */
     int n = snprintf(rec, sizeof rec,
-        "{\"effect\":\"%s\",\"decision\":\"%s\",\"target\":\"%s\",\"token\":\"%s\","
+        "{\"schema\":1,\"effect\":\"%s\",\"effect_name\":\"%s\",\"decision\":\"%s\","
+        "\"target\":\"%s\",\"token\":\"%s\","
         "\"operator\":\"%s\",\"scope\":\"%s\",\"case\":\"%s\",\"mode\":\"%s\","
         "\"clock\":\"%s\",\"time_unix\":%ld,\"monotonic_ms\":%llu}\n",
-        hb_gate_effect_name(e), hb_gate_decision_name(d), target,
+        hb_gate_effect_key(e), hb_gate_effect_name(e), hb_gate_decision_name(d), target,
         s->token_installed ? s->token_id : "none",
         s->token_installed ? s->operator_name : "none",
         s->cidr[0] ? s->cidr : "none",

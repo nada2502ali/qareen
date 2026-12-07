@@ -2100,3 +2100,19 @@ so identical bytes land on the same name and different bytes cannot collide, and
 is a fact about the bytes rather than a claim about the order - Q119 and Q128's lesson
 arriving from a third direction. The gate passes only the stem "authz"; the other callers'
 stems are `authorisation`, `effect` and `note-0001`, all truncated at their first '.'.
+
+## Q140 - the effect ran and nothing observed it is two facts, not one
+`proved:false, proof_kind:"no-read-back"` meant the effect ran and nothing observed it. A
+stranger reads "not proved" as "did not happen" - the opposite - and on this field that is
+the difference between a record that exonerates an operator and one that accuses them.
+Candidates: document the convention (a recipient who reads the doc is still a recipient who
+skipped it), keep `proved` and add a note (two meanings in one field), split into
+`effect_ran` (the effect was invoked and the call reported success) and `observed` (something
+was read back after it) (chosen). Neither implies the other and neither is named after a
+verdict. `effect` becomes the machine key (`radio_tx`) with the display name beside it as
+`effect_name`, because evidence must not be keyed on a string the UI can reword.
+
+## Q141 - the record carries its schema version
+`schema:1` in every record, in both the effect record and the authorisation record. Without
+it, adding a field makes every older bundle ambiguous: the reader cannot tell a record that
+lacks the field from one written before the field existed.

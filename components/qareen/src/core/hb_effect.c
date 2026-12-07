@@ -28,13 +28,22 @@ static void write_record(hb_effect_t e, uint32_t target_ip_be, const char *sourc
         const uint8_t *b = (const uint8_t *)&target_ip_be;
         snprintf(target, sizeof target, "%u.%u.%u.%u", b[0], b[1], b[2], b[3]);
     }
-    char rec[560];
+    char rec[640];
+    /* Q140: "proved":false with kind "no-read-back" meant the effect RAN and nothing observed
+     * it, and a stranger reads "not proved" as "did not happen" - the opposite, on the field
+     * that decides whether a record exonerates an operator or accuses them. So the two facts
+     * are two fields: effect_ran (the effect was invoked and the call reported success) and
+     * observed (something was read back after it). Neither implies the other. Q141: "schema"
+     * versions the record's shape, so a field added later cannot make an old bundle
+     * ambiguous. Q140: the effect is the machine key, with the display name beside it. */
     const int n = snprintf(rec, sizeof rec,
-        "{\"effect\":\"%s\",\"outcome\":%d,\"proved\":%s,\"proof_kind\":\"%s\","
+        "{\"schema\":1,\"effect\":\"%s\",\"effect_name\":\"%s\",\"outcome\":%d,"
+        "\"effect_ran\":%s,\"observed\":%s,\"proof_kind\":\"%s\","
         "\"proof\":\"%s\",\"target\":\"%s\",\"source\":\"%s\",\"token\":\"%s\","
         "\"operator\":\"%s\",\"mode\":\"%s\",\"clock\":\"%s\",\"time_unix\":%ld,"
         "\"monotonic_ms\":%llu}\n",
-        hb_gate_effect_name(e), (int)result,
+        hb_gate_effect_key(e), hb_gate_effect_name(e), (int)result,
+        result == HB_OK ? "true" : "false",
         (proof && proof->proved) ? "true" : "false",
         (proof && proof->kind[0]) ? proof->kind : "none",
         (proof && proof->value[0]) ? proof->value : "none",
@@ -44,9 +53,8 @@ static void write_record(hb_effect_t e, uint32_t target_ip_be, const char *sourc
         hb_scope_mode_str(), hb_time_source_str(), (long)hb_time_unix(),
         (unsigned long long)(esp_timer_get_time() / 1000));
     if (n <= 0 || (size_t)n >= sizeof rec) return;
-    char name[32];
-    snprintf(name, sizeof name, "effect-%05u.json", (unsigned)(hb_evidence_count() + 1));
-    const hb_result_t r = hb_evidence_write(name, rec, (size_t)n, source ? source : "effect", NULL, 0);
+    /* Q142: the name is derived from the record's digest inside hb_evidence_write. */
+    const hb_result_t r = hb_evidence_write("effect", rec, (size_t)n, source ? source : "effect", NULL, 0);
     if (r != HB_OK && r != HB_ERR_NO_HW)
         HB_LOGE("effect", "outcome record not written (%d)", (int)r);
 }
