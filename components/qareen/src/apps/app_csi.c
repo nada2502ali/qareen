@@ -90,33 +90,35 @@ static void toggle_cb(lv_event_t *e)
 
 static lv_obj_t *view(lv_obj_t *parent)
 {
-    lv_obj_t *p = hb_app_panel(parent, "CSI MOTION", 150);
-    lv_obj_t *body = lv_obj_create(p);
-    lv_obj_remove_style_all(body);
-    lv_obj_set_size(body, lv_pct(100), 110);
-    lv_obj_align(body, LV_ALIGN_TOP_LEFT, 0, 18);
-    lv_obj_set_flex_flow(body, LV_FLEX_FLOW_COLUMN);
+    // Heights from the region (D93), the app_ble shape. The chart and the caveat
+    // live in the list rather than above it: on a 240x240 board three stacked
+    // blocks pushed the button off the page, and a button nobody can reach is a
+    // feature nobody has.
+    lv_obj_t *bar = hb_app_bar(parent);
+    hb_button(bar, "START / STOP", HB_C_OK, toggle_cb, NULL);
+    lv_obj_update_layout(bar);
+    const int body_h = hb_app_body_for((int)lv_obj_get_height(bar));
+    lv_obj_t *p = hb_app_panel(parent, "CSI MOTION", body_h);
+    lv_obj_t *body = hb_app_body_h(p, body_h);
     lv_obj_set_style_pad_row(body, 4, 0);
+    lv_obj_move_to_index(p, 0);
 
     s_state = hb_app_row(body, "State", "stopped", HB_C_DISABLED);
     s_state = lv_obj_get_child(s_state, 1);
     s_read = hb_app_row(body, "Reading", "--", HB_C_TXT2);
     s_read = lv_obj_get_child(s_read, 1);
-
-    lv_obj_t *cp = hb_app_panel(parent, "METRIC OVER TIME", 96);
-    s_spark = hb_spark(cp, 700, 40, 0, 127);
-    lv_obj_align(s_spark, LV_ALIGN_TOP_LEFT, 0, 20);
-
-    hb_app_note(parent, "Receive only. The metric is the mean deviation of the subcarrier amplitudes: a shape, not a "
-                        "measurement. The threshold is uncalibrated until it is set in a still room on a real board, so "
-                        "treat 'motion' as 'the channel changed', and nothing more.", HB_C_TXT2);
-
-    lv_obj_t *bar = hb_app_panel(parent, NULL, 44);
-    lv_obj_set_flex_flow(bar, LV_FLEX_FLOW_ROW);
-    hb_button(bar, "START / STOP", HB_C_OK, toggle_cb, NULL);
+    // As wide as the body it sits in, measured, not the 700 px the panel used to
+    // clip: a chart wider than its box is a chart drawn over the edge.
+    lv_coord_t sw = lv_obj_get_content_width(body);
+    if (sw <= 0) sw = lv_display_get_horizontal_resolution(lv_obj_get_display(body)) - 40;
+    s_spark = hb_spark(body, (uint16_t)sw, 40, 0, 127);
+    hb_app_note(body, "Receive only. The metric is the mean deviation of the subcarrier amplitudes: a shape, not a "
+                       "measurement. The threshold is uncalibrated until it is set in a still room on a real board, so "
+                       "treat 'motion' as 'the channel changed', and nothing more.", HB_C_TXT2);
 
     lv_timer_create(tick_cb, 500, NULL);
     (void)s_base_lab;
+    hb_app_body_fit(body);
     return body;
 }
 
