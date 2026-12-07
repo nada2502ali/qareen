@@ -1,0 +1,56 @@
+name: gates
+on: [push, pull_request]
+
+# The host gates run everywhere; the proofs and the fuzzers need packages that only
+# a runner can install, so they live here rather than in a developer's box.
+# CBMC's proof of the gate and of the fill was made by the research agent at 75412d8
+# on a box with no root; this job reproduces it, it did not produce it.
+jobs:
+  host:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y gcc make
+      - run: cd host/render && make render && make warn && make radio && make pin && make tests && make lifecycle && make pattern && make sweep
+
+  cbmc:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y cbmc
+      - name: the gate refuses a refused class whatever else is true
+        run: cd host/tests/cbmc && cbmc gate_proof.c -I../../components/qareen/src/core --function main --unwind 12
+      - name: any refused class, symbolically
+        run: cd host/tests/cbmc && cbmc gate_symbolic.c -I../../components/qareen/src/core --function main --unwind 64
+      - name: radio transmit is always refused
+        run: cd host/tests/cbmc && cbmc radio.c -I../../components/qareen/src/core --function main
+      - name: a refused token writes nothing to the scope
+        run: cbmc host/tests/cbmc/fill/fill_proof.c components/qareen/src/core/hb_gate.c host/tests/cbmc/fill/stubs.c -Icomponents/qareen/src/core -Ihost/tests/cbmc/fill/stub -DHB_HOST_BUILD --function main --unwind 4
+      - name: confirmed implies installed and active, ALLOW implies a token
+        run: cbmc host/tests/cbmc/fill/gate_tip.c -Icomponents/qareen/src/core --function main --unwind 64
+      # W3 is expected to FAIL: it is the counterexample that found Q96. Kept here so
+      # the failure stays visible until Q96 is decided; do not "fix" it by weakening
+      # the property.
+      - name: W3 (expected failure: ALLOW reachable with HB_BOOT_UNCHECKED, Q96)
+        continue-on-error: true
+        run: cbmc host/tests/cbmc/fill/w3.c components/qareen/src/core/hb_gate.c host/tests/cbmc/fill/stubs.c -Icomponents/qareen/src/core -Ihost/tests/cbmc/fill/stub -DHB_HOST_BUILD --function main --unwind 4
+
+  fuzz:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y clang
+      - run: clang -g -O1 -fsanitize=fuzzer,address,undefined -Icomponents/qareen/src/core host/tests/fuzz/rsn_fuzz.c components/qareen/src/core/hb_rsn.c -o /tmp/rsn_fuzz
+      - run: /tmp/rsn_fuzz host/tests/fuzz/corpus/rsn -max_total_time=60 -max_len=512 -use_value_profile=1
+      - run: clang -g -O1 -fsanitize=fuzzer,address,undefined -Icomponents/qareen/src/core host/tests/fuzz/proto_fuzz.c components/qareen/src/core/hb_proto.c -o /tmp/proto_fuzz
+      - run: /tmp/proto_fuzz -max_total_time=60 -max_len=512
+
+  mutation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip3 install --user universalmutator
+      # ADVISORY until the 67 survivors of the full run are each pinned or shown
+      # equivalent. A gate that is red on arrival is one people learn to ignore.
+      - continue-on-error: true
+        run: cd host/render && make mutation

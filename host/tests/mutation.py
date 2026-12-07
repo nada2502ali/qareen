@@ -63,12 +63,16 @@ def main():
     made = [l for l in gen.stdout.splitlines() if "MUTANTS GENERATED" in l]
     print("mutation:", made[0].split("MUTANTS GENERATED")[0].strip() if made else "?", "mutants of", target.name)
 
-    # baseline
-    inc_base = work / "base"
-    inc_base.mkdir()
-    (inc_base / target.name).write_text(target.read_text())
+    # ONE include directory, rewritten in place for every build. A per-mutant
+    # directory puts the mutant's path into the debug info, so every mutant hashes
+    # differently and the equivalent filter never fires - which is exactly the bug
+    # that made ten comment-only mutants look like survivors on the first run.
+    inc = work / "inc"
+    inc.mkdir()
+    hdr = inc / target.name
+    hdr.write_text(target.read_text())
     base_exe = work / "base.exe"
-    r = build(suite, inc_base, base_exe)
+    r = build(suite, inc, base_exe)
     if r.returncode != 0:
         print("mutation: the suite does not build against the baseline")
         return 1
@@ -78,14 +82,16 @@ def main():
         print("mutation: the suite fails on the baseline")
         return 1
 
-    blocks = sorted(work.glob(target.stem + ".mutant.*"))
+    # numeric order, and report the mutant's own number: a lexicographic sort puts
+    # mutant.10 before mutant.2, so the ids in the report pointed at the wrong files
+    def mnum(p):
+        return int(p.name.rsplit(".", 2)[-2])
+    blocks = sorted(work.glob(target.stem + ".mutant.*"), key=mnum)
     if limit:
         blocks = blocks[:limit]
     survivors, equivalent, killed, broken = [], 0, 0, 0
     for i, mfile in enumerate(blocks):
-        inc = work / f"m{i}"
-        inc.mkdir()
-        (inc / target.name).write_text(mfile.read_text())
+        hdr.write_text(mfile.read_text())
         exe = work / f"m{i}.exe"
         if build(suite, inc, exe).returncode != 0:
             broken += 1
@@ -94,7 +100,7 @@ def main():
             equivalent += 1
             continue
         if subprocess.run([str(exe)], capture_output=True).returncode == 0:
-            survivors.append(i)
+            survivors.append(mnum(mfile))
         else:
             killed += 1
 

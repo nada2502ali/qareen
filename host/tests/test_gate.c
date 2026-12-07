@@ -109,6 +109,72 @@ int main(void)
         }
     }
 
+    // The numeric contract, and the two holes mutation found. HB_GATE_ALLOW is 0
+    // because a verdict is written to the record and read back as a value: a mutant
+    // that renumbers the enum changes what an old record means, and this suite
+    // passed four of those (ALLOW = 1, -1, 0+1, 0-1) until this pin existed.
+    {
+        static const hb_gate_decision_t all[] = {
+            HB_GATE_ALLOW, HB_GATE_REFUSED_REGISTER, HB_GATE_REFUSED_IMAGE,
+            HB_GATE_REFUSED_SCOPE, HB_GATE_REFUSED_TOKEN, HB_GATE_REFUSED_PERM,
+        };
+        const unsigned n = (unsigned)(sizeof all / sizeof all[0]);
+        checks++;
+        if (HB_GATE_ALLOW != 0) { failures++; printf("FAIL HB_GATE_ALLOW is %d, not 0\n", (int)HB_GATE_ALLOW); }
+        for (unsigned a = 0; a < n; a++) {
+            checks++;
+            if (!hb_gate_decision_name(all[a])[0]) { failures++; printf("FAIL verdict %u has no name\n", a); }
+            for (unsigned b = a + 1; b < n; b++) {
+                checks++;
+                if (all[a] == all[b]) { failures++; printf("FAIL verdicts %u and %u share a value\n", a, b); }
+            }
+            if (a) {
+                // A refusal is never zero, so code that tests a verdict for truth
+                // cannot read a refusal as a pass.
+                checks++;
+                if (all[a] == 0) { failures++; printf("FAIL refusal %u is 0\n", a); }
+            }
+        }
+    }
+
+    // A valid token that does not cover the effect: everything else granted, and no
+    // effect may be allowed. Mutation showed the suite never asked this.
+    for (unsigned e = 0; e < (unsigned)HB_EFFECT__COUNT; e++) {
+        hb_gate_inputs_t t = full();
+        t.token_covers = false;
+        checks++;
+        if (hb_gate_eval((hb_effect_t)e, &t) == HB_GATE_ALLOW) {
+            failures++; printf("FAIL effect %u allowed without a covering token\n", e);
+        }
+    }
+
+    // The permission table ends in `default: return 0`, so an effect that lost its
+    // row would ask for nothing and be allowed to anyone holding a scope. Pin the
+    // administrative rows by name, and pin that an effect asking for no bit is never
+    // refused FOR a bit.
+    checks++;
+    if (hb_gate_effect_perm(HB_EFFECT_CONSOLE_WRITE) != HB_PERM_SYS_ADMIN) {
+        failures++; printf("FAIL console write does not ask for SYS_ADMIN\n");
+    }
+    checks++;
+    if (hb_gate_effect_perm(HB_EFFECT_LOCK_SET) != HB_PERM_HW_GPIO) {
+        failures++; printf("FAIL lock set does not ask for HW_GPIO\n");
+    }
+    for (unsigned e = 0; e < (unsigned)HB_EFFECT__COUNT; e++) {
+        hb_gate_inputs_t t = full();
+        t.perms = 0;
+        const hb_gate_decision_t got = hb_gate_eval((hb_effect_t)e, &t);
+        const uint32_t need = hb_gate_effect_perm((hb_effect_t)e);
+        checks++;
+        if (need && got == HB_GATE_ALLOW) {
+            failures++; printf("FAIL effect %u allowed with no capability\n", e);
+        }
+        checks++;
+        if (!need && got == HB_GATE_REFUSED_PERM) {
+            failures++; printf("FAIL effect %u asks for no capability yet is refused for one\n", e);
+        }
+    }
+
     printf("gate: %d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
 }
