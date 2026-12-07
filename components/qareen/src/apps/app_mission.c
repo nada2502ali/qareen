@@ -30,11 +30,27 @@ static void render(void)
      * and not one fact - a warning that displaced everything it was warning about. On a panel too short
      * to hold the note and a few rows, the note goes last: the facts come first and the caveat is still
      * on the page, one scroll down. On a taller panel it stays where it was. */
-    const lv_coord_t panel_h = lv_display_get_vertical_resolution(lv_obj_get_display(s_body));
-    const bool note_first = panel_h >= 240;
-    if (note_first) hb_app_note(s_body, MISSION_NOTE, HB_C_TXT2);
+    /* Q234/Q235: the note is last on every panel now. On the short one it displaced the whole screen; on
+     * the taller ones it still pushed the evidence block down, and the block is what the screen is for.
+     * The caveat is not removed and is not decoration - it sits under the rows it applies to. */
     const hb_scope_t *sc = hb_scope_current();
     char b[64];
+    /* Q235: the evidence block comes first. The first thing a person opens this screen for is whether
+     * the record is intact and whether their authority is live; until now every board showed none of it
+     * without scrolling - the whole block sat below the fold on all six panels, three screens down on the
+     * smallest. The identity rows follow and scroll. */
+    hb_app_row(s_body, "Bound", hb_scope_mode_str(), HB_C_TXT2);
+    {
+        char ex[48];
+        hb_scope_expiry_value(ex, sizeof ex);
+        hb_app_row(s_body, "Expiry", ex, HB_C_TXT2);
+    }
+    snprintf(b, sizeof(b), "%lu", (unsigned long)hb_scope_denied());
+    hb_app_row(s_body, "Out of scope blocked", b, hb_scope_denied() ? HB_C_WARN : HB_C_TXT2);
+    hb_app_row(s_body, "Evidence case", hb_evidence_case(), HB_C_TXT2);
+    snprintf(b, sizeof(b), "%u", (unsigned)hb_evidence_count());
+    hb_app_row(s_body, "Artifacts this session", b, HB_C_TXT2);
+    /* Identity rows: what this engagement is, after the state of the record itself. */
     hb_app_row(s_body, "Assessment", hb_scope_active() ? sc->id : "none",
                hb_scope_active() ? HB_C_TXT : HB_C_DISABLED);
     hb_app_row(s_body, "Name", hb_scope_active() ? sc->name : "-", HB_C_TXT2);
@@ -47,19 +63,8 @@ static void render(void)
     /* Q213: this row was labelled "Expiry" and drew the mode string, so the answer to "when does my
      * authority end" was "session cap". Two rows now, because they are two facts: the bound is what
      * kind of limit it is (and whether the instant can be trusted), the expiry is the instant. */
-    hb_app_row(s_body, "Bound", hb_scope_mode_str(), HB_C_TXT2);
-    {
-        char ex[48];
-        hb_scope_expiry_value(ex, sizeof ex);
-        hb_app_row(s_body, "Expiry", ex, HB_C_TXT2);
-    }
-    snprintf(b, sizeof(b), "%lu", (unsigned long)hb_scope_denied());
-    hb_app_row(s_body, "Out of scope blocked", b, hb_scope_denied() ? HB_C_WARN : HB_C_TXT2);
-    hb_app_row(s_body, "Evidence case", hb_evidence_case(), HB_C_TXT2);
-    snprintf(b, sizeof(b), "%u", (unsigned)hb_evidence_count());
-    hb_app_row(s_body, "Artifacts this session", b, HB_C_TXT2);
     if (s_have_last) hb_app_row(s_body, "Last save", s_last, s_last_ok ? HB_C_OK : HB_C_WARN);
-    if (!note_first) hb_app_note(s_body, MISSION_NOTE, HB_C_TXT2);
+    hb_app_note(s_body, MISSION_NOTE, HB_C_TXT2);
 }
 
 static void new_scope_cb(lv_event_t *e)
