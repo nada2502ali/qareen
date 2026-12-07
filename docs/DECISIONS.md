@@ -1875,6 +1875,16 @@ survivor. First run on hb_gate.h against test_gate: 535 mutants generated, 60 sa
 That is the number the audit's research predicted for this suite: it reaches the lines
 and does not pin them.
 
+Full-header run, after the four pins: 535 mutants, 123 killed, 23 equivalent, 322 did
+not compile, 67 survived. The sampled first 60 had zero survivors, which is why a
+sample is not evidence - the survivors begin at mutant 127.
+
+Decision, recorded because the owner asked for it: `make mutation` stays ADVISORY and
+out of the per-push chain until every survivor is either pinned by an assertion or
+shown equivalent. A gate that is red on arrival is a gate people learn to ignore, and
+a red number nobody has triaged teaches exactly the wrong habit. The full run is what
+gets triaged; the sample was only for speed.
+
 `make mutation` is ADVISORY for now. It prints the counts instead of failing, because
 a red gate nobody has triaged is a gate people learn to ignore; it becomes a failing
 gate when the ten survivors are either pinned by new assertions or shown equivalent.
