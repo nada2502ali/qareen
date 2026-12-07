@@ -43,7 +43,18 @@ check() { # check <label> <layout> <ppm>
   fi
 }
 
+# Q232: a manifest with no panel size cannot be rendered, and the harness used to answer such a board
+# with a t-deck frame under its name. safe-s3 is that manifest today - width 0, height 0, no devices.
+# It is skipped out loud, counted, and named in the pass line, because a board nobody rendered must not
+# look like a board that passed.
+skipped=""
 for b in $BOARDS; do
+  man=../../components/qareen/boards/manifests/$b.json
+  if ! grep -qE '"width": *"[1-9]' "$man" 2>/dev/null || ! grep -qE '"height": *"[1-9]' "$man" 2>/dev/null; then
+    echo "sweep: SKIP $b - its manifest declares no panel size, so there is no frame to render"
+    skipped="$skipped $b"
+    continue
+  fi
   rm -f /tmp/hb-render/*.layout /tmp/hb-render/*.ppm /tmp/hb-render/frames.txt
   before=$n
   if ! HB_BOARD=$b HB_FAKE_APS=1 ./render >/dev/null 2>&1; then
@@ -84,5 +95,5 @@ fi
 # A pass that does not say what it ran is a number with no denominator: the binary's build time and the
 # newest source it was checked against travel with the count.
 NEWEST=$(find ../../components/qareen . ../port -name '*.c' -printf '%T@ %p\n' 2>/dev/null | sort -rn | head -1 | cut -d' ' -f2-)
-echo "sweep: $n frames, $fail failed (render built $(date -r ./render '+%Y-%m-%dT%H:%M:%S'), newest source ${NEWEST:-none})"
+echo "sweep: $n frames, $fail failed${skipped:+ (skipped:$skipped - no panel size in the manifest)} (render built $(date -r ./render '+%Y-%m-%dT%H:%M:%S'), newest source ${NEWEST:-none})"
 [ "$fail" -eq 0 ] || exit 1

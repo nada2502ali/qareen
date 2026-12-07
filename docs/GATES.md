@@ -22,7 +22,7 @@ shape, and a command that does not is the failure this table exists to make visi
 | device build | `. ~/esp-idf/export.sh && idf.py -B build build` | 0 | `Project build complete.` and no line containing `error:` |
 | host tests | `make -C host/render vendor && make -C host/render tests` | 0 | `tests: 17 of 17 suites ran, 0 failed, 0 skipped` |
 | application layer | `make -C host/render applayer` | 0 | `applayer: 5 cases, 22 checks, 0 failed` |
-| render sweep | `make -C host/render sweep` | 0 | `sweep: N frames, 0 failed (render built <time>, newest source <path>)` - the count must match the frames the run rendered, and the two times must bracket the sources under review |
+| render sweep | `make -C host/render sweep` | 0 | `sweep: N frames, 0 failed (render built <time>, newest source <path>)` - and, when a manifest declares no panel size, `(skipped: <board> - no panel size in the manifest)` - the count must match the frames the run rendered, and the two times must bracket the sources under review |
 | caller gate | `make -C host/render callers` | 0 | `check_callers: 326 non-static definitions, 90 on the baseline, none new` |
 | buffer warning gate | `make -C host/render warn` | 0 | `warn: 56 sources fit their buffers` |
 | repo graph | `make -C host/render graph` | 0 | `graph: two runs identical, <sha> graph.json, artifacts copied` |

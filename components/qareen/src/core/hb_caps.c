@@ -2,6 +2,7 @@
 #include "hb_board_profile.h"
 #include <string.h>
 #include <stdlib.h>
+#include <stdio.h>
 
 // App id to required capability. One table, so the mapping can be reviewed in
 // one place instead of being scattered through sixteen registrations.
@@ -38,6 +39,10 @@ static const hb_caps_t s_host[] = {
     { "t-watch-s3",     HB_DEV_BATTERY, 240, 240 },
     { "cardputer",      HB_DEV_KEYBOARD | HB_DEV_IR | HB_DEV_SD | HB_DEV_BATTERY, 240, 135 },
     { "t-embed",        HB_DEV_ENCODER | HB_DEV_SD | HB_DEV_BATTERY, 170, 320 },
+    /* Q232: this row was missing, so the sweep's manifest list named t-embed-cc1101 and the harness
+     * quietly answered with s_host[0] - a t-deck frame, 320x240, filed under a 170x320 board's name.
+     * Every frame that board ever had was a picture of a different panel. */
+    { "t-embed-cc1101", HB_DEV_CC1101 | HB_DEV_PN532 | HB_DEV_IR | HB_DEV_ENCODER | HB_DEV_SD | HB_DEV_BATTERY, 170, 320 },
 };
 const hb_caps_t *hb_caps_active(void)
 {
@@ -45,7 +50,12 @@ const hb_caps_t *hb_caps_active(void)
     if (!b || !*b) b = "t-deck";
     for (size_t i = 0; i < sizeof(s_host) / sizeof(s_host[0]); i++)
         if (strcmp(s_host[i].board, b) == 0) return &s_host[i];
-    return &s_host[0];
+    /* Q232: this returned s_host[0] - t-deck - for any id it did not find, so a typo in a generated
+     * board list rendered a t-deck frame and every gate passed on a panel nobody had asked for. A
+     * harness that quietly substitutes a different device is the same class as a sweep that runs a
+     * stale binary: the pass is about something other than what the run claims. */
+    fprintf(stderr, "hb_caps: unknown board '%s' - the harness will not substitute another panel\n", b);
+    exit(2);
 }
 #else
 static hb_caps_t s_caps;

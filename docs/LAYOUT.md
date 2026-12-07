@@ -201,10 +201,9 @@ A1 to A10 read the layout report the toolkit writes beside each frame; P1 and P2
 read the pixels, because those two defects are invisible to a report: a glyph
 drawn outside its box, and a mark drawn at the panel edge.
 
-Run them with `make -C host/render layout`, which renders every board at 1x and
-fails on the first violation, and with `make -C host/render sweep`, which renders
-every scene and every application on all five panels and one extra size - 222 frames - through the
-same rules. The sweep is a target rather than a loop in someone's shell history,
+Run them with `make -C host/render sweep`, which renders
+every scene and every application on every board whose manifest declares a panel size - 185 frames
+across five panels - through the same rules, and says out loud which manifest it skipped and why. The sweep is a target rather than a loop in someone's shell history,
 because a sweep that has to be remembered gets shortened on a short afternoon.
 
 T5 exists because the ellipsis is not in every face. The faces here are Spleen

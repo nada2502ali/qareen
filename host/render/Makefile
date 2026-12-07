@@ -271,11 +271,30 @@ clean:
 
 -include $(OBJ:.o=.d)
 
+# Q232: the layout target that stood here asserted three boards from a hand-written list while the
+# product has six manifests, missed cardputer and t-display-s3, and named t-watch-s3, which sweep.sh's
+# own header records as removed. It was the second hand-written board list in the tree and the sweep is
+# the argument for one derived list, so it is deleted rather than repaired: the sweep renders every
+# board and checks every frame. The half of Q232 that stands is hb_caps_active(), which now refuses an
+# id it does not recognise instead of rendering a t-deck frame under the caller's name.
+
+sweep: render warn radio pin
+	@./sweep.sh
+
+clean:
+	rm -rf obj render
+
+-include $(OBJ:.o=.d)
+
 # The layout assertions from docs/LAYOUT.md section 5, on every panel we claim
 # to support, at 1x. A board whose frame cannot be asserted is a board we cannot
 # say anything about.
+# Q232: this loop named three boards while the capability table has six, and the comment above it said
+# every panel we claim. It missed cardputer and t-display-s3, and it named t-watch-s3, which has no
+# manifest. The list is derived from the manifests now, so a board added to the product is asserted by
+# construction rather than by someone remembering to edit this line.
 layout: render
-	@for b in t-deck t-watch-s3 t-embed; do \
+	@for b in $$(ls ../../components/qareen/boards/manifests/*.json 2>/dev/null | sed 's#.*/##; s#\.json$$##' | sort); do \
 	  HB_BOARD=$$b ./render >/dev/null 2>&1; \
 	  cp /tmp/hb-render/01-launcher.ppm /tmp/lay-$$b.ppm; \
 	  cp /tmp/hb-render/01-launcher.layout /tmp/lay-$$b.json; \
