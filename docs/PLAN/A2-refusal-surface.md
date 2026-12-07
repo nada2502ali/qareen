@@ -1,6 +1,7 @@
 # A2: the refusal surface
 
-Status: plan, before implementation. Group A, item A2 of the master plan.
+Status: steps 1 to 3 done (register prose, the screen, the scenes); step 4 in
+docs/LAYOUT.md section 7 and D91. Group A, item A2 of the master plan.
 
 ## What A2 asks for
 

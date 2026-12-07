@@ -146,9 +146,16 @@ static const char *const W_REC_REFUSED[] = {
     "MANIFEST REFUSED", "The manifest on this board is not valid for this image.",
     "Flash a signed image for this board.", NULL };
 
+static const char *const W_CAPS_LIST[] = { "CAPABILITIES", "REFUSED", NULL };
+static const char *const W_CAPS_REFUSED[] = { "C17", "REFUSED", "WHAT IT NEEDS", NULL };
+static const char *const W_CAPS_GATED[] = { "C31", "GATED", NULL };
+
 static const char *const *expect_for(const char *name, const char *app)
 {
     if (name) {
+        if (strstr(name, "capabilities-refused")) return W_CAPS_REFUSED;
+        if (strstr(name, "capabilities-gated")) return W_CAPS_GATED;
+        if (strstr(name, "capabilities")) return W_CAPS_LIST;
         if (strstr(name, "recovery-verified")) return W_REC_VERIFIED;
         if (strstr(name, "recovery-absent")) return W_REC_ABSENT;
         if (strstr(name, "recovery-refused")) return W_REC_REFUSED;
@@ -227,22 +234,25 @@ static void dump(const char *name)
 #include <unistd.h>
 #include <sys/wait.h>
 
-typedef struct { const char *name; const char *app; int settings; int intro; } scene_t;
+typedef struct { const char *name; const char *app; int settings; int intro; const char *caps; } scene_t;
 
 static const scene_t SCENES[] = {
-    { "00-intro-1",       NULL,        0, 1 },
-    { "00-intro-2",       NULL,        0, 2 },
-    { "00-intro-3",       NULL,        0, 3 },
-    { "00-intro-4",       NULL,        0, 4 },
-    { "00-intro-5",       NULL,        0, 5 },
-    { "01-launcher",      NULL,        0, 0 },
-    { "02-wifi-lab",      "wifi",      0, 0 },
-    { "03-defense-center","defense",   0, 0 },
-    { "04-mission-center","mission",   0, 0 },
-    { "05-scope-denied",  "recon",     0, 0 },
-    { "06-terminal",      "terminal",  0, 0 },
-    { "07-settings",      NULL,        1, 0 },
-    { "10-csi-motion",    "csi",       0, 0 },
+    { "00-intro-1",       NULL,        0, 1, NULL },
+    { "00-intro-2",       NULL,        0, 2, NULL },
+    { "00-intro-3",       NULL,        0, 3, NULL },
+    { "00-intro-4",       NULL,        0, 4, NULL },
+    { "00-intro-5",       NULL,        0, 5, NULL },
+    { "01-launcher",      NULL,        0, 0, NULL },
+    { "02-wifi-lab",      "wifi",      0, 0, NULL },
+    { "03-defense-center","defense",   0, 0, NULL },
+    { "04-mission-center","mission",   0, 0, NULL },
+    { "05-scope-denied",  "recon",     0, 0, NULL },
+    { "06-terminal",      "terminal",  0, 0, NULL },
+    { "07-settings",      NULL,        1, 0, NULL },
+    { "08-capabilities",  NULL,        0, 0, "list" },
+    { "08-capabilities-refused", NULL, 0, 0, "C17" },
+    { "08-capabilities-gated",   NULL, 0, 0, "C31" },
+    { "10-csi-motion",    "csi",       0, 0, NULL },
 };
 
 // ---------------------------------------------------------------- checks
@@ -617,6 +627,9 @@ int main(int argc, char **argv)
                 settle(150);
                 hb_screen_boot_force_stage(SCENES[i].intro);
                 settle(250);
+            } else if (SCENES[i].caps) {
+                if (!strcmp(SCENES[i].caps, "list")) hb_ui_show_caps();
+                else hb_ui_show_claim(SCENES[i].caps);
             } else if (SCENES[i].settings) hb_ui_show_settings();
             else if (SCENES[i].app) hb_ui_open_app(SCENES[i].app);
             // With the chart fixture on, give the signal trace a few polls to fill.

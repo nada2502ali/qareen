@@ -60,6 +60,13 @@ def main(layout_path, ppm_path):
         if not hit:
             fail('E1', f"declared band {want!r} is not drawn")
         for band in hit:
+            # A declared band inside a scrolling page may sit below the fold, and
+            # then its absolute coordinates are legitimately outside the panel:
+            # that is what scrolling is. Its clipping is covered by T2, which asks
+            # whether an ancestor that does not scroll cuts it. What E1 is for is a
+            # band drawn off the panel on a page that does not scroll at all.
+            if band.get('sc', 0):
+                continue
             if band['x1'] < 0 or band['y1'] < 0 or band['x2'] > W - 1 or band['y2'] > H - 1:
                 fail('E1', f"band {want!r} {band['x1']},{band['y1']},{band['x2']},{band['y2']} is outside the panel")
     # Only boxes that are drawn are compared: a label scrolled out of its panel

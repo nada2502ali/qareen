@@ -1,6 +1,7 @@
 #pragma once
 #include "lvgl.h"
 #include "hb_boottrust.h"
+#include "hb_claims.h"
 void hb_screen_home_build(lv_obj_t *parent);
 /* The first tile that can open, for the initial focus. NULL before the build. */
 lv_obj_t *hb_screen_home_first(void);
@@ -8,6 +9,11 @@ lv_obj_t *hb_screen_home_first(void);
 void hb_screen_lock_build(lv_obj_t *parent, bool set_mode);
 void hb_lock_ui_key(uint32_t key);
 void hb_screen_settings_build(lv_obj_t *parent);
+/* The capability register, drawn: the list of every claim and the detail page for
+ * one. Both are generated from hb_claims.h, so neither can say more than the
+ * register does. */
+void hb_screen_caps_build(lv_obj_t *parent);
+void hb_screen_caps_detail_build(lv_obj_t *parent, const hb_claim_t *c);
 void hb_screen_boot_build(lv_obj_t *parent);
 void hb_screen_boot_force_stage(int stage);
 int hb_screen_boot_stage(void);

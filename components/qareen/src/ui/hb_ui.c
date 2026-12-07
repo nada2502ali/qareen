@@ -15,6 +15,9 @@
 #include <stdio.h>
 
 static lv_obj_t *s_root, *s_bar, *s_content, *s_home, *s_app, *s_settings, *s_lock;
+static lv_obj_t *s_caps;        // the capability register page
+static lv_obj_t *s_cur_page;    // which page is up, so back() knows where to go
+static bool s_caps_detail;      // the register page is showing one claim, not the list
 
 // The recovery page exists only after a boot that was not verified.
 static lv_obj_t *s_recovery;
@@ -71,8 +74,9 @@ static void page_show(lv_obj_t *page)
 {
     const int motion = (int)hb_config_get_i32("motion", 1);
     const uint32_t dur = motion ? 170 : 0;
-    lv_obj_t *pages[3] = { s_home, s_app, s_settings };
-    for (int i = 0; i < 3; i++) {
+    lv_obj_t *pages[4] = { s_home, s_app, s_settings, s_caps };
+    s_cur_page = page;
+    for (int i = 0; i < 4; i++) {
         if (!pages[i]) continue;
         if (pages[i] == page) {
             lv_obj_clear_flag(pages[i], LV_OBJ_FLAG_HIDDEN);
@@ -116,7 +120,29 @@ void hb_ui_show_home(void)
     hb_app_set_foreground(NULL);
     if (s_recovery) lv_obj_add_flag(s_recovery, LV_OBJ_FLAG_HIDDEN);
     s_cur_app[0] = 0;
+    s_caps_detail = false;
     page_show(s_home);
+}
+
+/* The capability register. Both entry points build the page from the register on
+ * every visit rather than caching a copy: a claim's state is derived, and a
+ * cached screen would be the second place it could be wrong. */
+void hb_ui_show_caps(void)
+{
+    if (!s_caps) return;
+    s_caps_detail = false;
+    lv_obj_clean(s_caps);
+    hb_screen_caps_build(s_caps);
+    page_show(s_caps);
+}
+
+void hb_ui_show_claim(const char *claim_id)
+{
+    if (!s_caps) return;
+    lv_obj_clean(s_caps);
+    hb_screen_caps_detail_build(s_caps, hb_claim_by_id(claim_id));
+    s_caps_detail = true;
+    page_show(s_caps);
 }
 
 void hb_ui_show_settings(void)
@@ -165,11 +191,28 @@ void hb_ui_after_boot(void)
 
 void hb_ui_back(void)
 {
+    // Back from a claim detail is the list it came from, not the launcher: the
+    // list is where a reader is going next.
+    if (s_cur_page == s_caps) {
+        if (s_caps_detail) hb_ui_show_caps();
+        else hb_ui_show_home();
+        return;
+    }
     if (s_cur_app[0]) {
         hb_app_stop(s_cur_app);
         s_cur_app[0] = 0;
     }
     hb_ui_show_home();
+}
+
+/* Tapping the verdict chip on an app page opens the claim behind it. The chip is
+ * already the register's one word for that app; this makes it the way in. */
+static void app_chip_cb(lv_event_t *e)
+{
+    (void)e;
+    if (!s_cur_app[0]) return;
+    const char *cid = hb_claim_for_app(s_cur_app);
+    if (cid) hb_ui_show_claim(cid);
 }
 
 /* Panels inside an app workspace are written with heights chosen per screen.
@@ -786,6 +829,16 @@ void hb_ui_init(void)
     lv_obj_set_size(s_settings, lv_pct(100), lv_pct(100));
     lv_obj_add_flag(s_settings, LV_OBJ_FLAG_HIDDEN);
     hb_screen_settings_build(s_settings);
+
+    s_caps = lv_obj_create(s_content);
+    lv_obj_remove_style_all(s_caps);
+    lv_obj_set_size(s_caps, lv_pct(100), lv_pct(100));
+    lv_obj_add_flag(s_caps, LV_OBJ_FLAG_HIDDEN);
+
+    if (s_app_chip) {
+        lv_obj_add_flag(s_app_chip, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(s_app_chip, app_chip_cb, LV_EVENT_CLICKED, NULL);
+    }
 
 
     if (hb_lock_is_set()) hb_ui_show_lock(false);

@@ -10,7 +10,14 @@
 #include "hb_lock.h"
 #include "hb_netmgr.h"
 #include "hb_web.h"
+#include "hb_apps.h"
 #include <stdio.h>
+
+static void caps_open_cb(lv_event_t *e)
+{
+    (void)e;
+    hb_ui_show_caps();
+}
 
 static void perm_toggle(lv_event_t *e)
 {
@@ -62,6 +69,16 @@ void hb_screen_settings_build(lv_obj_t *parent)
     lv_obj_set_scrollbar_mode(parent, LV_SCROLLBAR_MODE_ACTIVE);
 
     hb_label(parent, "SETTINGS", HB_C_TXT, f->f_xl);
+
+    // The register is one tap from here, because the settings page is where an
+    // operator looks for what the device will and will not do. It is a row, not a
+    // row with a button in it: the label and the button were content-sized inside
+    // a 240 px row and the two strings were drawn into the same box.
+    {
+        lv_obj_t *row = hb_app_row(parent, "CAPABILITIES", "OPEN >", HB_C_BLUE);
+        lv_obj_add_flag(row, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(row, caps_open_cb, LV_EVENT_CLICKED, NULL);
+    }
 
     lv_obj_t *cols = lv_obj_create(parent);
     lv_obj_remove_style_all(cols);

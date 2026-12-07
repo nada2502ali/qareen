@@ -251,3 +251,33 @@ hidden object, or one that its container clips, is not a band: it is not
 compared with the others, so the check cannot invent an overlap that is not on
 the screen. A page whose bands are not declared yet is a page whose layout is
 not verified; add them when you touch it.
+
+## 7. The capability pages
+
+Two shapes, both generated from the claim register, both a scrolling column with
+8 px of page padding and a 4 px scrollbar.
+
+**The list.** A title row (`CAPABILITIES` in the large face, the row count in the
+small face on the right), a count line (`9 refused, 2 gated, 19 built`, counted
+from the register), then three sections in this order: REFUSED, GATED, BUILT.
+
+A row is the id and the name in the extra-small face, with the derived state
+beside it or under it. Which of the two is measured, not chosen per board: the
+widest label and the widest state are measured in the face the row draws in, and
+if they do not fit on one line the state takes the second line. On the 240 px
+panels they do not fit - `C30  ASSESSMENT PLANNER` is 176 px and `REFUSED` is 60 -
+so the name is never cut to make room for the word. On the 320 px panel they fit
+and the row is one line.
+
+**The detail.** One line carrying the id, the name and the derived word, then the
+axes in the register's own words (`evidence: NONE confirmation: NONE decision:
+REFUSED`), then WHAT IT NEEDS and WHY, each a wrapped paragraph in the small face.
+
+The four-row axes block was tried first and did not survive the 208 px page: four
+26 px rows are 104 px of a 208 px page, and the reason the page was opened was
+below the fold. One wrapped line costs 28 px and says the same thing.
+
+Both pages are reached from the verdict chip on an app page, which opens that
+app's claim, and from the CAPABILITIES row at the top of Settings, which opens the
+list. The launcher's register summary panel is not an entry point: it draws only
+when the board profile declares a side panel, and no profile in this tree does.

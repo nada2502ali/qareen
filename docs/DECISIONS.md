@@ -814,3 +814,34 @@ that document is now generated from the register between markers, its duplicate
 claim table is gone in favour of a pointer to `docs/CLAIMS.md`, and its app table
 no longer repeats a state. `make docs-check` diffs both generated files, so the
 next drift fails the build instead of shipping.
+
+## D91. The register has a screen, and two ways in
+
+The claim table had no screen of its own. Its facts were in a header, a generated
+document and an app-page chip, and a buyer reading "REFUSED" on a tile could not
+find out what was refused or why. A2 is that screen: a list of every row, refused
+first, and a detail page per row showing the axes, the decision, what the row needs
+and why it is what it is. Both are built from `hb_claims.h` on every visit rather
+than cached, because a claim's state is derived and a cached page would be a second
+place it could be wrong.
+
+Two ways in, and one surface that is deliberately not one of them:
+
+- The verdict chip on an app page opens that app's claim. The chip is already the
+  register's one word for the app, so it was the natural door; it is now clickable.
+- A `CAPABILITIES` row at the top of Settings opens the list. That row is a row,
+  not a row with a button in it: as a label plus a button the two strings were
+  content-sized inside a 240 px row and were drawn into the same box, which is the
+  same defect the app rows had already solved.
+- The launcher's register summary panel is not an entry point. It draws only when
+  the board profile declares a side panel and there is room for three columns
+  beside it (`hb_geo()`), and no profile in this tree sets `detail`. Hanging an
+  entry on it would have been the dock again: a control on a surface no board
+  draws. It is left alone, and the panel itself is now a known dead surface.
+
+One rule changed with the screen. E1 required a declared band to be inside the
+panel, which is right on a page that does not scroll and wrong on one that does: a
+row below the fold of a scrolling page has coordinates outside the panel by
+definition. E1 now skips the bounds check when the band has a scrolling ancestor
+and leaves the clipping question to T2, which asks whether a non-scrolling ancestor
+cuts it. The 30-row list is what made the distinction visible.

@@ -13,7 +13,7 @@ idf_component_register(
     "interfaces/hb_hal_nfc.c" "interfaces/hb_hal_subghz.c" "interfaces/hb_hal_sensor.c"
     "interfaces/hb_hal_input.c" "interfaces/hb_hal_storage.c" "interfaces/hb_hal_power.c"
     "interfaces/hb_hal_host.c" "src/ui/hb_display.c" "src/ui/hb_theme.c" "src/ui/hb_ui.c"
-    "src/ui/hb_widgets.c" "src/ui/screen_home.c" "src/ui/screen_lock.c" "src/ui/screen_settings.c"
+    "src/ui/hb_widgets.c" "src/ui/screen_home.c" "src/ui/screen_lock.c" "src/ui/screen_settings.c" "src/ui/screen_caps.c"
     "src/ui/screen_boot.c" "src/ui/screen_recovery.c" "src/apps/hb_apps_ui.c" "src/apps/apps_registry.c" "src/apps/app_wifi.c"
     "src/apps/app_ble.c" "src/apps/app_ir.c" "src/apps/app_nfc.c" "src/apps/app_subghz.c"
     "src/apps/app_gpio.c" "src/apps/app_sensors.c" "src/apps/app_files.c" "src/apps/app_settings.c"

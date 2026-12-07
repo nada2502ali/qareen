@@ -8,6 +8,9 @@ void hb_ui_boot(void);
 void hb_ui_show_home(void);
 void hb_ui_open_app(const char *id);
 void hb_ui_show_settings(void);
+/* The capability register: the list, and the detail page for one claim. */
+void hb_ui_show_caps(void);
+void hb_ui_show_claim(const char *claim_id);
 /* The recovery page, for a boot whose manifest is absent, refused or unreadable.
  * Nothing about it is an error path in the sense of a blank screen: it draws, it
  * says why, and any key opens the launcher. */
