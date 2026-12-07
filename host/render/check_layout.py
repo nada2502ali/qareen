@@ -107,10 +107,34 @@ def main():
         if lm == 0 and sh and lh and sh <= lh and box_w > 0 and tw > box_w + 1:
             fail(out, name, "A4", f"'{s}' needs {tw}px on one line in a {box_w}px box")
 
+    # T7: a box that paints its own text (the option rows, the launcher tiles) is
+    # not an lv_label, so nothing above can see it. Its box must still be on the
+    # frame: a custom-drawn row pushed off the panel is content the person cannot
+    # reach, which is the class this checker exists to catch.
+    for r in (d.get("rects") or []):
+        if not (r.get("t") or ""):
+            continue
+        x1, y1, x2, y2 = r["x1"], r["y1"], r["x2"], r["y2"]
+        if x1 < 0 or y1 < 0 or x2 > W - 1 or y2 > H - 1:
+            fail(out, name, "T7",
+                 f"'{r['t'][:24]}' box {x1},{y1}-{x2},{y2} is off the {W}x{H} frame")
+
     # E1: the scene says which strings must be on the page; a missing one means
     # the page lost content, which no geometry rule can see.
     want = d.get("expect") or []
     have = {(t.get("t") or "") for t in texts}
+    # A box that paints its own text in a draw callback is not an lv_label, so
+    # the label walk cannot see it: the app box's option rows draw 'Scan' and the
+    # page read as having no Scan on it at all. The registry beside the frame
+    # carries those strings with their boxes, so they count as present when the
+    # box is inside the page's content region.
+    top = (d.get("chrome") or {}).get("top", 0)
+    bottom = d.get("h", 0) - (d.get("chrome") or {}).get("bottom", 0)
+    for r in (d.get("rects") or []):
+        if not (r.get("t") or ""):
+            continue
+        if r.get("y1", 0) >= top and r.get("y2", 0) <= bottom:
+            have.add(r["t"])
     joined = "\n".join(have)
     for w in want:
         if w and w not in have and w not in joined:

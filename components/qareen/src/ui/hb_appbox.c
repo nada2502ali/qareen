@@ -156,7 +156,7 @@ lv_obj_t *hb_appbox_begin(lv_obj_t *parent, const char *scope, const char *icon_
      * built, so its own height is the wrong question. The page resolves the
      * workspace height the same way every time; ask that, and the box gets a
      * definite height before it lays out ten option rows. */
-    lv_coord_t bh = (lv_coord_t)hb_ui_workspace_height();
+    lv_coord_t bh = (lv_coord_t)hb_ui_app_region_max();
     if (bh <= 0) bh = (lv_coord_t)(H - 34 - 52);
     lv_obj_set_size(box, lv_pct(100), bh);
     lv_obj_set_style_bg_color(box, hb_hex(HB_C_SURF), 0);

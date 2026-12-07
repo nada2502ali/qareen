@@ -1229,3 +1229,48 @@ Candidates:
 
 Chosen: 1, on the width test `dw < 220`. Wide boards keep 'ALL SETTINGS'. The word
 matches the 'OPEN >' affordance the settings screen already uses for the same move.
+
+## D104 - The Wi-Fi page's option rows: six explanations, five eliminated by experiment
+
+The sweep said the Wi-Fi page had no `Scan` on it, on every board. Instrumented,
+the page showed all eleven rows created in order (Scan first), the options
+container 300 px wide and 74 px tall between the counter and the footer, and the
+frame dump listing no option text at all. "Rows exist, container has a size,
+nothing paints" has six plausible explanations. Each was tested on its own so a
+result ruled one out instead of confirming one.
+
+1. No layout on the container, so its children stay 0x0. Eliminated: the
+   container is a flex column (`hb_appbox.c`, `LV_FLEX_FLOW_COLUMN`), the rows are
+   given an explicit size by `hb_row()` (`hb_toolkit.c:316-321`,
+   `lv_obj_set_size(o, w, rh)`), and the registry beside the frame carries the
+   four visible rows at 14..305 by 138..205 - real boxes, laid out.
+2. The container clips them to nothing. Eliminated: `opts_h` is 68 px, four rows
+   of 17, and the frame image shows four rows.
+3. Created before the container is sized and never re-measured. Eliminated: one
+   layout pass gives them their final boxes; the image is drawn from those boxes.
+4. The draw callback bails on a zero-height area. Eliminated: the callback runs
+   and paints (the frame image shows `Scan run`, `Results 0 found`, `Join
+   selected`, `Stop cancel`).
+5. Hidden or transparent layer. Eliminated: the box is on the active screen with
+   a covering background, and its pixels are in the frame.
+6. The dump only records what it can enumerate, so absence there is not absence on
+   screen. **Confirmed.** `hb_row()` is not made of `lv_label` objects: it paints
+   its own two strings in a `DRAW_MAIN` callback (`row_draw_cb`). The frame dump's
+   text list is built by walking `lv_label` objects, so a page whose whole option
+   surface is drawn that way reads as empty to the checker while being fully
+   visible on screen.
+
+That left two separate defects, and both were real:
+
+- The page: `hb_appbox_begin()` asked `hb_ui_workspace_height()`, which is the
+  region as it stands, so with the activity strip holding its lines the box got
+  89 px, spent 12 on padding, 18 on the strip, 15 on the counter and 15 on the
+  footer, and gave the options 0 px. It asks `hb_ui_app_region_max()` now, the
+  strip yields its lines (D87), and the box gets 143 px and four rows.
+- The checker: E1 looked only at the label list. It now also accepts a string from
+  the box registry when that box lies inside the page's content region, which is
+  where a custom-drawn row records itself.
+
+Proved rather than assumed: with the product fix reverted, the sweep goes to 222
+frames, 2 failed, both `E1: expected 'Scan' is not on the page`; with it restored,
+222 frames, 0 failed. A checker that passes both ways would have proved nothing.
