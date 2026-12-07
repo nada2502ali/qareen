@@ -35,13 +35,19 @@ claims: render
 # twice" a property of the tree instead of a habit.
 docs-check: render
 	@cp ../../docs/CLAIMS.md /tmp/claims-before.md
+	@cp ../../docs/FEATURE-INVENTORY.md /tmp/inventory-before.md
 	@./render claims >/dev/null
 	@if ! diff -q /tmp/claims-before.md ../../docs/CLAIMS.md >/dev/null; then \
 	  echo "docs/CLAIMS.md is stale: run 'make docs'"; \
 	  diff /tmp/claims-before.md ../../docs/CLAIMS.md | head -20; \
 	  cp /tmp/claims-before.md ../../docs/CLAIMS.md; exit 1; \
 	fi
-	@echo "docs/CLAIMS.md matches the register"
+	@if ! diff -q /tmp/inventory-before.md ../../docs/FEATURE-INVENTORY.md >/dev/null; then \
+	  echo "docs/FEATURE-INVENTORY.md is stale: run 'make docs'"; \
+	  diff /tmp/inventory-before.md ../../docs/FEATURE-INVENTORY.md | head -20; \
+	  cp /tmp/inventory-before.md ../../docs/FEATURE-INVENTORY.md; exit 1; \
+	fi
+	@echo "docs/CLAIMS.md and the inventory's claim counts match the register"
 
 docs: render
 	@./render claims

@@ -789,3 +789,28 @@ So the dock is gone: `hb_dock()`, `hb_dock_set_active()`, the item keys and the
 `s_dock` member are removed rather than left hidden. The launcher's tiles are the
 navigation, and a second navigation element that no board can carry is a surface
 that looks finished and is not.
+
+## D90. Every claim says what it needs, and the docs that repeated it are generated
+
+A claim table with a state column tells a reader what the device can do and how
+well that is known. It does not tell them what would make it true, or why a
+refusal is a refusal rather than a gap. Two sentences per row do that: what has
+to be true before the claim can be made, and why the decision is what it is.
+
+Both sentences are held to the code behind the row. The needs sentence may only
+name an input that path actually reads - a permission bit the launch path checks,
+a scope the gate asks for, a module the HAL looks for. It may not name a test id
+that does not exist, a board no test names, or a gate input the gate does not
+read on that row. Writing it that way found three things: C34's console starts at
+boot over UART0 with no grant in front of it, C30's planner carries no scope
+requirement on purpose because it is the app that creates scopes, and C15's
+transmitter does not exist on any board profile.
+
+The second finding of the same pass is that the register was not the only copy.
+`docs/FEATURE-INVENTORY.md` carried its own claim table and its own state column,
+and both had drifted: it said "29 entries" for a 30-row register, and it listed
+C10 WI-FI SCAN as PROVEN on a firmware no board has run. So the counts line in
+that document is now generated from the register between markers, its duplicate
+claim table is gone in favour of a pointer to `docs/CLAIMS.md`, and its app table
+no longer repeats a state. `make docs-check` diffs both generated files, so the
+next drift fails the build instead of shipping.

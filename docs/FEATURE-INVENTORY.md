@@ -3,7 +3,9 @@
 One line per app and per capability, with the file and the function that
 implements it. This is a projection of `docs/CURATION.md`, `docs/APPS.md`, the
 claim register in `components/qareen/src/core/hb_claims.h`, and the tree itself,
-not new analysis. It is generated from the tree at `014706d`.
+not new analysis. It was first written from the tree at `014706d`; the claim
+states are not repeated here, because a second copy of a state is a copy that
+goes stale. The register owns them.
 
 Two rules apply to every row:
 
@@ -16,72 +18,51 @@ Two rules apply to every row:
 
 ## 1. Applications (16 registered)
 
-| App | What it does | File : function | Claim | Register state | Gate |
-| --- | --- | --- | --- | --- | --- |
-| Wi-Fi Lab | Scan, list APs, channel occupancy, selected-AP signal trace | `src/apps/app_wifi.c` : `work()`, `refresh()`, `scan_cb()`, `poll_cb()`, `pick_cb()`, `join_cb()` | C10 | PROVEN (see §6) | none |
-| BLE Lab | Observer scan, name + first three address bytes + RSSI | `src/apps/app_ble.c` : `work()`, `refresh()` | C11 | UNPROVEN | none |
-| Sub-GHz Lab | CC1101 receive path and module status text | `src/apps/app_subghz.c` : `view()` → `hb_hal_subghz_status()` | C12 | UNPROVEN | none |
-| NFC Lab | PN532 presence and one UID poll | `src/apps/app_nfc.c` : `poll_cb()` → `hb_hal_nfc_poll()` | C14 | UNPROVEN | none |
-| IR Lab | Infrared front end, absent on every current profile | `src/apps/app_ir.c` : `view()` | C15 | UNPROVEN | none |
-| GPIO | One pin: configure, write, read back | `src/apps/app_gpio.c` : `toggle_cb()`, `read_cb()` → `hb_hal_gpio_*()` | C16 (C27 dead, §6) | UNPROVEN | none |
-| Sensors | One row per sensor the driver table claims, or the chip name and the reason | `src/apps/app_sensors.c` : `refresh()` → `hb_hal_sensor_*()` | C28 | UNPROVEN | none |
-| Defense Center | Monitor-mode frame watch, beacon and deauth counters, state word | `src/apps/app_defense.c` : `frame_cb()`, `start_monitor()`, `refresh()` | C29 | UNPROVEN | none |
-| CSI Motion | Channel-state packets, metric against a baseline | `src/apps/app_csi.c` : `csi_cb()`, `start_csi()`, `tick_cb()` | C26 | UNPROVEN | none |
-| Mission Center | Assessment scope: name, CIDR, confirm, end, write an evidence note | `src/apps/app_mission.c` : `new_scope_cb()`, `confirm_cb()`, `end_cb()`, `evidence_cb()` | C30 | NOT VERIFIED | none coded (see §6) |
-| Asset Recon | Evaluate a fixed candidate list against the scope | `src/apps/app_recon.c` : `render()` → `hb_scope_allows()` | C31 | NOT VERIFIED | `needs_scope` + `needs_confirm` |
-| Files | Directory listing of the storage root | `src/apps/app_files.c` : `list_dir()`, `refresh()` | C32 | UNPROVEN | none |
-| Logs | Bounded in-RAM log with optional persistence | `src/apps/app_logs.c` : `refresh()`, `toggle_cb()`, `clear_cb()` → `hb_log_*()` | C33 | UNPROVEN | none |
-| System Monitor | Thermals, internal RAM, PSRAM, storage, uptime, radio owner, dropped events | `src/apps/app_monitor.c` : `refresh()` | C05 | NOT VERIFIED | none |
-| Terminal | Permission-checked shell: `help status apps hw radio scope logs` | `src/apps/app_terminal.c` : `run()`, `cmd_*()` | C34 | UNPROVEN | none |
-| Settings | Preferences, motion toggle, opens the settings screen | `src/apps/app_settings.c` : `refresh()`, `motion_cb()`, `open_cb()` | C35 | UNPROVEN | none |
+| App | What it does | File : function | Claim | Gate |
+| --- | --- | --- | --- | --- |
+| Wi-Fi Lab | Scan, list APs, channel occupancy, selected-AP signal trace | `src/apps/app_wifi.c` : `work()`, `refresh()`, `scan_cb()`, `poll_cb()`, `pick_cb()`, `join_cb()` | C10 | none |
+| BLE Lab | Observer scan, name + first three address bytes + RSSI | `src/apps/app_ble.c` : `work()`, `refresh()` | C11 | none |
+| Sub-GHz Lab | Module status text only; no receive path is written | `src/apps/app_subghz.c` : `view()` → `hb_hal_subghz_status()` | C12 | none |
+| NFC Lab | PN532 presence and one UID poll | `src/apps/app_nfc.c` : `poll_cb()` → `hb_hal_nfc_poll()` | C14 | none |
+| IR Lab | Infrared front end, absent on every current profile | `src/apps/app_ir.c` : `view()` | C15 | none |
+| GPIO | One pin: configure, write, read back | `src/apps/app_gpio.c` : `toggle_cb()`, `read_cb()` → `hb_hal_gpio_*()` | C16 (C27 dead, §6) | none |
+| Sensors | One row per sensor the driver table claims, or the chip name and the reason | `src/apps/app_sensors.c` : `refresh()` → `hb_hal_sensor_*()` | C28 | none |
+| Defense Center | Monitor-mode frame watch, beacon and deauth counters, state word | `src/apps/app_defense.c` : `frame_cb()`, `start_monitor()`, `refresh()` | C29 | none |
+| CSI Motion | Channel-state packets, metric against a baseline | `src/apps/app_csi.c` : `csi_cb()`, `start_csi()`, `tick_cb()` | C26 | none |
+| Mission Center | Assessment scope: name, CIDR, confirm, end, write an evidence note | `src/apps/app_mission.c` : `new_scope_cb()`, `confirm_cb()`, `end_cb()`, `evidence_cb()` | C30 | none: it creates the scope |
+| Asset Recon | Evaluate a fixed candidate list against the scope | `src/apps/app_recon.c` : `render()` → `hb_scope_allows()` | C31 | `needs_scope` + `needs_confirm` |
+| Files | Directory listing of the storage root | `src/apps/app_files.c` : `list_dir()`, `refresh()` | C32 | none |
+| Logs | Bounded in-RAM log with optional persistence | `src/apps/app_logs.c` : `refresh()`, `toggle_cb()`, `clear_cb()` → `hb_log_*()` | C33 | none |
+| System Monitor | Thermals, internal RAM, PSRAM, storage, uptime, radio owner, dropped events | `src/apps/app_monitor.c` : `refresh()` | C05 | none |
+| Terminal | Permission-checked shell: `help status apps hw radio scope logs` | `src/apps/app_terminal.c` : `run()`, `cmd_*()` | C34 | none |
+| Settings | Preferences, motion toggle, opens the settings screen | `src/apps/app_settings.c` : `refresh()`, `motion_cb()`, `open_cb()` | C35 | none |
 
 Registration and lifecycle for all 16: `src/core/hb_app.c` : `hb_app_register()`,
 `hb_app_launch()`, `hb_app_arm()`, `hb_app_stop()`, `hb_app_tick()`.
 Availability filtering per board: `src/core/hb_caps.c` : `hb_caps_app_available()`.
 
-## 2. Capability register (29 entries)
+## 2. Capability register (30 entries)
 
 The register stores three axes per claim, never a verdict: evidence (NONE |
 SIMULATED | ON HARDWARE), confirmation (NONE | READ BACK) and decision (BUILT |
 GATED | REFUSED). `hb_claim_state()` derives the one word a badge may show, and
 static assertions in `hb_claims.h` refuse to compile hardware evidence with no
-named test and board. No board has run this firmware, so every implemented claim
-derives UNPROVEN; the refusals derive REFUSED.
+named test and board, a read-back with nothing observed, and a refused class
+carrying evidence. No board has run this firmware, so every implemented claim
+derives UNPROVEN and every refusal derives REFUSED.
 
-| Id | Claim | Implemented by | Evidence | Decision | State |
-| --- | --- | --- | --- | --- | --- |
-| C01 | RECORD WRITTEN | `src/core/hb_app.c` : `hb_app_launch()` | NONE | BUILT | UNPROVEN |
-| C02 | NO SCOPE SET | `src/core/hb_scope.c` : `hb_scope_active()` | NONE | BUILT | UNPROVEN |
-| C03 | INSTALLED | `src/core/hb_app.c` : `hb_app_count()` | NONE | BUILT | UNPROVEN |
-| C04 | SHARED RADIO | `interfaces/hb_radio.c` : `hb_hal_radio_acquire()` | NONE | BUILT | UNPROVEN |
-| C05 | SYSTEM STATUS | `src/apps/app_monitor.c` : `refresh()` over `hb_sys_state()` | NONE | BUILT | UNPROVEN |
-| C10 | WI-FI SCAN | `interfaces/hb_hal_wifi.c` : `hb_hal_wifi_scan()` | NONE | BUILT | UNPROVEN |
-| C11 | BLE SCAN | `interfaces/hb_hal_ble.c` : `hb_hal_ble_scan()` | NONE | BUILT | UNPROVEN |
-| C12 | SUB-GHZ RX | `interfaces/hb_hal_subghz.c` : `hb_hal_subghz_status()` | NONE | BUILT | UNPROVEN |
-| C14 | NFC READ UID | `interfaces/hb_hal_nfc.c` : `hb_hal_nfc_poll()` | NONE | BUILT | UNPROVEN |
-| C15 | IR TRANSMIT | `interfaces/hb_hal_ir.c` : `hb_hal_ir_send_nec()` (absent on every profile) | NONE | BUILT | UNPROVEN |
-| C16 | GPIO | `interfaces/hb_hal_gpio.c` : `hb_hal_gpio_config/write/read()` | NONE | BUILT | UNPROVEN |
-| C17 | DEAUTH | no function, refused by policy (register B1) | NONE | REFUSED | REFUSED |
-| C18 | JAMMING | no function | NONE | REFUSED | REFUSED |
-| C19 | CREDENTIAL CAPTURE | no function | NONE | REFUSED | REFUSED |
-| C20 | EVIDENCE CHAIN | `src/core/hb_chain.c` : `hb_chain_append()`, `hb_chain_verify()` (no caller yet) | NONE | BUILT | UNPROVEN |
-| C21 | TIMESTAMP ANCHOR | no function: no anchor exists | NONE | REFUSED | REFUSED |
-| C22 | BEACON FLOOD | no function | NONE | REFUSED | REFUSED |
-| C23 | PROBE FLOOD | no function | NONE | REFUSED | REFUSED |
-| C24 | AUTH FLOOD | no function | NONE | REFUSED | REFUSED |
-| C25 | MESSAGE SPAM | no function: no modem, no mail path | NONE | REFUSED | REFUSED |
-| C26 | CSI MOTION | `interfaces/hb_hal_wifi.c` : `hb_hal_wifi_csi()`, `app_csi.c` : `csi_cb()` | NONE | BUILT | UNPROVEN |
-| C28 | SENSORS | `interfaces/hb_hal_sensor.c` : `hb_hal_sensor_read()` with the driver table | NONE | BUILT | UNPROVEN |
-| C29 | DEFENCE MONITOR | `interfaces/hb_hal_wifi.c` : `hb_hal_wifi_promiscuous()`, `app_defense.c` : `frame_cb()` | NONE | BUILT | UNPROVEN |
-| C30 | ASSESSMENT PLANNER | `src/core/hb_scope.c` : `hb_scope_begin/confirm/end/allows()`, `hb_evidence.c` : `hb_evidence_write()` | NONE | GATED | UNPROVEN |
-| C31 | ASSET RECON | `src/apps/app_recon.c` : `render()` (fixed candidate list, no enumeration) | NONE | GATED | UNPROVEN |
-| C32 | FILE BROWSER | `src/apps/app_files.c` : `list_dir()` | NONE | BUILT | UNPROVEN |
-| C33 | EVENT LOG | `src/core/hb_log.c` : `hb_log_write()`, `hb_log_get()` | NONE | BUILT | UNPROVEN |
-| C34 | CONSOLE | `src/core/hb_console.c` : `hb_console_start()` | NONE | BUILT | UNPROVEN |
-| C35 | SETTINGS | `src/core/hb_config.c` : `hb_config_get/set_*()`, `src/ui/screen_settings.c` : `hb_screen_settings_build()` | NONE | BUILT | UNPROVEN |
+Each row also carries two sentences: what has to be true before the claim can be
+made, and why the decision is what it is. The needs sentence is held to the code
+behind the row - it may only name an input that path actually reads.
 
-Generated table of the same register, with the record column: `docs/CLAIMS.md`,
-written by `./render claims`. Do not edit that file by hand.
+<!-- claim-counts:start -->
+30 claims in the register: 21 unproven, 0 unverified, 9 refused, 0 proven. `docs/CLAIMS.md` is the table.
+<!-- claim-counts:end -->
+
+The table itself is `docs/CLAIMS.md`, generated from the register by
+`./render claims`. It is not repeated here: the copy that used to sit on this page
+said "29 entries" and "PROVEN" for a claim on a firmware no device has run, and
+nothing in the build could notice.
 
 ## 3. Platform services
 
@@ -155,7 +136,7 @@ written by `./render claims`. Do not edit that file by hand.
    record" and no device has run this firmware. Fixed as a class, not as a row:
    the register no longer stores a verdict at all. It stores evidence,
    confirmation and decision, `hb_claim_state()` derives the badge, and static
-   assertions reject hardware evidence with no named test and board. All 29
+   assertions reject hardware evidence with no named test and board. All 30
    claims now derive UNPROVEN or REFUSED.
 2. **C05 claimed a coverage duty figure that was never computed.** No duty figure
    exists anywhere in the tree. The claim is now SYSTEM STATUS, which is what
@@ -163,12 +144,19 @@ written by `./render claims`. Do not edit that file by hand.
    still a gap; it is no longer a badge.
 3. **C27 was a dead duplicate of C16.** Removed. `hb_claim_for_app("gpio")`
    returned C16 first, so C27 could never be reached.
-4. **C13 SUB-GHZ TX was a claim with no code.** Nothing implements it and it is
-   not refused as policy either, so it left the register. The Sub-GHz app claims
-   C12 only.
-5. **Mission Center was not gated in code** while APPS.md listed it GATED. It now
-   carries `needs_confirm`, so an armed launch is what writes the record. It
-   still cannot require a scope of its own, or no scope could ever be made.
+4. **C13 SUB-GHZ TX left the register and came back.** Nothing implements it and
+   nothing refused it either, so it was a claim with no code and it left. It is
+   back as a REFUSED row: the gate maps radio transmit to C13, and a gate that
+   points at an id no row defines cannot say why it refused. The Sub-GHz app
+   claims C12 only, and C12 is a STUB: the app draws module status and there is no
+   receive path behind it.
+5. **Mission Center was not gated in code** while APPS.md listed it GATED. It
+   still carries no scope requirement, on purpose: it is the app that creates
+   scopes, and one that needs a scope could never make the first. What it does
+   carry is `HB_CAT_OFFENSIVE`, so its launch writes the authorisation record -
+   with `confirmed=0` and `token=none` when nothing authorised it, which is what
+   the record is for. Asset Recon is the app that is gated: `needs_scope` plus
+   `needs_confirm`, so the gate is asked at launch and the launch has to be armed.
 6. **Still open, found while fixing the above:** the app page's workspace grows
    past the page on boards shorter than its panels, which pushes the action bar
    and the activity strip off the bottom of the screen, and at 170 px the header

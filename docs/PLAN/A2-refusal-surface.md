@@ -7,7 +7,7 @@ Status: plan, before implementation. Group A, item A2 of the master plan.
 "A screen a buyer can read, one page per capability with its precondition and its
 reason."
 
-The register already holds the facts: 35 claims, each with evidence, confirmation
+The register already holds the facts: 30 claims, each with evidence, confirmation
 and decision, and a derived state that cannot be written, only reached. What the
 register does not hold is the two sentences a person who is not the engineer needs:
 what this capability needs before it will run, and why it is refused or gated when
@@ -62,7 +62,7 @@ to something nobody sees would be a lie about the surface.
    The prose is written against the gate's own table (`hb_gate_effect_claim`) and
    the app's declared permissions, and the review pass for each entry is "read the
    gate, then read the sentence".
-2. **Thirty-five pages of hand-written text.** The text is in the register, once,
+2. **Thirty pages of hand-written text.** The text is in the register, once,
    and the generated `CLAIMS.md` shows it beside the axes, so a reviewer sees the
    claim and the sentence together.
 3. **The narrow board.** 240x135 with a header and a scrolling list. The page is a
@@ -76,9 +76,26 @@ to something nobody sees would be a lie about the surface.
    the list and one detail page on every board, and `make docs-check` covers the
    generated register page.
 
+## The review pass, and the constraint added to it
+
+Each prose sentence is reviewed against the code behind its row, in this order:
+read the path the row names, then read the sentence, then delete the sentence if
+the path does not do what it says. One constraint is now part of that pass, and it
+is the reason the pass is not a reading exercise:
+
+> A sentence may not name a gate input, a test id or a state that the gate does not
+> actually read. If the sentence says "needs a signed token", the gate must read the
+> token on that row. If it says "needs a board", a test must name one.
+
+Applied to the register, that rule has three consequences worth stating: a refused
+class may not describe a route past itself, because `hb_gate_eval()` returns
+REFUSED_REGISTER before it reads a scope or a token; a built claim may not borrow
+the token's authority if nothing on its path asks the gate; and no row may name a
+board, because no test has ever run on one.
+
 ## Steps
 
-1. Register: `needs` and `why` fields, filled for all 35 entries; `CLAIMS.md`
+1. Register: `needs` and `why` fields, filled for every entry; `CLAIMS.md`
    generation extended; `docs-check` still green.
 2. The screen: list and detail, built from the register, reachable from the
    launcher header chip and from Settings.
