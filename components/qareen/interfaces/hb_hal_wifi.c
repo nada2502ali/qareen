@@ -54,6 +54,37 @@ static hb_result_t ensure_init(void)
  * this file's scan path (Q16). */
 hb_result_t hb_hal_wifi_ready(void) { return ensure_init(); }
 
+hb_result_t hb_hal_wifi_mac(bool ap, uint8_t out[6])
+{
+    if (!out) return HB_ERR_ARG;
+    return esp_wifi_get_mac(ap ? WIFI_IF_AP : WIFI_IF_STA, out) == ESP_OK ? HB_OK : HB_ERR;
+}
+
+hb_result_t hb_hal_wifi_ap_config(const char *ssid, const char *pass, uint8_t channel,
+                                  uint8_t max_conn)
+{
+    if (!ssid || !ssid[0]) return HB_ERR_ARG;
+    wifi_config_t c;
+    memset(&c, 0, sizeof c);
+    snprintf((char *)c.ap.ssid, sizeof c.ap.ssid, "%s", ssid);
+    if (pass && pass[0]) snprintf((char *)c.ap.password, sizeof c.ap.password, "%s", pass);
+    c.ap.ssid_len = (uint8_t)strlen(ssid);
+    c.ap.authmode = (pass && pass[0]) ? WIFI_AUTH_WPA2_PSK : WIFI_AUTH_OPEN;
+    c.ap.max_connection = max_conn;
+    c.ap.channel = channel;
+    return esp_wifi_set_config(WIFI_IF_AP, &c) == ESP_OK ? HB_OK : HB_ERR;
+}
+
+hb_result_t hb_hal_wifi_sta_config(const char *ssid, const char *pass)
+{
+    if (!ssid || !ssid[0]) return HB_ERR_ARG;
+    wifi_config_t c;
+    memset(&c, 0, sizeof c);
+    snprintf((char *)c.sta.ssid, sizeof c.sta.ssid, "%s", ssid);
+    if (pass) snprintf((char *)c.sta.password, sizeof c.sta.password, "%s", pass);
+    return esp_wifi_set_config(WIFI_IF_STA, &c) == ESP_OK ? HB_OK : HB_ERR;
+}
+
 hb_cap_t hb_hal_wifi_state(void)
 {
     if (hb_hal_radio_mode() != HB_RADIO_IDLE) return HB_CAP_BUSY;

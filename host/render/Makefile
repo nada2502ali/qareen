@@ -145,18 +145,18 @@ warn: srclist
 # from four call sites (N2). Only components/qareen/interfaces/ may touch the
 # driver; everything else asks the arbiter.
 radio:
-	@bad=$$(grep -rn -E "esp_wifi_(set_mode|start|stop)" ../../components --include=*.c | grep -v "/interfaces/"); \
+	@bad=$$(grep -rn -E "esp_wifi_[a-z_]+\(" ../../components --include=*.c | grep -v "/interfaces/"); \
 	if [ -n "$$bad" ]; then \
 	  echo "radio: the radio has one owner, and this file is not it:"; echo "$$bad"; exit 1; \
-	fi; echo "radio: every Wi-Fi mode change goes through the arbiter"
+	fi; echo "radio: every esp_wifi call goes through the interface layer"
 
 # A pin belongs to the board. Only the HAL layer may configure or drive one; a
 # feature asks for a role and gets a refusal with the holder's name (N1).
 pin:
-	@bad=$$(grep -rn -E "(^|[^_[:alnum:]])gpio_(config|set_level|get_level)\(" ../../components --include=*.c | grep -v "/interfaces/"); \
+	@bad=$$(grep -rn -E "(^|[^_[:alnum:]])(gpio|ledc)_[a-z_]+\(" ../../components --include=*.c | grep -v "/interfaces/"); \
 	if [ -n "$$bad" ]; then \
 	  echo "pin: a pin belongs to the board, and this file is not the board:"; echo "$$bad"; exit 1; \
-	fi; echo "pin: no pin is driven outside the HAL"
+	fi; echo "pin: no pin or LEDC channel is touched outside the HAL"
 
 sweep: render warn radio pin
 	@./sweep.sh

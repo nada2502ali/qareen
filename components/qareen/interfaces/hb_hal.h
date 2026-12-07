@@ -84,6 +84,17 @@ hb_cap_t hb_hal_wifi_state(void);
 // Initialise the Wi-Fi driver without using it: idempotent, and the one entry any
 // other component calls before touching esp_wifi_* (Q16).
 hb_result_t hb_hal_wifi_ready(void);
+
+/* The three driver calls that are not mode changes but still belong to the interface
+ * layer: the MAC the AP names itself after, and the two configuration writes that
+ * change what the AP and the station do. They lived in hb_netmgr.c until Q111, which
+ * meant the radio gate's "everything else asks the arbiter" was false while it was
+ * green: set_config is the call that changes AP and STA parameters, which is the same
+ * class of change the arbiter exists to serialise. */
+hb_result_t hb_hal_wifi_mac(bool ap, uint8_t out[6]);
+hb_result_t hb_hal_wifi_ap_config(const char *ssid, const char *pass, uint8_t channel,
+                                  uint8_t max_conn);
+hb_result_t hb_hal_wifi_sta_config(const char *ssid, const char *pass);
 // One radio, one owner. A second requester gets HB_ERR_BUSY rather than a
 // half-working radio.
 hb_result_t hb_hal_radio_acquire(const char *owner, hb_radio_mode_t mode);

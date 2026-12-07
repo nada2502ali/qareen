@@ -1930,3 +1930,18 @@ A test-only path belongs behind `#ifdef HB_HOST_BUILD`, never in the device buil
 HB_FREE_PINS, HB_GPIO_READ_FAIL, HB_GPIO_READ_LEVEL and HB_GPIO_READ_SEQ are the first
 four; the rule is the ifdef, not the plumbing, because a debug hook that ships is the next
 Q89 (a surface that answers to whoever can reach it).
+
+## D125 - a check narrower than its own prose is a comment with a green light
+
+Five gates tonight could not fail the way their comments said: the sweep rendered three of
+four boot states, the srcset summary printed "with a reason" beside a count, check_tests
+did the same for exclusions, the radio gate checked three esp_wifi calls while its comment
+claimed the driver had one owner (three more calls sat in hb_netmgr.c and the gate was
+green), and the pin gate checked three gpio calls while the claim table only refuses a pin
+that is already held - a direction change walked past it.
+
+The rule: a check whose pattern is narrower than the prose above it is a comment with a
+green light next to it, and the fix is always to widen the check to the prose or narrow the
+prose to the check - never to leave the two disagreeing. Widening usually goes red on
+arrival, so the widening and the fix it demands land in the same commit; a gate that is red
+on arrival is one people learn to ignore (D122).

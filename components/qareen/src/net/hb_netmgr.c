@@ -41,7 +41,9 @@ void hb_netmgr_init(void)
     s_wifi_ok = (wr == HB_OK);
     if (!s_wifi_ok) HB_LOGE("net", "wifi driver did not come up (%d): the AP will refuse", (int)wr);
     uint8_t mac[6] = { 0 };
-    esp_wifi_get_mac(WIFI_IF_AP, mac);
+    // Through the HAL: the radio gate says only interfaces/ touches the driver, and
+    // this file used to reach it three times while the gate stayed green (Q111).
+    hb_hal_wifi_mac(true, mac);
     snprintf(s_ssid, sizeof(s_ssid), "QAREEN-%02X%02X", mac[4], mac[5]);
     /* The two secrets are generated only now, after the driver is up. They used to
      * be generated at the top of init, at the moment in the boot when the entropy
@@ -86,19 +88,16 @@ hb_result_t hb_netmgr_ap_start(void)
             return wr;
         }
     }
-    wifi_config_t c;
-    memset(&c, 0, sizeof c);
-    snprintf((char *)c.ap.ssid, sizeof c.ap.ssid, "%s", s_ssid);
-    snprintf((char *)c.ap.password, sizeof c.ap.password, "%s", s_pass);
-    c.ap.ssid_len = (uint8_t)strlen(s_ssid);
-    c.ap.authmode = WIFI_AUTH_WPA2_PSK;
-    c.ap.max_connection = 1;
-    c.ap.channel = 6;
     if (hb_hal_radio_wifi_mode("netmgr", WIFI_MODE_APSTA) != HB_OK) {
         HB_LOGE("net", "AP refused: the radio is held by %s", hb_hal_radio_owner());
         return HB_ERR_BUSY;
     }
-    if (esp_wifi_set_config(WIFI_IF_AP, &c) != ESP_OK) return HB_ERR;
+    /* A failed configuration write after a successful acquire leaves the radio held by
+     * an AP that never started, so the acquire is given back on this path (Q105). */
+    if (hb_hal_wifi_ap_config(s_ssid, s_pass, 6, 1) != HB_OK) {
+        hb_hal_radio_wifi_stop("netmgr");
+        return HB_ERR;
+    }
     /* The driver is already started when the HAL initialised it, and starting it
      * again reports ESP_ERR_WIFI_STATE, which is not a failure here. */
     if (hb_hal_radio_wifi_start("netmgr") != HB_OK) {
@@ -135,15 +134,16 @@ hb_result_t hb_netmgr_set_xfer(bool on)
 hb_result_t hb_netmgr_join(const char *ssid, const char *pass)
 {
     if (!ssid || !ssid[0]) return HB_ERR_ARG;
-    wifi_config_t c;
-    memset(&c, 0, sizeof c);
-    snprintf((char *)c.sta.ssid, sizeof c.sta.ssid, "%s", ssid);
-    if (pass) snprintf((char *)c.sta.password, sizeof c.sta.password, "%s", pass);
     if (hb_hal_radio_wifi_mode("netmgr", s_ap ? WIFI_MODE_APSTA : WIFI_MODE_STA) != HB_OK) {
         HB_LOGW("net", "join refused: the radio is held by %s", hb_hal_radio_owner());
         return HB_ERR_BUSY;
     }
-    if (esp_wifi_set_config(WIFI_IF_STA, &c) != ESP_OK) return HB_ERR;
+    /* Same reason as the AP path: a failed configuration write must not leave the radio
+     * held by a join that never happened (Q105). */
+    if (hb_hal_wifi_sta_config(ssid, pass) != HB_OK) {
+        hb_hal_radio_wifi_stop("netmgr");
+        return HB_ERR;
+    }
     if (hb_hal_radio_wifi_start("netmgr") != HB_OK) return HB_ERR;
     hb_config_set_str("sta_ssid", ssid);
     s_joined = true;
