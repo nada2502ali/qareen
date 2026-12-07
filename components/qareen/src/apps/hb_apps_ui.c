@@ -38,9 +38,15 @@ lv_obj_t *hb_app_body_h(lv_obj_t *panel, int h)
     lv_obj_set_flex_flow(b, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_scroll_dir(b, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(b, LV_SCROLLBAR_MODE_AUTO);
+    // The panel is content-sized, and an aligned child does not contribute to a
+    // parent's content size, so the panel has to be told its height: the title's
+    // line box plus the body, with the panel's own padding counted in. Left to
+    // itself the panel collapsed to the title and clipped the body away.
     const int32_t pad_t = (int32_t)lv_obj_get_style_pad_top(panel, 0);
-    lv_obj_align(b, LV_ALIGN_TOP_LEFT, 0,
-                 (lv_coord_t)(hb_fonts()->f_xs->line_height + 2 - pad_t + pad_t));
+    const int32_t pad_b = (int32_t)lv_obj_get_style_pad_bottom(panel, 0);
+    const int32_t title = hb_fonts()->f_xs->line_height + 2;
+    lv_obj_set_height(panel, (lv_coord_t)(pad_t + title + h + pad_b));
+    lv_obj_align(b, LV_ALIGN_TOP_LEFT, 0, (lv_coord_t)title);
     return b;
 }
 

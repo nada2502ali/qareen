@@ -885,6 +885,22 @@ line box, its note, its button bar), and hands the remainder to `hb_app_body_h()
 which starts the body below the title and lets it scroll. No view names a height in
 pixels, and the numbers it needs come from the one place that decides the region.
 
+One thing the pattern needed that the first version missed: the panel is
+content-sized and an aligned child does not contribute to a parent's content size,
+so the panel collapsed to its title and clipped the body away. hb_app_body_h() now
+states the panel's height - the title's line box plus the body, with the panel's own
+padding counted in - rather than hoping the layout would find it.
+
+The Terminal, two attempts and both reverted: (a) body height from the region plus
+the panel height stated, which put the output panel's title at the bottom edge of
+the region with the body off-screen on a 240x240 board; (b) the same with the
+command bar giving up two of its three rows and scrolling sideways, which changed
+nothing on that board because the column still sits below the content region. The
+Terminal's problem is one level up from the view: its column is taller than the
+region the page gives it, and the page's snap can only end the page, not make room.
+That is the next piece of work and it is a page-level question, not another view
+rewrite.
+
 Still open, and it is not what T6 measures: app views whose rows are laid out at
 absolute offsets inside a fixed-height body draw over their own panel when the body
 is shorter than those offsets. The Terminal on a 240 board is the worst of them -
