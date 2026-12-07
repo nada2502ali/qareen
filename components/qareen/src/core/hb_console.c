@@ -220,6 +220,7 @@ static void run(char *line)
                             : vr == HB_ERR_CHAIN_ORDER ? "CHAIN SHORT (records intact, a record is missing from the index)"
                             : vr == HB_ERR_CHAIN_UNSIGNED ? "chain ok, UNVERIFIED (records agree; no signed head, so nothing says this device wrote them)"
                             : vr == HB_ERR_CHAIN_ROLLBACK ? "CHAIN ROLLED BACK (fewer records than the last count this device recorded)"
+                            : vr == HB_ERR_NO_RECORDS ? "NOTHING RECORDED (this case has no chain and no index; nothing has been recorded for it)"
                             : vr == HB_ERR_CHAIN_UNLISTED ? "UNLISTED ARTIFACTS (something on the card no record names)"
                             : vr == HB_ERR_IMAGE_HASH ? "CHAIN BROKEN (an artifact does not hash to its record)"
                             : "CHAIN BROKEN";

@@ -2491,3 +2491,44 @@ carries "n", the record's position in the chain, which needs the append to have 
 before the append would be the inverse defect - an index naming a record no chain holds - and D8
 says a record is complete only once it is listed. So the index stays last, a late failure is
 unavoidable in principle, and the assertion is what keeps it from being reachable in practice.
+
+## Q207 - a deleted case directory verified as OK, and that is the worst outcome on the device
+Measured by the auditor, not read: chain.json lived inside `cases/<case>/`, verify's first branch
+was `if (s_chain.count == 0) return HB_OK`, and Q134's high-water comparison sat after that early
+return. So removing the case directory, rebooting and running verify returned 0, which the console
+renders as "chain ok (head signed)" - the strongest verdict in the product, on a fresh boot, with
+an empty explanation, for a case that had been rolled back. Worse than Q206, which at least failed
+loudly.
+
+Candidates for the state location: keep chain.json in the case and rely on the NVS count alone
+(cheapest, and it makes every verify of an existing card depend on NVS, which is the weaker store
+and the one an attacker with the card reader is least likely to touch); a signed record count from
+a provisioning station (the real answer, and Q96 says no such key exists in this build); move the
+state beside `cases/` and keep the NVS count as the second line (chosen). A card written before
+this change carries chain.json inside the case, so chain_load reads the old path when the new one
+is absent - otherwise every existing case would report a rollback it never had - and the next write
+puts it at the new path.
+
+The other three parts, each a candidate pair:
+- "Nothing recorded" is now HB_ERR_NO_RECORDS (-44) rather than HB_OK. Returning CHAIN_BROKEN would
+  be a lie in the other direction: nothing is broken, there is nothing there. Keeping HB_OK with a
+  sentence is the defect itself.
+- The high-water count is raised at write time as well as in verify. Verify-only meant a case that
+  was written and never verified had no count to compare against, and deleting the directory before
+  anyone runs verify is the first move a rollback makes.
+- `hb_evidence_case_begin` now forgets the cached chain. It did not, so after a case change the
+  next verify answered with the previous case's count. It is also what lets the suite model a
+  reboot, which is the only way the deleted-directory case can be reproduced in one process.
+
+The host config stub was returning the default for every key and dropping every write, so the
+rollback comparison had never run on the host - the same shape as Q197. It keeps a 24-slot table
+now: the storage is the input, the comparison is the logic, and a stub that cannot remember
+anything cannot exercise a comparison.
+
+Verdicts after the fix, from host/tests/test_evidence.c, real writer and chain against a card in
+/tmp: two records, case directory deleted, case re-opened -> -26 CHAIN_BROKEN "the chain covers 2
+records but the index is missing"; chain state deleted too -> -42 CHAIN_ROLLBACK "no chain state on
+the card, but this device recorded 2 record(s) for this case before"; a case that never held a
+record -> -44 NO_RECORDS. Proven able to fail: against the pre-fix writer two of those three checks
+fail. The deleted-directory check passes on the old code only because the old code cached the chain
+across the deletion, which is exactly why the auditor had to reboot to see it.

@@ -84,6 +84,46 @@ int main(void)
     printf("  verify: %d (%s)\n", (int)v, why);
     check("the chain does not claim to be intact after that damage", v != HB_OK);
 
+    /* Q207: chain.json lived inside the case directory, so deleting the directory took the
+     * count with it and verify's first branch returned HB_OK - the strongest verdict in the
+     * product, on a fresh boot, for a case that had been rolled back. Three assertions, one per
+     * layer of the fix: the chain state survives the case directory, the count in NVS catches
+     * the state being removed too, and an empty case is its own verdict instead of a pass.
+     * hb_evidence_case_begin forgets the cached chain, which is what a reboot does. */
+    check("a second, different record is written",
+          hb_evidence_write("note2.txt", "different bytes\n", 16, "test", NULL, 0) == HB_OK);
+    uint8_t head2[32];
+    uint32_t cnt2 = 0;
+    hb_evidence_chain_head(head2, &cnt2);
+    check("the chain covers two records", cnt2 == 2);
+
+    snprintf(cmd, sizeof cmd, "rm -rf %s/cases/CASE-9001", root);
+    check("the case directory can be removed behind the chain's back", system(cmd) == 0);
+    check("the case opens again, which is what a reboot does",
+          hb_evidence_case_begin("CASE-9001", "test case") == HB_OK);
+    char why2[160] = "";
+    const hb_result_t v2 = hb_evidence_verify(why2, sizeof why2);
+    printf("  verify after the case directory was deleted: %d (%s)\n", (int)v2, why2);
+    check("a deleted case directory is not an ok chain", v2 != HB_OK);
+    check("it is a broken chain: the state still covers the records",
+          v2 == HB_ERR_CHAIN_BROKEN);
+
+    snprintf(cmd, sizeof cmd, "rm -rf %s/chain", root);
+    check("the chain state can be removed too", system(cmd) == 0);
+    check("the case opens again", hb_evidence_case_begin("CASE-9001", "test case") == HB_OK);
+    char why3[160] = "";
+    const hb_result_t v3 = hb_evidence_verify(why3, sizeof why3);
+    printf("  verify after the chain state was deleted: %d (%s)\n", (int)v3, why3);
+    check("a case rolled back to nothing is a rollback, not an ok chain",
+          v3 == HB_ERR_CHAIN_ROLLBACK);
+
+    check("a case that never held a record begins",
+          hb_evidence_case_begin("CASE-9002", "empty") == HB_OK);
+    char why4[160] = "";
+    const hb_result_t v4 = hb_evidence_verify(why4, sizeof why4);
+    printf("  verify on a case with nothing recorded: %d (%s)\n", (int)v4, why4);
+    check("nothing recorded is not chain ok", v4 == HB_ERR_NO_RECORDS);
+
     snprintf(cmd, sizeof cmd, "rm -rf %s", root);
     if (system(cmd) != 0) printf("  (could not remove %s)\n", root);
     printf("%d passed, %d failed\n", s_pass, s_fail);

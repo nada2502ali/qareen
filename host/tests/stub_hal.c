@@ -7,6 +7,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <stdio.h>
+#include <string.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include "hb_types.h"
@@ -47,12 +48,32 @@ const hb_scope_t *hb_scope_current(void)
     return &s;
 }
 
-/* hb_config is NVS on the device, and NVS is not host code. The evidence writer reads the case
- * id from it once at init; the suite sets the case directly, so the store is an input here. */
+/* hb_config is NVS on the device, and NVS is not host code: a table is the input here, not the
+ * logic. It used to return the default for every key and drop every write, which meant the one
+ * piece of code that detects a rollback - the record count kept outside the case directory,
+ * compared against the chain on the card (Q134, Q207) - had never run on the host. A stub that
+ * cannot remember anything cannot exercise a comparison. */
+#define STUB_CFG_SLOTS 24
+static struct { char k[32]; char v[32]; bool used; } s_cfg[STUB_CFG_SLOTS];
+
 hb_result_t hb_config_get_str(const char *k, char *out, size_t n, const char *def)
 {
-    (void)k;
+    for (int i = 0; i < STUB_CFG_SLOTS; i++)
+        if (s_cfg[i].used && strcmp(s_cfg[i].k, k) == 0) { snprintf(out, n, "%s", s_cfg[i].v); return HB_OK; }
     snprintf(out, n, "%s", def ? def : "");
     return HB_OK;
 }
-hb_result_t hb_config_set_str(const char *k, const char *v) { (void)k; (void)v; return HB_OK; }
+
+hb_result_t hb_config_set_str(const char *k, const char *v)
+{
+    for (int i = 0; i < STUB_CFG_SLOTS; i++)
+        if (s_cfg[i].used && strcmp(s_cfg[i].k, k) == 0) { snprintf(s_cfg[i].v, sizeof s_cfg[i].v, "%s", v); return HB_OK; }
+    for (int i = 0; i < STUB_CFG_SLOTS; i++)
+        if (!s_cfg[i].used) {
+            snprintf(s_cfg[i].k, sizeof s_cfg[i].k, "%s", k);
+            snprintf(s_cfg[i].v, sizeof s_cfg[i].v, "%s", v);
+            s_cfg[i].used = true;
+            return HB_OK;
+        }
+    return HB_ERR_NOMEM;
+}

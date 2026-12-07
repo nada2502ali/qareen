@@ -80,7 +80,43 @@ static void case_hw_key(char *out, size_t n)
     snprintf(out, n, "ev_hw_%08x", (unsigned)h);
 }
 
+/* The high-water count, read and raised through one pair of functions: verify compares against
+ * it and the writer raises it. Q207 raised it at write time, because verify-only meant a case
+ * that was written and never verified had no count to compare against, and the first move of a
+ * rollback is to delete the directory before anyone runs verify. */
+static unsigned long case_hw_get(void)
+{
+    char hk[16], hv[16];
+    case_hw_key(hk, sizeof hk);
+    hb_config_get_str(hk, hv, sizeof hv, "0");
+    return strtoul(hv, NULL, 10);
+}
+
+static void case_hw_raise(uint32_t n)
+{
+    if ((unsigned long)n <= case_hw_get()) return;
+    char hk[16], nb[16];
+    case_hw_key(hk, sizeof hk);
+    snprintf(nb, sizeof nb, "%u", (unsigned)n);
+    (void)hb_config_set_str(hk, nb);
+}
+
+
+/* Q207: the chain state used to live inside the case directory, so deleting that directory took
+ * the count with it and verify's first branch ("no index, count 0, nothing to check") returned
+ * HB_OK - the strongest verdict the product has, on a fresh boot, for a case that had been rolled
+ * back. The state lives beside cases/ now, so removing a case leaves the count that says it
+ * existed. What this buys, plainly: a rollback now has to remove two directories in the right
+ * order instead of one, and the count in NVS (Q134) is what catches the second one. */
 static void chain_path(char *out, size_t n)
+{
+    snprintf(out, n, "%s/chain/%s.json", hb_hal_storage_root(), s_case);
+}
+
+/* Cards written before Q207 carry chain.json inside the case directory. Read it once when the
+ * new path is absent, so an existing case keeps verifying instead of reporting a rollback it
+ * never had; the next write puts the state at the new path. */
+static void chain_path_legacy(char *out, size_t n)
 {
     snprintf(out, n, "%s/cases/%s/chain.json", hb_hal_storage_root(), s_case);
 }
@@ -92,6 +128,10 @@ static void chain_load(void)
     char p[112];
     chain_path(p, sizeof p);
     FILE *f = fopen(p, "rb");
+    if (!f) {
+        chain_path_legacy(p, sizeof p);
+        f = fopen(p, "rb");
+    }
     if (f) {
         char buf[192] = {0};
         size_t got = fread(buf, 1, sizeof buf - 1, f);
@@ -124,7 +164,9 @@ static hb_result_t chain_save(void)
 {
     char hexhead[65];
     hex(s_chain.head, 32, hexhead, sizeof hexhead);
-    char p[112], tmp[128];
+    char p[112], tmp[128], cdir[64];
+    snprintf(cdir, sizeof(cdir), "%s/chain", hb_hal_storage_root());
+    mkdir(cdir, 0777);
     chain_path(p, sizeof p);
     tmp_name_for(tmp, sizeof tmp, p);
     FILE *f = fopen(tmp, "wb");
@@ -169,6 +211,12 @@ hb_result_t hb_evidence_case_begin(const char *case_id, const char *name)
     if (!case_id || !case_id[0]) return HB_ERR_ARG;
     snprintf(s_case, sizeof(s_case), "%s", case_id);
     snprintf(s_case_name, sizeof(s_case_name), "%s", name ? name : "unassigned");
+    /* Q207: the chain state is per case and was cached across a case change, so the next verify
+     * answered with the previous case's count. Forget it here; chain_load reads the new case's
+     * state on next use, which is also what a reboot does. */
+    hb_chain_init(&s_chain);
+    s_chain_loaded = false;
+    s_count = 0;
     // The package declares its own versions once, at the top, so a reader does
     // not have to trust that every artifact came from the same build.
     char cpath[96];
@@ -426,6 +474,7 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
     hb_result_t cr = hb_chain_append(&s_chain, meta, (size_t)mlen);
     if (cr != HB_OK) { HB_LOGE("evidence", "chain append failed (%d)", (int)cr); return cr; }
     if (chain_save() != HB_OK) { HB_LOGE("evidence", "chain state not saved"); return HB_ERR; }
+    case_hw_raise(s_chain.count);
 
     /* The index line is the last write, and D8 says a record is only complete
      * once it is listed. Three results used to be ignored here - fopen, the
@@ -517,7 +566,21 @@ hb_result_t hb_evidence_verify(char *why, size_t wn)
     snprintf(ipath, sizeof(ipath), "%s/cases/%s/index.jsonl", hb_hal_storage_root(), s_case);
     FILE *f = fopen(ipath, "rb");
     if (!f) {
-        if (s_chain.count == 0) return HB_OK;   // nothing recorded, nothing to check
+        /* Q207: this branch used to return HB_OK when the chain count was 0, which is what a
+         * deleted case directory looks like from here - so a rolled-back engagement reported the
+         * strongest verdict in the product, on a fresh boot, with an empty explanation. The count
+         * is now consulted before the early return, and "nothing recorded" is its own verdict
+         * rather than a pass. */
+        const unsigned long hw = case_hw_get();
+        if (s_chain.count == 0) {
+            if (hw > 0) {
+                if (why) snprintf(why, wn, "no chain state on the card, but this device recorded "
+                                  "%lu record(s) for this case before", hw);
+                return HB_ERR_CHAIN_ROLLBACK;
+            }
+            if (why) snprintf(why, wn, "nothing is recorded for case %s", s_case);
+            return HB_ERR_NO_RECORDS;
+        }
         if (why) snprintf(why, wn, "the chain covers %u records but the index is missing",
                           (unsigned)s_chain.count);
         return HB_ERR_CHAIN_BROKEN;
@@ -604,20 +667,13 @@ hb_result_t hb_evidence_verify(char *why, size_t wn)
     /* Q134: the count is the thing a rollback attacks, so it is compared against a count
      * kept outside this directory before anything else is believed. */
     {
-        char hk[16], hv[16];
-        case_hw_key(hk, sizeof hk);
-        hb_config_get_str(hk, hv, sizeof hv, "0");
-        const unsigned long hw = strtoul(hv, NULL, 10);
+        const unsigned long hw = case_hw_get();
         if (hw > 0 && n < hw) {
             if (why) snprintf(why, wn, "the chain is shorter than the last count this device "
                               "recorded: %u records now, %lu before", (unsigned)n, hw);
             return HB_ERR_CHAIN_ROLLBACK;
         }
-        if (n > hw) {
-            char nb[16];
-            snprintf(nb, sizeof nb, "%u", (unsigned)n);
-            (void)hb_config_set_str(hk, nb);
-        }
+        case_hw_raise(n);
     }
 
     /* Q132: everything above proves four files in one directory agree with each other.

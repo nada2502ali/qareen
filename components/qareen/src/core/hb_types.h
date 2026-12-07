@@ -75,6 +75,10 @@ typedef enum {
     HB_ERR_CHAIN_UNSIGNED = -41,
     HB_ERR_CHAIN_ROLLBACK = -42,
     HB_ERR_ALREADY_RECORDED = -43,
+    /* Q207: "nothing is recorded for this case" used to be HB_OK, which the console rendered as
+     * "chain ok (head signed)". An empty case is not a verified chain, and the difference is the
+     * whole point of the verdict. */
+    HB_ERR_NO_RECORDS = -44,
 } hb_result_t;
 
 /* Q201: the tree had no code-to-text table anywhere, so every log line printed a bare
@@ -116,6 +120,7 @@ static inline const char *hb_result_name(hb_result_t r)
     case HB_ERR_CHAIN_UNLISTED:      return "an artifact no index line names";
     case HB_ERR_CHAIN_UNSIGNED:      return "no signed head says this device produced these";
     case HB_ERR_CHAIN_ROLLBACK:      return "fewer records than the last count";
+    case HB_ERR_NO_RECORDS:          return "nothing is recorded for this case";
     case HB_ERR_ALREADY_RECORDED:    return "already recorded (identical bytes)";
     default:                         return "unrecognised code";
     }
