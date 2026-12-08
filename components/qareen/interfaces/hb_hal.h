@@ -1,6 +1,7 @@
 #pragma once
 #include "hb_types.h"
 #include "hb_board_profile.h"
+#include "hb_ir.h"
 
 // Hardware Abstraction Layer. Application and UI code never touch a driver
 // directly; every capability is behind these calls, and every call is allowed
@@ -271,8 +272,22 @@ uint32_t hb_hal_wifi_csi_count(void);
 
 // --- ir ----------------------------------------------------------------------
 bool hb_hal_ir_present(void);
-bool hb_hal_ir_present(void);
+/* The gated IR transmit boundary. The target is a descriptor (NEC address +
+ * command + capped repeats), never a raw waveform. The module declaration
+ * (permissions, scope, target kind, recorded effect) and the target are
+ * validated, the kill switch and radio lease are honored, and the gate
+ * writes its authorisation record before anything could emit. Until a
+ * board IR front end is confirmed, the outcome is HB_ERR_NO_HW recorded
+ * with the target descriptor as proof value: nothing is emitted and the
+ * record does not pretend otherwise. Claim C15 stays STUB. */
+hb_result_t hb_hal_ir_send_nec_target(const hb_ir_target_t *target);
 hb_result_t hb_hal_ir_send_nec(uint16_t addr, uint8_t cmd);
+/* Detector mirror, shipped with the transmit module: decode received NEC
+ * durations and keep counts plus the last decoded target. Receive-only;
+ * no scope is asked for because it acts on nothing. */
+hb_result_t hb_hal_ir_detect_nec(const uint32_t *durations_us, size_t n,
+                                 hb_ir_target_t *out);
+void hb_hal_ir_detector_snapshot(hb_ir_detector_t *out);
 
 // --- nfc ---------------------------------------------------------------------
 bool hb_hal_nfc_present(void);

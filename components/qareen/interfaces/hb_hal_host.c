@@ -198,7 +198,30 @@ hb_result_t hb_hal_wifi_set_channel(const char *owner, uint8_t channel)
 }
 uint8_t hb_hal_wifi_channel(void) { return s_host_channel; }
 bool hb_hal_ir_present(void) { return false; }
-hb_result_t hb_hal_ir_send_nec(uint16_t a, uint8_t c) { (void)a; (void)c; return HB_ERR_NO_HW; }
+static hb_ir_detector_t s_host_ir_detector;
+hb_result_t hb_hal_ir_send_nec_target(const hb_ir_target_t *target)
+{
+    if (!hb_ir_declaration_valid(hb_ir_declaration()) || !hb_ir_target_valid(target))
+        return HB_ERR_ARG;
+    if (hb_hal_radio_killed()) return HB_ERR_BUSY;
+    return HB_ERR_NO_HW;   /* no front end on a desktop either */
+}
+hb_result_t hb_hal_ir_send_nec(uint16_t a, uint8_t c)
+{
+    const hb_ir_target_t target = { .addr = a, .cmd = c, .repeats = 1 };
+    return hb_hal_ir_send_nec_target(&target);
+}
+hb_result_t hb_hal_ir_detect_nec(const uint32_t *durations_us, size_t n, hb_ir_target_t *out)
+{
+    if (!durations_us || n == 0) return HB_ERR_ARG;
+    if (!hb_ir_detector_feed(&s_host_ir_detector, durations_us, n)) return HB_ERR_ARG;
+    if (out) *out = s_host_ir_detector.last;
+    return HB_OK;
+}
+void hb_hal_ir_detector_snapshot(hb_ir_detector_t *out)
+{
+    if (out) *out = s_host_ir_detector;
+}
 bool hb_hal_nfc_present(void) { return true; }
 hb_result_t hb_hal_nfc_poll(char *u, size_t n) { if (u && n) u[0] = 0; return HB_ERR_NO_HW; }
 bool hb_hal_subghz_present(void) { return true; }
