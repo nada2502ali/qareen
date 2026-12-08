@@ -128,6 +128,12 @@ GATES := \
 # A gate that hangs must not hold the run: it is killed and fails that gate only.
 GATE_TIMEOUT ?= 900
 
+# The suites on their own. The gate loop reports in about four seconds and must never wait behind a
+# ninety-second suite run, and a single invocation here is cut at 119 seconds: the two halves are run
+# as two commands, and the gate half is docs-check, which runs the same list through the same loop.
+suites:
+	@$(MAKE) -s tests GATES=
+
 tests:
 	@rc=0; gtotal=0; gok=0; gfailed=""; \
 	for g in $(GATES); do \
