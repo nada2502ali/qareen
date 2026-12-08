@@ -106,14 +106,25 @@ def main():
         bad = 1
         print("check_register: %s now have ledger rows and must leave untracked-baseline.txt"
               % ", ".join("Q%d" % n for n in stale))
+    before = (AUDIT / "verdicts.txt").read_text(encoding="utf-8")
     gv = subprocess.run([sys.executable, str(AUDIT / "gen_verdicts.py")], capture_output=True, text=True)
     if gv.returncode != 0:
         print("check_register: gen_verdicts.py failed: %s" % (gv.stderr or gv.stdout).strip())
         return 1
-    if "rewrote" in gv.stdout:
+    after = (AUDIT / "verdicts.txt").read_text(encoding="utf-8")
+    # Q451: the header names the tree it was counted at, and that tree is the commit the file was written in, so at
+    # any later HEAD - and in a tree extracted from an archive, where gen_verdicts prints "unknown" - the stamp
+    # differs while every count agrees. The stamp is a pointer, not a count, so it is normalised before the compare
+    # and the committed line is put back afterwards: a gate that goes red on its own commit stamp teaches the next
+    # reader to regenerate the file and commit the churn. A count that disagrees still fails, which is the point.
+    def stamp_free(text):
+        return re.sub(r"at tree \S+", "at tree <commit>", text)
+    if stamp_free(before) != stamp_free(after):
         bad = 1
         print("check_register: the verdicts header disagreed with its rows and was regenerated; "
               "a hand-typed tally in a checkable file is a count nothing can fail on")
+    else:
+        (AUDIT / "verdicts.txt").write_text(before, encoding="utf-8")
     gen = subprocess.run([sys.executable, str(AUDIT / "gen_register.py")], capture_output=True, text=True)
     if gen.returncode != 0:
         print("check_register: gen_register.py failed: %s" % (gen.stderr or gen.stdout).strip())
