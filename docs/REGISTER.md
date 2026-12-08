@@ -9,6 +9,23 @@ Do not edit this page: a hand edit is a defect and `host/tests/check_register.py
 - **what a close has to cover:** the close statement is a claim about behaviour and takes the same evidence as the finding. Q414 closed saying the token reveal "re-masks on leaving" and no line cleared it, so it is open again; Q444 stayed open for four commits after its offender was gone. A close that proves the half a static checker can see and asserts the other half in prose is not a close - it is a wish with a command beside it. And a check that could catch the behaviour has to be shown red by removing the thing it guards, on a real run: the Q414 reset carries HB_SETTINGS_KEEP_REVEAL so host/render/token_proof.sh can drive the same flow with the reset disabled and require the token to appear, which is the difference between a check and a second wish.
 - **named but untracked: 139** - Q-numbers cited in this tree with no ledger row. Not backfilled: a number leaves this list when a row is added for it, and every new citation needs a row in the same commit that adds it.
 
+## Instrument defects - one class, 12 rows
+
+Every one of these is a measurement that reports on something other than what it measured, or a pass it cannot fail. They are one defect wearing different coats, which is why they are listed together rather than scattered through the rows below.
+
+- **Q490** (closed at b9de460) - the reach field was a constant, so the layout gate could not tell a label a person can scroll to from one that is cut
+- **Q494** (open, measured@b9de460) - the baseline said it could only shrink, and nothing checked an entry whose page now draws the label whole
+- **Q495** (open, measured@b9de460) - T13 cannot tell content laid out above the panel top from content below the fold, though the record carries the geometry that separates them
+- **Q496** (open, measured@b9de460) - no frame is ever rendered at a non-zero page offset, so page_scroll has only ever been observed as a constant
+- **Q498** (open, measured@b9de460) - check_timefmt exits 0 having scanned nothing when it is run from the wrong directory
+- **Q499** (open, measured@b9de460) - three checkers pass with their subject deleted - 0 sources, 0 sites, absence proven in a tree with no source
+- **Q500** (open, measured@b9de460) - 25 of 50 checkers cannot be pointed at another tree, so they cannot be tested for reading nothing
+- **Q442** (open, measured@69c3ced) - gates that count their own input pass at zero - 0 of 0 suites, 0 apps, 0 tests, all exit 0
+- **Q453** (open, measured@4372090) - the stale-binary gate refuses only when a .c file is newer, while its own comment promises any source it compiles
+- **Q461** (open, measured@d11c426) - the record carries two populations of drawn strings and the overlap rule reads one of them
+- **Q456** (open, measured@4372090) - the header's storage tag is drawn and recorded with no string, so the record cannot testify it was drawn or what it said
+- **Q414** (closed at 4367435) - a close that asserted in prose the half no check could see, and was reopened for it
+
 ## Open rows
 
 Q220 | open | measured@a351453 | read | every web refusal answers 401, including "file transfer is off"

@@ -22,6 +22,26 @@ ROOT = AUDIT.parents[1]
 OUT = ROOT / "docs/REGISTER.md"
 
 
+# The class this audit kept finding, listed by id so it reads as one defect rather than a dozen unrelated ones:
+# a measurement that reports on something other than what it measured, or a pass it cannot fail. The reason is a
+# judgement and is written here; the status beside each id is read from the ledger, so the section cannot drift
+# from the rows it names.
+INSTRUMENTS = [
+    (490, "the reach field was a constant, so the layout gate could not tell a label a person can scroll to from one that is cut"),
+    (494, "the baseline said it could only shrink, and nothing checked an entry whose page now draws the label whole"),
+    (495, "T13 cannot tell content laid out above the panel top from content below the fold, though the record carries the geometry that separates them"),
+    (496, "no frame is ever rendered at a non-zero page offset, so page_scroll has only ever been observed as a constant"),
+    (498, "check_timefmt exits 0 having scanned nothing when it is run from the wrong directory"),
+    (499, "three checkers pass with their subject deleted - 0 sources, 0 sites, absence proven in a tree with no source"),
+    (500, "25 of 50 checkers cannot be pointed at another tree, so they cannot be tested for reading nothing"),
+    (442, "gates that count their own input pass at zero - 0 of 0 suites, 0 apps, 0 tests, all exit 0"),
+    (453, "the stale-binary gate refuses only when a .c file is newer, while its own comment promises any source it compiles"),
+    (461, "the record carries two populations of drawn strings and the overlap rule reads one of them"),
+    (456, "the header's storage tag is drawn and recorded with no string, so the record cannot testify it was drawn or what it said"),
+    (414, "a close that asserted in prose the half no check could see, and was reopened for it"),
+]
+
+
 def rows(path):
     try:
         text = path.read_text(encoding="utf-8")
@@ -84,6 +104,21 @@ def main():
     out.append("- **named but untracked: %d** - Q-numbers cited in this tree with no ledger row. "
                "Not backfilled: a number leaves this list when a row is added for it, and every new "
                "citation needs a row in the same commit that adds it." % len(base))
+    status = {}
+    for l in open_rows:
+        f = [x.strip() for x in l.split("|")]
+        status[int(f[0][1:])] = "%s, %s" % (f[1], f[2])
+    for f in closed:
+        status[int(f[0])] = "closed at %s" % f[1]
+    out.append("")
+    out.append("## Instrument defects - one class, %d rows" % len(INSTRUMENTS))
+    out.append("")
+    out.append("Every one of these is a measurement that reports on something other than what it measured, or a pass "
+               "it cannot fail. They are one defect wearing different coats, which is why they are listed together "
+               "rather than scattered through the rows below.")
+    out.append("")
+    for rid, why in INSTRUMENTS:
+        out.append("- **Q%d** (%s) - %s" % (rid, status.get(rid, "no row"), why))
     out.append("")
     out.append("## Open rows")
     out.append("")
