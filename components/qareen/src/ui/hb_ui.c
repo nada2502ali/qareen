@@ -74,13 +74,36 @@ static void x_anim_cb(void *var, int32_t v)
     lv_obj_set_style_translate_x((lv_obj_t *)var, v, 0);
 }
 
+/* The pages there are, in one place. page_show() walks this list to show one and hide the rest, and
+ * every overlay that has to hide "every page" walks the same list. It used to be an array literal in
+ * page_show() and three hand-written hide lines in hb_ui_show_lock() plus one in hb_ui_boot(): a
+ * fifth page would have been drawn by the launcher and left visible under the lock screen and the
+ * boot page, and no sweep rule can see that class of defect. Now it cannot be added and missed. */
+#define HB_UI_PAGE_COUNT 4
+static void pages_all(lv_obj_t **out)
+{
+    out[0] = s_home;
+    out[1] = s_app;
+    out[2] = s_settings;
+    out[3] = s_caps;
+}
+
+static void hide_all_pages(void)
+{
+    lv_obj_t *p[HB_UI_PAGE_COUNT];
+    pages_all(p);
+    for (int i = 0; i < HB_UI_PAGE_COUNT; i++)
+        if (p[i]) lv_obj_add_flag(p[i], LV_OBJ_FLAG_HIDDEN);
+}
+
 static void page_show(lv_obj_t *page)
 {
     const int motion = (int)hb_config_get_i32("motion", 1);
     const uint32_t dur = motion ? 170 : 0;
-    lv_obj_t *pages[4] = { s_home, s_app, s_settings, s_caps };
+    lv_obj_t *pages[HB_UI_PAGE_COUNT];
+    pages_all(pages);
     s_cur_page = page;
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < HB_UI_PAGE_COUNT; i++) {
         if (!pages[i]) continue;
         if (pages[i] == page) {
             lv_obj_clear_flag(pages[i], LV_OBJ_FLAG_HIDDEN);
@@ -1253,7 +1276,7 @@ void hb_ui_boot(void)
     // boot page: on the 170 px panel its "NO SCOPE SET" line was drawn into the
     // boot footer's rows, so two pages were on the screen at once. The lock screen
     // hides the launcher the same way; the boot page must too.
-    if (s_home) lv_obj_add_flag(s_home, LV_OBJ_FLAG_HIDDEN);
+    hide_all_pages();
     hb_screen_boot_build(boot);
 }
 
@@ -1277,9 +1300,7 @@ void hb_ui_show_lock(bool set_mode)
     /* Every page, not only the launcher: the overlay has no background of its own, so whatever page
      * is up shows through the card. Opened from Settings it was the settings rows under the keypad -
      * a page a person who has not yet set a PIN should not be reading behind it. */
-    if (s_home) lv_obj_add_flag(s_home, LV_OBJ_FLAG_HIDDEN);
-    if (s_app) lv_obj_add_flag(s_app, LV_OBJ_FLAG_HIDDEN);
-    if (s_settings) lv_obj_add_flag(s_settings, LV_OBJ_FLAG_HIDDEN);
+    hide_all_pages();
     if (s_caps) lv_obj_add_flag(s_caps, LV_OBJ_FLAG_HIDDEN);
     if (s_bar) lv_obj_add_flag(s_bar, LV_OBJ_FLAG_HIDDEN);
     /* Only the Settings row asks for set mode, so set mode means it came from there. */

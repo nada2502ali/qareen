@@ -86,7 +86,7 @@ static void help(void)
     printf("  lock clear <pin> clear it, PIN required\n");
     printf("  change a PIN     lock clear <old pin>, then lock set <new pin>\n");
     printf("  join <ssid> [pass]   join a network\n");
-    printf("  ap on|off       management access point (ap token prints its token)\n");
+    printf("  ap on|off       management access point (the token is on Settings)\n");
     printf("  xfer on|off     file transfer page (token still required)\n");
     printf("  reboot\n");
 }
@@ -351,11 +351,15 @@ static void run(char *line)
          * a permanent credential in every log anyone happened to be recording. It is one
          * command away, asked for by name, and the Settings screen is how an operator
          * normally reads it. */
+        /* Q320-adjacent: the "ap token" branch printed the device's permanent management token to
+         * whatever was recording the serial line. The comment above says the token is not printed
+         * here and that Settings is how an operator reads it - and then one branch printed it. The
+         * command is gone, not hidden: a credential a serial capture keeps forever is not a
+         * convenience. Settings shows it, on the device, to someone holding the device. */
         if (arg && !strcmp(arg, "on")) { if (console_write("ap-on", hb_netmgr_effect_ap_on, NULL))
-            printf("ap up: %s (ap token prints the management token)\n", hb_netmgr_ap_ssid()); }
-        else if (arg && !strcmp(arg, "token")) printf("ap token %s\n", hb_netmgr_token());
+            printf("ap up: %s (the token is on the Settings screen, not here)\n", hb_netmgr_ap_ssid()); }
         else if (arg && !strcmp(arg, "off")) { if (console_write("ap-off", hb_netmgr_effect_ap_off, NULL)) printf("ap down\n"); }
-        else printf("ap is %s; usage: ap on|off|token\n", hb_netmgr_ap_running() ? "up" : "down");
+        else printf("ap is %s; usage: ap on|off\n", hb_netmgr_ap_running() ? "up" : "down");
         return;
     }
     if (!strcmp(line, "xfer")) {
