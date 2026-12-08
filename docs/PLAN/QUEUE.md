@@ -96,6 +96,20 @@ checks is a claim, not a control.
 something on the device has to refuse when the chain is wrong. Late cost: every case written before it is a case the
 device never told anyone was broken.
 
+**5a. A token's lifetime had no maximum, and its span arithmetic wrapped.** `tree` **Done at this commit.**
+`not_after` is a raw int64 out of the signed blob. `hb_token_verify` bounded it from below and from the expired
+side, and `hb_token.h`'s own rule that a wall token must carry a window did not bound the window - a rule with
+no enforcement. The auditor minted it live: minutes=307445734561824 gave a 5.8e11-year scope, and two minutes
+more wrapped the same product to an 8.4-second one. It failed safe - the scope died and every effect refused -
+but the device printed "authorised by token" while nothing worked.
+Closed with `HB_TOKEN_MAX_WINDOW_S` (seven days, with the reason next to it), refused at verify for both the
+window length and the remaining lifetime, clamped again where the span is used so neither the multiplication
+nor the addition can wrap, a ceiling in the minter so an operator learns it at mint time, and five test cases
+including the auditor's two numbers and the exact boundary in both directions.
+*Why here:* it is an error-class defect in the row where the device decides what it will accept, and it sits
+after the chain rows because it protects a claim rather than making later work cheaper. Numbered by letter so
+the rest of the queue keeps its numbers.
+
 **6. A log line carrying the build hash and the boot id.** `tree`
 Under a day. It is what makes a field report attributable to an image and a boot: without it, a log copied off a
 device cannot say which build produced it or which boot it came from.

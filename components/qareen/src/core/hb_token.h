@@ -55,6 +55,18 @@
 #define HB_TOKEN_MAX_SIG    80
 #define HB_TOKEN_MAX_LEN    (HB_TOKEN_HDR_LEN + 2 + HB_TOKEN_MAX_SIG)
 
+/* The longest window a wall token may carry, and the longest remaining lifetime it may present.
+ * Seven days: an engagement is a site visit with margin, not a lease, and a token that outlives the work
+ * by more than a week is one somebody forgot to revoke.
+ *
+ * It is also what keeps the arithmetic in hb_scope_install_token inside uint64. `not_after` is a raw
+ * int64 out of the signed blob and nothing used to bound it from above: the span is computed as
+ * (not_after - now) * 1000, and a minter sending minutes=307445734561824 produced a lifetime of 5.8e11
+ * years, while two minutes more wrapped the same product to an 8.4-second scope. A field that must carry
+ * a window and has no maximum is a rule with no enforcement, so the maximum is here, next to the reason,
+ * and it is enforced in hb_token_verify and clamped again where the span is used. */
+#define HB_TOKEN_MAX_WINDOW_S 604800
+
 typedef enum {
     HB_TOKEN_OK = 0,
     HB_TOKEN_ERR_FORMAT,  // not a token, or a field the format does not allow

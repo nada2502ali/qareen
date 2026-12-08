@@ -76,9 +76,15 @@ hb_result_t hb_scope_install_token(const uint8_t *blob, size_t len)
         return HB_ERR_ARG;
     }
     const uint64_t now_ms = (uint64_t)(esp_timer_get_time() / 1000);
-    const uint64_t span_ms = t.max_session_s
+    /* hb_token_verify bounds the remaining lifetime at HB_TOKEN_MAX_WINDOW_S, and this clamps anyway:
+     * a bound enforced in one place is a bound someone routes around, and expires_ms = now_ms + span_ms
+     * must not wrap. The subtraction is written so it cannot overflow whatever the signer sends - a
+     * not_after at or before now contributes no span rather than a negative one cast to uint64. */
+    const int64_t span_s = t.not_after > now ? t.not_after - now : 0;
+    uint64_t span_ms = t.max_session_s
         ? (uint64_t)t.max_session_s * 1000ull
-        : (uint64_t)(t.not_after - now) * 1000ull;
+        : (uint64_t)span_s * 1000ull;
+    if (span_ms > (uint64_t)HB_TOKEN_MAX_WINDOW_S * 1000ull) span_ms = (uint64_t)HB_TOKEN_MAX_WINDOW_S * 1000ull;
 
     /* Q218: this used to assign a second id, so a scope requested as ASM-0001 was authorised as
      * ASM-0002: the log read "ASM-0001 requested" and "ASM-0002 authorised", the mission screen

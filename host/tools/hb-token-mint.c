@@ -50,6 +50,18 @@ int main(int argc, char **argv)
     const long mono = argc > 5 ? strtol(argv[5], NULL, 10) : 0;
     const long long now = (long long)time(NULL);
 
+    /* The device refuses a window longer than HB_TOKEN_MAX_WINDOW_S, so the minter refuses to make one: an
+     * operator should learn the ceiling here, with the number, rather than on a device that prints
+     * "authorised by token" and then refuses every effect. A minter that can produce a token the device
+     * will never accept produces evidence of nothing. The window is now-60s to now+minutes, so the ceiling
+     * on minutes is one minute below HB_TOKEN_MAX_WINDOW_S / 60. */
+    if (!mono && (minutes < 1 || minutes > (HB_TOKEN_MAX_WINDOW_S - 60) / 60)) {
+        fprintf(stderr, "%s: minutes must be 1..%d for a wall token; the device refuses a longer window "
+                        "(HB_TOKEN_MAX_WINDOW_S is %d seconds)\n",
+                argv[0], (HB_TOKEN_MAX_WINDOW_S - 60) / 60, HB_TOKEN_MAX_WINDOW_S);
+        return 2;
+    }
+
     uint8_t b[HB_TOKEN_MAX_LEN];
     memset(b, 0, sizeof b);
     memcpy(b, HB_TOKEN_MAGIC, 4);

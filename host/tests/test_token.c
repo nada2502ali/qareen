@@ -158,6 +158,29 @@ int main(void)
            hb_token_verify(b, n, fake_verify, big + 6000, HB_CLOCK_SNTP, NULL),
            HB_TOKEN_ERR_EXPIRED);
 
+    /* The lifetime bound. not_after is a raw int64 out of the signed blob and nothing bounded it from
+     * above: a minter sending minutes=307445734561824 made the span wrap to a 5.8e11-year lifetime, and two
+     * minutes more wrapped the same product to an 8.4-second scope. The device printed "authorised by
+     * token" in both cases and the gate refused every effect, which is a gate closing early for a reason
+     * nobody can see. Refused at verify as a field the format does not allow. */
+    n = build(b, "192.168.1.0/24", all, now - 60, (int64_t)307445734561824LL * 60, 0, 7, 0);
+    expect("an extreme not_after is refused, not wrapped",
+           hb_token_verify(b, n, fake_verify, now, HB_CLOCK_SNTP, NULL), HB_TOKEN_ERR_FORMAT);
+    n = build(b, "192.168.1.0/24", all, now - 60, (int64_t)307445734561826LL * 60, 0, 7, 0);
+    expect("two minutes past the wrap is refused the same way",
+           hb_token_verify(b, n, fake_verify, now, HB_CLOCK_SNTP, NULL), HB_TOKEN_ERR_FORMAT);
+    n = build(b, "192.168.1.0/24", all, now - 60, now - 60 + HB_TOKEN_MAX_WINDOW_S, 0, 7, 0);
+    expect("a window of exactly the maximum is accepted",
+           hb_token_verify(b, n, fake_verify, now, HB_CLOCK_SNTP, NULL), HB_TOKEN_OK);
+    n = build(b, "192.168.1.0/24", all, now - 60, now - 60 + HB_TOKEN_MAX_WINDOW_S + 1, 0, 7, 0);
+    expect("one second over the maximum is refused",
+           hb_token_verify(b, n, fake_verify, now, HB_CLOCK_SNTP, NULL), HB_TOKEN_ERR_FORMAT);
+    /* Both bounds, so a short window far in the future cannot slip through either: the remaining lifetime
+     * is what the install path multiplies. */
+    n = build(b, "192.168.1.0/24", all, now - 10, now + 2 * HB_TOKEN_MAX_WINDOW_S, 0, 7, 0);
+    expect("a window twice the maximum is refused",
+           hb_token_verify(b, n, fake_verify, now, HB_CLOCK_SNTP, NULL), HB_TOKEN_ERR_FORMAT);
+
     // The other mode: issued as a session cap with no wall window at all. It runs
     // where there is no disciplined clock, and only that mode does.
     n = build(b, "192.168.1.0/24", all, 0, 0, 900, 7, HB_TOKEN_FLAG_MONOTONIC_ONLY);

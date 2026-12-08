@@ -116,6 +116,13 @@ hb_token_status_t hb_token_verify(const uint8_t *blob, size_t len,
         if (clock != HB_CLOCK_SNTP || now_unix < 0) return HB_TOKEN_ERR_CLOCK;
         if (now_unix < t.not_before) return HB_TOKEN_ERR_NOT_YET;
         if (now_unix > t.not_after) return HB_TOKEN_ERR_EXPIRED;
+        /* Both instants are raw int64 out of the signed blob. Negative ones are not instants, and a
+         * window with no maximum is not a bound: the span computed from it in hb_scope_install_token
+         * multiplied by 1000 wraps uint64 for a large enough not_after, and the scope then either died
+         * at once or never expired. Refused as a field the format does not allow, which is what it is. */
+        if (t.not_before < 0 || t.not_after < 0) return HB_TOKEN_ERR_FORMAT;
+        if (t.not_after - t.not_before > HB_TOKEN_MAX_WINDOW_S) return HB_TOKEN_ERR_FORMAT;
+        if (t.not_after - now_unix > HB_TOKEN_MAX_WINDOW_S) return HB_TOKEN_ERR_FORMAT;
     }
 
     if (hb_token_parse_cidr(t.cidr, &t.net_be, &t.mask_be) != HB_OK) return HB_TOKEN_ERR_SCOPE;
