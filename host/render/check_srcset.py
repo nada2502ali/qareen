@@ -49,6 +49,18 @@ def excluded():
     return rows
 
 dev, host, exc = device_set(), host_set(), excluded()
+
+# A row that names a source the host build now compiles is a hole claimed that is not there: it
+# says something other than the compiler covers this file, and a reader counting exclusions reads
+# it as coverage. Q285: hb_lock.c's row said "needs ESP-IDF (esp_* headers or NVS)" while hb_sys.c
+# needed the same header and solved it with a five-line host guard, so the row outlived its reason
+# and kept the file out of every host gate.
+stale = sorted(set(exc) & host)
+if stale:
+    print("check_srcset: these sources are excluded and compiled - the exclusion is stale")
+    for p in stale:
+        print(f"  {p}  ({exc[p]})")
+    sys.exit(1)
 missing = sorted(dev - host - set(exc))
 extra = sorted(host - dev)
 if missing or extra:
