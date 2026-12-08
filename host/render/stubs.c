@@ -32,43 +32,13 @@ static int s_cfg_motion = 1;
 /* Q199 face 2: a host run has no boots, so there is no per-boot identity to report. The
  * payload prints boot_id=0, which is visibly not an identity, rather than a fixture number
  * that would read like one. */
-uint32_t hb_boot_id(void) { return 0; }
+/* Q280: hb_boot_id() is the real one from hb_sys.c, which returns 0 under HB_HOST_BUILD. */
 
-const hb_sys_state_t *hb_sys_state(void)
-{
-    memset(&s_st, 0, sizeof(s_st));
-    snprintf(s_st.board, sizeof(s_st.board), "ESP32-S3");
-    snprintf(s_st.profile, sizeof(s_st.profile), "field-kit");
-    snprintf(s_st.device_id, sizeof(s_st.device_id), "QR-0A1B2C");
-    s_st.battery_pct = 78;
-    s_st.cpu_temp_c = 41.5f;
-    s_st.ram_pct = 34;
-    s_st.ram_free_kb = 214;
-    s_st.psram_free_kb = 7900;
-    s_st.storage_pct = 33;
-    /* These numbers are declared by this harness, not read from a sensor or a
-     * filesystem: they are marked as such and the launcher draws the ~ that
-     * says so. A device build reports MEASURED from the HAL instead. */
-    s_st.battery_src = HB_SRC_DECLARED;
-    s_st.temp_src = HB_SRC_DECLARED;
-    s_st.ram_src = HB_SRC_DECLARED;
-    s_st.storage_src = HB_SRC_DECLARED;
-    s_st.wifi_up = true;
-    s_st.bt_up = true;
-    s_st.sd_ok = false;   // the harness mounts nothing, so the header shows no storage tag
-    s_st.uptime_s = 4210;
-    // The harness has no control surface; the encoder value only picks which
-    // hint set the footer draws, and a device reports its own.
-    s_st.input_kind = 1;   /* HB_INPUT_ENCODER */
-    // No radio, so no time source: the harness shows the same monotonic-only
-    // state a device shows before its first sync.
-    s_st.clock_set = false;
-    snprintf(s_st.clock_src, sizeof(s_st.clock_src), "monotonic-only");
-    s_st.heap_low_kb = 96;
-    return &s_st;
-}
-const char *hb_sys_time_str(void) { return "14:07"; }
-void hb_sys_tick(void) {}
+/* Q280: hb_sys_state() is the real one from hb_sys.c now. The declared numbers this
+ * harness used to invent are gone with it: the state is measured through the HAL, as
+ * it is on the device. */
+/* removed for Q280: the real hb_sys.c and hb_time.c compile now */
+/* removed for Q280: the real hb_sys.c and hb_time.c compile now */
 
 // ---- apps (real registry logic is in hb_app.c, compiled in) -----------------
 // ---- permissions / config ---------------------------------------------------
@@ -274,11 +244,11 @@ hb_boot_state_t hb_boot_trust_state(char *why, size_t wn)
 // a wall window cannot install, which is what the product does on a device that has
 // never had a disciplined clock. The token policy itself is covered by
 // host/tests/test_token.c, not by a rendered frame.
-hb_clock_t hb_time_clock(void) { return HB_CLOCK_UNSET; }
-int64_t hb_time_unix(void) { return -1; }
+/* removed for Q280: the real hb_sys.c and hb_time.c compile now */
+/* removed for Q280: the real hb_sys.c and hb_time.c compile now */
 /* "unset" is what a device that never synced reports; the harness used to say "stub", a value the
  * device can never write into a record (Q212). */
-const char *hb_time_source_str(void) { return "unset"; }
+/* removed for Q280: the real hb_sys.c and hb_time.c compile now */
 #ifndef HB_HOST_CRYPTO
 // The plain harness has no crypto stack, so no signature can verify and no token can
 // install: a frame that showed an authorised scope here would be the harness inventing

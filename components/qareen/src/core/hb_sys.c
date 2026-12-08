@@ -107,6 +107,16 @@ const char *hb_sys_time_str(void)
     /* A wild hour (localtime_r failing left tm uninitialised) formats up to 11
      * digits per field, so 8 bytes could not hold what %02d can print. */
     static char buf[24];
+    /* Q268: this answered with the platform RTC before SNTP had ever synced, which on a fresh device is the
+     * epoch - a plausible time, fifty-six years wrong, on a device whose purpose is a timestamped record. The
+     * rule is that this function may only return a value the device can defend, and it is enforced here rather
+     * than at each call site: three of the four callers checked the state themselves and the fourth was the
+     * status strip, so a guard per call site keeps that failure available. "--:--" is the same five characters
+     * as "00:00", so the strip's box does not move when the time appears. */
+    if (hb_time_clock() != HB_CLOCK_SNTP) {
+        snprintf(buf, sizeof(buf), "--:--");
+        return buf;
+    }
     time_t t = time(NULL);
     struct tm tm = { 0 };
     localtime_r(&t, &tm);

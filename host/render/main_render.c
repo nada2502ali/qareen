@@ -4,6 +4,8 @@
 #include <errno.h>
 #include <string.h>
 #include <stdlib.h>
+#include <time.h>
+#include "hb_sys.h"
 #include "lvgl.h"
 #include "hb_appbox.h"
 #include "hb_token.h"
@@ -663,6 +665,13 @@ static bool install_scope_token(const char *path)
 
 int main(int argc, char **argv)
 {
+    /* Q280: the real hb_sys.c and hb_time.c are compiled now, so the harness has to start
+     * them the way a device does. TZ is pinned so the clock cannot come from this machine. */
+    setenv("TZ", "UTC", 1);
+    tzset();
+    hb_time_init();
+    hb_sys_init();
+    hb_sys_tick();
     if (argc > 1 && !strcmp(argv[1], "geo")) { geo_table(); return 0; }
     // Docs are generated from the register, never typed beside it: a claim that
     // is refused in code cannot stay described as available in the README.

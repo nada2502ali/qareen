@@ -30,9 +30,7 @@ src/core/hb_manifest.c  needs ESP-IDF (esp_* headers or NVS)
 src/core/hb_perm.c  needs ESP-IDF (esp_* headers or NVS)
 src/core/hb_proto.c  needs ESP-IDF (esp_* headers or NVS)
 src/core/hb_store.c  needs ESP-IDF (esp_* headers or NVS)
-src/core/hb_sys.c  esp_heap_caps.h; its buffers are checked by the device build, which carries -Werror=format-truncation
 src/core/hb_task.c  needs ESP-IDF (esp_* headers or NVS)
-src/core/hb_time.c  needs ESP-IDF (esp_* headers or NVS)
 src/net/hb_netmgr.c  esp_wifi/esp_http_server: needs ESP-IDF
 src/net/hb_web.c  esp_wifi/esp_http_server: needs ESP-IDF
 src/qareen.c  component entry: app_main and the boot sequence need ESP-IDF

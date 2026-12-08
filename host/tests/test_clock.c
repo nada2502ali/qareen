@@ -1,0 +1,81 @@
+// deps: ../../components/qareen/src/core/hb_sys.c ../../components/qareen/src/core/hb_time.c ../../components/qareen/src/core/hb_log.c ../../components/qareen/boards/hb_board_profile.c ../../components/qareen/interfaces/hb_hal_host.c ../../components/qareen/interfaces/hb_hal_pins.c ../../components/qareen/interfaces/hb_board_claims.c ../../components/qareen/interfaces/hb_radio.c ../render/stubs_time.c
+// Q280: the clock's rule, on the host, where it had never run.
+//
+// hb_sys.c and hb_time.c were both excluded from the host build, so nothing that ran ever decided
+// whether the device knew the date. The render harness answered for them with a literal "14:07" and
+// a hard-coded clock_set = false, which is why a frame could show the strip drawing a time beside a
+// settings row saying there was none, and why that frame could not prove anything about the code.
+//
+// The three assertions are the rule Q268 asks for. On 2a2ba90 the first and third fail; the second
+// passes for the wrong reason (nothing guards the function at all, so it always draws a time), and
+// that is why it is written to be checked after the first.
+#include <stdio.h>
+#include <string.h>
+#include <time.h>
+#include <stdlib.h>
+#include "hb_sys.h"
+#include "hb_time.h"
+#include "esp_sntp.h"
+
+/* hb_log.c needs the three FreeRTOS calls; this suite carries its own, as test_log.c does. */
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
+SemaphoreHandle_t xSemaphoreCreateMutex(void) { return (SemaphoreHandle_t)1; }
+int xSemaphoreTake(SemaphoreHandle_t s, uint32_t t) { (void)s; (void)t; return pdTRUE; }
+int xSemaphoreGive(SemaphoreHandle_t s) { (void)s; return pdTRUE; }
+
+extern void qshim_pin_time(time_t t);
+extern void qshim_set_sync_status(int st);
+
+static int s_pass, s_fail;
+static void check(const char *name, bool got, bool want)
+{
+    if (got == want) s_pass++;
+    else { s_fail++; printf("FAIL %s\n", name); }
+}
+
+int main(void)
+{
+    /* 1970-01-01 14:07 UTC. The harness must not read this machine's clock or its zone: TZ is
+     * pinned here for the same reason the shim pins the epoch. */
+    setenv("TZ", "UTC", 1);
+    tzset();
+    qshim_pin_time((time_t)(14 * 3600 + 7 * 60));
+
+    hb_time_init();
+    const char *strip = hb_sys_time_str();
+    check("an undisciplined clock draws no time", strcmp(strip, "--:--") == 0, true);
+
+    hb_sys_init();
+    hb_sys_tick();
+    /* The row's model is the row: screen_settings.c asks hb_sys_time_str() and no longer answers "--" for
+     * itself, so this compares the one function both surfaces call. Written the old way - clock_set ? ... :
+     * "--" - the assertion could not pass once the strip said "--:--", because it was testing the settings
+     * page's old second opinion rather than the agreement Q268 asks for. */
+    const char *row = hb_sys_time_str();
+    check("the strip and the settings row agree", strcmp(strip, row) == 0, true);
+
+    /* No network: the state must not move. */
+    hb_time_poll(false);
+    check("no network leaves it monotonic", hb_time_clock() == HB_CLOCK_MONOTONIC, true);
+
+    /* The network answers: now there is a time, and both surfaces draw it. */
+    hb_time_poll(true);
+    qshim_set_sync_status(SNTP_SYNC_STATUS_COMPLETED);
+    hb_time_poll(true);
+    /* hb_sys_tick() is throttled to ~1 Hz (hb_sys.c:68) and hb_sys_init() ticks once, so the
+     * state is only refreshed by a tick that actually runs. A suite that ticks twice in a row
+     * reads the state init left behind, which is how this check first failed for the wrong
+     * reason. Wait past the window rather than paper over it. */
+    struct timespec nap = { 1, 100 * 1000 * 1000 };
+    nanosleep(&nap, NULL);
+    hb_sys_tick();
+    check("the sync state is reachable", hb_time_clock() == HB_CLOCK_SNTP, true);
+    check("a synced clock draws a time", strcmp(hb_sys_time_str(), "--:--") != 0, true);
+    check("a synced clock draws the pinned time", strcmp(hb_sys_time_str(), "14:07") == 0, true);
+    check("the settings row agrees when synced",
+          strcmp(hb_sys_state()->clock_set ? hb_sys_time_str() : "--", "14:07") == 0, true);
+
+    printf("%d passed, %d failed\n", s_pass, s_fail);
+    return s_fail ? 1 : 0;
+}

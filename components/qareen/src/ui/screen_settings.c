@@ -180,7 +180,10 @@ void hb_screen_settings_build(lv_obj_t *parent)
     lv_obj_clear_flag(scol, LV_OBJ_FLAG_SCROLLABLE);
     char b[40];
     hb_kv_row(scol, "Board", st->board, HB_C_TXT);
-    hb_kv_row(scol, "Clock", st->clock_set ? hb_sys_time_str() : "--",
+    /* Q268: the row asked the state whether there was a time and answered "--" when there was not, while the
+     * strip asked hb_sys_time_str() and drew whatever the RTC held. Two surfaces, two answers, one frame. The
+     * row now asks the same function, which is the one place that decides what a defensible time is. */
+    hb_kv_row(scol, "Clock", hb_sys_time_str(),
               st->clock_set ? HB_C_TXT : HB_C_DISABLED);
     hb_kv_row(scol, "Time source", st->clock_src, st->clock_set ? HB_C_TXT2 : HB_C_WARN);
     snprintf(b, sizeof(b), "%lu KB", (unsigned long)st->heap_low_kb);

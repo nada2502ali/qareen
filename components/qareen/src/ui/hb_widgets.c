@@ -563,6 +563,9 @@ void hb_status_bar_refresh(lv_obj_t *bar)
     // names whichever one holds it. No screen may imply both are covered.
     const char *owner = hb_hal_radio_owner();
     lv_label_set_text(c_clock, hb_sys_time_str());
+    /* A clock that cannot defend a time is not information: it takes the dim colour the other dead items
+     * use, so the strip and the settings row tell the same story in the same frame. */
+    lv_obj_set_style_text_color(c_clock, lv_color_hex(st->clock_set ? HB_C_TXT : HB_C_TXT2), 0);
     lv_obj_t *c_owner = strip_item(right, "owner");
     if (c_owner) {
         /* The mode the radio layer reports, not a prefix of the owner string: the owners are "ble-lab",
