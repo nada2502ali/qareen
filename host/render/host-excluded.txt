@@ -8,7 +8,6 @@ interfaces/hb_hal_ble.c  board driver: needs the ESP-IDF peripheral headers
 interfaces/hb_hal_board.c  board driver: needs the ESP-IDF peripheral headers
 interfaces/hb_hal_gpio.c  board driver: needs the ESP-IDF peripheral headers
 interfaces/hb_hal_input.c  board driver: needs the ESP-IDF peripheral headers
-interfaces/hb_hal_ir.c  board driver: needs the ESP-IDF peripheral headers
 interfaces/hb_hal_nfc.c  board driver: needs the ESP-IDF peripheral headers
 interfaces/hb_hal_power.c  board driver: needs the ESP-IDF peripheral headers
 interfaces/hb_hal_sensor.c  board driver: needs the ESP-IDF peripheral headers

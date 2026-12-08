@@ -9,12 +9,14 @@ hb_profile_dev_name  components/qareen/boards/hb_board_profile.c  no caller foun
 hb_size_class_for  components/qareen/boards/hb_board_profile.c  no caller found at the gate's first run
 hb_size_class_name  components/qareen/boards/hb_board_profile.c  no caller found at the gate's first run
 hb_hal_host_unused  components/qareen/interfaces/hb_hal_host.c  found by the one-line-body parser fix (Q257); not yet wired or deleted
+hb_hal_ir_send_nec_target  components/qareen/interfaces/hb_hal_ir.c  no caller until a board names an IR pin and a UI/console action exists; C15 stays STUB
+hb_hal_ir_send_nec  components/qareen/interfaces/hb_hal_ir.c  convenience wrapper with no caller yet; C15 stays STUB
+hb_hal_ir_detect_nec  components/qareen/interfaces/hb_hal_ir.c  no RX producer until a board names an IR receiver pin
 hb_hal_pin_free  components/qareen/interfaces/hb_hal_pins.c  no caller found at the gate's first run
 hb_hal_pin_release  components/qareen/interfaces/hb_hal_pins.c  no caller found at the gate's first run
 hb_hal_pin_role_exists  components/qareen/interfaces/hb_hal_pins.c  no caller found at the gate's first run
 hb_role_name  components/qareen/interfaces/hb_hal_pins.c  no caller found at the gate's first run
 hb_panel_backlight  components/qareen/interfaces/hb_panel.c  no caller found at the gate's first run
-hb_hal_capture_owner  components/qareen/interfaces/hb_radio.c  found by the one-line-body parser fix (Q257); not yet wired or deleted
 hb_app_panel_chrome  components/qareen/src/apps/hb_apps_ui.c  no caller found at the gate's first run
 hb_app_region_h  components/qareen/src/apps/hb_apps_ui.c  found by the one-line-body parser fix (Q257); not yet wired or deleted
 hb_app_arm  components/qareen/src/core/hb_app.c  no caller found at the gate's first run

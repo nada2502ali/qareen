@@ -4,6 +4,9 @@
 #include "hb_effect.h"
 #include "hb_ir.h"
 #include <string.h>
+#ifdef HB_HOST_BUILD
+#include <time.h>
+#endif
 #ifndef HB_HOST_BUILD
 #include "esp_timer.h"
 #endif
@@ -25,7 +28,9 @@ static hb_ir_detector_t s_detector;
 static uint32_t now_ms(void)
 {
 #ifdef HB_HOST_BUILD
-    return 0;
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (uint32_t)(ts.tv_sec * 1000 + ts.tv_nsec / 1000000);
 #else
     return (uint32_t)(esp_timer_get_time() / 1000);
 #endif
@@ -39,18 +44,31 @@ hb_result_t hb_hal_ir_send_nec_target(const hb_ir_target_t *target)
         HB_LOGW("ir", "transmit refused: radio killed (%s)", hb_hal_radio_kill_reason());
         return HB_ERR_BUSY;
     }
+    /* Rate peek before the gate: a fast loop must not write an
+     * authorisation record per attempt, and an attempt that never emits
+     * (no front end, encode failure) must not consume the slot. The stamp
+     * is taken only at the point of emission, which no board reaches yet. */
+    const uint32_t now = now_ms();
+    if (s_last_tx_ms && (int32_t)(now - s_last_tx_ms) < (int32_t)HB_IR_MIN_INTERVAL_MS)
+        return HB_ERR_BUSY;
+
     hb_lease_t lease;
     hb_result_t r = hb_hal_radio_acquire("ir", HB_RADIO_IR, &lease);
     if (r != HB_OK) return r;
 
     /* The gate is asked here, at the one function every IR transmission goes
-     * through, and it writes the authorisation record before the body: no
-     * record, no transmission. The declaration says this module needs
+     * through, and it writes the authorisation record before the body.
+     * The target descriptor reaches the outcome record below, not the
+     * gate: the token authorises the effect, not this addr/cmd. Binding
+     * the descriptor into the authorisation record is an open design
+     * decision, recorded in the branch review. The declaration says this
+     * module needs
      * HB_PERM_HW_IR and a confirmed scope, names a NEC target, and records
      * ir_tx; the gate checks the register, image, scope, token and grant. */
     if (hb_gate_check(HB_EFFECT_IR_TX, HB_AUTH_SCOPE_TOKEN) != HB_GATE_ALLOW) {
         HB_LOGW("ir", "transmit refused by the gate");
-        hb_hal_radio_release(&lease);
+        if (hb_hal_radio_release(&lease) != HB_OK)
+            HB_LOGW("ir", "lease release refused after gate refusal");
         return HB_ERR_PERM;
     }
 
@@ -60,18 +78,18 @@ hb_result_t hb_hal_ir_send_nec_target(const hb_ir_target_t *target)
     memset(&proof, 0, sizeof proof);
     hb_effect_proof_set(&proof, false, "nec-target", desc);
 
-    const uint32_t now = now_ms();
-    if (s_last_tx_ms && now - s_last_tx_ms < HB_IR_MIN_INTERVAL_MS) {
+    if (hb_hal_radio_killed()) {   /* kill may have landed during gate I/O */
         hb_effect_record(HB_EFFECT_IR_TX, 0, "ir", HB_ERR_BUSY, &proof);
-        hb_hal_radio_release(&lease);
+        if (hb_hal_radio_release(&lease) != HB_OK)
+            HB_LOGW("ir", "lease release refused after kill");
         return HB_ERR_BUSY;
     }
-    s_last_tx_ms = now ? now : 1;
 
     uint32_t durations[HB_IR_MAX_DURATIONS];
     if (hb_ir_encode_nec(target, durations, HB_IR_MAX_DURATIONS) == 0) {
         hb_effect_record(HB_EFFECT_IR_TX, 0, "ir", HB_ERR_ARG, &proof);
-        hb_hal_radio_release(&lease);
+        if (hb_hal_radio_release(&lease) != HB_OK)
+            HB_LOGW("ir", "lease release refused after encode failure");
         return HB_ERR_ARG;
     }
 
@@ -81,7 +99,8 @@ hb_result_t hb_hal_ir_send_nec_target(const hb_ir_target_t *target)
      * the proof becomes the frame the detector decoded, not this sentence. */
     hb_effect_record(HB_EFFECT_IR_TX, 0, "ir", HB_ERR_NO_HW, &proof);
     HB_LOGW("ir", "no IR front end on this board; %s not emitted", desc);
-    hb_hal_radio_release(&lease);
+    if (hb_hal_radio_release(&lease) != HB_OK)
+        HB_LOGW("ir", "lease release refused after no-hardware outcome");
     return HB_ERR_NO_HW;
 }
 
@@ -95,8 +114,10 @@ hb_result_t hb_hal_ir_detect_nec(const uint32_t *durations_us, size_t n,
                                  hb_ir_target_t *out)
 {
     if (!durations_us || n == 0) return HB_ERR_ARG;
-    if (!hb_ir_detector_feed(&s_detector, durations_us, n)) return HB_ERR_ARG;
-    if (out) *out = s_detector.last;
+    hb_ir_target_t decoded;
+    const bool ok = hb_ir_decode_nec(durations_us, n, &decoded);
+    if (!hb_ir_detector_feed(&s_detector, durations_us, n) || !ok) return HB_ERR_ARG;
+    if (out) *out = decoded;
     return HB_OK;
 }
 

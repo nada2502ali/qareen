@@ -183,8 +183,8 @@ static inline const char *hb_decision_name(hb_decision_t d)
       "HB_PERM_HW_NFC and a PN532 on the I2C bus", \
       "hb_hal_nfc_poll() reads one UID. The app has no write path, so a card is never modified.")   \
     X("C15", "IR TRANSMIT",         HB_DEC_STUB, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
-      "a transmitter on the board: no profile has one", \
-      "hb_hal_ir_send_nec() records the attempt with HB_ERR_NO_HW and returns, so nothing is emitted on any board.")   \
+      "a transmitter and a named IR pin: no profile names a pin", \
+      "hb_hal_ir_send_nec_target() has no caller; if called and the gate allows, it records HB_ERR_NO_HW and emits nothing.")   \
     X("C16", "GPIO",                HB_DEC_BUILT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "HB_PERM_HW_GPIO, which the GPIO app declares", \
       "hb_hal_gpio_write() drives one pin and hb_hal_gpio_read() reads it back; the read is what the row shows, not the write.")   \

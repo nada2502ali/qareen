@@ -1,4 +1,4 @@
-// Qareen IR (NEC) pure logic. See hb_ir.h. Author: Khawf
+// Qareen IR (extended NEC) pure logic. See hb_ir.h.
 #include "hb_ir.h"
 #include <stdio.h>
 #include <string.h>
@@ -25,13 +25,15 @@ static bool nonempty(const char *s)
 bool hb_ir_declaration_valid(const hb_ir_declaration_t *decl)
 {
     if (decl == NULL) return false;
-    if (!nonempty(decl->id)) return false;
-    if ((decl->perms & HB_PERM_HW_IR) == 0u) return false;
-    if (!decl->needs_scope) return false;   // TX without scope never ships
-    if (!nonempty(decl->target_kind)) return false;
-    if (decl->effect != HB_IR_EFFECT_VALUE) return false;
-    if (!nonempty(decl->recorded_effect)) return false;
-    return true;
+    const hb_ir_declaration_t *want = &s_declaration;
+    return nonempty(decl->id) && strcmp(decl->id, want->id) == 0 &&
+           decl->perms == want->perms &&   /* exactly HW_IR, no extra perms */
+           decl->needs_scope == want->needs_scope &&
+           nonempty(decl->target_kind) &&
+           strcmp(decl->target_kind, want->target_kind) == 0 &&
+           decl->effect == want->effect &&
+           nonempty(decl->recorded_effect) &&
+           strcmp(decl->recorded_effect, want->recorded_effect) == 0;
 }
 
 bool hb_ir_target_valid(const hb_ir_target_t *target)
@@ -70,11 +72,18 @@ size_t hb_ir_encode_nec(const hb_ir_target_t *target,
     }
     durations_us[i++] = HB_IR_BIT_MARK_US;   // final mark
 
+    /* Gap sized from what preceded it so each repeat starts 110 ms after
+     * the previous start. A fixed 40 ms gap made the period 99-117 ms
+     * depending on the command bits, which real receivers reject. */
+    uint32_t frame_us = 0;
+    for (size_t k = 0; k < i; k++) frame_us += durations_us[k];
+    uint32_t prev_us = frame_us;
     for (uint8_t r = 1; r < target->repeats; r++) {
-        durations_us[i++] = HB_IR_REPEAT_GAP_US;
+        durations_us[i++] = HB_IR_REPEAT_PERIOD_US - prev_us;
         durations_us[i++] = HB_IR_LEADER_MARK_US;
         durations_us[i++] = HB_IR_REPEAT_SPACE_US;
         durations_us[i++] = HB_IR_BIT_MARK_US;
+        prev_us = HB_IR_LEADER_MARK_US + HB_IR_REPEAT_SPACE_US + HB_IR_BIT_MARK_US;
     }
     return i;
 }
@@ -114,15 +123,19 @@ bool hb_ir_decode_nec(const uint32_t *durations_us, size_t n,
 
     uint8_t repeats = 1;
     while (i < n) {
-        // Trailing group must be exactly gap + repeat code.
+        if (n - i == 1u) break;   /* trailing idle space after the last mark */
         if (n - i < 4u) return false;
-        if (repeats >= HB_IR_MAX_REPEATS) return false;
-        if (!near_us(durations_us[i], HB_IR_REPEAT_GAP_US)) return false;
+        /* First gap follows a full frame (~40 ms); later gaps follow a
+         * repeat code (~98 ms). Both aim at a 110 ms start-to-start. */
+        const uint32_t gap = durations_us[i];
+        const bool gap_ok = repeats == 1 ? (gap >= 25000u && gap <= 65000u)
+                                         : (gap >= 70000u && gap <= 130000u);
+        if (!gap_ok) return false;
         if (!near_us(durations_us[i + 1], HB_IR_LEADER_MARK_US)) return false;
         if (!near_us(durations_us[i + 2], HB_IR_REPEAT_SPACE_US)) return false;
         if (!near_us(durations_us[i + 3], HB_IR_BIT_MARK_US)) return false;
         i += 4;
-        repeats++;
+        if (repeats < HB_IR_MAX_REPEATS) repeats++;  /* saturate, do not refuse */
     }
 
     out->addr = (uint16_t)(bytes[0] | ((uint16_t)bytes[1] << 8));
@@ -131,22 +144,16 @@ bool hb_ir_decode_nec(const uint32_t *durations_us, size_t n,
     return true;
 }
 
-void hb_ir_detector_reset(hb_ir_detector_t *det)
-{
-    if (det == NULL) return;
-    memset(det, 0, sizeof(*det));
-}
-
 bool hb_ir_detector_feed(hb_ir_detector_t *det,
                          const uint32_t *durations_us, size_t n)
 {
     if (det == NULL) return false;
     hb_ir_target_t decoded;
     if (!hb_ir_decode_nec(durations_us, n, &decoded)) {
-        det->rejected++;
+        if (det->rejected < UINT32_MAX) det->rejected++;
         return false;
     }
-    det->frames++;
+    if (det->frames < UINT32_MAX) det->frames++;
     det->last = decoded;
     return true;
 }

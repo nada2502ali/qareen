@@ -154,13 +154,25 @@ static cap_hold_t s_cap_hold[HB_CAP_HOLDERS];
 
 static cap_hold_t *cap_hold_find(const char *who)
 {
-    for (int i = 0; i < HB_CAP_HOLDERS; i++)
-        if (s_cap_hold[i].live && strcmp(s_cap_hold[i].who, who) == 0) return &s_cap_hold[i];
+    if (!who) return NULL;
+    for (int i = 0; i < HB_CAP_HOLDERS; i++) {
+        if (!s_cap_hold[i].live) continue;
+        /* A hold whose lease the arbiter no longer recognises (kill bumped
+         * the generation) is stale: it must not resurrect after rearm and
+         * share the promiscuous bit with the new holder. */
+        if (!hb_hal_capture_lease_live(&s_cap_hold[i].lease)) {
+            s_cap_hold[i].live = false;
+            s_cap_hold[i].who[0] = 0;
+            continue;
+        }
+        if (strcmp(s_cap_hold[i].who, who) == 0) return &s_cap_hold[i];
+    }
     return NULL;
 }
 
 static hb_result_t cap_take(const char *owner)
 {
+    if (!owner || !owner[0] || strlen(owner) >= HB_ID_LEN) return HB_ERR_ARG;
     if (cap_hold_find(owner)) return HB_OK;
     for (int i = 0; i < HB_CAP_HOLDERS; i++) {
         if (s_cap_hold[i].live) continue;
@@ -175,19 +187,27 @@ static hb_result_t cap_take(const char *owner)
 
 static hb_result_t cap_drop(const char *owner)
 {
+    if (!owner || !owner[0]) return HB_ERR_ARG;
     cap_hold_t *h = cap_hold_find(owner);
-    if (!h) return HB_ERR_BUSY;
+    if (!h) {
+        /* Stale hold and nobody else holds capture: the driver bit is ours
+         * to clear, so the caller may proceed. If another holder is live,
+         * refuse rather than clearing the bit under them. */
+        return hb_hal_capture_owner()[0] ? HB_ERR_BUSY : HB_OK;
+    }
     const hb_result_t r = hb_hal_capture_release(&h->lease);
     if (r == HB_OK) { h->live = false; h->who[0] = 0; }
     return r;
 }
 
-hb_result_t hb_hal_wifi_promiscuous(const char *owner, bool on, void (*cb)(const uint8_t *, int, int8_t))
+static uint8_t s_host_channel;
+hb_result_t hb_hal_wifi_promiscuous(const char *owner, bool on, void (*cb)(const uint8_t *, int, int8_t, uint8_t))
 {
     (void)cb;
-    return on ? cap_take(owner) : cap_drop(owner);
+    const hb_result_t r = on ? cap_take(owner) : cap_drop(owner);
+    if (!on && r == HB_OK) s_host_channel = 0;
+    return r;
 }
-static uint8_t s_host_channel;
 hb_result_t hb_hal_wifi_set_channel(const char *owner, uint8_t channel)
 {
     if (!owner || channel < 1 || channel > 13) return HB_ERR_ARG;
@@ -197,31 +217,9 @@ hb_result_t hb_hal_wifi_set_channel(const char *owner, uint8_t channel)
     return HB_OK;
 }
 uint8_t hb_hal_wifi_channel(void) { return s_host_channel; }
-bool hb_hal_ir_present(void) { return false; }
-static hb_ir_detector_t s_host_ir_detector;
-hb_result_t hb_hal_ir_send_nec_target(const hb_ir_target_t *target)
-{
-    if (!hb_ir_declaration_valid(hb_ir_declaration()) || !hb_ir_target_valid(target))
-        return HB_ERR_ARG;
-    if (hb_hal_radio_killed()) return HB_ERR_BUSY;
-    return HB_ERR_NO_HW;   /* no front end on a desktop either */
-}
-hb_result_t hb_hal_ir_send_nec(uint16_t a, uint8_t c)
-{
-    const hb_ir_target_t target = { .addr = a, .cmd = c, .repeats = 1 };
-    return hb_hal_ir_send_nec_target(&target);
-}
-hb_result_t hb_hal_ir_detect_nec(const uint32_t *durations_us, size_t n, hb_ir_target_t *out)
-{
-    if (!durations_us || n == 0) return HB_ERR_ARG;
-    if (!hb_ir_detector_feed(&s_host_ir_detector, durations_us, n)) return HB_ERR_ARG;
-    if (out) *out = s_host_ir_detector.last;
-    return HB_OK;
-}
-void hb_hal_ir_detector_snapshot(hb_ir_detector_t *out)
-{
-    if (out) *out = s_host_ir_detector;
-}
+/* IR is not stubbed here: interfaces/hb_hal_ir.c compiles on the host
+ * (its ESP-IDF include is guarded), so the harness runs the same gated
+ * path the device does instead of a bypass that answered NO_HW. */
 bool hb_hal_nfc_present(void) { return true; }
 hb_result_t hb_hal_nfc_poll(char *u, size_t n) { if (u && n) u[0] = 0; return HB_ERR_NO_HW; }
 bool hb_hal_subghz_present(void) { return true; }

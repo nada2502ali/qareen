@@ -32,9 +32,9 @@ static lv_obj_t *view(lv_obj_t *parent)
         hb_app_row(body, "Last decoded", desc, HB_C_TXT);
     }
     hb_app_row(body, "Transmit", present ? "gated" : "no front end", HB_C_DISABLED);
-    hb_app_note(body, "NEC encode/decode and the gated transmit path are built and host-tested. "
-                       "No board profile names an IR pin yet, so nothing is emitted and the "
-                       "claim stays stub until a front end is proven on hardware.", HB_C_TXT2);
+    hb_app_note(body, "NEC encode/decode and the declaration are host-tested; the gated "
+                       "transmit path has no caller and no front end yet, so nothing is "
+                       "emitted and the claim stays stub until hardware proves it.", HB_C_TXT2);
     hb_app_body_fit(body);
     return p;
 }

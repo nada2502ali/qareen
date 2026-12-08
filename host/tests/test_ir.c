@@ -37,6 +37,14 @@ int main(void)
     CHECK(!hb_ir_declaration_valid(&bad), "C15: missing recorded effect rejected");
     bad = *d; bad.id = NULL;
     CHECK(!hb_ir_declaration_valid(&bad), "C15: missing id rejected");
+    bad = *d; bad.perms |= 0x80000000u;
+    CHECK(!hb_ir_declaration_valid(&bad), "C15: extra perms rejected");
+    bad = *d; bad.id = "other_tx";
+    CHECK(!hb_ir_declaration_valid(&bad), "C15: wrong id rejected");
+    bad = *d; bad.target_kind = "nec:anything";
+    CHECK(!hb_ir_declaration_valid(&bad), "C15: wrong target kind rejected");
+    bad = *d; bad.recorded_effect = "something_else";
+    CHECK(!hb_ir_declaration_valid(&bad), "C15: wrong recorded effect rejected");
     CHECK(!hb_ir_declaration_valid(NULL), "C15: NULL declaration rejected");
 
     // --- target caps ------------------------------------------------------
@@ -70,10 +78,15 @@ int main(void)
     t.repeats = 3;
     n = hb_ir_encode_nec(&t, buf, sizeof(buf) / sizeof(buf[0]));
     CHECK(n == 67 + 8, "encode repeats=3 adds two repeat codes");
-    CHECK(buf[67] == 40000, "repeat gap 40000");
+    {
+        uint32_t frame_us = 0;
+        for (int i = 0; i < 67; i++) frame_us += buf[i];
+        CHECK(frame_us + buf[67] == 110000, "first repeat starts 110ms after frame");
+    }
     CHECK(buf[68] == 9000 && buf[69] == 2250 && buf[70] == 560,
           "repeat code 9000/2250/560");
-    CHECK(buf[71] == 40000 && buf[74] == 560, "second repeat code present");
+    CHECK(buf[71] == 110000 - 11810 && buf[74] == 560,
+          "second repeat starts 110ms after first repeat code");
 
     t.repeats = 1;
     CHECK(hb_ir_encode_nec(&t, buf, 66) == 0, "short buffer rejected");
@@ -126,7 +139,7 @@ int main(void)
 
     // --- detector -------------------------------------------------------------
     hb_ir_detector_t det;
-    hb_ir_detector_reset(&det);
+    memset(&det, 0, sizeof det);
     CHECK(det.frames == 0 && det.rejected == 0, "detector resets to zero");
     n = hb_ir_encode_nec(&t, buf, sizeof(buf) / sizeof(buf[0]));
     CHECK(hb_ir_detector_feed(&det, buf, n), "detector accepts good frame");
@@ -136,10 +149,25 @@ int main(void)
     CHECK(!hb_ir_detector_feed(&det, corrupt, n), "detector rejects bad frame");
     CHECK(det.frames == 1 && det.rejected == 1, "detector counts rejection");
     CHECK(det.last.addr == 0x1234, "rejection does not overwrite last");
-    hb_ir_detector_reset(&det);
+    memset(&det, 0, sizeof det);
     CHECK(det.frames == 0 && det.rejected == 0 && det.last.addr == 0,
           "detector reset clears state");
     CHECK(!hb_ir_detector_feed(NULL, buf, n), "NULL detector rejected");
+    /* A held button: more repeat codes than the TX cap still decode,
+     * saturating the count, and a trailing idle space is not a refusal. */
+    {
+        uint32_t held[67 + 4 * 6 + 1];
+        hb_ir_target_t one = { .addr = 0x1234, .cmd = 0x56, .repeats = 1 };
+        size_t hn = hb_ir_encode_nec(&one, held, 67);
+        for (int r = 0; r < 6; r++) {
+            held[hn++] = r == 0 ? 43000 : 98190;
+            held[hn++] = 9000; held[hn++] = 2250; held[hn++] = 560;
+        }
+        held[hn++] = 200000;   /* idle */
+        hb_ir_target_t hout;
+        CHECK(hb_ir_decode_nec(held, hn, &hout) && hout.repeats == HB_IR_MAX_REPEATS,
+              "held button decodes with saturated repeats and trailing idle");
+    }
 
     // --- describe ---------------------------------------------------------------
     char text[64];

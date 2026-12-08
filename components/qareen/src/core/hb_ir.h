@@ -1,5 +1,4 @@
 // Qareen IR (NEC) pure logic. No hardware, no ESP-IDF, no allocation.
-// Author: Khawf
 //
 // Claim "C15" (IR TRANSMIT) stays STUB: this module only encodes/decodes
 // NEC timings and declares what a transmit would need. It proves nothing
@@ -22,7 +21,7 @@
 #define HB_IR_BIT_MARK_US        560u
 #define HB_IR_ZERO_SPACE_US      560u
 #define HB_IR_ONE_SPACE_US      1690u
-#define HB_IR_REPEAT_GAP_US    40000u
+#define HB_IR_REPEAT_PERIOD_US 110000u  // start-to-start, full frame and repeat codes
 
 // Durations in one full NEC frame: leader pair + 32 bits x2 + final mark.
 #define HB_IR_FRAME_DURATIONS 67u
@@ -61,9 +60,9 @@ typedef struct {
 
 const hb_ir_declaration_t *hb_ir_declaration(void);
 
-// Fail-closed shape check for a TX declaration: id, perms (must include
-// HB_PERM_HW_IR), target kind and recorded effect must all be present,
-// and a transmit declaration without scope is invalid.
+// Fail-closed check: the declaration must match the canonical one exactly
+// (id, perms, scope, target kind, effect, recorded effect). A shape-only
+// check let a drifted declaration pass while gate and UI stayed hardcoded.
 bool hb_ir_declaration_valid(const hb_ir_declaration_t *decl);
 
 bool hb_ir_target_valid(const hb_ir_target_t *target);
@@ -72,8 +71,9 @@ bool hb_ir_target_valid(const hb_ir_target_t *target);
 // Bytes: addr_lo, addr_hi, cmd, ~cmd, each LSB first (extended NEC: the
 // address is a full 16 bits, so there is no inverse-address byte).
 // repeats is the total frame count: frame 1 is the full frame; each extra
-// repeat is the NEC repeat code (9000/2250/560) preceded by a 40000us gap
-// space, matching how a held remote button behaves. Returns the number of
+// repeat is the NEC repeat code (9000/2250/560) preceded by a gap sized
+// so repeats start every 110 ms, as a held remote button behaves. Returns
+// the number of
 // durations written, or 0 on invalid target / insufficient buffer.
 size_t hb_ir_encode_nec(const hb_ir_target_t *target,
                         uint32_t *durations_us, size_t max);
@@ -91,7 +91,6 @@ typedef struct {
     hb_ir_target_t last; // last successfully decoded target
 } hb_ir_detector_t;
 
-void hb_ir_detector_reset(hb_ir_detector_t *det);
 bool hb_ir_detector_feed(hb_ir_detector_t *det,
                          const uint32_t *durations_us, size_t n);
 
