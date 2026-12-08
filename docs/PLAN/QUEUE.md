@@ -1,3 +1,11 @@
+# The queue
+
+40 items: 5 closed, 2 partly done, 33 open, counted from the **State:** line on each item below.
+
+Register at the same commit: 67 open, 35 closed at a351453. The two figures are different things and are not added
+together - the queue is planned work, the register is defects, and one piece of work can be both an item and a row
+(item 11b was Q357). This header is derived from the item lines and a check fails the build when it drifts.
+
 # The queue: what the firmware needs next, in the order it should be done
 
 Ordered 2026-12-08 against the tree at `7aa811e` (the archive that carries Q279's write-up on top of Q302); the state
@@ -53,7 +61,7 @@ physical board. An item can carry two.
 
 ### Band 1: this week, tree only
 
-**1. A gate that refuses a zero-byte source file.** `tree` **Done at `5ae318e`.**
+**1. A gate that refuses a zero-byte source file.** `tree` **Done at `5ae318e`.** **State:** closed @ 5ae318e.
 Landed as `host/tests/check_empty.py` behind `make empty`, called first in `sweep.sh`, seen red on a planted zero-byte
 file under `components/qareen` and green when it was removed, and green with the same file under `components/lvgl`,
 which proves the exclusion is by path. The justification below is why it exists and it stands as written.
@@ -67,15 +75,13 @@ It fixes nothing today; it is a guard against a state the tree itself cannot see
 *Why here:* every item below is measured by a gate, and a gate that cannot see an empty file is the failure that makes
 the others invisible. A check that cannot fail is the defect one level down, and a gate never seen to go red has not
 been shown to work. Late cost: the next file left behind by a probe costs an argument about whose defect it is.
-
-**2. The record's identity: a unit id, and a case id that is unique per engagement.** `tree`
+**2. The record's identity: a unit id, and a case id that is unique per engagement.** `tree` **State:** closed @ e1e7703.
 No record carries a unit id, and the case name and assessment id are effectively constant on every unit, so two
 units' case files cannot be told apart and a record cannot be attributed to the device that wrote it.
 *Why here:* it is the cheapest part of the trust gap and it makes every later record claim checkable. Late cost:
 every case file written before it is un-attributable, and the station's provisioning record has nothing to match
 a physical unit to.
-
-**3. A record for every refusal and every failed write.** `tree`
+**3. A record for every refusal and every failed write.** `tree` **State:** open.
 Refusals inside the gate are written down; a target refused for being outside the authorised network is not, and a
 record that does not fit is discarded silently while the action is still allowed.
 *Why here:* the case file's honesty is the product. Late cost: the more surfaces land before it, the more places
@@ -85,14 +91,12 @@ screen reading "N written, M FAILED" from `hb_effect_record_stats()` - was kept 
 unapplied stash is a third state that nothing checks, so it was turned into `docs/PLAN/stash-q219-chain-records.patch`
 and dropped. It is a start on the display only: the counting and the record itself are not written. When this item
 reaches that screen, the patch is either applied as a commit or discarded with the reason - not left as a patch.
-
-**4. Something on the device reads every field it writes.** `tree`
+**4. Something on the device reads every field it writes.** `tree` **State:** open.
 The general rule behind Q302: a field with no reader is a field that stops meaning what its name says and nothing
 notices. The fix is a test that reads each field the writer writes and fails when one has no reader.
 *Why here:* it is the rule that keeps items 3 and 4 from decaying, and it is the same shape as the gate rule that
 made this morning's fixes stick. Late cost: every new record field is a new silent field.
-
-**5. Verify the chain where a record is written or a case is opened.** `tree`
+**5. Verify the chain where a record is written or a case is opened.** `tree` **State:** open.
 The chain is written for every record and checked only when someone types the console command: `hb_evidence_verify`
 has one caller, in `hb_console.c`, and nothing verifies it on the write path or when a case is opened. The evaluation
 calls this the sharpest instance of the device's trust mechanisms being its least exercised part: a chain nobody
@@ -100,8 +104,7 @@ checks is a claim, not a control.
 *Why here:* it is under a day, and it is the same claim family as items 2 to 4 - the device says it wrote a chain, so
 something on the device has to refuse when the chain is wrong. Late cost: every case written before it is a case the
 device never told anyone was broken.
-
-**5a. A token's lifetime had no maximum, and its span arithmetic wrapped.** `tree` **Done at this commit.**
+**5a. A token's lifetime had no maximum, and its span arithmetic wrapped.** `tree` **Done at this commit.** **State:** closed, commit not recorded in the item line.
 `not_after` is a raw int64 out of the signed blob. `hb_token_verify` bounded it from below and from the expired
 side, and `hb_token.h`'s own rule that a wall token must carry a window did not bound the window - a rule with
 no enforcement. The auditor minted it live: minutes=307445734561824 gave a 5.8e11-year scope, and two minutes
@@ -114,8 +117,7 @@ including the auditor's two numbers and the exact boundary in both directions.
 *Why here:* it is an error-class defect in the row where the device decides what it will accept, and it sits
 after the chain rows because it protects a claim rather than making later work cheaper. Numbered by letter so
 the rest of the queue keeps its numbers.
-
-**5b. The checkpoint format the station writes: QRCK1, read and written here.** `tree` (writer and reader);
+**5b. The checkpoint format the station writes: QRCK1, read and written here.** `tree` (writer and reader); **State:** open.
 the key half is `card` and is blocked by a decision, below.
 The checkpoint this tree writes and reads today is a 4-byte little-endian key id followed by the signature, with
 no magic and no head (`hb_evidence.c:849-862`). The station's format is magic, version, key id, algorithm,
@@ -138,14 +140,12 @@ may be burned, and that is his decision, not a defect in the station or in this 
 *Why here:* it is error class on the evidence path, next to the token row, and it is the only thing standing
 between the station's finished side and a first end-to-end run. Numbered by letter so the rest of the queue keeps
 its numbers.
-
-**6. A log line carrying the build hash and the boot id.** `tree`
+**6. A log line carrying the build hash and the boot id.** `tree` **State:** open.
 Under a day. It is what makes a field report attributable to an image and a boot: without it, a log copied off a
 device cannot say which build produced it or which boot it came from.
 *Why here:* every later report, from a bench session to a buyer's complaint, is worth more with it, and it costs a
 line.
-
-**7. A host test runner that links LVGL and reads widget state back.** `tree`
+**7. A host test runner that links LVGL and reads widget state back.** `tree` **State:** open.
 No assertion in the tree can read a widget's visibility today: the render harness draws frames and the suites link
 no LVGL, so every claim about what the glass does rests on a rendered frame or on a person looking at it. That is
 why Q271 is open - the build agent built a probe twice, the second time in its own harness mode, and the probe
@@ -157,8 +157,7 @@ and order), and what lets a check ask where a value sits rather than what it say
 rest of the morning's batch does not move: a frame proves what a person would see, which is the right evidence for a
 page, but it does not prove a widget's visibility flag is what the page thinks it is. Late cost: every widget-state
 claim stays a frame, and a frame cannot show a hide that changed nothing.
-
-**8. The rule for the 135 px panel, and the fifteen cardputer pages that lose a row.** `tree`
+**8. The rule for the 135 px panel, and the fifteen cardputer pages that lose a row.** `tree` **State:** open.
 Fifteen cardputer frames are 22 px short of the record's three rows; Q286 made the page say so, which is honest and
 is not fixed. At 240x135 the budget is measured: a 25 px band, an 18 px header and a 14 px footer leave 89 px of
 content, which is four 20 px rows. This is a design question about the smallest panel, not a bug: the page either
@@ -175,8 +174,7 @@ into a 42 px column and five lines, and `check_layout` fired: "T2: '33%' 20,324-
 parent 20,307-149,342", rc 1. So the check does read the place. The row stays here, closed, because a queue that
 quietly loses an item is how the next reader stops trusting it. It was item 9's defect seen from the other side: one
 asks whether a value fits its box, the other asked where the box is.
-
-**9. No registered string reaches the glass shortened, and the gate fails when one does.** `tree`
+**9. No registered string reaches the glass shortened, and the gate fails when one does.** `tree` **State:** open.
 Five registered strings reach the glass shortened today: Defense.., System.., Mission.., CREDENTIAL.., and QR-0A1B..
 in the status band. One word is spelled UNPROV on the small panels and UNPROVEN at 800x480. And `check_layout.py`
 passed 66 of 66 with all of that on screen, because E3 and E5 both say "a row" and a tile is not a row: a Defense
@@ -186,8 +184,7 @@ the object's own box, not the row it sits in; aliases and shorter words come sec
 whether it fits is a check that cannot fail, and it is the one item in this band that the GUI session and the audit
 both point at. Q307, the value-column row kept closed below, was the same defect from the other side. Late cost: every new string on
 every new page is a silent shortening until the gate exists.
-
-**9a. Two radio owners on one band, because the glyphs never read the owner (C04).** `tree`
+**9a. Two radio owners on one band, because the glyphs never read the owner (C04).** `tree` **State:** open.
 `hb_widgets.c:730-731` colours the Wi-Fi and BLE glyphs from `st->wifi_up` and `st->bt_up` and never from the owner,
 so a band holding `monitor` draws the BLE glyph lit beside it, and a band holding `ble` keeps the Wi-Fi glyph lit. The
 research sweep found both directions: four frames of 88 (`t-deck/03-defense-center`, `t-deck/10-csi-motion`,
@@ -203,8 +200,7 @@ stronger sentence, because the owner mark itself is hidden whenever nothing hold
 idle frame are otherwise indistinguishable at a glance.
 *Why here:* it is a screen that says something untrue about the radio, it is one conditional, and it is what makes
 the C04 row provable rather than weaker-worded.
-
-**9b. One way for a refusal to reach the glass, because three paths drop it (Q351, Q352, and Q353's sibling).**
+**9b. One way for a refusal to reach the glass, because three paths drop it (Q351, Q352, and Q353's sibling).** **State:** open.
 `tree`, and the shape is `him`
 Three paths decide something and tell nobody:
 - `app_defense.c:141-145` logs "radio busy: <owner>" and returns. On t-embed and cardputer the band carries no owner
@@ -236,8 +232,7 @@ is a person holding the device, the refusal is a log line.* Two more call sites 
 The mechanism has to reach every call site on Q354's list, and the list goes in this item before any code.
 *Why here:* it is the same defect as 9a from the other side - the screen not saying what the device decided - and it
 is three call sites of one missing mechanism rather than three fixes.
-
-**10. One Back, always visible, always the same (GUI pattern 6).** `tree`
+**10. One Back, always visible, always the same (GUI pattern 6).** `tree` **State:** open.
 No app adds a `BACK` cell; the only `BACK` string in the tree is a launcher tile action, and back today is the
 physical key (encoder press, trackball Esc, keyboard backspace, all mapped to `HB_KEY_BACK` in `hb_hal_input.c`).
 The reference makes this its completion gate for every screen: a screen where Back is not the last cell is not
@@ -245,8 +240,7 @@ done.
 *Why here:* it changes the action bar, and the body is sized from the bar's measured height (D93, D96). Every
 other screen pattern measured before it would be measured against a bar that is about to change. Late cost: the
 other nine patterns get measured twice.
-
-**11. The effects the gate only pretends to decide.** `tree`
+**11. The effects the gate only pretends to decide.** `tree` **State:** open.
 At `7aa811e` the gate decides four effects: `SCOPED_APP`, `GPIO_DRIVE`, `CONSOLE_WRITE`, `LOCK_SET`. `RADIO_TX`
 has no call site (a comment at `hb_hal_wifi.c:143` says it is "not a default"), `CARD_WRITE` is recorded with
 `HB_OK` on the web path rather than gated (`hb_web.c:323,342`, with the proof string "ungated: management token"),
@@ -264,84 +258,7 @@ authority table it must still declare what it accepts: `scope_token`, because ch
 an engagement decision, and a silent default is the thing that table exists to prevent.
 *Why here:* a token is only worth minting for an effect the gate actually stops. Late cost: the station and the
 token work land on a gate that decides half of what its own header claims.
-
-**11b. The card write on the web path is recorded, not gated (Q353).** `tree` **Done at `7e5cbf0`, Q357 included.**
-**Landed so far:** the authority input (`hb_authority_t`, values none, scope_token, management_token), the
-per-effect table `HB_EFFECT_AUTH_LIST` beside `hb_gate_effect_perm()` with `HB_EFFECT_AUTH_ROWS` asserted against
-`HB_EFFECT__COUNT` so an effect without a row does not compile, the new decision
-`HB_GATE_REFUSED_AUTHORITY`, and every existing call site passing `HB_AUTH_SCOPE_TOKEN` - which makes visible in
-the code the invariant that every effect today requires a scope. `HB_EFFECT_BASELINE_SET` declares scope_token.
-**Landed since:** the authority input and its refusal (`785e08f`, `1e60332`, with four refused-class assertions,
-a CBMC proof over every effect and three plants that turn it red), `hb_web.c` gating the card write under the
-management token with the record naming the authority (`6216d1a`), and Q357 (`5c220e4`, `3ffb075`, `1dc3f19`,
-`7e5cbf0`) - the baseline's forget, its list, the gated writer in hb_baseline.c, the console commands, and the
-FORMATS.md table over all thirteen effects saying what can change after each record. Q357's findability answer is
-a filter: effect baseline_set and decision allow, adds minus forgets, scoped by the boot id the authorisation
-record already carried.
-`hb_web.c:324-342` records the inbox card write with `hb_effect_record(HB_EFFECT_CARD_WRITE, ...)` and never calls
-`hb_gate_check`; the proof string says "ungated: management token". One effect class, two authorities. The inbox is
-the directory `app_mission.c:100-105` reads a token from, so a client holding the management token with transfer on
-can place the file the operator then presses install on as a signed scope.
-The decision is his and it is the gate, not a narrower sentence: call `hb_gate_check` on that path with the management
-token as the authority, and have the record name that authority. A narrowed claim would leave a card write the gate
-never approved, and the chain could then no longer tell "the gate approved this" from "the HTTP path decided for
-itself".
-**The finding this item has to settle first:** whether the management token can be expressed as an authority in the
-current gate interface at all. It cannot: `hb_gate_inputs_t` carries `boot`, `scope_active`, `scope_confirmed`,
-`token_covers` and `perms`, and `hb_gate_check_target` takes only an effect and a target, so no authority other than a
-verified scope token has a way in.
-**Where the per-effect rule cannot live.** He asked for the authority rule in the claims table. It cannot go there
-without a second code path: the claims table is keyed by claim id, `hb_gate_effect_claim()` returns NULL for
-`HB_EFFECT_CARD_WRITE` (no row governs it, by design - "a row that does not exist is not a refusal"), so a column
-there would say nothing about the one effect this item is about unless a CARD_WRITE row is invented, which changes
-what the register means. The home that keeps one code path is the per-effect table beside `hb_gate_effect_perm()`,
-which is already keyed by effect and already answers "what does this effect need" in one function. Reported before
-writing, as asked.
-*Why here:* it is an effect the gate only pretends to decide (item 11) on the one path where a file arriving over the
-network becomes something an operator installs, and it is error class, not a feature.
-
-**12a. Ten receive-only detectors, each with a signal it can fail on.** `tree`
-From him: jam detection, channel analysis, dual-band analysis, Wi-Fi spectrum, NRF24 spectrum, sub-GHz spectrum,
-sub-GHz waterfall, sub-GHz listen, AP info, and passive BLE scanning.
-**The licence constraint decides how they get in.** Bruce is AGPL-3.0, and copying any of it makes Qareen AGPL -
-his decision, and one he has not made. So: written in this tree from the protocol behaviour. No vendored Bruce
-files, no copied functions, no pasted tables of constants. Read the behaviour, write the code. Writing from
-behaviour sidesteps the question entirely and puts no licence obligation on him before he has chosen one.
-**The requirement that matters more than the code: every one of the ten must come with a signal it can fail on.**
-A defence device that says "jammer detected" and is not detecting anything is worse than one that does not claim
-to, because it hands the operator false confidence. For each capability the plan says what a real signal looks
-like, what a false positive looks like, and what the operator sees when the detector is not sure. A capability
-that cannot be made falsifiable with the hardware on the bench is left out and the reason written down, not
-shipped as a claim.
-*Why here:* after Q353, because Q353 defines the per-effect authority table and the static assertion, and every
-one of these is an effect that will have to declare an authority - adding them first means reworking them. After
-the register mapping, because that is the order he gave. Receive-only, so none of them needs a transmit authority;
-several still need a scope to be on, and the plan says which.
-
-**12b. The device source list is written by hand, so a new file is in no image until someone notices.** `tree`
-`components/qareen/CMakeLists.txt` lists its sources one path at a time, and so does `SRC_HB` in
-`host/render/Makefile`. Q357's writer, `hb_baseline.c`, was added to neither: twenty-seven host suites were green,
-one of them the suite that tests that very file, and the target build was green, because the file was in neither
-image. `find build -name '*hb_baseline*'` returned nothing. Only `srclist` and a look for the object file caught
-it, and `srclist` caught it after the suites had already said the tree was fine.
-The question is not "should the list glob" - it should not; a glob in a build is its own trap, where a file's
-presence depends on when CMake last ran. The question is what makes a file's absence from every image impossible
-to miss at the moment it is added. `srclist` running first in `make tests`, ahead of the suites, is most of the
-answer and is now the case. Whether it is the whole of it is the open part: the check compares two hand-written
-lists against each other, so a file added to both and to neither image would still pass, and the only thing that
-would catch that is the build itself. Plausible completions are a check that every `.c` under `src/` appears in
-CMakeLists.txt or in a reasoned exclusion, and a post-build assertion that the image's object list matches it.
-
-**12. One plan, one numbering.** `tree`
-The planning documents disagree with the tree and with each other: `docs/PHASES.md` still says the input drivers are
-"not written" and they are; `docs/PLAN-MASTER.md` numbers phases 0 to 5 while the four-phase queue numbers four and
-has phase 1 closed; `docs/GATES.md` quotes 17 test suites where the tree now runs 20, and
-`docs/UI/REFERENCE-CHECKS.md` still says the sweep is green at 128 frames where it now renders 250. He said this
-morning that the phases had not moved; part of that is that the documents still read as yesterday.
-*Why here:* it is a half-day, and it is the map every other item is read against. Late cost: he keeps reading a
-status page that is wrong in our favour.
-
-**11a. The CBMC fill proof does not prove anything yet.** `tree` **Done at `d70576b`, and `c004bf8` for the token bound.**
+**11a. The CBMC fill proof does not prove anything yet.** `tree` **Done at `d70576b`, and `c004bf8` for the token bound.** **State:** closed @ d70576b.
 `fill_proof` is the proof that a refused token writes nothing to the scope. It has not compiled for some time -
 its stubs had drifted from the headers (`hb_crypto_verify_msg`, `hb_event_publish_simple`) - so it has been
 counted as a passing proof while it was not a proof at all. With the stubs brought back into line
@@ -383,8 +300,79 @@ plants to fail it, in the tree, so a dropped flag is a red gate rather than a qu
 after item 11, because it is a gate that reports a colour it has not earned.*
 
 ### Band 2: needs his decision, then the work lands
-
-**13. Whether the first unit burns the fuses.** `him`
+**11b. The card write on the web path is recorded, not gated (Q353).** `tree` **Done at `7e5cbf0`, Q357 included.** **State:** closed @ 7e5cbf0.
+**Landed so far:** the authority input (`hb_authority_t`, values none, scope_token, management_token), the
+per-effect table `HB_EFFECT_AUTH_LIST` beside `hb_gate_effect_perm()` with `HB_EFFECT_AUTH_ROWS` asserted against
+`HB_EFFECT__COUNT` so an effect without a row does not compile, the new decision
+`HB_GATE_REFUSED_AUTHORITY`, and every existing call site passing `HB_AUTH_SCOPE_TOKEN` - which makes visible in
+the code the invariant that every effect today requires a scope. `HB_EFFECT_BASELINE_SET` declares scope_token.
+**Landed since:** the authority input and its refusal (`785e08f`, `1e60332`, with four refused-class assertions,
+a CBMC proof over every effect and three plants that turn it red), `hb_web.c` gating the card write under the
+management token with the record naming the authority (`6216d1a`), and Q357 (`5c220e4`, `3ffb075`, `1dc3f19`,
+`7e5cbf0`) - the baseline's forget, its list, the gated writer in hb_baseline.c, the console commands, and the
+FORMATS.md table over all thirteen effects saying what can change after each record. Q357's findability answer is
+a filter: effect baseline_set and decision allow, adds minus forgets, scoped by the boot id the authorisation
+record already carried.
+`hb_web.c:324-342` records the inbox card write with `hb_effect_record(HB_EFFECT_CARD_WRITE, ...)` and never calls
+`hb_gate_check`; the proof string says "ungated: management token". One effect class, two authorities. The inbox is
+the directory `app_mission.c:100-105` reads a token from, so a client holding the management token with transfer on
+can place the file the operator then presses install on as a signed scope.
+The decision is his and it is the gate, not a narrower sentence: call `hb_gate_check` on that path with the management
+token as the authority, and have the record name that authority. A narrowed claim would leave a card write the gate
+never approved, and the chain could then no longer tell "the gate approved this" from "the HTTP path decided for
+itself".
+**The finding this item has to settle first:** whether the management token can be expressed as an authority in the
+current gate interface at all. It cannot: `hb_gate_inputs_t` carries `boot`, `scope_active`, `scope_confirmed`,
+`token_covers` and `perms`, and `hb_gate_check_target` takes only an effect and a target, so no authority other than a
+verified scope token has a way in.
+**Where the per-effect rule cannot live.** He asked for the authority rule in the claims table. It cannot go there
+without a second code path: the claims table is keyed by claim id, `hb_gate_effect_claim()` returns NULL for
+`HB_EFFECT_CARD_WRITE` (no row governs it, by design - "a row that does not exist is not a refusal"), so a column
+there would say nothing about the one effect this item is about unless a CARD_WRITE row is invented, which changes
+what the register means. The home that keeps one code path is the per-effect table beside `hb_gate_effect_perm()`,
+which is already keyed by effect and already answers "what does this effect need" in one function. Reported before
+writing, as asked.
+*Why here:* it is an effect the gate only pretends to decide (item 11) on the one path where a file arriving over the
+network becomes something an operator installs, and it is error class, not a feature.
+**12. One plan, one numbering.** `tree` **State:** open.
+The planning documents disagree with the tree and with each other: `docs/PHASES.md` still says the input drivers are
+"not written" and they are; `docs/PLAN-MASTER.md` numbers phases 0 to 5 while the four-phase queue numbers four and
+has phase 1 closed; `docs/GATES.md` quotes 17 test suites where the tree now runs 20, and
+`docs/UI/REFERENCE-CHECKS.md` still says the sweep is green at 128 frames where it now renders 250. He said this
+morning that the phases had not moved; part of that is that the documents still read as yesterday.
+*Why here:* it is a half-day, and it is the map every other item is read against. Late cost: he keeps reading a
+status page that is wrong in our favour.
+**12a. Ten receive-only detectors, each with a signal it can fail on.** `tree` **State:** open.
+From him: jam detection, channel analysis, dual-band analysis, Wi-Fi spectrum, NRF24 spectrum, sub-GHz spectrum,
+sub-GHz waterfall, sub-GHz listen, AP info, and passive BLE scanning.
+**The licence constraint decides how they get in.** Bruce is AGPL-3.0, and copying any of it makes Qareen AGPL -
+his decision, and one he has not made. So: written in this tree from the protocol behaviour. No vendored Bruce
+files, no copied functions, no pasted tables of constants. Read the behaviour, write the code. Writing from
+behaviour sidesteps the question entirely and puts no licence obligation on him before he has chosen one.
+**The requirement that matters more than the code: every one of the ten must come with a signal it can fail on.**
+A defence device that says "jammer detected" and is not detecting anything is worse than one that does not claim
+to, because it hands the operator false confidence. For each capability the plan says what a real signal looks
+like, what a false positive looks like, and what the operator sees when the detector is not sure. A capability
+that cannot be made falsifiable with the hardware on the bench is left out and the reason written down, not
+shipped as a claim.
+*Why here:* after Q353, because Q353 defines the per-effect authority table and the static assertion, and every
+one of these is an effect that will have to declare an authority - adding them first means reworking them. After
+the register mapping, because that is the order he gave. Receive-only, so none of them needs a transmit authority;
+several still need a scope to be on, and the plan says which.
+**12b. The device source list is written by hand, so a new file is in no image until someone notices.** `tree` **State:** open.
+`components/qareen/CMakeLists.txt` lists its sources one path at a time, and so does `SRC_HB` in
+`host/render/Makefile`. Q357's writer, `hb_baseline.c`, was added to neither: twenty-seven host suites were green,
+one of them the suite that tests that very file, and the target build was green, because the file was in neither
+image. `find build -name '*hb_baseline*'` returned nothing. Only `srclist` and a look for the object file caught
+it, and `srclist` caught it after the suites had already said the tree was fine.
+The question is not "should the list glob" - it should not; a glob in a build is its own trap, where a file's
+presence depends on when CMake last ran. The question is what makes a file's absence from every image impossible
+to miss at the moment it is added. `srclist` running first in `make tests`, ahead of the suites, is most of the
+answer and is now the case. Whether it is the whole of it is the open part: the check compares two hand-written
+lists against each other, so a file added to both and to neither image would still pass, and the only thing that
+would catch that is the build itself. Plausible completions are a check that every `.c` under `src/` appears in
+CMakeLists.txt or in a reasoned exclusion, and a post-build assertion that the image's object list matches it.
+**13. Whether the first unit burns the fuses.** `him` **State:** open.
 `CONFIG_SECURE_BOOT`, flash encryption, NVS encryption and app anti-rollback are all unset at `d630462`, so only the
 SoC capability is on, while the provisioning design assumes the rest; `docs/RECOVERY.md` says outright that secure
 boot and flash encryption are never enabled by this firmware. That is a decision standing between the design and the
@@ -392,8 +380,7 @@ first physical unit, not a defect.
 *Why here:* it is the highest-stakes row in this band because it is irreversible on a unit - eFuse bits cannot be
 cleared, and a device that has been through the ceremony can never take a plaintext UART flash again. Nothing above
 band 5 depends on it; the first board does.
-
-**14. The provisioning station.** `him` then `tree`
+**14. The provisioning station.** `him` then `tree` **State:** partly - station side complete, three firmware requirements open.
 `tools/station/` is a README and nothing else. No end-to-end signed token has been produced anywhere in this
 repository, and the host token vectors use a 32-bit hash as a stand-in for the signature. The device verifies
 (`hb_token_verify` from `hb_scope.c:71`); nothing can sign.
@@ -401,21 +388,18 @@ repository, and the host token vectors use a 32-bit hash as a stand-in for the s
 product claim. The minimum that makes it real: mint and sign a token for a named operator, scope, case, effect set
 and window; verify an evidence chain against the key it claims; print a provisioning record with serial and key
 fingerprint. Nothing else in it is needed to close the gap.
-
-**15. A signature on the evidence head.** `him` then `tree`
+**15. A signature on the evidence head.** `him` then `tree` **State:** open.
 The chain is a hash chain with no signature on the head, so anyone with write access to the card can recompute it
 end to end. What it would take: sign the head with a key the device does not hold, and check that signature when
 the card is read. That is the station's second job and it cannot land before item 14.
 *Why here:* it is the largest single hole in what the device claims to prove, and it is the one a buyer will ask
 about first.
-
-**16. Card writes from the network: a token or not.** `him` then `tree`
+**16. Card writes from the network: a token or not.** `him` then `tree` **State:** open.
 `/put` is reachable from the network behind the management token the device shows on its own screen, and the
 card-write effect is recorded rather than gated: the code writes the proof "ungated: management token" and its own
 comment says whether a signed scope should also be required is an open decision with the user. The answer decides
 whether `CARD_WRITE` is wired as a gate (item 11) or left as a record.
-
-**16a. The management token is a permanent secret that travels in a URL.** `tree`
+**16a. The management token is a permanent secret that travels in a URL.** `tree` **State:** open.
 Q353 made the card write depend on the management token, which makes the token's secrecy load-bearing. Three
 questions asked of the tree at de4a94e, answered from the code rather than from the design:
 
@@ -441,55 +425,31 @@ Nothing here is fixed yet, and the order stands: behind 11b (Q357). The plausibl
 that mints and stores a new token and writes an effect record for it, a lifetime on the token, and taking it out
 of the query string into a header or a cookie - each of which changes a surface an operator uses, so they are
 his to choose between, not mine to pick.
-
-**17. What the Evidence button records.** `him` then `tree`
+**17. What the Evidence button records.** `him` then `tree` **State:** open.
 Today the button writes one fixed sentence ("operator note: passive survey, no active testing performed") to one
 fixed filename, `note-0001.txt`, so a second press answers "already in the case" and the operator's own words never
 enter the record. The decision is what the artifact should be - a typed note, a named observation, a template with
 fields - and it decides the artifact's kind, its fields and what reads it back (item 4). C01, "RECORD WRITTEN", is
 the claim it serves.
-
-**18. Where the manifest lives (Q96).** `him` then `tree`
+**18. Where the manifest lives (Q96).** `him` then `tree` **State:** open.
 The boot trust check verifies `manifest.bin` against `manifest.sig`, but the manifest lives on the storage partition,
 and a mount failure makes the boot UNCHECKED and allowed. The code comment names three candidates - a dedicated
 internal partition, NVS, or the manifest region inside the app image - and records his leaning (keep it allowed for
 now, because failing closed would break every development board) as a leaning, not a decision. This belongs with
 the station decision because it decides where the key and the manifest live.
-
-**31. A radio owner on the two small panels, as a design choice.** `him`
-The owner indicator renders on 4 of 88 frames and is absent from every frame on cardputer and t-embed-cc1101; on
-t-embed the defense band and the Wi-Fi Lab band are pixel-identical. The board the selector builds for shows no radio
-state at all. An indicator that exists in code and renders nowhere on the board we ship is the same shape as a path
-that is gated and that nobody can walk, which is why this is not a note.
-He asked for the smallest option that puts a radio owner on a 170x320 band, with the cost in band width, rather than
-a choice made for him. That measurement is the work: two or three candidate placements, each measured against the
-170x320 budget (25 px status band, 18 px header, 14 px footer, 89 px of content at 240x135 per the earlier
-measurement), and what each costs the band it sits in.
-*Why here:* it needs his decision, and nothing in band 1 waits on it.
-
-### Band 3: the GUI/UX session (his third ask)
-
-The session's own numbers, from 88 rendered frames and the harness's layout record, cut this band differently from
-the pattern list: at 240x135 the content area is 89 px, which is four 20 px rows, and the pages are written as if it
-were taller. Where the reference's patterns overlap the four decisions below, these replace them.
-
-**19. State before prose on every app page.** `tree`
+**19. State before prose on every app page.** `tree` **State:** open.
 Defense Center spends all 89 px of its content area on a paragraph that needs 135, so its state word and every
 counter sit behind it. One change in `hb_app_panel`, inherited by every app: the state word first, prose after it.
-
-**20. A badge only where the tile's state differs from the screen's.** `tree`
+**20. A badge only where the tile's state differs from the screen's.** `tree` **State:** open.
 A badge that repeats what the page already says costs the label its room. Drawing it only where the tile differs
 gives each label back about 74 px.
-
-**21. One footer shape on every panel.** `tree`
+**21. One footer shape on every panel.** `tree` **State:** open.
 Position, plus the one action on the focused object. The footer's shape differs by page and by board today.
-
-**22. The launcher at 240x135 is a list, not a grid.** `tree`
+**22. The launcher at 240x135 is a list, not a grid.** `tree` **State:** open.
 At 240x135 the launcher shows 2 of 20 tiles and says "18 MORE" where a list would show 4, and the 170x320 panel
 already renders a list, so 135 is the only panel still using a grid it cannot afford. This is one concrete answer
 to item 8's question about what the smallest panel gives up.
-
-**23. The reference's remaining patterns, in its own order.** `tree`
+**23. The reference's remaining patterns, in its own order.** `tree` **State:** open.
 1, 2, 7 and 8 first (output promoted to a full screen; frame-based pagination at 135; loading as a named state with
 elapsed time and cancel on every scan; empty state as a sentence on Wi-Fi, BLE, Files and Sensors), then 3, 4 and 5
 (repeat and acceleration on a long list; marquee only on the selected row; disabled entries skipped), which need the
@@ -500,15 +460,13 @@ One line of caution for whoever reads the frames: in the harness the intro does 
 byte-identical, so no claim about the intro may rest on them.
 
 ### Band 4: features (existing first, then one new)
-
-**24. The Sub-GHz receive path.** `tree`, then `card` to prove it
+**24. The Sub-GHz receive path.** `tree`, then `card` to prove it **State:** open.
 C12 is a STUB: `app_subghz.c` draws module status and nothing else, there is no receive parser, and
 `hb_hal_subghz_present()` is false on every profile. This is the one capability in the matrix that is promised,
 registered, and absent.
 *Why here:* of everything missing it is the one that changes what the device is. It is also the first place a
 "power" claim can be made honestly, because a received frame can be shown and counted.
-
-**25. The card and the Terminal.** `tree`, then `card`
+**25. The card and the Terminal.** `tree`, then `card` **State:** open.
 The phase-4 feature: keyboard input in the Terminal on keyboard boards, a card read on first insert with the erase
 behind a yes, the device recognising its own card, a sealed form, the filtered tool library with every refusal
 recorded. Four questions have to close in `docs/DECISIONS.md` before any code: key storage on a part with no secure
@@ -516,37 +474,32 @@ element (the HMAC eFuse is the answer, with its failure modes written beside it)
 mid-write, how the library is signed and updated, and whether the sealed form is our own container or a
 filesystem-level scheme.
 *Why here:* it is the one new feature that serves an old one, which is the shape his standing rule allows.
-
-**26. The comparison block.** `him` (it is being researched now)
+**26. The comparison block.** `him` (it is being researched now) **State:** partly - research delivered, block not implemented.
 A place in the queue for the gap list the comparison produces: what other firmwares do that this one does not, in
 intelligence and in power, ordered by what it buys the device. **The contents are pending.** Nothing here invents
 them; when the research lands, its items sort into this band by the same three tests, and the evaluation he asked
 for is written from the same evidence.
 
 ### Band 5: needs a card (no date, and nothing above waits on it)
-
-**27. Q279's six measurements.** `card`
+**27. Q279's six measurements.** `card` **State:** open.
 Per-line flush latency p50/p99/max over 10 000 lines at the 256 KB cap, with the part number and filesystem beside
 the numbers; the worst single stall against the 20 ms lock timeout with `s_dropped` at 0 or counted; the first
 write after an open, measured alone; a 1 000-line burst with what was dropped and what the page says; a full card
 and a card that refuses the open, in the page's own words; and the frame rate across a burst. The open decision
 this settles: whether the lock covers the flush at all. All six are written out in `docs/DECISIONS.md`.
-
-**28. The eleven hardware rows.** `card`
+**28. The eleven hardware rows.** `card` **State:** open.
 Q24 battery ADC against a voltmeter at three states; Q34 a scan stopped mid-dwell then a BLE scan, twenty times;
 Q35 leases past 255 and a mode change with one held; Q36 a drive on every flash pin, refused by name before the
 write; Q37 an input that fails to init and then answers; Q63 a probe off the UI task, longest frame measured;
 Q66 walk-versus-still detection rates; Q70 a discharge curve against a calibrated meter; Q72 500 characters typed
 with the radio busy; Q73 the same press at three durations, idle and busy; Q74 encoder detents against felt clicks
 at three speeds. Each line in `docs/HARDWARE-VERIFICATION.md` says what a pass looks like.
-
-**29. First boot on each board.** `card`
+**29. First boot on each board.** `card` **State:** open.
 The panel init, the PSRAM allocation, the two SPI2 configurations agreeing, and the input drivers on glass. This is
 the check that decides whether any of the above is a product.
 
 ### Band 6: keep visible, not work now
-
-**30. The residual and unverified rows.** `tree`
+**30. The residual and unverified rows.** `tree` **State:** open.
 Q271: the path from a state hide to the glass is unproven and its plant did not reproduce, so it stays open and a
 report that calls it closed is to be corrected - item 7 is what closes it. Q303: Defense and Terminal need a fixture
 that fills their lists before their count rows count. Q282 and Q299 are open because the auditor has not re-read them
@@ -687,3 +640,19 @@ That is a recommendation, not a finding; the register does not pick for him.
    a tile.
 7. **The effects the gate only pretends to decide** (item 11): until radio transmit, card write, IR transmit and
    erase are wired to the gate, the token and the station have nothing to authorise.
+**31. A radio owner on the two small panels, as a design choice.** `him` **State:** open.
+The owner indicator renders on 4 of 88 frames and is absent from every frame on cardputer and t-embed-cc1101; on
+t-embed the defense band and the Wi-Fi Lab band are pixel-identical. The board the selector builds for shows no radio
+state at all. An indicator that exists in code and renders nowhere on the board we ship is the same shape as a path
+that is gated and that nobody can walk, which is why this is not a note.
+He asked for the smallest option that puts a radio owner on a 170x320 band, with the cost in band width, rather than
+a choice made for him. That measurement is the work: two or three candidate placements, each measured against the
+170x320 budget (25 px status band, 18 px header, 14 px footer, 89 px of content at 240x135 per the earlier
+measurement), and what each costs the band it sits in.
+*Why here:* it needs his decision, and nothing in band 1 waits on it.
+
+### Band 3: the GUI/UX session (his third ask)
+
+The session's own numbers, from 88 rendered frames and the harness's layout record, cut this band differently from
+the pattern list: at 240x135 the content area is 89 px, which is four 20 px rows, and the pages are written as if it
+were taller. Where the reference's patterns overlap the four decisions below, these replace them.
