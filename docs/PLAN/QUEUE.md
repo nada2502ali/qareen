@@ -1,6 +1,6 @@
 # The queue
 
-60 items: 14 closed, 2 partly done, 44 open, counted from the **State:** line on each item below.
+60 items: 15 closed, 2 partly done, 43 open, counted from the **State:** line on each item below.
 
 Register at the same commit: 67 open, 35 closed at a351453. The two figures are different things and are not added
 together - the queue is planned work, the register is defects, and one piece of work can be both an item and a row
@@ -425,10 +425,13 @@ store's own name for the state, that is the caller.
 **11l. The refusal sentence, same shape.** `tree` **Done at `1dad152`.** **State:** closed @ 1dad152. `hb_trust_refusal()` (`hb_trust.c:35`) is called by
 `refuse()` in the same file. Same answer as 11k, and the two should be decided together.
 
-**11m. Nothing can read the trusted key's PEM.** `tree` **State:** open.
+**11m. Nothing can read the trusted key's PEM.** `tree` **Done at `5ac4a51`.** **State:** closed @ 5ac4a51.
 `hb_trust_pem()` (`hb_trust.c:164`) has no caller, so the verifier never takes the key from the store - which is the
 C03 path in item 11c, seen from the store's side. Answer is a caller, and it is the same work as 11c's end-to-end
 install; if 11c lands, this closes with it.
+Closed at `5ac4a51`: the accessor is gone. The key does reach the verifiers - `hb_trust_init()` installs
+`trust_key_source()` as the seam `hb_crypto_keys()` reads, and test_trust walks that wire to the key id and the PEM -
+so `hb_trust_pem()` was a second door onto the same key that no caller used. Removed rather than given a caller.
 
 **11n. Nothing can read the key id.** `tree` **State:** open. `hb_trust_key_id()` (`hb_trust.c:165`) has no caller.
 The record cites a key id; if the evidence writer does not take it from the store it is writing a constant. Read
