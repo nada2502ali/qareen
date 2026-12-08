@@ -5,8 +5,8 @@ Do not edit this page: a hand edit is a defect and `host/tests/check_register.py
 
 - **open: 142** - a row is open when it has a line in `docs/AUDIT/register-open.txt`.
   By the basis each row's own status field names: 95 read, 44 measured, 2 unreachable, 1 frame.
-- **closed: 61** - a row is closed when it has a line in `docs/AUDIT/closes.tsv`. This is the count of rows closed since close statements began to be written in a form the seeder can read; it is not the count of every row ever closed.
-  1 of those 61 carry all five fields (commit, check, assertion, command, tree sha); the rest carry what was recorded, and a field nobody recorded reads `unknown`.
+- **closed: 62** - a row is closed when it has a line in `docs/AUDIT/closes.tsv`. This is the count of rows closed since close statements began to be written in a form the seeder can read; it is not the count of every row ever closed.
+  2 of those 62 carry all five fields (commit, check, assertion, command, tree sha); the rest carry what was recorded, and a field nobody recorded reads `unknown`.
 - **folded: 1** - a number that names no row of its own because its finding lives in another row. A fold is a fact about the finding, not a state of a row, so it is counted here and in neither of the two numbers above.
 - **named but untracked: 139** - Q-numbers cited in this tree with no ledger row. Not backfilled: a number leaves this list when a row is added for it, and every new citation needs a row in the same commit that adds it.
 
@@ -222,6 +222,7 @@ row | commit | check | assertion | command | tree_sha256 | source_pass
 391 | unknown | unknown | unknown | unknown | unknown | 137
 434 | unknown | unknown | unknown | unknown | unknown | 160
 435 | unknown | unknown | unknown | unknown | unknown | 160
+455 | dc0d158 | T12 | no FAT tag on a frame whose record says storage is absent; sweep 265 frames 0 failed, selftest 18/18/18 | make -s -C host/render sweep | 2691ff6bb7b5a941b9380a1282086199985fe8438c5ad48f90d420d447f1e214 | 07-settings-nostorage on t-deck: record absent, no tag drawn; the same frame relabelled absent fires T12
 457 | 98f21c9 | T11 | no two drawn text boxes share pixels; 260 frames, 0 failed, 07-settings green at 170x320, 320x240, 240x135 | make -s -C host/render sweep | 0a07aa84de9cf0f5f40c0d66e757bb3b7840d17ac88019a1dafae18a00768449 | 07-settings and lockset-done on t-embed, t-display-s3, t-embed-cc1101
 
 ## Folded rows

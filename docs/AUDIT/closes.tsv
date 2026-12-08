@@ -61,3 +61,4 @@
 434	unknown	unknown	unknown	unknown	unknown	160
 435	unknown	unknown	unknown	unknown	unknown	160
 457	98f21c9	T11	no two drawn text boxes share pixels; 260 frames, 0 failed, 07-settings green at 170x320, 320x240, 240x135	make -s -C host/render sweep	0a07aa84de9cf0f5f40c0d66e757bb3b7840d17ac88019a1dafae18a00768449	07-settings and lockset-done on t-embed, t-display-s3, t-embed-cc1101
+455	dc0d158	T12	no FAT tag on a frame whose record says storage is absent; sweep 265 frames 0 failed, selftest 18/18/18	make -s -C host/render sweep	2691ff6bb7b5a941b9380a1282086199985fe8438c5ad48f90d420d447f1e214	07-settings-nostorage on t-deck: record absent, no tag drawn; the same frame relabelled absent fires T12
