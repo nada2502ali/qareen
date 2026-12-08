@@ -261,7 +261,15 @@ an engagement decision, and a silent default is the thing that table exists to p
 *Why here:* a token is only worth minting for an effect the gate actually stops. Late cost: the station and the
 token work land on a gate that decides half of what its own header claims.
 
-**11b. The card write on the web path is recorded, not gated (Q353).** `tree`
+**11b. The card write on the web path is recorded, not gated (Q353).** `tree` **In progress.**
+**Landed so far:** the authority input (`hb_authority_t`, values none, scope_token, management_token), the
+per-effect table `HB_EFFECT_AUTH_LIST` beside `hb_gate_effect_perm()` with `HB_EFFECT_AUTH_ROWS` asserted against
+`HB_EFFECT__COUNT` so an effect without a row does not compile, the new decision
+`HB_GATE_REFUSED_AUTHORITY`, and every existing call site passing `HB_AUTH_SCOPE_TOKEN` - which makes visible in
+the code the invariant that every effect today requires a scope. `HB_EFFECT_BASELINE_SET` declares scope_token.
+**Still owed:** `hb_web.c` calling the gate with `HB_AUTH_MANAGEMENT_TOKEN` instead of recording the write itself,
+the proof carrying the authority value instead of the string "ungated: management token", and Q357 - the baseline
+writer and reader, because "the record is the control" is only true once the record exists and can be found.
 `hb_web.c:324-342` records the inbox card write with `hb_effect_record(HB_EFFECT_CARD_WRITE, ...)` and never calls
 `hb_gate_check`; the proof string says "ungated: management token". One effect class, two authorities. The inbox is
 the directory `app_mission.c:100-105` reads a token from, so a client holding the management token with transfer on
@@ -283,6 +291,24 @@ which is already keyed by effect and already answers "what does this effect need
 writing, as asked.
 *Why here:* it is an effect the gate only pretends to decide (item 11) on the one path where a file arriving over the
 network becomes something an operator installs, and it is error class, not a feature.
+
+**12a. Ten receive-only detectors, each with a signal it can fail on.** `tree`
+From him: jam detection, channel analysis, dual-band analysis, Wi-Fi spectrum, NRF24 spectrum, sub-GHz spectrum,
+sub-GHz waterfall, sub-GHz listen, AP info, and passive BLE scanning.
+**The licence constraint decides how they get in.** Bruce is AGPL-3.0, and copying any of it makes Qareen AGPL -
+his decision, and one he has not made. So: written in this tree from the protocol behaviour. No vendored Bruce
+files, no copied functions, no pasted tables of constants. Read the behaviour, write the code. Writing from
+behaviour sidesteps the question entirely and puts no licence obligation on him before he has chosen one.
+**The requirement that matters more than the code: every one of the ten must come with a signal it can fail on.**
+A defence device that says "jammer detected" and is not detecting anything is worse than one that does not claim
+to, because it hands the operator false confidence. For each capability the plan says what a real signal looks
+like, what a false positive looks like, and what the operator sees when the detector is not sure. A capability
+that cannot be made falsifiable with the hardware on the bench is left out and the reason written down, not
+shipped as a claim.
+*Why here:* after Q353, because Q353 defines the per-effect authority table and the static assertion, and every
+one of these is an effect that will have to declare an authority - adding them first means reworking them. After
+the register mapping, because that is the order he gave. Receive-only, so none of them needs a transmit authority;
+several still need a scope to be on, and the plan says which.
 
 **12. One plan, one numbering.** `tree`
 The planning documents disagree with the tree and with each other: `docs/PHASES.md` still says the input drivers are
