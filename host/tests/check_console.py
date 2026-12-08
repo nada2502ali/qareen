@@ -26,13 +26,22 @@ import sys
 import pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-CONSOLE = ROOT / "components/qareen/src/core/hb_console.c"
+# Q439: the console was split into the dispatch unit and the read-only commands, and this checker kept
+# reading only the first. help_body() then found no function, the gated-section assertion had an empty
+# set and passed, and docs-check was red for six commits while `make tests` stayed green because it did
+# not run this. Both units are read now, and an empty set is a failure below rather than a pass.
+CONSOLE_UNITS = [ROOT / "components/qareen/src/core/hb_console.c",
+                 ROOT / "components/qareen/src/core/hb_console_readonly.c"]
+
+
+def console_text():
+    return "\n".join(p.read_text() for p in CONSOLE_UNITS if p.exists())
 INVENTORY = ROOT / "docs/FEATURE-INVENTORY.md"
 
 
 def dispatch_commands():
     """Every command the run() loop compares the typed line against."""
-    src = CONSOLE.read_text()
+    src = console_text()
     return sorted(set(re.findall(r'!strcmp\(line, "([a-z]+)"\)', src)))
 
 
@@ -40,7 +49,7 @@ def help_commands(known):
     """Every known command the help text has a line for: the first word of a printf that starts two
      spaces in, kept only when it is a command. A prose line's first word is not in the dispatch, so
     it cannot make the sets agree by accident."""
-    src = CONSOLE.read_text()
+    src = console_text()
     firsts = re.findall(r'printf\("  ([a-z]+)', src)
     return sorted({f for f in firsts if f in known})
 
@@ -49,14 +58,28 @@ def help_commands(known):
 PROSE = {"change"}
 
 
+# The signature is not part of the contract: it was help(void) and became
+# help(bool recovery, hb_boot_state_t boot_state) in the split. Found by name and return type, then
+# brace-matched, so a later parameter list does not silently empty this again.
+HELP_DEF = re.compile(r"static\s+void\s+help\s*\([^)]*\)\s*\{")
+
+
 def help_body():
-    """The help() function's own text. The file has other printfs that look like help lines."""
-    src = CONSOLE.read_text()
-    start = src.find("static void help(void)")
-    if start < 0:
+    """The help() function's own text. The files have other printfs that look like help lines."""
+    src = console_text()
+    m = HELP_DEF.search(src)
+    if not m:
         return ""
-    end = src.find("\nstatic ", start + 1)
-    return src[start: end if end > 0 else len(src)]
+    start = m.end() - 1
+    depth = 0
+    for j in range(start, len(src)):
+        if src[j] == "{":
+            depth += 1
+        elif src[j] == "}":
+            depth -= 1
+            if depth == 0:
+                return src[start:j + 1]
+    return src[start:]
 
 
 def help_lines():
@@ -86,7 +109,7 @@ def dispatch_blocks(cmd):
     """Every body the dispatch has for one command word: a word can be answered in more than one
     place (reboot has a recovery branch and a normal one), and a command counts as reaching a gate
     when any of its bodies does."""
-    src = CONSOLE.read_text()
+    src = console_text()
     out, at = [], src.find('!strcmp(line, "%s")' % cmd)
     while at >= 0:
         nxt = src.find('!strcmp(line, "', at + 1)
@@ -109,6 +132,10 @@ def main():
         print("check_console: the dispatch yielded no commands - the parse is wrong, not the console")
         return 1
     helped = help_commands(cmds)
+    # Q439: a gate that finds nothing of what it audits has failed, not passed.
+    if not helped:
+        print("check_console: the help text yielded no command lines - the parse is wrong, not the console")
+        return 1
     missing_help = [c for c in cmds if c not in helped]
     text = INVENTORY.read_text()
     row = inventory_row(text)
@@ -136,7 +163,12 @@ def main():
               % " ".join(sorted(set(unanswered))))
         bad += 1
     # The gated heading must be true of every command under it.
-    ungated = [c for c in gated_section()
+    gated = gated_section()
+    if not gated:
+        print("check_console: the gated heading yielded no commands - the heading is gone or the parse "
+              "is wrong, and an empty set is not a pass")
+        return 1
+    ungated = [c for c in gated
                if not any("console_write" in b for b in dispatch_blocks(c))]
     if ungated:
         print("check_console: the help lists these under 'gated and recorded' but the dispatch never "
