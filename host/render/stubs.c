@@ -73,7 +73,9 @@ const char *hb_perm_name(uint32_t b)
  * test stub - so the harness can show a saved value. What observes the failure: a scene that sets a
  * value and re-reads it renders the value it set. */
 #define STUB_CFG_SLOTS 24
-static struct { char k[32]; char v[64]; bool used; } s_cfg[STUB_CFG_SLOTS];
+/* 2048 for the same reason as the suite's stub: a PEM header plus one line is already longer than 64
+ * bytes, so a 64-byte store could not hold a key and no frame could reach the trusted state. */
+static struct { char k[48]; char v[2048]; bool used; } s_cfg[STUB_CFG_SLOTS];
 
 static const char *cfg_lookup(const char *k)
 {

@@ -89,7 +89,10 @@ __attribute__((weak)) const hb_scope_t *hb_scope_current(void)
  * the lockout path had never run on the host because no suite could get past the read.
  * The field is the size of the longest value any caller stores, not the shortest that
  * happened to work. */
-static struct { char k[32]; char v[128]; bool used; } s_cfg[STUB_CFG_SLOTS];
+/* 2048, not 128: a real public key PEM is ~450 bytes, so a 128-byte store meant no suite could hold
+ * one and the trust store's write path was never exercised at true length. The limit is still a limit
+ * (NVS strings are 4000), and the suite keeps a row that offers a key past it. */
+static struct { char k[48]; char v[2048]; bool used; } s_cfg[STUB_CFG_SLOTS];
 
 hb_result_t hb_config_get_str(const char *k, char *out, size_t n, const char *def)
 {

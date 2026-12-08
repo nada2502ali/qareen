@@ -121,21 +121,44 @@ static void test_restart_keeps_the_key(void)
     if (s_fail) printf("  (after restart: %s, refusal: %s)\n", hb_trust_state_name(hb_trust_state()),
                        hb_trust_last_refusal());
 
-    /* A key the store cannot hold whole is refused, not half stored and reported as trusted. This is
-     * the same guard as the row above, reached the other way: the write is truncated by the store
-     * rather than by the key. */
-    hb_config_set_str("trust.pem", "");
-    hb_config_set_str("trust.fp", "");
-    card_clear();
-    hb_trust_init();
-    const char *big =
-        "-----BEGIN PUBLIC KEY-----\n"
-        "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA0Z3VS5JJcds3xfn/ygWq\n"
-        "8F1uJc0m3sJ0kZ2nQ9v1yXr4pQ7lT2hC8bN6dR5sV0wY3kM9fL1eA4uG7iO2pS\n"
-        "qR4tV6wX8yZ0aB2cD4eF6gH8iJ0kL2mN4oP6qR8sT0uV2wX4yZ6aB8cD0eF2gH\n"
-        "-----END PUBLIC KEY-----\n";
-    check("a key too long for the store is refused", hb_trust_offer(7, big, true) != HB_OK);
-    check("and the device does not claim to trust it", hb_trust_state() != HB_TRUST_TRUSTED);
+    /* A key of the length a signer actually hands out: ~450 bytes, header, six body lines, footer.
+     * The store holds it whole, the chain records it, and it survives the restart. This is the row the
+     * 128-byte stub made impossible to write. */
+    {
+        char real[640];
+        int n = snprintf(real, sizeof real, "-----BEGIN PUBLIC KEY-----\n");
+        for (int i = 0; i < 6; i++)
+            n += snprintf(real + n, sizeof real - (size_t)n,
+                          "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA0Z3VS5JJcds3xfn/ygWq\n");
+        snprintf(real + n, sizeof real - (size_t)n, "-----END PUBLIC KEY-----\n");
+        char rfp[HB_TRUST_FP_HEX + 1] = "";
+        hb_config_set_str("trust.pem", "");
+        hb_config_set_str("trust.fp", "");
+        card_clear();
+        hb_trust_init();
+        check("a key of real length can be fingerprinted", hb_trust_fingerprint_of(real, rfp) == HB_OK);
+        check("a key of real length is accepted at first use", hb_trust_offer(9, real, true) == HB_OK);
+        hb_trust_init();
+        check("a key of real length survives a restart", hb_trust_state() == HB_TRUST_TRUSTED);
+        check("and keeps its fingerprint", strcmp(hb_trust_fingerprint(), rfp) == 0);
+    }
+
+    /* A key past what the store can hold is refused, not half stored and reported as trusted. The
+     * limit here is the store's own, 2048 in the suite's config stub. */
+    {
+        static char big[2400];
+        int n = snprintf(big, sizeof big, "-----BEGIN PUBLIC KEY-----\n");
+        for (int i = 0; i < 30; i++)
+            n += snprintf(big + n, sizeof big - (size_t)n,
+                          "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA0Z3VS5JJcds3xfn/ygWq\n");
+        snprintf(big + n, sizeof big - (size_t)n, "-----END PUBLIC KEY-----\n");
+        hb_config_set_str("trust.pem", "");
+        hb_config_set_str("trust.fp", "");
+        card_clear();
+        hb_trust_init();
+        check("a key too long for the store is refused", hb_trust_offer(7, big, true) != HB_OK);
+        check("and the device does not claim to trust it", hb_trust_state() != HB_TRUST_TRUSTED);
+    }
 }
 
 int main(void)
