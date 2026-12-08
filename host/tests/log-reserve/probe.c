@@ -97,8 +97,9 @@ int main(void)
     for (int i = 1; i <= 10; i++) hb_log_write(HB_LOG_INFO, "t", "before %d", i);
     const int before = flines(s_log);
     hb_log_clear();
-    printf("  before clear: %d lines; ring count %zu; file after clear: %d lines\n",
-           before, hb_log_count(), flines(s_log));
+    printf("  before clear: %d lines; ring count %zu; file after clear: %d lines; the page says %lu B, %lu "
+           "lines\n", before, hb_log_count(), flines(s_log), (unsigned long)hb_log_file_bytes(),
+           (unsigned long)hb_log_file_lines());
     hb_log_write(HB_LOG_INFO, "t", "after clear");
     printf("  one line after clear: file %d lines, ring count %zu\n", flines(s_log), hb_log_count());
 

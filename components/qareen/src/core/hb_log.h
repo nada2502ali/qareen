@@ -17,7 +17,9 @@ uint32_t hb_log_dropped(void);
 void hb_log_set_persist(bool on);                // append to storage when mounted
 bool hb_log_persisting(void);                    // writing to the card now: enabled and not blocked
 bool hb_log_persist_enabled(void);               // the setting, which the toggle flips
-void hb_log_clear(void);
+void hb_log_clear(void);                         // the ring and the card's file
+size_t hb_log_file_bytes(void);                  // what the card holds now, for the page's status line
+size_t hb_log_file_lines(void);
 
 #define HB_LOGI(tag, ...) hb_log_write(HB_LOG_INFO, tag, __VA_ARGS__)
 #define HB_LOGW(tag, ...) hb_log_write(HB_LOG_WARN, tag, __VA_ARGS__)

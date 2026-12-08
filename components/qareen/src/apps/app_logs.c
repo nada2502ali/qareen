@@ -8,6 +8,18 @@ static void refresh(void)
 {
     if (!s_body) return;
     lv_obj_clean(s_body);
+    /* Q276: the status lines go first. They were appended after nine log rows, and on a 135 px panel the body
+     * shows four: the two lines that say whether the card is being written and what it holds were the two nobody
+     * could reach without scrolling. A status line below the fold is not a status line. */
+    char b[64];
+    snprintf(b, sizeof(b), "persist: %s   dropped: %lu",
+             hb_log_persisting() ? "on" : hb_log_persist_enabled() ? "no room" : "off",
+             (unsigned long)hb_log_dropped());
+    hb_app_note(s_body, b, HB_C_TXT2);
+    char c[64];
+    snprintf(c, sizeof(c), "card: %lu B, %lu lines",
+             (unsigned long)hb_log_file_bytes(), (unsigned long)hb_log_file_lines());
+    hb_app_note(s_body, c, HB_C_TXT2);
     for (size_t i = 0; i < 9; i++) {
         hb_log_entry_t e;
         if (!hb_log_get(i, &e)) break;
@@ -18,11 +30,6 @@ static void refresh(void)
          * wrong widget rather than a wrong label, and no shortening can make a paragraph a row. */
         hb_app_note(s_body, right, col);
     }
-    char b[64];
-    snprintf(b, sizeof(b), "persist: %s   dropped: %lu",
-             hb_log_persisting() ? "on" : hb_log_persist_enabled() ? "no room" : "off",
-             (unsigned long)hb_log_dropped());
-    hb_app_note(s_body, b, HB_C_TXT2);
 }
 
 static void toggle_cb(lv_event_t *e)

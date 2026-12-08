@@ -55,6 +55,22 @@ elif [ "$b_lines" -gt 31 ]; then
 else
   echo "logreserve: an unmeasurable volume stops the log after $b_lines lines (Q273)"
 fi
+# Q276: CLEAR clears the card's file as well as the ring, and the page's status line reports what the card holds.
+# The assertion is on the file after the clear, and on the counters agreeing with it: a page that reports a size
+# nothing measured is the surface telling a plausible story (Q275's shape, one layer up).
+d_line=$(printf '%s\n' "$out" | sed -n 's/.*file after clear: \([0-9][0-9]*\) lines; the page says \([0-9][0-9]*\) B, \([0-9][0-9]*\) lines.*/\1 \2 \3/p')
+if [ -z "$d_line" ]; then
+  echo "logreserve: FAIL - section D did not run"; exit 1
+fi
+set -- $d_line
+if [ "$1" -ne 0 ]; then
+  echo "logreserve: FAIL - CLEAR leaves the card's log behind (Q276): $1 lines"; exit 1
+elif [ "$2" -ne 0 ] || [ "$3" -ne 0 ]; then
+  echo "logreserve: FAIL - the status line reports $2 B and $3 lines after a clear"; exit 1
+else
+  echo "logreserve: CLEAR empties the card too, and the status line says so (0 B, 0 lines)"
+fi
+
 # Q274: the cap is the promise the file exists to keep, and a rotation that cannot keep the history must not
 # cost it. The assertion is on the bytes the probe measured, and on the log still writing: a fix that stops
 # writing when the rename fails passes the first half and fails the second, which is the failure this suite is

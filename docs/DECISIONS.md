@@ -3023,3 +3023,20 @@ simulated HAL), so the conflict is a conflict between two pictures, not between 
 now: "fixture" says the frame is a harness frame, "fixture_tag" says whether the tag is on the glass, and T9 fails
 when the field and the glass disagree in either direction - a tag reported shown inside a hidden strip is the same
 defect as a sink that reports itself bound while drawing nothing.
+
+## Q276: CLEAR means the card, and the page says what the card holds
+
+The button emptied the ring and left the file, so the page said cleared while every line was still on the card and
+the next line was appended to them: the label meant "clear the view" and read as "clear the record". The probe's
+section D had printed the number for hours - "before clear: 10 lines; ring count 0; file after clear: 10 lines" -
+and nothing asserted it.
+
+Two things, because the second is why the first went unnoticed. CLEAR now truncates the file and zeroes the byte
+and line counters. And the page shows them: "card: 0 B, 0 lines", counted as lines are written rather than by
+re-reading a 256 KB file on every refresh, seeded from the file when the handle opens. The status lines moved to
+the top of the body: they were appended after nine log rows, and on a 135 px panel the body shows four, so the two
+lines that say whether the card is being written and what it holds were the two nobody could reach.
+
+The suite asserts both halves in the same commit: the file after the clear (10 lines before the fix, 0 after) and
+the counters agreeing with it (0 B, 0 lines), because a page that reports a size nothing measured is Q275's shape
+one layer up.

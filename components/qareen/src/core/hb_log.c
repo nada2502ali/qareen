@@ -35,6 +35,10 @@ static char s_log_file1[200];
  * block must not start writing into the space it has just left. */
 #define HB_LOG_HYST_KB 64u
 static size_t s_file_bytes;
+/* Q276: the card's line count, tracked rather than re-read: the Logs page shows it, and a page that counts a
+ * 256 KB file on every refresh is a page that blocks the writer for a number it already has. Seeded from the file
+ * when the handle is opened, so a log from the session before is counted too. */
+static size_t s_file_lines;
 static FILE *s_file;
 /* Q272: the volume is inside the evidence reserve. A flag, consulted before the file is opened, because the
  * stop used to be a closed handle that the next write reopened. */
@@ -180,10 +184,18 @@ void hb_log_write(hb_log_level_t lvl, const char *tag, const char *fmt, ...)
         if (!s_blocked) {
             if (!s_file) {
                 s_file = fopen(HB_LOG_FILE, "a");
-                if (s_file) {   // seed the counter with what is already there
+                if (s_file) {   // seed the counters with what is already there
                     if (fseek(s_file, 0, SEEK_END) == 0) {
                         const long at = ftell(s_file);
                         s_file_bytes = at > 0 ? (size_t)at : 0;
+                    }
+                    if (fseek(s_file, 0, SEEK_SET) == 0) {
+                        size_t lines = 0;
+                        int c;
+                        while ((c = fgetc(s_file)) != EOF) {
+                            if (c == '\n') lines++;
+                        }
+                        s_file_lines = lines;
                     }
                 }
             }
@@ -192,7 +204,12 @@ void hb_log_write(hb_log_level_t lvl, const char *tag, const char *fmt, ...)
                 const int w = fprintf(s_file, "%lu %s %s %s\n", (unsigned long)e->ms, L[lvl & 3], e->tag,
                                       e->msg);
                 fflush(s_file);
-                if (w > 0) s_file_bytes += (size_t)w;
+                if (w > 0) {
+                    s_file_bytes += (size_t)w;
+                    /* One line per write, unless the message carried its own newlines. */
+                    s_file_lines++;
+                    for (const char *c = e->msg; *c; c++) if (*c == '\n') s_file_lines++;
+                }
                 log_rotate_if_needed();
             }
         }
@@ -239,5 +256,32 @@ void hb_log_clear(void)
 {
     if (!s_lock || xSemaphoreTake(s_lock, portMAX_DELAY) != pdTRUE) return;
     s_head = s_count = 0;
+    /* Q276: CLEAR emptied the ring and left the card's file alone, so the page said cleared while every line was
+     * still on the card and the next line was appended to them - the button meant "clear the view" and looked
+     * like it meant "clear the record". It clears both. */
+    if (s_file) {
+        fclose(s_file);
+        s_file = NULL;
+    }
+    FILE *t = fopen(HB_LOG_FILE, "w");
+    if (t) fclose(t);
+    s_file_bytes = 0;
+    s_file_lines = 0;
     xSemaphoreGive(s_lock);
+}
+
+size_t hb_log_file_bytes(void)
+{
+    if (!s_lock || xSemaphoreTake(s_lock, pdMS_TO_TICKS(20)) != pdTRUE) return 0;
+    const size_t v = s_file_bytes;
+    xSemaphoreGive(s_lock);
+    return v;
+}
+
+size_t hb_log_file_lines(void)
+{
+    if (!s_lock || xSemaphoreTake(s_lock, pdMS_TO_TICKS(20)) != pdTRUE) return 0;
+    const size_t v = s_file_lines;
+    xSemaphoreGive(s_lock);
+    return v;
 }
