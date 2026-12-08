@@ -1,6 +1,6 @@
 # The queue
 
-58 items: 7 closed, 2 partly done, 49 open, counted from the **State:** line on each item below.
+58 items: 10 closed, 2 partly done, 46 open, counted from the **State:** line on each item below.
 
 Register at the same commit: 67 open, 35 closed at a351453. The two figures are different things and are not added
 together - the queue is planned work, the register is defects, and one piece of work can be both an item and a row
@@ -379,11 +379,15 @@ conditions, measured before the fix went back. No frame: the row changes what a 
 sentence the operator reads; that sentence is Q384's.
 *Why here:* the row was read as a config defect and is a data-loss defect on the device's own anti-replay floor.
 
-**11f. A forgery count that is incremented and never shown.** `tree` **State:** open.
+**11f. A forgery count that is incremented and never shown.** `tree` **Done at `7bdd85d`.** **State:** closed @ 7bdd85d.
 `hb_radio.c:352` increments `s_cap_forgeries` when the capture path drops a frame that fails its check, and
 `hb_hal_capture_forgeries()` at :275 is the only reader - and nothing calls it. So the tree counts forgeries and tells
 nobody. The answer is a caller: a forgeries count belongs on the evidence or radio screen, in the same voice as the
 rest of the counters. Deleting it would delete the only measurement of an attack the product claims to notice.
+Closed at `7bdd85d`: the settings screen carries a Capture check row that says what the number counts - "no frame
+refused as forged", or "N refused as forged" in warning colour. `HB_SETTINGS_FORGED` is the harness hook, because the
+harness cannot run a capture. The row is drawn below the fold at scroll 0, so a frame that shows it needs the page
+scrolled; that is Q397's scroll problem and the two rows meet there.
 
 **11g. The event bus has a subscribe nobody calls.** `tree` **State:** open.
 `hb_event_subscribe()` (`hb_event.c:36`) and `hb_event_unsubscribe()` (:48) are the only way anything could listen to
@@ -395,10 +399,12 @@ publishers go back to `hb_log`. This one needs a decision with the screens in fr
 **11h. Same surface, unsubscribe.** `tree` **State:** open. Folded with 11g; kept separate so the row count matches
 the gate's list and so nobody closes 11g by wiring a subscribe with no unsubscribe.
 
-**11i. The publish path with no caller outside its own file.** `tree` **State:** open.
+**11i. The publish path with no caller outside its own file.** `tree` **Done at `7bdd85d`.** **State:** closed @ 7bdd85d.
 `hb_event_publish()` (`hb_event.c:54`) is called from `hb_event_publish_simple()` in the same file, and the gate
 counts only callers outside the file. Either the wrapper is the whole public surface and `hb_event_publish()` becomes
 static, or a caller outside the file wants the full event. Read the callers of `_simple` before deciding.
+Closed at `7bdd85d`: it is `publish_full()` and static, and its header declaration is gone - the wrapper is the
+surface.
 
 **11j. The trust decision is only called from its own file.** `tree` **State:** open.
 `hb_trust_decide()` (`hb_trust.c:10`) is called at :147 inside the same file. It is the function that decides
@@ -447,9 +453,10 @@ module's header has to say so.
 case only when it has none. Answer is a caller on the flow that starts a case, or static with the fallback named as
 the only creator.
 
-**11t. The unit id, same shape.** `tree` **State:** open. `hb_evidence_unit_id()` (`hb_evidence.c:348`) is called
+**11t. The unit id, same shape.** `tree` **Done at `7bdd85d`.** **State:** closed @ 7bdd85d. `hb_evidence_unit_id()` (`hb_evidence.c:348`) is called
 only inside `hb_evidence.c`, three times, all in the record writers. That is a real use inside one file, so the
 answer is most likely static - and the header's promise that a record carries a unit id stays true.
+Closed at `7bdd85d`: it is `unit_id()` and static.
 
 ### Band 2: needs his decision, then the work lands
 **12. One plan, one numbering.** `tree` **State:** open.
