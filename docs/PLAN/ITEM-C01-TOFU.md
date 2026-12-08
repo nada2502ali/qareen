@@ -100,6 +100,24 @@ armed for an app whose claim is gated, and disarming happens on launch, on END, 
 the scope ending. Deleting it instead would remove the confirmation step from the
 product's story, which is the opposite of what the token work is for.
 
+## What the first use needs that this plan did not say
+
+A token carries a `key_id`, not a public key (`hb_token.c:79` reads the id at byte 124, and the
+signature is checked against the key that id names). So "the device learns the signing key from
+the first token it is offered" is not implementable as written: there is nothing in the token to
+learn. The public key has to arrive as a file, and the tree already has the surface for it - the
+transfer page puts a file in `inbox/`, which is where the token comes from.
+
+The first-use flow is therefore: `inbox/token.qrt` and `inbox/trust.pem` both present, the key id
+in the token must match the id the PEM carries, the screen shows the fingerprint of that PEM and
+the sentence, and the confirmation hands both to `hb_trust_offer()`. If the PEM is absent the
+refusal says the device needs the signing key file beside the token, in the same words the
+no-card refusal names the card. A later install needs only the token: the key is in the store by
+then and a mismatch is refused with both fingerprints.
+
+This is written down before the screen is built because the screen's first sentence was about to
+describe a flow the token format does not support.
+
 ## Decisions taken after the first read
 
 - **Replacement is in the same pass**, not later. A trust store with no replacement path is a
