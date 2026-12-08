@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""Q262: a debug print must not ship in firmware.
+
+A fprintf(stderr, ...) left in the status bar's shed loop printed on every refresh, on every device, in a
+build nobody thought was a debug build. It was found by reading, which is not a gate. This is the gate: the
+firmware sources may call printf only from the three files whose job is to print, and anywhere else the call
+is a leftover.
+
+The three that print by design:
+  core/hb_console.c   the serial console is the product on a headless board
+  core/hb_log.c       the logger writes its own file
+  core/hb_caps.c      one fatal line when the harness names a board it does not have, before any UI exists
+"""
+import os
+import re
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+SCAN = ["components/qareen/src", "components/qareen/interfaces"]
+ALLOWED = {
+    "components/qareen/src/core/hb_console.c",
+    "components/qareen/src/core/hb_log.c",
+    "components/qareen/src/core/hb_caps.c",
+}
+CALL = re.compile(r"(?<![A-Za-z0-9_])(printf|fprintf|vprintf|vfprintf|dprintf)\s*\(")
+
+
+def strip_comments(text):
+    """Comment text is not a call: a rule about prints must not fire on the sentence explaining it."""
+    text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+    return re.sub(r"//[^\n]*", "", text)
+
+
+def main():
+    calls = []
+    files = 0
+    for top in SCAN:
+        for base, _dirs, names in os.walk(os.path.join(ROOT, top)):
+            for name in sorted(names):
+                if not name.endswith((".c", ".h")):
+                    continue
+                path = os.path.join(base, name)
+                rel = os.path.relpath(path, ROOT)
+                files += 1
+                if rel in ALLOWED:
+                    continue
+                text = strip_comments(open(path, encoding="utf-8", errors="replace").read())
+                for i, line in enumerate(text.splitlines(), 1):
+                    if CALL.search(line):
+                        calls.append(f"{rel}:{i}: {line.strip()}")
+    if calls:
+        print("check_prints: a print that ships:")
+        for c in calls:
+            print("  " + c)
+        print(f"check_prints: {len(calls)} call(s) outside the three files that print by design")
+        return 1
+    print(f"check_prints: {files} firmware files, no print outside the three that print by design")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

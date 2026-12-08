@@ -86,10 +86,13 @@ bool hb_hal_simulated(void);
  * can be seen as a device draws it. It suppresses the tag and nothing else - it never claims a fixture
  * reading is measured. */
 bool hb_hal_strip_tag_hidden(void);
-/* Pixels the harness takes away from the status strip's right cluster, so the shed order can be tested at
- * all: no board's bar is narrow enough to reach the last steps of the order, which left the order untested.
- * Zero on a device - the strip is as wide as the display says it is. */
+/* Q265: pixels the harness takes away from the status strip's right cluster, so the shed order can be
+ * reached at all - no board's bar is narrow enough to reach its last steps. Host builds only, and the
+ * subtraction is compiled out of a device image rather than left as a call that returns 0: this device makes
+ * records, and a branch a runtime value can walk into the status bar is not something it should carry. */
+#ifdef HB_HOST_BUILD
 int hb_hal_strip_reserve_px(void);
+#endif
 size_t hb_hal_modules(hb_module_t *out, size_t max);
 hb_result_t hb_hal_rescan(void);
 

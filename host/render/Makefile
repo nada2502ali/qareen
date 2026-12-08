@@ -14,7 +14,7 @@ vpath %.c $(if $(wildcard $(LVGL_SRC_DIR)),$(shell find $(LVGL_SRC_DIR) -type d)
 HOST_INCS := -I. -I../port/include -I../../components/qareen -I../../components/qareen/src/core -I../../components/qareen/src/net -I../../components/qareen/interfaces -I../../components/qareen/src/ui -I../../components/qareen/src/apps -I../../components/qareen/boards -I$(LVGL)
 # -w used to hide every warning here, so the host gate could not see a class the
 # device build fails on. It is gone: the warnings that appear now are real.
-CFLAGS := -O1 -g -Werror=implicit-function-declaration -MMD -MP -DHB_HOST_BUILD -DLV_CONF_INCLUDE_SIMPLE $(HOST_INCS)
+CFLAGS := -O1 -g -Werror=implicit-function-declaration -MMD -MP -DHB_HOST_BUILD -DHB_PIN_TIMER -DLV_CONF_INCLUDE_SIMPLE $(HOST_INCS)
 
 render: $(OBJ)
 	$(CC) -o render $(OBJ) -lm
@@ -177,6 +177,11 @@ callers:
 # never confuse were the same integer until this check existed.
 codes:
 	@python3 ../tests/check_codes.py
+
+# Q262: a debug print left in the firmware printed on every refresh of the status bar, on every device. The
+# three files whose job is to print are named in the script; anywhere else a printf is a leftover.
+prints:
+	@python3 ../tests/check_prints.py
 
 # The repo graph, regenerated as the last step before a push (see docs/GATES.md). It installs
 # nothing: without joern, a JDK 17 and graphify at the pinned versions it exits 2 and names

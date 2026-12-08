@@ -1207,6 +1207,7 @@ int main(int argc, char **argv)
      * exists to keep: the bluetooth glyph never survives while the wifi glyph is gone. */
     if (getenv("HB_STRIP_ORDER_CHECK")) {
         int fails = 0;
+        int one_alive = 0;   /* widths where exactly one glyph survived: the only ones the property can fail on */
         for (int px = 0; px <= 160; px += 4) {
             char v[16];
             snprintf(v, sizeof v, "%d", px);
@@ -1214,6 +1215,7 @@ int main(int argc, char **argv)
             hb_strip_refit();
             const bool wifi = hb_strip_item_visible("wifi");
             const bool ble = hb_strip_item_visible("ble");
+            if (wifi != ble) one_alive++;
             if (ble && !wifi) {
                 fprintf(stderr,
                         "render: strip order: with %d px taken away the bar keeps ble and has dropped wifi\n",
@@ -1224,7 +1226,14 @@ int main(int argc, char **argv)
         unsetenv("HB_STRIP_SQUEEZE");
         hb_strip_refit();
         if (fails) return 5;
-        printf("strip order: ok - ble never survives without wifi from 0 to 160 px taken away\n");
+        /* A board whose bar hides both glyphs before either can survive cannot fail this property, and
+         * counting that as a pass is the sweep lying about how many checks it ran. */
+        if (!one_alive) {
+            printf("strip order: skipped - this board's bar hides both glyphs before either one survives\n");
+        } else {
+            printf("strip order: ok - one glyph survived at %d widths, and it was never ble alone\n",
+                   one_alive);
+        }
     }
     return 0;
 }

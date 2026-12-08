@@ -487,7 +487,11 @@ static void strip_place_x(lv_obj_t *bar, lv_obj_t *right, bool report)
     /* The cluster spans the bar's content area, so its right edge is its own width: using the display
      * width here put the last item on the panel's last pixel instead of the strip's padding. */
     const lv_coord_t gap = lv_obj_get_style_pad_column(right, 0);
-    lv_coord_t x = lv_obj_get_width(right) - hb_hal_strip_reserve_px();
+    lv_coord_t x = lv_obj_get_width(right)
+#ifdef HB_HOST_BUILD
+                   - hb_hal_strip_reserve_px()   /* harness only: no symbol and no branch in a device image */
+#endif
+        ;
     const uint32_t cnt = lv_obj_get_child_count(right);
     bool placed_any = false;
     for (int k = (int)cnt - 1; k >= 0; k--) {
