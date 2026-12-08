@@ -1,5 +1,5 @@
 Qareen register - open rows
-measured at 7e3afa1: 83 open, 35 closed by measurement (the open total is counted from the rows below, not carried forward)
+measured at 7e3afa1: 84 open, 35 closed by measurement (the open total is counted from the rows below, not carried forward)
 basis: absent = the code is not there | unreachable = the code is there and no path reaches it | measured = a number from a probe | read = a line read and quoted
 @commit = the commit the row was last measured at. unknown = the row names no commit and predates f5413be, so treat it as older than the code around it.
 Q220 | open | measured@a351453 | every web refusal answers 401, including "file transfer is off"
@@ -85,3 +85,4 @@ Q383 | open | read@7e3afa1 | hb_config_init erases the whole NVS partition on a 
 Q384 | open | read@7e3afa1 | qareen_start discards hb_config_init's result, so a device whose config layer failed to open boots with defaults everywhere and says nothing
 Q385 | open | read@7e3afa1 | hb_lock_clear discards both config writes, clears RAM and returns HB_OK, so a failed write leaves the PIN in flash while the device reports it removed
 Q386 | open | read@7e3afa1 | the lock console read-back proofs read hb_lock_is_set(), the static the write just set, so they can only confirm themselves
+Q387 | open | read@7e3afa1 | the capture format in hb_store.c is compiled in and unreachable; the captures the device writes do not use it, so the code reads as a claim that capture files are checksummed and power-safe
