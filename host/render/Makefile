@@ -65,44 +65,88 @@ TEST_INCS := -I../port/include -I../../components/qareen -I../../components/qare
 # Q203: this loop used to stop at the first suite that did not build, so a broken suite near
 # the top of the list made every suite after it silently unrun while the line above said "15
 # suites run". It now runs everything, counts what ran and what failed, and prints both.
+# Every gate, every time. This target used to run them as a sequence of make lines, so the first red
+# one exited and everything after it was never run - and the sweep sat in front of the suite loop, so a
+# red sweep meant no suite ran at all while a suite count from before it kept being quoted. A gate that
+# cannot run is not the same as a gate that passed, and neither is a gate nobody reached.
+#
+# So: the gates are data, each one runs whatever the one before it did, a gate that hangs is killed and
+# counts as failed, the suite loop runs after them either way, and the run ends with one line per gate
+# and the suite count beside them. It exits non-zero at the end, not in the middle.
+GATES := \
+  srcset="python3 check_srcset.py" \
+  counts="python3 ../tests/gen_counts.py --check" \
+  render="$(MAKE) -s render" \
+  stubs="python3 ../tests/check_stubs.py" \
+  hooks="python3 ../tests/check_hooks.py" \
+  reach="python3 ../tests/check_reach.py" \
+  caps="python3 ../tests/check_caps.py" \
+  queue="python3 ../tests/check_queue.py" \
+  release="python3 ../tests/check_release.py" \
+  tests="python3 ../tests/check_tests.py" \
+  console="python3 ../tests/check_console.py" \
+  ungated="python3 ../tests/check_ungated.py" \
+  protected="python3 ../tests/check_protected.py" \
+  docs="$(MAKE) -s docs-check" \
+  sweep="$(MAKE) -s sweep"
+
+# A suite that declares libs: mbedcrypto needs two things that can each be absent: the vendored tree it
+# includes from, and the archive built out of it. Either absence is a SKIP with its own sentence, never a
+# build failure - an archive of this tree ships no host/vendor, so every mbedcrypto suite there was being
+# reported as broken code when the truth was that the tree cannot build it. A build failure and a skip are
+# different facts and used to share one word.
+#
+# A gate that hangs must not hold the run: it is killed and fails that gate only.
+GATE_TIMEOUT ?= 900
+
 tests:
-	@python3 check_srcset.py
-	@python3 ../tests/gen_counts.py --check
-	@$(MAKE) -s render >/dev/null || { echo "tests: the renderer does not build at this commit - every frame claim is unverifiable"; exit 1; }
-	@python3 ../tests/check_stubs.py
-	@python3 ../tests/check_hooks.py
-	@python3 ../tests/check_reach.py
-	@python3 ../tests/check_caps.py
-	@python3 ../tests/check_queue.py
-	@python3 ../tests/check_release.py
-	@python3 ../tests/check_tests.py
-	@python3 ../tests/check_console.py
-	@python3 ../tests/check_ungated.py
-	@python3 ../tests/check_protected.py
-	@$(MAKE) -s docs-check >/dev/null || { echo "tests: docs-check is red - a gate outside this loop is still a gate"; exit 1; }
-	@$(MAKE) -s sweep >/dev/null || { echo "tests: the sweep is red - a board the sweep cannot render is a frame claim with no frame"; exit 1; }
-	@mkdir -p /tmp/hb-tests
-	@set -- $(TEST_SRC); total=$$#; ran=0; failed=0; skipped=0; bad=""; for t in $(TEST_SRC); do \
+	@rc=0; gtotal=0; gok=0; gfailed=""; \
+	for g in $(GATES); do \
+	  name=$${g%%=*}; cmd=$${g#*=}; gtotal=$$((gtotal+1)); \
+	  out=$$(timeout $(GATE_TIMEOUT) sh -c "$$cmd" 2>&1); st=$$?; \
+	  last=$$(printf '%s\n' "$$out" | grep -v '^[[:space:]]*$$' | tail -1); \
+	  if [ $$st -eq 0 ]; then \
+	    gok=$$((gok+1)); printf 'gate %-10s ok       %s\n' "$$name" "$$last"; \
+	  else \
+	    rc=1; gfailed="$$gfailed $$name"; printf 'gate %-10s FAILED   %s\n' "$$name" "$$last"; \
+	  fi; \
+	done; \
+	mkdir -p /tmp/hb-tests; \
+	set -- $(TEST_SRC); total=$$#; ran=0; failed=0; skipped=0; bad=""; \
+	for t in $(TEST_SRC); do \
 	  deps=$$(sed -n 's#^// deps: ##p' $$t); \
 	  case "$$deps" in "(none"*) deps="";; esac; \
 	  libs=$$(sed -n 's#^// libs: ##p' $$t); \
 	  extra=""; \
 	  case "$$libs" in *mbedcrypto*) \
+	    if [ ! -f $(MBED_SRC)/include/mbedtls/sha256.h ]; then \
+	      echo "suite $$(basename $$t .c): SKIPPED - it declares libs: mbedcrypto and the vendored tree at $(MBED_SRC) is not in this tree; run make -C host/render vendor"; \
+	      skipped=$$((skipped+1)); continue; fi; \
 	    if [ ! -f $(MBED_LIB) ]; then \
-	      echo "tests: SKIP $$(basename $$t .c) - it declares libs: mbedcrypto and there is no built mbedtls tree at $(MBED_SRC); run make -C host/render vendor"; \
+	      echo "suite $$(basename $$t .c): SKIPPED - it declares libs: mbedcrypto and no archive is built at $(MBED_LIB); run make -C host/tests mbedcrypto"; \
 	      skipped=$$((skipped+1)); continue; fi; \
 	    extra="-I$(MBED_BUILD)/include -I$(MBED_SRC)/include $(MBED_LIB)";; esac; \
 	  case "$$libs" in *pthread*) extra="$$extra -pthread";; esac; \
 	  if ! $(CC) -O1 -g -Wall -Wextra -DHB_HOST_BUILD $(TEST_INCS) -o /tmp/hb-tests/$$(basename $$t .c) $$t $$deps $$extra; then \
-	    echo "tests: $$(basename $$t .c) DOES NOT BUILD"; \
+	    echo "suite $$(basename $$t .c): DOES NOT BUILD"; \
 	    failed=$$((failed+1)); bad="$$bad $$(basename $$t .c)(build)"; continue; fi; \
-	  echo "== $$(basename $$t .c)"; \
 	  ran=$$((ran+1)); \
-	  /tmp/hb-tests/$$(basename $$t .c) || { failed=$$((failed+1)); bad="$$bad $$(basename $$t .c)"; }; \
+	  out=$$(timeout $(GATE_TIMEOUT) /tmp/hb-tests/$$(basename $$t .c) 2>&1); st=$$?; \
+	  if [ $$st -ne 0 ]; then \
+	    echo "suite $$(basename $$t .c): FAILED  $$(printf '%s\n' "$$out" | grep -E 'FAIL|failures|failed' | head -3 | tr '\n' ' ')"; \
+	    failed=$$((failed+1)); bad="$$bad $$(basename $$t .c)"; \
+	  else \
+	    echo "suite $$(basename $$t .c): ok  $$(printf '%s\n' "$$out" | tail -1)"; \
+	  fi; \
 	done; \
-	echo "tests: $$ran of $$total suites ran, $$failed failed, $$skipped skipped$$bad"; \
-	[ $$total -gt 0 ] || { echo "tests: the runner was given an empty suite list - 0 of 0 is not a pass"; exit 1; }; \
-	[ $$failed -eq 0 ] || exit 1
+	[ $$total -gt 0 ] || { echo "tests: the runner was given an empty suite list - 0 of 0 is not a pass"; rc=1; }; \
+	[ $$failed -eq 0 ] || rc=1; \
+	[ -n "$$gfailed" ] || gfailed=" none"; \
+	[ -n "$$bad" ] || bad=" none"; \
+	printf 'tests: gates %d of %d ok; failed:%s\n' "$$gok" "$$gtotal" "$$gfailed"; \
+	printf 'tests: suites %d of %d ran, %d failed, %d skipped; failed:%s\n' \
+	  "$$ran" "$$total" "$$failed" "$$skipped" "$$bad"; \
+	exit $$rc
 
 # The register page is generated, so a hand edit to it is a defect and the check
 # is mechanical: regenerate into a scratch file and refuse to pass if the
