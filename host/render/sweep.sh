@@ -141,7 +141,51 @@ for b in $BOARDS; do
     printf '%s\n' "$cs" | head -4
     echo "FAIL $b: the body's shortfall is not in the record, or the page does not say it"; fail=$((fail+1))
   fi
-  # Q286: how far each page scrolls. It used to be drawn on the glass as "CUT nPX", where it was false for
+  # Q302: a figure with no source draws as --, a figure from the board profile is marked ~, and a measured one is
+# neither. The monitor page printed the number whatever the source was, so "nothing was read" and "the profile says
+# so" were the same digits as a measurement. HB_SYS_SRC is the harness knob that produces the two states; this holds
+# all three to the frames, on every board, through the same hb_stat_fmt the page draws with.
+rm -rf /tmp/hb-q302; mkdir -p /tmp/hb-q302
+for b in $BOARDS; do
+  man=../../components/qareen/boards/manifests/$b.json
+  if ! grep -qE '"width": *"[1-9]' "$man" 2>/dev/null || ! grep -qE '"height": *"[1-9]' "$man" 2>/dev/null; then
+    continue
+  fi
+  ok=1
+  HB_BOARD=$b HB_SYS_SRC=unavailable HB_OUT_DIR=/tmp/hb-q302/u-$b ./render app monitor >/dev/null 2>&1 || ok=0
+  HB_BOARD=$b HB_SYS_SRC=declared    HB_OUT_DIR=/tmp/hb-q302/d-$b ./render app monitor >/dev/null 2>&1 || ok=0
+  HB_BOARD=$b                        HB_OUT_DIR=/tmp/hb-q302/m-$b ./render app monitor >/dev/null 2>&1 || ok=0
+  if [ "$ok" -ne 1 ]; then
+    echo "FAIL $b: Q302 a monitor frame was refused"; fail=$((fail+1)); continue
+  fi
+  python3 - "$b" <<'Q302' || fail=$((fail+1))
+import json, sys
+b = sys.argv[1]
+LABELS = ["SoC temperature", "Internal RAM", "Storage used"]
+bad = []
+for state, want in (("u", "dash"), ("d", "tilde"), ("m", "plain")):
+    p = "/tmp/hb-q302/%s-%s/app-monitor.layout" % (state, b)
+    d = json.load(open(p))
+    ts = [t.get("t") or "" for t in (d.get("texts") or [])]
+    for lab in LABELS:
+        if lab not in ts:
+            bad.append("%s: %s: the page has no %r row" % (state, b, lab))
+            continue
+        i = ts.index(lab)
+        val = ts[i + 1] if i + 1 < len(ts) else ""
+        if want == "dash" and val != "--":
+            bad.append("%s: %s: with no source the row draws %r, not --" % (state, b, val))
+        if want == "tilde" and not val.startswith("~"):
+            bad.append("%s: %s: a declared value draws %r with no ~" % (state, b, val))
+        if want == "plain" and (val.startswith("~") or val == "--" or not any(c.isdigit() for c in val)):
+            bad.append("%s: %s: a measured value draws %r" % (state, b, val))
+for x in bad[:6]:
+    print("FAIL %s: Q302 %s" % (b, x))
+sys.exit(1 if bad else 0)
+Q302
+done
+
+# Q286: how far each page scrolls. It used to be drawn on the glass as "CUT nPX", where it was false for
   # eight of the nine pages it appeared on: a page that scrolls has lost nothing, the row is reachable. It is a
   # number here instead, per page and per board, so it stays visible and can be reduced.
   sc=""

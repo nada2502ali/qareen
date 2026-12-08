@@ -1,6 +1,7 @@
 #include "hb_sys.h"
 #include <string.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <time.h>
 #include "esp_timer.h"
 #include "esp_system.h"
@@ -95,6 +96,19 @@ void hb_sys_tick(void)
     size_t low = heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL);
     s_st.heap_low_kb = (uint32_t)(low / 1024);
 
+#ifdef HB_HOST_BUILD
+    /* Q302: a source that cannot be measured is a state the harness has to be able to produce, or the page's
+     * "--" is a branch no frame ever draws. HB_SYS_SRC=unavailable makes the three figures unreadable;
+     * =declared marks them as values from the board profile rather than measurements. Host builds only. */
+    {
+        const char *force = getenv("HB_SYS_SRC");
+        if (force && !strcmp(force, "unavailable")) {
+            s_st.temp_src = s_st.ram_src = s_st.storage_src = HB_SRC_UNAVAILABLE;
+        } else if (force && !strcmp(force, "declared")) {
+            s_st.temp_src = s_st.ram_src = s_st.storage_src = HB_SRC_DECLARED;
+        }
+    }
+#endif
     hb_time_poll(s_st.wifi_up);
     snprintf(s_st.clock_src, sizeof(s_st.clock_src), "%s", hb_time_source_str());
     s_st.clock_set = hb_time_clock() == HB_CLOCK_SNTP;

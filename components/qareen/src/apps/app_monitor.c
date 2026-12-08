@@ -6,6 +6,17 @@
 
 static lv_obj_t *s_body;
 
+/* Q302: every figure on this page goes through hb_stat_fmt, so a value the HAL could not read is drawn as --
+ * and a value that came from the board profile is marked ~. The page used to print the number whatever its
+ * source was, which turned "nothing was read" and "this is what the profile says" into the same digits as a
+ * measurement. The colour follows the source too: a figure nobody measured is not coloured as if it were. */
+static void stat_row(const char *label, hb_stat_src_t src, const char *value, uint32_t colour)
+{
+    char f[48];
+    hb_app_row(s_body, label, hb_stat_fmt(src, value, f, sizeof f),
+               src == HB_SRC_MEASURED ? colour : HB_C_TXT2);
+}
+
 static void refresh(void)
 {
     if (!s_body) return;
@@ -13,18 +24,18 @@ static void refresh(void)
     const hb_sys_state_t *st = hb_sys_state();
     char b[48];
     snprintf(b, sizeof(b), "%.1f C", (double)st->cpu_temp_c);
-    hb_app_row(s_body, "SoC temperature", b, st->cpu_temp_c > 60 ? HB_C_DANGER : HB_C_TXT);
+    stat_row("SoC temperature", st->temp_src, b, st->cpu_temp_c > 60 ? HB_C_DANGER : HB_C_TXT);
     // Two rows rather than one long value: "34%  (214 KB free)" does not fit a
     // 240 px row beside its own name, and a value that wraps is a value clipped by
     // the row it sits in. The percentage keeps the row, the figure gets its own.
     snprintf(b, sizeof(b), "%d%%", st->ram_pct);
-    hb_app_row(s_body, "Internal RAM", b, st->ram_pct > 80 ? HB_C_WARN : HB_C_TXT);
+    stat_row("Internal RAM", st->ram_src, b, st->ram_pct > 80 ? HB_C_WARN : HB_C_TXT);
     snprintf(b, sizeof(b), "%lu KB", (unsigned long)st->ram_free_kb);
-    hb_app_row(s_body, "RAM free", b, HB_C_TXT2);
+    stat_row("RAM free", st->ram_src, b, HB_C_TXT2);
     snprintf(b, sizeof(b), "%lu KB", (unsigned long)st->psram_free_kb);
-    hb_app_row(s_body, "PSRAM free", b, HB_C_TXT2);
+    stat_row("PSRAM free", st->ram_src, b, HB_C_TXT2);
     snprintf(b, sizeof(b), "%d%%", st->storage_pct);
-    hb_app_row(s_body, "Storage used", b, HB_C_TXT2);
+    stat_row("Storage used", st->storage_src, b, HB_C_TXT2);
     snprintf(b, sizeof(b), "%lu s", (unsigned long)st->uptime_s);
     hb_app_row(s_body, "Uptime", b, HB_C_TXT2);
     snprintf(b, sizeof(b), "%s%s%s", hb_radio_mode_name((hb_radio_mode_t)hb_hal_radio_mode()),
