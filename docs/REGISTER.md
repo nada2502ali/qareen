@@ -1,12 +1,12 @@
 Qareen register - open rows
-measured at a351453fb3e890464f545e79084524654c74b739: 54 open, 33 closed by measurement
+measured at a351453fb3e890464f545e79084524654c74b739: 55 open, 33 closed by measurement
 basis: absent = the code is not there | unreachable = the code is there and no path reaches it | measured = a number from a probe | read = a line read and quoted
 @commit = the commit the row was last measured at. unknown = the row names no commit and predates f5413be, so treat it as older than the code around it.
 
 Q220 | open | measured@a351453 | every web refusal answers 401, including "file transfer is off"
 Q266 | open | read@unknown | the strip knob HB_STRIP_NO_SIM is never set by the sweep
 Q267 | open | read@unknown | three refusal accessors still sit on the callers baseline
-Q271 | open | read@unknown | a no-op shed still sets a fit bit
+Q271 | open | measured@a351453 | the fit still records a change on a state-hidden item (compact step); closure: owner_hidden=1 at the final refit
 Q279 | open | read@unknown | every log line fsyncs inside the mutex, on the evidence card
 Q284 | open | read@unknown | two of the three geometry failures never reach the note
 Q285 | open | read@unknown | the lockout backoff arithmetic is asserted; its wiring is not
@@ -57,3 +57,4 @@ Q354 | open | measured@a351453 | a refusal the operator cannot see is a log entr
 Q355 | open | measured@a351453 | the sweep never sets HB_HOLD_RADIO, so its 0-failed cannot see the band
 Q356 | open | measured@a351453 | a frame can be rendered for a panel no board has
 Q357 | open | unreachable@a351453 | the baseline effect and its setter are declared and connected to nothing
+Q358 | open | measured@a351453 | the queue document cannot be counted one way (37 headers, 31 highest number, 3 done)
