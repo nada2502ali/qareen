@@ -17,7 +17,14 @@ static bool s_persist;
  * rotation: anything that can make the device log could fill the card, and the first thing
  * to fail would be the function the device exists for (Q124). One generation of history is
  * enough to debug with, and the ceiling is small enough that it can never matter. */
-#define HB_LOG_FILE      "/storage/logs/system.log"
+/* Q277: the path was a literal, so nothing that ran on a host could create it - which is why five defects on the
+ * file that guards the record's space survived: no test could reach the file. Built from the storage root the
+ * HAL reports, the way the evidence writer builds its paths, so a probe can point a card at a directory and the
+ * same source runs. */
+static char s_log_file[192];
+static char s_log_file1[200];
+#define HB_LOG_FILE      s_log_file
+#define HB_LOG_FILE_OLD  s_log_file1
 #define HB_LOG_FILE_MAX  (256u * 1024u)
 /* Below this much free space the log stops writing to the card. The evidence chain is the
  * device's core function and the log is not: on a volume with one free cluster the log
@@ -32,7 +39,7 @@ static void log_rotate_if_needed(void)
     if (s_file_bytes < HB_LOG_FILE_MAX || !s_file) return;
     fclose(s_file);
     s_file = NULL;
-    rename(HB_LOG_FILE, HB_LOG_FILE ".1");   // replaces the previous generation
+    rename(HB_LOG_FILE, HB_LOG_FILE_OLD);   // replaces the previous generation
     s_file_bytes = 0;
 }
 static SemaphoreHandle_t s_lock;
@@ -40,6 +47,8 @@ static FILE *s_file;
 
 void hb_log_init(void)
 {
+    snprintf(s_log_file, sizeof s_log_file, "%s/logs/system.log", hb_hal_storage_root());
+    snprintf(s_log_file1, sizeof s_log_file1, "%s.1", s_log_file);
     s_lock = xSemaphoreCreateMutex();
     memset(s_ring, 0, sizeof(s_ring));
     s_head = s_count = 0;
