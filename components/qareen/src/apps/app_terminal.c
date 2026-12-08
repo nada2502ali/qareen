@@ -90,7 +90,7 @@ static void cmd_logs(void)
     }
     /* Q303: six lines of a ring that holds up to 160, and the terminal said nothing about the rest. */
     char more[40];
-    const char *m = hb_app_list_more_str(more, sizeof more, (int)shown, (int)hb_log_count());
+    const char *m = hb_app_list_more_str(more, sizeof more, "logs", (int)shown, (int)hb_log_count());
     if (m[0]) out("%s\n", m);
 }
 

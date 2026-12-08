@@ -222,11 +222,13 @@ static void refresh(void)
                  (unsigned)s_bss[i].n);
         hb_app_row(s_list, "BSS seen", b, HB_C_TXT2);
     }
-    /* Q303: three rows of up to eight, and the page said nothing about the five it left out. */
-    hb_app_list_more(s_list, s_nbss < 3 ? s_nbss : 3, s_nbss);
+    /* Q303: three rows of up to eight, and the page said nothing about the five it left out.
+     * Q305 review: two lists on one page, so each count is drawn where its own rows end and names them; the row
+     * no longer moves to the top, where it described the list underneath it. */
+    hb_app_list_more(s_list, "More BSS", s_nbss < 3 ? s_nbss : 3, s_nbss);
     for (int i = 0; i < s_nssid && i < 3; i++)
         hb_app_row(s_list, s_ssid[i], "beacon", HB_C_TXT2);
-    hb_app_list_more(s_list, s_nssid < 3 ? s_nssid : 3, s_nssid);
+    hb_app_list_more(s_list, "More SSIDs", s_nssid < 3 ? s_nssid : 3, s_nssid);
 }
 
 static void poll_cb(lv_timer_t *t) { (void)t; refresh(); }

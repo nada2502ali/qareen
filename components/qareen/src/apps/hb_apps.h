@@ -23,8 +23,9 @@ const char *hb_app_fit_note(void);
 int hb_app_scroll_px(void);
 /* Q303: the one wording for "this list is longer than the page". The string form is for surfaces that draw text
  * rather than rows (the terminal), the row form for bodies; both say nothing when nothing was left out. */
-const char *hb_app_list_more_str(char *buf, size_t n, int shown, int total);
-void hb_app_list_more(lv_obj_t *body, int shown, int total);
+const char *hb_app_list_more_str(char *buf, size_t n, const char *subject, int shown, int total);
+void hb_app_list_more(lv_obj_t *body, const char *subject, int shown, int total);
+void hb_app_list_more_top(lv_obj_t *body, const char *subject, int shown, int total);
 void hb_app_body_fit(lv_obj_t *body);
 lv_obj_t *hb_app_bar(lv_obj_t *parent);
 int hb_app_row_h(void);

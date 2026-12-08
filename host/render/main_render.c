@@ -527,8 +527,46 @@ static const char *app_fixture(const char *id)
         setenv("HB_STORAGE_ROOT", root, 1);
         mkdir(root, 0700);
         char path[160];
+        /* The directory is reused between frames and between modes: a file left by a longer run would be a row
+         * nothing asked for, and every count on the page would be right about a directory nobody meant to render. */
+        for (size_t i = 0; i < 25; i++) {
+            if (i < sizeof N / sizeof N[0]) snprintf(path, sizeof path, "%s/%s", root, N[i]);
+            else snprintf(path, sizeof path, "%s/evidence-%02u.bin", root, (unsigned)i);
+            remove(path);
+        }
+        /* The nested fixture's folder outlives a run like the files do, and a leftover directory is one more
+         * entry on every later frame - 26 in a directory of 25. */
+        for (int i = 0; i < 20; i++) {
+            snprintf(path, sizeof path, "/tmp/hb-scene-storage/case-0002-artifacts/finding-%02d.txt", i);
+            remove(path);
+        }
+        rmdir("/tmp/hb-scene-storage/case-0002-artifacts");
         static const char *const FEWN[] = { "case-0001-notes.txt", "handshake-lab.pcapng", "scope-token.json" };
         const bool few = getenv("HB_FILES_FEW") != NULL;
+        /* Q305 review: a flat directory cannot show that a count row belongs to the list under it. This mode is
+         * the case the reviewer found by reading: three entries at the top, one of them a folder holding twenty,
+         * so the page's own listing has nothing to say and the nested one has plenty. */
+        const bool nest = getenv("HB_FILES_NEST") != NULL;
+        if (nest) {
+            const char *sub = "/tmp/hb-scene-storage/case-0002-artifacts";
+            mkdir(sub, 0700);
+            char p2[256];
+            for (int i = 0; i < 20; i++) {
+                snprintf(p2, sizeof p2, "%s/finding-%02d.txt", sub, i);
+                FILE *f = fopen(p2, "wb");
+                if (!f) continue;
+                fputs("fixture\n", f);
+                fclose(f);
+            }
+            for (size_t i = 0; i < 2; i++) {
+                snprintf(path, sizeof path, "%s/%s", root, i ? "scope-token.json" : "case-0001-notes.txt");
+                FILE *f = fopen(path, "wb");
+                if (!f) continue;
+                fputs("fixture\n", f);
+                fclose(f);
+            }
+            return NULL;
+        }
         const size_t nfiles = few ? 3 : 25;
         for (size_t i = 0; i < nfiles; i++) {
             if (few) snprintf(path, sizeof path, "%s/%s", root, FEWN[i]);
@@ -538,13 +576,6 @@ static const char *app_fixture(const char *id)
             if (!f) continue;
             fputs("fixture\n", f);
             fclose(f);
-        }
-        /* The directory is reused between frames: a stale entry from a longer run would be a row nothing
-         * asked for, and the count would be right about a directory nobody meant to render. */
-        for (size_t i = nfiles; i < sizeof N / sizeof N[0] + 20; i++) {
-            if (i < sizeof N / sizeof N[0]) snprintf(path, sizeof path, "%s/%s", root, N[i]);
-            else snprintf(path, sizeof path, "%s/evidence-%02u.bin", root, (unsigned)i);
-            remove(path);
         }
     }
     return NULL;

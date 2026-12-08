@@ -278,26 +278,40 @@ int hb_app_scroll_px(void) { return s_scroll_px; }
  * showed 14 of 25 rows, the terminal 6 of 160, defense 3 of up to 8, and not one of them said so. One wording,
  * one helper, so the four pages cannot drift apart. The count comes from the walk that drew the rows; a second
  * walk of a directory is a second answer, and two answers can disagree. */
-const char *hb_app_list_more_str(char *buf, size_t n, int shown, int total)
+const char *hb_app_list_more_str(char *buf, size_t n, const char *subject, int shown, int total)
 {
     if (!buf || n == 0) return "";
     buf[0] = '\0';
     if (total <= shown) return buf;   /* nothing was left out: say nothing, not "14 of 14" */
-    snprintf(buf, n, "%d of %d shown", shown, total);
+    snprintf(buf, n, "%s: %d of %d shown", subject && subject[0] ? subject : "list", shown, total);
     return buf;
 }
 
-void hb_app_list_more(lv_obj_t *body, int shown, int total)
+/* Q305 review: a count row has to say what it counts, and only the page's own list may sit at the top of the
+ * page. The first version moved every row to index 0, so a nested folder's "14 of 20 shown" took the top slot
+ * on a page whose own listing was three entries, and defense's two lists put the SSID count above the BSS rows.
+ * A row is now drawn where the list it counts ends, with a subject on its left, so position and wording both
+ * name the list; only hb_app_list_more_top() - called once, by the page that owns the whole body - moves. */
+static void more_row(lv_obj_t *body, const char *subject, int shown, int total, bool top)
 {
-    char b[40];
-    if (!hb_app_list_more_str(b, sizeof b, shown, total)[0]) return;
-    hb_app_row(body, "More below", b, HB_C_WARN);
-    /* The count goes first, not last. The rows are what fills the panel and the body scrolls, so a row drawn
-     * after fourteen of them sits below the fold on every panel we ship - measured at y 415-430 in a 240 px
-     * panel on t-deck, record scroll 257. A sentence nobody reaches without scrolling is the same silence this
-     * fix is about. It is still counted from the walk that drew the rows; it is only placed where it is read. */
-    lv_obj_t *row = lv_obj_get_child(body, -1);
-    if (row) lv_obj_move_to_index(row, 0);
+    char b[48], val[40];
+    if (!hb_app_list_more_str(b, sizeof b, subject, shown, total)[0]) return;
+    snprintf(val, sizeof val, "%d of %d shown", shown, total);
+    hb_app_row(body, subject && subject[0] ? subject : "list", val, HB_C_WARN);
+    if (top) {
+        lv_obj_t *row = lv_obj_get_child(body, -1);
+        if (row) lv_obj_move_to_index(row, 0);
+    }
+}
+
+void hb_app_list_more(lv_obj_t *body, const char *subject, int shown, int total)
+{
+    more_row(body, subject, shown, total, false);
+}
+
+void hb_app_list_more_top(lv_obj_t *body, const char *subject, int shown, int total)
+{
+    more_row(body, subject, shown, total, true);
 }
 
 static void fit_note(const char *fmt, ...)

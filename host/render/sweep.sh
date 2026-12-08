@@ -161,26 +161,24 @@ for b in $BOARDS; do
 done
 
 # Q303: a page that draws a fraction of a list has to say so, and a page that draws all of it has to say
-# nothing. Both directions are frames from the tree, on every board: the files fixture seeds 25 entries by
-# default (more than the page holds) and three under HB_FILES_FEW. A fix proved only in the passing direction
-# is half a proof, and the half that gets forgotten is the complete list printing "3 of 3".
-rm -rf /tmp/hb-q303; mkdir -p /tmp/hb-q303/many /tmp/hb-q303/few
+# nothing. Q305 review added the case a flat fixture could not see: three entries at the top, one of them a
+# folder of twenty, so the page's own listing has nothing to say and the nested one has plenty - and the
+# nested row must not take the top of the page. Three frames per board, all from the tree, all asserted.
+rm -rf /tmp/hb-q303; mkdir -p /tmp/hb-q303/many /tmp/hb-q303/few /tmp/hb-q303/nest
 for b in $BOARDS; do
   man=../../components/qareen/boards/manifests/$b.json
   if ! grep -qE '"width": *"[1-9]' "$man" 2>/dev/null || ! grep -qE '"height": *"[1-9]' "$man" 2>/dev/null; then
     continue
   fi
-  n=$((n+2))
-  if ! HB_BOARD=$b HB_OUT_DIR=/tmp/hb-q303/many ./render app files >/dev/null 2>&1; then
-    echo "FAIL $b: Q303 the 25-entry files frame was refused"; fail=$((fail+1))
-  elif ! grep -q '"14 of 25 shown"' /tmp/hb-q303/many/app-files.layout; then
-    echo "FAIL $b: Q303 the files page drew 14 rows of 25 and no count row"
-    fail=$((fail+1))
-  fi
-  if ! HB_BOARD=$b HB_FILES_FEW=1 HB_OUT_DIR=/tmp/hb-q303/few ./render app files >/dev/null 2>&1; then
-    echo "FAIL $b: Q303 the 3-entry files frame was refused"; fail=$((fail+1))
-  elif grep -q 'shown' /tmp/hb-q303/few/app-files.layout; then
-    echo "FAIL $b: Q303 the files page counted a list it drew in full"
+  n=$((n+3))
+  ok=1
+  HB_BOARD=$b HB_OUT_DIR=/tmp/hb-q303/many ./render app files >/dev/null 2>&1 || ok=0
+  HB_BOARD=$b HB_FILES_FEW=1 HB_OUT_DIR=/tmp/hb-q303/few ./render app files >/dev/null 2>&1 || ok=0
+  HB_BOARD=$b HB_FILES_NEST=1 HB_OUT_DIR=/tmp/hb-q303/nest ./render app files >/dev/null 2>&1 || ok=0
+  if [ "$ok" = 0 ]; then
+    echo "FAIL $b: Q303 a files frame was refused"; fail=$((fail+1))
+  elif ! python3 check_more.py "$b" /tmp/hb-q303/many/app-files.layout \
+       /tmp/hb-q303/few/app-files.layout /tmp/hb-q303/nest/app-files.layout; then
     fail=$((fail+1))
   fi
 done

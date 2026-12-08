@@ -70,7 +70,11 @@ static void list_dir(const char *path, int depth)
         shown++;
     }
     closedir(d);
-    hb_app_list_more(s_body, shown, total);
+    /* Q305 review: the page's own listing owns the top of the page; a nested folder's count is drawn where that
+     * folder's rows end, under a subject that says which list it belongs to. Both used to be one call that moved
+     * itself to index 0, so the nested row outranked the page's own. */
+    if (depth == 0) hb_app_list_more_top(s_body, "This folder", shown, total);
+    else hb_app_list_more(s_body, "Subfolder", shown, total);
 }
 
 static void refresh(void)
