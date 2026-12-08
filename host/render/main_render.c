@@ -581,11 +581,16 @@ static void dump(const char *name)
         fprintf(j, "\",\"built_at\":%ld,\"newest_src\":%ld,\"fixture\":%s,\"fixture_tag\":%s,\"dirty\":%s,\"scroll\":%d,"
                    "\"hidden\":%d,\"page_scroll\":%d,\"scroll_proves\":\"an offset, not a drag: the page can be at this "
                    "offset and its rows are whole there; it does not prove a drag moves it\",\"short\":%d,\"status_h\":%d,"
-                   "\"continues\":%d,",
+                   "\"continues\":%d,\"storage\":\"%s\",",
                 (long)s_built_at, (long)s_newest_src,
                 hb_status_bar_tag_bound() ? "true" : "false",
                 hb_status_bar_tag_shown() ? "true" : "false", s_dirty ? "true" : "false", hb_app_scroll_px(), hb_app_hidden_px(), s_page_scroll,
-                hb_app_short_px(), hb_ui_status_height(), hb_screen_boot_continues());
+                hb_app_short_px(), hb_ui_status_height(), hb_screen_boot_continues(),
+                /* Q455: the device state the frame is a frame of. The strip's FAT tag is drawn from this fact, so a
+                 * record that carries it can be held to the glass: absent storage and a FAT tag in the same frame is a
+                 * page claiming a volume that is not there, and that is the claim the whole session after a failed
+                 * mount has to keep. */
+                hb_hal_storage_mounted() ? "mounted" : "absent");
         fprintf(j, "\"chrome\":{\"top\":%d,\"bottom\":%d},\"n\":%u,\"rects\":[",
                 hb_ui_status_height(), hb_ui_activity_height(), (unsigned)n);
         for (uint16_t i = 0; i < n; i++) {
@@ -684,7 +689,7 @@ static void dump(const char *name)
 /* Q200/Q233: force is an hb_result_t the refusal page must draw. The six refusal frames were made by
  * hand with HB_FORCE_REFUSAL in the environment, which is not a scene, so nothing failed if one of those
  * pages stopped drawing. They are scenes now, each with the code that produces it. */
-typedef struct { const char *name; const char *app; int settings; int intro; const char *caps; int force; const char *fixture; } scene_t;
+typedef struct { const char *name; const char *app; int settings; int intro; const char *caps; int force; const char *fixture; const char *knob; } scene_t;
 
 /* A page with nothing in it is a page no check can see. app_logs, app_files, app_wifi and app_ble draw
  * their empty state in the sweep because the harness has no entries, no files and no radio, so the rules
@@ -791,6 +796,12 @@ static const scene_t SCENES[] = {
      * duplicate of the ready frame. */
     { "00-intro-fail",    NULL,        0, 5, NULL, 0, "2" },
     { "01-launcher",      NULL,        0, 0, NULL },
+    /* Q455: a page after the boot on a device whose storage never mounted. The band above can be forced to FAIL,
+     * but the claim being tested is about the session that follows it: nothing after the boot may draw storage that
+     * is not there. HB_NO_STORAGE is the harness's knob for that state and it stays on for the whole scene, so what
+     * the frame shows is the session and not the dwell. This page is the one that carries its strip in the record -
+     * the home page paints its tiles into a canvas and records no strings at all, which is a gap of its own. */
+    { "07-settings-nostorage", NULL, 1, 0, NULL, 0, NULL, "HB_NO_STORAGE" },
     { "02-wifi-lab",      "wifi",      0, 0, NULL },
     { "03-defense-center","defense",   0, 0, NULL },
     { "04-mission-center","mission",   0, 0, NULL },
@@ -1550,6 +1561,11 @@ int main(int argc, char **argv)
     for (size_t i = 0; i < sizeof(SCENES) / sizeof(SCENES[0]); i++) {
         pid_t pid = fork();
         if (pid == 0) {
+            /* The knob has to be in the environment before the device state is read, and the harness reads it once
+             * in the parent, so a scene that only set the variable here would draw the state it inherited. hb_sys_init
+             * is a full re-read of every figure, so the child asks again and the frame is a frame of the state the
+             * scene names. */
+            if (SCENES[i].knob) { setenv(SCENES[i].knob, "1", 1); hb_sys_init(); }
             if (SCENES[i].intro) {
                 if (SCENES[i].fixture) setenv("HB_BOOT_FAIL", SCENES[i].fixture, 1);
                 hb_ui_boot();

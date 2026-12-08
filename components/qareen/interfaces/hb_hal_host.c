@@ -202,7 +202,18 @@ hb_result_t hb_hal_sensor_read(size_t i, char *l, size_t ln, float *v, char *u, 
     if (i == 1) { snprintf(l, ln, "Humidity"); snprintf(u, un, "%%"); *v = 46.0f; return HB_OK; }
     return HB_ERR_ARG;
 }
-hb_result_t hb_hal_storage_mount(void) { return HB_OK; }
+/* Q455: the state the harness could not draw. hb_hal_storage_mounted() answered true unconditionally, so no
+ * frame in the sweep was ever a frame of a device whose storage never mounted: the boot band could be forced to
+ * FAIL by the fixture, but every page after it - the strip's FAT tag, the launcher's tile - still drew storage the
+ * tree had not mounted, and the claim "the session that follows does not draw a card it does not have" had nothing
+ * on the glass to test it. HB_NO_STORAGE makes the mount fail and the answer false for the whole session. A device
+ * never compiles this file, and the default is the state a healthy device is in. */
+static bool host_no_storage(void)
+{
+    const char *v = getenv("HB_NO_STORAGE");
+    return v && v[0] && strcmp(v, "0") != 0;
+}
+hb_result_t hb_hal_storage_mount(void) { return host_no_storage() ? HB_ERR_NO_HW : HB_OK; }
 /* Q299/Q302: the host answered "mounted" always, so the one storage state with a long name - the one a 170 px
  * column has to lay out - could not be rendered at all. The knob names the state, and the default is the state
  * a healthy device is in. */
@@ -215,7 +226,7 @@ hb_storage_state_t hb_hal_storage_state(void)
     return HB_STORAGE_MOUNTED;
 }
 const char *hb_storage_state_name(hb_storage_state_t st) { switch (st) { case HB_STORAGE_MOUNTED: return "mounted"; case HB_STORAGE_FORMATTED: return "formatted (was blank)"; case HB_STORAGE_DAMAGED: return "damaged, not formatted"; default: return "unavailable"; } }
-bool hb_hal_storage_mounted(void) { return true; }
+bool hb_hal_storage_mounted(void) { return !host_no_storage(); }
 hb_result_t hb_hal_storage_usage(uint32_t *u, uint32_t *t) { if (u) *u = 1300000; if (t) *t = 3900000; return HB_OK; }
 /* The scene fixture needs a directory it can fill, and a host run must not write to /storage: a path in
  * the environment keeps the default true (nothing mounted, the page says so) while letting a frame show a

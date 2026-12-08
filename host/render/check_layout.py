@@ -37,6 +37,7 @@ RULES = [
     "T9  the record's fixture tag agrees with the glass (Q286/Q295)",
     "T10 the fail frame's copy agrees with what the device does after it (Q451)",
     "T11 no two drawn text boxes on one frame share pixels (Q457)",
+    "T12 a frame whose storage is absent draws no FAT tag (Q455)",
     "A4  a drawn string's measured width fits its box",
     "E1  every string the scene declares it must show is present",
     "E3  a row the page expects in full was shortened by the toolkit (Q233)",
@@ -135,7 +136,7 @@ def selftest():
     def base():
         return {
             "board": "t-deck", "w": 320, "h": 240, "page": "selftest", "note": "", "note_drawn": "",
-            "fixture": False, "fixture_tag": False, "scroll": 0, "status_h": 32,
+            "fixture": False, "fixture_tag": False, "scroll": 0, "status_h": 32, "storage": "mounted",
             "chrome": {"top": 32, "bottom": 0}, "n": 0, "rects": [], "budget": {"status": 32},
             "texts": [{"t": "OK", "tr": 0, "x1": 10, "y1": 40, "x2": 60, "y2": 55, "tw": 40, "lm": 1,
                        "sh": 16, "lh": 16, "v": 1, "sc": 1, "miss": 0, "px1": 0, "py1": 32, "px2": 319,
@@ -179,6 +180,12 @@ def selftest():
                        "sh": 16, "lh": 16, "v": 1, "sc": 1, "miss": 0, "px1": 0, "py1": 32, "px2": 319,
                        "py2": 200, "psc": 0, "vy1": 44, "vy2": 54})
     neg["T11"] = d
+    # Q455: a frame that says its storage never mounted and draws the strip's FAT tag anyway.
+    d = base(); d["storage"] = "absent"
+    d["texts"].append({"t": "FAT", "tr": 0, "x1": 200, "y1": 8, "x2": 222, "y2": 22, "tw": 22, "lm": 1,
+                       "sh": 16, "lh": 16, "v": 1, "sc": 1, "miss": 0, "px1": 0, "py1": 0, "px2": 319,
+                       "py2": 32, "psc": 0, "vy1": 8, "vy2": 22})
+    neg["T12"] = d
     d = one(None, lm=0, sh=16, lh=16, tw=200, x2=60)
     neg["A4"] = d
     d = base(); d["expect"] = ["a string this page does not have"]
@@ -490,6 +497,21 @@ def check_frame(d, name, board):
             fail(out, name, "T11",
                  "'%s' x%d-%d y%d-%d and '%s' x%d-%d y%d-%d draw in the same pixels"
                  % (a[0][:24], a[1], a[3], a[2], a[4], b[0][:24], b[1], b[3], b[2], b[4]))
+
+    # T12 (Q455): the strip's FAT tag is drawn from whether the volume is mounted, and until this rule the record
+    # could not say which state the frame was a frame of - the harness answered "mounted" unconditionally, so no
+    # frame in the sweep was ever a device whose storage never came up. The record now carries the fact and this
+    # compares it to the glass. One direction only, and deliberately: a board whose strip has no room sheds the tag,
+    # so "mounted and no tag" is a layout decision, not a lie. "Absent and a tag" is a page drawing storage that is
+    # not there, which is the claim the whole session after a failed mount has to keep.
+    stg = d.get("storage")
+    if stg is None:
+        fail(out, name, "T12", "the record has no storage field - a field that can be absent is not checked")
+    elif stg == "absent":
+        for t in texts:
+            if (t.get("t") or "") == "FAT" and t.get("v"):
+                fail(out, name, "T12", "the record says storage is absent and the strip draws the FAT tag at x%d-%d"
+                     % (int(t["x1"]), int(t["x2"])))
 
     return out
 
