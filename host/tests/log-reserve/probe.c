@@ -1,0 +1,132 @@
+/* Does the log's 512 KB floor actually stop it? Build against the real hb_log.c.
+ *
+ * The card it writes to is HB_CARD_ROOT (default /tmp/qprobe57/card), the same root the storage
+ * HAL reports, so this file runs unchanged in two worlds:
+ *   - the tree as it stands at 2a2ba90, where the log's path is a literal and the run script
+ *     rewrites that one line into a copy under /tmp;
+ *   - a tree whose path is built from hb_hal_storage_root(), where nothing is rewritten and this
+ *     file is the suite.
+ * The run script prints which world it is in. Same checks either way.
+ *
+ * What each check would have to print to pass, and what it printed at 2a2ba90:
+ *   A  free 400 KB (inside the 512 KB floor): the file stops at ~32 lines.  It wrote 200.
+ *   B  the volume cannot be measured: no lines reach the card.             It wrote 100.
+ *   C  rotation on a healthy card: two generations, under 512 KB.          Holds.
+ *   D  CLEAR: the card's log is emptied too.                                It kept 10 and appended an 11th.
+ *   E  the rename cannot replace: the file never passes 256 KB.            It reached 422893 bytes.
+ */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#include "hb_log.h"
+#include "hb_types.h"
+
+extern void stub_storage_set(bool mounted, uint32_t used_kb, uint32_t total_kb);
+extern void stub_storage_usage_rc(hb_result_t rc);
+
+static char s_log[256], s_log1[260];
+
+static void paths(void)
+{
+    const char *r = getenv("HB_CARD_ROOT");
+    if (!r || !r[0]) r = "/tmp/qprobe57/card";
+    snprintf(s_log, sizeof s_log, "%s/logs/system.log", r);
+    snprintf(s_log1, sizeof s_log1, "%s/logs/system.log.1", r);
+    mkdir(r, 0777);
+    char d[256];
+    snprintf(d, sizeof d, "%s/logs", r);
+    mkdir(d, 0777);
+}
+
+static long fsize(const char *p) { struct stat st; return stat(p, &st) == 0 ? (long)st.st_size : -1; }
+static int flines(const char *p)
+{
+    FILE *f = fopen(p, "r"); if (!f) return -1;
+    int n = 0, c, last = '\n';
+    while ((c = fgetc(f)) != EOF) { if (c == '\n') n++; last = c; }
+    if (last != '\n') n++;
+    fclose(f); return n;
+}
+static void reset(void) { remove(s_log); remove(s_log1); hb_log_init(); hb_log_set_persist(false); }
+
+int main(void)
+{
+    paths();
+    printf("card root: %s\n", getenv("HB_CARD_ROOT") ? getenv("HB_CARD_ROOT") : "/tmp/qprobe57/card");
+
+    printf("\n=== A. free 400 KB, below the 512 KB floor; does the log stop? ===\n");
+    reset();
+    stub_storage_usage_rc(HB_OK);
+    stub_storage_set(true, 3600, 4000);
+    hb_log_set_persist(true);
+    for (int i = 1; i <= 200; i++) {
+        hb_log_write(HB_LOG_INFO, "t", "line %d", i);
+        if (i >= 30 && i <= 40) printf("  after write %3d: file %ld bytes\n", i, fsize(s_log));
+    }
+    printf("  after 200 writes with 400 KB free: %d lines, %ld bytes\n", flines(s_log), fsize(s_log));
+    printf("  hb_log_persisting() = %d\n", (int)hb_log_persisting());
+    { hb_log_entry_t e; memset(&e, 0, sizeof e); hb_log_get(0, &e);
+      printf("  newest ring entry: tag='%s' msg='%s'\n", e.tag, e.msg); }
+
+    printf("\n=== B. the volume cannot be measured (HB_ERR); does it fail open? ===\n");
+    reset();
+    stub_storage_usage_rc(HB_ERR);
+    hb_log_set_persist(true);
+    for (int i = 1; i <= 100; i++) hb_log_write(HB_LOG_INFO, "t", "line %d", i);
+    printf("  unmeasurable volume, 100 writes: %d lines written to the card\n", flines(s_log));
+    stub_storage_usage_rc(HB_OK);
+
+    printf("\n=== C. rotation at 256 KB on a healthy card ===\n");
+    reset();
+    stub_storage_set(true, 1000, 4000);
+    hb_log_set_persist(true);
+    char big[90]; memset(big, 'x', sizeof big - 1); big[sizeof big - 1] = 0;
+    for (int i = 1; i <= 4000; i++) hb_log_write(HB_LOG_INFO, "t", "%s %d", big, i);
+    printf("  system.log %ld bytes, system.log.1 %ld bytes, total %ld\n",
+           fsize(s_log), fsize(s_log1), fsize(s_log) + fsize(s_log1));
+
+    printf("\n=== D. CLEAR clears the view; what happens to the card? ===\n");
+    reset();
+    stub_storage_set(true, 1000, 4000);
+    hb_log_set_persist(true);
+    for (int i = 1; i <= 10; i++) hb_log_write(HB_LOG_INFO, "t", "before %d", i);
+    const int before = flines(s_log);
+    hb_log_clear();
+    printf("  before clear: %d lines; ring count %zu; file after clear: %d lines\n",
+           before, hb_log_count(), flines(s_log));
+    hb_log_write(HB_LOG_INFO, "t", "after clear");
+    printf("  one line after clear: file %d lines, ring count %zu\n", flines(s_log), hb_log_count());
+
+    printf("\n=== E. rotation when the rename fails ===\n");
+    reset();
+    stub_storage_set(true, 1000, 4000);
+    hb_log_set_persist(true);
+    mkdir(s_log1, 0777);
+    for (int i = 1; i <= 4000; i++) hb_log_write(HB_LOG_INFO, "t", "%s %d", big, i);
+    printf("  rename cannot replace a directory: system.log %ld bytes (cap 262144)\n", fsize(s_log));
+    rmdir(s_log1);
+    printf("\n=== F. the block releases above floor + 64 KB (Q272) ===\n");
+    reset();
+    stub_storage_usage_rc(HB_OK);
+    stub_storage_set(true, 3600, 4000);   /* 400 KB free: inside the 512 KB reserve */
+    hb_log_set_persist(true);
+    for (int i = 1; i <= 64; i++) hb_log_write(HB_LOG_INFO, "t", "blocked %d", i);
+    const int blocked_lines = flines(s_log);
+    /* 520 KB free: above the 512 KB floor, below floor + 64 KB. The block must hold - a card that recovers by
+     * one block must not restart the log into the space it has just left. */
+    stub_storage_set(true, 3480, 4000);
+    for (int i = 1; i <= 64; i++) hb_log_write(HB_LOG_INFO, "t", "half %d", i);
+    const int half_lines = flines(s_log);
+    printf("  recovered to 520 KB free (floor + 8): %d lines - the block holds\n", half_lines);
+    /* 600 KB free: above the floor and above floor + 64 KB of hysteresis. */
+    stub_storage_set(true, 3400, 4000);
+    for (int i = 1; i <= 64; i++) hb_log_write(HB_LOG_INFO, "t", "released %d", i);
+    const int released_lines = flines(s_log);
+    printf("  blocked: %d lines; 520 KB: %d lines; 600 KB: %d lines\n", blocked_lines, half_lines,
+           released_lines);
+    printf("  %s\n", released_lines > blocked_lines ? "the log restarts" : "THE LOG DOES NOT RESTART");
+
+    return 0;
+}

@@ -183,6 +183,11 @@ codes:
 prints:
 	@python3 ../tests/check_prints.py
 
+# Q272/Q277: the log's reserve and rotation, against the tree's own source. Section F is the release and the
+# hysteresis; sections A-E are the auditor's.
+logreserve:
+	@sh ../tests/log-reserve/probe.sh "$$(cd ../.. && pwd)"
+
 # The repo graph, regenerated as the last step before a push (see docs/GATES.md). It installs
 # nothing: without joern, a JDK 17 and graphify at the pinned versions it exits 2 and names
 # what is missing, and a push that skips it is a push with no graph for the change.
