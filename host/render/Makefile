@@ -113,6 +113,7 @@ docs-check: render
 	  diff /tmp/inventory-before-console.md ../../docs/FEATURE-INVENTORY.md | head -10; \
 	  cp /tmp/inventory-before-console.md ../../docs/FEATURE-INVENTORY.md; exit 1; \
 	fi
+	@python3 ../tests/check_fonts.py
 	@echo "docs/CLAIMS.md and the inventory's claim counts match the register"
 
 docs: render

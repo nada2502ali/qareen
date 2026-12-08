@@ -206,11 +206,13 @@ every scene and every application on every board whose manifest declares a panel
 across five panels - through the same rules, and says out loud which manifest it skipped and why. The sweep is a target rather than a loop in someone's shell history,
 because a sweep that has to be remembered gets shortened on a short afternoon.
 
-T5 exists because the ellipsis is not in every face. The faces here are Spleen
-subsets (`0x20-0x7E, 0xB0, 0xB7`), so U+2026 is absent and LVGL draws its fallback
-box: a hollow rectangle that reads as a broken character rather than as a boundary
-in the text. The mark is now chosen per face by asking the face, and any label that
-would draw a missing codepoint fails the frame.
+T5 exists because a face is not obliged to carry every codepoint a label is given. The
+faces in use are LVGL's Montserrat, chosen in `hb_theme.c`; an earlier set of Spleen
+subsets (reference material, never linked) carried no U+2026, so LVGL drew its fallback box - a hollow rectangle that
+reads as a broken character rather than as a boundary in the text. The mark is chosen
+per face by asking the face, and any label that would draw a missing codepoint fails
+the frame. `host/tests/check_fonts.py` fails when a document here names a family the
+theme does not link.
 
 T1 to T4 were added after the t-watch-s3 Mission Center frame earned them: an
 activity line whose glyph box ended on the frame's last row, and the same line cut

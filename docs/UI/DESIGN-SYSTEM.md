@@ -10,7 +10,7 @@ Two rules sit above everything else:
 
 1. **Reflow, never scale.** A bigger panel gets more columns, more rows, a
    wider rail and a detail panel. Type only steps up at class boundaries, and
-   only to the next size in the Spleen ramp. Nothing is ever stretched,
+   only to the next size in the ramp. Nothing is ever stretched,
    resampled or interpolated.
 2. **Measure the content, then place it.** Every cell, rail and panel is sized
    from the measured height or width of what goes inside it. A grid that
@@ -56,9 +56,15 @@ eight rows, all fifteen apps, one page. Nothing is clipped to make it fit.
 
 ## 2. Type
 
-One family, four sizes, fixed roles. Spleen, BSD-2-Clause, by Frederic Cambus
-(`fonts/LICENSE`). It is a real 1-bit bitmap face drawn for terminals, which is
-why it stays crisp at 5x8 and why it does not read as a system font.
+One family, fixed roles. What the tree links is Montserrat, the faces LVGL ships,
+chosen in `hb_theme.c`: the four roles are `hb_fonts()->f_xs` 12, `f_sm`/`f_md` 14,
+`f_lg` 16, `f_xl` 24 and `f_xxl` 28, and `hb_font_for_cell()` maps a row height to
+one of 10, 12, 14, 16, 24 or 28. The Spleen faces in `fonts/` are reference
+material only, BSD-2-Clause by Frederic Cambus: they are 1-bit bitmap faces drawn
+for terminals and the conversion described below was never brought into the tree.
+`host/tests/check_fonts.py` holds this paragraph to `hb_theme.c` and to
+`sdkconfig`, so a document that names a family the theme does not link fails the
+build.
 
 | role | S / M | L | XL | used for |
 |---|---|---|---|---|
@@ -333,7 +339,7 @@ struct of values, the design is hiding state in a widget.
    Measured from the converted objects (lv_font_conv 1.5.3, bpp 1): cell
    heights 10 / 12 / 14 / 23 / 30 / 60 and advances 5 / 6 / 8 / 12 / 16 / 32
    for the 5x8 / 6x12 / 8x16 / 12x24 / 16x32 / 32x64 grid. `hb_faces` carries
-   these numbers. Spleen publishes no 5x8 outline in any release, so the micro
+   these numbers. Spleen (reference material, never linked) publishes no 5x8 outline in any release, so the micro
    face is the 8x16 outline rasterised at 10 px: a known deviation from the 5x8
    design, accepted until it is seen on a panel. No fallbacks.
 4. Icons: one byte per row from `hb_icons.h`, blitted as 1 bpp `lv_image_dsc_t`
@@ -375,7 +381,7 @@ lib/hbfont.py          BDF parser and the 1 px drawing surface
 lib/icons.py           the 8x8 icon set, single source of truth
 tools/gen_c.py         generates firmware/hb_icons.h and firmware/hb_theme.h
 firmware/              generated C headers: icons as bytes, tokens as RGB565
-fonts/                 Spleen BDFs and their licence
+fonts/                 Spleen BDFs and their licence (reference only, not linked)
 renders/signal/        every SIGNAL frame at 1x (real pixels) and 3x
 ```
 
