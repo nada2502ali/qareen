@@ -10,6 +10,8 @@
 #include <string.h>
 #include <stdlib.h>
 #include <time.h>
+#include <dirent.h>
+#include <sys/stat.h>
 #include "hb_sys.h"
 #include "lvgl.h"
 #include "hb_appbox.h"
@@ -325,6 +327,66 @@ static lv_obj_t *find_scroller(lv_obj_t *root)
     return s_scroller;
 }
 
+/* Q397/the stale-binary rule: a frame that carries a commit hash proves the record, not the picture.
+ * A binary built before the last edit renders the old picture and the record still names the new
+ * commit, which is the defect this refuses: if any source the harness compiles is newer than the
+ * binary, the frame is refused rather than written. The two times go into the record as built_at and
+ * newest_src so a checker can hold the frame to them instead of trusting whoever rendered it. */
+static time_t s_built_at, s_newest_src;
+static int s_dirty;
+
+static void note_source(const char *dir)
+{
+    DIR *d = opendir(dir);
+    if (d == NULL) return;
+    struct dirent *e;
+    char path[512];
+    while ((e = readdir(d)) != NULL) {
+        if (e->d_name[0] == '.') continue;
+        snprintf(path, sizeof(path), "%s/%s", dir, e->d_name);
+        struct stat st;
+        if (stat(path, &st) != 0) continue;
+        if (S_ISDIR(st.st_mode)) { note_source(path); continue; }
+        const size_t n = strlen(e->d_name);
+        if (n > 2 && strcmp(e->d_name + n - 2, ".c") == 0 && st.st_mtime > s_newest_src) {
+            s_newest_src = st.st_mtime;
+        }
+    }
+    closedir(d);
+}
+
+static int check_binary_is_fresh(void)
+{
+    struct stat st;
+    if (stat("/proc/self/exe", &st) == 0) s_built_at = st.st_mtime;
+    note_source("../../components/qareen");
+    note_source(".");
+    /* The companion hole: a binary newer than every source but built from a tree that is not the commit
+     * still renders a picture the commit does not contain. Refuse that too, unless a fixture render says
+     * in so many words that it is from a working tree (the record then carries dirty:true). */
+    FILE *g = popen("git -C ../.. status --porcelain 2>/dev/null", "r");
+    if (g != NULL) {
+        char line[512];
+        while (fgets(line, sizeof(line), g) != NULL) {
+            const size_t n = strlen(line);
+            if (n > 3 && (strstr(line, ".c") != NULL || strstr(line, ".h") != NULL)) { s_dirty = 1; break; }
+        }
+        pclose(g);
+    }
+    if (s_dirty && getenv("HB_ALLOW_DIRTY") == NULL) {
+        fprintf(stderr, "render: the tree has uncommitted source changes - this binary is not the commit it "
+                        "would name; commit first, or set HB_ALLOW_DIRTY=1 to record dirty:true\n");
+        return 0;
+    }
+    if (s_newest_src > s_built_at) {
+        fprintf(stderr, "render: this binary is older than a source it compiles (built %ld, source %ld) - "
+                        "run make render, or the frame will be the old picture under a new commit\n",
+                (long)s_built_at, (long)s_newest_src);
+        return 0;
+    }
+    return 1;
+}
+
 static void tree_walk(lv_obj_t *o, int depth)
 {
     /* Q239: the layout report says where the text is, not what the text is a child of, so the mission
@@ -480,10 +542,13 @@ static void dump(const char *name)
         json_esc(j, hb_app_fit_note());
         fprintf(j, "\",\"note_drawn\":\"");
         json_esc(j, hb_status_bar_note_drawn());
-        fprintf(j, "\",\"fixture\":%s,\"fixture_tag\":%s,\"scroll\":%d,\"hidden\":%d,\"page_scroll\":%d,\"scroll_proves\":\"an offset, not a drag: the page can be at this offset and its rows are whole there; it does not prove a drag moves it\",\"short\":%d,\"status_h\":%d,",
+        fprintf(j, "\",\"built_at\":%ld,\"newest_src\":%ld,\"fixture\":%s,\"fixture_tag\":%s,\"dirty\":%s,\"scroll\":%d,"
+                   "\"hidden\":%d,\"page_scroll\":%d,\"scroll_proves\":\"an offset, not a drag: the page can be at this "
+                   "offset and its rows are whole there; it does not prove a drag moves it\",\"short\":%d,\"status_h\":%d,",
+                (long)s_built_at, (long)s_newest_src,
                 hb_status_bar_tag_bound() ? "true" : "false",
-                hb_status_bar_tag_shown() ? "true" : "false", hb_app_scroll_px(), hb_app_hidden_px(), s_page_scroll, hb_app_short_px(),
-                hb_ui_status_height());
+                hb_status_bar_tag_shown() ? "true" : "false", s_dirty ? "true" : "false", hb_app_scroll_px(), hb_app_hidden_px(), s_page_scroll,
+                hb_app_short_px(), hb_ui_status_height());
         fprintf(j, "\"chrome\":{\"top\":%d,\"bottom\":%d},\"n\":%u,\"rects\":[",
                 hb_ui_status_height(), hb_ui_activity_height(), (unsigned)n);
         for (uint16_t i = 0; i < n; i++) {
@@ -887,6 +952,7 @@ static hb_lease_t s_hold_lease;
 
 int main(int argc, char **argv)
 {
+    if (!check_binary_is_fresh()) return 3;
     /* Q393: a state the harness cannot produce is a branch no frame draws - third time today. HB_FORCE_BOOT_FAULT=1
      * sets the note the boot screen reads, so the READY row can be rendered and measured on every board. */
     if (getenv("HB_FORCE_BOOT_FAULT")) {
