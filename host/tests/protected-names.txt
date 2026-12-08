@@ -1,0 +1,8 @@
+# Q447: sha256 digests of names that must not appear in this tree. Digests, never the names: a gate that
+# held the strings would be the leak it exists to prevent, and a reader who found this file would find them.
+# Normalise before hashing: lowercase, and every run of whitespace collapsed to one space.
+128964c7b29235bdd68dcbe4d76e0bd1ac6200498914b8ed2110479513c99de4
+87e69ee1470c883fc7145f4da89f56056aca546bee74035ac1a8a9ca63db9eb9
+99074a1c7265d4978b60efac0a16ea7152e4b473d862393f606c51e6c9589fa2
+d01a825c13311b46a70c53405baab8c9aab1ceda5076cf56ef86d1d8c8673f5a
+d7d9381c9678e657da54928e08a2e4c218c14286705c10cefec424cf45232e03
