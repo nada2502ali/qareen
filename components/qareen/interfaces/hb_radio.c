@@ -1,4 +1,5 @@
 #include "hb_hal.h"
+#include "hb_gate.h"
 #ifndef HB_HOST_BUILD
 #include "esp_wifi.h"
 #endif
@@ -150,10 +151,21 @@ static lease_slot_t *free_slot(void)
     return NULL;
 }
 
-hb_result_t hb_hal_radio_acquire(const char *owner, hb_radio_mode_t mode, hb_lease_t *out)
+hb_result_t hb_hal_radio_acquire(const char *owner, hb_radio_mode_t mode, hb_effect_t effect,
+                                 uint32_t target_ip_be, hb_lease_t *out)
 {
     if (!owner || !owner[0] || !out) return HB_ERR_ARG;
     *out = HB_LEASE_NONE;
+    /* Q437: the decision is taken where the radio is taken. A refusal ends it here, so nothing runs on
+     * a radio the gate did not allow, and the record is written by the gate rather than by the app. */
+    {
+        const hb_gate_decision_t d = hb_gate_check_target(effect, target_ip_be, HB_AUTH_SCOPE_TOKEN);
+        if (d != HB_GATE_ALLOW) {
+            s_refusals++;
+            HB_LOGW("radio", "%s refused: %s", owner, hb_gate_decision_name(d));
+            return HB_ERR_PERM;
+        }
+    }
     lock_init();
     if (xSemaphoreTake(s_lock, pdMS_TO_TICKS(50)) != pdTRUE) return HB_ERR_BUSY;
 
@@ -391,7 +403,7 @@ hb_result_t hb_hal_radio_wifi_mode(const char *owner, int wifi_mode)
 {
     if (!owner) return HB_ERR_ARG;
     hb_lease_t lease;
-    const hb_result_t a = hb_hal_radio_acquire(owner, HB_RADIO_WIFI, &lease);
+    const hb_result_t a = hb_hal_radio_acquire(owner, HB_RADIO_WIFI, HB_EFFECT_RADIO_RX, 0, &lease);
     if (a != HB_OK) return a;
     if (esp_wifi_set_mode((wifi_mode_t)wifi_mode) != ESP_OK) {
         hb_hal_radio_release(&lease);

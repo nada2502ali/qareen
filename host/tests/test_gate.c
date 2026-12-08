@@ -78,6 +78,7 @@ static void test_q417_zero_target(void)
             { HB_EFFECT_CONSOLE_WRITE,false },  // this device over its lead
             { HB_EFFECT_LOCK_SET,     false },  // this device's PIN
             { HB_EFFECT_BASELINE_SET, false },  // what this device will alert on
+            { HB_EFFECT_RADIO_RX,     false },  // listening: the five acquiring apps, no target to name
         };
         const unsigned n = (unsigned)(sizeof rows / sizeof rows[0]);
         checks++;

@@ -4,6 +4,7 @@
 #include "hb_types.h"
 #include "hb_boottrust.h"
 #include "hb_claims.h"
+#include "hb_effect_id.h"
 
 // One gate for every effect that reaches outside this device.
 //
@@ -18,55 +19,7 @@
 // Fail-closed is the default. A missing input refuses, and the refusal says
 // which fact was missing so the screen can say it too.
 
-typedef enum {
-    HB_EFFECT_SCOPED_APP = 0, // run an app that acts on a named target
-    HB_EFFECT_RADIO_TX,       // transmit on any radio
-    HB_EFFECT_CARD_WRITE,     // write to a card
-    /* No caller today, and the register says so rather than implying coverage. What the
-     * one outside-writer path actually looks like, as of this commit:
-     *
-     * - hb_web.c:200 writes an uploaded file to <storage>/inbox from the file-transfer
-     *   page. It sits behind hb_web.c's token_ok(), and that token is not per-session: it
-     *   is per-device and permanent, generated once at init into NVS under ap_token, 16
-     *   hex characters, regenerated only if shorter than eight (hb_netmgr.c:33-36), and it
-     *   travels as a URL query parameter. One credential covers reads and writes alike -
-     *   /, /status, /files, /get and /put all sit behind the same check.
-     * - hb_web.c contains no gate and no scope check, so the page is reachable with the
-     *   radio up and no scope installed.
-     * - Turning transfer on IS a gated effect with a read-back proof (hb_netmgr's
-     *   xfer-on/xfer-off, HB_EFFECT_CONSOLE_WRITE from the console). The switch is gated;
-     *   the write it enables is not. That asymmetry is the finding.
-     * - The reason receiving is open is real and is stated at hb_web.c:103-106: the inbox
-     *   is how a signed scope token reaches the device, so receiving one cannot require a
-     *   scope token first. What bounds the blast radius today is that nothing applies an
-     *   inbox file by itself: the only install is a press in the Mission app
-     *   (app_mission.c:54-66), and the same code installs a hand-copied
-     *   <storage>/tokens/token.qrt with the radio off - so a non-network bootstrap path
-     *   exists.
-     * Whether the transfer write should also require a signed scope token with this bit is
-     * an open decision for the user. A comment here must not settle it.
-     *
-     * The evidence chain and the store write the card too and are deliberately not behind
-     * the scope gate: gating the audit trail would let a refused token stop the record of
-     * the refusal, which is worse than the write. The transfer write does leave an
-     * evidence record now (hb_web.c, source "web:inbox"), stating that its authority was
-     * the management token and not a scope. */
-    HB_EFFECT_IR_TX,          // emit infrared
-    HB_EFFECT_ERASE,          // destroy stored evidence or configuration
-    HB_EFFECT_DEAUTH,         // a class the register refuses
-    HB_EFFECT_JAM,            // a class the register refuses
-    HB_EFFECT_CRED_CAPTURE,   // a class the register refuses
-    HB_EFFECT_FLOOD,          // a class the register refuses
-    HB_EFFECT_GPIO_DRIVE,     // drive a pin on the header: an action on the world
-    HB_EFFECT_CONSOLE_WRITE,  // a serial console command that changes the device
-    HB_EFFECT_LOCK_SET,       // set or clear the device PIN, from the device itself
-    /* Marking a network as known, or forgetting one. It changes what the device will alert on -
-     * an operator who marks a rogue AP as known has silenced a detection - so it belongs in the
-     * chain. No claim row governs it and no capability bit gates it: it is a local privacy
-     * setting, and the record is what makes it readable afterwards. */
-    HB_EFFECT_BASELINE_SET,
-    HB_EFFECT__COUNT
-} hb_effect_t;
+
 
 /* The authority a caller offers the gate. The difference is the whole of Q353: a scope token is minted
  * for one engagement and covers named effects on a named target; the management token is the device's own
@@ -97,7 +50,8 @@ typedef enum {
     X(GPIO_DRIVE,    HB_AUTH_SCOPE_TOKEN)                               \
     X(CONSOLE_WRITE, HB_AUTH_SCOPE_TOKEN)                               \
     X(LOCK_SET,      HB_AUTH_NONE)                                      \
-    X(BASELINE_SET,  HB_AUTH_SCOPE_TOKEN)
+    X(BASELINE_SET,  HB_AUTH_SCOPE_TOKEN)                               \
+    X(RADIO_RX,      HB_AUTH_SCOPE_TOKEN)
 
 #define HB_EFFECT_AUTH_ROW(name, auth) +1
 enum { HB_EFFECT_AUTH_ROWS = 0 HB_EFFECT_AUTH_LIST(HB_EFFECT_AUTH_ROW) };
@@ -209,9 +163,10 @@ static inline bool hb_gate_effect_needs_target(hb_effect_t e)
     case HB_EFFECT_FLOOD:        // a class the register refuses
         return true;
     default:
-        /* SCOPED_APP, CARD_WRITE, IR_TX, ERASE, GPIO_DRIVE, CONSOLE_WRITE, LOCK_SET and BASELINE_SET
-         * act on this device or on a card in it, or launch something installed on it. A CIDR cannot
-         * describe any of them, so a zero target there is the truth rather than a missing argument. */
+        /* SCOPED_APP, CARD_WRITE, IR_TX, ERASE, GPIO_DRIVE, CONSOLE_WRITE, LOCK_SET, BASELINE_SET and
+         * RADIO_RX act on this device or on a card in it, launch something installed on it, or listen.
+         * A CIDR cannot describe any of them, so a zero target there is the truth rather than a missing
+         * argument. RADIO_RX is the one the five acquiring apps use (ble, nfc, wifi, defense, csi). */
         return false;
     }
 }
@@ -268,6 +223,7 @@ static inline const char *hb_gate_effect_name(hb_effect_t e)
     case HB_EFFECT_CONSOLE_WRITE: return "console write";
     case HB_EFFECT_LOCK_SET:      return "lock change";
     case HB_EFFECT_BASELINE_SET:  return "baseline change";
+    case HB_EFFECT_RADIO_RX:      return "radio receive";
     default:                    return "?";
     }
 }
@@ -293,6 +249,7 @@ static inline const char *hb_gate_effect_key(hb_effect_t e)
     case HB_EFFECT_CONSOLE_WRITE: return "console_write";
     case HB_EFFECT_LOCK_SET:      return "lock_set";
     case HB_EFFECT_BASELINE_SET:  return "baseline_set";
+    case HB_EFFECT_RADIO_RX:      return "radio_rx";
     default:                    return "unknown";
     }
 }

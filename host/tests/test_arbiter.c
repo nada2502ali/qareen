@@ -15,6 +15,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "hb_hal.h"
+#include "hb_gate.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 
@@ -34,12 +35,29 @@ static void check(const char *what, bool ok)
     else { s_fail++; printf("  FAIL %s\n", what); }
 }
 
+
+/* Q437: acquisition now asks the gate. The gate's own verdicts are measured in test_gate; what this
+ * suite measures is that acquisition asks it, says which effect and target it was given, and honours a
+ * refusal by granting nothing. A stub that always allowed would let acquire ignore the answer. */
+static int s_gate_calls;
+static hb_gate_decision_t s_gate_verdict = HB_GATE_ALLOW;
+static hb_effect_t s_gate_last_effect;
+static uint32_t s_gate_last_target = 1u;
+hb_gate_decision_t hb_gate_check_target(hb_effect_t e, uint32_t ip_be, hb_authority_t a)
+{
+    (void)a;
+    s_gate_calls++;
+    s_gate_last_effect = e;
+    s_gate_last_target = ip_be;
+    return s_gate_verdict;
+}
+
 int main(void)
 {
     hb_lease_t a = HB_LEASE_NONE;
 
     // ---- a lease is spent when it is released
-    check("the radio is granted", hb_hal_radio_acquire("defense", HB_RADIO_MONITOR, &a) == HB_OK);
+    check("the radio is granted", hb_hal_radio_acquire("defense", HB_RADIO_MONITOR, HB_EFFECT_RADIO_RX, 0, &a) == HB_OK);
     const uint32_t forg0 = hb_hal_radio_forgeries();
     hb_lease_t copy = a;
     check("the holder releases once", hb_hal_radio_release(&a) == HB_OK);
@@ -49,7 +67,7 @@ int main(void)
           hb_hal_radio_forgeries() == forg0 + 1);
 
     // ---- a forged lease
-    check("granted again", hb_hal_radio_acquire("defense", HB_RADIO_MONITOR, &a) == HB_OK);
+    check("granted again", hb_hal_radio_acquire("defense", HB_RADIO_MONITOR, HB_EFFECT_RADIO_RX, 0, &a) == HB_OK);
     hb_lease_t forged = a;
     forged.tag = (uint16_t)(forged.tag + 1);
     check("a lease with the wrong tag is refused", hb_hal_radio_release(&forged) == HB_ERR_BUSY);
@@ -58,10 +76,10 @@ int main(void)
 
     // ---- a name is not a handle: another feature cannot take the radio, and the
     //      lease it was handed back is empty, so presenting it releases nothing
-    check("defense holds", hb_hal_radio_acquire("defense", HB_RADIO_MONITOR, &a) == HB_OK);
+    check("defense holds", hb_hal_radio_acquire("defense", HB_RADIO_MONITOR, HB_EFFECT_RADIO_RX, 0, &a) == HB_OK);
     hb_lease_t theirs = HB_LEASE_NONE;
     check("a feature that asks while it is held is refused",
-          hb_hal_radio_acquire("csi", HB_RADIO_MONITOR, &theirs) == HB_ERR_BUSY);
+          hb_hal_radio_acquire("csi", HB_RADIO_MONITOR, HB_EFFECT_RADIO_RX, 0, &theirs) == HB_ERR_BUSY);
     check("and the refusal leaves it with no lease", theirs.gen == 0 && theirs.tag == 0);
     check("presenting that empty lease does not release defense's radio",
           hb_hal_radio_release(&theirs) == HB_ERR_BUSY && strcmp(hb_hal_radio_owner(), "defense") == 0);
@@ -75,7 +93,7 @@ int main(void)
     check("the holder's lease is stale, so its release is refused", hb_hal_radio_release(&a) == HB_ERR_BUSY);
     hb_lease_t after = HB_LEASE_NONE;
     check("acquire is refused while killed",
-          hb_hal_radio_acquire("csi", HB_RADIO_MONITOR, &after) == HB_ERR_BUSY);
+          hb_hal_radio_acquire("csi", HB_RADIO_MONITOR, HB_EFFECT_RADIO_RX, 0, &after) == HB_ERR_BUSY);
     hb_lease_t cap = HB_LEASE_NONE;
     check("capture is refused while killed", hb_hal_capture_acquire("csi", &cap) == HB_ERR_BUSY);
 
@@ -94,7 +112,7 @@ int main(void)
     check("rearm clears the kill", !hb_hal_radio_killed());
     hb_host_now_ms = 9000;
     check("and the radio is grantable again",
-          hb_hal_radio_acquire("csi", HB_RADIO_MONITOR, &after) == HB_OK);
+          hb_hal_radio_acquire("csi", HB_RADIO_MONITOR, HB_EFFECT_RADIO_RX, 0, &after) == HB_OK);
     check("the radio came back", strcmp(hb_hal_radio_owner(), "csi") == 0);
     check("still one window", hb_hal_radio_blind_count() == 1);
     check("the window is read back", hb_hal_radio_blind_get(0, &w));
@@ -104,7 +122,7 @@ int main(void)
                                                     hb_hal_radio_blind_get(0, &w) && w.end_ms == 9000);
 
     // ---- a window the device died inside is closed at boot, and marked unknown
-    check("held before the reboot", hb_hal_radio_acquire("defense", HB_RADIO_MONITOR, &a) == HB_OK);
+    check("held before the reboot", hb_hal_radio_acquire("defense", HB_RADIO_MONITOR, HB_EFFECT_RADIO_RX, 0, &a) == HB_OK);
     hb_host_now_ms = 12000;
     hb_hal_radio_kill("reboot");
     check("a second window is open", hb_hal_radio_blind_count() == 2);

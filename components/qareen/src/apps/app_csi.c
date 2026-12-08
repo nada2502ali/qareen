@@ -1,5 +1,6 @@
 #include "hb_apps.h"
 #include "hb_hal.h"
+#include "hb_effect_id.h"
 #include "hb_toolkit.h"
 #include "hb_theme.h"
 #include <stdio.h>
@@ -47,7 +48,7 @@ static void csi_cb(const int8_t *buf, uint16_t len, int8_t rssi)
 static hb_result_t start_csi(void)
 {
     if (s_running) return HB_OK;
-    if (hb_hal_radio_acquire("csi", HB_RADIO_MONITOR, &s_lease) != HB_OK) {
+    if (hb_hal_radio_acquire("csi", HB_RADIO_MONITOR, HB_EFFECT_RADIO_RX, 0, &s_lease) != HB_OK) {
         char what[64];
         snprintf(what, sizeof(what), "the radio, held by %s", hb_hal_radio_owner());
         return hb_app_refuse(what);

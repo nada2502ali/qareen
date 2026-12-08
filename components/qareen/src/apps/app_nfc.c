@@ -1,5 +1,6 @@
 #include "hb_apps.h"
 #include "hb_hal.h"
+#include "hb_effect_id.h"
 
 static lv_obj_t *s_uid;
 
@@ -10,7 +11,7 @@ static void poll_cb(lv_event_t *e)
     // poll and the refusal is shown, not swallowed: "not found" with no
     // explanation is how a bus collision looks to a person.
     hb_lease_t lease;
-    if (hb_hal_radio_acquire("nfc-lab", HB_RADIO_NFC, &lease) != HB_OK) {
+    if (hb_hal_radio_acquire("nfc-lab", HB_RADIO_NFC, HB_EFFECT_RADIO_RX, 0, &lease) != HB_OK) {
         lv_label_set_text_fmt(s_uid, "radio busy: %s", hb_hal_radio_owner());
         lv_obj_set_style_text_color(s_uid, hb_hex(HB_C_WARN), 0);
         return;

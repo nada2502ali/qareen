@@ -1149,7 +1149,7 @@ int main(int argc, char **argv)
                 hb_radio_mode_t m = HB_RADIO_IDLE;
                 for (int k = 0; k < HB_RADIO__COUNT; k++)
                     if (strcmp(hb_radio_mode_name((hb_radio_mode_t)k), what) == 0) m = (hb_radio_mode_t)k;
-                hb_result_t r = hb_hal_radio_acquire(who, m, &s_hold_lease);
+                hb_result_t r = hb_hal_radio_acquire(who, m, HB_EFFECT_RADIO_RX, 0, &s_hold_lease);
                 printf("hold: %s holds the radio as %s (%d)\n", who, what, (int)r);
             }
         }

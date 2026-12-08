@@ -1,5 +1,6 @@
 #pragma once
 #include "hb_types.h"
+#include "hb_effect_id.h"
 #include "hb_board_profile.h"
 
 // Hardware Abstraction Layer. Application and UI code never touch a driver
@@ -137,7 +138,13 @@ typedef struct {
 
 #define HB_LEASE_NONE ((hb_lease_t){ 0u, 0u, 0u })
 
-hb_result_t hb_hal_radio_acquire(const char *owner, hb_radio_mode_t mode, hb_lease_t *out);
+/* Q417/Q437: taking the radio is taking an action on the world, so the gate runs here, and the caller
+ * says which effect it is about to perform and at what. An app added later cannot get the radio
+ * without naming one, which is why the gate is at acquisition rather than in each app: the app-level
+ * version is the shape that left five transmitting sites ungated for a year. A network-bearing effect
+ * must name a target inside the scope, and a passive one (RADIO_RX) names none. */
+hb_result_t hb_hal_radio_acquire(const char *owner, hb_radio_mode_t mode, hb_effect_t effect,
+                                 uint32_t target_ip_be, hb_lease_t *out);
 hb_result_t hb_hal_radio_release(const hb_lease_t *lease);
 
 /* The kill switch outranks every lease: it bumps the generation, so every lease held

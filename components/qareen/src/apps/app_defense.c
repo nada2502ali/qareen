@@ -1,6 +1,7 @@
 #include "hb_apps.h"
 #include "hb_claim.h"
 #include "hb_hal.h"
+#include "hb_effect_id.h"
 #include "hb_log.h"
 #include "hb_rsn.h"
 #include "hb_detect.h"
@@ -145,7 +146,7 @@ static void frame_cb(const uint8_t *f, int len, int8_t rssi)
 static hb_result_t start_monitor(void)
 {
     if (s_monitoring) return HB_OK;
-    if (hb_hal_radio_acquire("defense", HB_RADIO_MONITOR, &s_lease) != HB_OK) {
+    if (hb_hal_radio_acquire("defense", HB_RADIO_MONITOR, HB_EFFECT_RADIO_RX, 0, &s_lease) != HB_OK) {
         HB_LOGW("defense", "radio busy: %s", hb_hal_radio_owner());
         char what[64];
         snprintf(what, sizeof(what), "the radio, held by %s", hb_hal_radio_owner());

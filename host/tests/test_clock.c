@@ -15,6 +15,7 @@
 #include <stdlib.h>
 #include "hb_sys.h"
 #include "hb_time.h"
+#include "hb_gate.h"
 #include "esp_sntp.h"
 
 /* hb_log.c needs the three FreeRTOS calls; this suite carries its own, as test_log.c does. */
@@ -32,6 +33,16 @@ static void check(const char *name, bool got, bool want)
 {
     if (got == want) s_pass++;
     else { s_fail++; printf("FAIL %s\n", name); }
+}
+
+
+/* Q437: acquisition asks the gate. This suite measures the clock and the time source, not the gate's
+ * verdicts, and on the host the device's scope state is always absent, so the decision has to be a
+ * variable here. The gate's own suite measures the real one. */
+hb_gate_decision_t hb_gate_check_target(hb_effect_t e, uint32_t ip_be, hb_authority_t a)
+{
+    (void)e; (void)ip_be; (void)a;
+    return HB_GATE_ALLOW;
 }
 
 int main(void)

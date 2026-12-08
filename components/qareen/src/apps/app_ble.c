@@ -1,5 +1,6 @@
 #include "hb_apps.h"
 #include "hb_hal.h"
+#include "hb_effect_id.h"
 #include "hb_task.h"
 #include "hb_app.h"
 #include <stdio.h>
@@ -28,7 +29,7 @@ static void task_exited(hb_task_t *t, void *ctx)
 static void work(void *arg)
 {
     (void)arg;
-    if (hb_hal_radio_acquire("ble-lab", HB_RADIO_BLE, &s_lease) != HB_OK) {
+    if (hb_hal_radio_acquire("ble-lab", HB_RADIO_BLE, HB_EFFECT_RADIO_RX, 0, &s_lease) != HB_OK) {
         s_dirty = true;
         s_busy = false;
         return;

@@ -182,8 +182,36 @@ def main():
             print("  %s: %s%s" % (rel, name, " (declared in a header, still uncalled)" if in_header else ""))
         print("check_callers: %d new of %d definitions; %d more are on the baseline"
               % (len(fresh), total, len(orphan) - len(fresh)))
+    # Q437: the radio is taken for an effect, and the gate decides at acquisition. The defect this rule
+    # exists for: five transmitting sites held the radio and submitted nothing, because the gate lived in
+    # each app and a new app could forget it. So every acquire in the device tree names an effect literal -
+    # a variable would let the record say nothing about what was about to happen - and the five passive
+    # sites are named here rather than counted, so deleting one is a failure instead of a smaller number.
+    # The owner argument is a string literal, and strip_code() removes those, so the first argument is empty
+    # in the text this matches. That is why the first group is [^,]* rather than [^,]+.
+    CALL = re.compile(r"hb_hal_radio_acquire\s*\(\s*[^,]*,\s*[^,]+,\s*([A-Za-z_0-9]+)")
+    NAMED = ["app_ble.c", "app_nfc.c", "app_wifi.c", "app_defense.c", "app_csi.c"]
+    unnamed, acquirers = [], set()
+    for src, t in texts.items():
+        for m in CALL.finditer(t):
+            if m.group(1) == "hb_effect_t":   # the definition in hb_radio.c, not a call
+                continue
+            acquirers.add(src.name)
+            if not m.group(1).startswith("HB_EFFECT_"):
+                unnamed.append((src.relative_to(ROOT), m.group(1)))
+    missing = [n for n in NAMED if n not in acquirers]
+    if unnamed or missing:
+        for rel, arg in unnamed:
+            print("check_callers: %s takes the radio for %s, which names no effect" % (rel, arg))
+        for n in missing:
+            print("check_callers: %s no longer takes the radio - if it stopped, remove it from NAMED; "
+                  "if it moved, the gate went with it" % n)
+        print("check_callers: the acquisition gate is named by the five sites, not by a count")
+        return 1
+
     if now_called or fresh:
         return 1
+
     print("check_callers: %d non-static definitions, %d on the baseline, none new"
           % (total, len(orphan)))
     return 0
