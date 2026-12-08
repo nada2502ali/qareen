@@ -483,6 +483,28 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
         while (peak < now && !atomic_compare_exchange_weak(&s_in_flight_peak, &peak, now)) { }
     }
 
+    /* Q369: the state is loaded here, before anything is created, and an unreadable state refuses the record.
+     * It used to be loaded in the middle of the write - after the artifact and its metadata were already on the
+     * card - and chain_load() leaves the chain at count 0 with a zero head when the file does not parse. The
+     * append then succeeded over that empty chain, chain_save() replaced the unreadable file, and the write
+     * returned HB_OK: one record on the card, the case's whole chain gone, and nothing in the result to say so.
+     * Refusing here leaves the state file byte-identical, so a card a person can repair keeps everything it had.
+     *
+     * Why not rebuild the state from the artifacts and the index instead of refusing: the chain is what proves
+     * the artifacts are the ones that were written, in that order. The index lives inside the case directory a
+     * rollback removes, and a chain rebuilt from what is on the card now would agree with whatever is on the
+     * card now - the exact property someone with card access wants - with no way afterwards to tell a rebuilt
+     * chain from a forged one. A refusal is recoverable by a person holding the card; a rebuild is not
+     * detectable. */
+    chain_load();
+    if (s_chain_unreadable) {
+        char state_path[112];
+        chain_path(state_path, sizeof state_path);
+        HB_LOGE("evidence", "record refused: the chain state at %s opened and could not be read - nothing "
+                "was written and the file is untouched", state_path);
+        return evidence_done(HB_ERR_CHAIN_UNREADABLE);
+    }
+
     /* Q126: the metadata length was checked after the artifact had been renamed into
      * place and verified, so an over-long source_app or scope id returned HB_ERR and left
      * a file on disk with no metadata, no chain entry and no index line - an orphan
@@ -646,8 +668,8 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
     }
 
     // Chain before the index claims the record exists: an artifact that is listed
-    // but not chained is the gap this closes.
-    chain_load();
+    // but not chained is the gap this closes. The state itself was loaded at the top of this
+    // function (Q369), before the artifact was created; this is only where the record joins it.
     /* Q209: the count is a precondition of the write, not a consequence of it. Raised after the
      * append it could fail with its result swallowed, leaving a record the count does not cover -
      * and because the comparison is n < hw, a count that is too low never fires, so every later
