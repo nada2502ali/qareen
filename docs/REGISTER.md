@@ -1,5 +1,5 @@
 Qareen register - open rows
-measured at a351453fb3e890464f545e79084524654c74b739: 69 open, 35 closed by measurement (the open total is counted from the rows below, not carried forward)
+measured at a351453fb3e890464f545e79084524654c74b739: 71 open, 35 closed by measurement (the open total is counted from the rows below, not carried forward)
 basis: absent = the code is not there | unreachable = the code is there and no path reaches it | measured = a number from a probe | read = a line read and quoted
 @commit = the commit the row was last measured at. unknown = the row names no commit and predates f5413be, so treat it as older than the code around it.
 Q220 | open | measured@a351453 | every web refusal answers 401, including "file transfer is off"
@@ -71,3 +71,5 @@ Q369 | open | read@a351453 | an unreadable chain state is treated as empty by th
 Q370 | open | read@a351453 | the pre-write length bound measures a record 36 characters shorter than the one it bounds (filename vs fname, time_unix and monotonic_ms as 0), and the authoritative length check runs after the artifact write; two separable defects, neither reachable at today's version strings (346 of 512)
 Q371 | open | read@a351453 | a chain.sig that is on the card and shorter than 5 bytes is reported as no checkpoint at all, and the read is never length-checked
 Q372 | open | read@a351453 | a wall token that also carries a session cap is enforced at both bounds but displayed and held at the cap alone, so the screen shows the later end while the gate refuses at the earlier one
+Q373 | open | read@a351453 | the transfer switch discards the config write result and its "read-back" proof reads the RAM copy it just set, so a switch that did not persist reports a green proof and reverts at the next boot
+Q374 | open | read@a351453 | the join stores sta_ssid and nothing reads it; the join state is RAM-only and the accessors that would report it have no caller, so a join does not survive a reboot and no surface says so
