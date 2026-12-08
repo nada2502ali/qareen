@@ -85,8 +85,10 @@ static lv_obj_t *view(lv_obj_t *parent)
 
 static void stop(void)
 {
+    /* Cancel only, here as in Wi-Fi Lab: the worker holds the lease and is the one that gives it
+     * back. Releasing from the page teardown released a radio the worker was still using, and it
+     * made "the worker is the only releaser" a sentence about two functions. */
     hb_task_cancel(&s_task);
-    if (s_held) { hb_hal_radio_release(&s_lease); s_held = false; }
     if (s_poll) { lv_timer_del(s_poll); s_poll = NULL; }
 }
 

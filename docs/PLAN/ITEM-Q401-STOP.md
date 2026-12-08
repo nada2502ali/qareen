@@ -31,12 +31,21 @@ the remainder, and a zero window is refused. Measured red first: with the stop c
 `hb_scanwin_run()`, six checks failed ("a stop after two windows runs two windows", "the stop is
 reported", "a stop before the first window opens no window" and three more).
 
-## What this does not prove
+## What the gate asserts instead of a reading
 
-The lease has one releaser by construction, and no test walks that on a host: `app_wifi.c` needs
-LVGL to link. It is compile-verified in the device build and frame-verified for the STOPPING state,
-and the claim "the worker is the only releaser" is a reading of the file, not a measurement. That is
-the honest limit of this batch.
+"The worker is the only releaser" is now `host/tests/check_release.py`, wired into `make tests`:
+for every app that starts a task, `hb_hal_radio_release()` appears once and that one site is inside
+the function the task runs. Seen red first - `app_ble.c` released in two places, `work()` line 30
+and `stop()` line 89 - and green after the teardown was cut back to a cancel.
+
+The limit that remains: the check is about call sites, so it cannot see a release reached through a
+second name (a wrapper function that releases on the app's behalf). If one appears, the check goes
+green while the rule is broken; the narrowing is to teach the check the wrappers, or to keep the
+release out of every other name.
+
+The busy flag is not gated yet. `s_busy` is cleared in the worker and, on a refused start, in
+`scan_cb()`; a check for it needs to know those two are the same decision, and that is the next
+narrowing rather than a claim this batch makes.
 
 The frame: `HB_WIFI_STOPPING=1 ./render app wifi`, showing STOPPING in the box and "stopping: radio
 released when the scan ends" in the footer, rendered from the commit that ships it.

@@ -72,6 +72,7 @@ tests:
 	@python3 ../tests/check_reach.py
 	@python3 ../tests/check_caps.py
 	@python3 ../tests/check_queue.py
+	@python3 ../tests/check_release.py
 	@python3 ../tests/check_tests.py
 	@mkdir -p /tmp/hb-tests
 	@set -- $(TEST_SRC); total=$$#; ran=0; failed=0; skipped=0; bad=""; for t in $(TEST_SRC); do \
