@@ -420,7 +420,7 @@ static void body_scroll_end(lv_event_t *e)
     hb_app_body_snap((lv_obj_t *)lv_event_get_target(e));
 }
 
-/* Q449: the panel a fit last added bottom padding to, and how much, so a second fit on the same panel
+/* Q450: the panel a fit last added bottom padding to, and how much, so a second fit on the same panel
  * can take it back before adding its own. One page is fitted at a time, so one pair is enough. The hook
  * clears the pair when that panel is deleted: a rebuilt page must not inherit the padding a panel before
  * it was given, and a freed object's address is not evidence that the panel is the same one. */
@@ -510,7 +510,7 @@ void hb_app_body_fit(lv_obj_t *body)
      * scrolls, the way the page workspace already does. When there is not, it still ends on its last
      * whole row, so the panel reads as a box with room in it rather than as a box that shrank. */
     if (s_hidden_px > 0) {
-        /* Q449: the scrolling case is the one this function got wrong. The body kept the region's
+        /* Q450: the scrolling case is the one this function got wrong. The body kept the region's
          * height and its content overflowed that box, so the last thing drawn was a row sliced through
          * its glyphs at the body's bottom edge - 27 frames, every one of them a label that wanted its
          * whole lines and got the leftover pixels. The body now ends on its last whole row and the room

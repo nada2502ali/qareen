@@ -167,7 +167,7 @@ is not fixed. At 240x135 the budget is measured: a 25 px band, an 18 px header a
 content, which is four 20 px rows. This is a design question about the smallest panel, not a bug: the page either
 declares fewer rows, or the counters row moves, or the 135 px panel gets its own grammar. Item 22 is one concrete
 answer for the launcher.
-**Q449 at `8d060b2` made the record true and left the row missing.** The scrolling body now ends on its last whole
+**Q450 at `8d060b2` made the record true and left the row missing.** The scrolling body now ends on its last whole
 row and the room it did not use is bottom padding inside the panel, so the page's shortfall is what the record says
 it is instead of a box that claimed the region's edge - and the sweep still names 15 frames that lost something for
 real, which is this item. The three answers above are untouched: nothing here gives the page a row.
@@ -189,7 +189,7 @@ passed 66 of 66 with all of that on screen, because E3 and E5 both say "a row" a
 Center paragraph that needs 135 px sat on 89 px of content and nothing failed. The gate comes first and has to read
 the object's own box, not the row it sits in; aliases and shorter words come second, once the gate can see.
 **Measured at `8d060b2`.** The gate half is now measured: the 27 frames `check_layout` failed on the pre-fix tree
-pass on Q449, and each of them was a label whose box ran past its body's bottom edge - the gate read the object's
+pass on Q450, and each of them was a label whose box ran past its body's bottom edge - the gate read the object's
 own box, not the row it sits in. The string half is down to one text: over all 230 distinct frames the sweep
 captures, exactly one is drawn shortened, the boot band's `0.4.0-dev  t-embed-cc1101` on the five t-embed-cc1101
 intro frames (135 px of text in a 155 px box). The five strings named above are gone from the glass and no board
