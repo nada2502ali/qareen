@@ -3086,3 +3086,16 @@ forced fixture frame must say fixture true whether the tag is displaced or not.
 Q295: T9's glass side read the texts alone, so a SIM label clipped out of view (v 0) made the check fire on a frame
 that does not show it. It reads v with the text now. The alternative - weakening the record's side back to the chip's
 own flag - would undo the ancestor read that the sweep taught us to make.
+
+## Q300: the sweep's expectation comes from a declaration, not from its own run
+
+The sweep printed "225 frames, 0 failed" and never compared the number to anything, so deleting the 06-terminal
+scene left "220 frames, 0 failed" and exit 0: five frames gone, one per board, green. The renderer's exit status
+covers a frame that was refused; it cannot see a frame that was never asked for.
+
+Two halves, because either alone leaves a hole. The renderer gains a `scenes` list mode beside the `apps` one it
+already had, and the sweep requires every declared scene's frame and every app's frame by name - so a scene that
+stops writing while staying declared fails. And the sweep carries the list of scenes the product must render, which
+is compared against the table: deleting a scene is then a deliberate act that shows in the same diff rather than a
+frame that quietly stopped existing. Not a pinned count - that is a number to bump until the line is green - and not
+a comparison to the last run, which ratifies the shrink the second time.

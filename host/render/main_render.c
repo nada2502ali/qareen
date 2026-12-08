@@ -1083,6 +1083,14 @@ int main(int argc, char **argv)
         return 0;
     }
 
+    // "scenes": the scene table, one name per line. Q300: the sweep printed its frame count and never compared
+    // it, so a scene deleted from the table took its frame with it and the line still read "0 failed". The
+    // expectation comes from here, the same place the frames do.
+    if (argc > 1 && !strcmp(argv[1], "scenes")) {
+        for (size_t i = 0; i < sizeof(SCENES) / sizeof(SCENES[0]); i++) printf("%s\n", SCENES[i].name);
+        return 0;
+    }
+
     // "rowfmt": every value a row can receive, through the same setters the apps
     // use, including the two that are easiest to get wrong: a pointer into a
     // buffer the caller overwrites, and a pointer that was never written at all.

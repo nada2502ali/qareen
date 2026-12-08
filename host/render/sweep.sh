@@ -33,6 +33,22 @@ fi
 
 BOARDS=$(cd ../../components/qareen/boards/manifests && ls *.json 2>/dev/null | sed 's/\.json$//' | sort | tr '\n' ' ')
 APPS=$(./render apps | tr '\n' ' ')
+# Q300: the frames a board is expected to write come from the renderer's own tables, not from a constant in this
+# script. A scene deleted from the table used to take its frame with it and leave "220 frames, 0 failed".
+SCENES=$(./render scenes | tr '\n' ' ')
+# Q300: the table is what renders; this is what the product must render. The two are compared, so a scene cannot
+# leave the tree by being deleted from the table - that is a deliberate act, and it shows up here in the same diff.
+# A pinned count would be a number to bump to go green; a pinned list of names is a statement about the product.
+REQUIRED_SCENES="00-intro-1 00-intro-2 00-intro-3 00-intro-4 00-intro-5 01-launcher 02-wifi-lab
+03-defense-center 04-mission-center 05-scope-denied 06-terminal 07-settings 08-capabilities
+08-capabilities-refused 08-capabilities-gated 10-csi-motion 05-refuse-register 05-refuse-image
+05-refuse-unverified 05-refuse-scope"
+for want in $REQUIRED_SCENES; do
+  case " $SCENES " in
+    *" $want "*) ;;
+    *) echo "FAIL: scene $want is not in the renderer's table"; fail=$((fail+1)) ;;
+  esac
+done
 [ -n "$BOARDS" ] || { echo "sweep: no board manifests found"; exit 1; }
 [ -n "$APPS" ] || { echo "sweep: the app registry is empty"; exit 1; }
 EXTRA="recovery lock"
@@ -78,6 +94,11 @@ for b in $BOARDS; do
   if ! HB_BOARD=$b HB_FAKE_APS=1 ./render >/dev/null 2>&1; then
     echo "FAIL $b: render exited non-zero"; fail=$((fail+1)); continue
   fi
+  for s in $SCENES; do
+    if [ ! -e "/tmp/hb-render/$s.layout" ]; then
+      echo "FAIL $b: scene $s wrote no frame"; fail=$((fail+1))
+    fi
+  done
   for f in /tmp/hb-render/*.layout; do
     [ -e "$f" ] || continue
     check "$b $(basename "$f" .layout)" "$f" "${f%.layout}.ppm"
@@ -88,6 +109,10 @@ for b in $BOARDS; do
     # count is the frames on disk and a frame that was never written is not on disk. The renderer's exit
     # status is the only thing that says a frame was refused, so it is checked.
     HB_BOARD=$b HB_FAKE_APS=1 ./render app "$a" >/dev/null 2>&1 || { echo "FAIL $b app $a: render exited non-zero"; fail=$((fail+1)); }
+    # Q300: the exit status covers a frame that was refused; it cannot see one that was never asked for.
+    if [ ! -e "/tmp/hb-render/app-$a.layout" ]; then
+      echo "FAIL $b app $a: wrote no frame"; fail=$((fail+1))
+    fi
     # An app may render more than its opening surface - the Wi-Fi list lives behind the Results row - so
     # every frame the app wrote is checked, not only the one named after it.
     for f in /tmp/hb-render/app-$a*.layout; do
