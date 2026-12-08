@@ -314,6 +314,20 @@ one of these is an effect that will have to declare an authority - adding them f
 the register mapping, because that is the order he gave. Receive-only, so none of them needs a transmit authority;
 several still need a scope to be on, and the plan says which.
 
+**12b. The device source list is written by hand, so a new file is in no image until someone notices.** `tree`
+`components/qareen/CMakeLists.txt` lists its sources one path at a time, and so does `SRC_HB` in
+`host/render/Makefile`. Q357's writer, `hb_baseline.c`, was added to neither: twenty-seven host suites were green,
+one of them the suite that tests that very file, and the target build was green, because the file was in neither
+image. `find build -name '*hb_baseline*'` returned nothing. Only `srclist` and a look for the object file caught
+it, and `srclist` caught it after the suites had already said the tree was fine.
+The question is not "should the list glob" - it should not; a glob in a build is its own trap, where a file's
+presence depends on when CMake last ran. The question is what makes a file's absence from every image impossible
+to miss at the moment it is added. `srclist` running first in `make tests`, ahead of the suites, is most of the
+answer and is now the case. Whether it is the whole of it is the open part: the check compares two hand-written
+lists against each other, so a file added to both and to neither image would still pass, and the only thing that
+would catch that is the build itself. Plausible completions are a check that every `.c` under `src/` appears in
+CMakeLists.txt or in a reasoned exclusion, and a post-build assertion that the image's object list matches it.
+
 **12. One plan, one numbering.** `tree`
 The planning documents disagree with the tree and with each other: `docs/PHASES.md` still says the input drivers are
 "not written" and they are; `docs/PLAN-MASTER.md` numbers phases 0 to 5 while the four-phase queue numbers four and

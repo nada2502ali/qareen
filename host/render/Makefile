@@ -66,6 +66,7 @@ TEST_INCS := -I../port/include -I../../components/qareen -I../../components/qare
 # the top of the list made every suite after it silently unrun while the line above said "15
 # suites run". It now runs everything, counts what ran and what failed, and prints both.
 tests:
+	@python3 check_srcset.py
 	@python3 ../tests/check_tests.py
 	@mkdir -p /tmp/hb-tests
 	@set -- $(TEST_SRC); total=$$#; ran=0; failed=0; skipped=0; bad=""; for t in $(TEST_SRC); do \
@@ -135,7 +136,10 @@ docs: render
 print-src:
 	@for f in $(SRC_HB); do echo $$f; done
 
-# Fails when a device source is neither compiled here nor excluded with a reason.
+# Fails when a device source is neither compiled here nor excluded with a reason. Q357: this runs first in the
+# tests target, ahead of the suites, because a suite that tests a file no image compiles proves nothing and looks
+# exactly like a suite that proves something. It caught hb_baseline.c absent from the device build only after 27
+# green suites had already said the tree was fine.
 srclist:
 	@python3 check_srcset.py
 
