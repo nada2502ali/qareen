@@ -1,0 +1,96 @@
+// deps: ../../components/qareen/src/core/hb_gate_record.c ../tests/stub_hal.c
+/* Q353: the authority check has to be shown to refuse, not shown not to get in the way. Every fixture in
+ * test_gate.c now carries a valid scope token, which is right for those vectors and means none of them can
+ * tell whether the authority input does anything - the fill_proof failure one field over. These checks offer
+ * the wrong authority on purpose.
+ *
+ * Note on the register: RADIO_TX declares scope_token AND answers to claim C13, which the register refuses.
+ * Offering it any authority at all therefore reaches REFUSED_REGISTER, not REFUSED_AUTHORITY - the ordering
+ * the check is placed to preserve. That is measured here rather than assumed, and the authority refusal is
+ * measured on effects the register does not refuse. */
+#include <stdio.h>
+#include <string.h>
+#include <stdbool.h>
+#include "hb_gate.h"
+
+static int s_pass, s_fail;
+static void check(const char *what, bool ok)
+{
+    if (ok) s_pass++;
+    else { s_fail++; printf("  FAIL %s\n", what); }
+}
+
+/* An otherwise fully authorised device: verified image, confirmed scope, covering token, every capability. */
+static hb_gate_inputs_t full(hb_authority_t a)
+{
+    hb_gate_inputs_t in;
+    memset(&in, 0, sizeof in);
+    in.boot = HB_BOOT_VERIFIED;
+    in.scope_active = true;
+    in.scope_confirmed = true;
+    in.token_covers = true;
+    in.perms = 0xffffffffu;
+    in.authority = a;
+    return in;
+}
+
+static hb_gate_decision_t eval(hb_effect_t e, hb_authority_t a)
+{
+    hb_gate_inputs_t in = full(a);
+    return hb_gate_eval(e, &in);
+}
+
+int main(void)
+{
+    /* 1. A refused class refuses whatever authority is offered: the ordering is a claim, so it is measured. */
+    check("a refused class (DEAUTH, no authority row) refuses a valid scope token",
+          eval(HB_EFFECT_DEAUTH, HB_AUTH_SCOPE_TOKEN) == HB_GATE_REFUSED_REGISTER);
+    check("a refused class (JAM) refuses the management token",
+          eval(HB_EFFECT_JAM, HB_AUTH_MANAGEMENT_TOKEN) == HB_GATE_REFUSED_REGISTER);
+    check("a refused class (RADIO_TX) refuses the very authority it declares",
+          eval(HB_EFFECT_RADIO_TX, HB_AUTH_SCOPE_TOKEN) == HB_GATE_REFUSED_REGISTER);
+    check("a refused class (RADIO_TX) refuses no authority at all",
+          eval(HB_EFFECT_RADIO_TX, HB_AUTH_NONE) == HB_GATE_REFUSED_REGISTER);
+
+    /* 2. The wrong kind of authority, both directions the table has. No effect declares management_token
+     * alone today, so the scope-only direction is measured from the other side: management offered where
+     * only a scope token is accepted. */
+    check("management_token offered to a scope-only effect is refused as an authority",
+          eval(HB_EFFECT_SCOPED_APP, HB_AUTH_MANAGEMENT_TOKEN) == HB_GATE_REFUSED_AUTHORITY);
+    check("management_token offered to the console write is refused as an authority",
+          eval(HB_EFFECT_CONSOLE_WRITE, HB_AUTH_MANAGEMENT_TOKEN) == HB_GATE_REFUSED_AUTHORITY);
+    /* The mirror: no effect accepts management_token alone, and if one is ever added this fires. */
+    {
+        int mgmt_only = 0;
+        for (unsigned e = 0; e < (unsigned)HB_EFFECT__COUNT; e++)
+            if (hb_gate_effect_authorities((hb_effect_t)e) == HB_AUTH_MANAGEMENT_TOKEN) mgmt_only++;
+        check("no effect declares management_token alone, so the mirror case has no subject today", mgmt_only == 0);
+    }
+
+    /* 3. No authority at all refuses wherever one is declared, and never falls through to the scope. */
+    check("no authority offered to a scope-only effect is refused as an authority",
+          eval(HB_EFFECT_SCOPED_APP, HB_AUTH_NONE) == HB_GATE_REFUSED_AUTHORITY);
+    check("no authority offered to the card write is refused as an authority",
+          eval(HB_EFFECT_CARD_WRITE, HB_AUTH_NONE) == HB_GATE_REFUSED_AUTHORITY);
+
+    /* 4. And the accepted authorities still allow, so the check is not simply refusing everything. */
+    check("a scope token is accepted where it is declared",
+          eval(HB_EFFECT_SCOPED_APP, HB_AUTH_SCOPE_TOKEN) == HB_GATE_ALLOW);
+    check("the management token is accepted on the card write",
+          eval(HB_EFFECT_CARD_WRITE, HB_AUTH_MANAGEMENT_TOKEN) == HB_GATE_ALLOW);
+    check("the scope token is accepted on the card write too",
+          eval(HB_EFFECT_CARD_WRITE, HB_AUTH_SCOPE_TOKEN) == HB_GATE_ALLOW);
+
+    /* 5. The authority refusal is a distinct fact from "no scope": with no scope and the wrong authority,
+     * the authority is what the record says. */
+    {
+        hb_gate_inputs_t in = full(HB_AUTH_MANAGEMENT_TOKEN);
+        in.scope_active = false;
+        in.scope_confirmed = false;
+        check("the wrong authority is refused before the scope, not reported as a scope refusal",
+              hb_gate_eval(HB_EFFECT_SCOPED_APP, &in) == HB_GATE_REFUSED_AUTHORITY);
+    }
+
+    printf("test_authority: %d checks, %d failures\n", s_pass + s_fail, s_fail);
+    return s_fail ? 1 : 0;
+}

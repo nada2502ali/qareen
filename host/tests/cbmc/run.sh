@@ -36,6 +36,10 @@ proof gate_proof     ok   cbmc gate_proof.c -I"$CORE" --function main --unwind "
 proof gate_symbolic  ok   cbmc gate_symbolic.c -I"$CORE" --function main --unwind 64 --unwinding-assertions
 proof gate_per_effect ok  cbmc gate_per_effect.c -I"$CORE" --function main --unwind 64 --unwinding-assertions
 proof radio          ok   cbmc radio.c -I"$CORE" --function main --unwinding-assertions
+# Q353: the authority input has to be exercised, not assumed. This proof offers the wrong authority
+# over every effect in the table and requires the refusal, and requires that an accepted authority
+# on an unclaimed effect can still allow - so it cannot be satisfied by a gate that refuses all.
+proof authority      ok   cbmc authority.c -I"$CORE" --function main --unwinding-assertions
 # 64 covers two loops: the claim table (30 rows) and the vsnprintf the install path formats through. Both
 # assert their own bound, so if either grows past it this fails loudly with an unwinding assertion rather
 # than passing on a truncated path. The stub for hb_token_verify writes a token the device could be handed
