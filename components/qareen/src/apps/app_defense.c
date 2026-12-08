@@ -111,7 +111,7 @@ static void frame_cb(const uint8_t *f, int len, int8_t rssi)
 
     const uint8_t *bssid = f + 16;
     bool seen_ssid = false;
-    uint8_t sec_class = HB_CLASS_OPEN;
+    uint8_t sec_class = (len >= 36 && (f[34] & 0x10)) ? HB_CLASS_WEP : HB_CLASS_OPEN;
     int ssid_idx = -1;
     int i = 36;
     while (i + 1 < len) {
@@ -146,7 +146,7 @@ static void frame_cb(const uint8_t *f, int len, int8_t rssi)
                 if (r.pmf_capable) s_pmf_capable = 1;
                 if (r.pmf_required) s_pmf_required = 1;
                 if (r.sae) s_sae = 1;
-                sec_class = r.sae ? HB_CLASS_WPA3_PSK : HB_CLASS_WPA2_PSK;
+                sec_class = (uint8_t)hb_sec_class_of_rsn(&r, (f[34] & 0x10) != 0);
             }
         }
         i += 2 + l;
@@ -315,9 +315,9 @@ static void refresh(void)
     const char *pmf = "--";
     uint32_t pmf_col = HB_C_DISABLED;
     if (s_frames) {
-        if (s_pmf_required) { pmf = "required: deauth blind"; pmf_col = HB_C_WARN; }
-        else if (s_sae) { pmf = "WPA3 (SAE), not parsed"; pmf_col = HB_C_WARN; }
-        else if (s_pmf_capable) { pmf = "capable"; pmf_col = HB_C_TXT2; }
+        if (s_pmf_required) { pmf = "required seen: that BSS blind"; pmf_col = HB_C_WARN; }
+        else if (s_sae) { pmf = "SAE seen"; pmf_col = HB_C_TXT2; }
+        else if (s_pmf_capable) { pmf = "capable seen"; pmf_col = HB_C_TXT2; }
         else { pmf = "none seen"; pmf_col = HB_C_TXT2; }
     }
     hb_app_row(s_list, "PMF", pmf, pmf_col);

@@ -12,6 +12,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include "hb_rsn.h"
 
 typedef enum {
     HB_FR_BEACON = 0,
@@ -20,7 +21,10 @@ typedef enum {
     HB_FR_DISASSOC,
 } hb_frame_type_t;
 
-typedef enum { HB_SEC_OPEN = 0, HB_SEC_WEP, HB_SEC_WPA2, HB_SEC_WPA3 } hb_sec_t;
+typedef enum {
+    HB_SEC_OPEN = 0, HB_SEC_WEP, HB_SEC_WPA2, HB_SEC_WPA3, HB_SEC_OWE,
+    HB_SEC_UNKNOWN,
+} hb_sec_t;
 typedef enum { HB_AKM_PSK = 0, HB_AKM_ENTERPRISE } hb_akm_t;
 typedef enum { HB_PMF_NONE = 0, HB_PMF_CAPABLE, HB_PMF_REQUIRED } hb_pmf_t;
 
@@ -35,6 +39,8 @@ typedef enum {
     HB_CLASS_WPA3_PSK,
     HB_CLASS_WPA3_PSK_TRANS,
     HB_CLASS_WPA3_ENT,
+    HB_CLASS_OWE,
+    HB_CLASS_UNKNOWN,
 } hb_sec_class_t;
 
 typedef struct {
@@ -98,6 +104,12 @@ uint32_t hb_detect_finding_total(void);
 uint32_t hb_detect_finding_overwritten(void);
 uint32_t hb_detect_rule_count(hb_rule_t rule);
 
+/* One bounded text form for retained findings, shared by the console and any
+ * later gated evidence export. Returns the bytes the full record needs,
+ * excluding the NUL; when cap is smaller the output is truncated and still
+ * NUL-terminated, so a caller can tell a short buffer from a short record. */
+size_t hb_detect_findings_format(char *out, size_t cap);
+
 // A baseline entry is a network the owner has recorded: the SSID, the security
 // it had, and one BSSID. Storing it is a privacy decision (file 19, 19.6).
 bool hb_detect_baseline_add(const char *ssid, uint8_t sec, const uint8_t bssid[6]);
@@ -134,6 +146,9 @@ size_t hb_detect_feed_raw(const uint8_t *f, size_t len, int8_t rssi, uint16_t ch
                           uint32_t ts_ms, hb_finding_t *out, size_t max);
 
 hb_sec_class_t hb_sec_class_of(const hb_frame_t *f);
+/* The shipped classifier: RSN facts plus the beacon privacy bit. A NULL RSN
+ * means no RSN element was heard, so privacy distinguishes WEP from open. */
+hb_sec_class_t hb_sec_class_of_rsn(const hb_rsn_info_t *rsn, bool privacy);
 bool hb_class_mismatch(hb_sec_class_t a, hb_sec_class_t b, uint16_t chan_a, uint16_t chan_b);
 const char *hb_class_name(hb_sec_class_t c);
 const char *hb_band_name(uint16_t chan);

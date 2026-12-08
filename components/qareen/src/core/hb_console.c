@@ -112,6 +112,7 @@ static void help(void)
      * control. These two are under a gated heading because they go through the gate - the baseline effect, not
      * the console-write effect - and the checker asserts that a command under a gated heading reaches the gate. */
     printf("  writes, gated by %s and recorded:\n", hb_gate_effect_name(HB_EFFECT_BASELINE_SET));
+    printf("  detect findings retained findings in the bounded record format\n");
     printf("  detect known    list the networks this device is told to ignore, for this boot\n");
     printf("  detect known <ssid> <sec> <bssid>   mark one known\n");
     printf("  detect forget <ssid>   forget one\n");
@@ -231,7 +232,8 @@ static uint8_t sec_class(const char *name)
     if (!strcmp(name, "WPA3-PSK")) return HB_CLASS_WPA3_PSK;
     if (!strcmp(name, "WPA3-trans")) return HB_CLASS_WPA3_PSK_TRANS;
     if (!strcmp(name, "WPA3-ent")) return HB_CLASS_WPA3_ENT;
-    return HB_CLASS_OPEN;
+    if (!strcmp(name, "OWE")) return HB_CLASS_OWE;
+    return HB_CLASS_UNKNOWN;
 }
 
 /* Q399: hb_perm_revoke_all() was complete - it persists and it logs - and nothing called it, so the only way to
@@ -377,6 +379,15 @@ static void run(char *line)
         }
         return;
     }
+    if (!strcmp(line, "detect") && arg && !strcmp(arg, "findings")) {
+        char rec[3072];
+        const size_t need = hb_detect_findings_format(rec, sizeof rec);
+        fputs(rec, stdout);
+        if (need >= sizeof rec)
+            printf("findings record truncated: %lu bytes needed, %lu shown\n",
+                   (unsigned long)need, (unsigned long)(sizeof rec - 1));
+        return;
+    }
     if (!strcmp(line, "detect") && arg && !strcmp(arg, "reset")) {
         /* Q325/Q327: this cleared the tables and wrote no record, while the help listed it under
          * "writes, gated by console write and recorded". It is not gated, because it changes RAM
@@ -415,7 +426,7 @@ static void run(char *line)
         if (sscanf(rest, "%32s %19s %17s", ssid, sec, bss) != 3 ||
             sscanf(bss, "%x:%x:%x:%x:%x:%x", &m[0], &m[1], &m[2], &m[3], &m[4], &m[5]) != 6) {
             printf("usage: detect known <ssid> <sec> <bssid>, sec one of open WEP WPA2-PSK WPA2-ent WPA3-PSK "
-                   "WPA3-trans WPA3-ent\n");
+                   "WPA3-trans WPA3-ent OWE\n");
             return;
         }
         uint8_t bssid[6] = { (uint8_t)m[0], (uint8_t)m[1], (uint8_t)m[2], (uint8_t)m[3], (uint8_t)m[4], (uint8_t)m[5] };
