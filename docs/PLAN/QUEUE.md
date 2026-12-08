@@ -110,6 +110,27 @@ including the auditor's two numbers and the exact boundary in both directions.
 after the chain rows because it protects a claim rather than making later work cheaper. Numbered by letter so
 the rest of the queue keeps its numbers.
 
+**5b. The checkpoint format the station writes: QRCK1, read and written here.** `tree` (writer and reader);
+the key half is `card` and is blocked by a decision, below.
+The checkpoint this tree writes and reads today is a 4-byte little-endian key id followed by the signature, with
+no magic and no head (`hb_evidence.c:849-862`). The station's format is magic, version, key id, algorithm,
+signature length, signature, head. It refuses the old shape by name and prints what it read instead, so one run
+after this lands says whether the two agree. This is a format change on the evidence path, so it is error class,
+not a feature: a checkpoint misread is a chain verdict that is wrong.
+The station has finished its side (S1 to S4: reader, package, receipts, ledger, provisioning, device certificates,
+revocation) and now waits on exactly three things from the firmware: a DS RSA-3072 key with its key id; a readback
+of that key id and the protection bits; and this writer. It cannot half-close: its C13 refuses a certificate for
+one label with a case from another and prints both values, and without a certificate C13 reports not run rather
+than passing on the label; C14 needs a QRCK1 checkpoint signed under that key. All three or none.
+**The decision this item does not make:** the key half needs a DS key, which means burning the HMAC eFuse key that
+protects the DS key blob, and the standing rule is "do not burn fuses" on any real device. There is also no
+`esp_ds` call anywhere in `components/` today, so the readback cannot be produced here at all. The tree half
+(writer, reader, tests) lands without a device; C13 and C14 stay not-run on the station until he says a bench unit
+may be burned, and that is his decision, not a defect in the station or in this item.
+*Why here:* it is error class on the evidence path, next to the token row, and it is the only thing standing
+between the station's finished side and a first end-to-end run. Numbered by letter so the rest of the queue keeps
+its numbers.
+
 **6. A log line carrying the build hash and the boot id.** `tree`
 Under a day. It is what makes a field report attributable to an image and a boot: without it, a log copied off a
 device cannot say which build produced it or which boot it came from.
