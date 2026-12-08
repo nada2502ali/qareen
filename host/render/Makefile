@@ -87,6 +87,10 @@ GATES := \
   console="python3 ../tests/check_console.py" \
   ungated="python3 ../tests/check_ungated.py" \
   protected="python3 ../tests/check_protected.py" \
+  scope-id="python3 ../tests/check_scope_id.py" \
+  count-raise="QAREEN_ROOT=../.. python3 ../tests/check_count_raise.py" \
+  chain-reload="QAREEN_ROOT=../.. python3 ../tests/check_chain_reload.py" \
+  auth-record="QAREEN_ROOT=../.. python3 ../tests/check_auth_record.py" \
   register="python3 ../tests/check_register.py" \
   docs="$(MAKE) -s docs-check" \
   sweep="$(MAKE) -s sweep"
@@ -178,6 +182,10 @@ docs-check: render
 	@python3 ../tests/check_names.py
 	@python3 ../tests/check_records.py
 	@python3 ../tests/check_removed.py
+	@python3 ../tests/check_scope_id.py
+	@QAREEN_ROOT=../.. python3 ../tests/check_count_raise.py
+	@QAREEN_ROOT=../.. python3 ../tests/check_chain_reload.py
+	@QAREEN_ROOT=../.. python3 ../tests/check_auth_record.py
 	@echo "docs/CLAIMS.md and the inventory's claim counts match the register"
 
 docs: render
