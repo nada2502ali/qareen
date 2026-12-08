@@ -1,7 +1,7 @@
 # The queue: what the firmware needs next, in the order it should be done
 
 Ordered 2026-12-08 against the tree at `7aa811e` (the archive that carries Q279's write-up on top of Q302); the state
-below is the head at `14b730e`. Line numbers in the audit were read against the earlier commit, so a hash in this
+below is the head at `dba5098`. Line numbers in the audit were read against the earlier commit, so a hash in this
 file names the tree a claim came from, not the head. Two items closed while this was being written and are marked in
 place rather than deleted: item 1 at `5ae318e`, and Q307 at `d630462`.
 
@@ -12,7 +12,7 @@ four criteria, record the losers) still governs every item below.
 The queue is not a list of defects. It carries four kinds of work that were living in different places: the audit's
 open rows, the design work the audit says is not a defect, the features the firmware does not have, and the three
 things he asked for this morning (the comparison, the evaluation, the GUI/UX session). The GUI/UX session came back
-with 88 rendered frames and the harness's own layout record; its findings are item 7 and band 3.
+with 88 rendered frames and the harness's own layout record; its findings are item 9 and band 3.
 
 **Where the defect base stands.** The register's own table was written at `fef49e7` and said twelve open. Nine of
 those closed this morning (Q267, Q266, Q299, Q298, Q285, Q284, Q286, Q282, Q302), and the auditor has since split
@@ -26,7 +26,9 @@ not verified them yet, not because they are believed wrong. What is left:
 | Q279 | open, hardware | every log line is `fprintf` then `fflush` inside the mutex, on the same card the record needs; unmeasured on a card |
 | Q303 | residual | the files page is measured in both directions; Defense and Terminal have the count row but no fixture fills their lists, so two of the three surfaces have no frame |
 | Q282, Q299 | verification owed | open because the auditor has not re-read them yet, not because they are believed wrong |
-| Q307 | closed at `d630462` | the stat row that wrapped out of its column; the head asserts the value column in all three source states on every board, and the auditor's own doctor of the box makes `check_layout` fire. Kept in place below, unnumbered. |
+| bare archive | 15 of 20 suites | until `make vendor` runs; loud and therefore honest, and it belongs in the docs as the first step after a fresh unpack |
+| the two gate holes the evaluation found | already in the queue | E3 and E5 asking about a row where the thing on screen is a tile (item 9), and the intro frames being byte-identical in the harness (the note in band 3) |
+| Q307 | closed at `d630462` | the stat row that wrapped out of its column; the head asserts the value column in all three source states on every board, and the auditor's own doctor of the box makes `check_layout` fire. Item 10, kept in place |
 
 Everything else in the register is closed and evidenced. The audit is still reading faces nobody has read, so this
 list will grow; the queue is built so new rows land in a band rather than at the top by default.
@@ -85,7 +87,22 @@ notices. The fix is a test that reads each field the writer writes and fails whe
 *Why here:* it is the rule that keeps items 3 and 4 from decaying, and it is the same shape as the gate rule that
 made this morning's fixes stick. Late cost: every new record field is a new silent field.
 
-**5. A host test runner that links LVGL and reads widget state back.** `tree`
+**5. Verify the chain where a record is written or a case is opened.** `tree`
+The chain is written for every record and checked only when someone types the console command: `hb_evidence_verify`
+has one caller, in `hb_console.c`, and nothing verifies it on the write path or when a case is opened. The evaluation
+calls this the sharpest instance of the device's trust mechanisms being its least exercised part: a chain nobody
+checks is a claim, not a control.
+*Why here:* it is under a day, and it is the same claim family as items 2 to 4 - the device says it wrote a chain, so
+something on the device has to refuse when the chain is wrong. Late cost: every case written before it is a case the
+device never told anyone was broken.
+
+**6. A log line carrying the build hash and the boot id.** `tree`
+Under a day. It is what makes a field report attributable to an image and a boot: without it, a log copied off a
+device cannot say which build produced it or which boot it came from.
+*Why here:* every later report, from a bench session to a buyer's complaint, is worth more with it, and it costs a
+line.
+
+**7. A host test runner that links LVGL and reads widget state back.** `tree`
 No assertion in the tree can read a widget's visibility today: the render harness draws frames and the suites link
 no LVGL, so every claim about what the glass does rests on a rendered frame or on a person looking at it. That is
 why Q271 is open - the build agent built a probe twice, the second time in its own harness mode, and the probe
@@ -98,11 +115,11 @@ rest of the morning's batch does not move: a frame proves what a person would se
 page, but it does not prove a widget's visibility flag is what the page thinks it is. Late cost: every widget-state
 claim stays a frame, and a frame cannot show a hide that changed nothing.
 
-**6. The rule for the 135 px panel, and the fifteen cardputer pages that lose a row.** `tree`
+**8. The rule for the 135 px panel, and the fifteen cardputer pages that lose a row.** `tree`
 Fifteen cardputer frames are 22 px short of the record's three rows; Q286 made the page say so, which is honest and
 is not fixed. At 240x135 the budget is measured: a 25 px band, an 18 px header and a 14 px footer leave 89 px of
 content, which is four 20 px rows. This is a design question about the smallest panel, not a bug: the page either
-declares fewer rows, or the counters row moves, or the 135 px panel gets its own grammar. Item 19 is one concrete
+declares fewer rows, or the counters row moves, or the 135 px panel gets its own grammar. Item 22 is one concrete
 answer for the launcher.
 *Why here:* a rule here stops the next twenty pages being twenty findings. Late cost: every screen added at 135 px
 before the rule is a screen that has to be revisited.
@@ -113,10 +130,10 @@ is in the page's shape and in the value column, in all three source states, on e
 draws all eight rows stacked in one column. The auditor tried to reproduce it independently by doctoring the 33% box
 into a 42 px column and five lines, and `check_layout` fired: "T2: '33%' 20,324-62,399 outside its non-scrolling
 parent 20,307-149,342", rc 1. So the check does read the place. The row stays here, closed, because a queue that
-quietly loses an item is how the next reader stops trusting it. It was item 7's defect seen from the other side: one
+quietly loses an item is how the next reader stops trusting it. It was item 9's defect seen from the other side: one
 asks whether a value fits its box, the other asked where the box is.
 
-**7. No registered string reaches the glass shortened, and the gate fails when one does.** `tree`
+**9. No registered string reaches the glass shortened, and the gate fails when one does.** `tree`
 Five registered strings reach the glass shortened today: Defense.., System.., Mission.., CREDENTIAL.., and QR-0A1B..
 in the status band. One word is spelled UNPROV on the small panels and UNPROVEN at 800x480. And `check_layout.py`
 passed 66 of 66 with all of that on screen, because E3 and E5 both say "a row" and a tile is not a row: a Defense
@@ -127,7 +144,7 @@ whether it fits is a check that cannot fail, and it is the one item in this band
 both point at. Q307, the value-column row kept closed below, was the same defect from the other side. Late cost: every new string on
 every new page is a silent shortening until the gate exists.
 
-**8. One Back, always visible, always the same (GUI pattern 6).** `tree`
+**10. One Back, always visible, always the same (GUI pattern 6).** `tree`
 No app adds a `BACK` cell; the only `BACK` string in the tree is a launcher tile action, and back today is the
 physical key (encoder press, trackball Esc, keyboard backspace, all mapped to `HB_KEY_BACK` in `hb_hal_input.c`).
 The reference makes this its completion gate for every screen: a screen where Back is not the last cell is not
@@ -136,7 +153,7 @@ done.
 other screen pattern measured before it would be measured against a bar that is about to change. Late cost: the
 other nine patterns get measured twice.
 
-**9. The effects the gate only pretends to decide.** `tree`
+**11. The effects the gate only pretends to decide.** `tree`
 At `7aa811e` the gate decides four effects: `SCOPED_APP`, `GPIO_DRIVE`, `CONSOLE_WRITE`, `LOCK_SET`. `RADIO_TX`
 has no call site (a comment at `hb_hal_wifi.c:143` says it is "not a default"), `CARD_WRITE` is recorded with
 `HB_OK` on the web path rather than gated (`hb_web.c:323,342`, with the proof string "ungated: management token"),
@@ -147,7 +164,7 @@ record, a gate nothing calls, and nothing.
 *Why here:* a token is only worth minting for an effect the gate actually stops. Late cost: the station and the
 token work land on a gate that decides half of what its own header claims.
 
-**10. One plan, one numbering.** `tree`
+**12. One plan, one numbering.** `tree`
 The planning documents disagree with the tree and with each other: `docs/PHASES.md` still says the input drivers are
 "not written" and they are; `docs/PLAN-MASTER.md` numbers phases 0 to 5 while the four-phase queue numbers four and
 has phase 1 closed; `docs/GATES.md` quotes 17 test suites where the tree now runs 20, and
@@ -158,7 +175,16 @@ status page that is wrong in our favour.
 
 ### Band 2: needs his decision, then the work lands
 
-**11. The provisioning station.** `him` then `tree`
+**13. Whether the first unit burns the fuses.** `him`
+`CONFIG_SECURE_BOOT`, flash encryption, NVS encryption and app anti-rollback are all unset at `d630462`, so only the
+SoC capability is on, while the provisioning design assumes the rest; `docs/RECOVERY.md` says outright that secure
+boot and flash encryption are never enabled by this firmware. That is a decision standing between the design and the
+first physical unit, not a defect.
+*Why here:* it is the highest-stakes row in this band because it is irreversible on a unit - eFuse bits cannot be
+cleared, and a device that has been through the ceremony can never take a plaintext UART flash again. Nothing above
+band 5 depends on it; the first board does.
+
+**14. The provisioning station.** `him` then `tree`
 `tools/station/` is a README and nothing else. No end-to-end signed token has been produced anywhere in this
 repository, and the host token vectors use a 32-bit hash as a stand-in for the signature. The device verifies
 (`hb_token_verify` from `hb_scope.c:71`); nothing can sign.
@@ -167,27 +193,27 @@ product claim. The minimum that makes it real: mint and sign a token for a named
 and window; verify an evidence chain against the key it claims; print a provisioning record with serial and key
 fingerprint. Nothing else in it is needed to close the gap.
 
-**12. A signature on the evidence head.** `him` then `tree`
+**15. A signature on the evidence head.** `him` then `tree`
 The chain is a hash chain with no signature on the head, so anyone with write access to the card can recompute it
 end to end. What it would take: sign the head with a key the device does not hold, and check that signature when
-the card is read. That is the station's second job and it cannot land before item 11.
+the card is read. That is the station's second job and it cannot land before item 14.
 *Why here:* it is the largest single hole in what the device claims to prove, and it is the one a buyer will ask
 about first.
 
-**13. Card writes from the network: a token or not.** `him` then `tree`
+**16. Card writes from the network: a token or not.** `him` then `tree`
 `/put` is reachable from the network behind the management token the device shows on its own screen, and the
 card-write effect is recorded rather than gated: the code writes the proof "ungated: management token" and its own
 comment says whether a signed scope should also be required is an open decision with the user. The answer decides
-whether `CARD_WRITE` is wired as a gate (item 9) or left as a record.
+whether `CARD_WRITE` is wired as a gate (item 11) or left as a record.
 
-**14. What the Evidence button records.** `him` then `tree`
+**17. What the Evidence button records.** `him` then `tree`
 Today the button writes one fixed sentence ("operator note: passive survey, no active testing performed") to one
 fixed filename, `note-0001.txt`, so a second press answers "already in the case" and the operator's own words never
 enter the record. The decision is what the artifact should be - a typed note, a named observation, a template with
 fields - and it decides the artifact's kind, its fields and what reads it back (item 4). C01, "RECORD WRITTEN", is
 the claim it serves.
 
-**15. Where the manifest lives (Q96).** `him` then `tree`
+**18. Where the manifest lives (Q96).** `him` then `tree`
 The boot trust check verifies `manifest.bin` against `manifest.sig`, but the manifest lives on the storage partition,
 and a mount failure makes the boot UNCHECKED and allowed. The code comment names three candidates - a dedicated
 internal partition, NVS, or the manifest region inside the app image - and records his leaning (keep it allowed for
@@ -200,42 +226,42 @@ The session's own numbers, from 88 rendered frames and the harness's layout reco
 the pattern list: at 240x135 the content area is 89 px, which is four 20 px rows, and the pages are written as if it
 were taller. Where the reference's patterns overlap the four decisions below, these replace them.
 
-**16. State before prose on every app page.** `tree`
+**19. State before prose on every app page.** `tree`
 Defense Center spends all 89 px of its content area on a paragraph that needs 135, so its state word and every
 counter sit behind it. One change in `hb_app_panel`, inherited by every app: the state word first, prose after it.
 
-**17. A badge only where the tile's state differs from the screen's.** `tree`
+**20. A badge only where the tile's state differs from the screen's.** `tree`
 A badge that repeats what the page already says costs the label its room. Drawing it only where the tile differs
 gives each label back about 74 px.
 
-**18. One footer shape on every panel.** `tree`
+**21. One footer shape on every panel.** `tree`
 Position, plus the one action on the focused object. The footer's shape differs by page and by board today.
 
-**19. The launcher at 240x135 is a list, not a grid.** `tree`
+**22. The launcher at 240x135 is a list, not a grid.** `tree`
 At 240x135 the launcher shows 2 of 20 tiles and says "18 MORE" where a list would show 4, and the 170x320 panel
 already renders a list, so 135 is the only panel still using a grid it cannot afford. This is one concrete answer
-to item 6's question about what the smallest panel gives up.
+to item 8's question about what the smallest panel gives up.
 
-**20. The reference's remaining patterns, in its own order.** `tree`
+**23. The reference's remaining patterns, in its own order.** `tree`
 1, 2, 7 and 8 first (output promoted to a full screen; frame-based pagination at 135; loading as a named state with
 elapsed time and cancel on every scan; empty state as a sentence on Wi-Fi, BLE, Files and Sensors), then 3, 4 and 5
 (repeat and acceleration on a long list; marquee only on the selected row; disabled entries skipped), which need the
-list model to expose selection and refusal to a host test - item 5 - and then 10 and 9 (the boot gate with a
-countdown; the one-screen first run). Pattern 6 is item 8.
+list model to expose selection and refusal to a host test - item 7 - and then 10 and 9 (the boot gate with a
+countdown; the one-screen first run). Pattern 6 is item 10.
 
 One line of caution for whoever reads the frames: in the harness the intro does not advance, and frames 1 to 3 are
 byte-identical, so no claim about the intro may rest on them.
 
 ### Band 4: features (existing first, then one new)
 
-**21. The Sub-GHz receive path.** `tree`, then `card` to prove it
+**24. The Sub-GHz receive path.** `tree`, then `card` to prove it
 C12 is a STUB: `app_subghz.c` draws module status and nothing else, there is no receive parser, and
 `hb_hal_subghz_present()` is false on every profile. This is the one capability in the matrix that is promised,
 registered, and absent.
 *Why here:* of everything missing it is the one that changes what the device is. It is also the first place a
 "power" claim can be made honestly, because a received frame can be shown and counted.
 
-**22. The card and the Terminal.** `tree`, then `card`
+**25. The card and the Terminal.** `tree`, then `card`
 The phase-4 feature: keyboard input in the Terminal on keyboard boards, a card read on first insert with the erase
 behind a yes, the device recognising its own card, a sealed form, the filtered tool library with every refusal
 recorded. Four questions have to close in `docs/DECISIONS.md` before any code: key storage on a part with no secure
@@ -244,7 +270,7 @@ mid-write, how the library is signed and updated, and whether the sealed form is
 filesystem-level scheme.
 *Why here:* it is the one new feature that serves an old one, which is the shape his standing rule allows.
 
-**23. The comparison block.** `him` (it is being researched now)
+**26. The comparison block.** `him` (it is being researched now)
 A place in the queue for the gap list the comparison produces: what other firmwares do that this one does not, in
 intelligence and in power, ordered by what it buys the device. **The contents are pending.** Nothing here invents
 them; when the research lands, its items sort into this band by the same three tests, and the evaluation he asked
@@ -252,14 +278,14 @@ for is written from the same evidence.
 
 ### Band 5: needs a card (no date, and nothing above waits on it)
 
-**24. Q279's six measurements.** `card`
+**27. Q279's six measurements.** `card`
 Per-line flush latency p50/p99/max over 10 000 lines at the 256 KB cap, with the part number and filesystem beside
 the numbers; the worst single stall against the 20 ms lock timeout with `s_dropped` at 0 or counted; the first
 write after an open, measured alone; a 1 000-line burst with what was dropped and what the page says; a full card
 and a card that refuses the open, in the page's own words; and the frame rate across a burst. The open decision
 this settles: whether the lock covers the flush at all. All six are written out in `docs/DECISIONS.md`.
 
-**25. The eleven hardware rows.** `card`
+**28. The eleven hardware rows.** `card`
 Q24 battery ADC against a voltmeter at three states; Q34 a scan stopped mid-dwell then a BLE scan, twenty times;
 Q35 leases past 255 and a mode change with one held; Q36 a drive on every flash pin, refused by name before the
 write; Q37 an input that fails to init and then answers; Q63 a probe off the UI task, longest frame measured;
@@ -267,15 +293,15 @@ Q66 walk-versus-still detection rates; Q70 a discharge curve against a calibrate
 with the radio busy; Q73 the same press at three durations, idle and busy; Q74 encoder detents against felt clicks
 at three speeds. Each line in `docs/HARDWARE-VERIFICATION.md` says what a pass looks like.
 
-**26. First boot on each board.** `card`
+**29. First boot on each board.** `card`
 The panel init, the PSRAM allocation, the two SPI2 configurations agreeing, and the input drivers on glass. This is
 the check that decides whether any of the above is a product.
 
 ### Band 6: keep visible, not work now
 
-**27. The residual and unverified rows.** `tree`
+**30. The residual and unverified rows.** `tree`
 Q271: the path from a state hide to the glass is unproven and its plant did not reproduce, so it stays open and a
-report that calls it closed is to be corrected - item 5 is what closes it. Q303: Defense and Terminal need a fixture
+report that calls it closed is to be corrected - item 7 is what closes it. Q303: Defense and Terminal need a fixture
 that fills their lists before their count rows count. Q282 and Q299 are open because the auditor has not re-read them
 yet, not because they are believed wrong: that is verification owed, and it is not counted as work above. Q307 is
 closed at `d630462` and its row is kept in band 1. And the audit's unread faces will produce more; they land here
@@ -295,32 +321,37 @@ case file attributable; a record for every refusal makes the file complete; a re
 decaying. They are cheap, they are the base of everything the device claims, and they get more expensive with each
 surface that lands without them.
 
-**Item 5 is next because it changes what a check can ask.** The tree's evidence base is frames: a screen is proven by
+**Items 5 and 6 are under a day each and they are what makes the record checkable afterwards.** The chain gets a call
+site, so a chain that is wrong is refused where it is written or where a case is opened instead of waiting for
+somebody to type the console command; and every log line carries the build hash and the boot id, so a log copied off
+a device says which image produced it.
+
+**Item 7 is next because it changes what a check can ask.** The tree's evidence base is frames: a screen is proven by
 a rendered picture and a rule read off a layout report. That is enough for geometry and not enough for state, which
 is why Q271 has now survived two probes that could not tell the fixed tree from the broken one. Three of this
 morning's closures move from frame to assertion with it; the rest stay where they are, because a frame is the right
 evidence for what a page looks like and the wrong evidence for what a widget's visibility flag says.
 
-**Item 6 is what is left of the layout shape, and it is the harder half.** He has now seen that shape five times in
+**Item 8 is what is left of the layout shape, and it is the harder half.** He has now seen that shape five times in
 two days: a value that does not fit, a check that asks the wrong question, a page that loses a row, a string cut to
 nothing, and a checker that could not see a tile. Each was fixed one page at a time. Q307, the value column, was one
 of them and it closed at `d630462`; the 135 px grammar is the one that is a design question rather than a constraint,
 because at that size the page cannot hold what the 320 px page holds and the choice is what it gives up.
 
-**Item 7 is item 1's argument one page over.** The checker that passed 66 of 66 while a 135 px paragraph sat in 89 px
+**Item 9 is item 1's argument one page over.** The checker that passed 66 of 66 while a 135 px paragraph sat in 89 px
 was asking whether a row overflowed and the thing on screen was a tile. That is not a missing rule, it is a rule that
 cannot fail, and it is the one item in band 1 that the GUI session and the audit both point at.
 
-**Item 8 is the reference's own completion gate**, and it goes before the other nine patterns because it changes
+**Item 10 is the reference's own completion gate**, and it goes before the other nine patterns because it changes
 the action bar and the body is sized from the bar.
 
-**Item 9 is the one that decides whether the token work is real.** The gate's header claims twelve effects; at this
+**Item 11 is the one that decides whether the token work is real.** The gate's header claims twelve effects; at this
 commit it decides four, and the four that matter most for "power" - radio transmit, card write, IR transmit, erase -
 are a comment, a record, a gate nothing calls, and nothing.
 
-**The decisions are in their own band, and they gate three things only.** The station (item 11) gates the signature
-on the head (item 12) and the manifest's home (item 15). The card-write token (item 13) gates how `CARD_WRITE` is
-wired. The Evidence button (item 14) decides one artifact's shape. None of the ten items in band 1 waits on any of
+**The decisions are in their own band, and they gate three things only.** The station (item 14) gates the signature
+on the head (item 15) and the manifest's home (item 18). The card-write token (item 16) gates how `CARD_WRITE` is
+wired. The Evidence button (item 17) decides one artifact's shape. None of the twelve items in band 1 waits on any of
 them, which is why the queue can move while he decides.
 
 **Band 3 comes before the features because it is cheaper and because it is his ask.** Four of its five items are one
@@ -333,7 +364,7 @@ exactly the order he has asked us to avoid: improve what exists, then add one th
 
 **What this re-cuts.** The four-phase queue was ordered by feature area. Phase 1 closed; phase 2 delivered the audit
 and the reference, and its contents are now bands 1 to 3 here. What was phase 3 (security and provisioning) is items
-11 to 15, and what was phase 4 (the card) is item 22. The phases are not replaced as a record; the order inside and
+14 to 18, and what was phase 4 (the card) is item 25. The phases are not replaced as a record; the order inside and
 between them is what changed, because the audit turned up design work that no phase owned.
 
 ---
@@ -361,10 +392,10 @@ the register wins and this file is corrected.
 
 | # | the question, in his words | what the code does today | what each answer changes |
 | --- | --- | --- | --- |
-| 11 | does the device get a provisioning station? | `tools/station/` is a README; tokens are verified on the device and signed nowhere; the host vectors use a 32-bit hash stand-in | yes: item 12 (signature on the head) and item 15 (where the key lives) become buildable, and the token path can be shown end to end. no: the token stays a verifier with nothing to verify, and the evidence chain stays recomputable by anyone holding the card |
-| 13 | does a remote write to the card need a scope token? | `/put` needs the management token the device shows on its own screen; `CARD_WRITE` is recorded, with the proof string "ungated: management token" | yes: `CARD_WRITE` is wired as a gate (item 9) and a card write needs an operator, a scope and a window. no: the record says a write happened and cannot say who approved it |
-| 14 | what exactly does the Evidence button record? | one fixed sentence to one fixed filename; a second press answers "already in the case" | it fixes the artifact's kind and fields, and gives item 4 something to read back |
-| - | burn policy for production units | unset; development units stay unencrypted, and the eFuse decision cannot be undone on a unit | it decides whether the provisioning ceremony is a build step or a bench procedure |
+| 14 | does the device get a provisioning station? | `tools/station/` is a README; tokens are verified on the device and signed nowhere; the host vectors use a 32-bit hash stand-in | yes: item 15 (signature on the head) and item 18 (where the key lives) become buildable, and the token path can be shown end to end. no: the token stays a verifier with nothing to verify, and the evidence chain stays recomputable by anyone holding the card |
+| 16 | does a remote write to the card need a scope token? | `/put` needs the management token the device shows on its own screen; `CARD_WRITE` is recorded, with the proof string "ungated: management token" | yes: `CARD_WRITE` is wired as a gate (item 11) and a card write needs an operator, a scope and a window. no: the record says a write happened and cannot say who approved it |
+| 17 | what exactly does the Evidence button record? | one fixed sentence to one fixed filename; a second press answers "already in the case" | it fixes the artifact's kind and fields, and gives item 4 something to read back |
+| 13 | whether the first unit burns the fuses, which is the burn policy | unset; development units stay unencrypted, and the eFuse decision cannot be undone on a unit | it decides whether the provisioning ceremony is a build step or a bench procedure |
 | - | the lawful-use statement and legal review | `docs/LAWFUL-USE.md` exists; no review has happened | nothing in the queue depends on it, but nothing may be sold before it |
 
 My recommendation on the first, and the reason: **yes, the minimum station**, because until one exists no signed
@@ -396,11 +427,11 @@ That is a recommendation, not a finding; the register does not pick for him.
    before them can be attributed to a device or an engagement.
 3. **A record for every refusal and every failed write** (item 3): the case file is the product, and a refusal
    nobody wrote down is a decision that happened and a record that did not.
-4. **A runner that can read widget state** (item 5): it moves Q266, Q299 and Q306 from frames to assertions, and it
+4. **A runner that can read widget state** (item 7): it moves Q266, Q299 and Q306 from frames to assertions, and it
    is what Q271 and the four state-carrying GUI patterns are waiting for.
-5. **The 135 px rule** (item 6): fifteen pages already lose a row and now say so; the rule stops the next twenty.
-6. **A gate that fails when a registered string is shortened** (item 7): five strings reach the glass cut today and
+5. **The 135 px rule** (item 8): fifteen pages already lose a row and now say so; the rule stops the next twenty.
+6. **A gate that fails when a registered string is shortened** (item 9): five strings reach the glass cut today and
    the checker passed 66 of 66 while a 135 px paragraph sat in 89 px, because it asked about a row and the thing was
    a tile.
-7. **The effects the gate only pretends to decide** (item 9): until radio transmit, card write, IR transmit and
+7. **The effects the gate only pretends to decide** (item 11): until radio transmit, card write, IR transmit and
    erase are wired to the gate, the token and the station have nothing to authorise.
