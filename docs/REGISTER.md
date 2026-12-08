@@ -1,5 +1,5 @@
 Qareen register - open rows
-measured at a351453fb3e890464f545e79084524654c74b739: 60 open, 35 closed by measurement (the open total is counted from the rows below, not carried forward)
+measured at a351453fb3e890464f545e79084524654c74b739: 62 open, 35 closed by measurement (the open total is counted from the rows below, not carried forward)
 basis: absent = the code is not there | unreachable = the code is there and no path reaches it | measured = a number from a probe | read = a line read and quoted
 @commit = the commit the row was last measured at. unknown = the row names no commit and predates f5413be, so treat it as older than the code around it.
 
@@ -51,7 +51,7 @@ Q348 | open | read@f5413be | RECOVERY's hazard note is stale and cites the wrong
 Q349 | open | measured@f5413be | erase-flash destroys the evidence it says it preserves
 Q350 | open | measured@a351453 | the band lights radio glyphs from state, never from the owner it names
 Q351 | open | read@a351453 | a refused START is silent on screen
-Q352 | open | measured@a351453 | a refused token install is invisible on the screen that offers it
+Q352 | open | measured@a351453 | a refused token install is invisible on the screen that offers it [amended pass 110: a fourth instance, app_csi.c:46, silent in the log too]
 Q353 | open | read@a351453 | the inbox upload records a card write the gate never approved
 Q354 | open | measured@a351453 | a refusal the operator cannot see is a log entry, not a refusal
 Q355 | open | measured@a351453 | the sweep never sets HB_HOLD_RADIO, so its 0-failed cannot see the band
@@ -63,3 +63,5 @@ Q360 | open | read@a351453 | the class: a record true when written may mislead w
 Q361 | open | measured@a351453 | the console PIN gate covers the gated writes and not `detect reset`, which also records after acting
 Q362 | open | measured@a351453 | the rules window on a millisecond counter that wraps at 49.7 days: a 4.6h-old burst becomes a fresh ALERT (count=101 where the truth is 3), and 0 as a sentinel fires one burst six times
 Q363 | open | read@a351453 | the "Out of scope" figure on Mission Center counts the recon page's own demo calls, and an unconfirmed scope is never counted
+Q364 | open | read@a351453 | every app start hook returns HB_OK, so the device reports a monitor running that never started and the launch refusal path has never executed
+Q365 | open | read@a351453 | Settings discards hb_config_set_i32's result: a failed preference write has no channel to the operator
