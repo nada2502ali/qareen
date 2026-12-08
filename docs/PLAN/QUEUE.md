@@ -1,6 +1,6 @@
 # The queue
 
-40 items: 5 closed, 2 partly done, 33 open, counted from the **State:** line on each item below.
+41 items: 5 closed, 2 partly done, 34 open, counted from the **State:** line on each item below.
 
 Register at the same commit: 67 open, 35 closed at a351453. The two figures are different things and are not added
 together - the queue is planned work, the register is defects, and one piece of work can be both an item and a row
@@ -303,7 +303,6 @@ plants to fail it, in the tree, so a dropped flag is a red gate rather than a qu
 *Item 11a is numbered by letter so that the rest of the queue keeps its numbers; it belongs in this band,
 after item 11, because it is a gate that reports a colour it has not earned.*
 
-### Band 2: needs his decision, then the work lands
 **11b. The card write on the web path is recorded, not gated (Q353).** `tree` **Done at `7e5cbf0`, Q357 included.** **State:** closed @ 7e5cbf0.
 **Landed so far:** the authority input (`hb_authority_t`, values none, scope_token, management_token), the
 per-effect table `HB_EFFECT_AUTH_LIST` beside `hb_gate_effect_perm()` with `HB_EFFECT_AUTH_ROWS` asserted against
@@ -338,6 +337,19 @@ which is already keyed by effect and already answers "what does this effect need
 writing, as asked.
 *Why here:* it is an effect the gate only pretends to decide (item 11) on the one path where a file arriving over the
 network becomes something an operator installs, and it is error class, not a feature.
+**11c. The arm step, and the install that proves a trusted key end to end.** `tree` **State:** open.
+`hb_app_arm()` exists, `hb_app_launch()` does not require it, and nothing calls it: the confirmation step the product
+promises in its own words is prose. The fix is a caller, not a deletion - an ARM control on Recon, launch requiring
+armed for a gated app, and disarm on launch, on END and on the scope ending.
+The second half is the end-to-end install. The trust store now reaches `hb_crypto_keys()` (test_trust walks
+`hb_trust_offer()` to `hb_crypto_keys()`), but nothing in the tree takes a real signature through
+`hb_crypto_verify_msg()` to `hb_scope_install_token_file()` with a key that came from the store. That path exists and
+is compiled by the device build and by `render-crypto`, and no test walks it, which is the shape this queue exists to
+name. It needs mbedtls in the suite, so it is the one item here whose test decides how the suite is built.
+*Why here:* it is the row C03, it is tree work, and the first-use screen is now a path that ends at a key no verifier
+has been shown to use on a real token.
+
+### Band 2: needs his decision, then the work lands
 **12. One plan, one numbering.** `tree` **State:** open.
 The planning documents disagree with the tree and with each other: `docs/PHASES.md` still says the input drivers are
 "not written" and they are; `docs/PLAN-MASTER.md` numbers phases 0 to 5 while the four-phase queue numbers four and
