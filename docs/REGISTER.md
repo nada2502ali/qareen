@@ -1,5 +1,5 @@
 Qareen register - open rows
-measured at a351453fb3e890464f545e79084524654c74b739: 77 open, 35 closed by measurement (the open total is counted from the rows below, not carried forward)
+measured at a351453fb3e890464f545e79084524654c74b739: 79 open, 35 closed by measurement (the open total is counted from the rows below, not carried forward)
 basis: absent = the code is not there | unreachable = the code is there and no path reaches it | measured = a number from a probe | read = a line read and quoted
 @commit = the commit the row was last measured at. unknown = the row names no commit and predates f5413be, so treat it as older than the code around it.
 Q220 | open | measured@a351453 | every web refusal answers 401, including "file transfer is off"
@@ -79,3 +79,5 @@ Q377 | open | read@a351453 | chain_load accepts a head shorter than 64 hex chara
 Q378 | open | read@a351453 | a failed sha256 start still records the upload with an empty digest and a true proof, so the record asserts a hash it never computed
 Q379 | open | read@a351453 | the artifact count on the mission screen and the console is a RAM counter zeroed at boot and at a case change, so a rebooted device shows 0 artifacts for a case whose chain says N
 Q380 | open | read@a351453 | hb_result_str (hb_types.h:191) and hb_label_needs_two (hb_toolkit.h:51) are declared in public headers and defined nowhere; a caller compiles and fails to link
+Q381 | open | read@a351453 | hb_claim_t is an enum in hb_claim.h and a struct in hb_claims.h, so no translation unit can include both; the claim-level mapping and the claim register can never meet
+Q382 | open | read@a351453 | hb_console.h says the one command that changes the device needs the PIN; the code requires the PIN only when one is set, and scope, reboot and the radio switches all change the device
