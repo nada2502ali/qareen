@@ -3298,7 +3298,7 @@ Reachability, stated rather than implied: the row is on the Settings page, and o
 below the fold - the page scrolls (its scroll record says so) and the frame of the page does not show
 it. The proof that the door opens is the pad frame plus the flow's own report, not a picture of the row.
 
-## Q329: the evidence writer had no lock, and the second writer forked the chain
+## Q331: the evidence writer had no lock, and the second writer forked the chain
 
 `hb_evidence_write()` has five callers on at least three tasks and held no lock. Two writers inside
 it at once both read the chain head, both appended a record over it, and `chain_save()` wrote the
@@ -3323,7 +3323,7 @@ and 4 writers inside, and verify reporting the head mismatch. The first cut of t
 the counter at -7, one decrement per refusal, because the regex that routed returns through the
 release point wrapped the two prologue refusals as well; the sign was the tell, not a leak.
 
-## Q330: the documents now name Montserrat, and that is a record of the build, not a reversal
+## Q332: the documents now name Montserrat, and that is a record of the build, not a reversal
 
 `docs/UI/DESIGN-SYSTEM.md` and `docs/LAYOUT.md` said the product draws Spleen; `hb_theme.c` links
 Montserrat and the Spleen face tables were never brought into the tree. The documents were corrected

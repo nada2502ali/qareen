@@ -71,7 +71,7 @@ static bool s_chain_legacy_only;
  * that treated it as absent deleted the good copy in the case directory and then reported broken. */
 static bool s_chain_unreadable;
 
-/* Q329: one writer at a time, and a counter that says whether that is true.
+/* Q331: one writer at a time, and a counter that says whether that is true.
  *
  * hb_evidence_write() has five callers (hb_app.c, hb_gate.c, hb_effect.c,
  * app_mission.c, hb_web.c) and no lock at all. Two of them on two tasks is enough to fork the
@@ -394,7 +394,7 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
     /* Before the prologue, so nothing is held yet: this one returns directly. */
     if (!filename || !data || !hb_hal_storage_mounted()) return HB_ERR_NO_HW;
 
-    /* Q329: taken without waiting. A second writer is refused, not parked. */
+    /* Q331: taken without waiting. A second writer is refused, not parked. */
     if (!s_write_lock) s_write_lock = xSemaphoreCreateMutex();
     /* Nothing is held yet, so this returns directly: the refusal must not release a lock it
      * does not have, and must not decrement a count it never raised. */
@@ -643,7 +643,7 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
 
 size_t hb_evidence_count(void) { return s_count; }
 
-/* Q329: what the writer's own guard saw. Read by host/tests/test_evidence_lock.c; the peak is
+/* Q331: what the writer's own guard saw. Read by host/tests/test_evidence_lock.c; the peak is
  * the assertion that no two writers were ever inside at once. */
 int hb_evidence_in_flight(void) { return atomic_load(&s_in_flight); }
 int hb_evidence_in_flight_peak(void) { return atomic_load(&s_in_flight_peak); }

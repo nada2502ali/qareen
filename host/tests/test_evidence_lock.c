@@ -1,6 +1,6 @@
 // deps: ../../components/qareen/src/core/hb_evidence.c ../../components/qareen/src/core/hb_chain.c ../../components/qareen/src/core/hb_crypto.c ../../components/qareen/src/core/hb_store.c ../../components/qareen/src/core/hb_log.c ../tests/stub_hal.c
 // libs: mbedcrypto pthread
-// Q329: two writers forked the chain.
+// Q331: two writers forked the chain.
 //
 // hb_evidence_write() had no lock. Two tasks inside it at once both read the chain head, both
 // appended a record over it, and chain_save() wrote the later one: one record orphaned, the next
