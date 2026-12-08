@@ -110,6 +110,7 @@ GATES := \
   web-tokens="QAREEN_ROOT=../.. python3 ../tests/check_web_tokens.py" \
   result-codes="QAREEN_ROOT=../.. python3 ../tests/check_result_codes.py" \
   absence-proof="QAREEN_ROOT=../.. python3 ../tests/check_absence_proof.py" \
+  token-display="QAREEN_ROOT=../.. python3 ../tests/check_token_display.py" \
   register="python3 ../tests/check_register.py" \
   docs="$(MAKE) -s docs-check" \
   sweep="$(MAKE) -s sweep"

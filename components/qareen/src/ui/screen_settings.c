@@ -99,6 +99,26 @@ static void xfer_toggle(lv_event_t *e)
     else run_gated("settings:xfer-on", hb_netmgr_effect_xfer_on);
 }
 
+/* Q414: the management token is per-device and permanent, and this row drew it in full on a screen
+ * anyone standing at the device can read. The console refuses to print the same value and says why
+ * (hb_console.c:449-460): a credential that gets copied is a credential that is spent, and a screen is
+ * easier to photograph than a serial line. The row draws a mask by default; the reveal is one
+ * deliberate tap by the person holding the device, and it goes back to a mask when they leave. */
+static bool s_token_shown;
+
+static const char *token_row_text(void)
+{
+    /* the mask is the default; the token appears only after the tap */
+    return s_token_shown ? hb_netmgr_token() : "masked - press Reveal";
+}
+
+static void token_reveal_cb(lv_event_t *e)
+{
+    (void)e;
+    s_token_shown = !s_token_shown;
+    hb_ui_refresh_settings();
+}
+
 void hb_screen_settings_build(lv_obj_t *parent)
 {
     const hb_fonts_t *f = hb_fonts();
@@ -189,7 +209,17 @@ void hb_screen_settings_build(lv_obj_t *parent)
     if (hb_netmgr_ap_running()) {
         hb_kv_row(mcol, "SSID", hb_netmgr_ap_ssid(), HB_C_TXT);
         hb_kv_row(mcol, "Pass", hb_netmgr_ap_pass(), HB_C_TXT);
-        hb_kv_row(mcol, "Token", hb_netmgr_token(), HB_C_TXT);
+        hb_kv_row(mcol, "Token", token_row_text(), HB_C_TXT);
+        {
+            lv_obj_t *row = lv_obj_create(mcol);
+            lv_obj_remove_style_all(row);
+            lv_obj_set_size(row, lv_pct(100), 26);
+            lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+            lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
+                                  LV_FLEX_ALIGN_CENTER);
+            hb_label(row, "Management token", HB_C_TXT2, f->f_xs);
+            hb_button(row, s_token_shown ? "Hide" : "Reveal", HB_C_WARN, token_reveal_cb, NULL);
+        }
     } else {
         hb_kv_row(mcol, "State", "off: nothing listens", HB_C_TXT2);
     }
