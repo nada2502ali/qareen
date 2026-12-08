@@ -36,7 +36,22 @@ proof gate_proof     ok   cbmc gate_proof.c -I"$CORE" --function main --unwind "
 proof gate_symbolic  ok   cbmc gate_symbolic.c -I"$CORE" --function main --unwind 64 --unwinding-assertions
 proof gate_per_effect ok  cbmc gate_per_effect.c -I"$CORE" --function main --unwind 64 --unwinding-assertions
 proof radio          ok   cbmc radio.c -I"$CORE" --function main --unwinding-assertions
-proof fill_proof     ok   cbmc fill/fill_proof.c "$CORE/hb_gate.c" fill/stubs.c -I"$CORE" -Ifill/stub -I"$IFACES" -I"$BOARDS" -DHB_HOST_BUILD --function main --unwind 4 --unwinding-assertions
+# 64 covers two loops: the claim table (30 rows) and the vsnprintf the install path formats through. Both
+# assert their own bound, so if either grows past it this fails loudly with an unwinding assertion rather
+# than passing on a truncated path. The stub for hb_token_verify writes a token the device could be handed
+# and hb_time_unix returns a real instant - before that, the OK branch explored a token no verifier can
+# produce and a clock no device can have, which is how this proof came to report a colour it had not earned.
+#
+# --unwind 96 here, not 64: the flag below stops the static objects being zeroed, so the install path formats
+# longer lines and CBMC's vsnprintf model needs more iterations. Measured, not picked - 64 fails the unwinding
+# assertion, 96 verifies, and the assertion itself is what makes a bound too small loud rather than silent.
+#
+# --nondet-static is load-bearing and its absence is why F1a read green for a week. CBMC zero-initializes
+# objects with static storage, so the stub's `g_verify` was the constant HB_TOKEN_OK, and the F1a block's
+# `__CPROVER_assume(g_verify != HB_TOKEN_OK)` had no satisfying path: every assertion in the refusal branch
+# was vacuously true. Deleting the refusal, writing s_scope.token_installed inside the refusal, and writing
+# it at function entry all stayed green. With this flag the block is reachable and all three plants fail.
+proof fill_proof     ok   cbmc fill/fill_proof.c "$CORE/hb_gate.c" fill/stubs.c -I"$CORE" -Ifill/stub -I"$IFACES" -I"$BOARDS" -DHB_HOST_BUILD --function main --unwind 96 --unwinding-assertions --nondet-static
 proof gate_tip       ok   cbmc fill/gate_tip.c -I"$CORE" --function main --unwind 64 --unwinding-assertions
 # Inverted on purpose: Q96 is open, so W3 must still find the counterexample. The day it stops is news.
 proof w3_counterexample fail cbmc fill/w3.c "$CORE/hb_gate.c" fill/stubs.c -I"$CORE" -Ifill/stub -I"$IFACES" -I"$BOARDS" -DHB_HOST_BUILD --function main --unwind 4 --unwinding-assertions
