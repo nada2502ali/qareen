@@ -1,0 +1,49 @@
+# Q364: every app start hook returns HB_OK, so the refusal path has never run
+
+Status: plan, not implemented. Written from the tree at `e97ac37`.
+
+## 1. What is there
+
+- `hb_app_launch()` (`hb_app.c:170-177`) calls `s->app->start()` and, on a non-`HB_OK` result, logs and returns
+  the result **without** setting `HB_APP_RUNNING`. The refusal machinery is written.
+- No hook in the tree can produce a non-`HB_OK` result: `app_csi`, `app_defense` and `app_wifi` return `HB_OK`
+  unconditionally, and the two hooks that can fail drop their own result inside their bodies.
+- `hb_app.c` is in the host source set (`SRC_HB` in `host/render/Makefile`) and **no suite links it**. So the file
+  is present and untested - the third polarity of today's defect: absent from the image, present but stubbed,
+  present and never linked. All three look like a green build.
+- Consequence in the product: with the radio held elsewhere, Defense sets `RUNNING`, logs "defense started",
+  draws the page, and no frame is ever seen; the terminal's app list says running.
+
+## 2. Order, and why
+
+The refusal path has never executed, so the first change is not a return value - it is bringing a path into
+existence. The test that walks it comes first, with a synthetic failing hook, so the first green is a green on a
+path already known to fail correctly.
+
+## 3. The suite: `host/tests/test_app_start.c`
+
+`hb_app.h`'s `lv_obj_t` is a forward declaration in `hb_types.h:15`, so the suite includes `hb_app.h` without LVGL.
+It links `hb_app.c` and `hb_log.c` and supplies twelve one-line fakes: `hb_boot_id`, `hb_cat_name`,
+`hb_event_publish_simple`, `hb_evidence_write`, `hb_gate_check`, `hb_gate_decision_name`, `hb_perm_check`,
+`hb_scope_confirmed`, `hb_scope_current`, `hb_time_source_str`, `hb_time_unix`, `esp_timer_get_time`. Every one of
+them is a symbol the device build defines, so each gets a line in `stubs-allowed.txt` with its exit condition.
+
+The synthetic app's `start` returns the new code. Four claims, and the file says in a comment that the first one
+alone would have passed on today's code:
+
+1. the state after the failure is `HB_APP_STOPPED`;
+2. the refusal page is what the UI is asked to draw, not the app's own view;
+3. the sentence names the resource that could not be acquired;
+4. the failure is logged.
+
+## 4. The code change
+
+A new result code - not `HB_ERR_STATE`, which means "already running, show the page", so reusing it would draw the
+app that failed to start instead of the refusal. A hook that could not acquire the radio returns it, and the app's
+`start` propagates its body's result instead of dropping it. The three apps that can fail get their result
+returned; the refusal text names the resource.
+
+## 5. Not in this item
+
+The BLE row (`app_ble.c:19-22`, "No devices seen yet" after a refused acquire) is next and separate. Q362's wrap
+detect and Q363's scope counter follow it.
