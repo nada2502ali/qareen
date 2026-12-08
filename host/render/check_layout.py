@@ -32,16 +32,29 @@ RULES = [
     "T2  no label is clipped by an ancestor that does not scroll",
     "T3  the visible part of a cut label is a whole number of line boxes",
     "T5  no label draws a codepoint its face has no glyph for",
-    "T7  the record's budget.status is the frame's status height (Q283)",
-    "T6  a page ends on a whole row or a whole line (D93)",
+    "T7  the record's budget.status is the frame's status height (Q283), and a painted row's box is on the frame",
+    "T8  the page's own record of what it lost is on the glass (Q286/Q290)",
+    "T9  the record's fixture tag agrees with the glass (Q286/Q295)",
     "A4  a drawn string's measured width fits its box",
     "E1  every string the scene declares it must show is present",
+    "E3  a row the page expects in full was shortened by the toolkit (Q233)",
+    "E4  the status band carries the whole verdict, not a shortened one",
+    "E5  a row's label is the string on it that may not be cut",
     "B1  a frame asked for a board is bound to that board's manifest, and the manifest declares a panel",
     "B2  the frame's size is that board's panel size, and the report names that board",
 ]
 
+# Q305: the ids the code is allowed to emit, derived from RULES rather than typed again. This list used to be
+# prose only: it declared eleven rules and the code emitted fifteen, so five ids were in no table at all - two of
+# them written this week - and T6 sat in the table emitted by nothing. A rule that is not declared cannot be
+# cited, and a declared rule that is not emitted is a promise the checker does not keep.
+DECLARED = {line.split()[0] for line in RULES}
+
 # Not asserted here, and why. Stated rather than implied.
 NOT_ASSERTED = [
+    "T6 (D93): a page ends on a whole row or a whole line. It was declared here and emitted by nothing - the"
+    " rule needs the row heights the toolkit laid out, and the record carries boxes, not rows. Moved out of the"
+    " table rather than left in it looking enforced.",
     "A1-A3, A5-A10: the report carries boxes and measured widths but not the "
     "icon ink bounding boxes, the row heights as the toolkit defines them, or "
     "the contrast pairs, so those need either more fields or the pixels",
@@ -68,6 +81,26 @@ def label_matches(have, want):
 
 
 def selftest():
+    """The checker's own cases: the matcher, the table against the code, and one planted frame per rule.
+
+    Q305: the table and the code were two lists kept by hand, and they disagreed - five emitted ids were in no
+    table, T6 was in the table and emitted by nothing. Both directions are asserted here now: the ids the code
+    emits are read out of this file's own source and compared with DECLARED, which is derived from RULES.
+
+    The negatives are the half that keeps the rules alive: a layout with one planted defect, per id, which must
+    fire that id and no other. A rule whose negative stops firing has stopped asserting, and a negative that
+    fires everything proves nothing about the rule it was written for. The base record below is the control: it
+    must produce no failures at all, or every negative is measured against a frame that was already broken.
+    """
+    bad = 0
+
+    def case(ok, msg):
+        nonlocal bad
+        if not ok:
+            bad += 1
+            print("selftest FAIL: " + msg)
+
+    # ---- the matcher (Q233)
     cases = [
         ("Artifacts this session", "Artifacts this session", True),
         ("Artifacts this ...", "Artifacts this session", True),
@@ -76,47 +109,100 @@ def selftest():
         ("Bound", "Expiry", False),
         ("Artifacts", "Artifacts this session", False),
     ]
-    bad = 0
     for have, want, expect in cases:
         got = label_matches(have, want)
-        if got != expect:
-            bad += 1
-            print("selftest FAIL: %r vs %r -> %s, want %s" % (have, want, got, expect))
-    print("check_layout selftest: %d cases, %d failed" % (len(cases), bad))
+        case(got == expect, "%r vs %r -> %s, want %s" % (have, want, got, expect))
+
+    # ---- the table against the code
+    import re
+    src = open(os.path.abspath(__file__)).read()
+    emitted = set(re.findall(r'fail\(out, name, "([A-Z][0-9]+)"', src))
+    case(emitted == DECLARED,
+         "the table and the code disagree: declared and never emitted %s, emitted and never declared %s"
+         % (sorted(DECLARED - emitted), sorted(emitted - DECLARED)))
+
+    # ---- one planted frame per rule
+    def base():
+        return {
+            "board": "t-deck", "w": 320, "h": 240, "page": "selftest", "note": "", "note_drawn": "",
+            "fixture": False, "fixture_tag": False, "scroll": 0, "status_h": 32,
+            "chrome": {"top": 32, "bottom": 0}, "n": 0, "rects": [], "budget": {"status": 32},
+            "texts": [{"t": "OK", "tr": 0, "x1": 10, "y1": 40, "x2": 60, "y2": 55, "tw": 40, "lm": 1,
+                       "sh": 16, "lh": 16, "v": 1, "sc": 1, "miss": 0, "px1": 0, "py1": 32, "px2": 319,
+                       "py2": 200, "psc": 0, "vy1": 40, "vy2": 55}],
+            "axes": "", "expect": [],
+        }
+
+    def one(text, **kw):
+        d = base()
+        d["texts"] = [dict(d["texts"][0], **kw)] if text is None else [dict(d["texts"][0], **text)]
+        return d
+
+    neg = {}
+
+    d = base(); d["texts"][0]["y2"] = 240; d["texts"][0]["vy2"] = 240
+    d["texts"][0]["sc"] = 0; d["texts"][0]["py2"] = 240
+    neg["T1"] = d
+    d = one(None, px1=0, py1=32, px2=100, py2=100, psc=0); d["texts"][0]["x2"] = 200
+    neg["T2"] = d
+    d = one(None, y1=40, y2=60, vy1=40, vy2=50, lh=16)
+    neg["T3"] = d
+    d = one(None, x1=10, x2=340, px2=340)
+    neg["T4"] = d
+    d = one(None, miss=2)
+    neg["T5"] = d
+    d = base(); d["budget"]["status"] = 0
+    neg["T7"] = d
+    d = base(); d["note"] = "CUT 12PX"
+    neg["T8"] = d
+    d = base(); d["fixture"] = True; d["fixture_tag"] = True
+    neg["T9"] = d
+    d = one(None, lm=0, sh=16, lh=16, tw=200, x2=60)
+    neg["A4"] = d
+    d = base(); d["expect"] = ["a string this page does not have"]
+    neg["E1"] = d
+    d = base(); d["expect"] = ["Artifacts this session"]; d["texts"][0]["t"] = "Artifacts this ..."
+    neg["E3"] = d
+    d = base(); d["axes"] = "OBSERVED NONE / CONFIRM NONE"
+    d["texts"][0]["t"] = "OBSERVED NONE / CONFIRM..."
+    neg["E4"] = d
+    d = base(); d["texts"][0]["src"] = "handshake-lab.pcapng"; d["texts"][0]["t"] = "handshake-l..."
+    neg["E5"] = d
+    d = base()
+    neg["B1"] = d       # checked against a board with no manifest, below
+    d = base(); d["w"] = 100; d["h"] = 100
+    neg["B2"] = d
+
+    case(set(neg) == DECLARED,
+         "the negatives do not cover the table: missing %s, extra %s"
+         % (sorted(DECLARED - set(neg)), sorted(set(neg) - DECLARED)))
+
+    control = check_frame(base(), "control", "t-deck")
+    case(not control, "the control frame is not clean: %s" % (control[:3],))
+
+    for want, d in sorted(neg.items()):
+        board = "no-such-board" if want == "B1" else "t-deck"
+        fired = [line.split(": ")[1] for line in check_frame(d, "neg-" + want, board)]
+        case(want in fired, "the negative for %s fired %s" % (want, sorted(set(fired)) or "nothing"))
+        extra = sorted(set(fired) - {want})
+        case(not extra, "the negative for %s also fired %s" % (want, extra))
+
+    print("check_layout selftest: %d matcher cases, %d rules declared, %d emitted, %d negatives, %d failed"
+          % (len(cases), len(DECLARED), len(emitted), len(neg), bad))
     return 1 if bad else 0
 
 
 def fail(out, name, kind, detail):
+    # Q305: an id that is not in the table cannot be cited in a report and cannot be looked up in
+    # docs/LAYOUT.md, so emitting one is a failure of the checker, not a finding about the frame. It raises
+    # instead of being appended: a frame that would otherwise pass must not go green on a rule nobody declared.
+    if kind not in DECLARED:
+        raise SystemExit(f"check_layout: rule id {kind!r} is emitted and not declared in RULES")
     out.append(f"{name}: {kind}: {detail}")
 
 
-def main():
-    if len(sys.argv) > 1 and sys.argv[1] == "--selftest":
-        return selftest()
-    argv = sys.argv[1:]
-    board = None
-    if "--board" in argv:
-        i = argv.index("--board")
-        if i + 1 >= len(argv):
-            print("check_layout: --board needs a board id")
-            return 2
-        board = argv[i + 1]
-        del argv[i:i + 2]
-    if not argv:
-        print("usage: check_layout.py [--board <id>] <name.layout> [name.ppm]")
-        return 2
-    path = argv[0]
-    name = path.split("/")[-1].replace(".layout", "")
-    try:
-        with open(path) as f:
-            d = json.load(f)
-    except OSError:
-        print(f"{name}: FAIL: no layout report at {path} - the frame was not checked")
-        return 2
-    except ValueError as e:
-        print(f"{name}: FAIL: layout report is not JSON ({e})")
-        return 2
-
+def check_frame(d, name, board):
+    """Every rule below, over one parsed layout record. Returns the failures."""
     W, H = int(d["w"]), int(d["h"])
     texts = d.get("texts") or []
 
@@ -344,6 +430,37 @@ def main():
             fail(out, name, "E5",
                  f"row label '{drawn[:32]}' is shortened; the row was built with '{src[:48]}'")
 
+    return out
+
+
+def main():
+    if len(sys.argv) > 1 and sys.argv[1] == "--selftest":
+        return selftest()
+    argv = sys.argv[1:]
+    board = None
+    if "--board" in argv:
+        i = argv.index("--board")
+        if i + 1 >= len(argv):
+            print("check_layout: --board needs a board id")
+            return 2
+        board = argv[i + 1]
+        del argv[i:i + 2]
+    if not argv:
+        print("usage: check_layout.py [--board <id>] <name.layout> [name.ppm]")
+        return 2
+    path = argv[0]
+    name = path.split("/")[-1].replace(".layout", "")
+    try:
+        with open(path) as f:
+            d = json.load(f)
+    except OSError:
+        print(f"{name}: FAIL: no layout report at {path} - the frame was not checked")
+        return 2
+    except ValueError as e:
+        print(f"{name}: FAIL: layout report is not JSON ({e})")
+        return 2
+
+    out = check_frame(d, name, board)
     if out:
         print(f"{name}: FAIL: {len(out)} violation(s)")
         for line in out[:20]:
