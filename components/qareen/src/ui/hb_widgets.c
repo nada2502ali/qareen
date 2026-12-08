@@ -4,6 +4,7 @@
 #include "hb_hal.h"
 #include "hb_hal.h"
 #include "hb_theme.h"
+#include "hb_versions.h"
 #include "hb_sys.h"
 #include "hb_log.h"
 #include "hb_icons_px.h"
@@ -263,13 +264,21 @@ lv_obj_t *hb_status_bar(lv_obj_t *parent)
     lv_obj_set_style_pad_column(left, 8, 0);
     lv_obj_set_user_data(left, (void *)"left");
     /* The mark is the whole brand in the strip: the mark and the wordmark are the same claim - this is a
-     * Qareen - and one of them is enough, while the version chip is build information that belongs on an
-     * about page, not in a strip whose job is to say what state the device is in. Measured: the left cluster
-     * was 139 px of mark, wordmark and version chip against a right cluster of 213 px, so the widest board
-     * was 60 px over and the 170 px boards 220 px over - and the wordmark was paid for by the percentage,
-     * the storage tag and the glyphs an operator actually reads. */
+     * Qareen - and one of them is enough. Measured when the wordmark was dropped: the left cluster was 139 px
+     * of mark, wordmark and version chip against a right cluster of 213 px, so the widest board was 60 px
+     * over and the 170 px boards 220 px over. The version is back by the owner's ruling, and it pays for
+     * itself out of the shed order rather than out of the items beside it: it is the first step the fit
+     * takes, so the bars that cannot hold it lose the build number and nothing else. The wordmark stays
+     * gone. */
     lv_obj_t *logo = hb_logo(left, 16, HB_C_TXT2, HB_C_CYAN);
     lv_obj_set_user_data(logo, (void *)"logo");
+    /* The version is chrome, not a settings field: it is a fact about the image the device booted, and a
+     * person looking for it should not have to find the page that happens to have room for it. It sits here
+     * and it is the first thing the fit gives up (k_strip_steps above), so a board too narrow for the bar
+     * loses the build number before it loses the charge or the time. The number is read from the macro: a
+     * typed version is a string that lies the first time the firmware is bumped. */
+    lv_obj_t *ver = hb_chip(left, HB_FW_VERSION, HB_C_TXT2);
+    lv_obj_set_user_data(ver, (void *)"ver");
     /* The fixture tag lives here, in the one element every page carries, because
      * a tag that lives inside a panel is a tag the next app forgets. Ten apps
      * draw values from the host HAL and only two of them had a panel that
@@ -425,6 +434,12 @@ struct strip_step { const char *tag; bool compact; };
 /* The order, at file scope because the fit now runs more than once per refresh: the note gives up its detail
  * and the bar is measured again, so the table is one table and not a copy in each pass. */
 static const struct strip_step k_strip_steps[] = {
+        /* The version goes first, ahead of everything an operator reads. The strip's order is what is worth
+         * least first, and build information is worth least of all: the percentage, the card, the two radio
+         * glyphs, the owner's mark, the charge and the time are all facts about the device now, while the
+         * version is a fact about the image it booted. A narrow board gives up the version and keeps the
+         * rest; a board with room draws it. */
+        { "ver",     false },
         { "pct",     false },
         { "logo",    false },
         { "fat",     false },
