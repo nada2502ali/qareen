@@ -368,9 +368,14 @@ static void dump(const char *name)
         /* Q235: the report says which board it is a frame of, so the checker can bind it to that board's
          * manifest instead of trusting whatever size the report happens to carry (Q237). */
         const char *bid = hb_caps_active() ? hb_caps_active()->board : NULL;
-        fprintf(j, "{\"board\":\"%s\",\"w\":%d,\"h\":%d,\"page\":\"%s\",\"status_h\":%d,"
+        /* Q286: the record carries the note the page says it lost, so a checker can hold the state to the frame
+         * instead of trusting an instrumented build. Empty when the page lost nothing, never absent: a field a
+         * checker may skip is a field that lies for free. */
+        fprintf(j, "{\"board\":\"%s\",\"w\":%d,\"h\":%d,\"page\":\"%s\",\"note\":\"",
+                bid ? bid : "", W, H, hb_ui_current_app()[0] ? hb_ui_current_app() : "home");
+        json_esc(j, hb_app_fit_note());
+        fprintf(j, "\",\"status_h\":%d,"
                    "\"chrome\":{\"top\":%d,\"bottom\":%d},\"n\":%u,\"rects\":[",
-                bid ? bid : "", W, H, hb_ui_current_app()[0] ? hb_ui_current_app() : "home",
                 hb_ui_status_height(), hb_ui_status_height(), hb_ui_activity_height(),
                 (unsigned)n);
         for (uint16_t i = 0; i < n; i++) {

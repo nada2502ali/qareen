@@ -7,9 +7,6 @@
 #include <stdio.h>
 #include <string.h>
 
-/* Q262: the note that says what did not fit, drawn on the panel that has no header band to put it in. */
-static lv_obj_t *s_fit_state, *s_fit_axes;
-static void box_fit_sink(const char *note);
 
 #define HB_OPT_MAX 12
 
@@ -281,18 +278,9 @@ lv_obj_t *hb_appbox_begin(lv_obj_t *parent, const char *scope, const char *icon_
          * font the axes needs 82% of a 240 px row, and with the state beside it the
          * axes lost its third fact ("...CF NONE R"). The state is still spoken by
          * the footer (READY / SCANNING), so nothing is hidden by dropping it here. */
-        /* Q262: on this panel there is no header band, so the note that says what did not fit is drawn
-         * here, in the slot the state word would have used - the footer already speaks the state on a short
-         * panel - and the axes give up the width it needs, because "this page lost a row" is worth more than
-         * the axes' third word. */
-        c->state = hb_label(r2, "", HB_C_WARN, f_micro);
+        c->state = hb_label(r2, "", HB_C_TXT2, f_micro);
         lv_obj_set_style_pad_left(c->state, 4, 0);
-        lv_obj_set_height(c->state, (lv_coord_t)lh_micro);
-        lv_label_set_long_mode(c->state, LV_LABEL_LONG_DOT);
-        lv_obj_add_flag(c->state, LV_OBJ_FLAG_HIDDEN);
-        s_fit_state = c->state;
-        s_fit_axes = ax;
-        hb_app_fit_sink(box_fit_sink);
+        if (hb_ui_header_in_box()) lv_obj_add_flag(c->state, LV_OBJ_FLAG_HIDDEN);
     } else {
         lv_obj_set_flex_flow(strip, LV_FLEX_FLOW_ROW);
         lv_obj_set_flex_align(strip, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
@@ -310,8 +298,6 @@ lv_obj_t *hb_appbox_begin(lv_obj_t *parent, const char *scope, const char *icon_
         /* Fixture tagging is the status bar's job now: see the comment in the
          * short-panel branch above. */
 
-        s_fit_state = NULL;   /* this panel draws the note in the header band, not here */
-        s_fit_axes = NULL;
         c->state = hb_label(strip, "", HB_C_TXT2, f_micro);
         lv_obj_set_style_pad_left(c->state, 4, 0);
         // 170 px holds an icon, a scope chip and one word; a second word is what
@@ -694,32 +680,10 @@ const char *hb_appbox_get_footer(lv_obj_t *box)
     return (c && c->footer) ? lv_label_get_text(c->footer) : "";
 }
 
-/* The surface that draws the fit note on a panel with no header band. One box is on screen at a time and
- * it is rebuilt per page, so the pointers are set by the build and cleared with the page. */
-static void box_fit_sink(const char *note)
-{
-    if (!s_fit_state) return;
-    if (!note || !note[0]) {
-        lv_obj_add_flag(s_fit_state, LV_OBJ_FLAG_HIDDEN);
-        if (s_fit_axes) lv_obj_clear_flag(s_fit_axes, LV_OBJ_FLAG_HIDDEN);
-        return;
-    }
-    /* One line, one meaning: the note takes the line while it shows and the axes comes back when it clears.
-     * Sharing the line gave "CF N..RECORD 22PX CUT" on the 240x135 panel - two unreadable halves where the
-     * panel could hold one readable fact. The rarer state wins: the note fires on none of the 220 frames and
-     * the axes is on every one of them. */
-    lv_label_set_text(s_fit_state, note);
-    lv_obj_clear_flag(s_fit_state, LV_OBJ_FLAG_HIDDEN);
-    if (s_fit_axes) lv_obj_add_flag(s_fit_axes, LV_OBJ_FLAG_HIDDEN);
-}
-
 void hb_appbox_set_state(lv_obj_t *box, const char *text, uint32_t color)
 {
     box_ctx_t *c = ctx_of(box);
     if (!c || !c->state) return;
-    /* Where the band is missing the state slot carries the fit note, and a page that lost a row is the
-     * more important of the two: the footer already speaks the state there. */
-    if (hb_ui_header_in_box() && hb_app_fit_note()[0]) return;
     lv_label_set_text(c->state, text ? text : "");
     lv_obj_set_style_text_color(c->state, hb_hex(color), 0);
 }

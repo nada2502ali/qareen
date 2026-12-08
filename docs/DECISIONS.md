@@ -2913,7 +2913,42 @@ against the next page that does, and the two frames attached to the commit are h
 (HB_FIT_FORCE / HB_FIT_FORCE_SHORT) that prove the state draws and fits; they say nothing about how often a
 person would see it.
 
-Known gap, named rather than hidden: on the 240x135 cardputer the thirteen apps that build with hb_app_panel have
-no header band and no box, so their pages have no surface for the note (budget on that panel: status 32, header
-0, actions 0, activity 0, content 103 - the strip and the body are the whole screen). The two box apps do show
-it. Fixing that is a layout decision for the smallest panel, not a place to draw a chip over the record.
+Known gap at the time, now closed by Q286 below: on the 240x135 cardputer the thirteen apps that build with
+hb_app_panel have no header band and no box, so their pages had no surface for the note (budget on that panel:
+status 32, header 0, actions 0, activity 0, content 103 - the strip and the body are the whole screen). The two
+box apps showed it and the rest did not. Q286 moved the note to the strip, which every page carries.
+
+## Q286: the note draws where the fixture tag draws, and the record has to agree
+
+The state this commit fixes: the condition fired on the cardputer (266 px cut on app-mission) and nothing reached
+the frame, because the sink was bound by a surface that exists on some pages only - the header band, and the app
+box where there is no band. A page with neither kept the band sink, which is bound and draws nothing on a panel
+with no band, so the sink reported itself bound while the frame carried nothing. Of the 17 cardputer app frames,
+3 drew the note and 14 did not. The frames that showed it were made by setting HB_FIT_FORCE by hand, which is not
+a fixture: nothing in the tree set it.
+
+Candidates:
+
+- F1, bind the box sink from every page. Rejected: it makes the class of page that has no box silent by
+  construction, which is the defect, and it leaves the state drawn on a surface that is only sometimes there.
+- F2, draw it in the status strip, where the SIM tag is - the one surface every page carries on every board.
+  Taken. One sink, one owner, and a page cannot forget to bind it because the strip is built before the page.
+- F3, put the note in the frame record and fail the layout check when a note exists and no text draws it.
+  Taken with F2: without it the state is unobservable in the record, and a state nobody can observe in the frame
+  record is a state that does not exist.
+
+What F2 costs, measured rather than assumed:
+
+- On 240x135 and 320x240 the full note draws in the strip's left cluster after the SIM tag, and the clock moves
+  right and stays: cardputer "CUT 266PX" at 71-135 with 14:07 at 187-225; t-deck "CUT 229PX" at 71-135 with
+  14:07 at 165-203.
+- On a 170 px panel a nine character note takes the clock's whole slot. The bar's own order says the clock and the
+  battery are the last two standing, so the note gives up its number before the bar gives up the time: t-embed
+  draws "CUT" at 71-110 with 14:07 at 117-155. The word stays because a mark that something did not fit is worth
+  more than a blank where it happened; the number comes back if the short form does not buy the clock either.
+- The title no longer gives up width for the note on the panels that have a band: "Mission Center" is whole on
+  t-deck, and the axes line is whole on both banded panels.
+
+Still missing on the banded-less panel, and named in the prints gate rather than left in prose: the strip has room
+for the word and the number and nothing says what the number is about, because those thirteen pages have no claim
+surface at all. That is the same panel budget, and it is the user's decision.

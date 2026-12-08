@@ -120,6 +120,21 @@ def main():
     W, H = int(d["w"]), int(d["h"])
     texts = d.get("texts") or []
 
+    out = []   # Q287: the list the failures go into, before the first check that uses it
+
+    # T8 (Q286): the page's own record of what it lost has to be on the glass. The note is written by the
+    # renderer from the state the page built, and a note that is set and not drawn is the defect this whole
+    # series is about - the state existed, the frame did not show it, and the only witness was a build nobody
+    # ships. Absent field fails, for the same reason T7 does: a field a checker may skip is a field that lies.
+    note = d.get("note")
+    if note is None:
+        fail(out, name, "T8", "the record has no note field - a field that can be absent is not checked")
+    elif note and not any(note in (t.get("t") or "") or
+                          ((t.get("t") or "").strip() and len((t.get("t") or "").strip()) >= 3 and
+                           note.startswith((t.get("t") or "").strip()))
+                          for t in texts):
+        fail(out, name, "T8", "the page says it lost %r and no text in the frame draws it" % note)
+
     # T7 (Q283): the record has to agree with itself. 07-settings carried status_h 32 beside budget.status 0
     # in the same frame and nothing read the field to notice - the budget is written by the renderer and read
     # by no checker, which made a field that lied free of charge. It is read now.
@@ -142,7 +157,6 @@ def main():
         if len(set(seen.values())) > 1:
             fail(out, name, "T7", "the record disagrees with itself: "
                  + ", ".join(f"{k} {v}" for k, v in seen.items()))
-    out = []
 
     if W <= 0 or H <= 0:
         fail(out, name, "T4", f"frame is {W}x{H}")

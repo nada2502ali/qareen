@@ -47,8 +47,11 @@ printf '%s\n' "$out"
 b_lines=$(printf '%s\n' "$out" | sed -n 's/.*unmeasurable volume, 100 writes: \([0-9][0-9]*\) lines.*/\1/p')
 if [ -z "$b_lines" ]; then
   echo "logreserve: FAIL - section B did not run"; exit 1
-elif [ "$b_lines" -ge 100 ]; then
-  echo "logreserve: FAIL - an unmeasurable volume still writes to the card (Q273): $b_lines lines"; exit 1
+elif [ "$b_lines" -gt 31 ]; then
+  # Q288: the bound is the measurement interval, not the 100 the tree wrote when it failed open. At most 31
+  # lines can reach the card before the first check ((s_seq & 31u) == 0), so anything above 31 is a block that
+  # did not take effect on the first check - which is the defect, not a near miss.
+  echo "logreserve: FAIL - an unmeasurable volume still writes to the card (Q273): $b_lines lines, bound is 31"; exit 1
 else
   echo "logreserve: an unmeasurable volume stops the log after $b_lines lines (Q273)"
 fi

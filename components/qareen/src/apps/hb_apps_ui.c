@@ -246,14 +246,12 @@ int hb_app_bar_overflow(void) { return s_bar_overflow; }
 static char s_fit_note[HB_FIT_NOTE_MAX];
 static size_t s_fit_base;      /* length before the "+n" counter, which is rewritten in place */
 static int s_fit_more;
-static void (*s_fit_sink)(const char *note);  /* the surface that draws the note, bound per page */
 
 void hb_app_fit_reset(void)
 {
     s_fit_note[0] = 0;
     s_fit_base = 0;
     s_fit_more = 0;
-    s_fit_sink = NULL;
     s_bar_overflow = 0;
     s_label_overflow = 0;
 #ifdef HB_HOST_BUILD
@@ -270,26 +268,11 @@ void hb_app_fit_reset(void)
 
 const char *hb_app_fit_note(void) { return s_fit_note; }
 
-static void fit_draw(void)
-{
-    if (s_fit_sink) s_fit_sink(s_fit_note);
-}
-
-void hb_app_fit_sink(void (*fn)(const char *note))
-{
-    /* The surface that draws the claim owns the note: the header band where the band exists, the app box
-     * where it does not (a 135 px panel). Both bind when they build, and the last to bind is the one on
-     * screen; the sink is called at once so a note set before the surface existed is not lost. */
-    s_fit_sink = fn;
-    fit_draw();
-}
-
 static void fit_note(const char *fmt, ...)
 {
     if (s_fit_note[0]) {
         s_fit_more++;
         snprintf(s_fit_note + s_fit_base, sizeof(s_fit_note) - s_fit_base, " +%d", s_fit_more);
-        fit_draw();
         return;
     }
     va_list ap;
@@ -297,7 +280,6 @@ static void fit_note(const char *fmt, ...)
     vsnprintf(s_fit_note, sizeof(s_fit_note), fmt, ap);
     va_end(ap);
     s_fit_base = strlen(s_fit_note);
-    fit_draw();
 }
 
 void hb_app_bar_check(lv_obj_t *bar)

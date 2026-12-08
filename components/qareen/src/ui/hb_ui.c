@@ -23,13 +23,11 @@ static bool s_caps_detail;      // the register page is showing one claim, not t
 // The recovery page exists only after a boot that was not verified.
 static lv_obj_t *s_recovery;
 static lv_group_t *s_group;
-static lv_obj_t *s_app_title, *s_app_chip, *s_app_fit, *s_app_fit_row, *s_app_axes, *s_app_workspace, *s_app_actions, *s_app_activity;
+static lv_obj_t *s_app_title, *s_app_chip, *s_app_axes, *s_app_workspace, *s_app_actions, *s_app_activity;
 static lv_obj_t *s_hdr_row1, *s_hdr_row2, *s_hdr_axrow;
 static int s_activity_lines;
 static lv_obj_t *s_app_header;
 static uint32_t s_app_chip_col = HB_C_TXT2;
-static void app_fit_sink(const char *note);   /* Q262: draws what did not fit, beside the claim */
-static char s_title_full[64];                 /* the page name before the note made the row too narrow */
 
 // Chrome heights, derived, in one place.
 //
@@ -869,7 +867,7 @@ void hb_ui_open_app(const char *id)
     /* One page, one note: reset before anything is built. The surface that draws it binds itself during the
      * view - the app box, in the slot the state word uses on a panel with no header band. */
     hb_app_fit_reset();
-    hb_app_fit_sink(app_fit_sink);
+    hb_status_bar_note("");
 
     hb_result_t r = hb_app_launch(id);
 #ifdef HB_HOST_BUILD
@@ -888,7 +886,6 @@ void hb_ui_open_app(const char *id)
     }
     if (r != HB_OK) {
         lv_label_set_text_fmt(s_app_title, "%s", app->name);
-        snprintf(s_title_full, sizeof s_title_full, "%s", app->name);
         // One word, on every panel. "PERMISSION REQUIRED" is a 164 px chip that
         // overflowed a 170 px header and a 320 px one alike; the line underneath
         // already says which permission and why, so the chip only has to say the
@@ -973,7 +970,6 @@ void hb_ui_open_app(const char *id)
     snprintf(s_cur_app, sizeof(s_cur_app), "%s", id);
     hb_app_set_foreground(id);
     lv_label_set_text(s_app_title, app->name);
-    snprintf(s_title_full, sizeof s_title_full, "%s", app->name);
     // The chip carries the capability state, not the category. A reader takes a
     // badge for a verdict, and "LAB" beside a screen the register calls PROVEN is
     // two vocabularies in one place. An app with no claim says so rather than
@@ -1043,7 +1039,7 @@ void hb_ui_open_app(const char *id)
     /* Q262: drawn last, when the header row has a width to measure the chip against. A note set during the
      * build was measured against a row that had not been laid out yet, and a chip measured against nothing
      * is a chip that hides. */
-    app_fit_sink(hb_app_fit_note());
+    hb_status_bar_note(hb_app_fit_note());
     page_show(s_app);
 }
 
@@ -1101,85 +1097,6 @@ const char *hb_ui_app_title_text(void)
  * and a chip that does not fit is a fact that leaves the screen silently, which is the defect this state
  * exists to end. The short form is tried second, and a note that fits in neither is not drawn - the frame
  * record still carries it, and the panel that has the room is named in the commit. */
-/* How far the header row is over its width, in px, with the note in it. Negative means it fits. */
-static int32_t fit_row_deficit(void)
-{
-    if (!s_app_fit_row) return 1;
-    lv_obj_update_layout(s_app_fit_row);
-    int32_t used = 0;
-    uint32_t shown = 0;
-    for (uint32_t i = 0; i < lv_obj_get_child_count(s_app_fit_row); i++) {
-        lv_obj_t *k = lv_obj_get_child(s_app_fit_row, (int32_t)i);
-        if (!k || lv_obj_has_flag(k, LV_OBJ_FLAG_HIDDEN)) continue;
-        used += lv_obj_get_width(k);
-        shown++;
-    }
-    if (shown > 1) used += (int32_t)(shown - 1) * lv_obj_get_style_pad_column(s_app_fit_row, 0);
-    return used - lv_obj_get_content_width(s_app_fit_row);
-}
-
-/* The title gives up width at a word boundary and never with a dot: an ellipsis promises more text, and the
- * note beside it already says what the rest of the row is. "Wi-Fi Lab" becomes "Wi-Fi", not "Wi-Fi ...". */
-static bool title_fit(int32_t width)
-{
-    if (!s_app_title || width <= 0 || !s_title_full[0]) return false;
-    const lv_font_t *f = lv_obj_get_style_text_font(s_app_title, 0);
-    char buf[sizeof s_title_full];
-    snprintf(buf, sizeof buf, "%s", s_title_full);
-    lv_point_t sz;
-    lv_txt_get_size(&sz, buf, f, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-    while (sz.x > width) {
-        char *sp = strrchr(buf, ' ');
-        if (!sp) break;
-        *sp = 0;
-        lv_txt_get_size(&sz, buf, f, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-    }
-    lv_obj_set_width(s_app_title, (lv_coord_t)width);
-    lv_label_set_long_mode(s_app_title, LV_LABEL_LONG_CLIP);
-    lv_label_set_text(s_app_title, buf);
-    return true;
-}
-
-/* Draw one candidate and make room for it: the title is the only item in the row that can be shorter, so it
- * gives up what the note needs - a page that says what it lost is worth a shortened name beside it. */
-static bool fit_try(const char *text)
-{
-    if (!text || !text[0]) return false;
-    hb_chip_set_text(s_app_fit, text);
-    lv_obj_clear_flag(s_app_fit, LV_OBJ_FLAG_HIDDEN);
-    int32_t over = fit_row_deficit();
-    if (over > 0 && s_app_title) {
-        const int32_t tw = lv_obj_get_width(s_app_title) - over - 2;
-        if (tw > 28 && title_fit(tw)) over = fit_row_deficit();
-    }
-    if (over <= 0) return true;
-    lv_obj_add_flag(s_app_fit, LV_OBJ_FLAG_HIDDEN);
-    return false;
-}
-
-static void app_fit_sink(const char *note)
-{
-    if (!s_app_fit) return;
-    if (!note || !note[0]) {
-        lv_obj_add_flag(s_app_fit, LV_OBJ_FLAG_HIDDEN);
-        if (s_app_title) {
-            lv_obj_set_width(s_app_title, LV_SIZE_CONTENT);
-            lv_label_set_long_mode(s_app_title, LV_LABEL_LONG_WRAP);
-            if (s_title_full[0]) lv_label_set_text(s_app_title, s_title_full);
-        }
-        return;
-    }
-    lv_obj_set_style_bg_color(s_app_fit, hb_hex(HB_C_WARN), 0);
-    if (fit_try(note)) return;
-    /* The one wording is what every panel draws; where a row has room for nothing more, the first word says
-     * something was lost and the number it dropped is in the frame record. */
-    char word[8];
-    size_t n = 0;
-    while (note[n] && note[n] != ' ' && n + 1 < sizeof word) { word[n] = note[n]; n++; }
-    word[n] = 0;
-    (void)fit_try(word);
-}
-
 const char *hb_ui_app_chip_text(void)
 {
     lv_obj_t *l = s_app_chip ? lv_obj_get_child(s_app_chip, 0) : NULL;
@@ -1416,9 +1333,6 @@ lv_obj_t *hb_ui_header(lv_obj_t *parent, const char *title, const char *chip, ui
     if (v != HDR_NARROW) {
         c = hb_chip(r1, chip, chip_color);
         lv_obj_add_flag(c, LV_OBJ_FLAG_HIDDEN);
-        s_app_fit_row = r1;
-        s_app_fit = hb_chip(r1, "", HB_C_WARN);
-        lv_obj_add_flag(s_app_fit, LV_OBJ_FLAG_HIDDEN);
     }
 
     // The verdict and the axes each get a line of their own on a narrow panel.
@@ -1441,9 +1355,6 @@ lv_obj_t *hb_ui_header(lv_obj_t *parent, const char *title, const char *chip, ui
         lv_obj_t *cl = lv_obj_get_child(c, 0);
         if (cl) lv_label_set_long_mode(cl, LV_LABEL_LONG_CLIP);
         lv_obj_add_flag(c, LV_OBJ_FLAG_HIDDEN);
-        s_app_fit_row = r2;
-        s_app_fit = hb_chip(r2, "", HB_C_WARN);
-        lv_obj_add_flag(s_app_fit, LV_OBJ_FLAG_HIDDEN);
     }
     lv_obj_t *axrow = r2;
     if (v != HDR_WIDE) {

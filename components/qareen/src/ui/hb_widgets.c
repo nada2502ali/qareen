@@ -221,6 +221,11 @@ static void strip_fit(lv_obj_t *bar);
 /* The bar the fit last worked on, so the harness can re-run the fit at a chosen width and assert the order
  * it sheds in. */
 static lv_obj_t *s_strip_bar;
+static lv_obj_t *s_strip_note;   /* Q286: what did not fit, in the one surface every page carries */
+/* The full wording the page set, kept here because the strip may draw only its first word: on a 170 px panel
+ * the note and the clock cannot both have their width, and the note gives up its number before the bar gives
+ * up the time. Restoring it needs the words the chip no longer holds. */
+static char s_note_text[40];
 static void strip_place_x(lv_obj_t *bar, lv_obj_t *right, bool report);
 static lv_coord_t strip_owner_width(const lv_font_t *f);
 
@@ -274,6 +279,19 @@ lv_obj_t *hb_status_bar(lv_obj_t *parent)
         lv_obj_set_style_border_width(sim, 1, 0);
         lv_obj_set_style_border_color(sim, hb_hex(HB_C_WARN), 0);
     }
+
+    /* Q286: the note that says what did not fit lives here, beside the fixture tag, because the strip is the
+     * one element every page carries - the same argument the tag makes two paragraphs up. The header band does
+     * not exist on a 135 px panel and a page that builds no app box has no second line either, so a note drawn
+     * in either place was a state that did not draw on the panel it was owed for. It is never shed: a bar that
+     * drops the fact when it is crowded has kept the wrong fact, and the shed order below gives up the glyphs
+     * first. */
+    s_strip_note = hb_chip(left, "", HB_C_WARN);
+    lv_obj_set_user_data(s_strip_note, (void *)"fit");
+    lv_obj_set_style_bg_opa(s_strip_note, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(s_strip_note, 1, 0);
+    lv_obj_set_style_border_color(s_strip_note, hb_hex(HB_C_WARN), 0);
+    lv_obj_add_flag(s_strip_note, LV_OBJ_FLAG_HIDDEN);
 
     /* The right cluster is placed, not flexed: as a flex child it was laid out at 226..225 - a negative
      * width - with its children a hundred pixels to its left, so the clock and the battery were never drawn
@@ -390,16 +408,10 @@ static void strip_owner_compact(lv_obj_t *mark)
  * device that sheds its own charge before its own name has its priorities upside down. It also ran once, at
  * build time, so a reading that arrived later pushed the bar back over its width in silence; it runs again
  * after every refresh for that reason. */
-static void strip_fit(lv_obj_t *bar)
-{
-    lv_obj_t *left = strip_item(bar, "left");
-    lv_obj_t *right = strip_item(bar, "right");
-    if (!left || !right) {
-        HB_LOGE("status", "the strip is missing a cluster (%s%s) - nothing is shed rather than the wrong item",
-                left ? "" : " left", right ? "" : " right");
-        return;
-    }
-    const struct { const char *tag; bool compact; } steps[] = {
+struct strip_step { const char *tag; bool compact; };
+/* The order, at file scope because the fit now runs more than once per refresh: the note gives up its detail
+ * and the bar is measured again, so the table is one table and not a copy in each pass. */
+static const struct strip_step k_strip_steps[] = {
         { "pct",     false },
         { "logo",    false },
         { "fat",     false },
@@ -413,8 +425,14 @@ static void strip_fit(lv_obj_t *bar)
         { "owner",   false },
         { "battery", false },
         { "clock",   false },
-    };
-    const size_t n = sizeof steps / sizeof steps[0];
+};
+#define STRIP_STEP_COUNT (sizeof k_strip_steps / sizeof k_strip_steps[0])
+
+/* One pass over the bar: undo the last pass's shedding, place, and shed until the clusters clear. */
+static void strip_fit_pass(lv_obj_t *bar, lv_obj_t *left, lv_obj_t *right)
+{
+    const struct strip_step *steps = k_strip_steps;
+    const size_t n = STRIP_STEP_COUNT;
     /* Q258: the fit sheds until the placement says the two clusters clear each other, not until a sum of
      * child widths says they should. The sum left out what the placement does - the gaps it draws, the items
      * it skips, the boxes it reads back after the layout has taken them - so a bar that fitted by zero was 2
@@ -454,11 +472,69 @@ static void strip_fit(lv_obj_t *bar)
     }
 }
 
+static void strip_note_draw(const char *text)
+{
+    hb_chip_set_text(s_strip_note, text);
+    lv_obj_t *l = lv_obj_get_child(s_strip_note, 0);
+    if (l) lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
+}
+
+/* Q286: the note and the clock are the two things this bar must not lose, and on a 170 px panel a nine
+ * character note takes the clock's whole slot. The order that comment above describes - the clock and the
+ * battery are the last two standing - is the bar's own priority, so the note gives up its detail first: the
+ * word stays, because a mark that something did not fit is worth more than a blank where it happened, and the
+ * number goes only when the number is what costs the time. Two passes, in that order, and the full wording
+ * comes back if the short one does not buy the clock either. */
+static void strip_fit(lv_obj_t *bar)
+{
+    lv_obj_t *left = strip_item(bar, "left");
+    lv_obj_t *right = strip_item(bar, "right");
+    if (!left || !right) {
+        HB_LOGE("status", "the strip is missing a cluster (%s%s) - nothing is shed rather than the wrong item",
+                left ? "" : " left", right ? "" : " right");
+        return;
+    }
+    strip_fit_pass(bar, left, right);
+    const uint32_t clock_bit = 1u << (STRIP_STEP_COUNT - 1);
+    if ((s_fit_shed & clock_bit) && s_note_text[0] && s_strip_note &&
+        !lv_obj_has_flag(s_strip_note, LV_OBJ_FLAG_HIDDEN)) {
+        char word[sizeof s_note_text];
+        size_t w = 0;
+        while (s_note_text[w] && s_note_text[w] != ' ' && w + 1 < sizeof word) {
+            word[w] = s_note_text[w];
+            w++;
+        }
+        word[w] = '\0';
+        if (s_note_text[w]) {   /* there was a second word to give up */
+            strip_note_draw(word);
+            strip_fit_pass(bar, left, right);
+            if (s_fit_shed & clock_bit) {   /* the word was not what cost the clock: put the number back */
+                strip_note_draw(s_note_text);
+                strip_fit_pass(bar, left, right);
+            }
+        }
+    }
+}
+
 /* One pass: every visible item placed by its own area, right-aligned against the strip's right edge less
  * its padding, and registered so the frame report can see it. Called when the bar is built and again after
  * a refresh, because a refresh can hide or show an item - the radio owner's mark is empty until a radio is
  * held - and a pass that ran before that would leave the items beside it in the wrong places. */
 int hb_strip_overlap(void) { return s_strip_overlap; }
+
+void hb_status_bar_note(const char *text)
+{
+    if (!s_strip_note) return;
+    if (!text || !text[0]) {
+        s_note_text[0] = '\0';
+        lv_obj_add_flag(s_strip_note, LV_OBJ_FLAG_HIDDEN);
+    } else {
+        snprintf(s_note_text, sizeof s_note_text, "%s", text);
+        strip_note_draw(s_note_text);
+        lv_obj_clear_flag(s_strip_note, LV_OBJ_FLAG_HIDDEN);
+    }
+    hb_strip_refit();
+}
 
 void hb_strip_refit(void)
 {

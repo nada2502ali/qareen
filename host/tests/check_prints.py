@@ -32,7 +32,24 @@ CALL = re.compile(r"(?<![A-Za-z0-9_])(printf|fprintf|vprintf|vfprintf|dprintf)\s
 # remains, why it is allowed to remain for now, and what is owed. The marker is searched for in the file: a
 # debt whose marker is gone has been paid and the entry must go, or the list becomes a place findings retire
 # into.
-DEBT = []   # Q262's entry left with the fix: the row that loses its source is now named on the glass.
+# Q262's first entry left in 693ff84 with the print it named, and the state it owed was not on the glass on
+# every panel when it left: the note went to the header band, and the cardputer's thirteen app pages have no
+# band. Q286 moves the note to the status strip, which every page carries, so the state is drawn there now.
+# What is still missing on that panel is named here instead: the strip has room for the word and the number,
+# and nothing on a page with no band says what the number is about. The entry comes back with that wording
+# rather than an empty list, because a gate that reports no debt after a fix that leaves a state unqualified
+# is the same defect one layer up.
+DEBT = [
+    {
+        "q": "Q262",
+        "path": "components/qareen/src/ui/hb_ui.c",
+        "marker": "hb_status_bar_note(hb_app_fit_note())",
+        "owed": "on a panel with no header band the note stands alone in the strip: 'CUT 266PX' is on the glass "
+                "and nothing on that page says what was cut. Naming the subject in the strip (a second slot, "
+                "which the 240 px left cluster has and the 170 px one does not) is owed; it is the same panel "
+                "budget that leaves those pages with no claim surface at all.",
+    },
+]
 
 
 def strip_host_only(text):

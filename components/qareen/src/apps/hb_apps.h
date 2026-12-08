@@ -10,8 +10,8 @@ lv_obj_t *hb_app_panel(lv_obj_t *parent, const char *title, int h);
 int hb_app_region_h(void);
 /* Q262: what did not fit on the page being built - a row the body could not hold, a bar wider than its
  * row, a label cut in its cell, a row whose source could not be recorded - as one note, or "" when the page
- * is as designed. hb_app_fit_sink() names the surface that draws it: the chip that carries the page's claim,
- * which is the header band where there is one and the app box where there is not. The note is reset at the
+ * is as designed. The status strip draws it (hb_status_bar_note), because that is the one surface every page
+ * carries. The note is reset at the
  * start of every page, so a page never shows a condition from the page before it. */
 int hb_app_bar_overflow(void);
 int hb_app_label_overflow(void);
@@ -19,7 +19,6 @@ void hb_app_bar_check(lv_obj_t *bar);
 int hb_app_body_compact(void);
 void hb_app_fit_reset(void);
 const char *hb_app_fit_note(void);
-void hb_app_fit_sink(void (*fn)(const char *note));
 void hb_app_body_fit(lv_obj_t *body);
 lv_obj_t *hb_app_bar(lv_obj_t *parent);
 int hb_app_row_h(void);

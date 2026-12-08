@@ -110,6 +110,32 @@ for b in $BOARDS; do
   done
 done
 
+# Q286: the note that says a page did not fit is a state no page in the tree reaches today, so it is rendered
+# as a fixture - from the tree, by this script, on every board - and the frame record plus T8 hold it to the
+# glass. HB_FIT_FORCE is the same knob the harness has for the refusal page: a frame from this proves the state
+# draws and fits, and says nothing about how often a person sees it.
+for b in $BOARDS; do
+  man=../../components/qareen/boards/manifests/$b.json
+  BOARD_ID=$b
+  if ! grep -qE '"width": *"[1-9]' "$man" 2>/dev/null || ! grep -qE '"height": *"[1-9]' "$man" 2>/dev/null; then
+    continue
+  fi
+  rm -rf /tmp/hb-fitnote; mkdir -p /tmp/hb-fitnote
+  if ! HB_OUT_DIR=/tmp/hb-fitnote HB_BOARD=$b HB_FIT_FORCE="CUT 22PX" ./render app mission >/dev/null 2>&1; then
+    echo "FAIL $b fitnote: render exited non-zero"; fail=$((fail+1)); continue
+  fi
+  if [ ! -e /tmp/hb-fitnote/app-mission.layout ]; then
+    echo "FAIL $b fitnote: the fixture wrote no frame"; fail=$((fail+1)); continue
+  fi
+  n=$((n+1))
+  if ! python3 check_layout.py --board "$b" /tmp/hb-fitnote/app-mission.layout /tmp/hb-fitnote/app-mission.ppm > /tmp/chk.out 2>&1; then
+    fail=$((fail+1)); echo "FAIL $b fitnote"; sed -n '1,4p' /tmp/chk.out
+  fi
+  if ! grep -qE '"note":"[^"]' /tmp/hb-fitnote/app-mission.layout; then
+    fail=$((fail+1)); echo "FAIL $b fitnote: the record does not carry the note it forced"
+  fi
+done
+
 # Two checks the frame sweep cannot make. The surfaces check reads the drawn text of the status
 # strip and the settings Clock row and fails when they disagree about whether the device has a time,
 # or when a time is drawn at all before the clock has synced (Q268). The format check keeps the next
