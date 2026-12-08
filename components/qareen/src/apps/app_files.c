@@ -33,15 +33,28 @@ static void fit_name(const char *name, lv_coord_t box, char *out, size_t n)
 static void list_dir(const char *path, int depth)
 {
     DIR *d = opendir(path);
-    if (!d) return;
+    if (!d) {
+        /* Q303: this file draws "Storage is not mounted." for the unmounted case and drew nothing at all for a
+         * directory it could not open, which on this page is indistinguishable from an empty folder. */
+        hb_app_row(s_body, "Folder", "cannot be opened", HB_C_WARN);
+        return;
+    }
     struct dirent *e;
-    int shown = 0;
-    while ((e = readdir(d)) != NULL && shown < 14) {
+    int shown = 0, total = 0;
+    while ((e = readdir(d)) != NULL) {
         if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
-        char full[128];
-        snprintf(full, sizeof(full), "%.96s/%.24s", path, e->d_name);
+        /* Q303: this buffer cut the name at 24 characters, so an entry with a longer name could not be
+         * stat'ed and vanished from the page without a word - the fixture's 30-character pcap was the 25th
+         * file in a directory the page called 24. A path is built from the whole name now. */
+        char full[512];
+        const int fl = snprintf(full, sizeof(full), "%s/%s", path, e->d_name);
+        if (fl < 0 || fl >= (int)sizeof(full)) continue;
         struct stat st;
         if (stat(full, &st) != 0) continue;
+        /* Counted in the walk that draws, so the count and the rows cannot disagree: a second pass over the
+         * directory is a second answer. */
+        total++;
+        if (shown >= 14) continue;
         char right[24];
         const bool is_dir = S_ISDIR(st.st_mode);
         if (is_dir) snprintf(right, sizeof(right), "dir");
@@ -57,6 +70,7 @@ static void list_dir(const char *path, int depth)
         shown++;
     }
     closedir(d);
+    hb_app_list_more(s_body, shown, total);
 }
 
 static void refresh(void)

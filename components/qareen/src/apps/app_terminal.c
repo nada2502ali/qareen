@@ -81,11 +81,17 @@ static void cmd_scope(void)
 
 static void cmd_logs(void)
 {
+    size_t shown = 0;
     for (size_t i = 0; i < 6; i++) {
         hb_log_entry_t e;
         if (!hb_log_get(i, &e)) break;
         out("%s %s\n", e.tag, e.msg);
+        shown++;
     }
+    /* Q303: six lines of a ring that holds up to 160, and the terminal said nothing about the rest. */
+    char more[40];
+    const char *m = hb_app_list_more_str(more, sizeof more, (int)shown, (int)hb_log_count());
+    if (m[0]) out("%s\n", m);
 }
 
 typedef struct { const char *name; uint32_t perm; void (*fn)(void); } cmd_t;

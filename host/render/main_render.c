@@ -518,16 +518,33 @@ static const char *app_fixture(const char *id)
             "assessment-2026-12-08T0112.pcap", "case-0001-notes.txt", "handshake-lab.pcapng",
             "scope-token.json", "log-2026-12-08.txt",
         };
+        /* Q303: the page draws 14 rows and used to say nothing about the rest. A fixture of five files could
+         * not tell a page that counts from a page that draws a constant, so the default is now more entries
+         * than the page holds and the frame shows the count row. HB_FILES_FEW is the other direction: three
+         * files, everything drawn, and the count row must be absent - the half that gets forgotten is the one
+         * that would print "3 of 3" on a complete list. */
         const char *root = "/tmp/hb-scene-storage";
         setenv("HB_STORAGE_ROOT", root, 1);
         mkdir(root, 0700);
         char path[160];
-        for (size_t i = 0; i < sizeof N / sizeof N[0]; i++) {
-            snprintf(path, sizeof path, "%s/%s", root, N[i]);
+        static const char *const FEWN[] = { "case-0001-notes.txt", "handshake-lab.pcapng", "scope-token.json" };
+        const bool few = getenv("HB_FILES_FEW") != NULL;
+        const size_t nfiles = few ? 3 : 25;
+        for (size_t i = 0; i < nfiles; i++) {
+            if (few) snprintf(path, sizeof path, "%s/%s", root, FEWN[i]);
+            else if (i < sizeof N / sizeof N[0]) snprintf(path, sizeof path, "%s/%s", root, N[i]);
+            else snprintf(path, sizeof path, "%s/evidence-%02u.bin", root, (unsigned)i);
             FILE *f = fopen(path, "wb");
             if (!f) continue;
             fputs("fixture\n", f);
             fclose(f);
+        }
+        /* The directory is reused between frames: a stale entry from a longer run would be a row nothing
+         * asked for, and the count would be right about a directory nobody meant to render. */
+        for (size_t i = nfiles; i < sizeof N / sizeof N[0] + 20; i++) {
+            if (i < sizeof N / sizeof N[0]) snprintf(path, sizeof path, "%s/%s", root, N[i]);
+            else snprintf(path, sizeof path, "%s/evidence-%02u.bin", root, (unsigned)i);
+            remove(path);
         }
     }
     return NULL;
