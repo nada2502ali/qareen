@@ -11,7 +11,16 @@ record with a page_scroll and no scroll_proves is a frame that will be read as e
 
 Usage:
   python3 host/tests/check_frames.py <dir-with-layouts> [expected-commit]
-  (expected defaults to the short HEAD of the repo this script lives in)
+  (expected defaults to the short HEAD of the repo this script lives in, and then HEAD^ is accepted
+   too - see Q436 below)
+
+Q436: a frame is rendered before the commit it is evidence for, because the commit does not exist
+while the pixels are being drawn. With the stamp checked against HEAD alone, the honest construction
+(render, then commit, changing nothing else) failed its own check, and the tempting repair was to
+stamp the frame with a commit it was not rendered from. So the default accepts the stamp when it
+equals HEAD or HEAD^ and refuses anything else: HEAD^ is the parent the render was made on top of, and
+a stamp copied from another tree is still refused because it is neither. An expected commit passed on
+the command line is exact - the caller named the commit under test.
 """
 import json
 import subprocess
@@ -25,11 +34,18 @@ def main() -> int:
         print("usage: check_frames.py <dir> [expected-commit]")
         return 2
     d = Path(sys.argv[1])
-    if len(sys.argv) > 2:
+    explicit = len(sys.argv) > 2
+    if explicit:
         want = sys.argv[2]
+        accept = [want]
     else:
-        want = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--short", "HEAD"],
-                              capture_output=True, text=True, check=True).stdout.strip()
+        accept = []
+        for rev in ("HEAD", "HEAD^"):
+            r = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--short", rev],
+                               capture_output=True, text=True)
+            if r.returncode == 0:
+                accept.append(r.stdout.strip())
+        want = accept[0]
     layouts = sorted(d.glob("*.layout"))
     if not layouts:
         print(f"check_frames: no layout records in {d}")
@@ -44,8 +60,8 @@ def main() -> int:
         got = rec.get("commit")
         if not got or got == "unknown":
             bad.append(f"{p.name}: no commit recorded - this frame is evidence for nothing")
-        elif got != want and not want.startswith(got):
-            bad.append(f"{p.name}: rendered from {got}, offered for {want}")
+        elif not any(a == got or a.startswith(got) or got.startswith(a) for a in accept):
+            bad.append(f"{p.name}: rendered from {got}, offered for {' or '.join(accept)}")
         # Freshness: a record can name the right commit while the pixels came from a binary built before
         # the last edit. built_at is when the binary was linked, newest_src the newest source it compiles.
         built_at, newest_src = rec.get("built_at"), rec.get("newest_src")
