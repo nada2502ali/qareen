@@ -50,7 +50,7 @@ def files_under(path):
 
 
 def main():
-    bad = 0
+    bad, scanned = 0, 0
     for pattern, scope, why in REMOVED:
         rx = re.compile(pattern)
         hits = []
@@ -60,6 +60,8 @@ def main():
                     text = p.read_text(encoding="utf-8", errors="ignore")
                 except OSError:
                     continue
+                if p.suffix in (".c", ".h"):
+                    scanned += 1
                 for n, line in enumerate(text.splitlines(), 1):
                     if rx.search(line):
                         hits.append((p.relative_to(ROOT), n, line.strip()[:120]))
@@ -68,6 +70,9 @@ def main():
             bad += 1
     if bad:
         print("check_removed: %d site(s) carry a symbol that was removed on purpose" % bad)
+        return 1
+    if scanned == 0:
+        print("check_removed: no C source under %s - an empty set is not a pass (Q499)" % ROOT)
         return 1
     print("check_removed: %d removed symbol(s) still gone (%s)"
           % (len(REMOVED), ", ".join(sorted({p for p, _, _ in REMOVED}))))

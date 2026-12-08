@@ -45,6 +45,9 @@ def main():
                             print("FAIL %s:%d %s directly (%s): %s" %
                                   (rel, n, what, m.group(1), line.strip()[:90]))
                             fails += 1
+    if seen == 0:
+        print("check_timefmt: no source under %s - an empty set is not a pass (Q499)" % root)
+        return 1
     print("check_timefmt: %d sources, %d offenders" % (seen, fails))
     return 1 if fails else 0
 

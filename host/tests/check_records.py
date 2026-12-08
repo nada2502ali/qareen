@@ -99,6 +99,9 @@ def main():
     if bad:
         print("check_records: %d of %d state-changing calls are silent" % (len(bad), checked))
         return 1
+    if checked == 0:
+        print("check_records: no state-changing call under %s - an empty set is not a pass (Q499)" % ROOT)
+        return 1
     print("check_records: %d state-changing calls, every one reaches a record path (%d recorded "
           "with a reason in records-baseline.txt)" % (checked, recorded))
     return 0
