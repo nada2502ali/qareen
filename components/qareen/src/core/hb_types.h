@@ -146,6 +146,7 @@ static inline const char *hb_result_name(hb_result_t r)
     case HB_ERR_CHAIN_UNCHECKED:     return "a signed head is on the card and this device has no key for it";
     case HB_ERR_CHAIN_UNREADABLE:    return "the chain state opened and could not be read";
     case HB_ERR_ALREADY_RECORDED:    return "already recorded (identical bytes)";
+    case HB_ERR_RESOURCE:            return "the resource this needs is in use";
     case HB_ERR_FULL:                return "the settings partition is full";
     case HB_ERR_VERSION:             return "the settings were written by a newer build";
     default:                         return "unrecognised code";

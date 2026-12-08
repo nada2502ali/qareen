@@ -1,6 +1,6 @@
 # The queue
 
-43 items: 7 closed, 2 partly done, 34 open, counted from the **State:** line on each item below.
+58 items: 7 closed, 2 partly done, 49 open, counted from the **State:** line on each item below.
 
 Register at the same commit: 67 open, 35 closed at a351453. The two figures are different things and are not added
 together - the queue is planned work, the register is defects, and one piece of work can be both an item and a row
@@ -378,6 +378,78 @@ and `test_config_wipe` asserts call counts, not only return values, because the 
 conditions, measured before the fix went back. No frame: the row changes what a boot path returns and adds no
 sentence the operator reads; that sentence is Q384's.
 *Why here:* the row was read as a config defect and is a data-loss defect on the device's own anti-replay floor.
+
+**11f. A forgery count that is incremented and never shown.** `tree` **State:** open.
+`hb_radio.c:352` increments `s_cap_forgeries` when the capture path drops a frame that fails its check, and
+`hb_hal_capture_forgeries()` at :275 is the only reader - and nothing calls it. So the tree counts forgeries and tells
+nobody. The answer is a caller: a forgeries count belongs on the evidence or radio screen, in the same voice as the
+rest of the counters. Deleting it would delete the only measurement of an attack the product claims to notice.
+
+**11g. The event bus has a subscribe nobody calls.** `tree` **State:** open.
+`hb_event_subscribe()` (`hb_event.c:36`) and `hb_event_unsubscribe()` (:48) are the only way anything could listen to
+`hb_event_publish()`, and nothing in the tree calls either. That makes the listener list permanently empty, which
+makes `hb_event_publish()` a log call with extra steps - a defect of the whole bus, not of two functions. Answer is
+one of two: a subscriber that earns the bus (the activity panel is the obvious one), or the bus is deleted and its
+publishers go back to `hb_log`. This one needs a decision with the screens in front of it, not a mechanical caller.
+
+**11h. Same surface, unsubscribe.** `tree` **State:** open. Folded with 11g; kept separate so the row count matches
+the gate's list and so nobody closes 11g by wiring a subscribe with no unsubscribe.
+
+**11i. The publish path with no caller outside its own file.** `tree` **State:** open.
+`hb_event_publish()` (`hb_event.c:54`) is called from `hb_event_publish_simple()` in the same file, and the gate
+counts only callers outside the file. Either the wrapper is the whole public surface and `hb_event_publish()` becomes
+static, or a caller outside the file wants the full event. Read the callers of `_simple` before deciding.
+
+**11j. The trust decision is only called from its own file.** `tree` **State:** open.
+`hb_trust_decide()` (`hb_trust.c:10`) is called at :147 inside the same file. It is the function that decides
+UNPROVEN/TRUSTED, and nothing outside the file can ask it. Either the verify path should ask (a real caller, and the
+first-use screen already says "Trusted from now on" - the reader exists in prose), or it is static.
+
+**11k. The state name, same shape.** `tree` **State:** open. `hb_trust_state_name()` (`hb_trust.c:23`) is called by a
+log line in the same file. The screens print their own words, so this may be static; if a surface should print the
+store's own name for the state, that is the caller.
+
+**11l. The refusal sentence, same shape.** `tree` **State:** open. `hb_trust_refusal()` (`hb_trust.c:35`) is called by
+`refuse()` in the same file. Same answer as 11k, and the two should be decided together.
+
+**11m. Nothing can read the trusted key's PEM.** `tree` **State:** open.
+`hb_trust_pem()` (`hb_trust.c:164`) has no caller, so the verifier never takes the key from the store - which is the
+C03 path in item 11c, seen from the store's side. Answer is a caller, and it is the same work as 11c's end-to-end
+install; if 11c lands, this closes with it.
+
+**11n. Nothing can read the key id.** `tree` **State:** open. `hb_trust_key_id()` (`hb_trust.c:165`) has no caller.
+The record cites a key id; if the evidence writer does not take it from the store it is writing a constant. Read
+`hb_evidence.c` before deciding - the answer may be a caller in the record, which would make the citation true.
+
+**11o. The fingerprint's reader may be a file the gate does not scan.** `tree` **State:** open.
+`hb_trust_fingerprint()` (`hb_trust.c:166`) is referenced from `app_mission.c`, and the gate still lists it, so the
+reference is not a caller the gate counts. Either the call is inside a path the host build does not compile (then it
+is a caller and `check_callers` should learn to see it), or it is dead. Read `app_mission.c` first; this is the one of
+the fifteen most likely to be the check's blind spot rather than the tree's.
+
+**11p. Nothing can replace a trusted key.** `tree` **State:** open. `hb_trust_replace()` (`hb_trust.c:244`) has no
+caller, so a key can be trusted once and never rotated. That is either a deliberate limit to be written down in the
+trust module's header, or missing wiring on the trust screen. The answer decides whether the product can rotate a key
+at all.
+
+**11q. The boot fault is recorded and never read.** `tree` **State:** open. `hb_boot_fault_result()`
+(`hb_bootfault.c:28`) has no caller, so whatever the boot fault path concluded is written and dropped. Q393's boot
+sentence reads something else. Answer is a caller on the surface that already exists, and it is the same defect class
+as Q391.
+
+**11r. The baseline can be written by nobody.** `tree` **State:** open. `hb_baseline_set()` (`hb_baseline.c:40`) has
+no caller, so the baseline the detection path compares against is never updated by anything in the tree. This is the
+largest of the fifteen: either the scan path records what it saw (a caller), or the baseline is a constant and the
+module's header has to say so.
+
+**11s. A case can be created only by its own file.** `tree` **State:** open. `hb_evidence_case_new()`
+(`hb_evidence.c:331`) is called at :358 by the unassigned-case fallback in the same file, so the tree can create a
+case only when it has none. Answer is a caller on the flow that starts a case, or static with the fallback named as
+the only creator.
+
+**11t. The unit id, same shape.** `tree` **State:** open. `hb_evidence_unit_id()` (`hb_evidence.c:348`) is called
+only inside `hb_evidence.c`, three times, all in the record writers. That is a real use inside one file, so the
+answer is most likely static - and the header's promise that a record carries a unit id stays true.
 
 ### Band 2: needs his decision, then the work lands
 **12. One plan, one numbering.** `tree` **State:** open.
