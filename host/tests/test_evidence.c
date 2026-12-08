@@ -35,6 +35,16 @@ int main(void)
     setenv("HB_CARD_ROOT", root, 1);
 
     check("init", hb_evidence_init() == HB_OK);
+    /* The case-less boot write, measured: the fail-frame spec turns its timed variant on whether a record can
+     * be written before any case is opened. It can. The writer does not refuse and does not write a case-less
+     * record either - it creates the case the record lands in, C-<date>-<n>, which is a fact worth stating:
+     * a boot record appears under a case nobody began. */
+    check("init", hb_evidence_init() == HB_OK);
+    char sha0[65] = "";
+    const hb_result_t w0 = hb_evidence_write("boot-note.txt", "boot\n", 5, "test", sha0, sizeof sha0);
+    check("a write with no case open is accepted", w0 == HB_OK);
+    check("the case-less write carries a full digest", strlen(sha0) == 64);
+    check("the case-less write lands in a case the writer made", hb_evidence_case()[0] != 0);
     check("a case begins", hb_evidence_case_begin("CASE-9001", "test case") == HB_OK);
     check("the case is the one that began", strcmp(hb_evidence_case(), "CASE-9001") == 0);
 
