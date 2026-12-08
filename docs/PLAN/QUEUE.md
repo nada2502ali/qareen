@@ -88,6 +88,17 @@ a physical unit to.
 **3. A record for every refusal and every failed write.** `tree` **State:** open.
 Refusals inside the gate are written down; a target refused for being outside the authorised network is not, and a
 record that does not fit is discarded silently while the action is still allowed.
+**Q449 at `916f1f1` made the drop loud and left the mapping where no host check compiles it.** The builder is
+host-compiled and tested, but the mapping that fills its struct - `observed = proof && proof->proved`,
+`effect_ran = (result == HB_OK)`, and the token, operator, mode and clock reads - sits inside
+`#ifndef HB_HOST_BUILD` in `hb_effect.c`, in `write_record` itself, which is device-only from line 67 to the end of
+the function. A host test can prove the builder formats what it is handed; nothing on the host compiles the code
+that decides what it is handed, so a claim about what the record says is still a claim about a block no host test
+builds. The fix is the shape the builder already got: lift the mapping into a function the host compiles and test it
+against a proof and a result, and leave only the sink (`hb_evidence_write`) device-only, with the header saying so
+the way `hb_effect.h:69` already does.
+**His sequencing (18:21 today): boot, then the port, then this.** It does not jump the top of band 1; the note is
+here so the two clauses do not get lost the way Q434 and Q435 did.
 *Why here:* the case file's honesty is the product. Late cost: the more surfaces land before it, the more places
 learn to fail silently and have to be found again.
 **Partial work, and where it lives:** an earlier pass at the screen half - a "Chain records" row on the mission
