@@ -1,4 +1,5 @@
 #include "hb_toolkit.h"
+#include "hb_utf8.h"
 #include "hb_widgets.h"
 #include <string.h>
 #include <stdio.h>
@@ -667,6 +668,10 @@ bool hb_text_fit(char *dst, size_t dst_n, const char *src, int max_px, const lv_
         size_t c = cut;
         while (c > 0 && src[c] != ' ') c--;
         if (c == 0) c = cut;
+        /* The space preference decides where to look; the byte count decides what is safe to keep. A cut that
+         * lands inside a character leaves a fragment the face draws as a box, and every page that fits text
+         * through here inherits it. */
+        c = hb_utf8_prefix(src, c);
         if (c + 5 > sizeof buf) continue;
         snprintf(buf, sizeof buf, "%.*s%s", (int)c, src, ellipsis_for(f));
         if ((int)hb_text_w(buf, f) <= max_px) { snprintf(dst, dst_n, "%.*s", dn, buf); return true; }

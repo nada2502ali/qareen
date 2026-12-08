@@ -1,5 +1,6 @@
 #include <stdatomic.h>
 #include "hb_evidence.h"
+#include "hb_utf8.h"
 #include "hb_sys.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
@@ -622,6 +623,9 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
     {
         size_t sl = 0;
         while (filename[sl] && filename[sl] != '.' && sl < 16) sl++;
+        /* This cut is written to the card, so a fragment here is a filename no other tool can read: the stem
+         * keeps its head (the digest beside it is what makes the name unique) and loses only whole characters. */
+        sl = hb_utf8_prefix(filename, sl);
         snprintf(fname, sizeof fname, "%.*s-%.16s.json", (int)sl, filename, sha);
     }
     /* Q184: identical bytes produce the same name, which is right for a store and wrong for

@@ -6,6 +6,7 @@
 // in /tmp and asserts what it leaves there.
 #include <stdio.h>
 #include <string.h>
+#include <dirent.h>
 #include <stdlib.h>
 #include <stdbool.h>
 #include <sys/stat.h>
@@ -330,6 +331,46 @@ int main(void)
         check("the active case is still the one the store names", strcmp(hb_evidence_case(), "CASE-9008") == 0);
         snprintf(cmd, sizeof cmd, "%s/cases/CASE-9009/case.json", root);
         check("no package file is left behind for the case that did not begin", !exists(cmd));
+    }
+
+    /* A name that is not ASCII is a name the cut can break. The artifact filename is written to the card, so a
+     * fragment here is a file no other tool can read: the stem was cut at 16 bytes and the cut could land inside
+     * a character. It runs last and in its own case, so the chain counts the records the cases above made and
+     * not this one. */
+    {
+        check("a case for the arabic name begins", hb_evidence_case_begin("CASE-ARABIC", "utf8") == HB_OK);
+        const char *arabic = "\xd8\xaa\xd9\x82\xd8\xb1\xd9\x8a\xd8\xb1-\xd8\xa7\xd9\x84\xd8\xaa\xd9\x82\xd9\x8a\xd9\x8a\xd9\x85.txt";
+        char asha[65] = "";
+        check("a name the cut can break is accepted",
+              hb_evidence_write(arabic, "arabic\n", 7, "test", asha, sizeof asha) == HB_OK);
+        char dir[512];
+        snprintf(dir, sizeof dir, "%s/cases/CASE-ARABIC/captures", root);
+        DIR *d = opendir(dir);
+        int names = 0, broken = 0, found = 0;
+        if (d) {
+            struct dirent *e;
+            while ((e = readdir(d)) != NULL) {
+                if (e->d_name[0] == '.') continue;
+                names++;
+                size_t i = 0;
+                int ok = 1;
+                while (e->d_name[i]) {
+                    const unsigned char c = (unsigned char)e->d_name[i];
+                    size_t len = c < 0x80 ? 1 : (c >> 5) == 0x6 ? 2 : (c >> 4) == 0xE ? 3 : (c >> 3) == 0x1E ? 4 : 0;
+                    if (!len) { ok = 0; break; }
+                    for (size_t k = 1; k < len; k++)
+                        if (((unsigned char)e->d_name[i + k] & 0xC0u) != 0x80u) { ok = 0; break; }
+                    if (!ok) break;
+                    i += len;
+                }
+                if (!ok) { broken++; printf("  broken name: %s\n", e->d_name); }
+                if (strstr(e->d_name, "\xd8\xaa\xd9\x82\xd8\xb1")) found++;
+            }
+            closedir(d);
+        }
+        check("the captures directory was read", names > 0);
+        check("no artifact name is a fragment", broken == 0);
+        check("the arabic record is there under a readable name", found > 0);
     }
 
     snprintf(cmd, sizeof cmd, "rm -rf %s", root);

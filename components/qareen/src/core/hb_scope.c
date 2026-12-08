@@ -1,4 +1,5 @@
 #include "hb_scope.h"
+#include "hb_utf8.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -96,8 +97,14 @@ hb_result_t hb_scope_install_token(const uint8_t *blob, size_t len)
     memset(&s_scope, 0, sizeof(s_scope));
     if (keep_id[0]) snprintf(s_scope.id, sizeof(s_scope.id), "%s", keep_id);
     else snprintf(s_scope.id, sizeof s_scope.id, "ASM-%04u", (unsigned)(++s_seq));
-    snprintf(s_scope.name, sizeof(s_scope.name), "%.31s", t.scope_name);
-    snprintf(s_scope.cidr, sizeof(s_scope.cidr), "%.19s", t.cidr);
+    /* These are stored fields cut to a width, and the width is in bytes: an operator name is user data, so a
+     * cut can land inside a character and leave a name that is not text any more. Each keeps its head - the
+     * distinguishing part of a scope, a case id and a cidr is at the front, and a tail cut would turn two
+     * different cases into the same label. */
+    snprintf(s_scope.name, sizeof(s_scope.name), "%.*s",
+             (int)hb_utf8_prefix(t.scope_name, sizeof(s_scope.name) - 1), t.scope_name);
+    snprintf(s_scope.cidr, sizeof(s_scope.cidr), "%.*s",
+             (int)hb_utf8_prefix(t.cidr, sizeof(s_scope.cidr) - 1), t.cidr);
     s_scope.net_be = t.net_be;
     s_scope.mask_be = t.mask_be;
     s_scope.started_ms = now_ms;
@@ -105,8 +112,10 @@ hb_result_t hb_scope_install_token(const uint8_t *blob, size_t len)
     s_scope.active = true;
     s_scope.token_installed = true;
     hb_token_id_hex(&t, s_scope.token_id);
-    snprintf(s_scope.operator_name, sizeof(s_scope.operator_name), "%.24s", t.operator_name);
-    snprintf(s_scope.case_id, sizeof(s_scope.case_id), "%.16s", t.case_id);
+    snprintf(s_scope.operator_name, sizeof(s_scope.operator_name), "%.*s",
+             (int)hb_utf8_prefix(t.operator_name, sizeof(s_scope.operator_name) - 1), t.operator_name);
+    snprintf(s_scope.case_id, sizeof(s_scope.case_id), "%.*s",
+             (int)hb_utf8_prefix(t.case_id, sizeof(s_scope.case_id) - 1), t.case_id);
     s_scope.token_effects = t.effects;
     s_scope.monotonic_only = t.monotonic_only;
     s_scope.max_session_s = t.max_session_s;
