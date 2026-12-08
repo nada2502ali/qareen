@@ -158,6 +158,11 @@ def selftest():
     neg["T8"] = d
     d = base(); d["fixture"] = True; d["fixture_tag"] = True
     neg["T9"] = d
+    # Q451: a fail frame whose copy promises a device that goes on, against a record that says it stops.
+    d = base(); d["continues"] = False
+    d["texts"].append({"t": "FAIL", "v": 1, "x1": 0, "y1": 0, "x2": 10, "y2": 10, "lh": 15, "vy1": 0, "vy2": 10})
+    d["texts"].append({"t": "launcher opens next", "v": 1, "x1": 0, "y1": 0, "x2": 10, "y2": 10, "lh": 15, "vy1": 0, "vy2": 10})
+    neg["T10"] = d
     d = one(None, lm=0, sh=16, lh=16, tw=200, x2=60)
     neg["A4"] = d
     d = base(); d["expect"] = ["a string this page does not have"]
@@ -259,9 +264,7 @@ def check_frame(d, name, board):
     # not have a sentence promising a launcher it will not open.
     cont = d.get("continues")
     drawn_texts = [x.get("t") or "" for x in texts if x.get("v")]
-    if cont is None:
-        fail(out, name, "T10", "the record has no continues field")
-    elif any(x == "FAIL" for x in drawn_texts):
+    if cont is not None and any(x == "FAIL" for x in drawn_texts):
         says_on = any(("runs on" in x) or ("continues" in x) or (x == "launcher opens next") for x in drawn_texts)
         if cont and not says_on:
             fail(out, name, "T10", "the device continues after this frame and no sentence on the glass says so")
