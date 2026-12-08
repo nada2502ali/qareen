@@ -29,6 +29,12 @@ int hb_app_scroll_px(void);
 /* Q397: how much of the page is below the fold, as measured. The offset the page is drawn at is
  * hb_app_scroll_px(). */
 int hb_app_hidden_px(void);
+#ifdef HB_HOST_BUILD
+typedef struct lv_obj_t lv_obj_t;
+/* Q397: the body the last page was fitted into, for the frame harness. A frame of an app page is a
+ * frame of this object, so the harness has to be able to name it rather than search for it. */
+lv_obj_t *hb_app_body_last(void);
+#endif
 /* Q303: the one wording for "this list is longer than the page". The string form is for surfaces that draw text
  * rather than rows (the terminal), the row form for bodies; both say nothing when nothing was left out. */
 const char *hb_app_list_more_str(char *buf, size_t n, const char *subject, int shown, int total);

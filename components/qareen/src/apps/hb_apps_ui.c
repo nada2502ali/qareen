@@ -293,6 +293,12 @@ const char *hb_app_fit_note(void) { return s_fit_note; }
  * hb_app_hidden_px() is that measurement, under its own name: how much of the page's content sits below the
  * fold. A number that says "this page needs 266 px it does not have" belongs in the sweep. */
 int hb_app_scroll_px(void) { return s_body ? (int)lv_obj_get_scroll_y(s_body) : 0; }
+#ifdef HB_HOST_BUILD
+/* Q397: the body this page was fitted into, for the frame harness by name. A search for "the region
+ * with the most overflow" finds a page section in one frame and the body in another; the harness
+ * needs the body it is a frame of, not the one that happens to overflow most. */
+lv_obj_t *hb_app_body_last(void) { return s_body; }
+#endif
 int hb_app_hidden_px(void) { return s_hidden_px; }
 
 /* Q303: a page that draws a fraction of a list and says nothing reads as a complete list - the file browser
@@ -435,8 +441,18 @@ void hb_app_body_fit(lv_obj_t *body)
         }
     }
     if (sum <= 0 || sum == limit) return;
-    // The body ends on its last whole row; the panel keeps the region's height, so
-    // the list reads as a box with room in it rather than as a box that shrank.
+    /* Q397: a body whose record has more rows than the region holds used to be shrunk to the rows
+     * that fit, which left the rest with no way to be reached: not clipped, not hidden, not
+     * scrolled, simply not there. When there is more, the body keeps the region's height and
+     * scrolls, the way the page workspace already does. When there is not, it still ends on its last
+     * whole row, so the panel reads as a box with room in it rather than as a box that shrank. */
+    if (s_hidden_px > 0) {
+        lv_obj_add_flag(body, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_set_scroll_dir(body, LV_DIR_VER);
+        lv_obj_set_scrollbar_mode(body, LV_SCROLLBAR_MODE_AUTO);
+        lv_obj_update_layout(body);
+        return;
+    }
     lv_obj_set_height(body, (lv_coord_t)sum);
 }
 

@@ -400,7 +400,10 @@ static void dump(const char *name)
         const char *want = getenv("HB_SCROLL_PX");
         if (want != NULL && want[0]) {
             const int px = atoi(want);
-            lv_obj_t *sc = find_scroller(lv_screen_active());
+            /* Q397: an app frame's region is the body the page was fitted into; a page frame's is
+             * the page workspace. The body is named, the page is found by its overflow. */
+            lv_obj_t *sc = hb_app_body_last();
+            if (sc == NULL) sc = find_scroller(lv_screen_active());
             if (sc == NULL) {
                 fprintf(stderr, "render: %s: asked for scroll %d and there is no page workspace - refusing the frame\n", name, px);
                 exit(3);
