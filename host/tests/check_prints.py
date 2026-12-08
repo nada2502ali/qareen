@@ -27,6 +27,21 @@ ALLOWED = {
 }
 CALL = re.compile(r"(?<![A-Za-z0-9_])(printf|fprintf|vprintf|vfprintf|dprintf)\s*\(")
 
+# A print that moved rather than stopped is still a debt, and a green gate that carries a named debt is
+# honest where a green gate that does not is the same defect one layer up. Each entry names the call that
+# remains, why it is allowed to remain for now, and what is owed. The marker is searched for in the file: a
+# debt whose marker is gone has been paid and the entry must go, or the list becomes a place findings retire
+# into.
+DEBT = [
+    {
+        "q": "Q262",
+        "path": "components/qareen/src/apps/hb_apps_ui.c",
+        "marker": 'HB_LOGE("rows"',
+        "owed": "the label table's overflow is a log line; the glass state naming which row lost its source "
+                "is owed, and lands in the log-cluster series after Q277",
+    },
+]
+
 
 def strip_host_only(text):
     """Drop the regions a device build never compiles.
@@ -85,6 +100,15 @@ def main():
                 for i, line in enumerate(text.splitlines(), 1):
                     if CALL.search(line):
                         calls.append(f"{rel}:{i}: {line.strip()}")
+    for d in DEBT:
+        path = os.path.join(ROOT, d["path"])
+        text = open(path, encoding="utf-8", errors="replace").read() if os.path.exists(path) else ""
+        if d["marker"] not in text:
+            print(f"check_prints: debt {d['q']} in {d['path']} is stale - its marker is gone, so the debt was "
+                  "paid or the call moved; remove the entry")
+            return 1
+        line = next((i for i, l in enumerate(text.splitlines(), 1) if d["marker"] in l), 0)
+        print(f"check_prints: debt {d['q']} {d['path']}:{line} - {d['owed']}")
     if calls:
         print("check_prints: a print that ships:")
         for c in calls:
