@@ -71,7 +71,7 @@ def write_baseline_keys(d, name, out_path):
     """The generator's half: every cut label in this frame, one key per line, appended."""
     with open(out_path, "a", encoding="utf-8") as f:
         for t in (d.get("texts") or []):
-            if not t.get("v") and (t.get("t") or "").strip():
+            if not t.get("v") and (t.get("t") or "").strip() and t.get("reach") == "none":
                 f.write(baseline_key(d, name, t) + "\n")
 
 
@@ -553,7 +553,7 @@ def check_frame(d, name, board):
     # nothing that said whether the page draws a way to reach the rest, so the sweep could not tell a body that
     # scrolls from a body that has quietly lost its last lines. Measured when this rule landed: every cut label on
     # every board sat under a scrollable ancestor (169 of 169 on the t-deck, 159 of 159 on the t-embed, 200 of 200
-    # on the cardputer), so "an ancestor scrolls" was never the question. "reach" is: shown, scroll or none.
+    # on the cardputer), so "an ancestor scrolls" was never the question. "reach" is: scroll or none.
     base = load_baseline()
     for t in texts:
         if t.get("v") or not (t.get("t") or "").strip():
@@ -564,6 +564,10 @@ def check_frame(d, name, board):
         if reach is None:
             fail(out, name, "T13",
                  "cut label '%s' carries no reach field - the record does not say whether the page can reach it" % label)
+        elif reach not in ("scroll", "none"):
+            fail(out, name, "T13",
+                 "cut label '%s' carries reach %r, which is not a value this rule knows - an unknown value is an "
+                 "error, not a pass" % (label, reach))
         elif reach == "none":
             if k not in base:
                 fail(out, name, "T13",
@@ -573,6 +577,20 @@ def check_frame(d, name, board):
             if k in base:
                 fail(out, name, "T13",
                      "'%s' now has reach '%s' and is still in the baseline - delete the entry" % (label, reach))
+
+    # The direction that was missing (Q494). The file says it can only shrink, but nothing made it shrink: the loop
+    # above reads only labels that are still cut, so an entry whose page now draws the label whole was never looked
+    # at again, and the baseline could in practice only grow. Frame-local on purpose: the check fires only when
+    # this frame draws the label whole, so a page name that several frames share is never asked to produce entries
+    # it did not draw. An entry whose label has vanished from the tree altogether is still not caught here; what a
+    # person watches for that is the count of entries the sweep prints, and the reason each entry is listed.
+    prefix = "%s|%s|" % (d.get("board") or "", d.get("page") or name)
+    whole = {(t.get("t") or "").strip()[:60] for t in texts if t.get("v") and (t.get("t") or "").strip()}
+    for k in sorted(base):
+        if k.startswith(prefix) and k[len(prefix):] in whole:
+            fail(out, name, "T13",
+                 "'%s' is in the baseline but this page now draws it whole - delete the entry"
+                 % k[len(prefix):][:24])
 
     return out
 
