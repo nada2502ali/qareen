@@ -2846,3 +2846,31 @@ Measured both directions through the sweep, same build, order swapped back:
 The three 170 px boards pass the property with nothing to spare - their bar hides both glyphs before the
 reserve reaches the step where one survives - so the check bites on the two wide boards and is vacuous on the
 narrow ones. That is the honest shape of it: two boards can fail it, and both did.
+
+## The strip may only draw a value the device can defend
+
+Q268: hb_sys_time_str() formatted the platform RTC with no state check, and the status strip called it
+unconditionally. On a device that has not reached SNTP the RTC is the epoch, so the strip drew 02:00 under
+Cairo - a plausible time, fifty-six years wrong, on the device whose purpose is a timestamped record.
+hb_time.c was honest and the settings page was honest ("--", "monotonic-only"); the strip was the one surface
+that asked for a number it could not have.
+
+The rule, and it is about every surface: the strip may only draw a value the device can defend. Not a value
+that looks right. The guard lives in hb_sys_time_str() - "--:--" until hb_time_clock() == HB_CLOCK_SNTP - and
+not at the call sites, because three of the four callers already checked the state and the fourth was the
+strip: a guard per call site keeps that failure available. "--:--" is the same five characters as "00:00", so
+the box does not move when a real time appears, and it draws in the dim colour the other dead items use. The
+settings row stopped answering "--" for itself and asks the same function.
+
+The proof had to move off the frame to be a proof at all. hb_sys.c and hb_time.c were excluded from the host
+build and the harness replaced hb_sys_time_str() with the literal "14:07", so a frame would have kept drawing
+"14:07" beside "--" whatever the fix did - a proof that cannot fail. Q280 made both files compile on the host
+(two shim headers, one stub unit, the duplicate stub deleted; srclist 48/78/31 where it was 46/78/33), and
+test_clock now asserts the rule: an undisciplined clock draws no time, a synced clock draws the pinned time,
+and the strip and the settings row read the same string. With the guard disabled the first and third fail
+(5 passed, 2 failed, the same two the auditor measured on 2a2ba90); with it in, 7 of 7 pass.
+
+Two labels move on 07-settings, and both are intended. The uptime is a measurement through the HAL now
+instead of a declared 4210 s, so it reads the run's own age (79 s on the run that wrote this). The board
+string names the render: "ESP32-S3 (host render)". Neither is drift; a frame diff that shows them is showing
+the harness stopping the pretence that it was the device.
