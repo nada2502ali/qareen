@@ -9,7 +9,7 @@
       "improv": false,
       "parts": [
         {
-          "path": "https://github.com/nada2502ali/qareen/releases/download/v0.1.0/qareen-factory.bin",
+          "path": "qareen-factory.bin",
           "offset": 0
         }
       ]

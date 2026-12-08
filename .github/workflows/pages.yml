@@ -29,6 +29,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      - name: Fetch the factory image beside the manifest
+        # Q447: the manifest used to name the release asset by URL, which carried the account. The path is
+        # relative now, so the asset has to be in the artifact next to it or the flasher fails at its last
+        # step for the person who came to flash. This runs on the tag trigger the workflow already has, so
+        # the release exists when it runs.
+        run: |
+          set -e
+          curl -fsSL -o pages/qareen-factory.bin \
+            "${{ github.server_url }}/${{ github.repository }}/releases/download/${GITHUB_REF_NAME}/qareen-factory.bin"
+          test -s pages/qareen-factory.bin
       - uses: actions/upload-pages-artifact@v3
         with:
           path: pages
