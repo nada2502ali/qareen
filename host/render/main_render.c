@@ -106,10 +106,14 @@ static void geom_tree(lv_obj_t *o, int depth)
  * cut part is reachable. "reach" is now read from the frame: a label whose overflow sits under an ancestor that
  * scrolls vertically says "scroll", and only a label that nothing can bring back says "none".
  *
- * The axis is asked, and it is asked of the cut as well as of the ancestor. A label cut on x - its box runs past
- * the clip sideways - inside a page that scrolls on y is not reachable by that scroll, and reporting "scroll"
- * for it would hide a real cut behind a mechanism that cannot move it. The comparison is the same one the
- * paragraph above makes for a sideways strip: the reach has to be along the axis the label lost.
+ * Which edge was lost is asked too, and the answer is: only a cut at the bottom is reachable this way. A
+ * downward scroll brings back what ran off the bottom; it cannot bring back something above the start of a
+ * page that cannot scroll above its own start. The four labels this distinction moved from "scroll" to "none"
+ * were exactly that: the cardputer lock screen, two labels in lock and two in lockset-entry, cut at the top -
+ * LOCKED sitting wholly above the viewport at y2 = -24, and the PIN line with its top 15 px above it at
+ * y1 = -15. Neither overflowed sideways: x2 = 217 against a parent edge at 235. So the rule is "scroll" only
+ * when own.y2 > vis.y2, and the first version of this comment, which explained the change as a sideways cut,
+ * was wrong about its own diff.
  *
  * The harness knob stays, because the rule's second direction still has to be provable on a real frame rather
  * than argued: HB_REACH=none makes one frame claim a reach it does not have, and the rule fails. */
