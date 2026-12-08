@@ -1,6 +1,6 @@
 #include "hb_panel.h"
 #include "hb_board_profile.h"
-#include "hb_log.h"
+#include "../src/core/hb_log.h"
 
 #include "driver/gpio.h"
 #include "driver/spi_master.h"

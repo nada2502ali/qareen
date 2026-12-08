@@ -4,7 +4,7 @@
 // MIT, 2023-05-30. The code here is ours; the protocol is theirs.
 #include "hb_hal.h"
 #include "hb_board_profile.h"
-#include "hb_log.h"
+#include "../src/core/hb_log.h"
 #include "driver/gpio.h"
 #include "driver/i2c.h"
 #include "esp_rom_sys.h"

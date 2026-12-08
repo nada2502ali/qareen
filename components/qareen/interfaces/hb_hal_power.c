@@ -1,7 +1,7 @@
 #include "hb_hal.h"
 #include "hb_board_pins.h"
 #include "hb_board_profile.h"
-#include "hb_log.h"
+#include "../src/core/hb_log.h"
 #ifndef HB_SIM_NO_ADC
 #include "esp_adc/adc_oneshot.h"
 #include "driver/temperature_sensor.h"

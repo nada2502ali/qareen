@@ -178,6 +178,12 @@ callers:
 codes:
 	@python3 ../tests/check_codes.py
 
+# A zero-byte file under components/qareen is a named error, not a mystery: a working copy is not the archive, and
+# an empty header shadowing a real one makes an include silently become nothing. Third-party trees are excluded by
+# path in the script, so a new empty file under our own component is always a finding.
+empty:
+	@python3 ../tests/check_empty.py
+
 # Q262: a debug print left in the firmware printed on every refresh of the status bar, on every device. The
 # three files whose job is to print are named in the script; anywhere else a printf is a leftover.
 prints:

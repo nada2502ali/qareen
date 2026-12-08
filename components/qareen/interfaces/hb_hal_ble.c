@@ -5,7 +5,7 @@
 #include "nimble/nimble_port_freertos.h"
 #include "host/ble_hs.h"
 #include "host/util/util.h"
-#include "hb_log.h"
+#include "../src/core/hb_log.h"
 #include <stdio.h>
 
 #define MAX_BLE 24

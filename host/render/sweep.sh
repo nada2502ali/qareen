@@ -24,6 +24,9 @@
 # The matcher is an instrument too: a rule that cannot tell a shortened label from a missing row turns
 # every short panel into a false finding, so its own cases run before any frame is checked.
 python3 check_layout.py --selftest || exit 1
+# An empty file under our own component is a named error rather than a mystery: see check_empty.py. It runs before
+# any frame is checked, because a shadowed header changes what the binary is.
+python3 ../tests/check_empty.py || exit 1
 
 # Q298: the staleness test asks the build, not the clock. `make -q render` answers 0 only when the binary is
 # newer than every source and header it is built from - headers included, which the old test never looked at.

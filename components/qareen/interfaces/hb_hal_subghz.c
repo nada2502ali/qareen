@@ -1,7 +1,7 @@
 #include "hb_hal.h"
 #include <stdio.h>
 #include <string.h>
-#include "hb_log.h"
+#include "../src/core/hb_log.h"
 
 static bool module_present(const char *id)
 {

@@ -4,7 +4,7 @@
 #include <sys/stat.h>
 #include "esp_vfs_fat.h"
 #include "esp_partition.h"
-#include "hb_log.h"
+#include "../src/core/hb_log.h"
 
 static bool s_mounted;
 static hb_storage_state_t s_state = HB_STORAGE_ABSENT;

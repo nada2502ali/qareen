@@ -2,7 +2,7 @@
 #ifndef HB_HOST_BUILD
 #include "esp_wifi.h"
 #endif
-#include "hb_log.h"
+#include "../src/core/hb_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include <stdio.h>

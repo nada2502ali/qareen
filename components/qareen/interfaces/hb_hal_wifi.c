@@ -14,7 +14,7 @@
 #include "esp_netif.h"
 #include "esp_event.h"
 #include "freertos/semphr.h"
-#include "hb_log.h"
+#include "../src/core/hb_log.h"
 
 #define MAX_AP 24
 static bool s_init;

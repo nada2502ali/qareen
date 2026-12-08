@@ -1,5 +1,5 @@
 #include "hb_hal.h"
-#include "hb_log.h"
+#include "../src/core/hb_log.h"
 #include "hb_gate.h"
 #include "hb_effect.h"
 // The IR path needs the RMT encoder plus a calibrated carrier on the target

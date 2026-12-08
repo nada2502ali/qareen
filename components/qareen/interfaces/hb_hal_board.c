@@ -10,7 +10,7 @@
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
-#include "hb_log.h"
+#include "../src/core/hb_log.h"
 
 static hb_board_t s_board;
 static hb_module_t s_mods[12];

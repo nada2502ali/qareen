@@ -3,7 +3,7 @@
 #include <string.h>
 #include "driver/i2c.h"
 #include "hb_board_pins.h"
-#include "hb_log.h"
+#include "../src/core/hb_log.h"
 #include "freertos/FreeRTOS.h"
 
 #define SHT3X_ADDR 0x44
