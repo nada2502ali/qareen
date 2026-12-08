@@ -1,5 +1,5 @@
 Qareen register - open rows
-measured at 9798089 (= e9217a8 + docs/REGISTER.md): 87 open, 36 closed by measurement (the open total is counted from the rows below, not carried forward)
+measured at 9798089 (= e9217a8 + docs/REGISTER.md): 88 open, 37 closed by measurement (the open total is counted from the rows below, not carried forward)
 basis: absent = the code is not there | unreachable = the code is there and no path reaches it | measured = a number from a probe | read = a line read and quoted
 @commit = the commit the row was last measured at. unknown = the row names no commit and predates f5413be, so treat it as older than the code around it.
 Q220 | open | measured@a351453 | every web refusal answers 401, including "file transfer is off"
@@ -89,3 +89,4 @@ Q387 | open | read@7e3afa1 | the capture format in hb_store.c is compiled in and
 Q388 | open | read@7e3afa1 | wifi_up is set once from a HAL function that never answers UNAVAILABLE, so the status strip's WiFi dot is always lit and the SNTP gate never gates; no association state exists in the tree
 Q389 | open | read@7e3afa1 | no timezone is ever set, so the clock shows UTC and nothing on the screen or in the record says which zone it is
 Q390 | open | read@e9217a8 | an unreadable legacy chain state is replaced by an empty chain and deleted, then the write returns HB_OK - Q369's consequence through the pre-Q209 branch
+Q391 | open | read@9798089 | hb_app_refusal() has no caller, so the resource sentence Q364 added is built, logged and never drawn; the refusal page shows the chip and the axes line
