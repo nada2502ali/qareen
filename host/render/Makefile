@@ -67,6 +67,7 @@ TEST_INCS := -I../port/include -I../../components/qareen -I../../components/qare
 # suites run". It now runs everything, counts what ran and what failed, and prints both.
 tests:
 	@python3 check_srcset.py
+	@$(MAKE) -s render >/dev/null || { echo "tests: the renderer does not build at this commit - every frame claim is unverifiable"; exit 1; }
 	@python3 ../tests/check_stubs.py
 	@python3 ../tests/check_hooks.py
 	@python3 ../tests/check_reach.py

@@ -70,5 +70,15 @@ if missing or extra:
     for p in extra:
         print(f"  host only, not in the device build: {p}")
     sys.exit(1)
+# The list is printed with its reasons on every run, not only counted: an exclusion is a hole in the
+# build gate, and a hole that grows quietly is what this line exists to stop. The rule below is a speed
+# bump, not a proof - no regex reads intent - but it forces each sentence to name the binary the module
+# is not part of, so a reader judges the reason rather than the count.
+for path in sorted(exc):
+    if "not in the host build" not in exc[path]:
+        sys.exit(f"check_srcset: {path} is excluded without naming the binary it is not part of; "
+                 f"say 'not in the host build' and why")
 print(f"srclist: {len(host)} sources compile on the host, {len(dev)} in the device build, "
-      f"{len(exc)} excluded with a reason")
+      f"{len(exc)} excluded from the host build:")
+for path in sorted(exc):
+    print(f"  {path}  ({exc[path]})")
