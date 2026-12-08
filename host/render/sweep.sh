@@ -64,7 +64,11 @@ for b in $BOARDS; do
   # to stop at the storage tag. So it is asserted where it can be reached: the bar walked narrower than any
   # board makes it, with the one property the order exists to keep - the bluetooth glyph never survives while
   # the wifi glyph is gone. This runs before the frames are cleaned, so it cannot disturb the count below.
-  if ! HB_BOARD=$b HB_FAKE_APS=1 HB_STRIP_ORDER_CHECK=1 ./render 03-defense-center >/dev/null 2>/tmp/hb-strip-$b.err; then
+  # Q291: the shed order has to be measured on a page that carries a note, or the note's effect on it is only
+  # exercised when someone sets a variable by hand. The note is a fixture here for the same reason it is a
+  # fixture below: with the body condition narrowed (Q286) no page in the tree loses anything, so the only honest
+  # way to put a note in front of the shed loop is to ask for one.
+  if ! HB_BOARD=$b HB_FAKE_APS=1 HB_STRIP_ORDER_CHECK=1 HB_FIT_FORCE="BAR 12PX" ./render 03-defense-center >/dev/null 2>/tmp/hb-strip-$b.err; then
     head -2 /tmp/hb-strip-$b.err | sed 's/^/  /'
     echo "FAIL $b: the shed order keeps ble and drops wifi"
     fail=$((fail+1))
@@ -98,6 +102,16 @@ for b in $BOARDS; do
       check "$b $(basename "$f" .layout)" "$f" "${f%.layout}.ppm"
     done
   done
+  # Q286: how far each page scrolls. It used to be drawn on the glass as "CUT nPX", where it was false for
+  # eight of the nine pages it appeared on: a page that scrolls has lost nothing, the row is reachable. It is a
+  # number here instead, per page and per board, so it stays visible and can be reduced.
+  sc=""
+  for f in /tmp/hb-render/*.layout; do
+    [ -e "$f" ] || continue
+    v=$(sed -n 's/.*"scroll":\([0-9][0-9]*\).*/\1/p' "$f" | head -1)
+    if [ -n "$v" ] && [ "$v" -gt 0 ]; then sc="$sc $(basename "$f" .layout)=$v"; fi
+  done
+  echo "scroll $b:$sc"
   # What the renderer says it wrote for this board, against what was checked here.
   wb=$(wc -l < /tmp/hb-render/frames.txt 2>/dev/null || echo 0)
   cb=$((n - before))
@@ -121,17 +135,20 @@ for b in $BOARDS; do
     continue
   fi
   rm -rf /tmp/hb-fitnote; mkdir -p /tmp/hb-fitnote
-  if ! HB_OUT_DIR=/tmp/hb-fitnote HB_BOARD=$b HB_FIT_FORCE="CUT 22PX" ./render app mission >/dev/null 2>&1; then
+  # Q291: app wifi carries no note of its own on any board (scroll 0, no bar, no label cut, no lost source), so
+  # the forced note is the only note on the frame. On app mission the old fixture proved nothing about the
+  # forcing path: the page carried a note without the knob.
+  if ! HB_OUT_DIR=/tmp/hb-fitnote HB_BOARD=$b HB_FIT_FORCE="BAR 12PX" ./render app wifi >/dev/null 2>&1; then
     echo "FAIL $b fitnote: render exited non-zero"; fail=$((fail+1)); continue
   fi
-  if [ ! -e /tmp/hb-fitnote/app-mission.layout ]; then
+  if [ ! -e /tmp/hb-fitnote/app-wifi.layout ]; then
     echo "FAIL $b fitnote: the fixture wrote no frame"; fail=$((fail+1)); continue
   fi
   n=$((n+1))
-  if ! python3 check_layout.py --board "$b" /tmp/hb-fitnote/app-mission.layout /tmp/hb-fitnote/app-mission.ppm > /tmp/chk.out 2>&1; then
+  if ! python3 check_layout.py --board "$b" /tmp/hb-fitnote/app-wifi.layout /tmp/hb-fitnote/app-wifi.ppm > /tmp/chk.out 2>&1; then
     fail=$((fail+1)); echo "FAIL $b fitnote"; sed -n '1,4p' /tmp/chk.out
   fi
-  if ! grep -qE '"note":"[^"]' /tmp/hb-fitnote/app-mission.layout; then
+  if ! grep -qE '"note":"[^"]' /tmp/hb-fitnote/app-wifi.layout; then
     fail=$((fail+1)); echo "FAIL $b fitnote: the record does not carry the note it forced"
   fi
 done

@@ -374,10 +374,11 @@ static void dump(const char *name)
         fprintf(j, "{\"board\":\"%s\",\"w\":%d,\"h\":%d,\"page\":\"%s\",\"note\":\"",
                 bid ? bid : "", W, H, hb_ui_current_app()[0] ? hb_ui_current_app() : "home");
         json_esc(j, hb_app_fit_note());
-        fprintf(j, "\",\"status_h\":%d,"
-                   "\"chrome\":{\"top\":%d,\"bottom\":%d},\"n\":%u,\"rects\":[",
-                hb_ui_status_height(), hb_ui_status_height(), hb_ui_activity_height(),
-                (unsigned)n);
+        fprintf(j, "\",\"note_drawn\":\"");
+        json_esc(j, hb_status_bar_note_drawn());
+        fprintf(j, "\",\"scroll\":%d,\"status_h\":%d,", hb_app_scroll_px(), hb_ui_status_height());
+        fprintf(j, "\"chrome\":{\"top\":%d,\"bottom\":%d},\"n\":%u,\"rects\":[",
+                hb_ui_status_height(), hb_ui_activity_height(), (unsigned)n);
         for (uint16_t i = 0; i < n; i++) {
             fprintf(j, "%s{\"what\":\"%s\",\"x1\":%d,\"y1\":%d,\"x2\":%d,\"y2\":%d,\"tw\":%d,\"k\":%u,\"tr\":%u,\"t\":\"",
                     i ? "," : "", r[i].what, (int)r[i].x1, (int)r[i].y1, (int)r[i].x2, (int)r[i].y2,

@@ -226,6 +226,10 @@ static lv_obj_t *s_strip_note;   /* Q286: what did not fit, in the one surface e
  * the note and the clock cannot both have their width, and the note gives up its number before the bar gives
  * up the time. Restoring it needs the words the chip no longer holds. */
 static char s_note_text[40];
+/* What the chip is actually drawing, which is the full wording or its first word (Q290: the record says both, so
+ * a checker can hold the glass to what was drawn instead of accepting a prefix of the state). */
+static char s_note_drawn[40];
+static lv_obj_t *s_strip_sim;   /* the SIM tag, which the note displaces on a panel too narrow for both */
 static void strip_place_x(lv_obj_t *bar, lv_obj_t *right, bool report);
 static lv_coord_t strip_owner_width(const lv_font_t *f);
 
@@ -275,6 +279,7 @@ lv_obj_t *hb_status_bar(lv_obj_t *parent)
     lv_obj_t *sim = NULL;
     if (hb_hal_simulated() && !hb_hal_strip_tag_hidden()) {
         sim = hb_chip(left, "SIM", HB_C_WARN);
+        s_strip_sim = sim;   /* Q286: the tag the note takes the place of when the panel has room for one of them */
         lv_obj_set_style_bg_opa(sim, LV_OPA_TRANSP, 0);
         lv_obj_set_style_border_width(sim, 1, 0);
         lv_obj_set_style_border_color(sim, hb_hex(HB_C_WARN), 0);
@@ -474,9 +479,24 @@ static void strip_fit_pass(lv_obj_t *bar, lv_obj_t *left, lv_obj_t *right)
 
 static void strip_note_draw(const char *text)
 {
+    snprintf(s_note_drawn, sizeof s_note_drawn, "%s", text);
     hb_chip_set_text(s_strip_note, text);
     lv_obj_t *l = lv_obj_get_child(s_strip_note, 0);
     if (l) lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
+}
+
+#define STRIP_CLOCK_BIT (1u << (STRIP_STEP_COUNT - 1))
+
+/* One arrangement, measured: draw this note form, show or hide the SIM tag, and say whether the clock survived. */
+static bool strip_fit_try(lv_obj_t *bar, lv_obj_t *left, lv_obj_t *right, const char *text, bool hide_sim)
+{
+    strip_note_draw(text);
+    if (s_strip_sim) {
+        if (hide_sim) lv_obj_add_flag(s_strip_sim, LV_OBJ_FLAG_HIDDEN);
+        else lv_obj_clear_flag(s_strip_sim, LV_OBJ_FLAG_HIDDEN);
+    }
+    strip_fit_pass(bar, left, right);
+    return (s_fit_shed & STRIP_CLOCK_BIT) == 0;
 }
 
 /* Q286: the note and the clock are the two things this bar must not lose, and on a 170 px panel a nine
@@ -495,25 +515,26 @@ static void strip_fit(lv_obj_t *bar)
         return;
     }
     strip_fit_pass(bar, left, right);
-    const uint32_t clock_bit = 1u << (STRIP_STEP_COUNT - 1);
-    if ((s_fit_shed & clock_bit) && s_note_text[0] && s_strip_note &&
-        !lv_obj_has_flag(s_strip_note, LV_OBJ_FLAG_HIDDEN)) {
-        char word[sizeof s_note_text];
-        size_t w = 0;
-        while (s_note_text[w] && s_note_text[w] != ' ' && w + 1 < sizeof word) {
-            word[w] = s_note_text[w];
-            w++;
-        }
-        word[w] = '\0';
-        if (s_note_text[w]) {   /* there was a second word to give up */
-            strip_note_draw(word);
-            strip_fit_pass(bar, left, right);
-            if (s_fit_shed & clock_bit) {   /* the word was not what cost the clock: put the number back */
-                strip_note_draw(s_note_text);
-                strip_fit_pass(bar, left, right);
-            }
-        }
+    if (!(s_fit_shed & STRIP_CLOCK_BIT) || !s_note_text[0] || !s_strip_note ||
+        lv_obj_has_flag(s_strip_note, LV_OBJ_FLAG_HIDDEN)) {
+        return;   /* the clock is there, or the note is not showing: nothing to trade */
     }
+    /* The note is on the glass and the clock is not, and the bar's order says the time is the last thing it gives
+     * up. Four states are tried in the order of what is worth least: the note's number, then the SIM tag, then the
+     * number again with the tag gone. The full wording with the tag is restored if none of them buys the clock,
+     * because a bar that hides everything and still has no time is a bar that gave up twice. */
+    char word[sizeof s_note_text];
+    size_t w = 0;
+    while (s_note_text[w] && s_note_text[w] != ' ' && w + 1 < sizeof word) {
+        word[w] = s_note_text[w];
+        w++;
+    }
+    word[w] = '\0';
+    const bool two_words = s_note_text[w] != '\0';
+    if (two_words && strip_fit_try(bar, left, right, word, false)) return;
+    if (strip_fit_try(bar, left, right, two_words ? word : s_note_text, true)) return;
+    if (two_words && strip_fit_try(bar, left, right, s_note_text, true)) return;
+    strip_fit_try(bar, left, right, s_note_text, false);
 }
 
 /* One pass: every visible item placed by its own area, right-aligned against the strip's right edge less
@@ -522,11 +543,14 @@ static void strip_fit(lv_obj_t *bar)
  * held - and a pass that ran before that would leave the items beside it in the wrong places. */
 int hb_strip_overlap(void) { return s_strip_overlap; }
 
+const char *hb_status_bar_note_drawn(void) { return s_note_drawn; }
+
 void hb_status_bar_note(const char *text)
 {
     if (!s_strip_note) return;
     if (!text || !text[0]) {
         s_note_text[0] = '\0';
+        s_note_drawn[0] = '\0';
         lv_obj_add_flag(s_strip_note, LV_OBJ_FLAG_HIDDEN);
     } else {
         snprintf(s_note_text, sizeof s_note_text, "%s", text);

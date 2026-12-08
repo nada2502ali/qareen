@@ -19,6 +19,8 @@ void hb_app_bar_check(lv_obj_t *bar);
 int hb_app_body_compact(void);
 void hb_app_fit_reset(void);
 const char *hb_app_fit_note(void);
+/* Q286: how far the body scrolls on this page, for the frame record and the sweep. Never drawn. */
+int hb_app_scroll_px(void);
 void hb_app_body_fit(lv_obj_t *body);
 lv_obj_t *hb_app_bar(lv_obj_t *parent);
 int hb_app_row_h(void);

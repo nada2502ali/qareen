@@ -223,6 +223,7 @@ lv_obj_t *hb_app_bar(lv_obj_t *parent)
 }
 
 static int s_bar_overflow;
+static int s_scroll_px;   /* Q286: how far the body scrolls, for the record and the sweep, never for the glass */
 static int s_label_overflow;
 int hb_app_label_overflow(void) { return s_label_overflow; }
 
@@ -238,9 +239,9 @@ int hb_app_bar_overflow(void) { return s_bar_overflow; }
  * "this page is not as designed" belongs beside those two facts.
  *
  * It is not a print with a colour. A warning that is on every page is a warning nobody reads, so each
- * condition fires it only when something was actually lost: a row the body could not hold, a bar whose
- * buttons do not fit, a label cut in its cell, a row whose source could not be recorded. The note names
- * what was lost; the chip it is drawn on sits under the page's own name, which is the where.
+ * condition fires it only when something was actually lost and cannot be reached by scrolling: a bar whose
+ * buttons do not fit, a label cut in its cell, a row whose source could not be recorded. The note names what was
+ * lost; the strip it is drawn on is the surface every page carries (Q286).
  */
 #define HB_FIT_NOTE_MAX 40
 static char s_fit_note[HB_FIT_NOTE_MAX];
@@ -254,6 +255,7 @@ void hb_app_fit_reset(void)
     s_fit_more = 0;
     s_bar_overflow = 0;
     s_label_overflow = 0;
+    s_scroll_px = 0;
 #ifdef HB_HOST_BUILD
     /* Harness fixture, labelled as one: draw the note with this text so a frame can prove the state fits the
      * card. No page in the tree over-fills its body today, so the natural state has no frame of its own yet;
@@ -267,6 +269,10 @@ void hb_app_fit_reset(void)
 }
 
 const char *hb_app_fit_note(void) { return s_fit_note; }
+
+/* Q286: the scroll is measured on every page and drawn on none. The sweep prints it per page, which is where a
+ * number that says "this page needs 266 px it does not have" belongs. */
+int hb_app_scroll_px(void) { return s_scroll_px; }
 
 static void fit_note(const char *fmt, ...)
 {
@@ -344,13 +350,12 @@ void hb_app_body_fit(lv_obj_t *body)
         sum += h;
         fit++;
     }
-    if (fit < vis && total > limit) {
-        /* The one of the four conditions that happens on a page a person is looking at: the body holds fewer
-         * rows than the record has. It scrolls, so the row is reachable - but a page that needs a scroll
-         * without saying so reads as a page that showed everything, and the shortfall is the number that
-         * says why it did not fit. */
-        fit_note("CUT %dPX", (int)(total - limit));
-    }
+    /* Q286: a body that holds fewer rows than the record has is a page that scrolls, and on a 135 px panel that
+     * is a design fact, not a loss - the row is reachable and nothing is gone. It was the widest of the four
+     * conditions and it put "CUT" on half the app pages, where the word was false for eight of nine of them: a
+     * warning on every other page is a warning nobody reads. It is a number the frame record carries and the
+     * sweep prints, so the scroll stays visible and can be reduced, and nothing is drawn on the glass for it. */
+    s_scroll_px = (fit < vis && total > limit) ? (int)(total - limit) : 0;
     /* A body that ends inside its first row shows that row sliced through its
      * glyphs, which reads as a defect rather than as "more below". The sum above
      * is measured before a row's own box has settled and can come out shorter than

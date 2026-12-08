@@ -2975,3 +2975,42 @@ The ring gets one line when the history is dropped, so a rotation that did not h
 quietly did not happen. The suite asserts both halves in the same commit as the fix: the file stays under the cap
 (422793 before, 160590 after) and the log keeps writing (1515 -> 1516 lines), because a fix that stops writing
 passes the first half and fails the second.
+
+## Q286 follow-up: the note fires only on what cannot be reached (Q290, Q291)
+
+The condition was wider than its wording. `fit < vis && total > limit` means "this body holds fewer children than
+it has", which on a 135 px panel is a page that scrolls - the row is reachable and nothing was lost. Measured, it
+put "CUT" on 9 of 17 cardputer app pages and 8 of 17 on t-deck, and the word was false for eight of those nine:
+files 48, ir 82, logs 143, mission 266, monitor 140, nfc 75, settings 22, subghz 74 were scrolls, not cuts. A
+warning on half the pages is the warning nobody reads that the same file argues against.
+
+What the note fires on now, and only this:
+
+- a bar whose buttons do not fit (`BAR nPX`) - the actions are not reachable,
+- a row whose source could not be recorded (`SRC name`) - the provenance is gone,
+- a label cut inside its own cell (`LBL name`) - the text is gone, not scrolled to.
+
+The scroll is a number the record carries (`"scroll"`) and the sweep prints per page and per board, so it stays
+visible and can be reduced without being drawn on the glass. On the cardputer that line reads: mission 266, csi
+176, logs 143, monitor 140, ir 82, nfc 75, subhq 74, files 48, settings 22.
+
+The consequence, measured before the change and after it: no page in the tree fires the note now. Across 85 app
+frames on five boards every note was a scroll - 44 of them - and zero BAR, zero SRC, zero label. The state is a
+guard with a fixture, which is honest only while the fixture is one the tree makes and the record carries it. Both
+are true: sweep.sh renders app wifi with HB_FIT_FORCE and T8 holds the record to the glass.
+
+Q290, T8's allowance. It accepted any drawn text of three characters or more that was a prefix of the note, so a
+record claiming "CUT 1234567PX AND A LONG SUBJECT +1" passed against a strip drawing "CUT". The record now carries
+two fields - `note`, the state the page built, and `note_drawn`, the form the strip actually drew - and T8 fails
+when either is absent, when the drawn form is neither the note nor a whole word of it, and when no untruncated
+text in the frame equals it exactly. The rect's own truncation flag is read rather than assumed.
+
+Q291, the fixture. It was forced on app mission, which carried a note on every board without the knob, so the
+frame proved nothing about the forcing path. It is forced on app wifi, which carries none (scroll 0, no bar, no
+label cut, no lost source), so the forced note is the only note on the frame. The shed order is measured on a
+frame that carries a note for the same reason.
+
+The one trade the narrow panel still forces, measured: on 170 px the SIM tag, a three character note and the clock
+do not fit together - "BAR" costs the clock by 4 px. The clock is the last thing the bar gives up, so the note
+takes the SIM tag's place while it shows: t-embed draws "BAR" and 14:07 with no SIM tag, and the tag comes back
+when the note clears. On 240 and 320 px all three fit and the tag stays.

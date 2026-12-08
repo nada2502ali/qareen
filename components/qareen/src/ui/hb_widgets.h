@@ -28,7 +28,10 @@ int hb_strip_overlap(void);
  * item came out drawn. The order is a policy - which glyph the bar gives up first - and no board's bar is
  * narrow enough to reach its last steps, so without these the order is a line nobody tests. */
 void hb_strip_refit(void);
-void hb_status_bar_note(const char *text);   /* Q286: what did not fit, or "" to clear */
+void hb_status_bar_note(const char *text);
+/* Q290: the form the strip actually drew - the full wording, or its first word when the bar had to choose between
+ * the note's detail and the clock. The record carries both so the glass can be held to what it drew. */
+const char *hb_status_bar_note_drawn(void);   /* Q286: what did not fit, or "" to clear */
 bool hb_strip_item_visible(const char *tag);
 lv_obj_t *hb_card(lv_obj_t *parent, int w, int h, bool selected);
 lv_obj_t *hb_chip(lv_obj_t *parent, const char *text, uint32_t color);

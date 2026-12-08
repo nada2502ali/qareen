@@ -122,18 +122,32 @@ def main():
 
     out = []   # Q287: the list the failures go into, before the first check that uses it
 
-    # T8 (Q286): the page's own record of what it lost has to be on the glass. The note is written by the
-    # renderer from the state the page built, and a note that is set and not drawn is the defect this whole
-    # series is about - the state existed, the frame did not show it, and the only witness was a build nobody
-    # ships. Absent field fails, for the same reason T7 does: a field a checker may skip is a field that lies.
+    # T8 (Q286/Q290): the page's own record of what it lost has to be on the glass. The record carries two
+    # fields: "note", the state the page built, and "note_drawn", the form the strip actually drew. The strip may
+    # draw the whole wording or its first word, because on a 170 px panel the note and the clock cannot both have
+    # their width - so the drawn form must be the note or a whole word of it, and it must be among the texts.
+    #
+    # Q290: the old rule accepted any drawn text of three characters or more that was a prefix of the note, which
+    # is how "CUT 1234567PX AND A LONG SUBJECT +1" passed against a strip drawing "CUT": three letters standing
+    # for a whole note is the same defect as a field that can be absent, and the record now says what was drawn so
+    # the glass can be held to it. Both fields fail when absent, for T7's reason.
     note = d.get("note")
-    if note is None:
-        fail(out, name, "T8", "the record has no note field - a field that can be absent is not checked")
-    elif note and not any(note in (t.get("t") or "") or
-                          ((t.get("t") or "").strip() and len((t.get("t") or "").strip()) >= 3 and
-                           note.startswith((t.get("t") or "").strip()))
-                          for t in texts):
-        fail(out, name, "T8", "the page says it lost %r and no text in the frame draws it" % note)
+    drawn = d.get("note_drawn")
+    if note is None or drawn is None:
+        fail(out, name, "T8", "the record has no %s field - a field that can be absent is not checked"
+             % ("note" if note is None else "note_drawn"))
+    elif not note:
+        if drawn:
+            fail(out, name, "T8", "the strip drew %r with no state behind it" % drawn)
+    elif not drawn:
+        fail(out, name, "T8", "the page says it lost %r and the strip drew nothing" % note)
+    elif drawn != note and not (note.startswith(drawn) and note[len(drawn)] == " "):
+        fail(out, name, "T8", "the strip drew %r, which is neither the note %r nor a whole word of it"
+             % (drawn, note))
+    elif not any((t.get("t") or "") == drawn and not t.get("tr") for t in texts):
+        # The rect's own truncation flag is read, not assumed: a text the toolkit cut shows less than the record
+        # claims, so a truncated rendering is not the drawn form (Q290).
+        fail(out, name, "T8", "the strip drew %r and no untruncated text in the frame shows it" % drawn)
 
     # T7 (Q283): the record has to agree with itself. 07-settings carried status_h 32 beside budget.status 0
     # in the same frame and nothing read the field to notice - the budget is written by the renderer and read
