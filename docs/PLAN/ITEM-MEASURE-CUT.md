@@ -47,9 +47,12 @@ every suite that compiles a scope or an evidence writer, and a deps line is a ha
 - **The artifact filename** keeps the head of the stem - the digest beside it is what makes the name unique - and
   loses only whole characters. Proven in both directions: against the pre-fix cut, `test_evidence` fails with "no
   artifact name is a fragment" (91 passed, 1 failed); with the fix, 92 passed, 0 failed.
-- **The scope fields** keep the head, by the decision above. The site is wired to the same helper and the helper is
-  covered by `test_utf8`; no suite reaches `hb_scope_install_token` with a signed token today, so the site itself is
-  not proven end to end, and that is written here rather than implied.
+- **The scope fields** keep the head, by the decision above, and they are proven end to end by `test_scope_token`:
+  it mints a signed token carrying a name the field cannot hold, installs it through the real door, and asserts the
+  stored name is whole characters and a prefix of the one signed. Against the scope before `af8c1be` it fails three
+  checks; with it, seven pass. That suite also found the second half of the rule: a field truncated elsewhere
+  arrives as a string whose last character is half there, so `hb_utf8_prefix` measures the complete length first
+  (`hb_utf8_complete`) and never returns a fragment it was handed.
 
 ## What a fix looks like, when it is time
 
