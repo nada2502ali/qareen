@@ -126,13 +126,13 @@ static void make_cb(lv_event_t *e)
 static lv_obj_t *view(lv_obj_t *parent)
 {
     // Heights from the region the page will get (D93), the same shape as the app
-    // views. The command bar is built first and measured, because it wraps to a
-    // second row on a narrow board; the output takes what the bar leaves and
-    // scrolls, because the output is what the app is for. A bar assumed to be one
-    // row tall used to put the last commands past the edge of the frame.
+    // views. The command bar is built first and measured, and its buttons are the small variant: six
+    // page-sized buttons wrap to two rows on a 240 px board, and two rows of 103 px is taller than the
+    // whole content region (Q264: bar 103, body 22, region_max 95). Small buttons keep the bar one row,
+    // and the output takes what the bar leaves and scrolls, because the output is what the app is for.
     lv_obj_t *bar = hb_app_bar(parent);
     for (size_t i = 0; i < NCMDS; i++)
-        hb_button(bar, CMDS[i].name, CMDS[i].perm ? HB_C_CYAN : HB_C_BLUE, make_cb, (void *)CMDS[i].name);
+        hb_button_sm(bar, CMDS[i].name, CMDS[i].perm ? HB_C_CYAN : HB_C_BLUE, make_cb, (void *)CMDS[i].name);
     lv_obj_update_layout(bar);
     const int body_h = hb_app_body_for((int)lv_obj_get_height(bar));
     lv_obj_t *p = hb_app_panel(parent, "HB SHELL", body_h);

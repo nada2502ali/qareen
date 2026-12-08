@@ -2775,3 +2775,48 @@ So the wordmark cannot draw on any of the five boards as the bar stands, and the
 the version chip and one glyph would free about 64 px, which is not enough on t-deck (352 - 292 = 60 px) and
 nowhere near enough at 170 px. Keeping the fixture tag out of the frame is still right - it is what a device
 shows - but the wordmark needs a decision about what else leaves the bar, not a knob.
+
+## A compact panel spends nothing on itself, and the rule lives where every panel passes
+
+Q264 named fourteen frames whose body ended below the content region. The arithmetic that sizes a body,
+`hb_app_body_for()`, already subtracted the bar, the gap above it and the panel's chrome - and then said, in
+compact, that the panel "leads with nothing but its own section title" and gives the body the region less the
+bar. Only the mission page honoured that. Eleven other views asked for a compact body and drew a title in the
+room the body was given: on the cardputer, defense-center built a 67 px panel around a 44 px body in a region
+whose content ended at 105, and the body's bottom was 136. The rule was written in one view and remembered by
+none of the others, so it moved to `hb_app_panel()`, where every panel passes: a compact page drops the
+title.
+
+The terminal's fault was a different one. Six command buttons at page size wrapped to two rows of 103 px on a
+240 px bar, taller than the whole content region (region_max 95), and the output below them got 22 px. The
+commands are `hb_button_sm` now - the variant the mission page's own bar already used - so the bar is one row
+of 35 to 43 px and the output keeps the rest. The view still builds the bar first and measures it before it
+asks for the body, which is what makes a wrapped bar honest rather than a guess.
+
+## The reconciliation that was built and dropped
+
+Before the title rule, a fit ran in the give-back loop: after `snap_workspace()` settled the content the page
+really had, `hb_app_panel_fit()` re-sized every panel to that number, whole rows only. It was built,
+measured, and removed, for two reasons that the measurement made plain. With the title rule in place no frame
+needs it - with the fit disabled the sweep is still 220 of 220 - and with the title rule off it cannot rescue
+the frames that fail, because a panel whose chrome alone overflows has no room to give a body and the fit
+correctly declines to cut a body below one whole line. A guard that no frame needs and that cannot catch the
+frame that does is dead code, so it went, along with the two object flags it used. What is left is the plan
+being right when it is made, which is the cheaper place to be right.
+
+## The body-fits check is the gate, and it cannot pass on a budget of zeros
+
+The check that measures a page body's bottom against the content region's bottom was behind `HB_BODY_FITS=1`.
+It is the gate now: `HB_BODY_FITS=0` exists only to prove the fix in the other direction. It compares against
+status plus header plus content - the region starts below the status bar and the page's header band, and
+comparing against status plus content alone named every frame on a board with a header as an overrun. It also
+refuses a content region of zero rather than passing: `hb_ui_budget()` reports zeros and logs when it is read
+before the budget is applied, and a check that compared a body's bottom against zero would be a check with
+nothing to say.
+
+Measured both directions on the final tree, same build, one fix disabled at a time:
+
+- title rule off: cardputer 03-defense-center body 136 vs region 105, 06-terminal 144 vs 109, 10-csi-motion
+  136 vs 105; t-embed 06-terminal 327 vs 320. Both boards exit 1.
+- terminal bar back to page-sized buttons: cardputer 06-terminal 162 vs 132; t-embed 351 vs 306. Both exit 1.
+- both on: 220 frames, 0 failed; five boards exit 0 on the gate.

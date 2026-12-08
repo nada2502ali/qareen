@@ -1043,8 +1043,22 @@ int hb_ui_status_height(void)
 
 void hb_ui_budget(int *status, int *header, int *actions, int *activity, int *content)
 {
-    const bool used = s_app_actions && lv_obj_get_child_count(s_app_actions) > 0;
-    const page_budget_t b = s_applied_valid ? s_applied : page_budget(used);
+    /* A budget read before it is applied is a budget that does not exist yet. This used to answer with
+     * page_budget() instead, silently - and during an app's own build that call can read a display that is
+     * not there yet, which is where an activity of -505984416 came from. An app sizes its view from the
+     * planned budget (hb_ui_app_region_max(), which recomputes it); the applied budget only exists after the
+     * give-back loop has run. Saying so out loud is the difference between a number that is wrong and a
+     * number that is known to be absent. */
+    if (!s_applied_valid) {
+        HB_LOGE("ui", "hb_ui_budget() was read before the budget was applied - reporting zeros, not a guess");
+        if (status) *status = 0;
+        if (header) *header = 0;
+        if (actions) *actions = 0;
+        if (activity) *activity = 0;
+        if (content) *content = 0;
+        return;
+    }
+    const page_budget_t b = s_applied;
     if (status) *status = (int)b.status;
     if (header) *header = (int)b.header;
     if (actions) *actions = (int)b.actions;

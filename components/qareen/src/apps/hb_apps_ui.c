@@ -33,6 +33,11 @@ static lv_obj_t *panel_new(lv_obj_t *parent, int h)
 lv_obj_t *hb_app_panel(lv_obj_t *parent, const char *title, int h)
 {
     lv_obj_t *c = panel_new(parent, h);
+    /* Compact means the panel spends nothing on itself, and that includes its title: hb_app_body_for() has
+     * already decided the page cannot afford one. One page honoured that and eleven drew a title anyway, in
+     * the region the record needed - the rule belongs here, where every panel passes, not in twelve views
+     * that each have to remember it. */
+    if (title && hb_app_body_compact()) title = NULL;
     if (title) hb_label(c, title, HB_C_TXT2, hb_fonts()->f_xs);
     return c;
 }

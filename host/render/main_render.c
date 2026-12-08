@@ -178,7 +178,9 @@ static const char *const W_MISSION[] = {
     "Bound", "Expiry", "Out of scope", "Case", "Artifacts",
     "Assessment", "Name", "Target", "Token", "Operator", NULL };
 static const char *const W_WIFI[]    = { "Scan", NULL };
-static const char *const W_SENSORS[] = { "SENSORS", NULL };
+/* The page's title is no longer guaranteed: a compact panel drops it (hb_app_panel), so the expectation is a
+ * row the page always carries - the reading it exists to show. */
+static const char *const W_SENSORS[] = { "Temperature", NULL };
 
 // The recovery page carries the same three facts on every board whatever state
 // it is in: which state, what that means, and what to do next. The frame name
@@ -331,23 +333,6 @@ static void dump(const char *name)
     fclose(f);
     printf("wrote %s\n", path);
 
-    /* Q262: the body is where the page's rows live, and a body that ends below the content region draws
-     * them over whatever is under it. The panel around it is capped at the workspace height, so the panel's
-     * own bottom still looks right - this is the measurement that sees the overflow. Off by default until
-     * the frames it names are fixed; HB_BODY_FITS=1 makes it the gate, and when the list is empty it becomes
-     * the default. */
-    if (getenv("HB_BODY_FITS")) {
-        int bs = 0, bh = 0, ba = 0, bt = 0, bc = 0;
-        hb_ui_budget(&bs, &bh, &ba, &bt, &bc);
-        const int pb = hb_app_body_bottom();
-        hb_app_body_bottom_reset();
-        if (pb >= 0 && pb > bs + bc) {
-            fprintf(stderr, "render: %s: the body's bottom %d is past the content region's bottom %d\n",
-                    name, pb, bs + bc);
-            exit(4);
-        }
-    }
-
     // The layout report goes out beside the frame: every box, string and glyph
     // with its measured width, for the checker to assert against
     // (docs/LAYOUT.md section 5).
@@ -399,6 +384,35 @@ static void dump(const char *name)
         fprintf(j, "]}\n");
         fclose(j);
     }
+    /* Q262: the body is where the page's rows live, and a body that ends below the content region draws
+     * them over whatever is under it. The panel around it is capped at the workspace height, so the panel's
+     * own bottom still looks right - this is the measurement that sees the overflow. The gate, not a flag:
+     * the frames it named are fixed by the panel dropping its title when the page is compact (hb_app_panel,
+     * where every panel passes) and by the terminal's bar being small buttons instead of page-sized ones.
+     * HB_BODY_FITS=0 turns the check off for one run, which is how the fix is proved in the other direction. */
+    const char *bf = getenv("HB_BODY_FITS");
+    if (!bf || strcmp(bf, "0")) {
+        int bs = 0, bh = 0, ba = 0, bt = 0, bc = 0;
+        hb_ui_budget(&bs, &bh, &ba, &bt, &bc);
+        const int pb = hb_app_body_bottom();
+        hb_app_body_bottom_reset();
+        /* The content region starts below the status bar and the page's header band, so its bottom is all
+         * three added: comparing against status plus content alone reported every frame on a board with a
+         * header as an overrun, which is the check answering a question adjacent to the one that matters.
+         * And a page that drew a body must have a budget to judge it against: zeros are not a page that
+         * fits, they are a check with nothing to compare, so they fail rather than pass. */
+        if (pb >= 0 && bs + bh + bc <= 0) {
+            fprintf(stderr, "render: %s: the content region is %d px - the budget was never applied\n", name,
+                    bs + bh + bc);
+            exit(4);
+        }
+        if (pb >= 0 && pb > bs + bh + bc) {
+            fprintf(stderr, "render: %s: the body's bottom %d is past the content region's bottom %d\n",
+                    name, pb, bs + bh + bc);
+            exit(4);
+        }
+    }
+
     // Each frame's report starts clean, so a later scene cannot inherit boxes
     // drawn by an earlier one.
     hb_lay_reset();
