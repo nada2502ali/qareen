@@ -27,11 +27,11 @@ open rows, the design work the audit says is not a defect, the features the firm
 things he asked for this morning (the comparison, the evaluation, the GUI/UX session). The GUI/UX session came back
 with 88 rendered frames and the harness's own layout record; its findings are item 9 and band 3.
 
-**Where the defect base stands.** The register's own table was written at `fef49e7` and said twelve open. Nine of
-those closed this morning (Q267, Q266, Q299, Q298, Q285, Q284, Q286, Q282, Q302), and the auditor has since split
-that batch by what the evidence for each closure actually is: some rest on an assertion with a failing direction
-somebody built, the rest rest on a rendered frame. Two of the nine are open in the register because the auditor has
-not verified them yet, not because they are believed wrong. What is left:
+**Where the defect base stands.** The register holds 159 open rows at `a7e2313`, counted from the audit's ledger
+and mirrored in `docs/AUDIT/register-open.txt`. An earlier version of this paragraph said the register was down to
+twelve open at `fef49e7` and that the rest of the base was closed and evidenced; that sentence was false when it
+was written and it is false now. The table below is not the state of the base: it names the few rows the bands in
+this queue depend on.
 
 | row | state | what it is |
 | --- | --- | --- |
