@@ -49,3 +49,13 @@ const char *hb_trust_state_name(hb_trust_state_t s);
  * fix lives (Q406). */
 const char *hb_trust_refusal(hb_trust_state_t s);   /* NULL when the state allows an install */
 const char *hb_trust_first_use_sentence(void);      /* shown with the fingerprint, before confirming */
+
+/* ---- the store, the chain scan, and the two paths that change what this device trusts ---- */
+hb_result_t hb_trust_init(void);
+hb_trust_state_t hb_trust_state(void);
+const char *hb_trust_pem(void);
+uint32_t hb_trust_key_id(void);
+const char *hb_trust_fingerprint(void);
+const char *hb_trust_last_refusal(void);
+hb_result_t hb_trust_offer(uint32_t key_id, const char *pem, bool confirmed);
+hb_result_t hb_trust_replace(uint32_t key_id, const char *pem, const char *reason);

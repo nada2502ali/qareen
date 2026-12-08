@@ -59,3 +59,175 @@ const char *hb_trust_first_use_sentence(void)
     return "This device has never verified a token. It will trust this key from now on. "
            "Compare the fingerprint with the one your signer prints.";
 }
+
+/* ---------------------------------------------------------------- the store and the chain */
+
+#include "hb_config.h"
+#include "hb_crypto.h"
+#include "hb_evidence.h"
+#include "hb_hal.h"
+#include "hb_log.h"
+#include <dirent.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+static hb_trust_state_t s_state = HB_TRUST_UNPROVISIONED;
+static char s_pem[900];
+static char s_fp[HB_TRUST_FP_HEX + 1];
+static uint32_t s_key_id;
+static char s_refusal[240];
+
+static void hex(const uint8_t *b, size_t n, char *out)
+{
+    static const char *D = "0123456789abcdef";
+    for (size_t i = 0; i < n; i++) { out[i * 2] = D[b[i] >> 4]; out[i * 2 + 1] = D[b[i] & 15]; }
+    out[n * 2] = 0;
+}
+
+static bool fp_of(const char *pem, char *out)
+{
+    if (!pem || !pem[0]) return false;
+    uint8_t h[HB_SHA256_LEN];
+    if (hb_sha256(pem, strlen(pem), h) != HB_OK) return false;
+    hex(h, sizeof h, out);
+    return true;
+}
+
+/* The chain is the authority, so this reads the card. False means the card could not be read at
+ * all, which the table treats as NO_CARD rather than as an empty chain. */
+static bool chain_scan(const char *want_fp, bool *any, bool *this_one)
+{
+    *any = false;
+    *this_one = false;
+    char caseid[64] = "";
+    hb_config_get_str("case", caseid, sizeof caseid, "");
+    if (!caseid[0]) return false;
+    char dir[192];
+    snprintf(dir, sizeof dir, "%s/cases/%s/captures", hb_hal_storage_root(), caseid);
+    DIR *d = opendir(dir);
+    if (!d) return false;
+    char want[96] = "";
+    if (want_fp && want_fp[0]) snprintf(want, sizeof want, "trust-key-%s.txt", want_fp);
+    struct dirent *e;
+    while ((e = readdir(d)) != NULL) {
+        if (strncmp(e->d_name, "trust-key-", 10) != 0) continue;
+        *any = true;
+        if (want[0] && strcmp(e->d_name, want) == 0) *this_one = true;
+    }
+    closedir(d);
+    return true;
+}
+
+hb_result_t hb_trust_init(void)
+{
+    hb_trust_facts_t f;
+    memset(&f, 0, sizeof f);
+    char idbuf[16] = "";
+    hb_config_get_str("trust.fp", s_fp, sizeof s_fp, "");
+    hb_config_get_str("trust.pem", s_pem, sizeof s_pem, "");
+    hb_config_get_str("trust.id", idbuf, sizeof idbuf, "");
+    s_key_id = (uint32_t)strtoul(idbuf, NULL, 10);
+    f.store_has_key = s_pem[0] && s_fp[0];
+    f.store_parsed = (s_pem[0] == 0) || (s_fp[0] != 0);
+    bool any = false, this_one = false;
+    f.card_readable = chain_scan(s_fp, &any, &this_one);
+    f.chain_has_any = any;
+    f.chain_has_this = this_one;
+    s_state = hb_trust_decide(&f);
+    if (s_state != HB_TRUST_TRUSTED) s_pem[0] = 0;
+    HB_LOGI("trust", "state %s", hb_trust_state_name(s_state));
+    return HB_OK;
+}
+
+hb_trust_state_t hb_trust_state(void) { return s_state; }
+const char *hb_trust_pem(void) { return s_state == HB_TRUST_TRUSTED ? s_pem : NULL; }
+uint32_t hb_trust_key_id(void) { return s_key_id; }
+const char *hb_trust_fingerprint(void) { return s_fp; }
+const char *hb_trust_last_refusal(void) { return s_refusal; }
+
+static void refuse(const char *why) { snprintf(s_refusal, sizeof s_refusal, "%s", why ? why : "refused"); }
+
+static hb_result_t record(const char *fp, const char *old_fp, uint32_t key_id, const char *reason)
+{
+    char name[96];
+    snprintf(name, sizeof name, "trust-key-%s.txt", fp);
+    char text[512];
+    int n;
+    if (old_fp && old_fp[0])
+        n = snprintf(text, sizeof text,
+                     "trusted key replaced\nold fingerprint %s\nnew fingerprint %s\nkey id %lu\nreason %s\n",
+                     old_fp, fp, (unsigned long)key_id, reason ? reason : "-");
+    else
+        n = snprintf(text, sizeof text,
+                     "trust on first use\nfingerprint %s\nkey id %lu\nclock not recorded here\n",
+                     fp, (unsigned long)key_id);
+    const hb_result_t r = hb_evidence_write(name, text, (size_t)n, "trust", NULL, 0);
+    if (r != HB_OK)
+        refuse("refused: the trust record could not be written to the chain, so the key was not accepted");
+    return r;
+}
+
+static hb_result_t store(const char *pem, const char *fp, uint32_t key_id)
+{
+    char idbuf[16];
+    snprintf(idbuf, sizeof idbuf, "%lu", (unsigned long)key_id);
+    hb_config_set_str("trust.pem", pem);
+    hb_config_set_str("trust.fp", fp);
+    hb_config_set_str("trust.id", idbuf);
+    char rb[900] = "";
+    hb_config_get_str("trust.pem", rb, sizeof rb, "");
+    if (strcmp(rb, pem) != 0) {
+        s_state = HB_TRUST_CORRUPT;
+        refuse("refused: the trust store did not keep the key that was written to it. The store is corrupt; "
+               "replace the trusted key from Settings or the console.");
+        return HB_ERR;
+    }
+    snprintf(s_pem, sizeof s_pem, "%s", pem);
+    snprintf(s_fp, sizeof s_fp, "%s", fp);
+    s_key_id = key_id;
+    s_state = HB_TRUST_TRUSTED;
+    return HB_OK;
+}
+
+hb_result_t hb_trust_offer(uint32_t key_id, const char *pem, bool confirmed)
+{
+    s_refusal[0] = 0;
+    if (!pem || !pem[0]) { refuse("refused: no key was offered"); return HB_ERR_ARG; }
+    char fp[HB_TRUST_FP_HEX + 1];
+    if (!fp_of(pem, fp)) { refuse("refused: the offered key could not be hashed"); return HB_ERR; }
+    (void)hb_trust_init();
+
+    if (s_state == HB_TRUST_TRUSTED) {
+        if (strcmp(fp, s_fp) == 0) return HB_OK;
+        snprintf(s_refusal, sizeof s_refusal,
+                 "refused: this token is signed by a different key. The device trusts %s; the token names %s. "
+                 "Replacing the trusted key is a separate action, from Settings or the console.", s_fp, fp);
+        return HB_ERR_STATE;
+    }
+    if (s_state == HB_TRUST_UNPROVISIONED) {
+        if (!confirmed) { refuse(hb_trust_first_use_sentence()); return HB_ERR_STATE; }
+    } else {
+        refuse(hb_trust_refusal(s_state));
+        return HB_ERR_STATE;
+    }
+    if (record(fp, NULL, key_id, NULL) != HB_OK) return HB_ERR;
+    return store(pem, fp, key_id);
+}
+
+hb_result_t hb_trust_replace(uint32_t key_id, const char *pem, const char *reason)
+{
+    s_refusal[0] = 0;
+    if (!pem || !pem[0]) { refuse("refused: no key was offered"); return HB_ERR_ARG; }
+    if (!reason || !reason[0]) { refuse("refused: replacing a trusted key needs a reason"); return HB_ERR_ARG; }
+    char fp[HB_TRUST_FP_HEX + 1];
+    if (!fp_of(pem, fp)) { refuse("refused: the offered key could not be hashed"); return HB_ERR; }
+    (void)hb_trust_init();
+    if (s_state != HB_TRUST_TRUSTED && s_state != HB_TRUST_LOST) {
+        refuse(hb_trust_refusal(s_state));
+        return HB_ERR_STATE;
+    }
+    const char *old_fp = s_fp[0] ? s_fp : "none (the store had no key)";
+    if (record(fp, old_fp, key_id, reason) != HB_OK) return HB_ERR;
+    return store(pem, fp, key_id);
+}

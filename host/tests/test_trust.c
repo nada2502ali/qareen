@@ -1,4 +1,5 @@
-// deps: ../../components/qareen/src/core/hb_trust.c ../tests/stub_hal.c
+// deps: ../../components/qareen/src/core/hb_trust.c ../../components/qareen/src/core/hb_crypto.c ../tests/stub_hal.c ../tests/stub_log.c
+// libs: mbedcrypto
 // C01: the trust-on-first-use state table, and the sentences a person reads.
 //
 // The table is the part that decides whether a device with a wiped store re-learns a root from
@@ -8,6 +9,31 @@
 #include <stdio.h>
 #include <string.h>
 #include "hb_trust.h"
+#include "hb_evidence.h"
+#include "hb_config.h"
+#include "hb_hal.h"
+#include <stdlib.h>
+
+/* The store's chain writer, stubbed so its failure can be provoked and so the record it writes
+ * lands as a file in the temp root the scan reads. The store itself is the real one; only the
+ * card side is a fixture, which is what makes the loss row reachable: a key in NVS with no
+ * record on the card, and a record on the card with no key in NVS. */
+static bool s_chain_fails;
+static int s_chain_writes;
+hb_result_t hb_evidence_write(const char *name, const void *d, size_t n, const char *src, char *sha, size_t shan)
+{
+    (void)d; (void)n; (void)src; (void)sha; (void)shan;
+    if (s_chain_fails) return HB_ERR;
+    char caseid[64] = "";
+    hb_config_get_str("case", caseid, sizeof caseid, "");
+    char path[384];
+    snprintf(path, sizeof path, "%s/cases/%s/captures/%s", hb_hal_storage_root(), caseid, name);
+    FILE *f = fopen(path, "wb");
+    if (!f) { printf("  (fixture: could not write %s)\n", path); return HB_ERR; }
+    fclose(f);
+    s_chain_writes++;
+    return HB_OK;
+}
 
 static int s_pass, s_fail;
 static void check(const char *what, bool ok)
@@ -76,6 +102,57 @@ int main(void)
           strstr(first, "trust this key from now on") != NULL);
     check("the first-use sentence asks for the comparison",
           strstr(first, "Compare the fingerprint") != NULL);
+
+    // ---- the store, against a temp root, with the chain record on the card
+    {
+        /* The harness's own card path: stub_hal fixes it, so the fixture writes where the scan
+         * reads. A trust store that lives on the card is tested against files on a card. */
+        const char *root = hb_hal_storage_root();
+        char dir[320], cmd[400];
+        snprintf(dir, sizeof dir, "%s/cases/case-1/captures", root);
+        snprintf(cmd, sizeof cmd, "mkdir -p '%s'", dir);
+        if (system(cmd) != 0) { printf("  FAIL could not make the case dir\n"); s_fail++; }
+        hb_config_set_str("case", "case-1");
+
+        (void)hb_trust_init();
+        check("an empty store with no record is first use", hb_trust_state() == HB_TRUST_UNPROVISIONED);
+        check("first use is refused without a confirmation",
+              hb_trust_offer(7, "PEM-A", false) == HB_ERR_STATE && s_chain_writes == 0);
+        s_chain_fails = true;
+        check("a chain write that fails refuses the install", hb_trust_offer(7, "PEM-A", true) != HB_OK);
+        check("and the store still holds no key",
+              hb_trust_init() == HB_OK && hb_trust_state() == HB_TRUST_UNPROVISIONED);
+        check("the refusal says the record could not be written",
+              strstr(hb_trust_last_refusal(), "could not be written to the chain") != NULL);
+        s_chain_fails = false;
+        check("a confirmed first use is accepted", hb_trust_offer(7, "PEM-A", true) == HB_OK);
+        check("the state is trusted", hb_trust_state() == HB_TRUST_TRUSTED);
+        check("the chain record was written once", s_chain_writes == 1);
+        const int writes_after_first = s_chain_writes;
+        check("the same key again is accepted without a second record",
+              hb_trust_offer(7, "PEM-A", false) == HB_OK && s_chain_writes == writes_after_first);
+        check("a different key is refused, naming both fingerprints",
+              hb_trust_offer(9, "PEM-B", true) == HB_ERR_STATE &&
+              strstr(hb_trust_last_refusal(), "different key") != NULL);
+        check("and the store is unchanged", hb_trust_init() == HB_OK && hb_trust_state() == HB_TRUST_TRUSTED);
+
+        hb_config_set_str("trust.pem", "");
+        hb_config_set_str("trust.fp", "");
+        check("an emptied store on a recorded device is loss",
+              hb_trust_init() == HB_OK && hb_trust_state() == HB_TRUST_LOST);
+        check("loss refuses an offer", hb_trust_offer(7, "PEM-A", true) == HB_ERR_STATE);
+        check("loss is not re-learned", hb_trust_state() == HB_TRUST_LOST);
+        check("replacement needs a reason", hb_trust_replace(7, "PEM-A", "") == HB_ERR_ARG);
+        check("replacement from loss is the way back",
+              hb_trust_replace(7, "PEM-A", "signing key rotated") == HB_OK);
+        check("and the state is trusted again",
+              hb_trust_init() == HB_OK && hb_trust_state() == HB_TRUST_TRUSTED);
+        check("replacement wrote its record", s_chain_writes == writes_after_first + 1);
+        if (s_fail) printf("  (state now: %s, refusal: %s)\n", hb_trust_state_name(hb_trust_state()),
+                           hb_trust_last_refusal());
+        snprintf(cmd, sizeof cmd, "rm -rf '%s/cases/case-1'", root);
+        if (system(cmd) != 0) { printf("  FAIL could not clean the temp root\n"); s_fail++; }
+    }
 
     printf("test_trust: %d passed, %d failed\n", s_pass, s_fail);
     return s_fail ? 1 : 0;
