@@ -21,8 +21,43 @@ ALLOWED = {
     "components/qareen/src/core/hb_console.c",
     "components/qareen/src/core/hb_log.c",
     "components/qareen/src/core/hb_caps.c",
+    # Q262: the evidence writer formats JSON into a FILE* it opened itself. That is writing a record, not
+    # telling a human something on a serial port.
+    "components/qareen/src/core/hb_evidence.c",
 }
 CALL = re.compile(r"(?<![A-Za-z0-9_])(printf|fprintf|vprintf|vfprintf|dprintf)\s*\(")
+
+
+def strip_host_only(text):
+    """Drop the regions a device build never compiles.
+
+    A print inside `#ifdef HB_HOST_BUILD` is not shipped - it is the same guard the harness knobs use - so
+    the scanner must read the guard rather than the line. Nesting is tracked so one #endif does not close a
+    region it did not open.
+    """
+    out = []
+    depth = 0          # nesting depth inside a host-only region; 0 means device code
+    host = 0           # depth of the #ifdef that opened the region
+    for line in text.splitlines():
+        st = line.strip()
+        if st.startswith("#ifdef HB_HOST_BUILD") or st.startswith("#if defined(HB_HOST_BUILD)"):
+            if depth == 0:
+                host = 0
+            depth += 1
+            out.append("")
+            continue
+        if st.startswith("#if"):
+            if depth:
+                depth += 1
+            out.append("")
+            continue
+        if st.startswith("#endif"):
+            if depth:
+                depth -= 1
+            out.append("")
+            continue
+        out.append("" if depth else line)
+    return "\n".join(out)
 
 
 def strip_comments(text):
@@ -44,7 +79,9 @@ def main():
                 files += 1
                 if rel in ALLOWED:
                     continue
-                text = strip_comments(open(path, encoding="utf-8", errors="replace").read())
+                text = strip_comments(
+                    strip_host_only(open(path, encoding="utf-8", errors="replace").read())
+                )
                 for i, line in enumerate(text.splitlines(), 1):
                     if CALL.search(line):
                         calls.append(f"{rel}:{i}: {line.strip()}")

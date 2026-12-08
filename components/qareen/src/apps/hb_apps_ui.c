@@ -1,4 +1,5 @@
 #include "hb_caps.h"
+#include "hb_log.h"
 #include "hb_apps.h"
 #include <stdio.h>
 #include "hb_ui.h"
@@ -95,10 +96,14 @@ int hb_app_body_for(int bar_h)
     s_shortfall = body < floor_px ? floor_px - body : 0;
     if (s_shortfall) {
         /* Loud, and it names what it wanted as well as what it had: a reader cannot act on "had 32". */
+#ifdef HB_HOST_BUILD
+        /* Q262: a build-time fact about geometry, and it fires on every cardputer page. In a device image it
+         * was a line on a UART nobody is attached to, on every frame. */
         fprintf(stderr,
                 "render: the record wants %d px of body (%d rows of %d) and this panel gives %d "
                 "(region %d, bar %d, gap %d, chrome %d)\n",
                 floor_px, 3, rh, avail, region, bar_h, gap, chrome);
+#endif
     }
     (void)lh;
     return body;
@@ -247,8 +252,12 @@ void hb_app_bar_check(lv_obj_t *bar)
     s_bar_overflow = used > avail ? (int)(used - avail) : 0;
     if (s_bar_overflow) {
         const hb_caps_t *c = hb_caps_active();
+#ifdef HB_HOST_BUILD
         fprintf(stderr, "render: the bar on %s needs %d px of buttons and has %d - over by %d\n",
                 c && c->board ? c->board : "?", (int)used, (int)avail, s_bar_overflow);
+#else
+        (void)c;
+#endif
     }
 }
 
@@ -348,7 +357,11 @@ static void row_src_note(lv_obj_t *label, const char *src)
             return;
         }
     }
-    fprintf(stderr, "ROWSRCFULL: the label table is full, a row label is unrecorded\n");
+    /* Q262: the one of the four that can happen to a user, so it is not a debug print - but a log line is not
+     * the notification either. The visible state on the glass is still owed; this stops the print shipping
+     * while that is built. */
+    HB_LOGE("rows", "the label table is full (%d entries): a row's source label was not recorded",
+            HB_ROW_SRC_MAX);
 }
 
 const char *hb_app_row_label_src(const lv_obj_t *o)
@@ -456,9 +469,13 @@ lv_obj_t *hb_app_row(lv_obj_t *parent, const char *left, const char *right, uint
         lv_txt_get_size(&need, left, hb_fonts()->f_sm, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
         if (have > 0 && need.x > have) {
             const hb_caps_t *cap = hb_caps_active();
+#ifdef HB_HOST_BUILD
             fprintf(stderr, "render: label '%s' needs %d px and has %d on %s - a label that does not fit "
                             "is a naming problem\n", left, (int)need.x, (int)have,
                     cap && cap->board ? cap->board : "?");
+#else
+            (void)cap;
+#endif
             s_label_overflow = 1;
         }
     }
