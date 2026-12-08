@@ -16,6 +16,12 @@ lv_obj_t *hb_icon(lv_obj_t *parent, hb_icon_t icon, int size, uint32_t color);
  * never a fractional scale. */
 void hb_px_blit(lv_layer_t *layer, const lv_area_t *box, const uint32_t *rows,
                 uint8_t w, uint8_t h, uint8_t scale, uint32_t color);
+
+/* The wide-row form: (w + 7) / 8 bytes per row, most significant bit first, no scaling. hb_px_blit above
+ * takes one uint32_t per row and stops at 32 px, which is why a 210 px picture could exist as a header and
+ * could not be drawn. */
+void hb_px_blit_bytes(lv_layer_t *layer, const lv_area_t *box, const uint8_t *rows,
+                      int w, int h, uint32_t color);
 /* Nearest grid for a key: the 16 grid when one exists, else the 24 grid. */
 const hb_px_icon_t *hb_px_icon(const char *key, int size, uint8_t *scale);
 lv_obj_t *hb_logo(lv_obj_t *parent, int size, uint32_t fill, uint32_t edge);

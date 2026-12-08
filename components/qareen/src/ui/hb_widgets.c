@@ -9,6 +9,7 @@
 #include "hb_log.h"
 #include "hb_icons_px.h"
 #include "hb_logo_px.h"
+#include "hb_pxrow.h"
 #include <string.h>
 #include <stdio.h>
 
@@ -97,6 +98,37 @@ void hb_px_blit(lv_layer_t *layer, const lv_area_t *box, const uint32_t *rows,
             a.y1 = box->y1 + y * s;
             a.x2 = a.x1 + run * s - 1;
             a.y2 = a.y1 + s - 1;
+            lv_draw_rect(layer, &d, &a);
+            x += run;
+        }
+    }
+}
+
+/* The wide-row blit: byte rows, most significant bit first, one pixel per pixel. No scaling here - a
+ * picture that needs a size is packed at that size, so the draw path never has to guess what a scale meant
+ * for a 1-bit edge. The pixel and run questions live in hb_pxrow.h so a suite can prove the two places a
+ * 1-bit blitter goes wrong without a display. */
+void hb_px_blit_bytes(lv_layer_t *layer, const lv_area_t *box, const uint8_t *rows,
+                      int w, int h, uint32_t color)
+{
+    if (!layer || !box || !rows || w <= 0 || h <= 0) return;
+    const int stride = (w + 7) / 8;
+    lv_draw_rect_dsc_t d;
+    lv_draw_rect_dsc_init(&d);
+    d.bg_opa = LV_OPA_COVER;
+    d.bg_color = lv_color_hex(color);
+    d.radius = 0;
+    for (int y = 0; y < h; y++) {
+        const uint8_t *row = rows + (size_t)y * (size_t)stride;
+        int x = 0;
+        while (x < w) {
+            const int run = hb_px_run(row, w, x);
+            if (run <= 0) { x++; continue; }
+            lv_area_t a;
+            a.x1 = box->x1 + x;
+            a.y1 = box->y1 + y;
+            a.x2 = a.x1 + run - 1;
+            a.y2 = a.y1;
             lv_draw_rect(layer, &d, &a);
             x += run;
         }

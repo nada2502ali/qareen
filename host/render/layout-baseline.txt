@@ -9,6 +9,11 @@
 # LV_OBJ_FLAG_SCROLLABLE. On the cardputer's 240x135 panel that puts the card's top edge at y=-68, so
 # "LOCKED" / "SET PIN" (y=-50..-24) and the claim line (y=-15..14) are drawn above the panel and no gesture
 # reaches them. Q492 owns the fix.
-# The sweep is therefore RED on 2 frames - cardputer lock and lockset-entry, 4 labels - until the card is
-# sized from the panel the way :137-141 already sizes its width. That red is the point: a gate that is green
-# because four labels are excused is a gate reporting a pass it cannot fail.
+# The sweep was therefore RED on those 2 frames - cardputer lock and lockset-entry, 4 labels - until the card
+# was sized from the panel the way :137-141 already sizes its width. That red was the point: a gate that is
+# green because four labels are excused is a gate reporting a pass it cannot fail. It is resolved and this file
+# is empty: 9dee5f9 made the card take the height of its content with the panel as a ceiling, and 5034a60 put
+# the compact padding, gaps, box height and digit face on the lines that own them, so every row of the card is
+# inside the panel. Sweep at 6f3e990: 270 frames, 0 failed, 0 entries remaining. This paragraph says what
+# happened and not what is happening, because a header that narrates a red which no longer exists teaches the
+# next reader to distrust the file in the other direction.
