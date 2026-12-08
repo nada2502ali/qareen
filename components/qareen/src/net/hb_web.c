@@ -4,6 +4,7 @@
 #include "hb_claims.h"
 #include "hb_evidence.h"
 #include "hb_effect.h"
+#include "hb_gate.h"
 #include "hb_store.h"
 #include "hb_hal.h"
 #include "hb_log.h"
@@ -229,6 +230,17 @@ static esp_err_t put_file(httpd_req_t *r)
     if (httpd_req_get_url_query_str(r, q, sizeof q) != ESP_OK ||
         httpd_query_key_value(q, "name", name, sizeof name) != ESP_OK || !hb_store_name_ok(name))
         return deny(r, "bad name");
+    /* Q353: a remote write to the card is HB_EFFECT_CARD_WRITE, and the gate decides it now instead of
+     * the HTTP path deciding for itself and recording the outcome as if it had been authorised. The
+     * authority is the management token: the credential the device shows on its own screen, compared in
+     * constant time above. It is the one authority that exists before any scope token does, which is what
+     * makes this path work at all - the inbox is where a signed token arrives. The gate writes the
+     * authorisation record, and that record names the authority, so a card write the operator's own
+     * credential approved cannot later be read as one an engagement approved. */
+    {
+        const hb_gate_decision_t g = hb_gate_check(HB_EFFECT_CARD_WRITE, HB_AUTH_MANAGEMENT_TOKEN);
+        if (g != HB_GATE_ALLOW) return deny(r, hb_gate_decision_name(g));
+    }
     if (r->content_len <= 0 || r->content_len > 256 * 1024) {
         httpd_resp_set_status(r, "413 Payload Too Large");
         httpd_resp_sendstr(r, "limit is 256 KB");
@@ -319,19 +331,15 @@ static esp_err_t put_file(httpd_req_t *r)
      * this part may refuse, and a refused fsync is logged rather than turned into a
      * failure the caller cannot act on. */
     if (!bad) hb_store_sync_dir(path);
-    /* A remote client just wrote a file to the card. That is the action
-     * HB_EFFECT_CARD_WRITE names, and nothing calls that effect on this path - the
-     * authority here is the management token and the transfer switch, not a signed
-     * scope. Whether it should also require one is an open decision with the user, so
-     * this records what happened and by what authority instead of pretending a gate
-     * allowed it. A remote write to the card is exactly the class of action the chain
-     * exists to record, and until now it left nothing. */
+    /* Q353: the gate allowed this write above, under the management token. This is the outcome record -
+     * what was written, its digest, and whether it landed - and its proof names the authority so the two
+     * records of one action agree. */
     if (!bad) {
         hb_effect_proof_t proof;
         memset(&proof, 0, sizeof proof);
         char obs[160];
         snprintf(obs, sizeof obs, "inbox/%.64s %u bytes, renamed into place", name, (unsigned)total);
-        hb_effect_proof_set(&proof, true, "ungated: management token", obs);
+        hb_effect_proof_set(&proof, true, "authority: management_token", obs);
         if (hashing) {
             unsigned char dig[32];
             if (mbedtls_sha256_finish(&sha, dig) == 0) {

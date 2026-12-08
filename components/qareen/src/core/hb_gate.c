@@ -87,7 +87,7 @@ static const char *boot_key(hb_boot_state_t b)
 }
 
 static hb_gate_decision_t record_decision(hb_effect_t e, hb_gate_decision_t d, uint32_t target_ip_be,
-                                          hb_boot_state_t boot)
+                                          hb_boot_state_t boot, hb_authority_t authority)
 {
     const hb_scope_t *s = hb_scope_current();
     /* Q185: -1 is "could not measure", never 0. Zero is the most alarming value this field
@@ -126,6 +126,7 @@ static hb_gate_decision_t record_decision(hb_effect_t e, hb_gate_decision_t d, u
         .effect_key = hb_gate_effect_key(e),
         .effect_name = hb_gate_effect_name(e),
         .decision = hb_gate_decision_name(d),
+        .authority = hb_gate_authority_name(authority),
         .boot = boot_key(boot),
         .lock_set = hb_lock_is_set(),
         .free_kb = free_kb,
@@ -200,7 +201,7 @@ hb_gate_decision_t hb_gate_check_target(hb_effect_t e, uint32_t target_ip_be,
     }
 #ifndef HB_HOST_BUILD
     {
-        const hb_gate_decision_t recorded = record_decision(e, d, target_ip_be, in.boot);
+        const hb_gate_decision_t recorded = record_decision(e, d, target_ip_be, in.boot, in.authority);
         if (recorded != d) {
             /* Q193: two reasons the decision can change, and they must not share a
              * sentence - the case mismatch and a record that could not be written. */

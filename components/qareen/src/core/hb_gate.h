@@ -103,6 +103,19 @@ typedef enum {
 enum { HB_EFFECT_AUTH_ROWS = 0 HB_EFFECT_AUTH_LIST(HB_EFFECT_AUTH_ROW) };
 #undef HB_EFFECT_AUTH_ROW
 
+/* The machine key for the authority a caller offered, for the record. A record that said only
+ * "allowed" could not answer which of the two authorities allowed it, and for the one effect that
+ * accepts both (the card write) that is the whole question. */
+static inline const char *hb_gate_authority_name(hb_authority_t a)
+{
+    switch (a) {
+    case HB_AUTH_SCOPE_TOKEN:      return "scope_token";
+    case HB_AUTH_MANAGEMENT_TOKEN: return "management_token";
+    case HB_AUTH_NONE:             return "none";
+    default:                       return "unknown";
+    }
+}
+
 static inline uint32_t hb_gate_effect_authorities(hb_effect_t e)
 {
     switch (e) {
@@ -290,6 +303,17 @@ static inline hb_gate_decision_t hb_gate_eval(hb_effect_t e, const hb_gate_input
         if (accepted != 0 && (accepted & (uint32_t)in->authority) == 0) return HB_GATE_REFUSED_AUTHORITY;
     }
 
+    /* Q353: the management token is the operator's own credential, presented to the device and checked
+     * where it is presented (the web handler compares it in constant time against the value the device
+     * shows on its own screen). It is not an engagement, so the three checks below - a scope, a token
+     * window, and the capability bits a token's holder may use - do not describe it and are not applied
+     * to it. The register and the boot state are applied above and still are: a device whose image it
+     * disowns does not take a card write either. This is why the card write declares both authorities:
+     * it is the one action that has to work before any scope token exists, because the inbox is where a
+     * signed token arrives. The record names the authority, so a card write approved this way cannot be
+     * read later as one an engagement approved. */
+    if (in->authority == HB_AUTH_MANAGEMENT_TOKEN) return HB_GATE_ALLOW;
+
     if (!in->scope_active || !in->scope_confirmed) return HB_GATE_REFUSED_SCOPE;
 
     // A token that is valid is not a blanket yes. It names effects, and the
@@ -317,6 +341,8 @@ typedef struct {
      * thing; the record key moved with it, under schema 2. */
     bool lock_set;
     int32_t free_kb;                  // -1 means the card could not be measured, never 0
+    /* Q353: which authority the caller offered. Machine key, not a display string. */
+    const char *authority;
     const char *target, *token, *operator_name, *scope, *case_id, *mode, *clock;
     long time_unix;
     unsigned long long monotonic_ms;

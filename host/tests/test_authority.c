@@ -91,6 +91,41 @@ int main(void)
               hb_gate_eval(HB_EFFECT_SCOPED_APP, &in) == HB_GATE_REFUSED_AUTHORITY);
     }
 
+
+    /* 6. The reason the card write declares two authorities: the management token has to work with no
+     * scope at all, because the inbox is where a signed token arrives. Measured, not assumed - this is
+     * the case the web path relies on and the one the scope checks would otherwise refuse. */
+    {
+        hb_gate_inputs_t in = full(HB_AUTH_MANAGEMENT_TOKEN);
+        in.scope_active = false;
+        in.scope_confirmed = false;
+        in.token_covers = false;
+        in.perms = 0;
+        check("the management token allows the card write with no scope, no token and no capability bits",
+              hb_gate_eval(HB_EFFECT_CARD_WRITE, &in) == HB_GATE_ALLOW);
+        in.authority = HB_AUTH_SCOPE_TOKEN;
+        check("the same inputs with a scope token are refused, so the authority is what decided",
+              hb_gate_eval(HB_EFFECT_CARD_WRITE, &in) == HB_GATE_REFUSED_SCOPE);
+    }
+    /* 7. The record names the authority, so the chain can answer which of the two allowed an action. */
+    {
+        char rec[HB_GATE_REC_CAP];
+        const hb_gate_record_fields_t f = {
+            .effect_key = hb_gate_effect_key(HB_EFFECT_CARD_WRITE),
+            .effect_name = hb_gate_effect_name(HB_EFFECT_CARD_WRITE),
+            .decision = hb_gate_decision_name(HB_GATE_ALLOW),
+            .authority = hb_gate_authority_name(HB_AUTH_MANAGEMENT_TOKEN),
+            .boot = "verified", .target = "", .token = "none", .operator_name = "none",
+            .scope = "none", .case_id = "none", .mode = "single", .clock = "boot",
+        };
+        const size_t n = hb_gate_record_build(rec, sizeof rec, &f);
+        check("the authorisation record is built", n > 0);
+        check("the authorisation record names the authority",
+              n > 0 && strstr(rec, "\"authority\":\"management_token\"") != NULL);
+        check("the authority field is a machine key, not the display name",
+              n > 0 && strstr(rec, "management token") == NULL);
+    }
+
     printf("test_authority: %d checks, %d failures\n", s_pass + s_fail, s_fail);
     return s_fail ? 1 : 0;
 }
