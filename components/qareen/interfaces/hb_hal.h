@@ -120,18 +120,68 @@ hb_result_t hb_hal_wifi_mac(bool ap, uint8_t out[6]);
 hb_result_t hb_hal_wifi_ap_config(const char *ssid, const char *pass, uint8_t channel,
                                   uint8_t max_conn);
 hb_result_t hb_hal_wifi_sta_config(const char *ssid, const char *pass);
-// One radio, one owner. A second requester gets HB_ERR_BUSY rather than a
-// half-working radio.
-hb_result_t hb_hal_radio_acquire(const char *owner, hb_radio_mode_t mode);
-hb_result_t hb_hal_radio_release(const char *owner);
+/* One radio, one owner. A second requester gets HB_ERR_BUSY rather than a
+ * half-working radio.
+ *
+ * Q407: the handle is a lease, not a name. `owner` is a label for the screen and the
+ * log; no decision reads it, so a widget that types "defense" gets nothing. acquire
+ * fills the lease, release takes nothing else, and a lease whose generation, slot or
+ * tag do not match a live grant is refused and counted as a forgery attempt. A lease
+ * is spent once released: a second copy of it is refused, which the name could never
+ * do, because two copies of a string are the same string. */
+typedef struct {
+    uint32_t gen;    /* the arbiter's generation when this lease was granted */
+    uint16_t slot;   /* which slot granted it */
+    uint16_t tag;    /* a per-grant value, so a stale copy does not match */
+} hb_lease_t;
+
+#define HB_LEASE_NONE ((hb_lease_t){ 0u, 0u, 0u })
+
+hb_result_t hb_hal_radio_acquire(const char *owner, hb_radio_mode_t mode, hb_lease_t *out);
+hb_result_t hb_hal_radio_release(const hb_lease_t *lease);
+
+/* The kill switch outranks every lease: it bumps the generation, so every lease held
+ * anywhere in the tree is stale at once, drops the radio and the capture to idle and
+ * refuses acquires until hb_hal_radio_rearm(). It is not a transmit feature and does
+ * not need one - it is what a stuck holder is cleared with, and what a detector uses
+ * to stop counting. The reason is kept for the screen and the log. */
+void hb_hal_radio_kill(const char *reason);
+void hb_hal_radio_rearm(void);
+bool hb_hal_radio_killed(void);
+const char *hb_hal_radio_kill_reason(void);
+/* Lease and forgery counters: a release that was refused because the caller did not
+ * hold the lease is a different fact from a second feature asking for a busy radio,
+ * and the two are counted apart so the page can say which happened. */
+uint32_t hb_hal_radio_forgeries(void);
+uint32_t hb_hal_capture_forgeries(void);
+
+/* Blind windows: the intervals in which a receive-only holder was not holding the
+ * radio, and so was not seeing what it was put there to see. A gap that is not written
+ * down reads as a quiet network on somebody's screen, which is the lie this exists to
+ * stop. An interval still open at boot is closed by the boot path at boot time with its
+ * duration marked unknown, because the device was not running to see the end. */
+#define HB_BLIND_MAX 8
+typedef struct {
+    uint32_t start_ms;
+    uint32_t end_ms;      /* 0 while the window is open */
+    bool unknown_end;     /* closed at boot: the end is not a measurement */
+    char holder[16];
+    hb_radio_mode_t mode;
+    char reason[24];
+} hb_blind_window_t;
+
+uint32_t hb_hal_radio_blind_count(void);
+bool hb_hal_radio_blind_get(uint32_t i, hb_blind_window_t *out);
+/* Called once at boot, before any feature runs: closes a window the device died inside. */
+void hb_hal_radio_blind_boot_close(uint32_t now_ms);
 
 /* Frame capture is one resource on this chip: the driver has a single promiscuous
  * bit, so CSI and the passive monitor cannot both be on. Two features sharing it by
  * luck is not sharing: whichever stopped first cleared the bit for the other, whose
  * screen still said it was watching (Q86). Same rules as the radio arbiter - one
  * owner, refusals counted and logged with both names. */
-hb_result_t hb_hal_capture_acquire(const char *owner);
-hb_result_t hb_hal_capture_release(const char *owner);
+hb_result_t hb_hal_capture_acquire(const char *owner, hb_lease_t *out);
+hb_result_t hb_hal_capture_release(const hb_lease_t *lease);
 const char *hb_hal_capture_owner(void);
 uint32_t hb_hal_capture_refusals(void);
 hb_radio_mode_t hb_hal_radio_mode(void);

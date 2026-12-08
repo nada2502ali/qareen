@@ -803,6 +803,9 @@ static lv_obj_t *find_clickable_with_text(lv_obj_t *o, const char *text)
     return NULL;
 }
 
+/* Q407: the hold fixture holds a real lease, because the arbiter grants one. */
+static hb_lease_t s_hold_lease;
+
 int main(int argc, char **argv)
 {
     /* Q393: a state the harness cannot produce is a branch no frame draws - third time today. HB_FORCE_BOOT_FAULT=1
@@ -964,7 +967,7 @@ int main(int argc, char **argv)
                 hb_radio_mode_t m = HB_RADIO_IDLE;
                 for (int k = 0; k < HB_RADIO__COUNT; k++)
                     if (strcmp(hb_radio_mode_name((hb_radio_mode_t)k), what) == 0) m = (hb_radio_mode_t)k;
-                hb_result_t r = hb_hal_radio_acquire(who, m);
+                hb_result_t r = hb_hal_radio_acquire(who, m, &s_hold_lease);
                 printf("hold: %s holds the radio as %s (%d)\n", who, what, (int)r);
             }
         }
@@ -980,7 +983,7 @@ int main(int argc, char **argv)
         char what[16] = "";
         if (hold && sscanf(hold, "%31[^:]:%15s", who, what) == 2) {
             hb_ui_tick();          /* the crowded pass, with the radio held */
-            hb_hal_radio_release(who);
+            hb_hal_radio_release(&s_hold_lease);
             hb_ui_tick();          /* and the quiet pass after it: what the strip does when the crowd passes */
             settle(600);
         }

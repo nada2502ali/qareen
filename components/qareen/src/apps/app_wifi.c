@@ -16,6 +16,9 @@
  * here say so on their own row instead of being drawn as if they worked. */
 
 static hb_task_t s_task;
+/* Q407: a lease, not a name. See hb_hal.h. */
+static hb_lease_t s_lease;
+static bool s_held;
 static volatile bool s_dirty, s_busy;
 static lv_obj_t *s_box, *s_list, *s_bars, *s_chart_row;
 static lv_timer_t *s_poll, *s_auto_timer;
@@ -96,15 +99,16 @@ static void pick_cb(lv_event_t *e)
 static void work(void *arg)
 {
     (void)arg;
-    if (hb_hal_radio_acquire("wifi-lab", HB_RADIO_SCAN) != HB_OK) {
+    if (hb_hal_radio_acquire("wifi-lab", HB_RADIO_SCAN, &s_lease) != HB_OK) {
         HB_LOGW("wifi", "radio busy: %s", hb_hal_radio_owner());
         s_dirty = true;
         s_busy = false;
         return;
     }
+    s_held = true;
     size_t n = 0;
     hb_hal_wifi_scan(DWELL_MS[s_dwell], &n);
-    hb_hal_radio_release("wifi-lab");
+    if (s_held) { hb_hal_radio_release(&s_lease); s_held = false; }
     s_dirty = true;
     s_busy = false;
 }
@@ -235,7 +239,7 @@ static void stop_cb(lv_event_t *e)
 {
     (void)e;
     hb_task_cancel(&s_task);
-    hb_hal_radio_release("wifi-lab");
+    if (s_held) { hb_hal_radio_release(&s_lease); s_held = false; }
     s_busy = false;
     hb_appbox_set_state(s_box, "IDLE", HB_C_TXT2);
     say("scan stopped", HB_C_TXT2);
@@ -398,7 +402,7 @@ static hb_result_t start(void) { s_dirty = true; return HB_OK; }
 static void stop(void)
 {
     hb_task_cancel(&s_task);
-    hb_hal_radio_release("wifi-lab");
+    if (s_held) { hb_hal_radio_release(&s_lease); s_held = false; }
     if (s_poll) { lv_timer_delete(s_poll); s_poll = NULL; }
     if (s_auto_timer) { lv_timer_delete(s_auto_timer); s_auto_timer = NULL; }
     s_box = s_list = s_bars = s_chart_row = NULL;

@@ -234,6 +234,48 @@ static void csi_rx(void *ctx, wifi_csi_info_t *d)
     s_csi_cb(d->buf, d->len, (int8_t)d->rx_ctrl.rssi);
 }
 
+/* Q407: the promiscuous bit is held by a lease, and this file is the only holder of
+ * it. The owner string is the label the arbiter logs and the page prints; it grants
+ * nothing. A caller that asks for capture off with a name this file never granted is
+ * refused here, before the driver bit is touched. */
+#define HB_CAP_HOLDERS 2
+typedef struct {
+    char who[HB_ID_LEN];
+    hb_lease_t lease;
+    bool live;
+} cap_hold_t;
+static cap_hold_t s_cap_hold[HB_CAP_HOLDERS];
+
+static cap_hold_t *cap_hold_find(const char *who)
+{
+    for (int i = 0; i < HB_CAP_HOLDERS; i++)
+        if (s_cap_hold[i].live && strcmp(s_cap_hold[i].who, who) == 0) return &s_cap_hold[i];
+    return NULL;
+}
+
+static hb_result_t cap_take(const char *owner)
+{
+    if (cap_hold_find(owner)) return HB_OK;
+    for (int i = 0; i < HB_CAP_HOLDERS; i++) {
+        if (s_cap_hold[i].live) continue;
+        const hb_result_t r = hb_hal_capture_acquire(owner, &s_cap_hold[i].lease);
+        if (r != HB_OK) return r;
+        snprintf(s_cap_hold[i].who, sizeof s_cap_hold[i].who, "%s", owner);
+        s_cap_hold[i].live = true;
+        return HB_OK;
+    }
+    return HB_ERR_BUSY;
+}
+
+static hb_result_t cap_drop(const char *owner)
+{
+    cap_hold_t *h = cap_hold_find(owner);
+    if (!h) return HB_ERR_BUSY;   /* never granted here: the driver bit is not touched */
+    const hb_result_t r = hb_hal_capture_release(&h->lease);
+    if (r == HB_OK) { h->live = false; h->who[0] = 0; }
+    return r;
+}
+
 hb_result_t hb_hal_wifi_csi(const char *owner, bool on,
                             void (*cb)(const int8_t *buf, uint16_t len, int8_t rssi))
 {
@@ -242,7 +284,7 @@ hb_result_t hb_hal_wifi_csi(const char *owner, bool on,
          * the capture for the owner and then be refused the release, which would
          * leave the bookkeeping saying "held" while the driver had stopped. The
          * driver bit is cleared only when the release actually succeeded. */
-        const hb_result_t rel = hb_hal_capture_release(owner);
+        const hb_result_t rel = cap_drop(owner);
         if (rel != HB_OK) return rel;
         esp_wifi_set_csi(false);
         esp_wifi_set_promiscuous(false);
@@ -252,7 +294,7 @@ hb_result_t hb_hal_wifi_csi(const char *owner, bool on,
     if (ensure_init() != HB_OK) return HB_ERR_NO_HW;
     /* One promiscuous bit, one owner: a second feature is refused here instead of
      * having its capture turned off under it later (Q86). */
-    const hb_result_t own = hb_hal_capture_acquire(owner);
+    const hb_result_t own = cap_take(owner);
     if (own != HB_OK) return own;
 
     wifi_csi_config_t cfg;
@@ -280,7 +322,7 @@ fail:
     esp_wifi_set_promiscuous(false);
     esp_wifi_set_csi_rx_cb(NULL, NULL);
     s_csi_cb = NULL;
-    (void)hb_hal_capture_release(owner);
+    (void)cap_drop(owner);
     HB_LOGE("wifi", "csi could not start; capture left off");
     return HB_ERR;
 }
@@ -291,14 +333,14 @@ hb_result_t hb_hal_wifi_promiscuous(const char *owner, bool on,
                                    void (*cb)(const uint8_t *frame, int len, int8_t rssi))
 {
     if (!on) {
-        const hb_result_t rel = hb_hal_capture_release(owner);
+        const hb_result_t rel = cap_drop(owner);
         if (rel != HB_OK) return rel;
         esp_wifi_set_promiscuous(false);
         s_prom_cb = NULL;
         return HB_OK;
     }
     if (ensure_init() != HB_OK) return HB_ERR_NO_HW;
-    const hb_result_t own = hb_hal_capture_acquire(owner);
+    const hb_result_t own = cap_take(owner);
     if (own != HB_OK) return own;
     s_prom_cb = cb;
     s_cap_frames = s_cap_drops = 0;
@@ -312,7 +354,7 @@ fail:
     esp_wifi_set_promiscuous(false);
     esp_wifi_set_promiscuous_rx_cb(NULL);
     s_prom_cb = NULL;
-    (void)hb_hal_capture_release(owner);
+    (void)cap_drop(owner);
     HB_LOGE("wifi", "monitor could not start; capture left off");
     return HB_ERR;
 }

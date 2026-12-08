@@ -15,6 +15,9 @@ static volatile uint32_t s_pkts;
 static volatile uint16_t s_metric;      // 0..1000, mean absolute deviation
 static uint16_t s_base;                 // slow baseline, updated from the UI
 static bool s_running;
+/* Q407: a lease, not a name. */
+static hb_lease_t s_lease;
+static bool s_held;
 static lv_obj_t *s_spark, *s_state, *s_read, *s_base_lab;
 // The tick that writes those labels. It is a timer, and a timer is not a child of
 // anything: it kept firing every 500 ms at labels the framework had already
@@ -44,13 +47,14 @@ static void csi_cb(const int8_t *buf, uint16_t len, int8_t rssi)
 static hb_result_t start_csi(void)
 {
     if (s_running) return HB_OK;
-    if (hb_hal_radio_acquire("csi", HB_RADIO_MONITOR) != HB_OK) {
+    if (hb_hal_radio_acquire("csi", HB_RADIO_MONITOR, &s_lease) != HB_OK) {
         char what[64];
         snprintf(what, sizeof(what), "the radio, held by %s", hb_hal_radio_owner());
         return hb_app_refuse(what);
     }
+    s_held = true;
     if (hb_hal_wifi_csi("csi", true, csi_cb) != HB_OK) {
-        hb_hal_radio_release("csi");
+        if (s_held) { hb_hal_radio_release(&s_lease); s_held = false; }
         return hb_app_refuse("the channel-state interface, which would not open");
     }
     s_pkts = 0;
@@ -71,7 +75,7 @@ static void stop_csi(void)
 {
     if (!s_running) return;
     hb_hal_wifi_csi("csi", false, NULL);
-    hb_hal_radio_release("csi");
+    if (s_held) { hb_hal_radio_release(&s_lease); s_held = false; }
     s_running = false;
 }
 

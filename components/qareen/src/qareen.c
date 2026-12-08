@@ -32,6 +32,12 @@ static void boot_sequence(void)
     // a device that will not start on a bad manifest is a brick with a
     // bootloader. The recovery screen that consumes this state is the next run.
     hb_boot_trust_check();
+
+    /* Q407: a blind window left open when the device went down is closed here, before any
+     * feature runs, and marked as closed at boot rather than measured - the device was not
+     * running to see the end, and a window that claims a duration it did not watch is a
+     * fabricated measurement on a page about coverage. */
+    hb_hal_radio_blind_boot_close(0);
     hb_apps_register_all();
     HB_LOGI("boot", "board %s profile %s, %u applications",
             hb_hal_board()->device_id, hb_hal_board()->profile, (unsigned)hb_app_count());

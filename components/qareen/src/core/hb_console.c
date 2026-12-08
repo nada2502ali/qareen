@@ -1,3 +1,4 @@
+#include "hb_hal.h"
 #include "hb_console.h"
 #include "hb_sys.h"
 #include "hb_claims.h"
@@ -89,9 +90,12 @@ static void help(void)
     printf("  head            evidence chain head\n");
     printf("  manifest        the boot decision and its reason\n");
     printf("  lock            lock state\n");
+    printf("  radio           the arbiter: holder, refusals, forged releases, blind windows\n");
     printf("  the writes below are behind the PIN, when one is set:\n");
     printf("  unlock <pin>    unlock this session's writes; the lockout applies\n");
     printf("  recorded, not gated (it writes no card):\n");
+    printf("  radio kill <why> stop the radio and every lease on it; recorded in the log\n");
+    printf("  radio rearm     allow the radio again\n");
     printf("  detect reset    clear the detection tables and the baseline\n");
     printf("  writes, gated by %s and recorded:\n", hb_gate_effect_name(HB_EFFECT_CONSOLE_WRITE));
     printf("  scope <file>    open a scope from a signed token on the card\n");
@@ -315,6 +319,41 @@ static void run(char *line)
     }
 
     if (!strcmp(line, "claims")) { claims(); return; }
+    /* Q407: the kill switch has to be reachable by the person holding the device, or it is a
+     * function only a test can call. Kill is the safety direction and needs no permission; rearm
+     * hands the radio back to features that asked for it, so it is behind the console lock. */
+    if (!strcmp(line, "radio")) {
+        if (arg && !strncmp(arg, "kill", 4)) {
+            const char *why = (arg[4] == ' ') ? arg + 5 : "console";
+            hb_hal_radio_kill(why);
+            printf("radio killed: %s\n", hb_hal_radio_kill_reason());
+            return;
+        }
+        if (arg && !strcmp(arg, "rearm")) {
+            if (hb_lock_is_set() && !s_unlocked) { printf("refused: the console is locked - unlock <pin> first\n"); return; }
+            hb_hal_radio_rearm();
+            printf("radio rearmed\n");
+            return;
+        }
+        hb_blind_window_t w;
+        const uint32_t nwin = hb_hal_radio_blind_count();
+        printf("radio: %s%s, %lu refusals, %lu forged releases, %u blind window(s)\n",
+               hb_hal_radio_owner()[0] ? hb_hal_radio_owner() : "free",
+               hb_hal_radio_killed() ? " (KILLED)" : "",
+               (unsigned long)hb_hal_radio_refusals(), (unsigned long)hb_hal_radio_forgeries(),
+               (unsigned)nwin);
+        for (uint32_t i = 0; i < nwin && i < HB_BLIND_MAX; i++) {
+            if (!hb_hal_radio_blind_get(i, &w)) continue;
+            if (w.end_ms == 0)
+                printf("  window %lu: %s in %s from %lu ms, still open (%s)\n", (unsigned long)i,
+                       w.holder, hb_radio_mode_name(w.mode), (unsigned long)w.start_ms, w.reason);
+            else
+                printf("  window %lu: %s in %s %lu ms, %s (%s)\n", (unsigned long)i, w.holder,
+                       hb_radio_mode_name(w.mode), (unsigned long)(w.end_ms - w.start_ms),
+                       w.unknown_end ? "closed at boot, end not measured" : "closed", w.reason);
+        }
+        return;
+    }
     if (!strcmp(line, "time")) {
         printf("clock source %s, unix %lld\n", hb_time_source_str(), (long long)hb_time_unix());
         return;

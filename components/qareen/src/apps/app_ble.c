@@ -9,6 +9,9 @@
     "Observer scan. Devices are listed as seen, never marked paired or trusted automatically."
 
 static hb_task_t s_task;
+/* Q407: the radio is held by a lease, and the owner string is only a label. */
+static hb_lease_t s_lease;
+static bool s_held;
 static volatile bool s_dirty, s_busy;
 static lv_obj_t *s_list;
 static lv_timer_t *s_poll;
@@ -16,14 +19,15 @@ static lv_timer_t *s_poll;
 static void work(void *arg)
 {
     (void)arg;
-    if (hb_hal_radio_acquire("ble-lab", HB_RADIO_BLE) != HB_OK) {
+    if (hb_hal_radio_acquire("ble-lab", HB_RADIO_BLE, &s_lease) != HB_OK) {
         s_dirty = true;
         s_busy = false;
         return;
     }
+    s_held = true;
     size_t n = 0;
     hb_hal_ble_scan(8000, &n);
-    hb_hal_radio_release("ble-lab");
+    if (s_held) { hb_hal_radio_release(&s_lease); s_held = false; }
     s_dirty = true;
     s_busy = false;
 }
@@ -82,7 +86,7 @@ static lv_obj_t *view(lv_obj_t *parent)
 static void stop(void)
 {
     hb_task_cancel(&s_task);
-    hb_hal_radio_release("ble-lab");
+    if (s_held) { hb_hal_radio_release(&s_lease); s_held = false; }
     if (s_poll) { lv_timer_del(s_poll); s_poll = NULL; }
 }
 

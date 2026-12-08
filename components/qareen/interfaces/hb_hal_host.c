@@ -145,10 +145,47 @@ hb_result_t hb_hal_gpio_read(int p, int *l)
     if (l) *l = lv ? atoi(lv) : 0;
     return HB_OK;
 }
+/* Q407: capture is held by a lease here too, so the ownership rules the device has are
+ * the rules the harness exercises. The name grants nothing; a release for a holder this
+ * file never granted is refused before the arbiter is asked. */
+#define HB_CAP_HOLDERS 2
+typedef struct { char who[HB_ID_LEN]; hb_lease_t lease; bool live; } cap_hold_t;
+static cap_hold_t s_cap_hold[HB_CAP_HOLDERS];
+
+static cap_hold_t *cap_hold_find(const char *who)
+{
+    for (int i = 0; i < HB_CAP_HOLDERS; i++)
+        if (s_cap_hold[i].live && strcmp(s_cap_hold[i].who, who) == 0) return &s_cap_hold[i];
+    return NULL;
+}
+
+static hb_result_t cap_take(const char *owner)
+{
+    if (cap_hold_find(owner)) return HB_OK;
+    for (int i = 0; i < HB_CAP_HOLDERS; i++) {
+        if (s_cap_hold[i].live) continue;
+        const hb_result_t r = hb_hal_capture_acquire(owner, &s_cap_hold[i].lease);
+        if (r != HB_OK) return r;
+        snprintf(s_cap_hold[i].who, sizeof s_cap_hold[i].who, "%s", owner);
+        s_cap_hold[i].live = true;
+        return HB_OK;
+    }
+    return HB_ERR_BUSY;
+}
+
+static hb_result_t cap_drop(const char *owner)
+{
+    cap_hold_t *h = cap_hold_find(owner);
+    if (!h) return HB_ERR_BUSY;
+    const hb_result_t r = hb_hal_capture_release(&h->lease);
+    if (r == HB_OK) { h->live = false; h->who[0] = 0; }
+    return r;
+}
+
 hb_result_t hb_hal_wifi_promiscuous(const char *owner, bool on, void (*cb)(const uint8_t *, int, int8_t))
 {
     (void)cb;
-    return on ? hb_hal_capture_acquire(owner) : hb_hal_capture_release(owner);
+    return on ? cap_take(owner) : cap_drop(owner);
 }
 bool hb_hal_ir_present(void) { return false; }
 hb_result_t hb_hal_ir_send_nec(uint16_t a, uint8_t c) { (void)a; (void)c; return HB_ERR_NO_HW; }
@@ -197,7 +234,7 @@ hb_result_t hb_hal_wifi_csi(const char *owner, bool on,
     (void)cb;
     // No radio on a desktop, but the ownership rules are the device's: the capture
     // arbiter is real, so a second feature asking for capture is refused here too.
-    return on ? hb_hal_capture_acquire(owner) : hb_hal_capture_release(owner);
+    return on ? cap_take(owner) : cap_drop(owner);
 }
 uint32_t hb_hal_wifi_csi_count(void) { return 0; }
 

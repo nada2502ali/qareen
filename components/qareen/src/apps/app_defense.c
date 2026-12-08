@@ -36,6 +36,9 @@ static char s_ssid[MAX_SSID][33];
 static uint8_t s_bssid[MAX_SSID][6];
 static volatile int s_nssid;
 static bool s_monitoring;
+/* Q407: the monitor's hold is a lease. The name is for the log. */
+static hb_lease_t s_lease;
+static bool s_held;
 static lv_obj_t *s_list;
 static lv_timer_t *s_poll;
 
@@ -142,7 +145,7 @@ static void frame_cb(const uint8_t *f, int len, int8_t rssi)
 static hb_result_t start_monitor(void)
 {
     if (s_monitoring) return HB_OK;
-    if (hb_hal_radio_acquire("defense", HB_RADIO_MONITOR) != HB_OK) {
+    if (hb_hal_radio_acquire("defense", HB_RADIO_MONITOR, &s_lease) != HB_OK) {
         HB_LOGW("defense", "radio busy: %s", hb_hal_radio_owner());
         char what[64];
         snprintf(what, sizeof(what), "the radio, held by %s", hb_hal_radio_owner());
@@ -154,8 +157,9 @@ static hb_result_t start_monitor(void)
     s_nbss = 0;
     s_seen_at_poll = 0;
     s_idle_polls = 0;
+    s_held = true;
     if (hb_hal_wifi_promiscuous("defense", true, frame_cb) != HB_OK) {
-        hb_hal_radio_release("defense");
+        if (s_held) { hb_hal_radio_release(&s_lease); s_held = false; }
         return hb_app_refuse("the monitor interface, which would not go into promiscuous mode");
     }
     s_monitoring = true;
@@ -167,7 +171,7 @@ static void stop_monitor(void)
 {
     if (!s_monitoring) return;
     hb_hal_wifi_promiscuous("defense", false, NULL);
-    hb_hal_radio_release("defense");
+    if (s_held) { hb_hal_radio_release(&s_lease); s_held = false; }
     s_monitoring = false;
 }
 

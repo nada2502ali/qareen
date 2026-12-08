@@ -9,14 +9,15 @@ static void poll_cb(lv_event_t *e)
     // The reader is on a shared bus, so it is claimed for the duration of the
     // poll and the refusal is shown, not swallowed: "not found" with no
     // explanation is how a bus collision looks to a person.
-    if (hb_hal_radio_acquire("nfc-lab", HB_RADIO_NFC) != HB_OK) {
+    hb_lease_t lease;
+    if (hb_hal_radio_acquire("nfc-lab", HB_RADIO_NFC, &lease) != HB_OK) {
         lv_label_set_text_fmt(s_uid, "radio busy: %s", hb_hal_radio_owner());
         lv_obj_set_style_text_color(s_uid, hb_hex(HB_C_WARN), 0);
         return;
     }
     char uid[40] = "";
     hb_result_t r = hb_hal_nfc_poll(uid, sizeof(uid));
-    hb_hal_radio_release("nfc-lab");
+    hb_hal_radio_release(&lease);
     lv_label_set_text(s_uid, r == HB_OK ? uid : "no tag / polling not enabled in this build");
     lv_obj_set_style_text_color(s_uid, hb_hex(r == HB_OK ? HB_C_OK : HB_C_WARN), 0);
 }

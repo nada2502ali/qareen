@@ -1,0 +1,119 @@
+// deps: ../../components/qareen/interfaces/hb_radio.c ../../components/qareen/src/core/hb_log.c ../tests/stub_hal.c
+// Q407: the lease, the kill switch and the blind window. This is the first piece of
+// the arbitration layer, so the cases here are about what the handle can and cannot be
+// made to do, not about one refusal:
+//
+//   - a lease is spent when it is released, so a second copy of it is refused, which a
+//     name could never be (two copies of a string are the same string)
+//   - a forged lease is refused and counted apart from a busy radio, because the page
+//     has to be able to say which of the two happened
+//   - the kill switch outranks every lease at once, and only rearm brings the radio back
+//   - a receive holder that loses the radio leaves a recorded window, and a window the
+//     device died inside is closed at boot with its end marked unknown
+//
+// caps: C29 - the defence monitor is the receive holder these cases are written around.
+#include <stdio.h>
+#include <string.h>
+#include "hb_hal.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
+
+// The host has no FreeRTOS: the mutex is a no-op, so the lock-busy path is not
+// provokable here and this suite does not pretend to cover it.
+SemaphoreHandle_t xSemaphoreCreateMutex(void) { return (SemaphoreHandle_t)1; }
+int xSemaphoreTake(SemaphoreHandle_t m, uint32_t t) { (void)m; (void)t; return pdTRUE; }
+int xSemaphoreGive(SemaphoreHandle_t m) { (void)m; return pdTRUE; }
+
+/* The clock the window ring measures with, advanced by hand. */
+extern uint32_t hb_host_now_ms;
+
+static int s_pass, s_fail;
+static void check(const char *what, bool ok)
+{
+    if (ok) s_pass++;
+    else { s_fail++; printf("  FAIL %s\n", what); }
+}
+
+int main(void)
+{
+    hb_lease_t a = HB_LEASE_NONE;
+
+    // ---- a lease is spent when it is released
+    check("the radio is granted", hb_hal_radio_acquire("defense", HB_RADIO_MONITOR, &a) == HB_OK);
+    const uint32_t forg0 = hb_hal_radio_forgeries();
+    hb_lease_t copy = a;
+    check("the holder releases once", hb_hal_radio_release(&a) == HB_OK);
+    check("the radio is free", hb_hal_radio_owner()[0] == 0);
+    check("the second copy of the same lease is refused", hb_hal_radio_release(&copy) == HB_ERR_BUSY);
+    check("and it is counted as a forged release, not a busy radio",
+          hb_hal_radio_forgeries() == forg0 + 1);
+
+    // ---- a forged lease
+    check("granted again", hb_hal_radio_acquire("defense", HB_RADIO_MONITOR, &a) == HB_OK);
+    hb_lease_t forged = a;
+    forged.tag = (uint16_t)(forged.tag + 1);
+    check("a lease with the wrong tag is refused", hb_hal_radio_release(&forged) == HB_ERR_BUSY);
+    check("the radio is still held by the real holder", strcmp(hb_hal_radio_owner(), "defense") == 0);
+    check("the real lease still releases it", hb_hal_radio_release(&a) == HB_OK);
+
+    // ---- a name is not a handle: another feature cannot take the radio, and the
+    //      lease it was handed back is empty, so presenting it releases nothing
+    check("defense holds", hb_hal_radio_acquire("defense", HB_RADIO_MONITOR, &a) == HB_OK);
+    hb_lease_t theirs = HB_LEASE_NONE;
+    check("a feature that asks while it is held is refused",
+          hb_hal_radio_acquire("csi", HB_RADIO_MONITOR, &theirs) == HB_ERR_BUSY);
+    check("and the refusal leaves it with no lease", theirs.gen == 0 && theirs.tag == 0);
+    check("presenting that empty lease does not release defense's radio",
+          hb_hal_radio_release(&theirs) == HB_ERR_BUSY && strcmp(hb_hal_radio_owner(), "defense") == 0);
+
+    // ---- the kill switch
+    hb_host_now_ms = 5000;
+    hb_hal_radio_kill("operator stopped it");
+    check("the arbiter reports the kill", hb_hal_radio_killed());
+    check("the kill keeps its reason", strcmp(hb_hal_radio_kill_reason(), "operator stopped it") == 0);
+    check("the radio is free after a kill", hb_hal_radio_owner()[0] == 0);
+    check("the holder's lease is stale, so its release is refused", hb_hal_radio_release(&a) == HB_ERR_BUSY);
+    hb_lease_t after = HB_LEASE_NONE;
+    check("acquire is refused while killed",
+          hb_hal_radio_acquire("csi", HB_RADIO_MONITOR, &after) == HB_ERR_BUSY);
+    hb_lease_t cap = HB_LEASE_NONE;
+    check("capture is refused while killed", hb_hal_capture_acquire("csi", &cap) == HB_ERR_BUSY);
+
+    // The window is open while the radio is killed: nothing is holding it and nothing may.
+    check("one window was recorded", hb_hal_radio_blind_count() == 1);
+    hb_blind_window_t w;
+    check("the window can be read", hb_hal_radio_blind_get(0, &w));
+    check("it names the holder that lost the radio", strcmp(w.holder, "defense") == 0);
+    check("it names the mode", w.mode == HB_RADIO_MONITOR);
+    check("it carries the reason", strcmp(w.reason, "operator stopped it") == 0);
+    check("it started when the radio was taken", w.start_ms == 5000);
+    check("it is still open", w.end_ms == 0);
+    check("and it is a measurement, not a guess", !w.unknown_end);
+
+    hb_hal_radio_rearm();
+    check("rearm clears the kill", !hb_hal_radio_killed());
+    hb_host_now_ms = 9000;
+    check("and the radio is grantable again",
+          hb_hal_radio_acquire("csi", HB_RADIO_MONITOR, &after) == HB_OK);
+    check("the radio came back", strcmp(hb_hal_radio_owner(), "csi") == 0);
+    check("still one window", hb_hal_radio_blind_count() == 1);
+    check("the window is read back", hb_hal_radio_blind_get(0, &w));
+    check("the window closed when a receive holder took the radio", w.end_ms == 9000);
+    check("the gap is 4 s", w.end_ms - w.start_ms == 4000);
+    check("releasing leaves the closed window alone", hb_hal_radio_release(&after) == HB_OK &&
+                                                    hb_hal_radio_blind_get(0, &w) && w.end_ms == 9000);
+
+    // ---- a window the device died inside is closed at boot, and marked unknown
+    check("held before the reboot", hb_hal_radio_acquire("defense", HB_RADIO_MONITOR, &a) == HB_OK);
+    hb_host_now_ms = 12000;
+    hb_hal_radio_kill("reboot");
+    check("a second window is open", hb_hal_radio_blind_count() == 2);
+    hb_hal_radio_blind_boot_close(20000);
+    check("the boot path closed it", hb_hal_radio_blind_get(1, &w) && w.end_ms == 20000);
+    check("and marked the end unknown", w.unknown_end);
+    check("the first window was not touched by the boot close",
+          hb_hal_radio_blind_get(0, &w) && !w.unknown_end && w.end_ms == 9000);
+
+    printf("%d passed, %d failed\n", s_pass, s_fail);
+    return s_fail ? 1 : 0;
+}

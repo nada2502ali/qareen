@@ -18,51 +18,186 @@
 // cannot free a radio that is still in use. Every refusal is counted and logged
 // with both owners, because "not found" on a screen with no explanation is how a
 // shared-bus bug looks to a person.
+//
+// Q407 made the handle real. The owner used to be a string that decided ownership:
+// "only the holder may release" was a rule about spelling, since any file that
+// typed "defense" became the owner of record and could release the defense capture.
+// A lease is granted here and is the only thing release accepts; the owner string
+// stays for the screen and the log and no decision reads it. This is the first
+// piece of the arbitration layer, not a fix to one refusal: the kill switch and the
+// blind window both hang off the same handle.
+
+#define HB_LEASE_SLOTS 8
+#define HB_LEASE_HOLDER 16
+#define HB_LEASE_REASON 24
+
+typedef struct {
+    bool live;
+    uint32_t gen;
+    uint32_t tag;
+    char owner[HB_LEASE_HOLDER];
+    hb_radio_mode_t mode;
+} lease_slot_t;
+
+typedef struct {
+    bool used;
+    hb_blind_window_t w;
+} blind_slot_t;
 
 static SemaphoreHandle_t s_lock;
-static char s_owner[HB_ID_LEN];
+static lease_slot_t s_slots[HB_LEASE_SLOTS];
+static uint32_t s_gen = 1;
+static uint32_t s_tag_next = 1;
 static hb_radio_mode_t s_mode = HB_RADIO_IDLE;
-static uint8_t s_depth;
 static uint32_t s_refusals;
-static char s_cap_owner[HB_ID_LEN];
+static uint32_t s_forgeries;
+static bool s_killed;
+static char s_kill_reason[HB_LEASE_REASON];
+
+static bool s_cap_live;
+static uint32_t s_cap_gen;
+static uint32_t s_cap_tag;
+static char s_cap_owner[HB_LEASE_HOLDER];
 static uint32_t s_cap_refusals;
+static uint32_t s_cap_forgeries;
+
+static blind_slot_t s_blind[HB_BLIND_MAX];
+static uint32_t s_blind_next;
+
+/* The clock the windows are measured with. On the host the suite advances it, because
+ * a suite that waits for wall time is a slow suite that proves nothing extra. */
+#ifdef HB_HOST_BUILD
+uint32_t hb_host_now_ms = 1000;
+static uint32_t now_ms(void) { return hb_host_now_ms; }
+#else
+static uint32_t now_ms(void) { return (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS); }
+#endif
 
 static void lock_init(void)
 {
     if (!s_lock) s_lock = xSemaphoreCreateMutex();
 }
 
-hb_result_t hb_hal_radio_acquire(const char *owner, hb_radio_mode_t mode)
+/* Modes that only listen. A window is opened when one of these loses the radio,
+ * because that is the interval in which it saw nothing and would otherwise report a
+ * quiet network. Nothing in the tree transmits yet, so no mode is a transmitter;
+ * when the first one arrives it is named here and the window opens for it. */
+static bool mode_receives(hb_radio_mode_t m)
 {
-    if (!owner) return HB_ERR_ARG;
+    switch (m) {
+    case HB_RADIO_MONITOR:
+    case HB_RADIO_SCAN:
+    case HB_RADIO_BLE:
+    case HB_RADIO_NFC:
+    case HB_RADIO_SUBGHZ:
+    case HB_RADIO_IR:
+    case HB_RADIO_WIFI:
+        return true;
+    default:
+        return false;
+    }
+}
+
+/* Caller holds the lock. */
+static void blind_open(const char *holder, hb_radio_mode_t mode, const char *reason)
+{
+    if (!mode_receives(mode)) return;
+    blind_slot_t *b = &s_blind[s_blind_next % HB_BLIND_MAX];
+    s_blind_next++;
+    memset(b, 0, sizeof *b);
+    b->used = true;
+    b->w.start_ms = now_ms();
+    b->w.mode = mode;
+    snprintf(b->w.holder, sizeof b->w.holder, "%s", holder && holder[0] ? holder : "-");
+    snprintf(b->w.reason, sizeof b->w.reason, "%s", reason && reason[0] ? reason : "-");
+}
+
+/* Caller holds the lock. Closes every open window: the radio is back with a receive
+ * holder, or free, and either way the gap is over. */
+static void blind_close_all(void)
+{
+    const uint32_t t = now_ms();
+    for (uint32_t i = 0; i < HB_BLIND_MAX; i++) {
+        if (s_blind[i].used && s_blind[i].w.end_ms == 0) {
+            s_blind[i].w.end_ms = t;
+            s_blind[i].w.unknown_end = false;
+        }
+    }
+}
+
+/* Caller holds the lock. */
+static lease_slot_t *first_live(void)
+{
+    for (uint32_t i = 0; i < HB_LEASE_SLOTS; i++)
+        if (s_slots[i].live) return &s_slots[i];
+    return NULL;
+}
+
+/* Caller holds the lock. */
+static int live_count(void)
+{
+    int n = 0;
+    for (uint32_t i = 0; i < HB_LEASE_SLOTS; i++)
+        if (s_slots[i].live) n++;
+    return n;
+}
+
+/* Caller holds the lock. */
+static lease_slot_t *free_slot(void)
+{
+    for (uint32_t i = 0; i < HB_LEASE_SLOTS; i++)
+        if (!s_slots[i].live) return &s_slots[i];
+    return NULL;
+}
+
+hb_result_t hb_hal_radio_acquire(const char *owner, hb_radio_mode_t mode, hb_lease_t *out)
+{
+    if (!owner || !owner[0] || !out) return HB_ERR_ARG;
+    *out = HB_LEASE_NONE;
     lock_init();
     if (xSemaphoreTake(s_lock, pdMS_TO_TICKS(50)) != pdTRUE) return HB_ERR_BUSY;
 
     hb_result_t r = HB_OK;
-    if (s_mode != HB_RADIO_IDLE) {
-        if (strcmp(s_owner, owner) != 0) {
-            s_refusals++;
-            HB_LOGW("radio", "%s wants mode %d, held by %s in mode %d", owner, (int)mode, s_owner, (int)s_mode);
-            r = HB_ERR_BUSY;
-        } else if (s_mode != mode) {
-            s_refusals++;
-            HB_LOGW("radio", "%s asked for mode %d while holding %d", owner, (int)mode, (int)s_mode);
-            r = HB_ERR_BUSY;
-        } else if (s_depth < 255) {
-            s_depth++;
-        }
+    lease_slot_t *held = first_live();
+    if (s_killed) {
+        s_refusals++;
+        HB_LOGW("radio", "%s refused: the radio is killed (%s)", owner,
+                s_kill_reason[0] ? s_kill_reason : "-");
+        r = HB_ERR_BUSY;
+    } else if (held && (strcmp(held->owner, owner) != 0 || held->mode != mode)) {
+        s_refusals++;
+        HB_LOGW("radio", "%s wants mode %d, held by %s in mode %d", owner, (int)mode, held->owner,
+                (int)held->mode);
+        r = HB_ERR_BUSY;
     } else {
-        s_mode = mode;
-        s_depth = 1;
-        snprintf(s_owner, sizeof(s_owner), "%s", owner);
+        lease_slot_t *slot = free_slot();
+        if (!slot) {
+            s_refusals++;
+            HB_LOGW("radio", "%s: no lease slot left", owner);
+            r = HB_ERR_BUSY;
+        } else {
+            if (!held) {
+                /* The radio was free. A receive holder taking it closes any gap. */
+                blind_close_all();
+            }
+            slot->live = true;
+            slot->gen = s_gen;
+            slot->tag = s_tag_next++;
+            snprintf(slot->owner, sizeof slot->owner, "%s", owner);
+            slot->mode = mode;
+            s_mode = mode;
+            out->gen = slot->gen;
+            out->slot = (uint16_t)(slot - s_slots);
+            out->tag = (uint16_t)(slot->tag & 0xFFFFu);
+        }
     }
     xSemaphoreGive(s_lock);
     return r;
 }
 
-hb_result_t hb_hal_radio_release(const char *owner)
+hb_result_t hb_hal_radio_release(const hb_lease_t *lease)
 {
-    if (!owner) return HB_ERR_ARG;
+    if (!lease) return HB_ERR_ARG;
     lock_init();
     /* A release that gives up silently is permanent and invisible: the radio stays
      * held by a caller that has already gone, every later acquire is refused with
@@ -70,62 +205,156 @@ hb_result_t hb_hal_radio_release(const char *owner)
      * retry, then say so and hand the failure back (Q87). */
     if (xSemaphoreTake(s_lock, pdMS_TO_TICKS(50)) != pdTRUE) {
         if (xSemaphoreTake(s_lock, pdMS_TO_TICKS(50)) != pdTRUE) {
-            HB_LOGE("radio", "%s could not release: lock busy, radio stays held by %s",
-                    owner, s_owner[0] ? s_owner : "-");
+            HB_LOGE("radio", "release: lock busy, radio stays held by %s",
+                    s_slots[0].live ? s_slots[0].owner : "-");
             return HB_ERR_BUSY;
         }
     }
     hb_result_t r = HB_OK;
-    if (strcmp(s_owner, owner) != 0) {
-        s_refusals++;
-        HB_LOGW("radio", "%s tried to release a radio held by %s", owner, s_owner[0] ? s_owner : "-");
+    lease_slot_t *hit = NULL;
+    if (lease->slot < HB_LEASE_SLOTS) {
+        lease_slot_t *s = &s_slots[lease->slot];
+        if (s->live && s->gen == lease->gen && (uint16_t)(s->tag & 0xFFFFu) == lease->tag) hit = s;
+    }
+    if (!hit) {
+        /* Either the lease is spent, or it was never granted here. Both are the same
+         * answer to the caller and a different fact for the page, so both counters
+         * move and the log says which. */
+        s_forgeries++;
+        HB_LOGW("radio", "a release presented a lease this arbiter did not grant (gen %lu slot %u tag %u); "
+                         "held by %s",
+                (unsigned long)lease->gen, (unsigned)lease->slot, (unsigned)lease->tag,
+                first_live() ? first_live()->owner : "-");
         r = HB_ERR_BUSY;
-    } else if (s_depth > 1) {
-        s_depth--;
     } else {
-        s_mode = HB_RADIO_IDLE;
-        s_owner[0] = 0;
-        s_depth = 0;
+        hit->live = false;
+        if (live_count() == 0) {
+            s_mode = HB_RADIO_IDLE;
+            blind_close_all();
+        }
     }
     xSemaphoreGive(s_lock);
     return r;
 }
 
-/* Capture: the one promiscuous bit, owned by name. */
-hb_result_t hb_hal_capture_acquire(const char *owner)
+void hb_hal_radio_kill(const char *reason)
 {
-    if (!owner || !owner[0]) return HB_ERR_ARG;
-    lock_init();
-    if (xSemaphoreTake(s_lock, pdMS_TO_TICKS(50)) != pdTRUE) return HB_ERR_BUSY;
-    hb_result_t r = HB_OK;
-    if (s_cap_owner[0] && strcmp(s_cap_owner, owner) != 0) {
-        s_cap_refusals++;
-        HB_LOGW("radio", "%s wants capture, held by %s", owner, s_cap_owner);
-        r = HB_ERR_BUSY;
-    } else {
-        snprintf(s_cap_owner, sizeof(s_cap_owner), "%s", owner);
-    }
-    xSemaphoreGive(s_lock);
-    return r;
-}
-
-hb_result_t hb_hal_capture_release(const char *owner)
-{
-    if (!owner || !owner[0]) return HB_ERR_ARG;
     lock_init();
     if (xSemaphoreTake(s_lock, pdMS_TO_TICKS(50)) != pdTRUE) {
         if (xSemaphoreTake(s_lock, pdMS_TO_TICKS(50)) != pdTRUE) {
-            HB_LOGE("radio", "%s could not release capture: lock busy", owner);
+            HB_LOGE("radio", "kill could not take the lock; the radio is NOT killed");
+            return;
+        }
+    }
+    lease_slot_t *held = first_live();
+    if (held) blind_open(held->owner, held->mode, reason);
+    if (s_cap_live) blind_open(s_cap_owner, HB_RADIO_MONITOR, reason);
+    for (uint32_t i = 0; i < HB_LEASE_SLOTS; i++) s_slots[i].live = false;
+    s_cap_live = false;
+    s_mode = HB_RADIO_IDLE;
+    s_killed = true;
+    s_gen++;
+    snprintf(s_kill_reason, sizeof s_kill_reason, "%s", reason && reason[0] ? reason : "-");
+    HB_LOGW("radio", "killed: %s", s_kill_reason);
+    xSemaphoreGive(s_lock);
+}
+
+void hb_hal_radio_rearm(void)
+{
+    lock_init();
+    if (xSemaphoreTake(s_lock, pdMS_TO_TICKS(50)) != pdTRUE) return;
+    if (s_killed) HB_LOGI("radio", "rearmed after: %s", s_kill_reason);
+    s_killed = false;
+    s_kill_reason[0] = 0;
+    xSemaphoreGive(s_lock);
+}
+
+bool hb_hal_radio_killed(void) { return s_killed; }
+const char *hb_hal_radio_kill_reason(void) { return s_kill_reason; }
+uint32_t hb_hal_radio_forgeries(void) { return s_forgeries; }
+uint32_t hb_hal_capture_forgeries(void) { return s_cap_forgeries; }
+
+uint32_t hb_hal_radio_blind_count(void)
+{
+    uint32_t n = 0;
+    for (uint32_t i = 0; i < HB_BLIND_MAX; i++)
+        if (s_blind[i].used) n++;
+    return n;
+}
+
+bool hb_hal_radio_blind_get(uint32_t i, hb_blind_window_t *out)
+{
+    if (!out) return false;
+    uint32_t n = 0;
+    for (uint32_t k = 0; k < HB_BLIND_MAX; k++) {
+        if (!s_blind[k].used) continue;
+        if (n == i) { *out = s_blind[k].w; return true; }
+        n++;
+    }
+    return false;
+}
+
+void hb_hal_radio_blind_boot_close(uint32_t now)
+{
+    for (uint32_t i = 0; i < HB_BLIND_MAX; i++) {
+        if (s_blind[i].used && s_blind[i].w.end_ms == 0) {
+            s_blind[i].w.end_ms = now ? now : now_ms();
+            s_blind[i].w.unknown_end = true;
+        }
+    }
+}
+
+/* Capture: the one promiscuous bit, owned by a lease for the same reason the radio is. */
+hb_result_t hb_hal_capture_acquire(const char *owner, hb_lease_t *out)
+{
+    if (!owner || !owner[0] || !out) return HB_ERR_ARG;
+    *out = HB_LEASE_NONE;
+    lock_init();
+    if (xSemaphoreTake(s_lock, pdMS_TO_TICKS(50)) != pdTRUE) return HB_ERR_BUSY;
+    hb_result_t r = HB_OK;
+    if (s_killed) {
+        s_cap_refusals++;
+        HB_LOGW("radio", "%s wants capture: the radio is killed", owner);
+        r = HB_ERR_BUSY;
+    } else if (s_cap_live && strcmp(s_cap_owner, owner) != 0) {
+        s_cap_refusals++;
+        HB_LOGW("radio", "%s wants capture, held by %s", owner, s_cap_owner);
+        r = HB_ERR_BUSY;
+    } else if (!s_cap_live) {
+        s_cap_live = true;
+        s_cap_gen = s_gen;
+        s_cap_tag = s_tag_next++;
+        snprintf(s_cap_owner, sizeof s_cap_owner, "%s", owner);
+        out->gen = s_cap_gen;
+        out->slot = 0;
+        out->tag = (uint16_t)(s_cap_tag & 0xFFFFu);
+    } else {
+        out->gen = s_cap_gen;
+        out->slot = 0;
+        out->tag = (uint16_t)(s_cap_tag & 0xFFFFu);
+    }
+    xSemaphoreGive(s_lock);
+    return r;
+}
+
+hb_result_t hb_hal_capture_release(const hb_lease_t *lease)
+{
+    if (!lease) return HB_ERR_ARG;
+    lock_init();
+    if (xSemaphoreTake(s_lock, pdMS_TO_TICKS(50)) != pdTRUE) {
+        if (xSemaphoreTake(s_lock, pdMS_TO_TICKS(50)) != pdTRUE) {
+            HB_LOGE("radio", "release capture: lock busy");
             return HB_ERR_BUSY;
         }
     }
     hb_result_t r = HB_OK;
-    if (strcmp(s_cap_owner, owner) != 0) {
-        s_cap_refusals++;
-        HB_LOGW("radio", "%s tried to release capture held by %s", owner,
-                s_cap_owner[0] ? s_cap_owner : "-");
+    if (!s_cap_live || s_cap_gen != lease->gen || (uint16_t)(s_cap_tag & 0xFFFFu) != lease->tag) {
+        s_cap_forgeries++;
+        HB_LOGW("radio", "a capture release presented a lease this arbiter did not grant; held by %s",
+                s_cap_live ? s_cap_owner : "-");
         r = HB_ERR_BUSY;
     } else {
+        s_cap_live = false;
         s_cap_owner[0] = 0;
     }
     xSemaphoreGive(s_lock);
@@ -136,7 +365,11 @@ const char *hb_hal_capture_owner(void) { return s_cap_owner; }
 uint32_t hb_hal_capture_refusals(void) { return s_cap_refusals; }
 
 hb_radio_mode_t hb_hal_radio_mode(void) { return s_mode; }
-const char *hb_hal_radio_owner(void) { return s_owner; }
+const char *hb_hal_radio_owner(void)
+{
+    const lease_slot_t *h = first_live();
+    return h ? h->owner : "";
+}
 uint32_t hb_hal_radio_refusals(void) { return s_refusals; }
 
 /* The Wi-Fi driver's mode, start and stop belong to the arbiter, not to whoever
@@ -150,20 +383,18 @@ uint32_t hb_hal_radio_refusals(void) { return s_refusals; }
 static bool owner_holds(const char *owner)
 {
     if (!owner) return false;
-    lock_init();
-    if (xSemaphoreTake(s_lock, pdMS_TO_TICKS(50)) != pdTRUE) return false;
-    const bool ok = s_mode != HB_RADIO_IDLE && strcmp(s_owner, owner) == 0;
-    xSemaphoreGive(s_lock);
-    return ok;
+    const lease_slot_t *h = first_live();
+    return h && strcmp(h->owner, owner) == 0;
 }
 
 hb_result_t hb_hal_radio_wifi_mode(const char *owner, int wifi_mode)
 {
     if (!owner) return HB_ERR_ARG;
-    const hb_result_t a = hb_hal_radio_acquire(owner, HB_RADIO_WIFI);
+    hb_lease_t lease;
+    const hb_result_t a = hb_hal_radio_acquire(owner, HB_RADIO_WIFI, &lease);
     if (a != HB_OK) return a;
     if (esp_wifi_set_mode((wifi_mode_t)wifi_mode) != ESP_OK) {
-        hb_hal_radio_release(owner);
+        hb_hal_radio_release(&lease);
         return HB_ERR;
     }
     return HB_OK;
@@ -185,7 +416,13 @@ hb_result_t hb_hal_radio_wifi_stop(const char *owner)
 {
     if (!owner_holds(owner)) return HB_ERR_BUSY;
     esp_wifi_stop();
-    hb_hal_radio_release(owner);
+    /* The stop is the holder's, so its lease is the one to spend. The holder is the
+     * only live lease by construction, so releasing it here is the same act. */
+    lease_slot_t *h = first_live();
+    if (h) {
+        hb_lease_t lease = { h->gen, (uint16_t)(h - s_slots), (uint16_t)(h->tag & 0xFFFFu) };
+        hb_hal_radio_release(&lease);
+    }
     return HB_OK;
 }
 #endif  // !HB_HOST_BUILD
