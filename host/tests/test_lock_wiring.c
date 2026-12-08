@@ -91,6 +91,35 @@ int main(void)
         check(name, wait_is(w, 30), true);
     }
 
+    /* Q315, the failing direction first: the count that makes guessing expensive was in RAM, so
+     * unplugging the device started the search again from zero. hb_lock_init() is the module's
+     * own load path, which is what a reboot runs. */
+    check("cleared for the persistence walk", hb_lock_clear() == HB_OK, true);
+    check("a PIN is set for the persistence walk", hb_lock_set("4823") == HB_OK, true);
+    check("two wrong tries are counted", hb_lock_verify("0000") == false && hb_lock_verify("0000") == false, true);
+    hb_lock_init();                                     /* reboot */
+    check("the try count survives a reboot", hb_lock_tries_left() == HB_LOCK_MAX_TRIES - 2, true);
+
+    for (int i = 0; i < HB_LOCK_MAX_TRIES - 2; i++) hb_lock_verify("0000");
+    {
+        const uint32_t waiting = hb_lock_wait_s();
+        check("exhausting the tries starts a wait", waiting > 0, true);
+        hb_lock_init();                                 /* reboot in the middle of the wait */
+        const uint32_t after = hb_lock_wait_s();
+        char name[96];
+        snprintf(name, sizeof name, "the wait survives a reboot (%u s, was %u)", (unsigned)after, (unsigned)waiting);
+        check(name, wait_is(after, waiting), true);
+    }
+    check("the correct PIN is refused while the restored wait runs", hb_lock_verify("4823"), false);
+
+    /* The other direction: a correct PIN clears what was written, and a reboot then restores
+     * nothing. */
+    s_wait_until_ms = 0;
+    check("the correct PIN is accepted once the wait has run out", hb_lock_verify("4823"), true);
+    hb_lock_init();                                     /* reboot */
+    check("after a correct PIN a reboot restores no tries", hb_lock_tries_left() == HB_LOCK_MAX_TRIES, true);
+    check("after a correct PIN a reboot restores no wait", hb_lock_wait_s() == 0, true);
+
     printf("lock wiring: %d passed, %d failed\n", s_pass, s_fail);
     return s_fail ? 1 : 0;
 }

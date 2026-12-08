@@ -101,6 +101,23 @@ void stub_config_erase(void)
     for (int i = 0; i < STUB_CFG_SLOTS; i++) s_cfg[i].used = false;
 }
 
+/* Q315: the lock keeps its try count, its round and the wait left in the config, and the config
+ * here is the same slot table, so a suite can reboot the module (hb_lock_init) and read back what
+ * the device would have kept. */
+int32_t hb_config_get_i32(const char *k, int32_t def)
+{
+    char v[128];
+    if (hb_config_get_str(k, v, sizeof v, "") != HB_OK || !v[0]) return def;
+    return (int32_t)strtol(v, NULL, 10);
+}
+
+hb_result_t hb_config_set_i32(const char *k, int32_t val)
+{
+    char v[16];
+    snprintf(v, sizeof v, "%d", (int)val);
+    return hb_config_set_str(k, v);
+}
+
 hb_result_t hb_config_set_str(const char *k, const char *v)
 {
     for (int i = 0; i < STUB_CFG_SLOTS; i++)

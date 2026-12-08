@@ -3240,5 +3240,32 @@ Blast radius before the change: 5 tracked files, 7 references, 0 fixtures, 0 gol
 naming the field, and one generated index (`graphify-out/graph.json`) that its own tool refreshes.
 
 Two gaps found while doing this, named and not fixed here: the SET PIN screen has no caller
-(`hb_ui_show_lock(true)` appears nowhere in the tree), so a PIN can only be set from the console; and
-the lockout counter is in RAM, so a power cycle clears the wait.
+(`hb_ui_show_lock(true)` appears nowhere in the tree), so a PIN can only be set from the console
+(Q314, open); and the lockout counter is in RAM, so a power cycle clears the wait (closed by Q315).
+
+## Q315: the secret was in flash and the cost of guessing it was in RAM
+
+`hb_lock.c` kept the salt and the hash in NVS and `s_tries`, `s_rounds` and `s_wait_until_ms` in
+RAM, zeroed at init. A four-digit PIN is ten thousand combinations, and the only thing making them
+expensive was a counter that unplugging the device reset: pull the power after five tries and the
+next five start at a 30 s wait again, so the whole search costs nothing but patience.
+
+All three are now written on every failure and read at init. What is persisted for the wait is the
+number of seconds still to run, not the deadline: the deadline is on `esp_timer`, which starts again
+from zero at reset, so a persisted one would be a number in the wrong time base and would read as
+expired after any real uptime. Time spent powered off does not count toward the wait, so a restart
+can repeat the penalty but never shorten it. A correct PIN, a fresh set and a clear all write zeros,
+so nothing stale comes back.
+
+Proved in `host/tests/test_lock_wiring.c` (53 checks) with `hb_lock_init()` as the reboot - the
+module's own load path: two wrong tries then a reboot still report three tries left; a lockout
+followed by a reboot still refuses the correct PIN for the round's wait; and after a correct PIN a
+reboot restores neither the tries nor the wait. Negative: with the writes removed in a copy, three
+checks fail, and the one that shows the defect is "the correct PIN is refused while the restored
+wait runs" - it was accepted, because the reboot had cleared the wait.
+
+Not changed: the digit count. Four digits with a wait that survives a restart is still a small
+search space; the length is a product decision, put to the owner separately.
+
+The second gap Q310 named is closed by this commit. The first - the SET PIN screen has no caller -
+is Q314 and is next.

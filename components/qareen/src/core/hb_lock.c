@@ -19,8 +19,7 @@ uint64_t s_wait_until_ms;
 static uint64_t s_wait_until_ms;
 #endif
 
-void hb_lock_hash(const char *pin, const uint8_t salt[16], uint8_t out[32])
-{
+void hb_lock_hash(const char *pin, const uint8_t salt[16], uint8_t out[32]){
     mbedtls_sha256_context c;
     mbedtls_sha256_init(&c);
     mbedtls_sha256_starts(&c, 0);
@@ -37,13 +36,40 @@ static void hex(const uint8_t *in, size_t n, char *out)
     out[2 * n] = 0;
 }
 
+/* Q315: the salt and the hash lived in NVS and the counter that makes guessing expensive lived
+ * in RAM, cleared by unplugging the device - four digits, ten thousand combinations, and the wait
+ * between them gone with the power. The three values are written on every failure and read at
+ * init, so a restart repeats the penalty instead of erasing it.
+ *
+ * The wait is kept as the seconds still to run and not as a deadline: the deadline is on
+ * esp_timer, which starts again from zero at reset, so a persisted one would be a number in the
+ * wrong time base - after a few hours of uptime it would read as already expired. Time spent
+ * powered off does not count toward the wait, so a restart can only repeat it, never shorten it.
+ * What clears the count is a correct PIN, or a flash erase from a workstation - the cost the
+ * recovery document already puts on a forgotten PIN. */
+static uint64_t lock_now_ms(void) { return (uint64_t)(esp_timer_get_time() / 1000); }
+
+static void state_save(uint8_t tries, uint8_t rounds, uint32_t wait_s)
+{
+    hb_config_set_i32("lock_tries", (int32_t)tries);
+    hb_config_set_i32("lock_rounds", (int32_t)rounds);
+    hb_config_set_i32("lock_wait_s", (int32_t)wait_s);
+}
+
+static void state_load(void)
+{
+    s_tries = (uint8_t)hb_config_get_i32("lock_tries", 0);
+    s_rounds = (uint8_t)hb_config_get_i32("lock_rounds", 0);
+    const int32_t w = hb_config_get_i32("lock_wait_s", 0);
+    s_wait_until_ms = w > 0 ? lock_now_ms() + (uint64_t)w * 1000u : 0;
+}
+
 void hb_lock_init(void)
 {
     char h[65];
     hb_config_get_str("lock_hash", h, sizeof(h), "");
     s_set = h[0] != 0;
-    s_tries = 0;
-    s_wait_until_ms = 0;
+    state_load();
     s_loaded = true;
 }
 
@@ -85,6 +111,9 @@ hb_result_t hb_lock_set(const char *pin)
     if (hb_config_set_str("lock_hash", hh) != HB_OK) return HB_ERR;
     s_set = true;
     s_tries = 0;
+    s_rounds = 0;
+    s_wait_until_ms = 0;
+    state_save(0, 0, 0);
     HB_LOGI("lock", "PIN set (%u digits, salted SHA-256)", (unsigned)n);
     return HB_OK;
 }
@@ -95,6 +124,9 @@ hb_result_t hb_lock_clear(void)
     hb_config_set_str("lock_hash", "");
     s_set = false;
     s_tries = 0;
+    s_rounds = 0;
+    s_wait_until_ms = 0;
+    state_save(0, 0, 0);
     HB_LOGI("lock", "PIN cleared");
     return HB_OK;
 }
@@ -143,23 +175,28 @@ bool hb_lock_verify(const char *pin)
         s_tries = 0;
         s_rounds = 0;
         s_wait_until_ms = 0;
+        state_save(0, 0, 0);
         return true;
     }
 
     s_tries++;
     if (s_tries >= HB_LOCK_MAX_TRIES) {
-        // Backoff doubles per exhausted round, capped at fifteen minutes. The
-        // counter lives in RAM, so a power cycle clears it: this slows a person
-        // at the keypad, it does not stop someone with the flash in a reader.
+        // Backoff doubles per exhausted round, capped at fifteen minutes. Q315: the count and
+        // the wait are in NVS, so unplugging the device repeats the penalty instead of clearing
+        // it. It still does not stop someone who reads the flash in a reader - what it costs
+        // them is the PIN search, and that cost no longer resets with the power.
         /* The round counter, not the try counter: s_tries is cleared below, so
          * deriving the shift from it made every wait 30 s and left the doubling,
          * the five shifts and the cap unreachable (Q18). s_rounds advances once
          * per lockout and is cleared by a correct PIN. */
-        const hb_lock_lockout_t d = hb_lock_lockout(s_rounds, (uint64_t)(esp_timer_get_time() / 1000));
+        const hb_lock_lockout_t d = hb_lock_lockout(s_rounds, lock_now_ms());
         s_wait_until_ms = d.until_ms;
         s_tries = 0;
         s_rounds = d.round_next;
+        state_save(s_tries, s_rounds, d.wait_s);
         HB_LOGW("lock", "too many attempts, waiting %u s", (unsigned)d.wait_s);
+    } else {
+        state_save(s_tries, s_rounds, 0);
     }
     return false;
 }

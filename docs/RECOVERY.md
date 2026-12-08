@@ -38,7 +38,9 @@ bypass, and the lock claims nothing against a person who has one.
 
 What the lock covers is the glass. With a PIN set, the device opens on the lock
 screen (`hb_ui.c:1231`) and the PIN is checked as a salted SHA-256 with five
-tries and a doubling wait. It does not encrypt flash: the config in NVS, the
+tries and a doubling wait. The count and the wait are kept in NVS (Q315), so
+unplugging the device repeats the penalty rather than clearing it; time spent
+powered off does not count toward the wait. It does not encrypt flash: the config in NVS, the
 captures on the card and the firmware are all readable with the device in a
 reader, which is why the screen's own sentence is "PIN locks this screen, not the
 flash".

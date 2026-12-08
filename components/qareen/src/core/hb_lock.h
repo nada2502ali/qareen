@@ -13,6 +13,9 @@
 #define HB_LOCK_PIN_MIN 4
 #define HB_LOCK_PIN_MAX 8
 #define HB_LOCK_MAX_TRIES 5
+/* The try count, the lockout round and the seconds still to wait are in NVS (Q315), written on
+ * every failure and read at init, so a power cycle repeats the penalty instead of erasing it.
+ * What they cost is the PIN search; they do not stop a reader with the flash in hand. */
 
 void hb_lock_init(void);
 bool hb_lock_is_set(void);
