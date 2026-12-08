@@ -300,3 +300,17 @@ two dozen times on headers that were not there, which is the gate reporting on t
 The flags now carry `@ROOT@` and `@IDF@`, the reader substitutes its own tree and `QAREEN_IDF_PATH` or
 `IDF_PATH`, and it fails with one sentence - before compiling - when a token cannot be resolved. A red that
 cannot be told apart from a missing tree is not a measurement of the tree.
+
+## A render-side gate cannot be green before the commit that introduces it (2026-12-09)
+
+Measured at `6547083`, when the boot picture landed with its own gate. `bootanim-check` ran red on both panels
+with exit 3 from `check_binary_is_fresh()` in `main_render.c`, which refuses a binary whose sources are newer
+than it, and refuses again when the binary is newer than every source but was built from a tree that is not the
+commit - the companion hole, where a picture is rendered from a working tree the commit does not contain.
+
+The gate was right both times. The consequence for anyone integrating a drop: a drop that ships a render-side
+check cannot be verified before it is committed, because the check refuses the state a pre-commit run is in.
+
+So the recipe for such a drop is: commit it, run the gate, and fix forward if it is red. Never amend the commit
+to make a gate pass, and never report a pre-commit run as the verification - a green there is either a stale
+binary or a clean-tree accident, and the second is the one that ships.
