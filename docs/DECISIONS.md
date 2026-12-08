@@ -309,9 +309,14 @@ burn.
 ## D68. Spleen faces are converted from OTF, and `hb_faces` carries measured metrics
 
 `lv_font_conv` refuses BDF input ("Unsupported OpenType signature"), so the six
-faces are converted from the Spleen 2.1.0 OpenType outlines at bpp 1, range
-0x20-0x7E plus 0xB7. The design's nominal grid and the converted objects do not
-agree, and the converted objects win because they are what LVGL draws:
+reference faces were converted from the Spleen 2.1.0 OpenType outlines at bpp 1,
+range 0x20-0x7E plus 0xB7. The design's nominal grid and the converted objects do
+not agree, and the measured objects are what `hb_faces[]` carries.
+
+What LVGL draws in the shipped firmware is not these: it is LVGL's own Montserrat
+tables, chosen in `hb_theme.c`. The converted Spleen objects are reference work
+and never entered the tree, so this table is a record of measurement, not of the
+face on the glass (Q332):
 
 | design face | nominal cell_h / advance | measured cell_h / advance |
 |---|---|---|
@@ -3319,7 +3324,13 @@ Proof, both directions. `host/tests/test_evidence_lock.c` calls the real writer 
 against a card in /tmp with a real pthread mutex behind the port, and samples the counter from a
 ninth thread. Green: peak in flight 1, 35 refusals, eight records, verify reports the records agree.
 Red with the guard removed in a copy of the tree (`/tmp/hb-q317neg`): peak 8, the observer seeing 2, 3
-and 4 writers inside, and verify reporting the head mismatch. The first cut of this fix also showed
+and 4 writers inside, and verify reporting the head mismatch.
+
+What that green line does not mean, recorded because the auditor measured it: with the fork live the
+chain still verified and the "exactly once" check still passed, so the assertion that catches the fork
+is the counter, not the chain. This suite proves the refusal contract and the one-writer invariant. It
+does not prove that the lock is what keeps the chain coherent, and a future change that broke the
+chain without touching the counter would pass it. The first cut of this fix also showed
 the counter at -7, one decrement per refusal, because the regex that routed returns through the
 release point wrapped the two prologue refusals as well; the sign was the tell, not a leak.
 
@@ -3334,3 +3345,18 @@ correction as "Montserrat was always the intent". Spleen was named for the small
 bitmap face is the legible choice at 135 px, where an anti-aliased outline at 10-12 px loses its
 stems. If the 135 px panel ever reads badly, the question to reopen is the font - convert and link a
 bitmap face, with the cost that carries - not the document.
+
+Three clauses this entry was missing, added when the correction was checked against the tree:
+
+**Which panel.** The 135 px panel is the Cardputer, `boards/manifests/cardputer.json`, the only board
+at 240x135. It is the panel the face was chosen for and the one that decides the question.
+
+**What it would cost.** Not a conversion nobody has done: `hb_faces[]` in `docs/UI/firmware/hb_theme.h`
+already carries the measured metrics for the six faces (cell heights 10/12/14/23/30/60, advances
+5/6/8/12/16/32). What is missing is the six generated glyph tables themselves, the flash they take at
+bpp 1, and one line in NOTICE. The measurement is done; the tables are not.
+
+**What the scope is.** Bitmap face on the small panel only, or one face everywhere, is undecided and
+is part of the question: a bitmap face at 135 px and an outline face on the larger panels is two
+systems to keep in step, and one face everywhere is a legibility question on the larger panels that
+nobody has measured.
