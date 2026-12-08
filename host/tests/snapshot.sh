@@ -32,14 +32,22 @@ EXCLUDES=':!graphify-out
 :!components/lvgl/env_support'
 
 out="$outdir/qareen-$sha.tar.gz"
+# The archive names itself. A copy with no .git answers to whatever the reader calls it - one archive was
+# quoted as 76bd3e4, as 067896e and as a181b0 in three places at once, and nothing inside it could settle
+# which tree it was. COMMIT sits at the root, outside the prefix, so `tar -xzOf archive COMMIT` answers.
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+printf '%s\n' "$full" > "$tmp/COMMIT"
 if [ "${SNAPSHOT_FULL:-0}" = "1" ]; then
-    git archive --format=tar.gz --prefix="qareen-$sha/" -o "$out" "$rev"
+    git archive --format=tar --prefix="qareen-$sha/" -o "$tmp/base.tar" "$rev"
     kind="everything tracked"
 else
     # shellcheck disable=SC2086
-    git archive --format=tar.gz --prefix="qareen-$sha/" -o "$out" "$rev" $EXCLUDES
+    git archive --format=tar --prefix="qareen-$sha/" -o "$tmp/base.tar" "$rev" $EXCLUDES
     kind="source-only"
 fi
+tar -rf "$tmp/base.tar" -C "$tmp" COMMIT
+gzip -9 -c "$tmp/base.tar" > "$out"
 bytes=$(wc -c < "$out")
 printf 'snapshot %s\n' "$out"
 printf 'commit   %s\n' "$full"
