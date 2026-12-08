@@ -772,7 +772,7 @@ static const char *app_fixture(const char *id)
             DIR *ud = opendir(uroot);
             if (ud) {
                 struct dirent *ue;
-                char up[256];
+                char up[320];
                 while ((ue = readdir(ud)) != NULL) {
                     if (!strcmp(ue->d_name, ".") || !strcmp(ue->d_name, "..")) continue;
                     snprintf(up, sizeof up, "%s/%s", uroot, ue->d_name);
@@ -785,7 +785,7 @@ static const char *app_fixture(const char *id)
                 "02-notes.txt", "03-log.txt",
             };
             for (size_t i = 0; i < sizeof U / sizeof U[0]; i++) {
-                char up[256];
+                char up[320];
                 snprintf(up, sizeof up, "%s/%s", uroot, U[i]);
                 FILE *uf = fopen(up, "wb");
                 if (!uf) continue;

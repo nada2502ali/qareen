@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <sys/stat.h>
 #include "esp_vfs_fat.h"
+#include "ff.h"
 #include "esp_partition.h"
 #include "../src/core/hb_log.h"
 
@@ -91,4 +92,31 @@ hb_result_t hb_hal_storage_usage(uint32_t *used_kb, uint32_t *total_kb)
     *total_kb = (uint32_t)(total / 1024);
     *used_kb = (uint32_t)((total - freeb) / 1024);
     return HB_OK;
+}
+
+bool hb_hal_storage_alias(const char *dir, const char *name, char *out, size_t n)
+{
+    /* The volume the VFS mounted is the first FatFs drive, so its paths start at "0:". The lookup is best
+     * effort on purpose: a volume that answers differently, an exFAT card that keeps no short names, or a
+     * directory that will not open all return false, and the page falls back to numbering the rows it hid
+     * rather than showing nothing. */
+    if (!s_mounted || !dir || !name || !out || n < 13) return false;
+    const size_t rl = strlen(ROOT);
+    const char *rel = (!strncmp(dir, ROOT, rl)) ? dir + rl : dir;
+    char fpath[320];
+    const int w = snprintf(fpath, sizeof fpath, "0:%s", rel[0] ? rel : "/");
+    if (w < 0 || w >= (int)sizeof fpath) return false;
+    DIR_ d;
+    if (f_opendir(&d, fpath) != FR_OK) return false;
+    FILINFO fi;
+    bool found = false;
+    for (;;) {
+        if (f_readdir(&d, &fi) != FR_OK || fi.fname[0] == 0) break;
+        if (!strcmp(fi.fname, name)) {
+            if (fi.altname[0]) { snprintf(out, n, "%s", fi.altname); found = true; }
+            break;
+        }
+    }
+    f_closedir(&d);
+    return found;
 }

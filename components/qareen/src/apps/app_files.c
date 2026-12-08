@@ -1,9 +1,11 @@
 #include "hb_apps.h"
 #include "hb_hal.h"
+#include "hb_widgets.h"
 #include <stdio.h>
 #include <dirent.h>
 #include <sys/stat.h>
 #include <string.h>
+#include <stdlib.h>
 #include <limits.h>
 
 #ifndef NAME_MAX
@@ -11,6 +13,9 @@
 #endif
 
 static lv_obj_t *s_body;
+/* Rows whose name this face cannot draw, counted in the walk that draws them: the note under the list is drawn
+ * from the same count the rows came from, so the two cannot disagree. */
+static unsigned s_hidden;
 
 /* A name on the card can be NAME_MAX bytes. The fit loop appends "..." and the extension to it, so the
  * buffer has to hold a whole name plus those: it was 64, which meant a long name lost the extension - the
@@ -81,7 +86,35 @@ static void list_dir(const char *path, int depth)
         lv_txt_get_size(&vsz, right, hb_fonts()->f_sm, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
         const lv_coord_t box = lv_obj_get_content_width(s_body) - vsz.x - 8;
         char label[FIT_MAX];
-        fit_name(e->d_name, box, label, sizeof label);
+        /* A name the face has no glyphs for would draw as fallback boxes, which reads as a damaged card rather
+         * than as a name this build cannot show. The row carries what is true about the entry instead: its type
+         * and the number the volume gave it, so two such rows are still two rows. The alias itself is not shown
+         * - for a name the codepage cannot represent the driver's alias is a row of underscores, which is an
+         * identity and not a label. */
+        if (hb_text_first_missing(hb_fonts()->f_sm, e->d_name)) {
+            char ext[8] = "";
+            const char *dot = strrchr(e->d_name, '.');
+            if (dot && dot != e->d_name) {
+                size_t k = 0;
+                for (const char *c = dot + 1; *c && k + 1 < sizeof ext; c++) {
+                    const unsigned char u = (unsigned char)*c;
+                    ext[k++] = (u >= 0x20 && u < 0x7F) ? (char)((u >= 'a' && u <= 'z') ? u - 32 : u) : '_';
+                }
+                ext[k] = 0;
+            }
+            char alias[16] = "";
+            unsigned seq = 0;
+            if (hb_hal_storage_alias(path, e->d_name, alias, sizeof alias)) {
+                const char *tilde = strchr(alias, '~');
+                if (tilde) seq = (unsigned)strtoul(tilde + 1, NULL, 10);
+            }
+            s_hidden++;
+            if (!seq) seq = s_hidden;   /* no alias to read: the row still gets a number of its own */
+            if (ext[0]) snprintf(label, sizeof label, "#%u .%s", seq, ext);
+            else snprintf(label, sizeof label, "#%u", seq);
+        } else {
+            fit_name(e->d_name, box, label, sizeof label);
+        }
         hb_app_row(s_body, label, right, is_dir ? HB_C_BLUE : HB_C_TXT2);
         if (is_dir && depth < 1) list_dir(full, depth + 1);
         shown++;
@@ -92,12 +125,22 @@ static void list_dir(const char *path, int depth)
      * itself to index 0, so the nested row outranked the page's own. */
     if (depth == 0) hb_app_list_more_top(s_body, "This folder", shown, total);
     else hb_app_list_more(s_body, "Subfolder", shown, total);
+    /* One line, and only when it is true: a person who sees a type and a size with no name deserves to know
+     * why rather than guess the card is damaged. */
+    if (depth == 0 && s_hidden) {
+        /* At the top of the body, where the rows are: a line under a list that scrolls is a line nobody reads,
+         * and this one is the only thing telling a person why the row above has no name. */
+        lv_obj_t *note = hb_app_note(s_body, "A name this face cannot draw is shown by its type and size.",
+                                     HB_C_WARN);
+        if (note) lv_obj_move_to_index(note, 0);
+    }
 }
 
 static void refresh(void)
 {
     if (!s_body) return;
     lv_obj_clean(s_body);
+    s_hidden = 0;
     if (!hb_hal_storage_mounted()) {
         hb_app_note(s_body, "Storage is not mounted.", HB_C_WARN);
         return;

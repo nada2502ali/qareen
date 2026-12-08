@@ -253,6 +253,40 @@ const char *hb_hal_storage_root(void)
     const char *r = getenv("HB_STORAGE_ROOT");
     return (r && r[0]) ? r : "/storage";
 }
+bool hb_hal_storage_alias(const char *dir, const char *name, char *out, size_t n)
+{
+    /* No volume here keeps a short name, so this builds the one the driver would: every character it cannot
+     * put in the 8.3 field becomes an underscore, the tail becomes ~1, the extension is three upper-case
+     * characters. It is the same rule ff.c applies when it generates the alias (the character becomes '_' when
+     * the codepage cannot map it), which is why the frame can show the row a card would - and it is the
+     * harness's answer, not a card's: the alias on a real card is the driver's. */
+    (void)dir;
+    if (!name || !out || n < 13) return false;
+    const char *dot = strrchr(name, '.');
+    const size_t stem = (dot && dot != name) ? (size_t)(dot - name) : strlen(name);
+    char a[16];   /* 8 + "~1" + "." + 3 + NUL */
+    size_t k = 0;
+    for (size_t i = 0; i < stem && k < 8; i++) {
+        const unsigned char c = (unsigned char)name[i];
+        a[k++] = (c >= 0x20 && c < 0x7F && !strchr("+,;=[]", (int)c))
+                     ? (char)((c >= 'a' && c <= 'z') ? c - 32 : c)
+                     : '_';
+    }
+    a[k++] = '~';
+    a[k++] = '1';
+    if (dot && dot != name) {
+        a[k++] = '.';
+        for (size_t i = 0; i < 3; i++) {
+            const unsigned char c = (unsigned char)dot[1 + i];
+            if (!c) break;
+            a[k++] = (c >= 0x20 && c < 0x7F) ? (char)((c >= 'a' && c <= 'z') ? c - 32 : c) : '_';
+        }
+    }
+    a[k] = 0;
+    snprintf(out, n, "%s", a);
+    return true;
+}
+
 hb_result_t hb_hal_power_battery(int *p, bool *c) { if (p) *p = 78; if (c) *c = false; return HB_OK; }
 hb_result_t hb_hal_power_temp(float *c) { if (c) *c = 41.5f; return HB_OK; }
 // ---- CSI (no radio in the host build) ---------------------------------------

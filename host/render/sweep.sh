@@ -314,17 +314,16 @@ for b in $BOARDS; do
   fi
   n=$((n+1))
   HB_BOARD=$b HB_FILES_UTF8=1 HB_OUT_DIR=/tmp/hb-utf8 ./render app files > "/tmp/hb-utf8/$b.log" 2>&1; urc=$?
-  # The frame is expected to log exactly one line: the face has no glyph for the Arabic name. That gap is the
-  # product's, not this check's - the listing is right and the label cannot be drawn - so it is asserted here
-  # rather than filtered out. The day a face carries those glyphs this goes red and gets updated.
+  # No ui line at all: the row for a name the face cannot draw shows the entry's type and number, so the face
+  # is never asked to draw a character it does not carry. Before that row existed this frame logged the
+  # codepoint and the renderer refused it, which is the red this block was written on.
   uilog=$(grep -c '^log .* ui:' "/tmp/hb-utf8/$b.log" 2>/dev/null || true)
-  if [ "$urc" = 0 ] || { [ "$urc" = 6 ] && [ "$uilog" = 1 ] && \
-       grep -q '^log .* ui: face has no glyph for' "/tmp/hb-utf8/$b.log"; }; then
+  if [ "$urc" = 0 ] && [ "$uilog" = 0 ]; then
     if ! python3 check_utf8names.py "$b" /tmp/hb-utf8/app-files.layout; then
       fail=$((fail+1))
     fi
   else
-    echo "FAIL $b: the UTF-8 files frame exited $urc for a reason other than the one missing glyph"
+    echo "FAIL $b: the UTF-8 files frame exited $urc with $uilog ui line(s) - it should draw without asking the face for a glyph it lacks"
     fail=$((fail+1))
   fi
 done

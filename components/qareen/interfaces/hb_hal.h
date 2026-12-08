@@ -322,6 +322,12 @@ bool hb_hal_board_psram_present(void);
 uint32_t hb_hal_board_psram_total_kb(void);
 const char *hb_hal_storage_root(void);
 
+// The 8.3 name the volume keeps beside a long one, or false when it has none (exFAT keeps no short names, the
+// host has no such volume, and a volume that is not mounted answers false). The alias is what the driver
+// generated, so for a name its codepage cannot represent it is a row of underscores: it identifies an entry,
+// it does not label one, and nothing may show it as if it were the name.
+bool hb_hal_storage_alias(const char *dir, const char *name, char *out, size_t n);
+
 // --- power -------------------------------------------------------------------
 hb_result_t hb_hal_power_battery(int *pct, bool *charging);
 hb_result_t hb_hal_power_temp(float *c);

@@ -18,6 +18,10 @@ There are two things to hold, and only the first is visible on the host:
    libc and never goes near FatFs, so it cannot reproduce that path; the config is the part of it a check can
    hold, and this one holds it in both files a build can start from.
 
+The row for a name the face cannot draw carries the entry's type and the number the volume gave it, and the
+page carries one line saying why it has no name; the alias itself is not shown, because for a name the
+codepage cannot represent the driver's alias is a row of underscores.
+
 The entries behind the Arabic name are asserted too: if the page stopped at that row, the rows created after
 it would not be on the frame, and that is the failure a person would see.
 """
@@ -47,13 +51,17 @@ def main():
         return 1
     texts = [t.get("t", "") for t in (d.get("texts") or [])]
     arabic = [t for t in texts if any("\u0600" <= c <= "\u06ff" for c in t)]
-    if not arabic:
-        bad.append("no Arabic label on the frame - the fixture did not reach the page, so nothing here is tested")
-    for a in arabic:
-        if "..." not in a:
-            bad.append("the long name was not shortened (%r), so the cut was never made" % a)
-        if not a.endswith(".txt"):
-            bad.append("the shortened name lost its extension (%r)" % a)
+    if arabic:
+        bad.append("a name the face cannot draw is on the frame as raw text (%r) - it would draw as fallback "
+                   "boxes" % arabic[0])
+    numbered = [t for t in texts if t.startswith("#") and ".TXT" in t.upper()]
+    if not numbered:
+        bad.append("no row carries the hidden entry's type and number - the row would show nothing")
+    if len(numbered) != len({t for t in numbered}):
+        bad.append("two hidden rows share a number, so they are the same row")
+    note = "A name this face cannot draw is shown by its type and size."
+    if not any(t == note for t in texts):
+        bad.append("the page does not say why the row has no name")
     for want in BEHIND:
         if not any(want in t for t in texts):
             bad.append("%s is not on the frame - the listing stopped before it" % want)
@@ -71,8 +79,8 @@ def main():
         for b in bad:
             print("FAIL %s: %s" % (board, b))
         return 1
-    print("check_utf8names: %s: %d labels, the Arabic name shortened on a character boundary, %d entries behind "
-          "it, both configs UTF-8" % (board, len(texts), len(BEHIND)))
+    print("check_utf8names: %s: %d labels, the undrawable name shown as %s with its size, %d entries behind it, "
+          "the page says why, both configs UTF-8" % (board, len(texts), numbered[0], len(BEHIND)))
     return 0
 
 
