@@ -105,7 +105,12 @@ static step_state_t probe_step(int i, uint32_t *ms)
 typedef struct { const char *line1, *line2; } fail_say_t;
 static const fail_say_t s_fail_say[HB_BOOT_STEP_COUNT] = {
     [1] = { "no PSRAM: runs on", "power cycle, then reflash" },
-    [2] = { "no card: runs on, unsaved", "insert a card, power cycle" },
+    /* Q458: step 2 fails on the internal FAT volume, not on a card - st->sd_ok is hb_hal_storage_mounted() and the
+     * tree has no sdmmc, sdspi or ff_diskio path at all - so the old pair told the operator to insert a card and
+     * power cycle, which is advice this firmware cannot honour on any of the five boards. The label above the lines
+     * says STORAGE because that is what failed; the lines say what it costs and what to do about it, and the first
+     * one keeps "runs on" so T10 can still hold the record to the glass. */
+    [2] = { "no FAT: runs on, unsaved", "power cycle to retry" },
     [3] = { "no CC1101, NFC or IR", "continues without radio" },
 };
 
