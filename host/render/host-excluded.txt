@@ -34,3 +34,4 @@ src/net/hb_netmgr.c  esp_wifi/esp_http_server: needs ESP-IDF
 src/net/hb_web.c  esp_wifi/esp_http_server: needs ESP-IDF
 src/qareen.c  component entry: app_main and the boot sequence need ESP-IDF
 src/ui/hb_display.c  the device panel path; the host build renders through its own display (hb_display is filtered out of SRC_HB on purpose)
+src/core/hb_trust.c  needs mbedcrypto for SHA-256, which the harness does not link; compiled by test_trust.c and by the device build, which both do

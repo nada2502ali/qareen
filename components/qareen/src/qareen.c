@@ -19,6 +19,7 @@
 #include "hb_apps.h"
 #include "hb_boottrust.h"
 #include "hb_bootfault.h"
+#include "hb_trust.h"
 #include "qareen.h"
 
 static void boot_sequence(void)
@@ -38,6 +39,9 @@ static void boot_sequence(void)
      * running to see the end, and a window that claims a duration it did not watch is a
      * fabricated measurement on a page about coverage. */
     hb_hal_radio_blind_boot_close(0);
+    /* C01: what this device trusts is decided once, here, before anything can offer it a token.
+     * The state is read from the store and the chain, and the verifiers get their key from it. */
+    hb_trust_init();
     hb_apps_register_all();
     HB_LOGI("boot", "board %s profile %s, %u applications",
             hb_hal_board()->device_id, hb_hal_board()->profile, (unsigned)hb_app_count());

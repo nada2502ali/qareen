@@ -12,6 +12,7 @@
 #include "hb_evidence.h"
 #include "hb_config.h"
 #include "hb_hal.h"
+#include "hb_crypto.h"
 #include <stdlib.h>
 
 /* The store's chain writer, stubbed so its failure can be provoked and so the record it writes
@@ -128,6 +129,16 @@ int main(void)
         check("a confirmed first use is accepted", hb_trust_offer(7, "PEM-A", true) == HB_OK);
         check("the state is trusted", hb_trust_state() == HB_TRUST_TRUSTED);
         check("the chain record was written once", s_chain_writes == 1);
+        {
+            /* The row is not closed until a verifier reads the store: hb_crypto_keys() is what
+             * the manifest, the head and the token checks all ask, so this is the wire. */
+            const hb_pubkey_t *keys[8];
+            const size_t nk = hb_crypto_keys(keys, 8);
+            bool found = false;
+            for (size_t i = 0; i < nk; i++)
+                if (keys[i]->key_id == 7 && strcmp(keys[i]->pem, "PEM-A") == 0) found = true;
+            check("a verifier reads the trusted key through hb_crypto_keys()", found);
+        }
         const int writes_after_first = s_chain_writes;
         check("the same key again is accepted without a second record",
               hb_trust_offer(7, "PEM-A", false) == HB_OK && s_chain_writes == writes_after_first);

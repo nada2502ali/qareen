@@ -76,7 +76,7 @@ static hb_trust_state_t s_state = HB_TRUST_UNPROVISIONED;
 static char s_pem[900];
 static char s_fp[HB_TRUST_FP_HEX + 1];
 static uint32_t s_key_id;
-static char s_refusal[240];
+static char s_refusal[384];
 
 static void hex(const uint8_t *b, size_t n, char *out)
 {
@@ -119,6 +119,8 @@ static bool chain_scan(const char *want_fp, bool *any, bool *this_one)
     return true;
 }
 
+static const char *trust_key_source(uint32_t *key_id);
+
 hb_result_t hb_trust_init(void)
 {
     hb_trust_facts_t f;
@@ -136,8 +138,18 @@ hb_result_t hb_trust_init(void)
     f.chain_has_this = this_one;
     s_state = hb_trust_decide(&f);
     if (s_state != HB_TRUST_TRUSTED) s_pem[0] = 0;
+    /* Wired here, not in the verifiers: they already ask hb_crypto_keys(), and this is the one
+     * module that decides what the device trusts. */
+    hb_crypto_set_key_source(trust_key_source);
     HB_LOGI("trust", "state %s", hb_trust_state_name(s_state));
     return HB_OK;
+}
+
+/* The seam hb_crypto_keys() reads: the trusted key, or nothing. */
+static const char *trust_key_source(uint32_t *key_id)
+{
+    if (key_id) *key_id = s_key_id;
+    return s_state == HB_TRUST_TRUSTED ? s_pem : NULL;
 }
 
 hb_trust_state_t hb_trust_state(void) { return s_state; }

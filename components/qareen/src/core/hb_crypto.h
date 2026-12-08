@@ -87,3 +87,11 @@ size_t hb_crypto_evidence_keys(const hb_rsa_pubkey_t **out, size_t max);
 // The compiled-in key set. Rotation adds a key_id; it never removes the old one
 // while images signed with it may still be in the field.
 size_t hb_crypto_keys(const hb_pubkey_t **out, size_t max);
+
+/* C01: where the trusted key comes from. The trust store sets this when it has one, and every
+ * verifier that already asked hb_crypto_keys() starts reading the store without being changed -
+ * which is the point: the verifiers were never wrong, they had no key. One seam, set by the one
+ * module that decides what this device trusts, instead of a dependency from this file into the
+ * store (and a source edit in every suite that links it). */
+typedef const char *(*hb_key_source_fn)(uint32_t *key_id);
+void hb_crypto_set_key_source(hb_key_source_fn fn);

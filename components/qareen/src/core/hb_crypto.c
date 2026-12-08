@@ -36,22 +36,35 @@ static const hb_pubkey_t *find_manifest_key(uint32_t key_id)
 #endif
 #endif
 
+static hb_key_source_fn s_key_source;
+
+void hb_crypto_set_key_source(hb_key_source_fn fn) { s_key_source = fn; }
+
 size_t hb_crypto_keys(const hb_pubkey_t **out, size_t max)
 {
+    static hb_pubkey_t from_store;   /* the PEM itself lives in the trust store */
+    size_t n = 0;
+    /* C01: the trusted key first, when a trust store is in the build and has one. On a device
+     * with no store this is the whole answer and it is empty, which is the behaviour the shipped
+     * firmware had: refuse rather than trust a key from the tree. */
+    if (s_key_source && out && max) {
+        uint32_t id = 0;
+        const char *pem = s_key_source(&id);
+        if (pem && pem[0]) {
+            from_store.key_id = id;
+            from_store.pem = pem;
+            out[n++] = &from_store;
+        }
+    }
 #ifdef HB_HOST_BUILD
     static const hb_pubkey_t keys[] = {
         { .key_id = HB_KEY_MANIFEST_DEV, .pem = HB_KEY_MANIFEST_DEV_PEM },
     };
-    size_t n = sizeof(keys) / sizeof(keys[0]);
-    if (n > max) n = max;
-    for (size_t i = 0; i < n; i++) out[i] = &keys[i];
-    return n;
+    for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]) && n < max; i++) out[n++] = &keys[i];
 #else
-    /* The shipped firmware carries no key: an unprovisioned device refuses every
-     * manifest and every evidence head instead of trusting a key from the tree. */
-    (void)out; (void)max;
-    return 0;
+    (void)max;
 #endif
+    return n;
 }
 
 size_t hb_crypto_evidence_keys(const hb_rsa_pubkey_t **out, size_t max)
