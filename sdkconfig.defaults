@@ -41,3 +41,10 @@ CONFIG_COMPILER_STACK_CHECK=y
 # Register H13. Cost is documented there: Wi-Fi and LWIP buffers fall back to
 # their non-PSRAM defaults at compile time.
 CONFIG_SPIRAM_IGNORE_NOTFOUND=y
+
+# Long file names, because the names are evidence. An artifact is "<stem>-<16 hex>.json" so its name
+# is a fact about its bytes; a capture is "<name>.qcap". Under 8.3 FatFs mangles both (AUTHZ-~1.JSO)
+# and two artifacts that differ after the eighth character collide. LFN_HEAP rather than LFN_STACK:
+# the heap cost is per open file, and the stack cost is per call on a task whose stack is sized.
+CONFIG_FATFS_LFN_HEAP=y
+# CONFIG_FATFS_LFN_NONE is not set

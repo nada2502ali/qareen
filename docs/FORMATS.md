@@ -35,3 +35,23 @@ Files live at `<root>/captures/<kind>/<name>.qcap`. The name is a file name, not
 a path: separators, a leading dot and anything outside letters, digits, dash,
 underscore, dot and space are refused before a path is built, so a capture name
 cannot write outside its directory.
+
+## Names on the card
+
+The card is FAT, and the names are evidence, so they are written at full length:
+`cases/<case>/captures/<stem>-<first 16 hex of the digest>.json` for an artifact,
+`captures/<kind>/<name>.qcap` for a capture, `chain.json` for the chain's high-water state. The
+digest in the name is what makes an artifact's name a fact about its bytes rather than a claim about
+the order it was written in (Q142, Q184), and it is 16 characters before the extension.
+
+That is longer than 8.3, so the firmware enables long file names (`CONFIG_FATFS_LFN_HEAP=y`). The
+build used to have `CONFIG_FATFS_LFN_NONE=y`, which meant FatFs stored the same files as `AUTHZ-~1.JSO`
+and `CHAIN.JSO`: names that are not the names the code asked for, that collide when two artifacts
+differ only after the eighth character, and that no reader of this document could map back to a
+record. `host/tests/check_names.py` reads the names out of the writer and the policy out of
+`sdkconfig`, and fails when a name the code produces cannot be stored as written.
+
+A card written by an earlier build keeps the truncated names it has. The device will not see those
+files as the case it recorded - it will find no `chain.json` beside them - so such a card is read with
+a workstation, not with this firmware. No device has shipped, so there is no card in the field; if one
+ever exists, moving it forward is a migration with its own step, not a side effect of this setting.
