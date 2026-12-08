@@ -259,10 +259,20 @@ static size_t rule_deauth(const hb_frame_t *f, hb_finding_t *out, size_t max)
     // Count the window and the reason codes from the ring, so an expired burst
     // stops counting by itself.
     uint32_t n = 0; uint8_t codes[16]; uint16_t cn[16]; size_t ncodes = 0;
-    uint32_t cutoff = f->ts_ms > W_DEAUTH_MS ? f->ts_ms - W_DEAUTH_MS : 0;
+    /* Q362: the window is an unsigned age, not an absolute cutoff. The old form built a cutoff with a guard
+     * for "too early to subtract" - so in the first ten seconds after boot, and again after the millisecond
+     * counter wraps, the cutoff was 0 and the scan could not stop: every event in the ring counted toward the
+     * burst whatever its age, and a burst detector that counts its whole ring is a false alarm generator. The
+     * subtraction is defined for every pair of uint32_t values, including across the wrap, so the age is
+     * right in all three cases and there is no case left to guard.
+     *
+     * The class is the time base: f->ts_ms is 32 bits and wraps every 49.7 days. A 64-bit source would remove
+     * the class rather than this instance, and it is a change to the public frame type and every caller, so
+     * it is written here as the next step rather than done in passing. */
+    const uint32_t now = f->ts_ms;
     for (size_t i = 0; i < s_dev_n; i++) {
         const deauth_ev_t *x = &s_dev[(s_dev_head - 1 - i) % MAX_EVENTS];
-        if (x->ts < cutoff) break;
+        if ((uint32_t)(now - x->ts) > W_DEAUTH_MS) break;
         if (!mac_eq(x->bssid, f->bssid)) continue;
         n++;
         size_t k = 0;

@@ -44,6 +44,25 @@ int main(void)
     size_t n;
     hb_frame_t f;
 
+    // --- R1 across the millisecond wrap (Q362) ------------------------------
+    // The counter is 32 bits and wraps every 49.7 days. Four deauths twenty seconds apart never make a burst
+    // of five in ten seconds, so the pre-wrap ring is quiet; the frame just after the wrap is one event. The
+    // defect this pins: the old cutoff was 0 whenever the stamp was smaller than the window - the first ten
+    // seconds after boot and just after the wrap - so the scan never stopped, the four old frames counted as
+    // fresh, and the fifth frame fired a watch on a burst that had not happened.
+    hb_detect_reset();
+    for (int i = 0; i < 4; i++) {
+        frame(&f, HB_FR_DEAUTH, "", HB_SEC_WPA2, 0, 0, HB_PMF_NONE, 3, 6,
+              0xFFF00000u + (uint32_t)i * 20000u);
+        f.reason = 7;
+        n = hb_detect_feed(&f, out, 8);
+        CHECK(n == 0, "R1 wrap: four frames twenty seconds apart are not a burst");
+    }
+    frame(&f, HB_FR_DEAUTH, "", HB_SEC_WPA2, 0, 0, HB_PMF_NONE, 3, 6, 50u);
+    f.reason = 7;
+    n = hb_detect_feed(&f, out, 8);
+    CHECK(n == 0, "R1 wrap: a burst from before the millisecond wrap is not a burst after it");
+
     // --- R1 deauth flood ----------------------------------------------------
     hb_detect_reset();
     for (int i = 0; i < 4; i++) {
