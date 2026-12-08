@@ -111,6 +111,33 @@ This is the part a person actually experiences, so it is written out rather than
   erasing NVS plus wiping the card is what allows a repeat. Claiming global uniqueness would be the same kind of
   false statement as the fabricated unit id.
 
+## 5b. The two holes in 5a, named before the code
+
+**QR-UNASSIGNED has to survive the verifier, and there are three states, not two.** A field that reads
+"QR-UNASSIGNED" is only useful if a verifier can tell it from a field that was never written and from a field that
+was written over. So `FORMATS.md` will say, and the verifier will print, one of:
+
+1. **absent** - the record predates unit ids. The verdict is "no unit recorded", which is neither a pass nor a
+   tamper: the chain still verifies over the bytes it has, and the attribution is simply not there.
+2. **QR-UNASSIGNED** - the device refused to name itself because its MAC is all zeros or all ones. The verdict is
+   "unit refused", which is honest and leaves the station's C13 row not run, exactly as it does today for an
+   unprovisioned device. It must not be read as a pass and it must not be read as a defect in the record.
+3. **a unit id** - twelve hex characters. The station compares it with the certificate label; a mismatch is a
+   finding about the engagement, not about the record.
+
+A fourth case, a field changed after the fact, is already answered by the chain: the record's bytes are what the
+head hashes, so an edited unit field is a broken chain, not a new unit. Blank is not a state at all - the writer
+never emits an empty unit, and a reader that meets one reports it as absent rather than guessing.
+
+**The seeding rule has a hole and it is the case the rule exists for.** A freshly flashed card has no `cases/`
+directory, or an empty one, so "seed above the number of directories" seeds 0 and the first case id ends `-001`.
+Two freshly flashed devices therefore both produce `-001` - and that is acceptable, because the case id is unique
+per unit and per card, not globally, and the unit id in the record is what separates them. Three rules keep it from
+being worse than acceptable: the counter starts at 1 and never goes down; a stored counter lower than the directory
+count is raised to the directory count plus one, so a wiped card cannot pull the sequence backwards; and the
+engagement key the station uses is the pair (unit, case), never the case alone. `FORMATS.md` says all of it in one
+paragraph, including that erasing NVS and wiping the card together is what allows a repeat.
+
 ## 6. Tests, failing direction first
 
 1. `hb_hal_unit_id()` returns twelve hex characters from the MAC, and two different MACs give two different ids.
