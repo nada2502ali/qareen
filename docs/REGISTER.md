@@ -51,7 +51,7 @@ Q348 | open | read@f5413be | RECOVERY's hazard note is stale and cites the wrong
 Q349 | open | measured@f5413be | erase-flash destroys the evidence it says it preserves
 Q350 | open | measured@a351453 | the band lights radio glyphs from state, never from the owner it names
 Q351 | open | read@a351453 | a refused START is silent on screen
-Q352 | open | measured@a351453 | a refused token install is invisible on the screen that offers it [amended pass 110: a fourth instance, app_csi.c:46, silent in the log too]
+Q352 | open | measured@a351453 | a refused token install is invisible on the screen that offers it [amended pass 111: five instances; app_ble.c:19 draws "No devices seen yet" after a refused acquire, a false statement rather than an omission]
 Q353 | open | read@a351453 | the inbox upload records a card write the gate never approved
 Q354 | open | measured@a351453 | a refusal the operator cannot see is a log entry, not a refusal
 Q355 | open | measured@a351453 | the sweep never sets HB_HOLD_RADIO, so its 0-failed cannot see the band
