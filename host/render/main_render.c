@@ -1,4 +1,9 @@
 // Renders the real UI sources to PNG-ready frames. Not part of the firmware.
+//
+// Q397: what a frame proves about scroll, in the words it has to be read in. HB_SCROLL_PX puts a page
+// at an offset, and the frame shows the rows that live there whole. It does not prove that a finger
+// drags the page: there is no finger here. Every layout record carries that sentence in
+// scroll_proves, so a frame cannot be read as evidence of a gesture it never made.
 #include <stdio.h>
 #include <sys/stat.h>
 #include <errno.h>
@@ -468,7 +473,7 @@ static void dump(const char *name)
         json_esc(j, hb_app_fit_note());
         fprintf(j, "\",\"note_drawn\":\"");
         json_esc(j, hb_status_bar_note_drawn());
-        fprintf(j, "\",\"fixture\":%s,\"fixture_tag\":%s,\"scroll\":%d,\"hidden\":%d,\"page_scroll\":%d,\"short\":%d,\"status_h\":%d,",
+        fprintf(j, "\",\"fixture\":%s,\"fixture_tag\":%s,\"scroll\":%d,\"hidden\":%d,\"page_scroll\":%d,\"scroll_proves\":\"an offset, not a drag: the page can be at this offset and its rows are whole there; it does not prove a drag moves it\",\"short\":%d,\"status_h\":%d,",
                 hb_status_bar_tag_bound() ? "true" : "false",
                 hb_status_bar_tag_shown() ? "true" : "false", hb_app_scroll_px(), hb_app_hidden_px(), s_page_scroll, hb_app_short_px(),
                 hb_ui_status_height());

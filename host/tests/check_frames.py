@@ -5,6 +5,10 @@ The defect this exists for: a frame rendered one edit before the commit it was o
 nothing on the frame or beside it said otherwise. The harness writes the commit it rendered from into the layout
 record (HB_COMMIT), and this refuses a frame whose record does not name the commit under test.
 
+Q397: a frame drawn at a scroll offset also has to carry the sentence that says what that offset
+proves - the page can be at the offset and its rows are whole there, not that a drag moves it. A
+record with a page_scroll and no scroll_proves is a frame that will be read as evidence of a gesture.
+
 Usage:
   python3 host/tests/check_frames.py <dir-with-layouts> [expected-commit]
   (expected defaults to the short HEAD of the repo this script lives in)
@@ -42,6 +46,9 @@ def main() -> int:
             bad.append(f"{p.name}: no commit recorded - this frame is evidence for nothing")
         elif got != want and not want.startswith(got):
             bad.append(f"{p.name}: rendered from {got}, offered for {want}")
+        if rec.get("page_scroll") and not rec.get("scroll_proves"):
+            bad.append(f"{p.name}: drawn at offset {rec.get('page_scroll')} with no sentence saying "
+                       f"an offset is not a drag")
     if bad:
         for b in bad:
             print(f"check_frames: {b}")
