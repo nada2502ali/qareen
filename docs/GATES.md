@@ -155,8 +155,10 @@ So the triggers are now:
 | `code-graph.yml` | on request | it was spending a runner to keep a graph current that was already stale, and committing that staleness back |
 | `pages.yml` | a `v*` tag, or on request | the flasher does not change between commits |
 
-**What that costs, stated rather than implied.** CBMC and the fuzzers are the two gates only the
-runner can do here, because they need packages this development box does not have. With `gates.yml`
+**What that costs, stated rather than implied.** CBMC and the fuzzers were recorded here as gates only
+the runner could do, "because they need packages this development box does not have". That was wrong about
+CBMC and about mutation: both run locally now, without root, and the section below says how. It is still
+true of the fuzzers, which need clang. The number this paragraph was written from is worth keeping. With `gates.yml`
 on dispatch they no longer run on every commit: they run when someone asks for them. A green local run
 says nothing about either, and no report may imply it does. When a change touches the gate, the token
 verifier, the fill, the record writer or any parser that has a CBMC harness, dispatch `gates.yml` and
@@ -164,3 +166,67 @@ quote its line.
 
 The rule that survives unchanged: local gates before every push, and the report carries their last
 lines and exit codes.
+
+## The target build is a gate (2026-12-08)
+
+`build.yml` was the only place a firmware image was ever produced, and it has not run since the account's
+billing stopped. On 2026-12-08 the same invocation was run locally for the first time in this project's
+recent history and the firmware **did not build**: two `-Werror=format-truncation` errors in
+`components/qareen/src/apps/app_files.c`, where a 255-byte name was written into a 64-byte buffer, which
+also meant a long filename lost the extension the function exists to keep. Every other object in the tree
+compiled. After the fix, `qareen.bin` is 1,657,584 bytes in a 6,291,456-byte app partition.
+
+The build is a required local gate from now on, with the invocation `build.yml` uses so there is one
+command and not two dialects of it:
+
+    . $IDF_PATH/export.sh
+    idf.py -B build build
+
+against the committed `sdkconfig` (`CONFIG_IDF_TARGET="esp32s3"`), with ESP-IDF v5.5.6 (here:
+xtensa-esp-elf-gcc 14.2.0). Cost: about 4 minutes cold on one core, 15 seconds incremental.
+
+**Why no host gate could see it, which is the part worth remembering.** `host/render/Makefile` does compile
+`app_files.c`, and `check_srcset.py` already fails when a source is neither compiled by the host nor excluded
+with a reason. The hole was the compiler: with the pre-fix file restored, `make warn` still passed all 59
+sources. Host gcc 11.4 does not perform the format-truncation analysis that xtensa gcc 14.2 does on that
+inlined call. A host gate cannot stand in for the target compiler, and a check whose instrument is weaker
+than the thing it is checking is a check that reports green.
+
+## Four gates were red, and each for its own reason (2026-12-08)
+
+Every gate below was believed to be running. Each was run locally for the first time since Actions stopped
+and each failed for a reason that was in the gate itself, not in the code it measures.
+
+| gate | what was wrong | state |
+| --- | --- | --- |
+| target build | `app_files.c` buffer too small; no local gate had the compiler that could see it | fixed, `e1b9a63`; now a required gate |
+| `make warn` | red at HEAD: `hb_console.c` called `vTaskDelay` directly and the host FreeRTOS stub declares none, so the console failed on a declaration the device build got free | fixed, `b030fd6`: the platform owns the wait (`hb_sys_delay_ms`) |
+| `make callers` | red at HEAD: one baseline entry had gained a caller and three functions had none | fixed, `36d6548`: one pruned, three recorded with what closes them |
+| CBMC | three defects in the job itself: `-I../../components/...` from `host/tests/cbmc` resolves to `host/components`; the fill step never had `interfaces/` or `boards/`; `--unwind 12` was a number picked once, and the claim table has grown past it | `host/tests/cbmc/run.sh`, which derives the bound from the table (30 claims, unwind 32). 6 of 7 proofs in the expected direction |
+| mutation | the harness could not build: no `interfaces/` on its include path, reported as "the suite does not build against the baseline", which reads like a broken suite | fixed; real numbers: `hb_gate.h` 6 of 6 killed, `hb_token.c` 10 of 34, 24 survivors all in the refusal text |
+| fuzz | needs clang (`-fsanitize=fuzzer,address,undefined`); gcc cannot produce it | **suspended**, reason above. Not counted as green anywhere |
+
+CBMC runs locally without root: the upstream `ubuntu-22.04` release `.deb` unpacked with `dpkg-deb -x`.
+Mutation needs `pip3 install --user universalmutator`. Neither needs the runner.
+
+`fill_proof` is the one CBMC proof still failing, and it is not a stub problem: with its stubs brought back
+into line with the headers it now fails on three real questions - an unwinding assertion in `hb_claim_by_id`,
+an arithmetic overflow on `t.not_after - now` in `hb_scope_install_token`, and a `vsnprintf` unwinding
+assertion. It is a queue item, not a line in a report.
+
+## No gate here can see the next billing stop
+
+The credential this repository is pushed with is a repo-scoped SSH deploy key with write access. It cannot
+read Actions. So a run that never started because of billing is invisible to every gate in this file and to
+every report that quotes them: the only observer who can see it is a person looking at the Actions page. The
+mitigation is not a gate, it is the rule that no report may imply a runner-only gate ran - and now that CBMC
+and mutation run locally, the list of runner-only gates is one item long: the fuzzers.
+
+## No state change without a record
+
+An action that changes persistent state either goes through the gate, or it is recorded ungated with a fixed
+reason that says why no scope applies. `host/tests/check_records.py` is the rule as a check: for every call
+to one of seven state-changing functions it finds the enclosing function and asks whether that function
+reaches a record path. The number to remember is the first one it printed: **13 of 15 state-changing calls
+were silent**. The post-cleanup 4 of 4 flatters us by comparison; two of those four are recorded with a
+reason in `host/tests/records-baseline.txt`, which is a ratchet, not a hiding place.

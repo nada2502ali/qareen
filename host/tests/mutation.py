@@ -68,8 +68,14 @@ def build(suite, sources, include_dir, work, mutant_text=None, mutated=None):
             path = work / src.name
             path.write_text(text)
             mutant_obj = obj
+        # interfaces/ and boards/ as well: a core header includes hb_hal.h, and without them the
+        # baseline build fails on a missing header - which the harness reported as "the suite does
+        # not build against the baseline" and which read like a broken suite rather than a broken
+        # harness. It has been failing this way since hb_gate.c started including hb_hal.h.
         cmd = ["cc", "-O1", "-g", "-w", "-DHB_HOST_BUILD", "-I", str(include_dir),
                "-I", str(CORE), "-I", str(ROOT / "components/qareen"),
+               "-I", str(ROOT / "components/qareen/interfaces"),
+               "-I", str(ROOT / "components/qareen/boards"),
                "-c", str(path), "-o", str(obj)]
         # A build timeout as well as a run timeout: one mutant can make the compiler
         # spin, and without this the whole batch stalls with no result at all.
