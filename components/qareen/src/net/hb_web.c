@@ -22,9 +22,13 @@ static httpd_handle_t s_srv;
 
 static bool token_ok(httpd_req_t *r)
 {
-    char q[96], tok[24];
-    if (httpd_req_get_url_query_str(r, q, sizeof q) != ESP_OK) return false;
-    if (httpd_query_key_value(q, "token", tok, sizeof tok) != ESP_OK) return false;
+    char tok[24];
+    /* Q426: the token used to be read from the query string, so the device's permanent credential travelled
+     * in the URL - into browser history, the address bar, every recording of the request line, and the
+     * Referer of anything the page linked to, over plain HTTP on the device's own access point. It is read
+     * from a request header now: a header is not part of a URL, is not kept by a browser, and is not carried
+     * by a link. There is no fallback to the query string, because a fallback is the defect. */
+    if (httpd_req_get_hdr_value_str(r, "X-Qareen-Token", tok, sizeof tok) != ESP_OK) return false;
     const char *want = hb_netmgr_token();
     /* Q156: with an empty expected token, "?token=" gave a==b==0 and diff==0 - every handler
      * accepted. That state is reachable: a boot where the radio did not come up mints no
@@ -65,35 +69,21 @@ static esp_err_t deny(httpd_req_t *r, const char *why)
 static esp_err_t index_get(httpd_req_t *r)
 {
     if (!token_ok(r)) return deny(r, "token required");
+    /* Q426: the page used to write the token into its own links, so following a link put the credential in
+     * the URL. The links are plain paths now and the page says what a client has to send. A browser cannot
+     * set a header for a link, so this page is for a client that does - the device has no session cookie and
+     * this change does not invent one; that is a separate item, and a page that works by leaking the
+     * credential is not the version to keep while waiting for it. The copy loop that expanded TOKEN into the
+     * buffer went with the echo, so the buffer arithmetic Q94 fixed is gone rather than left unused. */
     static const char page[] =
         "<!doctype html><meta charset=utf-8><title>Qareen</title>"
         "<style>body{background:#080b09;color:#e6f0e4;font:14px ui-monospace,monospace;padding:24px}"
         "a{color:#b0fc3a}</style><h1>Qareen</h1>"
-        "<p>Status: <a href=\"/status?token=TOKEN\">/status</a></p>"
-        "<p>Files: <a href=\"/files?token=TOKEN\">/files</a> (only when transfer is enabled)</p>";
-    char buf[sizeof page + 32];
-    const char *t = hb_netmgr_token();
-    // The token is echoed into the links so the page is usable, which is exactly
-    // why this page is only served to a client that already has it.
-    size_t n = 0;
-    for (const char *p = page; *p && n + 40 < sizeof buf; p++) {
-        if (p[0] == 'T' && !strncmp(p, "TOKEN", 5)) {
-            /* snprintf returns what it WOULD have written, so adding its return to
-             * n pushed n past the array and the terminating buf[n] = 0 wrote
-             * outside it. Not reachable today, but the token length lives in
-             * another file and nothing connected the two (Q94). */
-            const int w = snprintf(buf + n, sizeof buf - n, "%s", t);
-            if (w > 0) {
-                const size_t room = sizeof buf - n - 1;
-                n += ((size_t)w < room) ? (size_t)w : room;
-            }
-            p += 4;
-        }
-        else buf[n++] = *p;
-    }
-    buf[n] = 0;
+        "<p>The device token is not in these links. Send it in the <code>X-Qareen-Token</code> header:</p>"
+        "<p><code>curl -H 'X-Qareen-Token: ...' http://192.168.4.1/status</code></p>"
+        "<p>Status: /status</p><p>Files: /files (only when transfer is enabled)</p>";
     httpd_resp_set_type(r, "text/html");
-    httpd_resp_send(r, buf, (ssize_t)n);
+    httpd_resp_send(r, page, (ssize_t)(sizeof page - 1));
     return ESP_OK;
 }
 
