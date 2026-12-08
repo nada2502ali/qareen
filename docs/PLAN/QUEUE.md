@@ -1,6 +1,6 @@
 # The queue
 
-59 items: 12 closed, 2 partly done, 45 open, counted from the **State:** line on each item below.
+60 items: 14 closed, 2 partly done, 44 open, counted from the **State:** line on each item below.
 
 Register at the same commit: 67 open, 35 closed at a351453. The two figures are different things and are not added
 together - the queue is planned work, the register is defects, and one piece of work can be both an item and a row
@@ -418,11 +418,11 @@ Closed: it is `trust_decide()` and static, and the truth table is driven through
 The one row the public path cannot produce - a null fact set - is gone from the suite and is reported to main rather
 than kept by leaving the function public.
 
-**11k. The state name, same shape.** `tree` **State:** open. `hb_trust_state_name()` (`hb_trust.c:23`) is called by a
+**11k. The state name, same shape.** `tree` **Done at `1dad152`.** **State:** closed @ 1dad152. `hb_trust_state_name()` (`hb_trust.c:23`) is called by a
 log line in the same file. The screens print their own words, so this may be static; if a surface should print the
 store's own name for the state, that is the caller.
 
-**11l. The refusal sentence, same shape.** `tree` **State:** open. `hb_trust_refusal()` (`hb_trust.c:35`) is called by
+**11l. The refusal sentence, same shape.** `tree` **Done at `1dad152`.** **State:** closed @ 1dad152. `hb_trust_refusal()` (`hb_trust.c:35`) is called by
 `refuse()` in the same file. Same answer as 11k, and the two should be decided together.
 
 **11m. Nothing can read the trusted key's PEM.** `tree` **State:** open.
@@ -483,6 +483,15 @@ Closed with six frames from `f6295e6`, all inspected: mission center and csi mot
 boundaries; `hb_app_body_snap()` runs on `LV_EVENT_SCROLL_END` and the harness calls the same function, so a frame
 shows what a person sees after the drag settles rather than an offset no finger leaves the page at.
 *Why here:* it blocked the honest verification of other rows - 11f's sentence could not be framed while it stood.
+
+**11v. The narrow board's header spends more height than the content it labels.** `tree` **State:** open.
+On the 170x320 board the Mission Center header truncates to `OBS NONE / CF NONE`, the UNPROVEN pill drops onto its own
+line, and the band between the header and `ASSESSMENT SCOPE` is empty - the header is taking height the record needs.
+Found by looking at the narrow scroll frame from `f6295e6`; it is the header, not the scroll. Fix in the header's own
+metrics, not by shortening the axes line: that line says what has been observed and confirmed, and its truncation is
+the second half of the same defect.
+*Why here:* on that board the page shows less of the record than the panel can hold, which is the loss this queue keeps
+finding.
 
 ### Band 2: needs his decision, then the work lands
 **12. One plan, one numbering.** `tree` **State:** open.
