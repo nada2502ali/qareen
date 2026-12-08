@@ -1,5 +1,6 @@
 #include "hb_caps.h"
 #include "hb_board_profile.h"
+#include "hb_hal.h"
 #include <string.h>
 #include <stdlib.h>
 #include <stdio.h>
@@ -76,11 +77,23 @@ bool hb_caps_has(uint32_t dev)
     return (hb_caps_active()->devices & dev) == dev;
 }
 
+/* Q458: an app can need something the manifest cannot answer. HB_DEV_SD is a hardware fact - the board has a slot -
+ * and it is not a claim that this firmware can put anything in it: the tree has no sdmmc, sdspi or ff_diskio path at
+ * all, so gating Files on the manifest bit offered an app whose storage could not exist on any of the five boards.
+ * Availability is the manifest AND the runtime fact, one line per app that has one, so the next such app has a place
+ * to say so instead of a second condition hidden in a caller. */
+static bool runtime_backed(const char *app_id)
+{
+    if (strcmp(app_id, "files") == 0) return hb_hal_storage_mounted();
+    return true;
+}
+
 bool hb_caps_app_available(const char *app_id)
 {
     if (!app_id) return false;
     for (size_t i = 0; i < sizeof(s_needs) / sizeof(s_needs[0]); i++)
-        if (strcmp(s_needs[i].id, app_id) == 0) return hb_caps_has(s_needs[i].needs);
+        if (strcmp(s_needs[i].id, app_id) == 0)
+            return hb_caps_has(s_needs[i].needs) && runtime_backed(s_needs[i].id);
     return true;    // an app with no entry is software-only until it says otherwise
 }
 
@@ -88,6 +101,6 @@ size_t hb_caps_hidden_count(void)
 {
     size_t n = 0;
     for (size_t i = 0; i < sizeof(s_needs) / sizeof(s_needs[0]); i++)
-        if (!hb_caps_has(s_needs[i].needs)) n++;
+        if (!hb_caps_has(s_needs[i].needs) || !runtime_backed(s_needs[i].id)) n++;
     return n;
 }
