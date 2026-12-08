@@ -1,208 +1,367 @@
-# Four phases: what each one closes, and what proves it landed
+# The queue: what the firmware needs next, in the order it should be done
 
-Written 2026-12-07 at the request of the person this firmware is for: everything
-open tonight, in four phases, with a report at the end of each phase and
-implementation ideas for the next one at every phase end.
+Ordered 2026-12-08 against the tree at `7aa811e` (the archive that carries Q279's write-up on top of Q302); the state
+below is the head at `d630462`, where the tests gate passed 20 of 20. Line numbers in the audit were read against the
+earlier commit, so a hash in this file names the tree a claim came from, not the head.
 
-The rule that governs every phase below, in his words: we are not adding a lot of
-new features. We improve the existing features first, then add a good feature that
-serves an old one, or a new feature but only one or two at most. We do not want the
-user getting lost in the tool. Every phase is answerable against that rule in the
-table at the bottom.
+This replaces the four-phase queue that used to live at this path; that document is kept at
+`docs/PLAN/QUEUE-FOUR-PHASES.md`, and its rule for choosing a fix (write the candidates, compare them on the same
+four criteria, record the losers) still governs every item below.
 
-Two sequencing rules of our own:
+The queue is not a list of defects. It carries four kinds of work that were living in different places: the audit's
+open rows, the design work the audit says is not a defect, the features the firmware does not have, and the three
+things he asked for this morning (the comparison, the evaluation, the GUI/UX session).
 
-- A phase ends in a state that can be looked at on a device. A half-applied tree is
-  worse than a smaller phase.
-- Security work is not parked at the end because it is uncomfortable, and it is not
-  run after the code it protects. The provisioning boundary lands before the card,
-  because the card's key lives inside it.
+**Where the defect base stands.** The register's own table was written at `fef49e7` and said twelve open. Nine of
+those closed this morning (Q267, Q266, Q299, Q298, Q285, Q284, Q286, Q282, Q302), and the auditor has since split
+that batch by what the evidence for each closure actually is: some rest on an assertion with a failing direction
+somebody built, the rest rest on a rendered frame. Two of the nine are open in the register because the auditor has
+not verified them yet, not because they are believed wrong. What is left:
 
-`docs/PHASES.md` stays the record of what is real (written, compile-verified, run on
-glass). This file is the order of work, not a status claim.
+| row | state | what it is |
+| --- | --- | --- |
+| Q271 | narrowed, not closed | the decision is proved; the path from a state hide to the glass is not, and its own plant did not reproduce |
+| Q279 | open, hardware | every log line is `fprintf` then `fflush` inside the mutex, on the same card the record needs; unmeasured on a card |
+| Q303 | residual | the files page is measured in both directions; Defense and Terminal have the count row but no fixture fills their lists, so two of the three surfaces have no frame |
+| Q282, Q299 | verification owed | open because the auditor has not re-read them yet, not because they are believed wrong |
+| Q307 (new) | not in the register yet | a stat row's value that wraps out of its column passes the check, because the check asks what the value says and not where it sits |
 
-## Phase 1: finish the screen pass
+Everything else in the register is closed and evidenced. The audit is still reading faces nobody has read, so this
+list will grow; the queue is built so new rows land in a band rather than at the top by default.
 
-**What closes.** The layout fix pass that is in flight: every app view onto the
-region pattern, the Terminal's page-level question, the BLE caveat's width on a
-320 px board, and the audit handover file (`docs/AUDIT/handover.md`).
+**The three tests that set the order.**
 
-**What the user sees differently.** Every app page ends on a whole row or a whole
-line on all four boards. No label is sliced through its glyphs at the edge of a
-scroll region. Every button is reachable instead of hanging past the frame. The
-Terminal behaves like the app pages do, because it is sized by the same rule.
+1. **Does it make the work after it cheaper?** A gate beats a check, a rule beats a fix, a boundary decided early
+   beats one retrofitted, and a harness that can see beats a frame that has to be looked at. The layout rule for the
+   135 px panel stops the next twenty pages from each being their own finding; the record's identity spine is
+   cheaper now than after the station and the signature exist.
+2. **Does it need him, or a card?** Then it goes to its own band and holds nothing else. Those two bands are at the
+   bottom, and nothing above them waits on them except where the dependency is real and named.
+3. **Does it protect a claim the device already makes?** A device that writes the word "record" has to be able to
+   prove what it recorded. That is why the record work outranks the feature work.
 
-**Improves.** The fifteen existing screens. Nothing new is added.
+---
 
-**Adds.** Nothing.
+## The queue
 
-**The check that proves it.** `make sweep` (128 frames) at 0 failed with no
-exclusion list; a per-frame check that no text box is clipped and that a scrolling
-body ends on an item boundary, run on t-deck, cardputer, t-watch-s3 and t-embed;
-`make layout`, `make tests`, `make docs-check` green; and the handover file
-existing with tree state, a file inventory with a one-line purpose each, the sensor
-and peripheral list read from the code, the board list with screen and input
-differences, and the fragile places named.
+Tags: `tree` = closes with the tree alone. `him` = needs his decision before the work can land. `card` = needs a
+physical board. An item can carry two.
 
-**Closed inside this phase already.** The infrared page on t-watch-s3, which cut its
-first row: 57 px of content, 30 px of chrome, a 24 px row and 3 px of slack. Fixed by
-one rule in `hb_app_body_for()` (a body takes one row when a whole line does not fit)
-rather than by shaving the panel's padding, with the four candidate shapes compared
-in D96.
+### Band 1: this week, tree only
 
-**Added to this phase on the owner's instruction at 19:51: the input drivers and the
-button map.** Of the four frame boards only t-deck (trackball) and t-embed (encoder)
-respond at all today, and the UI reads no keyboard on either board that has one, so
-the 135 px frames are a display check and not evidence of a usable screen. A board a
-person cannot operate is a broken board, which is a defect fix under this phase's
-"adds nothing" promise. D98 is the map: rotate/press/long-press on the encoder
-boards, trackball plus arrows/Enter/Esc on t-deck, arrows/Enter/Esc on cardputer. The
-check is a per-board input test in the harness plus a keymap table the firmware reads
-instead of a switch scattered across screens.
+**1. A gate that refuses a zero-byte source file.** `tree`
+A write into the tree, by a person or a probe or a script, can break the build with a file git cannot show: a
+zero-byte header whose name shadows a real one makes the failure read as a defect in code nobody touched. That is
+what happened to the auditor's copy of the tree: its own probe created an empty `interfaces/hb_log.h` while testing a
+staleness check, the build in that copy failed, and the failure was reported as the tree's defect, where the archive
+has no zero-byte file and removing that one gives 20 of 20 green. A rule in the gate that walks `components/qareen`
+and fails on a zero-byte `.c` or `.h`, next to the warn and codes gates, turns that into a named error in one line.
+It fixes nothing today; it is a guard against a state the tree itself cannot see.
+*Why here:* every item below is measured by a gate, and a gate that cannot see an empty file is the failure that makes
+the others invisible. A check that cannot fail is the defect one level down, and a gate never seen to go red has not
+been shown to work. Late cost: the next file left behind by a probe costs an argument about whose defect it is.
 
-**Implementation ideas for phase 2.** The auditor starts from the handover, so the
-handover names the fragile places with file and line, and says which check would
-have caught each. The GUI reference's patterns become checks in
-`host/render/check_layout.py`, so an audit finding can be re-run rather than
-re-read.
+**2. The record's identity: a unit id, and a case id that is unique per engagement.** `tree`
+No record carries a unit id, and the case name and assessment id are effectively constant on every unit, so two
+units' case files cannot be told apart and a record cannot be attributed to the device that wrote it.
+*Why here:* it is the cheapest part of the trust gap and it makes every later record claim checkable. Late cost:
+every case file written before it is un-attributable, and the station's provisioning record has nothing to match
+a physical unit to.
 
-## Phase 2: the audit, and the GUI reference
+**3. A record for every refusal and every failed write.** `tree`
+Refusals inside the gate are written down; a target refused for being outside the authorised network is not, and a
+record that does not fit is discarded silently while the action is still allowed.
+*Why here:* the case file's honesty is the product. Late cost: the more surfaces land before it, the more places
+learn to fail silently and have to be found again.
 
-**What closes.** The full code audit (todo-01M98SMTJBN96D582F7135J9WS), wide and
-narrow scope, run by an agent that did not write the code, starting from the
-handover; and the GUI/UX reference (todo-01M98SMMMSZ4THPKVD2TCRQHTX): ten patterns
-to copy and seven not to copy, per screen, each with a mechanical check.
+**4. Something on the device reads every field it writes.** `tree`
+The general rule behind Q302: a field with no reader is a field that stops meaning what its name says and nothing
+notices. The fix is a test that reads each field the writer writes and fails when one has no reader.
+*Why here:* it is the rule that keeps items 2 and 3 from decaying, and it is the same shape as the gate rule that
+made this morning's fixes stick. Late cost: every new record field is a new silent field.
 
-**What the user sees differently.** Nothing on the screen. What changes is what we
-know: a defect list with file and line, and a rule sheet per screen that later work
-is measured against.
+**5. A host test runner that links LVGL and reads widget state back.** `tree`
+No assertion in the tree can read a widget's visibility today: the render harness draws frames and the suites link
+no LVGL, so every claim about what the glass does rests on a rendered frame or on a person looking at it. That is
+why Q271 is open - the build agent built a probe twice, the second time in its own harness mode, and the probe
+answered "survived two passes" both with the fix and with the old unconditional behaviour restored, because a
+status bar with room sheds nothing and the step it was watching was never reached.
+*Why here:* it upgrades three of this morning's closures from frames to assertions - Q266, Q299 and Q306 - and it is
+what the GUI patterns 3, 4, 5 and 6 need (selection, marquee state, refused rows, the bar's cells with their labels
+and order), and what lets a check ask where a value sits rather than what it says, which is the whole of Q307. The
+rest of the morning's batch does not move: a frame proves what a person would see, which is the right evidence for a
+page, but it does not prove a widget's visibility flag is what the page thinks it is. Late cost: every widget-state
+claim stays a frame, and a frame cannot show a hide that changed nothing.
 
-**Improves.** The trustworthiness of everything already written. No screen changes.
+**6. The rule for the 135 px panel, and the fifteen cardputer pages that lose a row.** `tree`
+Fifteen cardputer frames are 22 px short of the record's three rows; Q286 made the page say so, which is honest and
+is not fixed. This is a design question about the smallest panel, not a bug: the page either declares fewer rows,
+or the counters row moves, or the 135 px panel gets its own grammar.
+*Why here:* a rule here stops the next twenty pages being twenty findings. Late cost: every screen added at 135 px
+before the rule is a screen that has to be revisited.
 
-**Adds.** Nothing.
+**7. The value column is a place, and the check reads the place (Q307).** `tree`
+"SoC temperature" draws its value on a second line, left-aligned under the label, while "Internal RAM" and "RAM
+free" right-align theirs on the same line; the check passes because it asks what the value says. The rule: any stat
+row's value is in the value column, whatever its state.
+*Why here:* same class as 6, one page, and it is the check that has to exist before the GUI patterns add rows to
+more pages.
 
-**The check that proves it.** Each of the ten patterns has a check implemented in
-the harness, and it fails on any screen that violates it; each of the seven
-anti-patterns has a check that fails on a screen that adopts it; the audit report
-exists with every finding triaged fix-now / later / will-not-fix with the reason,
-and the fix-now set is closed before the phase ends.
+**8. One Back, always visible, always the same (GUI pattern 6).** `tree`
+No app adds a `BACK` cell; the only `BACK` string in the tree is a launcher tile action, and back today is the
+physical key (encoder press, trackball Esc, keyboard backspace, all mapped to `HB_KEY_BACK` in `hb_hal_input.c`).
+The reference makes this its completion gate for every screen: a screen where Back is not the last cell is not
+done.
+*Why here:* it changes the action bar, and the body is sized from the bar's measured height (D93, D96). Every
+other screen pattern measured before it would be measured against a bar that is about to change. Late cost: the
+other nine patterns get measured twice.
 
-**Implementation ideas for phase 3.** The audit's two known gaps (no token signer
-in the tree, no revocation path) become phase 3's first items, because a security
-phase that leaves them is a security phase that did not happen. The GUI checks
-become the acceptance test for the card's own screens, so the card cannot arrive
-with a screen that breaks a rule the rest of the UI follows.
+**9. The effects the gate only pretends to decide.** `tree`
+At `7aa811e` the gate decides four effects: `SCOPED_APP`, `GPIO_DRIVE`, `CONSOLE_WRITE`, `LOCK_SET`. `RADIO_TX`
+has no call site (a comment at `hb_hal_wifi.c:143` says it is "not a default"), `CARD_WRITE` is recorded with
+`HB_OK` on the web path rather than gated (`hb_web.c:323,342`, with the proof string "ungated: management token"),
+`ERASE` has none, and `IR_TX` is gated at `hb_hal_ir.c:15` behind a function nothing calls (Q154). Four of the
+twelve are decided; four more are refused by design and correctly; and the four that matter most for what this
+device can do to a radio, a card or a lock - radio transmit, card write, IR transmit, erase - are a comment, a
+record, a gate nothing calls, and nothing.
+*Why here:* a token is only worth minting for an effect the gate actually stops. Late cost: the station and the
+token work land on a gate that decides half of what its own header claims.
 
-## Phase 3: security and the provisioning boundary
+**10. One plan, one numbering.** `tree`
+The planning documents disagree with the tree and with each other: `docs/PHASES.md` still says the input drivers are
+"not written" and they are; `docs/PLAN-MASTER.md` numbers phases 0 to 5 while the four-phase queue numbers four and
+has phase 1 closed; `docs/GATES.md` quotes 17 test suites where the tree now runs 20, and
+`docs/UI/REFERENCE-CHECKS.md` still says the sweep is green at 128 frames where it now renders 250. He said this
+morning that the phases had not moved; part of that is that the documents still read as yesterday.
+*Why here:* it is a half-day, and it is the map every other item is read against. Late cost: he keeps reading a
+status page that is wrong in our favour.
 
-**What closes.** The encryption and security study's work items
-(todo-01M98SWGRKSYRTMCV6D7QE9N9G) as far as they can land without hardware: the
-twelve hardening items, the one-way provisioning boundary, the boot screen's state
-line, and the honest statement of what card encryption protects.
+### Band 2: needs his decision, then the work lands
 
-**What the user sees differently.** Before anything is flashed, the boot screen
-states the board id, the firmware version, the build hash and the secure-boot
-state, so an unprovisioned unit cannot be mistaken for a provisioned one. A device
-that has not been through the ceremony says so by name instead of pretending, and a
-card initialisation on it is refused by name.
+**11. The provisioning station.** `him` then `tree`
+`tools/station/` is a README and nothing else. No end-to-end signed token has been produced anywhere in this
+repository, and the host token vectors use a 32-bit hash as a stand-in for the signature. The device verifies
+(`hb_token_verify` from `hb_scope.c:71`); nothing can sign.
+*Why here:* it is the only thing that turns the authorisation story from a verifier with nothing to verify into a
+product claim. The minimum that makes it real: mint and sign a token for a named operator, scope, case, effect set
+and window; verify an evidence chain against the key it claims; print a provisioning record with serial and key
+fingerprint. Nothing else in it is needed to close the gap.
 
-**Improves.** The boot screen and the claims register, both of which already exist.
+**12. A signature on the evidence head.** `him` then `tree`
+The chain is a hash chain with no signature on the head, so anyone with write access to the card can recompute it
+end to end. What it would take: sign the head with a key the device does not hold, and check that signature when
+the card is read. That is the station's second job and it cannot land before item 11.
+*Why here:* it is the largest single hole in what the device claims to prove, and it is the one a buyer will ask
+about first.
 
-**Adds.** One thing: the provisioning state and its ceremony as a build step with
-tests.
+**13. Card writes from the network: a token or not.** `him` then `tree`
+`/put` is reachable from the network behind the management token the device shows on its own screen, and the
+card-write effect is recorded rather than gated: the code writes the proof "ungated: management token" and its own
+comment says whether a signed scope should also be required is an open decision with the user. The answer decides
+whether `CARD_WRITE` is wired as a gate (item 9) or left as a record.
 
-**The check that proves it.** A test that a provisioned image's build refuses the
-plaintext UART flash path; boot-screen frames on all four boards showing the four
-facts; unit tests for the provisioning state machine; and DECISIONS carrying the
-one-way boundary, the DS facts and the scheduling constraint.
+**14. What the Evidence button records.** `him` then `tree`
+Today the button writes one fixed sentence ("operator note: passive survey, no active testing performed") to one
+fixed filename, `note-0001.txt`, so a second press answers "already in the case" and the operator's own words never
+enter the record. The decision is what the artifact should be - a typed note, a named observation, a template with
+fields - and it decides the artifact's kind, its fields and what reads it back (item 4). C01, "RECORD WRITTEN", is
+the claim it serves.
 
-**Facts this phase must honour, read from primary sources rather than recalled.**
+**15. Where the manifest lives (Q96).** `him` then `tree`
+The boot trust check verifies `manifest.bin` against `manifest.sig`, but the manifest lives on the storage partition,
+and a mount failure makes the boot UNCHECKED and allowed. The code comment names three candidates - a dedicated
+internal partition, NVS, or the manifest region inside the app image - and records his leaning (keep it allowed for
+now, because failing closed would break every development board) as a leaning, not a decision. This belongs with
+the station decision because it decides where the key and the manifest live.
 
-- Release-mode flash encryption write-protects `SPI_BOOT_CRYPT_CNT` and sets
-  `DIS_DOWNLOAD_MANUAL_ENCRYPT` (IDF v5.5, flash encryption page), and eFuse bits
-  cannot be cleared: a device that has been through the ceremony can never take a
-  plaintext UART flash again. Development units therefore stay unencrypted with no
-  secure-boot digest, and the ceremony is a build step with tests.
-- The DS peripheral on this part is RSA-only (TRM v1.8 chapter 22, no ECDSA
-  anywhere). Nothing in the design may assume DS signs ECDSA.
-- While DS is signing it holds the RSA accelerator and calls the AES accelerator,
-  which cannot be used while DS works: a boot-chain signature and a card file write
-  cannot overlap. That is a scheduling constraint, not a bug to find later.
-- `CONFIG_MBEDTLS_GCM_C` is default y and our `sdkconfig.defaults` sets no mbedTLS
-  options, so GCM is available. XChaCha does not exist in this IDF fork.
+### Band 3: the GUI/UX session (his third ask)
 
-**Implementation ideas for phase 4.** The card's root key is the eFuse HMAC key
-burned at provisioning, so no card code owns a key. The "refuse by name" pattern
-built here for an unprovisioned device is the same pattern card initialisation
-uses, which means one state machine and one set of strings.
+The reference exists (`docs/UI/SURVEY.md`, the ten patterns and seven anti-patterns in
+`docs/UI/REFERENCE-CHECKS.md`), and the rule it sets is that the check is the deliverable. Pattern 6 is item 8
+above, and item 5 is the runner that makes the state-carrying ones assertable. The rest, in the reference's own
+order:
 
-## Phase 4: the card, and the Terminal's keyboard
+**16. Patterns 1, 2, 7 and 8.** `tree` Output promoted to a full screen (Console, Logs, capability WHY);
+frame-based pagination on the 135 px screens; loading as a named state with elapsed time and cancel on every scan;
+empty state as a sentence on Wi-Fi, BLE, Files and Sensors. One behaviour each, on screens that already exist.
 
-**What closes.** The SD card and terminal feature
-(todo-01M98ST2ETYK3NB2CVAM133YXS).
+**17. Patterns 3, 4 and 5.** `tree` Repeat and acceleration on a long list; marquee only on the selected row;
+disabled entries skipped. These need the list model to expose selection and refusal to a host test rather than only
+to a frame, which is item 5.
 
-**What the user sees differently.** On a board with a keyboard, the Terminal takes
-typing. A card on first insert is read, what it holds is shown, and it is erased
-only after a yes. After initialisation the device recognises its own card and does
-not ask again. Data on a card that is removed is sealed. The tool library appears,
-filtered by the refusal list, with a refused entry recorded as refused and the
-reason kept.
+**18. Pattern 10, then pattern 9.** `tree` The boot gate with a timeout and a visible countdown; then the
+one-screen first run, which is last because it is the only one that needs a flow rather than a change.
 
-**Improves.** The Terminal, which today ignores a keyboard on a keyboard board, and
-the tool library surface that already exists in the app set.
+### Band 4: features (existing first, then one new)
 
-**Adds.** One feature: the card. Nothing else.
+**19. The Sub-GHz receive path.** `tree`, then `card` to prove it
+C12 is a STUB: `app_subghz.c` draws module status and nothing else, there is no receive parser, and
+`hb_hal_subghz_present()` is false on every profile. This is the one capability in the matrix that is promised,
+registered, and absent.
+*Why here:* of everything missing it is the one that changes what the device is. It is also the first place a
+"power" claim can be made honestly, because a received frame can be shown and counted.
 
-**The check that proves it.** Keyboard input tests per board (matrix on cardputer,
-I2C on t-deck); a format test that a card holding foreign files is never erased
-without confirmation; a second-insert test that no prompt appears; a removal test
-that a sealed file cannot be read without the device; a library test that every
-refused entry is recorded refused with its reason; and a check that no screen
-claims more protection than the key's location allows.
+**20. The card and the Terminal.** `tree`, then `card`
+The phase-4 feature: keyboard input in the Terminal on keyboard boards, a card read on first insert with the erase
+behind a yes, the device recognising its own card, a sealed form, the filtered tool library with every refusal
+recorded. Four questions have to close in `docs/DECISIONS.md` before any code: key storage on a part with no secure
+element (the HMAC eFuse is the answer, with its failure modes written beside it), what happens when the card fills
+mid-write, how the library is signed and updated, and whether the sealed form is our own container or a
+filesystem-level scheme.
+*Why here:* it is the one new feature that serves an old one, which is the shape his standing rule allows.
 
-**Open questions, to close in DECISIONS before any code.** Key storage on a part
-with no secure element (the HMAC eFuse is the answer; the failure modes of a lost
-device have to be written beside it); what happens when the card fills mid-write;
-how the library is signed and updated; and whether the sealed form is our own
-container or a filesystem-level scheme. The honest limit goes in DECISIONS and in
-the UI text: this protects the card if it is lost or stolen, not the device, and
-anyone holding the device who can read its flash can reach the key.
+**21. The comparison block.** `him` (it is being researched now)
+A place in the queue for the gap list the comparison produces: what other firmwares do that this one does not, in
+intelligence and in power, ordered by what it buys the device. **The contents are pending.** Nothing here invents
+them; when the research lands, its items sort into this band by the same three tests, and the evaluation he asked
+for is written from the same evidence.
 
-## The rule, phase by phase
+### Band 5: needs a card (no date, and nothing above waits on it)
 
-| Phase | Improves | Adds | Answerable to "do not add many features"? |
+**22. Q279's six measurements.** `card`
+Per-line flush latency p50/p99/max over 10 000 lines at the 256 KB cap, with the part number and filesystem beside
+the numbers; the worst single stall against the 20 ms lock timeout with `s_dropped` at 0 or counted; the first
+write after an open, measured alone; a 1 000-line burst with what was dropped and what the page says; a full card
+and a card that refuses the open, in the page's own words; and the frame rate across a burst. The open decision
+this settles: whether the lock covers the flush at all. All six are written out in `docs/DECISIONS.md`.
+
+**23. The eleven hardware rows.** `card`
+Q24 battery ADC against a voltmeter at three states; Q34 a scan stopped mid-dwell then a BLE scan, twenty times;
+Q35 leases past 255 and a mode change with one held; Q36 a drive on every flash pin, refused by name before the
+write; Q37 an input that fails to init and then answers; Q63 a probe off the UI task, longest frame measured;
+Q66 walk-versus-still detection rates; Q70 a discharge curve against a calibrated meter; Q72 500 characters typed
+with the radio busy; Q73 the same press at three durations, idle and busy; Q74 encoder detents against felt clicks
+at three speeds. Each line in `docs/HARDWARE-VERIFICATION.md` says what a pass looks like.
+
+**24. First boot on each board.** `card`
+The panel init, the PSRAM allocation, the two SPI2 configurations agreeing, and the input drivers on glass. This is
+the check that decides whether any of the above is a product.
+
+### Band 6: keep visible, not work now
+
+**25. The residual and unverified rows.** `tree`
+Q271: the path from a state hide to the glass is unproven and its plant did not reproduce, so it stays open and a
+report that calls it closed is to be corrected - item 5 is what closes it. Q303: Defense and Terminal need a fixture
+that fills their lists before their count rows count. Q282 and Q299 are open because the auditor has not re-read them
+yet, not because they are believed wrong: that is verification owed, and it is not counted as work above. Q307 is
+item 7. And the audit's unread faces will produce more; they land here first and move up only when they change what
+the device claims.
+
+---
+
+## Why this order, in one page
+
+**Item 1 is first because it is the failure mode under all the others.** Every gate in this tree is a promise that
+something would go red. A gate that cannot see a zero-byte file is a promise with a hole in it: the file can sit in a
+working copy and in no commit, and nothing in the build can tell you which. It is a guard, not a repair, and it sits
+first because everything below is measured by a gate.
+
+**Items 2 to 4 are one argument: the record before the features.** They are the record's spine, and they are the only
+part of the trust gap that needs nothing from him and nothing from a card. A unit id and a unique case id make every
+case file attributable; a record for every refusal makes the file complete; a reader for every field keeps it from
+decaying. They are cheap, they are the base of everything the device claims, and they get more expensive with each
+surface that lands without them.
+
+**Item 5 is next because it changes what a check can ask.** The tree's evidence base is frames: a screen is proven by
+a rendered picture and a rule read off a layout report. That is enough for geometry and not enough for state, which
+is why Q271 has now survived two probes that could not tell the fixed tree from the broken one. Three of this
+morning's closures move from frame to assertion with it; the rest stay where they are, because a frame is the right
+evidence for what a page looks like and the wrong evidence for what a widget's visibility flag says.
+
+**Items 6 and 7 are the two layout rules.** He has now seen the same defect shape four times in two days: a value
+that does not fit, a check that asks the wrong question, and a page that loses a row. Each was fixed one page at a
+time. The rule is the thing that stops the fifth. Item 6 is the harder of the two because it is a design question,
+not a constraint: at 135 px the page cannot hold what the 320 px page holds, and the choice is what it gives up.
+
+**Item 8 is the reference's own completion gate**, and it goes before the other nine patterns because it changes
+the action bar and the body is sized from the bar.
+
+**Item 9 is the one that decides whether the token work is real.** The gate's header claims twelve effects; at this
+commit it decides four, and the four that matter most for "power" - radio transmit, card write, IR transmit, erase -
+are a comment, a record, a gate nothing calls, and nothing.
+
+**The decisions are in their own band, and they gate three things only.** The station (item 11) gates the signature
+on the head (item 12) and the manifest's home (item 15). The card-write token (item 13) gates how `CARD_WRITE` is
+wired. The Evidence button (item 14) decides one artifact's shape. None of the ten items in band 1 waits on any of
+them, which is why the queue can move while he decides.
+
+**The GUI session sits above the features, not because it is more important but because it is cheaper.** Nine of
+the ten patterns are one behaviour each on screens that exist, they are measured by a harness that already asserts
+the layout rules in `docs/LAYOUT.md`, and the reference's own order says which comes first. The features below them
+are larger, and one of them (Sub-GHz receive) changes what the device is rather than how it looks.
+
+**The comparison is a block, not an item.** He asked for the gap list first and it is being researched. Inventing
+its contents here would put a list of imagined features above the work the audit already proved is needed, which is
+exactly the order he has asked us to avoid: improve what exists, then add one thing that serves it.
+
+**What this re-cuts.** The four-phase queue was ordered by feature area. Phase 1 closed; phase 2 delivered the audit
+and the reference, and its contents are now bands 1 to 3 here. What was phase 3 (security and provisioning) is items
+11 to 15, and what was phase 4 (the card) is item 20. The phases are not replaced as a record; the order inside and
+between them is what changed, because the audit turned up design work that no phase owned.
+
+---
+
+## How this queue stays true
+
+The queue is worth nothing if it is a snapshot. New findings are landing faster than they did this morning, and the
+order has to survive them without being re-argued each time. Three rules:
+
+- **A new finding lands in the band it belongs to**, with one line saying which band and why. Nothing is appended to
+  the top by default: the top is for the things that make the rest cheaper, and a defect that does not do that goes
+  where its class goes.
+- **A finding moves up only if it changes what the device claims** (a gate that cannot see, a record that cannot say
+  who wrote it, an effect the gate does not decide) **or if it blocks an item already in the queue.** Everything else
+  waits in its band, or in band 6 as verification owed.
+- **The base line at the top moves with the tree.** The date and the commit are part of the document, and the moment
+  they are stale every hash in it is a claim about a tree nobody has.
+
+The register stays the authority on what is open; this file is the order. When they disagree about a row's state,
+the register wins and this file is corrected.
+
+---
+
+## Band: his decisions
+
+| # | the question, in his words | what the code does today | what each answer changes |
 | --- | --- | --- | --- |
-| 1 | fifteen existing screens | nothing | yes: it adds nothing |
-| 2 | the trust in what exists | nothing | yes: it is review, not product |
-| 3 | the boot screen, the claims register | the provisioning state | yes: one thing, and it protects what exists |
-| 4 | the Terminal, the library surface | the card | yes: one feature, and it serves the Terminal |
+| 11 | does the device get a provisioning station? | `tools/station/` is a README; tokens are verified on the device and signed nowhere; the host vectors use a 32-bit hash stand-in | yes: item 12 (signature on the head) and item 15 (where the key lives) become buildable, and the token path can be shown end to end. no: the token stays a verifier with nothing to verify, and the evidence chain stays recomputable by anyone holding the card |
+| 13 | does a remote write to the card need a scope token? | `/put` needs the management token the device shows on its own screen; `CARD_WRITE` is recorded, with the proof string "ungated: management token" | yes: `CARD_WRITE` is wired as a gate (item 9) and a card write needs an operator, a scope and a window. no: the record says a write happened and cannot say who approved it |
+| 14 | what exactly does the Evidence button record? | one fixed sentence to one fixed filename; a second press answers "already in the case" | it fixes the artifact's kind and fields, and gives item 4 something to read back |
+| - | burn policy for production units | unset; development units stay unencrypted, and the eFuse decision cannot be undone on a unit | it decides whether the provisioning ceremony is a build step or a bench procedure |
+| - | the lawful-use statement and legal review | `docs/LAWFUL-USE.md` exists; no review has happened | nothing in the queue depends on it, but nothing may be sold before it |
 
-## How a fix is chosen
+My recommendation on the first, and the reason: **yes, the minimum station**, because until one exists no signed
+token has ever been produced, and a verifier with nothing to verify cannot be told apart from a demo. It is also the
+only place the head signature can be made real. The minimum is small: sign, verify, print a provisioning record.
+That is a recommendation, not a finding; the register does not pick for him.
 
-Standing rule from the owner, 19:52, and it applies to every defect from here.
+---
 
-Before a defect is fixed, write the candidates: two at minimum, three when the
-defect touches more than one screen or more than one board. Compare them on the
-same criteria every time, so the comparison is reviewable rather than a paragraph of
-taste:
+## What is deliberately not in the queue
 
-1. correct on all four boards;
-2. maintenance cost;
-3. whether it makes the next defect easier or harder;
-4. whether it can be undone.
+- **Flipper Zero support.** It is an STM32WB55 part, not an ESP32; supporting it is a port of the core and the UI,
+  not a feature. Out of scope, and stated as out of scope in `docs/PHASES.md`.
+- **The refused classes.** Deauth, evil portal, beacon spam, BLE spam, credential capture, phishing templates,
+  impersonation, implants, masquerade. Refused by the register before any other input is read; they are shown as
+  refused rather than omitted, and they are not queue items.
+- **Deferred with a reason, not a date.** NFC write and emulate (behind the hardened loader), 125 kHz RFID and
+  iButton and 1-Wire (hardware this board does not have), Bad USB over native USB, U2F, Ethernet, and scripting
+  (a script runtime is a permission bypass until there is process isolation - D38).
+- **Wi-Fi injection and true monitor mode.** Not available on this part. A hardware limit, not a policy.
 
-Then record the choice in `docs/DECISIONS.md` with the alternatives and the reason
-each lost. The losing options stay in the record even when they lost badly: "we
-tried that and here is the number" is what stopped three reverts in one night. A
-defect with one obvious correct fix gets one line saying so and moves; this is not a
-licence to write an essay about a typo.
+---
 
-D96, D97 and D98 are the first three entries written under the rule.
+## The top of the list, if he reads nothing else
 
-## What a phase report says
-
-1. What closed, named by the thing that was open.
-2. What he will see differently when he looks at the device.
-3. The check that proves it landed, with its numbers.
-4. What is still open, with the measurement, not an adjective.
-5. The implementation ideas for the phase after it.
+1. **A gate that refuses a zero-byte file** (item 1): a file on disk and in no commit shadows a real header and the
+   build fails for a reason git cannot show; the gate turns that into a named error, and a gate that cannot see an
+   empty file is the failure that hides all the others.
+2. **The record's identity** (item 2): a unit id and a unique case id, because nothing written before them can be
+   attributed to a device or an engagement.
+3. **A record for every refusal and every failed write** (item 3): the case file is the product, and a refusal
+   nobody wrote down is a decision that happened and a record that did not.
+4. **A runner that can read widget state** (item 5): it moves Q266, Q299 and Q306 from frames to assertions, and it
+   is what Q271 and the four state-carrying GUI patterns are waiting for.
+5. **The 135 px rule** (item 6): fifteen pages already lose a row and now say so; the rule stops the next twenty.
+6. **The effects the gate only pretends to decide** (item 9): until radio transmit, card write, IR transmit and
+   erase are wired to the gate, the token and the station have nothing to authorise.
