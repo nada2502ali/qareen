@@ -198,12 +198,22 @@ static void chain_load(void)
         unsigned count = 0;
         char head[80] = {0};
         if (got && sscanf(buf, "{\"count\":%u,\"head\":\"%64[0-9a-f]\"", &count, head) == 2) {
-            parsed = true;
-            s_chain.count = count;
+            /* Q377: parsed was set on the sscanf match alone, and the head loop below stops at the first
+             * missing hex pair - so a file carrying "abcd" loaded as a head of abcd0000... and every later
+             * comparison was against a head the file never carried, while CHAIN_UNREADABLE was unreachable.
+             * The head is 64 hex characters or the state is unreadable: the length is checked before parsed
+             * is set, and the bytes are written into the chain only when all 32 pairs are there. */
+            uint8_t head_bytes[32] = {0};
+            bool head_ok = true;
             for (int i = 0; i < 32; i++) {
                 unsigned v = 0;
-                if (!head[i * 2] || !head[i * 2 + 1] || sscanf(head + i * 2, "%2x", &v) != 1) break;
-                s_chain.head[i] = (uint8_t)v;
+                if (!head[i * 2] || !head[i * 2 + 1] || sscanf(head + i * 2, "%2x", &v) != 1) { head_ok = false; break; }
+                head_bytes[i] = (uint8_t)v;
+            }
+            if (head_ok) {
+                parsed = true;
+                s_chain.count = count;
+                memcpy(s_chain.head, head_bytes, sizeof head_bytes);
             }
         }
     }
@@ -831,9 +841,26 @@ hb_result_t hb_evidence_verify(char *why, size_t wn)
         /* Q225: the new state exists and cannot be read. That is not "nothing recorded" and not a
          * broken chain: a good copy may still be on the card, and the verdict has to say which file
          * the device could not read so the operator can look at it. */
-        if (why) snprintf(why, wn, "the chain state at %s/chain/%s.json opened and could not be read; "
-                          "the copy in the case directory is still on the card",
-                          hb_hal_storage_root(), s_case);
+        /* Q394: the sentence promised that copy whether or not it existed, and on a card whose chain
+         * state was corrupted there was no copy at all - a successful load removes it - so the screen
+         * told the operator a good copy was on the card while the chain was gone. The copy is looked
+         * for before it is named; when it is absent the verdict says the chain is gone and what to do
+         * about it instead of naming a file that is not there. */
+        char lp[112];
+        chain_path_legacy(lp, sizeof lp);
+        FILE *lf = fopen(lp, "rb");
+        const bool legacy_present = (lf != NULL);
+        if (lf) fclose(lf);
+        if (why && legacy_present) {
+            snprintf(why, wn, "the chain state at %s/chain/%s.json opened and could not be read; "
+                      "the copy in the case directory is still on the card",
+                      hb_hal_storage_root(), s_case);
+        } else if (why) {
+            snprintf(why, wn, "the chain state at %s/chain/%s.json opened and could not be read, and "
+                      "no other copy of it is on this card: the chain is gone. "
+                      "Do not write to the card; copy the records off it before anything else",
+                      hb_hal_storage_root(), s_case);
+        }
         return HB_ERR_CHAIN_UNREADABLE;
     }
     if (s_chain_legacy_only) {
@@ -989,9 +1016,12 @@ hb_result_t hb_evidence_verify(char *why, size_t wn)
         snprintf(sp, sizeof sp, "%s/cases/%s/chain.sig", hb_hal_storage_root(), s_case);
         FILE *sf = fopen(sp, "rb");
         bool signed_ok = false;
+        bool sig_present = (sf != NULL);
+        size_t sig_len = 0;
         if (sf) {
             uint8_t blob[640];
             const size_t got = fread(blob, 1, sizeof blob, sf);
+            sig_len = got;
             fclose(sf);
             if (got > 4) {
                 const uint32_t key_id = (uint32_t)blob[0] | ((uint32_t)blob[1] << 8) |
@@ -1021,7 +1051,22 @@ hb_result_t hb_evidence_verify(char *why, size_t wn)
                                   (unsigned)n, (unsigned)key_id);
             }
         }
-        if (!signed_ok) {
+        /* Q371: a checkpoint shorter than a key id and a signature fell through to the absence branch
+         * below and the operator was told, word for word, the sentence for a card carrying no
+         * checkpoint at all - because the only test on the read was got > 4. Present and unusable is
+         * not absent: the rule this tree adopted is that a branch reporting absence proves absence
+         * first, and here the file is open and its length says it cannot be read. */
+        if (sig_present && sig_len <= 4) {
+            if (why) snprintf(why, wn, "%u records agree with each other; a signed head checkpoint is on "
+                              "this card and carries %u bytes, too short to hold a key id and a signature, "
+                              "so it cannot be read at all", (unsigned)n, (unsigned)sig_len);
+            return HB_ERR_CHAIN_UNREADABLE;
+        }
+        if (!sig_present && access(sp, F_OK) != 0) {
+            /* The absence claim is proved at the moment it is made: no file was open at the top of this block
+             * and there is none at this path now. A checkpoint that is present and cannot be verified has
+             * already returned above, so reaching here with a checkpoint on the card would be one this code
+             * saw and did not judge. Q371's rule, enforced by check_absence_proof. */
             if (why) snprintf(why, wn, "%u records agree with each other; no signed head "
                               "checkpoint on this card, so nothing says this device wrote them",
                               (unsigned)n);

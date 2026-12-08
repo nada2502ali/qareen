@@ -94,6 +94,7 @@ GATES := \
   dev-key-guard="QAREEN_ROOT=../.. python3 ../tests/check_dev_key_guard.py" \
   web-tokens="QAREEN_ROOT=../.. python3 ../tests/check_web_tokens.py" \
   result-codes="QAREEN_ROOT=../.. python3 ../tests/check_result_codes.py" \
+  absence-proof="QAREEN_ROOT=../.. python3 ../tests/check_absence_proof.py" \
   register="python3 ../tests/check_register.py" \
   docs="$(MAKE) -s docs-check" \
   sweep="$(MAKE) -s sweep"
@@ -192,6 +193,7 @@ docs-check: render
 	@QAREEN_ROOT=../.. python3 ../tests/check_dev_key_guard.py
 	@QAREEN_ROOT=../.. python3 ../tests/check_web_tokens.py
 	@QAREEN_ROOT=../.. python3 ../tests/check_result_codes.py
+	@QAREEN_ROOT=../.. python3 ../tests/check_absence_proof.py
 	@echo "docs/CLAIMS.md and the inventory's claim counts match the register"
 
 docs: render
