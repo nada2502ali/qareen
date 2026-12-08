@@ -2180,11 +2180,13 @@ The authorisation record carried the effect, the decision, the token, the operat
 and the time, and none of the state the decision depended on. Three fields, all values the
 caller already held: `boot` (the machine key of the boot trust state - verified, absent,
 refused, unverifiable, unchecked - because it is the gate's first check after the register
-and the third state is the one where everything else proceeds), `pin_set` (the product ships
-with no PIN, and a record could not say whether any authentication stood in front of the
-device), and `free_kb` (so a record written on a nearly-full card does not look like one that
-was not). Candidates for the boot field: a display string (a record must not be keyed on a
-label the UI can reword), the reason text (unbounded), the state key (chosen).
+and the third state is the one where everything else proceeds), `lock_set` (the product ships
+with no PIN, and a record could not say whether a lock was configured in front of the device at
+all - which is not the same thing as authentication having stood in front of it: the field
+records that a PIN value exists, and Q310 renamed it from `pin_set` because the old name claimed
+the stronger thing), and `free_kb` (so a record written on a nearly-full card does not look like
+one that was not). Candidates for the boot field: a display string (a record must not be keyed on
+a label the UI can reword), the reason text (unbounded), the state key (chosen).
 
 ## Q184 - an artifact identical to an existing one is a reference, not a new record
 The content-addressed name is right for a store and wrong for a log: identical bytes produce
@@ -3216,3 +3218,27 @@ NONE. No behaviour changed in this commit: the case-open call site is queue item
 `docs/CURATION.md:27` still carries the same sentence against tree `0731acd`; it is a
 stale document rather than a live claim, and it is on the dropped-work list with the
 commit where it stopped being true.
+
+## Q310: a field named for a thing it did not record
+
+`hb_gate.c:129` set `.pin_set = hb_lock_is_set()`, and the sentence above it said the field records
+whether authentication stood in front of the device. It records that a PIN value exists. A device can
+hold a PIN and still have let a write through without asking for it, so the record could claim an
+authentication that never happened, in the same JSON as the `decision` field that says what the gate
+actually decided.
+
+Renamed `lock_set` in the struct and in the record key, with the record's `"schema"` moved from 1 to
+2 so a reader of a card two years from now can tell which meaning the key had. Nothing in the tree
+parses the key back - `hb_evidence_verify()` re-hashes bytes and reads only `file` and `sha256` from
+the index - so old records stay readable and keep their old key. The record's budget line moves from
+5 to 6 bytes of the 560-byte cap.
+
+`host/tests/test_gate.c` now holds the shape: the record says schema 2, it carries `"lock_set":true`
+when the field is set, and it does not carry `pin_set`.
+
+Blast radius before the change: 5 tracked files, 7 references, 0 fixtures, 0 golden files, no test
+naming the field, and one generated index (`graphify-out/graph.json`) that its own tool refreshes.
+
+Two gaps found while doing this, named and not fixed here: the SET PIN screen has no caller
+(`hb_ui_show_lock(true)` appears nowhere in the tree), so a PIN can only be set from the console; and
+the lockout counter is in RAM, so a power cycle clears the wait.

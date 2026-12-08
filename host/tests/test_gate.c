@@ -214,11 +214,28 @@ int main(void)
         f.boot = "verified"; f.free_kb = lost; f.target = ""; f.token = "none";
         f.operator_name = "none"; f.scope = "none"; f.case_id = "none"; f.mode = "token";
         f.clock = "stub"; f.time_unix = 1765000000; f.monotonic_ms = 1; f.boot_id = 0xabc;
+        f.lock_set = true;
         char rec[HB_GATE_REC_CAP];
         const size_t n = hb_gate_record_build(rec, sizeof rec, &f);
         checks++;
         if (!n || !strstr(rec, "\"free_kb\":-1")) {
             failures++; printf("FAIL free_kb -1 not in the record: %s\n", n ? rec : "(no record)");
+        }
+
+        // Q310: the record says which shape it is, and the field is named for what it records. A
+        // reader of a card two years from now has to be able to tell schema 1's `pin_set` (which
+        // claimed authentication stood in front) from schema 2's `lock_set` (a PIN value exists).
+        checks++;
+        if (!strstr(rec, "\"schema\":2")) {
+            failures++; printf("FAIL the record does not say schema 2: %s\n", n ? rec : "(no record)");
+        }
+        checks++;
+        if (!strstr(rec, "\"lock_set\":true")) {
+            failures++; printf("FAIL the record has no lock_set field: %s\n", n ? rec : "(no record)");
+        }
+        checks++;
+        if (strstr(rec, "pin_set")) {
+            failures++; printf("FAIL the record still carries pin_set: %s\n", n ? rec : "(no record)");
         }
 
         // Q185: the worst case fits the buffer the device uses. Every field at the width the record

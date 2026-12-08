@@ -117,16 +117,17 @@ static hb_gate_decision_t record_decision(hb_effect_t e, hb_gate_decision_t d, u
     }
     char rec[HB_GATE_REC_CAP];
     /* Q140/Q141: same shape as the effect record - a schema version, the machine key for the
-     * effect with its display name beside it. Q171/Q179/Q180: the boot trust state, whether a PIN
-     * was set, and the free space the write had are all fields, because a record that omits them
+     * effect with its display name beside it. Q171/Q179/Q180: the boot trust state, whether a lock
+     * is set, and the free space the write had are all fields, because a record that omits them
      * cannot answer whether the authorisation came from a device it could verify, from one with no
-     * authentication in front of it, or on a card about to fill. */
+     * authentication in front of it, or on a card about to fill. Q310: the lock field says a PIN
+     * value exists, not that one was asked for - it is `lock_set`, not `pin_set`. */
     const hb_gate_record_fields_t f = {
         .effect_key = hb_gate_effect_key(e),
         .effect_name = hb_gate_effect_name(e),
         .decision = hb_gate_decision_name(d),
         .boot = boot_key(boot),
-        .pin_set = hb_lock_is_set(),
+        .lock_set = hb_lock_is_set(),
         .free_kb = free_kb,
         .target = target,
         .token = s->token_installed ? s->token_id : "none",

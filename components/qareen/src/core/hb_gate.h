@@ -236,7 +236,11 @@ static inline hb_gate_decision_t hb_gate_eval(hb_effect_t e, const hb_gate_input
 #define HB_GATE_REC_CAP 560
 typedef struct {
     const char *effect_key, *effect_name, *decision, *boot;
-    bool pin_set;
+    /* Q310: this field records that a PIN value exists on the device. It does not record that
+     * authentication stood in front of it - the device can hold a PIN and still have let the
+     * write through without asking for it. It was named pin_set, which claimed the stronger
+     * thing; the record key moved with it, under schema 2. */
+    bool lock_set;
     int32_t free_kb;                  // -1 means the card could not be measured, never 0
     const char *target, *token, *operator_name, *scope, *case_id, *mode, *clock;
     long time_unix;
