@@ -155,6 +155,9 @@ static int first_use_header(lv_obj_t *panel, int y, int w)
     return (int)lv_obj_get_height(l);
 }
 
+/* Q478: the sentence a refused install leaves on the panel. Empty when the last install worked. */
+static char s_install_refused[128];
+
 static void render(void)
 {
     if (!s_body) return;
@@ -253,6 +256,11 @@ static void render(void)
      * authority end" was "session cap". Two rows now, because they are two facts: the bound is what
      * kind of limit it is (and whether the instant can be trusted), the expiry is the instant. */
     if (s_have_last) hb_app_row(s_body, "Last save", s_last, s_last_ok ? HB_C_OK : HB_C_WARN);
+    /* Q478: a refused install used to answer with a log line and a redraw, so the person tapping
+     * Install saw the identical screen whether the token was refused or nothing happened. A
+     * failure with no sentence and no action is a dead end; this one says what happened and what
+     * to do next, and it clears when an install succeeds. */
+    if (s_install_refused[0]) hb_app_note(s_body, s_install_refused, HB_C_WARN);
     hb_app_note(s_body, MISSION_NOTE, HB_C_TXT2);
 }
 
@@ -280,7 +288,14 @@ static void install_cb(lv_event_t *e)
         snprintf(path, sizeof path, "%s/tokens/token.qrt", hb_hal_storage_root());
         r = hb_scope_install_token_file(path);
     }
-    if (r != HB_OK) HB_LOGW("mission", "token refused: %s", hb_scope_last_refusal());
+    if (r != HB_OK) {
+        HB_LOGW("mission", "token refused: %s", hb_scope_last_refusal());
+        snprintf(s_install_refused, sizeof s_install_refused,
+                 "Token refused: %s. Copy a fresh token to the card, then press Install again.",
+                 hb_scope_last_refusal());
+    } else {
+        s_install_refused[0] = 0;
+    }
     render();
 }
 

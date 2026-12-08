@@ -1,4 +1,5 @@
 #include "hb_screens.h"
+#include "hb_versions.h"
 #include "hb_theme.h"
 #include "hb_widgets.h"
 #include "hb_sys.h"
@@ -262,6 +263,10 @@ void hb_screen_settings_build(lv_obj_t *parent)
         if (hb_lock_is_set()) hb_label(lrow, "PIN set", HB_C_OK, f->f_sm);
         else hb_button(lrow, "SET", HB_C_CYAN, lock_set_cb, NULL);
     }
+    /* The version belongs where a person looks for it, two presses from the launcher, and it is read
+     * from the macro rather than typed: a hand-typed version is a string that lies the first time the
+     * firmware is bumped. */
+    hb_kv_row(scol, "Firmware", HB_FW_VERSION, HB_C_TXT2);
     hb_kv_row(scol, "Profile", st->profile, HB_C_TXT);
     hb_kv_row(scol, "Device", st->device_id, HB_C_TXT);
     snprintf(b, sizeof(b), "%u s", (unsigned)st->uptime_s);
