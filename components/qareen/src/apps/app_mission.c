@@ -3,6 +3,8 @@
 #include "hb_scope.h"
 #include "hb_hal.h"
 #include "hb_evidence.h"
+#include "hb_trust.h"
+#include "hb_token.h"
 #include "hb_log.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -24,6 +26,134 @@ static bool s_have_last;
 static bool s_last_ok;
 
 static void evidence_cb(lv_event_t *e);
+
+/* ---------------------------------------------------------------- first use, once per device
+ *
+ * C01. The device has never verified a token, so there is nothing on it to verify one against:
+ * the token and the key it names arrive together, as two files, and the person who put them there
+ * is the one who decides. That is why the screen shows the key's fingerprint and the key id the
+ * token names, and asks. It shows no verdict, because nothing has been verified at this point: the
+ * id was peeked out of the header and the fingerprint is a hash of the file beside it. The sentence
+ * on the page says exactly that, and the confirming button is the operator's own act.
+ */
+static bool s_first_use;
+static char s_fu_fp[HB_TRUST_FP_HEX + 1];
+static char s_fu_pem[900];
+static uint32_t s_fu_id;
+static char s_fu_err[220];
+
+static size_t fu_read(const char *path, char *buf, size_t cap)
+{
+    FILE *f = fopen(path, "rb");
+    if (!f) return 0;
+    size_t n = fread(buf, 1, cap, f);
+    fclose(f);
+    return n;
+}
+
+static void first_use_clear(void)
+{
+    s_first_use = false;
+    s_fu_fp[0] = 0;
+    s_fu_pem[0] = 0;
+    s_fu_id = 0;
+    s_fu_err[0] = 0;
+}
+
+/* The page is rebuilt rather than patched: the bar and the body have to read the same decision,
+ * and the bar is built once in view(). A render() from here would leave the four normal actions
+ * under a question, which is how the operator could press NEW while being asked to trust a key. */
+static void first_use_begin(void)
+{
+    static char blob[HB_TOKEN_MAX_LEN];
+    char path[128];
+    first_use_clear();
+    snprintf(path, sizeof path, "%s/inbox/token.qrt", hb_hal_storage_root());
+    size_t n = fu_read(path, blob, sizeof blob);
+    if (!n) {
+        snprintf(path, sizeof path, "%s/tokens/token.qrt", hb_hal_storage_root());
+        n = fu_read(path, blob, sizeof blob);
+    }
+    if (!n) {
+        snprintf(s_fu_err, sizeof s_fu_err,
+                 "refused: no token was found. Put token.qrt beside trust.pem in inbox/ and tap "
+                 "TOKEN again. Nothing was trusted.");
+        hb_ui_open_app("mission");
+        return;
+    }
+    if (hb_token_peek_key_id((const uint8_t *)blob, n, &s_fu_id) != HB_TOKEN_OK) {
+        snprintf(s_fu_err, sizeof s_fu_err,
+                 "refused: the token file is not a token this build reads, so the key it names "
+                 "cannot be shown. Nothing was trusted.");
+        hb_ui_open_app("mission");
+        return;
+    }
+    snprintf(path, sizeof path, "%s/inbox/trust.pem", hb_hal_storage_root());
+    const size_t pn = fu_read(path, s_fu_pem, sizeof s_fu_pem - 1);
+    if (!pn) {
+        /* Which of the two is wrong, by name, the way the no-card refusal names the card. */
+        snprintf(s_fu_err, sizeof s_fu_err,
+                 "refused: the token names key %lu, and there is no trust.pem beside it in inbox/. "
+                 "Nothing was trusted.", (unsigned long)s_fu_id);
+        s_fu_pem[0] = 0;
+        hb_ui_open_app("mission");
+        return;
+    }
+    s_fu_pem[pn] = 0;
+    if (hb_trust_fingerprint_of(s_fu_pem, s_fu_fp) != HB_OK) {
+        snprintf(s_fu_err, sizeof s_fu_err,
+                 "refused: the key in trust.pem could not be read, so its fingerprint cannot be "
+                 "shown for you to compare. Nothing was trusted.");
+        s_fu_pem[0] = 0;
+        hb_ui_open_app("mission");
+        return;
+    }
+    s_first_use = true;
+    hb_ui_open_app("mission");
+}
+
+static void trust_yes_cb(lv_event_t *e)
+{
+    (void)e;
+    const hb_result_t r = hb_trust_offer(s_fu_id, s_fu_pem, true);
+    if (r != HB_OK) {
+        snprintf(s_fu_err, sizeof s_fu_err, "refused: %s", hb_trust_last_refusal());
+        s_first_use = false;
+        hb_ui_open_app("mission");
+        return;
+    }
+    HB_LOGI("mission", "first use: trusted key %lu", (unsigned long)s_fu_id);
+    first_use_clear();
+    hb_ui_open_app("mission");
+}
+
+static void trust_no_cb(lv_event_t *e)
+{
+    (void)e;
+    first_use_clear();
+    hb_ui_open_app("mission");
+}
+
+/* The sentence is the panel's own header on this page, and the fingerprint and the token row sit
+ * under it. They are placed here rather than through hb_app_body_h() because that body reserves one
+ * line box for each label a panel leads with, and this label wraps: reserving 17 px for a 45 px
+ * sentence drew the fingerprint over it. Positioning them in this view keeps the shared frame out of
+ * a screen that is asking a question nobody else asks.
+ *
+ * What the numbers say on the 320x240 board: the panel can be about 95 px tall before the action bar
+ * reaches the status strip. The sentence takes 45 of those, the fingerprint 30 and the token row 22,
+ * plus 12 of panel padding - 109. So the token row is the one that does not fit, and it is the one
+ * left out first: the fingerprint is what the operator compares, and the sentence says so. */
+static int first_use_header(lv_obj_t *panel, int y, int w)
+{
+    const char *t = s_fu_err[0] ? s_fu_err : hb_trust_first_use_sentence();
+    lv_obj_t *l = hb_label(panel, t, s_fu_err[0] ? HB_C_DANGER : HB_C_WARN, hb_fonts()->f_xs);
+    lv_obj_set_width(l, (lv_coord_t)w);
+    lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
+    lv_obj_align(l, LV_ALIGN_TOP_LEFT, 0, (lv_coord_t)y);
+    lv_obj_update_layout(l);
+    return (int)lv_obj_get_height(l);
+}
 
 static void render(void)
 {
@@ -94,6 +224,10 @@ static void new_scope_cb(lv_event_t *e)
 static void install_cb(lv_event_t *e)
 {
     (void)e;
+    /* On a device that has never verified a token there is no key for one to verify against, so
+     * this is not an install: the token and the key beside it are read and shown, and the person
+     * confirms. Once a key is trusted this path is the ordinary install again. */
+    if (hb_trust_state() == HB_TRUST_UNPROVISIONED) { first_use_begin(); return; }
     // A token arrives by the file transfer page, which lands it in inbox/. The
     // tokens/ directory is the same thing for an operator who copied it onto the
     // card by hand, so both are tried and the second only if the first is absent.
@@ -158,6 +292,24 @@ static lv_obj_t *view(lv_obj_t *parent)
     // this paragraph is nine lines on a 170 px board and there is no room for it,
     // the rows and the bar at once. Inside the scroll it stays readable and the
     // buttons stay on the screen.
+    /* The state is decided before the bar exists, because the bar draws the actions for it: a bar
+     * built first shows NEW while the page is asking to trust a key, and the operator can press it. */
+    if (getenv("HB_FIRST_USE")) {
+        /* Fixture: the state a person meets once per device has to be a frame somebody looked at,
+         * and the harness is the only place that can produce it. */
+        first_use_clear();
+        s_first_use = true;
+        snprintf(s_fu_fp, sizeof s_fu_fp, "%s",
+                 "9f2c41ab7d0e5583c6b19f4a2d77e0c38b5a61df04e9c27a3d5b80f6c1e4a972");
+        s_fu_id = 7;
+    }
+    if (getenv("HB_FIRST_USE_ERR")) {
+        first_use_clear();
+        s_first_use = true;
+        snprintf(s_fu_err, sizeof s_fu_err,
+                 "refused: the token names key 7, and there is no trust.pem beside it in inbox/. "
+                 "Nothing was trusted.");
+    }
     lv_obj_t *bar = hb_app_bar(parent);
     /* Below 240 px the four actions are symbols, because four word labels need 171 px and the bar has
      * 126 there: + starts a scope, the keyboard installs a token, the stop square ends it, the floppy
@@ -167,7 +319,13 @@ static lv_obj_t *view(lv_obj_t *parent)
     /* HB_CONFIRM_END renders the confirmation without a tap, the way HB_FORCE_REFUSAL renders the refusal
      * pages: the state a destructive action puts the page in has to be a frame somebody looked at. */
     if (getenv("HB_CONFIRM_END")) s_confirm_end = true;
-    if (s_confirm_end) {
+    if (s_first_use) {
+        if (s_fu_err[0]) hb_button_sm(bar, "BACK", HB_C_TXT2, trust_no_cb, NULL);
+        else {
+            hb_button_sm(bar, "TRUST THIS KEY", HB_C_WARN, trust_yes_cb, NULL);
+            hb_button_sm(bar, "CANCEL", HB_C_TXT2, trust_no_cb, NULL);
+        }
+    } else if (s_confirm_end) {
         hb_button_sm(bar, "CONFIRM END", HB_C_WARN, end_yes_cb, NULL);
         hb_button_sm(bar, "CANCEL", HB_C_TXT2, end_no_cb, NULL);
     } else {
@@ -182,7 +340,34 @@ static lv_obj_t *view(lv_obj_t *parent)
     /* Compact when the panel cannot give the record three rows with the header and the gap in place: the
      * header and the gap go, the record stays. */
     const int compact = hb_app_body_compact();
-    lv_obj_t *p = hb_app_panel(parent, compact ? NULL : "ASSESSMENT SCOPE", body_h);
+    lv_obj_t *p = hb_app_panel(parent, (compact || s_first_use) ? NULL : "ASSESSMENT SCOPE", body_h);
+    if (s_first_use) {
+        /* No body: this page's three lines are placed here, in the order they are read. */
+        s_body = NULL;
+        /* The width has to be resolved before a wrapped label is given one: at creation the panel is
+         * still 0 px wide, and a label given 0 wraps at every character - 1980 px of sentence, which
+         * is what the first render of this page actually drew. */
+        lv_obj_update_layout(p);
+        const int32_t pad = (int32_t)lv_obj_get_style_pad_top(p, 0);
+        const int32_t w = lv_obj_get_content_width(p);
+        int y = (int)pad;
+        y += first_use_header(p, y, w);
+        if (!s_fu_err[0]) {
+            char k[HB_TRUST_FP_HEX + 48];
+            snprintf(k, sizeof k, "Key %lu  %s", (unsigned long)s_fu_id, s_fu_fp);
+            lv_obj_t *l = hb_label(p, k, HB_C_TXT, hb_fonts()->f_xs);
+            lv_obj_set_width(l, w);
+            lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
+            lv_obj_align(l, LV_ALIGN_TOP_LEFT, 0, (lv_coord_t)y);
+            lv_obj_update_layout(l);
+            y += (int)lv_obj_get_height(l);
+            /* No Token row: the key id is on the fingerprint line, and with one token in the inbox
+             * the file name is not what the operator compares. It cost 22 px the page did not have. */
+        }
+        lv_obj_set_height(p, (lv_coord_t)(y + pad));
+        lv_obj_move_to_index(p, 0);
+        return p;
+    }
     lv_obj_t *body = hb_app_body_h(p, body_h);
     /* No row gap: the body is sized in whole rows of 22, and a 2 px gap made three rows need 70 px in a
      * 66 px body, so the fit cut the row the arithmetic had just granted. */

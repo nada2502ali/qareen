@@ -194,3 +194,17 @@ void hb_token_id_hex(const hb_token_t *t, char out[17])
     }
     out[16] = '\0';
 }
+
+hb_token_status_t hb_token_peek_key_id(const uint8_t *blob, size_t len, uint32_t *key_id)
+{
+    if (!blob || !key_id) return HB_TOKEN_ERR_FORMAT;
+    if (len < HB_TOKEN_HDR_LEN) return HB_TOKEN_ERR_FORMAT;
+    if (memcmp(blob, HB_TOKEN_MAGIC, 4) != 0) return HB_TOKEN_ERR_FORMAT;
+    if (blob[4] != HB_TOKEN_VERSION) return HB_TOKEN_ERR_FORMAT;
+    if (blob[5] & ~HB_TOKEN_FLAG_MONOTONIC_ONLY) return HB_TOKEN_ERR_FORMAT;   /* unknown flag: refuse */
+    const uint16_t blen = (uint16_t)(blob[6] | (blob[7] << 8));
+    if (blen != HB_TOKEN_BODY_LEN) return HB_TOKEN_ERR_FORMAT;
+    *key_id = (uint32_t)blob[124] | ((uint32_t)blob[125] << 8) |
+              ((uint32_t)blob[126] << 16) | ((uint32_t)blob[127] << 24);
+    return HB_TOKEN_OK;
+}

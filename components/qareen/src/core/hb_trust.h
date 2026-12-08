@@ -57,5 +57,11 @@ const char *hb_trust_pem(void);
 uint32_t hb_trust_key_id(void);
 const char *hb_trust_fingerprint(void);
 const char *hb_trust_last_refusal(void);
+/* SHA-256 of a PEM exactly as the file holds it, lower-case hex, HB_TRUST_FP_HEX characters and a
+ * NUL. The first-use screen calls this on the key it has just read, before anything is stored, so
+ * the operator can hold the fingerprint on the screen against the one the signer printed. It says
+ * nothing about whether that key is the right one: only the person comparing can say that. */
+hb_result_t hb_trust_fingerprint_of(const char *pem, char out[HB_TRUST_FP_HEX + 1]);
+
 hb_result_t hb_trust_offer(uint32_t key_id, const char *pem, bool confirmed);
 hb_result_t hb_trust_replace(uint32_t key_id, const char *pem, const char *reason);

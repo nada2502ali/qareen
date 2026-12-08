@@ -136,3 +136,12 @@ hb_result_t hb_token_parse_cidr(const char *cidr, uint32_t *net_be, uint32_t *ma
 
 // Hex of the token id, for a log line or a screen. 17 bytes.
 void hb_token_id_hex(const hb_token_t *t, char out[17]);
+
+// The key id a token file claims, read without verifying anything.
+//
+// Named peek because that is all it does: it checks the magic, the version, the body length and
+// that the buffer holds a whole header, then copies the four bytes at offset 124. It does not
+// check the signature, the clock or the scope, so its answer is which key the file names, never
+// a verdict about the file. The first-use screen compares that number with the key beside it;
+// a screen that printed anything more from this call would be claiming a check that did not run.
+hb_token_status_t hb_token_peek_key_id(const uint8_t *blob, size_t len, uint32_t *key_id);

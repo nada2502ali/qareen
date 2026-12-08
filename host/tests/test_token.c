@@ -312,6 +312,59 @@ int main(void)
         }
     }
 
+    /* --- the peek the first-use screen uses (C01/Q401) ---------------------------------------
+     *
+     * hb_token_peek_key_id() reads the key id out of the header and checks the magic, the version
+     * and the body length. It does not check the signature, the clock or the scope, and the first
+     * case here is what proves it: a token whose signature byte is flipped still peeks as key 7
+     * while hb_token_verify() refuses it. If this function ever started verifying, the first-use
+     * screen would be printing a verdict it never asked for - and a test that only fed it a good
+     * token would not notice. */
+    {
+        uint32_t id = 0;
+        uint8_t bad[HB_TOKEN_MAX_LEN];
+        size_t bn = build(bad, "192.168.1.0/24", all, now - 60, now + 3600, 1800, 7, 0);
+        bad[HB_TOKEN_HDR_LEN + 2] ^= 0xff;   /* the signature, not the header */
+        checks++;
+        if (hb_token_verify(bad, bn, fake_verify, now, HB_CLOCK_SNTP, NULL) != HB_TOKEN_ERR_SIG) {
+            failures++;
+            printf("FAIL the corrupted token used by the peek case is not refused by verify\n");
+        }
+        expect("a corrupted token still peeks its key id", hb_token_peek_key_id(bad, bn, &id),
+               HB_TOKEN_OK);
+        checks++;
+        if (id != 7) { failures++; printf("FAIL peek read key %u, want 7\n", (unsigned)id); }
+
+        /* The id is the file's claim, not the device's key list: a token naming key 9 peeks as 9
+         * and is refused by the verifier. */
+        size_t n9 = build(b, "192.168.1.0/24", all, now - 60, now + 3600, 1800, 9, 0);
+        checks++;
+        if (hb_token_peek_key_id(b, n9, &id) != HB_TOKEN_OK || id != 9) {
+            failures++;
+            printf("FAIL peek on a token naming key 9 read %u\n", (unsigned)id);
+        }
+
+        /* A file that is not a token, and a token cut short, are refused rather than read. */
+        uint8_t junk[16];
+        memset(junk, 0x41, sizeof junk);
+        expect("a file that is not a token does not peek",
+               hb_token_peek_key_id(junk, sizeof junk, &id), HB_TOKEN_ERR_FORMAT);
+        size_t tn = build(b, "192.168.1.0/24", all, now - 60, now + 3600, 1800, 7, 0);
+        expect("a token cut before its header does not peek",
+               hb_token_peek_key_id(b, HB_TOKEN_HDR_LEN - 1, &id), HB_TOKEN_ERR_FORMAT);
+        expect("a token peeked with nowhere to put the id does not peek",
+               hb_token_peek_key_id(b, tn, NULL), HB_TOKEN_ERR_FORMAT);
+        uint8_t hb2[HB_TOKEN_MAX_LEN];
+        size_t hn = build(hb2, "192.168.1.0/24", all, now - 60, now + 3600, 1800, 7, 0);
+        hb2[6] = 0x77;
+        expect("a body length the format does not allow does not peek",
+               hb_token_peek_key_id(hb2, hn, &id), HB_TOKEN_ERR_FORMAT);
+        hb2[6] = (uint8_t)HB_TOKEN_BODY_LEN;
+        hb2[0] = 'X';
+        expect("a file whose magic is wrong does not peek",
+               hb_token_peek_key_id(hb2, hn, &id), HB_TOKEN_ERR_FORMAT);
+    }
+
     printf("%d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;
 }

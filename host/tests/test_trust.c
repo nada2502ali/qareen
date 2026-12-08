@@ -97,12 +97,12 @@ int main(void)
           strstr(hb_trust_refusal(HB_TRUST_CORRUPT), "will not learn a new key") != NULL);
 
     const char *first = hb_trust_first_use_sentence();
-    check("the first-use sentence says the device has never verified a token",
-          strstr(first, "never verified a token") != NULL);
-    check("the first-use sentence says the key will be trusted from now on",
-          strstr(first, "trust this key from now on") != NULL);
-    check("the first-use sentence asks for the comparison",
-          strstr(first, "Compare the fingerprint") != NULL);
+    check("the first-use sentence says nothing has been verified",
+          strstr(first, "Never verified a token") != NULL);
+    check("the first-use sentence says what will be trusted and from when",
+          strstr(first, "Trusted from now on") != NULL);
+    check("the first-use sentence names the thing to compare",
+          strstr(first, "signer prints") != NULL);
 
     // ---- the store, against a temp root, with the chain record on the card
     {
@@ -119,6 +119,12 @@ int main(void)
         check("an empty store with no record is first use", hb_trust_state() == HB_TRUST_UNPROVISIONED);
         check("first use is refused without a confirmation",
               hb_trust_offer(7, "PEM-A", false) == HB_ERR_STATE && s_chain_writes == 0);
+        /* The claim "Trusted from now on" is only true after the operator confirms, so the refusal
+         * may not print it, and it has to say what did happen: nothing was trusted. */
+        check("an unconfirmed offer does not claim the key is trusted",
+              strstr(hb_trust_last_refusal(), "from now on") == NULL);
+        check("an unconfirmed offer says nothing was trusted",
+              strstr(hb_trust_last_refusal(), "nothing was trusted") != NULL);
         s_chain_fails = true;
         check("a chain write that fails refuses the install", hb_trust_offer(7, "PEM-A", true) != HB_OK);
         check("and the store still holds no key",

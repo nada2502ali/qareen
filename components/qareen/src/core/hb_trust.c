@@ -56,8 +56,11 @@ const char *hb_trust_refusal(hb_trust_state_t s)
 
 const char *hb_trust_first_use_sentence(void)
 {
-    return "This device has never verified a token. It will trust this key from now on. "
-           "Compare the fingerprint with the one your signer prints.";
+    /* 86 characters: two lines at the smallest face on a 320 px page. "Trusted from now on" is the
+     * claim this page can support once the operator confirms, and it is why this string may not be
+     * used as a refusal - a refusal that said it would be the page claiming a trust that did not
+     * happen. The unconfirmed path below has its own sentence for exactly that reason. */
+    return "Never verified a token. Trusted from now on. Compare it with what your signer prints.";
 }
 
 /* ---------------------------------------------------------------- the store and the chain */
@@ -85,13 +88,18 @@ static void hex(const uint8_t *b, size_t n, char *out)
     out[n * 2] = 0;
 }
 
+hb_result_t hb_trust_fingerprint_of(const char *pem, char out[HB_TRUST_FP_HEX + 1])
+{
+    if (!pem || !pem[0] || !out) return HB_ERR_ARG;
+    uint8_t h[HB_SHA256_LEN];
+    if (hb_sha256(pem, strlen(pem), h) != HB_OK) return HB_ERR;
+    hex(h, sizeof h, out);
+    return HB_OK;
+}
+
 static bool fp_of(const char *pem, char *out)
 {
-    if (!pem || !pem[0]) return false;
-    uint8_t h[HB_SHA256_LEN];
-    if (hb_sha256(pem, strlen(pem), h) != HB_OK) return false;
-    hex(h, sizeof h, out);
-    return true;
+    return hb_trust_fingerprint_of(pem, out) == HB_OK;
 }
 
 /* The chain is the authority, so this reads the card. False means the card could not be read at
@@ -218,7 +226,13 @@ hb_result_t hb_trust_offer(uint32_t key_id, const char *pem, bool confirmed)
         return HB_ERR_STATE;
     }
     if (s_state == HB_TRUST_UNPROVISIONED) {
-        if (!confirmed) { refuse(hb_trust_first_use_sentence()); return HB_ERR_STATE; }
+        if (!confirmed) {
+            /* Not the first-use sentence: that one says the key is trusted from now on, and nothing
+             * was trusted here. */
+            refuse("refused: the key was not confirmed, so nothing was trusted. Accept it on the "
+                   "device itself and it will be.");
+            return HB_ERR_STATE;
+        }
     } else {
         refuse(hb_trust_refusal(s_state));
         return HB_ERR_STATE;
