@@ -257,9 +257,13 @@ void hb_screen_boot_build(lv_obj_t *parent)
             else { draw = 0; more = HB_BOOT_STEP_COUNT; }
         }
     }
+    int unmeasured = 0;
     for (int i = 0; i < draw; i++) {
         uint32_t ms = 0;
         step_state_t st = probe_step(i, &ms);
+        /* Q396: counted from the probe loop, never written as a literal - the row's whole point was that a
+         * number nobody measured was printed as if it had been. */
+        if (st == STEP_SKIP) unmeasured++;
         const char *name = hb_boot_steps[i].label;
         const char *detail = hb_boot_steps[i].bus;
         char status[16];
@@ -311,6 +315,16 @@ void hb_screen_boot_build(lv_obj_t *parent)
          * fit on this panel and are not shown. */
         snprintf(note, sizeof(note), "+%d more steps, not shown on this panel", more);
         hb_label(parent, note, HB_C_TXT2, fonts->f_xs);
+        lv_obj_t *l = lv_obj_get_child(parent, lv_obj_get_child_count(parent) - 1);
+        lv_obj_align(l, LV_ALIGN_TOP_LEFT, m, row_y + draw * row_h + 2);
+    }
+
+    /* Q396: a column of "--" must not read as a fault, and must not read as silence either. A dash is the honest
+     * mark for a step this panel cannot measure; the count of them is the honest summary, derived above. */
+    if (more == 0 && unmeasured > 0 && row_y + draw * row_h + 2 + fonts->f_xs->line_height <= footer_top) {
+        char um[48];
+        snprintf(um, sizeof um, "%d of %d steps unmeasured", unmeasured, draw);
+        hb_label(parent, um, HB_C_TXT2, fonts->f_xs);
         lv_obj_t *l = lv_obj_get_child(parent, lv_obj_get_child_count(parent) - 1);
         lv_obj_align(l, LV_ALIGN_TOP_LEFT, m, row_y + draw * row_h + 2);
     }
