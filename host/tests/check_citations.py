@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+"""Every Q-number the tree cites has to resolve to a row.
+
+A comment that cites a row is a promise: it says a defect was registered and is being held
+somewhere. Q434 and Q435 were cited in hb_trust.c while neither existed in the register, so
+both were lost and found again. This is the same shape as a header that stamps a tree it was
+not measured at: a claim about the ledger that nothing checks.
+
+Usage: check_citations.py [root]        root defaults to two directories above this file.
+Exit 0 when every cited number resolves, 1 otherwise, with the offending sites named.
+"""
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(os.path.dirname(HERE))
+AUDIT = os.path.join(ROOT, "docs", "AUDIT")
+SKIP_DIRS = {".git", "vendor", "build", "node_modules", "__pycache__", "managed_components"}
+EXTS = (".c", ".h", ".py", ".sh", ".md", ".txt", ".json", ".cmake", ".yml")
+CITE = re.compile(r"\bQ(\d+)\b")
+
+
+def numbers(path, column=0):
+    out = set()
+    try:
+        lines = open(path, encoding="utf-8", errors="replace").read().splitlines()
+    except OSError:
+        return out
+    for line in lines:
+        if line.startswith("#"):
+            continue
+        fields = line.split("|") if path.endswith(".txt") else line.split("\t")
+        if len(fields) <= column:
+            continue
+        m = re.match(r"\s*Q?(\d+)\s*$", fields[column])
+        if m:
+            out.add(int(m.group(1)))
+    return out
+
+
+def main():
+    open_rows = numbers(os.path.join(AUDIT, "register-open.txt"))
+    closed = numbers(os.path.join(AUDIT, "closes.tsv"))
+    folded = numbers(os.path.join(AUDIT, "folds.tsv"))
+    # A number the register once carried and has since closed is still a resolved citation.
+    # The register file holds only the open rows and closes.tsv only the closes this ledger
+    # measured, so without this index a citation of an old row reads as a promise into empty
+    # space. The index is one number per line; a tree that has none gets the narrow check.
+    index = set()
+    try:
+        for line in open(os.path.join(AUDIT, "cited-index.txt"), encoding="utf-8"):
+            m = re.match(r"\s*Q?(\d+)\s*$", line)
+            if m:
+                index.add(int(m.group(1)))
+    except OSError:
+        pass
+    # The untracked baseline holds numbers that were cited before the ledger covered them. They are grandfathered,
+    # not resolved, and the tree's own gate requires the baseline to only shrink - so they are counted and named
+    # separately instead of being reported as unresolved citations, which would make this checker disagree with the
+    # gate about the same fact and quote a number that is really the baseline's size.
+    baselined = set()
+    bp = os.path.join(AUDIT, "untracked-baseline.txt")
+    if os.path.exists(bp):
+        baselined = {int(x) for x in open(bp, encoding="utf-8").read().split() if x.isdigit()}
+    known = open_rows | closed | folded | index | baselined
+    if not known:
+        print("check_citations: no rows read from %s - 0 of 0 is not a pass" % AUDIT)
+        return 1
+    cited = {}
+    for base, dirs, files in os.walk(ROOT):
+        dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
+        for f in files:
+            if not f.endswith(EXTS):
+                continue
+            p = os.path.join(base, f)
+            rel = os.path.relpath(p, ROOT)
+            if rel.startswith("docs/AUDIT/"):
+                continue
+            try:
+                text = open(p, encoding="utf-8", errors="replace").read()
+            except OSError:
+                continue
+            for i, line in enumerate(text.splitlines(), 1):
+                for m in CITE.finditer(line):
+                    cited.setdefault(int(m.group(1)), []).append("%s:%d" % (rel, i))
+    unresolved = sorted(n for n in cited if n not in known)
+    closed_but_cited = sorted(n for n in cited if n in closed)
+    # The closed-row baseline: a comment that cites a closed row as if it were live is a reading hazard, not a
+    # defect, so the 55 that were already there when the ruling was made are grandfathered and the list may not
+    # grow. A new one is a finding. An entry whose citation is gone must be deleted, or the list becomes a place
+    # the hazard retires into. The file is looked for in the tree's docs/AUDIT first and beside this checker
+    # second, so the drop directory works before the builder has wired the file in.
+    for cand in (os.path.join(AUDIT, "closed-cited-baseline.txt"),
+                 os.path.join(HERE, "qareen-closed-cited-baseline.txt")):
+        if os.path.exists(cand):
+            closed_base = {int(x) for x in open(cand, encoding="utf-8").read().split() if x.isdigit()}
+            closed_base_path = cand
+            break
+    else:
+        closed_base, closed_base_path = set(), ""
+    CLOSED_BASE_CAP = 55
+    if not closed_base_path:
+        print("check_citations: FAIL no closed-cited baseline - every closed row cited as live is a finding "
+              "and nothing grandfathers the existing ones")
+        closed_new, closed_stale = closed_but_cited, []
+    else:
+        closed_new = [n for n in closed_but_cited if n not in closed_base]
+        closed_stale = sorted(n for n in closed_base if n not in closed_but_cited)
+        for n in closed_new:
+            print("check_citations: FAIL Q%d is closed and cited as live at %s - a closed row is written as "
+                  "closed, so the reader does not have to go and look" % (n, ", ".join(cited[n][:3])))
+        for n in closed_stale:
+            print("check_citations: FAIL baseline entry Q%d no longer cites a closed row - delete the entry, "
+                  "or the baseline becomes a place the hazard retires into" % n)
+        if len(closed_base) > CLOSED_BASE_CAP:
+            print("check_citations: FAIL the closed-cited baseline holds %d entries, over its %d - it may "
+                  "not grow" % (len(closed_base), CLOSED_BASE_CAP))
+            closed_new = closed_new or [0]
+    for n in unresolved:
+        print("check_citations: Q%d is cited and resolves to no row: %s"
+              % (n, ", ".join(cited[n][:4])))
+    print("check_citations: %d distinct numbers cited, %d unresolved, %d on the untracked baseline, "
+          "%d closed but still cited, %d in the cited index"
+          % (len(cited), len(unresolved), len(baselined & set(cited)), len(closed_but_cited), len(index)))
+    print("check_citations: closed-cited baseline: %d entries, %d new, %d stale (%s)"
+          % (len(closed_base), len(closed_new), len(closed_stale), closed_base_path or "none"))
+    return 1 if (unresolved or closed_new or closed_stale) else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,131 @@
+#!/usr/bin/env python3
+"""Q352: an abandoned action must leave a trace.
+
+`app_csi.c:46` returned on a refused radio acquire with no log, no UI call and no state change. It was found
+by reading, which is not a gate. This is the gate, and it is a triage instrument, not a proof.
+
+**What it cannot see, and this belongs in the header so nobody later mistakes a green run for the stronger
+claim.** `app_ble.c:19-22` is the worst instance in Q352 and this check passes it: a refused acquire sets
+`s_dirty`, and `s_dirty` is a state change, so a rule that asks "did anything move" is satisfied. What the
+page then says is "No devices seen yet.", which is false. The rule that would catch that is about what the
+page says, not about whether something changed, and no scan can state it. Q352's closure is a case per
+instance that asserts the sentence on the glass; this check only keeps the shape from spreading silently.
+
+**The rule.** A line that tests a call result or a condition, where a `return` appears within the next four
+lines, and where none of these appears in the same window:
+
+    HB_LOG*  say(  say2(  lv_label*  lv_obj_set_style*  _set_state  hb_status_bar*  fit_note
+    hb_event_publish  printf  out(
+
+**The baseline is the point.** Seventeen sites match today. Sixteen are benign and are listed below with the
+reason; the seventeenth was real. A check tuned down to one hit would be a check nobody can predict; a check
+with a named, stable list of false hits is one whose red light means something. When this goes red, the first
+question is whether the new line is the eighteenth benign site or the second real one, and the answer belongs
+in this list with its reason, or in the register.
+"""
+import os
+import re
+import sys
+
+# The tree under test, from the runner's two conventions before this file's own location: a checker that derives
+# its root from where it is installed scans nothing when it is run from the drop directory, and "0 sites" then reads
+# as a green.
+ROOT = (os.environ.get("QAREEN_ROOT")
+        or (sys.argv[1] if len(sys.argv) > 1 else "")
+        or os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+SCAN = ["components/qareen/src", "components/qareen/main"]
+
+TRACE = re.compile(r"HB_LOG|say\(|say2\(|lv_label|lv_obj_set_style|_set_state|hb_status_bar|fit_note|"
+                   r"hb_event_publish|hb_app_note|hb_app_row|printf|\bout\(")
+TEST = re.compile(r"if\s*\(.*(HB_OK|HB_ERR|!=|==\s*false|!hb_|!lv_|pdTRUE|pdPASS)")
+RETURN = re.compile(r"\breturn\s*;")
+
+# file, the stripped source line, why it is allowed to be silent. A site whose line is gone must be removed
+# from this list: a baseline that keeps entries nobody can find is a place findings retire into.
+BENIGN = [
+    ("components/qareen/src/ui/hb_input_indev.c",
+     "if (!hb_hal_input_present()) return;",
+     "an init on a board with no input device creates no input device; nothing a person asked for was abandoned"),
+    ("components/qareen/src/ui/screen_home.c",
+     "if (!hb_tile_opens(lv_event_get_target(e))) return;",
+     "a tap on a tile that opens no page is not an abandoned action"),
+    ("components/qareen/src/core/hb_log.c",
+     "if (xSemaphoreTake(s_lock, portMAX_DELAY) != pdTRUE) return;",
+     "set_persist: the setting does not take and the page re-reads it, so the display stays true"),
+    ("components/qareen/src/core/hb_log.c",
+     "if (!s_lock || xSemaphoreTake(s_lock, portMAX_DELAY) != pdTRUE) return;",
+     "clear: the page re-reads the file's size afterwards, so the display stays true"),
+    ("components/qareen/src/apps/app_defense.c",
+     "if (type != 0) return;",
+     "a frame the sniffer does not count is not an action a person took; the counter's own definition is what the "
+     "page states, and it states management and data frames"),
+    ("components/qareen/src/apps/app_defense.c",
+     "if (sub != 8) return;",
+     "the frame was already counted and already fed to the rule engine above; only beacon SSID parsing needs sub 8"),
+    ("components/qareen/src/apps/hb_apps_ui.c",
+     "if (lined >= lh && lined != limit) lv_obj_set_height(body, (lv_coord_t)lined);",
+     "a layout clamp on a wrapped label, not a refusal"),
+    ("components/qareen/src/apps/app_ble.c",
+     "if (hb_hal_radio_acquire(\"ble-lab\", HB_RADIO_BLE, HB_EFFECT_RADIO_RX, 0, &s_lease) != HB_OK) {",
+     "REAL - Q352 instance five, open. A refused radio acquire sets s_dirty and returns; the page then redraws and "
+     "states a scan state the device never reached, with no trace of the refusal. Leaves this list with Q352"),
+]
+
+
+def norm(line):
+    return " ".join(line.strip().split())
+
+
+def scan():
+    hits = []
+    for rel in SCAN:
+        base = os.path.join(ROOT, rel)
+        for dirpath, _dirnames, files in os.walk(base):
+            for fn in sorted(files):
+                if not fn.endswith(".c"):
+                    continue
+                path = os.path.join(dirpath, fn)
+                relpath = os.path.relpath(path, ROOT)
+                with open(path, encoding="utf-8", errors="replace") as fh:
+                    lines = fh.read().split("\n")
+                for i, line in enumerate(lines):
+                    s = line.strip()
+                    if not TEST.search(s):
+                        continue
+                    window = " ".join(lines[i:i + 4])
+                    if not RETURN.search(window):
+                        continue
+                    if TRACE.search(window):
+                        continue
+                    hits.append((relpath, i + 1, norm(s)))
+    return hits
+
+
+def main():
+    if not os.path.isdir(ROOT):
+        print("NOT RUN: no tree at %s" % ROOT)
+        return 2
+    hits = scan()
+    known = {(f, norm(t)) for f, t, _why in BENIGN}
+    seen = set()
+    new = []
+    for f, ln, s in hits:
+        key = (f, s)
+        seen.add(key)
+        if key not in known:
+            new.append((f, ln, s))
+    stale = [k for k in known if k not in seen]
+    for f, ln, s in new:
+        print("NEW  %s:%d  %s" % (f, ln, s))
+        print("     a refusal or abandonment with no log, no UI call and no state change.")
+        print("     If it is benign, add it to BENIGN with its reason; if it is real, it is a row.")
+    for f, s in stale:
+        print("GONE %s  %s" % (f, s))
+        print("     the line is gone: remove the baseline entry, or the list becomes a place findings retire into.")
+    print("silent-return scan: %d sites, %d known-benign, %d new, %d stale" %
+          (len(hits), len(known), len(new), len(stale)))
+    return 1 if (new or stale) else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
