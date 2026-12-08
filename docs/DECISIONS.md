@@ -3076,3 +3076,13 @@ Two sections join the suite with the fixes: D3 (ten lines, a re-init, one more: 
 "a" it said one) and D2 (a read-only card: the page must still report the file's lines and bytes). One commit rather
 than two, because the probe file carries both sections and splitting it would have meant a commit whose suite does
 not build.
+
+## Q294 and Q295: a fact with no reader, and a tag read from outside the view
+
+Q294: "fixture" was required by T9 and its value was never read, which is the shape of a field that rots. The sweep
+reads it now, on the two frames it can: the natural app wifi frame must say fixture true with the tag shown, and the
+forced fixture frame must say fixture true whether the tag is displaced or not.
+
+Q295: T9's glass side read the texts alone, so a SIM label clipped out of view (v 0) made the check fire on a frame
+that does not show it. It reads v with the text now. The alternative - weakening the record's side back to the chip's
+own flag - would undo the ancestor read that the sweep taught us to make.

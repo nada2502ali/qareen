@@ -158,7 +158,9 @@ def main():
     if fx is None or fxt is None:
         fail(out, name, "T9", "the record has no %s field" % ("fixture" if fx is None else "fixture_tag"))
     else:
-        sim_drawn = any((t.get("t") or "") == "SIM" for t in texts)
+        # Q295: "v" says the label is wholly inside every ancestor, and a SIM clipped out of view is a tag the
+        # frame does not show. Reading the texts alone made the check fire on frames whose tag was scrolled away.
+        sim_drawn = any((t.get("t") or "") == "SIM" and t.get("v") for t in texts)
         if bool(fxt) != sim_drawn:
             fail(out, name, "T9", "fixture_tag says %s and the glass %s the tag"
                  % (bool(fxt), "shows" if sim_drawn else "does not show"))

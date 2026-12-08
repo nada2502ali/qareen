@@ -112,6 +112,17 @@ for b in $BOARDS; do
     if [ -n "$v" ] && [ "$v" -gt 0 ]; then sc="$sc $(basename "$f" .layout)=$v"; fi
   done
   echo "scroll $b:$sc"
+  # Q294: "fixture" is a fact the record carries, and a fact nothing reads is a fact that can rot. The natural
+  # app wifi frame is a harness frame and shows its tag; the fixture frame below is the same fact with the tag
+  # displaced or not. Both are asserted here, so the field has a reader that would notice if it stopped being set.
+  if [ -e /tmp/hb-render/app-wifi.layout ]; then
+    fx=$(sed -n 's/.*"fixture":\(true\|false\).*/\1/p' /tmp/hb-render/app-wifi.layout | head -1)
+    fxt=$(sed -n 's/.*"fixture_tag":\(true\|false\).*/\1/p' /tmp/hb-render/app-wifi.layout | head -1)
+    if [ "$fx" != "true" ] || [ "$fxt" != "true" ]; then
+      echo "FAIL $b: app wifi is a harness frame with its tag shown, the record says fixture=$fx tag=$fxt"
+      fail=$((fail+1))
+    fi
+  fi
   # What the renderer says it wrote for this board, against what was checked here.
   wb=$(wc -l < /tmp/hb-render/frames.txt 2>/dev/null || echo 0)
   cb=$((n - before))
@@ -150,6 +161,11 @@ for b in $BOARDS; do
   fi
   if ! grep -qE '"note":"[^"]' /tmp/hb-fitnote/app-wifi.layout; then
     fail=$((fail+1)); echo "FAIL $b fitnote: the record does not carry the note it forced"
+  fi
+  # Q294: the forced frame is a harness frame too, and the record has to say so - with the tag shown or
+  # displaced, the fact that it is a fixture frame is not the tag's to keep.
+  if ! grep -q '"fixture":true' /tmp/hb-fitnote/app-wifi.layout; then
+    fail=$((fail+1)); echo "FAIL $b fitnote: the forced frame does not say it is a harness frame"
   fi
 done
 
