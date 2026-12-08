@@ -397,6 +397,33 @@ card-write effect is recorded rather than gated: the code writes the proof "unga
 comment says whether a signed scope should also be required is an open decision with the user. The answer decides
 whether `CARD_WRITE` is wired as a gate (item 11) or left as a record.
 
+**16a. The management token is a permanent secret that travels in a URL.** `tree`
+Q353 made the card write depend on the management token, which makes the token's secrecy load-bearing. Three
+questions asked of the tree at de4a94e, answered from the code rather than from the design:
+
+*Does the device log it?* Not in our code: `deny()` logs a fixed reason and the count of refusals, and the web
+log lines name a file and a byte count, never the query string. The framework does, at DEBUG: `httpd_parse.c:87`
+logs `received URI = %s` with `r->uri`, which holds the query, so a build with debug logging writes the token to
+`system.log` on every request. At the shipped INFO level that line does not emit. The one WARN-level line that
+names a URI, `httpd_uri.c:237` "handler not found", prints the path only - `httpd_uri.c:314` passes the UF_PATH
+field and its length - so a mistyped path does not leak the token.
+
+*Does the page load anything off-device?* No. `index_get` serves inline CSS, no script, no font, and its only
+two links are `/status` and `/files` on the same origin with the token echoed in. A third-party Referer is not
+reachable from this page. The exposure is the operator's own URL: browser history, the address bar, and any
+access log or proxy in front of the device.
+
+*What does the operator do when it has leaked?* Nothing, because there is nothing to do. `ap_token` is minted
+once - sixteen hex characters from `esp_random`, stored in config - read at boot, never regenerated and never
+expiring (`hb_netmgr.c:33,63`). No rotate command exists in the console, the Settings screen or the web surface.
+The only way to change it is a config erase, which is RECOVERY.md's targeted route or a full erase. That is the
+gap this item exists for: a permanent credential with no rotation and no revocation.
+
+Nothing here is fixed yet, and the order stands: behind 11b (Q357). The plausible fixes are a rotate command
+that mints and stores a new token and writes an effect record for it, a lifetime on the token, and taking it out
+of the query string into a header or a cookie - each of which changes a surface an operator uses, so they are
+his to choose between, not mine to pick.
+
 **17. What the Evidence button records.** `him` then `tree`
 Today the button writes one fixed sentence ("operator note: passive survey, no active testing performed") to one
 fixed filename, `note-0001.txt`, so a second press answers "already in the case" and the operator's own words never
