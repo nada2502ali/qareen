@@ -106,6 +106,11 @@ static void geom_tree(lv_obj_t *o, int depth)
  * cut part is reachable. "reach" is now read from the frame: a label whose overflow sits under an ancestor that
  * scrolls vertically says "scroll", and only a label that nothing can bring back says "none".
  *
+ * The axis is asked, and it is asked of the cut as well as of the ancestor. A label cut on x - its box runs past
+ * the clip sideways - inside a page that scrolls on y is not reachable by that scroll, and reporting "scroll"
+ * for it would hide a real cut behind a mechanism that cannot move it. The comparison is the same one the
+ * paragraph above makes for a sideways strip: the reach has to be along the axis the label lost.
+ *
  * The harness knob stays, because the rule's second direction still has to be provable on a real frame rather
  * than argued: HB_REACH=none makes one frame claim a reach it does not have, and the rule fails. */
 static const char *reach_override(void)
@@ -191,7 +196,8 @@ static void collect_texts(lv_obj_t *o, FILE *j, int *count, int depth, lv_area_t
                     lv_obj_has_flag(parent, LV_OBJ_FLAG_SCROLLABLE) ? 1 : 0,
                     (unsigned)hb_text_first_missing(f, t),
                     f ? (int)f->line_height : 0, (int)vis.y1, (int)vis.y2,
-                    reach_override() ? reach_override() : ((whole || !scrolls) ? "none" : "scroll"));
+                    reach_override() ? reach_override()
+                                     : ((whole || !scrolls || vis.y2 >= own.y2) ? "none" : "scroll"));
             const char *src = hb_app_row_label_src(o);
             if (src && src[0]) {
                 fprintf(j, ",\"src\":\"");
