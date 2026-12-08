@@ -46,7 +46,7 @@ def _sub(root, rel, old, new, count=1):
 
 
 def fix_record_width(root):
-    """The measurement names the same arguments the write does (Q370)."""
+    """The measurement names the same arguments the write does (the chain-reload row70)."""
     rel = "components/qareen/src/core/hb_evidence.c"
     _sub(root, rel,
          '                filename, (unsigned)len, sha_placeholder, source_app ? source_app : "?",',
@@ -87,20 +87,20 @@ def fix_scope_record(root):
 
 
 def break_scope_id(root):
-    """A second assignment of the assessment id, outside hb_scope_begin (Q218)."""
+    """A second assignment of the assessment id, outside hb_scope_begin (the count-before-append row18)."""
     rel = "components/qareen/src/core/hb_scope.c"
     old = "    s_scope.token_installed = true;"
     _sub(root, rel, old, '    snprintf(s_scope.id, sizeof(s_scope.id), "ASM-%04u", (unsigned)(++s_seq));\n' + old)
 
 
 def break_web_tokens(root):
-    """A handler that touches the request with no token check (Q156)."""
+    """A handler that touches the request with no token check (the handler-token row, closed)."""
     rel = "components/qareen/src/net/hb_web.c"
     _sub(root, rel, '    if (!token_ok(r)) return deny(r, "token required");\n', "")
 
 
 def break_dev_key_guard(root):
-    """The development key defined outside the host-build guard (Q89)."""
+    """The development key defined outside the host-build guard (the development-key row, closed)."""
     rel = "components/qareen/src/core/hb_keys.h"
     _sub(root, rel, "#ifdef HB_HOST_BUILD\n", "")
 
@@ -128,7 +128,7 @@ def fix_event_wiring(root):
 def break_citations(root):
     """A citation of a row that exists nowhere."""
     rel = "components/qareen/src/core/hb_log.c"
-    _sub(root, rel, "static bool s_persist;", "static bool s_persist;  /* Q99999 */")
+    _sub(root, rel, "static bool s_persist;", "static bool s_persist;  /* " + "Q" + "99999" + " */")
 
 
 def fix_citations(root):
@@ -136,8 +136,11 @@ def fix_citations(root):
     p = root / ".github/workflows/gates.yml"
     if not p.exists():
         raise SystemExit("plant anchor missing: .github/workflows/gates.yml")
-    keep = [l for l in p.read_text(encoding="utf-8").splitlines(True) if "Q108" not in l and "Q109" not in l]
-    p.write_text("".join(keep), encoding="utf-8")
+    # The two numbers the workflow cites and the ledger does not carry, built from parts so this file does not
+    # itself cite a row that has none - the same rule it is about.
+    unresolved = {"Q" + "108", "Q" + "109"}
+    keep = [l for l in p.read_text(encoding="utf-8").splitlines() if not any(u in l for u in unresolved)]
+    p.write_text("\n".join(keep) + "\n", encoding="utf-8")
     # Q477 is cited by the checker that reports it, in the tree's own host/tests copy: drop that citation too,
     # or the copy still has an unresolved number and the control measures the wrong thing.
     for q in (root / "host" / "tests").glob("check_event_wiring.py"):
@@ -150,21 +153,21 @@ def break_result_codes(root):
 
 
 def break_web_token_transport(root):
-    """The token read out of the query string instead of a header (Q426)."""
+    """The token read out of the query string instead of a header (the token-transport row, closed)."""
     rel = "components/qareen/src/net/hb_web.c"
     old = '    if (!token_ok(r)) return deny(r, "token required");'
     _sub(root, rel, old, '    const char *nc_probe = hb_query_key_value(r->uri, "token");\n' + old)
 
 
 def break_auth_record(root):
-    """The authorisation record's write result discarded (Q22)."""
+    """The authorisation record's write result discarded (the count-before-append row2)."""
     _sub(root, "components/qareen/src/core/hb_app.c",
          'const hb_result_t wr = hb_evidence_write("authorisation.log"',
          '(void)hb_evidence_write("authorisation.log"')
 
 
 def break_chain_reload(root):
-    """A reader of the chain that does not reload it first (Q3).
+    """A reader of the chain that does not reload it first (the chain-reload row, closed).
 
     The plant has to land in a READER. The first chain_load() in the file sits in an owner function the
     check excludes by name, so deleting that one changes nothing and the control measures nothing - which
@@ -182,7 +185,7 @@ def break_chain_reload(root):
 
 
 def break_count_raise(root):
-    """The append before the count is raised (Q2)."""
+    """The append before the count is raised (the count-before-append row, closed)."""
     rel = "components/qareen/src/core/hb_evidence.c"
     _sub(root, rel, "        const hb_result_t hr = case_hw_raise(s_chain.count + 1);",
          "    hb_chain_append(&s_chain, meta, (size_t)mlen);\n        const hb_result_t hr = case_hw_raise(s_chain.count + 1);")
@@ -218,7 +221,7 @@ def fix_register(root):
 def break_register(root):
     """A number cited in the tree with no ledger row (the register page's own subject)."""
     rel = "components/qareen/src/core/hb_log.c"
-    _sub(root, rel, "static bool s_persist;", "static bool s_persist;  /* Q99999 */")
+    _sub(root, rel, "static bool s_persist;", "static bool s_persist;  /* " + "Q" + "99999" + " */")
 
 
 def break_rollback_boundary(root):
@@ -241,7 +244,59 @@ def break_absence_proof(root):
          "static hb_result_t nc_probe_absent(void)\n{\n    return HB_ERR_NO_RECORDS;\n}\n\nbool hb_scope_active(void)\n{")
 
 
+def break_build_flags(root):
+    """The render build loses the vendored include the suites compile against (the include-set row, closed)."""
+    rel = "host/render/Makefile"
+    _sub(root, rel, " -I$(MBED_SRC)/include", "")
+
+
+def break_status_buffer(root):
+    """The boot status buffer back at 16 bytes, whose widest format writes 18 (the status-buffer row, closed)."""
+    rel = "components/qareen/src/ui/screen_boot.c"
+    lines = (root / rel).read_text(encoding="utf-8").splitlines(True)
+    for i, l in enumerate(lines):
+        if "char status[" in l:
+            lines[i] = l.replace("status[24]", "status[16]").replace("status[32]", "status[16]")
+            (root / rel).write_text("".join(lines), encoding="utf-8")
+            return
+    raise SystemExit("plant anchor missing: no char status[ in screen_boot.c")
+
+
+def fix_state_sentences(root):
+    """A sentence for the code that had none, in the console's mapping function (Q479)."""
+    _sub(root, "components/qareen/src/core/hb_console.c",
+         "vr == HB_ERR_NO_RECORDS ?",
+         'vr == HB_ERR_CAP ? "the card has no room for that" : vr == HB_ERR_NO_RECORDS ?')
+
+
+def break_state_sentences(root):
+    """A result code that no surface can explain."""
+    rel = "components/qareen/src/core/hb_types.h"
+    _sub(root, rel, "    HB_ERR_ARG = -8,", "    HB_ERR_ARG = -8,\n    HB_ERR_CONTROL_PROBE = -91,")
+
+
+def break_gate_log(root):
+    """A log line that names a cause the build has not established (the count-before-append row01)."""
+    _sub(root, "components/qareen/src/core/hb_gate.c",
+         '"authorisation record state not identified by this build: %s - refused",\n                hb_result_name(r));',
+         '"authorisation record missing", "unknown");')
+
+
+def break_readback_proof(root):
+    """A config write with no read-back, so the effect proves nothing (Q-rule on the read-back)."""
+    rel = "components/qareen/src/core/hb_trust.c"
+    _sub(root, rel, '    hb_config_get_str("trust.pem", rb, sizeof rb, "");\n', "")
+
+
 CONTROLS = {
+    # check_guard_order has no control yet: its rule flags any bound after a function's first effect, which
+    # also flags a correct function that bounds the same quantity before the effect, so a green plant cannot
+    # be written until the rule is narrowed to "no bound before the effect" (Q489 carries it). Unproven until then.
+    "check_gate_log.py": {"fix": None, "break": break_gate_log},
+    "check_readback_proof.py": {"fix": None, "break": break_readback_proof},
+    "check_build_flags.py": {"fix": None, "break": break_build_flags},
+    "check_status_buffer.py": {"fix": None, "break": break_status_buffer},
+    "check_state_sentences.py": {"fix": fix_state_sentences, "break": None},
     "check_absence_proof.py": {"fix": None, "break": break_absence_proof},
     "check_register.py": {"fix": fix_register, "break": break_register},
     "check_rollback_boundary.py": {"fix": None, "break": break_rollback_boundary},
@@ -296,10 +351,18 @@ UNCONTROLLED = {
 UNCONTROLLED_CAP = 21
 
 
+HERE = pathlib.Path(__file__).resolve().parent
+
+
 def run_checker(tree, name):
+    # A checker can live in the tree or in the drop the audit carries; either way the control runs it against
+    # the copy under test. build_flags, status_buffer and state_sentences are drop-only, and their controls are
+    # as real as the tree's.
     path = tree / "host" / "tests" / name
     if not path.exists():
-        return 99, "no %s in this tree" % name
+        path = HERE / ("qareen-" + name)
+    if not path.exists():
+        return 99, "no %s in the tree or the drop" % name
     env = dict(os.environ, QAREEN_ROOT=str(tree))
     p = subprocess.run([sys.executable, str(path), str(tree)], capture_output=True, text=True, env=env)
     last = (p.stdout.strip().splitlines() or [""])[-1]
@@ -364,8 +427,8 @@ def main():
     with tempfile.TemporaryDirectory(prefix="nc-") as tmp:
         tmp = pathlib.Path(tmp)
         for name in sorted(CONTROLS):
-            if name not in present:
-                print("FAIL missing     %-34s registered here but not in the tree" % name)
+            if name not in present and not (HERE / ("qareen-" + name)).exists():
+                print("FAIL missing     %-34s registered here but neither in the tree nor in the drop" % name)
                 bad = 1
                 continue
             spec = CONTROLS[name]

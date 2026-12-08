@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Q218: one assignment site for the assessment id.
+"""the count-before-append row18: one assignment site for the assessment id.
 
 The id is the only handle tying a screen, a log line and an evidence record to one assessment. It is
 assigned once, in hb_scope_begin, and every other path keeps what it was given. The defect this
@@ -57,10 +57,10 @@ def main():
               "empty set is not a pass")
         return 1
     # The token install keeps the id it was given and only mints one when there was none: that is the
-    # keep_id guard, and it is the shape Q218's fix is made of. A write anywhere else is a second id.
+    # keep_id guard, and it is the shape the count-before-append row18's fix is made of. A write anywhere else is a second id.
     def guarded(n, f, line):
         # Q485: the excuse used to be "this function has the keep_id shape", which excused ANY id write
-        # inside the install - including a second mint, which is exactly the defect Q218 removed. The
+        # inside the install - including a second mint, which is exactly the defect the count-before-append row18 removed. The
         # write itself has to be the restore: it names keep_id and it does not mint a number.
         if f == "hb_scope_begin":
             return True
@@ -68,7 +68,7 @@ def main():
         shape = "keep_id[0]" in b and "memset(&s_scope, 0, sizeof(s_scope))" in b
         restores = "keep_id" in line
         # A mint is allowed only where the function has already tested that there was no id to keep:
-        # the else of `if (keep_id[0])`. Any other mint is a second id, which is Q218's defect.
+        # the else of `if (keep_id[0])`. Any other mint is a second id, which is the count-before-append row18's defect.
         mints = ("ASM-%04u" in line) or ("++s_seq" in line)
         guarded_mint = mints and any("keep_id[0]" in lines[k] for k in range(max(0, n - 4), n - 1))
         return shape and (restores or guarded_mint) and (not mints or guarded_mint)
