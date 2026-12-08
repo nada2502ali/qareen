@@ -223,6 +223,12 @@ is a person holding the device, the refusal is a log line.* Two more call sites 
 - `hb_netmgr_effect_ap_on:183` discards the cause. The network code knows why and the collapse throws it away before
   any surface can see it, so **a refusal whose reason is destroyed in transit cannot be fixed at the surface: that
   half is a code change, not a message.** Recorded that way so nobody tries to solve it with a string.
+- `hb_console.c:289-294` - `unlock <pin>` prints "refused: that is not the PIN (or the lockout is running)",
+  which conflates two different states. The wait is already computable (`hb_lock_wait_s()` returns the remaining
+  seconds), so the fix is to print which: wrong PIN, or locked out for N more seconds.
+- `hb_console.c` `console_write_effect` - a body that fails prints `"<name>: failed (<code>)"`, so `scope <file>`
+  with a bad token prints a number while `hb_scope_last_refusal()` holds the sentence ("signature does not
+  verify") and the record's proof carries it. The reason exists and does not reach the operator.
 The mechanism has to reach every call site on Q354's list, and the list goes in this item before any code.
 *Why here:* it is the same defect as 9a from the other side - the screen not saying what the device decided - and it
 is three call sites of one missing mechanism rather than three fixes.
@@ -244,6 +250,14 @@ has no call site (a comment at `hb_hal_wifi.c:143` says it is "not a default"), 
 twelve are decided; four more are refused by design and correctly; and the four that matter most for what this
 device can do to a radio, a card or a lock - radio transmit, card write, IR transmit, erase - are a comment, a
 record, a gate nothing calls, and nothing.
+**One effect in this enum is outside the register on purpose, and it says so where it is declared.**
+`HB_EFFECT_BASELINE_SET` (marking a network known, or forgetting one) has no claim row and no capability bit. It is
+not an oversight: it cannot cause an effect on the world, it can only narrow what the device alerts on, and an
+operator who marks a rogue AP as known has silenced a detection - which is why the change goes in the chain with
+the authority that made it. A claim row would put a capability in the register that grants nothing, and a
+capability bit would be a lock on nothing. What keeps it honest is the record, not a gate. Under Q353's per-effect
+authority table it must still declare what it accepts: `scope_token`, because changing what the device alerts on is
+an engagement decision, and a silent default is the thing that table exists to prevent.
 *Why here:* a token is only worth minting for an effect the gate actually stops. Late cost: the station and the
 token work land on a gate that decides half of what its own header claims.
 
