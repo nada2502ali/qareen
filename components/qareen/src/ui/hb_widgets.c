@@ -215,7 +215,7 @@ static int s_strip_overlap;
  * brand, the logo, the version and the two radio glyphs gone for the life of the bar. The mask is the fit's
  * own record of what it hid: items hidden by state (no card, no reading, no radio held) are never in it and
  * stay hidden. */
-static uint32_t s_fit_shed;   /* px the right cluster starts inside the left one; 0 when it clears it */
+static uint32_t s_fit_shed;   /* one bit per shed step: what this pass hid, and what the next pass unhides */
 static void strip_place(lv_obj_t *bar, lv_obj_t *right);
 static void strip_fit(lv_obj_t *bar);
 static void strip_place_x(lv_obj_t *bar, lv_obj_t *right, bool report);
@@ -412,6 +412,25 @@ static void strip_fit(lv_obj_t *bar)
      * it skips, the boxes it reads back after the layout has taken them - so a bar that fitted by zero was 2
      * to 4 px over once placed, and the overlap was refused after the fact by a log line instead of being
      * fixed by one more shed. */
+    /* Q259: undo the last pass's own shedding before measuring, so each pass starts from the full bar. Only
+     * the fit's own bits are cleared: an item hidden by state - no card, no radio held - was never in the
+     * mask and stays hidden. This is the reader for the bits set below, and it went missing once when the
+     * shedding loop was rewritten; a mask that is written and never read is a fix that exists only in a
+     * commit message. */
+    if (s_fit_shed) {
+        for (size_t i = 0; i < n; i++) {
+            if (!(s_fit_shed & (1u << i))) continue;
+            lv_obj_t *o = strip_item(right, steps[i].tag);
+            if (!o) o = strip_item(left, steps[i].tag);
+            if (!o) continue;
+            lv_obj_clear_flag(o, LV_OBJ_FLAG_HIDDEN);
+            if (steps[i].compact) {
+                lv_obj_clear_flag(o, LV_OBJ_FLAG_USER_3);
+                lv_obj_set_width(o, strip_owner_width(hb_fonts()->f_xs));
+            }
+        }
+        s_fit_shed = 0;
+    }
     strip_place_x(bar, right, false);
     for (size_t i = 0; i < n && s_strip_overlap > 0; i++) {
         lv_obj_t *o = strip_item(right, steps[i].tag);
@@ -424,7 +443,6 @@ static void strip_fit(lv_obj_t *bar)
         else lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
         s_fit_shed |= 1u << i;
         strip_place_x(bar, right, false);
-        fprintf(stderr, "DBGSHED %s over %d\n", steps[i].tag, s_strip_overlap);
     }
 }
 
