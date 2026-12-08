@@ -385,7 +385,7 @@ static void run(char *line)
         if (!strcmp(line, "reboot")) {
             hb_effect_proof_t proof;
             memset(&proof, 0, sizeof proof);
-            hb_effect_proof_set(&proof, false, "no-read-back", "device restarts, nothing to observe after");
+            hb_effect_proof_set(&proof, false, "no-gate", HB_NOGATE_UNVERIFIED_BOOT);
             /* Q146: this used to write a CONSOLE_WRITE record with no gate call, so the
              * chain held an authorised-looking console write on a device whose boot state
              * would refuse one. It is recorded as what it is: an action that did not pass

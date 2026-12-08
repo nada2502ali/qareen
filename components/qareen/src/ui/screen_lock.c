@@ -102,11 +102,17 @@ static void submit(void)
         /* No state change without a record: this is the most security-relevant local action on the
          * device, and it used to leave nothing in the case file - someone could set a PIN and the
          * record could not show it happened. No gate applies because there is no scope to ask for:
-         * it is an act by whoever holds the device, with no target and no radio. The reason is the
-         * fixed string, so a reader can count these. */
+         * it is an act by whoever holds the device, with no target and no radio, so the reason is the
+         * defined one and a reader can count these.
+         *
+         * Q448: this record claimed proved:true beside the sentence "the PIN's hash is in the config
+         * and unlocks". Neither half was observed. hb_lock_set writes the salt and the hash and
+         * reports whether those writes returned; nothing reads them back, and nothing here proves the
+         * device unlocks with that PIN. A record that says an observation happened when none did is
+         * the failure the field exists to prevent, so it says false and names why it was not gated. */
         hb_effect_proof_t proof;
         memset(&proof, 0, sizeof proof);
-        hb_effect_proof_set(&proof, true, "read-back", "the PIN's hash is in the config and unlocks");
+        hb_effect_proof_set(&proof, false, "no-gate", HB_NOGATE_LOCAL_DEVICE);
         hb_effect_record_ungated(HB_EFFECT_LOCK_SET, 0, "ui:lock-set", HB_OK, &proof);
         memset(p->first, 0, sizeof p->first);
         lv_label_set_text(p->msg, "PIN SET");

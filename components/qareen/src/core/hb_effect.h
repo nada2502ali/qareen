@@ -53,6 +53,11 @@ typedef hb_result_t (*hb_effect_body_fn)(void *ctx, hb_effect_proof_t *proof);
 #define HB_NOGATE_RAM_ONLY      "no-gate: RAM tables only, no card write to observe"
 #define HB_NOGATE_LOCAL_DEVICE  "no-gate: a local act by whoever holds the device, no target, no radio"
 #define HB_NOGATE_LOCAL_PRIVACY "no-gate: a local privacy setting, no target, no radio"
+/* Q448: recovery has no gate to ask, because the device could not verify itself - that is the state
+ * the recovery console exists for. Its own reason rather than the local-device one, because "there is
+ * no gate" and "the gate is not what governs this" are different facts and a reader counting them
+ * wants them apart. */
+#define HB_NOGATE_UNVERIFIED_BOOT "no-gate: the device could not verify itself, so there was no gate to ask"
 
 void hb_effect_proof_set(hb_effect_proof_t *p, bool proved, const char *kind, const char *value);
 

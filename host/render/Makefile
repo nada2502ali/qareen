@@ -77,6 +77,7 @@ tests:
 	@python3 ../tests/check_release.py
 	@python3 ../tests/check_tests.py
 	@python3 ../tests/check_console.py
+	@python3 ../tests/check_ungated.py
 	@python3 ../tests/check_protected.py
 	@$(MAKE) -s docs-check >/dev/null || { echo "tests: docs-check is red - a gate outside this loop is still a gate"; exit 1; }
 	@$(MAKE) -s sweep >/dev/null || { echo "tests: the sweep is red - a board the sweep cannot render is a frame claim with no frame"; exit 1; }
