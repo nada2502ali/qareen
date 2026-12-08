@@ -84,3 +84,49 @@ Erasing NVS and wiping the card together is what allows a case id to repeat.
 An edited field is a fourth case and needs no new state: the record's bytes are what the chain head hashes, so a
 changed unit is a broken chain. A blank field is not a state either - the writer never emits one, and a reader that
 meets one reports it as absent rather than guessing.
+
+## What can change after a record is written, effect by effect
+
+The chain records what happened. It cannot stop the world afterwards, so for every effect the question a verifier
+has to ask is: what can change between the record and the reading, and what does the record give me to
+reconstruct the state at the time. This is the table that answers it, one row per effect in the register.
+
+| effect | what can change after the record | what the reader reconstructs it with |
+| --- | --- | --- |
+| `scoped_app` | the permission grants | the mode is recorded; the grants in force are not (Q360) |
+| `radio_tx` | whether the authorising scope was still live | nothing: the scope lifecycle leaves no record (Q321) |
+| `deauth`, `jam`, `flood`, `cred_capture` | the same | the same (Q321) |
+| `card_write` | whether the file is still on the card | the proof digest ties the record to the bytes, not to their presence |
+| `ir_tx` | nothing yet: gated at the hardware boundary behind a function nothing calls (Q154) | - |
+| `erase` | everything: the state it destroyed is gone | nothing on the device; the record is the only account |
+| `gpio_drive` | the pin level | neither record carries it (Q360) |
+| `console_write` | the sequence of later writes | the chain order, which the reader must read in order |
+| `lock_set` | the PIN | the sequence: a clear is itself a `lock_set` record |
+| `baseline_set` | the RAM table, at every restart | `boot_id` in the authorisation record, and the proof's `baseline_add` or `baseline_forget` |
+
+## The baseline: what an operator silenced, and for how long
+
+`HB_EFFECT_BASELINE_SET` has no claim row and no capability bit, so its record is its only control. Two records
+describe each change. The authorisation record carries `"effect":"baseline_set"`, the decision,
+`"authority":"scope_token"`, the case, the operator, the scope, the time and `"boot_id"`. The outcome record
+carries the same effect key and a proof of `baseline_add` or `baseline_forget` whose value is
+`<ssid>/<security class>/<bssid>`.
+
+So "what did this operator choose not to be told about" is a filter, not a reading: the records whose effect is
+`baseline_set` and whose decision is `allow`, read for add or forget, and the silenced set is the adds minus the
+forgets in chain order.
+
+**A mark applies to one boot.** The baseline lives in RAM and is empty again after a restart, by design: a silence
+that expires at reboot is safer than one that persists, because the operator re-affirms the decision instead of
+marking a network known once and leaving it silent for months. The `boot_id` in the authorisation record is what
+makes that readable. A record whose boot id is older than the chain's latest, with no matching mark after it,
+means that network is not known on the device now. Without the boot id the chain would state a network is known
+at a moment the device had forgotten it - false by the time it is read.
+
+**The chain contains the networks the device has seen.** A baseline proof records the SSID and the BSSID of a
+network an operator marked known. A BSSID can be located from public databases, so a chain from a device used
+while travelling is a record of where that device has been. This is not hashed away: a hashed BSSID still
+correlates across the records of one chain, so hashing would cost a verifier the ability to identify the network
+while giving the operator almost nothing back. It is a fact an operator needs before handing a case over - an
+operator who knows it can decide what to hand over, and one who does not has disclosed something they did not
+choose to.
