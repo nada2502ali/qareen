@@ -16,4 +16,7 @@
 # because four labels are excused is a gate reporting a pass it cannot fail.
 # This header then went on claiming that red after the card was fixed, which is Q502: the file whose whole job
 # is to record what the sweep currently excuses was itself asserting a state the sweep no longer printed. The
-# state of the sweep is what `make -s sweep` prints; a sentence here is not a measurement of it.
+# state of the sweep is what `make -s sweep` prints; a sentence here is not a measurement of it. It was wrong
+# in both directions inside one night - it excused a defect that was real, and then narrated a red that no
+# longer existed - and a header that narrates a red which no longer exists teaches the next reader to
+# distrust the file in the other direction. Read the last line of the sweep before editing this one.

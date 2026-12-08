@@ -117,6 +117,7 @@ GATES := \
   device-build="QAREEN_ROOT=../.. bash ../tests/device_build.sh" \
   silent-return="QAREEN_ROOT=../.. python3 ../tests/check_silent_return.py" \
   event-wiring="QAREEN_ROOT=../.. python3 ../tests/check_event_wiring.py" \
+  debris="QAREEN_ROOT=../.. python3 ../tests/check_debris.py" \
   board-manifest="QAREEN_ROOT=../.. python3 ../tests/check_board_manifest.py" \
   register="python3 ../tests/check_register.py" \
   docs="$(MAKE) -s docs-check" \
@@ -310,6 +311,9 @@ codes:
 # path in the script, so a new empty file under our own component is always a finding.
 board-manifest:
 	@QAREEN_ROOT=../.. python3 ../tests/check_board_manifest.py
+
+debris:
+	@QAREEN_ROOT=../.. python3 ../tests/check_debris.py
 
 empty:
 	@python3 ../tests/check_empty.py
