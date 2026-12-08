@@ -335,6 +335,15 @@ per clone:
 
     git config core.hooksPath .githooks
 
+Two ways in, and one of them works where hooks do not. Push through the script:
+
+    bash host/tests/push.sh
+
+It runs `device-build`, refuses on a red, refuses a dirty tree - what is pushed must be the tree that was
+built - and only then pushes. This environment sets `core.hooksPath` to `/dev/null`, so the hook below is
+inert here while looking installed; the script is the path that cannot be disabled by forgetting to install
+anything. Use both: the hook for a clone that honours it, the script everywhere.
+
 A push made with `--no-verify` is a push with no result, not a push that passed: the hook is the only thing
 between a host-green tree and the chip, and skipping it means the tree went to the branch uncompiled. When
 the hook refuses, fix the tree and push again; there is no state in which pushing past it is the right move.
