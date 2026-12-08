@@ -4,30 +4,56 @@
 #include <stdio.h>
 #include <string.h>
 
+static void proof_value(char *value, size_t cap, const char *ssid, uint8_t sec,
+                        const uint8_t *bssid)
+{
+    /* BSSID and class first, SSID last and escaped: the proof value is cut
+     * at 63 chars by hb_effect_proof_set and interpolated into a JSON
+     * record, so a long or quote-bearing SSID must neither push the BSSID
+     * out of the record nor break out of the string. */
+    char esc[40];
+    size_t w = 0;
+    for (size_t i = 0; ssid[i] && w + 5 < sizeof esc; i++) {
+        const unsigned char ch = (unsigned char)ssid[i];
+        if (ch == '"' || ch == '\\') { esc[w++] = '\\'; esc[w++] = (char)ch; }
+        else if (ch >= 0x20 && ch < 0x7f && ch != '/') esc[w++] = (char)ch;
+        else w += (size_t)snprintf(esc + w, sizeof esc - w, "\\x%02x", ch);
+    }
+    esc[w] = 0;
+    if (bssid)
+        snprintf(value, cap, "%02x:%02x:%02x:%02x:%02x:%02x/%s/%s",
+                 bssid[0], bssid[1], bssid[2], bssid[3], bssid[4], bssid[5],
+                 hb_class_name((hb_sec_class_t)sec), esc);
+    else
+        snprintf(value, cap, "none/%s/%s", hb_class_name((hb_sec_class_t)sec), esc);
+}
+
 hb_result_t hb_baseline_body(void *ctx, hb_effect_proof_t *proof)
 {
     const hb_baseline_change_t *c = (const hb_baseline_change_t *)ctx;
     if (!c || !c->ssid || !c->ssid[0]) return HB_ERR_ARG;
 
-    char bssid[18] = "none";
-    if (c->bssid) {
-        snprintf(bssid, sizeof bssid, "%02x:%02x:%02x:%02x:%02x:%02x",
-                 c->bssid[0], c->bssid[1], c->bssid[2], c->bssid[3], c->bssid[4], c->bssid[5]);
-    }
-    /* The value a verifier filters on: which network, which security class, which BSSID, and whether this was a
-     * mark or a forget. The boot is not repeated here - the authorisation record carries boot_id already. */
     char value[80];
-    snprintf(value, sizeof value, "%.32s/%s/%s", c->ssid, hb_class_name((hb_sec_class_t)c->sec), bssid);
+    proof_value(value, sizeof value, c->ssid, c->sec, c->bssid);
 
     if (c->forget) {
+        /* Record the entry actually removed, not the caller's placeholders. */
+        hb_baseline_entry_t entries[16];
+        const size_t n = hb_detect_baseline_list(entries, 16);
+        for (size_t i = 0; i < n; i++)
+            if (strncmp(entries[i].ssid, c->ssid, 32) == 0)
+                proof_value(value, sizeof value, entries[i].ssid,
+                            entries[i].sec, entries[i].bssid);
         if (!hb_detect_baseline_forget(c->ssid)) {
-            /* Nothing was there. The record says so rather than claiming a removal: a forget that found nothing
-             * is still a decision the operator made, and the two must not read the same. */
             if (proof) hb_effect_proof_set(proof, false, "baseline_forget", "no such entry");
             return HB_ERR_ARG;
         }
         if (proof) hb_effect_proof_set(proof, true, "baseline_forget", value);
         return HB_OK;
+    }
+    if (!c->bssid || strlen(c->ssid) > 32 || c->sec > HB_CLASS_UNKNOWN) {
+        if (proof) hb_effect_proof_set(proof, false, "baseline_add", "invalid entry");
+        return HB_ERR_ARG;
     }
     if (!hb_detect_baseline_add(c->ssid, c->sec, c->bssid)) {
         if (proof) hb_effect_proof_set(proof, false, "baseline_add", "baseline full");

@@ -307,7 +307,8 @@ void hb_hal_radio_blind_boot_close(uint32_t now)
 /* Capture: the one promiscuous bit, owned by a lease for the same reason the radio is. */
 hb_result_t hb_hal_capture_acquire(const char *owner, hb_lease_t *out)
 {
-    if (!owner || !owner[0] || !out) return HB_ERR_ARG;
+    if (!owner || !owner[0] || !out || strlen(owner) >= sizeof s_cap_owner)
+        return HB_ERR_ARG;   /* a truncated name collides with its prefix twin */
     *out = HB_LEASE_NONE;
     lock_init();
     if (xSemaphoreTake(s_lock, pdMS_TO_TICKS(50)) != pdTRUE) return HB_ERR_BUSY;
@@ -361,6 +362,11 @@ hb_result_t hb_hal_capture_release(const hb_lease_t *lease)
     return r;
 }
 
+bool hb_hal_capture_lease_live(const hb_lease_t *lease)
+{
+    return lease && s_cap_live && s_cap_gen == lease->gen &&
+           (uint16_t)(s_cap_tag & 0xFFFFu) == lease->tag;
+}
 const char *hb_hal_capture_owner(void) { return s_cap_owner; }
 uint32_t hb_hal_capture_refusals(void) { return s_cap_refusals; }
 

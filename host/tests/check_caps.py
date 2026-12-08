@@ -31,16 +31,22 @@ def main() -> int:
             if not line or line.startswith("#"):
                 continue
             cid, _, reason = line.partition(" ")
+            if cid in allowed or not reason.strip():
+                print(f"check_caps: duplicate or reasonless allowance for {cid}")
+                return 1
             allowed[cid] = reason.strip()
     tests = "\n".join(p.read_text(errors="ignore") for p in sorted(TESTS.glob("*.c")))
     # The id has to appear in the test as its own token: the quoted form, or a `caps: C10` marker. A bare substring
     # match is not evidence - "C10" sits inside "MC100" and inside prose about a register row.
-    marker = re.compile(r'"C\d+"|caps:\s*C\d+')
-    named_ids = set(marker.findall(tests))
-    named_ids = {m.group(0) if hasattr(m, "group") else m for m in named_ids}
+    named_ids = set(re.findall(r'"(C\d+)"|caps:\s*(C\d+)\b', tests))
+    named_ids = {a or b for a, b in named_ids}
+    stale = sorted(set(allowed) - {cid for cid, _ in built})
+    if stale:
+        print(f"check_caps: allowances for claims not BUILT: {' '.join(stale)}")
+        return 1
     bad, named = [], 0
     for cid, name in built:
-        if f'"{cid}"' in named_ids or any(cid in m for m in named_ids):
+        if cid in named_ids:
             named += 1
             continue
         if cid in allowed:

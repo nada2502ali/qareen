@@ -195,7 +195,7 @@ size_t hb_hal_wifi_results(hb_wifi_ap_t *out, size_t max)
     return n;
 }
 
-static void (*s_prom_cb)(const uint8_t *frame, int len, int8_t rssi);
+static void (*s_prom_cb)(const uint8_t *frame, int len, int8_t rssi, uint8_t channel);
 
 static volatile bool s_in_cb;
 static volatile uint32_t s_cap_frames, s_cap_drops;
@@ -212,7 +212,12 @@ static void prom_cb(void *buf, wifi_promiscuous_pkt_type_t type)
     s_in_cb = true;
     const wifi_promiscuous_pkt_t *p = (const wifi_promiscuous_pkt_t *)buf;
     s_cap_frames++;
-    s_prom_cb(p->payload, (int)p->rx_ctrl.sig_len, (int8_t)p->rx_ctrl.rssi);
+    /* sig_len includes the 4-byte FCS; parsing it as elements invents a
+     * trailing SSID/RSN. The channel is the frame's own, not the sweep's
+     * current guess. */
+    const int len = p->rx_ctrl.sig_len >= 4 ? (int)p->rx_ctrl.sig_len - 4 : 0;
+    s_prom_cb(p->payload, len, (int8_t)p->rx_ctrl.rssi,
+              (uint8_t)p->rx_ctrl.channel);
     s_in_cb = false;
     (void)type;
 }
@@ -248,13 +253,25 @@ static cap_hold_t s_cap_hold[HB_CAP_HOLDERS];
 
 static cap_hold_t *cap_hold_find(const char *who)
 {
-    for (int i = 0; i < HB_CAP_HOLDERS; i++)
-        if (s_cap_hold[i].live && strcmp(s_cap_hold[i].who, who) == 0) return &s_cap_hold[i];
+    if (!who) return NULL;
+    for (int i = 0; i < HB_CAP_HOLDERS; i++) {
+        if (!s_cap_hold[i].live) continue;
+        /* A hold whose lease the arbiter no longer recognises (kill bumped
+         * the generation) is stale: it must not resurrect after rearm and
+         * share the promiscuous bit with the new holder. */
+        if (!hb_hal_capture_lease_live(&s_cap_hold[i].lease)) {
+            s_cap_hold[i].live = false;
+            s_cap_hold[i].who[0] = 0;
+            continue;
+        }
+        if (strcmp(s_cap_hold[i].who, who) == 0) return &s_cap_hold[i];
+    }
     return NULL;
 }
 
 static hb_result_t cap_take(const char *owner)
 {
+    if (!owner || !owner[0] || strlen(owner) >= HB_ID_LEN) return HB_ERR_ARG;
     if (cap_hold_find(owner)) return HB_OK;
     for (int i = 0; i < HB_CAP_HOLDERS; i++) {
         if (s_cap_hold[i].live) continue;
@@ -269,8 +286,14 @@ static hb_result_t cap_take(const char *owner)
 
 static hb_result_t cap_drop(const char *owner)
 {
+    if (!owner || !owner[0]) return HB_ERR_ARG;
     cap_hold_t *h = cap_hold_find(owner);
-    if (!h) return HB_ERR_BUSY;   /* never granted here: the driver bit is not touched */
+    if (!h) {
+        /* Stale hold and nobody else holds capture: the driver bit is ours
+         * to clear, so the caller may proceed. If another holder is live,
+         * refuse rather than clearing the bit under them. */
+        return hb_hal_capture_owner()[0] ? HB_ERR_BUSY : HB_OK;
+    }   /* never granted here: the driver bit is not touched */
     const hb_result_t r = hb_hal_capture_release(&h->lease);
     if (r == HB_OK) { h->live = false; h->who[0] = 0; }
     return r;
@@ -345,13 +368,14 @@ hb_result_t hb_hal_wifi_set_channel(const char *owner, uint8_t channel)
 uint8_t hb_hal_wifi_channel(void) { return s_channel; }
 
 hb_result_t hb_hal_wifi_promiscuous(const char *owner, bool on,
-                                   void (*cb)(const uint8_t *frame, int len, int8_t rssi))
+                                   void (*cb)(const uint8_t *frame, int len, int8_t rssi, uint8_t channel))
 {
     if (!on) {
         const hb_result_t rel = cap_drop(owner);
         if (rel != HB_OK) return rel;
         esp_wifi_set_promiscuous(false);
         s_prom_cb = NULL;
+        s_channel = 0;
         return HB_OK;
     }
     if (ensure_init() != HB_OK) return HB_ERR_NO_HW;

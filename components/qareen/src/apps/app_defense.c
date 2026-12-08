@@ -61,15 +61,16 @@ static uint32_t now_ms(void)
 
 // Runs in the Wi-Fi task: counters and fixed buffers only, no allocation,
 // no logging, no LVGL.
-static void frame_cb(const uint8_t *f, int len, int8_t rssi)
+static void frame_cb(const uint8_t *f, int len, int8_t rssi, uint8_t channel)
 {
     (void)rssi;
     if (len < 24) return;
     s_frames++;
     uint16_t fc = (uint16_t)(f[0] | (f[1] << 8));
     uint8_t type = (fc >> 2) & 3, sub = (fc >> 4) & 0xF;
-    if (type == 2 && len >= 24) {
-        // Data frame: address 1 is the receiver, 2 the transmitter, 3 the BSS.
+    if (type == 2 && len >= 24 && !(fc & 0x0100)) {
+        // Data frame, not ToDS: address 3 is the BSS. With ToDS set it is
+        // the destination, and counting it as a BSS invents networks.
         const uint8_t *bss = f + 16;
         const uint8_t *tx = f + 10;
         for (int k = 0; k < s_nbss; k++) {
@@ -104,13 +105,13 @@ static void frame_cb(const uint8_t *f, int len, int8_t rssi)
      * on, not the zero every finding used to carry. */
     {
         hb_finding_t found[4];
-        (void)hb_detect_feed_raw(f, (size_t)len, rssi, s_channel, now_ms(),
+        (void)hb_detect_feed_raw(f, (size_t)len, rssi, channel, now_ms(),
                                  found, sizeof found / sizeof found[0]);
     }
     if (sub != 8) return;
 
     const uint8_t *bssid = f + 16;
-    bool seen_ssid = false;
+    bool seen_ssid = false, seen_rsn = false;
     uint8_t sec_class = (len >= 36 && (f[34] & 0x10)) ? HB_CLASS_WEP : HB_CLASS_OPEN;
     int ssid_idx = -1;
     int i = 36;
@@ -137,7 +138,8 @@ static void frame_cb(const uint8_t *f, int len, int8_t rssi)
                 s_sec[s_nssid] = HB_CLASS_OPEN;
                 s_nssid++;
             }
-        } else if (id == 48) {
+        } else if (id == 48 && !seen_rsn) {
+            seen_rsn = true;
             // The RSN element follows the SSID, so the walk continues instead of
             // returning at the name. On a PMF-required network a forged deauth is
             // dropped before this radio can count it, and the screen says so.
@@ -147,18 +149,31 @@ static void frame_cb(const uint8_t *f, int len, int8_t rssi)
                 if (r.pmf_required) s_pmf_required = 1;
                 if (r.sae) s_sae = 1;
                 sec_class = (uint8_t)hb_sec_class_of_rsn(&r, (f[34] & 0x10) != 0);
+            } else {
+                sec_class = HB_CLASS_UNKNOWN;  /* same answer the engine gives */
             }
         }
         i += 2 + l;
     }
-    if (ssid_idx >= 0) s_sec[ssid_idx] = sec_class;
+    /* Class and BSSID in a baseline entry must come from the same AP. */
+    if (ssid_idx >= 0 && memcmp(s_bssid[ssid_idx], bssid, 6) == 0)
+        s_sec[ssid_idx] = sec_class;
 }
 
 /* Q364: this returned void, so the radio refusal died here and the manager set RUNNING over it: the app list
  * said defense was running, the page was drawn, and no frame was ever seen. It returns the result now. */
+/* A failed release keeps the only lease copy: clearing s_held anyway lost
+ * it, and the next acquire overwrote the lease with HB_LEASE_NONE. */
+static void release_lease(void)
+{
+    if (s_held && hb_hal_radio_release(&s_lease) == HB_OK) s_held = false;
+}
+
 static hb_result_t start_monitor(void)
 {
     if (s_monitoring) return HB_OK;
+    release_lease();   /* retry a release an earlier stop could not land */
+    if (s_held) return hb_app_refuse("the radio lease, which would not release");
     if (hb_hal_radio_acquire("defense", HB_RADIO_MONITOR, &s_lease) != HB_OK) {
         HB_LOGW("defense", "radio busy: %s", hb_hal_radio_owner());
         char what[64];
@@ -176,7 +191,7 @@ static hb_result_t start_monitor(void)
     s_idle_polls = 0;
     s_held = true;
     if (hb_hal_wifi_promiscuous("defense", true, frame_cb) != HB_OK) {
-        if (s_held) { hb_hal_radio_release(&s_lease); s_held = false; }
+        release_lease();
         return hb_app_refuse("the monitor interface, which would not go into promiscuous mode");
     }
     /* The sweep the note describes starts here: dwell on channel 1, then hop
@@ -185,7 +200,7 @@ static hb_result_t start_monitor(void)
      * describes 13 channels while hearing one. */
     if (hb_hal_wifi_set_channel("defense", 1) != HB_OK) {
         hb_hal_wifi_promiscuous("defense", false, NULL);
-        if (s_held) { hb_hal_radio_release(&s_lease); s_held = false; }
+        release_lease();
         return hb_app_refuse("the receiver channel, which would not move");
     }
     s_channel = 1;
@@ -199,7 +214,10 @@ static void hop_channel(void)
     if (!s_monitoring) return;
     const uint8_t next = (uint8_t)(s_channel % 13 + 1);
     if (hb_hal_wifi_set_channel("defense", next) == HB_OK) s_channel = next;
-    else s_hop_errors++;   /* counted and drawn; a sweep that stopped moving must not look like one */
+    else {
+        s_hop_errors++;   /* counted and drawn; a sweep that stopped moving must not look like one */
+        s_channel = next; /* and move on: retrying one dead channel stalls the sweep */
+    }
 }
 
 /* Baseline capture is an explicit press, never automatic: marking a network
@@ -209,7 +227,9 @@ static void hop_channel(void)
 static void baseline_cb(lv_event_t *e)
 {
     (void)e;
-    if (s_nssid == 0) {
+    if (!s_monitoring) {
+        snprintf(s_baseline_status, sizeof s_baseline_status, "not monitoring");
+    } else if (s_nssid == 0) {
         snprintf(s_baseline_status, sizeof s_baseline_status, "no network heard yet");
     } else {
         const hb_result_t r = hb_baseline_set(s_ssid[0], s_sec[0], s_bssid[0], false,
@@ -226,7 +246,7 @@ static void stop_monitor(void)
 {
     if (!s_monitoring) return;
     hb_hal_wifi_promiscuous("defense", false, NULL);
-    if (s_held) { hb_hal_radio_release(&s_lease); s_held = false; }
+    release_lease();
     s_monitoring = false;
     s_channel = 0;
 }
@@ -315,7 +335,7 @@ static void refresh(void)
     const char *pmf = "--";
     uint32_t pmf_col = HB_C_DISABLED;
     if (s_frames) {
-        if (s_pmf_required) { pmf = "required seen: that BSS blind"; pmf_col = HB_C_WARN; }
+        if (s_pmf_required) { pmf = "required seen: forged deauths dropped"; pmf_col = HB_C_WARN; }
         else if (s_sae) { pmf = "SAE seen"; pmf_col = HB_C_TXT2; }
         else if (s_pmf_capable) { pmf = "capable seen"; pmf_col = HB_C_TXT2; }
         else { pmf = "none seen"; pmf_col = HB_C_TXT2; }
@@ -330,11 +350,17 @@ static void refresh(void)
     snprintf(b, sizeof(b), "%lu refused", (unsigned long)hb_hal_radio_refusals());
     hb_app_row(s_list, "Radio", b, hb_hal_radio_refusals() ? HB_C_WARN : HB_C_TXT2);
 
-    if (s_monitoring && s_frames == 0)
-        hb_app_row(s_list, "Claim", "not verified: no frames", HB_C_DISABLED);
-    else
-        hb_app_row(s_list, "Claim", hb_detect_claim_label(hb_detect_claim_from_rules(s_deauth > 0 ? 1 : 0, s_deauth > 0)),
-                   s_deauth ? HB_C_WARN : HB_C_DISABLED);
+    {
+        int rules_fired = 0;
+        for (int r = 0; r < HB_RULE_COUNT; r++)
+            if (hb_detect_rule_count((hb_rule_t)r) > 0) rules_fired++;
+        if (s_monitoring && s_frames == 0)
+            hb_app_row(s_list, "Claim", "not verified: no frames", HB_C_DISABLED);
+        else
+            hb_app_row(s_list, "Claim",
+                       hb_detect_claim_label(hb_detect_claim_from_rules(rules_fired, false)),
+                       rules_fired ? HB_C_WARN : HB_C_DISABLED);
+    }
     /* Q397: every rule carries a false-positive caveat and nothing drew it - the detector could be shown with
      * the caveat built and never with it read, on a device that sells honest records. Drawn only for a rule whose
      * count is non-zero, so a quiet network carries no column of caveats, and below the Claim row because the
@@ -375,7 +401,7 @@ static void refresh(void)
     hb_app_list_more(s_list, "More SSIDs", s_nssid < 3 ? s_nssid : 3, s_nssid);
 }
 
-static uint8_t s_poll_ticks;
+static uint32_t s_poll_ticks;
 static void poll_cb(lv_timer_t *t)
 {
     (void)t;

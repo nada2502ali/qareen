@@ -115,6 +115,46 @@ int main(void)
     check("no caps capable", r.pmf_capable, false);
     check("no caps required", r.pmf_required, false);
 
+    // Transition caps MFPC-only: PMF capable, not required.
+    {
+        uint8_t trans[24];
+        memcpy(trans, PSK, 18);
+        trans[12] = 0x02; trans[13] = 0x00;
+        trans[14] = 0x00; trans[15] = 0x0f; trans[16] = 0xac; trans[17] = 0x08;
+        trans[18] = 0x00; trans[19] = 0x0f; trans[20] = 0xac; trans[21] = 0x02;
+        trans[22] = 0x80; trans[23] = 0x00;
+        check("transition mfpc parses", hb_rsn_parse(trans, sizeof trans, &r), true);
+        check("transition pmf capable not required",
+              r.pmf_capable && !r.pmf_required, true);
+    }
+    // Newer AKMs classify instead of falling to unknown.
+    memcpy(b, PSK, sizeof b); b[17] = 24;
+    check("sae-ext-key parses", hb_rsn_parse(b, sizeof b, &r), true);
+    check("sae-ext-key is sae", r.sae && r.pmf_required, true);
+    memcpy(b, PSK, sizeof b); b[17] = 14;
+    check("fils parses", hb_rsn_parse(b, sizeof b, &r), true);
+    check("fils is enterprise", r.enterprise, true);
+    // A refusal leaves zeros, and half a caps field is malformed.
+    memset(&r, 0xFF, sizeof r);
+    check("half caps refused", hb_rsn_parse(PSK, (int)sizeof PSK - 1, &r), false);
+    check("refusal zeroes output", !r.sae && !r.psk && r.akm_count == 0, true);
+    // Many suites present: read them, do not lose the element.
+    {
+        uint8_t many[64];
+        memcpy(many, PSK, 6);
+        many[6] = 5; many[7] = 0;
+        for (int k = 0; k < 5; k++) {
+            many[8 + 4*k] = 0x00; many[9 + 4*k] = 0x0f;
+            many[10 + 4*k] = 0xac; many[11 + 4*k] = 0x04;
+        }
+        size_t at = 28;
+        many[at++] = 1; many[at++] = 0;
+        many[at++] = 0x00; many[at++] = 0x0f; many[at++] = 0xac; many[at++] = 0x08;
+        many[at++] = 0xc0; many[at++] = 0x00;
+        check("five pairwise parses", hb_rsn_parse(many, (int)at, &r), true);
+        check("five pairwise keeps sae", r.sae && r.pairwise_count == 5, true);
+    }
+
     printf("%d passed, %d failed\n", s_pass, s_fail);
     return s_fail ? 1 : 0;
 }

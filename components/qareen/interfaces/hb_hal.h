@@ -183,6 +183,7 @@ void hb_hal_radio_blind_boot_close(uint32_t now_ms);
  * owner, refusals counted and logged with both names. */
 hb_result_t hb_hal_capture_acquire(const char *owner, hb_lease_t *out);
 hb_result_t hb_hal_capture_release(const hb_lease_t *lease);
+bool hb_hal_capture_lease_live(const hb_lease_t *lease);
 const char *hb_hal_capture_owner(void);
 uint32_t hb_hal_capture_refusals(void);
 hb_radio_mode_t hb_hal_radio_mode(void);
@@ -217,7 +218,7 @@ hb_result_t hb_hal_radio_wifi_stop(const char *owner);
 hb_result_t hb_hal_wifi_scan(uint32_t timeout_ms, size_t *count);
 size_t hb_hal_wifi_results(hb_wifi_ap_t *out, size_t max);
 // Passive monitoring: frames go to the callback, nothing is transmitted.
-hb_result_t hb_hal_wifi_promiscuous(const char *owner, bool on, void (*cb)(const uint8_t *frame, int len, int8_t rssi));
+hb_result_t hb_hal_wifi_promiscuous(const char *owner, bool on, void (*cb)(const uint8_t *frame, int len, int8_t rssi, uint8_t channel));
 /* Channel hopping for the passive monitor: only the capture holder may move
  * the receiver, and only while it holds capture. The defense note has always
  * described a 13-channel sweep; this is the call that makes the sweep real

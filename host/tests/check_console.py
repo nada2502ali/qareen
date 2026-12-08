@@ -76,9 +76,12 @@ def gated_section():
             inside = "gated by" in text
             continue
         if inside:
-            word = text.split()[0] if text.split() else ""
+            words = text.split()
+            word = words[0] if words else ""
             if word and word not in PROSE and not word.endswith(":"):
-                cmds.append(word)
+                # Subcommands are their own promise: `detect findings` under
+                # a gated heading must not borrow `detect known`'s gate.
+                cmds.append(" ".join(words[:2]) if word == "detect" and len(words) > 1 else word)
     return cmds
 
 
@@ -136,8 +139,13 @@ def main():
               % " ".join(sorted(set(unanswered))))
         bad += 1
     # The gated heading must be true of every command under it.
-    ungated = [c for c in gated_section()
-               if not any("console_write" in b for b in dispatch_blocks(c))]
+    def reaches_gate(entry):
+        parts = entry.split()
+        blocks = dispatch_blocks(parts[0])
+        if len(parts) > 1:
+            blocks = [b for b in blocks if '"%s"' % parts[1] in b]
+        return any("console_write" in b for b in blocks)
+    ungated = [c for c in gated_section() if not reaches_gate(c)]
     if ungated:
         print("check_console: the help lists these under 'gated and recorded' but the dispatch never "
               "reaches console_write/console_write_effect: %s" % " ".join(ungated))

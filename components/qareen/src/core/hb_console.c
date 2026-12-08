@@ -111,9 +111,10 @@ static void help(void)
     /* Q357: the baseline is the one effect with no claim row and no capability bit, so its record is its only
      * control. These two are under a gated heading because they go through the gate - the baseline effect, not
      * the console-write effect - and the checker asserts that a command under a gated heading reaches the gate. */
-    printf("  writes, gated by %s and recorded:\n", hb_gate_effect_name(HB_EFFECT_BASELINE_SET));
+    printf("  reads, detection:\n");
     printf("  detect findings retained findings in the bounded record format\n");
     printf("  detect known    list the networks this device is told to ignore, for this boot\n");
+    printf("  writes, gated by %s and recorded:\n", hb_gate_effect_name(HB_EFFECT_BASELINE_SET));
     printf("  detect known <ssid> <sec> <bssid>   mark one known\n");
     printf("  detect forget <ssid>   forget one\n");
 }
@@ -423,8 +424,11 @@ static void run(char *line)
         /* detect known <ssid> <sec> <bssid> */
         char ssid[33], sec[20], bss[18];
         unsigned m[6];
-        if (sscanf(rest, "%32s %19s %17s", ssid, sec, bss) != 3 ||
-            sscanf(bss, "%x:%x:%x:%x:%x:%x", &m[0], &m[1], &m[2], &m[3], &m[4], &m[5]) != 6) {
+        char tail = 0;
+        if (sscanf(rest, "%32s %19s %17s %c", ssid, sec, bss, &tail) != 3 ||
+            sscanf(bss, "%2x:%2x:%2x:%2x:%2x:%2x%c", &m[0], &m[1], &m[2],
+                   &m[3], &m[4], &m[5], &tail) != 6 ||
+            sec_class(sec) == HB_CLASS_UNKNOWN) {
             printf("usage: detect known <ssid> <sec> <bssid>, sec one of open WEP WPA2-PSK WPA2-ent WPA3-PSK "
                    "WPA3-trans WPA3-ent OWE\n");
             return;

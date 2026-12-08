@@ -480,6 +480,46 @@ int main(void)
               "findings format: truncation reports full size and stays terminated");
     }
 
+
+    /* Review fixes: deauth table ages, twin masking, baseline validation. */
+    {
+        hb_detect_reset();
+        for (int b = 0; b < 24; b++) {
+            frame(&f, HB_FR_DEAUTH, "", HB_SEC_WPA2, 0, 0, HB_PMF_NONE,
+                  (uint8_t)(0x30 + b), 6, 1000u);
+            f.reason = 7;
+            (void)hb_detect_feed(&f, out, 8);
+        }
+        size_t found = 0;
+        for (int i = 0; i < 25; i++) {
+            frame(&f, HB_FR_DEAUTH, "", HB_SEC_WPA2, 0, 0, HB_PMF_NONE,
+                  0x7f, 6, 60000u + (uint32_t)i * 100u);
+            f.reason = 7;
+            found += hb_detect_feed(&f, out, 8);
+        }
+        CHECK(found >= 1, "deauth table: a 25th BSSID still fires after 24 one-offs");
+
+        hb_detect_reset();
+        beacon_at("mask", HB_SEC_WPA2, 0, 0, 1, 6, 1000u, out, &n);
+        beacon_at("mask", HB_SEC_OPEN, 0, 0, 2, 6, 2000u, out, &n);
+        beacon_at("mask", HB_SEC_WPA2, 0, 0, 3, 6, 3000u, out, &n);
+        int twin_sec2 = 0;
+        for (size_t k = 0; k < n; k++)
+            if (out[k].rule == HB_RULE_TWIN_SEC) twin_sec2 = 1;
+        CHECK(twin_sec2, "twin: first matching BSSID does not mask an open one");
+
+        const uint8_t bb[6] = {0x02,0,0,0,0,0x51};
+        CHECK(!hb_detect_baseline_add("x", 200, bb),
+              "baseline: invalid class refused");
+        CHECK(!hb_detect_baseline_add("x", HB_CLASS_OPEN, NULL),
+              "baseline: NULL BSSID refused");
+        CHECK(!hb_detect_baseline_add("123456789012345678901234567890123",
+                                      HB_CLASS_OPEN, bb),
+              "baseline: over-long SSID refused, not truncated");
+        CHECK(hb_detect_feed_raw((const uint8_t *)"\x80", 1, -50, 6, 1000u, out, 8) == 0,
+              "raw: truncated beacon refused");
+    }
+
     printf("test_detect: %d passed, %d failed\n", s_pass, s_fail);
     return s_fail ? 1 : 0;
 }

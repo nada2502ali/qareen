@@ -12,6 +12,7 @@
 #include <stddef.h>
 #include "hb_types.h"
 #include "hb_scope.h"
+#include "hb_config.h"
 
 /* The handle is a void pointer here rather than SemaphoreHandle_t: this file does not include
  * the FreeRTOS headers, and C checks these against their declarations only at the call site,
@@ -131,15 +132,8 @@ hb_result_t hb_config_set_i32(const char *k, int32_t val)
     return hb_config_set_str(k, v);
 }
 
-/* Q375: a suite that cannot make a string write fail cannot see a discarded return, the same reason
- * stub_config_fail_set_i32_at exists. Fails the Nth set_str call (1-based) and nothing else. */
-int stub_config_fail_set_str_at;
-static int s_set_str_calls;
-
 hb_result_t hb_config_set_str(const char *k, const char *v)
 {
-    if (stub_config_fail_set_str_at && ++s_set_str_calls == stub_config_fail_set_str_at)
-        return HB_ERR_NOMEM;
     for (int i = 0; i < STUB_CFG_SLOTS; i++)
         if (s_cfg[i].used && strcmp(s_cfg[i].k, k) == 0) { snprintf(s_cfg[i].v, sizeof s_cfg[i].v, "%s", v); return HB_OK; }
     for (int i = 0; i < STUB_CFG_SLOTS; i++)

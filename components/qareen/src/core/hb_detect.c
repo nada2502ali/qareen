@@ -53,6 +53,7 @@ typedef struct {
     bool rand_mac;
     uint32_t first_seen;
     uint32_t last_seen;
+    bool live;                  // last_seen==0 is a real time, not emptiness
     uint16_t chan;
     bool twin_bssid_fired;
     bool twin_sec_fired;
@@ -86,13 +87,15 @@ static uint32_t s_rule_counts[HB_RULE_COUNT];
 static void retain_findings(const hb_finding_t *found, size_t n)
 {
     for (size_t i = 0; i < n; i++) {
-        if ((unsigned)found[i].rule < (unsigned)HB_RULE_COUNT)
+        if ((unsigned)found[i].rule < (unsigned)HB_RULE_COUNT &&
+            s_rule_counts[found[i].rule] < UINT32_MAX)
             s_rule_counts[found[i].rule]++;
-        if (s_findings_n == HB_FINDINGS_RETAINED) s_findings_overwritten++;
+        if (s_findings_n == HB_FINDINGS_RETAINED &&
+            s_findings_overwritten < UINT32_MAX) s_findings_overwritten++;
         s_findings[s_findings_head % HB_FINDINGS_RETAINED] = found[i];
         s_findings_head++;
         if (s_findings_n < HB_FINDINGS_RETAINED) s_findings_n++;
-        s_findings_total++;
+        if (s_findings_total < UINT32_MAX) s_findings_total++;
     }
 }
 
@@ -168,7 +171,7 @@ size_t hb_detect_findings_format(char *out, size_t cap)
                  f->bssid[3], f->bssid[4], f->bssid[5]);
         used = fmt_append(out, cap, used, line);
         used = fmt_append_ssid(out, cap, used, f->ssid);
-        snprintf(line, sizeof line, " reasons=%u:%u,%u:%u,%u:%u\n",
+        snprintf(line, sizeof line, " detail=%u:%u,%u:%u,%u:%u\n",
                  (unsigned)f->reason_top[0], (unsigned)f->reason_n[0],
                  (unsigned)f->reason_top[1], (unsigned)f->reason_n[1],
                  (unsigned)f->reason_top[2], (unsigned)f->reason_n[2]);
@@ -222,9 +225,9 @@ hb_sec_class_t hb_sec_class_of_rsn(const hb_rsn_info_t *rsn, bool privacy)
         return rsn->pmf_required ? HB_CLASS_WPA3_ENT : HB_CLASS_WPA2_ENT;
     if (rsn->sae)
         return rsn->transition ? HB_CLASS_WPA3_PSK_TRANS : HB_CLASS_WPA3_PSK;
+    if (rsn->wep) return HB_CLASS_WEP;   /* a WEP cipher is not clean WPA2 */
     if (rsn->psk) return HB_CLASS_WPA2_PSK;
     if (rsn->owe) return HB_CLASS_OWE;
-    if (rsn->wep) return HB_CLASS_WEP;
     return HB_CLASS_UNKNOWN;
 }
 
@@ -240,11 +243,6 @@ static bool class_ent(hb_sec_class_t c)
 
 static bool class_plain(hb_sec_class_t c) { return c == HB_CLASS_OPEN || c == HB_CLASS_WEP; }
 
-static bool class_wpa3(hb_sec_class_t c)
-{
-    return c == HB_CLASS_WPA3_PSK || c == HB_CLASS_WPA3_PSK_TRANS || c == HB_CLASS_WPA3_ENT;
-}
-
 static uint8_t band_of(uint16_t chan)
 {
     if (chan <= 14) return 0;      // 2.4 GHz
@@ -259,7 +257,11 @@ bool hb_class_mismatch(hb_sec_class_t a, hb_sec_class_t b, uint16_t chan_a, uint
     if (a == b) return false;
     if (a == HB_CLASS_UNKNOWN || b == HB_CLASS_UNKNOWN) return false;
     if (class_plain(a) || class_plain(b)) return true;
-    if (band_of(chan_a) != band_of(chan_b) && (class_wpa3(a) || class_wpa3(b))) return false;
+    /* Only the PSK upgrade is explained by the band (6 GHz mandates WPA3).
+     * Enterprise against PSK is a kind difference on any band, and an
+     * unknown channel (0) explains nothing. */
+    if (chan_a && chan_b && band_of(chan_a) != band_of(chan_b) &&
+        class_psk(a) && class_psk(b)) return false;
     if (class_psk(a) && class_psk(b)) return false;
     if (class_ent(a) && class_ent(b)) return false;
     return true;                   // PSK against enterprise
@@ -308,13 +310,14 @@ bool hb_detect_baseline_add(const char *ssid, uint8_t sec, const uint8_t bssid[6
     /* Q189: this refused in silence at the ceiling, so the operator saw a rule on the rules
      * screen that could not fire and nothing said why. A refusal nobody can read is
      * indistinguishable from a bug. */
-    if (!ssid || !ssid[0]) return false;
+    if (!ssid || !ssid[0] || strlen(ssid) > 32 || !bssid) return false;
+    if (sec > HB_CLASS_UNKNOWN) return false;
     for (size_t i = 0; i < s_base_n; i++) {
         if (strncmp(s_base[i].ssid, ssid, 32) != 0) continue;
         /* Re-marking a network updates the one entry. Appending a duplicate
          * consumed the fixed table and left the stale class first in line. */
         s_base[i].cls = sec;
-        if (bssid) memcpy(s_base[i].bssid, bssid, 6);
+        memcpy(s_base[i].bssid, bssid, 6);
         return true;
     }
     if (s_base_n >= MAX_BASE) {
@@ -324,11 +327,9 @@ bool hb_detect_baseline_add(const char *ssid, uint8_t sec, const uint8_t bssid[6
     }
     baseline_t *b = &s_base[s_base_n++];
     memset(b, 0, sizeof(*b));
-    size_t l = strlen(ssid);
-    if (l > 32) l = 32;
-    memcpy(b->ssid, ssid, l);
+    memcpy(b->ssid, ssid, strlen(ssid));
     b->cls = sec;
-    if (bssid) memcpy(b->bssid, bssid, 6);
+    memcpy(b->bssid, bssid, 6);
     return true;
 }
 
@@ -399,8 +400,19 @@ static size_t rule_deauth(const hb_frame_t *f, hb_finding_t *out, size_t max)
     for (size_t i = 0; i < MAX_BSS; i++)
         if (s_dbss[i].n && mac_eq(s_dbss[i].bssid, f->bssid)) { b = &s_dbss[i]; break; }
     if (!b) for (size_t i = 0; i < MAX_BSS; i++) if (!s_dbss[i].n) { b = &s_dbss[i]; break; }
-    if (!b) return 0;
+    if (!b) {
+        /* The table must age: 24 one-off BSSIDs once filled it for the boot
+         * and every later flood was invisible. Evict the slot whose last
+         * frame is oldest (wrap-safe age), preferring expired windows. */
+        size_t oldest = 0;
+        for (size_t i = 1; i < MAX_BSS; i++)
+            if (age_ms(f->ts_ms, s_dbss[i].ts) > age_ms(f->ts_ms, s_dbss[oldest].ts))
+                oldest = i;
+        b = &s_dbss[oldest];
+        memset(b, 0, sizeof(*b));
+    }
     if (b->n == 0) { memset(b, 0, sizeof(*b)); memcpy(b->bssid, f->bssid, 6); }
+    b->ts = f->ts_ms;
 
     // Count the window and the reason codes from the ring, so an expired burst
     // stops counting by itself.
@@ -473,7 +485,9 @@ static ssid_ev_t *ssid_slot(const hb_frame_t *f, const char *ssid)
         // Replace the least recently seen entry; the table is a window, not a
         // history.
         size_t oldest = 0;
-        for (size_t i = 1; i < s_ssid_n; i++) if (s_ssid[i].last_seen < s_ssid[oldest].last_seen) oldest = i;
+        for (size_t i = 1; i < s_ssid_n; i++)
+            if (age_ms(f->ts_ms, s_ssid[i].last_seen) >
+                age_ms(f->ts_ms, s_ssid[oldest].last_seen)) oldest = i;
         memset(&s_ssid[oldest], 0, sizeof(s_ssid[oldest]));
         s_ssid[oldest].first_seen = f->ts_ms;
         return &s_ssid[oldest];
@@ -504,7 +518,8 @@ static size_t rule_beacon(const hb_frame_t *f, hb_finding_t *out, size_t max)
     ssid_age(f->ts_ms);
     char ssid[33]; copy_ssid(ssid, f);
     ssid_ev_t *e = ssid_slot(f, ssid);
-    bool fresh = e->last_seen == 0;
+    bool fresh = !e->live;
+    e->live = true;
     memcpy(e->bssid, f->bssid, 6);
     memcpy(e->ssid, ssid, sizeof(ssid));
     e->named = f->ssid_len > 0;
@@ -588,12 +603,20 @@ static size_t rule_twin(const hb_frame_t *f, hb_finding_t *out, size_t max)
 
     size_t wrote = 0;
     const ssid_ev_t *other = NULL;
+    const ssid_ev_t *other_sec = NULL;
     for (size_t i = 0; i < s_ssid_n; i++) {
         const ssid_ev_t *x = &s_ssid[i];
         if (x == self || !in_window(f->ts_ms, x->last_seen, W_TWIN_MS) || !x->named) continue;
         if (strncmp(x->ssid, ssid, 32) != 0) continue;
-        if (!mac_eq(x->bssid, f->bssid)) { other = x; break; }
+        if (mac_eq(x->bssid, f->bssid)) continue;
+        if (!other) other = x;
+        /* The first other BSSID must not mask a second, mismatching one. */
+        if (!other_sec && hb_class_mismatch((hb_sec_class_t)x->cls,
+                                            (hb_sec_class_t)self->cls, x->chan, self->chan))
+            other_sec = x;
     }
+    if (!other) { self->twin_bssid_fired = false; self->twin_sec_fired = false; }
+    else if (!other_sec) self->twin_sec_fired = false;
 
     if (other && !self->twin_bssid_fired && wrote < max) {
         self->twin_bssid_fired = true;
@@ -612,9 +635,8 @@ static size_t rule_twin(const hb_frame_t *f, hb_finding_t *out, size_t max)
         memcpy(o->ssid, ssid, sizeof(ssid));
     }
 
-    if (other && hb_class_mismatch((hb_sec_class_t)other->cls, (hb_sec_class_t)self->cls,
-                                   other->chan, self->chan)
-        && !self->twin_sec_fired && wrote < max) {
+    if (other_sec && !self->twin_sec_fired && wrote < max) {
+        other = other_sec;
         self->twin_sec_fired = true;
         hb_finding_t *o = &out[wrote++];
         memset(o, 0, sizeof(*o));
@@ -634,6 +656,9 @@ static size_t rule_twin(const hb_frame_t *f, hb_finding_t *out, size_t max)
     }
 
     const baseline_t *b = baseline_find(ssid);
+    if (!b || mac_eq(b->bssid, f->bssid)) self->baseline_fired = false;
+    if (!b || b->cls == HB_CLASS_OPEN || self->cls != HB_CLASS_OPEN)
+        self->downgrade_fired = false;
     if (b && !mac_eq(b->bssid, f->bssid) && !self->baseline_fired && wrote < max) {
         self->baseline_fired = true;
         hb_finding_t *o = &out[wrote++];
@@ -720,9 +745,11 @@ size_t hb_detect_feed_raw(const uint8_t *f, size_t len, int8_t rssi, uint16_t ch
     default: return 0;
     }
     if (fr.type == HB_FR_DEAUTH || fr.type == HB_FR_DISASSOC) {
-        if (len >= 26) fr.reason = f[24];
+        if (len < 26) return 0;      /* no reason code: not a whole frame */
+        fr.reason = f[24];
         return hb_detect_feed(&fr, out, max);
     }
+    if (fr.type == HB_FR_BEACON && len < 36) return 0;  /* fixed fields absent */
 
     bool ssid_seen = false, rsn_seen = false;
     const bool privacy = fr.type == HB_FR_BEACON && len >= 36 &&
