@@ -1,0 +1,105 @@
+// deps: ../../components/qareen/src/core/hb_console.c ../../components/qareen/src/core/hb_lock.c ../../components/qareen/src/core/hb_effect.c ../../components/qareen/src/core/hb_evidence.c ../../components/qareen/src/core/hb_chain.c ../../components/qareen/src/core/hb_crypto.c ../../components/qareen/src/core/hb_store.c ../../components/qareen/src/core/hb_log.c ../tests/stub_hal.c
+// libs: mbedcrypto
+// Q333: the console's writes were open to anyone with a serial lead.
+//
+// The console starts before the UI does, so on a device left on a bench the serial line could change
+// the network or restart the device without anyone proving they were the owner. The gate is the PIN,
+// checked with hb_lock_verify() so the lockout applies, and it is raised by `unlock <pin>` for the
+// session only.
+//
+// Both directions, the negative first in each pair: a write is refused while the console is locked,
+// and the same write goes through after the right PIN. A wrong PIN is refused and leaves the console
+// locked. With no PIN set there is nothing to prove, and the write goes through.
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "hb_console.h"
+#include "hb_lock.h"
+#include "hb_evidence.h"
+#include "hb_boottrust.h"
+#include "hb_scope.h"
+#include "hb_token.h"
+#include "hb_sys.h"
+#include "hb_time.h"
+#include "hb_perm.h"
+#include "hb_gate.h"
+
+static int s_pass, s_fail;
+static void check(const char *name, bool got, bool want)
+{
+    if (got == want) s_pass++;
+    else { s_fail++; printf("FAIL %s: got %d want %d\n", name, (int)got, (int)want); }
+}
+
+/* The one thing the write path touches that this suite cares about: did the AP come up. */
+/* The console's other dependencies, stubbed: this suite is about the gate, not about the boot
+ * decision or the token check, and a test that links half the component to ask one question hides
+ * which of them refused. */
+hb_boot_state_t hb_boot_trust_state(char *why, size_t wn) { (void)why; (void)wn; return (hb_boot_state_t)0; }
+const char *hb_boot_state_name(hb_boot_state_t s) { (void)s; return "ok"; }
+void hb_detect_reset(void) { }
+bool hb_scope_active(void) { return false; }
+bool hb_scope_confirmed(void) { return false; }
+uint32_t hb_perm_granted(void) { return 0; }
+/* The gate itself is stubbed to allow: this suite asks whether the console asked for the PIN, not
+ * whether the device's scope token is valid - that is the gate's own suite. With the real gate in
+ * the link every write stops at "no valid scope token" and the console's refusal is untestable. */
+hb_gate_decision_t hb_gate_check_target(hb_effect_t e, uint32_t ip_be)
+{
+    (void)e; (void)ip_be;
+    return HB_GATE_ALLOW;
+}
+hb_token_status_t hb_token_covers(const hb_token_t *t, hb_effect_t e, uint32_t ip_be,
+                                  int64_t now_unix, hb_clock_t clock)
+{
+    (void)t; (void)e; (void)ip_be; (void)now_unix; (void)clock;
+    return HB_TOKEN_OK;
+}
+const hb_sys_state_t *hb_sys_state(void) { static hb_sys_state_t st; return &st; }
+const char *hb_sys_time_str(void) { return "--:--"; }
+hb_clock_t hb_time_clock(void) { return HB_CLOCK_UNSET; }
+void vTaskDelay(uint32_t t) { (void)t; }
+
+static int s_ap_on_calls;
+hb_result_t hb_netmgr_effect_ap_on(void) { s_ap_on_calls++; return HB_OK; }
+hb_result_t hb_netmgr_effect_ap_off(void) { return HB_OK; }
+hb_result_t hb_netmgr_effect_xfer_on(void) { return HB_OK; }
+hb_result_t hb_netmgr_effect_xfer_off(void) { return HB_OK; }
+const char *hb_netmgr_ap_ssid(void) { return "hb-test"; }
+const char *hb_netmgr_token(void) { return "tok"; }
+bool hb_netmgr_ap_running(void) { return s_ap_on_calls > 0; }
+bool hb_netmgr_xfer_enabled(void) { return false; }
+hb_result_t hb_netmgr_join(const char *ssid, const char *pass) { (void)ssid; (void)pass; return HB_OK; }
+
+int main(void)
+{
+    const char *root = "/tmp/hb-console-gate";
+    char cmd[512];
+    snprintf(cmd, sizeof cmd, "rm -rf %s && mkdir -p %s/cases", root, root);
+    if (system(cmd) != 0) { printf("cannot prepare %s\n", root); return 1; }
+    setenv("HB_CARD_ROOT", root, 1);
+    hb_evidence_init();
+
+    /* No PIN: the writes are open, and the console says so rather than pretending to check. */
+    hb_console_line("ap on");
+    check("with no PIN set, ap on goes through", s_ap_on_calls == 1, true);
+
+    /* A PIN, and the same command is refused before anyone proves it. */
+    check("a PIN can be set", hb_lock_set("1234") == HB_OK, true);
+    s_ap_on_calls = 0;
+    hb_console_line("ap on");
+    check("locked: ap on is refused", s_ap_on_calls == 0, true);
+
+    /* A wrong PIN does not unlock. */
+    hb_console_line("unlock 9999");
+    hb_console_line("ap on");
+    check("a wrong PIN leaves the console locked", s_ap_on_calls == 0, true);
+
+    /* The right PIN unlocks this session. */
+    hb_console_line("unlock 1234");
+    hb_console_line("ap on");
+    check("after the right PIN, ap on goes through", s_ap_on_calls == 1, true);
+
+    printf("test_console_gate: %d checks, %d failures\n", s_pass + s_fail, s_fail);
+    return s_fail ? 1 : 0;
+}

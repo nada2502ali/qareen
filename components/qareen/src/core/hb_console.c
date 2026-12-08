@@ -17,9 +17,11 @@
 #include <stdlib.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#ifndef HB_HOST_BUILD
 #include "driver/uart_vfs.h"
 #include "driver/uart.h"
 #include "esp_system.h"
+#endif
 
 /* The serial console, in two surfaces.
  *
@@ -41,6 +43,13 @@
  * console is not in recovery. */
 
 static bool s_recovery;
+/* Q333: the console's writes are behind the PIN, when a PIN is set. The console runs before the UI
+ * does (qareen.c starts it before hb_ui_init()), so a device left on a bench with a serial lead
+ * attached could change the network or restart itself without anyone proving they were the owner.
+ * This is the session flag: `unlock <pin>` raises it, a wrong PIN does not, and it never survives a
+ * restart because nothing here is persisted. hb_lock_verify() is the check, so the lockout - tries,
+ * rounds and the wait - applies to the console exactly as it does to the keypad. */
+static bool s_unlocked;
 /* The boot state the surface was chosen from, kept so help() can say which recovery this
  * is. Before it, the recovery help told everyone their manifest disowned the image - on a
  * device that never read one (Q121). */
@@ -79,6 +88,8 @@ static void help(void)
     printf("  head            evidence chain head\n");
     printf("  manifest        the boot decision and its reason\n");
     printf("  lock            lock state\n");
+    printf("  the writes below are behind the PIN, when one is set:\n");
+    printf("  unlock <pin>    unlock this session's writes; the lockout applies\n");
     printf("  recorded, not gated (it writes no card):\n");
     printf("  detect reset    clear the detection tables and the baseline\n");
     printf("  writes, gated by %s and recorded:\n", hb_gate_effect_name(HB_EFFECT_CONSOLE_WRITE));
@@ -179,6 +190,12 @@ static hb_result_t body_reboot(void *ctx, hb_effect_proof_t *p)
  * changing the network: it asks for a bit an operator can grant (Q04). */
 static bool console_write_effect(const char *name, hb_effect_t eff, hb_effect_body_fn body, void *ctx)
 {
+    /* Q333: a write command is refused until someone at this console has proved they hold the PIN.
+     * With no PIN set there is nothing to prove, and the refusal says which of the two it is. */
+    if (hb_lock_is_set() && !s_unlocked) {
+        printf("refused: the console is locked - unlock <pin> first\n");
+        return false;
+    }
     char source[48];
     snprintf(source, sizeof source, "console:%s", name);
     hb_gate_decision_t d = HB_GATE_ALLOW;
@@ -252,6 +269,13 @@ static void run(char *line)
     /* Q189: the reset had no caller, so a baseline that filled up had no way back except a
      * reboot. This command is the way back; it changes RAM tables only - no pin, no radio,
      * no card write - which is why it sits with the reads rather than behind the gate. */
+    if (!strcmp(line, "unlock")) {
+        if (!hb_lock_is_set()) { s_unlocked = true; printf("no PIN is set: the writes are open\n"); return; }
+        if (!arg || !arg[0]) { printf("usage: unlock <pin>\n"); return; }
+        if (hb_lock_verify(arg)) { s_unlocked = true; printf("unlocked: the writes below are available for this session\n"); }
+        else printf("refused: that is not the PIN (or the lockout is running)\n");
+        return;
+    }
     if (!strcmp(line, "detect") && arg && !strcmp(arg, "reset")) {
         /* Q325/Q327: this cleared the tables and wrote no record, while the help listed it under
          * "writes, gated by console write and recorded". It is not gated, because it changes RAM
@@ -310,7 +334,11 @@ static void run(char *line)
                    "there is no second image to fall back to yet. If this image will not\n"
                    "verify, the fix is a flash from a workstation, not a reboot.\n");
             vTaskDelay(pdMS_TO_TICKS(100));
+#ifndef HB_HOST_BUILD
             esp_restart();
+#else
+            return;   /* the host suite does not restart the process it is running in */
+#endif
         }
         // The command was typed *in* recovery; saying "not in recovery" told the person
         // the opposite of what was true (Q99).
@@ -372,13 +400,18 @@ static void run(char *line)
         if (console_write("reboot", body_reboot, NULL)) {
             printf("rebooting\n");
             vTaskDelay(pdMS_TO_TICKS(100));
+#ifndef HB_HOST_BUILD
             esp_restart();
+#else
+            return;   /* the host suite does not restart the process it is running in */
+#endif
         }
         return;
     }
     printf("unknown command: %s (try help)\n", line);
 }
 
+#ifndef HB_HOST_BUILD
 static void console_task(void *arg)
 {
     (void)arg;
@@ -388,6 +421,8 @@ static void console_task(void *arg)
         else vTaskDelay(pdMS_TO_TICKS(50));
     }
 }
+
+#endif
 
 void hb_console_start(void)
 {
@@ -422,8 +457,26 @@ void hb_console_start(void)
                "known. Only reads and a restart are available, and every action here is\n"
                "recorded as recovery. This is not the normal console.\n", why);
 
+#ifndef HB_HOST_BUILD
     // The UART console needs its VFS driver for line input; without this fgets
     // returns immediately and the console spins.
     uart_vfs_dev_use_driver(UART_NUM_0);
     xTaskCreate(console_task, "console", 4096, NULL, 2, NULL);
+#else
+    /* Q333: on the host the console is fed a line at a time by hb_console_line(), so there is no
+     * task and no UART. The surface decision above still runs, which is what the suite wants. */
+#endif
 }
+
+#ifdef HB_HOST_BUILD
+/* Q333: the line-in seam, host builds only. run() stays static on the device, because anything that
+ * links the component could otherwise drive the console - a new surface created to test an old one.
+ * The suite still reaches the real run(): this copies the line into a buffer run() may edit, the way
+ * the console task does with fgets. */
+void hb_console_line(const char *l)
+{
+    char buf[192];
+    snprintf(buf, sizeof buf, "%s", l ? l : "");
+    run(buf);
+}
+#endif
