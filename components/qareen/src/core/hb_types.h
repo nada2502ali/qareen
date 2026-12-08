@@ -49,6 +49,12 @@ typedef enum {
      * refusal sentence names which one. */
     HB_ERR_RESOURCE = -15,
 
+    /* Q449 (the audit's narrowing): a record longer than its cap was dropped with no code, no line and no
+     * counter - and the builder returned 0 for "too small" and for "bad arguments" alike, so the caller could
+     * not tell a full buffer from a programming error. The audit trail is the product: a drop has to be its own
+     * answer and it has to be countable. */
+    HB_ERR_CAP = -16,
+
     /* Q202: these were #defines in hb_crypto.h and hb_store.h. A name table in this header
      * could only see them in a translation unit that happened to include both, and the guards
      * it used to test one macro out of each group - so a file that included only this header

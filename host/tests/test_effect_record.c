@@ -44,8 +44,8 @@ int main(void)
             .target = "", .source = "ui:lock-set", .token = "none", .operator_name = "none",
             .mode = "single", .clock = "boot", .time_unix = 1, .monotonic_ms = 2, .boot_id = 3,
         };
-        const size_t n = hb_effect_record_build(rec, sizeof rec, &f);
-        check("an ungated record is built", n > 0);
+        size_t n = 0;
+        check("an ungated record is built", hb_effect_record_build(rec, sizeof rec, &f, &n) == HB_OK);
         check("it names the effect by machine key", has(rec, "\"effect\":\"lock_set\""));
         check("it names its source", has(rec, "\"source\":\"ui:lock-set\""));
         check("it says the gate was not asked", has(rec, "\"gated\":false"));
@@ -67,8 +67,8 @@ int main(void)
             .target = "", .source = "console:xfer-on", .token = "tok", .operator_name = "op",
             .mode = "single", .clock = "unix", .time_unix = 1, .monotonic_ms = 2, .boot_id = 3,
         };
-        const size_t n = hb_effect_record_build(rec, sizeof rec, &f);
-        check("a gated record says so", n > 0 && has(rec, "\"gated\":true"));
+        size_t n = 0;
+        check("a gated record says so", hb_effect_record_build(rec, sizeof rec, &f, &n) == HB_OK && has(rec, "\"gated\":true"));
         check("and names the token that allowed it", has(rec, "\"token\":\"tok\""));
     }
 
@@ -80,9 +80,18 @@ int main(void)
             .target = "", .source = "s", .token = "none", .operator_name = "none", .mode = "single",
             .clock = "boot", .time_unix = 1, .monotonic_ms = 2, .boot_id = 3,
         };
-        check("a buffer one byte short returns nothing", hb_effect_record_build(rec, 8, &f) == 0);
-        check("a null buffer returns nothing", hb_effect_record_build(NULL, sizeof rec, &f) == 0);
-        check("a null fields returns nothing", hb_effect_record_build(rec, sizeof rec, NULL) == 0);
+        size_t n = 0;
+        check("a buffer one byte short is HB_ERR_CAP, not a silent zero",
+              hb_effect_record_build(rec, 8, &f, &n) == HB_ERR_CAP);
+        check("a null buffer is HB_ERR_ARG", hb_effect_record_build(NULL, sizeof rec, &f, &n) == HB_ERR_ARG);
+        check("a null fields is HB_ERR_ARG", hb_effect_record_build(rec, sizeof rec, NULL, &n) == HB_ERR_ARG);
+        /* Q449: the drop has to be countable from outside, which is what the old code could not do. */
+        check("a record that does not fit is counted", hb_effect_record_drops(HB_EFFECT_DROP_CAP) == 1);
+        check("a bad argument is counted under its own cause",
+              hb_effect_record_drops(HB_EFFECT_DROP_ARG) == 2);
+        check("each cause has a sentence that names it",
+              strstr(hb_effect_drop_name(HB_EFFECT_DROP_CAP), "cap") != NULL &&
+              strstr(hb_effect_drop_name(HB_EFFECT_DROP_ARG), "arg") != NULL);
     }
 
     /* 4. The longest field values this build can produce still fit, so the buffer's size is measured
@@ -98,8 +107,9 @@ int main(void)
             .token = "0123456789abcdef", .operator_name = src, .mode = "continuous", .clock = "unix",
             .time_unix = -2147483647L, .monotonic_ms = 18446744073709551615ULL, .boot_id = 0xdeadbeefUL,
         };
-        const size_t n = hb_effect_record_build(rec, sizeof rec, &f);
-        check("the worst case this build can produce fits in HB_EFFECT_REC_CAP", n > 0);
+        size_t n = 0;
+        check("the worst case this build can produce fits in HB_EFFECT_REC_CAP",
+              hb_effect_record_build(rec, sizeof rec, &f, &n) == HB_OK && n > 0);
     }
 
     /* 5. The passive authority names itself in the gate's record, which is the record that carries an

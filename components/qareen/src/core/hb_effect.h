@@ -82,9 +82,17 @@ typedef struct {
     unsigned long boot_id;
 } hb_effect_record_fields_t;
 
-/* Returns the length written, or 0 when it does not fit - a record that overflows is dropped rather
- * than truncated, because half a record reads as a whole one. */
-size_t hb_effect_record_build(char *out, size_t cap, const hb_effect_record_fields_t *f);
+/* Q449: why a record was dropped, and how many have been. Two causes, because they are two different faults:
+ * a record that does not fit the cap is a buffer to grow or a field to shorten, and a null buffer or fields is a
+ * caller's mistake. The builder counts its own drops, so a drop is countable from outside this module even when
+ * the caller returns early. A record that overflows is dropped rather than truncated, because half a record reads
+ * as a whole one. */
+typedef enum { HB_EFFECT_DROP_CAP = 0, HB_EFFECT_DROP_ARG, HB_EFFECT_DROP_COUNT } hb_effect_drop_t;
+const char *hb_effect_drop_name(hb_effect_drop_t why);
+uint32_t hb_effect_record_drops(hb_effect_drop_t why);
+
+/* HB_OK and *len set, HB_ERR_CAP when the record does not fit cap, HB_ERR_ARG for a null buffer or fields. */
+hb_result_t hb_effect_record_build(char *out, size_t cap, const hb_effect_record_fields_t *f, size_t *len);
 
 // Gate, run, record. Returns the gate's refusal as HB_ERR_PERM without running
 // the body, or the body's own result.

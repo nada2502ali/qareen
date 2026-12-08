@@ -20,9 +20,26 @@ void hb_effect_proof_set(hb_effect_proof_t *p, bool proved, const char *kind, co
 
 /* Q448: the body of the record, as a pure function over the fields. Compiled on the host as well as the
  * device, so a suite can assert what a record says field by field instead of grepping the call sites. */
-size_t hb_effect_record_build(char *out, size_t cap, const hb_effect_record_fields_t *f)
+static uint32_t s_drops[HB_EFFECT_DROP_COUNT];
+
+uint32_t hb_effect_record_drops(hb_effect_drop_t why)
 {
-    if (!out || cap == 0 || !f) return 0;
+    return ((unsigned)why < (unsigned)HB_EFFECT_DROP_COUNT) ? s_drops[why] : 0;
+}
+
+const char *hb_effect_drop_name(hb_effect_drop_t why)
+{
+    switch (why) {
+    case HB_EFFECT_DROP_CAP: return "cap: the record does not fit HB_EFFECT_REC_CAP";
+    case HB_EFFECT_DROP_ARG: return "arg: a null buffer or null fields";
+    default:                 return "unknown";
+    }
+}
+
+hb_result_t hb_effect_record_build(char *out, size_t cap, const hb_effect_record_fields_t *f, size_t *len)
+{
+    if (len) *len = 0;
+    if (!out || cap == 0 || !f) { s_drops[HB_EFFECT_DROP_ARG]++; return HB_ERR_ARG; }
     /* Q140: "proved":false with kind "no-read-back" meant the effect RAN and nothing observed it, and a
      * stranger reads "not proved" as "did not happen" - the opposite, on the field that decides whether a
      * record exonerates an operator or accuses them. So the two facts are two fields: effect_ran (the
@@ -42,8 +59,9 @@ size_t hb_effect_record_build(char *out, size_t cap, const hb_effect_record_fiel
         f->proof_kind, f->proof, f->digest, f->target, f->source,
         f->token, f->operator_name, f->mode, f->clock,
         f->time_unix, f->monotonic_ms, f->boot_id);
-    if (n <= 0 || (size_t)n >= cap) return 0;
-    return (size_t)n;
+    if (n <= 0 || (size_t)n >= cap) { s_drops[HB_EFFECT_DROP_CAP]++; return HB_ERR_CAP; }
+    if (len) *len = (size_t)n;
+    return HB_OK;
 }
 
 #ifndef HB_HOST_BUILD
@@ -80,8 +98,15 @@ static void write_record(hb_effect_t e, uint32_t target_ip_be, const char *sourc
         .monotonic_ms = (unsigned long long)(esp_timer_get_time() / 1000),
         .boot_id = (unsigned long)hb_boot_id(),
     };
-    const size_t n = hb_effect_record_build(rec, sizeof rec, &f);
-    if (n == 0) return;
+    size_t n = 0;
+    const hb_result_t br = hb_effect_record_build(rec, sizeof rec, &f, &n);
+    if (br != HB_OK) {
+        /* Q449: this used to return in silence, and the record it dropped was the only evidence the action
+         * happened. The line names which cause, and the builder's counter makes it countable from outside. */
+        HB_LOGE("effect", "outcome record dropped (%s) - the audit trail lost an entry",
+                hb_effect_drop_name(br == HB_ERR_CAP ? HB_EFFECT_DROP_CAP : HB_EFFECT_DROP_ARG));
+        return;
+    }
     /* Q142: the name is derived from the record's digest inside hb_evidence_write. */
     const hb_result_t r = hb_evidence_write("effect", rec, (size_t)n, source ? source : "effect", NULL, 0);
     /* Q201/Q199: this said "not written (-43)" for a record that was already there - the same
