@@ -15,11 +15,29 @@ import pathlib
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 THEME = ROOT / "components/qareen/src/ui/hb_theme.c"
 SDKCONFIG = ROOT / "sdkconfig"
-DOCS = [ROOT / "docs/UI/DESIGN-SYSTEM.md", ROOT / "docs/LAYOUT.md"]
+DOCS = [ROOT / "docs/UI/DESIGN-SYSTEM.md", ROOT / "docs/LAYOUT.md", ROOT / "NOTICE"]
 
 # Families a document can present as the one in use. Adding a family here is the act of saying the
 # product may use it; the check then holds the theme and the docs to it.
 FAMILIES = ["Spleen", "Montserrat", "DejaVu", "Unscii", "Simsun"]
+
+# The licence each family is under, and the words a document uses for it. A NOTICE that names the
+# wrong licence for the fonts actually compiled in is a compliance defect, not a documentation drift,
+# and it is the one line in the repository with legal weight - so it is checked rather than read.
+LICENCE_OF = {
+    "Montserrat": "SIL Open Font License",
+    "DejaVu": "Bitstream Vera",
+    "Unscii": "GPL",
+    "Simsun": "proprietary",
+    "Spleen": "BSD-2-Clause",
+}
+LICENCE_WORDS = ["SIL Open Font License", "BSD-2-Clause", "Bitstream Vera", "Apache License",
+                 "CC BY", "MIT", "GPL", "proprietary"]
+
+# A paragraph that names a family the theme does not link is a mention, not a claim about what the
+# product draws with, when it says so: "reference" for design material, "not part" for a NOTICE line
+# saying the font is not distributed.
+MENTION_MARKERS = ("reference", "not part")
 
 
 def theme_text():
@@ -73,7 +91,18 @@ def main():
         # a mention, not a claim about what the product draws with - the convention is in the sentence,
         # so a reader of the document sees it too.
         for start, para in paragraphs(text):
-            if any(f in para for f in FAMILIES) and "reference" in para.lower():
+            for sent in re.split(r"(?<=[.!?])\s+", para):
+                fams = [f for f in FAMILIES if f in sent]
+                if len(fams) != 1 or fams[0] not in LICENCE_OF:
+                    continue
+                want = LICENCE_OF[fams[0]]
+                said = [w for w in LICENCE_WORDS if w in sent]
+                if said and want not in said:
+                    print("check_fonts: %s:%d gives %s the licence %s; it is %s"
+                          % (doc.relative_to(ROOT), start, fams[0], "/".join(said), want))
+                    bad += 1
+            low = para.lower()
+            if any(f in para for f in FAMILIES) and any(m in low for m in MENTION_MARKERS):
                 continue
             for fam in FAMILIES:
                 if fam in para and fam not in linked:

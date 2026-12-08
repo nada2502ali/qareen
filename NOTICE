@@ -11,38 +11,29 @@ Third-party components
 
 Fonts
 -----
-- Spleen 2.1.0, by Frederic Cambus (github.com/fcambus/spleen) - BSD-2-Clause.
-  The six generated font tables in components/qareen/src/ui are produced by
-  lv_font_conv from the Spleen 2.1.0 outlines, and each generated file's header
-  records the exact command it was made with: hb_font_5x8.c, hb_font_6x12.c,
-  hb_font_8x16.c, hb_font_12x24.c, hb_font_16x32.c, hb_font_32x64.c. The
-  bitmaps inside those files are derived from Spleen and are covered by this
-  notice. Spleen itself is not modified.
+The firmware draws text with LVGL's Montserrat tables, compiled in from
+components/lvgl/src/font (lv_font_montserrat_10, _12, _14, _16, _20, _24 and
+_28), unmodified as shipped with LVGL 9.2: each file is byte-identical to
+lvgl/lvgl at tag v9.2.0, checked with diff, and only the vendoring commit has
+ever touched them. LVGL generated those tables from Montserrat-Medium.ttf and
+from Font Awesome 5 glyphs, so the tables carry the licences of those two fonts:
 
-  Copyright (c) 2018-2024, Frederic Cambus
-  All rights reserved.
+- Montserrat, by The Montserrat Project Authors
+  (github.com/JulietaUla/Montserrat) - SIL Open Font License 1.1.
+  Licence text: fonts/OFL-Montserrat.txt, fetched from
+  https://raw.githubusercontent.com/JulietaUla/Montserrat/master/OFL.txt
+- Font Awesome Free 5, by Fonticons, Inc. (fontawesome.com) - the font files are
+  SIL Open Font License 1.1 and the icons are CC BY 4.0. The glyphs in the
+  tables above come from Font Awesome Free 5's Solid, Brands and Regular fonts.
+  Licence texts: fonts/OFL-FontAwesome-5.txt, fetched from
+  https://raw.githubusercontent.com/FortAwesome/Font-Awesome/5.x/LICENSE.txt
+  (it carries the OFL terms for the fonts, the CC BY 4.0 attribution for the
+  icons and the MIT terms for the code), and fonts/CC-BY-4.0.txt, fetched from
+  https://creativecommons.org/licenses/by/4.0/legalcode.txt
 
-  Redistribution and use in source and binary forms, with or without
-  modification, are permitted provided that the following conditions are met:
-
-   * Redistributions of source code must retain the above copyright
-  notice, this list of conditions and the following disclaimer.
-
-   * Redistributions in binary form must reproduce the above copyright
-  notice, this list of conditions and the following disclaimer in the
-  documentation and/or other materials provided with the distribution.
-
-  THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
-  AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
-  IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
-  ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS
-  BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
-  CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
-  SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
-  INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
-  CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
-  ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
-  POSSIBILITY OF SUCH DAMAGE.
+Spleen, by Frederic Cambus (BSD-2-Clause), is not part of this firmware: no
+Spleen-derived table is compiled in and none is distributed with it. The design
+documents name it as the face the small panels were designed for.
 
 Reference firmware studied, not copied
 --------------------------------------
