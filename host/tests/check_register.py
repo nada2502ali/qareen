@@ -106,6 +106,7 @@ def main():
         bad = 1
         print("check_register: %s now have ledger rows and must leave untracked-baseline.txt"
               % ", ".join("Q%d" % n for n in stale))
+    before_open = (AUDIT / "register-open.txt").read_text(encoding="utf-8")
     before = (AUDIT / "verdicts.txt").read_text(encoding="utf-8")
     gv = subprocess.run([sys.executable, str(AUDIT / "gen_verdicts.py")], capture_output=True, text=True)
     if gv.returncode != 0:
@@ -129,10 +130,19 @@ def main():
     if gen.returncode != 0:
         print("check_register: gen_register.py failed: %s" % (gen.stderr or gen.stdout).strip())
         return 1
-    if "register-open.txt's header was rewritten" in gen.stdout:
+    # The same rule as the verdicts header: the line names the tree it was counted at, which is the commit the
+    # file was written in, so at any later HEAD the stamp moves while the count agrees. Normalise the pointer,
+    # restore the committed line when only it moved, and fail on a count that disagrees.
+    after_open = (AUDIT / "register-open.txt").read_text(encoding="utf-8")
+    def open_header(text):
+        line = next((l for l in text.splitlines() if l.startswith("measured at ")), "")
+        return re.sub(r"at \S+:", "at <commit>:", line)
+    if open_header(before_open) != open_header(after_open):
         bad = 1
         print("check_register: the open register's own header disagreed with its rows and was rewritten; "
               "a hand-typed count in the ledger is a count nothing can fail on")
+    else:
+        (AUDIT / "register-open.txt").write_text(before_open, encoding="utf-8")
     if "is current" not in gen.stdout:
         bad = 1
         print("check_register: docs/REGISTER.md did not match the ledger and was regenerated; "
