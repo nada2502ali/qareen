@@ -1,4 +1,5 @@
 #include "hb_screens.h"
+#include "hb_bootfault.h"
 #include "hb_theme.h"
 #include "hb_widgets.h"
 #include "hb_ui.h"
@@ -299,9 +300,17 @@ void hb_screen_boot_build(lv_obj_t *parent)
     }
 
     // stage 4/5 footer
+    /* Q384: the boot's own warning takes this line. A device that booted with no settings store is not READY,
+     * and this is the one screen an operator sees before anything else. */
     char ready[96];
-    hb_fit_line(ready, sizeof ready, "READY  scope none  -  unsigned  -  radio idle", lw, fonts->f_xs);
-    s_footer[0] = hb_label(parent, ready, HB_C_CYAN, fonts->f_xs);
+    const char *fault = hb_boot_fault();
+    if (fault[0]) {
+        hb_fit_line(ready, sizeof ready, fault, lw, fonts->f_xs);
+        s_footer[0] = hb_label(parent, ready, HB_C_WARN, fonts->f_xs);
+    } else {
+        hb_fit_line(ready, sizeof ready, "READY  scope none  -  unsigned  -  radio idle", lw, fonts->f_xs);
+        s_footer[0] = hb_label(parent, ready, HB_C_CYAN, fonts->f_xs);
+    }
     lv_obj_align(s_footer[0], LV_ALIGN_BOTTOM_LEFT, m, -2 * (f->micro.cell_h + 2));
     s_footer[1] = hb_label(parent, "any key opens the launcher", HB_C_TXT2, fonts->f_xs);
     lv_obj_align(s_footer[1], LV_ALIGN_BOTTOM_LEFT, m, -(f->micro.cell_h + 1));

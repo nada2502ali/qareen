@@ -18,6 +18,7 @@
 #include "hb_netmgr.h"
 #include "hb_apps.h"
 #include "hb_boottrust.h"
+#include "hb_bootfault.h"
 #include "qareen.h"
 
 static void boot_sequence(void)
@@ -39,7 +40,15 @@ static void boot_sequence(void)
 void qareen_start(void)
 {
     hb_log_init();
-    hb_config_init();
+    /* Q384: this result was discarded, so a device whose settings store would not open booted with no console
+     * PIN, no grants, no case identity and no record count, and said so nowhere. The note is read by the boot
+     * screen's READY line. */
+    const hb_result_t cfg = hb_config_init();
+    if (cfg != HB_OK) {
+        hb_boot_fault_note("the settings store",
+                           "the console PIN, the grants, the case identity and the record count", cfg);
+        HB_LOGE("boot", "%s", hb_boot_fault());
+    }
     hb_event_init();
     hb_perm_init();
     hb_scope_init();
