@@ -47,6 +47,11 @@ void stub_storage_set(bool mounted, uint32_t used_kb, uint32_t total_kb)
  * "free_kb":-1; hb_evidence_write refuses with its "needs N KB, M KB free" line. */
 static hb_result_t s_usage_rc = HB_OK;
 void stub_storage_usage_rc(hb_result_t rc) { s_usage_rc = rc; }
+/* The unit id a host test sees. Set by a test that wants two different units; the default is a real
+ * twelve-hex id so a record written here looks like a record written on a device. */
+static const char *s_stub_unit = "QR-0123456789AB";
+void hb_stub_set_unit_id(const char *id) { s_stub_unit = id ? id : "QR-UNASSIGNED"; }
+const char *hb_hal_unit_id(void) { return s_stub_unit; }
 bool hb_hal_storage_mounted(void) { return s_mounted; }
 hb_result_t hb_hal_storage_usage(uint32_t *u, uint32_t *t)
 {

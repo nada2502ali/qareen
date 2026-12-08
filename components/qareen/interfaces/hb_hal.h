@@ -8,6 +8,14 @@
 
 typedef enum { HB_BUS_NONE = 0, HB_BUS_I2C, HB_BUS_SPI, HB_BUS_UART, HB_BUS_USB, HB_BUS_INTERNAL } hb_bus_t;
 
+// Queue item 2: the unit's own identity, from the whole factory MAC, twelve hex characters. It is the
+// only identity the part gives us before provisioning, and it is what a record uses to say which device
+// observed something. A MAC that is all zeros or all ones is a real value on some parts and on some
+// clones; two such devices formatting it would produce the same id, so this refuses to fabricate one and
+// returns "QR-UNASSIGNED" instead. A record that says the device does not know what it is beats a record
+// that states a falsehood in the shape of a fact.
+const char *hb_hal_unit_id(void);
+
 typedef struct {
     char name[24];
     char profile[20];

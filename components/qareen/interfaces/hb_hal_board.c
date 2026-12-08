@@ -55,6 +55,27 @@ static uint8_t cc1101_read_reg(uint8_t reg)
 }
 
 
+static char s_unit_id[20];
+
+const char *hb_hal_unit_id(void) { return s_unit_id[0] ? s_unit_id : "QR-UNASSIGNED"; }
+
+/* Twelve hex characters from all six MAC bytes. The three-byte device_id above is an access-point suffix
+ * and is deliberately left alone; an identity a record carries has to be as wide as the part gives us. */
+static void unit_id_from_mac(const uint8_t mac[6])
+{
+    bool all0 = true, allf = true;
+    for (int i = 0; i < 6; i++) {
+        if (mac[i] != 0x00) all0 = false;
+        if (mac[i] != 0xFF) allf = false;
+    }
+    if (all0 || allf) {
+        snprintf(s_unit_id, sizeof s_unit_id, "QR-UNASSIGNED");
+        return;
+    }
+    snprintf(s_unit_id, sizeof s_unit_id, "QR-%02X%02X%02X%02X%02X%02X",
+             mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+}
+
 void hb_hal_init(void)
 {
     memset(&s_board, 0, sizeof(s_board));
@@ -68,6 +89,7 @@ void hb_hal_init(void)
 
     uint8_t mac[6] = { 0 };
     esp_read_mac(mac, ESP_MAC_WIFI_STA);
+    unit_id_from_mac(mac);
     snprintf(s_board.device_id, sizeof(s_board.device_id), "QR-%02X%02X%02X", mac[3], mac[4], mac[5]);
     snprintf(s_board.name, sizeof(s_board.name), "%s", bp->name);
     snprintf(s_board.profile, sizeof(s_board.profile), "%s", bp->id);

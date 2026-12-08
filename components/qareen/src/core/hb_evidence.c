@@ -3,6 +3,8 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "hb_store.h"
+#include "hb_hal.h"
+#include "hb_time.h"
 
 /* The margin a record keeps in hand: enough for the metadata, the index line, the chain
  * state and one more record's worth of headroom, so the chain does not fail on the last
@@ -57,6 +59,11 @@ _Static_assert(HB_EVIDENCE_INDEX_CAP <= HB_CHAIN_RECORD_MAX,
                "the index line must fit the record budget, or a record can be chained and never listed");
 
 static char s_case[24] = "CASE-0001";
+/* Queue item 2: the unit this build is running on, as the HAL reports it. Empty until init. */
+static char s_unit[20];
+/* The constant every unit shipped with before item 2. A store that still holds it is treated as unassigned,
+ * so a unit that has run the previous build stops sharing an id with every other unit. */
+#define HB_CASE_OLD_CONSTANT "CASE-0001"
 static char s_case_name[40] = "unassigned";
 static size_t s_count;
 // The chain head and the number of records it covers. Loaded from the case
@@ -281,9 +288,71 @@ static hb_result_t hash_file(const char *path, char *out_hex, size_t on)
     return HB_OK;
 }
 
+/* How many engagements the card already holds. Used only to keep the sequence from going backwards after
+ * NVS is erased: a card with cases on it is evidence that those ids were used. */
+static uint32_t case_dir_count(void)
+{
+    char dir[64];
+    snprintf(dir, sizeof dir, "%s/cases", hb_hal_storage_root());
+    DIR *d = opendir(dir);
+    if (!d) return 0;
+    uint32_t n = 0;
+    struct dirent *e;
+    while ((e = readdir(d)) != NULL) {
+        if (e->d_name[0] == '.') continue;
+        n++;
+    }
+    closedir(d);
+    return n;
+}
+
+/* The counter is the uniqueness source, so it only ever goes up. A stored value below what the card holds
+ * is raised to the card's count, never lowered, and the next id is one above that. */
+static uint32_t case_seq_next(void)
+{
+    char v[16], nb[16];
+    hb_config_get_str("case_seq", v, sizeof v, "0");
+    unsigned long cur = strtoul(v, NULL, 10);
+    const uint32_t dirs = case_dir_count();
+    if (cur < (unsigned long)dirs) cur = dirs;
+    const uint32_t n = (uint32_t)cur + 1;
+    snprintf(nb, sizeof nb, "%u", (unsigned)n);
+    hb_config_set_str("case_seq", nb);
+    return n;
+}
+
+hb_result_t hb_evidence_case_new(const char *name)
+{
+    const uint32_t n = case_seq_next();
+    char id[sizeof s_case];
+    struct tm tmv;
+    const time_t t = (time_t)hb_time_unix();
+    /* The date is decoration and the counter is the fact. A clock that has not been disciplined is not
+     * allowed to name a case, the same rule the records apply to time_unix - so an undisciplined unit
+     * produces C-U-<n>, which says plainly that the date is not part of this id. */
+    if (strcmp(hb_time_source_str(), "sntp") == 0 && t > 0 && gmtime_r(&t, &tmv) != NULL)
+        snprintf(id, sizeof id, "C-%02d%02d%02d-%03u",
+                 (tmv.tm_year + 1900) % 100, tmv.tm_mon + 1, tmv.tm_mday, (unsigned)n);
+    else
+        snprintf(id, sizeof id, "C-U-%03u", (unsigned)n);
+    return hb_evidence_case_begin(id, name);
+}
+
+const char *hb_evidence_unit_id(void) { return s_unit[0] ? s_unit : "QR-UNASSIGNED"; }
+
 hb_result_t hb_evidence_init(void)
 {
-    hb_config_get_str("case", s_case, sizeof(s_case), "CASE-0001");
+    snprintf(s_unit, sizeof s_unit, "%s", hb_hal_unit_id());
+    hb_config_get_str("case", s_case, sizeof(s_case), "");
+    /* No case yet, or the constant every unit used to share: generate one here, because the press that would
+     * have called hb_evidence_case_begin does not exist in any build. A failure to generate leaves the old
+     * behaviour rather than an empty id, and says so. */
+    if (!s_case[0] || strcmp(s_case, HB_CASE_OLD_CONSTANT) == 0) {
+        if (hb_evidence_case_new("unassigned") != HB_OK) {
+            snprintf(s_case, sizeof s_case, "%s", HB_CASE_OLD_CONSTANT);
+            HB_LOGE("evidence", "no case id could be generated; falling back to %s", s_case);
+        }
+    }
     hb_config_get_str("case_name", s_case_name, sizeof(s_case_name), "unassigned");
     s_count = 0;
     return HB_OK;
@@ -309,9 +378,10 @@ hb_result_t hb_evidence_case_begin(const char *case_id, const char *name)
     mkdir(cdir, 0777);
     FILE *cf = fopen(cpath, "w");
     if (cf) {
-        fprintf(cf, "{\"case\":\"%s\",\"name\":\"%s\",\"rules\":\"%s\",\"parser\":\"%s\","
-                    "\"fw\":\"%s\",\"anchor\":\"none\"}\n",
-                s_case, s_case_name, HB_RULES_VERSION, HB_PARSER_VERSION, HB_FW_VERSION);
+        fprintf(cf, "{\"case\":\"%s\",\"unit\":\"%s\",\"name\":\"%s\",\"rules\":\"%s\","
+                    "\"parser\":\"%s\",\"fw\":\"%s\",\"anchor\":\"none\"}\n",
+                s_case, hb_evidence_unit_id(), s_case_name, HB_RULES_VERSION, HB_PARSER_VERSION,
+                HB_FW_VERSION);
         fclose(cf);
     }
     hb_config_set_str("case", s_case);
@@ -424,10 +494,12 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
     {
         const int need = snprintf(NULL, 0,
                 "{\"file\":\"%s\",\"bytes\":%u,\"sha256\":\"%s\",\"source\":\"%s\","
-                "\"assessment\":\"%s\",\"time_unix\":%ld,\"time_source\":\"%s\","
+                "\"assessment\":\"%s\",\"unit\":\"%s\",\"case\":\"%s\","
+                "\"time_unix\":%ld,\"time_source\":\"%s\","
                 "\"monotonic_ms\":%llu,\"anchor\":\"none\",\"rules\":\"%s\",\"parser\":\"%s\",\"fw\":\"%s\"}\n",
                 filename, (unsigned)len, sha_placeholder, source_app ? source_app : "?",
                 hb_scope_current()->id[0] ? hb_scope_current()->id : "none",
+                hb_evidence_unit_id(), s_case,
                 (long)0, hb_time_source_str(), 0ULL,
                 HB_RULES_VERSION, HB_PARSER_VERSION, HB_FW_VERSION);
         if (need <= 0 || (size_t)need >= HB_CHAIN_RECORD_MAX) {
@@ -552,10 +624,12 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
     char meta[HB_CHAIN_RECORD_MAX];
     int mlen = snprintf(meta, sizeof meta,
                 "{\"file\":\"%s\",\"bytes\":%u,\"sha256\":\"%s\",\"source\":\"%s\","
-                "\"assessment\":\"%s\",\"time_unix\":%ld,\"time_source\":\"%s\","
+                "\"assessment\":\"%s\",\"unit\":\"%s\",\"case\":\"%s\","
+                "\"time_unix\":%ld,\"time_source\":\"%s\","
                 "\"monotonic_ms\":%llu,\"anchor\":\"none\",\"rules\":\"%s\",\"parser\":\"%s\",\"fw\":\"%s\"}\n",
                 fname, (unsigned)len, sha, source_app ? source_app : "?",
                 hb_scope_current()->id[0] ? hb_scope_current()->id : "none",
+                hb_evidence_unit_id(), s_case,
                 (long)t, tsrc,
                 (unsigned long long)(esp_timer_get_time() / 1000),
                 HB_RULES_VERSION, HB_PARSER_VERSION, HB_FW_VERSION);
