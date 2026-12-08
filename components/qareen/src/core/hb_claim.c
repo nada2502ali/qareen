@@ -1,6 +1,6 @@
 #include "hb_claim.h"
 
-hb_claim_t hb_claim_from_rules(int independent_rules, bool fact_rule)
+hb_detect_claim_t hb_detect_claim_from_rules(int independent_rules, bool fact_rule)
 {
     if (fact_rule) return HB_CLAIM_FACT;
     if (independent_rules >= 2) return HB_CLAIM_MEDIUM;
@@ -8,7 +8,7 @@ hb_claim_t hb_claim_from_rules(int independent_rules, bool fact_rule)
     return HB_CLAIM_UNKNOWN;
 }
 
-const char *hb_claim_label(hb_claim_t c)
+const char *hb_detect_claim_label(hb_detect_claim_t c)
 {
     switch ((int)c) {
     case HB_CLAIM_FACT:   return "observed";

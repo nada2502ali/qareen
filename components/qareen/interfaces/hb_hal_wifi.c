@@ -329,6 +329,21 @@ fail:
 
 uint32_t hb_hal_wifi_csi_count(void) { return s_csi_count; }
 
+static volatile uint8_t s_channel;
+
+hb_result_t hb_hal_wifi_set_channel(const char *owner, uint8_t channel)
+{
+    if (!owner || channel < 1 || channel > 13) return HB_ERR_ARG;
+    if (hb_hal_radio_killed()) return HB_ERR_BUSY;
+    if (!cap_hold_find(owner)) return HB_ERR_BUSY;  /* not the capture holder */
+    if (ensure_init() != HB_OK) return HB_ERR_NO_HW;
+    if (esp_wifi_set_channel(channel, WIFI_SECOND_CHAN_NONE) != ESP_OK) return HB_ERR;
+    s_channel = channel;
+    return HB_OK;
+}
+
+uint8_t hb_hal_wifi_channel(void) { return s_channel; }
+
 hb_result_t hb_hal_wifi_promiscuous(const char *owner, bool on,
                                    void (*cb)(const uint8_t *frame, int len, int8_t rssi))
 {

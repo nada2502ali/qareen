@@ -217,6 +217,13 @@ hb_result_t hb_hal_wifi_scan(uint32_t timeout_ms, size_t *count);
 size_t hb_hal_wifi_results(hb_wifi_ap_t *out, size_t max);
 // Passive monitoring: frames go to the callback, nothing is transmitted.
 hb_result_t hb_hal_wifi_promiscuous(const char *owner, bool on, void (*cb)(const uint8_t *frame, int len, int8_t rssi));
+/* Channel hopping for the passive monitor: only the capture holder may move
+ * the receiver, and only while it holds capture. The defense note has always
+ * described a 13-channel sweep; this is the call that makes the sweep real
+ * instead of a sentence about one (QAR-H07). Receive-only: setting the
+ * channel transmits nothing. */
+hb_result_t hb_hal_wifi_set_channel(const char *owner, uint8_t channel);
+uint8_t hb_hal_wifi_channel(void);   /* 0 until a holder sets one */
 
 // --- ble ---------------------------------------------------------------------
 bool hb_hal_ble_present(void);
@@ -263,6 +270,7 @@ hb_result_t hb_hal_wifi_csi(const char *owner, bool on, void (*cb)(const int8_t 
 uint32_t hb_hal_wifi_csi_count(void);
 
 // --- ir ----------------------------------------------------------------------
+bool hb_hal_ir_present(void);
 bool hb_hal_ir_present(void);
 hb_result_t hb_hal_ir_send_nec(uint16_t addr, uint8_t cmd);
 

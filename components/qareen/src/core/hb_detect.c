@@ -74,6 +74,40 @@ static size_t s_probe_head, s_probe_n;
 static uint32_t s_probe_fired_at;
 static baseline_t s_base[MAX_BASE];
 static size_t s_base_n;
+static hb_finding_t s_findings[HB_FINDINGS_RETAINED];
+static size_t s_findings_head, s_findings_n;
+static uint32_t s_findings_total, s_findings_overwritten;
+static uint32_t s_rule_counts[HB_RULE_COUNT];
+
+static void retain_findings(const hb_finding_t *found, size_t n)
+{
+    for (size_t i = 0; i < n; i++) {
+        if ((unsigned)found[i].rule < (unsigned)HB_RULE_COUNT)
+            s_rule_counts[found[i].rule]++;
+        if (s_findings_n == HB_FINDINGS_RETAINED) s_findings_overwritten++;
+        s_findings[s_findings_head % HB_FINDINGS_RETAINED] = found[i];
+        s_findings_head++;
+        if (s_findings_n < HB_FINDINGS_RETAINED) s_findings_n++;
+        s_findings_total++;
+    }
+}
+
+size_t hb_detect_findings(hb_finding_t *out, size_t max)
+{
+    if (!out || max == 0) return 0;
+    const size_t n = s_findings_n < max ? s_findings_n : max;
+    const size_t start = s_findings_head - s_findings_n;
+    for (size_t i = 0; i < n; i++)
+        out[i] = s_findings[(start + i) % HB_FINDINGS_RETAINED];
+    return n;
+}
+
+uint32_t hb_detect_finding_total(void) { return s_findings_total; }
+uint32_t hb_detect_finding_overwritten(void) { return s_findings_overwritten; }
+uint32_t hb_detect_rule_count(hb_rule_t rule)
+{
+    return (unsigned)rule < (unsigned)HB_RULE_COUNT ? s_rule_counts[rule] : 0;
+}
 
 void hb_detect_reset(void)
 {
@@ -87,6 +121,10 @@ void hb_detect_reset(void)
      * HB_RULE_TWIN_BASELINE stayed armed and unable to fire. The reset resets everything,
      * which is what its name says. */
     memset(s_base, 0, sizeof(s_base)); s_base_n = 0;
+    memset(s_findings, 0, sizeof(s_findings));
+    s_findings_head = s_findings_n = 0;
+    s_findings_total = s_findings_overwritten = 0;
+    memset(s_rule_counts, 0, sizeof(s_rule_counts));
     HB_LOGI("detect", "tables cleared, baseline included");
 }
 
@@ -508,22 +546,24 @@ static size_t rule_twin(const hb_frame_t *f, hb_finding_t *out, size_t max)
 size_t hb_detect_feed(const hb_frame_t *f, hb_finding_t *out, size_t max)
 {
     if (!f || !out || max == 0) return 0;
+    size_t n = 0;
     switch (f->type) {
     case HB_FR_DEAUTH:
-    case HB_FR_DISASSOC: {
-        size_t n = rule_deauth(f, out, max);
-        return n;
-    }
-    case HB_FR_BEACON: {
-        size_t n = rule_beacon(f, out, max);
+    case HB_FR_DISASSOC:
+        n = rule_deauth(f, out, max);
+        break;
+    case HB_FR_BEACON:
+        n = rule_beacon(f, out, max);
         n += rule_twin(f, out + n, max - n);
-        return n;
-    }
+        break;
     case HB_FR_PROBE_REQ:
-        return rule_probe(f, out, max);
+        n = rule_probe(f, out, max);
+        break;
     default:
         return 0;
     }
+    retain_findings(out, n);
+    return n;
 }
 
 /* One 802.11 management frame, parsed with every read bounded by len. The element

@@ -288,6 +288,50 @@ int main(void)
         CHECK(hb_detect_feed_raw(fr, 10, -50, 6, 1300u, raw, 4) == 0, "raw: a 10 byte frame is refused");
     }
 
-    printf("%d passed, %d failed\n", s_pass, s_fail);
+    /* --- retained findings: the mirror keeps what it decided (QAR-H07) -------
+     * A finding used to live only in the caller's buffer. The engine now
+     * retains the newest findings, counts by rule, and counts overwrites. */
+    {
+        hb_detect_reset();
+        for (int i = 0; i < 150; i++) {
+            frame(&f, HB_FR_PROBE_REQ, "", HB_SEC_OPEN, 0, 0, HB_PMF_NONE,
+                  (uint8_t)(i & 0xff), 6, 1000u + (uint32_t)i * 10u);
+            n = hb_detect_feed(&f, out, 8);
+        }
+        CHECK(hb_detect_rule_count(HB_RULE_PROBE) == 1,
+              "retained: probe flood counted by rule");
+        CHECK(hb_detect_finding_total() == 1, "retained: total counts the finding");
+        hb_finding_t kept[HB_FINDINGS_RETAINED];
+        CHECK(hb_detect_findings(kept, HB_FINDINGS_RETAINED) == 1 &&
+              kept[0].rule == HB_RULE_PROBE && kept[0].chan == 6,
+              "retained: newest finding readable with its channel");
+        CHECK(hb_detect_finding_overwritten() == 0,
+              "retained: nothing overwritten below the ring size");
+        hb_detect_reset();
+        CHECK(hb_detect_finding_total() == 0 &&
+              hb_detect_findings(kept, HB_FINDINGS_RETAINED) == 0,
+              "retained: reset clears the ring and the counts");
+    }
+
+    /* Raw probe requests reach the engine: the shipped path parses subtype 4,
+     * which the app used to return before feeding (QAR-H07). */
+    {
+        hb_detect_reset();
+        uint8_t fr[40];
+        memset(fr, 0, sizeof fr);
+        fr[0] = 0x40;                                  /* probe request */
+        memset(&fr[4], 0xFF, 6);
+        fr[10] = 0x02;                                 /* transmitter */
+        memset(&fr[16], 0xFF, 6);                      /* broadcast BSSID */
+        size_t rn = 0;
+        for (int i = 0; i < 150; i++)
+            rn = hb_detect_feed_raw(fr, 24, -50, 11, 1000u + (uint32_t)i * 10u, out, 8);
+        CHECK(hb_detect_rule_count(HB_RULE_PROBE) == 1,
+              "raw probe: a burst through the parser fires R3 once");
+        CHECK(rn == 0 || out[0].chan == 11,
+              "raw probe: the finding carries the swept channel");
+    }
+
+    printf("test_detect: %d passed, %d failed\n", s_pass, s_fail);
     return s_fail ? 1 : 0;
 }

@@ -86,6 +86,18 @@ typedef struct {
 
 void hb_detect_reset(void);
 
+/* Retained findings: the mirror keeps what it decided. A finding used to live
+ * only in the caller's stack buffer, so every rule except the twin counters
+ * the app happened to keep was discarded as soon as the callback returned
+ * (QAR-H07). The engine now retains the newest findings in a fixed ring,
+ * counts every finding by rule, and counts how many the ring overwrote, so
+ * "nothing happened" and "the record rolled over" are different facts. */
+#define HB_FINDINGS_RETAINED 16
+size_t hb_detect_findings(hb_finding_t *out, size_t max);  /* oldest retained first */
+uint32_t hb_detect_finding_total(void);
+uint32_t hb_detect_finding_overwritten(void);
+uint32_t hb_detect_rule_count(hb_rule_t rule);
+
 // A baseline entry is a network the owner has recorded: the SSID, the security
 // it had, and one BSSID. Storing it is a privacy decision (file 19, 19.6).
 bool hb_detect_baseline_add(const char *ssid, uint8_t sec, const uint8_t bssid[6]);

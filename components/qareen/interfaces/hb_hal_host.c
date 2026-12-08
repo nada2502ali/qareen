@@ -187,6 +187,16 @@ hb_result_t hb_hal_wifi_promiscuous(const char *owner, bool on, void (*cb)(const
     (void)cb;
     return on ? cap_take(owner) : cap_drop(owner);
 }
+static uint8_t s_host_channel;
+hb_result_t hb_hal_wifi_set_channel(const char *owner, uint8_t channel)
+{
+    if (!owner || channel < 1 || channel > 13) return HB_ERR_ARG;
+    if (hb_hal_radio_killed()) return HB_ERR_BUSY;
+    if (!cap_hold_find(owner)) return HB_ERR_BUSY;
+    s_host_channel = channel;
+    return HB_OK;
+}
+uint8_t hb_hal_wifi_channel(void) { return s_host_channel; }
 bool hb_hal_ir_present(void) { return false; }
 hb_result_t hb_hal_ir_send_nec(uint16_t a, uint8_t c) { (void)a; (void)c; return HB_ERR_NO_HW; }
 bool hb_hal_nfc_present(void) { return true; }

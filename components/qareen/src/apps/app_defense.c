@@ -4,6 +4,7 @@
 #include "hb_log.h"
 #include "hb_rsn.h"
 #include "hb_detect.h"
+#include "hb_baseline.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -28,12 +29,16 @@
 typedef struct { uint8_t bssid[6]; uint8_t n; } bss_seen_t;
 static bss_seen_t s_bss[MAX_BSS];
 static volatile int s_nbss;
-static volatile uint32_t s_deauth, s_beacon, s_frames, s_twin;
+static volatile uint32_t s_deauth, s_beacon, s_probe, s_frames;
+static volatile uint8_t s_channel;
+static volatile uint32_t s_hop_errors;
 static volatile uint8_t s_pmf_capable, s_pmf_required, s_sae;
 static uint32_t s_seen_at_poll;
 static uint8_t s_idle_polls;
 static char s_ssid[MAX_SSID][33];
 static uint8_t s_bssid[MAX_SSID][6];
+static uint8_t s_sec[MAX_SSID];   /* hb_sec_class_t, for baseline capture */
+static char s_baseline_status[64];
 static volatile int s_nssid;
 static bool s_monitoring;
 /* Q407: the monitor's hold is a lease. The name is for the log. */
@@ -85,25 +90,29 @@ static void frame_cb(const uint8_t *f, int len, int8_t rssi)
 
     if (sub == 12 || sub == 10) { s_deauth++; }            // deauth / disassoc
     else if (sub == 8 && len >= 38) { s_beacon++; }        // beacon
+    else if (sub == 4) { s_probe++; }                       // probe request
     else return;
 
     /* The rules are the engine's, not this file's. It parses the same frame the
      * app just counted and answers with findings, so the verdict on screen comes
      * from the code the host suite tests (Q14). Counting frames is not a rule and
-     * stays here; deciding that two BSSIDs carrying one SSID is a twin is. */
+     * stays here; deciding that two BSSIDs carrying one SSID is a twin is.
+     * Probe requests reach the engine too: they used to return above this
+     * point, so the probe-flood rule existed and no frame could ever feed it
+     * (QAR-H07). Findings are retained by the engine; this callback keeps no
+     * private copy to discard. The channel is the one the sweep is dwelling
+     * on, not the zero every finding used to carry. */
     {
         hb_finding_t found[4];
-        const size_t nf = hb_detect_feed_raw(f, (size_t)len, rssi, 0, now_ms(),
-                                             found, sizeof found / sizeof found[0]);
-        for (size_t k = 0; k < nf; k++)
-            if (found[k].rule == HB_RULE_TWIN_BSSID || found[k].rule == HB_RULE_TWIN_SEC ||
-                found[k].rule == HB_RULE_TWIN_BASELINE || found[k].rule == HB_RULE_OPEN_DOWNGRADE)
-                s_twin++;
+        (void)hb_detect_feed_raw(f, (size_t)len, rssi, s_channel, now_ms(),
+                                 found, sizeof found / sizeof found[0]);
     }
     if (sub != 8) return;
 
     const uint8_t *bssid = f + 16;
     bool seen_ssid = false;
+    uint8_t sec_class = HB_CLASS_OPEN;
+    int ssid_idx = -1;
     int i = 36;
     while (i + 1 < len) {
         uint8_t id = f[i], l = f[i + 1];
@@ -117,12 +126,15 @@ static void frame_cb(const uint8_t *f, int len, int8_t rssi)
             for (int k = 0; k < s_nssid; k++)
                 if (strcmp(s_ssid[k], name) == 0) { found = k; break; }
             if (found >= 0) {
+                ssid_idx = found;
                 // The twin verdict is the engine's (above); this list only names
                 // the networks the radio has heard.
             } else if (s_nssid < MAX_SSID) {
+                ssid_idx = s_nssid;
                 strncpy(s_ssid[s_nssid], name, 32);
                 s_ssid[s_nssid][32] = 0;
                 memcpy(s_bssid[s_nssid], bssid, 6);
+                s_sec[s_nssid] = HB_CLASS_OPEN;
                 s_nssid++;
             }
         } else if (id == 48) {
@@ -134,10 +146,12 @@ static void frame_cb(const uint8_t *f, int len, int8_t rssi)
                 if (r.pmf_capable) s_pmf_capable = 1;
                 if (r.pmf_required) s_pmf_required = 1;
                 if (r.sae) s_sae = 1;
+                sec_class = r.sae ? HB_CLASS_WPA3_PSK : HB_CLASS_WPA2_PSK;
             }
         }
         i += 2 + l;
     }
+    if (ssid_idx >= 0) s_sec[ssid_idx] = sec_class;
 }
 
 /* Q364: this returned void, so the radio refusal died here and the manager set RUNNING over it: the app list
@@ -151,7 +165,10 @@ static hb_result_t start_monitor(void)
         snprintf(what, sizeof(what), "the radio, held by %s", hb_hal_radio_owner());
         return hb_app_refuse(what);
     }
-    s_deauth = s_beacon = s_frames = s_twin = 0;
+    s_deauth = s_beacon = s_probe = s_frames = 0;
+    s_channel = 0;
+    s_hop_errors = 0;
+    s_baseline_status[0] = 0;
     s_pmf_capable = s_pmf_required = s_sae = 0;
     s_nssid = 0;
     s_nbss = 0;
@@ -162,9 +179,47 @@ static hb_result_t start_monitor(void)
         if (s_held) { hb_hal_radio_release(&s_lease); s_held = false; }
         return hb_app_refuse("the monitor interface, which would not go into promiscuous mode");
     }
+    /* The sweep the note describes starts here: dwell on channel 1, then hop
+     * every 400 ms from the poll timer. A monitor that cannot move the
+     * receiver is not sweeping, and saying so is better than a page that
+     * describes 13 channels while hearing one. */
+    if (hb_hal_wifi_set_channel("defense", 1) != HB_OK) {
+        hb_hal_wifi_promiscuous("defense", false, NULL);
+        if (s_held) { hb_hal_radio_release(&s_lease); s_held = false; }
+        return hb_app_refuse("the receiver channel, which would not move");
+    }
+    s_channel = 1;
     s_monitoring = true;
-    HB_LOGI("defense", "passive monitor started");
+    HB_LOGI("defense", "passive monitor started, sweeping 13 channels");
     return HB_OK;
+}
+
+static void hop_channel(void)
+{
+    if (!s_monitoring) return;
+    const uint8_t next = (uint8_t)(s_channel % 13 + 1);
+    if (hb_hal_wifi_set_channel("defense", next) == HB_OK) s_channel = next;
+    else s_hop_errors++;   /* counted and drawn; a sweep that stopped moving must not look like one */
+}
+
+/* Baseline capture is an explicit press, never automatic: marking a network
+ * known silences a detection, so it goes through the gated writer and the
+ * record names the network. The first heard SSID is the candidate; the
+ * status line says which one was captured or why the gate refused. */
+static void baseline_cb(lv_event_t *e)
+{
+    (void)e;
+    if (s_nssid == 0) {
+        snprintf(s_baseline_status, sizeof s_baseline_status, "no network heard yet");
+    } else {
+        const hb_result_t r = hb_baseline_set(s_ssid[0], s_sec[0], s_bssid[0], false,
+                                              "defense:baseline");
+        if (r == HB_OK)
+            snprintf(s_baseline_status, sizeof s_baseline_status, "known: %.24s", s_ssid[0]);
+        else
+            snprintf(s_baseline_status, sizeof s_baseline_status, "refused: %s", hb_result_name(r));
+    }
+    /* refresh is defined below; the poll timer redraws within 600 ms. */
 }
 
 static void stop_monitor(void)
@@ -173,6 +228,7 @@ static void stop_monitor(void)
     hb_hal_wifi_promiscuous("defense", false, NULL);
     if (s_held) { hb_hal_radio_release(&s_lease); s_held = false; }
     s_monitoring = false;
+    s_channel = 0;
 }
 
 static void refresh(void)
@@ -198,10 +254,18 @@ static void refresh(void)
     } else {
         s_idle_polls = 0;
     }
-    if (!s_monitoring) snprintf(b, sizeof(b), "stopped");
+    if (hb_hal_radio_killed())
+        snprintf(b, sizeof(b), "KILLED: %s", hb_hal_radio_kill_reason());
+    else if (!s_monitoring) snprintf(b, sizeof(b), "stopped");
     else if (s_idle_polls >= 2) snprintf(b, sizeof(b), "MONITORING, NO FRAMES");
     else snprintf(b, sizeof(b), "MONITORING");
-    hb_app_row(s_list, "State", b, !s_monitoring ? HB_C_DISABLED : (s_idle_polls >= 2 ? HB_C_WARN : HB_C_OK));
+    hb_app_row(s_list, "State", b, hb_hal_radio_killed() ? HB_C_DANGER
+               : !s_monitoring ? HB_C_DISABLED : (s_idle_polls >= 2 ? HB_C_WARN : HB_C_OK));
+    if (s_monitoring) {
+        snprintf(b, sizeof(b), "%u of 13%s", (unsigned)hb_hal_wifi_channel(),
+                 s_hop_errors ? " (hop errors)" : "");
+        hb_app_row(s_list, "Channel", b, s_hop_errors ? HB_C_WARN : HB_C_TXT);
+    }
     // Frames and our own drops on one row: the count is only worth reading next
     // to what this callback threw away to keep it.
     uint32_t cap_frames = 0, cap_drops = 0;
@@ -212,8 +276,39 @@ static void refresh(void)
     hb_app_row(s_list, "Beacons", b, HB_C_TXT);
     snprintf(b, sizeof(b), "%lu", (unsigned long)s_deauth);
     hb_app_row(s_list, "Deauth / disassoc", b, s_deauth ? HB_C_DANGER : HB_C_TXT);
-    snprintf(b, sizeof(b), "%lu", (unsigned long)s_twin);
-    hb_app_row(s_list, "2nd BSSID", b, s_twin ? HB_C_WARN : HB_C_TXT);
+    snprintf(b, sizeof(b), "%lu", (unsigned long)s_probe);
+    hb_app_row(s_list, "Probe requests", b, HB_C_TXT);
+    /* Findings are retained by the engine, not counted privately here and
+     * thrown away: every rule's count and the newest finding are drawn from
+     * the same record the host suite tests. */
+    {
+        const uint32_t twin = hb_detect_rule_count(HB_RULE_TWIN_BSSID)
+                            + hb_detect_rule_count(HB_RULE_TWIN_SEC)
+                            + hb_detect_rule_count(HB_RULE_TWIN_BASELINE)
+                            + hb_detect_rule_count(HB_RULE_OPEN_DOWNGRADE);
+        snprintf(b, sizeof(b), "%lu", (unsigned long)twin);
+        hb_app_row(s_list, "2nd BSSID", b, twin ? HB_C_WARN : HB_C_TXT);
+        hb_finding_t kept[HB_FINDINGS_RETAINED];
+        const size_t nk = hb_detect_findings(kept, HB_FINDINGS_RETAINED);
+        snprintf(b, sizeof(b), "%lu kept, %lu total",
+                 (unsigned long)nk, (unsigned long)hb_detect_finding_total());
+        hb_app_row(s_list, "Findings", b,
+                   hb_detect_finding_total() ? HB_C_WARN : HB_C_TXT2);
+        if (nk > 0) {
+            const hb_finding_t *last = &kept[nk - 1];
+            snprintf(b, sizeof(b), "%s ch %u", hb_rule_name(last->rule),
+                     (unsigned)last->chan);
+            hb_app_row(s_list, "Latest", b, HB_C_WARN);
+        }
+        if (hb_detect_finding_overwritten()) {
+            snprintf(b, sizeof(b), "%lu overwritten",
+                     (unsigned long)hb_detect_finding_overwritten());
+            hb_app_row(s_list, "Findings ring", b, HB_C_WARN);
+        }
+    }
+    snprintf(b, sizeof(b), "%u known%s%s", (unsigned)hb_detect_baseline_count(),
+             s_baseline_status[0] ? " - " : "", s_baseline_status);
+    hb_app_row(s_list, "Baseline", b, HB_C_TXT2);
     // What this network makes visible. PMF required means a forged deauth is
     // dropped before this radio can count it: the detector is blind here, by
     // technology and not by bug.
@@ -238,7 +333,7 @@ static void refresh(void)
     if (s_monitoring && s_frames == 0)
         hb_app_row(s_list, "Claim", "not verified: no frames", HB_C_DISABLED);
     else
-        hb_app_row(s_list, "Claim", hb_claim_label(hb_claim_from_rules(s_deauth > 0 ? 1 : 0, s_deauth > 0)),
+        hb_app_row(s_list, "Claim", hb_detect_claim_label(hb_detect_claim_from_rules(s_deauth > 0 ? 1 : 0, s_deauth > 0)),
                    s_deauth ? HB_C_WARN : HB_C_DISABLED);
     /* Q397: every rule carries a false-positive caveat and nothing drew it - the detector could be shown with
      * the caveat built and never with it read, on a device that sells honest records. Drawn only for a rule whose
@@ -249,9 +344,19 @@ static void refresh(void)
         snprintf(fp, sizeof fp, "Deauth: also %s.", hb_rule_false_positives(HB_RULE_DEAUTH));
         hb_app_note(s_list, fp, HB_C_TXT2);
     }
-    if (s_twin > 0) {
+    if (hb_detect_rule_count(HB_RULE_TWIN_BSSID) > 0) {
         char fp[200];
         snprintf(fp, sizeof fp, "Second BSSID: also %s.", hb_rule_false_positives(HB_RULE_TWIN_BSSID));
+        hb_app_note(s_list, fp, HB_C_TXT2);
+    }
+    if (hb_detect_rule_count(HB_RULE_PROBE) > 0) {
+        char fp[200];
+        snprintf(fp, sizeof fp, "Probe flood: also %s.", hb_rule_false_positives(HB_RULE_PROBE));
+        hb_app_note(s_list, fp, HB_C_TXT2);
+    }
+    if (hb_detect_rule_count(HB_RULE_BEACON) > 0) {
+        char fp[200];
+        snprintf(fp, sizeof fp, "Beacon flood: also %s.", hb_rule_false_positives(HB_RULE_BEACON));
         hb_app_note(s_list, fp, HB_C_TXT2);
     }
 
@@ -270,7 +375,14 @@ static void refresh(void)
     hb_app_list_more(s_list, "More SSIDs", s_nssid < 3 ? s_nssid : 3, s_nssid);
 }
 
-static void poll_cb(lv_timer_t *t) { (void)t; refresh(); }
+static uint8_t s_poll_ticks;
+static void poll_cb(lv_timer_t *t)
+{
+    (void)t;
+    s_poll_ticks++;
+    if (s_poll_ticks % 2 == 0) hop_channel();   /* 400 ms dwell */
+    if (s_poll_ticks % 3 == 0) refresh();       /* 600 ms redraw */
+}
 
 static void toggle_cb(lv_event_t *e)
 {
@@ -287,6 +399,7 @@ static lv_obj_t *view(lv_obj_t *parent)
     // the bar. Inside the scroll it stays readable and the button stays on screen.
     lv_obj_t *bar = hb_app_bar(parent);
     hb_button(bar, "START / STOP", HB_C_OK, toggle_cb, NULL);
+    hb_button(bar, "BASELINE", HB_C_BLUE, baseline_cb, NULL);
     lv_obj_update_layout(bar);
     const int body_h = hb_app_body_for((int)lv_obj_get_height(bar));
     lv_obj_t *p = hb_app_panel(parent, "WIRELESS DEFENSE", body_h);
@@ -294,7 +407,8 @@ static lv_obj_t *view(lv_obj_t *parent)
     lv_obj_set_style_pad_row(body, 2, 0);
     s_list = body;
     lv_obj_move_to_index(p, 0);
-    s_poll = lv_timer_create(poll_cb, 600, NULL);
+    s_poll_ticks = 0;
+    s_poll = lv_timer_create(poll_cb, 200, NULL);
     refresh();
     hb_app_body_fit(body);
     return body;
