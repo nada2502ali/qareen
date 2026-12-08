@@ -144,7 +144,114 @@ def fix_citations(root):
         q.write_text(q.read_text(encoding="utf-8").replace("Q477", "the row this checker reports"), encoding="utf-8")
 
 
+def break_result_codes(root):
+    """Two result codes on one value."""
+    _sub(root, "components/qareen/src/core/hb_types.h", "    HB_ERR_NOMEM = -4,", "    HB_ERR_NOMEM = -3,")
+
+
+def break_web_token_transport(root):
+    """The token read out of the query string instead of a header (Q426)."""
+    rel = "components/qareen/src/net/hb_web.c"
+    old = '    if (!token_ok(r)) return deny(r, "token required");'
+    _sub(root, rel, old, '    const char *nc_probe = hb_query_key_value(r->uri, "token");\n' + old)
+
+
+def break_auth_record(root):
+    """The authorisation record's write result discarded (Q22)."""
+    _sub(root, "components/qareen/src/core/hb_app.c",
+         'const hb_result_t wr = hb_evidence_write("authorisation.log"',
+         '(void)hb_evidence_write("authorisation.log"')
+
+
+def break_chain_reload(root):
+    """A reader of the chain that does not reload it first (Q3).
+
+    The plant has to land in a READER. The first chain_load() in the file sits in an owner function the
+    check excludes by name, so deleting that one changes nothing and the control measures nothing - which
+    is what the first version of this plant did.
+    """
+    rel = "components/qareen/src/core/hb_evidence.c"
+    lines = (root / rel).read_text(encoding="utf-8").splitlines(True)
+    start = next(i for i, l in enumerate(lines) if l.startswith("hb_result_t hb_evidence_verify(char *why"))
+    for i in range(start, min(start + 40, len(lines))):
+        if lines[i].strip() == "chain_load();":
+            del lines[i]
+            (root / rel).write_text("".join(lines), encoding="utf-8")
+            return
+    raise SystemExit("plant anchor missing: no chain_load() inside hb_evidence_verify")
+
+
+def break_count_raise(root):
+    """The append before the count is raised (Q2)."""
+    rel = "components/qareen/src/core/hb_evidence.c"
+    _sub(root, rel, "        const hb_result_t hr = case_hw_raise(s_chain.count + 1);",
+         "    hb_chain_append(&s_chain, meta, (size_t)mlen);\n        const hb_result_t hr = case_hw_raise(s_chain.count + 1);")
+
+
+def break_records(root):
+    """A state change that reaches no record path."""
+    rel = "components/qareen/src/core/hb_scope.c"
+    _sub(root, rel, "bool hb_scope_active(void)\n{", "bool hb_scope_active(void)\n{\n    hb_perm_grant(0);")
+
+
+def fix_register(root):
+    """The cited row exists: Q477 gets a row, and the page is regenerated from it.
+
+    This is the drop's own effect reduced to one row. Without it the control's green side is the tree as it
+    stands, where the checker is red for the citation the parent ruled not to chase - and a control that
+    cannot reach green on either side measures nothing.
+    """
+    aud = root / "docs" / "AUDIT"
+    rows = (aud / "register-open.txt").read_text(encoding="utf-8").splitlines()
+    if not any(l.startswith("Q477 |") for l in rows):
+        rows.append("Q477 | open | measured@control | read | control row: the event bus publishes to no "
+                    "subscriber, so every published event reaches nobody")
+        (aud / "register-open.txt").write_text("\n".join(rows) + "\n", encoding="utf-8")
+        vs = (aud / "verdicts.txt").read_text(encoding="utf-8").splitlines()
+        if not any(l.startswith("Q477 |") for l in vs):
+            vs.append("Q477 | defect | medium | control row")
+            (aud / "verdicts.txt").write_text("\n".join(vs) + "\n", encoding="utf-8")
+    for tool in ("gen_verdicts.py", "gen_register.py", "gen_manifest.py"):
+        subprocess.run([sys.executable, str(aud / tool)], cwd=str(aud), capture_output=True, text=True)
+
+
+def break_register(root):
+    """A number cited in the tree with no ledger row (the register page's own subject)."""
+    rel = "components/qareen/src/core/hb_log.c"
+    _sub(root, rel, "static bool s_persist;", "static bool s_persist;  /* Q99999 */")
+
+
+def break_rollback_boundary(root):
+    """The sentence beside the count comparison softened, so a reader meets a claim the device cannot keep."""
+    _sub(root, "components/qareen/src/core/hb_evidence.c",
+         "card-only-rollback detector", "rollback check")
+
+
+def break_token_display(root):
+    """A screen that prints the token in the clear."""
+    rel = "components/qareen/src/ui/screen_settings.c"
+    _sub(root, rel, 'return s_token_shown ? hb_netmgr_token() : "masked - press Reveal";',
+         "return hb_netmgr_token();")
+
+
+def break_absence_proof(root):
+    """A function that reports absence without having tested for it."""
+    rel = "components/qareen/src/core/hb_scope.c"
+    _sub(root, rel, "bool hb_scope_active(void)\n{",
+         "static hb_result_t nc_probe_absent(void)\n{\n    return HB_ERR_NO_RECORDS;\n}\n\nbool hb_scope_active(void)\n{")
+
+
 CONTROLS = {
+    "check_absence_proof.py": {"fix": None, "break": break_absence_proof},
+    "check_register.py": {"fix": fix_register, "break": break_register},
+    "check_rollback_boundary.py": {"fix": None, "break": break_rollback_boundary},
+    "check_token_display.py": {"fix": None, "break": break_token_display},
+    "check_auth_record.py": {"fix": None, "break": break_auth_record},
+    "check_chain_reload.py": {"fix": None, "break": break_chain_reload},
+    "check_count_raise.py": {"fix": None, "break": break_count_raise},
+    "check_records.py": {"fix": None, "break": break_records},
+    "check_result_codes.py": {"fix": None, "break": break_result_codes},
+    "check_web_token_transport.py": {"fix": None, "break": break_web_token_transport},
     "check_silent_return.py": {"fix": None, "break": break_silent_return},
     "check_event_wiring.py": {"fix": fix_event_wiring, "break": None},
     "check_citations.py": {"fix": fix_citations, "break": break_citations},
@@ -185,18 +292,8 @@ UNCONTROLLED = {
     "check_tests.py": "builder's checker, no control",
     "check_ungated.py": "builder's checker, no control",
     # The audit's own, in cost order: each needs a plant on both sides.
-    "check_absence_proof.py": "control owed: plant a function that reports absence with no positive test",
-    "check_auth_record.py": "control owed: plant a discarded authorisation-record result",
-    "check_chain_reload.py": "control owed: plant a reader that skips chain_load()",
-    "check_count_raise.py": "control owed: plant the append before the raise",
-    "check_records.py": "control owed: plant a state change with no record path",
-    "check_register.py": "control owed: plant a row cited in the page but absent from the register",
-    "check_result_codes.py": "control owed: plant two codes on one value",
-    "check_rollback_boundary.py": "control owed: plant a softened rollback sentence",
-    "check_token_display.py": "control owed: plant a screen that shows a raw token",
-    "check_web_token_transport.py": "control owed: plant a query-string token read",
 }
-UNCONTROLLED_CAP = 31
+UNCONTROLLED_CAP = 21
 
 
 def run_checker(tree, name):

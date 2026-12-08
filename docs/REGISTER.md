@@ -14,6 +14,7 @@ a proof must be replayable by someone who has only the repository: a command tha
 the render binary embeds its build path, so its sha256 is comparable within one directory and not across two; the restore check for a probe is the source diffed against a copy taken before it, plus a clean tree.
 a row must name a thing in the tree and what is wrong with it: "the claim above", "see above", a bare filename and a pass reference all fail, whatever the row's length - length was never the test.
 a user-facing screen names nothing from the source: no .c or .h name, no hb_ symbol, no call with parentheses, no Q number, no register id - the screen says what the person can do now.
+every checker's excuse must name the exact thing it is excusing, at the line it is excusing it on: an excuse a nearby line can satisfy is an excuse that will one night excuse the defect the check was written for - check_scope_id excused any id write in a function that merely contained the keep_id shape, and could not see Q218 come back
 
 - **open: 166** - a row is open when it has a line in `docs/AUDIT/register-open.txt`.
   By the basis each row's own status field names: 83 read, 65 measured, 9 reopened, 2 unknown, 2 unreachable, 2 reported, 2 new, 1 frame.

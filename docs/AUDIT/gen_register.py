@@ -112,12 +112,16 @@ def stamp_header(path):
                   "a clean tree.")
     sharp_line = ("a row must name a thing in the tree and what is wrong with it: \"the claim above\", \"see above\", "
                   "a bare filename and a pass reference all fail, whatever the row's length - length was never the test.")
+    excuse_line = ("every checker's excuse must name the exact thing it is excusing, at the line it is excusing it "
+                   "on: an excuse a nearby line can satisfy is an excuse that will one night excuse the defect the "
+                   "check was written for - check_scope_id excused any id write in a function that merely "
+                   "contained the keep_id shape, and could not see Q218 come back")
     screen_line = ("a user-facing screen names nothing from the source: no .c or .h name, no hb_ symbol, no call "
                    "with parentheses, no Q number, no register id - the screen says what the person can do now.")
     keep = [l for l in lines[2:] if l.startswith("closed: derived")]
     want = ["Qareen register - open rows",
             "measured at the tree named in MANIFEST.txt: %d open, counted from the rows below, never carried "
-            "forward" % n] + keep + [legend, rule_line, gone_line, proof2_line, noop_line, replay_line, repro_line, sharp_line, screen_line]
+            "forward" % n] + keep + [legend, rule_line, gone_line, proof2_line, noop_line, replay_line, repro_line, sharp_line, screen_line, excuse_line]
     at = next((i for i, l in enumerate(lines) if re.match(r"^Q\d+ \|", l)), len(lines))
     path.write_text("\n".join(want + lines[at:]) + "\n", encoding="utf-8")
     # The append-only id list: every number this ledger has ever carried, so a later run can prove nothing
