@@ -1,5 +1,5 @@
 Qareen register - open rows
-measured at a351453fb3e890464f545e79084524654c74b739: 71 open, 35 closed by measurement (the open total is counted from the rows below, not carried forward)
+measured at a351453fb3e890464f545e79084524654c74b739: 76 open, 35 closed by measurement (the open total is counted from the rows below, not carried forward)
 basis: absent = the code is not there | unreachable = the code is there and no path reaches it | measured = a number from a probe | read = a line read and quoted
 @commit = the commit the row was last measured at. unknown = the row names no commit and predates f5413be, so treat it as older than the code around it.
 Q220 | open | measured@a351453 | every web refusal answers 401, including "file transfer is off"
@@ -73,3 +73,8 @@ Q371 | open | read@a351453 | a chain.sig that is on the card and shorter than 5 
 Q372 | open | read@a351453 | a wall token that also carries a session cap is enforced at both bounds but displayed and held at the cap alone, so the screen shows the later end while the gate refuses at the earlier one
 Q373 | open | read@a351453 | the transfer switch discards the config write result and its "read-back" proof reads the RAM copy it just set, so a switch that did not persist reports a green proof and reverts at the next boot
 Q374 | open | read@a351453 | the join stores sta_ssid and nothing reads it; the join state is RAM-only and the accessors that would report it have no caller, so a join does not survive a reboot and no surface says so
+Q375 | open | read@a351453 | a case change discards both config write results and returns HB_OK, so a case that did not persist is reported as done and the next boot files records under the previous case
+Q376 | open | read@a351453 | hash_file ignores the sha results and never checks ferror, so a card read error becomes a digest of the bytes that arrived and verify reports a tamper claim
+Q377 | open | read@a351453 | chain_load accepts a head shorter than 64 hex characters as parsed, so a truncated state file loads as valid and verify reports a head mismatch instead of an unreadable state
+Q378 | open | read@a351453 | a failed sha256 start still records the upload with an empty digest and a true proof, so the record asserts a hash it never computed
+Q379 | open | read@a351453 | the artifact count on the mission screen and the console is a RAM counter zeroed at boot and at a case change, so a rebooted device shows 0 artifacts for a case whose chain says N
