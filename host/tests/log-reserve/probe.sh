@@ -42,6 +42,16 @@ cc -O1 -g -Wall -Wextra -DHB_HOST_BUILD \
   -o "$P/probe" "$P/probe.c" "$P/hb_log_under_test.c" host/tests/stub_hal.c 2>&1 | grep -v 'implicit declaration of function .rmdir' || true
 out=$("$P/probe")
 printf '%s\n' "$out"
+# Q273: an unmeasurable volume must stop the log. The measurement runs every 32 lines, so the honest bound is
+# "far below the 100 it wrote when it failed open", not zero.
+b_lines=$(printf '%s\n' "$out" | sed -n 's/.*unmeasurable volume, 100 writes: \([0-9][0-9]*\) lines.*/\1/p')
+if [ -z "$b_lines" ]; then
+  echo "logreserve: FAIL - section B did not run"; exit 1
+elif [ "$b_lines" -ge 100 ]; then
+  echo "logreserve: FAIL - an unmeasurable volume still writes to the card (Q273): $b_lines lines"; exit 1
+else
+  echo "logreserve: an unmeasurable volume stops the log after $b_lines lines (Q273)"
+fi
 case "$out" in
   *"WRONG ANSWER"*) echo "logreserve: FAIL - hb_log_persisting() does not answer 1, 0, 1"; exit 1 ;;
   *"answers 1, 0, 1"*) echo "logreserve: persisting() answers 1, 0, 1" ;;

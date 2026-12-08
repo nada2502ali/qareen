@@ -75,6 +75,8 @@ void hb_log_init(void)
     s_head = s_count = 0;
     s_seq = s_dropped = 0;
     s_persist = false;
+    s_blocked = false;   /* a fresh init is a fresh state: the flag survived a re-init and the next section
+                          * started blocked for a reason that belonged to the section before it */
     s_file = NULL;
 }
 
@@ -122,7 +124,21 @@ void hb_log_write(hb_log_level_t lvl, const char *tag, const char *fmt, ...)
          * clears only above the floor plus hysteresis. */
         if ((s_seq & 31u) == 0) {
             uint32_t used_kb = 0, total_kb = 0;
-            if (hb_hal_storage_usage(&used_kb, &total_kb) == HB_OK && total_kb > used_kb) {
+            const hb_result_t ur = hb_hal_storage_usage(&used_kb, &total_kb);
+            if (ur != HB_OK || total_kb <= used_kb) {
+                /* Q273: a volume that cannot be measured is not a volume with room. The check used to fall
+                 * through this branch and leave the log writing, so a card whose free space the HAL could not
+                 * report got 100 lines written into the evidence reserve - the one failure the floor exists to
+                 * prevent, reached by the failure of the measurement rather than by a full card. It clears the
+                 * same way every other block does: the next measurement that answers and finds room above the
+                 * floor plus hysteresis. */
+                if (!s_blocked) {
+                    s_blocked = true;
+                    ring_push_locked(HB_LOG_WARN, "log",
+                                     ur != HB_OK ? "the volume cannot be measured: the log stopped writing to the card"
+                                                 : "no free space reported: the log stopped writing to the card");
+                }
+            } else {
                 const uint32_t free_kb = total_kb - used_kb;
                 /* Q275: a transition that happens on the glass and says nothing is the state a reader cannot
                  * act on. The ring is where the page reads; the card may be exactly what is full. */

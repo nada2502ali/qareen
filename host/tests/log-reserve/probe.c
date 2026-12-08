@@ -75,7 +75,10 @@ int main(void)
     stub_storage_usage_rc(HB_ERR);
     hb_log_set_persist(true);
     for (int i = 1; i <= 100; i++) hb_log_write(HB_LOG_INFO, "t", "line %d", i);
-    printf("  unmeasurable volume, 100 writes: %d lines written to the card\n", flines(s_log));
+    {   /* A file that was never created has no line count: -1 is "absent", and the report says 0 written. */
+        const int b_lines = flines(s_log);
+        printf("  unmeasurable volume, 100 writes: %d lines written to the card\n", b_lines < 0 ? 0 : b_lines);
+    }
     stub_storage_usage_rc(HB_OK);
 
     printf("\n=== C. rotation at 256 KB on a healthy card ===\n");
