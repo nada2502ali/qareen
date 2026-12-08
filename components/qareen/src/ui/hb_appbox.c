@@ -412,7 +412,6 @@ void hb_appbox_options(lv_obj_t *box, const hb_opt_t *opts, uint8_t n)
                                  ? (int32_t)g.face->body.cell_h + 6 : (int32_t)lf_body->line_height + 2;
     const int32_t row_micro = (int32_t)g.face->micro.cell_h + 6 > (int32_t)lf_micro->line_height + 2
                                   ? (int32_t)g.face->micro.cell_h + 6 : (int32_t)lf_micro->line_height + 2;
-    const int32_t line_h = (int32_t)lf_micro->line_height + 2;
     /* The counter is one line of the micro face, not a line plus two: on a
      * 135 px panel those two pixels were the difference between one option row
      * and two. */

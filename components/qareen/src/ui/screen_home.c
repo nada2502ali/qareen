@@ -38,28 +38,12 @@ static void tile_clicked(lv_event_t *e)
     hb_ui_open_app(id);
 }
 
-static void stat_line(lv_obj_t *panel, const hb_geo_out_t *g, const char *label,
-                      hb_stat_src_t src, const char *value, int w)
-{
-    char buf[24];
-    hb_row(panel, g, label, hb_stat_fmt(src, value, buf, sizeof buf), false, w);
-}
-
-static void count_line(lv_obj_t *panel, const hb_geo_out_t *g, const char *label,
-                       hb_cap_state_t s, int w)
-{
-    char buf[8];
-    snprintf(buf, sizeof buf, "%u", (unsigned)hb_claim_count_state(s));
-    hb_row(panel, g, label, buf, false, w);
-}
-
-static void section_label(lv_obj_t *panel, const char *text)
-{
-    lv_obj_t *l = hb_label(panel, text, HB_C_TXT2, hb_fonts()->f_xs);
-    lv_obj_set_style_pad_top(l, 8, 0);
-    lv_obj_set_style_pad_bottom(l, 2, 0);
-}
-
+/* D92 deleted the launcher's side panel, and with it the three helpers that built its rows:
+ * stat_line, count_line and section_label. They were left defined and never called, which the target
+ * compiler reported as three unused functions and nothing acted on. Dead code in a page is not
+ * harmless: the next reader sees a stat row the page is supposed to have and goes looking for the bug
+ * that stopped it drawing. Deleted rather than kept "in case": the width D92 recorded is what a
+ * future panel would be built from, not these. */
 void hb_screen_home_build(lv_obj_t *parent)
 {
     const hb_sys_state_t *st = hb_sys_state();
@@ -108,7 +92,6 @@ void hb_screen_home_build(lv_obj_t *parent)
     if (rail) lv_obj_set_pos(rail, 0, g.top);
 
     // --- tile grid
-    uint16_t grid_w = g.avail;
     // A 170 px wide panel has no room for the scope line in the header, so the
     // strip above the hints carries it instead of losing it (D78).
     bool narrow = g.w < 240;

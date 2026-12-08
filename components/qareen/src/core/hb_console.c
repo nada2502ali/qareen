@@ -16,8 +16,6 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
-#include "freertos/FreeRTOS.h"
-#include "freertos/task.h"
 #ifndef HB_HOST_BUILD
 #include "driver/uart_vfs.h"
 #include "driver/uart.h"
@@ -361,7 +359,7 @@ static void run(char *line)
             printf("RECOVERY: restarting. This image is the one that will boot again -\n"
                    "there is no second image to fall back to yet. If this image will not\n"
                    "verify, the fix is a flash from a workstation, not a reboot.\n");
-            vTaskDelay(pdMS_TO_TICKS(100));
+            hb_sys_delay_ms(100);
 #ifndef HB_HOST_BUILD
             esp_restart();
 #else
@@ -427,7 +425,7 @@ static void run(char *line)
     if (!strcmp(line, "reboot")) {
         if (console_write("reboot", body_reboot, NULL)) {
             printf("rebooting\n");
-            vTaskDelay(pdMS_TO_TICKS(100));
+            hb_sys_delay_ms(100);
 #ifndef HB_HOST_BUILD
             esp_restart();
 #else
@@ -446,7 +444,7 @@ static void console_task(void *arg)
     char line[96];
     for (;;) {
         if (fgets(line, sizeof line, stdin)) run(line);
-        else vTaskDelay(pdMS_TO_TICKS(50));
+        else hb_sys_delay_ms(50);
     }
 }
 

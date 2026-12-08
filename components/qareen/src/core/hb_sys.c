@@ -12,6 +12,8 @@
 #include "hb_log.h"
 #ifndef HB_HOST_BUILD
 #include "esp_random.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #endif
 
 /* Q199 face 2: a value that is the same for the whole boot and different at the next one.
@@ -33,6 +35,16 @@ uint32_t hb_boot_id(void)
         s_have = true;
     }
     return s_id;
+}
+
+void hb_sys_delay_ms(uint32_t ms)
+{
+#ifdef HB_HOST_BUILD
+    /* The harness drives frames by hand; a real sleep would only make the suites slower. */
+    (void)ms;
+#else
+    vTaskDelay(pdMS_TO_TICKS(ms));
+#endif
 }
 
 static hb_sys_state_t s_st;

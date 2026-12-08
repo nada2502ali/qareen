@@ -36,5 +36,11 @@ uint32_t hb_boot_id(void);
 
 void hb_sys_init(void);
 void hb_sys_tick(void);
+
+/* Sleep, in milliseconds. The platform owns this call so that no source outside the platform has to
+ * include an RTOS header to wait: the warn gate compiles each source on its own, and the host FreeRTOS
+ * stub declares no vTaskDelay, so hb_console.c failed that gate on a declaration the device build got
+ * for free from a header it happened to include. One owner, one place to change it. */
+void hb_sys_delay_ms(uint32_t ms);
 const hb_sys_state_t *hb_sys_state(void);
 const char *hb_sys_time_str(void);   // HH:MM, from the RTC/system clock

@@ -68,6 +68,6 @@ void qareen_start(void)
         hb_display_tick();
         uint32_t now = (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS);
         if (now - last > 1000) { hb_sys_tick(); last = now; }
-        vTaskDelay(pdMS_TO_TICKS(8));
+        hb_sys_delay_ms(8);
     }
 }
