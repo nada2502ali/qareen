@@ -194,7 +194,7 @@ static void collect_texts(lv_obj_t *o, FILE *j, int *count, int depth, lv_area_t
                              lm == LV_LABEL_LONG_SCROLL_CIRCULAR) && tw_px > box_px + 1;
             fprintf(j, "\",\"tr\":%d,\"x1\":%d,\"y1\":%d,\"x2\":%d,\"y2\":%d,\"v\":%d,"
                        "\"tw\":%d,\"lm\":%d,\"sh\":%d,\"sc\":%d,\"px1\":%d,\"py1\":%d,\"px2\":%d,\"py2\":%d,\"psc\":%d,\"miss\":%u,"
-                       "\"lh\":%d,\"vy1\":%d,\"vy2\":%d,\"reach\":\"%s\"",
+                       "\"lh\":%d,\"vy1\":%d,\"vy2\":%d,\"st\":%d,\"sb\":%d,\"reach\":\"%s\"",
                     cut, (int)a.x1, (int)a.y1, (int)a.x2, (int)a.y2, whole ? 1 : 0,
                     tw_px, (int)lm, (int)lv_obj_get_self_height(o),
                     scrolls ? 1 : 0,
@@ -202,6 +202,9 @@ static void collect_texts(lv_obj_t *o, FILE *j, int *count, int depth, lv_area_t
                     lv_obj_has_flag(parent, LV_OBJ_FLAG_SCROLLABLE) ? 1 : 0,
                     (unsigned)hb_text_first_missing(f, t),
                     f ? (int)f->line_height : 0, (int)vis.y1, (int)vis.y2,
+                    /* The two numbers LVGL's own scrollbar rule reads (lv_obj_scroll.c:480). reach above is a
+                     * geometric claim; these say whether the renderer agrees there is anything to scroll. */
+                    (int)lv_obj_get_scroll_top(parent), (int)lv_obj_get_scroll_bottom(parent),
                     reach_override() ? reach_override()
                                      : ((whole || !scrolls || vis.y2 >= own.y2) ? "none" : "scroll"));
             const char *src = hb_app_row_label_src(o);

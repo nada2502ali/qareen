@@ -149,6 +149,13 @@ void hb_screen_settings_build(lv_obj_t *parent)
     lv_obj_set_style_pad_row(parent, 10, 0);
     lv_obj_set_scroll_dir(parent, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(parent, LV_SCROLLBAR_MODE_AUTO);
+    /* The bar the mode asks for, drawn to the size the other pages use. AUTO alone drew LVGL's default
+     * bar: the width and colour were never set here, so a page 833 px taller than its panel had a bar
+     * nobody could see. */
+    lv_obj_set_style_width(parent, 4, LV_PART_SCROLLBAR);
+    lv_obj_set_style_bg_color(parent, hb_hex(HB_C_TXT2), LV_PART_SCROLLBAR);
+    lv_obj_set_style_bg_opa(parent, LV_OPA_70, LV_PART_SCROLLBAR);
+    lv_obj_set_style_radius(parent, 0, LV_PART_SCROLLBAR);
 
     hb_label(parent, "SETTINGS", HB_C_TXT, f->f_xl);
 
