@@ -234,7 +234,8 @@ lv_obj_t *hb_app_bar(lv_obj_t *parent)
 }
 
 static int s_bar_overflow;
-static int s_scroll_px;   /* Q286: how far the body scrolls, for the record and the sweep, never for the glass */
+static int s_hidden_px;   /* Q286/Q397: how much of the body's content is below the fold. A measurement. */
+static lv_obj_t *s_body;   /* Q397: the body whose drawn offset the record must report, not the measurement */
 static int s_label_overflow;
 int hb_app_label_overflow(void) { return s_label_overflow; }
 
@@ -266,7 +267,8 @@ void hb_app_fit_reset(void)
     s_fit_more = 0;
     s_bar_overflow = 0;
     s_label_overflow = 0;
-    s_scroll_px = 0;
+    s_hidden_px = 0;
+    s_body = NULL;
     s_rows_stacked = -1;   /* Q306: the next page's rows decide their own shape unless it asks */
 #ifdef HB_HOST_BUILD
     /* Harness fixture, labelled as one: draw the note with this text so a frame can prove the state fits the
@@ -282,9 +284,16 @@ void hb_app_fit_reset(void)
 
 const char *hb_app_fit_note(void) { return s_fit_note; }
 
-/* Q286: the scroll is measured on every page and drawn on none. The sweep prints it per page, which is where a
- * number that says "this page needs 266 px it does not have" belongs. */
-int hb_app_scroll_px(void) { return s_scroll_px; }
+/* Q397: two numbers, and they are not the same number.
+ *
+ * hb_app_scroll_px() is the offset the body is actually drawn at, read from the body itself at frame time. It
+ * was s_scroll_px, the measured amount the page would have to scroll, which meant the record could say 40 while
+ * the frame showed the top of the page - a record claiming a scroll that did not happen.
+ *
+ * hb_app_hidden_px() is that measurement, under its own name: how much of the page's content sits below the
+ * fold. A number that says "this page needs 266 px it does not have" belongs in the sweep. */
+int hb_app_scroll_px(void) { return s_body ? (int)lv_obj_get_scroll_y(s_body) : 0; }
+int hb_app_hidden_px(void) { return s_hidden_px; }
 
 /* Q303: a page that draws a fraction of a list and says nothing reads as a complete list - the file browser
  * showed 14 of 25 rows, the terminal 6 of 160, defense 3 of up to 8, and not one of them said so. One wording,
@@ -359,6 +368,8 @@ void hb_app_bar_check(lv_obj_t *bar)
 
 void hb_app_body_fit(lv_obj_t *body)
 {
+    /* Q397: the record asks this body for its drawn offset at frame time. */
+    s_body = body;
     /* A scrolling body ends wherever its height ended, which is usually halfway
      * through a row: the row below the last whole one is drawn as its top half,
      * sliced through the glyphs, and reads as a defect rather than as "more
@@ -407,7 +418,7 @@ void hb_app_body_fit(lv_obj_t *body)
      * conditions and it put "CUT" on half the app pages, where the word was false for eight of nine of them: a
      * warning on every other page is a warning nobody reads. It is a number the frame record carries and the
      * sweep prints, so the scroll stays visible and can be reduced, and nothing is drawn on the glass for it. */
-    s_scroll_px = (fit < vis && total > limit) ? (int)(total - limit) : 0;
+    s_hidden_px = (fit < vis && total > limit) ? (int)(total - limit) : 0;
     /* A body that ends inside its first row shows that row sliced through its
      * glyphs, which reads as a defect rather than as "more below". The sum above
      * is measured before a row's own box has settled and can come out shorter than

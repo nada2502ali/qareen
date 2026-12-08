@@ -26,6 +26,9 @@ void hb_app_fit_reset(void);
 const char *hb_app_fit_note(void);
 /* Q286: how far the body scrolls on this page, for the frame record and the sweep. Never drawn. */
 int hb_app_scroll_px(void);
+/* Q397: how much of the page is below the fold, as measured. The offset the page is drawn at is
+ * hb_app_scroll_px(). */
+int hb_app_hidden_px(void);
 /* Q303: the one wording for "this list is longer than the page". The string form is for surfaces that draw text
  * rather than rows (the terminal), the row form for bodies; both say nothing when nothing was left out. */
 const char *hb_app_list_more_str(char *buf, size_t n, const char *subject, int shown, int total);
