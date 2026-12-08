@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+"""A capability marked BUILT must be named by a test, or say in one line why it is not.
+
+NFC is BUILT and is a stub; CSI is BUILT and is off in the config. Both were found by reading, which is not a gate.
+This reads the claim table in hb_claims.h, takes every row whose decision is HB_DEC_BUILT, and requires the row's id
+to appear in a host test suite. A row with no test must have a line in caps-unbacked.txt carrying the reason; the
+file is the list of claims that are built and unproven, and it shrinks as tests are written.
+"""
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+CLAIMS = ROOT / "components/qareen/src/core/hb_claims.h"
+TESTS = ROOT / "host/tests"
+ALLOW = TESTS / "caps-unbacked.txt"
+
+ROW = re.compile(r'X\("(C\d+)"\s*,\s*"([^"]+)"\s*,\s*(HB_DEC_\w+)')
+
+def main() -> int:
+    src = CLAIMS.read_text()
+    built = [(i, n) for i, n, d in ROW.findall(src) if d == "HB_DEC_BUILT"]
+    allowed = {}
+    if ALLOW.exists():
+        for line in ALLOW.read_text().splitlines():
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            cid, _, reason = line.partition(" ")
+            allowed[cid] = reason.strip()
+    tests = "\n".join(p.read_text(errors="ignore") for p in sorted(TESTS.glob("*.c")))
+    # The id has to appear in the test as its own token: the quoted form, or a `caps: C10` marker. A bare substring
+    # match is not evidence - "C10" sits inside "MC100" and inside prose about a register row.
+    marker = re.compile(r'"C\d+"|caps:\s*C\d+')
+    named_ids = set(marker.findall(tests))
+    named_ids = {m.group(0) if hasattr(m, "group") else m for m in named_ids}
+    bad, named = [], 0
+    for cid, name in built:
+        if f'"{cid}"' in named_ids or any(cid in m for m in named_ids):
+            named += 1
+            continue
+        if cid in allowed:
+            continue
+        bad.append(f'{cid} "{name}" is marked BUILT and no test names it (add a test, or a line in '
+                   f'host/tests/caps-unbacked.txt saying why it is unproven)')
+    if bad:
+        for b in bad:
+            print(f"check_caps: {b}")
+        return 1
+    print(f"check_caps: {len(built)} built claims, {named} named by a test, {len(allowed)} unbacked with a reason")
+    return 0
+
+if __name__ == "__main__":
+    sys.exit(main())

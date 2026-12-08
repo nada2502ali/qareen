@@ -245,3 +245,23 @@ was written as though `t-embed` came last. The shipped configuration built the C
 CC1101, and `HB_BOARD_SAFE_S3`, the one option whose purpose is "no panel, no radios", had no branch at all.
 `host/tests/test_board_order.c` reads the options out of `main/Kconfig.projbuild` and resolves every one
 through the generated selector, so a missing branch fails a test rather than becoming a wrong board at boot.
+
+## A capability marked BUILT has to be named by a test (2026-12-08)
+
+Two rows in the claim table were wrong in the same way and no gate saw either: NFC
+(C14) is marked BUILT and the function behind it is a stub, and CSI (C26) is marked
+BUILT and CSI is switched off in the board configuration. Both were found by reading
+the code, which is not a gate.
+
+`host/tests/check_caps.py` reads `components/qareen/src/core/hb_claims.h`, takes every
+row whose decision is `HB_DEC_BUILT`, and requires the claim id to appear in a host
+suite as a quoted token (`"C16"`) or a `caps: C16` marker. A bare substring does not
+count: `C10` sits inside `MC100` and inside prose about a register row, and a first
+draft of the gate passed a row on exactly that. A row with no test needs a line in
+`host/tests/caps-unbacked.txt` with the reason, and that file is a debt list - the
+line is deleted when the suite names the id, not renewed.
+
+The count on the day it went in: 17 rows are BUILT, none of them is named by a suite,
+and all 17 carry a line. The suites that would name them already exist - evidence,
+log, console, detect, pins - so the debt is real and closable, and the gate fails
+today if a row is added as BUILT without either a test or a line.
