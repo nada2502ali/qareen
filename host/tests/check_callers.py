@@ -21,6 +21,9 @@ import pathlib, re, sys
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 SRC_DIRS = [ROOT / "components" / "qareen", ROOT / "main"]
+# Q257: the host harness is a caller. hb_app_row_label_src() is called from host/render/main_render.c and
+# nowhere in the device tree, so the gate called it an orphan while the harness was the thing that used it.
+CALLER_DIRS = [ROOT / "host" / "render"]
 EXEMPT = HERE / "callers-exempt.txt"
 BASELINE = HERE / "callers-baseline.txt"
 
@@ -58,6 +61,11 @@ def strip_code(text):
 
 DEF_RE = re.compile(r"^\s*(?!static\b)([A-Za-z_][A-Za-z0-9_]*(?:\s+[A-Za-z_][A-Za-z0-9_]*)*"
                     r"[\s\*]+)([A-Za-z_][A-Za-z0-9_]*)\s*\(([^;{}]*)\)\s*$")
+# Q257: a definition whose body opens on the signature's own line - "void f(void) { ... }" - never matched
+# DEF_RE, which wants the line to end after the parameter list, so hb_strip_overlap() was invisible to the
+# gate that exists to find functions with no caller. A definition is a definition however it is laid out.
+DEF_ONELINE_RE = re.compile(r"^\s*(?!static\b)([A-Za-z_][A-Za-z0-9_]*(?:\s+[A-Za-z_][A-Za-z0-9_]*)*"
+                            r"[\s\*]+)([A-Za-z_][A-Za-z0-9_]*)\s*\(([^;{}]*)\)\s*\{")
 
 
 def definitions(path):
@@ -88,6 +96,12 @@ def definitions(path):
                         break
                 if nxt.startswith("{") or stripped.endswith("{"):
                     names.append(m.group(2))
+        if depth == 0 and not m:
+            one = DEF_ONELINE_RE.match(line)
+            if one and one.group(2) not in CONTROL:
+                ret = one.group(1).strip()
+                if ret and not ret.startswith(("#", "//")):
+                    names.append(one.group(2))
         depth += line.count("{") - line.count("}")
         if depth < 0:
             depth = 0
@@ -126,6 +140,12 @@ def main():
     for d in SRC_DIRS:
         files += [p for p in d.rglob("*.c") if "lvgl" not in p.parts]
     texts = {p: strip_code(p.read_text(errors="replace")) for p in files}
+    # Q257: callers are searched in the device tree and in the host harness, definitions only in the device
+    # tree - the harness is a caller of device code, not a place device helpers are defined.
+    callers = dict(texts)
+    for d in CALLER_DIRS:
+        for p in d.rglob("*.c"):
+            callers[p] = strip_code(p.read_text(errors="replace"))
     headers = [p for d in SRC_DIRS for p in d.rglob("*.h") if "lvgl" not in p.parts]
     header_text = "\n".join(p.read_text(errors="replace") for p in headers)
     exc = exempt()
@@ -138,7 +158,7 @@ def main():
             if name in exc:
                 continue
             word = re.compile(r"\b%s\b" % re.escape(name))
-            named_elsewhere = any(word.search(t) for q, t in texts.items() if q != p)
+            named_elsewhere = any(word.search(t) for q, t in callers.items() if q != p)
             in_header = bool(word.search(header_text)) and name not in definitions(p)
             if not named_elsewhere:
                 orphan.append((p.relative_to(ROOT), name, in_header))
@@ -148,19 +168,21 @@ def main():
     # function has a caller is a stale debt: the pass/fail is right and the number is wrong,
     # and that number is the list we keep mining for missing setters.
     now_called = sorted(n for n in base if n not in {o[1] for o in orphan})
+    fresh = [o for o in orphan if o[1] not in base]
+    # Q257: this used to return on the prune branch, so a run that had a stale entry to prune never built
+    # the fresh list - the gate hid its own other half. Both lists come out of one run.
     if now_called:
         print("check_callers: baseline entries that now have a caller (or no longer exist):")
         for name in now_called:
             print("  %s" % name)
         print("check_callers: prune them - the baseline may only shrink")
-        return 1
-    fresh = [o for o in orphan if o[1] not in base]
     if fresh:
         print("check_callers: non-static functions with no caller outside their own file:")
         for rel, name, in_header in fresh:
             print("  %s: %s%s" % (rel, name, " (declared in a header, still uncalled)" if in_header else ""))
         print("check_callers: %d new of %d definitions; %d more are on the baseline"
               % (len(fresh), total, len(orphan) - len(fresh)))
+    if now_called or fresh:
         return 1
     print("check_callers: %d non-static definitions, %d on the baseline, none new"
           % (total, len(orphan)))

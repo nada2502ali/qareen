@@ -3,91 +3,81 @@
 # helper with no caller cannot land, and every line here is work to do - either
 # delete it, or wire it up. Sorted by file.
 # format: <name>  <file>  <why it is still here>
-app_main  main/main.c  no caller found at the gate's first run
+hb_profile_all  components/qareen/boards/hb_board_profile.c  no caller found at the gate's first run
+hb_profile_built  components/qareen/boards/hb_board_profile.c  found by the one-line-body parser fix (Q257); not yet wired or deleted
+hb_profile_dev_name  components/qareen/boards/hb_board_profile.c  no caller found at the gate's first run
+hb_size_class_for  components/qareen/boards/hb_board_profile.c  no caller found at the gate's first run
+hb_size_class_name  components/qareen/boards/hb_board_profile.c  no caller found at the gate's first run
+hb_hal_host_unused  components/qareen/interfaces/hb_hal_host.c  found by the one-line-body parser fix (Q257); not yet wired or deleted
+hb_hal_pin_free  components/qareen/interfaces/hb_hal_pins.c  no caller found at the gate's first run
+hb_hal_pin_release  components/qareen/interfaces/hb_hal_pins.c  no caller found at the gate's first run
+hb_hal_pin_role_exists  components/qareen/interfaces/hb_hal_pins.c  no caller found at the gate's first run
+hb_role_name  components/qareen/interfaces/hb_hal_pins.c  no caller found at the gate's first run
+hb_panel_backlight  components/qareen/interfaces/hb_panel.c  no caller found at the gate's first run
+hb_hal_capture_owner  components/qareen/interfaces/hb_radio.c  found by the one-line-body parser fix (Q257); not yet wired or deleted
+hb_hal_capture_refusals  components/qareen/interfaces/hb_radio.c  found by the one-line-body parser fix (Q257); not yet wired or deleted
+hb_hal_radio_refusals  components/qareen/interfaces/hb_radio.c  found by the one-line-body parser fix (Q257); not yet wired or deleted
+hb_app_body_shortfall  components/qareen/src/apps/hb_apps_ui.c  found by the one-line-body parser fix (Q257); not yet wired or deleted
+hb_app_panel_chrome  components/qareen/src/apps/hb_apps_ui.c  no caller found at the gate's first run
+hb_app_region_h  components/qareen/src/apps/hb_apps_ui.c  found by the one-line-body parser fix (Q257); not yet wired or deleted
 hb_app_arm  components/qareen/src/core/hb_app.c  no caller found at the gate's first run
+hb_app_crashes  components/qareen/src/core/hb_app.c  found by the one-line-body parser fix (Q257); not yet wired or deleted
 hb_app_is_armed  components/qareen/src/core/hb_app.c  no caller found at the gate's first run
 hb_app_note_crash  components/qareen/src/core/hb_app.c  no caller found at the gate's first run
-hb_app_panel_chrome  components/qareen/src/apps/hb_apps_ui.c  no caller found at the gate's first run
-hb_appbox_current  components/qareen/src/ui/hb_appbox.c  no caller found at the gate's first run
-hb_appbox_footer  components/qareen/src/ui/hb_appbox.c  no caller found at the gate's first run
-hb_appbox_get_footer  components/qareen/src/ui/hb_appbox.c  no caller found at the gate's first run
-hb_appbox_get_state  components/qareen/src/ui/hb_appbox.c  no caller found at the gate's first run
-hb_appbox_get_value  components/qareen/src/ui/hb_appbox.c  no caller found at the gate's first run
-hb_appbox_option  components/qareen/src/ui/hb_appbox.c  no caller found at the gate's first run
+hb_caps_has  components/qareen/src/core/hb_caps.c  no caller found at the gate's first run
+hb_caps_hidden_count  components/qareen/src/core/hb_caps.c  no caller found at the gate's first run
+hb_claims_count  components/qareen/src/core/hb_claims.c  found by the one-line-body parser fix (Q257); not yet wired or deleted
+hb_crypto_evidence_keys  components/qareen/src/core/hb_crypto.c  no caller found at the gate's first run
+hb_crypto_keys  components/qareen/src/core/hb_crypto.c  no caller found at the gate's first run
 hb_band_name  components/qareen/src/core/hb_detect.c  no caller found at the gate's first run
+hb_class_mismatch  components/qareen/src/core/hb_detect.c  no caller found at the gate's first run
+hb_class_name  components/qareen/src/core/hb_detect.c  no caller found at the gate's first run
+hb_conf_name  components/qareen/src/core/hb_detect.c  no caller found at the gate's first run
+hb_detect_baseline_add  components/qareen/src/core/hb_detect.c  no caller found at the gate's first run
+hb_detect_baseline_count  components/qareen/src/core/hb_detect.c  found by the one-line-body parser fix (Q257); not yet wired or deleted
+hb_detect_feed  components/qareen/src/core/hb_detect.c  no caller found at the gate's first run
+hb_rule_false_positives  components/qareen/src/core/hb_detect.c  no caller found at the gate's first run
+hb_rule_name  components/qareen/src/core/hb_detect.c  no caller found at the gate's first run
+hb_sec_class_of  components/qareen/src/core/hb_detect.c  no caller found at the gate's first run
+hb_sev_name  components/qareen/src/core/hb_detect.c  no caller found at the gate's first run
+hb_evidence_verify_head_sig  components/qareen/src/core/hb_evidence.c  no caller found at the gate's first run
+hb_gate_refusals  components/qareen/src/core/hb_gate.c  found by the one-line-body parser fix (Q257); not yet wired or deleted
+hb_lock_hash  components/qareen/src/core/hb_lock.c  no caller found at the gate's first run
+hb_log_count  components/qareen/src/core/hb_log.c  no caller found at the gate's first run
+hb_manifest_check_image  components/qareen/src/core/hb_manifest.c  no caller found at the gate's first run
+hb_manifest_encode  components/qareen/src/core/hb_manifest.c  no caller found at the gate's first run
+hb_proto_by_id  components/qareen/src/core/hb_proto.c  no caller found at the gate's first run
+hb_proto_table  components/qareen/src/core/hb_proto.c  no caller found at the gate's first run
+hb_scope_install_token  components/qareen/src/core/hb_scope.c  no caller found at the gate's first run
+hb_scope_parse_cidr  components/qareen/src/core/hb_scope.c  no caller found at the gate's first run
+hb_scope_token_effects  components/qareen/src/core/hb_scope.c  found by the one-line-body parser fix (Q257); not yet wired or deleted
+hb_scope_token_valid  components/qareen/src/core/hb_scope.c  no caller found at the gate's first run
 hb_cap_decode  components/qareen/src/core/hb_store.c  no caller found at the gate's first run
 hb_cap_encode  components/qareen/src/core/hb_store.c  no caller found at the gate's first run
 hb_cap_kind_dir  components/qareen/src/core/hb_store.c  no caller found at the gate's first run
 hb_cap_path  components/qareen/src/core/hb_store.c  no caller found at the gate's first run
 hb_cap_read  components/qareen/src/core/hb_store.c  no caller found at the gate's first run
 hb_cap_write  components/qareen/src/core/hb_store.c  no caller found at the gate's first run
-hb_caps_has  components/qareen/src/core/hb_caps.c  no caller found at the gate's first run
-hb_caps_hidden_count  components/qareen/src/core/hb_caps.c  no caller found at the gate's first run
-hb_class_mismatch  components/qareen/src/core/hb_detect.c  no caller found at the gate's first run
-hb_class_name  components/qareen/src/core/hb_detect.c  no caller found at the gate's first run
-hb_conf_name  components/qareen/src/core/hb_detect.c  no caller found at the gate's first run
-hb_config_erase  components/qareen/src/core/hb_config.c  no caller found at the gate's first run
-hb_crypto_evidence_keys  components/qareen/src/core/hb_crypto.c  no caller found at the gate's first run
-hb_crypto_keys  components/qareen/src/core/hb_crypto.c  no caller found at the gate's first run
-hb_detect_baseline_add  components/qareen/src/core/hb_detect.c  no caller found at the gate's first run
-hb_detect_feed  components/qareen/src/core/hb_detect.c  no caller found at the gate's first run
-hb_event_publish  components/qareen/src/core/hb_event.c  no caller found at the gate's first run
-hb_event_subscribe  components/qareen/src/core/hb_event.c  no caller found at the gate's first run
-hb_event_unsubscribe  components/qareen/src/core/hb_event.c  no caller found at the gate's first run
-hb_evidence_case_begin  components/qareen/src/core/hb_evidence.c  no caller found at the gate's first run
-hb_evidence_init  components/qareen/src/core/hb_evidence.c  no caller found at the gate's first run
-hb_evidence_verify_head_sig  components/qareen/src/core/hb_evidence.c  no caller found at the gate's first run
-hb_font_has  components/qareen/src/ui/hb_widgets.c  no caller found at the gate's first run
 hb_geo_for  components/qareen/src/ui/hb_theme.c  no caller found at the gate's first run
-hb_geo_rows  components/qareen/src/ui/hb_toolkit.c  no caller found at the gate's first run
-hb_hal_pin_free  components/qareen/interfaces/hb_hal_pins.c  no caller found at the gate's first run
-hb_hal_pin_release  components/qareen/interfaces/hb_hal_pins.c  no caller found at the gate's first run
-hb_hal_pin_role_exists  components/qareen/interfaces/hb_hal_pins.c  no caller found at the gate's first run
 hb_lay_text  components/qareen/src/ui/hb_toolkit.c  no caller found at the gate's first run
-hb_lock_hash  components/qareen/src/core/hb_lock.c  no caller found at the gate's first run
-hb_lock_ui_key  components/qareen/src/ui/screen_lock.c  no caller found at the gate's first run
-hb_log_count  components/qareen/src/core/hb_log.c  no caller found at the gate's first run
-hb_manifest_check_image  components/qareen/src/core/hb_manifest.c  no caller found at the gate's first run
-hb_manifest_encode  components/qareen/src/core/hb_manifest.c  no caller found at the gate's first run
-hb_netmgr_ap_start  components/qareen/src/net/hb_netmgr.c  no caller found at the gate's first run
-hb_netmgr_ap_stop  components/qareen/src/net/hb_netmgr.c  no caller found at the gate's first run
-hb_netmgr_forget  components/qareen/src/net/hb_netmgr.c  no caller found at the gate's first run
-hb_netmgr_set_xfer  components/qareen/src/net/hb_netmgr.c  no caller found at the gate's first run
-hb_panel_backlight  components/qareen/interfaces/hb_panel.c  no caller found at the gate's first run
-hb_perm_revoke_all  components/qareen/src/core/hb_perm.c  no caller found at the gate's first run
-hb_profile_all  components/qareen/boards/hb_board_profile.c  no caller found at the gate's first run
-hb_profile_dev_name  components/qareen/boards/hb_board_profile.c  no caller found at the gate's first run
-hb_proto_by_id  components/qareen/src/core/hb_proto.c  no caller found at the gate's first run
-hb_proto_table  components/qareen/src/core/hb_proto.c  no caller found at the gate's first run
-hb_role_name  components/qareen/interfaces/hb_hal_pins.c  no caller found at the gate's first run
-hb_rule_false_positives  components/qareen/src/core/hb_detect.c  no caller found at the gate's first run
-hb_rule_name  components/qareen/src/core/hb_detect.c  no caller found at the gate's first run
-hb_scope_install_token  components/qareen/src/core/hb_scope.c  no caller found at the gate's first run
-hb_scope_parse_cidr  components/qareen/src/core/hb_scope.c  no caller found at the gate's first run
-hb_scope_token_valid  components/qareen/src/core/hb_scope.c  no caller found at the gate's first run
-hb_sec_class_of  components/qareen/src/core/hb_detect.c  no caller found at the gate's first run
-hb_sev_name  components/qareen/src/core/hb_detect.c  no caller found at the gate's first run
-hb_size_class_for  components/qareen/boards/hb_board_profile.c  no caller found at the gate's first run
-hb_size_class_name  components/qareen/boards/hb_board_profile.c  no caller found at the gate's first run
-hb_text_first_missing  components/qareen/src/ui/hb_widgets.c  no caller found at the gate's first run
-hb_tile_label  components/qareen/src/ui/hb_toolkit.c  no caller found at the gate's first run
+hb_measure  components/qareen/src/ui/hb_toolkit.c  found by the one-line-body parser fix (Q257); not yet wired or deleted
 hb_ui_action_bar  components/qareen/src/ui/hb_ui.c  no caller found at the gate's first run
 hb_ui_activity  components/qareen/src/ui/hb_ui.c  no caller found at the gate's first run
-hb_ui_activity_height  components/qareen/src/ui/hb_ui.c  no caller found at the gate's first run
 hb_ui_activity_refresh  components/qareen/src/ui/hb_ui.c  no caller found at the gate's first run
 hb_ui_back  components/qareen/src/ui/hb_ui.c  no caller found at the gate's first run
-hb_ui_budget  components/qareen/src/ui/hb_ui.c  no caller found at the gate's first run
-hb_ui_show_home  components/qareen/src/ui/hb_ui.c  no caller found at the gate's first run
-hb_ui_show_lock  components/qareen/src/ui/hb_ui.c  no caller found at the gate's first run
-hb_ui_show_recovery  components/qareen/src/ui/hb_ui.c  no caller found at the gate's first run
+hb_ui_content  components/qareen/src/ui/hb_ui.c  found by the one-line-body parser fix (Q257); not yet wired or deleted
 hb_ui_snap_page  components/qareen/src/ui/hb_ui.c  no caller found at the gate's first run
+hb_ui_tick  components/qareen/src/ui/hb_ui.c  found by the one-line-body parser fix (Q257); not yet wired or deleted
 hb_ui_workspace  components/qareen/src/ui/hb_ui.c  no caller found at the gate's first run
 hb_ui_workspace_height  components/qareen/src/ui/hb_ui.c  no caller found at the gate's first run
-hb_ui_header  multi-line definition the gate could not see until its parser was fixed (2026-12-07): every screen draws its own header
+hb_font_has  components/qareen/src/ui/hb_widgets.c  no caller found at the gate's first run
+hb_screen_boot_stage  components/qareen/src/ui/screen_boot.c  found by the one-line-body parser fix (Q257); not yet wired or deleted
+app_main  main/main.c  no caller found at the gate's first run
 hb_gauge  multi-line definition the gate could not see until its parser was fixed (2026-12-07): a widget no screen uses yet
-hb_chain_verify  multi-line definition the gate could not see until its parser was fixed (2026-12-07): the replay a verifier would use; no device path verifies a chain yet, hb_claims.h says so
-hb_manifest_check_rollback  multi-line definition the gate could not see until its parser was fixed (2026-12-07): rollback refusal, waiting on the Q96 policy decision
-hb_crypto_sign  multi-line definition the gate could not see until its parser was fixed (2026-12-07): signing for station tooling; the device holds no private key (Q96)
-hb_crypto_sign_rsa  multi-line definition the gate could not see until its parser was fixed (2026-12-07): same, the RSA path
+hb_ui_header  multi-line definition the gate could not see until its parser was fixed (2026-12-07): every screen draws its own header
 hb_proto_decode  multi-line definition the gate could not see until its parser was fixed (2026-12-07): protocol codec with no caller yet
+hb_manifest_check_rollback  multi-line definition the gate could not see until its parser was fixed (2026-12-07): rollback refusal, waiting on the Q96 policy decision
 hb_proto_encode  multi-line definition the gate could not see until its parser was fixed (2026-12-07): same
+hb_crypto_sign_rsa  multi-line definition the gate could not see until its parser was fixed (2026-12-07): same, the RSA path
+hb_crypto_sign  multi-line definition the gate could not see until its parser was fixed (2026-12-07): signing for station tooling; the device holds no private key (Q96)
+hb_chain_verify  multi-line definition the gate could not see until its parser was fixed (2026-12-07): the replay a verifier would use; no device path verifies a chain yet, hb_claims.h says so
