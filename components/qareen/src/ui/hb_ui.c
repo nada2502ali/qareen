@@ -755,6 +755,21 @@ static void axes_draw(bool fold)
     lv_obj_update_layout(s_app);
 }
 
+/* Q391: the refusal page's fact row. hb_app_refusal() is the sentence the start hook built and the manager kept -
+ * "the radio, held by wifi-lab" - and nothing read it, so the page said REFUSED and the reason was dropped one
+ * call after it was written. The axes line is the one line a refusal page has for a fact, so the sentence goes
+ * there; the axes facts stay as the fallback for a refusal that carries no sentence. */
+static void set_axes_text(const char *s)
+{
+    if (!s_app_axes) return;
+    snprintf(s_axes_full_buf, sizeof s_axes_full_buf, "%s", s);
+    snprintf(s_axes_fold_buf, sizeof s_axes_fold_buf, "%s", s);
+    snprintf(s_axes_values_buf, sizeof s_axes_values_buf, "%s", s);
+    s_axes_full = s_axes_full_buf;
+    s_axes_fold = s_axes_fold_buf;
+    axes_draw(page_budget(cur_actions_used()).axes_folded);
+}
+
 static void set_axes_line(const hb_claim_t *cl)
 {
     if (!s_app_axes) return;
@@ -903,6 +918,11 @@ void hb_ui_open_app(const char *id)
      * operator can reach that state, and reachability stays a code question. */
     if (getenv("HB_FORCE_REFUSAL"))
         r = (hb_result_t)strtol(getenv("HB_FORCE_REFUSAL"), NULL, 10);
+    /* Q391: the sentence a hook builds is a fixture too, because a frame of the refusal page has to show the line
+     * this row is about. Same limit as the code above: the frame proves the sentence fits, not that an operator
+     * can reach the state that produces it. */
+    if (getenv("HB_FORCE_REFUSAL_WHAT"))
+        (void)hb_app_refuse(getenv("HB_FORCE_REFUSAL_WHAT"));
 #endif
     if (r == HB_ERR_STATE) {
         /* It is already running and its page is what should be on screen, so there
@@ -921,8 +941,13 @@ void hb_ui_open_app(const char *id)
         lv_obj_set_style_bg_color(s_app_chip, hb_hex(s_app_chip_col), 0);
         lv_obj_clear_flag(s_app_chip, LV_OBJ_FLAG_HIDDEN);
         {
-            const char *cid = hb_claim_for_app(app->id);
-            set_axes_line(cid ? hb_claim_by_id(cid) : NULL);
+            const char *sentence = hb_app_refusal();
+            if (sentence[0]) {
+                set_axes_text(sentence);
+            } else {
+                const char *cid = hb_claim_for_app(app->id);
+                set_axes_line(cid ? hb_claim_by_id(cid) : NULL);
+            }
         }
         lv_obj_clean(s_app_workspace);
         lv_obj_clean(s_app_activity);
@@ -970,6 +995,13 @@ void hb_ui_open_app(const char *id)
             ? "Grant the permissions it declares, then start it again."
             : r == HB_ERR_STATE
             ? "Arm it first: this application asks for a confirmation before it runs."
+            /* Q391: the sentence names the resource and who holds it when the hook gave one. When it did not,
+             * the line above is the axes facts, and a body sentence pointing at them would be pointing at
+             * nothing - so the fallback sentence stands on its own. */
+            : r == HB_ERR_RESOURCE
+            ? (hb_app_refusal()[0]
+               ? "The line above names what it could not get, and who has it."
+               : "The device could not give it what it needs to start. Wait for the application holding it, then start it again.")
             : "It cannot start on this board.";
         // hb_app_note measures its own wrapped height from the line box. As a raw
         // label this sentence resolved to zero height on a short board and the
