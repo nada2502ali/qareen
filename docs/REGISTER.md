@@ -1,5 +1,5 @@
 Qareen register - open rows
-measured at 9798089 (= e9217a8 + docs/REGISTER.md): 89 open, 37 closed by measurement (the open total is counted from the rows below, not carried forward)
+measured at b09d6a2 (= 95d4d2f + docs/REGISTER.md): 91 open, 39 closed by measurement (the open total is counted from the rows below, not carried forward)
 basis: absent = the code is not there | unreachable = the code is there and no path reaches it | measured = a number from a probe | read = a line read and quoted
 @commit = the commit the row was last measured at. unknown = the row names no commit and predates f5413be, so treat it as older than the code around it.
 Q220 | open | measured@a351453 | every web refusal answers 401, including "file transfer is off"
@@ -91,3 +91,5 @@ Q389 | open | read@7e3afa1 | no timezone is ever set, so the clock shows UTC and
 Q390 | open | read@e9217a8 | an unreadable legacy chain state is replaced by an empty chain and deleted, then the write returns HB_OK - Q369's consequence through the pre-Q209 branch
 Q391 | open | read@9798089 | hb_app_refusal() has no caller, so the resource sentence Q364 added is built, logged and never drawn; the refusal page shows the chip and the axes line
 Q392 | open | read@9798089 | hb_proto.h promises that an unverified protocol cannot make a capture PROVEN; nothing reads the verified flag and the codec has no firmware caller
+Q393 | open | read@bb1064d | the boot fault sentence is 756 px wide in a 158 px line, so the operator reads "the settings store did no..." - the loss is cut off on every 170 px board
+Q394 | open | read@95d4d2f | verify's CHAIN_UNREADABLE sentence names the case-directory copy as good even when that copy is the unreadable one
