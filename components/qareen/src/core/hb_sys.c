@@ -156,7 +156,8 @@ const char *hb_sys_date_str(void)
      * place that decides what a defensible time is, and a caller that formats its own date has made that
      * decision for itself. "--" is what an undisciplined clock answers, and the id then says the date is not
      * part of it rather than naming a day the device cannot defend. */
-    static char buf[8];
+    /* 32, not 8: %02d is a range the compiler cannot narrow, and the warn gate holds the worst case. */
+    static char buf[32];
     if (hb_time_clock() != HB_CLOCK_SNTP) {
         snprintf(buf, sizeof(buf), "--");
         return buf;
