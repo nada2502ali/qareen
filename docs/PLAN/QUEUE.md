@@ -80,9 +80,11 @@ Refusals inside the gate are written down; a target refused for being outside th
 record that does not fit is discarded silently while the action is still allowed.
 *Why here:* the case file's honesty is the product. Late cost: the more surfaces land before it, the more places
 learn to fail silently and have to be found again.
-**Partial work exists and is not applied:** stash `q219` (`dc23f5d`) adds a "Chain records" row to the mission screen
-reading "N written, M FAILED" from `hb_effect_record_stats()`. It is a start on the screen half only - the counting
-and the record still are not written - and it is kept as a stash, not in the tree.
+**Partial work, and where it lives:** an earlier pass at the screen half - a "Chain records" row on the mission
+screen reading "N written, M FAILED" from `hb_effect_record_stats()` - was kept as stash `q219` (`dc23f5d`). An
+unapplied stash is a third state that nothing checks, so it was turned into `docs/PLAN/stash-q219-chain-records.patch`
+and dropped. It is a start on the display only: the counting and the record itself are not written. When this item
+reaches that screen, the patch is either applied as a commit or discarded with the reason - not left as a patch.
 
 **4. Something on the device reads every field it writes.** `tree`
 The general rule behind Q302: a field with no reader is a field that stops meaning what its name says and nothing
@@ -212,6 +214,16 @@ A refusal the operator cannot see is not a refusal, it is a log entry. The shape
 three: a single way for a refusal to reach the glass that every app uses, appearing on the two small panels or it does
 not count as a fix. The work before any code is the option and its width cost on a 170x320 band - a drawn refusal
 line in the band, or a one-line notice on the page - and which panels can carry it at all. Neither is chosen here.
+**Q354 is the row this item answers, and the audit's count is 12 refusals with 5 silent cells.** The pattern, in the
+words he asked for, is: *the surfaces that tell their client are the ones whose caller is a machine; where the caller
+is a person holding the device, the refusal is a log line.* Two more call sites the mechanism has to reach:
+- `screen_settings.c:53-59` - a tap that fails for any of four reasons moves nothing and says nothing, on the screen
+  an operator opens to turn the radio on, and the transfer toggle goes through the same function. This one comes
+  first: it is the worst of the set and it is on the settings screen, not an app.
+- `hb_netmgr_effect_ap_on:183` discards the cause. The network code knows why and the collapse throws it away before
+  any surface can see it, so **a refusal whose reason is destroyed in transit cannot be fixed at the surface: that
+  half is a code change, not a message.** Recorded that way so nobody tries to solve it with a string.
+The mechanism has to reach every call site on Q354's list, and the list goes in this item before any code.
 *Why here:* it is the same defect as 9a from the other side - the screen not saying what the device decided - and it
 is three call sites of one missing mechanism rather than three fixes.
 
@@ -245,8 +257,16 @@ token as the authority, and have the record name that authority. A narrowed clai
 never approved, and the chain could then no longer tell "the gate approved this" from "the HTTP path decided for
 itself".
 **The finding this item has to settle first:** whether the management token can be expressed as an authority in the
-current gate interface at all. If it cannot, that is the finding to report before any code - not a reason to route
-around the gate.
+current gate interface at all. It cannot: `hb_gate_inputs_t` carries `boot`, `scope_active`, `scope_confirmed`,
+`token_covers` and `perms`, and `hb_gate_check_target` takes only an effect and a target, so no authority other than a
+verified scope token has a way in.
+**Where the per-effect rule cannot live.** He asked for the authority rule in the claims table. It cannot go there
+without a second code path: the claims table is keyed by claim id, `hb_gate_effect_claim()` returns NULL for
+`HB_EFFECT_CARD_WRITE` (no row governs it, by design - "a row that does not exist is not a refusal"), so a column
+there would say nothing about the one effect this item is about unless a CARD_WRITE row is invented, which changes
+what the register means. The home that keeps one code path is the per-effect table beside `hb_gate_effect_perm()`,
+which is already keyed by effect and already answers "what does this effect need" in one function. Reported before
+writing, as asked.
 *Why here:* it is an effect the gate only pretends to decide (item 11) on the one path where a file arriving over the
 network becomes something an operator installs, and it is error class, not a feature.
 

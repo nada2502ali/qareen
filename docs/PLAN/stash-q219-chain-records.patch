@@ -1,0 +1,118 @@
+diff --git a/components/qareen/src/apps/app_mission.c b/components/qareen/src/apps/app_mission.c
+index 3ef8cab..e775a04 100644
+--- a/components/qareen/src/apps/app_mission.c
++++ b/components/qareen/src/apps/app_mission.c
+@@ -53,6 +53,18 @@ static void render(void)
+     snprintf(b, sizeof(b), "%u", (unsigned)hb_evidence_count());
+     hb_app_row(s_body, "Artifacts this session", b, HB_C_TXT2);
+     if (s_have_last) hb_app_row(s_body, "Last save", s_last, s_last_ok ? HB_C_OK : HB_C_WARN);
++    /* Q219: a record that failed to write is a hole in the case file, and the person holding the
++     * device is the only one who can act on it while the evidence is still fresh. The row sits
++     * below the existing ones on purpose: nothing above it moves, so the screen an operator already
++     * knows stays where it is. */
++    {
++        uint32_t wrote = 0, lost = 0;
++        hb_effect_record_stats(&wrote, &lost);
++        char b[48];
++        if (lost) snprintf(b, sizeof b, "%u written, %u FAILED", (unsigned)wrote, (unsigned)lost);
++        else snprintf(b, sizeof b, "%u written", (unsigned)wrote);
++        hb_app_row(s_body, "Chain records", b, lost ? HB_C_WARN : HB_C_TXT2);
++    }
+ }
+ 
+ static void new_scope_cb(lv_event_t *e)
+diff --git a/components/qareen/src/core/hb_effect.c b/components/qareen/src/core/hb_effect.c
+index 9ed588c..fd47d6f 100644
+--- a/components/qareen/src/core/hb_effect.c
++++ b/components/qareen/src/core/hb_effect.c
+@@ -18,6 +18,15 @@ void hb_effect_proof_set(hb_effect_proof_t *p, bool proved, const char *kind, co
+     snprintf(p->value, sizeof p->value, "%.63s", value ? value : "");
+ }
+ 
++static uint32_t s_rec_written;
++static uint32_t s_rec_failed;
++
++void hb_effect_record_stats(uint32_t *written, uint32_t *failed)
++{
++    if (written) *written = s_rec_written;
++    if (failed) *failed = s_rec_failed;
++}
++
+ #ifndef HB_HOST_BUILD
+ static void write_record(hb_effect_t e, uint32_t target_ip_be, const char *source,
+                          hb_result_t result, const hb_effect_proof_t *proof, bool gated)
+@@ -58,15 +67,27 @@ static void write_record(hb_effect_t e, uint32_t target_ip_be, const char *sourc
+         s->token_installed ? s->operator_name : "none",
+         hb_scope_mode_str(), hb_time_source_str(), (long)hb_time_unix(),
+         (unsigned long long)(esp_timer_get_time() / 1000), (unsigned long)hb_boot_id());
+-    if (n <= 0 || (size_t)n >= sizeof rec) return;
++    /* Q219: this used to return silently. A record that does not fit the buffer is a case file
++     * with a hole in it, and the operator had no way to learn it existed - the same swallow as a
++     * failed write with a nicer cause. It is counted and logged now. */
++    if (n <= 0 || (size_t)n >= sizeof rec) {
++        s_rec_failed++;
++        HB_LOGE("effect", "outcome record dropped: it does not fit %u bytes", (unsigned)sizeof rec);
++        return;
++    }
+     /* Q142: the name is derived from the record's digest inside hb_evidence_write. */
+     const hb_result_t r = hb_evidence_write("effect", rec, (size_t)n, source ? source : "effect", NULL, 0);
+     /* Q201/Q199: this said "not written (-43)" for a record that was already there - the same
+      * false-refusal class as the gate, in a log line. A duplicate is a record that exists. */
+-    if (r == HB_ERR_ALREADY_RECORDED)
++    if (r == HB_ERR_ALREADY_RECORDED) {
++        s_rec_written++;
+         HB_LOGI("effect", "outcome record already present for these exact bytes");
+-    else if (r != HB_OK && r != HB_ERR_NO_HW)
++    } else if (r != HB_OK && r != HB_ERR_NO_HW) {
++        s_rec_failed++;
+         HB_LOGE("effect", "outcome record not written: %s", hb_result_name(r));
++    } else {
++        s_rec_written++;
++    }
+ }
+ #endif
+ 
+diff --git a/components/qareen/src/core/hb_effect.h b/components/qareen/src/core/hb_effect.h
+index db1ff9f..6f65672 100644
+--- a/components/qareen/src/core/hb_effect.h
++++ b/components/qareen/src/core/hb_effect.h
+@@ -66,3 +66,12 @@ void hb_effect_record_ungated(hb_effect_t e, uint32_t target_ip_be, const char *
+ 
+ void hb_effect_record(hb_effect_t e, uint32_t target_ip_be, const char *source,
+                       hb_result_t result, const hb_effect_proof_t *proof);
++
++/* Q219: hb_effect_record is void, so a record that failed to write was invisible - the effect had
++ * happened, the operator saw it happen, and the case file had no line for it and no way to know one
++ * was missing. The signature stays void; the count is read from here instead. "written" counts
++ * records that are on the card (a duplicate of an identical record counts as written, because it
++ * exists), "failed" counts records the chain refused or dropped. A non-zero failed is a gap in the
++ * case file and the operator is told so on Mission Center and in /status. Both are zero on a host
++ * build, which has no chain to write to. */
++void hb_effect_record_stats(uint32_t *written, uint32_t *failed);
+diff --git a/components/qareen/src/net/hb_web.c b/components/qareen/src/net/hb_web.c
+index cda0928..3997ffe 100644
+--- a/components/qareen/src/net/hb_web.c
++++ b/components/qareen/src/net/hb_web.c
+@@ -100,17 +100,20 @@ static esp_err_t status_get(httpd_req_t *r)
+ {
+     if (!token_ok(r)) return deny(r, "token required");
+     const hb_sys_state_t *st = hb_sys_state();
+-    char b[320];
++    uint32_t rec_written = 0, rec_failed = 0;
++    hb_effect_record_stats(&rec_written, &rec_failed);
++    char b[448];
+     snprintf(b, sizeof b,
+              "{\"board\":\"%s\",\"device\":\"%s\",\"fw\":\"%s\",\"rules\":\"%s\",\"parser\":\"%s\","
+              "\"uptime_s\":%lu,\"heap_low_kb\":%lu,\"clock\":\"%s\",\"clock_set\":%s,"
+              "\"claims\":{\"proven\":%u,\"unproven\":%u,\"unverified\":%u,\"refused\":%u},"
+-             "\"xfer\":%s}\n",
++             "\"records\":{\"written\":%u,\"failed\":%u},\"xfer\":%s}\n",
+              st->board, st->device_id, HB_FW_VERSION, HB_RULES_VERSION, HB_PARSER_VERSION,
+              (unsigned long)st->uptime_s, (unsigned long)st->heap_low_kb, st->clock_src,
+              st->clock_set ? "true" : "false",
+              (unsigned)hb_claim_count_state(HB_CAP_PROVEN), (unsigned)hb_claim_count_state(HB_CAP_UNPROVEN),
+              (unsigned)hb_claim_count_state(HB_CAP_UNVERIFIED), (unsigned)hb_claim_count_state(HB_CAP_REFUSED),
++             (unsigned)rec_written, (unsigned)rec_failed,
+              hb_netmgr_xfer_enabled() ? "true" : "false");
+     httpd_resp_set_type(r, "application/json");
+     httpd_resp_send(r, b, (ssize_t)strlen(b));
