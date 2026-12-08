@@ -218,6 +218,9 @@ static int s_strip_overlap;
 static uint32_t s_fit_shed;   /* one bit per shed step: what this pass hid, and what the next pass unhides */
 static void strip_place(lv_obj_t *bar, lv_obj_t *right);
 static void strip_fit(lv_obj_t *bar);
+/* The bar the fit last worked on, so the harness can re-run the fit at a chosen width and assert the order
+ * it sheds in. */
+static lv_obj_t *s_strip_bar;
 static void strip_place_x(lv_obj_t *bar, lv_obj_t *right, bool report);
 static lv_coord_t strip_owner_width(const lv_font_t *f);
 
@@ -322,6 +325,7 @@ lv_obj_t *hb_status_bar(lv_obj_t *parent)
     lv_obj_set_user_data(bat, (void *)"battery");
     lv_obj_set_user_data(pct, (void *)"pct");
     lv_obj_set_user_data(fat, (void *)"fat");
+    s_strip_bar = bar;
     strip_fit(bar);
     strip_place(bar, right);
     return bar;
@@ -399,8 +403,12 @@ static void strip_fit(lv_obj_t *bar)
         { "pct",     false },
         { "logo",    false },
         { "fat",     false },
-        { "wifi",    false },
+        /* Q265: bluetooth goes before wifi. The two glyphs say different things - one is the radio the
+         * device's own work runs on, the other is a paired link - and the old order kept the link and gave up
+         * the radio, so a bar that was short by one glyph showed the least consequential one and hid the
+         * state the page is about. */
         { "ble",     false },
+        { "wifi",    false },
         { "owner",   true  },
         { "owner",   false },
         { "battery", false },
@@ -452,6 +460,23 @@ static void strip_fit(lv_obj_t *bar)
  * held - and a pass that ran before that would leave the items beside it in the wrong places. */
 int hb_strip_overlap(void) { return s_strip_overlap; }
 
+void hb_strip_refit(void)
+{
+    if (!s_strip_bar) return;
+    lv_obj_t *right = strip_item(s_strip_bar, "right");
+    if (!right) return;
+    strip_fit(s_strip_bar);
+    strip_place(s_strip_bar, right);
+}
+
+bool hb_strip_item_visible(const char *tag)
+{
+    if (!s_strip_bar || !tag) return false;
+    lv_obj_t *o = strip_item(strip_item(s_strip_bar, "right"), tag);
+    if (!o) o = strip_item(strip_item(s_strip_bar, "left"), tag);
+    return o && !lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN);
+}
+
 static void strip_place(lv_obj_t *bar, lv_obj_t *right) { strip_place_x(bar, right, true); }
 
 static void strip_place_x(lv_obj_t *bar, lv_obj_t *right, bool report)
@@ -462,7 +487,7 @@ static void strip_place_x(lv_obj_t *bar, lv_obj_t *right, bool report)
     /* The cluster spans the bar's content area, so its right edge is its own width: using the display
      * width here put the last item on the panel's last pixel instead of the strip's padding. */
     const lv_coord_t gap = lv_obj_get_style_pad_column(right, 0);
-    lv_coord_t x = lv_obj_get_width(right);
+    lv_coord_t x = lv_obj_get_width(right) - hb_hal_strip_reserve_px();
     const uint32_t cnt = lv_obj_get_child_count(right);
     bool placed_any = false;
     for (int k = (int)cnt - 1; k >= 0; k--) {

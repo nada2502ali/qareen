@@ -2789,8 +2789,11 @@ title.
 
 The terminal's fault was a different one. Six command buttons at page size wrapped to two rows of 103 px on a
 240 px bar, taller than the whole content region (region_max 95), and the output below them got 22 px. The
-commands are `hb_button_sm` now - the variant the mission page's own bar already used - so the bar is one row
-of 35 to 43 px and the output keeps the rest. The view still builds the bar first and measures it before it
+commands are `hb_button_sm` now - the variant the mission page's own bar already used - so the bar is 42 px on
+the cardputer and 62 px on the 170 px boards instead of 103, and the output keeps the rest. It still wraps:
+seven buttons cannot sit in one row at 240 px (six take 211 px and the seventh needs 30 against 22 free) and
+cannot at 170 px at all, so "one row" would be a claim no board can keep. What the fix guarantees is that the
+bar is measured and the body gets what is left. The view still builds the bar first and measures it before it
 asks for the body, which is what makes a wrapped bar honest rather than a guess.
 
 ## The reconciliation that was built and dropped
@@ -2820,3 +2823,26 @@ Measured both directions on the final tree, same build, one fix disabled at a ti
   136 vs 105; t-embed 06-terminal 327 vs 320. Both boards exit 1.
 - terminal bar back to page-sized buttons: cardputer 06-terminal 162 vs 132; t-embed 351 vs 306. Both exit 1.
 - both on: 220 frames, 0 failed; five boards exit 0 on the gate.
+
+## The shed order gives up the bluetooth glyph before the wifi glyph, and the order is asserted where it can be reached
+
+The order shed wifi before ble, so a bar short by one glyph kept the paired link and hid the radio the device
+does its work on - the least consequential of the two survived. The two steps are swapped: ble goes first,
+wifi is the last glyph standing.
+
+The order was also untested, and untestable by any frame: on the cardputer the fit stops after the storage
+tag, and on t-deck after the percentage, so no board's bar is narrow enough to reach the glyph steps at all.
+Two harness pieces make it reachable, both host-only: `hb_hal_strip_reserve_px()` takes pixels away from the
+strip's right cluster (zero on a device), and `HB_STRIP_ORDER_CHECK=1` walks that reserve from 0 to 160 px in
+4 px steps, re-running the fit and asserting the one property the order exists to keep - the bluetooth glyph
+never survives while the wifi glyph is gone. `sweep.sh` runs it per board, before the frames are cleaned.
+
+Measured both directions through the sweep, same build, order swapped back:
+- wifi first: "FAIL cardputer: the shed order keeps ble and drops wifi" and the same for t-deck; sweep 220
+  frames, 2 failed.
+- ble first: sweep 220 frames, 0 failed; tests 17 of 17; codes 35 distinct; callers 474 non-static, 77 on the
+  baseline, none new.
+
+The three 170 px boards pass the property with nothing to spare - their bar hides both glyphs before the
+reserve reaches the step where one survives - so the check bites on the two wide boards and is vacuous on the
+narrow ones. That is the honest shape of it: two boards can fail it, and both did.

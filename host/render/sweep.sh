@@ -60,6 +60,15 @@ for b in $BOARDS; do
     skipped="$skipped $b"
     continue
   fi
+  # Q265: the shed order is a policy, and no frame reaches its last steps - every board's bar is wide enough
+  # to stop at the storage tag. So it is asserted where it can be reached: the bar walked narrower than any
+  # board makes it, with the one property the order exists to keep - the bluetooth glyph never survives while
+  # the wifi glyph is gone. This runs before the frames are cleaned, so it cannot disturb the count below.
+  if ! HB_BOARD=$b HB_FAKE_APS=1 HB_STRIP_ORDER_CHECK=1 ./render 03-defense-center >/dev/null 2>/tmp/hb-strip-$b.err; then
+    head -2 /tmp/hb-strip-$b.err | sed 's/^/  /'
+    echo "FAIL $b: the shed order keeps ble and drops wifi"
+    fail=$((fail+1))
+  fi
   rm -f /tmp/hb-render/*.layout /tmp/hb-render/*.ppm /tmp/hb-render/frames.txt
   before=$n
   if ! HB_BOARD=$b HB_FAKE_APS=1 ./render >/dev/null 2>&1; then

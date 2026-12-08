@@ -24,6 +24,11 @@ lv_obj_t *hb_status_bar(lv_obj_t *parent);
 void hb_status_bar_refresh(lv_obj_t *bar);
 /* Pixels the status bar's right cluster starts inside its left one; 0 when the two clear each other. */
 int hb_strip_overlap(void);
+/* Harness hooks for the shed order: re-run the fit at the width the harness asks for, and ask whether an
+ * item came out drawn. The order is a policy - which glyph the bar gives up first - and no board's bar is
+ * narrow enough to reach its last steps, so without these the order is a line nobody tests. */
+void hb_strip_refit(void);
+bool hb_strip_item_visible(const char *tag);
 lv_obj_t *hb_card(lv_obj_t *parent, int w, int h, bool selected);
 lv_obj_t *hb_chip(lv_obj_t *parent, const char *text, uint32_t color);
 void hb_chip_set_text(lv_obj_t *chip, const char *text);

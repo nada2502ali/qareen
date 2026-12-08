@@ -1192,5 +1192,30 @@ int main(int argc, char **argv)
         fprintf(stderr, "scenes: %d of %zu failed\n", failed, sizeof(SCENES) / sizeof(SCENES[0]));
         return 1;
     }
+    /* Q265: the shed order is a policy, and nothing tested it - no board's bar is narrow enough to reach the
+     * last steps of the order, so it could be written either way and every frame would look the same. This
+     * walks the bar from its full width down to 160 px taken away and asserts the one property the order
+     * exists to keep: the bluetooth glyph never survives while the wifi glyph is gone. */
+    if (getenv("HB_STRIP_ORDER_CHECK")) {
+        int fails = 0;
+        for (int px = 0; px <= 160; px += 4) {
+            char v[16];
+            snprintf(v, sizeof v, "%d", px);
+            setenv("HB_STRIP_SQUEEZE", v, 1);
+            hb_strip_refit();
+            const bool wifi = hb_strip_item_visible("wifi");
+            const bool ble = hb_strip_item_visible("ble");
+            if (ble && !wifi) {
+                fprintf(stderr,
+                        "render: strip order: with %d px taken away the bar keeps ble and has dropped wifi\n",
+                        px);
+                fails++;
+            }
+        }
+        unsetenv("HB_STRIP_SQUEEZE");
+        hb_strip_refit();
+        if (fails) return 5;
+        printf("strip order: ok - ble never survives without wifi from 0 to 160 px taken away\n");
+    }
     return 0;
 }
