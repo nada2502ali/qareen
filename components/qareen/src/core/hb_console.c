@@ -79,11 +79,12 @@ static void help(void)
     printf("  head            evidence chain head\n");
     printf("  manifest        the boot decision and its reason\n");
     printf("  lock            lock state\n");
+    printf("  recorded, not gated (it writes no card):\n");
+    printf("  detect reset    clear the detection tables and the baseline\n");
     printf("  writes, gated by %s and recorded:\n", hb_gate_effect_name(HB_EFFECT_CONSOLE_WRITE));
     printf("  lock set <pin>  set a 4-8 digit PIN, only when none is set\n");
     printf("  lock clear <pin> clear it, PIN required\n");
     printf("  change a PIN     lock clear <old pin>, then lock set <new pin>\n");
-    printf("  detect reset    clear the detection tables and the baseline\n");
     printf("  join <ssid> [pass]   join a network\n");
     printf("  ap on|off       management access point (ap token prints its token)\n");
     printf("  xfer on|off     file transfer page (token still required)\n");
@@ -252,8 +253,19 @@ static void run(char *line)
      * reboot. This command is the way back; it changes RAM tables only - no pin, no radio,
      * no card write - which is why it sits with the reads rather than behind the gate. */
     if (!strcmp(line, "detect") && arg && !strcmp(arg, "reset")) {
+        /* Q325/Q327: this cleared the tables and wrote no record, while the help listed it under
+         * "writes, gated by console write and recorded". It is not gated, because it changes RAM
+         * tables only - no pin, no radio, no card write - so gating it would be a lock on nothing.
+         * It is recorded, as what it is: an action that did not pass the gate, with the proof that
+         * says why. The help line moved under its own heading in the same commit, so the console
+         * stops vouching for a gate that was never asked. */
         hb_detect_reset();
+        hb_effect_proof_t proof;
+        memset(&proof, 0, sizeof proof);
+        hb_effect_proof_set(&proof, false, "no-gate", "RAM tables only: no card write to observe");
+        hb_effect_record_ungated(HB_EFFECT_CONSOLE_WRITE, 0, "console:detect-reset", HB_OK, &proof);
         printf("detection tables cleared, baseline included\n");
+        printf("recorded as NOT gated: this command writes no card, so there was no gate to ask.\n");
         return;
     }
     if (!strcmp(line, "case")) {

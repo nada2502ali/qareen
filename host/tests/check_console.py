@@ -9,6 +9,17 @@ fourteen commands while the console answered fourteen.
 --write regenerates the inventory row from the dispatch. Without it the check fails when any of the
 three disagrees, so the next command added to the dispatch cannot land without the row and the help
 text moving with it.
+
+Both directions, because one direction is half a check. Every dispatch command needs a help line and
+every help line's command word must be a command the dispatch answers; the first version kept a help
+line's word only when it was already in the dispatch, so a help line advertising a command nothing
+answers passed silently. A help line that names no command at all (the multi-step note "change a PIN")
+is listed in PROSE, so a new prose line fails the check until someone says which it is.
+
+And the gated heading is a promise, not a heading: every command printed under "writes, gated by ...
+and recorded" must reach console_write() or console_write_effect(). That assertion is the one that
+would have caught `detect reset` clearing the detection tables with no gate and no record while the
+help listed it as gated.
 """
 import re
 import sys
@@ -32,6 +43,56 @@ def help_commands(known):
     src = CONSOLE.read_text()
     firsts = re.findall(r'printf\("  ([a-z]+)', src)
     return sorted({f for f in firsts if f in known})
+
+
+# Help lines that name no command: the multi-step note, not a claim about the dispatch.
+PROSE = {"change"}
+
+
+def help_body():
+    """The help() function's own text. The file has other printfs that look like help lines."""
+    src = CONSOLE.read_text()
+    start = src.find("static void help(void)")
+    if start < 0:
+        return ""
+    end = src.find("\nstatic ", start + 1)
+    return src[start: end if end > 0 else len(src)]
+
+
+def help_lines():
+    """(text, is_heading) for each line help() prints, in order. A heading ends with a colon."""
+    src = help_body()
+    out = []
+    for text in re.findall(r'printf\("  ([^"\\]*)\\n"', src):
+        out.append((text, text.rstrip().endswith(":")))
+    return out
+
+
+def gated_section():
+    """The commands printed under the heading that promises a gate and a record."""
+    cmds, inside = [], False
+    for text, is_heading in help_lines():
+        if is_heading:
+            inside = "gated by" in text
+            continue
+        if inside:
+            word = text.split()[0] if text.split() else ""
+            if word and word not in PROSE and not word.endswith(":"):
+                cmds.append(word)
+    return cmds
+
+
+def dispatch_blocks(cmd):
+    """Every body the dispatch has for one command word: a word can be answered in more than one
+    place (reboot has a recovery branch and a normal one), and a command counts as reaching a gate
+    when any of its bodies does."""
+    src = CONSOLE.read_text()
+    out, at = [], src.find('!strcmp(line, "%s")' % cmd)
+    while at >= 0:
+        nxt = src.find('!strcmp(line, "', at + 1)
+        out.append(src[at: nxt if nxt > 0 else len(src)])
+        at = src.find('!strcmp(line, "%s")' % cmd, at + 1)
+    return out
 
 
 def inventory_row(text):
@@ -59,6 +120,28 @@ def main():
         INVENTORY.write_text(text.replace(row, want, 1))
         row = want
     bad = 0
+    # The reverse direction: every help line's command word must be one the dispatch answers.
+    unanswered = []
+    for text, is_heading in help_lines():
+        if is_heading:
+            continue
+        word = text.split()[0] if text.split() else ""
+        # A first word ending in a colon is a label ("RECOVERY: ..."), not a command name.
+        if word.endswith(":"):
+            continue
+        if word and word not in PROSE and word not in cmds:
+            unanswered.append(word)
+    if unanswered:
+        print("check_console: the help text advertises commands the dispatch does not answer: %s"
+              % " ".join(sorted(set(unanswered))))
+        bad += 1
+    # The gated heading must be true of every command under it.
+    ungated = [c for c in gated_section()
+               if not any("console_write" in b for b in dispatch_blocks(c))]
+    if ungated:
+        print("check_console: the help lists these under 'gated and recorded' but the dispatch never "
+              "reaches console_write/console_write_effect: %s" % " ".join(ungated))
+        bad += 1
     if missing_help:
         print("check_console: the dispatch has commands the help text does not list: %s"
               % " ".join(missing_help))
