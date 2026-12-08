@@ -1,4 +1,7 @@
+#include <stdatomic.h>
 #include "hb_evidence.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "hb_store.h"
 
 /* The margin a record keeps in hand: enough for the metadata, the index line, the chain
@@ -67,6 +70,34 @@ static bool s_chain_legacy_only;
 /* Q225: the state at the new path opened and did not parse. Distinct from absent, because the code
  * that treated it as absent deleted the good copy in the case directory and then reported broken. */
 static bool s_chain_unreadable;
+
+/* Q329: one writer at a time, and a counter that says whether that is true.
+ *
+ * hb_evidence_write() has five callers (hb_app.c, hb_gate.c, hb_effect.c,
+ * app_mission.c, hb_web.c) and no lock at all. Two of them on two tasks is enough to fork the
+ * chain: both read the same head, both append a record over it, and chain_save() writes the
+ * later one - so one record is orphaned and the next verify reports a break that no card
+ * damage explains. Nothing on the glass would say which.
+ *
+ * Two things, because either alone can lie. The mutex is the exclusion: taken without waiting,
+ * so a second writer is refused with HB_ERR_BUSY rather than parked on a task that may be
+ * holding the card. The atomic counter is the fact: it counts writers inside the function, and
+ * the function refuses when the count is already one. On the device the mutex is real; on the
+ * host the FreeRTOS port returns pdTRUE unconditionally, so the counter is what the host test
+ * measures - and what would catch a mutex that stopped working. */
+static SemaphoreHandle_t s_write_lock;
+static atomic_int s_in_flight;
+static atomic_int s_in_flight_peak;
+
+/* Every return inside the writer comes through here, so the counter and the lock are released
+ * on the paths that refuse as well as the ones that succeed. A bare return after the prologue
+ * is the defect this shape exists to make impossible; check_callers.py counts them. */
+static hb_result_t evidence_done(hb_result_t r)
+{
+    atomic_fetch_sub(&s_in_flight, 1);
+    if (s_write_lock) xSemaphoreGive(s_write_lock);
+    return r;
+}
 
 /* Q134: the signature covers the head, and the record count lives in chain.json, unsigned
  * and inside the same directory. An attacker who keeps an old signed head with the old
@@ -360,7 +391,27 @@ static hb_result_t write_artifact_atomic(const char *path, const void *data, siz
 hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len,
                               const char *source_app, char *out_sha, size_t sha_len)
 {
+    /* Before the prologue, so nothing is held yet: this one returns directly. */
     if (!filename || !data || !hb_hal_storage_mounted()) return HB_ERR_NO_HW;
+
+    /* Q329: taken without waiting. A second writer is refused, not parked. */
+    if (!s_write_lock) s_write_lock = xSemaphoreCreateMutex();
+    /* Nothing is held yet, so this returns directly: the refusal must not release a lock it
+     * does not have, and must not decrement a count it never raised. */
+    if (s_write_lock && xSemaphoreTake(s_write_lock, 0) != pdTRUE) return HB_ERR_BUSY;
+    {
+        const int now = atomic_fetch_add(&s_in_flight, 1) + 1;
+        if (now > 1) {
+            /* The lock said we were alone and we are not. Refuse, and say so: a writer that
+             * carried on here is the fork. */
+            atomic_fetch_sub(&s_in_flight, 1);
+            if (s_write_lock) xSemaphoreGive(s_write_lock);
+            HB_LOGE("evidence", "refused: %d writers in flight", now);
+            return HB_ERR_BUSY;
+        }
+        int peak = atomic_load(&s_in_flight_peak);
+        while (peak < now && !atomic_compare_exchange_weak(&s_in_flight_peak, &peak, now)) { }
+    }
 
     /* Q126: the metadata length was checked after the artifact had been renamed into
      * place and verified, so an over-long source_app or scope id returned HB_ERR and left
@@ -382,7 +433,7 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
         if (need <= 0 || (size_t)need >= HB_CHAIN_RECORD_MAX) {
             HB_LOGE("evidence", "record refused before any write: metadata would need %d bytes",
                     need);
-            return HB_ERR;
+            return evidence_done(HB_ERR);
         }
     }
 
@@ -397,7 +448,7 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
             if (free_kb < need_kb) {
                 HB_LOGE("evidence", "record refused: needs %u KB, %u KB free - the evidence "
                         "chain is the one writer that asks", (unsigned)need_kb, (unsigned)free_kb);
-                return HB_ERR;
+                return evidence_done(HB_ERR);
             }
         }
     }
@@ -449,7 +500,7 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
                 strcmp(named0, fname) != 0) {
                 HB_LOGE("evidence", "%s: metadata present but it does not name an artifact - refused",
                         fname);
-                return HB_ERR_UNRECORDED;
+                return evidence_done(HB_ERR_UNRECORDED);
             }
             FILE *art = fopen(apath0, "rb");
             if (art) {
@@ -459,7 +510,7 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
                  * HB_OK as permission must not be told "written" when nothing was written. */
                 if (out_sha && sha_len) snprintf(out_sha, sha_len, "%s", sha);
                 HB_LOGI("evidence", "%s already recorded (identical bytes) - not a second record", fname);
-                return HB_ERR_ALREADY_RECORDED;
+                return evidence_done(HB_ERR_ALREADY_RECORDED);
             }
             /* The record exists and its artifact does not. The bytes in hand are the bytes the
              * record names, so they go back: appending a second record for a record that
@@ -469,12 +520,12 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
             if (rr != HB_OK) {
                 HB_LOGE("evidence", "%s: the record exists but its artifact is missing and could "
                         "not be put back - the record stays broken", fname);
-                return rr;
+                return evidence_done(rr);
             }
             if (out_sha && sha_len) snprintf(out_sha, sha_len, "%s", sha);
             HB_LOGW("evidence", "%s: the record exists and its artifact was missing - put back, "
                     "not re-recorded", fname);
-            return HB_ERR_ALREADY_RECORDED;
+            return evidence_done(HB_ERR_ALREADY_RECORDED);
         }
     }
     snprintf(dir, sizeof(dir), "%s/cases/%s/captures", hb_hal_storage_root(), s_case);
@@ -485,7 +536,7 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
      * missing artifact back with exactly the same guarantees as the first write, and two
      * copies of this sequence is how the Q122 sync landed on a dead function. */
     const hb_result_t ar = write_artifact_atomic(path, data, len);
-    if (ar != HB_OK) return ar;
+    if (ar != HB_OK) return evidence_done(ar);
 
     char mdir[64], mpath[112];
     snprintf(mdir, sizeof(mdir), "%s/cases/%s/metadata", hb_hal_storage_root(), s_case);
@@ -508,16 +559,16 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
                 (long)t, tsrc,
                 (unsigned long long)(esp_timer_get_time() / 1000),
                 HB_RULES_VERSION, HB_PARSER_VERSION, HB_FW_VERSION);
-    if (mlen <= 0 || (size_t)mlen >= sizeof meta) return HB_ERR;
+    if (mlen <= 0 || (size_t)mlen >= sizeof meta) return evidence_done(HB_ERR);
     FILE *m = fopen(mpath, "wb");
     if (m) {
         size_t wrote_meta = fwrite(meta, 1, (size_t)mlen, m);
         bool ok = wrote_meta == (size_t)mlen && fflush(m) == 0 && fsync(fileno(m)) == 0;
         fclose(m);
-        if (!ok) { remove(mpath); HB_LOGE("evidence", "metadata write failed %s", mpath); return HB_ERR; }
+        if (!ok) { remove(mpath); HB_LOGE("evidence", "metadata write failed %s", mpath); return evidence_done(HB_ERR); }
     } else {
         HB_LOGE("evidence", "cannot open %s", mpath);
-        return HB_ERR;
+        return evidence_done(HB_ERR);
     }
 
     // Chain before the index claims the record exists: an artifact that is listed
@@ -533,16 +584,16 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
         if (hr != HB_OK) {
             HB_LOGE("evidence", "record refused: the count this device keeps outside the card "
                     "could not be raised (%d)", (int)hr);
-            return hr;
+            return evidence_done(hr);
         }
     }
     hb_result_t cr = hb_chain_append(&s_chain, meta, (size_t)mlen);
     if (cr != HB_OK) {
         (void)case_hw_set(s_chain.count);   /* the append did not happen, so neither did the count */
         HB_LOGE("evidence", "chain append failed (%d)", (int)cr);
-        return cr;
+        return evidence_done(cr);
     }
-    if (chain_save() != HB_OK) { HB_LOGE("evidence", "chain state not saved"); return HB_ERR; }
+    if (chain_save() != HB_OK) { HB_LOGE("evidence", "chain state not saved"); return evidence_done(HB_ERR); }
 
     /* The index line is the last write, and D8 says a record is only complete
      * once it is listed. Three results used to be ignored here - fopen, the
@@ -582,15 +633,20 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
     }
     if (!index_ok) {
         HB_LOGE("evidence", "index line for %s did not land; the chain has the record", fname);
-        return HB_ERR;
+        return evidence_done(HB_ERR);
     }
     s_count++;
     if (out_sha && sha_len) snprintf(out_sha, sha_len, "%s", sha);
     HB_LOGI("evidence", "%s saved (%u bytes)", fname, (unsigned)len);
-    return HB_OK;
+    return evidence_done(HB_OK);
 }
 
 size_t hb_evidence_count(void) { return s_count; }
+
+/* Q329: what the writer's own guard saw. Read by host/tests/test_evidence_lock.c; the peak is
+ * the assertion that no two writers were ever inside at once. */
+int hb_evidence_in_flight(void) { return atomic_load(&s_in_flight); }
+int hb_evidence_in_flight_peak(void) { return atomic_load(&s_in_flight_peak); }
 
 void hb_evidence_chain_head(uint8_t out[HB_CHAIN_HASH_LEN], uint32_t *count)
 {

@@ -3297,3 +3297,28 @@ the layout rules. Negative: with the button replaced by the old label in a copy,
 Reachability, stated rather than implied: the row is on the Settings page, and on a 170 px panel it is
 below the fold - the page scrolls (its scroll record says so) and the frame of the page does not show
 it. The proof that the door opens is the pad frame plus the flow's own report, not a picture of the row.
+
+## Q329: the evidence writer had no lock, and the second writer forked the chain
+
+`hb_evidence_write()` has five callers on at least three tasks and held no lock. Two writers inside
+it at once both read the chain head, both appended a record over it, and `chain_save()` wrote the
+later one: one record orphaned, and the next `hb_evidence_verify()` reporting "the recomputed head
+does not match the saved head" on a card nobody had touched. Nothing on the glass would have said
+which record was lost.
+
+Two things, because either alone can lie. The mutex is the exclusion, taken without waiting
+(`xSemaphoreTake(lock, 0)`), so a second writer is refused with `HB_ERR_BUSY` instead of parked on a
+task that may hold the card. The atomic in-flight counter is the fact: it counts writers inside the
+function and the function refuses when the count is already one. On the device the mutex is real; the
+host FreeRTOS port returns `pdTRUE` unconditionally, so on the host the counter is what proves
+anything, and it is what would catch a mutex that stopped working. Every return inside the writer
+goes through one release point; the two refusals in the prologue return directly, because a refusal
+must not release a lock it does not hold nor decrement a count it never raised.
+
+Proof, both directions. `host/tests/test_evidence_lock.c` calls the real writer from eight pthreads
+against a card in /tmp with a real pthread mutex behind the port, and samples the counter from a
+ninth thread. Green: peak in flight 1, 35 refusals, eight records, verify reports the records agree.
+Red with the guard removed in a copy of the tree (`/tmp/hb-q317neg`): peak 8, the observer seeing 2, 3
+and 4 writers inside, and verify reporting the head mismatch. The first cut of this fix also showed
+the counter at -7, one decrement per refusal, because the regex that routed returns through the
+release point wrapped the two prologue refusals as well; the sign was the tell, not a leak.

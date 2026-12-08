@@ -78,6 +78,7 @@ tests:
 	      echo "tests: SKIP $$(basename $$t .c) - it declares libs: mbedcrypto and there is no built mbedtls tree at $(MBED_SRC); run make -C host/render vendor"; \
 	      skipped=$$((skipped+1)); continue; fi; \
 	    extra="-I$(MBED_BUILD)/include -I$(MBED_SRC)/include $(MBED_LIB)";; esac; \
+	  case "$$libs" in *pthread*) extra="$$extra -pthread";; esac; \
 	  if ! $(CC) -O1 -g -Wall -Wextra -DHB_HOST_BUILD $(TEST_INCS) -o /tmp/hb-tests/$$(basename $$t .c) $$t $$deps $$extra; then \
 	    echo "tests: $$(basename $$t .c) DOES NOT BUILD"; \
 	    failed=$$((failed+1)); bad="$$bad $$(basename $$t .c)(build)"; continue; fi; \

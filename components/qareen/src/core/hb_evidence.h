@@ -17,6 +17,10 @@ const char *hb_evidence_case(void);
 hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len,
                               const char *source_app, char *out_sha, size_t sha_len);
 size_t hb_evidence_count(void);
+/* Q329: the writer's in-flight count and its high-water mark. For the host concurrency test:
+ * the peak must be 1, whatever the FreeRTOS port returns. */
+int hb_evidence_in_flight(void);
+int hb_evidence_in_flight_peak(void);
 
 /* The chain head the case directory currently records, and how many records it
  * covers. Zero count and a zero head mean nothing has been recorded yet. */
