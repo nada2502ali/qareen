@@ -20,14 +20,15 @@ static void refresh(void)
     }
     char b[64];
     snprintf(b, sizeof(b), "persist: %s   dropped: %lu",
-             hb_log_persisting() ? "on" : "off", (unsigned long)hb_log_dropped());
+             hb_log_persisting() ? "on" : hb_log_persist_enabled() ? "no room" : "off",
+             (unsigned long)hb_log_dropped());
     hb_app_note(s_body, b, HB_C_TXT2);
 }
 
 static void toggle_cb(lv_event_t *e)
 {
     (void)e;
-    hb_log_set_persist(!hb_log_persisting());
+    hb_log_set_persist(!hb_log_persist_enabled());
     refresh();
 }
 

@@ -51,6 +51,21 @@ static void log_rotate_if_needed(void)
 static SemaphoreHandle_t s_lock;
 static FILE *s_file;
 
+/* Q275: the ring push, without the lock. hb_log_write() takes s_lock and the block transitions happen inside
+ * it, so a transition that logged through the public path would deadlock on its own mutex. One push, two
+ * callers, and the lock stays where it is. */
+static void ring_push_locked(hb_log_level_t lvl, const char *tag, const char *msg)
+{
+    hb_log_entry_t *e = &s_ring[s_head];
+    e->seq = ++s_seq;
+    e->ms = (uint32_t)(esp_timer_get_time() / 1000);
+    e->lvl = lvl;
+    snprintf(e->tag, sizeof(e->tag), "%s", tag ? tag : "hb");
+    snprintf(e->msg, sizeof(e->msg), "%s", msg);
+    s_head = (s_head + 1) % HB_LOG_RING;
+    if (s_count < HB_LOG_RING) s_count++; else s_dropped++;
+}
+
 void hb_log_init(void)
 {
     snprintf(s_log_file, sizeof s_log_file, "%s/logs/system.log", hb_hal_storage_root());
@@ -71,7 +86,20 @@ void hb_log_set_persist(bool on)
     xSemaphoreGive(s_lock);
 }
 
-bool hb_log_persisting(void) { return s_persist; }
+/* Q275: the truth, not the setting. A log that has stopped writing to the card because the volume is inside the
+ * evidence reserve is not persisting, and answering 1 there told the Logs page "on" while 200 lines went nowhere.
+ * hb_log_persist_enabled() is the setting, for the toggle: the two are different questions and the page asks
+ * both. */
+bool hb_log_persisting(void)
+{
+    if (!s_lock) return false;
+    if (xSemaphoreTake(s_lock, pdMS_TO_TICKS(20)) != pdTRUE) return false;
+    const bool on = s_persist && !s_blocked;
+    xSemaphoreGive(s_lock);
+    return on;
+}
+
+bool hb_log_persist_enabled(void) { return s_persist; }
 
 void hb_log_write(hb_log_level_t lvl, const char *tag, const char *fmt, ...)
 {
@@ -83,14 +111,8 @@ void hb_log_write(hb_log_level_t lvl, const char *tag, const char *fmt, ...)
     va_end(ap);
 
     if (xSemaphoreTake(s_lock, pdMS_TO_TICKS(20)) != pdTRUE) { s_dropped++; return; }
-    hb_log_entry_t *e = &s_ring[s_head];
-    e->seq = ++s_seq;
-    e->ms = (uint32_t)(esp_timer_get_time() / 1000);
-    e->lvl = lvl;
-    snprintf(e->tag, sizeof(e->tag), "%s", tag ? tag : "hb");
-    snprintf(e->msg, sizeof(e->msg), "%s", buf);
-    s_head = (s_head + 1) % HB_LOG_RING;
-    if (s_count < HB_LOG_RING) s_count++; else s_dropped++;
+    hb_log_entry_t *e = &s_ring[(s_head + HB_LOG_RING - 1) % HB_LOG_RING];   /* the entry the push filled */
+    ring_push_locked(lvl, tag, buf);
 
     if (s_persist) {
         /* Q272: the floor was checked only while a handle was open, and the stop was not sticky - the next
@@ -102,8 +124,17 @@ void hb_log_write(hb_log_level_t lvl, const char *tag, const char *fmt, ...)
             uint32_t used_kb = 0, total_kb = 0;
             if (hb_hal_storage_usage(&used_kb, &total_kb) == HB_OK && total_kb > used_kb) {
                 const uint32_t free_kb = total_kb - used_kb;
-                if (!s_blocked && free_kb < HB_LOG_MIN_FREE_KB) s_blocked = true;
-                else if (s_blocked && free_kb >= HB_LOG_MIN_FREE_KB + HB_LOG_HYST_KB) s_blocked = false;
+                /* Q275: a transition that happens on the glass and says nothing is the state a reader cannot
+                 * act on. The ring is where the page reads; the card may be exactly what is full. */
+                if (!s_blocked && free_kb < HB_LOG_MIN_FREE_KB) {
+                    s_blocked = true;
+                    ring_push_locked(HB_LOG_WARN, "log",
+                                     "storage under 512 KB free: the log stopped writing to the card");
+                } else if (s_blocked && free_kb >= HB_LOG_MIN_FREE_KB + HB_LOG_HYST_KB) {
+                    s_blocked = false;
+                    ring_push_locked(HB_LOG_INFO, "log",
+                                     "storage above 576 KB free: the log is writing to the card again");
+                }
             }
             if (s_blocked && s_file) {
                 fclose(s_file);

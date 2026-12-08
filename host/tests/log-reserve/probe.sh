@@ -40,4 +40,10 @@ cc -O1 -g -Wall -Wextra -DHB_HOST_BUILD \
   -I host/port/include -I components/qareen -I components/qareen/src/core \
   -I components/qareen/src/net -I components/qareen/interfaces -I components/qareen/boards \
   -o "$P/probe" "$P/probe.c" "$P/hb_log_under_test.c" host/tests/stub_hal.c 2>&1 | grep -v 'implicit declaration of function .rmdir' || true
-"$P/probe"
+out=$("$P/probe")
+printf '%s\n' "$out"
+case "$out" in
+  *"WRONG ANSWER"*) echo "logreserve: FAIL - hb_log_persisting() does not answer 1, 0, 1"; exit 1 ;;
+  *"answers 1, 0, 1"*) echo "logreserve: persisting() answers 1, 0, 1" ;;
+  *) echo "logreserve: FAIL - the three-state check did not run"; exit 1 ;;
+esac

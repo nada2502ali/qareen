@@ -128,5 +128,35 @@ int main(void)
            released_lines);
     printf("  %s\n", released_lines > blocked_lines ? "the log restarts" : "THE LOG DOES NOT RESTART");
 
+    /* Q275: three states, not two. "Answers 0 when blocked" passes a fix that never answers 1 again, so the
+     * third state is the one that matters: enabled, blocked, and enabled again after the release. The ring has
+     * to say why, because the card is the thing that is full. */
+    printf("\n=== G. what hb_log_persisting() answers in three states (Q275) ===\n");
+    reset();
+    stub_storage_usage_rc(HB_OK);
+    stub_storage_set(true, 1000, 4000);
+    hb_log_set_persist(true);
+    for (int i = 1; i <= 33; i++) hb_log_write(HB_LOG_INFO, "t", "g %d", i);
+    const int on_card = hb_log_persisting();
+    stub_storage_set(true, 3600, 4000);
+    for (int i = 1; i <= 33; i++) hb_log_write(HB_LOG_INFO, "t", "g %d", i);
+    const int blocked_now = hb_log_persisting();
+    {   /* The transition line is one entry behind the write that crossed the check, so the ring is searched
+         * for it rather than read at 0: what the page shows is a line somewhere in the last 32, not the newest. */
+        static char why[128] = "(no line)";
+        for (size_t i = 0; i < hb_log_count(); i++) {
+            hb_log_entry_t e;
+            if (hb_log_get(i, &e) && strstr(e.msg, "stopped writing")) { snprintf(why, sizeof why, "%s", e.msg); break; }
+        }
+        printf("  blocked: persisting=%d, ring line: '%s'\n", blocked_now, why);
+        if (!strstr(why, "stopped writing")) printf("  THE RING DOES NOT SAY WHY\n");
+    }
+    stub_storage_set(true, 3400, 4000);
+    for (int i = 1; i <= 33; i++) hb_log_write(HB_LOG_INFO, "t", "g %d", i);
+    const int again = hb_log_persisting();
+    printf("  card and room: %d; blocked: %d; released: %d\n", on_card, blocked_now, again);
+    printf("  %s\n", (on_card == 1 && blocked_now == 0 && again == 1) ? "answers 1, 0, 1"
+                                                                        : "WRONG ANSWER");
+
     return 0;
 }

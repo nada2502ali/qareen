@@ -15,7 +15,8 @@ size_t hb_log_count(void);                       // entries currently held
 bool hb_log_get(size_t newest_idx, hb_log_entry_t *out);  // 0 = newest
 uint32_t hb_log_dropped(void);
 void hb_log_set_persist(bool on);                // append to storage when mounted
-bool hb_log_persisting(void);
+bool hb_log_persisting(void);                    // writing to the card now: enabled and not blocked
+bool hb_log_persist_enabled(void);               // the setting, which the toggle flips
 void hb_log_clear(void);
 
 #define HB_LOGI(tag, ...) hb_log_write(HB_LOG_INFO, tag, __VA_ARGS__)
