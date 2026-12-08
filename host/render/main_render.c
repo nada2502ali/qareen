@@ -760,6 +760,40 @@ static const char *app_fixture(const char *id)
         return NULL;
     }
     if (!strcmp(id, "files")) {
+        /* A filename the page cannot cut safely. The listing is drawn by a label whose box is narrower than the
+         * name, so fit_name shortens it, and a shortening that counts bytes can end in the middle of a character.
+         * The fixture puts a long Arabic name second, with files created after it, so the frame also shows whether
+         * the entries behind it survived: a listing that stops at a name it cannot read loses them and says
+         * nothing. Its own root, because a stale entry here is a row nothing asked for. */
+        if (getenv("HB_FILES_UTF8")) {
+            const char *uroot = "/tmp/hb-scene-utf8";
+            setenv("HB_STORAGE_ROOT", uroot, 1);
+            mkdir(uroot, 0700);
+            DIR *ud = opendir(uroot);
+            if (ud) {
+                struct dirent *ue;
+                char up[256];
+                while ((ue = readdir(ud)) != NULL) {
+                    if (!strcmp(ue->d_name, ".") || !strcmp(ue->d_name, "..")) continue;
+                    snprintf(up, sizeof up, "%s/%s", uroot, ue->d_name);
+                    remove(up);
+                }
+                closedir(ud);
+            }
+            static const char *const U[] = {
+                "01-scope.txt", "\xd8\xaa\xd9\x82\xd8\xb1\xd9\x8a\xd8\xb1-\xd8\xa7\xd9\x84\xd8\xaa\xd9\x82\xd9\x8a\xd9\x8a\xd9\x85-\xd8\xa7\xd9\x84\xd8\xa3\xd9\x85\xd9\x86\xd9\x8a-2026-12-08.txt",
+                "02-notes.txt", "03-log.txt",
+            };
+            for (size_t i = 0; i < sizeof U / sizeof U[0]; i++) {
+                char up[256];
+                snprintf(up, sizeof up, "%s/%s", uroot, U[i]);
+                FILE *uf = fopen(up, "wb");
+                if (!uf) continue;
+                fputs("fixture\n", uf);
+                fclose(uf);
+            }
+            return NULL;
+        }
         static const char *const N[] = {
             "assessment-2026-12-08T0112.pcap", "case-0001-notes.txt", "handshake-lab.pcapng",
             "scope-token.json", "log-2026-12-08.txt",

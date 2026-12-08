@@ -303,6 +303,23 @@ for b in $BOARDS; do
   fi
 done
 
+# A name the page cannot shorten is not the end of the listing (check_utf8names.py). The fixture puts a long
+# Arabic name second with three entries created behind it: the label must be cut on a character boundary, the
+# three entries must still be on the frame, and both configs must select the UTF-8 API encoding.
+rm -rf /tmp/hb-utf8; mkdir -p /tmp/hb-utf8
+for b in $BOARDS; do
+  man=../../components/qareen/boards/manifests/$b.json
+  if ! grep -qE '"width": *"[1-9]' "$man" 2>/dev/null || ! grep -qE '"height": *"[1-9]' "$man" 2>/dev/null; then
+    continue
+  fi
+  n=$((n+1))
+  if ! HB_BOARD=$b HB_FILES_UTF8=1 HB_OUT_DIR=/tmp/hb-utf8 ./render app files >/dev/null 2>&1; then
+    echo "FAIL $b: the UTF-8 files frame was refused"; fail=$((fail+1))
+  elif ! python3 check_utf8names.py "$b" /tmp/hb-utf8/app-files.layout; then
+    fail=$((fail+1))
+  fi
+done
+
 # Q266: the SIM tag is the harness's mark, and a device never draws it. The knob that takes it off existed and
 # nothing turned it, so the bar a device actually shows had no frame on any board. Both states are rendered here,
 # and the record says which one the board drew: fixture_tag is true where the tag survived the note and false

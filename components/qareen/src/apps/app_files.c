@@ -34,6 +34,11 @@ static void fit_name(const char *name, lv_coord_t box, char *out, size_t n)
     size_t stem = strlen(name);
     if (dot && dot != name && strlen(dot) <= 6) { snprintf(ext, sizeof ext, "%s", dot); stem = (size_t)(dot - name); }
     for (size_t keep = stem; keep > 0; keep--) {
+        /* name[keep] is the first byte the cut drops. A byte that is a UTF-8 continuation byte means the cut
+         * falls inside a character, and the label would end in a fragment no font can draw - the count is in
+         * bytes because snprintf's precision is, and a name is not one byte per character. Those lengths are
+         * skipped, so the stem is always a whole number of characters. */
+        if (((unsigned char)name[keep] & 0xC0u) == 0x80u) continue;
         char t[FIT_MAX];
         snprintf(t, sizeof t, "%.*s...%s", (int)keep, name, ext);
         lv_txt_get_size(&sz, t, hb_fonts()->f_sm, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);

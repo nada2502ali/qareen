@@ -1896,8 +1896,13 @@ CONFIG_FATFS_CODEPAGE_437=y
 # CONFIG_FATFS_CODEPAGE_950 is not set
 CONFIG_FATFS_CODEPAGE=437
 CONFIG_FATFS_MAX_LFN=255
-CONFIG_FATFS_API_ENCODING_ANSI_OEM=y
-# CONFIG_FATFS_API_ENCODING_UTF_8 is not set
+# The API encoding is UTF-8, not the ANSI/OEM codepage. With ANSI_OEM the driver converts each name
+# through the codepage, and a name it cannot represent comes back as an empty string, which
+# readdir reports as the end of the directory: every entry behind it disappears, the listing ends
+# normally and nothing is logged. UTF-8 makes the name a byte sequence the driver passes through,
+# so a name in Arabic is a row like any other.
+# CONFIG_FATFS_API_ENCODING_ANSI_OEM is not set
+CONFIG_FATFS_API_ENCODING_UTF_8=y
 CONFIG_FATFS_FS_LOCK=1
 CONFIG_FATFS_TIMEOUT_MS=10000
 CONFIG_FATFS_PER_FILE_CACHE=y
