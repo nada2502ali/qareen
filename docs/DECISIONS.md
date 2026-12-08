@@ -2874,3 +2874,42 @@ Two labels move on 07-settings, and both are intended. The uptime is a measureme
 instead of a declared 4210 s, so it reads the run's own age (79 s on the run that wrote this). The board
 string names the render: "ESP32-S3 (host render)". Neither is drift; a frame diff that shows them is showing
 the harness stopping the pretence that it was the device.
+
+## Q262: where a page says that it did not fit
+
+Four conditions were prints: the record shorter than three rows, the action bar wider than its row, a row label
+cut in its cell, and the row-source table full. Three were compiled out of the device image and the fourth was a
+log line, so on the glass nobody could learn that a page had lost something. They are one note now, and the
+question this entry answers is where the note is drawn.
+
+Candidates, measured on the rendered frames rather than argued:
+
+1. A second chip beside the claim in the header band. On 320x240 the row holds the back arrow, the title and the
+   claim in 293 px of 292 - it is already one pixel over - and the full note needs 138 px. On the two 170 px
+   panels the row is full with the claim and the axes. A chip that does not fit is a fact that leaves the screen
+   silently, which is the defect this state exists to end, so the chip is measured before it is shown and gives
+   way in three steps: the full note, the short note ("CUT 22PX"), then the one word ("CUT"), with the title
+   giving up the width it needs and shortening with a dot instead of wrapping. That is what the frames show: the
+   full note at 320x240 costs the app name ("Wi-Fi ..."), the one word at 170 px costs it more.
+2. The state slot of the app box on a panel with no header band (the 240x135 cardputer, where the band does not
+   exist at all). The box's second line already carries the axes; the note takes width from them, and on the
+   cardputer the axes loses its last word ("OBS NONE / CF N..."). Chosen, because it is the only surface that
+   panel has: it is the line the claim is drawn on.
+3. The status strip. Rejected: the strip sheds by its own order (Q265) and the note would be dropped exactly
+   when the strip is tight, which is the cardputer; it is also page state on a surface that shows device state.
+4. A row at the top of the record. Rejected: the note would cost the row it exists to report.
+
+The note fires only when something was actually lost, not when a page is merely below the design's three-row
+target: the cardputer is 6 px short of three rows on every app page and 14 px with two buttons, and a warning
+that is on every page is a warning nobody reads. For the body that means a body that could not hold the rows it
+was given, and the number in the note is the px the record exceeds the body.
+
+No page in the tree over-fills today: 0 of the 220 swept frames carry a note. The state is therefore a guard
+against the next page that does, and the two frames attached to the commit are harness fixtures
+(HB_FIT_FORCE / HB_FIT_FORCE_SHORT) that prove the state draws and fits; they say nothing about how often a
+person would see it.
+
+Known gap, named rather than hidden: on the 240x135 cardputer the thirteen apps that build with hb_app_panel have
+no header band and no box, so their pages have no surface for the note (budget on that panel: status 32, header
+0, actions 0, activity 0, content 103 - the strip and the body are the whole screen). The two box apps do show
+it. Fixing that is a layout decision for the smallest panel, not a place to draw a chip over the record.

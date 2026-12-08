@@ -1,6 +1,8 @@
 #include "hb_caps.h"
 #include "hb_log.h"
 #include "hb_apps.h"
+#include <stdarg.h>
+#include <stdlib.h>
 #include <stdio.h>
 #include "hb_ui.h"
 #include "hb_theme.h"
@@ -49,7 +51,6 @@ static int s_compact;      /* the last body_for call had to go compact */
 static int s_shortfall;    /* px the record is short of three rows, 0 when it is not */
 
 int hb_app_body_compact(void) { return s_compact; }
-int hb_app_body_shortfall(void) { return s_shortfall; }
 
 int hb_app_body_for(int bar_h)
 {
@@ -94,17 +95,6 @@ int hb_app_body_for(int bar_h)
     int body = (avail / rh) * rh;
     if (body < rh) body = rh;
     s_shortfall = body < floor_px ? floor_px - body : 0;
-    if (s_shortfall) {
-        /* Loud, and it names what it wanted as well as what it had: a reader cannot act on "had 32". */
-#ifdef HB_HOST_BUILD
-        /* Q262: a build-time fact about geometry, and it fires on every cardputer page. In a device image it
-         * was a line on a UART nobody is attached to, on every frame. */
-        fprintf(stderr,
-                "render: the record wants %d px of body (%d rows of %d) and this panel gives %d "
-                "(region %d, bar %d, gap %d, chrome %d)\n",
-                floor_px, 3, rh, avail, region, bar_h, gap, chrome);
-#endif
-    }
     (void)lh;
     return body;
 }
@@ -238,6 +228,94 @@ int hb_app_label_overflow(void) { return s_label_overflow; }
 
 int hb_app_bar_overflow(void) { return s_bar_overflow; }
 
+/* Q262: the glass state for what did not fit.
+ *
+ * Four conditions used to be a print: a body with fewer rows than the record needs, an action bar wider
+ * than its row, a row label wider than its cell, and the row-source table full. Three were compiled out of
+ * the device image and the fourth was a log line, so on the device nobody could learn that a page had lost
+ * something. This is the one consumer: a note, set while the page is built and drawn in the chip that
+ * carries the page's claim - the same place the page says what it is and whether to trust it, because
+ * "this page is not as designed" belongs beside those two facts.
+ *
+ * It is not a print with a colour. A warning that is on every page is a warning nobody reads, so each
+ * condition fires it only when something was actually lost: a row the body could not hold, a bar whose
+ * buttons do not fit, a label cut in its cell, a row whose source could not be recorded. The note names
+ * what was lost; the chip it is drawn on sits under the page's own name, which is the where.
+ */
+#define HB_FIT_NOTE_MAX 40
+static char s_fit_note[HB_FIT_NOTE_MAX];
+static char s_fit_short[HB_FIT_NOTE_MAX];   /* the same fact for a row that has no room for the long one */
+static size_t s_fit_base;      /* length before the "+n" counter, which is rewritten in place */
+static int s_fit_more;
+static void (*s_fit_sink)(const char *note);  /* the surface that draws the note, bound per page */
+
+void hb_app_fit_reset(void)
+{
+    s_fit_note[0] = 0;
+    s_fit_short[0] = 0;
+    s_fit_base = 0;
+    s_fit_more = 0;
+    s_fit_sink = NULL;
+    s_bar_overflow = 0;
+    s_label_overflow = 0;
+#ifdef HB_HOST_BUILD
+    /* Harness fixture, labelled as one: draw the note with this text so a frame can prove the state fits the
+     * card. No page in the tree over-fills its body today, so the natural state has no frame of its own yet;
+     * a frame from this says the state draws and fits, and says nothing about how often a person sees it. */
+    const char *force = getenv("HB_FIT_FORCE");
+    if (force && force[0]) {
+        snprintf(s_fit_note, sizeof(s_fit_note), "%s", force);
+        const char *fshort = getenv("HB_FIT_FORCE_SHORT");
+        snprintf(s_fit_short, sizeof(s_fit_short), "%s", (fshort && fshort[0]) ? fshort : force);
+        s_fit_base = strlen(s_fit_note);
+    }
+#endif
+}
+
+const char *hb_app_fit_note(void) { return s_fit_note; }
+const char *hb_app_fit_short(void) { return s_fit_short; }
+
+static void fit_draw(void)
+{
+    if (s_fit_sink) s_fit_sink(s_fit_note);
+}
+
+void hb_app_fit_sink(void (*fn)(const char *note))
+{
+    /* The surface that draws the claim owns the note: the header band where the band exists, the app box
+     * where it does not (a 135 px panel). Both bind when they build, and the last to bind is the one on
+     * screen; the sink is called at once so a note set before the surface existed is not lost. */
+    s_fit_sink = fn;
+    fit_draw();
+}
+
+/* The short form of the note: the same fact in fewer characters, for a row that has no room for the long
+ * one. A fact that does not fit is not drawn at all, so the short form is what keeps it on the panel. */
+static void fit_note_short(const char *fmt, ...)
+{
+    if (s_fit_short[0]) return;
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(s_fit_short, sizeof(s_fit_short), fmt, ap);
+    va_end(ap);
+}
+
+static void fit_note(const char *fmt, ...)
+{
+    if (s_fit_note[0]) {
+        s_fit_more++;
+        snprintf(s_fit_note + s_fit_base, sizeof(s_fit_note) - s_fit_base, " +%d", s_fit_more);
+        fit_draw();
+        return;
+    }
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(s_fit_note, sizeof(s_fit_note), fmt, ap);
+    va_end(ap);
+    s_fit_base = strlen(s_fit_note);
+    fit_draw();
+}
+
 void hb_app_bar_check(lv_obj_t *bar)
 {
     /* The bar is one line by arithmetic, not by luck: this measures what the buttons actually need
@@ -251,13 +329,8 @@ void hb_app_bar_check(lv_obj_t *bar)
     if (n > 1) used += (int32_t)(n - 1) * (int32_t)lv_obj_get_style_pad_column(bar, 0);
     s_bar_overflow = used > avail ? (int)(used - avail) : 0;
     if (s_bar_overflow) {
-        const hb_caps_t *c = hb_caps_active();
-#ifdef HB_HOST_BUILD
-        fprintf(stderr, "render: the bar on %s needs %d px of buttons and has %d - over by %d\n",
-                c && c->board ? c->board : "?", (int)used, (int)avail, s_bar_overflow);
-#else
-        (void)c;
-#endif
+        fit_note("BAR %dPX OVER", s_bar_overflow);
+        fit_note_short("BAR %dPX", s_bar_overflow);
     }
 }
 
@@ -289,14 +362,30 @@ void hb_app_body_fit(lv_obj_t *body)
             return;
         }
     }
-    int32_t sum = 0;
-    uint32_t n = lv_obj_get_child_count(body);
+    int32_t sum = 0, total = 0;
+    uint32_t n = lv_obj_get_child_count(body), vis = 0, fit = 0;
+    bool cut = false;
     for (uint32_t i = 0; i < n; i++) {
         lv_obj_t *c = lv_obj_get_child(body, i);
         if (lv_obj_has_flag(c, LV_OBJ_FLAG_HIDDEN)) continue;
+        vis++;
         const int32_t h = (int32_t)lv_obj_get_height(c) + gap;
-        if (sum + h > limit) break;
+        total += h;
+        /* The cut is at the first child the body cannot hold: everything after it is below it, so it does
+         * not fit either. Counting the ones that would fit below a cut would size the body past the row it
+         * stopped at, which is how a paragraph and the rows under it came out 16 px tall. */
+        if (cut) continue;
+        if (sum + h > limit) { cut = true; continue; }
         sum += h;
+        fit++;
+    }
+    if (fit < vis && total > limit) {
+        /* The one of the four conditions that happens on a page a person is looking at: the body holds fewer
+         * rows than the record has. It scrolls, so the row is reachable - but a page that needs a scroll
+         * without saying so reads as a page that showed everything, and the shortfall is the number that
+         * says why it did not fit. */
+        fit_note("RECORD %dPX CUT", (int)(total - limit));
+        fit_note_short("CUT %dPX", (int)(total - limit));
     }
     /* A body that ends inside its first row shows that row sliced through its
      * glyphs, which reads as a defect rather than as "more below". The sum above
@@ -357,11 +446,10 @@ static void row_src_note(lv_obj_t *label, const char *src)
             return;
         }
     }
-    /* Q262: the one of the four that can happen to a user, so it is not a debug print - but a log line is not
-     * the notification either. The visible state on the glass is still owed; this stops the print shipping
-     * while that is built. */
-    HB_LOGE("rows", "the label table is full (%d entries): a row's source label was not recorded",
-            HB_ROW_SRC_MAX);
+    /* Q262: the one of the four a user can reach - a long list fills the table - and the row that lost its
+     * source is the fact worth showing, not the table's size. */
+    fit_note("ROW %.10s NO SRC", src);
+    fit_note_short("SRC %.8s LOST", src);
 }
 
 const char *hb_app_row_label_src(const lv_obj_t *o)
@@ -468,15 +556,11 @@ lv_obj_t *hb_app_row(lv_obj_t *parent, const char *left, const char *right, uint
         lv_point_t need;
         lv_txt_get_size(&need, left, hb_fonts()->f_sm, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
         if (have > 0 && need.x > have) {
-            const hb_caps_t *cap = hb_caps_active();
-#ifdef HB_HOST_BUILD
-            fprintf(stderr, "render: label '%s' needs %d px and has %d on %s - a label that does not fit "
-                            "is a naming problem\n", left, (int)need.x, (int)have,
-                    cap && cap->board ? cap->board : "?");
-#else
-            (void)cap;
-#endif
+            /* Q250: a label that does not fit is a naming problem, and the name is the thing that was lost,
+             * so the note carries it. */
             s_label_overflow = 1;
+            fit_note("LABEL %.12s CUT", left);
+            fit_note_short("LBL %.8s CUT", left);
         }
     }
     return r;

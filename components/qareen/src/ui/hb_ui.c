@@ -23,11 +23,12 @@ static bool s_caps_detail;      // the register page is showing one claim, not t
 // The recovery page exists only after a boot that was not verified.
 static lv_obj_t *s_recovery;
 static lv_group_t *s_group;
-static lv_obj_t *s_app_title, *s_app_chip, *s_app_axes, *s_app_workspace, *s_app_actions, *s_app_activity;
+static lv_obj_t *s_app_title, *s_app_chip, *s_app_fit, *s_app_fit_row, *s_app_axes, *s_app_workspace, *s_app_actions, *s_app_activity;
 static lv_obj_t *s_hdr_row1, *s_hdr_row2, *s_hdr_axrow;
 static int s_activity_lines;
 static lv_obj_t *s_app_header;
 static uint32_t s_app_chip_col = HB_C_TXT2;
+static void app_fit_sink(const char *note);   /* Q262: draws what did not fit, beside the claim */
 
 // Chrome heights, derived, in one place.
 //
@@ -864,6 +865,11 @@ void hb_ui_open_app(const char *id)
     const hb_app_t *app = hb_app_find(id);
     if (!app) { HB_LOGW("ui", "unknown app %s", id ? id : "?"); return; }
 
+    /* One page, one note: reset before anything is built. The surface that draws it binds itself during the
+     * view - the app box, in the slot the state word uses on a panel with no header band. */
+    hb_app_fit_reset();
+    hb_app_fit_sink(app_fit_sink);
+
     hb_result_t r = hb_app_launch(id);
 #ifdef HB_HOST_BUILD
     /* Harness fixture, and it is labelled as one: draw the refusal page for an injected
@@ -1031,6 +1037,10 @@ void hb_ui_open_app(const char *id)
     s_applied.activity = b.activity + leftover;
     s_applied_valid = true;
     hb_ui_activity_refresh();
+    /* Q262: drawn last, when the header row has a width to measure the chip against. A note set during the
+     * build was measured against a row that had not been laid out yet, and a chip measured against nothing
+     * is a chip that hides. */
+    app_fit_sink(hb_app_fit_note());
     page_show(s_app);
 }
 
@@ -1081,6 +1091,72 @@ bool hb_ui_header_in_box(void) { return header_variant() == HDR_NONE; }
 const char *hb_ui_app_title_text(void)
 {
     return s_app_title ? lv_label_get_text(s_app_title) : "";
+}
+
+/* Q262: what did not fit, drawn beside the claim chip - the one place a page already says what it is and how
+ * far it can be trusted. It is measured before it is shown: a 170 px row is full with the claim and the axes,
+ * and a chip that does not fit is a fact that leaves the screen silently, which is the defect this state
+ * exists to end. The short form is tried second, and a note that fits in neither is not drawn - the frame
+ * record still carries it, and the panel that has the room is named in the commit. */
+/* How far the header row is over its width, in px, with the note in it. Negative means it fits. */
+static int32_t fit_row_deficit(void)
+{
+    if (!s_app_fit_row) return 1;
+    lv_obj_update_layout(s_app_fit_row);
+    int32_t used = 0;
+    uint32_t shown = 0;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(s_app_fit_row); i++) {
+        lv_obj_t *k = lv_obj_get_child(s_app_fit_row, (int32_t)i);
+        if (!k || lv_obj_has_flag(k, LV_OBJ_FLAG_HIDDEN)) continue;
+        used += lv_obj_get_width(k);
+        shown++;
+    }
+    if (shown > 1) used += (int32_t)(shown - 1) * lv_obj_get_style_pad_column(s_app_fit_row, 0);
+    return used - lv_obj_get_content_width(s_app_fit_row);
+}
+
+/* Draw one candidate and make room for it: the title is the only item in the row that can be shorter, so it
+ * gives up what the note needs - a page that says what it lost is worth a shortened name beside it. */
+static bool fit_try(const char *text)
+{
+    if (!text || !text[0]) return false;
+    hb_chip_set_text(s_app_fit, text);
+    lv_obj_clear_flag(s_app_fit, LV_OBJ_FLAG_HIDDEN);
+    int32_t over = fit_row_deficit();
+    if (over > 0 && s_app_title) {
+        int32_t tw = lv_obj_get_width(s_app_title) - over - 2;
+        if (tw > 28) {
+            /* A narrower title must shorten, not wrap: a label's default long mode is WRAP, and a wrapped
+             * name in a one-line row is drawn through the row above it. */
+            lv_label_set_long_mode(s_app_title, LV_LABEL_LONG_DOT);
+            lv_obj_set_width(s_app_title, (lv_coord_t)tw);
+            over = fit_row_deficit();
+        }
+    }
+    if (over <= 0) return true;
+    lv_obj_add_flag(s_app_fit, LV_OBJ_FLAG_HIDDEN);
+    return false;
+}
+
+static void app_fit_sink(const char *note)
+{
+    if (!s_app_fit) return;
+    if (!note || !note[0]) {
+        lv_obj_add_flag(s_app_fit, LV_OBJ_FLAG_HIDDEN);
+        if (s_app_title) lv_obj_set_width(s_app_title, LV_SIZE_CONTENT);
+        return;
+    }
+    lv_obj_set_style_bg_color(s_app_fit, hb_hex(HB_C_WARN), 0);
+    if (fit_try(note)) return;
+    if (fit_try(hb_app_fit_short())) return;
+    /* Last: the one word that says something was lost, for a row with room for nothing more. A flag that says
+     * "this page is not as designed" is worth more than no flag; the number it dropped is in the frame record. */
+    const char *sh = hb_app_fit_short();
+    char word[8];
+    size_t n = 0;
+    while (sh && sh[n] && sh[n] != ' ' && n + 1 < sizeof word) { word[n] = sh[n]; n++; }
+    word[n] = 0;
+    (void)fit_try(word);
 }
 
 const char *hb_ui_app_chip_text(void)
@@ -1319,6 +1395,9 @@ lv_obj_t *hb_ui_header(lv_obj_t *parent, const char *title, const char *chip, ui
     if (v != HDR_NARROW) {
         c = hb_chip(r1, chip, chip_color);
         lv_obj_add_flag(c, LV_OBJ_FLAG_HIDDEN);
+        s_app_fit_row = r1;
+        s_app_fit = hb_chip(r1, "", HB_C_WARN);
+        lv_obj_add_flag(s_app_fit, LV_OBJ_FLAG_HIDDEN);
     }
 
     // The verdict and the axes each get a line of their own on a narrow panel.
@@ -1341,6 +1420,9 @@ lv_obj_t *hb_ui_header(lv_obj_t *parent, const char *title, const char *chip, ui
         lv_obj_t *cl = lv_obj_get_child(c, 0);
         if (cl) lv_label_set_long_mode(cl, LV_LABEL_LONG_CLIP);
         lv_obj_add_flag(c, LV_OBJ_FLAG_HIDDEN);
+        s_app_fit_row = r2;
+        s_app_fit = hb_chip(r2, "", HB_C_WARN);
+        lv_obj_add_flag(s_app_fit, LV_OBJ_FLAG_HIDDEN);
     }
     lv_obj_t *axrow = r2;
     if (v != HDR_WIDE) {

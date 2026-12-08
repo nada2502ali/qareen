@@ -32,15 +32,7 @@ CALL = re.compile(r"(?<![A-Za-z0-9_])(printf|fprintf|vprintf|vfprintf|dprintf)\s
 # remains, why it is allowed to remain for now, and what is owed. The marker is searched for in the file: a
 # debt whose marker is gone has been paid and the entry must go, or the list becomes a place findings retire
 # into.
-DEBT = [
-    {
-        "q": "Q262",
-        "path": "components/qareen/src/apps/hb_apps_ui.c",
-        "marker": 'HB_LOGE("rows"',
-        "owed": "the label table's overflow is a log line; the glass state naming which row lost its source "
-                "is owed, and lands in the log-cluster series after Q277",
-    },
-]
+DEBT = []   # Q262's entry left with the fix: the row that loses its source is now named on the glass.
 
 
 def strip_host_only(text):
