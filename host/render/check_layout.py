@@ -149,6 +149,20 @@ def main():
         # claims, so a truncated rendering is not the drawn form (Q290).
         fail(out, name, "T8", "the strip drew %r and no untruncated text in the frame shows it" % drawn)
 
+    # T9 (Q286): the frame says whether it is a fixture frame and whether the tag that marks it is on the glass.
+    # The tag is the picture's only mark, and the note displaces it on a 170 px panel - so the fact moves to the
+    # record, and the record must agree with the glass: a claim that the tag is shown when no SIM text is there is
+    # a field that lies, and a SIM text with the field false is a frame that dropped its own marker silently.
+    fx = d.get("fixture")
+    fxt = d.get("fixture_tag")
+    if fx is None or fxt is None:
+        fail(out, name, "T9", "the record has no %s field" % ("fixture" if fx is None else "fixture_tag"))
+    else:
+        sim_drawn = any((t.get("t") or "") == "SIM" for t in texts)
+        if bool(fxt) != sim_drawn:
+            fail(out, name, "T9", "fixture_tag says %s and the glass %s the tag"
+                 % (bool(fxt), "shows" if sim_drawn else "does not show"))
+
     # T7 (Q283): the record has to agree with itself. 07-settings carried status_h 32 beside budget.status 0
     # in the same frame and nothing read the field to notice - the budget is written by the renderer and read
     # by no checker, which made a field that lied free of charge. It is read now.

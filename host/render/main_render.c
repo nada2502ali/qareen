@@ -376,7 +376,9 @@ static void dump(const char *name)
         json_esc(j, hb_app_fit_note());
         fprintf(j, "\",\"note_drawn\":\"");
         json_esc(j, hb_status_bar_note_drawn());
-        fprintf(j, "\",\"scroll\":%d,\"status_h\":%d,", hb_app_scroll_px(), hb_ui_status_height());
+        fprintf(j, "\",\"fixture\":%s,\"fixture_tag\":%s,\"scroll\":%d,\"status_h\":%d,",
+                hb_status_bar_tag_bound() ? "true" : "false",
+                hb_status_bar_tag_shown() ? "true" : "false", hb_app_scroll_px(), hb_ui_status_height());
         fprintf(j, "\"chrome\":{\"top\":%d,\"bottom\":%d},\"n\":%u,\"rects\":[",
                 hb_ui_status_height(), hb_ui_activity_height(), (unsigned)n);
         for (uint16_t i = 0; i < n; i++) {

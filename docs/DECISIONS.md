@@ -3014,3 +3014,12 @@ The one trade the narrow panel still forces, measured: on 170 px the SIM tag, a 
 do not fit together - "BAR" costs the clock by 4 px. The clock is the last thing the bar gives up, so the note
 takes the SIM tag's place while it shows: t-embed draws "BAR" and 14:07 with no SIM tag, and the tag comes back
 when the note clears. On 240 and 320 px all three fit and the tag stays.
+
+## Q286 follow-up: the fixture fact moves off the picture
+
+The SIM tag is the frame's only mark that it is a harness frame, and on a 170 px panel the note displaces it -
+so a picture could drop the fact that it is a picture. On a real board the tag does not exist at all (there is no
+simulated HAL), so the conflict is a conflict between two pictures, not between two facts. The record carries it
+now: "fixture" says the frame is a harness frame, "fixture_tag" says whether the tag is on the glass, and T9 fails
+when the field and the glass disagree in either direction - a tag reported shown inside a hidden strip is the same
+defect as a sink that reports itself bound while drawing nothing.

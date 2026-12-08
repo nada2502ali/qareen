@@ -230,6 +230,10 @@ static char s_note_text[40];
  * a checker can hold the glass to what was drawn instead of accepting a prefix of the state). */
 static char s_note_drawn[40];
 static lv_obj_t *s_strip_sim;   /* the SIM tag, which the note displaces on a panel too narrow for both */
+/* Q286: the tag is the picture's only mark that the frame is a fixture, and the note can take its place on a
+ * 170 px panel. The fact it stood for moves to the record, where a crowded bar cannot drop it: the tag becomes a
+ * convenience rather than the only evidence. */
+static bool s_strip_tag_bound;
 static void strip_place_x(lv_obj_t *bar, lv_obj_t *right, bool report);
 static lv_coord_t strip_owner_width(const lv_font_t *f);
 
@@ -280,6 +284,7 @@ lv_obj_t *hb_status_bar(lv_obj_t *parent)
     if (hb_hal_simulated() && !hb_hal_strip_tag_hidden()) {
         sim = hb_chip(left, "SIM", HB_C_WARN);
         s_strip_sim = sim;   /* Q286: the tag the note takes the place of when the panel has room for one of them */
+        s_strip_tag_bound = true;   /* the frame is a fixture frame and carries its tag, unless the note displaces it */
         lv_obj_set_style_bg_opa(sim, LV_OPA_TRANSP, 0);
         lv_obj_set_style_border_width(sim, 1, 0);
         lv_obj_set_style_border_color(sim, hb_hex(HB_C_WARN), 0);
@@ -544,6 +549,16 @@ static void strip_fit(lv_obj_t *bar)
 int hb_strip_overlap(void) { return s_strip_overlap; }
 
 const char *hb_status_bar_note_drawn(void) { return s_note_drawn; }
+
+bool hb_status_bar_tag_bound(void) { return s_strip_tag_bound; }
+
+bool hb_status_bar_tag_shown(void)
+{
+    /* Visible through its ancestors, not by its own flag: the boot scenes and the lock page hide the whole strip,
+     * and a tag that reports itself shown inside a hidden bar is the same defect as a sink that reports itself
+     * bound while drawing nothing. */
+    return s_strip_sim && lv_obj_is_visible(s_strip_sim);
+}
 
 void hb_status_bar_note(const char *text)
 {
