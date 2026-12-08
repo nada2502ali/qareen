@@ -1,5 +1,5 @@
 Qareen register - open rows
-measured at b09d6a2 (= 95d4d2f + docs/REGISTER.md): 91 open, 39 closed by measurement (the open total is counted from the rows below, not carried forward)
+measured at 5675c1f (counted from the rows below at that commit): 91 open, 0 closed
 basis: absent = the code is not there | unreachable = the code is there and no path reaches it | measured = a number from a probe | read = a line read and quoted
 @commit = the commit the row was last measured at. unknown = the row names no commit and predates f5413be, so treat it as older than the code around it.
 Q220 | open | measured@a351453 | every web refusal answers 401, including "file transfer is off"
