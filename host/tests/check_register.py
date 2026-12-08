@@ -85,6 +85,17 @@ def main():
         bad = 1
         print("check_register: %d citation(s) of numbers with no row; add a row in the same commit "
               "that adds the citation" % len(new))
+    verdict_ids = set()
+    for l in (AUDIT / "verdicts.txt").read_text(encoding="utf-8").splitlines():
+        m = re.match(r"^Q(\d+) \|", l)
+        if m:
+            verdict_ids.add(int(m.group(1)))
+    if verdict_ids != open_ids:
+        bad = 1
+        print("check_register: the verdict file and the open register do not cover the same rows - "
+              "verdict only: %s; open only: %s"
+              % (", ".join("Q%d" % n for n in sorted(verdict_ids - open_ids)[:8]) or "none",
+                 ", ".join("Q%d" % n for n in sorted(open_ids - verdict_ids)[:8]) or "none"))
     contradictory = sorted(folded & (open_ids | closed_ids))
     if contradictory:
         bad = 1
@@ -95,6 +106,14 @@ def main():
         bad = 1
         print("check_register: %s now have ledger rows and must leave untracked-baseline.txt"
               % ", ".join("Q%d" % n for n in stale))
+    gv = subprocess.run([sys.executable, str(AUDIT / "gen_verdicts.py")], capture_output=True, text=True)
+    if gv.returncode != 0:
+        print("check_register: gen_verdicts.py failed: %s" % (gv.stderr or gv.stdout).strip())
+        return 1
+    if "rewrote" in gv.stdout:
+        bad = 1
+        print("check_register: the verdicts header disagreed with its rows and was regenerated; "
+              "a hand-typed tally in a checkable file is a count nothing can fail on")
     gen = subprocess.run([sys.executable, str(AUDIT / "gen_register.py")], capture_output=True, text=True)
     if gen.returncode != 0:
         print("check_register: gen_register.py failed: %s" % (gen.stderr or gen.stdout).strip())
