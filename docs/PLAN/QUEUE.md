@@ -173,6 +173,33 @@ morning that the phases had not moved; part of that is that the documents still 
 *Why here:* it is a half-day, and it is the map every other item is read against. Late cost: he keeps reading a
 status page that is wrong in our favour.
 
+**11a. The CBMC fill proof does not prove anything yet.** `tree`
+`fill_proof` is the proof that a refused token writes nothing to the scope. It has not compiled for some time -
+its stubs had drifted from the headers (`hb_crypto_verify_msg`, `hb_event_publish_simple`) - so it has been
+counted as a passing proof while it was not a proof at all. With the stubs brought back into line
+(`ef35b47`) it compiles and fails on three real questions, named here so none of them can be waved through:
+1. **An unwinding assertion in `hb_claim_by_id`.** The proof passes `--unwind 4`; the claim table is 30 rows.
+   Close it the way `host/tests/cbmc/run.sh` now closes the same hole in `gate_proof`: derive the bound from
+   the table so it cannot go stale.
+2. **An arithmetic overflow on `t.not_after - now` in `hb_scope_install_token`.** My read, for the auditor
+   rather than for me to decide: the signed subtraction itself looks unreachable, because `hb_token_verify`
+   refuses a wall-window token unless the clock is SNTP and `now >= 0`, and the proof cannot see that because
+   the install path calls `hb_time_unix()` a second time. The line under it is reachable with a legitimately
+   signed token: `(uint64_t)(not_after - now) * 1000` wraps uint64 when `not_after` is near INT64_MAX, and
+   `expires_ms` wraps again, so the scope either dies at once or never expires. `not_after` is a raw int64
+   with no upper bound. Close it with a documented maximum token lifetime, refused at verify or clamped at
+   install, written in `hb_token.h` so the arithmetic cannot wrap - and ask the auditor whether the operator
+   tooling can produce such a token today.
+3. **A `vsnprintf` unwinding assertion.** The proof walks a formatting path with no bound on the length it may
+   write. Close it by bounding the input or asserting the maximum, not by raising the unwind until it stops.
+*Why here:* it is the same class as items 1, 9 and 11 - a gate whose green line was believed and whose content
+was not - and it is cheap now, while the proof is still small enough to read. Late cost: the one proof that
+stands between a refused token and a scope write stays unproven, and a token's lifetime stays unbounded in a
+place nobody is looking.
+
+*Item 11a is numbered by letter so that the rest of the queue keeps its numbers; it belongs in this band,
+after item 11, because it is a gate that reports a colour it has not earned.*
+
 ### Band 2: needs his decision, then the work lands
 
 **13. Whether the first unit burns the fuses.** `him`
