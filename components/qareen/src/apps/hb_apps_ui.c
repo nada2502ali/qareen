@@ -33,22 +33,6 @@ static lv_obj_t *panel_new(lv_obj_t *parent, int h)
 lv_obj_t *hb_app_panel(lv_obj_t *parent, const char *title, int h)
 {
     lv_obj_t *c = panel_new(parent, h);
-    /* Where the panel has no page header (a 135 px Cardputer) the header's two facts are drawn here: the
-     * page's title on one line, and the band's two counters on the next, as values only. The band is what
-     * the 170 px boards keep - they have the height for it and their body is spent on rows - so this row
-     * exists only on the panel that dropped it, and the title costs nothing extra because the line it takes
-     * is the line the band gave back. */
-    if (hb_ui_header_in_box()) {
-        /* Placed, not stacked: the card is content-sized and its children are aligned, so two labels left to
-         * the layout both sit at its top-left corner and draw through each other. The body below is offset by
-         * the same two line boxes hb_app_body_h reserves for them. */
-        lv_obj_t *t1 = hb_label(c, hb_ui_app_title_text(), HB_C_TXT, hb_fonts()->f_sm);
-        lv_obj_align(t1, LV_ALIGN_TOP_LEFT, 0, 0);
-        lv_obj_t *ax = hb_label(c, hb_ui_app_axes_values(), HB_C_TXT2, hb_fonts()->f_xs);
-        lv_obj_set_width(ax, lv_pct(100));
-        lv_label_set_long_mode(ax, LV_LABEL_LONG_DOT);
-        lv_obj_align(ax, LV_ALIGN_TOP_LEFT, 0, (lv_coord_t)(hb_fonts()->f_sm->line_height + 2));
-    }
     if (title) hb_label(c, title, HB_C_TXT2, hb_fonts()->f_xs);
     return c;
 }
@@ -91,18 +75,14 @@ int hb_app_body_for(int bar_h)
     s_compact = 0;
     /* Whole rows, not whole lines: everything this body holds is a row of rh, so a body sized in line
      * boxes of 15 could hold whole rows only by luck, and on the smallest panel that luck cost a row. */
-    /* The lines the panel leads with are the page's title and, where the band was dropped, the counters
-     * row. They are part of the panel whatever mode it is in: compact drops the section header and the
-     * card's padding, not the page's own title. Leaving them out of the compact sum is what put the
-     * cardputer's mission body 11 px past the content region, with the third row's glyphs cut by the
-     * activity strip. */
-    const int hdr = hb_ui_header_in_box()
-                        ? hb_fonts()->f_sm->line_height + 2 + hb_fonts()->f_xs->line_height + 2
-                        : 0;
+    /* A panel leads with nothing but its own section title, and compact drops that title along with the
+     * card's padding - so the compact sum is the region less the bar, and the body gets all of it. The page
+     * title and the counters live in the record's own first row on the board that dropped the band, where
+     * they scroll with it instead of holding a fixed line at the top of the smallest screen. */
     if ((avail / rh) * rh < floor_px && bar_h > 0) {
         /* Compact: the section header, the gap and the card's chrome all go, because the record is the
          * page. Nothing else is allowed to give. */
-        avail = region - bar_h - hdr;
+        avail = region - bar_h;
         s_compact = 1;
     }
     int body = (avail / rh) * rh;

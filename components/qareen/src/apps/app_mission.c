@@ -1,4 +1,5 @@
 #include "hb_apps.h"
+#include "hb_ui.h"
 #include "hb_scope.h"
 #include "hb_hal.h"
 #include "hb_evidence.h"
@@ -41,6 +42,10 @@ static void render(void)
      * high, so on 170 px the record spent its whole height on three rows. The names shorten there, and the
      * verdict stays: Bound, Expiry, Out of scope, Case, Artifacts. */
     const bool narrow = lv_display_get_horizontal_resolution(lv_display_get_default()) < 240;
+    /* The 170 px boards have the band, which says the radio state at the top of the page. Where the band is
+     * dropped the record says it itself, as its own first row inside the scroll: a fixed line above the
+     * record cost the smallest board a whole row, and the record is the point of that screen. */
+    if (hb_ui_header_in_box()) hb_app_row(s_body, "Radio", hb_ui_app_axes_values(), HB_C_TXT2);
     hb_app_row(s_body, "Bound", hb_scope_mode_str(), HB_C_TXT2);
     {
         char ex[48];
