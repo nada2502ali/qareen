@@ -31,8 +31,14 @@ static char s_log_file1[200];
  * would take it, the artifact write would come up short, and every failure path logs
  * another line - a loop that starves the record it is describing (Q125). */
 #define HB_LOG_MIN_FREE_KB 512u
+/* Q272: the log restarts only when the volume is above the floor by this much. A card that recovers by one
+ * block must not start writing into the space it has just left. */
+#define HB_LOG_HYST_KB 64u
 static size_t s_file_bytes;
 static FILE *s_file;
+/* Q272: the volume is inside the evidence reserve. A flag, consulted before the file is opened, because the
+ * stop used to be a closed handle that the next write reopened. */
+static bool s_blocked;
 
 static void log_rotate_if_needed(void)
 {
@@ -87,34 +93,42 @@ void hb_log_write(hb_log_level_t lvl, const char *tag, const char *fmt, ...)
     if (s_count < HB_LOG_RING) s_count++; else s_dropped++;
 
     if (s_persist) {
-        if (!s_file) {
-            s_file = fopen(HB_LOG_FILE, "a");
-            if (s_file) {   // seed the counter with what is already there
-                if (fseek(s_file, 0, SEEK_END) == 0) {
-                    const long at = ftell(s_file);
-                    s_file_bytes = at > 0 ? (size_t)at : 0;
-                }
+        /* Q272: the floor was checked only while a handle was open, and the stop was not sticky - the next
+         * write reopened the file. Measured with 400 KB free, already inside the reserve: 200 writes put 200
+         * lines on the card and hb_log_persisting() still said 1. The measurement happens whether or not a
+         * handle is open, so a stopped log can recover; the refusal is a flag consulted before opening; and it
+         * clears only above the floor plus hysteresis. */
+        if ((s_seq & 31u) == 0) {
+            uint32_t used_kb = 0, total_kb = 0;
+            if (hb_hal_storage_usage(&used_kb, &total_kb) == HB_OK && total_kb > used_kb) {
+                const uint32_t free_kb = total_kb - used_kb;
+                if (!s_blocked && free_kb < HB_LOG_MIN_FREE_KB) s_blocked = true;
+                else if (s_blocked && free_kb >= HB_LOG_MIN_FREE_KB + HB_LOG_HYST_KB) s_blocked = false;
+            }
+            if (s_blocked && s_file) {
+                fclose(s_file);
+                s_file = NULL;
+                s_file_bytes = 0;
+                s_dropped++;
             }
         }
-        if (s_file) {
-            static const char *L[] = { "D", "I", "W", "E" };
-            const int w = fprintf(s_file, "%lu %s %s %s\n", (unsigned long)e->ms, L[lvl & 3], e->tag, e->msg);
-            fflush(s_file);
-            if (w > 0) s_file_bytes += (size_t)w;
-            log_rotate_if_needed();
-            /* Checked every 32 lines, not every line: one statfs per log line would cost
-             * more than the log is worth. */
-            if ((s_seq & 31u) == 0) {
-                uint32_t used_kb = 0, total_kb = 0;
-                if (hb_hal_storage_usage(&used_kb, &total_kb) == HB_OK && total_kb > used_kb &&
-                    (total_kb - used_kb) < HB_LOG_MIN_FREE_KB) {
-                    fclose(s_file);
-                    s_file = NULL;
-                    s_file_bytes = 0;
-                    /* One line in the ring, which lives in RAM and costs the volume
-                     * nothing, so the reason is visible after the volume recovers. */
-                    s_dropped++;
+        if (!s_blocked) {
+            if (!s_file) {
+                s_file = fopen(HB_LOG_FILE, "a");
+                if (s_file) {   // seed the counter with what is already there
+                    if (fseek(s_file, 0, SEEK_END) == 0) {
+                        const long at = ftell(s_file);
+                        s_file_bytes = at > 0 ? (size_t)at : 0;
+                    }
                 }
+            }
+            if (s_file) {
+                static const char *L[] = { "D", "I", "W", "E" };
+                const int w = fprintf(s_file, "%lu %s %s %s\n", (unsigned long)e->ms, L[lvl & 3], e->tag,
+                                      e->msg);
+                fflush(s_file);
+                if (w > 0) s_file_bytes += (size_t)w;
+                log_rotate_if_needed();
             }
         }
     }
