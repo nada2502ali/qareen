@@ -188,6 +188,9 @@ hb_gate_decision_t hb_gate_check_target(hb_effect_t e, uint32_t target_ip_be,
         .scope_active = hb_scope_active(),
         .scope_confirmed = hb_scope_confirmed(),
         .token_covers = token_covers(e, target_ip_be),
+        /* Q417: the target the caller named, so the decision can tell "this effect has no target" from
+         * "this effect needs one and the caller gave none". */
+        .target_named = (target_ip_be != 0),
         .perms = hb_perm_granted(),
         .authority = authority,
     };

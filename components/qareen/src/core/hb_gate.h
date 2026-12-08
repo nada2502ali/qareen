@@ -146,6 +146,10 @@ typedef enum {
      * and for the effects whose record IS the engagement's product, the unrecorded one has
      * to be refused rather than announced. */
     HB_GATE_REFUSED_UNRECORDED,
+    /* Q417: the effect acts on a network target and the caller named none. Its own code because the
+     * sentence is different from every other refusal: the operator's scope may be perfectly valid and
+     * the action still cannot be judged, because there is nothing to judge it against. */
+    HB_GATE_REFUSED_NO_TARGET,
 } hb_gate_decision_t;
 
 typedef struct {
@@ -161,6 +165,10 @@ typedef struct {
     /* Q353: the authority the caller offers. HB_AUTH_NONE is what a caller that has not been taught about
      * authorities passes, and it is refused by every effect that declares one. */
     hb_authority_t authority;
+    /* Q417: whether the caller named the network target the action acts on. Zero used to mean "this
+     * effect has no target", which made the scope's CIDR check unreachable for every effect that
+     * passes zero - which was all of them. */
+    bool target_named;
 } hb_gate_inputs_t;
 
 _Static_assert(HB_EFFECT_AUTH_ROWS == (int)HB_EFFECT__COUNT,
@@ -169,6 +177,45 @@ _Static_assert(HB_EFFECT_AUTH_ROWS == (int)HB_EFFECT__COUNT,
 // The claim row an effect answers to, or NULL when no row governs it. A row that
 // does not exist is not a refusal: the register is allowed to have nothing to
 // say about writing your own card.
+/* Q417: the effects whose authority question is "is this inside the scope". The scope claims network
+ * reach and nothing else, so an effect that cannot name a network target is not governed by it - and
+ * saying that once, here, is what stops the other sites looking checked when they never could be.
+ *
+ * Two labels worth arguing about, because they are now the only thing deciding what a scope restricts:
+ *
+ * - SCOPED_APP is NOT network-bearing. It is a launch of an installed app by id (hb_app.c:87 calls
+ *   hb_gate_check(HB_EFFECT_SCOPED_APP, ...) from hb_app_launch, which takes no address), so no launch
+ *   can name a target and a CIDR cannot describe one. Classifying it network-bearing would refuse every
+ *   launch with the no-target sentence, and the fix for that would be a target parameter on the launch:
+ *   a feature added to make the label true, which is the wrong direction.
+ * - CARD_WRITE is NOT network-bearing even though a remote client reaches it. What reaches it is the
+ *   transfer page, guarded by the management token, and the card the write lands on has no address. The
+ *   token is what guards it; the scope would have nothing to compare.
+ *
+ * As of this commit no network-bearing effect has a caller. The five classes that can name a target are
+ * the ones the register refuses, and every live gated path (the console's writes, the Settings write,
+ * the baseline set, the GPIO drive, the app launch, the inbox write) is local and passes target 0. So
+ * the scope's network restriction governs nothing on main today: this helper and the refusal below are
+ * in place so that the first module that acts on a named host inherits them, and the row that says so
+ * is host/tests/test_gate.c's classification test. Do not make the gate look exercised by inventing a
+ * caller for it. */
+static inline bool hb_gate_effect_needs_target(hb_effect_t e)
+{
+    switch (e) {
+    case HB_EFFECT_RADIO_TX:     // transmits on a radio, at something
+    case HB_EFFECT_DEAUTH:       // a class the register refuses
+    case HB_EFFECT_JAM:          // a class the register refuses
+    case HB_EFFECT_CRED_CAPTURE: // a class the register refuses
+    case HB_EFFECT_FLOOD:        // a class the register refuses
+        return true;
+    default:
+        /* SCOPED_APP, CARD_WRITE, IR_TX, ERASE, GPIO_DRIVE, CONSOLE_WRITE, LOCK_SET and BASELINE_SET
+         * act on this device or on a card in it, or launch something installed on it. A CIDR cannot
+         * describe any of them, so a zero target there is the truth rather than a missing argument. */
+        return false;
+    }
+}
+
 static inline const char *hb_gate_effect_claim(hb_effect_t e)
 {
     switch (e) {
@@ -263,6 +310,8 @@ static inline const char *hb_gate_decision_name(hb_gate_decision_t d)
     case HB_GATE_REFUSED_PERM:     return "refused: capability not granted - grant it in Settings > Permissions";
     case HB_GATE_REFUSED_AUTHORITY: return "refused: this effect does not accept that authority";
     case HB_GATE_REFUSED_UNRECORDED: return "refused: the authorisation could not be recorded";
+    case HB_GATE_REFUSED_NO_TARGET:
+        return "refused: this action names no target, and the scope can only allow one inside it";
     default:                       return "refused";
     }
 }
@@ -312,6 +361,12 @@ static inline hb_gate_decision_t hb_gate_eval(hb_effect_t e, const hb_gate_input
      * it is the one action that has to work before any scope token exists, because the inbox is where a
      * signed token arrives. The record names the authority, so a card write approved this way cannot be
      * read later as one an engagement approved. */
+    /* Q417: a network effect that names no target is refused before any of the checks below, because
+     * none of them can answer the question the scope exists to answer. Checked after the register and
+     * the boot state, so a refused class is still refused for its own reason, and before the management
+     * token, so the rule cannot be walked past with a different authority. */
+    if (hb_gate_effect_needs_target(e) && !in->target_named) return HB_GATE_REFUSED_NO_TARGET;
+
     if (in->authority == HB_AUTH_MANAGEMENT_TOKEN) return HB_GATE_ALLOW;
 
     if (!in->scope_active || !in->scope_confirmed) return HB_GATE_REFUSED_SCOPE;

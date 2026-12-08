@@ -31,6 +31,9 @@ static hb_gate_inputs_t full(hb_authority_t a)
     in.token_covers = true;
     in.perms = 0xffffffffu;
     in.authority = a;
+    /* Q417: the fixture models an action on a named network target, which is what a scoped app does.
+     * The zero-target case is its own row below rather than the default here. */
+    in.target_named = true;
     return in;
 }
 

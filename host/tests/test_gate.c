@@ -28,11 +28,129 @@ static hb_gate_inputs_t full(void)
     in.token_covers = true;
     in.perms = HB_PERM_ALL;
     in.authority = HB_AUTH_SCOPE_TOKEN;
+    /* Q417: the fixture models an action on a named network target. The zero-target case is its own
+     * row below rather than the default here. */
+    in.target_named = true;
     return in;
+}
+
+/* Q417: what the scope governs, pinned. The scope claims network reach, so the gate has to know which
+ * effects are network-bearing, and a network-bearing effect that names no target is refused with a
+ * sentence the operator reads.
+ *
+ * The row that matters as much as the refusal is the last one: no network-bearing effect has a caller
+ * today, so nothing on main reaches the target check. That is the honest state of this row, and it is
+ * asserted rather than described, so the day a module that acts on a named host lands, this fires and
+ * the target row has to be written with it. */
+static void test_q417_zero_target(void)
+{
+    /* The local effects keep passing with no target, because their guard is the token or the PIN and a
+     * CIDR cannot describe them. SCOPED_APP is here on purpose: it is a launch by id, not a reach. */
+    {
+        static const hb_effect_t local[] = {
+            HB_EFFECT_SCOPED_APP, HB_EFFECT_CARD_WRITE, HB_EFFECT_IR_TX,
+            HB_EFFECT_GPIO_DRIVE, HB_EFFECT_CONSOLE_WRITE, HB_EFFECT_BASELINE_SET,
+        };
+        for (unsigned i = 0; i < sizeof local / sizeof local[0]; i++) {
+            hb_gate_inputs_t l = full();
+            l.target_named = false;
+            char what[96];
+            snprintf(what, sizeof what, "Q417 %s with no target is not refused for the target",
+                     hb_gate_effect_name(local[i]));
+            expect(what, hb_gate_eval(local[i], &l), HB_GATE_ALLOW);
+        }
+    }
+
+    /* The classification, by name, covering every effect: a new effect has to be classified on purpose
+     * rather than defaulting into "local" one enum value at a time. */
+    {
+        static const struct { hb_effect_t e; bool network; } rows[] = {
+            { HB_EFFECT_SCOPED_APP,   false },  // a launch by id (hb_app.c:87), no target to name
+            { HB_EFFECT_RADIO_TX,     true  },  // transmits at something
+            { HB_EFFECT_CARD_WRITE,   false },  // this device's card; the management token guards it
+            { HB_EFFECT_IR_TX,        false },  // a frame at a TV in the room
+            { HB_EFFECT_ERASE,        false },  // this device's storage
+            { HB_EFFECT_DEAUTH,       true  },  // a class the register refuses
+            { HB_EFFECT_JAM,          true  },  // a class the register refuses
+            { HB_EFFECT_CRED_CAPTURE, true  },  // a class the register refuses
+            { HB_EFFECT_FLOOD,        true  },  // a class the register refuses
+            { HB_EFFECT_GPIO_DRIVE,   false },  // a pin on this board
+            { HB_EFFECT_CONSOLE_WRITE,false },  // this device over its lead
+            { HB_EFFECT_LOCK_SET,     false },  // this device's PIN
+            { HB_EFFECT_BASELINE_SET, false },  // what this device will alert on
+        };
+        const unsigned n = (unsigned)(sizeof rows / sizeof rows[0]);
+        checks++;
+        if (n != (unsigned)HB_EFFECT__COUNT) {
+            failures++; printf("FAIL Q417 the classification does not cover all %u effects\n",
+                               (unsigned)HB_EFFECT__COUNT);
+        }
+        for (unsigned i = 0; i < n; i++) {
+            char what[96];
+            snprintf(what, sizeof what, "Q417 %s is classified %s", hb_gate_effect_name(rows[i].e),
+                     rows[i].network ? "network-bearing" : "local");
+            checks++;
+            if (hb_gate_effect_needs_target(rows[i].e) != rows[i].network) {
+                failures++; printf("FAIL %s\n", what);
+            }
+        }
+    }
+
+    /* A refused class keeps its own reason: the register is read before the target, so deauth with no
+     * target reads "the register refuses this", which is the stronger fact. */
+    hb_gate_inputs_t deauth = full();
+    deauth.target_named = false;
+    expect("Q417 deauth with no target is still refused by the register",
+           hb_gate_eval(HB_EFFECT_DEAUTH, &deauth), HB_GATE_REFUSED_REGISTER);
+
+    /* The sentence the operator reads, and that a truth test cannot read the refusal as a pass. */
+    checks++;
+    if (strcmp(hb_gate_decision_name(HB_GATE_REFUSED_NO_TARGET),
+               "refused: this action names no target, and the scope can only allow one inside it") != 0) {
+        failures++;
+        printf("FAIL the no-target sentence changed: %s\n",
+               hb_gate_decision_name(HB_GATE_REFUSED_NO_TARGET));
+    }
+    checks++;
+    if (HB_GATE_REFUSED_NO_TARGET == 0) {
+        failures++; printf("FAIL the no-target refusal is 0\n");
+    }
+
+    /* The reachability row. Every network-bearing effect is refused by the register, so no path on
+     * main can reach the no-target refusal: nothing that acts on a network goes through the gate yet.
+     * This asserts that state. When an allowed network-bearing effect is added, this count drops and
+     * the suite fails until the effect gets its own target row. */
+    {
+        int unreachable = 0, network = 0;
+        for (unsigned e = 0; e < (unsigned)HB_EFFECT__COUNT; e++) {
+            const hb_effect_t eff = (hb_effect_t)e;
+            if (!hb_gate_effect_needs_target(eff)) continue;
+            network++;
+            hb_gate_inputs_t t = full();
+            t.target_named = false;
+            if (hb_gate_eval(eff, &t) == HB_GATE_REFUSED_REGISTER) unreachable++;
+            /* And no network-bearing effect accepts the management token, so the ordering of the
+             * refusal against that allow has no subject through the real call site either. */
+            checks++;
+            if (hb_gate_effect_authorities(eff) & HB_AUTH_MANAGEMENT_TOKEN) {
+                failures++; printf("FAIL Q417 %s is network-bearing and accepts the management token\n",
+                                   hb_gate_effect_name(eff));
+            }
+        }
+        checks++;
+        if (network == 0) { failures++; printf("FAIL Q417 nothing is classified network-bearing\n"); }
+        checks++;
+        if (unreachable != network) {
+            failures++;
+            printf("FAIL Q417 %d of %d network-bearing effects are not register-refused, so the "
+                   "no-target refusal is reachable and needs its own row\n", network - unreachable, network);
+        }
+    }
 }
 
 int main(void)
 {
+    test_q417_zero_target();
     hb_gate_inputs_t in = full();
     expect("scoped app, everything granted", hb_gate_eval(HB_EFFECT_SCOPED_APP, &in), HB_GATE_ALLOW);
     // Sub-GHz transmit is a refused row now, so the gate refuses it on a fully
@@ -132,6 +250,7 @@ int main(void)
             HB_GATE_ALLOW, HB_GATE_REFUSED_REGISTER, HB_GATE_REFUSED_IMAGE,
             HB_GATE_REFUSED_IMAGE_UNVERIFIED,
             HB_GATE_REFUSED_SCOPE, HB_GATE_REFUSED_TOKEN, HB_GATE_REFUSED_PERM,
+            HB_GATE_REFUSED_AUTHORITY, HB_GATE_REFUSED_UNRECORDED, HB_GATE_REFUSED_NO_TARGET,
         };
         const unsigned n = (unsigned)(sizeof all / sizeof all[0]);
         checks++;

@@ -152,7 +152,10 @@ hb_token_status_t hb_token_covers(const hb_token_t *t, hb_effect_t e,
     }
 
     // A target of zero means the effect does not name one (a card write, an IR
-    // frame). A named target has to fall inside the scope the token names.
+    // frame, an app launch). A named target has to fall inside the scope the token
+    // names. Q417: this skip is only safe because the gate refuses a network-bearing
+    // effect that names no target (hb_gate_effect_needs_target); the rule lives there,
+    // once, rather than being repeated here where the effect kind is not known.
     if (target_ip_be && (target_ip_be & t->mask_be) != t->net_be) return HB_TOKEN_ERR_TARGET;
     return HB_TOKEN_OK;
 }
