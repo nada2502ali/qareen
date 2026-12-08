@@ -1,3 +1,7 @@
+// Q357: nothing that needs the gate belongs in this file. It is dependency-free on purpose - no LVGL, no
+// radio, no allocation - because host/tests/test_detect.c links it alone and the rule vectors are its contract.
+// An attempt to put the gated baseline writer here made that suite link hb_sys.c and fail on heap_caps_* and
+// hb_hal_power_*; it lives in hb_baseline.c instead, and a new effect near detection goes there too.
 #include "hb_detect.h"
 #include "hb_log.h"
 #include "hb_rsn.h"
