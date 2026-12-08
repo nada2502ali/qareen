@@ -9,14 +9,32 @@ hashes and fails on a missing file or a file that has moved since the manifest w
 """
 import hashlib
 import pathlib
+import re
+import subprocess
 import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 FILES = ["register-open.txt", "REGISTER.md", "verdicts.txt", "closes.tsv", "folds.tsv", "ids-all.txt"]
 
 
+def tree():
+    """The commit the drop was sealed in, or unknown in a tree with no .git.
+
+    The provenance of a drop belongs beside its hashes, not inside one of the sealed files: a stamp inside a
+    sealed file changes with every commit, so the seal only verifies on the commit it was sealed on, and the
+    next commit turns the gate red over one line that says nothing about the content.
+    """
+    try:
+        out = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=HERE,
+                             capture_output=True, text=True)
+    except OSError:
+        return "unknown"
+    sha = out.stdout.strip()
+    return sha if out.returncode == 0 and re.fullmatch(r"[0-9a-f]{7,40}", sha) else "unknown"
+
+
 def main():
-    out = []
+    out = ["# measured at %s" % tree()]
     for name in FILES:
         p = HERE.parent / name if name == "REGISTER.md" else HERE / name
         if not p.exists():
@@ -25,7 +43,7 @@ def main():
         h = hashlib.sha256(p.read_bytes()).hexdigest()
         out.append("%s  %s" % (h, name))
     (HERE / "MANIFEST.txt").write_text("\n".join(out) + "\n", encoding="utf-8")
-    print("gen_manifest: %d files hashed" % len(out))
+    print("gen_manifest: %d files hashed, sealed at the commit above" % len(FILES))
     return 0
 
 

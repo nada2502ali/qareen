@@ -112,14 +112,10 @@ def main():
         print("check_register: gen_verdicts.py failed: %s" % (gv.stderr or gv.stdout).strip())
         return 1
     after = (AUDIT / "verdicts.txt").read_text(encoding="utf-8")
-    # Q451: the header names the tree it was counted at, and that tree is the commit the file was written in, so at
-    # any later HEAD - and in a tree extracted from an archive, where gen_verdicts prints "unknown" - the stamp
-    # differs while every count agrees. The stamp is a pointer, not a count, so it is normalised before the compare
-    # and the committed line is put back afterwards: a gate that goes red on its own commit stamp teaches the next
-    # reader to regenerate the file and commit the churn. A count that disagrees still fails, which is the point.
-    def stamp_free(text):
-        return re.sub(r"at tree \S+", "at tree <commit>", text)
-    if stamp_free(before) != stamp_free(after):
+    # The verdicts header carries counts, not a commit stamp: the stamp moved to MANIFEST.txt with the hashes,
+    # because a stamp inside a sealed file changes with every commit and the seal then only verifies on the
+    # commit it was sealed on. So the compare is exact - a count that disagrees fails, and nothing is normalised.
+    if before != after:
         bad = 1
         print("check_register: the verdicts header disagreed with its rows and was regenerated; "
               "a hand-typed tally in a checkable file is a count nothing can fail on")
@@ -211,7 +207,7 @@ def main():
               "belong together without it")
     else:
         for line in man.read_text(encoding="utf-8").splitlines():
-            if not line.strip():
+            if not line.strip() or line.startswith("#"):
                 continue
             h, name = line.split("  ", 1)
             p = (ROOT / "docs" / name) if name == "REGISTER.md" else AUDIT / name
