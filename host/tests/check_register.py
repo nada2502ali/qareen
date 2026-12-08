@@ -43,7 +43,13 @@ def ledger():
             closed_ids.add(int(l.split("\t")[0]))
     base = {int(x) for x in (AUDIT / "untracked-baseline.txt").read_text(encoding="utf-8").split()
             if x.isdigit()}
-    return open_ids, closed_ids, base
+    folded = set()
+    fp = AUDIT / "folds.tsv"
+    if fp.exists():
+        for l in fp.read_text(encoding="utf-8").splitlines():
+            if l and not l.startswith("#") and l.split("\t")[0].isdigit():
+                folded.add(int(l.split("\t")[0]))
+    return open_ids, closed_ids, base, folded
 
 
 def citations():
@@ -64,14 +70,14 @@ def citations():
 
 
 def main():
-    open_ids, closed_ids, base = ledger()
+    open_ids, closed_ids, base, folded = ledger()
     cites = citations()
     if not cites:
         sys.exit("check_register: no Q-number is cited anywhere in the tree - the scan or the "
                  "tree changed, and 0 of 0 is not a pass")
-    known = open_ids | closed_ids | base
+    known = open_ids | closed_ids | folded | base
     new = sorted({(n, f, l) for n, f, l in cites if n not in known})
-    stale = sorted(base & (open_ids | closed_ids))
+    stale = sorted(base & (open_ids | closed_ids | folded))
     bad = 0
     for n, f, l in new[:10]:
         print("check_register: Q%d is cited at %s:%d and has no ledger row" % (n, f, l))
@@ -79,6 +85,12 @@ def main():
         bad = 1
         print("check_register: %d citation(s) of numbers with no row; add a row in the same commit "
               "that adds the citation" % len(new))
+    contradictory = sorted(folded & (open_ids | closed_ids))
+    if contradictory:
+        bad = 1
+        print("check_register: %s are folded into another row and also carry a row of their own; "
+              "a fold and a row are two answers to one question"
+              % ", ".join("Q%d" % n for n in contradictory))
     if stale:
         bad = 1
         print("check_register: %s now have ledger rows and must leave untracked-baseline.txt"
@@ -91,8 +103,8 @@ def main():
         bad = 1
         print("check_register: docs/REGISTER.md did not match the ledger and was regenerated; "
               "a hand edit to a generated page is a defect")
-    print("check_register: %d distinct numbers cited, %d open, %d closed, %d untracked"
-          % (len({n for n, _, _ in cites}), len(open_ids), len(closed_ids), len(base)))
+    print("check_register: %d distinct numbers cited, %d open, %d closed, %d folded, %d untracked"
+          % (len({n for n, _, _ in cites}), len(open_ids), len(closed_ids), len(folded), len(base)))
     return bad
 
 

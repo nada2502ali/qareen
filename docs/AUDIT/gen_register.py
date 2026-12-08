@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
 """Generate docs/REGISTER.md from the ledger under docs/AUDIT/.
 
-The page is output, not writing. Every number on it is counted from a line in one of
-three files, and a number that cannot be counted reads "unknown" rather than a figure:
+The page is output, not writing. Every number on it is counted from a line in one of the
+files below, and a number that cannot be counted reads "unknown" rather than a figure:
 
   docs/AUDIT/register-open.txt   a row is OPEN when it has a line here
   docs/AUDIT/closes.tsv          a row is CLOSED when it has a line here
+  docs/AUDIT/folds.tsv           a number is FOLDED when its finding lives in another row
   docs/AUDIT/untracked-baseline.txt
                                  Q-numbers cited in the tree with no row anywhere
 
 A close is a line in closes.tsv. The words used in any narrative - "closed",
-"read-verified", "fixed as described" - have no effect on the count, which is why
-three variants of that word produced three different wrong counts in one day.
+"read-verified", "fixed as described" - have no effect on the count, which is why three
+variants of that word produced three different wrong counts in one day.
 """
 import pathlib
 import re
@@ -30,14 +31,13 @@ def rows(path):
     return [l for l in text.splitlines() if re.match(r"^Q\d+ \|", l)]
 
 
-def close_rows():
-    try:
-        text = (AUDIT / "closes.tsv").read_text(encoding="utf-8")
-    except OSError:
-        sys.exit("gen_register: cannot read closes.tsv")
+def tsv(name, comment="#"):
+    p = AUDIT / name
+    if not p.exists():
+        return []
     out = []
-    for l in text.splitlines():
-        if not l or l.startswith("#"):
+    for l in p.read_text(encoding="utf-8").splitlines():
+        if not l or l.startswith(comment):
             continue
         f = l.split("\t")
         if f[0].isdigit():
@@ -54,11 +54,23 @@ def baseline():
 
 def main():
     open_rows = rows(AUDIT / "register-open.txt")
-    closed = close_rows()
+    closed = tsv("closes.tsv")
+    folds = tsv("folds.tsv")
     base = baseline()
-    open_ids = {int(l.split("|")[0].strip()[1:]) for l in open_rows}
-    closed_ids = {int(f[0]) for f in closed}
     full = sum(1 for f in closed if len(f) >= 6 and "unknown" not in f[1:6])
+    basis = {}
+    commits = {}
+    for l in open_rows:
+        f = [x.strip() for x in l.split("|")]
+        st = f[2] if len(f) > 2 else "unknown@unknown"
+        m = re.match(r"(\w+)@(\S+)", st)
+        b, c = (m.group(1), m.group(2)) if m else ("unknown", "unknown")
+        basis[b] = basis.get(b, 0) + 1
+        commits[c] = commits.get(c, 0) + 1
+    no_commit = commits.get("unknown", 0)
+    basis_line = ", ".join("%d %s" % (n, b) for b, n in sorted(basis.items(), key=lambda x: -x[1]))
+    top = [(c, n) for c, n in commits.items() if c != "unknown"]
+    top.sort(key=lambda x: -x[1])
     out = []
     out.append("Qareen register")
     out.append("")
@@ -67,15 +79,29 @@ def main():
     out.append("")
     out.append("- **open: %d** - a row is open when it has a line in `docs/AUDIT/register-open.txt`."
                % len(open_rows))
+    out.append("  By the basis each row's own status field names: %s." % (basis_line or "unknown"))
     out.append("- **closed: %d** - a row is closed when it has a line in `docs/AUDIT/closes.tsv`. "
                "This is the count of rows closed since close statements began to be written in a form "
                "the seeder can read; it is not the count of every row ever closed." % len(closed))
     out.append("  %d of those %d carry all five fields (commit, check, assertion, command, tree sha); "
                "the rest carry what was recorded, and a field nobody recorded reads `unknown`."
                % (full, len(closed)))
+    out.append("- **folded: %d** - a number that names no row of its own because its finding lives in "
+               "another row. A fold is a fact about the finding, not a state of a row, so it is counted "
+               "here and in neither of the two numbers above." % len(folds))
     out.append("- **named but untracked: %d** - Q-numbers cited in this tree with no ledger row. "
                "Not backfilled: a number leaves this list when a row is added for it, and every new "
                "citation needs a row in the same commit that adds it." % len(base))
+    out.append("")
+    out.append("What a measured row means: a row measured on a tree is a claim about that tree, not "
+               "about HEAD. %d rows name no commit at all, and they are the re-measurement queue; it "
+               "runs behind product work rather than ahead of it, and a row leaves it when it is "
+               "measured again on a named tree." % no_commit)
+    if top:
+        out.append("The %d rows that name a commit are spread over %d trees; the two largest are %s. "
+                   "A figure read from one of those rows is a figure about that tree."
+                   % (sum(n for _, n in top), len(top),
+                      " and ".join("`%s` (%d rows)" % (c, n) for c, n in top[:2])))
     out.append("")
     out.append("## Open rows")
     out.append("")
@@ -88,18 +114,25 @@ def main():
     for f in sorted(closed, key=lambda f: int(f[0])):
         out.append(" | ".join(f[:7]))
     out.append("")
+    out.append("## Folded rows")
+    out.append("")
+    out.append("row | folded into | date | reason")
+    out.append("---|---|---|---")
+    for f in sorted(folds, key=lambda f: int(f[0])):
+        out.append(" | ".join(f[:4]))
+    out.append("")
     out.append("## Named but untracked")
     out.append("")
     out.append(" ".join("Q%d" % n for n in sorted(base)) or "none")
     out.append("")
     text = "\n".join(out)
     if OUT.exists() and OUT.read_text(encoding="utf-8") == text:
-        print("gen_register: docs/REGISTER.md is current (%d open, %d closed, %d untracked)"
-              % (len(open_rows), len(closed), len(base)))
+        print("gen_register: docs/REGISTER.md is current (%d open, %d closed, %d folded, %d untracked)"
+              % (len(open_rows), len(closed), len(folds), len(base)))
         return 0
     OUT.write_text(text, encoding="utf-8")
-    print("gen_register: wrote docs/REGISTER.md (%d open, %d closed, %d untracked)"
-          % (len(open_rows), len(closed), len(base)))
+    print("gen_register: wrote docs/REGISTER.md (%d open, %d closed, %d folded, %d untracked)"
+          % (len(open_rows), len(closed), len(folds), len(base)))
     return 0
 
 
