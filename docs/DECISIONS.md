@@ -3322,3 +3322,15 @@ Red with the guard removed in a copy of the tree (`/tmp/hb-q317neg`): peak 8, th
 and 4 writers inside, and verify reporting the head mismatch. The first cut of this fix also showed
 the counter at -7, one decrement per refusal, because the regex that routed returns through the
 release point wrapped the two prologue refusals as well; the sign was the tell, not a leak.
+
+## Q330: the documents now name Montserrat, and that is a record of the build, not a reversal
+
+`docs/UI/DESIGN-SYSTEM.md` and `docs/LAYOUT.md` said the product draws Spleen; `hb_theme.c` links
+Montserrat and the Spleen face tables were never brought into the tree. The documents were corrected
+to what the build draws (8a682b3), which is the right fix for a document that describes the product.
+
+The choice of Spleen was not wrong when it was made, and this entry exists so nobody reads the
+correction as "Montserrat was always the intent". Spleen was named for the small panels: a 1-bit
+bitmap face is the legible choice at 135 px, where an anti-aliased outline at 10-12 px loses its
+stems. If the 135 px panel ever reads badly, the question to reopen is the font - convert and link a
+bitmap face, with the cost that carries - not the document.
