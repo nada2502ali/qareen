@@ -98,6 +98,15 @@ static void geom_tree(lv_obj_t *o, int depth)
 // missing, which no amount of margin checking can: the two defects this was
 // written for were bands that had quietly left the screen while the frame still
 // looked finished.
+/* the cut-label row: how a page reaches a label it cut. The product has no page that scrolls yet, so every frame says
+ * "none" - and the harness knob exists so the rule's second direction can be proved on a real frame rather
+ * than argued: HB_REACH=scroll makes one frame claim a reach the baseline does not have, and the rule fails. */
+static const char *reach_mode(void)
+{
+    const char *r = getenv("HB_REACH");
+    return (r && r[0]) ? r : "none";
+}
+
 static void collect_texts(lv_obj_t *o, FILE *j, int *count, int depth, lv_area_t clip,
                           int scroll_mask, lv_area_t parent_box, lv_obj_t *parent)
 {
@@ -146,6 +155,10 @@ static void collect_texts(lv_obj_t *o, FILE *j, int *count, int depth, lv_area_t
             // box that survives the clip. With those a check can ask the question
             // this report could not answer before: is the visible part of a cut
             // line a whole number of lines, or is the frame showing a slice of one.
+            /* the cut-label row: "reach" says how a page reaches the part of a label that is cut. It is written here, at the
+             * label, because that is where the cut is known, and it defaults to "none" - the honest default: a page
+             * that says nothing about reaching its content has not shown that it can. A page that scrolls sets it,
+             * and the rule in check_layout.py reads a generated baseline two ways so the file can only shrink. */
             /* Q292: "tr" says the toolkit cut this text, and it is written here because this is where the label
              * is in hand. The rect registry carries the same flag for the labels the toolkit measured, and the
              * strip's note is in no rect - so T8's "untruncated" clause read a field that did not exist on the
@@ -159,14 +172,15 @@ static void collect_texts(lv_obj_t *o, FILE *j, int *count, int depth, lv_area_t
                              lm == LV_LABEL_LONG_SCROLL_CIRCULAR) && tw_px > box_px + 1;
             fprintf(j, "\",\"tr\":%d,\"x1\":%d,\"y1\":%d,\"x2\":%d,\"y2\":%d,\"v\":%d,"
                        "\"tw\":%d,\"lm\":%d,\"sh\":%d,\"sc\":%d,\"px1\":%d,\"py1\":%d,\"px2\":%d,\"py2\":%d,\"psc\":%d,\"miss\":%u,"
-                       "\"lh\":%d,\"vy1\":%d,\"vy2\":%d",
+                       "\"lh\":%d,\"vy1\":%d,\"vy2\":%d,\"reach\":\"%s\"",
                     cut, (int)a.x1, (int)a.y1, (int)a.x2, (int)a.y2, whole ? 1 : 0,
                     tw_px, (int)lm, (int)lv_obj_get_self_height(o),
                     scrolls ? 1 : 0,
                     (int)parent_box.x1, (int)parent_box.y1, (int)parent_box.x2, (int)parent_box.y2,
                     lv_obj_has_flag(parent, LV_OBJ_FLAG_SCROLLABLE) ? 1 : 0,
                     (unsigned)hb_text_first_missing(f, t),
-                    f ? (int)f->line_height : 0, (int)vis.y1, (int)vis.y2);
+                    f ? (int)f->line_height : 0, (int)vis.y1, (int)vis.y2,
+                    reach_mode());
             const char *src = hb_app_row_label_src(o);
             if (src && src[0]) {
                 fprintf(j, ",\"src\":\"");

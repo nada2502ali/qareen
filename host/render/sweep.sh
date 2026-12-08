@@ -417,6 +417,11 @@ if [ "$short_total" -eq 0 ]; then
 else
   echo "sweep: the fit note is witnessed by $short_total frame(s) that lost something for real"
 fi
+# the cut-label row: the number that should fall. Every cut label in the baseline is a page that cannot reach content it
+# cut; the rule keeps a new one from joining and makes a settled one leave, and this is the count a reader
+# watches rather than a wall of names.
+base_left=$(grep -v "^#" layout-baseline.txt 2>/dev/null | wc -l)
+echo "sweep: baseline entries remaining: $base_left"
 echo "sweep: $n frames, $fail failed${skipped:+ (skipped:$skipped - no panel size in the manifest)} (render built $(date -r ./render '+%Y-%m-%dT%H:%M:%S'), newest source ${NEWEST:-none})"
 [ "$xfail" -eq 0 ] || echo "sweep: $xfail time check(s) failed"
 [ "$fail" -eq 0 ] && [ "$xfail" -eq 0 ] || exit 1

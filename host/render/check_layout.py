@@ -24,6 +24,7 @@ missing or unreadable (a frame that cannot be checked is a failure, not a pass).
 import json
 import os
 import sys
+from pathlib import Path
 
 # Rules this checker asserts. Each line is the id used in docs/LAYOUT.md.
 RULES = [
@@ -38,6 +39,7 @@ RULES = [
     "T10 the fail frame's copy agrees with what the device does after it (Q451)",
     "T11 no two drawn text boxes on one frame share pixels (Q457)",
     "T12 a frame whose storage is absent draws no FAT tag (Q455)",
+    "T13 a cut label says how the page reaches the rest of it, and the baseline only shrinks (the cut-label row)",
     "A4  a drawn string's measured width fits its box",
     "E1  every string the scene declares it must show is present",
     "E3  a row the page expects in full was shortened by the toolkit (Q233)",
@@ -46,6 +48,32 @@ RULES = [
     "B1  a frame asked for a board is bound to that board's manifest, and the manifest declares a panel",
     "B2  the frame's size is that board's panel size, and the report names that board",
 ]
+
+# T13 (the cut-label row): the baseline of cut labels that have no reach. Generated from the sweep at the commit that
+# landed the rule and checked in; it can only shrink. A new overflowing page is red the day it is written,
+# and an entry whose page has learned to reach its content must be deleted rather than left to rot.
+BASELINE = Path(__file__).resolve().parent / "layout-baseline.txt"
+
+
+def baseline_key(d, name, t):
+    return "%s|%s|%s" % (d.get("board") or "", d.get("page") or name, (t.get("t") or "").strip()[:60])
+
+
+def load_baseline():
+    try:
+        return {l.strip() for l in BASELINE.read_text(encoding="utf-8").splitlines()
+                if l.strip() and not l.startswith("#")}
+    except OSError:
+        return set()
+
+
+def write_baseline_keys(d, name, out_path):
+    """The generator's half: every cut label in this frame, one key per line, appended."""
+    with open(out_path, "a", encoding="utf-8") as f:
+        for t in (d.get("texts") or []):
+            if not t.get("v") and (t.get("t") or "").strip():
+                f.write(baseline_key(d, name, t) + "\n")
+
 
 # Q305: the ids the code is allowed to emit, derived from RULES rather than typed again. This list used to be
 # prose only: it declared eleven rules and the code emitted fifteen, so five ids were in no table at all - two of
@@ -186,6 +214,13 @@ def selftest():
                        "sh": 16, "lh": 16, "v": 1, "sc": 1, "miss": 0, "px1": 0, "py1": 0, "px2": 319,
                        "py2": 32, "psc": 0, "vy1": 8, "vy2": 22})
     neg["T12"] = d
+    # the cut-label row: a cut label with nothing on the page that reaches the rest, and no baseline entry to excuse it.
+    d = base()
+    d["texts"].append({"t": "a listing that does not fit", "tr": 0, "x1": 12, "y1": 100, "x2": 300,
+                       "y2": 160, "tw": 260, "lm": 0, "sh": 60, "lh": 15, "v": 0, "sc": 1, "miss": 0,
+                       "px1": 12, "py1": 100, "px2": 300, "py2": 129, "psc": 1, "vy1": 100, "vy2": 129,
+                       "reach": "none"})
+    neg["T13"] = d
     d = one(None, lm=0, sh=16, lh=16, tw=200, x2=60)
     neg["A4"] = d
     d = base(); d["expect"] = ["a string this page does not have"]
@@ -513,6 +548,32 @@ def check_frame(d, name, board):
                 fail(out, name, "T12", "the record says storage is absent and the strip draws the FAT tag at x%d-%d"
                      % (int(t["x1"]), int(t["x2"])))
 
+    # T13 (the cut-label row): a label the toolkit cut - "v" false because it is not wholly inside every ancestor - is content
+    # the page cannot show. The record carried the box, the parent's box and the part that survives the clip, and
+    # nothing that said whether the page draws a way to reach the rest, so the sweep could not tell a body that
+    # scrolls from a body that has quietly lost its last lines. Measured when this rule landed: every cut label on
+    # every board sat under a scrollable ancestor (169 of 169 on the t-deck, 159 of 159 on the t-embed, 200 of 200
+    # on the cardputer), so "an ancestor scrolls" was never the question. "reach" is: shown, scroll or none.
+    base = load_baseline()
+    for t in texts:
+        if t.get("v") or not (t.get("t") or "").strip():
+            continue
+        label = (t.get("t") or "").strip()[:24]
+        k = baseline_key(d, name, t)
+        reach = t.get("reach")
+        if reach is None:
+            fail(out, name, "T13",
+                 "cut label '%s' carries no reach field - the record does not say whether the page can reach it" % label)
+        elif reach == "none":
+            if k not in base:
+                fail(out, name, "T13",
+                     "'%s' is cut at y%d-%d inside y%d-%d and nothing on the page reaches the rest"
+                     % (label, int(t["y1"]), int(t["y2"]), int(t["py1"]), int(t["py2"])))
+        else:
+            if k in base:
+                fail(out, name, "T13",
+                     "'%s' now has reach '%s' and is still in the baseline - delete the entry" % (label, reach))
+
     return out
 
 
@@ -533,6 +594,7 @@ def main():
         return 2
     path = argv[0]
     name = path.split("/")[-1].replace(".layout", "")
+    out_keys = os.environ.get("HB_BASELINE_OUT")
     try:
         with open(path) as f:
             d = json.load(f)
@@ -542,6 +604,10 @@ def main():
     except ValueError as e:
         print(f"{name}: FAIL: layout report is not JSON ({e})")
         return 2
+    if out_keys:
+        # The generator: the baseline is produced by the sweep at the commit that lands the rule, never by hand.
+        write_baseline_keys(d, name, out_keys)
+        return 0
 
     out = check_frame(d, name, board)
     if out:
