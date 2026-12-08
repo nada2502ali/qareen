@@ -167,7 +167,10 @@ static const char *trust_key_source(uint32_t *key_id)
 }
 
 hb_trust_state_t hb_trust_state(void) { return s_state; }
-const char *hb_trust_pem(void) { return s_state == HB_TRUST_TRUSTED ? s_pem : NULL; }
+/* 11m: there was a public accessor here, hb_trust_pem(), and nothing called it. The key does reach
+ * the verifiers - hb_trust_init() installs trust_key_source() as the seam hb_crypto_keys() reads,
+ * and test_trust walks that wire - so the accessor was a second door onto the same key that no
+ * caller used. Removed rather than given a caller: one path to the key is the point. */
 uint32_t hb_trust_key_id(void) { return s_key_id; }
 const char *hb_trust_fingerprint(void) { return s_fp; }
 const char *hb_trust_last_refusal(void) { return s_refusal; }

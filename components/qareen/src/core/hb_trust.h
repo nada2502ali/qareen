@@ -53,7 +53,6 @@ const char *hb_trust_first_use_sentence(void);      /* shown with the fingerprin
 /* ---- the store, the chain scan, and the two paths that change what this device trusts ---- */
 hb_result_t hb_trust_init(void);
 hb_trust_state_t hb_trust_state(void);
-const char *hb_trust_pem(void);
 uint32_t hb_trust_key_id(void);
 const char *hb_trust_fingerprint(void);
 const char *hb_trust_last_refusal(void);
