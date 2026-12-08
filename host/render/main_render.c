@@ -804,7 +804,7 @@ int main(int argc, char **argv)
     if (getenv("HB_FORCE_BOOT_FAULT")) {
         hb_boot_fault_note("the settings store",
                            "the console PIN, the grants, the case identity and the record count", HB_ERR);
-        hb_boot_fault_headline("SETTINGS LOST: PIN + 3");
+        hb_boot_fault_headline("SETTINGS LOST");
     }
     /* Q280: the real hb_sys.c and hb_time.c are compiled now, so the harness has to start
      * them the way a device does. TZ is pinned so the clock cannot come from this machine. */

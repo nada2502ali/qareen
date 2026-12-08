@@ -45,15 +45,21 @@ static step_state_t probe_step(int i, uint32_t *ms)
     // The render harness has no panel, no card and no radio. It must not show
     // a green OK for hardware that is not there.
     (void)st;
-    if (i >= 2) return STEP_SKIP;
+    /* Q396: the harness has the panel it is drawing on and nothing else - no PSRAM, no card, no radio. It used
+     * to answer OK for PSRAM as well, which put a green claim in every frame offered as proof. */
+    if (i >= 1) return STEP_SKIP;
     *ms = 0;                      // no measurement exists off-device
     return STEP_OK;
 #endif
+    /* Q396: these durations were invented - 8 ms for the panel, 2 for PSRAM, 31 for the FAT volume, 64 for the
+     * radio - and printed as if measured. A plausible number is worse than none: it survives review. Nothing is
+     * reported as a duration until one is measured, and a step is OK only when a state the device reports proves
+     * it. The file's own header said this from twelve lines away. */
     switch (i) {
-    case 0: *ms = 8;  return STEP_OK;                                  // the panel we are drawing on
-    case 1: *ms = 2;  return STEP_OK;                                  // PSRAM mapped
-    case 2: *ms = 31; return st->sd_ok ? STEP_OK : STEP_FAIL;           // FAT volume, not SD
-    case 3: *ms = 64; return hb_hal_radio_owner() ? STEP_OK : STEP_FAIL;
+    case 0: return STEP_OK;                                            // the panel we are drawing on
+    case 1: return (st->psram_total_kb > 0) ? STEP_OK : STEP_FAIL;     // PSRAM the allocator can see
+    case 2: return st->sd_ok ? STEP_OK : STEP_FAIL;                    // FAT volume, not SD
+    case 3: return (st->radio_present || hb_hal_radio_owner()) ? STEP_OK : STEP_FAIL;
     case 4: *ms = 0;  return STEP_SKIP;                                // NFC not probed yet
     case 5: *ms = 0;  return STEP_SKIP;                                // device key not read yet
     default: return STEP_SKIP;
@@ -175,9 +181,15 @@ void hb_screen_boot_build(lv_obj_t *parent)
     if (top < y + 40) top = y + 40;
     lv_obj_align(s_rule, LV_ALIGN_TOP_LEFT, m, top - 6);
 
+    /* Q393: the panel size is the first thing to go on a narrow board - the full line read "BOARD t-embed
+     * 170x3..." on a 170 px panel, the same defect as the note below it, one row up. */
+    /* Measured, not guessed: 320 px holds the full board, profile and lost-items lines; 240 and 170 do not, and
+     * each truncated at the last word ("PROFILE cardputer - no scope - n..."). */
+    const bool narrow_panel = lv_display_get_horizontal_resolution(lv_obj_get_display(parent)) < 280;
     char bline[96];
-    snprintf(bline, sizeof bline, "BOARD  %s  %ux%u", bname,
-             (unsigned)(cap ? cap->width : 0), (unsigned)(cap ? cap->height : 0));
+    if (narrow_panel) snprintf(bline, sizeof bline, "BOARD  %s", bname);
+    else snprintf(bline, sizeof bline, "BOARD  %s  %ux%u", bname,
+                  (unsigned)(cap ? cap->width : 0), (unsigned)(cap ? cap->height : 0));
     /* Shortened here, by measurement, with a mark: the dot mode this relied on
      * drew no dots on either narrow panel, so the line was cut at the last word
      * that fitted and the frame looked finished. */
@@ -189,7 +201,8 @@ void hb_screen_boot_build(lv_obj_t *parent)
     lv_label_set_long_mode(s_board, LV_LABEL_LONG_DOT);
     lv_obj_align(s_board, LV_ALIGN_TOP_LEFT, m, top);
     char pline[96];
-    snprintf(pline, sizeof pline, "PROFILE %s  -  no scope  -  no device key", bname);
+    if (narrow_panel) snprintf(pline, sizeof pline, "PROFILE %s", bname);
+    else snprintf(pline, sizeof pline, "PROFILE %s  -  no scope  -  no device key", bname);
     char pshort[128];
     hb_fit_line(pshort, sizeof pshort, pline, lw, fonts->f_xs);
     s_profile = hb_label(parent, pshort, HB_C_TXT2, fonts->f_xs);
@@ -293,7 +306,10 @@ void hb_screen_boot_build(lv_obj_t *parent)
     s_rows_drawn = draw;
     if (more > 0 && row_y + fonts->f_xs->line_height <= footer_top) {
         char note[64];
-        snprintf(note, sizeof(note), "+%d more steps in Settings > Self test", more);
+        /* Q396: this said "+1 more steps in Settings > Self test", which is both wrong grammar and a pointer to a
+         * screen that does not exist - screen_settings.c has no self test. It says what is true: the steps did not
+         * fit on this panel and are not shown. */
+        snprintf(note, sizeof(note), "+%d more steps, not shown on this panel", more);
         hb_label(parent, note, HB_C_TXT2, fonts->f_xs);
         lv_obj_t *l = lv_obj_get_child(parent, lv_obj_get_child_count(parent) - 1);
         lv_obj_align(l, LV_ALIGN_TOP_LEFT, m, row_y + draw * row_h + 2);
@@ -303,6 +319,15 @@ void hb_screen_boot_build(lv_obj_t *parent)
     /* Q384: the boot's own warning takes this line. A device that booted with no settings store is not READY,
      * and this is the one screen an operator sees before anything else. */
     char ready[96];
+    /* QAR-H13: the second footer line said "any key opens the launcher" and this page has no key handler - a
+     * false claim about device behaviour on the page whose whole job is honest state. It says what actually
+     * happens: the page advances itself and hides. Wiring a key path is its own row, because it cannot be
+     * verified without a board and this project has none. */
+    const char *second = narrow_panel ? "opens after the test" : "launcher opens when the self test ends";
+    /* Narrow rows, measured: the full lines truncated at "READY scope none - u..." and "launcher opens when
+     * th..." on a 170 px panel. Same rule as the board and profile rows - say less, but say all of it. */
+    const char *ready_full = "READY  scope none  -  unsigned  -  radio idle";
+    const char *ready_narrow = "READY  no scope";
     const char *fault = hb_boot_fault();
     if (fault[0]) {
         /* Q393: the headline, not the sentence. 756 px of text in a 158 px row left the operator reading "the
@@ -310,12 +335,16 @@ void hb_screen_boot_build(lv_obj_t *parent)
         const char *head = hb_boot_fault_headline_get();
         hb_fit_line(ready, sizeof ready, head[0] ? head : fault, lw, fonts->f_xs);
         s_footer[0] = hb_label(parent, ready, HB_C_WARN, fonts->f_xs);
+        /* Q393: what was lost goes on the line under the headline, in words a person uses. */
+        second = narrow_panel ? "PIN, grants, case, count" : "PIN, grants, case, count lost";
     } else {
-        hb_fit_line(ready, sizeof ready, "READY  scope none  -  unsigned  -  radio idle", lw, fonts->f_xs);
+        hb_fit_line(ready, sizeof ready, narrow_panel ? ready_narrow : ready_full, lw, fonts->f_xs);
         s_footer[0] = hb_label(parent, ready, HB_C_CYAN, fonts->f_xs);
     }
     lv_obj_align(s_footer[0], LV_ALIGN_BOTTOM_LEFT, m, -2 * (f->micro.cell_h + 2));
-    s_footer[1] = hb_label(parent, "any key opens the launcher", HB_C_TXT2, fonts->f_xs);
+    char second_fit[96];
+    hb_fit_line(second_fit, sizeof second_fit, second, lw, fonts->f_xs);
+    s_footer[1] = hb_label(parent, second_fit, HB_C_TXT2, fonts->f_xs);
     lv_obj_align(s_footer[1], LV_ALIGN_BOTTOM_LEFT, m, -(f->micro.cell_h + 1));
     s_footer[2] = NULL;
 
