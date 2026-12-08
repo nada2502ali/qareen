@@ -128,14 +128,8 @@ SemaphoreHandle_t xSemaphoreCreateMutex(void) { return (SemaphoreHandle_t)1; }
 int xSemaphoreTake(SemaphoreHandle_t m, uint32_t t) { (void)m; (void)t; return pdTRUE; }
 int xSemaphoreGive(SemaphoreHandle_t m) { (void)m; return pdTRUE; }
 
-// ---- events ----------------------------------------------------------------
-hb_result_t hb_event_init(void) { return HB_OK; }
-hb_result_t hb_event_subscribe(hb_ev_type_t t, hb_ev_cb_t cb, void *c) { (void)t; (void)cb; (void)c; return HB_OK; }
-void hb_event_unsubscribe(hb_ev_cb_t cb) { (void)cb; }
-hb_result_t hb_event_publish(const hb_event_t *e) { (void)e; return HB_OK; }
-hb_result_t hb_event_publish_simple(hb_ev_type_t t, uint32_t a, uint32_t b) { (void)t; (void)a; (void)b; return HB_OK; }
-uint32_t hb_event_dropped(void) { return 0; }
-uint32_t hb_event_published(void) { return 0; }
+/* The event queue is real now: hb_event.c links into the harness and the host queue holds the
+ * items. Its stubs lived here only because the file could not be built on the host. */
 
 // ---- evidence --------------------------------------------------------------
 /* Q206 lived here. hb_evidence_write used to return HB_OK with a fake digest and write nothing, so
