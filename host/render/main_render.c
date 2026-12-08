@@ -287,6 +287,39 @@ static void manifest_add(const char *name)
     fclose(m);
 }
 
+static int s_page_scroll;
+
+/* Q397: the page's own scroll region, chosen by what a scroll region is - an object whose content
+ * is taller than the object. Neither "the first thing that scrolls" nor "the first with children"
+ * works: a label reports LV_OBJ_FLAG_SCROLLABLE and scrolls nothing, and a card scrolls its own
+ * small overflow. The page is the region with the most content below its own height. */
+static lv_obj_t *s_scroller;
+static int32_t s_scroller_overflow;
+
+static void find_scrollers(lv_obj_t *o)
+{
+    if (lv_obj_has_flag(o, LV_OBJ_FLAG_SCROLLABLE) && (lv_obj_get_scroll_dir(o) & LV_DIR_VER)) {
+        const uint32_t n = lv_obj_get_child_count(o);
+        if (n > 0) {
+            lv_area_t first, last;
+            lv_obj_get_coords(lv_obj_get_child(o, 0), &first);
+            lv_obj_get_coords(lv_obj_get_child(o, (int32_t)(n - 1)), &last);
+            const int32_t overflow = last.y2 - first.y1 - (int32_t)lv_obj_get_height(o);
+            if (overflow > s_scroller_overflow) { s_scroller_overflow = overflow; s_scroller = o; }
+        }
+    }
+    const uint32_t n = lv_obj_get_child_count(o);
+    for (uint32_t i = 0; i < n; i++) find_scrollers(lv_obj_get_child(o, (int32_t)i));
+}
+
+static lv_obj_t *find_scroller(lv_obj_t *root)
+{
+    s_scroller = NULL;
+    s_scroller_overflow = 0;
+    find_scrollers(root);
+    return s_scroller;
+}
+
 static void tree_walk(lv_obj_t *o, int depth)
 {
     /* Q239: the layout report says where the text is, not what the text is a child of, so the mission
@@ -301,7 +334,11 @@ static void tree_walk(lv_obj_t *o, int depth)
             (lv_obj_check_type(o, &lv_obj_class) ? "obj" : "other"),
             (int)a.x1, (int)a.y1, (int)a.x2, (int)a.y2, (int)lv_obj_get_height(o),
             (unsigned)lv_obj_get_child_count(o),
-            lv_obj_has_flag(o, LV_OBJ_FLAG_SCROLLABLE) ? "[scroll] " : "", txt);
+            lv_obj_has_flag(o, LV_OBJ_FLAG_SCROLLABLE) ? "[scroll]" : "", txt);
+    if (lv_obj_has_flag(o, LV_OBJ_FLAG_SCROLLABLE)) {
+        fprintf(stderr, " [sy=%d dir=%d]", (int)lv_obj_get_scroll_y(o), (int)lv_obj_get_scroll_dir(o));
+    }
+    fprintf(stderr, "\n");
     for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) tree_walk(lv_obj_get_child(o, (int32_t)i), depth + 1);
 }
 
@@ -347,6 +384,36 @@ static void dump(const char *name)
         exit(2);
     }
     manifest_add(name);
+    /* Q397: HB_SCROLL_PX moves the page's own scroll region before the frame is drawn, so a frame
+     * can show the part of a page that sits below the fold. The region is named, not searched for:
+     * labels report LV_OBJ_FLAG_SCROLLABLE, so a search scrolls a label and the picture does not
+     * move. A page that cannot reach the offset is refused rather than drawn at the top wearing the
+     * number it was asked for. What this proves is that the page can be at that offset and that the
+     * rows are whole there; it does not prove a drag moves it. */
+    s_page_scroll = 0;
+    {
+        const char *want = getenv("HB_SCROLL_PX");
+        if (want != NULL && want[0]) {
+            const int px = atoi(want);
+            lv_obj_t *sc = find_scroller(lv_screen_active());
+            if (sc == NULL) {
+                fprintf(stderr, "render: %s: asked for scroll %d and there is no page workspace - refusing the frame\n", name, px);
+                exit(3);
+            }
+            lv_area_t before, after;
+            lv_obj_t *probe = lv_obj_get_child_count(sc) > 0 ? lv_obj_get_child(sc, 0) : sc;
+            lv_obj_get_coords(probe, &before);
+            lv_obj_scroll_by(sc, 0, -px, LV_ANIM_OFF);
+            lv_obj_update_layout(lv_screen_active());
+            lv_obj_get_coords(probe, &after);
+            s_page_scroll = (int)lv_obj_get_scroll_y(sc);
+            if (px > 0 && (s_page_scroll == 0 || after.y1 == before.y1)) {
+                fprintf(stderr, "render: %s: asked for scroll %d, the region reports %d, and its first child did not move (y %d to %d) - refusing the frame\n",
+                        name, px, s_page_scroll, (int)before.y1, (int)after.y1);
+                exit(3);
+            }
+        }
+    }
     // Reset, then force one refresh of the active screen, so the report and the
     // frame describe the same drawing: only the visible screen's boxes.
     hb_lay_reset();
@@ -401,9 +468,9 @@ static void dump(const char *name)
         json_esc(j, hb_app_fit_note());
         fprintf(j, "\",\"note_drawn\":\"");
         json_esc(j, hb_status_bar_note_drawn());
-        fprintf(j, "\",\"fixture\":%s,\"fixture_tag\":%s,\"scroll\":%d,\"hidden\":%d,\"short\":%d,\"status_h\":%d,",
+        fprintf(j, "\",\"fixture\":%s,\"fixture_tag\":%s,\"scroll\":%d,\"hidden\":%d,\"page_scroll\":%d,\"short\":%d,\"status_h\":%d,",
                 hb_status_bar_tag_bound() ? "true" : "false",
-                hb_status_bar_tag_shown() ? "true" : "false", hb_app_scroll_px(), hb_app_hidden_px(), hb_app_short_px(),
+                hb_status_bar_tag_shown() ? "true" : "false", hb_app_scroll_px(), hb_app_hidden_px(), s_page_scroll, hb_app_short_px(),
                 hb_ui_status_height());
         fprintf(j, "\"chrome\":{\"top\":%d,\"bottom\":%d},\"n\":%u,\"rects\":[",
                 hb_ui_status_height(), hb_ui_activity_height(), (unsigned)n);

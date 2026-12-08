@@ -75,22 +75,41 @@ Three separate things are tangled in the same function:
 3. Harness hook `HB_SCROLL_PX` + the `check_frames` comparison.
 4. One commit per step, queue item closed at the end with the frames from the shipping commit.
 
-## What was measured before any of that was built
+## What was measured, and what the first reading got wrong
 
-A harness hook (`HB_SCROLL_PX`) was written, tried and reverted in the same run, and it found the
-thing this plan was wrong about.
+A harness hook (`HB_SCROLL_PX`) was written, and the first version of it was wrong in a way worth
+keeping in this file.
 
-The hook found the first vertical-scrollable descendant of the active screen, scrolled it by 900 px,
-and the layout then reported `page_scroll: 900`. The frame was unchanged: 105 pixels differ between
-the scrolled frame and the plain one, and the settings page's own rows did not move - the row this
-whole row is blocked on (`Capture check`, laid out at y 918 to 933) stayed below the fold with `v:0`.
+It searched the screen for "the first thing that scrolls" and scrolled it. The frame did not move:
+105 pixels of 76800 differed between the scrolled frame and the plain one. That reading was written
+down here as "the page's scroll region reports an offset and moves nothing", and it was wrong.
 
-So a scroll region in this tree can report an offset while nothing it holds moves on the glass. That
-is the same defect one layer deeper than this plan assumed: it is not only that the app body measures
-a scroll it never performs, it is that the page workspace's scroll region - the one `hb_ui.c:597`
-turns on when a page is taller than the panel - can carry an offset that draws nothing.
+The object tree (`HB_DUMP_TREE=1`) said why in one read: **a label reports
+`LV_OBJ_FLAG_SCROLLABLE`**. The hook had scrolled a label. The page's own region is the object at
+`0,32-319,239`, height 208, `[scroll] dir=12`, with four children and 770 px of content - and the
+blocked row's parent chain runs through it:
 
-The next step is therefore not "make the body scrollable" but "find which object the rows are
-children of, and whether the region `hb_ui.c` turns on is their ancestor at all". The hook is not
-kept in the tree until it can refuse a frame whose content did not move: a record that says
-`page_scroll: 900` over an unchanged picture is worse than no hook.
+    label 26,918-134,933        Capture check
+      obj 26,915-293,936        its row
+        obj 26,669-293,936      the SYSTEM card
+          obj 14,635-305,884    the section
+            obj 14,115-305,884  the column, 770 px tall
+              obj 0,32-319,239  [scroll] dir=12, 208 px tall, the page region
+                obj 0,32-319,239
+
+So the row is inside the region, the region does scroll, and the harness was aiming at the wrong
+object. The region is now chosen by what a scroll region is - the object whose last child's bottom
+is furthest past its own height - and the hook refuses a frame when the offset is applied and the
+region's first child does not move.
+
+With the right object: `HB_SCROLL_PX=800` puts the row at y 118 to 133 with `v:1` and no `miss`, and
+the frame shows `Capture check   3 refused as forged` whole, in warning colour, between `Events
+dropped` and the about card. Item 11f's sentence is framed from the commit it ships in.
+
+**What this does not prove:** that a drag moves the page. A frame proves the page can be at an
+offset and that the rows are whole there. That sentence belongs in the suite header and in the frame
+record, not only here.
+
+**Still open in this row:** the app body (item 11f's row is on a page; app pages use
+`hb_apps_ui.c`'s body, which still measures a scroll it never performs), and `hb_app_scroll_px()`
+now reads the body's drawn offset, which is 0 until that body scrolls.
