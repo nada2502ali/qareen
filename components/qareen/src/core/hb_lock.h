@@ -32,6 +32,33 @@ static inline uint32_t hb_lock_backoff_s(unsigned round)
     return w > 900u ? 900u : w;
 }
 
+/* The lockout decided in one place: given the round that just ran out and the
+ * time now, how long the next wait is, when it ends, and which round that wait
+ * starts. Pure, so a host suite can walk the schedule instead of waiting for it.
+ * Q285: the schedule's arithmetic was held by a test and the thing the device
+ * actually calls was not, so a caller could pass the wrong round - or the try
+ * counter that is cleared on the next line - and every check would still pass. */
+typedef struct {
+    uint32_t wait_s;
+    uint64_t until_ms;
+    uint8_t round_next;
+} hb_lock_lockout_t;
+
+static inline hb_lock_lockout_t hb_lock_lockout(uint8_t round, uint64_t now_ms)
+{
+    hb_lock_lockout_t d;
+    d.wait_s = hb_lock_backoff_s(round);
+    d.until_ms = now_ms + (uint64_t)d.wait_s * 1000u;
+    d.round_next = round < 255u ? (uint8_t)(round + 1u) : round;
+    return d;
+}
+
+#ifdef HB_HOST_BUILD
+/* Host suites only: the end of the current wait. Setting it to now ends the wait, so a
+ * suite can walk the schedule without sitting through it. Not in the device build. */
+extern uint64_t s_wait_until_ms;
+#endif
+
 const char *hb_lock_claim(void);        // the sentence the UI must show
 
 // Pure and testable: no storage, no clock.

@@ -10,7 +10,14 @@ static bool s_set;
 static bool s_loaded;
 static uint8_t s_tries;
 static uint8_t s_rounds;      // lockout rounds since the last correct PIN
+/* Q285: the wait's end is a global only in a host build, so a suite can walk the schedule
+ * (30 s, 60 s, 120 s) instead of sitting through it. The device build keeps it static and
+ * nothing in the firmware can reach it. */
+#ifdef HB_HOST_BUILD
+uint64_t s_wait_until_ms;
+#else
 static uint64_t s_wait_until_ms;
+#endif
 
 void hb_lock_hash(const char *pin, const uint8_t salt[16], uint8_t out[32])
 {
@@ -138,11 +145,11 @@ bool hb_lock_verify(const char *pin)
          * deriving the shift from it made every wait 30 s and left the doubling,
          * the five shifts and the cap unreachable (Q18). s_rounds advances once
          * per lockout and is cleared by a correct PIN. */
-        const uint32_t wait = hb_lock_backoff_s(s_rounds);
-        s_wait_until_ms = (uint64_t)(esp_timer_get_time() / 1000) + (uint64_t)wait * 1000;
+        const hb_lock_lockout_t d = hb_lock_lockout(s_rounds, (uint64_t)(esp_timer_get_time() / 1000));
+        s_wait_until_ms = d.until_ms;
         s_tries = 0;
-        if (s_rounds < 255) s_rounds++;
-        HB_LOGW("lock", "too many attempts, waiting %u s", (unsigned)wait);
+        s_rounds = d.round_next;
+        HB_LOGW("lock", "too many attempts, waiting %u s", (unsigned)d.wait_s);
     }
     return false;
 }

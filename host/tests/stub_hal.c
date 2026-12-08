@@ -79,7 +79,12 @@ __attribute__((weak)) const hb_scope_t *hb_scope_current(void)
  * compared against the chain on the card (Q134, Q207) - had never run on the host. A stub that
  * cannot remember anything cannot exercise a comparison. */
 #define STUB_CFG_SLOTS 24
-static struct { char k[32]; char v[32]; bool used; } s_cfg[STUB_CFG_SLOTS];
+/* Q285: v was 32 bytes, and the device lock's PIN hash is 64 hex characters. The stub
+ * truncated it, so hb_lock_verify saw a hash of the wrong length and refused every PIN -
+ * the lockout path had never run on the host because no suite could get past the read.
+ * The field is the size of the longest value any caller stores, not the shortest that
+ * happened to work. */
+static struct { char k[32]; char v[128]; bool used; } s_cfg[STUB_CFG_SLOTS];
 
 hb_result_t hb_config_get_str(const char *k, char *out, size_t n, const char *def)
 {
