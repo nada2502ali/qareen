@@ -1,5 +1,5 @@
 Qareen register - open rows
-measured at a351453fb3e890464f545e79084524654c74b739: 62 open, 35 closed by measurement (the open total is counted from the rows below, not carried forward)
+measured at a351453fb3e890464f545e79084524654c74b739: 65 open, 35 closed by measurement (the open total is counted from the rows below, not carried forward)
 basis: absent = the code is not there | unreachable = the code is there and no path reaches it | measured = a number from a probe | read = a line read and quoted
 @commit = the commit the row was last measured at. unknown = the row names no commit and predates f5413be, so treat it as older than the code around it.
 
@@ -65,3 +65,6 @@ Q362 | open | measured@a351453 | the rules window on a millisecond counter that 
 Q363 | open | read@a351453 | the "Out of scope" figure on Mission Center counts the recon page's own demo calls, and an unconfirmed scope is never counted
 Q364 | open | read@a351453 | every app start hook returns HB_OK, so the device reports a monitor running that never started and the launch refusal path has never executed
 Q365 | open | read@a351453 | Settings discards hb_config_set_i32's result: a failed preference write has no channel to the operator
+Q366 | open | measured@a351453 | hb_config has no suite and the only implementation any test runs is a RAM map: the NVS read-back has never round-tripped
+Q367 | open | measured@a351453 | the console and the scope module have never been compiled together; each is tested against a stand-in for the other, so the install-failure branch and any non-zero effects mask are dead
+Q368 | open | measured@a351453 | the app manager has no unit suite; the render harness asserts its lifecycle but cannot reach the permission, scope, start-failure or crash branches
