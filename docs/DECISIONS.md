@@ -2744,3 +2744,20 @@ they scroll with it.
 
 The row's label is "Record", not "Radio": "Radio  NONE / NONE" reads as a statement about the radio - that
 there is no radio - when it counts what has been observed and confirmed.
+
+## The temperature slot is deleted, not hidden
+
+Written from the system state and moved to just before the battery in the shed order - so it could only
+lose to the battery and the clock - the temperature drew on none of the five boards: the cardputer and the
+three 170 px boards have room for the clock and the icons, and on t-deck the version chip takes the last of
+it. A slot that draws nowhere is dead UI however live its refresh is, and a shed step that never fires is a
+budget line that lies. The reading stays in the system state, and the monitor app shows it in detail, where
+there is room to say what it is.
+
+## The fit sheds until the placement says it clears, not until a sum of widths says it should
+
+The sum left out what the placement does - the gaps it draws, the items it skips, the boxes it reads back
+after the layout has taken them - so a bar that fitted by zero was 2 to 4 px over once placed, and the
+overlap was refused after the fact by a log line instead of being fixed by one more shed. The fit now runs
+the placement itself and sheds one step at a time until the placed boxes clear; the complaint moved into
+the reporting pass, so the fit working is no longer reported as the fit failing.

@@ -218,6 +218,7 @@ static int s_strip_overlap;
 static uint32_t s_fit_shed;   /* px the right cluster starts inside the left one; 0 when it clears it */
 static void strip_place(lv_obj_t *bar, lv_obj_t *right);
 static void strip_fit(lv_obj_t *bar);
+static void strip_place_x(lv_obj_t *bar, lv_obj_t *right, bool report);
 static lv_coord_t strip_owner_width(const lv_font_t *f);
 
 lv_obj_t *hb_status_bar(lv_obj_t *parent)
@@ -304,7 +305,6 @@ lv_obj_t *hb_status_bar(lv_obj_t *parent)
     lv_obj_t *ble_i = hb_icon(right, HB_ICON_BLE, 24, HB_C_BLUE);
     lv_obj_t *bat = hb_icon(right, HB_ICON_BATTERY, 24, HB_C_OK);
     lv_obj_t *pct = hb_label(right, "100%", HB_C_TXT2, f->f_xs);
-    lv_obj_t *temp = hb_label(right, "-- \xC2\xB0" "C", HB_C_TXT2, f->f_xs);
     lv_obj_t *fat = hb_label(right, "FAT", HB_C_TXT2, f->f_xs);
     /* Every item is tagged with what it is, and the refresh finds them by the tag. It used to find them by
      * position - child 0 the clock, 1 and 2 the Wi-Fi and BLE glyphs - so inserting one item shifted every
@@ -314,13 +314,7 @@ lv_obj_t *hb_status_bar(lv_obj_t *parent)
     lv_obj_set_user_data(ble_i, (void *)"ble");
     lv_obj_set_user_data(bat, (void *)"battery");
     lv_obj_set_user_data(pct, (void *)"pct");
-    lv_obj_set_user_data(temp, (void *)"temp");
     lv_obj_set_user_data(fat, (void *)"fat");
-    lv_obj_add_flag(temp, LV_OBJ_FLAG_USER_2);
-
-    // No sensor reading, no temperature slot: an empty "-- C" is a placeholder
-    // occupying a fact's space. Refresh unhides it when a reading exists.
-    lv_obj_add_flag(temp, LV_OBJ_FLAG_HIDDEN);
     strip_fit(bar);
     strip_place(bar, right);
     return bar;
@@ -376,13 +370,13 @@ static void strip_owner_compact(lv_obj_t *mark)
 /* The bar sheds what it cannot hold, measured rather than guessed, and in the order the bar's owner set:
  * the battery's percentage first - the icon still says what the number was for, so it is the cheapest fact
  * in the strip - then the brand, mark first and then the name, because a brand is the least useful thing in a
- * bar that also carries a time and a charge, then the temperature, then the storage tag, then the build. On a panel that still cannot
- * hold what is left the two radio glyphs go - they say which module is up, and the owner's mark says which
+ * bar that also carries a time and a charge, then the storage tag, then the build. On a panel that still
+ * cannot hold what is left the two radio glyphs go - they say which module is up, and the owner's mark says which
  * module holds the radio, which is the fact a recording needs - then the owner's mark shrinks to a single
  * letter, then goes. The clock and the battery are the last two standing: a device whose job is a
  * timestamped record keeps the time and its own charge longer than it keeps anything else it draws.
  *
- * It used to hide the percentage, the temperature, the storage tag and the battery and keep the brand: a
+ * It used to hide the percentage, the storage tag and the battery and keep the brand: a
  * device that sheds its own charge before its own name has its priorities upside down. It also ran once, at
  * build time, so a reading that arrived later pushed the bar back over its width in silence; it runs again
  * after every refresh for that reason. */
@@ -399,7 +393,6 @@ static void strip_fit(lv_obj_t *bar)
         { "pct",     false },
         { "brand",   false },
         { "logo",    false },
-        { "temp",    false },
         { "fat",     false },
         { "ver",     false },
         { "wifi",    false },
@@ -410,46 +403,13 @@ static void strip_fit(lv_obj_t *bar)
         { "clock",   false },
     };
     const size_t n = sizeof steps / sizeof steps[0];
-    /* The panel less its padding, less the gap the two clusters may not close. The floor is the strip's own
-     * item gap rather than a number typed beside it: two clusters closer than their own items read as one
-     * row of unrelated things. The fit used the padding alone, so it called a bar that fitted by zero a fit
-     * and the two clusters met. */
-    /* Q259: undo the last pass's own shedding before measuring, so each pass starts from the full bar. */
-    if (s_fit_shed) {
-        for (size_t i = 0; i < n; i++) {
-            if (!(s_fit_shed & (1u << i))) continue;
-            lv_obj_t *o = strip_item(right, steps[i].tag);
-            if (!o) o = strip_item(left, steps[i].tag);
-            if (!o) continue;
-            lv_obj_clear_flag(o, LV_OBJ_FLAG_HIDDEN);
-            if (steps[i].compact) {
-                lv_obj_clear_flag(o, LV_OBJ_FLAG_USER_3);
-                lv_obj_set_width(o, strip_owner_width(hb_fonts()->f_xs));
-            }
-        }
-        s_fit_shed = 0;
-    }
-    const lv_coord_t cluster_gap = lv_obj_get_style_pad_column(right, 0);
-    const lv_coord_t avail = lv_display_get_horizontal_resolution(lv_obj_get_display(bar)) - 28 - cluster_gap;
-    for (size_t i = 0; ; i++) {
-        lv_obj_update_layout(bar);
-        /* What the two clusters hold, not the width they were given. A content-sized row that overflows its
-         * parent is handed a width of zero, so a test on the cluster's own width read "0 px" for a right
-         * cluster holding a clock and five icons and called every 170 px bar a fit (Q42). */
-        lv_coord_t w = 0;
-        lv_obj_t *const clusters[2] = { left, right };
-        for (int c = 0; c < 2; c++) {
-            const uint32_t cnt = lv_obj_get_child_count(clusters[c]);
-            uint32_t shown = 0;
-            for (uint32_t k = 0; k < cnt; k++) {
-                lv_obj_t *ch = lv_obj_get_child(clusters[c], k);
-                if (lv_obj_has_flag(ch, LV_OBJ_FLAG_HIDDEN)) continue;
-                w += lv_obj_get_width(ch);
-                shown++;
-            }
-            if (shown > 1) w += lv_obj_get_style_pad_column(clusters[c], 0) * (lv_coord_t)(shown - 1);
-        }
-        if (w <= avail || i >= n) break;
+    /* Q258: the fit sheds until the placement says the two clusters clear each other, not until a sum of
+     * child widths says they should. The sum left out what the placement does - the gaps it draws, the items
+     * it skips, the boxes it reads back after the layout has taken them - so a bar that fitted by zero was 2
+     * to 4 px over once placed, and the overlap was refused after the fact by a log line instead of being
+     * fixed by one more shed. */
+    strip_place_x(bar, right, false);
+    for (size_t i = 0; i < n && s_strip_overlap > 0; i++) {
         lv_obj_t *o = strip_item(right, steps[i].tag);
         if (!o) o = strip_item(left, steps[i].tag);
         if (!o) {
@@ -459,6 +419,7 @@ static void strip_fit(lv_obj_t *bar)
         if (steps[i].compact) strip_owner_compact(o);
         else lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
         s_fit_shed |= 1u << i;
+        strip_place_x(bar, right, false);
     }
 }
 
@@ -468,7 +429,9 @@ static void strip_fit(lv_obj_t *bar)
  * held - and a pass that ran before that would leave the items beside it in the wrong places. */
 int hb_strip_overlap(void) { return s_strip_overlap; }
 
-static void strip_place(lv_obj_t *bar, lv_obj_t *right)
+static void strip_place(lv_obj_t *bar, lv_obj_t *right) { strip_place_x(bar, right, true); }
+
+static void strip_place_x(lv_obj_t *bar, lv_obj_t *right, bool report)
 {
     /* One pass: every visible item placed by its own area, right-aligned against the strip's right edge
      * less its padding, and registered so the frame report can see it. */
@@ -502,14 +465,17 @@ static void strip_place(lv_obj_t *bar, lv_obj_t *right)
         if (w <= 0) continue;
         lv_area_t a;
         lv_obj_get_coords(c, &a);
-        hb_lay_add("strip.item", &a, (int)w, HB_LAY_BOX, 0);
+        if (report) hb_lay_add("strip.item", &a, (int)w, HB_LAY_BOX, 0);
         if (a.x1 < min_x) min_x = a.x1;
     }
     /* Two clusters, one bar: the fit decides what fits, and this refuses to draw one on top of the other.
      * The radio owner's mark was drawn 2 px inside the SIM chip because nothing compared where the right
      * cluster ends with where the left one ends, and a strip that overlaps itself still renders. */
     lv_obj_t *left = strip_item(bar, "left");
-    if (!placed_any) return;   /* a pass that placed nothing proves nothing */
+    if (!placed_any) {         /* a pass that placed nothing proves nothing */
+        s_strip_overlap = 0;
+        return;
+    }
     s_strip_overlap = 0;
     if (left && min_x != LV_COORD_MAX) {
         lv_area_t la;
@@ -517,8 +483,11 @@ static void strip_place(lv_obj_t *bar, lv_obj_t *right)
         const lv_coord_t floor_x = la.x2 + 1 + lv_obj_get_style_pad_column(right, 0);
         if (min_x < floor_x) {
             s_strip_overlap = (int)(floor_x - min_x);
-            HB_LOGE("status", "the strip's right cluster starts %d px inside the left one - the fit should "
-                    "have shed something before this pass", s_strip_overlap);
+            /* The fit runs this same measurement while it sheds, so the complaint belongs to the reporting
+             * pass alone: a line per shed step would report the fit working, not the fit failing. */
+            if (report)
+                HB_LOGE("status", "the strip's right cluster starts %d px inside the left one - the fit "
+                        "should have shed something before this pass", s_strip_overlap);
         }
     }
 }
@@ -535,12 +504,11 @@ void hb_status_bar_refresh(lv_obj_t *bar)
     lv_obj_t *c_bat = strip_item(right, "battery");
     lv_obj_t *c_pct = strip_item(right, "pct");
     lv_obj_t *c_fat = strip_item(right, "fat");
-    lv_obj_t *c_temp = strip_item(right, "temp");
-    if (!c_clock || !c_wifi || !c_ble || !c_bat || !c_pct || !c_fat || !c_temp) {
-        HB_LOGE("status", "the strip is missing an item (%s%s%s%s%s%s%s) - nothing is updated rather than "
+    if (!c_clock || !c_wifi || !c_ble || !c_bat || !c_pct || !c_fat) {
+        HB_LOGE("status", "the strip is missing an item (%s%s%s%s%s%s) - nothing is updated rather than "
                 "something updated in the wrong box",
                 c_clock ? "" : " clock", c_wifi ? "" : " wifi", c_ble ? "" : " ble",
-                c_bat ? "" : " battery", c_pct ? "" : " pct", c_fat ? "" : " fat", c_temp ? "" : " temp");
+                c_bat ? "" : " battery", c_pct ? "" : " pct", c_fat ? "" : " fat");
         return;
     }
     // One 2.4 GHz module is shared by Wi-Fi and BLE in time slices, so the bar
@@ -586,18 +554,13 @@ void hb_status_bar_refresh(lv_obj_t *bar)
     } else {
         lv_obj_add_flag(c_fat, LV_OBJ_FLAG_HIDDEN);
     }
-    /* Q260: the temperature slot was created, hidden with a comment saying the refresh unhides it, and no
-     * code ever wrote or unhid it - a shed step that could never fire and a slot that promised a fact the
-     * bar never had. The refresh writes it from the state the HAL filled, through the same formatter as the
-     * battery so a simulated reading carries the same mark, and hides it when there is no reading. */
-    if (st->temp_src == HB_SRC_MEASURED) {
-        char raw_t[12], tb[16];
-        snprintf(raw_t, sizeof(raw_t), "%d\xC2\xB0" "C", (int)(st->cpu_temp_c + 0.5f));
-        lv_label_set_text(c_temp, hb_stat_fmt(st->temp_src, raw_t, tb, sizeof tb));
-        lv_obj_clear_flag(c_temp, LV_OBJ_FLAG_HIDDEN);
-    } else {
-        lv_obj_add_flag(c_temp, LV_OBJ_FLAG_HIDDEN);
-    }
+    /* Q260: the temperature slot is gone, not hidden. Written from the state and moved to just before the
+     * battery in the shed order, it drew on none of the five boards: on the cardputer and the three 170 px
+     * boards the bar has room for the clock and the icons, and on t-deck the version chip takes the last of
+     * it. A slot that draws nowhere is dead UI however live its refresh is, and a shed step that never fires
+     * is a budget line that lies. The reading is still in the system state and the monitor app shows it in
+     * detail, where there is room to say what it is.
+     */
     strip_fit(bar);          /* a reading that arrived since the bar was built can change what fits */
     strip_place(bar, right);
 }
