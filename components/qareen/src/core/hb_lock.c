@@ -65,6 +65,16 @@ hb_result_t hb_lock_set(const char *pin)
     for (size_t i = 0; i < n; i++)
         if (pin[i] < '0' || pin[i] > '9') return HB_ERR_ARG;
 
+    /* Q309: this function was the bypass the recovery document said did not exist.
+     * It wrote a fresh salt and hash over whatever was there, with no PIN checked, so
+     * a person holding the device could take it by typing `lock set 1234` at the
+     * console. Changing a PIN is clear-then-set: hb_lock_clear's caller proves the old
+     * PIN first (hb_console.c:145), and nothing reaches this write until it has. The
+     * refusal is here, in the one function every caller passes, rather than in the
+     * console's branch, so a second caller cannot reintroduce the bypass. */
+    ensure_loaded();
+    if (s_set) return HB_ERR_STATE;
+
     uint8_t salt[16], hash[32];
     char sh[33], hh[65];
     for (int i = 0; i < 16; i++) salt[i] = (uint8_t)esp_random();

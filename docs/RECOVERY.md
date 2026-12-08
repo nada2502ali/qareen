@@ -29,8 +29,19 @@ If the device boots but the UI is unusable, the console on UART0 answers:
     lock          lock set 1234                 lock clear 1234
     reboot
 
-The console is the way back from a forgotten PIN only if the PIN is known; there
-is deliberately no bypass, because a bypass would make the lock decorative.
+`lock set` writes a PIN only when none is set, and `lock clear <pin>` refuses a
+wrong one, so a PIN is changed by proving the old one first: `lock clear 1234`,
+then `lock set 5678`. There is no way past the PIN from the device itself,
+because a way past it would make the lock decorative. A forgotten PIN is cleared
+by step 2 below, which erases flash from a workstation: that is a cable, not a
+bypass, and the lock claims nothing against a person who has one.
+
+What the lock covers is the glass. With a PIN set, the device opens on the lock
+screen (`hb_ui.c:1231`) and the PIN is checked as a salted SHA-256 with five
+tries and a doubling wait. It does not encrypt flash: the config in NVS, the
+captures on the card and the firmware are all readable with the device in a
+reader, which is why the screen's own sentence is "PIN locks this screen, not the
+flash".
 
 ## 2. Erase and reflash, when it does not
 

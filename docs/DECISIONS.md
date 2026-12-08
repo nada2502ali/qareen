@@ -3168,3 +3168,31 @@ latency off the screen and would let a crash lose the lines the card never saw. 
 is right depends on the stalls a card actually produces.
 
 Status: unmeasured. No card has been run against this path, nothing here is a measurement, and there is no date.
+
+## Q309: the lock's set path was the bypass the recovery document denied
+
+`docs/RECOVERY.md` said the console was the way back from a forgotten PIN "only if the PIN is known;
+there is deliberately no bypass, because a bypass would make the lock decorative". Two commands later
+the same document listed `lock set 1234`, and that command reached `hb_lock_set()`, which wrote a fresh
+salt and hash over whatever was in NVS without checking anything. A person holding the device could
+take it from the console in one line, and the sentence that said otherwise was two lines above the
+instruction that did it.
+
+The refusal is in `hb_lock_set()` and not in the console's branch: it returns `HB_ERR_STATE` when a PIN
+is already set, so every caller passes it, and the only way to change a PIN is `lock clear <old pin>`
+- which verifies at `hb_console.c:145` - then `lock set <new pin>`. The console's branch reads the
+state after a failure only to print a sentence a person can act on; it does not decide anything.
+
+Proved in both directions in `host/tests/test_lock_wiring.c`: a set over an existing PIN is refused and
+the PIN that was there still verifies, while the PIN the refused set named does not open the lock; and
+with the lock cleared, a set succeeds and the PIN it wrote is the one that verifies. Removing the guard
+in a copy fails three checks there, including "the refused set did not replace the PIN" - which is the
+bypass itself, reproduced.
+
+The two documents were corrected to what the tree does. `docs/RECOVERY.md` now says a PIN is changed by
+proving the old one, and that a forgotten PIN is cleared by `erase-flash` from a workstation: that is a
+cable, not a bypass, and the lock claims nothing against a person who has one. `docs/FAILURE-CHECKLIST.md`
+said "No lock is implemented" while `hb_lock.c`, `screen_lock.c` and the Settings row existed; it now
+says what the lock covers - the glass, with the lock screen shown at boot when a PIN is set - and what
+is still missing, which is a way to set a PIN from the UI at all: the SET PIN screen has no caller, so a
+PIN is set from the console, and the lockout counter is in RAM, so a power cycle clears the wait.

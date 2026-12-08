@@ -16,6 +16,9 @@
 
 void hb_lock_init(void);
 bool hb_lock_is_set(void);
+/* Refuses with HB_ERR_STATE when a PIN is already set (Q309): changing one is
+ * clear-then-set, so the old PIN is proved before a new one is written. Without that
+ * refusal, `lock set` at the console replaced a forgotten PIN with no check at all. */
 hb_result_t hb_lock_set(const char *pin);
 hb_result_t hb_lock_clear(void);
 bool hb_lock_verify(const char *pin);

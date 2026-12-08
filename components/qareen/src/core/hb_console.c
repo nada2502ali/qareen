@@ -80,8 +80,9 @@ static void help(void)
     printf("  manifest        the boot decision and its reason\n");
     printf("  lock            lock state\n");
     printf("  writes, gated by %s and recorded:\n", hb_gate_effect_name(HB_EFFECT_CONSOLE_WRITE));
-    printf("  lock set <pin>  set a 4-8 digit PIN\n");
+    printf("  lock set <pin>  set a 4-8 digit PIN, only when none is set\n");
     printf("  lock clear <pin> clear it, PIN required\n");
+    printf("  change a PIN     lock clear <old pin>, then lock set <new pin>\n");
     printf("  join <ssid> [pass]   join a network\n");
     printf("  ap on|off       management access point (ap token prints its token)\n");
     printf("  xfer on|off     file transfer page (token still required)\n");
@@ -311,6 +312,9 @@ static void run(char *line)
             wargs_t w; memset(&w, 0, sizeof w);
             snprintf(w.a, sizeof w.a, "%.19s", arg + 4);
             if (console_write_effect("lock-set", HB_EFFECT_LOCK_SET, body_lock_set, &w)) printf("PIN set\n");
+            /* The refusal is hb_lock_set's, not this branch's; this line only reads the
+             * state after it failed and says what a person has to do instead (Q309). */
+            else if (hb_lock_is_set()) printf("no PIN was set: this device already has one. To change it,\nprove the old one first: lock clear <old pin>, then lock set <new pin>.\n");
         } else if (!strncmp(arg ? arg : "", "clear ", 6)) {
             wargs_t w; memset(&w, 0, sizeof w);
             snprintf(w.a, sizeof w.a, "%.19s", arg + 6);

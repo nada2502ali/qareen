@@ -45,6 +45,25 @@ int main(void)
     check("a PIN can be set", hb_lock_set("4823") == HB_OK, true);
     check("the lock reports itself set", hb_lock_is_set(), true);
 
+    /* Q309, the failing direction first: a set over an existing PIN is refused, and the
+     * PIN that was there still verifies. Without the guard hb_lock_set returned HB_OK and
+     * overwrote the salt and hash, which is the bypass the recovery document denied. */
+    check("a second set over an existing PIN is refused", hb_lock_set("9999") == HB_ERR_STATE, true);
+    check("the refused set did not replace the PIN", hb_lock_verify("4823"), true);
+    check("the PIN the refused set named does not open the lock", hb_lock_verify("9999"), false);
+
+    /* The other direction: with the lock cleared, a set succeeds - so the refusal is about
+     * the state and not about set being broken. */
+    check("clearing drops the PIN", hb_lock_clear() == HB_OK, true);
+    check("the lock reports itself clear", hb_lock_is_set(), false);
+    check("a set with no PIN present succeeds", hb_lock_set("1357") == HB_OK, true);
+    check("the PIN just set is the one that opens it", hb_lock_verify("1357"), true);
+
+    /* Back to 4823 for the lockout walk below, by the route the console makes a person
+     * take: clear, then set. */
+    check("clear-then-set is how a PIN changes", hb_lock_clear() == HB_OK && hb_lock_set("4823") == HB_OK, true);
+    check("the changed PIN verifies", hb_lock_verify("4823"), true);
+
     const uint32_t want[3] = { 30, 60, 120 };
     for (int round = 0; round < 3; round++) {
         for (int i = 0; i < HB_LOCK_MAX_TRIES; i++) {

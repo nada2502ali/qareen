@@ -33,7 +33,7 @@ protect** (a real limit that must be said on screen).
 | Memory budgets on normal flows | change needed | No per-feature heap budget or high-water reporting yet; the named crash sequence (open Sub-GHz, read, pick RAW, send) is the test to run once transmit exists. |
 | Web or network management interface | protected | Off by default, no interface in the build, per-device secret required before one can be enabled (D44). |
 | Default credentials | protected | No default credentials exist in the build. |
-| Device lock (PIN) | change needed | No lock is implemented; when it is, it is reviewed like an update path and its claim is limited to what storage encryption supports. |
+| Device lock (PIN) | change needed | A PIN lock is implemented and its claim is the glass, not the flash: `hb_lock.c` keeps a salted SHA-256 of the PIN in NVS, `hb_lock_verify()` counts tries and waits out a doubling lockout, and the boot path opens on the lock screen when a PIN is set (`hb_ui.c:1231`). Changing the PIN needs the old one (`lock clear <pin>`, then `lock set <new pin>`). What is still missing: a way to set a PIN from the UI, because the SET PIN screen has no caller, so a PIN is set from the console; and the lockout counter lives in RAM, so a power cycle clears the wait. |
 | Wide board matrix | protected | Short board list, capability detection, boot self-test, and a board is not listed as supported until its drivers run (D34, D50). |
 | Unsigned or unvalidated flashing | change needed | The manifest verifier exists but the flashing flow does not call it yet; docs/FLASHING.md must state the recovery path per board. |
 | Allocation and GUI primitives | change needed | No allocator wrappers of our own, and the GUI text path is not yet in a fuzz corpus. |
