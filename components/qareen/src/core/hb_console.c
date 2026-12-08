@@ -312,7 +312,7 @@ static void run(char *line)
         hb_detect_reset();
         hb_effect_proof_t proof;
         memset(&proof, 0, sizeof proof);
-        hb_effect_proof_set(&proof, false, "no-gate", "RAM tables only: no card write to observe");
+        hb_effect_proof_set(&proof, false, "no-gate", HB_NOGATE_RAM_ONLY);
         hb_effect_record_ungated(HB_EFFECT_CONSOLE_WRITE, 0, "console:detect-reset", HB_OK, &proof);
         printf("detection tables cleared, baseline included\n");
         printf("recorded as NOT gated: this command writes no card, so there was no gate to ask.\n");

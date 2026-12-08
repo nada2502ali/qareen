@@ -44,6 +44,16 @@ typedef struct {
 // The body of an effect: does the work and fills in whatever proof it can.
 typedef hb_result_t (*hb_effect_body_fn)(void *ctx, hb_effect_proof_t *proof);
 
+/* The fixed reasons an ungated record may give. Fixed strings rather than free prose, because they
+ * go into the chain and a reader counts them: "how many actions on this device were local and
+ * ungated, and for which reasons" has to be a query, not a reading exercise.
+ *
+ * The rule they serve: no state change without a record. An action either goes through the gate, or
+ * it is recorded ungated with one of these reasons. Nothing is silent. */
+#define HB_NOGATE_RAM_ONLY      "no-gate: RAM tables only, no card write to observe"
+#define HB_NOGATE_LOCAL_DEVICE  "no-gate: a local act by whoever holds the device, no target, no radio"
+#define HB_NOGATE_LOCAL_PRIVACY "no-gate: a local privacy setting, no target, no radio"
+
 void hb_effect_proof_set(hb_effect_proof_t *p, bool proved, const char *kind, const char *value);
 
 // Gate, run, record. Returns the gate's refusal as HB_ERR_PERM without running

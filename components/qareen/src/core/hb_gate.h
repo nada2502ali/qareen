@@ -60,6 +60,11 @@ typedef enum {
     HB_EFFECT_GPIO_DRIVE,     // drive a pin on the header: an action on the world
     HB_EFFECT_CONSOLE_WRITE,  // a serial console command that changes the device
     HB_EFFECT_LOCK_SET,       // set or clear the device PIN, from the device itself
+    /* Marking a network as known, or forgetting one. It changes what the device will alert on -
+     * an operator who marks a rogue AP as known has silenced a detection - so it belongs in the
+     * chain. No claim row governs it and no capability bit gates it: it is a local privacy
+     * setting, and the record is what makes it readable afterwards. */
+    HB_EFFECT_BASELINE_SET,
     HB_EFFECT__COUNT
 } hb_effect_t;
 
@@ -147,6 +152,7 @@ static inline const char *hb_gate_effect_name(hb_effect_t e)
     case HB_EFFECT_GPIO_DRIVE:  return "pin drive";
     case HB_EFFECT_CONSOLE_WRITE: return "console write";
     case HB_EFFECT_LOCK_SET:      return "lock change";
+    case HB_EFFECT_BASELINE_SET:  return "baseline change";
     default:                    return "?";
     }
 }
@@ -171,6 +177,7 @@ static inline const char *hb_gate_effect_key(hb_effect_t e)
     case HB_EFFECT_GPIO_DRIVE:  return "gpio_drive";
     case HB_EFFECT_CONSOLE_WRITE: return "console_write";
     case HB_EFFECT_LOCK_SET:      return "lock_set";
+    case HB_EFFECT_BASELINE_SET:  return "baseline_set";
     default:                    return "unknown";
     }
 }

@@ -3,6 +3,7 @@
 #include "hb_widgets.h"
 #include "hb_ui.h"
 #include "hb_lock.h"
+#include "hb_effect.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -98,6 +99,15 @@ static void submit(void)
         return;
     }
     if (hb_lock_set(pin) == HB_OK) {
+        /* No state change without a record: this is the most security-relevant local action on the
+         * device, and it used to leave nothing in the case file - someone could set a PIN and the
+         * record could not show it happened. No gate applies because there is no scope to ask for:
+         * it is an act by whoever holds the device, with no target and no radio. The reason is the
+         * fixed string, so a reader can count these. */
+        hb_effect_proof_t proof;
+        memset(&proof, 0, sizeof proof);
+        hb_effect_proof_set(&proof, true, "read-back", "the PIN's hash is in the config and unlocks");
+        hb_effect_record_ungated(HB_EFFECT_LOCK_SET, 0, "ui:lock-set", HB_OK, &proof);
         memset(p->first, 0, sizeof p->first);
         lv_label_set_text(p->msg, "PIN SET");
         hb_ui_unlock_done();
