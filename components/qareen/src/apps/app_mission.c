@@ -178,6 +178,37 @@ static void render(void)
      * The label is "Record", not "Radio": "Radio  NONE / NONE" reads as a statement about the radio - that
      * there is no radio - when it is a count of what has been observed and confirmed. The label has to say
      * what the numbers are. */
+    /* 11k/11l: the store refuses in LOST, CORRUPT and NO_CARD, and until now it said so to nobody - the
+     * sentences existed, the suite asserted them, and no screen drew one, so a device that would refuse
+     * every install looked exactly like a device waiting for its first. The row leads, because it is the
+     * reason nothing below it will work, and it carries the store's own sentence, which names where the
+     * fix lives. */
+    {
+        hb_trust_state_t ts = hb_trust_state();
+#ifdef HB_HOST_BUILD
+        /* Fixture, labelled as one: the harness cannot lose a card or corrupt a store, so the three
+         * refusing states are named here to be drawn. */
+        const char *fs = getenv("HB_TRUST_STATE");
+        if (fs != NULL) {
+            if (strcmp(fs, "lost") == 0) ts = HB_TRUST_LOST;
+            else if (strcmp(fs, "corrupt") == 0) ts = HB_TRUST_CORRUPT;
+            else if (strcmp(fs, "no_card") == 0) ts = HB_TRUST_NO_CARD;
+        }
+#endif
+        if (ts == HB_TRUST_LOST || ts == HB_TRUST_CORRUPT || ts == HB_TRUST_NO_CARD) {
+            const char *why = hb_trust_refusal(ts);
+            if (why != NULL) {
+                /* A row would ellipsise the sentence at the card's width, and this is the one
+                 * sentence on the page that must be readable whole: it says what is wrong and where
+                 * the fix lives. The note wraps instead. */
+                char line[192], nm[32];
+                snprintf(nm, sizeof nm, "%s", hb_trust_state_name(ts));
+                if (nm[0] >= 'a' && nm[0] <= 'z') nm[0] = (char)(nm[0] - 32);
+                snprintf(line, sizeof line, "%s: %s", nm, why);
+                hb_app_note(s_body, line, HB_C_DANGER);
+            }
+        }
+    }
     if (hb_ui_header_in_box()) hb_app_row(s_body, "Record", hb_ui_app_axes_values(), HB_C_TXT2);
     hb_app_row(s_body, "Bound", hb_scope_mode_str(), HB_C_TXT2);
     {
