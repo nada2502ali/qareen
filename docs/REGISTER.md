@@ -1,8 +1,7 @@
 Qareen register - open rows
-measured at a351453fb3e890464f545e79084524654c74b739: 65 open, 35 closed by measurement (the open total is counted from the rows below, not carried forward)
+measured at a351453fb3e890464f545e79084524654c74b739: 66 open, 35 closed by measurement (the open total is counted from the rows below, not carried forward)
 basis: absent = the code is not there | unreachable = the code is there and no path reaches it | measured = a number from a probe | read = a line read and quoted
 @commit = the commit the row was last measured at. unknown = the row names no commit and predates f5413be, so treat it as older than the code around it.
-
 Q220 | open | measured@a351453 | every web refusal answers 401, including "file transfer is off"
 Q266 | open | read@unknown | the strip knob HB_STRIP_NO_SIM is never set by the sweep
 Q267 | open | read@unknown | three refusal accessors still sit on the callers baseline
@@ -68,3 +67,4 @@ Q365 | open | read@a351453 | Settings discards hb_config_set_i32's result: a fai
 Q366 | open | measured@a351453 | hb_config has no suite and the only implementation any test runs is a RAM map: the NVS read-back has never round-tripped
 Q367 | open | measured@a351453 | the console and the scope module have never been compiled together; each is tested against a stand-in for the other, so the install-failure branch and any non-zero effects mask are dead
 Q368 | open | measured@a351453 | the app manager has no unit suite; the render harness asserts its lifecycle but cannot reach the permission, scope, start-failure or crash branches
+Q369 | open | read@a351453 | an unreadable chain state is treated as empty by the writer, which then overwrites it; the write returns HB_OK
