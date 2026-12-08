@@ -6,6 +6,10 @@ Register at the same commit: 67 open, 35 closed at a351453. The two figures are 
 together - the queue is planned work, the register is defects, and one piece of work can be both an item and a row
 (item 11b was Q357). This header is derived from the item lines and a check fails the build when it drifts.
 
+The numbering is stable and the order is not: DECISIONS.md, GATES.md and the code cite items by number, so a reader
+who finds a comment citing item 26 has to find item 26 here. Blocks move to keep the order monotone; the numbers
+never change.
+
 # The queue: what the firmware needs next, in the order it should be done
 
 Ordered 2026-12-08 against the tree at `7aa811e` (the archive that carries Q279's write-up on top of Q302); the state
@@ -104,7 +108,7 @@ checks is a claim, not a control.
 *Why here:* it is under a day, and it is the same claim family as items 2 to 4 - the device says it wrote a chain, so
 something on the device has to refuse when the chain is wrong. Late cost: every case written before it is a case the
 device never told anyone was broken.
-**5a. A token's lifetime had no maximum, and its span arithmetic wrapped.** `tree` **Done at this commit.** **State:** closed, commit not recorded in the item line.
+**5a. A token's lifetime had no maximum, and its span arithmetic wrapped.** `tree` **Done at this commit.** **State:** closed @ c004bf8.
 `not_after` is a raw int64 out of the signed blob. `hb_token_verify` bounded it from below and from the expired
 side, and `hb_token.h`'s own rule that a wall token must carry a window did not bound the window - a rule with
 no enforcement. The auditor minted it live: minutes=307445734561824 gave a 5.8e11-year scope, and two minutes
