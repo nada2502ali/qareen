@@ -47,6 +47,8 @@ void qareen_start(void)
     if (cfg != HB_OK) {
         hb_boot_fault_note("the settings store",
                            "the console PIN, the grants, the case identity and the record count", cfg);
+        /* Q393: the row is 158 px on a 170 px board. This is what fits; the sentence above is the log's. */
+        hb_boot_fault_headline("SETTINGS LOST: PIN + 3");
         HB_LOGE("boot", "%s", hb_boot_fault());
     }
     hb_event_init();

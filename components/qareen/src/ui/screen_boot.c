@@ -305,7 +305,10 @@ void hb_screen_boot_build(lv_obj_t *parent)
     char ready[96];
     const char *fault = hb_boot_fault();
     if (fault[0]) {
-        hb_fit_line(ready, sizeof ready, fault, lw, fonts->f_xs);
+        /* Q393: the headline, not the sentence. 756 px of text in a 158 px row left the operator reading "the
+         * settings store did no" - the frame showed the half that does not carry the meaning. */
+        const char *head = hb_boot_fault_headline_get();
+        hb_fit_line(ready, sizeof ready, head[0] ? head : fault, lw, fonts->f_xs);
         s_footer[0] = hb_label(parent, ready, HB_C_WARN, fonts->f_xs);
     } else {
         hb_fit_line(ready, sizeof ready, "READY  scope none  -  unsigned  -  radio idle", lw, fonts->f_xs);

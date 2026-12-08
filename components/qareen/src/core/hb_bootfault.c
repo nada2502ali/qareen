@@ -17,5 +17,12 @@ void hb_boot_fault_note(const char *what, const char *lost, hb_result_t r)
              (lost && lost[0]) ? lost : "settings");
 }
 
+/* Q393: the long sentence is 756 px of text in a 158 px row on the 170 px boards, so the operator read "the
+ * settings store did no" and never learned what was lost. The headline is what the row can hold; the sentence
+ * stays in the log, where length costs nothing. */
+static char s_headline[64];
+void hb_boot_fault_headline(const char *h) { snprintf(s_headline, sizeof s_headline, "%s", h ? h : ""); }
+const char *hb_boot_fault_headline_get(void) { return s_headline; }
+
 const char *hb_boot_fault(void) { return s_note; }
 hb_result_t hb_boot_fault_result(void) { return s_result; }

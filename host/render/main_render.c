@@ -12,6 +12,7 @@
 #include "hb_scope.h"
 #include "hb_hal.h"
 #include "hb_ui.h"
+#include "hb_bootfault.h"
 #include "hb_log.h"
 #include <sys/stat.h>
 #include "hb_boottrust.h"
@@ -798,6 +799,13 @@ static lv_obj_t *find_clickable_with_text(lv_obj_t *o, const char *text)
 
 int main(int argc, char **argv)
 {
+    /* Q393: a state the harness cannot produce is a branch no frame draws - third time today. HB_FORCE_BOOT_FAULT=1
+     * sets the note the boot screen reads, so the READY row can be rendered and measured on every board. */
+    if (getenv("HB_FORCE_BOOT_FAULT")) {
+        hb_boot_fault_note("the settings store",
+                           "the console PIN, the grants, the case identity and the record count", HB_ERR);
+        hb_boot_fault_headline("SETTINGS LOST: PIN + 3");
+    }
     /* Q280: the real hb_sys.c and hb_time.c are compiled now, so the harness has to start
      * them the way a device does. TZ is pinned so the clock cannot come from this machine. */
     setenv("TZ", "UTC", 1);

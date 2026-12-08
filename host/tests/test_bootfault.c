@@ -32,6 +32,14 @@ int main(void)
     check("the note says the boot is using defaults", strstr(n, "defaults") != NULL);
     check("the result is the one the store returned", hb_boot_fault_result() == HB_ERR);
 
+    /* Q393: the boot screen draws the headline, which has to fit a 158 px row on a 170 px board. */
+    hb_boot_fault_headline("SETTINGS LOST: PIN + 3");
+    printf("  headline: %s (%zu chars)\n", hb_boot_fault_headline_get(), strlen(hb_boot_fault_headline_get()));
+    check("the headline is short enough for a 158 px row", strlen(hb_boot_fault_headline_get()) <= 24);
+    check("the headline names what was lost", strstr(hb_boot_fault_headline_get(), "SETTINGS LOST") != NULL &&
+          strstr(hb_boot_fault_headline_get(), "PIN") != NULL);
+    check("the long sentence is still the log's, not the row's", strlen(hb_boot_fault()) > 40);
+
     /* A later successful note must not clear a real one: the boot asks once, and a caller that reports success
      * afterwards has not repaired the store. */
     hb_boot_fault_note("the settings store", "everything", HB_OK);
