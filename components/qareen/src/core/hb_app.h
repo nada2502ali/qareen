@@ -24,6 +24,9 @@ const hb_app_t *hb_app_at(size_t i);
 const hb_app_t *hb_app_find(const char *id);
 hb_result_t hb_app_launch(const char *id);
 hb_result_t hb_app_stop(const char *id);
+hb_result_t hb_app_refuse(const char *what);   // a start hook names the resource it could not get, then returns
+                                               // HB_ERR_RESOURCE; the manager keeps it for the refusal page
+const char *hb_app_refusal(void);              // the sentence for the refusal page, "" when the last launch worked
 hb_result_t hb_app_arm(const char *id);      // confirmation step for gated apps
 bool hb_app_is_armed(const char *id);
 hb_app_state_t hb_app_state(const char *id);

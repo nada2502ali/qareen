@@ -136,12 +136,16 @@ static void frame_cb(const uint8_t *f, int len, int8_t rssi)
     }
 }
 
-static void start_monitor(void)
+/* Q364: this returned void, so the radio refusal died here and the manager set RUNNING over it: the app list
+ * said defense was running, the page was drawn, and no frame was ever seen. It returns the result now. */
+static hb_result_t start_monitor(void)
 {
-    if (s_monitoring) return;
+    if (s_monitoring) return HB_OK;
     if (hb_hal_radio_acquire("defense", HB_RADIO_MONITOR) != HB_OK) {
         HB_LOGW("defense", "radio busy: %s", hb_hal_radio_owner());
-        return;
+        char what[64];
+        snprintf(what, sizeof(what), "the radio, held by %s", hb_hal_radio_owner());
+        return hb_app_refuse(what);
     }
     s_deauth = s_beacon = s_frames = s_twin = 0;
     s_pmf_capable = s_pmf_required = s_sae = 0;
@@ -149,12 +153,13 @@ static void start_monitor(void)
     s_nbss = 0;
     s_seen_at_poll = 0;
     s_idle_polls = 0;
-    if (hb_hal_wifi_promiscuous("defense", true, frame_cb) == HB_OK) {
-        s_monitoring = true;
-        HB_LOGI("defense", "passive monitor started");
-    } else {
+    if (hb_hal_wifi_promiscuous("defense", true, frame_cb) != HB_OK) {
         hb_hal_radio_release("defense");
+        return hb_app_refuse("the monitor interface, which would not go into promiscuous mode");
     }
+    s_monitoring = true;
+    HB_LOGI("defense", "passive monitor started");
+    return HB_OK;
 }
 
 static void stop_monitor(void)
@@ -269,7 +274,7 @@ static lv_obj_t *view(lv_obj_t *parent)
     return body;
 }
 
-static hb_result_t start(void) { start_monitor(); return HB_OK; }
+static hb_result_t start(void) { return start_monitor(); }
 static void stop(void)
 {
     stop_monitor();

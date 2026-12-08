@@ -40,15 +40,24 @@ static void csi_cb(const int8_t *buf, uint16_t len, int8_t rssi)
     s_pkts++;
 }
 
-static void start_csi(void)
+/* Q364: as in app_defense, a refusal here used to be dropped and the app marked running over it. */
+static hb_result_t start_csi(void)
 {
-    if (s_running) return;
-    if (hb_hal_radio_acquire("csi", HB_RADIO_MONITOR) != HB_OK) return;
-    if (hb_hal_wifi_csi("csi", true, csi_cb) != HB_OK) { hb_hal_radio_release("csi"); return; }
+    if (s_running) return HB_OK;
+    if (hb_hal_radio_acquire("csi", HB_RADIO_MONITOR) != HB_OK) {
+        char what[64];
+        snprintf(what, sizeof(what), "the radio, held by %s", hb_hal_radio_owner());
+        return hb_app_refuse(what);
+    }
+    if (hb_hal_wifi_csi("csi", true, csi_cb) != HB_OK) {
+        hb_hal_radio_release("csi");
+        return hb_app_refuse("the channel-state interface, which would not open");
+    }
     s_pkts = 0;
     s_base = 0;
     s_running = true;
     if (s_spark) hb_spark_clear(s_spark);
+    return HB_OK;
 }
 
 static void root_deleted_cb(lv_event_t *e)
@@ -139,7 +148,7 @@ static lv_obj_t *view(lv_obj_t *parent)
     return body;
 }
 
-static hb_result_t start(void) { start_csi(); return HB_OK; }
+static hb_result_t start(void) { return start_csi(); }
 static void stop(void)
 {
     // The page is about to be emptied, so the timer that writes to it goes first.

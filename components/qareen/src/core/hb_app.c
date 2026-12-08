@@ -20,6 +20,7 @@ typedef struct {
 
 static slot_t s_slots[HB_MAX_APPS];
 static size_t s_count;
+static char s_refusal[96];   /* Q364: the last start refusal, for the page */
 static char s_fg[HB_ID_LEN];
 static uint32_t s_crashes;
 
@@ -168,10 +169,21 @@ hb_result_t hb_app_launch(const char *id)
         }
         HB_LOGI("app", "%s authorised under %s", id, (sc && sc->cidr[0]) ? sc->cidr : "no scope");
     }
+    s_refusal[0] = 0;
     if (s->app->start) {
-        hb_result_t r = s->app->start();
-        if (r != HB_OK) { HB_LOGE("app", "%s start failed (%d)", id, (int)r); return r; }
+        const hb_result_t r = s->app->start();
+        if (r != HB_OK) {
+            /* Q364: the sentence the refusal page shows. A hook that named its resource through hb_app_refuse()
+             * gets that sentence; one that only returned a code still gets a sentence naming the app and the
+             * code, so the page is never blank and never draws the app that failed to start. */
+            if (s_refusal[0] == 0) {
+                snprintf(s_refusal, sizeof(s_refusal), "%s could not start (%d)", s->app->name, (int)r);
+            }
+            HB_LOGE("app", "%s start failed (%d): %s", id, (int)r, s_refusal);
+            return r;
+        }
     }
+    s_refusal[0] = 0;
     s->state = HB_APP_RUNNING;
     HB_LOGI("app", "%s started", id);
     return HB_OK;
@@ -196,6 +208,14 @@ hb_app_state_t hb_app_state(const char *id)
 }
 
 const char *hb_app_foreground(void) { return s_fg; }
+
+hb_result_t hb_app_refuse(const char *what)
+{
+    snprintf(s_refusal, sizeof(s_refusal), "%s", (what && what[0]) ? what : "a resource it needs");
+    return HB_ERR_RESOURCE;
+}
+
+const char *hb_app_refusal(void) { return s_refusal; }
 
 void hb_app_set_foreground(const char *id)
 {

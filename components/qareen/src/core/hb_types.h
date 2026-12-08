@@ -43,6 +43,11 @@ typedef enum {
      * screen renders as "Arm it first" to an operator whose app is already armed. Its own code,
      * so the sentence can say what happened. */
     HB_ERR_PAYLOAD = -14,
+    /* Q364: a start hook could not acquire the resource it needs - the radio, held by another app, or a task
+     * that would not start. HB_ERR_NO_HW would say the hardware is missing, which sends the operator looking for
+     * a fault in a device that has none; this code says the resource was there and someone else had it, and the
+     * refusal sentence names which one. */
+    HB_ERR_RESOURCE = -15,
 
     /* Q202: these were #defines in hb_crypto.h and hb_store.h. A name table in this header
      * could only see them in a translation unit that happened to include both, and the guards

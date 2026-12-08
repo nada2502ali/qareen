@@ -57,3 +57,21 @@ together), then the BLE row, then Q362, then Q363.
 
 The BLE row (`app_ble.c:19-22`, "No devices seen yet" after a refused acquire) is next and separate. Q362's wrap
 detect and Q363's scope counter follow it.
+
+## 7. What was built, and what was red first
+
+- The suite `host/tests/test_app_start.c`, 13 checks: the hook's own code comes back, the state is STOPPED, the
+  hook ran once, the failure is read back out of the **real** log ring (not a fake that would prove only that a fake
+  was called) naming the app, the refusal sentence names the resource and is not the app's name alone, a stopped app
+  is not foreground, a working hook returns HB_OK and RUNNING, a second launch says HB_ERR_STATE, and a launch that
+  works clears the refusal so the next refusal page cannot show a stale sentence.
+- The fakes are five, not the twelve the plan listed: `hb_log_write`, `hb_cat_name`, `hb_time_unix` and
+  `hb_time_source_str` are defined by `hb_log.c`, `hb_app.c` and `stub_hal.c`, which the suite links; and
+  `hb_gate_decision_name` is a static inline in `hb_gate.h`. Linking the real ones is the stronger suite.
+- The failing direction: on the tree before this item the suite does not compile at all - `HB_ERR_RESOURCE` and
+  `hb_app_refusal()` do not exist - and with the code added but the hooks left alone, `app_defense` and `app_csi`
+  still returned HB_OK over a refused radio. The manager path was proved by the synthetic hook; the two real hooks
+  are changed to return their body's result and to name the resource, and they are **compile-verified only**: no
+  suite links them, because both need LVGL. That limit is stated rather than papered over.
+- `app_wifi`'s `start` is `s_dirty = true; return HB_OK;` and cannot fail; its radio refusal lives in the scan
+  worker, which already reports "radio busy" on the page. The BLE row (Q352) is the same shape and is next.

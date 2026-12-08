@@ -42,3 +42,10 @@ test_console_gate.c hb_sys_time_str the device's clock and state need the hardwa
 test_console_gate.c hb_time_clock the device's clock and state need the hardware; a suite that asserts a console reply or a record's fields supplies them. || remove: nothing: a clock and a device state are what a harness is for || blocked: permanent
 test_scope.c hb_time_clock the device's clock and state need the hardware; a suite that asserts a console reply or a record's fields supplies them. || remove: nothing: a clock and a device state are what a harness is for || blocked: permanent
 
+test_app_start.c hb_perm_check the suite measures what a launch does with a failing start hook, so the permission answer has to be yes rather than a device setting || remove: linking hb_perm.c once the launch's permission refusal is the thing under test || blocked: not blocked
+test_app_start.c hb_gate_check the same: the scope gate must allow so the failure under test is the hook's || remove: linking hb_gate.c and hb_scope.c for a suite that measures the scope refusal || blocked: not blocked
+test_app_start.c hb_scope_current the app under test needs no scope, so the scope module is not consulted || remove: linking hb_scope.c || blocked: not blocked
+test_app_start.c hb_scope_confirmed the same || remove: linking hb_scope.c || blocked: not blocked
+test_app_start.c hb_evidence_write the launch's authorisation record needs the card and the store; this suite measures the start hook's failure, not the record || remove: linking hb_evidence.c and hb_store.c with a card fake || blocked: a card fake, which does not exist in the tree
+test_app_start.c hb_boot_id the record's boot id is a device fact with no bearing on a start hook || remove: linking hb_sys.c || blocked: hb_sys.c needs the heap and the power HAL, which the host does not have
+test_app_start.c hb_event_publish_simple the event bus is device glue with no state worth asserting here || remove: a suite for hb_event || blocked: not blocked
