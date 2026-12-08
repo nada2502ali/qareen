@@ -113,6 +113,7 @@ GATES := \
   token-display="QAREEN_ROOT=../.. python3 ../tests/check_token_display.py" \
   web-token-transport="QAREEN_ROOT=../.. python3 ../tests/check_web_token_transport.py" \
   device-compile="QAREEN_ROOT=../.. python3 ../tests/check_device_compile.py" \
+  device-build="QAREEN_ROOT=../.. bash ../tests/device_build.sh" \
   register="python3 ../tests/check_register.py" \
   docs="$(MAKE) -s docs-check" \
   sweep="$(MAKE) -s sweep"

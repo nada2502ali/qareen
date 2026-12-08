@@ -387,7 +387,10 @@ void hb_screen_boot_build(lv_obj_t *parent)
         if (st == STEP_SKIP) unmeasured++;
         const char *name = hb_boot_steps[i].label;
         const char *detail = hb_boot_steps[i].bus;
-        char status[16];
+        /* Q451-adjacent, found by the device build: "OK  %u ms" is 9 to 18 bytes with a 32-bit
+         * millisecond count, so a 16-byte buffer let the compiler's own analysis truncate the line on a
+         * slow step - the exact class of defect this screen is about. The buffer holds the longest form. */
+        char status[24];
         if (st == STEP_OK && ms > 0) snprintf(status, sizeof(status), "OK  %u ms", (unsigned)ms);
         else if (st == STEP_OK) snprintf(status, sizeof(status), "OK");
         else if (st == STEP_FAIL) snprintf(status, sizeof(status), "FAIL");
