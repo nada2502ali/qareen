@@ -1,4 +1,5 @@
 #include "hb_ui.h"
+#include "hb_event.h"
 #include "hb_apps.h"
 #include "hb_theme.h"
 #include "hb_widgets.h"
@@ -1221,6 +1222,32 @@ void hb_ui_activity_refresh(void)
     }
 }
 
+/* Q477: the event bus had no subscriber anywhere in the product. Eight publishes over four types
+ * went into the queue, the dispatch task found nobody to hand them to, and Settings drew "Events
+ * dropped N of M" as a health figure - a number the panel could never be made to show failing,
+ * because nothing was ever delivered. A count nothing in the tree can move is decoration.
+ *
+ * These four types now have a consumer: the callback marks what went stale and the tick rebuilds the
+ * page that shows it. The callback runs on the dispatch task, so it sets a flag and touches no LVGL
+ * object; a redraw from another task is a defect of its own. The dropped count stays on the panel
+ * because it can now move: with a subscriber present the queue can overflow when the dispatch task
+ * falls behind, and that is a real loss worth showing. */
+static volatile uint32_t s_ev_stale;
+
+static void on_event(const hb_event_t *ev, void *ctx)
+{
+    (void)ctx;
+    if (ev) s_ev_stale |= (1u << (unsigned)ev->type);
+}
+
+static void events_subscribe(void)
+{
+    hb_event_subscribe(HB_EV_SCOPE_CHANGED, on_event, NULL);
+    hb_event_subscribe(HB_EV_PERM_CHANGED, on_event, NULL);
+    hb_event_subscribe(HB_EV_PERM_DENIED, on_event, NULL);
+    hb_event_subscribe(HB_EV_APP_CRASHED, on_event, NULL);
+}
+
 static void tick_cb(lv_timer_t *t)
 {
     (void)t;
@@ -1228,6 +1255,18 @@ static void tick_cb(lv_timer_t *t)
     hb_status_bar_refresh(s_bar);
     hb_app_tick(200);
     if (s_cur_app[0]) hb_ui_activity_refresh();
+    if (s_ev_stale) {
+        const uint32_t bits = s_ev_stale;
+        s_ev_stale = 0;
+        /* Only the page that shows the state rebuilds: the rest of the panel does not repaint under
+         * the person for something that happened elsewhere. */
+        if ((bits & ((1u << HB_EV_PERM_CHANGED) | (1u << HB_EV_SCOPE_CHANGED))) && s_cur_page == s_settings) {
+            hb_ui_refresh_settings();
+        }
+        if (bits & ((1u << HB_EV_APP_CRASHED) | (1u << HB_EV_PERM_DENIED))) {
+            if (s_cur_page == s_home && s_home) { lv_obj_clean(s_home); hb_screen_home_build(s_home); }
+        }
+    }
 }
 
 void hb_ui_init(void)
@@ -1316,6 +1355,7 @@ void hb_ui_init(void)
     lv_obj_t *first = hb_screen_home_first();
     if (first) lv_group_focus_obj(first);
     s_tick = lv_timer_create(tick_cb, 500, NULL);
+    events_subscribe();   /* Q477: the bus has a consumer from here on */
     (void)s_tick;
     hb_status_bar_refresh(s_bar);
 }
