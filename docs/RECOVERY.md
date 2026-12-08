@@ -41,7 +41,7 @@ screen (`hb_ui.c:1231`) and the PIN is checked as a salted SHA-256 with five
 tries and a doubling wait. The count and the wait are kept in NVS (Q315), so
 unplugging the device repeats the penalty rather than clearing it; time spent
 powered off does not count toward the wait. It does not encrypt flash: the config in NVS, the
-captures on the card and the firmware are all readable with the device in a
+captures in the storage partition and the firmware are all readable with the device in a
 reader, which is why the screen's own sentence is "PIN locks this screen, not the
 flash".
 
@@ -50,9 +50,24 @@ flash".
     idf.py -p <port> erase-flash
     idf.py -p <port> flash
 
-`erase-flash` removes NVS as well, which clears the config: device token, AP
-password, saved station credentials, PIN and case id all go back to unset. The
-captures on the SD card are untouched, because they are not in flash.
+`erase-flash` erases the whole 16 MB chip, and that includes the record. The evidence chain, the cases,
+the captures and the logs live in the `storage` partition at `0xC20000` (`0x3D0000`) - a FAT filesystem
+in the same flash. There is no SD card path in this build at all: nothing in the tree calls
+`esp_vfs_fat_sdmmc_mount`, `sdmmc_host_init` or `sdmmc_card_init`, and `sd_cs` is claimed as a pin and
+never used to mount anything. (This paragraph used to say the captures were untouched "because they are
+not in flash", which was wrong, and an operator following it to clear a forgotten PIN destroyed the one
+thing this device exists to keep - Q349.)
+
+So `erase-flash` is the right thing before a unit leaves your hands and the wrong thing to do to a PIN
+you have forgotten. To clear the PIN and keep the record, erase the NVS partition only:
+
+    esptool.py -p <port> erase_region 0x9000 0x6000
+    idf.py -p <port> flash
+
+That clears everything NVS holds - device token, AP password, saved station credentials, the PIN, the
+attempt count and its wait, and the case id - and leaves the storage partition alone, so the chain, the
+cases and the captures survive. The firmware has its own `hb_config_erase()` that does the same from
+inside the device, but nothing calls it yet, so a workstation is the only route today.
 
 ## 3. Download mode, when the port does not appear
 
