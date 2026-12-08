@@ -35,7 +35,6 @@ static void tile_clicked(lv_event_t *e)
     const char *id = (const char *)lv_event_get_user_data(e);
     if (!id) return;
     if (!hb_tile_opens(lv_event_get_target(e))) return;
-    extern void hb_ui_open_app(const char *id);
     hb_ui_open_app(id);
 }
 

@@ -71,7 +71,6 @@ static void log_rotate_if_needed(void)
     s_file_bytes = 0;
 }
 static SemaphoreHandle_t s_lock;
-static FILE *s_file;
 
 /* Q275: the ring push, without the lock. hb_log_write() takes s_lock and the block transitions happen inside
  * it, so a transition that logged through the public path would deadlock on its own mutex. One push, two

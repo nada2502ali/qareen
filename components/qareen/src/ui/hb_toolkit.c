@@ -63,9 +63,6 @@ void hb_lay_text(const char *s)
     d[i] = 0;
 }
 
-// Defined with the tile below; the header measures its strings with it too.
-bool hb_text_fit(char *dst, size_t dst_n, const char *src, int max_px, const lv_font_t *f);
-
 // One ellipsis glyph when the face has it, two dots when it does not. The marker
 // is part of the promise, so the checker asserts the marker that was actually
 // used rather than "something at the end".
