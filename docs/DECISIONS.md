@@ -3129,3 +3129,42 @@ file's place makes remove() fail while the same directory accepts the truncate o
 generation could not be removed and still holds its lines. Whether a real card can refuse the remove while accepting
 the truncate is not established - Q274 recorded this volume refusing a rename onto an existing name, which is the
 same class - so the branch is exercised, and the volume remains unmeasured.
+
+## Q279: what a card would have to show, and why the host cannot show it
+
+`hb_log_write()` takes `s_lock`, writes the line with `fprintf` and then calls `fflush` on it, and gives the lock
+back - one flush per line, inside the mutex, for every line the firmware writes. The first write after an open also
+seeds the counters by reading up to 256 KB inside the same lock, and the space check runs every 32 lines. The lock
+is taken with a 20 ms timeout; a line that cannot take it is dropped and counted.
+
+On the host that path is a file in a page cache: `fflush` returns when the bytes have been handed to the kernel, so
+the probe measures the cost of `fprintf`, not the cost of the card. A real card answers a flush only after the flash
+translation layer has programmed a page, and every so often after it has erased a block first - a stall of tens to
+hundreds of milliseconds that no host run produces and that no amount of host instrumentation can invent. This is
+why Q279 is a write-up and not a fix: the defect, if it is one, lives in the time a card takes, and the tree has no
+card.
+
+What a card would have to show before this closes, in the order the numbers would arrive:
+
+1. **Per-line flush latency**, p50, p99 and max, over at least 10 000 lines written at the shipping rotation cap
+   (256 KB per generation) on the card the product ships with, with the part number and the filesystem recorded
+   beside the numbers. A distribution, not an average: the stall is the finding, and an average hides it.
+2. **The worst single stall, against the 20 ms lock timeout.** Any line that could not take the lock is dropped and
+   counted; the run must show `s_dropped` at 0, or the count and the page that shows it.
+3. **The first write after an open**, measured on its own: it reads up to 256 KB inside the lock, so it is the
+   longest hold the path has, and it happens exactly when a person opens the Logs page.
+4. **A burst**: 1 000 lines as fast as the firmware can emit them, with how many were dropped, how many the ring
+   still holds, and what the page says afterwards. The ring is 512 entries; a burst that loses lines is fine if the
+   page says so and is not fine if it does not.
+5. **A full card and a card that refuses the open**, with the page's own words: "no room" and "no file" (Q298), the
+   counts, and the ring line naming the failure.
+6. **What the screen does while the lock is held**: the UI thread blocks on the same mutex, so the question is
+   whether a slow flush shows as a stutter on the glass. A frame rate measured across a burst answers it.
+
+The decision this write-up leaves open, and it needs the numbers above before it can be made: whether the lock
+should cover the flush at all. Holding it for the whole line keeps the durable copy and the ring in step and makes
+every other writer wait for the card; dropping to a ring-only fast path for the UI thread would take the card's
+latency off the screen and would let a crash lose the lines the card never saw. Both are defensible, and which one
+is right depends on the stalls a card actually produces.
+
+Status: unmeasured. No card has been run against this path, nothing here is a measurement, and there is no date.
