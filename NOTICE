@@ -18,18 +18,22 @@ lvgl/lvgl at tag v9.2.0, checked with diff, and only the vendoring commit has
 ever touched them. LVGL generated those tables from Montserrat-Medium.ttf and
 from Font Awesome 5 glyphs, so the tables carry the licences of those two fonts:
 
-- Montserrat, by The Montserrat Project Authors
-  (github.com/JulietaUla/Montserrat) - SIL Open Font License 1.1.
+- Montserrat, by The Montserrat.Git Project Authors
+  (https://github.com/JulietaUla/Montserrat.git) - SIL Open Font License 1.1.
   Licence text: fonts/OFL-Montserrat.txt, fetched from
   https://raw.githubusercontent.com/JulietaUla/Montserrat/master/OFL.txt
+  (the copyright line is that file's, verbatim, including the project's own
+  spelling).
 - Font Awesome Free 5, by Fonticons, Inc. (fontawesome.com) - the font files are
   SIL Open Font License 1.1 and the icons are CC BY 4.0. The glyphs in the
   tables above come from Font Awesome Free 5's Solid, Brands and Regular fonts.
   Licence texts: fonts/OFL-FontAwesome-5.txt, fetched from
   https://raw.githubusercontent.com/FortAwesome/Font-Awesome/5.x/LICENSE.txt
-  (it carries the OFL terms for the fonts, the CC BY 4.0 attribution for the
-  icons and the MIT terms for the code), and fonts/CC-BY-4.0.txt, fetched from
-  https://creativecommons.org/licenses/by/4.0/legalcode.txt
+  (Font Awesome's own summary of which parts are under which licence - it is a
+  pointer, not the licence text, which is why the full OFL 1.1 travels beside it),
+  fonts/OFL-1.1.txt, the full SIL Open Font License 1.1 text fetched from
+  https://openfontlicense.org/documents/OFL.txt, and fonts/CC-BY-4.0.txt, the full
+  legal code fetched from https://creativecommons.org/licenses/by/4.0/legalcode.txt
 
 Spleen, by Frederic Cambus (BSD-2-Clause), is not part of this firmware: no
 Spleen-derived table is compiled in and none is distributed with it. The design
