@@ -1101,6 +1101,7 @@ int main(int argc, char **argv)
 
     // Each scene runs in its own process so a crash in one screen still leaves
     // the others rendered.
+    int failed = 0;
     for (size_t i = 0; i < sizeof(SCENES) / sizeof(SCENES[0]); i++) {
         pid_t pid = fork();
         if (pid == 0) {
@@ -1128,7 +1129,21 @@ int main(int argc, char **argv)
         }
         int st = 0;
         waitpid(pid, &st, 0);
-        if (!WIFEXITED(st)) printf("scene %s crashed\n", SCENES[i].name);
+        /* Q256: the child's exit status is its report, and the sweep reads this process's. dump() refuses a
+         * frame with exit(3) - a normal exit - so WIFEXITED alone counted a refused frame as a rendered one,
+         * and a crash printed to stdout, which the sweep discards. Eight frames went missing from an armed
+         * run and no line said so. Both go to stderr now, with the scene and its code, and the run fails. */
+        if (!WIFEXITED(st)) {
+            fprintf(stderr, "scene %s: died on signal %d\n", SCENES[i].name, WTERMSIG(st));
+            failed++;
+        } else if (WEXITSTATUS(st) != 0) {
+            fprintf(stderr, "scene %s: exited %d\n", SCENES[i].name, WEXITSTATUS(st));
+            failed++;
+        }
+    }
+    if (failed) {
+        fprintf(stderr, "scenes: %d of %zu failed\n", failed, sizeof(SCENES) / sizeof(SCENES[0]));
+        return 1;
     }
     return 0;
 }
