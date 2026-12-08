@@ -1,0 +1,59 @@
+Qareen register - open rows
+measured at a351453fb3e890464f545e79084524654c74b739: 54 open, 33 closed by measurement
+basis: absent = the code is not there | unreachable = the code is there and no path reaches it | measured = a number from a probe | read = a line read and quoted
+@commit = the commit the row was last measured at. unknown = the row names no commit and predates f5413be, so treat it as older than the code around it.
+
+Q220 | open | measured@a351453 | every web refusal answers 401, including "file transfer is off"
+Q266 | open | read@unknown | the strip knob HB_STRIP_NO_SIM is never set by the sweep
+Q267 | open | read@unknown | three refusal accessors still sit on the callers baseline
+Q271 | open | read@unknown | a no-op shed still sets a fit bit
+Q279 | open | read@unknown | every log line fsyncs inside the mutex, on the evidence card
+Q284 | open | read@unknown | two of the three geometry failures never reach the note
+Q285 | open | read@unknown | the lockout backoff arithmetic is asserted; its wiring is not
+Q286 | open | measured@unknown | the note is set, the sink says it is bound, the frame draws nothing
+Q298 | open | read@unknown | a failed log open is silent and the page says "persist: on"
+Q302 | open | read@unknown | three provenance fields are written and read by nothing
+Q303 | open | measured@unknown | the files page is closed on one surface and open on two of three
+Q308 | open | read@unknown | the claims text says nothing verifies a chain; the tree disagrees
+Q312 | open | measured@d630462 | scope-token.md gives three coverage figures and none matches the tree
+Q313 | open | read@unknown | LAYOUT.md lists sweep rules that do not run
+Q316 | open | read@unknown | C30's Why says a scope cannot be created from inside one
+Q317 | open | read@unknown | FAILURE-CHECKLIST marks the web interface protected on a false premise
+Q318 | open | read@unknown | FAILURE-CHECKLIST counts capabilities the tree does not have
+Q319 | open | read@unknown | FEATURE-INVENTORY lists Mission functions that do not exist
+Q320 | open | read@unknown | lock state save discards all three write results
+Q321 | open | read@unknown | a scope's lifecycle leaves no record
+Q322 | open | read@unknown | record_decision() is defined where nothing outside can reach it
+Q323 | open | read@c4b82bb | the tracked repo graph still names the old record key
+Q324 | open | measured@c4b82bb | settings permission labels are drawn under the wrong chips
+Q325 | open | read@unknown | detect reset clears the baseline with no gate call and no record
+Q326 | open | read@unknown | the twin-baseline rule can never fire: its setter has no caller
+Q327 | open | read@unknown | the console help lists detect reset as gated and recorded
+Q328 | open | read@unknown | the PIN proof for lock clear lives in its only caller
+Q329 | open | measured@unknown | check_console.py claims three checks and runs one
+Q332 | open | read@8a682b3 | the Spleen correction reached the docs and not the theme
+Q333 | open | unreachable@f5413be | hb_console_line is written and has no caller in any harness
+Q334 | open | read@unknown | the mutation suite never asserts a refusal string
+Q335 | open | read@f5413be | the CBMC harnesses sit outside the compile gate
+Q336 | open | read@f5413be | three state changes with neither a gate call nor an evidence record
+Q337 | open | measured@unknown | 13 of the 15 state-changing calls were silent before the check tightened
+Q338 | open | read@unknown | the CBMC token stub never writes the out-parameter
+Q339 | open | measured@unknown | token span_ms overflows when the token carries no session cap
+Q340 | open | measured@unknown | the board selector maps CONFIG values to array indices
+Q341 | open | measured@unknown | hb_manifest_gen.c was hand-edited and nothing regenerates it
+Q342 | open | measured@unknown | sub-GHz capability names SX1262 where the profile has none
+Q343 | open | measured@unknown | s_host is the harness's board table, not the device's
+Q344 | open | read@unknown | hidden networks are switched off in the scan config
+Q345 | open | measured@f5413be | three figures in CLAIMS/C05 that the tree contradicts
+Q346 | open | measured@f5413be | RECOVERY lists 7 of the 14 console commands
+Q347 | open | read@unknown | RECOVERY says erase-flash clears the case id; it is not persisted
+Q348 | open | read@f5413be | RECOVERY's hazard note is stale and cites the wrong M2
+Q349 | open | measured@f5413be | erase-flash destroys the evidence it says it preserves
+Q350 | open | measured@a351453 | the band lights radio glyphs from state, never from the owner it names
+Q351 | open | read@a351453 | a refused START is silent on screen
+Q352 | open | measured@a351453 | a refused token install is invisible on the screen that offers it
+Q353 | open | read@a351453 | the inbox upload records a card write the gate never approved
+Q354 | open | measured@a351453 | a refusal the operator cannot see is a log entry, not a refusal
+Q355 | open | measured@a351453 | the sweep never sets HB_HOLD_RADIO, so its 0-failed cannot see the band
+Q356 | open | measured@a351453 | a frame can be rendered for a panel no board has
+Q357 | open | unreachable@a351453 | the baseline effect and its setter are declared and connected to nothing
