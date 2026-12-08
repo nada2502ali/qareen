@@ -36,6 +36,7 @@ RULES = [
     "T8  the page's own record of what it lost is on the glass (Q286/Q290)",
     "T9  the record's fixture tag agrees with the glass (Q286/Q295)",
     "T10 the fail frame's copy agrees with what the device does after it (Q451)",
+    "T11 no two drawn text boxes on one frame share pixels (Q457)",
     "A4  a drawn string's measured width fits its box",
     "E1  every string the scene declares it must show is present",
     "E3  a row the page expects in full was shortened by the toolkit (Q233)",
@@ -50,6 +51,14 @@ RULES = [
 # them written this week - and T6 sat in the table emitted by nothing. A rule that is not declared cannot be
 # cited, and a declared rule that is not emitted is a promise the checker does not keep.
 DECLARED = {line.split()[0] for line in RULES}
+
+# T11 (Q457): the overlaps the design intends, each with a reason a person can read, keyed by
+# (scene, text, text) with the scene matched as a prefix. Empty on the day the rule landed: the four
+# pairs it found on 07-settings are a defect, not a convention. An entry whose reason is blank fails
+# the selftest, because an exception nobody can read is silence with a comment over it.
+INTENDED_OVERLAP = {
+    # ("00-intro", "mark", "mark shadow"): "the ink twin is drawn behind the mark on purpose",
+}
 
 # Not asserted here, and why. Stated rather than implied.
 NOT_ASSERTED = [
@@ -161,8 +170,15 @@ def selftest():
     # Q451: a fail frame whose copy promises a device that goes on, against a record that says it stops.
     d = base(); d["continues"] = False
     d["texts"].append({"t": "FAIL", "v": 1, "x1": 0, "y1": 0, "x2": 10, "y2": 10, "lh": 15, "vy1": 0, "vy2": 10})
-    d["texts"].append({"t": "launcher opens next", "v": 1, "x1": 0, "y1": 0, "x2": 10, "y2": 10, "lh": 15, "vy1": 0, "vy2": 10})
+    d["texts"].append({"t": "launcher opens next", "v": 1, "x1": 0, "y1": 20, "x2": 10, "y2": 30, "lh": 15,
+                       "vy1": 20, "vy2": 30})
     neg["T10"] = d
+    # Q457: a frame that passes every other rule with one string drawn over another.
+    d = base()
+    d["texts"].append({"t": "ON", "tr": 0, "x1": 40, "y1": 44, "x2": 60, "y2": 54, "tw": 20, "lm": 1,
+                       "sh": 16, "lh": 16, "v": 1, "sc": 1, "miss": 0, "px1": 0, "py1": 32, "px2": 319,
+                       "py2": 200, "psc": 0, "vy1": 44, "vy2": 54})
+    neg["T11"] = d
     d = one(None, lm=0, sh=16, lh=16, tw=200, x2=60)
     neg["A4"] = d
     d = base(); d["expect"] = ["a string this page does not have"]
@@ -182,6 +198,10 @@ def selftest():
     case(set(neg) == DECLARED,
          "the negatives do not cover the table: missing %s, extra %s"
          % (sorted(DECLARED - set(neg)), sorted(set(neg) - DECLARED)))
+
+    case(all(isinstance(v, str) and len(v.strip()) > 8 for v in INTENDED_OVERLAP.values()),
+         "an intended overlap has no reason a person can read: %s"
+         % ([k for k, v in INTENDED_OVERLAP.items() if not (isinstance(v, str) and len(v.strip()) > 8)],))
 
     control = check_frame(base(), "control", "t-deck")
     case(not control, "the control frame is not clean: %s" % (control[:3],))
@@ -449,6 +469,27 @@ def check_frame(d, name, board):
         if src and drawn != src:
             fail(out, name, "E5",
                  f"row label '{drawn[:32]}' is shortened; the row was built with '{src[:48]}'")
+
+    # T11 (Q457): two drawn strings in the same pixels are two strings nobody can read, and every rule
+    # above can pass while that happens - on 07-settings each box was inside the frame, each string was
+    # whole, and the value chip sat on top of the label. The settings page carries 51 texts and an empty
+    # rects array, so this reads texts and not rects: a rect check would have passed the broken page.
+    # One pixel of tolerance, the same unit tr uses: a box that ends on the pixel the next one starts on
+    # is adjacent, not overlapping. Both boxes must be wholly visible - a string clipped out of view is
+    # not drawn, and T2/T3 own the clipping.
+    boxes = [(t.get("t") or "", int(t["x1"]), int(t["y1"]), int(t["x2"]), int(t["y2"]))
+             for t in texts if t.get("v") and (t.get("t") or "").strip()]
+    for i in range(len(boxes)):
+        a = boxes[i]
+        for j in range(i + 1, len(boxes)):
+            b = boxes[j]
+            if not (a[1] < b[3] - 1 and b[1] < a[3] - 1 and a[2] < b[4] - 1 and b[2] < a[4] - 1):
+                continue
+            if any(name.startswith(k[0]) and {k[1], k[2]} == {a[0], b[0]} for k in INTENDED_OVERLAP):
+                continue
+            fail(out, name, "T11",
+                 "'%s' x%d-%d y%d-%d and '%s' x%d-%d y%d-%d draw in the same pixels"
+                 % (a[0][:24], a[1], a[3], a[2], a[4], b[0][:24], b[1], b[3], b[2], b[4]))
 
     return out
 
