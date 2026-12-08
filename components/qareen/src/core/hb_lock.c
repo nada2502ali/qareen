@@ -49,11 +49,25 @@ static void hex(const uint8_t *in, size_t n, char *out)
  * recovery document already puts on a forgotten PIN. */
 static uint64_t lock_now_ms(void) { return (uint64_t)(esp_timer_get_time() / 1000); }
 
-static void state_save(uint8_t tries, uint8_t rounds, uint32_t wait_s)
+/* Q320: all three results were discarded. A counter that did not reach the config is a counter that
+ * comes back stale after a restart - the lockout would read as fewer tries left than it has, or as
+ * none at all - and nothing said so. Each write is checked and the failure is named. */
+static hb_result_t state_save(uint8_t tries, uint8_t rounds, uint32_t wait_s)
 {
-    hb_config_set_i32("lock_tries", (int32_t)tries);
-    hb_config_set_i32("lock_rounds", (int32_t)rounds);
-    hb_config_set_i32("lock_wait_s", (int32_t)wait_s);
+    hb_result_t r = HB_OK;
+    if (hb_config_set_i32("lock_tries", (int32_t)tries) != HB_OK) {
+        HB_LOGE("lock", "the try count was not persisted");
+        r = HB_ERR;
+    }
+    if (hb_config_set_i32("lock_rounds", (int32_t)rounds) != HB_OK) {
+        HB_LOGE("lock", "the round count was not persisted");
+        r = HB_ERR;
+    }
+    if (hb_config_set_i32("lock_wait_s", (int32_t)wait_s) != HB_OK) {
+        HB_LOGE("lock", "the wait was not persisted");
+        r = HB_ERR;
+    }
+    return r;
 }
 
 static void state_load(void)
@@ -113,7 +127,14 @@ hb_result_t hb_lock_set(const char *pin)
     s_tries = 0;
     s_rounds = 0;
     s_wait_until_ms = 0;
-    state_save(0, 0, 0);
+    if (state_save(0, 0, 0) != HB_OK) {
+        /* The PIN is set; what did not land is its counters. Said plainly, because the two are
+         * different facts and a caller that reports "PIN set" while a counter is stale is the
+         * defect this replaces. */
+        HB_LOGE("lock", "PIN set, but the lockout counters could not be saved: after a restart the "
+                "count may read as it was before this PIN");
+        return HB_ERR;
+    }
     HB_LOGI("lock", "PIN set (%u digits, salted SHA-256)", (unsigned)n);
     return HB_OK;
 }
@@ -126,7 +147,9 @@ hb_result_t hb_lock_clear(void)
     s_tries = 0;
     s_rounds = 0;
     s_wait_until_ms = 0;
-    state_save(0, 0, 0);
+    if (state_save(0, 0, 0) != HB_OK)
+        HB_LOGE("lock", "PIN cleared, but the counters could not be reset: a restart may show an "
+                "older count");
     HB_LOGI("lock", "PIN cleared");
     return HB_OK;
 }
@@ -175,7 +198,9 @@ bool hb_lock_verify(const char *pin)
         s_tries = 0;
         s_rounds = 0;
         s_wait_until_ms = 0;
-        state_save(0, 0, 0);
+        /* Q320: state_save() names the key that failed; here the count is already correct in RAM
+         * and there is nothing else the verify path can do about the flash. */
+        (void)state_save(0, 0, 0);
         return true;
     }
 
@@ -193,10 +218,10 @@ bool hb_lock_verify(const char *pin)
         s_wait_until_ms = d.until_ms;
         s_tries = 0;
         s_rounds = d.round_next;
-        state_save(s_tries, s_rounds, d.wait_s);
+        (void)state_save(s_tries, s_rounds, d.wait_s);
         HB_LOGW("lock", "too many attempts, waiting %u s", (unsigned)d.wait_s);
     } else {
-        state_save(s_tries, s_rounds, 0);
+        (void)state_save(s_tries, s_rounds, 0);
     }
     return false;
 }

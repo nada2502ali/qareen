@@ -111,9 +111,17 @@ int32_t hb_config_get_i32(const char *k, int32_t def)
     return (int32_t)strtol(v, NULL, 10);
 }
 
+/* Q320: a suite that cannot make the config write fail cannot see a discarded return. This fails
+ * the Nth set_i32 call (1-based) and nothing else, so a test can fail the third of three and check
+ * that the first two still landed. */
+int stub_config_fail_set_i32_at;
+static int s_set_i32_calls;
+
 hb_result_t hb_config_set_i32(const char *k, int32_t val)
 {
     char v[16];
+    if (stub_config_fail_set_i32_at && ++s_set_i32_calls == stub_config_fail_set_i32_at)
+        return HB_ERR_NOMEM;
     snprintf(v, sizeof v, "%d", (int)val);
     return hb_config_set_str(k, v);
 }
