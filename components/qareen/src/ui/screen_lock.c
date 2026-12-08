@@ -132,26 +132,54 @@ static void build(lv_obj_t *parent, bool set_mode)
     // gets: centred on a 320 px panel it hung 40 px off each side and every line
     // inside it went with it (Q42). It takes the panel width when the panel is
     // narrower than 400.
-    lv_obj_t *card = hb_card(parent, 400, 250, false);
+    /* The height was a fixed 250 px, and on the cardputer's 240x135 panel a 250 px card centred at -10
+     * starts at y = -68: the title and the line that says what the PIN does were laid out above the top of
+     * the panel, and SCROLLABLE was cleared, so nothing could bring them back. The operator saw the digit
+     * boxes and never saw what he was being asked to type. The card takes the height of what it holds now,
+     * with the panel as a ceiling, and scrolls rather than clipping its own title off the top if the
+     * content ever exceeds the ceiling. */
+    lv_obj_t *card = hb_card(parent, 400, LV_SIZE_CONTENT, false);
+    bool tight = false;
     {
         // The parent has not been laid out yet at build time, so ask the display,
         // not the parent, for the width: lv_obj_get_content_width() answers 0 here.
         const lv_coord_t pw = lv_display_get_horizontal_resolution(lv_obj_get_display(parent)) - 8;
         if (pw > 0 && pw < 400) lv_obj_set_width(card, pw);
+        const lv_coord_t ph = lv_display_get_vertical_resolution(lv_obj_get_display(parent)) - 8;
+        if (ph > 0) lv_obj_set_style_max_height(card, ph, 0);
+        /* A 135 px panel has 127 px for a card whose rows want 155: the title, the line that says what the
+         * PIN does, the four digit boxes and the line that says how to work them. The padding and the gaps
+         * are what a short panel can give up, and giving them up is what keeps every row whole instead of
+         * cutting the boxes at the card's edge. Measured on the cardputer frame: 8 + 26 + 4 + 29 + 4 + 26 +
+         * 4 + 14 + 8 = 123 px, against 127 available. */
+        if (ph > 0 && ph < 170) {
+            lv_obj_set_style_pad_all(card, 6, 0);
+            lv_obj_set_style_pad_row(card, 3, 0);
+            lv_obj_align(card, LV_ALIGN_CENTER, 0, 0);
+            /* An explicit height here, not LV_SIZE_CONTENT: the content-sized card measured its column
+             * before the digit row had laid itself out and came out short, so the boxes were still cut. On a
+             * short panel the card takes the panel's own height and the rows inside it are the compact
+             * ones. */
+            lv_obj_set_height(card, ph);
+            tight = true;
+        }
     }
     // A real surface, so the screen reads as a card and not as floating text.
     lv_obj_set_style_bg_color(card, lv_color_hex(HB_C_BG2), 0);
     lv_obj_set_style_bg_opa(card, LV_OPA_COVER, 0);
     lv_obj_set_style_border_color(card, lv_color_hex(HB_C_LINE), 0);
     lv_obj_set_style_border_width(card, 1, 0);
-    lv_obj_align(card, LV_ALIGN_CENTER, 0, -10);
+    /* The -10 px is a nudge on a panel with room to spare. On a short panel it is the difference between a
+     * card that starts inside the screen and one that starts above it, so the compact card sits at 0. */
+    lv_obj_align(card, LV_ALIGN_CENTER, 0, tight ? 0 : -10);
     lv_obj_set_style_pad_all(card, 18, 0);
     // A column, so nothing overlaps the title: the labels size themselves and the
     // card lays them out.
     lv_obj_set_flex_flow(card, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(card, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_row(card, 8, 0);
-    lv_obj_clear_flag(card, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scroll_dir(card, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(card, LV_SCROLLBAR_MODE_AUTO);
 
     lv_obj_t *t1 = hb_label(card, set_mode ? "SET PIN" : "LOCKED", HB_C_TXT, f->f_xl);
     lv_obj_set_width(t1, lv_pct(100));
@@ -163,7 +191,7 @@ static void build(lv_obj_t *parent, bool set_mode)
 
     lv_obj_t *row = lv_obj_create(card);
     lv_obj_remove_style_all(row);
-    lv_obj_set_size(row, LV_SIZE_CONTENT, 62);
+    lv_obj_set_size(row, LV_SIZE_CONTENT, tight ? 34 : 62);
     lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
     lv_obj_set_style_pad_column(row, 10, 0);
     lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
