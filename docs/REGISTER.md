@@ -1,5 +1,5 @@
 Qareen register - open rows
-measured at a351453fb3e890464f545e79084524654c74b739: 76 open, 35 closed by measurement (the open total is counted from the rows below, not carried forward)
+measured at a351453fb3e890464f545e79084524654c74b739: 77 open, 35 closed by measurement (the open total is counted from the rows below, not carried forward)
 basis: absent = the code is not there | unreachable = the code is there and no path reaches it | measured = a number from a probe | read = a line read and quoted
 @commit = the commit the row was last measured at. unknown = the row names no commit and predates f5413be, so treat it as older than the code around it.
 Q220 | open | measured@a351453 | every web refusal answers 401, including "file transfer is off"
@@ -78,3 +78,4 @@ Q376 | open | read@a351453 | hash_file ignores the sha results and never checks 
 Q377 | open | read@a351453 | chain_load accepts a head shorter than 64 hex characters as parsed, so a truncated state file loads as valid and verify reports a head mismatch instead of an unreadable state
 Q378 | open | read@a351453 | a failed sha256 start still records the upload with an empty digest and a true proof, so the record asserts a hash it never computed
 Q379 | open | read@a351453 | the artifact count on the mission screen and the console is a RAM counter zeroed at boot and at a case change, so a rebooted device shows 0 artifacts for a case whose chain says N
+Q380 | open | read@a351453 | hb_result_str (hb_types.h:191) and hb_label_needs_two (hb_toolkit.h:51) are declared in public headers and defined nowhere; a caller compiles and fails to link
