@@ -115,7 +115,9 @@ def main():
             print("  " + c)
         print(f"check_prints: {len(calls)} call(s) outside the three files that print by design")
         return 1
-    print(f"check_prints: {files} firmware files, no print outside the three that print by design")
+    print(f"check_prints: {files} firmware files, no print outside the three that print by design; "
+          f"{len(DEBT)} named debt outstanding"
+          + (" (" + ", ".join(d["q"] for d in DEBT) + ")" if DEBT else ""))
     return 0
 
 

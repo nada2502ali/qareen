@@ -43,7 +43,6 @@ hb_sev_name  components/qareen/src/core/hb_detect.c  no caller found at the gate
 hb_evidence_verify_head_sig  components/qareen/src/core/hb_evidence.c  no caller found at the gate's first run
 hb_gate_refusals  components/qareen/src/core/hb_gate.c  found by the one-line-body parser fix (Q257); not yet wired or deleted
 hb_lock_hash  components/qareen/src/core/hb_lock.c  no caller found at the gate's first run
-hb_log_count  components/qareen/src/core/hb_log.c  no caller found at the gate's first run
 hb_manifest_check_image  components/qareen/src/core/hb_manifest.c  no caller found at the gate's first run
 hb_manifest_encode  components/qareen/src/core/hb_manifest.c  no caller found at the gate's first run
 hb_proto_by_id  components/qareen/src/core/hb_proto.c  no caller found at the gate's first run

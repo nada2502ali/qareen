@@ -284,6 +284,9 @@ static void tree_walk(lv_obj_t *o, int depth)
     for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) tree_walk(lv_obj_get_child(o, (int32_t)i), depth + 1);
 }
 
+/* Q281 debt: hb_ui_budget() read before the page applied it. Counted, named at the end of the run. */
+static int s_budget_debt;
+
 static void dump(const char *name)
 {
     /* A bar whose buttons do not fit is a render failure, not a second line that takes a row from the
@@ -386,7 +389,7 @@ static void dump(const char *name)
         fprintf(j, "]}\n");
         fclose(j);
     }
-    /* Q262: the body is where the page's rows live, and a body that ends below the content region draws
+    /* Q264: the body is where the page's rows live, and a body that ends below the content region draws
      * them over whatever is under it. The panel around it is capped at the workspace height, so the panel's
      * own bottom still looks right - this is the measurement that sees the overflow. The gate, not a flag:
      * the frames it named are fixed by the panel dropping its title when the page is compact (hb_app_panel,
@@ -413,6 +416,38 @@ static void dump(const char *name)
                     name, pb, bs + bh + bc);
             exit(4);
         }
+    }
+
+    /* Q281: what this frame logged, printed beside it - and a frame that logged anything is a frame that was
+     * hiding something, unless the frame is the log viewer, whose content is log lines. The ring is cleared
+     * here so the next frame starts empty. */
+    {
+        const size_t lc = hb_log_count();
+        for (size_t i = 0; i < lc; i++) {
+            hb_log_entry_t e;
+            if (!hb_log_get(i, &e)) continue;
+            const char *lvl = e.lvl == HB_LOG_ERROR ? "error" : (e.lvl == HB_LOG_WARN ? "warn" : "info");
+            printf("log %s %s %s: %s\n", name, lvl, e.tag, e.msg);
+        }
+        /* Which lines a frame is allowed to log: the product events the frame is about - an app starting, the
+         * gate refusing a scoped app - and nothing else. The budget debt is counted rather than failed, and
+         * named at the end of the run: it is a real defect (a page reading its budget before the page applied
+         * it) that this gate found the first time it ran, and a gate that fails on a known debt teaches people
+         * to ignore it. */
+        if (strncmp(name, "app-logs", 8) != 0) {
+            for (size_t i = 0; i < lc; i++) {
+                hb_log_entry_t e;
+                if (!hb_log_get(i, &e)) continue;
+                const bool subject = !strcmp(e.tag, "app") || !strcmp(e.tag, "gate") ||
+                                     !strcmp(e.tag, "defense") || !strcmp(e.tag, "csi");
+                if (subject) continue;
+                if (strstr(e.msg, "hb_ui_budget() was read before")) { s_budget_debt++; continue; }
+                fprintf(stderr, "render: %s logged %s %s: %s - a frame that logs is a frame hiding something\n",
+                        name, e.tag, e.lvl == HB_LOG_ERROR ? "error" : "line", e.msg);
+                exit(6);
+            }
+        }
+        hb_log_clear();
     }
 
     // Each frame's report starts clean, so a later scene cannot inherit boxes
@@ -445,7 +480,6 @@ static const char *app_fixture(const char *id)
     if (!strcmp(id, "wifi")) { setenv("HB_FAKE_APS", "1", 1); return "Scan,Results"; }
     if (!strcmp(id, "ble")) { setenv("HB_FAKE_BLE", "1", 1); return NULL; }
     if (!strcmp(id, "logs")) {
-        hb_log_init();
         hb_log_write(HB_LOG_INFO, "boot", "qareen 1.0.0 started on %s", "cardputer");
         hb_log_write(HB_LOG_INFO, "wifi", "scan started, 6 access points in range");
         hb_log_write(HB_LOG_WARN, "scope", "assessment scope expires in 12 minutes");
@@ -784,6 +818,11 @@ int main(int argc, char **argv)
         }
         W = cap->width; H = cap->height;
     }
+    /* Q281: the log was initialised in one scene's setup, so every other frame rendered with logging off and
+     * every product log line during a render went nowhere. "Moved into the log" then meant "made
+     * unobservable", which is how a print could get a green gate. Initialised once, cleared per frame. */
+    hb_log_init();
+
     if (getenv("HB_SIZE")) {
         int w = 0, h = 0;
         if (sscanf(getenv("HB_SIZE"), "%dx%d", &w, &h) == 2 && w > 0 && h > 0) { W = w; H = h; }
@@ -1215,6 +1254,10 @@ int main(int argc, char **argv)
      * last steps of the order, so it could be written either way and every frame would look the same. This
      * walks the bar from its full width down to 160 px taken away and asserts the one property the order
      * exists to keep: the bluetooth glyph never survives while the wifi glyph is gone. */
+    if (s_budget_debt)
+        printf("log debt: hb_ui_budget() was read before the budget was applied %d time(s) in this run - a page "
+               "that reads its budget before the page applied it\n", s_budget_debt);
+
     if (getenv("HB_STRIP_ORDER_CHECK")) {
         int fails = 0;
         int one_alive = 0;   /* widths where exactly one glyph survived: the only ones the property can fail on */
