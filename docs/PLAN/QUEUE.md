@@ -1,6 +1,6 @@
 # The queue
 
-58 items: 11 closed, 2 partly done, 45 open, counted from the **State:** line on each item below.
+59 items: 11 closed, 3 partly done, 45 open, counted from the **State:** line on each item below.
 
 Register at the same commit: 67 open, 35 closed at a351453. The two figures are different things and are not added
 together - the queue is planned work, the register is defects, and one piece of work can be both an item and a row
@@ -464,6 +464,20 @@ the only creator.
 only inside `hb_evidence.c`, three times, all in the record writers. That is a real use inside one file, so the
 answer is most likely static - and the header's promise that a record carries a unit id stays true.
 Closed at `7bdd85d`: it is `unit_id()` and static.
+
+**11u. The scroll that was measured and never happened.** `tree` **State:** partly - the record, the harness and the app body are done and framed on the 320x240 board; the 170 px board frames and the CSI Motion offset remain.
+`hb_app_body_fit()` shrank the body to the rows that fit, so a record with more rows than the region holds left the rest
+unreachable - not clipped, not hidden, not scrolled, simply not there - while `s_scroll_px` measured exactly how much
+was missing and the frame record printed that number as `scroll`. Two frames in the tree lose content this way today:
+mission center 251 px and csi motion 102 px. Now: the record reports the offset drawn (`hb_app_scroll_px()`) and the
+measurement under its own name (`hb_app_hidden_px()`); the body keeps the region's height and scrolls when there is
+more, and still ends on a whole row when there is not; the harness can put a frame at an offset (`HB_SCROLL_PX`),
+refuses a frame whose region did not move, and carries the sentence that an offset is not a drag in its header, in
+every layout record and in `check_frames`, which refuses a record with an offset and no sentence. Mission center at
+offset 251 differs from offset 0 by 1963 pixels and draws the paragraph that was unreachable; both frames from
+`4cf0fdc`. The first reading of this row was wrong and the plan doc keeps it: the harness scrolled a label, reported
+an unmoved picture, and it took the object tree to show the row was inside the page region all along.
+*Why here:* it blocked the honest verification of other rows - 11f's sentence could not be framed while it stood.
 
 ### Band 2: needs his decision, then the work lands
 **12. One plan, one numbering.** `tree` **State:** open.
