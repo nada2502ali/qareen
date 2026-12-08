@@ -265,15 +265,19 @@ an engagement decision, and a silent default is the thing that table exists to p
 *Why here:* a token is only worth minting for an effect the gate actually stops. Late cost: the station and the
 token work land on a gate that decides half of what its own header claims.
 
-**11b. The card write on the web path is recorded, not gated (Q353).** `tree` **In progress.**
+**11b. The card write on the web path is recorded, not gated (Q353).** `tree` **Done at `7e5cbf0`, Q357 included.**
 **Landed so far:** the authority input (`hb_authority_t`, values none, scope_token, management_token), the
 per-effect table `HB_EFFECT_AUTH_LIST` beside `hb_gate_effect_perm()` with `HB_EFFECT_AUTH_ROWS` asserted against
 `HB_EFFECT__COUNT` so an effect without a row does not compile, the new decision
 `HB_GATE_REFUSED_AUTHORITY`, and every existing call site passing `HB_AUTH_SCOPE_TOKEN` - which makes visible in
 the code the invariant that every effect today requires a scope. `HB_EFFECT_BASELINE_SET` declares scope_token.
-**Still owed:** `hb_web.c` calling the gate with `HB_AUTH_MANAGEMENT_TOKEN` instead of recording the write itself,
-the proof carrying the authority value instead of the string "ungated: management token", and Q357 - the baseline
-writer and reader, because "the record is the control" is only true once the record exists and can be found.
+**Landed since:** the authority input and its refusal (`785e08f`, `1e60332`, with four refused-class assertions,
+a CBMC proof over every effect and three plants that turn it red), `hb_web.c` gating the card write under the
+management token with the record naming the authority (`6216d1a`), and Q357 (`5c220e4`, `3ffb075`, `1dc3f19`,
+`7e5cbf0`) - the baseline's forget, its list, the gated writer in hb_baseline.c, the console commands, and the
+FORMATS.md table over all thirteen effects saying what can change after each record. Q357's findability answer is
+a filter: effect baseline_set and decision allow, adds minus forgets, scoped by the boot id the authorisation
+record already carried.
 `hb_web.c:324-342` records the inbox card write with `hb_effect_record(HB_EFFECT_CARD_WRITE, ...)` and never calls
 `hb_gate_check`; the proof string says "ungated: management token". One effect class, two authorities. The inbox is
 the directory `app_mission.c:100-105` reads a token from, so a client holding the management token with transfer on
