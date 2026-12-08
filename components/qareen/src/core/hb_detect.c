@@ -184,6 +184,35 @@ bool hb_detect_baseline_add(const char *ssid, uint8_t sec, const uint8_t bssid[6
 
 size_t hb_detect_baseline_count(void) { return s_base_n; }
 
+/* Q357: the way back. Without it the only removal was a reset of every table, so one mistaken "known" could
+ * only be undone by forgetting all of them. The entries are a fixed array with no gaps, so the tail shifts down
+ * and the vacated slot is cleared - a stale SSID left behind would be listed by the reader. */
+bool hb_detect_baseline_forget(const char *ssid)
+{
+    if (!ssid) return false;
+    for (size_t i = 0; i < s_base_n; i++) {
+        if (strncmp(s_base[i].ssid, ssid, 32) != 0) continue;
+        memmove(&s_base[i], &s_base[i + 1], (s_base_n - i - 1) * sizeof s_base[0]);
+        s_base_n--;
+        memset(&s_base[s_base_n], 0, sizeof s_base[0]);
+        return true;
+    }
+    return false;
+}
+
+size_t hb_detect_baseline_list(hb_baseline_entry_t *out, size_t max)
+{
+    if (!out || max == 0) return 0;
+    const size_t n = (s_base_n < max) ? s_base_n : max;
+    for (size_t i = 0; i < n; i++) {
+        memset(&out[i], 0, sizeof out[i]);
+        memcpy(out[i].ssid, s_base[i].ssid, 32);
+        out[i].sec = s_base[i].cls;
+        memcpy(out[i].bssid, s_base[i].bssid, 6);
+    }
+    return n;
+}
+
 static const baseline_t *baseline_find(const char *ssid)
 {
     for (size_t i = 0; i < s_base_n; i++)

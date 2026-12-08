@@ -188,6 +188,20 @@ int main(void)
     hb_detect_reset();
     uint8_t home[6] = { 0x10, 0x10, 0x10, 0x10, 0x10, 0x01 };
     CHECK(hb_detect_baseline_add("myhome", HB_CLASS_WPA2_PSK, home), "R4c: baseline entry accepted");
+    /* Q357: the forget and the list, so "mark a network known" has a way back and a way to be read. Both
+     * directions of the forget are measured: an entry that is there goes, one that is not says so. */
+    {
+        hb_baseline_entry_t e[8];
+        const uint8_t any[6] = { 0x02, 0x00, 0x00, 0x00, 0x00, 0x01 };
+        const size_t before = hb_detect_baseline_count();
+        CHECK(hb_detect_baseline_add("throwaway", HB_CLASS_OPEN, any), "R4d: a second entry for the forget test");
+        CHECK(hb_detect_baseline_list(e, 8) == before + 1, "R4e: the list returns every entry");
+        CHECK(hb_detect_baseline_forget("nosuchnet") == false, "R4f: forgetting a network that is not there says so");
+        CHECK(hb_detect_baseline_forget("throwaway"), "R4g: forgetting a network that is there succeeds");
+        CHECK(hb_detect_baseline_count() == before, "R4h: the count is back to what it was");
+        CHECK(hb_detect_baseline_list(e, 1) == 1, "R4i: a short buffer lists what fits and no more");
+        CHECK(strcmp(e[0].ssid, "myhome") == 0, "R4j: the list carries the SSID, and the removal left no gap");
+    }
     beacon_at("myhome", HB_SEC_WPA2, 0, 0, 1, 6, 1000u, out, &n);
     CHECK(n == 0, "R4c: the baseline BSSID is not a deviation");
     beacon_at("myhome", HB_SEC_WPA2, 0, 0, 9, 6, 2000u, out, &n);

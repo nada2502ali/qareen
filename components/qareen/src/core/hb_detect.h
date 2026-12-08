@@ -91,6 +91,22 @@ void hb_detect_reset(void);
 bool hb_detect_baseline_add(const char *ssid, uint8_t sec, const uint8_t bssid[6]);
 size_t hb_detect_baseline_count(void);
 
+/* Q357: an entry as a caller can read it, so "which networks is this device choosing not to alert on" has an
+ * answer that is not a debugger. The count was the only reader before this. */
+typedef struct {
+    char ssid[33];
+    uint8_t sec;
+    uint8_t bssid[6];
+} hb_baseline_entry_t;
+
+/* Remove an entry by SSID. False when there is no such entry, which is the negative the caller has to be able
+ * to tell apart from a removal: "I forgot it" and "there was nothing to forget" are different facts. */
+bool hb_detect_baseline_forget(const char *ssid);
+
+/* Copy up to max entries into out and return how many were written. A short buffer lists what fits; it is not
+ * an error and it does not overrun. */
+size_t hb_detect_baseline_list(hb_baseline_entry_t *out, size_t max);
+
 // Feed one frame. Returns the number of findings written to out[0..max), which
 // is zero most of the time: findings fire on a transition, not on every frame.
 size_t hb_detect_feed(const hb_frame_t *f, hb_finding_t *out, size_t max);
