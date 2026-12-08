@@ -7,7 +7,10 @@
  * as "empty" and handed the first-use path. */
 #include "hb_trust.h"
 
-hb_trust_state_t hb_trust_decide(const hb_trust_facts_t *f)
+/* 11j: called once, from hb_trust_init() below. The decision is the store's own business; what a
+ * caller outside this file wants is the state it arrived at, not the rule that got there. The
+ * truth table is driven through hb_trust_init() and hb_trust_state(). */
+static hb_trust_state_t trust_decide(const hb_trust_facts_t *f)
 {
     if (!f) return HB_TRUST_CORRUPT;
     if (!f->card_readable) return HB_TRUST_NO_CARD;
@@ -144,7 +147,7 @@ hb_result_t hb_trust_init(void)
     f.card_readable = chain_scan(s_fp, &any, &this_one);
     f.chain_has_any = any;
     f.chain_has_this = this_one;
-    s_state = hb_trust_decide(&f);
+    s_state = trust_decide(&f);
     if (s_state != HB_TRUST_TRUSTED) s_pem[0] = 0;
     /* Wired here, not in the verifiers: they already ask hb_crypto_keys(), and this is the one
      * module that decides what the device trusts. */

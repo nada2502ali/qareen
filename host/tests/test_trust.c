@@ -47,37 +47,94 @@ static void check(const char *what, bool ok)
 #define FACTS(has_key, parsed, card, any, this_one) \
     (&(hb_trust_facts_t){ (has_key), (parsed), (card), (any), (this_one) })
 
+/* 11j: the truth table is driven through the store's public path, not through its decision
+ * function. The store reads its facts from the config layer and the chain from the card, so the
+ * fixture feeds both and reads the state the store lands in - which is what the product does. */
+static char g_dir[320];
+
+static void card_clear(void)
+{
+    char cmd[420];
+    snprintf(cmd, sizeof cmd, "rm -f '%s'/trust-key-*.txt", g_dir);
+    if (system(cmd) != 0) { printf("  FAIL could not clear the chain fixture\n"); s_fail++; }
+}
+
+static void card_record(const char *fp)
+{
+    char path[420];
+    snprintf(path, sizeof path, "%s/trust-key-%s.txt", g_dir, fp);
+    FILE *f = fopen(path, "wb");
+    if (!f) { printf("  FAIL could not write the chain fixture\n"); s_fail++; return; }
+    fputs("recorded", f);
+    fclose(f);
+}
+
+/* pem and fp are the store's two strings; the store calls a store with a pem and no fp "would not
+ * parse", which is the row that must never read as empty. */
+static hb_trust_state_t state_after(const char *pem, const char *fp, const char *chain_fp)
+{
+    hb_config_set_str("trust.pem", pem);
+    hb_config_set_str("trust.fp", fp);
+    card_clear();
+    if (chain_fp != NULL) card_record(chain_fp);
+    hb_trust_init();
+    return hb_trust_state();
+}
+
 int main(void)
 {
+    /* The fixture's card root, made once: stub_hal fixes the path, so the fixture writes where the
+     * scan reads. */
+    {
+        const char *root = hb_hal_storage_root();
+        char cmd[420];
+        snprintf(g_dir, sizeof g_dir, "%s/cases/case-1/captures", root);
+        snprintf(cmd, sizeof cmd, "mkdir -p '%s'", g_dir);
+        if (system(cmd) != 0) { printf("  FAIL could not make the case dir\n"); s_fail++; }
+        hb_config_set_str("case", "case-1");
+    }
+
     // ---- first use: nothing anywhere
-    check("a fresh device is never provisioned",
-          hb_trust_decide(FACTS(false, true, true, false, false)) == HB_TRUST_UNPROVISIONED);
+    check("a fresh device is never provisioned", state_after("", "", NULL) == HB_TRUST_UNPROVISIONED);
     // ---- trusted: the store has the key and the chain records that same fingerprint
     check("a store the chain agrees with is trusted",
-          hb_trust_decide(FACTS(true, true, true, true, true)) == HB_TRUST_TRUSTED);
+          state_after("PEM-A", "FP-A", "FP-A") == HB_TRUST_TRUSTED);
     // ---- a key nobody recorded
     check("a key the chain does not record is corrupt",
-          hb_trust_decide(FACTS(true, true, true, false, false)) == HB_TRUST_CORRUPT);
+          state_after("PEM-A", "FP-A", NULL) == HB_TRUST_CORRUPT);
     check("a key the chain records under a different fingerprint is corrupt",
-          hb_trust_decide(FACTS(true, true, true, true, false)) == HB_TRUST_CORRUPT);
+          state_after("PEM-A", "FP-A", "FP-B") == HB_TRUST_CORRUPT);
     // ---- loss, which is the row this whole design exists for
     check("an empty store on a device the chain says was provisioned is loss",
-          hb_trust_decide(FACTS(false, true, true, true, false)) == HB_TRUST_LOST);
+          state_after("", "", "FP-A") == HB_TRUST_LOST);
     // ---- a store that will not parse is never read as empty
     check("a store that will not parse is corrupt even with no chain record",
-          hb_trust_decide(FACTS(false, false, true, false, false)) == HB_TRUST_CORRUPT);
+          state_after("PEM-A", "", NULL) == HB_TRUST_CORRUPT);
     check("a store that will not parse is corrupt even with a chain record",
-          hb_trust_decide(FACTS(false, false, true, true, false)) == HB_TRUST_CORRUPT);
-    check("a store that will not parse is corrupt even when it claims a key",
-          hb_trust_decide(FACTS(true, false, true, true, true)) == HB_TRUST_CORRUPT);
+          state_after("PEM-A", "", "FP-A") == HB_TRUST_CORRUPT);
     // ---- no card outranks everything: the chain is the authority and it cannot be read
-    check("no card outranks first use",
-          hb_trust_decide(FACTS(false, true, false, false, false)) == HB_TRUST_NO_CARD);
-    check("no card outranks a trusted store",
-          hb_trust_decide(FACTS(true, true, false, true, true)) == HB_TRUST_NO_CARD);
-    check("no card outranks a corrupt store",
-          hb_trust_decide(FACTS(true, false, false, true, true)) == HB_TRUST_NO_CARD);
-    check("a null fact set is corrupt, not first use", hb_trust_decide(NULL) == HB_TRUST_CORRUPT);
+    {
+        char cmd[420];
+        snprintf(cmd, sizeof cmd, "rm -rf '%s'", g_dir);
+        if (system(cmd) != 0) { printf("  FAIL could not remove the case dir\n"); s_fail++; }
+        hb_config_set_str("trust.pem", "");
+        hb_config_set_str("trust.fp", "");
+        hb_trust_init();
+        check("no card outranks first use", hb_trust_state() == HB_TRUST_NO_CARD);
+        hb_config_set_str("trust.pem", "PEM-A");
+        hb_config_set_str("trust.fp", "FP-A");
+        hb_trust_init();
+        check("no card outranks a trusted store", hb_trust_state() == HB_TRUST_NO_CARD);
+        hb_config_set_str("trust.fp", "");
+        hb_trust_init();
+        check("no card outranks a corrupt store", hb_trust_state() == HB_TRUST_NO_CARD);
+        /* Put the card back for the rest of the suite. */
+        snprintf(cmd, sizeof cmd, "mkdir -p '%s'", g_dir);
+        if (system(cmd) != 0) { printf("  FAIL could not restore the case dir\n"); s_fail++; }
+        hb_config_set_str("trust.pem", "");
+        hb_config_set_str("trust.fp", "");
+        hb_trust_init();
+    }
 
     // ---- only the two allowed states have no refusal
     check("first use has no refusal sentence", hb_trust_refusal(HB_TRUST_UNPROVISIONED) == NULL);

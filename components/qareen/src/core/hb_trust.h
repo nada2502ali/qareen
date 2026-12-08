@@ -39,8 +39,8 @@ typedef struct {
     bool chain_has_this;  /* ... and its fingerprint is the one in the store */
 } hb_trust_facts_t;
 
-/* The state table. Pure: no IO, no globals. */
-hb_trust_state_t hb_trust_decide(const hb_trust_facts_t *f);
+/* The state table is pure and private: it is reached through hb_trust_init(), and what a caller
+ * asks is hb_trust_state(). */
 
 const char *hb_trust_state_name(hb_trust_state_t s);
 
