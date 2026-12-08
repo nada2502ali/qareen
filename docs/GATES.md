@@ -314,3 +314,31 @@ check cannot be verified before it is committed, because the check refuses the s
 So the recipe for such a drop is: commit it, run the gate, and fix forward if it is red. Never amend the commit
 to make a gate pass, and never report a pre-commit run as the verification - a green there is either a stale
 binary or a clean-tree accident, and the second is the one that ships.
+
+## device-build is the pre-push set, and nothing is pushed with it unrun (2026-12-09)
+
+Measured at `f7ff585`. The fast set was 31 of 31 green on a tree that had not compiled for the ESP32 since
+`6547083`: `hb_bootpic_px.h` initialised 1,500 rows with one flat list, which gcc accepts and the Xtensa
+compiler rejects under `-Werror=all` with `missing-braces`. No gate in that set used the target compiler, so
+the set could not have known. A green there was a statement about the host and nothing about the chip.
+
+The fix is not to add device-build to the fast set, which would trade a four-second gate loop for a build. It
+is a second set with one member:
+
+- **pre-push**: `device-build` (`host/tests/device_build.sh`), and nothing is pushed until it passes.
+
+`device-build` is a build, not a flash: it sources the ESP-IDF environment, runs `idf.py -B build build`,
+requires exit 0 and no line containing `error:`, and reports `build/qareen.bin`'s size. It needs no board.
+
+It is enforced by `.githooks/pre-push`, which runs that gate and refuses the push on a red. Install it once
+per clone:
+
+    git config core.hooksPath .githooks
+
+A push made with `--no-verify` is a push with no result, not a push that passed: the hook is the only thing
+between a host-green tree and the chip, and skipping it means the tree went to the branch uncompiled. When
+the hook refuses, fix the tree and push again; there is no state in which pushing past it is the right move.
+
+Two things this does not do. It does not run on the host's compiler, so a host-only defect still needs the
+fast set. And it does not run the device binary: a build proves the tree compiles for the target, not that
+the target behaves, and there is no board here to prove the second.
