@@ -31,18 +31,36 @@ static void perm_toggle(lv_event_t *e)
                  hb_perm_check(bit) ? "granted" : "revoked");
 }
 
+/* Q457: the label and the value chip were drawn on top of each other on every 170x320 board, and the
+ * reason is arithmetic, not styling. The row is 102 px wide there. hb_button pads 14 px a side, so the chip
+ * took about 50 of them, the label was given its own content width and ran on under the chip: "Radio
+ * transmit" measures 106 px in f_sm and 91 in f_xs, and the row had 52 px to offer it. Every rule in the
+ * sweep passed, because each box was inside the frame and each string was whole - nothing compared two
+ * boxes on one page until T11 did.
+ *
+ * So the row is a reserved value column and a label that is laid out in what is left: the chip keeps a
+ * compact width (the same words, 6 px of pad instead of 14), the label is the row's flexible item in the
+ * micro face and wraps rather than elides. Wrapping keeps the whole name on the glass; shortening it to
+ * "Radio trans..." would be a row label that no longer says which permission it is, and E5 fails a
+ * shortened row label for exactly that reason. The row's height follows its content so a two-line name is
+ * not clipped, which is the other half of the same defect. */
 static void add_perm(lv_obj_t *col, uint32_t bit)
 {
     lv_obj_t *row = lv_obj_create(col);
     lv_obj_remove_style_all(row);
-    lv_obj_set_size(row, lv_pct(100), 30);
+    lv_obj_set_size(row, lv_pct(100), LV_SIZE_CONTENT);
+    lv_obj_set_style_min_height(row, 30, 0);
     lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
-    hb_label(row, hb_perm_name(bit), HB_C_TXT, hb_fonts()->f_sm);
+    lv_obj_t *lab = hb_label(row, hb_perm_name(bit), HB_C_TXT, hb_fonts()->f_xs);
+    lv_label_set_long_mode(lab, LV_LABEL_LONG_WRAP);
+    lv_obj_set_flex_grow(lab, 1);
+    lv_obj_set_style_pad_right(lab, 4, 0);
     bool on = hb_perm_check(bit);
     lv_obj_t *b = hb_button(row, on ? "ON" : "OFF", on ? HB_C_OK : HB_C_DISABLED, perm_toggle, (void *)(uintptr_t)bit);
     lv_obj_set_height(b, 24);
+    lv_obj_set_style_pad_hor(b, 4, 0);
 }
 
 
@@ -118,7 +136,7 @@ void hb_screen_settings_build(lv_obj_t *parent)
 
     // permissions column
     lv_obj_t *p = hb_card(cols, lv_pct(100), 250, false);
-    lv_obj_set_style_pad_all(p, 12, 0);
+    lv_obj_set_style_pad_all(p, 8, 0);
     hb_label(p, "PERMISSIONS", HB_C_TXT2, f->f_xs);
     lv_obj_t *pcol = lv_obj_create(p);
     lv_obj_remove_style_all(pcol);
