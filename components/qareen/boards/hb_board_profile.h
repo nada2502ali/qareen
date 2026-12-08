@@ -70,6 +70,12 @@ typedef enum {
     HB_DEV_BATTERY   = 1u << 8,
 } hb_dev_t;
 
+/* Q451: the devices the boot actually probes, and therefore the only claim that can FAIL. IR is not in it: two
+ * manifests claim HB_DEV_IR and nothing can probe it (the HAL answers a constant), so the boot SKIPs a device the
+ * manifest says is there rather than failing a board for a part it cannot read. The claim itself stays - the part
+ * is really on those boards - and the gap is Q452, registered by the audit. */
+#define HB_DEV_PROBE_MASK (HB_DEV_CC1101 | HB_DEV_SX1262 | HB_DEV_PN532)
+
 typedef struct {
     const char *id;
     const char *name;

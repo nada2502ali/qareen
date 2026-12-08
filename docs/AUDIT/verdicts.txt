@@ -1,5 +1,5 @@
 Qareen register - a verdict on every open row
-measured at 3ebb9f9: 140 rows, defect 132 (75 small, 52 medium, 5 large), not a defect 5, unknown 3
+measured at 3ebb9f9, with Q451 added at 2834dc5: 141 rows, defect 133 (75 small, 53 medium, 5 large), not a defect 5, unknown 3
 defect = real, fix it (size small, medium or large) | not a defect = the row is wrong or the behaviour is right | unknown = cannot be decided from the tree, and the line names what would decide it
 of the 84 defects: 60 small, 20 medium, 4 large
 Q220 | defect | small | Nine web refusals all answer 401, including three where the feature is switched off; a client told 401 re-authenticates forever. The three feature-off sites want 403.
@@ -142,3 +142,4 @@ Q448 | defect | medium | the record claims a proof it did not have, uses a reaso
 Q449 | defect | medium | the audit trail is the product; its write path has no instrument on the host, so a record that is silently not written or written wrong is caught by nothing, and a host buffer at the caller would close a different question
 Q450 | defect | medium | 27 frames on five boards from one arithmetic: a scrolling body sized to the region rather than to the children it holds, which slices the last visible child through its glyphs - the case T3 exists to forbid
 Q452 | defect | medium | a device the manifest claims, the probe mask deliberately excludes and the HAL denies decides what the launcher offers: availability is answered from the claim rather than from anything verified, and the claim itself exists in four places that can drift independently
+Q451 | defect | medium | the one screen that tells a person their device is not working never appeared, and the frame that did appear could name a step that had not failed: the halt was a literal index, the stage was entered on every boot and hidden in the same tick, and the fail composition did not exist

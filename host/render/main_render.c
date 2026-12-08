@@ -683,7 +683,7 @@ static void dump(const char *name)
 /* Q200/Q233: force is an hb_result_t the refusal page must draw. The six refusal frames were made by
  * hand with HB_FORCE_REFUSAL in the environment, which is not a scene, so nothing failed if one of those
  * pages stopped drawing. They are scenes now, each with the code that produces it. */
-typedef struct { const char *name; const char *app; int settings; int intro; const char *caps; int force; } scene_t;
+typedef struct { const char *name; const char *app; int settings; int intro; const char *caps; int force; const char *fixture; } scene_t;
 
 /* A page with nothing in it is a page no check can see. app_logs, app_files, app_wifi and app_ble draw
  * their empty state in the sweep because the harness has no entries, no files and no radio, so the rules
@@ -782,7 +782,13 @@ static const scene_t SCENES[] = {
     { "00-intro-2",       NULL,        0, 2, NULL },
     { "00-intro-3",       NULL,        0, 3, NULL },
     { "00-intro-4",       NULL,        0, 4, NULL },
-    { "00-intro-5",       NULL,        0, 5, NULL },
+    /* Q451: the fail beat. The boot's fifth stage had no frame on any board because nothing off a device could
+     * make a step fail, so the one screen that tells a person something is wrong had never been looked at. The
+     * fixture names the step index that answers FAIL - 2 is STORAGE, the card that will not mount.
+     * The stage-5 scene that used to sit above is gone: it forced stage 5 with nothing failed, which is a frame
+     * the device cannot reach now that stage 5 is entered only when a probe returned FAIL, and it would render as a
+     * duplicate of the ready frame. */
+    { "00-intro-fail",    NULL,        0, 5, NULL, 0, "2" },
     { "01-launcher",      NULL,        0, 0, NULL },
     { "02-wifi-lab",      "wifi",      0, 0, NULL },
     { "03-defense-center","defense",   0, 0, NULL },
@@ -1544,6 +1550,7 @@ int main(int argc, char **argv)
         pid_t pid = fork();
         if (pid == 0) {
             if (SCENES[i].intro) {
+                if (SCENES[i].fixture) setenv("HB_BOOT_FAIL", SCENES[i].fixture, 1);
                 hb_ui_boot();
                 settle(150);
                 hb_screen_boot_force_stage(SCENES[i].intro);

@@ -9,6 +9,7 @@
 #include "hb_caps.h"
 #include "hb_versions.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 // The five-stage intro. Stage 1 is the mark, 2 the board, 3 the self test,
@@ -24,8 +25,19 @@ static lv_obj_t *s_rows[HB_BOOT_STEP_COUNT][4];
 // never created.
 static int s_rows_drawn;
 static lv_obj_t *s_footer[3];
+/* Q451: the note under the rows ("+N more steps" or "N of M steps unmeasured"). It is built with the rows and
+ * hidden with them - at stage 1 it used to be the only thing on the panel besides the mark. */
+static lv_obj_t *s_note;
 static int s_stage;
 static int s_forced = -1;
+/* Q451: the row that actually failed, found by the probe loop at build time, or -1 when every step that could be
+ * probed answered. The halt used to be a literal (`stage == 5 && i > 2`), so whatever failed was drawn in the
+ * third row - a frame that named a failure the device had not found. */
+static int s_fail_row = -1;
+/* Q451: the fail frame's own objects. It is not the row block with one row inverted: the band names the step that
+ * failed, two sentences under it say what it means and what to do, and no row is drawn at all (design 2.3, 2.4). */
+static lv_obj_t *s_mark_fail, *s_fail_band, *s_fail_step, *s_fail_tag, *s_fail_l1, *s_fail_l2, *s_fail_bottom;
+static bool s_fail_bottom_fits;
 
 static uint8_t face_class(void)
 {
@@ -47,7 +59,15 @@ static step_state_t probe_step(int i, uint32_t *ms)
     (void)st;
     /* Q396: the harness has the panel it is drawing on and nothing else - no PSRAM, no card, no radio. It used
      * to answer OK for PSRAM as well, which put a green claim in every frame offered as proof. */
-    if (i >= 1) return STEP_SKIP;
+    /* Q451: the fail state had no frame, and the reason was here - off a device every step answers SKIP, so
+     * stage 5 was a branch nothing could draw and nobody had looked at. HB_BOOT_FAIL=<index> is the harness's
+     * fixture: it makes the named step answer FAIL. The frame record carries fixture:true and the band carries
+     * the SIM tag, the same marks every other fixture frame carries, and a device never compiles this code. */
+    if (i >= 1) {
+        const char *ff = getenv("HB_BOOT_FAIL");
+        if (ff && atoi(ff) == i) return STEP_FAIL;
+        return STEP_SKIP;
+    }
     *ms = 0;                      // no measurement exists off-device
     return STEP_OK;
 #endif
@@ -59,55 +79,94 @@ static step_state_t probe_step(int i, uint32_t *ms)
     case 0: return STEP_OK;                                            // the panel we are drawing on
     case 1: return (st->psram_total_kb > 0) ? STEP_OK : STEP_FAIL;     // PSRAM the allocator can see
     case 2: return st->sd_ok ? STEP_OK : STEP_FAIL;                    // FAT volume, not SD
-    case 3: return (st->radio_present || hb_hal_radio_owner()) ? STEP_OK : STEP_FAIL;
+    case 3: {
+        /* Q451: FAIL only when the profile claims a radio. A board that never claimed a CC1101, an NFC reader or
+         * an IR blaster has not failed anything, and as written this step made the fail frame the normal boot on
+         * four of our five boards. The manifest carries the claim in its devices line, so this is the profile
+         * answering for itself rather than a second list kept beside it. */
+        const hb_caps_t *cap = hb_caps_active();
+        if (!cap || !(cap->devices & HB_DEV_PROBE_MASK))
+            return STEP_SKIP;
+        return (st->radio_present || hb_hal_radio_owner()) ? STEP_OK : STEP_FAIL;
+    }
     case 4: *ms = 0;  return STEP_SKIP;                                // NFC not probed yet
     case 5: *ms = 0;  return STEP_SKIP;                                // device key not read yet
     default: return STEP_SKIP;
     }
 }
 
+/* Q451: the three probes that can fail, and the two sentences each one owes the operator (design 2.2). Every action
+ * is physical because nothing on this page reads a key: the PSRAM probe re-runs at boot, so a power cycle is the
+ * retry and a module that stays invisible means the build or the profile does not match the board; the card is
+ * mounted once at boot (hb_sys.c:73,106), so a card inserted later is not seen until the next one; with no radio the
+ * firmware proceeds, and the line says so rather than inventing a key for a step that has nothing to press. */
+typedef struct { const char *line1, *line2; } fail_say_t;
+static const fail_say_t s_fail_say[HB_BOOT_STEP_COUNT] = {
+    [1] = { "no PSRAM: one buffer", "power cycle, then reflash" },
+    [2] = { "no card: nothing is saved", "insert a card, power cycle" },
+    [3] = { "no CC1101, NFC or IR", "continues without radio" },
+};
+
+static void show(bool on, lv_obj_t *o)
+{
+    if (!o) return;
+    if (on) lv_obj_clear_flag(o, LV_OBJ_FLAG_HIDDEN);
+    else lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
+}
+
+/* Q451: the five beats, each one a state a frame can be a frame of.
+ *   1 the mark alone, 2 the lockup and the identity block, 3 the self test, 4 ready, 5 stopped.
+ * Every line below used to add and clear the same flag in the same call -
+ * lv_obj_add_flag(x, stage >= 1 ? HIDDEN : HIDDEN) then lv_obj_clear_flag(x) - so the condition was dead,
+ * stages 1-3 were byte-identical, and the mark never stood alone on any panel. */
 static void stage_apply(int stage)
 {
     if (stage < 1) stage = 1;
     if (stage > 5) stage = 5;
     s_stage = stage;
-    const hb_faces_t *f = faces();
-    int mh = f->micro.cell_h;
+    /* Q451: stage 5 is the fail frame, and it is a frame only when a probe actually failed. A caller that forces
+     * stage 5 with nothing failed (the harness could) gets the ready composition rather than a band claiming a
+     * failure nothing found. */
+    const bool fail = (stage == 5) && (s_fail_row >= 0);
 
-    lv_obj_add_flag(s_mark, stage >= 1 ? LV_OBJ_FLAG_HIDDEN : LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(s_mark, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(s_word, stage == 1 ? LV_OBJ_FLAG_HIDDEN : LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(s_word, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(s_meta, stage >= 1 ? LV_OBJ_FLAG_HIDDEN : LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(s_meta, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(s_rule, stage >= 2 ? LV_OBJ_FLAG_HIDDEN : LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(s_rule, stage >= 2 ? LV_OBJ_FLAG_HIDDEN : LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(s_board, stage >= 2 ? LV_OBJ_FLAG_HIDDEN : LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(s_board, stage >= 2 ? LV_OBJ_FLAG_HIDDEN : LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(s_profile, stage >= 2 ? LV_OBJ_FLAG_HIDDEN : LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(s_profile, stage >= 2 ? LV_OBJ_FLAG_HIDDEN : LV_OBJ_FLAG_HIDDEN);
+    show(stage >= 1 && !fail, s_mark);        // the mark stands alone at 1; at the fail beat its ink twin does
+    show(fail, s_mark_fail);
+    show(stage >= 2, s_word);                 // the lockup, then the identity block
+    show(stage >= 2, s_meta);
+    show(stage >= 3, s_rule);
+    /* Q451 (design 2.3): BOARD and PROFILE are not drawn on the fail frame at any panel. On 240x135 they cost the
+     * 34 px the band needs, and on the others they belong to the pass frame; the board tag has a home on Settings,
+     * which already names BOARD and PROFILE. */
+    show(stage >= 3 && !fail, s_board);
+    show(stage >= 3 && !fail, s_profile);
+    show(stage >= 3 && !fail, s_note);
 
-    // self test rows: stage 3 walks them, 4 shows them all, 5 shows the halt
-    int shown = 0;
-    if (stage == 3) shown = 0;
-    if (stage >= 4) shown = HB_BOOT_STEP_COUNT;
+    /* The rows: nothing before 3, all of them at 4, and none at all on the fail frame. A table with one row
+     * inverted invites the reader to audit the other five, and they cannot act on any of them. */
     for (int i = 0; i < s_rows_drawn; i++) {
-        int visible = i < shown;
-        if (stage == 5 && i > 2) visible = 0;    // nothing after the halt
-        for (int c = 0; c < 4; c++) {
-            if (!s_rows[i][c]) continue;
-            if (visible) lv_obj_clear_flag(s_rows[i][c], LV_OBJ_FLAG_HIDDEN);
-            else lv_obj_add_flag(s_rows[i][c], LV_OBJ_FLAG_HIDDEN);
-        }
+        const bool visible = (stage >= 3) && !fail;
+        for (int c = 0; c < 4; c++) show(visible, s_rows[i][c]);
     }
-    for (int i = 0; i < 3; i++) {
-        if (!s_footer[i]) continue;
-        int visible = (stage >= 4);
-        if (stage == 5 && i == 0) visible = 0;
-        if (visible) lv_obj_clear_flag(s_footer[i], LV_OBJ_FLAG_HIDDEN);
-        else lv_obj_add_flag(s_footer[i], LV_OBJ_FLAG_HIDDEN);
+
+    /* The footer belongs to the pass frame. At 5 it would put a READY line or the boot-fault headline under a band
+     * that has already said what failed, and the fail frame's own two lines replace both. */
+    show(stage >= 4 && !fail, s_footer[0]);
+    show(stage == 4 && !fail, s_footer[1]);
+
+    /* The fail frame's own objects. The step name and the two sentences are set here because the kind is not known
+     * until the probes have run. */
+    if (fail) {
+        const fail_say_t *say = &s_fail_say[s_fail_row];
+        lv_label_set_text(s_fail_step, hb_boot_steps[s_fail_row].label);
+        lv_label_set_text(s_fail_l1, say->line1 ? say->line1 : "");
+        lv_label_set_text(s_fail_l2, say->line2 ? say->line2 : "");
     }
-    (void)mh;
+    show(fail, s_fail_band);
+    show(fail, s_fail_step);
+    show(fail, s_fail_tag);
+    show(fail, s_fail_l1);
+    show(fail, s_fail_l2);
+    show(fail && s_fail_bottom_fits, s_fail_bottom);
 }
 
 void hb_screen_boot_force_stage(int stage) { s_forced = stage; stage_apply(stage); }
@@ -116,21 +175,33 @@ int hb_screen_boot_stage(void) { return s_stage; }
 static void tick_cb(lv_timer_t *t)
 {
     if (s_forced >= 0) { lv_timer_del(t); return; }
-    s_stage++;
-    stage_apply(s_stage);
-    /* Five stages, five ticks. The terminal condition was 4, so the last frame -
-     * the one that carries the fail state - never appeared, and stage_apply()'s
-     * stage-5 branch was dead code the design and the renders still showed (Q23). */
-    if (s_stage >= 5) {
-        hb_ui_after_boot();
-        if (s_root) lv_obj_add_flag(s_root, LV_OBJ_FLAG_HIDDEN);
-        lv_timer_del(t);
+    /* Q451 (design 2.5): the beats before the terminal frame are the ticks they always were, and the terminal
+     * frame is held for its own token. This used to walk 1 to 5 in five 220 ms ticks whatever the probes answered,
+     * so the ready frame - the only frame that says the device is up - was on the glass for one tick, and the fail
+     * frame for none. Stage 5 is entered only when a probe returned FAIL: a device that shows READY and then a
+     * fault has told the operator two things and one of them is false. */
+    if (s_stage < 3) { s_stage++; stage_apply(s_stage); return; }
+    if (s_stage == 3) {
+        if (s_fail_row >= 0) {
+            s_stage = 5;
+            stage_apply(5);
+            lv_timer_set_period(t, HB_INTRO_FAIL_MS);
+        } else {
+            s_stage = 4;
+            stage_apply(4);
+            lv_timer_set_period(t, HB_INTRO_READY_MS);
+        }
+        return;
     }
+    hb_ui_after_boot();
+    if (s_root) lv_obj_add_flag(s_root, LV_OBJ_FLAG_HIDDEN);
+    lv_timer_del(t);
 }
 
 void hb_screen_boot_build(lv_obj_t *parent)
 {
     s_root = parent;
+    s_note = NULL;
     const hb_faces_t *f = faces();
     const hb_fonts_t *fonts = hb_fonts();
     int m = 8, y = 8;
@@ -156,8 +227,13 @@ void hb_screen_boot_build(lv_obj_t *parent)
     // claiming to be a T-Embed. It is built from the active profile and the
     // firmware's own version string, and it shortens rather than running off a
     // narrow panel into the margin.
+    /* Q451 (his decision, 17:53): the band carries the version alone. It used to carry the board name too and
+     * shortened to "0.4.0-dev  t-embed-cc1101" on the 170 px panels - the last string on the glass that reached
+     * it shortened. The board tag is not lost: Settings names BOARD and PROFILE, which is the screen a person
+     * goes to when they want to know what they are holding. A board id cut down to fit a band is the same
+     * defect as a label cut down to fit a row, one level up. */
     char meta[64];
-    snprintf(meta, sizeof meta, "%s  %s", HB_FW_VERSION, bname);
+    snprintf(meta, sizeof meta, "%s", HB_FW_VERSION);
     s_meta = hb_label(parent, meta, HB_C_TXT2, fonts->f_xs);
     lv_obj_set_width(s_meta, lv_display_get_horizontal_resolution(lv_obj_get_display(parent))
                              - (m + mark_px + 10) - 4);
@@ -168,7 +244,11 @@ void hb_screen_boot_build(lv_obj_t *parent)
     // stage 2: the hairline, then the board and profile lines
     s_rule = lv_obj_create(parent);
     lv_obj_remove_style_all(s_rule);
-    lv_obj_set_size(s_rule, lv_pct(100) - 2 * m, HB_RULE);
+    /* Q451: lv_pct(100) is an encoded coordinate, not a number, so lv_pct(100) - 2 * m is not "the width less two
+     * margins" - it clamped to the full panel and the hairline ran edge to edge, through both margins, on every
+     * board. The width is computed in pixels here, and so is the failed row's band below. */
+    lv_obj_set_size(s_rule,
+                    (lv_coord_t)(lv_display_get_horizontal_resolution(lv_obj_get_display(parent)) - 2 * m), HB_RULE);
     lv_obj_set_style_bg_color(s_rule, hb_hex(HB_C_LINE), 0);
     lv_obj_set_style_bg_opa(s_rule, LV_OPA_COVER, 0);
     // The block under the mark used to start at a fixed 74 px, which is right on
@@ -177,9 +257,14 @@ void hb_screen_boot_build(lv_obj_t *parent)
     // with the designed gap kept where the panel has the room for it.
     lv_obj_update_layout(parent);
     const lv_coord_t dh0 = lv_display_get_vertical_resolution(lv_obj_get_display(parent));
-    int top = (int)lv_obj_get_y(s_meta) + (int)lv_obj_get_height(s_meta) + (dh0 >= 200 ? 30 : 4);
+    int top = (int)lv_obj_get_y(s_meta) + (int)lv_obj_get_height(s_meta) + (dh0 >= 200 ? 30 : 8);
     if (top < y + 40) top = y + 40;
-    lv_obj_align(s_rule, LV_ALIGN_TOP_LEFT, m, top - 6);
+    /* Q451: on the 135 px panel the hairline landed 2 px into the version line's descenders - the gap it was
+     * placed by (top - 6) assumed the 30 px gap the larger panels get. It never draws through the text now. */
+    int rule_y = top - 6;
+    const int meta_bottom = (int)lv_obj_get_y(s_meta) + (int)lv_obj_get_height(s_meta);
+    if (rule_y < meta_bottom + 2) rule_y = meta_bottom + 2;
+    lv_obj_align(s_rule, LV_ALIGN_TOP_LEFT, m, rule_y);
 
     /* Q393: the panel size is the first thing to go on a narrow board - the full line read "BOARD t-embed
      * 170x3..." on a 170 px panel, the same defect as the note below it, one row up. */
@@ -237,6 +322,13 @@ void hb_screen_boot_build(lv_obj_t *parent)
     const bool tight = row_h < f->body.cell_h + 6;
     const lv_font_t *name_f = tight ? fonts->f_xs : fonts->f_md;
     if (row_h < fonts->f_xs->line_height) row_h = fonts->f_xs->line_height;
+    /* Q451: a row's pitch has to hold the row. The name sits 3 px into its pitch and the line box is a full line
+     * tall, so a pitch of 15 with 15 px type overlapped the row above by 3 px - invisible while the rows were text
+     * on the page background, and unmissable the moment a failed row drew its warning band: the band clipped the
+     * descenders of the row above it. The pitch now has the room, and the "how many fit" rule below draws fewer
+     * rows instead of overlapping more of them. */
+    const int min_pitch = (int)lv_font_get_line_height(name_f) + 4;
+    if (row_h < min_pitch) row_h = min_pitch;
     // Eight steps at the minimum pitch do not fit under the header block on a
     // 240 px panel. The rows that fit are drawn and the last slot says how many
     // did not: a step that is not shown is named, not dropped.
@@ -257,6 +349,14 @@ void hb_screen_boot_build(lv_obj_t *parent)
             else { draw = 0; more = HB_BOOT_STEP_COUNT; }
         }
     }
+    /* Q451: the failure is found by probing every step, not only the rows this panel has room to draw. On the
+     * 135 px panel nothing is drawn, and the footer still has to name what stopped the boot instead of saying
+     * READY - a frame that says the device is ready when it is not is the defect this whole file is about. */
+    s_fail_row = -1;
+    for (int i = 0; i < HB_BOOT_STEP_COUNT; i++) {
+        uint32_t ms = 0;
+        if (probe_step(i, &ms) == STEP_FAIL) { s_fail_row = i; break; }
+    }
     int unmeasured = 0;
     for (int i = 0; i < draw; i++) {
         uint32_t ms = 0;
@@ -276,7 +376,9 @@ void hb_screen_boot_build(lv_obj_t *parent)
         if (st == STEP_FAIL) {
             bg = lv_obj_create(parent);
             lv_obj_remove_style_all(bg);
-            lv_obj_set_size(bg, lv_pct(100) - 2 * m, row_h);
+            lv_obj_set_size(bg,
+                            (lv_coord_t)(lv_display_get_horizontal_resolution(lv_obj_get_display(parent)) - 2 * m),
+                            row_h - 1);
             lv_obj_set_style_bg_color(bg, hb_hex(HB_C_WARN), 0);
             lv_obj_set_style_bg_opa(bg, LV_OPA_COVER, 0);
             lv_obj_align(bg, LV_ALIGN_TOP_LEFT, m, row_y + i * row_h);
@@ -314,9 +416,8 @@ void hb_screen_boot_build(lv_obj_t *parent)
          * screen that does not exist - screen_settings.c has no self test. It says what is true: the steps did not
          * fit on this panel and are not shown. */
         snprintf(note, sizeof(note), "+%d more steps, not shown on this panel", more);
-        hb_label(parent, note, HB_C_TXT2, fonts->f_xs);
-        lv_obj_t *l = lv_obj_get_child(parent, lv_obj_get_child_count(parent) - 1);
-        lv_obj_align(l, LV_ALIGN_TOP_LEFT, m, row_y + draw * row_h + 2);
+        s_note = hb_label(parent, note, HB_C_TXT2, fonts->f_xs);
+        lv_obj_align(s_note, LV_ALIGN_TOP_LEFT, m, row_y + draw * row_h + 2);
     }
 
     /* Q396: a column of "--" must not read as a fault, and must not read as silence either. A dash is the honest
@@ -324,9 +425,8 @@ void hb_screen_boot_build(lv_obj_t *parent)
     if (more == 0 && unmeasured > 0 && row_y + draw * row_h + 2 + fonts->f_xs->line_height <= footer_top) {
         char um[48];
         snprintf(um, sizeof um, "%d of %d steps unmeasured", unmeasured, draw);
-        hb_label(parent, um, HB_C_TXT2, fonts->f_xs);
-        lv_obj_t *l = lv_obj_get_child(parent, lv_obj_get_child_count(parent) - 1);
-        lv_obj_align(l, LV_ALIGN_TOP_LEFT, m, row_y + draw * row_h + 2);
+        s_note = hb_label(parent, um, HB_C_TXT2, fonts->f_xs);
+        lv_obj_align(s_note, LV_ALIGN_TOP_LEFT, m, row_y + draw * row_h + 2);
     }
 
     // stage 4/5 footer
@@ -361,6 +461,44 @@ void hb_screen_boot_build(lv_obj_t *parent)
     s_footer[1] = hb_label(parent, second_fit, HB_C_TXT2, fonts->f_xs);
     lv_obj_align(s_footer[1], LV_ALIGN_BOTTOM_LEFT, m, -(f->micro.cell_h + 1));
     s_footer[2] = NULL;
+
+    /* Q451: the fail frame, built once and shown only at stage 5 (design 2.3). Top to bottom: the mark in ink on
+     * ink, QAREEN, the version line, the hairline, the band, the consequence, the action, and the bottom line where
+     * it clears the action by 6 px. The mark's accent edge goes dark here because accent means active and nothing
+     * on this frame is active; at 16 px the two ink layers read as one solid silhouette, which is the mark's own
+     * name. No board tag and no profile line: those are the pass frame's. */
+    const int lh_xs = (int)fonts->f_xs->line_height;
+    const int band_h = lh_xs + 3;
+    const int band_y = rule_y + 6;
+    const int band_w = (int)lv_display_get_horizontal_resolution(lv_obj_get_display(parent)) - 2 * m;
+    const int band_txt_y = band_y + (band_h - lh_xs + 1) / 2;
+    s_mark_fail = hb_logo(parent, mark_px, HB_C_TXT, HB_C_TXT);
+    if (s_mark_fail) lv_obj_align(s_mark_fail, LV_ALIGN_TOP_LEFT, m, y);
+    s_fail_band = lv_obj_create(parent);
+    lv_obj_remove_style_all(s_fail_band);
+    lv_obj_set_size(s_fail_band, band_w, band_h);
+    lv_obj_set_style_bg_color(s_fail_band, hb_hex(HB_C_WARN), 0);
+    lv_obj_set_style_bg_opa(s_fail_band, LV_OPA_COVER, 0);
+    lv_obj_align(s_fail_band, LV_ALIGN_TOP_LEFT, m, band_y);
+    /* The step name and FAIL are the band's own text, in paper on the alert fill, at the same inset from each end,
+     * so the band reads as one row and not as a label with a word near it. */
+    s_fail_step = hb_label(parent, "", HB_C_BG, fonts->f_xs);
+    lv_obj_align(s_fail_step, LV_ALIGN_TOP_LEFT, m + 4, band_txt_y);
+    s_fail_tag = hb_label(parent, "FAIL", HB_C_BG, fonts->f_xs);
+    lv_obj_align(s_fail_tag, LV_ALIGN_TOP_RIGHT, -(m + 4), band_txt_y);
+    /* Line 1 in dim says what the failure means, line 2 in ink says what to do. */
+    const int l1_y = band_y + band_h + 4;
+    s_fail_l1 = hb_label(parent, "", HB_C_TXT2, fonts->f_xs);
+    lv_obj_align(s_fail_l1, LV_ALIGN_TOP_LEFT, m, l1_y);
+    const int l2_y = l1_y + lh_xs + 3;
+    s_fail_l2 = hb_label(parent, "", HB_C_TXT, fonts->f_xs);
+    lv_obj_align(s_fail_l2, LV_ALIGN_TOP_LEFT, m, l2_y);
+    /* The bottom line closes the frame and is drawn only where it clears line 2 by 6 px: at 240x135 it does not,
+     * and a line that crowds the action is a second sentence competing with the one that matters. */
+    const int bottom_y = (int)dh0 - m - lh_xs;
+    s_fail_bottom_fits = bottom_y >= l2_y + lh_xs + 6;
+    s_fail_bottom = hb_label(parent, "launcher opens next", HB_C_TXT2, fonts->f_xs);
+    lv_obj_align(s_fail_bottom, LV_ALIGN_TOP_LEFT, m, bottom_y);
 
     stage_apply(1);
     lv_timer_create(tick_cb, 220, NULL);

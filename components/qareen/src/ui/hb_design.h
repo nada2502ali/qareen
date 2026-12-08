@@ -64,6 +64,9 @@ static const hb_geo_t hb_geo_class[] = {
 #define HB_INTRO_BOARD_MS          250
 #define HB_INTRO_STEP_TIMEOUT_MS   400  /* a timeout is a FAIL, never a retry */
 #define HB_INTRO_READY_MS         1200
+/* Q450: the fail frame's dwell. Three seconds is the read time for a band and two short lines at 12 px, and with
+ * no key to dismiss it the dwell is the only thing that keeps the frame on the glass. */
+#define HB_INTRO_FAIL_MS          3000
 #define HB_INTRO_SLOW_FRAME_US   25000  /* above this: one redraw per stage */
 /* the wordmark: readout face at M and up, the 8x16 title only at S.
  * HB_INTRO_MARK_PX takes the hb_geo_class index. */
@@ -78,7 +81,7 @@ static const hb_boot_step_t hb_boot_steps[] = {
     { "DISPLAY", "ST7789 / SPI 40 MHz", 8 },
     { "PSRAM", "4 MB / octal", 2 },
     { "STORAGE", "FAT / internal 3.8 MB", 31 },
-    { "RADIO CC1101", "SPI2 / 300-928 MHz", 64 },
+    { "RADIO", "CC1101 / SPI2 / 300-928 MHz", 64 },
     { "NFC PN532", "I2C / ISO14443A", 12 },
     { "DEVICE KEY", "eFuse / none", 4 },
 };

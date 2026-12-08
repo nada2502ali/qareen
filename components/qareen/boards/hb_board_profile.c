@@ -17,7 +17,7 @@
 
 // Only these claims can be proven at boot. A missing SD card or an unplugged
 // antenna is not a board defect, so those stay out of the mask.
-#define HB_DEV_PROBE_MASK (HB_DEV_CC1101 | HB_DEV_SX1262 | HB_DEV_PN532)
+/* Q451: the mask lives in the header now - one definition, because the boot asks the same question. */
 
 static const hb_board_profile_t *s_active = &s_profiles[HB_SAFE_PROFILE_INDEX];
 static const hb_board_profile_t *s_built;
