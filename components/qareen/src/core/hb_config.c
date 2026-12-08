@@ -16,8 +16,9 @@ hb_result_t hb_config_init(void)
      * rollback counts looked exactly like a device that booted. They are not the same repair: a
      * full partition is a full partition, and a partition written by a newer build holds that
      * build's data - erasing it is a downgrade that destroys it. Neither one is done here, and
-     * the caller can tell them apart. The erase is hb_config_erase(), which nothing on a boot
-     * path calls. */
+     * the caller can tell them apart. Nothing here erases: Q349 removed the one erase path in
+     * the tree, because a wipe with no caller, no confirmation on the glass and no record
+     * before it is a liability rather than a capability. */
     const esp_err_t err = nvs_flash_init();
     if (err == ESP_ERR_NVS_NO_FREE_PAGES) return HB_ERR_FULL;
     if (err == ESP_ERR_NVS_NEW_VERSION_FOUND) return HB_ERR_VERSION;
@@ -75,12 +76,6 @@ hb_result_t hb_config_set_str(const char *key, const char *val)
     if (nvs_set_str(s_h, key, val) != ESP_OK) return HB_ERR;
     s_writes++;
     return nvs_commit(s_h) == ESP_OK ? HB_OK : HB_ERR;
-}
-
-hb_result_t hb_config_erase(void)
-{
-    if (!ok()) return HB_ERR_STATE;
-    return nvs_erase_all(s_h) == ESP_OK ? HB_OK : HB_ERR;
 }
 
 uint32_t hb_config_writes(void) { return s_writes; }

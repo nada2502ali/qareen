@@ -3360,3 +3360,16 @@ bpp 1, and one line in NOTICE. The measurement is done; the tables are not.
 is part of the question: a bitmap face at 135 px and an outline face on the larger panels is two
 systems to keep in step, and one face everywhere is a legibility question on the larger panels that
 nobody has measured.
+
+## Q349: the config wipe is removed, not fixed
+
+`hb_config_erase()` called `nvs_erase_all()` on the whole config namespace - the PIN, the grants, the
+case id, the AP secrets and the per-case high-water rollback counts - and nothing in the product called
+it. It had no confirmation on the glass and wrote no record before it erased, so the one function in the
+tree that could destroy the evidence this product exists to keep was sitting there waiting for someone
+to wire it up in a hurry.
+
+It is deleted, with its declaration, its host stub and `test_config_wipe.c`. The row closes as removed
+rather than fixed: there is no defect left to fix because there is no code left to call. If a factory
+reset is ever wanted it gets built then, with a confirmation on the glass and a record written before
+the erase, and it will be a new row and a new decision rather than a resurrection of this one.

@@ -75,9 +75,12 @@ def main():
     for name, n, body in sites:
         if not any(p in body for p in RECORD_PATHS):
             bad.append((name, n))
-    for name, n in bad:
-        print("check_scope_record: hb_scope.c:%d %s() changes the scope's active state and reaches "
-              "no record path" % (n, name))
+    # Every site is listed with its own verdict, so a partial fix is visibly partial rather than a
+    # smaller number with no name attached.
+    for name, n, body in sites:
+        ok = any(p in body for p in RECORD_PATHS)
+        print("check_scope_record: hb_scope.c:%d %s() %s" % (n, name,
+              "records the transition" if ok else "changes the scope's active state and reaches no record path"))
     if bad:
         print("check_scope_record: %d of %d scope-lifecycle sites are silent" % (len(bad), len(sites)))
         return 1

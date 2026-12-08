@@ -66,8 +66,9 @@ you have forgotten. To clear the PIN and keep the record, erase the NVS partitio
 
 That clears everything NVS holds - device token, AP password, saved station credentials, the PIN, the
 attempt count and its wait, and the case id - and leaves the storage partition alone, so the chain, the
-cases and the captures survive. The firmware has its own `hb_config_erase()` that does the same from
-inside the device, but nothing calls it yet, so a workstation is the only route today.
+cases and the captures survive. The firmware carries no erase path at all (Q349: a wipe with no caller, no confirmation on the
+glass and no record before it is a liability, not a capability), so a workstation is the
+only route today.
 
 ## 3. Download mode, when the port does not appear
 

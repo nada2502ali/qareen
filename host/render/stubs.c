@@ -116,7 +116,6 @@ hb_result_t hb_config_get_str(const char *k, char *o, size_t n, const char *d)
     return HB_OK;
 }
 hb_result_t hb_config_set_str(const char *k, const char *v) { return cfg_store(k, v ? v : ""); }
-hb_result_t hb_config_erase(void) { return HB_OK; }
 /* A counter that never moves is the "number that does not move when the input does" symptom: a
  * frame showing 0 writes proves nothing about how many writes happened. */
 uint32_t hb_config_writes(void) { return 0; }

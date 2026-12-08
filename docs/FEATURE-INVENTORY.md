@@ -87,7 +87,7 @@ nothing in the build could notice.
 | Capability filter | `src/core/hb_caps.c` : `hb_caps_app_available()`, `hb_caps_hidden_count()` | Needs table, no compile-time switch |
 | App manager | `src/core/hb_app.c` : `hb_app_register/launch/arm/stop/tick()`, `hb_app_note_crash()` | Arm step is the confirmation gate |
 | Task runner | `src/core/hb_task.c` : `hb_task_start()`, `hb_task_cancel()` | Real FreeRTOS task; `cancel` is a flag the worker must check |
-| Config | `src/core/hb_config.c` : `hb_config_init()`, `hb_config_get/set_*()`, `hb_config_erase()` | NVS-backed string keys |
+| Config | `src/core/hb_config.c` : `hb_config_init()`, `hb_config_get/set_*()` | NVS-backed string keys |
 | Permissions | `src/core/hb_perm.c` : `hb_perm_check()`, `hb_perm_grant()`, `hb_perm_revoke()` | Bitmask, revoked on lock |
 | Scope | `src/core/hb_scope.c` : `hb_scope_parse_cidr()`, `hb_scope_begin()`, `hb_scope_confirm()`, `hb_scope_allows()` | CIDR, expiry, denial counter |
 | Evidence | `src/core/hb_evidence.c` : `hb_evidence_case_begin()`, `hb_evidence_write()` | Writes file + SHA-256 beside it; not chained |
