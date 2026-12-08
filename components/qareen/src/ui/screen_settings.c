@@ -225,14 +225,24 @@ void hb_screen_settings_build(lv_obj_t *parent)
         hb_kv_row(mcol, "State", "off: nothing listens", HB_C_TXT2);
     }
 
-    // system column
-    lv_obj_t *s = hb_card(cols, lv_pct(100), 250, false);
+    /* The system card was a fixed 250 px box with scrolling cleared and a column inside it sized to its
+     * own content. The column kept growing as rows were added and the card kept clipping: the newest row
+     * was drawn, was inside the column, and was cut in half by the card's bottom edge, with no scroll to
+     * reach the rest. A box that clips its own content cannot be checked by counting rows, only by
+     * looking at the glass, so the card now takes the height of what it holds. */
+    lv_obj_t *s = hb_card(cols, lv_pct(100), LV_SIZE_CONTENT, false);
     lv_obj_set_style_pad_all(s, 12, 0);
+    /* A content-sized card whose column is placed by an offset cannot size itself: the card asks the
+     * column how tall it is, the column is asked to fit inside the card, and the layout resolves by
+     * clamping the column to what is left of a card that has no height yet. The column then clipped its
+     * own last row. The title and the rows are a flow now, so each box takes the height of the one it
+     * holds and nothing has to be guessed. */
+    lv_obj_set_flex_flow(s, LV_FLEX_FLOW_COLUMN);
+    lv_obj_clear_flag(s, LV_OBJ_FLAG_SCROLLABLE);
     hb_label(s, "SYSTEM", HB_C_TXT2, f->f_xs);
     lv_obj_t *scol = lv_obj_create(s);
     lv_obj_remove_style_all(scol);
     lv_obj_set_size(scol, lv_pct(100), LV_SIZE_CONTENT);
-    lv_obj_align(scol, LV_ALIGN_TOP_LEFT, 0, 22);
     lv_obj_set_flex_flow(scol, LV_FLEX_FLOW_COLUMN);
     lv_obj_clear_flag(scol, LV_OBJ_FLAG_SCROLLABLE);
     char b[40];
@@ -263,10 +273,6 @@ void hb_screen_settings_build(lv_obj_t *parent)
         if (hb_lock_is_set()) hb_label(lrow, "PIN set", HB_C_OK, f->f_sm);
         else hb_button(lrow, "SET", HB_C_CYAN, lock_set_cb, NULL);
     }
-    /* The version belongs where a person looks for it, two presses from the launcher, and it is read
-     * from the macro rather than typed: a hand-typed version is a string that lies the first time the
-     * firmware is bumped. */
-    hb_kv_row(scol, "Firmware", HB_FW_VERSION, HB_C_TXT2);
     hb_kv_row(scol, "Profile", st->profile, HB_C_TXT);
     hb_kv_row(scol, "Device", st->device_id, HB_C_TXT);
     snprintf(b, sizeof(b), "%u s", (unsigned)st->uptime_s);
