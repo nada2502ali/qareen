@@ -91,6 +91,7 @@ GATES := \
   count-raise="QAREEN_ROOT=../.. python3 ../tests/check_count_raise.py" \
   chain-reload="QAREEN_ROOT=../.. python3 ../tests/check_chain_reload.py" \
   auth-record="QAREEN_ROOT=../.. python3 ../tests/check_auth_record.py" \
+  dev-key-guard="QAREEN_ROOT=../.. python3 ../tests/check_dev_key_guard.py" \
   register="python3 ../tests/check_register.py" \
   docs="$(MAKE) -s docs-check" \
   sweep="$(MAKE) -s sweep"
@@ -186,6 +187,7 @@ docs-check: render
 	@QAREEN_ROOT=../.. python3 ../tests/check_count_raise.py
 	@QAREEN_ROOT=../.. python3 ../tests/check_chain_reload.py
 	@QAREEN_ROOT=../.. python3 ../tests/check_auth_record.py
+	@QAREEN_ROOT=../.. python3 ../tests/check_dev_key_guard.py
 	@echo "docs/CLAIMS.md and the inventory's claim counts match the register"
 
 docs: render
