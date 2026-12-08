@@ -46,7 +46,7 @@ SCENES=$(./render scenes | tr '\n' ' ')
 # Q300: the table is what renders; this is what the product must render. The two are compared, so a scene cannot
 # leave the tree by being deleted from the table - that is a deliberate act, and it shows up here in the same diff.
 # A pinned count would be a number to bump to go green; a pinned list of names is a statement about the product.
-REQUIRED_SCENES="00-intro-1 00-intro-2 00-intro-3 00-intro-4 00-intro-fail 01-launcher 07-settings-nostorage 02-wifi-lab
+REQUIRED_SCENES="00-intro-1 00-intro-2 00-intro-3 00-intro-4 00-intro-fail 01-launcher 07-settings-nostorage 02-wifi-lab 06-terminal-typed
 03-defense-center 04-mission-center 05-scope-denied 06-terminal 07-settings 08-capabilities
 08-capabilities-refused 08-capabilities-gated 10-csi-motion 05-refuse-register 05-refuse-image
 05-refuse-unverified 05-refuse-scope"

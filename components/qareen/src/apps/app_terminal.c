@@ -162,35 +162,59 @@ static lv_obj_t *view(lv_obj_t *parent)
     for (size_t i = 0; i < NCMDS; i++)
         hb_button_sm(bar, CMDS[i].name, CMDS[i].perm ? HB_C_CYAN : HB_C_BLUE, make_cb, (void *)CMDS[i].name);
     lv_obj_update_layout(bar);
-    const int body_h = hb_app_body_for((int)lv_obj_get_height(bar));
-    /* The input line takes its row from the body rather than being added under it: the body is fitted to what is
-     * left, and a field created after the fit is a field below the fold - which is how the first version of this
-     * line drew nothing at all on any board. */
+    int body_h = hb_app_body_for((int)lv_obj_get_height(bar));
+    /* On the 240x135 panel the chip bar wraps to two rows and the body is left with 22 px: a shell whose output is
+     * one clipped line. The chips are a convenience and the input line is the app, so where both do not fit the bar
+     * goes and the field stays - a person with a keyboard does not need a chip for every command. */
+    /* A body that cannot hold the output row and the field together has no room for the chips as well: the field is
+     * the app, and a chip bar that costs the field its row is the wrong trade. */
+    if (body_h < 40) {
+        lv_obj_del(bar);
+        bar = NULL;
+        body_h = hb_app_body_for(0);
+    }
+    (void)bar;
+    /* The field is the first row of the body and the output takes the rest: on the 240x135 panel the body is two
+     * rows, and a field aligned to the bottom of the panel drew over the panel's own header - the frame read
+     * "HB SHELL" with "hello" through it. In the body, the two rows cannot overlap whatever the panel does. */
     const int in_h = 22;
-    lv_obj_t *p = hb_app_panel(parent, "HB SHELL", body_h - in_h);
-    lv_obj_t *body = hb_app_body_h(p, body_h - in_h);
+    /* The output lives in the panel and the field sits at the bottom of the page, under it: the body is fitted to
+     * what the bar leaves, and a field created inside that body after the fit is a field below the fold, which is how
+     * the first version drew nothing at all. A sibling of the panel is always on the page. */
+    /* The panel header carries the permission note, but on the 240x135 panel a long header wraps to three rows and
+     * leaves the body 22 px - a shell with no room to say anything. Narrow panels get the short name. */
+    const char *title = lv_obj_get_width(parent) < 300 ? "SHELL" : "SHELL - permission checked";
+    lv_obj_t *p = hb_app_panel(parent, title, body_h);
+    lv_obj_t *body = hb_app_body_h(p, body_h);
+    lv_obj_set_flex_flow(body, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(body, 2, 0);
     lv_obj_move_to_index(p, 0);
     s_out = lv_label_create(body);
-    lv_label_set_text(s_out, "QAREEN shell\n> type a command below\n");
-    hb_theme_label(s_out, HB_C_CYAN, hb_fonts()->f_xs);
     lv_obj_set_width(s_out, lv_pct(100));
     lv_label_set_long_mode(s_out, LV_LABEL_LONG_WRAP);
-    s_in = lv_textarea_create(p);
-    lv_obj_align(s_in, LV_ALIGN_BOTTOM_MID, 0, 0);
-    lv_obj_set_height(s_in, in_h);
+    hb_theme_label(s_out, HB_C_CYAN, hb_fonts()->f_xs);
+    s_in = lv_textarea_create(body);
+    lv_obj_set_size(s_in, lv_pct(100), in_h);
     lv_textarea_set_one_line(s_in, true);
     lv_textarea_set_placeholder_text(s_in, "> type a command");
     lv_textarea_set_max_length(s_in, 40);
-    lv_obj_set_width(s_in, lv_pct(100));
     lv_obj_set_style_text_font(s_in, hb_fonts()->f_xs, 0);
+    lv_obj_set_style_text_color(s_in, lv_color_hex(HB_C_TXT), 0);
+    /* A textarea's own padding is what made the field 32 px tall on a body of 31: zero padding and a row's height
+     * is a field that sits in the row the output leaves. */
+    lv_obj_set_style_pad_all(s_in, 0, 0);
     lv_obj_set_style_bg_opa(s_in, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_side(s_in, LV_BORDER_SIDE_BOTTOM, 0);
     lv_obj_add_event_cb(s_in, in_ready_cb, LV_EVENT_READY, NULL);
     lv_group_add_obj(hb_ui_group(), s_in);
-    lv_group_focus_obj(s_in);
     s_buf[0] = 0;
-    out("QAREEN shell\n> commands are permission checked\n");
+    out("QAREEN shell");
     hb_app_body_fit(body);
+    /* Focus last, after every other object that the panel and the bar add, and put the group in edit mode: a keypad
+     * indev navigates a group by default and only hands characters to the focused object while the group is editing,
+     * which is why a character could arrive and go nowhere. */
+    lv_group_focus_obj(s_in);
+    lv_group_set_editing(hb_ui_group(), true);
     return p;
 }
 
