@@ -105,6 +105,18 @@ int main(void)
 
     /* Q297: a card that refuses the truncate must not be reported as cleared. The file is made read-only, CLEAR
      * is pressed, and the page's numbers must still be the file's - the lie was that they went to zero. */
+    /* Q301: the rotated generation is part of what the operator is handing over. After a real rotation, CLEAR
+     * must leave neither file behind. */
+    printf("\n=== D4. CLEAR after a rotation (Q301) ===\n");
+    reset();
+    stub_storage_set(true, 1000, 4000);
+    hb_log_set_persist(true);
+    for (int i = 1; i <= 4000; i++) hb_log_write(HB_LOG_INFO, "t", "%s %d", big, i);
+    const long gen_before = fsize(s_log1);
+    hb_log_clear();
+    printf("  after a rotation: the previous generation was %ld bytes; after CLEAR system.log %ld bytes, "
+           "system.log.1 %ld bytes\n", gen_before, fsize(s_log), fsize(s_log1));
+
     printf("\n=== D2. CLEAR on a card that refuses the write (Q297) ===\n");
     reset();
     stub_storage_set(true, 1000, 4000);

@@ -3099,3 +3099,14 @@ stops writing while staying declared fails. And the sweep carries the list of sc
 is compared against the table: deleting a scene is then a deliberate act that shows in the same diff rather than a
 frame that quietly stopped existing. Not a pinned count - that is a number to bump until the line is green - and not
 a comparison to the last run, which ratifies the shrink the second time.
+
+## Q301: CLEAR leaves neither generation behind
+
+CLEAR truncated system.log and left system.log.1 - the rotated generation, at the full 262 KB cap - while the page
+said 0 B, 0 lines. That is Q276 one file over, and worse in one way: the number that would have shown the remainder
+is the one Q276 added, so the page looked more trustworthy than before. Any device that has rotated once reaches it,
+and clearing before handing the card over is the case the button exists for.
+
+Both generations go, in the same lock, and the counters are only zeroed when both are gone; if the generation
+cannot be removed the page keeps reporting and the ring says why, the way Q297's truncation does. The suite's D4
+asserts both: after a real rotation, CLEAR leaves system.log 0 and system.log.1 absent (262226 bytes before the fix).

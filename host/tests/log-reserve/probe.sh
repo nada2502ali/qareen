@@ -89,6 +89,21 @@ else
   echo "logreserve: a refused clear leaves the page honest, and the page agrees with the card ($1 lines, $2 B)"
 fi
 
+# Q301: CLEAR leaves neither generation behind. The assertion is on the rotated file, and on the page agreeing with
+# what is left: a clear that empties one file and leaves the other at the cap is the number that lies.
+d4_line=$(printf '%s\n' "$out" | sed -n 's/.*the previous generation was \([0-9][0-9]*\) bytes; after CLEAR system.log \([-0-9][0-9]*\) bytes, system.log.1 \([-0-9][0-9]*\) bytes.*/\1 \2 \3/p')
+if [ -z "$d4_line" ]; then
+  echo "logreserve: FAIL - section D4 did not run"; exit 1
+fi
+set -- $d4_line
+if [ "$1" -le 0 ]; then
+  echo "logreserve: FAIL - D4 did not rotate, so it proves nothing"; exit 1
+elif [ "$2" -gt 0 ] || [ "$3" -gt 0 ]; then
+  echo "logreserve: FAIL - CLEAR leaves a generation on the card (Q301): $2 B and $3 B"; exit 1
+else
+  echo "logreserve: CLEAR leaves neither generation behind (was $1 B, now $2 B and $3 B)"
+fi
+
 # Q296: the seed has to read the file. Ten lines on the card, a re-init, one more: the page must say eleven, and
 # with fopen "a" it said one - the line half of the pair that looked plausible.
 d3_line=$(printf '%s\n' "$out" | sed -n 's/.*after a re-init: card \([0-9][0-9]*\) lines, \([0-9][0-9]*\) bytes; the page says \([0-9][0-9]*\) B, \([0-9][0-9]*\) lines.*/\1 \2 \3 \4/p')

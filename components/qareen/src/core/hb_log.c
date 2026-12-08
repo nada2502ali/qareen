@@ -272,8 +272,20 @@ void hb_log_clear(void)
      * write the file kept every line and the page said cleared - the same lie as Q276, one branch further in. The
      * counters are only zeroed when the file was actually emptied, and the ring says so when it was not. */
     FILE *t = fopen(HB_LOG_FILE, "w");
+    bool old_gone = true;
     if (t) {
         fclose(t);
+        /* Q301: the rotated generation is the record too. CLEAR truncated system.log and left system.log.1 at the
+         * full cap while the page said 0 B, 0 lines - Q276 one file over, and the number that would have shown it
+         * is the one Q276 added. Both generations go, and the counters are only zeroed when both are gone. */
+        old_gone = (remove(HB_LOG_FILE_OLD) == 0);
+        if (!old_gone) {
+            FILE *r = fopen(HB_LOG_FILE_OLD, "r");
+            if (!r) old_gone = true;   /* there was no generation to remove */
+            else fclose(r);
+        }
+    }
+    if (t && old_gone) {
         s_file_bytes = 0;
         s_file_lines = 0;
     } else if (s_file_bytes > 0) {
