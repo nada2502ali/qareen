@@ -24,8 +24,19 @@ __attribute__((weak)) int xSemaphoreGive(void *m) { (void)m; return 1; }
 
 /* The card root is the test's own directory when it sets one, so a suite can create and remove
  * a card without touching another suite's files. */
+/* Q22: a card that is present and refuses a write. Before this the stub could report only no card or a
+ * full one, and both are refused before the writer is reached, so the authorisation-record branch in
+ * hb_app.c had never run in any suite or on the host. The root is pointed at a path whose parent is a
+ * character device, so mkdir and fopen under it fail with ENOTDIR - a real failure of a real call, not
+ * a stub returning a fake error - while mounted() still answers true and the size still reports room.
+ * stub_storage_fail_write() says it in C; HB_STORAGE_FAIL=write says it from the environment, so a
+ * render or a probe can enter the same state. */
+static bool s_fail_write;
+void stub_storage_fail_write(bool on) { s_fail_write = on; }
 const char *hb_hal_storage_root(void)
 {
+    const char *fail = getenv("HB_STORAGE_FAIL");
+    if (s_fail_write || (fail && strcmp(fail, "write") == 0)) { return "/dev/null/hb-card-unwritable"; }
     const char *r = getenv("HB_CARD_ROOT");
     return (r && r[0]) ? r : "/tmp/hb-tests-card";
 }

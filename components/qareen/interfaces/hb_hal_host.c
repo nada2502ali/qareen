@@ -233,6 +233,12 @@ hb_result_t hb_hal_storage_usage(uint32_t *u, uint32_t *t) { if (u) *u = 1300000
  * real listing. */
 const char *hb_hal_storage_root(void)
 {
+    /* Q22: the same state the test stub can enter - a card that is present and refuses a write. A
+     * character device as the parent makes mkdir and fopen fail with ENOTDIR while mounted() and the
+     * size still answer as a healthy card, which is the only state that reaches the writer's own error
+     * paths. A device never compiles this file. */
+    const char *fail = getenv("HB_STORAGE_FAIL");
+    if (fail && !strcmp(fail, "write")) { return "/dev/null/hb-card-unwritable"; }
     const char *r = getenv("HB_STORAGE_ROOT");
     return (r && r[0]) ? r : "/storage";
 }

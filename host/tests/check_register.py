@@ -106,7 +106,6 @@ def main():
         bad = 1
         print("check_register: %s now have ledger rows and must leave untracked-baseline.txt"
               % ", ".join("Q%d" % n for n in stale))
-    before_open = (AUDIT / "register-open.txt").read_text(encoding="utf-8")
     before = (AUDIT / "verdicts.txt").read_text(encoding="utf-8")
     gv = subprocess.run([sys.executable, str(AUDIT / "gen_verdicts.py")], capture_output=True, text=True)
     if gv.returncode != 0:
@@ -130,23 +129,102 @@ def main():
     if gen.returncode != 0:
         print("check_register: gen_register.py failed: %s" % (gen.stderr or gen.stdout).strip())
         return 1
-    # The same rule as the verdicts header: the line names the tree it was counted at, which is the commit the
-    # file was written in, so at any later HEAD the stamp moves while the count agrees. Normalise the pointer,
-    # restore the committed line when only it moved, and fail on a count that disagrees.
-    after_open = (AUDIT / "register-open.txt").read_text(encoding="utf-8")
-    def open_header(text):
-        line = next((l for l in text.splitlines() if l.startswith("measured at ")), "")
-        return re.sub(r"at \S+:", "at <commit>:", line)
-    if open_header(before_open) != open_header(after_open):
-        bad = 1
-        print("check_register: the open register's own header disagreed with its rows and was rewritten; "
-              "a hand-typed count in the ledger is a count nothing can fail on")
-    else:
-        (AUDIT / "register-open.txt").write_text(before_open, encoding="utf-8")
     if "is current" not in gen.stdout:
         bad = 1
         print("check_register: docs/REGISTER.md did not match the ledger and was regenerated; "
               "a hand edit to a generated page is a defect")
+    # The proof column: every row says how its claim is held, one word, and a row that says "read" is a
+    # claim only the source supports. That count is the size of the hole, so it is printed every run.
+    WORDS = ("rule", "frame", "read", "none")
+    tally = {w: 0 for w in WORDS}
+    for l in (AUDIT / "register-open.txt").read_text(encoding="utf-8").splitlines():
+        if not re.match(r"^Q\d+ \|", l):
+            continue
+        f = [x.strip() for x in l.split("|")]
+        p = f[3] if len(f) > 3 else ""
+        if p not in WORDS:
+            bad = 1
+            print("check_register: %s carries no proof word (%r) - one of rule, frame, read, none" % (f[0], p))
+        else:
+            tally[p] += 1
+    for l in (AUDIT / "closes.tsv").read_text(encoding="utf-8").splitlines():
+        if not l or l.startswith("#"):
+            continue
+        f = l.split("\t")
+        if not f[0].isdigit():
+            continue
+        p = f[-1].strip()
+        if p not in WORDS:
+            bad = 1
+            print("check_register: the close of Q%s carries no proof word (%r) as its last column" % (f[0], p))
+        else:
+            tally[p] += 1
+    # One claim, one record: a number cannot be open and closed at once, and the page's line count must equal
+    # the number of distinct ids, or two records of one row are hiding behind a count that looks right.
+    both = sorted(open_ids & closed_ids)
+    if both:
+        bad = 1
+        print("check_register: %s are open and closed at the same time - one claim, one record"
+              % ", ".join("Q%d" % n for n in both[:10]))
+    for name, ids in (("register-open.txt", open_ids), ("closes.tsv", closed_ids)):
+        lines_n = 0
+        for l in (AUDIT / name).read_text(encoding="utf-8").splitlines():
+            if (re.match(r"^Q\d+ \|", l) if name.endswith(".txt") else re.match(r"^\d+\t", l)):
+                lines_n += 1
+        if lines_n != len(ids):
+            bad = 1
+            print("check_register: %s holds %d row line(s) for %d distinct id(s) - a count and a set that "
+                  "disagree mean a duplicate" % (name, lines_n, len(ids)))
+    # One row per number: two rows for one id are two records of one claim, and the counts then disagree -
+    # the page counts lines and this checker counts ids, which is how a duplicate survived a night of drops.
+    for name in ("register-open.txt", "closes.tsv"):
+        seen, dup = set(), []
+        for l in (AUDIT / name).read_text(encoding="utf-8").splitlines():
+            m = re.match(r"^Q(\d+) \|", l) if name.endswith(".txt") else re.match(r"^(\d+)\t", l)
+            if not m:
+                continue
+            n = int(m.group(1))
+            if n in seen:
+                dup.append(n)
+            seen.add(n)
+        if dup:
+            bad = 1
+            print("check_register: %s carries %s twice - two rows for one number are two records of one claim"
+                  % (name, ", ".join("Q%d" % n for n in sorted(set(dup)))))
+    ids_path = AUDIT / "ids-all.txt"
+    if ids_path.exists():
+        ever = {int(x) for x in ids_path.read_text(encoding="utf-8").split() if x.isdigit()}
+        gone = sorted(ever - (open_ids | closed_ids | folded))
+        if gone:
+            bad = 1
+            print("check_register: %s were in this ledger before and are in none of the open rows, the closes or "
+                  "the folds now - a row that can vanish between drops fails the citation that names it"
+                  % ", ".join("Q%d" % n for n in gone[:12]))
+    # The drop is one artefact: six files that only make sense together. The manifest carries their hashes,
+    # so a partial copy or a copy from two regenerations fails here rather than as a contradiction in the
+    # tree. It is checked, never written, by this script - writing it here would make the check vacuous.
+    import hashlib
+    man = AUDIT / "MANIFEST.txt"
+    if not man.exists():
+        bad = 1
+        print("check_register: docs/AUDIT/MANIFEST.txt is missing - the six files of a drop cannot be shown to "
+              "belong together without it")
+    else:
+        for line in man.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            h, name = line.split("  ", 1)
+            p = (ROOT / "docs" / name) if name == "REGISTER.md" else AUDIT / name
+            if not p.exists():
+                bad = 1
+                print("check_register: %s is in the manifest and not in the tree" % name)
+                continue
+            if hashlib.sha256(p.read_bytes()).hexdigest() != h:
+                bad = 1
+                print("check_register: %s does not match the manifest - it has changed since the drop was "
+                      "sealed, so this tree holds files from two different regenerations" % name)
+    print("check_register: proof - %d rule, %d frame, %d read, %d none (%d rows)"
+          % (tally["rule"], tally["frame"], tally["read"], tally["none"], sum(tally.values())))
     print("check_register: %d distinct numbers cited, %d open, %d closed, %d folded, %d untracked"
           % (len({n for n, _, _ in cites}), len(open_ids), len(closed_ids), len(folded), len(base)))
     return bad
