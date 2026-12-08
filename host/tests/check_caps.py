@@ -32,6 +32,11 @@ def main() -> int:
                 continue
             cid, _, reason = line.partition(" ")
             allowed[cid] = reason.strip()
+    # Q439: an empty set is a failure. Zero BUILT rows means the parse lost the claims table, not that the
+    # product claims nothing, and the success line would read "0 built claims" and exit 0.
+    if not built:
+        print("check_caps: the claims table yielded no BUILT rows - the parse is wrong, not the product")
+        return 1
     tests = "\n".join(p.read_text(errors="ignore") for p in sorted(TESTS.glob("*.c")))
     # The id has to appear in the test as its own token: the quoted form, or a `caps: C10` marker. A bare substring
     # match is not evidence - "C10" sits inside "MC100" and inside prose about a register row.

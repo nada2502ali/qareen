@@ -76,6 +76,9 @@ tests:
 	@python3 ../tests/check_queue.py
 	@python3 ../tests/check_release.py
 	@python3 ../tests/check_tests.py
+	@python3 ../tests/check_console.py
+	@$(MAKE) -s docs-check >/dev/null || { echo "tests: docs-check is red - a gate outside this loop is still a gate"; exit 1; }
+	@$(MAKE) -s sweep >/dev/null || { echo "tests: the sweep is red - a board the sweep cannot render is a frame claim with no frame"; exit 1; }
 	@mkdir -p /tmp/hb-tests
 	@set -- $(TEST_SRC); total=$$#; ran=0; failed=0; skipped=0; bad=""; for t in $(TEST_SRC); do \
 	  deps=$$(sed -n 's#^// deps: ##p' $$t); \

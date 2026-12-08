@@ -56,6 +56,11 @@ def main() -> int:
         elif sites[0][0] != worker:
             bad.append(f"{p.name}: the one release is in {sites[0][0]}() line {sites[0][1]}, "
                        f"and the task runs {worker}()")
+    # Q439: no app that starts a task means the parse found nothing, and the success line would read
+    # "0 apps start a task".
+    if checked == 0:
+        print("check_release: no app starts a task - the parse is wrong, not the product")
+        return 1
     for b in bad:
         print("check_release: " + b)
     if bad:

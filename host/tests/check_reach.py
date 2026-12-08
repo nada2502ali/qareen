@@ -21,6 +21,11 @@ MUST_BE_CALLED = {
 }
 
 def main() -> int:
+    # Q439: an empty set is a failure. This gate audits a hand-written list, and a list that lost its
+    # entries would print "0 values ... have a caller" and exit 0.
+    if not MUST_BE_CALLED:
+        print("check_reach: the list of values to audit is empty - this gate would pass by finding nothing")
+        return 1
     bad = []
     files = list(SRC.rglob("*.c"))
     for sym, owner in MUST_BE_CALLED.items():

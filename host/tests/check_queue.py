@@ -44,6 +44,10 @@ def main():
             problems.append("item %d%s comes after %d%s - the order must be monotone" % (b[0], b[1], a[0], a[1]))
 
     states = STATE.findall(text)
+    # Q439: an empty set is a failure. With no items parsed the counts are all zero and only a header that
+    # also said zero would pass - which is a document with no work in it, not a queue.
+    if not states:
+        problems.append("no queue items parsed - the item format changed and this gate is auditing nothing")
     closed, partly, open_ = states.count("closed"), states.count("partly"), states.count("open")
     m = HEADER.search(text)
     if not m:
