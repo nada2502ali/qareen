@@ -117,6 +117,7 @@ GATES := \
   device-build="QAREEN_ROOT=../.. bash ../tests/device_build.sh" \
   silent-return="QAREEN_ROOT=../.. python3 ../tests/check_silent_return.py" \
   event-wiring="QAREEN_ROOT=../.. python3 ../tests/check_event_wiring.py" \
+  board-manifest="QAREEN_ROOT=../.. python3 ../tests/check_board_manifest.py" \
   register="python3 ../tests/check_register.py" \
   docs="$(MAKE) -s docs-check" \
   sweep="$(MAKE) -s sweep"
@@ -306,6 +307,9 @@ codes:
 # A zero-byte file under components/qareen is a named error, not a mystery: a working copy is not the archive, and
 # an empty header shadowing a real one makes an include silently become nothing. Third-party trees are excluded by
 # path in the script, so a new empty file under our own component is always a finding.
+board-manifest:
+	@QAREEN_ROOT=../.. python3 ../tests/check_board_manifest.py
+
 empty:
 	@python3 ../tests/check_empty.py
 

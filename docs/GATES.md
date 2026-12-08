@@ -27,6 +27,7 @@ shape, and a command that does not is the failure this table exists to make visi
 | buffer warning gate | `make -C host/render warn` | 0 | `warn: N sources fit their buffers` - N moves with the source count, so the row asserts that every source fits, not how many there are |
 | repo graph | `make -C host/render graph` | 0 | `graph: two runs identical, <sha> graph.json, artifacts copied` |
 | error codes | `make -C host/render codes` | 0 | `check_codes: N HB_ERR_* values, all distinct; hb_result_name names every code, and the console has an arm for every chain code` |
+| board selection | `make -C host/render board-manifest` | 0 | `check_board_manifest: N boards agree across main/Kconfig.projbuild, components/qareen/boards/manifests, hb_manifest_gen.c and s_host[] (default <board>, safe index N)` - the board count and the two names move with the board list, so the row asserts that every list agrees, not how many boards there are |
 
 The counts move when the tree grows; the shape does not. A run that prints `tests: 11 of 15
 suites ran, 4 failed` and exits 2 is a failure even though it contains a plausible number, and
@@ -273,3 +274,29 @@ debts and never a standing allowance. Both directions are measured: adding a lin
 under a planted row prints "18 unbacked claims, ceiling is 17: the debt list may
 only shrink", and leaving the ceiling at 18 with 17 lines prints "lower it to 17
 in the same commit".
+
+## Hollowing a tree: how a checker that reads nothing is found (2026-12-08)
+
+A checker can pass because the tree is right or because the checker read nothing, and the second looks exactly
+like the first. The way to tell them apart is to hollow the tree: copy it, empty the subject
+(`components/qareen/src`, `main/`, the board manifests), and run each checker inside the copy so that its root
+resolves to the hollow one. A checker that exits 0 there is reading nothing, whatever its output says.
+
+Measured this way at `b9de460` on 2026-12-08: of the 50 checkers in `host/tests` and `host/render` that the tree
+then held, 4 pass with their subject deleted - `check_timefmt`, `check_records`, `check_removed`, `check_empty`
+(Q499) - and 25 derive their root from `__file__` and never read `QAREEN_ROOT`, so copying the tree is the only
+way to aim them at another one (Q500). Pointing `QAREEN_ROOT` at an empty directory is not enough for those 25:
+they read the real tree through `__file__` and pass, which is how a first pass over the same 50 overstated the
+class by more than a factor of four.
+
+The rule that makes it fail is already in the tree three times: a zero subject count is a failure that names the
+root it walked. `check_console.py` ("the dispatch yielded no commands - the parse is wrong, not the console"),
+`check_release.py` ("no app starts a task - the parse is wrong, not the product") and `check_ungated.py` ("no
+ungated record sites found - an empty set is not a pass") all say it; the four above do not yet.
+
+The same rule covers a flag set. `check_device_compile.py` compiles the device-only sources with a committed
+flag set, and until Q503 that flag set was one machine's absolute paths: on any other machine the gate failed
+two dozen times on headers that were not there, which is the gate reporting on the machine and not on the code.
+The flags now carry `@ROOT@` and `@IDF@`, the reader substitutes its own tree and `QAREEN_IDF_PATH` or
+`IDF_PATH`, and it fails with one sentence - before compiling - when a token cannot be resolved. A red that
+cannot be told apart from a missing tree is not a measurement of the tree.

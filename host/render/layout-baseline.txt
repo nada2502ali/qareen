@@ -4,16 +4,16 @@
 # reach its content must be deleted, and check_layout.py fails if it is left behind.
 # Regenerated at b9de460 from the corrected generator, which now emits only cut labels whose reach is none:
 # 730 entries -> 4 -> 0. ac1c230 and f0cc364 did the work; b9de460 carries it. Q490.
-# The four that were here were one defect, and it is named so the red has an owner: screen_lock.c:136 asks
-# hb_card() for a card 250 px tall, :145 aligns it LV_ALIGN_CENTER with a -10 offset, and :154 clears
-# LV_OBJ_FLAG_SCROLLABLE. On the cardputer's 240x135 panel that puts the card's top edge at y=-68, so
-# "LOCKED" / "SET PIN" (y=-50..-24) and the claim line (y=-15..14) are drawn above the panel and no gesture
-# reaches them. Q492 owns the fix.
-# The sweep was therefore RED on those 2 frames - cardputer lock and lockset-entry, 4 labels - until the card
-# was sized from the panel the way :137-141 already sizes its width. That red was the point: a gate that is
-# green because four labels are excused is a gate reporting a pass it cannot fail. It is resolved and this file
-# is empty: 9dee5f9 made the card take the height of its content with the panel as a ceiling, and 5034a60 put
-# the compact padding, gaps, box height and digit face on the lines that own them, so every row of the card is
-# inside the panel. Sweep at 6f3e990: 270 frames, 0 failed, 0 entries remaining. This paragraph says what
-# happened and not what is happening, because a header that narrates a red which no longer exists teaches the
-# next reader to distrust the file in the other direction.
+# The four that were here were one defect, and it is named so the red had an owner: at b9de460 screen_lock.c:136
+# asked hb_card() for a card 250 px tall, :145 aligned it LV_ALIGN_CENTER with a -10 offset, and :154 cleared
+# LV_OBJ_FLAG_SCROLLABLE. On the cardputer's 240x135 panel that put the card's top edge at y=-68, so
+# "LOCKED" / "SET PIN" (y=-50..-24) and the claim line (y=-15..14) were drawn above the panel and no gesture
+# reached them. Those line numbers are b9de460's; at 6f3e990 the card is :141 content-sized with the tight
+# branch at :156-161 and the zero offset at :172.
+# Q492 is closed at 6f3e990 and this file is empty because the card was sized, not because the four entries
+# were dropped: the sweep there is 270 frames, 0 failed, 0 T13 lines. Until 6f3e990 the sweep was RED on 2
+# frames - cardputer lock and lockset-entry, 4 labels - and that red was the point: a gate that is green
+# because four labels are excused is a gate reporting a pass it cannot fail.
+# This header then went on claiming that red after the card was fixed, which is Q502: the file whose whole job
+# is to record what the sweep currently excuses was itself asserting a state the sweep no longer printed. The
+# state of the sweep is what `make -s sweep` prints; a sentence here is not a measurement of it.

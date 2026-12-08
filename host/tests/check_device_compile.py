@@ -15,8 +15,10 @@ rather than passing by finding nothing:
     ~/.espressif/tools/xtensa-esp-elf/*/xtensa-esp-elf/bin/xtensa-esp32s3-elf-gcc is used.
   * host/tests/device-flags.txt: the flags from a tree where `idf.py build` has run
     (build/esp-idf/qareen/CMakeFiles/__idf_qareen.dir/flags.make plus build/toolchain/cflags).
-    It is committed so the flag set is reviewable; the paths inside name one machine's IDF
-    checkout and are regenerated on another.
+    It is committed so the flag set is reviewable. The tree root and the IDF checkout inside it
+    are the tokens @ROOT@ and @IDF@, which this gate substitutes from its own tree and from
+    QAREEN_IDF_PATH or IDF_PATH; a token it cannot resolve fails here rather than compiling
+    against paths that are not there (Q503).
 
 Exit 1 on any diagnostic, on a compiler that is missing, on a flags file that is missing, and
 on a scan that finds no device-only source at all.
@@ -69,6 +71,56 @@ def host_sources():
     return found
 
 
+TOKEN_ROOT = "@ROOT@"
+TOKEN_IDF = "@IDF@"
+
+
+def resolve(base, root):
+    """Put the tree this gate is running in, and the IDF checkout, back into the flags.
+
+    The flags are one machine's spelling of a device build: that machine's tree path and that machine's IDF
+    path. Committed that way they describe the machine, not the product, so the gate's red anywhere else is
+    about paths and its green is a property of the box that wrote the file (Q503). The file carries @ROOT@ and
+    @IDF@ instead and this puts them back. It refuses before compiling when it cannot: a flag set it could not
+    resolve is a failure, not a pass.
+    """
+    idf = (os.environ.get("QAREEN_IDF_PATH") or os.environ.get("IDF_PATH") or "").rstrip("/")
+    unknown = sorted({m for t in base for m in re.findall(r"@[A-Z_]+@", t)} - {TOKEN_ROOT, TOKEN_IDF})
+    if unknown:
+        print("check_device_compile: host/tests/device-flags.txt carries %s, which this gate does not know - "
+              "the data and its only reader have drifted apart, and a flag set this gate cannot read is a "
+              "failure" % ", ".join(unknown))
+        return None
+    if any(TOKEN_IDF in t for t in base) and not idf:
+        print("check_device_compile: host/tests/device-flags.txt names %s and neither QAREEN_IDF_PATH nor "
+              "IDF_PATH is set - the flag set cannot be resolved on this machine, and an unresolved flag set "
+              "is a failure, not a pass" % TOKEN_IDF)
+        return None
+    if not any(TOKEN_ROOT in t for t in base):
+        print("check_device_compile: the flags carry no %s token, so they name whatever machine wrote them "
+              "(Q503) and the include directories under this tree are not checked" % TOKEN_ROOT)
+    out = [t.replace(TOKEN_ROOT, root).replace(TOKEN_IDF, idf) for t in base]
+    # The tree's own include directories are checked before anything is compiled. Without this, a flag set
+    # resolved against the wrong tree reports as two dozen missing headers and reads like broken code. The
+    # check is scoped to components/qareen: the vendored trees beside it (lvgl's examples and demos) are not
+    # in every archive, and their absence is the compile's business, not the root's.
+    under = os.path.join(root, "components", "qareen")
+    tree_dirs = [os.path.normpath(t[2:]) for t in out
+                 if t.startswith("-I") and os.path.normpath(t[2:]).startswith(under)]
+    missing = [d for d in tree_dirs if not os.path.isdir(d)]
+    if missing:
+        print("check_device_compile: %d include director%s the flags name under %s do not exist (first: %s) - "
+              "the flags are not resolved against this tree, which is a failure of the flag set and not of the "
+              "code" % (len(missing), "y" if len(missing) == 1 else "ies", under, missing[0]))
+        return None
+    if idf and not os.path.isdir(os.path.join(idf, "components/freertos/FreeRTOS-Kernel/include")):
+        print("check_device_compile: %s does not look like an ESP-IDF tree (no "
+              "components/freertos/FreeRTOS-Kernel/include) - set QAREEN_IDF_PATH to the checkout the flags "
+              "were taken from" % idf)
+        return None
+    return out
+
+
 def find_cc():
     if os.environ.get("QAREEN_IDF_CC"):
         return os.environ["QAREEN_IDF_CC"]
@@ -106,6 +158,9 @@ def main():
     base = [t.replace('\\"', '"') for t in
             " ".join([f.get("C_DEFINES", ""), f.get("C_INCLUDES", ""), f.get("C_FLAGS", ""),
                       f.get("C_TARGET_FLAGS", "")]).split()]
+    base = resolve(base, os.path.abspath(ROOT))
+    if base is None:
+        return 1
     failures = []
     with tempfile.TemporaryDirectory() as tmp:
         for src in device_only:
