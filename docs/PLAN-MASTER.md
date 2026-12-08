@@ -53,7 +53,7 @@ the radio capability, enforcement against radio parameters. Exit: no shell can
 transmit outside a signed scope. This is the user's decision to build; until
 then the UI says what exists.
 
-**Phase 5 - release.** Repo on `nada2502ali`, flashing guide, lawful-use
+**Phase 5 - release.** Repo on the Qareen repository, flashing guide, lawful-use
 statement, per-board self-test published per release. Exit: a stranger can flash
 a board and get a working device from the repo alone.
 

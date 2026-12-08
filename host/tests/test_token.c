@@ -64,7 +64,7 @@ static size_t build(uint8_t *b, const char *cidr, uint32_t effects, int64_t nb, 
     b[5] = flags;
     wr16(b + 6, HB_TOKEN_BODY_LEN);
     for (int i = 0; i < 8; i++) b[8 + i] = (uint8_t)(0x10 + i);
-    put_field(b + 16, 24, "FIXTURE OPERATOR");
+    put_field(b + 16, 24, "QAREEN OPERATOR");
     put_field(b + 40, 24, "lab-assessment");
     put_field(b + 64, 20, cidr);
     put_field(b + 84, 16, "CASE-0001");
@@ -87,11 +87,11 @@ int main(void)
     const int64_t now = 1767225600;   // 2026-01-01T00:00:00Z
     const uint32_t all = (1u << HB_EFFECT__COUNT) - 1u;
 
-    size_t n = build(b, "FIXTURE OPERATOR", all, now - 60, now + 3600, 1800, 7, 0);
+    size_t n = build(b, "192.168.1.0/24", all, now - 60, now + 3600, 1800, 7, 0);
     expect("valid token, sntp, inside window",
            hb_token_verify(b, n, fake_verify, now, HB_CLOCK_SNTP, &t), HB_TOKEN_OK);
     checks++;
-    if (strcmp(t.operator_name, "FIXTURE OPERATOR") != 0 || strcmp(t.cidr, "FIXTURE OPERATOR") != 0 ||
+    if (strcmp(t.operator_name, "QAREEN OPERATOR") != 0 || strcmp(t.cidr, "192.168.1.0/24") != 0 ||
         t.max_session_s != 1800 || t.key_id != 7) {
         failures++;
         printf("FAIL parsed fields: operator '%s' cidr '%s' session %u key %u\n",
@@ -106,12 +106,12 @@ int main(void)
      * token would parse. */
     {
         uint8_t hb[HB_TOKEN_MAX_LEN];   // its own buffer: `b` is still in use below
-        size_t hn = build(hb, "FIXTURE OPERATOR", all, now - 60, now + 3600, 1800, 7, 0);
+        size_t hn = build(hb, "192.168.1.0/24", all, now - 60, now + 3600, 1800, 7, 0);
         hb[7] = 0x08;
         expect("body length with a non-zero high byte",
                hb_token_verify(hb, hn, fake_verify, now, HB_CLOCK_SNTP, NULL),
                HB_TOKEN_ERR_FORMAT);
-        hn = build(hb, "FIXTURE OPERATOR", all, now - 60, now + 3600, 1800, 7, 0);
+        hn = build(hb, "192.168.1.0/24", all, now - 60, now + 3600, 1800, 7, 0);
         hb[HB_TOKEN_HDR_LEN + 1] = 0x01;
         expect("signature length with a non-zero high byte",
                hb_token_verify(hb, hn, fake_verify, now, HB_CLOCK_SNTP, NULL),
@@ -142,7 +142,7 @@ int main(void)
      * five survivors in one slice, one cause. A window that lives entirely above 2^32
      * makes the high half load-bearing - read it wrong and a valid token is refused. */
     const int64_t big = (int64_t)1 << 32;
-    n = build(b, "FIXTURE OPERATOR", all, big + 100, big + 5000, 0, 7, 0);
+    n = build(b, "192.168.1.0/24", all, big + 100, big + 5000, 0, 7, 0);
     expect("a window above 2^32, now inside it",
            hb_token_verify(b, n, fake_verify, big + 1000, HB_CLOCK_SNTP, &t), HB_TOKEN_OK);
     checks++;
@@ -163,27 +163,27 @@ int main(void)
      * minutes more wrapped the same product to an 8.4-second scope. The device printed "authorised by
      * token" in both cases and the gate refused every effect, which is a gate closing early for a reason
      * nobody can see. Refused at verify as a field the format does not allow. */
-    n = build(b, "FIXTURE OPERATOR", all, now - 60, (int64_t)307445734561824LL * 60, 0, 7, 0);
+    n = build(b, "192.168.1.0/24", all, now - 60, (int64_t)307445734561824LL * 60, 0, 7, 0);
     expect("an extreme not_after is refused, not wrapped",
            hb_token_verify(b, n, fake_verify, now, HB_CLOCK_SNTP, NULL), HB_TOKEN_ERR_FORMAT);
-    n = build(b, "FIXTURE OPERATOR", all, now - 60, (int64_t)307445734561826LL * 60, 0, 7, 0);
+    n = build(b, "192.168.1.0/24", all, now - 60, (int64_t)307445734561826LL * 60, 0, 7, 0);
     expect("two minutes past the wrap is refused the same way",
            hb_token_verify(b, n, fake_verify, now, HB_CLOCK_SNTP, NULL), HB_TOKEN_ERR_FORMAT);
-    n = build(b, "FIXTURE OPERATOR", all, now - 60, now - 60 + HB_TOKEN_MAX_WINDOW_S, 0, 7, 0);
+    n = build(b, "192.168.1.0/24", all, now - 60, now - 60 + HB_TOKEN_MAX_WINDOW_S, 0, 7, 0);
     expect("a window of exactly the maximum is accepted",
            hb_token_verify(b, n, fake_verify, now, HB_CLOCK_SNTP, NULL), HB_TOKEN_OK);
-    n = build(b, "FIXTURE OPERATOR", all, now - 60, now - 60 + HB_TOKEN_MAX_WINDOW_S + 1, 0, 7, 0);
+    n = build(b, "192.168.1.0/24", all, now - 60, now - 60 + HB_TOKEN_MAX_WINDOW_S + 1, 0, 7, 0);
     expect("one second over the maximum is refused",
            hb_token_verify(b, n, fake_verify, now, HB_CLOCK_SNTP, NULL), HB_TOKEN_ERR_FORMAT);
     /* Both bounds, so a short window far in the future cannot slip through either: the remaining lifetime
      * is what the install path multiplies. */
-    n = build(b, "FIXTURE OPERATOR", all, now - 10, now + 2 * HB_TOKEN_MAX_WINDOW_S, 0, 7, 0);
+    n = build(b, "192.168.1.0/24", all, now - 10, now + 2 * HB_TOKEN_MAX_WINDOW_S, 0, 7, 0);
     expect("a window twice the maximum is refused",
            hb_token_verify(b, n, fake_verify, now, HB_CLOCK_SNTP, NULL), HB_TOKEN_ERR_FORMAT);
 
     // The other mode: issued as a session cap with no wall window at all. It runs
     // where there is no disciplined clock, and only that mode does.
-    n = build(b, "FIXTURE OPERATOR", all, 0, 0, 900, 7, HB_TOKEN_FLAG_MONOTONIC_ONLY);
+    n = build(b, "192.168.1.0/24", all, 0, 0, 900, 7, HB_TOKEN_FLAG_MONOTONIC_ONLY);
     /* The mode the header calls "runs without a clock" has to survive a device
      * that has never seen SNTP. It used to be refused here, and the gate then
      * judged a partial copy of it and called it expired: a session-cap token
@@ -205,19 +205,19 @@ int main(void)
     }
     expect("session-cap token, sntp clock",
            hb_token_verify(b, n, fake_verify, now, HB_CLOCK_SNTP, NULL), HB_TOKEN_OK);
-    n = build(b, "FIXTURE OPERATOR", all, 0, 0, 0, 7, HB_TOKEN_FLAG_MONOTONIC_ONLY);
+    n = build(b, "192.168.1.0/24", all, 0, 0, 0, 7, HB_TOKEN_FLAG_MONOTONIC_ONLY);
     expect("session-cap token with no cap", hb_token_verify(b, n, fake_verify, -1, HB_CLOCK_MONOTONIC, NULL),
            HB_TOKEN_ERR_FORMAT);
-    n = build(b, "FIXTURE OPERATOR", all, now - 60, now + 3600, 900, 7, HB_TOKEN_FLAG_MONOTONIC_ONLY);
+    n = build(b, "192.168.1.0/24", all, now - 60, now + 3600, 900, 7, HB_TOKEN_FLAG_MONOTONIC_ONLY);
     expect("session-cap token that also carries a window",
            hb_token_verify(b, n, fake_verify, -1, HB_CLOCK_MONOTONIC, NULL), HB_TOKEN_ERR_FORMAT);
-    n = build(b, "FIXTURE OPERATOR", all, now - 60, now + 3600, 1800, 7, 0x02);
+    n = build(b, "192.168.1.0/24", all, now - 60, now + 3600, 1800, 7, 0x02);
     expect("a flag this build does not have",
            hb_token_verify(b, n, fake_verify, now, HB_CLOCK_SNTP, NULL), HB_TOKEN_ERR_FORMAT);
 
     // One flipped byte in the body is caught by the signature, and so is one in
     // the header: the signed range is both.
-    n = build(b, "FIXTURE OPERATOR", all, now - 60, now + 3600, 1800, 7, 0);
+    n = build(b, "192.168.1.0/24", all, now - 60, now + 3600, 1800, 7, 0);
     b[30] ^= 0x01;
     expect("body byte flipped", hb_token_verify(b, n, fake_verify, now, HB_CLOCK_SNTP, NULL),
            HB_TOKEN_ERR_SIG);
@@ -226,7 +226,7 @@ int main(void)
     expect("unknown flag", hb_token_verify(b, n, fake_verify, now, HB_CLOCK_SNTP, NULL),
            HB_TOKEN_ERR_FORMAT);
 
-    n = build(b, "FIXTURE OPERATOR", all, now - 60, now + 3600, 1800, 9, 0);
+    n = build(b, "192.168.1.0/24", all, now - 60, now + 3600, 1800, 9, 0);
     expect("key the device does not hold", hb_token_verify(b, n, fake_verify, now, HB_CLOCK_SNTP, NULL),
            HB_TOKEN_ERR_KEY);
 
@@ -234,19 +234,19 @@ int main(void)
     expect("a /0 scope", hb_token_verify(b, n, fake_verify, now, HB_CLOCK_SNTP, NULL),
            HB_TOKEN_ERR_SCOPE);
 
-    n = build(b, "FIXTURE OPERATOR", 1u << 30, now - 60, now + 3600, 1800, 7, 0);
+    n = build(b, "192.168.1.0/24", 1u << 30, now - 60, now + 3600, 1800, 7, 0);
     expect("effect bit this build does not have",
            hb_token_verify(b, n, fake_verify, now, HB_CLOCK_SNTP, NULL), HB_TOKEN_ERR_FORMAT);
 
-    n = build(b, "FIXTURE OPERATOR", all, now + 100, now + 100, 1800, 7, 0);
+    n = build(b, "192.168.1.0/24", all, now + 100, now + 100, 1800, 7, 0);
     expect("empty window", hb_token_verify(b, n, fake_verify, now, HB_CLOCK_SNTP, NULL),
            HB_TOKEN_ERR_FORMAT);
 
-    n = build(b, "FIXTURE OPERATOR", all, now - 60, now + 3600, 1800, 7, 0);
+    n = build(b, "192.168.1.0/24", all, now - 60, now + 3600, 1800, 7, 0);
     b[0] = 'X';
     expect("not a token", hb_token_verify(b, n, fake_verify, now, HB_CLOCK_SNTP, NULL),
            HB_TOKEN_ERR_FORMAT);
-    n = build(b, "FIXTURE OPERATOR", all, now - 60, now + 3600, 1800, 7, 0);
+    n = build(b, "192.168.1.0/24", all, now - 60, now + 3600, 1800, 7, 0);
     expect("truncated", hb_token_verify(b, n - 1, fake_verify, now, HB_CLOCK_SNTP, NULL),
            HB_TOKEN_ERR_FORMAT);
     expect("a header alone", hb_token_verify(b, 40, fake_verify, now, HB_CLOCK_SNTP, NULL),
@@ -256,7 +256,7 @@ int main(void)
     // outside the scope it names must not pass. This is the "not a blanket yes"
     // rule, and it is the vector that fails if someone ever makes the token a
     // boolean again.
-    n = build(b, "FIXTURE OPERATOR", 1u << HB_EFFECT_CARD_WRITE, now - 60, now + 3600, 1800, 7, 0);
+    n = build(b, "192.168.1.0/24", 1u << HB_EFFECT_CARD_WRITE, now - 60, now + 3600, 1800, 7, 0);
     expect("install a card-write token", hb_token_verify(b, n, fake_verify, now, HB_CLOCK_SNTP, &t),
            HB_TOKEN_OK);
     expect("card write is covered", hb_token_covers(&t, HB_EFFECT_CARD_WRITE, 0, now, HB_CLOCK_SNTP),
@@ -266,7 +266,7 @@ int main(void)
     expect("erase is not covered", hb_token_covers(&t, HB_EFFECT_ERASE, 0, now, HB_CLOCK_SNTP),
            HB_TOKEN_ERR_EFFECT);
 
-    n = build(b, "FIXTURE OPERATOR", all, now - 60, now + 3600, 1800, 7, 0);
+    n = build(b, "192.168.1.0/24", all, now - 60, now + 3600, 1800, 7, 0);
     hb_token_verify(b, n, fake_verify, now, HB_CLOCK_SNTP, &t);
     // 192.168.1.77 and 10.0.0.5 in network byte order, the way the radio path
     // hands them over.
@@ -323,7 +323,7 @@ int main(void)
     {
         uint32_t id = 0;
         uint8_t bad[HB_TOKEN_MAX_LEN];
-        size_t bn = build(bad, "FIXTURE OPERATOR", all, now - 60, now + 3600, 1800, 7, 0);
+        size_t bn = build(bad, "192.168.1.0/24", all, now - 60, now + 3600, 1800, 7, 0);
         bad[HB_TOKEN_HDR_LEN + 2] ^= 0xff;   /* the signature, not the header */
         checks++;
         if (hb_token_verify(bad, bn, fake_verify, now, HB_CLOCK_SNTP, NULL) != HB_TOKEN_ERR_SIG) {
@@ -337,7 +337,7 @@ int main(void)
 
         /* The id is the file's claim, not the device's key list: a token naming key 9 peeks as 9
          * and is refused by the verifier. */
-        size_t n9 = build(b, "FIXTURE OPERATOR", all, now - 60, now + 3600, 1800, 9, 0);
+        size_t n9 = build(b, "192.168.1.0/24", all, now - 60, now + 3600, 1800, 9, 0);
         checks++;
         if (hb_token_peek_key_id(b, n9, &id) != HB_TOKEN_OK || id != 9) {
             failures++;
@@ -349,13 +349,13 @@ int main(void)
         memset(junk, 0x41, sizeof junk);
         expect("a file that is not a token does not peek",
                hb_token_peek_key_id(junk, sizeof junk, &id), HB_TOKEN_ERR_FORMAT);
-        size_t tn = build(b, "FIXTURE OPERATOR", all, now - 60, now + 3600, 1800, 7, 0);
+        size_t tn = build(b, "192.168.1.0/24", all, now - 60, now + 3600, 1800, 7, 0);
         expect("a token cut before its header does not peek",
                hb_token_peek_key_id(b, HB_TOKEN_HDR_LEN - 1, &id), HB_TOKEN_ERR_FORMAT);
         expect("a token peeked with nowhere to put the id does not peek",
                hb_token_peek_key_id(b, tn, NULL), HB_TOKEN_ERR_FORMAT);
         uint8_t hb2[HB_TOKEN_MAX_LEN];
-        size_t hn = build(hb2, "FIXTURE OPERATOR", all, now - 60, now + 3600, 1800, 7, 0);
+        size_t hn = build(hb2, "192.168.1.0/24", all, now - 60, now + 3600, 1800, 7, 0);
         hb2[6] = 0x77;
         expect("a body length the format does not allow does not peek",
                hb_token_peek_key_id(hb2, hn, &id), HB_TOKEN_ERR_FORMAT);

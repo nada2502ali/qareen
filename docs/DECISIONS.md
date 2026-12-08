@@ -96,7 +96,7 @@ stopped. An app that was capturing is never silently restarted.
 proves it.
 
 **D19 - Repository route. (closes R19)**
-Private repo on `nada2502ali`, pushed over SSH with a deploy key scoped to that single repo and
+Private repo on the Qareen repository, pushed over SSH with a deploy key scoped to that single repo and
 granted write access. The key is generated here, the public half is added to the repo, the
 private half never leaves this machine, and `docs/REPO.md` records the fingerprint, what it can
 do, and the two clicks that remove it. No account-level token, ever.

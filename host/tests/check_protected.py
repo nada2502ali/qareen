@@ -23,7 +23,14 @@ SKIP_EXT = {".png", ".ppm", ".jpg", ".jpeg", ".gif", ".pdf", ".o", ".a", ".bin",
 
 
 def norm(s):
-    return re.sub(r"\s+", " ", s.strip().lower())
+    """Lowercase, split on every non-alphanumeric boundary, join with single spaces. Splitting on
+    whitespace alone let an account glued into a URL hide inside one long token - five files carried the
+    account and this gate reported none."""
+    return " ".join(re.findall(r"[a-z0-9]+", s.lower()))
+
+
+def tokens(line):
+    return re.findall(r"[a-z0-9]+", line.lower())
 
 
 def main():
@@ -49,12 +56,12 @@ def main():
             continue
         scanned += 1
         for n, line in enumerate(text.splitlines(), 1):
-            words = line.split()
+            words = tokens(line)
             for i in range(len(words)):
                 for k in (1, 2, 3):
-                    cand = norm(" ".join(words[i:i + k]))
-                    if not cand:
-                        continue
+                    if i + k > len(words):
+                        break
+                    cand = " ".join(words[i:i + k])
                     if hashlib.sha256(cand.encode()).hexdigest() in digests:
                         hits.append((p.relative_to(ROOT), n))
     if scanned == 0:
