@@ -1,6 +1,7 @@
 #pragma once
 #include "lvgl.h"
 #include "hb_icons_px.h"
+#include "hb_mark.h"
 
 typedef enum {
     HB_ICON_NONE = 0, HB_ICON_WIFI, HB_ICON_BLE, HB_ICON_RF, HB_ICON_NFC, HB_ICON_IR,
@@ -11,9 +12,10 @@ typedef enum {
 
 hb_icon_t hb_icon_from_key(const char *key);
 lv_obj_t *hb_icon(lv_obj_t *parent, hb_icon_t icon, int size, uint32_t color);
-/* The one pixel blitter. Icons, the mark and the toolkit tiles all go through
- * it, so a stroke is drawn by the same run-length loop everywhere: 1x or 2x,
- * never a fractional scale. */
+/* The narrow blitter: one uint32_t per row, so it stops at 32 px, at 1x or 2x and never a fractional scale.
+ * Icons, the mark and the toolkit tiles all go through it. The wide rows - a picture 210 px across - go through
+ * hb_px_blit_bytes below, which takes bytes per row instead of words; the two are the same run-length loop at
+ * two row widths, and neither replaces the other. */
 void hb_px_blit(lv_layer_t *layer, const lv_area_t *box, const uint32_t *rows,
                 uint8_t w, uint8_t h, uint8_t scale, uint32_t color);
 
@@ -24,6 +26,10 @@ void hb_px_blit_bytes(lv_layer_t *layer, const lv_area_t *box, const uint8_t *ro
                       int w, int h, uint32_t color);
 /* Nearest grid for a key: the 16 grid when one exists, else the 24 grid. */
 const hb_px_icon_t *hb_px_icon(const char *key, int size, uint8_t *scale);
+/* The accent to draw on this frame, from the active board's palette (hb_pal_signal when the board names none):
+ * the accent on a clean frame, paper on an alert one. The mark and the boot picture both ask here, so they
+ * cannot disagree about what an alert frame looks like. hb_mark_frame_t is in hb_mark.h. */
+uint32_t hb_mark_edge(hb_mark_frame_t frame);
 lv_obj_t *hb_logo(lv_obj_t *parent, int size, uint32_t fill, uint32_t edge);
 void hb_ctx_free_cb(lv_event_t *e);
 lv_obj_t *hb_status_bar(lv_obj_t *parent);

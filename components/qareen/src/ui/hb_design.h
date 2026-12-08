@@ -88,14 +88,10 @@ static const hb_boot_step_t hb_boot_steps[] = {
 #define HB_BOOT_STEP_COUNT (sizeof(hb_boot_steps) / sizeof(hb_boot_steps[0]))
 
 /* --- palettes ----------------------------------------------------- */
-/* one palette. A CONSOLE and B PANEL stay as renders in directions.py */
-typedef struct { uint16_t paper, ink, dim, hair, accent, alert, ok; } hb_pal_signal_t;
-static const hb_pal_signal_t hb_pal_signal = {
-    .paper  = HB_RGB565(8, 11, 9),
-    .ink    = HB_RGB565(230, 240, 228),
-    .dim    = HB_RGB565(92, 108, 96),
-    .hair   = HB_RGB565(38, 48, 41),
-    .accent = HB_RGB565(176, 252, 58),
-    .alert  = HB_RGB565(255, 110, 64),
-    .ok     = HB_RGB565(176, 252, 58),
-};
+/* one palette. A CONSOLE and B PANEL stay as renders in directions.py
+ *
+ * The entries are 0xRRGGBB, the space every screen and the mark draw in, and the palette itself is defined in
+ * hb_theme.h next to the tokens it is made of. It was RGB565 here: a second spelling of all seven colours in a
+ * space nothing on this path draws in, so a surface that took its accent from the palette and a surface that
+ * named the token were two different shades and nothing compared them. */
+typedef struct { uint32_t paper, ink, dim, hair, accent, alert, ok; } hb_pal_signal_t;

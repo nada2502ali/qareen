@@ -293,7 +293,9 @@ void hb_screen_boot_build(lv_obj_t *parent)
         }
     }
 
-    s_mark = hb_logo(parent, mark_px, HB_C_TXT, HB_C_CYAN);
+    /* The mark's accent comes from the frame it is on, not from a colour named here: on an alert frame the
+     * accent pass draws in paper and the alert fill carries the message. */
+    s_mark = hb_logo(parent, mark_px, HB_C_TXT, hb_mark_edge(HB_MARK_CLEAN));
     if (s_mark) lv_obj_align(s_mark, LV_ALIGN_TOP_LEFT, m, y);
     s_word = hb_label(parent, "QAREEN", HB_C_TXT, wface);
     lv_obj_align(s_word, LV_ALIGN_TOP_LEFT, m + mark_px + 10, y);
