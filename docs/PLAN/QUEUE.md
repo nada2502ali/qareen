@@ -1,6 +1,6 @@
 # The queue
 
-58 items: 10 closed, 2 partly done, 46 open, counted from the **State:** line on each item below.
+58 items: 11 closed, 2 partly done, 45 open, counted from the **State:** line on each item below.
 
 Register at the same commit: 67 open, 35 closed at a351453. The two figures are different things and are not added
 together - the queue is planned work, the register is defects, and one piece of work can be both an item and a row
@@ -406,10 +406,14 @@ static, or a caller outside the file wants the full event. Read the callers of `
 Closed at `7bdd85d`: it is `publish_full()` and static, and its header declaration is gone - the wrapper is the
 surface.
 
-**11j. The trust decision is only called from its own file.** `tree` **State:** open.
+**11j. The trust decision is only called from its own file.** `tree` **Done at this commit.** **State:** closed @ this commit.
 `hb_trust_decide()` (`hb_trust.c:10`) is called at :147 inside the same file. It is the function that decides
 UNPROVEN/TRUSTED, and nothing outside the file can ask it. Either the verify path should ask (a real caller, and the
 first-use screen already says "Trusted from now on" - the reader exists in prose), or it is static.
+Closed: it is `trust_decide()` and static, and the truth table is driven through `hb_trust_init()` and
+`hb_trust_state()` with the store's strings fed through the config layer and the chain written on the harness card.
+The one row the public path cannot produce - a null fact set - is gone from the suite and is reported to main rather
+than kept by leaving the function public.
 
 **11k. The state name, same shape.** `tree` **State:** open. `hb_trust_state_name()` (`hb_trust.c:23`) is called by a
 log line in the same file. The screens print their own words, so this may be static; if a surface should print the
