@@ -420,6 +420,21 @@ static void body_scroll_end(lv_event_t *e)
     hb_app_body_snap((lv_obj_t *)lv_event_get_target(e));
 }
 
+/* Q449: the panel a fit last added bottom padding to, and how much, so a second fit on the same panel
+ * can take it back before adding its own. One page is fitted at a time, so one pair is enough. The hook
+ * clears the pair when that panel is deleted: a rebuilt page must not inherit the padding a panel before
+ * it was given, and a freed object's address is not evidence that the panel is the same one. */
+static lv_obj_t *s_padded_panel;
+static int32_t s_padded_px;
+
+static void padded_panel_deleted(lv_event_t *e)
+{
+    if ((lv_obj_t *)lv_event_get_target(e) == s_padded_panel) {
+        s_padded_panel = NULL;
+        s_padded_px = 0;
+    }
+}
+
 void hb_app_body_fit(lv_obj_t *body)
 {
     /* Q397: the record asks this body for its drawn offset at frame time. */
@@ -495,9 +510,34 @@ void hb_app_body_fit(lv_obj_t *body)
      * scrolls, the way the page workspace already does. When there is not, it still ends on its last
      * whole row, so the panel reads as a box with room in it rather than as a box that shrank. */
     if (s_hidden_px > 0) {
+        /* Q449: the scrolling case is the one this function got wrong. The body kept the region's
+         * height and its content overflowed that box, so the last thing drawn was a row sliced through
+         * its glyphs at the body's bottom edge - 27 frames, every one of them a label that wanted its
+         * whole lines and got the leftover pixels. The body now ends on its last whole row and the room
+         * it did not use becomes bottom padding inside the panel: the panel keeps the height Q397 gave
+         * it, nothing is drawn through a glyph, and the rows below the fold are still reached by
+         * scrolling the body, which keeps its own scroll behaviour. */
         lv_obj_add_flag(body, LV_OBJ_FLAG_SCROLLABLE);
         lv_obj_set_scroll_dir(body, LV_DIR_VER);
         lv_obj_set_scrollbar_mode(body, LV_SCROLLBAR_MODE_AUTO);
+        const int32_t rest = limit - sum;
+        lv_obj_set_height(body, (lv_coord_t)sum);
+        lv_obj_t *panel = lv_obj_get_parent(body);
+        if (panel && rest > 0) {
+            /* Undo what an earlier fit added to this same panel, so a rebuild that fits twice does not
+             * stack padding until the body has no room left. */
+            if (panel == s_padded_panel) {
+                lv_obj_set_style_pad_bottom(panel,
+                    lv_obj_get_style_pad_bottom(panel, 0) - (lv_coord_t)s_padded_px, 0);
+                s_padded_px = 0;
+            } else {
+                lv_obj_add_event_cb(panel, padded_panel_deleted, LV_EVENT_DELETE, NULL);
+            }
+            lv_obj_set_style_pad_bottom(panel,
+                lv_obj_get_style_pad_bottom(panel, 0) + (lv_coord_t)rest, 0);
+            s_padded_panel = panel;
+            s_padded_px = rest;
+        }
         lv_obj_update_layout(body);
         /* Q397: a drag stops where the finger left it; the body settles on a line. */
         lv_obj_add_event_cb(body, body_scroll_end, LV_EVENT_SCROLL_END, NULL);
