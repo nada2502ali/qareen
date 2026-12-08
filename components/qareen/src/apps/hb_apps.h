@@ -34,6 +34,8 @@ typedef struct lv_obj_t lv_obj_t;
 /* Q397: the body the last page was fitted into, for the frame harness. A frame of an app page is a
  * frame of this object, so the harness has to be able to name it rather than search for it. */
 lv_obj_t *hb_app_body_last(void);
+/* Q397: settle a scrolled body onto a line boundary, the same call the scroll-end event makes. */
+void hb_app_body_snap(lv_obj_t *body);
 #endif
 /* Q303: the one wording for "this list is longer than the page". The string form is for surfaces that draw text
  * rather than rows (the terminal), the row form for bodies; both say nothing when nothing was left out. */

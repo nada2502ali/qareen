@@ -372,6 +372,54 @@ void hb_app_bar_check(lv_obj_t *bar)
     }
 }
 
+/* Q397: a scroll offset is arbitrary, so a body scrolled by hand stops wherever the finger left it -
+ * usually partway through a line. Rows are cut at whole-row boundaries by the fit below, but a
+ * paragraph is not a row: its lines are the boundary, and a line cut through its glyphs at the top
+ * edge reads as a rendering fault rather than as "there is more above". This settles the offset onto
+ * the topmost child's own line box when that child is a label. */
+/* The label the top edge cuts through, if any: it can sit inside a card rather than be the body's
+ * own first child, so the walk goes down. */
+static lv_obj_t *straddling_label(lv_obj_t *o, int32_t top)
+{
+    const uint32_t n = lv_obj_get_child_count(o);
+    for (uint32_t i = 0; i < n; i++) {
+        lv_obj_t *c = lv_obj_get_child(o, (int32_t)i);
+        if (lv_obj_has_flag(c, LV_OBJ_FLAG_HIDDEN)) continue;
+        lv_area_t a;
+        lv_obj_get_coords(c, &a);
+        if (lv_obj_check_type(c, &lv_label_class) && a.y1 < top && a.y2 > top) return c;
+        lv_obj_t *r = straddling_label(c, top);
+        if (r != NULL) return r;
+    }
+    return NULL;
+}
+
+void hb_app_body_snap(lv_obj_t *body)
+{
+    if (body == NULL) return;
+    lv_obj_update_layout(body);
+    if (lv_obj_get_scroll_y(body) <= 0) return;
+    lv_area_t b;
+    lv_obj_get_coords(body, &b);
+    const int32_t top = b.y1 + (int32_t)lv_obj_get_style_pad_top(body, 0);
+    lv_obj_t *cut_label = straddling_label(body, top);
+    if (cut_label == NULL) return;
+    const int32_t lh = hb_fonts()->f_xs->line_height;
+    if (lh <= 1) return;
+    lv_area_t a;
+    lv_obj_get_coords(cut_label, &a);
+    const int32_t cut = top - a.y1;
+    if (cut <= 0) return;
+    /* Scrolling back by the part-line shows that line whole, and never more than one line. */
+    lv_obj_scroll_by(body, 0, cut % lh, LV_ANIM_OFF);
+    lv_obj_update_layout(body);
+}
+
+static void body_scroll_end(lv_event_t *e)
+{
+    hb_app_body_snap((lv_obj_t *)lv_event_get_target(e));
+}
+
 void hb_app_body_fit(lv_obj_t *body)
 {
     /* Q397: the record asks this body for its drawn offset at frame time. */
@@ -451,6 +499,8 @@ void hb_app_body_fit(lv_obj_t *body)
         lv_obj_set_scroll_dir(body, LV_DIR_VER);
         lv_obj_set_scrollbar_mode(body, LV_SCROLLBAR_MODE_AUTO);
         lv_obj_update_layout(body);
+        /* Q397: a drag stops where the finger left it; the body settles on a line. */
+        lv_obj_add_event_cb(body, body_scroll_end, LV_EVENT_SCROLL_END, NULL);
         return;
     }
     lv_obj_set_height(body, (lv_coord_t)sum);

@@ -414,6 +414,10 @@ static void dump(const char *name)
             lv_obj_scroll_by(sc, 0, -px, LV_ANIM_OFF);
             lv_obj_update_layout(lv_screen_active());
             lv_obj_get_coords(probe, &after);
+            /* Q397: a frame shows what a person sees once a drag has settled, so the same snap the
+             * scroll-end event runs is applied here. Without it a frame would show an offset no
+             * finger leaves the page at. */
+            if (sc == hb_app_body_last()) hb_app_body_snap(sc);
             s_page_scroll = (int)lv_obj_get_scroll_y(sc);
             if (px > 0 && (s_page_scroll == 0 || after.y1 == before.y1)) {
                 fprintf(stderr, "render: %s: asked for scroll %d, the region reports %d, and its first child did not move (y %d to %d) - refusing the frame\n",
