@@ -1,16 +1,16 @@
 name: build
 
-# Builds the firmware with the pinned ESP-IDF on every push to main. On a tag it
-# also publishes the merged factory image and the OTA application image as
-# release assets, so nobody needs a local toolchain to get a binary.
+# Builds the firmware with the pinned ESP-IDF on a release tag, and on request. Not on every push:
+# the ESP-IDF container is the most expensive run this repository has, and the build is done locally
+# before every push anyway (the gate numbers in every report come from that local run). On a tag it
+# also publishes the merged factory image and the OTA application image as release assets, so nobody
+# needs a local toolchain to get a binary.
 #
 # One board today, because one board profile is in the firmware. A matrix row is
 # added when that board's profile exists and has been rendered, not before.
 on:
   push:
-    branches: [ main ]
     tags: [ 'v*' ]
-  pull_request:
   workflow_dispatch:
 
 jobs:

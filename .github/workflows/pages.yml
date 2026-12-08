@@ -4,9 +4,11 @@ name: pages
 # repository on the Free plan: this workflow is the whole delivery, and it
 # needs the repository public (or a plan that allows private Pages). Nothing
 # else has to change when that setting does.
+# Published when there is something to publish: a release tag, or on request. The flasher does not
+# change between commits, and publishing it on every push spent minutes on a page nobody re-read.
 on:
   push:
-    branches: [ main ]
+    tags: [ 'v*' ]
   workflow_dispatch:
 
 permissions:

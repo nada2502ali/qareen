@@ -139,3 +139,28 @@ The A/B that settles it, same binary, one variable: the probe read (`HB_DUMP_COO
 over all 43 frames of the sweep. **0 frames differ.** Before the flush, the same read changed the wifi
 frames and failed the sweep. So the field was innocent and the harness was measuring a tree it was still
 laying out.
+
+## What runs where, and what a green local run does not cover
+
+Every gate in the table above is run locally before every push, and the numbers in a report come from
+that run. CI is not a second opinion on it: it was spending runner minutes re-running what had already
+run, on every push, and the budget for that is finite - 2000 minutes went in a day of commits.
+
+So the triggers are now:
+
+| workflow | fires on | why |
+| --- | --- | --- |
+| `build.yml` | a `v*` tag, or on request | the ESP-IDF container is the most expensive run here, and a build on every commit buys nothing the local build did not already prove |
+| `gates.yml` | on request | see below: it duplicates the local run, except for two things |
+| `code-graph.yml` | on request | it was spending a runner to keep a graph current that was already stale, and committing that staleness back |
+| `pages.yml` | a `v*` tag, or on request | the flasher does not change between commits |
+
+**What that costs, stated rather than implied.** CBMC and the fuzzers are the two gates only the
+runner can do here, because they need packages this development box does not have. With `gates.yml`
+on dispatch they no longer run on every commit: they run when someone asks for them. A green local run
+says nothing about either, and no report may imply it does. When a change touches the gate, the token
+verifier, the fill, the record writer or any parser that has a CBMC harness, dispatch `gates.yml` and
+quote its line.
+
+The rule that survives unchanged: local gates before every push, and the report carries their last
+lines and exit codes.

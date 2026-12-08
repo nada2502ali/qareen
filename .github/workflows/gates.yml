@@ -1,6 +1,11 @@
 name: gates
-on: [push, pull_request]
+on: [workflow_dispatch]
 
+# On request only. This used to fire on every push and every pull request, and the minutes it spent
+# were minutes spent re-running what had already run locally before the push. What is lost by that is
+# written down in docs/GATES.md: CBMC and the fuzzers are the two things only a runner does, so they
+# now run when someone asks for them, and a green local run says nothing about them.
+#
 # The host gates run everywhere; the proofs and the fuzzers need packages that only
 # a runner can install, so they live here rather than in a developer's box.
 # CBMC's proof of the gate and of the fill was made by the research agent at 75412d8

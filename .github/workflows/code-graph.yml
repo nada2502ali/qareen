@@ -1,11 +1,12 @@
 name: code-graph
 
-# The graph is a view of the tree, refreshed on every push to main, so it can be
-# read without a local install. It is committed by this workflow and carries
-# [skip ci] so a graph commit does not start another graph.
+# The graph is a view of the tree, refreshed on request. It used to refresh on every push to main,
+# which spent a runner to keep a file current that was already stale (graphify-out/graph.json still
+# names pin_set after Q310 renamed the field), and committed that staleness back. Run it when the
+# graph is wanted, and read the diff before believing it.
+#
+# It is committed by this workflow and carries [skip ci] so a graph commit does not start another.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
