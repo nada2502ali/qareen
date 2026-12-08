@@ -28,6 +28,30 @@ BAYER = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]],
 PANELS = {'td': (320, 240), 'cp': (240, 135)}
 EXPECTED_HOLD = {'td': (33530, 1348), 'cp': (10602, 423)}
 
+# Q501: the beats below prove the animation matches the header's description; this proves the header is the
+# bitmap that was approved. The constant is the sha256 of hb_bootpic_px.h as it was signed off, taken from the
+# same file the reference frames were rendered from. Change the artwork and this fails until someone re-pins
+# it together with a frame they have looked at - which is the difference between a header that is consistent
+# with itself and a picture that is pinned to an approval.
+BOOTPIC_SHA256 = '90ac6287d40e732001536ad5cf19445bc0377bbb89613e9019601a25ded83d2e'
+
+
+def pinned():
+    """The header's own bytes against the constant, before any beat is compared to it."""
+    import hashlib
+    try:
+        data = open(HEADER, 'rb').read()
+    except OSError as e:
+        print(f'bootanim: cannot read {HEADER} ({e.strerror}) - a pin that cannot read its file is a failure')
+        return 1
+    got = hashlib.sha256(data).hexdigest()
+    if got != BOOTPIC_SHA256:
+        print(f'bootanim: the boot picture header is not the pinned bitmap - {got}, pinned {BOOTPIC_SHA256}, '
+              f'{len(data)} bytes. Re-pin only with a frame someone has looked at')
+        return 1
+    print(f'bootanim: the boot picture header is the pinned bitmap ({len(data)} bytes, sha256 {got[:16]}...)')
+    return 0
+
 
 def load(path):
     src = open(path).read()
@@ -105,6 +129,8 @@ def reference(define, bits, beats, tag):
 
 
 def main():
+    if pinned():
+        return 1
     define, bits, beats = load(HEADER)
     bad = 0
     for tag, (pw, ph) in PANELS.items():
