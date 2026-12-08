@@ -38,6 +38,9 @@ const char *hb_status_bar_note_drawn(void);
 bool hb_status_bar_tag_bound(void);
 bool hb_status_bar_tag_shown(void);   /* Q286: what did not fit, or "" to clear */
 bool hb_strip_item_visible(const char *tag);
+/* Q282: how many shed steps found no item to shed. A bar that is missing an item is a bar built wrong, and this
+ * is the number a frame check refuses on. */
+unsigned hb_strip_missing_steps(void);
 #include "hb_strip_fit.h"
 lv_obj_t *hb_card(lv_obj_t *parent, int w, int h, bool selected);
 lv_obj_t *hb_chip(lv_obj_t *parent, const char *text, uint32_t color);

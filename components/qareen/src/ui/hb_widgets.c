@@ -230,6 +230,8 @@ static char s_note_text[40];
 /* What the chip is actually drawing, which is the full wording or its first word (Q290: the record says both, so
  * a checker can hold the glass to what was drawn instead of accepting a prefix of the state). */
 static char s_note_drawn[40];
+/* Q282: the steps whose item was missing, so the line is said once and a frame check can see it. */
+static unsigned s_shed_missing;
 static lv_obj_t *s_strip_sim;   /* the SIM tag, which the note displaces on a panel too narrow for both */
 /* Q286: the tag is the picture's only mark that the frame is a fixture, and the note can take its place on a
  * 170 px panel. The fact it stood for moves to the record, where a crowded bar cannot drop it: the tag becomes a
@@ -473,7 +475,12 @@ static void strip_fit_pass(lv_obj_t *bar, lv_obj_t *left, lv_obj_t *right)
         lv_obj_t *o = strip_item(right, steps[i].tag);
         if (!o) o = strip_item(left, steps[i].tag);
         if (!o) {
-            HB_LOGW("status", "the strip has no %s to shed", steps[i].tag);
+            /* Q282: the fit runs again after every refresh, so this line used to repeat for as long as the bar
+             * stayed wrong - the ring filled with one fact. It is said once per step, and the mask it sets is
+             * what hb_strip_missing_steps() hands a frame check, so the bar being wrong is something a gate can
+             * see instead of something only a log reader would notice. */
+            if (hb_strip_first_report(&s_shed_missing, 1u << i))
+                HB_LOGW("status", "the strip has no %s to shed", steps[i].tag);
             continue;
         }
         /* Q271: the bit says "this pass changed this item", because the restore's only job is to undo what this
@@ -594,6 +601,8 @@ void hb_strip_refit(void)
     strip_fit(s_strip_bar);
     strip_place(s_strip_bar, right);
 }
+
+unsigned hb_strip_missing_steps(void) { return hb_strip_bits(s_shed_missing); }
 
 bool hb_strip_item_visible(const char *tag)
 {

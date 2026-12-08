@@ -8,3 +8,21 @@ static inline bool hb_strip_step_changes(bool compact, bool already_hidden, bool
 {
     return compact ? !already_compact : !already_hidden;
 }
+
+/* Q282: a step whose item is missing is a bar built wrong, and the fit meets it on every pass. Saying it once
+ * per step keeps a broken bar from filling the ring with the same line, and the mask is what a gate reads to
+ * know the bar is wrong at all. */
+static inline bool hb_strip_first_report(unsigned *mask, unsigned bit)
+{
+    if (!mask || !bit) return false;
+    if (*mask & bit) return false;
+    *mask |= bit;
+    return true;
+}
+
+static inline unsigned hb_strip_bits(unsigned mask)
+{
+    unsigned n = 0;
+    for (; mask; mask &= mask - 1u) n++;
+    return n;
+}

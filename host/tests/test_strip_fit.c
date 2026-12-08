@@ -26,6 +26,25 @@ int main(void)
             fails++;
         }
     }
+    /* Q282: the missing-item line is said once per step, and the mask it sets is the number a frame check
+     * refuses on. A second pass over the same broken bar must not say it again, and must not add to the count. */
+    unsigned mask = 0;
+    if (!hb_strip_first_report(&mask, 1u << 2)) {
+        printf("FAIL: the first report of a missing item was suppressed\n");
+        fails++;
+    }
+    if (hb_strip_first_report(&mask, 1u << 2)) {
+        printf("FAIL: the same missing item was reported twice\n");
+        fails++;
+    }
+    if (!hb_strip_first_report(&mask, 1u << 3)) {
+        printf("FAIL: a second missing item was suppressed by the first\n");
+        fails++;
+    }
+    if (hb_strip_bits(mask) != 2) {
+        printf("FAIL: %u missing steps counted, want 2\n", hb_strip_bits(mask));
+        fails++;
+    }
     printf("strip fit: %zu cases, %d failed\n", sizeof cases / sizeof cases[0], fails);
     return fails ? 1 : 0;
 }

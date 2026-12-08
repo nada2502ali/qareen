@@ -317,6 +317,14 @@ static void dump(const char *name)
      * one short token the list is empty across every board and every page, so a shortened label is a
      * failure now - the rule is a label that does not fit is a naming problem, and this is the render
      * saying so. */
+    /* Q282: a shed step with no item to shed is a bar built wrong - the fit would shed nothing at that step and
+     * the cluster would overlap or the wrong thing would give way. The line about it is said once per step; this
+     * refuses the frame, so the bar being wrong is a gate rather than a log nobody reads. */
+    if (hb_strip_missing_steps()) {
+        fprintf(stderr, "render: %s: %u shed step(s) have no item in the bar - refusing the frame\n",
+                name, hb_strip_missing_steps());
+        exit(3);
+    }
     if (hb_app_label_overflow()) {
         fprintf(stderr, "render: %s: a row label does not fit - refusing the frame\n", name);
         exit(3);
