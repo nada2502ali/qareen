@@ -1049,16 +1049,16 @@ void hb_ui_budget(int *status, int *header, int *actions, int *activity, int *co
      * planned budget (hb_ui_app_region_max(), which recomputes it); the applied budget only exists after the
      * give-back loop has run. Saying so out loud is the difference between a number that is wrong and a
      * number that is known to be absent. */
-    if (!s_applied_valid) {
-        HB_LOGE("ui", "hb_ui_budget() was read before the budget was applied - reporting zeros, not a guess");
-        if (status) *status = 0;
-        if (header) *header = 0;
-        if (actions) *actions = 0;
-        if (activity) *activity = 0;
-        if (content) *content = 0;
-        return;
-    }
-    const page_budget_t b = s_applied;
+    /* Q283: the applied budget only exists after a page has run the give-back loop, and three kinds of frame
+     * never do - the boot scenes, the shell, and the recovery page, which is a page but not an app. All three
+     * were answered with zeros, and the record contradicted itself in the same frame: status_h 32 beside
+     * budget.status 0. They get page_budget(), which is what the neighbours of this call already use.
+     *
+     * The loud line that said "read before applied" is gone with them: with this fallback there is no reader
+     * in the tree that can be in that state, and a guard that can only fire on a legitimate state teaches
+     * people to ignore it. The state it was written for is still caught, by the frame record: a budget that
+     * disagrees with hb_ui_status_height() in the same frame fails check_layout's T5. */
+    const page_budget_t b = s_applied_valid ? s_applied : page_budget(cur_actions_used());
     if (status) *status = (int)b.status;
     if (header) *header = (int)b.header;
     if (actions) *actions = (int)b.actions;

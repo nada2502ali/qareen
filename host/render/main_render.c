@@ -284,8 +284,8 @@ static void tree_walk(lv_obj_t *o, int depth)
     for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) tree_walk(lv_obj_get_child(o, (int32_t)i), depth + 1);
 }
 
-/* Q281 debt: hb_ui_budget() read before the page applied it. Counted, named at the end of the run. */
-static int s_budget_debt;
+/* Q283: the frame's budget, read once and used by both the record and the body-fits check. */
+static int s_frame_bs, s_frame_bh, s_frame_ba, s_frame_bt, s_frame_bc;
 
 static void dump(const char *name)
 {
@@ -372,8 +372,10 @@ static void dump(const char *name)
         }
         int tn = 0;
         {
-        int bs = 0, bh = 0, ba = 0, bt = 0, bc = 0;
-        hb_ui_budget(&bs, &bh, &ba, &bt, &bc);
+        /* Q283: read once per frame. The record and the body-fits check asked the same question twice, which
+         * is how a frame came to carry two answers - status_h 32 beside budget.status 0. */
+        hb_ui_budget(&s_frame_bs, &s_frame_bh, &s_frame_ba, &s_frame_bt, &s_frame_bc);
+        const int bs = s_frame_bs, bh = s_frame_bh, ba = s_frame_ba, bt = s_frame_bt, bc = s_frame_bc;
         fprintf(j, "],\"budget\":{\"status\":%d,\"header\":%d,\"actions\":%d,"
                    "\"activity\":%d,\"content\":%d},\"texts\":[", bs, bh, ba, bt, bc);
     }
@@ -397,8 +399,7 @@ static void dump(const char *name)
      * HB_BODY_FITS=0 turns the check off for one run, which is how the fix is proved in the other direction. */
     const char *bf = getenv("HB_BODY_FITS");
     if (!bf || strcmp(bf, "0")) {
-        int bs = 0, bh = 0, ba = 0, bt = 0, bc = 0;
-        hb_ui_budget(&bs, &bh, &ba, &bt, &bc);
+        const int bs = s_frame_bs, bh = s_frame_bh, bc = s_frame_bc;
         const int pb = hb_app_body_bottom();
         hb_app_body_bottom_reset();
         /* The content region starts below the status bar and the page's header band, so its bottom is all
@@ -430,10 +431,8 @@ static void dump(const char *name)
             printf("log %s %s %s: %s\n", name, lvl, e.tag, e.msg);
         }
         /* Which lines a frame is allowed to log: the product events the frame is about - an app starting, the
-         * gate refusing a scoped app - and nothing else. The budget debt is counted rather than failed, and
-         * named at the end of the run: it is a real defect (a page reading its budget before the page applied
-         * it) that this gate found the first time it ran, and a gate that fails on a known debt teaches people
-         * to ignore it. */
+         * gate refusing a scoped app - and nothing else. Q283 removed the one line this gate used to count as
+         * a debt (the budget read before it was applied), so there is no debt left to name. */
         if (strncmp(name, "app-logs", 8) != 0) {
             for (size_t i = 0; i < lc; i++) {
                 hb_log_entry_t e;
@@ -441,7 +440,6 @@ static void dump(const char *name)
                 const bool subject = !strcmp(e.tag, "app") || !strcmp(e.tag, "gate") ||
                                      !strcmp(e.tag, "defense") || !strcmp(e.tag, "csi");
                 if (subject) continue;
-                if (strstr(e.msg, "hb_ui_budget() was read before")) { s_budget_debt++; continue; }
                 fprintf(stderr, "render: %s logged %s %s: %s - a frame that logs is a frame hiding something\n",
                         name, e.tag, e.lvl == HB_LOG_ERROR ? "error" : "line", e.msg);
                 exit(6);
@@ -1254,10 +1252,6 @@ int main(int argc, char **argv)
      * last steps of the order, so it could be written either way and every frame would look the same. This
      * walks the bar from its full width down to 160 px taken away and asserts the one property the order
      * exists to keep: the bluetooth glyph never survives while the wifi glyph is gone. */
-    if (s_budget_debt)
-        printf("log debt: hb_ui_budget() was read before the budget was applied %d time(s) in this run - a page "
-               "that reads its budget before the page applied it\n", s_budget_debt);
-
     if (getenv("HB_STRIP_ORDER_CHECK")) {
         int fails = 0;
         int one_alive = 0;   /* widths where exactly one glyph survived: the only ones the property can fail on */

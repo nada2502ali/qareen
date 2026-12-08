@@ -32,6 +32,7 @@ RULES = [
     "T2  no label is clipped by an ancestor that does not scroll",
     "T3  the visible part of a cut label is a whole number of line boxes",
     "T5  no label draws a codepoint its face has no glyph for",
+    "T7  the record's budget.status is the frame's status height (Q283)",
     "T6  a page ends on a whole row or a whole line (D93)",
     "A4  a drawn string's measured width fits its box",
     "E1  every string the scene declares it must show is present",
@@ -118,6 +119,14 @@ def main():
 
     W, H = int(d["w"]), int(d["h"])
     texts = d.get("texts") or []
+
+    # T7 (Q283): the record has to agree with itself. 07-settings carried status_h 32 beside budget.status 0
+    # in the same frame and nothing read the field to notice - the budget is written by the renderer and read
+    # by no checker, which made a field that lied free of charge. It is read now.
+    st = d.get("status_h")
+    bud = d.get("budget") or {}
+    if st is not None and "status" in bud and int(bud["status"]) != int(st):
+        fail(out, name, "T7", f"the record says status_h {st} and budget.status {bud['status']}")
     out = []
 
     if W <= 0 or H <= 0:
