@@ -46,6 +46,13 @@ def main() -> int:
             bad.append(f"{p.name}: no commit recorded - this frame is evidence for nothing")
         elif got != want and not want.startswith(got):
             bad.append(f"{p.name}: rendered from {got}, offered for {want}")
+        # Freshness: a record can name the right commit while the pixels came from a binary built before
+        # the last edit. built_at is when the binary was linked, newest_src the newest source it compiles.
+        built_at, newest_src = rec.get("built_at"), rec.get("newest_src")
+        if not built_at or not newest_src:
+            bad.append(f"{p.name}: no build time recorded - the picture's freshness is unproven")
+        elif int(built_at) < int(newest_src):
+            bad.append(f"{p.name}: binary built before a source it compiles - the pixels are older than the record")
         if rec.get("page_scroll") and not rec.get("scroll_proves"):
             bad.append(f"{p.name}: drawn at offset {rec.get('page_scroll')} with no sentence saying "
                        f"an offset is not a drag")
