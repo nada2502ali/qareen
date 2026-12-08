@@ -12,6 +12,24 @@
 # "error:" from idf.py build. It does not run the binary - there is no board.
 set -u
 root=$(cd "$(dirname "$0")/../.." && pwd)
+# The fast set first, because it takes four seconds and it is the set that catches everything the host can see.
+# The list is read out of the Makefile's GATES block rather than restated here: a second list is the defect the
+# suite runner was rewritten to remove, and a gate added there has to be in this set by construction.
+fast=$(cd "$root/host/render" && python3 - <<'PYFAST'
+import re
+s = open("Makefile", encoding="utf-8").read()
+block = s.split("GATES :=", 1)[1].split("\n\n", 1)[0]
+items = re.findall(r'(\S+)="([^"]*)"', block)
+print(" ".join('%s="%s"' % (k, v) for k, v in items if k not in ("protected", "sweep", "device-build")))
+PYFAST
+)
+# The suites run with the gates, not instead of them: the runner counts an empty suite list as a failure, and it
+# is right to - a run that proved nothing is not a pass.
+if ! make -s -C "$root/host/render" tests GATES="$fast"; then
+    echo "push: refused - the fast gate set is red. A push gate that lets a red set out is a build check with a"
+    echo "push: misleading name; fix the set and push again."
+    exit 1
+fi
 QAREEN_ROOT="$root" bash "$root/host/tests/device_build.sh"
 if [ $? -ne 0 ]; then
     echo "push: refused - device-build did not pass, so this tree has not been compiled for the chip."

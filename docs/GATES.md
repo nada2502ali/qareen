@@ -339,8 +339,11 @@ Two ways in, and one of them works where hooks do not. Push through the script:
 
     bash host/tests/push.sh
 
-It runs `device-build`, refuses on a red, refuses a dirty tree - what is pushed must be the tree that was
-built - and only then pushes. This environment sets `core.hooksPath` to `/dev/null`, so the hook below is
+It runs the fast gate set (the Makefile's `GATES` less the sweep and the chip build, about four seconds), then
+`device-build`, refuses on
+either being red, refuses a dirty tree - what is pushed must be the tree that was built - and only then pushes.
+A push is gated when every gate that would have caught the failure has run: a four-second set has no excuse for
+being left out, and a gate that takes ten minutes belongs in a nightly set with that said out loud. This environment sets `core.hooksPath` to `/dev/null`, so the hook below is
 inert here while looking installed; the script is the path that cannot be disabled by forgetting to install
 anything. Use both: the hook for a clone that honours it, the script everywhere.
 
