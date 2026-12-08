@@ -153,8 +153,6 @@ static void build(lv_obj_t *parent, bool set_mode)
          * cutting the boxes at the card's edge. Measured on the cardputer frame: 8 + 26 + 4 + 29 + 4 + 26 +
          * 4 + 14 + 8 = 123 px, against 127 available. */
         if (ph > 0 && ph < 170) {
-            lv_obj_set_style_pad_all(card, 6, 0);
-            lv_obj_set_style_pad_row(card, 3, 0);
             lv_obj_align(card, LV_ALIGN_CENTER, 0, 0);
             /* An explicit height here, not LV_SIZE_CONTENT: the content-sized card measured its column
              * before the digit row had laid itself out and came out short, so the boxes were still cut. On a
@@ -172,12 +170,15 @@ static void build(lv_obj_t *parent, bool set_mode)
     /* The -10 px is a nudge on a panel with room to spare. On a short panel it is the difference between a
      * card that starts inside the screen and one that starts above it, so the compact card sits at 0. */
     lv_obj_align(card, LV_ALIGN_CENTER, 0, tight ? 0 : -10);
-    lv_obj_set_style_pad_all(card, 18, 0);
+    /* The padding is set here and not earlier because these are the lines that own it: a compact value
+     * written above them was overwritten by the board-with-room value, which is how the card still came out
+     * 20 px taller than the panel it was capped to. */
+    lv_obj_set_style_pad_all(card, tight ? 6 : 18, 0);
     // A column, so nothing overlaps the title: the labels size themselves and the
     // card lays them out.
     lv_obj_set_flex_flow(card, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(card, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_row(card, 8, 0);
+    lv_obj_set_style_pad_row(card, tight ? 3 : 8, 0);
     lv_obj_set_scroll_dir(card, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(card, LV_SCROLLBAR_MODE_AUTO);
 
@@ -207,12 +208,16 @@ static void build(lv_obj_t *parent, bool set_mode)
     for (int i = 0; i < DIGITS; i++) {
         lv_obj_t *b = lv_obj_create(row);
         lv_obj_remove_style_all(b);
-        lv_obj_set_size(b, bw, 58);
+        /* The box is the tallest thing on the card, so on a short panel it is where the height is: 58 px of
+         * box plus a title, a hint and an instruction is 147 px on a screen that has 127, and the boxes were
+         * the rows that ran off the bottom. The digit is the large face on a board with room and the medium
+         * one here, which keeps the box at 34 px and every row whole. */
+        lv_obj_set_size(b, bw, tight ? 34 : 58);
         lv_obj_set_style_bg_color(b, lv_color_hex(HB_C_BG2), 0);
         lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
         lv_obj_set_style_border_color(b, lv_color_hex(HB_C_LINE), 0);
         lv_obj_set_style_border_width(b, 1, 0);
-        lv_obj_t *l = hb_label(b, "0", HB_C_TXT, f->f_xl);
+        lv_obj_t *l = hb_label(b, "0", HB_C_TXT, tight ? f->f_lg : f->f_xl);
         lv_obj_center(l);
         s_pad.box[i] = b;
         s_pad.lab[i] = l;
