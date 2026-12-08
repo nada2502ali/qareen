@@ -1,5 +1,5 @@
 Qareen register - open rows
-measured at a351453fb3e890464f545e79084524654c74b739: 58 open, 33 closed by measurement
+measured at a351453fb3e890464f545e79084524654c74b739: 59 open, 35 closed by measurement
 basis: absent = the code is not there | unreachable = the code is there and no path reaches it | measured = a number from a probe | read = a line read and quoted
 @commit = the commit the row was last measured at. unknown = the row names no commit and predates f5413be, so treat it as older than the code around it.
 
@@ -61,3 +61,4 @@ Q358 | open | measured@a351453 | the queue document cannot be counted one way (3
 Q359 | open | read@a351453 | the management token is permanent: one writer, no rotation, no expiry, and now a gate authority
 Q360 | open | read@a351453 | the class: a record true when written may mislead when read; one closure per effect
 Q361 | open | measured@a351453 | the console PIN gate covers the gated writes and not `detect reset`, which also records after acting
+Q362 | open | measured@a351453 | the rules window on a millisecond counter that wraps at 49.7 days: a 4.6h-old burst becomes a fresh ALERT (count=101 where the truth is 3), and 0 as a sentinel fires one burst six times
