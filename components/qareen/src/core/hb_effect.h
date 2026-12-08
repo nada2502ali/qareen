@@ -61,6 +61,31 @@ typedef hb_result_t (*hb_effect_body_fn)(void *ctx, hb_effect_proof_t *proof);
 
 void hb_effect_proof_set(hb_effect_proof_t *p, bool proved, const char *kind, const char *value);
 
+/* Q448: the fields a record is made of, and the one function that turns them into its body. Pure, and
+ * compiled on the host as well as the device, because the record is what the chain holds and until this
+ * existed no test could see a single field of it - the evidence for it was a grep over the call sites,
+ * which is why a record that claimed an observation it never made could sit there looking green.
+ *
+ * The write is still device-only (write_record, under HB_HOST_BUILD in hb_effect.c): this is what a
+ * record WOULD say. A green suite over it is not evidence about bytes on a card. */
+#define HB_EFFECT_REC_CAP 768
+typedef struct {
+    const char *effect_key, *effect_name;
+    int outcome;
+    bool gated;          // the gate was asked and allowed it
+    bool effect_ran;     // the call reported success
+    bool observed;       // something was read back after it
+    const char *proof_kind, *proof, *digest, *target, *source;
+    const char *token, *operator_name, *mode, *clock;
+    long time_unix;
+    unsigned long long monotonic_ms;
+    unsigned long boot_id;
+} hb_effect_record_fields_t;
+
+/* Returns the length written, or 0 when it does not fit - a record that overflows is dropped rather
+ * than truncated, because half a record reads as a whole one. */
+size_t hb_effect_record_build(char *out, size_t cap, const hb_effect_record_fields_t *f);
+
 // Gate, run, record. Returns the gate's refusal as HB_ERR_PERM without running
 // the body, or the body's own result.
 

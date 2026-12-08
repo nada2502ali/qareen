@@ -18,6 +18,34 @@ void hb_effect_proof_set(hb_effect_proof_t *p, bool proved, const char *kind, co
     snprintf(p->value, sizeof p->value, "%.63s", value ? value : "");
 }
 
+/* Q448: the body of the record, as a pure function over the fields. Compiled on the host as well as the
+ * device, so a suite can assert what a record says field by field instead of grepping the call sites. */
+size_t hb_effect_record_build(char *out, size_t cap, const hb_effect_record_fields_t *f)
+{
+    if (!out || cap == 0 || !f) return 0;
+    /* Q140: "proved":false with kind "no-read-back" meant the effect RAN and nothing observed it, and a
+     * stranger reads "not proved" as "did not happen" - the opposite, on the field that decides whether a
+     * record exonerates an operator or accuses them. So the two facts are two fields: effect_ran (the
+     * effect was invoked and the call reported success) and observed (something was read back after it).
+     * Neither implies the other. Q141: "schema" versions the record's shape, so a field added later cannot
+     * make an old bundle ambiguous. Q140: the effect is the machine key, with the display name beside it. */
+    const int n = snprintf(out, cap,
+        "{\"schema\":2,\"effect\":\"%s\",\"effect_name\":\"%s\",\"outcome\":%d,"
+        "\"gated\":%s,\"effect_ran\":%s,\"observed\":%s,\"proof_kind\":\"%s\","
+        "\"proof\":\"%s\",\"sha256\":\"%s\",\"target\":\"%s\",\"source\":\"%s\",\"token\":\"%s\","
+        "\"operator\":\"%s\",\"mode\":\"%s\",\"clock\":\"%s\",\"time_unix\":%ld,"
+        "\"monotonic_ms\":%llu,\"boot_id\":\"%08lx\"}\n",
+        f->effect_key, f->effect_name, f->outcome,
+        f->gated ? "true" : "false",
+        f->effect_ran ? "true" : "false",
+        f->observed ? "true" : "false",
+        f->proof_kind, f->proof, f->digest, f->target, f->source,
+        f->token, f->operator_name, f->mode, f->clock,
+        f->time_unix, f->monotonic_ms, f->boot_id);
+    if (n <= 0 || (size_t)n >= cap) return 0;
+    return (size_t)n;
+}
+
 #ifndef HB_HOST_BUILD
 static void write_record(hb_effect_t e, uint32_t target_ip_be, const char *source,
                          hb_result_t result, const hb_effect_proof_t *proof, bool gated)
@@ -29,36 +57,31 @@ static void write_record(hb_effect_t e, uint32_t target_ip_be, const char *sourc
         const uint8_t *b = (const uint8_t *)&target_ip_be;
         snprintf(target, sizeof target, "%u.%u.%u.%u", b[0], b[1], b[2], b[3]);
     }
-    /* Q222 grew this: the record now carries a 64-character digest as well as the proof, and a
-     * record that overflows is dropped by the guard below, not truncated - so the buffer has to
-     * be sized for the longest record, not the usual one. */
-    char rec[768];
-    /* Q140: "proved":false with kind "no-read-back" meant the effect RAN and nothing observed
-     * it, and a stranger reads "not proved" as "did not happen" - the opposite, on the field
-     * that decides whether a record exonerates an operator or accuses them. So the two facts
-     * are two fields: effect_ran (the effect was invoked and the call reported success) and
-     * observed (something was read back after it). Neither implies the other. Q141: "schema"
-     * versions the record's shape, so a field added later cannot make an old bundle
-     * ambiguous. Q140: the effect is the machine key, with the display name beside it. */
-    const int n = snprintf(rec, sizeof rec,
-        "{\"schema\":2,\"effect\":\"%s\",\"effect_name\":\"%s\",\"outcome\":%d,"
-        "\"gated\":%s,\"effect_ran\":%s,\"observed\":%s,\"proof_kind\":\"%s\","
-        "\"proof\":\"%s\",\"sha256\":\"%s\",\"target\":\"%s\",\"source\":\"%s\",\"token\":\"%s\","
-        "\"operator\":\"%s\",\"mode\":\"%s\",\"clock\":\"%s\",\"time_unix\":%ld,"
-        "\"monotonic_ms\":%llu,\"boot_id\":\"%08lx\"}\n",
-        hb_gate_effect_key(e), hb_gate_effect_name(e), (int)result,
-        gated ? "true" : "false",
-        result == HB_OK ? "true" : "false",
-        (proof && proof->proved) ? "true" : "false",
-        (proof && proof->kind[0]) ? proof->kind : "none",
-        (proof && proof->value[0]) ? proof->value : "none",
-        (proof && proof->digest[0]) ? proof->digest : "none",
-        target, source ? source : "?",
-        s->token_installed ? s->token_id : "none",
-        s->token_installed ? s->operator_name : "none",
-        hb_scope_mode_str(), hb_time_source_str(), (long)hb_time_unix(),
-        (unsigned long long)(esp_timer_get_time() / 1000), (unsigned long)hb_boot_id());
-    if (n <= 0 || (size_t)n >= sizeof rec) return;
+    /* Q222: the record carries a 64-character digest as well as the proof, and a record that overflows is
+     * dropped by the guard below, not truncated - so the buffer is sized for the longest record. */
+    char rec[HB_EFFECT_REC_CAP];
+    const hb_effect_record_fields_t f = {
+        .effect_key = hb_gate_effect_key(e),
+        .effect_name = hb_gate_effect_name(e),
+        .outcome = (int)result,
+        .gated = gated,
+        .effect_ran = (result == HB_OK),
+        .observed = (proof && proof->proved),
+        .proof_kind = (proof && proof->kind[0]) ? proof->kind : "none",
+        .proof = (proof && proof->value[0]) ? proof->value : "none",
+        .digest = (proof && proof->digest[0]) ? proof->digest : "none",
+        .target = target,
+        .source = source ? source : "?",
+        .token = s->token_installed ? s->token_id : "none",
+        .operator_name = s->token_installed ? s->operator_name : "none",
+        .mode = hb_scope_mode_str(),
+        .clock = hb_time_source_str(),
+        .time_unix = (long)hb_time_unix(),
+        .monotonic_ms = (unsigned long long)(esp_timer_get_time() / 1000),
+        .boot_id = (unsigned long)hb_boot_id(),
+    };
+    const size_t n = hb_effect_record_build(rec, sizeof rec, &f);
+    if (n == 0) return;
     /* Q142: the name is derived from the record's digest inside hb_evidence_write. */
     const hb_result_t r = hb_evidence_write("effect", rec, (size_t)n, source ? source : "effect", NULL, 0);
     /* Q201/Q199: this said "not written (-43)" for a record that was already there - the same
