@@ -98,13 +98,20 @@ static void geom_tree(lv_obj_t *o, int depth)
 // missing, which no amount of margin checking can: the two defects this was
 // written for were bands that had quietly left the screen while the frame still
 // looked finished.
-/* the cut-label row: how a page reaches a label it cut. The product has no page that scrolls yet, so every frame says
- * "none" - and the harness knob exists so the rule's second direction can be proved on a real frame rather
- * than argued: HB_REACH=scroll makes one frame claim a reach the baseline does not have, and the rule fails. */
-static const char *reach_mode(void)
+/* the cut-label row: how a page reaches a label it cut. This used to be a constant "none", justified by a
+ * sentence that was false: "the product has no page that scrolls yet". The settings page sets LV_DIR_VER and an
+ * active scrollbar on its body, and on a 240 px panel that body is about 830 px tall, so every row below the fold
+ * was recorded as lost while a person could scroll to it. A gate that answers "none" for a page that scrolls is
+ * worse than no gate: it invents a defect on every new row and it hides the real question, which is whether the
+ * cut part is reachable. "reach" is now read from the frame: a label whose overflow sits under an ancestor that
+ * scrolls vertically says "scroll", and only a label that nothing can bring back says "none".
+ *
+ * The harness knob stays, because the rule's second direction still has to be provable on a real frame rather
+ * than argued: HB_REACH=none makes one frame claim a reach it does not have, and the rule fails. */
+static const char *reach_override(void)
 {
     const char *r = getenv("HB_REACH");
-    return (r && r[0]) ? r : "none";
+    return (r && r[0]) ? r : NULL;
 }
 
 static void collect_texts(lv_obj_t *o, FILE *j, int *count, int depth, lv_area_t clip,
@@ -132,7 +139,11 @@ static void collect_texts(lv_obj_t *o, FILE *j, int *count, int depth, lv_area_t
     if (own.y2 < vis.y2) vis.y2 = own.y2;
     const int whole = (own.x1 >= clip.x1 && own.x2 <= clip.x2 &&
                        own.y1 >= clip.y1 && own.y2 <= clip.y2);
-    const int scrolls = scroll_mask || lv_obj_has_flag(o, LV_OBJ_FLAG_SCROLLABLE);
+    /* "scrolls" is asked of the direction, not of the flag: a strip that scrolls sideways cannot bring back a
+     * line that ran off the bottom, so it is not a way to reach the rest of a label. */
+    const int scrolls = scroll_mask ||
+                        (lv_obj_has_flag(o, LV_OBJ_FLAG_SCROLLABLE) &&
+                         (lv_obj_get_scroll_dir(o) & LV_DIR_VER));
     if (lv_obj_check_type(o, &lv_label_class)) {
         const char *t = lv_label_get_text(o);
         lv_area_t a;
@@ -180,7 +191,7 @@ static void collect_texts(lv_obj_t *o, FILE *j, int *count, int depth, lv_area_t
                     lv_obj_has_flag(parent, LV_OBJ_FLAG_SCROLLABLE) ? 1 : 0,
                     (unsigned)hb_text_first_missing(f, t),
                     f ? (int)f->line_height : 0, (int)vis.y1, (int)vis.y2,
-                    reach_mode());
+                    reach_override() ? reach_override() : ((whole || !scrolls) ? "none" : "scroll"));
             const char *src = hb_app_row_label_src(o);
             if (src && src[0]) {
                 fprintf(j, ",\"src\":\"");
