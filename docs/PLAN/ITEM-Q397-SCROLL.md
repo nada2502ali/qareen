@@ -74,3 +74,23 @@ Three separate things are tangled in the same function:
 2. Make the body a scroll container; render both boards at offset 0 and at 11f's offset; inspect.
 3. Harness hook `HB_SCROLL_PX` + the `check_frames` comparison.
 4. One commit per step, queue item closed at the end with the frames from the shipping commit.
+
+## What was measured before any of that was built
+
+A harness hook (`HB_SCROLL_PX`) was written, tried and reverted in the same run, and it found the
+thing this plan was wrong about.
+
+The hook found the first vertical-scrollable descendant of the active screen, scrolled it by 900 px,
+and the layout then reported `page_scroll: 900`. The frame was unchanged: 105 pixels differ between
+the scrolled frame and the plain one, and the settings page's own rows did not move - the row this
+whole row is blocked on (`Capture check`, laid out at y 918 to 933) stayed below the fold with `v:0`.
+
+So a scroll region in this tree can report an offset while nothing it holds moves on the glass. That
+is the same defect one layer deeper than this plan assumed: it is not only that the app body measures
+a scroll it never performs, it is that the page workspace's scroll region - the one `hb_ui.c:597`
+turns on when a page is taller than the panel - can carry an offset that draws nothing.
+
+The next step is therefore not "make the body scrollable" but "find which object the rows are
+children of, and whether the region `hb_ui.c` turns on is their ancestor at all". The hook is not
+kept in the tree until it can refuse a frame whose content did not move: a record that says
+`page_scroll: 900` over an unchanged picture is worse than no hook.
