@@ -1,6 +1,6 @@
 # The queue
 
-60 items: 15 closed, 2 partly done, 43 open, counted from the **State:** line on each item below, at f337eb5.
+60 items: 16 closed, 2 partly done, 42 open, counted from the **State:** line on each item below, at f05cd2f.
 
 Register: generated from the ledger under `docs/AUDIT` by `gen_register.py`, and `check_register.py` refuses a hand
 edit to it. Its counts are the ledger's and are not these. The two sets are different things and are not added
@@ -194,7 +194,7 @@ into a 42 px column and five lines, and `check_layout` fired: "T2: '33%' 20,324-
 parent 20,307-149,342", rc 1. So the check does read the place. The row stays here, closed, because a queue that
 quietly loses an item is how the next reader stops trusting it. It was item 9's defect seen from the other side: one
 asks whether a value fits its box, the other asked where the box is.
-**9. No registered string reaches the glass shortened, and the gate fails when one does.** `tree` **State:** open.
+**9. No registered string reaches the glass shortened, and the gate fails when one does.** `tree` **Done at `f05cd2f`.** **State:** closed @ f05cd2f.
 Five registered strings reach the glass shortened today: Defense.., System.., Mission.., CREDENTIAL.., and QR-0A1B..
 in the status band. One word is spelled UNPROV on the small panels and UNPROVEN at 800x480. And `check_layout.py`
 passed 66 of 66 with all of that on screen, because E3 and E5 both say "a row" and a tile is not a row: a Defense
