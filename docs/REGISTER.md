@@ -1,5 +1,5 @@
 Qareen register - open rows
-measured at 7e3afa1: 81 open, 35 closed by measurement (the open total is counted from the rows below, not carried forward)
+measured at 7e3afa1: 83 open, 35 closed by measurement (the open total is counted from the rows below, not carried forward)
 basis: absent = the code is not there | unreachable = the code is there and no path reaches it | measured = a number from a probe | read = a line read and quoted
 @commit = the commit the row was last measured at. unknown = the row names no commit and predates f5413be, so treat it as older than the code around it.
 Q220 | open | measured@a351453 | every web refusal answers 401, including "file transfer is off"
@@ -83,3 +83,5 @@ Q381 | open | read@a351453 | hb_claim_t is an enum in hb_claim.h and a struct in
 Q382 | open | read@a351453 | hb_console.h says the one command that changes the device needs the PIN; the code requires the PIN only when one is set, and scope, reboot and the radio switches all change the device
 Q383 | open | read@7e3afa1 | hb_config_init erases the whole NVS partition on a version change or a full partition, silently removing the PIN, the grants, the case id, the AP secrets and the per-case high-water rollback counts
 Q384 | open | read@7e3afa1 | qareen_start discards hb_config_init's result, so a device whose config layer failed to open boots with defaults everywhere and says nothing
+Q385 | open | read@7e3afa1 | hb_lock_clear discards both config writes, clears RAM and returns HB_OK, so a failed write leaves the PIN in flash while the device reports it removed
+Q386 | open | read@7e3afa1 | the lock console read-back proofs read hb_lock_is_set(), the static the write just set, so they can only confirm themselves
