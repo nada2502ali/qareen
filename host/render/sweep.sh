@@ -183,6 +183,35 @@ for b in $BOARDS; do
   fi
 done
 
+# Q266: the SIM tag is the harness's mark, and a device never draws it. The knob that takes it off existed and
+# nothing turned it, so the bar a device actually shows had no frame on any board. Both states are rendered here,
+# and the record says which one the board drew: fixture_tag is true where the tag survived the note and false
+# where the note displaced it, and the device-state frame must have neither the text nor the claim.
+rm -rf /tmp/hb-q266; mkdir -p /tmp/hb-q266
+for b in $BOARDS; do
+  man=../../components/qareen/boards/manifests/$b.json
+  if ! grep -qE '"width": *"[1-9]' "$man" 2>/dev/null || ! grep -qE '"height": *"[1-9]' "$man" 2>/dev/null; then
+    continue
+  fi
+  n=$((n+1))
+  if ! HB_BOARD=$b HB_STRIP_NO_SIM=1 HB_OUT_DIR=/tmp/hb-q266 ./render 03-defense-center >/dev/null 2>&1; then
+    echo "FAIL $b: Q266 the device-state bar frame was refused"; fail=$((fail+1)); continue
+  fi
+  python3 - "$b" <<'Q266' || fail=$((fail+1))
+import json, sys
+b = sys.argv[1]
+d = json.load(open("/tmp/hb-q266/03-defense-center.layout"))
+bad = []
+if any((t.get("t") or "") == "SIM" for t in d.get("texts") or []):
+    bad.append("the device-state bar still draws the SIM tag")
+if d.get("fixture_tag"):
+    bad.append("the record claims the tag is shown on a bar that carries none")
+for x in bad:
+    print("FAIL %s: Q266 %s" % (b, x))
+sys.exit(1 if bad else 0)
+Q266
+done
+
 # Q286: the note that says a page did not fit is a state no page in the tree reaches today, so it is rendered
 # as a fixture - from the tree, by this script, on every board - and the frame record plus T8 hold it to the
 # glass. HB_FIT_FORCE is the same knob the harness has for the refusal page: a frame from this proves the state
