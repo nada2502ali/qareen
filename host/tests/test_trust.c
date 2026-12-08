@@ -81,6 +81,63 @@ static hb_trust_state_t state_after(const char *pem, const char *fp, const char 
     return hb_trust_state();
 }
 
+/* C01 restart: the whole thing the product does, in the order it does it. Offer a key through the
+ * first-use path, then drop what the module keeps in RAM and re-open the store, which is what a
+ * power cycle does. A device that accepted a key at first use and reports it lost at the next boot is
+ * the worst state this feature has - worse than a refusal, because the operator has already confirmed
+ * the key and been told it was trusted. The PEM is longer than any short field so a truncated store
+ * shows up here rather than on a card in someone's hand. */
+static void test_restart_keeps_the_key(void)
+{
+    /* 119 bytes: a header, one body line and a footer. It is short because the suite's config stub
+     * holds strings in 128 bytes (stub_hal.c), and a longer key is truncated by the stub rather than
+     * by the store - which the store then catches, correctly, as a store that did not keep what was
+     * written. A real key is ~450 bytes and this suite cannot hold one; that is a gap in the stub,
+     * raised as its own row, not something to paper over by pretending the key is short. */
+    const char *pem =
+        "-----BEGIN PUBLIC KEY-----\n"
+        "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA0Z3VS5JJcds3xfn/ygWq\n"
+        "-----END PUBLIC KEY-----\n";
+    char fp[HB_TRUST_FP_HEX + 1] = "";
+    /* First use means a device that has never been provisioned: an empty store and an empty card.
+     * The rows above leave both full, and offering a key to a device that already trusts one is a
+     * different action (replacement), which is refused on purpose. */
+    hb_config_set_str("trust.pem", "");
+    hb_config_set_str("trust.fp", "");
+    card_clear();
+    hb_trust_init();
+    check("the device starts this row unprovisioned", hb_trust_state() == HB_TRUST_UNPROVISIONED);
+    check("the offered key can be fingerprinted", hb_trust_fingerprint_of(pem, fp) == HB_OK);
+    check("first use accepts a confirmed key", hb_trust_offer(7, pem, true) == HB_OK);
+    check("and the device is trusted", hb_trust_state() == HB_TRUST_TRUSTED);
+
+    /* The restart: the module keeps nothing across it. hb_trust_init() reads every fact it decides
+     * on back out of the store and the card, so this is the boot path with the RAM state gone; the
+     * store behind it is the fixture's, which is the only part of a power cycle a test can stage. */
+    hb_trust_init();
+    check("a restart keeps the device trusted", hb_trust_state() == HB_TRUST_TRUSTED);
+    check("a restart keeps the key id", hb_trust_key_id() == 7);
+    check("a restart keeps the fingerprint", strcmp(hb_trust_fingerprint(), fp) == 0);
+    if (s_fail) printf("  (after restart: %s, refusal: %s)\n", hb_trust_state_name(hb_trust_state()),
+                       hb_trust_last_refusal());
+
+    /* A key the store cannot hold whole is refused, not half stored and reported as trusted. This is
+     * the same guard as the row above, reached the other way: the write is truncated by the store
+     * rather than by the key. */
+    hb_config_set_str("trust.pem", "");
+    hb_config_set_str("trust.fp", "");
+    card_clear();
+    hb_trust_init();
+    const char *big =
+        "-----BEGIN PUBLIC KEY-----\n"
+        "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA0Z3VS5JJcds3xfn/ygWq\n"
+        "8F1uJc0m3sJ0kZ2nQ9v1yXr4pQ7lT2hC8bN6dR5sV0wY3kM9fL1eA4uG7iO2pS\n"
+        "qR4tV6wX8yZ0aB2cD4eF6gH8iJ0kL2mN4oP6qR8sT0uV2wX4yZ6aB8cD0eF2gH\n"
+        "-----END PUBLIC KEY-----\n";
+    check("a key too long for the store is refused", hb_trust_offer(7, big, true) != HB_OK);
+    check("and the device does not claim to trust it", hb_trust_state() != HB_TRUST_TRUSTED);
+}
+
 int main(void)
 {
     /* The fixture's card root, made once: stub_hal fixes the path, so the fixture writes where the
@@ -224,6 +281,7 @@ int main(void)
         check("replacement wrote its record", s_chain_writes == writes_after_first + 1);
         if (s_fail) printf("  (state now: %s, refusal: %s)\n", hb_trust_state_name(hb_trust_state()),
                            hb_trust_last_refusal());
+        test_restart_keeps_the_key();
         snprintf(cmd, sizeof cmd, "rm -rf '%s/cases/case-1'", root);
         if (system(cmd) != 0) { printf("  FAIL could not clean the temp root\n"); s_fail++; }
     }
