@@ -135,12 +135,22 @@ static void collect_texts(lv_obj_t *o, FILE *j, int *count, int depth, lv_area_t
             // box that survives the clip. With those a check can ask the question
             // this report could not answer before: is the visible part of a cut
             // line a whole number of lines, or is the frame showing a slice of one.
-            fprintf(j, "\",\"x1\":%d,\"y1\":%d,\"x2\":%d,\"y2\":%d,\"v\":%d,"
+            /* Q292: "tr" says the toolkit cut this text, and it is written here because this is where the label
+             * is in hand. The rect registry carries the same flag for the labels the toolkit measured, and the
+             * strip's note is in no rect - so T8's "untruncated" clause read a field that did not exist on the
+             * array it was reading and passed everything. A one pixel tolerance, because a chip's box is
+             * measurably narrower than its own text by that much and that is rounding, not a cut: the fixture
+             * frames report tr 0 on every board. */
+            const int tw_px = (int)lv_text_get_width(t, strlen(t), f, 0);
+            const int box_px = (int)(a.x2 - a.x1);
+            const lv_label_long_mode_t lm = lv_label_get_long_mode(o);
+            const int cut = (lm == LV_LABEL_LONG_DOT || lm == LV_LABEL_LONG_SCROLL ||
+                             lm == LV_LABEL_LONG_SCROLL_CIRCULAR) && tw_px > box_px + 1;
+            fprintf(j, "\",\"tr\":%d,\"x1\":%d,\"y1\":%d,\"x2\":%d,\"y2\":%d,\"v\":%d,"
                        "\"tw\":%d,\"lm\":%d,\"sh\":%d,\"sc\":%d,\"px1\":%d,\"py1\":%d,\"px2\":%d,\"py2\":%d,\"psc\":%d,\"miss\":%u,"
                        "\"lh\":%d,\"vy1\":%d,\"vy2\":%d",
-                    (int)a.x1, (int)a.y1, (int)a.x2, (int)a.y2, whole ? 1 : 0,
-                    (int)lv_text_get_width(t, strlen(t), f, 0),
-                    (int)lv_label_get_long_mode(o), (int)lv_obj_get_self_height(o),
+                    cut, (int)a.x1, (int)a.y1, (int)a.x2, (int)a.y2, whole ? 1 : 0,
+                    tw_px, (int)lm, (int)lv_obj_get_self_height(o),
                     scrolls ? 1 : 0,
                     (int)parent_box.x1, (int)parent_box.y1, (int)parent_box.x2, (int)parent_box.y2,
                     lv_obj_has_flag(parent, LV_OBJ_FLAG_SCROLLABLE) ? 1 : 0,

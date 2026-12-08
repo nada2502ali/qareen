@@ -3040,3 +3040,19 @@ lines that say whether the card is being written and what it holds were the two 
 The suite asserts both halves in the same commit: the file after the clear (10 lines before the fix, 0 after) and
 the counters agreeing with it (0 B, 0 lines), because a page that reports a size nothing measured is Q275's shape
 one layer up.
+
+## Q292: the field the checker read was not on the array it read
+
+T8's fourth clause read `t.get("tr")` on entries from collect_texts, and collect_texts wrote no "tr": the lookup
+returned None, `not None` is True, and the "untruncated" half of the check passed for any matching string. The flag
+existed on the rect array - main_render writes "tr" for the labels the toolkit measured - but the strip's note is in
+no rect, so the array with the flag did not hold the widget and the array that held it had no flag. The comment said
+the rect's own truncation flag was read; it was not, which is the third instance tonight of a field that reports a
+fact it did not measure.
+
+The flag is written where the label is in hand, in collect_texts, and the checker stays a reader. It is
+"long mode truncates and the text needs more than the box gives it", with a one pixel tolerance: a chip's box is
+measurably narrower than its own text by that much, and that is rounding rather than a cut. Proved on all five
+boards - the fixture note reports tr 0 everywhere - and the clause proved able to fail by setting tr 1 on the drawn
+note in a record, which turns T8 red. Truncated texts do occur naturally in the tree (the intro scenes carry them),
+so the field is not a constant zero either.
