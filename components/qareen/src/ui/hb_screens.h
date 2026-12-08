@@ -9,6 +9,12 @@ lv_obj_t *hb_screen_home_first(void);
 void hb_screen_lock_build(lv_obj_t *parent, bool set_mode);
 void hb_lock_ui_key(uint32_t key);
 void hb_screen_settings_build(lv_obj_t *parent);
+
+/* Q414's sentence, made checkable: the token row reads a mask, the tap reveals it for this visit, and
+ * leaving the page puts the mask back. The getter is the row's own text, so a check compares what the
+ * glass draws and not a second copy of the rule. */
+const char *hb_settings_token_row_text(void);
+void hb_settings_forget_reveal(void);
 /* The capability register, drawn: the list of every claim and the detail page for
  * one. Both are generated from hb_claims.h, so neither can say more than the
  * register does. */

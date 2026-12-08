@@ -99,6 +99,10 @@ static void hide_all_pages(void)
 
 static void page_show(lv_obj_t *page)
 {
+    /* Entering Settings is a new visit, and a revealed credential does not survive it. This is the one
+     * place every entry goes through - the launcher's row, the return from the lock overlay - so the rule
+     * is written once and no caller has to remember it. */
+    if (page == s_settings) hb_settings_forget_reveal();
     const int motion = (int)hb_config_get_i32("motion", 1);
     const uint32_t dur = motion ? 170 : 0;
     lv_obj_t *pages[HB_UI_PAGE_COUNT];

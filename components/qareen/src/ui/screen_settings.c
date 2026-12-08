@@ -113,6 +113,26 @@ static const char *token_row_text(void)
     return s_token_shown ? hb_netmgr_token() : "masked - press Reveal";
 }
 
+const char *hb_settings_token_row_text(void) { return token_row_text(); }
+
+void hb_settings_forget_reveal(void)
+{
+    /* The promise is that the reveal lasts one visit. It was a file static with one write and no reset, so
+     * one tap drew the token on every later visit for the life of the process, before anyone touched
+     * anything. The reset lives here and is called when the page is entered, not when it is rebuilt: a
+     * refresh rebuilds the page after the tap, and a reset there would put the mask back under the finger
+     * that just asked for the token.
+     *
+     * HB_SETTINGS_KEEP_REVEAL makes the reset do nothing, so the proof's second direction is shown on a real
+     * run rather than argued: with the knob set, the return line reads the token and token_proof.sh fails. */
+    if (getenv("HB_SETTINGS_KEEP_REVEAL")) return;
+    if (!s_token_shown) return;   /* nothing is revealed, so there is nothing to redraw */
+    s_token_shown = false;
+    /* The mask is a string the page built, not a rule the label applies, so clearing the flag is not enough:
+     * the page has to be rebuilt or the token stays on the glass with the flag saying it should not be. */
+    hb_ui_refresh_settings();
+}
+
 static void token_reveal_cb(lv_event_t *e)
 {
     (void)e;

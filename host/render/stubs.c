@@ -236,12 +236,21 @@ uint32_t hb_lock_wait_s(void) { return 0; }
 const char *hb_lock_claim(void) { return "PIN locks this screen, not the flash"; }
 
 // ---- management surface (no radio in the harness) ---------------------------
-bool hb_netmgr_ap_running(void) { return false; }
+/* The token row only draws while the access point is up, and the host build has no radio, so the harness
+ * sets the two facts the row reads - the same shape hb_lock_set_fake() has for the lock. */
+static bool s_fake_ap;
+static const char *s_fake_token = "----------------";
+bool hb_netmgr_ap_running(void) { return s_fake_ap; }
+void hb_netmgr_set_fake_ap(bool on, const char *token)
+{
+    s_fake_ap = on;
+    if (token && token[0]) s_fake_token = token;
+}
 hb_result_t hb_netmgr_ap_start(void) { return HB_OK; }
 void hb_netmgr_ap_stop(void) {}
 const char *hb_netmgr_ap_ssid(void) { return "QAREEN-0000"; }
 const char *hb_netmgr_ap_pass(void) { return "----------------"; }
-const char *hb_netmgr_token(void) { return "----------------"; }
+const char *hb_netmgr_token(void) { return s_fake_token; }
 bool hb_netmgr_xfer_enabled(void) { return false; }
 hb_result_t hb_netmgr_set_xfer(bool on) { (void)on; return HB_OK; }
 /* The AP and transfer effects are real bodies in hb_netmgr.c, which the harness

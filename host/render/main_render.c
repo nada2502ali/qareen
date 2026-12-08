@@ -30,6 +30,7 @@
 #include "hb_widgets.h"
 #include "hb_caps.h"
 #include "hb_lock.h"
+#include "hb_netmgr.h"
 #include "hb_screens.h"
 #include "hb_perm.h"
 #include "stubs.h"
@@ -1316,6 +1317,31 @@ int main(int argc, char **argv)
         settle(400);
         dump("lock-unlocked");
         printf("after PIN: current app '%s'\n", hb_ui_current_app());
+        return 0;
+    }
+
+    // "token": Q414's sentence, checked instead of described. The row is drawn, the token row's own text is
+    // read, the Reveal button is pressed the way a finger presses it, and then the page is left and entered
+    // again. A reveal that outlives the visit shows up as the third line reading the token, which is the
+    // defect this mode exists for: it was a file static with one write and no reset.
+    if (argc > 1 && !strcmp(argv[1], "token")) {
+        hb_netmgr_set_fake_ap(true, "0123456789abcdef");
+        /* The page is built once at start-up, when the access point is down and the token row does not
+         * exist; the row is built now, so the fixture has to ask for the rebuild the way a refresh does. */
+        hb_ui_refresh_settings();
+        hb_ui_show_settings();
+        settle(200);
+        printf("token|entry=%s\n", hb_settings_token_row_text());
+        lv_obj_t *rev = find_clickable_with_text(lv_screen_active(), "Reveal");
+        printf("token|button=%s\n", rev ? "found" : "missing");
+        if (rev) lv_obj_send_event(rev, LV_EVENT_CLICKED, NULL);
+        settle(200);
+        printf("token|tap=%s\n", hb_settings_token_row_text());
+        hb_ui_show_home();
+        settle(200);
+        hb_ui_show_settings();
+        settle(200);
+        printf("token|back=%s\n", hb_settings_token_row_text());
         return 0;
     }
 

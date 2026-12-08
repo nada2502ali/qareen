@@ -95,6 +95,7 @@ GATES := \
   stubs="python3 ../tests/check_stubs.py" \
   hooks="python3 ../tests/check_hooks.py" \
   reach="python3 ../tests/check_reach.py" \
+  token="bash token_proof.sh" \
   caps="python3 ../tests/check_caps.py" \
   queue="python3 ../tests/check_queue.py" \
   release="python3 ../tests/check_release.py" \
