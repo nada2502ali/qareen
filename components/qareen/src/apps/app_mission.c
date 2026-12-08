@@ -209,17 +209,6 @@ static void render(void)
             }
         }
     }
-    /* 11n/11o: the key the device trusts had no reader on any surface. The operator's question is
-     * "which key am I trusting", and the answer is the id the evidence records carry plus a
-     * fingerprint they can hold against the card. 64 hex is wider than any card, so the note gives
-     * the start and says it is the start - enough to compare, not enough to fake. A note rather than
-     * a row: a row ellipsises, and a fingerprint cut off mid-hex is worse than none. */
-    if (hb_trust_state() == HB_TRUST_TRUSTED) {
-        char line[112];
-        snprintf(line, sizeof line, "Trusted key %lu, fingerprint starts %.8s",
-                 (unsigned long)hb_trust_key_id(), hb_trust_fingerprint());
-        hb_app_note(s_body, line, HB_C_TXT2);
-    }
     if (hb_ui_header_in_box()) hb_app_row(s_body, "Record", hb_ui_app_axes_values(), HB_C_TXT2);
     hb_app_row(s_body, "Bound", hb_scope_mode_str(), HB_C_TXT2);
     {
@@ -249,6 +238,17 @@ static void render(void)
     hb_app_row(s_body, "Token", sc->token_installed ? sc->token_id : "none",
                hb_scope_confirmed() ? HB_C_OK : HB_C_WARN);
     hb_app_row(s_body, "Operator", sc->token_installed ? sc->operator_name : "-", HB_C_TXT2);
+    /* 11n/11o: the key the device trusts had no reader on any surface. The operator's question is
+     * "which key am I trusting", and the answer is the id the evidence records carry plus a
+     * fingerprint they can hold against the card. 64 hex is wider than any card, so the note gives
+     * the start and says it is the start - enough to compare, not enough to fake. A note rather than
+     * a row: a row ellipsises, and a fingerprint cut off mid-hex is worse than none. */
+    if (hb_trust_state() == HB_TRUST_TRUSTED) {
+        char line[112];
+        snprintf(line, sizeof line, "Trusted key %lu, fingerprint starts %.8s",
+                 (unsigned long)hb_trust_key_id(), hb_trust_fingerprint());
+        hb_app_note(s_body, line, HB_C_TXT2);
+    }
     /* Q213: this row was labelled "Expiry" and drew the mode string, so the answer to "when does my
      * authority end" was "session cap". Two rows now, because they are two facts: the bound is what
      * kind of limit it is (and whether the instant can be trusted), the expiry is the instant. */
