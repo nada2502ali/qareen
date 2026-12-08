@@ -4,8 +4,20 @@
 #include <dirent.h>
 #include <sys/stat.h>
 #include <string.h>
+#include <limits.h>
+
+#ifndef NAME_MAX
+#define NAME_MAX 255
+#endif
 
 static lv_obj_t *s_body;
+
+/* A name on the card can be NAME_MAX bytes. The fit loop appends "..." and the extension to it, so the
+ * buffer has to hold a whole name plus those: it was 64, which meant a long name lost the extension - the
+ * one part fit_name exists to keep - and the target compiler refused the file outright for it
+ * (-Wformat-truncation, which no host gate sees because no host gate compiles this page). */
+#define FIT_MAX (NAME_MAX + 16)
+_Static_assert(FIT_MAX >= NAME_MAX + 3 + 7, "the fit buffer must hold a whole name, an ellipsis and an extension");
 
 /* A filename carries its meaning in its last few characters as well as its first: a row that shortens
  * "assessment-2026-12-08T0112.pcap" to "assessment-2026-12-0..." has lost the only part that says what kind
@@ -22,7 +34,7 @@ static void fit_name(const char *name, lv_coord_t box, char *out, size_t n)
     size_t stem = strlen(name);
     if (dot && dot != name && strlen(dot) <= 6) { snprintf(ext, sizeof ext, "%s", dot); stem = (size_t)(dot - name); }
     for (size_t keep = stem; keep > 0; keep--) {
-        char t[64];
+        char t[FIT_MAX];
         snprintf(t, sizeof t, "%.*s...%s", (int)keep, name, ext);
         lv_txt_get_size(&sz, t, hb_fonts()->f_sm, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
         if (sz.x <= box) { snprintf(out, n, "%s", t); return; }
@@ -63,7 +75,7 @@ static void list_dir(const char *path, int depth)
         lv_point_t vsz;
         lv_txt_get_size(&vsz, right, hb_fonts()->f_sm, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
         const lv_coord_t box = lv_obj_get_content_width(s_body) - vsz.x - 8;
-        char label[64];
+        char label[FIT_MAX];
         fit_name(e->d_name, box, label, sizeof label);
         hb_app_row(s_body, label, right, is_dir ? HB_C_BLUE : HB_C_TXT2);
         if (is_dir && depth < 1) list_dir(full, depth + 1);
