@@ -2,6 +2,7 @@
 #include "hb_sys.h"
 #include "hb_claims.h"
 #include "hb_lock.h"
+#include "hb_perm.h"
 #include "hb_scope.h"
 #include "hb_time.h"
 #include "hb_versions.h"
@@ -97,6 +98,8 @@ static void help(void)
     printf("  lock set <pin>  set a 4-8 digit PIN, only when none is set\n");
     printf("  lock clear <pin> clear it, PIN required\n");
     printf("  change a PIN     lock clear <old pin>, then lock set <new pin>\n");
+    /* Q399: the revoke-everything write, and the console's help lists every command the dispatch answers. */
+    printf("  perm revoke-all clear every permission grant, PIN required\n");
     printf("  join <ssid> [pass]   join a network\n");
     printf("  ap on|off       management access point (the token is on Settings)\n");
     printf("  xfer on|off     file transfer page (token still required)\n");
@@ -225,6 +228,17 @@ static uint8_t sec_class(const char *name)
     if (!strcmp(name, "WPA3-trans")) return HB_CLASS_WPA3_PSK_TRANS;
     if (!strcmp(name, "WPA3-ent")) return HB_CLASS_WPA3_ENT;
     return HB_CLASS_OPEN;
+}
+
+/* Q399: hb_perm_revoke_all() was complete - it persists and it logs - and nothing called it, so the only way to
+ * clear a grant was to flip every bit by hand. This is the body the gated write runs, so revoking everything
+ * needs the same proof at the console as any other write. */
+static hb_result_t body_perm_revoke_all(void *ctx, hb_effect_proof_t *proof)
+{
+    (void)ctx;
+    (void)proof;
+    hb_perm_revoke_all();
+    return HB_OK;
 }
 
 static bool console_write_effect(const char *name, hb_effect_t eff, hb_effect_body_fn body, void *ctx)
@@ -438,6 +452,10 @@ static void run(char *line)
     }
 
     // Writes.
+    if (!strcmp(line, "perm") && arg && !strcmp(arg, "revoke-all")) {
+        if (console_write("perm-revoke-all", body_perm_revoke_all, NULL)) printf("all permissions revoked\n");
+        return;
+    }
     if (!strcmp(line, "lock")) {
         if (!strncmp(arg ? arg : "", "set ", 4)) {
             wargs_t w; memset(&w, 0, sizeof w);

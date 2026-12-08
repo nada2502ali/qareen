@@ -260,7 +260,7 @@ static inline const char *hb_gate_decision_name(hb_gate_decision_t d)
         return "refused: this device could not check the image it booted";
     case HB_GATE_REFUSED_SCOPE:    return "refused: no valid scope token";
     case HB_GATE_REFUSED_TOKEN:    return "refused: the token does not cover this action";
-    case HB_GATE_REFUSED_PERM:     return "refused: capability not granted";
+    case HB_GATE_REFUSED_PERM:     return "refused: capability not granted - grant it in Settings > Permissions";
     case HB_GATE_REFUSED_AUTHORITY: return "refused: this effect does not accept that authority";
     case HB_GATE_REFUSED_UNRECORDED: return "refused: the authorisation could not be recorded";
     default:                       return "refused";

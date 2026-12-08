@@ -1014,7 +1014,7 @@ void hb_ui_open_app(const char *id)
             : r == HB_ERR_UNRECORDED
             ? "The device could not write the authorisation record. Check the card, then start it again."
             : r == HB_ERR_PERM
-            ? "Grant the permissions it declares, then start it again."
+            ? "Grant the permissions it declares in Settings, then start it again."
             : r == HB_ERR_STATE
             ? "Arm it first: this application asks for a confirmation before it runs."
             /* Q391: the sentence names the resource and who holds it when the hook gave one. When it did not,
