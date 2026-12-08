@@ -1,5 +1,6 @@
 #include "hb_hal.h"
 #include "hb_gate.h"
+#include "hb_effect.h"
 #ifndef HB_HOST_BUILD
 #include "esp_wifi.h"
 #endif
@@ -156,9 +157,22 @@ hb_result_t hb_hal_radio_acquire(const char *owner, hb_radio_mode_t mode, hb_eff
 {
     if (!owner || !owner[0] || !out) return HB_ERR_ARG;
     *out = HB_LEASE_NONE;
-    /* Q437: the decision is taken where the radio is taken. A refusal ends it here, so nothing runs on
-     * a radio the gate did not allow, and the record is written by the gate rather than by the app. */
-    {
+    /* Q440: passive observation takes no scope bit. It names no target and nothing is acted on, so the
+     * scope has nothing to judge - a CIDR cannot describe listening - and requiring one stopped the five
+     * apps on every device that had not been re-provisioned. It is recorded ungated with a fixed reason,
+     * the shape the console's detect-reset uses for a deliberate no-gate effect, so the record still says
+     * what the device did rather than leaving a hole where an authorisation would be.
+     *
+     * Q437: every other effect is decided where the radio is taken. A refusal ends it here, so nothing
+     * runs on a radio the gate did not allow, and the record is written by the gate rather than the app. */
+    if (effect == HB_EFFECT_RADIO_RX) {
+        hb_effect_proof_t proof;
+        memset(&proof, 0, sizeof proof);
+        proof.proved = true;
+        snprintf(proof.kind, sizeof proof.kind, "%s", "passive");
+        snprintf(proof.value, sizeof proof.value, "%s", "no target, nothing acted on");
+        hb_effect_record_ungated(HB_EFFECT_RADIO_RX, 0, "radio:passive", HB_OK, &proof);
+    } else {
         const hb_gate_decision_t d = hb_gate_check_target(effect, target_ip_be, HB_AUTH_SCOPE_TOKEN);
         if (d != HB_GATE_ALLOW) {
             s_refusals++;
