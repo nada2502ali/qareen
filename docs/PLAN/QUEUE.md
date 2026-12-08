@@ -80,6 +80,9 @@ Refusals inside the gate are written down; a target refused for being outside th
 record that does not fit is discarded silently while the action is still allowed.
 *Why here:* the case file's honesty is the product. Late cost: the more surfaces land before it, the more places
 learn to fail silently and have to be found again.
+**Partial work exists and is not applied:** stash `q219` (`dc23f5d`) adds a "Chain records" row to the mission screen
+reading "N written, M FAILED" from `hb_effect_record_stats()`. It is a start on the screen half only - the counting
+and the record still are not written - and it is kept as a stash, not in the tree.
 
 **4. Something on the device reads every field it writes.** `tree`
 The general rule behind Q302: a field with no reader is a field that stops meaning what its name says and nothing
@@ -122,6 +125,9 @@ revocation) and now waits on exactly three things from the firmware: a DS RSA-30
 of that key id and the protection bits; and this writer. It cannot half-close: its C13 refuses a certificate for
 one label with a case from another and prints both values, and without a certificate C13 reports not run rather
 than passing on the label; C14 needs a QRCK1 checkpoint signed under that key. All three or none.
+**Of the three, the readback matters most and is the cheapest:** without it nobody can prove the key that was
+written is the key protecting anything, and a station verifying a device it cannot interrogate is verifying a claim
+rather than a state. The key and the readback sit under item 13's fuse decision; the writer does not.
 **The decision this item does not make:** the key half needs a DS key, which means burning the HMAC eFuse key that
 protects the DS key blob, and the standing rule is "do not burn fuses" on any real device. There is also no
 `esp_ds` call anywhere in `components/` today, so the readback cannot be produced here at all. The tree half
@@ -179,6 +185,36 @@ whether it fits is a check that cannot fail, and it is the one item in this band
 both point at. Q307, the value-column row kept closed below, was the same defect from the other side. Late cost: every new string on
 every new page is a silent shortening until the gate exists.
 
+**9a. Two radio owners on one band, because the glyphs never read the owner (C04).** `tree`
+`hb_widgets.c:730-731` colours the Wi-Fi and BLE glyphs from `st->wifi_up` and `st->bt_up` and never from the owner,
+so a band holding `monitor` draws the BLE glyph lit beside it, and a band holding `ble` keeps the Wi-Fi glyph lit. The
+research sweep found both directions: four frames of 88 (`t-deck/03-defense-center`, `t-deck/10-csi-motion`,
+`big/03-defense-center`, `big/10-csi-motion`) and the mirror case, which diffs to a 49x10 px box at the owner-word slot
+and nothing else. `owner` and `hb_hal_radio_mode()` are already in scope at `:703`.
+The fix is one conditional: when an owner holds the radio, dim the non-owning glyph to `HB_C_DISABLED`. No layout
+change. The register row stays worded "no screen names two owners" until this lands - it does not close on the
+stronger sentence, because the owner mark itself is hidden whenever nothing holds the radio, so a held frame and an
+idle frame are otherwise indistinguishable at a glance.
+*Why here:* it is a screen that says something untrue about the radio, it is one conditional, and it is what makes
+the C04 row provable rather than weaker-worded.
+
+**9b. One way for a refusal to reach the glass, because three paths drop it (Q351, Q352, and Q353's sibling).**
+`tree`, and the shape is `him`
+Three paths decide something and tell nobody:
+- `app_defense.c:141-145` logs "radio busy: <owner>" and returns. On t-embed and cardputer the band carries no owner
+  word, so a refused START is completely silent and reads as a dead button (Q351).
+- `app_wifi.c:100-105` logs, sets `s_dirty`, clears `s_busy`: the spinner stops and the list refreshes, and the reason
+  appears nowhere (Q351).
+- `app_mission.c:107` logs `hb_scope_last_refusal()` and calls `render()`, but that function has exactly one reader in
+  the whole tree, that log line, so the page redraws unchanged. An operator installing a bad token is told nothing on
+  the one screen where "signature does not verify" is the message they need (Q352).
+A refusal the operator cannot see is not a refusal, it is a log entry. The shape he asked for is one mechanism, not
+three: a single way for a refusal to reach the glass that every app uses, appearing on the two small panels or it does
+not count as a fix. The work before any code is the option and its width cost on a 170x320 band - a drawn refusal
+line in the band, or a one-line notice on the page - and which panels can carry it at all. Neither is chosen here.
+*Why here:* it is the same defect as 9a from the other side - the screen not saying what the device decided - and it
+is three call sites of one missing mechanism rather than three fixes.
+
 **10. One Back, always visible, always the same (GUI pattern 6).** `tree`
 No app adds a `BACK` cell; the only `BACK` string in the tree is a launcher tile action, and back today is the
 physical key (encoder press, trackball Esc, keyboard backspace, all mapped to `HB_KEY_BACK` in `hb_hal_input.c`).
@@ -199,6 +235,21 @@ record, a gate nothing calls, and nothing.
 *Why here:* a token is only worth minting for an effect the gate actually stops. Late cost: the station and the
 token work land on a gate that decides half of what its own header claims.
 
+**11b. The card write on the web path is recorded, not gated (Q353).** `tree`
+`hb_web.c:324-342` records the inbox card write with `hb_effect_record(HB_EFFECT_CARD_WRITE, ...)` and never calls
+`hb_gate_check`; the proof string says "ungated: management token". One effect class, two authorities. The inbox is
+the directory `app_mission.c:100-105` reads a token from, so a client holding the management token with transfer on
+can place the file the operator then presses install on as a signed scope.
+The decision is his and it is the gate, not a narrower sentence: call `hb_gate_check` on that path with the management
+token as the authority, and have the record name that authority. A narrowed claim would leave a card write the gate
+never approved, and the chain could then no longer tell "the gate approved this" from "the HTTP path decided for
+itself".
+**The finding this item has to settle first:** whether the management token can be expressed as an authority in the
+current gate interface at all. If it cannot, that is the finding to report before any code - not a reason to route
+around the gate.
+*Why here:* it is an effect the gate only pretends to decide (item 11) on the one path where a file arriving over the
+network becomes something an operator installs, and it is error class, not a feature.
+
 **12. One plan, one numbering.** `tree`
 The planning documents disagree with the tree and with each other: `docs/PHASES.md` still says the input drivers are
 "not written" and they are; `docs/PLAN-MASTER.md` numbers phases 0 to 5 while the four-phase queue numbers four and
@@ -208,7 +259,7 @@ morning that the phases had not moved; part of that is that the documents still 
 *Why here:* it is a half-day, and it is the map every other item is read against. Late cost: he keeps reading a
 status page that is wrong in our favour.
 
-**11a. The CBMC fill proof does not prove anything yet.** `tree`
+**11a. The CBMC fill proof does not prove anything yet.** `tree` **Done at `d70576b`, and `c004bf8` for the token bound.**
 `fill_proof` is the proof that a refused token writes nothing to the scope. It has not compiled for some time -
 its stubs had drifted from the headers (`hb_crypto_verify_msg`, `hb_event_publish_simple`) - so it has been
 counted as a passing proof while it was not a proof at all. With the stubs brought back into line
@@ -231,6 +282,20 @@ counted as a passing proof while it was not a proof at all. With the stubs broug
 was not - and it is cheap now, while the proof is still small enough to read. Late cost: the one proof that
 stands between a refused token and a scope write stays unproven, and a token's lifetime stays unbounded in a
 place nobody is looking.
+
+**What closed it.** The unwinding assertion in `hb_claim_by_id` went with the bound derived from the claim table
+(`run.sh`), and `fill_proof`'s `--unwind 4` became 96, measured: 64 fails the assertion, 96 verifies. The overflow on
+`t.not_after - now` went with `HB_TOKEN_MAX_WINDOW_S` at `c004bf8` - bounded at verify, clamped where the span is used,
+with a ceiling in the minter. The `vsnprintf` assertion went with the same measured bound and `--unwinding-assertions`
+left on.
+**And the part nobody had noticed:** F1a, the assertion that a refused token leaves the scope untouched, was
+unreachable. CBMC zero-initializes objects with static storage, so the stub's `g_verify` was the constant `HB_TOKEN_OK`
+and the block's `assume(g_verify != HB_TOKEN_OK)` had no satisfying path: every assertion in the refusal branch was
+vacuously true. Three plants stayed green - deleting the refusal, writing `s_scope.token_installed` inside the refusal
+branch, and writing it at function entry - which is how this proof came to report a colour it had not earned twice
+over. `--nondet-static` makes the block reachable, and `host/tests/cbmc/plants/fill_plants.sh` requires all three
+plants to fail it, in the tree, so a dropped flag is a red gate rather than a quiet green. The same drift was in
+`gates.yml`, which carried its own copy of every proof with flags that could not pass; it calls `run.sh` now.
 
 *Item 11a is numbered by letter so that the rest of the queue keeps its numbers; it belongs in this band,
 after item 11, because it is a gate that reports a colour it has not earned.*
@@ -281,6 +346,17 @@ and a mount failure makes the boot UNCHECKED and allowed. The code comment names
 internal partition, NVS, or the manifest region inside the app image - and records his leaning (keep it allowed for
 now, because failing closed would break every development board) as a leaning, not a decision. This belongs with
 the station decision because it decides where the key and the manifest live.
+
+**31. A radio owner on the two small panels, as a design choice.** `him`
+The owner indicator renders on 4 of 88 frames and is absent from every frame on cardputer and t-embed-cc1101; on
+t-embed the defense band and the Wi-Fi Lab band are pixel-identical. The board the selector builds for shows no radio
+state at all. An indicator that exists in code and renders nowhere on the board we ship is the same shape as a path
+that is gated and that nobody can walk, which is why this is not a note.
+He asked for the smallest option that puts a radio owner on a 170x320 band, with the cost in band width, rather than
+a choice made for him. That measurement is the work: two or three candidate placements, each measured against the
+170x320 budget (25 px status band, 18 px header, 14 px footer, 89 px of content at 240x135 per the earlier
+measurement), and what each costs the band it sits in.
+*Why here:* it needs his decision, and nothing in band 1 waits on it.
 
 ### Band 3: the GUI/UX session (his third ask)
 
@@ -436,6 +512,11 @@ between them is what changed, because the audit turned up design work that no ph
 The queue is worth nothing if it is a snapshot. New findings are landing faster than they did this morning, and the
 order has to survive them without being re-argued each time. Three rules:
 
+- **Every documented route gets asked whether anything reaches it.** RECOVERY.md and the console list name routes an
+  operator can take; twice in one document the answer was "one exists and nothing reaches it" (`hb_config_erase()`
+  with no caller, and an SD card the tree does not have). When either is revised, the question is asked line by line
+  and the answer written next to the route: the function that implements it, or the sentence that says the route is a
+  workstation one.
 - **A new finding lands in the band it belongs to**, with one line saying which band and why. Nothing is appended to
   the top by default: the top is for the things that make the rest cheaper, and a defect that does not do that goes
   where its class goes.
