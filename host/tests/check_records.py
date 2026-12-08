@@ -74,9 +74,15 @@ def main():
                 # A definition is not a call, a console effect body is called by console_write_effect()
                 # in the function that owns the record, and a thin wrapper in the same module delegates
                 # to the function that does the work.
+                # Q337: a gated effect's body is called by the gate, and the record is the gate's.
+                # The signature is the marker: a function that takes hb_effect_proof_t *proof is a
+                # body callback, so the call inside it is recorded one level up. Without this the
+                # check was red on a correct tree (hb_baseline_body), which is why nothing ran it.
+                header = "\n".join(lines[max(0, start - 2):start + 3])
                 if fname and (fname == call.rstrip("(") or fname.startswith("body_")
                               or call.rstrip("(").startswith(fname)
-                              or call.rstrip("(") in fname):
+                              or call.rstrip("(") in fname
+                              or "hb_effect_proof_t" in header):
                     continue
                 checked += 1
                 if any(r in body for r in RECORD_PATHS):
