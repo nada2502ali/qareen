@@ -263,5 +263,13 @@ line is deleted when the suite names the id, not renewed.
 
 The count on the day it went in: 17 rows are BUILT, none of them is named by a suite,
 and all 17 carry a line. The suites that would name them already exist - evidence,
-log, console, detect, pins - so the debt is real and closable, and the gate fails
-today if a row is added as BUILT without either a test or a line.
+log, console, detect, pins - so the debt is real and closable.
+
+The file carries its own ratchet, `# ceiling: N`, because a debt list becomes an
+exemption list the moment it can grow. A new BUILT row that arrives with a line
+instead of a test pushes the count past the ceiling and fails. A line deleted
+without lowering the ceiling fails too, so the number in the file is the number of
+debts and never a standing allowance. Both directions are measured: adding a line
+under a planted row prints "18 unbacked claims, ceiling is 17: the debt list may
+only shrink", and leaving the ceiling at 18 with 17 lines prints "lower it to 17
+in the same commit".

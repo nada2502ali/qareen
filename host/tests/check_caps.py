@@ -21,9 +21,13 @@ def main() -> int:
     src = CLAIMS.read_text()
     built = [(i, n) for i, n, d in ROW.findall(src) if d == "HB_DEC_BUILT"]
     allowed = {}
+    ceiling = None
     if ALLOW.exists():
         for line in ALLOW.read_text().splitlines():
             line = line.strip()
+            if line.startswith("# ceiling:"):
+                ceiling = int(line.split(":", 1)[1].split()[0])
+                continue
             if not line or line.startswith("#"):
                 continue
             cid, _, reason = line.partition(" ")
@@ -46,6 +50,20 @@ def main() -> int:
     if bad:
         for b in bad:
             print(f"check_caps: {b}")
+        return 1
+    # The debt list may only shrink. A ceiling in the file is the ratchet: a new BUILT row that arrives with a
+    # line instead of a test pushes the count past it and fails here, and a line deleted without lowering the
+    # ceiling fails too, so the number in the file is the number of debts and never a standing exemption.
+    if ceiling is None:
+        print("check_caps: caps-unbacked.txt has no `# ceiling: N` line; the debt list needs its ratchet")
+        return 1
+    if len(allowed) > ceiling:
+        print(f"check_caps: {len(allowed)} unbacked claims, ceiling is {ceiling}: the debt list may only shrink. "
+              f"A new BUILT row needs a test that names it, not a line here.")
+        return 1
+    if len(allowed) < ceiling:
+        print(f"check_caps: {len(allowed)} unbacked claims but the ceiling still says {ceiling}: lower it to "
+              f"{len(allowed)} in the same commit, so the file cannot keep room for a debt that is gone")
         return 1
     print(f"check_caps: {len(built)} built claims, {named} named by a test, {len(allowed)} unbacked with a reason")
     return 0
