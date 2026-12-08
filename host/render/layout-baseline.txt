@@ -1,22 +1,25 @@
-# Cut labels with no reach. This file is EMPTY on purpose: the four entries it used to hold excused a real
-# layout defect, and an excuse is not a fix.
-# Format: board|page|first 60 chars of the label. This file can only shrink: an entry whose page learns to
-# reach its content must be deleted, and check_layout.py fails if it is left behind.
-# Regenerated at b9de460 from the corrected generator, which now emits only cut labels whose reach is none:
-# 730 entries -> 4 -> 0. ac1c230 and f0cc364 did the work; b9de460 carries it. Q490.
-# The four that were here were one defect, and it is named so the red had an owner: at b9de460 screen_lock.c:136
-# asked hb_card() for a card 250 px tall, :145 aligned it LV_ALIGN_CENTER with a -10 offset, and :154 cleared
-# LV_OBJ_FLAG_SCROLLABLE. On the cardputer's 240x135 panel that put the card's top edge at y=-68, so
-# "LOCKED" / "SET PIN" (y=-50..-24) and the claim line (y=-15..14) were drawn above the panel and no gesture
-# reached them. Those line numbers are b9de460's; at 6f3e990 the card is :141 content-sized with the tight
-# branch at :156-161 and the zero offset at :172.
-# Q492 is closed at 6f3e990 and this file is empty because the card was sized, not because the four entries
-# were dropped: the sweep there is 270 frames, 0 failed, 0 T13 lines. Until 6f3e990 the sweep was RED on 2
-# frames - cardputer lock and lockset-entry, 4 labels - and that red was the point: a gate that is green
-# because four labels are excused is a gate reporting a pass it cannot fail.
-# This header then went on claiming that red after the card was fixed, which is Q502: the file whose whole job
-# is to record what the sweep currently excuses was itself asserting a state the sweep no longer printed. The
-# state of the sweep is what `make -s sweep` prints; a sentence here is not a measurement of it. It was wrong
-# in both directions inside one night - it excused a defect that was real, and then narrated a red that no
-# longer existed - and a header that narrates a red which no longer exists teaches the next reader to
-# distrust the file in the other direction. Read the last line of the sweep before editing this one.
+# Cut labels with no reach. This file is EMPTY on purpose: it records what the sweep currently excuses, and an
+# excuse is not a fix. Format: board|page|first 60 chars of the label. It can only shrink - an entry whose page
+# learns to reach its content must be deleted, and check_layout.py fails if it is left behind.
+#
+# What it held, and why it is empty. Q490: the generator emitted every cut label and the reach field was a
+# constant, so 730 entries could not tell a label a person can scroll to from one that is cut for good. The
+# corrected generator emitted only reach=none: 730 -> 4 -> 0, ac1c230 and f0cc364 doing the work and b9de460
+# carrying it.
+# Those four were one defect, and it is named so the red had an owner. At b9de460 screen_lock.c:136 asked
+# hb_card() for a card 250 px tall, :145 aligned it LV_ALIGN_CENTER with a -10 offset and :154 cleared
+# LV_OBJ_FLAG_SCROLLABLE, so on the cardputer's 240x135 panel the card's top edge sat at y=-68 and
+# "LOCKED" / "SET PIN" (y=-50..-24) and the claim line (y=-15..14) were drawn above the panel, with no gesture
+# able to reach them. At 6f3e990 the card is sized from its content (:141, the tight branch at :156-161, the
+# zero offset at :172), the sweep there is 270 frames, 0 failed, 0 T13 lines, and Q492 closed on that frame.
+# This file is empty because the card was sized, not because four labels were dropped. A gate that is green
+# because four labels are excused is a gate reporting a pass it cannot fail, and the red that came before this
+# empty file was the point of it.
+#
+# Q502 is the other direction, and it is why the last line here exists. After the card was fixed this header
+# went on narrating that red - the file whose whole job is to record what the sweep currently excuses was
+# itself asserting a state the sweep no longer printed. It has now been wrong in both directions inside one
+# night: it excused a defect that was real, and then described a red that no longer existed. A header that
+# narrates a red which no longer exists teaches the next reader to distrust the file in the other direction.
+# The state of the sweep is what `make -s sweep` prints, and its last line is to be read before this header is
+# edited. A sentence here is not a measurement of it.
