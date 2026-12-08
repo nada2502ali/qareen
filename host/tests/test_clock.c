@@ -48,12 +48,12 @@ int main(void)
 
     hb_sys_init();
     hb_sys_tick();
-    /* The row's model is the row: screen_settings.c asks hb_sys_time_str() and no longer answers "--" for
-     * itself, so this compares the one function both surfaces call. Written the old way - clock_set ? ... :
-     * "--" - the assertion could not pass once the strip said "--:--", because it was testing the settings
-     * page's old second opinion rather than the agreement Q268 asks for. */
-    const char *row = hb_sys_time_str();
-    check("the strip and the settings row agree", strcmp(strip, row) == 0, true);
+    /* The cross-surface assertion used to live here and could not fail: once screen_settings.c asks
+     * hb_sys_time_str() too, "the strip and the settings row agree" compares that function with itself,
+     * and removing the guard from it leaves the comparison passing while both surfaces draw a wrong
+     * time. The agreement is a fact about drawn text, so it is checked where the text is drawn:
+     * host/render/check_time_surfaces.py reads the status strip and the Clock row out of the frame and
+     * compares them, in both clock states. This suite keeps the rules a function can hold on its own. */
 
     /* No network: the state must not move. */
     hb_time_poll(false);
@@ -73,7 +73,7 @@ int main(void)
     check("the sync state is reachable", hb_time_clock() == HB_CLOCK_SNTP, true);
     check("a synced clock draws a time", strcmp(hb_sys_time_str(), "--:--") != 0, true);
     check("a synced clock draws the pinned time", strcmp(hb_sys_time_str(), "14:07") == 0, true);
-    check("the settings row agrees when synced",
+    check("the state reports a set clock after a sync",
           strcmp(hb_sys_state()->clock_set ? hb_sys_time_str() : "--", "14:07") == 0, true);
 
     printf("%d passed, %d failed\n", s_pass, s_fail);

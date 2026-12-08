@@ -110,6 +110,15 @@ for b in $BOARDS; do
   done
 done
 
+# Two checks the frame sweep cannot make. The surfaces check reads the drawn text of the status
+# strip and the settings Clock row and fails when they disagree about whether the device has a time,
+# or when a time is drawn at all before the clock has synced (Q268). The format check keeps the next
+# caller from deciding for itself what a defensible time is. Counted apart from the frames so that a
+# failure is named as itself rather than folded into a frame count.
+xfail=0
+python3 check_time_surfaces.py --render ./render || xfail=$((xfail+1))
+python3 check_timefmt.py --root ../.. || xfail=$((xfail+1))
+
 # A run that checked nothing is a failure, not a pass: that is what this script
 # used to print when the output directory was missing (audit Q43).
 if [ "$n" -eq 0 ]; then
@@ -119,4 +128,5 @@ fi
 # newest source it was checked against travel with the count.
 NEWEST=$(find ../../components/qareen . ../port -name '*.c' -printf '%T@ %p\n' 2>/dev/null | sort -rn | head -1 | cut -d' ' -f2-)
 echo "sweep: $n frames, $fail failed${skipped:+ (skipped:$skipped - no panel size in the manifest)} (render built $(date -r ./render '+%Y-%m-%dT%H:%M:%S'), newest source ${NEWEST:-none})"
-[ "$fail" -eq 0 ] || exit 1
+[ "$xfail" -eq 0 ] || echo "sweep: $xfail time check(s) failed"
+[ "$fail" -eq 0 ] && [ "$xfail" -eq 0 ] || exit 1

@@ -672,6 +672,16 @@ int main(int argc, char **argv)
     hb_time_init();
     hb_sys_init();
     hb_sys_tick();
+    /* Q280/Q268: a frame of a synced device, for check_time_surfaces.py. The device learns this from
+     * the network and the harness is told; the text comes from hb_sys_time_str(), so no tick is
+     * needed and the 1 Hz throttle in hb_sys_tick() cannot swallow the state. */
+    if (getenv("HB_CLOCK_SNTP")) {
+        extern void qshim_set_sync_status(int);
+        extern void hb_time_poll(bool);
+        hb_time_poll(true);
+        qshim_set_sync_status(2 /* SNTP_SYNC_STATUS_COMPLETED */);
+        hb_time_poll(true);
+    }
     if (argc > 1 && !strcmp(argv[1], "geo")) { geo_table(); return 0; }
     // Docs are generated from the register, never typed beside it: a claim that
     // is refused in code cannot stay described as available in the README.
