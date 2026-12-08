@@ -61,8 +61,10 @@ static step_state_t probe_step(int i, uint32_t *ms)
      * to answer OK for PSRAM as well, which put a green claim in every frame offered as proof. */
     /* Q451: the fail state had no frame, and the reason was here - off a device every step answers SKIP, so
      * stage 5 was a branch nothing could draw and nobody had looked at. HB_BOOT_FAIL=<index> is the harness's
-     * fixture: it makes the named step answer FAIL. The frame record carries fixture:true and the band carries
-     * the SIM tag, the same marks every other fixture frame carries, and a device never compiles this code. */
+     * fixture: it makes the named step answer FAIL. What marks the frame is the record's own fixture:true, not a
+     * tag on the glass: the SIM tag lives in the status strip, boot draws no strip, so fixture_tag:false is the
+     * honest record of that, and T9 in check_layout.py fails when the field and the glass disagree either way. A
+     * device never compiles this code. */
     if (i >= 1) {
         const char *ff = getenv("HB_BOOT_FAIL");
         if (ff && atoi(ff) == i) return STEP_FAIL;
