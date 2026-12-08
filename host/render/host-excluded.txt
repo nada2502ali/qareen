@@ -33,3 +33,4 @@ src/net/hb_netmgr.c  esp_wifi/esp_http_server: needs ESP-IDF
 src/net/hb_web.c  esp_wifi/esp_http_server: needs ESP-IDF
 src/qareen.c  component entry: app_main and the boot sequence need ESP-IDF
 src/ui/hb_display.c  the device panel path; the host build renders through its own display (hb_display is filtered out of SRC_HB on purpose)
+src/core/hb_console_readonly.c  the console commands hb_console.c dispatches; the host build has no console (hb_console.c is excluded for the same reason) and test_console runs these directly
