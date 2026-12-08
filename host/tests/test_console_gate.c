@@ -1,4 +1,4 @@
-// deps: ../../components/qareen/src/core/hb_console.c ../../components/qareen/src/core/hb_lock.c ../../components/qareen/src/core/hb_effect.c ../../components/qareen/src/core/hb_evidence.c ../../components/qareen/src/core/hb_chain.c ../../components/qareen/src/core/hb_crypto.c ../../components/qareen/src/core/hb_store.c ../../components/qareen/src/core/hb_log.c ../tests/stub_hal.c ../tests/stub_sys_delay.c
+// deps: ../../components/qareen/src/core/hb_baseline.c ../../components/qareen/src/core/hb_detect.c ../../components/qareen/src/core/hb_rsn.c ../../components/qareen/src/core/hb_console.c ../../components/qareen/src/core/hb_lock.c ../../components/qareen/src/core/hb_effect.c ../../components/qareen/src/core/hb_evidence.c ../../components/qareen/src/core/hb_chain.c ../../components/qareen/src/core/hb_crypto.c ../../components/qareen/src/core/hb_store.c ../../components/qareen/src/core/hb_log.c ../tests/stub_hal.c ../tests/stub_sys_delay.c
 // libs: mbedcrypto
 // Q333: the console's writes were open to anyone with a serial lead.
 //
@@ -44,7 +44,6 @@ static void check(const char *name, bool got, bool want)
  * which of them refused. */
 hb_boot_state_t hb_boot_trust_state(char *why, size_t wn) { (void)why; (void)wn; return (hb_boot_state_t)0; }
 const char *hb_boot_state_name(hb_boot_state_t s) { (void)s; return "ok"; }
-void hb_detect_reset(void) { }
 bool hb_scope_active(void) { return false; }
 bool hb_scope_confirmed(void) { return false; }
 /* The scope module is stubbed: this suite asks whether the console refused before the PIN and

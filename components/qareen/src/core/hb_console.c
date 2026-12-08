@@ -12,6 +12,7 @@
 #include "hb_config.h"
 #include "hb_gate.h"
 #include "hb_effect.h"
+#include "hb_baseline.h"
 #include "hb_detect.h"
 #include <stdio.h>
 #include <string.h>
@@ -100,6 +101,13 @@ static void help(void)
     printf("  ap on|off       management access point (the token is on Settings)\n");
     printf("  xfer on|off     file transfer page (token still required)\n");
     printf("  reboot\n");
+    /* Q357: the baseline is the one effect with no claim row and no capability bit, so its record is its only
+     * control. These two are under a gated heading because they go through the gate - the baseline effect, not
+     * the console-write effect - and the checker asserts that a command under a gated heading reaches the gate. */
+    printf("  writes, gated by %s and recorded:\n", hb_gate_effect_name(HB_EFFECT_BASELINE_SET));
+    printf("  detect known    list the networks this device is told to ignore, for this boot\n");
+    printf("  detect known <ssid> <sec> <bssid>   mark one known\n");
+    printf("  detect forget <ssid>   forget one\n");
 }
 
 static void info(void)
@@ -205,6 +213,20 @@ static hb_result_t body_reboot(void *ctx, hb_effect_proof_t *p)
 /* One write: gate, run, record, and the gate's own reason when it refuses. The
  * effect is a parameter because a PIN change is not the same authority as
  * changing the network: it asks for a bit an operator can grant (Q04). */
+/* Q357: the console takes the class by name because a person types it; the record takes the value. An unknown
+ * name is OPEN rather than a silent WPA2, and the usage line names the set so the typo is visible. */
+static uint8_t sec_class(const char *name)
+{
+    if (!strcmp(name, "open")) return HB_CLASS_OPEN;
+    if (!strcmp(name, "WEP")) return HB_CLASS_WEP;
+    if (!strcmp(name, "WPA2-PSK")) return HB_CLASS_WPA2_PSK;
+    if (!strcmp(name, "WPA2-ent")) return HB_CLASS_WPA2_ENT;
+    if (!strcmp(name, "WPA3-PSK")) return HB_CLASS_WPA3_PSK;
+    if (!strcmp(name, "WPA3-trans")) return HB_CLASS_WPA3_PSK_TRANS;
+    if (!strcmp(name, "WPA3-ent")) return HB_CLASS_WPA3_ENT;
+    return HB_CLASS_OPEN;
+}
+
 static bool console_write_effect(const char *name, hb_effect_t eff, hb_effect_body_fn body, void *ctx)
 {
     /* Q333: a write command is refused until someone at this console has proved they hold the PIN.
@@ -316,6 +338,48 @@ static void run(char *line)
         hb_effect_record_ungated(HB_EFFECT_CONSOLE_WRITE, 0, "console:detect-reset", HB_OK, &proof);
         printf("detection tables cleared, baseline included\n");
         printf("recorded as NOT gated: this command writes no card, so there was no gate to ask.\n");
+        return;
+    }
+    if (!strcmp(line, "detect") && arg && !strncmp(arg, "known", 5) && (arg[5] == 0 || arg[5] == ' ')) {
+        const char *rest = arg + 5;
+        while (*rest == ' ') rest++;
+        if (!*rest) {
+            /* The reader: which networks is this device choosing not to alert on. RAM only, so it is this boot's
+             * answer, and the reply says so rather than letting the operator read it as a setting. */
+            hb_baseline_entry_t e[16];
+            const size_t n = hb_detect_baseline_list(e, 16);
+            if (n == 0) printf("no networks marked known (the list is per boot; a mark does not survive a restart)\n");
+            for (size_t i = 0; i < n; i++) {
+                printf("  %.32s  %s  %02x:%02x:%02x:%02x:%02x:%02x\n", e[i].ssid,
+                       hb_class_name((hb_sec_class_t)e[i].sec),
+                       e[i].bssid[0], e[i].bssid[1], e[i].bssid[2], e[i].bssid[3], e[i].bssid[4], e[i].bssid[5]);
+            }
+            return;
+        }
+        /* detect known <ssid> <sec> <bssid> */
+        char ssid[33], sec[20], bss[18];
+        unsigned m[6];
+        if (sscanf(rest, "%32s %19s %17s", ssid, sec, bss) != 3 ||
+            sscanf(bss, "%x:%x:%x:%x:%x:%x", &m[0], &m[1], &m[2], &m[3], &m[4], &m[5]) != 6) {
+            printf("usage: detect known <ssid> <sec> <bssid>, sec one of open WEP WPA2-PSK WPA2-ent WPA3-PSK "
+                   "WPA3-trans WPA3-ent\n");
+            return;
+        }
+        uint8_t bssid[6] = { (uint8_t)m[0], (uint8_t)m[1], (uint8_t)m[2], (uint8_t)m[3], (uint8_t)m[4], (uint8_t)m[5] };
+        hb_baseline_change_t c = { .ssid = ssid, .sec = sec_class(sec), .bssid = bssid, .forget = false };
+        if (console_write_effect("detect-known", HB_EFFECT_BASELINE_SET, hb_baseline_body, &c))
+            printf("marked %.32s known for this boot; recorded\n", ssid);
+        return;
+    }
+    if (!strcmp(line, "detect") && arg && !strncmp(arg, "forget", 6) && (arg[6] == 0 || arg[6] == ' ')) {
+        const char *rest = arg + 6;
+        while (*rest == ' ') rest++;
+        if (!*rest) { printf("usage: detect forget <ssid>\n"); return; }
+        char ssid[33];
+        snprintf(ssid, sizeof ssid, "%32s", rest);
+        hb_baseline_change_t c = { .ssid = ssid, .sec = 0, .bssid = NULL, .forget = true };
+        if (console_write_effect("detect-forget", HB_EFFECT_BASELINE_SET, hb_baseline_body, &c))
+            printf("forgot %.32s; recorded\n", ssid);
         return;
     }
     if (!strcmp(line, "case")) {
