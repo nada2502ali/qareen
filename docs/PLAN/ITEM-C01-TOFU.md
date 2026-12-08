@@ -100,6 +100,25 @@ armed for an app whose claim is gated, and disarming happens on launch, on END, 
 the scope ending. Deleting it instead would remove the confirmation step from the
 product's story, which is the opposite of what the token work is for.
 
+## Decisions taken after the first read
+
+- **Replacement is in the same pass**, not later. A trust store with no replacement path is a
+  device that becomes a brick the first time the signing key rotates, and rotation is certain.
+  It is also the only way a key may change: a token signed by a different key can never install
+  itself as the new root, and the replacement record carries the old fingerprint and the new one.
+- **The first-install frame is rendered alone**, looked at, and sent on its own. It is not
+  batched with the mismatch and replace frames, because it is the screen where the product's
+  claim either becomes true or becomes a lie with a warning printed on it.
+
+## The one question the code has to answer first
+
+How the store learns that the chain already holds a key, when the store itself is the thing
+that is missing. The chain record is the authority, so the check has to read the card, not NVS:
+the case directory is scanned for `trust-key-*.txt` at boot. If there is no card, the store
+cannot be checked against the chain, so installs are refused with that reason on the screen -
+a device whose evidence store is unreadable does not get to decide that it has never been
+provisioned. That is Q369's rule again, and it is the first thing the suite will pin down.
+
 ## The risk this design accepts, written down
 
 Trust on first use means the first token presented to a fresh device becomes the root of
