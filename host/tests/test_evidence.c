@@ -304,6 +304,24 @@ int main(void)
         check("no artifact was created for the refused record", system(cmd) == 0);
     }
 
+
+    /* Q375: hb_evidence_case_begin() discarded both config writes and the case.json write, so a device whose NVS
+     * write failed said the new case had begun while the store still named the previous one - and init reloads the
+     * case from that store at every boot, so the next boot filed records under the case the screen had left. */
+    {
+        check("an eighth case begins", hb_evidence_case_begin("CASE-9008", "first") == HB_OK);
+        check("and it is the active one", strcmp(hb_evidence_case(), "CASE-9008") == 0);
+        extern int stub_config_fail_set_str_at;
+        stub_config_fail_set_str_at = 1;
+        const hb_result_t b = hb_evidence_case_begin("CASE-9009", "second");
+        stub_config_fail_set_str_at = 0;
+        printf("  case_begin with the store refusing the write: %d (%s)\n", (int)b, hb_result_name(b));
+        check("a case that could not be recorded is not reported as begun", b != HB_OK);
+        check("the active case is still the one the store names", strcmp(hb_evidence_case(), "CASE-9008") == 0);
+        snprintf(cmd, sizeof cmd, "%s/cases/CASE-9009/case.json", root);
+        check("no package file is left behind for the case that did not begin", !exists(cmd));
+    }
+
     snprintf(cmd, sizeof cmd, "rm -rf %s", root);
     if (system(cmd) != 0) printf("  (could not remove %s)\n", root);
     printf("%d passed, %d failed\n", s_pass, s_fail);

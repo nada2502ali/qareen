@@ -755,6 +755,27 @@ static void axes_draw(bool fold)
     lv_obj_update_layout(s_app);
 }
 
+/* Q395: a refusal with no sentence draws no fact row at all. "DID NOT START" was still a readout where the
+ * application has no facts to read out, and on a narrow panel the spelled-out axes form read as data too
+ * ("OBS NONE / CF NONE"). The page already hides the activity strip for a page that never started; the body
+ * sentence carries the whole message, so the row goes with the strip. */
+static void set_axes_none(void)
+{
+    if (!s_app_axes) return;
+    s_axes_full_buf[0] = 0;
+    s_axes_fold_buf[0] = 0;
+    s_axes_values_buf[0] = 0;
+    s_axes_full = s_axes_full_buf;
+    s_axes_fold = s_axes_fold_buf;
+    lv_label_set_text(s_app_axes, "");
+    lv_obj_add_flag(s_app_axes, LV_OBJ_FLAG_HIDDEN);
+    if (s_hdr_axrow) {
+        lv_obj_add_flag(s_hdr_axrow, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_height(s_hdr_axrow, 0);
+    }
+    lv_obj_update_layout(s_app);
+}
+
 /* Q391: the refusal page's fact row. hb_app_refusal() is the sentence the start hook built and the manager kept -
  * "the radio, held by wifi-lab" - and nothing read it, so the page said REFUSED and the reason was dropped one
  * call after it was written. The axes line is the one line a refusal page has for a fact, so the sentence goes
@@ -942,12 +963,13 @@ void hb_ui_open_app(const char *id)
         lv_obj_clear_flag(s_app_chip, LV_OBJ_FLAG_HIDDEN);
         {
             const char *sentence = hb_app_refusal();
-            if (sentence[0]) {
-                set_axes_text(sentence);
-            } else {
-                const char *cid = hb_claim_for_app(app->id);
-                set_axes_line(cid ? hb_claim_by_id(cid) : NULL);
-            }
+            /* Q375's frame check caught this: with no sentence the line showed the axes facts, and
+             * "OBSERVED NONE / CONFIRM NONE" is a claim about what an application saw - on a page for an
+             * application that never ran. It is Q352's shape: the absence of a run presented as its result. A
+             * refusal page says the one true thing it knows, which is that the application did not start; the
+             * axes belong on a page that ran. */
+            if (sentence[0]) set_axes_text(sentence);
+            else set_axes_none();
         }
         lv_obj_clean(s_app_workspace);
         lv_obj_clean(s_app_activity);

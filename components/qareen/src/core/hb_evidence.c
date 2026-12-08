@@ -365,9 +365,31 @@ hb_result_t hb_evidence_init(void)
     return HB_OK;
 }
 
+/* Q375: a case that did not reach the store is not a case. Both config writes and the package file's write were
+ * discarded, so a device whose NVS refused the write said the new case had begun while the store still named the
+ * previous one - and hb_evidence_init() reloads the case from that store at every boot, so the next boot filed
+ * records under the case the screen had already left: artifact, metadata, chain record and index all agreeing and
+ * all naming the wrong matter. This is the only failure in the register that cannot be undone later, which is why
+ * the previous pair is put back rather than only reported. */
+static hb_result_t case_begin_restore(const char *prev_case, const char *prev_name, const char *cpath,
+                                      hb_result_t r)
+{
+    snprintf(s_case, sizeof(s_case), "%s", prev_case);
+    snprintf(s_case_name, sizeof(s_case_name), "%s", prev_name);
+    hb_chain_init(&s_chain);
+    s_chain_loaded = false;
+    s_count = 0;
+    if (cpath && cpath[0]) (void)remove(cpath);
+    HB_LOGE("evidence", "case refused: %s - the case in force is still %s", hb_result_name(r), s_case);
+    return r;
+}
+
 hb_result_t hb_evidence_case_begin(const char *case_id, const char *name)
 {
     if (!case_id || !case_id[0]) return HB_ERR_ARG;
+    char prev_case[24], prev_name[40];
+    snprintf(prev_case, sizeof prev_case, "%s", s_case);
+    snprintf(prev_name, sizeof prev_name, "%s", s_case_name);
     snprintf(s_case, sizeof(s_case), "%s", case_id);
     snprintf(s_case_name, sizeof(s_case_name), "%s", name ? name : "unassigned");
     /* Q207: the chain state is per case and was cached across a case change, so the next verify
@@ -384,15 +406,32 @@ hb_result_t hb_evidence_case_begin(const char *case_id, const char *name)
     snprintf(cdir, sizeof(cdir), "%s/cases/%s", hb_hal_storage_root(), s_case);
     mkdir(cdir, 0777);
     FILE *cf = fopen(cpath, "w");
-    if (cf) {
-        fprintf(cf, "{\"case\":\"%s\",\"unit\":\"%s\",\"name\":\"%s\",\"rules\":\"%s\","
+    if (!cf) return case_begin_restore(prev_case, prev_name, cpath, HB_ERR);
+    const int wrote = fprintf(cf, "{\"case\":\"%s\",\"unit\":\"%s\",\"name\":\"%s\",\"rules\":\"%s\","
                     "\"parser\":\"%s\",\"fw\":\"%s\",\"anchor\":\"none\"}\n",
                 s_case, hb_evidence_unit_id(), s_case_name, HB_RULES_VERSION, HB_PARSER_VERSION,
                 HB_FW_VERSION);
-        fclose(cf);
+    bool pkg_ok = wrote > 0 && fflush(cf) == 0 && fsync(fileno(cf)) == 0;
+    if (fclose(cf) != 0) pkg_ok = false;
+    if (!pkg_ok) {
+        HB_LOGE("evidence", "case refused: the package file %s could not be written", cpath);
+        return case_begin_restore(prev_case, prev_name, cpath, HB_ERR);
     }
-    hb_config_set_str("case", s_case);
-    hb_config_set_str("case_name", s_case_name);
+    /* The store is what the next boot reads, so it is written before the case is reported as begun. A failure
+     * puts the previous pair back: a device that keeps filing under the case it can name is recoverable, a device
+     * that files under a case the store does not name is not. */
+    hb_result_t wr = hb_config_set_str("case", s_case);
+    if (wr == HB_OK) wr = hb_config_set_str("case_name", s_case_name);
+    if (wr != HB_OK) {
+        const hb_result_t back1 = hb_config_set_str("case", prev_case);
+        const hb_result_t back2 = hb_config_set_str("case_name", prev_name);
+        if (back1 != HB_OK || back2 != HB_OK) {
+            HB_LOGE("evidence", "case refused AND the previous case could not be put back (%d, %d): the store "
+                    "and the screen now disagree and the next boot will file under %s",
+                    (int)back1, (int)back2, prev_case);
+        }
+        return case_begin_restore(prev_case, prev_name, cpath, wr);
+    }
     HB_LOGI("evidence", "case %s (%s)", s_case, s_case_name);
     return HB_OK;
 }
