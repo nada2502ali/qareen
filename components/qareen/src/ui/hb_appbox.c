@@ -701,12 +701,16 @@ static void box_fit_sink(const char *note)
     if (!s_fit_state) return;
     if (!note || !note[0]) {
         lv_obj_add_flag(s_fit_state, LV_OBJ_FLAG_HIDDEN);
-        if (s_fit_axes) lv_obj_set_width(s_fit_axes, lv_pct(82));
+        if (s_fit_axes) lv_obj_clear_flag(s_fit_axes, LV_OBJ_FLAG_HIDDEN);
         return;
     }
+    /* One line, one meaning: the note takes the line while it shows and the axes comes back when it clears.
+     * Sharing the line gave "CF N..RECORD 22PX CUT" on the 240x135 panel - two unreadable halves where the
+     * panel could hold one readable fact. The rarer state wins: the note fires on none of the 220 frames and
+     * the axes is on every one of them. */
     lv_label_set_text(s_fit_state, note);
     lv_obj_clear_flag(s_fit_state, LV_OBJ_FLAG_HIDDEN);
-    if (s_fit_axes) lv_obj_set_width(s_fit_axes, lv_pct(58));
+    if (s_fit_axes) lv_obj_add_flag(s_fit_axes, LV_OBJ_FLAG_HIDDEN);
 }
 
 void hb_appbox_set_state(lv_obj_t *box, const char *text, uint32_t color)

@@ -29,6 +29,7 @@ static int s_activity_lines;
 static lv_obj_t *s_app_header;
 static uint32_t s_app_chip_col = HB_C_TXT2;
 static void app_fit_sink(const char *note);   /* Q262: draws what did not fit, beside the claim */
+static char s_title_full[64];                 /* the page name before the note made the row too narrow */
 
 // Chrome heights, derived, in one place.
 //
@@ -887,6 +888,7 @@ void hb_ui_open_app(const char *id)
     }
     if (r != HB_OK) {
         lv_label_set_text_fmt(s_app_title, "%s", app->name);
+        snprintf(s_title_full, sizeof s_title_full, "%s", app->name);
         // One word, on every panel. "PERMISSION REQUIRED" is a 164 px chip that
         // overflowed a 170 px header and a 320 px one alike; the line underneath
         // already says which permission and why, so the chip only has to say the
@@ -971,6 +973,7 @@ void hb_ui_open_app(const char *id)
     snprintf(s_cur_app, sizeof(s_cur_app), "%s", id);
     hb_app_set_foreground(id);
     lv_label_set_text(s_app_title, app->name);
+    snprintf(s_title_full, sizeof s_title_full, "%s", app->name);
     // The chip carries the capability state, not the category. A reader takes a
     // badge for a verdict, and "LAB" beside a screen the register calls PROVEN is
     // two vocabularies in one place. An app with no claim says so rather than
@@ -1115,6 +1118,28 @@ static int32_t fit_row_deficit(void)
     return used - lv_obj_get_content_width(s_app_fit_row);
 }
 
+/* The title gives up width at a word boundary and never with a dot: an ellipsis promises more text, and the
+ * note beside it already says what the rest of the row is. "Wi-Fi Lab" becomes "Wi-Fi", not "Wi-Fi ...". */
+static bool title_fit(int32_t width)
+{
+    if (!s_app_title || width <= 0 || !s_title_full[0]) return false;
+    const lv_font_t *f = lv_obj_get_style_text_font(s_app_title, 0);
+    char buf[sizeof s_title_full];
+    snprintf(buf, sizeof buf, "%s", s_title_full);
+    lv_point_t sz;
+    lv_txt_get_size(&sz, buf, f, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    while (sz.x > width) {
+        char *sp = strrchr(buf, ' ');
+        if (!sp) break;
+        *sp = 0;
+        lv_txt_get_size(&sz, buf, f, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    }
+    lv_obj_set_width(s_app_title, (lv_coord_t)width);
+    lv_label_set_long_mode(s_app_title, LV_LABEL_LONG_CLIP);
+    lv_label_set_text(s_app_title, buf);
+    return true;
+}
+
 /* Draw one candidate and make room for it: the title is the only item in the row that can be shorter, so it
  * gives up what the note needs - a page that says what it lost is worth a shortened name beside it. */
 static bool fit_try(const char *text)
@@ -1124,14 +1149,8 @@ static bool fit_try(const char *text)
     lv_obj_clear_flag(s_app_fit, LV_OBJ_FLAG_HIDDEN);
     int32_t over = fit_row_deficit();
     if (over > 0 && s_app_title) {
-        int32_t tw = lv_obj_get_width(s_app_title) - over - 2;
-        if (tw > 28) {
-            /* A narrower title must shorten, not wrap: a label's default long mode is WRAP, and a wrapped
-             * name in a one-line row is drawn through the row above it. */
-            lv_label_set_long_mode(s_app_title, LV_LABEL_LONG_DOT);
-            lv_obj_set_width(s_app_title, (lv_coord_t)tw);
-            over = fit_row_deficit();
-        }
+        const int32_t tw = lv_obj_get_width(s_app_title) - over - 2;
+        if (tw > 28 && title_fit(tw)) over = fit_row_deficit();
     }
     if (over <= 0) return true;
     lv_obj_add_flag(s_app_fit, LV_OBJ_FLAG_HIDDEN);
@@ -1143,18 +1162,20 @@ static void app_fit_sink(const char *note)
     if (!s_app_fit) return;
     if (!note || !note[0]) {
         lv_obj_add_flag(s_app_fit, LV_OBJ_FLAG_HIDDEN);
-        if (s_app_title) lv_obj_set_width(s_app_title, LV_SIZE_CONTENT);
+        if (s_app_title) {
+            lv_obj_set_width(s_app_title, LV_SIZE_CONTENT);
+            lv_label_set_long_mode(s_app_title, LV_LABEL_LONG_WRAP);
+            if (s_title_full[0]) lv_label_set_text(s_app_title, s_title_full);
+        }
         return;
     }
     lv_obj_set_style_bg_color(s_app_fit, hb_hex(HB_C_WARN), 0);
     if (fit_try(note)) return;
-    if (fit_try(hb_app_fit_short())) return;
-    /* Last: the one word that says something was lost, for a row with room for nothing more. A flag that says
-     * "this page is not as designed" is worth more than no flag; the number it dropped is in the frame record. */
-    const char *sh = hb_app_fit_short();
+    /* The one wording is what every panel draws; where a row has room for nothing more, the first word says
+     * something was lost and the number it dropped is in the frame record. */
     char word[8];
     size_t n = 0;
-    while (sh && sh[n] && sh[n] != ' ' && n + 1 < sizeof word) { word[n] = sh[n]; n++; }
+    while (note[n] && note[n] != ' ' && n + 1 < sizeof word) { word[n] = note[n]; n++; }
     word[n] = 0;
     (void)fit_try(word);
 }

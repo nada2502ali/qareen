@@ -19,7 +19,6 @@ void hb_app_bar_check(lv_obj_t *bar);
 int hb_app_body_compact(void);
 void hb_app_fit_reset(void);
 const char *hb_app_fit_note(void);
-const char *hb_app_fit_short(void);
 void hb_app_fit_sink(void (*fn)(const char *note));
 void hb_app_body_fit(lv_obj_t *body);
 lv_obj_t *hb_app_bar(lv_obj_t *parent);

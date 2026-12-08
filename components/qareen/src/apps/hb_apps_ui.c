@@ -244,7 +244,6 @@ int hb_app_bar_overflow(void) { return s_bar_overflow; }
  */
 #define HB_FIT_NOTE_MAX 40
 static char s_fit_note[HB_FIT_NOTE_MAX];
-static char s_fit_short[HB_FIT_NOTE_MAX];   /* the same fact for a row that has no room for the long one */
 static size_t s_fit_base;      /* length before the "+n" counter, which is rewritten in place */
 static int s_fit_more;
 static void (*s_fit_sink)(const char *note);  /* the surface that draws the note, bound per page */
@@ -252,7 +251,6 @@ static void (*s_fit_sink)(const char *note);  /* the surface that draws the note
 void hb_app_fit_reset(void)
 {
     s_fit_note[0] = 0;
-    s_fit_short[0] = 0;
     s_fit_base = 0;
     s_fit_more = 0;
     s_fit_sink = NULL;
@@ -265,15 +263,12 @@ void hb_app_fit_reset(void)
     const char *force = getenv("HB_FIT_FORCE");
     if (force && force[0]) {
         snprintf(s_fit_note, sizeof(s_fit_note), "%s", force);
-        const char *fshort = getenv("HB_FIT_FORCE_SHORT");
-        snprintf(s_fit_short, sizeof(s_fit_short), "%s", (fshort && fshort[0]) ? fshort : force);
         s_fit_base = strlen(s_fit_note);
     }
 #endif
 }
 
 const char *hb_app_fit_note(void) { return s_fit_note; }
-const char *hb_app_fit_short(void) { return s_fit_short; }
 
 static void fit_draw(void)
 {
@@ -287,17 +282,6 @@ void hb_app_fit_sink(void (*fn)(const char *note))
      * screen; the sink is called at once so a note set before the surface existed is not lost. */
     s_fit_sink = fn;
     fit_draw();
-}
-
-/* The short form of the note: the same fact in fewer characters, for a row that has no room for the long
- * one. A fact that does not fit is not drawn at all, so the short form is what keeps it on the panel. */
-static void fit_note_short(const char *fmt, ...)
-{
-    if (s_fit_short[0]) return;
-    va_list ap;
-    va_start(ap, fmt);
-    vsnprintf(s_fit_short, sizeof(s_fit_short), fmt, ap);
-    va_end(ap);
 }
 
 static void fit_note(const char *fmt, ...)
@@ -329,8 +313,7 @@ void hb_app_bar_check(lv_obj_t *bar)
     if (n > 1) used += (int32_t)(n - 1) * (int32_t)lv_obj_get_style_pad_column(bar, 0);
     s_bar_overflow = used > avail ? (int)(used - avail) : 0;
     if (s_bar_overflow) {
-        fit_note("BAR %dPX OVER", s_bar_overflow);
-        fit_note_short("BAR %dPX", s_bar_overflow);
+        fit_note("BAR %dPX", s_bar_overflow);
     }
 }
 
@@ -384,8 +367,7 @@ void hb_app_body_fit(lv_obj_t *body)
          * rows than the record has. It scrolls, so the row is reachable - but a page that needs a scroll
          * without saying so reads as a page that showed everything, and the shortfall is the number that
          * says why it did not fit. */
-        fit_note("RECORD %dPX CUT", (int)(total - limit));
-        fit_note_short("CUT %dPX", (int)(total - limit));
+        fit_note("CUT %dPX", (int)(total - limit));
     }
     /* A body that ends inside its first row shows that row sliced through its
      * glyphs, which reads as a defect rather than as "more below". The sum above
@@ -448,8 +430,7 @@ static void row_src_note(lv_obj_t *label, const char *src)
     }
     /* Q262: the one of the four a user can reach - a long list fills the table - and the row that lost its
      * source is the fact worth showing, not the table's size. */
-    fit_note("ROW %.10s NO SRC", src);
-    fit_note_short("SRC %.8s LOST", src);
+    fit_note("SRC %.8s", src);
 }
 
 const char *hb_app_row_label_src(const lv_obj_t *o)
@@ -559,8 +540,7 @@ lv_obj_t *hb_app_row(lv_obj_t *parent, const char *left, const char *right, uint
             /* Q250: a label that does not fit is a naming problem, and the name is the thing that was lost,
              * so the note carries it. */
             s_label_overflow = 1;
-            fit_note("LABEL %.12s CUT", left);
-            fit_note_short("LBL %.8s CUT", left);
+            fit_note("LBL %.8s", left);
         }
     }
     return r;

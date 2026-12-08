@@ -2889,12 +2889,16 @@ Candidates, measured on the rendered frames rather than argued:
    panels the row is full with the claim and the axes. A chip that does not fit is a fact that leaves the screen
    silently, which is the defect this state exists to end, so the chip is measured before it is shown and gives
    way in three steps: the full note, the short note ("CUT 22PX"), then the one word ("CUT"), with the title
-   giving up the width it needs and shortening with a dot instead of wrapping. That is what the frames show: the
-   full note at 320x240 costs the app name ("Wi-Fi ..."), the one word at 170 px costs it more.
+   giving up the width it needs, cut at a word boundary and never with a dot - an ellipsis promises more text and
+   the note beside it already says what the rest of the row is. One wording everywhere: "CUT 22PX", "BAR 9PX",
+   "LBL <name>", "SRC <name>", and the first word alone only where a row cannot hold the whole of it. The frames
+   show the cost: at 320x240 the app name is "Wi-Fi" where it was "Wi-Fi Lab"; at 170 px the chip is the one word
+   "CUT".
 2. The state slot of the app box on a panel with no header band (the 240x135 cardputer, where the band does not
-   exist at all). The box's second line already carries the axes; the note takes width from them, and on the
-   cardputer the axes loses its last word ("OBS NONE / CF N..."). Chosen, because it is the only surface that
-   panel has: it is the line the claim is drawn on.
+   exist at all). Chosen, because it is the only surface that panel has: it is the line the claim is drawn on.
+   The note takes the line whole while it shows and the axes comes back when it clears. Sharing the line was the
+   first attempt and it read "OBS NONE / CF N..RECORD 22PX CUT": two unreadable halves where the panel could hold
+   one readable fact, and the rarer state wins - the note fires on none of the 220 frames, the axes on every one.
 3. The status strip. Rejected: the strip sheds by its own order (Q265) and the note would be dropped exactly
    when the strip is tight, which is the cardputer; it is also page state on a surface that shows device state.
 4. A row at the top of the record. Rejected: the note would cost the row it exists to report.
