@@ -1,6 +1,6 @@
 # The queue
 
-42 items: 6 closed, 2 partly done, 34 open, counted from the **State:** line on each item below.
+43 items: 7 closed, 2 partly done, 34 open, counted from the **State:** line on each item below.
 
 Register at the same commit: 67 open, 35 closed at a351453. The two figures are different things and are not added
 together - the queue is planned work, the register is defects, and one piece of work can be both an item and a row
@@ -364,6 +364,20 @@ real timeout needs a separate process, which is the idea recorded in `ITEM-Q400-
 freeze.
 *Why here:* it was the last thing the crash counter needed to be a path an operator can walk rather than a value built
 and never read.
+
+**11e. The config layer that erased the partition and called it a boot.** `tree` **Done at `ae868ba`.** **State:** closed @ ae868ba.
+`hb_config_init()` sent `ESP_ERR_NVS_NO_FREE_PAGES` and `ESP_ERR_NVS_NEW_VERSION_FOUND` to one `nvs_flash_erase()` and
+then returned `HB_OK`, so a device that threw away its PIN, its grants, its case id, its AP secrets and its per-case
+high-water rollback counts looked exactly like a device that booted. The rollback counts are the anti-replay floor, so
+that wipe re-opened a window the product says it closed. init now erases nothing and returns `HB_ERR_FULL` or
+`HB_ERR_VERSION`, which are two codes because the two conditions are not the same repair and only one is data loss;
+`hb_config_erase()` stays the one path that erases and keeps no caller on a boot path. The suite needed a fake the
+tree did not have - `host/port/include/nvs.h`, `nvs_flash.h` and `stub_nvs.c`, which record the calls they receive -
+and `test_config_wipe` asserts call counts, not only return values, because the pre-fix code erased and came back
+`HB_OK`: a result-only suite would have passed on the defect. Pre-fix body swapped in: six checks red on both
+conditions, measured before the fix went back. No frame: the row changes what a boot path returns and adds no
+sentence the operator reads; that sentence is Q384's.
+*Why here:* the row was read as a config defect and is a data-loss defect on the device's own anti-replay floor.
 
 ### Band 2: needs his decision, then the work lands
 **12. One plan, one numbering.** `tree` **State:** open.
