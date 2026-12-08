@@ -87,6 +87,7 @@ GATES := \
   console="python3 ../tests/check_console.py" \
   ungated="python3 ../tests/check_ungated.py" \
   protected="python3 ../tests/check_protected.py" \
+  register="python3 ../tests/check_register.py" \
   docs="$(MAKE) -s docs-check" \
   sweep="$(MAKE) -s sweep"
 

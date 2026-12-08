@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""Every Q-number cited in this tree has a ledger row, and the register page is generated.
+
+The question this answers is the one that found the two ledgers: a number can be cited in a
+source comment or a docs line and have no row anywhere, so a reader who looks it up finds
+nothing while the code says the finding is tracked. That is worse than no citation, because
+it reads as tracking.
+
+Three things are checked, and each one has a failing direction:
+
+1. A Q-number cited anywhere in the tree that has no row in the ledger and is not in
+   docs/AUDIT/untracked-baseline.txt fails, naming the file and line. The baseline holds the
+   numbers cited before the ledger covered them; they are not backfilled, and every new
+   citation needs a row in the same commit that adds it.
+2. A baseline number that now HAS a row fails, so the baseline only shrinks. A grandfather
+   list that nobody prunes becomes the new place where numbers go to be forgotten.
+3. docs/REGISTER.md must equal what docs/AUDIT/gen_register.py produces, so a hand edit is a
+   defect rather than a second source of truth.
+
+A tree with no citations at all fails too: 0 of 0 is not a pass.
+"""
+import pathlib
+import re
+import subprocess
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+AUDIT = ROOT / "docs/AUDIT"
+PAGE = ROOT / "docs/REGISTER.md"
+SKIP_DIRS = {".git", "build", "obj", "node_modules", "vendor", "AUDIT"}
+SKIP_FILES = {PAGE}
+Q = re.compile(r"\bQ(\d{1,3})\b")
+
+
+def ledger():
+    open_ids, closed_ids = set(), set()
+    for l in (AUDIT / "register-open.txt").read_text(encoding="utf-8").splitlines():
+        m = re.match(r"^Q(\d+) \|", l)
+        if m:
+            open_ids.add(int(m.group(1)))
+    for l in (AUDIT / "closes.tsv").read_text(encoding="utf-8").splitlines():
+        if l and not l.startswith("#") and l.split("\t")[0].isdigit():
+            closed_ids.add(int(l.split("\t")[0]))
+    base = {int(x) for x in (AUDIT / "untracked-baseline.txt").read_text(encoding="utf-8").split()
+            if x.isdigit()}
+    return open_ids, closed_ids, base
+
+
+def citations():
+    out = []
+    for p in ROOT.rglob("*"):
+        if not p.is_file() or p.suffix not in {".c", ".h", ".py", ".md", ".json", ".txt", ".sh"}:
+            continue
+        if p in SKIP_FILES or SKIP_DIRS & set(p.relative_to(ROOT).parts):
+            continue
+        try:
+            text = p.read_text(encoding="utf-8", errors="ignore")
+        except OSError:
+            continue
+        for i, line in enumerate(text.splitlines(), 1):
+            for m in Q.finditer(line):
+                out.append((int(m.group(1)), p.relative_to(ROOT), i))
+    return out
+
+
+def main():
+    open_ids, closed_ids, base = ledger()
+    cites = citations()
+    if not cites:
+        sys.exit("check_register: no Q-number is cited anywhere in the tree - the scan or the "
+                 "tree changed, and 0 of 0 is not a pass")
+    known = open_ids | closed_ids | base
+    new = sorted({(n, f, l) for n, f, l in cites if n not in known})
+    stale = sorted(base & (open_ids | closed_ids))
+    bad = 0
+    for n, f, l in new[:10]:
+        print("check_register: Q%d is cited at %s:%d and has no ledger row" % (n, f, l))
+    if new:
+        bad = 1
+        print("check_register: %d citation(s) of numbers with no row; add a row in the same commit "
+              "that adds the citation" % len(new))
+    if stale:
+        bad = 1
+        print("check_register: %s now have ledger rows and must leave untracked-baseline.txt"
+              % ", ".join("Q%d" % n for n in stale))
+    gen = subprocess.run([sys.executable, str(AUDIT / "gen_register.py")], capture_output=True, text=True)
+    if gen.returncode != 0:
+        print("check_register: gen_register.py failed: %s" % (gen.stderr or gen.stdout).strip())
+        return 1
+    if "is current" not in gen.stdout:
+        bad = 1
+        print("check_register: docs/REGISTER.md did not match the ledger and was regenerated; "
+              "a hand edit to a generated page is a defect")
+    print("check_register: %d distinct numbers cited, %d open, %d closed, %d untracked"
+          % (len({n for n, _, _ in cites}), len(open_ids), len(closed_ids), len(base)))
+    return bad
+
+
+if __name__ == "__main__":
+    sys.exit(main())

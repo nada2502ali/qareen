@@ -1,8 +1,9 @@
 # The queue
 
-60 items: 15 closed, 2 partly done, 43 open, counted from the **State:** line on each item below, at 15470fa.
+60 items: 15 closed, 2 partly done, 43 open, counted from the **State:** line on each item below, at f337eb5.
 
-Register at the same commit: 67 open, 35 closed at a351453. The two figures are different things and are not added
+Register: generated from the ledger under `docs/AUDIT` by `gen_register.py`, and `check_register.py` refuses a hand
+edit to it. Its counts are the ledger's and are not these. The two sets are different things and are not added
 together - the queue is planned work, the register is defects, and one piece of work can be both an item and a row
 (item 11b was Q357). This header is derived from the item lines and a check fails the build when it drifts.
 

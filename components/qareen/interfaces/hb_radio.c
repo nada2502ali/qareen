@@ -157,7 +157,7 @@ hb_result_t hb_hal_radio_acquire(const char *owner, hb_radio_mode_t mode, hb_eff
 {
     if (!owner || !owner[0] || !out) return HB_ERR_ARG;
     *out = HB_LEASE_NONE;
-    /* Q437/Q447: every effect is decided where the radio is taken. A refusal ends it here, so nothing runs
+    /* Q417/Q447: every effect is decided where the radio is taken. A refusal ends it here, so nothing runs
      * on a radio the gate did not allow, and the record is written by the gate rather than by this file.
      *
      * Q447: a receive is offered the passive class. It names no target and nothing is acted on, so the scope

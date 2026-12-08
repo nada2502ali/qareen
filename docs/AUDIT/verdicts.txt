@@ -1,0 +1,144 @@
+Qareen register - a verdict on every open row
+measured at 3ebb9f9: 140 rows, defect 132 (75 small, 52 medium, 5 large), not a defect 5, unknown 3
+defect = real, fix it (size small, medium or large) | not a defect = the row is wrong or the behaviour is right | unknown = cannot be decided from the tree, and the line names what would decide it
+of the 84 defects: 60 small, 20 medium, 4 large
+Q220 | defect | small | Nine web refusals all answer 401, including three where the feature is switched off; a client told 401 re-authenticates forever. The three feature-off sites want 403.
+Q266 | defect | small | The sweep never sets the knob for the device-state bar, so that bar state has no frame on two of five boards. One line in the fixture.
+Q267 | not a defect | - | The three accessors are dead code that the callers baseline names with a reason, and one of them now has a reader on Mission Center. Dead but tracked is debt, not behaviour.
+Q271 | defect | small | The compact step still records a change on an item hidden by state, so the next restore brings it back; measured on two boards with the probe.
+Q279 | unknown | - | Whether a flush per log line inside the lock stalls the record path on the same flash can only be settled by measuring on the board. No number exists.
+Q284 | not a defect | - | At this commit both remaining conditions do reach the note (label overflow and body shortfall both set it), so the row's premise predates the fix that closed it.
+Q285 | defect | small | The backoff arithmetic is asserted and the wiring is not: a refused attempt could call it with the wrong round and every test stays green.
+Q286 | defect | medium | The note is set and passed to the status bar, and the frame draws nothing. The only channel that says a page lost something is dead, measured in frames.
+Q298 | defect | small | A failed log open is silent and uncounted while the page reports the card as persisting. The page's answer is not the card's.
+Q302 | defect | medium | Three of the four provenance fields are written and read by nothing, so a figure that came from the board profile is drawn as if it were measured.
+Q303 | defect | small | The count row that says a list was shortened is proven on one of three surfaces; on the other two a truncated list still reads as complete.
+Q308 | defect | small | The device's own claims text says nothing on it verifies a chain, and the console's verify command does. The sentence is false about the product.
+Q312 | defect | small | The scope design document gives three coverage figures for its own suites and none matches the tree: measured 93 token checks and 119 gate checks.
+Q313 | defect | small | The layout document lists rules the checker says in its own words it does not assert, including the one the document was written for.
+Q316 | defect | small | Beginning a scope does not check whether one is already active and overwrites the installed authorisation, while the claim says a scope cannot be created from inside one.
+Q317 | defect | small | The failure checklist marks the web interface as having no interface in the build. The file is compiled in and serves pages.
+Q318 | defect | small | The checklist's summary counts 22 capabilities with 8 protected; its own tables hold 25 with 11 protected. A reader relying on the summary under-protects by three.
+Q319 | defect | small | The feature inventory names a function that does not exist and describes an operator entering a scope name and network range that the screen never asks for.
+Q320 | defect | small | Saving the lock state discards all three write results, so on a device whose flash write fails the lockout counter stops persisting with nothing said.
+Q321 | defect | large | A scope can be begun, replaced and ended with nothing written to the case file, while the claim reads as though the lifecycle is recorded.
+Q322 | defect | small | The function that fills the gate record's fields is compiled out of every host build, so the record builder is tested only against a version the test fills itself.
+Q323 | unknown | - | The repository graph artifact is not in any archive I receive, so the row rests on the builder's report. The artifact itself would settle it.
+Q324 | defect | medium | On one board the permission labels are drawn underneath their on/off chips, measured in pixels, and the layout checker passes because sibling overlap is a rule it does not assert.
+Q325 | defect | medium | The console's detect reset clears every detection table with no gate call and no record: an operator can watch an attack and then present a quiet device.
+Q326 | defect | medium | The twin-baseline rule is armed against a table that nothing on the device fills, so the rule can never fire in any state.
+Q327 | defect | small | The console's own help lists detect reset under the heading of writes that are gated and recorded. It is neither.
+Q328 | not a defect | - | The PIN proof sits in the console, which is the only firmware caller of the clear function, so nothing can bypass it today. The asymmetry with the set path is a trap for the next caller, not a hole now.
+Q329 | defect | small | The console check claims to fail on any of three disagreements and runs one direction only: a help line for a command nothing answers passes, measured by planting one.
+Q332 | defect | medium | The font correction reached two documents and stopped: the notice still names six font files that are not in the tree, and the theme header still calls a Montserrat face a Spleen one.
+Q333 | unknown | - | The symbol this row is about is not in the tree I hold, so the row needs the commit it belongs to before it can be judged.
+Q334 | defect | medium | The mutation suite never asserts a refusal message, so a mutant that blanks one of the ten refusal strings survives: 24 of 34 mutants survive in that switch.
+Q335 | defect | medium | The formal-verification harnesses are never compiled locally, so a drift between a stub and the real header is invisible until CI runs.
+Q336 | defect | medium | Three state changes have neither a gate call nor an evidence record: beginning a scope from the Mission screen, toggling a permission, and the token install wrapper the header calls the only door.
+Q337 | not a defect | - | It is a raw figure about how much of the tree was unrecorded, and it says so. The individual sites are two other rows; this one is a measurement.
+Q338 | defect | small | The formal model of the token verifier never writes its output parameter, so the proof explores token contents no verifier can produce.
+Q339 | defect | small | The span computation overflows when a token carries no session cap, and the row reports it measured live rather than latent.
+Q340 | defect | medium | Every named board resolves to a different board's profile, because the generated table's order is not the order the selector assumes. Measured with the compiler.
+Q341 | defect | small | The generated board table was edited by hand, its keyboard row order is reversed against the generator's output, and nothing regenerates or checks it.
+Q342 | defect | small | The sub-GHz capability names one radio chip while the only driver in the tree supports another, so the app is hidden on the board that has the radio and listed on the board that does not.
+Q343 | not a defect | - | All five real boards agree with their manifests, and the sixth row is documented as frames only. The frames' board identity is sound.
+Q344 | defect | small | The scan configuration excludes hidden networks while the comment above it and a label in the code both promise an unnamed entry. An operator sweeping for a hidden network sees nothing at all.
+Q345 | defect | small | Three figures in the claims text contradict the code, including the row count on the system monitor page.
+Q346 | defect | small | The recovery document lists seven of the fourteen console commands and omits the two a recovery needs most, including the evidence check.
+Q347 | defect | medium | The recovery document says erasing flash clears the case id. Nothing persists the case id, so it restarts at the first number after every boot and two engagements can share one.
+Q348 | defect | small | The recovery document's hazard note is stale: the writers rename into place, so a cut mid-write leaves the previous file intact, and the cross-reference points at the wrong item.
+Q349 | defect | medium | The documented recovery says the captures are on an SD card and are untouched by erasing flash. There is no card path in the tree and storage is a flash partition, so the recovery destroys what the document says it preserves.
+Q350 | defect | small | The band lights the radio glyphs from state and never from the owner it names beside them.
+Q351 | defect | small | A refused START is silent on the boards this firmware ships first: the only trace is a log line the operator cannot see.
+Q352 | defect | medium | Five app-level refusals say nothing on the glass, and one of them states a fact the device never looked at: no devices seen, when the radio was busy and nothing was scanned.
+Q353 | defect | large | The inbox upload writes a record for a card write the gate never approved, because the gate cannot express the authority that actually allowed it.
+Q354 | defect | large | The class: a refusal the operator cannot see is a log entry, not a refusal. Closes as its instances close.
+Q355 | defect | small | The sweep never sets the radio-held state, so its clean run cannot see the band it renders. A green sweep that cannot reach a feature.
+Q356 | defect | small | A frame can be rendered for a panel no board has, and nothing in the frame or the layout dump marks it as a render with no device behind it.
+Q357 | defect | medium | An effect and its setter exist and are connected to nothing, while the enum's own comment reads as though silencing a detection is recorded.
+Q358 | defect | small | The queue document cannot be counted one way: 37 item headers, no number above 31, three done markers, and one item numbered between two others.
+Q359 | defect | medium | The management token has one writer, no rotation and no expiry, and it has just become an authority the gate can act on.
+Q360 | defect | large | The class: a record that was true when written may mislead when read. One closure per effect, and it stays open until each effect says what a reader needs.
+Q361 | defect | small | The console's PIN gate covers the writes that route through it and not the detection reset, and the ungated record path returns nothing, so a failed record leaves a state change unrecorded.
+Q362 | defect | small | The detection windows are computed on a millisecond counter that wraps at 49.7 days; a burst 4.6 hours old becomes a fresh alert, measured with the controls passing.
+Q363 | defect | small | The out-of-scope figure on the security page counts the recon page's own three demonstrations, and a device with no scope never counts a refusal at all.
+Q365 | defect | small | Settings discards the result of the preference write, so a failed write has no channel to the operator. Truthful today, one edit from asserting a save it cannot know.
+Q366 | defect | medium | The config module has no suite and every test runs a copy in memory, so the stored-value read-back has never round-tripped through the device's flash.
+Q367 | defect | medium | The console and the scope module have never been compiled together; each is tested against a stand-in for the other, so the install-failure branch has never run.
+Q368 | defect | medium | The app manager has no unit suite. The render harness asserts its lifecycle but cannot reach a permission refusal, a scope refusal, a start failure or crash accounting.
+Q370 | defect | small | The pre-write length bound measures a record 36 characters shorter than the one it bounds, and the check on the real bytes (:562) sits after the artifact write (:538). One record built once before anything is written closes both.
+Q371 | defect | small | A chain.sig that is on the card and shorter than 5 bytes is reported as no checkpoint at all, and the read is never length-checked, so a short read reads as a forged signature. Give it its own verdict and check the length.
+Q372 | defect | small | A wall token carrying a session cap is enforced at both bounds and displayed at the cap alone; the operator is told the later end while the gate refuses at the earlier one. Compute one effective end at install and read it in both displays.
+Q373 | defect | small | The transfer switch discards the config write result and proves it by reading the RAM copy it just set; a switch that did not persist reports success and reverts at the next boot. Return the store's result and prove from the store.
+Q374 | defect | small | The join stores the network name and nothing reads it, and the join state is RAM-only with no caller to report it, so a join does not survive a reboot and no surface says so. Display the state, or stop claiming persistence.
+Q375 | defect | small | A case change discards both config write results and returns HB_OK; a case that did not persist is reported as done and the next boot files records under the previous case. Capture the results, restore the old case, return the failure.
+Q376 | defect | small | hash_file ignores the sha results and never checks ferror, so a read error becomes a digest of the prefix and verify calls the evidence altered. Check the read and the sha calls and return an I/O failure.
+Q377 | defect | small | chain_load accepts a head shorter than 64 hex characters as parsed, so a truncated state file loads as valid and verify reports a head mismatch rather than the unreadable state Q225 built. Require all 32 pairs.
+Q378 | defect | small | A failed sha256 start still records the upload with an empty digest and a true proof. Treat a failed hash start as a failed upload so nothing is stored and nothing is claimed.
+Q379 | defect | small | The artifact count on the mission screen and console is a per-boot counter, so a rebooted device shows 0 artifacts for a case whose chain says N. Read the count from the chain state the verifier already trusts.
+Q380 | defect | small | Two functions are declared in public headers and defined nowhere. Delete both declarations; neither has a caller and hb_result_str was superseded by hb_crypto_strerror.
+Q381 | defect | small | hb_claim_t is two different types in two headers about the same subject, so the claim-level mapping and the claim register can never be included together. Rename the level enum to hb_claim_level_t.
+Q382 | defect | small | hb_console.h describes a console the tree does not have: writes need the PIN only when one is set, and more than one command changes the device. Correct the header; whether a write should always need a PIN is the owner's decision.
+Q383 | defect | small | hb_config_init erases the whole NVS partition on a version change or a full partition, silently removing the PIN, the grants, the case id, the AP secrets and the rollback counts. Try the namespace first, and when the partition must go, log it, flag it and record it.
+Q384 | defect | small | qareen_start discards hb_config_init's result, so a device with no config layer boots with defaults and says nothing. Log it and surface it.
+Q385 | defect | small | hb_lock_clear discards both config writes, clears RAM and returns HB_OK. Check the writes, clear RAM only after they land, and keep salt and hash in one record so the pair cannot half-land.
+Q386 | defect | small | the lock console proofs read hb_lock_is_set(), the static the write just set. Read the hash back out of the config instead, so the record is a claim about flash.
+Q387 | defect | medium | the capture format in hb_store.c is unreachable while the real capture path has no checksum, so the storage code overstates the evidence path. Wire it in (a format change on cards in the field) or delete it.
+Q388 | defect | medium | wifi_up cannot be false, so the WiFi dot is always lit and the SNTP gate is decorative. Track the association in the HAL and refresh it in the tick; do not overload the capability enum.
+Q389 | defect | small | no timezone is set anywhere, so the clock shows UTC unlabelled. Set it explicitly in hb_time_init and label the strip; a configurable zone is a product decision and it weakens the record.
+Q392 | defect | small | the header states a guarantee no code implements: nothing reads the verified flag. Delete the sentence and the field until the codec is wired, then enforce it at the point a capture's proof is set.
+Q393 | defect | small | the boot fault sentence is truncated before the first lost item on every 170 px board. A headline that fits, measured before it ships, with the long sentence left in the log; and a harness hook so the frame can be drawn.
+Q394 | defect | small | verify tells the operator a good copy is in the case directory when that copy is the unreadable one. Build the sentence from the same test the log uses.
+Q395 | defect | small | the fallback axes line reports OBSERVED NONE / CONFIRM NONE for an app that never started. Draw no axes line when there is no sentence; the body sentence already carries the message.
+Q396 | defect | small | the boot self-test prints fabricated timings and OKs for steps it does not measure. Measure them or show --; the header already states the rule.
+Q397 | defect | medium | the caveat that keeps a detection honest is built and never shown. Draw it next to the rule's name on the detection screen and in the console listing; a rule whose false-positive rate is not stated is an accusation with no error bar.
+Q398 | defect | medium | either subscribe the screens that need change notification, or delete the bus and let them poll explicitly. A bus that dispatches to zero subscribers makes every `hb_event_publish_simple` a claim of notification that nothing receives.
+Q399 | defect | medium | call it from the console as `perm revoke all` and from the grants screen behind a confirm. The per-app revoke exists and this does not, which is the wrong way round for handover.
+Q400 | defect | medium | call `hb_app_note_crash` from the fault path that already knows the app died, and show `hb_app_crashes()` on the app's own row. Until then the restart-once policy is prose.
+Q401 | defect | medium | have the task loop poll `hb_task_should_stop` and call `hb_task_finish` on exit, or the cancel flag is a field with no effect and every stop is a hard kill.
+Q402 | defect | small | read the netmgr for the status dot instead of the invented flag, which also closes Q388.
+Q403 | defect | medium | add `nvs_keys` and enable `CONFIG_NVS_ENCRYPTION` together, and enable `CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE` with the self-test calling `esp_ota_mark_app_valid_cancel_rollback`. Both are flash-layout and owner decisions, not a patch.
+Q404 | defect | small | stop committing `sdkconfig`, add it to `.gitignore`, and put every security-relevant value in `sdkconfig.defaults` so the reviewed file is the one that ships. Verify by building fresh and diffing the generated file against the defaults.
+Q405 | defect | medium | provisioning is a product decision: either a factory ceremony that writes a key to `nvs_keys` and a console path that installs the operator's key, or the product says on the box that it verifies nothing. Until one exists the device is a recorder with a verification UI.
+Q406 | defect | small | the refusal should name the destination: append `Settings > Permissions` to the console line and to the app page sentence, which costs one clause and closes the walk from refusal to grant
+Q407 | defect | medium | poll `hb_task_should_stop` in `work()` between scan windows and let the worker be the only releaser, with `stop_cb` showing STOPPING until the task ends; a second releaser cannot be made safe by checking the owner string, it can only be removed
+Q408 | defect | medium | narrow, do not drop: give the host build a key set that contains only the store (a build flag that omits the dev key when a store seam is installed), so a suite can prove the store verified rather than that a key existed; then measure the two-file ceremony end to end
+Q409 | defect | medium | escape on the way into JSON in one place both builders share, and replace the CIDR parse with a strict one that consumes the whole string; a four-line host test with a quote and a brace in a field proves it
+Q410 | defect | small | turn off central and peripheral in the shipped config unless a feature needs them; the observer role is the product
+Q411 | defect | small | stop committing `sdkconfig` (Q404) and move the board selection to the build command, so the default build is neutral and the board is an argument
+Q412 | defect | small | either shrink `ota_1` to give the space to `storage`, or make the update path real with rollback; a partition nobody uses is a document that lies
+Q413 | defect | small | one walker in `hb_detect` that returns what it saw, and the app reads it; delete the app's copy of the IE loop
+Q414 | defect | medium | show the token's fingerprint, not the token, and add a reveal behind the PIN if an operator genuinely needs the value
+Q415 | defect | small | pin every action to a 40-character SHA and add a lint that fails on a tag
+Q416 | defect | medium | call it from the boot path with the running partition's bytes (`esp_ota_get_running_partition` + `esp_partition_get_sha256`), and refuse to boot on a mismatch
+Q417 | defect | large | give the effects that have a network a target: console writes take the device's own IP, GPIO/IR/baseline take the target of the case, and the token check then has something to test. Until then delete the CIDR from the token and stop drawing the scope as a boundary
+Q418 | defect | medium | store the findings the engine returns (a bounded ring per case) and render the rules it produces; a count of four rules under a heading that says the device detects is the display lying by omission
+Q419 | defect | medium | PBKDF2 or Argon2 with a stated iteration count, a six-digit floor, and a relock timer in the UI. State the weakest accepted PIN's attacker work in the row, because the argument is the keyspace, not the hash
+Q420 | defect | medium | set `s_joined` from an association event and write `s_ip` from the DHCP result; until both exist, the row must say `requested`, not `joined`
+Q421 | defect | medium | one reserved-pin table checked inside the HAL, so the console, the app and any future caller cannot forget it
+Q422 | defect | medium | derive the header from the radio mode (a monitor-mode scan is RX only; a join is not) and join by BSSID with the SSID as a hint
+Q423 | defect | medium | make the mask per app (a small table keyed by app id) or say on the permissions screen that a grant is device-wide
+Q424 | defect | small | keep a per-BSSID store with dedupe, sort by signal, and show `showing 24 of N` whenever N exceeds the buffer
+Q425 | defect | medium | either scroll the grid or print `+N more` and give the rest a second page; a menu that ends early without saying so is the same class as a truncated sentence
+Q426 | defect | medium | move the credential out of the query string into a header or a session cookie, stop echoing it into links, and add a delay after failed attempts; one inventory for the token closes this, Q414 and Q320 together
+Q427 | defect | small | one string table per screen, then a locale file; the fonts need Arabic coverage before the first translation is useful
+Q429 | defect | small | call `hb_hal_pin_role_exists()` from the caps table so the tile disappears on boards with no role, or give the app a `no free pin` state that is a state and not a refusal every tap
+Q430 | defect | medium | take the target from the confirmed scope (its network, or an address the operator enters) and run the gate against that; a demo belongs in a doc, not in the app list
+Q431 | defect | medium | the host build compiles a development key into `hb_crypto_keys()` alongside the store key (`hb_crypto.c:57-63`), so no host suite can distinguish a verification by the trust store from a verification by the dev key: every close that reads 'the store is what verified' is unsupported until the dev key is compiled out of the store path
+Q432 | defect | medium | every successful scan is counted as a crash and shown to the operator as "FAILED x1"/"FAILED x2" (`app_wifi.c:119-122` counting `!t->cancel`, `hb_app.c:241-258` acting on it, `app_wifi.c:240-248` drawing it); the body type cannot report its own result, so the counter must come from a value the body returns
+Q433 | defect | small | the exit callback runs before `running` is cleared (`hb_task.c:15-16`), so the restart-once clause in `hb_app_note_crash` cannot start a task again (HB_ERR_STATE at `hb_task.c:24`) and the manager is left showing an app RUNNING with no work behind it
+Q436 | defect | small | the generated header's commit stamp is the only field `--check` does not compare (`gen_counts.py:76-77` normalises it away), so a stamp copied from another tree or left behind by a rebase passes and names a commit the numbers were never counted at
+Q438 | defect | small | the Q417 suite asserts every property of the no-target refusal except that it happens (`test_gate.c`), and deleting the refusal leaves the gate green at 36 of 36 suites, so the row would close on a test that passes on the defect
+Q439 | defect | medium | one cause, two faces: the docs gate is red for six commits because the checker reads one file and one function signature, and the gated-heading assertion inside it silently covers zero commands, so a command printed as gated that never reaches the gate would pass
+Q440 | defect | medium | the gate is right and the change is larger than the commit says: passive radio now requires a confirmed scope token carrying a new bit that no existing token has, so five shipping features stop working on any device that is not re-provisioned, and the commit text does not state it
+Q441 | defect | small | latent compile-time landmine and a naming trap: two unrelated types share `hb_claim_t`, the tree compiles only because no file needs both, and the workaround header records the collision instead of removing it
+Q442 | defect | medium | a gate that reports success over an empty input is the same defect as Q439 one level up, and the main test gate is one of the three that does it Also the gate runner's own empty set: GATES emptied gives "gates 0 of 0 ok" and exit 0 while the suite list has the guard.
+Q443 | defect | medium | the third instrument defect today and the same shape: a check with a real rule, red for at least three commits, documented as a gate, and wired into no command - so the new acquisition rule it carries is enforced by nothing
+Q444 | defect | small | a stated rule broken in one caller; the guard around it is correct, so the id is right and the discipline is not, and the checker that found it is now in the gate
+Q445 | defect | small | five failures that name a frame which was drawn: a check attributing a process exit to the frame it asked for, which will mislead again every time any other scene fails
+Q446 | defect | small | a gate that can only pass while a defect exists is a gate that punishes a fix; the property it guards is real, the mechanism is inverted
+Q447 | defect | medium | the fix works and it moved the rule out of the gate: the gate still refuses a passive effect and its header still says it is asked, so the next caller that asks the gate directly gets an answer no code path agrees with
+Q448 | defect | medium | the record claims a proof it did not have, uses a reason string outside the fixed list its own header mandates, and is compiled out on the host so no test can see any of it
+Q449 | defect | medium | the audit trail is the product; its write path has no instrument on the host, so a record that is silently not written or written wrong is caught by nothing, and a host buffer at the caller would close a different question
+Q450 | defect | medium | 27 frames on five boards from one arithmetic: a scrolling body sized to the region rather than to the children it holds, which slices the last visible child through its glyphs - the case T3 exists to forbid
+Q452 | defect | medium | a device the manifest claims, the probe mask deliberately excludes and the HAL denies decides what the launcher offers: availability is answered from the claim rather than from anything verified, and the claim itself exists in four places that can drift independently
