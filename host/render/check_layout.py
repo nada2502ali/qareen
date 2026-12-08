@@ -123,10 +123,25 @@ def main():
     # T7 (Q283): the record has to agree with itself. 07-settings carried status_h 32 beside budget.status 0
     # in the same frame and nothing read the field to notice - the budget is written by the renderer and read
     # by no checker, which made a field that lied free of charge. It is read now.
+    # The check has to be as strong as its report: a missing field used to skip it entirely (write "budget":{}
+    # and the sweep stayed green), and comparing two fields to each other and to nothing else let both agree on
+    # a wrong number. So the field must exist, and the three that must agree - the frame's status height, the
+    # budget's status, and the chrome the same call measured - are compared with each other.
     st = d.get("status_h")
     bud = d.get("budget") or {}
-    if st is not None and "status" in bud and int(bud["status"]) != int(st):
-        fail(out, name, "T7", f"the record says status_h {st} and budget.status {bud['status']}")
+    chrome = d.get("chrome") or {}
+    if "status" not in bud:
+        fail(out, name, "T7", "the record has no budget.status - a field that can be absent is not checked")
+    else:
+        seen = {}
+        if st is not None:
+            seen["status_h"] = int(st)
+        seen["budget.status"] = int(bud["status"])
+        if chrome.get("top") is not None:
+            seen["chrome.top"] = int(chrome["top"])
+        if len(set(seen.values())) > 1:
+            fail(out, name, "T7", "the record disagrees with itself: "
+                 + ", ".join(f"{k} {v}" for k, v in seen.items()))
     out = []
 
     if W <= 0 or H <= 0:
