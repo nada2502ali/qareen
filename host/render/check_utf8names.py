@@ -54,13 +54,17 @@ def main():
     if arabic:
         bad.append("a name the face cannot draw is on the frame as raw text (%r) - it would draw as fallback "
                    "boxes" % arabic[0])
-    numbered = [t for t in texts if t.startswith("#") and ".TXT" in t.upper()]
+    numbered = [t for t in texts if "#" in t and ".TXT" in t.upper()]
     if not numbered:
         bad.append("no row carries the hidden entry's type and number - the row would show nothing")
     if len(numbered) != len({t for t in numbered}):
         bad.append("two hidden rows share a number, so they are the same row")
-    note = "A name this face cannot draw is shown by its type and size."
-    if not any(t == note for t in texts):
+    # The page has to say why the row has no name, and where it says it depends on the body: a line above the
+    # rows when there is room for one and a row still visible under it, and the row's own marker when there is
+    # not. Either is the page telling the truth; neither is silence.
+    note = "No name: type and size."
+    says_why = any(t == note for t in texts) or any(t.startswith("NO NAME ") for t in texts)
+    if not says_why:
         bad.append("the page does not say why the row has no name")
     for want in BEHIND:
         if not any(want in t for t in texts):

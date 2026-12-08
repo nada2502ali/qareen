@@ -16,6 +16,9 @@ static lv_obj_t *s_body;
 /* Rows whose name this face cannot draw, counted in the walk that draws them: the note under the list is drawn
  * from the same count the rows came from, so the two cannot disagree. */
 static unsigned s_hidden;
+/* The height the page gave the body, from the same call that sized it: the object's own height is its content,
+ * not the window a person sees, so a note sized against it would always believe there is room. */
+static int s_body_px;
 
 /* A name on the card can be NAME_MAX bytes. The fit loop appends "..." and the extension to it, so the
  * buffer has to hold a whole name plus those: it was 64, which meant a long name lost the extension - the
@@ -110,8 +113,11 @@ static void list_dir(const char *path, int depth)
             }
             s_hidden++;
             if (!seq) seq = s_hidden;   /* no alias to read: the row still gets a number of its own */
-            if (ext[0]) snprintf(label, sizeof label, "#%u .%s", seq, ext);
-            else snprintf(label, sizeof label, "#%u", seq);
+            /* A body one row tall cannot afford a note above the rows: the note would be the page and the
+             * rows would be behind a scroll. There the row says it itself, and no row is spent on saying it. */
+            const char *mark = (s_body_px < 3 * hb_app_row_h()) ? "NO NAME " : "";
+            if (ext[0]) snprintf(label, sizeof label, "%s#%u .%s", mark, seq, ext);
+            else snprintf(label, sizeof label, "%s#%u", mark, seq);
         } else {
             fit_name(e->d_name, box, label, sizeof label);
         }
@@ -127,10 +133,10 @@ static void list_dir(const char *path, int depth)
     else hb_app_list_more(s_body, "Subfolder", shown, total);
     /* One line, and only when it is true: a person who sees a type and a size with no name deserves to know
      * why rather than guess the card is damaged. */
-    if (depth == 0 && s_hidden) {
+    if (depth == 0 && s_hidden && s_body_px >= 3 * hb_app_row_h()) {
         /* At the top of the body, where the rows are: a line under a list that scrolls is a line nobody reads,
          * and this one is the only thing telling a person why the row above has no name. */
-        lv_obj_t *note = hb_app_note(s_body, "A name this face cannot draw is shown by its type and size.",
+        lv_obj_t *note = hb_app_note(s_body, "No name: type and size.",
                                      HB_C_WARN);
         if (note) lv_obj_move_to_index(note, 0);
     }
@@ -160,6 +166,7 @@ static lv_obj_t *view(lv_obj_t *parent)
     hb_button(bar, "REFRESH", HB_C_BLUE, refresh_cb, NULL);
     lv_obj_update_layout(bar);
     const int body_h = hb_app_body_for((int)lv_obj_get_height(bar));
+    s_body_px = body_h;
     lv_obj_t *p = hb_app_panel(parent, "STORAGE", body_h);
     lv_obj_t *body = hb_app_body_h(p, body_h);
     lv_obj_set_flex_flow(body, LV_FLEX_FLOW_COLUMN);

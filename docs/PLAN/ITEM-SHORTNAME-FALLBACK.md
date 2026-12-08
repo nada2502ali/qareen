@@ -33,9 +33,18 @@ So the row carries what is actually true about the entry, and nothing invented:
   drawn only when at least one row needed it, and it sits at the top because a line under a scrolling list is a
   line nobody reads.
 
-The cost, measured on the 240x135 panel: the note wraps to two lines and the body there is 22 px, so the note
-takes the whole visible body and the rows sit below the fold until it scrolls. That is the same shape the other
-pages use for their notes, and it is written down rather than discovered later.
+Where the page says it depends on the room it has, and the rule is that an explanatory line never costs the
+rows it explains:
+
+- The note is drawn only when the body can hold it and still show two rows under it. It is one clause, "No name:
+  type and size.", because a sentence that wraps is a sentence that eats the panel.
+- When the body is too short for that, the note is not drawn at all and the row says it itself: `NO NAME #1 .TXT`.
+  Measured on the 240x135 panel, whose body is one row tall, the note took the only row and the rows sat below
+  the fold; that is the state this rule exists to prevent. On the t-deck the body is deep enough and the note is
+  drawn above the rows.
+
+The height the decision uses is the one `hb_app_body_for` returned, not the body object's own height: the object
+is as tall as its content, so a check against it would always believe there is room.
 
 ## What the frame proves, and what it does not
 
