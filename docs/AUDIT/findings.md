@@ -16966,3 +16966,130 @@ FAIL cardputer: Q302 u: cardputer: with no source the row draws '33%', not --
 and the same three lines for t-deck, t-display-s3 and t-embed. Header restored, `diff -q` against the archive clean, `sweep: 270 frames, 0 failed`.
 
 So the fix is real and the rule that says so can fail. Q302 closed at a7e2313. Ledger: 147 open, 69 closed, 1 folded, 139 untracked; verdicts 141 defect (80 small, 56 medium, 5 large), 3 not a defect, 3 unknown.
+
+## Pass 181: Q303 re-measured at a7e2313, and its claim narrowed to what the code does
+
+The row said "the files page is closed on one surface and open on two of three", which was a count I had not taken. Taken at a7e2313 it is two, not three.
+
+The launcher applies the gate: `screen_home.c:122` counts the available apps and `screen_home.c:130` skips the rest. Measured with `HB_NO_STORAGE=1` on the cardputer, the launcher record goes from 18 rects and a footer reading "18 MORE" with `storage: "mounted"`, to 17 rects and "17 MORE" with `storage: "absent"`. One app leaves the menu and it is Files.
+
+The terminal does not: `app_terminal.c:43-49` walks `hb_app_count()` and `hb_app_at()` and prints each app's id, category and running state, with no call to `hb_caps_app_available`. So on a device with no storage the operator's own listing names an app the launcher says is absent, and the page it opens says "Storage is not mounted." That is honest on the page and late at the listing.
+
+The third surface does not exist as a product surface: the remaining two calls into the registry are `main_render.c:1062` and `main_render.c:1403`, both harness dumps. So the row is a divergence between two surfaces, not a count of three, and it stays open with that claim rather than the wider one.
+
+Ledger unchanged in counts: 147 open, 69 closed.
+
+## Pass 182: Q329 closed at a7e2313, every rule in check_console.py proven to fail on demand
+
+The row was "check_console.py claims three checks and runs one", raised against the file as it stood before the console was split into two units. At a7e2313 the file has four assertions and all four were made to fail by planting a defect in the build copy, one at a time, restoring the file from the archive and diffing it identical between plants.
+
+| planted | what the check printed | rc |
+| --- | --- | --- |
+| a dispatch branch for `probe` with no help line | `the dispatch has commands the help text does not list: probe`, plus the inventory row and the row it wants | 1 |
+| a help line for `probe2`, a command nothing answers | `the help text advertises commands the dispatch does not answer: probe2` | 1 |
+| `info`, a real read-only command, printed under the "writes, gated by ... and recorded" heading | `the help lists these under 'gated and recorded' but the dispatch never reaches console_write/console_write_effect: info` and nothing else | 1 |
+| nothing | `check_console: 18 commands in the dispatch, all in help() and in the inventory row` | 0 |
+
+The third plant is the one worth keeping: it names only the gated rule, so the rule is not borrowing a failure from the set comparison above it. The fourth assertion, the inventory row, is regenerated from the dispatch with `--write` and compared, so a command added to the dispatch cannot land without the row moving.
+
+Wiring, which is the half that made Q439 a row of its own: `host/render/Makefile` carries `console="python3 ../tests/check_console.py"` in its gate list, and its `docs-check` target runs the file with `--write` and then diffs `docs/FEATURE-INVENTORY.md`, restoring it and exiting 1 if the row moved. So the check is not a file nothing runs.
+
+Q329 closed at a7e2313. Ledger: 146 open, 70 closed.
+
+## Pass 183: Q339 closed at a7e2313, and the span that becomes an expiry is held by nothing
+
+`hb_scope.c:83-87`, read at a7e2313:
+
+- `span_s` is `t.not_after > now ? t.not_after - now : 0`, so a signer's not_after at or before now contributes no span instead of a negative one cast to uint64.
+- `span_ms` is `max_session_s * 1000` when the token carries a session cap, and `span_s * 1000` when it does not (`hb_scope.h:26`: "0 means the token sets no session cap").
+- Either is clamped to `HB_TOKEN_MAX_WINDOW_S * 1000` (604800 s), so `expires_ms = now_ms + span_ms` cannot wrap.
+
+So the row's overflow is gone. The negative is where the finding is now: gutting that computation in a build copy (the ternary replaced by `(uint64_t)t.max_session_s * 1000ull`, the clamp deleted, so a token with no session cap yields a zero span and a scope that expires the instant it starts) and rebuilding gives
+
+```
+tests: gates 16 of 16 ok
+tests: suites 39 of 39 ran, 0 failed, 0 skipped
+```
+
+identical to the unplanted run. `test_scope.c` only checks that the expiry line reads "min from now"; `test_token.c:172-180` bounds the token's own window upstream, which is a different number. Nothing reads `expires_ms` and nothing starts a scope from a token with no session cap.
+
+That is Q467, medium, and it is the third row of this shape today after Q466 and the launcher's own. Q339 closed. Ledger: 146 open, 70 closed, 1 folded, 139 untracked; verdicts 140 defect (79 small, 56 medium, 5 large), 3 not a defect, 3 unknown.
+
+## Pass 184: the proof column, and what it says about the register
+
+Every row now carries a fifth thing, one word, saying how its claim is held: `rule` (a named check goes red when the behaviour is broken, and it was watched going red), `frame` (a named frame shows it and the record carries the fact), `read` (only the source shows it), `none` (nothing has observed it). The column is validated: `check_register.py` fails a row or a close without one of the four words, and prints the distribution every run.
+
+The distribution over 217 rows (146 open, 71 closed): **7 rule, 5 frame, 151 read, 54 none**.
+
+How the two halves were filled, stated so the numbers can be attacked:
+
+- Open rows: all 146 are `read`. Every open row was raised by tracing the source and quoting the lines, and none of them has been broken on purpose with a check watching. That is the honest value, and it is also the size of the hole.
+- Closed rows: classified from the close statement's own evidence, not re-measured. Seven closes name a check that went red (`Q285`, `Q298`, `Q302`, `Q329`, `Q434`, `Q435`, `Q451`), five name a frame or a record that carries the fact (`Q237`, `Q266`, `Q284`, `Q286`, `Q460`), six name only a command's output or a reading (`Q1` and its neighbours in the early table), and 54 carry `unknown` in every evidence column, which is `none`: those rows are closed in the ledger and the close table says nothing about how.
+
+The 54 are the number to watch, not the 151. A closed row with `none` is a row the ledger calls settled and the evidence does not. They are the placeholder closes written when the table was started, and each one needs either a real close statement or to go back to open.
+
+### Q337, measured the way Q303 was
+
+The row named no file. The shape of the claim ("state-changing calls ... the check tightened") led to `host/tests/check_records.py`, which is the only checker in the tree that enumerates state-changing calls. At a7e2313 it is red:
+
+```
+check_records: components/qareen/src/core/hb_baseline.c:32 hb_detect_baseline_add (changes what the device will alert on) - the function it is in reaches no record path
+check_records: 1 of 5 state-changing calls are silent
+```
+
+and `make -s tests` reports 16 of 16 gates ok and 39 of 39 suites, because no gate runs it: the only reference to the checker anywhere in the tree is prose in `docs/GATES.md:228`.
+
+The flagged site is `hb_baseline_body()`, the body callback of the `HB_EFFECT_BASELINE_SET` gated effect. Its record is written by the `hb_effect_run_gated` caller, so the rule as written ("the function the call sits in reaches a record path") cannot hold for a body callback, and the checker is red on a correct tree. So the row is not "13 of 15 were silent": it is a checker that nothing runs and that would fail on the tree it was written for. Q337 stays open with those numbers in it, and the fix has two halves: the rule learns to follow one call level into a gated body, and a gate runs it.
+
+## Pass 185: two checkers written and proved, and Q325 and Q327 closed by the first of them
+
+The five read rows I named are being converted worst first. Two checker files are delivered with this pass, both with the red run and the green run recorded.
+
+**check_ungated.py closes Q325 and Q327.** `hb_console.c:307-321` now records `detect reset` as ungated with a fixed reason (`hb_effect_proof_set(&proof, false, "no-gate", HB_NOGATE_RAM_ONLY)` then `hb_effect_record_ungated(...)`), and the help line moved above the gated heading (`hb_console_readonly.c:52`, heading at `:53`). Both rules were watched failing: deleting the proof line makes `check_ungated.py` print
+
+```
+components/qareen/src/core/hb_console.c:315 (p): gives a sentence where a defined reason belongs ... kind is "no-read-back" rather than "no-gate"
+check_ungated: 3 ungated record sites, 1 not stating why they were not gated
+```
+
+and planting `info` under the gated heading makes `check_console.py` name it (measured in Q329's pass). Restored, `diff -q` identical, both green.
+
+**check_scope_record.py is new and holds Q321, which is still open because the defect is real.** It reads `hb_scope.c`, finds every assignment to `s_scope.active`, and requires the enclosing function to reach a record path. At a7e2313 it is red on three sites:
+
+```
+check_scope_record: hb_scope.c:44 hb_scope_begin() changes the scope's active state and reaches no record path
+check_scope_record: hb_scope.c:105 hb_scope_install_token() changes the scope's active state and reaches no record path
+check_scope_record: hb_scope.c:153 hb_scope_active() changes the scope's active state and reaches no record path
+check_scope_record: 3 of 3 scope-lifecycle sites are silent
+```
+
+The third is worse than the row said: `hb_scope_active()` closes an expired scope lazily, so a scope can end with a log line and nothing in the trail. Adding `hb_evidence_write("scope.log", ...)` to all three in a build copy turns it green ("3 scope-lifecycle sites, every one reaches a record path"), and restoring the file returns it to red. So the rule works in both directions before the fix exists, which is the point of writing it first.
+
+**check_records.py is patched, and that is Q337's other half.** The rule now knows a gated effect's body is recorded by the gate that calls it: a function whose signature carries `hb_effect_proof_t` is a body callback. Green on the tree at a7e2313 ("4 state-changing calls, every one reaches a record path, 2 recorded with a reason in records-baseline.txt"), and red when a state change is planted in a function that records nothing:
+
+```
+check_records: components/qareen/src/core/hb_console_readonly.c:17 hb_detect_reset (erases the detection tables and the baseline) - the function it is in reaches no record path
+check_records: 1 of 5 state-changing calls are silent
+```
+
+Q336's three silent state changes are the two baseline entries plus the body the patch now accounts for; the row needs the fix, not another checker, and its close will be the baseline shrinking to zero.
+
+Wiring for the builder, in the same place the other checks live: `host/render/Makefile`'s gate list takes `scope-record="python3 ../tests/check_scope_record.py"` and `records="python3 ../tests/check_records.py"`, and `docs-check` runs both beside the rest. Q337 closes as rule when that lands, and Q321 closes when `hb_scope.c` records its lifecycle and the check is green.
+
+Ledger: 159 open, 56 closed, 3 folded.
+
+## Pass 186: Q352's rule written and proved, Q321's checker made to show a partial fix, and Q349 re-grounded to nothing
+
+**Q352.** `app_mission.c:275-285` tries `hb_scope_install_token_file()` on the inbox path and then on the tokens path; on failure it logs once and re-renders, so the page the operator is looking at comes back with no refusal on it. `host/tests/check_refusal_drawn.py` is the rule: every function that offers a refusable action has to draw the refusal, and a bare `HB_LOGW` does not count. Red at HEAD on `app_mission.c:278` and `:281` ("2 of 7 refusal sites are log-only"), green when the refusal is written into `s_fu_err`, which the render path draws, and red again when the file is restored. Console effect bodies are excluded because the console is the surface they print to; without that exclusion the rule named `body_join()` and `body_scope()`, which is the rule over-reaching rather than the tree failing.
+
+The row's citation of `app_ble.c:19` no longer matches the tree - that line is the BLE note - so it is dropped from the row and the row now says where it is measured.
+
+**Q321.** The checker now prints a verdict per site, so a partial fix is visibly partial: with a record added to `hb_scope_begin()` alone it prints "hb_scope_begin() records the transition" and names the other two. The row also now carries the shape the fix must have: the record goes on the transition, not on the call, because `hb_scope_active()` runs on every gate check and a write per call would flood the chain. The close is measured as counts - a thousand `hb_scope_active()` calls with no transition add nothing, one begin and one expiry add exactly two - and a fix that writes per call is a second defect, not a close.
+
+**Q349 re-grounded to nothing.** `hb_config_erase()` at `hb_config.c:80` does `nvs_erase_all()` on the whole `hb` namespace - PIN, grants, case id, AP secrets, rollback counts - and nothing in the product calls it: the only references in the tree are the header, a host stub and `test_config_wipe.c:45`. No screen, command or boot path reaches it, and no sentence in `components/qareen` claims evidence survives it (`grep preserv` in the source finds nothing). The row stopped matching the tree at a7e2313, it now says so, and it needs its original citation produced before it can be measured again.
+
+Files for the builder with this pass: `host/tests/check_refusal_drawn.py`, and the updated `check_scope_record.py`. Wiring beside the other checks: `refusal-drawn="python3 ../tests/check_refusal_drawn.py"`.
+
+### State note for the next pass
+
+`/tmp/b/a7` is no longer byte-identical to the archive in one file: `host/tests/check_records.py` carries the gated-body patch that this pass delivers. Every other file I touched (`hb_claims.h`, `hb_scope.c`, `hb_console.c`, `hb_console_readonly.c`, `app_mission.c`) was restored and `diff -q`'d clean. A later pass that proves the tree unmodified should either restore that file from the archive first or account for it.

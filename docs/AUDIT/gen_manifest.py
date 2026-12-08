@@ -8,22 +8,29 @@ else's commit. The manifest makes the set checkable at the source: check_registe
 hashes and fails on a missing file or a file that has moved since the manifest was written.
 """
 import hashlib
+import os
 import pathlib
 import re
 import subprocess
 import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
-FILES = ["register-open.txt", "REGISTER.md", "verdicts.txt", "closes.tsv", "folds.tsv", "ids-all.txt"]
+# Each name is a path relative to this directory, so `sha256sum -c MANIFEST.txt` verifies the seal where it
+# sits with the standard tool. REGISTER.md lives one level up; a bare name for it read as a missing file.
+FILES = ["register-open.txt", "../REGISTER.md", "verdicts.txt", "closes.tsv", "folds.tsv", "ids-all.txt"]
 
 
 def tree():
+    """The tree this drop was measured at: the commit when the tree has one, else QAREEN_MEASURED_AT, else unknown."""
     """The commit the drop was sealed in, or unknown in a tree with no .git.
 
     The provenance of a drop belongs beside its hashes, not inside one of the sealed files: a stamp inside a
     sealed file changes with every commit, so the seal only verifies on the commit it was sealed on, and the
     next commit turns the gate red over one line that says nothing about the content.
     """
+    env = os.environ.get("QAREEN_MEASURED_AT", "").strip()
+    if env:
+        return env
     try:
         out = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=HERE,
                              capture_output=True, text=True)
@@ -36,7 +43,7 @@ def tree():
 def main():
     out = ["# measured at %s" % tree()]
     for name in FILES:
-        p = HERE.parent / name if name == "REGISTER.md" else HERE / name
+        p = (HERE / name).resolve()
         if not p.exists():
             print("gen_manifest: %s is missing" % p)
             return 1

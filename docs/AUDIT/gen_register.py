@@ -112,10 +112,12 @@ def stamp_header(path):
                   "a clean tree.")
     sharp_line = ("a row must name a thing in the tree and what is wrong with it: \"the claim above\", \"see above\", "
                   "a bare filename and a pass reference all fail, whatever the row's length - length was never the test.")
+    screen_line = ("a user-facing screen names nothing from the source: no .c or .h name, no hb_ symbol, no call "
+                   "with parentheses, no Q number, no register id - the screen says what the person can do now.")
     keep = [l for l in lines[2:] if l.startswith("closed: derived")]
     want = ["Qareen register - open rows",
             "measured at the tree named in MANIFEST.txt: %d open, counted from the rows below, never carried "
-            "forward" % n] + keep + [legend, rule_line, gone_line, proof2_line, noop_line, replay_line, repro_line, sharp_line]
+            "forward" % n] + keep + [legend, rule_line, gone_line, proof2_line, noop_line, replay_line, repro_line, sharp_line, screen_line]
     at = next((i for i, l in enumerate(lines) if re.match(r"^Q\d+ \|", l)), len(lines))
     path.write_text("\n".join(want + lines[at:]) + "\n", encoding="utf-8")
     # The append-only id list: every number this ledger has ever carried, so a later run can prove nothing

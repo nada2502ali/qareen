@@ -81,7 +81,7 @@ def main():
             print("app_logs.c:%d: the page still claims persistence - %s" % (i, txt))
         fails += 1
     else:
-        print("app_logs.c: no persistence claim on the page")
+        print("app_logs.c: ok - the page carries no persistence claim")
 
     print("check_log_window: %d failing" % fails)
     return 0 if fails == 0 else 1

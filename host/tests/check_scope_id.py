@@ -51,24 +51,33 @@ def body(lines, at):
 
 def main():
     lines = SRC.read_text(encoding="utf-8").splitlines()
-    sites = [(n, enclosing(lines, n)) for n, l in enumerate(lines, 1) if WRITE.search(l)]
+    sites = [(n, enclosing(lines, n), l) for n, l in enumerate(lines, 1) if WRITE.search(l)]
     if not sites:
         print("check_scope_id: no write into s_scope.id found - the parse or the file changed, and an "
               "empty set is not a pass")
         return 1
     # The token install keeps the id it was given and only mints one when there was none: that is the
     # keep_id guard, and it is the shape Q218's fix is made of. A write anywhere else is a second id.
-    def guarded(n, f):
+    def guarded(n, f, line):
+        # Q485: the excuse used to be "this function has the keep_id shape", which excused ANY id write
+        # inside the install - including a second mint, which is exactly the defect Q218 removed. The
+        # write itself has to be the restore: it names keep_id and it does not mint a number.
         if f == "hb_scope_begin":
             return True
         b = body(lines, n)
-        return "keep_id[0]" in b and "memset(&s_scope, 0, sizeof(s_scope))" in b
+        shape = "keep_id[0]" in b and "memset(&s_scope, 0, sizeof(s_scope))" in b
+        restores = "keep_id" in line
+        # A mint is allowed only where the function has already tested that there was no id to keep:
+        # the else of `if (keep_id[0])`. Any other mint is a second id, which is Q218's defect.
+        mints = ("ASM-%04u" in line) or ("++s_seq" in line)
+        guarded_mint = mints and any("keep_id[0]" in lines[k] for k in range(max(0, n - 4), n - 1))
+        return shape and (restores or guarded_mint) and (not mints or guarded_mint)
 
-    bad = [(n, f) for n, f in sites if not guarded(n, f)]
-    for n, f in sites:
+    bad = [(n, f) for n, f, _l in sites if not guarded(n, f, _l)]
+    for n, f, _l in sites:
         print("check_scope_id: hb_scope.c:%d %s() %s" % (n, f,
               "assigns the id" if f == "hb_scope_begin" else
-              ("assigns it only when there was none (keep_id guard)" if guarded(n, f)
+              ("assigns it only when there was none (keep_id guard)" if guarded(n, f, _l)
                else "assigns the id outside hb_scope_begin with no keep_id guard")))
     if bad:
         print("check_scope_id: %d of %d id writes are outside hb_scope_begin" % (len(bad), len(sites)))

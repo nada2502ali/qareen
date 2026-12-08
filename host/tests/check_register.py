@@ -210,7 +210,7 @@ def main():
             if not line.strip() or line.startswith("#"):
                 continue
             h, name = line.split("  ", 1)
-            p = (ROOT / "docs" / name) if name == "REGISTER.md" else AUDIT / name
+            p = (AUDIT / name).resolve()  # names are paths from docs/AUDIT, so ../REGISTER.md resolves
             if not p.exists():
                 bad = 1
                 print("check_register: %s is in the manifest and not in the tree" % name)
