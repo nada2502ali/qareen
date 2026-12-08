@@ -925,12 +925,35 @@ lv_obj_t *hb_kv_row(lv_obj_t *parent, const char *key, const char *value, uint32
      * then drew two lines and hung 2 px above the row and the value 1 px below it
      * (Q42, the stat rows on 03/04/mission/defense). Bounding the width first
      * makes the wrap happen before the height is asked for. */
+    /* Q299: the value's box is its own text, measured, capped at 55% of the row. It was a flat 36% - a number
+     * chosen for the shortest value on the page and drawn against the longest, so "formatted (was blank)" took
+     * five lines on a 170 px panel while "78%" took one. The width is set, not styled: LV_SIZE_CONTENT with a
+     * max-width leaves the height at one line, so the text is cut rather than wrapped and A4 catches it on every
+     * board. The row is measured first; with no width to measure against, the old split stands. */
+    lv_obj_update_layout(r);
+    const lv_coord_t row_w = lv_obj_get_content_width(r);
+    lv_point_t vsz, ksz;
+    lv_txt_get_size(&vsz, value ? value : "", hb_fonts()->f_sm, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    lv_txt_get_size(&ksz, key ? key : "", hb_fonts()->f_sm, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    /* Measured, not divided: the key and the value are as wide as their own text, and the pair either fits on
+     * one line or the value goes under the key with the row's whole width to itself. A percentage split gave the
+     * value 36% whatever it had to say, so a five-letter state wrapped on a 170 px column and a two-word state
+     * took five lines. */
+    const bool one_line = row_w > 0 && ksz.x + vsz.x + 4 <= row_w;
     lv_obj_t *k = hb_label(r, key, HB_C_TXT2, hb_fonts()->f_sm);
-    lv_obj_set_width(k, lv_pct(62));
     lv_label_set_long_mode(k, LV_LABEL_LONG_WRAP);
     lv_obj_t *v = hb_label(r, value, vcolor, hb_fonts()->f_sm);
-    lv_obj_set_width(v, lv_pct(36));
     lv_label_set_long_mode(v, LV_LABEL_LONG_WRAP);
+    if (row_w > 0 && !one_line) {
+        lv_obj_set_flex_flow(r, LV_FLEX_FLOW_COLUMN);
+        lv_obj_set_flex_align(r, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+        lv_obj_set_width(k, row_w);
+        lv_obj_set_width(v, row_w);
+        lv_obj_set_style_text_align(v, LV_TEXT_ALIGN_LEFT, 0);
+        return r;
+    }
+    lv_obj_set_width(k, row_w > 0 ? ksz.x + 2 : lv_pct(62));
+    lv_obj_set_width(v, row_w > 0 ? (vsz.x < row_w ? vsz.x : row_w) : lv_pct(36));
     lv_obj_set_style_text_align(v, LV_TEXT_ALIGN_RIGHT, 0);
     return r;
 }

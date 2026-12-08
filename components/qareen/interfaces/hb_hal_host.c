@@ -166,7 +166,17 @@ hb_result_t hb_hal_sensor_read(size_t i, char *l, size_t ln, float *v, char *u, 
     return HB_ERR_ARG;
 }
 hb_result_t hb_hal_storage_mount(void) { return HB_OK; }
-hb_storage_state_t hb_hal_storage_state(void) { return HB_STORAGE_MOUNTED; }
+/* Q299/Q302: the host answered "mounted" always, so the one storage state with a long name - the one a 170 px
+ * column has to lay out - could not be rendered at all. The knob names the state, and the default is the state
+ * a healthy device is in. */
+hb_storage_state_t hb_hal_storage_state(void)
+{
+    const char *v = getenv("HB_STORAGE_STATE");
+    if (v && !strcmp(v, "formatted")) return HB_STORAGE_FORMATTED;
+    if (v && !strcmp(v, "damaged")) return HB_STORAGE_DAMAGED;
+    if (v && !strcmp(v, "absent")) return HB_STORAGE_ABSENT;
+    return HB_STORAGE_MOUNTED;
+}
 const char *hb_storage_state_name(hb_storage_state_t st) { switch (st) { case HB_STORAGE_MOUNTED: return "mounted"; case HB_STORAGE_FORMATTED: return "formatted (was blank)"; case HB_STORAGE_DAMAGED: return "damaged, not formatted"; default: return "unavailable"; } }
 bool hb_hal_storage_mounted(void) { return true; }
 hb_result_t hb_hal_storage_usage(uint32_t *u, uint32_t *t) { if (u) *u = 1300000; if (t) *t = 3900000; return HB_OK; }

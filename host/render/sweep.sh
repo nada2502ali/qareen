@@ -212,6 +212,40 @@ sys.exit(1 if bad else 0)
 Q266
 done
 
+# Q299: the key/value row splits itself by measurement. The value used to take 36% of the row whatever it had to
+# say, so the longest storage state - the one only the formatted state produces - took five lines in a 42 px box
+# on the 170 px panels. This renders that state on every board and holds the value to at most two lines.
+rm -rf /tmp/hb-q299; mkdir -p /tmp/hb-q299
+for b in $BOARDS; do
+  man=../../components/qareen/boards/manifests/$b.json
+  if ! grep -qE '"width": *"[1-9]' "$man" 2>/dev/null || ! grep -qE '"height": *"[1-9]' "$man" 2>/dev/null; then
+    continue
+  fi
+  n=$((n+1))
+  if ! HB_BOARD=$b HB_STORAGE_STATE=formatted HB_OUT_DIR=/tmp/hb-q299 ./render 07-settings >/dev/null 2>&1; then
+    echo "FAIL $b: Q299 the formatted-storage settings frame was refused"; fail=$((fail+1)); continue
+  fi
+  python3 - "$b" <<'Q299' || fail=$((fail+1))
+import json, sys
+b = sys.argv[1]
+d = json.load(open("/tmp/hb-q299/07-settings.layout"))
+ts = d.get("texts") or []
+val = None
+for i, t in enumerate(ts):
+    if t.get("t") == "Storage" and i + 1 < len(ts):
+        val = ts[i + 1]
+if val is None:
+    print("FAIL %s: Q299 the settings page has no Storage row" % b)
+    sys.exit(1)
+lh = val.get("lh") or 1
+lines = round((val["y2"] - val["y1"] + 1) / lh, 2)
+if lines > 2:
+    print("FAIL %s: Q299 the storage state takes %s lines (%d px wide) - the value was given 36%% of the row"
+          % (b, lines, val["x2"] - val["x1"] + 1))
+    sys.exit(1)
+Q299
+done
+
 # Q286: the note that says a page did not fit is a state no page in the tree reaches today, so it is rendered
 # as a fixture - from the tree, by this script, on every board - and the frame record plus T8 hold it to the
 # glass. HB_FIT_FORCE is the same knob the harness has for the refusal page: a frame from this proves the state
