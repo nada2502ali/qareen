@@ -40,12 +40,15 @@ static int s_gate_calls;
 static hb_gate_decision_t s_gate_verdict = HB_GATE_ALLOW;
 static hb_effect_t s_gate_last_effect;
 static uint32_t s_gate_last_target = 1u;
+/* Q447: the authority is recorded too. hb_radio.c used to skip the gate for a receive and write the
+ * record itself, so which class a receive is offered was decided in the interface file. */
+static hb_authority_t s_gate_last_authority;
 hb_gate_decision_t hb_gate_check_target(hb_effect_t e, uint32_t ip_be, hb_authority_t a)
 {
-    (void)a;
     s_gate_calls++;
     s_gate_last_effect = e;
     s_gate_last_target = ip_be;
+    s_gate_last_authority = a;
     return s_gate_verdict;
 }
 
@@ -109,6 +112,32 @@ int main(void)
     check("Q437 the gate is asked once per acquire", s_gate_calls == 1);
     check("Q437 the gate is told which effect the caller named", s_gate_last_effect == HB_EFFECT_RADIO_TX);
     check("Q437 the gate is told the target the caller named", s_gate_last_target == 0);
+    s_gate_verdict = HB_GATE_ALLOW;
+
+    /* Q447: a passive acquisition asks the gate like every other effect. It used to write its own record
+     * and carry on, so an app could take a radio on a device whose image the manifest disowns and no
+     * decision existed to read afterwards. The verdict is held at a refusal for the second half, because
+     * what this suite measures is that the answer is asked for and honoured, not what the answer is. */
+    s_gate_calls = 0;
+    s_gate_verdict = HB_GATE_ALLOW;
+    hb_lease_t g3 = HB_LEASE_NONE;
+    const hb_result_t rx = hb_hal_radio_acquire("rx-probe", HB_RADIO_SCAN, HB_EFFECT_RADIO_RX, 0, &g3);
+    check("Q447 a passive acquire asks the gate", s_gate_calls == 1);
+    check("Q447 it asks about the receive", s_gate_last_effect == HB_EFFECT_RADIO_RX);
+    check("Q447 it asks as the passive class, not with a scope token",
+          s_gate_last_authority == HB_AUTH_PASSIVE);
+    check("Q447 it names no target", s_gate_last_target == 0);
+    check("Q447 and it is not an argument error", rx != HB_ERR_ARG);
+    if (rx == HB_OK) hb_hal_radio_release(&g3);
+
+    s_gate_calls = 0;
+    s_gate_verdict = HB_GATE_REFUSED_IMAGE;
+    const uint32_t rx_before = hb_hal_radio_refusals();
+    hb_lease_t g4 = HB_LEASE_NONE;
+    check("Q447 a refusal on a passive acquire grants no lease",
+          hb_hal_radio_acquire("rx-probe", HB_RADIO_SCAN, HB_EFFECT_RADIO_RX, 0, &g4) == HB_ERR_PERM &&
+              g4.gen == 0 && g4.slot == 0);
+    check("Q447 the refusal is counted", hb_hal_radio_refusals() == rx_before + 1);
     s_gate_verdict = HB_GATE_ALLOW;
 
     printf("%d passed, %d failed\n", s_pass, s_fail);

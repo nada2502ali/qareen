@@ -129,6 +129,63 @@ int main(void)
               n > 0 && strstr(rec, "management token") == NULL);
     }
 
+    /* 8. Q447: passive radio use has a class of its own, and the gate - not the interface that takes the
+     * radio - decides it. On the tree before this, the same empty device answered "this effect does not
+     * accept that authority" for the class and "no valid scope token" for the one it declared, which is
+     * why hb_radio.c skipped the gate for a receive and wrote the record itself. */
+    {
+        hb_gate_inputs_t in = full(HB_AUTH_PASSIVE);
+        in.scope_active = false;
+        in.scope_confirmed = false;
+        in.token_covers = false;
+        in.perms = 0;
+        in.target_named = false;   /* listening names no target, and must not be refused for that */
+        check("passive radio is allowed with no scope, no token, no capability and no target",
+              hb_gate_eval(HB_EFFECT_RADIO_RX, &in) == HB_GATE_ALLOW);
+        check("the class that allowed it is named passive in the record's vocabulary",
+              strcmp(hb_gate_authority_name(HB_AUTH_PASSIVE), "passive") == 0);
+
+        /* The other direction, on the same empty device: the effects that act are still refused. */
+        in.authority = HB_AUTH_SCOPE_TOKEN;
+        check("the same empty device is still refused a scoped app",
+              hb_gate_eval(HB_EFFECT_SCOPED_APP, &in) == HB_GATE_REFUSED_SCOPE);
+        check("and is still refused the card write",
+              hb_gate_eval(HB_EFFECT_CARD_WRITE, &in) == HB_GATE_REFUSED_SCOPE);
+
+        /* The class is not a skeleton key: it is accepted only where it is declared. */
+        in.authority = HB_AUTH_PASSIVE;
+        check("the passive class is refused on a scoped app",
+              hb_gate_eval(HB_EFFECT_SCOPED_APP, &in) == HB_GATE_REFUSED_AUTHORITY);
+        check("the passive class is refused on the console write",
+              hb_gate_eval(HB_EFFECT_CONSOLE_WRITE, &in) == HB_GATE_REFUSED_AUTHORITY);
+
+        /* A scope token is no longer an authority a receive accepts: the class is the answer for every
+         * caller, so an app cannot arrive at a second answer by presenting something else. */
+        check("a scope token offered to the receive is refused as the wrong authority",
+              eval(HB_EFFECT_RADIO_RX, HB_AUTH_SCOPE_TOKEN) == HB_GATE_REFUSED_AUTHORITY);
+        check("no authority offered to the receive is refused as an authority",
+              eval(HB_EFFECT_RADIO_RX, HB_AUTH_NONE) == HB_GATE_REFUSED_AUTHORITY);
+
+        /* The passive allow does not walk past the checks above it in hb_gate_eval. */
+        in.authority = HB_AUTH_PASSIVE;
+        in.boot = HB_BOOT_REFUSED;
+        check("a disowned image still refuses passive radio",
+              hb_gate_eval(HB_EFFECT_RADIO_RX, &in) == HB_GATE_REFUSED_IMAGE);
+        in.boot = HB_BOOT_VERIFIED;
+        check("the register still refuses a refused class offered the passive class",
+              hb_gate_eval(HB_EFFECT_DEAUTH, &in) == HB_GATE_REFUSED_REGISTER);
+
+        /* Exactly one effect declares it, so a second one cannot appear quietly. */
+        {
+            int passive = 0;
+            for (unsigned e = 0; e < (unsigned)HB_EFFECT__COUNT; e++)
+                if (hb_gate_effect_authorities((hb_effect_t)e) == HB_AUTH_PASSIVE) passive++;
+            check("exactly one effect declares the passive class", passive == 1);
+            check("and it is the receive",
+                  hb_gate_effect_authorities(HB_EFFECT_RADIO_RX) == HB_AUTH_PASSIVE);
+        }
+    }
+
     printf("test_authority: %d checks, %d failures\n", s_pass + s_fail, s_fail);
     return s_fail ? 1 : 0;
 }

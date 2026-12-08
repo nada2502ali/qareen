@@ -50,12 +50,14 @@ typedef enum hb_effect_e {
      * chain. No claim row governs it and no capability bit gates it: it is a local privacy
      * setting, and the record is what makes it readable afterwards. */
     HB_EFFECT_BASELINE_SET,
-    /* Q437: passive radio use - listening, scanning, sensing. It is an effect because it is what an
-     * app is about to do with a radio it is taking, and the gate runs at acquisition so that an app
-     * added later cannot get the radio without saying which. It names no target: there is nothing to
-     * compare against a CIDR, so it is recorded as an observation of what the device did rather than
-     * as an action on a network. Refusing a scan of a network outside the scope would need a target
-     * invented for it, which is the record this tree refuses to write. */
+    /* Q437/Q447: passive radio use - listening, scanning, sensing. It is an effect because it is what an app
+     * is about to do with a radio it is taking, and the gate is asked at acquisition so that an app added
+     * later cannot get the radio without saying which. It names no target: there is nothing to compare
+     * against a CIDR, so refusing a scan of a network outside the scope would need a target invented for
+     * it, which is the record this tree refuses to write. Its authority is HB_AUTH_PASSIVE - nothing is
+     * presented, because nothing is acted on - so the gate allows it on a device with no scope and writes
+     * the decision. The gate decides that; the interface that takes the radio does not decide it for the
+     * gate. */
     HB_EFFECT_RADIO_RX,
     HB_EFFECT__COUNT
 } hb_effect_t;

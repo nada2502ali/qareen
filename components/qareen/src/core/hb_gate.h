@@ -29,6 +29,15 @@ typedef enum {
     HB_AUTH_NONE = 0,
     HB_AUTH_SCOPE_TOKEN = 1u << 0,
     HB_AUTH_MANAGEMENT_TOKEN = 1u << 1,
+    /* Q447: an authority that is not a credential. Passive use of a radio - listening, scanning, sensing -
+     * acts on nothing and names no target, so there is nothing for a scope to judge and nothing for a token
+     * to name. It still needs a class, because "allowed because nothing applies" is a decision the gate has
+     * to make and record in one place. Before this it was made in hb_radio.c, which skipped the gate for a
+     * receive and wrote the record itself, so what an app was allowed to do with a radio depended on which
+     * file called: the gate's answer for listening existed only in a comment. An effect declares this class
+     * and only an effect that declares it accepts it, so offering it anywhere else is the wrong authority,
+     * refused by the same row of the table that accepts the other two. */
+    HB_AUTH_PASSIVE = 1u << 2,
 } hb_authority_t;
 
 /* Which authorities each effect accepts, as data with one row per effect. HB_EFFECT_AUTH_ROWS is counted
@@ -51,7 +60,7 @@ typedef enum {
     X(CONSOLE_WRITE, HB_AUTH_SCOPE_TOKEN)                               \
     X(LOCK_SET,      HB_AUTH_NONE)                                      \
     X(BASELINE_SET,  HB_AUTH_SCOPE_TOKEN)                               \
-    X(RADIO_RX,      HB_AUTH_SCOPE_TOKEN)
+    X(RADIO_RX,      HB_AUTH_PASSIVE)
 
 #define HB_EFFECT_AUTH_ROW(name, auth) +1
 enum { HB_EFFECT_AUTH_ROWS = 0 HB_EFFECT_AUTH_LIST(HB_EFFECT_AUTH_ROW) };
@@ -65,6 +74,7 @@ static inline const char *hb_gate_authority_name(hb_authority_t a)
     switch (a) {
     case HB_AUTH_SCOPE_TOKEN:      return "scope_token";
     case HB_AUTH_MANAGEMENT_TOKEN: return "management_token";
+    case HB_AUTH_PASSIVE:          return "passive";
     case HB_AUTH_NONE:             return "none";
     default:                       return "unknown";
     }
@@ -325,6 +335,14 @@ static inline hb_gate_decision_t hb_gate_eval(hb_effect_t e, const hb_gate_input
     if (hb_gate_effect_needs_target(e) && !in->target_named) return HB_GATE_REFUSED_NO_TARGET;
 
     if (in->authority == HB_AUTH_MANAGEMENT_TOKEN) return HB_GATE_ALLOW;
+
+    /* Q447: passive use is allowed on a device with no scope, and that is the whole of its authorisation:
+     * the class says nothing was presented because nothing is acted on. It sits here, after the register,
+     * the boot state and the target check, so a refused class or an image the manifest disowns still
+     * refuses it, and the table above has already refused this class on every effect that does not declare
+     * it. One place decides: the five apps that take a radio ask the gate at acquisition and are told this
+     * answer, rather than one interface file deciding for them. */
+    if (in->authority == HB_AUTH_PASSIVE) return HB_GATE_ALLOW;
 
     if (!in->scope_active || !in->scope_confirmed) return HB_GATE_REFUSED_SCOPE;
 
