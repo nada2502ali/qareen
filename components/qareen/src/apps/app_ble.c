@@ -1,6 +1,7 @@
 #include "hb_apps.h"
 #include "hb_hal.h"
 #include "hb_task.h"
+#include "hb_app.h"
 #include <stdio.h>
 
 // The observer caveat, in the list rather than above it: on a 135 px board it took
@@ -15,6 +16,14 @@ static bool s_held;
 static volatile bool s_dirty, s_busy;
 static lv_obj_t *s_list;
 static lv_timer_t *s_poll;
+
+/* Q400: a task that ended is not a task that crashed. Asked on the way out, and it reads the
+ * cancel flag: a stop the operator asked for raises nothing. */
+static void task_exited(hb_task_t *t, void *ctx)
+{
+    (void)ctx;
+    if (!t->cancel) hb_app_note_crash("ble");
+}
 
 static void work(void *arg)
 {
@@ -59,6 +68,7 @@ static void scan_cb(lv_event_t *e)
     // The result is read: a refused start used to leave the page scanning forever,
     // because the app set its own flag and never asked whether the task existed
     // (Q12).
+    hb_task_set_exit(&s_task, task_exited, NULL);
     if (hb_task_start(&s_task, "ble_scan", work, NULL, 6144, 4) != HB_OK) s_busy = false;
 }
 

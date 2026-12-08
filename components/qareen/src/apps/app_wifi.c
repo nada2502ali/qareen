@@ -2,6 +2,7 @@
 #include "hb_apps.h"
 #include "hb_hal.h"
 #include "hb_task.h"
+#include "hb_app.h"
 #include "hb_scanwin.h"
 #include "hb_log.h"
 #include "hb_netmgr.h"
@@ -110,6 +111,14 @@ static void task_window(uint32_t ms, void *ctx)
     (void)ctx;
     size_t n = 0;
     hb_hal_wifi_scan(ms, &n);
+}
+
+/* Q400: a task that ended is not a task that crashed. Asked on the way out, and it reads the
+ * cancel flag: a stop the operator asked for raises nothing. */
+static void task_exited(hb_task_t *t, void *ctx)
+{
+    (void)ctx;
+    if (!t->cancel) hb_app_note_crash("wifi");
 }
 
 static void work(void *arg)
@@ -229,7 +238,12 @@ static void poll_cb(lv_timer_t *t)
                 s_shown_busy = true;
             }
         } else if (s_shown_busy) {
-            hb_appbox_set_state(s_box, "IDLE", HB_C_TXT2);
+            /* Q400: how many times this app has ended without being asked to. A second crash leaves
+             * it FAILED in the manager, and this is the surface that says so. */
+            const uint32_t crashes = hb_app_crashes_for("wifi");
+            char st[24];
+            if (crashes) snprintf(st, sizeof st, "FAILED x%lu", (unsigned long)crashes);
+            hb_appbox_set_state(s_box, crashes ? st : "IDLE", crashes ? HB_C_DANGER : HB_C_TXT2);
             s_shown_busy = false;
         }
     }
@@ -250,6 +264,7 @@ static void scan_cb(lv_event_t *e)
     say(b, HB_C_TXT2);
     /* A refused start used to leave the page SCANNING forever, because the caller
      * set its own busy flag and never read the result (Q12). */
+    hb_task_set_exit(&s_task, task_exited, NULL);
     const hb_result_t started = hb_task_start(&s_task, "wifi_scan", work, NULL, 6144, 4);
     if (started != HB_OK) {
         s_busy = false;
@@ -378,6 +393,8 @@ static lv_obj_t *view(lv_obj_t *parent)
     hb_appbox_set_state(s_box, "IDLE", HB_C_TXT2);
     /* Fixture: the state a stop puts the page in until the task has ended has to be a frame
      * somebody looked at, and the harness is the only place that can produce it. */
+    /* Fixture: the state a second crash leaves the page in, so the sentence is a frame. */
+    if (getenv("HB_WIFI_CRASHED")) hb_appbox_set_state(s_box, "FAILED x2", HB_C_DANGER);
     if (getenv("HB_WIFI_STOPPING")) {
         s_busy = true;
         s_stopping = true;

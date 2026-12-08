@@ -10,6 +10,9 @@ static void task_entry(void *p)
     tramp_t t = *(tramp_t *)p;
     free(p);
     t.fn(t.arg);
+    /* Before the task goes, after the body: the one moment where the flags still say whether this
+     * ended because it was asked to or because something went wrong. */
+    if (t.owner->on_exit) t.owner->on_exit(t.owner, t.owner->exit_ctx);
     t.owner->running = false;
     t.owner->progress = 100;
     vTaskDelete(NULL);
@@ -38,6 +41,13 @@ hb_result_t hb_task_start(hb_task_t *t, const char *name, void (*fn)(void *), vo
         return HB_ERR_NOMEM;
     }
     return HB_OK;
+}
+
+void hb_task_set_exit(hb_task_t *t, hb_task_exit_fn cb, void *ctx)
+{
+    if (!t) return;
+    t->on_exit = cb;
+    t->exit_ctx = ctx;
 }
 
 void hb_task_cancel(hb_task_t *t) { if (t) t->cancel = true; }

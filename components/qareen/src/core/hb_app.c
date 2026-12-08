@@ -232,6 +232,12 @@ void hb_app_tick(uint32_t dt_ms)
 
 uint32_t hb_app_crashes(void) { return s_crashes; }
 
+uint32_t hb_app_crashes_for(const char *id)
+{
+    const slot_t *s = find_slot(id);
+    return s ? s->crashes : 0;
+}
+
 void hb_app_note_crash(const char *id)
 {
     slot_t *s = find_slot(id);
