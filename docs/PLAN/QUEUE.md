@@ -1,6 +1,6 @@
 # The queue
 
-59 items: 11 closed, 3 partly done, 45 open, counted from the **State:** line on each item below.
+59 items: 12 closed, 2 partly done, 45 open, counted from the **State:** line on each item below.
 
 Register at the same commit: 67 open, 35 closed at a351453. The two figures are different things and are not added
 together - the queue is planned work, the register is defects, and one piece of work can be both an item and a row
@@ -465,7 +465,7 @@ only inside `hb_evidence.c`, three times, all in the record writers. That is a r
 answer is most likely static - and the header's promise that a record carries a unit id stays true.
 Closed at `7bdd85d`: it is `unit_id()` and static.
 
-**11u. The scroll that was measured and never happened.** `tree` **State:** partly - the record, the harness and the app body are done and framed on the 320x240 board; the 170 px board frames and the CSI Motion offset remain.
+**11u. The scroll that was measured and never happened.** `tree` **Done at `f6295e6`.** **State:** closed @ f6295e6.
 `hb_app_body_fit()` shrank the body to the rows that fit, so a record with more rows than the region holds left the rest
 unreachable - not clipped, not hidden, not scrolled, simply not there - while `s_scroll_px` measured exactly how much
 was missing and the frame record printed that number as `scroll`. Two frames in the tree lose content this way today:
@@ -477,6 +477,11 @@ every layout record and in `check_frames`, which refuses a record with an offset
 offset 251 differs from offset 0 by 1963 pixels and draws the paragraph that was unreachable; both frames from
 `4cf0fdc`. The first reading of this row was wrong and the plan doc keeps it: the harness scrolled a label, reported
 an unmoved picture, and it took the object tree to show the row was inside the page region all along.
+Closed with six frames from `f6295e6`, all inspected: mission center and csi motion at offset 0 and scrolled on the
+320x240 board, and mission center at 0 and scrolled on the 170x320 board. The offsets settle on a line - 242, 96 and
+346 instead of 251, 102 and 348 - because a drag stops partway through a line and a paragraph's lines are its
+boundaries; `hb_app_body_snap()` runs on `LV_EVENT_SCROLL_END` and the harness calls the same function, so a frame
+shows what a person sees after the drag settles rather than an offset no finger leaves the page at.
 *Why here:* it blocked the honest verification of other rows - 11f's sentence could not be framed while it stood.
 
 ### Band 2: needs his decision, then the work lands
