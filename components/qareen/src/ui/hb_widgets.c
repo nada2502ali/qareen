@@ -257,8 +257,15 @@ lv_obj_t *hb_status_bar(lv_obj_t *parent)
      * remembered to say so; a reader took "CC1101 ready" for a measurement. It is
      * never shed by the loop below: a bar that drops the tag when it is crowded
      * has kept the wrong fact. */
+    /* Q261: the fixture tag is 46 px, and on every board narrow enough to matter that is the difference
+     * between the wordmark drawing and being shed - so the wordmark drew on a device and in none of the 220
+     * frames. HB_STRIP_NO_SIM=1 draws the bar without the tag, which is the bar a device shows; the tag is
+     * still what the host frames carry by default, because a fixture frame must say it is one. This knob
+     * suppresses the tag only: it does not touch hb_hal_simulated(), which ten apps use to decide whether
+     * their own values are measured, and a harness that flipped that would have them claim fixture readings
+     * as measurements. */
     lv_obj_t *sim = NULL;
-    if (hb_hal_simulated()) {
+    if (hb_hal_simulated() && !hb_hal_strip_tag_hidden()) {
         sim = hb_chip(left, "SIM", HB_C_WARN);
         lv_obj_set_style_bg_opa(sim, LV_OPA_TRANSP, 0);
         lv_obj_set_style_border_width(sim, 1, 0);
@@ -420,6 +427,7 @@ static void strip_fit(lv_obj_t *bar)
         else lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
         s_fit_shed |= 1u << i;
         strip_place_x(bar, right, false);
+        fprintf(stderr, "DBGSHED %s over %d\n", steps[i].tag, s_strip_overlap);
     }
 }
 

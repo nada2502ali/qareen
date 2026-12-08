@@ -82,6 +82,10 @@ bool hb_hal_is_host(void);
  * own. The UI draws a SIM tag wherever such a value is shown, so simulated data
  * is never presented as a reading. On a real board this is false. */
 bool hb_hal_simulated(void);
+/* Q261: true only under the host harness, where a frame may be drawn without the fixture tag so the strip
+ * can be seen as a device draws it. It suppresses the tag and nothing else - it never claims a fixture
+ * reading is measured. */
+bool hb_hal_strip_tag_hidden(void);
 size_t hb_hal_modules(hb_module_t *out, size_t max);
 hb_result_t hb_hal_rescan(void);
 

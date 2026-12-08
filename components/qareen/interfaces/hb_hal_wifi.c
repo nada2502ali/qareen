@@ -182,6 +182,7 @@ hb_result_t hb_hal_wifi_scan(uint32_t timeout_ms, size_t *count)
 }
 
 bool hb_hal_simulated(void) { return false; }
+bool hb_hal_strip_tag_hidden(void) { return false; }
 size_t hb_hal_wifi_results(hb_wifi_ap_t *out, size_t max)
 {
     lock_init();

@@ -57,6 +57,7 @@ hb_result_t hb_hal_wifi_scan(uint32_t t, size_t *c) { (void)t; if (c) *c = 0; re
 // drawn from it is a line rather than a bar.
 static uint32_t s_fake_tick;
 bool hb_hal_simulated(void) { return true; }   // this whole HAL is a fixture
+bool hb_hal_strip_tag_hidden(void) { return getenv("HB_STRIP_NO_SIM") != NULL; }
 size_t hb_hal_wifi_results(hb_wifi_ap_t *o, size_t m)
 {
     if (!o || !m || !getenv("HB_FAKE_APS")) return 0;

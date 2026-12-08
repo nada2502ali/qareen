@@ -2761,3 +2761,17 @@ after the layout has taken them - so a bar that fitted by zero was 2 to 4 px ove
 overlap was refused after the fact by a log line instead of being fixed by one more shed. The fit now runs
 the placement itself and sheds one step at a time until the placed boxes clear; the complaint moved into
 the reporting pass, so the fit working is no longer reported as the fit failing.
+
+## The wordmark draws on no board, and the fixture tag is not why
+
+Measured with the tag suppressed (HB_STRIP_NO_SIM=1), the left cluster - mark, wordmark and version chip -
+is 139 px and the right cluster - clock, percentage, storage tag and the three glyphs - is 213 px. The
+widest board is t-deck at 320 px, which leaves 292 px after the strip's padding: 352 px of items against
+292 px of bar, so the fit sheds the percentage (30 px), still cannot fit, and the wordmark is the second
+thing to go. On the 170 px boards the shortfall is 220 px. The tag's 46 px was never the cause; the icons
+and the clock are 213 px on their own.
+
+So the wordmark cannot draw on any of the five boards as the bar stands, and the choice is what loses to it:
+the version chip and one glyph would free about 64 px, which is not enough on t-deck (352 - 292 = 60 px) and
+nowhere near enough at 170 px. Keeping the fixture tag out of the frame is still right - it is what a device
+shows - but the wordmark needs a decision about what else leaves the bar, not a knob.
