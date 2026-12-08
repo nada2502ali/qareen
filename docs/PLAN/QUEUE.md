@@ -386,8 +386,11 @@ nobody. The answer is a caller: a forgeries count belongs on the evidence or rad
 rest of the counters. Deleting it would delete the only measurement of an attack the product claims to notice.
 Closed at `7bdd85d`: the settings screen carries a Capture check row that says what the number counts - "no frame
 refused as forged", or "N refused as forged" in warning colour. `HB_SETTINGS_FORGED` is the harness hook, because the
-harness cannot run a capture. The row is drawn below the fold at scroll 0, so a frame that shows it needs the page
-scrolled; that is Q397's scroll problem and the two rows meet there.
+harness cannot run a capture. The row sits below the fold at scroll 0, and it is framed: `HB_SCROLL_PX=800` puts it at y 118 to 133
+with `v:1` and no `miss`, and the frame from `71091fa` shows `Capture check / 3 refused as forged` whole
+in warning colour. The hook that does it is Q397's, and the first version of that hook scrolled a label
+and reported an unmoved picture - the plan doc keeps that wrong reading next to the tree dump that
+corrected it.
 
 **11g. The event bus has a subscribe nobody calls.** `tree` **State:** open.
 `hb_event_subscribe()` (`hb_event.c:36`) and `hb_event_unsubscribe()` (:48) are the only way anything could listen to
