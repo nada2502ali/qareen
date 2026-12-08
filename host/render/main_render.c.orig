@@ -1,0 +1,1731 @@
+// Renders the real UI sources to PNG-ready frames. Not part of the firmware.
+//
+// Q397: what a frame proves about scroll, in the words it has to be read in. HB_SCROLL_PX puts a page
+// at an offset, and the frame shows the rows that live there whole. It does not prove that a finger
+// drags the page: there is no finger here. Every layout record carries that sentence in
+// scroll_proves, so a frame cannot be read as evidence of a gesture it never made.
+#include <stdio.h>
+#include <sys/stat.h>
+#include <errno.h>
+#include <string.h>
+#include <stdlib.h>
+#include <time.h>
+#include <dirent.h>
+#include <sys/stat.h>
+#include "hb_sys.h"
+#include "lvgl.h"
+#include "hb_appbox.h"
+#include "hb_token.h"
+#include "hb_scope.h"
+#include "hb_hal.h"
+#include "hb_config.h"
+#include "hb_trust.h"
+#include "hb_ui.h"
+#include "hb_input_indev.h"
+#include "hb_bootfault.h"
+#include "hb_log.h"
+#include <sys/stat.h>
+#include "hb_boottrust.h"
+#include "hb_toolkit.h"
+#include "hb_widgets.h"
+#include "hb_caps.h"
+#include "hb_lock.h"
+#include "hb_netmgr.h"
+#include "hb_screens.h"
+#include "hb_perm.h"
+#include "stubs.h"
+#include "hb_app.h"
+#include "hb_apps.h"
+#include "hb_theme.h"
+#include "hb_logo_px.h"
+#include <math.h>
+
+// The panel size is a runtime choice so the same sources can be rendered at the
+// size a real board has. A 170x320 frame that is really an 800x480 frame scaled
+// down proves nothing about the layout.
+static int W = 800, H = 480;
+static uint32_t *s_fb;
+
+static void flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *px)
+{
+    for (int y = area->y1; y <= area->y2; y++) {
+        uint32_t *row = &s_fb[y * W];
+        uint32_t *src = (uint32_t *)(px + (uint32_t)(y - area->y1) * (area->x2 - area->x1 + 1) * 4);
+        for (int x = area->x1; x <= area->x2; x++) row[x] = *src++;
+    }
+    lv_display_flush_ready(disp);
+}
+
+static void settle(int ms)
+{
+    for (int t = 0; t < ms; t += 10) {
+        lv_tick_inc(10);
+        lv_timer_handler();
+    }
+}
+
+// Printable ASCII only: the report is data, and one stray byte makes the whole
+// file unreadable instead of one field wrong.
+static void json_esc(FILE *j, const char *s)
+{
+    for (; s && *s; s++) {
+        unsigned char ch = (unsigned char)*s;
+        if (ch == '"' || ch == '\\') { fputc('\\', j); fputc(ch, j); }
+        else if (ch >= 0x20 && ch < 0x7F) fputc(ch, j);
+        else fputc('?', j);
+    }
+}
+
+// Geometry, printed rather than guessed. The app page has to fit its panel by
+// construction, so when it does not, the numbers say which box is claiming the
+// height instead of leaving a magic constant to be moved around.
+static void geom_tree(lv_obj_t *o, int depth)
+{
+    if (!o || depth > 9) return;
+    const bool is_label = lv_obj_check_type(o, &lv_label_class);
+    printf("%*s%s %d,%d %dx%d", depth * 2, "", is_label ? "label" : "obj",
+           (int)lv_obj_get_x(o), (int)lv_obj_get_y(o),
+           (int)lv_obj_get_width(o), (int)lv_obj_get_height(o));
+    if (is_label) {
+        const char *t = lv_label_get_text(o);
+        printf("  \"%s\"", t ? t : "");
+    }
+    printf("%s\n", lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN) ? "  [hidden]" : "");
+    uint32_t n = lv_obj_get_child_count(o);
+    for (uint32_t i = 0; i < n && i < 12; i++) geom_tree(lv_obj_get_child(o, i), depth + 1);
+}
+
+// Every visible label with its absolute box. A report of boxes can say a band is
+// missing, which no amount of margin checking can: the two defects this was
+// written for were bands that had quietly left the screen while the frame still
+// looked finished.
+/* the cut-label row: how a page reaches a label it cut. This used to be a constant "none", justified by a
+ * sentence that was false: "the product has no page that scrolls yet". The settings page sets LV_DIR_VER and an
+ * active scrollbar on its body, and on a 240 px panel that body is about 830 px tall, so every row below the fold
+ * was recorded as lost while a person could scroll to it. A gate that answers "none" for a page that scrolls is
+ * worse than no gate: it invents a defect on every new row and it hides the real question, which is whether the
+ * cut part is reachable. "reach" is now read from the frame: a label whose overflow sits under an ancestor that
+ * scrolls vertically says "scroll", and only a label that nothing can bring back says "none".
+ *
+ * Which edge was lost is asked too, and the answer is: only a cut at the bottom is reachable this way. A
+ * downward scroll brings back what ran off the bottom; it cannot bring back something above the start of a
+ * page that cannot scroll above its own start. The four labels this distinction moved from "scroll" to "none"
+ * were exactly that: the cardputer lock screen, two labels in lock and two in lockset-entry, cut at the top -
+ * LOCKED sitting wholly above the viewport at y2 = -24, and the PIN line with its top 15 px above it at
+ * y1 = -15. Neither overflowed sideways: x2 = 217 against a parent edge at 235. So the rule is "scroll" only
+ * when own.y2 > vis.y2, and the first version of this comment, which explained the change as a sideways cut,
+ * was wrong about its own diff.
+ *
+ * The harness knob stays, because the rule's second direction still has to be provable on a real frame rather
+ * than argued: HB_REACH=none makes one frame claim a reach it does not have, and the rule fails. */
+static const char *reach_override(void)
+{
+    const char *r = getenv("HB_REACH");
+    return (r && r[0]) ? r : NULL;
+}
+
+static void collect_texts(lv_obj_t *o, FILE *j, int *count, int depth, lv_area_t clip,
+                          int scroll_mask, lv_area_t parent_box, lv_obj_t *parent)
+{
+    if (!o || depth > 8) return;
+    // Visibility is inherited: a label inside a hidden chip is not on the screen,
+    // and reading its stale coordinates is how a check starts inventing defects.
+    if (lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN)) return;
+    // The clip is inherited too. A label scrolled half out of its panel keeps its
+    // absolute box, and two of those boxes overlap while neither is drawn twice.
+    // "v" says the label is wholly inside every ancestor: only those can be
+    // compared with each other.
+    // A hidden object draws nothing, so it cannot clip, overflow or cut a line.
+    // It still holds the box the last layout gave it, and reporting that box is
+    // how a shed status-bar item kept failing the sweep from a position nobody
+    // could see.
+    if (lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN)) return;
+    lv_area_t own;
+    lv_obj_get_coords(o, &own);
+    lv_area_t vis = clip;
+    if (own.x1 > vis.x1) vis.x1 = own.x1;
+    if (own.y1 > vis.y1) vis.y1 = own.y1;
+    if (own.x2 < vis.x2) vis.x2 = own.x2;
+    if (own.y2 < vis.y2) vis.y2 = own.y2;
+    const int whole = (own.x1 >= clip.x1 && own.x2 <= clip.x2 &&
+                       own.y1 >= clip.y1 && own.y2 <= clip.y2);
+    /* "scrolls" is asked of the direction, not of the flag: a strip that scrolls sideways cannot bring back a
+     * line that ran off the bottom, so it is not a way to reach the rest of a label. */
+    const int scrolls = scroll_mask ||
+                        (lv_obj_has_flag(o, LV_OBJ_FLAG_SCROLLABLE) &&
+                         (lv_obj_get_scroll_dir(o) & LV_DIR_VER));
+    if (lv_obj_check_type(o, &lv_label_class)) {
+        const char *t = lv_label_get_text(o);
+        lv_area_t a;
+        lv_obj_get_coords(o, &a);
+        if (t && t[0] && a.x2 > a.x1 && a.y2 > a.y1) {
+            fprintf(j, "%s{\"t\":\"", (*count)++ ? "," : "");
+            for (const char *q = t; *q; q++) {
+                unsigned char ch = (unsigned char)*q;
+                if (ch == '"' || ch == '\\') fprintf(j, "\\%c", ch);
+                else if (ch < 0x20) fputc(' ', j);
+                else fputc(ch, j);
+            }
+            // "tw" is the width the string needs on one line, "lm" its long mode,
+            // "sh" the height its own content needs once wrapped, and "sc" whether
+            // an ancestor scrolls. With those four a check can tell a line that
+            // was shortened from one that was cut, and a box that is scrolled from
+            // one that is clipped by a parent that will never show the rest.
+            const lv_font_t *f = lv_obj_get_style_text_font(o, LV_PART_MAIN);
+            // "lh" is the line box of the face, and "vy1"/"vy2" the part of the
+            // box that survives the clip. With those a check can ask the question
+            // this report could not answer before: is the visible part of a cut
+            // line a whole number of lines, or is the frame showing a slice of one.
+            /* the cut-label row: "reach" says how a page reaches the part of a label that is cut. It is written here, at the
+             * label, because that is where the cut is known, and it defaults to "none" - the honest default: a page
+             * that says nothing about reaching its content has not shown that it can. A page that scrolls sets it,
+             * and the rule in check_layout.py reads a generated baseline two ways so the file can only shrink. */
+            /* Q292: "tr" says the toolkit cut this text, and it is written here because this is where the label
+             * is in hand. The rect registry carries the same flag for the labels the toolkit measured, and the
+             * strip's note is in no rect - so T8's "untruncated" clause read a field that did not exist on the
+             * array it was reading and passed everything. A one pixel tolerance, because a chip's box is
+             * measurably narrower than its own text by that much and that is rounding, not a cut: the fixture
+             * frames report tr 0 on every board. */
+            const int tw_px = (int)lv_text_get_width(t, strlen(t), f, 0);
+            const int box_px = (int)(a.x2 - a.x1);
+            const lv_label_long_mode_t lm = lv_label_get_long_mode(o);
+            const int cut = (lm == LV_LABEL_LONG_DOT || lm == LV_LABEL_LONG_SCROLL ||
+                             lm == LV_LABEL_LONG_SCROLL_CIRCULAR) && tw_px > box_px + 1;
+            fprintf(j, "\",\"tr\":%d,\"x1\":%d,\"y1\":%d,\"x2\":%d,\"y2\":%d,\"v\":%d,"
+                       "\"tw\":%d,\"lm\":%d,\"sh\":%d,\"sc\":%d,\"px1\":%d,\"py1\":%d,\"px2\":%d,\"py2\":%d,\"psc\":%d,\"miss\":%u,"
+                       "\"lh\":%d,\"vy1\":%d,\"vy2\":%d,\"reach\":\"%s\"",
+                    cut, (int)a.x1, (int)a.y1, (int)a.x2, (int)a.y2, whole ? 1 : 0,
+                    tw_px, (int)lm, (int)lv_obj_get_self_height(o),
+                    scrolls ? 1 : 0,
+                    (int)parent_box.x1, (int)parent_box.y1, (int)parent_box.x2, (int)parent_box.y2,
+                    lv_obj_has_flag(parent, LV_OBJ_FLAG_SCROLLABLE) ? 1 : 0,
+                    (unsigned)hb_text_first_missing(f, t),
+                    f ? (int)f->line_height : 0, (int)vis.y1, (int)vis.y2,
+                    reach_override() ? reach_override()
+                                     : ((whole || !scrolls || vis.y2 >= own.y2) ? "none" : "scroll"));
+            const char *src = hb_app_row_label_src(o);
+            if (src && src[0]) {
+                fprintf(j, ",\"src\":\"");
+                for (const char *q = src; *q; q++) {
+                    unsigned char ch = (unsigned char)*q;
+                    if (ch == '"' || ch == '\\') fprintf(j, "\\%c", ch);
+                    else if (ch < 0x20) fputc(' ', j);
+                    else fputc(ch, j);
+                }
+                fprintf(j, "\"}");
+            } else {
+                fprintf(j, "}");
+            }
+        }
+    }
+    uint32_t n = lv_obj_get_child_count(o);
+    for (uint32_t i = 0; i < n; i++)
+        collect_texts(lv_obj_get_child(o, i), j, count, depth + 1, vis, scrolls, own, o);
+}
+
+// What each page must be able to say, declared beside the frame it belongs to.
+// The checker fails a frame missing any of these, on every board it is rendered
+// at: a fact that does not fit is a layout bug, not a fact that may leave.
+// The app box: the options surface is the same object in every application, so
+// the frame is expected to carry its counter and the first of its actions.
+/* The mission page's rows, in the order it draws them. State-aware by omission: "Last save" is not
+ * here because it exists only after a save (s_have_last in app_mission.c), and asking a page for a row
+ * it is right not to draw is how an expectation becomes noise. Every name here is drawn in every state
+ * the sweep renders, and the check reads the whole tree, so a row below the fold on a short board still
+ * counts as present while a row that stopped being built does not. */
+static const char *const W_MISSION[] = {
+    "Bound", "Expiry", "Out of scope", "Gate refusals", "Case", "Artifacts",
+    "Assessment", "Name", "Target", "Token", "Operator", NULL };
+static const char *const W_WIFI[]    = { "Scan", NULL };
+/* The page's title is no longer guaranteed: a compact panel drops it (hb_app_panel), so the expectation is a
+ * row the page always carries - the reading it exists to show. */
+static const char *const W_SENSORS[] = { "Temperature", NULL };
+
+// The recovery page carries the same three facts on every board whatever state
+// it is in: which state, what that means, and what to do next. The frame name
+// says which of the three it is.
+static const char *const W_REC_VERIFIED[] = {
+    "VERIFIED", "This image is signed for this board.",
+    "Nothing to do. Any key opens the launcher.", NULL };
+static const char *const W_REC_ABSENT[] = {
+    "NO MANIFEST", "This board carries no update manifest.",
+    "Any key opens the launcher.", NULL };
+static const char *const W_REC_REFUSED[] = {
+    "MANIFEST REFUSED", "The manifest on this board is not valid for this image.",
+    "Flash a signed image for this board.", NULL };
+
+/* Q233: the sentence each refusal page must show. E1 asserts it is on the frame, so a page that stops
+ * drawing its reason fails the sweep instead of quietly rendering a bare REFUSED chip. */
+static const char *const W_REF_REGISTER[] = { "register refuses this class", NULL };
+static const char *const W_REF_IMAGE[] = { "manifest disowns the running image", NULL };
+static const char *const W_REF_UNVERIFIED[] = { "could not verify its own image", NULL };
+static const char *const W_REF_SCOPE[] = { "only runs inside a scope", NULL };
+static const char *const W_REF_TOKEN[] = { "token in force does not cover", NULL };
+static const char *const W_REF_PERM[] = { "Grant the permissions it declares", NULL };
+
+static const char *const W_CAPS_LIST[] = { "CAPABILITIES", "REFUSED", NULL };
+static const char *const W_CAPS_REFUSED[] = { "C17", "REFUSED", "WHAT IT NEEDS", NULL };
+static const char *const W_CAPS_GATED[] = { "C31", "GATED", NULL };
+
+static const char *const *expect_for(const char *name, const char *app)
+{
+    if (name) {
+        if (strstr(name, "capabilities-refused")) return W_CAPS_REFUSED;
+        if (strstr(name, "capabilities-gated")) return W_CAPS_GATED;
+        if (strstr(name, "capabilities")) return W_CAPS_LIST;
+        if (strstr(name, "recovery-verified")) return W_REC_VERIFIED;
+        if (strstr(name, "recovery-absent")) return W_REC_ABSENT;
+        if (strstr(name, "recovery-refused")) return W_REC_REFUSED;
+        if (strstr(name, "refuse-register")) return W_REF_REGISTER;
+        if (strstr(name, "refuse-image")) return W_REF_IMAGE;
+        if (strstr(name, "refuse-unverified")) return W_REF_UNVERIFIED;
+        if (strstr(name, "refuse-scope")) return W_REF_SCOPE;
+        if (strstr(name, "refuse-token")) return W_REF_TOKEN;
+        if (strstr(name, "refuse-perm")) return W_REF_PERM;
+    }
+    /* A surface behind an option row has its own contents: the Wi-Fi list is not the options page, and
+     * asking it for the options page's rows is asking a page for something it is right not to draw. */
+    if (name && strstr(name, "-results")) return NULL;
+    if (!app || !app[0]) return NULL;
+    if (!strcmp(app, "mission")) return W_MISSION;
+    if (!strcmp(app, "wifi")) return W_WIFI;
+    if (!strcmp(app, "sensors")) return W_SENSORS;
+    return NULL;
+}
+
+/* Every frame is written here, and the directory is created rather than assumed:
+ * on a machine where /tmp/hb-render did not exist, ./render exited 0 having
+ * written nothing, the sweep's glob matched nothing, and it printed "0 frames, 0
+ * failed" and exited 0. A clean run that checked nothing is the worst report a
+ * harness can give (audit Q43). */
+#define HB_OUT_DIR_DEFAULT "/tmp/hb-render"
+
+/* The directory is the caller's when the caller names one (HB_OUT_DIR): a checker that renders a
+ * frame and then reads the file beside it owns that directory, or it reads whatever the last
+ * process left there. The shared default stays for the sweep, which writes every frame into it. */
+static const char *out_dir(void)
+{
+    const char *d = getenv("HB_OUT_DIR");
+    return (d && d[0]) ? d : HB_OUT_DIR_DEFAULT;
+}
+
+static int out_dir_ready(void)
+{
+    static int ready = -1;
+    if (ready < 0) {
+        if (mkdir(out_dir(), 0777) != 0 && errno != EEXIST) {
+            fprintf(stderr, "cannot create %s: %s\n", out_dir(), strerror(errno));
+            ready = 0;
+        } else {
+            ready = 1;   // the caller clears the manifest per board, not per process
+        }
+    }
+    return ready == 1;
+}
+
+static void manifest_add(const char *name)
+{
+    char mpath[320];
+    snprintf(mpath, sizeof(mpath), "%s/frames.txt", out_dir());
+    FILE *m = fopen(mpath, "a");
+    if (!m) return;
+    fprintf(m, "%s\n", name);
+    fclose(m);
+}
+
+static int s_page_scroll;
+
+/* Q397: the page's own scroll region, chosen by what a scroll region is - an object whose content
+ * is taller than the object. Neither "the first thing that scrolls" nor "the first with children"
+ * works: a label reports LV_OBJ_FLAG_SCROLLABLE and scrolls nothing, and a card scrolls its own
+ * small overflow. The page is the region with the most content below its own height. */
+static lv_obj_t *s_scroller;
+static int32_t s_scroller_overflow;
+
+static void find_scrollers(lv_obj_t *o)
+{
+    if (lv_obj_has_flag(o, LV_OBJ_FLAG_SCROLLABLE) && (lv_obj_get_scroll_dir(o) & LV_DIR_VER)) {
+        const uint32_t n = lv_obj_get_child_count(o);
+        if (n > 0) {
+            lv_area_t first, last;
+            lv_obj_get_coords(lv_obj_get_child(o, 0), &first);
+            lv_obj_get_coords(lv_obj_get_child(o, (int32_t)(n - 1)), &last);
+            const int32_t overflow = last.y2 - first.y1 - (int32_t)lv_obj_get_height(o);
+            if (overflow > s_scroller_overflow) { s_scroller_overflow = overflow; s_scroller = o; }
+        }
+    }
+    const uint32_t n = lv_obj_get_child_count(o);
+    for (uint32_t i = 0; i < n; i++) find_scrollers(lv_obj_get_child(o, (int32_t)i));
+}
+
+static lv_obj_t *find_scroller(lv_obj_t *root)
+{
+    s_scroller = NULL;
+    s_scroller_overflow = 0;
+    find_scrollers(root);
+    return s_scroller;
+}
+
+/* Q397/the stale-binary rule: a frame that carries a commit hash proves the record, not the picture.
+ * A binary built before the last edit renders the old picture and the record still names the new
+ * commit, which is the defect this refuses: if any source the harness compiles is newer than the
+ * binary, the frame is refused rather than written. The two times go into the record as built_at and
+ * newest_src so a checker can hold the frame to them instead of trusting whoever rendered it. */
+static void seed_trust(void);
+
+static time_t s_built_at, s_newest_src;
+static int s_dirty;
+
+static void note_source(const char *dir)
+{
+    DIR *d = opendir(dir);
+    if (d == NULL) return;
+    struct dirent *e;
+    char path[512];
+    while ((e = readdir(d)) != NULL) {
+        if (e->d_name[0] == '.') continue;
+        snprintf(path, sizeof(path), "%s/%s", dir, e->d_name);
+        struct stat st;
+        if (stat(path, &st) != 0) continue;
+        if (S_ISDIR(st.st_mode)) { note_source(path); continue; }
+        const size_t n = strlen(e->d_name);
+        if (n > 2 && strcmp(e->d_name + n - 2, ".c") == 0 && st.st_mtime > s_newest_src) {
+            s_newest_src = st.st_mtime;
+        }
+    }
+    closedir(d);
+}
+
+
+/* 11n/11o fixture: the mission page's trusted-key note needs a store that holds a key and a card
+ * that records its fingerprint, and the harness could produce neither until the config stub could
+ * hold a PEM. The key is synthetic and the frame record carries the fixture name. */
+static void seed_trust(void)
+{
+    const char *want = getenv("HB_TRUST_SEED");
+    if (want == NULL || strcmp(want, "trusted") != 0) return;
+    char pem[640];
+    int n = snprintf(pem, sizeof pem, "-----BEGIN PUBLIC KEY-----\n");
+    for (int i = 0; i < 6; i++)
+        n += snprintf(pem + n, sizeof pem - (size_t)n,
+                      "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA0Z3VS5JJcds3xfn/ygWq\n");
+    snprintf(pem + n, sizeof pem - (size_t)n, "-----END PUBLIC KEY-----\n");
+    char fp[HB_TRUST_FP_HEX + 1] = "";
+    if (hb_trust_fingerprint_of(pem, fp) != HB_OK) return;
+    hb_config_set_str("case", "case-1");
+    hb_config_set_str("trust.pem", pem);
+    hb_config_set_str("trust.fp", fp);
+    hb_config_set_str("trust.id", "7");
+    char dir[256], path[384];
+    snprintf(dir, sizeof dir, "%s/cases", hb_hal_storage_root());
+    mkdir(dir, 0755);
+    snprintf(dir, sizeof dir, "%s/cases/case-1", hb_hal_storage_root());
+    mkdir(dir, 0755);
+    snprintf(dir, sizeof dir, "%s/cases/case-1/captures", hb_hal_storage_root());
+    mkdir(dir, 0755);
+    snprintf(path, sizeof path, "%s/trust-key-%s.txt", dir, fp);
+    FILE *f = fopen(path, "w");
+    if (f != NULL) { fputs("trust on first use\n", f); fclose(f); }
+    hb_trust_init();
+}
+static int check_binary_is_fresh(void)
+{
+    struct stat st;
+    if (stat("/proc/self/exe", &st) == 0) s_built_at = st.st_mtime;
+    note_source("../../components/qareen");
+    note_source(".");
+    /* The companion hole: a binary newer than every source but built from a tree that is not the commit
+     * still renders a picture the commit does not contain. Refuse that too, unless a fixture render says
+     * in so many words that it is from a working tree (the record then carries dirty:true). */
+    FILE *g = popen("git -C ../.. status --porcelain 2>/dev/null", "r");
+    if (g != NULL) {
+        char line[512];
+        while (fgets(line, sizeof(line), g) != NULL) {
+            const size_t n = strlen(line);
+            if (n > 3 && (strstr(line, ".c") != NULL || strstr(line, ".h") != NULL)) { s_dirty = 1; break; }
+        }
+        pclose(g);
+    }
+    if (s_dirty && getenv("HB_ALLOW_DIRTY") == NULL) {
+        fprintf(stderr, "render: the tree has uncommitted source changes - this binary is not the commit it "
+                        "would name; commit first, or set HB_ALLOW_DIRTY=1 to record dirty:true\n");
+        return 0;
+    }
+    if (s_newest_src > s_built_at) {
+        fprintf(stderr, "render: this binary is older than a source it compiles (built %ld, source %ld) - "
+                        "run make render, or the frame will be the old picture under a new commit\n",
+                (long)s_built_at, (long)s_newest_src);
+        return 0;
+    }
+    return 1;
+}
+
+static void tree_walk(lv_obj_t *o, int depth)
+{
+    /* Q239: the layout report says where the text is, not what the text is a child of, so the mission
+     * page's one-row window could be seen in the frames and not located in the tree. HB_DUMP_TREE=1
+     * prints the tree to stderr - stderr, so the report beside the frame stays valid JSON. */
+    lv_area_t a;
+    lv_obj_get_coords(o, &a);
+    const char *txt = "";
+    if (lv_obj_check_type(o, &lv_label_class)) txt = lv_label_get_text(o);
+    fprintf(stderr, "%*s%s %d,%d-%d,%d h=%d kids=%u %s%.40s\n", depth * 2, "",
+            lv_obj_check_type(o, &lv_label_class) ? "label" :
+            (lv_obj_check_type(o, &lv_obj_class) ? "obj" : "other"),
+            (int)a.x1, (int)a.y1, (int)a.x2, (int)a.y2, (int)lv_obj_get_height(o),
+            (unsigned)lv_obj_get_child_count(o),
+            lv_obj_has_flag(o, LV_OBJ_FLAG_SCROLLABLE) ? "[scroll]" : "", txt);
+    if (lv_obj_has_flag(o, LV_OBJ_FLAG_SCROLLABLE)) {
+        fprintf(stderr, " [sy=%d dir=%d]", (int)lv_obj_get_scroll_y(o), (int)lv_obj_get_scroll_dir(o));
+    }
+    fprintf(stderr, "\n");
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) tree_walk(lv_obj_get_child(o, (int32_t)i), depth + 1);
+}
+
+/* Q283: the frame's budget, read once and used by both the record and the body-fits check. */
+static int s_frame_bs, s_frame_bh, s_frame_ba, s_frame_bt, s_frame_bc;
+
+static void dump(const char *name)
+{
+    /* A bar whose buttons do not fit is a render failure, not a second line that takes a row from the
+     * record: hb_app_bar_check() measures it and names the board and both numbers, and this refuses to
+     * write a frame for a page that cannot be drawn as designed. */
+    /* The label check refused nothing while hb_app_row floored the value at half the row: the label lost
+     * the space and the frame drew "Humi..." on a row where the pair fitted with room. With the floor at
+     * one short token the list is empty across every board and every page, so a shortened label is a
+     * failure now - the rule is a label that does not fit is a naming problem, and this is the render
+     * saying so. */
+    /* Q282: a shed step with no item to shed is a bar built wrong - the fit would shed nothing at that step and
+     * the cluster would overlap or the wrong thing would give way. The line about it is said once per step; this
+     * refuses the frame, so the bar being wrong is a gate rather than a log nobody reads. */
+    if (hb_strip_missing_steps()) {
+        fprintf(stderr, "render: %s: %u shed step(s) have no item in the bar - refusing the frame\n",
+                name, hb_strip_missing_steps());
+        exit(3);
+    }
+    if (hb_app_label_overflow()) {
+        fprintf(stderr, "render: %s: a row label does not fit - refusing the frame\n", name);
+        exit(3);
+    }
+    /* The status bar draws two clusters into one row: the fit sheds until they fit, and this refuses a
+     * frame where the right cluster starts inside the left one, because an overlap still renders and looks
+     * like a tight fit. */
+    if (hb_strip_overlap()) {
+        fprintf(stderr, "render: %s: the status bar's right cluster overlaps the left one by %d px - refusing the frame\n",
+                name, hb_strip_overlap());
+        exit(3);
+    }
+    if (hb_app_bar_overflow()) {
+        fprintf(stderr, "render: %s: the action bar does not fit - refusing the frame\n", name);
+        exit(3);
+    }
+    if (!out_dir_ready()) {
+        fprintf(stderr, "refusing to render %s: no output directory\n", name);
+        exit(2);
+    }
+    manifest_add(name);
+    /* Q397: HB_SCROLL_PX moves the page's own scroll region before the frame is drawn, so a frame
+     * can show the part of a page that sits below the fold. The region is named, not searched for:
+     * labels report LV_OBJ_FLAG_SCROLLABLE, so a search scrolls a label and the picture does not
+     * move. A page that cannot reach the offset is refused rather than drawn at the top wearing the
+     * number it was asked for. What this proves is that the page can be at that offset and that the
+     * rows are whole there; it does not prove a drag moves it. */
+    s_page_scroll = 0;
+    {
+        const char *want = getenv("HB_SCROLL_PX");
+        if (want != NULL && want[0]) {
+            const int px = atoi(want);
+            /* Q397: an app frame's region is the body the page was fitted into; a page frame's is
+             * the page workspace. The body is named, the page is found by its overflow. */
+            lv_obj_t *sc = hb_app_body_last();
+            if (sc == NULL) sc = find_scroller(lv_screen_active());
+            if (sc == NULL) {
+                fprintf(stderr, "render: %s: asked for scroll %d and there is no page workspace - refusing the frame\n", name, px);
+                exit(3);
+            }
+            lv_area_t before, after;
+            lv_obj_t *probe = lv_obj_get_child_count(sc) > 0 ? lv_obj_get_child(sc, 0) : sc;
+            lv_obj_get_coords(probe, &before);
+            lv_obj_scroll_by(sc, 0, -px, LV_ANIM_OFF);
+            lv_obj_update_layout(lv_screen_active());
+            lv_obj_get_coords(probe, &after);
+            /* Q397: a frame shows what a person sees once a drag has settled, so the same snap the
+             * scroll-end event runs is applied here. Without it a frame would show an offset no
+             * finger leaves the page at. */
+            if (sc == hb_app_body_last()) hb_app_body_snap(sc);
+            s_page_scroll = (int)lv_obj_get_scroll_y(sc);
+            if (px > 0 && (s_page_scroll == 0 || after.y1 == before.y1)) {
+                fprintf(stderr, "render: %s: asked for scroll %d, the region reports %d, and its first child did not move (y %d to %d) - refusing the frame\n",
+                        name, px, s_page_scroll, (int)before.y1, (int)after.y1);
+                exit(3);
+            }
+        }
+    }
+    // Reset, then force one refresh of the active screen, so the report and the
+    // frame describe the same drawing: only the visible screen's boxes.
+    hb_lay_reset();
+    lv_obj_invalidate(lv_screen_active());
+    lv_refr_now(NULL);
+    char path[256];
+    snprintf(path, sizeof(path), "%s/%s.ppm", out_dir(), name);
+    FILE *f = fopen(path, "wb");
+    if (!f) { printf("cannot write %s\n", path); return; }
+    fprintf(f, "P6\n%d %d\n255\n", W, H);
+    for (int i = 0; i < W * H; i++) {
+        uint32_t p = s_fb[i];
+        unsigned char rgb[3] = { (unsigned char)((p >> 16) & 0xFF),
+                                 (unsigned char)((p >> 8) & 0xFF),
+                                 (unsigned char)(p & 0xFF) };
+        fwrite(rgb, 1, 3, f);
+    }
+    fclose(f);
+    printf("wrote %s\n", path);
+
+    // The layout report goes out beside the frame: every box, string and glyph
+    // with its measured width, for the checker to assert against
+    // (docs/LAYOUT.md section 5).
+    snprintf(path, sizeof(path), "%s/%s.layout", out_dir(), name);
+    FILE *j = fopen(path, "w");
+    if (j) {
+        uint16_t n = 0;
+        const hb_lay_rect_t *r = hb_lay_all(&n);
+        // Which page this is, and how tall the band that is allowed to run to the
+        // edge is: the checker cannot tell a status bar from ink in the margin
+        // without being told, and it was failing every app frame for it.
+        /* Q236: this dump used to read widget geometry while the tree could still be mid-layout, so
+         * reading coordinates flushed the remaining widgets at a different point and the frames
+         * changed only when something asked. One explicit flush before anything is measured makes the
+         * dump a snapshot of a settled tree instead of a participant in laying it out. */
+        lv_obj_update_layout(lv_screen_active());
+        if (getenv("HB_DUMP_TREE")) tree_walk(lv_screen_active(), 0);
+        /* Q235: the report says which board it is a frame of, so the checker can bind it to that board's
+         * manifest instead of trusting whatever size the report happens to carry (Q237). */
+        const char *bid = hb_caps_active() ? hb_caps_active()->board : NULL;
+        /* Q286: the record carries the note the page says it lost, so a checker can hold the state to the frame
+         * instead of trusting an instrumented build. Empty when the page lost nothing, never absent: a field a
+         * checker may skip is a field that lies for free. */
+        const char *commit = getenv("HB_COMMIT");
+        if (!commit || !commit[0]) commit = "unknown";
+        /* Q-frame rule: a frame is evidence for one commit and no other, so the commit is written into the
+         * layout record and the file name, and check_frames.py refuses a frame that does not name the commit
+         * under test. */
+        fprintf(j, "{\"commit\":\"%s\",\"board\":\"%s\",\"w\":%d,\"h\":%d,\"page\":\"%s\",\"note\":\"",
+                commit, 
+                bid ? bid : "", W, H, hb_ui_current_app()[0] ? hb_ui_current_app() : "home");
+        json_esc(j, hb_app_fit_note());
+        fprintf(j, "\",\"note_drawn\":\"");
+        json_esc(j, hb_status_bar_note_drawn());
+        fprintf(j, "\",\"built_at\":%ld,\"newest_src\":%ld,\"fixture\":%s,\"fixture_tag\":%s,\"dirty\":%s,\"scroll\":%d,"
+                   "\"hidden\":%d,\"page_scroll\":%d,\"scroll_proves\":\"an offset, not a drag: the page can be at this "
+                   "offset and its rows are whole there; it does not prove a drag moves it\",\"short\":%d,\"status_h\":%d,"
+                   "\"continues\":%d,\"storage\":\"%s\",\"input\":\"%s\",",
+                (long)s_built_at, (long)s_newest_src,
+                hb_status_bar_tag_bound() ? "true" : "false",
+                hb_status_bar_tag_shown() ? "true" : "false", s_dirty ? "true" : "false", hb_app_scroll_px(), hb_app_hidden_px(), s_page_scroll,
+                hb_app_short_px(), hb_ui_status_height(), hb_screen_boot_continues(),
+                /* Q455: the device state the frame is a frame of. The strip's FAT tag is drawn from this fact, so a
+                 * record that carries it can be held to the glass: absent storage and a FAT tag in the same frame is a
+                 * page claiming a volume that is not there, and that is the claim the whole session after a failed
+                 * mount has to keep. */
+                hb_hal_storage_mounted() ? "mounted" : "absent",
+                /* Q460: the reader that drove the frame. A frame showing a typed character has to say it was typed
+                 * through the keypad path, or the picture proves a field was set and not that a person could type. */
+                hb_input_indev_kind());
+        fprintf(j, "\"chrome\":{\"top\":%d,\"bottom\":%d},\"n\":%u,\"rects\":[",
+                hb_ui_status_height(), hb_ui_activity_height(), (unsigned)n);
+        for (uint16_t i = 0; i < n; i++) {
+            fprintf(j, "%s{\"what\":\"%s\",\"x1\":%d,\"y1\":%d,\"x2\":%d,\"y2\":%d,\"tw\":%d,\"k\":%u,\"tr\":%u,\"t\":\"",
+                    i ? "," : "", r[i].what, (int)r[i].x1, (int)r[i].y1, (int)r[i].x2, (int)r[i].y2,
+                    (int)r[i].text_w, (unsigned)r[i].kind, (unsigned)r[i].truncated);
+            json_esc(j, r[i].text);
+            fprintf(j, "\"}");
+        }
+        int tn = 0;
+        {
+        /* Q283: read once per frame. The record and the body-fits check asked the same question twice, which
+         * is how a frame came to carry two answers - status_h 32 beside budget.status 0. */
+        hb_ui_budget(&s_frame_bs, &s_frame_bh, &s_frame_ba, &s_frame_bt, &s_frame_bc);
+        const int bs = s_frame_bs, bh = s_frame_bh, ba = s_frame_ba, bt = s_frame_bt, bc = s_frame_bc;
+        fprintf(j, "],\"budget\":{\"status\":%d,\"header\":%d,\"actions\":%d,"
+                   "\"activity\":%d,\"content\":%d},\"texts\":[", bs, bh, ba, bt, bc);
+    }
+        lv_area_t screen = { 0, 0, (lv_coord_t)(W - 1), (lv_coord_t)(H - 1) };
+        lv_area_t screen_box;
+        lv_obj_get_coords(lv_screen_active(), &screen_box);
+        collect_texts(lv_screen_active(), j, &tn, 0, screen, 0, screen_box, lv_screen_active());
+        fprintf(j, "],\"axes\":\"");
+        json_esc(j, hb_ui_app_axes_want());
+        fprintf(j, "\",\"expect\":[");
+        const char *const *want = expect_for(name, hb_ui_current_app());
+        for (int i = 0; want && want[i]; i++) fprintf(j, "%s\"%s\"", i ? "," : "", want[i]);
+        fprintf(j, "]}\n");
+        fclose(j);
+    }
+    /* Q264: the body is where the page's rows live, and a body that ends below the content region draws
+     * them over whatever is under it. The panel around it is capped at the workspace height, so the panel's
+     * own bottom still looks right - this is the measurement that sees the overflow. The gate, not a flag:
+     * the frames it named are fixed by the panel dropping its title when the page is compact (hb_app_panel,
+     * where every panel passes) and by the terminal's bar being small buttons instead of page-sized ones.
+     * HB_BODY_FITS=0 turns the check off for one run, which is how the fix is proved in the other direction. */
+    const char *bf = getenv("HB_BODY_FITS");
+    if (!bf || strcmp(bf, "0")) {
+        const int bs = s_frame_bs, bh = s_frame_bh, bc = s_frame_bc;
+        const int pb = hb_app_body_bottom();
+        hb_app_body_bottom_reset();
+        /* The content region starts below the status bar and the page's header band, so its bottom is all
+         * three added: comparing against status plus content alone reported every frame on a board with a
+         * header as an overrun, which is the check answering a question adjacent to the one that matters.
+         * And a page that drew a body must have a budget to judge it against: zeros are not a page that
+         * fits, they are a check with nothing to compare, so they fail rather than pass. */
+        if (pb >= 0 && bs + bh + bc <= 0) {
+            fprintf(stderr, "render: %s: the content region is %d px - the budget was never applied\n", name,
+                    bs + bh + bc);
+            exit(4);
+        }
+        if (pb >= 0 && pb > bs + bh + bc) {
+            fprintf(stderr, "render: %s: the body's bottom %d is past the content region's bottom %d\n",
+                    name, pb, bs + bh + bc);
+            exit(4);
+        }
+    }
+
+    /* Q281: what this frame logged, printed beside it - and a frame that logged anything is a frame that was
+     * hiding something, unless the frame is the log viewer, whose content is log lines. The ring is cleared
+     * here so the next frame starts empty. */
+    {
+        const size_t lc = hb_log_count();
+        for (size_t i = 0; i < lc; i++) {
+            hb_log_entry_t e;
+            if (!hb_log_get(i, &e)) continue;
+            const char *lvl = e.lvl == HB_LOG_ERROR ? "error" : (e.lvl == HB_LOG_WARN ? "warn" : "info");
+            printf("log %s %s %s: %s\n", name, lvl, e.tag, e.msg);
+        }
+        /* Which lines a frame is allowed to log: the product events the frame is about - an app starting, the
+         * gate refusing a scoped app - and nothing else. Q283 removed the one line this gate used to count as
+         * a debt (the budget read before it was applied), so there is no debt left to name. */
+        if (strncmp(name, "app-logs", 8) != 0) {
+            for (size_t i = 0; i < lc; i++) {
+                hb_log_entry_t e;
+                if (!hb_log_get(i, &e)) continue;
+                const bool subject = !strcmp(e.tag, "app") || !strcmp(e.tag, "gate") ||
+                                     !strcmp(e.tag, "defense") || !strcmp(e.tag, "csi");
+                if (subject) continue;
+                fprintf(stderr, "render: %s logged %s %s: %s - a frame that logs is a frame hiding something\n",
+                        name, e.tag, e.lvl == HB_LOG_ERROR ? "error" : "line", e.msg);
+                exit(6);
+            }
+        }
+        hb_log_clear();
+    }
+
+    // Each frame's report starts clean, so a later scene cannot inherit boxes
+    // drawn by an earlier one.
+    hb_lay_reset();
+}
+
+#include <unistd.h>
+#include <sys/wait.h>
+
+/* Q200/Q233: force is an hb_result_t the refusal page must draw. The six refusal frames were made by
+ * hand with HB_FORCE_REFUSAL in the environment, which is not a scene, so nothing failed if one of those
+ * pages stopped drawing. They are scenes now, each with the code that produces it. */
+typedef struct { const char *name; const char *app; int settings; int intro; const char *caps; int force; const char *fixture; const char *knob; } scene_t;
+
+/* A page with nothing in it is a page no check can see. app_logs, app_files, app_wifi and app_ble draw
+ * their empty state in the sweep because the harness has no entries, no files and no radio, so the rules
+ * that read a row's label have structure and nothing to look at - and a filename that eats its extension
+ * is exactly the defect those rules exist to catch. The fixture is the harness's own, the same kind of
+ * fixture as the SIM tag: the fake HAL is what the frame is a frame of, and the tag says so. */
+static const char *app_fixture(const char *id)
+{
+    if (!id) return NULL;
+    /* The Wi-Fi Lab shows its options first and the access point list behind the Results row, so the
+     * fixture names the row to press: a frame of the options surface has no scan result on it, and the
+     * point of the scene is the result. */
+    /* Scan first, then the Results row. The list is built from the last scan, and a frame that opened the
+     * list without one drew rows in some runs and an empty surface in others, depending on whether a timer
+     * had fired: a scene that depends on that passes on a fast machine and fails on a slow one. */
+    if (!strcmp(id, "wifi")) { setenv("HB_FAKE_APS", "1", 1); return "Scan,Results"; }
+    if (!strcmp(id, "ble")) { setenv("HB_FAKE_BLE", "1", 1); return NULL; }
+    if (!strcmp(id, "logs")) {
+        hb_log_write(HB_LOG_INFO, "boot", "qareen 1.0.0 started on %s", "cardputer");
+        hb_log_write(HB_LOG_INFO, "wifi", "scan started, 6 access points in range");
+        hb_log_write(HB_LOG_WARN, "scope", "assessment scope expires in 12 minutes");
+        hb_log_write(HB_LOG_ERROR, "storage", "write refused: the case directory is full");
+        hb_log_write(HB_LOG_INFO, "evidence", "note-0001.txt recorded, sha256 kept");
+        return NULL;
+    }
+    if (!strcmp(id, "files")) {
+        static const char *const N[] = {
+            "assessment-2026-12-08T0112.pcap", "case-0001-notes.txt", "handshake-lab.pcapng",
+            "scope-token.json", "log-2026-12-08.txt",
+        };
+        /* Q303: the page draws 14 rows and used to say nothing about the rest. A fixture of five files could
+         * not tell a page that counts from a page that draws a constant, so the default is now more entries
+         * than the page holds and the frame shows the count row. HB_FILES_FEW is the other direction: three
+         * files, everything drawn, and the count row must be absent - the half that gets forgotten is the one
+         * that would print "3 of 3" on a complete list. */
+        const char *root = "/tmp/hb-scene-storage";
+        setenv("HB_STORAGE_ROOT", root, 1);
+        mkdir(root, 0700);
+        char path[160];
+        /* The directory is reused between frames and between modes: a file left by a longer run would be a row
+         * nothing asked for, and every count on the page would be right about a directory nobody meant to render. */
+        for (size_t i = 0; i < 25; i++) {
+            if (i < sizeof N / sizeof N[0]) snprintf(path, sizeof path, "%s/%s", root, N[i]);
+            else snprintf(path, sizeof path, "%s/evidence-%02u.bin", root, (unsigned)i);
+            remove(path);
+        }
+        /* The nested fixture's folder outlives a run like the files do, and a leftover directory is one more
+         * entry on every later frame - 26 in a directory of 25. */
+        for (int i = 0; i < 20; i++) {
+            snprintf(path, sizeof path, "/tmp/hb-scene-storage/case-0002-artifacts/finding-%02d.txt", i);
+            remove(path);
+        }
+        rmdir("/tmp/hb-scene-storage/case-0002-artifacts");
+        static const char *const FEWN[] = { "case-0001-notes.txt", "handshake-lab.pcapng", "scope-token.json" };
+        const bool few = getenv("HB_FILES_FEW") != NULL;
+        /* Q305 review: a flat directory cannot show that a count row belongs to the list under it. This mode is
+         * the case the reviewer found by reading: three entries at the top, one of them a folder holding twenty,
+         * so the page's own listing has nothing to say and the nested one has plenty. */
+        const bool nest = getenv("HB_FILES_NEST") != NULL;
+        if (nest) {
+            const char *sub = "/tmp/hb-scene-storage/case-0002-artifacts";
+            mkdir(sub, 0700);
+            char p2[256];
+            for (int i = 0; i < 20; i++) {
+                snprintf(p2, sizeof p2, "%s/finding-%02d.txt", sub, i);
+                FILE *f = fopen(p2, "wb");
+                if (!f) continue;
+                fputs("fixture\n", f);
+                fclose(f);
+            }
+            for (size_t i = 0; i < 2; i++) {
+                snprintf(path, sizeof path, "%s/%s", root, i ? "scope-token.json" : "case-0001-notes.txt");
+                FILE *f = fopen(path, "wb");
+                if (!f) continue;
+                fputs("fixture\n", f);
+                fclose(f);
+            }
+            return NULL;
+        }
+        const size_t nfiles = few ? 3 : 25;
+        for (size_t i = 0; i < nfiles; i++) {
+            if (few) snprintf(path, sizeof path, "%s/%s", root, FEWN[i]);
+            else if (i < sizeof N / sizeof N[0]) snprintf(path, sizeof path, "%s/%s", root, N[i]);
+            else snprintf(path, sizeof path, "%s/evidence-%02u.bin", root, (unsigned)i);
+            FILE *f = fopen(path, "wb");
+            if (!f) continue;
+            fputs("fixture\n", f);
+            fclose(f);
+        }
+    }
+    return NULL;
+}
+
+static const scene_t SCENES[] = {
+    { "00-intro-1",       NULL,        0, 1, NULL },
+    { "00-intro-2",       NULL,        0, 2, NULL },
+    { "00-intro-3",       NULL,        0, 3, NULL },
+    { "00-intro-4",       NULL,        0, 4, NULL },
+    /* Q451: the fail beat. The boot's fifth stage had no frame on any board because nothing off a device could
+     * make a step fail, so the one screen that tells a person something is wrong had never been looked at. The
+     * fixture names the step index that answers FAIL - 2 is STORAGE, the card that will not mount.
+     * The stage-5 scene that used to sit above is gone: it forced stage 5 with nothing failed, which is a frame
+     * the device cannot reach now that stage 5 is entered only when a probe returned FAIL, and it would render as a
+     * duplicate of the ready frame. */
+    { "00-intro-fail",    NULL,        0, 5, NULL, 0, "2" },
+    { "01-launcher",      NULL,        0, 0, NULL },
+    /* Q455: a page after the boot on a device whose storage never mounted. The band above can be forced to FAIL,
+     * but the claim being tested is about the session that follows it: nothing after the boot may draw storage that
+     * is not there. HB_NO_STORAGE is the harness's knob for that state and it stays on for the whole scene, so what
+     * the frame shows is the session and not the dwell. This page is the one that carries its strip in the record -
+     * the home page paints its tiles into a canvas and records no strings at all, which is a gap of its own. */
+    { "07-settings-nostorage", NULL, 1, 0, NULL, 0, NULL, "HB_NO_STORAGE" },
+    { "02-wifi-lab",      "wifi",      0, 0, NULL },
+    { "03-defense-center","defense",   0, 0, NULL },
+    { "04-mission-center","mission",   0, 0, NULL },
+    { "05-scope-denied",  "recon",     0, 0, NULL },
+    { "06-terminal",      "terminal",  0, 0, NULL },
+    /* Q460: the terminal with a word typed into it, through the reader and the indev a device uses. HB_TYPE is the
+     * keys a person would press, one per poll; the surface is the one the board's manifest declares. */
+    { "06-terminal-typed","terminal",  0, 0, NULL, 0, NULL, "HB_TYPE=hello" },
+    { "07-settings",      NULL,        1, 0, NULL },
+    { "08-capabilities",  NULL,        0, 0, "list" },
+    { "08-capabilities-refused", NULL, 0, 0, "C17" },
+    { "08-capabilities-gated",   NULL, 0, 0, "C31" },
+    { "10-csi-motion",    "csi",       0, 0, NULL },
+    /* One scene per refusal reason the gate can produce, in the order hb_gate.h lists them. */
+    { "05-refuse-register",   "recon", 0, 0, NULL, -10 },
+    { "05-refuse-image",      "recon", 0, 0, NULL, -11 },
+    { "05-refuse-unverified", "recon", 0, 0, NULL, -12 },
+    { "05-refuse-scope",      "recon", 0, 0, NULL, -6 },
+    { "05-refuse-token",      "recon", 0, 0, NULL, -13 },
+    { "05-refuse-perm",       "recon", 0, 0, NULL, -2 },
+};
+
+// ---------------------------------------------------------------- checks
+// Two assertions that catch the class of bug that shipped an invisible mark:
+// a foreground colour too close to its background, and a pixel grid that only
+// looks right at 1x. Both run without a display and without a device.
+
+static double srgb_lin(double c)
+{
+    c /= 255.0;
+    return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4);
+}
+
+static double luminance(uint32_t hex)
+{
+    double r = srgb_lin((double)((hex >> 16) & 0xFF));
+    double g = srgb_lin((double)((hex >> 8) & 0xFF));
+    double b = srgb_lin((double)(hex & 0xFF));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+static double contrast(uint32_t a, uint32_t b)
+{
+    double la = luminance(a), lb = luminance(b);
+    if (la < lb) { double t = la; la = lb; lb = t; }
+    return (la + 0.05) / (lb + 0.05);
+}
+
+typedef struct { const char *name; uint32_t fg, bg; double min; int fails; } pair_t;
+
+static int contrast_table(void)
+{
+    pair_t pairs[] = {
+        { "ink on paper",        HB_C_TXT,    HB_C_BG, 4.5, 0 },
+        { "dim on paper",        HB_C_TXT2,   HB_C_BG, 3.0, 0 },
+        { "accent on paper",     HB_C_CYAN,   HB_C_BG, 4.5, 0 },
+        { "alert on paper",      HB_C_WARN,   HB_C_BG, 3.0, 0 },
+        { "ink on band",         HB_C_TXT,    HB_C_BG2, 4.5, 0 },
+        { "dim on band",         HB_C_TXT2,   HB_C_BG2, 3.0, 0 },
+        { "hairline on paper",   HB_C_LINE,   HB_C_BG, 1.2, 0 },   /* a rule, not text */
+        { "mark edge on paper",  HB_C_CYAN,   HB_C_BG, 4.5, 0 },
+    };
+    int fails = 0;
+    printf("contrast (WCAG ratio, threshold per role)\n");
+    for (size_t i = 0; i < sizeof(pairs) / sizeof(pairs[0]); i++) {
+        double c = contrast(pairs[i].fg, pairs[i].bg);
+        int ok = c >= pairs[i].min;
+        if (!ok) fails++;
+        printf("  %-20s %6.2f:1  min %4.2f  %s\n", pairs[i].name, c, pairs[i].min,
+               ok ? "ok" : "FAIL");
+    }
+    return fails;
+}
+
+// The mark is two layers: a dark plate and a lime edge. Its visibility is
+// carried by the edge, so the assertion is on the edge (above) plus the
+// structure here: a mark whose accent layer is empty is a plate nobody can see,
+// which is the bug that shipped once already (the shape was 0x101714 on paper
+// 0x080B09, about three percent apart). The fill ratio is printed, not asserted.
+static int mark_check(void)
+{
+    const hb_logo_t *lg = NULL;
+    for (size_t i = 0; i < HB_LOGO_COUNT; i++)
+        if (hb_logos[i].w == 32) lg = &hb_logos[i];
+    if (!lg) { printf("  mark: no 32 grid FAIL\n"); return 1; }
+    int shape = 0, accent = 0;
+    for (int y = 0; y < lg->h; y++)
+        for (int x = 0; x < lg->w; x++) {
+            shape += (lg->shape[y] >> (lg->w - 1 - x)) & 1u;
+            accent += (lg->accent[y] >> (lg->w - 1 - x)) & 1u;
+        }
+    int fails = 0;
+    if (shape < 20) { printf("  mark: shape layer has %d pixels FAIL\n", shape); fails++; }
+    if (accent < 4) { printf("  mark: accent layer has %d pixels, the edge is what makes it visible FAIL\n", accent); fails++; }
+    if (!fails)
+        printf("  mark: %d shape pixels, %d accent pixels, fill vs paper %.2f:1 (edge carries it) ok\n",
+               shape, accent, contrast(HB_C_BG2, HB_C_BG));
+    return fails;
+}
+
+// The mark as pixels, 1 char per pixel, doubled horizontally so the grid reads
+// with square proportions in a terminal. A stroke that is two pixels wide or a
+// gap that closed shows up here before it shows up on a panel.
+static void mark_dump(void)
+{
+    const hb_logo_t *lg = NULL;
+    for (size_t i = 0; i < HB_LOGO_COUNT; i++)
+        if (hb_logos[i].w == 32) lg = &hb_logos[i];
+    if (!lg) { printf("no 32 grid\n"); return; }
+    printf("mark grid %ux%u, shape then accent\n", lg->w, lg->h);
+    for (int y = 0; y < lg->h; y++) {
+        char row[80];
+        int k = 0;
+        for (int x = 0; x < lg->w && k < 70; x++) {
+            int sh = (lg->shape[y] >> (lg->w - 1 - x)) & 1u;
+            int ac = (lg->accent[y] >> (lg->w - 1 - x)) & 1u;
+            row[k++] = ac ? 'O' : sh ? '#' : '.';
+            row[k++] = ac ? 'O' : sh ? '#' : '.';
+        }
+        row[k] = 0;
+        printf("  %s\n", row);
+    }
+}
+
+static void geo_table(void)
+{
+    const uint16_t P[][2] = { {240,135}, {170,320}, {320,240}, {480,320}, {800,480}, {1024,600} };
+    for (size_t i = 0; i < sizeof(P)/sizeof(P[0]); i++) {
+        hb_geo_out_t g;
+        hb_geo(P[i][0], P[i][1], &g);
+        printf("%4ux%-4u cls=%u m=%u rail=%u x0=%u avail=%u cols=%u cell_w=%u cell_min=%ux%u rows20=%u\n",
+               P[i][0], P[i][1], g.cls, g.m, g.rail, g.x0, g.avail, g.cols, g.cell_w,
+               g.cell_min_w, g.cell_min_h, hb_geo_rows(&g, 20));
+    }
+}
+
+// How many timers LVGL is running. A second launch that adds one is the defect
+// this harness can see and a screenshot cannot.
+// Does any label under `root` show exactly `text`? Used by the row-format scene,
+// which has to read back what the box put on screen rather than trust that it did.
+static bool tree_has_text(lv_obj_t *root, const char *text)
+{
+    if (!root) return false;
+    if (lv_obj_check_type(root, &lv_label_class)) {
+        const char *t = lv_label_get_text(root);
+        if (t && strcmp(t, text) == 0) return true;
+    }
+    const uint32_t n = lv_obj_get_child_count(root);
+    for (uint32_t i = 0; i < n; i++)
+        if (tree_has_text(lv_obj_get_child(root, i), text)) return true;
+    return false;
+}
+
+static void dump_texts(lv_obj_t *root, int depth)
+{
+    if (!root) return;
+    if (lv_obj_check_type(root, &lv_label_class)) {
+        const char *t = lv_label_get_text(root);
+        printf("%*s[label] '%s'\n", depth * 2, "", t ? t : "(null)");
+    }
+    const uint32_t n = lv_obj_get_child_count(root);
+    for (uint32_t i = 0; i < n; i++) dump_texts(lv_obj_get_child(root, i), depth + 1);
+}
+
+static unsigned timer_count(void)
+{
+    unsigned n = 0;
+    for (lv_timer_t *t = lv_timer_get_next(NULL); t; t = lv_timer_get_next(t)) n++;
+    return n;
+}
+
+
+
+// A token the device's own verifier accepts, minted off the device by
+// host/tools/hb-token-mint and installed through the same door an operator's file
+// takes. The harness used to assemble a token body by hand with no signature and
+// print it as installed; hb_token_verify refused it, correctly, so the ALLOW branch
+// of every gated effect stayed untested and an unsigned blob was reported as a token.
+// Nothing here signs anything: the private key never enters the harness.
+static bool install_scope_token(const char *path)
+{
+    const hb_result_t r = hb_scope_install_token_file(path);
+    printf("token|%s|file=%s\n", r == HB_OK ? "installed" : hb_scope_last_refusal(), path);
+    return r == HB_OK;
+}
+
+/* The first clickable object whose subtree carries this text: how the harness presses a row's own
+ * button rather than calling the callback the button would have called. */
+static lv_obj_t *find_clickable_with_text(lv_obj_t *o, const char *text)
+{
+    if (!o) return NULL;
+    /* Deepest first: the button that owns the label is the one that carries the callback, and a
+     * page that contains the same word higher up must not answer for it. */
+    const uint32_t n = lv_obj_get_child_count(o);
+    for (uint32_t i = 0; i < n; i++) {
+        lv_obj_t *r = find_clickable_with_text(lv_obj_get_child(o, (int32_t)i), text);
+        if (r) return r;
+    }
+    if (lv_obj_has_flag(o, LV_OBJ_FLAG_CLICKABLE) && tree_has_text(o, text)) return o;
+    return NULL;
+}
+
+/* Q407: the hold fixture holds a real lease, because the arbiter grants one. */
+static hb_lease_t s_hold_lease;
+
+int main(int argc, char **argv)
+{
+    if (!check_binary_is_fresh()) return 3;
+    seed_trust();
+    /* Q393: a state the harness cannot produce is a branch no frame draws - third time today. HB_FORCE_BOOT_FAULT=1
+     * sets the note the boot screen reads, so the READY row can be rendered and measured on every board. */
+    if (getenv("HB_FORCE_BOOT_FAULT")) {
+        hb_boot_fault_note("the settings store",
+                           "the console PIN, the grants, the case identity and the record count", HB_ERR);
+        hb_boot_fault_headline("SETTINGS LOST");
+    }
+    /* Q280: the real hb_sys.c and hb_time.c are compiled now, so the harness has to start
+     * them the way a device does. TZ is pinned so the clock cannot come from this machine. */
+    setenv("TZ", "UTC", 1);
+    tzset();
+    hb_time_init();
+    hb_sys_init();
+    hb_sys_tick();
+    /* Q280/Q268: a frame of a synced device, for check_time_surfaces.py. The device learns this from
+     * the network and the harness is told; the text comes from hb_sys_time_str(), so no tick is
+     * needed and the 1 Hz throttle in hb_sys_tick() cannot swallow the state. */
+    if (getenv("HB_CLOCK_SNTP")) {
+        extern void qshim_set_sync_status(int);
+        extern void hb_time_poll(bool);
+        hb_time_poll(true);
+        qshim_set_sync_status(2 /* SNTP_SYNC_STATUS_COMPLETED */);
+        hb_time_poll(true);
+    }
+    if (argc > 1 && !strcmp(argv[1], "geo")) { geo_table(); return 0; }
+    // Docs are generated from the register, never typed beside it: a claim that
+    // is refused in code cannot stay described as available in the README.
+    if (argc > 1 && !strcmp(argv[1], "claims")) {
+        // The registry is registered here, not by main(): the "shown by" column
+        // reads it, and without this every row printed "launcher header" because
+        // the scan found no apps at all.
+        hb_apps_register_all();
+        FILE *f = fopen("../../docs/CLAIMS.md", "w");
+        if (!f) { printf("cannot write docs/CLAIMS.md\n"); return 1; }
+        fprintf(f, "# Claim register\n\n");
+        fprintf(f, "Generated by `./render claims` in `host/render` from `main/core/hb_claims.h`.\n");
+        fprintf(f, "Do not edit this file by hand: change the register and regenerate.\n\n");
+        fprintf(f, "State is derived from the three axes; PROVEN requires evidence ON HARDWARE "
+                   "with a read-back confirmation and a named test.\n\n");
+        fprintf(f, "| ID | Claim | State | Evidence | Confirmation | Decision | Record | Claimed by | Needs | Why |\n");
+        fprintf(f, "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n");
+        for (size_t i = 0; i < HB_CLAIM_COUNT; i++) {
+            const hb_claim_t *c = &hb_claims[i];
+            char where[64] = "";
+            for (size_t a = 0; a < hb_app_count(); a++) {
+                const hb_app_t *app = hb_app_at(a);
+                if (!app) continue;
+                const char *cid = hb_claim_for_app(app->id);
+                if (cid && strcmp(cid, c->id) == 0) {
+                    size_t n = strlen(where);
+                    snprintf(where + n, sizeof(where) - n, "%s%s", n ? ", " : "", app->name);
+                }
+            }
+            char rec[72] = "none";
+            if (c->test_id && c->hardware)
+                snprintf(rec, sizeof rec, "%s on %s", c->test_id, c->hardware);
+            fprintf(f, "| %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |\n", c->id, c->text,
+                    hb_cap_state_name(hb_claim_state(c)),
+                    hb_evidence_name(c->evidence), hb_confirm_name(c->confirm),
+                    hb_decision_name(c->decision), rec,
+                    where[0] ? where : "no app", c->needs, c->why);
+        }
+        size_t proven = hb_claim_count_state(HB_CAP_PROVEN);
+        size_t unproven = hb_claim_count_state(HB_CAP_UNPROVEN);
+        size_t unver = hb_claim_count_state(HB_CAP_UNVERIFIED);
+        size_t refused = hb_claim_count_state(HB_CAP_REFUSED);
+        fprintf(f, "\nEvery row above is drawn on the Capabilities screen. A row with no app\n"
+                   "is a state the header or the boot path reports rather than an app's badge.\n");
+        fprintf(f, "\n%u claims: %u proven, %u unproven, %u unverified, %u refused.\n",
+                (unsigned)HB_CLAIM_COUNT, (unsigned)proven, (unsigned)unproven,
+                (unsigned)unver, (unsigned)refused);
+        fclose(f);
+        // The counts line inside docs/FEATURE-INVENTORY.md is generated from the
+        // same register, between markers, because the hand-written copy there
+        // said "29 entries" and "PROVEN" long after both had stopped being true.
+        {
+            const char *inv = "../../docs/FEATURE-INVENTORY.md";
+            FILE *g = fopen(inv, "r");
+            if (!g) { printf("cannot read %s\n", inv); return 1; }
+            static char buf[65536];
+            size_t n = fread(buf, 1, sizeof buf - 1, g);
+            buf[n] = 0;
+            fclose(g);
+            const char *open_m = "<!-- claim-counts:start -->";
+            const char *close_m = "<!-- claim-counts:end -->";
+            char *a = strstr(buf, open_m);
+            char *b = a ? strstr(a, close_m) : NULL;
+            if (!a || !b) { printf("%s: claim-counts markers missing\n", inv); return 1; }
+            char line[256];
+            snprintf(line, sizeof line,
+                     "%u claims in the register: %u unproven, %u unverified, %u refused, "
+                     "%u proven. `docs/CLAIMS.md` is the table.",
+                     (unsigned)HB_CLAIM_COUNT, (unsigned)unproven, (unsigned)unver,
+                     (unsigned)refused, (unsigned)proven);
+            FILE *h = fopen(inv, "w");
+            if (!h) { printf("cannot write %s\n", inv); return 1; }
+            fwrite(buf, 1, (size_t)(a - buf), h);
+            fprintf(h, "%s\n%s\n%s", open_m, line, close_m);
+            fputs(b + strlen(close_m), h);
+            fclose(h);
+        }
+        printf("wrote docs/CLAIMS.md (%u claims)\n", (unsigned)HB_CLAIM_COUNT);
+        return 0;
+    }
+    if (argc > 1 && !strcmp(argv[1], "check")) {
+        int f = contrast_table();
+        f += mark_check();
+        mark_dump();
+        printf("%s\n", f ? "CONTRAST FAILED" : "contrast ok");
+        return f ? 1 : 0;
+    }
+    // The panel size comes from the board profile, so HB_BOARD=t-deck renders a
+    // 320x240 frame instead of an 800x480 one wearing a T-Deck label. HB_SIZE
+    // still overrides, for a size no profile declares.
+    {
+        const hb_caps_t *cap = hb_caps_active();
+        /* Q237: every row in the capability table carries a panel size, so the old
+         * `cap && cap->width && cap->height` guard could not separate any case it was written for: it
+         * read as a check and tested nothing. A profile with no panel now refuses to draw a frame
+         * rather than falling through to the default size and rendering some other board's page. */
+        if (!cap || !cap->width || !cap->height) {
+            printf("render: the active profile declares no panel - there is no frame to draw\n");
+            return 2;
+        }
+        W = cap->width; H = cap->height;
+    }
+    /* Q281: the log was initialised in one scene's setup, so every other frame rendered with logging off and
+     * every product log line during a render went nowhere. "Moved into the log" then meant "made
+     * unobservable", which is how a print could get a green gate. Initialised once, cleared per frame. */
+    hb_log_init();
+
+    if (getenv("HB_SIZE")) {
+        int w = 0, h = 0;
+        if (sscanf(getenv("HB_SIZE"), "%dx%d", &w, &h) == 2 && w > 0 && h > 0) { W = w; H = h; }
+    }
+    s_fb = calloc((size_t)W * (size_t)H, sizeof(uint32_t));
+    if (!s_fb) { printf("no framebuffer\n"); return 1; }
+    lv_init();
+    lv_display_t *d = lv_display_create((lv_coord_t)W, (lv_coord_t)H);
+    size_t buf_bytes = (size_t)W * 40u * 4u;
+    uint8_t *buf = malloc(buf_bytes);
+    if (!buf) { printf("no draw buffer\n"); return 1; }
+    lv_display_set_flush_cb(d, flush_cb);
+    lv_display_set_buffers(d, buf, NULL, buf_bytes, LV_DISPLAY_RENDER_MODE_PARTIAL);
+    hb_apps_register_all();
+    hb_ui_init();
+    /* HB_HOLD_RADIO=<owner>:<mode> holds the radio for this frame, so a frame can show what the strip
+     * draws while a scan owns the radio. The owners and modes are the real ones the apps pass; this is the
+     * harness's own fixture, the same kind as the SIM tag, and it is the only way a host frame reaches the
+     * state the strip is most likely to get wrong. */
+    {
+        const char *hold = getenv("HB_HOLD_RADIO");
+        if (hold && *hold) {
+            char who[32] = "";
+            char what[16] = "";
+            if (sscanf(hold, "%31[^:]:%15s", who, what) == 2) {
+                hb_radio_mode_t m = HB_RADIO_IDLE;
+                for (int k = 0; k < HB_RADIO__COUNT; k++)
+                    if (strcmp(hb_radio_mode_name((hb_radio_mode_t)k), what) == 0) m = (hb_radio_mode_t)k;
+                hb_result_t r = hb_hal_radio_acquire(who, m, HB_EFFECT_RADIO_RX, 0, &s_hold_lease);
+                printf("hold: %s holds the radio as %s (%d)\n", who, what, (int)r);
+            }
+        }
+    }
+    /* HB_RADIO_RELEASE=1 with HB_HOLD_RADIO: the radio is released and the strip ticks once more, so a
+     * frame shows the strip after the crowd has passed. It is the fixture that proves the fit undoes its own
+     * shedding: before Q259 the percentage, the brand, the logo, the version and the two radio glyphs stayed
+     * gone for the life of the bar after one crowded moment, because the only unhide sites were the owner
+     * mark and the FAT tag. */
+    if (getenv("HB_RADIO_RELEASE")) {
+        const char *hold = getenv("HB_HOLD_RADIO");
+        char who[32] = "";
+        char what[16] = "";
+        if (hold && sscanf(hold, "%31[^:]:%15s", who, what) == 2) {
+            hb_ui_tick();          /* the crowded pass, with the radio held */
+            hb_hal_radio_release(&s_hold_lease);
+            hb_ui_tick();          /* and the quiet pass after it: what the strip does when the crowd passes */
+            settle(600);
+        }
+    }
+    settle(200);
+
+    // "glyphs": every character whose shape decides whether a number can be read
+    // at a glance, one per cell, in the body face. check_layout.py compares the
+    // bitmaps and fails a confusable pair (5/S, 0/O, 1/l/I, 8/B, 2/Z, 6/G).
+    // A width in pixels, so a decision about whether a line of words fits is a
+    // measurement rather than a guess. Prints the three faces the page uses, and
+    // with a width argument the wrapped height at that width.
+    if (argc > 2 && !strcmp(argv[1], "measure")) {
+        const char *m = argv[2];
+        const size_t n = strlen(m);
+        printf("xs %d sm %d lg %d", (int)lv_text_get_width(m, n, hb_fonts()->f_xs, 0),
+               (int)lv_text_get_width(m, n, hb_fonts()->f_sm, 0),
+               (int)lv_text_get_width(m, n, hb_fonts()->f_lg, 0));
+        if (argc > 3) {
+            lv_point_t sz;
+            lv_txt_get_size(&sz, m, hb_fonts()->f_xs, 0, 0, atoi(argv[3]), LV_TEXT_FLAG_NONE);
+            printf("  wrap@%s xs %dx%d", argv[3], (int)sz.x, (int)sz.y);
+        }
+        printf("\n");
+        return 0;
+    }
+    if (argc > 1 && !strcmp(argv[1], "glyphs")) {
+        static const char *SET = "0123456789OIlSBZGbgqo";
+        hb_geo_out_t gg;
+        hb_geo((uint16_t)W, (uint16_t)H, &gg);
+        const lv_font_t *gf = hb_font_num(gg.face->body.cell_h);
+        lv_obj_t *scr = lv_obj_create(NULL);
+        lv_obj_set_style_bg_color(scr, lv_color_hex(0x000000), 0);
+        lv_obj_set_style_bg_opa(scr, LV_OPA_COVER, 0);
+        lv_screen_load(scr);
+        // As many per row as the panel holds at a 20 px pitch: a narrower panel
+        // wraps rather than losing glyphs off the right edge.
+        int gcols = (W - 4) / 20;
+        if (gcols < 4) gcols = 4;
+        for (int i = 0; SET[i]; i++) {
+            char ch[2] = { SET[i], 0 };
+            lv_obj_t *l = lv_label_create(scr);
+            lv_label_set_text(l, ch);
+            lv_obj_set_style_text_color(l, lv_color_hex(0xFFFFFF), 0);
+            lv_obj_set_style_text_font(l, gf, 0);
+            lv_obj_set_pos(l, (lv_coord_t)(2 + (i % gcols) * 20), (lv_coord_t)(4 + (i / gcols) * 24));
+        }
+        settle(120);
+        dump("glyphs");
+        return 0;
+    }
+
+    // "recovery": the three boot-trust states, one frame each. The page must be
+    // able to say which state it is in on every board, so each frame is rendered
+    // at every board profile and each declares its own bands.
+    if (argc > 1 && !strcmp(argv[1], "recovery")) {
+        // The reason line is composed from the board this frame is rendered on,
+        // so a t-deck frame cannot show a t-embed manifest and call it verified.
+        char vwhy[160];
+        snprintf(vwhy, sizeof vwhy, "manifest v7 for %s, signature verified",
+                 hb_caps_active() && hb_caps_active()->board ? hb_caps_active()->board : "unknown");
+        struct { const char *name; hb_boot_state_t st; const char *why; } cases[] = {
+            { "recovery-verified", HB_BOOT_VERIFIED, vwhy },
+            { "recovery-absent",   HB_BOOT_ABSENT,   "no manifest on this device" },
+            { "recovery-refused",  HB_BOOT_REFUSED,  "signature does not verify" },
+        };
+        for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+            hb_ui_show_recovery(cases[i].st, cases[i].why);
+            settle(200);
+            dump(cases[i].name);
+        }
+        return 0;
+    }
+
+    // "lock": the lock screen driven by the same events a knob produces, so the
+    // frame proves a person can enter a PIN and reach the launcher.
+    if (argc > 1 && !strcmp(argv[1], "lock")) {
+        hb_lock_set_fake(true);
+        hb_ui_show_lock(false);
+        settle(300);
+        dump("lock");
+        // 3241, one turn per digit and a press between them.
+        const int turns[4] = { 3, 2, 4, 1 };
+        for (int i = 0; i < 4; i++) {
+            for (int k = 0; k < turns[i]; k++) hb_lock_ui_key(LV_KEY_NEXT);
+            hb_lock_ui_key(LV_KEY_ENTER);
+        }
+        settle(400);
+        dump("lock-unlocked");
+        printf("after PIN: current app '%s'\n", hb_ui_current_app());
+        return 0;
+    }
+
+    // "token": Q414's sentence, checked instead of described. The row is drawn, the token row's own text is
+    // read, the Reveal button is pressed the way a finger presses it, and then the page is left and entered
+    // again. A reveal that outlives the visit shows up as the third line reading the token, which is the
+    // defect this mode exists for: it was a file static with one write and no reset.
+    if (argc > 1 && !strcmp(argv[1], "token")) {
+        hb_netmgr_set_fake_ap(true, "0123456789abcdef");
+        /* The page is built once at start-up, when the access point is down and the token row does not
+         * exist; the row is built now, so the fixture has to ask for the rebuild the way a refresh does. */
+        hb_ui_refresh_settings();
+        hb_ui_show_settings();
+        settle(200);
+        printf("token|entry=%s\n", hb_settings_token_row_text());
+        lv_obj_t *rev = find_clickable_with_text(lv_screen_active(), "Reveal");
+        printf("token|button=%s\n", rev ? "found" : "missing");
+        if (rev) lv_obj_send_event(rev, LV_EVENT_CLICKED, NULL);
+        settle(200);
+        printf("token|tap=%s\n", hb_settings_token_row_text());
+        hb_ui_show_home();
+        settle(200);
+        hb_ui_show_settings();
+        settle(200);
+        printf("token|back=%s\n", hb_settings_token_row_text());
+        return 0;
+    }
+
+    // "lockset": the PIN is set from the glass. The harness presses the Settings row's own button
+    // and enters four digits twice through the pad's own key path, the one a knob drives. Nothing
+    // here calls hb_ui_show_lock(true): if the button is not on the row the flow reports
+    // button=missing and the sweep fails, so a frame cannot stand in for a door nobody can open.
+    if (argc > 1 && !strcmp(argv[1], "lockset")) {
+        hb_lock_set_fake(false);
+        hb_ui_show_settings();
+        settle(300);
+        lv_obj_t *btn = find_clickable_with_text(lv_screen_active(), "SET");
+        printf("lockset|button=%s\n", btn ? "found" : "missing");
+        if (btn) lv_obj_send_event(btn, LV_EVENT_CLICKED, NULL);
+        settle(300);
+        printf("lockset|entry=%s\n", tree_has_text(lv_screen_active(), "SET PIN") ? "SET PIN" : "no SET PIN");
+        dump("lockset-entry");
+        const int turns[4] = { 1, 2, 3, 4 };
+        for (int pass = 0; pass < 2; pass++)
+            for (int i = 0; i < 4; i++) {
+                for (int k = 0; k < turns[i]; k++) hb_lock_ui_key(LV_KEY_NEXT);
+                hb_lock_ui_key(LV_KEY_ENTER);
+            }
+        settle(400);
+        dump("lockset-done");
+        printf("lockset|row=%s\n", tree_has_text(lv_screen_active(), "PIN set") ? "PIN set" : "no PIN set");
+        printf("lockset|pin=%s\n", hb_lock_is_set() ? "set" : "unset");
+        return 0;
+    }
+
+    // "app <id>": open one application view against the fake HAL and dump it, so
+    // an app repair can carry a frame instead of a claim that it compiles.
+    //
+    // HB_FORCE_REFUSAL=<code> makes hb_ui_open_app draw the refusal page for that result
+    // instead of the launch's own. It exists so each refusal sentence can be rendered without
+    // the device state that produces it: a frame from it proves the sentence fits the card and
+    // says nothing about whether an operator can reach that state. Reachability is a code
+    // question, not a rendering. The six frames of Q200's sentences were made this way:
+    //   HB_FORCE_REFUSAL=-10 ./render app recon   (and -11, -12, -6, -13, -2)
+    if (argc > 2 && !strcmp(argv[1], "app")) {
+        // The fake HAL serves this board, so the frame grants what the app
+        // declares before opening it: a permission refusal is its own scene
+        // (05-scope-denied) and is not what an app-box frame is showing.
+        const hb_app_t *a = hb_app_find(argv[2]);
+        if (a && a->perms) { hb_perm_grant(a->perms); printf("app %s: granted 0x%08x for this frame\n", argv[2], (unsigned)a->perms); }
+        const char *press = app_fixture(argv[2]);
+        hb_ui_open_app(argv[2]);
+        settle(400);
+        if (getenv("HB_GEOM")) geom_tree(lv_screen_active(), 0);
+        char name[96];
+        snprintf(name, sizeof name, "app-%s", argv[2]);
+        dump(name);
+        /* The fixture names the row or rows to press, and the surface behind them is a frame of its own: a
+         * scene that stops at the options surface has no scan result on it, and the list is where the rows
+         * are dense enough to be clipped. It was dumped by hand once and then removed to keep the tree
+         * green, which meant the only frame of the list was a frame nobody rendered. */
+        if (press) {
+            char list[64];
+            snprintf(list, sizeof list, "%s", press);
+            for (char *tok = strtok(list, ","); tok; tok = strtok(NULL, ",")) {
+                lv_obj_t *box = hb_appbox_current();
+                lv_obj_t *opt = NULL;
+                for (uint8_t i = 0; box && hb_appbox_option(box, i); i++) {
+                    lv_obj_t *o = hb_appbox_option(box, i);
+                    const char *lab = hb_tile_label(o);
+                    if (lab && !strcmp(lab, tok)) { opt = o; break; }
+                }
+                if (!opt) {
+                    fprintf(stderr, "render: %s: the fixture row '%s' is not on this surface\n", argv[2], tok);
+                    exit(3);
+                }
+                lv_obj_send_event(opt, LV_EVENT_CLICKED, NULL);
+                settle(400);
+            }
+            if (getenv("HB_GEOM")) geom_tree(lv_screen_active(), 0);
+            snprintf(name, sizeof name, "app-%s-results", argv[2]);
+            dump(name);
+        }
+        printf("app %s: page '%s'\n", argv[2], hb_ui_current_app());
+        return 0;
+    }
+
+    // "appcall <id> <option>": press one of an app's option rows against the fake HAL
+    // and print what the screen says before and after. The app layer had no host
+    // coverage at all - every render suite was core-level - which is the cheapest
+    // explanation for Q80 and Q81 reaching the tip: a defect in a UI callback was
+    // invisible to every test we ran. This asserts the row, not the state variable.
+    if (argc > 3 && !strcmp(argv[1], "appcall")) {
+        const hb_app_t *a = hb_app_find(argv[2]);
+        if (a && a->perms) hb_perm_grant(a->perms);
+        if (getenv("HB_SCOPE_TOKEN")) install_scope_token(getenv("HB_SCOPE_TOKEN"));
+        hb_ui_open_app(argv[2]);
+        settle(400);
+        lv_obj_t *box = hb_appbox_current();
+        if (!box) { printf("appcall: %s built no box\n", argv[2]); return 1; }
+        const char *row = getenv("HB_ROW") ? getenv("HB_ROW") : "Level";
+        printf("before|state=%s|footer=%s|%s=%s\n", hb_appbox_get_state(box),
+               hb_appbox_get_footer(box), row, hb_appbox_get_value(box, row));
+        for (uint8_t i = 0; hb_appbox_option(box, i); i++)
+            printf("option|%u|%s\n", i, hb_tile_label(hb_appbox_option(box, i)));
+        // A comma-separated list presses several options in order, so a case can set
+        // a value and then exercise the path that must not overwrite it.
+        char list[64];
+        snprintf(list, sizeof list, "%s", argv[3]);
+        for (char *tok = strtok(list, ","); tok; tok = strtok(NULL, ",")) {
+            lv_obj_t *opt = hb_appbox_option(box, (uint8_t)atoi(tok));
+            if (!opt) { printf("appcall: no option %s\n", tok); return 1; }
+            lv_obj_send_event(opt, LV_EVENT_CLICKED, NULL);
+            settle(300);
+            printf("after|state=%s|footer=%s|%s=%s\n", hb_appbox_get_state(box),
+                   hb_appbox_get_footer(box), row, hb_appbox_get_value(box, row));
+        }
+        return 0;
+    }
+
+    // "apps": the registry, one id per line. The sweep used to carry a hand-written
+    // list of sixteen app ids; this is what makes the list derived, so an app that
+    // is registered and never rendered cannot hide.
+    if (argc > 1 && !strcmp(argv[1], "apps")) {
+        for (size_t i = 0; i < hb_app_count(); i++) {
+            const hb_app_t *a = hb_app_at(i);
+            if (a && a->id) printf("%s\n", a->id);
+        }
+        return 0;
+    }
+
+    // "scenes": the scene table, one name per line. Q300: the sweep printed its frame count and never compared
+    // it, so a scene deleted from the table took its frame with it and the line still read "0 failed". The
+    // expectation comes from here, the same place the frames do.
+    if (argc > 1 && !strcmp(argv[1], "scenes")) {
+        for (size_t i = 0; i < sizeof(SCENES) / sizeof(SCENES[0]); i++) printf("%s\n", SCENES[i].name);
+        return 0;
+    }
+
+    // "rowfmt": every value a row can receive, through the same setters the apps
+    // use, including the two that are easiest to get wrong: a pointer into a
+    // buffer the caller overwrites, and a pointer that was never written at all.
+    // The rows are drawn by the toolkit's own paint path rather than as labels, so
+    // the assertion here is that the surface survives - and under `make pattern`
+    // every automatic variable is filled with 0xAA, which turns "kept a dangling
+    // pointer" into a crash instead of a wrong pixel.
+    if (argc > 1 && !strcmp(argv[1], "rowfmt")) {
+        int fail = 0;
+        lv_obj_t *scr = lv_obj_create(lv_screen_active());
+        lv_obj_set_size(scr, 320, 240);
+        lv_obj_update_layout(scr);
+        lv_obj_t *box = hb_appbox_begin(scr, "LOCAL", "chip");
+        lv_obj_set_size(box, 320, 240);
+        lv_obj_update_layout(box);
+        static const hb_opt_t rows[] = {
+            { "Readout", "start", HB_OPT_READOUT, NULL, NULL },
+            { "Choice",  "a",     HB_OPT_CHOICE,  NULL, NULL },
+            { "Toggle",  "on",    HB_OPT_TOGGLE,  NULL, NULL },
+            { "Locked",  "why",   HB_OPT_LOCKED,  NULL, NULL },
+            { "Action",  "run",   HB_OPT_ACTION,  NULL, NULL },
+        };
+        hb_appbox_options(box, rows, 5);
+        lv_obj_update_layout(box);
+        settle(100);
+        const int h0 = hb_appbox_height(box);
+
+        char tmp[64];
+        snprintf(tmp, sizeof tmp, "A1");
+        hb_appbox_set_value(box, "Readout", tmp);
+        snprintf(tmp, sizeof tmp, "B2-overwritten");     // the buffer moves on
+        settle(50);
+        hb_appbox_set_value(box, "Readout", NULL);       // never written
+        settle(50);
+        hb_appbox_set_value(box, "Readout", "");         // empty
+        settle(50);
+        char wide[200];
+        memset(wide, 'x', sizeof wide - 1);
+        wide[sizeof wide - 1] = 0;
+        hb_appbox_set_value(box, "Readout", wide);       // wider than any cell
+        settle(50);
+        hb_appbox_set_value(box, "no such row", "value"); // key that is not there
+        hb_appbox_set_value(box, NULL, "value");          // no key at all
+        hb_appbox_set_footer(box, NULL, HB_C_TXT2);
+        hb_appbox_footer(box, wide, HB_C_TXT2);
+        settle(50);
+
+        char ftmp[64];
+        snprintf(ftmp, sizeof ftmp, "F1");
+        hb_appbox_footer(box, ftmp, HB_C_TXT2);
+        snprintf(ftmp, sizeof ftmp, "F2-overwritten");
+        settle(50);
+
+        if (hb_appbox_height(box) != h0) {
+            printf("  FAIL: the box changed height while values were set\n"); fail++;
+        }
+        if (!tree_has_text(box, "LOCAL")) {
+            printf("  FAIL: the identity strip lost its text\n"); fail++;
+        }
+        printf("rowfmt: %d failed (box %d px, seven setters, no crash)\n", fail, h0);
+        return fail ? 1 : 0;
+    }
+
+    // "lifecycle [id] [radio-owner]": the launch path itself, not a picture of it.
+    // Open an app, go Home, open it again, and count what the two launches left
+    // behind. Q60-Q62 were a second timer per launch and a radio the stopped app
+    // still held; this scene fails on either, so the repair has a check instead of
+    // a claim that it compiles.
+    if (argc > 1 && !strcmp(argv[1], "lifecycle")) {
+        const char *id = argc > 2 ? argv[2] : "wifi";
+        const char *radio = argc > 3 ? argv[3] : "wifi-lab";
+        int fail = 0;
+        const hb_app_t *a = hb_app_find(id);
+        if (a && a->perms) hb_perm_grant(a->perms);
+        const unsigned rest = timer_count();
+        hb_ui_open_app(id);
+        settle(300);
+        const unsigned first = timer_count();
+        printf("launch:  state=%d timers=%u (at rest %u) radio='%s'\n",
+               (int)hb_app_state(id), first, rest, hb_hal_radio_owner());
+        // Some apps take the radio when the action starts, not when the page
+        // opens, so the owner is recorded here rather than demanded. What matters
+        // is that Home gives it back, which the check below asserts.
+        char held[32];
+        snprintf(held, sizeof held, "%s", hb_hal_radio_owner());
+        if (!held[0]) printf("  note: this app does not hold the radio at launch\n");
+        (void)radio;
+        const hb_result_t again = hb_app_launch(id);
+        printf("relaunch while running: result=%d\n", (int)again);
+        if (again != HB_ERR_STATE) {
+            printf("  FAIL: a second launch of a running app was accepted\n"); fail++;
+        }
+        hb_ui_show_home();
+        settle(300);
+        printf("home:    state=%d timers=%u radio='%s' fg='%s'\n",
+               (int)hb_app_state(id), timer_count(), hb_hal_radio_owner(), hb_app_foreground());
+        if (hb_app_state(id) != HB_APP_STOPPED) {
+            printf("  FAIL: Home left the app running\n"); fail++;
+        }
+        if (held[0] && hb_hal_radio_owner()[0]) {
+            printf("  FAIL: Home left the radio held by '%s'\n", hb_hal_radio_owner()); fail++;
+        }
+        if (timer_count() != rest) {
+            printf("  FAIL: Home left %d timer(s) behind\n", (int)timer_count() - (int)rest); fail++;
+        }
+        hb_ui_open_app(id);
+        settle(300);
+        const unsigned second = timer_count();
+        printf("relaunch: state=%d timers=%u radio='%s'\n",
+               (int)hb_app_state(id), second, hb_hal_radio_owner());
+        if (second != first) {
+            printf("  FAIL: the second launch added %d timer(s)\n", (int)second - (int)first); fail++;
+        }
+        printf("lifecycle %s: %d failed\n", id, fail);
+        return fail ? 1 : 0;
+    }
+
+    // "focus N": drive the launcher the way an encoder does - LVGL's own key
+    // path, the same one the indev calls - so the frames prove that a person can
+    // move the cursor and open an app, not merely that a tile was drawn.
+    if (argc > 1 && !strcmp(argv[1], "focus")) {
+        int n = argc > 2 ? atoi(argv[2]) : 0;
+        lv_group_t *g = hb_ui_group();
+        printf("group objects: %u\n", (unsigned)lv_group_get_obj_count(g));
+        // A detent is what lv_indev does with LV_KEY_NEXT: move the group's focus.
+        for (int i = 0; i < n; i++) lv_group_focus_next(g);
+        settle(200);
+        lv_obj_t *f = lv_group_get_focused(g);
+        lv_area_t a = { 0 };
+        if (f) lv_obj_get_coords(f, &a);
+        printf("focused after %d turns: '%s' at %d,%d..%d,%d\n", n, hb_tile_label(f),
+               (int)a.x1, (int)a.y1, (int)a.x2, (int)a.y2);
+        char name[64];
+        snprintf(name, sizeof name, "focus-%d", n);
+        dump(name);
+        if (argc > 3 && !strcmp(argv[3], "open")) {
+            // What the encoder indev sends on release. LVGL owns the key-to-click
+            // mapping; this proves the launcher acts on it.
+            lv_obj_send_event(f, LV_EVENT_CLICKED, NULL);
+            settle(700);
+            printf("page after ENTER: %s\n", hb_ui_current_app());
+            snprintf(name, sizeof name, "focus-%d-open", n);
+            dump(name);
+        }
+        return 0;
+    }
+
+    // Each scene runs in its own process so a crash in one screen still leaves
+    // the others rendered.
+    int failed = 0;
+    for (size_t i = 0; i < sizeof(SCENES) / sizeof(SCENES[0]); i++) {
+        pid_t pid = fork();
+        if (pid == 0) {
+            /* The knob has to be in the environment before the device state is read, and the harness reads it once
+             * in the parent, so a scene that only set the variable here would draw the state it inherited. hb_sys_init
+             * is a full re-read of every figure, so the child asks again and the frame is a frame of the state the
+             * scene names. */
+            if (SCENES[i].knob) {
+                /* NAME=VALUE pairs, comma separated, so one scene can name more than one state. */
+                char knobs[128];
+                snprintf(knobs, sizeof knobs, "%s", SCENES[i].knob);
+                for (char *k = strtok(knobs, ","); k; k = strtok(NULL, ",")) {
+                    char *eq = strchr(k, '=');
+                    if (eq) { *eq = 0; setenv(k, eq + 1, 1); }
+                    else setenv(k, "1", 1);
+                }
+                hb_sys_init();
+            }
+            if (SCENES[i].intro) {
+                if (SCENES[i].fixture) setenv("HB_BOOT_FAIL", SCENES[i].fixture, 1);
+                hb_ui_boot();
+                settle(150);
+                hb_screen_boot_force_stage(SCENES[i].intro);
+                settle(250);
+            } else if (SCENES[i].caps) {
+                if (!strcmp(SCENES[i].caps, "list")) hb_ui_show_caps();
+                else hb_ui_show_claim(SCENES[i].caps);
+            } else if (SCENES[i].settings) hb_ui_show_settings();
+            else if (SCENES[i].app) {
+                if (SCENES[i].force) {
+                    char code[16];
+                    snprintf(code, sizeof code, "%d", SCENES[i].force);
+                    setenv("HB_FORCE_REFUSAL", code, 1);
+                }
+                hb_ui_open_app(SCENES[i].app);
+            }
+            /* Q460: the control surface is created once the page it types into exists, so the keys are not eaten by
+             * the transition that opens it. The surface is the one the board's manifest declares, read from the
+             * generated table: the harness is built for the safe profile and told which board it is drawing, so a
+             * second copy of the manifests here would be the drift this tree keeps fixing. */
+            if (getenv("HB_TYPE")) {
+                hb_input_indev_init_for(hb_profile_by_id(getenv("HB_BOARD")));
+                hb_input_indev_attach_group(hb_ui_group());
+            }
+            // With the chart fixture on, give the signal trace a few polls to fill.
+            settle(getenv("HB_FAKE_APS") ? 2600 : 600);
+            dump(SCENES[i].name);
+            _exit(0);
+        }
+        int st = 0;
+        waitpid(pid, &st, 0);
+        /* Q256: the child's exit status is its report, and the sweep reads this process's. dump() refuses a
+         * frame with exit(3) - a normal exit - so WIFEXITED alone counted a refused frame as a rendered one,
+         * and a crash printed to stdout, which the sweep discards. Eight frames went missing from an armed
+         * run and no line said so. Both go to stderr now, with the scene and its code, and the run fails. */
+        if (!WIFEXITED(st)) {
+            fprintf(stderr, "scene %s: died on signal %d\n", SCENES[i].name, WTERMSIG(st));
+            failed++;
+        } else if (WEXITSTATUS(st) != 0) {
+            fprintf(stderr, "scene %s: exited %d\n", SCENES[i].name, WEXITSTATUS(st));
+            failed++;
+        }
+    }
+    if (failed) {
+        fprintf(stderr, "scenes: %d of %zu failed\n", failed, sizeof(SCENES) / sizeof(SCENES[0]));
+        return 1;
+    }
+    /* Q265: the shed order is a policy, and nothing tested it - no board's bar is narrow enough to reach the
+     * last steps of the order, so it could be written either way and every frame would look the same. This
+     * walks the bar from its full width down to 160 px taken away and asserts the one property the order
+     * exists to keep: the bluetooth glyph never survives while the wifi glyph is gone. */
+    if (getenv("HB_STRIP_ORDER_CHECK")) {
+        int fails = 0;
+        int one_alive = 0;   /* widths where exactly one glyph survived: the only ones the property can fail on */
+        for (int px = 0; px <= 160; px += 4) {
+            char v[16];
+            snprintf(v, sizeof v, "%d", px);
+            setenv("HB_STRIP_SQUEEZE", v, 1);
+            hb_strip_refit();
+            const bool wifi = hb_strip_item_visible("wifi");
+            const bool ble = hb_strip_item_visible("ble");
+            if (wifi != ble) one_alive++;
+            if (ble && !wifi) {
+                fprintf(stderr,
+                        "render: strip order: with %d px taken away the bar keeps ble and has dropped wifi\n",
+                        px);
+                fails++;
+            }
+        }
+        unsetenv("HB_STRIP_SQUEEZE");
+        hb_strip_refit();
+        if (fails) return 5;
+        /* A board whose bar hides both glyphs before either can survive cannot fail this property, and
+         * counting that as a pass is the sweep lying about how many checks it ran. */
+        if (!one_alive) {
+            printf("strip order: skipped - this board's bar hides both glyphs before either one survives\n");
+        } else {
+            printf("strip order: ok - one glyph survived at %d widths, and it was never ble alone\n",
+                   one_alive);
+        }
+    }
+    return 0;
+}

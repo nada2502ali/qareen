@@ -38,6 +38,8 @@ out="$outdir/qareen-$sha.tar.gz"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 printf '%s\n' "$full" > "$tmp/COMMIT"
+mkdir -p "$tmp/qareen-$sha"
+printf '%s\n' "$full" > "$tmp/qareen-$sha/COMMIT"
 if [ "${SNAPSHOT_FULL:-0}" = "1" ]; then
     git archive --format=tar --prefix="qareen-$sha/" -o "$tmp/base.tar" "$rev"
     kind="everything tracked"
@@ -47,6 +49,9 @@ else
     kind="source-only"
 fi
 tar -rf "$tmp/base.tar" -C "$tmp" COMMIT
+# Twice on purpose: at the root for a reader who lists the archive, and inside the prefix for the first thing
+# anyone does in an extracted copy, which is `cat COMMIT` from the directory they are standing in.
+tar -rf "$tmp/base.tar" -C "$tmp" "qareen-$sha/COMMIT"
 gzip -9 -c "$tmp/base.tar" > "$out"
 bytes=$(wc -c < "$out")
 printf 'snapshot %s\n' "$out"
