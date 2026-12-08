@@ -275,6 +275,35 @@ int main(void)
               hb_evidence_count() == 0);
     }
 
+
+    /* Q390: the same defect one path over. chain_load() sets s_chain_unreadable only in the branch for the state at
+     * the new path; a legacy state (inside the case directory) that opens and does not parse leaves the flag clear,
+     * so the writer appends over an empty chain, saves a fresh state, and deletes the legacy copy - HB_OK over a
+     * lost chain, on the path an older card takes. Same three assertions as CASE-9006. */
+    {
+        check("a seventh case begins", hb_evidence_case_begin("CASE-9007", "unreadable, legacy path") == HB_OK);
+        check("one record for it",
+              hb_evidence_write("l1.txt", "the first record\n", 17, "test", NULL, 0) == HB_OK);
+        snprintf(cmd, sizeof cmd, "mkdir -p %s/cases/CASE-9007 && printf 'not a chain' > %s/cases/CASE-9007/chain.json",
+                 root, root);
+        check("a legacy state is placed that does not parse", system(cmd) == 0);
+        snprintf(cmd, sizeof cmd, "rm -f %s/chain/CASE-9007.json", root);
+        check("the new-path state is absent, so the legacy one is what loads", system(cmd) == 0);
+        snprintf(cmd, sizeof cmd, "cp %s/cases/CASE-9007/chain.json /tmp/hb-q390-before.json", root);
+        check("a copy of the legacy state is kept", system(cmd) == 0);
+        check("the case opens again",
+              hb_evidence_case_begin("CASE-9007", "unreadable, legacy path") == HB_OK);
+        const hb_result_t w7 = hb_evidence_write("l2.txt", "the second record\n", 18, "test", NULL, 0);
+        printf("  write with an unreadable legacy state: %d (%s)\n", (int)w7, hb_result_name(w7));
+        check("the write is refused, with its own code", w7 == HB_ERR_CHAIN_UNREADABLE);
+        snprintf(cmd, sizeof cmd, "cmp -s /tmp/hb-q390-before.json %s/cases/CASE-9007/chain.json", root);
+        check("the legacy state is byte-identical afterwards", system(cmd) == 0);
+        snprintf(cmd, sizeof cmd, "%s/chain/CASE-9007.json", root);
+        check("no state was written at the new path over it", !exists(cmd));
+        snprintf(cmd, sizeof cmd, "test $(ls %s/cases/CASE-9007/captures | wc -l) -eq 1", root);
+        check("no artifact was created for the refused record", system(cmd) == 0);
+    }
+
     snprintf(cmd, sizeof cmd, "rm -rf %s", root);
     if (system(cmd) != 0) printf("  (could not remove %s)\n", root);
     printf("%d passed, %d failed\n", s_pass, s_fail);

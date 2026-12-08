@@ -208,14 +208,19 @@ static void chain_load(void)
     }
     s_chain_loaded = true;
 
-    if (from_new && !parsed) {
+    /* Q390: the flag was set only for the state at the new path, so a legacy state inside the case directory that
+     * opened and did not parse left it clear: the writer appended over an empty chain, saved a fresh state at the
+     * new path and deleted the legacy copy, and the record returned HB_OK over a chain that was gone. An older
+     * card takes this path, which is why it is the one that matters most. Both files are left where they are. */
+    if (!parsed && (from_new || s_chain_legacy_only)) {
         /* Q225: the file opened and did not parse. Treating that as "absent" removed the legacy copy
          * below on the strength of the open alone, so the only good copy of the chain went with it and
          * verify then said BROKEN about a card that still had a valid state on it. The legacy file is
          * left exactly where it is, and verify reports this state instead of absence. */
         s_chain_unreadable = true;
-        HB_LOGE("evidence", "the chain state at %s opened and could not be read: the copy in the case "
-                "directory has not been touched", p);
+        HB_LOGE("evidence", "the chain state at %s opened and could not be read: %s", p,
+                from_new ? "the copy in the case directory has not been touched"
+                         : "it is left where it is and nothing is written over it");
     }
     if (from_new && parsed) {
         /* Q209: the state at the new path is authoritative, so a legacy file left beside it is
@@ -227,8 +232,10 @@ static void chain_load(void)
             HB_LOGW("evidence", "removed the old chain state at %s: the state outside the case "
                     "directory is the one that counts", lp);
         }
-    } else if (s_chain_legacy_only) {
+    } else if (s_chain_legacy_only && !s_chain_unreadable) {
         /* A card written before Q209 keeps its state inside the case directory. Move it on the
+         * first load - but only when it parsed (Q390): migrating an unreadable legacy state is the
+         * same overwrite the new-path branch refuses, one directory over.
          * first load rather than leaving two copies of the truth; if the move fails the card keeps
          * working from the old location and verify says so instead of falling back silently. */
         if (chain_save() == HB_OK) {
