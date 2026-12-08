@@ -196,7 +196,10 @@ static lv_obj_t *view(lv_obj_t *parent)
     s_in = lv_textarea_create(body);
     lv_obj_set_size(s_in, lv_pct(100), in_h);
     lv_textarea_set_one_line(s_in, true);
-    lv_textarea_set_placeholder_text(s_in, "> type a command");
+    /* Where the compact layout drops the panel header the permission note has no row, so it goes where the operator
+     * meets it: the placeholder, shown while the field is empty and gone the moment they type. */
+    lv_textarea_set_placeholder_text(s_in, lv_obj_get_width(parent) < 300 ? "> permission checked"
+                                                                         : "type a command");
     lv_textarea_set_max_length(s_in, 40);
     lv_obj_set_style_text_font(s_in, hb_fonts()->f_xs, 0);
     lv_obj_set_style_text_color(s_in, lv_color_hex(HB_C_TXT), 0);
