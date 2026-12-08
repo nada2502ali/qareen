@@ -56,6 +56,17 @@ int main(void)
     ck(hb_utf8_prefix(em, 4), 4, "the whole of it is kept");
     ck(hb_utf8_prefix(em, 5), 4, "and a length past it keeps exactly it");
 
+    /* A string that already ends inside a character - a field truncated somewhere else, which is how an
+     * operator's name arrives from a token - comes back without the fragment, whatever length is asked for. */
+    {
+        char cut[12];
+        memcpy(cut, ar, 9);
+        cut[9] = 0;                       /* nine bytes of five two-byte characters: the tenth is missing */
+        ck(hb_utf8_prefix(cut, sizeof cut), 8, "a string that ends inside a character loses the fragment");
+        ck(hb_utf8_complete(cut), 8, "and complete length says where it really ends");
+        ck(hb_utf8_complete(ar), strlen(ar), "a whole string is complete to its own length");
+    }
+
     /* The property, over every length: whatever comes back is a whole number of characters. */
     int all = 1;
     for (size_t n = 0; n <= strlen(ar); n++) if (!boundary_ok(ar, hb_utf8_prefix(ar, n))) all = 0;
