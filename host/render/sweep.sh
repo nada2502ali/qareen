@@ -39,10 +39,21 @@ if ! make -q render 2>/dev/null; then
 fi
 
 BOARDS=$(cd ../../components/qareen/boards/manifests && ls *.json 2>/dev/null | sed 's/\.json$//' | sort | tr '\n' ' ')
-APPS=$(./render apps | tr '\n' ' ')
+# Q473: ask whether the renderer answered at all before anything compares a scene. A renderer that could
+# not start used to be reported as a renderer that lost its scenes - every required scene failed as "not in
+# the renderer's table" and the real condition arrived 22 lines later, after the operator had been told the
+# wrong cause. The exit status is the fact that separates "the table is missing a scene" from "there is no
+# table", and it is the only place the two can be told apart.
+APPS_RAW=$(./render apps 2>/tmp/hb-sweep-apps.err); APPS_RC=$?
+SCENES_RAW=$(./render scenes 2>/tmp/hb-sweep-scenes.err); SCENES_RC=$?
+if [ "$APPS_RC" -ne 0 ] || [ "$SCENES_RC" -ne 0 ] || [ -z "$APPS_RAW" ] || [ -z "$SCENES_RAW" ]; then
+  echo "FAIL: the renderer could not answer its own tables - ./render apps exited $APPS_RC, ./render scenes exited $SCENES_RC, so no scene can be compared"
+  exit 1
+fi
 # Q300: the frames a board is expected to write come from the renderer's own tables, not from a constant in this
 # script. A scene deleted from the table used to take its frame with it and leave "220 frames, 0 failed".
-SCENES=$(./render scenes | tr '\n' ' ')
+APPS=$(printf '%s ' $APPS_RAW)
+SCENES=$(printf '%s ' $SCENES_RAW)
 # Q300: the table is what renders; this is what the product must render. The two are compared, so a scene cannot
 # leave the tree by being deleted from the table - that is a deliberate act, and it shows up here in the same diff.
 # A pinned count would be a number to bump to go green; a pinned list of names is a statement about the product.
@@ -57,7 +68,6 @@ for want in $REQUIRED_SCENES; do
   esac
 done
 [ -n "$BOARDS" ] || { echo "sweep: no board manifests found"; exit 1; }
-[ -n "$APPS" ] || { echo "sweep: the app registry is empty"; exit 1; }
 EXTRA="recovery lock"
 
 fail=0; n=0; short_total=0
