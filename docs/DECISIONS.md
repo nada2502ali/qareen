@@ -3269,3 +3269,31 @@ search space; the length is a product decision, put to the owner separately.
 
 The second gap Q310 named is closed by this commit. The first - the SET PIN screen has no caller -
 is Q314 and is next.
+
+## Q314: the SET PIN screen existed, was drawn and swept, and nobody could reach it
+
+`hb_screen_lock_build(parent, true)` was built, rendered and covered by the sweep, and
+`hb_ui_show_lock(true)` had no caller anywhere in the tree: every PIN on every unit was set from the
+console, which is the surface Q309 was about. Settings showed "Device lock: no PIN" as read-only text
+with nothing to tap.
+
+The row carries the door now: a SET button while there is no PIN, the state when there is one, and the
+callback is the only caller of `hb_ui_show_lock(true)` in the tree. A PIN set from Settings returns to
+Settings, with the row refreshed, so the person sees what they changed instead of being dropped on the
+launcher.
+
+The frame found a defect the code did not show: the lock overlay has no background of its own and
+`hb_ui_show_lock()` hid only the launcher, so opened from Settings the settings rows sat behind the
+keypad. It hides every page now.
+
+Proof, and what kind it is: the harness subcommand `./render lockset` presses the row's own button -
+`find_clickable_with_text()` walks the live tree for the clickable object that owns the label "SET" and
+sends LV_EVENT_CLICKED, so the callback is reached the way a finger reaches it - then enters four digits
+twice through the pad's own key path (`hb_lock_ui_key`, the one a knob drives). It reports
+`button=found`, `entry=SET PIN`, `row=PIN set`, `pin=set`, and dumps two frames the sweep puts through
+the layout rules. Negative: with the button replaced by the old label in a copy, the flow reports
+`button=missing` and the sweep fails four checks per board.
+
+Reachability, stated rather than implied: the row is on the Settings page, and on a 170 px panel it is
+below the fold - the page scrolls (its scroll record says so) and the frame of the page does not show
+it. The proof that the door opens is the pad frame plus the flow's own report, not a picture of the row.

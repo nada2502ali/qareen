@@ -134,6 +134,25 @@ for b in $BOARDS; do
       check "$b $(basename "$f" .layout)" "$f" "${f%.layout}.ppm"
     done
   done
+  # Q314: the PIN is set from the glass. The harness presses the Settings row's own button and enters
+  # four digits twice through the pad's own key path; the flow reports what it found, and a missing
+  # button or a row that does not change is a failure here rather than a frame that looks fine.
+  if ! lout=$(HB_BOARD=$b HB_FAKE_APS=1 ./render lockset 2>&1); then
+    printf '%s\n' "$lout" | head -3
+    echo "FAIL $b lockset: render exited non-zero"; fail=$((fail+1))
+  else
+    for want in 'button=found' 'entry=SET PIN' 'row=PIN set' 'pin=set'; do
+      case "$lout" in
+        *"$want"*) ;;
+        *) echo "FAIL $b lockset: the flow did not report '$want'"; fail=$((fail+1)) ;;
+      esac
+    done
+    for f in /tmp/hb-render/lockset-*.layout; do
+      [ -e "$f" ] || continue
+      check "$b $(basename "$f" .layout)" "$f" "${f%.layout}.ppm"
+    done
+  fi
+
   # Q284: the body's shortfall had no reader. It is in the record and, when it is not zero, in the page's note;
   # this holds the two together for every frame this board just wrote - scenes, apps and the extra screens.
   if cs=$(python3 check_short.py "$b" /tmp/hb-render); then

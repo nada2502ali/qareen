@@ -59,6 +59,13 @@ static void run_gated(const char *source, hb_effect_body_fn body)
     hb_ui_refresh_settings();
 }
 
+/* Q314: the door to the SET PIN screen. It is the only caller of hb_ui_show_lock(true) in the tree. */
+static void lock_set_cb(lv_event_t *e)
+{
+    (void)e;
+    hb_ui_show_lock(true);
+}
+
 static void ap_toggle(lv_event_t *e)
 {
     (void)e;
@@ -193,8 +200,19 @@ void hb_screen_settings_build(lv_obj_t *parent)
     else
         snprintf(b, sizeof(b), "absent");
     hb_kv_row(scol, "PSRAM", b, st->psram_total_kb ? HB_C_TXT2 : HB_C_WARN);
-    hb_kv_row(scol, "Device lock", hb_lock_is_set() ? "PIN set" : "no PIN",
-              hb_lock_is_set() ? HB_C_OK : HB_C_TXT2);
+    /* Q314: this row read "no PIN" with nothing to tap. The SET PIN screen existed, was drawn and
+     * was swept, and no person could reach it - every PIN on every unit came from the console. The
+     * row carries the door now: a SET button while there is no PIN, and the state when there is. */
+    {
+        lv_obj_t *lrow = lv_obj_create(scol);
+        lv_obj_remove_style_all(lrow);
+        lv_obj_set_size(lrow, lv_pct(100), 26);
+        lv_obj_set_flex_flow(lrow, LV_FLEX_FLOW_ROW);
+        lv_obj_set_flex_align(lrow, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        hb_label(lrow, "Device lock", HB_C_TXT2, f->f_sm);
+        if (hb_lock_is_set()) hb_label(lrow, "PIN set", HB_C_OK, f->f_sm);
+        else hb_button(lrow, "SET", HB_C_CYAN, lock_set_cb, NULL);
+    }
     hb_kv_row(scol, "Profile", st->profile, HB_C_TXT);
     hb_kv_row(scol, "Device", st->device_id, HB_C_TXT);
     snprintf(b, sizeof(b), "%u s", (unsigned)st->uptime_s);

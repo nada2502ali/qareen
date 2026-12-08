@@ -16,6 +16,9 @@
 #include <stdio.h>
 
 static lv_obj_t *s_root, *s_bar, *s_content, *s_home, *s_app, *s_settings, *s_lock;
+/* Q314: the lock screen opened for setting is a page the person came to from Settings, so that is
+ * where it returns them - and the row they tapped now reads what they changed it to. */
+static bool s_lock_from_settings;
 static lv_obj_t *s_caps;        // the capability register page
 static lv_obj_t *s_cur_page;    // which page is up, so back() knows where to go
 static bool s_caps_detail;      // the register page is showing one claim, not the list
@@ -1271,8 +1274,16 @@ void hb_ui_show_lock(bool set_mode)
     lv_obj_remove_style_all(s_lock);
     lv_obj_set_size(s_lock, lv_pct(100), lv_pct(100));
     lv_obj_set_pos(s_lock, 0, 0);
+    /* Every page, not only the launcher: the overlay has no background of its own, so whatever page
+     * is up shows through the card. Opened from Settings it was the settings rows under the keypad -
+     * a page a person who has not yet set a PIN should not be reading behind it. */
     if (s_home) lv_obj_add_flag(s_home, LV_OBJ_FLAG_HIDDEN);
+    if (s_app) lv_obj_add_flag(s_app, LV_OBJ_FLAG_HIDDEN);
+    if (s_settings) lv_obj_add_flag(s_settings, LV_OBJ_FLAG_HIDDEN);
+    if (s_caps) lv_obj_add_flag(s_caps, LV_OBJ_FLAG_HIDDEN);
     if (s_bar) lv_obj_add_flag(s_bar, LV_OBJ_FLAG_HIDDEN);
+    /* Only the Settings row asks for set mode, so set mode means it came from there. */
+    s_lock_from_settings = set_mode;
     hb_screen_lock_build(s_lock, set_mode);
 }
 
@@ -1280,6 +1291,11 @@ void hb_ui_unlock_done(void)
 {
     if (s_lock) { lv_obj_delete(s_lock); s_lock = NULL; }
     if (s_bar) lv_obj_clear_flag(s_bar, LV_OBJ_FLAG_HIDDEN);
+    if (s_lock_from_settings) {
+        s_lock_from_settings = false;
+        if (s_settings) { hb_ui_refresh_settings(); page_show(s_settings); }
+        return;
+    }
     page_show(s_home);
 }
 

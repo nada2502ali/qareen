@@ -780,6 +780,22 @@ static bool install_scope_token(const char *path)
     return r == HB_OK;
 }
 
+/* The first clickable object whose subtree carries this text: how the harness presses a row's own
+ * button rather than calling the callback the button would have called. */
+static lv_obj_t *find_clickable_with_text(lv_obj_t *o, const char *text)
+{
+    if (!o) return NULL;
+    /* Deepest first: the button that owns the label is the one that carries the callback, and a
+     * page that contains the same word higher up must not answer for it. */
+    const uint32_t n = lv_obj_get_child_count(o);
+    for (uint32_t i = 0; i < n; i++) {
+        lv_obj_t *r = find_clickable_with_text(lv_obj_get_child(o, (int32_t)i), text);
+        if (r) return r;
+    }
+    if (lv_obj_has_flag(o, LV_OBJ_FLAG_CLICKABLE) && tree_has_text(o, text)) return o;
+    return NULL;
+}
+
 int main(int argc, char **argv)
 {
     /* Q280: the real hb_sys.c and hb_time.c are compiled now, so the harness has to start
@@ -1041,6 +1057,33 @@ int main(int argc, char **argv)
         settle(400);
         dump("lock-unlocked");
         printf("after PIN: current app '%s'\n", hb_ui_current_app());
+        return 0;
+    }
+
+    // "lockset": the PIN is set from the glass. The harness presses the Settings row's own button
+    // and enters four digits twice through the pad's own key path, the one a knob drives. Nothing
+    // here calls hb_ui_show_lock(true): if the button is not on the row the flow reports
+    // button=missing and the sweep fails, so a frame cannot stand in for a door nobody can open.
+    if (argc > 1 && !strcmp(argv[1], "lockset")) {
+        hb_lock_set_fake(false);
+        hb_ui_show_settings();
+        settle(300);
+        lv_obj_t *btn = find_clickable_with_text(lv_screen_active(), "SET");
+        printf("lockset|button=%s\n", btn ? "found" : "missing");
+        if (btn) lv_obj_send_event(btn, LV_EVENT_CLICKED, NULL);
+        settle(300);
+        printf("lockset|entry=%s\n", tree_has_text(lv_screen_active(), "SET PIN") ? "SET PIN" : "no SET PIN");
+        dump("lockset-entry");
+        const int turns[4] = { 1, 2, 3, 4 };
+        for (int pass = 0; pass < 2; pass++)
+            for (int i = 0; i < 4; i++) {
+                for (int k = 0; k < turns[i]; k++) hb_lock_ui_key(LV_KEY_NEXT);
+                hb_lock_ui_key(LV_KEY_ENTER);
+            }
+        settle(400);
+        dump("lockset-done");
+        printf("lockset|row=%s\n", tree_has_text(lv_screen_active(), "PIN set") ? "PIN set" : "no PIN set");
+        printf("lockset|pin=%s\n", hb_lock_is_set() ? "set" : "unset");
         return 0;
     }
 
