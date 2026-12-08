@@ -2714,3 +2714,19 @@ aligns its body by hand and a flow would move all of them; (b) place the two lab
 reserve the sum of the leading labels' own line boxes - chosen. One pass over the panel's leading labels,
 each one's own font's line height, which is the same number the placement offsets by. A panel that leads
 with one label reserves exactly what it did before.
+
+## A compact panel still pays for the lines it leads with
+
+The compact path in `hb_app_body_for()` was `region - bar_h`: it dropped the section header, the gap and
+the card's padding, and then also forgot the one line the panel still led with. On the cardputer that made
+every compact app page ask for three rows of body in a region that holds one and a half, and the rows past
+the fold were drawn over the activity strip. Adding the page's title and the counters row made it visible
+because it added a second leading line, not because it created the fault.
+
+Chosen: subtract the leading lines - the page title at the small line box and, where the band was dropped,
+the counters row at the extra-small one - in the compact sum as well as the normal one. The cost is real
+and it is stated: the cardputer mission page now shows one whole row (Bound), where the frame before this
+change showed two whole rows and a third cut to the tops of its glyphs.
+
+Rejected: leaving compact alone and treating the strip's give-back as the payer - the give-back is 13 px
+against 35 px of leading lines, so it cannot pay for them.

@@ -91,10 +91,18 @@ int hb_app_body_for(int bar_h)
     s_compact = 0;
     /* Whole rows, not whole lines: everything this body holds is a row of rh, so a body sized in line
      * boxes of 15 could hold whole rows only by luck, and on the smallest panel that luck cost a row. */
+    /* The lines the panel leads with are the page's title and, where the band was dropped, the counters
+     * row. They are part of the panel whatever mode it is in: compact drops the section header and the
+     * card's padding, not the page's own title. Leaving them out of the compact sum is what put the
+     * cardputer's mission body 11 px past the content region, with the third row's glyphs cut by the
+     * activity strip. */
+    const int hdr = hb_ui_header_in_box()
+                        ? hb_fonts()->f_sm->line_height + 2 + hb_fonts()->f_xs->line_height + 2
+                        : 0;
     if ((avail / rh) * rh < floor_px && bar_h > 0) {
         /* Compact: the section header, the gap and the card's chrome all go, because the record is the
          * page. Nothing else is allowed to give. */
-        avail = region - bar_h;
+        avail = region - bar_h - hdr;
         s_compact = 1;
     }
     int body = (avail / rh) * rh;
@@ -119,6 +127,12 @@ int hb_app_panel_chrome(void)
      * the cap is what cuts the body's last row. */
     const lv_coord_t dh = lv_display_get_vertical_resolution(lv_display_get_default());
     const int pad = dh < 200 ? 3 : (dh <= 240 ? 6 : 12);
+    /* Where the band was dropped the panel leads with the page's title and the counters row, and the title
+     * is the page's, so it takes the small line box and the counters take the extra-small one: the same two
+     * line boxes hb_app_body_h reserves and the same two the labels are placed by. Counting one line here
+     * gave the body 20 px the page did not have, and the rows ran into the activity strip. */
+    if (hb_ui_header_in_box())
+        return pad * 2 + hb_fonts()->f_sm->line_height + 2 + hb_fonts()->f_xs->line_height + 2;
     return pad * 2 + hb_fonts()->f_xs->line_height + 2;
 }
 
@@ -128,6 +142,10 @@ int hb_app_panel_chrome(void)
  * the panel has been laid out; before that the row measured itself against the
  * display and thought it had 30 px more than it does, which is the difference
  * between "State MONITORING" fitting on one line and not. */
+/* The lowest bottom any panel's body reached in this frame, -1 until one is built. The panel itself is
+ * capped at the workspace height, so a body too tall for it overflows inside the panel and the panel's own
+ * bottom still looks right - the body is the thing that runs past the region. */
+static int32_t s_panel_bottom = -1;
 static lv_coord_t s_body_w;
 
 lv_obj_t *hb_app_body_h(lv_obj_t *panel, int h)
@@ -176,10 +194,22 @@ lv_obj_t *hb_app_body_h(lv_obj_t *panel, int h)
     lv_obj_set_height(panel, (lv_coord_t)(pad_t + title + h + pad_b));
     lv_obj_align(b, LV_ALIGN_TOP_LEFT, 0, (lv_coord_t)title);
     lv_obj_update_layout(panel);
+    /* Where the panel really ends, in screen coordinates, read back after the layout has taken it: the
+     * page's rows live in this panel, so a panel that ends past the content region is drawing them over
+     * whatever is below the region, and the renderer fails the frame on it. */
+    {
+        lv_area_t ba2;
+        lv_obj_get_coords(b, &ba2);
+        if (ba2.y2 > s_panel_bottom) s_panel_bottom = ba2.y2;
+    }
     const lv_coord_t w = lv_obj_get_content_width(b);
     if (w > 0) s_body_w = w;
     return b;
 }
+
+int hb_app_panel_bottom(void) { return (int)s_panel_bottom; }
+
+void hb_app_panel_bottom_reset(void) { s_panel_bottom = -1; }
 
 int hb_app_row_h(void)
 {
