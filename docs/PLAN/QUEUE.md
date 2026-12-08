@@ -1,6 +1,6 @@
 # The queue
 
-60 items: 15 closed, 2 partly done, 43 open, counted from the **State:** line on each item below, at 5675c1f.
+60 items: 15 closed, 2 partly done, 43 open, counted from the **State:** line on each item below, at 15470fa.
 
 Register at the same commit: 67 open, 35 closed at a351453. The two figures are different things and are not added
 together - the queue is planned work, the register is defects, and one piece of work can be both an item and a row

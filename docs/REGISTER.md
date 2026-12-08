@@ -1,5 +1,5 @@
 Qareen register - open rows
-measured at 5675c1f (counted from the rows below at that commit): 91 open, 0 closed
+measured at 15470fa (counted from the rows below at that commit): 91 open, 2 closed
 basis: absent = the code is not there | unreachable = the code is there and no path reaches it | measured = a number from a probe | read = a line read and quoted
 @commit = the commit the row was last measured at. unknown = the row names no commit and predates f5413be, so treat it as older than the code around it.
 Q220 | open | measured@a351453 | every web refusal answers 401, including "file transfer is off"
@@ -93,3 +93,5 @@ Q391 | open | read@9798089 | hb_app_refusal() has no caller, so the resource sen
 Q392 | open | read@9798089 | hb_proto.h promises that an unverified protocol cannot make a capture PROVEN; nothing reads the verified flag and the codec has no firmware caller
 Q393 | open | read@bb1064d | the boot fault sentence is 756 px wide in a 158 px line, so the operator reads "the settings store did no..." - the loss is cut off on every 170 px board
 Q394 | open | read@95d4d2f | verify's CHAIN_UNREADABLE sentence names the case-directory copy as good even when that copy is the unreadable one
+Q434 | closed | read@15470fa | hb_trust_init's store_parsed test is "(pem empty) OR (fingerprint set)", so a store that kept the fingerprint and lost the key is never CORRUPT and falls through to the first-use path the file's own header forbids; fixed at this commit: the two halves agree or the store does not parse
+Q435 | closed | read@15470fa | chain_scan calls the card unreadable when cases/<id>/captures cannot be opened, and nothing creates that directory until an artifact is written, so a card that has never captured is NO_CARD and every trust path refuses with "insert that card and try again" on a device that just read trust.pem and token.qrt off it; fixed at this commit: a missing captures directory is an empty chain, and the card is unreadable only when its root cannot be opened

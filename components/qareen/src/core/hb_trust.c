@@ -77,6 +77,7 @@ const char *hb_trust_first_use_sentence(void)
 #include "hb_hal.h"
 #include "hb_log.h"
 #include <dirent.h>
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -120,7 +121,18 @@ static bool chain_scan(const char *want_fp, bool *any, bool *this_one)
     char dir[192];
     snprintf(dir, sizeof dir, "%s/cases/%s/captures", hb_hal_storage_root(), caseid);
     DIR *d = opendir(dir);
-    if (!d) return false;
+    if (!d) {
+        /* Q435: cases/<id>/captures is created by the artifact writer and by nothing else, so a card that has
+         * never captured has no such directory. Reading that as "the card cannot be read" refused first use on
+         * a device that had just read trust.pem and token.qrt off that same card, and told the operator to
+         * insert it. A missing captures directory is an empty chain; the card is unreadable only when the root
+         * it is mounted at cannot be opened. */
+        if (errno != ENOENT) return false;
+        DIR *root = opendir(hb_hal_storage_root());
+        if (!root) return false;
+        closedir(root);
+        return true;
+    }
     char want[96] = "";
     if (want_fp && want_fp[0]) snprintf(want, sizeof want, "trust-key-%s.txt", want_fp);
     struct dirent *e;
@@ -145,7 +157,10 @@ hb_result_t hb_trust_init(void)
     hb_config_get_str("trust.id", idbuf, sizeof idbuf, "");
     s_key_id = (uint32_t)strtoul(idbuf, NULL, 10);
     f.store_has_key = s_pem[0] && s_fp[0];
-    f.store_parsed = (s_pem[0] == 0) || (s_fp[0] != 0);
+    /* Q434: this read (pem empty) OR (fp set), so a store that kept the fingerprint and lost the key counted as
+     * parsed, was never CORRUPT, and fell through to the first-use path - which this file's own header forbids.
+     * The two halves of the store agree or the store does not parse: pem empty equals fp empty. */
+    f.store_parsed = (s_pem[0] == 0) == (s_fp[0] == 0);
     bool any = false, this_one = false;
     f.card_readable = chain_scan(s_fp, &any, &this_one);
     f.chain_has_any = any;

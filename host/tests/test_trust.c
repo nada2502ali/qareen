@@ -195,8 +195,11 @@ int main(void)
     // ---- no card outranks everything: the chain is the authority and it cannot be read
     {
         char cmd[420];
-        snprintf(cmd, sizeof cmd, "rm -rf '%s'", g_dir);
-        if (system(cmd) != 0) { printf("  FAIL could not remove the case dir\n"); s_fail++; }
+        /* Q435: this used to remove only cases/<id>/captures, which is a card that has never captured, not a card
+         * that cannot be read - and the device now says so. An unreadable card is a root that cannot be opened,
+         * so the fixture takes the root away and puts it back below. */
+        snprintf(cmd, sizeof cmd, "rm -rf '%s'", hb_hal_storage_root());
+        if (system(cmd) != 0) { printf("  FAIL could not remove the card root\n"); s_fail++; }
         hb_config_set_str("trust.pem", "");
         hb_config_set_str("trust.fp", "");
         hb_trust_init();
@@ -211,6 +214,29 @@ int main(void)
         /* Put the card back for the rest of the suite. */
         snprintf(cmd, sizeof cmd, "mkdir -p '%s'", g_dir);
         if (system(cmd) != 0) { printf("  FAIL could not restore the case dir\n"); s_fail++; }
+        hb_config_set_str("trust.pem", "");
+        hb_config_set_str("trust.fp", "");
+        hb_trust_init();
+    }
+
+    // ---- Q435: a card that has never captured is a readable card with an empty chain, not a missing card
+    {
+        char cmd[420];
+        snprintf(cmd, sizeof cmd, "rm -rf '%s'", g_dir);
+        if (system(cmd) != 0) { printf("  FAIL could not remove the captures dir\n"); s_fail++; }
+        hb_config_set_str("trust.pem", "");
+        hb_config_set_str("trust.fp", "");
+        hb_trust_init();
+        check("a card that has never captured is not 'no card'",
+              hb_trust_state() == HB_TRUST_UNPROVISIONED);
+        // ---- Q434: the two halves of the store agree or the store does not parse
+        hb_config_set_str("trust.pem", "");
+        hb_config_set_str("trust.fp", "FP-A");
+        hb_trust_init();
+        check("a store that kept the fingerprint and lost the key is corrupt, not first use",
+              hb_trust_state() == HB_TRUST_CORRUPT);
+        snprintf(cmd, sizeof cmd, "mkdir -p '%s'", g_dir);
+        if (system(cmd) != 0) { printf("  FAIL could not restore the captures dir\n"); s_fail++; }
         hb_config_set_str("trust.pem", "");
         hb_config_set_str("trust.fp", "");
         hb_trust_init();
