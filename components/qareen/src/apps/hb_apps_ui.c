@@ -152,6 +152,22 @@ lv_obj_t *hb_app_body_h(lv_obj_t *panel, int h)
     lv_obj_set_flex_flow(b, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_scroll_dir(b, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(b, LV_SCROLLBAR_MODE_AUTO);
+    /* The bar is styled and given a column here, where every page's body is born, and not on the page that
+     * happens to overflow. AUTO with no LV_PART_SCROLLBAR style draws nothing a person can see on this theme,
+     * and a full-width child draws over the bar's strip afterwards: the body's own pass paints the bar and its
+     * rows paint on top of it. Eleven frames across five panels scrolled with no sign that they did, and four
+     * still did after the style alone - the bar was drawn and then covered. Reserving the strip is the honest
+     * fix: a bar takes room, and a page cannot be born without the room it needs.
+     *
+     * Two pixels wide, not the four the settings page and the workspace use. Four is a wider bar than these
+     * panels can pay for: reserving 4 px at birth refused 12 frames and 6 px refused 18, every one of them a
+     * row label that no longer fitted on the 160 px boards. Two keeps the sweep at 275 frames, 0 failed, and
+     * is still a solid run of colour rather than a hairline. */
+    lv_obj_set_style_width(b, 2, LV_PART_SCROLLBAR);
+    lv_obj_set_style_bg_color(b, hb_hex(HB_C_TXT2), LV_PART_SCROLLBAR);
+    lv_obj_set_style_bg_opa(b, LV_OPA_70, LV_PART_SCROLLBAR);
+    lv_obj_set_style_radius(b, 0, LV_PART_SCROLLBAR);
+    lv_obj_set_style_pad_right(b, 2, 0);
     // The panel is content-sized, and an aligned child does not contribute to a
     // parent's content size, so the panel has to be told its height: the title's
     // line box plus the body, with the panel's own padding counted in. Left to
@@ -520,14 +536,9 @@ void hb_app_body_fit(lv_obj_t *body)
         lv_obj_add_flag(body, LV_OBJ_FLAG_SCROLLABLE);
         lv_obj_set_scroll_dir(body, LV_DIR_VER);
         lv_obj_set_scrollbar_mode(body, LV_SCROLLBAR_MODE_AUTO);
-        /* The bar is styled, not only enabled. AUTO with no LV_PART_SCROLLBAR style draws nothing a person can
-         * see on this theme, so every app page whose content ran past the region scrolled with no sign that it
-         * did: eleven frames across five panels, measured, on pages with 90 to 466 px below the fold. The four
-         * lines are the ones the settings page, the capability list and the workspace already use. */
-        lv_obj_set_style_width(body, 4, LV_PART_SCROLLBAR);
-        lv_obj_set_style_bg_color(body, hb_hex(HB_C_TXT2), LV_PART_SCROLLBAR);
-        lv_obj_set_style_bg_opa(body, LV_OPA_70, LV_PART_SCROLLBAR);
-        lv_obj_set_style_radius(body, 0, LV_PART_SCROLLBAR);
+        /* The bar's style and its reserved column live in hb_app_body_h, so every body has them from birth
+         * rather than only the ones that turn out to overflow. */
+
         const int32_t rest = limit - sum;
         lv_obj_set_height(body, (lv_coord_t)sum);
         lv_obj_t *panel = lv_obj_get_parent(body);

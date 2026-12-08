@@ -144,6 +144,13 @@ for b in $BOARDS; do
       check "$b $(basename "$f" .layout)" "$f" "${f%.layout}.ppm"
     done
   done
+  # The bar itself, on every frame this board just wrote. A container with more than two rows below its box must
+  # draw one, and a container that fits must not: nothing else in this sweep looks at the scrollbar, so eleven
+  # frames across five panels scrolled with no sign that they did and every check here passed them. It is a
+  # separate pass because it reads pixels and LVGL's own extents together, and the frames are still on disk here.
+  if ! python3 check_scrollbar.py /tmp/hb-render > /tmp/hb-sb.out 2>&1; then
+    fail=$((fail+1)); echo "FAIL $b: the scrollbar check"; sed -n '1,4p' /tmp/hb-sb.out
+  fi
   # Q314: the PIN is set from the glass. The harness presses the Settings row's own button and enters
   # four digits twice through the pad's own key path; the flow reports what it found, and a missing
   # button or a row that does not change is a failure here rather than a frame that looks fine.

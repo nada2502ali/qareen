@@ -3,7 +3,7 @@
 
 Two facts make this checkable without a person looking: the record carries LVGL's own extents for the container
 a label sits in (`st` = scroll top, `sb` = scroll bottom, the two numbers lv_obj_scroll.c:480 reads for the
-scrollbar rule), and a scrollbar has a shape nothing else on these panels has - four adjacent columns of one
+scrollbar rule), and a scrollbar has a shape nothing else on these panels has - adjacent columns of one
 colour, solid, for a run of rows. An antialiased glyph is a different colour in every column it touches, which is
 why a colour count alone found bars on pages that had none.
 
@@ -22,7 +22,8 @@ from pathlib import Path
 
 OVERFLOW_ROWS = 2     # content below the fold, counted in the container's own line box, not in pixels
 BAR_MIN_ROWS = 6      # shorter than this is a panel edge or a box side, not a scrollbar thumb
-BAR_COLUMNS = 4       # the shipped bar is 4 px wide
+MIN_THUMB_ROWS = 8    # the floor LVGL clamps a thumb to, measured: a 31 px box with 170 px under it draws 8
+BAR_COLUMNS = 2       # the shipped bar is 2 px wide
 # The shipped bar is HB_C_TXT2 at 70% cover, so what lands on the glass is that colour blended with whatever is
 # behind it: 0x5A645D over the page paper, 0x5C6760 over the panel fill. Four identical adjacent columns of
 # either, held for a run of rows, is a bar and nothing else.
@@ -46,7 +47,7 @@ def load_ppm(p):
 
 
 def bars(p):
-    """Every solid 4-column run of the bar colour in the right fifth of the frame: (x, y0, y1)."""
+    """Every solid run of BAR_COLUMNS bar-coloured columns in the right fifth of the frame: (x, y0, y1)."""
     w, h, get = load_ppm(p)
     out = []
     for x in range(int(w * 0.8), w - BAR_COLUMNS + 1):
@@ -54,7 +55,7 @@ def bars(p):
         for y in range(h):
             c = get(x, y)
             near = any(all(abs(c[i] - b[i]) <= TOL for i in range(3)) for b in BAR_COLOURS)
-            if near and c == get(x + 1, y) == get(x + 2, y) == get(x + 3, y):
+            if near and all(get(x + k, y) == c for k in range(BAR_COLUMNS)):
                 run += 1
             else:
                 if run >= BAR_MIN_ROWS:
@@ -103,16 +104,28 @@ def main() -> int:
         stray = []
         for (x, y0, y1) in found:
             best = None
+            bar_h = y1 - y0 + 1
             for key in groups:
                 x1, y1k, x2, y2k = key
                 if x1 is None or x2 is None:
                     continue
                 # The bar sits at the container's right edge and its rows lie inside it - contained, not merely
                 # overlapping: a bar taller than the box it is compared with belongs to something else.
-                if x2 - 8 <= x <= x2 + 2 and y0 >= y1k and y1 <= y2k:
-                    area = (x2 - x1) * (y2k - y1k)
-                    if best is None or area < best[0]:
-                        best = (area, key)
+                if not (x2 - 8 <= x <= x2 + 2 and y0 >= y1k and y1 <= y2k):
+                    continue
+                # Being contained is not enough to own a bar: a row as wide as the body contains the body's bar
+                # too, and it is the smaller box, so "innermost" handed every bar to a row and then skipped it
+                # as a chip - the body was reported as drawing nothing while its bar sat in the picture. LVGL
+                # sizes the thumb from the box and its content (lv_obj_scroll.c:533), so the box that owns the
+                # bar is the one whose own arithmetic produces this thumb's height.
+                h = y2k - y1k
+                exp = (h * h) / float(h + max(groups[key]["sb"], 0)) if h > 0 else 0
+                # LVGL floors the thumb at SCROLLBAR_MIN_SIZE, so a short container's bar is the floor rather
+                # than the proportion - app-logs is 31 px tall with 170 px under it and draws an 8 px thumb.
+                exp = max(MIN_THUMB_ROWS, exp)
+                score = abs(bar_h - exp)
+                if score <= max(3.0, 0.3 * exp) and (best is None or score < best[0]):
+                    best = (score, key)
             if best is None:
                 stray.append((x, y0, y1))
             else:
