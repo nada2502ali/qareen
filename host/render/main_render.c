@@ -390,7 +390,13 @@ static void dump(const char *name)
         /* Q286: the record carries the note the page says it lost, so a checker can hold the state to the frame
          * instead of trusting an instrumented build. Empty when the page lost nothing, never absent: a field a
          * checker may skip is a field that lies for free. */
-        fprintf(j, "{\"board\":\"%s\",\"w\":%d,\"h\":%d,\"page\":\"%s\",\"note\":\"",
+        const char *commit = getenv("HB_COMMIT");
+        if (!commit || !commit[0]) commit = "unknown";
+        /* Q-frame rule: a frame is evidence for one commit and no other, so the commit is written into the
+         * layout record and the file name, and check_frames.py refuses a frame that does not name the commit
+         * under test. */
+        fprintf(j, "{\"commit\":\"%s\",\"board\":\"%s\",\"w\":%d,\"h\":%d,\"page\":\"%s\",\"note\":\"",
+                commit, 
                 bid ? bid : "", W, H, hb_ui_current_app()[0] ? hb_ui_current_app() : "home");
         json_esc(j, hb_app_fit_note());
         fprintf(j, "\",\"note_drawn\":\"");
