@@ -40,12 +40,30 @@ static FILE *s_file;
  * stop used to be a closed handle that the next write reopened. */
 static bool s_blocked;
 
+/* Declared before the rotation, which is the first caller: the rotation runs under s_lock, so it pushes the ring
+ * through the lockless path rather than through hb_log_write() (Q275). */
+static void ring_push_locked(hb_log_level_t lvl, const char *tag, const char *msg);
+
 static void log_rotate_if_needed(void)
 {
     if (s_file_bytes < HB_LOG_FILE_MAX || !s_file) return;
     fclose(s_file);
     s_file = NULL;
-    rename(HB_LOG_FILE, HB_LOG_FILE_OLD);   // replaces the previous generation
+    /* Q274: the rename was unchecked, and on the volume this device actually uses a rename onto an existing
+     * name fails - so the second rotation onward never happened, the handle reopened in append mode onto a
+     * full file, and the cap the file exists to keep was gone: 422893 bytes against 262144. The previous
+     * generation is removed first, which is what makes the rename legal there, and the result is checked.
+     * If the file still cannot be moved aside, the cap wins over the history: the current generation is
+     * truncated, because one generation of debugging is worth less than the record's space, and the ring says
+     * so rather than leaving a rotation that quietly did not happen. */
+    remove(HB_LOG_FILE_OLD);
+    if (rename(HB_LOG_FILE, HB_LOG_FILE_OLD) != 0) {
+        FILE *t = fopen(HB_LOG_FILE, "w");
+        if (t) fclose(t);
+        /* The caller holds s_lock, so this is the push without it (Q275). */
+        ring_push_locked(HB_LOG_WARN, "log",
+                         "the log could not be rotated: the oldest generation is dropped, the cap holds");
+    }
     s_file_bytes = 0;
 }
 static SemaphoreHandle_t s_lock;

@@ -55,6 +55,24 @@ elif [ "$b_lines" -gt 31 ]; then
 else
   echo "logreserve: an unmeasurable volume stops the log after $b_lines lines (Q273)"
 fi
+# Q274: the cap is the promise the file exists to keep, and a rotation that cannot keep the history must not
+# cost it. The assertion is on the bytes the probe measured, and on the log still writing: a fix that stops
+# writing when the rename fails passes the first half and fails the second, which is the failure this suite is
+# about.
+e_line=$(printf '%s\n' "$out" | sed -n 's/.*system.log \([0-9][0-9]*\) bytes (cap 262144), \([0-9][0-9]*\) lines, \([0-9][0-9]*\) after one more write.*/\1 \2 \3/p')
+if [ -z "$e_line" ]; then
+  echo "logreserve: FAIL - section E did not run"; exit 1
+fi
+set -- $e_line
+if [ "$1" -gt 262144 ]; then
+  echo "logreserve: FAIL - a failed rotation lets the log grow past its cap (Q274): $1 bytes"; exit 1
+elif [ "$2" -le 0 ] || [ "$3" -le "$2" ]; then
+  echo "logreserve: FAIL - a failed rotation stops the log instead of rotating it (Q274): $2 lines, $3 after"
+  exit 1
+else
+  echo "logreserve: a failed rotation keeps the cap ($1 bytes) and the log keeps writing ($2 -> $3 lines)"
+fi
+
 case "$out" in
   *"WRONG ANSWER"*) echo "logreserve: FAIL - hb_log_persisting() does not answer 1, 0, 1"; exit 1 ;;
   *"answers 1, 0, 1"*) echo "logreserve: persisting() answers 1, 0, 1" ;;

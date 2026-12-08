@@ -2952,3 +2952,26 @@ What F2 costs, measured rather than assumed:
 Still missing on the banded-less panel, and named in the prints gate rather than left in prose: the strip has room
 for the word and the number and nothing says what the number is about, because those thirteen pages have no claim
 surface at all. That is the same panel budget, and it is the user's decision.
+
+## Q274: a rotation that cannot keep the history must not cost the cap
+
+The file's cap is the promise it exists to keep (Q124); one generation of history is a convenience. The rotation
+closed the handle, called rename() without looking at what it answered, and zeroed the byte count, so when the
+rename failed the next write reopened in append mode onto a full file and the cap was gone: 422793 bytes against
+262144, and the rotation retried on every line from then on. On the volume this device uses a rename onto an
+existing name fails outright, so the second rotation onward never happened at all - the first rotation worked and
+the file then grew without a ceiling.
+
+Candidates:
+
+- Truncate when the rename fails. Keeps the cap, gives up the history in exactly the case where it cannot be
+  moved aside. Taken as the fallback.
+- Remove the previous generation, then rename. This is what makes the rename legal on a filesystem that refuses
+  to replace, so the ordinary path keeps its history. Taken as the first attempt.
+- Stop persisting when the rotation fails. Rejected: a silent log is the defect this whole series is about, and
+  the ring would have nothing to say about why.
+
+The ring gets one line when the history is dropped, so a rotation that did not happen is not a rotation that
+quietly did not happen. The suite asserts both halves in the same commit as the fix: the file stays under the cap
+(422793 before, 160590 after) and the log keeps writing (1515 -> 1516 lines), because a fix that stops writing
+passes the first half and fails the second.

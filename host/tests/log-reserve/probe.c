@@ -108,7 +108,13 @@ int main(void)
     hb_log_set_persist(true);
     mkdir(s_log1, 0777);
     for (int i = 1; i <= 4000; i++) hb_log_write(HB_LOG_INFO, "t", "%s %d", big, i);
-    printf("  rename cannot replace a directory: system.log %ld bytes (cap 262144)\n", fsize(s_log));
+    const long e_bytes = fsize(s_log);
+    const int e_lines = flines(s_log);
+    /* Q274: the cap is the point of the file, and the log has to keep working after a rotation that could not
+     * keep the history - a fix that stops writing is a silent log, which is the defect this suite is about. */
+    hb_log_write(HB_LOG_INFO, "t", "after the rotation that could not happen");
+    printf("  rename cannot replace a directory: system.log %ld bytes (cap 262144), %d lines, %d after one "
+           "more write\n", e_bytes, e_lines, flines(s_log));
     rmdir(s_log1);
     printf("\n=== F. the block releases above floor + 64 KB (Q272) ===\n");
     reset();
