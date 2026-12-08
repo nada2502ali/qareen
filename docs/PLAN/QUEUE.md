@@ -1,6 +1,6 @@
 # The queue
 
-60 items: 16 closed, 2 partly done, 42 open, counted from the **State:** line on each item below, at f05cd2f.
+61 items: 17 closed, 2 partly done, 42 open, counted from the **State:** line on each item below, at a181ab0.
 
 Register: generated from the ledger under `docs/AUDIT` by `gen_register.py`, and `check_register.py` refuses a hand
 edit to it. Its counts are the ledger's and are not these. The two sets are different things and are not added
@@ -846,3 +846,17 @@ measurement), and what each costs the band it sits in.
 The session's own numbers, from 88 rendered frames and the harness's layout record, cut this band differently from
 the pattern list: at 240x135 the content area is 89 px, which is four 20 px rows, and the pages are written as if it
 were taller. Where the reference's patterns overlap the four decisions below, these replace them.
+
+### Band 4: the build's own instruments
+
+**32. The render binary is rebuilt whenever a source it names changes.** `tree` **Done at the commit that carries this row.** **State:** closed.
+The host render binary could be older than a source while make said "up to date": `hb_evidence.c` is not in the
+hand-written `SRC_HB` list because the host build stubs what it needs, and the freshness guard in `main_render.c`
+compares the binary against the whole component tree it would name. So the guard refused to render, which is right,
+and the gate went red for a reason that had nothing to do with the code under test. The link now depends on every
+`.c` and `.h` under `components/qareen` and `host`, so editing any of them relinks; the guard is unchanged.
+Proved both directions: before the change, `touch components/qareen/src/core/hb_evidence.c` left `make -n render`
+saying "up to date" and `./render apps` exited 3; after it, `make -n render` plans the link, `make render` produces a
+binary newer than the source, and `./render apps` exits 0.
+*Why it is a row and not a note:* two gate runs went red on it, and a red gate that is the build's own fault teaches
+the reader to distrust the gate.

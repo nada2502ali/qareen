@@ -16,7 +16,22 @@ HOST_INCS := -I. -I../port/include -I../../components/qareen -I../../components/
 # device build fails on. It is gone: the warnings that appear now are real.
 CFLAGS := -O1 -g -Werror=implicit-function-declaration -MMD -MP -DHB_HOST_BUILD -DHB_PIN_TIMER -DLV_CONF_INCLUDE_SIMPLE $(HOST_INCS)
 
-render: $(OBJ)
+# The link depends on the sources themselves, not only on their objects. A source edited
+# after its object was built (a restored clock, a file touched after a build, an object
+# carried over from another checkout) leaves make saying "up to date" while the binary
+# is older than the tree it would name, and the freshness guard in main_render.c then
+# refuses to render. That refusal is correct, so the graph must make it unnecessary:
+# every source the binary is built from is a prerequisite of the binary.
+# Every source and header under the component and host trees, so the binary is rebuilt
+# whenever any of them changes. This is deliberately wider than the set it compiles: the
+# freshness guard in main_render.c compares the binary against the whole tree it would
+# name, and a guard that refuses is right, so the graph has to cover what the guard watches
+# rather than the guard having to know the build's source list. The cost is a relink when a
+# file the host build stubs is edited; the other choice cost a red gate and a frame that
+# was the old picture under a new commit.
+TREE_SRC := $(shell find ../../components/qareen ../../host -name '*.c' 2>/dev/null) \
+            $(shell find ../../components/qareen ../../host -name '*.h' 2>/dev/null)
+render: $(OBJ) $(TREE_SRC)
 	$(CC) -o render $(OBJ) -lm
 
 # A second build of the same harness with the real signature verifier linked in, so a
