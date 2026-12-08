@@ -194,7 +194,11 @@ research sweep found both directions: four frames of 88 (`t-deck/03-defense-cent
 `big/03-defense-center`, `big/10-csi-motion`) and the mirror case, which diffs to a 49x10 px box at the owner-word slot
 and nothing else. `owner` and `hb_hal_radio_mode()` are already in scope at `:703`.
 The fix is one conditional: when an owner holds the radio, dim the non-owning glyph to `HB_C_DISABLED`. No layout
-change. The register row stays worded "no screen names two owners" until this lands - it does not close on the
+change. **It closes one of two wrong frames, and the row has to say which.** With the fixture set, t-deck draws the
+owner word beside two lit glyphs - that is the frame the conditional fixes. On the three 170x320 boards the fit
+hides both glyphs, so the frame names an owner and draws no glyph at all: a different wrong frame, on three of the
+six boards, that this conditional does not touch. "Q350 fixed" would otherwise be true of one board and false of
+three, so the row stays open on the small panels until the owner indicator lands there (item 31). The register row stays worded "no screen names two owners" until this lands - it does not close on the
 stronger sentence, because the owner mark itself is hidden whenever nothing holds the radio, so a held frame and an
 idle frame are otherwise indistinguishable at a glance.
 *Why here:* it is a screen that says something untrue about the radio, it is one conditional, and it is what makes
