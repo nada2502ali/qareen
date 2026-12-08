@@ -19,6 +19,17 @@ That is a net, not an answer. Three ways it misleads, and every row below is sub
 - A hit may be a different use of an ordinary word: `file`, `count`, `source`, `mode`, `name` all appear in code
   that has nothing to do with a record.
 - A key written under two schemas (`unit` in the case file and in the record) is one row here and two fields there.
+- The most common one: a reader that never spells the key. A key taken from a table, built by concatenation, or
+  passed in as a parameter does not appear as a literal occurrence of the quoted word, so a field can have a real
+  reader and still sit in the 30 below.
+
+That last one was checked rather than assumed, because it decides how weak the negative is. Across
+`components/qareen/src` there is no table of record key names, no key built by `snprintf` or `strcat`, and no
+function that takes a record key as an argument: the tables that exist are the launcher's encoder and button names
+and the public-key table, and the functions with a `key` parameter are the icon and key-value widgets. The record
+writers format their keys as literals and the record reader, where it exists, reads literals too. So the negative
+holds for this codebase - which is a different sentence from "the negative is safe", and the columns below still
+say "no literal read" rather than "no reader" until each field has been confirmed by hand.
 
 So a zero in this pass means "no literal read inside the firmware's own source", and nothing more.
 
