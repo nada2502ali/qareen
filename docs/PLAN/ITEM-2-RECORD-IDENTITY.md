@@ -94,6 +94,23 @@ This is the part a person actually experiences, so it is written out rather than
   station with no identity, and the queue item is about records that exist today. The MAC-derived id is available
   on the first boot, before provisioning, and the station can add its label beside it.
 
+## 5a. Two decisions the plan owed, made here
+
+- **A MAC that is all zeros or all ones.** Some parts and some clones come up with `00:00:00:00:00:00` or
+  `FF:FF:FF:FF:FF:FF`. Formatting either one gives every such device the same unit id, which is the exact failure
+  this item exists to prevent, so `hb_hal_unit_id()` **refuses to fabricate an identity**: it returns
+  `QR-UNASSIGNED` and the record says so. A record that says "this device does not know what it is" is honest and
+  actionable; a record that says `QR-000000000000` on two different devices is a false statement that reads like a
+  fact. The station's certificate label is what assigns identity to such a part.
+- **The counter is load-bearing, so its failure mode is written down.** The case id's uniqueness comes from the NVS
+  counter, and erasing NVS resets it - a reflashed unit would start again at 1 and could reuse a case id it has
+  already used. Three things bound that: the generator seeds the counter from the number of directories already in
+  `<root>/cases/` when the stored counter is missing, so a card that still holds cases pushes the sequence above
+  them; the unit id is in every record, so two engagements that share an id are still attributable to different
+  devices; and `FORMATS.md` says plainly that a case id is unique per unit and per card, not globally, and that
+  erasing NVS plus wiping the card is what allows a repeat. Claiming global uniqueness would be the same kind of
+  false statement as the fabricated unit id.
+
 ## 6. Tests, failing direction first
 
 1. `hb_hal_unit_id()` returns twelve hex characters from the MAC, and two different MACs give two different ids.
