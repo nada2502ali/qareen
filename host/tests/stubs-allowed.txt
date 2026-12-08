@@ -2,39 +2,43 @@
 # A stub for something that does not exist is a harness and needs no line here. A stub for something that does
 # exist is a suite measuring itself unless the reason below says why the real thing cannot be linked.
 #
-# format: <test file> <symbol> <reason>
-stub_hal.c hb_config_get_str hb_config is NVS-backed and no suite claims to test it; the harness supplies a RAM map so a suite can read back what it set.
-stub_hal.c hb_config_get_i32 same: the RAM map stands in for NVS, and hb_config has no suite of its own - a row worth opening rather than a stub worth trusting.
-stub_hal.c hb_config_set_str same: a suite that sets a value and reads it back measures the stub's map, not the device's NVS.
-stub_hal.c hb_config_set_i32 same.
-stub_log.c hb_log_write the log's writer needs the card and the store; the stub keeps a signature or crypto suite from linking both to print one line.
-stub_sys_delay.c hb_sys_delay_ms a delay is the device's clock; the stub makes a timing suite run in no time. hb_sys.c itself is not linked.
-test_baseline.c hb_gate_check_target the gate's own suite measures the gate. This one measures what the baseline writer does with a decision, so the decision has to be the variable rather than the device's scope state, which on the host is always absent.
-test_console_gate.c hb_gate_check_target the same, for the console: with the real gate every write stops at "no valid scope token" and the console's own refusal becomes untestable.
-test_console_gate.c hb_token_covers the token's window is hb_token's suite; this one asks whether the console refused before asking for the PIN.
-test_scope.c hb_crypto_verify_msg signature verification is hb_crypto's suite; this one measures the token file path around it.
-test_scope.c hb_event_publish_simple the event bus is device glue with no state worth asserting here.
-stub_hal.c hb_time_source_str the device's clock and state need the hardware; a suite that asserts a console reply or a record's fields supplies them.
-stub_hal.c hb_time_unix the device's clock and state need the hardware; a suite that asserts a console reply or a record's fields supplies them.
-test_console_gate.c hb_boot_state_name the boot decision needs the manifest and the card; this suite measures what the console prints about it.
-test_console_gate.c hb_boot_trust_state the boot decision needs the manifest and the card; this suite measures what the console prints about it.
-test_console_gate.c hb_netmgr_ap_running a harness for device state this suite cannot have; the real source is deliberately not linked.
-test_console_gate.c hb_netmgr_ap_ssid a harness for device state this suite cannot have; the real source is deliberately not linked.
-test_console_gate.c hb_netmgr_effect_ap_off a harness for device state this suite cannot have; the real source is deliberately not linked.
-test_console_gate.c hb_netmgr_effect_ap_on a harness for device state this suite cannot have; the real source is deliberately not linked.
-test_console_gate.c hb_netmgr_effect_xfer_off a harness for device state this suite cannot have; the real source is deliberately not linked.
-test_console_gate.c hb_netmgr_effect_xfer_on a harness for device state this suite cannot have; the real source is deliberately not linked.
-test_console_gate.c hb_netmgr_join a harness for device state this suite cannot have; the real source is deliberately not linked.
-test_console_gate.c hb_netmgr_token a harness for device state this suite cannot have; the real source is deliberately not linked.
-test_console_gate.c hb_netmgr_xfer_enabled a harness for device state this suite cannot have; the real source is deliberately not linked.
-test_console_gate.c hb_perm_granted the scope module is hb_scope's own suite; with the real one every console write stops at 'no valid scope token' and the console's refusal becomes untestable.
-test_console_gate.c hb_scope_active a harness for device state this suite cannot have; the real source is deliberately not linked.
-test_console_gate.c hb_scope_confirmed a harness for device state this suite cannot have; the real source is deliberately not linked.
-test_console_gate.c hb_scope_current a harness for device state this suite cannot have; the real source is deliberately not linked.
-test_console_gate.c hb_scope_install_token_file a harness for device state this suite cannot have; the real source is deliberately not linked.
-test_console_gate.c hb_scope_last_refusal a harness for device state this suite cannot have; the real source is deliberately not linked.
-test_console_gate.c hb_scope_token_effects a harness for device state this suite cannot have; the real source is deliberately not linked.
-test_console_gate.c hb_sys_state the device's clock and state need the hardware; a suite that asserts a console reply or a record's fields supplies them.
-test_console_gate.c hb_sys_time_str the device's clock and state need the hardware; a suite that asserts a console reply or a record's fields supplies them.
-test_console_gate.c hb_time_clock the device's clock and state need the hardware; a suite that asserts a console reply or a record's fields supplies them.
-test_scope.c hb_time_clock the device's clock and state need the hardware; a suite that asserts a console reply or a record's fields supplies them.
+# Each line carries three things, because a reason with no exit condition becomes architecture in three months
+# and nobody can tell by looking which entries were decisions and which were drift:
+#   <test file> <symbol> <why a harness here is not a copy> || remove: <what would remove it> || blocked: <what it waits on, or permanent>
+#
+stub_hal.c hb_config_get_str hb_config is NVS-backed and no suite claims to test it; the harness supplies a RAM map so a suite can read back what it set. || remove: unknown - no exit condition written for this symbol || blocked: unknown
+stub_hal.c hb_config_get_i32 same: the RAM map stands in for NVS, and hb_config has no suite of its own - a row worth opening rather than a stub worth trusting. || remove: unknown - no exit condition written for this symbol || blocked: unknown
+stub_hal.c hb_config_set_str same: a suite that sets a value and reads it back measures the stub's map, not the device's NVS. || remove: unknown - no exit condition written for this symbol || blocked: unknown
+stub_hal.c hb_config_set_i32 same. || remove: unknown - no exit condition written for this symbol || blocked: unknown
+stub_log.c hb_log_write the log's writer needs the card and the store; the stub keeps a signature or crypto suite from linking both to print one line. || remove: nothing: the writer needs the card and the store || blocked: permanent
+stub_sys_delay.c hb_sys_delay_ms a delay is the device's clock; the stub makes a timing suite run in no time. hb_sys.c itself is not linked. || remove: nothing: a delay is the device's clock || blocked: permanent
+test_baseline.c hb_gate_check_target the gate's own suite measures the gate. This one measures what the baseline writer does with a decision, so the decision has to be the variable rather than the device's scope state, which on the host is always absent. || remove: nothing for the gate's own suite; for a caller's suite the decision has to be the variable || blocked: permanent for callers, and the gate's suite measures the real one
+test_console_gate.c hb_gate_check_target the same, for the console: with the real gate every write stops at "no valid scope token" and the console's own refusal becomes untestable. || remove: nothing for the gate's own suite; for a caller's suite the decision has to be the variable || blocked: permanent for callers, and the gate's suite measures the real one
+test_console_gate.c hb_token_covers the token's window is hb_token's suite; this one asks whether the console refused before asking for the PIN. || remove: linking hb_token.c where the token window is the question || blocked: not blocked
+test_scope.c hb_crypto_verify_msg signature verification is hb_crypto's suite; this one measures the token file path around it. || remove: linking hb_crypto.c where the token path's signature handling is the question || blocked: not blocked
+test_scope.c hb_event_publish_simple the event bus is device glue with no state worth asserting here. || remove: a suite for hb_event || blocked: not blocked
+stub_hal.c hb_time_source_str the device's clock and state need the hardware; a suite that asserts a console reply or a record's fields supplies them. || remove: nothing: a clock and a device state are what a harness is for || blocked: permanent
+stub_hal.c hb_time_unix the device's clock and state need the hardware; a suite that asserts a console reply or a record's fields supplies them. || remove: nothing: a clock and a device state are what a harness is for || blocked: permanent
+test_console_gate.c hb_boot_state_name the boot decision needs the manifest and the card; this suite measures what the console prints about it. || remove: a suite that supplies a manifest and asserts the console's boot line against hb_boottrust || blocked: the card and the manifest parser
+test_console_gate.c hb_boot_trust_state the boot decision needs the manifest and the card; this suite measures what the console prints about it. || remove: a suite that supplies a manifest and asserts the console's boot line against hb_boottrust || blocked: the card and the manifest parser
+test_console_gate.c hb_netmgr_ap_running a harness for device state this suite cannot have; the real source is deliberately not linked. || remove: unknown - no exit condition written for this symbol || blocked: unknown
+test_console_gate.c hb_netmgr_ap_ssid a harness for device state this suite cannot have; the real source is deliberately not linked. || remove: unknown - no exit condition written for this symbol || blocked: unknown
+test_console_gate.c hb_netmgr_effect_ap_off a harness for device state this suite cannot have; the real source is deliberately not linked. || remove: unknown - no exit condition written for this symbol || blocked: unknown
+test_console_gate.c hb_netmgr_effect_ap_on a harness for device state this suite cannot have; the real source is deliberately not linked. || remove: unknown - no exit condition written for this symbol || blocked: unknown
+test_console_gate.c hb_netmgr_effect_xfer_off a harness for device state this suite cannot have; the real source is deliberately not linked. || remove: unknown - no exit condition written for this symbol || blocked: unknown
+test_console_gate.c hb_netmgr_effect_xfer_on a harness for device state this suite cannot have; the real source is deliberately not linked. || remove: unknown - no exit condition written for this symbol || blocked: unknown
+test_console_gate.c hb_netmgr_join a harness for device state this suite cannot have; the real source is deliberately not linked. || remove: unknown - no exit condition written for this symbol || blocked: unknown
+test_console_gate.c hb_netmgr_token a harness for device state this suite cannot have; the real source is deliberately not linked. || remove: unknown - no exit condition written for this symbol || blocked: unknown
+test_console_gate.c hb_netmgr_xfer_enabled a harness for device state this suite cannot have; the real source is deliberately not linked. || remove: unknown - no exit condition written for this symbol || blocked: unknown
+test_console_gate.c hb_perm_granted the scope module is hb_scope's own suite; with the real one every console write stops at 'no valid scope token' and the console's refusal becomes untestable. || remove: linking hb_scope.c and hb_perm.c once the console's refusal text is the thing under test || blocked: not blocked - hb_scope has its own suite; this suite has simply never been pointed at it
+test_console_gate.c hb_scope_active a harness for device state this suite cannot have; the real source is deliberately not linked. || remove: unknown - no exit condition written for this symbol || blocked: unknown
+test_console_gate.c hb_scope_confirmed a harness for device state this suite cannot have; the real source is deliberately not linked. || remove: unknown - no exit condition written for this symbol || blocked: unknown
+test_console_gate.c hb_scope_current a harness for device state this suite cannot have; the real source is deliberately not linked. || remove: unknown - no exit condition written for this symbol || blocked: unknown
+test_console_gate.c hb_scope_install_token_file a harness for device state this suite cannot have; the real source is deliberately not linked. || remove: unknown - no exit condition written for this symbol || blocked: unknown
+test_console_gate.c hb_scope_last_refusal a harness for device state this suite cannot have; the real source is deliberately not linked. || remove: unknown - no exit condition written for this symbol || blocked: unknown
+test_console_gate.c hb_scope_token_effects a harness for device state this suite cannot have; the real source is deliberately not linked. || remove: unknown - no exit condition written for this symbol || blocked: unknown
+test_console_gate.c hb_sys_state the device's clock and state need the hardware; a suite that asserts a console reply or a record's fields supplies them. || remove: nothing: a clock and a device state are what a harness is for || blocked: permanent
+test_console_gate.c hb_sys_time_str the device's clock and state need the hardware; a suite that asserts a console reply or a record's fields supplies them. || remove: nothing: a clock and a device state are what a harness is for || blocked: permanent
+test_console_gate.c hb_time_clock the device's clock and state need the hardware; a suite that asserts a console reply or a record's fields supplies them. || remove: nothing: a clock and a device state are what a harness is for || blocked: permanent
+test_scope.c hb_time_clock the device's clock and state need the hardware; a suite that asserts a console reply or a record's fields supplies them. || remove: nothing: a clock and a device state are what a harness is for || blocked: permanent
+

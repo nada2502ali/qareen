@@ -73,11 +73,16 @@ def main():
             line = line.strip()
             if not line or line.startswith("#"):
                 continue
-            parts = line.split(None, 2)
+            head, *clauses = line.split(" || ")
+            parts = head.split(None, 2)
             if len(parts) < 3:
                 print("check_stubs: malformed line in stubs-allowed.txt: %s" % line)
                 return 1
-            allowed[(parts[0], parts[1])] = parts[2]
+            if len(clauses) != 2 or not clauses[0].startswith("remove: ") or not clauses[1].startswith("blocked: "):
+                print("check_stubs: a line needs both clauses - || remove: <what would remove it> || "
+                      "blocked: <what it waits on, or permanent>: %s" % line)
+                return 1
+            allowed[(parts[0], parts[1])] = (parts[2], clauses[0][8:], clauses[1][9:])
 
     findings = []
     for t in sorted(TESTS.glob("*.c")):
@@ -100,8 +105,9 @@ def main():
         print("check_stubs:   <suite.c> <symbol> <why a harness here is not a copy>")
         return 1
 
-    print("check_stubs: every test-local definition of a device symbol is a reasoned harness (%d allowed)"
-          % len(allowed))
+    permanent = sum(1 for v in allowed.values() if v[2] == "permanent")
+    print("check_stubs: every test-local definition of a device symbol is a reasoned harness (%d allowed, "
+          "%d permanent, %d with an exit condition)" % (len(allowed), permanent, len(allowed) - permanent))
     return 0
 
 
