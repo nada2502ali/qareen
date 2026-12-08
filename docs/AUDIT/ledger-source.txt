@@ -1,0 +1,1 @@
+the audit's ledger, dropped 2026-12-08 20:02 EET; the audit counts 147 open and 69 closed at this drop; register-open sha256 0e2a83f7, verdicts sha256 1e67e859, closes sha256 16230622

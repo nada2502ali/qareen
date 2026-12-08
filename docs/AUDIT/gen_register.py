@@ -84,7 +84,14 @@ def stamp_header(path):
     n = sum(1 for l in lines if re.match(r"^Q\d+ \|", l))
     want = ["Qareen register - open rows",
             "measured at %s: %d open, counted from the rows below, never carried forward" % (tree(), n)]
-    path.write_text("\n".join(want + lines[2:]) + "\n", encoding="utf-8")
+    # The mirror's other half: which ledger this copy came from. A stamp nobody can trace back to the
+    # audit's own count is the same defect as a row that does not name its commit, so the source line
+    # is output too, read from ledger-source.txt and never typed into the header by hand.
+    src = AUDIT / "ledger-source.txt"
+    if src.exists():
+        want.append("ledger: " + src.read_text(encoding="utf-8").strip())
+    rest = [l for l in lines[2:] if not l.startswith("ledger: ")]
+    path.write_text("\n".join(want + rest) + "\n", encoding="utf-8")
 
 
 def main():
