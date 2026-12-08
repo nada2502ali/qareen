@@ -2730,3 +2730,17 @@ change showed two whole rows and a third cut to the tops of its glyphs.
 
 Rejected: leaving compact alone and treating the strip's give-back as the payer - the give-back is 13 px
 against 35 px of leading lines, so it cannot pay for them.
+
+## On the cardputer the counters cost one of the three rows, and that is the price
+
+Stated in the owner's words: the counters now cost one of the three rows, so the cardputer shows Record,
+Bound, Expiry and Out of scope is one scroll below. That is the price of the counters being visible at all,
+and it is worth stating rather than calling it a wash.
+
+The alternative was a page title and a counters row pinned above the record, which left one row under them;
+a one-line title-plus-counters saves 17 of the 35 px and buys back nothing, which is the worst of both -
+the chrome is still paid for and the row still does not arrive. The counters belong in the record, where
+they scroll with it.
+
+The row's label is "Record", not "Radio": "Radio  NONE / NONE" reads as a statement about the radio - that
+there is no radio - when it counts what has been observed and confirmed.

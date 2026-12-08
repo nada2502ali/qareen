@@ -44,8 +44,11 @@ static void render(void)
     const bool narrow = lv_display_get_horizontal_resolution(lv_display_get_default()) < 240;
     /* The 170 px boards have the band, which says the radio state at the top of the page. Where the band is
      * dropped the record says it itself, as its own first row inside the scroll: a fixed line above the
-     * record cost the smallest board a whole row, and the record is the point of that screen. */
-    if (hb_ui_header_in_box()) hb_app_row(s_body, "Radio", hb_ui_app_axes_values(), HB_C_TXT2);
+     * record cost the smallest board a whole row, and the record is the point of that screen.
+     * The label is "Record", not "Radio": "Radio  NONE / NONE" reads as a statement about the radio - that
+     * there is no radio - when it is a count of what has been observed and confirmed. The label has to say
+     * what the numbers are. */
+    if (hb_ui_header_in_box()) hb_app_row(s_body, "Record", hb_ui_app_axes_values(), HB_C_TXT2);
     hb_app_row(s_body, "Bound", hb_scope_mode_str(), HB_C_TXT2);
     {
         char ex[48];
