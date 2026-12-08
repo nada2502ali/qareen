@@ -127,6 +127,7 @@ static inline int hb_adc1_channel_for_pin(int pin)
 
 void hb_profile_init(void);
 const hb_board_profile_t *hb_profile_active(void);
+const hb_board_profile_t *hb_profile_by_id(const char *id);
 const hb_board_profile_t *hb_profile_built(void);
 bool hb_profile_confirmed(void);
 uint32_t hb_profile_missing(void);

@@ -60,7 +60,7 @@ obj/%.o: %.c
 # written for. check_tests.py accounts for any file in the directory that is not a
 # suite, so a new test runs by construction.
 TEST_SRC := $(shell python3 ../tests/runlist.py --files)
-TEST_INCS := -I../port/include -I../../components/qareen -I../../components/qareen/src/core -I../../components/qareen/src/net -I../../components/qareen/interfaces -I../../components/qareen/boards
+TEST_INCS := -I../port/include -I../../components/qareen -I../../components/qareen/src/core -I../../components/qareen/src/ui -I../../components/qareen/src/net -I../../components/qareen/interfaces -I../../components/qareen/boards
 
 # Q203: this loop used to stop at the first suite that did not build, so a broken suite near
 # the top of the list made every suite after it silently unrun while the line above said "15

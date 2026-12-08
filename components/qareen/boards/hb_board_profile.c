@@ -75,6 +75,18 @@ void hb_profile_init(void)
             hb_size_class_name(hb_size_class_for(s_built->width, s_built->height)));
 }
 
+/* Q460: the profile a name refers to, for a caller that is drawing a board it was told to draw rather than the
+ * one this binary was built for. The render harness is that caller: it is compiled for the safe profile and told
+ * HB_BOARD, so it has to ask the generated table which surface that board has instead of keeping a second copy
+ * of the manifests in the harness. */
+const hb_board_profile_t *hb_profile_by_id(const char *id)
+{
+    if (!id || !id[0]) return NULL;
+    for (size_t i = 0; i < NPROF; i++)
+        if (strcmp(s_profiles[i].id, id) == 0) return &s_profiles[i];
+    return NULL;
+}
+
 const hb_board_profile_t *hb_profile_active(void)
 {
     /* No initialise-on-first-use guard: s_active is statically initialised to the safe profile, so it

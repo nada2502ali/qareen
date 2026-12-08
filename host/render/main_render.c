@@ -21,6 +21,7 @@
 #include "hb_config.h"
 #include "hb_trust.h"
 #include "hb_ui.h"
+#include "hb_input_indev.h"
 #include "hb_bootfault.h"
 #include "hb_log.h"
 #include <sys/stat.h>
@@ -581,7 +582,7 @@ static void dump(const char *name)
         fprintf(j, "\",\"built_at\":%ld,\"newest_src\":%ld,\"fixture\":%s,\"fixture_tag\":%s,\"dirty\":%s,\"scroll\":%d,"
                    "\"hidden\":%d,\"page_scroll\":%d,\"scroll_proves\":\"an offset, not a drag: the page can be at this "
                    "offset and its rows are whole there; it does not prove a drag moves it\",\"short\":%d,\"status_h\":%d,"
-                   "\"continues\":%d,\"storage\":\"%s\",",
+                   "\"continues\":%d,\"storage\":\"%s\",\"input\":\"%s\",",
                 (long)s_built_at, (long)s_newest_src,
                 hb_status_bar_tag_bound() ? "true" : "false",
                 hb_status_bar_tag_shown() ? "true" : "false", s_dirty ? "true" : "false", hb_app_scroll_px(), hb_app_hidden_px(), s_page_scroll,
@@ -590,7 +591,10 @@ static void dump(const char *name)
                  * record that carries it can be held to the glass: absent storage and a FAT tag in the same frame is a
                  * page claiming a volume that is not there, and that is the claim the whole session after a failed
                  * mount has to keep. */
-                hb_hal_storage_mounted() ? "mounted" : "absent");
+                hb_hal_storage_mounted() ? "mounted" : "absent",
+                /* Q460: the reader that drove the frame. A frame showing a typed character has to say it was typed
+                 * through the keypad path, or the picture proves a field was set and not that a person could type. */
+                hb_input_indev_kind());
         fprintf(j, "\"chrome\":{\"top\":%d,\"bottom\":%d},\"n\":%u,\"rects\":[",
                 hb_ui_status_height(), hb_ui_activity_height(), (unsigned)n);
         for (uint16_t i = 0; i < n; i++) {
@@ -807,6 +811,9 @@ static const scene_t SCENES[] = {
     { "04-mission-center","mission",   0, 0, NULL },
     { "05-scope-denied",  "recon",     0, 0, NULL },
     { "06-terminal",      "terminal",  0, 0, NULL },
+    /* Q460: the terminal with a word typed into it, through the reader and the indev a device uses. HB_TYPE is the
+     * keys a person would press, one per poll; the surface is the one the board's manifest declares. */
+    { "06-terminal-typed","terminal",  0, 0, NULL, 0, NULL, "HB_TYPE=hello" },
     { "07-settings",      NULL,        1, 0, NULL },
     { "08-capabilities",  NULL,        0, 0, "list" },
     { "08-capabilities-refused", NULL, 0, 0, "C17" },
@@ -1565,7 +1572,17 @@ int main(int argc, char **argv)
              * in the parent, so a scene that only set the variable here would draw the state it inherited. hb_sys_init
              * is a full re-read of every figure, so the child asks again and the frame is a frame of the state the
              * scene names. */
-            if (SCENES[i].knob) { setenv(SCENES[i].knob, "1", 1); hb_sys_init(); }
+            if (SCENES[i].knob) {
+                /* NAME=VALUE pairs, comma separated, so one scene can name more than one state. */
+                char knobs[128];
+                snprintf(knobs, sizeof knobs, "%s", SCENES[i].knob);
+                for (char *k = strtok(knobs, ","); k; k = strtok(NULL, ",")) {
+                    char *eq = strchr(k, '=');
+                    if (eq) { *eq = 0; setenv(k, eq + 1, 1); }
+                    else setenv(k, "1", 1);
+                }
+                hb_sys_init();
+            }
             if (SCENES[i].intro) {
                 if (SCENES[i].fixture) setenv("HB_BOOT_FAIL", SCENES[i].fixture, 1);
                 hb_ui_boot();
@@ -1583,6 +1600,14 @@ int main(int argc, char **argv)
                     setenv("HB_FORCE_REFUSAL", code, 1);
                 }
                 hb_ui_open_app(SCENES[i].app);
+            }
+            /* Q460: the control surface is created once the page it types into exists, so the keys are not eaten by
+             * the transition that opens it. The surface is the one the board's manifest declares, read from the
+             * generated table: the harness is built for the safe profile and told which board it is drawing, so a
+             * second copy of the manifests here would be the drift this tree keeps fixing. */
+            if (getenv("HB_TYPE")) {
+                hb_input_indev_init_for(hb_profile_by_id(getenv("HB_BOARD")));
+                hb_input_indev_attach_group(hb_ui_group());
             }
             // With the chart fixture on, give the signal trace a few polls to fill.
             settle(getenv("HB_FAKE_APS") ? 2600 : 600);

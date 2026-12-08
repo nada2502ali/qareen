@@ -1,4 +1,5 @@
 #include "hb_display.h"
+#include "hb_input_indev.h"
 #include <string.h>
 #include "esp_timer.h"
 #include "esp_heap_caps.h"
@@ -75,35 +76,9 @@ hb_result_t hb_display_init(void)
 void hb_display_tick(void) { lv_timer_handler(); }
 
 // --- input ------------------------------------------------------------------
-// An encoder with a push switch: turn moves focus, press activates it. LVGL's
-// encoder indev does the focus arithmetic; the HAL only reports what the person
-// did. A board with no control surface creates no device, and the UI keeps
-// working with whatever is on screen.
+// Q460: the reader lives in hb_reader.c (the mapping) and hb_input_indev.c (the two LVGL indevs), both of which
+// are compiled into the host build as well, so the code that consumes key, ch and shift is held by a suite and
+// exercised by the harness instead of only by a device this tree cannot build.
+void hb_display_input_init(void) { hb_input_indev_init(); }
 
-static lv_indev_t *s_indev;
-
-static void indev_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
-{
-    (void)indev;
-    hb_input_state_t st;
-    hb_hal_input_poll(&st);
-    data->enc_diff = st.ticks;
-    data->state = st.pressed ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
-    if (st.pressed_edge) data->continue_reading = false;
-}
-
-static void hb_display_input_init(void)
-{
-    hb_hal_input_init();
-    if (!hb_hal_input_present()) return;
-    s_indev = lv_indev_create();
-    lv_indev_set_type(s_indev, LV_INDEV_TYPE_ENCODER);
-    lv_indev_set_read_cb(s_indev, indev_read_cb);
-    lv_indev_set_long_press_time(s_indev, 600);
-    HB_LOGI("disp", "encoder indev ready");
-}
-
-void hb_display_attach_group(lv_group_t *g)
-{
-    if (s_indev && g) lv_indev_set_group(s_indev, g);
-}
+void hb_display_attach_group(lv_group_t *g) { hb_input_indev_attach_group(g); }

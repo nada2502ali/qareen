@@ -1,0 +1,114 @@
+#include "hb_input_indev.h"
+#include "hb_reader.h"
+#include "hb_board_profile.h"
+#include "hb_hal.h"
+
+/* Q460: what the reader said, in the two kinds of indev LVGL has for it.
+ *
+ * The reader used to copy ticks and pressed and drop key, ch and shift. On a board with keys that meant every
+ * keystroke arrived as a press on the focused widget - LVGL fills LV_KEY_ENTER for an encoder indev and zeroes
+ * enc_diff while pressed - so focus never moved and no character reached any field: the launcher was stuck on its
+ * first focusable row and the terminal could not be typed into.
+ *
+ * One poll per LVGL tick, cached, because two indevs read the same tick and the HAL's poll consumes what it
+ * reports: polling twice would hand the event to the first reader and nothing to the second.
+ */
+static lv_indev_t *s_encoder;
+static lv_indev_t *s_keypad;
+static hb_reader_out_t s_last;
+static uint32_t s_last_tick;
+static bool s_last_valid;
+
+static const hb_reader_out_t *poll_once(void)
+{
+    const uint32_t now = lv_tick_get();
+    if (!s_last_valid || now != s_last_tick) {
+        hb_input_state_t st;
+        hb_hal_input_poll(&st);
+        hb_reader_map(&st, &s_last);
+        s_last_tick = now;
+        s_last_valid = true;
+    }
+    return &s_last;
+}
+
+static void encoder_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
+{
+    (void)indev;
+    const hb_reader_out_t *o = poll_once();
+    data->enc_diff = o->ticks;
+    /* A key event belongs to the keypad indev. On a board with both (the T-Deck declares a trackball and carries a
+     * keyboard) reporting the same press here as well sends LV_KEY_ENTER to the focused widget, which submitted the
+     * word being typed one letter in: the frame said "unknown command: he". The press is the encoder's only when
+     * nothing came from the keys. */
+    const bool key = o->key != HB_RK_NONE;
+    data->state = (o->pressed && !key) ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+    if (o->pressed && !key) data->continue_reading = false;
+}
+
+static void keypad_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
+{
+    (void)indev;
+    const hb_reader_out_t *o = poll_once();
+    data->continue_reading = false;
+    data->key = 0;
+    data->state = LV_INDEV_STATE_RELEASED;
+    switch (o->key) {
+    case HB_RK_NEXT:  data->key = LV_KEY_NEXT;      break;
+    case HB_RK_PREV:  data->key = LV_KEY_PREV;      break;
+    case HB_RK_ENTER: data->key = LV_KEY_ENTER;     break;
+    case HB_RK_BACK:  data->key = LV_KEY_BACKSPACE; break;
+    /* A printable character goes to the focused widget as itself: that is what makes a field a field. */
+    case HB_RK_CHAR:  data->key = (uint32_t)(unsigned char)o->ch; break;
+    case HB_RK_NONE:
+    default: return;
+    }
+    data->state = LV_INDEV_STATE_PRESSED;
+}
+
+/* True when this profile has keys: a matrix keyboard, an I2C keyboard MCU, or a board that declares rotation and
+ * carries a keyboard beside it (the T-Deck). */
+static bool board_has_keys(const hb_board_profile_t *p)
+{
+    if (!p) return false;
+    if (p->input == HB_INPUT_KEYBOARD_I2C || p->input == HB_INPUT_KEYBOARD_MATRIX) return true;
+    return p->kb_i2c_addr > 0;
+}
+
+void hb_input_indev_init_for(const hb_board_profile_t *p)
+{
+    if (s_encoder || s_keypad) return;
+    hb_hal_input_init();
+    if (!hb_hal_input_present()) return;
+    const bool rotary = p && (p->input == HB_INPUT_ENCODER || p->input == HB_INPUT_TRACKBALL);
+    if (board_has_keys(p)) {
+        s_keypad = lv_indev_create();
+        lv_indev_set_type(s_keypad, LV_INDEV_TYPE_KEYPAD);
+        lv_indev_set_read_cb(s_keypad, keypad_read_cb);
+        lv_indev_set_long_press_time(s_keypad, 600);
+    }
+    if (rotary || !s_keypad) {
+        s_encoder = lv_indev_create();
+        lv_indev_set_type(s_encoder, LV_INDEV_TYPE_ENCODER);
+        lv_indev_set_read_cb(s_encoder, encoder_read_cb);
+        lv_indev_set_long_press_time(s_encoder, 600);
+    }
+}
+
+/* Which reader is driving the frame, for the record. A frame that was typed into says so, and a check can hold a
+ * keyboard board to the keypad path rather than to whatever the harness happened to create. */
+const char *hb_input_indev_kind(void)
+{
+    if (s_keypad) return "keypad";
+    if (s_encoder) return "encoder";
+    return "none";
+}
+
+void hb_input_indev_init(void) { hb_input_indev_init_for(hb_profile_active()); }
+
+void hb_input_indev_attach_group(lv_group_t *g)
+{
+    if (!g) return;
+    if (s_encoder) lv_indev_set_group(s_encoder, g);
+    if (s_keypad) lv_indev_set_group(s_keypad, g);
+}

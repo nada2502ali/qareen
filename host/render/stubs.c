@@ -18,6 +18,8 @@
 #include "freertos/semphr.h"
 #include "hb_scope.h"
 #include "hb_perm.h"
+#include "hb_input_indev.h"
+#include "hb_hal.h"
 #include "hb_config.h"
 #include "hb_hal.h"
 #include "hb_evidence.h"
@@ -181,7 +183,37 @@ bool hb_task_should_stop(hb_task_t *t) { (void)t; return true; }
 void hb_task_finish(hb_task_t *t) { (void)t; }
 
 // ---- display (the harness owns its own display; the UI still calls this) -----
-void hb_display_attach_group(lv_group_t *g) { (void)g; }
+void hb_display_attach_group(lv_group_t *g) { hb_input_indev_attach_group(g); }
+
+// ---- input (Q460): the harness's control surface ----------------------------
+/* The HAL's poll is the device's. Here the keys a person would press come from HB_TYPE, one per poll, so a frame
+ * can show a character that arrived through the same reader and the same indev the device uses, instead of a
+ * field a fixture wrote into. A frame of a typed character is worth nothing if the typing went round the path
+ * that was broken. */
+static const char *s_type;
+static size_t s_type_i;
+static bool s_down;
+
+void hb_hal_input_init(void) { s_type = getenv("HB_TYPE"); s_type_i = 0; s_down = false; }
+bool hb_hal_input_present(void) { return s_type && s_type[0]; }
+void hb_hal_input_poll(hb_input_state_t *out)
+{
+    if (!out) return;
+    memset(out, 0, sizeof *out);
+    if (!s_type) return;
+    /* A key goes down and comes up: a surface that stays pressed for the whole word is one press as far as a widget
+     * is concerned, and it typed one letter and stopped. */
+    if (s_down) { s_down = false; out->released_edge = true; return; }
+    if (s_type_i >= strlen(s_type)) return;
+    const char c = s_type[s_type_i++];
+    s_down = true;
+    if (c == '\n' || c == '\r') out->key = HB_KEY_PRESS;
+    else if (c == '\b') out->key = HB_KEY_BACK;
+    else if (c == '\t') out->key = HB_KEY_NEXT;
+    else { out->key = HB_KEY_CHAR; out->ch = c; }
+    out->pressed = true;
+    out->pressed_edge = true;
+}
 
 // ---- capture stats ----------------------------------------------------------
 void hb_hal_wifi_capture_stats(uint32_t *frames, uint32_t *drops)

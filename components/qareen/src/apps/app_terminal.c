@@ -6,6 +6,7 @@
 #include "hb_perm.h"
 #include "hb_app.h"
 #include "hb_event.h"
+#include "hb_ui.h"
 #include <stdio.h>
 #include <stdarg.h>
 #include <string.h>
@@ -129,6 +130,27 @@ static void make_cb(lv_event_t *e)
     run(name);
 }
 
+/* Q460: the page said "type a command below" and there was nothing to type in. Every command was a chip on the
+ * bar, the reader had no field to hand a character to, and a keyboard board could not put one anywhere: a terminal
+ * with no input line is a list of buttons wearing a shell's copy. The line is one row, in the micro face, focused
+ * when the page opens, and Enter runs what it holds through the same dispatcher the chips use - so a typed command
+ * is the same command, with the same permission check, as a pressed one. */
+static lv_obj_t *s_in;
+
+static void in_ready_cb(lv_event_t *e)
+{
+    lv_obj_t *ta = lv_event_get_target(e);
+    const char *txt = lv_textarea_get_text(ta);
+    if (txt && txt[0]) {
+        char name[32];
+        snprintf(name, sizeof name, "%s", txt);
+        /* A trailing space and its arguments are the command's business; the dispatcher matches the name. */
+        for (char *c = name; *c; c++) if (*c == ' ') { *c = 0; break; }
+        run(name);
+    }
+    lv_textarea_set_text(ta, "");
+}
+
 static lv_obj_t *view(lv_obj_t *parent)
 {
     // Heights from the region the page will get (D93), the same shape as the app
@@ -141,14 +163,31 @@ static lv_obj_t *view(lv_obj_t *parent)
         hb_button_sm(bar, CMDS[i].name, CMDS[i].perm ? HB_C_CYAN : HB_C_BLUE, make_cb, (void *)CMDS[i].name);
     lv_obj_update_layout(bar);
     const int body_h = hb_app_body_for((int)lv_obj_get_height(bar));
-    lv_obj_t *p = hb_app_panel(parent, "HB SHELL", body_h);
-    lv_obj_t *body = hb_app_body_h(p, body_h);
+    /* The input line takes its row from the body rather than being added under it: the body is fitted to what is
+     * left, and a field created after the fit is a field below the fold - which is how the first version of this
+     * line drew nothing at all on any board. */
+    const int in_h = 22;
+    lv_obj_t *p = hb_app_panel(parent, "HB SHELL", body_h - in_h);
+    lv_obj_t *body = hb_app_body_h(p, body_h - in_h);
     lv_obj_move_to_index(p, 0);
     s_out = lv_label_create(body);
     lv_label_set_text(s_out, "QAREEN shell\n> type a command below\n");
     hb_theme_label(s_out, HB_C_CYAN, hb_fonts()->f_xs);
     lv_obj_set_width(s_out, lv_pct(100));
     lv_label_set_long_mode(s_out, LV_LABEL_LONG_WRAP);
+    s_in = lv_textarea_create(p);
+    lv_obj_align(s_in, LV_ALIGN_BOTTOM_MID, 0, 0);
+    lv_obj_set_height(s_in, in_h);
+    lv_textarea_set_one_line(s_in, true);
+    lv_textarea_set_placeholder_text(s_in, "> type a command");
+    lv_textarea_set_max_length(s_in, 40);
+    lv_obj_set_width(s_in, lv_pct(100));
+    lv_obj_set_style_text_font(s_in, hb_fonts()->f_xs, 0);
+    lv_obj_set_style_bg_opa(s_in, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_side(s_in, LV_BORDER_SIDE_BOTTOM, 0);
+    lv_obj_add_event_cb(s_in, in_ready_cb, LV_EVENT_READY, NULL);
+    lv_group_add_obj(hb_ui_group(), s_in);
+    lv_group_focus_obj(s_in);
     s_buf[0] = 0;
     out("QAREEN shell\n> commands are permission checked\n");
     hb_app_body_fit(body);
