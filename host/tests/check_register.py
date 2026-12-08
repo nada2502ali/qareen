@@ -129,6 +129,10 @@ def main():
     if gen.returncode != 0:
         print("check_register: gen_register.py failed: %s" % (gen.stderr or gen.stdout).strip())
         return 1
+    if "register-open.txt's header was rewritten" in gen.stdout:
+        bad = 1
+        print("check_register: the open register's own header disagreed with its rows and was rewritten; "
+              "a hand-typed count in the ledger is a count nothing can fail on")
     if "is current" not in gen.stdout:
         bad = 1
         print("check_register: docs/REGISTER.md did not match the ledger and was regenerated; "

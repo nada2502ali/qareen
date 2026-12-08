@@ -1,5 +1,5 @@
 Qareen register - open rows
-measured at 3ebb9f9: 140 open, counted from the rows below, never carried forward
+measured at ff6e8c8: 141 open, counted from the rows below, never carried forward
 closed: derived, see the method section (a row counts as closed when it carries a close statement in the findings file and is not in the rows above)
 Q220 | open | measured@a351453 | every web refusal answers 401, including "file transfer is off"
 Q266 | open | read@unknown | the strip knob HB_STRIP_NO_SIM is never set by the sweep

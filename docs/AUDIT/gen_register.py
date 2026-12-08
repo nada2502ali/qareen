@@ -16,6 +16,7 @@ variants of that word produced three different wrong counts in one day.
 """
 import pathlib
 import re
+import subprocess
 import sys
 
 AUDIT = pathlib.Path(__file__).resolve().parent
@@ -50,6 +51,33 @@ def baseline():
     if not p.exists():
         return []
     return [int(l) for l in p.read_text(encoding="utf-8").split() if l.isdigit()]
+
+
+def tree() -> str:
+    """The commit the counts were taken at, or "unknown" in a tree with no history - the rule the verdicts
+    header already follows: a figure from a tree nobody can name is a figure about no tree."""
+    try:
+        return subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT,
+                              capture_output=True, text=True, check=True).stdout.strip() or "unknown"
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        return "unknown"
+
+
+def rewrite_open_header(n: int, commit: str) -> bool:
+    """register-open.txt:2 carried "measured at 3ebb9f9: 140 open" by hand while the file held 141 rows.
+    The count is derived from the rows, so it is written from them, and check_register.py fails when the line
+    and the rows disagree - the same shape as the verdicts header, one file over."""
+    path = AUDIT / "register-open.txt"
+    lines = path.read_text(encoding="utf-8").split("\n")
+    want = "measured at %s: %d open, counted from the rows below, never carried forward" % (commit, n)
+    for i, line in enumerate(lines):
+        if line.startswith("measured at "):
+            if line == want:
+                return False
+            lines[i] = want
+            path.write_text("\n".join(lines), encoding="utf-8")
+            return True
+    sys.exit("gen_register: register-open.txt has no 'measured at' header line")
 
 
 def main():
@@ -125,6 +153,8 @@ def main():
     out.append("")
     out.append(" ".join("Q%d" % n for n in sorted(base)) or "none")
     out.append("")
+    if rewrite_open_header(len(open_rows), tree()):
+        print("gen_register: register-open.txt's header was rewritten from its rows (Q454)")
     text = "\n".join(out)
     if OUT.exists() and OUT.read_text(encoding="utf-8") == text:
         print("gen_register: docs/REGISTER.md is current (%d open, %d closed, %d folded, %d untracked)"
