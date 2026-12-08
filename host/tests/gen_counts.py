@@ -15,9 +15,22 @@ REG = ROOT / "docs/REGISTER.md"
 QUE = ROOT / "docs/PLAN/QUEUE.md"
 
 
+NO_GIT = "0000000"
+
+
 def sha() -> str:
-    return subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT,
-                          capture_output=True, text=True, check=True).stdout.strip()
+    """The commit the header names, or NO_GIT when this tree has no history.
+
+    A tree extracted from an archive has no .git, and this used to die there with git's exit 128
+    before the first count was compared - so `make tests` could not run on a tarball at all, and a
+    reviewer who ran it saw a red that said nothing about the code. The counts are read from the
+    files and can still be checked; only the stamp cannot. NO_GIT is seven zeros so the same
+    counts-only comparison strips it from both sides."""
+    try:
+        return subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT,
+                              capture_output=True, text=True, check=True).stdout.strip()
+    except (subprocess.CalledProcessError, FileNotFoundError):
+        return NO_GIT
 
 
 def register_counts() -> dict:
@@ -69,6 +82,12 @@ def main() -> int:
     rc, qc = register_counts(), queue_counts()
     want_reg = register_header(rc, commit)
     want_que = queue_header(qc, commit)
+    if commit == NO_GIT:
+        if not check:
+            print("gen_counts: this tree has no git history, so a header cannot be stamped with the "
+                  "commit it was counted at. Nothing written.")
+            return 1
+        print("gen_counts: no git history here - the commit stamp is not checked, the counts are")
     if check:
         # The counts must match the rows. The commit stamp cannot: the header is written before the
         # commit that carries it, so it names the parent by construction. It is there to tell a reader
