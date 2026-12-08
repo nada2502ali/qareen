@@ -67,6 +67,7 @@ TEST_INCS := -I../port/include -I../../components/qareen -I../../components/qare
 # suites run". It now runs everything, counts what ran and what failed, and prints both.
 tests:
 	@python3 check_srcset.py
+	@python3 ../tests/check_stubs.py
 	@python3 ../tests/check_tests.py
 	@mkdir -p /tmp/hb-tests
 	@set -- $(TEST_SRC); total=$$#; ran=0; failed=0; skipped=0; bad=""; for t in $(TEST_SRC); do \
