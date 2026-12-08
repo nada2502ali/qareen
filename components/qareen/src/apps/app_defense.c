@@ -5,6 +5,7 @@
 #include "hb_rsn.h"
 #include "hb_detect.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #ifndef HB_HOST_BUILD
 #include "esp_timer.h"
@@ -172,6 +173,12 @@ static void stop_monitor(void)
 
 static void refresh(void)
 {
+#ifdef HB_HOST_BUILD
+    /* Q397: a state the harness cannot produce is a branch no frame draws. This is the fixture that lets the
+     * caveat be rendered; it is a fixture and is labelled as one, and it says nothing about whether the state is
+     * reachable on a device. */
+    if (getenv("HB_FAKE_DEAUTH")) { s_deauth = (uint32_t)atoi(getenv("HB_FAKE_DEAUTH")); s_frames = 120; s_monitoring = true; }
+#endif
     if (!s_list) return;
     lv_obj_clean(s_list);
     // Re-added on every rebuild: the caveat is part of the list, not decoration.
@@ -229,6 +236,21 @@ static void refresh(void)
     else
         hb_app_row(s_list, "Claim", hb_claim_label(hb_claim_from_rules(s_deauth > 0 ? 1 : 0, s_deauth > 0)),
                    s_deauth ? HB_C_WARN : HB_C_DISABLED);
+    /* Q397: every rule carries a false-positive caveat and nothing drew it - the detector could be shown with
+     * the caveat built and never with it read, on a device that sells honest records. Drawn only for a rule whose
+     * count is non-zero, so a quiet network carries no column of caveats, and below the Claim row because the
+     * verdict is the one row that must not move: the body is a scrolling list, so the caveat costs scroll. */
+    if (s_deauth > 0) {
+        char fp[200];
+        snprintf(fp, sizeof fp, "Deauth: also %s.", hb_rule_false_positives(HB_RULE_DEAUTH));
+        hb_app_note(s_list, fp, HB_C_TXT2);
+    }
+    if (s_twin > 0) {
+        char fp[200];
+        snprintf(fp, sizeof fp, "Second BSSID: also %s.", hb_rule_false_positives(HB_RULE_TWIN_BSSID));
+        hb_app_note(s_list, fp, HB_C_TXT2);
+    }
+
     // Per-BSS frame counts. Not an association list: it is what was heard.
     for (int i = 0; i < s_nbss && i < 3; i++) {
         snprintf(b, sizeof(b), "%02x:%02x %u frames", s_bss[i].bssid[4], s_bss[i].bssid[5],

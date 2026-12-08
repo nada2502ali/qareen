@@ -69,6 +69,7 @@ tests:
 	@python3 check_srcset.py
 	@python3 ../tests/check_stubs.py
 	@python3 ../tests/check_hooks.py
+	@python3 ../tests/check_reach.py
 	@python3 ../tests/check_queue.py
 	@python3 ../tests/check_tests.py
 	@mkdir -p /tmp/hb-tests
