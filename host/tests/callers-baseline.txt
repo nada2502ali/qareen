@@ -45,7 +45,6 @@ hb_proto_by_id  components/qareen/src/core/hb_proto.c  no caller found at the ga
 hb_proto_table  components/qareen/src/core/hb_proto.c  no caller found at the gate's first run
 hb_scope_install_token  components/qareen/src/core/hb_scope.c  no caller found at the gate's first run
 hb_scope_parse_cidr  components/qareen/src/core/hb_scope.c  no caller found at the gate's first run
-hb_scope_token_effects  components/qareen/src/core/hb_scope.c  found by the one-line-body parser fix (Q257); not yet wired or deleted
 hb_scope_token_valid  components/qareen/src/core/hb_scope.c  no caller found at the gate's first run
 hb_cap_decode  components/qareen/src/core/hb_store.c  no caller found at the gate's first run
 hb_cap_encode  components/qareen/src/core/hb_store.c  no caller found at the gate's first run
@@ -75,3 +74,6 @@ hb_proto_encode  multi-line definition the gate could not see until its parser w
 hb_crypto_sign_rsa  multi-line definition the gate could not see until its parser was fixed (2026-12-07): same, the RSA path
 hb_crypto_sign  multi-line definition the gate could not see until its parser was fixed (2026-12-07): signing for station tooling; the device holds no private key (Q96)
 hb_chain_verify  multi-line definition the gate could not see until its parser was fixed (2026-12-07): the replay a verifier would use; no device path verifies a chain yet, hb_claims.h says so
+hb_console_line  components/qareen/src/core/hb_console.c  feeds the console one line at a time on the host (Q333); no host harness calls it yet, so the host console path is written and unreachable - wire it or delete it
+hb_evidence_in_flight  components/qareen/src/core/hb_evidence.c  read by test_evidence_lock.c to prove the writer lock; the Evidence page will show it when that button lands
+hb_evidence_in_flight_peak  components/qareen/src/core/hb_evidence.c  same: the peak is the proof that two writers never overlap
