@@ -241,15 +241,23 @@ static const char *const *expect_for(const char *name, const char *app)
  * written nothing, the sweep's glob matched nothing, and it printed "0 frames, 0
  * failed" and exited 0. A clean run that checked nothing is the worst report a
  * harness can give (audit Q43). */
-#define HB_OUT_DIR "/tmp/hb-render"
-#define HB_OUT_MANIFEST HB_OUT_DIR "/frames.txt"
+#define HB_OUT_DIR_DEFAULT "/tmp/hb-render"
+
+/* The directory is the caller's when the caller names one (HB_OUT_DIR): a checker that renders a
+ * frame and then reads the file beside it owns that directory, or it reads whatever the last
+ * process left there. The shared default stays for the sweep, which writes every frame into it. */
+static const char *out_dir(void)
+{
+    const char *d = getenv("HB_OUT_DIR");
+    return (d && d[0]) ? d : HB_OUT_DIR_DEFAULT;
+}
 
 static int out_dir_ready(void)
 {
     static int ready = -1;
     if (ready < 0) {
-        if (mkdir(HB_OUT_DIR, 0777) != 0 && errno != EEXIST) {
-            fprintf(stderr, "cannot create %s: %s\n", HB_OUT_DIR, strerror(errno));
+        if (mkdir(out_dir(), 0777) != 0 && errno != EEXIST) {
+            fprintf(stderr, "cannot create %s: %s\n", out_dir(), strerror(errno));
             ready = 0;
         } else {
             ready = 1;   // the caller clears the manifest per board, not per process
@@ -260,7 +268,9 @@ static int out_dir_ready(void)
 
 static void manifest_add(const char *name)
 {
-    FILE *m = fopen(HB_OUT_MANIFEST, "a");
+    char mpath[320];
+    snprintf(mpath, sizeof(mpath), "%s/frames.txt", out_dir());
+    FILE *m = fopen(mpath, "a");
     if (!m) return;
     fprintf(m, "%s\n", name);
     fclose(m);
@@ -324,7 +334,7 @@ static void dump(const char *name)
     lv_obj_invalidate(lv_screen_active());
     lv_refr_now(NULL);
     char path[256];
-    snprintf(path, sizeof(path), "/tmp/hb-render/%s.ppm", name);
+    snprintf(path, sizeof(path), "%s/%s.ppm", out_dir(), name);
     FILE *f = fopen(path, "wb");
     if (!f) { printf("cannot write %s\n", path); return; }
     fprintf(f, "P6\n%d %d\n255\n", W, H);
@@ -341,7 +351,7 @@ static void dump(const char *name)
     // The layout report goes out beside the frame: every box, string and glyph
     // with its measured width, for the checker to assert against
     // (docs/LAYOUT.md section 5).
-    snprintf(path, sizeof(path), "/tmp/hb-render/%s.layout", name);
+    snprintf(path, sizeof(path), "%s/%s.layout", out_dir(), name);
     FILE *j = fopen(path, "w");
     if (j) {
         uint16_t n = 0;

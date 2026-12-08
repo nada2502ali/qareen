@@ -14,7 +14,7 @@ Two states, each with a rule that can fail:
 
     ./check_time_surfaces.py [--render PATH] [--boards a,b] [--outdir DIR]
 """
-import argparse, json, os, re, subprocess, sys
+import argparse, json, os, re, subprocess, sys, tempfile, time
 
 TIME = re.compile(r"^\d{1,2}:\d{2}$")
 MARKER = re.compile(r"^(--|--:--|)$")
@@ -22,17 +22,36 @@ FRAME = "07-settings"
 
 
 def frame(render, board, outdir, snp):
-    env = dict(os.environ, HB_BOARD=board)
+    """Render one frame and return (layout, error).
+
+    The layout is only accepted when this call wrote it: the file is removed first, and afterwards
+    it must exist and be newer than the run started. A checker that reads a file it did not write
+    reports on the last process's frame, and the failure it prints then names the wrong cause. That
+    is the scene runner at Q256 (a missing frame counted as green) with the sign flipped: a stale
+    frame counted as red. The directory is this check's own (HB_OUT_DIR), so no other render can
+    hand it a frame either."""
+    env = dict(os.environ, HB_BOARD=board, HB_OUT_DIR=outdir)
     env.pop("HB_CLOCK_SNTP", None)
     if snp:
         env["HB_CLOCK_SNTP"] = "1"
+    path = os.path.join(outdir, FRAME + ".layout")
+    if os.path.exists(path):
+        os.unlink(path)
+    t0 = time.time()
     r = subprocess.run([render, FRAME], env=env, capture_output=True, text=True,
                        cwd=os.path.dirname(render))
-    path = os.path.join(outdir, FRAME + ".layout")
-    if r.returncode != 0 or not os.path.exists(path):
-        return None
+    if r.returncode != 0:
+        last = (r.stderr.strip().splitlines() or ["no message"])[-1]
+        return None, "the render exited %d: %s" % (r.returncode, last)
+    if not os.path.exists(path):
+        return None, "the render exited 0 and wrote no %s.layout" % FRAME
+    if os.path.getmtime(path) < t0 - 1.0:
+        return None, "the layout on disk predates this run - it is not this frame"
     with open(path) as f:
-        return json.load(f)
+        d = json.load(f)
+    if d.get("board") != board:
+        return None, "the layout says board %r, this run asked for %r" % (d.get("board"), board)
+    return d, None
 
 
 def strip_label(d):
@@ -62,14 +81,17 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--render", default="./render")
     ap.add_argument("--boards", default="cardputer,t-deck")
-    ap.add_argument("--outdir", default="/tmp/hb-render")
+    ap.add_argument("--outdir", default=None,
+                    help="directory for the frames; default is a private one for this run")
     a = ap.parse_args()
     render = os.path.abspath(a.render)
+    outdir = a.outdir or tempfile.mkdtemp(prefix="hb-time-surfaces-")
+    os.makedirs(outdir, exist_ok=True)
     fails = 0
     for board in [b for b in a.boards.split(",") if b]:
-        d = frame(render, board, a.outdir, snp=False)
+        d, err = frame(render, board, outdir, snp=False)
         if d is None:
-            print("FAIL %s: %s did not render" % (board, FRAME)); fails += 1; continue
+            print("FAIL %s: %s" % (board, err)); fails += 1; continue
         drawn = [(t["t"], t["x1"], t["y1"]) for t in d["texts"] if TIME.match(t["t"])]
         if drawn:
             print("FAIL %s unsynced: a time is drawn where the device has none: %s" %
@@ -85,9 +107,9 @@ def main():
                   (board, st["t"], row["t"]))
             fails += 1
 
-        d2 = frame(render, board, a.outdir, snp=True)
+        d2, err2 = frame(render, board, outdir, snp=True)
         if d2 is None:
-            print("FAIL %s: the synced frame did not render" % board); fails += 1; continue
+            print("FAIL %s synced: %s" % (board, err2)); fails += 1; continue
         st2, row2 = strip_label(d2), clock_row(d2)
         if st2 is None or row2 is None:
             print("FAIL %s synced: no strip clock or no Clock row to compare" % board)
