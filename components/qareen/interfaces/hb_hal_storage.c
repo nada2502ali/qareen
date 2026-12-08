@@ -106,7 +106,7 @@ bool hb_hal_storage_alias(const char *dir, const char *name, char *out, size_t n
     char fpath[320];
     const int w = snprintf(fpath, sizeof fpath, "0:%s", rel[0] ? rel : "/");
     if (w < 0 || w >= (int)sizeof fpath) return false;
-    DIR_ d;
+    FF_DIR d;
     if (f_opendir(&d, fpath) != FR_OK) return false;
     FILINFO fi;
     bool found = false;
