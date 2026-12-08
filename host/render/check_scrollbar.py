@@ -107,8 +107,9 @@ def main() -> int:
                 x1, y1k, x2, y2k = key
                 if x1 is None or x2 is None:
                     continue
-                # The bar sits at the container's right edge, and its rows lie inside the container.
-                if x2 - 8 <= x <= x2 + 2 and y0 <= y2k and y1 >= y1k:
+                # The bar sits at the container's right edge and its rows lie inside it - contained, not merely
+                # overlapping: a bar taller than the box it is compared with belongs to something else.
+                if x2 - 8 <= x <= x2 + 2 and y0 >= y1k and y1 <= y2k:
                     area = (x2 - x1) * (y2k - y1k)
                     if best is None or area < best[0]:
                         best = (area, key)
