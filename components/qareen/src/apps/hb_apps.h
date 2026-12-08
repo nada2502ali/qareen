@@ -14,6 +14,7 @@ int hb_app_region_h(void);
  * carries. The note is reset at the
  * start of every page, so a page never shows a condition from the page before it. */
 int hb_app_bar_overflow(void);
+int hb_app_short_px(void);      // px the body is short of the record's three rows, 0 when it is not
 int hb_app_label_overflow(void);
 void hb_app_bar_check(lv_obj_t *bar);
 int hb_app_body_compact(void);

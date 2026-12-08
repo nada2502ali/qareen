@@ -131,6 +131,11 @@ for b in $BOARDS; do
       check "$b $(basename "$f" .layout)" "$f" "${f%.layout}.ppm"
     done
   done
+  # Q284: the body's shortfall had no reader. It is in the record and, when it is not zero, in the page's note;
+  # this holds the two together for every frame this board just wrote - scenes, apps and the extra screens.
+  if ! python3 check_short.py "$b" /tmp/hb-render; then
+    echo "FAIL $b: the body's shortfall is not in the record, or the page does not say it"; fail=$((fail+1))
+  fi
   # Q286: how far each page scrolls. It used to be drawn on the glass as "CUT nPX", where it was false for
   # eight of the nine pages it appeared on: a page that scrolls has lost nothing, the row is reachable. It is a
   # number here instead, per page and per board, so it stays visible and can be reduced.

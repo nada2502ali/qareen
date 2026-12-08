@@ -48,9 +48,15 @@ lv_obj_t *hb_app_panel(lv_obj_t *parent, const char *title, int h)
 int hb_app_region_h(void) { return hb_ui_app_region(); }
 
 static int s_compact;      /* the last body_for call had to go compact */
+static void fit_note(const char *fmt, ...);   /* Q284: the body's shortfall is one of the losses it names */
 static int s_shortfall;    /* px the record is short of three rows, 0 when it is not */
 
 int hb_app_body_compact(void) { return s_compact; }
+/* Q284: the shortfall was computed and read by nothing. It is the number of pixels by which the body is
+ * short of the three rows the design says a record gets, so it is the page's own statement that it is
+ * showing less than it was built to show. Two readers: the note the page draws (below), and the record the
+ * frame carries, which the sweep holds to it. */
+int hb_app_short_px(void) { return s_shortfall; }
 
 int hb_app_body_for(int bar_h)
 {
@@ -95,6 +101,10 @@ int hb_app_body_for(int bar_h)
     int body = (avail / rh) * rh;
     if (body < rh) body = rh;
     s_shortfall = body < floor_px ? floor_px - body : 0;
+    /* A body that cannot hold the record's three rows has lost the same kind of thing a bar that does not fit
+     * has: the page is not as designed. The note says how many pixels, because "short" without a number is a
+     * claim nobody can check. */
+    if (s_shortfall) fit_note("BODY %dPX", s_shortfall);
     (void)lh;
     return body;
 }
