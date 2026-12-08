@@ -56,6 +56,10 @@ int main(void)
     hb_time_init();
     const char *strip = hb_sys_time_str();
     check("an undisciplined clock draws no time", strcmp(strip, "--:--") == 0, true);
+    /* Q448: the date half of the same rule, which had no assertion anywhere until now. hb_sys_date_str()
+     * is what hb_evidence.c stamps a case id with, and its rule is the time's rule: an undisciplined clock
+     * names no day. A stub registration in the evidence suites claimed this suite covered it; it did not. */
+    check("an undisciplined clock names no date", strcmp(hb_sys_date_str(), "--") == 0, true);
 
     hb_sys_init();
     hb_sys_tick();
@@ -84,6 +88,7 @@ int main(void)
     check("the sync state is reachable", hb_time_clock() == HB_CLOCK_SNTP, true);
     check("a synced clock draws a time", strcmp(hb_sys_time_str(), "--:--") != 0, true);
     check("a synced clock draws the pinned time", strcmp(hb_sys_time_str(), "14:07") == 0, true);
+    check("a synced clock names the pinned date", strcmp(hb_sys_date_str(), "700101") == 0, true);
     check("the state reports a set clock after a sync",
           strcmp(hb_sys_state()->clock_set ? hb_sys_time_str() : "--", "14:07") == 0, true);
 
