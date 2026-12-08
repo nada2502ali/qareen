@@ -43,8 +43,11 @@ const char *hb_trust_refusal(hb_trust_state_t s)
     case HB_TRUST_TRUSTED:
         return NULL;   /* allowed when the key matches; a mismatch has its own sentence */
     case HB_TRUST_NO_CARD:
-        return "refused: the device needs the card its evidence is written to - insert the case "
-               "card and try again";
+        /* "the case card" was a term the operator has not met: the rest of the product says "the
+         * card" - "Check the card, then start it again". A refusal that sends someone looking for a
+         * thing they cannot name is a refusal they will ignore. */
+        return "refused: the device needs the card its evidence is written to - insert that card "
+               "and try again";
     case HB_TRUST_LOST:
         return "refused: the chain records a trusted key this device no longer has. That is loss, "
                "not a new device. Replace the trusted key from Settings or the console.";
