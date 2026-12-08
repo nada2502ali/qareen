@@ -42,7 +42,7 @@ static void page_init(lv_obj_t *parent)
     lv_obj_set_style_pad_row(parent, 2, 0);
     lv_obj_set_flex_flow(parent, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_scroll_dir(parent, LV_DIR_VER);
-    lv_obj_set_scrollbar_mode(parent, LV_SCROLLBAR_MODE_ACTIVE);
+    lv_obj_set_scrollbar_mode(parent, LV_SCROLLBAR_MODE_AUTO);
     lv_obj_set_style_width(parent, 4, LV_PART_SCROLLBAR);
     lv_obj_set_style_bg_color(parent, hb_hex(HB_C_TXT2), LV_PART_SCROLLBAR);
     lv_obj_set_style_bg_opa(parent, LV_OPA_70, LV_PART_SCROLLBAR);
