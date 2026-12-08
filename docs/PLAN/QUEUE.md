@@ -406,7 +406,7 @@ static, or a caller outside the file wants the full event. Read the callers of `
 Closed at `7bdd85d`: it is `publish_full()` and static, and its header declaration is gone - the wrapper is the
 surface.
 
-**11j. The trust decision is only called from its own file.** `tree` **Done at this commit.** **State:** closed @ this commit.
+**11j. The trust decision is only called from its own file.** `tree` **Done at this commit.** **State:** closed @ f968cc8.
 `hb_trust_decide()` (`hb_trust.c:10`) is called at :147 inside the same file. It is the function that decides
 UNPROVEN/TRUSTED, and nothing outside the file can ask it. Either the verify path should ask (a real caller, and the
 first-use screen already says "Trusted from now on" - the reader exists in prose), or it is static.
