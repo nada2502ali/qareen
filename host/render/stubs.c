@@ -174,6 +174,7 @@ void stub_task_set_start_result(hb_result_t r) { s_task_start = r; }
 hb_result_t hb_task_start(hb_task_t *t, const char *n, void (*fn)(void *), void *a, uint32_t st, int pr)
 { (void)t; (void)n; (void)fn; (void)a; (void)st; (void)pr; return s_task_start; }
 void hb_task_cancel(hb_task_t *t) { (void)t; }
+void hb_task_set_exit(hb_task_t *t, hb_task_exit_fn cb, void *ctx) { (void)t; (void)cb; (void)ctx; }
 bool hb_task_should_stop(hb_task_t *t) { (void)t; return true; }
 void hb_task_finish(hb_task_t *t) { (void)t; }
 

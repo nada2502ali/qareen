@@ -37,3 +37,18 @@ for a row that adds an API, and it is to be said in the commit rather than dress
 
 Q407 (the double radio release) is a separate commit with Q401: the stop path has to consult `hb_task_should_stop`
 and let the worker be the only releaser before a crash callback can tell a stop from a fault.
+
+## An idea this item does not build: a body that never returns
+
+The host pump takes a bound, and the bound is on dispatches, not on time. `hb_rtos_pump(n)` runs up to `n`
+recorded bodies and then reports `not_done` as a measured failure. That catches a body that returns wrong and a
+queue that never drains. It cannot catch a body that hangs: the pump is the caller's own thread, so a body that
+never returns never gives the pump back, and there is nothing to time out.
+
+A real timeout needs the body to run somewhere the test can abandon - a forked process, or a thread with a
+watchdog that can kill it. Both are outside what this suite does today, and both are a bigger change than the
+item that needed them: the crash counter only had to learn the difference between a return and a cancel, and it
+does that without a runner.
+
+So it waits here, written down and not built. It is not a defect in Q400 and not a row: it is the next thing a
+suite would need if a body's own liveness ever becomes the property under test.

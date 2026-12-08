@@ -1,6 +1,6 @@
 # The queue
 
-41 items: 5 closed, 2 partly done, 34 open, counted from the **State:** line on each item below.
+42 items: 6 closed, 2 partly done, 34 open, counted from the **State:** line on each item below.
 
 Register at the same commit: 67 open, 35 closed at a351453. The two figures are different things and are not added
 together - the queue is planned work, the register is defects, and one piece of work can be both an item and a row
@@ -348,6 +348,22 @@ is compiled by the device build and by `render-crypto`, and no test walks it, wh
 name. It needs mbedtls in the suite, so it is the one item here whose test decides how the suite is built.
 *Why here:* it is the row C03, it is tree work, and the first-use screen is now a path that ends at a key no verifier
 has been shown to use on a real token.
+
+**11d. A task that ended, and no way to tell that from a task that crashed.** `tree` **Done at `801095f`.** **State:** closed @ 801095f.
+`hb_app_note_crash()` and the restart-once rule existed with no caller, and nothing in the tree could separate a body
+that returned from one that was asked to stop: both left `running` false and neither said why. `hb_task` gains an
+exit callback called after the body returns and before the task clears running; Wi-Fi and BLE register one that reads
+the cancel flag and counts a crash only when nobody asked for the stop. `hb_app_crashes_for()` gives the count a
+reader and the Wi-Fi page shows `FAILED xN` in danger colour, which is a sentence the operator reads, so it ships
+with a frame rendered from `801095f`. `test_app_crash` holds the three cases on the host pump: a return counts a
+crash and restarts once, a second leaves the app `FAILED` without restarting, a cancelled body counts nothing.
+Removing the exit call from `task_entry` failed seven of its thirteen checks, measured before the fix went back in.
+The harness cannot show when a real scheduler runs the body or that a real blocking receive waits; the suite header
+says so. A body that never returns cannot be timed out on the host either: the pump's bound is on dispatches, and a
+real timeout needs a separate process, which is the idea recorded in `ITEM-Q400-CRASH.md` and not built under the
+freeze.
+*Why here:* it was the last thing the crash counter needed to be a path an operator can walk rather than a value built
+and never read.
 
 ### Band 2: needs his decision, then the work lands
 **12. One plan, one numbering.** `tree` **State:** open.
