@@ -20,7 +20,6 @@ hb_app_region_h  components/qareen/src/apps/hb_apps_ui.c  found by the one-line-
 hb_app_arm  components/qareen/src/core/hb_app.c  no caller found at the gate's first run
 hb_app_crashes  components/qareen/src/core/hb_app.c  found by the one-line-body parser fix (Q257); not yet wired or deleted
 hb_app_is_armed  components/qareen/src/core/hb_app.c  no caller found at the gate's first run
-hb_app_note_crash  components/qareen/src/core/hb_app.c  no caller found at the gate's first run
 hb_caps_has  components/qareen/src/core/hb_caps.c  no caller found at the gate's first run
 hb_caps_hidden_count  components/qareen/src/core/hb_caps.c  no caller found at the gate's first run
 hb_claims_count  components/qareen/src/core/hb_claims.c  found by the one-line-body parser fix (Q257); not yet wired or deleted
@@ -28,12 +27,9 @@ hb_crypto_evidence_keys  components/qareen/src/core/hb_crypto.c  no caller found
 hb_crypto_keys  components/qareen/src/core/hb_crypto.c  no caller found at the gate's first run
 hb_band_name  components/qareen/src/core/hb_detect.c  no caller found at the gate's first run
 hb_class_mismatch  components/qareen/src/core/hb_detect.c  no caller found at the gate's first run
-hb_class_name  components/qareen/src/core/hb_detect.c  no caller found at the gate's first run
 hb_conf_name  components/qareen/src/core/hb_detect.c  no caller found at the gate's first run
-hb_detect_baseline_add  components/qareen/src/core/hb_detect.c  no caller found at the gate's first run
 hb_detect_baseline_count  components/qareen/src/core/hb_detect.c  found by the one-line-body parser fix (Q257); not yet wired or deleted
 hb_detect_feed  components/qareen/src/core/hb_detect.c  no caller found at the gate's first run
-hb_rule_false_positives  components/qareen/src/core/hb_detect.c  no caller found at the gate's first run
 hb_rule_name  components/qareen/src/core/hb_detect.c  no caller found at the gate's first run
 hb_sec_class_of  components/qareen/src/core/hb_detect.c  no caller found at the gate's first run
 hb_sev_name  components/qareen/src/core/hb_detect.c  no caller found at the gate's first run

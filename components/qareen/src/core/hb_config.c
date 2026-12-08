@@ -11,11 +11,16 @@ static uint32_t s_writes;
 
 hb_result_t hb_config_init(void)
 {
-    esp_err_t err = nvs_flash_init();
-    if (err == ESP_ERR_NVS_NO_FREE_PAGES || err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
-        nvs_flash_erase();
-        err = nvs_flash_init();
-    }
+    /* Q383: this used to send both of these to nvs_flash_erase() and then return HB_OK, so a
+     * device that threw away its PIN, its grants, its case id, its AP secrets and its per-case
+     * rollback counts looked exactly like a device that booted. They are not the same repair: a
+     * full partition is a full partition, and a partition written by a newer build holds that
+     * build's data - erasing it is a downgrade that destroys it. Neither one is done here, and
+     * the caller can tell them apart. The erase is hb_config_erase(), which nothing on a boot
+     * path calls. */
+    const esp_err_t err = nvs_flash_init();
+    if (err == ESP_ERR_NVS_NO_FREE_PAGES) return HB_ERR_FULL;
+    if (err == ESP_ERR_NVS_NEW_VERSION_FOUND) return HB_ERR_VERSION;
     if (err != ESP_OK) return HB_ERR;
     if (nvs_open(NS, NVS_READWRITE, &s_h) != ESP_OK) return HB_ERR;
     s_ready = true;

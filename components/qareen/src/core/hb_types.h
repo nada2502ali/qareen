@@ -94,6 +94,11 @@ typedef enum {
     /* Q225: the state at the new path opened and did not parse. It used to be treated as absent, and
      * the good copy in the case directory was deleted on the strength of the open alone. */
     HB_ERR_CHAIN_UNREADABLE = -48,
+    /* Q383: the config partition is full, or it was written by a newer build. Both used to send
+     * hb_config_init() to nvs_flash_erase() and come back HB_OK, so a wipe looked like a boot.
+     * Separate codes because the two are not the same repair and only one of them is data loss. */
+    HB_ERR_FULL = -49,
+    HB_ERR_VERSION = -50,
 } hb_result_t;
 
 /* Q201: the tree had no code-to-text table anywhere, so every log line printed a bare
@@ -141,6 +146,8 @@ static inline const char *hb_result_name(hb_result_t r)
     case HB_ERR_CHAIN_UNCHECKED:     return "a signed head is on the card and this device has no key for it";
     case HB_ERR_CHAIN_UNREADABLE:    return "the chain state opened and could not be read";
     case HB_ERR_ALREADY_RECORDED:    return "already recorded (identical bytes)";
+    case HB_ERR_FULL:                return "the settings partition is full";
+    case HB_ERR_VERSION:             return "the settings were written by a newer build";
     default:                         return "unrecognised code";
     }
 }

@@ -9,3 +9,4 @@ fuzz_rsn.c  a fuzzer with a runtime budget, not a pass/fail suite: `make -C host
 stub_log.c  a logging stub linked into the crypto suites, not a suite itself
 stub_hal.c  platform stubs (mutex, storage usage) linked into the suites that need them, not a suite itself
 stub_sys_delay.c  a stub the console suite links: hb_sys_delay_ms, one function, not a suite
+stub_nvs.c  the NVS fake for test_config_wipe.c: it is linked into that suite by its deps line, and it is not a suite of its own
