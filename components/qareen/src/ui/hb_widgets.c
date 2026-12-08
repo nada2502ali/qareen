@@ -209,7 +209,13 @@ lv_obj_t *hb_logo(lv_obj_t *parent, int size, uint32_t fill, uint32_t edge)
 }
 
 // ---------------------------------------------------------------- status bar
-static int s_strip_overlap;   /* px the right cluster starts inside the left one; 0 when it clears it */
+static int s_strip_overlap;
+/* Q259: what the fit shed on its last pass, one bit per shed step. The fit runs after every refresh now, so
+ * without this a single crowded moment - a radio word appearing beside the clock - kept the percentage, the
+ * brand, the logo, the version and the two radio glyphs gone for the life of the bar. The mask is the fit's
+ * own record of what it hid: items hidden by state (no card, no reading, no radio held) are never in it and
+ * stay hidden. */
+static uint32_t s_fit_shed;   /* px the right cluster starts inside the left one; 0 when it clears it */
 static void strip_place(lv_obj_t *bar, lv_obj_t *right);
 static void strip_fit(lv_obj_t *bar);
 static lv_coord_t strip_owner_width(const lv_font_t *f);
@@ -219,6 +225,7 @@ lv_obj_t *hb_status_bar(lv_obj_t *parent)
     const hb_fonts_t *f = hb_fonts();
     lv_obj_t *bar = lv_obj_create(parent);
     s_strip_overlap = 0;   /* a new bar answers for itself, not for the screen it replaced */
+    s_fit_shed = 0;        /* and it starts with nothing shed: the mask describes one bar */
     lv_obj_remove_style_all(bar);
     lv_obj_set_size(bar, lv_pct(100), 34);
     lv_obj_set_style_bg_color(bar, hb_hex(HB_C_BG2), 0);
@@ -407,6 +414,21 @@ static void strip_fit(lv_obj_t *bar)
      * item gap rather than a number typed beside it: two clusters closer than their own items read as one
      * row of unrelated things. The fit used the padding alone, so it called a bar that fitted by zero a fit
      * and the two clusters met. */
+    /* Q259: undo the last pass's own shedding before measuring, so each pass starts from the full bar. */
+    if (s_fit_shed) {
+        for (size_t i = 0; i < n; i++) {
+            if (!(s_fit_shed & (1u << i))) continue;
+            lv_obj_t *o = strip_item(right, steps[i].tag);
+            if (!o) o = strip_item(left, steps[i].tag);
+            if (!o) continue;
+            lv_obj_clear_flag(o, LV_OBJ_FLAG_HIDDEN);
+            if (steps[i].compact) {
+                lv_obj_clear_flag(o, LV_OBJ_FLAG_USER_3);
+                lv_obj_set_width(o, strip_owner_width(hb_fonts()->f_xs));
+            }
+        }
+        s_fit_shed = 0;
+    }
     const lv_coord_t cluster_gap = lv_obj_get_style_pad_column(right, 0);
     const lv_coord_t avail = lv_display_get_horizontal_resolution(lv_obj_get_display(bar)) - 28 - cluster_gap;
     for (size_t i = 0; ; i++) {
@@ -436,6 +458,7 @@ static void strip_fit(lv_obj_t *bar)
         }
         if (steps[i].compact) strip_owner_compact(o);
         else lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
+        s_fit_shed |= 1u << i;
     }
 }
 
@@ -512,11 +535,12 @@ void hb_status_bar_refresh(lv_obj_t *bar)
     lv_obj_t *c_bat = strip_item(right, "battery");
     lv_obj_t *c_pct = strip_item(right, "pct");
     lv_obj_t *c_fat = strip_item(right, "fat");
-    if (!c_clock || !c_wifi || !c_ble || !c_bat || !c_pct || !c_fat) {
-        HB_LOGE("status", "the strip is missing an item (%s%s%s%s%s%s) - nothing is updated rather than "
+    lv_obj_t *c_temp = strip_item(right, "temp");
+    if (!c_clock || !c_wifi || !c_ble || !c_bat || !c_pct || !c_fat || !c_temp) {
+        HB_LOGE("status", "the strip is missing an item (%s%s%s%s%s%s%s) - nothing is updated rather than "
                 "something updated in the wrong box",
                 c_clock ? "" : " clock", c_wifi ? "" : " wifi", c_ble ? "" : " ble",
-                c_bat ? "" : " battery", c_pct ? "" : " pct", c_fat ? "" : " fat");
+                c_bat ? "" : " battery", c_pct ? "" : " pct", c_fat ? "" : " fat", c_temp ? "" : " temp");
         return;
     }
     // One 2.4 GHz module is shared by Wi-Fi and BLE in time slices, so the bar
@@ -561,6 +585,18 @@ void hb_status_bar_refresh(lv_obj_t *bar)
         lv_obj_clear_flag(c_fat, LV_OBJ_FLAG_HIDDEN);
     } else {
         lv_obj_add_flag(c_fat, LV_OBJ_FLAG_HIDDEN);
+    }
+    /* Q260: the temperature slot was created, hidden with a comment saying the refresh unhides it, and no
+     * code ever wrote or unhid it - a shed step that could never fire and a slot that promised a fact the
+     * bar never had. The refresh writes it from the state the HAL filled, through the same formatter as the
+     * battery so a simulated reading carries the same mark, and hides it when there is no reading. */
+    if (st->temp_src == HB_SRC_MEASURED) {
+        char raw_t[12], tb[16];
+        snprintf(raw_t, sizeof(raw_t), "%d\xC2\xB0" "C", (int)(st->cpu_temp_c + 0.5f));
+        lv_label_set_text(c_temp, hb_stat_fmt(st->temp_src, raw_t, tb, sizeof tb));
+        lv_obj_clear_flag(c_temp, LV_OBJ_FLAG_HIDDEN);
+    } else {
+        lv_obj_add_flag(c_temp, LV_OBJ_FLAG_HIDDEN);
     }
     strip_fit(bar);          /* a reading that arrived since the bar was built can change what fits */
     strip_place(bar, right);

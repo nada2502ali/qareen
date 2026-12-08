@@ -767,6 +767,22 @@ int main(int argc, char **argv)
             }
         }
     }
+    /* HB_RADIO_RELEASE=1 with HB_HOLD_RADIO: the radio is released and the strip ticks once more, so a
+     * frame shows the strip after the crowd has passed. It is the fixture that proves the fit undoes its own
+     * shedding: before Q259 the percentage, the brand, the logo, the version and the two radio glyphs stayed
+     * gone for the life of the bar after one crowded moment, because the only unhide sites were the owner
+     * mark and the FAT tag. */
+    if (getenv("HB_RADIO_RELEASE")) {
+        const char *hold = getenv("HB_HOLD_RADIO");
+        char who[32] = "";
+        char what[16] = "";
+        if (hold && sscanf(hold, "%31[^:]:%15s", who, what) == 2) {
+            hb_ui_tick();          /* the crowded pass, with the radio held */
+            hb_hal_radio_release(who);
+            hb_ui_tick();          /* and the quiet pass after it: what the strip does when the crowd passes */
+            settle(600);
+        }
+    }
     settle(200);
 
     // "glyphs": every character whose shape decides whether a number can be read
