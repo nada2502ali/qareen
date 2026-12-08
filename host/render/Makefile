@@ -106,6 +106,13 @@ docs-check: render
 	  diff /tmp/inventory-before.md ../../docs/FEATURE-INVENTORY.md | head -20; \
 	  cp /tmp/inventory-before.md ../../docs/FEATURE-INVENTORY.md; exit 1; \
 	fi
+	@cp ../../docs/FEATURE-INVENTORY.md /tmp/inventory-before-console.md
+	@python3 ../tests/check_console.py --write
+	@if ! diff -q /tmp/inventory-before-console.md ../../docs/FEATURE-INVENTORY.md >/dev/null; then \
+	  echo "docs/FEATURE-INVENTORY.md's Console row is stale: the dispatch moved"; \
+	  diff /tmp/inventory-before-console.md ../../docs/FEATURE-INVENTORY.md | head -10; \
+	  cp /tmp/inventory-before-console.md ../../docs/FEATURE-INVENTORY.md; exit 1; \
+	fi
 	@echo "docs/CLAIMS.md and the inventory's claim counts match the register"
 
 docs: render

@@ -83,6 +83,7 @@ static void help(void)
     printf("  lock set <pin>  set a 4-8 digit PIN, only when none is set\n");
     printf("  lock clear <pin> clear it, PIN required\n");
     printf("  change a PIN     lock clear <old pin>, then lock set <new pin>\n");
+    printf("  detect reset    clear the detection tables and the baseline\n");
     printf("  join <ssid> [pass]   join a network\n");
     printf("  ap on|off       management access point (ap token prints its token)\n");
     printf("  xfer on|off     file transfer page (token still required)\n");

@@ -97,7 +97,7 @@ nothing in the build could notice.
 | Lock screen | `src/core/hb_lock.c` : `hb_lock_hash()`, `hb_lock_set()`, `hb_lock_verify()`, `hb_lock_claim()` | Salted hash, try limit, wait time |
 | Log | `src/core/hb_log.c` : `hb_log_write()`, `hb_log_get()`, `hb_log_dropped()` | Bounded ring, optional persistence |
 | Events | `src/core/hb_event.c` : `hb_event_subscribe()`, `hb_event_publish()`, `hb_event_dropped()` | Dropped count surfaced in System Monitor |
-| Console | `src/core/hb_console.c` : `hb_console_start()` | `help info claims time case lock join ap xfer reboot` |
+| Console | `src/core/hb_console.c` : `hb_console_start()` | `ap case claims detect head help info join lock manifest reboot time verify xfer` |
 | Network manager | `src/net/hb_netmgr.c` : `hb_netmgr_join()`, `hb_netmgr_ap_start()`, `hb_netmgr_set_xfer()`, `hb_netmgr_token()` | Station and AP, transfer token |
 | Web transfer | `src/net/hb_web.c` : `hb_web_start()`, handlers `index_get/status_get/files_get/get_file/put_file` | Token-checked on `/get` and `/put` |
 | Time | `src/core/hb_time.c` : `hb_time_poll()`, `hb_time_clock()`, `hb_time_source_str()` | Source named, no anchor claim |

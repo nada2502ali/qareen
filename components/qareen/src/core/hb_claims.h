@@ -249,7 +249,7 @@ static inline const char *hb_decision_name(hb_decision_t d)
       "hb_log_write() keeps a bounded ring and hb_log_get() reads it. Nothing in the log leaves the device.")   \
     X("C34", "CONSOLE",             HB_DEC_BUILT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "a serial line on UART0: the console starts at boot, before any grant", \
-      "hb_console_start() runs a compiled-in command set (help info claims time case lock join ap xfer reboot) from boot. No shell escape, no loaded binary.")   \
+      "hb_console_start() runs a compiled-in command set - the one `help` prints, and the set the console's own dispatch answers, held together by check_console.py - from boot. No shell escape, no loaded binary.")   \
     X("C35", "SETTINGS",            HB_DEC_BUILT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "nothing beyond the device", \
       "hb_config_set_*() writes preferences to NVS and the screen reads them back through the same calls.")
