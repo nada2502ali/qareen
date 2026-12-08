@@ -91,7 +91,7 @@ nothing in the build could notice.
 | Permissions | `src/core/hb_perm.c` : `hb_perm_check()`, `hb_perm_grant()`, `hb_perm_revoke()` | Bitmask, revoked on lock |
 | Scope | `src/core/hb_scope.c` : `hb_scope_parse_cidr()`, `hb_scope_begin()`, `hb_scope_confirm()`, `hb_scope_allows()` | CIDR, expiry, denial counter |
 | Evidence | `src/core/hb_evidence.c` : `hb_evidence_case_begin()`, `hb_evidence_write()` | Writes file + SHA-256 beside it; not chained |
-| Hash chain | `src/core/hb_chain.c` : `hb_chain_append()`, `hb_chain_verify()` | Correct, no caller |
+| Hash chain | `src/core/hb_chain.c` : `hb_chain_append()`, `hb_chain_verify()` | Verified on demand: `hb_evidence_verify()` runs from the console's `verify` command, and at neither the write path nor case open |
 | Crypto | `src/core/hb_crypto.c` : `hb_sha256()`, `hb_manifest_verify()`, `hb_evidence_head_verify()`, `hb_crypto_sign()` | Verification functions have no caller |
 | Build manifest | `src/core/hb_manifest.c` : `hb_manifest_encode/decode()`, `hb_manifest_check_target/rollback/image()` | Encoding and checks implemented, not wired to boot |
 | Lock screen | `src/core/hb_lock.c` : `hb_lock_hash()`, `hb_lock_set()`, `hb_lock_verify()`, `hb_lock_claim()` | Salted hash, try limit, wait time |

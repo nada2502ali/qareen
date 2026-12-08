@@ -202,7 +202,7 @@ static inline const char *hb_decision_name(hb_decision_t d)
     /* evidence */                                                                          \
     X("C20", "EVIDENCE CHAIN",      HB_DEC_BUILT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "a writable store for the record, and a clock to date it", \
-      "hb_chain_append() hash-links each record. Nothing on the device verifies a chain yet (hb_chain_verify has no caller), so the axes stay NONE.")   \
+      "hb_chain_append() hash-links each record. hb_evidence_verify() recomputes the chain from the card, re-hashes every artifact, checks the index against it and compares the result with the saved head, and the console's verify command runs it (hb_console.c:215) - on demand only: nothing verifies on the write path or when a case is opened, and it has not run on a board, so the axes stay NONE.")   \
     X("C21", "TIMESTAMP ANCHOR",    HB_DEC_REFUSED, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "nothing: no anchor exists to read", \
       "the device has no time source it can prove to anyone else, so a timestamp is refused rather than claimed as anchored.") \

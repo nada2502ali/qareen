@@ -3196,3 +3196,23 @@ said "No lock is implemented" while `hb_lock.c`, `screen_lock.c` and the Setting
 says what the lock covers - the glass, with the lock screen shown at boot when a PIN is set - and what
 is still missing, which is a way to set a PIN from the UI at all: the SET PIN screen has no caller, so a
 PIN is set from the console, and the lockout counter is in RAM, so a power cycle clears the wait.
+
+## Q308: three sentences said the device cannot verify a chain, and it can
+
+`hb_claims.h` (C20), `docs/CLAIMS.md` (generated from it) and `docs/FEATURE-INVENTORY.md`
+all said nothing on the device verifies a chain, citing `hb_chain_verify` having no
+caller. The console starts at boot (`qareen.c:56`) and its `verify` command
+(`hb_console.c:215`) calls `hb_evidence_verify()`, which loads the chain state, re-reads
+every artifact the index names, re-hashes each one, checks the index against the records,
+recomputes the chain head and compares it with the saved head, and returns a distinct
+code for CHAIN SHORT, UNSIGNED, ROLLED BACK, NO RECORDS, NO COUNT, LEGACY STATE,
+UNREADABLE STATE, UNLISTED ARTIFACTS and IMAGE HASH. A person can check a chain on
+demand, from the console, in recovery as well as in the normal command set.
+
+The three now say what is true: verification exists on demand from the console, and it
+runs at neither the write path nor when a case is opened, which is why C20's axes stay
+NONE. No behaviour changed in this commit: the case-open call site is queue item 5.
+
+`docs/CURATION.md:27` still carries the same sentence against tree `0731acd`; it is a
+stale document rather than a live claim, and it is on the dropped-work list with the
+commit where it stopped being true.
