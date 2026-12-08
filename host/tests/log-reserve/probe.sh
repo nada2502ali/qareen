@@ -71,6 +71,37 @@ else
   echo "logreserve: CLEAR empties the card too, and the status line says so (0 B, 0 lines)"
 fi
 
+# Q297: a card that refuses the truncate must not be reported as cleared. The page's numbers must still be the
+# file's, so the assertion is that the counters are not zero when the file still holds lines.
+d2_line=$(printf '%s\n' "$out" | sed -n 's/.*read-only card: file \([0-9][0-9]*\) lines, \([0-9][0-9]*\) bytes; the page says \([0-9][0-9]*\) B, \([0-9][0-9]*\) lines.*/\1 \2 \3 \4/p')
+if [ -z "$d2_line" ]; then
+  echo "logreserve: FAIL - section D2 did not run"; exit 1
+fi
+set -- $d2_line
+if [ "$1" -gt 0 ] && { [ "$3" -eq 0 ] || [ "$4" -eq 0 ]; }; then
+  echo "logreserve: FAIL - the card refused the clear and the page says cleared (Q297): $1 lines on the card, page says $3 B, $4 lines"; exit 1
+elif [ "$1" -ne "$4" ] || [ "$2" -ne "$3" ]; then
+  # Q296: the page's numbers are seeded from the file when the handle opens, and "a" is write-only - the byte
+  # count seeded and the line count did not. The page and the card have to agree on both.
+  echo "logreserve: FAIL - the page disagrees with the card (Q296): card $1 lines / $2 B, page $4 lines / $3 B"
+  exit 1
+else
+  echo "logreserve: a refused clear leaves the page honest, and the page agrees with the card ($1 lines, $2 B)"
+fi
+
+# Q296: the seed has to read the file. Ten lines on the card, a re-init, one more: the page must say eleven, and
+# with fopen "a" it said one - the line half of the pair that looked plausible.
+d3_line=$(printf '%s\n' "$out" | sed -n 's/.*after a re-init: card \([0-9][0-9]*\) lines, \([0-9][0-9]*\) bytes; the page says \([0-9][0-9]*\) B, \([0-9][0-9]*\) lines.*/\1 \2 \3 \4/p')
+if [ -z "$d3_line" ]; then
+  echo "logreserve: FAIL - section D3 did not run"; exit 1
+fi
+set -- $d3_line
+if [ "$1" -ne "$4" ] || [ "$2" -ne "$3" ]; then
+  echo "logreserve: FAIL - the page does not count the log it inherited (Q296): card $1 lines / $2 B, page $4 lines / $3 B"; exit 1
+else
+  echo "logreserve: the page counts the log it inherited ($1 lines, $2 B)"
+fi
+
 # Q274: the cap is the promise the file exists to keep, and a rotation that cannot keep the history must not
 # cost it. The assertion is on the bytes the probe measured, and on the log still writing: a fix that stops
 # writing when the rename fails passes the first half and fails the second, which is the failure this suite is

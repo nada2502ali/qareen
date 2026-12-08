@@ -103,6 +103,33 @@ int main(void)
     hb_log_write(HB_LOG_INFO, "t", "after clear");
     printf("  one line after clear: file %d lines, ring count %zu\n", flines(s_log), hb_log_count());
 
+    /* Q297: a card that refuses the truncate must not be reported as cleared. The file is made read-only, CLEAR
+     * is pressed, and the page's numbers must still be the file's - the lie was that they went to zero. */
+    printf("\n=== D2. CLEAR on a card that refuses the write (Q297) ===\n");
+    reset();
+    stub_storage_set(true, 1000, 4000);
+    hb_log_set_persist(true);
+    for (int i = 1; i <= 10; i++) hb_log_write(HB_LOG_INFO, "t", "kept %d", i);
+    chmod(s_log, 0444);
+    hb_log_clear();
+    printf("  read-only card: file %d lines, %ld bytes; the page says %lu B, %lu lines\n", flines(s_log),
+           fsize(s_log), (unsigned long)hb_log_file_bytes(), (unsigned long)hb_log_file_lines());
+    chmod(s_log, 0644);
+
+    /* Q296: the counters are seeded from the file when the handle opens, and "a" is write-only - the byte seed
+     * worked because fseek/ftell need no read, and the line seed read nothing. A device booting with yesterday's
+     * log reported its bytes and one line. Ten lines, a re-init, one more line: the page must say eleven. */
+    printf("\n=== D3. the counters seeded from a log the session before (Q296) ===\n");
+    reset();
+    stub_storage_set(true, 1000, 4000);
+    hb_log_set_persist(true);
+    for (int i = 1; i <= 10; i++) hb_log_write(HB_LOG_INFO, "t", "yesterday %d", i);
+    hb_log_init();
+    hb_log_set_persist(true);
+    hb_log_write(HB_LOG_INFO, "t", "today");
+    printf("  after a re-init: card %d lines, %ld bytes; the page says %lu B, %lu lines\n", flines(s_log),
+           fsize(s_log), (unsigned long)hb_log_file_bytes(), (unsigned long)hb_log_file_lines());
+
     printf("\n=== E. rotation when the rename fails ===\n");
     reset();
     stub_storage_set(true, 1000, 4000);

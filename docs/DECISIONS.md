@@ -3056,3 +3056,23 @@ measurably narrower than its own text by that much, and that is rounding rather 
 boards - the fixture note reports tr 0 everywhere - and the clause proved able to fail by setting tr 1 on the drawn
 note in a record, which turns T8 red. Truncated texts do occur naturally in the tree (the intro scenes carry them),
 so the field is not a constant zero either.
+
+## Q296 and Q297: the counters read a file they could not read, and zeroed one they did not clear
+
+Q296: the handle was opened "a", which is write-only, and the seeding below it read the file to count its lines -
+fgetc failed at once, ferror was set, and s_file_lines seeded to 0. The byte seed worked because fseek/ftell need no
+read, so the pair looked plausible and the line half was wrong on every open over a non-empty file: a device booting
+with yesterday's log reported its bytes and one line. "a+" reads. The cost is named rather than denied: the seed now
+reads up to the file's own 256 KB cap inside s_lock on the first write after an open, and that is unmeasured on a
+device.
+
+Q297: CLEAR's failure branch closed the handle, opened "w", closed it, and zeroed both counters regardless - so on a
+card that refused the write the file kept every line and the page said cleared. Measured read-only: 10 lines before,
+10 after, page said 0 B, 0 lines. The counters are only zeroed when the file was actually emptied, and the ring gets
+one line - only when there was something to clear, because a frame that logs a refusal to empty an empty file is a
+frame that produces a log line for nothing, and the harness fails those by design.
+
+Two sections join the suite with the fixes: D3 (ten lines, a re-init, one more: the page must say eleven, and with
+"a" it said one) and D2 (a read-only card: the page must still report the file's lines and bytes). One commit rather
+than two, because the probe file carries both sections and splitting it would have meant a commit whose suite does
+not build.

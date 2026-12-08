@@ -182,7 +182,13 @@ void hb_log_write(hb_log_level_t lvl, const char *tag, const char *fmt, ...)
         }
         if (!s_blocked) {
             if (!s_file) {
-                s_file = fopen(HB_LOG_FILE, "a");
+                /* Q296: "a" is write-only, and the seeding below reads the file to count its lines - fgetc failed
+                 * at once and the line count seeded to 0, so a device booting with yesterday's log reported its
+                 * bytes and a handful of lines. The pair looked plausible, which is why it survived. "a+" reads.
+                 * The caveat: the seed now reads up to 256 KB inside s_lock on the first write after an open, and
+                 * that is unmeasured on a device - it is bounded by the file's own cap, and it is a cost named
+                 * rather than a cost denied. */
+                s_file = fopen(HB_LOG_FILE, "a+");
                 if (s_file) {   // seed the counters with what is already there
                     if (fseek(s_file, 0, SEEK_END) == 0) {
                         const long at = ftell(s_file);
@@ -262,10 +268,20 @@ void hb_log_clear(void)
         fclose(s_file);
         s_file = NULL;
     }
+    /* Q297: the truncate was unchecked and the counters were zeroed either way, so on a card that refused the
+     * write the file kept every line and the page said cleared - the same lie as Q276, one branch further in. The
+     * counters are only zeroed when the file was actually emptied, and the ring says so when it was not. */
     FILE *t = fopen(HB_LOG_FILE, "w");
-    if (t) fclose(t);
-    s_file_bytes = 0;
-    s_file_lines = 0;
+    if (t) {
+        fclose(t);
+        s_file_bytes = 0;
+        s_file_lines = 0;
+    } else if (s_file_bytes > 0) {
+        /* Only when there was something to clear: a frame that logs a refusal to empty an empty file is a frame
+         * that produces a log line for nothing, and the harness fails those by design. */
+        ring_push_locked(HB_LOG_WARN, "log",
+                         "the card refused to clear: the log's file still holds its lines");
+    }
     xSemaphoreGive(s_lock);
 }
 
