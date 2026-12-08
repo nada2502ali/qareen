@@ -18,6 +18,8 @@
 #include "hb_token.h"
 #include "hb_scope.h"
 #include "hb_hal.h"
+#include "hb_config.h"
+#include "hb_trust.h"
 #include "hb_ui.h"
 #include "hb_bootfault.h"
 #include "hb_log.h"
@@ -332,6 +334,8 @@ static lv_obj_t *find_scroller(lv_obj_t *root)
  * commit, which is the defect this refuses: if any source the harness compiles is newer than the
  * binary, the frame is refused rather than written. The two times go into the record as built_at and
  * newest_src so a checker can hold the frame to them instead of trusting whoever rendered it. */
+static void seed_trust(void);
+
 static time_t s_built_at, s_newest_src;
 static int s_dirty;
 
@@ -355,6 +359,38 @@ static void note_source(const char *dir)
     closedir(d);
 }
 
+
+/* 11n/11o fixture: the mission page's trusted-key note needs a store that holds a key and a card
+ * that records its fingerprint, and the harness could produce neither until the config stub could
+ * hold a PEM. The key is synthetic and the frame record carries the fixture name. */
+static void seed_trust(void)
+{
+    const char *want = getenv("HB_TRUST_SEED");
+    if (want == NULL || strcmp(want, "trusted") != 0) return;
+    char pem[640];
+    int n = snprintf(pem, sizeof pem, "-----BEGIN PUBLIC KEY-----\n");
+    for (int i = 0; i < 6; i++)
+        n += snprintf(pem + n, sizeof pem - (size_t)n,
+                      "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA0Z3VS5JJcds3xfn/ygWq\n");
+    snprintf(pem + n, sizeof pem - (size_t)n, "-----END PUBLIC KEY-----\n");
+    char fp[HB_TRUST_FP_HEX + 1] = "";
+    if (hb_trust_fingerprint_of(pem, fp) != HB_OK) return;
+    hb_config_set_str("case", "case-1");
+    hb_config_set_str("trust.pem", pem);
+    hb_config_set_str("trust.fp", fp);
+    hb_config_set_str("trust.id", "7");
+    char dir[256], path[384];
+    snprintf(dir, sizeof dir, "%s/cases", hb_hal_storage_root());
+    mkdir(dir, 0755);
+    snprintf(dir, sizeof dir, "%s/cases/case-1", hb_hal_storage_root());
+    mkdir(dir, 0755);
+    snprintf(dir, sizeof dir, "%s/cases/case-1/captures", hb_hal_storage_root());
+    mkdir(dir, 0755);
+    snprintf(path, sizeof path, "%s/trust-key-%s.txt", dir, fp);
+    FILE *f = fopen(path, "w");
+    if (f != NULL) { fputs("trust on first use\n", f); fclose(f); }
+    hb_trust_init();
+}
 static int check_binary_is_fresh(void)
 {
     struct stat st;
@@ -953,6 +989,7 @@ static hb_lease_t s_hold_lease;
 int main(int argc, char **argv)
 {
     if (!check_binary_is_fresh()) return 3;
+    seed_trust();
     /* Q393: a state the harness cannot produce is a branch no frame draws - third time today. HB_FORCE_BOOT_FAULT=1
      * sets the note the boot screen reads, so the READY row can be rendered and measured on every board. */
     if (getenv("HB_FORCE_BOOT_FAULT")) {
