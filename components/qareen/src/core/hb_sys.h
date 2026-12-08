@@ -44,3 +44,4 @@ void hb_sys_tick(void);
 void hb_sys_delay_ms(uint32_t ms);
 const hb_sys_state_t *hb_sys_state(void);
 const char *hb_sys_time_str(void);   // HH:MM, from the RTC/system clock
+const char *hb_sys_date_str(void);   // YYMMDD, or "--" when the clock cannot be defended (Q444)

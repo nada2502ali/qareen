@@ -99,6 +99,7 @@ tests:
 	  /tmp/hb-tests/$$(basename $$t .c) || { failed=$$((failed+1)); bad="$$bad $$(basename $$t .c)"; }; \
 	done; \
 	echo "tests: $$ran of $$total suites ran, $$failed failed, $$skipped skipped$$bad"; \
+	[ $$total -gt 0 ] || { echo "tests: the runner was given an empty suite list - 0 of 0 is not a pass"; exit 1; }; \
 	[ $$failed -eq 0 ] || exit 1
 
 # The register page is generated, so a hand edit to it is a defect and the check

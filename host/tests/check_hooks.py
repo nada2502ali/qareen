@@ -40,6 +40,10 @@ def main() -> int:
             if "hb_app_refuse(" not in src[hit.end():hit.end() + 400]:
                 line = src[:hit.start()].count("\n") + 1
                 bad.append(f"{rel}:{line}: the radio refusal returns without hb_app_refuse()")
+    # Q439: a gate that finds nothing of what it audits has failed, not passed.
+    if not FILES:
+        print("check_hooks: there are no hook files to read - this gate would pass by finding nothing")
+        return 1
     if bad:
         for b in bad:
             print(f"check_hooks: {b}")

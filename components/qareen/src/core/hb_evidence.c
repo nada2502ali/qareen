@@ -1,5 +1,6 @@
 #include <stdatomic.h>
 #include "hb_evidence.h"
+#include "hb_sys.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "hb_store.h"
@@ -332,14 +333,13 @@ hb_result_t hb_evidence_case_new(const char *name)
 {
     const uint32_t n = case_seq_next();
     char id[sizeof s_case];
-    struct tm tmv;
-    const time_t t = (time_t)hb_time_unix();
+    const char *date = hb_sys_date_str();
     /* The date is decoration and the counter is the fact. A clock that has not been disciplined is not
      * allowed to name a case, the same rule the records apply to time_unix - so an undisciplined unit
      * produces C-U-<n>, which says plainly that the date is not part of this id. */
-    if (strcmp(hb_time_source_str(), "sntp") == 0 && t > 0 && gmtime_r(&t, &tmv) != NULL)
-        snprintf(id, sizeof id, "C-%02d%02d%02d-%03u",
-                 (tmv.tm_year + 1900) % 100, tmv.tm_mon + 1, tmv.tm_mday, (unsigned)n);
+    /* Q444: the date comes from hb_sys, the one place allowed to format a time. */
+    if (strcmp(date, "--") != 0)
+        snprintf(id, sizeof id, "C-%s-%03u", date, (unsigned)n);
     else
         snprintf(id, sizeof id, "C-U-%03u", (unsigned)n);
     return hb_evidence_case_begin(id, name);

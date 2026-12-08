@@ -149,3 +149,21 @@ const char *hb_sys_time_str(void)
     snprintf(buf, sizeof(buf), "%02d:%02d", tm.tm_hour, tm.tm_min);
     return buf;
 }
+
+const char *hb_sys_date_str(void)
+{
+    /* Q444: the date part of a case id, formatted here for the same reason the time is - hb_sys.c is the one
+     * place that decides what a defensible time is, and a caller that formats its own date has made that
+     * decision for itself. "--" is what an undisciplined clock answers, and the id then says the date is not
+     * part of it rather than naming a day the device cannot defend. */
+    static char buf[8];
+    if (hb_time_clock() != HB_CLOCK_SNTP) {
+        snprintf(buf, sizeof(buf), "--");
+        return buf;
+    }
+    time_t t = time(NULL);
+    struct tm tm = { 0 };
+    localtime_r(&t, &tm);
+    snprintf(buf, sizeof(buf), "%02d%02d%02d", (tm.tm_year + 1900) % 100, tm.tm_mon + 1, tm.tm_mday);
+    return buf;
+}
