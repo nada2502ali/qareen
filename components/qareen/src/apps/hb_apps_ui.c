@@ -159,10 +159,11 @@ lv_obj_t *hb_app_body_h(lv_obj_t *panel, int h)
      * still did after the style alone - the bar was drawn and then covered. Reserving the strip is the honest
      * fix: a bar takes room, and a page cannot be born without the room it needs.
      *
-     * Two pixels wide, not the four the settings page and the workspace use. Four is a wider bar than these
-     * panels can pay for: reserving 4 px at birth refused 12 frames and 6 px refused 18, every one of them a
-     * row label that no longer fitted on the 160 px boards. Two keeps the sweep at 275 frames, 0 failed, and
-     * is still a solid run of colour rather than a hairline. */
+     * A bar is as wide as the panel's rows can pay for, and the payment is measured: reserving 4 px at birth
+     * refused 12 frames and 6 px refused 18, every one a row label that no longer fitted on the 160 px boards,
+     * and 2 px refused none. So the app pages draw two and the settings page, the capability list and the
+     * workspace keep four - their rows are narrower and can pay. One rule, two answers. The width is not to be
+     * bought by shortening a label or dropping a font size. */
     lv_obj_set_style_width(b, 2, LV_PART_SCROLLBAR);
     lv_obj_set_style_bg_color(b, hb_hex(HB_C_TXT2), LV_PART_SCROLLBAR);
     lv_obj_set_style_bg_opa(b, LV_OPA_70, LV_PART_SCROLLBAR);

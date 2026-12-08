@@ -75,3 +75,14 @@ not read.
 It runs at the end of each board's pass in `sweep.sh`, while that board's frames are still on disk. A container
 with more than two rows below its box must draw a bar, a container that fits must not, and the board's pass fails
 if either is false.
+
+## The rule for the bar's width
+
+A bar is as wide as the panel's rows can pay for, and the payment is measured. Reserving 6 px cost row labels on
+the three 160 px boards, 4 px cost them too, and 2 px cost none. So the app pages draw a 2 px bar and the settings
+page, the capability list and the workspace keep their 4: their rows are narrower and can pay for it. One rule with
+two answers is honest; one number forced everywhere would either lose labels on the small panels or shrink a bar
+that had room.
+
+The width is not to be bought by shortening a label or dropping a font size. That trades a visible feature for an
+invisible one.
