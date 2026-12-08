@@ -849,7 +849,7 @@ were taller. Where the reference's patterns overlap the four decisions below, th
 
 ### Band 4: the build's own instruments
 
-**32. The render binary is rebuilt whenever a source it names changes.** `tree` **Done at the commit that carries this row.** **State:** closed.
+**32. The render binary is rebuilt whenever a source it names changes.** `tree` **Done at `ec9ea75`.** **State:** closed @ ec9ea75.
 The host render binary could be older than a source while make said "up to date": `hb_evidence.c` is not in the
 hand-written `SRC_HB` list because the host build stubs what it needs, and the freshness guard in `main_render.c`
 compares the binary against the whole component tree it would name. So the guard refused to render, which is right,
