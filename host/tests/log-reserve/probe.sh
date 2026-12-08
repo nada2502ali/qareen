@@ -89,6 +89,27 @@ else
   echo "logreserve: a refused clear leaves the page honest, and the page agrees with the card ($1 lines, $2 B)"
 fi
 
+# Q304: when the truncate succeeds and the rotated generation cannot be removed, the page must describe the file
+# that is now empty, and the ring line must name the file that still holds the lines - the branch where the two
+# statements can disagree, made to fire on the host.
+d5_line=$(printf '%s\n' "$out" | sed -n 's/.*generation stuck: system.log \([0-9][0-9]*\) bytes, the page says \([0-9][0-9]*\) B, \([0-9][0-9]*\) lines; the ring says: \(.*\)/\1|\2|\3|\4/p')
+if [ -z "$d5_line" ]; then
+  echo "logreserve: FAIL - section D5 did not run"; exit 1
+fi
+d5_bytes=$(printf '%s' "$d5_line" | cut -d'|' -f1)
+d5_pb=$(printf '%s' "$d5_line" | cut -d'|' -f2)
+d5_pl=$(printf '%s' "$d5_line" | cut -d'|' -f3)
+d5_msg=$(printf '%s' "$d5_line" | cut -d'|' -f4)
+if [ "$d5_bytes" -ne 0 ]; then
+  echo "logreserve: FAIL - D5 did not truncate, so it proves nothing ($d5_bytes bytes)"; exit 1
+elif [ "$d5_pb" -ne 0 ] || [ "$d5_pl" -ne 0 ]; then
+  echo "logreserve: FAIL - the page describes a file that is empty as $d5_pb B, $d5_pl lines (Q304)"; exit 1
+elif [ "${d5_msg#*rotated generation}" = "$d5_msg" ]; then
+  echo "logreserve: FAIL - the ring does not name the generation that still holds the lines (Q304): $d5_msg"; exit 1
+else
+  echo "logreserve: a stuck generation leaves an empty file, honest counters, and a ring line that names it"
+fi
+
 # Q301: CLEAR leaves neither generation behind. The assertion is on the rotated file, and on the page agreeing with
 # what is left: a clear that empties one file and leaves the other at the cap is the number that lies.
 d4_line=$(printf '%s\n' "$out" | sed -n 's/.*the previous generation was \([0-9][0-9]*\) bytes; after CLEAR system.log \([-0-9][0-9]*\) bytes, system.log.1 \([-0-9][0-9]*\) bytes.*/\1 \2 \3/p')

@@ -285,9 +285,18 @@ void hb_log_clear(void)
             else fclose(r);
         }
     }
-    if (t && old_gone) {
+    if (t) {
+        /* Q304: the truncate succeeded, so the counters describe a file that is now empty and they go to zero -
+         * they used to be kept when the generation could not be removed, which made them describe bytes that were
+         * already gone. And the line names the file that still holds the lines, because the old one named the file
+         * that is empty: an operator reading it opened system.log, found nothing, and stopped believing the log. */
         s_file_bytes = 0;
         s_file_lines = 0;
+        if (!old_gone) {
+            ring_push_locked(HB_LOG_WARN, "log",
+                             "the log's file is empty; the rotated generation could not be removed and still "
+                             "holds its lines");
+        }
     } else if (s_file_bytes > 0) {
         /* Only when there was something to clear: a frame that logs a refusal to empty an empty file is a frame
          * that produces a log line for nothing, and the harness fails those by design. */

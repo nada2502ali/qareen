@@ -117,6 +117,32 @@ int main(void)
     printf("  after a rotation: the previous generation was %ld bytes; after CLEAR system.log %ld bytes, "
            "system.log.1 %ld bytes\n", gen_before, fsize(s_log), fsize(s_log1));
 
+    /* Q304: the truncate succeeds and the rotated generation cannot be removed - the one branch where the two
+     * statements can disagree. A directory in the rotated file's place makes remove() fail while the directory
+     * still accepts a truncate of the other file. */
+    printf("\n=== D5. CLEAR when the rotated generation cannot be removed (Q304) ===\n");
+    reset();
+    stub_storage_set(true, 1000, 4000);
+    hb_log_set_persist(true);
+    for (int i = 1; i <= 40; i++) hb_log_write(HB_LOG_INFO, "t", "kept %d", i);
+    rmdir(s_log1);
+    unlink(s_log1);
+    mkdir(s_log1, 0777);
+    /* A non-empty directory: remove() unlinks or rmdirs, and an empty one would simply go. */
+    char blocker[300];
+    snprintf(blocker, sizeof blocker, "%s/blocker", s_log1);
+    FILE *bf = fopen(blocker, "w");
+    if (bf) fclose(bf);
+    hb_log_clear();
+    char newest[HB_MSG_LEN + 1] = "";
+    hb_log_entry_t ne;
+    if (hb_log_get(0, &ne)) snprintf(newest, sizeof newest, "%s", ne.msg);
+    printf("  generation stuck: system.log %ld bytes, the page says %lu B, %lu lines; the ring says: %s (%zu "
+           "entries)\n", fsize(s_log), (unsigned long)hb_log_file_bytes(), (unsigned long)hb_log_file_lines(),
+           newest, hb_log_count());
+    unlink(blocker);
+    rmdir(s_log1);
+
     printf("\n=== D2. CLEAR on a card that refuses the write (Q297) ===\n");
     reset();
     stub_storage_set(true, 1000, 4000);

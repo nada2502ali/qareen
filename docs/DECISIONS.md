@@ -3110,3 +3110,22 @@ and clearing before handing the card over is the case the button exists for.
 Both generations go, in the same lock, and the counters are only zeroed when both are gone; if the generation
 cannot be removed the page keeps reporting and the ring says why, the way Q297's truncation does. The suite's D4
 asserts both: after a real rotation, CLEAR leaves system.log 0 and system.log.1 absent (262226 bytes before the fix).
+
+## Q304: the branch that could say two false things at once
+
+CLEAR truncated system.log and only then asked whether the rotated generation could be removed. If that remove
+failed, the counters were kept - describing bytes that were already gone - and the ring said the card refused to
+clear because "the log's file still holds its lines", naming the one file that was empty. The page corrected itself
+on the next line, because the handle was NULL and the reopen reseeds from the empty file, so the durable wrong
+statement was the ring line: an operator reads it, opens system.log, finds nothing, and stops believing the log.
+
+F2 taken: when the truncate succeeded the counters go to zero, and the line names the surviving generation. F1
+(remove first, then truncate) throws the history away to reach the same honesty; F3 (both generations on the page)
+widens the page for a branch most units never reach.
+
+The branch is made to fire on the host rather than asserted from reading it: a non-empty directory in the rotated
+file's place makes remove() fail while the same directory accepts the truncate of the other file. Before: page says
+699 B, 40 lines over an empty file, ring names the empty file. After: page says 0 B, 0 lines, ring says the rotated
+generation could not be removed and still holds its lines. Whether a real card can refuse the remove while accepting
+the truncate is not established - Q274 recorded this volume refusing a rename onto an existing name, which is the
+same class - so the branch is exercised, and the volume remains unmeasured.
