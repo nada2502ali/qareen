@@ -1038,7 +1038,8 @@ void hb_ui_open_app(const char *id)
     hb_ui_activity_refresh();
     /* Q262: drawn last, when the header row has a width to measure the chip against. A note set during the
      * build was measured against a row that had not been laid out yet, and a chip measured against nothing
-     * is a chip that hides. */
+     * is a chip that hides. Q286: the witness is a real page, not the fixture - on cardputer fifteen of the
+     * forty-four frames are 22 px short of the record's three rows, and this draws "BODY 22PX" for each. */
     hb_status_bar_note(hb_app_fit_note());
     page_show(s_app);
 }

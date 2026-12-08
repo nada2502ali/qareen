@@ -38,16 +38,12 @@ CALL = re.compile(r"(?<![A-Za-z0-9_])(printf|fprintf|vprintf|vfprintf|dprintf)\s
 # tree fired it at all, which is the debt named below. It is a guard with a fixture the tree makes and a record
 # the sweep holds it to, and the honest thing to say about it is that, not to report zero.
 DEBT = [
-    {
-        "q": "Q286",
-        "path": "components/qareen/src/ui/hb_ui.c",
-        "marker": "hb_status_bar_note(hb_app_fit_note())",
-        "owed": "the guard has no natural witness. With the body condition narrowed to what cannot be reached, no "
-                "page in the tree loses anything - across 85 app frames on five boards every note was a scroll, 44 "
-                "of them, and zero bar, zero source, zero label. What is owed is a page that loses something for "
-                "real, or the proof that none can; until then the state reaches the glass only through the "
-                "sweep's fixture, which the tree makes and the record carries.",
-    },
+    # Q286's entry left here with the witness that paid it. The guard was
+    # hb_status_bar_note(hb_app_fit_note()) - the note drawn on the one surface every page carries - and what it
+    # owed was a page that loses something for real rather than only through the sweep's fixture. Q284 gave it
+    # one: on cardputer fifteen of forty-four frames are 22 px short of the record's three rows, the note reads
+    # "BODY 22PX" on the glass beside the claim, the frame record carries the number, and check_short.py fails
+    # when the two disagree. The witness is held there, not by this list.
 ]
 
 

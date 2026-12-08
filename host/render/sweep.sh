@@ -57,7 +57,7 @@ done
 [ -n "$APPS" ] || { echo "sweep: the app registry is empty"; exit 1; }
 EXTRA="recovery lock"
 
-fail=0; n=0
+fail=0; n=0; short_total=0
 mkdir -p /tmp/hb-render
 
 check() { # check <label> <layout> <ppm>
@@ -133,7 +133,12 @@ for b in $BOARDS; do
   done
   # Q284: the body's shortfall had no reader. It is in the record and, when it is not zero, in the page's note;
   # this holds the two together for every frame this board just wrote - scenes, apps and the extra screens.
-  if ! python3 check_short.py "$b" /tmp/hb-render; then
+  if cs=$(python3 check_short.py "$b" /tmp/hb-render); then
+    echo "$cs"
+    k=$(printf '%s\n' "$cs" | sed -n 's/.*: [0-9][0-9]* frames, \([0-9][0-9]*\) short.*/\1/p')
+    short_total=$((short_total + ${k:-0}))
+  else
+    printf '%s\n' "$cs" | head -4
     echo "FAIL $b: the body's shortfall is not in the record, or the page does not say it"; fail=$((fail+1))
   fi
   # Q286: how far each page scrolls. It used to be drawn on the glass as "CUT nPX", where it was false for
@@ -306,6 +311,16 @@ fi
 # A pass that does not say what it ran is a number with no denominator: the binary's build time and the
 # newest source it was checked against travel with the count.
 NEWEST=$(find ../../components/qareen . ../port -name '*.c' -printf '%T@ %p\n' 2>/dev/null | sort -rn | head -1 | cut -d' ' -f2-)
+# Q286: the fit note is the one surface that says a page lost something, and it has to have a natural witness - a
+# frame that lost something for real, not the sweep's fixture. Q284's shortfall is that witness: fifteen cardputer
+# frames are 22 px short of the record's three rows and say so on the glass. If a layout fix ever removes the last
+# one, this says the note has no witness again rather than passing quietly.
+if [ "$short_total" -eq 0 ]; then
+  echo "FAIL: the fit note has no natural witness - no frame in the tree lost anything"
+  fail=$((fail+1))
+else
+  echo "sweep: the fit note is witnessed by $short_total frame(s) that lost something for real"
+fi
 echo "sweep: $n frames, $fail failed${skipped:+ (skipped:$skipped - no panel size in the manifest)} (render built $(date -r ./render '+%Y-%m-%dT%H:%M:%S'), newest source ${NEWEST:-none})"
 [ "$xfail" -eq 0 ] || echo "sweep: $xfail time check(s) failed"
 [ "$fail" -eq 0 ] && [ "$xfail" -eq 0 ] || exit 1
