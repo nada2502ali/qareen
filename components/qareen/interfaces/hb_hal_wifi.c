@@ -248,8 +248,19 @@ static cap_hold_t s_cap_hold[HB_CAP_HOLDERS];
 
 static cap_hold_t *cap_hold_find(const char *who)
 {
-    for (int i = 0; i < HB_CAP_HOLDERS; i++)
-        if (s_cap_hold[i].live && strcmp(s_cap_hold[i].who, who) == 0) return &s_cap_hold[i];
+    if (!who) return NULL;
+    for (int i = 0; i < HB_CAP_HOLDERS; i++) {
+        if (!s_cap_hold[i].live) continue;
+        /* A hold whose lease the arbiter no longer recognises (a kill bumped
+         * the generation) is stale: it must not resurrect after a rearm and
+         * share the promiscuous bit with the new holder. */
+        if (!hb_hal_capture_lease_live(&s_cap_hold[i].lease)) {
+            s_cap_hold[i].live = false;
+            s_cap_hold[i].who[0] = 0;
+            continue;
+        }
+        if (strcmp(s_cap_hold[i].who, who) == 0) return &s_cap_hold[i];
+    }
     return NULL;
 }
 

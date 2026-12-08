@@ -189,6 +189,10 @@ void hb_hal_radio_blind_boot_close(uint32_t now_ms);
  * owner, refusals counted and logged with both names. */
 hb_result_t hb_hal_capture_acquire(const char *owner, hb_lease_t *out);
 hb_result_t hb_hal_capture_release(const hb_lease_t *lease);
+/* Whether a capture lease is still the one the arbiter is honouring. A kill
+ * bumps the generation, so a holder that kept the old lease must not treat
+ * itself as the capture owner after a rearm. */
+bool hb_hal_capture_lease_live(const hb_lease_t *lease);
 const char *hb_hal_capture_owner(void);
 uint32_t hb_hal_capture_refusals(void);
 hb_radio_mode_t hb_hal_radio_mode(void);
