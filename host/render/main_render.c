@@ -331,6 +331,23 @@ static void dump(const char *name)
     fclose(f);
     printf("wrote %s\n", path);
 
+    /* Q262: the body is where the page's rows live, and a body that ends below the content region draws
+     * them over whatever is under it. The panel around it is capped at the workspace height, so the panel's
+     * own bottom still looks right - this is the measurement that sees the overflow. Off by default until
+     * the frames it names are fixed; HB_BODY_FITS=1 makes it the gate, and when the list is empty it becomes
+     * the default. */
+    if (getenv("HB_BODY_FITS")) {
+        int bs = 0, bh = 0, ba = 0, bt = 0, bc = 0;
+        hb_ui_budget(&bs, &bh, &ba, &bt, &bc);
+        const int pb = hb_app_body_bottom();
+        hb_app_body_bottom_reset();
+        if (pb >= 0 && pb > bs + bc) {
+            fprintf(stderr, "render: %s: the body's bottom %d is past the content region's bottom %d\n",
+                    name, pb, bs + bc);
+            exit(4);
+        }
+    }
+
     // The layout report goes out beside the frame: every box, string and glyph
     // with its measured width, for the checker to assert against
     // (docs/LAYOUT.md section 5).

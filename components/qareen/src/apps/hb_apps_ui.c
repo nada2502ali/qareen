@@ -122,6 +122,10 @@ int hb_app_panel_chrome(void)
  * the panel has been laid out; before that the row measured itself against the
  * display and thought it had 30 px more than it does, which is the difference
  * between "State MONITORING" fitting on one line and not. */
+/* The lowest bottom any body reached in this frame, -1 until one is built. The panel around a body is
+ * capped at the workspace height, so a body too tall for the page overflows inside the panel and the panel's
+ * own bottom still looks right - the body is the thing that runs past the content region. */
+static int32_t s_body_bottom = -1;
 static lv_coord_t s_body_w;
 
 lv_obj_t *hb_app_body_h(lv_obj_t *panel, int h)
@@ -170,10 +174,19 @@ lv_obj_t *hb_app_body_h(lv_obj_t *panel, int h)
     lv_obj_set_height(panel, (lv_coord_t)(pad_t + title + h + pad_b));
     lv_obj_align(b, LV_ALIGN_TOP_LEFT, 0, (lv_coord_t)title);
     lv_obj_update_layout(panel);
+    {
+        lv_area_t ba;
+        lv_obj_get_coords(b, &ba);
+        if (ba.y2 > s_body_bottom) s_body_bottom = ba.y2;
+    }
     const lv_coord_t w = lv_obj_get_content_width(b);
     if (w > 0) s_body_w = w;
     return b;
 }
+
+int hb_app_body_bottom(void) { return (int)s_body_bottom; }
+
+void hb_app_body_bottom_reset(void) { s_body_bottom = -1; }
 
 int hb_app_row_h(void)
 {

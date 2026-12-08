@@ -19,6 +19,8 @@ int hb_app_body_shortfall(void);
 void hb_app_body_fit(lv_obj_t *body);
 lv_obj_t *hb_app_bar(lv_obj_t *parent);
 int hb_app_row_h(void);
+int hb_app_body_bottom(void);
+void hb_app_body_bottom_reset(void);
 int hb_app_panel_chrome(void);
 int hb_app_body_for(int bar_h);
 lv_obj_t *hb_app_body_h(lv_obj_t *panel, int h);
