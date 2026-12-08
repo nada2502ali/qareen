@@ -21,6 +21,23 @@ static void refresh(void)
 {
     if (!s_body) return;
     lv_obj_clean(s_body);
+    /* Q306: one shape for the whole page. Each row used to decide alone whether its pair fitted, so on a 170 px
+     * panel "SoC temperature" put its value underneath while "RAM free" kept it beside - same page, same row
+     * type, two shapes. The widest value each row can draw is what the decision is made from, not the value it
+     * happens to hold now, so a page cannot change shape between refreshes. */
+    {
+        static const char *const pairs[] = {
+            "SoC temperature", "~000.0 C",
+            "Internal RAM",    "~000%",
+            "RAM free",        "~000000 KB",
+            "PSRAM free",      "~000000 KB",
+            "Storage used",    "~000%",
+            "Uptime",          "~0000000 s",
+            "Radio",           "~sub-ghz / owner",
+            "Events dropped",  "~0000",
+        };
+        hb_app_rows_fit(s_body, pairs, sizeof pairs / sizeof pairs[0] / 2);
+    }
     const hb_sys_state_t *st = hb_sys_state();
     char b[48];
     snprintf(b, sizeof(b), "%.1f C", (double)st->cpu_temp_c);

@@ -48,6 +48,7 @@ lv_obj_t *hb_app_panel(lv_obj_t *parent, const char *title, int h)
 int hb_app_region_h(void) { return hb_ui_app_region(); }
 
 static int s_compact;      /* the last body_for call had to go compact */
+static int s_rows_stacked = -1;   /* Q306: the shape this page's rows share, -1 while each row decides */
 static void fit_note(const char *fmt, ...);   /* Q284: the body's shortfall is one of the losses it names */
 static int s_shortfall;    /* px the record is short of three rows, 0 when it is not */
 
@@ -266,6 +267,7 @@ void hb_app_fit_reset(void)
     s_bar_overflow = 0;
     s_label_overflow = 0;
     s_scroll_px = 0;
+    s_rows_stacked = -1;   /* Q306: the next page's rows decide their own shape unless it asks */
 #ifdef HB_HOST_BUILD
     /* Harness fixture, labelled as one: draw the note with this text so a frame can prove the state fits the
      * card. No page in the tree over-fills its body today, so the natural state has no frame of its own yet;
@@ -477,6 +479,44 @@ const char *hb_app_row_label_src(const lv_obj_t *o)
     return NULL;
 }
 
+/* Q306: a page's rows are one shape. Each row decided for itself whether its pair fitted, so on a 170 px panel
+ * the monitor page drew "SoC temperature" with its value underneath and "RAM free" with its value beside it -
+ * same page, same row type, two shapes, and a reader cannot tell whether the second line is a value or the next
+ * row. The page asks once, from every pair it will draw, and all its rows follow. -1 means each row decides,
+ * which is what a page that has not asked keeps getting. */
+static lv_coord_t row_avail(lv_obj_t *parent)
+{
+    lv_coord_t avail = lv_obj_get_content_width(parent);
+    if (avail <= 0) avail = s_body_w;
+    if (avail <= 0) avail = lv_display_get_horizontal_resolution(lv_obj_get_display(parent)) - 16;
+    return avail;
+}
+
+static bool row_would_stack(lv_obj_t *parent, const char *left, const char *right)
+{
+    if (s_rows_stacked >= 0) return s_rows_stacked != 0;
+    if (!left || !right) return false;
+    lv_point_t nsz, vsz;
+    lv_txt_get_size(&nsz, left, hb_fonts()->f_sm, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    lv_txt_get_size(&vsz, right, hb_fonts()->f_sm, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    return (nsz.x + vsz.x + 8) > row_avail(parent);
+}
+
+void hb_app_rows_fit(lv_obj_t *parent, const char *const *pairs, size_t n)
+{
+    /* Measure with the per-row rule, then fix the answer for the page. Setting the page's answer first would
+     * make every measurement read the answer it was asked to produce - the first version did exactly that and
+     * every page came back inline. */
+    const int was = s_rows_stacked;
+    s_rows_stacked = -1;
+    int stacked = 0;
+    for (size_t i = 0; i + 1 < n * 2; i += 2) {
+        if (row_would_stack(parent, pairs[i], pairs[i + 1])) { stacked = 1; break; }
+    }
+    s_rows_stacked = stacked ? 1 : (was >= 0 ? was : 0);
+}
+
+
 lv_obj_t *hb_app_row(lv_obj_t *parent, const char *left, const char *right, uint32_t color)
 {
     lv_obj_t *r = lv_obj_create(parent);
@@ -491,13 +531,11 @@ lv_obj_t *hb_app_row(lv_obj_t *parent, const char *left, const char *right, uint
      * squeeze the name until it wrapped inside a row one line high. Measured here,
      * before the row is built: if the pair does not fit, the value goes under the
      * name and the row grows by one line instead of clipping both. */
-    lv_coord_t avail = lv_obj_get_content_width(parent);
-    if (avail <= 0) avail = s_body_w;
-    if (avail <= 0) avail = lv_display_get_horizontal_resolution(lv_obj_get_display(parent)) - 16;
+    const lv_coord_t avail = row_avail(parent);
     lv_point_t nsz, vsz;
     lv_txt_get_size(&nsz, left, hb_fonts()->f_sm, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
     lv_txt_get_size(&vsz, right, hb_fonts()->f_sm, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-    const bool stacked = (nsz.x + vsz.x + 8) > avail;
+    const bool stacked = s_rows_stacked >= 0 ? (s_rows_stacked != 0) : ((nsz.x + vsz.x + 8) > avail);
     if (stacked) {
         /* Two lines is the assumption, not the measurement: "Out of scope blocked"
          * needs two lines of its own at 130 px, so the row was one line short and

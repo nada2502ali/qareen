@@ -14,7 +14,11 @@ int hb_app_region_h(void);
  * carries. The note is reset at the
  * start of every page, so a page never shows a condition from the page before it. */
 int hb_app_bar_overflow(void);
-int hb_app_short_px(void);      // px the body is short of the record's three rows, 0 when it is not
+int hb_app_short_px(void);
+/* Q306: a page's rows are one shape. hb_app_rows_fit() is asked once, with every pair the page will draw (left,
+ * right, left, right, ...), and stacks them all if any pair would not fit side by side. hb_app_rows_shape(-1)
+ * hands the decision back to each row. */
+void hb_app_rows_fit(lv_obj_t *parent, const char *const *pairs, size_t n);      // px the body is short of the record's three rows, 0 when it is not
 int hb_app_label_overflow(void);
 void hb_app_bar_check(lv_obj_t *bar);
 int hb_app_body_compact(void);

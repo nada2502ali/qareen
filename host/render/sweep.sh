@@ -162,6 +162,11 @@ for b in $BOARDS; do
 import json, sys
 b = sys.argv[1]
 LABELS = ["SoC temperature", "Internal RAM", "Storage used"]
+# Q306: a page's rows are one shape, and the value is in the value column. Before this, each row decided for
+# itself, so on a 170 px panel "SoC temperature" put its value underneath while "RAM free" kept it beside - and
+# the check above passed, because it only asked what the value said, not where it sat.
+ALL_ROWS = ["SoC temperature", "Internal RAM", "RAM free", "PSRAM free", "Storage used", "Uptime", "Radio",
+            "Events dropped"]
 bad = []
 for state, want in (("u", "dash"), ("d", "tilde"), ("m", "plain")):
     p = "/tmp/hb-q302/%s-%s/app-monitor.layout" % (state, b)
@@ -179,6 +184,31 @@ for state, want in (("u", "dash"), ("d", "tilde"), ("m", "plain")):
             bad.append("%s: %s: a declared value draws %r with no ~" % (state, b, val))
         if want == "plain" and (val.startswith("~") or val == "--" or not any(c.isdigit() for c in val)):
             bad.append("%s: %s: a measured value draws %r" % (state, b, val))
+for state in ("u", "d", "m"):
+    d = json.load(open("/tmp/hb-q302/%s-%s/app-monitor.layout" % (state, b)))
+    ts = [t for t in (d.get("texts") or []) if t.get("t")]
+    texts = [t["t"] for t in ts]
+    shapes = set()
+    for lab in ALL_ROWS:
+        if lab not in texts:
+            continue
+        i = texts.index(lab)
+        if i + 1 >= len(ts):
+            continue
+        L, V = ts[i], ts[i + 1]
+        if abs(V["y1"] - L["y1"]) <= 2:
+            shapes.add("inline")
+            if V["x1"] <= L["x2"]:
+                bad.append("%s: %s: %r and %r share a line but the value starts inside the label"
+                           % (state, b, lab, V["t"]))
+        else:
+            shapes.add("stacked")
+            if abs(V["x1"] - L["x1"]) > 2:
+                bad.append("%s: %s: %r is stacked but its value starts at x%d, the label at x%d"
+                           % (state, b, lab, V["x1"], L["x1"]))
+    if len(shapes) > 1:
+        bad.append("%s: %s: one page, two row shapes %s - every row on a page is one shape (Q306)"
+                   % (state, b, sorted(shapes)))
 for x in bad[:6]:
     print("FAIL %s: Q302 %s" % (b, x))
 sys.exit(1 if bad else 0)
