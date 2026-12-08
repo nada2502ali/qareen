@@ -5,8 +5,8 @@ Do not edit this page: a hand edit is a defect and `host/tests/check_register.py
 
 - **open: 147** - a row is open when it has a line in `docs/AUDIT/register-open.txt`.
   By the basis each row's own status field names: 90 read, 54 measured, 2 unreachable, 1 frame.
-- **closed: 69** - a row is closed when it has a line in `docs/AUDIT/closes.tsv`. This is the count of rows closed since close statements began to be written in a form the seeder can read; it is not the count of every row ever closed.
-  11 of those 69 carry all five fields (commit, check, assertion, command, tree sha); the rest carry what was recorded, and a field nobody recorded reads `unknown`.
+- **closed: 70** - a row is closed when it has a line in `docs/AUDIT/closes.tsv`. This is the count of rows closed since close statements began to be written in a form the seeder can read; it is not the count of every row ever closed.
+  12 of those 70 carry all five fields (commit, check, assertion, command, tree sha); the rest carry what was recorded, and a field nobody recorded reads `unknown`.
 - **folded: 1** - a number that names no row of its own because its finding lives in another row. A fold is a fact about the finding, not a state of a row, so it is counted here and in neither of the two numbers above.
 - **named but untracked: 139** - Q-numbers cited in this tree with no ledger row. Not backfilled: a number leaves this list when a row is added for it, and every new citation needs a row in the same commit that adds it.
 
@@ -228,6 +228,7 @@ row | commit | check | assertion | command | tree_sha256 | source_pass
 309 | unknown | unknown | unknown | unknown | unknown | 90
 311 | unknown | unknown | unknown | unknown | unknown | 90
 331 | unknown | unknown | unknown | unknown | unknown | 91
+349 | 8f21982 | removed | the erase path, its declaration, its host stub and its test are gone, and a reintroduction guard fails when any of the three returns | python3 host/tests/check_removed.py | 98d34739b532f4e77f89ea38409ef3ca134761ee26181a3fac2a1a2094b6fcf3 | planted the declaration back in hb_config.h: red naming the symbol at hb_config.h:13; green again on restore; the row closes as removed rather than fixed because no code is left to call
 364 | unknown | unknown | unknown | unknown | unknown | 134
 369 | unknown | unknown | unknown | unknown | unknown | 133
 390 | unknown | unknown | unknown | unknown | unknown | 136

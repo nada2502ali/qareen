@@ -177,6 +177,7 @@ docs-check: render
 	@python3 ../tests/check_fonts.py
 	@python3 ../tests/check_names.py
 	@python3 ../tests/check_records.py
+	@python3 ../tests/check_removed.py
 	@echo "docs/CLAIMS.md and the inventory's claim counts match the register"
 
 docs: render
