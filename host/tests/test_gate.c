@@ -1,4 +1,5 @@
 // deps: ../../components/qareen/src/core/hb_gate_record.c ../tests/stub_hal.c
+// caps: C01 — this suite names the claim it proves the logic of.
 // Host tests for the one gate. Every refusal path gets a vector, and the
 // ordering test is the important one: a class the register refuses stays refused
 // on a device with a confirmed scope, a granted capability and a verified image.
@@ -212,7 +213,7 @@ int main(void)
         hb_gate_record_fields_t f;
         memset(&f, 0, sizeof f);
         f.effect_key = "card_write"; f.effect_name = "Card write"; f.decision = "allow";
-        f.boot = "verified"; f.free_kb = lost; f.target = ""; f.token = "none";
+        f.boot = "verified"; f.free_kb = lost; f.target = ""; f.target_desc = "nec addr=0x0020 cmd=0x10 repeats=1"; f.token = "none";
         f.operator_name = "none"; f.scope = "none"; f.case_id = "none"; f.mode = "token";
         f.clock = "stub"; f.time_unix = 1765000000; f.monotonic_ms = 1; f.boot_id = 0xabc;
         f.lock_set = true;
@@ -229,6 +230,11 @@ int main(void)
         checks++;
         if (!strstr(rec, "\"schema\":2")) {
             failures++; printf("FAIL the record does not say schema 2: %s\n", n ? rec : "(no record)");
+        }
+        // "C15": the authorisation record carries the IR target it authorised.
+        checks++;
+        if (!strstr(rec, "\"target_desc\":\"nec addr=0x0020 cmd=0x10 repeats=1\"")) {
+            failures++; printf("FAIL C15 target_desc not bound in authorisation record: %s\n", rec);
         }
         checks++;
         if (!strstr(rec, "\"lock_set\":true")) {

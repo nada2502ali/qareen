@@ -1,5 +1,6 @@
 // deps: ../../components/qareen/src/core/hb_scope.c ../../components/qareen/src/core/hb_token.c ../tests/stub_hal.c ../tests/stub_log.c
 // libs: mbedcrypto
+// caps: C02 — this suite names the claim it proves the logic of.
 // Q213: the terminal printed hb_scope_mode_str() under the label "expiry", so an operator asking when
 // their authority ends was shown "expiry session cap". This suite asserts what the line has to say
 // instead: a bound and an expiry, each labelled, and never the word "expiry" alone with a mode after

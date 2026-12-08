@@ -58,22 +58,21 @@ hb_result_t hb_hal_ir_send_nec_target(const hb_ir_target_t *target)
 
     /* The gate is asked here, at the one function every IR transmission goes
      * through, and it writes the authorisation record before the body.
-     * The target descriptor reaches the outcome record below, not the
-     * gate: the token authorises the effect, not this addr/cmd. Binding
-     * the descriptor into the authorisation record is an open design
-     * decision, recorded in the branch review. The declaration says this
-     * module needs
-     * HB_PERM_HW_IR and a confirmed scope, names a NEC target, and records
-     * ir_tx; the gate checks the register, image, scope, token and grant. */
-    if (hb_gate_check(HB_EFFECT_IR_TX, HB_AUTH_SCOPE_TOKEN) != HB_GATE_ALLOW) {
+     * The target descriptor is bound into that authorisation record, so
+     * authorisation and outcome name the same nec:addr+cmd target. The
+     * declaration says this module needs HB_PERM_HW_IR and a confirmed
+     * scope, names a NEC target, and records ir_tx; the gate checks the
+     * register, image, scope, token and grant. C15 stays STUB: no board
+     * names an IR pin and nothing is emitted. */
+    char desc[48];
+    hb_ir_target_describe(target, desc, sizeof desc);
+    if (hb_gate_check_desc(HB_EFFECT_IR_TX, HB_AUTH_SCOPE_TOKEN, desc) != HB_GATE_ALLOW) {
         HB_LOGW("ir", "transmit refused by the gate");
         if (hb_hal_radio_release(&lease) != HB_OK)
             HB_LOGW("ir", "lease release refused after gate refusal");
         return HB_ERR_PERM;
     }
 
-    char desc[48];
-    hb_ir_target_describe(target, desc, sizeof desc);
     hb_effect_proof_t proof;
     memset(&proof, 0, sizeof proof);
     hb_effect_proof_set(&proof, false, "nec-target", desc);

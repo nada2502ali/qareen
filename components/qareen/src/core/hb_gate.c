@@ -87,6 +87,7 @@ static const char *boot_key(hb_boot_state_t b)
 }
 
 static hb_gate_decision_t record_decision(hb_effect_t e, hb_gate_decision_t d, uint32_t target_ip_be,
+                                          const char *target_desc,
                                           hb_boot_state_t boot, hb_authority_t authority)
 {
     const hb_scope_t *s = hb_scope_current();
@@ -131,6 +132,7 @@ static hb_gate_decision_t record_decision(hb_effect_t e, hb_gate_decision_t d, u
         .lock_set = hb_lock_is_set(),
         .free_kb = free_kb,
         .target = target,
+        .target_desc = target_desc && target_desc[0] ? target_desc : "none",
         .token = s->token_installed ? s->token_id : "none",
         .operator_name = s->token_installed ? s->operator_name : "none",
         .scope = s->cidr[0] ? s->cidr : "none",
@@ -178,8 +180,9 @@ static hb_gate_decision_t record_decision(hb_effect_t e, hb_gate_decision_t d, u
 }
 #endif
 
-hb_gate_decision_t hb_gate_check_target(hb_effect_t e, uint32_t target_ip_be,
-                                       hb_authority_t authority)
+static hb_gate_decision_t gate_check_inner(hb_effect_t e, uint32_t target_ip_be,
+                                           const char *target_desc,
+                                           hb_authority_t authority)
 {
     char why[96];
     why[0] = '\0';
@@ -199,9 +202,12 @@ hb_gate_decision_t hb_gate_check_target(hb_effect_t e, uint32_t target_ip_be,
         HB_LOGW("gate", "%s: %s%s%s", hb_gate_effect_name(e), hb_gate_decision_name(d),
                 why[0] ? " - " : "", why);
     }
+#ifdef HB_HOST_BUILD
+    (void)target_desc; /* record is device-only; host proves the builder */
+#endif
 #ifndef HB_HOST_BUILD
     {
-        const hb_gate_decision_t recorded = record_decision(e, d, target_ip_be, in.boot, in.authority);
+        const hb_gate_decision_t recorded = record_decision(e, d, target_ip_be, target_desc, in.boot, in.authority);
         if (recorded != d) {
             /* Q193: two reasons the decision can change, and they must not share a
              * sentence - the case mismatch and a record that could not be written. */
@@ -223,9 +229,21 @@ hb_gate_decision_t hb_gate_check_target(hb_effect_t e, uint32_t target_ip_be,
     return d;
 }
 
+hb_gate_decision_t hb_gate_check_target(hb_effect_t e, uint32_t target_ip_be,
+                                       hb_authority_t authority)
+{
+    return gate_check_inner(e, target_ip_be, NULL, authority);
+}
+
 hb_gate_decision_t hb_gate_check(hb_effect_t e, hb_authority_t authority)
 {
-    return hb_gate_check_target(e, 0, authority);
+    return gate_check_inner(e, 0, NULL, authority);
+}
+
+hb_gate_decision_t hb_gate_check_desc(hb_effect_t e, hb_authority_t authority,
+                                      const char *target_desc)
+{
+    return gate_check_inner(e, 0, target_desc, authority);
 }
 
 uint32_t hb_gate_refusals(void) { return s_refusals; }

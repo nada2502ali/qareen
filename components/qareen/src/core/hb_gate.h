@@ -332,7 +332,7 @@ static inline hb_gate_decision_t hb_gate_eval(hb_effect_t e, const hb_gate_input
  * 560 bytes" - and it had been wrong through two changes to the record, because nothing checked it.
  * The body is built here, as a pure function over the fields, so the size is a compile-time fact
  * (the static assert in hb_gate.c) and the values are testable on the host. */
-#define HB_GATE_REC_CAP 560
+#define HB_GATE_REC_CAP 640
 typedef struct {
     const char *effect_key, *effect_name, *decision, *boot;
     /* Q310: this field records that a PIN value exists on the device. It does not record that
@@ -343,7 +343,7 @@ typedef struct {
     int32_t free_kb;                  // -1 means the card could not be measured, never 0
     /* Q353: which authority the caller offered. Machine key, not a display string. */
     const char *authority;
-    const char *target, *token, *operator_name, *scope, *case_id, *mode, *clock;
+    const char *target, *target_desc, *token, *operator_name, *scope, *case_id, *mode, *clock;
     long time_unix;
     unsigned long long monotonic_ms;
     unsigned long boot_id;
@@ -359,4 +359,9 @@ int32_t hb_gate_free_kb(void);
 hb_gate_decision_t hb_gate_check_target(hb_effect_t e, uint32_t target_ip_be,
                                         hb_authority_t authority);
 hb_gate_decision_t hb_gate_check(hb_effect_t e, hb_authority_t authority);
+/* Like hb_gate_check, but the authorisation record also carries the target
+ * descriptor it authorised (e.g. an IR nec:addr+cmd), so authorisation and
+ * outcome name the same target. NULL/empty records "none". */
+hb_gate_decision_t hb_gate_check_desc(hb_effect_t e, hb_authority_t authority,
+                                      const char *target_desc);
 uint32_t hb_gate_refusals(void);

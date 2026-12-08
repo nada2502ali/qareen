@@ -1,23 +1,5 @@
-# ceiling: 17  (may only shrink; raise it only with a reason nobody can argue with)
+# ceiling: 0  (may only shrink; raise it only with a reason nobody can argue with)
 # Capabilities marked BUILT that no host test names yet.
-# Each line is a debt, not an exemption: it closes when a suite names the id (a `// caps: Cxx` line in the
-# suite that proves it) and the line is deleted. check_caps.py fails on a BUILT row that is neither named by
-# a test nor listed here, so a new capability cannot be added as BUILT without one or the other.
-
-C01 no host test names RECORD WRITTEN yet; the suite that proves it has to carry the id
-C02 no host test names NO SCOPE SET yet; the suite that proves it has to carry the id
-C03 no host test names INSTALLED yet; the suite that proves it has to carry the id
-C04 no host test names SHARED RADIO yet; the suite that proves it has to carry the id
-C05 no host test names SYSTEM STATUS yet; the suite that proves it has to carry the id
-C10 no host test names WI-FI SCAN yet; the suite that proves it has to carry the id
-C11 no host test names BLE SCAN yet; the suite that proves it has to carry the id
-C14 no host test names NFC READ UID yet; the suite that proves it has to carry the id
-C20 no host test names EVIDENCE CHAIN yet; the suite that proves it has to carry the id
-C26 no host test names CSI MOTION yet; the suite that proves it has to carry the id
-C28 no host test names SENSORS yet; the suite that proves it has to carry the id
-C29 no host test names DEFENCE MONITOR yet; the suite that proves it has to carry the id
-C32 no host test names FILE BROWSER yet; the suite that proves it has to carry the id
-C33 no host test names EVENT LOG yet; the suite that proves it has to carry the id
-C34 no host test names CONSOLE yet; the suite that proves it has to carry the id
-C35 no host test names SETTINGS yet; the suite that proves it has to carry the id
-C16 no host test names GPIO yet; the suite that proves it has to carry the id
+# Debt cleared on khawf/attack-foundation: logic-proven claims are named by
+# their suites; hardware-dependent claims were downgraded to STUB with the
+# blocker recorded in hb_claims.h/docs/CLAIMS.md instead of false BUILT.

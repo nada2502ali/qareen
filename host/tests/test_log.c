@@ -1,4 +1,5 @@
 // deps: ../../components/qareen/src/core/hb_log.c ../tests/stub_hal.c
+// caps: C33 — this suite names the claim it proves the logic of.
 // The log ring's readers take the lock.
 //
 // hb_log_write() holds a mutex while it fills a slot and advances the head; the

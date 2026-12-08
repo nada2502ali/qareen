@@ -15,6 +15,7 @@
 #include "esp_event.h"
 #include "freertos/semphr.h"
 #include "../src/core/hb_log.h"
+#include "../src/core/hb_region.h"
 
 #define MAX_AP 24
 static bool s_init;
@@ -357,6 +358,9 @@ static volatile uint8_t s_channel;
 hb_result_t hb_hal_wifi_set_channel(const char *owner, uint8_t channel)
 {
     if (!owner || channel < 1 || channel > 13) return HB_ERR_ARG;
+    /* Region compliance by design: unknown domain fails closed to the
+     * restrictive channel set until a domain is positively configured. */
+    if (!hb_region_channel_allowed(hb_region_current(), channel)) return HB_ERR_PERM;
     if (hb_hal_radio_killed()) return HB_ERR_BUSY;
     if (!cap_hold_find(owner)) return HB_ERR_BUSY;  /* not the capture holder */
     if (ensure_init() != HB_OK) return HB_ERR_NO_HW;

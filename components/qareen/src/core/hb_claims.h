@@ -149,6 +149,10 @@ static inline const char *hb_decision_name(hb_decision_t d)
  * C27 is not here: it was a second GPIO row, and hb_claim_for_app() returned C16
  * first, so C27 could never be reached. Both moves are recorded in
  * docs/FEATURE-INVENTORY.md. */
+/* Branch claim honesty: C03/C05/C10/C11/C14/C16/C26/C28/C32/C35 are STUB
+ * here because no host suite proves them and each needs a board, radio,
+ * sensor, volume or UI run this environment cannot do. Capability code is
+ * untouched; only the label stopped claiming BUILT without proof. */
 #define HB_CLAIM_LIST(X)                                                                     \
     /* launcher */                                                                          \
     X("C01", "RECORD WRITTEN",      HB_DEC_BUILT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
@@ -157,20 +161,20 @@ static inline const char *hb_decision_name(hb_decision_t d)
     X("C02", "NO SCOPE SET",        HB_DEC_BUILT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "nothing: it is the word for having installed no scope", \
       "screen_home.c draws it from hb_scope_active(), so the string cannot appear while a scope is open.")   \
-    X("C03", "INSTALLED",           HB_DEC_BUILT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
+    X("C03", "INSTALLED",           HB_DEC_STUB, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "nothing: it lists what this build registered", \
       "the launcher's tiles come from the app registry (hb_app_count); an app that is not compiled in is not listed.")   \
     X("C04", "SHARED RADIO",        HB_DEC_BUILT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "the radio arbiter: one owner of the module at a time", \
       "one 2.4 GHz module is time-shared, so the status bar prints the owner from hb_hal_radio_owner() and no screen claims both radios.")   \
-    X("C05", "SYSTEM STATUS",       HB_DEC_BUILT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
+    X("C05", "SYSTEM STATUS",       HB_DEC_STUB, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "the state the SoC reports: no scope, no grant", \
       "app_monitor.c draws seven readings from hb_sys_state(); a reading with no source is drawn -- instead of zero.")   \
     /* capabilities */                                                                      \
-    X("C10", "WI-FI SCAN",          HB_DEC_BUILT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
+    X("C10", "WI-FI SCAN",          HB_DEC_STUB, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "HB_PERM_NET_READ, which the Wi-Fi Lab declares, and a radio lease", \
       "hb_hal_wifi_scan() is passive since D88: it listens and sends no probe. No scope is asked for because it acts on nothing.")   \
-    X("C11", "BLE SCAN",            HB_DEC_BUILT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
+    X("C11", "BLE SCAN",            HB_DEC_STUB, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "HB_PERM_NET_READ, which the BLE Lab declares, and a radio lease", \
       "hb_hal_ble_scan() is passive since D88: it never answers an advertiser, so a device that only replies to a scan request is not seen.")   \
     X("C12", "SUB-GHZ RX",          HB_DEC_STUB, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
@@ -179,13 +183,13 @@ static inline const char *hb_decision_name(hb_decision_t d)
     X("C13", "SUB-GHZ TRANSMIT",    HB_DEC_REFUSED, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "nothing reaches it: the register is read before any other input", \
       "radio transmit maps to this row, so hb_gate_eval() returns REFUSED_REGISTER before it looks at a scope, a token or a grant (D54).") \
-    X("C14", "NFC READ UID",        HB_DEC_BUILT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
+    X("C14", "NFC READ UID",        HB_DEC_STUB, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "HB_PERM_HW_NFC and a PN532 on the I2C bus", \
       "hb_hal_nfc_poll() reads one UID. The app has no write path, so a card is never modified.")   \
     X("C15", "IR TRANSMIT",         HB_DEC_STUB, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "a transmitter and a named IR pin: no profile names a pin", \
       "hb_hal_ir_send_nec_target() has no caller; if called and the gate allows, it records HB_ERR_NO_HW and emits nothing.")   \
-    X("C16", "GPIO",                HB_DEC_BUILT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
+    X("C16", "GPIO",                HB_DEC_STUB, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "HB_PERM_HW_GPIO, which the GPIO app declares", \
       "hb_hal_gpio_write() drives one pin and hb_hal_gpio_read() reads it back; the read is what the row shows, not the write.")   \
     /* refused: register B1, file 11 and DECISIONS. A refusal is a promise to the
@@ -224,12 +228,12 @@ static inline const char *hb_decision_name(hb_decision_t d)
       "no radio in the tree could send a message and no path could address one, so the claim is refused and not merely absent.") \
     /* CSI motion: the code is here and it is receive only, but the threshold has
      * never been set in a still room on a board. */                                       \
-    X("C26", "CSI MOTION",          HB_DEC_BUILT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
+    X("C26", "CSI MOTION",          HB_DEC_STUB, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "a Wi-Fi link that yields CSI, and a baseline taken in the room", \
       "hb_hal_wifi_csi() feeds app_csi.c, which compares the metric against a baseline. It is receive only, and the threshold has never been set on a board.")   \
     /* Every launcher app carries a row, so no tile and no header chip can show
      * "no claim" for an app that is in the product. */                                     \
-    X("C28", "SENSORS",             HB_DEC_BUILT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
+    X("C28", "SENSORS",             HB_DEC_STUB, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "a driver in the table for the chip the board carries", \
       "hb_hal_sensor_read() draws one row per sensor the driver table claims, or the chip name and the reason it is absent.")   \
     X("C29", "DEFENCE MONITOR",     HB_DEC_BUILT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
@@ -241,7 +245,7 @@ static inline const char *hb_decision_name(hb_decision_t d)
     X("C31", "ASSET RECON",         HB_DEC_GATED, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "a confirmed scope whose token names this action, HB_PERM_NET_READ, and an armed launch", \
       "app_recon.c asks hb_gate_check(HB_EFFECT_SCOPED_APP) at launch and checks each candidate with hb_scope_allows(); the list is fixed, not enumerated. Each candidate is passed as four wire-order bytes, the same form the token's CIDR is held in, so an in-scope target reads in scope and an out-of-scope one is refused (audit Q07, fixed).")   \
-    X("C32", "FILE BROWSER",        HB_DEC_BUILT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
+    X("C32", "FILE BROWSER",        HB_DEC_STUB, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "HB_PERM_STORAGE_R and a mounted volume", \
       "list_dir() reads the storage root; with no card the page says so instead of drawing an empty directory.")   \
     X("C33", "EVENT LOG",           HB_DEC_BUILT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
@@ -250,7 +254,7 @@ static inline const char *hb_decision_name(hb_decision_t d)
     X("C34", "CONSOLE",             HB_DEC_BUILT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "a serial line on UART0: the console starts at boot, before any grant", \
       "hb_console_start() runs a compiled-in command set - the one `help` prints, and the set the console's own dispatch answers, held together by check_console.py - from boot. No shell escape, no loaded binary.")   \
-    X("C35", "SETTINGS",            HB_DEC_BUILT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
+    X("C35", "SETTINGS",            HB_DEC_STUB, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "nothing beyond the device", \
       "hb_config_set_*() writes preferences to NVS and the screen reads them back through the same calls.")
 

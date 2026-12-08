@@ -23,7 +23,7 @@ int32_t hb_gate_free_kb(void)
 #define HB_GATE_REC_FMT \
     "{\"schema\":2,\"effect\":\"%s\",\"effect_name\":\"%s\",\"decision\":\"%s\"," \
     "\"authority\":\"%s\",\"boot\":\"%s\",\"lock_set\":%s,\"free_kb\":%d," \
-    "\"target\":\"%s\",\"token\":\"%s\"," \
+    "\"target\":\"%s\",\"target_desc\":\"%s\",\"token\":\"%s\"," \
     "\"operator\":\"%s\",\"scope\":\"%s\",\"case\":\"%s\",\"mode\":\"%s\"," \
     "\"clock\":\"%s\",\"time_unix\":%ld,\"monotonic_ms\":%llu,\"boot_id\":\"%08lx\"}\n"
 
@@ -43,6 +43,7 @@ int32_t hb_gate_free_kb(void)
     6 +   /* lock_set: "false" */ \
     11 +  /* free_kb: -2147483648 */ \
     15 +  /* target: a dotted quad */ \
+    48 +  /* target_desc: bounded descriptor, e.g. nec:addr+cmd */ \
     8 +   /* mode: hb_scope_mode_str */ \
     8 +   /* clock: hb_time_source_str */ \
     20 +  /* time_unix: a 64-bit decimal */ \
@@ -58,6 +59,7 @@ size_t hb_gate_record_build(char *out, size_t cap, const hb_gate_record_fields_t
     const int n = snprintf(out, cap, HB_GATE_REC_FMT,
                            f->effect_key, f->effect_name, f->decision, f->authority, f->boot,
                            f->lock_set ? "true" : "false", (int)f->free_kb, f->target,
+                           f->target_desc ? f->target_desc : "none",
                            f->token, f->operator_name, f->scope, f->case_id, f->mode, f->clock,
                            f->time_unix, f->monotonic_ms, f->boot_id);
     if (n <= 0 || (size_t)n >= cap) return 0;

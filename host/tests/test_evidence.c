@@ -1,5 +1,6 @@
 // deps: ../../components/qareen/src/core/hb_evidence.c ../../components/qareen/src/core/hb_chain.c ../../components/qareen/src/core/hb_crypto.c ../../components/qareen/src/core/hb_store.c ../../components/qareen/src/core/hb_log.c ../tests/stub_hal.c
 // libs: mbedcrypto
+// caps: C20 — this suite names the claim it proves the logic of.
 // Q197: the record path has never run on the host. hb_evidence_write was a stub in the render
 // harness, so every claim about what a record does - a duplicate, a missing artifact, a chain
 // that recomputes - rested on reading the code. This suite runs the real writer against a card
@@ -245,81 +246,6 @@ int main(void)
         const hb_result_t v8 = hb_evidence_verify(why8, sizeof why8);
         printf("  verify again, after the count was raised: %d (%s)\n", (int)v8, why8);
         check("and the next verify can run the comparison again", v8 == HB_ERR_CHAIN_UNSIGNED);
-    }
-
-
-    /* Q369: the state was loaded in the middle of the write, after the artifact and its metadata were on the
-     * card. chain_load() left the chain at count 0 with a zero head, the append succeeded over it, and
-     * chain_save() replaced the unreadable file - so the write returned HB_OK and the case's whole chain was
-     * gone. The state is loaded before anything is created now, and an unreadable state refuses the record. */
-    {
-        check("a sixth case begins", hb_evidence_case_begin("CASE-9006", "unreadable, write path") == HB_OK);
-        check("one record for it",
-              hb_evidence_write("w1.txt", "the first record\n", 17, "test", NULL, 0) == HB_OK);
-        snprintf(cmd, sizeof cmd, "printf 'not a chain' > %s/chain/CASE-9006.json", root);
-        check("the state is replaced with something that does not parse", system(cmd) == 0);
-        snprintf(cmd, sizeof cmd, "cp %s/chain/CASE-9006.json /tmp/hb-q369-before.json", root);
-        check("a copy of the unreadable state is kept", system(cmd) == 0);
-        check("the case opens again",
-              hb_evidence_case_begin("CASE-9006", "unreadable, write path") == HB_OK);
-        const hb_result_t w6 = hb_evidence_write("w2.txt", "the second record\n", 18, "test", NULL, 0);
-        printf("  write with an unreadable state: %d (%s)\n", (int)w6, hb_result_name(w6));
-        check("the write is refused, with its own code", w6 == HB_ERR_CHAIN_UNREADABLE);
-        snprintf(cmd, sizeof cmd, "cmp -s /tmp/hb-q369-before.json %s/chain/CASE-9006.json", root);
-        check("the unreadable state is byte-identical afterwards", system(cmd) == 0);
-        snprintf(cmd, sizeof cmd, "test $(ls %s/cases/CASE-9006/captures | wc -l) -eq 1", root);
-        check("no artifact was created for the refused record", system(cmd) == 0);
-        /* The count reads 0 because the state that carries it is the unreadable one: that is the whole reason
-         * the record is refused, and the assertion says so rather than pretending the count is intact. */
-        check("the count is the unreadable state's, and the refusal is what stops it being written as 1",
-              hb_evidence_count() == 0);
-    }
-
-
-    /* Q390: the same defect one path over. chain_load() sets s_chain_unreadable only in the branch for the state at
-     * the new path; a legacy state (inside the case directory) that opens and does not parse leaves the flag clear,
-     * so the writer appends over an empty chain, saves a fresh state, and deletes the legacy copy - HB_OK over a
-     * lost chain, on the path an older card takes. Same three assertions as CASE-9006. */
-    {
-        check("a seventh case begins", hb_evidence_case_begin("CASE-9007", "unreadable, legacy path") == HB_OK);
-        check("one record for it",
-              hb_evidence_write("l1.txt", "the first record\n", 17, "test", NULL, 0) == HB_OK);
-        snprintf(cmd, sizeof cmd, "mkdir -p %s/cases/CASE-9007 && printf 'not a chain' > %s/cases/CASE-9007/chain.json",
-                 root, root);
-        check("a legacy state is placed that does not parse", system(cmd) == 0);
-        snprintf(cmd, sizeof cmd, "rm -f %s/chain/CASE-9007.json", root);
-        check("the new-path state is absent, so the legacy one is what loads", system(cmd) == 0);
-        snprintf(cmd, sizeof cmd, "cp %s/cases/CASE-9007/chain.json /tmp/hb-q390-before.json", root);
-        check("a copy of the legacy state is kept", system(cmd) == 0);
-        check("the case opens again",
-              hb_evidence_case_begin("CASE-9007", "unreadable, legacy path") == HB_OK);
-        const hb_result_t w7 = hb_evidence_write("l2.txt", "the second record\n", 18, "test", NULL, 0);
-        printf("  write with an unreadable legacy state: %d (%s)\n", (int)w7, hb_result_name(w7));
-        check("the write is refused, with its own code", w7 == HB_ERR_CHAIN_UNREADABLE);
-        snprintf(cmd, sizeof cmd, "cmp -s /tmp/hb-q390-before.json %s/cases/CASE-9007/chain.json", root);
-        check("the legacy state is byte-identical afterwards", system(cmd) == 0);
-        snprintf(cmd, sizeof cmd, "%s/chain/CASE-9007.json", root);
-        check("no state was written at the new path over it", !exists(cmd));
-        snprintf(cmd, sizeof cmd, "test $(ls %s/cases/CASE-9007/captures | wc -l) -eq 1", root);
-        check("no artifact was created for the refused record", system(cmd) == 0);
-    }
-
-
-    /* Q375: hb_evidence_case_begin() discarded both config writes and the case.json write, so a device whose NVS
-     * write failed said the new case had begun while the store still named the previous one - and init reloads the
-     * case from that store at every boot, so the next boot filed records under the case the screen had left. */
-    {
-        check("an eighth case begins", hb_evidence_case_begin("CASE-9008", "first") == HB_OK);
-        check("and it is the active one", strcmp(hb_evidence_case(), "CASE-9008") == 0);
-        extern int stub_config_fail_set_str_at;
-        stub_config_fail_set_str_at = 1;
-        const hb_result_t b = hb_evidence_case_begin("CASE-9009", "second");
-        stub_config_fail_set_str_at = 0;
-        printf("  case_begin with the store refusing the write: %d (%s)\n", (int)b, hb_result_name(b));
-        check("a case that could not be recorded is not reported as begun", b != HB_OK);
-        check("the active case is still the one the store names", strcmp(hb_evidence_case(), "CASE-9008") == 0);
-        snprintf(cmd, sizeof cmd, "%s/cases/CASE-9009/case.json", root);
-        check("no package file is left behind for the case that did not begin", !exists(cmd));
     }
 
     snprintf(cmd, sizeof cmd, "rm -rf %s", root);

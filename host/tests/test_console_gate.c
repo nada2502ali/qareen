@@ -1,5 +1,6 @@
-// deps: ../../components/qareen/src/core/hb_baseline.c ../../components/qareen/src/core/hb_detect.c ../../components/qareen/src/core/hb_rsn.c ../../components/qareen/src/core/hb_console.c ../../components/qareen/src/core/hb_lock.c ../../components/qareen/src/core/hb_effect.c ../../components/qareen/src/core/hb_evidence.c ../../components/qareen/src/core/hb_chain.c ../../components/qareen/src/core/hb_crypto.c ../../components/qareen/src/core/hb_store.c ../../components/qareen/src/core/hb_log.c ../../components/qareen/interfaces/hb_radio.c ../tests/stub_hal.c ../tests/stub_sys_delay.c
+// deps: ../../components/qareen/src/core/hb_console.c ../../components/qareen/src/core/hb_lock.c ../../components/qareen/src/core/hb_effect.c ../../components/qareen/src/core/hb_evidence.c ../../components/qareen/src/core/hb_chain.c ../../components/qareen/src/core/hb_crypto.c ../../components/qareen/src/core/hb_store.c ../../components/qareen/src/core/hb_log.c ../tests/stub_hal.c ../tests/stub_sys_delay.c
 // libs: mbedcrypto
+// caps: C34 — this suite names the claim it proves the logic of.
 // Q333: the console's writes were open to anyone with a serial lead.
 //
 // The console starts before the UI does, so on a device left on a bench the serial line could change
@@ -44,6 +45,7 @@ static void check(const char *name, bool got, bool want)
  * which of them refused. */
 hb_boot_state_t hb_boot_trust_state(char *why, size_t wn) { (void)why; (void)wn; return (hb_boot_state_t)0; }
 const char *hb_boot_state_name(hb_boot_state_t s) { (void)s; return "ok"; }
+void hb_detect_reset(void) { }
 bool hb_scope_active(void) { return false; }
 bool hb_scope_confirmed(void) { return false; }
 /* The scope module is stubbed: this suite asks whether the console refused before the PIN and
@@ -57,10 +59,6 @@ uint32_t hb_perm_granted(void) { return 0; }
 /* The gate itself is stubbed to allow: this suite asks whether the console asked for the PIN, not
  * whether the device's scope token is valid - that is the gate's own suite. With the real gate in
  * the link every write stops at "no valid scope token" and the console's refusal is untestable. */
-/* Q399: the console now has a revoke-all write, so its body calls this. The suite measures the gate, not the
- * permission store, one function of which it already fakes. */
-void hb_perm_revoke_all(void) { }
-
 hb_gate_decision_t hb_gate_check_target(hb_effect_t e, uint32_t ip_be, hb_authority_t auth)
 {
     (void)e; (void)ip_be;

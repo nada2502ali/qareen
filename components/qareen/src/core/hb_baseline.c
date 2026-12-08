@@ -11,13 +11,14 @@ static void proof_value(char *value, size_t cap, const char *ssid, uint8_t sec,
      * at 63 chars by hb_effect_proof_set and interpolated into a JSON
      * record, so a long or quote-bearing SSID must neither push the BSSID
      * out of the record nor break out of the string. */
-    char esc[40];
+    char esc[48];
     size_t w = 0;
-    for (size_t i = 0; ssid[i] && w + 5 < sizeof esc; i++) {
+    for (size_t i = 0; ssid[i] && w + 7 < sizeof esc; i++) {
         const unsigned char ch = (unsigned char)ssid[i];
-        if (ch == '"' || ch == '\\') { esc[w++] = '\\'; esc[w++] = (char)ch; }
-        else if (ch >= 0x20 && ch < 0x7f && ch != '/') esc[w++] = (char)ch;
-        else w += (size_t)snprintf(esc + w, sizeof esc - w, "\\x%02x", ch);
+        if (ch == '"' || ch == '\\' || ch == '/') { esc[w++] = '\\'; esc[w++] = (char)ch; }
+        else if (ch >= 0x20 && ch < 0x7f) esc[w++] = (char)ch;
+        /* Valid JSON escape: \xNN is not JSON and broke the record. */
+        else w += (size_t)snprintf(esc + w, sizeof esc - w, "\\u%04x", ch);
     }
     esc[w] = 0;
     if (bssid)
