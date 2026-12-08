@@ -3,6 +3,14 @@
 nvs,        data, nvs,      0x9000,    0x6000,
 otadata,    data, ota,      0xf000,    0x2000,
 phy_init,   data, phy,      0x11000,   0x1000,
+# C01: the NVS encryption keys live in their own partition, which is the shape ESP-IDF
+# requires for NVS encryption and the only place a key that protects the settings store can
+# be kept. It sits in the gap between phy_init and ota_0, so no existing partition moves and
+# nothing on a provisioned device is erased: the erase cost is zero today, and it will not be
+# zero once units are in the field, which is why the row lands now rather than later.
+# NVS encryption itself is NOT enabled here (CONFIG_NVS_ENCRYPTION stays off); this is the
+# layout the decision needs, and turning it on is a separate, explicit change.
+nvs_keys,   data, nvs_keys, 0x12000,   0x1000,
 ota_0,      app,  ota_0,    0x20000,   0x600000,
 ota_1,      app,  ota_1,    0x620000,  0x600000,
 storage,    data, fat,      0xC20000,  0x3D0000,
