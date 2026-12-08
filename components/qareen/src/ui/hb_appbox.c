@@ -334,6 +334,11 @@ lv_obj_t *hb_appbox_begin(lv_obj_t *parent, const char *scope, const char *icon_
     lv_obj_set_flex_flow(c->opts, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_scroll_dir(c->opts, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(c->opts, LV_SCROLLBAR_MODE_AUTO);
+    /* Measured, not styled, and the measurement is the reason: on the 240x135 panel this list overflows by one
+     * pixel (scroll bottom 1, scroll top 0). One pixel is enough for LVGL to call it scrollable and not enough
+     * for a person to see, so a bar here - styled or not - is a sliver over a scroll that does not exist. The
+     * fix is to take the pixel out of the layout, not to draw a bar over it, and that needs the box measured on
+     * every panel rather than a four-line style. Until then the mode is inert in practice: nothing is hidden. */
 
     if (H >= 160) { rule(box); c->n_rules++; }
     c->footer = hb_label(box, "", HB_C_TXT2, hb_font_for_cell(g.face->micro.cell_h));

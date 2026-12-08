@@ -181,6 +181,16 @@ static void build(lv_obj_t *parent, bool set_mode)
     lv_obj_set_style_pad_row(card, tight ? 3 : 8, 0);
     lv_obj_set_scroll_dir(card, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(card, LV_SCROLLBAR_MODE_AUTO);
+    /* The bar is styled here as well as enabled. AUTO with no LV_PART_SCROLLBAR style draws whatever LVGL's
+     * default is, which on this theme is nothing a person can see: the container can scroll and looks complete.
+     * The four lines below are the ones the settings page and the capability list already use, so a bar on this
+     * screen is the product's bar and not a default nobody chose. Measured before this: the card does not
+     * overflow on any of the five panels (scroll bottom 0 or negative, scroll top 0), so no bar appears today -
+     * the style is what makes the day it does overflow visible instead of silent. */
+    lv_obj_set_style_width(card, 4, LV_PART_SCROLLBAR);
+    lv_obj_set_style_bg_color(card, hb_hex(HB_C_TXT2), LV_PART_SCROLLBAR);
+    lv_obj_set_style_bg_opa(card, LV_OPA_70, LV_PART_SCROLLBAR);
+    lv_obj_set_style_radius(card, 0, LV_PART_SCROLLBAR);
 
     lv_obj_t *t1 = hb_label(card, set_mode ? "SET PIN" : "LOCKED", HB_C_TXT, f->f_xl);
     lv_obj_set_width(t1, lv_pct(100));
