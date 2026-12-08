@@ -2,6 +2,7 @@
 #include "hb_sys.h"
 #include "hb_claims.h"
 #include "hb_lock.h"
+#include "hb_scope.h"
 #include "hb_time.h"
 #include "hb_versions.h"
 #include "hb_evidence.h"
@@ -93,6 +94,7 @@ static void help(void)
     printf("  recorded, not gated (it writes no card):\n");
     printf("  detect reset    clear the detection tables and the baseline\n");
     printf("  writes, gated by %s and recorded:\n", hb_gate_effect_name(HB_EFFECT_CONSOLE_WRITE));
+    printf("  scope <file>    open a scope from a signed token on the card\n");
     printf("  lock set <pin>  set a 4-8 digit PIN, only when none is set\n");
     printf("  lock clear <pin> clear it, PIN required\n");
     printf("  change a PIN     lock clear <old pin>, then lock set <new pin>\n");
@@ -172,6 +174,23 @@ static hb_result_t body_join(void *ctx, hb_effect_proof_t *p)
     // Nothing on this device reads the association back yet, so the record says
     // the join was accepted and does not claim the link came up.
     hb_effect_proof_set(p, false, "no-read-back", r == HB_OK ? "join accepted, association not observed" : "join refused");
+    return r;
+}
+
+/* Q334: the console had no way to open a scope, so its write commands could never succeed on a
+ * device - every gated effect needs an active, confirmed scope, and the only door to one is
+ * hb_scope_install_token(). The Mission app walks it with a token file from the card; this is the
+ * same function, not a second door, so the bench can reach the AP, the transfer page, a join and a
+ * restart. The token is verified on the device before anything opens, and the record is written by
+ * console_write() like every other write here, which is what makes the operator's later writes
+ * attributable to the scope they were made under. */
+static hb_result_t body_scope(void *ctx, hb_effect_proof_t *p)
+{
+    const char *path = (const char *)ctx;
+    const hb_result_t r = hb_scope_install_token_file(path);
+    hb_effect_proof_set(p, r == HB_OK, "token-verified",
+                        r == HB_OK ? "scope opened from a token this device verified"
+                                   : hb_scope_last_refusal());
     return r;
 }
 
@@ -274,6 +293,15 @@ static void run(char *line)
         if (!arg || !arg[0]) { printf("usage: unlock <pin>\n"); return; }
         if (hb_lock_verify(arg)) { s_unlocked = true; printf("unlocked: the writes below are available for this session\n"); }
         else printf("refused: that is not the PIN (or the lockout is running)\n");
+        return;
+    }
+    if (!strcmp(line, "scope")) {
+        if (!arg || !arg[0]) { printf("usage: scope <token file on the card>\n"); return; }
+        if (console_write("scope", body_scope, arg)) {
+            const hb_scope_t *sc = hb_scope_current();
+            printf("scope %s: %s, effects 0x%08x\n", sc->id, sc->cidr,
+                   (unsigned)hb_scope_token_effects());
+        }
         return;
     }
     if (!strcmp(line, "detect") && arg && !strcmp(arg, "reset")) {

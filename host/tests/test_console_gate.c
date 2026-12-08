@@ -9,13 +9,20 @@
 //
 // Both directions, the negative first in each pair: a write is refused while the console is locked,
 // and the same write goes through after the right PIN. A wrong PIN is refused and leaves the console
-// locked. With no PIN set there is nothing to prove, and the write goes through.
+// locked. With no PIN set there is nothing to prove, and the write goes through. `scope` is tested the
+// same way, because it is a state change like the rest.
+//
+// What this cannot see: the effect record. hb_effect's recording path is device-only (record_decision()
+// sits inside #ifndef HB_HOST_BUILD), so on the host the observable is whether the effect's body ran.
+// That the console writes a record is asserted structurally instead - check_console.py requires every
+// command under the gated heading to reach console_write(), and `scope` is under it.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "hb_console.h"
 #include "hb_lock.h"
 #include "hb_evidence.h"
+#include "hb_scope.h"
 #include "hb_boottrust.h"
 #include "hb_scope.h"
 #include "hb_token.h"
@@ -40,6 +47,13 @@ const char *hb_boot_state_name(hb_boot_state_t s) { (void)s; return "ok"; }
 void hb_detect_reset(void) { }
 bool hb_scope_active(void) { return false; }
 bool hb_scope_confirmed(void) { return false; }
+/* The scope module is stubbed: this suite asks whether the console refused before the PIN and
+ * recorded when it did not, not whether a token file verifies - that is hb_scope's own suite. */
+static int s_scope_installs;
+hb_result_t hb_scope_install_token_file(const char *p) { (void)p; s_scope_installs++; return HB_OK; }
+const char *hb_scope_last_refusal(void) { return "not a token"; }
+const hb_scope_t *hb_scope_current(void) { static hb_scope_t s; return &s; }
+uint32_t hb_scope_token_effects(void) { return 0; }
 uint32_t hb_perm_granted(void) { return 0; }
 /* The gate itself is stubbed to allow: this suite asks whether the console asked for the PIN, not
  * whether the device's scope token is valid - that is the gate's own suite. With the real gate in
@@ -95,10 +109,18 @@ int main(void)
     hb_console_line("ap on");
     check("a wrong PIN leaves the console locked", s_ap_on_calls == 0, true);
 
+    /* Q334: `scope` is a state change like any other, so it is refused while locked and recorded
+     * when it runs. The record is what makes the writes that follow attributable to the scope. */
+    hb_console_line("scope /tmp/no-such-token.bin");
+    check("locked: scope never reaches the body", s_scope_installs == 0, true);
+
     /* The right PIN unlocks this session. */
     hb_console_line("unlock 1234");
     hb_console_line("ap on");
     check("after the right PIN, ap on goes through", s_ap_on_calls == 1, true);
+
+    hb_console_line("scope /tmp/no-such-token.bin");
+    check("unlocked: scope reaches the write path", s_scope_installs == 1, true);
 
     printf("test_console_gate: %d checks, %d failures\n", s_pass + s_fail, s_fail);
     return s_fail ? 1 : 0;
