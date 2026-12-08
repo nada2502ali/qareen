@@ -28,36 +28,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y cbmc
-      - name: the gate refuses a refused class whatever else is true
-        run: cd host/tests/cbmc && cbmc gate_proof.c -I../../components/qareen/src/core --function main --unwind 12 --unwinding-assertions
-      - name: any refused class, symbolically
-        run: cd host/tests/cbmc && cbmc gate_symbolic.c -I../../components/qareen/src/core --function main --unwind 64 --unwinding-assertions
-      - name: twelve effects, twelve assertions
-        run: cd host/tests/cbmc && cbmc gate_per_effect.c -I../../components/qareen/src/core --function main --unwind 64 --unwinding-assertions
-      - name: radio transmit is always refused
-        run: cd host/tests/cbmc && cbmc radio.c -I../../components/qareen/src/core --function main --unwinding-assertions
-      - name: a refused token writes nothing to the scope
-        run: cbmc host/tests/cbmc/fill/fill_proof.c components/qareen/src/core/hb_gate.c host/tests/cbmc/fill/stubs.c -Icomponents/qareen/src/core -Ihost/tests/cbmc/fill/stub -DHB_HOST_BUILD --function main --unwind 4 --unwinding-assertions
-      - name: confirmed implies installed and active, ALLOW implies a token
-        run: cbmc host/tests/cbmc/fill/gate_tip.c -Icomponents/qareen/src/core --function main --unwind 64 --unwinding-assertions
-      # W3 is expected to FAIL: it is the counterexample that found Q96. Kept here so
-      # the failure stays visible until Q96 is decided; do not "fix" it by weakening
-      # the property.
-      # Inverted on purpose: the day this stops finding the counterexample, Q96 has been
-      # decided and the note must be updated, so the step fails then (Q110). A
-      # continue-on-error step reports the same colour for "still fails" and "could not run".
-      - name: W3 must still find the counterexample (fails the day it stops)
-        run: |
-          if cbmc host/tests/cbmc/fill/w3.c components/qareen/src/core/hb_gate.c \
-               host/tests/cbmc/fill/stubs.c -Icomponents/qareen/src/core \
-               -Ihost/tests/cbmc/fill/stub -DHB_HOST_BUILD --function main --unwind 4 \
-               --unwinding-assertions; then
-            echo "W3 no longer finds ALLOW with HB_BOOT_UNCHECKED: Q96 has been decided."
-            echo "Update this step and the Q96 note together - a counterexample that"
-            echo "disappears is news, not a green."
-            exit 1
-          fi
-          echo "W3 still finds the counterexample: Q96 is still open, as documented."
+      # One command, because this job used to carry its own copy of every proof and the copy had drifted:
+      # --unwind 12 against a 30-row claim table, --unwind 4 on fill_proof, and no interfaces/ on the include
+      # path, so this job could not pass whatever the tree did. run.sh derives its bounds from the tables and
+      # is the version that runs locally before a push. The two things only a runner does are still here.
+      - name: every proof, as run.sh defines it
+        run: sh host/tests/cbmc/run.sh
+      # F1a read green for a week while proving nothing, because CBMC zero-initializes static objects and the
+      # refusal block was unreachable. These plants are the reason we know it bites now; if --nondet-static is
+      # ever dropped, they pass and this step fails.
+      - name: the proof fails when the refusal it forbids is weakened
+        run: sh host/tests/cbmc/plants/fill_plants.sh
 
   fuzz:
     runs-on: ubuntu-latest
