@@ -22,7 +22,8 @@ static void render(void)
         hb_app_row(s_body, cand[i], ok ? "in scope" : "refused", ok ? HB_C_OK : HB_C_DANGER);
     }
     hb_app_note(s_body, "Active enumeration is phase 2. What exists today is the gate: a target outside the "
-                        "confirmed scope is refused before any socket is opened, and the refusal is counted.", HB_C_TXT2);
+                        "confirmed scope is refused before any socket is opened, and the refusal is counted in "
+                        "Mission Center, on the page that installs the scope.", HB_C_TXT2);
 }
 
 static void check_cb(lv_event_t *e) { (void)e; render(); }

@@ -187,7 +187,7 @@ static void collect_texts(lv_obj_t *o, FILE *j, int *count, int depth, lv_area_t
  * the sweep renders, and the check reads the whole tree, so a row below the fold on a short board still
  * counts as present while a row that stopped being built does not. */
 static const char *const W_MISSION[] = {
-    "Bound", "Expiry", "Out of scope", "Case", "Artifacts",
+    "Bound", "Expiry", "Out of scope", "Gate refusals", "Case", "Artifacts",
     "Assessment", "Name", "Target", "Token", "Operator", NULL };
 static const char *const W_WIFI[]    = { "Scan", NULL };
 /* The page's title is no longer guaranteed: a compact panel drops it (hb_app_panel), so the expectation is a

@@ -211,6 +211,14 @@ static void refresh(void)
     }
     hb_app_row(s_list, "PMF", pmf, pmf_col);
 
+    /* Q267: the two refusal counters the radio layer keeps had no reader on any page. They are the record of
+     * the arbiter refusing a second feature the radio it is already serving, and of the radio refusing an
+     * operation outright - both facts this page is about. */
+    snprintf(b, sizeof(b), "%lu refused", (unsigned long)hb_hal_capture_refusals());
+    hb_app_row(s_list, "Capture", b, hb_hal_capture_refusals() ? HB_C_WARN : HB_C_TXT2);
+    snprintf(b, sizeof(b), "%lu refused", (unsigned long)hb_hal_radio_refusals());
+    hb_app_row(s_list, "Radio", b, hb_hal_radio_refusals() ? HB_C_WARN : HB_C_TXT2);
+
     if (s_monitoring && s_frames == 0)
         hb_app_row(s_list, "Claim", "not verified: no frames", HB_C_DISABLED);
     else

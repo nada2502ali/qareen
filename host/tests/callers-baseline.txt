@@ -15,8 +15,6 @@ hb_hal_pin_role_exists  components/qareen/interfaces/hb_hal_pins.c  no caller fo
 hb_role_name  components/qareen/interfaces/hb_hal_pins.c  no caller found at the gate's first run
 hb_panel_backlight  components/qareen/interfaces/hb_panel.c  no caller found at the gate's first run
 hb_hal_capture_owner  components/qareen/interfaces/hb_radio.c  found by the one-line-body parser fix (Q257); not yet wired or deleted
-hb_hal_capture_refusals  components/qareen/interfaces/hb_radio.c  found by the one-line-body parser fix (Q257); not yet wired or deleted
-hb_hal_radio_refusals  components/qareen/interfaces/hb_radio.c  found by the one-line-body parser fix (Q257); not yet wired or deleted
 hb_app_panel_chrome  components/qareen/src/apps/hb_apps_ui.c  no caller found at the gate's first run
 hb_app_region_h  components/qareen/src/apps/hb_apps_ui.c  found by the one-line-body parser fix (Q257); not yet wired or deleted
 hb_app_arm  components/qareen/src/core/hb_app.c  no caller found at the gate's first run
@@ -40,7 +38,6 @@ hb_rule_name  components/qareen/src/core/hb_detect.c  no caller found at the gat
 hb_sec_class_of  components/qareen/src/core/hb_detect.c  no caller found at the gate's first run
 hb_sev_name  components/qareen/src/core/hb_detect.c  no caller found at the gate's first run
 hb_evidence_verify_head_sig  components/qareen/src/core/hb_evidence.c  no caller found at the gate's first run
-hb_gate_refusals  components/qareen/src/core/hb_gate.c  found by the one-line-body parser fix (Q257); not yet wired or deleted
 hb_lock_hash  components/qareen/src/core/hb_lock.c  no caller found at the gate's first run
 hb_manifest_check_image  components/qareen/src/core/hb_manifest.c  no caller found at the gate's first run
 hb_manifest_encode  components/qareen/src/core/hb_manifest.c  no caller found at the gate's first run
