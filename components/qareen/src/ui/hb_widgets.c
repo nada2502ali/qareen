@@ -243,14 +243,14 @@ lv_obj_t *hb_status_bar(lv_obj_t *parent)
     lv_obj_set_flex_align(left, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(left, 8, 0);
     lv_obj_set_user_data(left, (void *)"left");
-    // the brand slot carries the mark itself
+    /* The mark is the whole brand in the strip: the mark and the wordmark are the same claim - this is a
+     * Qareen - and one of them is enough, while the version chip is build information that belongs on an
+     * about page, not in a strip whose job is to say what state the device is in. Measured: the left cluster
+     * was 139 px of mark, wordmark and version chip against a right cluster of 213 px, so the widest board
+     * was 60 px over and the 170 px boards 220 px over - and the wordmark was paid for by the percentage,
+     * the storage tag and the glyphs an operator actually reads. */
     lv_obj_t *logo = hb_logo(left, 16, HB_C_TXT2, HB_C_CYAN);
     lv_obj_set_user_data(logo, (void *)"logo");
-    lv_obj_t *brand = hb_label(left, "QAREEN", HB_C_TXT, f->f_sm);
-    lv_obj_set_style_text_letter_space(brand, 2, 0);
-    lv_obj_set_user_data(brand, (void *)"brand");
-    lv_obj_t *ver = hb_chip(left, "v1.0", HB_C_TXT2);
-    lv_obj_set_user_data(ver, (void *)"ver");
     /* The fixture tag lives here, in the one element every page carries, because
      * a tag that lives inside a panel is a tag the next app forgets. Ten apps
      * draw values from the host HAL and only two of them had a panel that
@@ -376,9 +376,8 @@ static void strip_owner_compact(lv_obj_t *mark)
 
 /* The bar sheds what it cannot hold, measured rather than guessed, and in the order the bar's owner set:
  * the battery's percentage first - the icon still says what the number was for, so it is the cheapest fact
- * in the strip - then the brand, mark first and then the name, because a brand is the least useful thing in a
- * bar that also carries a time and a charge, then the storage tag, then the build. On a panel that still
- * cannot hold what is left the two radio glyphs go - they say which module is up, and the owner's mark says which
+ * in the strip - then the mark, because the mark is the least useful thing in a bar that also carries a time
+ * and a charge, then the storage tag. On a panel that still cannot hold what is left the two radio glyphs go - they say which module is up, and the owner's mark says which
  * module holds the radio, which is the fact a recording needs - then the owner's mark shrinks to a single
  * letter, then goes. The clock and the battery are the last two standing: a device whose job is a
  * timestamped record keeps the time and its own charge longer than it keeps anything else it draws.
@@ -398,10 +397,8 @@ static void strip_fit(lv_obj_t *bar)
     }
     const struct { const char *tag; bool compact; } steps[] = {
         { "pct",     false },
-        { "brand",   false },
         { "logo",    false },
         { "fat",     false },
-        { "ver",     false },
         { "wifi",    false },
         { "ble",     false },
         { "owner",   true  },
