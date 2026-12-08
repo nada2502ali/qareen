@@ -86,3 +86,21 @@ carry no string, so the filter drops them, and the labelled rects on that page d
 launcher is therefore a page the rule can read with no exception list at all - the count of intended
 overlaps on it is zero, measured, not assumed - and the exception list this item may need will come
 from the other pages the rect population opens up, if any.
+
+## Two findings from this run, before any code
+
+**The shell's output does not reach the record once a command runs.** Typing `apps` and pressing enter
+on the t-deck (`HB_TYPE=$'apps\n'`, `06-terminal`) leaves the record with the chrome, the panel header
+and the chip labels, and no entry at all for the output label: the label's text changes from
+"QAREEN shell" to the command's listing, the listing is taller than the 35 px body, and a label that
+is not wholly drawn is not in the record. So a frame of a command whose output is longer than the body
+proves nothing about what the command printed, and Q303's frame cannot be built until this is settled.
+That is a row of its own, and it is the same shape as Q466: the thing exists, the record does not
+carry it, and no rule can fail on what is not there.
+
+**Q303's fix is one line and it is not proved.** `cmd_apps` in `app_terminal.c` walks `hb_app_count()`
+and never asks `hb_caps_app_available`, so the shell names the Files app on a board with no card while
+the launcher hides it. The line is written and reverted in the same run: with the output label missing
+from the record, there is no frame that can show the difference, and a fix whose instrument does not
+exist is the thing this item is about. It lands with the first frame in which the shell's own output
+is in the record.
