@@ -60,3 +60,4 @@
 391	unknown	unknown	unknown	unknown	unknown	137
 434	unknown	unknown	unknown	unknown	unknown	160
 435	unknown	unknown	unknown	unknown	unknown	160
+457	98f21c9	T11	no two drawn text boxes share pixels; 260 frames, 0 failed, 07-settings green at 170x320, 320x240, 240x135	make -s -C host/render sweep	0a07aa84de9cf0f5f40c0d66e757bb3b7840d17ac88019a1dafae18a00768449	07-settings and lockset-done on t-embed, t-display-s3, t-embed-cc1101
