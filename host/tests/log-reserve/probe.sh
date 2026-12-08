@@ -58,6 +58,13 @@ fi
 # Q276: CLEAR clears the card's file as well as the ring, and the page's status line reports what the card holds.
 # The assertion is on the file after the clear, and on the counters agreeing with it: a page that reports a size
 # nothing measured is the surface telling a plausible story (Q275's shape, one layer up).
+h_line=$(printf '%s\n' "$out" | grep -c "counted, said once, no, then yes" || true)
+if [ "$h_line" -ne 1 ]; then
+  echo "logreserve: FAIL - Q298: a failed open is not counted, not said, or persisting() still answers 1"
+  printf '%s\n' "$out" | sed -n '/=== H\./,/WRONG/p' | head -6
+  exit 1
+fi
+echo "logreserve: a failed open is counted, said once, and persisting() answers no until it recovers (Q298)"
 d_line=$(printf '%s\n' "$out" | sed -n 's/.*file after clear: \([0-9][0-9]*\) lines; the page says \([0-9][0-9]*\) B, \([0-9][0-9]*\) lines.*/\1 \2 \3/p')
 if [ -z "$d_line" ]; then
   echo "logreserve: FAIL - section D did not run"; exit 1

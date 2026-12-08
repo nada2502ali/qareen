@@ -1,4 +1,5 @@
 #include "hb_hal.h"
+#include <errno.h>
 #include <stdio.h>
 #include <sys/stat.h>
 #include "esp_vfs_fat.h"
@@ -67,9 +68,15 @@ hb_result_t hb_hal_storage_mount(void)
         HB_LOGE("storage", "mount refused, volume left as it is: %s", esp_err_to_name(e));
         return HB_ERR;
     }
-    mkdir("/storage/logs", 0777);
-    mkdir("/storage/cases", 0777);
-    mkdir("/storage/exports", 0777);
+    /* Q298: these three were unchecked. A card with no room, or a volume that came back read-only, leaves the
+     * mount up and the directory missing - and the first of them is where the log file lives, so the failure
+     * surfaced as a log that silently wrote nothing. Name the directory here, at the one place that tries. */
+    static const char *const dirs[] = { "/storage/logs", "/storage/cases", "/storage/exports" };
+    for (size_t i = 0; i < sizeof dirs / sizeof dirs[0]; i++) {
+        if (mkdir(dirs[i], 0777) != 0 && errno != EEXIST) {
+            HB_LOGW("storage", "could not create %s: errno %d", dirs[i], errno);
+        }
+    }
     s_mounted = true;
     if (s_state != HB_STORAGE_FORMATTED) s_state = HB_STORAGE_MOUNTED;
     if (s_state == HB_STORAGE_MOUNTED) HB_LOGI("storage", "mounted at %s", ROOT);

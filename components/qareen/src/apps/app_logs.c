@@ -12,10 +12,21 @@ static void refresh(void)
      * shows four: the two lines that say whether the card is being written and what it holds were the two nobody
      * could reach without scrolling. A status line below the fold is not a status line. */
     char b[64];
+    /* Q298: "on" is the card's answer. The page used to read the setting and the space floor, so a log whose
+     * file could not be opened said "persist: on" while every line went nowhere. */
+    const char *state;
+    if (!hb_log_persist_enabled()) state = "off";
+    else if (hb_log_persisting()) state = "on";
+    else if (hb_log_open_failures()) state = "no file";
+    else state = "no room";
     snprintf(b, sizeof(b), "persist: %s   dropped: %lu",
-             hb_log_persisting() ? "on" : hb_log_persist_enabled() ? "no room" : "off",
-             (unsigned long)hb_log_dropped());
-    hb_app_note(s_body, b, HB_C_TXT2);
+             state, (unsigned long)hb_log_dropped());
+    hb_app_note(s_body, b, hb_log_open_failures() ? HB_C_WARN : HB_C_TXT2);
+    if (hb_log_open_failures()) {
+        snprintf(b, sizeof(b), "open failed: %lu time%s", (unsigned long)hb_log_open_failures(),
+                 hb_log_open_failures() == 1 ? "" : "s");
+        hb_app_note(s_body, b, HB_C_WARN);
+    }
     char c[64];
     snprintf(c, sizeof(c), "card: %lu B, %lu lines",
              (unsigned long)hb_log_file_bytes(), (unsigned long)hb_log_file_lines());

@@ -25,9 +25,13 @@
 # every short panel into a false finding, so its own cases run before any frame is checked.
 python3 check_layout.py --selftest || exit 1
 
-STALE=$(find ../../components/qareen . ../port -name '*.c' -newer ./render -print -quit 2>/dev/null)
-if [ -n "$STALE" ]; then
-  echo "sweep: ./render is older than $STALE - run 'make -C host/render sweep' or 'make render' first"
+# Q298: the staleness test asks the build, not the clock. `make -q render` answers 0 only when the binary is
+# newer than every source and header it is built from - headers included, which the old test never looked at.
+# The old test compared every .c in the tree, so a correct change to a device-only file the host never compiles
+# refused a sweep of frames it could not have changed, and the honest response to that refusal was to touch the
+# binary. This one fails when it should: change a source the binary is built from and `make -q` answers 1.
+if ! make -q render 2>/dev/null; then
+  echo "sweep: ./render is out of date with the sources it is built from - run 'make render' first"
   exit 1
 fi
 

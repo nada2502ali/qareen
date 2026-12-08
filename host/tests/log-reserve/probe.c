@@ -233,5 +233,50 @@ int main(void)
     printf("  %s\n", (on_card == 1 && blocked_now == 0 && again == 1) ? "answers 1, 0, 1"
                                                                         : "WRONG ANSWER");
 
+    /* Q298: an open that fails was silent and uncounted, and hb_log_persisting() answered 1 because it knew the
+     * setting and the space floor but not the file. The card is broken the way a card breaks: the directory the
+     * file lives in is replaced by a file, so the open fails with ENOTDIR. Then it is repaired, and the log has to
+     * say it is writing again - a fix proved only in the failing direction would pass a log that never recovers. */
+    printf("\n=== H. the card refuses the open: counted, said once, persisting() answers no (Q298) ===\n");
+    reset();
+    stub_storage_usage_rc(HB_OK);
+    stub_storage_set(true, 1000, 4000);
+    char d[256];
+    const char *root = getenv("HB_CARD_ROOT") ? getenv("HB_CARD_ROOT") : "/tmp/qprobe57/card";
+    snprintf(d, sizeof d, "%s/logs", root);
+    remove(s_log);
+    remove(s_log1);
+    rmdir(d);
+    FILE *blk = fopen(d, "w");
+    if (blk) { fputs("not a directory\n", blk); fclose(blk); }
+    hb_log_set_persist(true);
+    for (int i = 1; i <= 5; i++) hb_log_write(HB_LOG_INFO, "t", "h %d", i);
+    const uint32_t fails = hb_log_open_failures();
+    const int persisting = hb_log_persisting();
+    static char line[128] = "(no line)";
+    int said = 0;
+    for (size_t i = 0; i < hb_log_count(); i++) {
+        hb_log_entry_t e;
+        if (hb_log_get(i, &e) && strstr(e.msg, "could not be opened")) {
+            if (!said) snprintf(line, sizeof line, "%s", e.msg);
+            said++;
+        }
+    }
+    remove(d);
+    mkdir(d, 0777);
+    for (int i = 1; i <= 5; i++) hb_log_write(HB_LOG_INFO, "t", "h2 %d", i);
+    const uint32_t fails_after = hb_log_open_failures();
+    const int persisting_after = hb_log_persisting();
+    static char back[128] = "(no line)";
+    for (size_t i = 0; i < hb_log_count(); i++) {
+        hb_log_entry_t e;
+        if (hb_log_get(i, &e) && strstr(e.msg, "written again")) { snprintf(back, sizeof back, "%s", e.msg); break; }
+    }
+    printf("  open failed: failures=%u persisting=%d ring: '%s' x%d\n", (unsigned)fails, persisting, line, said);
+    printf("  recovered:   failures=%u persisting=%d ring: '%s'\n", (unsigned)fails_after, persisting_after, back);
+    const bool ok = fails >= 1 && persisting == 0 && strstr(line, "could not be opened") && said == 1 &&
+                    fails_after == fails && persisting_after == 1 && strstr(back, "written again");
+    printf("  %s\n", ok ? "counted, said once, no, then yes" : "WRONG ANSWER");
+
     return 0;
 }
