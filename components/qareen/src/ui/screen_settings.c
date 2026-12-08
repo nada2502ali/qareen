@@ -273,6 +273,11 @@ void hb_screen_settings_build(lv_obj_t *parent)
         if (hb_lock_is_set()) hb_label(lrow, "PIN set", HB_C_OK, f->f_sm);
         else hb_button(lrow, "SET", HB_C_CYAN, lock_set_cb, NULL);
     }
+    /* The build number belongs where a person looks for it, two presses from the launcher, on the page about
+     * the device - and this card is the one place it costs no other information anything, because the card now
+     * takes the height of what it holds. It is read from the macro: a typed version is a string that lies the
+     * first time the firmware is bumped. */
+    hb_kv_row(scol, "Firmware", HB_FW_VERSION, HB_C_TXT2);
     hb_kv_row(scol, "Profile", st->profile, HB_C_TXT);
     hb_kv_row(scol, "Device", st->device_id, HB_C_TXT);
     snprintf(b, sizeof(b), "%u s", (unsigned)st->uptime_s);
