@@ -139,6 +139,12 @@ print-src:
 srclist:
 	@python3 check_srcset.py
 
+# A generated file that nothing regenerates and nothing diffs is a file somebody edits by hand, and one
+# was: kb_sel read { 11, 9, 8 } where the generator produces { 8, 9, 11 }. This regenerates in memory and
+# compares, so the next hand edit fails here instead of surviving into an image.
+boardgen:
+	@python3 ../../tools/boardgen.py --check
+
 # The app layer, asserted through the screen. Q80 and Q81 both lived in a UI callback
 # that no scene could reach, so this runs the callback and reads the row back.
 # LVGL is vendored, not committed: a bare git archive has no components/lvgl, so every

@@ -31,7 +31,7 @@ static const hb_board_profile_t s_profiles[] = {
         .sd_sclk = 40,
         .pwr_en = -1,
         .batt_adc = 10,
-        .kb_sel = { 11, 9, 8 },
+        .kb_sel = { 8, 9, 11 },
         .kb_sel_n = 3,
         .kb_in = { 7, 6, 5, 4, 3, 15, 13 },
         .kb_in_n = 7,
@@ -195,3 +195,25 @@ static const hb_board_profile_t s_profiles[] = {
         .batt_adc = 4,
     },
 };
+
+#define HB_SAFE_PROFILE_INDEX 1   /* safe-s3 */
+
+static const hb_board_profile_t *built_profile(void)
+{
+#if CONFIG_HB_BOARD_CARDPUTER
+    return &s_profiles[0];   /* cardputer */
+#elif CONFIG_HB_BOARD_SAFE_S3
+    return &s_profiles[1];   /* safe-s3 */
+#elif CONFIG_HB_BOARD_T_DECK
+    return &s_profiles[2];   /* t-deck */
+#elif CONFIG_HB_BOARD_T_DISPLAY_S3
+    return &s_profiles[3];   /* t-display-s3 */
+#elif CONFIG_HB_BOARD_T_EMBED_CC1101
+    return &s_profiles[4];   /* t-embed-cc1101 */
+#elif CONFIG_HB_BOARD_T_EMBED
+    return &s_profiles[5];   /* t-embed */
+#else
+    /* No board symbol at all is not "some board": it is the safe profile, by name. */
+    return &s_profiles[HB_SAFE_PROFILE_INDEX];
+#endif
+}

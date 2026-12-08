@@ -19,28 +19,21 @@
 // antenna is not a board defect, so those stay out of the mask.
 #define HB_DEV_PROBE_MASK (HB_DEV_CC1101 | HB_DEV_SX1262 | HB_DEV_PN532)
 
-static const hb_board_profile_t *s_active = &s_profiles[NPROF - 1];
+static const hb_board_profile_t *s_active = &s_profiles[HB_SAFE_PROFILE_INDEX];
 static const hb_board_profile_t *s_built;
 static uint32_t s_found;
 static bool s_confirmed;
 static uint32_t s_missing;
 
-static const hb_board_profile_t *built_profile(void)
-{
-#if CONFIG_HB_BOARD_T_EMBED_CC1101
-    return &s_profiles[0];
-#elif CONFIG_HB_BOARD_T_DECK
-    return &s_profiles[1];
-#elif CONFIG_HB_BOARD_T_DISPLAY_S3
-    return &s_profiles[2];
-#elif CONFIG_HB_BOARD_CARDPUTER
-    return &s_profiles[3];
-#elif CONFIG_HB_BOARD_T_EMBED
-    return &s_profiles[4];
-#else
-    return &s_profiles[NPROF - 1];
-#endif
-}
+/* built_profile() is generated into hb_manifest_gen.c from the same manifest list that produces the
+ * table above, so a board's Kconfig symbol and its row cannot disagree. It used to be hand-written here
+ * with table positions in it: every branch named another board's profile, there was no branch for
+ * HB_BOARD_SAFE_S3 at all, and both fallbacks ran t-embed while the log said "running safe profile".
+ * The cause of the first is worth keeping: the table is sorted by manifest file name, and the dash in
+ * t-embed-cc1101.json sorts below the dot in t-embed.json, so t-embed-cc1101 is the fifth row and
+ * t-embed the sixth - the chain was written as though t-embed came last.
+ * host/tests/test_board_order.c resolves every Kconfig option through this selector and fails on a
+ * missing branch, which is the check that would have caught it. */
 
 hb_size_class_t hb_size_class_for(uint16_t w, uint16_t h)
 {
@@ -72,20 +65,23 @@ void hb_profile_init(void)
     s_found = 0;
     s_missing = 0;
     s_confirmed = false;
-    ((hb_board_profile_t *)s_built)->size_class = hb_size_class_for(s_built->width, s_built->height);
+    /* The size class is computed for this line and not stored. It used to be cast into the generated
+     * table, which is const: on a board that table is in flash, so the store faults or the optimiser
+     * drops it, and on the host it segfaulted the renderer the first time anything called this. Nothing
+     * but this line ever read the field, so nothing needs to keep it - and a generated artifact that
+     * code writes to is a generated artifact that drifts from its generator. */
     HB_LOGI("board", "built for %s (%s), %ux%u size class %s", s_built->id, s_built->name,
-            s_built->width, s_built->height, hb_size_class_name(s_built->size_class));
+            s_built->width, s_built->height,
+            hb_size_class_name(hb_size_class_for(s_built->width, s_built->height)));
 }
 
 const hb_board_profile_t *hb_profile_active(void)
 {
-    /* The active profile is a static that only hb_profile_init() assigns, and
-     * several callers reach for it before the board bring-up has run - the panel
-     * is one, the power code another. A NULL here used to read as "this board has
-     * no panel driver", which sends whoever reads the log after a missing driver
-     * instead of a missing call. The built-in profile is compiled in, so there is
-     * nothing to wait for: initialise on first use. */
-    if (!s_active) hb_profile_init();
+    /* No initialise-on-first-use guard: s_active is statically initialised to the safe profile, so it
+     * can never be NULL and the guard could never fire. It read as a check and was decoration, which is
+     * the same defect as a document that describes a gate nobody runs. What a caller gets before
+     * hb_profile_init() is the safe profile - the one that claims nothing - and hb_profile_init()
+     * replaces it with the profile the firmware was built for. */
     return s_active;
 }
 const hb_board_profile_t *hb_profile_built(void) { return s_built ? s_built : built_profile(); }
@@ -120,7 +116,9 @@ void hb_profile_report_found(uint32_t found)
     // hardware it cannot drive.
     HB_LOGW("board", "%s missing devices 0x%x, running safe profile",
             s_built ? s_built->id : "?", (unsigned)s_missing);
-    s_active = &s_profiles[NPROF - 1];
+    /* Not-found lands on the profile that claims nothing. It used to land on the last entry in the
+     * table, t-embed, while this very line said "running safe profile". */
+    s_active = &s_profiles[HB_SAFE_PROFILE_INDEX];
 }
 
 size_t hb_profile_all(const hb_board_profile_t **out, size_t max)

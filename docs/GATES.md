@@ -230,3 +230,18 @@ to one of seven state-changing functions it finds the enclosing function and ask
 reaches a record path. The number to remember is the first one it printed: **13 of 15 state-changing calls
 were silent**. The post-cleanup 4 of 4 flatters us by comparison; two of those four are recorded with a
 reason in `host/tests/records-baseline.txt`, which is a ratchet, not a hiding place.
+
+## `make boardgen`: the generated table cannot be hand-edited (2026-12-08)
+
+`components/qareen/boards/hb_manifest_gen.c` is generated from the manifests by `tools/boardgen.py`, and its
+own header says a diff means somebody edited it by hand. Somebody had: `kb_sel` read `{ 11, 9, 8 }` where the
+generator produces `{ 8, 9, 11 }`. `make boardgen` regenerates in memory and diffs, so the next hand edit fails
+here instead of surviving into an image.
+
+The same run generates the board selector, because the hand-written one had every branch on the wrong board.
+The table is in the alphabetical order of the manifest file names, and the dash in `t-embed-cc1101.json` sorts
+below the dot in `t-embed.json`, so `t-embed-cc1101` is the fifth row and `t-embed` the sixth - and the chain
+was written as though `t-embed` came last. The shipped configuration built the Cardputer profile on a T-Embed
+CC1101, and `HB_BOARD_SAFE_S3`, the one option whose purpose is "no panel, no radios", had no branch at all.
+`host/tests/test_board_order.c` reads the options out of `main/Kconfig.projbuild` and resolves every one
+through the generated selector, so a missing branch fails a test rather than becoming a wrong board at boot.
