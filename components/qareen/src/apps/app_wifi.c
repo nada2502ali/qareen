@@ -2,6 +2,7 @@
 #include "hb_apps.h"
 #include "hb_hal.h"
 #include "hb_task.h"
+#include "hb_scanwin.h"
 #include "hb_log.h"
 #include "hb_netmgr.h"
 #include "hb_toolkit.h"
@@ -20,6 +21,9 @@ static hb_task_t s_task;
 static hb_lease_t s_lease;
 static bool s_held;
 static volatile bool s_dirty, s_busy;
+/* Q401: the stop the operator asked for is a request, not an outcome. The worker clears both when
+ * it has actually finished, which is when the lease goes back and the screen may say IDLE. */
+static volatile bool s_stopping, s_shown_busy;
 static lv_obj_t *s_box, *s_list, *s_bars, *s_chart_row;
 static lv_timer_t *s_poll, *s_auto_timer;
 static void refresh(void);
@@ -96,6 +100,18 @@ static void pick_cb(lv_event_t *e)
     refresh();
 }
 
+/* The two things the window loop needs, and the reason the loop lives in core: the stop test and
+ * the listening are the only parts that need a task and a radio, and neither needs to be in the
+ * loop to be tested. */
+static bool task_stop(void *ctx) { return hb_task_should_stop((hb_task_t *)ctx); }
+
+static void task_window(uint32_t ms, void *ctx)
+{
+    (void)ctx;
+    size_t n = 0;
+    hb_hal_wifi_scan(ms, &n);
+}
+
 static void work(void *arg)
 {
     (void)arg;
@@ -106,9 +122,20 @@ static void work(void *arg)
         return;
     }
     s_held = true;
-    size_t n = 0;
-    hb_hal_wifi_scan(DWELL_MS[s_dwell], &n);
+    /* The dwell in windows, asking the cancel flag before each one. It used to be a single call of
+     * the whole dwell, so hb_task_cancel() set a flag that was read only after the scan had already
+     * finished: a stop button that could not stop anything. */
+    hb_scanwin_t w;
+    const hb_result_t r = hb_scanwin_run(DWELL_MS[s_dwell], 1000u, task_stop, task_window,
+                                         &s_task, &w);
+    if (r != HB_OK) HB_LOGW("wifi", "scan loop refused: %s", hb_result_name(r));
+    if (w.stopped) HB_LOGI("wifi", "scan stopped after %lu ms of %u", (unsigned long)w.ran_ms,
+                           (unsigned)DWELL_MS[s_dwell]);
+    /* The worker is the only releaser. The stop button used to release the lease from the UI thread
+     * while this function was still inside the scan, and clear the busy flag so a second scan could
+     * start over the first: two owners of one lease, which is the shape Q407 was about. */
     if (s_held) { hb_hal_radio_release(&s_lease); s_held = false; }
+    s_stopping = false;
     s_dirty = true;
     s_busy = false;
 }
@@ -191,6 +218,21 @@ static void refresh(void)
 static void poll_cb(lv_timer_t *t)
 {
     (void)t;
+    /* The box state follows the task, not the button: SCANNING while it runs, STOPPING once a stop
+     * has been asked for, and IDLE only after the worker has released the radio and cleared the
+     * busy flag. The stop button used to set IDLE itself, one press after a scan it had not
+     * stopped. */
+    if (s_box) {
+        if (s_busy) {
+            if (!s_shown_busy || s_stopping) {
+                hb_appbox_set_state(s_box, s_stopping ? "STOPPING" : "SCANNING", HB_C_WARN);
+                s_shown_busy = true;
+            }
+        } else if (s_shown_busy) {
+            hb_appbox_set_state(s_box, "IDLE", HB_C_TXT2);
+            s_shown_busy = false;
+        }
+    }
     if (s_dirty) { s_dirty = false; refresh(); }
 }
 
@@ -204,6 +246,7 @@ static void scan_cb(lv_event_t *e)
     char b[64];
     snprintf(b, sizeof(b), "scanning for %u s", DWELL_MS[s_dwell] / 1000);
     hb_appbox_set_state(s_box, "SCANNING", HB_C_WARN);
+    s_shown_busy = true;
     say(b, HB_C_TXT2);
     /* A refused start used to leave the page SCANNING forever, because the caller
      * set its own busy flag and never read the result (Q12). */
@@ -238,11 +281,14 @@ static void join_cb(lv_event_t *e)
 static void stop_cb(lv_event_t *e)
 {
     (void)e;
+    if (!s_busy) { say("nothing to stop", HB_C_TXT2); return; }
+    /* A request, not a result. The lease stays held until the worker leaves its window and releases
+     * it, and the screen says STOPPING until then, because "scan stopped" was a sentence the page
+     * could not support while the radio was still listening. */
     hb_task_cancel(&s_task);
-    if (s_held) { hb_hal_radio_release(&s_lease); s_held = false; }
-    s_busy = false;
-    hb_appbox_set_state(s_box, "IDLE", HB_C_TXT2);
-    say("scan stopped", HB_C_TXT2);
+    s_stopping = true;
+    hb_appbox_set_state(s_box, "STOPPING", HB_C_WARN);
+    say("stopping: radio released when the scan ends", HB_C_TXT2);
 }
 
 static void auto_cb(lv_timer_t *t)
@@ -330,7 +376,19 @@ static lv_obj_t *view(lv_obj_t *parent)
 
     s_body = body;
     hb_appbox_set_state(s_box, "IDLE", HB_C_TXT2);
+    /* Fixture: the state a stop puts the page in until the task has ended has to be a frame
+     * somebody looked at, and the harness is the only place that can produce it. */
+    if (getenv("HB_WIFI_STOPPING")) {
+        s_busy = true;
+        s_stopping = true;
+        s_shown_busy = true;
+        hb_appbox_set_state(s_box, "STOPPING", HB_C_WARN);
+    }
     show_options();
+    /* After show_options(), which sets the page's own footer: the sentence the stop button leaves
+     * behind is the one a person reads while the radio is still theirs. */
+    if (getenv("HB_WIFI_STOPPING"))
+        hb_appbox_set_footer(s_box, "stopping: radio released when the scan ends", HB_C_TXT2);
 
     s_poll = lv_timer_create(poll_cb, 400, NULL);
     refresh();
@@ -401,8 +459,9 @@ static hb_result_t start(void) { s_dirty = true; return HB_OK; }
 
 static void stop(void)
 {
+    /* Cancel only: the worker holds the lease and is the one that gives it back, here as on the
+     * stop button. Releasing from the page teardown released a radio another thread was using. */
     hb_task_cancel(&s_task);
-    if (s_held) { hb_hal_radio_release(&s_lease); s_held = false; }
     if (s_poll) { lv_timer_delete(s_poll); s_poll = NULL; }
     if (s_auto_timer) { lv_timer_delete(s_auto_timer); s_auto_timer = NULL; }
     s_box = s_list = s_bars = s_chart_row = NULL;
