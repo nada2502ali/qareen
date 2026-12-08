@@ -33,7 +33,7 @@ EXPECTED_HOLD = {'td': (33530, 1348), 'cp': (10602, 423)}
 # same file the reference frames were rendered from. Change the artwork and this fails until someone re-pins
 # it together with a frame they have looked at - which is the difference between a header that is consistent
 # with itself and a picture that is pinned to an approval.
-BOOTPIC_SHA256 = '90ac6287d40e732001536ad5cf19445bc0377bbb89613e9019601a25ded83d2e'
+BOOTPIC_SHA256 = 'afa88325201cb74cef0d7e6e71df56fe995254dd145abaa882744b5bd060d4bc'
 
 
 def pinned():

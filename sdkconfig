@@ -1898,10 +1898,6 @@ CONFIG_FATFS_CODEPAGE=437
 CONFIG_FATFS_MAX_LFN=255
 CONFIG_FATFS_API_ENCODING_ANSI_OEM=y
 # CONFIG_FATFS_API_ENCODING_UTF_8 is not set
-# FS_LOCK: with it enabled, unlink() of an open file fails with EBUSY. With it disabled the behaviour is
-# undefined at the driver and may corrupt the volume, so the option buys a refusal instead of silence. No
-# user action reaches it yet - the Files app is a read-only browser - but the store's temp-file remove runs
-# on the same volume.
 CONFIG_FATFS_FS_LOCK=1
 CONFIG_FATFS_TIMEOUT_MS=10000
 CONFIG_FATFS_PER_FILE_CACHE=y
