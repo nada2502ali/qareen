@@ -27,6 +27,7 @@ static hb_gate_inputs_t full(void)
     in.scope_confirmed = true;
     in.token_covers = true;
     in.perms = HB_PERM_ALL;
+    in.authority = HB_AUTH_SCOPE_TOKEN;
     return in;
 }
 

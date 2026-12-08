@@ -83,7 +83,7 @@ hb_result_t hb_app_launch(const char *id)
     // The launch path asks the one gate rather than reading the scope itself.
     // Two checks in two places drift, and the drift is always permissive.
     if (s->app->needs_scope) {
-        const hb_gate_decision_t g = hb_gate_check(HB_EFFECT_SCOPED_APP);
+        const hb_gate_decision_t g = hb_gate_check(HB_EFFECT_SCOPED_APP, HB_AUTH_SCOPE_TOKEN);
         if (g != HB_GATE_ALLOW) {
             HB_LOGW("app", "%s denied: %s", id, hb_gate_decision_name(g));
             /* Q193: three refusals, three codes. A card that cannot take the record is not

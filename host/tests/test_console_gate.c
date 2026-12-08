@@ -58,7 +58,7 @@ uint32_t hb_perm_granted(void) { return 0; }
 /* The gate itself is stubbed to allow: this suite asks whether the console asked for the PIN, not
  * whether the device's scope token is valid - that is the gate's own suite. With the real gate in
  * the link every write stops at "no valid scope token" and the console's refusal is untestable. */
-hb_gate_decision_t hb_gate_check_target(hb_effect_t e, uint32_t ip_be)
+hb_gate_decision_t hb_gate_check_target(hb_effect_t e, uint32_t ip_be, hb_authority_t auth)
 {
     (void)e; (void)ip_be;
     return HB_GATE_ALLOW;

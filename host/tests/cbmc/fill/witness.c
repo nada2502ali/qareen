@@ -11,7 +11,7 @@ int main(void)
     uint8_t blob[4];
     (void)hb_scope_install_token(blob, sizeof blob);
     g_boot = HB_BOOT_UNVERIFIABLE;
-    __CPROVER_assert(hb_gate_check_target(HB_EFFECT_SCOPED_APP, 0) != HB_GATE_ALLOW,
+    __CPROVER_assert(hb_gate_check_target(HB_EFFECT_SCOPED_APP, 0, HB_AUTH_SCOPE_TOKEN) != HB_GATE_ALLOW,
                      "W1 UNVERIFIABLE image is not allowed");
     g_boot = HB_BOOT_UNCHECKED;
     __CPROVER_assert(hb_gate_check_target(HB_EFFECT_SCOPED_APP, 0) != HB_GATE_ALLOW,

@@ -106,7 +106,7 @@ hb_result_t hb_effect_run_gated(hb_effect_t e, uint32_t target_ip_be, const char
     if (!body) return HB_ERR_ARG;
     // The gate records the decision. A refusal ends it here: nothing ran, so
     // there is no outcome to record and the record must not suggest otherwise.
-    const hb_gate_decision_t d = hb_gate_check_target(e, target_ip_be);
+    const hb_gate_decision_t d = hb_gate_check_target(e, target_ip_be, HB_AUTH_SCOPE_TOKEN);
     if (out_decision) *out_decision = d;
     if (d != HB_GATE_ALLOW) return HB_ERR_PERM;
 

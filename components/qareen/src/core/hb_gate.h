@@ -68,6 +68,51 @@ typedef enum {
     HB_EFFECT__COUNT
 } hb_effect_t;
 
+/* The authority a caller offers the gate. The difference is the whole of Q353: a scope token is minted
+ * for one engagement and covers named effects on a named target; the management token is the device's own
+ * per-device credential for the transfer page. A record that says which one allowed an action is the
+ * difference between "the gate approved this" and "the HTTP path decided for itself". */
+typedef enum {
+    HB_AUTH_NONE = 0,
+    HB_AUTH_SCOPE_TOKEN = 1u << 0,
+    HB_AUTH_MANAGEMENT_TOKEN = 1u << 1,
+} hb_authority_t;
+
+/* Which authorities each effect accepts, as data with one row per effect. HB_EFFECT_AUTH_ROWS is counted
+ * from this list and asserted against HB_EFFECT__COUNT, so an effect added to the enum without a row here
+ * does not compile. A table that silently accepts nothing - or silently accepts everything - is how a gate
+ * stops being a decision, and a runtime default is exactly that silence. A row of HB_AUTH_NONE is a
+ * declaration: the class is refused by the register before any authority is read, or the effect's
+ * authority is not a token at all (LOCK_SET is proved by the person holding the device). */
+#define HB_EFFECT_AUTH_LIST(X)                                          \
+    X(SCOPED_APP,    HB_AUTH_SCOPE_TOKEN)                               \
+    X(RADIO_TX,      HB_AUTH_SCOPE_TOKEN)                               \
+    X(CARD_WRITE,    HB_AUTH_SCOPE_TOKEN | HB_AUTH_MANAGEMENT_TOKEN)    \
+    X(IR_TX,         HB_AUTH_SCOPE_TOKEN)                               \
+    X(ERASE,         HB_AUTH_SCOPE_TOKEN)                               \
+    X(DEAUTH,        HB_AUTH_NONE)                                      \
+    X(JAM,           HB_AUTH_NONE)                                      \
+    X(CRED_CAPTURE,  HB_AUTH_NONE)                                      \
+    X(FLOOD,         HB_AUTH_NONE)                                      \
+    X(GPIO_DRIVE,    HB_AUTH_SCOPE_TOKEN)                               \
+    X(CONSOLE_WRITE, HB_AUTH_SCOPE_TOKEN)                               \
+    X(LOCK_SET,      HB_AUTH_NONE)                                      \
+    X(BASELINE_SET,  HB_AUTH_SCOPE_TOKEN)
+
+#define HB_EFFECT_AUTH_ROW(name, auth) +1
+enum { HB_EFFECT_AUTH_ROWS = 0 HB_EFFECT_AUTH_LIST(HB_EFFECT_AUTH_ROW) };
+#undef HB_EFFECT_AUTH_ROW
+
+static inline uint32_t hb_gate_effect_authorities(hb_effect_t e)
+{
+    switch (e) {
+#define HB_EFFECT_AUTH_CASE(name, auth) case HB_EFFECT_##name: return (uint32_t)(auth);
+        HB_EFFECT_AUTH_LIST(HB_EFFECT_AUTH_CASE)
+#undef HB_EFFECT_AUTH_CASE
+    default: return 0;
+    }
+}
+
 typedef enum {
     HB_GATE_ALLOW = 0,
     HB_GATE_REFUSED_REGISTER, // the register refuses the class, whatever else is true
@@ -79,6 +124,10 @@ typedef enum {
     HB_GATE_REFUSED_SCOPE,    // no scope, or a scope no valid token has authorised
     HB_GATE_REFUSED_TOKEN,    // a valid token that does not cover this effect or target
     HB_GATE_REFUSED_PERM,     // the operator has not granted the capability
+    /* The authority offered is not one this effect accepts. Its own value because it is a different fact
+     * from "no scope": the caller is not unauthorised, it is asking with the wrong kind of authority, and
+     * a record that could not tell those apart would be the Q353 defect in a different place. */
+    HB_GATE_REFUSED_AUTHORITY,
     /* The gate decided to allow and could not write the record that says so. Its own code
      * because "allowed" and "allowed but unrecorded" were the same value until now (Q155),
      * and for the effects whose record IS the engagement's product, the unrecorded one has
@@ -96,7 +145,13 @@ typedef struct {
     // one, and the window still holds right now.
     bool token_covers;
     uint32_t perms;
+    /* Q353: the authority the caller offers. HB_AUTH_NONE is what a caller that has not been taught about
+     * authorities passes, and it is refused by every effect that declares one. */
+    hb_authority_t authority;
 } hb_gate_inputs_t;
+
+_Static_assert(HB_EFFECT_AUTH_ROWS == (int)HB_EFFECT__COUNT,
+               "every effect must declare the authorities it accepts in HB_EFFECT_AUTH_LIST");
 
 // The claim row an effect answers to, or NULL when no row governs it. A row that
 // does not exist is not a refusal: the register is allowed to have nothing to
@@ -193,6 +248,7 @@ static inline const char *hb_gate_decision_name(hb_gate_decision_t d)
     case HB_GATE_REFUSED_SCOPE:    return "refused: no valid scope token";
     case HB_GATE_REFUSED_TOKEN:    return "refused: the token does not cover this action";
     case HB_GATE_REFUSED_PERM:     return "refused: capability not granted";
+    case HB_GATE_REFUSED_AUTHORITY: return "refused: this effect does not accept that authority";
     case HB_GATE_REFUSED_UNRECORDED: return "refused: the authorisation could not be recorded";
     default:                       return "refused";
     }
@@ -212,6 +268,7 @@ static inline hb_gate_decision_t hb_gate_eval(hb_effect_t e, const hb_gate_input
     const hb_claim_t *cl = cid ? hb_claim_by_id(cid) : NULL;
     if (cl && cl->decision == HB_DEC_REFUSED) return HB_GATE_REFUSED_REGISTER;
 
+
     // A manifest that is absent is a state the boot page states, and a board
     // flashed from source is entitled to it. A manifest that is present and
     // wrong is a device running an image its own record disowns, and that runs
@@ -221,6 +278,17 @@ static inline hb_gate_decision_t hb_gate_eval(hb_effect_t e, const hb_gate_input
      * difference between "wrong" and "cannot check" is told to the person. */
     if (in->boot == HB_BOOT_REFUSED) return HB_GATE_REFUSED_IMAGE;
     if (in->boot == HB_BOOT_UNVERIFIABLE) return HB_GATE_REFUSED_IMAGE_UNVERIFIED;
+
+    /* Q353: the authority the caller offers has to be one this effect accepts, and the accepted set is
+     * data (HB_EFFECT_AUTH_LIST) rather than a branch here. Checked after the register, so a class the
+     * product refuses is still refused whatever the authority, and before the scope, because "you asked
+     * with the wrong kind of authority" is a different fact from "you have no scope" and a record that
+     * could not tell them apart would be the same defect one field over. A row of HB_AUTH_NONE declares
+     * that the effect's authority is not a token at all, so nothing is refused on its account here. */
+    {
+        const uint32_t accepted = hb_gate_effect_authorities(e);
+        if (accepted != 0 && (accepted & (uint32_t)in->authority) == 0) return HB_GATE_REFUSED_AUTHORITY;
+    }
 
     if (!in->scope_active || !in->scope_confirmed) return HB_GATE_REFUSED_SCOPE;
 
@@ -262,6 +330,7 @@ size_t hb_gate_record_build(char *out, size_t cap, const hb_gate_record_fields_t
  * host test. Returning HB_OK from the stub in every suite made -1 unreachable and free_kb a constant. */
 int32_t hb_gate_free_kb(void);
 
-hb_gate_decision_t hb_gate_check_target(hb_effect_t e, uint32_t target_ip_be);
-hb_gate_decision_t hb_gate_check(hb_effect_t e);
+hb_gate_decision_t hb_gate_check_target(hb_effect_t e, uint32_t target_ip_be,
+                                        hb_authority_t authority);
+hb_gate_decision_t hb_gate_check(hb_effect_t e, hb_authority_t authority);
 uint32_t hb_gate_refusals(void);

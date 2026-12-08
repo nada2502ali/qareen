@@ -12,7 +12,7 @@ hb_result_t hb_hal_ir_send_nec(uint16_t addr, uint8_t cmd)
     // The gate is asked here, at the one function every IR transmission goes
     // through, not at the call sites. A call site is a thing the next app
     // forgets; this is a thing no caller can get past.
-    if (hb_gate_check(HB_EFFECT_IR_TX) != HB_GATE_ALLOW) {
+    if (hb_gate_check(HB_EFFECT_IR_TX, HB_AUTH_SCOPE_TOKEN) != HB_GATE_ALLOW) {
         HB_LOGW("ir", "transmit refused by the gate");
         return HB_ERR_PERM;
     }

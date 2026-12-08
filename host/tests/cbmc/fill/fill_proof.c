@@ -56,7 +56,7 @@ int main(void)
     {
         hb_effect_t e; uint32_t ip;
         __CPROVER_assume((unsigned)e < (unsigned)HB_EFFECT__COUNT);
-        if (hb_gate_check_target(e, ip) == HB_GATE_ALLOW)
+        if (hb_gate_check_target(e, ip, HB_AUTH_SCOPE_TOKEN) == HB_GATE_ALLOW)
             __CPROVER_assert(s_scope.token_installed,
                              "F4 ALLOW implies a token was installed");
     }

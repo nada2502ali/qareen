@@ -177,7 +177,8 @@ static hb_gate_decision_t record_decision(hb_effect_t e, hb_gate_decision_t d, u
 }
 #endif
 
-hb_gate_decision_t hb_gate_check_target(hb_effect_t e, uint32_t target_ip_be)
+hb_gate_decision_t hb_gate_check_target(hb_effect_t e, uint32_t target_ip_be,
+                                       hb_authority_t authority)
 {
     char why[96];
     why[0] = '\0';
@@ -187,6 +188,7 @@ hb_gate_decision_t hb_gate_check_target(hb_effect_t e, uint32_t target_ip_be)
         .scope_confirmed = hb_scope_confirmed(),
         .token_covers = token_covers(e, target_ip_be),
         .perms = hb_perm_granted(),
+        .authority = authority,
     };
     hb_gate_decision_t d = hb_gate_eval(e, &in);
     if (d != HB_GATE_ALLOW) {
@@ -220,6 +222,9 @@ hb_gate_decision_t hb_gate_check_target(hb_effect_t e, uint32_t target_ip_be)
     return d;
 }
 
-hb_gate_decision_t hb_gate_check(hb_effect_t e) { return hb_gate_check_target(e, 0); }
+hb_gate_decision_t hb_gate_check(hb_effect_t e, hb_authority_t authority)
+{
+    return hb_gate_check_target(e, 0, authority);
+}
 
 uint32_t hb_gate_refusals(void) { return s_refusals; }
