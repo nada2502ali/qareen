@@ -580,11 +580,12 @@ static void dump(const char *name)
         json_esc(j, hb_status_bar_note_drawn());
         fprintf(j, "\",\"built_at\":%ld,\"newest_src\":%ld,\"fixture\":%s,\"fixture_tag\":%s,\"dirty\":%s,\"scroll\":%d,"
                    "\"hidden\":%d,\"page_scroll\":%d,\"scroll_proves\":\"an offset, not a drag: the page can be at this "
-                   "offset and its rows are whole there; it does not prove a drag moves it\",\"short\":%d,\"status_h\":%d,",
+                   "offset and its rows are whole there; it does not prove a drag moves it\",\"short\":%d,\"status_h\":%d,"
+                   "\"continues\":%d,",
                 (long)s_built_at, (long)s_newest_src,
                 hb_status_bar_tag_bound() ? "true" : "false",
                 hb_status_bar_tag_shown() ? "true" : "false", s_dirty ? "true" : "false", hb_app_scroll_px(), hb_app_hidden_px(), s_page_scroll,
-                hb_app_short_px(), hb_ui_status_height());
+                hb_app_short_px(), hb_ui_status_height(), hb_screen_boot_continues());
         fprintf(j, "\"chrome\":{\"top\":%d,\"bottom\":%d},\"n\":%u,\"rects\":[",
                 hb_ui_status_height(), hb_ui_activity_height(), (unsigned)n);
         for (uint16_t i = 0; i < n; i++) {

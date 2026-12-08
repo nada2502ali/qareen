@@ -104,8 +104,8 @@ static step_state_t probe_step(int i, uint32_t *ms)
  * firmware proceeds, and the line says so rather than inventing a key for a step that has nothing to press. */
 typedef struct { const char *line1, *line2; } fail_say_t;
 static const fail_say_t s_fail_say[HB_BOOT_STEP_COUNT] = {
-    [1] = { "no PSRAM: one buffer", "power cycle, then reflash" },
-    [2] = { "no card: nothing is saved", "insert a card, power cycle" },
+    [1] = { "no PSRAM: runs on", "power cycle, then reflash" },
+    [2] = { "no card: runs on, unsaved", "insert a card, power cycle" },
     [3] = { "no CC1101, NFC or IR", "continues without radio" },
 };
 
@@ -195,9 +195,23 @@ static void tick_cb(lv_timer_t *t)
         }
         return;
     }
-    hb_ui_after_boot();
-    if (s_root) lv_obj_add_flag(s_root, LV_OBJ_FLAG_HIDDEN);
+    /* Q451: the terminal frame does not halt the device. After its dwell the boot hands over to whatever
+     * hb_ui_after_boot decides - the launcher, or the recovery screen when the trust state demands it - and that
+     * fact is one function, so the frame's copy and the harness's record cannot drift from the code. */
+    if (hb_screen_boot_continues()) {
+        hb_ui_after_boot();
+        if (s_root) lv_obj_add_flag(s_root, LV_OBJ_FLAG_HIDDEN);
+    }
     lv_timer_del(t);
+}
+
+int hb_screen_boot_continues(void)
+{
+    /* Q451: what the device does after the fail frame. It is a function rather than a comment because the frame's
+     * two sentences are checked against it: a device that continues must say so, and one that stopped must not.
+     * The device continues: hb_ui_after_boot opens the launcher (hb_ui.c:366), or the recovery screen when
+     * hb_boot_requires_recovery says the trust state is not one to run in. */
+    return 1;
 }
 
 void hb_screen_boot_build(lv_obj_t *parent)

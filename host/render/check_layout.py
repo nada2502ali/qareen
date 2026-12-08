@@ -35,6 +35,7 @@ RULES = [
     "T7  the record's budget.status is the frame's status height (Q283), and a painted row's box is on the frame",
     "T8  the page's own record of what it lost is on the glass (Q286/Q290)",
     "T9  the record's fixture tag agrees with the glass (Q286/Q295)",
+    "T10 the fail frame's copy agrees with what the device does after it (Q451)",
     "A4  a drawn string's measured width fits its box",
     "E1  every string the scene declares it must show is present",
     "E3  a row the page expects in full was shortened by the toolkit (Q233)",
@@ -250,6 +251,22 @@ def check_frame(d, name, board):
         if bool(fxt) != sim_drawn:
             fail(out, name, "T9", "fixture_tag says %s and the glass %s the tag"
                  % (bool(fxt), "shows" if sim_drawn else "does not show"))
+
+    # T10 (Q451): the fail frame's two sentences against what the device does after it. hb_screen_boot_continues()
+    # is the one fact the tick reads and the record carries it, so the words on the glass are compared to the code
+    # rather than to a memory of it: a device that goes on to the launcher has to say so on every panel - the bottom
+    # line cannot be drawn at 240x135, which is why the consequence line says it too - and a device that halts must
+    # not have a sentence promising a launcher it will not open.
+    cont = d.get("continues")
+    drawn_texts = [x.get("t") or "" for x in texts if x.get("v")]
+    if cont is None:
+        fail(out, name, "T10", "the record has no continues field")
+    elif any(x == "FAIL" for x in drawn_texts):
+        says_on = any(("runs on" in x) or ("continues" in x) or (x == "launcher opens next") for x in drawn_texts)
+        if cont and not says_on:
+            fail(out, name, "T10", "the device continues after this frame and no sentence on the glass says so")
+        if (not cont) and says_on:
+            fail(out, name, "T10", "the device stops after this frame and a sentence on the glass says it goes on")
 
     # T7 (Q283): the record has to agree with itself. 07-settings carried status_h 32 beside budget.status 0
     # in the same frame and nothing read the field to notice - the budget is written by the renderer and read
