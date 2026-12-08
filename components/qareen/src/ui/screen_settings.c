@@ -6,6 +6,7 @@
 #include "hb_config.h"
 #include "hb_event.h"
 #include "hb_log.h"
+#include <stdlib.h>
 #include "hb_ui.h"
 #include "hb_hal.h"
 #include "hb_lock.h"
@@ -231,6 +232,24 @@ void hb_screen_settings_build(lv_obj_t *parent)
     snprintf(b, sizeof(b), "%lu of %lu", (unsigned long)hb_event_dropped(),
              (unsigned long)hb_event_published());
     hb_kv_row(scol, "Events dropped", b, hb_event_dropped() ? HB_C_WARN : HB_C_TXT);
+
+    /* 11f: the capture path counts every frame it refused because it did not check out, and
+     * hb_hal_capture_forgeries() was the only reader and nothing called it - so the tree counted
+     * forgeries and told nobody, which looks like detection and is not. The row says what the
+     * number counts rather than printing a bare integer: a frame refused as forged is a frame the
+     * radio would not pass on, and the operator can see that nothing got through. */
+    {
+        uint32_t forged = hb_hal_capture_forgeries();
+        /* Fixture: the harness cannot run a capture, so a frame of a nonzero count needs a hook. */
+        const char *ff = getenv("HB_SETTINGS_FORGED");
+        if (ff != NULL) forged = (uint32_t)strtoul(ff, NULL, 10);
+        if (forged == 0) {
+            hb_kv_row(scol, "Capture check", "no frame refused as forged", HB_C_TXT);
+        } else {
+            snprintf(b, sizeof(b), "%lu refused as forged", (unsigned long)forged);
+            hb_kv_row(scol, "Capture check", b, HB_C_WARN);
+        }
+    }
 
     // A content-sized label grows to its text, not to its card: this string is
     // 478 px wide and the card is 291 px on a 320 px board, so it ran off the

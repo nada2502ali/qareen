@@ -345,7 +345,9 @@ hb_result_t hb_evidence_case_new(const char *name)
     return hb_evidence_case_begin(id, name);
 }
 
-const char *hb_evidence_unit_id(void) { return s_unit[0] ? s_unit : "QR-UNASSIGNED"; }
+/* 11t: read three times, all inside this file's record writers. Nothing outside asks for it, so it
+ * is not a public surface. */
+static const char *unit_id(void) { return s_unit[0] ? s_unit : "QR-UNASSIGNED"; }
 
 hb_result_t hb_evidence_init(void)
 {
@@ -409,7 +411,7 @@ hb_result_t hb_evidence_case_begin(const char *case_id, const char *name)
     if (!cf) return case_begin_restore(prev_case, prev_name, cpath, HB_ERR);
     const int wrote = fprintf(cf, "{\"case\":\"%s\",\"unit\":\"%s\",\"name\":\"%s\",\"rules\":\"%s\","
                     "\"parser\":\"%s\",\"fw\":\"%s\",\"anchor\":\"none\"}\n",
-                s_case, hb_evidence_unit_id(), s_case_name, HB_RULES_VERSION, HB_PARSER_VERSION,
+                s_case, unit_id(), s_case_name, HB_RULES_VERSION, HB_PARSER_VERSION,
                 HB_FW_VERSION);
     bool pkg_ok = wrote > 0 && fflush(cf) == 0 && fsync(fileno(cf)) == 0;
     if (fclose(cf) != 0) pkg_ok = false;
@@ -567,7 +569,7 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
                 "\"monotonic_ms\":%llu,\"anchor\":\"none\",\"rules\":\"%s\",\"parser\":\"%s\",\"fw\":\"%s\"}\n",
                 filename, (unsigned)len, sha_placeholder, source_app ? source_app : "?",
                 hb_scope_current()->id[0] ? hb_scope_current()->id : "none",
-                hb_evidence_unit_id(), s_case,
+                unit_id(), s_case,
                 (long)0, hb_time_source_str(), 0ULL,
                 HB_RULES_VERSION, HB_PARSER_VERSION, HB_FW_VERSION);
         if (need <= 0 || (size_t)need >= HB_CHAIN_RECORD_MAX) {
@@ -697,7 +699,7 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
                 "\"monotonic_ms\":%llu,\"anchor\":\"none\",\"rules\":\"%s\",\"parser\":\"%s\",\"fw\":\"%s\"}\n",
                 fname, (unsigned)len, sha, source_app ? source_app : "?",
                 hb_scope_current()->id[0] ? hb_scope_current()->id : "none",
-                hb_evidence_unit_id(), s_case,
+                unit_id(), s_case,
                 (long)t, tsrc,
                 (unsigned long long)(esp_timer_get_time() / 1000),
                 HB_RULES_VERSION, HB_PARSER_VERSION, HB_FW_VERSION);

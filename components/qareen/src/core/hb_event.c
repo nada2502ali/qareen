@@ -51,7 +51,9 @@ void hb_event_unsubscribe(hb_ev_cb_t cb)
         if (s_subs[i].used && s_subs[i].cb == cb) s_subs[i].used = false;
 }
 
-hb_result_t hb_event_publish(const hb_event_t *ev)
+/* 11i: called only from hb_event_publish_simple() below. The public surface is the wrapper; the
+ * full event never leaves this file, so it does not get a header declaration. */
+static hb_result_t publish_full(const hb_event_t *ev)
 {
     if (!ev || !s_q) return HB_ERR_STATE;
     s_published++;
@@ -62,7 +64,7 @@ hb_result_t hb_event_publish(const hb_event_t *ev)
 hb_result_t hb_event_publish_simple(hb_ev_type_t type, uint32_t a, uint32_t b)
 {
     hb_event_t ev = { .type = type, .a = a, .b = b };
-    return hb_event_publish(&ev);
+    return publish_full(&ev);
 }
 
 uint32_t hb_event_dropped(void) { return s_dropped; }
