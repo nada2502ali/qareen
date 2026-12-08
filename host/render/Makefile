@@ -120,6 +120,7 @@ GATES := \
   board-manifest="QAREEN_ROOT=../.. python3 ../tests/check_board_manifest.py" \
   register="python3 ../tests/check_register.py" \
   docs="$(MAKE) -s docs-check" \
+  bootanim="python3 check_bootanim.py" \
   sweep="$(MAKE) -s sweep"
 
 # A suite that declares libs: mbedcrypto needs two things that can each be absent: the vendored tree it
@@ -407,6 +408,13 @@ pin:
 	if [ -n "$$bad" ]; then \
 	  echo "pin: a pin belongs to the board, and this file is not the board:"; echo "$$bad"; exit 1; \
 	fi; echo "pin: no pin or LEDC channel is touched outside the HAL"
+
+# The arrival on both panels, drawn through the real draw path and compared pixel for
+# pixel to the same beats built from the header in Python. It is in the gate rather than
+# beside it: a beat that draws the wrong rows still looks like a ghost, and the only thing
+# that tells them apart is the table.
+bootanim-check: render
+	@python3 check_bootanim.py
 
 sweep: render warn radio pin
 	@./sweep.sh

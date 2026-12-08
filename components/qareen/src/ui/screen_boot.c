@@ -2,6 +2,8 @@
 #include "hb_bootfault.h"
 #include "hb_theme.h"
 #include "hb_widgets.h"
+#include "hb_bootanim.h"
+#include "hb_bootpic_px.h"
 #include "hb_ui.h"
 #include "hb_sys.h"
 #include "hb_toolkit.h"
@@ -34,6 +36,8 @@ static int s_forced = -1;
  * probed answered. The halt used to be a literal (`stage == 5 && i > 2`), so whatever failed was drawn in the
  * third row - a frame that named a failure the device had not found. */
 static int s_fail_row = -1;
+/* Stage 1's arrival, on the two panels the artwork is fitted to. */
+static lv_obj_t *s_pic;
 /* Q451: the fail frame's own objects. It is not the row block with one row inverted: the band names the step that
  * failed, two sentences under it say what it means and what to do, and no row is drawn at all (design 2.3, 2.4). */
 static lv_obj_t *s_mark_fail, *s_fail_band, *s_fail_step, *s_fail_tag, *s_fail_l1, *s_fail_l2, *s_fail_bottom;
@@ -136,7 +140,11 @@ static void stage_apply(int stage)
      * failure nothing found. */
     const bool fail = (stage == 5) && (s_fail_row >= 0);
 
-    show(stage >= 1 && !fail, s_mark);        // the mark stands alone at 1; at the fail beat its ink twin does
+    /* Stage 1 is the picture when the panel is one the artwork is fitted to, and the
+     * mark and the word it has always been when it is not: a face that fills the panel
+     * has nowhere to put a wordmark, and a canvas that will not allocate still boots. */
+    show(stage == 1 && !fail, s_pic);
+    show(stage >= 1 && !fail && s_pic == NULL, s_mark);   // the mark stands alone at 1; at the fail beat its ink twin does
     show(fail, s_mark_fail);
     show(stage >= 2, s_word);                 // the lockup, then the identity block
     show(stage >= 2, s_meta);
@@ -176,12 +184,36 @@ static void stage_apply(int stage)
     show(fail && s_fail_bottom_fits, s_fail_bottom);
 }
 
-void hb_screen_boot_force_stage(int stage) { s_forced = stage; stage_apply(stage); }
+void hb_screen_boot_force_stage(int stage)
+{
+    s_forced = stage;
+    /* A forced stage is a still frame. Freeze the arrival at its hold beat, or the dump
+     * lands on whatever beat the timer reached - usually the exit. */
+    if (s_pic) {
+        hb_bootanim_stop(s_pic);
+        hb_bootanim_show(s_pic, hb_bootanim_hold_beat());
+    }
+    stage_apply(stage);
+}
 int hb_screen_boot_stage(void) { return s_stage; }
+
+/* The arrival calls this after its last beat. Stage 1 lasts as long as the picture
+ * takes, which is 910 ms; on a panel with no picture the 220 ms tick is unchanged. */
+static void intro_done(void)
+{
+    if (s_forced >= 0) return;
+    if (s_stage == 1) {
+        s_stage = 2;
+        stage_apply(2);
+    }
+}
 
 static void tick_cb(lv_timer_t *t)
 {
     if (s_forced >= 0) { lv_timer_del(t); return; }
+    /* With a picture up, the picture owns stage 1 and its own callback moves on: a
+     * 220 ms tick would cut the arrival off at the third beat. */
+    if (s_stage == 1 && s_pic) return;
     /* Q451 (design 2.5): the beats before the terminal frame are the ticks they always were, and the terminal
      * frame is held for its own token. This used to walk 1 to 5 in five 220 ms ticks whatever the probes answered,
      * so the ready frame - the only frame that says the device is up - was on the glass for one tick, and the fail
@@ -240,6 +272,27 @@ void hb_screen_boot_build(lv_obj_t *parent)
     const hb_caps_t *cap = hb_caps_active();
     const char *bname = (cap && cap->board && cap->board[0]) ? cap->board : "unknown";
     const lv_font_t *wface = hb_font_for_cell(cls >= 3 ? 60 : cls == 2 ? 30 : cls == 1 ? 23 : 14);
+    /* The arrival, at the panel's real size. The artwork exists at exactly two sizes;
+     * on any other panel, or when the object cannot be created, stage 1 is the mark and
+     * the word and the boot is what it was. The two colours are arguments, the way
+     * hb_logo takes them, so the mark's frame rule swaps in one call when it lands. */
+    const int pw = (int)lv_display_get_horizontal_resolution(lv_obj_get_display(parent));
+    const int ph = (int)lv_display_get_vertical_resolution(lv_obj_get_display(parent));
+    const hb_bootpic_t *pic = NULL;
+    if (pw == HB_BOOTPIC_TD_PANEL_W && ph == HB_BOOTPIC_TD_PANEL_H) pic = &hb_bootpic_td;
+    else if (pw == HB_BOOTPIC_CP_PANEL_W && ph == HB_BOOTPIC_CP_PANEL_H) pic = &hb_bootpic_cp;
+    s_pic = pic ? hb_bootanim(parent, pic, HB_C_TXT, HB_C_CYAN) : NULL;
+    if (s_pic) {
+        if (s_forced >= 0) {
+            /* A forced stage is a still frame for the harness. Letting the arrival run
+             * under the dump leaves the last beat - the exit - in the frame, which is a
+             * screenshot of the picture leaving rather than of the boot. */
+            hb_bootanim_show(s_pic, hb_bootanim_hold_beat());
+        } else {
+            hb_bootanim_start(s_pic, intro_done);
+        }
+    }
+
     s_mark = hb_logo(parent, mark_px, HB_C_TXT, HB_C_CYAN);
     if (s_mark) lv_obj_align(s_mark, LV_ALIGN_TOP_LEFT, m, y);
     s_word = hb_label(parent, "QAREEN", HB_C_TXT, wface);

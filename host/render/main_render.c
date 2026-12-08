@@ -28,6 +28,7 @@
 #include "hb_boottrust.h"
 #include "hb_toolkit.h"
 #include "hb_widgets.h"
+#include "hb_bootanim.h"
 #include "hb_caps.h"
 #include "hb_lock.h"
 #include "hb_netmgr.h"
@@ -1047,6 +1048,61 @@ static lv_obj_t *find_clickable_with_text(lv_obj_t *o, const char *text)
 /* Q407: the hold fixture holds a real lease, because the arbiter grants one. */
 static hb_lease_t s_hold_lease;
 
+
+/* The arrival, beat by beat, at the panel's real size: every frame is dumped and the
+ * ink and accent pixels on the frame are counted, so a beat that draws the wrong rows
+ * shows up as a count and not as a picture that looks about right. check_bootanim.py
+ * compares these frames to the same beats built from the header in Python. */
+static int proto_bootanim(const char *which)
+{
+    const bool cp = strncmp(which, "cp", 2) == 0;
+    const hb_bootpic_t *pic = cp ? &hb_bootpic_cp : &hb_bootpic_td;
+    const int panel_w = pic->x * 2 + pic->w;
+    if (W != panel_w || H != pic->h) {
+        printf("bootanim %s: panel %dx%d is not %dx%d, the picture's own box\n",
+               which, W, H, panel_w, (int)pic->h);
+        return 2;
+    }
+    lv_obj_t *scr = lv_obj_create(NULL);
+    lv_obj_remove_style_all(scr);
+    lv_screen_load(scr);
+    lv_obj_set_style_bg_color(scr, hb_hex(HB_C_BG), 0);
+    lv_obj_set_style_bg_opa(scr, LV_OPA_COVER, 0);
+    lv_obj_clear_flag(scr, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_t *o = hb_bootanim(scr, pic, HB_C_TXT, HB_C_CYAN);
+    if (!o) {
+        printf("bootanim %s: no object\n", which);
+        return 1;
+    }
+    lv_obj_update_layout(scr);
+    const uint32_t ic = lv_color_to_u32(hb_hex(HB_C_TXT)) & 0xFFFFFFu;
+    const uint32_t ac = lv_color_to_u32(hb_hex(HB_C_CYAN)) & 0xFFFFFFu;
+    int total = 0;
+    for (int i = 0; i < hb_bootanim_beats(); i++) {
+        const uint16_t ms = hb_bootanim_show(o, i);
+        settle(ms + 20);
+        char nm[48];
+        snprintf(nm, sizeof nm, "bootanim-%s-%02d", which, i);
+        dump(nm);
+        int ink = 0, acc = 0, other = 0;
+        for (int y = pic->y; y < pic->y + pic->h; y++) {
+            for (int x = pic->x; x < pic->x + pic->w; x++) {
+                const uint32_t v = s_fb[(size_t)y * (size_t)W + (size_t)x] & 0xFFFFFFu;
+                if (v == ic) ink++;
+                else if (v == ac) acc++;
+                else if (v != (lv_color_to_u32(hb_hex(HB_C_BG)) & 0xFFFFFFu)) other++;
+            }
+        }
+        printf("bootanim %s beat %02d %4u ms kind %u val %3u: ink %5d accent %4d other %d\n",
+               which, i, (unsigned)ms, (unsigned)hb_anim_beats[i].kind,
+               (unsigned)hb_anim_beats[i].val, ink, acc, other);
+        total += ms;
+    }
+    printf("bootanim %s: %d beats, %d ms, picture %dx%d at (%d,%d)\n",
+           which, hb_bootanim_beats(), total, (int)pic->w, (int)pic->h, pic->x, pic->y);
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     if (!check_binary_is_fresh()) return 3;
@@ -1282,6 +1338,7 @@ int main(int argc, char **argv)
     // "recovery": the three boot-trust states, one frame each. The page must be
     // able to say which state it is in on every board, so each frame is rendered
     // at every board profile and each declares its own bands.
+    if (argc > 2 && !strcmp(argv[1], "bootanim")) return proto_bootanim(argv[2]);
     if (argc > 1 && !strcmp(argv[1], "recovery")) {
         // The reason line is composed from the board this frame is rendered on,
         // so a t-deck frame cannot show a t-embed manifest and call it verified.
