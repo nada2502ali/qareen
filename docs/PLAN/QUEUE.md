@@ -2,7 +2,7 @@
 
 **Which question this answers:** what to do next, and why in that order. The roadmap is `docs/PLAN/MASTER.md`; `docs/PLAN/QUEUE-FOUR-PHASES.md` is a record of the replaced ordering.
 
-72 items: 33 closed, 2 partly done, 37 open, counted from the **State:** line on each item below, at fb615b7.
+73 items: 35 closed, 2 partly done, 36 open, counted from the **State:** line on each item below, at 33e781a.
 
 Register: generated from the ledger under `docs/AUDIT` by `gen_register.py`, and `check_register.py` refuses a hand
 edit to it. Its counts are the ledger's and are not these. The two sets are different things and are not added
@@ -544,11 +544,11 @@ Closed at `5ac4a51`: the accessor is gone. The key does reach the verifiers - `h
 `trust_key_source()` as the seam `hb_crypto_keys()` reads, and test_trust walks that wire to the key id and the PEM -
 so `hb_trust_pem()` was a second door onto the same key that no caller used. Removed rather than given a caller.
 
-**11n. Nothing can read the key id.** `tree` **State:** open. `hb_trust_key_id()` (`hb_trust.c:165`) has no caller.
+**11n. Nothing can read the key id.** `tree` **State:** closed @ b52d8f4. `hb_trust_key_id()` has two callers: `app_mission.c:223` prints it on the mission page beside the fingerprint, and `test_trust.c:119` asserts a restart keeps it. `check_callers` does not list it among the 15 uncalled definitions at HEAD, so the gate sees the call too. The row's line number had moved; the accessor is `hb_trust.c:189`.
 The record cites a key id; if the evidence writer does not take it from the store it is writing a constant. Read
 `hb_evidence.c` before deciding - the answer may be a caller in the record, which would make the citation true.
 
-**11o. The fingerprint's reader may be a file the gate does not scan.** `tree` **State:** open.
+**11o. The fingerprint's reader may be a file the gate does not scan.** `tree` **State:** closed @ b52d8f4. `hb_trust_fingerprint()` is called at `app_mission.c:223`, in the same note as the key id, and `check_callers` does not list it as uncalled - so the reference is a caller the gate counts, and the blind spot this row suspected is not there.
 `hb_trust_fingerprint()` (`hb_trust.c:166`) is referenced from `app_mission.c`, and the gate still lists it, so the
 reference is not a caller the gate counts. Either the call is inside a path the host build does not compile (then it
 is a caller and `check_callers` should learn to see it), or it is dead. Read `app_mission.c` first; this is the one of
@@ -1072,3 +1072,17 @@ Until CI exists there is no third option, and CI is blocked on a question only t
 **43. Twenty-one checkers have no negative control.** `tree` **State:** open.
 `host/tests/negative_controls.py` keeps `UNCONTROLLED` for the builder's checkers that have never been watched fail: applayer, callers, caps, cbmc, codes, console, device_compile, empty, fonts, frames, hooks, names, prints, protected, queue, reach, release, removed, stubs, tests, ungated. The list may only shrink. Each leaves it with a plant that turns the checker red on a copy and the tree green, not with a decision. Some need a build in the copy (the runner already rebuilds the render harness for rostate and the typed gate).
 *Why here:* behind row 13 and its successors, at the end of the build's own instruments band. A checker nobody has watched fail is not evidence, and this harness has been red and ignored once already.
+
+**44. The caller gate is red at HEAD and nothing runs it on a push.** `tree` **State:** open.
+`make -C host/render callers` exits 1 at `33e781a`: "15 new of 576 definitions", the fifteen being
+`hb_ui_back_control`, `hb_bootanim_colours`, `hb_display_input_init`, `hb_gate_record_fields_from`, `hb_event_unsubscribe`,
+`hb_trust_replace`, `hb_sys_date_str`, `hb_boot_fault_result`, `hb_effect_record_drops`, `hb_effect_drop_name`,
+`hb_effect_record_build`, `hb_log_persisting`, `hb_baseline_set`, `hb_ckpt_verdict_name`, `hb_evidence_checkpoint_write`.
+Those are the open rows 11p, 11q, 11r, 11s and their siblings, so the gate is red by design right now: it measures work
+not done. It is not in the Makefile's `GATES` block, so `push.sh` reports "gates 46 of 46 ok" over a tree whose caller
+gate is red - which is row 42's class, a check whose home decides that it does not run.
+The decision it needs: either the gate joins the fast set and its baseline carries the open rows until they close (a
+baseline that shrinks, like the closed-cited one), or it stays out and a push prints its count so nobody reads 46 of 46
+as "the tree is clean". Registering it is what this row does; the choice is the owner's.
+*Why here:* it is the build's own instruments band, and a red gate nobody runs is worse than no gate because it reads as
+coverage.
