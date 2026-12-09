@@ -1,4 +1,4 @@
-# counts: device=19 offdevice=4 none=34 unknown=15
+# counts: device=20 offdevice=4 none=34 unknown=15
 # Q321/Q532: event, before and after moved from none to offdevice when check_scope_record.py landed - the checker
 # reads them, and fails when a transition writes no record or a record carries one state instead of two. A field a
 # checker refuses to let go missing has a reader.
@@ -68,6 +68,7 @@ nvs:lock_rounds|device|read at hb_lock.c:76
 nvs:lock_salt|device|read at hb_lock.c:188
 nvs:lock_tries|device|read at hb_lock.c:75
 nvs:lock_wait_s|device|read at hb_lock.c:77
+nvs:log_persist|device|the PERSIST switch, read at hb_log.c:111 by hb_log_init() with a default of on - a log that came up off after every reboot (Q577)
 nvs:motion|device|read by the settings page and hb_ui.c:106
 nvs:sta_ssid|none|dead: stored at hb_netmgr.c:157, hb_netmgr.c:165, cleared or overwritten, and never read back - not through the config layer and not by any other API in the tree
 nvs:trust.fp|device|read at hb_trust.c:155

@@ -5,6 +5,7 @@
 #include <stdarg.h>
 #include <string.h>
 #include <stdbool.h>
+#include <sys/stat.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "esp_timer.h"
@@ -234,6 +235,16 @@ void hb_log_write(hb_log_level_t lvl, const char *tag, const char *fmt, ...)
                  * The caveat: the seed now reads up to 256 KB inside s_lock on the first write after an open, and
                  * that is unmeasured on a device - it is bounded by the file's own cap, and it is a cost named
                  * rather than a cost denied. */
+                /* Q579: the file lives in <root>/logs, and nothing in the tree ever created that directory - the
+                 * device's own suite did it with `mkdir -p $root/logs`, so the writer was tested against a directory
+                 * the product does not make. Every open on a real volume failed, the ring said "the log file could
+                 * not be opened", and the persistence that is on by default wrote nothing anywhere. The writer makes
+                 * its own directory now, every attempt, so a volume mounted after boot gets one too. A root that
+                 * refuses the mkdir leaves the open to fail as before, with the same line. */
+                char dir[200];
+                snprintf(dir, sizeof dir, "%s", HB_LOG_FILE);
+                char *slash = strrchr(dir, '/');
+                if (slash != NULL) { *slash = 0; mkdir(dir, 0777); }
                 s_file = fopen(HB_LOG_FILE, "a+");
                 if (!s_file) {
                     /* a closed finding: a failed open said nothing at all - no ring line, no count - and hb_log_persisting()

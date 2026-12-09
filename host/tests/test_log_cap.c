@@ -54,7 +54,10 @@ int main(void)
 {
     const char *root = "/tmp/hb-log-cap";
     char cmd[512], path[256], old[264];
-    snprintf(cmd, sizeof cmd, "rm -rf %s && mkdir -p %s/logs", root, root);
+    /* Q579: the card root, and not the logs directory inside it. The setup used to create <root>/logs, and nothing in
+     * the firmware ever did: the suite was passing the writer a directory the product does not make, so every open on a
+     * device failed and this suite could not see it. The root alone is a mounted volume; the writer makes the rest. */
+    snprintf(cmd, sizeof cmd, "rm -rf %s && mkdir -p %s", root, root);
     if (system(cmd) != 0) { printf("cannot prepare %s\n", root); return 1; }
     setenv("HB_CARD_ROOT", root, 1);
     snprintf(path, sizeof path, "%s/logs/system.log", root);
