@@ -759,9 +759,13 @@ registered, and absent.
 *Why here:* of everything missing it is the one that changes what the device is. It is also the first place a
 "power" claim can be made honestly, because a received frame can be shown and counted.
 **25. The card and the Terminal.** `tree`, then `card` **State:** open.
-The phase-4 feature: keyboard input in the Terminal on keyboard boards, a card read on first insert with the erase
-behind a yes, the device recognising its own card, a sealed form, the filtered tool library with every refusal
-recorded. Four questions have to close in `docs/DECISIONS.md` before any code: key storage on a part with no secure
+The phase-4 feature: keyboard input in the Terminal on keyboard boards - **built and gated at `e40d064`:
+`typed_proof.sh:11` runs `HB_BOARD=t-deck HB_TYPE=hello` and requires the field to hold `hello` at three poll costs,
+and `typed` is in the fast set; what is not proven is a real keyboard on glass, which is this item's `card` half** -
+a card read on first insert with the erase behind a yes, the device recognising its own card, a sealed form, the
+filtered tool library with every refusal recorded. The key-storage question is decided in `docs/DECISIONS.md`
+(eFuse HMAC purpose 8, refused by name when unprovisioned; metadata plaintext while artefacts are sealed) and needs
+code rather than a decision. See `docs/PLAN/ITEM-25.md`. Four questions have to close in `docs/DECISIONS.md` before any code: key storage on a part with no secure
 element (the HMAC eFuse is the answer, with its failure modes written beside it), what happens when the card fills
 mid-write, how the library is signed and updated, and whether the sealed form is our own container or a
 filesystem-level scheme.
