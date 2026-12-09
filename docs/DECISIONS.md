@@ -3692,3 +3692,38 @@ Decision:
 
 Cost to reverse: the library format gains a signature and a key id, so libraries built before this decision are
 refused by name rather than silently accepted - which is the direction a signature has to fail in.
+
+## D134 - the sealed form is our own container, and nothing in the tree seals anything yet
+
+Item 25's third question: our own container or a filesystem-level scheme. Reading the tree first turned up the fact
+that decides it, and one that has to be said plainly.
+
+**The sealing path does not exist.** `grep` for AES, GCM or the word "seal" over `components/qareen/src` returns
+nothing: there is no sealing code in the tree. mbedTLS has both enabled (`sdkconfig:2358` `CONFIG_MBEDTLS_AES_C=y`,
+`sdkconfig:2364` `CONFIG_MBEDTLS_GCM_C=y`), and DECISIONS records the design - "the card encryption root is an eFuse
+HMAC key (purpose 8) burned at provisioning", "metadata and the evidence chain stay plaintext while artefacts are
+sealed" - but nothing implements it. So this decision is the first implementation, not a change to one, and any
+report that calls artefacts sealed is describing a decision.
+
+**A filesystem-level scheme is not available to us.** The card is FAT (`/storage`, the device's own flash partition;
+Q578), which carries no permissions, no ownership and no metadata we could use to mark an artefact as sealed; and
+DECISIONS already requires that a client can verify the record without our tooling, which a filesystem scheme would
+make depend on the client's filesystem driver.
+
+Decision: our own container, one file per artefact, in three parts.
+
+1. **A plaintext header**: magic, container version, the `key_id` the artefact was signed with (D133), the plaintext
+   length, and the SHA-256 of the plaintext. A client reads the header without a key and learns what the file is.
+2. **The sealed payload**: AES-GCM over the artefact bytes, the key derived from the eFuse HMAC key (purpose 8) and a
+   per-file nonce carried in the header. GCM rather than CTR because the tag is the difference between "sealed" and
+   "sealed and unmodified", and an unprovisioned part refuses by name (DECISIONS) rather than falling back.
+3. **The record keeps the plaintext digest**, so the evidence chain proves what was sealed without holding the key -
+   the same reason the metadata stays plaintext.
+
+The container is written the way every other file in the tree is written: `<path>.tmp`, full-length `fwrite`,
+`fflush`, `fsync`, then `rename` (hb_store.c:144-157), so a full card leaves no partial container and D132's rule
+holds for sealed artefacts too.
+
+Cost to reverse: containers written by this decision cannot be read by a build without it, and the nonce and version
+in the header are what a later scheme would have to keep honouring. The alternative - sealing later, after artefacts
+are on cards in the field - is the one that cannot be reversed at all.
