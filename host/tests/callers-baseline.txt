@@ -73,8 +73,9 @@ hb_chain_verify  multi-line definition the gate could not see until its parser w
 hb_console_line  components/qareen/src/core/hb_console.c  feeds the console one line at a time on the host (Q333); no host harness calls it yet, so the host console path is written and unreachable - wire it or delete it
 hb_evidence_in_flight  components/qareen/src/core/hb_evidence.c  read by test_evidence_lock.c to prove the writer lock; the Evidence page will show it when that button lands
 hb_evidence_in_flight_peak  components/qareen/src/core/hb_evidence.c  same: the peak is the proof that two writers never overlap
-# Row 44, 2026-12-09: the gate joined the fast set, so push.sh runs it. These fifteen were red at the time and
-# each names the row that closes it; a sixteenth fails the push, and an entry that gains a caller must be pruned.
+# Row 44, 2026-12-09: the gate joined the fast set, so push.sh runs it. These fifteen were red at the time; six name
+# the row that closes them and nine are owned by row 44 itself, which found them. A sixteenth fails the push, and
+# an entry that gains a caller must be pruned.
 hb_ui_back_control  components/qareen/src/ui/hb_ui.c  row 44: the gate joined the push set and found it; no row owns it yet
 hb_bootanim_colours  components/qareen/src/ui/hb_bootanim.c  row 44: the gate joined the push set and found it; no row owns it yet
 hb_display_input_init  components/qareen/src/ui/hb_display.c  row 44: the gate joined the push set and found it; no row owns it yet
