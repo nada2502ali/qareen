@@ -21,7 +21,6 @@ Q316 | open | read@unknown | read | C30's Why says a scope cannot be created fro
 Q317 | open | read@unknown | read | FAILURE-CHECKLIST marks the web interface protected on a false premise
 Q318 | open | read@unknown | read | FAILURE-CHECKLIST counts capabilities the tree does not have
 Q319 | open | read@unknown | read | FEATURE-INVENTORY lists Mission functions that do not exist
-Q320 | open | read@unknown | read | lock state save discards all three write results
 Q322 | open | read@unknown | read | record_decision() is defined where nothing outside can reach it
 Q323 | open | read@c4b82bb | read | the tracked repo graph still names the old record key
 Q324 | open | measured@c4b82bb | read | settings permission labels are drawn under the wrong chips
@@ -71,7 +70,6 @@ Q397 | open | read@3671035 | read | `hb_rule_false_positives()` (`hb_detect.c:62
 Q398 | open | read@3671035 | read | `hb_event_subscribe()`/`hb_event_unsubscribe()` (`hb_event.c:36,48`) have no caller: the queue, the dispatch task and the drop counter all run, and every published event is delivered to nobody
 Q399 | open | read@3671035 | read | `hb_perm_revoke_all()` (`hb_perm.c:54-62`) is complete, persists and logs, and has no caller: there is no revoke-everything action in the console or in any screen
 Q400 | open | read@3671035 | read | `hb_app_note_crash()` (`hb_app.c:235`) has no caller, so `s_crashes` is always 0, `hb_app_crashes()` (`:233`) reads it for nobody, and the restart-once policy at `:240-245` can never run
-Q401 | open | read@3671035 | read | `hb_task_should_stop()` and `hb_task_finish()` (`hb_task.c:44-45`) have no caller: the cancel flag is never consulted, so a stop request cannot stop a running task
 Q402 | open | read@3671035 | read | `hb_netmgr_joined()` and `hb_netmgr_ip()` (`hb_netmgr.c:170-171`) have no caller: the network manager's state has no consumer, which is why a separate `wifi_up` had to be invented for the status bar (Q388)
 Q403 | open | read@3671035 | read | `partitions.csv` has no `nvs_keys` partition, so NVS encryption cannot be turned on by configuration alone, and with `# CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE is not set` in the shipped `sdkconfig` a bad OTA image is permanent
 Q404 | open | read@3671035 | read | a generated `sdkconfig` (1401 lines, absent from `.gitignore`) is committed and is the file the build reads, while the reviewed `sdkconfig.defaults` holds three relevant lines: the shipped security values live in the file nobody reviews
