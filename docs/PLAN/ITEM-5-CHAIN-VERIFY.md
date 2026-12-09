@@ -384,3 +384,31 @@ What survives from the earlier ruling: **beginning a case generates the id; it n
 ## What this does not do
 
 It does not remove the "unassigned" generation inside `hb_evidence_init()`. That stays as the stopgap it is until the command is proved; removing it in the same change would leave a device that boots into "no case" with no way out if the command is wrong. The removal is its own commit afterwards, and it is the commit that makes condition 5 the normal first-boot state.
+
+## Item 33 landed at 58e1061 and 1aec5c1
+
+`case begin [name]` begins a case and `case attach <id> [name]` selects one that exists, both through `console_write`,
+so they need the PIN when one is set and their effect is recorded. The id is namespace then counter: the namespace
+fixed-width and zeros today, the counter from `case_seq_next()`, which is NVS-backed and only ever goes up. The date is
+out of the id entirely.
+
+The stopgap is gone: `hb_evidence_init()` no longer generates a case named "unassigned", so a device that has never
+been told which case this is stays in "no case", refuses writes with `HB_ERR_NOCASE`, and says so on both surfaces -
+the mission page's top note and the console's `case` line, with the line that leaves the state next to it.
+
+Proved both ways, per condition:
+
+1. The command begins a case and the id is generated, not typed: `test_case_begin.c`, 11 of 11, red on 3 of them
+   against the previous source.
+2. Unique across a reboot: two presses give two ids, and a press after an `hb_evidence_init()` that reloads the store
+   gives a third.
+3. Independent of the clock: the suite runs with the date undisciplined and the ids are still namespace then counter
+   and still distinct.
+4. The name is optional and reaches the package: asserted against `case.json`, and a press with no name still begins a
+   case.
+5. The no-case state reads as a state: `test_evidence_nocase.c` (init invents nothing, the write is refused by name,
+   the same write lands once a case is open) and `check_rostate.py` per board - the sentence visible at the top on all
+   five, absent when the case is healthy.
+
+What this does not do: the mission page still has no button. That is item 34, and it now has a command to call rather
+than a lifecycle to invent.
