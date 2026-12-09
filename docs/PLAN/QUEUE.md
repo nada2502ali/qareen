@@ -1,6 +1,6 @@
 # The queue
 
-67 items: 20 closed, 2 partly done, 45 open, counted from the **State:** line on each item below, at 0e165e6.
+68 items: 21 closed, 2 partly done, 45 open, counted from the **State:** line on each item below, at ec5023e.
 
 Register: generated from the ledger under `docs/AUDIT` by `gen_register.py`, and `check_register.py` refuses a hand
 edit to it. Its counts are the ledger's and are not these. The two sets are different things and are not added
@@ -86,7 +86,7 @@ units' case files cannot be told apart and a record cannot be attributed to the 
 *Why here:* it is the cheapest part of the trust gap and it makes every later record claim checkable. Late cost:
 every case file written before it is un-attributable, and the station's provisioning record has nothing to match
 a physical unit to.
-**3. A record for every refusal and every failed write.** `tree` **State:** open.
+**3. A record for every refusal and every failed write.** `tree` **State:** closed @ ec5023e.
 Refusals inside the gate are written down; a target refused for being outside the authorised network is not, and a
 record that does not fit is discarded silently while the action is still allowed.
 **Q449 at `916f1f1` made the drop loud and left the mapping where no host check compiles it.** The builder is
@@ -911,3 +911,12 @@ compiling in the same call, so the reading is a timing flake under load - but th
 and this row exists because a red that goes green unexplained teaches the next person that red is sometimes nothing.
 What would settle it: a controlled clock (the suite takes the time source as an argument rather than reading it), or
 a bound wide enough that load cannot cross it. A third run is not evidence either way and does not close this.
+
+**39. No suite can install a signed token, so two refusals cannot be told apart.** `tests` **State:** open.
+`test_gate_out_of_scope` drives the real gate and asserts the record for a refused target, and it says in its own
+header what it cannot reach: `hb_scope_install_token()` verifies before it installs, so a suite without the signing
+fixture `test_token.c` carries has no valid token, and without one the scope row refuses before the target is looked
+at. Two sentences that are different facts read the same from there - "outside the token's network" and "no token at
+all" - and `HB_GATE_REFUSED_NO_TARGET`, the row for an effect that acts on a target and was given none, is unreachable
+for the same reason. What closes it: the signing fixture lifted into something a second suite can link, then the two
+cases asserted against a real token. This is also the fourth stub line's exit condition in `stubs-allowed.txt`.
