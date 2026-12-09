@@ -1204,6 +1204,46 @@ static void page_cost(const char *what)
     }
 }
 
+static bool focus_visible(lv_obj_t *o);
+
+static void dump_labels(lv_obj_t *o, int depth)
+{
+    if (!o || depth > 8) return;
+    if (lv_obj_check_type(o, &lv_label_class))
+        printf("  %*slabel '%s'%s\n", depth * 2, "", lv_label_get_text(o),
+               focus_visible(o) ? "" : " (hidden)");
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) dump_labels(lv_obj_get_child(o, i), depth + 1);
+}
+
+/* Q482's probe: the first label in the tree whose text carries a needle, so what is asserted is what the page
+ * draws rather than a second copy of the rule. */
+static const char *find_text_containing(lv_obj_t *o, const char *needle)
+{
+    if (!o) return NULL;
+    if (lv_obj_check_type(o, &lv_label_class)) {
+        const char *t = lv_label_get_text(o);
+        if (t && strstr(t, needle)) return t;
+    }
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) {
+        const char *r = find_text_containing(lv_obj_get_child(o, i), needle);
+        if (r) return r;
+    }
+    return NULL;
+}
+
+/* The clickable object whose label carries a needle: the mission page's action bar is built by the toolkit, so the
+ * press is delivered to the object the page drew, not to a handle the probe keeps. */
+static lv_obj_t *find_labelled(lv_obj_t *o, const char *needle)
+{
+    if (!o) return NULL;
+    if (lv_obj_has_flag(o, LV_OBJ_FLAG_CLICKABLE) && focus_visible(o) && find_text_containing(o, needle)) return o;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) {
+        lv_obj_t *r = find_labelled(lv_obj_get_child(o, i), needle);
+        if (r) return r;
+    }
+    return NULL;
+}
+
 /* Q524 probe: what the input group holds, and whether a person can see it. A focused object whose
  * own chain to the screen carries LV_OBJ_FLAG_HIDDEN is a cursor on a page that is not up. */
 static bool focus_visible(lv_obj_t *o)
@@ -1875,6 +1915,46 @@ int main(int argc, char **argv)
             for (lv_obj_t *q = again; q; q = lv_obj_get_parent(q)) if (q == box) { inside = 1; break; }
         }
         printf("after rebuild: first=%p valid=%d in_the_new_launcher=%d\n", (void *)again, valid, inside);
+        return 0;
+    }
+
+    // "installprobe": Q482. The mission page's TOKEN press must name the file it would install before it installs
+    // anything, and the second press is the confirmation of that name. The token here is a fabricated file, so a
+    // press that reaches the verifier and is refused is the proof the install was attempted - which is the moment
+    // the name has to have been on the glass already.
+    if (argc > 1 && !strcmp(argv[1], "installprobe")) {
+        /* The mission page draws its action bar only when there is a card, so the probe brings one: a directory of
+         * its own, mounted the way the host storage layer mounts one. */
+        char card[96];
+        snprintf(card, sizeof card, "/tmp/hb-installprobe-%d", (int)getpid());
+        mkdir(card, 0777);
+        setenv("HB_STORAGE_ROOT", card, 1);
+        char dir[96], path[128];
+        snprintf(dir, sizeof dir, "%s/inbox", hb_hal_storage_root());
+        mkdir(dir, 0777);
+        snprintf(path, sizeof path, "%s/token.qrt", dir);
+        FILE *f = fopen(path, "wb");
+        printf("token file: %s\n", f ? "written" : "COULD NOT WRITE");
+        if (f) { fwrite("QRT1\n", 1, 5, f); fclose(f); }
+        hb_ui_show_home();
+        settle(80);
+        hb_ui_open_app("mission");
+        settle(260);
+        printf("trust state: %d, storage root '%s', page '%s'\n", (int)hb_trust_state(),
+               hb_hal_storage_root(), hb_ui_current_app());
+        lv_obj_t *btn = find_labelled(lv_screen_active(), "TOKEN");
+        printf("token button: %s%s\n", btn ? "found" : "MISSING",
+               btn ? (lv_obj_has_flag(btn, LV_OBJ_FLAG_CLICKABLE) ? " clickable" : " NOT clickable") : "");
+        for (int press = 1; btn && press <= 2; press++) {
+            lv_obj_send_event(btn, LV_EVENT_CLICKED, NULL);
+            settle(260);
+            const char *named = find_text_containing(lv_screen_active(), "Press TOKEN again");
+            const char *refused = find_text_containing(lv_screen_active(), "Token refused");
+            const char *nocard = find_text_containing(lv_screen_active(), "No token on the card");
+            printf("press %d: names_the_file=%s refused=%s no_card=%s\n", press,
+                   named ? "yes" : "no", refused ? "yes" : "no", nocard ? "yes" : "no");
+            if (getenv("HB_INSTALL_DUMP")) dump_labels(lv_screen_active(), 0);
+        }
         return 0;
     }
 
