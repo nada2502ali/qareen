@@ -62,7 +62,7 @@ static void put_field(uint8_t *p, size_t n, const char *s)
 
 /* A token whose operator name is whatever is handed in. The field is 24 bytes and the name goes in truncated to
  * 23, exactly as a signing tool would leave it. */
-static size_t build(uint8_t *b, const char *operator_name, int64_t nb, int64_t na)
+static size_t build(uint8_t *b, const char *operator_name, int64_t nb, int64_t na, uint32_t cap_s)
 {
     memset(b, 0, HB_TOKEN_MAX_LEN);
     memcpy(b, HB_TOKEN_MAGIC, 4);
@@ -77,7 +77,7 @@ static size_t build(uint8_t *b, const char *operator_name, int64_t nb, int64_t n
     wr32(b + 100, (1u << HB_EFFECT__COUNT) - 1u);
     wr64(b + 104, (uint64_t)nb);
     wr64(b + 112, (uint64_t)na);
-    wr32(b + 120, 1800);
+    wr32(b + 120, cap_s);
     wr32(b + 124, 7);
     const uint32_t h = fnv(b, HB_TOKEN_HDR_LEN);
     const uint8_t sig[4] = { (uint8_t)(h >> 24), (uint8_t)(h >> 16), (uint8_t)(h >> 8), (uint8_t)h };
@@ -115,7 +115,7 @@ int main(void)
     uint8_t b[HB_TOKEN_MAX_LEN];
     const int64_t now = (int64_t)hb_time_unix();
 
-    size_t n = build(b, long_name, now - 60, now + 3600);
+    size_t n = build(b, long_name, now - 60, now + 3600, 1800);
     const hb_result_t r = hb_scope_install_token(b, n);
     expect("a signed token with a name the field cannot hold is accepted", r == HB_OK);
     if (r != HB_OK) printf("  (install returned %d: %s)\n", (int)r, hb_result_name(r));
@@ -131,10 +131,43 @@ int main(void)
 
     hb_scope_end();
     hb_scope_init();
-    n = build(b, short_name, now - 60, now + 3600);
+    n = build(b, short_name, now - 60, now + 3600, 1800);
     expect("a name that fits is accepted", hb_scope_install_token(b, n) == HB_OK);
     s = hb_scope_current();
     expect("and it is stored whole", s && strcmp(s->operator_name, short_name) == 0);
+
+
+    /* Q467: the span that becomes the scope's expiry was computed correctly and held by nothing - no suite read
+     * expires_ms, so gutting the span (the ternary replaced by the cap alone, the clamp deleted) rebuilt green.
+     * These two walk the real install door and read the stored instant.
+     *
+     * The first is the path the gutting broke: a wall-window token that sets no session cap (max_session_s 0,
+     * hb_scope.h:26) takes its span from the token's own remaining lifetime. The stub clock is fixed, so the
+     * remaining lifetime is exactly the 3600 s signed here and the stored span is exact rather than approximate. */
+    hb_scope_end();
+    hb_scope_init();
+    n = build(b, short_name, now - 60, now + 3600, 0);
+    expect("a token with no session cap is accepted", hb_scope_install_token(b, n) == HB_OK);
+    s = hb_scope_current();
+    printf("  no cap: span %llu ms\n", (unsigned long long)(s ? s->expires_ms - s->started_ms : 0));
+    expect("the scope records that the token set no cap", s && s->max_session_s == 0);
+    expect("a token with no cap gives a span of its own remaining lifetime, 3600 s",
+           s && s->expires_ms - s->started_ms == 3600ull * 1000ull);
+
+    /* The second is the clamp. A wall-window token may carry a session cap on top of its window and the cap is
+     * not bounded by the window, so this is the reachable form of a span past HB_TOKEN_MAX_WINDOW_S: 900000 s
+     * signed, 604800 s stored. Without the clamp the span is the signed 900000 s and the assertion below fails. */
+    hb_scope_end();
+    hb_scope_init();
+    n = build(b, short_name, now - 60, now + 3600, 900000);
+    expect("a token whose cap is past the window is accepted", hb_scope_install_token(b, n) == HB_OK);
+    s = hb_scope_current();
+    printf("  capped past the window: span %llu ms\n",
+           (unsigned long long)(s ? s->expires_ms - s->started_ms : 0));
+    expect("a cap past HB_TOKEN_MAX_WINDOW_S is clamped to it, not stored whole",
+           s && s->expires_ms - s->started_ms == (uint64_t)HB_TOKEN_MAX_WINDOW_S * 1000ull);
+    expect("and the stored span is shorter than the cap that was signed",
+           s && s->expires_ms - s->started_ms < 900000ull * 1000ull);
 
     printf("test_scope_token: %d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
