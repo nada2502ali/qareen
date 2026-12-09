@@ -12,9 +12,8 @@ before anyone plans work that would redo them.
 The item's first piece - "keyboard input in the Terminal on keyboard boards" - works and is held by a gate.
 `host/render/typed_proof.sh:11` runs `HB_BOARD=t-deck HB_TYPE=hello ./render typed terminal` at three simulated poll
 costs and fails unless the field holds `hello`; the gate is `typed` in host/render/Makefile:139 and runs in the fast
-set. The T-Deck is a keyboard board (keypad indev plus the trackball), so this is the item's own population. Q460
-closed the underlying defect: a keystroke used to arrive as a press on the focused widget, so no character reached
-any field.
+set. The T-Deck is a keyboard board (keypad indev plus the trackball), so this is the item's own population. Q460 closed: a keystroke used
+to arrive as a press on the focused widget, so no character reached any field.
 
 What is *not* proven: a real keyboard on glass. The gate is a simulated poll cost on the host, and the item's
 `card` half is what would prove the physical keys. The queue's item text is behind the tree on this piece.
