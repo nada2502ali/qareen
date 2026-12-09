@@ -90,6 +90,7 @@ typedef struct {
 typedef enum { HB_EFFECT_DROP_CAP = 0, HB_EFFECT_DROP_ARG, HB_EFFECT_DROP_COUNT } hb_effect_drop_t;
 const char *hb_effect_drop_name(hb_effect_drop_t why);
 uint32_t hb_effect_record_drops(hb_effect_drop_t why);
+hb_result_t hb_effect_record_build(char *out, size_t cap, const hb_effect_record_fields_t *f, size_t *len);
 
 /* HB_OK and *len set, HB_ERR_CAP when the record does not fit cap, HB_ERR_ARG for a null buffer or fields. */
 
