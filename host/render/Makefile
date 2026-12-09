@@ -116,6 +116,9 @@ GATES := \
   srcset="python3 check_srcset.py" \
   counts="python3 ../tests/gen_counts.py --check" \
   doc-counts="python3 ../tests/gen_docs_counts.py --check" \
+  build-flags="QAREEN_ROOT=../.. python3 ../tests/check_build_flags.py" \
+  gate-log="QAREEN_ROOT=../.. python3 ../tests/check_gate_log.py" \
+  status-buffer="QAREEN_ROOT=../.. python3 ../tests/check_status_buffer.py" \
   rows="python3 check_rows.py --selftest" \
   bar="python3 check_bar.py --selftest" \
   back="python3 check_back.py --selftest" \

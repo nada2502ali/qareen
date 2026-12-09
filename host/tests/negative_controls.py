@@ -348,10 +348,9 @@ def break_state_sentences(root):
 
 
 def break_gate_log(root):
-    """A log line that names a cause the build has not established (the count-before-append row01)."""
-    _sub(root, "components/qareen/src/core/hb_gate.c",
-         '"authorisation record state not identified by this build: %s - refused",\n                hb_result_name(r));',
-         '"authorisation record missing", "unknown");')
+    """The bare else logs the case-mismatch cause it has not established (the row's own regression)."""
+    _sub(root, "components/qareen/src/core/hb_gate.c", "cause not identified by this build",
+         "the token's case does not match the evidence case")
 
 
 def break_readback_proof(root):
