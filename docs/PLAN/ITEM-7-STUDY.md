@@ -56,13 +56,13 @@ file both the harness and the suites call, so a suite draws through the same dis
 The row names three; the study finds more, and the honest answer to "most of them?" is: most of the *widget-state* ones,
 not most of the queue.
 
-- **Q271, the owner mark** - closed tonight on a frame-path check in the renderer. With a suite it is three lines: build
+- **a closed finding, the owner mark** - closed tonight on a frame-path check in the renderer. With a suite it is three lines: build
   the bar with no radio, squeeze, refit, assert `lv_obj_has_flag(owner, HIDDEN)`. The frame check stays as the board
   evidence; the suite is what makes it cheap to keep.
 - **Q266, Q299, Q306** - the three the row names: each is a claim about what a row shows, and each is currently a frame.
 - **Q282, the shed step with no item** - a counter today (`hb_strip_missing_steps`), readable as a suite assertion on a
   deliberately incomplete bar.
-- **Q298, the page's word** - closed tonight by moving the word into `hb_log_state_word()`. That move is the pattern this
+- **a closed finding, the page's word** - closed tonight by moving the word into `hb_log_state_word()`. That move is the pattern this
   row generalises: a value the page draws, read by the suite that asserts it.
 - **The refusal band (05-refuse-\*, six frames)** - each asserts a sentence on a page; each is a label read.
 - **Item 8, the 135 px panel and its fifteen pages** - "the page loses a row" becomes a geometry assertion per page.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Q271: the owner mark is hidden at the final full-width refit when no radio is held, on every board.
+"""a closed finding: the owner mark is hidden at the final full-width refit when no radio is held, on every board.
 
 The row's closure line names owner_hidden=1 at the final refit. Nothing read that value, so the row could
 only close on somebody's reading of a frame, and two earlier probes could not tell the fixed tree from the

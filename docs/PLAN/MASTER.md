@@ -31,14 +31,14 @@ One cross-check, from the gap table's own sources at `022d0ac`: `docs/CLAIMS.md`
 
 - The queue's own defect-base table says the register was down to twelve open rows at `fef49e7` and that "everything else in the register is closed and evidenced". The register in hand holds 159 open rows, measured from `a351453` to `a7e2313`.
 - 42 of the queue's 60 items name no register row at all.
-- 15 open register rows are named inside queue items; 144 are named nowhere in the queue file. The one row that appears only in the queue's prose is Q298.
+- 15 open register rows are named inside queue items; 144 are named nowhere in the queue file. The one row that appears only in the queue's prose is a closed finding.
 - The queue and the register are different ledgers and are not added together. The queue's header says this in its own words, and it gives the example: item 11b was Q357.
 
 The same work by both numbers, every open register row the queue names:
 
 | register row | verdict at `a7e2313` | queue item | the work both are about |
 | --- | --- | --- | --- |
-| Q271 | defect, small | 7, 30 | a state-hidden item still records a change |
+| a closed finding | defect, small | 7, 30 | a state-hidden item still records a change |
 | Q279 | unknown | 27 | the log's durability, which only a card can settle |
 | Q303 | defect, small | 30 | two surfaces answer "which apps are on this device" differently |
 | Q350 | defect, small | 9a | the band lights the radio glyphs from state, never from the owner it names |
@@ -59,8 +59,8 @@ Q353 is named by five queue items and Q357 by three. That is the one place the t
 ## 4. Where the queue counts work the register has already settled
 
 - Item 1 is closed at `5ae318e` and Q307 is closed at `d630462`; the queue keeps both rows in place rather than deleting them, which is the shape to keep.
-- The three rows the queue's defect table calls "what is left" carry the register's own verdicts: Q271 defect small against "narrowed, not closed", Q279 unknown against "open, hardware", Q303 defect small against "residual". The queue's state words are the better statement of Q271, because the register's `small` says how big the work is and the queue says how much of it is proved.
-- The queue's defect paragraph says nine rows closed this morning and that two of the nine are still open in the register. The register shows one: Q298, defect small, a failed log open is silent while the page says "persist: on". The queue's "two" is a typed count of the same family as the register's own header, and it is one off.
+- The three rows the queue's defect table calls "what is left" carry the register's own verdicts: a closed finding defect small against "narrowed, not closed", Q279 unknown against "open, hardware", Q303 defect small against "residual". The queue's state words are the better statement of a closed finding, because the register's `small` says how big the work is and the queue says how much of it is proved.
+- The queue's defect paragraph says nine rows closed this morning and that two of the nine are still open in the register. The register shows one: a closed finding, defect small, a failed log open is silent while the page says "persist: on". The queue's "two" is a typed count of the same family as the register's own header, and it is one off.
 - Q279 is the case that matters for the plan. The register's verdict is `unknown`: it cannot be decided from the tree and needs a measurement on a card. The queue gives it item 27, six measurements. Both are right and they are different claims: the register says the row cannot close from the tree, the queue says the measurement is work. Item 27 should say it is a measurement task so the two files read as one statement.
 - The register's three `not a defect` rows and eighteen `unknown` rows are not queue items and should not become any. If a list here is to shrink, it is not the queue that shrinks.
 - The queue carries items with no register row at all, which is the register's gap and not the queue's. A defect that is approved work and not a register row is invisible to every proof count in this file.
@@ -84,7 +84,7 @@ Our state is the gap table's own three-word judgement at `022d0ac`. Work is the 
 | storage and the card | weak | queue 25; register Q353, Q320 |
 | update path | absent | register Q403, Q412; no queue item; bracket 14 |
 | UI and launcher | weak | queue 8, 9; register Q450 |
-| time | weak | register Q389, Q444, Q362; no queue item; bracket 8 |
+| time | weak | register Q389, a closed finding, Q362; no queue item; bracket 8 |
 | console | strong | queue 16; register Q359 |
 | evidence chain | strong, and unique in the market | queue 5, 15; register Q308 |
 | scope and gate | strong, and unique in the market | queue 11; register Q312, Q353 |
@@ -110,14 +110,14 @@ Each phase is a dependency order over rows that already exist. It does not renum
 **Phase 1. The record, and the small defects.** Improves what exists.
 Queue items 3, 4, 5, 6 and 30, and the register's 77 small defects in the queue's order, each ending with a check or a frame that fails when the behaviour breaks.
 Starts at: rows held by a rule or a frame, 39 of 215 at `a7e2313` (21 rule, 18 frame), of which 2 of the 159 open rows carry a rule and none a frame.
-Ends at: 46 of 215. Seven rows, and each is tonight-sized for a stated reason: Q352 and Q321, the two open rows that already carry a rule, so the work is the row and not the rule; Q312, Q438 and Q453, the three small defects whose verdict names a suite that already runs, so the failing direction is an edit to a suite rather than a new harness; and queue items 5 and 6, which the queue's own page gives as under a day each and which land with the check that closes them. The phase's ceiling is the 77 small defects. 46 is what one night holds, not what the phase is worth.
+Ends at: 46 of 215. Seven rows, and each is tonight-sized for a stated reason: Q352 and Q321, the two open rows that already carry a rule, so the work is the row and not the rule; Q312, a closed finding and Q453, the three small defects whose verdict names a suite that already runs, so the failing direction is an edit to a suite rather than a new harness; and queue items 5 and 6, which the queue's own page gives as under a day each and which land with the check that closes them. The phase's ceiling is the 77 small defects. 46 is what one night holds, not what the phase is worth.
 
 **Phase 2. The device, once.** Improves what exists, and needs him and a card.
 Queue 13, 14, 15, 28 and 29. Bracket 11. Gap row: on-hardware proof.
 Ends at: claims carrying evidence on hardware, 0 of 30 at `022d0ac` to 1. One claim, one board, one read-back. Every other number in this file is a claim about a tree until this one moves.
 
 **Phase 3. What the market has and we do not, the cheap half.** Improves what exists.
-Queue 8, 9 and 16. Register Q344, Q387, Q353, Q320, Q450, Q457, Q359, Q389, Q444, Q362.
+Queue 8, 9 and 16. Register Q344, Q387, Q353, Q320, Q450, Q457, Q359, Q389, a closed finding, Q362.
 Ends at: weak capability rows that are strong, 0 of 7 at `022d0ac` to 5 of 7. Wi-Fi scan, Wi-Fi monitor, storage, UI and time move; BLE scan and NFC stay weak, and NFC has no row in either file to move it.
 
 **Phase 4. Two new features, and no third.** Adds.

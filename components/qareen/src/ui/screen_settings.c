@@ -100,7 +100,7 @@ static void xfer_toggle(lv_event_t *e)
     else run_gated("settings:xfer-on", hb_netmgr_effect_xfer_on);
 }
 
-/* Q414: the management token is per-device and permanent, and this row drew it in full on a screen
+/* The token row: the management token is per-device and permanent, and this row drew it in full on a screen
  * anyone standing at the device can read. The console refuses to print the same value and says why
  * (hb_console.c:449-460): a credential that gets copied is a credential that is spent, and a screen is
  * easier to photograph than a serial line. The row draws a mask by default; the reveal is one

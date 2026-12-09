@@ -1,7 +1,7 @@
 #pragma once
 #include <stdbool.h>
 
-/* Q271: does this shed step change the item? A step whose item already has the state the step would set changes
+/* a closed finding: does this shed step change the item? A step whose item already has the state the step would set changes
  * nothing, and recording it as a change hands the item to the next pass's restore, which un-hides what the
  * refresh hid. Pure and free of the toolkit so host/tests/test_strip_fit.c holds the cases without a display. */
 typedef enum {
@@ -11,7 +11,7 @@ typedef enum {
     HB_STRIP_DO_UNCOMPACT,  /* hidden by state and still carrying a compact from an earlier pass */
 } hb_strip_action_t;
 
-/* Q271: what a shed step should do, which is more than "change or not".
+/* a closed finding: what a shed step should do, which is more than "change or not".
  *
  * The first version of this fix only asked whether the item was already compacted, so the compact step still ran on
  * an item the state had hidden: the owner mark on a bar with no radio held was compacted, its bit went into the mask,

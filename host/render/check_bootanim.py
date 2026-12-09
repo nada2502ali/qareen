@@ -28,7 +28,7 @@ BAYER = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]],
 PANELS = {'td': (320, 240), 'cp': (240, 135)}
 EXPECTED_HOLD = {'td': (33530, 1348), 'cp': (10602, 423)}
 
-# Q501: the beats below prove the animation matches the header's description; this proves the header is the
+# a closed finding: the beats below prove the animation matches the header's description; this proves the header is the
 # bitmap that was approved. The constant is the sha256 of hb_bootpic_px.h as it was signed off, taken from the
 # same file the reference frames were rendered from. Change the artwork and this fails until someone re-pins
 # it together with a frame they have looked at - which is the difference between a header that is consistent

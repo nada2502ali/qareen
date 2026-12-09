@@ -4,7 +4,7 @@
 The host render build compiles a subset of components/qareen: src/net is excluded, the HAL
 implementations are replaced by stubs, hb_display.c is filtered out. Those files were never
 compiled by anything in this tree, so a change to them was reviewed by eye and by static
-checkers and never by a compiler - hb_web.c was in that state until Q426. A file that has
+checkers and never by a compiler - hb_web.c was in that state until a closed finding. A file that has
 never been through a compiler is a defect class on its own, so this gate compiles every one of
 them with the device's own compiler and the device build's own flags.
 

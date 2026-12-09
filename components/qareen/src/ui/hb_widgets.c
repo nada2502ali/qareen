@@ -486,7 +486,7 @@ static const struct strip_step k_strip_steps[] = {
 #define STRIP_STEP_COUNT (sizeof k_strip_steps / sizeof k_strip_steps[0])
 
 /* One pass over the bar: undo the last pass's shedding, place, and shed until the clusters clear. */
-/* Q271's closure names owner_hidden, and no file contained it. This is it: the owner mark's state as the bar itself
+/* a closed finding closure names owner_hidden, and no file contained it. This is it: the owner mark's state as the bar itself
  * holds it after the last fit pass, so an instrument can print it instead of a reader having to trust a frame.
  * -1 means the bar has no owner item at all, which is a different fact from a visible one. */
 static int s_owner_hidden = -1;
@@ -533,7 +533,7 @@ static void strip_fit_pass(lv_obj_t *bar, lv_obj_t *left, lv_obj_t *right)
                 HB_LOGW("status", "the strip has no %s to shed", steps[i].tag);
             continue;
         }
-        /* Q271: the bit says "this pass changed this item", because the restore's only job is to undo what this
+        /* a closed finding: the bit says "this pass changed this item", because the restore's only job is to undo what this
          * pass did. It used to be set whenever the step ran, so a step whose item was already hidden - the
          * storage tag on a device with no card, the mark when no radio is held - recorded a change that never
          * happened, and the next pass's restore cleared the flag the refresh had set. The item came back on a

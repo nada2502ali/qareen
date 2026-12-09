@@ -1,5 +1,5 @@
 // deps: ../../components/qareen/src/core/hb_log.c ../tests/stub_hal.c
-// Q298: the log file that could not be opened is silent on the page.
+// a closed finding: the log file that could not be opened is silent on the page.
 //
 // The card is the only place a log survives a reboot, and the failure that made every line vanish - fopen failing -
 // had no line, no counter, and no effect on hb_log_persisting(), which answered from the setting and the space floor

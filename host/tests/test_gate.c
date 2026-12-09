@@ -104,7 +104,7 @@ static void test_q417_zero_target(void)
     expect("Q417 deauth with no target is still refused by the register",
            hb_gate_eval(HB_EFFECT_DEAUTH, &deauth), HB_GATE_REFUSED_REGISTER);
 
-    /* Q438: the no-target refusal row is gone, because it was dead - every effect that needs a target
+    /* a closed finding: the no-target refusal row is gone, because it was dead - every effect that needs a target
      * is refused by the register, and the register is read first. This is the coupling that replaces it:
      * if an effect the register allows ever needs a target, the gate would judge it against a scope with
      * nothing to judge, and the row has to come back with a test that reaches it. So this fails rather
@@ -131,7 +131,7 @@ static void test_q417_zero_target(void)
         checks++;
         if (unreachable != network) {
             failures++;
-            printf("FAIL Q438 %d of %d effects that need a target are not register-refused, so a "
+            printf("FAIL a closed finding %d of %d effects that need a target are not register-refused, so a "
                    "target-less call can reach the gate and the no-target row has to come back with a "
                    "test that reaches it\n", network - unreachable, network);
         }

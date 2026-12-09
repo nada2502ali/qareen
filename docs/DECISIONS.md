@@ -3163,7 +3163,7 @@ What a card would have to show before this closes, in the order the numbers woul
 4. **A burst**: 1 000 lines as fast as the firmware can emit them, with how many were dropped, how many the ring
    still holds, and what the page says afterwards. The ring is 512 entries; a burst that loses lines is fine if the
    page says so and is not fine if it does not.
-5. **A full card and a card that refuses the open**, with the page's own words: "no room" and "no file" (Q298), the
+5. **A full card and a card that refuses the open**, with the page's own words: "no room" and "no file" (a closed finding), the
    counts, and the ring line naming the failure.
 6. **What the screen does while the lock is held**: the UI thread blocks on the same mutex, so the question is
    whether a slow flush shows as a stutter on the glass. A frame rate measured across a burst answers it.
@@ -3456,7 +3456,7 @@ teaches is worse than the flake, because the next red - the real one - gets the 
 product can make ever reached it. Every effect `hb_gate_effect_needs_target()` names is refused by the register, the
 register is read first, and so the row was dead code that read as though the case were handled. Measured, not
 reasoned: radio transmit with a named target and radio transmit with none both read "refused by the register", and the
-audit's Q438 had already recorded that deleting the row left every suite green.
+audit's a closed finding had already recorded that deleting the row left every suite green.
 
 The row is removed. Q417's defect stays covered, and this is the part worth keeping: it is covered by the register
 refusing the call before a target is ever looked at, not by a sentence about targets.

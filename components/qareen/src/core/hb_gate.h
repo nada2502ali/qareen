@@ -157,7 +157,7 @@ _Static_assert(HB_EFFECT_AUTH_ROWS == (int)HB_EFFECT__COUNT,
  * the baseline set, the GPIO drive, the app launch, the inbox write) is local and passes target 0. So
  * the scope's network restriction governs nothing on main today.
  *
- * Q438: there was a refusal row for "names no target" and it was dead - the register refuses every
+ * a closed finding: there was a refusal row for "names no target" and it was dead - the register refuses every
  * effect this helper names and the register is read first, so no call the product can make reached it.
  * The row is removed rather than kept as a guard, because a guard nobody can reach reads as though the
  * case were handled. What replaces it is a coupling: host/tests/test_gate.c asserts that every effect

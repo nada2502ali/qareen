@@ -23,7 +23,7 @@ Three pieces, in this order, because each one is useless without the one before 
    adds `-I` for the LVGL headers and the archive, exactly as the mbedcrypto case does.
 3. **A suite that proves the runner works by failing first.** `host/tests/test_widget_state.c` builds a status bar on a
    host display, squeezes it, and asserts `lv_obj_has_flag(owner, LV_OBJ_FLAG_HIDDEN)` with no radio held. The failing
-   direction is the tree before Q271's fix (`ec0fa91` restored): the same assertion fails there. That makes the runner's
+   direction is the tree before a closed finding fix (`ec0fa91` restored): the same assertion fails there. That makes the runner's
    first use the row it was built for, not a toy.
 
 ## The decisions, and why
@@ -43,7 +43,7 @@ Three pieces, in this order, because each one is useless without the one before 
 
 ## What moves from frames to suites, and what does not
 
-Moves: Q271's owner-mark assertion (the frame check stays as the board evidence), Q282's missing-step counter, Q298's
+Moves: a closed finding owner-mark assertion (the frame check stays as the board evidence), Q282's missing-step counter, a closed finding
 page word, the six refusal-band sentences, item 8's row arithmetic, item 10's Back row, patterns 3-6, Q307's value
 column.
 

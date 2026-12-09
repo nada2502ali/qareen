@@ -35,7 +35,7 @@ static char s_log_file1[200];
  * block must not start writing into the space it has just left. */
 #define HB_LOG_HYST_KB 64u
 static size_t s_file_bytes;
-/* Q298: the open's own state. s_open_failed is whether the last attempt failed, so the ring says it once when it
+/* a closed finding: the open's own state. s_open_failed is whether the last attempt failed, so the ring says it once when it
  * starts failing and once when it recovers; s_open_failures is the count the Logs page shows. */
 static bool s_open_failed;
 static uint32_t s_open_failures;
@@ -121,7 +121,7 @@ bool hb_log_persisting(void)
 {
     if (!s_lock) return false;
     if (xSemaphoreTake(s_lock, pdMS_TO_TICKS(20)) != pdTRUE) return false;
-    /* Q298: "on" is answered by the card, not by the button. A setting that is on, space that is free and no
+    /* a closed finding: "on" is answered by the card, not by the button. A setting that is on, space that is free and no
      * handle is a log writing nowhere, and this used to say it was persisting. */
     const bool on = s_persist && !s_blocked && !s_open_failed;
     xSemaphoreGive(s_lock);
@@ -139,7 +139,7 @@ uint32_t hb_log_open_failures(void)
     return n;
 }
 
-/* Q298: the page's word for the card's state, in one place. It was an if-chain inside the Logs page, so the only
+/* a closed finding: the page's word for the card's state, in one place. It was an if-chain inside the Logs page, so the only
  * thing that could check it was a frame, and a frame is a reading. The page calls this now, and so does the suite
  * that makes the file unopenable - the instrument sees the string the page draws rather than one that resembles it. */
 const char *hb_log_state_word(void)
@@ -216,7 +216,7 @@ void hb_log_write(hb_log_level_t lvl, const char *tag, const char *fmt, ...)
                  * rather than a cost denied. */
                 s_file = fopen(HB_LOG_FILE, "a+");
                 if (!s_file) {
-                    /* Q298: a failed open said nothing at all - no ring line, no count - and hb_log_persisting()
+                    /* a closed finding: a failed open said nothing at all - no ring line, no count - and hb_log_persisting()
                      * answered 1 because it knew about the setting and the space floor but not about the file.
                      * The Logs page read "persist: on" while every line went nowhere. The failure is counted, the
                      * first one is said once, and persisting() answers no until a handle exists. */

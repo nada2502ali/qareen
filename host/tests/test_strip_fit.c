@@ -1,4 +1,4 @@
-// Q271: what a shed step should do, in every combination of the states it can meet.
+// a closed finding: what a shed step should do, in every combination of the states it can meet.
 //
 // The fit keeps a mask of the items it changed and the next pass restores exactly those. A step recorded whenever it
 // ran put its bit in the mask even when its item was already hidden - the percentage on a device with no battery

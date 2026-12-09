@@ -233,11 +233,11 @@ int main(void)
     printf("  %s\n", (on_card == 1 && blocked_now == 0 && again == 1) ? "answers 1, 0, 1"
                                                                         : "WRONG ANSWER");
 
-    /* Q298: an open that fails was silent and uncounted, and hb_log_persisting() answered 1 because it knew the
+    /* a closed finding: an open that fails was silent and uncounted, and hb_log_persisting() answered 1 because it knew the
      * setting and the space floor but not the file. The card is broken the way a card breaks: the directory the
      * file lives in is replaced by a file, so the open fails with ENOTDIR. Then it is repaired, and the log has to
      * say it is writing again - a fix proved only in the failing direction would pass a log that never recovers. */
-    printf("\n=== H. the card refuses the open: counted, said once, persisting() answers no (Q298) ===\n");
+    printf("\n=== H. the card refuses the open: counted, said once, persisting() answers no (a closed finding) ===\n");
     reset();
     stub_storage_usage_rc(HB_OK);
     stub_storage_set(true, 1000, 4000);

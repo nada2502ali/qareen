@@ -1421,7 +1421,7 @@ int main(int argc, char **argv)
         return 0;
     }
 
-    // "token": Q414's sentence, checked instead of described. The row is drawn, the token row's own text is
+    // "token": the token row's sentence, checked instead of described. The row is drawn, the token row's own text is
     // read, the Reveal button is pressed the way a finger presses it, and then the page is left and entered
     // again. A reveal that outlives the visit shows up as the third line reading the token, which is the
     // defect this mode exists for: it was a file static with one write and no reset.
@@ -1861,7 +1861,7 @@ int main(int argc, char **argv)
         }
         unsetenv("HB_STRIP_SQUEEZE");
         hb_strip_refit();
-        /* Q271: the row's closure line is owner_hidden=1 at the final full-width refit, and this walk is the only
+        /* a closed finding: the row's closure line is owner_hidden=1 at the final full-width refit, and this walk is the only
          * path in the tree that gets there - the bar has to be squeezed far enough to reach the compact step and
          * then be put back. With no radio held the mark is hidden by state, and the restore must not clear it;
          * a bar with a radio held shows the mark, so this says it skipped rather than counting that as a pass. */

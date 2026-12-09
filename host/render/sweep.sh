@@ -28,7 +28,7 @@ python3 check_layout.py --selftest || exit 1
 # any frame is checked, because a shadowed header changes what the binary is.
 python3 ../tests/check_empty.py || exit 1
 
-# Q298: the staleness test asks the build, not the clock. `make -q render` answers 0 only when the binary is
+# a closed finding: the staleness test asks the build, not the clock. `make -q render` answers 0 only when the binary is
 # newer than every source and header it is built from - headers included, which the old test never looked at.
 # The old test compared every .c in the tree, so a correct change to a device-only file the host never compiles
 # refused a sweep of frames it could not have changed, and the honest response to that refusal was to touch the
@@ -107,7 +107,7 @@ for b in $BOARDS; do
     echo "FAIL $b: a strip check refused this board's bar"
     fail=$((fail+1))
   fi
-  # Q271: the owner mark's state is reported by the same run, and a line that is absent is a check that did not
+  # a closed finding: the owner mark's state is reported by the same run, and a line that is absent is a check that did not
   # run. The sweep used to discard this run's stdout, so a check that never executed would have counted as a pass.
   if ! grep -q "^strip owner: " "$strip_out"; then
     echo "FAIL $b: the strip owner check said nothing - it did not run"

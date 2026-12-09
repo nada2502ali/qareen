@@ -131,7 +131,7 @@ const char *hb_sys_time_str(void)
 
 const char *hb_sys_date_str(void)
 {
-    /* Q444: the date part of a case id, formatted here for the same reason the time is - hb_sys.c is the one
+    /* a closed finding: the date part of a case id, formatted here for the same reason the time is - hb_sys.c is the one
      * place that decides what a defensible time is, and a caller that formats its own date has made that
      * decision for itself. "--" is what an undisciplined clock answers, and the id then says the date is not
      * part of it rather than naming a day the device cannot defend. */

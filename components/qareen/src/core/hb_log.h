@@ -17,8 +17,8 @@ uint32_t hb_log_dropped(void);
 void hb_log_set_persist(bool on);                // append to storage when mounted
 bool hb_log_persisting(void);                    // writing to the card now: enabled and not blocked
 bool hb_log_persist_enabled(void);               // the setting, which the toggle flips
-uint32_t hb_log_open_failures(void);             // Q298: opens of the log file that failed, counted
-const char *hb_log_state_word(void);              // Q298: what the card did, as the page says it: off / on / no file / no room
+uint32_t hb_log_open_failures(void);             // a closed finding: opens of the log file that failed, counted
+const char *hb_log_state_word(void);              // a closed finding: what the card did, as the page says it: off / on / no file / no room
 void hb_log_clear(void);                         // the ring and the card's file
 size_t hb_log_file_bytes(void);                  // what the card holds now, for the page's status line
 size_t hb_log_file_lines(void);

@@ -22,10 +22,10 @@ jobs:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y gcc make python3-pip
       # pattern needs zig, and without it the target used to print "skipped" and exit 0,
-      # so the one gate that catches uninitialised stack reads never ran in CI (Q108).
+      # so the one gate that catches uninitialised stack reads never ran in CI).
       - run: pip3 install --user ziglang
       - run: cd host/render && make render && make warn && make radio && make pin && make tests && make lifecycle && make pattern && make sweep && make applayer
-      # every CBMC harness accounted for, and every step asserting its own bound (Q109)
+      # every CBMC harness accounted for, and every step asserting its own bound
       - run: python3 host/tests/check_cbmc.py
 
   cbmc:

@@ -69,7 +69,7 @@ hb_result_t hb_hal_storage_mount(void)
         HB_LOGE("storage", "mount refused, volume left as it is: %s", esp_err_to_name(e));
         return HB_ERR;
     }
-    /* Q298: these three were unchecked. A card with no room, or a volume that came back read-only, leaves the
+    /* a closed finding: these three were unchecked. A card with no room, or a volume that came back read-only, leaves the
      * mount up and the directory missing - and the first of them is where the log file lives, so the failure
      * surfaced as a log that silently wrote nothing. Name the directory here, at the one place that tries. */
     static const char *const dirs[] = { "/storage/logs", "/storage/cases", "/storage/exports" };

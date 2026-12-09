@@ -2,7 +2,7 @@
 // libs: lvgl
 // Item 7: a suite that reads widget state back through LVGL, on the same display the frames are drawn through.
 //
-// The first customer is Q271: the owner mark must be hidden at the final full-width refit when no radio is held. Until
+// The first customer is a closed finding: the owner mark must be hidden at the final full-width refit when no radio is held. Until
 // this runner existed that claim could only be made by a frame, and a frame cannot show a hide that changed nothing.
 //
 // The suite asserts state, not appearance. Whether the mark's one letter is legible at 22 px is still a frame's job -
@@ -81,7 +81,7 @@ int main(void)
           !hb_strip_item_visible("clock"));
 
     hb_strip_owner_state(&hidden, &compacted);
-    /* Q271: a hidden item frees no width, so shedding it cannot help the bar fit. The step skips it, and - this is the
+    /* a closed finding: a hidden item frees no width, so shedding it cannot help the bar fit. The step skips it, and - this is the
      * fault - it records no change, so the next pass's restore has nothing to undo on it. */
     check("the fit does not compact the owner mark while the state has it hidden", compacted == 0);
 

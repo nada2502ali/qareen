@@ -35,7 +35,7 @@ this queue depend on.
 
 | row | state | what it is |
 | --- | --- | --- |
-| Q271 | narrowed, not closed | the decision is proved; the path from a state hide to the glass is not, and its own plant did not reproduce |
+| a closed finding | narrowed, not closed | the decision is proved; the path from a state hide to the glass is not, and its own plant did not reproduce |
 | Q279 | open, hardware | every log line is `fprintf` then `fflush` inside the mutex, on the same card the record needs; unmeasured on a card |
 | Q303 | residual | the files page is measured in both directions; Defense and Terminal have the count row but no fixture fills their lists, so two of the three surfaces have no frame |
 | Q282, Q299 | verification owed | open because the auditor has not re-read them yet, not because they are believed wrong |
@@ -183,14 +183,14 @@ with a named refusal for a missing tree or archive and no skip; `host/tests/push
 suites run, for the reason it provisions mbedcrypto. The display `main_render.c` built inline is now
 `host/port/hb_host_display.c` with a header, so a suite and the frame harness share one initialisation.
 `host/tests/test_widget_state.c` is the first suite that asserts a widget's flags: it builds the real status bar,
-squeezes it, and reads the owner mark back. Red first: restoring the pre-Q271 rule in `hb_strip_step_action` gives
+squeezes it, and reads the owner mark back. Red first: restoring the pre-a closed finding rule in `hb_strip_step_action` gives
 3 passed, 2 failed with owner_hidden=0; the header restored, 5 passed, 0 failed. Its first version squeezed 160 px on a
 320 px display, cleared before the owner step was reached, and passed under the mutation - the suite carries a reach
 guard now so a squeeze that stops short fails instead of passing silently. The nine rows and two blocks the study named
 are reachable, not converted: Q266, Q299 and Q306 stay open in the register until each has its own commit.
 No assertion in the tree can read a widget's visibility today: the render harness draws frames and the suites link
 no LVGL, so every claim about what the glass does rests on a rendered frame or on a person looking at it. That is
-why Q271 is open - the build agent built a probe twice, the second time in its own harness mode, and the probe
+why a closed finding is open - the build agent built a probe twice, the second time in its own harness mode, and the probe
 answered "survived two passes" both with the fix and with the old unconditional behaviour restored, because a
 status bar with room sheds nothing and the step it was watching was never reached.
 *Why here:* it upgrades three of this morning's closures from frames to assertions - Q266, Q299 and Q306 - and it is
@@ -781,7 +781,7 @@ the check that decides whether any of the above is a product.
 
 ### Band 6: keep visible, not work now
 **30. The residual and unverified rows.** `tree` **State:** open.
-Q271: the path from a state hide to the glass is unproven and its plant did not reproduce, so it stays open and a
+a closed finding: the path from a state hide to the glass is unproven and its plant did not reproduce, so it stays open and a
 report that calls it closed is to be corrected - item 7 is what closes it. Q303: Defense and Terminal need a fixture
 that fills their lists before their count rows count. Q282 and Q299 are open because the auditor has not re-read them
 yet, not because they are believed wrong: that is verification owed, and it is not counted as work above. Q307 is
@@ -809,7 +809,7 @@ a device says which image produced it.
 
 **Item 7 is next because it changes what a check can ask.** The tree's evidence base is frames: a screen is proven by
 a rendered picture and a rule read off a layout report. That is enough for geometry and not enough for state, which
-is why Q271 has now survived two probes that could not tell the fixed tree from the broken one. Three of this
+is why a closed finding has now survived two probes that could not tell the fixed tree from the broken one. Three of this
 morning's closures move from frame to assertion with it; the rest stay where they are, because a frame is the right
 evidence for what a page looks like and the wrong evidence for what a widget's visibility flag says.
 
@@ -914,7 +914,7 @@ That is a recommendation, not a finding; the register does not pick for him.
 3. **A record for every refusal and every failed write** (item 3): the case file is the product, and a refusal
    nobody wrote down is a decision that happened and a record that did not.
 4. **A runner that can read widget state** (item 7): it moves Q266, Q299 and Q306 from frames to assertions, and it
-   is what Q271 and the four state-carrying GUI patterns are waiting for.
+   is what a closed finding and the four state-carrying GUI patterns are waiting for.
 5. **The 135 px rule** (item 8): fifteen pages already lose a row and now say so; the rule stops the next twenty.
 6. **A gate that fails when a registered string is shortened** (item 9): five strings reach the glass cut today and
    the checker passed 66 of 66 while a 135 px paragraph sat in 89 px, because it asked about a row and the thing was
@@ -971,7 +971,7 @@ what it looks like when it is unavailable, and how a frame proves it. A pass loo
 page that begins a case through the same entry point the console command calls, drawn on all five panels, with a frame
 showing it enabled, disabled and refused.
 
-**35. Q298: the log file that could not be opened is silent on the page.** `tree` **State:** closed @ c3e9ef3.
+**35. a closed finding: the log file that could not be opened is silent on the page.** `tree` **State:** closed @ c3e9ef3.
 Closed on the replay the row asked for. The fix is `42d82a8` - this row named `a7e2313`, which is the terminal page
 commit and not this fix - and its proof had run by hand in a scratch copy. `host/tests/test_log_openfail.c` puts a
 directory where `logs/system.log` goes so every open fails, then asserts the count, the ring's one line, the page's
@@ -981,7 +981,7 @@ removed, 2 of 10 checks fail - persisting true and the page saying "on" - and 10
 *Why here:* it is the same shape as the rest of this band - a state the device can be in that no surface reports - and it
 sits behind the format half of 5b rather than in front of it.
 
-**36. Q271: the fit still records a change on the state-hidden item, the compact step.** `tree` **State:** closed @ 098c4ff.
+**36. a closed finding: the fit still records a change on the state-hidden item, the compact step.** `tree` **State:** closed @ 098c4ff.
 Closed on the measurement the row asked for: the fit skips an item the state already hid, and `host/tests/gate_strip_owner.py`
 walks each board's bar 160 px narrower and back, then reads the mark's state at the final full-width refit. 5 of 5 boards
 report `owner_hidden=1`; red on the first fix at `ec0fa91`, where cardputer reports `owner_hidden=0` and the renderer
@@ -1030,7 +1030,7 @@ fixture `test_token.c` carries has no valid token, and without one the scope row
 at. Two sentences that are different facts read the same from there - "outside the token's network" and "no token at
 all". (The row for an effect that acts on a target and was given none, `HB_GATE_REFUSED_NO_TARGET`, is not part of
 this gap: it was unreachable on the device too, because the register refuses every effect that needs a target, and it
-was removed under Q438 with a coupling assertion in its place - see DECISIONS.md.) What closes it: the signing fixture lifted into something a second suite can link, then the two
+was removed under a closed finding with a coupling assertion in its place - see DECISIONS.md.) What closes it: the signing fixture lifted into something a second suite can link, then the two
 cases asserted against a real token. This is also the fourth stub line's exit condition in `stubs-allowed.txt`.
 
 **40. A two-phase checkpoint: the device writes the head, the station returns a signature.** `tree` **State:** open.

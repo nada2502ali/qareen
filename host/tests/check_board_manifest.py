@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The board-selection check (Q497): every list that names a board names the same boards, in one order.
+"""The board-selection check (a closed finding): every list that names a board names the same boards, in one order.
 
 Static: no build, no render, no network. Run it against a tree:
 

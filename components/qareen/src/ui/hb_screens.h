@@ -10,7 +10,7 @@ void hb_screen_lock_build(lv_obj_t *parent, bool set_mode);
 void hb_lock_ui_key(uint32_t key);
 void hb_screen_settings_build(lv_obj_t *parent);
 
-/* Q414's sentence, made checkable: the token row reads a mask, the tap reveals it for this visit, and
+/* the token row's sentence, made checkable: the token row reads a mask, the tap reveals it for this visit, and
  * leaving the page puts the mask back. The getter is the row's own text, so a check compares what the
  * glass draws and not a second copy of the rule. */
 const char *hb_settings_token_row_text(void);

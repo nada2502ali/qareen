@@ -12,7 +12,7 @@ static void refresh(void)
      * shows four: the two lines that say whether the card is being written and what it holds were the two nobody
      * could reach without scrolling. A status line below the fold is not a status line. */
     char b[64];
-    /* Q298: "on" is the card's answer. The page used to read the setting and the space floor, so a log whose
+    /* a closed finding: "on" is the card's answer. The page used to read the setting and the space floor, so a log whose
      * file could not be opened said "persist: on" while every line went nowhere. */
     const char *state = hb_log_state_word();
     snprintf(b, sizeof(b), "persist: %s   dropped: %lu",

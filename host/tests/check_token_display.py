@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Q414: a permanent credential must not be drawn on the panel.
+"""The token row: a permanent credential must not be drawn on the panel.
 
 The device's management token is per-device, permanent and stored in NVS (Q359). The console refuses to print
 it, and the refusal is written down at hb_console.c:449-460: it used to print it to whatever was recording the

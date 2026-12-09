@@ -23,7 +23,7 @@ static httpd_handle_t s_srv;
 static bool token_ok(httpd_req_t *r)
 {
     char tok[24];
-    /* Q426: the token used to be read from the query string, so the device's permanent credential travelled
+    /* a closed finding: the token used to be read from the query string, so the device's permanent credential travelled
      * in the URL - into browser history, the address bar, every recording of the request line, and the
      * Referer of anything the page linked to, over plain HTTP on the device's own access point. It is read
      * from a request header now: a header is not part of a URL, is not kept by a browser, and is not carried
@@ -69,7 +69,7 @@ static esp_err_t deny(httpd_req_t *r, const char *why)
 static esp_err_t index_get(httpd_req_t *r)
 {
     if (!token_ok(r)) return deny(r, "token required");
-    /* Q426: the page used to write the token into its own links, so following a link put the credential in
+    /* a closed finding: the page used to write the token into its own links, so following a link put the credential in
      * the URL. The links are plain paths now and the page says what a client has to send. A browser cannot
      * set a header for a link, so this page is for a client that does - the device has no session cookie and
      * this change does not invent one; that is a separate item, and a page that works by leaking the

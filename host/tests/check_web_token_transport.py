@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Q426: a permanent credential does not travel in a URL.
+"""a closed finding: a permanent credential does not travel in a URL.
 
 The management token is per-device and permanent (Q359). hb_web.c reads it from the query string
 (hb_query_key_value(q, "token", ...)) and the index page writes it into its own links ("/status?token=TOKEN"), so

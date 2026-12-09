@@ -15,7 +15,7 @@
 // linked here, the refusal below is REFUSED_SCOPE for both reasons at once and the suite does not claim which.
 //
 // The same missing token is why the call with no target named reads as the scope row here: the effects that need a
-// target are all register-refused, so the gate never reaches a target check for them (Q438 - that refusal row is
+// target are all register-refused, so the gate never reaches a target check for them (a closed finding - that refusal row is
 // gone now, and host/tests/test_gate.c holds the coupling that replaces it). This suite asserts what the record
 // carries for an unnamed target and not which row refused it.
 #include <stdio.h>
