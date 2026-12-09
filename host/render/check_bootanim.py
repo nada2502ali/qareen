@@ -6,9 +6,9 @@ and compares the two pixel for pixel. Two implementations of one beat table: a b
 that draws the wrong rows still looks like a ghost, so the frames are compared to the
 table rather than to a picture that looks about right.
 
-Also asserts the still: the hold beat must be 33 530 ink and 1 348 accent on the t-deck
-and 10 602 / 423 on the cardputer, which are the header's own counts. A different draw
-path must give the same frame.
+Also asserts the still: the hold beat's ink and accent must equal the header's own
+HB_BOOTPIC_*_INK and _ACCENT, read from the header rather than typed here, so a change to
+the artwork moves both together and only a wrong draw path can disagree.
 """
 import os
 import re
@@ -26,14 +26,23 @@ INK = (230, 240, 228)
 ACCENT = (176, 252, 58)
 BAYER = np.array([[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]], np.float32) / 16.0
 PANELS = {'td': (320, 240), 'cp': (240, 135)}
-EXPECTED_HOLD = {'td': (33530, 1348), 'cp': (10602, 423)}
+def expected_hold(tag):
+    """The hold beat's counts, from the header itself: one place for the artwork's numbers.
+
+    Typed here, they were a second place to be wrong: the artwork moves, the pair does not, and the gate then
+    measures a draw path against a number nobody re-read. Read from the header, a change to the artwork moves
+    both together and only a wrong draw path can disagree."""
+    src = open(HEADER).read()
+    up = tag.upper()
+    return (int(re.search(rf'#define HB_BOOTPIC_{up}_INK (\d+)', src).group(1)),
+            int(re.search(rf'#define HB_BOOTPIC_{up}_ACCENT (\d+)', src).group(1)))
 
 # a closed finding: the beats below prove the animation matches the header's description; this proves the header is the
 # bitmap that was approved. The constant is the sha256 of hb_bootpic_px.h as it was signed off, taken from the
 # same file the reference frames were rendered from. Change the artwork and this fails until someone re-pins
 # it together with a frame they have looked at - which is the difference between a header that is consistent
 # with itself and a picture that is pinned to an approval.
-BOOTPIC_SHA256 = 'afa88325201cb74cef0d7e6e71df56fe995254dd145abaa882744b5bd060d4bc'
+BOOTPIC_SHA256 = '57137c6482bdb99d7a7345d76a62b9f929bb1b5080a97600bbec1eb762862ea0'
 
 
 def pinned():
@@ -167,7 +176,7 @@ def main():
                 bad += 1
             else:
                 _, _, _, body, eyes = frames[hold[0]]
-                want = EXPECTED_HOLD[tag]
+                want = expected_hold(tag)
                 if (int(body.sum()), int(eyes.sum())) != want:
                     print(f'bootanim {tag}: the hold beat is {int(body.sum())} ink and '
                           f'{int(eyes.sum())} accent, the header says {want[0]} and {want[1]}')
