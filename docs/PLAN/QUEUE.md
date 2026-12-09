@@ -2,7 +2,7 @@
 
 **Which question this answers:** what to do next, and why in that order. The roadmap is `docs/PLAN/MASTER.md`; `docs/PLAN/QUEUE-FOUR-PHASES.md` is a record of the replaced ordering.
 
-73 items: 35 closed, 2 partly done, 36 open, counted from the **State:** line on each item below, at 33e781a.
+73 items: 36 closed, 2 partly done, 35 open, counted from the **State:** line on each item below, at 4899789.
 
 Register: generated from the ledger under `docs/AUDIT` by `gen_register.py`, and `check_register.py` refuses a hand
 edit to it. Its counts are the ledger's and are not these. The two sets are different things and are not added
@@ -1073,7 +1073,8 @@ Until CI exists there is no third option, and CI is blocked on a question only t
 `host/tests/negative_controls.py` keeps `UNCONTROLLED` for the builder's checkers that have never been watched fail: applayer, callers, caps, cbmc, codes, console, device_compile, empty, fonts, frames, hooks, names, prints, protected, queue, reach, release, removed, stubs, tests, ungated. The list may only shrink. Each leaves it with a plant that turns the checker red on a copy and the tree green, not with a decision. Some need a build in the copy (the runner already rebuilds the render harness for rostate and the typed gate).
 *Why here:* behind row 13 and its successors, at the end of the build's own instruments band. A checker nobody has watched fail is not evidence, and this harness has been red and ignored once already.
 
-**44. The caller gate is red at HEAD and nothing runs it on a push.** `tree` **State:** open.
+**44. The caller gate is red at HEAD and nothing runs it on a push.** `tree` **State:** closed @ 4899789.
+**Closed at `4899789`, his decision: join the fast set.** `callers` is in the Makefile's `GATES` block, so `push.sh` runs it. The fifteen uncalled definitions are in `host/tests/callers-baseline.txt` by name, each with the row that closes it (11h, 11p, 11q, 11r, 35, 5b, and seven that no row owns yet, found by this row). The ratchet was already in the gate and is unchanged: a name not in the baseline fails the push, and an entry that gains a caller must be pruned. Shown red first on a planted `hb_probe_uncalled.c` (1 new of 577), green on the tree (576 definitions, 85 on the baseline).
 `make -C host/render callers` exits 1 at `33e781a`: "15 new of 576 definitions", the fifteen being
 `hb_ui_back_control`, `hb_bootanim_colours`, `hb_display_input_init`, `hb_gate_record_fields_from`, `hb_event_unsubscribe`,
 `hb_trust_replace`, `hb_sys_date_str`, `hb_boot_fault_result`, `hb_effect_record_drops`, `hb_effect_drop_name`,
