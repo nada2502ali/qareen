@@ -3395,3 +3395,16 @@ is then a data change rather than a format change.
 absent or swapped), and from a random value (two devices can collide and neither can tell). The existing `C-U-<nnn>`
 fallback stays as the shape that says the date is not part of the id; it becomes the namespace-and-counter form when
 the format lands.
+
+## A suite never asserts what the code does when what the code does is the defect
+
+`host/tests/test_evidence.c` asserted "a write with no case open is accepted", with the record landing in a case
+nobody began, and it stayed green for as long as the defect lived. It was written to describe the tree, and the tree
+was wrong - so the suite made the defect look protected. That is the worst shape a test can have: the next person
+reads green and stops, and the row that says the behaviour is wrong looks like the only thing that disagrees.
+
+The rule: a suite states the behaviour the product should have, and its comment says which behaviour it is asserting
+and why the other one is wrong. When a suite is found asserting a defect, it is rewritten in the same commit that
+fixes the defect, and the old assertion is quoted in the commit message so the next reader can see what was believed.
+
+Found and fixed in `1aec5c1`, when the stopgap case went and the suite that had been describing it turned red.

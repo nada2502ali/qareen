@@ -1,6 +1,6 @@
 # The queue
 
-65 items: 17 closed, 2 partly done, 46 open, counted from the **State:** line on each item below, at ea3949d.
+65 items: 19 closed, 2 partly done, 44 open, counted from the **State:** line on each item below, at 9b9d578.
 
 Register: generated from the ledger under `docs/AUDIT` by `gen_register.py`, and `check_register.py` refuses a hand
 edit to it. Its counts are the ledger's and are not these. The two sets are different things and are not added
@@ -112,7 +112,7 @@ The general rule behind Q302: a field with no reader is a field that stops meani
 notices. The fix is a test that reads each field the writer writes and fails when one has no reader.
 *Why here:* it is the rule that keeps items 3 and 4 from decaying, and it is the same shape as the gate rule that
 made this morning's fixes stick. Late cost: every new record field is a new silent field.
-**5. Verify the chain where a record is written or a case is opened.** `tree` **State:** open.
+**5. Verify the chain where a record is written or a case is opened.** `tree` **State:** closed @ 2246371.
 The chain is written for every record and checked only when someone types the console command: `hb_evidence_verify`
 has one caller, in `hb_console.c`, and nothing verifies it on the write path or when a case is opened. The evaluation
 calls this the sharpest instance of the device's trust mechanisms being its least exercised part: a chain nobody
@@ -861,7 +861,7 @@ binary newer than the source, and `./render apps` exits 0.
 *Why it is a row and not a note:* two gate runs went red on it, and a red gate that is the build's own fault teaches
 the reader to distrust the gate.
 
-**33. The press that begins a real case.** `tree` **State:** open.
+**33. The press that begins a real case.** `tree` **State:** closed @ 1aec5c1.
 `hb_evidence_init()` generates a case named "unassigned" when the store holds none, because nothing in any build calls
 `hb_evidence_case_begin()`. That was a stopgap that needed a caller and now has one, but the product still has no way
 for a person to say which case this is, so every record on every device is filed under the same name. Two halves, and
