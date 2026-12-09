@@ -7108,6 +7108,15 @@ static esp_err_t deny(httpd_req_t *r, const char *why)
 
 **Chosen: F1.** F2 leaves a client-facing lie in place for the sake of an internal number. F3 is the worst of the three: it turns a switched-off surface into one that looks switched on and empty, which is the same wrong-direction failure as Q215's zero. F1 is two lines and a second static, and it makes both the status and the count mean one thing each.
 
+**Closed 2026-12-10, F1.** Three statuses through one setter: 401 for a token that did not match, 403 for a token
+that matched and a thing this device will not do (the transfer switch off, the gate refusing), 400 for a request
+this server cannot read - and each of the three in its own counter, so the total the log prints describes an attack
+on the access point and not a switch the operator turned off. `check_web_refusals.py` resolves every refusal site's
+wrapper to the status that wrapper sets and refuses to classify a condition it does not know, so a new condition
+cannot arrive as 401 by default; planted twice, once by sending the transfer-off site through the token wrapper and
+once by pointing the 403 wrapper at the attack counter, and watched going red both times. What it cannot see: a
+second indirection or a status set through a macro, which the checker's own docstring says.
+
 ## Q221 - a comment that tells the next maintainer to remove the upload's authentication
 
 **Lines.** `hb_web.c:128-132`:

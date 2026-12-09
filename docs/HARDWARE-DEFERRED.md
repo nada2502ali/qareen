@@ -42,8 +42,8 @@ scan: radio busy" and never an empty list.
 
 **R4. The management AP and the net layer's refusals.** Asserted: the console's AP and transfer replies, and the
 web layer's refusal codes, are exercised only against stand-ins (ten `hb_netmgr` fakes in `stubs-allowed.txt`).
-Q220 adds that every web refusal answers 401, including "file transfer is off". To measure: a client against the
-real AP, one request per refusal. If it comes back the other way: the refusal codes are correct and Q220 is a
+Q220 closed adds that every web refusal answers 401, including "file transfer is off". To measure: a client against the
+real AP, one request per refusal. If it comes back the other way: the refusal codes are correct and Q220 closed is a
 wording row; if not, an operator cannot tell "wrong token" from "feature off".
 
 **Cheapest instrument:** a laptop with a browser and the board. Nothing else.

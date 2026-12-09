@@ -171,6 +171,7 @@ GATES := \
   token-display="QAREEN_ROOT=../.. python3 ../tests/check_token_display.py" \
   token-display-selftest="python3 ../tests/check_token_display.py --selftest" \
   web-token-transport="QAREEN_ROOT=../.. python3 ../tests/check_web_token_transport.py" \
+  web-refusals="QAREEN_ROOT=../.. python3 ../tests/check_web_refusals.py" \
   device-compile="QAREEN_ROOT=../.. python3 ../tests/check_device_compile.py" \
   device-build="QAREEN_ROOT=../.. bash ../tests/device_build.sh" \
   silent-return="QAREEN_ROOT=../.. python3 ../tests/check_silent_return.py" \

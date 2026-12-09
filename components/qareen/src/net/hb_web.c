@@ -47,28 +47,54 @@ static bool token_ok(httpd_req_t *r)
  * token, a gate or an evidence record, and the first thing to fail would be the device's
  * core function (Q124 closed). The first refusal is logged, then at most one summary line a
  * minute carrying how many were suppressed. */
-static uint32_t s_denied, s_denied_since_line, s_denied_logged_ms;
+typedef struct { uint32_t total, since_line, logged_ms; } refusal_count_t;
 
-static esp_err_t deny(httpd_req_t *r, const char *why)
+/* Q220 closed: one deny() answered 401 for all of them, so a correct token with the transfer switch off was told
+ * its credentials were wrong - and counted in the same total as a wrong token, which is the number the log uses
+ * to describe an attack on the access point. Three conditions, three statuses, three counts: a token that did not
+ * match is 401 and is the attack count; a token that matched and a thing this device will not do is 403; a
+ * request this server cannot read is 400. The prose was always right; the status line is what a client reads. */
+static refusal_count_t s_refused_token, s_refused_perm, s_refused_bad;
+
+static esp_err_t refuse(httpd_req_t *r, const char *status, const char *why, refusal_count_t *c)
 {
-    s_denied++;
+    c->total++;
     const uint32_t now = (uint32_t)(esp_timer_get_time() / 1000);
-    if (s_denied == 1 || now - s_denied_logged_ms >= 60000u) {
+    if (c->total == 1 || now - c->logged_ms >= 60000u) {
         HB_LOGW("web", "refused: %s (%u refused in total, %u since the last line)",
-                why, (unsigned)s_denied, (unsigned)s_denied_since_line);
-        s_denied_logged_ms = now;
-        s_denied_since_line = 0;
+                why, (unsigned)c->total, (unsigned)c->since_line);
+        c->logged_ms = now;
+        c->since_line = 0;
     } else {
-        s_denied_since_line++;
+        c->since_line++;
     }
-    httpd_resp_set_status(r, "401 Unauthorized");
+    httpd_resp_set_status(r, status);
     httpd_resp_sendstr(r, why);
     return ESP_OK;
 }
 
+/* The token did not match: the client's credentials are wrong, and this is the count an attack shows up in. */
+static esp_err_t deny_token(httpd_req_t *r, const char *why)
+{
+    return refuse(r, "401 Unauthorized", why, &s_refused_token);
+}
+
+/* The token matched and this device will not do it here: the transfer switch is off, or the gate refused.
+ * Nothing is wrong with the client's credentials, and saying 401 sent its author to the one thing that is right. */
+static esp_err_t deny_perm(httpd_req_t *r, const char *why)
+{
+    return refuse(r, "403 Forbidden", why, &s_refused_perm);
+}
+
+/* A request this server cannot read: a name that is not a name. */
+static esp_err_t deny_bad(httpd_req_t *r, const char *why)
+{
+    return refuse(r, "400 Bad Request", why, &s_refused_bad);
+}
+
 static esp_err_t index_get(httpd_req_t *r)
 {
-    if (!token_ok(r)) return deny(r, "token required");
+    if (!token_ok(r)) return deny_token(r, "token required");
     /* a closed finding: the page used to write the token into its own links, so following a link put the credential in
      * the URL. The links are plain paths now and the page says what a client has to send. A browser cannot
      * set a header for a link, so this page is for a client that does - the device has no session cookie and
@@ -89,7 +115,7 @@ static esp_err_t index_get(httpd_req_t *r)
 
 static esp_err_t status_get(httpd_req_t *r)
 {
-    if (!token_ok(r)) return deny(r, "token required");
+    if (!token_ok(r)) return deny_token(r, "token required");
     const hb_sys_state_t *st = hb_sys_state();
     char b[320];
     snprintf(b, sizeof b,
@@ -139,8 +165,8 @@ static void inbox_path(char *out, size_t n, const char *leaf)
 
 static esp_err_t files_get(httpd_req_t *r)
 {
-    if (!token_ok(r)) return deny(r, "token required");
-    if (!hb_netmgr_xfer_enabled()) return deny(r, "file transfer is off on this device");
+    if (!token_ok(r)) return deny_token(r, "token required");
+    if (!hb_netmgr_xfer_enabled()) return deny_perm(r, "file transfer is off on this device");
     char dir[192];
     capture_path(dir, sizeof dir, "");
     httpd_resp_set_type(r, "application/json");
@@ -165,12 +191,12 @@ static esp_err_t files_get(httpd_req_t *r)
 
 static esp_err_t get_file(httpd_req_t *r)
 {
-    if (!token_ok(r)) return deny(r, "token required");
-    if (!hb_netmgr_xfer_enabled()) return deny(r, "file transfer is off on this device");
+    if (!token_ok(r)) return deny_token(r, "token required");
+    if (!hb_netmgr_xfer_enabled()) return deny_perm(r, "file transfer is off on this device");
     char q[128], name[68];
     if (httpd_req_get_url_query_str(r, q, sizeof q) != ESP_OK ||
         httpd_query_key_value(q, "name", name, sizeof name) != ESP_OK || !hb_store_name_ok(name))
-        return deny(r, "bad name");
+        return deny_bad(r, "bad name");
     char path[256];
     capture_path(path, sizeof path, name);
     FILE *f = fopen(path, "rb");
@@ -214,12 +240,12 @@ static void inbox_usage(uint32_t *files, uint64_t *bytes)
 
 static esp_err_t put_file(httpd_req_t *r)
 {
-    if (!token_ok(r)) return deny(r, "token required");
-    if (!hb_netmgr_xfer_enabled()) return deny(r, "file transfer is off on this device");
+    if (!token_ok(r)) return deny_token(r, "token required");
+    if (!hb_netmgr_xfer_enabled()) return deny_perm(r, "file transfer is off on this device");
     char q[128], name[68];
     if (httpd_req_get_url_query_str(r, q, sizeof q) != ESP_OK ||
         httpd_query_key_value(q, "name", name, sizeof name) != ESP_OK || !hb_store_name_ok(name))
-        return deny(r, "bad name");
+        return deny_bad(r, "bad name");
     /* Q353 closed: a remote write to the card is HB_EFFECT_CARD_WRITE, and the gate decides it now instead of
      * the HTTP path deciding for itself and recording the outcome as if it had been authorised. The
      * authority is the management token: the credential the device shows on its own screen, compared in
@@ -229,7 +255,7 @@ static esp_err_t put_file(httpd_req_t *r)
      * credential approved cannot later be read as one an engagement approved. */
     {
         const hb_gate_decision_t g = hb_gate_check(HB_EFFECT_CARD_WRITE, HB_AUTH_MANAGEMENT_TOKEN);
-        if (g != HB_GATE_ALLOW) return deny(r, hb_gate_decision_name(g));
+        if (g != HB_GATE_ALLOW) return deny_perm(r, hb_gate_decision_name(g));
     }
     if (r->content_len <= 0 || r->content_len > 256 * 1024) {
         httpd_resp_set_status(r, "413 Payload Too Large");
