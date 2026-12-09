@@ -54,3 +54,41 @@ slipped in.
 - It does not make the index line and the chain agree about a record whose index line failed to land: that case is
   already refused by the writer and reported as a short index by the verifier.
 - It does not touch `case.json`, which is still not chained - that is the audit's finding, not this item's.
+
+## Critical review of that plan
+
+**The cost is affordable.** B adds one open and one read of an 80-byte file per record, on a path that already opens
+and writes the chain file and appends an index line. It is the same order as the work beside it, not a second pass
+over the case.
+
+**The exclusion is already there.** `hb_evidence.c:527` creates the write mutex and `evidence_done()` releases it, so
+the read-back cannot race another writer and the in-RAM chain cannot move under it. On the host the mutex is a stub
+and the in-flight counter is what the concurrency suite measures; B must not depend on the mutex being real, only on
+there being one writer, which is true on both.
+
+**The first record is the edge.** `chain_load()` starts the count at zero, so B must compare against what
+`chain_save()` has just written, not against a value read before the write. Comparing after the save is also what
+makes B catch a save that did not land.
+
+**No new result code.** A chain file that does not agree with the record just written is the same class as the
+existing `HB_ERR_UNRECORDED` - the record is not recorded - and a new code would ripple through every name mapping,
+the console and the pages for a distinction the log line already carries. The log line names the two numbers that
+disagreed.
+
+**C needs a decision that is not mine.** Refusing to open a case whose chain is broken is what the queue's rule says
+("something on the device has to refuse when the chain is wrong"), and it has a cost the rule does not mention: the
+operator is then locked out of the evidence on their own device, including the export that would let someone else
+look at it. Two readings, and they differ in what a person can do at the worst moment:
+
+1. **Refuse the open.** The case cannot be worked on until it is explained. Nothing can be added to a case the device
+   cannot vouch for.
+2. **Open it read-only, with the refusal on the page.** The chain is not trusted, so nothing may be written into the
+   case, but the evidence can be read, exported and taken to someone who can explain it.
+
+My recommendation is the second: it refuses exactly what the rule is about - accepting a broken chain as if it were
+sound - without taking the evidence away from the person who needs it. That is a product decision and it is the one
+thing in this item that should not be settled by me.
+
+**What B and C still do not catch.** An artifact that rots after its record was written (that is A's cost, refused
+above), and a chain file edited while the device was off and opened again through B's window only at the next write
+(C catches it at case open, which is the moment it matters).
