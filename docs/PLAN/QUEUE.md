@@ -1,6 +1,6 @@
 # The queue
 
-68 items: 22 closed, 2 partly done, 44 open, counted from the **State:** line on each item below, at ec5023e.
+70 items: 22 closed, 2 partly done, 46 open, counted from the **State:** line on each item below, at ec5023e.
 
 Register: generated from the ledger under `docs/AUDIT` by `gen_register.py`, and `check_register.py` refuses a hand
 edit to it. Its counts are the ledger's and are not these. The two sets are different things and are not added
@@ -935,3 +935,22 @@ all". (The row for an effect that acts on a target and was given none, `HB_GATE_
 this gap: it was unreachable on the device too, because the register refuses every effect that needs a target, and it
 was removed under Q438 with a coupling assertion in its place - see DECISIONS.md.) What closes it: the signing fixture lifted into something a second suite can link, then the two
 cases asserted against a real token. This is also the fourth stub line's exit condition in `stubs-allowed.txt`.
+
+**40. A two-phase checkpoint: the device writes the head, the station returns a signature.** `tree` **State:** open.
+Item 5b's format lands as a one-shot blob: the station signs, the device validates and writes, so a card is never
+checkpointed until a station has seen it and the window between a head being written and its signature arriving stays
+open. That is the right model now - the device records and the station attests, the chain is intact on the card at all
+times, and an unattested chain should look exactly like one. This row is the round trip that closes the window: the
+device writes the head, the station returns a signature for the device to append. Its cost is a second write path on
+the evidence path, a station that answers, and a state in which a head is on the card with no signature - which the
+reader must name rather than call unsigned. It waits for a station that answers, not for effort.
+*Why here:* it is the only thing that closes 5b's window, and writing it down now keeps it from being rediscovered as
+a flaw in the one-shot blob.
+**41. FAT gives no directory fsync, so a checkpoint rename can be lost after the data lands.** `card` **State:** open.
+Item 5b's writer writes through a temporary name and renames, which guarantees "never a half checkpoint at the final
+name" and does not guarantee "the checkpoint is durable": FAT on this card has no directory fsync, so the rename can
+be lost after the bytes are on the medium. The mitigation today is the reader's verdicts rather than durability - a
+short file is unreadable, an absent file is unsigned with the absence proved, and neither is silent. This row belongs
+to the card workstream: it is a constraint the card work inherits, and the person doing that work should not have to
+find it in a format document.
+*Why here:* the card work is where a filesystem-level answer would come from, and nothing in the format can supply one.

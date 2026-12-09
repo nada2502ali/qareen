@@ -89,11 +89,16 @@ knows the boundary.
 | not `QRCK` | parsed as the old shape, with all four of its verdicts | which shape it read |
 
 **Which side writes it.** The device writes the checkpoint it received: the station signs, the device validates and
-writes. That is a decision, and it has a cost worth stating - the device cannot produce a checkpoint on its own, so a
-card is never checkpointed until a station has seen it, and the window between a head being written and a signature
-arriving is not something this format closes. The alternative, the device writing the head and the station returning
-a signature for the device to append, would close that window and needs a second write path and a station that
-answers; it is written down here so the choice is visible rather than implied.
+writes. The model is that the device records and the station attests, so the chain is intact on the card at all times
+and an unattested chain looks exactly like one. The cost is that a card is never checkpointed until a station has seen
+it, and the window between a head and its signature is not something this format closes. The round trip that would
+close it is queue row 40, with its own cost, rather than an alternative kept alive in this document.
+
+**What the write does not promise.** The writer writes through a temporary name and renames, so a power cut never
+leaves a half checkpoint at the final name. It does not promise durability: FAT on this card gives no directory
+fsync, so the rename can be lost after the bytes land. That constraint is queue row 41 on the card workstream, and
+the mitigation today is the reader's verdicts - a short file is unreadable, an absent file is unsigned with the
+absence proved, and neither is silent.
 
 ## Design that does not depend on the unknown bytes
 
