@@ -7,5 +7,4 @@ check_citations.py  the closed-cited baseline is red (2 new entries) so the gate
 check_frames.py  takes a frame directory, which only the sweep produces, and the sweep is not in the push set (row 42)
 check_log_window.py  Q533: the logs page claims persistence and the device states no window a power cut loses
 check_prints.py  Q534: 53 printf call(s) outside the three files that print by design; which of them are legitimate is a decision, not a fix
-check_record_width.py  Q531: the pre-flight bound is measured with different arguments than the write, so the bound does not bound the record
 check_scope_record.py  Q532: three scope-lifecycle sites reach no record path

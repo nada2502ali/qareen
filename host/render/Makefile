@@ -168,6 +168,8 @@ GATES := \
   device-build="QAREEN_ROOT=../.. bash ../tests/device_build.sh" \
   silent-return="QAREEN_ROOT=../.. python3 ../tests/check_silent_return.py" \
   event-wiring="QAREEN_ROOT=../.. python3 ../tests/check_event_wiring.py" \
+  record-width="QAREEN_ROOT=../.. python3 ../tests/check_record_width.py" \
+  record-width-selftest="python3 ../tests/check_record_width.py --selftest" \
   debris="QAREEN_ROOT=../.. python3 ../tests/check_debris.py" \
   board-manifest="QAREEN_ROOT=../.. python3 ../tests/check_board_manifest.py" \
   register="python3 ../tests/check_register.py" \

@@ -1,148 +1,95 @@
 #!/usr/bin/env python3
-"""The pre-write width measurement must measure the record that is actually written.
+"""The evidence record is formatted once, by the function that both measures and writes it.
 
-Q370: hb_evidence_write measures the metadata with snprintf(NULL, 0, ...) before it creates anything, so an
-over-long record is refused before a file exists. That measurement is only worth anything if it formats the same
-record the write formats. At a7e2313 it does not: it passes the caller's `filename` where the write passes the
-derived `fname`, and 0/0ULL where the write passes the real clock and the monotonic millisecond. The bound is
-therefore shorter than the record it bounds, and the authoritative check runs after the artifact is on the card.
+Q370/Q531: hb_evidence_write measured the metadata with one snprintf(NULL, 0, ...) call and wrote it with another,
+so the bound that exists to refuse an over-long record before anything is created measured a different string from
+the one the card received - a 36-character gap at a7e2313 (filename against fname, a zero clock against the real
+epoch, 0 against the monotonic millisecond), with the authoritative length check running after the artifact was
+already renamed into place.
 
-What this checker does: it finds every snprintf whose format carries the metadata shape, groups them by that
-format, and requires the arguments to match pairwise between the measuring call and the writing call. Destination
-arguments (the buffer and its size) are excluded because they are the one pair that must differ. Any pair that
-differs must be in ALLOW_ARGS with its reason, and the list may only shrink.
+The fix is one formatter, meta_format(), that fills a caller's buffer and returns its length, so the bound and the
+write are the same call. This checker holds that shape and nothing else: it counts the calls that format the record
+(the only format in the tree carrying monotonic_ms) and fails when there is more than one, because a second
+argument list is the defect and can drift again the next time a field is added. It also fails when it finds none,
+because a checker that searches for a shape and finds nothing has learned nothing - the format may have moved and
+this file would be green forever.
 
-It cannot tell whether the values passed are the widest they can be - only that the two calls pass the same
-thing. That is the defect it exists for: the same record measured twice, once to refuse it and once to write it.
+It cannot tell whether the single call passes the widest values; that is the suite's job, which records through the
+real writer and reads back what landed.
+
+Usage:
+  python3 check_record_width.py [ROOT]          ROOT defaults to the repository this file lives in
+  python3 check_record_width.py --selftest      proves the checker red on a record formatted twice, and on none
 """
 import os
 import re
 import sys
 
-ROOT = os.environ.get("QAREEN_ROOT", "/tmp/b/a7")
-SRC = os.path.join(ROOT, "components/qareen/src")
-
-# (function, position in the argument list, measuring argument, writing argument) -> reason
-ALLOW_ARGS = {
-    # (file, position in the argument list, measuring argument, writing argument) -> reason it cannot change
-    # the width. An entry here is a claim that the two expressions format to the same number of characters.
-    ("hb_evidence.c", 2, "sha_placeholder", "sha"):
-        "the placeholder is a 64-character literal and the digest is hex(digest,32), also 64 - the "
-        "placeholder exists precisely so the width is right before the digest is known",
-    ("hb_evidence.c", 8, "hb_time_source_str()", "tsrc"):
-        "tsrc is assigned hb_time_source_str() immediately above the write, so the two expressions are the "
-        "same call and the same value",
-}
-
-MARK = "monotonic_ms"  # the metadata format is the only one that carries this field
+MARK = "monotonic_ms"   # the metadata record is the only format in the tree that carries this field
 
 
-def calls(text):
-    """[(start, callee, args)] for every snprintf call in the text, args split at top-level commas."""
-    out = []
-    for m in re.finditer(r"\bsnprintf\s*\(", text):
-        i = m.end()
-        depth, args, cur = 1, [], ""
-        while i < len(text) and depth:
-            ch = text[i]
-            if ch == '"':                     # a string literal: copy it whole, escapes included
-                cur += ch
-                i += 1
-                while i < len(text):
-                    cur += text[i]
-                    if text[i] == "\\":
-                        i += 1
-                        if i < len(text):
-                            cur += text[i]
-                    elif text[i] == '"':
-                        break
-                    i += 1
-            elif ch in "([{":
-                depth += 1
-                cur += ch
-            elif ch in ")]}":
-                depth -= 1
-                if depth:
-                    cur += ch
-            elif ch == "," and depth == 1:
-                args.append(cur.strip())
-                cur = ""
-            else:
-                cur += ch
-            i += 1
-        if cur.strip():
-            args.append(cur.strip())
-        out.append((m.start(), "snprintf", args))
-    return out
+def repo_root():
+    return os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 
 
-def literal(arg):
-    """The C string literal in an argument, concatenated, with its escapes kept."""
-    parts = re.findall(r'"((?:[^"\\]|\\.)*)"', arg)
-    return "".join(parts) if parts else None
-
-
-def main():
-    if not os.path.isdir(SRC):
-        print("check_record_width: no source at %s" % SRC)
-        return 1
+def format_sites(text):
+    """The line number of every snprintf call whose format literal carries MARK."""
     sites = []
-    for dirpath, _dirs, files in os.walk(SRC):
-        for fn in sorted(files):
-            if not fn.endswith(".c"):
-                continue
-            path = os.path.join(dirpath, fn)
-            text = open(path, encoding="utf-8", errors="replace").read()
-            for start, _callee, args in calls(text):
-                if len(args) < 3:
-                    continue
-                fmt = literal(args[2] if len(args) > 2 else "")
-                if fmt is None or MARK not in fmt:
-                    continue
-                sites.append({
-                    "file": fn, "line": text.count("\n", 0, start) + 1,
-                    "fmt": fmt, "rest": args[3:], "dest": args[0],
-                })
+    for m in re.finditer(r"\bsnprintf\s*\(", text):
+        # The format literal is the argument after the buffer and its size; a short scan is enough to
+        # find whether this call's format is the record's, because the field name is in the literal.
+        end = text.find(";", m.end())
+        body = text[m.end():end if end != -1 else len(text)]
+        if MARK in body:
+            sites.append(text.count("\n", 0, m.start()) + 1)
+    return sites
 
-    if len(sites) < 2:
-        print("check_record_width: found %d metadata snprintf calls, expected at least 2 (measure and write)"
-              % len(sites))
+
+def verdict(text, where):
+    """(ok, message) for one source text, so the selftest can judge variants of the real file."""
+    sites = format_sites(text)
+    if not sites:
+        return False, ("%s: no call formats the record (no snprintf carrying %s) - this checker is blind, "
+                       "the format may have moved" % (where, MARK))
+    if len(sites) > 1:
+        return False, ("%s: the record is formatted %d times, at lines %s - one function formats it into a "
+                       "caller's buffer and returns its length, so the bound and the write cannot drift"
+                       % (where, len(sites), ", ".join(str(s) for s in sites)))
+    return True, "%s: the record is formatted once, at line %d, by the function that returns its length" % (
+        where, sites[0])
+
+
+def main(argv):
+    if "--selftest" in argv:
+        src = os.path.join(repo_root(), "components", "qareen", "src", "core", "hb_evidence.c")
+        with open(src, encoding="utf-8") as f:
+            real = f.read()
+        cases = []
+        cases.append(("the real file", real, True))
+        cases.append(("a record formatted twice", real + '\nstatic int twice(char *o, size_t n)\n'
+                      '{ return snprintf(o, n, "{\\"monotonic_ms\\":%llu}", 0ULL); }\n', False))
+        cases.append(("a tree where the format moved", real.replace(MARK, "monotonic"), False))
+        bad = 0
+        for name, text, want in cases:
+            ok, msg = verdict(text, name)
+            print("  %-32s %s" % (name, "ok" if ok else "red"))
+            if ok != want:
+                bad += 1
+                print("    expected %s: %s" % ("ok" if want else "red", msg))
+        print("check_record_width selftest: %d cases, %d disagreed" % (len(cases), bad))
+        return 1 if bad else 0
+
+    root = argv[1] if len(argv) > 1 else repo_root()
+    src = os.path.join(root, "components", "qareen", "src", "core", "hb_evidence.c")
+    if not os.path.exists(src):
+        print("check_record_width: no source at %s" % src)
         return 1
-
-    sites.sort(key=lambda s: s["line"])
-    measuring = [s for s in sites if s["dest"].startswith("NULL")]
-    writing = [s for s in sites if not s["dest"].startswith("NULL")]
-    failures = []
-    if not measuring or not writing:
-        failures.append("expected one measuring call (NULL buffer) and one writing call, found %d and %d"
-                        % (len(measuring), len(writing)))
-
-    for m in measuring:
-        w = next((x for x in writing if x["fmt"] == m["fmt"]), None)
-        if w is None:
-            failures.append("%s:%d the measuring format does not match any writing format - the bound is "
-                            "measured against a different record" % (m["file"], m["line"]))
-            continue
-        if len(m["rest"]) != len(w["rest"]):
-            failures.append("%s:%d measuring %d arguments, writing %d"
-                            % (m["file"], m["line"], len(m["rest"]), len(w["rest"])))
-            continue
-        for i, (a, b) in enumerate(zip(m["rest"], w["rest"])):
-            a, b = re.sub(r"\s+", "", a), re.sub(r"\s+", "", b)
-            if a == b:
-                continue
-            key = (w["file"], i, a, b)
-            if key in ALLOW_ARGS:
-                continue
-            failures.append("%s:%d argument %d is %r in the measurement and %r in the write - the bound does "
-                            "not bound the record" % (m["file"], m["line"], i, a, b))
-
-    for f in failures:
-        print("  FAIL " + f)
-    print("check_record_width: %d measuring call(s), %d writing call(s), %d allowlisted pair(s), %d failed"
-          % (len(measuring), len(writing), len(ALLOW_ARGS), len(failures)))
-    return 1 if failures else 0
+    with open(src, encoding="utf-8") as f:
+        text = f.read()
+    ok, msg = verdict(text, os.path.relpath(src, root))
+    print("check_record_width: " + msg)
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv))
