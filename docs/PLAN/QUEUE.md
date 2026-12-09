@@ -2,7 +2,7 @@
 
 **Which question this answers:** what to do next, and why in that order. The roadmap is `docs/PLAN/MASTER.md`; `docs/PLAN/QUEUE-FOUR-PHASES.md` is a record of the replaced ordering.
 
-73 items: 36 closed, 2 partly done, 35 open, counted from the **State:** line on each item below, at 4899789.
+73 items: 37 closed, 2 partly done, 34 open, counted from the **State:** line on each item below, at 3f66db8.
 
 Register: generated from the ledger under `docs/AUDIT` by `gen_register.py`, and `check_register.py` refuses a hand
 edit to it. Its counts are the ledger's and are not these. The two sets are different things and are not added
@@ -559,7 +559,8 @@ caller, so a key can be trusted once and never rotated. That is either a deliber
 trust module's header, or missing wiring on the trust screen. The answer decides whether the product can rotate a key
 at all.
 
-**11q. The boot fault is recorded and never read.** `tree` **State:** open. `hb_boot_fault_result()`
+**11q. The boot fault is recorded and never read.** `tree` **State:** closed @ 3f66db8.
+**Closed at `3f66db8`.** Both fault paths in `qareen.c` now log `hb_result_name(hb_boot_fault_result())` beside the note they already logged, so the code the boot fault concluded reaches the log instead of being written and dropped. The boot screen keeps drawing the headline it drew; nothing on the glass changed. Red first: the baseline line removed made the gate report "1 new of 574 definitions". `hb_boot_fault_result()`
 (`hb_bootfault.c:28`) has no caller, so whatever the boot fault path concluded is written and dropped. Q393's boot
 sentence reads something else. Answer is a caller on the surface that already exists, and it is the same defect class
 as Q391.
