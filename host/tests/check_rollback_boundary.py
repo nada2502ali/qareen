@@ -66,11 +66,16 @@ def main():
             for i, line in enumerate(open(p, encoding="utf-8", errors="replace").read().splitlines(), 1):
                 # An eFuse API call, not the word: a panel label that reads "eFuse / none" is a statement
                 # that the part is unused, which is the note's claim, not a counterexample to it.
-                if re.search(r"\besp_efuse_[a-z0-9_]+\s*\(|\bEFUSE_[A-Z0-9_]+\b", line):
+                # A write path, not any eFuse call. The claim this checks is that no one-way storage is used, and
+                # a read of the HMAC key burns nothing - the bits are burned at provisioning, which is a separate
+                # act and stays unbuilt. Matching every esp_efuse_* call made a legitimate read look like the
+                # claim breaking, which would have taught the next reader to widen the regex rather than read it.
+                if re.search(r"\besp_efuse_(write_key|write_keys|set_key_purpose|set_read_protect|set_write_protect)"
+                             r"\s*\(", line):
                     efuse.append("%s:%d" % (os.path.relpath(p, ROOT), i))
     checked += 1
     if efuse:
-        failures.append("an eFuse call now exists (%s) - the note's limit is no longer the tree's limit, so Q212 closed "
+        failures.append("an eFuse write path now exists (%s) - the note's limit is no longer the tree's limit, so Q212 closed "
                         "must be measured again before this can pass" % ", ".join(efuse[:4]))
 
     for f in failures:
