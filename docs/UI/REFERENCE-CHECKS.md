@@ -57,8 +57,20 @@ gap:
 - Back today is the physical key: the encoder's press, the trackball's Esc, the keyboard's
   backspace, all mapped in `hb_hal_input.c` to `HB_KEY_BACK`.
 
-So pattern 6 is a behaviour to build rather than a check to write: one labelled Back cell,
-last in the bar, on every page that has a bar. That is a UI change with layout consequences
+**Amended after the tree was measured (item 10, at `289a002`).** The reference's clause is a placement
+clause - "Back is not the last cell" - but this document's own framing of it is a clarity rule: anti-pattern
+1 is "a back control that has to be explained", and the row that covers it is pattern 6's "one label, one
+place, every screen". Read as clarity, the rule is satisfied by one back control, in one place, on every
+page, needing no explanation - and the tree already has that: `hb_ui_header()` draws a back button in row
+one of the header on every page, wired to `hb_ui_back()`, before the body exists.
+
+Paying the placement clause instead costs a body row on the panels with the least room: the bar wraps and
+the body is sized from the bar's measured height (D93, D96), and item 8 closed four minutes earlier on the
+finding that the 135 px panel cannot hold three rows at all. So the tree keeps Back where it is and this
+document records the deviation rather than the tree paying for the sentence.
+
+The check that follows from the amended rule, and what item 10 builds next: exactly one back control per
+page, in the same place on every page, named in the frame record so a checker can hold the glass to it. That is a UI change with layout consequences
 on all four boards, because the bar wraps and the body is sized from the bar's measured
 height, which is exactly the path D93 and D96 built. The check that proves it then becomes
 mechanical in two parts: the bar's cells are reported with their labels and order, and the

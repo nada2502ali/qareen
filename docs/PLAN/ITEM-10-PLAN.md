@@ -1,6 +1,14 @@
 # Item 10, plan: one Back, added where no page can forget it
 
-The study's reading stands: move Back to the bar's last cell. The plan puts it in the one place that makes it
+**Superseded on the placement question, and kept for the rest.** The reading below was to move Back to the
+bar's last cell. Read against what the rule is for, that is the wrong trade: the reference's clause is a
+placement clause, the document's own framing of it is a clarity rule, and the tree already satisfies the
+clarity rule with the header's back button. The cost of the placement clause is a body row on the 170 px
+panels, which item 8 had just closed as the panel with the least room. `docs/UI/REFERENCE-CHECKS.md` carries
+the amendment and the reasoning; what survives from this plan is the deletion of the second control, the
+rename of mission's refusal cell, and the assertion built on the bar's cells.
+
+The original reading, for the record: move Back to the bar's last cell, in the one place that makes it
 unforgettable rather than in thirteen app files.
 
 ## The change

@@ -312,6 +312,14 @@ The mechanism has to reach every call site on Q354's list, and the list goes in 
 *Why here:* it is the same defect as 9a from the other side - the screen not saying what the device decided - and it
 is three call sites of one missing mechanism rather than three fixes.
 **10. One Back, always visible, always the same (GUI pattern 6).** `tree` **State:** open.
+**Where it stands at `289a002`.** Study at `6c42479` found Back is not missing: `hb_ui_header()` draws it in row one on every
+page. The instrument landed at `4e0fff2` - the record carries the bar's cells, 16 frames and 42 cells on every board - and
+the placement reading was then reversed against the cost: the reference's "last cell" is a placement clause, this document's
+own framing of pattern 6 is a clarity rule, and the tree already satisfies clarity with the header's button. Paying the
+placement clause costs a body row on the 170 px panels, which item 8 closed as the panel with the least room. The amendment
+is in `docs/UI/REFERENCE-CHECKS.md` and the plan says it is superseded on that question. Next: the assertion that there is
+exactly one back control per page, in the same place, named in the record; the deletion of any second control; and the rename
+of mission's refusal cell from BACK to NOT NOW.
 No app adds a `BACK` cell; the only `BACK` string in the tree is a launcher tile action, and back today is the
 physical key (encoder press, trackball Esc, keyboard backspace, all mapped to `HB_KEY_BACK` in `hb_hal_input.c`).
 The reference makes this its completion gate for every screen: a screen where Back is not the last cell is not
