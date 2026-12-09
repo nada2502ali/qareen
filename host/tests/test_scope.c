@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdbool.h>
+#include <time.h>
 #include "hb_scope.h"
 #include "hb_time.h"
 #include "hb_event.h"
@@ -68,6 +69,16 @@ int main(void)
      * "0 min from now" - the line said about to end at the moment it had ended and the gate was
      * refusing. A zero-length session is the reachable form of that boundary on this clock. */
     check("a scope with no time left begins", hb_scope_begin("boundary", "10.0.0.0/8", 0) == HB_OK);
+    /* Queue row 38: this suite read the live monotonic clock at a millisecond boundary. A zero-length session
+     * expires at the millisecond it began, and whether the read landed in that same millisecond was up to the
+     * machine: one run in 200 printed "closed" and passed, the next printed "expired" and failed the two
+     * assertions below. The wait is the controlled form - a monotonic clock always advances by at least the
+     * time asked for, and load can only make it longer - so the boundary is crossed by construction rather
+     * than by luck. Nothing here reads an instant and hopes. */
+    {
+        struct timespec wait = { 0, 2 * 1000 * 1000 };   /* 2 ms, past a millisecond boundary */
+        nanosleep(&wait, NULL);
+    }
     hb_scope_bound_line(line, sizeof line);
     printf("  at the boundary: %s", line);
     check("the line says the scope has ended, not that 0 minutes remain",
@@ -80,9 +91,13 @@ int main(void)
         check("the expiry value at the boundary does not say 0 min", strstr(exb, "0 min") == NULL);
     }
 
+    /* The end is tested on a scope that has NOT expired, because those are two different sentences on this page:
+     * ending one that already ran out leaves "the scope X has ended" rather than "nothing is active", and which
+     * one this suite saw was the same race as above. Both are now reached on purpose. */
+    check("a live scope begins", hb_scope_begin("closing", "10.0.0.0/8", 30) == HB_OK);
     hb_scope_end();
     hb_scope_bound_line(line, sizeof line);
-    check("ending the scope returns to 'nothing is active'",
+    check("ending a live scope returns to 'nothing is active'",
           strstr(line, "expires nothing is active") != NULL);
 
     printf("%d passed, %d failed\n", s_pass, s_fail);

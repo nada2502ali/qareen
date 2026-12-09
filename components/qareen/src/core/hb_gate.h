@@ -164,22 +164,40 @@ _Static_assert(HB_EFFECT_AUTH_ROWS == (int)HB_EFFECT__COUNT,
  * named below is register-refused, so the day an allowed effect needs a target the build says so
  * instead of the dead row quietly becoming true. Do not make the gate look exercised by inventing a
  * caller for it. */
+#define HB_EFFECT_TARGET_LIST(X)                                        \
+    X(SCOPED_APP,    false)                                             \
+    X(RADIO_TX,      true)                                              \
+    X(CARD_WRITE,    false)                                             \
+    X(IR_TX,         false)                                             \
+    X(ERASE,         false)                                             \
+    X(DEAUTH,        true)                                              \
+    X(JAM,           true)                                              \
+    X(CRED_CAPTURE,  true)                                              \
+    X(FLOOD,         true)                                              \
+    X(GPIO_DRIVE,    false)                                             \
+    X(CONSOLE_WRITE, false)                                             \
+    X(LOCK_SET,      false)                                             \
+    X(BASELINE_SET,  false)                                             \
+    X(RADIO_RX,      false)
+
+/* Total on purpose: one row per effect, counted and asserted against the enum, so an effect added to the enum
+ * without a decision here does not compile. The list is what the coupling in host/tests/test_gate.c reads, and a
+ * hand-maintained list with a default would let an allowed effect that needs a target be added without anyone
+ * deciding - the coupling would pass, the target check would be skipped, and nothing would say so. */
+#define HB_EFFECT_TARGET_ROW(name, needs) +1
+enum { HB_EFFECT_TARGET_ROWS = 0 HB_EFFECT_TARGET_LIST(HB_EFFECT_TARGET_ROW) };
+#undef HB_EFFECT_TARGET_ROW
+_Static_assert(HB_EFFECT_TARGET_ROWS == (int)HB_EFFECT__COUNT,
+               "every effect must say whether it needs a network target: add a row to HB_EFFECT_TARGET_LIST");
+
 static inline bool hb_gate_effect_needs_target(hb_effect_t e)
 {
     switch (e) {
-    case HB_EFFECT_RADIO_TX:     // transmits on a radio, at something
-    case HB_EFFECT_DEAUTH:       // a class the register refuses
-    case HB_EFFECT_JAM:          // a class the register refuses
-    case HB_EFFECT_CRED_CAPTURE: // a class the register refuses
-    case HB_EFFECT_FLOOD:        // a class the register refuses
-        return true;
-    default:
-        /* SCOPED_APP, CARD_WRITE, IR_TX, ERASE, GPIO_DRIVE, CONSOLE_WRITE, LOCK_SET, BASELINE_SET and
-         * RADIO_RX act on this device or on a card in it, launch something installed on it, or listen.
-         * A CIDR cannot describe any of them, so a zero target there is the truth rather than a missing
-         * argument. RADIO_RX is the one the five acquiring apps use (ble, nfc, wifi, defense, csi). */
-        return false;
+#define HB_EFFECT_TARGET_CASE(name, needs) case HB_EFFECT_##name: return (needs);
+        HB_EFFECT_TARGET_LIST(HB_EFFECT_TARGET_CASE)
+#undef HB_EFFECT_TARGET_CASE
     }
+    return false;
 }
 
 static inline const char *hb_gate_effect_claim(hb_effect_t e)
