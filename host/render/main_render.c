@@ -832,6 +832,23 @@ static const char *app_fixture(const char *id)
         setenv("HB_STORAGE_ROOT", root, 1);
         mkdir(root, 0700);
         char path[160];
+        /* The directory is emptied, not just its known files removed: a stray entry from an earlier run - the log's
+         * own `logs` directory is one, and the sweep and a hand render do not run the same scenes - made the page say
+         * "14 of 26 shown" over a fixture of 25, and the count row is the thing this frame is here to measure. The
+         * fixture owns the directory while it renders it, the same way the UTF-8 branch above does. */
+        {
+            DIR *cd = opendir(root);
+            if (cd != NULL) {
+                struct dirent *ce;
+                char cp[320];
+                while ((ce = readdir(cd)) != NULL) {
+                    if (!strcmp(ce->d_name, ".") || !strcmp(ce->d_name, "..")) continue;
+                    snprintf(cp, sizeof cp, "%s/%s", root, ce->d_name);
+                    remove(cp);
+                }
+                closedir(cd);
+            }
+        }
         /* The directory is reused between frames and between modes: a file left by a longer run would be a row
          * nothing asked for, and every count on the page would be right about a directory nobody meant to render. */
         for (size_t i = 0; i < 25; i++) {

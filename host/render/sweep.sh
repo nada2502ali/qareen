@@ -70,7 +70,7 @@ done
 [ -n "$BOARDS" ] || { echo "sweep: no board manifests found"; exit 1; }
 EXTRA="recovery lock"
 
-fail=0; n=0; short_total=0; rows_total=0; bar_total=0; nonapp_total=0
+fail=0; n=0; utf8_skipped=0; short_total=0; rows_total=0; bar_total=0; nonapp_total=0
 mkdir -p /tmp/hb-render
 
 check() { # check <label> <layout> <ppm>
@@ -364,7 +364,13 @@ for b in $BOARDS; do
   # codepoint and the renderer refused it, which is the red this block was written on.
   uilog=$(grep -c '^log .* ui:' "/tmp/hb-utf8/$b.log" 2>/dev/null || true)
   if [ "$urc" = 0 ] && [ "$uilog" = 0 ]; then
-    if ! python3 check_utf8names.py "$b" /tmp/hb-utf8/app-files.layout; then
+    # Exit 3 is the checker saying it did not run - a config file it needs is not in this tree - and a skip is
+    # counted as a skip, named in the pass line, rather than as a board that failed for a file no code can add.
+    python3 check_utf8names.py "$b" /tmp/hb-utf8/app-files.layout
+    urc2=$?
+    if [ "$urc2" = 3 ]; then
+      utf8_skipped=$((utf8_skipped+1))
+    elif [ "$urc2" != 0 ]; then
       fail=$((fail+1))
     fi
   else
@@ -505,6 +511,11 @@ fi
 # watches rather than a wall of names.
 base_left=$(grep -v "^#" layout-baseline.txt 2>/dev/null | wc -l)
 echo "sweep: baseline entries remaining: $base_left"
-echo "sweep: $n frames, $fail failed${skipped:+ (skipped:$skipped - no panel size in the manifest)} (render built $(date -r ./render '+%Y-%m-%dT%H:%M:%S'), newest source ${NEWEST:-none})"
+# A check that did not run is neither a pass nor a failure: it is named, with the file it wanted, and counted in
+# the line that says how much of the sweep happened.
+if [ "$utf8_skipped" -gt 0 ]; then
+  echo "sweep: the UTF-8 encoding check did not run on $utf8_skipped board(s) - the config file it reads is not in this tree"
+fi
+echo "sweep: $n frames, $fail failed${skipped:+ (skipped:$skipped - no panel size in the manifest)}${utf8_skipped:+ (utf8 check not run on $utf8_skipped board(s))} (render built $(date -r ./render '+%Y-%m-%dT%H:%M:%S'), newest source ${NEWEST:-none})"
 [ "$xfail" -eq 0 ] || echo "sweep: $xfail time check(s) failed"
 [ "$fail" -eq 0 ] && [ "$xfail" -eq 0 ] || exit 1

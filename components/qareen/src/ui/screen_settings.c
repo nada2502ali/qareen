@@ -185,6 +185,14 @@ void hb_screen_settings_build(lv_obj_t *parent)
     // permissions column
     lv_obj_t *p = hb_card(cols, lv_pct(100), 250, false);
     lv_obj_set_style_pad_all(p, 8, 0);
+    /* The card's children stack in a column. They did not: the label, the sentence below and the rows each sat at
+     * the card's top-left corner, and the rows were pushed down by a hard 22 px - so the sentence, three lines once
+     * it wraps, was drawn through the heading above it and through the first row of the mask (Q-settings T11, four
+     * boards). A column makes the gap a consequence of what is in it rather than a number that was right for one
+     * panel. */
+    lv_obj_set_flex_flow(p, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(p, 6, 0);
+    lv_obj_clear_flag(p, LV_OBJ_FLAG_SCROLLABLE);
     hb_label(p, "PERMISSIONS", HB_C_TXT2, f->f_xs);
     /* Q423: one mask for the whole device. The screen listed the bits as if a grant belonged to the application
      * that asked for it, and hb_perm holds a single mask that hb_gate_eval reads for every effect: a grant to one
@@ -199,7 +207,6 @@ void hb_screen_settings_build(lv_obj_t *parent)
     lv_obj_t *pcol = lv_obj_create(p);
     lv_obj_remove_style_all(pcol);
     lv_obj_set_size(pcol, lv_pct(100), LV_SIZE_CONTENT);
-    lv_obj_align(pcol, LV_ALIGN_TOP_LEFT, 0, 22);
     lv_obj_set_flex_flow(pcol, LV_FLEX_FLOW_COLUMN);
     lv_obj_clear_flag(pcol, LV_OBJ_FLAG_SCROLLABLE);
     add_perm(pcol, HB_PERM_NET_READ);
