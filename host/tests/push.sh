@@ -39,6 +39,13 @@ if ! make -s -C "$root/host/tests" mbedcrypto >/tmp/push-mbedcrypto.log 2>&1; th
   echo "push: refused - the mbedcrypto archive the suites declare could not be built; see /tmp/push-mbedcrypto.log"
   exit 1
 fi
+# Q515, the same door as mbedcrypto and one suite further on: the widget-state suite declares libs: lvgl, a missing
+# archive is a skip, and a skip fails the run. So the archive is provisioned here, and an archive that cannot be built
+# refuses the push by name instead of turning that suite into a pass that ran nothing.
+if ! make -s -C "$root/host/render" lvgl-archive >/tmp/push-lvgl.log 2>&1; then
+  echo "push: refused - the lvgl archive the widget-state suite declares could not be built; see /tmp/push-lvgl.log"
+  exit 1
+fi
 if ! make -s -C "$root/host/render" tests GATES="$fast"; then
     echo "push: refused - the fast gate set is red. A push gate that lets a red set out is a build check with a"
     echo "push: misleading name; fix the set and push again."

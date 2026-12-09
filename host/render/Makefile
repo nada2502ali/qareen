@@ -7,7 +7,7 @@ SRC_LVGL := $(if $(wildcard $(LVGL_SRC_DIR)),$(shell find $(LVGL_SRC_DIR) -name 
 SRC_HB := $(filter-out ../../components/qareen/src/ui/hb_display.c,$(wildcard ../../components/qareen/src/ui/*.c)) $(wildcard ../../components/qareen/src/apps/*.c) \
           ../../components/qareen/src/core/hb_bootid.c ../../components/qareen/src/core/hb_bootline.c ../../components/qareen/src/core/hb_sys.c ../../components/qareen/src/core/hb_time.c ../../components/qareen/src/core/hb_log.c ../../components/qareen/src/core/hb_app.c ../../components/qareen/src/core/hb_scope.c ../../components/qareen/src/core/hb_gate.c ../../components/qareen/src/core/hb_gate_record.c ../../components/qareen/src/core/hb_token.c ../../components/qareen/src/core/hb_trust.c ../../components/qareen/src/core/hb_scanwin.c ../../components/qareen/src/core/hb_event.c ../../components/qareen/src/core/hb_effect.c ../../components/qareen/src/core/hb_claim.c ../../components/qareen/src/core/hb_claims.c ../../components/qareen/src/core/hb_ckpt.c ../../components/qareen/src/core/hb_rsn.c ../../components/qareen/src/core/hb_caps.c ../../components/qareen/src/core/hb_detect.c ../../components/qareen/src/core/hb_baseline.c ../../components/qareen/src/core/hb_bootfault.c \
           ../../components/qareen/interfaces/hb_hal_host.c ../../components/qareen/interfaces/hb_hal_pins.c ../../components/qareen/interfaces/hb_board_claims.c ../../components/qareen/interfaces/hb_radio.c ../../components/qareen/boards/hb_board_profile.c
-SRC_HOST := stubs.c stubs_time.c main_render.c ../../host/port/rtos_host.c
+SRC_HOST := stubs.c stubs_time.c main_render.c ../../host/port/rtos_host.c ../../host/port/hb_host_display.c
 OBJ := $(patsubst %.c,obj/%.o,$(notdir $(SRC_LVGL) $(SRC_HB) $(SRC_HOST)))
 vpath %.c $(if $(wildcard $(LVGL_SRC_DIR)),$(shell find $(LVGL_SRC_DIR) -type d)) ../../host/port ../../components/qareen/src/ui ../../components/qareen/src/apps ../../components/qareen/src/core ../../components/qareen/interfaces ../../components/qareen/boards .
 
@@ -17,6 +17,11 @@ HOST_INCS := -I../../build/esp-idf/qareen/gen -I. -I../port/include -I../../comp
 # Item 6: the build header, generated outside the tree into the directory device-compile looks in by default, so the
 # gates, the suites and the render binary all read the same file.
 GEN_DIR := ../../build/esp-idf/qareen/gen
+# Item 7: the LVGL objects this build already produced, archived for the suites that read widget state back. The list is
+# derived from SRC_LVGL rather than a glob over obj/, because obj/ also holds main_render.o and the stubs - a suite
+# linking those gets two mains and duplicate symbols, which is a link error rather than a wrong answer.
+LVGL_ARCHIVE := /tmp/hb-lvgl/libqareen_host.a
+LVGL_OBJ := $(patsubst %.c,obj/%.o,$(notdir $(SRC_LVGL))) obj/hb_host_display.o
 CFLAGS := -I$(GEN_DIR) -O1 -g -Werror=implicit-function-declaration -MMD -MP -DHB_HOST_BUILD -DHB_PIN_TIMER -DLV_CONF_INCLUDE_SIMPLE $(HOST_INCS)
 
 # The link depends on the sources themselves, not only on their objects. A source edited
@@ -34,6 +39,11 @@ CFLAGS := -I$(GEN_DIR) -O1 -g -Werror=implicit-function-declaration -MMD -MP -DH
 # was the old picture under a new commit.
 TREE_SRC := $(shell find ../../components/qareen ../../host -name '*.c' 2>/dev/null) \
             $(shell find ../../components/qareen ../../host -name '*.h' 2>/dev/null)
+lvgl-archive: render
+	@mkdir -p $(dir $(LVGL_ARCHIVE))
+	@rm -f $(LVGL_ARCHIVE)
+	ar rcs $(LVGL_ARCHIVE) $(LVGL_OBJ)
+
 render: $(OBJ) $(TREE_SRC) $(GEN_DIR)/hb_build.h
 	$(CC) -o render $(OBJ) -lm
 
@@ -186,6 +196,14 @@ tests: $(GEN_DIR)/hb_build.h
 	      skipped=$$((skipped+1)); rc=1; bad="$$bad $$(basename $$t .c)(no mbedcrypto archive)"; continue; fi; \
 	    extra="-I$(MBED_BUILD)/include -I$(MBED_SRC)/include $(MBED_LIB)";; esac; \
 	  case "$$libs" in *pthread*) extra="$$extra -pthread";; esac; \
+	  case "$$libs" in *lvgl*) \
+	    if [ ! -d $(LVGL) ]; then \
+	      echo "suite $$(basename $$t .c): SKIPPED - it declares libs: lvgl and the vendored tree at $(LVGL) is not in this tree; run make -C host/render vendor"; \
+	      skipped=$$((skipped+1)); rc=1; bad="$$bad $$(basename $$t .c)(no lvgl tree)"; continue; fi; \
+	    if [ ! -f $(LVGL_ARCHIVE) ]; then \
+	      echo "suite $$(basename $$t .c): SKIPPED - it declares libs: lvgl and no archive is built at $(LVGL_ARCHIVE); run make -C host/render lvgl-archive"; \
+	      skipped=$$((skipped+1)); rc=1; bad="$$bad $$(basename $$t .c)(no lvgl archive)"; continue; fi; \
+	    extra="$$extra -I$(LVGL) -I. -DLV_CONF_INCLUDE_SIMPLE -DHB_HOST_BUILD $(LVGL_ARCHIVE)";; esac; \
 	  if ! $(CC) -O1 -g -Wall -Wextra -DHB_HOST_BUILD $(TEST_INCS) -o /tmp/hb-tests/$$(basename $$t .c) $$t $$deps $$extra; then \
 	    echo "suite $$(basename $$t .c): DOES NOT BUILD"; \
 	    failed=$$((failed+1)); bad="$$bad $$(basename $$t .c)(build)"; continue; fi; \

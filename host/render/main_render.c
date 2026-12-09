@@ -14,6 +14,7 @@
 #include <sys/stat.h>
 #include "hb_sys.h"
 #include "lvgl.h"
+#include "hb_host_display.h"
 #include "hb_appbox.h"
 #include "hb_token.h"
 #include "hb_scope.h"
@@ -45,17 +46,10 @@
 // size a real board has. A 170x320 frame that is really an 800x480 frame scaled
 // down proves nothing about the layout.
 static int W = 800, H = 480;
-static uint32_t *s_fb;
 
-static void flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *px)
-{
-    for (int y = area->y1; y <= area->y2; y++) {
-        uint32_t *row = &s_fb[y * W];
-        uint32_t *src = (uint32_t *)(px + (uint32_t)(y - area->y1) * (area->x2 - area->x1 + 1) * 4);
-        for (int x = area->x1; x <= area->x2; x++) row[x] = *src++;
-    }
-    lv_display_flush_ready(disp);
-}
+/* Item 7: the display lives in host/port now, so a suite creates the same one this binary draws through. The framebuffer
+ * is the module's; every read below goes through hb_host_display_fb(). */
+#define s_fb (hb_host_display_fb())
 
 static void settle(int ms)
 {
@@ -1279,15 +1273,7 @@ int main(int argc, char **argv)
         int w = 0, h = 0;
         if (sscanf(getenv("HB_SIZE"), "%dx%d", &w, &h) == 2 && w > 0 && h > 0) { W = w; H = h; }
     }
-    s_fb = calloc((size_t)W * (size_t)H, sizeof(uint32_t));
-    if (!s_fb) { printf("no framebuffer\n"); return 1; }
-    lv_init();
-    lv_display_t *d = lv_display_create((lv_coord_t)W, (lv_coord_t)H);
-    size_t buf_bytes = (size_t)W * 40u * 4u;
-    uint8_t *buf = malloc(buf_bytes);
-    if (!buf) { printf("no draw buffer\n"); return 1; }
-    lv_display_set_flush_cb(d, flush_cb);
-    lv_display_set_buffers(d, buf, NULL, buf_bytes, LV_DISPLAY_RENDER_MODE_PARTIAL);
+    if (!hb_host_display_init(W, H)) { printf("no framebuffer\n"); return 1; }
     hb_apps_register_all();
     hb_ui_init();
     /* HB_HOLD_RADIO=<owner>:<mode> holds the radio for this frame, so a frame can show what the strip
