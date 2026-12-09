@@ -56,6 +56,15 @@ The parent's brief, unchanged:
   registered as its own row; the gesture refuses to arm while `hb_lock_is_set()` and draws no arc there, because a
   filling arc over a gesture that cannot fire promises a back that will not happen.
 
+## The ownership rule, in the code now
+
+A press that is not the gesture's must not fire it, and there is exactly one place that decides what "not the
+gesture's" means: `press_owned_elsewhere()` in hb_input_indev.c - the keypad owns the press on a board with keys, the
+focused object owns it while the group is in edit mode (a field is being typed into), and the lock owns everything.
+It is passed into `hb_hold_step()` as an argument rather than checked in two places, so a suite can hold it and a
+caller that finds a fourth way for input to be owned has to add it there. The typed gate caught the edit-mode case
+the hard way: a hold that fires while someone types in a field emptied the field.
+
 ## Proposed duration and feedback
 
 - 800 ms. Above LVGL's 600 ms long-press mark, so the gesture is distinguishable from the long press

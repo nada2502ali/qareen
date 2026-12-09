@@ -10,7 +10,6 @@
 #include "hb_time.h"
 #include "hb_versions.h"
 #include "hb_evidence.h"
-#include "hb_input_indev.h"
 #include "hb_ckpt.h"
 #include "hb_boottrust.h"
 #include "hb_netmgr.h"
@@ -354,18 +353,6 @@ static void run(char *line)
         printf("case %s: %u records, head ", hb_evidence_case(), (unsigned)cnt);
         for (int i = 0; i < 8; i++) printf("%02x", head[i]);
         printf("...\n");
-        return;
-    }
-
-    /* HOLD: what the gesture is doing, read-only. The gesture itself is a press on the encoder key and nothing a
-     * serial line can perform, so this reports state rather than driving it - the pressed state, the time the press
-     * has been down, the threshold and whether a hold fired. A test reads it from here. */
-    if (!strcmp(line, "hold")) {
-        hb_input_hold_t hp;
-        hb_input_hold_probe(&hp);
-        printf("hold: pressed=%s held=%ums threshold=%ums fired=%s\n",
-               hp.pressed ? "yes" : "no", (unsigned)hp.held_ms, (unsigned)hp.threshold_ms,
-               hp.fired ? "yes" : "no");
         return;
     }
 

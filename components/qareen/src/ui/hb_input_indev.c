@@ -89,34 +89,31 @@ static void hold_arc_show(uint32_t held)
     lv_arc_set_value(s_hold_arc, (int32_t)((held * 100u) / span));
 }
 
+/* One rule for "this press is not the gesture's", and only one: the keypad owns the press on a board with keys, the
+ * focused object owns it while the group is in edit mode (a field is being typed into), and the lock owns everything
+ * because back from it has nowhere to go. Each of those is a way for input to be someone else's, and a caller that
+ * adds a fourth must add it here rather than in a second condition beside this one - a hold that fires while a field
+ * has focus is the same failure as a back that fires on a tap. */
+static bool press_owned_elsewhere(bool key_owned_elsewhere)
+{
+    if (key_owned_elsewhere) return true;
+    if (hb_lock_is_set()) return true;
+    lv_group_t *g = hb_ui_group();
+    return g && lv_group_get_editing(g);
+}
+
 /* One tick of the gesture. Called from the encoder's read callback, which LVGL runs once per tick, so the press is
  * timed by the same clock the indev uses. */
-static void hold_tick(bool pressed)
+static void hold_tick(bool pressed, bool owned_elsewhere)
 {
     const uint32_t now = lv_tick_get();
-    if (hb_lock_is_set()) {
-        /* Nowhere to go back to. The gesture is disarmed and the arc is not drawn, so the screen does not promise
-         * a back that would be refused. */
-        (void)hb_hold_step(&s_hold, false, now);
-        hold_arc_hide();
-        return;
-    }
-    if (hb_hold_step(&s_hold, pressed, now)) {
+    if (hb_hold_step(&s_hold, pressed, now, owned_elsewhere)) {
         hold_arc_hide();
         hb_ui_back();
         return;
     }
-    if (s_hold.pressed) hold_arc_show(hb_hold_held(&s_hold, now));
+    if (s_hold.pressed && !owned_elsewhere) hold_arc_show(hb_hold_held(&s_hold, now));
     else hold_arc_hide();
-}
-
-void hb_input_hold_probe(hb_input_hold_t *out)
-{
-    if (!out) return;
-    out->pressed = s_hold.pressed;
-    out->fired = s_hold.fired;
-    out->held_ms = hb_hold_held(&s_hold, lv_tick_get());
-    out->threshold_ms = HB_HOLD_MS;
 }
 
 static void encoder_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
@@ -140,7 +137,7 @@ static void encoder_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
     if (o->pressed && !key_owned_elsewhere) data->continue_reading = false;
     /* The hold is the encoder's own press and nothing else: where a keypad indev owns the press, the keyboard's own
      * BACK key is the way back and this gesture must not fire from the same press. */
-    hold_tick(data->state == LV_INDEV_STATE_PRESSED);
+    hold_tick(data->state == LV_INDEV_STATE_PRESSED, press_owned_elsewhere(key_owned_elsewhere));
 #ifdef HB_HOST_BUILD
     if (data->state == LV_INDEV_STATE_PRESSED) s_last_enc_state = 1;
 #endif

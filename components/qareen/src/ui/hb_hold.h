@@ -29,8 +29,12 @@ typedef struct {
 } hb_hold_t;
 
 void hb_hold_init(hb_hold_t *h);
-/* One tick. Returns 1 on the tick the hold completes, 0 otherwise - once per press, never twice. */
-int hb_hold_step(hb_hold_t *h, bool pressed, uint32_t now_ms);
+/* One tick. Returns 1 on the tick the hold completes, 0 otherwise - once per press, never twice.
+ *
+ * owned_elsewhere is the caller's one rule for a press that is not the gesture's: a keypad that owns the key, a
+ * focused object in edit mode with a field being typed into, or the lock. It is an argument rather than a check
+ * inside the caller so a suite can hold it, and so the rule has one name and one place. */
+int hb_hold_step(hb_hold_t *h, bool pressed, uint32_t now_ms, bool owned_elsewhere);
 /* How long the current press has been down, 0 when nothing is pressed. Drives the progress arc. */
 uint32_t hb_hold_held(const hb_hold_t *h, uint32_t now_ms);
 

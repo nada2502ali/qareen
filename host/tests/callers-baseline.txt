@@ -53,7 +53,6 @@ hb_measure  components/qareen/src/ui/hb_toolkit.c  found by the one-line-body pa
 hb_ui_action_bar  components/qareen/src/ui/hb_ui.c  no caller found at the gate's first run
 hb_ui_activity  components/qareen/src/ui/hb_ui.c  no caller found at the gate's first run
 hb_ui_activity_refresh  components/qareen/src/ui/hb_ui.c  no caller found at the gate's first run
-hb_ui_back  components/qareen/src/ui/hb_ui.c  no caller found at the gate's first run
 hb_ui_content  components/qareen/src/ui/hb_ui.c  found by the one-line-body parser fix (Q257); not yet wired or deleted
 hb_ui_snap_page  components/qareen/src/ui/hb_ui.c  no caller found at the gate's first run
 hb_ui_workspace  components/qareen/src/ui/hb_ui.c  no caller found at the gate's first run

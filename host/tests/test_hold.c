@@ -25,8 +25,19 @@ static int press_for(uint32_t t0, uint32_t len)
     hb_hold_init(&h);
     int fires = 0;
     for (uint32_t t = t0; t <= t0 + len; t += 10)
-        if (hb_hold_step(&h, true, t)) fires++;
-    (void)hb_hold_step(&h, false, t0 + len + 10);   /* released */
+        if (hb_hold_step(&h, true, t, false)) fires++;
+    (void)hb_hold_step(&h, false, t0 + len + 10, false);   /* released */
+    return fires;
+}
+
+/* The same press, but someone else owns it for the whole of it: a keypad, a field with focus, the lock. */
+static int press_for_owned(uint32_t t0, uint32_t len)
+{
+    hb_hold_t h;
+    hb_hold_init(&h);
+    int fires = 0;
+    for (uint32_t t = t0; t <= t0 + len; t += 10)
+        if (hb_hold_step(&h, true, t, true)) fires++;
     return fires;
 }
 
@@ -37,6 +48,24 @@ int main(void)
     check("a 200 ms press does not fire", press_for(0, 200) == 0);
     check("a press one tick short of the threshold does not fire", press_for(0, HB_HOLD_MS - 10) == 0);
 
+    /* A press that is not the gesture's never fires, however long it is held: a field with focus being typed into, a
+     * keypad that owns the key, the lock. This is the case the edit-mode regression was found by. */
+    check("a hold while a field has focus does nothing", press_for_owned(0, 3000) == 0);
+    check("a hold while a field has focus does nothing even at ten times the threshold",
+          press_for_owned(0, HB_HOLD_MS * 10) == 0);
+
+    /* And when the press stops being someone else's, its clock starts then - not from the original press. */
+    {
+        hb_hold_t h;
+        hb_hold_init(&h);
+        int fires = 0;
+        for (uint32_t t = 0; t <= 500; t += 10) fires += hb_hold_step(&h, true, t, true);
+        for (uint32_t t = 510; t <= 510 + HB_HOLD_MS - 10; t += 10) fires += hb_hold_step(&h, true, t, false);
+        check("a press that was someone else's has not fired early", fires == 0);
+        fires += hb_hold_step(&h, true, 510 + HB_HOLD_MS, false);
+        check("the clock starts when the press becomes the gesture's", fires == 1);
+    }
+
     /* A hold fires, exactly once, however long it is held. */
     check("a hold to the threshold fires", press_for(0, HB_HOLD_MS) == 1);
     check("a hold held past the threshold fires once", press_for(0, HB_HOLD_MS * 3) == 1);
@@ -46,7 +75,7 @@ int main(void)
         hb_hold_t h;
         hb_hold_init(&h);
         int fires = 0;
-        for (uint32_t t = 5000; t <= 5000 + HB_HOLD_MS; t += 10) fires += hb_hold_step(&h, true, t);
+        for (uint32_t t = 5000; t <= 5000 + HB_HOLD_MS; t += 10) fires += hb_hold_step(&h, true, t, false);
         check("the threshold is measured from the press, not from zero", fires == 1);
     }
 
@@ -55,12 +84,12 @@ int main(void)
         hb_hold_t h;
         hb_hold_init(&h);
         int first = 0, second_early = 0, second = 0;
-        for (uint32_t t = 0; t <= HB_HOLD_MS; t += 10) first += hb_hold_step(&h, true, t);
-        (void)hb_hold_step(&h, false, HB_HOLD_MS + 10);
+        for (uint32_t t = 0; t <= HB_HOLD_MS; t += 10) first += hb_hold_step(&h, true, t, false);
+        (void)hb_hold_step(&h, false, HB_HOLD_MS + 10, false);
         for (uint32_t t = HB_HOLD_MS + 20; t <= HB_HOLD_MS + 20 + 200; t += 10)
-            second_early += hb_hold_step(&h, true, t);
+            second_early += hb_hold_step(&h, true, t, false);
         for (uint32_t t = HB_HOLD_MS + 220; t <= HB_HOLD_MS + 20 + HB_HOLD_MS; t += 10)
-            second += hb_hold_step(&h, true, t);
+            second += hb_hold_step(&h, true, t, false);
         check("the first hold fires", first == 1);
         check("a second press is not already past its threshold", second_early == 0);
         check("the second hold fires on its own clock", second == 1);
@@ -71,9 +100,9 @@ int main(void)
         hb_hold_t h;
         hb_hold_init(&h);
         check("nothing pressed reads zero progress", hb_hold_held(&h, 1234) == 0);
-        (void)hb_hold_step(&h, true, 1000);
+        (void)hb_hold_step(&h, true, 1000, false);
         check("progress is the time since the press", hb_hold_held(&h, 1400) == 400);
-        (void)hb_hold_step(&h, false, 1400);
+        (void)hb_hold_step(&h, false, 1400, false);
         check("progress reads zero once released", hb_hold_held(&h, 1400) == 0);
     }
 
@@ -82,11 +111,11 @@ int main(void)
         hb_hold_t h;
         hb_hold_init(&h);
         int fires = 0;
-        (void)hb_hold_step(&h, true, 0xFFFFFF00u);
-        fires += hb_hold_step(&h, true, 0x00000100u);   /* 512 ms later, across the wrap */
-        fires += hb_hold_step(&h, true, 0x00000200u);   /* 768 ms, still short */
+        (void)hb_hold_step(&h, true, 0xFFFFFF00u, false);
+        fires += hb_hold_step(&h, true, 0x00000100u, false);   /* 512 ms later, across the wrap */
+        fires += hb_hold_step(&h, true, 0x00000200u, false);   /* 768 ms, still short */
         check("a wrapped tick counter does not fire early", fires == 0);
-        fires += hb_hold_step(&h, true, 0x00000320u);   /* 800 ms */
+        fires += hb_hold_step(&h, true, 0x00000320u, false);   /* 800 ms */
         check("a wrapped tick counter fires at the threshold", fires == 1);
     }
 

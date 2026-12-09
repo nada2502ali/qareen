@@ -8,9 +8,15 @@ void hb_hold_init(hb_hold_t *h)
     h->fired = false;
 }
 
-int hb_hold_step(hb_hold_t *h, bool pressed, uint32_t now_ms)
+int hb_hold_step(hb_hold_t *h, bool pressed, uint32_t now_ms, bool owned_elsewhere)
 {
     if (!h) return 0;
+    if (owned_elsewhere) {
+        /* Someone else owns this press: it is not a gesture, it does not start a clock and it cannot complete. */
+        h->pressed = false;
+        h->fired = false;
+        return 0;
+    }
     if (pressed && !h->pressed) {
         /* The rising edge only starts the clock. A press of any length reaches here, so a threshold of zero
          * completes on the tick after the press rather than on the press itself - which is what makes a
