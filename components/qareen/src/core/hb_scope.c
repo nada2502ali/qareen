@@ -9,6 +9,7 @@
 #include "hb_token.h"
 #include "hb_crypto.h"
 #include "hb_time.h"
+#include "hb_evidence.h"
 
 static hb_scope_t s_scope;
 static uint32_t s_denied;
@@ -29,6 +30,25 @@ hb_result_t hb_scope_parse_cidr(const char *cidr, uint32_t *net_be, uint32_t *ma
     return hb_token_parse_cidr(cidr, net_be, mask_be);
 }
 
+/* Q321/Q532, D136: a scope transition is a record of its own, not an effect. The scope is the authorisation every
+ * later record is attributed to, so the trail has to say when one opened, when a token authorised it, and when it
+ * ended - and the record is written on the transition, never on the call: hb_scope_active() runs on every gate check,
+ * and a thousand reads with no transition must add nothing. The record carries the state before and the state after,
+ * which is the pair the checker holds; it names no operator-supplied text, because a name is user data and this
+ * record is not escaped. */
+static void scope_record(const char *event, const char *before, const char *after, const char *reason)
+{
+    char rec[256];
+    const int n = snprintf(rec, sizeof rec,
+                           "{\"event\":\"%s\",\"before\":\"%s\",\"after\":\"%s\",\"id\":\"%s\","
+                           "\"cidr\":\"%s\"%s%s%s}",
+                           event, before, after, s_scope.id, s_scope.cidr,
+                           reason ? ",\"reason\":\"" : "", reason ? reason : "", reason ? "\"" : "");
+    if (n <= 0 || (size_t)n >= sizeof rec) { HB_LOGW("scope", "transition record too long"); return; }
+    const hb_result_t r = hb_evidence_write("scope", rec, (size_t)n, "scope", NULL, 0);
+    if (r != HB_OK) HB_LOGW("scope", "transition record refused (%d)", (int)r);
+}
+
 hb_result_t hb_scope_begin(const char *name, const char *cidr, uint32_t minutes)
 {
     uint32_t net, mask;
@@ -47,6 +67,7 @@ hb_result_t hb_scope_begin(const char *name, const char *cidr, uint32_t minutes)
     HB_LOGI("scope", "%s requested, target %s, %u min, awaiting a signed token", s_scope.id, cidr,
             (unsigned)minutes);
     hb_event_publish_simple(HB_EV_SCOPE_CHANGED, 1, 0);
+    scope_record("open", "none", "requested", NULL);
     return HB_OK;
 }
 
@@ -127,6 +148,7 @@ hb_result_t hb_scope_install_token(const uint8_t *blob, size_t len)
             s_scope.id, s_scope.token_id, s_scope.operator_name, s_scope.cidr,
             (unsigned)s_scope.token_effects, hb_token_mode_name(t.monotonic_only));
     hb_event_publish_simple(HB_EV_SCOPE_CHANGED, 2, 0);
+    scope_record("install", "requested", "authorised", NULL);
     return HB_OK;
 }
 
@@ -148,6 +170,7 @@ hb_result_t hb_scope_install_token_file(const char *path)
 void hb_scope_end(void)
 {
     if (!s_scope.active && !s_scope.token_installed) return;
+    scope_record("end", s_scope.token_installed ? "authorised" : "requested", "none", "operator");
     HB_LOGI("scope", "%s closed", s_scope.id);
     memset(&s_scope, 0, sizeof(s_scope));
     hb_event_publish_simple(HB_EV_SCOPE_CHANGED, 0, 0);
@@ -158,6 +181,7 @@ bool hb_scope_active(void)
     if (!s_scope.active) return false;
     uint64_t now = (uint64_t)(esp_timer_get_time() / 1000);
     if (now > s_scope.expires_ms) {
+        scope_record("end", s_scope.token_installed ? "authorised" : "requested", "none", "expired");
         HB_LOGW("scope", "%s expired", s_scope.id);
         s_scope.active = false;
         return false;

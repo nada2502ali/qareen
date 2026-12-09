@@ -13,6 +13,7 @@
 #include "hb_time.h"
 #include "hb_event.h"
 #include "hb_crypto.h"
+#include "hb_evidence.h"
 
 /* The scope calls three services this suite does not test: the clock, the event bus and the token
  * verifier. They are inputs here, and they are named so a reader can see what was replaced. */
@@ -21,6 +22,23 @@ hb_result_t hb_event_publish_simple(hb_ev_type_t t, uint32_t a, uint32_t b)
 { (void)t; (void)a; (void)b; return HB_OK; }
 hb_result_t hb_crypto_verify_msg(const void *m, size_t l, const uint8_t *sig, size_t sl, uint32_t k)
 { (void)m; (void)l; (void)sig; (void)sl; (void)k; return HB_ERR_MANIFEST_KEY; }
+
+
+/* Q321: the scope reaches a record path now. The suite counts the records and keeps the last one; nothing here
+ * writes a card, because what is under test is when a record is written, not how it lands. */
+static int s_records;
+static char s_last_record[256];
+hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len, const char *source,
+                              char *out_sha, size_t sha_len)
+{
+    (void)filename; (void)source;
+    if (out_sha && sha_len) out_sha[0] = 0;
+    s_records++;
+    const size_t n = len < sizeof s_last_record - 1 ? len : sizeof s_last_record - 1;
+    memcpy(s_last_record, data, n);
+    s_last_record[n] = 0;
+    return HB_OK;
+}
 
 static int s_pass, s_fail;
 static void check(const char *what, bool ok)
@@ -99,6 +117,33 @@ int main(void)
     hb_scope_bound_line(line, sizeof line);
     check("ending a live scope returns to 'nothing is active'",
           strstr(line, "expires nothing is active") != NULL);
+
+
+    /* Q321/Q532: the lifecycle reaches a record path, and it is the transition that writes, not the call. The two
+     * assertions belong together: a fix that writes on every call passes the first and fails the second, and a fix
+     * that writes nothing passes the second and fails the first. */
+    {
+        const int b0 = s_records;
+        check("a scope that will expire opens", hb_scope_begin("recorded", "10.0.0.0/8", 0) == HB_OK);
+        check("opening one writes exactly one record", s_records - b0 == 1);
+        printf("  open record: %s\n", s_last_record);
+        check("the record carries the state before and the state after",
+              strstr(s_last_record, "\"before\":\"none\"") != NULL &&
+              strstr(s_last_record, "\"after\":\"requested\"") != NULL);
+        const int b1 = s_records;
+        for (int i = 0; i < 1000; i++) (void)hb_scope_active();
+        check("a thousand gate checks with no transition write nothing", s_records == b1);
+        {
+            struct timespec w = { 0, 2 * 1000 * 1000 };
+            nanosleep(&w, NULL);
+        }
+        (void)hb_scope_active();
+        check("the expiry writes exactly one record", s_records - b1 == 1);
+        printf("  end record: %s\n", s_last_record);
+        check("and it says which state it left and why",
+              strstr(s_last_record, "\"after\":\"none\"") != NULL &&
+              strstr(s_last_record, "\"reason\":\"expired\"") != NULL);
+    }
 
     printf("%d passed, %d failed\n", s_pass, s_fail);
     return s_fail ? 1 : 0;

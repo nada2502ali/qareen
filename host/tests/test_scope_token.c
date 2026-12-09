@@ -17,6 +17,7 @@
 #include "hb_token.h"
 #include "hb_time.h"
 #include "hb_event.h"
+#include "hb_evidence.h"
 
 static int checks, failures;
 
@@ -27,6 +28,22 @@ static void expect(const char *what, int ok)
 }
 
 /* The three services the scope calls and this suite replaces, named so a reader can see what is a stub. */
+/* Q321: the scope reaches a record path now. The suite counts the records and keeps the last one; nothing here
+ * writes a card, because what is under test is when a record is written, not how it lands. */
+static int s_records;
+static char s_last_record[256];
+hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len, const char *source,
+                              char *out_sha, size_t sha_len)
+{
+    (void)filename; (void)source;
+    if (out_sha && sha_len) out_sha[0] = 0;
+    s_records++;
+    const size_t n = len < sizeof s_last_record - 1 ? len : sizeof s_last_record - 1;
+    memcpy(s_last_record, data, n);
+    s_last_record[n] = 0;
+    return HB_OK;
+}
+
 hb_clock_t hb_time_clock(void) { return HB_CLOCK_SNTP; }
 hb_result_t hb_event_publish_simple(hb_ev_type_t t, uint32_t a, uint32_t b)
 { (void)t; (void)a; (void)b; return HB_OK; }

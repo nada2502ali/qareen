@@ -28,12 +28,23 @@
 #include "hb_perm.h"
 #include "hb_event.h"
 #include "hb_crypto.h"
+#include "hb_evidence.h"
 
 /* The services this suite is not testing. Named, so a reader can see what was replaced: the boot state, the
  * operator's permissions and the clock's source are inputs to the gate's decision here, not subjects of it. The
  * clock's value comes from stub_hal.c, which already answers it. */
 hb_boot_state_t hb_boot_trust_state(char *why, size_t wn) { if (wn) why[0] = '\0'; return HB_BOOT_VERIFIED; }
 uint32_t hb_perm_granted(void) { return 0xFFFFFFFFu; }
+/* Q321: the scope reaches a record path now; this suite is about the gate's refusal, so the record is a no-op
+ * that answers yes. */
+hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len, const char *source,
+                              char *out_sha, size_t sha_len)
+{
+    (void)filename; (void)data; (void)len; (void)source;
+    if (out_sha && sha_len) out_sha[0] = 0;
+    return HB_OK;
+}
+
 hb_clock_t hb_time_clock(void) { return HB_CLOCK_SNTP; }
 hb_result_t hb_event_publish_simple(hb_ev_type_t t, uint32_t a, uint32_t b)
 { (void)t; (void)a; (void)b; return HB_OK; }
