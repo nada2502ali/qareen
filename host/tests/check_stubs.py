@@ -14,6 +14,7 @@ named in stubs-allowed.txt with the reason it is a harness rather than a copy.
 
 Run from host/render (make stubs), or by hand: python3 ../tests/check_stubs.py
 """
+import os
 import re
 import sys
 import pathlib
@@ -56,6 +57,26 @@ def defined_names(path):
         if m:
             out.add(m.group(1))
     return out
+
+
+UNINIT = re.compile(r"\b(?:[A-Za-z_]\w*[\s\*]+)+(\w+)\s*;\s*return\s+\1\s*;")
+
+
+def uninitialised_returns():
+    """Q338 closed: a stub that returns an uninitialised local is undefined behaviour in C and, under a model
+    checker, a nondeterministic value the proof never names - which is how the fill proof came to explore tokens no
+    verifier can produce. The rule is mechanical: a `T x; return x;` with nothing written to x between them, in a
+    file a proof links. Comments are prose about the rule, not the rule."""
+    found = []
+    for path in sorted((ROOT / "host/tests/cbmc").rglob("*.c")):
+            text = path.read_text(errors="replace")
+            text = re.sub(r"/\*.*?\*/", lambda m: re.sub(r"[^\n]", " ", m.group(0)), text, flags=re.S)
+            for n, ln in enumerate(text.splitlines(), 1):
+                code = ln.split("//")[0]
+                if UNINIT.search(code):
+                    found.append("%s:%d returns an uninitialised local - name the nondeterminism with a global, "
+                                 "or return a defined value" % (path, n))
+    return found
 
 
 def main():
@@ -106,6 +127,12 @@ def main():
         return 1
 
     permanent = sum(1 for v in allowed.values() if v[2] == "permanent")
+    uninit = uninitialised_returns()
+    if uninit:
+        print("check_stubs: %d stub(s) return an uninitialised local:" % len(uninit))
+        for u in uninit:
+            print("  " + u)
+        return 1
     print("check_stubs: every test-local definition of a device symbol is a reasoned harness (%d allowed, "
           "%d permanent, %d with an exit condition)" % (len(allowed), permanent, len(allowed) - permanent))
     return 0

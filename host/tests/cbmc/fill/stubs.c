@@ -13,9 +13,17 @@
 hb_boot_state_t g_boot;
 uint32_t g_perms;
 hb_token_status_t g_verify, g_covers;
+/* Q338 closed: three stubs returned uninitialised locals - `int64_t v; return v;` and its two relatives - which is
+ * undefined behaviour in C and, under CBMC, an unnamed nondeterministic value that nothing in the proof says it is
+ * exploring. A global with static storage is how the rest of this file already models an unconstrained answer
+ * (g_verify, g_covers), so the nondeterminism is named, the proof's assumptions can refer to it, and the file stops
+ * containing a return of something never written. */
+hb_result_t g_crypto_verify;
+int64_t g_esp_timer_us;
+hb_clock_t g_clock;
 
-int64_t esp_timer_get_time(void) { int64_t v; return v; }
-hb_clock_t hb_time_clock(void) { hb_clock_t c; return c; }
+int64_t esp_timer_get_time(void) { return g_esp_timer_us; }
+hb_clock_t hb_time_clock(void) { return g_clock; }
 /* A real instant, not an arbitrary int64. hb_time_unix() on the device returns -1 when there is no
  * disciplined clock and time(NULL) otherwise, so an unconstrained return modelled a clock the device cannot
  * have - and CBMC then found arithmetic overflow in every subtraction from it, which is true of an
@@ -54,6 +62,6 @@ hb_token_status_t hb_token_verify(const uint8_t *b, size_t n, hb_token_verify_fn
 hb_token_status_t hb_token_covers(const hb_token_t *t, hb_effect_t e, uint32_t ip, int64_t now, hb_clock_t clk) { (void)t;(void)e;(void)ip;(void)now;(void)clk; return g_covers; }
 hb_result_t hb_token_parse_cidr(const char *c, uint32_t *n, uint32_t *m) { (void)c; *n = 0; *m = 0xffffffffu; return HB_OK; }
 void hb_token_id_hex(const hb_token_t *t, char out[17]) { (void)t; memset(out, 'a', 16); out[16] = 0; }
-hb_result_t hb_crypto_verify_msg(const void *m, size_t ml, const uint8_t *s, size_t sl, uint32_t k) { (void)m;(void)ml;(void)s;(void)sl;(void)k; hb_result_t r; return r; }
+hb_result_t hb_crypto_verify_msg(const void *m, size_t ml, const uint8_t *s, size_t sl, uint32_t k) { (void)m;(void)ml;(void)s;(void)sl;(void)k; return g_crypto_verify; }
 hb_boot_state_t hb_boot_trust_state(char *why, size_t n) { (void)why; (void)n; return g_boot; }
 uint32_t hb_perm_granted(void) { return g_perms; }
