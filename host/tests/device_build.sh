@@ -19,7 +19,7 @@ if [ ! -f "$idf/export.sh" ]; then
     exit 1
 fi
 log=$(mktemp)
-( cd "$root" && . "$idf/export.sh" >/dev/null 2>&1 && idf.py -B build build ) > "$log" 2>&1
+( cd "$root" && . "$idf/export.sh" >/dev/null 2>&1 && python3 "$root/host/tests/gen_build.py" --out "$root/build/esp-idf/qareen/gen" && HB_GEN_INCLUDE="$root/build/esp-idf/qareen/gen" idf.py -B build build ) > "$log" 2>&1
 rc=$?
 errs=$(grep -c "error:" "$log" 2>/dev/null || true)
 if [ "$rc" -ne 0 ] || [ "$errs" != "0" ]; then

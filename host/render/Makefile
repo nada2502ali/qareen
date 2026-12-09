@@ -5,7 +5,7 @@ LVGL_SRC_DIR := $(LVGL)/src
 # whether it is there first.
 SRC_LVGL := $(if $(wildcard $(LVGL_SRC_DIR)),$(shell find $(LVGL_SRC_DIR) -name '*.c'))
 SRC_HB := $(filter-out ../../components/qareen/src/ui/hb_display.c,$(wildcard ../../components/qareen/src/ui/*.c)) $(wildcard ../../components/qareen/src/apps/*.c) \
-          ../../components/qareen/src/core/hb_sys.c ../../components/qareen/src/core/hb_time.c ../../components/qareen/src/core/hb_log.c ../../components/qareen/src/core/hb_app.c ../../components/qareen/src/core/hb_scope.c ../../components/qareen/src/core/hb_gate.c ../../components/qareen/src/core/hb_gate_record.c ../../components/qareen/src/core/hb_token.c ../../components/qareen/src/core/hb_trust.c ../../components/qareen/src/core/hb_scanwin.c ../../components/qareen/src/core/hb_event.c ../../components/qareen/src/core/hb_effect.c ../../components/qareen/src/core/hb_claim.c ../../components/qareen/src/core/hb_claims.c ../../components/qareen/src/core/hb_ckpt.c ../../components/qareen/src/core/hb_rsn.c ../../components/qareen/src/core/hb_caps.c ../../components/qareen/src/core/hb_detect.c ../../components/qareen/src/core/hb_baseline.c ../../components/qareen/src/core/hb_bootfault.c \
+          ../../components/qareen/src/core/hb_bootid.c ../../components/qareen/src/core/hb_bootline.c ../../components/qareen/src/core/hb_sys.c ../../components/qareen/src/core/hb_time.c ../../components/qareen/src/core/hb_log.c ../../components/qareen/src/core/hb_app.c ../../components/qareen/src/core/hb_scope.c ../../components/qareen/src/core/hb_gate.c ../../components/qareen/src/core/hb_gate_record.c ../../components/qareen/src/core/hb_token.c ../../components/qareen/src/core/hb_trust.c ../../components/qareen/src/core/hb_scanwin.c ../../components/qareen/src/core/hb_event.c ../../components/qareen/src/core/hb_effect.c ../../components/qareen/src/core/hb_claim.c ../../components/qareen/src/core/hb_claims.c ../../components/qareen/src/core/hb_ckpt.c ../../components/qareen/src/core/hb_rsn.c ../../components/qareen/src/core/hb_caps.c ../../components/qareen/src/core/hb_detect.c ../../components/qareen/src/core/hb_baseline.c ../../components/qareen/src/core/hb_bootfault.c \
           ../../components/qareen/interfaces/hb_hal_host.c ../../components/qareen/interfaces/hb_hal_pins.c ../../components/qareen/interfaces/hb_board_claims.c ../../components/qareen/interfaces/hb_radio.c ../../components/qareen/boards/hb_board_profile.c
 SRC_HOST := stubs.c stubs_time.c main_render.c ../../host/port/rtos_host.c
 OBJ := $(patsubst %.c,obj/%.o,$(notdir $(SRC_LVGL) $(SRC_HB) $(SRC_HOST)))
@@ -14,7 +14,10 @@ vpath %.c $(if $(wildcard $(LVGL_SRC_DIR)),$(shell find $(LVGL_SRC_DIR) -type d)
 HOST_INCS := -I. -I../port/include -I../../components/qareen -I../../components/qareen/src/core -I../../components/qareen/src/net -I../../components/qareen/interfaces -I../../components/qareen/src/ui -I../../components/qareen/src/apps -I../../components/qareen/boards -I$(LVGL) -I$(MBED_SRC)/include
 # -w used to hide every warning here, so the host gate could not see a class the
 # device build fails on. It is gone: the warnings that appear now are real.
-CFLAGS := -O1 -g -Werror=implicit-function-declaration -MMD -MP -DHB_HOST_BUILD -DHB_PIN_TIMER -DLV_CONF_INCLUDE_SIMPLE $(HOST_INCS)
+# Item 6: the build header, generated outside the tree into the directory device-compile looks in by default, so the
+# gates, the suites and the render binary all read the same file.
+GEN_DIR := ../../build/esp-idf/qareen/gen
+CFLAGS := -I$(GEN_DIR) -O1 -g -Werror=implicit-function-declaration -MMD -MP -DHB_HOST_BUILD -DHB_PIN_TIMER -DLV_CONF_INCLUDE_SIMPLE $(HOST_INCS)
 
 # The link depends on the sources themselves, not only on their objects. A source edited
 # after its object was built (a restored clock, a file touched after a build, an object
@@ -31,7 +34,7 @@ CFLAGS := -O1 -g -Werror=implicit-function-declaration -MMD -MP -DHB_HOST_BUILD 
 # was the old picture under a new commit.
 TREE_SRC := $(shell find ../../components/qareen ../../host -name '*.c' 2>/dev/null) \
             $(shell find ../../components/qareen ../../host -name '*.h' 2>/dev/null)
-render: $(OBJ) $(TREE_SRC)
+render: $(OBJ) $(TREE_SRC) $(GEN_DIR)/hb_build.h
 	$(CC) -o render $(OBJ) -lm
 
 # A second build of the same harness with the real signature verifier linked in, so a
@@ -63,7 +66,7 @@ objc/%.o: %.c
 	@mkdir -p objc
 	$(CC) $(CFLAGS_CRYPTO) -c $< -o $@
 
-obj/%.o: %.c
+obj/%.o: %.c | $(GEN_DIR)/hb_build.h
 	@mkdir -p obj
 	$(CC) $(CFLAGS) -c $< -o $@
 
@@ -75,7 +78,13 @@ obj/%.o: %.c
 # written for. check_tests.py accounts for any file in the directory that is not a
 # suite, so a new test runs by construction.
 TEST_SRC := $(shell python3 ../tests/runlist.py --files)
-TEST_INCS := -I../port/include -I../../components/qareen -I../../components/qareen/src/core -I../../components/qareen/src/ui -I../../components/qareen/src/net -I../../components/qareen/interfaces -I../../components/qareen/boards
+# Item 6: the build header, generated outside the tree, into the directory device-compile looks in by default so the
+# gate and the suites read the same file. A prerequisite of the gate-and-suite target: device-compile compiles every
+# device-only source, and one that includes a generated header fails there before any device build has run.
+FORCE:
+$(GEN_DIR)/hb_build.h: FORCE
+	@python3 ../tests/gen_build.py --out $(GEN_DIR) >/dev/null
+TEST_INCS := -I$(GEN_DIR) -I../port/include -I../../components/qareen -I../../components/qareen/src/core -I../../components/qareen/src/ui -I../../components/qareen/src/net -I../../components/qareen/interfaces -I../../components/qareen/boards
 
 # Q203: this loop used to stop at the first suite that did not build, so a broken suite near
 # the top of the list made every suite after it silently unrun while the line above said "15
@@ -143,7 +152,7 @@ GATE_TIMEOUT ?= 900
 suites:
 	@$(MAKE) -s tests GATES=
 
-tests:
+tests: $(GEN_DIR)/hb_build.h
 	@rc=0; gtotal=0; gok=0; gfailed=""; \
 	for g in $(GATES); do \
 	  name=$${g%%=*}; cmd=$${g#*=}; gtotal=$$((gtotal+1)); \

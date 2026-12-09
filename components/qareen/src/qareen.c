@@ -6,6 +6,7 @@
 #include "hb_config.h"
 #include "hb_event.h"
 #include "hb_log.h"
+#include "hb_bootline.h"
 #include "hb_perm.h"
 #include "hb_lock.h"
 #include "hb_scope.h"
@@ -44,8 +45,9 @@ static void boot_sequence(void)
      * The state is read from the store and the chain, and the verifiers get their key from it. */
     hb_trust_init();
     hb_apps_register_all();
-    HB_LOGI("boot", "board %s profile %s, %u applications",
-            hb_hal_board()->device_id, hb_hal_board()->profile, (unsigned)hb_app_count());
+    /* Item 6: the line carries the image and the boot as well as the board, through the one function the suite reads
+     * back, so a report is attributed by the line itself and not by a copy of its format string. */
+    hb_boot_line_log(hb_hal_board()->device_id, hb_hal_board()->profile, (unsigned)hb_app_count());
 }
 
 void qareen_start(void)
