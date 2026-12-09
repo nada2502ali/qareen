@@ -913,10 +913,18 @@ Settled, and it was not load. Reproduced by running the suite in a loop: 1 failu
 on the same two assertions, and the two outputs differ in one word - `ASM-0002 expired` against `ASM-0002 closed`. The
 cause is `hb_scope.c` reading `esp_timer_get_time()` and the host answering with the live monotonic clock, so a
 zero-length session expires at the millisecond it began and whether the read landed in that same millisecond was up
-to the machine. Two fixes, both in the suite: the boundary case waits 2 ms past the boundary before reading (a
-monotonic clock always advances at least the time asked for, and load can only make it longer), and the `hb_scope_end()`
-case now runs on a scope that has not expired, because "ended" and "closed" are two different sentences on that page
-and which one the suite saw was the same race. 300 runs, 0 failures.
+to the machine. Two fixes, both in the suite: the boundary case waits 2 ms past the boundary before reading, and the
+`hb_scope_end()` case now runs on a scope that has not expired. 300 runs, 0 failures.
+
+The asymmetry of the wait is why it is two milliseconds and not zero: waiting can only make the read later, and load
+can only make a monotonic clock advance further, so the fix is safe in the one direction that matters. A bound that
+load can cross in either direction is a bound that will cross, and the next person tempted to tighten this back to
+nothing should read that first.
+
+"Expired" and "closed" being two sentences for one page is the more interesting half, and it is the same shape as the
+two refusals that shared one sentence: the suite asserted one of them while the page could say either, so which
+sentence existed depended on a race nobody had written down. Both are now reached on purpose, which is what a suite
+is for.
 
 **39. No suite can install a signed token, so two refusals cannot be told apart.** `tests` **State:** open.
 `test_gate_out_of_scope` drives the real gate and asserts the record for a refused target, and it says in its own
