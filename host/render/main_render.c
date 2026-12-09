@@ -1155,6 +1155,33 @@ static int proto_bootanim(const char *which)
     return 0;
 }
 
+/* Q524 probe: what the input group holds, and whether a person can see it. A focused object whose
+ * own chain to the screen carries LV_OBJ_FLAG_HIDDEN is a cursor on a page that is not up. */
+static bool focus_visible(lv_obj_t *o)
+{
+    for (lv_obj_t *p = o; p; p = lv_obj_get_parent(p))
+        if (lv_obj_has_flag(p, LV_OBJ_FLAG_HIDDEN)) return false;
+    return true;
+}
+
+static void focus_report(const char *what, lv_obj_t *f)
+{
+    char text[96] = "(no child label: a tile draws its own)";
+    lv_area_t a = { 0, 0, 0, 0 };
+    if (!f) { printf("%s: nothing focused\n", what); return; }
+    const uint32_t n = lv_obj_get_child_count(f);
+    for (uint32_t i = 0; i < n; i++) {
+        lv_obj_t *ch = lv_obj_get_child(f, i);
+        if (lv_obj_check_type(ch, &lv_label_class)) {
+            snprintf(text, sizeof text, "%s", lv_label_get_text(ch));
+            break;
+        }
+    }
+    lv_obj_get_coords(f, &a);
+    printf("%s: '%s' at %d,%d..%d,%d visible=%s\n", what, text, (int)a.x1, (int)a.y1, (int)a.x2,
+           (int)a.y2, focus_visible(f) ? "yes" : "NO");
+}
+
 int main(int argc, char **argv)
 {
     if (!check_binary_is_fresh()) return 3;
@@ -1730,6 +1757,42 @@ int main(int argc, char **argv)
         settle(200);
         lv_obj_t *after = lv_group_get_focused(g);
         printf("editing|after_turn=%d moved=%d\n", (int)lv_group_get_editing(g), (int)(before != after));
+        return 0;
+    }
+
+    // "backfocus <app>": Q524's failing direction. Open an app, come back the way Back does, and
+    // print what the group holds - a cursor on the launcher is visible, a row of the page that was
+    // left is not. Same LVGL key path the encoder uses.
+    if (argc > 2 && !strcmp(argv[1], "backfocus")) {
+        const hb_app_t *a = hb_app_find(argv[2]);
+        if (!a) { fprintf(stderr, "render: no app '%s'\n", argv[2]); return 3; }
+        if (a->perms) hb_perm_grant(a->perms);
+        lv_group_t *g = hb_ui_group();
+        printf("group objects before: %u\n", (unsigned)lv_group_get_obj_count(g));
+        hb_ui_open_app(argv[2]);
+        settle(400);
+        printf("page after open: '%s'\n", hb_ui_current_app());
+        focus_report("focused in the app", lv_group_get_focused(g));
+        hb_ui_show_home();
+        settle(400);
+        printf("page after back: '%s'\n", hb_ui_current_app());
+        focus_report("focused after back", lv_group_get_focused(g));
+        /* What the encoder's click does to whatever holds the focus. A press on the launcher opens a
+         * tile; a press on a row of the page that was left is the same event delivered to a widget on a
+         * page nobody can see, and the page name after it says which of the two happened. */
+        if (getenv("HB_BACKFOCUS_PRESS")) {
+            lv_obj_t *fp = lv_group_get_focused(g);
+            if (fp) {
+                lv_obj_send_event(fp, LV_EVENT_CLICKED, NULL);
+                settle(400);
+                printf("page after press: '%s'\n", hb_ui_current_app());
+            }
+        }
+        lv_group_focus_next(g);
+        settle(150);
+        focus_report("focused after one turn", lv_group_get_focused(g));
+        printf("group objects after: %u\n", (unsigned)lv_group_get_obj_count(g));
+        if (getenv("HB_BACKFOCUS_DUMP")) dump("backfocus");   /* a frame only when asked, so a sweep run leaves none behind */
         return 0;
     }
 
