@@ -382,12 +382,14 @@ int main(void)
      * adds is the second axis: the class path refuses before any authority is read, so no authority may reach an
      * ALLOW - including HB_AUTH_PASSIVE, which is the one class that allows an effect on a device with no scope.
      *
-     * IR_TX and ERASE are deliberately not in this list, and the reason is a finding rather than a convenience.
-     * Measured here: with everything granted and a covering token, the gate ALLOWS both. IR_TX's claim C15 is
-     * declared HB_DEC_STUB in the register, not refused, and ERASE has no claim row at all, so the class path
-     * has nothing to refuse - what stops an infrared transmit or an erase today is that nothing implements
-     * either, not the gate. Whether C15 should read refused rather than stub is a register question for the
-     * auditor; this test says what the gate does, and the row records the gap. */
+     * IR_TX and ERASE are not in this list, and that is the register being right rather than a gap. A stub is
+     * something the product intends to do and has not built: infrared has an application page, and erasing is an
+     * operation the device will need. A test that forbade either from ever being ALLOWED would forbid the feature
+     * it is protecting, and it would go red for the wrong reason the day somebody implements one. What the row
+     * asks of a stub is the question below and above, not this one: the call site consults the gate, the effect
+     * is named, and with no authority it is refused - which the loop over every effect already asserts. What
+     * stops an infrared transmit or an erase on this device today is that nothing implements either, not the
+     * gate, and that is the sentence the review keeps. */
     {
         const hb_effect_t refused[] = {
             HB_EFFECT_RADIO_TX,

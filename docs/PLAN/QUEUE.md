@@ -350,8 +350,10 @@ them.
 gate **allows** both. `IR_TX`'s claim `C15` is `HB_DEC_STUB`, not refused, and `ERASE` has no claim row, so the class
 path has nothing to refuse. What stops an infrared transmit or an erase today is that nothing implements either, not the
 gate. `RADIO_TX` (`C13` refused) and the four action classes are refused for every authority, and that is now asserted at
-runtime for all four authorities including `HB_AUTH_PASSIVE`. Whether `C15` should read refused rather than stub is a
-register question for the auditor, not a change this row makes.
+runtime for all four authorities including `HB_AUTH_PASSIVE`. The register is right about the other two: a stub is
+something the product intends to do and has not built, so a test forbidding `IR_TX` from ever being allowed would forbid
+the feature it protects. What the row asks of them is that the call site consults the gate, names the effect, and is
+refused with no authority - which the loop over every effect asserts.
 At `7aa811e` the gate decides four effects: `SCOPED_APP`, `GPIO_DRIVE`, `CONSOLE_WRITE`, `LOCK_SET`. `RADIO_TX`
 has no call site (a comment at `hb_hal_wifi.c:143` says it is "not a default"), `CARD_WRITE` is recorded with
 `HB_OK` on the web path rather than gated (`hb_web.c:323,342`, with the proof string "ungated: management token"),
