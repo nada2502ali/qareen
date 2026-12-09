@@ -1,4 +1,4 @@
-// deps: ../../components/qareen/src/core/hb_sys.c ../../components/qareen/src/core/hb_time.c ../../components/qareen/src/core/hb_log.c ../../components/qareen/boards/hb_board_profile.c ../../components/qareen/interfaces/hb_hal_host.c ../../components/qareen/interfaces/hb_hal_pins.c ../../components/qareen/interfaces/hb_board_claims.c ../../components/qareen/interfaces/hb_radio.c ../render/stubs_time.c
+// deps: ../../components/qareen/src/core/hb_sys.c ../../components/qareen/src/core/hb_time.c ../../components/qareen/src/core/hb_log.c ../tests/stub_config_ram.c ../../components/qareen/boards/hb_board_profile.c ../../components/qareen/interfaces/hb_hal_host.c ../../components/qareen/interfaces/hb_hal_pins.c ../../components/qareen/interfaces/hb_board_claims.c ../../components/qareen/interfaces/hb_radio.c ../render/stubs_time.c
 // Q280: the clock's rule, on the host, where it had never run.
 //
 // hb_sys.c and hb_time.c were both excluded from the host build, so nothing that ran ever decided

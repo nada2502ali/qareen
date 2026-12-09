@@ -10,3 +10,4 @@ stub_log.c  a logging stub linked into the crypto suites, not a suite itself
 stub_hal.c  platform stubs (mutex, storage usage) linked into the suites that need them, not a suite itself
 stub_sys_delay.c  a stub the console suite links: hb_sys_delay_ms, one function, not a suite
 stub_sys_date.c  a one-function harness the evidence suites link: hb_sys_date_str, so a record's date field can be asserted without the whole board layer; not a suite
+stub_config_ram.c  a two-key RAM config the suites that link hb_log.c but cannot take stub_hal.c need, not a suite itself
