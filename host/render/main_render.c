@@ -1361,6 +1361,16 @@ static void give_the_harness_a_volume(void)
     setenv("HB_STORAGE_ROOT", root, 1);
 }
 
+/* A cheap whole-frame hash: two frames that hash the same are the same picture, which is how the lock case asks
+ * "did anything get drawn over the lock screen" without an accessor that would exist only for the probe. */
+static uint32_t fb_hash(void)
+{
+    const uint32_t *fb = hb_host_display_fb();
+    uint32_t h = 2166136261u;
+    for (long i = 0; i < (long)W * H; i++) { h ^= fb[i]; h *= 16777619u; }
+    return h;
+}
+
 int main(int argc, char **argv)
 {
     if (!check_binary_is_fresh()) return 3;
@@ -2027,6 +2037,52 @@ int main(int argc, char **argv)
     // path is the device's: the HAL's poll (here from HB_TYPE), hb_reader_map, and the indevs hb_input_indev creates
     // for this board's profile. Nothing here sends CLICKED itself, which is the point - the probes that do prove the
     // widget works, not that a person can reach it.
+    if (argc > 1 && !strcmp(argv[1], "backlocked")) {
+        /* Q581: what hb_ui_back() does while the lock is set. Any caller that reaches back while locked must leave
+         * the lock where it is; a fall-through to the launcher is the lock being left without the PIN. */
+        hb_ui_show_home();
+        settle(200);
+        (void)hb_lock_set("1234");
+        hb_ui_show_lock(false);
+        settle(200);
+        const uint32_t before = fb_hash();
+        hb_ui_back();
+        settle(200);
+        printf("backlocked|locked=%s|frame=%s\n", hb_lock_is_set() ? "yes" : "no",
+               fb_hash() == before ? "unchanged" : "changed");
+        return 0;
+    }
+
+    if (argc > 1 && !strcmp(argv[1], "hold")) {
+        /* HOLD: press the encoder key for HB_HOLD_PRESS_MS and report what the page did.
+         *
+         * The short press must leave the page where it was and the hold must go back, because a back that fires on a
+         * tap is worse than no back at all. On the lock (HB_HOLD_LOCKED=1) the hold must leave the lock showing: there
+         * is no accessor for "the lock screen is up", but the launcher's first tile exists only on the launcher, so
+         * its presence is the answer - if back fell through to home, the tile is there. */
+        const bool locked = getenv("HB_HOLD_LOCKED") != NULL;
+        hb_ui_show_home();
+        settle(200);
+        if (locked) {
+            (void)hb_lock_set("1234");
+            hb_ui_show_lock(false);
+        } else {
+            hb_ui_open_app("logs");
+        }
+        settle(200);
+        hb_input_indev_init_for(hb_profile_by_id(getenv("HB_BOARD")));
+        hb_input_indev_attach_group(hb_ui_group());
+        char before[64];
+        snprintf(before, sizeof before, "%s", hb_ui_current_app());
+        const int press = getenv("HB_HOLD_PRESS_MS") ? atoi(getenv("HB_HOLD_PRESS_MS")) : 0;
+        const uint32_t fb_before = fb_hash();
+        settle(press + 400);
+        printf("hold|press=%dms|locked=%s|before='%s'|after='%s'|frame=%s|indev=%s\n",
+               press, locked ? "yes" : "no", before, hb_ui_current_app(),
+               fb_hash() == fb_before ? "unchanged" : "changed", hb_input_indev_kind());
+        return 0;
+    }
+
     if (argc > 1 && !strcmp(argv[1], "presspath")) {
         /* Q554 closed follow-up: the census, not just a CLICKED count. The first run of this probe reported clicks=0 beside
          * opens=1 - a press that plainly worked and a counter that plainly did not count it - and a zero like that

@@ -225,7 +225,9 @@ static size_t s_type_i;
 static bool s_down;
 
 void hb_hal_input_init(void) { s_type = getenv("HB_TYPE"); s_type_i = 0; s_down = false; }
-bool hb_hal_input_present(void) { return s_type && s_type[0]; }
+/* The hold probe presses a key too, and it sets no HB_TYPE: input is present when the harness has been given
+ * something to feed it, by typing or by holding. */
+bool hb_hal_input_present(void) { return (s_type && s_type[0]) || getenv("HB_HOLD_PRESS_MS") != NULL; }
 void hb_hal_input_poll(hb_input_state_t *out)
 {
     if (!out) return;
@@ -234,6 +236,23 @@ void hb_hal_input_poll(hb_input_state_t *out)
      * lets the harness say how long; without it the host poll is instant and the two indevs always agree on
      * the tick, which is the one condition under which the reader's cache cannot fail. */
     if (getenv("HB_POLL_COST_MS")) lv_tick_inc((uint32_t)atoi(getenv("HB_POLL_COST_MS")));
+    /* HOLD probe: a press that stays down for HB_HOLD_PRESS_MS of harness time and then releases. The typing path
+     * below presses for one poll and lets go, which cannot express a hold at all - and a gesture that needs a
+     * sustained press is not testable with an input that never sustains one. */
+    const char *hold_ms = getenv("HB_HOLD_PRESS_MS");
+    if (hold_ms) {
+        static int left = -1;
+        const int total = atoi(hold_ms) / 10;
+        if (left < 0) left = total;
+        if (left > 0) {
+            left--;
+            out->key = HB_KEY_PRESS;
+            out->pressed = true;
+            out->pressed_edge = (left == total - 1);
+            return;
+        }
+        return;     /* released: no key, nothing pressed */
+    }
     if (!s_type) return;
     /* A key goes down and comes up: a surface that stays pressed for the whole word is one press as far as a widget
      * is concerned, and it typed one letter and stopped. */
