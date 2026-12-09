@@ -188,12 +188,17 @@ Phase 1 findings marked `[CHANGES-PLAN]` in `docs/RESEARCH/` (10 in
 01-security-foundations, 14 in 04-lessons). Each becomes a decision below; where
 one contradicts code already written, the code changes, not the finding.
 
-**D35. Signed update chain, no unsigned path.** Secure Boot v2 (RSA-3072 PSS
+**D35. Signed update chain, no unsigned path - the release target, not unit one.** Secure Boot v2 (RSA-3072 PSS
 SHA-256, public key digest in an eFuse slot with revocation bits) plus a
 separately signed manifest (ECDSA P-256 over SHA-256) carrying hw_target, image
 hash, version, min_secure_version, rollback_counter, min_bootloader and key_id.
 hw_target is checked before any flash write. The SD update path goes through the
 same verifier; there is no "just flash this .bin" route.
+
+**This is the release target, not the state of the first unit.** It applies to a unit only once three things exist,
+and none of them exists today: a signer (item 14 - nothing in the tree can sign), an over-the-air update path (release
+mode leaves no other way to put an image on the unit), and a recorded key ceremony (where the signing key lives, who
+holds the spare digests, what is written down at provisioning). D130 records the decision for unit one.
 
 **D36. A/B with health check for rollback; eFuse secure_version reserved for
 security fixes.** CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE gives unlimited rollback
@@ -221,8 +226,10 @@ export carries the public key and a verification script. Each record carries a
 monotonic counter, boot id and an explicit time-source field; filesystem
 timestamps are never trusted. Hash chain rather than Merkle, on purpose.
 
-**D42. One key per device, in eFuse, public half recorded at provisioning.**
-No fleet-wide secret anywhere in the firmware; revocation happens at the server.
+**D42. One key per device, in eFuse, public half recorded at provisioning - at release, not on unit one.**
+No fleet-wide secret anywhere in the firmware; revocation happens at the server. The eFuse half of this decision
+begins with the first unit that goes through the D35 ceremony; until then the device key is the one the tree holds
+and no fuse is burned (D130).
 
 **D43. Every radio feature reports a measured result.** Frames observed, frames
 acknowledged, effect confirmed. A feature refuses to print "done" when it only
@@ -3470,3 +3477,14 @@ quietly becoming true - which is the failure mode a guard hides, because it look
 The rule: when a row, a branch or a check cannot be reached, do not keep it as insurance. Either delete it and assert
 the fact that made it unreachable, or make it reachable. A guard that only looks like one is the same defect as a
 checker that plants what it scans for.
+
+**D130. The first unit burns nothing. (owner's decision, 2026-12-09)**
+The first physical unit runs the firmware as it is: secure boot and flash encryption off, no eFuse bit written, no
+rollback counter burned. Reasons, in his order: no board exists, so nothing in this tree is evidence for the
+encrypted options; eFuse bits are one-way; and release mode (D35) needs the signer, the over-the-air update path and
+the recorded key ceremony, none of which exist. Cost to reverse: nothing, because nothing is burned.
+
+What this does not decide: moving a physical unit to development-mode encryption or to release mode is his explicit
+decision at that time, taken on that unit with the ceremony in front of him, not something this tree may do on its
+own. `docs/RECOVERY.md` stays true for every unit this firmware ships to, and the release target in D35, D36 and D42
+is what has to exist before any unit is put through it.

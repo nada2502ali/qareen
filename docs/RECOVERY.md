@@ -15,9 +15,9 @@ the silicon documentation and marked as unverified where that matters.
   "erase otadata and fall back to factory" advice found online does not apply
   here: with no factory partition there is nothing to fall back to. Keep the
   increment ladder for security fixes only.
-- **Secure Boot and flash encryption are never enabled by this firmware**, and no
-  fuses are burned. If a unit arrives with them on, this procedure does not apply
-  to it.
+- **Secure Boot and flash encryption are not enabled by this firmware as it
+  ships, and no fuses are burned** (D130, 2026-12-09: the first unit burns
+  nothing). If a unit arrives with them on, this procedure does not apply to it.
 
 ## 1. Software recovery, when the app still runs
 
@@ -83,7 +83,9 @@ than the native USB port.
 ## 4. What this procedure cannot do
 
 - It cannot recover a unit with Secure Boot enabled and a lost signing key. That
-  is the point of Secure Boot, and it is why this firmware does not turn it on.
+  is the point of Secure Boot, and it is why this firmware as it ships does not
+  turn it on: the release target that does (D35) needs a signer, an over-the-air
+  update path and a recorded key ceremony first (D130).
 - It cannot promise the filesystem survives: a power cut during a write is still
   a power cut. Config lives in NVS, which commits each write itself. Captures on
   the card are written straight to their final name, so a cut mid-write can leave

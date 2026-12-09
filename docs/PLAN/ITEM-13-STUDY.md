@@ -57,3 +57,10 @@ One decision from the owner: A, B or C for unit one. Until it is made the build 
 stays true. This row is not closed by a document edit; it closes when the decision is recorded in
 `docs/DECISIONS.md` with its date and the contradicting side is changed to match. Nothing in this study was
 implemented.
+
+## Closed 2026-12-09: option A
+
+The owner chose A: the first unit burns nothing. Recorded as D130 in `docs/DECISIONS.md`, with the reasons in his
+words' order and the line that moving a unit to B or C is his explicit decision at that time, on that unit. D35 and
+D42 now say they are the release target and name the three preconditions; `docs/RECOVERY.md` says "as it ships"
+rather than "never", so the recovery procedure and the release target no longer contradict each other.
