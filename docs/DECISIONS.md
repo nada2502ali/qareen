@@ -3771,6 +3771,12 @@ ever written a sealed record, so version 1 is the first format and there is noth
 for the next format, not for a lost one. If a future change cannot be read back by the build that wrote it, the
 decision for that change says so explicitly, and a clear refusal is worth more than a silent misread.
 
+The three checks are not interchangeable and the format keeps all of them: the tag is keyed and is the only check an
+attacker cannot satisfy; the container header's digest is a hash of the plaintext, so it cannot be recomputed from
+ciphertext and it sits in the AAD, where changing it breaks the tag; the record header's digest sits outside the seal
+and therefore catches the device being wrong (a writer that sealed the wrong plaintext, or an edited header), not an
+attacker being clever. Removing the second to make the first the whole story would be tidiness bought with coverage.
+
 Cost to reverse: a reader that guesses at an unknown version would open records it does not understand and report a
 shape it invented. Refusing costs the ability to open a record from a build this one does not know, which is a
 support question; misreading costs the evidence.

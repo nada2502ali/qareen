@@ -64,6 +64,16 @@ before any crypto runs. No shipped build has ever written a sealed record - seal
 is the first format and there is nothing older to migrate. If a later build changes the body's shape it bumps the
 version, and a build that reads the old version says so by name rather than parsing it as the new one.
 
+**The three checks, and what each one is for.** The tag is keyed and covers the whole header and the whole payload: it
+is the only check an attacker cannot satisfy, and it is what makes the refusal a tag refusal rather than a wrong
+answer. The container header's digest is a hash of the **plaintext**, so an attacker holding only ciphertext cannot
+recompute it - and because the digest sits in the AAD, changing it breaks the tag before the digest is ever compared.
+The record header's digest is **outside the seal**: it is readable and writable by anything that can touch the file,
+and it exists to catch a writer bug or a record-header edit, which it does by being compared with the plaintext after
+the tag passes. So the record's integrity rests on the tag, the digest in the header is a second check inside the
+seal that catches a class the tag does not (a writer that produced the wrong plaintext), and the digest outside the
+seal catches nothing an attacker is prevented from doing - it catches the device itself being wrong.
+
 **A record on the card is sealed, and a reader refuses a plaintext one by name.** The metadata file the writer
 produces is a QREC record; a file that opens with `{` or `[` is a plaintext record and is refused as
 `HB_RECORD_ERR_PLAINTEXT`, naming the record. The reader decides from the bytes, never from which code path wrote
