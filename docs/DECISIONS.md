@@ -3616,3 +3616,39 @@ therefore has two outcomes that are both visible in the record: opened because t
 yet), or opened by an operator who was told it did not. Cost to reverse: an ordinary open of a case with records now
 fails on a card this build cannot vouch for, which on the host is every such card - the suites that re-open a case to
 force a chain re-read use the override, and that is the honest description of what they are doing.
+
+## D132 - a record that cannot be written is absent and named, never half on the card
+
+Item 25's first question: what happens when the card fills mid-write. The two writers answer it in different ways
+today, and the difference is the decision.
+
+**The record path is already atomic.** `hb_store.c:144-157` writes to `<path>.tmp`, requires `fwrite` to return the
+full length, then `fflush`, then `fsync`, and only then renames; a short write or a failed flush/fsync removes the
+temporary file and returns an error, and the rename is never attempted. So a full volume cannot leave a half-record:
+the card either gains a whole record or gains nothing.
+
+**What it cannot do is say why.** The failure comes back as the generic `HB_ERR` (hb_store.c:152-156), the same value
+an I/O error returns, so the page cannot tell "the volume is full" from "the volume refused the write". A person
+standing at the device with a full card and a person with a failing card read the same sentence, and neither is the
+sentence the log path already knows how to write.
+
+**The log path is where the room is kept.** `hb_log.c:192-220` stops writing at 512 KB free with 64 KB hysteresis,
+counts the drop, closes its handle, and says so on the ring in both directions; a volume it cannot measure is treated
+as full. That floor is the reservation the record needs, and it is why the record writer does not have to reserve
+anything itself.
+
+Decision:
+
+1. The record write keeps its atomic shape. Nothing about a full volume may produce a partial file, and the rename
+   stays the commit point.
+2. A write that fails for want of space returns a distinct result, not `HB_ERR`, so every caller can name it. The
+   distinction is made where the errno still exists - at the `fwrite`/`fsync` that failed - and not by asking the
+   volume afterwards, because the volume's answer changes while the question is asked.
+3. The page says it in the log's own words. The log already prints "storage under 512 KB free: the log stopped
+   writing to the card"; the record's refusal says the same thing about the record, in the same shape.
+4. The floor is not duplicated. The log keeps the reserve; the record writer refuses by name when it arrives at a
+   card that has none left.
+
+Cost to reverse: callers that treat every failure alike now have a second value to handle, and a caller that ignores
+it still behaves as it does today - the record is absent, not partial. The failure this prevents is the one that
+cannot be seen: a record that looks written on the page and is not on the card.
