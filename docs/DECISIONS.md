@@ -3509,3 +3509,10 @@ The trust scan treats a fingerprint that a later chain record names as "old" as 
 replaced key reads as corrupt, not trusted. The records carry no clock, so the scan cannot tell "retired, then trusted
 again" from "retired". Trusting a retired key again is therefore refused; a new key has to be used. Cost to reverse:
 order the records by the case index and let the newest one decide. Q521.
+
+**D134. The rows decide the words on the axes line. (on his reading, 2026-12-09)**
+The header's row count is the only decision about which axes text is drawn: the full words when they fit the rows,
+the abbreviations only when they do not. A narrow panel may spend two rows on the full words, every other panel one.
+The second decision, taken at draw time and asking whether the words fitted a single line, is gone; it is what made
+the 170 px header reserve two rows and fill one. Cost to reverse: restore the second test in `axes_draw()`, and the
+empty band with it. He can overturn this.

@@ -2,7 +2,7 @@
 
 **Which question this answers:** what to do next, and why in that order. The roadmap is `docs/PLAN/MASTER.md`; `docs/PLAN/QUEUE-FOUR-PHASES.md` is a record of the replaced ordering.
 
-73 items: 41 closed, 2 partly done, 30 open, counted from the **State:** line on each item below, at ced4346.
+73 items: 42 closed, 2 partly done, 29 open, counted from the **State:** line on each item below, at 2189170.
 
 Register: generated from the ledger under `docs/AUDIT` by `gen_register.py`, and `check_register.py` refuses a hand
 edit to it. Its counts are the ledger's and are not these. The two sets are different things and are not added
@@ -602,7 +602,8 @@ boundaries; `hb_app_body_snap()` runs on `LV_EVENT_SCROLL_END` and the harness c
 shows what a person sees after the drag settles rather than an offset no finger leaves the page at.
 *Why here:* it blocked the honest verification of other rows - 11f's sentence could not be framed while it stood.
 
-**11v. The narrow board's header spends more height than the content it labels.** `tree` **State:** open.
+**11v. The narrow board's header spends more height than the content it labels.** `tree` **State:** closed @ 2189170.
+**Closed at `2189170`, his reading recorded as D134.** The header reserved two rows for the axes line on a narrow panel and drew one line in them, because the row count came from page_budget asking how many rows the full words needed while axes_draw asked whether they fitted on ONE line and folded when they did not. The second row drew nothing: that was the empty band under the pill, and the line was abbreviated on top of it. One decision now - the rows decide the words. Measured on the frames: t-embed and t-display-s3 (170x320) header 90 unchanged, axes two rows reading OBSERVED NONE / CONFIRM NONE where one of two rows read OBS NONE / CF NONE; t-deck (320x240) header 53 and one axes row, unchanged; cardputer (240x135) has no header band, unchanged. The height itself did not shrink: 90 is three facts at 170 px (title 30, pill 22, two axes rows 34, two 2 px gaps), and giving the record more would mean dropping one of them. What the record was losing was a row that drew nothing. Original text:
 On the 170x320 board the Mission Center header truncates to `OBS NONE / CF NONE`, the UNPROVEN pill drops onto its own
 line, and the band between the header and `ASSESSMENT SCOPE` is empty - the header is taking height the record needs.
 Found by looking at the narrow scroll frame from `f6295e6`; it is the header, not the scroll. Fix in the header's own
