@@ -30,6 +30,12 @@
 #include "hb_crypto.h"
 #include "hb_evidence.h"
 
+/* Q586: the gate re-derives presence from the lock, and this suite asks what the record says about a refused
+ * target. The lock is a neighbour with its own suites; the presence it would report is not what is under test
+ * here, and saying so is better than linking a module whose state this suite never sets. */
+void hb_lock_presence_note(void) { }
+bool hb_lock_presence_proved(uint32_t window_ms) { (void)window_ms; return false; }
+
 /* The services this suite is not testing. Named, so a reader can see what was replaced: the boot state, the
  * operator's permissions and the clock's source are inputs to the gate's decision here, not subjects of it. The
  * clock's value comes from stub_hal.c, which already answers it. */
