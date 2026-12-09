@@ -142,6 +142,7 @@ GATES := \
   result-codes="QAREEN_ROOT=../.. python3 ../tests/check_result_codes.py" \
   absence-proof="QAREEN_ROOT=../.. python3 ../tests/check_absence_proof.py" \
   token-display="QAREEN_ROOT=../.. python3 ../tests/check_token_display.py" \
+  token-display-selftest="python3 ../tests/check_token_display.py --selftest" \
   web-token-transport="QAREEN_ROOT=../.. python3 ../tests/check_web_token_transport.py" \
   device-compile="QAREEN_ROOT=../.. python3 ../tests/check_device_compile.py" \
   device-build="QAREEN_ROOT=../.. bash ../tests/device_build.sh" \

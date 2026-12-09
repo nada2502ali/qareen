@@ -24,7 +24,48 @@ SRC = os.path.join(ROOT, "components/qareen/src")
 ALLOW = {}
 
 
+TERN = re.compile(r"(\w+)\s*\?\s*hb_netmgr_token\(\)\s*:\s*\"[^\"\n]*\"")
+
+
+def site_ok(text, lineno):
+    """A UI call site is masked only if the value handed on is chosen by a flag that is false by default:
+    `flag ? hb_netmgr_token() : "<literal>"`, where `flag` is a file static with no initialiser or = false.
+    Words on the line (mask, hidden) decide nothing: the value is read, not the vocabulary."""
+    line = text.splitlines()[lineno - 1]
+    m = TERN.search(line)
+    if not m:
+        return False, "the token is not the taken-only-on-a-flag branch of a conditional with a literal mask"
+    flag = m.group(1)
+    d = re.search(r"^\s*static\s+(?:bool|int)\s+%s\s*(=\s*([^;]+))?;" % re.escape(flag), text, re.M)
+    if not d:
+        return False, "flag %s is not a file static declared in this file" % flag
+    if d.group(2) is not None and d.group(2).strip() not in ("false", "0"):
+        return False, "flag %s defaults to %s, so the token is drawn on first entry" % (flag, d.group(2).strip())
+    return True, ""
+
+
+def selftest():
+    base = ("static bool %s%s;\nconst char *f(void){ return %s ? hb_netmgr_token() : \"masked\"; }\n")
+    cases = [
+        ("default false passes", base % ("shown", "", "shown"), True),
+        ("explicit false passes", base % ("shown", " = false", "shown"), True),
+        ("default true fails (masked word in untaken branch)", base % ("shown", " = true", "shown"), False),
+        ("inverted branch fails", "static bool shown;\nconst char *f(void){ return shown ? \"masked\" : hb_netmgr_token(); }\n", False),
+        ("bare call with the word on the line fails", "void f(void){ hb_label(p, hb_netmgr_token(), 0); /* masked */ }\n", False),
+    ]
+    bad = 0
+    for name, text, want in cases:
+        ln = next(i for i, l in enumerate(text.splitlines(), 1) if "hb_netmgr_token(" in l)
+        got = site_ok(text, ln)[0]
+        print("  %s: %s" % ("ok  " if got == want else "BAD ", name))
+        bad += got != want
+    print("check_token_display selftest: %d/%d" % (len(cases) - bad, len(cases)))
+    return 1 if bad else 0
+
+
 def main():
+    if "--selftest" in sys.argv:
+        return selftest()
     if not os.path.isdir(SRC):
         print("check_token_display: no source at %s" % SRC)
         return 1
@@ -36,19 +77,20 @@ def main():
             path = os.path.join(dirpath, fn)
             rel = os.path.relpath(path, ROOT)
             in_ui = "/ui/" in rel.replace(os.sep, "/") or rel.endswith("screen_settings.c")
-            for i, line in enumerate(open(path, encoding="utf-8", errors="replace").read().splitlines(), 1):
+            text = open(path, encoding="utf-8", errors="replace").read()
+            for i, line in enumerate(text.splitlines(), 1):
                 if "hb_netmgr_token(" not in line or line.lstrip().startswith(("*", "//")):
                     continue
                 sites.append((rel, i, line))
                 if not in_ui:
                     continue
-                masked = re.search(r"mask|hidden|\*\*\*|redact", line, re.I)
-                if masked:
+                ok, why = site_ok(text, i)
+                if ok:
                     continue
                 if any(rel == f and frag in line for (f, frag) in ALLOW):
                     continue
-                failures.append("%s:%d draws the management token with no masking: %s"
-                                % (rel, i, line.strip()))
+                failures.append("%s:%d draws the management token with no masking (%s): %s"
+                                % (rel, i, why, line.strip()))
 
     if not sites:
         print("check_token_display: no call site of hb_netmgr_token() found - the scan looked at %s" % SRC)

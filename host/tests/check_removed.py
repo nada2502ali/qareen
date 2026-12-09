@@ -50,6 +50,9 @@ def files_under(path):
 
 
 def main():
+    if not REMOVED:
+        print("check_removed: the REMOVED list is empty - an empty set is not a pass (Q439)")
+        return 1
     bad, scanned = 0, 0
     for pattern, scope, why in REMOVED:
         rx = re.compile(pattern)

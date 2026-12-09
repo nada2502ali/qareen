@@ -231,10 +231,10 @@ def break_rollback_boundary(root):
 
 
 def break_token_display(root):
-    """A screen that prints the token in the clear."""
+    """The syntax is kept and the behaviour is not: the reveal flag defaults to true, so the token is drawn on
+    first entry while the word 'masked' still sits on the line in the branch that is not taken."""
     rel = "components/qareen/src/ui/screen_settings.c"
-    _sub(root, rel, 'return s_token_shown ? hb_netmgr_token() : "masked - press Reveal";',
-         "return hb_netmgr_token();")
+    _sub(root, rel, "static bool s_token_shown;", "static bool s_token_shown = true;")
 
 
 def break_absence_proof(root):

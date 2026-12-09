@@ -40,6 +40,9 @@ def main():
     if not os.path.isdir(ROOT):
         print("check_rollback_boundary: no tree at %s" % ROOT)
         return 1
+    if not REQUIRED:
+        print("check_rollback_boundary: the REQUIRED list is empty - an empty set is not a pass (Q439)")
+        return 1
     failures = []
     checked = 0
     for rel, needles, what in REQUIRED:
