@@ -1,4 +1,5 @@
 #include "hb_widgets.h"
+#include "hb_bootfault.h"
 #include "hb_strip_fit.h"
 #include "hb_toolkit.h"
 #include "hb_hal.h"
@@ -263,6 +264,12 @@ static void strip_fit(lv_obj_t *bar);
  * it sheds in. */
 static lv_obj_t *s_strip_bar;
 static lv_obj_t *s_strip_note;   /* Q286: what did not fit, in the one surface every page carries */
+/* Q573: a boot fault that outlives the boot page. The strip is the one surface every page carries, so a device
+ * that could not read its settings store - no PIN, the default permission mask - says so on every page instead of
+ * on one line for one dwell. Latched, never shed, and it wins over the fit note: a bar that drops this to fit a
+ * glyph has kept the wrong fact. */
+static char s_fault_text[48];
+static void strip_note_draw(const char *text);   /* Q573: the bar draws the fault through the note path */
 /* The full wording the page set, kept here because the strip may draw only its first word: on a 170 px panel
  * the note and the clock cannot both have their width, and the note gives up its number before the bar gives
  * up the time. Restoring it needs the words the chip no longer holds. */
@@ -349,6 +356,12 @@ lv_obj_t *hb_status_bar(lv_obj_t *parent)
     lv_obj_set_style_border_width(s_strip_note, 1, 0);
     lv_obj_set_style_border_color(s_strip_note, hb_hex(HB_C_WARN), 0);
     lv_obj_add_flag(s_strip_note, LV_OBJ_FLAG_HIDDEN);
+    /* Q573: latched here, once per bar, from the same note the boot page reads. */
+    snprintf(s_fault_text, sizeof s_fault_text, "%s", hb_boot_fault());
+    if (s_fault_text[0]) {
+        strip_note_draw(s_fault_text);
+        lv_obj_clear_flag(s_strip_note, LV_OBJ_FLAG_HIDDEN);
+    }
 
     /* The right cluster is placed, not flexed: as a flex child it was laid out at 226..225 - a negative
      * width - with its children a hundred pixels to its left, so the clock and the battery were never drawn
@@ -576,7 +589,8 @@ void hb_strip_owner_state(int *hidden, int *compacted)
 
 static void strip_note_draw(const char *text)
 {
-    snprintf(s_note_drawn, sizeof s_note_drawn, "%s", text);
+    if (s_fault_text[0]) text = s_fault_text;
+    snprintf(s_note_drawn, sizeof s_note_drawn, "%.*s", (int)(sizeof s_note_drawn - 1), text);
     hb_chip_set_text(s_strip_note, text);
     lv_obj_t *l = lv_obj_get_child(s_strip_note, 0);
     if (l) lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
@@ -657,8 +671,14 @@ void hb_status_bar_note(const char *text)
     if (!s_strip_note) return;
     if (!text || !text[0]) {
         s_note_text[0] = '\0';
-        s_note_drawn[0] = '\0';
-        lv_obj_add_flag(s_strip_note, LV_OBJ_FLAG_HIDDEN);
+        if (s_fault_text[0]) {
+            /* Q573: a page clearing its own fit note does not clear the boot fault. */
+            strip_note_draw(s_fault_text);
+            lv_obj_clear_flag(s_strip_note, LV_OBJ_FLAG_HIDDEN);
+        } else {
+            s_note_drawn[0] = '\0';
+            lv_obj_add_flag(s_strip_note, LV_OBJ_FLAG_HIDDEN);
+        }
     } else {
         snprintf(s_note_text, sizeof s_note_text, "%s", text);
         strip_note_draw(s_note_text);
