@@ -1827,6 +1827,29 @@ int main(int argc, char **argv)
         return 0;
     }
 
+    // "backprobe <app>": Q552. Open an application page and drive the group the way a knob does - turn to
+    // the last object in the cycle and press it - so the question "can a person leave this page with no
+    // touch screen" is measured through LVGL's own key path rather than read off the source. The back
+    // control is added to the group after the page's own rows, so the last object in the cycle is it.
+    if (argc > 2 && !strcmp(argv[1], "backprobe")) {
+        hb_ui_show_home();
+        hb_ui_open_app(argv[2]);
+        settle(200);
+        lv_group_t *g = hb_ui_group();
+        const uint32_t n = g ? lv_group_get_obj_count(g) : 0;
+        printf("app page '%s': group objects %u, back control in the cycle: %s\n",
+               hb_ui_current_app(), (unsigned)n, hb_ui_back_in_group() ? "yes" : "no");
+        if (g && hb_ui_back_in_group()) {
+            lv_group_focus_obj(hb_ui_back_object());
+            settle(120);
+            /* What the encoder indev sends on release, the same call the launcher's press uses above. */
+            lv_obj_send_event(hb_ui_back_object(), LV_EVENT_CLICKED, NULL);
+            settle(250);
+        }
+        printf("after pressing the back control: page '%s'\n", hb_ui_current_app());
+        return 0;
+    }
+
     // "focus N": drive the launcher the way an encoder does - LVGL's own key
     // path, the same one the indev calls - so the frames prove that a person can
     // move the cursor and open an app, not merely that a tile was drawn.

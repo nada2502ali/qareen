@@ -145,6 +145,44 @@ const char *hb_ui_back_where(void)
     return w ? w : "";
 }
 
+/* Q552: the back control is an icon in the page header with a CLICKED callback, which a touch panel can
+ * press and an encoder cannot reach - it was never in the group, and no key on any board is read as Back.
+ * On a board with no touch that left an application page with no exit at all. The control joins the group
+ * for as long as the application page is the page on screen, so the dial can reach it and press it like any
+ * other control; on the launcher and the other pages it stays out of the cycle, where a Back that goes
+ * nowhere would only be one more stop. */
+static bool s_back_in_group;
+
+static lv_obj_t *tagged_back(lv_obj_t *root)
+{
+    if (!root) return NULL;
+    if (lv_obj_has_flag(root, HB_BACK_TAG)) return root;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(root); i++) {
+        lv_obj_t *f = tagged_back(lv_obj_get_child(root, (int32_t)i));
+        if (f) return f;
+    }
+    return NULL;
+}
+
+static void back_follow_page(lv_obj_t *page)
+{
+    lv_group_t *g = hb_ui_group();
+    if (!g) return;
+    lv_obj_t *b = tagged_back(s_app_header);
+    if (!b) return;
+    if (page == s_app) {
+        if (!s_back_in_group) { lv_group_add_obj(g, b); s_back_in_group = true; }
+    } else if (s_back_in_group) {
+        lv_group_remove_obj(b);
+        s_back_in_group = false;
+    }
+}
+
+/* Q552: the control and whether it is in the cycle, so a harness can focus it the way a knob would and a
+ * checker can ask the question without knowing the tag. */
+lv_obj_t *hb_ui_back_object(void) { return tagged_back(s_app_header); }
+bool hb_ui_back_in_group(void) { return s_back_in_group; }
+
 static void page_show(lv_obj_t *page)
 {
     /* Entering Settings is a new visit, and a revealed credential does not survive it. This is the one
@@ -162,6 +200,7 @@ static void page_show(lv_obj_t *page)
     lv_obj_t *pages[HB_UI_PAGE_COUNT];
     pages_all(pages);
     s_cur_page = page;
+    back_follow_page(page);
     for (int i = 0; i < HB_UI_PAGE_COUNT; i++) {
         if (!pages[i]) continue;
         if (pages[i] == page) {
