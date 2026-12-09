@@ -49,4 +49,4 @@ installer.
 
 Two smaller ones: the plan's step 1 asked for a suite before the module existed, which is not a red direction, it
 is a compile error - the red direction is the version that always answers FIRST; and `card init` has to write the
-marker, read it back and re-decide before it reports success, or it is Q373's shape with a card in it.
+marker, read it back and re-decide before it reports success, or it is the shape Q373 closed: a write with no read-back proves nothing, and here it would prove it about a card.
