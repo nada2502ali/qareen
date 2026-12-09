@@ -44,22 +44,56 @@ existing one.
 | signature | yes in length terms | RSA-3072 means 384 bytes |
 | head | order only | what it covers - the chain head hash, the count, both - is not recorded |
 
-## What is missing, and why I am not guessing it
+## The format, defined here as version 1
 
-The station's file is a byte-for-byte contract with a program that is not in this tree. Every unknown above is a
-width or an ordering inside that contract, and a wrong one does not fail loudly: it produces a checkpoint that the
-station refuses, or worse, one that a different reader accepts while disagreeing about where the signature starts.
-The row itself calls this error class - "a checkpoint misread is a chain verdict that is wrong".
+The station's field list records an order and no widths. Rather than guess a contract with a program that is not in
+this tree, this build defines the format itself, as version 1, with the reasoning for each choice written down. A
+station that already writes QRCK1 is then a different version rather than a silent disagreement: the reader refuses a
+version it does not know by name, and nothing misreads.
 
-So the layout needs to come from the station's own specification, not from this side's reading of the row's field
-list. The three unknowns that block implementation:
+All multi-byte fields are little-endian, matching the key id the old shape already used.
 
-1. the magic's exact bytes and the version's width and value;
-2. the width and endianness of the algorithm field and of the signature length;
-3. what `head` contains, and therefore what the signature is computed over.
+| offset | field | width | value in version 1 | why |
+| --- | --- | --- | --- | --- |
+| 0 | magic | 4 | `QRCK` (0x51 0x52 0x43 0x4B) | four printable bytes that read as the name; a small key id can never equal them, see below |
+| 4 | version | 1 | `1` | one byte is enough for a format that changes by adding a version, not by counting |
+| 5 | key id | 4 | little-endian, the id of the key the station signed with | the width the old shape already used, so the reader's key lookup does not change |
+| 9 | algorithm | 1 | `1` = RSA-3072 with SHA-256 | one byte, and a value this build does not have is a refusal by name, not an assumption |
+| 10 | signature length | 2 | `384` for algorithm 1 | two bytes because a signature length is a count of bytes and 384 does not fit in one |
+| 12 | head | 32 | SHA-256 of the chain head | fixed width: a hash whose length varies cannot be signed over unambiguously |
+| 44 | signature | signature length | the station's signature over the signed region | last, so the region it covers is everything before it |
 
-Everything else in this item can be designed now, and is below, so that the answer drops into a shape rather than
-starting a design.
+Total for algorithm 1: 44 + 384 = **428 bytes**.
+
+**What the signature covers, exactly.** The signature is over bytes 0 through 43 inclusive: magic, version, key id,
+algorithm, signature length and head, in that order, and nothing else. The signature field itself is not covered,
+which is what lets the region be defined without the signature and keeps a reader from having to guess where it
+starts. This is stated here because a signature that covers the wrong range still verifies: it is the failure nobody
+sees, and the truncation sweep below is what proves the range.
+
+**Why the magic cannot collide with an old-shape key id.** An old checkpoint's first four bytes are a key id. Read as
+little-endian, `QRCK` is 0x4B435251, which is over a billion; key ids are small counters. The collision is impossible
+in practice and the constraint is written here rather than left to be rediscovered, so that whoever allocates key ids
+knows the boundary.
+
+**Refusals, each by name and each with what was read:**
+
+| what the file is | verdict | sentence says |
+| --- | --- | --- |
+| no file | `HB_ERR_CHAIN_UNSIGNED` | no signed head checkpoint, proved by the path being absent |
+| first four bytes `QRCK`, version not 1 | `HB_ERR_CHAIN_UNREADABLE` | the version it read, and that this build reads version 1 |
+| algorithm not 1 | `HB_ERR_CHAIN_UNREADABLE` | the algorithm id it read, and that this build has only RSA-3072 |
+| signature length not what the algorithm implies | `HB_ERR_CHAIN_UNREADABLE` | the length it read and the length the algorithm implies |
+| shorter than 44 bytes, or shorter than 44 plus its own signature length | `HB_ERR_CHAIN_UNREADABLE` | the byte count it read (Q371's rule: present and unusable is not absent) |
+| longer than the format allows | `HB_ERR_CHAIN_UNREADABLE` | the byte count it read, and the maximum |
+| not `QRCK` | parsed as the old shape, with all four of its verdicts | which shape it read |
+
+**Which side writes it.** The device writes the checkpoint it received: the station signs, the device validates and
+writes. That is a decision, and it has a cost worth stating - the device cannot produce a checkpoint on its own, so a
+card is never checkpointed until a station has seen it, and the window between a head being written and a signature
+arriving is not something this format closes. The alternative, the device writing the head and the station returning
+a signature for the device to append, would close that window and needs a second write path and a station that
+answers; it is written down here so the choice is visible rather than implied.
 
 ## Design that does not depend on the unknown bytes
 
@@ -81,8 +115,9 @@ who copies a checkpoint to the station is the person who needs to know which sha
 when the absence is claimed, or the verdict is not "unsigned".
 
 **The writer.** New function in `hb_evidence.c` beside the reader, writing the QRCK1 blob into `chain.sig` for the
-current case, taking the key id and the signature from its caller - the device does not sign its own head (Q96), so
-the signature is an input, not something this function computes. It refuses to write when the chain does not agree
+current case, taking the finished blob from its caller and validating it against the layout above before writing a
+byte - the device does not sign its own head (Q96), so the signature is an input, not something this function
+computes, and a blob this build cannot read is a blob it does not write. It refuses to write when the chain does not agree
 with the card, for the same reason the record writer does, and it writes to a temporary name and renames, so a power
 cut cannot leave a half checkpoint where a whole one used to be.
 
