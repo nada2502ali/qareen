@@ -280,7 +280,7 @@ static void row_draw_cb(lv_event_t *e)
         // option row was missing. Registering here puts every row in the same
         // report as the rest of the page.
         hb_lay_add("row.label", &a, c->lf ? (int)lv_text_get_width(c->label, (uint32_t)strlen(c->label), c->lf, 0) : 0,
-                   HB_LAY_STRING, reserve && (int)lv_text_get_width(c->label, (uint32_t)strlen(c->label), c->lf, 0) > (a.x2 - a.x1) ? 1 : 0);
+                   HB_LAY_STRING, (int)lv_text_get_width(c->label, (uint32_t)strlen(c->label), c->lf, 0) > (a.x2 - a.x1) ? 1 : 0);   /* Q562: the flag is the label's, whether or not the row has a value */
         hb_lay_text(c->label);
         lv_draw_label(layer, &ld, &a);
     }
@@ -1080,7 +1080,9 @@ static void spark_draw_cb(lv_event_t *e)
     // Two pixels: a one-pixel trace on this panel reads as a rule, and a chart
     // nobody can read is the same defect as a number nobody can trust.
     ld.width = 2;
-    int8_t span = (int8_t)(c->hi - c->lo);
+    /* Q563: int, not int8_t. A span of 128 or more wrapped negative and became 1, which drew every value at the
+     * floor - a flat line where the trace had a range. */
+    int span = (int)(c->hi - c->lo);
     if (span <= 0) span = 1;
     lv_point_precise_t prev = { 0, 0 };
     for (uint8_t i = 0; i < c->n; i++) {

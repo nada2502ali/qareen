@@ -757,7 +757,10 @@ void hb_status_bar_refresh(lv_obj_t *bar)
 {
     if (!bar) return;
     const hb_sys_state_t *st = hb_sys_state();
-    lv_obj_t *right = lv_obj_get_child(bar, 1);
+    /* Q561: by tag, not by position. Every other function in this file finds the cluster with strip_item() and the
+     * comment three functions up states that finding an object by position is the fault the whole night was made of;
+     * this one asked for child 1 and would have written the clock into whatever sat there next. */
+    lv_obj_t *right = strip_item(bar, "right");
     if (!right) return;
     lv_obj_t *c_clock = strip_item(right, "clock");
     lv_obj_t *c_wifi = strip_item(right, "wifi");

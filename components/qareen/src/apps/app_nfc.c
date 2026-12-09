@@ -4,6 +4,8 @@
 
 static lv_obj_t *s_uid;
 
+static lv_obj_t *s_poll;   /* the page's only action, so the one press that cannot work can be stopped */
+
 static void poll_cb(lv_event_t *e)
 {
     (void)e;
@@ -17,10 +19,25 @@ static void poll_cb(lv_event_t *e)
         return;
     }
     char uid[40] = "";
-    hb_result_t r = hb_hal_nfc_poll(uid, sizeof(uid));
+    const hb_result_t r = hb_hal_nfc_poll(uid, sizeof(uid));
     hb_hal_radio_release(&lease);
-    lv_label_set_text(s_uid, r == HB_OK ? uid : "no tag / polling not enabled in this build");
-    lv_obj_set_style_text_color(s_uid, hb_hex(r == HB_OK ? HB_C_OK : HB_C_WARN), 0);
+    /* Q564: one sentence named two different facts and blamed the tag for the build. Each answer now says what
+     * happened: a uid, no reader on this board, or a reader whose polling is not in this build - and in that last
+     * case the button stops being live, because a press that cannot work is the defect, not the sentence. */
+    if (r == HB_OK) {
+        lv_label_set_text(s_uid, uid);
+        lv_obj_set_style_text_color(s_uid, hb_hex(HB_C_OK), 0);
+    } else if (r == HB_ERR_NO_HW) {
+        lv_label_set_text(s_uid, "no reader on this board");
+        lv_obj_set_style_text_color(s_uid, hb_hex(HB_C_WARN), 0);
+    } else {
+        lv_label_set_text(s_uid, "the reader is detected and polling is not enabled in this build");
+        lv_obj_set_style_text_color(s_uid, hb_hex(HB_C_WARN), 0);
+        if (s_poll) {
+            lv_obj_add_state(s_poll, LV_STATE_DISABLED);
+            lv_obj_set_user_data(s_poll, (void *)"the reader is detected and polling is not enabled in this build");
+        }
+    }
 }
 
 static lv_obj_t *view(lv_obj_t *parent)
@@ -30,7 +47,7 @@ static lv_obj_t *view(lv_obj_t *parent)
     // 135 px board instead of being pushed under the fold by the caveat.
     bool present = hb_hal_nfc_present();
     lv_obj_t *bar = hb_app_bar(parent);
-    hb_button(bar, "POLL TAG", HB_C_BLUE, poll_cb, NULL);
+    s_poll = hb_button(bar, "POLL TAG", HB_C_BLUE, poll_cb, NULL);
     lv_obj_update_layout(bar);
     /* Q537: the bar's own rule, asked of every page that builds one. It ran on this page only while it was
      * called from one file, so a bar that did not fit shipped on every other page and no gate could see it. */
