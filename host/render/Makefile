@@ -178,6 +178,7 @@ GATES := \
   start-hooks-selftest="python3 ../tests/check_start_hooks.py --selftest" \
   debris="QAREEN_ROOT=../.. python3 ../tests/check_debris.py" \
   board-manifest="QAREEN_ROOT=../.. python3 ../tests/check_board_manifest.py" \
+  user-key="QAREEN_ROOT=../.. python3 ../tests/check_user_key.py" \
   register="python3 ../tests/check_register.py" \
   docs="$(MAKE) -s docs-check" \
   bootanim="python3 check_bootanim.py" \

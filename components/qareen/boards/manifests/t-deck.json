@@ -20,6 +20,7 @@
   "in_a": "3",
   "in_b": "2",
   "in_key": "0",
+  "user_key": "-1",
   "devices": "HB_DEV_SX1262 | HB_DEV_KEYBOARD | HB_DEV_TRACKBALL | HB_DEV_SD | HB_DEV_BATTERY",
   "radio_cs": "9",
   "radio_busy": "13",

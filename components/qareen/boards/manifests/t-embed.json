@@ -20,6 +20,7 @@
   "in_a": "2",
   "in_b": "1",
   "in_key": "0",
+  "user_key": "-1",
   "devices": "HB_DEV_ENCODER | HB_DEV_SD | HB_DEV_BATTERY",
   "i2c_sda": "18",
   "i2c_scl": "8",
