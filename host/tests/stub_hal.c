@@ -123,6 +123,21 @@ void stub_config_erase(void)
 /* Q315: the lock keeps its try count, its round and the wait left in the config, and the config
  * here is the same slot table, so a suite can reboot the module (hb_lock_init) and read back what
  * the device would have kept. */
+/* Q373 closed/Q386 closed: the same table answers for the boolean keys, so a suite can watch a switch that has to
+ * survive a restart. */
+bool hb_config_get_bool(const char *k, bool def)
+{
+    char v[8];
+    if (hb_config_get_str(k, v, sizeof v, "") != HB_OK || !v[0]) return def;
+    return v[0] != '0';
+}
+
+/* Q373 closed/Q386 closed: a store that accepts the call and keeps nothing. Not the same fault as a refused write -
+ * stub_config_fail_set_str_at covers that - and it is the one a proof of the write cannot see unless it
+ * reads the destination back. */
+static bool s_drop_writes;
+void stub_config_drop_writes(bool on) { s_drop_writes = on; }
+
 int32_t hb_config_get_i32(const char *k, int32_t def)
 {
     char v[128];
@@ -161,6 +176,7 @@ hb_result_t hb_config_set_str(const char *k, const char *v)
 {
     if (stub_config_fail_set_str_at && ++s_set_str_calls == stub_config_fail_set_str_at)
         return HB_ERR_NOMEM;
+    if (s_drop_writes) return HB_OK;
     for (int i = 0; i < STUB_CFG_SLOTS; i++)
         if (s_cfg[i].used && strcmp(s_cfg[i].k, k) == 0) { snprintf(s_cfg[i].v, sizeof s_cfg[i].v, "%s", v); return HB_OK; }
     for (int i = 0; i < STUB_CFG_SLOTS; i++)
@@ -172,3 +188,5 @@ hb_result_t hb_config_set_str(const char *k, const char *v)
         }
     return HB_ERR_NOMEM;
 }
+
+hb_result_t hb_config_set_bool(const char *k, bool v) { return hb_config_set_str(k, v ? "1" : "0"); }

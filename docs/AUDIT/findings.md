@@ -17123,6 +17123,58 @@ for the ten, give the four a direction that moves, and only then wire it into th
 the one with the written reason already - the control harness copies the tree and the checker needs a built harness
 in the copy, so a break-based control there would pass for the wrong reason until the checker builds its own binary.
 
+## Q373 - the transfer switch's read-back proof read the flag the write had just set (high, found and closed 2026-12-10)
+
+`hb_netmgr_set_xfer()` discarded the result of `hb_config_set_bool("xfer_on", on)`, set `s_xfer` regardless and
+returned `HB_OK`. The two console effects then proved the write by reading `hb_netmgr_xfer_enabled()` - the static
+the same function had just assigned - so the proof could only confirm the assignment. A store that refused the
+write, or took it and kept nothing, produced a green proof and a switch that was off again after the next boot,
+while the record said the change had been observed.
+
+**What it would have cost if it had shipped.** The transfer page is the door the file upload path stands behind. A
+person turns it on, the record says observed, the page stops answering, and the next boot has it off - and the one
+artefact that would explain the difference (the record) says the opposite of what happened.
+
+**The fix.** The store is written first and read back, and `s_xfer` moves only when the store holds the value;
+otherwise the write fails with `HB_ERR` and says so in the log. Both effect bodies prove from the store through
+`hb_netmgr_xfer_stored()`, with the opposite value as the default so a key the store never got reads as a failed
+proof rather than as the answer that would pass.
+
+**What could be planted, and what could not.** The plant is a write that does not land, not a corrupted read:
+`stub_config_drop_writes()` makes the store answer `HB_OK` and keep nothing. The switch itself is device-only code
+(`src/net` is not in the host build, and the render binary's stubs replace the whole netmgr), so the body cannot be
+run on this machine - the question its proof asks is an inline function in `hb_netmgr.h`, compiled on both sides,
+and `test_store_proofs.c` holds that question against the lying store: a stored on reads as stored, and with the
+store dropping the write it reads as not stored. The body is compile-verified by `check_device_compile.py`; that
+the old proof was green under the same store is a reading of the old code (it returned the flag the write had just
+set), not a run, and this row does not claim otherwise.
+
+## Q386 - the lock console's read-back proofs read the static the write had just set (high, found and closed 2026-12-10)
+
+`body_lock_set` and `body_lock_clear` in `hb_console.c` proved the PIN write by reading `hb_lock_is_set()`, which
+returns `s_set` - the flag `hb_lock_set()` had assigned a line earlier. Neither body looked at the store, and
+`hb_lock_set`/`hb_lock_clear` themselves moved the RAM state on an accepted call whether or not the store kept the
+value. So a store that accepted the write and kept nothing produced a green proof in both directions: the device
+reported a PIN it did not have, or reported one removed that a restart brought back.
+
+**What it would have cost if it had shipped.** This is the lock, and the failure is the worst kind for a lock: the
+operator clears the PIN, the record says observed, the screen stops asking for one - and the next power-on asks
+again, or the device sits there with no PIN at all while the record says it is set. Either way the record is the
+one artefact a reader would trust, and it is wrong in the direction that hides the fault.
+
+**The fix.** `hb_lock_store_is_set()` answers from the store (does `lock_hash` hold anything), and both console
+bodies prove from it plus the effect's own result, so a refusal cannot read as a proof. `hb_lock_set` and
+`hb_lock_clear` read the store back and compare it to what they wrote: a set that did not land returns `HB_ERR` and
+puts the salt back so the store does not hold half a PIN, and a clear that did not land leaves the RAM flag alone
+and says the PIN is still there.
+
+**The plant, and it is the write.** `stub_config_drop_writes()` makes the store take the write and keep nothing.
+`test_store_proofs.c` drives `lock set` and `lock clear` through the console - the same entry point the serial line
+uses - and reads the proof flag the record carries, through a host-only seam in `hb_console.c`. Against the old
+bodies the same suite reports the clear's proof green with the PIN still in the store, and the set's proof green
+with nothing stored; against the fix both are red, the store still holds the hash after the dropped clear, and the
+device does not claim a PIN it does not have.
+
 ## Q584 - the gate that accounts for the proofs was red at HEAD, and pushes went past it (high, found and closed 2026-12-10)
 
 `check_cbmc.py` reported eight harnesses - `authority.c`, `fill/fill_proof.c`, `fill/gate_tip.c`, `fill/w3.c`,

@@ -81,27 +81,34 @@ typedef struct {
     char b[40];
 } wargs_t;
 
+/* Q386 closed: the proof read the RAM flag the PIN write had just assigned, so it could only confirm the
+ * assignment - a store that dropped the write still reported the PIN as set and the device came back without
+ * one. The observation is the store, and the effect's result is part of the proof so a refusal cannot read as
+ * one. */
 static hb_result_t body_lock_set(void *ctx, hb_effect_proof_t *p)
 {
     wargs_t *w = (wargs_t *)ctx;
     const hb_result_t r = hb_lock_set(w->a);
+    const bool held = hb_lock_store_is_set();
     char v[40];
-    snprintf(v, sizeof v, "lock_is_set=%d", hb_lock_is_set() ? 1 : 0);
-    // The proof is the state read back after the write, not the return code.
-    hb_effect_proof_set(p, r == HB_OK && hb_lock_is_set(), "read-back", v);
+    snprintf(v, sizeof v, "store_lock_is_set=%d", held ? 1 : 0);
+    hb_effect_proof_set(p, r == HB_OK && held, "read-back", v);
     return r;
 }
 
 static hb_result_t body_lock_clear(void *ctx, hb_effect_proof_t *p)
 {
     wargs_t *w = (wargs_t *)ctx;
-    if (!hb_lock_is_set()) { hb_effect_proof_set(p, true, "read-back", "lock_is_set=0"); return HB_ERR_STATE; }
+    /* Q386 closed: the store, not the RAM flag - and "already gone" is a true proof only when the store is
+     * the thing that says so. */
+    if (!hb_lock_store_is_set()) { hb_effect_proof_set(p, true, "read-back", "store_lock_is_set=0"); return HB_ERR_STATE; }
     if (!hb_lock_verify(w->a)) { hb_effect_proof_set(p, false, "read-back", "pin rejected, lock unchanged"); return HB_ERR_STATE; }
-    hb_lock_clear();
+    const hb_result_t r = hb_lock_clear();
+    const bool held = hb_lock_store_is_set();
     char v[40];
-    snprintf(v, sizeof v, "lock_is_set=%d", hb_lock_is_set() ? 1 : 0);
-    hb_effect_proof_set(p, !hb_lock_is_set(), "read-back", v);
-    return HB_OK;
+    snprintf(v, sizeof v, "store_lock_is_set=%d", held ? 1 : 0);
+    hb_effect_proof_set(p, r == HB_OK && !held, "read-back", v);
+    return r;
 }
 
 static hb_result_t body_join(void *ctx, hb_effect_proof_t *p)
@@ -189,13 +196,37 @@ static bool console_pin_ok(void)
     return true;
 }
 
+#ifdef HB_HOST_BUILD
+/* Q373 closed/Q386 closed: a suite has to read the proof flag the record carries, not a second copy of the decision. The
+ * proof lives inside hb_effect.c once the run returns, so it is copied out as the body hands it back. Host
+ * builds only: the device keeps the plain body call below. */
+static hb_effect_proof_t s_last_proof;
+typedef struct { hb_effect_body_fn body; void *ctx; } proof_capture_t;
+
+static hb_result_t proof_capture(void *c, hb_effect_proof_t *p)
+{
+    proof_capture_t *k = (proof_capture_t *)c;
+    const hb_result_t r = k->body(k->ctx, p);
+    s_last_proof = *p;
+    return r;
+}
+
+bool hb_console_last_proved(void) { return s_last_proof.proved; }
+const char *hb_console_last_proof_value(void) { return s_last_proof.value; }
+#endif
+
 static bool console_write_effect(const char *name, hb_effect_t eff, hb_effect_body_fn body, void *ctx)
 {
     if (!console_pin_ok()) return false;
     char source[48];
     snprintf(source, sizeof source, "console:%s", name);
     hb_gate_decision_t d = HB_GATE_ALLOW;
+#ifdef HB_HOST_BUILD
+    proof_capture_t cap = { body, ctx };
+    const hb_result_t r = hb_effect_run_gated(eff, 0, source, proof_capture, &cap, &d);
+#else
     const hb_result_t r = hb_effect_run_gated(eff, 0, source, body, ctx, &d);
+#endif
     if (d != HB_GATE_ALLOW) {
         printf("refused: %s\n", hb_gate_decision_name(d));
         return false;

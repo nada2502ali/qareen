@@ -97,6 +97,17 @@ static void ensure_loaded(void)
 
 bool hb_lock_is_set(void) { ensure_loaded(); return s_set; }
 
+/* Q386 closed: the console's lock read-back proofs read the RAM flag the PIN write had just assigned, so they
+ * could only confirm themselves - a store that accepted the write and kept nothing left the record green and the
+ * device without a PIN after the next boot. This answers the question the proof is supposed to ask, and it is
+ * the store that answers it. */
+bool hb_lock_store_is_set(void)
+{
+    char h[65];
+    hb_config_get_str("lock_hash", h, sizeof h, "");
+    return h[0] != 0;
+}
+
 hb_result_t hb_lock_set(const char *pin)
 {
     if (!pin) return HB_ERR_ARG;
@@ -123,6 +134,20 @@ hb_result_t hb_lock_set(const char *pin)
     hex(hash, 32, hh);
     if (hb_config_set_str("lock_salt", sh) != HB_OK) return HB_ERR;
     if (hb_config_set_str("lock_hash", hh) != HB_OK) return HB_ERR;
+    /* Q386 closed: an accepted call is not a stored value. Both are read back and compared to what was
+     * handed over, because the proof the record carries cannot be the only place that looks - a caller that
+     * reports "PIN set" on a store holding nothing is the defect this replaces. A store holding the salt and
+     * not the hash is half a PIN, which refuses every PIN including the right one, so the salt is put back. */
+    char back_salt[33], back_hash[65];
+    hb_config_get_str("lock_salt", back_salt, sizeof back_salt, "");
+    hb_config_get_str("lock_hash", back_hash, sizeof back_hash, "");
+    if (strcmp(back_salt, sh) != 0 || strcmp(back_hash, hh) != 0) {
+        if (hb_config_set_str("lock_salt", "") != HB_OK)
+            HB_LOGE("lock", "and the salt could not be taken back out: the store may hold a salt with no hash");
+        HB_LOGE("lock", "the PIN did not reach the store: it holds %s",
+                back_hash[0] ? "a different hash" : "no hash");
+        return HB_ERR;
+    }
     s_set = true;
     s_tries = 0;
     s_rounds = 0;
@@ -161,6 +186,13 @@ hb_result_t hb_lock_clear(void)
         if (ra != HB_OK || rb != HB_OK)
             HB_LOGE("lock", "and the store could not be put back (%d, %d): it may hold a salt and a hash "
                     "from different PINs", (int)ra, (int)rb);
+        return HB_ERR;
+    }
+    /* Q386 closed: the same accepted-is-not-stored gap on the way out. The store is read after the writes;
+     * while it still holds a hash, the PIN is still on the device and the RAM flag is left alone rather than
+     * reporting a lock that a restart would bring back. */
+    if (hb_lock_store_is_set()) {
+        HB_LOGE("lock", "PIN not cleared: the store took the write and still holds a hash");
         return HB_ERR;
     }
     s_set = false;

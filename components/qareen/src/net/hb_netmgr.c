@@ -132,10 +132,23 @@ const char *hb_netmgr_ap_pass(void) { return s_pass; }
 const char *hb_netmgr_token(void) { return s_token; }
 bool hb_netmgr_xfer_enabled(void) { return s_xfer; }
 
+/* Q373 closed: the write's result was discarded and the switch moved in RAM regardless, so a store that
+ * refused it left the console reporting a transfer page that would not be there after the next boot - and
+ * the effect's "read-back" proof read s_xfer, the flag this function had just set, so it confirmed the
+ * assignment and nothing else. The store is written first, read back, and s_xfer moves only when the store
+ * holds the value: a switch that did not persist now fails here instead of at the next power-on. */
 hb_result_t hb_netmgr_set_xfer(bool on)
 {
+    if (hb_config_set_bool("xfer_on", on) != HB_OK) {
+        HB_LOGE("net", "the transfer switch did not reach the store: left %s", s_xfer ? "on" : "off");
+        return HB_ERR;
+    }
+    if (!hb_netmgr_xfer_stored(on)) {
+        HB_LOGE("net", "the store took the write and does not hold it: transfer left %s",
+                s_xfer ? "on" : "off");
+        return HB_ERR;
+    }
     s_xfer = on;
-    hb_config_set_bool("xfer_on", on);
     HB_LOGI("net", "file transfer %s", on ? "enabled" : "disabled");
     return HB_OK;
 }
@@ -205,22 +218,29 @@ hb_result_t hb_netmgr_effect_ap_off(void *ctx, hb_effect_proof_t *p)
     return HB_OK;
 }
 
+/* Q373 closed: both proofs read hb_netmgr_xfer_enabled() - the static hb_netmgr_set_xfer() had just written -
+ * so a store that dropped the write still produced a green proof, and the switch came back off at the next
+ * boot with a record saying it had been observed. The observation is the store, read with the opposite value
+ * as the default: a key that is not there reads as the switch it was not asked for, which is a failed proof
+ * rather than a silent pass. The effect's own result is part of it too, so a refusal cannot read as proof. */
 hb_result_t hb_netmgr_effect_xfer_on(void *ctx, hb_effect_proof_t *p)
 {
     (void)ctx;
-    hb_netmgr_set_xfer(true);
+    const hb_result_t r = hb_netmgr_set_xfer(true);
+    const bool stored = hb_netmgr_xfer_stored(true);
     char v[40];
-    snprintf(v, sizeof v, "xfer=%d", hb_netmgr_xfer_enabled() ? 1 : 0);
-    hb_effect_proof_set(p, hb_netmgr_xfer_enabled(), "read-back", v);
-    return HB_OK;
+    snprintf(v, sizeof v, "store_xfer=%d", stored ? 1 : 0);
+    hb_effect_proof_set(p, r == HB_OK && stored, "read-back", v);
+    return r;
 }
 
 hb_result_t hb_netmgr_effect_xfer_off(void *ctx, hb_effect_proof_t *p)
 {
     (void)ctx;
-    hb_netmgr_set_xfer(false);
+    const hb_result_t r = hb_netmgr_set_xfer(false);
+    const bool stored = hb_netmgr_xfer_stored(false);
     char v[40];
-    snprintf(v, sizeof v, "xfer=%d", hb_netmgr_xfer_enabled() ? 1 : 0);
-    hb_effect_proof_set(p, !hb_netmgr_xfer_enabled(), "read-back", v);
-    return HB_OK;
+    snprintf(v, sizeof v, "store_xfer=%d", stored ? 1 : 0);
+    hb_effect_proof_set(p, r == HB_OK && stored, "read-back", v);
+    return r;
 }

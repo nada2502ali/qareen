@@ -1,5 +1,6 @@
 #pragma once
 #include "hb_types.h"
+#include "hb_config.h"
 #include "hb_effect.h"
 #include <stdbool.h>
 #include <stddef.h>
@@ -19,6 +20,14 @@ const char *hb_netmgr_token(void);
 // File transfer is a separate switch and starts off. Status needs only the token.
 bool hb_netmgr_xfer_enabled(void);
 hb_result_t hb_netmgr_set_xfer(bool on);
+/* Q373 closed: the question the transfer switch's proof asks - does the store hold the value the switch was set
+ * to - in one place, and compiled on the host as well as the device, because the switch is device-only code and
+ * a proof that lives only there cannot be run against a store that drops the write. The default is the opposite
+ * value: a key the store never got reads as a failed proof rather than as the answer that would pass. */
+static inline bool hb_netmgr_xfer_stored(bool want)
+{
+    return hb_config_get_bool("xfer_on", !want) == want;
+}
 
 /* The AP and the transfer switch as gated effect bodies, so the console and the
  * Settings screen run one implementation through one gate. */

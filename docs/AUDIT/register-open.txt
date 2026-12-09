@@ -53,12 +53,10 @@ Q366 | open | measured@a351453 | read | hb_config has no suite and the only impl
 Q367 | open | measured@a351453 | read | the console and the scope module have never been compiled together; each is tested against a stand-in for the other, so the install-failure branch and any non-zero effects mask are dead
 Q368 | open | measured@a351453 | read | the app manager has no unit suite; the render harness asserts its lifecycle but cannot reach the permission, scope, start-failure or crash branches
 Q372 | open | read@a351453 | read | a wall token that also carries a session cap is enforced at both bounds but displayed and held at the cap alone, so the screen shows the later end while the gate refuses at the earlier one
-Q373 | open | read@a351453 | read | the transfer switch discards the config write result and its "read-back" proof reads the RAM copy it just set, so a switch that did not persist reports a green proof and reverts at the next boot
 Q374 | open | read@a351453 | read | the join stores sta_ssid and nothing reads it; the join state is RAM-only and the accessors that would report it have no caller, so a join does not survive a reboot and no surface says so
 Q380 | open | read@a351453 | read | hb_result_str (hb_types.h:191) and hb_label_needs_two (hb_toolkit.h:51) are declared in public headers and defined nowhere; a caller compiles and fails to link
 Q381 | open | read@a351453 | read | hb_claim_t is an enum in hb_claim.h and a struct in hb_claims.h, so no translation unit can include both; the claim-level mapping and the claim register can never meet
 Q382 | open | read@a351453 | read | hb_console.h says the one command that changes the device needs the PIN; the code requires the PIN only when one is set, and scope, reboot and the radio switches all change the device
-Q386 | open | read@7e3afa1 | read | the lock console read-back proofs read hb_lock_is_set(), the static the write just set, so they can only confirm themselves
 Q387 | open | read@7e3afa1 | read | the capture format in hb_store.c is compiled in and unreachable; the captures the device writes do not use it, so the code reads as a claim that capture files are checksummed and power-safe
 Q388 | open | read@7e3afa1 | read | wifi_up is set once from a HAL function that never answers UNAVAILABLE, so the status strip's WiFi dot is always lit and the SNTP gate never gates; no association state exists in the tree
 Q389 | open | read@7e3afa1 | read | no timezone is ever set, so the clock shows UTC and nothing on the screen or in the record says which zone it is

@@ -19,6 +19,10 @@
 
 void hb_lock_init(void);
 bool hb_lock_is_set(void);
+/* Q386 closed: the RAM flag above is what the running device believes; this is what the store holds. A
+ * read-back proof asks the second question, because the first one is answered by the write that is being
+ * proved. */
+bool hb_lock_store_is_set(void);
 /* Refuses with HB_ERR_STATE when a PIN is already set (Q309 closed): changing one is
  * clear-then-set, so the old PIN is proved before a new one is written. Without that
  * refusal, `lock set` at the console replaced a forgotten PIN with no check at all. */
