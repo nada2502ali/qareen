@@ -52,10 +52,12 @@ static void cmd_apps(void)
          * instead of listing it as if it could. Marked rather than hidden: an operator who typed `apps` is asking
          * what the device carries, and an app that is present and unavailable is a different answer from an app
          * that is not there. */
-        const bool avail = hb_caps_app_available(a->id);
-        out("%-10s %-12s %s%s\n", a->id, hb_cat_name(a->cat),
-            hb_app_state(a->id) == HB_APP_RUNNING ? "running" : "stopped",
-            avail ? "" : "  (this board cannot back it)");
+        /* Q303 closed: the mark goes in the word this column already prints, not after it. An entry that reads
+         * "stopped" in the same column as the runnable ones reads as runnable to anyone scanning, and "unavailable"
+         * sounds like a state that will pass - this board cannot back it, and that does not change on this device. */
+        out("%-10s %-12s %s\n", a->id, hb_cat_name(a->cat),
+            !hb_caps_app_available(a->id) ? "board cannot back it"
+            : hb_app_state(a->id) == HB_APP_RUNNING ? "running" : "stopped");
     }
 }
 

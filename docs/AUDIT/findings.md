@@ -68,6 +68,7 @@ Two kinds of closure, kept apart on purpose. **Measured** means I ran it in the 
 3. **A refusal row states its evidence shape.** "The code is absent" and "no path reaches it" are different claims and the second is worth much less; a row carries which one it stands on, at which commit, and is re-measured when the shape moves.
 4. **A probe must be able to fail.** It writes outside the tree or restores it in the same command, `git status --porcelain` is empty before any measurement is quoted, and a plant is evidence only once shown to move the thing it measures.
 5. **A number with a warning is usable; a number without one gets quoted by someone who did not read it.** Where a row's basis is stale, narrow, or inferred, the row says so in the row.
+6. **The tree's citations move; this document does not.** When a row closes, every citation of it in the tree is rewritten to "Qnnn closed:" and `check_citations.py` refuses the push until it is - but this file keeps the row's original wording and its original numbering of the code it quoted, because it is the record of what the audit said at that commit. A mechanical rewrite run over the whole tree will offer to change this file too; it is reverted, and the closure carries the correction instead. A record edited to match today is no longer evidence of anything.
 
 **Open (88).**
 
