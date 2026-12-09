@@ -111,7 +111,11 @@ for short, name, seen, pairs in maps:
 un = [c for c in codes if c not in covered]
 print("\n--- %d mapping function(s), %d code(s) with a sentence somewhere, %d uncovered"
       % (len(maps), len(covered), len(un)))
-print("UNCOVERED: %s" % ", ".join(un))
+if un:
+    print("UNCOVERED: %s" % ", ".join(un))
+else:
+    print("check_state_sentences: %d mapping function(s), every one of the %d code(s) has a sentence somewhere a "
+          "surface reads" % (len(maps), len(codes)))
 # Q479: this printed an uncovered code and exited 0, so the one code no surface could explain was the one
 # the check called green. A check that cannot fail is not a check.
 if not maps:

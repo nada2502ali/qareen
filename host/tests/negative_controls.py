@@ -94,6 +94,14 @@ def fix_scope_record(root):
          rec + "        s_scope.active = false;\n        return false;")
 
 
+def break_scope_record(root):
+    """A lifecycle site that reaches no record path: the scope opens and the trail never hears about it."""
+    rel = "components/qareen/src/core/hb_scope.c"
+    _sub(root, rel,
+         '    scope_record("open", origin && origin[0] ? origin : "unspecified", "none", "requested");\n',
+         "")
+
+
 def break_scope_id(root):
     """A second assignment of the assessment id, outside hb_scope_begin (the count-before-append row18)."""
     rel = "components/qareen/src/core/hb_scope.c"
@@ -380,7 +388,7 @@ CONTROLS = {
     "check_readback_proof.py": {"fix": None, "break": break_readback_proof},
     "check_build_flags.py": {"fix": None, "break": break_build_flags},
     "check_status_buffer.py": {"fix": None, "break": break_status_buffer},
-    "check_state_sentences.py": {"fix": fix_state_sentences, "break": None},
+    "check_state_sentences.py": {"fix": None, "break": break_state_sentences},
     "check_absence_proof.py": {"fix": None, "break": break_absence_proof},
     "check_register.py": {"fix": None, "break": break_register},
     "check_rollback_boundary.py": {"fix": None, "break": break_rollback_boundary},
@@ -403,7 +411,7 @@ CONTROLS = {
     "check_record_width.py": {"fix": None, "break": break_record_width},
     "check_log_window.py": {"fix": fix_log_window, "break": None},
     "check_refusal_drawn.py": {"fix": None, "break": break_refusal_drawn},
-    "check_scope_record.py": {"fix": fix_scope_record, "break": None},
+    "check_scope_record.py": {"fix": None, "break": break_scope_record},
     "check_scope_id.py": {"fix": None, "break": break_scope_id},
     "check_web_tokens.py": {"fix": None, "break": break_web_tokens},
     "check_dev_key_guard.py": {"fix": None, "break": break_dev_key_guard},
@@ -468,6 +476,13 @@ def copy_tree(tree, dest):
     # The device build tree (hundreds of MB) and generated notes are not what any checker reads; copying them per
     # plant made one run write over 13 GB and time out.
     shutil.copytree(tree, dest, symlinks=True, ignore=shutil.ignore_patterns("build", "graphify-out", "__pycache__"))
+    # build/ is 378 MB of device build output and is not copied, but the one file in it the harness needs is the
+    # generated header the render is compiled against. Without it every plant that rebuilds the harness failed with
+    # an undeclared identifier in the middle of hb_input_indev.c, which is a copy that cannot build rather than a
+    # checker that cannot fail - the red direction of that control had never run.
+    gen = pathlib.Path(tree) / "build/esp-idf/qareen/gen"
+    if gen.is_dir():
+        shutil.copytree(gen, dest / "build/esp-idf/qareen/gen")
 
 
 def main():
