@@ -1,6 +1,6 @@
 # The queue
 
-63 items: 17 closed, 2 partly done, 44 open, counted from the **State:** line on each item below, at 2246371.
+65 items: 17 closed, 2 partly done, 46 open, counted from the **State:** line on each item below, at ea3949d.
 
 Register: generated from the ledger under `docs/AUDIT` by `gen_register.py`, and `check_register.py` refuses a hand
 edit to it. Its counts are the ledger's and are not these. The two sets are different things and are not added
@@ -879,3 +879,15 @@ the pattern every later press copies: where an action sits relative to the rows 
 what it looks like when it is unavailable, and how a frame proves it. A pass looks like this: a button on the mission
 page that begins a case through the same entry point the console command calls, drawn on all five panels, with a frame
 showing it enabled, disabled and refused.
+
+**35. Q298: the log file that could not be opened is silent on the page.** `tree` **State:** open.
+The fix is in the tree at `a7e2313`, but its proof ran in a scratch copy and cannot be replayed, so the audit reopened
+it. The row is the check rather than the fix: make `logs/system.log` unopenable and assert what the page says.
+*Why here:* it is the same shape as the rest of this band - a state the device can be in that no surface reports - and it
+sits behind the format half of 5b rather than in front of it.
+
+**36. Q271: the fit still records a change on the state-hidden item, the compact step.** `tree` **State:** open.
+So the next restore brings the hidden item back. Measured on two boards with the existing probe; it closes when
+`owner_hidden=1` at the final refit.
+*Why here:* the measurement exists and the fix is small, but it is not tonight's work and a row is cheaper than a note
+that the next reader would have to reconstruct.
