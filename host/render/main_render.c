@@ -1945,10 +1945,31 @@ int main(int argc, char **argv)
         if (!first) { printf("presspath|no tile to focus\n"); return 0; }
         lv_group_focus_obj(first);
         lv_obj_add_event_cb(first, count_click_cb, LV_EVENT_CLICKED, &clicks);
-        lv_obj_add_event_cb(first, count_click_cb, LV_EVENT_SHORT_CLICKED, &clicks);
         printf("presspath|focused='%s'\n", hb_tile_label(first));
-        for (int i = 0; i < 80; i++) { lv_tick_inc(10); lv_timer_handler(); }
-        printf("presspath|clicks=%d page='%s'\n", clicks, hb_ui_current_app());
+        int opens = 0;
+        for (int i = 0; i < 80; i++) {
+            lv_tick_inc(10);
+            lv_timer_handler();
+            static int was_open;
+            const int now = hb_ui_current_app()[0] ? 1 : 0;
+            if (now && !was_open) opens++;
+            was_open = now;
+        }
+        {
+            extern int hb_input_indev_last_enc_state(void);
+            printf("presspath|clicks=%d opens=%d page='%s' encoder_reported_press=%s\n", clicks, opens,
+                   hb_ui_current_app(), hb_input_indev_last_enc_state() ? "yes" : "no");
+        }
+        /* Q552 on the same path: with an application page up, the back control is in the cycle, so a press on it
+         * must leave the page - on the encoder board through the press itself, not through a sent CLICKED. */
+        if (argc > 2 && !strcmp(argv[2], "back") && hb_ui_back_object()) {
+            /* A second press: HB_TYPE is one press per init, so the stub is asked again for the next one. */
+            hb_hal_input_init();
+            lv_group_focus_obj(hb_ui_back_object());
+            printf("presspath|back focused, in cycle=%s\n", hb_ui_back_in_group() ? "yes" : "no");
+            for (int i = 0; i < 80; i++) { lv_tick_inc(10); lv_timer_handler(); }
+            printf("presspath|page after press on back='%s'\n", hb_ui_current_app());
+        }
         return 0;
     }
 

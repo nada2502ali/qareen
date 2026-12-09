@@ -124,19 +124,52 @@ def check_install(board):
                      % (board, second.strip()))
 
 
+PRESS_BOARDS = {"t-embed-cc1101": True, "t-deck": False, "cardputer": False}
+
+
+def check_press(board, encoder_owns):
+    """Q554: the switch's press must reach the focused widget on every board, and reach it once."""
+    # The press itself comes from the HAL's own poll surface: one switch press, the fields poll_surface sets.
+    os.environ["HB_TYPE"] = "\n"
+    try:
+        out = run(board, ["presspath", "back"])
+    finally:
+        os.environ.pop("HB_TYPE", None)
+    if out is None:
+        return
+    line_ = line(out, "presspath|clicks=")
+    if not line_:
+        return
+    fields = dict(part.split("=", 1) for part in line_.split("|", 1)[1].split() if "=" in part)
+    if fields.get("opens") != "1":
+        fails.append("%s: one press opened the app %s time(s) - the press is swallowed or fires twice"
+                     % (board, fields.get("opens")))
+    if fields.get("page") != "'wifi'":
+        fails.append("%s: the press did not open the focused tile: %s" % (board, line_.strip()))
+    got = fields.get("encoder_reported_press")
+    want = "yes" if encoder_owns else "no"
+    if got != want:
+        fails.append("%s: the encoder indev reported a press: %s, expected %s - the guard must ask whether a keypad "
+                     "indev exists on this board" % (board, got, want))
+    back = line(out, "presspath|page after press on back=")
+    if back and not back.endswith("''"):
+        fails.append("%s: a press on the back control did not leave the application page: %s" % (board, back.strip()))
+
+
 def main():
     for board in BOARDS:
         check_backfocus(board)
-        check_press(board)
         check_homebuild(board)
         check_axes(board)
         check_install(board)
+    for board, encoder_owns in PRESS_BOARDS.items():
+        check_press(board, encoder_owns)
     if fails:
         for f in fails:
             print("  FAIL " + f)
         print("page state: %d failure(s)" % len(fails))
         return 1
-    print("page state: ok - %d boards, focus, cycle, first tile, axes band and the install press" % len(BOARDS))
+    print("page state: ok - %d boards, focus, cycle, first tile, axes band, the install press and the switch press" % len(BOARDS))
     return 0
 
 

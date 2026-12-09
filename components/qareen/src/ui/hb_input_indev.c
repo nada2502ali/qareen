@@ -40,6 +40,13 @@ static const hb_reader_out_t *poll_once(int who)
     return &s_last;
 }
 
+#ifdef HB_HOST_BUILD
+/* What the encoder indev last reported, so a probe can say which way the press travelled instead of inferring it
+ * from the frame. */
+static int s_last_enc_state;
+int hb_input_indev_last_enc_state(void) { return s_last_enc_state; }
+#endif
+
 static void encoder_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
 {
     (void)indev;
@@ -50,8 +57,18 @@ static void encoder_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
      * word being typed one letter in: the frame said "unknown command: he". The press is the encoder's only when
      * nothing came from the keys. */
     const bool key = o->key != HB_RK_NONE;
-    data->state = (o->pressed && !key) ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
-    if (o->pressed && !key) data->continue_reading = false;
+    /* Q554: the suppression above is about a board that carries keys, where the keypad indev owns the key event and
+     * reporting it here as well fires the focused widget twice. On a board with no keypad indev there is nothing
+     * else to deliver it: the switch's press arrived as HB_KEY_PRESS, the reader calls that HB_RK_ENTER, and
+     * suppressing it here meant the press reached no widget at all - the knob turned and nothing else happened.
+     * The guard asks whether a keypad indev exists on this board, so the press is the encoder's own exactly where
+     * nothing else can carry it. */
+    const bool key_owned_elsewhere = key && s_keypad != NULL;
+    data->state = (o->pressed && !key_owned_elsewhere) ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+    if (o->pressed && !key_owned_elsewhere) data->continue_reading = false;
+#ifdef HB_HOST_BUILD
+    if (data->state == LV_INDEV_STATE_PRESSED) s_last_enc_state = 1;
+#endif
 }
 
 static void keypad_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
