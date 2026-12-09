@@ -3408,3 +3408,14 @@ and why the other one is wrong. When a suite is found asserting a defect, it is 
 fixes the defect, and the old assertion is quoted in the commit message so the next reader can see what was believed.
 
 Found and fixed in `1aec5c1`, when the stopgap case went and the suite that had been describing it turned red.
+
+## A checker that looks for a parse must not accept a format string
+
+`host/tests/check_fields.py` first accepted a row claiming a device reader when the only site was the writer's own
+format string, because that line carries `%u` and the rule was "a line with a conversion". A writer's format string and
+a reader's scan both contain the conversion, and only one of them reads anything. Found by relabelling a field the
+inventory already knew had no reader and watching the new rule pass it - the rule was made to lie on purpose, which is
+the only way to find that kind of hole.
+
+The rule for every checker here: before trusting it, feed it a case it must refuse, and if it accepts, the checker is
+the defect.

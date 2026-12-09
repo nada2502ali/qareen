@@ -1,6 +1,6 @@
 # The queue
 
-65 items: 19 closed, 2 partly done, 44 open, counted from the **State:** line on each item below, at 9b9d578.
+66 items: 20 closed, 2 partly done, 44 open, counted from the **State:** line on each item below, at 9952795.
 
 Register: generated from the ledger under `docs/AUDIT` by `gen_register.py`, and `check_register.py` refuses a hand
 edit to it. Its counts are the ledger's and are not these. The two sets are different things and are not added
@@ -107,7 +107,7 @@ screen reading "N written, M FAILED" from `hb_effect_record_stats()` - was kept 
 unapplied stash is a third state that nothing checks, so it was turned into `docs/PLAN/stash-q219-chain-records.patch`
 and dropped. It is a start on the display only: the counting and the record itself are not written. When this item
 reaches that screen, the patch is either applied as a commit or discarded with the reason - not left as a patch.
-**4. Something on the device reads every field it writes.** `tree` **State:** open.
+**4. Something on the device reads every field it writes.** `tree` **State:** closed @ 9952795.
 The general rule behind Q302: a field with no reader is a field that stops meaning what its name says and nothing
 notices. The fix is a test that reads each field the writer writes and fails when one has no reader.
 *Why here:* it is the rule that keeps items 3 and 4 from decaying, and it is the same shape as the gate rule that
@@ -891,3 +891,14 @@ So the next restore brings the hidden item back. Measured on two boards with the
 `owner_hidden=1` at the final refit.
 *Why here:* the measurement exists and the fix is small, but it is not tonight's work and a row is cheaper than a note
 that the next reader would have to reconstruct.
+
+**37. The 49 fields nothing reads.** `tree` **State:** open.
+Item 4 closed at `9952795` as the rule: the inventory declares its own counts, the gate refuses a rise in `none` or
+`unknown` and a fall in `device`, and the `device` column is checked against the source rather than believed. This row
+is the debt that rule froze and did not pay - 34 fields classified `none` and 15 `unknown`, from
+`host/tests/field_inventory.txt` at `9952795`. Each one is either given a reader, removed from the record, or kept with
+a reason that says why a field nobody reads is still worth writing. Triage with the audit's field table as the spine,
+the way item 4's inventory was, and let the counts line come down as they are resolved: it can only move in that
+direction.
+*Why here:* it is the same product claim item 4 is about, one level down, and the rule that stops it growing is in
+place before the work starts rather than after.
