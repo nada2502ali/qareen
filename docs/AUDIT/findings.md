@@ -12997,6 +12997,17 @@ Four reads, no writes.
 
 **4. What `verify` prints.** `printf("case %s: %s (%s)\n", hb_evidence_case(), verdict, why)` - the case id, the verdict, and the reason string. `head` prints `case %s: %u records, head <8 bytes>...`. `case` prints the case id and artifact count. `ap token` prints the AP token. No artifact content and no key material: the head is the first 8 bytes of a hash, the token is already shown on the device's own screen per the claims text. A captured unit with a cable reveals the case id, the record count, a hash prefix and a live transfer token - the last of which is the one I would think about, though it is the same fact the glass shows.
 
+**Closed 2026-12-10, F1 and the axis.** The sentence half was already corrected in the tree - `hb_claims.h` and
+`docs/FEATURE-INVENTORY.md` both say verification is on demand from the console, and name where the chain is
+appended and where it is verified. What was still wrong is the axis, and it was wrong in the same direction: C20
+carried `HB_EVID_NONE`, whose own definition in the enum is "nothing has observed this: no board, no harness", while
+the chain is exercised against the host harness - `test_crypto.c` holds `hb_chain_verify` to an intact, a reordered,
+a truncated and a tampered chain, and `test_chain_legacy.c`, `test_chain_no_key.c` and `test_chain_legacy_kept.c`
+run `hb_evidence_verify`, which is the console's own path. The axis is now `HB_EVID_SIMULATED`, the state stays
+UNPROVEN (no board has run it) and the read-back axis stays NONE (nothing reads the chain back after a write). The
+tree was the source and the claim was the defect, in the direction that understated the device; the register and
+`docs/CLAIMS.md` are regenerated from the claim, so the page and the console's `claims` line both change with it.
+
 ## Q309 - the console can replace the device PIN without knowing the old one, and the gate does not consult the lock
 
 `hb_console.c:309-321` maps `lock set <pin>` to `body_lock_set`, which calls `hb_lock_set(w->a)` (`hb_lock.c`) with the new PIN. That function validates length and digits, derives a fresh salt, and writes `lock_salt` and `lock_hash` - with no check that a PIN is already set and no verification of the old one. `lock clear <pin>` does verify (`hb_console.c:145`, `hb_lock_verify`), so the asymmetry is in the set path.

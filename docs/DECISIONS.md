@@ -3211,7 +3211,7 @@ says what the lock covers - the glass, with the lock screen shown at boot when a
 is still missing, which is a way to set a PIN from the UI at all: the SET PIN screen has no caller, so a
 PIN is set from the console, and the lockout counter is in RAM, so a power cycle clears the wait.
 
-## Q308: three sentences said the device cannot verify a chain, and it can
+## Q308 closed: three sentences said the device cannot verify a chain, and it can
 
 `hb_claims.h` (C20), `docs/CLAIMS.md` (generated from it) and `docs/FEATURE-INVENTORY.md`
 all said nothing on the device verifies a chain, citing `hb_chain_verify` having no

@@ -200,9 +200,14 @@ static inline const char *hb_decision_name(hb_decision_t d)
       "nothing unlocks it: refused before any other input is read", \
       "no function implements it. Capturing a password is refused rather than gated, because the person it belongs to never consented.") \
     /* evidence */                                                                          \
-    X("C20", "EVIDENCE CHAIN",      HB_DEC_BUILT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
+    /* Q308 closed: the axes said NONE, and the enum says NONE is "nothing has observed this: no board, no \
+     * harness". The chain is exercised against the host harness - hb_chain_verify by test_crypto.c and \
+     * hb_evidence_verify, the console's own path, by test_chain_legacy.c, test_chain_no_key.c and \
+     * test_chain_legacy_kept.c - so the axis is SIMULATED, which is the truth, and the read-back axis stays \
+     * NONE because nothing on this device reads the chain back after a write. No board has run either. */ \
+    X("C20", "EVIDENCE CHAIN",      HB_DEC_BUILT, HB_EVID_SIMULATED, HB_RB_NONE, 0, NULL, NULL, \
       "a writable store for the record, and a clock to date it", \
-      "hb_chain_append() hash-links each record. hb_evidence_verify() recomputes the chain from the card, re-hashes every artifact, checks the index against it and compares the result with the saved head, and the console's verify command runs it (hb_console.c:215) - on demand only: nothing verifies on the write path or when a case is opened, and it has not run on a board, so the axes stay NONE.")   \
+      "hb_chain_append() hash-links each record. hb_evidence_verify() recomputes the chain from the card, re-hashes every artifact, checks the index against it and compares the result with the saved head, and the console's verify command runs it (hb_console.c:215) - on demand only: nothing verifies on the write path or when a case is opened. The path is exercised against the host harness (test_crypto.c holds hb_chain_verify to an intact, a reordered, a truncated and a tampered chain; test_chain_legacy.c, test_chain_no_key.c and test_chain_legacy_kept.c run hb_evidence_verify), so the evidence axis is SIMULATED and not NONE; no board has run it, and nothing reads the chain back after a write, so the read-back axis is NONE.")   \
     X("C21", "TIMESTAMP ANCHOR",    HB_DEC_REFUSED, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "nothing: no anchor exists to read", \
       "the device has no time source it can prove to anyone else, so a timestamp is refused rather than claimed as anchored.") \

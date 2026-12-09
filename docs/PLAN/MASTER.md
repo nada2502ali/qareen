@@ -88,7 +88,7 @@ Our state is the gap table's own three-word judgement at `022d0ac`. Work is the 
 | UI and launcher | weak | queue 8, 9; register Q450 closed |
 | time | weak | register Q389, a closed finding, Q362 closed; no queue item; bracket 8 |
 | console | strong | queue 16; register Q359 |
-| evidence chain | strong, and unique in the market | queue 5, 15; register Q308 |
+| evidence chain | strong, and unique in the market | queue 5, 15; register Q308 closed |
 | scope and gate | strong, and unique in the market | queue 11; register Q312, Q353 closed |
 | boot and self test | weak | queue 28, 29; no register row |
 | on-hardware proof | absent | queue 29; no register row |
