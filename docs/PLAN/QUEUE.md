@@ -1,6 +1,6 @@
 # The queue
 
-71 items: 24 closed, 2 partly done, 45 open, counted from the **State:** line on each item below, at 0150e05.
+71 items: 24 closed, 2 partly done, 45 open, counted from the **State:** line on each item below, at 68a1070.
 
 Register: generated from the ledger under `docs/AUDIT` by `gen_register.py`, and `check_register.py` refuses a hand
 edit to it. Its counts are the ledger's and are not these. The two sets are different things and are not added
