@@ -128,7 +128,7 @@ def judge(text):
         bad.append("no record format found - the writer moved and this check is blind")
         return False, out, len(bad)
     body = writer.group(0)
-    for key in ("event", "before", "after"):
+    for key in ("event", "origin", "before", "after"):
         # The field name as the record spells it, not the C argument of the same name: the call passes `after`
         # whether or not the format still carries a field called that.
         if ('\\"%s\\"' % key) not in body:
@@ -139,9 +139,9 @@ def judge(text):
     if not calls:
         bad.append("no transition writes a record - an empty set is not a pass")
     for n, a in calls:
-        if len(args_of(a)) < 3:
-            bad.append("hb_scope.c:%d writes a record with %d argument(s): event, before and after are the "
-                       "record" % (n, len(args_of(a))))
+        if len(args_of(a)) < 4:
+            bad.append("hb_scope.c:%d writes a record with %d argument(s): event, origin, before and after are "
+                       "the record" % (n, len(args_of(a))))
     # Written on the transition, not on the call: inside hb_scope_active the one record has to sit in the
     # branch that closes an expired scope.
     for n, _a in calls:
@@ -165,14 +165,17 @@ def main(argv):
 
         cases = [
             ("the real file", real, True),
-            ("a site with no record", plant('    scope_record("open", "none", "requested");\n', ""), False),
-            ("a record with no after", plant('scope_record("open", "none", "requested")',
-                                             'scope_record("open", "none")'), False),
+            ("a site with no record", plant('    scope_record("open", origin && origin[0] ? origin : "unspecified", "none", "requested");\n', ""), False),
+            ("a record with no after", plant('scope_record("open", origin && origin[0] ? origin : "unspecified", "none", "requested")',
+                                             'scope_record("open", origin && origin[0] ? origin : "unspecified", "none")'), False),
             ("a record written on the read path",
              plant('    uint64_t now = (uint64_t)(esp_timer_get_time() / 1000);\n    if (now > s_scope.expires_ms) {',
                    '    uint64_t now = (uint64_t)(esp_timer_get_time() / 1000);\n'
                    '    scope_record("end", "authorised", "none");\n    if (now > s_scope.expires_ms) {'), False),
             ("a writer that drops the after state", plant('\\"after\\"', '\\"left\\"'), False),
+            ("a writer that drops the origin", plant('\\"origin\\"', '\\"source\\"'), False),
+            ("a record with no origin", plant('scope_record("open", origin && origin[0] ? origin : "unspecified", "none", "requested")',
+                                              'scope_record("open", "none", "requested")'), False),
         ]
         disagreed = 0
         for name, text, want in cases:

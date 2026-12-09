@@ -38,7 +38,9 @@ void hb_scope_init(void);
 // A scope request: what the operator is asking to be authorised for. It is a
 // draft, it authorises nothing, and it exists so the request can be written down
 // and sent to whoever signs tokens.
-hb_result_t hb_scope_begin(const char *name, const char *cidr, uint32_t minutes);
+/* Q550: the origin is what asked for the scope - "console", "mission-screen", "token-file". The record carries it,
+ * because a trail that says a scope opened and not what opened it answers half the question. */
+hb_result_t hb_scope_begin(const char *origin, const char *name, const char *cidr, uint32_t minutes);
 // The only path to a confirmed scope: a token, verified on this device. Returns
 // HB_ERR_ARG on refusal and leaves s_last_refusal naming why.
 hb_result_t hb_scope_install_token(const uint8_t *blob, size_t len);

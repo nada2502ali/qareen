@@ -85,7 +85,7 @@ int main(void)
     char rec[HB_GATE_REC_CAP];
 
     hb_scope_init();
-    check("a scope begins over 10.0.0.0/8", hb_scope_begin("lab", "10.0.0.0/8", 30) == HB_OK);
+    check("a scope begins over 10.0.0.0/8", hb_scope_begin("test", "lab", "10.0.0.0/8", 30) == HB_OK);
 
     /* The out-of-scope target: outside the scope that is open, and named by the caller. */
     const uint32_t outside = ip_be("203.0.113.9");

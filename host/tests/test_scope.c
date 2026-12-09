@@ -57,7 +57,7 @@ int main(void)
     check("with nothing active the bound says none", strstr(line, "bound none") != NULL);
     check("and the expiry says why there is none", strstr(line, "expires nothing is active") != NULL);
 
-    check("a scope begins", hb_scope_begin("lab assessment", "10.0.0.0/8", 30) == HB_OK);
+    check("a scope begins", hb_scope_begin("test", "lab assessment", "10.0.0.0/8", 30) == HB_OK);
     hb_scope_bound_line(line, sizeof line);
     printf("  session, no token: %s", line);
     check("an active scope has a bound line", strstr(line, "bound ") != NULL);
@@ -86,7 +86,7 @@ int main(void)
     /* Q226: the last 59 seconds before the end and the first minute after it printed the same string,
      * "0 min from now" - the line said about to end at the moment it had ended and the gate was
      * refusing. A zero-length session is the reachable form of that boundary on this clock. */
-    check("a scope with no time left begins", hb_scope_begin("boundary", "10.0.0.0/8", 0) == HB_OK);
+    check("a scope with no time left begins", hb_scope_begin("test", "boundary", "10.0.0.0/8", 0) == HB_OK);
     /* Queue row 38: this suite read the live monotonic clock at a millisecond boundary. A zero-length session
      * expires at the millisecond it began, and whether the read landed in that same millisecond was up to the
      * machine: one run in 200 printed "closed" and passed, the next printed "expired" and failed the two
@@ -112,7 +112,7 @@ int main(void)
     /* The end is tested on a scope that has NOT expired, because those are two different sentences on this page:
      * ending one that already ran out leaves "the scope X has ended" rather than "nothing is active", and which
      * one this suite saw was the same race as above. Both are now reached on purpose. */
-    check("a live scope begins", hb_scope_begin("closing", "10.0.0.0/8", 30) == HB_OK);
+    check("a live scope begins", hb_scope_begin("test", "closing", "10.0.0.0/8", 30) == HB_OK);
     hb_scope_end();
     hb_scope_bound_line(line, sizeof line);
     check("ending a live scope returns to 'nothing is active'",
@@ -124,12 +124,13 @@ int main(void)
      * that writes nothing passes the second and fails the first. */
     {
         const int b0 = s_records;
-        check("a scope that will expire opens", hb_scope_begin("recorded", "10.0.0.0/8", 0) == HB_OK);
+        check("a scope that will expire opens", hb_scope_begin("test", "recorded", "10.0.0.0/8", 0) == HB_OK);
         check("opening one writes exactly one record", s_records - b0 == 1);
         printf("  open record: %s\n", s_last_record);
         check("the record carries the state before and the state after",
               strstr(s_last_record, "\"before\":\"none\"") != NULL &&
               strstr(s_last_record, "\"after\":\"requested\"") != NULL);
+        check("and it carries what opened it", strstr(s_last_record, "\"origin\":\"test\"") != NULL);
         const int b1 = s_records;
         for (int i = 0; i < 1000; i++) (void)hb_scope_active();
         check("a thousand gate checks with no transition write nothing", s_records == b1);

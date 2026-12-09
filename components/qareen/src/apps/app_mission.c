@@ -279,7 +279,7 @@ static void render(void)
 static void new_scope_cb(lv_event_t *e)
 {
     (void)e;
-    hb_scope_begin("lab-assessment", "192.168.1.0/24", 120);
+    hb_scope_begin("mission-screen", "lab-assessment", "192.168.1.0/24", 120);
     render();
 }
 
