@@ -1,0 +1,11 @@
+# Q534: checkers that run in no gate, each with the row that wires it. The list may only shrink: a checker that
+# gains a gate entry must be pruned here, and a checker in neither the gate list nor this file fails the gate.
+# Format: <name>  <reason, and the row that closes it>
+check_applayer.py  needs host/render/render, which an extracted archive does not carry; wire it behind a build, row Q534
+check_cbmc.py  gate_symbolic.c and radio.c are run by no cbmc step and are not declared in NOT-PROOFS; the two declarations are the decision, row Q534
+check_citations.py  the closed-cited baseline is red (2 new entries) so the gate would be red on the first push; row Q534
+check_frames.py  takes a frame directory, which only the sweep produces, and the sweep is not in the push set (row 42)
+check_log_window.py  Q533: the logs page claims persistence and the device states no window a power cut loses
+check_prints.py  Q534: 53 printf call(s) outside the three files that print by design; which of them are legitimate is a decision, not a fix
+check_record_width.py  Q531: the pre-flight bound is measured with different arguments than the write, so the bound does not bound the record
+check_scope_record.py  Q532: three scope-lifecycle sites reach no record path

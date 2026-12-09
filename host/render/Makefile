@@ -148,6 +148,17 @@ GATES := \
   web-tokens="QAREEN_ROOT=../.. python3 ../tests/check_web_tokens.py" \
   result-codes="QAREEN_ROOT=../.. python3 ../tests/check_result_codes.py" \
   codes="QAREEN_ROOT=../.. python3 ../tests/check_codes.py" \
+  gate-coverage="QAREEN_ROOT=../.. python3 ../tests/check_gate_coverage.py ../.." \
+  empty="QAREEN_ROOT=../.. python3 ../tests/check_empty.py" \
+  fonts="QAREEN_ROOT=../.. python3 ../tests/check_fonts.py" \
+  guard_order="QAREEN_ROOT=../.. python3 ../tests/check_guard_order.py" \
+  names="QAREEN_ROOT=../.. python3 ../tests/check_names.py" \
+  readback_proof="QAREEN_ROOT=../.. python3 ../tests/check_readback_proof.py" \
+  records="QAREEN_ROOT=../.. python3 ../tests/check_records.py" \
+  refusal_drawn="QAREEN_ROOT=../.. python3 ../tests/check_refusal_drawn.py" \
+  removed="QAREEN_ROOT=../.. python3 ../tests/check_removed.py" \
+  rollback_boundary="QAREEN_ROOT=../.. python3 ../tests/check_rollback_boundary.py" \
+  state_sentences="QAREEN_ROOT=../.. python3 ../tests/check_state_sentences.py ../.." \
   absence-proof="QAREEN_ROOT=../.. python3 ../tests/check_absence_proof.py" \
   token-display="QAREEN_ROOT=../.. python3 ../tests/check_token_display.py" \
   token-display-selftest="python3 ../tests/check_token_display.py --selftest" \
