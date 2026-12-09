@@ -70,7 +70,7 @@ done
 [ -n "$BOARDS" ] || { echo "sweep: no board manifests found"; exit 1; }
 EXTRA="recovery lock"
 
-fail=0; n=0; short_total=0
+fail=0; n=0; short_total=0; rows_total=0
 mkdir -p /tmp/hb-render
 
 check() { # check <label> <layout> <ppm>
@@ -186,6 +186,17 @@ for b in $BOARDS; do
   else
     printf '%s\n' "$cs" | head -4
     echo "FAIL $b: the body's shortfall is not in the record, or the page does not say it"; fail=$((fail+1))
+  fi
+  # Item 8: the panel's capacity in rows against the rows the body drew. Every page used to be judged against a
+  # typed three, on every panel, with the shortfall the only thing that said a 135 px panel holds two. Both numbers
+  # are measurements in the record now, and this is the comparison that reads them.
+  if rr=$(python3 check_rows.py "$b" /tmp/hb-render); then
+    echo "$rr"
+    k=$(printf '%s\n' "$rr" | sed -n 's/.*: [0-9][0-9]* frames, \([0-9][0-9]*\) with a body.*/\1/p')
+    rows_total=$((rows_total + ${k:-0}))
+  else
+    printf '%s\n' "$rr" | head -4
+    echo "FAIL $b: a page drew more rows than its panel holds, or the record has no rows field"; fail=$((fail+1))
   fi
   # Q302: a figure with no source draws as --, a figure from the board profile is marked ~, and a measured one is
 # neither. The monitor page printed the number whatever the source was, so "nothing was read" and "the profile says
@@ -465,6 +476,13 @@ if [ "$short_total" -eq 0 ]; then
   fail=$((fail+1))
 else
   echo "sweep: the fit note is witnessed by $short_total frame(s) that lost something for real"
+fi
+# Item 8: a row check that read no row body is not a pass - the same rule as an empty gate set.
+if [ "$rows_total" -eq 0 ]; then
+  echo "FAIL: the row check read no frame with a row body, so it compared nothing"
+  fail=$((fail+1))
+else
+  echo "sweep: the row check compared $rows_total frame(s) with a row body against their panel's capacity"
 fi
 # the cut-label row: the number that should fall. Every cut label in the baseline is a page that cannot reach content it
 # cut; the rule keeps a new one from joining and makes a settled one leave, and this is the count a reader

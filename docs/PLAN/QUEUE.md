@@ -215,8 +215,15 @@ before the rule is a screen that has to be revisited.
 the third answer - the panel gets its own grammar, with the first answer allowed only under the strict form. Measured:
 16 cardputer frames, every one 22 px short, twelve app pages and four scenes, and 0 on the other four boards. The review
 dropped the plan's per-page declared row count in favour of reading the drawn rows off the body, and dropped the new
-capacity function because `body / rh` already is the capacity and the typed number is the three in `floor_px`. Code next:
-the record's terms, the capacity replacing the typed three, `check_rows.py`, three plants.
+capacity function because `body / rh` already is the capacity and the typed number is the three in `floor_px`.
+**Code step, in part, at the commit after this line.** The record carries `rows:{max,drawn,paragraph}`, both numbers read
+from the arithmetic `hb_app_body_for` and `hb_app_body_fit` already do, and `check_rows.py` runs per board in the sweep
+plus a `rows` gate on the self-test so it runs on a push. Two plants proved it red: a record with no `rows` field, and a
+fit that can hold no row (`a row body with capacity 2 drew no row`). The first version of the checker compared drawn
+against max and called drawn > max a defect; it fired on t-deck's app-logs, five rows into a nominal four, which is not a
+defect - the fit counts pixels and the capacity is nominal, so the comparison was dropped and the reason is in the
+checker's own docstring. Still open here: the typed three in `floor_px` (so the note still fires on the 16 frames), the
+pages' two-row grammar, and Q286's witness moving from a frame to a suite once the note stops firing.
 
 **Q307, the value column: closed at `d630462` (Q306).**
 It was true at `89d2360` and the head is the commit that fixed it. At `d630462` the sweep asserts that every stat row

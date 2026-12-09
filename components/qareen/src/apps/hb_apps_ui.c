@@ -59,6 +59,21 @@ int hb_app_body_compact(void) { return s_compact; }
  * frame carries, which the sweep holds to it. */
 int hb_app_short_px(void) { return s_shortfall; }
 
+/* Item 8: the panel's capacity in rows, and how many rows the body actually drew, both from the arithmetic
+ * this file already does rather than from a second copy of it. Capacity is the body's height divided by the
+ * row height; drawn is the count hb_app_body_fit() reaches before the first row the body cannot hold. The
+ * typed number in this file was the three in floor_px: a page was judged against three rows on every panel,
+ * including the 135 px one that holds two, and the shortfall was the only thing that said so. These are the
+ * two numbers a checker can compare instead, and -1 means this frame built no body, which is a different fact
+ * from a body that drew none. */
+static int s_rows_max = -1;
+static int s_rows_drawn = -1;
+static bool s_rows_paragraph;
+
+int hb_app_rows_max(void) { return s_rows_max; }
+int hb_app_rows_drawn(void) { return s_rows_drawn; }
+bool hb_app_rows_paragraph(void) { return s_rows_paragraph; }
+
 int hb_app_body_for(int bar_h)
 {
     /* The one place that answers "how tall is the body", so ten views do not each
@@ -101,6 +116,9 @@ int hb_app_body_for(int bar_h)
     }
     int body = (avail / rh) * rh;
     if (body < rh) body = rh;
+    /* The capacity this panel holds, in whole rows. It is the body's own height divided by the row height,
+     * so it cannot drift from what the body can draw. */
+    s_rows_max = rh > 0 ? body / rh : 0;
     s_shortfall = body < floor_px ? floor_px - body : 0;
     /* A body that cannot hold the record's three rows has lost the same kind of thing a bar that does not fit
      * has: the page is not as designed. The note says how many pixels, because "short" without a number is a
@@ -479,6 +497,9 @@ void hb_app_body_fit(lv_obj_t *body)
             const int32_t lh = hb_fonts()->f_xs->line_height;
             const int32_t lined = (limit / lh) * lh;
             if (lined >= lh && lined != limit) lv_obj_set_height(body, (lv_coord_t)lined);
+            /* A paragraph is not a row list: one item, and the capacity comparison does not apply to it. */
+            s_rows_paragraph = true;
+            s_rows_drawn = 1;
             return;
         }
     }
@@ -505,6 +526,9 @@ void hb_app_body_fit(lv_obj_t *body)
      * warning on every other page is a warning nobody reads. It is a number the frame record carries and the
      * sweep prints, so the scroll stays visible and can be reduced, and nothing is drawn on the glass for it. */
     s_hidden_px = (fit < vis && total > limit) ? (int)(total - limit) : 0;
+    /* The rows the body drew: the ones it can hold, which is the count this loop already reached. */
+    s_rows_paragraph = false;
+    s_rows_drawn = (int)fit;
     /* A body that ends inside its first row shows that row sliced through its
      * glyphs, which reads as a defect rather than as "more below". The sum above
      * is measured before a row's own box has settled and can come out shorter than

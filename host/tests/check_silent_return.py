@@ -62,9 +62,6 @@ BENIGN = [
     ("components/qareen/src/apps/app_defense.c",
      "if (sub != 8) return;",
      "the frame was already counted and already fed to the rule engine above; only beacon SSID parsing needs sub 8"),
-    ("components/qareen/src/apps/hb_apps_ui.c",
-     "if (lined >= lh && lined != limit) lv_obj_set_height(body, (lv_coord_t)lined);",
-     "a layout clamp on a wrapped label, not a refusal"),
     ("components/qareen/src/apps/app_ble.c",
      "if (hb_hal_radio_acquire(\"ble-lab\", HB_RADIO_BLE, HB_EFFECT_RADIO_RX, 0, &s_lease) != HB_OK) {",
      "REAL - Q352 instance five, open. A refused radio acquire sets s_dirty and returns; the page then redraws and "

@@ -644,8 +644,13 @@ static void dump(const char *name)
          * is how a frame came to carry two answers - status_h 32 beside budget.status 0. */
         hb_ui_budget(&s_frame_bs, &s_frame_bh, &s_frame_ba, &s_frame_bt, &s_frame_bc);
         const int bs = s_frame_bs, bh = s_frame_bh, ba = s_frame_ba, bt = s_frame_bt, bc = s_frame_bc;
+        /* Item 8: the panel's capacity in rows and the rows the body drew, so a checker compares the two
+         * numbers instead of judging every page against a typed three. -1 is a frame that built no body. */
         fprintf(j, "],\"budget\":{\"status\":%d,\"header\":%d,\"actions\":%d,"
-                   "\"activity\":%d,\"content\":%d},\"texts\":[", bs, bh, ba, bt, bc);
+                   "\"activity\":%d,\"content\":%d},"
+                   "\"rows\":{\"max\":%d,\"drawn\":%d,\"paragraph\":%s},\"texts\":[",
+                bs, bh, ba, bt, bc, hb_app_rows_max(), hb_app_rows_drawn(),
+                hb_app_rows_paragraph() ? "true" : "false");
     }
         lv_area_t screen = { 0, 0, (lv_coord_t)(W - 1), (lv_coord_t)(H - 1) };
         lv_area_t screen_box;
