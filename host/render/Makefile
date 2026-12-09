@@ -11,7 +11,7 @@ SRC_HOST := stubs.c stubs_time.c main_render.c ../../host/port/rtos_host.c
 OBJ := $(patsubst %.c,obj/%.o,$(notdir $(SRC_LVGL) $(SRC_HB) $(SRC_HOST)))
 vpath %.c $(if $(wildcard $(LVGL_SRC_DIR)),$(shell find $(LVGL_SRC_DIR) -type d)) ../../host/port ../../components/qareen/src/ui ../../components/qareen/src/apps ../../components/qareen/src/core ../../components/qareen/interfaces ../../components/qareen/boards .
 
-HOST_INCS := -I. -I../port/include -I../../components/qareen -I../../components/qareen/src/core -I../../components/qareen/src/net -I../../components/qareen/interfaces -I../../components/qareen/src/ui -I../../components/qareen/src/apps -I../../components/qareen/boards -I$(LVGL) -I$(MBED_SRC)/include
+HOST_INCS := -I../../build/esp-idf/qareen/gen -I. -I../port/include -I../../components/qareen -I../../components/qareen/src/core -I../../components/qareen/src/net -I../../components/qareen/interfaces -I../../components/qareen/src/ui -I../../components/qareen/src/apps -I../../components/qareen/boards -I$(LVGL) -I$(MBED_SRC)/include
 # -w used to hide every warning here, so the host gate could not see a class the
 # device build fails on. It is gone: the warnings that appear now are real.
 # Item 6: the build header, generated outside the tree into the directory device-compile looks in by default, so the
@@ -81,8 +81,10 @@ TEST_SRC := $(shell python3 ../tests/runlist.py --files)
 # Item 6: the build header, generated outside the tree, into the directory device-compile looks in by default so the
 # gate and the suites read the same file. A prerequisite of the gate-and-suite target: device-compile compiles every
 # device-only source, and one that includes a generated header fails there before any device build has run.
-FORCE:
-$(GEN_DIR)/hb_build.h: FORCE
+# The header is generated when the commit or the staged tree moves, not on every make: a FORCE prerequisite is always
+# newer than its target, so anything depending on this header is out of date forever and `make -q render` answers "yes,
+# rebuild" straight after a successful build - which the sweep reads as a stale binary and refuses to render a frame.
+$(GEN_DIR)/hb_build.h: ../../.git/HEAD ../../.git/index
 	@python3 ../tests/gen_build.py --out $(GEN_DIR) >/dev/null
 TEST_INCS := -I$(GEN_DIR) -I../port/include -I../../components/qareen -I../../components/qareen/src/core -I../../components/qareen/src/ui -I../../components/qareen/src/net -I../../components/qareen/interfaces -I../../components/qareen/boards
 
