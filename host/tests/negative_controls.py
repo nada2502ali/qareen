@@ -900,6 +900,10 @@ def main():
                       % (name, g_where, g_rc, g_last[:60], r_where, r_rc, r_last[:60]))
                 bad = 1
     finally:
+        # The work copy is its own mkdtemp, not inside tmpdir, so removing tmpdir left it behind: a clean run left
+        # 684 MB in /tmp and the next run had to be cleared by hand. Both go.
+        if work is not None:
+            shutil.rmtree(work, ignore_errors=True)
         shutil.rmtree(tmpdir, ignore_errors=True)
     with tempfile.TemporaryDirectory(prefix="ncg-") as tmp:
         tmp = pathlib.Path(tmp)
