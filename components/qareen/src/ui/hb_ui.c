@@ -151,6 +151,12 @@ static void page_show(lv_obj_t *page)
      * place every entry goes through - the launcher's row, the return from the lock overlay - so the rule
      * is written once and no caller has to remember it. */
     if (page == s_settings) hb_settings_forget_reveal();
+    /* Edit mode belongs to the page that asked for it. The terminal puts the shared group in edit mode so its
+     * input field takes characters, and nothing took it back: an encoder in an editing group changes the
+     * focused object's value instead of moving focus, so after one visit to the terminal the dial stopped
+     * navigating. A page that needs edit mode asks again when it is built. HB_UI_KEEP_EDITING turns this off
+     * so editing_proof.sh can show its second direction on a real run. */
+    if (page != s_app && !getenv("HB_UI_KEEP_EDITING") && hb_ui_group()) lv_group_set_editing(hb_ui_group(), false);
     const int motion = (int)hb_config_get_i32("motion", 1);
     const uint32_t dur = motion ? 170 : 0;
     lv_obj_t *pages[HB_UI_PAGE_COUNT];

@@ -1695,6 +1695,28 @@ int main(int argc, char **argv)
         return fail ? 1 : 0;
     }
 
+    // "editing <app>": N8. An app that puts the shared group in edit mode must hand it back. Open it, leave by
+    // Home, turn the encoder one detent and read whether the group is still editing and whether focus moved.
+    // In edit mode an encoder changes the focused object's value instead of moving focus, so a group left
+    // editing is an encoder that stops navigating after one visit.
+    if (argc > 2 && !strcmp(argv[1], "editing")) {
+        lv_group_t *g = hb_ui_group();
+        const hb_app_t *a = hb_app_find(argv[2]);
+        if (a && a->perms) hb_perm_grant(a->perms);
+        hb_ui_open_app(argv[2]);
+        settle(400);
+        printf("editing|inside=%d\n", (int)lv_group_get_editing(g));
+        hb_ui_show_home();
+        settle(400);
+        lv_obj_t *before = lv_group_get_focused(g);
+        printf("editing|home=%d\n", (int)lv_group_get_editing(g));
+        lv_group_focus_next(g);
+        settle(200);
+        lv_obj_t *after = lv_group_get_focused(g);
+        printf("editing|after_turn=%d moved=%d\n", (int)lv_group_get_editing(g), (int)(before != after));
+        return 0;
+    }
+
     // "focus N": drive the launcher the way an encoder does - LVGL's own key
     // path, the same one the indev calls - so the frames prove that a person can
     // move the cursor and open an app, not merely that a tile was drawn.
