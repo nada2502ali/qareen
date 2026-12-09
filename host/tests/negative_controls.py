@@ -416,6 +416,39 @@ def break_perm_scope(root):
          '"Permissions for this application."')
 
 
+def break_home_pages(root):
+    """The launcher truncates instead of paging: one page whatever the menu holds, which is the pre-fix behaviour."""
+    _sub(root, "components/qareen/src/ui/screen_home.c",
+         "    s_pages = capacity ? (uint16_t)((total + capacity - 1u) / capacity) : 1u;",
+         "    s_pages = 1u;")
+
+
+def break_mission_note_conduct(root):
+    """The NOTE press claims the device observed no active testing, which the device cannot know.
+
+    The sentence is two adjacent C literals, so the span is found by its opening quote and the quote that closes the
+    second one, rather than by matching the escapes inside them: an escape written through this file's own quoting
+    arrived as a real newline inside the literal, and a copy that does not compile is not a control."""
+    rel = "components/qareen/src/apps/app_mission.c"
+    p = root / rel
+    t = p.read_text(encoding="utf-8")
+    a = t.index('"conduct: not stated')
+    b = t.index('",', a) + 1
+    p.write_text(t[:a] + '"operator note: passive survey, no active testing performed"' + t[b:], encoding="utf-8")
+
+
+def break_mission_note_records(root):
+    """The NOTE press stops saying how many records the chain holds: the body loses a fact it used to carry."""
+    _sub(root, "components/qareen/src/apps/app_mission.c",
+         '"records in the chain: %u', '"records: %u')
+
+
+def break_page_state_back(root):
+    """Leaving an app by Home leaves its page in the encoder's cycle, hidden - the state Q524 was filed against."""
+    _sub(root, "components/qareen/src/ui/hb_ui.c",
+         "    if (s_app) group_drop_below(s_app);", "    /* plant: the page that was left stays in the cycle */")
+
+
 def break_guard_order(root):
     """A size bound checked after the function's first write: the order Q370 closed was filed for."""
     rel = "components/qareen/src/core/hb_log.c"
@@ -538,6 +571,10 @@ CONTROLS = {
     "check_user_key.py": {"fix": None, "break": [break_user_key_bound, break_user_key_undeclared]},
     "check_wifi_mode.py": {"fix": None, "break": break_wifi_mode, "build": True},
     "check_perm_scope.py": {"fix": None, "break": break_perm_scope, "build": True},
+    "check_home_pages.py": {"fix": None, "break": break_home_pages, "build": True},
+    "check_page_state.py": {"fix": None, "break": break_page_state_back, "build": True},
+    "check_mission_note.py": {"fix": None, "build": True,
+                              "break": [break_mission_note_conduct, break_mission_note_records]},
     "check_register.py": {"fix": None, "break": break_register},
     "check_rollback_boundary.py": {"fix": None, "break": break_rollback_boundary},
     "check_debris.py": {"fix": None, "break": break_debris},
