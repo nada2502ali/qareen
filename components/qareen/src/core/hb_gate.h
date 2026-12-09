@@ -196,6 +196,8 @@ static inline bool hb_gate_effect_needs_target(hb_effect_t e)
 #define HB_EFFECT_TARGET_CASE(name, needs) case HB_EFFECT_##name: return (needs);
         HB_EFFECT_TARGET_LIST(HB_EFFECT_TARGET_CASE)
 #undef HB_EFFECT_TARGET_CASE
+    case HB_EFFECT__COUNT:   /* the sentinel, not an effect: there is nothing to classify */
+        break;
     }
     return false;
 }
