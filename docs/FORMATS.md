@@ -64,6 +64,11 @@ before any crypto runs. No shipped build has ever written a sealed record - seal
 is the first format and there is nothing older to migrate. If a later build changes the body's shape it bumps the
 version, and a build that reads the old version says so by name rather than parsing it as the new one.
 
+**A record on the card is sealed, and a reader refuses a plaintext one by name.** The metadata file the writer
+produces is a QREC record; a file that opens with `{` or `[` is a plaintext record and is refused as
+`HB_RECORD_ERR_PLAINTEXT`, naming the record. The reader decides from the bytes, never from which code path wrote
+them, so a writer that stopped sealing is caught on the next read (D137).
+
 **The record header is not authenticated; the container inside it is.** An attacker who flips the version byte or
 the length can only cause a refusal, because the bytes that decide anything are the ones the tag covers. That is why
 the record header can stay readable: reading it is the only way to refuse an old record before spending a key

@@ -3776,3 +3776,23 @@ shape it invented. Refusing costs the ability to open a record from a build this
 support question; misreading costs the evidence.
 
 See `docs/FORMATS.md`, "The sealed record (QREC, version 1)", for the layout.
+
+## D137 - a record on the card is sealed or it is refused, and the reader decides from the bytes
+
+A plaintext record is not evidence: anything that can write a file can write one, and a reader that accepts it has
+no way to tell the device's record from an editor's. So the record the device writes is sealed (D134, D136), and a
+reader that meets a record which is not sealed refuses it by name, naming the record rather than the file.
+
+That is a refusal, not a migration, and the reason it can be one: no shipped build has ever written a record. No
+board has been flashed, so there are no plaintext records on anyone's card to strand. If that were not true this
+decision would be wrong, and it says so here so the next reader can check the premise instead of inheriting the
+conclusion.
+
+The reader answers from the bytes and is told nothing by the writer. The first bytes decide: `QREC` with a version
+this build reads is a sealed record and goes through the container; a body that opens with `{` or `[` is a plaintext
+record and is refused as one; anything else is not a record at all. A writer that stopped sealing would be caught by
+the reader on the next read rather than by a flag someone has to remember to set.
+
+Cost to reverse: a card holding plaintext records from a build this one refuses needs an explicit import path that
+says what it is doing with unauthenticated bytes. Refusing costs that import path; accepting silently costs the
+distinction between the device's record and a text file.
