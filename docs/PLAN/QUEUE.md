@@ -1,6 +1,6 @@
 # The queue
 
-71 items: 26 closed, 2 partly done, 43 open, counted from the **State:** line on each item below, at 2fef181.
+71 items: 27 closed, 2 partly done, 42 open, counted from the **State:** line on each item below, at 7a70b66.
 
 Register: generated from the ledger under `docs/AUDIT` by `gen_register.py`, and `check_register.py` refuses a hand
 edit to it. Its counts are the ledger's and are not these. The two sets are different things and are not added
@@ -176,7 +176,18 @@ the build had, the boot id the same process reads, and that it fits `HB_MSG_LEN`
 ring's message the three field checks fail, and a generator that swallows a missing git fails 2 of 2 gate directions.
 *Why here:* every later report, from a bench session to a buyer's complaint, is worth more with it, and it costs a
 line.
-**7. A host test runner that links LVGL and reads widget state back.** `tree` **State:** open.
+**7. A host test runner that links LVGL and reads widget state back.** `tree` **State:** closed @ 7a70b66.
+Closed on the runner and its first customer, which is what the row asked for. `host/render` now archives the LVGL objects
+it already produced (`make -s lvgl-archive`: 312 objects) and the suite runner has a `libs: lvgl` case that links it,
+with a named refusal for a missing tree or archive and no skip; `host/tests/push.sh` provisions the archive before the
+suites run, for the reason it provisions mbedcrypto. The display `main_render.c` built inline is now
+`host/port/hb_host_display.c` with a header, so a suite and the frame harness share one initialisation.
+`host/tests/test_widget_state.c` is the first suite that asserts a widget's flags: it builds the real status bar,
+squeezes it, and reads the owner mark back. Red first: restoring the pre-Q271 rule in `hb_strip_step_action` gives
+3 passed, 2 failed with owner_hidden=0; the header restored, 5 passed, 0 failed. Its first version squeezed 160 px on a
+320 px display, cleared before the owner step was reached, and passed under the mutation - the suite carries a reach
+guard now so a squeeze that stops short fails instead of passing silently. The nine rows and two blocks the study named
+are reachable, not converted: Q266, Q299 and Q306 stay open in the register until each has its own commit.
 No assertion in the tree can read a widget's visibility today: the render harness draws frames and the suites link
 no LVGL, so every claim about what the glass does rests on a rendered frame or on a person looking at it. That is
 why Q271 is open - the build agent built a probe twice, the second time in its own harness mode, and the probe
