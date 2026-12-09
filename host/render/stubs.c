@@ -386,3 +386,16 @@ void hb_crypto_set_key_source(const char *(*src)(uint32_t *key_id))
     (void)src;
 }
 #endif
+
+/* Q586: presence, as the harness's own state. The gate branches on it - a presence effect is allowed only when
+ * the device can prove presence - so the harness has to be able to enter that state rather than be told the
+ * answer: HB_PRESENCE=1 proves it, stub_presence_set() does the same from C, and the default is no presence,
+ * which is what a device that nobody has unlocked has. */
+static bool s_presence;
+void stub_presence_set(bool on) { s_presence = on; }
+void hb_lock_presence_note(void) { s_presence = true; }
+bool hb_lock_presence_proved(uint32_t window_ms)
+{
+    (void)window_ms;
+    return s_presence || getenv("HB_PRESENCE") != NULL;
+}
