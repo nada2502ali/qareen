@@ -72,7 +72,6 @@ Q386 | open | read@7e3afa1 | read | the lock console read-back proofs read hb_lo
 Q387 | open | read@7e3afa1 | read | the capture format in hb_store.c is compiled in and unreachable; the captures the device writes do not use it, so the code reads as a claim that capture files are checksummed and power-safe
 Q388 | open | read@7e3afa1 | read | wifi_up is set once from a HAL function that never answers UNAVAILABLE, so the status strip's WiFi dot is always lit and the SNTP gate never gates; no association state exists in the tree
 Q389 | open | read@7e3afa1 | read | no timezone is ever set, so the clock shows UTC and nothing on the screen or in the record says which zone it is
-Q392 | open | read@9798089 | read | hb_proto.h promises that an unverified protocol cannot make a capture PROVEN; nothing reads the verified flag and the codec has no firmware caller
 Q393 | open | read@bb1064d | read | the boot fault sentence is 756 px wide in a 158 px line, so the operator reads "the settings store did no..." - the loss is cut off on every 170 px board
 Q395 | open | frame@3671035 | read | the refusal page's fallback axes line reads OBSERVED NONE / CONFIRM NONE for an app that never started - absence of a run shown as a result
 Q396 | open | read@3671035 | read | the boot self-test prints five green OKs with hardcoded millisecond figures (8/2/31/64) that were never measured, while the file's own header says it never shows a green OK it did not earn (external audit H13)
