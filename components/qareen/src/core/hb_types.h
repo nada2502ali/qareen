@@ -105,6 +105,11 @@ typedef enum {
      * Separate codes because the two are not the same repair and only one of them is data loss. */
     HB_ERR_FULL = -49,
     HB_ERR_VERSION = -50,
+    /* A record cannot be written before a case is open: evidence belongs to a case, and a record filed under no
+     * case is evidence with nothing to attach it to. Its own code because the refusal that exists today is a
+     * directory that happens not to exist - the caller is told "failed" and the operator is told nothing about a
+     * case. */
+    HB_ERR_NOCASE = -51,
 } hb_result_t;
 
 /* Q201: the tree had no code-to-text table anywhere, so every log line printed a bare
@@ -155,6 +160,7 @@ static inline const char *hb_result_name(hb_result_t r)
     case HB_ERR_RESOURCE:            return "the resource this needs is in use";
     case HB_ERR_FULL:                return "the settings partition is full";
     case HB_ERR_VERSION:             return "the settings were written by a newer build";
+    case HB_ERR_NOCASE:              return "no case is open, so there is nothing to file this under";
     default:                         return "unrecognised code";
     }
 }

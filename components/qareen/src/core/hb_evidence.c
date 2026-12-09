@@ -60,7 +60,12 @@ static void hex(const uint8_t *in, size_t n, char *out, size_t on);
 _Static_assert(HB_EVIDENCE_INDEX_CAP <= HB_CHAIN_RECORD_MAX,
                "the index line must fit the record budget, or a record can be chained and never listed");
 
-static char s_case[24] = "CASE-0001";
+/* Empty until a case is opened. It used to start at HB_CASE_OLD_CONSTANT, which meant the module could not
+ * represent "no case open" at all: a write before hb_evidence_init() targeted a case named CASE-0001, the mkdir for
+ * its directory failed with ENOENT because nothing created it, and the caller was told "failed" with no sentence
+ * about a case. The module was guarded by a side effect of a call nobody made. The constant stays - hb_evidence_init()
+ * still falls back to it when a case id cannot be generated - it just is not the initial state any more. */
+static char s_case[24];
 /* Queue item 2: the unit this build is running on, as the HAL reports it. Empty until init. */
 static char s_unit[20];
 /* The constant every unit shipped with before item 2. A store that still holds it is treated as unassigned,
@@ -550,6 +555,13 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
 {
     /* Before the prologue, so nothing is held yet: this one returns directly. */
     if (!filename || !data || !hb_hal_storage_mounted()) return HB_ERR_NO_HW;
+    /* Evidence belongs to a case. Before this, a write with no case open failed on the first mkdir because the case
+     * directory did not exist - the right refusal arrived as the wrong sentence, and nothing in the tree asked the
+     * question. Asked here, before the write lock is taken, so the refusal holds nothing. */
+    if (!s_case[0]) {
+        HB_LOGE("evidence", "%s not written: no case is open", filename);
+        return HB_ERR_NOCASE;
+    }
 
     /* Q331: taken without waiting. A second writer is refused, not parked. */
     if (!s_write_lock) s_write_lock = xSemaphoreCreateMutex();

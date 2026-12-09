@@ -9,6 +9,7 @@
 #include "hb_perm.h"
 #include "hb_lock.h"
 #include "hb_scope.h"
+#include "hb_evidence.h"
 #include "hb_app.h"
 #include "hb_hal.h"
 #include "hb_sys.h"
@@ -72,6 +73,17 @@ void qareen_start(void)
      * that read like a missing driver rather than a missing call. */
     boot_sequence();
     hb_lock_init();
+    /* The evidence module had no entry point: this list ran twelve inits and not this one, so the chain was never
+     * loaded at boot and no case was ever opened. Records were written into a case named by a static default whose
+     * directory nothing created, and the caller was told "failed" with no sentence about a case. It reads the open
+     * case out of the settings store and the chain off the card, so it belongs after both - after hb_config_init()
+     * for the case identity and after boot_sequence() for the card. */
+    const hb_result_t ev = hb_evidence_init();
+    if (ev != HB_OK) {
+        hb_boot_fault_note("the evidence store", "the chain head and the open case", ev);
+        hb_boot_fault_headline("EVIDENCE OFF");
+        HB_LOGE("boot", "%s", hb_boot_fault());
+    }
     const hb_result_t disp = hb_display_init();
     hb_netmgr_init();
     hb_console_start();
