@@ -774,6 +774,13 @@ def main():
     for i, a in enumerate(sys.argv):
         if a == "--only" and i + 1 < len(sys.argv):
             only = {n.strip() for n in sys.argv[i + 1].split(",") if n.strip()}
+    # A name that is not registered runs nothing and reports nothing: --only with a typo would print "all hold"
+    # over an empty set, which is the green number that is not true. Unknown names are an error, not a filter.
+    if only is not None:
+        unknown = sorted(n for n in only if n not in CONTROLS)
+        if unknown:
+            sys.exit("negative_controls: --only names no registered control: %s (registered: %s)"
+                     % (", ".join(unknown), " ".join(sorted(CONTROLS))))
     if len(sys.argv) > 2 and sys.argv[2] == "--list":
         for n in sorted(CONTROLS):
             print(n)
