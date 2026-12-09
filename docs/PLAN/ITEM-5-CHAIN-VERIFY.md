@@ -135,3 +135,33 @@ test for it is that a file can be fetched from a case the device has refused to 
 **What this changes in the plan.** C's four conditions stand, and two of them now have a measured shape rather than a
 site: enforcement lives in `hb_evidence_write()` and in whatever opens a case once something does; and "export"
 means the transfer endpoint, not a bundle.
+
+## The entry point: what it has to do, and the one thing in it that is a decision
+
+**The boot init.** `hb_evidence_init()` belongs in `qareen_start()`'s list, after `hb_config_init()` (it reads the open
+case out of the config) and after `hb_hal_init()` (it needs the card). Its own comment says it reloads the case from
+the store at every boot, so the init is what makes "the case this device is working on" survive a restart. Its result
+has to be handled the way `cfg` and `disp` are - a failed init is a sentence on the glass, not a silent default.
+
+**The guard.** `hb_evidence_write()` refuses with `HB_ERR_STATE` when no case is open. No new code: `HB_ERR_STATE`
+already means "not in a state where this can happen" and already has a name and a sentence, and a second code for the
+same condition is a second thing to keep in step. The refusal is checked before the write lock is taken, with the
+filename and mount checks, because a refusal must not hold anything.
+
+**The static default has to go with it.** `static char s_case[24] = "CASE-0001"` is why the current behaviour looks
+harmless: with no case open, a write targets a case named after a constant from before cases had ids. The guard makes
+the default unreachable, and the default should still go, because a value that is only unreachable because another
+line refuses is a value waiting for that line to move.
+
+**The decision inside this.** With the init wired and the guard in place, a device that has never had a case opened
+cannot write a record at all. That is either exactly right - evidence belongs to a case, and a case is a deliberate
+act - or it is a device that refuses to do its job until someone finds the right screen. The two readings differ in
+what happens at first boot on a fresh unit:
+
+1. **Refuse until a case is opened.** Every record before that is refused with its sentence. The operator must open a
+   case, which is a real act with a real name attached to the evidence.
+2. **Open a case automatically at boot when none is open.** Nothing is ever refused for want of a case, and the case
+   ids become a record of sessions rather than of engagements.
+
+My reading is the first, because the case is the unit the evidence is filed under and an automatic one would name
+engagements nobody named - but it is a product decision and it changes what a fresh device does on its first press.
