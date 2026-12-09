@@ -141,7 +141,7 @@ static bool chain_scan(const char *want_fp, bool *any, bool *this_one)
         /* The writer cuts the name to "trust-key-<6 hex>-<hash>.json" (a file it wrote showed it), so the
          * fingerprint is only in the record's text. A replacement record names the new one on its own line;
          * the old one appears there too, so the line is matched, not the substring. */
-        char path[320];
+        char path[512];
         snprintf(path, sizeof path, "%s/%s", dir, e->d_name);
         FILE *f = fopen(path, "rb");
         if (!f) continue;
