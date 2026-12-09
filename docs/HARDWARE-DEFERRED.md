@@ -110,9 +110,12 @@ the pages that show them are the Q352 class in its most expensive form.
 
 **Cheapest instrument:** a quiet building and a spare router as the known emitter at a known distance. Cheap, and it is the cheapest real measurement here.
 
-**S3. The Sub-GHz receive path.** Asserted: the path exists and is tested against host frames only. To measure: a
-known 433 MHz transmitter, decoded. If it comes back the other way: the feature is a parser with no front end and
-the register row should say `absent` rather than `unreachable`.
+**S3. The Sub-GHz receive path.** Asserted: nothing, because there is no receive path to measure.
+`hb_hal_subghz_status()` answers "CC1101 answers on SPI, no receive path yet" (`interfaces/hb_hal_subghz.c:25`), no
+frame parser exists anywhere in the tree, and the app draws module status only (`src/apps/app_subghz.c:14-20`); the
+register row C12 is a STUB. To measure: a known 433 MHz transmitter, decoded, once there is a receive path to decode
+it with. If it comes back the other way: the measurement is the specification for that path rather than a correction
+to this row, because the claim has no code behind it yet.
 
 **Cheapest instrument:** a cheap 433 MHz remote and a receiver. Cheap.
 

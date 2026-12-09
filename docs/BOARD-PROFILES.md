@@ -1,7 +1,11 @@
 # Board profiles: a board is a manifest entry and one interface file
 
-Status: plan. Nothing below is implemented yet; this is the artifact that comes
-before the code, per the working method.
+Status: partly implemented. The manifest schema, the generated profile table
+(`boards/hb_manifest_gen.c`, produced by `tools/boardgen.py` from the six files in
+`boards/manifests/`) and the capability filter (`hb_caps_app_available()`) exist.
+The rest of this document is still the plan it was written as: NRF24 and GPS have
+no HAL file, no family has a host fake, and no manifest carries the `touch` block
+specified below.
 
 ## Why
 
