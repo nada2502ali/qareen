@@ -83,8 +83,8 @@ hb_trust_replace  components/qareen/src/core/hb_trust.c  row 11p: a key can be t
 hb_sys_date_str  components/qareen/src/core/hb_sys.c  row 44: called by test_clock.c through a stub and nowhere in the product
 hb_effect_record_drops  components/qareen/src/core/hb_effect.c  row 44: the only reader of the drop counters; deleting it would leave them incremented and never shown (row 11f)
 hb_effect_drop_name  components/qareen/src/core/hb_effect.c  row 44: called at hb_effect.c:121 and by test_effect_record.c; static would break the suite, so it stays and the reason is here
-hb_log_persisting  components/qareen/src/core/hb_log.c  row 35: the log file that could not be opened
 hb_baseline_set  components/qareen/src/core/hb_baseline.c  row 11r: the baseline can be written by nobody
 hb_ckpt_verdict_name  components/qareen/src/core/hb_ckpt.c  row 44: called by test_ckpt_format.c and nowhere in the product
 hb_evidence_checkpoint_write  components/qareen/src/core/hb_evidence.c  row 5b: the checkpoint format, and the writer no path calls
 hb_effect_record_build  components/qareen/src/core/hb_effect.c  row 44: called by test_effect_record.c and test_effect_rec_cap and nowhere in the product; static broke both suites
+hb_log_persisting  components/qareen/src/core/hb_log.c  row 44: called by test_log_openfail.c and test_log_cap.c and nowhere in the product
