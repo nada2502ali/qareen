@@ -1,6 +1,6 @@
 # The queue
 
-70 items: 22 closed, 2 partly done, 46 open, counted from the **State:** line on each item below, at ec5023e.
+70 items: 23 closed, 2 partly done, 45 open, counted from the **State:** line on each item below, at 697de35.
 
 Register: generated from the ledger under `docs/AUDIT` by `gen_register.py`, and `check_register.py` refuses a hand
 edit to it. Its counts are the ledger's and are not these. The two sets are different things and are not added
@@ -133,7 +133,7 @@ including the auditor's two numbers and the exact boundary in both directions.
 *Why here:* it is an error-class defect in the row where the device decides what it will accept, and it sits
 after the chain rows because it protects a claim rather than making later work cheaper. Numbered by letter so
 the rest of the queue keeps its numbers.
-**5b. The checkpoint format the station writes: QRCK1, read and written here.** `tree` (writer and reader); **State:** open.
+**5b. The checkpoint format the station writes: QRCK1, read and written here.** `tree` (writer and reader); **State:** closed @ 697de35.
 the key half is `card` and is blocked by a decision, below.
 The checkpoint this tree writes and reads today is a 4-byte little-endian key id followed by the signature, with
 no magic and no head (`hb_evidence.c:849-862`). The station's format is magic, version, key id, algorithm,
@@ -153,6 +153,18 @@ protects the DS key blob, and the standing rule is "do not burn fuses" on any re
 `esp_ds` call anywhere in `components/` today, so the readback cannot be produced here at all. The tree half
 (writer, reader, tests) lands without a device; C13 and C14 stay not-run on the station until he says a bench unit
 may be burned, and that is his decision, not a defect in the station or in this item.
+**The tree half landed, and the format is ours.** The station's field list recorded an order and no widths, so this
+build defined the format as version 1 - magic QRCK, version, key id, algorithm, signature length, head, signature, 428
+bytes, every width and its reasoning in `docs/PLAN/ITEM-5B-FORMAT.md` - and the reader refuses a version or an
+algorithm it does not know by name rather than parsing it. A station that already writes QRCK1 is then a different
+version, not a silent disagreement, and the question to the owner is one line: does the station write this.
+`hb_ckpt.c` parses both shapes; the verifier asks it which one the card holds and keeps the older shape's four
+verdicts, so a card written before this change does not become unreadable; `hb_evidence_checkpoint_write` takes a
+finished blob, refuses one this build cannot read, refuses when the chain on the card is not the chain this device
+holds, and writes through a temporary name and a rename. 86 assertions across `test_ckpt_format` and
+`test_ckpt_write`, both mutation-proved, including the round trip that is the only place the writer's and the reader's
+idea of where the signature starts has to agree. **C13 and C14 stay not-run**: they need a DS RSA-3072 key with its
+key id and a readback of the protection bits, which means burning a fuse, and the standing answer is no fuse burned.
 *Why here:* it is error class on the evidence path, next to the token row, and it is the only thing standing
 between the station's finished side and a first end-to-end run. Numbered by letter so the rest of the queue keeps
 its numbers.
