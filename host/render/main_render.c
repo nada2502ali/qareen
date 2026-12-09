@@ -1328,6 +1328,22 @@ static void focus_report(const char *what, lv_obj_t *f)
            (int)a.y2, focus_visible(f) ? "yes" : "NO");
 }
 
+/* Q579: a frame is drawn for a device with its volume mounted, and the harness had none: hb_hal_host.c answers
+ * "/storage" unless HB_STORAGE_ROOT says otherwise, and that path does not exist on a host, so every write a frame
+ * made failed - including the log's open, whose warning line then made check_bars refuse 75 of 80 pages for "a frame
+ * that logs". The harness gives itself a card now, one per process so two renders cannot share a log, and
+ * HB_STORAGE_ROOT still wins where a check wants a particular volume or none at all (HB_STORAGE_FAIL=write is read
+ * inside hb_hal_storage_root() and is unaffected). */
+static void give_the_harness_a_volume(void)
+{
+    const char *set = getenv("HB_STORAGE_ROOT");
+    if (set != NULL && set[0] != 0) return;
+    static char root[96];
+    snprintf(root, sizeof root, "/tmp/hb-render-card-%ld", (long)getpid());
+    mkdir(root, 0777);
+    setenv("HB_STORAGE_ROOT", root, 1);
+}
+
 int main(int argc, char **argv)
 {
     if (!check_binary_is_fresh()) return 3;
@@ -1461,6 +1477,7 @@ int main(int argc, char **argv)
     /* Q281: the log was initialised in one scene's setup, so every other frame rendered with logging off and
      * every product log line during a render went nowhere. "Moved into the log" then meant "made
      * unobservable", which is how a print could get a green gate. Initialised once, cleared per frame. */
+    give_the_harness_a_volume();
     hb_log_init();
 
     if (getenv("HB_SIZE")) {
