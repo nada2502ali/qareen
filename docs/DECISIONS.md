@@ -3652,3 +3652,43 @@ Decision:
 Cost to reverse: callers that treat every failure alike now have a second value to handle, and a caller that ignores
 it still behaves as it does today - the record is absent, not partial. The failure this prevents is the one that
 cannot be seen: a record that looks written on the page and is not on the card.
+
+## D133 - the tool library is signed by the one key the device already trusts, and updated without it
+
+Item 25's second question: how the library is signed and updated. The tree answers most of it, and the answer is
+"the same way the manifest is", which is worth stating because the alternative - a second signature path - is exactly
+what the crypto header refuses to have.
+
+**One signature path.** `hb_crypto_verify_msg()` (hb_crypto.h:58-61) is ECDSA P-256 over SHA-256, and the comment
+above it says why there is only one: "the manifest check and the scope token both go through here: one signature
+path, because a second one is a second thing to get wrong". A library is a third artefact on that path, not a
+fourth mechanism. The DS peripheral on this part is RSA-only (DECISIONS, the sealed-form entry), so there is no
+hardware ECDSA to accelerate it - the library check is software verification, and its cost is a boot-time cost that
+has to be measured rather than assumed.
+
+**One key, and it is the device's trust root.** `hb_trust.h:1-20` holds one signing key, on first use, with the
+chain record written before the key is accepted, and five states that are decided at boot and never re-decided by an
+install path. So a library does not carry its own key and does not establish trust: it names the `key_id` it was
+signed with, and a device in `HB_TRUST_UNPROVISIONED`, `LOST` or `CORRUPT` refuses it by the sentence that state
+already produces (hb_trust.h:49-53). A library signed by a key the device does not hold is a refusal with a reason,
+not a first use.
+
+**Updating the library never updates the key.** The library is replaced as a signed artefact; the key moves only
+through `hb_trust_replace(key_id, pem, reason)`, which is a person's action with a recorded reason, not something an
+update path can reach. That is the whole point of the trust state being decided at boot: an artefact that could
+rotate the root would make the root's protection decorative.
+
+Decision:
+
+1. The library is signed with the same ECDSA P-256 key and verified through `hb_crypto_verify_msg()`. No second
+   signature scheme, and no per-library key.
+2. The signature covers the library bytes exactly as the manifest's covers the manifest's, and the `key_id` travels
+   with it; an unknown `key_id` is `HB_ERR_MANIFEST_KEY`-shaped (a named refusal), not a generic error.
+3. A library that does not verify is refused before anything is loaded from it, and the refusal is the trust state's
+   own sentence, so the page cannot invent a second wording for the same condition.
+4. Key rotation is `hb_trust_replace()` with a reason, never an update path.
+5. The verification cost is measured on the device before the library path is called free; a boot-time ECDSA verify
+   in software on this part is a number nobody has taken yet.
+
+Cost to reverse: the library format gains a signature and a key id, so libraries built before this decision are
+refused by name rather than silently accepted - which is the direction a signature has to fail in.
