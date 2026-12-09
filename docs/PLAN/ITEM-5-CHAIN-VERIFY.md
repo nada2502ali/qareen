@@ -224,3 +224,86 @@ is a protected name, so `check_protected` had been red since the script landed -
 helper itself. The URL now comes from `git config qareen.pushurl`, which is in `.git/config` and not in the tree.
 
 What is left in this item is step 5, the read-only state on a real open, with the four conditions the decision set.
+
+# Step 5: the read-only case state
+
+The decision is settled (read-only, with four conditions). This is the plan for it, measured at `136aa88`. Nothing
+here is implemented yet.
+
+## The state
+
+One pair of statics in `hb_evidence.c`, beside `s_case`:
+
+    static bool s_case_ro;
+    static char s_ro_why[96];
+
+`s_ro_why` carries the sentence's cause, not the sentence, so the wording lives in one place. `hb_evidence_init()`
+clears both before it loads the case, so a restart does not inherit a refusal from a case that is no longer open.
+`hb_evidence_case_begin()` and `hb_evidence_case_new()` refuse while it is set - "no writes of any kind to that case"
+is about the case, and a new case is a write to the store and to the card.
+
+## How it is entered, in two places
+
+**At open.** `hb_evidence_init()` loads the case, then runs `hb_evidence_verify(why, sizeof why)` - the function the
+console's verify command already calls at `hb_console.c:217`. If it returns one of the disagreement codes
+(`CHAIN_BROKEN`, `CHAIN_ORDER`, `CHAIN_UNREADABLE`, `CHAIN_ROLLBACK`, `CHAIN_UNLISTED`, `CHAIN_UNSIGNED`,
+`CHAIN_LEGACY`, `CHAIN_NOCOUNT`, `CHAIN_UNCHECKED`), the case opens read-only and `why` is kept. `HB_ERR_NO_RECORDS` is
+not a disagreement: an empty case is a new case, and locking a new case out of its first record is the defect in
+reverse.
+
+**Mid-case, on a failed write.** When `chain_agrees_with_card()` refuses a write with `HB_ERR_UNRECORDED`, the state
+is entered there, in the same branch that produces the refusal, and the reason kept. That is condition four: the state
+is not only a property of the open. A device that has been running for hours and whose chain file changed underneath it
+must stop accepting records at the write that noticed, not at the next boot.
+
+## Where it is enforced
+
+In `hb_evidence_write()`, with the other refusals, before the write lock: if `s_case_ro`, return `HB_ERR_READONLY`
+(-52) and log the case and the cause. All five writers (`hb_app.c:163`, `hb_gate.c:160`, `hb_trust.c:209`,
+`hb_effect.c:111`, `app_mission.c:334`) funnel through it, so there is one check and no caller to forget.
+
+The sentence, in `hb_result_name()`: "the case is open read-only: the chain does not agree with itself, so nothing can
+be filed under it". It says the chain does not agree with itself and that the case is open read-only. It does not say
+the evidence is invalid, because the device has not established that.
+
+## The other three conditions
+
+- **Export still works, and especially then.** The transfer endpoint (`hb_web.c:117`) builds its path from
+  `hb_evidence_case()` and reads through the filesystem, not through `hb_evidence_write()`, so it is untouched by this
+  state by construction. The test is not that it compiles: it is that a file already in a read-only case can still be
+  fetched. The console's `verify` command must also still run, since it is the only way to read the chain on the device.
+- **Refusal on every surface.** The case name is shown in four places: the mission page's Case row
+  (`app_mission.c:242`), the console's case lines (`hb_console.c:233`, `:240`, `:364`), the gate's evidence check
+  (`hb_gate.c:111`) and the transfer path (`hb_web.c:117`). One accessor serves them all:
+
+      bool hb_evidence_case_readonly(char *why, size_t wn);
+
+  The mission row reads `Case  <id>  read-only` and the console prints the same on the line it already prints. The
+  transfer path does not refuse - it serves the file, which is the condition above.
+
+- **The wording is part of the state.** No surface says the evidence is invalid, and no surface says "failed" without
+  naming the case state.
+
+## The red-first tests
+
+1. `test_case_readonly.c`, at open: build a case with two records, edit the chain state file so it disagrees, call
+   `hb_evidence_init()`, and require (a) the accessor reports read-only with a non-empty why, (b) a write is refused
+   with `HB_ERR_READONLY`, (c) the record that was already there can still be read off the card. Against `136aa88` all
+   three fail: the state does not exist, so the write returns `HB_OK` and the case keeps accepting records.
+2. `test_case_readonly_midcase.c`: a write whose chain read-back fails, then a second write. The second must be refused
+   as read-only, not as `HB_ERR_UNRECORDED` - the difference is that the first only says this write did not land and
+   the second says the case has stopped accepting. Against `136aa88` the second returns `HB_ERR_UNRECORDED`, so the
+   test is red for the reason the condition exists.
+
+## Two debts this item does not pay, written here so they are not discovered later
+
+- **A press that begins a real case.** `hb_evidence_init()` auto-generates a case named "unassigned" because nothing
+  in any build calls `hb_evidence_case_begin()`. Every record on every device is therefore filed under one name. The
+  workstream owes the operator a way to say which case this is, and it belongs in the queue as its own numbered item
+  rather than as an implication of this one. It is not added here because the queue's header counts are derived from
+  its item lines and `check_queue.py` fails the build when they drift; adding a row means regenerating that header,
+  which is the audit's numbering to move, not mine.
+- **"unassigned" has to be visible as a state, not as a name.** On the mission page and in the console it must read as
+  no case has been opened, so what is recorded here is not yet filed under one - not as a case that happens to be
+  called unassigned. That belongs with the row above: both are about the operator knowing which case the evidence is
+  under.
