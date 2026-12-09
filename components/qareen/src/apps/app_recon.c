@@ -53,7 +53,7 @@ static lv_obj_t *view(lv_obj_t *parent)
 }
 
 static const hb_app_t APP = {
-    .id = "recon", .name = "Asset Recon", .summary = "Scope-enforced target evaluation",
+    .id = "recon", .name = "Asset Recon", .summary = "Checks a target against the confirmed scope",
     .cat = HB_CAT_OFFENSIVE, .perms = HB_PERM_NET_READ,
     .needs_scope = true, .needs_confirm = true, .icon = "mission",
     .view = view,
