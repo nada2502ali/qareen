@@ -43,6 +43,14 @@ else:
         want = '#define HB_BUILD_DIRTY  1' if porcelain else '#define HB_BUILD_DIRTY  0'
         if want not in text:
             bad.append('the header does not carry the dirty state this gate read from git')
+        # The generator's own answer about what it writes, and it has to be the file that is actually there: a checker
+        # reading a list of generated names needs that list to come from the generator, not from beside it.
+        named = subprocess.run([sys.executable, GEN, '--out', OUT, '--print-out'],
+                               capture_output=True, text=True)
+        if named.returncode != 0:
+            bad.append('--print-out failed: %s' % (named.stderr.strip() or named.stdout.strip()))
+        elif named.stdout.strip() != path:
+            bad.append('--print-out named %r but the header is at %r' % (named.stdout.strip(), path))
 
 # Direction two: with no git on the path, the generator fails and writes nothing.
 env = dict(os.environ, PATH='/nonexistent')

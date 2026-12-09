@@ -36,7 +36,16 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--out', required=True, help='directory to write %s into' % HEADER)
     ap.add_argument('--root', default=None, help='tree to read the commit from (default: this script\'s tree)')
+    ap.add_argument('--print-out', action='store_true',
+                    help='print the path this run writes and write nothing: the generator says what it generates, so '
+                         'nothing else has to keep a second list of generated names')
     args = ap.parse_args()
+
+    if args.print_out:
+        # The generator answers for its own outputs: a checker that wants to know which names in the tree are generated
+        # reads this rather than a hand-kept list beside the generator, which is the drift this tree keeps finding.
+        print(os.path.join(os.path.abspath(args.out), HEADER))
+        return
 
     root = args.root or os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
     commit = git(root, 'rev-parse', '--short=12', 'HEAD')
