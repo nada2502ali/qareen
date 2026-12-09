@@ -83,3 +83,15 @@ screen until the panel driver for your specific display is added (`main/ui/hb_di
 - I2C/SPI module detection: depends on the pins in `main/hal/hb_board_pins.h`.
 - Battery ADC: assumes a 1:2 divider on GPIO3.
 - OTA rollback: mechanics are in place; a real update has not been performed.
+
+## A killed build leaves an empty `build/qareen.elf`, and the next build blames the ELF
+
+If a build is interrupted - a tool timeout, a closed terminal, a `Ctrl-C` - it can leave `build/qareen.elf` at
+zero bytes. The next build then reports
+
+```
+A fatal error occurred: Failed to read a valid ELF header from .../build/qareen.elf: unpack requires a buffer of 52 bytes
+```
+
+which reads like a toolchain or linker fault and is neither: the source is fine and the ELF is empty. `rm -f
+build/qareen.elf` and build again. The same applies to `build/qareen.bin` when a binary step was cut off mid-write.
