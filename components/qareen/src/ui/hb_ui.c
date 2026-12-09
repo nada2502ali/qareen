@@ -14,7 +14,6 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
-#include <stdio.h>
 
 static lv_obj_t *s_root, *s_bar, *s_content, *s_home, *s_app, *s_settings, *s_lock;
 /* Q314: the lock screen opened for setting is a page the person came to from Settings, so that is
@@ -875,11 +874,32 @@ const char *hb_ui_app_axes_values(void) { return s_axes_values_buf; }
 static void axes_draw(int32_t rows)
 {
     if (!s_app_axes) return;
-    /* The words follow from the rows the header gave the line: the full ones when they fit in that many, the
-     * abbreviations only when they do not. This used to be a second decision, taken here, that asked whether the
-     * full words fitted on ONE line - so a header sized for two rows drew one and left the second empty. */
-    const bool full_fits = axes_rows_needed(s_axes_full_buf) <= rows;
-    const bool fold_fits = s_axes_fold_buf[0] && axes_rows_needed(s_axes_fold_buf) <= rows;
+    /* The words follow from the room the line has: the full ones when they fit, the abbreviations when they do not.
+     * This used to be a second decision, taken here, that asked whether the full words fitted on ONE row - so a
+     * header sized for two rows drew one and left the second empty.
+     *
+     * The width the label is actually given, not the width the header's arithmetic expected. On the 240 px panel the
+     * row carries more than the label, and the estimate came out 31 px wider than the box the label got, so the full
+     * words were judged to fit, drawn, and shortened with a dot - a status band that ends "CONFIR..." on the board
+     * where the band is the only place the verdict appears (E4, five frames). Measured after a layout pass, and the
+     * abbreviations are chosen when the words do not fit the box that exists. */
+    lv_obj_update_layout(s_app);
+    /* The box the label was actually laid out in. lv_obj_get_width answers the width that was asked for - 216 px -
+     * and the flex row gives it 185, so the request is not the fact to measure against. The laid-out coords are,
+     * and they are zero only before the first layout, where the requested width is all there is. */
+    lv_area_t laid;
+    lv_obj_get_coords(s_app_axes, &laid);
+    const int32_t drawn_w = (laid.x2 > laid.x1) ? (int32_t)(laid.x2 - laid.x1 + 1) : 0;
+    const int32_t asked = (int32_t)lv_obj_get_width(s_app_axes);
+    const int32_t have = (drawn_w > 0 && drawn_w < asked) ? drawn_w : asked;
+    lv_point_t nat;
+    lv_txt_get_size(&nat, s_axes_full_buf, hb_fonts()->f_xs, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    const bool width_ok = have <= 0 || nat.x <= have;
+    const bool full_fits = width_ok && axes_rows_needed(s_axes_full_buf) <= rows;
+    /* A header that gave the line no rows still draws the label in the row it built - rows is a budget number, not the
+     * box - so a fold that fits the width is the honest choice there too. Without this the full words were chosen and
+     * drawn shortened, and the band ended "CONFIR..." in the one place the verdict appears. */
+    const bool fold_fits = s_axes_fold_buf[0] && (rows <= 0 || axes_rows_needed(s_axes_fold_buf) <= rows);
     const char *t = (!full_fits && fold_fits) ? s_axes_fold_buf : s_axes_full_buf;
     s_axes_want = t;
     if (strcmp(lv_label_get_text(s_app_axes), t) == 0) return;

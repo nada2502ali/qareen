@@ -3581,3 +3581,17 @@ The shape the host suite cannot see is the refusal path itself: a host build has
 answers HB_OK there, and `test_console_gate.c` says so where the vector stands rather than implying the refusal is
 pinned. Cost to reverse: move the two `hb_effect_record_ungated` callers back to a void writer and put the PIN check
 back inside the gate call; both are mechanical. He can overturn this.
+
+## D130 - the sweep: a fixture that renders a directory empties it first
+
+The files frame said "14 of 26 shown" over a fixture of 25 on all five boards, and the sweep counted it as five
+failures for a day. The extra entry was the log's own `logs` directory, left in the fixture's root by an earlier run:
+the scene removed the 25 names it knew about and left everything else, so the count row - the thing that frame exists
+to measure - was a function of what the last run wrote. A frame whose content depends on history is not a frame, and
+the row count made it look cosmetic.
+
+Every harness fixture that renders a directory empties the directory it renders before it fills it, and takes the
+count from what it created rather than from what it found. The files scene and the UTF-8 branch both do this now; the
+two probes that build a card (`installprobe`, and the volume the render gives itself) use a per-process directory, so
+they cannot inherit one either. Anything new that lists a directory follows the same rule, and the reason is here
+rather than in a plan. Cost to reverse: nothing - a fixture that does not own its directory has no other guarantee.

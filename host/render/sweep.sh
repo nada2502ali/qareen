@@ -513,9 +513,10 @@ base_left=$(grep -v "^#" layout-baseline.txt 2>/dev/null | wc -l)
 echo "sweep: baseline entries remaining: $base_left"
 # A check that did not run is neither a pass nor a failure: it is named, with the file it wanted, and counted in
 # the line that says how much of the sweep happened.
+utf8_note=""
 if [ "$utf8_skipped" -gt 0 ]; then
-  echo "sweep: the UTF-8 encoding check did not run on $utf8_skipped board(s) - the config file it reads is not in this tree"
+  utf8_note=" (utf8 check not run on $utf8_skipped board(s) - the config file it reads is not in this tree)"
 fi
-echo "sweep: $n frames, $fail failed${skipped:+ (skipped:$skipped - no panel size in the manifest)}${utf8_skipped:+ (utf8 check not run on $utf8_skipped board(s))} (render built $(date -r ./render '+%Y-%m-%dT%H:%M:%S'), newest source ${NEWEST:-none})"
+echo "sweep: $n frames, $fail failed${skipped:+ (skipped:$skipped - no panel size in the manifest)}${utf8_note} (render built $(date -r ./render '+%Y-%m-%dT%H:%M:%S'), newest source ${NEWEST:-none})"
 [ "$xfail" -eq 0 ] || echo "sweep: $xfail time check(s) failed"
 [ "$fail" -eq 0 ] && [ "$xfail" -eq 0 ] || exit 1
