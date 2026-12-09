@@ -3373,3 +3373,25 @@ It is deleted, with its declaration, its host stub and `test_config_wipe.c`. The
 rather than fixed: there is no defect left to fix because there is no code left to call. If a factory
 reset is ever wanted it gets built then, with a confirmation on the glass and a record written before
 the erase, and it will be a new row and a new decision rather than a resurrection of this one.
+
+## The case id: namespace then counter, and the namespace slot exists from the first case
+
+A case id is `<namespace>-<counter>`. The namespace is a fixed-width field, filled from the device's identity when
+identity exists and from a constant today, so the format does not change when identity lands. The counter is the fact
+and it lives in NVS.
+
+**Why the counter is in NVS and not on the card or in the RTC.** It has to be monotonic across a reboot with the card
+out and the clock unset, and NVS is the only one of the three that is true in that state. The card is the record,
+never the source of the number: a card that is absent must not stop a case from beginning, and a card that is swapped
+must not be able to reissue a number. A case begin is a rare event, so one NVS write per begin costs nothing that
+matters.
+
+**Why the namespace slot is in the format before there is an identity.** Two decks' cards will end up read by one
+device, and a format that gains a prefix afterwards costs every case already written - ids are cited in records, in
+the chain and on the station. A fixed-width field that reads as zeros today is a cheap place to stand, and filling it
+is then a data change rather than a format change.
+
+**What this decides against.** Deriving the id from the date (the RTC may never have been set), from the card (may be
+absent or swapped), and from a random value (two devices can collide and neither can tell). The existing `C-U-<nnn>`
+fallback stays as the shape that says the date is not part of the id; it becomes the namespace-and-counter form when
+the format lands.
