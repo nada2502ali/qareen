@@ -36,6 +36,9 @@ bool hb_lock_verify(const char *pin);
 #define HB_LOCK_PRESENCE_WINDOW_MS 120000u
 void hb_lock_presence_note(void);
 bool hb_lock_presence_proved(uint32_t window_ms);
+/* Presence ends on the event that ends it. A device that locked is a fact, not an inference that presence
+ * probably ended, and a timestamp that survives the lock reports something that stopped being true. */
+void hb_lock_presence_clear(void);
 uint8_t hb_lock_tries_left(void);
 uint32_t hb_lock_wait_s(void);          // seconds still to wait, 0 when clear
 /* The lockout schedule, in one place and pure so a host test can hold it: 30 s,

@@ -149,6 +149,8 @@ hb_result_t hb_lock_set(const char *pin)
         return HB_ERR;
     }
     s_set = true;
+    /* The device is locked from this moment: whatever presence was proved before it ended here. */
+    hb_lock_presence_clear();
     s_tries = 0;
     s_rounds = 0;
     s_wait_until_ms = 0;
@@ -196,6 +198,7 @@ hb_result_t hb_lock_clear(void)
         return HB_ERR;
     }
     s_set = false;
+    hb_lock_presence_clear();
     s_tries = 0;
     s_rounds = 0;
     s_wait_until_ms = 0;
@@ -233,6 +236,7 @@ uint32_t hb_lock_wait_s(void)
 /* The presence window, in milliseconds since the last PIN that verified. */
 static uint64_t s_presence_ms;
 void hb_lock_presence_note(void) { s_presence_ms = (uint64_t)(esp_timer_get_time() / 1000); }
+void hb_lock_presence_clear(void) { s_presence_ms = 0; }
 bool hb_lock_presence_proved(uint32_t window_ms)
 {
     if (s_presence_ms == 0) return false;

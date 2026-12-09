@@ -400,6 +400,7 @@ static uint32_t s_presence_age_ms;
 void stub_presence_set(bool on) { s_presence = on; s_presence_age_ms = 0; }
 void stub_presence_age_ms_set(uint32_t ms) { s_presence = true; s_presence_age_ms = ms; }
 void hb_lock_presence_note(void) { s_presence = true; s_presence_age_ms = 0; }
+void hb_lock_presence_clear(void) { s_presence = false; s_presence_age_ms = 0; }
 bool hb_lock_presence_proved(uint32_t window_ms)
 {
     if (getenv("HB_PRESENCE") != NULL) return true;

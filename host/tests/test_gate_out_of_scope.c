@@ -34,6 +34,7 @@
  * target. The lock is a neighbour with its own suites; the presence it would report is not what is under test
  * here, and saying so is better than linking a module whose state this suite never sets. */
 void hb_lock_presence_note(void) { }
+void hb_lock_presence_clear(void) { }
 bool hb_lock_presence_proved(uint32_t window_ms) { (void)window_ms; return false; }
 
 /* The services this suite is not testing. Named, so a reader can see what was replaced: the boot state, the
