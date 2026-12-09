@@ -1,6 +1,6 @@
 # The queue
 
-71 items: 28 closed, 2 partly done, 41 open, counted from the **State:** line on each item below, at b785e75.
+71 items: 29 closed, 2 partly done, 40 open, counted from the **State:** line on each item below, at 4985099.
 
 Register: generated from the ledger under `docs/AUDIT` by `gen_register.py`, and `check_register.py` refuses a hand
 edit to it. Its counts are the ledger's and are not these. The two sets are different things and are not added
@@ -311,15 +311,18 @@ is a person holding the device, the refusal is a log line.* Two more call sites 
 The mechanism has to reach every call site on Q354's list, and the list goes in this item before any code.
 *Why here:* it is the same defect as 9a from the other side - the screen not saying what the device decided - and it
 is three call sites of one missing mechanism rather than three fixes.
-**10. One Back, always visible, always the same (GUI pattern 6).** `tree` **State:** open.
-**Where it stands at `289a002`.** Study at `6c42479` found Back is not missing: `hb_ui_header()` draws it in row one on every
-page. The instrument landed at `4e0fff2` - the record carries the bar's cells, 16 frames and 42 cells on every board - and
-the placement reading was then reversed against the cost: the reference's "last cell" is a placement clause, this document's
-own framing of pattern 6 is a clarity rule, and the tree already satisfies clarity with the header's button. Paying the
-placement clause costs a body row on the 170 px panels, which item 8 closed as the panel with the least room. The amendment
-is in `docs/UI/REFERENCE-CHECKS.md` and the plan says it is superseded on that question. Next: the assertion that there is
-exactly one back control per page, in the same place, named in the record; the deletion of any second control; and the rename
-of mission's refusal cell from BACK to NOT NOW.
+**10. One Back, always visible, always the same (GUI pattern 6).** `tree` **State:** closed @ 4985099.
+**Closed at `4985099`.** The reference's "last cell" is a placement clause and this document's framing of pattern 6
+is a clarity rule, so the control stayed where the tree already had it: row one of the header, top left, on the four
+panels that have a header band. The 240x135 panel has no band (`HDR_NONE` below 200 px), the header's control there is
+built inside a zero-height row and is not on the glass, and `hb_ui_back()` has one caller - that control - so that
+panel had no way off an app page but Home. It now carries the control at the left end of the status row, the only
+chrome every page of that panel carries, paid out of the row's left pad. The record carries `back:{count,where}`;
+`check_back.py` asserts one visible control per application frame and one place per board, and the `back` gate runs
+its self-test. Sweep 275 frames, 0 failed (skip safe-s3); 30 application frames with one control on each of five
+boards, 18 non-application frames each; both plants red at 13 application frames with 0. The amendment to pattern 6 is
+in `docs/UI/REFERENCE-CHECKS.md`; the review is `docs/PLAN/ITEM-10-REVIEW.md`. Mission's first-use refusal cell no
+longer says BACK.
 No app adds a `BACK` cell; the only `BACK` string in the tree is a launcher tile action, and back today is the
 physical key (encoder press, trackball Esc, keyboard backspace, all mapped to `HB_KEY_BACK` in `hb_hal_input.c`).
 The reference makes this its completion gate for every screen: a screen where Back is not the last cell is not
