@@ -36,6 +36,39 @@ a path: separators, a leading dot and anything outside letters, digits, dash,
 underscore, dot and space are refused before a path is built, so a capture name
 cannot write outside its directory.
 
+## The sealed record (QREC, version 1)
+
+A record is the metadata the chain hashes: a JSON body the device writes and a verifier reads back. When it is
+stored sealed (D134), the body goes inside the container and the record wraps it. Big-endian in the record header,
+because the container header it must agree with is big-endian too.
+
+| offset | size | field |
+| --- | --- | --- |
+| 0 | 4 | magic, the ASCII bytes `QREC` |
+| 4 | 1 | record format version, currently 1 |
+| 5 | 3 | zero, reserved |
+| 8 | 4 | body length in bytes |
+| 12 | 32 | SHA-256 of the body |
+| 44 | ... | the container: `hb_seal(body)`, 48-byte header, 12-byte nonce, body, 16-byte tag |
+
+The whole record is 44 bytes plus the container, which is 76 bytes plus the body.
+
+**The digest is one number in two places.** The digest at offset 12 and the digest inside the container header
+(container offset 16) are the same value, and the writer computes it once, writes it in both, then reads the
+container header back and refuses the record if they disagree. A record whose two digests differ is a writer bug
+that no reader should ever have to arbitrate, so it never reaches a card.
+
+**An unknown version is refused by name, never guessed at.** A record that does not start with `QREC` is
+`HB_RECORD_ERR_MAGIC`; a record whose version byte is not 1 is `HB_RECORD_ERR_VERSION`, decided from the header
+before any crypto runs. No shipped build has ever written a sealed record - sealing arrives with D134 - so version 1
+is the first format and there is nothing older to migrate. If a later build changes the body's shape it bumps the
+version, and a build that reads the old version says so by name rather than parsing it as the new one.
+
+**The record header is not authenticated; the container inside it is.** An attacker who flips the version byte or
+the length can only cause a refusal, because the bytes that decide anything are the ones the tag covers. That is why
+the record header can stay readable: reading it is the only way to refuse an old record before spending a key
+operation on it.
+
 ## Names on the card
 
 The card is FAT, and the names are evidence, so they are written at full length:

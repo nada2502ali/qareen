@@ -3758,3 +3758,21 @@ Decision:
 Cost to reverse: an operator who wants to know what a board *could* run reads the capability register rather than the
 refusal log, and the log stops being a list of everything the device lacks. That is the point: the log is what
 happened, not what could not.
+
+## D136 - the sealed record is a versioned surface, and an unknown version is refused by name
+
+A record written by this build has to be readable by the next one, so the sealed record's shape is a compatibility
+surface and it carries a version byte that is read before anything else. The body's digest appears twice - in the
+record header and in the container header - and the writer asserts they are the same number before the record is
+written, because two digests that disagree are a writer bug no reader should have to arbitrate.
+
+An unknown version is refused by name (`HB_RECORD_ERR_VERSION`), not parsed as the current one. No shipped build has
+ever written a sealed record, so version 1 is the first format and there is nothing older to migrate; the rule exists
+for the next format, not for a lost one. If a future change cannot be read back by the build that wrote it, the
+decision for that change says so explicitly, and a clear refusal is worth more than a silent misread.
+
+Cost to reverse: a reader that guesses at an unknown version would open records it does not understand and report a
+shape it invented. Refusing costs the ability to open a record from a build this one does not know, which is a
+support question; misreading costs the evidence.
+
+See `docs/FORMATS.md`, "The sealed record (QREC, version 1)", for the layout.
