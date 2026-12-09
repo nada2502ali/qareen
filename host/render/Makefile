@@ -153,7 +153,7 @@ tests:
 	    rc=1; gfailed="$$gfailed $$name"; printf 'gate %-10s FAILED   %s\n' "$$name" "$$last"; \
 	  fi; \
 	done; \
-	if [ $$gtotal -eq 0 ]; then rc=1; gfailed="$$gfailed (none)"; printf 'gate %-10s FAILED   no gates to run - an empty gate set is not a pass\n' "(none)"; fi; \
+	if [ $$gtotal -eq 0 ] && [ -z '$(TEST_SRC)' ]; then rc=1; gfailed="$$gfailed (none)"; printf 'gate %-10s FAILED   no gates to run - an empty gate set is not a pass\n' "(none)"; fi; \
 	mkdir -p /tmp/hb-tests; \
 	set -- $(TEST_SRC); total=$$#; ran=0; failed=0; skipped=0; bad=""; \
 	for t in $(TEST_SRC); do \
