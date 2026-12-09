@@ -1213,6 +1213,47 @@ hb_result_t hb_evidence_verify(char *why, size_t wn)
         (void)case_hw_raise(n);
     }
 
+    /* Q566: this scan is above the checkpoint ladder, not below it. Below, it was unreachable on every device
+     * this build can produce: with no chain.sig the function returned CHAIN_UNSIGNED at the ladder's first rung
+     * and never reached captures/; with a chain.sig it returned CHAIN_UNCHECKED, because this build carries no
+     * station key; with no count it returned NOCOUNT. So a file copied onto the card by hand reported "no signed
+     * head" instead of "something no record names", while the console still offered UNLISTED ARTIFACTS as a
+     * verdict. An artifact no record names is a fact about the card that needs no signature to see. */
+    /* Q127: this walked the index and never looked at captures/, so an artifact on the card
+     * with no index line - a power cut between the two writes, Q126's orphan, a file copied
+     * in by hand - reported as nothing at all. That is the failure in the wrong direction on
+     * a device built to be evidence. */
+    {
+        char cdir[176];
+        snprintf(cdir, sizeof cdir, "%s/cases/%s/captures", hb_hal_storage_root(), s_case);
+        DIR *d = opendir(cdir);
+        /* Q567: a directory that will not open used to fall through to the strongest verdict in the product -
+         * "N records, head matches" - from a check that could not read its own input. A checker that cannot read
+         * what it is checking does not get to say the card is clean. */
+        if (!d) {
+            if (why) snprintf(why, wn, "the captures directory could not be opened, so nothing can say whether the "
+                              "card holds artifacts no record names (%s)", cdir);
+            return HB_ERR_CARD_READ;
+        }
+        if (d) {
+            struct dirent *ent;
+            char first[96] = "";
+            uint32_t unlisted = 0;
+            while ((ent = readdir(d)) != NULL) {
+                if (ent->d_name[0] == '.') continue;
+                if (!hb_store_name_ok(ent->d_name)) continue;   // a temp or junk, not a record
+                if (index_names_file(ipath, ent->d_name)) continue;
+                unlisted++;
+                if (!first[0]) snprintf(first, sizeof first, "%.95s", ent->d_name);
+            }
+            closedir(d);
+            if (unlisted) {
+                if (why) snprintf(why, wn, "%u artifact(s) on the card that no record names, first %s",
+                                  (unsigned)unlisted, first);
+                return HB_ERR_CHAIN_UNLISTED;
+            }
+        }
+    }
     /* Q132: everything above proves four files in one directory agree with each other.
      * Anyone with write access to that directory can rewrite all four consistently, so the
      * check is consistency, not authenticity. The signature check that turns one into the
@@ -1288,33 +1329,6 @@ hb_result_t hb_evidence_verify(char *why, size_t wn)
         }
     }
 
-    /* Q127: this walked the index and never looked at captures/, so an artifact on the card
-     * with no index line - a power cut between the two writes, Q126's orphan, a file copied
-     * in by hand - reported as nothing at all. That is the failure in the wrong direction on
-     * a device built to be evidence. */
-    {
-        char cdir[176];
-        snprintf(cdir, sizeof cdir, "%s/cases/%s/captures", hb_hal_storage_root(), s_case);
-        DIR *d = opendir(cdir);
-        if (d) {
-            struct dirent *ent;
-            char first[96] = "";
-            uint32_t unlisted = 0;
-            while ((ent = readdir(d)) != NULL) {
-                if (ent->d_name[0] == '.') continue;
-                if (!hb_store_name_ok(ent->d_name)) continue;   // a temp or junk, not a record
-                if (index_names_file(ipath, ent->d_name)) continue;
-                unlisted++;
-                if (!first[0]) snprintf(first, sizeof first, "%.95s", ent->d_name);
-            }
-            closedir(d);
-            if (unlisted) {
-                if (why) snprintf(why, wn, "%u artifact(s) on the card that no record names, first %s",
-                                  (unsigned)unlisted, first);
-                return HB_ERR_CHAIN_UNLISTED;
-            }
-        }
-    }
     if (why) snprintf(why, wn, "%u records, head matches", (unsigned)n);
     return HB_OK;
 }

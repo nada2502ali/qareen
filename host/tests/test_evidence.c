@@ -87,6 +87,23 @@ int main(void)
         check("and the sentence carries the count it verified", strstr(whyc, "1 record") != NULL);
     }
 
+    /* Q566: an artifact no record names is a fact about the card that needs no signature to see. Before the scan
+     * moved above the checkpoint ladder this could not be reached at all on a case with no chain.sig - the ladder's
+     * first rung returned CHAIN_UNSIGNED - so a file copied onto the card by hand was reported as "no signed head".
+     * Red on hb_evidence.c before the move, green after. */
+    {
+        char stray[512];
+        snprintf(stray, sizeof stray, "%s/cases/CASE-9001/captures/note-ffffffffffffffff.json", root);
+        FILE *f = fopen(stray, "wb");
+        if (f) { fputs("{\"copied\":\"by hand\"}\n", f); fclose(f); }
+        char whyu[192] = "";
+        const hb_result_t vu = hb_evidence_verify(whyu, sizeof whyu);
+        printf("  verify with an unlisted artifact: %d (%s)\n", (int)vu, whyu);
+        check("an artifact no record names is UNLISTED, not 'no signed head'", vu == HB_ERR_CHAIN_UNLISTED);
+        check("and the sentence names what it found", strstr(whyu, "no record names") != NULL);
+        remove(stray);
+    }
+
     /* A metadata file that names some other artifact is not evidence that anything was
      * recorded: the branch refuses instead of following it. */
     char meta[512];
