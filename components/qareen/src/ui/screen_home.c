@@ -26,6 +26,19 @@ static const char *PILLAR_ICONS[] = { "terminal", "wifi", "files", "mission", "s
 // is an evidence claim and C25 (message spam) has no radio at all; both belong
 // on their own screens, not in the app grid.
 static lv_obj_t *s_first_tile;
+/* Q574: the launcher pages. hb_design.h:42-43 already says the screen pages when the rows do not fit, and the code
+ * truncated instead: on this board four tiles were drawn, the band could not scroll, and eleven admitted apps had no
+ * route at all - while the footer printed a count nobody could reach. The page index is the whole state. */
+static uint16_t s_page;
+static uint16_t s_pages = 1;
+
+static void more_cb(lv_event_t *e)
+{
+    (void)e;
+    if (s_pages < 2) return;
+    s_page = (uint16_t)((s_page + 1u) % s_pages);
+    hb_ui_rebuild_home();
+}
 
 static const char *REFUSED_TILES[] = { "C17", "C18", "C19", "C22", "C23", "C24" };
 #define REFUSED_TILE_COUNT (sizeof(REFUSED_TILES) / sizeof(REFUSED_TILES[0]))
@@ -127,12 +140,25 @@ void hb_screen_home_build(lv_obj_t *parent)
         if (a && hb_caps_app_available(a->id)) avail++;
     }
     uint16_t total = (uint16_t)(avail + REFUSED_TILE_COUNT);
-    uint16_t shown = total < capacity ? total : capacity;
+    /* Q574: how many tiles fit on a page, and which page this is. When there is more than one page the last cell of
+     * every page carries the press that turns it, so the count in the footer is a key someone can press rather than a
+     * number about a tile that was never drawn. */
+    uint16_t per_page = capacity;
+    s_pages = capacity ? (uint16_t)((total + capacity - 1u) / capacity) : 1u;
+    if (s_pages > 1 && capacity > 1) {
+        per_page = (uint16_t)(capacity - 1u);
+        s_pages = (uint16_t)((total + per_page - 1u) / per_page);
+    }
+    if (s_pages < 1) s_pages = 1;
+    if (s_page >= s_pages) s_page = 0;          /* the menu can shrink under a page index: a permission revoked */
+    const uint16_t first = (uint16_t)(s_page * per_page);
+    const uint16_t last = (uint16_t)((first + per_page < total) ? first + per_page : total);
 
-    uint16_t col = 0, row = 0;
-    for (size_t i = 0; i < hb_app_count() && col + row * g.cols < shown; i++) {
+    uint16_t col = 0, row = 0, idx = 0;
+    for (size_t i = 0; i < hb_app_count() && idx < last; i++) {
         const hb_app_t *a = hb_app_at(i);
         if (!a || !hb_caps_app_available(a->id)) continue;
+        if (idx++ < first) continue;
         hb_tile_cfg_t cfg;
         memset(&cfg, 0, sizeof cfg);
         cfg.label = a->name;
@@ -151,9 +177,10 @@ void hb_screen_home_build(lv_obj_t *parent)
         }
         if (++col >= g.cols) { col = 0; row++; }
     }
-    for (size_t i = 0; i < REFUSED_TILE_COUNT && col + row * g.cols < shown; i++) {
+    for (size_t i = 0; i < REFUSED_TILE_COUNT && idx < last; i++) {
         const hb_claim_t *cl = hb_claim_by_id(REFUSED_TILES[i]);
         if (!cl) continue;
+        if (idx++ < first) continue;
         hb_tile_cfg_t cfg;
         memset(&cfg, 0, sizeof cfg);
         cfg.label = cl->text;
@@ -162,6 +189,15 @@ void hb_screen_home_build(lv_obj_t *parent)
         if (!t) continue;
         lv_obj_set_pos(t, (lv_coord_t)(g.x0 + col * (g.cell_w + g.gap)), (lv_coord_t)(g.top + row * pitch));
         if (++col >= g.cols) { col = 0; row++; }
+    }
+    if (s_pages > 1 && col + row * g.cols < capacity) {
+        lv_obj_t *more = hb_button(parent, "MORE", HB_C_BLUE, more_cb, NULL);
+        if (more) {
+            lv_obj_set_pos(more, (lv_coord_t)(g.x0 + col * (g.cell_w + g.gap)), (lv_coord_t)(g.top + row * pitch));
+            lv_obj_set_size(more, g.cell_w, g.row_h);
+            lv_group_t *grp = hb_ui_group();
+            if (grp) lv_group_add_obj(grp, more);
+        }
     }
 
     if (narrow) {
@@ -196,16 +232,14 @@ void hb_screen_home_build(lv_obj_t *parent)
     } else {
         for (int i = 0; i < 3; i++) keys[i] = btn_keys[i];
     }
-    if (shown < total) {
-        snprintf(more, sizeof more, "%u MORE", (unsigned)(total - shown));
-        // On a narrow panel the footer keeps the first hint and the count, and
-        // the count has no key of its own: it is not something you press.
-        if (g.w < 240) { keys[1] = ""; acts[1] = more; }
-        // The count is not something you press, so it carries no key on either
-        // layout: "HOLD 11 MORE" read as an offer to press HOLD for more.
-        else { keys[2] = ""; acts[2] = more; }
+    if (s_pages > 1) {
+        /* Q574: the count is what this page does not show, and it carries the key that reaches it - the MORE cell on
+         * the grid, which the encoder and the buttons both focus and press. */
+        snprintf(more, sizeof more, "%u MORE", (unsigned)(total - last));
+        if (g.w < 240) { acts[1] = more; }
+        else { acts[2] = more; }
     }
-    hb_footer(parent, &g, keys, acts, (uint8_t)(g.w < 240 && shown < total ? 2 : 3));
+    hb_footer(parent, &g, keys, acts, (uint8_t)3);
 }
 
 lv_obj_t *hb_screen_home_first(void)

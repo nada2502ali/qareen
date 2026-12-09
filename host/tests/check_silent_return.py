@@ -49,6 +49,10 @@ BENIGN = [
     ("components/qareen/src/ui/screen_home.c",
      "if (!hb_tile_opens(lv_event_get_target(e))) return;",
      "a tap on a tile that opens no page is not an abandoned action"),
+    ("components/qareen/src/ui/hb_ui.c",
+     "if (s_cur_page != s_home || !s_home) return;",
+     "a page turn on a launcher that is not the page showing rebuilds nothing: the press can only come from a MORE "
+     "cell the launcher itself drew, so the page it names is the page showing"),
     ("components/qareen/src/core/hb_log.c",
      "if (xSemaphoreTake(s_lock, portMAX_DELAY) != pdTRUE) return;",
      "set_persist: the setting does not take and the page re-reads it, so the display stays true"),

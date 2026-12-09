@@ -4,6 +4,7 @@
 #include "hb_boottrust.h"
 
 void hb_ui_init(void);
+void hb_ui_rebuild_home(void);   /* Q574: rebuild the launcher after a page turn */
 void hb_ui_boot(void);
 void hb_ui_show_home(void);
 void hb_ui_open_app(const char *id);

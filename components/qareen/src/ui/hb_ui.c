@@ -1403,6 +1403,15 @@ static void tick_cb(lv_timer_t *t)
     }
 }
 
+/* Q574: the launcher pages, so a page turn has to rebuild the page it turns to. One function, the same two calls the
+ * crash path makes, rather than a second copy of "clean it and build it" in the launcher. */
+void hb_ui_rebuild_home(void)
+{
+    if (s_cur_page != s_home || !s_home) return;
+    lv_obj_clean(s_home);
+    hb_screen_home_build(s_home);
+}
+
 void hb_ui_init(void)
 {
     hb_theme_init();
