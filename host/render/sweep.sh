@@ -467,16 +467,12 @@ fi
 # A pass that does not say what it ran is a number with no denominator: the binary's build time and the
 # newest source it was checked against travel with the count.
 NEWEST=$(find ../../components/qareen . ../port -name '*.c' -printf '%T@ %p\n' 2>/dev/null | sort -rn | head -1 | cut -d' ' -f2-)
-# Q286: the fit note is the one surface that says a page lost something, and it has to have a natural witness - a
-# frame that lost something for real, not the sweep's fixture. Q284's shortfall is that witness: fifteen cardputer
-# frames are 22 px short of the record's three rows and say so on the glass. If a layout fix ever removes the last
-# one, this says the note has no witness again rather than passing quietly.
-if [ "$short_total" -eq 0 ]; then
-  echo "FAIL: the fit note has no natural witness - no frame in the tree lost anything"
-  fail=$((fail+1))
-else
-  echo "sweep: the fit note is witnessed by $short_total frame(s) that lost something for real"
-fi
+# Q286's note and Q284's shortfall are two different facts, and until item 8 the tree treated the second as the
+# first's witness. The shortfall is the panel's capacity against the design's three rows: a body past it scrolls
+# (Q397), so nothing is lost, and sixteen cardputer frames said "BODY 22PX" for a design fact. The number stays in
+# the record and is reported here; the note's witness is the forced-note frame in the Q286 block above, which is
+# the only channel a loss has today and which that block asserts on every board.
+echo "sweep: $short_total frame(s) hold fewer than the record's three rows (a capacity fact, not a loss)"
 # Item 8: a row check that read no row body is not a pass - the same rule as an empty gate set.
 if [ "$rows_total" -eq 0 ]; then
   echo "FAIL: the row check read no frame with a row body, so it compared nothing"

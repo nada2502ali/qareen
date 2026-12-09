@@ -123,7 +123,12 @@ int hb_app_body_for(int bar_h)
     /* A body that cannot hold the record's three rows has lost the same kind of thing a bar that does not fit
      * has: the page is not as designed. The note says how many pixels, because "short" without a number is a
      * claim nobody can check. */
-    if (s_shortfall) fit_note("BODY %dPX", s_shortfall);
+    /* Item 8: the shortfall is the panel's own capacity fact, not a loss, and it no longer draws a note. A body
+     * that holds fewer rows than the record's three scrolls (Q397), so the rows past it are reachable and nothing
+     * is gone; the note said "BODY 22PX" on sixteen cardputer frames for what this file's own comment calls a
+     * design fact. The number stays in the record - it is how far the panel is short of the design, which is what
+     * a reader asking "does this panel fit the page" wants - and the note is left to the three losses a person
+     * cannot reach: a bar that overflowed, a row source that could not be read, a label that had to be cut. */
     (void)lh;
     return body;
 }

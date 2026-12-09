@@ -222,8 +222,11 @@ plus a `rows` gate on the self-test so it runs on a push. Two plants proved it r
 fit that can hold no row (`a row body with capacity 2 drew no row`). The first version of the checker compared drawn
 against max and called drawn > max a defect; it fired on t-deck's app-logs, five rows into a nominal four, which is not a
 defect - the fit counts pixels and the capacity is nominal, so the comparison was dropped and the reason is in the
-checker's own docstring. Still open here: the typed three in `floor_px` (so the note still fires on the 16 frames), the
-pages' two-row grammar, and Q286's witness moving from a frame to a suite once the note stops firing.
+checker's own docstring. The typed three in `floor_px` stopped drawing: the note said "BODY 22PX" on those 16 frames for what the fit's own
+comment calls a design fact, and a body past the capacity scrolls (Q397), so nothing was lost. The number stays in the
+record as the panel's capacity fact and the note is left to the three losses a person cannot reach, whose witness is the
+forced-note frame the Q286 block asserts on every board. Still open here: the pages' two-row grammar, so the smallest
+panel stops scrolling the row it cannot hold.
 
 **Q307, the value column: closed at `d630462` (Q306).**
 It was true at `89d2360` and the head is the commit that fixed it. At `d630462` the sweep asserts that every stat row
