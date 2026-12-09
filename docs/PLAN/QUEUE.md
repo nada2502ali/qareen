@@ -1,6 +1,6 @@
 # The queue
 
-61 items: 17 closed, 2 partly done, 42 open, counted from the **State:** line on each item below, at a181ab0.
+62 items: 17 closed, 2 partly done, 43 open, counted from the **State:** line on each item below, at 8fee74e.
 
 Register: generated from the ledger under `docs/AUDIT` by `gen_register.py`, and `check_register.py` refuses a hand
 edit to it. Its counts are the ledger's and are not these. The two sets are different things and are not added
@@ -860,3 +860,13 @@ saying "up to date" and `./render apps` exited 3; after it, `make -n render` pla
 binary newer than the source, and `./render apps` exits 0.
 *Why it is a row and not a note:* two gate runs went red on it, and a red gate that is the build's own fault teaches
 the reader to distrust the gate.
+
+**33. The press that begins a real case.** `tree` **State:** open.
+`hb_evidence_init()` generates a case named "unassigned" when the store holds none, because nothing in any build calls
+`hb_evidence_case_begin()`. That was a stopgap that needed a caller and now has one, but the product still has no way
+for a person to say which case this is, so every record on every device is filed under the same name. Two halves, and
+neither is optional: an operator can open a named case from the glass, and a device with no case open says so in those
+words - on the mission page's Case row and in the console's case line - rather than presenting "unassigned" as a name
+that happens to have been chosen. A pass looks like this: an operator names a case, the next record carries that name,
+and a unit that has never had one opened reads as no case has been opened, so what is recorded here is not yet filed
+under one.
