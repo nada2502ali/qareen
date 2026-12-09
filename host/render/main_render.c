@@ -2038,7 +2038,7 @@ int main(int argc, char **argv)
     // for this board's profile. Nothing here sends CLICKED itself, which is the point - the probes that do prove the
     // widget works, not that a person can reach it.
     if (argc > 1 && !strcmp(argv[1], "backlocked")) {
-        /* Q581: what hb_ui_back() does while the lock is set. Any caller that reaches back while locked must leave
+        /* Q581 closed: what hb_ui_back() does while the lock is set. Any caller that reaches back while locked must leave
          * the lock where it is; a fall-through to the launcher is the lock being left without the PIN. */
         hb_ui_show_home();
         settle(200);

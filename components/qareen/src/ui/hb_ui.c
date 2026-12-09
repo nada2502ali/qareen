@@ -504,7 +504,7 @@ void hb_ui_after_boot(void)
 
 void hb_ui_back(void)
 {
-    /* Q581: back from the lock screen has nowhere to go. This used to fall through to hb_ui_show_home(), so any
+    /* Q581 closed: back from the lock screen has nowhere to go. This used to fall through to hb_ui_show_home(), so any
      * caller that reached back while the lock was set left the lock without the PIN - the HOLD gesture was only the
      * first caller that would have reached it. The lock is the one screen whose back has no meaning. */
     if (hb_lock_is_set()) return;
