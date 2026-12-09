@@ -1956,6 +1956,20 @@ int main(int argc, char **argv)
     // (hb_ui.c's event tick cleans s_home and calls hb_screen_home_build again), and the accessor Q524's
     // repair needs is s_first_tile, assigned only when NULL. Build twice the way hb_ui does and say whether
     // the object the accessor names after the rebuild is one the toolkit still has.
+    /* Q574: every page of the launcher, in numbers the checker can fail on. A launcher that draws fewer tiles than
+     * the menu has, or a count with no key beside it, is the defect this row is about. */
+    if (argc > 1 && !strcmp(argv[1], "homepages")) {
+        lv_obj_t *box = lv_obj_create(lv_screen_active());
+        lv_obj_remove_style_all(box);
+        lv_obj_set_size(box, lv_pct(100), lv_pct(100));
+        hb_screen_home_build(box);
+        printf("homepages page=%u pages=%u tiles=%u total=%u per_page=%u more_key=%s\n",
+               (unsigned)hb_screen_home_page(), (unsigned)hb_screen_home_pages(),
+               (unsigned)hb_screen_home_tiles(), (unsigned)hb_screen_home_total(),
+               (unsigned)hb_screen_home_per_page(), hb_screen_home_more_key());
+        return 0;
+    }
+
     if (argc > 1 && !strcmp(argv[1], "homebuild")) {
         lv_obj_t *box = lv_obj_create(lv_screen_active());
         lv_obj_remove_style_all(box);

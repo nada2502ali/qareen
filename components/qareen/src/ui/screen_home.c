@@ -10,6 +10,7 @@
 #include "hb_ui.h"
 #include "hb_board_profile.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 // The launcher, built from the toolkit instead of a flex column of cards.
@@ -31,6 +32,10 @@ static lv_obj_t *s_first_tile;
  * route at all - while the footer printed a count nobody could reach. The page index is the whole state. */
 static uint16_t s_page;
 static uint16_t s_pages = 1;
+static uint16_t s_tiles;      /* Q574: how many tiles this build drew - the count the checker compares to the menu */
+static uint16_t s_total;      /* Q574: every tile the menu has, across every page */
+static uint16_t s_per_page;   /* Q574: tiles a page holds, the turn cell included */
+static char s_more_key[8];    /* Q574: the key the footer prints beside the count */
 
 static void more_cb(lv_event_t *e)
 {
@@ -64,6 +69,15 @@ void hb_screen_home_build(lv_obj_t *parent)
      * clean had taken out of the tree, and the repair that focuses the first tile would have focused a dead one.
      * Cleared first, before the size guard, so a build that returns early cannot leave the old pointer behind. */
     s_first_tile = NULL;
+    /* Q574: the harness names the page it renders, so a checker can walk every page of every board. A device has no
+     * such variable: it starts on page 0 and the MORE cell is the only thing that moves it. */
+#ifdef HB_HOST_BUILD
+    {
+        const char *pg = getenv("HB_HOME_PAGE");
+        if (pg && pg[0]) s_page = (uint16_t)atoi(pg);
+    }
+#endif
+    s_tiles = 0;
     const hb_sys_state_t *st = hb_sys_state();
     lv_display_t *disp = lv_display_get_default();
     int32_t W = disp ? lv_display_get_horizontal_resolution(disp) : lv_obj_get_width(parent);
@@ -151,6 +165,8 @@ void hb_screen_home_build(lv_obj_t *parent)
     }
     if (s_pages < 1) s_pages = 1;
     if (s_page >= s_pages) s_page = 0;          /* the menu can shrink under a page index: a permission revoked */
+    s_total = total;
+    s_per_page = per_page;
     const uint16_t first = (uint16_t)(s_page * per_page);
     const uint16_t last = (uint16_t)((first + per_page < total) ? first + per_page : total);
 
@@ -167,6 +183,7 @@ void hb_screen_home_build(lv_obj_t *parent)
         lv_obj_t *t = hb_tile(parent, &g, &cfg);
         if (!t) continue;
         lv_obj_set_pos(t, (lv_coord_t)(g.x0 + col * (g.cell_w + g.gap)), (lv_coord_t)(g.top + row * pitch));
+        s_tiles++;
         lv_obj_add_event_cb(t, tile_clicked, LV_EVENT_CLICKED, (void *)a->id);
         // Only tiles that can open take focus: a refused act is skipped by the
         // encoder rather than offered and then declined.
@@ -188,6 +205,7 @@ void hb_screen_home_build(lv_obj_t *parent)
         lv_obj_t *t = hb_tile(parent, &g, &cfg);
         if (!t) continue;
         lv_obj_set_pos(t, (lv_coord_t)(g.x0 + col * (g.cell_w + g.gap)), (lv_coord_t)(g.top + row * pitch));
+        s_tiles++;
         if (++col >= g.cols) { col = 0; row++; }
     }
     if (s_pages > 1 && col + row * g.cols < capacity) {
@@ -232,12 +250,13 @@ void hb_screen_home_build(lv_obj_t *parent)
     } else {
         for (int i = 0; i < 3; i++) keys[i] = btn_keys[i];
     }
+    s_more_key[0] = '\0';
     if (s_pages > 1) {
         /* Q574: the count is what this page does not show, and it carries the key that reaches it - the MORE cell on
          * the grid, which the encoder and the buttons both focus and press. */
         snprintf(more, sizeof more, "%u MORE", (unsigned)(total - last));
-        if (g.w < 240) { acts[1] = more; }
-        else { acts[2] = more; }
+        if (g.w < 240) { acts[1] = more; snprintf(s_more_key, sizeof s_more_key, "%s", keys[1]); }
+        else { acts[2] = more; snprintf(s_more_key, sizeof s_more_key, "%s", keys[2]); }
     }
     hb_footer(parent, &g, keys, acts, (uint8_t)3);
 }
@@ -246,3 +265,12 @@ lv_obj_t *hb_screen_home_first(void)
 {
     return s_first_tile;
 }
+
+/* Q574: what the checker reads. A launcher that draws fewer tiles than the menu has, or a count with no key beside
+ * it, is the defect this row is about - and a count is only worth having if something can fail on it. */
+uint16_t hb_screen_home_pages(void) { return s_pages; }
+uint16_t hb_screen_home_page(void) { return s_page; }
+uint16_t hb_screen_home_tiles(void) { return s_tiles; }
+uint16_t hb_screen_home_total(void) { return s_total; }
+uint16_t hb_screen_home_per_page(void) { return s_per_page; }
+const char *hb_screen_home_more_key(void) { return s_more_key; }
