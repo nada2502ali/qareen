@@ -13,8 +13,11 @@ static void task_entry(void *p)
     /* Before the task goes, after the body: the one moment where the flags still say whether this
      * ended because it was asked to or because something went wrong. */
     if (t.owner->on_exit) t.owner->on_exit(t.owner, t.owner->exit_ctx);
-    t.owner->running = false;
-    t.owner->progress = 100;
+    /* Q401: hb_task_finish() had no caller while this function cleared the same two fields by hand,
+     * so the one function that says "this task is over" was the one nothing called. The row's verdict
+     * asked for the loop to poll the cancel flag - app_wifi's stop predicate does, and test_scanwin
+     * walks it - and for the task to be finished through the accessor rather than around it. */
+    hb_task_finish(t.owner);
     vTaskDelete(NULL);
 }
 
