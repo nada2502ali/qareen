@@ -2,7 +2,7 @@
 
 **Which question this answers:** what to do next, and why in that order. The roadmap is `docs/PLAN/MASTER.md`; `docs/PLAN/QUEUE-FOUR-PHASES.md` is a record of the replaced ordering.
 
-71 items: 31 closed, 2 partly done, 38 open, counted from the **State:** line on each item below, at 92279d3.
+72 items: 31 closed, 2 partly done, 39 open, counted from the **State:** line on each item below, at ac23e9a.
 
 Register: generated from the ledger under `docs/AUDIT` by `gen_register.py`, and `check_register.py` refuses a hand
 edit to it. Its counts are the ledger's and are not these. The two sets are different things and are not added
@@ -657,6 +657,7 @@ lists against each other, so a file added to both and to neither image would sti
 would catch that is the build itself. Plausible completions are a check that every `.c` under `src/` appears in
 CMakeLists.txt or in a reasoned exclusion, and a post-build assertion that the image's object list matches it.
 **13. Whether the first unit burns the fuses.** `him` **State:** open.
+Studied at the commit that adds `docs/PLAN/ITEM-13-STUDY.md`: the tree contradicts itself (RECOVERY.md says never; D35, D36, D42 assume yes; the build says no) and the choice is A (burn nothing), B (development-mode encryption and a spare digest) or C (release mode). It waits on his answer and nothing in the tree is changed.
 `CONFIG_SECURE_BOOT`, flash encryption, NVS encryption and app anti-rollback are all unset at `d630462`, so only the
 SoC capability is on, while the provisioning design assumes the rest; `docs/RECOVERY.md` says outright that secure
 boot and flash encryption are never enabled by this firmware. That is a decision standing between the design and the
@@ -764,6 +765,9 @@ intelligence and in power, ordered by what it buys the device. **The contents ar
 them; when the research lands, its items sort into this band by the same three tests, and the evaluation he asked
 for is written from the same evidence.
 
+**43. Twenty-one checkers have no negative control.** `tree` **State:** open.
+`host/tests/negative_controls.py` keeps `UNCONTROLLED` for the builder's checkers that have never been watched fail: applayer, callers, caps, cbmc, codes, console, device_compile, empty, fonts, frames, hooks, names, prints, protected, queue, reach, release, removed, stubs, tests, ungated. The list may only shrink. Each leaves it with a plant that turns the checker red on a copy and the tree green, not with a decision. Some need a build in the copy (the runner already rebuilds the render harness for rostate and the typed gate).
+*Why here:* a checker nobody has watched fail is not evidence, and the harness has been red and ignored once already.
 ### Band 5: needs a card (no date, and nothing above waits on it)
 **27. Q279's six measurements.** `card` **State:** open.
 Per-line flush latency p50/p99/max over 10 000 lines at the 256 KB cap, with the part number and filesystem beside
