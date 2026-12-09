@@ -42,7 +42,7 @@ That is the list the library's filter has to use; there is no second copy of it 
 | 2 | FAT32, 64 GB maximum | the mount is `esp_vfs_fat`, which is FAT; the cap is nowhere | the cap is not stated, not checked, and not recorded. A 128 GB card would mount and the device would have no sentence for why that is outside what it promised |
 | 3 | half the card for the filtered tool library, half for data, no file over half the card | nothing | no budget, no check at write time, no refusal when a write would cross the half, no record of that refusal |
 | 4 | a card on first insert is read and shown, and only erased behind a yes | the mount already refuses to format a damaged volume, and formats only a blank one | there is no first-insert flow at all: nothing reads and shows a stranger's card, nothing asks, and nothing can erase behind a yes |
-| 5 | after initialisation the device marks the card as its own, so a second insert does not ask again | nothing | no marker, no place for it, no read-back that the marker landed - and a marker written and not read back is the Q373 shape again |
+| 5 | after initialisation the device marks the card as its own, so a second insert does not ask again | nothing | no marker, no place for it, no read-back that the marker landed - and a marker written and not read back is the shape Q373 closed: a write with no read-back proves nothing |
 | 6 | the library is filtered by the refusal list, and a refused entry is recorded as refused with its reason | the refusal register exists and is one owner (`hb_gate_eval`) | no library, no filter over it, and no record of a refused entry carrying the register's own reason |
 
 ## The decision this study has to make
