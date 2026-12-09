@@ -239,7 +239,16 @@ void hb_ui_show_home(void)
     /* Q524: the cursor comes back with the launcher, not with the next turn of the encoder. Q525: the accessor
      * names a tile of the current build, which is why it is read here and not kept. */
     lv_obj_t *first = hb_screen_home_first();
-    if (first && hb_ui_group()) lv_group_focus_obj(first);
+    lv_group_t *g = hb_ui_group();
+    if (first && g) {
+        /* Focusing leaves the group in navigation mode, which is what this wants - except that page_show() has just
+         * decided the editing flag (and the harness can hold it on with HB_UI_KEEP_EDITING to prove the reset is what
+         * the editing gate measures). The flag is put back as page_show left it, so the focus does not silently
+         * become a second reset that gate cannot see. */
+        const bool editing = lv_group_get_editing(g);
+        lv_group_focus_obj(first);
+        if (editing) lv_group_set_editing(g, true);
+    }
 }
 
 /* The capability register. Both entry points build the page from the register on
