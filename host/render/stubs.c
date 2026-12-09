@@ -172,9 +172,25 @@ bool hb_evidence_case_readonly(char *why, size_t wn)
     if (why && wn) snprintf(why, wn, "%s", ro ? "the chain on the card is not the chain this device holds" : "");
     return ro;
 }
+/* Q483: the probe reads back the body the page asked the writer to record. The bytes on a card are not what this
+ * proves - test_evidence.c covers the writer - but the sentence the mission page puts into a record is the page's
+ * own act, and a probe that greps the source instead would pass on a string the page no longer writes. */
+static char s_ev_body[1024];
+static char s_ev_name[64];
+const char *stub_evidence_last_body(void) { return s_ev_body; }
+const char *stub_evidence_last_name(void) { return s_ev_name; }
+
 hb_result_t hb_evidence_write(const char *f, const void *d, size_t l, const char *s, char *o, size_t on)
 {
-    (void)f; (void)d; (void)l; (void)s;
+    snprintf(s_ev_name, sizeof s_ev_name, "%s", f ? f : "");
+    if (d && l) {
+        const size_t n = l < sizeof s_ev_body - 1 ? l : sizeof s_ev_body - 1;
+        memcpy(s_ev_body, d, n);
+        s_ev_body[n] = 0;
+    } else {
+        s_ev_body[0] = 0;
+    }
+    (void)s;
     if (o && on) snprintf(o, on, "%s", s_ev_digest);
     if (s_ev_write != HB_OK) return s_ev_write;
     s_ev_count++;

@@ -179,6 +179,7 @@ GATES := \
   debris="QAREEN_ROOT=../.. python3 ../tests/check_debris.py" \
   board-manifest="QAREEN_ROOT=../.. python3 ../tests/check_board_manifest.py" \
   user-key="QAREEN_ROOT=../.. python3 ../tests/check_user_key.py" \
+  mission-note="QAREEN_ROOT=../.. python3 ../tests/check_mission_note.py" \
   register="python3 ../tests/check_register.py" \
   docs="$(MAKE) -s docs-check" \
   bootanim="python3 check_bootanim.py" \

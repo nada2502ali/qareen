@@ -11,6 +11,8 @@
 #include <stdlib.h>
 #include <time.h>
 #include <dirent.h>
+#include "hb_evidence.h"
+#include "hb_scope.h"
 #include <sys/stat.h>
 #include "hb_sys.h"
 #include "lvgl.h"
@@ -2047,6 +2049,34 @@ int main(int argc, char **argv)
             printf("presspath|back focused, in cycle=%s\n", hb_ui_back_in_group() ? "yes" : "no");
             for (int i = 0; i < 80; i++) { lv_tick_inc(10); lv_timer_handler(); }
             printf("presspath|page after press on back='%s'\n", hb_ui_current_app());
+        }
+        return 0;
+    }
+
+    // "noteprobe": Q483. The mission page's NOTE press must record what the device observed, and must not record a
+    // sentence about the operator's conduct that the device cannot know. The probe presses the button the page drew
+    // and prints the body the page handed to the writer - the page's own act, not a string in the source. What this
+    // does not prove is the bytes on the card: the writer is covered by host/tests/test_evidence.c.
+    if (argc > 1 && !strcmp(argv[1], "noteprobe")) {
+        extern void stub_evidence_set_count(size_t n);
+        extern void stub_evidence_set_write_result(hb_result_t r);
+        extern const char *stub_evidence_last_body(void);
+        extern const char *stub_evidence_last_name(void);
+        stub_evidence_set_count(0);
+        stub_evidence_set_write_result(HB_OK);
+        hb_ui_show_home();
+        settle(80);
+        hb_ui_open_app("mission");
+        settle(240);
+        extern lv_obj_t *hb_app_mission_evidence_button(void);
+        lv_obj_t *btn = hb_app_mission_evidence_button();
+        printf("noteprobe|note button: %s\n", btn ? "found" : "MISSING");
+        for (int press = 1; btn && press <= 2; press++) {
+            lv_obj_send_event(btn, LV_EVENT_CLICKED, NULL);
+            settle(240);
+            printf("noteprobe|press %d: file='%s' records=%u\n", press, stub_evidence_last_name(),
+                   (unsigned)hb_evidence_count());
+            printf("noteprobe|body of %s:\n%s\n", stub_evidence_last_name(), stub_evidence_last_body());
         }
         return 0;
     }

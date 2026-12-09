@@ -385,16 +385,76 @@ static void end_cb(lv_event_t *e)
     render();
 }
 
+/* Q483: this button used to write the sentence "operator note: passive survey, no active testing performed" into
+ * the chain, and the device cannot know that. A person who transmitted could press it afterwards and the trail
+ * would carry, with the standing of a record this device wrote, a statement that they did not. So the record now
+ * carries what the device does know - which case, how many records the chain holds, how many refusals the gate has
+ * answered, and which scope and operator the token names - and says plainly that it makes no claim about conduct.
+ * A statement about what the operator did is theirs to make; the device's part is to record what it saw. */
+typedef struct {
+    const char *case_id;
+    unsigned records;
+    unsigned refusals;
+    const char *scope_id;
+    const char *operator_name;
+    const char *token_id;
+} hb_mission_observed_t;
+
+static size_t note_build(char *out, size_t cap, const hb_mission_observed_t *o)
+{
+    if (!out || cap == 0 || !o) return 0;
+    const int n = snprintf(out, cap,
+                           "observed by this device when this record was written\n"
+                           "case: %s\n"
+                           "records in the chain: %u\n"
+                           "gate refusals so far: %u\n"
+                           "scope: %s\n"
+                           "operator: %s\n"
+                           "token: %s\n"
+                           "conduct: not stated - this record carries what the device observed; a claim about what "
+                           "the operator did is the operator's to make\n",
+                           o->case_id && o->case_id[0] ? o->case_id : "none", o->records, o->refusals,
+                           o->scope_id && o->scope_id[0] ? o->scope_id : "none",
+                           o->operator_name && o->operator_name[0] ? o->operator_name : "none",
+                           o->token_id && o->token_id[0] ? o->token_id : "none");
+    if (n < 0 || (size_t)n >= cap) return 0;
+    return (size_t)n;
+}
+
+static lv_obj_t *s_evidence_btn;
+
+/* The probe reads the button the page drew, rather than sending a click at a widget it found by name. */
+lv_obj_t *hb_app_mission_evidence_button(void) { return s_evidence_btn; }
+
 static void evidence_cb(lv_event_t *e)
 {
     (void)e;
-    const char *note = "operator note: passive survey, no active testing performed\n";
+    const hb_scope_t *sc = hb_scope_current();
+    char note[512];
     char sha[65];
-    const hb_result_t r = hb_evidence_write("note-0001.txt", note, strlen(note), "mission", sha, sizeof(sha));
+    hb_mission_observed_t o = {
+        .case_id = hb_evidence_case(),
+        .records = (unsigned)hb_evidence_count(),
+        .refusals = (unsigned)hb_gate_refusals(),
+        .scope_id = sc ? sc->id : "",
+        .operator_name = sc ? sc->operator_name : "",
+        .token_id = sc ? sc->token_id : "",
+    };
+    size_t n = note_build(note, sizeof note, &o);
+    if (n == 0) {
+        /* A record that does not fit is dropped rather than truncated: half a record reads as a whole one. */
+        s_last_ok = false;
+        snprintf(s_last, sizeof s_last, "%s", "not recorded: the note did not fit");
+        s_have_last = true;
+        render();
+        return;
+    }
+    /* One record per press, and each names its own moment: the body changes when the observation does, so the
+     * store's "already recorded" answer now means what it says. */
+    char fname[32];
+    snprintf(fname, sizeof fname, "observed-%04u.txt", (unsigned)hb_evidence_count() + 1);
+    const hb_result_t r = hb_evidence_write(fname, note, n, "mission", sha, sizeof(sha));
     HB_LOGI("mission", "evidence write: %s", hb_result_name(r));
-    /* The note is a constant, so a second press produces the same bytes and the store answers
-     * "already recorded". That is a success for the operator - the record for this note is in
-     * the case - and it used to be indistinguishable from a refusal on this screen. */
     s_last_ok = (r == HB_OK || r == HB_ERR_ALREADY_RECORDED);
     snprintf(s_last, sizeof s_last, "%s", r == HB_ERR_ALREADY_RECORDED
              ? "already in the case" : hb_result_name(r));
@@ -452,7 +512,7 @@ static lv_obj_t *view(lv_obj_t *parent)
         hb_button_sm(bar, narrow ? LV_SYMBOL_PLUS : "NEW", HB_C_BLUE, new_scope_cb, NULL);
         s_token_btn = hb_button_sm(bar, narrow ? LV_SYMBOL_KEYBOARD : "TOKEN", HB_C_WARN, install_cb, NULL);
         hb_button_sm(bar, narrow ? LV_SYMBOL_STOP : "END", HB_C_TXT2, end_cb, NULL);
-        hb_button_sm(bar, narrow ? LV_SYMBOL_SAVE : "NOTE", HB_C_CYAN, evidence_cb, NULL);
+        s_evidence_btn = hb_button_sm(bar, narrow ? LV_SYMBOL_SAVE : "NOTE", HB_C_CYAN, evidence_cb, NULL);
     }
     lv_obj_update_layout(bar);
     hb_app_bar_check(bar);
