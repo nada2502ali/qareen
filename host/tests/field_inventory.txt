@@ -1,7 +1,10 @@
-# counts: device=19 offdevice=0 none=37 unknown=15
-after|none|reader never built: the state a scope transition left, written for the station and read by nobody in this tree
-before|none|reader never built: the state a scope transition came from, the pair the gate on the record type checks
-event|none|reader never built: which transition this is (open, install, end) - the field that makes the record a lifecycle and not a note
+# counts: device=19 offdevice=3 none=34 unknown=15
+# Q321/Q532: event, before and after moved from none to offdevice when check_scope_record.py landed - the checker
+# reads them, and fails when a transition writes no record or a record carries one state instead of two. A field a
+# checker refuses to let go missing has a reader.
+after|offdevice|read by host/tests/check_scope_record.py: a transition record whose after is missing fails the gate
+before|offdevice|read by host/tests/check_scope_record.py: the state the transition came from, the other half of the pair
+event|offdevice|read by host/tests/check_scope_record.py: which transition this is, and a writer that stops carrying it fails the gate
 anchor|none|dead: the literal is "none" at the format string, so the field cannot carry information
 assessment|none|reader never built, and it cannot be consumed until the scope id it copies is fixed
 authority|none|reader never built

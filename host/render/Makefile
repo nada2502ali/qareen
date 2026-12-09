@@ -170,6 +170,8 @@ GATES := \
   event-wiring="QAREEN_ROOT=../.. python3 ../tests/check_event_wiring.py" \
   record-width="QAREEN_ROOT=../.. python3 ../tests/check_record_width.py" \
   record-width-selftest="python3 ../tests/check_record_width.py --selftest" \
+  scope-record="QAREEN_ROOT=../.. python3 ../tests/check_scope_record.py" \
+  scope-record-selftest="python3 ../tests/check_scope_record.py --selftest" \
   debris="QAREEN_ROOT=../.. python3 ../tests/check_debris.py" \
   board-manifest="QAREEN_ROOT=../.. python3 ../tests/check_board_manifest.py" \
   register="python3 ../tests/check_register.py" \
