@@ -19,7 +19,7 @@ clock|none|reader never built, same
 clock_set|unknown|the web status body, served to a client outside this tree
 count|device|chain.json, parsed at hb_evidence.c:201 - the chain is the one thing the device checks
 chain_verified|device|read by the console's `case` command, which strstrs the case record for \"chain_verified\":false and prints how the case was opened
-chain_note|device|the verifier's sentence beside that flag, printed by the same command so the screen says why
+chain_note|device|the verifier's sentence beside that flag - on a verified open the check that passed, on the override the reason the operator gave - printed by the same command so the record says why
 decision|none|reader never built: the verdict is the whole point of the record
 device|unknown|the web status body, served to a client outside this tree
 effect|none|reader never built: the pair with effect_name is what makes a record legible without the firmware enum

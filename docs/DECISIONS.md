@@ -3595,3 +3595,24 @@ count from what it created rather than from what it found. The files scene and t
 two probes that build a card (`installprobe`, and the volume the render gives itself) use a per-process directory, so
 they cannot inherit one either. Anything new that lists a directory follows the same rule, and the reason is here
 rather than in a plan. Cost to reverse: nothing - a fixture that does not own its directory has no other guarantee.
+
+## D131 - a case opens on a chain the device has checked, or it does not open
+
+`hb_evidence_case_begin()` reset the chain cache and wrote the package without ever asking whether the chain it was
+about to file into held together. The reset is why the next reader re-read the state, so every surface downstream
+believed the open had looked. Nothing had: a case could be opened on top of a chain whose records no longer hashed,
+whose index was short, or whose state was unreadable, and the only signal was a read-only flag set later by a write
+attempt.
+
+The open now runs the same check the operator's verify runs, before it touches the card, because the package write
+truncates `case.json` and a refusal after it would damage the case it refused to open. Every verdict refuses except
+`HB_ERR_NO_RECORDS`: the first open of a case has no records, and "nothing recorded" is a state, not a failure. The
+refusal keeps the verifier's own sentence so the screen names the link - which record, which file, which check -
+instead of saying a case could not be opened.
+
+The one way past it is `hb_evidence_case_begin_unverified()`, which is the console's `case unverified` word and
+records in the case itself that it was opened on a chain the device could not vouch for, with the reason. The check
+therefore has two outcomes that are both visible in the record: opened because the chain verified (or held nothing
+yet), or opened by an operator who was told it did not. Cost to reverse: an ordinary open of a case with records now
+fails on a card this build cannot vouch for, which on the host is every such card - the suites that re-open a case to
+force a chain re-read use the override, and that is the honest description of what they are doing.

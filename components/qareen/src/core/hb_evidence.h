@@ -16,6 +16,8 @@ hb_result_t hb_evidence_case_begin(const char *case_id, const char *name);
 /* The labelled override: opens the case although the chain could not be vouched for, and the case record says
  * so in its own field. `why` is the verifier's sentence, kept in the record rather than only on the screen. */
 hb_result_t hb_evidence_case_begin_unverified(const char *case_id, const char *name, const char *why);
+/* The verifier's sentence when the last open was refused, so the screen can name the link that failed. */
+const char *hb_evidence_case_refusal(void);
 /* Whether the case in force was opened on a chain the device had verified. True for every open that was not
  * the override, and true before any case is open. */
 bool hb_evidence_case_chain_verified(void);

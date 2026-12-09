@@ -160,6 +160,84 @@ int main(void)
     check("a later ordinary open is verified again", hb_evidence_case_chain_verified());
     check("and its record says so", field_in_package(root, hb_evidence_case(), "\"chain_verified\":true"));
 
+    /* The open checks the chain it is about to file into, and that check is why a case cannot be re-opened on top of
+     * evidence this build cannot vouch for. Everything below is one plant and the one way past it. */
+    hb_console_line("case begin with evidence");
+    char id5[24];
+    snprintf(id5, sizeof id5, "%s", hb_evidence_case());
+    check("a fresh case for the plant", id5[0] != 0);
+    char sha[65];
+    check("a record is filed into it",
+          hb_evidence_write("plant.txt", "one", 3, "suite", sha, sizeof sha) == HB_OK);
+    hb_console_line("case begin another");
+    char id6[24];
+    snprintf(id6, sizeof id6, "%s", hb_evidence_case());
+    check("another case opens, so the planted one is not the case in force", strcmp(id6, id5) != 0);
+
+    /* 1. The ordinary open of a case whose chain carries a record refuses. On the host there is no station key, so
+     *    the chain cannot be vouched for and the verdict is the unsigned one; the point is that the open refuses and
+     *    the sentence says which check failed, not that a case could not be opened. */
+    check("re-opening a case with records is refused", hb_evidence_case_begin(id5, "with evidence") != HB_OK);
+    check("the refusal names the chain as the reason", strstr(hb_evidence_case_refusal(), "signed head") != NULL);
+    check("the case in force is unchanged", strcmp(hb_evidence_case(), id6) == 0);
+    check("and the refused case gained nothing", hb_evidence_count() == 0);
+
+    /* 2. Two plants, because the refusal has to name the link and not just the chain: an artifact on the card that
+     *    no record names, then a record whose bytes no longer hash to it. The capture is stored under a name built
+     *    from the artifact's own digest, so the path is taken from the digest hb_evidence_write returned. */
+    {
+        char cp[256];
+        snprintf(cp, sizeof cp, "%s/cases/%s/captures/stray.txt", root, id5);
+        FILE *f = fopen(cp, "wb");
+        if (f == NULL) { printf("cannot plant at %s\n", cp); return 1; }
+        fputs("nobody recorded this", f);
+        fclose(f);
+    }
+    check("re-opening a case with an unrecorded artifact is refused",
+          hb_evidence_case_begin(id5, "with evidence") != HB_OK);
+    check("the refusal names the artifact",
+          strstr(hb_evidence_case_refusal(), "no record names") != NULL &&
+          strstr(hb_evidence_case_refusal(), "stray.txt") != NULL);
+    {
+        char cp[256];
+        snprintf(cp, sizeof cp, "%s/cases/%s/captures/stray.txt", root, id5);
+        remove(cp);
+    }
+
+    /* The record's own bytes, changed under it. */
+    {
+        char cp[256];
+        snprintf(cp, sizeof cp, "%s/cases/%s/captures/plant-%.16s.json", root, id5, sha);
+        FILE *f = fopen(cp, "wb");
+        if (f == NULL) { printf("cannot plant at %s\n", cp); return 1; }
+        fputs("tampered", f);
+        fclose(f);
+    }
+    check("re-opening a tampered case is refused", hb_evidence_case_begin(id5, "with evidence") != HB_OK);
+    check("the refusal names the record and the file",
+          strstr(hb_evidence_case_refusal(), "record 1") != NULL &&
+          strstr(hb_evidence_case_refusal(), "does not hash") != NULL &&
+          strstr(hb_evidence_case_refusal(), "plant-") != NULL);
+    check("the case in force is still unchanged", strcmp(hb_evidence_case(), id6) == 0);
+
+    /* 3. The console path: attaching to that id is refused and the screen carries the verifier's sentence. */
+    {
+        char line[128];
+        snprintf(line, sizeof line, "case attach %s with evidence", id5);
+        hb_console_line(line);
+        check("the console refusal carries the verifier's sentence",
+              strstr(hb_evidence_case_refusal(), "does not hash") != NULL);
+    }
+
+    /* 4. The override opens it anyway, and the record carries that this is how it was opened. */
+    check("the override opens the case the chain could not vouch for",
+          hb_evidence_case_begin_unverified(id5, "with evidence", "operator opened it on an unverified chain") == HB_OK);
+    check("and it is the case in force", strcmp(hb_evidence_case(), id5) == 0);
+    check("the record says the chain was not vouched for", field_in_package(root, id5, "\"chain_verified\":false"));
+    check("the record carries the reason", field_in_package(root, id5, "operator opened it on an unverified chain"));
+    check("the device agrees", !hb_evidence_case_chain_verified());
+    check("the refusal sentence is cleared by a successful open", hb_evidence_case_refusal()[0] == 0);
+
     printf("test_case_begin: %d passed, %d failed\n", s_pass, s_fail);
     return s_fail ? 1 : 0;
 }

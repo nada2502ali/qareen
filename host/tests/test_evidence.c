@@ -144,7 +144,7 @@ int main(void)
     snprintf(cmd, sizeof cmd, "rm -rf %s/cases/CASE-9001", root);
     check("the case directory can be removed behind the chain's back", system(cmd) == 0);
     check("the case opens again, which is what a reboot does",
-          hb_evidence_case_begin("CASE-9001", "test case") == HB_OK);
+          hb_evidence_case_begin_unverified("CASE-9001", "test case", "the suite re-opens to force a chain re-read") == HB_OK);
     char why2[160] = "";
     const hb_result_t v2 = hb_evidence_verify(why2, sizeof why2);
     printf("  verify after the case directory was deleted: %d (%s)\n", (int)v2, why2);
@@ -154,7 +154,7 @@ int main(void)
 
     snprintf(cmd, sizeof cmd, "rm -rf %s/chain", root);
     check("the chain state can be removed too", system(cmd) == 0);
-    check("the case opens again", hb_evidence_case_begin("CASE-9001", "test case") == HB_OK);
+    check("the case opens again", hb_evidence_case_begin_unverified("CASE-9001", "test case", "the suite re-opens to force a chain re-read") == HB_OK);
     char why3[160] = "";
     const hb_result_t v3 = hb_evidence_verify(why3, sizeof why3);
     printf("  verify after the chain state was deleted: %d (%s)\n", (int)v3, why3);
@@ -180,7 +180,7 @@ int main(void)
     snprintf(cmd, sizeof cmd,
              "mv %s/chain/CASE-9003.json %s/cases/CASE-9003/chain.json && rmdir %s/chain", root, root, root);
     check("the card can be put back in the old layout", system(cmd) == 0);
-    check("the case opens again", hb_evidence_case_begin("CASE-9003", "migration") == HB_OK);
+    check("the case opens again", hb_evidence_case_begin_unverified("CASE-9003", "migration", "the suite re-opens to force a chain re-read") == HB_OK);
     char why5[160] = "";
     const hb_result_t v5 = hb_evidence_verify(why5, sizeof why5);
     printf("  verify on a card in the old layout: %d (%s)\n", (int)v5, why5);
@@ -201,7 +201,7 @@ int main(void)
     check("a good copy is put in the case directory", system(cmd) == 0);
     snprintf(cmd, sizeof cmd, "printf 'not a chain' > %s/chain/CASE-9005.json", root);
     check("the new state is replaced with something that does not parse", system(cmd) == 0);
-    check("the case opens again", hb_evidence_case_begin("CASE-9005", "unreadable") == HB_OK);
+    check("the case opens again", hb_evidence_case_begin_unverified("CASE-9005", "unreadable", "the suite re-opens to force a chain re-read") == HB_OK);
     char whyu[200] = "";
     const hb_result_t vu = hb_evidence_verify(whyu, sizeof whyu);
     printf("  verify with an unreadable new state and a good old copy: %d (%s)\n", (int)vu, whyu);
@@ -225,7 +225,7 @@ int main(void)
             fclose(sf);
         }
         check("a checkpoint can be placed on the card", exists(sig));
-        check("the case opens again", hb_evidence_case_begin("CASE-9003", "migration") == HB_OK);
+        check("the case opens again", hb_evidence_case_begin_unverified("CASE-9003", "migration", "the suite re-opens to force a chain re-read") == HB_OK);
         char why9[200] = "";
         const hb_result_t v9 = hb_evidence_verify(why9, sizeof why9);
         printf("  verify with a checkpoint and no key: %d (%s)\n", (int)v9, why9);
@@ -250,7 +250,7 @@ int main(void)
              "mv /tmp/hb-idx %s/cases/CASE-9004/index.jsonl",
              root, root, root, root);
     check("the card can be rolled back to the two-record state", system(cmd) == 0);
-    check("the case opens again", hb_evidence_case_begin("CASE-9004", "rollback") == HB_OK);
+    check("the case opens again", hb_evidence_case_begin_unverified("CASE-9004", "rollback", "the suite re-opens to force a chain re-read") == HB_OK);
     char why6[160] = "";
     const hb_result_t v6 = hb_evidence_verify(why6, sizeof why6);
     printf("  verify after a rollback through the old chain file: %d (%s)\n", (int)v6, why6);
@@ -263,10 +263,10 @@ int main(void)
      * comparison and not a rollback refusal; the count is raised so the next verify can detect one. */
     {
         extern void stub_config_erase(void);
-        check("a fifth case begins", hb_evidence_case_begin("CASE-9005", "no count") == HB_OK);
+        check("a fifth case begins", hb_evidence_case_begin_unverified("CASE-9005", "no count", "the suite re-opens to force a chain re-read") == HB_OK);
         check("one record", hb_evidence_write("n1.txt", "no count here\n", 15, "test", NULL, 0) == HB_OK);
         stub_config_erase();
-        check("the case opens again", hb_evidence_case_begin("CASE-9005", "no count") == HB_OK);
+        check("the case opens again", hb_evidence_case_begin_unverified("CASE-9005", "no count", "the suite re-opens to force a chain re-read") == HB_OK);
         char why7[160] = "";
         const hb_result_t v7 = hb_evidence_verify(why7, sizeof why7);
         printf("  verify with no count outside the card: %d (%s)\n", (int)v7, why7);
@@ -291,7 +291,7 @@ int main(void)
         snprintf(cmd, sizeof cmd, "cp %s/chain/CASE-9006.json /tmp/hb-q369-before.json", root);
         check("a copy of the unreadable state is kept", system(cmd) == 0);
         check("the case opens again",
-              hb_evidence_case_begin("CASE-9006", "unreadable, write path") == HB_OK);
+              hb_evidence_case_begin_unverified("CASE-9006", "unreadable, write path", "the suite re-opens to force a chain re-read") == HB_OK);
         const hb_result_t w6 = hb_evidence_write("w2.txt", "the second record\n", 18, "test", NULL, 0);
         printf("  write with an unreadable state: %d (%s)\n", (int)w6, hb_result_name(w6));
         check("the write is refused, with its own code", w6 == HB_ERR_CHAIN_UNREADABLE);
@@ -322,7 +322,7 @@ int main(void)
         snprintf(cmd, sizeof cmd, "cp %s/cases/CASE-9007/chain.json /tmp/hb-q390-before.json", root);
         check("a copy of the legacy state is kept", system(cmd) == 0);
         check("the case opens again",
-              hb_evidence_case_begin("CASE-9007", "unreadable, legacy path") == HB_OK);
+              hb_evidence_case_begin_unverified("CASE-9007", "unreadable, legacy path", "the suite re-opens to force a chain re-read") == HB_OK);
         const hb_result_t w7 = hb_evidence_write("l2.txt", "the second record\n", 18, "test", NULL, 0);
         printf("  write with an unreadable legacy state: %d (%s)\n", (int)w7, hb_result_name(w7));
         check("the write is refused, with its own code", w7 == HB_ERR_CHAIN_UNREADABLE);

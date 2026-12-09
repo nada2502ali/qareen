@@ -552,6 +552,10 @@ static void run(char *line)
             if (!a.attach) printf(" (the id is generated, never typed)");
             if (hb_evidence_case_readonly(NULL, 0)) printf(" - read-only: the chain does not agree with itself");
             printf("\n");
+        } else if (hb_evidence_case_refusal()[0]) {
+            /* The open checked the chain and refused. The verifier already said which link failed; a bare "failed"
+             * would send the operator looking for a card problem that may not exist. */
+            printf("case refused: %s\n", hb_evidence_case_refusal());
         }
         return;
     }
@@ -575,11 +579,19 @@ static void run(char *line)
                 fclose(f);
                 buf[n] = 0;
             }
+            /* The note is cut at its closing quote: the record's JSON would otherwise print its own punctuation
+             * at the end of the sentence. */
+            char note[168] = "";
+            const char *np = strstr(buf, "\"chain_note\":\"");
+            if (np != NULL) {
+                size_t k = 0;
+                for (np += 14; np[k] && np[k] != '"' && k + 1 < sizeof note; k++) note[k] = np[k];
+                note[k] = 0;
+            }
             if (strstr(buf, "\"chain_verified\":false") != NULL) {
-                const char *note = strstr(buf, "\"chain_note\":\"");
-                printf("chain: NOT verified - %s\n", note ? note + 14 : "no reason in the record");
+                printf("chain: NOT verified - %s\n", note[0] ? note : "no reason in the record");
             } else if (buf[0]) {
-                printf("chain: verified at the open\n");
+                printf("chain: verified at the open%s%s\n", note[0] ? " - " : "", note);
             } else {
                 printf("chain: the case record cannot be read; the device opened this one %s\n",
                        hb_evidence_case_chain_verified()

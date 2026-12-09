@@ -60,7 +60,10 @@ int main(void)
     f = fopen(state, "wb");
     check("the new state can be corrupted", f != NULL);
     if (f) { fputs("{\"count\":", f); fclose(f); }
-    check("the case begins again", hb_evidence_case_begin("CASE-9006", "legacy kept") == HB_OK);
+    /* Override: the re-open is to force a chain re-read, and the chain here cannot be vouched for (see
+     * test_chain_legacy). */
+    check("the case begins again", hb_evidence_case_begin_unverified("CASE-9006", "legacy kept",
+            "the suite re-opens to force a chain re-read") == HB_OK);
 
     char why[256] = "";
     const hb_result_t r = hb_evidence_verify(why, sizeof why);

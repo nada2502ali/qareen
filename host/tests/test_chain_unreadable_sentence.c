@@ -52,7 +52,9 @@ int main(void)
     FILE *f = fopen(state, "wb");
     check("the state can be corrupted", f != NULL);
     if (f) { fputs("{\"count\":", f); fclose(f); }
-    check("the case begins again", hb_evidence_case_begin("CASE-9004", "unreadable sentence") == HB_OK);
+    /* Override: the re-open is to force a chain re-read, and this chain is the unreadable one on purpose. */
+    check("the case begins again", hb_evidence_case_begin_unverified("CASE-9004", "unreadable sentence",
+            "the suite re-opens to force a chain re-read") == HB_OK);
 
     char why[256] = "";
     const hb_result_t r = hb_evidence_verify(why, sizeof why);

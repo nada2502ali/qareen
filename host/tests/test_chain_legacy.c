@@ -66,7 +66,11 @@ int main(void)
     remove(legacy);
     put(modern, "{\"count\":1,\"head\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\"}");
     /* A case change is what makes the device re-read the state; the load is cached otherwise, which is Q3. */
-    check("the case begins again", hb_evidence_case_begin("CASE-9001", "legacy case") == HB_OK);
+    /* The re-open is here to force a chain re-read, and the chain at this point carries a count with no index:
+     * the ordinary open refuses that, by design. The labelled override is the documented way to open a case the
+     * device cannot vouch for, so the suite uses it and the record says so. */
+    check("the case begins again", hb_evidence_case_begin_unverified("CASE-9001", "legacy case",
+            "the suite re-opens to force a chain re-read") == HB_OK);
     why[0] = 0;
     r = hb_evidence_verify(why, sizeof why);
     printf("  new location: result %d, why \"%s\"\n", (int)r, why);

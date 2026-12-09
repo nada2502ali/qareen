@@ -493,8 +493,13 @@ static hb_result_t case_begin_restore(const char *prev_case, const char *prev_na
 /* Whether the case in force was opened on a verified chain, and the verifier's sentence when it was not. The record
  * on the card carries both; these are what the surfaces read without opening the file again. */
 static bool s_case_chain_verified = true;
-static char s_case_chain_note[160];
+static char s_case_chain_note[192];   /* the verifier's sentences are written up to 192 bytes */
 bool hb_evidence_case_chain_verified(void) { return s_case_chain_verified; }
+
+/* Why the last open was refused, in the verifier's own words. A refusal that only says "could not open a case"
+ * leaves the operator guessing which link failed, and the answer exists at the moment of the refusal. */
+static char s_case_refusal[192];
+const char *hb_evidence_case_refusal(void) { return s_case_refusal; }
 
 hb_result_t hb_evidence_case_begin(const char *case_id, const char *name)
 {
@@ -524,6 +529,34 @@ hb_result_t hb_evidence_case_begin_unverified(const char *case_id, const char *n
      * The new case starts writable. */
     s_case_ro = false;
     s_ro_why[0] = 0;
+    s_case_refusal[0] = 0;
+    /* The open checks the chain it is about to file into, before anything on the card is touched: the package
+     * write below truncates case.json, so a refusal after it would have damaged the case it refused to open. Every
+     * verdict refuses except "nothing is recorded", which is the first open of a case rather than a failure. The
+     * sentence is kept for the screen, and the labelled override above is the one way past a chain the device
+     * cannot vouch for. */
+    char vwhy[192] = "";
+    if (why == NULL || why[0] == 0) {
+        const hb_result_t v = hb_evidence_verify(vwhy, sizeof vwhy);
+        if (v != HB_OK && v != HB_ERR_NO_RECORDS) {
+            snprintf(s_case_refusal, sizeof s_case_refusal, "%s", vwhy);
+            snprintf(s_case, sizeof(s_case), "%s", prev_case);
+            snprintf(s_case_name, sizeof(s_case_name), "%s", prev_name);
+            /* The cache now holds the chain of the case that was not opened, so it is dropped: the next reader
+             * reloads the case in force instead of answering with the one that was refused. */
+            hb_chain_init(&s_chain);
+            s_chain_loaded = false;
+            s_count = 0;
+            HB_LOGE("evidence", "case refused: %s - the case in force is still %s", vwhy, s_case);
+            return v;
+        }
+        /* A cache filled by the check is not the cache the next writer wants. The record writes below add to this
+         * chain, and one loaded here would be a chain the open vouched for rather than one read when it was written
+         * to. Dropped for the same reason a case change drops it. */
+        hb_chain_init(&s_chain);
+        s_chain_loaded = false;
+        s_count = 0;
+    }
     // The package declares its own versions once, at the top, so a reader does
     // not have to trust that every artifact came from the same build.
     char cpath[96];
@@ -535,7 +568,7 @@ hb_result_t hb_evidence_case_begin_unverified(const char *case_id, const char *n
     if (!cf) return case_begin_restore(prev_case, prev_name, cpath, HB_ERR);
     s_case_chain_verified = (why == NULL || why[0] == 0);
     snprintf(s_case_chain_note, sizeof s_case_chain_note, "%s",
-             s_case_chain_verified ? "" : why);
+             s_case_chain_verified ? vwhy : why);
     const int wrote = fprintf(cf, "{\"case\":\"%s\",\"unit\":\"%s\",\"name\":\"%s\",\"rules\":\"%s\","
                     "\"parser\":\"%s\",\"fw\":\"%s\",\"anchor\":\"none\","
                     "\"chain_verified\":%s,\"chain_note\":\"%s\"}\n",
