@@ -114,6 +114,7 @@ TEST_INCS := -I$(GEN_DIR) -I../port/include -I../../components/qareen -I../../co
 # and the suite count beside them. It exits non-zero at the end, not in the middle.
 GATES := \
   srcset="python3 check_srcset.py" \
+  callers="python3 ../tests/check_callers.py" \
   counts="python3 ../tests/gen_counts.py --check" \
   doc-counts="python3 ../tests/gen_docs_counts.py --check" \
   build-flags="QAREEN_ROOT=../.. python3 ../tests/check_build_flags.py" \

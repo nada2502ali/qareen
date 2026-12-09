@@ -73,3 +73,20 @@ hb_chain_verify  multi-line definition the gate could not see until its parser w
 hb_console_line  components/qareen/src/core/hb_console.c  feeds the console one line at a time on the host (Q333); no host harness calls it yet, so the host console path is written and unreachable - wire it or delete it
 hb_evidence_in_flight  components/qareen/src/core/hb_evidence.c  read by test_evidence_lock.c to prove the writer lock; the Evidence page will show it when that button lands
 hb_evidence_in_flight_peak  components/qareen/src/core/hb_evidence.c  same: the peak is the proof that two writers never overlap
+# Row 44, 2026-12-09: the gate joined the fast set, so push.sh runs it. These fifteen were red at the time and
+# each names the row that closes it; a sixteenth fails the push, and an entry that gains a caller must be pruned.
+hb_ui_back_control  components/qareen/src/ui/hb_ui.c  row 44: the gate joined the push set and found it; no row owns it yet
+hb_bootanim_colours  components/qareen/src/ui/hb_bootanim.c  row 44: the gate joined the push set and found it; no row owns it yet
+hb_display_input_init  components/qareen/src/ui/hb_display.c  row 44: the gate joined the push set and found it; no row owns it yet
+hb_gate_record_fields_from  components/qareen/src/core/hb_gate.c  row 44: the gate joined the push set and found it; no row owns it yet
+hb_event_unsubscribe  components/qareen/src/core/hb_event.c  row 11h: the event bus's unsubscribe, same surface as its subscribe
+hb_trust_replace  components/qareen/src/core/hb_trust.c  row 11p: a key can be trusted once and never rotated
+hb_sys_date_str  components/qareen/src/core/hb_sys.c  row 44: the gate joined the push set and found it; no row owns it yet
+hb_boot_fault_result  components/qareen/src/core/hb_bootfault.c  row 11q: the boot fault is recorded and never read
+hb_effect_record_drops  components/qareen/src/core/hb_effect.c  row 44: the gate joined the push set and found it; no row owns it yet
+hb_effect_drop_name  components/qareen/src/core/hb_effect.c  row 44: the gate joined the push set and found it; no row owns it yet
+hb_effect_record_build  components/qareen/src/core/hb_effect.c  row 44: the gate joined the push set and found it; no row owns it yet
+hb_log_persisting  components/qareen/src/core/hb_log.c  row 35: the log file that could not be opened
+hb_baseline_set  components/qareen/src/core/hb_baseline.c  row 11r: the baseline can be written by nobody
+hb_ckpt_verdict_name  components/qareen/src/core/hb_ckpt.c  row 44: the gate joined the push set and found it; no row owns it yet
+hb_evidence_checkpoint_write  components/qareen/src/core/hb_evidence.c  row 5b: the checkpoint format, and the writer no path calls
