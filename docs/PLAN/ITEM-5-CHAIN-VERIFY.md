@@ -92,3 +92,22 @@ thing in this item that should not be settled by me.
 **What B and C still do not catch.** An artifact that rots after its record was written (that is A's cost, refused
 above), and a chain file edited while the device was off and opened again through B's window only at the next write
 (C catches it at case open, which is the moment it matters).
+
+## B landed: the write path reads the state back
+
+`chain_agrees_with_card()` in `hb_evidence.c` reads the state file before the record joins the chain and compares the
+count and the head with the in-RAM chain. A file that is absent is not a disagreement (a case with no records has no
+state), and a state that will not parse is `chain_load()`'s verdict to give rather than this function's. Only a state
+that parses and says something else counts, and then the write refuses with `HB_ERR_UNRECORDED` and the log line
+names both numbers: card N/head, device N/head.
+
+Red first: `host/tests/test_chain_readback.c` writes a record, replaces the state file with a count of 7 and a head
+from nowhere, then writes again and requires the refusal, the `HB_ERR_UNRECORDED` code, and the edited file still on
+the card. Against the tree before this change it failed all three assertions - the second write returned OK and the
+save overwrote the edited file, which is the defect in one line. With the change it passes 6 of 6, and the suites are
+51 of 51.
+
+C is next: the read-only case state, with the four conditions the decision set - no writes of any kind to that case
+enforced where the writes happen, export still working and especially then, the refusal on every surface that
+touches the case, and the state entered mid-case when a write fails rather than only at open. The wording is part of
+it: the chain does not agree with itself and the case is open read-only, not that the evidence is invalid.

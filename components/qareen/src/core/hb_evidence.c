@@ -269,6 +269,34 @@ static void tmp_name_for(char *out, size_t n, const char *target)
     snprintf(out, n, "%s.part%lu", target, (unsigned long)(++s_seq));
 }
 
+/* The card is the only other witness to the chain, and this writer used to extend the chain it believed without
+ * asking it. A state file edited behind a running device - a count moved, a head replaced - was overwritten by the
+ * next save, and the record landed on top of a chain the device never had while every check on the path reported
+ * success. So the state is read back before the record joins it.
+ *
+ * A file that is absent is not a disagreement: a case with no records has no state, and a state that will not parse
+ * is chain_load()'s verdict to give, not this function's. Only a state that parses and says something else counts. */
+static bool chain_agrees_with_card(void)
+{
+    char p[112];
+    chain_path(p, sizeof p);
+    FILE *f = fopen(p, "rb");
+    if (!f) return true;
+    char buf[160];
+    const size_t n = fread(buf, 1, sizeof buf - 1, f);
+    fclose(f);
+    buf[n] = 0;
+    unsigned count = 0;
+    char head[65] = {0};
+    if (sscanf(buf, "{\"count\":%u,\"head\":\"%64[0-9a-f]\"", &count, head) != 2) return true;
+    char mine[65];
+    hex(s_chain.head, 32, mine, sizeof mine);
+    if (count == s_chain.count && strcmp(head, mine) == 0) return true;
+    HB_LOGE("evidence", "the chain on the card is not the chain this device holds: card %u/%s, device %u/%s",
+            count, head, (unsigned)s_chain.count, mine);
+    return false;
+}
+
 static hb_result_t chain_save(void)
 {
     char hexhead[65];
@@ -737,6 +765,9 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
      * and because the comparison is n < hw, a count that is too low never fires, so every later
      * rollback down to it passes. Raised here, a failed raise refuses the write before the chain
      * records anything; the append failing puts the count back. */
+    /* The chain the record is about to join has to be the chain the card holds. This is the write path's own
+     * check, the one the console command used to be the only way to ask for. */
+    if (!chain_agrees_with_card()) return evidence_done(HB_ERR_UNRECORDED);
     {
         const hb_result_t hr = case_hw_raise(s_chain.count + 1);
         if (hr != HB_OK) {
