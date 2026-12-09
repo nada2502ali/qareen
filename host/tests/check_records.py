@@ -23,8 +23,6 @@ STATE_CALLS = [
     ("hb_lock_clear(", "clears the device PIN"),
     ("hb_detect_baseline_add(", "changes what the device will alert on"),
     ("hb_detect_reset(", "erases the detection tables and the baseline"),
-    ("hb_scope_begin(", "opens a scope the later writes are attributed to"),
-    ("hb_scope_install_token(", "authorises a scope"),
     ("hb_perm_grant(", "grants a capability bit"),
 ]
 
@@ -54,6 +52,22 @@ def enclosing_function(lines, at):
                     return i, k
             return i, len(lines) - 1
     return 0, len(lines) - 1
+
+
+def scope_lifecycle():
+    """The scope's lifecycle sites, counted from hb_scope.c by the checker that holds their records.
+
+    Q532: this file used to name two of the three sites by hand and report "4 state-changing calls, every one
+    reaches a record path" while check_scope_record reported the opposite. The count now comes from the module that
+    owns the question, so the two cannot answer differently; a scope call site outside that list is not this
+    checker's business, because the scope records its own transitions and the caller records its action."""
+    import importlib.util
+    here = pathlib.Path(__file__).resolve().parent
+    spec = importlib.util.spec_from_file_location("check_scope_record", here / "check_scope_record.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    src = ROOT / "components/qareen/src/core/hb_scope.c"
+    return mod.lifecycle_sites(src.read_text(encoding="utf-8"))
 
 
 def main():
@@ -106,8 +120,15 @@ def main():
     if checked == 0:
         print("check_records: no state-changing call under %s - an empty set is not a pass (Q499)" % ROOT)
         return 1
+    life = scope_lifecycle()
+    if not life:
+        print("check_records: the scope's lifecycle sites could not be counted - hb_scope.c assigns no active "
+              "state, so either the module moved or this check is blind")
+        return 1
     print("check_records: %d state-changing calls, every one reaches a record path (%d recorded "
-          "with a reason in records-baseline.txt)" % (checked, recorded))
+          "with a reason in records-baseline.txt); the scope's %d lifecycle sites (%s) are held by "
+          "check_scope_record, which is in the gate beside this one"
+          % (checked, recorded, len(life), ", ".join(life)))
     return 0
 
 

@@ -3,5 +3,4 @@
 # through the gate, or it is recorded ungated with a fixed reason. This is a ratchet, not a hiding
 # place: the check fails on anything not listed here, and each line is work to do.
 # format: <file> <call>  <what would close it>
-components/qareen/src/apps/app_mission.c hb_scope_begin  the mission app opens the scope an operator typed; nothing in the chain says a scope was opened from the screen. Close it by recording the open ungated with a reason (no target, no radio) the way lock set now is, or by routing the mission launch through the same path the console's scope command uses.
 components/qareen/src/ui/screen_settings.c hb_perm_grant  a capability toggle on the settings page changes what the device will allow and writes nothing. Close it with the same ungated record and a fixed reason, in the settings-record item.

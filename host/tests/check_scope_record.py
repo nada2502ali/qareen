@@ -84,6 +84,21 @@ def args_of(call_text):
     return out
 
 
+def lifecycle_sites(text):
+    """The functions in hb_scope.c that change the scope's active state, by name, in file order.
+
+    Exported so check_records can count them instead of listing two of them by hand: two checkers answering one
+    question from two hand-written lists is how Q532 happened."""
+    lines = text.splitlines()
+    out = []
+    for n, line in enumerate(lines, 1):
+        if ACTIVE.search(line):
+            name = enclosing(lines, n)
+            if name not in out:
+                out.append(name)
+    return out
+
+
 def judge(text):
     """(ok, lines, bad) for one source text, so the selftest can judge variants of the real file."""
     lines = text.splitlines()
