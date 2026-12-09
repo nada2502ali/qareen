@@ -26,9 +26,28 @@ import sys
 
 ROOT = os.environ.get("QAREEN_ROOT", os.path.dirname(os.path.abspath(__file__)))
 SEAL = os.path.join(ROOT, "components/qareen/src/core/hb_seal.c")
+EFUSE = os.path.join(ROOT, "components/qareen/src/core/hb_efuse_key.c")
+EXCL = os.path.join(ROOT, "host/render/host-excluded.txt")
 CMAKE = os.path.join(ROOT, "components/qareen/CMakeLists.txt")
 SUITE = os.path.join(ROOT, "host/tests/test_seal.c")
 DEFINE = "HB_SEAL_TEST_KEY"
+
+
+def strip_comments(text):
+    """The file's code, with its comments removed: a comment that names an eFuse write path is a sentence about the
+    rule, not a call, and a gate that cannot tell them apart refuses the file that documents its own constraint."""
+    out, i, n = [], 0, len(text)
+    while i < n:
+        if text.startswith("/*", i):
+            j = text.find("*/", i + 2)
+            i = n if j < 0 else j + 2
+        elif text.startswith("//", i):
+            j = text.find("\n", i)
+            i = n if j < 0 else j
+        else:
+            out.append(text[i])
+            i += 1
+    return "".join(out)
 
 
 def guard_map(lines):
@@ -49,7 +68,7 @@ def guard_map(lines):
 
 
 def main():
-    for p in (SEAL, CMAKE, SUITE):
+    for p in (SEAL, CMAKE, SUITE, EFUSE, EXCL):
         if not os.path.exists(p):
             print("check_seal_key: no %s (set QAREEN_ROOT)" % p)
             return 1
@@ -82,9 +101,12 @@ def main():
         if len(after) != 2:
             fails += 1
             print("hb_seal.c: key_for() has no #else branch - there is no device path to check")
+        elif "hb_seal_key_read" not in after[1]:
+            fails += 1
+            print("hb_seal.c: key_for()'s device branch does not ask hb_seal_key_read() for the eFuse key")
         elif "HB_SEAL_ERR_KEY" not in after[1]:
             fails += 1
-            print("hb_seal.c: key_for()'s device branch does not return HB_SEAL_ERR_KEY")
+            print("hb_seal.c: key_for()'s device branch does not refuse with HB_SEAL_ERR_KEY when the read fails")
         elif "s_test_key" in after[1]:
             fails += 1
             print("hb_seal.c: key_for()'s device branch names s_test_key")
@@ -128,12 +150,50 @@ def main():
     else:
         facts += 1
 
+    # 6. The device read is the file that ships, and the host does not compile it.
+    efuse_raw = open(EFUSE, encoding="utf-8", errors="replace").read()
+    efuse = strip_comments(efuse_raw)
+    excl = open(EXCL, encoding="utf-8", errors="replace").read()
+    if "src/core/hb_efuse_key.c" not in cmake:
+        fails += 1
+        print("CMakeLists.txt: hb_efuse_key.c is not in the device source set - the device read does not ship")
+    elif "src/core/hb_efuse_key.c" not in excl:
+        fails += 1
+        print("host-excluded.txt: hb_efuse_key.c is not excluded from the host build, where it cannot compile")
+    else:
+        facts += 1
+
+    # 7. The refusals are decided before a key is returned: an empty block, a read-protected block, and an all-zero
+    #    read are each their own answer.
+    missing = [(needle, what) for needle, what in
+               (("esp_efuse_block_is_empty", "an empty key block is not refused"),
+                ("esp_efuse_get_key_dis_read", "a read-protected block is not refused"),
+                ("hb_seal_key_all_zero", "an all-zero read is not refused")) if needle not in efuse]
+    if missing:
+        fails += len(missing)
+        for needle, what in missing:
+            print("hb_efuse_key.c: %s - it does not name %s()" % (what, needle))
+    else:
+        facts += 1
+
+    # 8. Reading only. Every eFuse write path is out of scope (docs/PLAN/EFUSE-KEY.md), and this is where that is
+    #    enforced rather than remembered.
+    writes = [w for w in ("esp_efuse_write_key", "esp_efuse_write_keys", "esp_efuse_set_key_purpose",
+                          "esp_efuse_set_read_protect", "esp_efuse_set_write_protect") if w in efuse]
+    if writes:
+        fails += 1
+        print("hb_efuse_key.c: names an eFuse write path (%s) - this file reads and nothing else" % ", ".join(writes))
+    else:
+        facts += 1
+
     if fails:
-        print("check_seal_key: %d failure(s) - the test key is reachable from the device build" % fails)
+        print("check_seal_key: %d failure(s) - the test key is reachable from the device build, or the device read "
+              "is not the one this gate describes" % fails)
         return 1
-    print("check_seal_key: %d facts hold - the test key is compiled only under %s, the device path refuses, "
-          "no device build input defines it, the guarded file ships, and the suite exercises it"
-          % (facts, DEFINE))
+    print("check_seal_key: %d facts hold - the test key is compiled only under %s, the device path asks the eFuse "
+          "read and refuses when it fails, no device build input defines the flag, the guarded file ships, the "
+          "suite exercises it, the eFuse read ships and is host-excluded, its three refusals are decided, and it "
+          "names no eFuse write path" % (facts, DEFINE))
     return 0
 
 

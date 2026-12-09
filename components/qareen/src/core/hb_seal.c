@@ -1,5 +1,6 @@
 #include "hb_seal.h"
 #include <string.h>
+#include "hb_seal_key.h"
 #include "mbedtls/gcm.h"
 #include "mbedtls/sha256.h"
 #include "mbedtls/ctr_drbg.h"
@@ -27,8 +28,8 @@ size_t hb_seal_plain_size(size_t sealed_len)
 
 /* ---- the key ----
  *
- * The shipping key is the eFuse HMAC key (purpose 8) and reading it is not built yet - D134 says so and this file
- * does not pretend otherwise: without a test key the device path returns HB_SEAL_ERR_KEY and nothing is sealed.
+ * The shipping key is the eFuse HMAC key (purpose 8). The device path asks hb_seal_key_read() for it (hb_efuse_key.c)
+ * and seals nothing when that refuses; without a test key the host build takes the same path.
  *
  * The test key exists only when HB_SEAL_TEST_KEY is defined, which the host build does and the device build must
  * not. It is a compile-time choice rather than a runtime branch on purpose: a runtime flag that selects a test key
@@ -50,9 +51,9 @@ static hb_seal_result_t key_for(uint32_t key_id, uint8_t out[HB_SEAL_KEY_LEN])
     memcpy(out, s_test_key, HB_SEAL_KEY_LEN);
     return HB_SEAL_OK;
 #else
-    (void)key_id;
-    (void)out;
-    return HB_SEAL_ERR_KEY;     /* the eFuse HMAC read is not built (D134) */
+    /* The device path: hb_efuse_key.c reads the eFuse HMAC key and refuses by name when there is none. The container
+     * reports one refusal - there is no key - and hb_seal_key_result_name() carries which kind it was. */
+    return hb_seal_key_read(key_id, out) == HB_SEAL_KEY_OK ? HB_SEAL_OK : HB_SEAL_ERR_KEY;
 #endif
 }
 

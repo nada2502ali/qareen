@@ -16,7 +16,7 @@ endif()
 idf_component_register(
   SRCS
     "src/qareen.c" "src/core/hb_event.c" "src/core/hb_log.c" "src/core/hb_config.c" "src/core/hb_app.c"
-    "src/core/hb_perm.c" "src/core/hb_scope.c" "src/core/hb_gate.c" "src/core/hb_gate_record.c" "src/core/hb_token.c" "src/core/hb_effect.c" "src/core/hb_manifest.c" "src/core/hb_crypto.c" "src/core/hb_seal.c" "src/core/hb_record.c"
+    "src/core/hb_perm.c" "src/core/hb_scope.c" "src/core/hb_gate.c" "src/core/hb_gate_record.c" "src/core/hb_token.c" "src/core/hb_effect.c" "src/core/hb_manifest.c" "src/core/hb_crypto.c" "src/core/hb_seal.c" "src/core/hb_record.c" "src/core/hb_seal_key_names.c" "src/core/hb_efuse_key.c"
     "src/core/hb_chain.c" "src/core/hb_claim.c" "src/core/hb_task.c" "src/core/hb_scanwin.c" "src/core/hb_sys.c"
     "src/core/hb_evidence.c" "src/core/hb_pinmap.c" "src/core/hb_ckpt.c" "src/core/hb_bootline.c" "src/core/hb_bootid.c" "src/core/hb_store.c" "src/core/hb_proto.c" "src/core/hb_boottrust.c" "src/core/hb_bootfault.c" "src/core/hb_boottrust_card.c" "src/core/hb_detect.c" "src/core/hb_findings.c" "src/core/hb_baseline.c" "src/core/hb_caps.c" "src/core/hb_rsn.c" "src/core/hb_trust.c" "src/core/hb_time.c" "src/core/hb_lock.c"
     "src/core/hb_console.c" "src/core/hb_console_readonly.c" "src/net/hb_netmgr.c" "src/net/hb_web.c" "boards/hb_board_profile.c"
@@ -33,7 +33,7 @@ idf_component_register(
     "src/apps/app_logs.c" "src/apps/app_monitor.c" "src/apps/app_defense.c" "src/apps/app_mission.c"
     "src/apps/app_recon.c" "src/apps/app_terminal.c" "src/apps/app_csi.c" "src/ui/hb_toolkit.c" "src/ui/hb_appbox.c" "src/core/hb_claims.c"
   INCLUDE_DIRS "src" "src/core" "${HB_GEN_INCLUDE}" "src/ui" "src/apps" "src/net" "interfaces" "boards"
-  REQUIRES lvgl mbedtls nvs_flash esp_wifi esp_timer driver esp_adc esp_lcd fatfs vfs app_update json esp_http_server esp_netif esp_psram
+  REQUIRES efuse lvgl mbedtls nvs_flash esp_wifi esp_timer driver esp_adc esp_lcd fatfs vfs app_update json esp_http_server esp_netif esp_psram
   PRIV_REQUIRES bt
 )
 # The emulator build (idf.py -DSIM_NO_ADC=ON -B build-sim) drops the ADC and

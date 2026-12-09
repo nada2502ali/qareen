@@ -20,7 +20,7 @@ shape, and a command that does not is the failure this table exists to make visi
 | gate | command | exit | last line the gate prints on a pass |
 | --- | --- | --- | --- |
 | device build | `. ~/esp-idf/export.sh && idf.py -B build build` | 0 | `Project build complete.` and no line containing `error:` |
-| host tests | `make -C host/render vendor && make -C host/render tests` | 0 | `tests: 72 of 72 suites ran, 0 failed, 0 skipped` |
+| host tests | `make -C host/render vendor && make -C host/render tests` | 0 | `tests: 73 of 73 suites ran, 0 failed, 0 skipped` |
 | application layer | `make -C host/render applayer` | 0 | `applayer: 5 cases, 22 checks, 0 failed` |
 | action bars | `sh host/render/check_bars.sh` | 0 | `bars: N pages on M boards, 0 refused, K skipped: <boards>` - every app page on every board with a panel size, and a page the harness refuses a frame for is a failure here (Q537) |
 | render sweep | `make -C host/render sweep` | 0 | `sweep: N frames, 0 failed (render built <time>, newest source <path>)` - and, when a manifest declares no panel size, `(skipped: <board> - no panel size in the manifest)` - the count must match the frames the run rendered, and the two times must bracket the sources under review |

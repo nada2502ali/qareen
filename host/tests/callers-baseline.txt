@@ -77,6 +77,7 @@ hb_scope_install_token  components/qareen/src/core/hb_scope.c  no caller found a
 hb_scope_parse_cidr  components/qareen/src/core/hb_scope.c  no caller found at the gate's first run
 hb_scope_token_valid  components/qareen/src/core/hb_scope.c  no caller found at the gate's first run
 hb_screen_boot_stage  components/qareen/src/ui/screen_boot.c  found by the one-line-body parser fix (Q257); not yet wired or deleted
+hb_seal_key_result_name  components/qareen/src/core/hb_seal_key_names.c  the sentence for a key refusal; the suites assert it and nothing in the shipping tree prints it yet - the line that reports key state is not built, and this goes when it is
 hb_sec_class_of  components/qareen/src/core/hb_detect.c  no caller found at the gate's first run
 hb_sev_name  components/qareen/src/core/hb_detect.c  no caller found at the gate's first run
 hb_size_class_for  components/qareen/boards/hb_board_profile.c  no caller found at the gate's first run
