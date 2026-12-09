@@ -3449,3 +3449,24 @@ it asserts a window wide enough that load cannot cross it. Never an instant.
 And nobody re-runs to green. A red that goes green with nothing changed between the runs is a defect that has not been
 explained yet: it gets a row first, with what failed, where, both runs, and what would settle it. The habit a re-run
 teaches is worse than the flake, because the next red - the real one - gets the same shrug.
+
+## A guard nobody can reach is worse than no guard: replace it with a coupling
+
+`HB_GATE_REFUSED_NO_TARGET` was added by Q417 for a real defect - a target-less call being allowed - and no call the
+product can make ever reached it. Every effect `hb_gate_effect_needs_target()` names is refused by the register, the
+register is read first, and so the row was dead code that read as though the case were handled. Measured, not
+reasoned: radio transmit with a named target and radio transmit with none both read "refused by the register", and the
+audit's Q438 had already recorded that deleting the row left every suite green.
+
+The row is removed. Q417's defect stays covered, and this is the part worth keeping: it is covered by the register
+refusing the call before a target is ever looked at, not by a sentence about targets.
+
+What replaces the row is a coupling assertion, and that is the general shape. `host/tests/test_gate.c` asserts that
+every effect which needs a target is register-refused, and fails with a message saying the row has to come back with a
+test that reaches it. Proved by mutation: adding an effect the register allows to the list that needs a target fails
+the suite, 179 checks with 2 failed. So the day the design changes, the build says so, instead of a dead guard
+quietly becoming true - which is the failure mode a guard hides, because it looks like coverage.
+
+The rule: when a row, a branch or a check cannot be reached, do not keep it as insurance. Either delete it and assert
+the fact that made it unreachable, or make it reachable. A guard that only looks like one is the same defect as a
+checker that plants what it scans for.

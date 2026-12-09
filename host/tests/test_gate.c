@@ -104,23 +104,11 @@ static void test_q417_zero_target(void)
     expect("Q417 deauth with no target is still refused by the register",
            hb_gate_eval(HB_EFFECT_DEAUTH, &deauth), HB_GATE_REFUSED_REGISTER);
 
-    /* The sentence the operator reads, and that a truth test cannot read the refusal as a pass. */
-    checks++;
-    if (strcmp(hb_gate_decision_name(HB_GATE_REFUSED_NO_TARGET),
-               "refused: this action names no target, and the scope can only allow one inside it") != 0) {
-        failures++;
-        printf("FAIL the no-target sentence changed: %s\n",
-               hb_gate_decision_name(HB_GATE_REFUSED_NO_TARGET));
-    }
-    checks++;
-    if (HB_GATE_REFUSED_NO_TARGET == 0) {
-        failures++; printf("FAIL the no-target refusal is 0\n");
-    }
-
-    /* The reachability row. Every network-bearing effect is refused by the register, so no path on
-     * main can reach the no-target refusal: nothing that acts on a network goes through the gate yet.
-     * This asserts that state. When an allowed network-bearing effect is added, this count drops and
-     * the suite fails until the effect gets its own target row. */
+    /* Q438: the no-target refusal row is gone, because it was dead - every effect that needs a target
+     * is refused by the register, and the register is read first. This is the coupling that replaces it:
+     * if an effect the register allows ever needs a target, the gate would judge it against a scope with
+     * nothing to judge, and the row has to come back with a test that reaches it. So this fails rather
+     * than the dead row quietly becoming true. */
     {
         int unreachable = 0, network = 0;
         for (unsigned e = 0; e < (unsigned)HB_EFFECT__COUNT; e++) {
@@ -143,8 +131,9 @@ static void test_q417_zero_target(void)
         checks++;
         if (unreachable != network) {
             failures++;
-            printf("FAIL Q417 %d of %d network-bearing effects are not register-refused, so the "
-                   "no-target refusal is reachable and needs its own row\n", network - unreachable, network);
+            printf("FAIL Q438 %d of %d effects that need a target are not register-refused, so a "
+                   "target-less call can reach the gate and the no-target row has to come back with a "
+                   "test that reaches it\n", network - unreachable, network);
         }
     }
 }
@@ -251,7 +240,7 @@ int main(void)
             HB_GATE_ALLOW, HB_GATE_REFUSED_REGISTER, HB_GATE_REFUSED_IMAGE,
             HB_GATE_REFUSED_IMAGE_UNVERIFIED,
             HB_GATE_REFUSED_SCOPE, HB_GATE_REFUSED_TOKEN, HB_GATE_REFUSED_PERM,
-            HB_GATE_REFUSED_AUTHORITY, HB_GATE_REFUSED_UNRECORDED, HB_GATE_REFUSED_NO_TARGET,
+            HB_GATE_REFUSED_AUTHORITY, HB_GATE_REFUSED_UNRECORDED,
         };
         const unsigned n = (unsigned)(sizeof all / sizeof all[0]);
         checks++;

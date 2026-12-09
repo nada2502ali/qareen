@@ -14,9 +14,10 @@
 // hb_scope_install_token(), which verifies first. test_token.c carries the signing fixture. Until that fixture is
 // linked here, the refusal below is REFUSED_SCOPE for both reasons at once and the suite does not claim which.
 //
-// The same missing token makes REFUSED_NO_TARGET unreachable from here: the gate decides the scope row before it
-// looks at whether a target was named, so an unnamed target on a scope with no valid token is the same sentence as
-// an out-of-scope one. The suite asserts what the record carries for that call and not which row refused it.
+// The same missing token is why the call with no target named reads as the scope row here: the effects that need a
+// target are all register-refused, so the gate never reaches a target check for them (Q438 - that refusal row is
+// gone now, and host/tests/test_gate.c holds the coupling that replaces it). This suite asserts what the record
+// carries for an unnamed target and not which row refused it.
 #include <stdio.h>
 #include <string.h>
 #include <stdbool.h>

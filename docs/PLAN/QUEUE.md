@@ -917,6 +917,7 @@ a bound wide enough that load cannot cross it. A third run is not evidence eithe
 header what it cannot reach: `hb_scope_install_token()` verifies before it installs, so a suite without the signing
 fixture `test_token.c` carries has no valid token, and without one the scope row refuses before the target is looked
 at. Two sentences that are different facts read the same from there - "outside the token's network" and "no token at
-all" - and `HB_GATE_REFUSED_NO_TARGET`, the row for an effect that acts on a target and was given none, is unreachable
-for the same reason. What closes it: the signing fixture lifted into something a second suite can link, then the two
+all". (The row for an effect that acts on a target and was given none, `HB_GATE_REFUSED_NO_TARGET`, is not part of
+this gap: it was unreachable on the device too, because the register refuses every effect that needs a target, and it
+was removed under Q438 with a coupling assertion in its place - see DECISIONS.md.) What closes it: the signing fixture lifted into something a second suite can link, then the two
 cases asserted against a real token. This is also the fourth stub line's exit condition in `stubs-allowed.txt`.

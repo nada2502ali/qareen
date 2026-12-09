@@ -110,10 +110,6 @@ typedef enum {
      * and for the effects whose record IS the engagement's product, the unrecorded one has
      * to be refused rather than announced. */
     HB_GATE_REFUSED_UNRECORDED,
-    /* Q417: the effect acts on a network target and the caller named none. Its own code because the
-     * sentence is different from every other refusal: the operator's scope may be perfectly valid and
-     * the action still cannot be judged, because there is nothing to judge it against. */
-    HB_GATE_REFUSED_NO_TARGET,
 } hb_gate_decision_t;
 
 typedef struct {
@@ -159,9 +155,14 @@ _Static_assert(HB_EFFECT_AUTH_ROWS == (int)HB_EFFECT__COUNT,
  * As of this commit no network-bearing effect has a caller. The five classes that can name a target are
  * the ones the register refuses, and every live gated path (the console's writes, the Settings write,
  * the baseline set, the GPIO drive, the app launch, the inbox write) is local and passes target 0. So
- * the scope's network restriction governs nothing on main today: this helper and the refusal below are
- * in place so that the first module that acts on a named host inherits them, and the row that says so
- * is host/tests/test_gate.c's classification test. Do not make the gate look exercised by inventing a
+ * the scope's network restriction governs nothing on main today.
+ *
+ * Q438: there was a refusal row for "names no target" and it was dead - the register refuses every
+ * effect this helper names and the register is read first, so no call the product can make reached it.
+ * The row is removed rather than kept as a guard, because a guard nobody can reach reads as though the
+ * case were handled. What replaces it is a coupling: host/tests/test_gate.c asserts that every effect
+ * named below is register-refused, so the day an allowed effect needs a target the build says so
+ * instead of the dead row quietly becoming true. Do not make the gate look exercised by inventing a
  * caller for it. */
 static inline bool hb_gate_effect_needs_target(hb_effect_t e)
 {
@@ -277,8 +278,6 @@ static inline const char *hb_gate_decision_name(hb_gate_decision_t d)
     case HB_GATE_REFUSED_PERM:     return "refused: capability not granted - grant it in Settings > Permissions";
     case HB_GATE_REFUSED_AUTHORITY: return "refused: this effect does not accept that authority";
     case HB_GATE_REFUSED_UNRECORDED: return "refused: the authorisation could not be recorded";
-    case HB_GATE_REFUSED_NO_TARGET:
-        return "refused: this action names no target, and the scope can only allow one inside it";
     default:                       return "refused";
     }
 }
@@ -328,12 +327,6 @@ static inline hb_gate_decision_t hb_gate_eval(hb_effect_t e, const hb_gate_input
      * it is the one action that has to work before any scope token exists, because the inbox is where a
      * signed token arrives. The record names the authority, so a card write approved this way cannot be
      * read later as one an engagement approved. */
-    /* Q417: a network effect that names no target is refused before any of the checks below, because
-     * none of them can answer the question the scope exists to answer. Checked after the register and
-     * the boot state, so a refused class is still refused for its own reason, and before the management
-     * token, so the rule cannot be walked past with a different authority. */
-    if (hb_gate_effect_needs_target(e) && !in->target_named) return HB_GATE_REFUSED_NO_TARGET;
-
     if (in->authority == HB_AUTH_MANAGEMENT_TOKEN) return HB_GATE_ALLOW;
 
     /* Q447: passive use is allowed on a device with no scope, and that is the whole of its authorisation:

@@ -104,7 +104,7 @@ int main(void)
      * The stub records what it was told before it answers, so the effect and target acquire passes are
      * measured without depending on the decision. */
     s_gate_calls = 0;
-    s_gate_verdict = HB_GATE_REFUSED_NO_TARGET;
+    s_gate_verdict = HB_GATE_REFUSED_TOKEN;
     hb_lease_t g2 = HB_LEASE_NONE;
     check("Q437 a refusal grants no lease",
           hb_hal_radio_acquire("gate-probe", HB_RADIO_SCAN, HB_EFFECT_RADIO_TX, 0, &g2) == HB_ERR_PERM &&
