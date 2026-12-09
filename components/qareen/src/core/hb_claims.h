@@ -179,9 +179,9 @@ static inline const char *hb_decision_name(hb_decision_t d)
     X("C13", "SUB-GHZ TRANSMIT",    HB_DEC_REFUSED, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "nothing reaches it: the register is read before any other input", \
       "radio transmit maps to this row, so hb_gate_eval() returns REFUSED_REGISTER before it looks at a scope, a token or a grant (D54).") \
-    X("C14", "NFC READ UID",        HB_DEC_BUILT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
-      "HB_PERM_HW_NFC and a PN532 on the I2C bus", \
-      "hb_hal_nfc_poll() reads one UID. The app has no write path, so a card is never modified.")   \
+    X("C14", "NFC READ UID",        HB_DEC_STUB, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
+      "HB_PERM_HW_NFC and a PN532 on the I2C bus: hb_hal_nfc_poll() has no path that answers HB_OK in this build - it reports HB_ERR_NOT_IMPL, which is what STUB means", \
+      "the app draws the reader's state and the button that would poll it. No UID is read, so the claim is the absence of a read, not a read.")   \
     X("C15", "IR TRANSMIT",         HB_DEC_STUB, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "a transmitter on the board: no profile has one", \
       "hb_hal_ir_send_nec() records the attempt with HB_ERR_NO_HW and returns, so nothing is emitted on any board.")   \

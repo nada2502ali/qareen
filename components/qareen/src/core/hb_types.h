@@ -82,6 +82,10 @@ typedef enum {
      * its record" (the bytes never all arrived), and a verifier that reports a read error as a hash mismatch accuses
      * the card of lying when the reader failed - the worst kind of wrong for a device whose product is the trail. */
     HB_ERR_CARD_READ = -53,
+    /* Q576: "this build does not implement the operation" is a different fact from "it failed", and the NFC page
+     * printed both as one sentence - so a person holding a tag against a reader that answers on I2C was told "no tag"
+     * when the firmware never sent a poll. C14 is a STUB and this is the code that says so. */
+    HB_ERR_NOT_IMPL = -54,
     HB_ERR_CAP_ROOM = -32,
     /* Q198: these four were -28..-31, three of which were already taken, so "these bytes are
      * not what they claim" and "this record already exists" were the same integer. -40..-43
@@ -156,6 +160,7 @@ static inline const char *hb_result_name(hb_result_t r)
     case HB_ERR_CAP_FORMAT:          return "not a capture this encoder could have written";
     case HB_ERR_CAP_HASH:            return "the bytes do not hash to the hash they carry";
     case HB_ERR_CARD_READ:           return "the card could not be read";
+    case HB_ERR_NOT_IMPL:            return "not implemented in this build";
     case HB_ERR_CAP_ROOM:            return "a capture field does not fit its buffer";
     case HB_ERR_CHAIN_UNLISTED:      return "an artifact no index line names";
     case HB_ERR_CHAIN_UNSIGNED:      return "no signed head says this device produced these";

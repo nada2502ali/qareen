@@ -20,5 +20,6 @@ hb_result_t hb_hal_nfc_poll(char *uid_hex, size_t n)
     // Reader is detected over I2C; the ISO14443A polling loop still needs a
     // bench test against a real tag before it is exposed.
     HB_LOGW("nfc", "reader detected, tag polling not enabled in this build");
-    return HB_ERR;
+    /* Q576: not a failure of the poll - there is no poll. The caller can now say which of the two it is. */
+    return HB_ERR_NOT_IMPL;
 }

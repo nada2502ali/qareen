@@ -31,7 +31,7 @@ static void poll_cb(lv_event_t *e)
         lv_label_set_text(s_uid, "no reader on this board");
         lv_obj_set_style_text_color(s_uid, hb_hex(HB_C_WARN), 0);
     } else {
-        lv_label_set_text(s_uid, "the reader is detected and polling is not enabled in this build");
+        lv_label_set_text_fmt(s_uid, "reader detected: %s", hb_result_name(r));
         lv_obj_set_style_text_color(s_uid, hb_hex(HB_C_WARN), 0);
         if (s_poll) {
             lv_obj_add_state(s_poll, LV_STATE_DISABLED);
