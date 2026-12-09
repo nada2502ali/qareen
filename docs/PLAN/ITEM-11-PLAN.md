@@ -35,7 +35,12 @@ Consequences, taken as decisions:
    authority is read. Deleting it would delete a machine-checked refusal and the slot a future erase
    must declare its authority and target in. It is a refused-by-decision effect exactly like
    `RADIO_TX` and `IR_TX`, and rule 1's declared list names all three.
-3. **`RADIO_TX` and `IR_TX` stay, refused for every authority.** The register names them (`C13`
+3. **`RADIO_TX` stays and is refused for every authority; `IR_TX` and `ERASE` stay and are allowed under a
+   covering token.** Measured while writing rule 2, not assumed: `RADIO_TX` (`C13` refused) and the four action
+   classes deny every authority, while `IR_TX` (`C15` stub) and `ERASE` (no claim row) are allowed when a covering
+   token is presented - what stops them is that nothing implements them. `C15`'s word in the register is the
+   auditor's question. The first draft of this plan said "`RADIO_TX` and `IR_TX` refused for every authority", which
+   the test proved wrong before any code was written against it. The register names them (`C13`
    `HB_DEC_REFUSED`, `C15` `HB_DEC_STUB`), so they are the place a future call site must pass, and the
    gate must refuse them for every authority rather than falling through to a class that allows them.
    Today they are refused because nothing calls them, which is not the same fact.

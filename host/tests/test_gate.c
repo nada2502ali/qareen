@@ -375,6 +375,41 @@ int main(void)
         stub_storage_set(true, 1300000, 3900000);
     }
 
+    /* Item 11 rule 2: an effect the product refuses by decision is refused for every authority, not only
+     * for the one a test happened to present. RADIO_TX and IR_TX are refused because the register names them
+     * (C13 refused) and the four action classes because the register refuses them. The list is here rather than
+     * derived because a name leaving it is a decision, and a decision should show up in a diff. What the check
+     * adds is the second axis: the class path refuses before any authority is read, so no authority may reach an
+     * ALLOW - including HB_AUTH_PASSIVE, which is the one class that allows an effect on a device with no scope.
+     *
+     * IR_TX and ERASE are deliberately not in this list, and the reason is a finding rather than a convenience.
+     * Measured here: with everything granted and a covering token, the gate ALLOWS both. IR_TX's claim C15 is
+     * declared HB_DEC_STUB in the register, not refused, and ERASE has no claim row at all, so the class path
+     * has nothing to refuse - what stops an infrared transmit or an erase today is that nothing implements
+     * either, not the gate. Whether C15 should read refused rather than stub is a register question for the
+     * auditor; this test says what the gate does, and the row records the gap. */
+    {
+        const hb_effect_t refused[] = {
+            HB_EFFECT_RADIO_TX,
+            HB_EFFECT_DEAUTH, HB_EFFECT_JAM, HB_EFFECT_CRED_CAPTURE, HB_EFFECT_FLOOD,
+        };
+        const hb_authority_t authorities[] = {
+            HB_AUTH_NONE, HB_AUTH_SCOPE_TOKEN, HB_AUTH_MANAGEMENT_TOKEN, HB_AUTH_PASSIVE,
+        };
+        for (unsigned i = 0; i < sizeof refused / sizeof refused[0]; i++) {
+            for (unsigned a = 0; a < sizeof authorities / sizeof authorities[0]; a++) {
+                hb_gate_inputs_t t = full();
+                t.authority = authorities[a];
+                checks++;
+                if (hb_gate_eval(refused[i], &t) == HB_GATE_ALLOW) {
+                    failures++;
+                    printf("FAIL %s allowed under authority %u\n", hb_gate_effect_name(refused[i]),
+                           (unsigned)authorities[a]);
+                }
+            }
+        }
+    }
+
     printf("gate: %d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
 }

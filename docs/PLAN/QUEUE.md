@@ -345,6 +345,13 @@ enum: no implementation, no caller, no register row. `RADIO_TX` and `IR_TX` stay
 because the register names them. **Cost to reverse:** a line or two in a table the compiler static-asserts against
 `HB_EFFECT__COUNT`; removing `ERASE` is undone by adding its two rows back, and a future erase cannot compile without
 them.
+**Corrected at `test_gate.c` while writing rule 2 (`149d7e5` and the commit after it).** The claim that `IR_TX` and
+`ERASE` are "refused" is wrong, and the check found it by running red: with everything granted and a covering token the
+gate **allows** both. `IR_TX`'s claim `C15` is `HB_DEC_STUB`, not refused, and `ERASE` has no claim row, so the class
+path has nothing to refuse. What stops an infrared transmit or an erase today is that nothing implements either, not the
+gate. `RADIO_TX` (`C13` refused) and the four action classes are refused for every authority, and that is now asserted at
+runtime for all four authorities including `HB_AUTH_PASSIVE`. Whether `C15` should read refused rather than stub is a
+register question for the auditor, not a change this row makes.
 At `7aa811e` the gate decides four effects: `SCOPED_APP`, `GPIO_DRIVE`, `CONSOLE_WRITE`, `LOCK_SET`. `RADIO_TX`
 has no call site (a comment at `hb_hal_wifi.c:143` says it is "not a default"), `CARD_WRITE` is recorded with
 `HB_OK` on the web path rather than gated (`hb_web.c:323,342`, with the proof string "ungated: management token"),
