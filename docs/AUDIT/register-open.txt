@@ -66,7 +66,6 @@ Q380 | open | read@a351453 | read | hb_result_str (hb_types.h:191) and hb_label_
 Q381 | open | read@a351453 | read | hb_claim_t is an enum in hb_claim.h and a struct in hb_claims.h, so no translation unit can include both; the claim-level mapping and the claim register can never meet
 Q382 | open | read@a351453 | read | hb_console.h says the one command that changes the device needs the PIN; the code requires the PIN only when one is set, and scope, reboot and the radio switches all change the device
 Q383 | open | read@7e3afa1 | read | hb_config_init erases the whole NVS partition on a version change or a full partition, silently removing the PIN, the grants, the case id, the AP secrets and the per-case high-water rollback counts
-Q384 | open | read@7e3afa1 | read | qareen_start discards hb_config_init's result, so a device whose config layer failed to open boots with defaults everywhere and says nothing
 Q386 | open | read@7e3afa1 | read | the lock console read-back proofs read hb_lock_is_set(), the static the write just set, so they can only confirm themselves
 Q387 | open | read@7e3afa1 | read | the capture format in hb_store.c is compiled in and unreachable; the captures the device writes do not use it, so the code reads as a claim that capture files are checksummed and power-safe
 Q388 | open | read@7e3afa1 | read | wifi_up is set once from a HAL function that never answers UNAVAILABLE, so the status strip's WiFi dot is always lit and the SNTP gate never gates; no association state exists in the tree
