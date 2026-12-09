@@ -68,13 +68,6 @@ static bool token_covers(hb_effect_t e, uint32_t target_ip_be)
     return hb_token_covers(&s->token, e, target_ip_be, hb_time_unix(), hb_time_clock()) == HB_TOKEN_OK;
 }
 
-#ifndef HB_HOST_BUILD
-// Every decision the gate makes is an evidence record, the allowed ones too:
-// "who authorised this, for what, and when" is the question a client asks after
-// the job, and a chain of only refusals cannot answer it.
-/* The machine key for a boot state: the record must not be keyed on a display string. */
-/* Q185 face 3: this used to read the boot state a second time, so the record and the decision
- * could disagree if the check ran between them. It now takes the state the decision was made on. */
 static const char *boot_key(hb_boot_state_t b)
 {
     switch (b) {
@@ -85,6 +78,45 @@ static const char *boot_key(hb_boot_state_t b)
     default:                   return "unchecked";
     }
 }
+
+/* Q449/queue item 3: the mapping that decides what the record says, host-compiled. It sat inside the device-only
+ * block, so a host test could prove the builder formats what it is handed and nothing compiled the code that decides
+ * what it is handed - a claim about the record's honesty was a claim about a block no host test builds. */
+hb_gate_record_fields_t hb_gate_record_fields_from(hb_effect_t e, hb_gate_decision_t d, const char *target,
+                                                   hb_boot_state_t boot, hb_authority_t authority,
+                                                   const hb_gate_env_t *env)
+{
+    const hb_gate_env_t none = {0};
+    if (!env) env = &none;
+    const hb_gate_record_fields_t f = {
+        .effect_key = hb_gate_effect_key(e),
+        .effect_name = hb_gate_effect_name(e),
+        .decision = hb_gate_decision_name(d),
+        .authority = hb_gate_authority_name(authority),
+        .boot = boot_key(boot),
+        .lock_set = env->lock_set,
+        .free_kb = env->free_kb,
+        .target = target ? target : "",
+        .token = env->token ? env->token : "none",
+        .operator_name = env->operator_name ? env->operator_name : "none",
+        .scope = env->scope ? env->scope : "none",
+        .case_id = env->case_id ? env->case_id : "none",
+        .mode = env->mode ? env->mode : "none",
+        .clock = env->clock ? env->clock : "none",
+        .time_unix = env->time_unix,
+        .monotonic_ms = env->monotonic_ms,
+        .boot_id = env->boot_id,
+    };
+    return f;
+}
+
+#ifndef HB_HOST_BUILD
+// Every decision the gate makes is an evidence record, the allowed ones too:
+// "who authorised this, for what, and when" is the question a client asks after
+// the job, and a chain of only refusals cannot answer it.
+/* The machine key for a boot state: the record must not be keyed on a display string. */
+/* Q185 face 3: this used to read the boot state a second time, so the record and the decision
+ * could disagree if the check ran between them. It now takes the state the decision was made on. */
 
 static hb_gate_decision_t record_decision(hb_effect_t e, hb_gate_decision_t d, uint32_t target_ip_be,
                                           hb_boot_state_t boot, hb_authority_t authority)
@@ -122,15 +154,9 @@ static hb_gate_decision_t record_decision(hb_effect_t e, hb_gate_decision_t d, u
      * cannot answer whether the authorisation came from a device it could verify, from one with no
      * authentication in front of it, or on a card about to fill. Q310: the lock field says a PIN
      * value exists, not that one was asked for - it is `lock_set`, not `pin_set`. */
-    const hb_gate_record_fields_t f = {
-        .effect_key = hb_gate_effect_key(e),
-        .effect_name = hb_gate_effect_name(e),
-        .decision = hb_gate_decision_name(d),
-        .authority = hb_gate_authority_name(authority),
-        .boot = boot_key(boot),
+    const hb_gate_env_t env = {
         .lock_set = hb_lock_is_set(),
         .free_kb = free_kb,
-        .target = target,
         .token = s->token_installed ? s->token_id : "none",
         .operator_name = s->token_installed ? s->operator_name : "none",
         .scope = s->cidr[0] ? s->cidr : "none",
@@ -141,6 +167,7 @@ static hb_gate_decision_t record_decision(hb_effect_t e, hb_gate_decision_t d, u
         .monotonic_ms = (unsigned long long)(esp_timer_get_time() / 1000),
         .boot_id = (unsigned long)hb_boot_id(),
     };
+    const hb_gate_record_fields_t f = hb_gate_record_fields_from(e, d, target, boot, authority, &env);
     const size_t n = hb_gate_record_build(rec, sizeof rec, &f);
     /* Q155: this return used to sit above the log, so an over-long record was dropped in
      * silence and the caller was handed ALLOW with nothing written. Q185: the worst case used to

@@ -379,6 +379,25 @@ typedef struct {
     unsigned long boot_id;
 } hb_gate_record_fields_t;
 
+/* Q449/queue item 3: what the mapping is handed, so the mapping itself is compiled and tested on the host. The device
+ * fills it from the scope, the lock and the clock; a suite fills it with what it is testing. */
+typedef struct {
+    bool lock_set;
+    int32_t free_kb;
+    const char *token, *operator_name, *scope, *case_id;
+    const char *mode, *clock;
+    long time_unix;
+    unsigned long long monotonic_ms;
+    unsigned long boot_id;
+} hb_gate_env_t;
+
+/* The fields a decision produces, from the decision and the environment rather than from device reads, so the code
+ * that decides what the record SAYS is compiled by the host build. The sink stays device-only: this is what the record
+ * would say, and a green suite over it is not evidence about bytes on a card. */
+hb_gate_record_fields_t hb_gate_record_fields_from(hb_effect_t e, hb_gate_decision_t d, const char *target,
+                                                   hb_boot_state_t boot, hb_authority_t authority,
+                                                   const hb_gate_env_t *env);
+
 /* Returns the bytes written, or 0 when the record does not fit cap. */
 size_t hb_gate_record_build(char *out, size_t cap, const hb_gate_record_fields_t *f);
 
