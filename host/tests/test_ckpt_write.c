@@ -121,6 +121,25 @@ int main(void)
         check("and it did not truncate the checkpoint that was there", n == (long)sizeof good);
     }
 
+    /* The round trip: a record in the chain, a version 1 checkpoint over that head, then the verifier. This is the
+     * assertion that proves the writer and the reader agree about where the signature starts - if they disagreed, the
+     * verifier would call a checkpoint this writer produced either the older shape or a signature that does not
+     * verify, and both are loud here. */
+    check("a record is written", hb_evidence_write("probe.bin", "x", 1, NULL, NULL, 0) == HB_OK);
+    why[0] = '\0';
+    check("a checkpoint over the new head is written",
+          hb_evidence_checkpoint_write(good, sizeof good, why, sizeof why) == HB_OK);
+    why[0] = '\0';
+    {
+        const hb_result_t vr = hb_evidence_verify(why, sizeof why);
+        printf("  verify: %d %s\n", (int)vr, why);
+        check("the verifier reads the version 1 checkpoint as one it cannot check",
+              vr == HB_ERR_CHAIN_UNCHECKED);
+        check("and the sentence names the key this device holds no copy of", strstr(why, "key 7") != NULL);
+        check("and it does not call this checkpoint the older shape", strstr(why, "older shape") == NULL);
+        check("and it does not call it a signature that failed", strstr(why, "does not verify") == NULL);
+    }
+
     printf("test_ckpt_write: %d passed, %d failed\n", s_pass, s_fail);
     return s_fail == 0 ? 0 : 1;
 }
