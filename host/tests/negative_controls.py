@@ -45,15 +45,20 @@ def _sub(root, rel, old, new, count=1):
     p.write_text(s.replace(old, new, count), encoding="utf-8")
 
 
-def fix_record_width(root):
-    """The measurement names the same arguments the write does (the chain-reload row70)."""
+def break_record_width(root):
+    """A second argument list, which is the shape the row was written on.
+
+    The record used to be formatted twice - once to measure it with snprintf(NULL, 0, ...) and once to write it -
+    and the two lists drifted, so the bound checked a string the card never received. The fix is one formatter, and
+    the checker counts the calls whose format carries monotonic_ms. The plant puts a second one back in the same
+    function, with the values that would have drifted: a zero clock against the real epoch. It does not need to
+    build; the checker reads the text, and the suite that records through the real writer is the half that runs it."""
     rel = "components/qareen/src/core/hb_evidence.c"
     _sub(root, rel,
-         '                filename, (unsigned)len, sha_placeholder, source_app ? source_app : "?",',
-         '                fname, (unsigned)len, sha_placeholder, source_app ? source_app : "?",')
-    _sub(root, rel,
-         '                (long)0, hb_time_source_str(), 0ULL,',
-         '                (long)t, hb_time_source_str(), (unsigned long long)(esp_timer_get_time() / 1000),')
+         "    return snprintf(out, cap,\n",
+         "    if (cap > 64) (void)snprintf(out, cap,\n"
+         "                \"{\\\"monotonic_ms\\\":%llu,\\\"time_unix\\\":%ld}\\n\", mono_ms, (long)0);\n"
+         "    return snprintf(out, cap,\n")
 
 
 def fix_log_window(root):
@@ -395,7 +400,7 @@ CONTROLS = {
     "check_silent_return.py": {"fix": None, "break": break_silent_return},
     "check_event_wiring.py": {"fix": None, "break": break_event_wiring},
     "check_citations.py": {"fix": fix_citations, "break": break_citations},
-    "check_record_width.py": {"fix": fix_record_width, "break": None},
+    "check_record_width.py": {"fix": None, "break": break_record_width},
     "check_log_window.py": {"fix": fix_log_window, "break": None},
     "check_refusal_drawn.py": {"fix": None, "break": break_refusal_drawn},
     "check_scope_record.py": {"fix": fix_scope_record, "break": None},
