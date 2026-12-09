@@ -143,10 +143,15 @@ case out of the config) and after `hb_hal_init()` (it needs the card). Its own c
 the store at every boot, so the init is what makes "the case this device is working on" survive a restart. Its result
 has to be handled the way `cfg` and `disp` are - a failed init is a sentence on the glass, not a silent default.
 
-**The guard.** `hb_evidence_write()` refuses with `HB_ERR_STATE` when no case is open. No new code: `HB_ERR_STATE`
-already means "not in a state where this can happen" and already has a name and a sentence, and a second code for the
-same condition is a second thing to keep in step. The refusal is checked before the write lock is taken, with the
+**The guard.** `hb_evidence_write()` refuses when no case is open, checked before the write lock is taken, with the
 filename and mount checks, because a refusal must not hold anything.
+
+The plan here said `HB_ERR_STATE` and no new code. That was wrong on one point and it was measured rather than argued:
+`HB_ERR_STATE`'s sentence is "wrong state", which does not contain the word case, and the whole point of the step is
+that the operator's sentence names the missing case. Reusing it would have satisfied the code and lost the sentence.
+So the refusal is `HB_ERR_NOCASE` (-51), added to the enum and to `hb_result_name()`, and its sentence reads "no case
+is open, so there is nothing to file this under". The `result-codes` gate, which fails a code with no name, is the
+reason the two move together.
 
 **The static default has to go with it.** `static char s_case[24] = "CASE-0001"` is why the current behaviour looks
 harmless: with no case open, a write targets a case named after a constant from before cases had ids. The guard makes
@@ -195,3 +200,27 @@ the defect.
 
 The red-first test for step 2 is a write before any case open, asserting the named code and the sentence; against the
 head it fails because the code today is the `ENOENT` one, not because nothing happens.
+
+## Steps 1 to 3 landed at 692a55a
+
+`s_case` starts empty. `HB_CASE_OLD_CONSTANT` and the unassigned handling are untouched, as the order said. The guard
+sits with the argument and mount checks, before the lock, and returns `HB_ERR_NOCASE`. `qareen_start()` calls
+`hb_evidence_init()` after `hb_config_init()` (the case identity) and after `boot_sequence()` (the card), and handles
+its result the way the settings store's is handled: a boot fault note naming the chain head and the open case, a
+headline, and a log line.
+
+`host/tests/test_evidence_nocase.c` is red against `89e0e5c` on 2 of its 6 assertions - the refusal was not the named
+code, and a case name was invented - and green here on 6 of 6. It also asserts the same write lands once init has run,
+so the refusal is shown to be about the case rather than about the card.
+
+**The first-boot question this settles.** `hb_evidence_init()` already generates a case named "unassigned" when the
+store holds none, because no press calls `case_begin` in any build. Wiring it means a booted device always has a case,
+so the named refusal bites only in the window before init, or if generation fails. That is neither of the two readings
+above: the auto-open was already inside init and was only missing a caller. The case ids will therefore record sessions
+until something opens a case deliberately, which is a register row rather than a defect in this item.
+
+**One gate finding, fixed in the next commit.** `host/tests/push.sh` carried the repository URL and the repository name
+is a protected name, so `check_protected` had been red since the script landed - 4962 files scanned, one hit, in the
+helper itself. The URL now comes from `git config qareen.pushurl`, which is in `.git/config` and not in the tree.
+
+What is left in this item is step 5, the read-only state on a real open, with the four conditions the decision set.
