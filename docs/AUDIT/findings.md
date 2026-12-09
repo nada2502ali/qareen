@@ -17209,6 +17209,27 @@ bodies the same suite reports the clear's proof green with the PIN still in the 
 with nothing stored; against the fix both are red, the store still holds the hash after the dropped clear, and the
 device does not claim a PIN it does not have.
 
+## Q312 closed - scope-token.md carried three coverage figures and none matched the tree (low, closed 2026-12-10)
+
+The page's build record said the token suite was 30 host checks, and its pass-4 line said `make tests` was green
+with "gate 36 checks, token 23 checks". Read against the tree: `test_token` reports 107 checks, the 16 apps it
+claims are 16, and neither 36 nor 23 is a number any runner prints today. Two of the three figures were stale, and
+both were stale in the direction that understates how much is held - a reader checking coverage from this page
+would have concluded the token path was thinner than it is.
+
+**Why it is a row and not a typo.** A design document that copies a number the runner prints has no way to notice
+the number moving. The fix is not a refresh, which would be stale again by the next commit; it is to stop carrying
+the figure and name the thing that prints it. `check_doc_counts.py` holds that: no document outside the dated
+records may quote a suite's count. It skips `docs/AUDIT` (the audit keeps its own wording, method rule 6),
+`DECISIONS.md` and `REGISTER.md` (measurements with a commit against them), `PLAN/` (working notes of the same
+kind) and the generated `GATES.md`, and it says in its docstring that it would be fooled by "107 assertions" or by
+a suite that renames its line. Planted by adding a line that copies a count to the page: red at that line, green
+with it removed.
+
+**What it would have cost if it had shipped.** Not a wrong behaviour - a page that makes the device look less held
+than it is, in the one document a reader goes to for what the token path covers. That is the same direction as
+Q308, and it is why the two were read together: an understated claim does not get corrected, it gets repeated.
+
 ## Q584 - the gate that accounts for the proofs was red at HEAD, and pushes went past it (high, found and closed 2026-12-10)
 
 `check_cbmc.py` reported eight harnesses - `authority.c`, `fill/fill_proof.c`, `fill/gate_tip.c`, `fill/w3.c`,

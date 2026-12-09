@@ -120,6 +120,7 @@ GATES := \
   callers="python3 ../tests/check_callers.py" \
   counts="python3 ../tests/gen_counts.py --check" \
   doc-counts="python3 ../tests/gen_docs_counts.py --check" \
+  doc-count-quotes="QAREEN_ROOT=../.. python3 ../tests/check_doc_counts.py" \
   build-flags="QAREEN_ROOT=../.. python3 ../tests/check_build_flags.py" \
   gate-log="QAREEN_ROOT=../.. python3 ../tests/check_gate_log.py" \
   status-buffer="QAREEN_ROOT=../.. python3 ../tests/check_status_buffer.py" \

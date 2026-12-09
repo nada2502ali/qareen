@@ -146,7 +146,10 @@ clock to `unset` and the signature check to "key unknown" for that reason.
 Built:
 
 - `hb_token.c/.h`: format, the two expiry modes, verification order, policy.
-  30 host checks in `host/tests/test_token.c`.
+  Held by `host/tests/test_token.c`, which prints its own count on every run. The
+  number lives in that line and not here: a design document that copies a suite's
+  count is a figure that goes stale without anyone noticing, which is what happened
+  to the two this page used to carry (Q312 closed).
 - `hb_crypto_verify_msg()`: one ECDSA P-256 path, now used by both the manifest
   check and the token, so there is one place a signature is verified.
 - `hb_scope_install_token()` and `hb_scope_install_token_file()`: the only doors
@@ -200,8 +203,10 @@ claim row is unchanged. The terminal prints `token none`. No frame shows a
 hardware-sounding value it did not get from a verified source.
 
 **Pass 4, build and tests.** Device build green for esp32s3 (`idf.py -B build
-build`), host render builds and renders all 16 apps, `make tests` green (gate 36
-checks, token 23 checks), `make docs-check` green.
+build`), host render builds and renders all 16 apps, `make tests` green and
+`make docs-check` green. The two counts this line used to carry were that day's and
+neither matched the tree by the time the row was read; `make tests` prints today's,
+and this record keeps the fact rather than the figures (Q312 closed).
 
 ## Open questions for the parent
 

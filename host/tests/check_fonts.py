@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The docs name the faces; the theme links them. Q312's class: a doc-to-code claim with a name in it.
+"""The docs name the faces; the theme links them. Q312 closed's class: a doc-to-code claim with a name in it.
 
 What this asserts, and why each half is real:
 - a font family a UI document presents as the face in use must appear in hb_theme.c, which is where the

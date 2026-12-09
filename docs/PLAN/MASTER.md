@@ -89,7 +89,7 @@ Our state is the gap table's own three-word judgement at `022d0ac`. Work is the 
 | time | weak | register Q389, a closed finding, Q362 closed; no queue item; bracket 8 |
 | console | strong | queue 16; register Q359 |
 | evidence chain | strong, and unique in the market | queue 5, 15; register Q308 closed |
-| scope and gate | strong, and unique in the market | queue 11; register Q312, Q353 closed |
+| scope and gate | strong, and unique in the market | queue 11; register Q312 closed, Q353 closed |
 | boot and self test | weak | queue 28, 29; no register row |
 | on-hardware proof | absent | queue 29; no register row |
 | reach, release, flasher | absent | nothing in either file; bracket 18 |
@@ -112,7 +112,7 @@ Each phase is a dependency order over rows that already exist. It does not renum
 **Phase 1. The record, and the small defects.** Improves what exists.
 Queue items 3, 4, 5, 6 and 30, and the register's 77 small defects in the queue's order, each ending with a check or a frame that fails when the behaviour breaks.
 Starts at: rows held by a rule or a frame, 39 of 215 at `a7e2313` (21 rule, 18 frame), of which 2 of the 159 open rows carry a rule and none a frame.
-Ends at: 46 of 215. Seven rows, and each is tonight-sized for a stated reason: Q352 and Q321 closed, the two open rows that already carry a rule, so the work is the row and not the rule; Q312, Q453 and the gate-target row, the three small defects whose verdict names a suite that already runs, so the failing direction is an edit to a suite rather than a new harness; and queue items 5 and 6, which the queue's own page gives as under a day each and which land with the check that closes them. The phase's ceiling is the 77 small defects. 46 is what one night holds, not what the phase is worth.
+Ends at: 46 of 215. Seven rows, and each is tonight-sized for a stated reason: Q352 and Q321 closed, the two open rows that already carry a rule, so the work is the row and not the rule; Q312 closed, Q453 and the gate-target row, the three small defects whose verdict names a suite that already runs, so the failing direction is an edit to a suite rather than a new harness; and queue items 5 and 6, which the queue's own page gives as under a day each and which land with the check that closes them. The phase's ceiling is the 77 small defects. 46 is what one night holds, not what the phase is worth.
 
 **Phase 2. The device, once.** Improves what exists, and needs him and a card.
 Queue 13, 14, 15, 28 and 29. Bracket 11. Gap row: on-hardware proof.
