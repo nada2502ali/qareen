@@ -32,27 +32,30 @@ def stamp_problem(text, states):
     import subprocess
     m = STAMP.search(text)
     if not m:
-        return ("the header names no commit the counts were taken at - add 'counted from the **State:** line on "
-                "each item below, at <commit>.'")
+        return ("problem", "the header names no commit the counts were taken at - add 'counted from the "
+                           "**State:** line on each item below, at <commit>.'")
     stamp = m.group(1)
     try:
         out = subprocess.run(["git", "-C", str(ROOT), "show", "%s:docs/PLAN/QUEUE.md" % stamp],
                              capture_output=True, text=True, timeout=20)
     except (OSError, subprocess.SubprocessError):
-        return None
+        return ("skip", "no .git to ask, the stamp was not checked")
     if out.returncode != 0:
         err = out.stderr.strip().splitlines()[-1] if out.stderr.strip() else "git show failed"
         if "not a git repository" in err or "not a git repo" in err:
-            return None   # an extracted archive: no commits to compare against, and this gate is not the place
-        return "the header's stamp %s does not name a commit this repository has (%s)" % (stamp, err)
+            # An extracted archive: no commits to compare against. Said out loud and counted, because a check that
+            # quietly does less than its name says is how the stamp drifted in the first place.
+            return ("skip", "no .git to ask, the stamp was not checked")
+        return ("problem", "the header's stamp %s does not name a commit this repository has (%s)" % (stamp, err))
     theirs = STATE.findall(out.stdout)
     if not theirs:
-        return "the queue at the stamped commit %s has no items - the stamp names the wrong file" % stamp
+        return ("problem", "the queue at the stamped commit %s has no items - the stamp names the wrong file" % stamp)
     if (len(theirs), theirs.count("closed"), theirs.count("partly"), theirs.count("open")) != states:
-        return ("the header says the counts were taken at %s, but the queue there has %d items: %d closed, %d partly "
+        return ("problem",
+                "the header says the counts were taken at %s, but the queue there has %d items: %d closed, %d partly "
                 "done, %d open. Bump the stamp to the commit the counts are true at"
                 % ((stamp,) + (len(theirs), theirs.count("closed"), theirs.count("partly"), theirs.count("open"))))
-    return None
+    return ("ok", None)
 
 
 def main():
@@ -94,17 +97,21 @@ def main():
         if want != got:
             problems.append("the header says %s, the items say %s" % (got, want))
 
-    sp = stamp_problem(text, (len(states), closed, partly, open_))
-    if sp:
+    skipped = 0
+    kind, sp = stamp_problem(text, (len(states), closed, partly, open_))
+    if kind == "problem":
         problems.append(sp)
+    elif kind == "skip":
+        skipped += 1
+        print("check_queue: skipped: %s" % sp)
 
     if problems:
         print("check_queue: the queue's own accounting does not hold:")
         for p in problems:
             print("  " + p)
         return 1
-    print("check_queue: %d items, %d closed, %d partly done, %d open - the header matches the item lines"
-          % (len(states), closed, partly, open_))
+    print("check_queue: %d items, %d closed, %d partly done, %d open - the header matches the item lines, "
+          "%d skipped" % (len(states), closed, partly, open_, skipped))
     return 0
 
 if __name__ == "__main__":

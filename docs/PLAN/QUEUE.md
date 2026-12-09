@@ -2,7 +2,7 @@
 
 **Which question this answers:** what to do next, and why in that order. The roadmap is `docs/PLAN/MASTER.md`; `docs/PLAN/QUEUE-FOUR-PHASES.md` is a record of the replaced ordering.
 
-73 items: 42 closed, 2 partly done, 29 open, counted from the **State:** line on each item below, at c513151.
+74 items: 42 closed, 2 partly done, 30 open, counted from the **State:** line on each item below, at e7a66bf.
 
 Register: generated from the ledger under `docs/AUDIT` by `gen_register.py`, and `check_register.py` refuses a hand
 edit to it. Its counts are the ledger's and are not these. The two sets are different things and are not added
@@ -1092,3 +1092,15 @@ baseline that shrinks, like the closed-cited one), or it stays out and a push pr
 as "the tree is clean". Registering it is what this row does; the choice is the owner's.
 *Why here:* it is the build's own instruments band, and a red gate nobody runs is worse than no gate because it reads as
 coverage.
+
+**45. A band can be taller than the ink it draws, and no frame rule says so.** `tree` **State:** open.
+Row 11v closed a header that reserved two rows for a line and drew one in them: on the 170x320 panel the axes row was
+34 px holding 15 px of ink, a 19 px band under the pill that read as a design gap rather than a defect. Nothing failed
+on it; it was found by looking at the frame. The numbers the rule needs are already in the record: each text entry in
+a frame's `.layout` carries its box (`y1`..`y2`) and `sh`, the height its own content needs once wrapped, so the 170 px
+frame says box 29 and `sh` 15 for the same line. What the rule does not have is its threshold: a glyph's box is a line
+height and its ink is 1-2 px shorter on every frame that is green today, so the slack that is rounding and the slack
+that is a band nobody filled have to be separated by measuring the frames the sweep already renders, not by choosing a
+number. That measurement is this row's work, and until it exists the rule would either fire on every frame or on none.
+*Why here:* the build's own instruments band, next to row 42: a checker that lives nowhere does not run, and 11v's band
+was the kind of thing the frame checker exists to catch.
