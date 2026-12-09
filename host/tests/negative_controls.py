@@ -303,6 +303,30 @@ def break_build_gen(root):
          "            commit = 'unknown'")
 
 
+def break_no_erase(root):
+    """A call to the one function that loses the whole settings partition at once.
+
+    The rule this checker holds is "not having the call", not "removing it", so the plant is a call on a fresh line
+    in a file the checker reads - not a comment, which the checker says is fine."""
+    p = root / "components/qareen/src/core/hb_config.c"
+    p.write_text(p.read_text(encoding="utf-8") +
+                 "\nvoid hb_plant_no_erase(void)\n{\n    nvs_flash_erase();\n}\n", encoding="utf-8")
+
+
+def break_boot_evidence(root):
+    """The evidence store is never started at boot: the call is gone, which is the row this check holds."""
+    _sub(root, "components/qareen/src/qareen.c",
+         "    const hb_result_t ev = hb_evidence_init();",
+         "    const hb_result_t ev = HB_OK;")
+
+
+def break_gate_coverage(root):
+    """A checker that runs in no gate and is in no baseline - a new unwatched checker."""
+    p = root / "host/tests/check_plant_unwired.py"
+    p.write_text('#!/usr/bin/env python3\n"""A plant: a checker nothing runs."""\nimport sys\nsys.exit(0)\n',
+                 encoding="utf-8")
+
+
 def break_guard_order(root):
     """A size bound checked after the function's first write: the order Q370 was filed for."""
     rel = "components/qareen/src/core/hb_log.c"
@@ -418,6 +442,9 @@ CONTROLS = {
     "check_status_buffer.py": {"fix": None, "break": break_status_buffer},
     "check_state_sentences.py": {"fix": None, "break": break_state_sentences},
     "check_absence_proof.py": {"fix": None, "break": break_absence_proof},
+    "check_no_erase.py": {"fix": None, "break": break_no_erase},
+    "check_boot_evidence.py": {"fix": None, "break": break_boot_evidence},
+    "check_gate_coverage.py": {"fix": None, "break": break_gate_coverage},
     "check_register.py": {"fix": None, "break": break_register},
     "check_rollback_boundary.py": {"fix": None, "break": break_rollback_boundary},
     "check_debris.py": {"fix": None, "break": break_debris},
