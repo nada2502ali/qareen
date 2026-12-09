@@ -31,6 +31,27 @@ The parent's brief, unchanged:
   keypad indev exists (`key_owned_elsewhere`). On keyboard boards the press belongs to the keypad, so
   the hold must be wired where that guard already sends the press, not in a second place.
 
+## What the tree settled before the code (read at 681ebc7, LVGL 9.2)
+
+- **Where LVGL delivers the long press.** components/lvgl/src/indev/lv_indev.c, encoder proc: at the indev's
+  long-press time it calls `lv_indev_send_event(indev_act, LV_EVENT_LONG_PRESSED, indev_obj_act)` (:951, "always
+  send event to indev callbacks"), and only then, if the focused object is neither editable nor scrollable, sends
+  `LV_EVENT_LONG_PRESSED` to the object (:969). If the object IS editable or scrollable it toggles the group's edit
+  mode instead (:960-968) and the object sees nothing. Repeats go to indev callbacks only (:984). An object-level
+  handler would therefore be dead on exactly the scrollable pages a reader is most likely to be on, so the gesture
+  is timed in `hb_input_indev.c` from the raw pressed state the reader already reports, behind the existing
+  `key_owned_elsewhere` guard so a keyboard board keeps the keypad's own `HB_RK_BACK`.
+- **The console line in the sheet** is the serial command set in hb_console.c, not a page. The panel has no console
+  page. What the sheet may have meant, and what the build does have, is the terminal app
+  (components/qareen/src/apps/app_terminal.c, the "terminal" pillar tile on home), which is a page with a field and
+  a dispatcher, not a serial console. The gesture is not reachable from a serial command set, so what this plan
+  asked for and now says is that the gesture's state is observable from the console for the test: the pressed
+  state, the time held, the threshold and whether the gesture fired.
+- **The lock.** hb_ui_back() has no lock case and falls through to hb_ui_show_home() (hb_ui.c:505-520), so any
+  caller reaching back while locked leaves the lock. That is its own defect, found while wiring this gesture and
+  registered as its own row; the gesture refuses to arm while `hb_lock_is_set()` and draws no arc there, because a
+  filling arc over a gesture that cannot fire promises a back that will not happen.
+
 ## Proposed duration and feedback
 
 - 800 ms. Above LVGL's 600 ms long-press mark, so the gesture is distinguishable from the long press

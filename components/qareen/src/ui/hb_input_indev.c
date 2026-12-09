@@ -2,6 +2,9 @@
 #include "hb_reader.h"
 #include "hb_board_profile.h"
 #include "hb_hal.h"
+#include "hb_hold.h"
+#include "hb_lock.h"
+#include "hb_ui.h"
 
 /* Q460 closed: what the reader said, in the two kinds of indev LVGL has for it.
  *
@@ -47,6 +50,75 @@ static int s_last_enc_state;
 int hb_input_indev_last_enc_state(void) { return s_last_enc_state; }
 #endif
 
+/* HOLD: the progress arc, and the press it belongs to.
+ *
+ * The arc is an overlay on the top layer rather than part of any page: the gesture has to work on pages that have no
+ * footer, and a page that does not know about the gesture cannot draw it. It carries no words, so it is not copy any
+ * screen owns. It is drawn only while the gesture can still fire - on the lock screen there is nowhere to go back
+ * to, so a filling arc there would promise a back that is refused.
+ */
+static hb_hold_t s_hold;
+static lv_obj_t *s_hold_arc;
+
+static void hold_arc_hide(void)
+{
+    if (s_hold_arc) lv_obj_add_flag(s_hold_arc, LV_OBJ_FLAG_HIDDEN);
+}
+
+static void hold_arc_show(uint32_t held)
+{
+    if (!s_hold_arc) {
+        s_hold_arc = lv_arc_create(lv_layer_top());
+        lv_obj_remove_flag(s_hold_arc, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_remove_flag(s_hold_arc, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_set_size(s_hold_arc, 44, 44);
+        lv_obj_align(s_hold_arc, LV_ALIGN_BOTTOM_MID, 0, -6);
+        lv_arc_set_rotation(s_hold_arc, 270);
+        lv_arc_set_bg_angles(s_hold_arc, 0, 360);
+        lv_arc_set_range(s_hold_arc, 0, 100);
+        lv_obj_set_style_arc_width(s_hold_arc, 5, LV_PART_MAIN);
+        lv_obj_set_style_arc_width(s_hold_arc, 5, LV_PART_INDICATOR);
+        lv_obj_set_style_bg_opa(s_hold_arc, LV_OPA_TRANSP, LV_PART_KNOB);
+        lv_obj_set_style_pad_all(s_hold_arc, 0, LV_PART_KNOB);
+    }
+    /* The span is guarded: a threshold of zero is a plant this gesture has to survive as a red test, not a
+     * division by zero in the draw. */
+    const uint32_t span = HB_HOLD_MS ? HB_HOLD_MS : 1u;
+    lv_obj_remove_flag(s_hold_arc, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_move_foreground(s_hold_arc);
+    lv_arc_set_value(s_hold_arc, (int32_t)((held * 100u) / span));
+}
+
+/* One tick of the gesture. Called from the encoder's read callback, which LVGL runs once per tick, so the press is
+ * timed by the same clock the indev uses. */
+static void hold_tick(bool pressed)
+{
+    const uint32_t now = lv_tick_get();
+    if (hb_lock_is_set()) {
+        /* Nowhere to go back to. The gesture is disarmed and the arc is not drawn, so the screen does not promise
+         * a back that would be refused. */
+        (void)hb_hold_step(&s_hold, false, now);
+        hold_arc_hide();
+        return;
+    }
+    if (hb_hold_step(&s_hold, pressed, now)) {
+        hold_arc_hide();
+        hb_ui_back();
+        return;
+    }
+    if (s_hold.pressed) hold_arc_show(hb_hold_held(&s_hold, now));
+    else hold_arc_hide();
+}
+
+void hb_input_hold_probe(hb_input_hold_t *out)
+{
+    if (!out) return;
+    out->pressed = s_hold.pressed;
+    out->fired = s_hold.fired;
+    out->held_ms = hb_hold_held(&s_hold, lv_tick_get());
+    out->threshold_ms = HB_HOLD_MS;
+}
+
 static void encoder_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
 {
     (void)indev;
@@ -66,6 +138,9 @@ static void encoder_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
     const bool key_owned_elsewhere = key && s_keypad != NULL;
     data->state = (o->pressed && !key_owned_elsewhere) ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
     if (o->pressed && !key_owned_elsewhere) data->continue_reading = false;
+    /* The hold is the encoder's own press and nothing else: where a keypad indev owns the press, the keyboard's own
+     * BACK key is the way back and this gesture must not fire from the same press. */
+    hold_tick(data->state == LV_INDEV_STATE_PRESSED);
 #ifdef HB_HOST_BUILD
     if (data->state == LV_INDEV_STATE_PRESSED) s_last_enc_state = 1;
 #endif
