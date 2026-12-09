@@ -61,7 +61,7 @@ static step_state_t probe_step(int i, uint32_t *ms)
     // The render harness has no panel, no card and no radio. It must not show
     // a green OK for hardware that is not there.
     (void)st;
-    /* Q396: the harness has the panel it is drawing on and nothing else - no PSRAM, no card, no radio. It used
+    /* Q396 closed: the harness has the panel it is drawing on and nothing else - no PSRAM, no card, no radio. It used
      * to answer OK for PSRAM as well, which put a green claim in every frame offered as proof. */
     /* Q451 closed: the fail state had no frame, and the reason was here - off a device every step answers SKIP, so
      * stage 5 was a branch nothing could draw and nobody had looked at. HB_BOOT_FAIL=<index> is the harness's
@@ -77,7 +77,7 @@ static step_state_t probe_step(int i, uint32_t *ms)
     *ms = 0;                      // no measurement exists off-device
     return STEP_OK;
 #endif
-    /* Q396: these durations were invented - 8 ms for the panel, 2 for PSRAM, 31 for the FAT volume, 64 for the
+    /* Q396 closed: these durations were invented - 8 ms for the panel, 2 for PSRAM, 31 for the FAT volume, 64 for the
      * radio - and printed as if measured. A plausible number is worse than none: it survives review. Nothing is
      * reported as a duration until one is measured, and a step is OK only when a state the device reports proves
      * it. The file's own header said this from twelve lines away. */
@@ -437,7 +437,7 @@ void hb_screen_boot_build(lv_obj_t *parent)
     for (int i = 0; i < draw; i++) {
         uint32_t ms = 0;
         step_state_t st = probe_step(i, &ms);
-        /* Q396: counted from the probe loop, never written as a literal - the row's whole point was that a
+        /* Q396 closed: counted from the probe loop, never written as a literal - the row's whole point was that a
          * number nobody measured was printed as if it had been. */
         if (st == STEP_SKIP) unmeasured++;
         const char *name = hb_boot_steps[i].label;
@@ -491,7 +491,7 @@ void hb_screen_boot_build(lv_obj_t *parent)
     s_rows_drawn = draw;
     if (more > 0 && row_y + fonts->f_xs->line_height <= footer_top) {
         char note[64];
-        /* Q396: this said "+1 more steps in Settings > Self test", which is both wrong grammar and a pointer to a
+        /* Q396 closed: this said "+1 more steps in Settings > Self test", which is both wrong grammar and a pointer to a
          * screen that does not exist - screen_settings.c has no self test. It says what is true: the steps did not
          * fit on this panel and are not shown. */
         snprintf(note, sizeof(note), "+%d more steps, not shown on this panel", more);
@@ -499,7 +499,7 @@ void hb_screen_boot_build(lv_obj_t *parent)
         lv_obj_align(s_note, LV_ALIGN_TOP_LEFT, m, row_y + draw * row_h + 2);
     }
 
-    /* Q396: a column of "--" must not read as a fault, and must not read as silence either. A dash is the honest
+    /* Q396 closed: a column of "--" must not read as a fault, and must not read as silence either. A dash is the honest
      * mark for a step this panel cannot measure; the count of them is the honest summary, derived above. */
     if (more == 0 && unmeasured > 0 && row_y + draw * row_h + 2 + fonts->f_xs->line_height <= footer_top) {
         char um[48];

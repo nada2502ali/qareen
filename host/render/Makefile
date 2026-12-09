@@ -139,6 +139,7 @@ GATES := \
   typed="bash typed_proof.sh" \
   hold="bash hold_proof.sh" \
   seal-key="QAREEN_ROOT=../.. python3 ../tests/check_seal_key.py" \
+  boot-steps="QAREEN_ROOT=../.. python3 ../tests/check_boot_steps.py" \
   caps="python3 ../tests/check_caps.py" \
   queue="python3 ../tests/check_queue.py" \
   release="python3 ../tests/check_release.py" \

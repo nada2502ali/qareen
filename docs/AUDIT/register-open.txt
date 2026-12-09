@@ -65,7 +65,6 @@ Q388 | open | read@7e3afa1 | read | wifi_up is set once from a HAL function that
 Q389 | open | read@7e3afa1 | read | no timezone is ever set, so the clock shows UTC and nothing on the screen or in the record says which zone it is
 Q393 | open | read@bb1064d | read | the boot fault sentence is 756 px wide in a 158 px line, so the operator reads "the settings store did no..." - the loss is cut off on every 170 px board
 Q395 | open | frame@3671035 | read | the refusal page's fallback axes line reads OBSERVED NONE / CONFIRM NONE for an app that never started - absence of a run shown as a result
-Q396 | open | read@3671035 | read | the boot self-test prints five green OKs with hardcoded millisecond figures (8/2/31/64) that were never measured, while the file's own header says it never shows a green OK it did not earn (external audit H13)
 Q397 | open | read@3671035 | read | `hb_rule_false_positives()` (`hb_detect.c:621-628`) holds the false-positive caveat for every detection rule and nothing calls it, so the device can put TWIN BSSID on screen with no note that the rule fires on every campus, mesh and repeater
 Q398 | open | read@3671035 | read | `hb_event_subscribe()`/`hb_event_unsubscribe()` (`hb_event.c:36,48`) have no caller: the queue, the dispatch task and the drop counter all run, and every published event is delivered to nobody
 Q399 | open | read@3671035 | read | `hb_perm_revoke_all()` (`hb_perm.c:54-62`) is complete, persists and logs, and has no caller: there is no revoke-everything action in the console or in any screen
