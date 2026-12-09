@@ -95,6 +95,7 @@ GATES := \
   stubs="python3 ../tests/check_stubs.py" \
   hooks="python3 ../tests/check_hooks.py" \
   owner="python3 ../tests/gate_strip_owner.py" \
+  buildgen="python3 ../tests/check_build_gen.py" \
   reach="python3 ../tests/check_reach.py" \
   token="bash token_proof.sh" \
   caps="python3 ../tests/check_caps.py" \
