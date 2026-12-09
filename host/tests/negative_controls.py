@@ -29,6 +29,7 @@ import os
 import pathlib
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -483,7 +484,14 @@ def break_typed_gate(root):
         "    const uint32_t now = lv_tick_get();\n"
         "    if (!s_last_valid || now != s_last_tick) {\n"
         "        hb_input_state_t st;\n        hb_hal_input_poll(&st);\n        hb_reader_map(&st, &s_last);\n"
-        "        s_last_tick = now;\n        s_last_valid = true;\n    }\n    return &s_last;\n}\n\n") + s[b:]
+        "        s_last_tick = now;\n        s_last_valid = true;\n    }\n    return &s_last;\n}\n\n"
+        # The host-only block between the two anchors declares s_last_enc_state and its accessor; the first version
+        # of this plant replaced that region without it, so the copy did not compile and the control raised instead
+        # of going red.
+        "#ifdef HB_HOST_BUILD\n"
+        "static int s_last_enc_state;\n"
+        "int hb_input_indev_last_enc_state(void) { return s_last_enc_state; }\n"
+        "#endif\n\n") + s[b:]
     p.write_text(s, encoding="utf-8")
     _rebuild_render(root)
 
@@ -685,6 +693,73 @@ def build_harness(dest):
         raise SystemExit("plant copy cannot build its harness: %s" % (r.stderr or r.stdout)[-400:])
 
 
+# Directories this run made, so a run that is killed still takes them with it: timeout sends SIGTERM, and a killed
+# run that leaves 20 GB of copies behind is the thing this shape exists to stop.
+MADE = []
+
+
+def _take_it_down(signum, frame):
+    for d in MADE:
+        shutil.rmtree(d, ignore_errors=True)
+    sys.exit(1)
+
+
+signal.signal(signal.SIGTERM, _take_it_down)
+
+
+def tree_bytes(tree):
+    """Roughly what a copy costs: the tree without the build output, which copy_tree does not take."""
+    total = 0
+    for base, dirs, files in os.walk(tree):
+        dirs[:] = [d for d in dirs if d not in ("build", "graphify-out", "__pycache__", ".git")]
+        for f in files:
+            try:
+                total += os.path.getsize(os.path.join(base, f))
+            except OSError:
+                pass
+    return total
+
+
+def make_work(tree):
+    """The one copy of the tree a run uses, made once and reset between plants.
+
+    A copy per plant was 0.6 GB each and about fifty of them: a full run wrote roughly 20 GB to /tmp and took longer
+    than a gate may, and a run that was killed left all of it behind. One copy, reset with git between plants, is the
+    same measurement at a fiftieth of the disk.
+    """
+    need = tree_bytes(tree)
+    free = shutil.disk_usage(tempfile.gettempdir()).free
+    if free < need * 2:
+        raise SystemExit("negative_controls: %d MB free in %s and a copy of the tree is %d MB; refusing to start, "
+                         "because a run that fills the disk leaves the next one nothing to work in"
+                         % (free // (1 << 20), tempfile.gettempdir(), need // (1 << 20)))
+    work = pathlib.Path(tempfile.mkdtemp(prefix="nc-work-"))
+    MADE.append(work)
+    copy_tree(tree, work)
+    return work
+
+
+def reset_work(work):
+    """Put the copy back to the tree it was made from, keeping what git ignores.
+
+    Ignored files are kept on purpose: the built harness and the generated header are what the frame checkers read,
+    and removing them would make every one of those plants fail to build for a reason that is not the plant.
+    """
+    # build/ and host/render are kept out of the clean: the generated header and the built harness live there, git
+    # does not track them, and the first version of this reset removed them - so every plant that rebuilds failed
+    # with an undeclared identifier in the middle of hb_input_indev.c, which is a copy that cannot build rather than
+    # a plant that does not plant.
+    for cmd in (["reset", "--hard", "-q"], ["clean", "-qfd", "-e", "build", "-e", "host/render"]):
+        r = subprocess.run(["git", "-C", str(work)] + cmd, capture_output=True, text=True)
+        if r.returncode != 0:
+            raise SystemExit("cannot reset the work copy: %s" % (r.stderr or r.stdout)[-300:])
+
+
+def tree_is_clean(tree):
+    r = subprocess.run(["git", "-C", str(tree), "status", "--porcelain"], capture_output=True, text=True)
+    return r.returncode == 0 and not r.stdout.strip()
+
+
 def main():
     if len(sys.argv) < 2 or not os.path.isdir(sys.argv[1]):
         sys.exit("usage: negative_controls.py <tree> [--list]")
@@ -693,6 +768,12 @@ def main():
     if not tests.is_dir():
         sys.exit("negative_controls: no host/tests under %s" % tree)
     present = sorted(p.name for p in tests.glob("check_*.py"))
+    # --only a,b runs a subset: a full run is longer than one tool call, and a harness that can only run whole is a
+    # harness nobody can check in halves.
+    only = None
+    for i, a in enumerate(sys.argv):
+        if a == "--only" and i + 1 < len(sys.argv):
+            only = {n.strip() for n in sys.argv[i + 1].split(",") if n.strip()}
     if len(sys.argv) > 2 and sys.argv[2] == "--list":
         for n in sorted(CONTROLS):
             print(n)
@@ -700,8 +781,8 @@ def main():
     if len(sys.argv) > 2 and sys.argv[2] == "--report":
         # One line per registered checker: "holds <name>" or "fails <name>". The runner reads this so a
         # green in its total is a checker whose control holds, not merely a checker somebody registered.
-        with tempfile.TemporaryDirectory(prefix="ncr-") as tmp:
-            tmp = pathlib.Path(tmp)
+        work = make_work(tree)
+        try:
             for name in sorted(CONTROLS):
                 spec = CONTROLS[name]
                 if name not in present:
@@ -710,26 +791,24 @@ def main():
                 if spec.get("fix") is None:
                     g_rc, _ = run_checker(tree, name)
                 else:
-                    d = tmp / ("g-" + name)
-                    copy_tree(tree, d)
-                    spec["fix"](d)
-                    g_rc, _ = run_checker(d, name)
+                    reset_work(work)
+                    spec["fix"](work)
+                    g_rc, _ = run_checker(work, name)
                 if spec.get("break") is None:
                     r_rc, _ = run_checker(tree, name)
                 else:
-                    # A checker can hold more than one plant, and every one of them has to go red: two plants with
-                    # one of them green is a plant that stopped planting.
                     r_rc = 1
-                    for k, br in enumerate(spec["break"] if isinstance(spec["break"], list) else [spec["break"]]):
-                        d = tmp / ("r-%s-%d" % (name, k))
-                        copy_tree(tree, d)
-                        br(d)
+                    for br in (spec["break"] if isinstance(spec["break"], list) else [spec["break"]]):
+                        reset_work(work)
+                        br(work)
                         if spec.get("build"):
-                            build_harness(d)
-                        rc, _ = run_checker(d, name)
+                            build_harness(work)
+                        rc, _ = run_checker(work, name)
                         if rc == 0:
                             r_rc = 0
                 print("%s %s" % ("holds" if (g_rc == 0 and r_rc != 0) else "fails", name))
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
         return 0
 
     bad = 0
@@ -744,9 +823,23 @@ def main():
               % (len(UNCONTROLLED), UNCONTROLLED_CAP))
         bad = 1
 
-    with tempfile.TemporaryDirectory(prefix="nc-") as tmp:
-        tmp = pathlib.Path(tmp)
+    # One copy for the whole run, reset between plants. A tree with uncommitted changes cannot be reset to the state
+    # it was copied in, so it keeps the old shape - a copy per plant - and says so, because a shared copy that
+    # silently measured HEAD instead of the tree would be the worst of both.
+    shared = tree_is_clean(tree)
+    if not shared:
+        print("negative_controls: the tree has uncommitted changes, so each plant gets its own copy "
+              "(a shared copy resets to HEAD and would not be this tree)")
+    tmpdir = tempfile.mkdtemp(prefix="nc-")
+    MADE.append(tmpdir)
+    tmp = pathlib.Path(tmpdir)
+    work = None
+    try:
+        if shared:
+            work = make_work(tree)
         for name in sorted(CONTROLS):
+            if only is not None and name not in only:
+                continue
             if name not in present and not (HERE / ("qareen-" + name)).exists():
                 print("FAIL missing     %-34s registered here but neither in the tree nor in the drop" % name)
                 bad = 1
@@ -761,8 +854,12 @@ def main():
                 g_rc, g_last = run_checker(tree, name)
                 g_where = "tree"
             else:
-                d = tmp / ("g-" + name)
-                copy_tree(tree, d)
+                if work is not None:
+                    reset_work(work)
+                    d = work
+                else:
+                    d = tmp / ("g-" + name)
+                    copy_tree(tree, d)
                 spec["fix"](d)
                 g_rc, g_last = run_checker(d, name)
                 g_where = "plant"
@@ -773,8 +870,12 @@ def main():
             else:
                 r_rc, r_last, r_where = 1, "", "plant"
                 for k, br in enumerate(spec["break"] if isinstance(spec["break"], list) else [spec["break"]]):
-                    d = tmp / ("r-%s-%d" % (name, k))
-                    copy_tree(tree, d)
+                    if work is not None:
+                        reset_work(work)
+                        d = work
+                    else:
+                        d = tmp / ("r-%s-%d" % (name, k))
+                        copy_tree(tree, d)
                     br(d)
                     if spec.get("build"):
                         build_harness(d)
@@ -787,6 +888,8 @@ def main():
                 print("CONTROL FAILS   %-34s green-on-%s rc=%d (%s); red-on-%s rc=%d (%s)"
                       % (name, g_where, g_rc, g_last[:60], r_where, r_rc, r_last[:60]))
                 bad = 1
+    finally:
+        shutil.rmtree(tmpdir, ignore_errors=True)
     with tempfile.TemporaryDirectory(prefix="ncg-") as tmp:
         tmp = pathlib.Path(tmp)
         for name, spec in sorted(GATE_CONTROLS.items()):
