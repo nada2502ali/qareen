@@ -116,3 +116,34 @@ reads them at all. A field read only by the code that formats it would at least 
    settle it, the field goes in the unknown column rather than being forced.
 2. The NVS keys and the files written outside `hb_evidence.c`.
 3. Then the columns are complete, and only then does anything get a reader, a deletion, or a test.
+
+## The second survey: NVS, and the files written outside `hb_evidence.c`
+
+**NVS.** 16 keys, all through `hb_config_set_*` and `hb_config_get_*`. Fifteen pair with a getter. One does not:
+`sta_ssid`, set at `hb_netmgr.c:157` and cleared at `:165`, with no `hb_config_get_str("sta_ssid")` anywhere and no
+other reader in the tree. That is the first row this inventory can move out of "none found" and into a fact: the
+SSID the device joined is stored, cleared, and never read back. It is either dead state or a reader that was never
+built, and the code does not say which - the store is written from the association path, so the plausible reader is
+a settings page that was never written.
+
+**The other file writers.** Two besides the evidence store, and both have a reader:
+
+- the upload store (`hb_store.c:139` writes, `hb_web.c:289` writes a chunk): read back at `hb_store.c:158` and
+  served at `hb_web.c:176`. The loop closes on the device.
+- the log (`hb_log.c:69`, `:304`): rotated at `:313` and read by nothing else in the tree. Its reader is whoever
+  pulls the file off the device, which is a legitimate purpose and belongs in the second column, not the first.
+
+**One reader that looks like a record reader and is not.** `app_mission.c:47` opens a file and reads it, and the
+mission screen is the page that shows the chain; what it reads is a token blob for the first-use question, not a
+record. Nobody should read that line as evidence that record bodies are parsed on the device.
+
+## Where the classification stands
+
+- **Column 1, read on the device:** `count`, `head`, `file`, `sha256`, plus the upload store's contents and the NVS
+  keys that have a getter (15 of 16).
+- **Column 2, read only off the device:** the log file. The record metadata, the effect record, the gate record, the
+  case file and the web status body are candidates for this column, but the consumer is outside this repository and
+  no evidence in the tree says one exists. They stay in "none found" until something outside can be named.
+- **Column 3, no reader found:** `sta_ssid` is the only one that is a fact rather than a "none found". The 48 record
+  keys are still "none found" for the reason above.
+- **Column 4, unknown:** everything the tree cannot settle, which is most of the 48.
