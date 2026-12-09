@@ -84,6 +84,32 @@ def declared(path):
     return None
 
 
+# A site that reads the key rather than writing it: a parse or a get, or a format that consumes it.
+READ = __import__("re").compile(r"sscanf|strstr|strcmp|strncmp|strchr|hb_config_get|atoi|strtoul|strtod|json|parse|%[0-9]*\[|%\d*[du]|%64")
+
+
+def reader_sites(src, keys):
+    """Where each key appears, so the `device` claim can be checked against the source rather than believed.
+
+    The key is written as `\\"key\\":` in a format string and read as `\\"key\\":` in a parse, so the occurrence
+    alone does not say which. A site counts as a reader when the line it is on parses or fetches something."""
+    import re as _re
+    pat = "|".join(re.escape('\\"' + k.replace("nvs:", "") + '\\"') + "|" + re.escape('"' + k.replace("nvs:", "") + '"')
+                    for k in keys)
+    out = subprocess.run(["grep", "-rn", "--include=*.c", "--include=*.h", "-E", pat, src],
+                         capture_output=True, text=True)
+    sites = {k: [] for k in keys}
+    for line in out.stdout.split("\n"):
+        if not line:
+            continue
+        f, ln, rest = line.split(":", 2)
+        for k in keys:
+            kk = k.replace("nvs:", "")
+            if ('\\"' + kk + '\\"') in rest or ('"' + kk + '"') in rest:
+                sites[k].append((f, int(ln), rest.strip()))
+    return sites
+
+
 def listed(path):
     rows = {}
     bad = []
@@ -143,6 +169,24 @@ def main() -> int:
         grew.append("device")
     if grew:
         print("check_fields: %d written, %d listed" % (len(keys), len(rows)))
+        return 1
+    # Item 4: the `device` column is a claim that something on the device reads this key. Checked, not believed.
+    sites = reader_sites(a.src, list(rows))
+    def reads(line, kk):
+        """A site reads the key when it parses or fetches something and is not only the writer's escaped key."""
+        if not READ.search(line):
+            return False
+        writer = re.search(r'\\"' + re.escape(kk) + r'\\"\s*:', line)
+        if writer and not re.search(r"sscanf|fscanf|strstr|hb_config_get", line):
+            return False
+        return True
+
+    unread = [k for k, (col, _) in rows.items()
+              if col == "device" and not any(reads(s[2], k.replace("nvs:", "")) for s in sites.get(k, []))]
+    for k in sorted(unread):
+        print("FAIL %s is listed as read on the device and no site in the source reads it" % k)
+    if unread:
+        print("check_fields: %d field(s) claim a reader that is not there" % len(unread))
         return 1
     print("check_fields: %d field(s) written, %d listed, and the lists agree; %s"
           % (len(keys), len(rows), ", ".join("%s %d" % (c, counts[c]) for c in COLOUMNS)))
