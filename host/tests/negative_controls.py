@@ -444,7 +444,7 @@ def break_mission_note_records(root):
 
 
 def break_page_state_back(root):
-    """Leaving an app by Home leaves its page in the encoder's cycle, hidden - the state Q524 was filed against."""
+    """Leaving an app by Home leaves its page in the encoder's cycle, hidden - the state the row was filed against."""
     _sub(root, "components/qareen/src/ui/hb_ui.c",
          "    if (s_app) group_drop_below(s_app);", "    /* plant: the page that was left stays in the cycle */")
 

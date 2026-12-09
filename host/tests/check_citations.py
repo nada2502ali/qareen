@@ -134,7 +134,7 @@ def main():
         for n in closed_new:
             print("check_citations: FAIL Q%d is closed and cited as live at %s - a closed row is written as "
                   "closed, so the reader does not have to go and look"
-                  % (n, ", ".join(where for where, _ in cited[n][:3])))
+                  % (n, ", ".join(where for where, mk in cited[n] if not mk)[:200]))
         for n in closed_stale:
             print("check_citations: FAIL baseline entry Q%d no longer cites a closed row - delete the entry, "
                   "or the baseline becomes a place the hazard retires into" % n)
