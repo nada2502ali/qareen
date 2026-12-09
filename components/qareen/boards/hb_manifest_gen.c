@@ -130,7 +130,7 @@ static const hb_board_profile_t s_profiles[] = {
     {
         .id = "t-embed-cc1101",
         .name = "LilyGo T-Embed CC1101",
-        .doc = "wiki.lilygo.cc t-embed-cc1101 + LilyGo/T-Embed-CC1101 README + docs/pinmap_cn.md (user key GPIO6, schematic page 2)",
+        .doc = "wiki.lilygo.cc t-embed-cc1101 + LilyGo/T-Embed-CC1101 README + docs/pinmap_cn.md (user key GPIO6, schematic page 2) - neither the pin map nor the schematic is in this repo: the number comes from material read outside the tree and not kept, so this line records where it came from and is not evidence anyone can open",
         .panel_bus = HB_PANEL_ST7789_SPI,
         .width = 170,
         .height = 320,

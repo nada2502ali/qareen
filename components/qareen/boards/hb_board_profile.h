@@ -93,9 +93,11 @@ typedef struct {
     int16_t in_a, in_b, in_key;
     /* Q555 closed: a user button the board carries beside the encoder, -1 where it has none. Declared so the firmware can
      * read it; nothing binds it to an action yet. LilyGO's pin map for the T-Embed CC1101 puts it on GPIO6
-     * (docs/pinmap_cn.md, V1.0, sourced to schematic page 2 and the factory test), and Bruce's board header agrees
-     * (BK_BTN 6, DEEPSLEEP_WAKEUP_PIN 6). A pin map describes the reference design, so whether the button is
-     * populated on a given unit is still a question for the board in hand. */
+     * (docs/pinmap_cn.md, V1.0, cited to schematic page 2 and the factory test), and Bruce's board header agrees
+     * (BK_BTN 6, DEEPSLEEP_WAKEUP_PIN 6). Neither the pin map nor the schematic page is in this repo: the number
+     * comes from material read outside the tree and not kept, so this comment records where it came from and is not
+     * evidence anyone can open. A pin map describes the reference design, so whether the button is populated on a
+     * given unit is still a question for the board in hand. */
     int16_t user_key;
 
     uint32_t devices;
