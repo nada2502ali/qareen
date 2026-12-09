@@ -1,6 +1,6 @@
 # The queue
 
-70 items: 23 closed, 2 partly done, 45 open, counted from the **State:** line on each item below, at 697de35.
+70 items: 24 closed, 2 partly done, 44 open, counted from the **State:** line on each item below, at 098c4ff.
 
 Register: generated from the ledger under `docs/AUDIT` by `gen_register.py`, and `check_register.py` refuses a hand
 edit to it. Its counts are the ledger's and are not these. The two sets are different things and are not added
@@ -898,9 +898,11 @@ it. The row is the check rather than the fix: make `logs/system.log` unopenable 
 *Why here:* it is the same shape as the rest of this band - a state the device can be in that no surface reports - and it
 sits behind the format half of 5b rather than in front of it.
 
-**36. Q271: the fit still records a change on the state-hidden item, the compact step.** `tree` **State:** open.
-So the next restore brings the hidden item back. Measured on two boards with the existing probe; it closes when
-`owner_hidden=1` at the final refit.
+**36. Q271: the fit still records a change on the state-hidden item, the compact step.** `tree` **State:** closed @ 098c4ff.
+Closed on the measurement the row asked for: the fit skips an item the state already hid, and `host/tests/gate_strip_owner.py`
+walks each board's bar 160 px narrower and back, then reads the mark's state at the final full-width refit. 5 of 5 boards
+report `owner_hidden=1`; red on the first fix at `ec0fa91`, where cardputer reports `owner_hidden=0` and the renderer
+refuses the frame.
 *Why here:* the measurement exists and the fix is small, but it is not tonight's work and a row is cheaper than a note
 that the next reader would have to reconstruct.
 
