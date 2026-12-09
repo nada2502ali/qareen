@@ -50,3 +50,19 @@ unproven|unknown|the web status body, served to a client outside this tree
 unverified|unknown|the web status body, served to a client outside this tree
 uptime_s|unknown|read by nobody, not even the boot path
 xfer|unknown|the web status body, served to a client outside this tree
+nvs:ap_pass|device|the AP password, read at hb_netmgr.c:34
+nvs:ap_token|device|the AP token, read at hb_netmgr.c:33
+nvs:case|device|the open case, read by hb_trust.c and hb_evidence.c:366
+nvs:case_name|device|the case name, read at hb_evidence.c:376
+nvs:case_seq|device|the case counter, read at hb_evidence.c:333
+nvs:lock_hash|device|the PIN hash, read at hb_lock.c:84 and :189
+nvs:lock_rounds|device|read at hb_lock.c:76
+nvs:lock_salt|device|read at hb_lock.c:188
+nvs:lock_tries|device|read at hb_lock.c:75
+nvs:lock_wait_s|device|read at hb_lock.c:77
+nvs:motion|device|read by the settings page and hb_ui.c:106
+nvs:sta_ssid|none|dead: stored at hb_netmgr.c:157, hb_netmgr.c:165, cleared or overwritten, and never read back - not through the config layer and not by any other API in the tree
+nvs:trust.fp|device|read at hb_trust.c:155
+nvs:trust.id|device|read at hb_trust.c:157
+nvs:trust.pem|device|read at hb_trust.c:156 and :223
+nvs:xfer_on|device|read at hb_netmgr.c:73

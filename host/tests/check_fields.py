@@ -44,6 +44,25 @@ def written(src):
     return keys
 
 
+def nvs_written(src):
+    """The keys the config layer stores, as `nvs:key` - the same question one store down.
+
+    NVS is where a field lives when nobody formats a record: a key set through hb_config_set_* and never read back is
+    as invisible as a JSON key, and it is the shape that produced the dead SSID."""
+    pat = r'hb_config_set_(str|i32|u32|bool)\([^)]*\)'
+    out = subprocess.run(["grep", "-rn", "--include=*.c", "-oE", pat, src],
+                         capture_output=True, text=True)
+    keys = {}
+    for line in out.stdout.strip().split("\n"):
+        if not line:
+            continue
+        f, ln, rest = line.split(":", 2)
+        m = re.search(r'"([A-Za-z0-9_.]+)"', rest)
+        if m:
+            keys.setdefault("nvs:" + m.group(1), "%s:%s" % (f, ln))
+    return keys
+
+
 def listed(path):
     rows = {}
     bad = []
@@ -75,6 +94,7 @@ def main() -> int:
         print("check_fields: NOT RUN - %s names no field; an inventory of nothing is not an inventory" % a.list)
         return 1
     keys = written(a.src)
+    keys.update(nvs_written(a.src))
     if not keys:
         print("check_fields: NOT RUN - no writer found under %s; the scan found nothing to compare" % a.src)
         return 1

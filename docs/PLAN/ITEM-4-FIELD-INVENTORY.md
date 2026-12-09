@@ -269,3 +269,13 @@ a question, and the inventory marks those rows `unknown` rather than `none`.
 The zero in the offdevice column is itself the finding: nothing the device persists is read by the host, the suites
 or the frames. The frames are rendered from fixtures, not from records, so a record field cannot be exercised by the
 harness at all.
+
+## The NVS keys are in the same gate
+
+The gate scans one store down as well: every key set through `hb_config_set_*` is a row named `nvs:key`, and the
+same two directions are refused. Sixteen keys, fifteen with a reader, one without - and the one without is now a row
+the gate holds rather than a sentence in this doc:
+
+    nvs:sta_ssid | none | dead: stored at hb_netmgr.c:157, cleared at :165, and never read back
+
+The totals with both stores: 68 fields, 19 device, 0 offdevice, 34 none, 15 unknown.
