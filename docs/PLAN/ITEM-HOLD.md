@@ -41,12 +41,16 @@ The parent's brief, unchanged:
   handler would therefore be dead on exactly the scrollable pages a reader is most likely to be on, so the gesture
   is timed in `hb_input_indev.c` from the raw pressed state the reader already reports, behind the existing
   `key_owned_elsewhere` guard so a keyboard board keeps the keypad's own `HB_RK_BACK`.
-- **The console line in the sheet** is the serial command set in hb_console.c, not a page. The panel has no console
-  page. What the sheet may have meant, and what the build does have, is the terminal app
-  (components/qareen/src/apps/app_terminal.c, the "terminal" pillar tile on home), which is a page with a field and
-  a dispatcher, not a serial console. The gesture is not reachable from a serial command set, so what this plan
-  asked for and now says is that the gesture's state is observable from the console for the test: the pressed
-  state, the time held, the threshold and whether the gesture fired.
+- **Reachability.** The gesture works on every page, including the terminal: it is timed in the input layer, which
+  is not attached to a page. The one screen that refuses it is the lock, because back from the lock has nowhere to
+  go. "Reachable from the console" was wrong twice over and is deleted: the console is a serial command set, and a
+  gesture cannot be reached from it. What the serial console does carry is the test's observability - the pressed
+  state, the time the press has been down, the threshold and whether a hold fired (`hold`, read-only, hb_console.c).
+- **A lesson worth a line here.** The question "does the build have this page" is answered by the app registry and
+  the app sources, not by the page list: the terminal is an app page under the app pillar
+  (apps_registry.c:40, reached from the home tile, screen_home.c:23), and hb_ui.c's `pages_all()` names home, app,
+  settings and caps - the app page among them, but not what runs inside it. Enumerating pages answered "no page"
+  for a page that exists.
 - **The lock.** hb_ui_back() has no lock case and falls through to hb_ui_show_home() (hb_ui.c:505-520), so any
   caller reaching back while locked leaves the lock. That is its own defect, found while wiring this gesture and
   registered as its own row; the gesture refuses to arm while `hb_lock_is_set()` and draws no arc there, because a

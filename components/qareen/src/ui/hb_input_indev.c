@@ -178,6 +178,7 @@ static bool board_has_keys(const hb_board_profile_t *p)
 void hb_input_indev_init_for(const hb_board_profile_t *p)
 {
     if (s_encoder || s_keypad) return;
+    hb_hold_init(&s_hold);
     hb_hal_input_init();
     if (!hb_hal_input_present()) return;
     const bool rotary = p && (p->input == HB_INPUT_ENCODER || p->input == HB_INPUT_TRACKBALL);
