@@ -1,6 +1,6 @@
 # The queue
 
-71 items: 25 closed, 2 partly done, 44 open, counted from the **State:** line on each item below, at c3e9ef3.
+71 items: 25 closed, 2 partly done, 44 open, counted from the **State:** line on each item below, at 24f4ace.
 
 Register: generated from the ledger under `docs/AUDIT` by `gen_register.py`, and `check_register.py` refuses a hand
 edit to it. Its counts are the ledger's and are not these. The two sets are different things and are not added
@@ -973,8 +973,11 @@ to the card workstream: it is a constraint the card work inherits, and the perso
 find it in a format document.
 *Why here:* the card work is where a filesystem-level answer would come from, and nothing in the format can supply one.
 **42. The sweep is not in the push set, so a check that lives there does not run.** `tests` **State:** open.
-`push.sh` derives its fast gates from the Makefile's `GATES` block and leaves `sweep` out, so the frame evidence the
-sweep produces is checked when someone remembers to run it, which is the same as not being checked. This is why the
+Checks that live in the sweep never run on a push. `push.sh` derives its fast set from the Makefile's `GATES` block and
+excludes three entries, and only one of them is skipped: `sweep` is not run by a push at all; `device-build` is excluded
+from the set and then run by `push.sh` itself as its own step; `protected` is covered by the Makefile target of the same
+name. So the defect is specific to checks whose only home is `sweep.sh`, and a row that said "anything outside the gate
+list" would send the next person after a defect that is not there. This is why the
 owner mark needed a gate of its own in the fast set (`098c4ff`) rather than the check inside the sweep. Two options,
 with their cost: promote the frame checks that can catch a regression into the fast set, at the price of building and
 rendering per board on every push (5 boards at about a second each today, and it grows with every check promoted);
