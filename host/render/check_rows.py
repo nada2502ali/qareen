@@ -51,10 +51,13 @@ def main_dir(d, board=""):
         if not isinstance(rows, dict):
             bad.append("%s: no rows field" % name)
             continue
-        if "max" not in rows or "drawn" not in rows or "paragraph" not in rows:
+        if "max" not in rows or "drawn" not in rows or "total" not in rows or "paragraph" not in rows:
             bad.append("%s: rows field is incomplete (%s)" % (name, sorted(rows)))
             continue
-        mx, dr, par = rows["max"], rows["drawn"], rows["paragraph"]
+        mx, dr, tot, par = rows["max"], rows["drawn"], rows["total"], rows["paragraph"]
+        if tot >= 0 and dr > tot:
+            bad.append("%s: drew %d rows of the %d it built" % (name, dr, tot))
+            continue
         if mx < 0 or dr < 0:
             nob += 1          # no body in this frame: the launcher and the boot scenes draw none
             continue
@@ -88,10 +91,12 @@ def selftest():
     import tempfile
     cases = [
         ("no-field", {"budget": {"status": 1}}, 1),
-        ("drew-none", {"rows": {"max": 2, "drawn": 0, "paragraph": False}}, 1),
-        ("good", {"rows": {"max": 2, "drawn": 2, "paragraph": False}}, 0),
-        ("paragraph", {"rows": {"max": 2, "drawn": 1, "paragraph": True}}, 0),
-        ("no-body", {"rows": {"max": -1, "drawn": -1, "paragraph": False}}, 0),
+        ("drew-none", {"rows": {"max": 2, "drawn": 0, "total": 3, "paragraph": False}}, 1),
+        ("good", {"rows": {"max": 2, "drawn": 2, "total": 2, "paragraph": False}}, 0),
+        ("scrolls", {"rows": {"max": 2, "drawn": 2, "total": 5, "paragraph": False}}, 0),
+        ("more-drawn-than-built", {"rows": {"max": 2, "drawn": 3, "total": 2, "paragraph": False}}, 1),
+        ("paragraph", {"rows": {"max": 2, "drawn": 1, "total": 1, "paragraph": True}}, 0),
+        ("no-body", {"rows": {"max": -1, "drawn": -1, "total": -1, "paragraph": False}}, 0),
     ]
     bad = 0
     for name, rec, want in cases:

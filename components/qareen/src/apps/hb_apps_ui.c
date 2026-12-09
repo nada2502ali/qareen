@@ -68,10 +68,12 @@ int hb_app_short_px(void) { return s_shortfall; }
  * from a body that drew none. */
 static int s_rows_max = -1;
 static int s_rows_drawn = -1;
+static int s_rows_total = -1;
 static bool s_rows_paragraph;
 
 int hb_app_rows_max(void) { return s_rows_max; }
 int hb_app_rows_drawn(void) { return s_rows_drawn; }
+int hb_app_rows_total(void) { return s_rows_total; }
 bool hb_app_rows_paragraph(void) { return s_rows_paragraph; }
 
 int hb_app_body_for(int bar_h)
@@ -534,6 +536,9 @@ void hb_app_body_fit(lv_obj_t *body)
     /* The rows the body drew: the ones it can hold, which is the count this loop already reached. */
     s_rows_paragraph = false;
     s_rows_drawn = (int)fit;
+    /* What the page asked for, which is the number the grammar needs: on a panel that holds two rows, a page
+     * that built three is the one to look at, and drawn alone cannot tell three-from-two from three-from-five. */
+    s_rows_total = (int)vis;
     /* A body that ends inside its first row shows that row sliced through its
      * glyphs, which reads as a defect rather than as "more below". The sum above
      * is measured before a row's own box has settled and can come out shorter than

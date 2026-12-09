@@ -1,6 +1,6 @@
 # The queue
 
-71 items: 27 closed, 2 partly done, 42 open, counted from the **State:** line on each item below, at 7a70b66.
+71 items: 28 closed, 2 partly done, 41 open, counted from the **State:** line on each item below, at b785e75.
 
 Register: generated from the ledger under `docs/AUDIT` by `gen_register.py`, and `check_register.py` refuses a hand
 edit to it. Its counts are the ledger's and are not these. The two sets are different things and are not added
@@ -199,7 +199,7 @@ and order), and what lets a check ask where a value sits rather than what it say
 rest of the morning's batch does not move: a frame proves what a person would see, which is the right evidence for a
 page, but it does not prove a widget's visibility flag is what the page thinks it is. Late cost: every widget-state
 claim stays a frame, and a frame cannot show a hide that changed nothing.
-**8. The rule for the 135 px panel, and the fifteen cardputer pages that lose a row.** `tree` **State:** open.
+**8. The rule for the 135 px panel, and the fifteen cardputer pages that lose a row.** `tree` **State:** closed @ b785e75.
 Fifteen cardputer frames are 22 px short of the record's three rows; Q286 made the page say so, which is honest and
 is not fixed. At 240x135 the budget is measured: a 25 px band, an 18 px header and a 14 px footer leave 89 px of
 content, which is four 20 px rows. This is a design question about the smallest panel, not a bug: the page either
@@ -225,8 +225,14 @@ defect - the fit counts pixels and the capacity is nominal, so the comparison wa
 checker's own docstring. The typed three in `floor_px` stopped drawing: the note said "BODY 22PX" on those 16 frames for what the fit's own
 comment calls a design fact, and a body past the capacity scrolls (Q397), so nothing was lost. The number stays in the
 record as the panel's capacity fact and the note is left to the three losses a person cannot reach, whose witness is the
-forced-note frame the Q286 block asserts on every board. Still open here: the pages' two-row grammar, so the smallest
-panel stops scrolling the row it cannot hold.
+forced-note frame the Q286 block asserts on every board. Closed on the rule itself (`docs/PLAN/PANEL-RULE.md`) and the measurement behind it: the capacity is the body's own
+height divided by the row height and is in the record as `rows.max`, a page past it scrolls (Q397) so nothing is
+reachable-and-lost, the record carries `rows.total` and `rows.drawn` so the scroll is a number, and the fit note no
+longer draws for the shortfall - the sixteen cardputer frames that said "BODY 22PX" now draw the wifi, bluetooth and
+battery glyphs the note had been displacing. On cardputer the fifteen row bodies build between 2 and 15 rows and
+eleven scroll past what they drew; the four larger boards hold three rows everywhere, so the rule changes nothing
+there. The first answer (a page declares fewer rows) was measured and dropped: a page cannot declare two and draw
+fifteen, and a declared count would have been a second number with no truth when the two disagreed.
 
 **Q307, the value column: closed at `d630462` (Q306).**
 It was true at `89d2360` and the head is the commit that fixed it. At `d630462` the sweep asserts that every stat row

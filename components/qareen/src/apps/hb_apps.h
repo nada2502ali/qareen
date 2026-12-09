@@ -18,6 +18,7 @@ int hb_app_short_px(void);
 /* Item 8: the panel's capacity in rows and the rows the body drew, -1 when the frame built no body. */
 int hb_app_rows_max(void);
 int hb_app_rows_drawn(void);
+int hb_app_rows_total(void);
 bool hb_app_rows_paragraph(void);
 /* Q306: a page's rows are one shape. hb_app_rows_fit() is asked once, with every pair the page will draw (left,
  * right, left, right, ...), and stacks them all if any pair would not fit side by side. hb_app_rows_shape(-1)

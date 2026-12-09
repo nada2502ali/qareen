@@ -648,8 +648,8 @@ static void dump(const char *name)
          * numbers instead of judging every page against a typed three. -1 is a frame that built no body. */
         fprintf(j, "],\"budget\":{\"status\":%d,\"header\":%d,\"actions\":%d,"
                    "\"activity\":%d,\"content\":%d},"
-                   "\"rows\":{\"max\":%d,\"drawn\":%d,\"paragraph\":%s},\"texts\":[",
-                bs, bh, ba, bt, bc, hb_app_rows_max(), hb_app_rows_drawn(),
+                   "\"rows\":{\"max\":%d,\"drawn\":%d,\"total\":%d,\"paragraph\":%s},\"texts\":[",
+                bs, bh, ba, bt, bc, hb_app_rows_max(), hb_app_rows_drawn(), hb_app_rows_total(),
                 hb_app_rows_paragraph() ? "true" : "false");
     }
         lv_area_t screen = { 0, 0, (lv_coord_t)(W - 1), (lv_coord_t)(H - 1) };
