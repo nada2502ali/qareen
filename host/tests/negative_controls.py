@@ -68,11 +68,14 @@ def fix_log_window(root):
          '"persist: %s   dropped: %lu"', '"log write path: %s   dropped: %lu"')
 
 
-def fix_refusal_drawn(root):
-    """The refusal reaches a note the render path draws (Q478)."""
+def break_refusal_drawn(root):
+    """The refusal is logged and nothing draws it (Q352). The fix has landed in the tree, so the tree is the
+    green side and this plant removes the drawn string."""
     rel = "components/qareen/src/apps/app_mission.c"
-    old = '    if (r != HB_OK) HB_LOGW("mission", "token refused: %s", hb_scope_last_refusal());'
-    _sub(root, rel, old, old + '\n    if (r != HB_OK) hb_app_note(s_body, hb_scope_last_refusal(), HB_C_WARN);')
+    _sub(root, rel, '''        snprintf(s_install_refused, sizeof s_install_refused,
+                 "Token refused: %s. Copy a fresh token to the card, then press Install again.",
+                 hb_scope_last_refusal());
+''', "")
 
 
 def fix_scope_record(root):
@@ -111,18 +114,11 @@ def break_silent_return(root):
     _sub(root, rel, "static bool s_persist;", "static bool s_persist;\nstatic void nc_probe(int x) { if (x != 0) return; }")
 
 
-def fix_event_wiring(root):
-    """One subscriber per published type, so no event goes to nobody (Q477)."""
-    p = root / "components/qareen/src/core/hb_event_wiring_probe.c"
-    p.write_text(
-        '#include "hb_event.h"\n'
-        "static void cb(const hb_event_t *e, void *ctx) { (void)e; (void)ctx; }\n"
-        "void hb_event_wire_probe(void)\n{\n"
-        "    hb_event_subscribe(HB_EV_APP_CRASHED, cb, 0);\n"
-        "    hb_event_subscribe(HB_EV_PERM_CHANGED, cb, 0);\n"
-        "    hb_event_subscribe(HB_EV_PERM_DENIED, cb, 0);\n"
-        "    hb_event_subscribe(HB_EV_SCOPE_CHANGED, cb, 0);\n}\n",
-        encoding="utf-8")
+def break_event_wiring(root):
+    """A published type with no subscriber (Q477). The wiring has landed, so the tree is the green side and
+    this plant drops the PERM_DENIED subscription."""
+    _sub(root, "components/qareen/src/ui/hb_ui.c",
+         "    hb_event_subscribe(HB_EV_PERM_DENIED, on_event, NULL);\n", "")
 
 
 def break_citations(root):
@@ -219,9 +215,11 @@ def fix_register(root):
 
 
 def break_register(root):
-    """A number cited in the tree with no ledger row (the register page's own subject)."""
+    """A number cited in the tree with no ledger row (the register page's own subject). The scan reads one to
+    three digits, so the plant cites a three-digit number the ledger lacks: the old plant cited a five-digit number the scan never matched,
+    and the control read red nowhere."""
     rel = "components/qareen/src/core/hb_log.c"
-    _sub(root, rel, "static bool s_persist;", "static bool s_persist;  /* " + "Q" + "99999" + " */")
+    _sub(root, rel, "static bool s_persist;", "static bool s_persist;  /* " + "Q" + "998" + " */")
 
 
 def break_rollback_boundary(root):
@@ -235,6 +233,53 @@ def break_token_display(root):
     first entry while the word 'masked' still sits on the line in the branch that is not taken."""
     rel = "components/qareen/src/ui/screen_settings.c"
     _sub(root, rel, "static bool s_token_shown;", "static bool s_token_shown = true;")
+
+
+def break_debris(root):
+    """A patch backup committed beside the file it backs up (Q505). The check reads git's own list, so the
+    plant is tracked in the copy."""
+    f = root / "components/qareen/src/core/hb_log.c.orig"
+    f.write_text("x\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(root), "add", "-f", str(f.relative_to(root))],
+                   capture_output=True, text=True, check=True)
+
+
+def break_fields(root):
+    """A key the device writes that the inventory has never heard of."""
+    _sub(root, "components/qareen/src/core/hb_log.c", "static bool s_persist;",
+         'static bool s_persist;\nstatic const char *s_plant_field = "{\\"zz_plant_field\\":1}";')
+
+
+def break_board_manifest(root):
+    """A board the firmware can be built for that no other list names: the Kconfig loses the Cardputer."""
+    _sub(root, "main/Kconfig.projbuild",
+         '    config HB_BOARD_CARDPUTER\n        bool "M5Stack Cardputer (ST7789V2 240x135, 56-key matrix keyboard)"\n', "")
+
+
+def break_build_gen(root):
+    """The generator names the commit as 'unknown' when git fails, instead of failing the build."""
+    _sub(root, "host/tests/gen_build.py", "        raise SystemExit('gen_build: git is not available",
+         "        return 'unknown'\n        raise SystemExit('gen_build: git is not available")
+
+
+def break_guard_order(root):
+    """A size bound checked after the function's first write: the order Q370 was filed for."""
+    rel = "components/qareen/src/core/hb_log.c"
+    p = root / rel
+    p.write_text(p.read_text(encoding="utf-8") + (
+        "\nint hb_plant_guard_order(FILE *f, int n)\n{\n    fwrite(\"x\", 1, 1, f);\n"
+        "    if (n > HB_PLANT_MAX) return -1;\n    return 0;\n}\n"), encoding="utf-8")
+
+
+def break_rostate(root):
+    """The unhealthy case no longer shows its state row. The check reads a drawn frame, so the plant rebuilds
+    the harness in the copy."""
+    _sub(root, "components/qareen/src/apps/app_mission.c", '"Case state", "read-only"', '"Case note", "read-only"')
+    env = dict(os.environ, HB_ALLOW_DIRTY="1")
+    r = subprocess.run(["make", "-s", "render"], cwd=str(root / "host/render"), env=env,
+                       capture_output=True, text=True)
+    if not (root / "host/render/render").exists() or r.returncode != 0:
+        raise SystemExit("plant could not rebuild the harness: %s" % r.stderr[-200:])
 
 
 def break_absence_proof(root):
@@ -283,9 +328,10 @@ def break_gate_log(root):
 
 
 def break_readback_proof(root):
-    """A config write with no read-back, so the effect proves nothing (Q-rule on the read-back)."""
-    rel = "components/qareen/src/core/hb_trust.c"
-    _sub(root, rel, '    hb_config_get_str("trust.pem", rb, sizeof rb, "");\n', "")
+    """A config write inside an effect that proves itself, with no read-back of that key in the function."""
+    _sub(root, "components/qareen/src/net/hb_netmgr.c",
+         "    (void)ctx;\n    hb_netmgr_set_xfer(true);\n",
+         '    (void)ctx;\n    hb_config_set_bool("xfer_plant", true);\n    hb_netmgr_set_xfer(true);\n')
 
 
 CONTROLS = {
@@ -298,8 +344,14 @@ CONTROLS = {
     "check_status_buffer.py": {"fix": None, "break": break_status_buffer},
     "check_state_sentences.py": {"fix": fix_state_sentences, "break": None},
     "check_absence_proof.py": {"fix": None, "break": break_absence_proof},
-    "check_register.py": {"fix": fix_register, "break": break_register},
+    "check_register.py": {"fix": None, "break": break_register},
     "check_rollback_boundary.py": {"fix": None, "break": break_rollback_boundary},
+    "check_debris.py": {"fix": None, "break": break_debris},
+    "check_fields.py": {"fix": None, "break": break_fields},
+    "check_board_manifest.py": {"fix": None, "break": break_board_manifest},
+    "check_build_gen.py": {"fix": None, "break": break_build_gen},
+    "check_guard_order.py": {"fix": None, "break": break_guard_order},
+    "check_rostate.py": {"fix": None, "break": break_rostate},
     "check_token_display.py": {"fix": None, "break": break_token_display},
     "check_auth_record.py": {"fix": None, "break": break_auth_record},
     "check_chain_reload.py": {"fix": None, "break": break_chain_reload},
@@ -308,11 +360,11 @@ CONTROLS = {
     "check_result_codes.py": {"fix": None, "break": break_result_codes},
     "check_web_token_transport.py": {"fix": None, "break": break_web_token_transport},
     "check_silent_return.py": {"fix": None, "break": break_silent_return},
-    "check_event_wiring.py": {"fix": fix_event_wiring, "break": None},
+    "check_event_wiring.py": {"fix": None, "break": break_event_wiring},
     "check_citations.py": {"fix": fix_citations, "break": break_citations},
     "check_record_width.py": {"fix": fix_record_width, "break": None},
     "check_log_window.py": {"fix": fix_log_window, "break": None},
-    "check_refusal_drawn.py": {"fix": fix_refusal_drawn, "break": None},
+    "check_refusal_drawn.py": {"fix": None, "break": break_refusal_drawn},
     "check_scope_record.py": {"fix": fix_scope_record, "break": None},
     "check_scope_id.py": {"fix": None, "break": break_scope_id},
     "check_web_tokens.py": {"fix": None, "break": break_web_tokens},
@@ -354,6 +406,9 @@ UNCONTROLLED_CAP = 21
 HERE = pathlib.Path(__file__).resolve().parent
 
 
+TAKES_NO_TREE_ARG = {"check_fields.py"}
+
+
 def run_checker(tree, name):
     # A checker can live in the tree or in the drop the audit carries; either way the control runs it against
     # the copy under test. build_flags, status_buffer and state_sentences are drop-only, and their controls are
@@ -364,13 +419,17 @@ def run_checker(tree, name):
     if not path.exists():
         return 99, "no %s in the tree or the drop" % name
     env = dict(os.environ, QAREEN_ROOT=str(tree))
-    p = subprocess.run([sys.executable, str(path), str(tree)], capture_output=True, text=True, env=env)
+    # check_fields takes --list/--src flags and reads its own location; a positional tree is an argparse error.
+    args = [] if name in TAKES_NO_TREE_ARG else [str(tree)]
+    p = subprocess.run([sys.executable, str(path)] + args, capture_output=True, text=True, env=env)
     last = (p.stdout.strip().splitlines() or [""])[-1]
     return p.returncode, last
 
 
 def copy_tree(tree, dest):
-    shutil.copytree(tree, dest, symlinks=True)
+    # The device build tree (hundreds of MB) and generated notes are not what any checker reads; copying them per
+    # plant made one run write over 13 GB and time out.
+    shutil.copytree(tree, dest, symlinks=True, ignore=shutil.ignore_patterns("build", "graphify-out", "__pycache__"))
 
 
 def main():

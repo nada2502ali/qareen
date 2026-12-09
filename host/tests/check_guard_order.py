@@ -131,6 +131,10 @@ print("--- %d function(s) parsed, %d site(s)" % (nf, hits))
 # A scan that lists its sites and exits 0 is not a check (Q489). A site in a file not named here is a failure;
 # an entry here that no longer has a site is a failure too, so the list can only shrink.
 ALLOW = {
+    ("components/qareen/src/core/hb_evidence.c", "hb_evidence_write"): "the record's size is bounded earlier, before "
+        "any write, from a placeholder record with the same format (the need >= HB_CHAIN_RECORD_MAX refusal "
+        "above the duplicate check); the check after the artifact write is the second look at the real record, and "
+        "the first effect the scan sees is the duplicate path's put-back, which returns",
     ("host/render/main_render.c", "app_fixture"): "a renderer fixture that writes a frame before it checks the "
                                                  "fixture table's size; nothing on the device depends on it",
     ("host/render/main_render.c", "main"): "the sweep's own output file is opened before the case table's bound "
