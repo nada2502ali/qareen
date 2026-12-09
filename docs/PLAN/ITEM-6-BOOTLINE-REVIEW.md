@@ -83,3 +83,19 @@ So the wiring has to generate the header before the gate set runs, not only befo
 Makefile generates it as a prerequisite of the suite target, and the same rule must be a prerequisite of the `tests`
 target's gate half. The alternative - pointing `QAREEN_GEN_INCLUDE` at the host's generated directory - would make the
 gate compile against a header generated for a different build, which is the thing this item is about not doing.
+
+## Where the lists are, since that is where the first attempt stopped
+
+The host build's source list is `SRC_HB` in `host/render/Makefile` (lines 7-9). `src/ui/*.c` and `src/apps/*.c` are
+wildcards there, but `src/core` is an explicit list, so a new core source is compiled by the device build and by nothing
+on the host unless it is named: that is what broke `render` on the first attempt and took five gates with it.
+
+Three edits, together, before anything else is attempted:
+
+1. `host/render/Makefile`, `SRC_HB`: name `hb_bootid.c` and `hb_bootline.c`.
+2. `components/qareen/CMakeLists.txt`, the `SRCS` argument: the same two.
+3. `host/render/Makefile`: `GEN_DIR` generating into `build/esp-idf/qareen/gen` as a prerequisite of the `tests` target,
+   plus `-I$(GEN_DIR)` in `TEST_INCS`.
+
+`host-excluded.txt` is not touched: it lists sources that cannot compile on the host with a reason, and both of these can.
+`srcset` will say so in its own words if a source ends up in the wrong one of the two lists.
