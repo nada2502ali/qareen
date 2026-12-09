@@ -17097,3 +17097,26 @@ Files for the builder with this pass: `host/tests/check_refusal_drawn.py`, and t
 ### State note for the next pass
 
 `/tmp/b/a7` is no longer byte-identical to the archive in one file: `host/tests/check_records.py` carries the gated-body patch that this pass delivers. Every other file I touched (`hb_claims.h`, `hb_scope.c`, `hb_console.c`, `hb_console_readonly.c`, `app_mission.c`) was restored and `diff -q`'d clean. A later pass that proves the tree unmodified should either restore that file from the archive first or account for it.
+
+### F45 - the control harness, measured at 6a921cb
+
+`python3 host/tests/negative_controls.py .` run against this tree, cut at 108 seconds so the tail was not read;
+the lines below are what it printed before that.
+
+Ten checkers are registered nowhere, with no reason recorded: `check_boot_evidence`, `check_gate_coverage`,
+`check_home_pages`, `check_mission_note`, `check_no_erase`, `check_page_state`, `check_perm_scope`,
+`check_start_hooks`, `check_user_key`, `check_wifi_mode`.
+
+Four controls give the same answer in both directions, which is the harness's own definition of a control that is
+measuring something other than what it claims: `check_build_gen` (rc=0 on the tree and rc=0 on its plant - the
+break does not move it), `check_citations` (rc=1 on the plant and rc=1 on the fix copy, so its "fix" side is red
+for a reason that has nothing to do with the check: the closed-cited baseline is 55 over), `check_refusal_drawn`
+and `check_register` (both measured the same way before this commit). By the rule the register now runs on, each of
+these is unproven in those words, not passing.
+
+What that means for the slow-tier move: `negative_controls` cannot be a gate in any tier while its own answer is
+"unproven x10, control fails x4", because a gate that is red on a clean tree refuses every push and a gate that is
+green with those lines in it is a report. The order is the list first, then the gate: register or record a reason
+for the ten, give the four a direction that moves, and only then wire it into the slow tier. `check_home_pages` is
+the one with the written reason already - the control harness copies the tree and the checker needs a built harness
+in the copy, so a break-based control there would pass for the wrong reason until the checker builds its own binary.
