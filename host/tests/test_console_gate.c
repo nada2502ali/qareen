@@ -17,6 +17,7 @@
 // That the console writes a record is asserted structurally instead - check_console.py requires every
 // command under the gated heading to reach console_write(), and `scope` is under it.
 #include <stdio.h>
+#include <unistd.h>
 #include <stdlib.h>
 #include <string.h>
 #include "hb_console.h"
@@ -32,6 +33,7 @@
 #include "hb_gate.h"
 #include "hb_trust.h"
 #include "hb_config.h"
+#include "hb_ckpt.h"
 
 static int s_pass, s_fail;
 static void check(const char *name, bool got, bool want)
@@ -164,6 +166,36 @@ int main(void)
         char want[HB_TRUST_FP_HEX + 1];
         check("trust: and the key held is the card file's", hb_trust_fingerprint_of("KEY-B", want) == HB_OK && strcmp(hb_trust_fingerprint(), want) == 0, true);
         check("trust: a restart still trusts it (the chain record names it)", hb_trust_init() == HB_OK && hb_trust_state() == HB_TRUST_TRUSTED, true);
+    }
+
+
+    /* Row 5b: the checkpoint writer had no caller. The device does not sign its own head, so the station's blob
+     * comes in on the card and the operator says when to file it. Negative first: nothing is on the card, a path
+     * out of inbox/, a blob this build cannot read, and a locked console all leave no chain.sig behind. */
+    {
+        char sig[256];
+        snprintf(sig, sizeof sig, "/tmp/hb-console-gate/cases/%s/chain.sig", hb_evidence_case());
+        hb_console_line("checkpoint ck.bin");
+        check("checkpoint: no file on the card writes nothing", access(sig, F_OK) != 0, true);
+        if (system("printf 'not a checkpoint' > /tmp/hb-console-gate/inbox/ck.bin") != 0) return 1;
+        hb_console_line("checkpoint ck.bin");
+        check("checkpoint: a blob this build cannot read writes nothing", access(sig, F_OK) != 0, true);
+        hb_console_line("checkpoint ../ck.bin");
+        check("checkpoint: a path out of inbox/ is refused", access(sig, F_OK) != 0, true);
+        uint8_t b[HB_CKPT_ALG1_TOTAL];
+        memset(b, 0, sizeof b);
+        memcpy(b + HB_CKPT_OFF_MAGIC, "QRCK", HB_CKPT_MAGIC_LEN);
+        b[HB_CKPT_OFF_VERSION] = HB_CKPT_VERSION;
+        b[HB_CKPT_OFF_KEY_ID] = 7;
+        b[HB_CKPT_OFF_ALG] = HB_CKPT_ALG_RSA3072_SHA256;
+        b[HB_CKPT_OFF_SIGLEN] = (uint8_t)(HB_CKPT_ALG1_SIG_LEN & 0xff);
+        b[HB_CKPT_OFF_SIGLEN + 1] = (uint8_t)(HB_CKPT_ALG1_SIG_LEN >> 8);
+        FILE *cf = fopen("/tmp/hb-console-gate/inbox/ck.bin", "wb");
+        if (!cf) return 1;
+        fwrite(b, 1, sizeof b, cf);
+        fclose(cf);
+        hb_console_line("checkpoint ck.bin");
+        check("checkpoint: a readable blob is filed in the open case", access(sig, F_OK) == 0, true);
     }
 
     printf("test_console_gate: %d checks, %d failures\n", s_pass + s_fail, s_fail);

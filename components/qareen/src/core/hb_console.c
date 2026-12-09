@@ -10,6 +10,7 @@
 #include "hb_time.h"
 #include "hb_versions.h"
 #include "hb_evidence.h"
+#include "hb_ckpt.h"
 #include "hb_boottrust.h"
 #include "hb_netmgr.h"
 #include "hb_web.h"
@@ -226,6 +227,43 @@ static hb_result_t body_trust_replace(void *ctx, hb_effect_proof_t *p)
     return r;
 }
 
+/* Row 5b: the checkpoint writer had no caller. The device does not sign its own head - the station does - so the
+ * finished blob arrives on the card in inbox/ and the operator says when to file it. There is no timer: a timer
+ * writes with no witness and can land mid power cut, and a checkpoint the device made up would attest to nothing.
+ * The writer refuses a blob this build cannot read, refuses with no case open, and writes through a temporary name
+ * and a rename, so an unwritable card leaves the checkpoint that was there. Its sentence is printed. The proof is
+ * the file read back and compared to the bytes handed over. */
+struct ckpt_args { const char *name; char why[192]; };
+
+static hb_result_t body_checkpoint(void *ctx, hb_effect_proof_t *p)
+{
+    struct ckpt_args *a = ctx;
+    static uint8_t blob[HB_CKPT_ALG1_TOTAL + 1];   /* one over, so a longer file is seen as longer */
+    char path[160];
+    snprintf(path, sizeof path, "%s/inbox/%s", hb_hal_storage_root(), a->name);
+    FILE *f = fopen(path, "rb");
+    const size_t n = f ? fread(blob, 1, sizeof blob, f) : 0;
+    if (f) fclose(f);
+    if (!n) {
+        snprintf(a->why, sizeof a->why, "inbox/%s is missing or empty", a->name);
+        hb_effect_proof_set(p, false, "no-blob", "nothing filed");
+        return HB_ERR_ARG;
+    }
+    const hb_result_t r = hb_evidence_checkpoint_write(blob, n, a->why, sizeof a->why);
+    bool same = false;
+    if (r == HB_OK) {
+        char fin[200];
+        static uint8_t back[HB_CKPT_ALG1_TOTAL + 1];
+        snprintf(fin, sizeof fin, "%s/cases/%s/chain.sig", hb_hal_storage_root(), hb_evidence_case());
+        FILE *g = fopen(fin, "rb");
+        const size_t bn = g ? fread(back, 1, sizeof back, g) : 0;
+        if (g) fclose(g);
+        same = bn == n && !memcmp(back, blob, n);
+    }
+    hb_effect_proof_set(p, same, "read-back", same ? "chain.sig holds the bytes handed over" : "nothing filed");
+    return r;
+}
+
 /* ---------------------------------------------------------------- dispatch */
 
 /* Item 33: the press that begins a real case. The id is generated here and never taken from the person typing -
@@ -345,6 +383,17 @@ static void run(char *line)
         if (!arg || !arg[0]) { printf("usage: unlock <pin>\n"); return; }
         if (hb_lock_verify(arg)) { s_unlocked = true; printf("unlocked: the writes below are available for this session\n"); }
         else printf("refused: that is not the PIN (or the lockout is running)\n");
+        return;
+    }
+    if (!strcmp(line, "checkpoint")) {
+        /* A bare file name in inbox/: a path that leaves it is refused here, before the gate. */
+        if (!arg || !arg[0] || strchr(arg, '/') || strchr(arg, '\\') || strstr(arg, "..")) {
+            printf("usage: checkpoint <file name in inbox/ on the card> (a station-signed head for the open case)\n");
+            return;
+        }
+        struct ckpt_args ca = { arg, "" };
+        if (console_write("checkpoint", body_checkpoint, &ca)) printf("checkpoint filed for case %s\n", hb_evidence_case());
+        else if (ca.why[0]) printf("refused: %s\n", ca.why);
         return;
     }
     if (!strcmp(line, "trust")) {

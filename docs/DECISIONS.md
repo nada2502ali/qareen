@@ -3494,3 +3494,12 @@ is what has to exist before any unit is put through it.
 records the elevation, D37), writes the chain record before the store, and refuses when the record cannot be written.
 A sentence in the product that promises an action must have that action. Cost to reverse: delete the command and the
 sentence that points to it; the trust module is unchanged. He can overturn this.
+
+**D132. A checkpoint is filed on the operator's word, never on a timer. (on his reading, 2026-12-09)**
+`checkpoint <file>` on the console files a station-signed head from `inbox/` into the open case, through the PIN, the
+gate and the writer that refuses a blob it cannot read and writes through a temporary name and a rename. No timer: it
+would write with no witness and can land mid power cut. Not done: filing on case close. The device does not sign its
+own head, so a case close has no blob to file; the station's blob has to be on the card first. Closing a case stays
+a separate act, and the checkpoint is filed after it by the operator. This does not settle row 17: the Evidence button
+writes an operator note, a different artifact from a checkpoint. Cost to reverse: remove the one caller and the
+command; the writer and its suites stay. He can overturn this.
