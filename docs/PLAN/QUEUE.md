@@ -1,6 +1,6 @@
 # The queue
 
-66 items: 20 closed, 2 partly done, 44 open, counted from the **State:** line on each item below, at 9952795.
+67 items: 20 closed, 2 partly done, 45 open, counted from the **State:** line on each item below, at 0e165e6.
 
 Register: generated from the ledger under `docs/AUDIT` by `gen_register.py`, and `check_register.py` refuses a hand
 edit to it. Its counts are the ledger's and are not these. The two sets are different things and are not added
@@ -902,3 +902,12 @@ the way item 4's inventory was, and let the counts line come down as they are re
 direction.
 *Why here:* it is the same product claim item 4 is about, one level down, and the rule that stops it growing is in
 place before the work starts rather than after.
+
+**38. `test_scope` failed once in the sweep and passed alone.** `tests` **State:** open.
+At `0e165e6`, in the first full `bash host/tests/push.sh` after the empty-gate-set change, `test_scope` failed inside
+the 56-suite sweep and passed on its own immediately afterwards: 17 passed, 0 failed, both times, with nothing changed
+between the two runs. It is the suite that reads the clock, and the run before it had 33 gates and 55 other suites
+compiling in the same call, so the reading is a timing flake under load - but that is a reading, not a measurement,
+and this row exists because a red that goes green unexplained teaches the next person that red is sometimes nothing.
+What would settle it: a controlled clock (the suite takes the time source as an argument rather than reading it), or
+a bound wide enough that load cannot cross it. A third run is not evidence either way and does not close this.

@@ -3436,3 +3436,16 @@ the only way to find that kind of hole.
 
 The rule for every checker here: before trusting it, feed it a case it must refuse, and if it accepts, the checker is
 the defect.
+
+## A suite may not depend on wall-clock timing, and a red that goes green is a row before it is a second run
+
+The machine a suite runs on is shared and the thing it measures is not. So a suite that reads the wall clock is
+measuring the machine: `test_scope` failed once inside a 56-suite sweep and passed alone minutes later with nothing
+changed between the runs (queue row 38, at `0e165e6`), and no re-run can tell a load flake from a defect that moved.
+
+Where a test genuinely needs time to pass it takes a clock it controls - the time source is passed in, not read - or
+it asserts a window wide enough that load cannot cross it. Never an instant.
+
+And nobody re-runs to green. A red that goes green with nothing changed between the runs is a defect that has not been
+explained yet: it gets a row first, with what failed, where, both runs, and what would settle it. The habit a re-run
+teaches is worse than the flake, because the next red - the real one - gets the same shrug.
