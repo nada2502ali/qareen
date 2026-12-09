@@ -66,7 +66,12 @@ static void json_esc(FILE *j, const char *s)
     for (; s && *s; s++) {
         unsigned char ch = (unsigned char)*s;
         if (ch == '"' || ch == '\\') { fputc('\\', j); fputc(ch, j); }
-        else if (ch >= 0x20 && ch < 0x7F) fputc(ch, j);
+        /* Q528: above 0x7F is the rest of a UTF-8 glyph, and on the 170 px boards the action bar is LV_SYMBOL
+         * glyphs - four of them. Replacing them with '?' made the record say the bar was four unreadable cells, and
+         * the bar checker passed it because it only asked that a cell be a string. Only control bytes are
+         * unrepresentable here, and a second table of codepoints would be a second representation of the same
+         * glyphs. */
+        else if (ch >= 0x20) fputc(ch, j);
         else fputc('?', j);
     }
 }

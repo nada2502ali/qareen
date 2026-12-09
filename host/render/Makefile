@@ -147,6 +147,7 @@ GATES := \
   dev-key-guard="QAREEN_ROOT=../.. python3 ../tests/check_dev_key_guard.py" \
   web-tokens="QAREEN_ROOT=../.. python3 ../tests/check_web_tokens.py" \
   result-codes="QAREEN_ROOT=../.. python3 ../tests/check_result_codes.py" \
+  codes="QAREEN_ROOT=../.. python3 ../tests/check_codes.py" \
   absence-proof="QAREEN_ROOT=../.. python3 ../tests/check_absence_proof.py" \
   token-display="QAREEN_ROOT=../.. python3 ../tests/check_token_display.py" \
   token-display-selftest="python3 ../tests/check_token_display.py --selftest" \

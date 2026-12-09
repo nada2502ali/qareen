@@ -37,6 +37,12 @@ def main_dir(d, board=""):
             if not isinstance(c, str):
                 bad.append("%s: a bar cell that is not a label (%r)" % (name, c))
                 break
+            # Q528: a cell the record could not carry is not a cell. json_esc used to replace every byte outside
+            # 0x20..0x7E with '?', so on the 170 px boards - where the bar is LV_SYMBOL glyphs - the record said four
+            # identical "???" and this checker passed them, because it only asked that a cell be a string.
+            if c and set(c) == set("?"):
+                bad.append("%s: a bar cell the record could not carry (%r)" % (name, c))
+                break
         if bar:
             with_bar += 1
             cells += len(bar)
@@ -65,6 +71,7 @@ def selftest():
         ("cells", {"bar": ["REFRESH", "STOP"]}, 0),
         ("not-a-list", {"bar": "REFRESH"}, 1),
         ("bad-cell", {"bar": ["REFRESH", 3]}, 1),
+        ("unreadable-cell", {"bar": ["???"]}, 1),
     ]
     bad = 0
     for name, rec, want in cases:

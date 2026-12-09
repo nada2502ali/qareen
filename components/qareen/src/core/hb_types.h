@@ -161,6 +161,10 @@ static inline const char *hb_result_name(hb_result_t r)
     case HB_ERR_CHAIN_UNCHECKED:     return "a signed head is on the card and this device has no key for it";
     case HB_ERR_CHAIN_UNREADABLE:    return "the chain state opened and could not be read";
     case HB_ERR_ALREADY_RECORDED:    return "already recorded (identical bytes)";
+    /* Q530: the code was added for a dropped record and given no sentence, so the log line read "unrecognised
+     * code" - and the comment beside the default promised check_codes.py would catch that, while check_codes was
+     * only reachable from make codes and not from the gate list a push runs. */
+    case HB_ERR_CAP:                 return "the record was longer than its buffer";
     case HB_ERR_RESOURCE:            return "the resource this needs is in use";
     case HB_ERR_FULL:                return "the settings partition is full";
     case HB_ERR_VERSION:             return "the settings were written by a newer build";
