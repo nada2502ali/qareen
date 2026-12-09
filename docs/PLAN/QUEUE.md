@@ -2,7 +2,7 @@
 
 **Which question this answers:** what to do next, and why in that order. The roadmap is `docs/PLAN/MASTER.md`; `docs/PLAN/QUEUE-FOUR-PHASES.md` is a record of the replaced ordering.
 
-71 items: 30 closed, 2 partly done, 39 open, counted from the **State:** line on each item below, at 79c75ec.
+71 items: 31 closed, 2 partly done, 38 open, counted from the **State:** line on each item below, at 92279d3.
 
 Register: generated from the ledger under `docs/AUDIT` by `gen_register.py`, and `check_register.py` refuses a hand
 edit to it. Its counts are the ledger's and are not these. The two sets are different things and are not added
@@ -617,7 +617,7 @@ before it opens a file for writing (`hb_web.c`, gate 231, write 289). Each rule 
 the code as it was. Gates 42 of 42, suites 62 of 62, `push.sh` 39 of 39 with the device build clean. The review, with
 what the row found, what the instruments got wrong on the way, and what the rules do not prove, is
 `docs/PLAN/ITEM-11-REVIEW.md`.
-**12. One plan, one numbering.** `tree` **State:** open.
+**12. One plan, one numbering.** `tree` **State:** closed @ 92279d3.
 The planning documents disagree with the tree and with each other: `docs/PHASES.md` still says the input drivers are
 "not written" and they are; `docs/PLAN-MASTER.md` numbers phases 0 to 5 while the four-phase queue numbers four and
 has phase 1 closed; `docs/GATES.md` quotes 17 test suites where the tree now runs 20, and
@@ -625,6 +625,7 @@ has phase 1 closed; `docs/GATES.md` quotes 17 test suites where the tree now run
 morning that the phases had not moved; part of that is that the documents still read as yesterday.
 *Why here:* it is a half-day, and it is the map every other item is read against. Late cost: he keeps reading a
 status page that is wrong in our favour.
+**Closed at `92279d3`.** `host/tests/gen_docs_counts.py` (gate `doc-counts`, fast set, selftest 5 of 5) derives the suite count `docs/GATES.md` quotes and fails on drift, shown red on a changed number and green on the restored file. The frame count left `docs/UI/REFERENCE-CHECKS.md` because it is a property of a run. `docs/PHASES.md` says the input drivers exist and were never run on a board. The three numbering documents each say which question they answer. What it does not cover is in `docs/PLAN/ITEM-12-REVIEW.md`.
 **12a. Ten receive-only detectors, each with a signal it can fail on.** `tree` **State:** open.
 From him: jam detection, channel analysis, dual-band analysis, Wi-Fi spectrum, NRF24 spectrum, sub-GHz spectrum,
 sub-GHz waterfall, sub-GHz listen, AP info, and passive BLE scanning.
