@@ -1,5 +1,7 @@
 # The queue
 
+**Which question this answers:** what to do next, and why in that order. The roadmap is `docs/PLAN/MASTER.md`; `docs/PLAN/QUEUE-FOUR-PHASES.md` is a record of the replaced ordering.
+
 71 items: 30 closed, 2 partly done, 39 open, counted from the **State:** line on each item below, at 79c75ec.
 
 Register: generated from the ledger under `docs/AUDIT` by `gen_register.py`, and `check_register.py` refuses a hand

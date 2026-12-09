@@ -1,5 +1,7 @@
 # Four phases: what each one closes, and what proves it landed
 
+**Which question this answers:** none now. This is the record of the ordering that was replaced; the live ordering is `docs/PLAN/QUEUE.md`.
+
 Written 2026-12-07 at the request of the person this firmware is for: everything
 open tonight, in four phases, with a report at the end of each phase and
 implementation ideas for the next one at every phase end.

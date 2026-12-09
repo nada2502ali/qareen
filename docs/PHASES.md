@@ -12,7 +12,7 @@ so every hardware row below is unproven until someone flashes it.
 | HAL: board, Wi-Fi, BLE, IR, NFC, Sub-GHz, GPIO, sensors, storage, power | written behind one interface; every call may answer "no such hardware" |
 | Board profiles (T-Embed CC1101, T-Deck, T-Display S3, Cardputer, safe fallback) | written, compile-verified |
 | Panel drivers: ST7789 over SPI, ST7789 over 8-bit parallel | written, compile-verified, never run on glass |
-| Input drivers: encoder, trackball, I2C keyboard, 74HC138 matrix | not written |
+| Input drivers: encoder, trackball, I2C keyboard, 74HC138 matrix | written (`hb_input_indev.c`, `hb_reader.c`), compile-verified and frame-verified on the host, never run on a board |
 | UI: theme, widgets, status bar, dock, launcher, settings, boot screen, 15 app screens | written; visual language frozen pending the new design system |
 | OTA, evidence export, remote interface | specified in DECISIONS, not implemented |
 
@@ -49,10 +49,10 @@ its boot self-test passes on hardware. Today that is true for none of them.
 
 | Board | Profile | Panel driver | Input driver | Self-test on hardware |
 | --- | --- | --- | --- | --- |
-| LilyGo T-Embed CC1101 | yes | ST7789 SPI, written | encoder, not written | not run |
-| LilyGo T-Deck | yes | ST7789 SPI, written | trackball + I2C keyboard, not written | not run |
+| LilyGo T-Embed CC1101 | yes | ST7789 SPI, written | encoder, written, never run on a board | not run |
+| LilyGo T-Deck | yes | ST7789 SPI, written | trackball + I2C keyboard, written, never run on a board | not run |
 | LilyGo T-Display S3 | yes | ST7789 8-bit parallel, written | none (no input) | not run |
-| M5Stack Cardputer | yes | ST7789 SPI, written | 74HC138 matrix keyboard, not written | not run |
+| M5Stack Cardputer | yes | ST7789 SPI, written | 74HC138 matrix keyboard, written, never run on a board | not run |
 | Generic ESP32-S3 (safe profile) | yes | none, headless | none | n/a |
 
 Boot behaviour: the profile is chosen at build time, then the firmware probes the

@@ -20,7 +20,7 @@ shape, and a command that does not is the failure this table exists to make visi
 | gate | command | exit | last line the gate prints on a pass |
 | --- | --- | --- | --- |
 | device build | `. ~/esp-idf/export.sh && idf.py -B build build` | 0 | `Project build complete.` and no line containing `error:` |
-| host tests | `make -C host/render vendor && make -C host/render tests` | 0 | `tests: 17 of 17 suites ran, 0 failed, 0 skipped` |
+| host tests | `make -C host/render vendor && make -C host/render tests` | 0 | `tests: 62 of 62 suites ran, 0 failed, 0 skipped` |
 | application layer | `make -C host/render applayer` | 0 | `applayer: 5 cases, 22 checks, 0 failed` |
 | render sweep | `make -C host/render sweep` | 0 | `sweep: N frames, 0 failed (render built <time>, newest source <path>)` - and, when a manifest declares no panel size, `(skipped: <board> - no panel size in the manifest)` - the count must match the frames the run rendered, and the two times must bracket the sources under review |
 | caller gate | `make -C host/render callers` | 0 | `check_callers: N non-static definitions, N on the baseline, none new` - the counts move with every file that lands, so the row asserts the invariant (`none new`), not the number |

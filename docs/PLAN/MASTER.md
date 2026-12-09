@@ -1,5 +1,7 @@
 # The master plan: four documents, one device, one order
 
+**Which question this answers:** the product's roadmap, bring-up to release; what to do next is `docs/PLAN/QUEUE.md`, and `docs/PLAN/QUEUE-FOUR-PHASES.md` is the ordering this replaced.
+
 Four files describe this device in four vocabularies and none of them knows what the others say. `docs/PLAN/QUEUE.md` orders the work. The register says what is wrong with the code. The gap table says where the device stands against the market. The bracket plan proposes an order for the gap work. This file puts them side by side: where they name the same work, where they disagree about the same row, and what order the whole thing goes in.
 
 It changes none of the four. The queue keeps its order and its numbers. No bracket item becomes a queue item. No row number here is invented: every one is copied from the file that owns it, and every figure carries the commit it was counted at.

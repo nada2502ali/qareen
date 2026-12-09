@@ -14,7 +14,7 @@ below is not done until its check fails when the tree violates it.
 A1 to A10 read the layout report, P1 and P2 read the pixels, T1 to T5 cover text that is
 cut, past an edge, or drawn in a face with no glyph for it, and T6 is the snapping rule
 (D93) that a page ends on a whole row or a whole line. `make layout`, `make sweep` and
-`make tests` run them, and the sweep is green at 128 frames with no exclusions.
+`make tests` run them, and the sweep is green on every board the manifests declare, excluding any board with no panel size (the frame count is a property of a run, so the sweep prints it and this page does not).
 
 ## The ten to copy, and the check for each
 
