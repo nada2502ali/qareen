@@ -69,6 +69,7 @@ Two kinds of closure, kept apart on purpose. **Measured** means I ran it in the 
 4. **A probe must be able to fail.** It writes outside the tree or restores it in the same command, `git status --porcelain` is empty before any measurement is quoted, and a plant is evidence only once shown to move the thing it measures.
 5. **A number with a warning is usable; a number without one gets quoted by someone who did not read it.** Where a row's basis is stale, narrow, or inferred, the row says so in the row.
 6. **The tree's citations move; this document does not.** When a row closes, every citation of it in the tree is rewritten to "Qnnn closed:" and `check_citations.py` refuses the push until it is - but this file keeps the row's original wording and its original numbering of the code it quoted, because it is the record of what the audit said at that commit. A mechanical rewrite run over the whole tree will offer to change this file too; it is reverted, and the closure carries the correction instead. A record edited to match today is no longer evidence of anything.
+7. **A rule added to a gate that is already red cannot be watched going red for its own reason.** The plant discipline needs a green baseline: if the gate is failing for something else, the new rule's red is indistinguishable from the old failure, and the rule arrives untested while looking planted. Check the gate is green before you add to it, and if it is red, fix that first - it is also the gate that decides where every other green in the tree is worth anything.
 
 **Open (88).**
 
@@ -17121,3 +17122,24 @@ green with those lines in it is a report. The order is the list first, then the 
 for the ten, give the four a direction that moves, and only then wire it into the slow tier. `check_home_pages` is
 the one with the written reason already - the control harness copies the tree and the checker needs a built harness
 in the copy, so a break-based control there would pass for the wrong reason until the checker builds its own binary.
+
+## Q584 - the gate that accounts for the proofs was red at HEAD, and pushes went past it (high, found and closed 2026-12-10)
+
+`check_cbmc.py` reported eight harnesses - `authority.c`, `fill/fill_proof.c`, `fill/gate_tip.c`, `fill/w3.c`,
+`gate_per_effect.c`, `gate_proof.c`, `gate_symbolic.c`, `radio.c` - as "not run by any cbmc step and not declared in
+NOT-PROOFS: a proof nobody runs is a green nobody earned". They are all run: the workflow's cbmc job runs
+`sh host/tests/cbmc/run.sh`, which derives its bounds from the claim table and runs every proof with
+`--unwinding-assertions`. The checker's model of "run" was a `cbmc` line in the workflow, and it was never updated
+when the job was consolidated into `run.sh`, so the gate has been red while the job it audits has been green.
+
+**What it cost.** The gate is not in the push set; it runs in CI and as `make cbmc-check`. A red gate that nobody
+reads is worse than an absent one, because the eight harnesses sit in the tree looking like coverage and the one
+instrument that would say whether they run had stopped speaking. Every other green in that workflow was worth less
+while this one was red, which is why it went first.
+
+**The fix, and why this way.** Not NOT-PROOFS and not eight new workflow steps: the harnesses are run, by one
+command, and declaring them unrun would have been a false statement about a working proof suite. `check_cbmc.py`
+now reads `run.sh` as the run list and holds it to the same two requirements it holds the workflow to - a bound
+assertion on every proof, and no harness outside the list unless NOT-PROOFS declares it. Planted twice: dropping the
+radio proof from `run.sh` brings back "not run by any cbmc step", and dropping its `--unwinding-assertions` brings
+back "a bound that is too small reads like a proof".

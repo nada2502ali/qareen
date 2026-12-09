@@ -54,6 +54,30 @@ def main():
         for m in re.finditer(r"(?:host/tests/cbmc/|cbmc/)?([A-Za-z0-9_/]+\.c)", step):
             run_names.add(pathlib.Path(m.group(1)).name)
 
+    # Q584 closed: the workflow used to carry a cbmc line per proof and now runs one command, run.sh, which derives
+    # the bounds from the tables. This checker still looked for the lines, so it reported eight harnesses as "not run
+    # by any cbmc step" while the job that runs them was green - a gate that is red at HEAD and read past is a gate
+    # that has stopped meaning anything, and every other green in that job is worth less because of it. run.sh is the
+    # run list now, and it is read with the same two requirements: a bound assertion on every proof, and no harness
+    # outside the list unless NOT-PROOFS declares it.
+    runner = CBMC / "run.sh"
+    run_steps = []
+    if runner.exists():
+        for ln in runner.read_text().splitlines():
+            if ln.lstrip().startswith("#") or " cbmc " not in " " + ln:
+                continue
+            run_steps.append(ln)
+            if "--unwinding-assertions" not in ln:
+                problems.append("a proof in run.sh has no --unwinding-assertions, so a bound that is too small "
+                                "reads like a proof: " + ln.strip()[:90])
+            for m in re.finditer(r"([A-Za-z0-9_/]+\.c)", ln):
+                run_names.add(pathlib.Path(m.group(1)).name)
+    else:
+        problems.append("no host/tests/cbmc/run.sh - the proofs' run list is missing, and a checker with no run "
+                        "list measures nothing")
+    if not run_steps:
+        problems.append("run.sh names no cbmc command - an empty run list is not a pass")
+
     skip = declared()
     for path in sorted(CBMC.rglob("*.c")):
         rel = path.relative_to(CBMC).as_posix()
@@ -71,8 +95,8 @@ def main():
         for p in problems:
             print("check_cbmc: " + p)
         return 1
-    print("check_cbmc: %d harnesses, %d cbmc steps, every step asserts its bound"
-          % (len(list(CBMC.rglob("*.c"))), len(steps)))
+    print("check_cbmc: %d harnesses, %d cbmc steps in the workflow and %d in run.sh, every step asserts its bound"
+          % (len(list(CBMC.rglob("*.c"))), len(steps), len(run_steps)))
     return 0
 
 
