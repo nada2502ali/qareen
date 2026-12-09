@@ -3543,3 +3543,13 @@ every token signed before the change either fails verification or needs a re-sig
 of getting that wrong is a device that refuses everything on a card that was fine yesterday. Cost to reverse: move
 the three call sites onto an effect kind once a re-signing ceremony exists, and delete the record type and its
 checker. He can overturn this.
+
+**D137. A plant that does not apply is a failed proof, not a pass. (2026-12-09)**
+The selftest for the scope-transition checker replaced text in a copy of the source to build each broken variant, and
+three of the five replacements named lines that were not in the file - so the variants were the real file, the checker
+correctly passed them, and the selftest reported only that the unmodified file was fine. It looked like a passing
+selftest and proved nothing about three of its five cases, which is the same defect as a checker that cannot fail, one
+level up: an instrument whose broken input was never actually broken. Every plant now asserts that the text it names
+is present before it builds the variant, and the assertion fires when a later change to the source moves the line -
+which is what happened when the origin field landed and the plant text no longer matched. Cost to reverse: none worth
+having; a plant that cannot state what it broke is a comment.
