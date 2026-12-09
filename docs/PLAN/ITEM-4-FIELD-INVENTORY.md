@@ -279,3 +279,14 @@ the gate holds rather than a sentence in this doc:
     nvs:sta_ssid | none | dead: stored at hb_netmgr.c:157, cleared at :165, and never read back
 
 The totals with both stores: 68 fields, 19 device, 0 offdevice, 34 none, 15 unknown.
+
+## The two counts, settled by the audit
+
+The register patch of 56f92e0 decided the question this doc raised: the table counts per schema, not per distinct key
+name, because the finding's question is per record - a name in metadata and the same name in the index are two
+promises to two different readers, and collapsing them hides the record that has no reader at all. A distinct-name
+count answers a different question and belongs beside it as a second figure, never instead of it. This inventory is
+that second figure: 52 distinct record names, 68 with the config store's keys.
+
+The same patch corrected its own stale counts (Q509), gave `n` and `ms` the two obligations the missing reader would
+have carried (Q510), and verified the zero in the offdevice column rather than relaying it (Q511).
