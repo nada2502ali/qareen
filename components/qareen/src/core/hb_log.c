@@ -139,6 +139,17 @@ uint32_t hb_log_open_failures(void)
     return n;
 }
 
+/* Q298: the page's word for the card's state, in one place. It was an if-chain inside the Logs page, so the only
+ * thing that could check it was a frame, and a frame is a reading. The page calls this now, and so does the suite
+ * that makes the file unopenable - the instrument sees the string the page draws rather than one that resembles it. */
+const char *hb_log_state_word(void)
+{
+    if (!hb_log_persist_enabled()) return "off";
+    if (hb_log_persisting()) return "on";
+    if (hb_log_open_failures()) return "no file";
+    return "no room";
+}
+
 void hb_log_write(hb_log_level_t lvl, const char *tag, const char *fmt, ...)
 {
     if (!s_lock) return;

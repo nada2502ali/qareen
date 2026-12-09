@@ -14,11 +14,7 @@ static void refresh(void)
     char b[64];
     /* Q298: "on" is the card's answer. The page used to read the setting and the space floor, so a log whose
      * file could not be opened said "persist: on" while every line went nowhere. */
-    const char *state;
-    if (!hb_log_persist_enabled()) state = "off";
-    else if (hb_log_persisting()) state = "on";
-    else if (hb_log_open_failures()) state = "no file";
-    else state = "no room";
+    const char *state = hb_log_state_word();
     snprintf(b, sizeof(b), "persist: %s   dropped: %lu",
              state, (unsigned long)hb_log_dropped());
     hb_app_note(s_body, b, hb_log_open_failures() ? HB_C_WARN : HB_C_TXT2);
