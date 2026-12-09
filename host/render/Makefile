@@ -166,10 +166,10 @@ tests:
 	  case "$$libs" in *mbedcrypto*) \
 	    if [ ! -f $(MBED_SRC)/include/mbedtls/sha256.h ]; then \
 	      echo "suite $$(basename $$t .c): SKIPPED - it declares libs: mbedcrypto and the vendored tree at $(MBED_SRC) is not in this tree; run make -C host/render vendor"; \
-	      skipped=$$((skipped+1)); continue; fi; \
+	      skipped=$$((skipped+1)); rc=1; bad="$$bad $$(basename $$t .c)(no vendor tree)"; continue; fi; \
 	    if [ ! -f $(MBED_LIB) ]; then \
 	      echo "suite $$(basename $$t .c): SKIPPED - it declares libs: mbedcrypto and no archive is built at $(MBED_LIB); run make -C host/tests mbedcrypto"; \
-	      skipped=$$((skipped+1)); continue; fi; \
+	      skipped=$$((skipped+1)); rc=1; bad="$$bad $$(basename $$t .c)(no mbedcrypto archive)"; continue; fi; \
 	    extra="-I$(MBED_BUILD)/include -I$(MBED_SRC)/include $(MBED_LIB)";; esac; \
 	  case "$$libs" in *pthread*) extra="$$extra -pthread";; esac; \
 	  if ! $(CC) -O1 -g -Wall -Wextra -DHB_HOST_BUILD $(TEST_INCS) -o /tmp/hb-tests/$$(basename $$t .c) $$t $$deps $$extra; then \
@@ -189,6 +189,7 @@ tests:
 	[ -n "$$gfailed" ] || gfailed=" none"; \
 	[ -n "$$bad" ] || bad=" none"; \
 	printf 'tests: gates %d of %d ok; failed:%s\n' "$$gok" "$$gtotal" "$$gfailed"; \
+	[ $$skipped -eq 0 ] || printf 'tests: %d suite(s) skipped - a skip is a missing dependency, not evidence, and this run is not a pass because of it\n' $$skipped; \
 	printf 'tests: suites %d of %d ran, %d failed, %d skipped; failed:%s\n' \
 	  "$$ran" "$$total" "$$failed" "$$skipped" "$$bad"; \
 	exit $$rc

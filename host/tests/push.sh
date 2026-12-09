@@ -32,6 +32,13 @@ if [ -z "${fast// /}" ]; then
 fi
 # The suites run with the gates, not instead of them: the runner counts an empty suite list as a failure, and it
 # is right to - a run that proved nothing is not a pass.
+# Q515: the suites that declare a dependency are provisioned before they run. A skip now fails the run, so this is what
+# keeps an ordinary push green without teaching anyone to ignore a skip - and a dependency that cannot be built refuses
+# the push here, by name, instead of turning nineteen suites into passes that ran nothing.
+if ! make -s -C "$root/host/tests" mbedcrypto >/tmp/push-mbedcrypto.log 2>&1; then
+  echo "push: refused - the mbedcrypto archive the suites declare could not be built; see /tmp/push-mbedcrypto.log"
+  exit 1
+fi
 if ! make -s -C "$root/host/render" tests GATES="$fast"; then
     echo "push: refused - the fast gate set is red. A push gate that lets a red set out is a build check with a"
     echo "push: misleading name; fix the set and push again."
