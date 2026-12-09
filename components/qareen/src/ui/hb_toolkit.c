@@ -793,9 +793,12 @@ lv_obj_t *hb_tile(lv_obj_t *parent, const hb_geo_out_t *g, const hb_tile_cfg_t *
     tile_ctx_t *c = (tile_ctx_t *)lv_malloc(sizeof *c);
     if (!c) { lv_obj_delete(o); return NULL; }
     memset(c, 0, sizeof *c);
-    // The badge is set one size under the micro face: it has to sit beside a name
-    // in a 90 px cell, and at 14 px "UNPROV" alone is 60 px.
-    c->sf = hb_font_for_cell(10);
+    // Q565: the face the badge is measured in is the face it is drawn in, chosen here, once, before any of the
+    // measurements below. It used to be measured in a fixed 10 px face and then drawn in the micro face
+    // (assigned again further down), which is the same object on every shipped board and a different one on class L -
+    // a badge sized for one font and set in another. The badge still sits one size under the micro face's own line
+    // height, so it fits beside a name in a 90 px cell.
+    c->sf = hb_font_for_cell(g->face->micro.cell_h);
     // The badge gets the full state word when it fits in 55 percent of the cell,
     // and the register's short form when it does not. Either way it is the
     // register's vocabulary, not a word this screen invented.
@@ -860,7 +863,8 @@ lv_obj_t *hb_tile(lv_obj_t *parent, const hb_geo_out_t *g, const hb_tile_cfg_t *
     c->locked = locked;
     c->selected = cfg->selected;
     c->icon = hb_px_icon(cfg->icon, g->icon_px, &c->icon_scale);
-    c->sf = hb_font_for_cell(g->face->micro.cell_h);
+    /* Q565: c->sf is already the micro face - set once, above, before the badge was measured. Re-assigning it here was
+     * the second copy of the same decision, and the two disagreed on class L. */
     c->pad = g->pad;
     c->gap = g->gap;
     c->icon_px = g->icon_px;
