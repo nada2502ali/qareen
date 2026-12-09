@@ -3488,3 +3488,9 @@ What this does not decide: moving a physical unit to development-mode encryption
 decision at that time, taken on that unit with the ceremony in front of him, not something this tree may do on its
 own. `docs/RECOVERY.md` stays true for every unit this firmware ships to, and the release target in D35, D36 and D42
 is what has to exist before any unit is put through it.
+
+**D131. The trusted key is replaced from the console, on his reading. (2026-12-09)**
+`trust replace <key id> <reason>` reads `inbox/trust.pem`, needs a reason, goes through the PIN and the gate (which
+records the elevation, D37), writes the chain record before the store, and refuses when the record cannot be written.
+A sentence in the product that promises an action must have that action. Cost to reverse: delete the command and the
+sentence that points to it; the trust module is unchanged. He can overturn this.

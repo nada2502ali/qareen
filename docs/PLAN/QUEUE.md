@@ -555,7 +555,7 @@ reference is not a caller the gate counts. Either the call is inside a path the 
 is a caller and `check_callers` should learn to see it), or it is dead. Read `app_mission.c` first; this is the one of
 the fifteen most likely to be the check's blind spot rather than the tree's.
 
-**11p. Nothing can replace a trusted key.** `tree` **State:** open. `hb_trust_replace()` (`hb_trust.c:244`) has no
+**11p. Nothing can replace a trusted key.** `tree` **State:** open. Study, plan and review: `docs/PLAN/ITEM-11P.md`. `hb_trust_replace()` (`hb_trust.c:244`) has no
 caller, so a key can be trusted once and never rotated. That is either a deliberate limit to be written down in the
 trust module's header, or missing wiring on the trust screen. The answer decides whether the product can rotate a key
 at all.
