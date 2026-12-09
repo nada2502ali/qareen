@@ -331,6 +331,20 @@ done.
 other screen pattern measured before it would be measured against a bar that is about to change. Late cost: the
 other nine patterns get measured twice.
 **11. The effects the gate only pretends to decide.** `tree` **State:** open.
+**Where it stands at `57f3f09`.** Study at `57f3f09` re-derived the row's inventory and one of its four findings is
+closed: `CARD_WRITE` is gated on the web path (`hb_web.c:231`, Q353 landed after this row was written) and its outcome
+record names the authority. Of the three left, none is an ungated capability - `RADIO_TX` maps to `C13`, which the
+register declares refused; `IR_TX` maps to `C15`, which the register declares a stub; `ERASE` names no claim at all.
+So the row is an enum and a gate header that claim to decide twelve effects when three of them are effects the product
+has decided not to perform.
+**The reading taken (`docs/PLAN/ITEM-11-PLAN.md`).** The gate decides effects whose content or target comes from an
+authority outside the device; the device's own record-keeping writes (log, evidence, store, baseline) are not effects,
+because gating them would make the device unable to write the record that allowed the write. `CARD_WRITE` therefore
+means a card write whose payload an authority supplied, and the inbox upload is the only such path. `ERASE` leaves the
+enum: no implementation, no caller, no register row. `RADIO_TX` and `IR_TX` stay and are refused for every authority,
+because the register names them. **Cost to reverse:** a line or two in a table the compiler static-asserts against
+`HB_EFFECT__COUNT`; removing `ERASE` is undone by adding its two rows back, and a future erase cannot compile without
+them.
 At `7aa811e` the gate decides four effects: `SCOPED_APP`, `GPIO_DRIVE`, `CONSOLE_WRITE`, `LOCK_SET`. `RADIO_TX`
 has no call site (a comment at `hb_hal_wifi.c:143` says it is "not a default"), `CARD_WRITE` is recorded with
 `HB_OK` on the web path rather than gated (`hb_web.c:323,342`, with the proof string "ungated: management token"),

@@ -1,0 +1,92 @@
+# Item 11 plan - what the gate decides, and how the tree proves it
+
+From `docs/PLAN/ITEM-11-STUDY.md` at `57f3f09`. The study found the row's premise stale: `CARD_WRITE` is
+gated, and of the three left none is an ungated capability (`RADIO_TX` is refused by the register,
+`IR_TX` is a register stub, `ERASE` names no claim). This plan is written against what the tree is
+now, not against the row's wording.
+
+## The reading this plan takes
+
+**The gate decides effects whose content or target comes from an authority outside the device.** That
+is the line, and it is a line the tree already draws without saying it:
+
+- an app launch, because a scope decides which apps an engagement may use (`SCOPED_APP`);
+- a GPIO drive, a console write, a lock change, because a person or a token asks for them
+  (`GPIO_DRIVE`, `CONSOLE_WRITE`, `LOCK_SET`);
+- a card write whose payload arrived from the network, because the payload is somebody else's
+  (`CARD_WRITE`, `hb_web.c:231`);
+- the six actions the register refuses (`DEAUTH`, `JAM`, `CRED_CAPTURE`, `FLOOD`, `RADIO_TX`, `IR_TX`).
+
+The device's own bookkeeping writes are **not** effects: the log (`hb_log.c`), the evidence chain
+(`hb_evidence.c`), the store (`hb_store.c`), the baseline (`hb_baseline.c`). They are how the device
+records what it decided. Gating them would make the device unable to write the record that allowed
+the write, and a gate whose own record needs a token is a gate that cannot be audited after a refusal.
+
+Consequences, taken as decisions:
+
+1. **`CARD_WRITE` means a card write whose payload an authority supplied.** The inbox upload is the
+   only such path in the tree and it is gated. The other five `fopen(...,"wb")` sites are the device's
+   own record-keeping and stay ungated, by this reading, not by omission. Recorded in the queue row.
+2. **`ERASE` leaves the enum.** No implementation, no caller, and no claim in `hb_claims.h` describes
+   it, so it is a member that no authority can reach and no register row explains. Both
+   `HB_EFFECT_AUTH_LIST` and `HB_EFFECT_TARGET_LIST` are static-asserted against `HB_EFFECT__COUNT`, so
+   removing it is two lines and the compiler enforces the rest. Cost to reverse: add the two rows back
+   plus the claim row it should have had; a future erase cannot land without them, because the static
+   asserts refuse to compile.
+3. **`RADIO_TX` and `IR_TX` stay, refused for every authority.** The register names them (`C13`
+   `HB_DEC_REFUSED`, `C15` `HB_DEC_STUB`), so they are the place a future call site must pass, and the
+   gate must refuse them for every authority rather than falling through to a class that allows them.
+   Today they are refused because nothing calls them, which is not the same fact.
+4. **`BASELINE_SET` stays recorded-only.** The queue row already argues it: it cannot act on the world,
+   it narrows what the device alerts on, and the record is what keeps it honest.
+
+## The proof this row owes: no sixth write path
+
+The row's own question, answered by an instrument rather than by a reading:
+
+**`host/render/check_effects.py`**, a source-level checker with three rules.
+
+- **Rule 1, every effect is decided or declared refused.** Every member of `hb_effect_t` either has a
+  call site of `hb_gate_check*` / `hb_effect_run_gated` / `hb_effect_record` in `src/`, or appears in a
+  declared list of effects the product refuses by decision. An effect in neither list fails, named.
+- **Rule 2, the refused ones refuse every authority.** For each effect in the refused list, the gate's
+  decision is `HB_GATE_DENY` for each of the four authorities. This is a runtime assertion in the host
+  harness (`test_effect.c`), not a reading of the switch: a table row that accepts `HB_AUTH_PASSIVE`
+  by accident is exactly the failure mode the register's comment warns about.
+- **Rule 3, every world-writing HAL call is inside a gated body.** For each `hb_hal_*` function that
+  writes to the world (`hb_hal_gpio_write`, `hb_hal_ir_send_nec`, and any added later, derived from
+  the headers by a naming rule rather than a hand list), every call site must sit in a function that
+  is passed to `hb_effect_run_gated` in the same file, or the call site fails with its file and line.
+  The check is textual on purpose: it answers "which function contains this call", which is a fact
+  about the source, and it cannot be satisfied by a fixture that builds the precondition.
+
+Red first, all three:
+
+- Rule 1: delete `hb_effect_run_gated(HB_EFFECT_GPIO_DRIVE, ...)` from `app_gpio.c` → `GPIO_DRIVE`
+  fails as undecided and undeclared.
+- Rule 2: add `HB_AUTH_PASSIVE` to `RADIO_TX`'s row in `HB_EFFECT_AUTH_LIST` → the runtime assertion
+  fails on the authority that now gets through.
+- Rule 3: move `hb_hal_gpio_write()` out of `body_drive` into `app_gpio.c`'s option handler → the
+  checker names the call site and the function that no longer gates it.
+
+## What this row does not do
+
+- It does not gate the device's own record-keeping writes, by decision 1.
+- It does not implement `ERASE`, `RADIO_TX` or `IR_TX`. Refusing to perform an action and refusing to
+  decide about it are different, and only the second is this row.
+- It does not change the token work. It establishes what a token would be stopping, which is the row's
+  own "why here".
+
+## Steps
+
+1. `ERASE` out of the enum, the two lists and the switch; build.
+2. `RADIO_TX` and `IR_TX` refused for every authority in `hb_gate_check_target`, with the reason at the
+   table row; the host test asserts all four authorities.
+3. `check_effects.py` with the three rules and its self-test; `effects` gate on the self-test; sweep
+   and `make tests` clean.
+4. `docs/PLAN/ITEM-11-REVIEW.md`; queue row 11 closed with the numbers.
+
+## Cost to reverse
+
+Every decision above is a line or two in a table the compiler checks. The expensive one to undo would
+be gating the record-keeping writes, and that is the one this plan does not do.
