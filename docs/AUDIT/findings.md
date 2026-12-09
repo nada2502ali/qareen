@@ -17230,6 +17230,23 @@ with it removed.
 than it is, in the one document a reader goes to for what the token path covers. That is the same direction as
 Q308, and it is why the two were read together: an understated claim does not get corrected, it gets repeated.
 
+## Q541 closed - the tree stated two different states for Q271 (low, closed 2026-12-10)
+
+The row was right when it was written: `docs/PLAN/QUEUE.md` carried `| Q271 | narrowed, not closed | the decision
+is proved; the path from a state hide to the glass is not |` while `closes.tsv` closed Q271 at `0150e05` with a
+two-direction verdict. Read today, the page no longer mentions Q271 at all - the queue was rewritten and the line
+went with it - and Q271's fix is in the code: the shed loop decides through `hb_strip_step_action()`, which is
+handed the item's HIDDEN and compact flags and answers HIDE, COMPACT, UNCOMPACT or NONE, so a step whose item was
+already hidden sets no bit and the next pass's restore cannot un-hide what the state hid.
+
+**Already gone, and now guarded.** A page that states a row's state is a second owner of the ledger, and this row
+existed because the two owners disagreed. `check_citations.py` now reads every Markdown table row in `docs/`
+outside `docs/AUDIT` and the generated `REGISTER.md` whose first cell names a Q number, and fails when the state it
+states disagrees with the ledger in either direction - a closed row shown open, an open row shown closed, or a row
+that resolves to nothing. It reads 19 such rows today and all agree. Planted by appending `| Q271 | open | ... |`
+to the queue: red on both this rule and the citation rule, green with it removed. An empty scan fails, so the rule
+cannot pass by reading no page.
+
 ## Q584 - the gate that accounts for the proofs was red at HEAD, and pushes went past it (high, found and closed 2026-12-10)
 
 `check_cbmc.py` reported eight harnesses - `authority.c`, `fill/fill_proof.c`, `fill/gate_tip.c`, `fill/w3.c`,

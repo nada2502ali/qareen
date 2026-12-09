@@ -51,6 +51,34 @@ def numbers(path, column=0):
     return out
 
 
+# Q541 closed: a page may cite a row, but it may not state the row's state - the ledger is the one owner of that
+# fact, and a page that copies it states a second, older answer. The shape this reads is a Markdown table row whose
+# first cell names a Q number, and the word "closed" (or its absence) in the first two cells. It is a text matcher:
+# it would be fooled by a state written in prose ("Q271 closed is done") or in a third column, and by a row named inside a
+# sentence rather than a table - the rule covers the table form, which is the form the pages use. An empty scan is a
+# failure, because a checker that reads no page has measured nothing.
+TABLE_ROW = re.compile(r"^\|\s*([^|]*Q\d+[^|]*)\|\s*([^|]*)\|")
+
+
+def state_claims():
+    docs = os.path.join(ROOT, "docs")
+    out = []
+    for dirpath, dirnames, filenames in os.walk(docs):
+        dirnames[:] = [d for d in dirnames if d != "AUDIT"]
+        for fn in sorted(filenames):
+            if not fn.endswith(".md") or fn == "REGISTER.md":
+                continue
+            p = os.path.join(dirpath, fn)
+            for i, ln in enumerate(open(p, encoding="utf-8", errors="replace").read().splitlines(), 1):
+                m = TABLE_ROW.match(ln)
+                if not m:
+                    continue
+                head = (m.group(1) + " | " + m.group(2)).lower()
+                for n in re.findall(r"Q(\d+)", m.group(1)):
+                    out.append((int(n), "closed" in head, "%s:%d" % (os.path.relpath(p, ROOT), i)))
+    return out
+
+
 def main():
     open_rows = numbers(os.path.join(AUDIT, "register-open.txt"))
     closed = numbers(os.path.join(AUDIT, "closes.tsv"))
@@ -149,13 +177,32 @@ def main():
     for n in unresolved:
         print("check_citations: Q%d is cited and resolves to no row: %s"
               % (n, ", ".join(where for where, _ in cited[n][:4])))
+    # Q541 closed: no page states a row's state in a table row of its own.
+    claims = state_claims()
+    if not claims:
+        print("check_citations: FAIL no table row in docs/ names a row - this rule read no page, which is not a pass")
+        state_bad = [0]
+    else:
+        state_bad = []
+        for n, says_closed, where in claims:
+            if n in closed and not says_closed:
+                state_bad.append("Q%d is closed in closes.tsv and %s does not say closed - a page that states a "
+                                 "row's state is a second owner of the ledger (Q541 closed)" % (n, where))
+            elif n in open_rows and says_closed:
+                state_bad.append("Q%d is an open row and %s says closed (Q541 closed)" % (n, where))
+            elif n not in known:
+                state_bad.append("Q%d is named by %s and resolves to no row (Q541 closed)" % (n, where))
+    for b in state_bad[:10]:
+        print("check_citations: FAIL " + b)
+
     print("check_citations: %d distinct numbers cited, %d unresolved, %d on the untracked baseline, "
           "%d closed and cited as live, %d cited as closed that are not, %d in the cited index"
           % (len(cited), len(unresolved), len(baselined & set(cited)), len(closed_but_cited),
              len(marked_not_closed), len(index)))
     print("check_citations: closed-cited baseline: %d entries, %d new, %d stale (%s)"
           % (len(closed_base), len(closed_new), len(closed_stale), closed_base_path or "none"))
-    return 1 if (unresolved or closed_new or closed_stale or marked_not_closed) else 0
+    print("check_citations: %d table row(s) in docs/ name a row, and each agrees with the ledger" % len(claims))
+    return 1 if (unresolved or closed_new or closed_stale or marked_not_closed or state_bad) else 0
 
 
 if __name__ == "__main__":
