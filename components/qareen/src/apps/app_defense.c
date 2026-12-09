@@ -5,6 +5,7 @@
 #include "hb_log.h"
 #include "hb_rsn.h"
 #include "hb_detect.h"
+#include "hb_findings.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -93,13 +94,19 @@ static void frame_cb(const uint8_t *f, int len, int8_t rssi)
      * from the code the host suite tests (Q14). Counting frames is not a rule and
      * stays here; deciding that two BSSIDs carrying one SSID is a twin is. */
     {
-        hb_finding_t found[4];
+        /* Q418: every finding the engine produces is stored, and none is filtered here. This used to keep four rules
+         * and drop the rest at the call site, so five of the seven rules could fire on a real network and the page
+         * would say nothing - a heading that says the device detects, over a count that had already decided what
+         * counts. The store keeps a bounded ring of the full findings and an exact count per rule. */
+        hb_finding_t found[HB_RULE_COUNT];
         const size_t nf = hb_detect_feed_raw(f, (size_t)len, rssi, 0, now_ms(),
                                              found, sizeof found / sizeof found[0]);
-        for (size_t k = 0; k < nf; k++)
+        for (size_t k = 0; k < nf; k++) {
+            hb_findings_add(&found[k], now_ms());
             if (found[k].rule == HB_RULE_TWIN_BSSID || found[k].rule == HB_RULE_TWIN_SEC ||
                 found[k].rule == HB_RULE_TWIN_BASELINE || found[k].rule == HB_RULE_OPEN_DOWNGRADE)
                 s_twin++;
+        }
     }
     if (sub != 8) return;
 
@@ -153,6 +160,7 @@ static hb_result_t start_monitor(void)
         return hb_app_refuse(what);
     }
     s_deauth = s_beacon = s_frames = s_twin = 0;
+    hb_findings_reset();
     s_pmf_capable = s_pmf_required = s_sae = 0;
     s_nssid = 0;
     s_nbss = 0;
@@ -213,8 +221,44 @@ static void refresh(void)
     hb_app_row(s_list, "Beacons", b, HB_C_TXT);
     snprintf(b, sizeof(b), "%lu", (unsigned long)s_deauth);
     hb_app_row(s_list, "Deauth / disassoc", b, s_deauth ? HB_C_DANGER : HB_C_TXT);
-    snprintf(b, sizeof(b), "%lu", (unsigned long)s_twin);
-    hb_app_row(s_list, "2nd BSSID", b, s_twin ? HB_C_WARN : HB_C_TXT);
+    /* Q418: the rules, not a summary of four of them. "Rules fired" carries the denominator, so an empty list
+     * below cannot read as "this device detects nothing": it reads as none of the seven having fired yet. */
+    {
+        unsigned fired = 0;
+        for (int r = 0; r < HB_RULE_COUNT; r++)
+            if (hb_findings_count_rule((hb_rule_t)r)) fired++;
+        snprintf(b, sizeof(b), "%u of %u", fired, (unsigned)HB_RULE_COUNT);
+        hb_app_row(s_list, "Rules fired", b, fired ? HB_C_WARN : HB_C_TXT2);
+        snprintf(b, sizeof(b), "%lu", (unsigned long)hb_findings_total());
+        hb_app_row(s_list, "Findings", b, hb_findings_total() ? HB_C_WARN : HB_C_TXT2);
+        for (int r = 0; r < HB_RULE_COUNT; r++) {
+            const uint32_t n = hb_findings_count_rule((hb_rule_t)r);
+            if (!n) continue;
+            /* The count is the fact; the name beside it is the newest one that rule saw, cut to what a 170 px row
+             * holds. A count with no name answers "how many" and not "what", and the store keeps both. */
+            hb_finding_t latest;
+            if (hb_findings_latest((hb_rule_t)r, &latest) && latest.ssid[0])
+                snprintf(b, sizeof(b), "%lu  %.12s", (unsigned long)n, latest.ssid);
+            else
+                snprintf(b, sizeof(b), "%lu", (unsigned long)n);
+            hb_app_row(s_list, hb_rule_name((hb_rule_t)r), b, HB_C_WARN);
+        }
+        hb_finding_t newest[1];
+        if (hb_findings_list(newest, 1) == 1) {
+            char line[96];
+            snprintf(line, sizeof line, "Newest: %s on '%s' - %lu frame(s) in %lu ms.",
+                     hb_rule_name(newest[0].rule), newest[0].ssid[0] ? newest[0].ssid : "a hidden network",
+                     (unsigned long)newest[0].count, (unsigned long)newest[0].window_ms);
+            hb_app_note(s_list, line, HB_C_TXT2);
+        }
+        if (hb_findings_dropped()) {
+            char note[128];
+            snprintf(note, sizeof note,
+                     "Detail for %lu finding(s) was dropped to keep the store small; the counts above are exact.",
+                     (unsigned long)hb_findings_dropped());
+            hb_app_note(s_list, note, HB_C_TXT2);
+        }
+    }
     // What this network makes visible. PMF required means a forged deauth is
     // dropped before this radio can count it: the detector is blind here, by
     // technology and not by bug.

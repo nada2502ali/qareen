@@ -1,0 +1,79 @@
+/* Q418: see hb_findings.h. No allocation, no LVGL, no clock of its own: the caller passes the timestamp it uses for
+ * the frames it fed, so a host suite and the device window on the same unit. */
+#include "hb_findings.h"
+#include <string.h>
+
+typedef struct {
+    hb_finding_t f;
+    uint32_t ts_ms;
+} entry_t;
+
+static entry_t s_ring[HB_FINDINGS_RING];
+static size_t s_head;        /* next write */
+static size_t s_len;
+static uint32_t s_per_rule[HB_RULE_COUNT];
+static uint32_t s_total;
+static uint32_t s_dropped;
+
+void hb_findings_reset(void)
+{
+    memset(s_ring, 0, sizeof s_ring);
+    memset(s_per_rule, 0, sizeof s_per_rule);
+    s_head = s_len = 0;
+    s_total = s_dropped = 0;
+}
+
+bool hb_findings_add(const hb_finding_t *f, uint32_t ts_ms)
+{
+    if (!f) return true;
+    if ((unsigned)f->rule >= (unsigned)HB_RULE_COUNT) return true;
+    /* The count first, because it is the fact that survives the ring: a rule that fires more often than the ring
+     * can hold is exactly the rule a person needs a count for. */
+    s_per_rule[f->rule]++;
+    s_total++;
+    bool kept = true;
+    if (s_len == HB_FINDINGS_RING) {
+        /* The next write lands on the oldest entry, which is what makes room: the head does not move first, or the
+         * ring would skip a slot and lose the newest finding instead of the oldest. */
+        s_dropped++;
+        kept = false;
+        s_len--;
+    }
+    s_ring[s_head].f = *f;
+    s_ring[s_head].ts_ms = ts_ms;
+    s_head = (s_head + 1) % HB_FINDINGS_RING;
+    if (s_len < HB_FINDINGS_RING) s_len++;
+    return kept;
+}
+
+uint32_t hb_findings_count_rule(hb_rule_t r)
+{
+    if ((unsigned)r >= (unsigned)HB_RULE_COUNT) return 0;
+    return s_per_rule[r];
+}
+
+uint32_t hb_findings_total(void) { return s_total; }
+uint32_t hb_findings_dropped(void) { return s_dropped; }
+
+size_t hb_findings_list(hb_finding_t *out, size_t max)
+{
+    if (!out || max == 0) return 0;
+    size_t n = 0;
+    for (size_t i = 0; i < s_len && n < max; i++) {
+        const size_t at = (s_head + HB_FINDINGS_RING - 1 - i) % HB_FINDINGS_RING;
+        out[n++] = s_ring[at].f;
+    }
+    return n;
+}
+
+bool hb_findings_latest(hb_rule_t r, hb_finding_t *out)
+{
+    for (size_t i = 0; i < s_len; i++) {
+        const size_t at = (s_head + HB_FINDINGS_RING - 1 - i) % HB_FINDINGS_RING;
+        if (s_ring[at].f.rule == r) {
+            if (out) *out = s_ring[at].f;
+            return true;
+        }
+    }
+    return false;
+}
