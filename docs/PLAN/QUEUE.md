@@ -903,7 +903,7 @@ direction.
 *Why here:* it is the same product claim item 4 is about, one level down, and the rule that stops it growing is in
 place before the work starts rather than after.
 
-**38. `test_scope` failed once in the sweep and passed alone.** `tests` **State:** open.
+**38. `test_scope` failed once in the sweep and passed alone.** `tests` **State:** closed @ a771285.
 At `0e165e6`, in the first full `bash host/tests/push.sh` after the empty-gate-set change, `test_scope` failed inside
 the 56-suite sweep and passed on its own immediately afterwards: 17 passed, 0 failed, both times, with nothing changed
 between the two runs. It is the suite that reads the clock, and the run before it had 33 gates and 55 other suites
