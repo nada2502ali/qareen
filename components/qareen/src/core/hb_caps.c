@@ -11,7 +11,9 @@
 static const struct { const char *id; uint32_t needs; } s_needs[] = {
     { "wifi",     0 },
     { "ble",      0 },
-    { "subghz",   HB_DEV_SX1262 },
+    { "subghz",   HB_DEV_CC1101 },   /* Q342: the app draws the CC1101 status path and nothing else. Gated on the
+                                     * SX1262 it was hidden from the one board that carries the radio it reads, and
+                                     * appeared only on boards with a chip it never opens. */
     { "nfc",      HB_DEV_PN532 },
     { "ir",       HB_DEV_IR },
     { "gpio",     0 },

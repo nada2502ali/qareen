@@ -174,7 +174,7 @@ static inline const char *hb_decision_name(hb_decision_t d)
       "HB_PERM_NET_READ, which the BLE Lab declares, and a radio lease", \
       "hb_hal_ble_scan() is passive since D88: it never answers an advertiser, so a device that only replies to a scan request is not seen.")   \
     X("C12", "SUB-GHZ RX",          HB_DEC_STUB, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
-      "a CC1101 on the SPI bus: hb_hal_subghz_present() is false on every profile", \
+      "a CC1101 on the SPI bus: hb_hal_board probes the chip's VERSION register and reports the module when it answers, and hb_hal_subghz_present() answers that probe - so on a board with a working chip it is true. There is no receive path in this build", \
       "the app draws module status and nothing else. No frame path is written, so the claim is the absence of a receiver, not a receive.")   \
     X("C13", "SUB-GHZ TRANSMIT",    HB_DEC_REFUSED, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "nothing reaches it: the register is read before any other input", \

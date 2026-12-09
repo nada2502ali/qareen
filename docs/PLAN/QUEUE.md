@@ -754,7 +754,7 @@ byte-identical, so no claim about the intro may rest on them.
 ### Band 4: features (existing first, then one new)
 **24. The Sub-GHz receive path.** `tree`, then `card` to prove it **State:** open.
 C12 is a STUB: `app_subghz.c` draws module status and nothing else, there is no receive parser, and
-`hb_hal_subghz_present()` is false on every profile. This is the one capability in the matrix that is promised,
+`hb_hal_subghz_present()` answers the board's own probe: hb_hal_board reads the chip's VERSION register and reports the module when it answers, so on a board with a working CC1101 it is true. What is missing is the receive path, not the module. This is the one capability in the matrix that is promised,
 registered, and absent.
 *Why here:* of everything missing it is the one that changes what the device is. It is also the first place a
 "power" claim can be made honestly, because a received frame can be shown and counted.
