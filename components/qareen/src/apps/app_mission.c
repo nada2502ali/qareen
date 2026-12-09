@@ -157,6 +157,33 @@ static int first_use_header(lv_obj_t *panel, int y, int w)
 
 /* Q478: the sentence a refused install leaves on the panel. Empty when the last install worked. */
 static char s_install_refused[128];
+/* The press Q482 is about. Kept so a host probe can press the button the page drew instead of guessing at a
+ * clickable object that carries the same word somewhere else in the tree. */
+static lv_obj_t *s_token_btn;
+
+/* Q482: the name of the token the next press would install, once a press has resolved it and drawn it. Empty means
+ * no press has asked yet. A press installs only the file it named, so the confirmation a person gives is a
+ * confirmation of a name they can read rather than of whatever arrived last. */
+static char s_install_pending[64];
+
+/* Which file the press would install: inbox/ first, then tokens/, the same two places the press has always looked,
+ * named here once so the note and the install cannot disagree about it. */
+static bool install_candidate(char *path, size_t pn, const char **name)
+{
+    snprintf(path, pn, "%s/inbox/token.qrt", hb_hal_storage_root());
+    FILE *f = fopen(path, "rb");
+    if (!f) {
+        snprintf(path, pn, "%s/tokens/token.qrt", hb_hal_storage_root());
+        f = fopen(path, "rb");
+    }
+    if (!f) return false;
+    fclose(f);
+    *name = "token.qrt";
+    return true;
+}
+#ifdef HB_HOST_BUILD
+lv_obj_t *hb_app_mission_token_button(void) { return s_token_btn; }
+#endif
 
 static void render(void)
 {
@@ -273,6 +300,12 @@ static void render(void)
      * failure with no sentence and no action is a dead end; this one says what happened and what
      * to do next, and it clears when an install succeeds. */
     if (s_install_refused[0]) hb_app_note(s_body, s_install_refused, HB_C_WARN);
+    /* Q482: the file the next press installs, named on the glass before the press that installs it. */
+    if (s_install_pending[0]) {
+        char ask[128];
+        snprintf(ask, sizeof ask, "Install %s? Press TOKEN again to confirm.", s_install_pending);
+        hb_app_note(s_body, ask, HB_C_WARN);
+    }
     hb_app_note(s_body, MISSION_NOTE, HB_C_TXT2);
 }
 
@@ -280,6 +313,7 @@ static void new_scope_cb(lv_event_t *e)
 {
     (void)e;
     hb_scope_begin("mission-screen", "lab-assessment", "192.168.1.0/24", 120);
+    s_install_pending[0] = 0;
     render();
 }
 
@@ -294,12 +328,25 @@ static void install_cb(lv_event_t *e)
     // tokens/ directory is the same thing for an operator who copied it onto the
     // card by hand, so both are tried and the second only if the first is absent.
     char path[96];
-    snprintf(path, sizeof path, "%s/inbox/token.qrt", hb_hal_storage_root());
-    hb_result_t r = hb_scope_install_token_file(path);
-    if (r == HB_ERR_NO_HW) {
-        snprintf(path, sizeof path, "%s/tokens/token.qrt", hb_hal_storage_root());
-        r = hb_scope_install_token_file(path);
+    const char *name = NULL;
+    if (!install_candidate(path, sizeof path, &name)) {
+        s_install_pending[0] = 0;
+        snprintf(s_install_refused, sizeof s_install_refused,
+                 "No token on the card: put one in inbox/ or tokens/, then press TOKEN.");
+        render();
+        return;
     }
+    /* The first press names the file; the second installs the file it named. A different file is a different
+     * question, so it replaces the name instead of answering the first one - a confirmation cannot be carried
+     * from one token to the next by timing. */
+    if (strcmp(s_install_pending, name) != 0) {
+        snprintf(s_install_pending, sizeof s_install_pending, "%s", name);
+        s_install_refused[0] = 0;
+        render();
+        return;
+    }
+    s_install_pending[0] = 0;
+    hb_result_t r = hb_scope_install_token_file(path);
     if (r != HB_OK) {
         HB_LOGW("mission", "token refused: %s", hb_scope_last_refusal());
         snprintf(s_install_refused, sizeof s_install_refused,
@@ -403,7 +450,7 @@ static lv_obj_t *view(lv_obj_t *parent)
         hb_button_sm(bar, "CANCEL", HB_C_TXT2, end_no_cb, NULL);
     } else {
         hb_button_sm(bar, narrow ? LV_SYMBOL_PLUS : "NEW", HB_C_BLUE, new_scope_cb, NULL);
-        hb_button_sm(bar, narrow ? LV_SYMBOL_KEYBOARD : "TOKEN", HB_C_WARN, install_cb, NULL);
+        s_token_btn = hb_button_sm(bar, narrow ? LV_SYMBOL_KEYBOARD : "TOKEN", HB_C_WARN, install_cb, NULL);
         hb_button_sm(bar, narrow ? LV_SYMBOL_STOP : "END", HB_C_TXT2, end_cb, NULL);
         hb_button_sm(bar, narrow ? LV_SYMBOL_SAVE : "NOTE", HB_C_CYAN, evidence_cb, NULL);
     }

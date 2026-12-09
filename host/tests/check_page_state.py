@@ -101,18 +101,42 @@ def check_axes(board):
             fails.append("%s: a page with no axes band still reports %s" % (board, ln.split(":", 1)[1].strip()))
 
 
+def check_install(board):
+    """Q482: the first press names the file it would install, the second is the confirmation of that name."""
+    env = dict(os.environ)
+    env["HB_TRUST_SEED"] = "trusted"
+    os.environ["HB_TRUST_SEED"] = "trusted"
+    try:
+        out = run(board, ["installprobe"])
+    finally:
+        os.environ.pop("HB_TRUST_SEED", None)
+    if out is None:
+        return
+    if "token button: found" not in out:
+        fails.append("%s: the mission page drew no TOKEN button with a card mounted" % board)
+        return
+    first = line(out, "press 1:")
+    second = line(out, "press 2:")
+    if first and ("names_the_file=yes" not in first or "refused=yes" in first):
+        fails.append("%s: the first press installed without naming the file it installs: %s" % (board, first.strip()))
+    if second and "refused=yes" not in second:
+        fails.append("%s: the second press did not reach the install after the name was confirmed: %s"
+                     % (board, second.strip()))
+
+
 def main():
     for board in BOARDS:
         check_backfocus(board)
         check_press(board)
         check_homebuild(board)
         check_axes(board)
+        check_install(board)
     if fails:
         for f in fails:
             print("  FAIL " + f)
         print("page state: %d failure(s)" % len(fails))
         return 1
-    print("page state: ok - %d boards, focus, cycle, first tile and axes band" % len(BOARDS))
+    print("page state: ok - %d boards, focus, cycle, first tile, axes band and the install press" % len(BOARDS))
     return 0
 
 

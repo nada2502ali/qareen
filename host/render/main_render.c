@@ -1209,9 +1209,13 @@ static bool focus_visible(lv_obj_t *o);
 static void dump_labels(lv_obj_t *o, int depth)
 {
     if (!o || depth > 8) return;
-    if (lv_obj_check_type(o, &lv_label_class))
-        printf("  %*slabel '%s'%s\n", depth * 2, "", lv_label_get_text(o),
-               focus_visible(o) ? "" : " (hidden)");
+    const char *cls = lv_obj_check_type(o, &lv_label_class) ? "label"
+                    : lv_obj_check_type(o, &lv_button_class) ? "button" : "obj";
+    char text[64] = "";
+    if (lv_obj_check_type(o, &lv_label_class)) snprintf(text, sizeof text, " '%s'", lv_label_get_text(o));
+    printf("  %*s%s%s%s%s\n", depth * 2, "", cls, text,
+           lv_obj_has_flag(o, LV_OBJ_FLAG_CLICKABLE) ? " clickable" : "",
+           focus_visible(o) ? "" : " (hidden)");
     for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) dump_labels(lv_obj_get_child(o, i), depth + 1);
 }
 
@@ -1942,7 +1946,8 @@ int main(int argc, char **argv)
         settle(260);
         printf("trust state: %d, storage root '%s', page '%s'\n", (int)hb_trust_state(),
                hb_hal_storage_root(), hb_ui_current_app());
-        lv_obj_t *btn = find_labelled(lv_screen_active(), "TOKEN");
+        extern lv_obj_t *hb_app_mission_token_button(void);
+        lv_obj_t *btn = hb_app_mission_token_button();
         printf("token button: %s%s\n", btn ? "found" : "MISSING",
                btn ? (lv_obj_has_flag(btn, LV_OBJ_FLAG_CLICKABLE) ? " clickable" : " NOT clickable") : "");
         for (int press = 1; btn && press <= 2; press++) {
