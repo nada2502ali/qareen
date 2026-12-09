@@ -24,7 +24,14 @@ def gate_names(root):
     mk = os.path.join(root, "host/render/Makefile")
     text = open(mk, encoding="utf-8").read()
     block = text.split("GATES :=", 1)[1].split("\n\n", 1)[0]
-    return set(re.findall(r"check_([a-z_]+)\.py", block))
+    # A gate can name other checkers as arguments: negative-controls runs its plants through --only, and that list
+    # names all 41. A checker merely mentioned in another gate's arguments is not wired - it does not run in the
+    # fast set - and counting it would retire its baseline line while nothing runs it, which is a green number that
+    # is not true. Only the command each gate actually runs counts.
+    names = set()
+    for entry in block.splitlines():
+        names |= set(re.findall(r"check_([a-z_]+)\.py", entry.split("--only", 1)[0]))
+    return names
 
 
 def baseline():

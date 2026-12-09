@@ -670,7 +670,11 @@ def run_checker(tree, name):
 def copy_tree(tree, dest):
     # The device build tree (hundreds of MB) and generated notes are not what any checker reads; copying them per
     # plant made one run write over 13 GB and time out.
-    shutil.copytree(tree, dest, symlinks=True, ignore=shutil.ignore_patterns("build", "graphify-out", "__pycache__"))
+    # dirs_exist_ok: make_work hands this a directory mkdtemp has already made, and the first version of the shared
+    # copy raised FileExistsError there every time - so the shared shape never ran, every plant still got its own
+    # copy, and the run that "measured" it was measuring the shape it was meant to replace.
+    shutil.copytree(tree, dest, symlinks=True, dirs_exist_ok=True,
+                    ignore=shutil.ignore_patterns("build", "graphify-out", "__pycache__"))
     # build/ is 378 MB of device build output and is not copied, but the one file in it the harness needs is the
     # generated header the render is compiled against. Without it every plant that rebuilds the harness failed with
     # an undeclared identifier in the middle of hb_input_indev.c, which is a copy that cannot build rather than a
