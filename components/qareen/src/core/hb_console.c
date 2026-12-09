@@ -230,6 +230,9 @@ static void run(char *line)
                             : vr == HB_ERR_CHAIN_UNREADABLE ? "CHAIN STATE UNREADABLE (the state at the new path opened and could not be read; the copy in the case directory is still on the card)"
                             : vr == HB_ERR_IMAGE_HASH ? "CHAIN BROKEN (an artifact does not hash to its record)"
                             : "CHAIN BROKEN";
+        char ro[112];
+        if (hb_evidence_case_readonly(ro, sizeof ro))
+            printf("case %s: READ-ONLY (%s)\n", hb_evidence_case(), ro);
         printf("case %s: %s (%s)\n", hb_evidence_case(), verdict, why);
         return;
     }
@@ -237,6 +240,9 @@ static void run(char *line)
         uint8_t head[HB_CHAIN_HASH_LEN];
         uint32_t cnt = 0;
         hb_evidence_chain_head(head, &cnt);
+        char ro2[112];
+        if (hb_evidence_case_readonly(ro2, sizeof ro2))
+            printf("case %s: READ-ONLY (%s)\n", hb_evidence_case(), ro2);
         printf("case %s: %u records, head ", hb_evidence_case(), (unsigned)cnt);
         for (int i = 0; i < 8; i++) printf("%02x", head[i]);
         printf("...\n");

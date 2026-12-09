@@ -14,6 +14,10 @@
 hb_result_t hb_evidence_init(void);
 hb_result_t hb_evidence_case_begin(const char *case_id, const char *name);
 const char *hb_evidence_case(void);
+/* True when the case is open and the device will file nothing into it, because the chain on the card does not agree
+ * with the chain this device holds. `why` carries the cause for the surfaces that print it. Reading and export are
+ * unaffected: this is about what may be added, not about what may be seen. */
+bool hb_evidence_case_readonly(char *why, size_t wn);
 hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len,
                               const char *source_app, char *out_sha, size_t sha_len);
 size_t hb_evidence_count(void);

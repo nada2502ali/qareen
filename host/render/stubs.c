@@ -157,6 +157,15 @@ void stub_evidence_set_digest(const char *hex) { snprintf(s_ev_digest, sizeof s_
 hb_result_t hb_evidence_init(void) { return HB_OK; }
 hb_result_t hb_evidence_case_begin(const char *a, const char *b) { (void)a; (void)b; return HB_OK; }
 const char *hb_evidence_case(void) { return "CASE-0001"; }
+/* The harness hook for the read-only state: HB_EVIDENCE_READONLY=1 renders the pages as a case whose chain does not
+ * agree with itself looks. A state the product can be in and the harness cannot reach is a state no frame proves. */
+bool hb_evidence_case_readonly(char *why, size_t wn)
+{
+    const char *on = getenv("HB_EVIDENCE_READONLY");
+    const bool ro = on && on[0] == '1';
+    if (why && wn) snprintf(why, wn, "%s", ro ? "the chain on the card is not the chain this device holds" : "");
+    return ro;
+}
 hb_result_t hb_evidence_write(const char *f, const void *d, size_t l, const char *s, char *o, size_t on)
 {
     (void)f; (void)d; (void)l; (void)s;

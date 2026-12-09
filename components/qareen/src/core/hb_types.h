@@ -110,6 +110,10 @@ typedef enum {
      * directory that happens not to exist - the caller is told "failed" and the operator is told nothing about a
      * case. */
     HB_ERR_NOCASE = -51,
+    /* The case is open and the device will not file anything into it: the chain on the card does not agree with the
+     * chain this device holds. It is not a verdict on the evidence - the device has established only that it cannot
+     * vouch for what it would be adding to. */
+    HB_ERR_READONLY = -52,
 } hb_result_t;
 
 /* Q201: the tree had no code-to-text table anywhere, so every log line printed a bare
@@ -161,6 +165,10 @@ static inline const char *hb_result_name(hb_result_t r)
     case HB_ERR_FULL:                return "the settings partition is full";
     case HB_ERR_VERSION:             return "the settings were written by a newer build";
     case HB_ERR_NOCASE:              return "no case is open, so there is nothing to file this under";
+    /* Kept under 80 bytes on purpose: hb_result_name() is copied into fixed status buffers on the pages
+     * (app_mission.c's s_last is 80), and a sentence longer than the buffer it lands in is a truncated sentence on the
+     * glass. The full sentence, with "the case is open read-only" in front, is the console's and the page row's. */
+    case HB_ERR_READONLY:            return "read-only: the chain does not agree with itself, so nothing is filed";
     default:                         return "unrecognised code";
     }
 }

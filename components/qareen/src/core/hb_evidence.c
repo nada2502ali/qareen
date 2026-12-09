@@ -66,6 +66,11 @@ _Static_assert(HB_EVIDENCE_INDEX_CAP <= HB_CHAIN_RECORD_MAX,
  * about a case. The module was guarded by a side effect of a call nobody made. The constant stays - hb_evidence_init()
  * still falls back to it when a case id cannot be generated - it just is not the initial state any more. */
 static char s_case[24];
+/* The case is open and the device will not file anything into it. Entered at an open whose chain state disagrees with
+ * the chain the device holds, and mid-case at the write that noticed. Deliberately not a refusal to open: the operator
+ * is not locked out of their own evidence, and the transfer path and the console keep reading. */
+static bool s_case_ro;
+static char s_ro_why[96];
 /* Queue item 2: the unit this build is running on, as the HAL reports it. Empty until init. */
 static char s_unit[20];
 /* The constant every unit shipped with before item 2. A store that still holds it is treated as unassigned,
@@ -393,8 +398,25 @@ hb_result_t hb_evidence_case_new(const char *name)
  * is not a public surface. */
 static const char *unit_id(void) { return s_unit[0] ? s_unit : "QR-UNASSIGNED"; }
 
+static void case_enter_readonly(const char *why)
+{
+    if (s_case_ro) return;
+    s_case_ro = true;
+    snprintf(s_ro_why, sizeof s_ro_why, "%s", why ? why : "the chain does not agree with itself");
+    HB_LOGE("evidence", "case %s is open read-only: %s", s_case, s_ro_why);
+}
+
+bool hb_evidence_case_readonly(char *why, size_t wn)
+{
+    if (why && wn) snprintf(why, wn, "%s", s_ro_why);
+    return s_case_ro;
+}
+
 hb_result_t hb_evidence_init(void)
 {
+    /* A restart does not inherit a refusal from a case that is no longer open. */
+    s_case_ro = false;
+    s_ro_why[0] = 0;
     snprintf(s_unit, sizeof s_unit, "%s", hb_hal_unit_id());
     hb_config_get_str("case", s_case, sizeof(s_case), "");
     /* No case yet, or the constant every unit used to share: generate one here, because the press that would
@@ -408,6 +430,12 @@ hb_result_t hb_evidence_init(void)
     }
     hb_config_get_str("case_name", s_case_name, sizeof(s_case_name), "unassigned");
     s_count = 0;
+    /* The open is where a chain edited while the device was off is caught. The read-back is the right question and
+     * the full verify is not: verify() recomputes every record and re-hashes every artifact, which is a pass over the
+     * card on every boot, and this only has to know whether the card's state is the chain the device just loaded. */
+    chain_load();
+    if (!chain_agrees_with_card(s_chain.count, s_chain.head))
+        case_enter_readonly("the chain on the card is not the chain this device holds");
     return HB_OK;
 }
 
@@ -444,6 +472,11 @@ hb_result_t hb_evidence_case_begin(const char *case_id, const char *name)
     hb_chain_init(&s_chain);
     s_chain_loaded = false;
     s_count = 0;
+    /* Beginning a different case is allowed while another is read-only, and it is the documented way out: the
+     * condition is that nothing is filed into a case the device cannot vouch for, not that nothing is written at all.
+     * The new case starts writable. */
+    s_case_ro = false;
+    s_ro_why[0] = 0;
     // The package declares its own versions once, at the top, so a reader does
     // not have to trust that every artifact came from the same build.
     char cpath[96];
@@ -561,6 +594,12 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
     if (!s_case[0]) {
         HB_LOGE("evidence", "%s not written: no case is open", filename);
         return HB_ERR_NOCASE;
+    }
+    /* Nothing is filed into a case the device cannot vouch for. Asked here, with the other refusals and before the
+     * lock, so one check covers all five writers and the refusal holds nothing. */
+    if (s_case_ro) {
+        HB_LOGE("evidence", "%s not written: case %s is open read-only (%s)", filename, s_case, s_ro_why);
+        return HB_ERR_READONLY;
     }
 
     /* Q331: taken without waiting. A second writer is refused, not parked. */
@@ -779,7 +818,13 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
      * records anything; the append failing puts the count back. */
     /* The chain the record is about to join has to be the chain the card holds. This is the write path's own
      * check, the one the console command used to be the only way to ask for. */
-    if (!chain_agrees_with_card(s_chain.count, s_chain.head)) return evidence_done(HB_ERR_UNRECORDED);
+    if (!chain_agrees_with_card(s_chain.count, s_chain.head)) {
+        /* The write that noticed stops the case, not only itself: a full card and an edited chain state both produce
+         * HB_ERR_UNRECORDED on this path and mean opposite things about the evidence, so the state is entered from
+         * this branch and nowhere else. */
+        case_enter_readonly("the chain on the card is not the chain this device holds");
+        return evidence_done(HB_ERR_UNRECORDED);
+    }
     {
         const hb_result_t hr = case_hw_raise(s_chain.count + 1);
         if (hr != HB_OK) {

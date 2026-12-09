@@ -240,6 +240,11 @@ static void render(void)
     snprintf(b, sizeof(b), "%lu", (unsigned long)hb_gate_refusals());
     hb_app_row(s_body, "Gate refusals", b, hb_gate_refusals() ? HB_C_WARN : HB_C_TXT2);
     hb_app_row(s_body, "Case", hb_evidence_case(), HB_C_TXT2);
+    /* A case the device will not file into says so in its own row, in the state's own words: the chain does not agree
+     * with itself, not that the evidence is invalid. Its own row rather than a suffix on the case id, because the id
+     * is 24 characters and the row is not wide enough for both - a clipped word here would read as a name. */
+    if (hb_evidence_case_readonly(NULL, 0))
+        hb_app_row(s_body, "Case state", "read-only", HB_C_WARN);
     snprintf(b, sizeof(b), "%u", (unsigned)hb_evidence_count());
     hb_app_row(s_body, "Artifacts", b, HB_C_TXT2);
     /* Identity rows: what this engagement is, after the state of the record itself. */
