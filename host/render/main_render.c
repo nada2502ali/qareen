@@ -1811,6 +1811,25 @@ int main(int argc, char **argv)
         }
         unsetenv("HB_STRIP_SQUEEZE");
         hb_strip_refit();
+        /* Q271: the row's closure line is owner_hidden=1 at the final full-width refit, and this walk is the only
+         * path in the tree that gets there - the bar has to be squeezed far enough to reach the compact step and
+         * then be put back. With no radio held the mark is hidden by state, and the restore must not clear it;
+         * a bar with a radio held shows the mark, so this says it skipped rather than counting that as a pass. */
+        {
+            const char *radio = hb_hal_radio_owner();
+            int oh = -1, oc = -1;
+            hb_strip_owner_state(&oh, &oc);
+            if (radio && radio[0]) {
+                printf("strip owner: skipped - a radio is held (%s), so the mark is shown by state\n", radio);
+            } else if (oh != 1) {
+                fprintf(stderr,
+                        "render: strip owner: at the final full-width refit the owner mark is not hidden "
+                        "(owner_hidden=%d compacted=%d) on a bar with no radio held\n", oh, oc);
+                return 6;
+            } else {
+                printf("strip owner: ok - hidden at the final full-width refit with no radio held\n");
+            }
+        }
         if (fails) return 5;
         /* A board whose bar hides both glyphs before either can survive cannot fail this property, and
          * counting that as a pass is the sweep lying about how many checks it ran. */

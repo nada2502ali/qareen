@@ -39,6 +39,9 @@ int hb_strip_overlap(void);
 /* Harness hooks for the shed order: re-run the fit at the width the harness asks for, and ask whether an
  * item came out drawn. The order is a policy - which glyph the bar gives up first - and no board's bar is
  * narrow enough to reach its last steps, so without these the order is a line nobody tests. */
+/* Q271: the owner mark's state after the last fit pass: 1 hidden, 0 visible, -1 no owner item on the bar. */
+void hb_strip_owner_state(int *hidden, int *compacted);
+
 void hb_strip_refit(void);
 void hb_status_bar_note(const char *text);
 /* Q290: the form the strip actually drew - the full wording, or its first word when the bar had to choose between

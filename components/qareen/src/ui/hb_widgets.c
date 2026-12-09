@@ -486,6 +486,12 @@ static const struct strip_step k_strip_steps[] = {
 #define STRIP_STEP_COUNT (sizeof k_strip_steps / sizeof k_strip_steps[0])
 
 /* One pass over the bar: undo the last pass's shedding, place, and shed until the clusters clear. */
+/* Q271's closure names owner_hidden, and no file contained it. This is it: the owner mark's state as the bar itself
+ * holds it after the last fit pass, so an instrument can print it instead of a reader having to trust a frame.
+ * -1 means the bar has no owner item at all, which is a different fact from a visible one. */
+static int s_owner_hidden = -1;
+static int s_owner_compacted = -1;
+
 static void strip_fit_pass(lv_obj_t *bar, lv_obj_t *left, lv_obj_t *right)
 {
     const struct strip_step *steps = k_strip_steps;
@@ -554,6 +560,18 @@ static void strip_fit_pass(lv_obj_t *bar, lv_obj_t *left, lv_obj_t *right)
         }
         strip_place_x(bar, right, false);
     }
+    {
+        lv_obj_t *own = strip_item(right, "owner");
+        if (!own) own = strip_item(left, "owner");
+        s_owner_hidden = own ? (lv_obj_has_flag(own, LV_OBJ_FLAG_HIDDEN) ? 1 : 0) : -1;
+        s_owner_compacted = own ? (lv_obj_has_flag(own, LV_OBJ_FLAG_USER_3) ? 1 : 0) : -1;
+    }
+}
+
+void hb_strip_owner_state(int *hidden, int *compacted)
+{
+    if (hidden) *hidden = s_owner_hidden;
+    if (compacted) *compacted = s_owner_compacted;
 }
 
 static void strip_note_draw(const char *text)
