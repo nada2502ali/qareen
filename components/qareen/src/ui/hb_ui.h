@@ -60,6 +60,12 @@ lv_obj_t *hb_ui_header(lv_obj_t *parent, const char *title, const char *chip, ui
  * drawn and the app box's identity strip carries these instead: the app name, the
  * claim's verdict and the three axes. One owner per fact, chosen by panel. */
 bool hb_ui_header_in_box(void);
+/* Item 10: how many on-glass back controls the page built, and where the last one is. The header's icon is
+ * the only one today, and the header is not drawn on a 135 px panel. */
+int hb_ui_back_controls(void);
+/* The one builder for an on-glass back control, wherever the panel puts it. */
+lv_obj_t *hb_ui_back_control(lv_obj_t *parent, int size, const char *where);
+const char *hb_ui_back_where(void);
 const char *hb_ui_app_title_text(void);
 /* The band's two counters as values only ("NONE / NONE"), for the panels that have no band. */
 const char *hb_ui_app_axes_values(void);

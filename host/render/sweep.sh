@@ -70,7 +70,7 @@ done
 [ -n "$BOARDS" ] || { echo "sweep: no board manifests found"; exit 1; }
 EXTRA="recovery lock"
 
-fail=0; n=0; short_total=0; rows_total=0; bar_total=0
+fail=0; n=0; short_total=0; rows_total=0; bar_total=0; nonapp_total=0
 mkdir -p /tmp/hb-render
 
 check() { # check <label> <layout> <ppm>
@@ -208,6 +208,15 @@ for b in $BOARDS; do
   else
     printf '%s\n' "$cb" | head -4
     echo "FAIL $b: the record has no usable bar field"; fail=$((fail+1))
+  fi
+  # Item 10: one on-glass back control on every application page, in the same place on that board.
+  if ck=$(python3 check_back.py "$b" /tmp/hb-render); then
+    echo "$ck"
+    k=$(printf '%s\n' "$ck" | sed -n 's/.*: [0-9][0-9]* app frames with one back control at .*, \([0-9][0-9]*\) non-app frames.*/\1/p')
+    nonapp_total=$((nonapp_total + ${k:-0}))
+  else
+    printf '%s\n' "$ck" | head -4
+    echo "FAIL $b: a page has no back control, more than one, or the control moves between places"; fail=$((fail+1))
   fi
   # Q302: a figure with no source draws as --, a figure from the board profile is marked ~, and a measured one is
 # neither. The monitor page printed the number whatever the source was, so "nothing was read" and "the profile says

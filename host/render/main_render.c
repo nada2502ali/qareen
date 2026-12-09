@@ -332,6 +332,10 @@ static void manifest_add(const char *name)
 }
 
 static int s_page_scroll;
+/* Item 10: what kind of frame this is, said by the harness that built it rather than inferred by a checker from
+ * the page name. Only an application page has something to go back to, and hb_ui_current_app() reports "home" for
+ * pages drawn inside an application shell, so the page name cannot answer this. */
+static const char *s_shell = "launcher";
 
 /* Q397: the page's own scroll region, chosen by what a scroll region is - an object whose content
  * is taller than the object. Neither "the first thing that scrolls" nor "the first with children"
@@ -607,9 +611,9 @@ static void dump(const char *name)
         /* Q-frame rule: a frame is evidence for one commit and no other, so the commit is written into the
          * layout record and the file name, and check_frames.py refuses a frame that does not name the commit
          * under test. */
-        fprintf(j, "{\"commit\":\"%s\",\"board\":\"%s\",\"w\":%d,\"h\":%d,\"page\":\"%s\",\"note\":\"",
+        fprintf(j, "{\"commit\":\"%s\",\"board\":\"%s\",\"w\":%d,\"h\":%d,\"page\":\"%s\",\"shell\":\"%s\",\"note\":\"",
                 commit, 
-                bid ? bid : "", W, H, hb_ui_current_app()[0] ? hb_ui_current_app() : "home");
+                bid ? bid : "", W, H, hb_ui_current_app()[0] ? hb_ui_current_app() : "home", s_shell);
         json_esc(j, hb_app_fit_note());
         fprintf(j, "\",\"note_drawn\":\"");
         json_esc(j, hb_status_bar_note_drawn());
@@ -654,7 +658,11 @@ static void dump(const char *name)
             json_esc(j, hb_app_bar_cell(ci));
             fprintf(j, "\"");
         }
-        fprintf(j, "],\"budget\":{\"status\":%d,\"header\":%d,\"actions\":%d,"
+        /* Item 10: the on-glass back control, counted and placed, so "one Back, always visible" is a fact a
+         * checker reads rather than a claim about a comment. */
+        fprintf(j, "],\"back\":{\"count\":%d,\"where\":\"", hb_ui_back_controls());
+        json_esc(j, hb_ui_back_where());
+        fprintf(j, "\"},\"budget\":{\"status\":%d,\"header\":%d,\"actions\":%d,"
                    "\"activity\":%d,\"content\":%d},"
                    "\"rows\":{\"max\":%d,\"drawn\":%d,\"total\":%d,\"paragraph\":%s},\"texts\":[",
                 bs, bh, ba, bt, bc, hb_app_rows_max(), hb_app_rows_drawn(), hb_app_rows_total(),
@@ -1485,6 +1493,7 @@ int main(int argc, char **argv)
         settle(400);
         if (getenv("HB_GEOM")) geom_tree(lv_screen_active(), 0);
         char name[96];
+        s_shell = "app";
         snprintf(name, sizeof name, "app-%s", argv[2]);
         dump(name);
         /* The fixture names the row or rows to press, and the surface behind them is a frame of its own: a
@@ -1765,6 +1774,10 @@ int main(int argc, char **argv)
             }
             // With the chart fixture on, give the signal trace a few polls to fill.
             settle(getenv("HB_FAKE_APS") ? 2600 : 600);
+            s_shell = SCENES[i].app ? "app"
+                     : SCENES[i].intro ? "boot"
+                     : SCENES[i].settings ? "settings"
+                     : SCENES[i].caps ? "caps" : "launcher";
             dump(SCENES[i].name);
             _exit(0);
         }

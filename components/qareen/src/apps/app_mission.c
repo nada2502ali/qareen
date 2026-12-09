@@ -389,7 +389,11 @@ static lv_obj_t *view(lv_obj_t *parent)
      * pages: the state a destructive action puts the page in has to be a frame somebody looked at. */
     if (getenv("HB_CONFIRM_END")) s_confirm_end = true;
     if (s_first_use) {
-        if (s_fu_err[0]) hb_button_sm(bar, "BACK", HB_C_TXT2, trust_no_cb, NULL);
+        /* Item 10: this cell goes back, and it is not called Back. The page already carries one back control, in
+         * the header on a panel that has one and in the status row on the one that does not; a second control
+         * wearing the same word in a different place is the placement ambiguity this row exists to end. The cell
+         * says what it does to the card - the key was not trusted, not now. */
+        if (s_fu_err[0]) hb_button_sm(bar, "NOT NOW", HB_C_TXT2, trust_no_cb, NULL);
         else {
             hb_button_sm(bar, "TRUST THIS KEY", HB_C_WARN, trust_yes_cb, NULL);
             hb_button_sm(bar, "CANCEL", HB_C_TXT2, trust_no_cb, NULL);

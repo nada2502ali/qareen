@@ -97,6 +97,54 @@ static void hide_all_pages(void)
         if (p[i]) lv_obj_add_flag(p[i], LV_OBJ_FLAG_HIDDEN);
 }
 
+/* Item 10: is there an on-glass back control on the page this frame shows, and where. The app header's icon is
+ * the only one in the tree, it is built once when the UI is created, and on a 135 px panel the header is not
+ * drawn at all - so the honest question is not "how many were built" (a count taken at build time describes the
+ * init, not the frame) but "is the one that exists on screen in this frame". */
+/* Item 10: a back control marks itself, and the count is taken by walking the screen that is up. One stored
+ * pointer described the last control built rather than the control on the glass: on a panel with no header the
+ * header's own control was built last, invisible, and it answered zero for a frame that had a visible one. */
+/* USER_1 marks the status bar's right cluster and USER_3/USER_4 the strip's shed and row-list children, so the
+ * back control takes the one user flag left rather than sharing a marker with a widget that is not a control. */
+#define HB_BACK_TAG LV_OBJ_FLAG_USER_2
+static void back_cb(lv_event_t *e);
+
+/* Item 10: the one place a back control is built, so the container can differ by panel while the control, its
+ * callback and what the record says about it stay the same. */
+lv_obj_t *hb_ui_back_control(lv_obj_t *parent, int size, const char *where)
+{
+    lv_obj_t *b = hb_icon(parent, HB_ICON_BACK, size, HB_C_TXT2);
+    if (!b) return NULL;
+    lv_obj_add_flag(b, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(b, back_cb, LV_EVENT_CLICKED, NULL);
+    lv_obj_add_flag(b, HB_BACK_TAG);
+    lv_obj_set_user_data(b, (void *)(where ? where : ""));
+    return b;
+}
+
+/* Visible through its ancestors, not by its own flag: the header exists on every board, but on a 135 px panel it
+ * is not drawn, and on the launcher the whole app page is hidden. A control that reports itself present inside a
+ * hidden page is the same defect as a sink that reports itself bound while drawing nothing. */
+static int back_walk(lv_obj_t *o, const char **where)
+{
+    if (!o) return 0;
+    int n = 0;
+    if (lv_obj_has_flag(o, HB_BACK_TAG) && lv_obj_is_visible(o)) {
+        n = 1;
+        if (where) *where = (const char *)lv_obj_get_user_data(o);
+    }
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) n += back_walk(lv_obj_get_child(o, (int32_t)i), where);
+    return n;
+}
+
+int hb_ui_back_controls(void) { return back_walk(lv_screen_active(), NULL); }
+const char *hb_ui_back_where(void)
+{
+    const char *w = NULL;
+    back_walk(lv_screen_active(), &w);
+    return w ? w : "";
+}
+
 static void page_show(lv_obj_t *page)
 {
     /* Entering Settings is a new visit, and a revealed credential does not survive it. This is the one
@@ -1284,6 +1332,28 @@ void hb_ui_init(void)
 
     s_bar = hb_status_bar(s_root);
     lv_obj_align(s_bar, LV_ALIGN_TOP_MID, 0, 0);
+    /* Item 10: where the back control lives, chosen by panel. A panel with a header band carries it there; a
+     * panel without one (240x135) has no page chrome at all except the status row, so the row's left end is the
+     * only place it can be on every page of that panel. That is the same corner the header uses, and it costs
+     * the row twelve pixels rather than a page its content line - the smallest screen has the least height and
+     * the most width to spare. Inside the row, it is invisible wherever the row is (the launcher, the boot
+     * scenes, the lock overlay), so a page with nowhere to go back to shows no back control. */
+    if (hb_ui_header_in_box()) {
+        lv_obj_t *left = NULL;
+        for (uint32_t i = 0; i < lv_obj_get_child_count(s_bar); i++) {
+            lv_obj_t *ch = lv_obj_get_child(s_bar, (int32_t)i);
+            if (ch && lv_obj_get_user_data(ch) && !strcmp((const char *)lv_obj_get_user_data(ch), "left")) {
+                left = ch;
+                break;
+            }
+        }
+        /* The bar's 14 px left pad is what pays for the control: the row keeps its items and the corner gains a
+         * chevron, which is the trade the panel can afford. Paid out of the right cluster instead, the chevron
+         * shed the battery percentage and the storage tag - facts an operator reads - to say "back". */
+        lv_obj_set_style_pad_left(s_bar, 3, 0);
+        lv_obj_t *bk = hb_ui_back_control(left, 12, "status");
+        if (bk) lv_obj_move_to_index(bk, 0);
+    }
 
     s_content = lv_obj_create(s_root);
     lv_obj_remove_style_all(s_content);
@@ -1455,9 +1525,7 @@ lv_obj_t *hb_ui_header(lv_obj_t *parent, const char *title, const char *chip, ui
     lv_obj_set_style_pad_column(r1, 10, 0);
     lv_obj_clear_flag(r1, LV_OBJ_FLAG_SCROLLABLE);
 
-    lv_obj_t *back = hb_icon(r1, HB_ICON_BACK, 24, HB_C_TXT2);
-    lv_obj_add_flag(back, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_add_event_cb(back, back_cb, LV_EVENT_CLICKED, NULL);
+    (void)hb_ui_back_control(r1, 24, "header");
 
     // A short panel (240x135) has 135 px for a status bar, a header and the page.
     // The chip only fits beside the title if the title is in the small face, and
