@@ -79,12 +79,16 @@ size_t hb_crypto_keys(const hb_pubkey_t **out, size_t max)
             out[n++] = &from_store;
         }
     }
-#ifdef HB_HOST_BUILD
+#if defined(HB_HOST_BUILD) && !defined(HB_KEY_STORE_ONLY)
     static const hb_pubkey_t keys[] = {
         { .key_id = HB_KEY_MANIFEST_DEV, .pem = HB_KEY_MANIFEST_DEV_PEM },
     };
     for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]) && n < max; i++) out[n++] = &keys[i];
 #else
+    /* Q408: HB_KEY_STORE_ONLY compiles the development key out of a host build, so a suite built with it can only
+     * verify against a key the trust store produced. Without it, a suite that signs with the dev key and then
+     * verifies proves the dev key works and says nothing about the store - which is what the host build was doing.
+     * The device build has no dev key at all: HB_KEY_MANIFEST_DEV_PEM is an #error there. */
     (void)max;
 #endif
     return n;

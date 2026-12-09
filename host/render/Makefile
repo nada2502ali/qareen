@@ -223,6 +223,7 @@ tests: $(GEN_DIR)/hb_build.h
 	  case "$$deps" in "(none"*) deps="";; esac; \
 	  libs=$$(sed -n 's#^// libs: ##p' $$t); \
 	  extra=""; \
+	  defs=$$(sed -n 's#^// defines: ##p' $$t); \
 	  case "$$libs" in *mbedcrypto*) \
 	    if [ ! -f $(MBED_SRC)/include/mbedtls/sha256.h ]; then \
 	      echo "suite $$(basename $$t .c): SKIPPED - it declares libs: mbedcrypto and the vendored tree at $(MBED_SRC) is not in this tree; run make -C host/render vendor"; \
@@ -240,7 +241,7 @@ tests: $(GEN_DIR)/hb_build.h
 	      echo "suite $$(basename $$t .c): SKIPPED - it declares libs: lvgl and no archive is built at $(LVGL_ARCHIVE); run make -C host/render lvgl-archive"; \
 	      skipped=$$((skipped+1)); rc=1; bad="$$bad $$(basename $$t .c)(no lvgl archive)"; continue; fi; \
 	    extra="$$extra -I$(LVGL) -I. -DLV_CONF_INCLUDE_SIMPLE -DHB_HOST_BUILD $(LVGL_ARCHIVE)";; esac; \
-	  if ! $(CC) -O1 -g -Wall -Wextra -DHB_HOST_BUILD $(TEST_INCS) -o /tmp/hb-tests/$$(basename $$t .c) $$t $$deps $$extra; then \
+	  if ! $(CC) -O1 -g -Wall -Wextra -DHB_HOST_BUILD $$defs $(TEST_INCS) -o /tmp/hb-tests/$$(basename $$t .c) $$t $$deps $$extra; then \
 	    echo "suite $$(basename $$t .c): DOES NOT BUILD"; \
 	    failed=$$((failed+1)); bad="$$bad $$(basename $$t .c)(build)"; continue; fi; \
 	  ran=$$((ran+1)); \
