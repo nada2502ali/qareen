@@ -7117,6 +7117,18 @@ cannot arrive as 401 by default; planted twice, once by sending the transfer-off
 once by pointing the 403 wrapper at the attack counter, and watched going red both times. What it cannot see: a
 second indirection or a status set through a macro, which the checker's own docstring says.
 
+**The oracle question, answered 2026-12-10.** Three statuses for three conditions is right for the operator, and a
+response set is also something an unauthenticated caller can read. So: which of the three can a caller without a
+valid token produce? 401 and 400, freely - neither depends on the token being right. 403, no: in every handler the
+token check is the first statement, so a request that has not passed it never reaches the transfer switch or the
+gate. That is now a fact the checker holds over the file rather than a reading of it - every 403 site must sit after
+the token_ok() line of the handler it is in, planted by moving one 403 site above the token check and watched going
+red. The second half is whether 403 tells a guesser their guess was right: it does, and it tells them nothing a
+right token does not already tell them, because a right token answers `/status` with 200 and its content. The oracle
+is the success path, and it predates this change; 403 confirms possession only to someone who has it. So the
+distinction ships, and the count - the part that matters operationally - travels in the log and the record, not in
+the status line.
+
 ## Q221 - a comment that tells the next maintainer to remove the upload's authentication
 
 **Lines.** `hb_web.c:128-132`:

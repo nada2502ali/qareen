@@ -100,7 +100,25 @@ for i, ln in enumerate(lines, 1):
         continue
     sites[want] += 1
 
-# 4. one counter per status: a shared total cannot answer two questions.
+# 4. a 403 is behind the token check, in the same handler.
+# An unauthenticated caller must never be able to produce a 403: that would make the status an oracle for the
+# token - one request telling a guesser their guess was right. Every 403 site is checked to sit after the
+# token_ok() line of the handler it is in, which is a reading of the handler's order, and the checker says so.
+handler_starts = [i for i, ln in enumerate(lines)
+                  if re.match(r"^static\s+esp_err_t\s+[a-z_]+\s*\(\s*httpd_req_t", ln)]
+for i, ln in enumerate(lines):
+    if not re.search(r"return\s+deny_perm\s*\(", ln):
+        continue
+    starts = [h for h in handler_starts if h < i]
+    if not starts:
+        bad.append("hb_web.c:%d a 403 outside any handler this checker can see" % (i + 1))
+        continue
+    body = "\n".join(lines[starts[-1]:i])
+    if "token_ok(" not in body:
+        bad.append("hb_web.c:%d answers 403 before the handler has checked the token - that makes the status an "
+                   "oracle for the token (Q220 closed)" % (i + 1))
+
+# 5. one counter per status: a shared total cannot answer two questions.
 counters = {}
 for name, w in wrapper.items():
     if w["counter"]:
@@ -120,5 +138,6 @@ if bad:
     print("check_web_refusals: %d finding(s) over %d refusal site(s)" % (len(bad), sum(sites.values())))
     sys.exit(1)
 print("check_web_refusals: %d refusal site(s) - %d answer 401 for a token that did not match, %d answer 403 after "
-      "it matched, %d answer 400 for a request that cannot be read, and each counts in its own counter"
+      "it matched and behind the token check, %d answer 400 for a request that cannot be read, and each counts in "
+      "its own counter"
       % (sum(sites.values()), sites["401"], sites["403"], sites["400"]))
