@@ -3524,3 +3524,22 @@ dispatcher a typed command uses and names all seven; every command is typed in t
 claims have a keyboard. A chip per command is what was lost. Cost to reverse: add the chips back and shorten the
 command names until the widest panel and the narrowest both fit, or move the chips into the body as a wrapping block
 and give up the output row they take. He can overturn this.
+
+**D136. A scope transition is a record of its own, not an effect. (on his reading, 2026-12-09)**
+Q321/Q532: opening a scope, authorising one by token, and ending one - by the operator or by the clock - are the
+state every later record is attributed to, and none of the three reached a record path. They now go through
+`hb_evidence_write` as their own record type, carrying the state before and the state after, written on the
+transition and not on the call: `hb_scope_active()` runs on every gate check, so a session that reads it a thousand
+times with no transition adds nothing, and a session with one begin and one expiry adds exactly two records. The
+condition attached to this: the record type is covered by the gate in the same commit that lands it - a record must
+exist for every transition, must carry both states, and the gate must fail when either is missing. A record type
+that nothing checks is the same defect class as a checker that cannot fail, and closing a row about a lifecycle that
+reaches no record path by creating a path nothing verifies would be the same defect wearing the fix's clothes.
+
+Rejected: (a) reusing an existing effect kind such as `HB_EFFECT_CONSOLE_WRITE` - cheapest, and wrong in the trail,
+because a scope opening would read as a console write, and the trail is the product; (b) adding one
+`HB_EFFECT_SCOPE` kind - it shifts `HB_EFFECT__COUNT`, which is baked into every token mask and into the crypto, so
+every token signed before the change either fails verification or needs a re-signing ceremony, and the failure mode
+of getting that wrong is a device that refuses everything on a card that was fine yesterday. Cost to reverse: move
+the three call sites onto an effect kind once a re-signing ceremony exists, and delete the record type and its
+checker. He can overturn this.
