@@ -728,6 +728,19 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
         }
     }
 
+    /* Q487: the record is built into its buffer, and bounded, before anything is created. The bound used to be
+     * looked at a second time after the artifact had been renamed into place, so a record whose metadata did not
+     * fit left an artifact with no metadata, no chain entry and no index line - an orphan nothing references, and
+     * exactly the shape Q126 closed at the pre-flight. Two measurements of one record can disagree (Q370); one
+     * build cannot disagree with itself, so the bytes that are bounded here are the bytes that get written. */
+    char meta[HB_CHAIN_RECORD_MAX];
+    const int mlen = meta_format(meta, sizeof meta, fname, len, sha, source_app, t, tsrc, mono_ms);
+    if (mlen <= 0 || (size_t)mlen >= sizeof meta) {
+        HB_LOGE("evidence", "record refused before any write: the metadata could not be built");
+        return evidence_done(HB_ERR);
+    }
+
+
     /* Q125: the space the record needs is reserved before the first write, instead of
      * opening on "mounted, not full". Artifact + metadata + index line + chain state, plus
      * a margin so the next record is not starting on the last cluster. */
@@ -816,10 +829,6 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
     snprintf(mdir, sizeof(mdir), "%s/cases/%s/metadata", hb_hal_storage_root(), s_case);
     mkdir(mdir, 0777);
     snprintf(mpath, sizeof(mpath), "%s/%s.json", mdir, fname);
-    // One record, built once, by the same formatter that measured it (Q531).
-    char meta[HB_CHAIN_RECORD_MAX];
-    const int mlen = meta_format(meta, sizeof meta, fname, len, sha, source_app, t, tsrc, mono_ms);
-    if (mlen <= 0 || (size_t)mlen >= sizeof meta) return evidence_done(HB_ERR);
     /* Q545: the metadata goes through the same function as the artifact. It used to be an inline fopen(mpath,
      * "wb") with fwrite, fflush, fsync, fclose - no temp name, no rename, no directory sync, no read-back - while
      * the chain then appended the buffer rather than the bytes on disk. A power cut mid-write left a truncated

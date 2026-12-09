@@ -97,6 +97,16 @@ def rel_of(p):
     return p
 
 
+# A scan that stops at the first site cannot see a second one, so the ordering Q487 is about is asserted directly:
+# in these functions a named build must come before the function's first effect, not merely be bounded somewhere.
+ORDER = {
+    ("components/qareen/src/core/hb_evidence.c", "hb_evidence_write"): (
+        "const int mlen = meta_format(",
+        "the record's metadata is built into its buffer, and bounded, before anything is created - so a record "
+        "whose metadata does not fit cannot leave an artifact on the card"),
+}
+order_seen = []
+
 nf = 0
 for root, _, files in os.walk(sys.argv[1]):
     if '/tests' in root or '/vendor' in root: continue
@@ -115,6 +125,15 @@ for root, _, files in os.walk(sys.argv[1]):
                 if s.startswith('*') or s.startswith('/*') or s.startswith('//'): continue
                 if EFFECT.search(ln):
                     first_eff = (i, s[:90]); break
+            key = (rel_of(p), name)
+            if key in ORDER:
+                needle = ORDER[key][0]
+                at = None
+                for i, ln in body:
+                    if needle in ln:
+                        at = i
+                        break
+                order_seen.append((key, at, first_eff[0] if first_eff else None))
             if not first_eff: continue
             for i, ln in body:
                 if i <= first_eff[0]: continue
@@ -131,10 +150,11 @@ print("--- %d function(s) parsed, %d site(s)" % (nf, hits))
 # A scan that lists its sites and exits 0 is not a check (Q489). A site in a file not named here is a failure;
 # an entry here that no longer has a site is a failure too, so the list can only shrink.
 ALLOW = {
-    ("components/qareen/src/core/hb_evidence.c", "hb_evidence_write"): "the record's size is bounded earlier, before "
-        "any write, from a placeholder record with the same format (the need >= HB_CHAIN_RECORD_MAX refusal "
-        "above the duplicate check); the check after the artifact write is the second look at the real record, and "
-        "the first effect the scan sees is the duplicate path's put-back, which returns",
+    ("components/qareen/src/core/hb_evidence.c", "hb_evidence_write"): "the only bound the scan still finds is the "
+        "index line's own, at the fopen(ipath, \"a\") that follows it: the line is formatted into its buffer and "
+        "measured before the file it names is opened, and it cannot be built earlier because it carries the chain "
+        "count the append has just produced. The record's own bound is not here any more - Q487 moved it above "
+        "every effect in this function, and the entry that used to stand here for it was deleted with the site",
     ("host/render/main_render.c", "app_fixture"): "a renderer fixture that writes a frame before it checks the "
                                                  "fixture table's size; nothing on the device depends on it",
     ("host/render/main_render.c", "main"): "the sweep's own output file is opened before the case table's bound "
@@ -149,10 +169,19 @@ for rel, line_no, fn in SITES:
         print("%s:%d in %s(): a bound checked after the function's first effect, and no reason recorded for it"
               % (rel, line_no, fn))
         bad += 1
+for (key, at, eff) in order_seen:
+    if at is None:
+        print("%s:%s() no longer contains %r - the ordering this rule is about has no site" % (key[0], key[1], ORDER[key][0]))
+        bad += 1
+    elif eff is not None and at > eff:
+        print("%s:%s() builds %r at line %d, after the function's first effect at line %d - %s"
+              % (key[0], key[1], ORDER[key][0], at, eff, ORDER[key][1]))
+        bad += 1
 for k in ALLOW:
     if k not in seen:
         print("%s:%s() is in the allowlist and no longer has a site - delete the entry" % k)
         bad += 1
+
 if not nf:
     print("check_guard_order: no function parsed - nothing was measured")
     bad += 1
