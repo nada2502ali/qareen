@@ -101,9 +101,16 @@ for b in $BOARDS; do
   # exercised when someone sets a variable by hand. The note is a fixture here for the same reason it is a
   # fixture below: with the body condition narrowed (Q286) no page in the tree loses anything, so the only honest
   # way to put a note in front of the shed loop is to ask for one.
-  if ! HB_BOARD=$b HB_FAKE_APS=1 HB_STRIP_ORDER_CHECK=1 HB_FIT_FORCE="BAR 12PX" ./render 03-defense-center >/dev/null 2>/tmp/hb-strip-$b.err; then
+  strip_out=/tmp/hb-strip-$b.out
+  if ! HB_BOARD=$b HB_FAKE_APS=1 HB_STRIP_ORDER_CHECK=1 HB_FIT_FORCE="BAR 12PX" ./render 03-defense-center >"$strip_out" 2>/tmp/hb-strip-$b.err; then
     head -2 /tmp/hb-strip-$b.err | sed 's/^/  /'
-    echo "FAIL $b: the shed order keeps ble and drops wifi"
+    echo "FAIL $b: a strip check refused this board's bar"
+    fail=$((fail+1))
+  fi
+  # Q271: the owner mark's state is reported by the same run, and a line that is absent is a check that did not
+  # run. The sweep used to discard this run's stdout, so a check that never executed would have counted as a pass.
+  if ! grep -q "^strip owner: " "$strip_out"; then
+    echo "FAIL $b: the strip owner check said nothing - it did not run"
     fail=$((fail+1))
   fi
   rm -f /tmp/hb-render/*.layout /tmp/hb-render/*.ppm /tmp/hb-render/frames.txt
