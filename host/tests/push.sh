@@ -41,4 +41,8 @@ if [ -n "$(git -C "$root" status --porcelain)" ]; then
     exit 1
 fi
 export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/qareen_deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
-git -C "$root" push git@github.com:nada2502ali/qareen.git HEAD:main
+# The URL lives in .git/config, not here: the repository name is one of the protected names and this file is
+# tracked, so hardcoding it put the name in the tree and left check_protected red from the day this script landed.
+url=$(git -C "$root" config --get qareen.pushurl)
+[ -n "$url" ] || { echo "no push url: git config qareen.pushurl <url>" >&2; exit 1; }
+git -C "$root" push "$url" HEAD:main
