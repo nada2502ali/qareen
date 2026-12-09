@@ -36,6 +36,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--out', required=True, help='directory to write %s into' % HEADER)
     ap.add_argument('--root', default=None, help='tree to read the commit from (default: this script\'s tree)')
+    ap.add_argument('--stamp', default=None,
+                    help='touch this file only when the header actually changed, so a make rule can re-run the generator '
+                         'without marking every dependent out of date')
     ap.add_argument('--print-out', action='store_true',
                     help='print the path this run writes and write nothing: the generator says what it generates, so '
                          'nothing else has to keep a second list of generated names')
@@ -70,6 +73,11 @@ def main():
     if old != body:
         with open(path, 'w', encoding='utf-8') as fh:
             fh.write(body)
+        # The stamp moves only when the header did. A make rule that re-runs the generator and touches its stamp on every
+        # run would mark every dependent out of date forever, which is the FORCE defect wearing a different hat.
+        if args.stamp:
+            with open(args.stamp, 'w', encoding='utf-8') as fh:
+                fh.write(commit + (' dirty' if dirty else '') + '\n')
     print('gen_build: %s %s%s' % (path, commit, ' dirty' if dirty else ''))
 
 
