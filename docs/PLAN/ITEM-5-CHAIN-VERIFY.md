@@ -111,3 +111,27 @@ C is next: the read-only case state, with the four conditions the decision set -
 enforced where the writes happen, export still working and especially then, the refusal on every surface that
 touches the case, and the state entered mid-case when a write fails rather than only at open. The wording is part of
 it: the chain does not agree with itself and the case is open read-only, not that the evidence is invalid.
+
+## C's map, measured at 2a104d5
+
+**The write entry points.** Five places write into a case: `hb_app.c:163` (`authorisation.log`), `hb_gate.c:160`
+(`authz`), `hb_trust.c:209` (the trust store), `hb_effect.c:111` (the effect record) and `app_mission.c:334` (a note).
+All five funnel through `hb_evidence_write()`, which is where "no writes to that case at all" has to be enforced - a
+check in each caller would be five labels and no state.
+
+**The open has no opener.** `hb_evidence_init()` and `hb_evidence_case_begin()` have no caller anywhere in the
+firmware: the only callers in the tree are `host/render/stubs.c` and the suites. `qareen_start()` in `qareen.c:50`
+runs `hb_hal_init`, `hb_sys_init`, `hb_trust_init`, `hb_log_init`, `hb_config_init`, `hb_event_init`, `hb_perm_init`,
+`hb_scope_init`, `hb_lock_init`, `hb_display_init`, `hb_netmgr_init` and `hb_ui_init`, and not the evidence module. So
+the chain is never loaded at boot and no case is ever begun on the device, which means "verify when a case is opened"
+has no open to hook today. That is a finding for the audit rather than something to fix inside this item: an entry
+point that does not exist cannot be made to verify.
+
+**There is no export to keep working.** Nothing writes `/storage/exports`; the only path off the device is the transfer
+endpoint in `hb_web.c` (`:143`, `:169`, `:218`, each behind `hb_netmgr_xfer_enabled()`). So the second condition -
+export still works, and especially then - is about that path: a read-only case must still serve its files, and the
+test for it is that a file can be fetched from a case the device has refused to write.
+
+**What this changes in the plan.** C's four conditions stand, and two of them now have a measured shape rather than a
+site: enforcement lives in `hb_evidence_write()` and in whatever opens a case once something does; and "export"
+means the transfer endpoint, not a bundle.
