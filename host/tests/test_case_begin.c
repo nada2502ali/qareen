@@ -148,7 +148,7 @@ int main(void)
 
     /* How the case was opened is in the record, not only in RAM. An ordinary open is recorded as verified; the
      * labelled override is the one path that records it as not, with the verifier's sentence, so a case read off the
-     * card next year says how it was opened instead of looking like every other one (Q581). */
+     * card next year says how it was opened instead of looking like every other one. */
     check("an ordinary open records the chain as verified", field_in_package(root, id4, "\"chain_verified\":true"));
     check("and the device agrees", hb_evidence_case_chain_verified());
     hb_console_line("case unverified CASE-9101 operator override");

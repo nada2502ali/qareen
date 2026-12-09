@@ -581,7 +581,10 @@ static void run(char *line)
             } else if (buf[0]) {
                 printf("chain: verified at the open\n");
             } else {
-                printf("chain: the case record cannot be read, so how this case was opened is unknown\n");
+                printf("chain: the case record cannot be read; the device opened this one %s\n",
+                       hb_evidence_case_chain_verified()
+                           ? "on a chain it had vouched for"
+                           : "on a chain it had NOT vouched for");
             }
         }
         return;

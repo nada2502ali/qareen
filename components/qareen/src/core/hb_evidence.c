@@ -501,7 +501,7 @@ hb_result_t hb_evidence_case_begin(const char *case_id, const char *name)
     return hb_evidence_case_begin_unverified(case_id, name, NULL);
 }
 
-/* Q581: one explicit override, and it is the only way a case opens on a chain the device has not vouched for. The
+/* One explicit override, and it is the only way a case opens on a chain the device has not vouched for. The
  * record carries the fact and the reason, so a case read off the card next year says how it was opened; the flag is
  * not a screen-only mark. A NULL `why` is the ordinary path - the open is recorded as verified, which today means
  * the device did not have a chain verdict to contradict. */
