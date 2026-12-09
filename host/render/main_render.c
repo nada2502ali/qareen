@@ -1206,6 +1206,14 @@ static void page_cost(const char *what)
 
 static bool focus_visible(lv_obj_t *o);
 
+/* Counts the click events the input path delivers to one object, so a probe can tell a widget that works from a
+ * gesture that arrives. */
+static void count_click_cb(lv_event_t *e)
+{
+    int *n = (int *)lv_event_get_user_data(e);
+    if (n) (*n)++;
+}
+
 static void dump_labels(lv_obj_t *o, int depth)
 {
     if (!o || depth > 8) return;
@@ -1919,6 +1927,28 @@ int main(int argc, char **argv)
             for (lv_obj_t *q = again; q; q = lv_obj_get_parent(q)) if (q == box) { inside = 1; break; }
         }
         printf("after rebuild: first=%p valid=%d in_the_new_launcher=%d\n", (void *)again, valid, inside);
+        return 0;
+    }
+
+    // "presspath": does the switch's press become a CLICKED event on the object the encoder has focused? The whole
+    // path is the device's: the HAL's poll (here from HB_TYPE), hb_reader_map, and the indevs hb_input_indev creates
+    // for this board's profile. Nothing here sends CLICKED itself, which is the point - the probes that do prove the
+    // widget works, not that a person can reach it.
+    if (argc > 1 && !strcmp(argv[1], "presspath")) {
+        static int clicks;
+        hb_input_indev_init_for(hb_profile_by_id(getenv("HB_BOARD")));
+        hb_input_indev_attach_group(hb_ui_group());
+        printf("presspath|indev=%s\n", hb_input_indev_kind());
+        hb_ui_show_home();
+        settle(200);
+        lv_obj_t *first = hb_screen_home_first();
+        if (!first) { printf("presspath|no tile to focus\n"); return 0; }
+        lv_group_focus_obj(first);
+        lv_obj_add_event_cb(first, count_click_cb, LV_EVENT_CLICKED, &clicks);
+        lv_obj_add_event_cb(first, count_click_cb, LV_EVENT_SHORT_CLICKED, &clicks);
+        printf("presspath|focused='%s'\n", hb_tile_label(first));
+        for (int i = 0; i < 80; i++) { lv_tick_inc(10); lv_timer_handler(); }
+        printf("presspath|clicks=%d page='%s'\n", clicks, hb_ui_current_app());
         return 0;
     }
 
