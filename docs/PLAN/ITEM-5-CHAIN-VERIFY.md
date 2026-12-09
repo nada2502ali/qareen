@@ -357,3 +357,30 @@ written once, here, and the code points at this paragraph rather than repeating 
 Measured at `1689b03` on all five boards by `check_rostate.py`, one frame each way per board: the read-only row is
 visible at y 38..53 on the cardputer, 116..131 on the t-deck and 160..175 on the three 480x320 boards, and absent when
 the case is healthy.
+
+# Item 33: the press that begins a real case
+
+Decided at 2246371, after one correction that is worth keeping in the plan because it was a wrong assumption of his and a right one of mine:
+
+**The console is the interface.** On a cyberdeck the person who begins a case is at a prompt, so `case begin [name]` is the surface item 33 builds. The action button moves to its own queue row: the first `lv_button_create` in the tree is a UI framework decision, not a corner of a case-lifecycle item, and it deserves a row that says so.
+
+What survives from the earlier ruling: **beginning a case generates the id; it never takes one from a person.** `case begin [name]` generates and starts. A separate form selects or attaches to an existing case by id. An id typed at a prompt to start something new is how two cases end up sharing an id, or one case carries a typo, and both are discovered at the worst moment. The name is optional and short: a name is for a human reading a list later, and a case with no name is not broken.
+
+## What is measured at 2246371
+
+- The console is a `strcmp` chain that already carries `verify`, `head`, `claims`, `radio`, `time`, `unlock`, `scope` and `detect reset`, so the command is a few lines in that chain and the harness reaches it the way it reaches the others.
+- `hb_evidence_case_begin()` has no firmware caller anywhere, which is where this item started.
+- `hb_evidence_case_new()` builds `C-<date>-<nnn>` and falls back to `C-U-<nnn>` when the clock is undisciplined, so the RTC half of the id constraint is half met. **Not yet established, and the first measurement of the implementation: where the counter comes from, and whether it survives a reboot with the card in and the clock unset.** That decides whether the id needs a card-backed counter or the existing one is enough.
+- Nothing in the firmware draws a button (`lv_button_create` in no file under `components/`), which is why the button is now item 34 and not a corner of this one.
+
+## The conditions, each with a test that fails without it
+
+1. **The command begins a case.** A console transcript shows `case begin <name>` and the case that results; a suite calls the same entry point and asserts the case exists with an id that is not the old shared constant.
+2. **The id is generated, and unique across reboots.** Two begins in a row give two distinct ids; a begin after an `hb_evidence_init()` that reloads the store gives a third distinct id. This is the test that fails today, because nothing begins a case at all.
+3. **The id does not depend on the clock.** With the date undisciplined the id is `C-U-<nnn>` and still unique across two begins. The suite unsets the clock and requires two distinct ids.
+4. **The name is optional and lands in the record.** A begin with a name puts that name in `case.json` and in the store; a begin with no name is a success and the case is not broken.
+5. **"No case has been opened" reads as a state, not as a name**, on the console and on the mission page, and inherits the position rule above so the sentence is at the top of the page.
+
+## What this does not do
+
+It does not remove the "unassigned" generation inside `hb_evidence_init()`. That stays as the stopgap it is until the command is proved; removing it in the same change would leave a device that boots into "no case" with no way out if the command is wrong. The removal is its own commit afterwards, and it is the commit that makes condition 5 the normal first-boot state.

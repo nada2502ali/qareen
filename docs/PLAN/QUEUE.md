@@ -1,6 +1,6 @@
 # The queue
 
-62 items: 17 closed, 2 partly done, 43 open, counted from the **State:** line on each item below, at 8fee74e.
+63 items: 17 closed, 2 partly done, 44 open, counted from the **State:** line on each item below, at 2246371.
 
 Register: generated from the ledger under `docs/AUDIT` by `gen_register.py`, and `check_register.py` refuses a hand
 edit to it. Its counts are the ledger's and are not these. The two sets are different things and are not added
@@ -870,3 +870,12 @@ words - on the mission page's Case row and in the console's case line - rather t
 that happens to have been chosen. A pass looks like this: an operator names a case, the next record carries that name,
 and a unit that has never had one opened reads as no case has been opened, so what is recorded here is not yet filed
 under one.
+
+**34. The first action button in the tree.** `tree` **State:** open.
+The case-lifecycle surface is the console, because on a cyberdeck the person who begins a case is at a prompt. A press
+on the mission page is still worth having and it is a UI framework decision rather than a corner of item 33: nothing in
+the firmware draws a button today - `lv_button_create` appears in no file under `components/` - so the first one sets
+the pattern every later press copies: where an action sits relative to the rows it acts on, how it reports a refusal,
+what it looks like when it is unavailable, and how a frame proves it. A pass looks like this: a button on the mission
+page that begins a case through the same entry point the console command calls, drawn on all five panels, with a frame
+showing it enabled, disabled and refused.
