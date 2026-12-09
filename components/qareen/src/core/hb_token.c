@@ -41,7 +41,7 @@ static bool copy_field(const uint8_t *src, size_t n, char *dst, size_t dn)
 {
     size_t i = 0;
     while (i < n && src[i]) {
-        /* Q409: a control byte was refused and the two characters that end a JSON string were not. Every
+        /* Q409 closed: a control byte was refused and the two characters that end a JSON string were not. Every
          * field copied here is interpolated into an authorisation record with %s, so a token carrying a
          * quote closed the string early and a backslash started an escape: the record then said something
          * the gate never decided, in a file whose whole purpose is to be read as the device's account of
@@ -185,7 +185,7 @@ hb_result_t hb_token_parse_cidr(const char *cidr, uint32_t *net_be, uint32_t *ma
     char *slash = strchr(buf, '/');
     int bits = 32;
     if (slash) {
-        /* Q409: atoi() stopped at the first non-digit, so "/24junk" was 24 and the rest was ignored. The
+        /* Q409 closed: atoi() stopped at the first non-digit, so "/24junk" was 24 and the rest was ignored. The
          * prefix length decides which addresses a token covers, so it is read as digits to the end and
          * nothing else. */
         *slash = 0;

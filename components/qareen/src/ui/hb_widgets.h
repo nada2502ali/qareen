@@ -47,13 +47,13 @@ void hb_status_bar_note(const char *text);
 /* Q290: the form the strip actually drew - the full wording, or its first word when the bar had to choose between
  * the note's detail and the clock. The record carries both so the glass can be held to what it drew. */
 const char *hb_status_bar_note_drawn(void);
-/* Q286: whether this frame is a fixture frame that carries the tag, and whether the tag is on the glass in it.
+/* Q286 closed: whether this frame is a fixture frame that carries the tag, and whether the tag is on the glass in it.
  * The record keeps both, because the note displaces the tag on a 170 px panel and a picture must not be the only
  * place the fact lives. */
 bool hb_status_bar_tag_bound(void);
-bool hb_status_bar_tag_shown(void);   /* Q286: what did not fit, or "" to clear */
+bool hb_status_bar_tag_shown(void);   /* Q286 closed: what did not fit, or "" to clear */
 bool hb_strip_item_visible(const char *tag);
-/* Q282: how many shed steps found no item to shed. A bar that is missing an item is a bar built wrong, and this
+/* Q282 closed: how many shed steps found no item to shed. A bar that is missing an item is a bar built wrong, and this
  * is the number a frame check refuses on. */
 unsigned hb_strip_missing_steps(void);
 #include "hb_strip_fit.h"

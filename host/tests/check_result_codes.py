@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Q198: no two result codes share a number.
+"""Q198 closed: no two result codes share a number.
 
 A result code that collides with another is two different failures wearing one value: the surface picks a
 sentence for the number and the operator is told the wrong thing about the wrong failure. The row was filed

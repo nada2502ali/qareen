@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Q422: the Wi-Fi page says what the radio is doing, in both states.
+"""Q422 closed: the Wi-Fi page says what the radio is doing, in both states.
 
 The page said "RX ONLY" and "Passive: listen only" over a Join option that associates and transmits. A sentence the
 device cannot support, next to the control that falsifies it, is worse than no sentence: it is the page telling the

@@ -1,5 +1,5 @@
 // deps: ../../components/qareen/src/core/hb_app.c ../../components/qareen/src/core/hb_log.c ../tests/stub_hal.c
-// Q364: the launch refusal path, walked before any hook in the tree can fail for real.
+// Q364 closed: the launch refusal path, walked before any hook in the tree can fail for real.
 //
 // Every app start hook returns HB_OK today, so hb_app_launch's failure branch has never executed in the product or
 // in a test - and no suite links hb_app.c at all. This suite gives it a hook that fails, on purpose, so the branch
@@ -89,7 +89,7 @@ int main(void)
     hb_log_init();
     const hb_result_t r = hb_app_launch("test-fails");
     check("the launch reports the hook's own code, not a generic failure", r == HB_ERR_RESOURCE);
-    /* Q364 claim 3: the refusal sentence names the resource that could not be acquired, so a person reading the
+    /* Q364 closed claim 3: the refusal sentence names the resource that could not be acquired, so a person reading the
      * page knows whether to wait for the other app or look for a fault. */
     check("the refusal sentence names the resource", strstr(hb_app_refusal(), "radio") != NULL &&
           strstr(hb_app_refusal(), "test-owner") != NULL);

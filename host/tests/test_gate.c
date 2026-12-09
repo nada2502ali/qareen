@@ -299,7 +299,7 @@ int main(void)
         }
     }
 
-    // Q223/Q185: free_kb -1 means "the card could not be measured", and it is the only value that
+    // Q223/Q185 closed: free_kb -1 means "the card could not be measured", and it is the only value that
     // says the device could not read the card. The stub returned HB_OK in every suite, so this
     // branch was dead where it could be checked and every record carried the same number.
     {
@@ -348,7 +348,7 @@ int main(void)
             failures++; printf("FAIL the record still carries pin_set: %s\n", n ? rec : "(no record)");
         }
 
-        // Q185: the worst case fits the buffer the device uses. Every field at the width the record
+        // Q185 closed: the worst case fits the buffer the device uses. Every field at the width the record
         // can carry; a field that grows past the buffer fails the compile-time assert first, and this
         // fails the suite if that assert is ever loosened.
         char wide_token[17], wide_op[25], wide_cidr[20], wide_case[17];

@@ -79,7 +79,7 @@ sits beside the comparison in hb_evidence.c so a reader of the code meets it the
 
 ## Two rules that name three defects in three files
 
-Written after Q185, Q219 and Q222, each of which added a field or a comparison that looked finished.
+Written after Q185 closed, Q219 and Q222, each of which added a field or a comparison that looked finished.
 
 - Every fix that adds a field adds a value some reader must distinguish from the others. A field whose
   values all mean the same thing to every reader is a field nobody reads.
@@ -105,7 +105,7 @@ It is not in the tree because a rule that fails on every board would have made t
 whole time the layout fix takes, and a red gate everyone learns to ignore is worse than a missing one.
 It lands in the same commit as the layout change that satisfies it.
 
-## A frame is bound to a board, and the dump is a snapshot (Q235, Q236, Q237)
+## A frame is bound to a board, and the dump is a snapshot (Q235, Q236 closed, Q237 closed)
 
 Three defects, one commit, because each one hid the next.
 

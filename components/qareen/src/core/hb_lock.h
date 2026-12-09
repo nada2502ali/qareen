@@ -19,7 +19,7 @@
 
 void hb_lock_init(void);
 bool hb_lock_is_set(void);
-/* Refuses with HB_ERR_STATE when a PIN is already set (Q309): changing one is
+/* Refuses with HB_ERR_STATE when a PIN is already set (Q309 closed): changing one is
  * clear-then-set, so the old PIN is proved before a new one is written. Without that
  * refusal, `lock set` at the console replaced a forgotten PIN with no check at all. */
 hb_result_t hb_lock_set(const char *pin);
@@ -41,7 +41,7 @@ static inline uint32_t hb_lock_backoff_s(unsigned round)
 /* The lockout decided in one place: given the round that just ran out and the
  * time now, how long the next wait is, when it ends, and which round that wait
  * starts. Pure, so a host suite can walk the schedule instead of waiting for it.
- * Q285: the schedule's arithmetic was held by a test and the thing the device
+ * Q285 closed: the schedule's arithmetic was held by a test and the thing the device
  * actually calls was not, so a caller could pass the wrong round - or the try
  * counter that is cleared on the next line - and every check would still pass. */
 typedef struct {

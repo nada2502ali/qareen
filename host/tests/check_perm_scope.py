@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Q423: the permissions surfaces say the mask is device-wide.
+"""Q423 closed: the permissions surfaces say the mask is device-wide.
 
 hb_perm holds one mask for the whole device and hb_gate_eval reads it for every effect, so a grant to one
 application is a grant to all of them. The screen listed the bits as if each belonged to the app that asked for it.

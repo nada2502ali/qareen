@@ -29,7 +29,7 @@ HEADER_READ = re.compile(r"httpd_req_get_hdr_value_str")
 
 
 def line_is_comment(text, pos):
-    """A comment that quotes the old defect is not the defect: the Q156 note spells "?token=" to explain it."""
+    """A comment that quotes the old defect is not the defect: the Q156 closed note spells "?token=" to explain it."""
     start = text.rfind("\n", 0, pos) + 1
     end = text.find("\n", pos)
     line = text[start:end if end != -1 else len(text)].strip()

@@ -53,7 +53,7 @@ static void boot_sequence(void)
 void qareen_start(void)
 {
     hb_log_init();
-    /* Q384: this result was discarded, so a device whose settings store would not open booted with no console
+    /* Q384 closed: this result was discarded, so a device whose settings store would not open booted with no console
      * PIN, no grants, no case identity and no record count, and said so nowhere. The note is read by the boot
      * screen's READY line. */
     const hb_result_t cfg = hb_config_init();

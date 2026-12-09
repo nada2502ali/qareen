@@ -144,7 +144,7 @@ static hb_result_t body_reboot(void *ctx, hb_effect_proof_t *p)
 
 /* One write: gate, run, record, and the gate's own reason when it refuses. The
  * effect is a parameter because a PIN change is not the same authority as
- * changing the network: it asks for a bit an operator can grant (Q04). */
+ * changing the network: it asks for a bit an operator can grant (Q04 closed). */
 /* Q357: the console takes the class by name because a person types it; the record takes the value. An unknown
  * name is OPEN rather than a silent WPA2, and the usage line names the set so the typo is visible. */
 static uint8_t sec_class(const char *name)
@@ -173,7 +173,7 @@ static hb_result_t body_perm_revoke_all(void *ctx, hb_effect_proof_t *proof)
 /* Q333: a write command is refused until someone at this console has proved they hold the PIN.
  * With no PIN set there is nothing to prove, and the refusal says which of the two it is.
  *
- * Q361: this check lives here rather than inside the gate call below, because it is not a gate
+ * Q361 closed: this check lives here rather than inside the gate call below, because it is not a gate
  * question - the gate asks whether the device may do this, and the PIN asks whether the person
  * holding the lead is the owner. One command changed state without passing through the gate
  * (`detect reset`), and while the check sat inside the gate call it skipped the PIN too, so a
@@ -449,14 +449,14 @@ static void run(char *line)
         return;
     }
     if (!strcmp(line, "detect") && arg && !strcmp(arg, "reset")) {
-        /* Q325/Q327: this cleared the tables and wrote no record, while the help listed it under
+        /* Q325 closed/Q327 closed: this cleared the tables and wrote no record, while the help listed it under
          * "writes, gated by console write and recorded". It is not gated, because it changes RAM
          * tables only - no pin, no radio, no card write - so gating it would be a lock on nothing.
          * It is recorded, as what it is: an action that did not pass the gate, with the proof that
          * says why. The help line moved under its own heading in the same commit, so the console
          * stops vouching for a gate that was never asked.
          *
-         * Q361, two holes in that shape, both closed here. It skipped the PIN as well as the gate,
+         * Q361 closed, two holes in that shape, both closed here. It skipped the PIN as well as the gate,
          * which was never the argument - the argument was that the gate has nothing to refuse, and
          * the PIN is a different question with a real answer, so it now asks console_pin_ok() like
          * every other state change. And it acted first and recorded second, through a writer that
@@ -663,7 +663,7 @@ static void run(char *line)
             snprintf(w.a, sizeof w.a, "%.19s", arg + 4);
             if (console_write_effect("lock-set", HB_EFFECT_LOCK_SET, body_lock_set, &w)) printf("PIN set\n");
             /* The refusal is hb_lock_set's, not this branch's; this line only reads the
-             * state after it failed and says what a person has to do instead (Q309). */
+             * state after it failed and says what a person has to do instead (Q309 closed). */
             else if (hb_lock_is_set()) printf("no PIN was set: this device already has one. To change it,\nprove the old one first: lock clear <old pin>, then lock set <new pin>.\n");
         } else if (!strncmp(arg ? arg : "", "clear ", 6)) {
             wargs_t w; memset(&w, 0, sizeof w);
@@ -688,7 +688,7 @@ static void run(char *line)
          * a permanent credential in every log anyone happened to be recording. It is one
          * command away, asked for by name, and the Settings screen is how an operator
          * normally reads it. */
-        /* Q320-adjacent: the "ap token" branch printed the device's permanent management token to
+        /* Q320 closed-adjacent: the "ap token" branch printed the device's permanent management token to
          * whatever was recording the serial line. The comment above says the token is not printed
          * here and that Settings is how an operator reads it - and then one branch printed it. The
          * command is gone, not hidden: a credential a serial capture keeps forever is not a

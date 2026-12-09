@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Q321/Q532: a scope's lifecycle reaches a record path, and the record carries the transition.
+"""Q321 closed/Q532 closed: a scope's lifecycle reaches a record path, and the record carries the transition.
 
 The rule this holds: opening a scope, authorising one with a token, and ending one - by the operator or by the clock -
 are changes the evidence trail has to carry. A scope is the authorisation every later write is attributed to, so a
@@ -88,7 +88,7 @@ def lifecycle_sites(text):
     """The functions in hb_scope.c that change the scope's active state, by name, in file order.
 
     Exported so check_records can count them instead of listing two of them by hand: two checkers answering one
-    question from two hand-written lists is how Q532 happened."""
+    question from two hand-written lists is how Q532 closed happened."""
     lines = text.splitlines()
     out = []
     for n, line in enumerate(lines, 1):

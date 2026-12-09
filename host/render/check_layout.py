@@ -3,7 +3,7 @@
 
 Usage: check_layout.py [--board <id>] <name.layout> <name.ppm>
 
-With --board the frame is bound to the panel its manifest declares (Q237): the report's w and h are
+With --board the frame is bound to the panel its manifest declares (Q237 closed): the report's w and h are
 compared with components/qareen/boards/manifests/<id>.json, and a manifest that declares no panel
 fails, because a frame for a board with no panel is a frame for some other board. Without --board the
 checker still asserts every rule below, but nothing ties the frame's size to a board at all - which is
@@ -34,9 +34,9 @@ RULES = [
     "T3  the visible part of a cut label is a whole number of line boxes",
     "T5  no label draws a codepoint its face has no glyph for",
     "T7  the record's budget.status is the frame's status height (Q283), and a painted row's box is on the frame",
-    "T8  the page's own record of what it lost is on the glass (Q286/Q290)",
-    "T9  the record's fixture tag agrees with the glass (Q286/Q295)",
-    "T10 the fail frame's copy agrees with what the device does after it (Q451)",
+    "T8  the page's own record of what it lost is on the glass (Q286 closed/Q290)",
+    "T9  the record's fixture tag agrees with the glass (Q286 closed/Q295)",
+    "T10 the fail frame's copy agrees with what the device does after it (Q451 closed)",
     "T11 no two drawn text boxes on one frame share pixels (Q457)",
     "T12 a frame whose storage is absent draws no FAT tag (Q455)",
     "T13 a cut label says how the page reaches the rest of it, and the baseline only shrinks (the cut-label row)",
@@ -196,7 +196,7 @@ def selftest():
     neg["T8"] = d
     d = base(); d["fixture"] = True; d["fixture_tag"] = True
     neg["T9"] = d
-    # Q451: a fail frame whose copy promises a device that goes on, against a record that says it stops.
+    # Q451 closed: a fail frame whose copy promises a device that goes on, against a record that says it stops.
     d = base(); d["continues"] = False
     d["texts"].append({"t": "FAIL", "v": 1, "x1": 0, "y1": 0, "x2": 10, "y2": 10, "lh": 15, "vy1": 0, "vy2": 10})
     d["texts"].append({"t": "launcher opens next", "v": 1, "x1": 0, "y1": 20, "x2": 10, "y2": 30, "lh": 15,
@@ -276,7 +276,7 @@ def check_frame(d, name, board):
 
     out = []   # Q287: the list the failures go into, before the first check that uses it
 
-    # T8 (Q286/Q290): the page's own record of what it lost has to be on the glass. The record carries two
+    # T8 (Q286 closed/Q290): the page's own record of what it lost has to be on the glass. The record carries two
     # fields: "note", the state the page built, and "note_drawn", the form the strip actually drew. The strip may
     # draw the whole wording or its first word, because on a 170 px panel the note and the clock cannot both have
     # their width - so the drawn form must be the note or a whole word of it, and it must be among the texts.
@@ -303,7 +303,7 @@ def check_frame(d, name, board):
         # claims, so a truncated rendering is not the drawn form (Q290).
         fail(out, name, "T8", "the strip drew %r and no untruncated text in the frame shows it" % drawn)
 
-    # T9 (Q286): the frame says whether it is a fixture frame and whether the tag that marks it is on the glass.
+    # T9 (Q286 closed): the frame says whether it is a fixture frame and whether the tag that marks it is on the glass.
     # The tag is the picture's only mark, and the note displaces it on a 170 px panel - so the fact moves to the
     # record, and the record must agree with the glass: a claim that the tag is shown when no SIM text is there is
     # a field that lies, and a SIM text with the field false is a frame that dropped its own marker silently.
@@ -319,7 +319,7 @@ def check_frame(d, name, board):
             fail(out, name, "T9", "fixture_tag says %s and the glass %s the tag"
                  % (bool(fxt), "shows" if sim_drawn else "does not show"))
 
-    # T10 (Q451): the fail frame's two sentences against what the device does after it. hb_screen_boot_continues()
+    # T10 (Q451 closed): the fail frame's two sentences against what the device does after it. hb_screen_boot_continues()
     # is the one fact the tick reads and the record carries it, so the words on the glass are compared to the code
     # rather than to a memory of it: a device that goes on to the launcher has to say so on every panel - the bottom
     # line cannot be drawn at 240x135, which is why the consequence line says it too - and a device that halts must

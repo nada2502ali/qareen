@@ -9,7 +9,7 @@ The row was written at `7aa811e`: four effects decided, `RADIO_TX` with no call 
 recorded as `HB_OK` on the web path instead of gated, `ERASE` with none, `IR_TX` gated behind a
 function nothing called. Re-derived at `57f3f09`:
 
-- `CARD_WRITE` is gated on the web path (`hb_web.c:231`, Q353 landed after the row was written), and
+- `CARD_WRITE` is gated on the web path (`hb_web.c:231`, Q353 closed landed after the row was written), and
   its outcome record names the authority. That gap was already closed.
 - `RADIO_TX` maps to `C13`, which the register declares refused.
 - `IR_TX` maps to `C15`, which the register declares a stub.

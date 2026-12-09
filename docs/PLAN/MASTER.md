@@ -46,17 +46,17 @@ The same work by both numbers, every open register row the queue names:
 | Q350 | defect, small | 9a | the band lights the radio glyphs from state, never from the owner it names |
 | Q351 | defect, small | 9b | a refused START is silent on the boards that ship first |
 | Q352 | defect, medium | 9b | five app-level refusals say nothing on the glass |
-| Q353 | defect, large | 9b, 11, 11b, 12a, 16a | a card write the gate never approved |
+| Q353 closed | defect, large | 9b, 11, 11b, 12a, 16a | a card write the gate never approved |
 | Q354 | defect, large | 9b | a refusal the operator cannot see is a log entry, not a refusal |
 | Q357 | defect, medium | 11b, 12b, 16a | an effect and its setter connected to nothing |
-| Q384 | defect, small | 11e | `qareen_start` discards the config layer's result |
+| Q384 closed | defect, small | 11e | `qareen_start` discards the config layer's result |
 | Q393 | defect, small | 11q | the boot fault is recorded and never read |
 | Q397 | defect, medium | 11f | a forgery count that is incremented and never shown |
 | Q400 | defect, medium | 11d | a task that ended is indistinguishable from one that crashed |
 | Q449 | defect, medium | 3 | the record's write path has no instrument on the host |
-| Q450 | defect, medium | 8, 9 | 27 frames on five boards from one arithmetic |
+| Q450 closed | defect, medium | 8, 9 | 27 frames on five boards from one arithmetic |
 
-Q353 is named by five queue items and Q357 by three. That is the one place the two ledgers are properly cross-referenced, and it is worth keeping the shape: a large register row is where several items land, not where one item hides.
+Q353 closed is named by five queue items and Q357 by three. That is the one place the two ledgers are properly cross-referenced, and it is worth keeping the shape: a large register row is where several items land, not where one item hides.
 
 ## 4. Where the queue counts work the register has already settled
 
@@ -83,13 +83,13 @@ Our state is the gap table's own three-word judgement at `022d0ac`. Work is the 
 | nRF24 | absent | nothing in either file; bracket 16 |
 | USB HID | absent | nothing in either file; bracket 17 |
 | GPS | absent | nothing in either file; bracket 12 |
-| storage and the card | weak | queue 25; register Q353, Q320 |
+| storage and the card | weak | queue 25; register Q353 closed, Q320 closed |
 | update path | absent | register Q403, Q412; no queue item; bracket 14 |
-| UI and launcher | weak | queue 8, 9; register Q450 |
-| time | weak | register Q389, a closed finding, Q362; no queue item; bracket 8 |
+| UI and launcher | weak | queue 8, 9; register Q450 closed |
+| time | weak | register Q389, a closed finding, Q362 closed; no queue item; bracket 8 |
 | console | strong | queue 16; register Q359 |
 | evidence chain | strong, and unique in the market | queue 5, 15; register Q308 |
-| scope and gate | strong, and unique in the market | queue 11; register Q312, Q353 |
+| scope and gate | strong, and unique in the market | queue 11; register Q312, Q353 closed |
 | boot and self test | weak | queue 28, 29; no register row |
 | on-hardware proof | absent | queue 29; no register row |
 | reach, release, flasher | absent | nothing in either file; bracket 18 |
@@ -112,14 +112,14 @@ Each phase is a dependency order over rows that already exist. It does not renum
 **Phase 1. The record, and the small defects.** Improves what exists.
 Queue items 3, 4, 5, 6 and 30, and the register's 77 small defects in the queue's order, each ending with a check or a frame that fails when the behaviour breaks.
 Starts at: rows held by a rule or a frame, 39 of 215 at `a7e2313` (21 rule, 18 frame), of which 2 of the 159 open rows carry a rule and none a frame.
-Ends at: 46 of 215. Seven rows, and each is tonight-sized for a stated reason: Q352 and Q321, the two open rows that already carry a rule, so the work is the row and not the rule; Q312, Q453 and the gate-target row, the three small defects whose verdict names a suite that already runs, so the failing direction is an edit to a suite rather than a new harness; and queue items 5 and 6, which the queue's own page gives as under a day each and which land with the check that closes them. The phase's ceiling is the 77 small defects. 46 is what one night holds, not what the phase is worth.
+Ends at: 46 of 215. Seven rows, and each is tonight-sized for a stated reason: Q352 and Q321 closed, the two open rows that already carry a rule, so the work is the row and not the rule; Q312, Q453 and the gate-target row, the three small defects whose verdict names a suite that already runs, so the failing direction is an edit to a suite rather than a new harness; and queue items 5 and 6, which the queue's own page gives as under a day each and which land with the check that closes them. The phase's ceiling is the 77 small defects. 46 is what one night holds, not what the phase is worth.
 
 **Phase 2. The device, once.** Improves what exists, and needs him and a card.
 Queue 13, 14, 15, 28 and 29. Bracket 11. Gap row: on-hardware proof.
 Ends at: claims carrying evidence on hardware, 0 of 30 at `022d0ac` to 1. One claim, one board, one read-back. Every other number in this file is a claim about a tree until this one moves.
 
 **Phase 3. What the market has and we do not, the cheap half.** Improves what exists.
-Queue 8, 9 and 16. Register Q344, Q387, Q353, Q320, Q450, Q457, Q359, Q389, a closed finding, Q362.
+Queue 8, 9 and 16. Register Q344, Q387, Q353 closed, Q320 closed, Q450 closed, Q457, Q359, Q389, a closed finding, Q362 closed.
 Ends at: weak capability rows that are strong, 0 of 7 at `022d0ac` to 5 of 7. Wi-Fi scan, Wi-Fi monitor, storage, UI and time move; BLE scan and NFC stay weak, and NFC has no row in either file to move it.
 
 **Phase 4. Two new features, and no third.** Adds.

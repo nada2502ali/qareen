@@ -94,7 +94,7 @@ static void frame_cb(const uint8_t *f, int len, int8_t rssi)
      * from the code the host suite tests (Q14). Counting frames is not a rule and
      * stays here; deciding that two BSSIDs carrying one SSID is a twin is. */
     {
-        /* Q418: every finding the engine produces is stored, and none is filtered here. This used to keep four rules
+        /* Q418 closed: every finding the engine produces is stored, and none is filtered here. This used to keep four rules
          * and drop the rest at the call site, so five of the seven rules could fire on a real network and the page
          * would say nothing - a heading that says the device detects, over a count that had already decided what
          * counts. The store keeps a bounded ring of the full findings and an exact count per rule. */
@@ -148,7 +148,7 @@ static void frame_cb(const uint8_t *f, int len, int8_t rssi)
     }
 }
 
-/* Q364: this returned void, so the radio refusal died here and the manager set RUNNING over it: the app list
+/* Q364 closed: this returned void, so the radio refusal died here and the manager set RUNNING over it: the app list
  * said defense was running, the page was drawn, and no frame was ever seen. It returns the result now. */
 static hb_result_t start_monitor(void)
 {
@@ -221,7 +221,7 @@ static void refresh(void)
     hb_app_row(s_list, "Beacons", b, HB_C_TXT);
     snprintf(b, sizeof(b), "%lu", (unsigned long)s_deauth);
     hb_app_row(s_list, "Deauth / disassoc", b, s_deauth ? HB_C_DANGER : HB_C_TXT);
-    /* Q418: the rules, not a summary of four of them. "Rules fired" carries the denominator, so an empty list
+    /* Q418 closed: the rules, not a summary of four of them. "Rules fired" carries the denominator, so an empty list
      * below cannot read as "this device detects nothing": it reads as none of the seven having fired yet. */
     {
         unsigned fired = 0;
@@ -272,7 +272,7 @@ static void refresh(void)
     }
     hb_app_row(s_list, "PMF", pmf, pmf_col);
 
-    /* Q267: the two refusal counters the radio layer keeps had no reader on any page. They are the record of
+    /* Q267 closed: the two refusal counters the radio layer keeps had no reader on any page. They are the record of
      * the arbiter refusing a second feature the radio it is already serving, and of the radio refusing an
      * operation outright - both facts this page is about. */
     snprintf(b, sizeof(b), "%lu refused", (unsigned long)hb_hal_capture_refusals());

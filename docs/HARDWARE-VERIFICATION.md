@@ -118,7 +118,7 @@ some. A fast turn that silently counts as one detent is a fail.
 
 ## Also needs a board, outside the register
 
-The panel and radio bring-up (Q01, Q02, Q03) is closed against the source and the host
+The panel and radio bring-up (Q01 closed, Q02 closed, Q03 closed) is closed against the source and the host
 gates, but the first real boot on each board is still the only thing that proves the
 panel comes up, the PSRAM allocation holds, and the two SPI2 configurations agree on
 hardware. That check belongs on the bench day even though the finding is closed.

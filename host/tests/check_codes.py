@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """No two HB_ERR_* values may share a number.
 
-Q198: HB_ERR_ALREADY_RECORDED (-31) collided with HB_ERR_CAP_HASH (-31), CAP_FORMAT (-30)
+Q198 closed: HB_ERR_ALREADY_RECORDED (-31) collided with HB_ERR_CAP_HASH (-31), CAP_FORMAT (-30)
 with CHAIN_ROLLBACK (-30), and CRYPTO (-28) with CHAIN_UNLISTED (-28). The two outcomes an
 evidence device must never confuse - "these bytes are not what they claim" and "this record
 already exists" - were the same integer. They travelled through different callers, so nothing
@@ -68,7 +68,7 @@ ENUM_M = re.compile(r"\b(HB_[A-Z0-9_]+)\s*=")
 
 
 def unnamed():
-    """Q202: every code in hb_result_t must have a sentence in hb_result_name.
+    """Q202 closed: every code in hb_result_t must have a sentence in hb_result_name.
 
     A switch with a default answers "unrecognised code" for a code nobody named, and nothing
     goes red. That silence is acceptable only while it cannot outlive the commit, so the
@@ -89,7 +89,7 @@ def unnamed():
 def console_arms():
     """Q230: a chain code with a sentence in hb_result_name and no arm in the console's verdict chain
     prints the default, so the line says CHAIN BROKEN and the reason beside it says "opened and could
-    not be read" - a verdict contradicting its own reason, which is Q214's defect one pass later. The
+    not be read" - a verdict contradicting its own reason, which is Q214 closed's defect one pass later. The
     console is the surface an operator reads, and every chain code has to have an arm in it."""
     con = ROOT / "components" / "qareen" / "src" / "core" / "hb_console.c"
     arms = set(re.findall(r"vr\s*==\s*(HB_ERR_[A-Z0-9_]+)", con.read_text(errors="replace")))

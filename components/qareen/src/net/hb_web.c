@@ -30,7 +30,7 @@ static bool token_ok(httpd_req_t *r)
      * by a link. There is no fallback to the query string, because a fallback is the defect. */
     if (httpd_req_get_hdr_value_str(r, "X-Qareen-Token", tok, sizeof tok) != ESP_OK) return false;
     const char *want = hb_netmgr_token();
-    /* Q156: with an empty expected token, "?token=" gave a==b==0 and diff==0 - every handler
+    /* Q156 closed: with an empty expected token, "?token=" gave a==b==0 and diff==0 - every handler
      * accepted. That state is reachable: a boot where the radio did not come up mints no
      * secrets, and ap_start() retries the driver itself. An empty expected secret is never a
      * match, whatever the request carries. */
@@ -45,7 +45,7 @@ static bool token_ok(httpd_req_t *r)
  * request with no session token reaches, and the log is on the same volume as the evidence
  * trail: one line per unauthenticated request forever is a way to fill the card without a
  * token, a gate or an evidence record, and the first thing to fail would be the device's
- * core function (Q124). The first refusal is logged, then at most one summary line a
+ * core function (Q124 closed). The first refusal is logged, then at most one summary line a
  * minute carrying how many were suppressed. */
 static uint32_t s_denied, s_denied_since_line, s_denied_logged_ms;
 
@@ -122,7 +122,7 @@ static void capture_path(char *out, size_t n, const char *leaf)
 // from the network has neither, so an upload parked there would be an artifact
 // that looks like evidence and is not.
 //
-// Q164 (filed by the auditor as Q221, which it withdrew as a duplicate): this comment used to end "the inbox is also how a signed scope token reaches
+// Q164 closed (filed by the auditor as Q221, which it withdrew as a duplicate): this comment used to end "the inbox is also how a signed scope token reaches
 // the device, which is why receiving one cannot require a token first" - a rule the
 // code does not implement and must not. put_file checks the device token before it
 // reads a byte, then the transfer switch, then the name. A token arriving through the
@@ -220,7 +220,7 @@ static esp_err_t put_file(httpd_req_t *r)
     if (httpd_req_get_url_query_str(r, q, sizeof q) != ESP_OK ||
         httpd_query_key_value(q, "name", name, sizeof name) != ESP_OK || !hb_store_name_ok(name))
         return deny(r, "bad name");
-    /* Q353: a remote write to the card is HB_EFFECT_CARD_WRITE, and the gate decides it now instead of
+    /* Q353 closed: a remote write to the card is HB_EFFECT_CARD_WRITE, and the gate decides it now instead of
      * the HTTP path deciding for itself and recording the outcome as if it had been authorised. The
      * authority is the management token: the credential the device shows on its own screen, compared in
      * constant time above. It is the one authority that exists before any scope token does, which is what
@@ -299,7 +299,7 @@ static esp_err_t put_file(httpd_req_t *r)
      * on the card was the one the station issued. The digest is of the stream as it is written,
      * not of a read-back, and it is streamed because hb_sha256 is one-shot and a 256 KB buffer
      * on a device that reports its low heap is not an option. */
-    /* Q378: the digest used to be computed here, in a conditional, and the record was made either way: a start that
+    /* Q378 closed: the digest used to be computed here, in a conditional, and the record was made either way: a start that
      * failed left a card write recorded as proved with an empty digest and nothing saying the digest was missing. The
      * digest is now one function over the file that was just written (hb_crypto_file_sha256), and an upload whose
      * digest cannot be taken is refused - there is no branch left in which the record is made without one. */
@@ -315,7 +315,7 @@ static esp_err_t put_file(httpd_req_t *r)
     if (!bad && (fflush(f) != 0 || fsync(fileno(f)) != 0)) bad = true;
     if (fclose(f) != 0) bad = true;
     if (!bad && total != (size_t)r->content_len) bad = true;
-    /* Q378: the digest is part of what the upload is, not a decoration added afterwards: the station compares it with
+    /* Q378 closed: the digest is part of what the upload is, not a decoration added afterwards: the station compares it with
      * the token it issued. A file whose digest cannot be taken is not stored, so no record can be made without one. */
     char filehex[65] = "";
     if (!bad && hb_crypto_file_sha256(tmp, filehex) != HB_OK) bad = true;
@@ -325,7 +325,7 @@ static esp_err_t put_file(httpd_req_t *r)
      * this part may refuse, and a refused fsync is logged rather than turned into a
      * failure the caller cannot act on. */
     if (!bad) hb_store_sync_dir(path);
-    /* Q353: the gate allowed this write above, under the management token. This is the outcome record -
+    /* Q353 closed: the gate allowed this write above, under the management token. This is the outcome record -
      * what was written, its digest, and whether it landed - and its proof names the authority so the two
      * records of one action agree. */
     if (!bad) {

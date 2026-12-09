@@ -44,7 +44,7 @@ jobs:
       # ever dropped, they pass and this step fails.
       - name: the proof fails when the refusal it forbids is weakened
         run: sh host/tests/cbmc/plants/fill_plants.sh
-      # Q353: same reason, for the authority input. Deleting the check, weakening it to the empty case, and
+      # Q353 closed: same reason, for the authority input. Deleting the check, weakening it to the empty case, and
       # moving it ahead of the register each have to turn authority.c red.
       - name: the authority proof fails when the check it measures is weakened
         run: sh host/tests/cbmc/plants/authority_plants.sh

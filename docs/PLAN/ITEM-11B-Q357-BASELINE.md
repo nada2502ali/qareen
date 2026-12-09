@@ -40,8 +40,8 @@ add or forget, and the silenced set is the adds minus the forgets in chain order
 
 **The boot is already in the record.** The auditor's correction, and it makes the work smaller than the first
 plan said: `HB_GATE_REC_FMT` at `hb_gate_record.c:23-28` writes `boot_id` on every authorisation record and has
-done since Q185. A baseline mark applies to the boot that made it, and the field to scope that claim has been
-there all along with nothing reading it. So the closure is a reader, not a new field - the same family as Q302
+done since Q185 closed. A baseline mark applies to the boot that made it, and the field to scope that claim has been
+there all along with nothing reading it. So the closure is a reader, not a new field - the same family as Q302 closed
 and Q357 itself: a field written, never read, is a field that may as well not exist.
 
 **The section is per effect, not per record.** Q360's structure, because it costs the same paragraph and turns
@@ -51,8 +51,8 @@ the record is written, and what the reader has to reconstruct it with.
 | effect | what can change after the record | what the reader reconstructs with |
 | --- | --- | --- |
 | SCOPED_APP | the permission grants | the mode is recorded; the grants are not (Q360) |
-| RADIO_TX | whether the authorising scope was still live | nothing: the scope lifecycle leaves no record (Q321) |
-| DEAUTH, JAM, FLOOD, CRED_CAPTURE | the same | the same (Q321) |
+| RADIO_TX | whether the authorising scope was still live | nothing: the scope lifecycle leaves no record (Q321 closed) |
+| DEAUTH, JAM, FLOOD, CRED_CAPTURE | the same | the same (Q321 closed) |
 | CARD_WRITE | whether the file is still on the card | the proof digest ties the record to the bytes, not to their presence |
 | IR_TX | nothing yet: gated at `hb_hal_ir.c:15` behind a function nothing calls (Q154) | - |
 | ERASE | everything: the state it destroyed is gone | nothing on the device; the record is the only account |
@@ -114,7 +114,7 @@ so "mark this known" needs no typing. That is a cell in the action bar and belon
   once and leaving it silent for months. No persistence. If he ever wants it, that is a new item.
 - **The BSSID is recorded and stated plainly**, not hashed, for the reason in section 3.
 - **Two callers, one gate.** The console and the app action must both call `hb_baseline_set`, never the body,
-  or the second caller becomes a path that changes the baseline with no record - the Q353 defect elsewhere.
+  or the second caller becomes a path that changes the baseline with no record - the Q353 closed defect elsewhere.
 - **What this does not do.** It does not add the Defense app cell (item 10 owns the bar), it does not make the
   baseline persistent, it does not touch the detection rules, and it does not start Q360.
 

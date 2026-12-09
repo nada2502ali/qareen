@@ -10,7 +10,7 @@
 // where its numbers came from and whether they have been checked against a
 // datasheet.
 //
-// Q392: this paragraph used to promise that "an entry with verified=false cannot make a capture PROVEN, and the
+// Q392 closed: this paragraph used to promise that "an entry with verified=false cannot make a capture PROVEN, and the
 // register reads the same flag". The flag was read by nothing, and that was not the hole it looked like: PROVEN is
 // not writable anywhere (hb_claims.h), it is derived from a claim entry whose evidence is ON_HARDWARE and whose
 // confirmation is READ_BACK, and the static assertions there refuse to compile such an entry unless it names the test

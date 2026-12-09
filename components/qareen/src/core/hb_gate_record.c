@@ -1,5 +1,5 @@
 // The gate's authorisation record: the free-space measurement and the record body, in a file with
-// no device dependency, so a host test can reach both (Q185 face 1, Q223).
+// no device dependency, so a host test can reach both (Q185 closed face 1, Q223).
 #include "hb_gate.h"
 #include "hb_scope.h"
 #include "hb_hal.h"
@@ -10,7 +10,7 @@
  * constant in every record the tests ever wrote. */
 int32_t hb_gate_free_kb(void)
 {
-    /* Q185: -1 is "could not measure", never 0. Zero is the most alarming value this field can
+    /* Q185 closed: -1 is "could not measure", never 0. Zero is the most alarming value this field can
      * carry, and "the card was full" and "the device could not read the card" must not be the same
      * number - a value that means two things means nothing. */
     uint32_t used_kb = 0, total_kb = 0;
@@ -18,7 +18,7 @@ int32_t hb_gate_free_kb(void)
     return (int32_t)(total_kb - used_kb);
 }
 
-/* Q185 face 1: the record's body, built here so its size is a compile-time fact and its values are
+/* Q185 closed face 1: the record's body, built here so its size is a compile-time fact and its values are
  * testable on the host. The format is a macro because the assert needs its length. */
 #define HB_GATE_REC_FMT \
     "{\"schema\":2,\"effect\":\"%s\",\"effect_name\":\"%s\",\"decision\":\"%s\"," \

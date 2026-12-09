@@ -3,7 +3,7 @@
 #include "hb_board_profile.h"
 #include "hb_hal.h"
 
-/* Q460: what the reader said, in the two kinds of indev LVGL has for it.
+/* Q460 closed: what the reader said, in the two kinds of indev LVGL has for it.
  *
  * The reader used to copy ticks and pressed and drop key, ch and shift. On a board with keys that meant every
  * keystroke arrived as a press on the focused widget - LVGL fills LV_KEY_ENTER for an encoder indev and zeroes
@@ -57,7 +57,7 @@ static void encoder_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
      * word being typed one letter in: the frame said "unknown command: he". The press is the encoder's only when
      * nothing came from the keys. */
     const bool key = o->key != HB_RK_NONE;
-    /* Q554: the suppression above is about a board that carries keys, where the keypad indev owns the key event and
+    /* Q554 closed: the suppression above is about a board that carries keys, where the keypad indev owns the key event and
      * reporting it here as well fires the focused widget twice. On a board with no keypad indev there is nothing
      * else to deliver it: the switch's press arrived as HB_KEY_PRESS, the reader calls that HB_RK_ENTER, and
      * suppressing it here meant the press reached no widget at all - the knob turned and nothing else happened.

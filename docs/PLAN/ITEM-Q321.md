@@ -1,15 +1,15 @@
-# ITEM Q321 / Q532 - a scope's lifecycle reaches the record path
+# ITEM Q321 closed / Q532 closed - a scope's lifecycle reaches the record path
 
 Plan, written before the code, for the decision recorded as D136. Nothing here is landed yet.
 
 ## The rows
 
-- **Q321** (rule): `hb_scope.c` calls no record path, and three sites change the scope's active state -
+- **Q321 closed** (rule): `hb_scope.c` calls no record path, and three sites change the scope's active state -
   `hb_scope_begin()`, `hb_scope_install_token()`, and `hb_scope_active()`, which closes an expired scope lazily.
   `host/tests/check_scope_record.py` is red on all three ("3 of 3 scope-lifecycle sites are silent").
   Close condition: measured as counts. A session that calls `hb_scope_active()` a thousand times with no transition
   adds nothing; a session with one begin and one expiry adds exactly two.
-- **Q532** (read): the same lifecycle, plus the reason it went unseen - `check_records` (in the gate) reports
+- **Q532 closed** (read): the same lifecycle, plus the reason it went unseen - `check_records` (in the gate) reports
   "4 state-changing calls, every one reaches a record path" while `check_scope_record` (not in the gate) reports the
   opposite, so two checkers answer one question and only the green one runs. Close condition: begin, install and end
   each reach a record path or each state in one place why they cannot; `check_records` counts the lifecycle sites

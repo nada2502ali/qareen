@@ -29,7 +29,7 @@ static inline hb_strip_action_t hb_strip_step_action(bool compact, bool already_
     return HB_STRIP_DO_HIDE;
 }
 
-/* Q282: a step whose item is missing is a bar built wrong, and the fit meets it on every pass. Saying it once
+/* Q282 closed: a step whose item is missing is a bar built wrong, and the fit meets it on every pass. Saying it once
  * per step keeps a broken bar from filling the ring with the same line, and the mask is what a gate reads to
  * know the bar is wrong at all. */
 static inline bool hb_strip_first_report(unsigned *mask, unsigned bit)

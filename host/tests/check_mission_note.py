@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Q483: the mission page's NOTE press records what the device observed, and claims nothing about conduct.
+"""Q483 closed: the mission page's NOTE press records what the device observed, and claims nothing about conduct.
 
 The press used to write "operator note: passive survey, no active testing performed" into the chain. The device
 cannot know that: a person who transmitted could press it afterwards and the trail would say, with the standing of

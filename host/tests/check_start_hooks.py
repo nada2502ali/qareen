@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """An app's start hook does not swallow a failure it could report.
 
-Q364: the framework honours the hook's result now (hb_app.c refuses, names the sentence and does not set RUNNING), so
+Q364 closed: the framework honours the hook's result now (hb_app.c refuses, names the sentence and does not set RUNNING), so
 the remaining question is per hook: can this hook tell the framework that its work failed? A hook that calls something
 that can fail and then returns HB_OK whatever came back cannot, and the app reads as running on a device where it never
 started.

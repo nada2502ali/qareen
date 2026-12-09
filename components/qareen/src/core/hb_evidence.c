@@ -85,9 +85,9 @@ static size_t s_count;
 // write.
 static hb_chain_t s_chain;
 static bool s_chain_loaded;
-/* Q209: true when the chain state was read from the old in-case location and could not be moved. */
+/* Q209 closed: true when the chain state was read from the old in-case location and could not be moved. */
 static bool s_chain_legacy_only;
-/* Q225: the state at the new path opened and did not parse. Distinct from absent, because the code
+/* Q225 closed: the state at the new path opened and did not parse. Distinct from absent, because the code
  * that treated it as absent deleted the good copy in the case directory and then reported broken. */
 static bool s_chain_unreadable;
 
@@ -188,7 +188,7 @@ static void chain_load(void)
 {
     if (s_chain_loaded) return;
     hb_chain_init(&s_chain);
-    /* Q225: these describe the load that is about to run, not the card forever. Left set, the first
+    /* Q225 closed: these describe the load that is about to run, not the card forever. Left set, the first
      * unreadable case made every later case report the same verdict - which is how the four checks
      * after this one in the suite failed on the first version of this fix. */
     s_chain_unreadable = false;
@@ -210,7 +210,7 @@ static void chain_load(void)
         unsigned count = 0;
         char head[80] = {0};
         if (got && sscanf(buf, "{\"count\":%u,\"head\":\"%64[0-9a-f]\"", &count, head) == 2) {
-            /* Q377: parsed was set on the sscanf match alone, and the head loop below stops at the first
+            /* Q377 closed: parsed was set on the sscanf match alone, and the head loop below stops at the first
              * missing hex pair - so a file carrying "abcd" loaded as a head of abcd0000... and every later
              * comparison was against a head the file never carried, while CHAIN_UNREADABLE was unreachable.
              * The head is 64 hex characters or the state is unreadable: the length is checked before parsed
@@ -231,12 +231,12 @@ static void chain_load(void)
     }
     s_chain_loaded = true;
 
-    /* Q390: the flag was set only for the state at the new path, so a legacy state inside the case directory that
+    /* Q390 closed: the flag was set only for the state at the new path, so a legacy state inside the case directory that
      * opened and did not parse left it clear: the writer appended over an empty chain, saved a fresh state at the
      * new path and deleted the legacy copy, and the record returned HB_OK over a chain that was gone. An older
      * card takes this path, which is why it is the one that matters most. Both files are left where they are. */
     if (!parsed && (from_new || s_chain_legacy_only)) {
-        /* Q225: the file opened and did not parse. Treating that as "absent" removed the legacy copy
+        /* Q225 closed: the file opened and did not parse. Treating that as "absent" removed the legacy copy
          * below on the strength of the open alone, so the only good copy of the chain went with it and
          * verify then said BROKEN about a card that still had a valid state on it. The legacy file is
          * left exactly where it is, and verify reports this state instead of absence. */
@@ -246,7 +246,7 @@ static void chain_load(void)
                          : "it is left where it is and nothing is written over it");
     }
     if (from_new && parsed) {
-        /* Q209: the state at the new path is authoritative, so a legacy file left beside it is
+        /* Q209 closed: the state at the new path is authoritative, so a legacy file left beside it is
          * only a rollback target - the fallback would prefer it the moment the primary is deleted,
          * which is exactly what a rollback does. It goes. */
         char lp[112];
@@ -256,8 +256,8 @@ static void chain_load(void)
                     "directory is the one that counts", lp);
         }
     } else if (s_chain_legacy_only && !s_chain_unreadable) {
-        /* A card written before Q209 keeps its state inside the case directory. Move it on the
-         * first load - but only when it parsed (Q390): migrating an unreadable legacy state is the
+        /* A card written before Q209 closed keeps its state inside the case directory. Move it on the
+         * first load - but only when it parsed (Q390 closed): migrating an unreadable legacy state is the
          * same overwrite the new-path branch refuses, one directory over.
          * first load rather than leaving two copies of the truth; if the move fails the card keeps
          * working from the old location and verify says so instead of falling back silently. */
@@ -308,7 +308,7 @@ static bool chain_agrees_with_card(unsigned want_count, const uint8_t want_head[
     return false;
 }
 
-/* Q548: the chain state had its own copy of the durable-write sequence - temp, flush, fsync,
+/* Q548 closed: the chain state had its own copy of the durable-write sequence - temp, flush, fsync,
  * rename - and it stopped one step short of the artifact's: there was no directory sync after the
  * rename, so a power cut could leave the artifact and its metadata on the card with the chain
  * state reverted, and the next write then found more records than the chain covered and ended the
@@ -342,7 +342,7 @@ static hb_result_t hash_file(const char *path, char *out_hex, size_t on)
     if (!f) return HB_ERR_NO_HW;
     mbedtls_sha256_context ctx;
     mbedtls_sha256_init(&ctx);
-    /* Q376: every one of these results was ignored, and ferror was never asked. A card read error then produced a
+    /* Q376 closed: every one of these results was ignored, and ferror was never asked. A card read error then produced a
      * digest of the bytes that happened to arrive, which the verifier compared with the record's digest and reported
      * as a tamper claim - "does not hash to its record" - when the truth was that the reader failed. The bytes that
      * arrived are not the file, so a read that failed returns HB_ERR_CARD_READ and no digest at all. */
@@ -386,7 +386,7 @@ static uint32_t case_dir_count(void)
  * already written. */
 #define HB_CASE_NAMESPACE_NOW "00000000"
 
-/* Q375: the result of the write is the whole point of this function. The counter is the uniqueness source, so a
+/* Q375 closed: the result of the write is the whole point of this function. The counter is the uniqueness source, so a
  * store that did not take the new number means the next case would be handed the number this one used - and the
  * caller used to be told the case had begun anyway, because the result was dropped on the floor here and the case
  * directory was created regardless. A caller that cannot raise the counter does not get a case. */
@@ -471,7 +471,7 @@ hb_result_t hb_evidence_init(void)
     return HB_OK;
 }
 
-/* Q375: a case that did not reach the store is not a case. Both config writes and the package file's write were
+/* Q375 closed: a case that did not reach the store is not a case. Both config writes and the package file's write were
  * discarded, so a device whose NVS refused the write said the new case had begun while the store still named the
  * previous one - and hb_evidence_init() reloads the case from that store at every boot, so the next boot filed
  * records under the case the screen had already left: artifact, metadata, chain record and index all agreeing and
@@ -667,7 +667,7 @@ static hb_result_t write_artifact_atomic(const char *path, const void *data, siz
     return HB_OK;
 }
 
-/* Q531: one formatter for the metadata record, so the bound the pre-flight measures and the bytes the card
+/* Q531 closed: one formatter for the metadata record, so the bound the pre-flight measures and the bytes the card
  * receives cannot drift apart. They had: the measurement passed a placeholder digest, a zero clock and no monotonic
  * value while the write passed the real ones, so a ten-digit epoch was measured as one character and the record that
  * "either happens completely or not at all" could be refused only after the artifact was already on the card - the
@@ -725,7 +725,7 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
         while (peak < now && !atomic_compare_exchange_weak(&s_in_flight_peak, &peak, now)) { }
     }
 
-    /* Q369: the state is loaded here, before anything is created, and an unreadable state refuses the record.
+    /* Q369 closed: the state is loaded here, before anything is created, and an unreadable state refuses the record.
      * It used to be loaded in the middle of the write - after the artifact and its metadata were already on the
      * card - and chain_load() leaves the chain at count 0 with a zero head when the file does not parse. The
      * append then succeeded over that empty chain, chain_save() replaced the unreadable file, and the write
@@ -753,7 +753,7 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
      * nothing references. The same format is measured here with a placeholder digest of
      * the right width, before anything is created, so a record either happens completely
      * or not at all. */
-    /* Q531: the digest, the file name and the clock are read before the bound is measured, and the measurement and
+    /* Q531 closed: the digest, the file name and the clock are read before the bound is measured, and the measurement and
      * the write both go through meta_format(), so the bound is the length of the record the card will receive. */
     char dir[64], path[128], sha[HB_EVIDENCE_SHA_CAP];
     uint8_t digest[32];
@@ -780,10 +780,10 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
         }
     }
 
-    /* Q487: the record is built into its buffer, and bounded, before anything is created. The bound used to be
+    /* Q487 closed: the record is built into its buffer, and bounded, before anything is created. The bound used to be
      * looked at a second time after the artifact had been renamed into place, so a record whose metadata did not
      * fit left an artifact with no metadata, no chain entry and no index line - an orphan nothing references, and
-     * exactly the shape Q126 closed at the pre-flight. Two measurements of one record can disagree (Q370); one
+     * exactly the shape Q126 was closed at the pre-flight. Two measurements of one record can disagree (Q370 closed); one
      * build cannot disagree with itself, so the bytes that are bounded here are the bytes that get written. */
     char meta[HB_CHAIN_RECORD_MAX];
     const int mlen = meta_format(meta, sizeof meta, fname, len, sha, source_app, t, tsrc, mono_ms);
@@ -881,7 +881,7 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
     snprintf(mdir, sizeof(mdir), "%s/cases/%s/metadata", hb_hal_storage_root(), s_case);
     mkdir(mdir, 0777);
     snprintf(mpath, sizeof(mpath), "%s/%s.json", mdir, fname);
-    /* Q545: the metadata goes through the same function as the artifact. It used to be an inline fopen(mpath,
+    /* Q545 closed: the metadata goes through the same function as the artifact. It used to be an inline fopen(mpath,
      * "wb") with fwrite, fflush, fsync, fclose - no temp name, no rename, no directory sync, no read-back - while
      * the chain then appended the buffer rather than the bytes on disk. A power cut mid-write left a truncated
      * record at the metadata's final path and a chain that had hashed the whole buffer, which is the one thing an
@@ -892,8 +892,8 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
 
     // Chain before the index claims the record exists: an artifact that is listed
     // but not chained is the gap this closes. The state itself was loaded at the top of this
-    // function (Q369), before the artifact was created; this is only where the record joins it.
-    /* Q209: the count is a precondition of the write, not a consequence of it. Raised after the
+    // function (Q369 closed), before the artifact was created; this is only where the record joins it.
+    /* Q209 closed: the count is a precondition of the write, not a consequence of it. Raised after the
      * append it could fail with its result swallowed, leaving a record the count does not cover -
      * and because the comparison is n < hw, a count that is too low never fires, so every later
      * rollback down to it passes. Raised here, a failed raise refuses the write before the chain
@@ -938,7 +938,7 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
      * parser-1), so 112 characters of version-string growth would have taken the
      * `llen < sizeof line` branch below and returned HB_ERR after the chain record and the
      * metadata had already landed: a chain record the index never names, which verify reports
-     * as a short index on a case whose artifacts are all intact. Same shape as Q206, found the
+     * as a short index on a case whose artifacts are all intact. Same shape as Q206 closed, found the
      * same way, and the fix is the same constant rather than a second number to keep in step.
      * No test can demonstrate the difference today - it needs 112 characters of version growth
      * to reach the old cap - so this is a defensive bound, not a defect with an observed
@@ -996,7 +996,7 @@ hb_result_t hb_evidence_checkpoint_write(const uint8_t *blob, size_t len, char *
         return HB_ERR_UNRECORDED;
     }
 
-    /* Q523: the blob names the head it was signed over. A station that signed some other chain, or this one before
+    /* Q523 closed: the blob names the head it was signed over. A station that signed some other chain, or this one before
      * the last record, produces a blob that parses and attests to something this case does not hold. */
     if (!ck.head || memcmp(ck.head, s_chain.head, HB_CHAIN_HASH_LEN) != 0) {
         if (why) snprintf(why, wn, "the checkpoint is over a different head than the one this device holds for "
@@ -1032,7 +1032,7 @@ hb_result_t hb_evidence_checkpoint_write(const uint8_t *blob, size_t len, char *
 
 size_t hb_evidence_count(void)
 {
-    /* Q379: this was a RAM counter, zeroed at boot and at every case change, so a device that had just restarted told
+    /* Q379 closed: this was a RAM counter, zeroed at boot and at every case change, so a device that had just restarted told
      * the operator "0 artifacts" for a case whose chain says N - the screen contradicting the card. The chain state is
      * the count of records this case holds, and it is on the card: the counter is what the writer raises in flight, and
      * the chain is what answers once a case is open. */
@@ -1084,10 +1084,10 @@ hb_result_t hb_evidence_verify(char *why, size_t wn)
     }
     chain_load();
     if (s_chain_unreadable) {
-        /* Q225: the new state exists and cannot be read. That is not "nothing recorded" and not a
+        /* Q225 closed: the new state exists and cannot be read. That is not "nothing recorded" and not a
          * broken chain: a good copy may still be on the card, and the verdict has to say which file
          * the device could not read so the operator can look at it. */
-        /* Q394: the sentence promised that copy whether or not it existed, and on a card whose chain
+        /* Q394 closed: the sentence promised that copy whether or not it existed, and on a card whose chain
          * state was corrupted there was no copy at all - a successful load removes it - so the screen
          * told the operator a good copy was on the card while the chain was gone. The copy is looked
          * for before it is named; when it is absent the verdict says the chain is gone and what to do
@@ -1110,7 +1110,7 @@ hb_result_t hb_evidence_verify(char *why, size_t wn)
         return HB_ERR_CHAIN_UNREADABLE;
     }
     if (s_chain_legacy_only) {
-        /* Q209: the state is in the old location, inside the directory a rollback removes, and it
+        /* Q209 closed: the state is in the old location, inside the directory a rollback removes, and it
          * could not be moved. That is not a silent fallback and not a broken chain: it is a chain
          * whose count lives somewhere a rollback can reach. */
         if (why) snprintf(why, wn, "the chain state is in the old location inside the case "
@@ -1165,7 +1165,7 @@ hb_result_t hb_evidence_verify(char *why, size_t wn)
             return HB_ERR_CHAIN_BROKEN;
         }
         if (hr == HB_ERR_CARD_READ) {
-            /* Q376: the file is there and could not be read. Saying so is the difference between a card that failed
+            /* Q376 closed: the file is there and could not be read. Saying so is the difference between a card that failed
              * and a card that lied, and only one of those is a tamper claim. */
             if (why) snprintf(why, wn, "record %u: %s could not be read from the card - a read failure, not a "
                               "hash mismatch", (unsigned)n, file);
@@ -1240,7 +1240,7 @@ hb_result_t hb_evidence_verify(char *why, size_t wn)
     /* Q134: the count is the thing a rollback attacks, so it is compared against a count
      * kept outside this directory before anything else is believed. */
     {
-        /* Q212: this comparison is a card-only-rollback detector. Both of its operands live on
+        /* Q212 closed: this comparison is a card-only-rollback detector. Both of its operands live on
          * flash - the count in NVS, the chain on the card - so a restore that puts both back to a
          * point where they agreed moves them together and this check cannot see it. What is
          * detected, what is not, and the one thing on this board that would turn "the device cannot
@@ -1252,7 +1252,7 @@ hb_result_t hb_evidence_verify(char *why, size_t wn)
                               "recorded: %u records now, %lu before", (unsigned)n, hw);
             return HB_ERR_CHAIN_ROLLBACK;
         }
-        /* Q210: a count of 0 with records on the card means the detector cannot run at all - NVS
+        /* Q210 closed: a count of 0 with records on the card means the detector cannot run at all - NVS
          * was erased, or the card predates the count being raised at write time. Saying so is not
          * a rollback refusal (that would be a false alarm on every older card), and it is not a
          * skipped comparison either. The count is raised here so the next verify can detect one. */
@@ -1333,7 +1333,7 @@ hb_result_t hb_evidence_verify(char *why, size_t wn)
                 char cwhy[192];
                 const hb_ckpt_verdict_t cv = hb_ckpt_parse(blob, got, &ck, cwhy, sizeof cwhy);
                 if (cv != HB_CKPT_OK && cv != HB_CKPT_OLD_SHAPE) {
-                    /* Q371's rule, one shape further on: present and unusable is not absent, and the sentence
+                    /* Q371 closed's rule, one shape further on: present and unusable is not absent, and the sentence
                      * says what it read rather than which branch it took. */
                     if (why) snprintf(why, wn, "%u records agree with each other; a checkpoint is on this card "
                                       "and cannot be read: %s", (unsigned)n, cwhy);
@@ -1344,7 +1344,7 @@ hb_result_t hb_evidence_verify(char *why, size_t wn)
                                           ((uint32_t)blob[2] << 16) | ((uint32_t)blob[3] << 24);
                 const uint8_t *const csig = (cv == HB_CKPT_OK) ? ck.sig : blob + HB_CKPT_KEY_ID_LEN;
                 const size_t csig_n = (cv == HB_CKPT_OK) ? (size_t)ck.sig_len : got - HB_CKPT_KEY_ID_LEN;
-                /* Q214: this returned CHAIN_BROKEN for two different things - a device with no key,
+                /* Q214 closed: this returned CHAIN_BROKEN for two different things - a device with no key,
                  * and a checkpoint that is present and forged. The day a station writes a
                  * checkpoint, every unprovisioned device would have told its operator the chain was
                  * broken, on records that agree with each other and are fine. Three verdicts now:
@@ -1373,7 +1373,7 @@ hb_result_t hb_evidence_verify(char *why, size_t wn)
             /* The absence claim is proved at the moment it is made: no file was open at the top of this block
              * and there is none at this path now. A checkpoint that is present and cannot be verified has
              * already returned above, so reaching here with a checkpoint on the card would be one this code
-             * saw and did not judge. Q371's rule, enforced by check_absence_proof. */
+             * saw and did not judge. Q371 closed's rule, enforced by check_absence_proof. */
             if (why) snprintf(why, wn, "%u records agree with each other; no signed head "
                               "checkpoint on this card, so nothing says this device wrote them",
                               (unsigned)n);

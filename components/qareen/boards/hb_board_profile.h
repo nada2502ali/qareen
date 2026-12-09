@@ -70,7 +70,7 @@ typedef enum {
     HB_DEV_BATTERY   = 1u << 8,
 } hb_dev_t;
 
-/* Q451: the devices the boot actually probes, and therefore the only claim that can FAIL. IR is not in it: two
+/* Q451 closed: the devices the boot actually probes, and therefore the only claim that can FAIL. IR is not in it: two
  * manifests claim HB_DEV_IR and nothing can probe it (the HAL answers a constant), so the boot SKIPs a device the
  * manifest says is there rather than failing a board for a part it cannot read. The claim itself stays - the part
  * is really on those boards - and the gap is Q452, registered by the audit. */
@@ -91,7 +91,7 @@ typedef struct {
     hb_size_class_t size_class;
     hb_input_kind_t input;
     int16_t in_a, in_b, in_key;
-    /* Q555: a user button the board carries beside the encoder, -1 where it has none. Declared so the firmware can
+    /* Q555 closed: a user button the board carries beside the encoder, -1 where it has none. Declared so the firmware can
      * read it; nothing binds it to an action yet. LilyGO's pin map for the T-Embed CC1101 puts it on GPIO6
      * (docs/pinmap_cn.md, V1.0, sourced to schematic page 2 and the factory test), and Bruce's board header agrees
      * (BK_BTN 6, DEEPSLEEP_WAKEUP_PIN 6). A pin map describes the reference design, so whether the button is

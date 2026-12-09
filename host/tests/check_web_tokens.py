@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Q156: every handler in hb_web.c checks the device token before it touches the request, and an empty
+"""Q156 closed: every handler in hb_web.c checks the device token before it touches the request, and an empty
 expected token is never a match.
 
 Two facts, both readable:

@@ -1,4 +1,4 @@
-# Q408 - prove the trust store verified, then measure the two-file ceremony
+# Q408 closed - prove the trust store verified, then measure the two-file ceremony
 
 Status: plan. Nothing in this document is implemented yet.
 

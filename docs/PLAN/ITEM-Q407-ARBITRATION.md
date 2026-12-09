@@ -107,6 +107,6 @@ a capability marked BUILT without a test that names it now fails `check_caps.py`
 ## Order
 
 1. Q407 handle plus kill switch plus the window ring, with `test_arbiter.c`.
-2. Q401 on top: the scan loop polls `hb_task_should_stop` between windows, the
+2. Q401 closed on top: the scan loop polls `hb_task_should_stop` between windows, the
    worker is the only releaser, and the stop callback shows STOPPING until the
    task has ended. It needs the handle, which is why it comes second.

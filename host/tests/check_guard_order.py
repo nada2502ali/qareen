@@ -3,8 +3,8 @@
 # literals, so hb_evidence_write ended at its first JSON format string and the scan reported 0 sites
 # on a tree that contains one; version two matched the function signature as its first effect and
 # reported the bound at :433 as a guard after a write 100 lines later. Both were no information.
-"""Q370's rule as a scan: a length or validity check that sits after the first effect in the
-same function. The failure it finds is Q370 itself - the guard exists, it is correct, and it
+"""Q370 closed's rule as a scan: a length or validity check that sits after the first effect in the
+same function. The failure it finds is Q370 closed itself - the guard exists, it is correct, and it
 runs after the write it was meant to prevent, so its refusal leaves an orphan behind.
 A hit is not a defect. A hit is a place where the order has to be read and said out loud.
 """
@@ -97,7 +97,7 @@ def rel_of(p):
     return p
 
 
-# A scan that stops at the first site cannot see a second one, so the ordering Q487 is about is asserted directly:
+# A scan that stops at the first site cannot see a second one, so the ordering Q487 closed is about is asserted directly:
 # in these functions a named build must come before the function's first effect, not merely be bounded somewhere.
 ORDER = {
     ("components/qareen/src/core/hb_evidence.c", "hb_evidence_write"): (
@@ -153,7 +153,7 @@ ALLOW = {
     ("components/qareen/src/core/hb_evidence.c", "hb_evidence_write"): "the only bound the scan still finds is the "
         "index line's own, at the fopen(ipath, \"a\") that follows it: the line is formatted into its buffer and "
         "measured before the file it names is opened, and it cannot be built earlier because it carries the chain "
-        "count the append has just produced. The record's own bound is not here any more - Q487 moved it above "
+        "count the append has just produced. The record's own bound is not here any more - Q487 closed moved it above "
         "every effect in this function, and the entry that used to stand here for it was deleted with the site",
     ("host/render/main_render.c", "app_fixture"): "a renderer fixture that writes a frame before it checks the "
                                                  "fixture table's size; nothing on the device depends on it",

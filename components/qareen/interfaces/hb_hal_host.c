@@ -225,7 +225,7 @@ static bool host_no_storage(void)
     return v && v[0] && strcmp(v, "0") != 0;
 }
 hb_result_t hb_hal_storage_mount(void) { return host_no_storage() ? HB_ERR_NO_HW : HB_OK; }
-/* Q299/Q302: the host answered "mounted" always, so the one storage state with a long name - the one a 170 px
+/* Q299 closed/Q302 closed: the host answered "mounted" always, so the one storage state with a long name - the one a 170 px
  * column has to lay out - could not be rendered at all. The knob names the state, and the default is the state
  * a healthy device is in. */
 hb_storage_state_t hb_hal_storage_state(void)
@@ -244,7 +244,7 @@ hb_result_t hb_hal_storage_usage(uint32_t *u, uint32_t *t) { if (u) *u = 1300000
  * real listing. */
 const char *hb_hal_storage_root(void)
 {
-    /* Q22: the same state the test stub can enter - a card that is present and refuses a write. A
+    /* Q22 closed: the same state the test stub can enter - a card that is present and refuses a write. A
      * character device as the parent makes mkdir and fopen fail with ENOTDIR while mounted() and the
      * size still answer as a healthy card, which is the only state that reaches the writer's own error
      * paths. A device never compiles this file. */

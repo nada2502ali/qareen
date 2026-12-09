@@ -471,7 +471,7 @@ static int check_binary_is_fresh(void)
 
 static void tree_walk(lv_obj_t *o, int depth)
 {
-    /* Q239: the layout report says where the text is, not what the text is a child of, so the mission
+    /* Q239 closed: the layout report says where the text is, not what the text is a child of, so the mission
      * page's one-row window could be seen in the frames and not located in the tree. HB_DUMP_TREE=1
      * prints the tree to stderr - stderr, so the report beside the frame stays valid JSON. */
     lv_area_t a;
@@ -504,7 +504,7 @@ static void dump(const char *name)
      * one short token the list is empty across every board and every page, so a shortened label is a
      * failure now - the rule is a label that does not fit is a naming problem, and this is the render
      * saying so. */
-    /* Q282: a shed step with no item to shed is a bar built wrong - the fit would shed nothing at that step and
+    /* Q282 closed: a shed step with no item to shed is a bar built wrong - the fit would shed nothing at that step and
      * the cluster would overlap or the wrong thing would give way. The line about it is said once per step; this
      * refuses the frame, so the bar being wrong is a gate rather than a log nobody reads. */
     if (hb_strip_missing_steps()) {
@@ -604,16 +604,16 @@ static void dump(const char *name)
         // Which page this is, and how tall the band that is allowed to run to the
         // edge is: the checker cannot tell a status bar from ink in the margin
         // without being told, and it was failing every app frame for it.
-        /* Q236: this dump used to read widget geometry while the tree could still be mid-layout, so
+        /* Q236 closed: this dump used to read widget geometry while the tree could still be mid-layout, so
          * reading coordinates flushed the remaining widgets at a different point and the frames
          * changed only when something asked. One explicit flush before anything is measured makes the
          * dump a snapshot of a settled tree instead of a participant in laying it out. */
         lv_obj_update_layout(lv_screen_active());
         if (getenv("HB_DUMP_TREE")) tree_walk(lv_screen_active(), 0);
         /* Q235: the report says which board it is a frame of, so the checker can bind it to that board's
-         * manifest instead of trusting whatever size the report happens to carry (Q237). */
+         * manifest instead of trusting whatever size the report happens to carry (Q237 closed). */
         const char *bid = hb_caps_active() ? hb_caps_active()->board : NULL;
-        /* Q286: the record carries the note the page says it lost, so a checker can hold the state to the frame
+        /* Q286 closed: the record carries the note the page says it lost, so a checker can hold the state to the frame
          * instead of trusting an instrumented build. Empty when the page lost nothing, never absent: a field a
          * checker may skip is a field that lies for free. */
         const char *commit = getenv("HB_COMMIT");
@@ -640,7 +640,7 @@ static void dump(const char *name)
                  * page claiming a volume that is not there, and that is the claim the whole session after a failed
                  * mount has to keep. */
                 hb_hal_storage_mounted() ? "mounted" : "absent",
-                /* Q460: the reader that drove the frame. A frame showing a typed character has to say it was typed
+                /* Q460 closed: the reader that drove the frame. A frame showing a typed character has to say it was typed
                  * through the keypad path, or the picture proves a field was set and not that a person could type. */
                 hb_input_indev_kind());
         fprintf(j, "\"chrome\":{\"top\":%d,\"bottom\":%d},\"n\":%u,\"rects\":[",
@@ -690,7 +690,7 @@ static void dump(const char *name)
         fprintf(j, "]}\n");
         fclose(j);
     }
-    /* Q264: the body is where the page's rows live, and a body that ends below the content region draws
+    /* Q264 closed: the body is where the page's rows live, and a body that ends below the content region draws
      * them over whatever is under it. The panel around it is capped at the workspace height, so the panel's
      * own bottom still looks right - this is the measurement that sees the overflow. The gate, not a flag:
      * the frames it named are fixed by the panel dropping its title when the page is compact (hb_app_panel,
@@ -908,7 +908,7 @@ static const scene_t SCENES[] = {
     { "00-intro-2",       NULL,        0, 2, NULL },
     { "00-intro-3",       NULL,        0, 3, NULL },
     { "00-intro-4",       NULL,        0, 4, NULL },
-    /* Q451: the fail beat. The boot's fifth stage had no frame on any board because nothing off a device could
+    /* Q451 closed: the fail beat. The boot's fifth stage had no frame on any board because nothing off a device could
      * make a step fail, so the one screen that tells a person something is wrong had never been looked at. The
      * fixture names the step index that answers FAIL - 2 is STORAGE, the card that will not mount.
      * The stage-5 scene that used to sit above is gone: it forced stage 5 with nothing failed, which is a frame
@@ -927,7 +927,7 @@ static const scene_t SCENES[] = {
     { "04-mission-center","mission",   0, 0, NULL },
     { "05-scope-denied",  "recon",     0, 0, NULL },
     { "06-terminal",      "terminal",  0, 0, NULL },
-    /* Q460: the terminal with a word typed into it, through the reader and the indev a device uses. HB_TYPE is the
+    /* Q460 closed: the terminal with a word typed into it, through the reader and the indev a device uses. HB_TYPE is the
      * keys a person would press, one per poll; the surface is the one the board's manifest declares. */
     { "06-terminal-typed","terminal",  0, 0, NULL, 0, NULL, "HB_TYPE=hello" },
     { "07-settings",      NULL,        1, 0, NULL },
@@ -1233,7 +1233,7 @@ static void count_click_cb(lv_event_t *e)
     if (n) (*n)++;
 }
 
-/* Q554 follow-up: every event an object receives, counted by name, plus the last one. A probe that counts one event
+/* Q554 closed follow-up: every event an object receives, counted by name, plus the last one. A probe that counts one event
  * and reports zero while the action fires is worse than no probe. */
 typedef struct {
     int clicked, pressed, short_clicked, long_pressed, released, key, focused, other;
@@ -1289,7 +1289,7 @@ static void dump_labels(lv_obj_t *o, int depth)
     for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) dump_labels(lv_obj_get_child(o, i), depth + 1);
 }
 
-/* Q482's probe: the first label in the tree whose text carries a needle, so what is asserted is what the page
+/* Q482 closed's probe: the first label in the tree whose text carries a needle, so what is asserted is what the page
  * draws rather than a second copy of the rule. */
 static const char *find_text_containing(lv_obj_t *o, const char *needle)
 {
@@ -1318,7 +1318,7 @@ static lv_obj_t *find_labelled(lv_obj_t *o, const char *needle)
     return NULL;
 }
 
-/* Q524 probe: what the input group holds, and whether a person can see it. A focused object whose
+/* Q524 closed probe: what the input group holds, and whether a person can see it. A focused object whose
  * own chain to the screen carries LV_OBJ_FLAG_HIDDEN is a cursor on a page that is not up. */
 static bool focus_visible(lv_obj_t *o)
 {
@@ -1345,7 +1345,7 @@ static void focus_report(const char *what, lv_obj_t *f)
            (int)a.y2, focus_visible(f) ? "yes" : "NO");
 }
 
-/* Q579: a frame is drawn for a device with its volume mounted, and the harness had none: hb_hal_host.c answers
+/* Q579 closed: a frame is drawn for a device with its volume mounted, and the harness had none: hb_hal_host.c answers
  * "/storage" unless HB_STORAGE_ROOT says otherwise, and that path does not exist on a host, so every write a frame
  * made failed - including the log's open, whose warning line then made check_bars refuse 75 of 80 pages for "a frame
  * that logs". The harness gives itself a card now, one per process so two renders cannot share a log, and
@@ -1481,7 +1481,7 @@ int main(int argc, char **argv)
     // still overrides, for a size no profile declares.
     {
         const hb_caps_t *cap = hb_caps_active();
-        /* Q237: every row in the capability table carries a panel size, so the old
+        /* Q237 closed: every row in the capability table carries a panel size, so the old
          * `cap && cap->width && cap->height` guard could not separate any case it was written for: it
          * read as a check and tested nothing. A profile with no panel now refuses to draw a frame
          * rather than falling through to the default size and rendering some other board's page. */
@@ -1850,7 +1850,7 @@ int main(int argc, char **argv)
 
     // "lifecycle [id] [radio-owner]": the launch path itself, not a picture of it.
     // Open an app, go Home, open it again, and count what the two launches left
-    // behind. Q60-Q62 were a second timer per launch and a radio the stopped app
+    // behind. Q60-Q62 closed were a second timer per launch and a radio the stopped app
     // still held; this scene fails on either, so the repair has a check instead of
     // a claim that it compiles.
     if (argc > 1 && !strcmp(argv[1], "lifecycle")) {
@@ -1940,7 +1940,7 @@ int main(int argc, char **argv)
         return 0;
     }
 
-    // "backfocus <app>": Q524's failing direction. Open an app, come back the way Back does, and
+    // "backfocus <app>": Q524 closed's failing direction. Open an app, come back the way Back does, and
     // print what the group holds - a cursor on the launcher is visible, a row of the page that was
     // left is not. Same LVGL key path the encoder uses.
     if (argc > 2 && !strcmp(argv[1], "backfocus")) {
@@ -1986,8 +1986,8 @@ int main(int argc, char **argv)
         return 0;
     }
 
-    // "homebuild": Q525's failing direction. The launcher is rebuilt on APP_CRASHED or PERM_DENIED
-    // (hb_ui.c's event tick cleans s_home and calls hb_screen_home_build again), and the accessor Q524's
+    // "homebuild": Q525 closed's failing direction. The launcher is rebuilt on APP_CRASHED or PERM_DENIED
+    // (hb_ui.c's event tick cleans s_home and calls hb_screen_home_build again), and the accessor Q524 closed's
     // repair needs is s_first_tile, assigned only when NULL. Build twice the way hb_ui does and say whether
     // the object the accessor names after the rebuild is one the toolkit still has.
     /* Q574: every page of the launcher, in numbers the checker can fail on. A launcher that draws fewer tiles than
@@ -2028,7 +2028,7 @@ int main(int argc, char **argv)
     // for this board's profile. Nothing here sends CLICKED itself, which is the point - the probes that do prove the
     // widget works, not that a person can reach it.
     if (argc > 1 && !strcmp(argv[1], "presspath")) {
-        /* Q554 follow-up: the census, not just a CLICKED count. The first run of this probe reported clicks=0 beside
+        /* Q554 closed follow-up: the census, not just a CLICKED count. The first run of this probe reported clicks=0 beside
          * opens=1 - a press that plainly worked and a counter that plainly did not count it - and a zero like that
          * reads as a defect to the next person. So every event the tile receives is counted, the one that arrived
          * last is named, and the tile object is re-fetched every tick: a redraw that replaces it would leave the
@@ -2088,7 +2088,7 @@ int main(int argc, char **argv)
                        foc == first ? "is" : "is NOT");
             }
         }
-        /* Q552 on the same path: with an application page up, the back control is in the cycle, so a press on it
+        /* Q552 closed on the same path: with an application page up, the back control is in the cycle, so a press on it
          * must leave the page - on the encoder board through the press itself, not through a sent CLICKED. */
         if (argc > 2 && !strcmp(argv[2], "back") && hb_ui_back_object()) {
             /* A second press: HB_TYPE is one press per init, so the stub is asked again for the next one. */
@@ -2101,7 +2101,7 @@ int main(int argc, char **argv)
         return 0;
     }
 
-    // "noteprobe": Q483. The mission page's NOTE press must record what the device observed, and must not record a
+    // "noteprobe": Q483 closed. The mission page's NOTE press must record what the device observed, and must not record a
     // sentence about the operator's conduct that the device cannot know. The probe presses the button the page drew
     // and prints the body the page handed to the writer - the page's own act, not a string in the source. What this
     // does not prove is the bytes on the card: the writer is covered by host/tests/test_evidence.c.
@@ -2129,7 +2129,7 @@ int main(int argc, char **argv)
         return 0;
     }
 
-    // "installprobe": Q482. The mission page's TOKEN press must name the file it would install before it installs
+    // "installprobe": Q482 closed. The mission page's TOKEN press must name the file it would install before it installs
     // anything, and the second press is the confirmation of that name. The token here is a fabricated file, so a
     // press that reaches the verifier and is refused is the proof the install was attempted - which is the moment
     // the name has to have been on the glass already.
@@ -2170,7 +2170,7 @@ int main(int argc, char **argv)
         return 0;
     }
 
-    // "axesstale": Q526's failing direction. An application page sets the axes band's words; a page that refuses
+    // "axesstale": Q526 closed's failing direction. An application page sets the axes band's words; a page that refuses
     // to start hides the band. The accessor the layout record reads must answer empty for a hidden band, so a
     // refused page cannot be recorded as carrying the previous page's line.
     if (argc > 1 && !strcmp(argv[1], "axesstale")) {
@@ -2249,7 +2249,7 @@ int main(int argc, char **argv)
         return 0;
     }
 
-    // "backprobe <app>": Q552. Open an application page and drive the group the way a knob does - turn to
+    // "backprobe <app>": Q552 closed. Open an application page and drive the group the way a knob does - turn to
     // the last object in the cycle and press it - so the question "can a person leave this page with no
     // touch screen" is measured through LVGL's own key path rather than read off the source. The back
     // control is added to the group after the page's own rows, so the last object in the cycle is it.
@@ -2341,7 +2341,7 @@ int main(int argc, char **argv)
                 }
                 hb_ui_open_app(SCENES[i].app);
             }
-            /* Q460: the control surface is created once the page it types into exists, so the keys are not eaten by
+            /* Q460 closed: the control surface is created once the page it types into exists, so the keys are not eaten by
              * the transition that opens it. The surface is the one the board's manifest declares, read from the
              * generated table: the harness is built for the safe profile and told which board it is drawing, so a
              * second copy of the manifests here would be the drift this tree keeps fixing. */
@@ -2376,7 +2376,7 @@ int main(int argc, char **argv)
         fprintf(stderr, "scenes: %d of %zu failed\n", failed, sizeof(SCENES) / sizeof(SCENES[0]));
         return 1;
     }
-    /* Q265: the shed order is a policy, and nothing tested it - no board's bar is narrow enough to reach the
+    /* Q265 closed: the shed order is a policy, and nothing tested it - no board's bar is narrow enough to reach the
      * last steps of the order, so it could be written either way and every frame would look the same. This
      * walks the bar from its full width down to 160 px taken away and asserts the one property the order
      * exists to keep: the bluetooth glyph never survives while the wifi glyph is gone. */

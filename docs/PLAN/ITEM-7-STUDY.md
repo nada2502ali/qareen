@@ -39,7 +39,7 @@ replaces a frame only where the claim is about state or placement, not about app
 LVGL is 311 C files in this tree (`find components/lvgl/src -name '*.c'`). Compiling that per suite is out of the
 question: the whole suite run is 61 suites in about 90 seconds today, and one LVGL build is longer than that. So the
 cost is an archive built once, and the runner already has the mechanism - the `libs:` line that the nineteen mbedcrypto
-suites use, with the absent-archive case a named refusal rather than a skip (Q515, closed tonight).
+suites use, with the absent-archive case a named refusal rather than a skip (Q515, still open: the skip is counted and the exit code does not move).
 
 The cheapest form of that archive is the objects the render build already produces: `obj/*.o` is the harness's own LVGL
 build plus the display port. One `ar` step and a `libs: lvgl` line, and a suite gets the same LVGL the frames are drawn
@@ -59,8 +59,8 @@ not most of the queue.
 - **a closed finding, the owner mark** - closed tonight on a frame-path check in the renderer. With a suite it is three lines: build
   the bar with no radio, squeeze, refit, assert `lv_obj_has_flag(owner, HIDDEN)`. The frame check stays as the board
   evidence; the suite is what makes it cheap to keep.
-- **Q266, Q299, Q306** - the three the row names: each is a claim about what a row shows, and each is currently a frame.
-- **Q282, the shed step with no item** - a counter today (`hb_strip_missing_steps`), readable as a suite assertion on a
+- **Q266 closed, Q299 closed, Q306** - the three the row names: each is a claim about what a row shows, and each is currently a frame.
+- **Q282 closed, the shed step with no item** - a counter today (`hb_strip_missing_steps`), readable as a suite assertion on a
   deliberately incomplete bar.
 - **a closed finding, the page's word** - closed tonight by moving the word into `hb_log_state_word()`. That move is the pattern this
   row generalises: a value the page draws, read by the suite that asserts it.

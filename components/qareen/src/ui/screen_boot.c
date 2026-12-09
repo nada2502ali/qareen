@@ -27,18 +27,18 @@ static lv_obj_t *s_rows[HB_BOOT_STEP_COUNT][4];
 // never created.
 static int s_rows_drawn;
 static lv_obj_t *s_footer[3];
-/* Q451: the note under the rows ("+N more steps" or "N of M steps unmeasured"). It is built with the rows and
+/* Q451 closed: the note under the rows ("+N more steps" or "N of M steps unmeasured"). It is built with the rows and
  * hidden with them - at stage 1 it used to be the only thing on the panel besides the mark. */
 static lv_obj_t *s_note;
 static int s_stage;
 static int s_forced = -1;
-/* Q451: the row that actually failed, found by the probe loop at build time, or -1 when every step that could be
+/* Q451 closed: the row that actually failed, found by the probe loop at build time, or -1 when every step that could be
  * probed answered. The halt used to be a literal (`stage == 5 && i > 2`), so whatever failed was drawn in the
  * third row - a frame that named a failure the device had not found. */
 static int s_fail_row = -1;
 /* Stage 1's arrival, on the two panels the artwork is fitted to. */
 static lv_obj_t *s_pic;
-/* Q451: the fail frame's own objects. It is not the row block with one row inverted: the band names the step that
+/* Q451 closed: the fail frame's own objects. It is not the row block with one row inverted: the band names the step that
  * failed, two sentences under it say what it means and what to do, and no row is drawn at all (design 2.3, 2.4). */
 static lv_obj_t *s_mark_fail, *s_fail_band, *s_fail_step, *s_fail_tag, *s_fail_l1, *s_fail_l2, *s_fail_bottom;
 static bool s_fail_bottom_fits;
@@ -63,7 +63,7 @@ static step_state_t probe_step(int i, uint32_t *ms)
     (void)st;
     /* Q396: the harness has the panel it is drawing on and nothing else - no PSRAM, no card, no radio. It used
      * to answer OK for PSRAM as well, which put a green claim in every frame offered as proof. */
-    /* Q451: the fail state had no frame, and the reason was here - off a device every step answers SKIP, so
+    /* Q451 closed: the fail state had no frame, and the reason was here - off a device every step answers SKIP, so
      * stage 5 was a branch nothing could draw and nobody had looked at. HB_BOOT_FAIL=<index> is the harness's
      * fixture: it makes the named step answer FAIL. What marks the frame is the record's own fixture:true, not a
      * tag on the glass: the SIM tag lives in the status strip, boot draws no strip, so fixture_tag:false is the
@@ -86,7 +86,7 @@ static step_state_t probe_step(int i, uint32_t *ms)
     case 1: return (st->psram_total_kb > 0) ? STEP_OK : STEP_FAIL;     // PSRAM the allocator can see
     case 2: return st->sd_ok ? STEP_OK : STEP_FAIL;                    // FAT volume, not SD
     case 3: {
-        /* Q451: FAIL only when the profile claims a radio. A board that never claimed a CC1101, an NFC reader or
+        /* Q451 closed: FAIL only when the profile claims a radio. A board that never claimed a CC1101, an NFC reader or
          * an IR blaster has not failed anything, and as written this step made the fail frame the normal boot on
          * four of our five boards. The manifest carries the claim in its devices line, so this is the profile
          * answering for itself rather than a second list kept beside it. */
@@ -101,7 +101,7 @@ static step_state_t probe_step(int i, uint32_t *ms)
     }
 }
 
-/* Q451: the three probes that can fail, and the two sentences each one owes the operator (design 2.2). Every action
+/* Q451 closed: the three probes that can fail, and the two sentences each one owes the operator (design 2.2). Every action
  * is physical because nothing on this page reads a key: the PSRAM probe re-runs at boot, so a power cycle is the
  * retry and a module that stays invisible means the build or the profile does not match the board; the card is
  * mounted once at boot (hb_sys.c:73,106), so a card inserted later is not seen until the next one; with no radio the
@@ -125,7 +125,7 @@ static void show(bool on, lv_obj_t *o)
     else lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
 }
 
-/* Q451: the five beats, each one a state a frame can be a frame of.
+/* Q451 closed: the five beats, each one a state a frame can be a frame of.
  *   1 the mark alone, 2 the lockup and the identity block, 3 the self test, 4 ready, 5 stopped.
  * Every line below used to add and clear the same flag in the same call -
  * lv_obj_add_flag(x, stage >= 1 ? HIDDEN : HIDDEN) then lv_obj_clear_flag(x) - so the condition was dead,
@@ -135,7 +135,7 @@ static void stage_apply(int stage)
     if (stage < 1) stage = 1;
     if (stage > 5) stage = 5;
     s_stage = stage;
-    /* Q451: stage 5 is the fail frame, and it is a frame only when a probe actually failed. A caller that forces
+    /* Q451 closed: stage 5 is the fail frame, and it is a frame only when a probe actually failed. A caller that forces
      * stage 5 with nothing failed (the harness could) gets the ready composition rather than a band claiming a
      * failure nothing found. */
     const bool fail = (stage == 5) && (s_fail_row >= 0);
@@ -149,7 +149,7 @@ static void stage_apply(int stage)
     show(stage >= 2, s_word);                 // the lockup, then the identity block
     show(stage >= 2, s_meta);
     show(stage >= 3, s_rule);
-    /* Q451 (design 2.3): BOARD and PROFILE are not drawn on the fail frame at any panel. On 240x135 they cost the
+    /* Q451 closed (design 2.3): BOARD and PROFILE are not drawn on the fail frame at any panel. On 240x135 they cost the
      * 34 px the band needs, and on the others they belong to the pass frame; the board tag has a home on Settings,
      * which already names BOARD and PROFILE. */
     show(stage >= 3 && !fail, s_board);
@@ -214,7 +214,7 @@ static void tick_cb(lv_timer_t *t)
     /* With a picture up, the picture owns stage 1 and its own callback moves on: a
      * 220 ms tick would cut the arrival off at the third beat. */
     if (s_stage == 1 && s_pic) return;
-    /* Q451 (design 2.5): the beats before the terminal frame are the ticks they always were, and the terminal
+    /* Q451 closed (design 2.5): the beats before the terminal frame are the ticks they always were, and the terminal
      * frame is held for its own token. This used to walk 1 to 5 in five 220 ms ticks whatever the probes answered,
      * so the ready frame - the only frame that says the device is up - was on the glass for one tick, and the fail
      * frame for none. Stage 5 is entered only when a probe returned FAIL: a device that shows READY and then a
@@ -232,7 +232,7 @@ static void tick_cb(lv_timer_t *t)
         }
         return;
     }
-    /* Q451: the terminal frame does not halt the device. After its dwell the boot hands over to whatever
+    /* Q451 closed: the terminal frame does not halt the device. After its dwell the boot hands over to whatever
      * hb_ui_after_boot decides - the launcher, or the recovery screen when the trust state demands it - and that
      * fact is one function, so the frame's copy and the harness's record cannot drift from the code. */
     if (hb_screen_boot_continues()) {
@@ -244,7 +244,7 @@ static void tick_cb(lv_timer_t *t)
 
 int hb_screen_boot_continues(void)
 {
-    /* Q451: what the device does after the fail frame. It is a function rather than a comment because the frame's
+    /* Q451 closed: what the device does after the fail frame. It is a function rather than a comment because the frame's
      * two sentences are checked against it: a device that continues must say so, and one that stopped must not.
      * The device continues: hb_ui_after_boot opens the launcher (hb_ui.c:366), or the recovery screen when
      * hb_boot_requires_recovery says the trust state is not one to run in. */
@@ -303,7 +303,7 @@ void hb_screen_boot_build(lv_obj_t *parent)
     // claiming to be a T-Embed. It is built from the active profile and the
     // firmware's own version string, and it shortens rather than running off a
     // narrow panel into the margin.
-    /* Q451 (his decision, 17:53): the band carries the version alone. It used to carry the board name too and
+    /* Q451 closed (his decision, 17:53): the band carries the version alone. It used to carry the board name too and
      * shortened to "0.4.0-dev  t-embed-cc1101" on the 170 px panels - the last string on the glass that reached
      * it shortened. The board tag is not lost: Settings names BOARD and PROFILE, which is the screen a person
      * goes to when they want to know what they are holding. A board id cut down to fit a band is the same
@@ -320,7 +320,7 @@ void hb_screen_boot_build(lv_obj_t *parent)
     // stage 2: the hairline, then the board and profile lines
     s_rule = lv_obj_create(parent);
     lv_obj_remove_style_all(s_rule);
-    /* Q451: lv_pct(100) is an encoded coordinate, not a number, so lv_pct(100) - 2 * m is not "the width less two
+    /* Q451 closed: lv_pct(100) is an encoded coordinate, not a number, so lv_pct(100) - 2 * m is not "the width less two
      * margins" - it clamped to the full panel and the hairline ran edge to edge, through both margins, on every
      * board. The width is computed in pixels here, and so is the failed row's band below. */
     lv_obj_set_size(s_rule,
@@ -335,7 +335,7 @@ void hb_screen_boot_build(lv_obj_t *parent)
     const lv_coord_t dh0 = lv_display_get_vertical_resolution(lv_obj_get_display(parent));
     int top = (int)lv_obj_get_y(s_meta) + (int)lv_obj_get_height(s_meta) + (dh0 >= 200 ? 30 : 8);
     if (top < y + 40) top = y + 40;
-    /* Q451: on the 135 px panel the hairline landed 2 px into the version line's descenders - the gap it was
+    /* Q451 closed: on the 135 px panel the hairline landed 2 px into the version line's descenders - the gap it was
      * placed by (top - 6) assumed the 30 px gap the larger panels get. It never draws through the text now. */
     int rule_y = top - 6;
     const int meta_bottom = (int)lv_obj_get_y(s_meta) + (int)lv_obj_get_height(s_meta);
@@ -398,7 +398,7 @@ void hb_screen_boot_build(lv_obj_t *parent)
     const bool tight = row_h < f->body.cell_h + 6;
     const lv_font_t *name_f = tight ? fonts->f_xs : fonts->f_md;
     if (row_h < fonts->f_xs->line_height) row_h = fonts->f_xs->line_height;
-    /* Q451: a row's pitch has to hold the row. The name sits 3 px into its pitch and the line box is a full line
+    /* Q451 closed: a row's pitch has to hold the row. The name sits 3 px into its pitch and the line box is a full line
      * tall, so a pitch of 15 with 15 px type overlapped the row above by 3 px - invisible while the rows were text
      * on the page background, and unmissable the moment a failed row drew its warning band: the band clipped the
      * descenders of the row above it. The pitch now has the room, and the "how many fit" rule below draws fewer
@@ -425,7 +425,7 @@ void hb_screen_boot_build(lv_obj_t *parent)
             else { draw = 0; more = HB_BOOT_STEP_COUNT; }
         }
     }
-    /* Q451: the failure is found by probing every step, not only the rows this panel has room to draw. On the
+    /* Q451 closed: the failure is found by probing every step, not only the rows this panel has room to draw. On the
      * 135 px panel nothing is drawn, and the footer still has to name what stopped the boot instead of saying
      * READY - a frame that says the device is ready when it is not is the defect this whole file is about. */
     s_fail_row = -1;
@@ -442,7 +442,7 @@ void hb_screen_boot_build(lv_obj_t *parent)
         if (st == STEP_SKIP) unmeasured++;
         const char *name = hb_boot_steps[i].label;
         const char *detail = hb_boot_steps[i].bus;
-        /* Q451-adjacent, found by the device build: "OK  %u ms" is 9 to 18 bytes with a 32-bit
+        /* Q451 closed-adjacent, found by the device build: "OK  %u ms" is 9 to 18 bytes with a 32-bit
          * millisecond count, so a 16-byte buffer let the compiler's own analysis truncate the line on a
          * slow step - the exact class of defect this screen is about. The buffer holds the longest form. */
         char status[24];
@@ -509,7 +509,7 @@ void hb_screen_boot_build(lv_obj_t *parent)
     }
 
     // stage 4/5 footer
-    /* Q384: the boot's own warning takes this line. A device that booted with no settings store is not READY,
+    /* Q384 closed: the boot's own warning takes this line. A device that booted with no settings store is not READY,
      * and this is the one screen an operator sees before anything else. */
     char ready[96];
     /* QAR-H13: the second footer line said "any key opens the launcher" and this page has no key handler - a
@@ -541,7 +541,7 @@ void hb_screen_boot_build(lv_obj_t *parent)
     lv_obj_align(s_footer[1], LV_ALIGN_BOTTOM_LEFT, m, -(f->micro.cell_h + 1));
     s_footer[2] = NULL;
 
-    /* Q451: the fail frame, built once and shown only at stage 5 (design 2.3). Top to bottom: the mark in ink on
+    /* Q451 closed: the fail frame, built once and shown only at stage 5 (design 2.3). Top to bottom: the mark in ink on
      * ink, QAREEN, the version line, the hairline, the band, the consequence, the action, and the bottom line where
      * it clears the action by 6 px. The mark's accent edge goes dark here because accent means active and nothing
      * on this frame is active; at 16 px the two ink layers read as one solid silhouette, which is the mark's own

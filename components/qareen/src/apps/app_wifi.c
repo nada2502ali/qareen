@@ -23,7 +23,7 @@ static hb_task_t s_task;
 static hb_lease_t s_lease;
 static bool s_held;
 static volatile bool s_dirty, s_busy;
-/* Q401: the stop the operator asked for is a request, not an outcome. The worker clears both when
+/* Q401 closed: the stop the operator asked for is a request, not an outcome. The worker clears both when
  * it has actually finished, which is when the lease goes back and the screen may say IDLE. */
 static volatile bool s_stopping, s_shown_busy;
 static lv_obj_t *s_box, *s_list, *s_bars, *s_chart_row;
@@ -50,7 +50,7 @@ static bool s_chart_on = true;
  * share a 240 px panel without starving the options to two rows of ten, so the
  * list lives behind the Results row and the box shows one of them at a time. */
 static uint8_t s_mode;   /* 0 options, 1 access point list */
-/* Q422: what this page may say about the radio, derived from the radio's mode rather than written once. A monitor
+/* Q422 closed: what this page may say about the radio, derived from the radio's mode rather than written once. A monitor
  * scan transmits nothing; a join associates and transmits. The page said "RX ONLY" and "Passive: listen only" in
  * both states, over a Join option that associates - a sentence the device could not support, next to the control
  * that falsified it. */
@@ -246,7 +246,7 @@ static void poll_cb(lv_timer_t *t)
      * busy flag. The stop button used to set IDLE itself, one press after a scan it had not
      * stopped. */
     if (s_box) {
-        /* Q422: the chip is the mode, not a constant. A join that lands while the page is open moves it. */
+        /* Q422 closed: the chip is the mode, not a constant. A join that lands while the page is open moves it. */
         if (!s_busy) hb_appbox_set_state(s_box, mode_chip(), mode_colour());
         if (s_busy) {
             if (!s_shown_busy || s_stopping) {
@@ -302,7 +302,7 @@ static void join_cb(lv_event_t *e)
         say(b, HB_C_WARN);
         return;
     }
-    /* Q422: the access point picked, by BSSID. Joining by SSID alone let the driver choose, so the AP whose signal,
+    /* Q422 closed: the access point picked, by BSSID. Joining by SSID alone let the driver choose, so the AP whose signal,
      * channel and security the person was reading was not necessarily the AP they associated with. */
     hb_result_t r = hb_netmgr_join_bssid(s_picked.ssid, NULL, s_picked.bssid);
     char b[80];

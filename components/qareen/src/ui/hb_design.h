@@ -64,7 +64,7 @@ static const hb_geo_t hb_geo_class[] = {
 #define HB_INTRO_BOARD_MS          250
 #define HB_INTRO_STEP_TIMEOUT_MS   400  /* a timeout is a FAIL, never a retry */
 #define HB_INTRO_READY_MS         1200
-/* Q450: the fail frame's dwell. Three seconds is the read time for a band and two short lines at 12 px, and with
+/* Q450 closed: the fail frame's dwell. Three seconds is the read time for a band and two short lines at 12 px, and with
  * no key to dismiss it the dwell is the only thing that keeps the frame on the glass. */
 #define HB_INTRO_FAIL_MS          3000
 #define HB_INTRO_SLOW_FRAME_US   25000  /* above this: one redraw per stage */

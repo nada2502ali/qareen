@@ -1,6 +1,6 @@
 // deps: ../../components/qareen/src/core/hb_scope.c ../../components/qareen/src/core/hb_token.c ../tests/stub_hal.c ../tests/stub_log.c
 // libs: mbedcrypto
-// Q213: the terminal printed hb_scope_mode_str() under the label "expiry", so an operator asking when
+// Q213 closed: the terminal printed hb_scope_mode_str() under the label "expiry", so an operator asking when
 // their authority ends was shown "expiry session cap". This suite asserts what the line has to say
 // instead: a bound and an expiry, each labelled, and never the word "expiry" alone with a mode after
 // it. The token branches need a signed token, which test_token.c builds; what is reachable here is
@@ -24,7 +24,7 @@ hb_result_t hb_crypto_verify_msg(const void *m, size_t l, const uint8_t *sig, si
 { (void)m; (void)l; (void)sig; (void)sl; (void)k; return HB_ERR_MANIFEST_KEY; }
 
 
-/* Q321: the scope reaches a record path now. The suite counts the records and keeps the last one; nothing here
+/* Q321 closed: the scope reaches a record path now. The suite counts the records and keeps the last one; nothing here
  * writes a card, because what is under test is when a record is written, not how it lands. */
 static int s_records;
 static char s_last_record[256];
@@ -72,7 +72,7 @@ int main(void)
                                                           strstr(line, "expiry session") == NULL &&
                                                           strstr(line, "expiry none") == NULL);
 
-    /* Q213, second call site: the mission screen's Expiry row takes this value. */
+    /* Q213 closed, second call site: the mission screen's Expiry row takes this value. */
     {
         char ex[64] = "";
         hb_scope_expiry_value(ex, sizeof ex);
@@ -83,7 +83,7 @@ int main(void)
                                                  strstr(ex, "wall window") == NULL);
     }
 
-    /* Q226: the last 59 seconds before the end and the first minute after it printed the same string,
+    /* Q226 closed: the last 59 seconds before the end and the first minute after it printed the same string,
      * "0 min from now" - the line said about to end at the moment it had ended and the gate was
      * refusing. A zero-length session is the reachable form of that boundary on this clock. */
     check("a scope with no time left begins", hb_scope_begin("test", "boundary", "10.0.0.0/8", 0) == HB_OK);
@@ -119,7 +119,7 @@ int main(void)
           strstr(line, "expires nothing is active") != NULL);
 
 
-    /* Q321/Q532: the lifecycle reaches a record path, and it is the transition that writes, not the call. The two
+    /* Q321 closed/Q532 closed: the lifecycle reaches a record path, and it is the transition that writes, not the call. The two
      * assertions belong together: a fix that writes on every call passes the first and fails the second, and a fix
      * that writes nothing passes the second and fails the first. */
     {

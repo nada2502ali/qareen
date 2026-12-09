@@ -49,11 +49,11 @@ int hb_app_region_h(void) { return hb_ui_app_region(); }
 
 static int s_compact;      /* the last body_for call had to go compact */
 static int s_rows_stacked = -1;   /* Q306: the shape this page's rows share, -1 while each row decides */
-static void fit_note(const char *fmt, ...);   /* Q284: the body's shortfall is one of the losses it names */
+static void fit_note(const char *fmt, ...);   /* Q284 closed: the body's shortfall is one of the losses it names */
 static int s_shortfall;    /* px the record is short of three rows, 0 when it is not */
 
 int hb_app_body_compact(void) { return s_compact; }
-/* Q284: the shortfall was computed and read by nothing. It is the number of pixels by which the body is
+/* Q284 closed: the shortfall was computed and read by nothing. It is the number of pixels by which the body is
  * short of the three rows the design says a record gets, so it is the page's own statement that it is
  * showing less than it was built to show. Two readers: the note the page draws (below), and the record the
  * frame carries, which the sweep holds to it. */
@@ -301,7 +301,7 @@ const char *hb_app_bar_cell(int i)
 }
 
 static int s_bar_overflow;
-static int s_hidden_px;   /* Q286/Q397: how much of the body's content is below the fold. A measurement. */
+static int s_hidden_px;   /* Q286 closed/Q397: how much of the body's content is below the fold. A measurement. */
 static lv_obj_t *s_body;   /* Q397: the body whose drawn offset the record must report, not the measurement */
 static int s_label_overflow;
 int hb_app_label_overflow(void) { return s_label_overflow; }
@@ -320,7 +320,7 @@ int hb_app_bar_overflow(void) { return s_bar_overflow; }
  * It is not a print with a colour. A warning that is on every page is a warning nobody reads, so each
  * condition fires it only when something was actually lost and cannot be reached by scrolling: a bar whose
  * buttons do not fit, a label cut in its cell, a row whose source could not be recorded. The note names what was
- * lost; the strip it is drawn on is the surface every page carries (Q286).
+ * lost; the strip it is drawn on is the surface every page carries (Q286 closed).
  */
 #define HB_FIT_NOTE_MAX 40
 static char s_fit_note[HB_FIT_NOTE_MAX];
@@ -487,7 +487,7 @@ static void body_scroll_end(lv_event_t *e)
     hb_app_body_snap((lv_obj_t *)lv_event_get_target(e));
 }
 
-/* Q450: the panel a fit last added bottom padding to, and how much, so a second fit on the same panel
+/* Q450 closed: the panel a fit last added bottom padding to, and how much, so a second fit on the same panel
  * can take it back before adding its own. One page is fitted at a time, so one pair is enough. The hook
  * clears the pair when that panel is deleted: a rebuilt page must not inherit the padding a panel before
  * it was given, and a freed object's address is not evidence that the panel is the same one. */
@@ -552,7 +552,7 @@ void hb_app_body_fit(lv_obj_t *body)
         sum += h;
         fit++;
     }
-    /* Q286: a body that holds fewer rows than the record has is a page that scrolls, and on a 135 px panel that
+    /* Q286 closed: a body that holds fewer rows than the record has is a page that scrolls, and on a 135 px panel that
      * is a design fact, not a loss - the row is reachable and nothing is gone. It was the widest of the four
      * conditions and it put "CUT" on half the app pages, where the word was false for eight of nine of them: a
      * warning on every other page is a warning nobody reads. It is a number the frame record carries and the
@@ -586,7 +586,7 @@ void hb_app_body_fit(lv_obj_t *body)
      * scrolls, the way the page workspace already does. When there is not, it still ends on its last
      * whole row, so the panel reads as a box with room in it rather than as a box that shrank. */
     if (s_hidden_px > 0) {
-        /* Q450: the scrolling case is the one this function got wrong. The body kept the region's
+        /* Q450 closed: the scrolling case is the one this function got wrong. The body kept the region's
          * height and its content overflowed that box, so the last thing drawn was a row sliced through
          * its glyphs at the body's bottom edge - 27 frames, every one of them a label that wanted its
          * whole lines and got the leftover pixels. The body now ends on its last whole row and the room

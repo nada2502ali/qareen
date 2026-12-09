@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """A page's own state after a person leaves it: three rows closed by measurement.
 
-Q524 - after Back from an application the encoder's cycle must hold the launcher's tiles and nothing else, and
-the focus must be on something a person can see. Q525 - the launcher's first tile must be an object the rebuilt
-launcher still has. Q526 - the axes band's reported words must be empty for a page that draws no band.
+Q524 closed - after Back from an application the encoder's cycle must hold the launcher's tiles and nothing else, and
+the focus must be on something a person can see. Q525 closed - the launcher's first tile must be an object the rebuilt
+launcher still has. Q526 closed - the axes band's reported words must be empty for a page that draws no band.
 
 The instrument is the render harness, which drives LVGL's own key path: `backfocus` opens an app, comes back the
 way Back does, and reports what the group holds and what a press on the focus does; `homebuild` builds the
@@ -102,7 +102,7 @@ def check_axes(board):
 
 
 def check_install(board):
-    """Q482: the first press names the file it would install, the second is the confirmation of that name."""
+    """Q482 closed: the first press names the file it would install, the second is the confirmation of that name."""
     env = dict(os.environ)
     env["HB_TRUST_SEED"] = "trusted"
     os.environ["HB_TRUST_SEED"] = "trusted"
@@ -128,7 +128,7 @@ PRESS_BOARDS = {"t-embed-cc1101": True, "t-deck": False, "cardputer": False}
 
 
 def check_press(board, encoder_owns):
-    """Q554: the switch's press must reach the focused widget on every board, and reach it once."""
+    """Q554 closed: the switch's press must reach the focused widget on every board, and reach it once."""
     # The press itself comes from the HAL's own poll surface: one switch press, the fields poll_surface sets.
     os.environ["HB_TYPE"] = "\n"
     try:

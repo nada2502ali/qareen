@@ -11,7 +11,7 @@ A binary that exits non-zero for a board yields empty lists, so the 22 required 
 only ones that name the board, ever run.
 
 The audit's own probe narrowed it: a board that fails to render *while the renderer still answers
-`apps` and `scenes`* is named correctly ("FAIL t-embed-cc1101: Q302 a monitor frame was refused",
+`apps` and `scenes`* is named correctly ("FAIL t-embed-cc1101: Q302 closed a monitor frame was refused",
 221 frames, 10 failed, exit 1). So detection is not missing. The defect is the noise printed before the
 right sentence, and it is smaller than the row first said.
 

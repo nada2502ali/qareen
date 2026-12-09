@@ -20,7 +20,7 @@ Status: plan, not implemented. Written from the tree at `75b16c3`.
    somebody asked it to stop, which is not a crash.
 2. Each app that starts a task registers an exit callback naming its own id:
    `hb_task_set_exit(&s_task, app_task_exited, "wifi-lab")`. The callback calls `hb_app_note_crash(id)` only when
-   `!self->cancel`. That is the whole distinction, and it is why the cancel flag (Q401) has to be read before this
+   `!self->cancel`. That is the whole distinction, and it is why the cancel flag (Q401 closed) has to be read before this
    row can be true.
 3. The row that shows the number: the app page's state line reads `hb_app_crashes_for(id)` - a new accessor beside
    `hb_app_crashes()` - so an app that failed twice says so on its own page rather than only in the log.
@@ -35,7 +35,7 @@ for a row that adds an API, and it is to be said in the commit rather than dress
 
 ## 4. Not in this item
 
-Q407 (the double radio release) is a separate commit with Q401: the stop path has to consult `hb_task_should_stop`
+Q407 (the double radio release) is a separate commit with Q401 closed: the stop path has to consult `hb_task_should_stop`
 and let the worker be the only releaser before a crash callback can tell a stop from a fault.
 
 ## An idea this item does not build: a body that never returns

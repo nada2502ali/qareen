@@ -110,7 +110,7 @@ bool hb_store_name_ok(const char *n)
 }
 
 #ifdef HB_HOST_BUILD
-/* Q548: how many directory syncs this build has done and which directory the last one was, so a
+/* Q548 closed: how many directory syncs this build has done and which directory the last one was, so a
  * suite can assert that the chain state's rename is synced the way the artifact's is. The device
  * build has no reader for it and pays nothing. */
 unsigned hb_store_sync_dir_calls;

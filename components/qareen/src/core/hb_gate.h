@@ -21,7 +21,7 @@
 
 
 
-/* The authority a caller offers the gate. The difference is the whole of Q353: a scope token is minted
+/* The authority a caller offers the gate. The difference is the whole of Q353 closed: a scope token is minted
  * for one engagement and covers named effects on a named target; the management token is the device's own
  * per-device credential for the transfer page. A record that says which one allowed an action is the
  * difference between "the gate approved this" and "the HTTP path decided for itself". */
@@ -103,7 +103,7 @@ typedef enum {
     HB_GATE_REFUSED_PERM,     // the operator has not granted the capability
     /* The authority offered is not one this effect accepts. Its own value because it is a different fact
      * from "no scope": the caller is not unauthorised, it is asking with the wrong kind of authority, and
-     * a record that could not tell those apart would be the Q353 defect in a different place. */
+     * a record that could not tell those apart would be the Q353 closed defect in a different place. */
     HB_GATE_REFUSED_AUTHORITY,
     /* The gate decided to allow and could not write the record that says so. Its own code
      * because "allowed" and "allowed but unrecorded" were the same value until now (Q155),
@@ -122,7 +122,7 @@ typedef struct {
     // one, and the window still holds right now.
     bool token_covers;
     uint32_t perms;
-    /* Q353: the authority the caller offers. HB_AUTH_NONE is what a caller that has not been taught about
+    /* Q353 closed: the authority the caller offers. HB_AUTH_NONE is what a caller that has not been taught about
      * authorities passes, and it is refused by every effect that declares one. */
     hb_authority_t authority;
     /* Q417: whether the caller named the network target the action acts on. Zero used to mean "this
@@ -232,7 +232,7 @@ static inline uint32_t hb_gate_effect_perm(hb_effect_t e)
     // privileged action on the world. It asks for a bit an operator can grant,
     // because requiring SYS_ADMIN here locked out the documented recovery path for
     // a forgotten PIN: nothing in the UI could grant that bit, so `lock clear`
-    // was refused for the life of the device (Q04).
+    // was refused for the life of the device (Q04 closed).
     case HB_EFFECT_LOCK_SET:      return HB_PERM_HW_GPIO;
     default:                   return 0;
     }
@@ -327,7 +327,7 @@ static inline hb_gate_decision_t hb_gate_eval(hb_effect_t e, const hb_gate_input
     if (in->boot == HB_BOOT_REFUSED) return HB_GATE_REFUSED_IMAGE;
     if (in->boot == HB_BOOT_UNVERIFIABLE) return HB_GATE_REFUSED_IMAGE_UNVERIFIED;
 
-    /* Q353: the authority the caller offers has to be one this effect accepts, and the accepted set is
+    /* Q353 closed: the authority the caller offers has to be one this effect accepts, and the accepted set is
      * data (HB_EFFECT_AUTH_LIST) rather than a branch here. Checked after the register, so a class the
      * product refuses is still refused whatever the authority, and before the scope, because "you asked
      * with the wrong kind of authority" is a different fact from "you have no scope" and a record that
@@ -338,7 +338,7 @@ static inline hb_gate_decision_t hb_gate_eval(hb_effect_t e, const hb_gate_input
         if (accepted != 0 && (accepted & (uint32_t)in->authority) == 0) return HB_GATE_REFUSED_AUTHORITY;
     }
 
-    /* Q353: the management token is the operator's own credential, presented to the device and checked
+    /* Q353 closed: the management token is the operator's own credential, presented to the device and checked
      * where it is presented (the web handler compares it in constant time against the value the device
      * shows on its own screen). It is not an engagement, so the three checks below - a scope, a token
      * window, and the capability bits a token's holder may use - do not describe it and are not applied
@@ -371,7 +371,7 @@ static inline hb_gate_decision_t hb_gate_eval(hb_effect_t e, const hb_gate_input
 // The device half: fills the inputs from the live state, records the decision in
 // the evidence chain, and returns it. The target is the address the action names,
 // or zero for an effect that does not name one.
-/* Q185: the authorisation record's worst case was a sentence in a comment - "about 370 of these
+/* Q185 closed: the authorisation record's worst case was a sentence in a comment - "about 370 of these
  * 560 bytes" - and it had been wrong through two changes to the record, because nothing checked it.
  * The body is built here, as a pure function over the fields, so the size is a compile-time fact
  * (the static assert in hb_gate.c) and the values are testable on the host. */
@@ -384,7 +384,7 @@ typedef struct {
      * thing; the record key moved with it, under schema 2. */
     bool lock_set;
     int32_t free_kb;                  // -1 means the card could not be measured, never 0
-    /* Q353: which authority the caller offered. Machine key, not a display string. */
+    /* Q353 closed: which authority the caller offered. Machine key, not a display string. */
     const char *authority;
     const char *target, *token, *operator_name, *scope, *case_id, *mode, *clock;
     long time_unix;

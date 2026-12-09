@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Nothing in this tree erases the settings partition.
 
-Q383: hb_config_init() sent both ESP_ERR_NVS_NO_FREE_PAGES and ESP_ERR_NVS_NEW_VERSION_FOUND to nvs_flash_erase()
+Q383 closed: hb_config_init() sent both ESP_ERR_NVS_NO_FREE_PAGES and ESP_ERR_NVS_NEW_VERSION_FOUND to nvs_flash_erase()
 and then returned HB_OK, so a device that threw away its PIN, its grants, its case id, its AP secrets and its
 per-case rollback counts looked exactly like a device that booted. It now returns HB_ERR_FULL or HB_ERR_VERSION and
-the boot says so (Q384), and the one erase path that existed was removed (Q349).
+the boot says so (Q384 closed), and the one erase path that existed was removed (Q349 closed).
 
 Removing the call is not the rule; not having it is. This check reads every C source in the tree and fails on a call
 to nvs_flash_erase(), which is the only way a settings store loses everything at once. A mention in a comment is

@@ -1,7 +1,7 @@
 // deps: ../../components/qareen/src/core/hb_trust.c ../../components/qareen/src/core/hb_crypto.c ../../components/qareen/src/core/hb_token.c ../tests/stub_hal.c ../tests/stub_log.c
 // defines: -DHB_KEY_STORE_ONLY
 // libs: mbedcrypto
-// Q408: the two-file ceremony, measured end to end in a build that has no development key.
+// Q408 closed: the two-file ceremony, measured end to end in a build that has no development key.
 //
 // Two files arrive on the card - token.qrt and trust.pem - the person confirms the key, the store lands TRUSTED, and
 // from then on the only key this build can verify against is the one the store produced. The suite walks that path

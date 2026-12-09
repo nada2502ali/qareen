@@ -1,4 +1,4 @@
-// Q383: the host has no NVS, so this header and host/tests/stub_nvs.c are the fake the config
+// Q383 closed: the host has no NVS, so this header and host/tests/stub_nvs.c are the fake the config
 // suite measures against. It declares only what hb_config.c uses, and the fake records the calls
 // it receives - the point of the suite is that no erase happens on a boot path, which is a fact
 // about calls, not about a return value.

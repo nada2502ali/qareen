@@ -28,7 +28,7 @@ static void expect(const char *what, int ok)
 }
 
 /* The three services the scope calls and this suite replaces, named so a reader can see what is a stub. */
-/* Q321: the scope reaches a record path now. The suite counts the records and keeps the last one; nothing here
+/* Q321 closed: the scope reaches a record path now. The suite counts the records and keeps the last one; nothing here
  * writes a card, because what is under test is when a record is written, not how it lands. */
 static int s_records;
 static char s_last_record[256];
@@ -154,7 +154,7 @@ int main(void)
     expect("and it is stored whole", s && strcmp(s->operator_name, short_name) == 0);
 
 
-    /* Q467: the span that becomes the scope's expiry was computed correctly and held by nothing - no suite read
+    /* Q467 closed: the span that becomes the scope's expiry was computed correctly and held by nothing - no suite read
      * expires_ms, so gutting the span (the ternary replaced by the cap alone, the clamp deleted) rebuilt green.
      * These two walk the real install door and read the stored instant.
      *
@@ -186,7 +186,7 @@ int main(void)
     expect("and the stored span is shorter than the cap that was signed",
            s && s->expires_ms - s->started_ms < 900000ull * 1000ull);
 
-    /* Q409: a signed token could forge the fields of the authorisation record. copy_field() refused control
+    /* Q409 closed: a signed token could forge the fields of the authorisation record. copy_field() refused control
      * bytes and admitted the two characters that end a JSON string, and the record is built by interpolating
      * each field with %s - so a token whose operator name carried a quote closed the string early and the
      * record said something the gate never decided. The name is signed here exactly as a signing tool would

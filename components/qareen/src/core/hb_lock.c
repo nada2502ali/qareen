@@ -10,7 +10,7 @@ static bool s_set;
 static bool s_loaded;
 static uint8_t s_tries;
 static uint8_t s_rounds;      // lockout rounds since the last correct PIN
-/* Q285: the wait's end is a global only in a host build, so a suite can walk the schedule
+/* Q285 closed: the wait's end is a global only in a host build, so a suite can walk the schedule
  * (30 s, 60 s, 120 s) instead of sitting through it. The device build keeps it static and
  * nothing in the firmware can reach it. */
 #ifdef HB_HOST_BUILD
@@ -49,7 +49,7 @@ static void hex(const uint8_t *in, size_t n, char *out)
  * recovery document already puts on a forgotten PIN. */
 static uint64_t lock_now_ms(void) { return (uint64_t)(esp_timer_get_time() / 1000); }
 
-/* Q320: all three results were discarded. A counter that did not reach the config is a counter that
+/* Q320 closed: all three results were discarded. A counter that did not reach the config is a counter that
  * comes back stale after a restart - the lockout would read as fewer tries left than it has, or as
  * none at all - and nothing said so. Each write is checked and the failure is named. */
 static hb_result_t state_save(uint8_t tries, uint8_t rounds, uint32_t wait_s)
@@ -105,7 +105,7 @@ hb_result_t hb_lock_set(const char *pin)
     for (size_t i = 0; i < n; i++)
         if (pin[i] < '0' || pin[i] > '9') return HB_ERR_ARG;
 
-    /* Q309: this function was the bypass the recovery document said did not exist.
+    /* Q309 closed: this function was the bypass the recovery document said did not exist.
      * It wrote a fresh salt and hash over whatever was there, with no PIN checked, so
      * a person holding the device could take it by typing `lock set 1234` at the
      * console. Changing a PIN is clear-then-set: hb_lock_clear's caller proves the old
@@ -141,7 +141,7 @@ hb_result_t hb_lock_set(const char *pin)
 
 hb_result_t hb_lock_clear(void)
 {
-    /* Q385: both writes were discarded and the RAM was cleared anyway, so a store that refused them left the PIN in
+    /* Q385 closed: both writes were discarded and the RAM was cleared anyway, so a store that refused them left the PIN in
      * flash while the device said it was removed - the operator told the lock was gone and the next boot asking for
      * it. The old values are read first so a half-done clear can be put back: one write landing and the other not is
      * a store holding a salt that does not match its hash, which refuses every PIN including the right one. */
@@ -218,7 +218,7 @@ bool hb_lock_verify(const char *pin)
         s_tries = 0;
         s_rounds = 0;
         s_wait_until_ms = 0;
-        /* Q320: state_save() names the key that failed; here the count is already correct in RAM
+        /* Q320 closed: state_save() names the key that failed; here the count is already correct in RAM
          * and there is nothing else the verify path can do about the flash. */
         (void)state_save(0, 0, 0);
         return true;

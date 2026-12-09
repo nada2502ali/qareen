@@ -35,7 +35,7 @@
  * clock's value comes from stub_hal.c, which already answers it. */
 hb_boot_state_t hb_boot_trust_state(char *why, size_t wn) { if (wn) why[0] = '\0'; return HB_BOOT_VERIFIED; }
 uint32_t hb_perm_granted(void) { return 0xFFFFFFFFu; }
-/* Q321: the scope reaches a record path now; this suite is about the gate's refusal, so the record is a no-op
+/* Q321 closed: the scope reaches a record path now; this suite is about the gate's refusal, so the record is a no-op
  * that answers yes. */
 hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len, const char *source,
                               char *out_sha, size_t sha_len)

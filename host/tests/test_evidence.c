@@ -168,7 +168,7 @@ int main(void)
     printf("  verify on a case with nothing recorded: %d (%s)\n", (int)v4, why4);
     check("nothing recorded is not chain ok", v4 == HB_ERR_NO_RECORDS);
 
-    /* Q209: a card written before the chain state moved out of the case directory keeps a copy
+    /* Q209 closed: a card written before the chain state moved out of the case directory keeps a copy
      * inside it, and the fallback prefers that copy exactly when the new file is missing - which
      * is the file a rollback deletes. Two checks: a legacy-only card is migrated on first load
      * rather than left with two copies of the truth, and the rolled-back case that restores the
@@ -190,7 +190,7 @@ int main(void)
     snprintf(cmd, sizeof cmd, "%s/chain/CASE-9003.json", root);
     check("the state lives outside the case directory now", exists(cmd));
 
-    /* Q225: the state at the new path opened and did not parse. The code removed the legacy copy on
+    /* Q225 closed: the state at the new path opened and did not parse. The code removed the legacy copy on
      * the strength of the open alone, so a card whose only good state was in the case directory lost
      * it and verify then said BROKEN. Both halves are asserted: the verdict is its own, and the good
      * copy is still on the card afterwards. */
@@ -210,9 +210,9 @@ int main(void)
     snprintf(cmd, sizeof cmd, "%s/cases/CASE-9005/chain.json", root);
     check("the good copy in the case directory was not deleted", exists(cmd));
 
-    /* Q214: a checkpoint this device cannot check is not a broken chain. The middle branch needs no
+    /* Q214 closed: a checkpoint this device cannot check is not a broken chain. The middle branch needs no
      * writer: the blob is written onto the card directly, which is what a station's checkpoint
-     * would be. On the pre-Q214 tree this returns CHAIN_BROKEN, so the check is discriminating. */
+     * would be. On the pre-Q214 closed tree this returns CHAIN_BROKEN, so the check is discriminating. */
     {
         char sig[512];
         snprintf(sig, sizeof sig, "%s/cases/CASE-9003/chain.sig", root);
@@ -258,7 +258,7 @@ int main(void)
           v6 != HB_ERR_CHAIN_UNSIGNED);
     check("it is caught by the count outside the card", v6 == HB_ERR_CHAIN_ROLLBACK);
 
-    /* Q210: a count of 0 with records on the card means the detector cannot run - NVS erased, or a
+    /* Q210 closed: a count of 0 with records on the card means the detector cannot run - NVS erased, or a
      * card written before the count was raised at write time. Its own verdict, not a skipped
      * comparison and not a rollback refusal; the count is raised so the next verify can detect one. */
     {
@@ -278,7 +278,7 @@ int main(void)
     }
 
 
-    /* Q369: the state was loaded in the middle of the write, after the artifact and its metadata were on the
+    /* Q369 closed: the state was loaded in the middle of the write, after the artifact and its metadata were on the
      * card. chain_load() left the chain at count 0 with a zero head, the append succeeded over it, and
      * chain_save() replaced the unreadable file - so the write returned HB_OK and the case's whole chain was
      * gone. The state is loaded before anything is created now, and an unreadable state refuses the record. */
@@ -306,7 +306,7 @@ int main(void)
     }
 
 
-    /* Q390: the same defect one path over. chain_load() sets s_chain_unreadable only in the branch for the state at
+    /* Q390 closed: the same defect one path over. chain_load() sets s_chain_unreadable only in the branch for the state at
      * the new path; a legacy state (inside the case directory) that opens and does not parse leaves the flag clear,
      * so the writer appends over an empty chain, saves a fresh state, and deletes the legacy copy - HB_OK over a
      * lost chain, on the path an older card takes. Same three assertions as CASE-9006. */
@@ -335,7 +335,7 @@ int main(void)
     }
 
 
-    /* Q375: hb_evidence_case_begin() discarded both config writes and the case.json write, so a device whose NVS
+    /* Q375 closed: hb_evidence_case_begin() discarded both config writes and the case.json write, so a device whose NVS
      * write failed said the new case had begun while the store still named the previous one - and init reloads the
      * case from that store at every boot, so the next boot filed records under the case the screen had left. */
     {
@@ -352,7 +352,7 @@ int main(void)
         check("no package file is left behind for the case that did not begin", !exists(cmd));
     }
 
-    /* Q375, the second site: case_seq_next() dropped the store's answer and hb_evidence_case_new() created the case
+    /* Q375 closed, the second site: case_seq_next() dropped the store's answer and hb_evidence_case_new() created the case
      * directory anyway, so a device whose counter write failed handed the next case the number this one used. */
     {
         extern int stub_config_fail_set_str_at;
@@ -417,7 +417,7 @@ int main(void)
         check("the arabic record is there under a readable name", found > 0);
     }
 
-    /* Q379: the artifact count was a RAM counter zeroed at boot, so a restarted device showed 0 artifacts for a case
+    /* Q379 closed: the artifact count was a RAM counter zeroed at boot, so a restarted device showed 0 artifacts for a case
      * whose chain says N - the screen contradicting the card. init() is the boot path. */
     {
         check("a case for the count begins", hb_evidence_case_begin("CASE-9012", "counted") == HB_OK);
@@ -431,7 +431,7 @@ int main(void)
         check("the case is the same one", strcmp(hb_evidence_case(), "CASE-9012") == 0);
     }
 
-    /* Q378: the inbox upload records a card write with the digest of the file it stored, or it does not store the
+    /* Q378 closed: the inbox upload records a card write with the digest of the file it stored, or it does not store the
      * file. That digest is one function over the file, so there is no branch in which a record is made with an empty
      * digest - and a path that opens and cannot be read is a read failure, not a digest of the bytes that arrived. */
     {
@@ -452,7 +452,7 @@ int main(void)
               hb_crypto_file_sha256("/tmp/hb-no-such-file-q378", hex) == HB_ERR_NO_HW);
     }
 
-    /* Q376: a card read error became a digest of the bytes that arrived, and the verifier answered with a tamper
+    /* Q376 closed: a card read error became a digest of the bytes that arrived, and the verifier answered with a tamper
      * claim - "does not hash to its record" - when the truth was that the reader failed. A directory at the
      * artifact's path is the reachable form of that on this host: fopen succeeds and the read fails, which is the
      * state a failing card leaves the reader in. */

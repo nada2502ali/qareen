@@ -194,7 +194,7 @@ void hb_screen_settings_build(lv_obj_t *parent)
     lv_obj_set_style_pad_row(p, 6, 0);
     lv_obj_clear_flag(p, LV_OBJ_FLAG_SCROLLABLE);
     hb_label(p, "PERMISSIONS", HB_C_TXT2, f->f_xs);
-    /* Q423: one mask for the whole device. The screen listed the bits as if a grant belonged to the application
+    /* Q423 closed: one mask for the whole device. The screen listed the bits as if a grant belonged to the application
      * that asked for it, and hb_perm holds a single mask that hb_gate_eval reads for every effect: a grant to one
      * app is a grant to all of them. Until the mask carries an owner, the screen says so where the bits are, and
      * the Settings page repeats it - a person granting GPIO should not have to find this out from the gate's

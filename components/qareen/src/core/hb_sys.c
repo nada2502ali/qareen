@@ -88,7 +88,7 @@ void hb_sys_tick(void)
     s_st.heap_low_kb = (uint32_t)(low / 1024);
 
 #ifdef HB_HOST_BUILD
-    /* Q302: a source that cannot be measured is a state the harness has to be able to produce, or the page's
+    /* Q302 closed: a source that cannot be measured is a state the harness has to be able to produce, or the page's
      * "--" is a branch no frame ever draws. HB_SYS_SRC=unavailable makes the three figures unreadable;
      * =declared marks them as values from the board profile rather than measurements. Host builds only. */
     {

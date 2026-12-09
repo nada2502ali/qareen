@@ -27,6 +27,7 @@ Exit 0 only when every checker is registered and every registered control gives 
 """
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -138,6 +139,43 @@ def break_citations(root):
     """A citation of a row that exists nowhere."""
     rel = "components/qareen/src/core/hb_log.c"
     _sub(root, rel, "static bool s_persist;", "static bool s_persist;  /* " + "Q" + "99999" + " */")
+
+
+def break_citations_closed_cited_live(root):
+    """A retired row cited as if it were live - the hazard the rule exists for, written plainly.
+
+    The number comes from closes.tsv rather than a literal, so the plant follows the ledger as rows close; the first
+    version read the file's first line and wrote its first field, which is a plain number with no Q, so it cited
+    nothing and the checker stayed green."""
+    rel = "components/qareen/src/core/hb_log.c"
+    num = None
+    for line in open(root / "docs/AUDIT/closes.tsv", encoding="utf-8"):
+        field = line.split("\t")[0].strip()
+        if field.isdigit():
+            num = "Q" + field
+            break
+    if num is None:
+        raise SystemExit("plant anchor missing: no closed row in closes.tsv")
+    _sub(root, rel, "static bool s_persist;",
+         "static bool s_persist;  /* " + num + " is why this file is opened late */")
+
+
+def break_citations_live_marked_closed(root):
+    """A row that is open, cited as closed: the word is a claim about closes.tsv and this one is false.
+
+    Same lesson as the plant above: the first version took register-open.txt's first line, which is the file's title,
+    so it wrote a sentence with no row number in it and the checker had nothing to judge."""
+    rel = "components/qareen/src/core/hb_log.c"
+    num = None
+    for line in open(root / "docs/AUDIT/register-open.txt", encoding="utf-8"):
+        m = re.match(r"(Q\d+)\s*\|", line)
+        if m:
+            num = m.group(1)
+            break
+    if num is None:
+        raise SystemExit("plant anchor missing: no open row in register-open.txt")
+    _sub(root, rel, "static bool s_persist;",
+         "static bool s_persist;  /* " + num + " closed, the writer no longer holds the file */")
 
 
 def fix_citations(root):
@@ -328,7 +366,7 @@ def break_gate_coverage(root):
 
 
 def break_guard_order(root):
-    """A size bound checked after the function's first write: the order Q370 was filed for."""
+    """A size bound checked after the function's first write: the order Q370 closed was filed for."""
     rel = "components/qareen/src/core/hb_log.c"
     p = root / rel
     p.write_text(p.read_text(encoding="utf-8") + (
@@ -462,7 +500,9 @@ CONTROLS = {
     "check_web_token_transport.py": {"fix": None, "break": break_web_token_transport},
     "check_silent_return.py": {"fix": None, "break": break_silent_return},
     "check_event_wiring.py": {"fix": None, "break": break_event_wiring},
-    "check_citations.py": {"fix": fix_citations, "break": break_citations},
+    "check_citations.py": {"fix": fix_citations,
+                          "break": [break_citations, break_citations_closed_cited_live,
+                                    break_citations_live_marked_closed]},
     "check_record_width.py": {"fix": None, "break": break_record_width},
     "check_log_window.py": {"fix": fix_log_window, "break": None},
     "check_refusal_drawn.py": {"fix": None, "break": break_refusal_drawn},
@@ -572,10 +612,16 @@ def main():
                 if spec.get("break") is None:
                     r_rc, _ = run_checker(tree, name)
                 else:
-                    d = tmp / ("r-" + name)
-                    copy_tree(tree, d)
-                    spec["break"](d)
-                    r_rc, _ = run_checker(d, name)
+                    # A checker can hold more than one plant, and every one of them has to go red: two plants with
+                    # one of them green is a plant that stopped planting.
+                    r_rc = 1
+                    for k, br in enumerate(spec["break"] if isinstance(spec["break"], list) else [spec["break"]]):
+                        d = tmp / ("r-%s-%d" % (name, k))
+                        copy_tree(tree, d)
+                        br(d)
+                        rc, _ = run_checker(d, name)
+                        if rc == 0:
+                            r_rc = 0
                 print("%s %s" % ("holds" if (g_rc == 0 and r_rc != 0) else "fails", name))
         return 0
 
@@ -618,11 +664,14 @@ def main():
                 r_rc, r_last = run_checker(tree, name)
                 r_where = "tree"
             else:
-                d = tmp / ("r-" + name)
-                copy_tree(tree, d)
-                spec["break"](d)
-                r_rc, r_last = run_checker(d, name)
-                r_where = "plant"
+                r_rc, r_last, r_where = 1, "", "plant"
+                for k, br in enumerate(spec["break"] if isinstance(spec["break"], list) else [spec["break"]]):
+                    d = tmp / ("r-%s-%d" % (name, k))
+                    copy_tree(tree, d)
+                    br(d)
+                    rc, last = run_checker(d, name)
+                    if rc == 0:
+                        r_rc, r_last = 0, last
             if g_rc == 0 and r_rc != 0:
                 print("control holds   %-34s green on %s, red on %s" % (name, g_where, r_where))
             else:

@@ -119,7 +119,7 @@ int main(void)
     hb_console_line("ap on");
     check("a wrong PIN leaves the console locked", s_ap_on_calls == 0, true);
 
-    /* Q361: `detect reset` is the one state change that does not pass through the gate, and while the
+    /* Q361 closed: `detect reset` is the one state change that does not pass through the gate, and while the
      * PIN check lived inside console_write_effect() it skipped the PIN with the gate: a serial lead on a
      * locked device cleared the detection tables and the baseline with no presence proof. Negative
      * first - the baseline is the table the twin rule needs, so a mark in it is the thing the clear
@@ -153,7 +153,7 @@ int main(void)
     hb_console_line("scope /tmp/no-such-token.bin");
     check("unlocked: scope reaches the write path", s_scope_installs == 1, true);
 
-    /* Q361, the other direction: unlocked, the same command does clear the tables. Without this the
+    /* Q361 closed, the other direction: unlocked, the same command does clear the tables. Without this the
      * check above would pass on a console where `detect reset` never works at all. */
     hb_console_line("detect reset");
     check("unlocked: detect reset clears the baseline", hb_detect_baseline_count(), 0);

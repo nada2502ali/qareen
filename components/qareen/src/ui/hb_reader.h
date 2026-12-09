@@ -1,4 +1,4 @@
-/* The reader: what the control surface said, in the vocabulary the widgets understand (Q460).
+/* The reader: what the control surface said, in the vocabulary the widgets understand (Q460 closed).
  *
  * The HAL fills key, ch and shift for a board with keys and ticks and pressed for a board with a wheel or a
  * trackball. The reader used to copy ticks and pressed and drop everything else, so on the cardputer every

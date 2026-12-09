@@ -95,7 +95,7 @@ bool hb_hal_simulated(void);
  * can be seen as a device draws it. It suppresses the tag and nothing else - it never claims a fixture
  * reading is measured. */
 bool hb_hal_strip_tag_hidden(void);
-/* Q265: pixels the harness takes away from the status strip's right cluster, so the shed order can be
+/* Q265 closed: pixels the harness takes away from the status strip's right cluster, so the shed order can be
  * reached at all - no board's bar is narrow enough to reach its last steps. Host builds only, and the
  * subtraction is compiled out of a device image rather than left as a call that returns 0: this device makes
  * records, and a branch a runtime value can walk into the status bar is not something it should carry. */
@@ -120,7 +120,7 @@ hb_result_t hb_hal_wifi_ready(void);
 hb_result_t hb_hal_wifi_mac(bool ap, uint8_t out[6]);
 hb_result_t hb_hal_wifi_ap_config(const char *ssid, const char *pass, uint8_t channel,
                                   uint8_t max_conn);
-/* Q422: bssid is the access point to join, or NULL for whichever answers to the SSID. A non-NULL bssid is set in the
+/* Q422 closed: bssid is the access point to join, or NULL for whichever answers to the SSID. A non-NULL bssid is set in the
  * station config as a pinned BSSID, which is what makes "join the one I picked" true. */
 hb_result_t hb_hal_wifi_sta_config(const char *ssid, const char *pass, const uint8_t bssid[6]);
 /* One radio, one owner. A second requester gets HB_ERR_BUSY rather than a

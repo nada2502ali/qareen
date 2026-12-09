@@ -28,7 +28,7 @@ STATE_CALLS = [
 
 RECORD_PATHS = ("hb_effect_run_gated(", "hb_effect_record_ungated(", "hb_effect_record(",
                 "console_write(", "console_write_effect(",
-                # Q532: a record of its own through the evidence writer is a record path. The scope's lifecycle
+                # Q532 closed: a record of its own through the evidence writer is a record path. The scope's lifecycle
                 # reaches one now (D136), and a checker that does not know the writer is a path would have called
                 # that fix a silence.
                 "hb_evidence_write(")
@@ -57,7 +57,7 @@ def enclosing_function(lines, at):
 def scope_lifecycle():
     """The scope's lifecycle sites, counted from hb_scope.c by the checker that holds their records.
 
-    Q532: this file used to name two of the three sites by hand and report "4 state-changing calls, every one
+    Q532 closed: this file used to name two of the three sites by hand and report "4 state-changing calls, every one
     reaches a record path" while check_scope_record reported the opposite. The count now comes from the module that
     owns the question, so the two cannot answer differently; a scope call site outside that list is not this
     checker's business, because the scope records its own transitions and the caller records its action."""

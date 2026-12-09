@@ -29,7 +29,7 @@ void hb_app_bar_check(lv_obj_t *bar);
 int hb_app_body_compact(void);
 void hb_app_fit_reset(void);
 const char *hb_app_fit_note(void);
-/* Q286: how far the body scrolls on this page, for the frame record and the sweep. Never drawn. */
+/* Q286 closed: how far the body scrolls on this page, for the frame record and the sweep. Never drawn. */
 int hb_app_scroll_px(void);
 /* Q397: how much of the page is below the fold, as measured. The offset the page is drawn at is
  * hb_app_scroll_px(). */

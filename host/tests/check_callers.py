@@ -164,7 +164,7 @@ def main():
                 orphan.append((p.relative_to(ROOT), name, in_header))
 
     base = baseline()
-    # Q190: the baseline is a list of accepted debts and it only shrinks. An entry whose
+    # Q190 closed: the baseline is a list of accepted debts and it only shrinks. An entry whose
     # function has a caller is a stale debt: the pass/fail is right and the number is wrong,
     # and that number is the list we keep mining for missing setters.
     now_called = sorted(n for n in base if n not in {o[1] for o in orphan})

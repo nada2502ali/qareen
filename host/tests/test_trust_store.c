@@ -1,7 +1,7 @@
 // deps: ../../components/qareen/src/core/hb_crypto.c ../tests/stub_hal.c ../tests/stub_log.c
 // defines: -DHB_KEY_STORE_ONLY
 // libs: mbedcrypto
-// Q408: a build in which the trust store's key is the only key that can exist.
+// Q408 closed: a build in which the trust store's key is the only key that can exist.
 //
 // The host build compiled a development key into the same list as the store's, so a suite that signed with the dev
 // key and then verified proved the dev key worked - nothing about the store. This binary is built with

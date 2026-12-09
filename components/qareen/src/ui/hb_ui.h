@@ -64,7 +64,7 @@ bool hb_ui_header_in_box(void);
 /* Item 10: how many on-glass back controls the page built, and where the last one is. The header's icon is
  * the only one today, and the header is not drawn on a 135 px panel. */
 int hb_ui_back_controls(void);
-/* Q552: the back control on the application page, and whether the encoder's cycle holds it. */
+/* Q552 closed: the back control on the application page, and whether the encoder's cycle holds it. */
 lv_obj_t *hb_ui_back_object(void);
 bool hb_ui_back_in_group(void);
 /* The one builder for an on-glass back control, wherever the panel puts it. */

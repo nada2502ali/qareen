@@ -13,7 +13,7 @@ Three classes, and only the third is dangerous:
   behaviour is *only* visible there, and then it is invisible to every test.
 - **swallow** - accepts a write the code later reads back, or answers "fine" for an operation whose
   result the code compares. These make a check pass by construction. Two were found in the tree
-  (Q206's evidence write, Q207's config store); the rest are listed below so the next one is
+  (Q206 closed's evidence write, Q207's config store); the rest are listed below so the next one is
   visible before it costs a night.
 
 ## host/render/stubs.c - the render harness
@@ -25,7 +25,7 @@ saving a setting, writing a record or verifying a PIN is evidence about the prod
 
 | symbol | class | what it hides | action |
 | --- | --- | --- | --- |
-| `hb_evidence_write` | **swallow** | returns HB_OK with a fake digest, writes nothing. This is the stub that hid Q206: every claim about the record path through the harness was a claim about this function. | recorded here; the record path is covered by `host/tests/test_evidence.c` against a real card, and the harness must never be cited for it |
+| `hb_evidence_write` | **swallow** | returns HB_OK with a fake digest, writes nothing. This is the stub that hid Q206 closed: every claim about the record path through the harness was a claim about this function. | recorded here; the record path is covered by `host/tests/test_evidence.c` against a real card, and the harness must never be cited for it |
 | `hb_evidence_count` | swallow | returns 2, a constant, so a screen that shows a count shows a fixture | same |
 | `hb_config_set_bool`, `hb_config_set_str` | **swallow** | drop the write | fixed in the tests stub (Q207); here it stays, with the comment below |
 | `hb_config_get_str` | swallow | returns the default for every key, so a screen that saves and re-reads a setting draws the default and looks correct | comment added at the function |
@@ -70,7 +70,7 @@ reads back something the stub wrote, the stub is the logic under test and must b
 or replaced with storage. When a new stub is added, it gets a line in this file and one of these
 three words next to it.
 
-## What observes the failure (added with Q212)
+## What observes the failure (added with Q212 closed)
 
 A stub becomes a settable input only if a branch under test can still observe its failure. If making
 it settable removes the last path where its failure changes an outcome, it is a swallow with a knob,
@@ -80,12 +80,12 @@ and the branch should be deleted rather than fed. One line per stub that is now 
 | --- | --- | --- |
 | `hb_evidence_write` | `stub_evidence_set_write_result` | `app_mission` renders the last-save outcome as a row, so a scene that asks for a failure sees the row change. The count is derived from the writes the scene made, not from a constant. |
 | `hb_evidence_count` | `stub_evidence_set_count` | the same row shows the number; with the count derived, it moves when the scene writes. |
-| `hb_config_get_str` / `set_str` / `get_bool` / `set_bool` | none needed - a real table | a scene that saves a value and re-reads it renders the value it saved. Before Q212 the write was dropped and the default was drawn, which looked correct. |
+| `hb_config_get_str` / `set_str` / `get_bool` / `set_bool` | none needed - a real table | a scene that saves a value and re-reads it renders the value it saved. Before Q212 closed the write was dropped and the default was drawn, which looked correct. |
 | `hb_task_start` | `stub_task_set_start_result` | the app's own row reports the start. What it still cannot show: the task body never runs here, so a frame that depends on the task having done something is a stub render and its filename says so. |
 | `hb_hal_storage_mounted`, `hb_hal_storage_usage` (test stub) | `stub_storage_set` | `hb_evidence_write` refuses with "needs N KB, M KB free", so a suite can now reach the Q125 reserve refusal that a fixed 1.3 of 3.9 GB made unreachable. |
 | `hb_time_source_str` | not settable | returns "unset", which is what a device that never synced reports; "stub" was a value the device can never write into a record. |
 
-## What the frames did and did not change (Q212)
+## What the frames did and did not change (Q212 closed)
 
 Every app frame was rendered before and after the settable stubs, and compared byte for byte: all
 sixteen are identical. The layout reports are not: `app-mission` draws "Artifacts this session" from
@@ -99,5 +99,5 @@ frame that shows it has to be taken with the card scrolled, and it is correct no
 
 | symbol | class | what it hides | what observes the failure |
 | --- | --- | --- | --- |
-| `hb_hal_storage_usage` | **was a swallow, now an input** (Q223) | returned HB_OK for every call, so `free_kb` was 2600000 in every record any suite ever wrote and the `-1` branch Q185's fix created was dead where it could be checked. The earlier note here credited the Q125 reserve refusal, which is a different branch in a different file. | settable with `stub_storage_usage_rc(HB_ERR)`; `hb_gate_free_kb()` returns -1 and `test_gate` asserts the record's `"free_kb":-1` (proved to fail: with the branch returning 0, the suite reports `FAIL unmeasurable card: free_kb 0, want -1`) |
+| `hb_hal_storage_usage` | **was a swallow, now an input** (Q223) | returned HB_OK for every call, so `free_kb` was 2600000 in every record any suite ever wrote and the `-1` branch Q185 closed's fix created was dead where it could be checked. The earlier note here credited the Q125 reserve refusal, which is a different branch in a different file. | settable with `stub_storage_usage_rc(HB_ERR)`; `hb_gate_free_kb()` returns -1 and `test_gate` asserts the record's `"free_kb":-1` (proved to fail: with the branch returning 0, the suite reports `FAIL unmeasurable card: free_kb 0, want -1`) |
 | `stub_storage_set` | input | the card's used and total KB | it had **no caller in host/** before Q223 - a settable stub nobody set. `test_gate` now calls it |

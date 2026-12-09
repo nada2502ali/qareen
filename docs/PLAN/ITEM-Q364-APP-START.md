@@ -1,4 +1,4 @@
-# Q364: every app start hook returns HB_OK, so the refusal path has never run
+# Q364 closed: every app start hook returns HB_OK, so the refusal path has never run
 
 Status: plan, not implemented. Written from the tree at `e97ac37`.
 
@@ -15,7 +15,7 @@ Status: plan, not implemented. Written from the tree at `e97ac37`.
   for every registered app (`hb_app_count()` at :838 and the launch/tick it walks) and asserts four properties
   through the rendered frames. What that harness cannot reach is the permission refusal, the six refusal codes,
   a start hook failing, and crash accounting in any form: `hb_app_note_crash` has no caller outside `hb_app.c` and
-  `hb_app_crashes` has no reader. Q364's suite is about those four, not about the lifecycle.
+  `hb_app_crashes` has no reader. Q364 closed's suite is about those four, not about the lifecycle.
 - Consequence in the product: with the radio held elsewhere, Defense sets `RUNNING`, logs "defense started",
   draws the page, and no frame is ever seen; the terminal's app list says running.
 
@@ -50,12 +50,12 @@ returned; the refusal text names the resource.
 
 ## 5. Order
 
-Q364, then Q367 (one suite linking the console with the real scope module, which is the pair that has never run
-together), then the BLE row, then Q362, then Q363.
+Q364 closed, then Q367 (one suite linking the console with the real scope module, which is the pair that has never run
+together), then the BLE row, then Q362 closed, then Q363.
 
 ## 6. Not in this item
 
-The BLE row (`app_ble.c:19-22`, "No devices seen yet" after a refused acquire) is next and separate. Q362's wrap
+The BLE row (`app_ble.c:19-22`, "No devices seen yet" after a refused acquire) is next and separate. Q362 closed's wrap
 detect and Q363's scope counter follow it.
 
 ## 7. What was built, and what was red first

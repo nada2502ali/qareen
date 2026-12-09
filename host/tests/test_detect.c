@@ -44,7 +44,7 @@ int main(void)
     size_t n;
     hb_frame_t f;
 
-    // --- R1 across the millisecond wrap (Q362) ------------------------------
+    // --- R1 across the millisecond wrap (Q362 closed) ------------------------------
     // The counter is 32 bits and wraps every 49.7 days. Four deauths twenty seconds apart never make a burst
     // of five in ten seconds, so the pre-wrap ring is quiet; the frame just after the wrap is one event. The
     // defect this pins: the old cutoff was 0 whenever the stamp was smaller than the window - the first ten

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Q2: the chain count is a precondition of the write, not a consequence of it.
+"""Q2 closed: the chain count is a precondition of the write, not a consequence of it.
 
 hb_evidence.c keeps a count of the chain's records outside the card, and the rollback comparison
 is `n < hw`, so a count that is too low never fires. The order is therefore the whole fix:

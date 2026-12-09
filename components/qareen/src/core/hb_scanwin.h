@@ -1,7 +1,7 @@
 #pragma once
 /* A scan that can be stopped between its windows.
  *
- * The defect this answers (Q401): hb_task_cancel() set a flag, and the scan was one blocking call
+ * The defect this answers (Q401 closed): hb_task_cancel() set a flag, and the scan was one blocking call
  * of the whole dwell, so nothing read the flag until after the work was already finished. A stop
  * button that cannot interrupt anything is a button that lies, and the screen it sat on said "scan
  * stopped" while the radio was still listening.

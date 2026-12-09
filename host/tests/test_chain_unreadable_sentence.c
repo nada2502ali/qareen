@@ -1,11 +1,11 @@
 // deps: ../../components/qareen/src/core/hb_evidence.c ../../components/qareen/src/core/hb_ckpt.c ../tests/stub_sys_date.c ../../components/qareen/src/core/hb_chain.c ../../components/qareen/src/core/hb_crypto.c ../../components/qareen/src/core/hb_store.c ../../components/qareen/src/core/hb_log.c ../tests/stub_hal.c
 // libs: mbedcrypto
-// Q394: the CHAIN_UNREADABLE sentence names the case-directory copy as still on the card without looking.
+// Q394 closed: the CHAIN_UNREADABLE sentence names the case-directory copy as still on the card without looking.
 //
 // When the state at <root>/chain/<CASE>.json opens and does not parse, verify answers CHAIN_UNREADABLE and says
 // "the copy in the case directory is still on the card". Nothing checked that. On a card written by this build
 // there is no case-directory copy: chain_save() writes the new path and a successful load removes the legacy
-// file (Q209). So the one sentence an operator acts on points at a file that is not there, and the verdict
+// file (Q209 closed). So the one sentence an operator acts on points at a file that is not there, and the verdict
 // reads as "a good copy exists" when the chain is in fact gone.
 //
 // This suite asserts the correct behaviour, so it is red until the sentence checks before it claims.
@@ -48,7 +48,7 @@ int main(void)
     check("and there is no copy in the case directory", !exists(legacy));
 
     /* Corrupt the state the way a bad write does, then make the device read it again: the load is cached, so
-     * a case change is what forces the read (Q3). */
+     * a case change is what forces the read (Q3 closed). */
     FILE *f = fopen(state, "wb");
     check("the state can be corrupted", f != NULL);
     if (f) { fputs("{\"count\":", f); fclose(f); }

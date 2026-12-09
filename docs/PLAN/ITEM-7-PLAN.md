@@ -35,7 +35,7 @@ Three pieces, in this order, because each one is useless without the one before 
 - **A screen per suite, not per test.** The runner compiles one binary per suite and runs it once, so a suite is one
   process: create the display at the top of `main`, use it for every case in that file, delete at the end. Per-test
   screens buy isolation a single-process suite does not need.
-- **Absent LVGL tree is a named refusal, never a skip.** Q515 closed tonight with the rule that a skip is a missing
+- **Absent LVGL tree is a named refusal, never a skip.** Q515 is still open on that rule: a skip is a missing
   dependency and not evidence. `make vendor` fetches LVGL; a bare archive has none. The runner says which and exits
   non-zero, in the same words the mbedcrypto branch uses.
 - **The display is destroyed in the same function that created it.** A suite that exits without `lv_deinit()` leaks, and
@@ -43,7 +43,7 @@ Three pieces, in this order, because each one is useless without the one before 
 
 ## What moves from frames to suites, and what does not
 
-Moves: a closed finding owner-mark assertion (the frame check stays as the board evidence), Q282's missing-step counter, a closed finding
+Moves: a closed finding owner-mark assertion (the frame check stays as the board evidence), Q282 closed's missing-step counter, a closed finding
 page word, the six refusal-band sentences, item 8's row arithmetic, item 10's Back row, patterns 3-6, Q307's value
 column.
 

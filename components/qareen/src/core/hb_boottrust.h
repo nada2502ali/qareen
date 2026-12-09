@@ -86,7 +86,7 @@ static inline bool hb_boot_requires_recovery(hb_boot_state_t st)
     return st != HB_BOOT_VERIFIED && st != HB_BOOT_ABSENT;
 }
 
-/* Q416: the manifest carries the digest and the size of the image it authorises, and nothing compared them
+/* Q416 closed: the manifest carries the digest and the size of the image it authorises, and nothing compared them
  * with the image the device is running - so a manifest for one image authorised any image, and every other
  * check in this file was a check on the paper rather than on the thing the paper is about.
  *

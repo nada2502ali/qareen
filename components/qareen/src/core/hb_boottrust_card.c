@@ -105,7 +105,7 @@ hb_boot_state_t hb_boot_trust_check(void)
                 }
             }
         }
-        /* Q416: the running image's digest would go here, and nothing on this device measures it yet -
+        /* Q416 closed: the running image's digest would go here, and nothing on this device measures it yet -
          * reading the app partition and hashing it at every boot is a design decision (which partition, what
          * it costs on a 1.7 MB image, and what the device does when the read fails) rather than a line. NULL
          * makes the state UNVERIFIABLE with that reason, which is what the tree can honestly say today. */

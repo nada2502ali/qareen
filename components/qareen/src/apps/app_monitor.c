@@ -6,7 +6,7 @@
 
 static lv_obj_t *s_body;
 
-/* Q302: every figure on this page goes through hb_stat_fmt, so a value the HAL could not read is drawn as --
+/* Q302 closed: every figure on this page goes through hb_stat_fmt, so a value the HAL could not read is drawn as --
  * and a value that came from the board profile is marked ~. The page used to print the number whatever its
  * source was, which turned "nothing was read" and "this is what the profile says" into the same digits as a
  * measurement. The colour follows the source too: a figure nobody measured is not coloured as if it were. */

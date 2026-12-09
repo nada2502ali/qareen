@@ -66,7 +66,7 @@ hb_boot_state_t hb_boot_trust_eval(const uint8_t *manifest, size_t mlen,
                                 m.hw_target, running_profile ? running_profile : "unknown");
         return HB_BOOT_REFUSED;
     }
-    /* Q416: the binding. The manifest names the digest of the image it authorises; without this comparison a
+    /* Q416 closed: the binding. The manifest names the digest of the image it authorises; without this comparison a
      * manifest signed for one build authorises any build on the same board, which makes the signature a
      * statement about the board rather than about what is running on it. A caller that has not measured the
      * running image gets UNVERIFIABLE with that sentence: the check that did not happen cannot be the check

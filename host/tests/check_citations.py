@@ -2,7 +2,7 @@
 """Every Q-number the tree cites has to resolve to a row.
 
 A comment that cites a row is a promise: it says a defect was registered and is being held
-somewhere. Q434 and Q435 were cited in hb_trust.c while neither existed in the register, so
+somewhere. Q434 closed and Q435 closed were cited in hb_trust.c while neither existed in the register, so
 both were lost and found again. This is the same shape as a header that stamps a tree it was
 not measured at: a claim about the ledger that nothing checks.
 
@@ -20,9 +20,17 @@ AUDIT = os.path.join(ROOT, "docs", "AUDIT")
 # whatever the docs and comments said when it was built. It is not a citation site: nobody edits it, and requiring it
 # to carry no stale number would mean every closed row has to be scrubbed out of a 27 MB JSON, which is why the
 # first attempt to refresh it here made this checker report 105 unresolved numbers instead of one.
-SKIP_DIRS = {".git", "vendor", "build", "node_modules", "__pycache__", "managed_components", "graphify-out"}
+# lvgl is vendored code, and its own comments write "Q1 closed / Q2 closed / Q3 closed" for the quarters of an arc: read as ledger
+# citations they are row numbers nobody wrote, and the sweep of closed citations marked two of them. Vendored
+# code is not a place this tree makes promises about its own rows.
+SKIP_DIRS = {".git", "vendor", "build", "node_modules", "__pycache__", "managed_components", "graphify-out",
+             "lvgl"}
 EXTS = (".c", ".h", ".py", ".sh", ".md", ".txt", ".json", ".cmake", ".yml")
-CITE = re.compile(r"\bQ(\d+)\b")
+# A citation may say the row is closed - "Q552 closed", "Q552 (closed)", "Q552, closed" - and that is the form
+# the ruling accepts: the code still names the row it exists for, and the reader is not sent to an open row that
+# is not there. The word is a claim about closes.tsv, so it is checked against it in both directions: a closed row
+# cited plainly is a hazard, and a row that is not closed cited as closed is a false claim about the ledger.
+CITE = re.compile(r"\bQ(\d+)\b(\s*[\(\[\]):,;.-]*\s*(?i:closed)\b)?")
 
 
 def numbers(path, column=0):
@@ -81,15 +89,27 @@ def main():
             rel = os.path.relpath(p, ROOT)
             if rel.startswith("docs/AUDIT/"):
                 continue
+            # The register pages are generated from the ledger the scan already reads at its source: every citation
+            # in them is a row's own text, so reading them here would judge the ledger by quoting itself, and a row
+            # that describes an older row would make the checker red for writing the truth.
+            if rel in ("docs/REGISTER.md", "docs/CLAIMS.md", "docs/VERDICTS.md"):
+                continue
             try:
                 text = open(p, encoding="utf-8", errors="replace").read()
             except OSError:
                 continue
             for i, line in enumerate(text.splitlines(), 1):
                 for m in CITE.finditer(line):
-                    cited.setdefault(int(m.group(1)), []).append("%s:%d" % (rel, i))
+                    cited.setdefault(int(m.group(1)), []).append(("%s:%d" % (rel, i), bool(m.group(2))))
     unresolved = sorted(n for n in cited if n not in known)
-    closed_but_cited = sorted(n for n in cited if n in closed)
+    # A number is a hazard only where it is written plainly: a site that says the row is closed is the form the
+    # ruling accepts, and it is checked below instead.
+    closed_but_cited = sorted(n for n in cited if n in closed and any(not mk for _, mk in cited[n]))
+    # False only where the ledger carries the row and does not close it. A number on the untracked baseline is one
+    # the ledger says nothing about, so "closed" beside it cannot be checked against anything and is not a lie the
+    # checker can name; those stay counted with the rest of the baseline.
+    marked_not_closed = sorted(n for n in cited
+                               if any(mk for _, mk in cited[n]) and n in known and n not in closed)
     # The closed-row baseline: a comment that cites a closed row as if it were live is a reading hazard, not a
     # defect, so the 55 that were already there when the ruling was made are grandfathered and the list may not
     # grow. A new one is a finding. An entry whose citation is gone must be deleted, or the list becomes a place
@@ -113,7 +133,8 @@ def main():
         closed_stale = sorted(n for n in closed_base if n not in closed_but_cited)
         for n in closed_new:
             print("check_citations: FAIL Q%d is closed and cited as live at %s - a closed row is written as "
-                  "closed, so the reader does not have to go and look" % (n, ", ".join(cited[n][:3])))
+                  "closed, so the reader does not have to go and look"
+                  % (n, ", ".join(where for where, _ in cited[n][:3])))
         for n in closed_stale:
             print("check_citations: FAIL baseline entry Q%d no longer cites a closed row - delete the entry, "
                   "or the baseline becomes a place the hazard retires into" % n)
@@ -121,15 +142,20 @@ def main():
             print("check_citations: FAIL the closed-cited baseline holds %d entries, over its %d - it may "
                   "not grow" % (len(closed_base), CLOSED_BASE_CAP))
             closed_new = closed_new or [0]
+    for n in marked_not_closed:
+        print("check_citations: Q%d is cited as closed and is not in closes.tsv at %s - the word is a claim about "
+              "the ledger, and this one is false"
+              % (n, ", ".join(where for where, mk in cited[n] if mk)[:200]))
     for n in unresolved:
         print("check_citations: Q%d is cited and resolves to no row: %s"
-              % (n, ", ".join(cited[n][:4])))
+              % (n, ", ".join(where for where, _ in cited[n][:4])))
     print("check_citations: %d distinct numbers cited, %d unresolved, %d on the untracked baseline, "
-          "%d closed but still cited, %d in the cited index"
-          % (len(cited), len(unresolved), len(baselined & set(cited)), len(closed_but_cited), len(index)))
+          "%d closed and cited as live, %d cited as closed that are not, %d in the cited index"
+          % (len(cited), len(unresolved), len(baselined & set(cited)), len(closed_but_cited),
+             len(marked_not_closed), len(index)))
     print("check_citations: closed-cited baseline: %d entries, %d new, %d stale (%s)"
           % (len(closed_base), len(closed_new), len(closed_stale), closed_base_path or "none"))
-    return 1 if (unresolved or closed_new or closed_stale) else 0
+    return 1 if (unresolved or closed_new or closed_stale or marked_not_closed) else 0
 
 
 if __name__ == "__main__":

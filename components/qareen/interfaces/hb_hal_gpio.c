@@ -5,7 +5,7 @@
 
 hb_result_t hb_hal_gpio_config(int pin, bool output)
 {
-    /* Q421: the chip's own lines are not the header's to drive either - the flash, the strapping pins and the USB
+    /* Q421 closed: the chip's own lines are not the header's to drive either - the flash, the strapping pins and the USB
      * PHY are all inside the number range, and the refusal names which one it is. */
     const char *why = NULL;
     if (!hb_pin_drivable(pin, &why)) {

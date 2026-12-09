@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Q311: the console's command set was typed by hand in three places and the dispatch knew better.
+"""Q311 closed: the console's command set was typed by hand in three places and the dispatch knew better.
 
 The dispatch in hb_console.c's run() is the source of truth: a command that is not there is not a
 command. Two other places name the set - the help() text beside the dispatch, and the Console row of

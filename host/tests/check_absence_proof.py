@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A branch that reports absence must first prove absence, and a branch that promises presence must have looked.
 
-Rule adopted 2026-12-08 after three defects of one shape in the chain verdicts (Q371, Q377, Q394): the code
+Rule adopted 2026-12-08 after three defects of one shape in the chain verdicts (Q371 closed, Q377 closed, Q394 closed): the code
 collapses "present and unusable" into "absent", or promises a copy it never checked for, and the operator is
 told something false about the card.
 

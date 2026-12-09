@@ -91,7 +91,7 @@ int main(void)
 
     check("a case begins", hb_evidence_case_begin("00000000-0001", "write test") == HB_OK);
 
-    /* Q523: a blob over a head this device does not hold is not filed. The head in the blob is 0x5A throughout and
+    /* Q523 closed: a blob over a head this device does not hold is not filed. The head in the blob is 0x5A throughout and
      * the case's head is not. Filing it would put a signature over some other chain in this case's chain.sig. */
     why[0] = '\0';
     check("a blob over a different head is refused",

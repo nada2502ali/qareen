@@ -1,6 +1,6 @@
 // deps: ../../components/qareen/src/core/hb_trust.c ../../components/qareen/src/core/hb_evidence.c ../../components/qareen/src/core/hb_ckpt.c ../tests/stub_sys_date.c ../../components/qareen/src/core/hb_chain.c ../../components/qareen/src/core/hb_crypto.c ../../components/qareen/src/core/hb_store.c ../../components/qareen/src/core/hb_log.c ../tests/stub_hal.c ../tests/stub_sys_delay.c
 // libs: mbedcrypto
-// Q521: the trust scan against what the real writer wrote, not against a file this suite built by hand.
+// Q521 closed: the trust scan against what the real writer wrote, not against a file this suite built by hand.
 //
 // test_trust feeds the scan a fixture, and a fixture that matches what the scan expects certifies the scan. For a
 // while that fixture carried a name the writer never produces, so a device that had trusted a key read its store as

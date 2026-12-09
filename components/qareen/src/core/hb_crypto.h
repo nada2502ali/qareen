@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include "hb_types.h"
 #include "hb_manifest.h"
-/* The refusal codes for this family are in hb_types.h with every other code (Q202): one
+/* The refusal codes for this family are in hb_types.h with every other code (Q202 closed): one
  * namespace, so a name table is complete and a collision is visible in one place. */
 
 // Specific refusals. A verifier that fails with a generic error is a verifier
@@ -23,7 +23,7 @@ static inline size_t hb_crypto_sig_len_for_key(uint32_t key_id)
 }
 /* An artifact is on the card that no index line names. Its own code because it is its own
  * fact: the records that are named all verified, and something else is lying there. */
-/* Q198: these four were -28, -29, -30 and -31, and -28/-30/-31 were already taken by
+/* Q198 closed: these four were -28, -29, -30 and -31, and -28/-30/-31 were already taken by
  * HB_ERR_CRYPTO, HB_ERR_CAP_FORMAT and HB_ERR_CAP_HASH. "These bytes are not what they claim"
  * and "this record already exists" were the same integer. They are -40..-43 now, and
  * host/tests/check_codes.py fails the test gate if any two HB_ERR_* values ever collide
@@ -47,7 +47,7 @@ typedef struct {
 
 hb_result_t hb_sha256(const void *data, size_t len, uint8_t out[HB_SHA256_LEN]);
 
-/* Q378: the digest of a file, as lowercase hex, or a refusal. It exists because the inbox upload computed its digest
+/* Q378 closed: the digest of a file, as lowercase hex, or a refusal. It exists because the inbox upload computed its digest
  * in a conditional: a hash start that failed left the record claiming a card write, proved, with an empty digest and
  * nothing saying the digest was missing - which defeats the reason the digest is there, a recipient comparing the
  * token on the card with the token the station issued. One function, one answer, so the caller has no branch in which

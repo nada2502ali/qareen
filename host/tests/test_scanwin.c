@@ -1,5 +1,5 @@
 // deps: ../../components/qareen/src/core/hb_scanwin.c
-// Q401: the scan loop asks whether to stop, between windows, before each window opens.
+// Q401 closed: the scan loop asks whether to stop, between windows, before each window opens.
 //
 // The defect this measures: hb_task_cancel() set a flag and the scan was one blocking call of the
 // whole dwell, so the flag was read after the work had already finished. Every check below fails on

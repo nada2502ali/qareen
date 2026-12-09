@@ -6,7 +6,7 @@ writer produces names longer than that by design - an artifact is "<stem>-<16 he
 name is a fact about the bytes (Q142/Q184) - and a capture is "<name>.qcap". With LFN off, FatFs
 mangles those to names like AUTHZ-~1.JSO, and two artifacts that differ only after the eighth
 character collide: the second overwrites the first while the chain records both, which is the same
-fork Q329 was about, arriving by a different road.
+fork Q329 closed was about, arriving by a different road.
 
 So this check reads the names out of the code that writes them, and the file-name policy out of
 sdkconfig, and fails when a name the code produces cannot be stored as it is written. It does not

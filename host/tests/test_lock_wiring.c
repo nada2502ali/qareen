@@ -2,7 +2,7 @@
 // libs: mbedcrypto
 // The lockout the device actually runs, not just the schedule it computes.
 //
-// Q285: test_lock_backoff held hb_lock_backoff_s to its shape, and nothing held
+// Q285 closed: test_lock_backoff held hb_lock_backoff_s to its shape, and nothing held
 // hb_lock_verify to calling it with the right round. That is the same gap Q18 was:
 // the arithmetic was right and the argument was the try counter that the next line
 // clears. This suite walks the real path - set a PIN, fail five times, read the
@@ -45,7 +45,7 @@ int main(void)
     check("a PIN can be set", hb_lock_set("4823") == HB_OK, true);
     check("the lock reports itself set", hb_lock_is_set(), true);
 
-    /* Q309, the failing direction first: a set over an existing PIN is refused, and the
+    /* Q309 closed, the failing direction first: a set over an existing PIN is refused, and the
      * PIN that was there still verifies. Without the guard hb_lock_set returned HB_OK and
      * overwrote the salt and hash, which is the bypass the recovery document denied. */
     check("a second set over an existing PIN is refused", hb_lock_set("9999") == HB_ERR_STATE, true);

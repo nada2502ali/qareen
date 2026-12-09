@@ -64,7 +64,7 @@ static void tile_clicked(lv_event_t *e)
  * future panel would be built from, not these. */
 void hb_screen_home_build(lv_obj_t *parent)
 {
-    /* Q525: the accessor names a tile of THIS build. It used to be assigned only when NULL, so after the launcher
+    /* Q525 closed: the accessor names a tile of THIS build. It used to be assigned only when NULL, so after the launcher
      * was rebuilt - hb_ui.c cleans it on APP_CRASHED or PERM_DENIED and builds it again - it named an object the
      * clean had taken out of the tree, and the repair that focuses the first tile would have focused a dead one.
      * Cleared first, before the size guard, so a build that returns early cannot leave the old pointer behind. */

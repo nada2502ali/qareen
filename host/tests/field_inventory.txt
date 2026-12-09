@@ -1,5 +1,5 @@
 # counts: device=22 offdevice=4 none=34 unknown=15
-# Q321/Q532: event, before and after moved from none to offdevice when check_scope_record.py landed - the checker
+# Q321 closed/Q532 closed: event, before and after moved from none to offdevice when check_scope_record.py landed - the checker
 # reads them, and fails when a transition writes no record or a record carries one state instead of two. A field a
 # checker refuses to let go missing has a reader.
 after|offdevice|read by host/tests/check_scope_record.py: a transition record whose after is missing fails the gate

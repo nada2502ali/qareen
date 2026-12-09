@@ -28,7 +28,7 @@ fine in the frames that were rendered by hand.
   already use where the words have to fit a narrow panel. Two f_sm buttons were 38 px and 34 px over; in the micro
   face they fit, and settings keeps the short word on a narrow panel because the full one is still 17 px over there.
 - **terminal** loses the chip bar. Seven chips are 113 px over on a 170 px panel, so no arrangement of them is a bar:
-  the chips are a convenience and the input line is the app (Q460). The bar keeps one chip, COMMANDS, which runs the
+  the chips are a convenience and the input line is the app (Q460 closed). The bar keeps one chip, COMMANDS, which runs the
   `help` command through the same dispatcher a typed command uses, so all seven names are one tap away and nothing is
   dropped silently. D135.
 

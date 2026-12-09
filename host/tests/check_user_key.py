@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Q555: the board's user button is declared, and nothing acts on it yet.
+"""Q555 closed: the board's user button is declared, and nothing acts on it yet.
 
 LilyGO's pin map for the T-Embed CC1101 (docs/pinmap_cn.md, V1.0 2026-06-23) puts an independent user button on
 GPIO6, sourced to schematic page 2 and the factory test; Bruce's board header agrees (BK_BTN 6, wake pin 6). The
@@ -32,7 +32,7 @@ def main():
         if want == -1 and not m:
             continue
         if not m:
-            problems.append("%s: no user_key declared, and this board's button is the one Q555 is about" % board)
+            problems.append("%s: no user_key declared, and this board's button is the one Q555 closed is about" % board)
             continue
         if int(m.group(1)) != want:
             problems.append("%s: user_key is %s, the board's button is on %d" % (board, m.group(1), want))
@@ -53,7 +53,7 @@ def main():
                 if "user_key" in ln and "hb_manifest_gen" not in p:
                     readers.append("%s:%d" % (os.path.relpath(p, ROOT), i))
     if readers:
-        problems.append("something reads the user button, and Q555 binds no action to it yet: %s" % ", ".join(readers))
+        problems.append("something reads the user button, and Q555 closed binds no action to it yet: %s" % ", ".join(readers))
     doc = open(os.path.join(MAN, "t-embed-cc1101.json")).read()
     if "pinmap_cn" not in doc:
         problems.append("t-embed-cc1101.json does not name the pin map the button's pin comes from")

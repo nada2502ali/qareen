@@ -1,6 +1,6 @@
 // deps: ../../components/qareen/src/core/hb_evidence.c ../../components/qareen/src/core/hb_ckpt.c ../tests/stub_sys_date.c ../../components/qareen/src/core/hb_chain.c ../../components/qareen/src/core/hb_crypto.c ../../components/qareen/src/core/hb_store.c ../../components/qareen/src/core/hb_log.c ../tests/stub_hal.c
 // libs: mbedcrypto
-// Q209: a chain state that is still in the old location - inside the case directory, where a rollback can
+// Q209 closed: a chain state that is still in the old location - inside the case directory, where a rollback can
 // remove it - must be reported as that, not accepted as a clean chain. The reader that used to accept it
 // silently is chain_load()'s legacy fallback; the verdict is hb_evidence_verify()'s HB_ERR_CHAIN_LEGACY.
 //
@@ -65,7 +65,7 @@ int main(void)
     }
     remove(legacy);
     put(modern, "{\"count\":1,\"head\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\"}");
-    /* A case change is what makes the device re-read the state; the load is cached otherwise, which is Q3. */
+    /* A case change is what makes the device re-read the state; the load is cached otherwise, which is Q3 closed. */
     /* The re-open is here to force a chain re-read, and the chain at this point carries a count with no index:
      * the ordinary open refuses that, by design. The labelled override is the documented way to open a case the
      * device cannot vouch for, so the suite uses it and the record says so. */

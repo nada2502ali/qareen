@@ -1,6 +1,6 @@
-# Q369: an unreadable chain state is overwritten by the writer, and the write returns HB_OK
+# Q369 closed: an unreadable chain state is overwritten by the writer, and the write returns HB_OK
 
-Status: implemented. Register row Q369, read at `a351453`.
+Status: implemented. Register row Q369 closed, read at `a351453`.
 
 ## 1. What was there
 
@@ -11,7 +11,7 @@ chain, `chain_save()` wrote a fresh state naming one record over the unreadable 
 HB_OK. The card ended with one record, its chain state naming only that record, and the previous chain gone - with a
 success code and nothing on the glass to say so.
 
-`verify` already had its own verdict for this state (`HB_ERR_CHAIN_UNREADABLE`, Q225). The writer had no idea.
+`verify` already had its own verdict for this state (`HB_ERR_CHAIN_UNREADABLE`, Q225 closed). The writer had no idea.
 
 ## 2. The fix
 

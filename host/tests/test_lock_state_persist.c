@@ -1,6 +1,6 @@
 // deps: ../../components/qareen/src/core/hb_lock.c ../../components/qareen/src/core/hb_log.c ../tests/stub_hal.c
 // libs: mbedcrypto
-// Q320: state_save() discarded all three of its results.
+// Q320 closed: state_save() discarded all three of its results.
 //
 // The lock keeps its try count, its round and the wait left in the config so the lockout survives a
 // restart. Every write's result was thrown away, so a config write that failed left the RAM correct
@@ -49,7 +49,7 @@ int main(void)
     check("the two writes before it still landed", hb_config_get_i32("lock_tries", -1) == 0, true);
     check("the third one did not", hb_config_get_i32("lock_wait_s", -1) == -1, true);
 
-    /* Q385: hb_lock_clear() discarded both writes and cleared the RAM anyway, so a store that refused them left the
+    /* Q385 closed: hb_lock_clear() discarded both writes and cleared the RAM anyway, so a store that refused them left the
      * PIN in flash while the device said it was removed - the operator told the lock was gone and the next boot asking
      * for it. The second of the two writes fails here: the clear must report failure, the PIN must still be set, and
      * the store must still hold a salt and a hash that agree, because one write landing alone refuses every PIN

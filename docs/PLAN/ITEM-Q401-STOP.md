@@ -1,4 +1,4 @@
-# Q401: the stop button, on the handle Q407 built
+# Q401 closed: the stop button, on the handle Q407 built
 
 ## The defect, read at `feb5bcd`
 

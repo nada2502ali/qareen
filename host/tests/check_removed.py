@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Symbols that must not come back, each with the reason it went.
 
-Q349: a function that could destroy the record this product exists to keep was removed, and a removal
+Q349 closed: a function that could destroy the record this product exists to keep was removed, and a removal
 that nothing guards is a removal until the next person needs the function in a hurry. This check is
 the reintroduction guard, and it is a rule rather than a note because it can go red: put the symbol
 back in a copy of the tree and it fails naming it.
@@ -19,14 +19,14 @@ ROOT = Path(__file__).resolve().parents[2]
 # (pattern, where it must not appear, why it went)
 REMOVED = [
     (r"\bhb_config_erase\b", "components host",
-     "Q349: it called nvs_erase_all() on the whole config namespace - the PIN, the grants, the case id, the AP "
+     "Q349 closed: it called nvs_erase_all() on the whole config namespace - the PIN, the grants, the case id, the AP "
      "secrets and the per-case rollback counts - with no caller, no confirmation on the glass and no record "
      "written before it erased"),
     (r"\bnvs_erase_all\b", "components/qareen/src/core/hb_config.c",
-     "Q349: the namespace-wide erase is the destructive half of the function that was removed; a factory reset "
+     "Q349 closed: the namespace-wide erase is the destructive half of the function that was removed; a factory reset "
      "gets built with a confirmation and a record when something needs it"),
     (r"\btest_config_wipe\b", "host",
-     "Q349: the suite tested the removed erase path and went with it"),
+     "Q349 closed: the suite tested the removed erase path and went with it"),
 ]
 
 SKIP_DIRS = {".git", "obj", "build", "graphify-out", "__pycache__"}

@@ -14,7 +14,7 @@
 void hb_lock_set_fake(bool on);
 void hb_netmgr_set_fake_ap(bool on, const char *token);
 
-/* Q212: the settable inputs a scene uses instead of the harness answering with a constant. */
+/* Q212 closed: the settable inputs a scene uses instead of the harness answering with a constant. */
 #include "hb_types.h"
 void stub_evidence_set_count(size_t n);
 void stub_evidence_set_write_result(hb_result_t r);

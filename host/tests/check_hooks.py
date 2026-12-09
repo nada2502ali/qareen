@@ -29,7 +29,7 @@ def main() -> int:
         body = re.search(r"static hb_result_t (start_\w+)\(void\)(.*?)\n\}", src, re.S)
         if body and "hb_app_refuse(" not in body.group(2):
             bad.append(f"{rel}: {body.group(1)}() has no refusal path that names a resource")
-        # 4. a refusal that returns a bare code instead of hb_app_refuse(): that is the Q364 defect wearing a
+        # 4. a refusal that returns a bare code instead of hb_app_refuse(): that is the Q364 closed defect wearing a
         #    refusal, and it hands the operator the generic sentence instead of the resource
         for hit in re.finditer(r"return\s+HB_ERR_(?!OK)\w+\s*;", src):
             line = src[:hit.start()].count("\n") + 1

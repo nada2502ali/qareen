@@ -43,7 +43,7 @@ typedef enum {
      * screen renders as "Arm it first" to an operator whose app is already armed. Its own code,
      * so the sentence can say what happened. */
     HB_ERR_PAYLOAD = -14,
-    /* Q364: a start hook could not acquire the resource it needs - the radio, held by another app, or a task
+    /* Q364 closed: a start hook could not acquire the resource it needs - the radio, held by another app, or a task
      * that would not start. HB_ERR_NO_HW would say the hardware is missing, which sends the operator looking for
      * a fault in a device that has none; this code says the resource was there and someone else had it, and the
      * refusal sentence names which one. */
@@ -55,7 +55,7 @@ typedef enum {
      * answer and it has to be countable. */
     HB_ERR_CAP = -16,
 
-    /* Q202: these were #defines in hb_crypto.h and hb_store.h. A name table in this header
+    /* Q202 closed: these were #defines in hb_crypto.h and hb_store.h. A name table in this header
      * could only see them in a translation unit that happened to include both, and the guards
      * it used to test one macro out of each group - so a file that included only this header
      * printed "unrecognised code" for a code it could genuinely receive. One namespace: the
@@ -78,7 +78,7 @@ typedef enum {
      * to the hash they carry, or whose fields do not fit the buffer */
     HB_ERR_CAP_FORMAT = -30,
     HB_ERR_CAP_HASH = -31,
-    /* Q376: the card was read and the read failed. It is neither "missing" (the file opened) nor "does not hash to
+    /* Q376 closed: the card was read and the read failed. It is neither "missing" (the file opened) nor "does not hash to
      * its record" (the bytes never all arrived), and a verifier that reports a read error as a hash mismatch accuses
      * the card of lying when the reader failed - the worst kind of wrong for a device whose product is the trail. */
     HB_ERR_CARD_READ = -53,
@@ -87,7 +87,7 @@ typedef enum {
      * when the firmware never sent a poll. C14 is a STUB and this is the code that says so. */
     HB_ERR_NOT_IMPL = -54,
     HB_ERR_CAP_ROOM = -32,
-    /* Q198: these four were -28..-31, three of which were already taken, so "these bytes are
+    /* Q198 closed: these four were -28..-31, three of which were already taken, so "these bytes are
      * not what they claim" and "this record already exists" were the same integer. -40..-43
      * is a free block, and no call site changed because nothing tests a specific number. */
     HB_ERR_CHAIN_UNLISTED = -40,
@@ -98,17 +98,17 @@ typedef enum {
      * "chain ok (head signed)". An empty case is not a verified chain, and the difference is the
      * whole point of the verdict. */
     HB_ERR_NO_RECORDS = -44,
-    /* Q209: the chain state is in the old location, inside the directory a rollback removes. */
+    /* Q209 closed: the chain state is in the old location, inside the directory a rollback removes. */
     HB_ERR_CHAIN_LEGACY = -45,
-    /* Q210: there is no record count outside the card, so a rollback cannot be detected. */
+    /* Q210 closed: there is no record count outside the card, so a rollback cannot be detected. */
     HB_ERR_CHAIN_NOCOUNT = -46,
-    /* Q214: a signed head is on the card and this device holds no key for it. Consistent, and
+    /* Q214 closed: a signed head is on the card and this device holds no key for it. Consistent, and
      * unauthenticated here - not broken, and not ok. */
     HB_ERR_CHAIN_UNCHECKED = -47,
-    /* Q225: the state at the new path opened and did not parse. It used to be treated as absent, and
+    /* Q225 closed: the state at the new path opened and did not parse. It used to be treated as absent, and
      * the good copy in the case directory was deleted on the strength of the open alone. */
     HB_ERR_CHAIN_UNREADABLE = -48,
-    /* Q383: the config partition is full, or it was written by a newer build. Both used to send
+    /* Q383 closed: the config partition is full, or it was written by a newer build. Both used to send
      * hb_config_init() to nvs_flash_erase() and come back HB_OK, so a wipe looked like a boot.
      * Separate codes because the two are not the same repair and only one of them is data loss. */
     HB_ERR_FULL = -49,

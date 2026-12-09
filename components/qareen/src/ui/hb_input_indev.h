@@ -1,4 +1,4 @@
-/* The two LVGL indevs the reader feeds (Q460): a keypad for a board with keys, an encoder for a wheel or a
+/* The two LVGL indevs the reader feeds (Q460 closed): a keypad for a board with keys, an encoder for a wheel or a
  * trackball, both on a board that has both. Compiled into the host build as well, so a frame can show a character
  * that arrived through the same reader a device uses. */
 #ifndef HB_INPUT_INDEV_H

@@ -191,6 +191,7 @@ GATES := \
   fields="python3 ../tests/check_fields.py" \
   rostate="python3 ../tests/check_rostate.py" \
   refusal-drawn="QAREEN_ROOT=../.. python3 ../tests/check_refusal_drawn.py" \
+  citations="python3 ../tests/check_citations.py" \
   sweep="$(MAKE) -s sweep"
 
 # A suite that declares libs: mbedcrypto needs two things that can each be absent: the vendored tree it

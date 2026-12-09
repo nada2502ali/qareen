@@ -17,7 +17,7 @@
 #define HB_CAP_VERSION      1
 #define HB_CAP_NAME_MAX     32
 #define HB_CAP_PAYLOAD_MAX  4096
-/* The capture refusal codes are in hb_types.h with every other code (Q202). */
+/* The capture refusal codes are in hb_types.h with every other code (Q202 closed). */
 #define HB_CAP_FILE_MAX     (20 + HB_CAP_NAME_MAX + HB_CAP_PAYLOAD_MAX + 32)
 
 
@@ -61,7 +61,7 @@ const char *hb_cap_kind_dir(hb_cap_kind_t kind);
 // is joined to? No separators, no "..", nothing outside [A-Za-z0-9._-], 1..64 bytes, and
 // not "." or "..". It lived as a static in hb_web.c, so the only thing standing between a
 // permanent bearer token and the evidence chain, the store or the manifest was code no
-// test could call (Q124's neighbour).
+// test could call (Q124 closed's neighbour).
 bool hb_store_name_ok(const char *name);
 
 // fsync the directory that holds `path`, so a rename that put it there survives a power

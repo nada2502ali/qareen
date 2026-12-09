@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The evidence record is formatted once, by the function that both measures and writes it.
 
-Q370/Q531: hb_evidence_write measured the metadata with one snprintf(NULL, 0, ...) call and wrote it with another,
+Q370 closed/Q531 closed: hb_evidence_write measured the metadata with one snprintf(NULL, 0, ...) call and wrote it with another,
 so the bound that exists to refuse an over-long record before anything is created measured a different string from
 the one the card received - a 36-character gap at a7e2313 (filename against fname, a zero clock against the real
 epoch, 0 against the monotonic millisecond), with the authoritative length check running after the artifact was

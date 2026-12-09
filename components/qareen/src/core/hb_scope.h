@@ -38,7 +38,7 @@ void hb_scope_init(void);
 // A scope request: what the operator is asking to be authorised for. It is a
 // draft, it authorises nothing, and it exists so the request can be written down
 // and sent to whoever signs tokens.
-/* Q550: the origin is what asked for the scope - "console", "mission-screen", "token-file". The record carries it,
+/* Q550 closed: the origin is what asked for the scope - "console", "mission-screen", "token-file". The record carries it,
  * because a trail that says a scope opened and not what opened it answers half the question. */
 hb_result_t hb_scope_begin(const char *origin, const char *name, const char *cidr, uint32_t minutes);
 // The only path to a confirmed scope: a token, verified on this device. Returns
@@ -56,10 +56,10 @@ const char *hb_scope_last_refusal(void); // why the last install failed, or ""
 // "wall window", "session cap", or "none". The two modes are named differently
 // everywhere they are shown, because they are not the same promise.
 const char *hb_scope_mode_str(void);
-/* Q213: the two lines an operator needs about their own authority - what kind of bound it is, and
+/* Q213 closed: the two lines an operator needs about their own authority - what kind of bound it is, and
  * when it ends. The terminal prints this instead of the mode string under the label "expiry". */
 size_t hb_scope_bound_line(char *out, size_t n);
-/* Q213: the same expiry as one value, for a screen that has one row for it. */
+/* Q213 closed: the same expiry as one value, for a screen that has one row for it. */
 size_t hb_scope_expiry_value(char *out, size_t n);
 // Is this address inside the scope the token names? Four bytes, not an integer:
 // the scope holds the wire order of the token's CIDR, and a caller passing a

@@ -1,8 +1,8 @@
-# Q22: the authorisation record's failure branch, and the storage state that can reach it
+# Q22 closed: the authorisation record's failure branch, and the storage state that can reach it
 
 State: plan, measured at `ea8dedf`. No code changed yet.
 
-## What Q22 says today
+## What Q22 closed says today
 
 `hb_app.c:163` writes the authorisation record before an offensive app starts, and `:166` refuses the
 launch with `HB_ERR_STATE` when the write returns anything other than `HB_OK` or
@@ -18,7 +18,7 @@ and both are refused before the write is attempted. So the refusal has never run
 
 A card that mounts, reports a healthy size, and then fails the write. That is the state a person meets
 on a device with a corrupt FAT or a card that drops out mid-survey, and it is the only one that reaches
-the branch Q22 is about.
+the branch Q22 closed is about.
 
 ## How the harness gets it
 

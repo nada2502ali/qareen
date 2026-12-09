@@ -145,7 +145,7 @@ else
   echo "logreserve: the page counts the log it inherited ($1 lines, $2 B)"
 fi
 
-# Q274: the cap is the promise the file exists to keep, and a rotation that cannot keep the history must not
+# Q274 closed: the cap is the promise the file exists to keep, and a rotation that cannot keep the history must not
 # cost it. The assertion is on the bytes the probe measured, and on the log still writing: a fix that stops
 # writing when the rename fails passes the first half and fails the second, which is the failure this suite is
 # about.
@@ -155,9 +155,9 @@ if [ -z "$e_line" ]; then
 fi
 set -- $e_line
 if [ "$1" -gt 262144 ]; then
-  echo "logreserve: FAIL - a failed rotation lets the log grow past its cap (Q274): $1 bytes"; exit 1
+  echo "logreserve: FAIL - a failed rotation lets the log grow past its cap (Q274 closed): $1 bytes"; exit 1
 elif [ "$2" -le 0 ] || [ "$3" -le "$2" ]; then
-  echo "logreserve: FAIL - a failed rotation stops the log instead of rotating it (Q274): $2 lines, $3 after"
+  echo "logreserve: FAIL - a failed rotation stops the log instead of rotating it (Q274 closed): $2 lines, $3 after"
   exit 1
 else
   echo "logreserve: a failed rotation keeps the cap ($1 bytes) and the log keeps writing ($2 -> $3 lines)"

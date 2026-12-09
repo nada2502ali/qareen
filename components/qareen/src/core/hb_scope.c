@@ -30,7 +30,7 @@ hb_result_t hb_scope_parse_cidr(const char *cidr, uint32_t *net_be, uint32_t *ma
     return hb_token_parse_cidr(cidr, net_be, mask_be);
 }
 
-/* Q321/Q532, D136: a scope transition is a record of its own, not an effect. The scope is the authorisation every
+/* Q321 closed/Q532 closed, D136: a scope transition is a record of its own, not an effect. The scope is the authorisation every
  * later record is attributed to, so the trail has to say when one opened, when a token authorised it, and when it
  * ended - and the record is written on the transition, never on the call: hb_scope_active() runs on every gate check,
  * and a thousand reads with no transition must add nothing. The record carries the state before and the state after,
@@ -107,7 +107,7 @@ hb_result_t hb_scope_install_token(const uint8_t *blob, size_t len)
         : (uint64_t)span_s * 1000ull;
     if (span_ms > (uint64_t)HB_TOKEN_MAX_WINDOW_S * 1000ull) span_ms = (uint64_t)HB_TOKEN_MAX_WINDOW_S * 1000ull;
 
-    /* Q218: this used to assign a second id, so a scope requested as ASM-0001 was authorised as
+    /* Q218 closed: this used to assign a second id, so a scope requested as ASM-0001 was authorised as
      * ASM-0002: the log read "ASM-0001 requested" and "ASM-0002 authorised", the mission screen
      * showed ASM-0002, and every record written in between carried ASM-0001 with token:none. The id
      * is the only handle tying screen, log and record to one assessment, and it moved at the moment
@@ -222,13 +222,13 @@ bool hb_scope_confirmed(void)
 uint32_t hb_scope_token_effects(void) { return s_scope.token_installed ? s_scope.token_effects : 0; }
 const char *hb_scope_last_refusal(void) { return s_last_refusal; }
 
-/* Q213: the terminal printed hb_scope_mode_str() under the label "expiry", so an operator asking when
+/* Q213 closed: the terminal printed hb_scope_mode_str() under the label "expiry", so an operator asking when
  * their authority ends was shown "expiry session cap" - a line shaped like an answer that contains no
  * time, which is why nobody looks at it twice. Both are shown now: the bound says what kind of limit
  * it is and whether the instant can be trusted, and expires is the instant or the span. Returns the
  * number of bytes the line wants, the way snprintf does, so a caller can tell truncation from a full
  * line. */
-/* Q226: the last 59 seconds before the end and the first minute after it both printed "0 min from
+/* Q226 closed: the last 59 seconds before the end and the first minute after it both printed "0 min from
  * now" - the line said about to end at the one moment it had ended, and the gate was refusing. Three
  * states, and the word expired is in the third, because "about to end" and "has ended" are not the
  * same sentence to a person holding the device. */
@@ -250,7 +250,7 @@ size_t hb_scope_bound_line(char *out, size_t n)
     if (!out || !n) return 0;
     out[0] = 0;
     const uint64_t now_ms = (uint64_t)(esp_timer_get_time() / 1000);
-    /* Q226: a display reading a cache of a fact it can compute is how the expired state became
+    /* Q226 closed: a display reading a cache of a fact it can compute is how the expired state became
      * reachable at all. This asks the scope itself first, so the line describes the device now. */
     if (!hb_scope_active()) {
         /* And "nothing is active" covered two different facts: never had a scope, and had one that has
@@ -294,7 +294,7 @@ size_t hb_scope_bound_line(char *out, size_t n)
     return (size_t)snprintf(out, n, "bound %s\nexpires not stated by the token\n", mode);
 }
 
-/* Q213, second call site: the mission screen drew hb_scope_mode_str() in a row labelled "Expiry",
+/* Q213 closed, second call site: the mission screen drew hb_scope_mode_str() in a row labelled "Expiry",
  * the same defect as the terminal's. One value, from the same facts as the two-line block, so the
  * two screens cannot disagree about when the authority ends. */
 size_t hb_scope_expiry_value(char *out, size_t n)

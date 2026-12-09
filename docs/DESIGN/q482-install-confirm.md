@@ -1,4 +1,4 @@
-# Q482 - the install press must name the token it is about to install
+# Q482 closed - the install press must name the token it is about to install
 
 Status: plan. Nothing in this document is implemented yet.
 

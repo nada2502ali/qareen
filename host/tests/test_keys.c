@@ -1,5 +1,5 @@
 // deps: (none: hb_keys.h is a header of constants)
-// Q89/Q90. Two facts the tree got wrong and can check without mbedtls: the two
+// Q89 closed/Q90. Two facts the tree got wrong and can check without mbedtls: the two
 // development keys must not share an id (they did, both 1u, and the evidence head
 // was then verified against the EC manifest key with RSA-PSS settings, so it could
 // never verify), and each id must name exactly one key.

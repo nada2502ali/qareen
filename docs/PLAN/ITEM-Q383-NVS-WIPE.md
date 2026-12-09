@@ -1,6 +1,6 @@
-# Q383 - the config layer erases the whole partition and says nothing
+# Q383 closed - the config layer erases the whole partition and says nothing
 
-**Row:** `Q383 | open | read@7e3afa1 | hb_config_init erases the whole NVS partition on a version change or a full
+**Row:** `Q383 closed | open | read@7e3afa1 | hb_config_init erases the whole NVS partition on a version change or a full
 partition, silently removing the PIN, the grants, the case id, the AP secrets and the per-case high-water rollback
 counts`
 **Order:** plan, critical review, fix, implement. This doc is the plan and the review.
@@ -21,7 +21,7 @@ returns `HB_OK` when the second attempt succeeds, so the caller cannot tell a de
 device that threw its config away.
 
 What is in that partition, from the tree: the PIN (`hb_lock`), the grants and the scope token file path, the case id,
-the AP secrets, and the per-case high-water rollback counts that Q369 and Q209 built. Losing the rollback counts is
+the AP secrets, and the per-case high-water rollback counts that Q369 closed and Q209 closed built. Losing the rollback counts is
 the worst of them: they are the anti-replay floor, and a wipe that resets them is a wipe that re-opens a window the
 product says it closed.
 
@@ -47,17 +47,17 @@ Neither one is a reason to erase without saying so, and neither one is the same 
    caller is a gated console or settings action, not a boot path. **Nothing calls it after this item** - that is the
    correct state and `check_reach` will hold it, the same way it holds the other built-and-unread values.
 4. A full partition is a state the operator has to be able to see: the set paths already return `HB_ERR` when a write
-   fails, and the surface that reports it is Q384's job (the boot path discarding the result), not this row. Q383's
-   scope is the erase and the distinguishable result; the sentence on screen is Q384's and this doc says so rather
+   fails, and the surface that reports it is Q384 closed's job (the boot path discarding the result), not this row. Q383 closed's
+   scope is the erase and the distinguishable result; the sentence on screen is Q384 closed's and this doc says so rather
    than quietly growing into it.
 
 ## What could go wrong with the fix
 
 - A device that cannot open its config now boots with defaults *and* an error the boot path discards - that is
-  today's behaviour for any `HB_ERR`, so the fix does not make it worse, and Q384 makes it visible.
+  today's behaviour for any `HB_ERR`, so the fix does not make it worse, and Q384 closed makes it visible.
 - `hb_lock` writes the PIN through `hb_config_set_*`; on a full partition those writes now fail loudly instead of
-  triggering a wipe. `hb_lock_clear` already discards write results, which is Q385. Two rows meeting at the same
-  function is expected; Q383 must not fix Q385 by accident, and the test below must not depend on it.
+  triggering a wipe. `hb_lock_clear` already discards write results, which is Q385 closed. Two rows meeting at the same
+  function is expected; Q383 closed must not fix Q385 closed by accident, and the test below must not depend on it.
 - No physical board: this is compile-verified and suite-verified only. The device build is the proof that the two new
   codes reach every caller, and no claim here says a real partition was left intact.
 
@@ -89,5 +89,5 @@ recording an erase and the return being `HB_OK`. That is the defect itself, not 
    new codes must be in the code table if that check enumerates them), `check_queue`.
 4. One commit, queue item closed, archive.
 
-No frame: this row changes what a boot path returns and adds no sentence the operator reads. The sentence is Q384's,
+No frame: this row changes what a boot path returns and adds no sentence the operator reads. The sentence is Q384 closed's,
 and when it lands it gets its frame from the commit it ships in.

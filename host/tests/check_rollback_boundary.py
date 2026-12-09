@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Q212: the rollback limit is stated in the code, in the gate notes and in the rollback note, and it stays true.
+"""Q212 closed: the rollback limit is stated in the code, in the gate notes and in the rollback note, and it stays true.
 
 The row's claim is not that the device detects rollback. It is that the device detects a card-only rollback, that
 it cannot detect a restore of the card and NVS together, and that the tree says so where a reader meets it. That
@@ -70,7 +70,7 @@ def main():
                     efuse.append("%s:%d" % (os.path.relpath(p, ROOT), i))
     checked += 1
     if efuse:
-        failures.append("an eFuse call now exists (%s) - the note's limit is no longer the tree's limit, so Q212 "
+        failures.append("an eFuse call now exists (%s) - the note's limit is no longer the tree's limit, so Q212 closed "
                         "must be measured again before this can pass" % ", ".join(efuse[:4]))
 
     for f in failures:

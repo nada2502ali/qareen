@@ -17,7 +17,7 @@ static bool s_persist;
 
 /* The persistent log is on the same volume as the evidence trail, and it had no cap and no
  * rotation: anything that can make the device log could fill the card, and the first thing
- * to fail would be the function the device exists for (Q124). One generation of history is
+ * to fail would be the function the device exists for (Q124 closed). One generation of history is
  * enough to debug with, and the ceiling is small enough that it can never matter. */
 /* Q277: the path was a literal, so nothing that ran on a host could create it - which is why five defects on the
  * file that guards the record's space survived: no test could reach the file. Built from the storage root the
@@ -63,7 +63,7 @@ static void log_rotate_if_needed(void)
     if (s_file_bytes < HB_LOG_FILE_MAX || !s_file) return;
     fclose(s_file);
     s_file = NULL;
-    /* Q274: the rename was unchecked, and on the volume this device actually uses a rename onto an existing
+    /* Q274 closed: the rename was unchecked, and on the volume this device actually uses a rename onto an existing
      * name fails - so the second rotation onward never happened, the handle reopened in append mode onto a
      * full file, and the cap the file exists to keep was gone: 422893 bytes against 262144. The previous
      * generation is removed first, which is what makes the rename legal there, and the result is checked.
@@ -235,7 +235,7 @@ void hb_log_write(hb_log_level_t lvl, const char *tag, const char *fmt, ...)
                  * The caveat: the seed now reads up to 256 KB inside s_lock on the first write after an open, and
                  * that is unmeasured on a device - it is bounded by the file's own cap, and it is a cost named
                  * rather than a cost denied. */
-                /* Q579: the file lives in <root>/logs, and nothing in the tree ever created that directory - the
+                /* Q579 closed: the file lives in <root>/logs, and nothing in the tree ever created that directory - the
                  * device's own suite did it with `mkdir -p $root/logs`, so the writer was tested against a directory
                  * the product does not make. Every open on a real volume failed, the ring said "the log file could
                  * not be opened", and the persistence that is on by default wrote nothing anywhere. The writer makes

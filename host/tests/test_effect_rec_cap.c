@@ -4,7 +4,7 @@
 //
 // hb_effect.c's write_record() builds into HB_EFFECT_REC_CAP and, when the build does not fit, logs and returns -
 // after the body has already run. The action happened, the record of it did not, and nothing later can recover it.
-// The gate's authorisation record has had a static assert against its buffer since Q185; this one had none, so the
+// The gate's authorisation record has had a static assert against its buffer since Q185 closed; this one had none, so the
 // drop was a live path rather than a guard against a future field.
 //
 // This fills every field to the bound its type carries and requires the build to fit. The static assert beside the

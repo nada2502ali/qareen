@@ -36,7 +36,7 @@ proof gate_proof     ok   cbmc gate_proof.c -I"$CORE" --function main --unwind "
 proof gate_symbolic  ok   cbmc gate_symbolic.c -I"$CORE" --function main --unwind 64 --unwinding-assertions
 proof gate_per_effect ok  cbmc gate_per_effect.c -I"$CORE" --function main --unwind 64 --unwinding-assertions
 proof radio          ok   cbmc radio.c -I"$CORE" --function main --unwinding-assertions
-# Q353: the authority input has to be exercised, not assumed. This proof offers the wrong authority
+# Q353 closed: the authority input has to be exercised, not assumed. This proof offers the wrong authority
 # over every effect in the table and requires the refusal, and requires that an accepted authority
 # on an unclaimed effect can still allow - so it cannot be satisfied by a gate that refuses all.
 proof authority      ok   cbmc authority.c -I"$CORE" --function main --unwinding-assertions

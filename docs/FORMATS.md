@@ -94,8 +94,8 @@ reconstruct the state at the time. This is the table that answers it, one row pe
 | effect | what can change after the record | what the reader reconstructs it with |
 | --- | --- | --- |
 | `scoped_app` | the permission grants | the mode is recorded; the grants in force are not (Q360) |
-| `radio_tx` | whether the authorising scope was still live | nothing: the scope lifecycle leaves no record (Q321) |
-| `deauth`, `jam`, `flood`, `cred_capture` | the same | the same (Q321) |
+| `radio_tx` | whether the authorising scope was still live | nothing: the scope lifecycle leaves no record (Q321 closed) |
+| `deauth`, `jam`, `flood`, `cred_capture` | the same | the same (Q321 closed) |
 | `card_write` | whether the file is still on the card | the proof digest ties the record to the bytes, not to their presence |
 | `ir_tx` | nothing yet: gated at the hardware boundary behind a function nothing calls (Q154) | - |
 | `erase` | everything: the state it destroyed is gone | nothing on the device; the record is the only account |

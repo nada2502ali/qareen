@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Q22: an app cannot start unless its authorisation record was written.
+"""Q22 closed: an app cannot start unless its authorisation record was written.
 
 C01 says an offensive app starts only with an authorisation record written first. The write's
 result used to be discarded, so on a card that was absent, unformatted or full the app started and

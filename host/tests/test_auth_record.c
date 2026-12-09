@@ -1,6 +1,6 @@
 // deps: ../../components/qareen/src/core/hb_app.c ../../components/qareen/src/core/hb_log.c ../../components/qareen/src/core/hb_evidence.c ../../components/qareen/src/core/hb_ckpt.c ../tests/stub_sys_date.c ../../components/qareen/src/core/hb_chain.c ../../components/qareen/src/core/hb_crypto.c ../../components/qareen/src/core/hb_store.c ../tests/stub_hal.c
 // libs: mbedcrypto
-// Q22: the authorisation record's failure branch, walked with a card that is present and refuses a write.
+// Q22 closed: the authorisation record's failure branch, walked with a card that is present and refuses a write.
 //
 // check_auth_record.py holds the rule in the source - the write's result is assigned, a result that is
 // neither HB_OK nor HB_ERR_ALREADY_RECORDED returns HB_ERR_STATE, and both happen before the app starts.

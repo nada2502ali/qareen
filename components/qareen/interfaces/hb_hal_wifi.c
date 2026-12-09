@@ -80,7 +80,7 @@ hb_result_t hb_hal_wifi_ap_config(const char *ssid, const char *pass, uint8_t ch
                                   uint8_t max_conn)
 {
     if (!ssid || !ssid[0]) return HB_ERR_ARG;
-    /* Q156: an empty password used to select WIFI_AUTH_OPEN here. An access point that
+    /* Q156 closed: an empty password used to select WIFI_AUTH_OPEN here. An access point that
      * serves the evidence surface is never open; without a password there is no AP. */
     if (!pass || strlen(pass) < 8) return HB_ERR_ARG;
     if (!ensure_ap_netif()) return HB_ERR;
@@ -102,7 +102,7 @@ hb_result_t hb_hal_wifi_sta_config(const char *ssid, const char *pass, const uin
     memset(&c, 0, sizeof c);
     snprintf((char *)c.sta.ssid, sizeof c.sta.ssid, "%s", ssid);
     if (pass) snprintf((char *)c.sta.password, sizeof c.sta.password, "%s", pass);
-    /* Q422: the driver joins the BSSID it is given. Without this the SSID is the only thing the station is told, and
+    /* Q422 closed: the driver joins the BSSID it is given. Without this the SSID is the only thing the station is told, and
      * the AP that answers may be any AP carrying that name. */
     if (bssid) {
         memcpy(c.sta.bssid, bssid, 6);

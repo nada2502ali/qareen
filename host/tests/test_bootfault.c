@@ -1,5 +1,5 @@
 // deps: ../../components/qareen/src/core/hb_bootfault.c
-// Q384: hb_config_init()'s result was discarded by qareen_start(), so a device whose settings store would not
+// Q384 closed: hb_config_init()'s result was discarded by qareen_start(), so a device whose settings store would not
 // open booted with no console PIN, no grants, no case identity and no record count, and said nothing anywhere.
 // The flag this suite measures is what the boot screen's READY line reads. The wiring in qareen.c is
 // compile-verified: qareen_start() needs the whole device, so no host suite can call it.

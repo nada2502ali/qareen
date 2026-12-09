@@ -1,6 +1,6 @@
 // deps: ../../components/qareen/src/core/hb_evidence.c ../../components/qareen/src/core/hb_ckpt.c ../tests/stub_sys_date.c ../../components/qareen/src/core/hb_chain.c ../../components/qareen/src/core/hb_crypto.c ../../components/qareen/src/core/hb_store.c ../../components/qareen/src/core/hb_log.c ../tests/stub_hal.c
 // libs: mbedcrypto
-// Q377: a chain state whose head is shorter than 64 hex characters is parsed as valid.
+// Q377 closed: a chain state whose head is shorter than 64 hex characters is parsed as valid.
 //
 // chain_load() accepts the file when sscanf() reads the count and the head string; the head loop then stops at
 // the first missing hex pair and leaves the rest of s_chain.head zero. So a truncated state file loads as a

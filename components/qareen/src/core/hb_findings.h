@@ -1,5 +1,5 @@
 #pragma once
-/* Q418: the findings the rule engine produces, stored instead of filtered.
+/* Q418 closed: the findings the rule engine produces, stored instead of filtered.
  *
  * The Defense app asked the engine for findings and kept four rules, discarding the rest at the call site, and it
  * kept no finding at all: the page drew counters it maintained itself. A device that sells honest records cannot

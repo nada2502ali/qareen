@@ -11,12 +11,12 @@ static uint32_t s_writes;
 
 hb_result_t hb_config_init(void)
 {
-    /* Q383: this used to send both of these to nvs_flash_erase() and then return HB_OK, so a
+    /* Q383 closed: this used to send both of these to nvs_flash_erase() and then return HB_OK, so a
      * device that threw away its PIN, its grants, its case id, its AP secrets and its per-case
      * rollback counts looked exactly like a device that booted. They are not the same repair: a
      * full partition is a full partition, and a partition written by a newer build holds that
      * build's data - erasing it is a downgrade that destroys it. Neither one is done here, and
-     * the caller can tell them apart. Nothing here erases: Q349 removed the one erase path in
+     * the caller can tell them apart. Nothing here erases: Q349 closed removed the one erase path in
      * the tree, because a wipe with no caller, no confirmation on the glass and no record
      * before it is a liability rather than a capability. */
     const esp_err_t err = nvs_flash_init();

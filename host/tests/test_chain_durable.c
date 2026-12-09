@@ -1,6 +1,6 @@
 // deps: ../../components/qareen/src/core/hb_evidence.c ../../components/qareen/src/core/hb_ckpt.c ../tests/stub_sys_date.c ../../components/qareen/src/core/hb_chain.c ../../components/qareen/src/core/hb_crypto.c ../../components/qareen/src/core/hb_store.c ../../components/qareen/src/core/hb_log.c ../tests/stub_hal.c
 // libs: mbedcrypto
-// Q548: the chain state's rename was not made durable while the artifact's was.
+// Q548 closed: the chain state's rename was not made durable while the artifact's was.
 //
 // chain_save() had its own copy of the write sequence - temp, flush, fsync, rename - and stopped
 // before the directory sync that write_artifact_atomic() does straight after its rename. A power

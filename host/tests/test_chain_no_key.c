@@ -1,6 +1,6 @@
 // deps: ../../components/qareen/src/core/hb_evidence.c ../../components/qareen/src/core/hb_ckpt.c ../tests/stub_sys_date.c ../../components/qareen/src/core/hb_chain.c ../../components/qareen/src/core/hb_crypto.c ../../components/qareen/src/core/hb_store.c ../../components/qareen/src/core/hb_log.c ../tests/stub_hal.c
 // libs: mbedcrypto
-// Q214: a device with no key reported a present checkpoint as CHAIN BROKEN.
+// Q214 closed: a device with no key reported a present checkpoint as CHAIN BROKEN.
 //
 // A checkpoint carries a key id in its first four bytes. A device that does not hold that key cannot check the
 // signature at all, and that is not a finding about the evidence: it is a checkpoint this device cannot read.

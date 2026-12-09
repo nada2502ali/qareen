@@ -23,9 +23,9 @@ The read side only, and only for the old shape. `hb_evidence.c`, in the chain ve
 - the whole file is read into a 640-byte buffer;
 - `blob[0..3]` is the key id, little-endian, read byte by byte;
 - `blob[4..]` is the signature, handed to `hb_evidence_verify_head_sig(blob + 4, got - 4, key_id)`;
-- three verdicts, kept apart since Q214: `HB_ERR_CHAIN_UNCHECKED` when the key is not on this device,
+- three verdicts, kept apart since Q214 closed: `HB_ERR_CHAIN_UNCHECKED` when the key is not on this device,
   `HB_ERR_CHAIN_BROKEN` when the signature does not verify, `HB_ERR_CHAIN_UNSIGNED` when no checkpoint exists;
-- Q371 added a fourth: a file of 4 bytes or fewer is `HB_ERR_CHAIN_UNREADABLE` with a sentence that says what it
+- Q371 closed added a fourth: a file of 4 bytes or fewer is `HB_ERR_CHAIN_UNREADABLE` with a sentence that says what it
   read, because "present and unusable" is not "absent".
 
 There is no writer anywhere under `components/`: `grep -rn checkpoint` finds the reader, the verdict names and the
@@ -84,7 +84,7 @@ knows the boundary.
 | first four bytes `QRCK`, version not 1 | `HB_ERR_CHAIN_UNREADABLE` | the version it read, and that this build reads version 1 |
 | algorithm not 1 | `HB_ERR_CHAIN_UNREADABLE` | the algorithm id it read, and that this build has only RSA-3072 |
 | signature length not what the algorithm implies | `HB_ERR_CHAIN_UNREADABLE` | the length it read and the length the algorithm implies |
-| shorter than 44 bytes, or shorter than 44 plus its own signature length | `HB_ERR_CHAIN_UNREADABLE` | the byte count it read (Q371's rule: present and unusable is not absent) |
+| shorter than 44 bytes, or shorter than 44 plus its own signature length | `HB_ERR_CHAIN_UNREADABLE` | the byte count it read (Q371 closed's rule: present and unusable is not absent) |
 | longer than the format allows | `HB_ERR_CHAIN_UNREADABLE` | the byte count it read, and the maximum |
 | not `QRCK` | parsed as the old shape, with all four of its verdicts | which shape it read |
 
@@ -116,7 +116,7 @@ shape it read. That is the same rule the console already follows for old cases.
 old shape and prints what it read instead; the firmware's sentence should be equally specific, because the operator
 who copies a checkpoint to the station is the person who needs to know which shape they have.
 
-**Absence is proved, never inferred.** Q371's rule stays: no file open at the top of the block and none at the path
+**Absence is proved, never inferred.** Q371 closed's rule stays: no file open at the top of the block and none at the path
 when the absence is claimed, or the verdict is not "unsigned".
 
 **The writer.** New function in `hb_evidence.c` beside the reader, writing the QRCK1 blob into `chain.sig` for the
@@ -133,7 +133,7 @@ cut cannot leave a half checkpoint where a whole one used to be.
 2. the same blob with one signature byte flipped: BROKEN, and the sentence says the signature did not verify;
 3. a device with no key for the id: UNCHECKED, and the sentence says which key it cannot check;
 4. the old shape, still read, with each of its verdicts;
-5. a file of four bytes or fewer: UNREADABLE with the length in the sentence (Q371's case, kept);
+5. a file of four bytes or fewer: UNREADABLE with the length in the sentence (Q371 closed's case, kept);
 6. no file: UNSIGNED, with the absence proved;
 7. the writer: round-trip through the reader, and a refusal when the chain disagrees with the card;
 8. a truncation sweep: every prefix length of a valid QRCK1 blob must produce a verdict and a sentence, never a read

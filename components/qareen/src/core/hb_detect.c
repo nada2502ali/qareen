@@ -259,7 +259,7 @@ static size_t rule_deauth(const hb_frame_t *f, hb_finding_t *out, size_t max)
     // Count the window and the reason codes from the ring, so an expired burst
     // stops counting by itself.
     uint32_t n = 0; uint8_t codes[16]; uint16_t cn[16]; size_t ncodes = 0;
-    /* Q362: the window is an unsigned age, not an absolute cutoff. The old form built a cutoff with a guard
+    /* Q362 closed: the window is an unsigned age, not an absolute cutoff. The old form built a cutoff with a guard
      * for "too early to subtract" - so in the first ten seconds after boot, and again after the millisecond
      * counter wraps, the cutoff was 0 and the scan could not stop: every event in the ring counted toward the
      * burst whatever its age, and a burst detector that counts its whole ring is a false alarm generator. The

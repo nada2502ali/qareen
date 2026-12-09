@@ -70,7 +70,7 @@ const char *hb_perm_name(uint32_t b)
  * correct. That is a comparison turned into a constant. It is acceptable here only because the
  * harness renders screens and presses no buttons - but nothing a frame shows about a saved setting
  * is evidence about hb_config.c, and the test suites use a real store instead. */
-/* Q212: these dropped every write and returned the default for every read, so a screen that saved a
+/* Q212 closed: these dropped every write and returned the default for every read, so a screen that saved a
  * setting and read it back drew the default and looked correct. A table now - the same shape as the
  * test stub - so the harness can show a saved value. What observes the failure: a scene that sets a
  * value and re-reads it renders the value it set. */
@@ -135,13 +135,13 @@ int xSemaphoreGive(SemaphoreHandle_t m) { (void)m; return pdTRUE; }
  * items. Its stubs lived here only because the file could not be built on the host. */
 
 // ---- evidence --------------------------------------------------------------
-/* Q206 lived here. hb_evidence_write used to return HB_OK with a fake digest and write nothing, so
+/* Q206 closed lived here. hb_evidence_write used to return HB_OK with a fake digest and write nothing, so
  * every claim about the record path made through the harness was a claim about this function: the
  * real writer refused every record at the chain step and nothing noticed for as long as the stub was
  * the only caller. The record path is covered by host/tests/test_evidence.c against a real card; a
  * rendered frame is not evidence about it.
  *
- * Q212 (stub audit): the count was a hard 2, so the mission screen's "Artifacts this session" showed
+ * Q212 closed (stub audit): the count was a hard 2, so the mission screen's "Artifacts this session" showed
  * 2 whatever the card held. These are settable inputs now - the scene says what the card holds and
  * whether a write fails - and the count is derived from what the scene asked to write. What observes
  * the failure: app_mission renders the count and the last-save outcome, so a scene that sets a
@@ -172,7 +172,7 @@ bool hb_evidence_case_readonly(char *why, size_t wn)
     if (why && wn) snprintf(why, wn, "%s", ro ? "the chain on the card is not the chain this device holds" : "");
     return ro;
 }
-/* Q483: the probe reads back the body the page asked the writer to record. The bytes on a card are not what this
+/* Q483 closed: the probe reads back the body the page asked the writer to record. The bytes on a card are not what this
  * proves - test_evidence.c covers the writer - but the sentence the mission page puts into a record is the page's
  * own act, and a probe that greps the source instead would pass on a string the page no longer writes. */
 static char s_ev_body[1024];
@@ -199,7 +199,7 @@ hb_result_t hb_evidence_write(const char *f, const void *d, size_t l, const char
 size_t hb_evidence_count(void) { return s_ev_count; }
 
 // ---- tasks (no scheduler on the host) --------------------------------------
-/* Q212: this returned HB_ERR, so any app that starts a task rendered as failed - a state the device
+/* Q212 closed: this returned HB_ERR, so any app that starts a task rendered as failed - a state the device
  * does not reach. It returns what a device returns now, and a scene can ask for the failure. What
  * observes the failure: the app's own row. What it still cannot show: the task body never runs here,
  * so a frame that depends on the task having done something is a stub render and says so. */
@@ -215,7 +215,7 @@ void hb_task_finish(hb_task_t *t) { (void)t; }
 // ---- display (the harness owns its own display; the UI still calls this) -----
 void hb_display_attach_group(lv_group_t *g) { hb_input_indev_attach_group(g); }
 
-// ---- input (Q460): the harness's control surface ----------------------------
+// ---- input (Q460 closed): the harness's control surface ----------------------------
 /* The HAL's poll is the device's. Here the keys a person would press come from HB_TYPE, one per poll, so a frame
  * can show a character that arrived through the same reader and the same indev the device uses, instead of a
  * field a fixture wrote into. A frame of a typed character is worth nothing if the typing went round the path
@@ -297,7 +297,7 @@ hb_result_t hb_netmgr_effect_xfer_off(void *ctx, hb_effect_proof_t *p) { (void)c
 hb_result_t hb_web_start(void) { return HB_OK; }
 void hb_web_stop(void) {}
 bool hb_web_running(void) { return false; }
-/* Q422: the join state the page must be honest about. A device that has joined transmits, and the harness could
+/* Q422 closed: the join state the page must be honest about. A device that has joined transmits, and the harness could
  * only ever render the listening state, so the sentence "nothing is transmitted" was the only one any frame proved.
  * HB_FAKE_JOINED=1 is the fixture for the other state; it says nothing about whether a join succeeds on a device. */
 hb_result_t hb_netmgr_join(const char *ssid, const char *pass) { (void)ssid; (void)pass; return HB_ERR_NO_HW; }
@@ -331,7 +331,7 @@ hb_boot_state_t hb_boot_trust_state(char *why, size_t wn)
 /* removed for Q280: the real hb_sys.c and hb_time.c compile now */
 /* removed for Q280: the real hb_sys.c and hb_time.c compile now */
 /* "unset" is what a device that never synced reports; the harness used to say "stub", a value the
- * device can never write into a record (Q212). */
+ * device can never write into a record (Q212 closed). */
 /* removed for Q280: the real hb_sys.c and hb_time.c compile now */
 #ifndef HB_HOST_CRYPTO
 // The plain harness has no crypto stack, so no signature can verify and no token can

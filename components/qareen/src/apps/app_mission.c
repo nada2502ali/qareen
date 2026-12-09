@@ -157,11 +157,11 @@ static int first_use_header(lv_obj_t *panel, int y, int w)
 
 /* Q478: the sentence a refused install leaves on the panel. Empty when the last install worked. */
 static char s_install_refused[128];
-/* The press Q482 is about. Kept so a host probe can press the button the page drew instead of guessing at a
+/* The press Q482 closed is about. Kept so a host probe can press the button the page drew instead of guessing at a
  * clickable object that carries the same word somewhere else in the tree. */
 static lv_obj_t *s_token_btn;
 
-/* Q482: the name of the token the next press would install, once a press has resolved it and drawn it. Empty means
+/* Q482 closed: the name of the token the next press would install, once a press has resolved it and drawn it. Empty means
  * no press has asked yet. A press installs only the file it named, so the confirmation a person gives is a
  * confirmation of a name they can read rather than of whatever arrived last. */
 static char s_install_pending[64];
@@ -272,7 +272,7 @@ static void render(void)
     snprintf(b, sizeof(b), "%lu", (unsigned long)hb_scope_denied());
     hb_app_row(s_body, "Out of scope", b,
                hb_scope_denied() ? HB_C_WARN : HB_C_TXT2);
-    /* Q267: the count the recon page's note promised, on the page that installs the scope - the one that
+    /* Q267 closed: the count the recon page's note promised, on the page that installs the scope - the one that
      * renders. hb_gate_refusals() had no reader on any surface: the sentence said "the refusal is counted"
      * and nothing showed the number. */
     snprintf(b, sizeof(b), "%lu", (unsigned long)hb_gate_refusals());
@@ -291,7 +291,7 @@ static void render(void)
     hb_app_row(s_body, "Token", sc->token_installed ? sc->token_id : "none",
                hb_scope_confirmed() ? HB_C_OK : HB_C_WARN);
     hb_app_row(s_body, "Operator", sc->token_installed ? sc->operator_name : "-", HB_C_TXT2);
-    /* Q213: this row was labelled "Expiry" and drew the mode string, so the answer to "when does my
+    /* Q213 closed: this row was labelled "Expiry" and drew the mode string, so the answer to "when does my
      * authority end" was "session cap". Two rows now, because they are two facts: the bound is what
      * kind of limit it is (and whether the instant can be trusted), the expiry is the instant. */
     if (s_have_last) hb_app_row(s_body, "Last save", s_last, s_last_ok ? HB_C_OK : HB_C_WARN);
@@ -300,7 +300,7 @@ static void render(void)
      * failure with no sentence and no action is a dead end; this one says what happened and what
      * to do next, and it clears when an install succeeds. */
     if (s_install_refused[0]) hb_app_note(s_body, s_install_refused, HB_C_WARN);
-    /* Q482: the file the next press installs, named on the glass before the press that installs it. */
+    /* Q482 closed: the file the next press installs, named on the glass before the press that installs it. */
     if (s_install_pending[0]) {
         char ask[128];
         snprintf(ask, sizeof ask, "Install %s? Press TOKEN again to confirm.", s_install_pending);
@@ -385,7 +385,7 @@ static void end_cb(lv_event_t *e)
     render();
 }
 
-/* Q483: this button used to write the sentence "operator note: passive survey, no active testing performed" into
+/* Q483 closed: this button used to write the sentence "operator note: passive survey, no active testing performed" into
  * the chain, and the device cannot know that. A person who transmitted could press it afterwards and the trail
  * would carry, with the standing of a record this device wrote, a statement that they did not. So the record now
  * carries what the device does know - which case, how many records the chain holds, how many refusals the gate has

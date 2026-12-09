@@ -1,6 +1,6 @@
 // deps: ../../components/qareen/src/core/hb_evidence.c ../../components/qareen/src/core/hb_ckpt.c ../tests/stub_sys_date.c ../../components/qareen/src/core/hb_chain.c ../../components/qareen/src/core/hb_crypto.c ../../components/qareen/src/core/hb_store.c ../../components/qareen/src/core/hb_log.c ../tests/stub_hal.c
 // libs: mbedcrypto
-// Q225: the legacy chain is deleted when the new file is parsed, not when it exists.
+// Q225 closed: the legacy chain is deleted when the new file is parsed, not when it exists.
 //
 // The dangerous state is a card carrying both: a state at the new path that opened and did not parse, and a
 // good copy in the case directory. The load sets s_chain_unreadable and must leave the case-directory copy
@@ -47,7 +47,7 @@ int main(void)
     const char *bytes = "one record, then two copies of the state\n";
     check("a record is written", hb_evidence_write("note.txt", bytes, strlen(bytes), "test", sha, sizeof sha) == HB_OK);
 
-    /* A good copy in the case directory, the way a card written before Q209 has one. */
+    /* A good copy in the case directory, the way a card written before Q209 closed has one. */
     char *good = slurp(state);
     check("the new state can be read", good != NULL);
     char copy[512] = "";

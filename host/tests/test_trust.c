@@ -200,7 +200,7 @@ int main(void)
     // ---- no card outranks everything: the chain is the authority and it cannot be read
     {
         char cmd[420];
-        /* Q435: this used to remove only cases/<id>/captures, which is a card that has never captured, not a card
+        /* Q435 closed: this used to remove only cases/<id>/captures, which is a card that has never captured, not a card
          * that cannot be read - and the device now says so. An unreadable card is a root that cannot be opened,
          * so the fixture takes the root away and puts it back below. */
         snprintf(cmd, sizeof cmd, "rm -rf '%s'", hb_hal_storage_root());
@@ -224,7 +224,7 @@ int main(void)
         hb_trust_init();
     }
 
-    // ---- Q435: a card that has never captured is a readable card with an empty chain, not a missing card
+    // ---- Q435 closed: a card that has never captured is a readable card with an empty chain, not a missing card
     {
         char cmd[420];
         snprintf(cmd, sizeof cmd, "rm -rf '%s'", g_dir);
@@ -234,7 +234,7 @@ int main(void)
         hb_trust_init();
         check("a card that has never captured is not 'no card'",
               hb_trust_state() == HB_TRUST_UNPROVISIONED);
-        // ---- Q434: the two halves of the store agree or the store does not parse
+        // ---- Q434 closed: the two halves of the store agree or the store does not parse
         hb_config_set_str("trust.pem", "");
         hb_config_set_str("trust.fp", "FP-A");
         hb_trust_init();

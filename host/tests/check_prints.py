@@ -33,14 +33,14 @@ CALL = re.compile(r"(?<![A-Za-z0-9_])(printf|fprintf|vprintf|vfprintf|dprintf)\s
 # debt whose marker is gone has been paid and the entry must go, or the list becomes a place findings retire
 # into.
 # Q262's first entry left in 693ff84 with the print it named, before the state it owed was on the glass on every
-# panel: the note went to the header band, and the cardputer's thirteen app pages have no band. Q286 moved it to
+# panel: the note went to the header band, and the cardputer's thirteen app pages have no band. Q286 closed moved it to
 # the status strip, which every page carries, and narrowed it to what cannot be reached - and then no page in the
 # tree fired it at all, which is the debt named below. It is a guard with a fixture the tree makes and a record
 # the sweep holds it to, and the honest thing to say about it is that, not to report zero.
 DEBT = [
-    # Q286's entry left here with the witness that paid it. The guard was
+    # Q286 closed's entry left here with the witness that paid it. The guard was
     # hb_status_bar_note(hb_app_fit_note()) - the note drawn on the one surface every page carries - and what it
-    # owed was a page that loses something for real rather than only through the sweep's fixture. Q284 gave it
+    # owed was a page that loses something for real rather than only through the sweep's fixture. Q284 closed gave it
     # one: on cardputer fifteen of forty-four frames are 22 px short of the record's three rows, the note reads
     # "BODY 22PX" on the glass beside the claim, the frame record carries the number, and check_short.py fails
     # when the two disagree. The witness is held there, not by this list.

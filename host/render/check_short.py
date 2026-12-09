@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Q284: the body's shortfall is in the frame record, and a page that is short says so on the glass.
+"""Q284 closed: the body's shortfall is in the frame record, and a page that is short says so on the glass.
 
 Usage: check_short.py <board> <dir>
 

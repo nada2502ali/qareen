@@ -15,7 +15,7 @@ never change.
 
 # The queue: what the firmware needs next, in the order it should be done
 
-Ordered 2026-12-08 against the tree at `7aa811e` (the archive that carries Q279's write-up on top of Q302); the state
+Ordered 2026-12-08 against the tree at `7aa811e` (the archive that carries Q279's write-up on top of Q302 closed); the state
 below is the head at `dba5098`. Line numbers in the audit were read against the earlier commit, so a hash in this
 file names the tree a claim came from, not the head. Two items closed while this was being written and are marked in
 place rather than deleted: item 1 at `5ae318e`, and Q307 at `d630462`.
@@ -40,7 +40,7 @@ this queue depend on.
 | a closed finding | narrowed, not closed | the decision is proved; the path from a state hide to the glass is not, and its own plant did not reproduce |
 | Q279 | open, hardware | every log line is `fprintf` then `fflush` inside the mutex, on the same card the record needs; unmeasured on a card |
 | Q303 | residual | the files page is measured in both directions; Defense and Terminal have the count row but no fixture fills their lists, so two of the three surfaces have no frame |
-| Q282, Q299 | verification owed | open because the auditor has not re-read them yet, not because they are believed wrong |
+| Q282 closed, Q299 closed | verification owed | open because the auditor has not re-read them yet, not because they are believed wrong |
 | bare archive | 15 of 20 suites | until `make vendor` runs; loud and therefore honest, and it belongs in the docs as the first step after a fresh unpack |
 | the two gate holes the evaluation found | already in the queue | E3 and E5 asking about a row where the thing on screen is a tile (item 9), and the intro frames being byte-identical in the harness (the note in band 3) |
 | Q307 | closed at `d630462` | the stat row that wrapped out of its column; the head asserts the value column in all three source states on every board, and the auditor's own doctor of the box makes `check_layout` fire. Item 10, kept in place |
@@ -101,7 +101,7 @@ builds. The fix is the shape the builder already got: lift the mapping into a fu
 against a proof and a result, and leave only the sink (`hb_evidence_write`) device-only, with the header saying so
 the way `hb_effect.h:69` already does.
 **His sequencing (18:21 today): boot, then the port, then this.** It does not jump the top of band 1; the note is
-here so the two clauses do not get lost the way Q434 and Q435 did.
+here so the two clauses do not get lost the way Q434 closed and Q435 closed did.
 *Why here:* the case file's honesty is the product. Late cost: the more surfaces land before it, the more places
 learn to fail silently and have to be found again.
 **Partial work, and where it lives:** an earlier pass at the screen half - a "Chain records" row on the mission
@@ -110,7 +110,7 @@ unapplied stash is a third state that nothing checks, so it was turned into `doc
 and dropped. It is a start on the display only: the counting and the record itself are not written. When this item
 reaches that screen, the patch is either applied as a commit or discarded with the reason - not left as a patch.
 **4. Something on the device reads every field it writes.** `tree` **State:** closed @ 9952795.
-The general rule behind Q302: a field with no reader is a field that stops meaning what its name says and nothing
+The general rule behind Q302 closed: a field with no reader is a field that stops meaning what its name says and nothing
 notices. The fix is a test that reads each field the writer writes and fails when one has no reader.
 *Why here:* it is the rule that keeps items 3 and 4 from decaying, and it is the same shape as the gate rule that
 made this morning's fixes stick. Late cost: every new record field is a new silent field.
@@ -170,7 +170,7 @@ key id and a readback of the protection bits, which means burning a fuse, and th
 *Why here:* it is error class on the evidence path, next to the token row, and it is the only thing standing
 between the station's finished side and a first end-to-end run. Numbered by letter so the rest of the queue keeps
 its numbers.
-**Wired, on his reading (D132):** the writer's caller is the console command `checkpoint <file>`, an explicit operator action, no timer; not filed on case close because the device holds no signed blob then (the station signs). Row 17 is not settled by it: the Evidence button writes a note, not a checkpoint. Q523: the writer now refuses a blob whose head is not the head this device holds for the case, red first (a blob over the wrong head was filed).
+**Wired, on his reading (D132):** the writer's caller is the console command `checkpoint <file>`, an explicit operator action, no timer; not filed on case close because the device holds no signed blob then (the station signs). Row 17 is not settled by it: the Evidence button writes a note, not a checkpoint. Q523 closed: the writer now refuses a blob whose head is not the head this device holds for the case, red first (a blob over the wrong head was filed).
 **6. A log line carrying the build hash and the boot id.** `tree` **State:** closed @ 2fef181.
 The boot line carries `build <hash>[-dirty], boot <id>`. The hash is generated by `host/tests/gen_build.py` into each
 build's own output directory, never checked in, and a build that cannot name its commit produces no header and no image.
@@ -190,25 +190,25 @@ squeezes it, and reads the owner mark back. Red first: restoring the pre-a close
 3 passed, 2 failed with owner_hidden=0; the header restored, 5 passed, 0 failed. Its first version squeezed 160 px on a
 320 px display, cleared before the owner step was reached, and passed under the mutation - the suite carries a reach
 guard now so a squeeze that stops short fails instead of passing silently. The nine rows and two blocks the study named
-are reachable, not converted: Q266, Q299 and Q306 stay open in the register until each has its own commit.
+are reachable, not converted: Q266 closed, Q299 closed and Q306 stay open in the register until each has its own commit.
 No assertion in the tree can read a widget's visibility today: the render harness draws frames and the suites link
 no LVGL, so every claim about what the glass does rests on a rendered frame or on a person looking at it. That is
 why a closed finding is open - the build agent built a probe twice, the second time in its own harness mode, and the probe
 answered "survived two passes" both with the fix and with the old unconditional behaviour restored, because a
 status bar with room sheds nothing and the step it was watching was never reached.
-*Why here:* it upgrades three of this morning's closures from frames to assertions - Q266, Q299 and Q306 - and it is
+*Why here:* it upgrades three of this morning's closures from frames to assertions - Q266 closed, Q299 closed and Q306 - and it is
 what the GUI patterns 3, 4, 5 and 6 need (selection, marquee state, refused rows, the bar's cells with their labels
 and order), and what lets a check ask where a value sits rather than what it says, which is the whole of Q307. The
 rest of the morning's batch does not move: a frame proves what a person would see, which is the right evidence for a
 page, but it does not prove a widget's visibility flag is what the page thinks it is. Late cost: every widget-state
 claim stays a frame, and a frame cannot show a hide that changed nothing.
 **8. The rule for the 135 px panel, and the fifteen cardputer pages that lose a row.** `tree` **State:** closed @ b785e75.
-Fifteen cardputer frames are 22 px short of the record's three rows; Q286 made the page say so, which is honest and
+Fifteen cardputer frames are 22 px short of the record's three rows; Q286 closed made the page say so, which is honest and
 is not fixed. At 240x135 the budget is measured: a 25 px band, an 18 px header and a 14 px footer leave 89 px of
 content, which is four 20 px rows. This is a design question about the smallest panel, not a bug: the page either
 declares fewer rows, or the counters row moves, or the 135 px panel gets its own grammar. Item 22 is one concrete
 answer for the launcher.
-**Q450 at `8d060b2` made the record true and left the row missing.** The scrolling body now ends on its last whole
+**Q450 closed at `8d060b2` made the record true and left the row missing.** The scrolling body now ends on its last whole
 row and the room it did not use is bottom padding inside the panel, so the page's shortfall is what the record says
 it is instead of a box that claimed the region's edge - and the sweep still names 15 frames that lost something for
 real, which is this item. The three answers above are untouched: nothing here gives the page a row.
@@ -228,7 +228,7 @@ defect - the fit counts pixels and the capacity is nominal, so the comparison wa
 checker's own docstring. The typed three in `floor_px` stopped drawing: the note said "BODY 22PX" on those 16 frames for what the fit's own
 comment calls a design fact, and a body past the capacity scrolls (Q397), so nothing was lost. The number stays in the
 record as the panel's capacity fact and the note is left to the three losses a person cannot reach, whose witness is the
-forced-note frame the Q286 block asserts on every board. Closed on the rule itself (`docs/PLAN/PANEL-RULE.md`) and the measurement behind it: the capacity is the body's own
+forced-note frame the Q286 closed block asserts on every board. Closed on the rule itself (`docs/PLAN/PANEL-RULE.md`) and the measurement behind it: the capacity is the body's own
 height divided by the row height and is in the record as `rows.max`, a page past it scrolls (Q397) so nothing is
 reachable-and-lost, the record carries `rows.total` and `rows.drawn` so the scroll is a number, and the fit note no
 longer draws for the shortfall - the sixteen cardputer frames that said "BODY 22PX" now draw the wifi, bluetooth and
@@ -252,7 +252,7 @@ passed 66 of 66 with all of that on screen, because E3 and E5 both say "a row" a
 Center paragraph that needs 135 px sat on 89 px of content and nothing failed. The gate comes first and has to read
 the object's own box, not the row it sits in; aliases and shorter words come second, once the gate can see.
 **Measured at `8d060b2`.** The gate half is now measured: the 27 frames `check_layout` failed on the pre-fix tree
-pass on Q450, and each of them was a label whose box ran past its body's bottom edge - the gate read the object's
+pass on Q450 closed, and each of them was a label whose box ran past its body's bottom edge - the gate read the object's
 own box, not the row it sits in. The string half is down to one text: over all 230 distinct frames the sweep
 captures, exactly one is drawn shortened, the boot band's `0.4.0-dev  t-embed-cc1101` on the five t-embed-cc1101
 intro frames (135 px of text in a 155 px box). The five strings named above are gone from the glass and no board
@@ -282,7 +282,7 @@ stronger sentence, because the owner mark itself is hidden whenever nothing hold
 idle frame are otherwise indistinguishable at a glance.
 *Why here:* it is a screen that says something untrue about the radio, it is one conditional, and it is what makes
 the C04 row provable rather than weaker-worded.
-**9b. One way for a refusal to reach the glass, because three paths drop it (Q351, Q352, and Q353's sibling).** **State:** open.
+**9b. One way for a refusal to reach the glass, because three paths drop it (Q351, Q352, and Q353 closed's sibling).** **State:** open.
 `tree`, and the shape is `him`
 Three paths decide something and tell nobody:
 - `app_defense.c:141-145` logs "radio busy: <owner>" and returns. On t-embed and cardputer the band carries no owner
@@ -335,7 +335,7 @@ other screen pattern measured before it would be measured against a bar that is 
 other nine patterns get measured twice.
 **11. The effects the gate only pretends to decide.** `tree` **State:** closed @ 79c75ec.
 **Where it stands at `57f3f09`.** Study at `57f3f09` re-derived the row's inventory and one of its four findings is
-closed: `CARD_WRITE` is gated on the web path (`hb_web.c:231`, Q353 landed after this row was written) and its outcome
+closed: `CARD_WRITE` is gated on the web path (`hb_web.c:231`, Q353 closed landed after this row was written) and its outcome
 record names the authority. Of the three left, none is an ungated capability - `RADIO_TX` maps to `C13`, which the
 register declares refused; `IR_TX` maps to `C15`, which the register declares a stub; `ERASE` names no claim at all.
 So the row is an enum and a gate header that claim to decide twelve effects when three of them are effects the product
@@ -369,7 +369,7 @@ record, a gate nothing calls, and nothing.
 not an oversight: it cannot cause an effect on the world, it can only narrow what the device alerts on, and an
 operator who marks a rogue AP as known has silenced a detection - which is why the change goes in the chain with
 the authority that made it. A claim row would put a capability in the register that grants nothing, and a
-capability bit would be a lock on nothing. What keeps it honest is the record, not a gate. Under Q353's per-effect
+capability bit would be a lock on nothing. What keeps it honest is the record, not a gate. Under Q353 closed's per-effect
 authority table it must still declare what it accepts: `scope_token`, because changing what the device alerts on is
 an engagement decision, and a silent default is the thing that table exists to prevent.
 *Why here:* a token is only worth minting for an effect the gate actually stops. Late cost: the station and the
@@ -415,7 +415,7 @@ plants to fail it, in the tree, so a dropped flag is a red gate rather than a qu
 *Item 11a is numbered by letter so that the rest of the queue keeps its numbers; it belongs in this band,
 after item 11, because it is a gate that reports a colour it has not earned.*
 
-**11b. The card write on the web path is recorded, not gated (Q353).** `tree` **Done at `7e5cbf0`, Q357 included.** **State:** closed @ 7e5cbf0.
+**11b. The card write on the web path is recorded, not gated (Q353 closed).** `tree` **Done at `7e5cbf0`, Q357 included.** **State:** closed @ 7e5cbf0.
 **Landed so far:** the authority input (`hb_authority_t`, values none, scope_token, management_token), the
 per-effect table `HB_EFFECT_AUTH_LIST` beside `hb_gate_effect_perm()` with `HB_EFFECT_AUTH_ROWS` asserted against
 `HB_EFFECT__COUNT` so an effect without a row does not compile, the new decision
@@ -488,7 +488,7 @@ tree did not have - `host/port/include/nvs.h`, `nvs_flash.h` and `stub_nvs.c`, w
 and `test_config_wipe` asserts call counts, not only return values, because the pre-fix code erased and came back
 `HB_OK`: a result-only suite would have passed on the defect. Pre-fix body swapped in: six checks red on both
 conditions, measured before the fix went back. No frame: the row changes what a boot path returns and adds no
-sentence the operator reads; that sentence is Q384's.
+sentence the operator reads; that sentence is Q384 closed's.
 *Why here:* the row was read as a config defect and is a data-loss defect on the device's own anti-replay floor.
 
 **11f. A forgery count that is incremented and never shown.** `tree` **Done at `7bdd85d`.** **State:** closed @ 7bdd85d.
@@ -565,7 +565,7 @@ at all.
 **Closed at `3f66db8`.** Both fault paths in `qareen.c` now log `hb_result_name(hb_boot_fault_result())` beside the note they already logged, so the code the boot fault concluded reaches the log instead of being written and dropped. The boot screen keeps drawing the headline it drew; nothing on the glass changed. Red first: the baseline line removed made the gate report "1 new of 574 definitions". `hb_boot_fault_result()`
 (`hb_bootfault.c:28`) has no caller, so whatever the boot fault path concluded is written and dropped. Q393's boot
 sentence reads something else. Answer is a caller on the surface that already exists, and it is the same defect class
-as Q391.
+as Q391 closed.
 
 **11r. The baseline can be written by nobody.** `tree` **State:** closed @ ab253e4.
 **Closed at `ab253e4`, decided as the constant the row offered.** Nothing calls `hb_baseline_set()`, so the baseline is a constant for the life of the boot, which its RAM-only design already said. The other branch - the scan path records what it saw - needs a surface that shows a scan result and an operator action on it, and neither exists in the tree. `hb_baseline.h` now carries that, and the baseline entry carries the decision in its reason column. `hb_baseline_set()` (`hb_baseline.c:40`) has
@@ -644,7 +644,7 @@ to, because it hands the operator false confidence. For each capability the plan
 like, what a false positive looks like, and what the operator sees when the detector is not sure. A capability
 that cannot be made falsifiable with the hardware on the bench is left out and the reason written down, not
 shipped as a claim.
-*Why here:* after Q353, because Q353 defines the per-effect authority table and the static assertion, and every
+*Why here:* after Q353 closed, because Q353 closed defines the per-effect authority table and the static assertion, and every
 one of these is an effect that will have to declare an authority - adding them first means reworking them. After
 the register mapping, because that is the order he gave. Receive-only, so none of them needs a transmit authority;
 several still need a scope to be on, and the plan says which.
@@ -692,7 +692,7 @@ card-write effect is recorded rather than gated: the code writes the proof "unga
 comment says whether a signed scope should also be required is an open decision with the user. The answer decides
 whether `CARD_WRITE` is wired as a gate (item 11) or left as a record.
 **16a. The management token is a permanent secret that travels in a URL.** `tree` **State:** open.
-Q353 made the card write depend on the management token, which makes the token's secrecy load-bearing. Three
+Q353 closed made the card write depend on the management token, which makes the token's secrecy load-bearing. Three
 questions asked of the tree at de4a94e, answered from the code rather than from the design:
 
 *Does the device log it?* Not in our code: `deny()` logs a fixed reason and the count of refusals, and the web
@@ -794,7 +794,7 @@ the check that decides whether any of the above is a product.
 **30. The residual and unverified rows.** `tree` **State:** open.
 a closed finding: the path from a state hide to the glass is unproven and its plant did not reproduce, so it stays open and a
 report that calls it closed is to be corrected - item 7 is what closes it. Q303: Defense and Terminal need a fixture
-that fills their lists before their count rows count. Q282 and Q299 are open because the auditor has not re-read them
+that fills their lists before their count rows count. Q282 closed and Q299 closed are open because the auditor has not re-read them
 yet, not because they are believed wrong: that is verification owed, and it is not counted as work above. Q307 is
 closed at `d630462` and its row is kept in band 1. And the audit's unread faces will produce more; they land here
 first and move up only when they change what the device claims.
@@ -924,7 +924,7 @@ That is a recommendation, not a finding; the register does not pick for him.
    before them can be attributed to a device or an engagement.
 3. **A record for every refusal and every failed write** (item 3): the case file is the product, and a refusal
    nobody wrote down is a decision that happened and a record that did not.
-4. **A runner that can read widget state** (item 7): it moves Q266, Q299 and Q306 from frames to assertions, and it
+4. **A runner that can read widget state** (item 7): it moves Q266 closed, Q299 closed and Q306 from frames to assertions, and it
    is what a closed finding and the four state-carrying GUI patterns are waiting for.
 5. **The 135 px rule** (item 8): fifteen pages already lose a row and now say so; the rule stops the next twenty.
 6. **A gate that fails when a registered string is shortened** (item 9): five strings reach the glass cut today and

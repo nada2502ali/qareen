@@ -1,4 +1,4 @@
-# Item: Q370, the metadata width measured on a different record than the one written
+# Item: Q370 closed, the metadata width measured on a different record than the one written
 
 ## The defect
 

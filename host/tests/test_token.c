@@ -312,7 +312,7 @@ int main(void)
         }
     }
 
-    /* --- the peek the first-use screen uses (C01/Q401) ---------------------------------------
+    /* --- the peek the first-use screen uses (C01/Q401 closed) ---------------------------------------
      *
      * hb_token_peek_key_id() reads the key id out of the header and checks the magic, the version
      * and the body length. It does not check the signature, the clock or the scope, and the first

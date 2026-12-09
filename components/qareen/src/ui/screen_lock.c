@@ -105,7 +105,7 @@ static void submit(void)
          * it is an act by whoever holds the device, with no target and no radio, so the reason is the
          * defined one and a reader can count these.
          *
-         * Q448: this record claimed proved:true beside the sentence "the PIN's hash is in the config
+         * Q448 closed: this record claimed proved:true beside the sentence "the PIN's hash is in the config
          * and unlocks". Neither half was observed. hb_lock_set writes the salt and the hash and
          * reports whether those writes returned; nothing reads them back, and nothing here proves the
          * device unlocks with that PIN. A record that says an observation happened when none did is

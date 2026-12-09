@@ -53,7 +53,7 @@ typedef hb_result_t (*hb_effect_body_fn)(void *ctx, hb_effect_proof_t *proof);
 #define HB_NOGATE_RAM_ONLY      "no-gate: RAM tables only, no card write to observe"
 #define HB_NOGATE_LOCAL_DEVICE  "no-gate: a local act by whoever holds the device, no target, no radio"
 #define HB_NOGATE_LOCAL_PRIVACY "no-gate: a local privacy setting, no target, no radio"
-/* Q448: recovery has no gate to ask, because the device could not verify itself - that is the state
+/* Q448 closed: recovery has no gate to ask, because the device could not verify itself - that is the state
  * the recovery console exists for. Its own reason rather than the local-device one, because "there is
  * no gate" and "the gate is not what governs this" are different facts and a reader counting them
  * wants them apart. */
@@ -61,7 +61,7 @@ typedef hb_result_t (*hb_effect_body_fn)(void *ctx, hb_effect_proof_t *proof);
 
 void hb_effect_proof_set(hb_effect_proof_t *p, bool proved, const char *kind, const char *value);
 
-/* Q448: the fields a record is made of, and the one function that turns them into its body. Pure, and
+/* Q448 closed: the fields a record is made of, and the one function that turns them into its body. Pure, and
  * compiled on the host as well as the device, because the record is what the chain holds and until this
  * existed no test could see a single field of it - the evidence for it was a grep over the call sites,
  * which is why a record that claimed an observation it never made could sit there looking green.
@@ -110,7 +110,7 @@ hb_result_t hb_effect_run_gated(hb_effect_t e, uint32_t target_ip_be, const char
 // The same record for an action that did NOT pass the gate, with "gated":false. Only for
 // surfaces that run when the gate cannot be asked at all (the recovery console, Q146).
 //
-// Q361: it returns the write's result, because the caller that runs without a gate has no
+// Q361 closed: it returns the write's result, because the caller that runs without a gate has no
 // other way to keep "no record, no effect" - the gated path gets it from
 // HB_GATE_REFUSED_UNRECORDED before the body runs, and a void return here made the ungated
 // path "effect, then a best-effort record" instead. HB_OK means the record is on the card (or

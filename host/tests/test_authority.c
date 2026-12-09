@@ -1,5 +1,5 @@
 // deps: ../../components/qareen/src/core/hb_gate_record.c ../tests/stub_hal.c
-/* Q353: the authority check has to be shown to refuse, not shown not to get in the way. Every fixture in
+/* Q353 closed: the authority check has to be shown to refuse, not shown not to get in the way. Every fixture in
  * test_gate.c now carries a valid scope token, which is right for those vectors and means none of them can
  * tell whether the authority input does anything - the fill_proof failure one field over. These checks offer
  * the wrong authority on purpose.

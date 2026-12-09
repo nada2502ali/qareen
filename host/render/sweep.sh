@@ -93,13 +93,13 @@ for b in $BOARDS; do
     skipped="$skipped $b"
     continue
   fi
-  # Q265: the shed order is a policy, and no frame reaches its last steps - every board's bar is wide enough
+  # Q265 closed: the shed order is a policy, and no frame reaches its last steps - every board's bar is wide enough
   # to stop at the storage tag. So it is asserted where it can be reached: the bar walked narrower than any
   # board makes it, with the one property the order exists to keep - the bluetooth glyph never survives while
   # the wifi glyph is gone. This runs before the frames are cleaned, so it cannot disturb the count below.
   # Q291: the shed order has to be measured on a page that carries a note, or the note's effect on it is only
   # exercised when someone sets a variable by hand. The note is a fixture here for the same reason it is a
-  # fixture below: with the body condition narrowed (Q286) no page in the tree loses anything, so the only honest
+  # fixture below: with the body condition narrowed (Q286 closed) no page in the tree loses anything, so the only honest
   # way to put a note in front of the shed loop is to ask for one.
   strip_out=/tmp/hb-strip-$b.out
   if ! HB_BOARD=$b HB_FAKE_APS=1 HB_STRIP_ORDER_CHECK=1 HB_FIT_FORCE="BAR 12PX" ./render 03-defense-center >"$strip_out" 2>/tmp/hb-strip-$b.err; then
@@ -177,7 +177,7 @@ for b in $BOARDS; do
     done
   fi
 
-  # Q284: the body's shortfall had no reader. It is in the record and, when it is not zero, in the page's note;
+  # Q284 closed: the body's shortfall had no reader. It is in the record and, when it is not zero, in the page's note;
   # this holds the two together for every frame this board just wrote - scenes, apps and the extra screens.
   if cs=$(python3 check_short.py "$b" /tmp/hb-render); then
     echo "$cs"
@@ -218,7 +218,7 @@ for b in $BOARDS; do
     printf '%s\n' "$ck" | head -4
     echo "FAIL $b: a page has no back control, more than one, or the control moves between places"; fail=$((fail+1))
   fi
-  # Q302: a figure with no source draws as --, a figure from the board profile is marked ~, and a measured one is
+  # Q302 closed: a figure with no source draws as --, a figure from the board profile is marked ~, and a measured one is
 # neither. The monitor page printed the number whatever the source was, so "nothing was read" and "the profile says
 # so" were the same digits as a measurement. HB_SYS_SRC is the harness knob that produces the two states; this holds
 # all three to the frames, on every board, through the same hb_stat_fmt the page draws with.
@@ -233,9 +233,9 @@ for b in $BOARDS; do
   HB_BOARD=$b HB_SYS_SRC=declared    HB_OUT_DIR=/tmp/hb-q302/d-$b ./render app monitor >/dev/null 2>&1 || ok=0
   HB_BOARD=$b                        HB_OUT_DIR=/tmp/hb-q302/m-$b ./render app monitor >/dev/null 2>&1 || ok=0
   if [ "$ok" -ne 1 ]; then
-    echo "FAIL $b: Q302 a monitor frame was refused"; fail=$((fail+1)); continue
+    echo "FAIL $b: Q302 closed a monitor frame was refused"; fail=$((fail+1)); continue
   fi
-  python3 - "$b" <<'Q302' || fail=$((fail+1))
+  python3 - "$b" <<'Q302 closed' || fail=$((fail+1))
 import json, sys
 b = sys.argv[1]
 LABELS = ["SoC temperature", "Internal RAM", "Storage used"]
@@ -287,12 +287,12 @@ for state in ("u", "d", "m"):
         bad.append("%s: %s: one page, two row shapes %s - every row on a page is one shape (Q306)"
                    % (state, b, sorted(shapes)))
 for x in bad[:6]:
-    print("FAIL %s: Q302 %s" % (b, x))
+    print("FAIL %s: Q302 closed %s" % (b, x))
 sys.exit(1 if bad else 0)
-Q302
+Q302 closed
 done
 
-# Q286: how far each page scrolls. It used to be drawn on the glass as "CUT nPX", where it was false for
+# Q286 closed: how far each page scrolls. It used to be drawn on the glass as "CUT nPX", where it was false for
   # eight of the nine pages it appeared on: a page that scrolls has lost nothing, the row is reachable. It is a
   # number here instead, per page and per board, so it stays visible and can be reduced.
   sc=""
@@ -379,7 +379,7 @@ for b in $BOARDS; do
   fi
 done
 
-# Q266: the SIM tag is the harness's mark, and a device never draws it. The knob that takes it off existed and
+# Q266 closed: the SIM tag is the harness's mark, and a device never draws it. The knob that takes it off existed and
 # nothing turned it, so the bar a device actually shows had no frame on any board. Both states are rendered here,
 # and the record says which one the board drew: fixture_tag is true where the tag survived the note and false
 # where the note displaced it, and the device-state frame must have neither the text nor the claim.
@@ -391,9 +391,9 @@ for b in $BOARDS; do
   fi
   n=$((n+1))
   if ! HB_BOARD=$b HB_STRIP_NO_SIM=1 HB_OUT_DIR=/tmp/hb-q266 ./render 03-defense-center >/dev/null 2>&1; then
-    echo "FAIL $b: Q266 the device-state bar frame was refused"; fail=$((fail+1)); continue
+    echo "FAIL $b: Q266 closed the device-state bar frame was refused"; fail=$((fail+1)); continue
   fi
-  python3 - "$b" <<'Q266' || fail=$((fail+1))
+  python3 - "$b" <<'Q266 closed' || fail=$((fail+1))
 import json, sys
 b = sys.argv[1]
 d = json.load(open("/tmp/hb-q266/03-defense-center.layout"))
@@ -403,12 +403,12 @@ if any((t.get("t") or "") == "SIM" for t in d.get("texts") or []):
 if d.get("fixture_tag"):
     bad.append("the record claims the tag is shown on a bar that carries none")
 for x in bad:
-    print("FAIL %s: Q266 %s" % (b, x))
+    print("FAIL %s: Q266 closed %s" % (b, x))
 sys.exit(1 if bad else 0)
-Q266
+Q266 closed
 done
 
-# Q299: the key/value row splits itself by measurement. The value used to take 36% of the row whatever it had to
+# Q299 closed: the key/value row splits itself by measurement. The value used to take 36% of the row whatever it had to
 # say, so the longest storage state - the one only the formatted state produces - took five lines in a 42 px box
 # on the 170 px panels. This renders that state on every board and holds the value to at most two lines.
 rm -rf /tmp/hb-q299; mkdir -p /tmp/hb-q299
@@ -419,9 +419,9 @@ for b in $BOARDS; do
   fi
   n=$((n+1))
   if ! HB_BOARD=$b HB_STORAGE_STATE=formatted HB_OUT_DIR=/tmp/hb-q299 ./render 07-settings >/dev/null 2>&1; then
-    echo "FAIL $b: Q299 the formatted-storage settings frame was refused"; fail=$((fail+1)); continue
+    echo "FAIL $b: Q299 closed the formatted-storage settings frame was refused"; fail=$((fail+1)); continue
   fi
-  python3 - "$b" <<'Q299' || fail=$((fail+1))
+  python3 - "$b" <<'Q299 closed' || fail=$((fail+1))
 import json, sys
 b = sys.argv[1]
 d = json.load(open("/tmp/hb-q299/07-settings.layout"))
@@ -431,18 +431,18 @@ for i, t in enumerate(ts):
     if t.get("t") == "Storage" and i + 1 < len(ts):
         val = ts[i + 1]
 if val is None:
-    print("FAIL %s: Q299 the settings page has no Storage row" % b)
+    print("FAIL %s: Q299 closed the settings page has no Storage row" % b)
     sys.exit(1)
 lh = val.get("lh") or 1
 lines = round((val["y2"] - val["y1"] + 1) / lh, 2)
 if lines > 2:
-    print("FAIL %s: Q299 the storage state takes %s lines (%d px wide) - the value was given 36%% of the row"
+    print("FAIL %s: Q299 closed the storage state takes %s lines (%d px wide) - the value was given 36%% of the row"
           % (b, lines, val["x2"] - val["x1"] + 1))
     sys.exit(1)
-Q299
+Q299 closed
 done
 
-# Q286: the note that says a page did not fit is a state no page in the tree reaches today, so it is rendered
+# Q286 closed: the note that says a page did not fit is a state no page in the tree reaches today, so it is rendered
 # as a fixture - from the tree, by this script, on every board - and the frame record plus T8 hold it to the
 # glass. HB_FIT_FORCE is the same knob the harness has for the refusal page: a frame from this proves the state
 # draws and fits, and says nothing about how often a person sees it.
@@ -493,10 +493,10 @@ fi
 # A pass that does not say what it ran is a number with no denominator: the binary's build time and the
 # newest source it was checked against travel with the count.
 NEWEST=$(find ../../components/qareen . ../port -name '*.c' -printf '%T@ %p\n' 2>/dev/null | sort -rn | head -1 | cut -d' ' -f2-)
-# Q286's note and Q284's shortfall are two different facts, and until item 8 the tree treated the second as the
+# Q286 closed's note and Q284 closed's shortfall are two different facts, and until item 8 the tree treated the second as the
 # first's witness. The shortfall is the panel's capacity against the design's three rows: a body past it scrolls
 # (Q397), so nothing is lost, and sixteen cardputer frames said "BODY 22PX" for a design fact. The number stays in
-# the record and is reported here; the note's witness is the forced-note frame in the Q286 block above, which is
+# the record and is reported here; the note's witness is the forced-note frame in the Q286 closed block above, which is
 # the only channel a loss has today and which that block asserts on every board.
 echo "sweep: $short_total frame(s) hold fewer than the record's three rows (a capacity fact, not a loss)"
 # Item 8: a row check that read no row body is not a pass - the same rule as an empty gate set.

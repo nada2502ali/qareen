@@ -29,7 +29,7 @@ Every call site, by effect, from `grep HB_EFFECT_` over `components/qareen/src`:
 | `DEAUTH`, `JAM`, `CRED_CAPTURE` | nothing | refused by design |
 | `BASELINE_SET` | `hb_baseline.c` | recorded only, by design |
 
-`CARD_WRITE` moved because Q353 landed after the row was written: the HTTP path now asks the gate and
+`CARD_WRITE` moved because Q353 closed landed after the row was written: the HTTP path now asks the gate and
 `deny`s with the gate's own decision name, and the outcome record carries `authority: management_token`
 instead of the `ungated: management token` proof string the row quotes. So the row's second gap is
 gone, and the row's premise - "half of what its own header claims" - needs re-deriving from the tree.

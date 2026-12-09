@@ -115,14 +115,14 @@ hb_gate_record_fields_t hb_gate_record_fields_from(hb_effect_t e, hb_gate_decisi
 // "who authorised this, for what, and when" is the question a client asks after
 // the job, and a chain of only refusals cannot answer it.
 /* The machine key for a boot state: the record must not be keyed on a display string. */
-/* Q185 face 3: this used to read the boot state a second time, so the record and the decision
+/* Q185 closed face 3: this used to read the boot state a second time, so the record and the decision
  * could disagree if the check ran between them. It now takes the state the decision was made on. */
 
 static hb_gate_decision_t record_decision(hb_effect_t e, hb_gate_decision_t d, uint32_t target_ip_be,
                                           hb_boot_state_t boot, hb_authority_t authority)
 {
     const hb_scope_t *s = hb_scope_current();
-    /* Q185: -1 is "could not measure", never 0. Zero is the most alarming value this field
+    /* Q185 closed: -1 is "could not measure", never 0. Zero is the most alarming value this field
      * can carry, and "the card was full" and "the device could not read the card" must not be
      * the same number - a value that means two things means nothing. */
     const int32_t free_kb = hb_gate_free_kb();
@@ -170,7 +170,7 @@ static hb_gate_decision_t record_decision(hb_effect_t e, hb_gate_decision_t d, u
     const hb_gate_record_fields_t f = hb_gate_record_fields_from(e, d, target, boot, authority, &env);
     const size_t n = hb_gate_record_build(rec, sizeof rec, &f);
     /* Q155: this return used to sit above the log, so an over-long record was dropped in
-     * silence and the caller was handed ALLOW with nothing written. Q185: the worst case used to
+     * silence and the caller was handed ALLOW with nothing written. Q185 closed: the worst case used to
      * be a sentence here - "about 370 of these 560 bytes" - and it was wrong through two changes
      * to the record. The static assert above proves the buffer holds the worst case now, so this
      * is a guard against a future field rather than a claim about today, and it still returns a

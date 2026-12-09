@@ -1,5 +1,5 @@
 // deps: ../../components/qareen/src/core/hb_pinmap.c
-// Q421: a pin number that is inside the chip's range is not a pin the board can lend.
+// Q421 closed: a pin number that is inside the chip's range is not a pin the board can lend.
 //
 // The GPIO menu offered every pin from 0 to 48, so the flash's own lines, the strapping pins and the USB PHY were
 // one press away from being driven. Each case below is a pin the pre-fix range check accepted and this rule refuses,

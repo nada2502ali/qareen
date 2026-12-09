@@ -1,4 +1,4 @@
-/* Q418: see hb_findings.h. No allocation, no LVGL, no clock of its own: the caller passes the timestamp it uses for
+/* Q418 closed: see hb_findings.h. No allocation, no LVGL, no clock of its own: the caller passes the timestamp it uses for
  * the frames it fed, so a host suite and the device window on the same unit. */
 #include "hb_findings.h"
 #include <string.h>

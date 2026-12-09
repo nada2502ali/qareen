@@ -69,7 +69,7 @@ static void cmd_scope(void)
     if (!hb_scope_active()) { out("no active assessment\n"); return; }
     // The token id, not a yes: the id is what the evidence records carry, so it
     // is what an operator reading the terminal can match against a case file.
-    /* Q213: this printed the mode string under the label "expiry", so the answer to "when does my
+    /* Q213 closed: this printed the mode string under the label "expiry", so the answer to "when does my
      * authority end" was "session cap" - a sentence with no time in it. The bound and the expiry are
      * two different facts and both are printed now. */
     char bound[224];
@@ -128,7 +128,7 @@ static void run(const char *name)
  * the help command - permission checked and logged like any other - rather than a second path to the same text. */
 static void help_cb(lv_event_t *e) { (void)e; run("help"); }
 
-/* Q460: the page said "type a command below" and there was nothing to type in. Every command was a chip on the
+/* Q460 closed: the page said "type a command below" and there was nothing to type in. Every command was a chip on the
  * bar, the reader had no field to hand a character to, and a keyboard board could not put one anywhere: a terminal
  * with no input line is a list of buttons wearing a shell's copy. The line is one row, in the micro face, focused
  * when the page opens, and Enter runs what it holds through the same dispatcher the chips use - so a typed command
@@ -155,7 +155,7 @@ static lv_obj_t *view(lv_obj_t *parent)
     // measured, not assumed, and the output takes what the bar leaves and scrolls, because the output is the app.
     /* Q537: seven chips did not fit the bar on any panel this product claims - 113 px too wide on a 170 px panel and
      * 17 px on the 240 px one - and the bar's own rule never ran on this page, so the shipped page broke it on four
-     * boards. The chips are a convenience and the input line is the app (Q460), so the bar keeps the one chip that
+     * boards. The chips are a convenience and the input line is the app (Q460 closed), so the bar keeps the one chip that
      * names the rest: the help command lists all seven, and each command is typed in the field. */
     lv_obj_t *bar = hb_app_bar(parent);
     hb_button_sm(bar, "COMMANDS", HB_C_BLUE, help_cb, NULL);

@@ -69,7 +69,7 @@ is the right place to fix this and the verifiers are not touched.
    `hb_evidence_write("trust-key-<fp>.txt", ...)` carrying the fingerprint, the key id,
    the words "trust on first use", and whether the clock was set. If that write fails,
    the install does not happen and the screen says the record could not be written. This
-   is Q369's rule at the bootstrap: an unreadable or unwritable store means refuse, never
+   is Q369 closed's rule at the bootstrap: an unreadable or unwritable store means refuse, never
    re-learn.
 4. Only then is the key stored in NVS, and read back and compared. A read-back mismatch
    is CORRUPT, and the token is refused.
@@ -135,7 +135,7 @@ that is missing. The chain record is the authority, so the check has to read the
 the case directory is scanned for `trust-key-*.txt` at boot. If there is no card, the store
 cannot be checked against the chain, so installs are refused with that reason on the screen -
 a device whose evidence store is unreadable does not get to decide that it has never been
-provisioned. That is Q369's rule again, and it is the first thing the suite will pin down.
+provisioned. That is Q369 closed's rule again, and it is the first thing the suite will pin down.
 
 ## The risk this design accepts, written down
 

@@ -1,5 +1,5 @@
 // deps: ../../components/qareen/src/core/hb_findings.c ../../components/qareen/src/core/hb_detect.c ../../components/qareen/src/core/hb_rsn.c ../tests/stub_log.c
-// Q418: every rule the engine can produce is stored, and the counts survive the ring.
+// Q418 closed: every rule the engine can produce is stored, and the counts survive the ring.
 //
 // The Defense app used to keep four rules and discard the rest at the call site, so five of the seven rules the
 // engine can produce could fire on a real network and the page would say nothing. The table below is the whole

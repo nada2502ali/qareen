@@ -31,7 +31,7 @@ int main(void)
             fails++;
         }
     }
-    /* Q282: the missing-item line is said once per step, and the mask it sets is the number a frame check
+    /* Q282 closed: the missing-item line is said once per step, and the mask it sets is the number a frame check
      * refuses on. A second pass over the same broken bar must not say it again, and must not add to the count. */
     unsigned mask = 0;
     if (!hb_strip_first_report(&mask, 1u << 2)) {

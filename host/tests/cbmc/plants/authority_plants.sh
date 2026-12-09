@@ -1,5 +1,5 @@
 #!/bin/sh
-# Plant harness for the authority proof (Q353): the proof has to fail when the check it measures is weakened.
+# Plant harness for the authority proof (Q353 closed): the proof has to fail when the check it measures is weakened.
 #
 # It never writes into the tree it measures. Each plant is applied to a copy of hb_gate.h in a temporary
 # directory, and that directory goes first on the include path, so authority.c's `#include "hb_gate.h"`

@@ -1,7 +1,7 @@
 # Device sources the host build cannot compile. The warn gate can only see what it
 # compiles, so every line here is a hole in that gate: the reason says what covers
 # it instead. check_srcset.py fails when a source is neither compiled nor listed,
-# which is how hb_sys.c sat outside the gate until Q77 found it.
+# which is how hb_sys.c sat outside the gate until Q77 closed found it.
 #
 # format: <path in components/qareen>  <reason>
 interfaces/hb_hal_ble.c  board driver: needs the ESP-IDF peripheral headers; not in the host build

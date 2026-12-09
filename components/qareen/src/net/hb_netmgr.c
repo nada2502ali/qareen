@@ -88,7 +88,7 @@ hb_result_t hb_netmgr_ap_start(void)
             return wr;
         }
     }
-    /* Q156: the retry above can bring the driver up on a boot that minted no secrets, and
+    /* Q156 closed: the retry above can bring the driver up on a boot that minted no secrets, and
      * this function then configured the AP with an empty password (WIFI_AUTH_OPEN) and served
      * with an empty token. Two secrets that come from the same two config reads must not fail
      * together into "open": without both, there is no access point. */

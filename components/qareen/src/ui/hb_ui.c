@@ -144,7 +144,7 @@ const char *hb_ui_back_where(void)
     return w ? w : "";
 }
 
-/* Q552: the back control is an icon in the page header with a CLICKED callback, which a touch panel can
+/* Q552 closed: the back control is an icon in the page header with a CLICKED callback, which a touch panel can
  * press and an encoder cannot reach - it was never in the group, and no key on any board is read as Back.
  * On a board with no touch that left an application page with no exit at all. The control joins the group
  * for as long as the application page is the page on screen, so the dial can reach it and press it like any
@@ -177,7 +177,7 @@ static void back_follow_page(lv_obj_t *page)
     }
 }
 
-/* Q552: the control and whether it is in the cycle, so a harness can focus it the way a knob would and a
+/* Q552 closed: the control and whether it is in the cycle, so a harness can focus it the way a knob would and a
  * checker can ask the question without knowing the tag. */
 lv_obj_t *hb_ui_back_object(void) { return tagged_back(s_app_header); }
 bool hb_ui_back_in_group(void) { return s_back_in_group; }
@@ -239,7 +239,7 @@ static void page_show(lv_obj_t *page)
     }
 }
 
-/* Q524: a page nobody can see is not a page the encoder can reach. The launcher's tiles go into the group when the
+/* Q524 closed: a page nobody can see is not a page the encoder can reach. The launcher's tiles go into the group when the
  * launcher is built and an app page's rows when the page is built; hiding the page took neither out, and LVGL
  * refocuses on deletion, not on hiding. So after Back the group still held a row of the page that was left: no cursor
  * on the launcher, TURN walking invisible rows, and the first press swallowed by a row of the page behind. Everything
@@ -263,7 +263,7 @@ void hb_ui_show_home(void)
      * gets the same teardown: the home control, Back, the recovery page and the
      * boot path all land here. Without it the app's timers kept running after its
      * widgets were freed, the radio it held was never released (Q60), and its
-     * slot stayed RUNNING so the next tap rebuilt it on top of itself (Q61). */
+     * slot stayed RUNNING so the next tap rebuilt it on top of itself (Q61 closed). */
     if (s_cur_app[0]) {
         hb_app_stop(s_cur_app);
         s_cur_app[0] = 0;
@@ -274,7 +274,7 @@ void hb_ui_show_home(void)
     s_caps_detail = false;
     if (s_app) group_drop_below(s_app);
     page_show(s_home);
-    /* Q524: the cursor comes back with the launcher, not with the next turn of the encoder. Q525: the accessor
+    /* Q524 closed: the cursor comes back with the launcher, not with the next turn of the encoder. Q525 closed: the accessor
      * names a tile of the current build, which is why it is read here and not kept. */
     lv_obj_t *first = hb_screen_home_first();
     lv_group_t *g = hb_ui_group();
@@ -931,7 +931,7 @@ static void set_axes_none(void)
     lv_obj_update_layout(s_app);
 }
 
-/* Q391: the refusal page's fact row. hb_app_refusal() is the sentence the start hook built and the manager kept -
+/* Q391 closed: the refusal page's fact row. hb_app_refusal() is the sentence the start hook built and the manager kept -
  * "the radio, held by wifi-lab" - and nothing read it, so the page said REFUSED and the reason was dropped one
  * call after it was written. The axes line is the one line a refusal page has for a fact, so the sentence goes
  * there; the axes facts stay as the fallback for a refusal that carries no sentence. */
@@ -1094,7 +1094,7 @@ void hb_ui_open_app(const char *id)
      * operator can reach that state, and reachability stays a code question. */
     if (getenv("HB_FORCE_REFUSAL"))
         r = (hb_result_t)strtol(getenv("HB_FORCE_REFUSAL"), NULL, 10);
-    /* Q391: the sentence a hook builds is a fixture too, because a frame of the refusal page has to show the line
+    /* Q391 closed: the sentence a hook builds is a fixture too, because a frame of the refusal page has to show the line
      * this row is about. Same limit as the code above: the frame proves the sentence fits, not that an operator
      * can reach the state that produces it. */
     if (getenv("HB_FORCE_REFUSAL_WHAT"))
@@ -1102,7 +1102,7 @@ void hb_ui_open_app(const char *id)
 #endif
     if (r == HB_ERR_STATE) {
         /* It is already running and its page is what should be on screen, so there
-         * is nothing to build. Rebuilding it here was the second half of Q61. */
+         * is nothing to build. Rebuilding it here was the second half of Q61 closed. */
         page_show(s_app);
         return;
     }
@@ -1118,7 +1118,7 @@ void hb_ui_open_app(const char *id)
         lv_obj_clear_flag(s_app_chip, LV_OBJ_FLAG_HIDDEN);
         {
             const char *sentence = hb_app_refusal();
-            /* Q375's frame check caught this: with no sentence the line showed the axes facts, and
+            /* Q375 closed's frame check caught this: with no sentence the line showed the axes facts, and
              * "OBSERVED NONE / CONFIRM NONE" is a claim about what an application saw - on a page for an
              * application that never ran. It is Q352's shape: the absence of a run presented as its result. A
              * refusal page says the one true thing it knows, which is that the application did not start; the
@@ -1172,7 +1172,7 @@ void hb_ui_open_app(const char *id)
             ? "Grant the permissions it declares in Settings, then start it again."
             : r == HB_ERR_STATE
             ? "Arm it first: this application asks for a confirmation before it runs."
-            /* Q391: the sentence names the resource and who holds it when the hook gave one. When it did not,
+            /* Q391 closed: the sentence names the resource and who holds it when the hook gave one. When it did not,
              * the line above is the axes facts, and a body sentence pointing at them would be pointing at
              * nothing - so the fallback sentence stands on its own. */
             : r == HB_ERR_RESOURCE
@@ -1273,7 +1273,7 @@ void hb_ui_open_app(const char *id)
     hb_ui_activity_refresh();
     /* Q262: drawn last, when the header row has a width to measure the chip against. A note set during the
      * build was measured against a row that had not been laid out yet, and a chip measured against nothing
-     * is a chip that hides. Q286: the witness is a real page, not the fixture - on cardputer fifteen of the
+     * is a chip that hides. Q286 closed: the witness is a real page, not the fixture - on cardputer fifteen of the
      * forty-four frames are 22 px short of the record's three rows, and this draws "BODY 22PX" for each. */
     hb_status_bar_note(hb_app_fit_note());
     page_show(s_app);

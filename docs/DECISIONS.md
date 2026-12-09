@@ -1491,10 +1491,10 @@ not have to rediscover it:
 - `lock` on 170 px: the two digit keys at the end of a pad row at x=-13 and
   x=167, one digit wider than the card.
 
-## D109 - Q77: the warn gate now derives its source set, and three buffers that could not hold their worst value
+## D109 - Q77 closed: the warn gate now derives its source set, and three buffers that could not hold their worst value
 
 `make warn` compiled a hand-written list in `host/render/Makefile`. That list did
-not contain `hb_sys.c`, so the one file Q77 pointed at was never compiled by the
+not contain `hb_sys.c`, so the one file Q77 closed pointed at was never compiled by the
 gate that was supposed to catch it, and the gate passed for months while the
 device build carried the risk.
 
@@ -1522,7 +1522,7 @@ the worst value they can print: `hb_sys.c` `buf[24]` (a failed `localtime_r` lef
 hold it), `hb_widgets.c` `raw[12]` (`%d` of a wild int is 10 digits plus `%`), and
 `app_sensors.c` `why[40]` bounded with `%.24s` for the chip name.
 
-## D110 - Q60-Q62: a launch of a running app is not a launch, and Home stops it
+## D110 - Q60-Q62 closed: a launch of a running app is not a launch, and Home stops it
 
 Three defects with one shape: the launch path treated a second launch as a fresh
 one. `hb_app_launch` returned `HB_OK` for an app already running, so the caller
@@ -1691,9 +1691,9 @@ assertion was vacuous. Also: an earlier report of mine said the arbiter was cove
 `test_radio.c` when no such file existed; it exists now, and the claim was wrong when
 it was made.
 
-## D116 - Q89, Q90: the shipped firmware carries no key, and the evidence key has its own id
+## D116 - Q89 closed, Q90: the shipped firmware carries no key, and the evidence key has its own id
 
-Q89. `hb_keys.h` defined two development PEMs with no guard and `hb_crypto.c`
+Q89 closed. `hb_keys.h` defined two development PEMs with no guard and `hb_crypto.c`
 compiled the manifest one into the key table unconditionally. The matching private
 keys are in this repository (`host/tests/fixtures/`), and the audit compared the
 base64 bodies rather than assuming: the PEM in the header is byte-identical to
@@ -1736,7 +1736,7 @@ permanently, with the wrong reason on screen.
 
 Candidates: (1) remove the flag - leaves a freshly flashed device dead on arrival;
 (2) format only when the operator asks - the console's write commands are refused for
-the life of the device (Q04), so a damaged device would be unrecoverable; (3) format
+the life of the device (Q04 closed), so a damaged device would be unrecoverable; (3) format
 only a blank volume, identified by its first sector being all 0xFF, and refuse a
 damaged one with a visible state. Chosen: 3. A format can then only ever happen where
 there was nothing to lose. The settings screen names the four states - mounted,
@@ -1945,7 +1945,7 @@ moved.
 A test-only path belongs behind `#ifdef HB_HOST_BUILD`, never in the device build.
 HB_FREE_PINS, HB_GPIO_READ_FAIL, HB_GPIO_READ_LEVEL and HB_GPIO_READ_SEQ are the first
 four; the rule is the ifdef, not the plumbing, because a debug hook that ships is the next
-Q89 (a surface that answers to whoever can reach it).
+Q89 closed (a surface that answers to whoever can reach it).
 
 ## D125 - a check narrower than its own prose is a comment with a green light
 
@@ -2037,7 +2037,7 @@ The console's storage line reported the transfer write as if it were an ordinary
 It now names the transfer write as such and the evidence record for it is written by the
 same call that performs it, so the record cannot describe a write that did not happen.
 
-## Q124/Q125 - one change: reservation and governor
+## Q124 closed/Q125 - one change: reservation and governor
 Free space was read after the write was sized, and the reserve was not consulted by the
 artifact writer. One predicate (`space_ok`) now answers both, with `HB_EVIDENCE_RESERVE_KB`
 as the margin and the chain save inside it. Two defects, one gate, because a fix that leaves
@@ -2169,7 +2169,7 @@ visible act in the same commit, as the rule requires, not an amnesty. This is th
 lesson as the rest of the night - a checker that only sees what it can enumerate hides the
 defect it exists to catch.
 
-## Q156 - an empty expected token is never a match, and there is no AP without secrets
+## Q156 closed - an empty expected token is never a match, and there is no AP without secrets
 `token_ok()` compared `strlen(want)` with `strlen(tok)`, so an empty expected token and
 `?token=` gave diff 0 and every handler accepted. The empty state was reachable: a boot where
 the radio did not come up mints no secrets, `hb_netmgr_ap_start()` retries the driver itself,
@@ -2210,12 +2210,12 @@ advances on success), keep a per-write sequence in the name (a fifth copy of the
 recognise the existing metadata and return the existing record (chosen). The device now says
 so in the log instead of writing a record that cannot be resolved.
 
-## Q185 - "could not measure" is not "full"
+## Q185 closed - "could not measure" is not "full"
 free_kb was 0 both when the card was full and when hb_hal_storage_usage() failed, and 0 is
 the most alarming value the field can carry. It is -1 for unknown now, because a value that
 means two things means nothing.
 
-## Q198 - three pairs of error codes were the same number
+## Q198 closed - three pairs of error codes were the same number
 Two headers numbered their own families from -28 upward, so CHAIN_UNLISTED and CRYPTO were both
 -28, CHAIN_UNSIGNED and CAP_FORMAT were both -30 (CAP_HASH at -31 too), CHAIN_ROLLBACK and
 CAP_FORMAT -30, and ALREADY_RECORDED and CAP_HASH both -31. A chain check and a capture check
@@ -2277,7 +2277,7 @@ result is now classified into four named groups - exists, absent, no card, unkno
 unknown group is refused with a sentence that says this build cannot tell, rather than being
 swept into a claim about the card.
 
-## Q202 - one namespace for the codes, and a table that must name all of them
+## Q202 closed - one namespace for the codes, and a table that must name all of them
 Seven codes lived as #defines in hb_crypto.h and hb_store.h, so hb_result_name() could only see
 them in a translation unit that included both, and its #ifdefs tested one macro out of each
 group - `#ifdef HB_ERR_CHAIN_UNLISTED` guarded four cases including ALREADY_RECORDED. Every
@@ -2396,7 +2396,7 @@ than patched.
 ## Review stage, not fixed tonight: a refusal has no short handle
 Six different refusals arrive on a screen that looks identical, and the sentence carries the
 meaning. Someone reporting one has to retype a sentence; a short code on the page - the number
-we spent Q198 making unique - would let them say "I got a -11". The inverse of that: a code with
+we spent Q198 closed making unique - would let them say "I got a -11". The inverse of that: a code with
 no name is useless, and a name with no short handle is harder to report than it needs to be.
 
 ## Q197 in progress: the record path on the host
@@ -2408,7 +2408,7 @@ HB_CARD_ROOT so a suite can own a card directory. The suite itself asserts the Q
 behaviour: a duplicate is a record that exists, a missing artifact is put back, metadata naming
 another artifact is refused.
 
-## Q206 - no evidence record could be written at all
+## Q206 closed - no evidence record could be written at all
 The chain hashed records through a 256-byte buffer with `if (len > 256) return HB_ERR_ARG`, while
 the evidence writer's own budget for the metadata it hands the chain was 512 and a real record is
 304 bytes. So every hb_evidence_write returned HB_ERR_ARG at the chain step. Nothing caught it
@@ -2475,14 +2475,14 @@ commit dirty.
    is 60% against a measured 69%, so a file that stops parsing is caught without pinning the gate
    to today's exact count.
 
-## Q209 - the index line was a bare 320, and the assertion is the guard
-Found while answering the auditor's question about Q206 ("is 512 the only cap on that path"). It is
+## Q209 closed - the index line was a bare 320, and the assertion is the guard
+Found while answering the auditor's question about Q206 closed ("is 512 the only cap on that path"). It is
 not. `char line[320]` holds the index line and used 207 of 319 - 192 of format plus rules-1 and
 parser-1 - so about 112 characters of version-string growth would have taken the `llen < sizeof
 line` branch and returned HB_ERR after the chain record and the metadata had already landed. A chain
 record the index never names is a case verify reports as a short index while every artifact in it is
 intact: the operator is told their evidence is broken when it is only unnamed, which is the same
-shape as Q206 and worse in the telling.
+shape as Q206 closed and worse in the telling.
 
 Candidates: raise the number to 512 (one line, survives exactly as long as nobody adds a field and
 nobody notices the next number), or derive the total from the fields' own maxima and assert it
@@ -2511,7 +2511,7 @@ Measured by the auditor, not read: chain.json lived inside `cases/<case>/`, veri
 was `if (s_chain.count == 0) return HB_OK`, and Q134's high-water comparison sat after that early
 return. So removing the case directory, rebooting and running verify returned 0, which the console
 renders as "chain ok (head signed)" - the strongest verdict in the product, on a fresh boot, with
-an empty explanation, for a case that had been rolled back. Worse than Q206, which at least failed
+an empty explanation, for a case that had been rolled back. Worse than Q206 closed, which at least failed
 loudly.
 
 Candidates for the state location: keep chain.json in the case and rely on the NVS count alone
@@ -2792,7 +2792,7 @@ shows - but the wordmark needs a decision about what else leaves the bar, not a 
 
 ## A compact panel spends nothing on itself, and the rule lives where every panel passes
 
-Q264 named fourteen frames whose body ended below the content region. The arithmetic that sizes a body,
+Q264 closed named fourteen frames whose body ended below the content region. The arithmetic that sizes a body,
 `hb_app_body_for()`, already subtracted the bar, the gap above it and the panel's chrome - and then said, in
 compact, that the panel "leads with nothing but its own section title" and gives the body the region less the
 bar. Only the mission page honoured that. Eleven other views asked for a compact body and drew a title in the
@@ -2913,7 +2913,7 @@ Candidates, measured on the rendered frames rather than argued:
    The note takes the line whole while it shows and the axes comes back when it clears. Sharing the line was the
    first attempt and it read "OBS NONE / CF N..RECORD 22PX CUT": two unreadable halves where the panel could hold
    one readable fact, and the rarer state wins - the note fires on none of the 220 frames, the axes on every one.
-3. The status strip. Rejected: the strip sheds by its own order (Q265) and the note would be dropped exactly
+3. The status strip. Rejected: the strip sheds by its own order (Q265 closed) and the note would be dropped exactly
    when the strip is tight, which is the cardputer; it is also page state on a surface that shows device state.
 4. A row at the top of the record. Rejected: the note would cost the row it exists to report.
 
@@ -2927,12 +2927,12 @@ against the next page that does, and the two frames attached to the commit are h
 (HB_FIT_FORCE / HB_FIT_FORCE_SHORT) that prove the state draws and fits; they say nothing about how often a
 person would see it.
 
-Known gap at the time, now closed by Q286 below: on the 240x135 cardputer the thirteen apps that build with
+Known gap at the time, now closed by Q286 closed below: on the 240x135 cardputer the thirteen apps that build with
 hb_app_panel have no header band and no box, so their pages had no surface for the note (budget on that panel:
 status 32, header 0, actions 0, activity 0, content 103 - the strip and the body are the whole screen). The two
-box apps showed it and the rest did not. Q286 moved the note to the strip, which every page carries.
+box apps showed it and the rest did not. Q286 closed moved the note to the strip, which every page carries.
 
-## Q286: the note draws where the fixture tag draws, and the record has to agree
+## Q286 closed: the note draws where the fixture tag draws, and the record has to agree
 
 The state this commit fixes: the condition fired on the cardputer (266 px cut on app-mission) and nothing reached
 the frame, because the sink was bound by a surface that exists on some pages only - the header band, and the app
@@ -2967,9 +2967,9 @@ Still missing on the banded-less panel, and named in the prints gate rather than
 for the word and the number and nothing says what the number is about, because those thirteen pages have no claim
 surface at all. That is the same panel budget, and it is the user's decision.
 
-## Q274: a rotation that cannot keep the history must not cost the cap
+## Q274 closed: a rotation that cannot keep the history must not cost the cap
 
-The file's cap is the promise it exists to keep (Q124); one generation of history is a convenience. The rotation
+The file's cap is the promise it exists to keep (Q124 closed); one generation of history is a convenience. The rotation
 closed the handle, called rename() without looking at what it answered, and zeroed the byte count, so when the
 rename failed the next write reopened in append mode onto a full file and the cap was gone: 422793 bytes against
 262144, and the rotation retried on every line from then on. On the volume this device uses a rename onto an
@@ -2990,7 +2990,7 @@ quietly did not happen. The suite asserts both halves in the same commit as the 
 (422793 before, 160590 after) and the log keeps writing (1515 -> 1516 lines), because a fix that stops writing
 passes the first half and fails the second.
 
-## Q286 follow-up: the note fires only on what cannot be reached (Q290, Q291)
+## Q286 closed follow-up: the note fires only on what cannot be reached (Q290, Q291)
 
 The condition was wider than its wording. `fit < vis && total > limit` means "this body holds fewer children than
 it has", which on a 135 px panel is a page that scrolls - the row is reachable and nothing was lost. Measured, it
@@ -3029,7 +3029,7 @@ do not fit together - "BAR" costs the clock by 4 px. The clock is the last thing
 takes the SIM tag's place while it shows: t-embed draws "BAR" and 14:07 with no SIM tag, and the tag comes back
 when the note clears. On 240 and 320 px all three fit and the tag stays.
 
-## Q286 follow-up: the fixture fact moves off the picture
+## Q286 closed follow-up: the fixture fact moves off the picture
 
 The SIM tag is the frame's only mark that it is a harness frame, and on a 170 px panel the note displaces it -
 so a picture could drop the fact that it is a picture. On a real board the tag does not exist at all (there is no
@@ -3141,7 +3141,7 @@ The branch is made to fire on the host rather than asserted from reading it: a n
 file's place makes remove() fail while the same directory accepts the truncate of the other file. Before: page says
 699 B, 40 lines over an empty file, ring names the empty file. After: page says 0 B, 0 lines, ring says the rotated
 generation could not be removed and still holds its lines. Whether a real card can refuse the remove while accepting
-the truncate is not established - Q274 recorded this volume refusing a rename onto an existing name, which is the
+the truncate is not established - Q274 closed recorded this volume refusing a rename onto an existing name, which is the
 same class - so the branch is exercised, and the volume remains unmeasured.
 
 ## Q279: what a card would have to show, and why the host cannot show it
@@ -3183,7 +3183,7 @@ is right depends on the stalls a card actually produces.
 
 Status: unmeasured. No card has been run against this path, nothing here is a measurement, and there is no date.
 
-## Q309: the lock's set path was the bypass the recovery document denied
+## Q309 closed: the lock's set path was the bypass the recovery document denied
 
 `docs/RECOVERY.md` said the console was the way back from a forgotten PIN "only if the PIN is known;
 there is deliberately no bypass, because a bypass would make the lock decorative". Two commands later
@@ -3286,7 +3286,7 @@ is Q314 and is next.
 
 `hb_screen_lock_build(parent, true)` was built, rendered and covered by the sweep, and
 `hb_ui_show_lock(true)` had no caller anywhere in the tree: every PIN on every unit was set from the
-console, which is the surface Q309 was about. Settings showed "Device lock: no PIN" as read-only text
+console, which is the surface Q309 closed was about. Settings showed "Device lock: no PIN" as read-only text
 with nothing to tap.
 
 The row carries the door now: a SET button while there is no PIN, the state when there is one, and the
@@ -3368,7 +3368,7 @@ is part of the question: a bitmap face at 135 px and an outline face on the larg
 systems to keep in step, and one face everywhere is a legibility question on the larger panels that
 nobody has measured.
 
-## Q349: the config wipe is removed, not fixed
+## Q349 closed: the config wipe is removed, not fixed
 
 `hb_config_erase()` called `nvs_erase_all()` on the whole config namespace - the PIN, the grants, the
 case id, the AP secrets and the per-case high-water rollback counts - and nothing in the product called
@@ -3508,7 +3508,7 @@ command; the writer and its suites stay. He can overturn this.
 The trust scan treats a fingerprint that a later chain record names as "old" as retired, so a store rolled back to a
 replaced key reads as corrupt, not trusted. The records carry no clock, so the scan cannot tell "retired, then trusted
 again" from "retired". Trusting a retired key again is therefore refused; a new key has to be used. Cost to reverse:
-order the records by the case index and let the newest one decide. Q521.
+order the records by the case index and let the newest one decide. Q521 closed.
 
 **D134. The rows decide the words on the axes line. (on his reading, 2026-12-09)**
 The header's row count is the only decision about which axes text is drawn: the full words when they fit the rows,
@@ -3526,7 +3526,7 @@ command names until the widest panel and the narrowest both fit, or move the chi
 and give up the output row they take. He can overturn this.
 
 **D136. A scope transition is a record of its own, not an effect. (on his reading, 2026-12-09)**
-Q321/Q532: opening a scope, authorising one by token, and ending one - by the operator or by the clock - are the
+Q321 closed/Q532 closed: opening a scope, authorising one by token, and ending one - by the operator or by the clock - are the
 state every later record is attributed to, and none of the three reached a record path. They now go through
 `hb_evidence_write` as their own record type, carrying the state before and the state after, written on the
 transition and not on the call: `hb_scope_active()` runs on every gate check, so a session that reads it a thousand
@@ -3555,7 +3555,7 @@ which is what happened when the origin field landed and the plant text no longer
 having; a plant that cannot state what it broke is a comment.
 
 **D138. The PIN check is its own question, and the ungated record refuses before the act. (2026-12-09)**
-Q361 named two holes in `detect reset`, and both come from the same mistake: the console's presence check lived
+Q361 closed named two holes in `detect reset`, and both come from the same mistake: the console's presence check lived
 inside the gate call. `console_write_effect()` asked "is the console locked" and then "may the device do this", so
 the one command that does not ask the gate - it writes RAM tables only, no pin, no radio, no card - also never
 asked for the PIN. A serial lead on a locked device cleared the detection tables and the baseline, which is the
@@ -3563,7 +3563,7 @@ observation base the defensive rules count, without anyone proving they were the
 that case, so this was never a design choice being overruled; it was a check placed one level too deep.
 
 The check is now `console_pin_ok()`, a helper every state-changing console command calls, gated or not. That is the
-row's F2, and it keeps the argument Q325/Q327 made intact: the gate is still not asked for a RAM-only action,
+row's F2, and it keeps the argument Q325 closed/Q327 closed made intact: the gate is still not asked for a RAM-only action,
 because there is nothing for the gate to refuse.
 
 The second hole was the order. The action ran, then the record was written through a writer that returned nothing,

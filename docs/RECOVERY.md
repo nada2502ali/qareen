@@ -56,7 +56,7 @@ in the same flash. There is no SD card path in this build at all: nothing in the
 `esp_vfs_fat_sdmmc_mount`, `sdmmc_host_init` or `sdmmc_card_init`, and `sd_cs` is claimed as a pin and
 never used to mount anything. (This paragraph used to say the captures were untouched "because they are
 not in flash", which was wrong, and an operator following it to clear a forgotten PIN destroyed the one
-thing this device exists to keep - Q349.)
+thing this device exists to keep - Q349 closed.)
 
 So `erase-flash` is the right thing before a unit leaves your hands and the wrong thing to do to a PIN
 you have forgotten. To clear the PIN and keep the record, erase the NVS partition only:
@@ -66,7 +66,7 @@ you have forgotten. To clear the PIN and keep the record, erase the NVS partitio
 
 That clears everything NVS holds - device token, AP password, saved station credentials, the PIN, the
 attempt count and its wait, and the case id - and leaves the storage partition alone, so the chain, the
-cases and the captures survive. The firmware carries no erase path at all (Q349: a wipe with no caller, no confirmation on the
+cases and the captures survive. The firmware carries no erase path at all (Q349 closed: a wipe with no caller, no confirmation on the
 glass and no record before it is a liability, not a capability), so a workstation is the
 only route today.
 

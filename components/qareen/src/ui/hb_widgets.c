@@ -263,7 +263,7 @@ static void strip_fit(lv_obj_t *bar);
 /* The bar the fit last worked on, so the harness can re-run the fit at a chosen width and assert the order
  * it sheds in. */
 static lv_obj_t *s_strip_bar;
-static lv_obj_t *s_strip_note;   /* Q286: what did not fit, in the one surface every page carries */
+static lv_obj_t *s_strip_note;   /* Q286 closed: what did not fit, in the one surface every page carries */
 /* Q573: a boot fault that outlives the boot page. The strip is the one surface every page carries, so a device
  * that could not read its settings store - no PIN, the default permission mask - says so on every page instead of
  * on one line for one dwell. Latched, never shed, and it wins over the fit note: a bar that drops this to fit a
@@ -277,10 +277,10 @@ static char s_note_text[40];
 /* What the chip is actually drawing, which is the full wording or its first word (Q290: the record says both, so
  * a checker can hold the glass to what was drawn instead of accepting a prefix of the state). */
 static char s_note_drawn[40];
-/* Q282: the steps whose item was missing, so the line is said once and a frame check can see it. */
+/* Q282 closed: the steps whose item was missing, so the line is said once and a frame check can see it. */
 static unsigned s_shed_missing;
 static lv_obj_t *s_strip_sim;   /* the SIM tag, which the note displaces on a panel too narrow for both */
-/* Q286: the tag is the picture's only mark that the frame is a fixture, and the note can take its place on a
+/* Q286 closed: the tag is the picture's only mark that the frame is a fixture, and the note can take its place on a
  * 170 px panel. The fact it stood for moves to the record, where a crowded bar cannot drop it: the tag becomes a
  * convenience rather than the only evidence. */
 static bool s_strip_tag_bound;
@@ -337,14 +337,14 @@ lv_obj_t *hb_status_bar(lv_obj_t *parent)
     lv_obj_t *sim = NULL;
     if (hb_hal_simulated() && !hb_hal_strip_tag_hidden()) {
         sim = hb_chip(left, "SIM", HB_C_WARN);
-        s_strip_sim = sim;   /* Q286: the tag the note takes the place of when the panel has room for one of them */
+        s_strip_sim = sim;   /* Q286 closed: the tag the note takes the place of when the panel has room for one of them */
         s_strip_tag_bound = true;   /* the frame is a fixture frame and carries its tag, unless the note displaces it */
         lv_obj_set_style_bg_opa(sim, LV_OPA_TRANSP, 0);
         lv_obj_set_style_border_width(sim, 1, 0);
         lv_obj_set_style_border_color(sim, hb_hex(HB_C_WARN), 0);
     }
 
-    /* Q286: the note that says what did not fit lives here, beside the fixture tag, because the strip is the
+    /* Q286 closed: the note that says what did not fit lives here, beside the fixture tag, because the strip is the
      * one element every page carries - the same argument the tag makes two paragraphs up. The header band does
      * not exist on a 135 px panel and a page that builds no app box has no second line either, so a note drawn
      * in either place was a state that did not draw on the panel it was owed for. It is never shed: a bar that
@@ -485,7 +485,7 @@ static const struct strip_step k_strip_steps[] = {
         { "pct",     false },
         { "logo",    false },
         { "fat",     false },
-        /* Q265: bluetooth goes before wifi. The two glyphs say different things - one is the radio the
+        /* Q265 closed: bluetooth goes before wifi. The two glyphs say different things - one is the radio the
          * device's own work runs on, the other is a paired link - and the old order kept the link and gave up
          * the radio, so a bar that was short by one glyph showed the least consequential one and hid the
          * state the page is about. */
@@ -538,7 +538,7 @@ static void strip_fit_pass(lv_obj_t *bar, lv_obj_t *left, lv_obj_t *right)
         lv_obj_t *o = strip_item(right, steps[i].tag);
         if (!o) o = strip_item(left, steps[i].tag);
         if (!o) {
-            /* Q282: the fit runs again after every refresh, so this line used to repeat for as long as the bar
+            /* Q282 closed: the fit runs again after every refresh, so this line used to repeat for as long as the bar
              * stayed wrong - the ring filled with one fact. It is said once per step, and the mask it sets is
              * what hb_strip_missing_steps() hands a frame check, so the bar being wrong is something a gate can
              * see instead of something only a log reader would notice. */
@@ -610,7 +610,7 @@ static bool strip_fit_try(lv_obj_t *bar, lv_obj_t *left, lv_obj_t *right, const 
     return (s_fit_shed & STRIP_CLOCK_BIT) == 0;
 }
 
-/* Q286: the note and the clock are the two things this bar must not lose, and on a 170 px panel a nine
+/* Q286 closed: the note and the clock are the two things this bar must not lose, and on a 170 px panel a nine
  * character note takes the clock's whole slot. The order that comment above describes - the clock and the
  * battery are the last two standing - is the bar's own priority, so the note gives up its detail first: the
  * word stays, because a mark that something did not fit is worth more than a blank where it happened, and the
@@ -1022,7 +1022,7 @@ lv_obj_t *hb_kv_row(lv_obj_t *parent, const char *key, const char *value, uint32
      * then drew two lines and hung 2 px above the row and the value 1 px below it
      * (Q42, the stat rows on 03/04/mission/defense). Bounding the width first
      * makes the wrap happen before the height is asked for. */
-    /* Q299: the value's box is its own text, measured, capped at 55% of the row. It was a flat 36% - a number
+    /* Q299 closed: the value's box is its own text, measured, capped at 55% of the row. It was a flat 36% - a number
      * chosen for the shortest value on the page and drawn against the longest, so "formatted (was blank)" took
      * five lines on a 170 px panel while "78%" took one. The width is set, not styled: LV_SIZE_CONTENT with a
      * max-width leaves the height at one line, so the text is cut rather than wrapped and A4 catches it on every

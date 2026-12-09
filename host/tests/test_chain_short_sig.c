@@ -1,6 +1,6 @@
 // deps: ../../components/qareen/src/core/hb_evidence.c ../../components/qareen/src/core/hb_ckpt.c ../tests/stub_sys_date.c ../../components/qareen/src/core/hb_chain.c ../../components/qareen/src/core/hb_crypto.c ../../components/qareen/src/core/hb_store.c ../../components/qareen/src/core/hb_log.c ../tests/stub_hal.c
 // libs: mbedcrypto
-// Q371: a chain.sig that is on the card and shorter than 5 bytes is reported as no checkpoint at all.
+// Q371 closed: a chain.sig that is on the card and shorter than 5 bytes is reported as no checkpoint at all.
 //
 // The read is fread() into a 640-byte buffer and the only test on it is got > 4, so a checkpoint of four bytes
 // or fewer falls through to the same branch as a card with no chain.sig on it, and the operator is told "no

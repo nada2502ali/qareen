@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Q448: an ungated record is the record of an action the gate never saw, so it cannot claim an
+"""Q448 closed: an ungated record is the record of an action the gate never saw, so it cannot claim an
 observation. The shape is hb_console.c's detect-reset:
 
     hb_effect_proof_set(&proof, false, "no-gate", HB_NOGATE_RAM_ONLY);
@@ -33,7 +33,7 @@ PROOF = re.compile(
 def sites():
     for path in sorted(SRC.rglob("*.c")):
         text = path.read_text(encoding="utf-8", errors="replace")
-        # The definition is not a call site. Q361 changed the return type from void to
+        # The definition is not a call site. Q361 closed changed the return type from void to
         # hb_result_t so the ungated caller can refuse when the record cannot be written, and a
         # lookbehind for "void " alone then read the definition as a site whose proof was
         # whatever proof_set happened to sit above it in the file.

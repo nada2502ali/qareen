@@ -1,6 +1,6 @@
 // libs: mbedcrypto
 // deps: ../../components/qareen/src/core/hb_effect.c ../../components/qareen/src/core/hb_gate_record.c ../../components/qareen/src/core/hb_log.c ../tests/stub_hal.c
-/* Q448: the effect record's body is now a pure function, so a suite can assert what a record would say
+/* Q448 closed: the effect record's body is now a pure function, so a suite can assert what a record would say
  * field by field instead of grepping the call sites. The write itself is still device-only (write_record
  * under HB_HOST_BUILD in hb_effect.c): a green row here is a statement about the record's content, not
  * about bytes on a card, and this suite says so rather than letting a reader infer otherwise.

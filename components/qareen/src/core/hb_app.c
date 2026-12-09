@@ -20,7 +20,7 @@ typedef struct {
 
 static slot_t s_slots[HB_MAX_APPS];
 static size_t s_count;
-static char s_refusal[96];   /* Q364: the last start refusal, for the page */
+static char s_refusal[96];   /* Q364 closed: the last start refusal, for the page */
 static char s_fg[HB_ID_LEN];
 static uint32_t s_crashes;
 
@@ -73,7 +73,7 @@ hb_result_t hb_app_launch(const char *id)
     /* Already running is not a launch. Returning HB_OK made the caller believe it
      * had launched an app it never started, and it then cleaned the workspace and
      * called view() again - a second copy of every widget and a second timer, the
-     * first writing into freed memory (Q61). HB_ERR_STATE says what happened. */
+     * first writing into freed memory (Q61 closed). HB_ERR_STATE says what happened. */
     if (s->state == HB_APP_RUNNING) return HB_ERR_STATE;
 
     if (!hb_perm_check(s->app->perms)) {
@@ -159,7 +159,7 @@ hb_result_t hb_app_launch(const char *id)
          * card, an unformatted card or a full one, the app started and the case
          * file had no record of the launch - the claim was true of the code path
          * and false of the product. A card failure is a refusal a person can act
-         * on, so the launch stops here and says why (Q22). */
+         * on, so the launch stops here and says why (Q22 closed). */
         const hb_result_t wr = hb_evidence_write("authorisation.log", rec, strlen(rec), id, sha, sizeof(sha));
         /* HB_ERR_ALREADY_RECORDED is success here: the record for these exact bytes exists.
          * Every other result means the record does not exist and the launch stops. */
@@ -173,7 +173,7 @@ hb_result_t hb_app_launch(const char *id)
     if (s->app->start) {
         const hb_result_t r = s->app->start();
         if (r != HB_OK) {
-            /* Q364: the sentence the refusal page shows. A hook that named its resource through hb_app_refuse()
+            /* Q364 closed: the sentence the refusal page shows. A hook that named its resource through hb_app_refuse()
              * gets that sentence; one that only returned a code still gets a sentence naming the app and the
              * code, so the page is never blank and never draws the app that failed to start. */
             if (s_refusal[0] == 0) {

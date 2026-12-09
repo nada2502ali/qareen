@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Q512: the evidence module is started at boot, and a failure to start is surfaced.
+"""Q512 closed: the evidence module is started at boot, and a failure to start is surfaced.
 
 The row was that nothing in the firmware called hb_evidence_init() or hb_evidence_case_begin(): the chain was never
 loaded at boot, no case was ever opened, and the module was guarded only by a directory that a call nobody made would

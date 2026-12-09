@@ -173,7 +173,7 @@ int main(int argc, char **argv)
     printf("boot trust states\n");
     {
         char why[160];
-        /* Q416: the digest of the image the fixture manifest names, and the three answers it can get. */
+        /* Q416 closed: the digest of the image the fixture manifest names, and the three answers it can get. */
         uint8_t img_sha[HB_SHA256_LEN];
         expect("the fixture image hashes", hb_sha256(image, image_len, img_sha), HB_OK);
         uint8_t wrong_sha[HB_SHA256_LEN];

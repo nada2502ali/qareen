@@ -1,5 +1,5 @@
 // deps: ../../components/qareen/src/core/hb_log.c ../tests/stub_hal.c
-// Q124: the persistent log is on the same volume as the evidence trail, and it had no cap and no
+// Q124 closed: the persistent log is on the same volume as the evidence trail, and it had no cap and no
 // rotation, so a refused web request (or any repeated warning) could fill the card the records live
 // on. hb_log.c keeps HB_LOG_FILE_MAX = 256 KB and rotates: the previous generation is removed, the
 // current file is renamed onto <file>.1, and if the rename fails the current generation is truncated
@@ -54,7 +54,7 @@ int main(void)
 {
     const char *root = "/tmp/hb-log-cap";
     char cmd[512], path[256], old[264];
-    /* Q579: the card root, and not the logs directory inside it. The setup used to create <root>/logs, and nothing in
+    /* Q579 closed: the card root, and not the logs directory inside it. The setup used to create <root>/logs, and nothing in
      * the firmware ever did: the suite was passing the writer a directory the product does not make, so every open on a
      * device failed and this suite could not see it. The root alone is a mounted volume; the writer makes the rest. */
     snprintf(cmd, sizeof cmd, "rm -rf %s && mkdir -p %s", root, root);

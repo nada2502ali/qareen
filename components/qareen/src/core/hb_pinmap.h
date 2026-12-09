@@ -2,7 +2,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-/* Q421: the pins a board cannot lend to an application.
+/* Q421 closed: the pins a board cannot lend to an application.
  *
  * hb_hal_gpio_config()/write()/read() refused only pin < 0 or pin > 48, which is the shape of a pin number and not
  * a question about the board: the SPI flash, the strapping pins and the USB PHY are inside that range, and driving

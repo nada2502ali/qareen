@@ -51,7 +51,7 @@ wording row; if not, an operator cannot tell "wrong token" from "feature off".
 **R5. The token's transport under a real browser.** Asserted: the management token travels as a URL query
 parameter, is logged by the framework at DEBUG, and has no rotation (Q359). To measure: a browser session against
 the device with the log at DEBUG, and a leak drill. If it comes back the other way: the DEBUG line is the only
-exposure and the row shrinks; if not, rotation is the minimum fix and a leak forces a config erase, which Q349
+exposure and the row shrinks; if not, rotation is the minimum fix and a leak forces a config erase, which Q349 closed
 records as destroying the evidence chain.
 
 **Cheapest instrument:** a laptop, a browser, and a second machine acting as the proxy whose log we care about.

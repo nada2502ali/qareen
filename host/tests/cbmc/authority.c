@@ -1,7 +1,7 @@
 #include "hb_gate.h"
 #include "hb_claims.h"
 
-/* Q353: an authority input is exactly the kind of thing a proof assumes rather than exercises. This one runs
+/* Q353 closed: an authority input is exactly the kind of thing a proof assumes rather than exercises. This one runs
  * over every effect in the table and offers the wrong authority on purpose, and requires the refusal. It is
  * also where the ordering claim is measured: an effect the register refuses must reach REFUSED_REGISTER
  * whatever authority is offered, so neither property can be satisfied by accident. */

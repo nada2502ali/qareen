@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Q89: the shipped firmware carries no development key, and the device build refuses to compile
+"""Q89 closed: the shipped firmware carries no development key, and the device build refuses to compile
 with one.
 
 Two facts make that true, and both are structural:

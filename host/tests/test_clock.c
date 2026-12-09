@@ -56,7 +56,7 @@ int main(void)
     hb_time_init();
     const char *strip = hb_sys_time_str();
     check("an undisciplined clock draws no time", strcmp(strip, "--:--") == 0, true);
-    /* Q448: the date half of the same rule, which had no assertion anywhere until now. hb_sys_date_str()
+    /* Q448 closed: the date half of the same rule, which had no assertion anywhere until now. hb_sys_date_str()
      * is what hb_evidence.c stamps a case id with, and its rule is the time's rule: an undisciplined clock
      * names no day. A stub registration in the evidence suites claimed this suite covered it; it did not. */
     check("an undisciplined clock names no date", strcmp(hb_sys_date_str(), "--") == 0, true);

@@ -1,5 +1,5 @@
 // deps: ../../components/qareen/src/ui/hb_reader.c
-/* The reader: what the HAL reports, in the vocabulary a widget understands (Q460).
+/* The reader: what the HAL reports, in the vocabulary a widget understands (Q460 closed).
  *
  * Why this file exists: the HAL filled key, ch and shift and the one caller copied ticks and pressed and dropped
  * the rest. On the cardputer, whose matrix poll returns before the surface poll, ticks is always zero, LVGL fills

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Q3: a reader of the chain state reloads it, and a case change drops the loaded copy.
+"""Q3 closed: a reader of the chain state reloads it, and a case change drops the loaded copy.
 
 hb_evidence.c caches the chain in s_chain and reloads it through chain_load(), which returns early
 once s_chain_loaded is set. Two things therefore have to stay true:

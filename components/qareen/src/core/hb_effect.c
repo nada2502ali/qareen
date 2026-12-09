@@ -18,7 +18,7 @@ void hb_effect_proof_set(hb_effect_proof_t *p, bool proved, const char *kind, co
     snprintf(p->value, sizeof p->value, "%.63s", value ? value : "");
 }
 
-/* Q448: the body of the record, as a pure function over the fields. Compiled on the host as well as the
+/* Q448 closed: the body of the record, as a pure function over the fields. Compiled on the host as well as the
  * device, so a suite can assert what a record says field by field instead of grepping the call sites. */
 static uint32_t s_drops[HB_EFFECT_DROP_COUNT];
 
@@ -129,7 +129,7 @@ static hb_result_t write_record(hb_effect_t e, uint32_t target_ip_be, const char
         HB_LOGI("effect", "outcome record already present for these exact bytes");
         return HB_OK;
     }
-    /* Q361: no card is not a failed record - the gate's own rule for the authorisation record
+    /* Q361 closed: no card is not a failed record - the gate's own rule for the authorisation record
      * (hb_gate.c's RECORD_NO_CARD) is that the decision stands and the record is absent, and a
      * reader sees the absence from the card. Every other code is a record that was meant to be
      * written and is not, and the caller that has no gate has to be able to refuse on it. */

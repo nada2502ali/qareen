@@ -1,9 +1,9 @@
-# Q531 + Q532: the bound is the record, and the rule gets a gate line
+# Q531 closed + Q532 closed: the bound is the record, and the rule gets a gate line
 
 One commit, because both rows are the same defect seen from two sides: a rule that exists in the code and is asked
-by nothing. Q531's rule is measured before the write and enforced after it; Q532's is written and called from no gate.
+by nothing. Q531 closed's rule is measured before the write and enforced after it; Q532 closed's is written and called from no gate.
 
-## Q531, what is wrong
+## Q531 closed, what is wrong
 
 `hb_evidence_write` formats the metadata JSON twice: once with `snprintf(NULL, 0, ...)` to size it before anything is
 created (Q126), and once to write it. The two calls passed different values - argument 0 the caller's `filename`
@@ -35,12 +35,12 @@ keeping the drift. So the property moves to a runtime fact the tree can test:
   `gate-coverage-baseline.txt` and is deleted with the reason recorded in the commit, or narrowed to shapes it can
   still judge. Decided in the commit, not here.
 
-## Q532, the missing line
+## Q532 closed, the missing line
 
 `check_scope_record.py` names three scope-lifecycle sites that reach no record path; the audit added a record call to
 a scratch copy of `hb_scope_begin` and the count dropped from 3 of 3 to 2 of 3, so the checker works and the wiring is
 the gap. `host/render/Makefile`'s GATES block carries `scope-id` and not `scope-record`; the checker's own docstring
-says to add `scope-record="python3 ../tests/check_scope_record.py"`. That is the whole of Q532's gate half; the three
+says to add `scope-record="python3 ../tests/check_scope_record.py"`. That is the whole of Q532 closed's gate half; the three
 sites are then fixed and the count goes to 0 of 3 with the failing direction proven first.
 
 ## State

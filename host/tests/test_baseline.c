@@ -43,7 +43,7 @@ int main(void)
     check("under the scope token", s_authority == HB_AUTH_SCOPE_TOKEN);
 
     /* 2. Refused: the same call changes nothing and says why. This is the direction that matters - a writer that
-     * records without asking is the defect Q353 was about, one field over. */
+     * records without asking is the defect Q353 closed was about, one field over. */
     s_decision = HB_GATE_REFUSED_SCOPE;
     const size_t held = hb_detect_baseline_count();
     check("a refused mark returns HB_ERR_PERM",

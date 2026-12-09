@@ -17,7 +17,7 @@
 
 // Only these claims can be proven at boot. A missing SD card or an unplugged
 // antenna is not a board defect, so those stay out of the mask.
-/* Q451: the mask lives in the header now - one definition, because the boot asks the same question. */
+/* Q451 closed: the mask lives in the header now - one definition, because the boot asks the same question. */
 
 static const hb_board_profile_t *s_active = &s_profiles[HB_SAFE_PROFILE_INDEX];
 static const hb_board_profile_t *s_built;
@@ -75,7 +75,7 @@ void hb_profile_init(void)
             hb_size_class_name(hb_size_class_for(s_built->width, s_built->height)));
 }
 
-/* Q460: the profile a name refers to, for a caller that is drawing a board it was told to draw rather than the
+/* Q460 closed: the profile a name refers to, for a caller that is drawing a board it was told to draw rather than the
  * one this binary was built for. The render harness is that caller: it is compiled for the safe profile and told
  * HB_BOARD, so it has to ask the generated table which surface that board has instead of keeping a second copy
  * of the manifests in the harness. */

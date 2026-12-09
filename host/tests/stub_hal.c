@@ -24,7 +24,7 @@ __attribute__((weak)) int xSemaphoreGive(void *m) { (void)m; return 1; }
 
 /* The card root is the test's own directory when it sets one, so a suite can create and remove
  * a card without touching another suite's files. */
-/* Q22: a card that is present and refuses a write. Before this the stub could report only no card or a
+/* Q22 closed: a card that is present and refuses a write. Before this the stub could report only no card or a
  * full one, and both are refused before the writer is reached, so the authorisation-record branch in
  * hb_app.c had never run in any suite or on the host. The root is pointed at a path whose parent is a
  * character device, so mkdir and fopen under it fail with ENOTDIR - a real failure of a real call, not
@@ -40,7 +40,7 @@ const char *hb_hal_storage_root(void)
     const char *r = getenv("HB_CARD_ROOT");
     return (r && r[0]) ? r : "/tmp/hb-tests-card";
 }
-/* Q212: fixed at "mounted, 1.3 of 3.9 GB" these two made the Q125 reserve refusal unreachable in
+/* Q212 closed: fixed at "mounted, 1.3 of 3.9 GB" these two made the Q125 reserve refusal unreachable in
  * any suite. Settable, so a test can ask for a full card; the default is a card with room. What
  * observes the failure: hb_evidence_write refuses with its "needs N KB, M KB free" line. */
 static bool s_mounted = true;
@@ -95,7 +95,7 @@ __attribute__((weak)) const hb_scope_t *hb_scope_current(void)
  * compared against the chain on the card (Q134, Q207) - had never run on the host. A stub that
  * cannot remember anything cannot exercise a comparison. */
 #define STUB_CFG_SLOTS 24
-/* Q285: v was 32 bytes, and the device lock's PIN hash is 64 hex characters. The stub
+/* Q285 closed: v was 32 bytes, and the device lock's PIN hash is 64 hex characters. The stub
  * truncated it, so hb_lock_verify saw a hash of the wrong length and refused every PIN -
  * the lockout path had never run on the host because no suite could get past the read.
  * The field is the size of the longest value any caller stores, not the shortest that
@@ -113,7 +113,7 @@ hb_result_t hb_config_get_str(const char *k, char *out, size_t n, const char *de
     return HB_OK;
 }
 
-/* Q210 needs a card whose count outside it is gone, which on the device is NVS erased. This is
+/* Q210 closed needs a card whose count outside it is gone, which on the device is NVS erased. This is
  * the test's way of doing that; it is a stub helper, not a product function. */
 void stub_config_erase(void)
 {
@@ -130,7 +130,7 @@ int32_t hb_config_get_i32(const char *k, int32_t def)
     return (int32_t)strtol(v, NULL, 10);
 }
 
-/* Q320: a suite that cannot make the config write fail cannot see a discarded return. This fails
+/* Q320 closed: a suite that cannot make the config write fail cannot see a discarded return. This fails
  * the Nth set_i32 call (1-based) and nothing else, so a test can fail the third of three and check
  * that the first two still landed. */
 int stub_config_fail_set_i32_at;
@@ -145,12 +145,12 @@ hb_result_t hb_config_set_i32(const char *k, int32_t val)
     return hb_config_set_str(k, v);
 }
 
-/* Q375: a suite that cannot make a string write fail cannot see a discarded return, the same reason
+/* Q375 closed: a suite that cannot make a string write fail cannot see a discarded return, the same reason
  * stub_config_fail_set_i32_at exists. Fails the Nth set_str call (1-based) and nothing else. */
 int stub_config_fail_set_str_at;
 static int s_set_str_calls;
 
-/* Q375: the counter above is monotonic across the whole suite, so "fail the first call" only works before any
+/* Q375 closed: the counter above is monotonic across the whole suite, so "fail the first call" only works before any
  * other write has happened. This asks for the next one, wherever in the suite it is called. */
 void stub_config_fail_set_str_next(void)
 {

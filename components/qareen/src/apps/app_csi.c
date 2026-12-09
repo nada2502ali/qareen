@@ -44,7 +44,7 @@ static void csi_cb(const int8_t *buf, uint16_t len, int8_t rssi)
     s_pkts++;
 }
 
-/* Q364: as in app_defense, a refusal here used to be dropped and the app marked running over it. */
+/* Q364 closed: as in app_defense, a refusal here used to be dropped and the app marked running over it. */
 static hb_result_t start_csi(void)
 {
     if (s_running) return HB_OK;

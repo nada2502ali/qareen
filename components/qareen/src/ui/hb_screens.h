@@ -30,7 +30,7 @@ void hb_screen_caps_detail_build(lv_obj_t *parent, const hb_claim_t *c);
 void hb_screen_boot_build(lv_obj_t *parent);
 void hb_screen_boot_force_stage(int stage);
 int hb_screen_boot_stage(void);
-/* Q451: whether the device goes on after the fail frame. The frame's copy is checked against this, and the
+/* Q451 closed: whether the device goes on after the fail frame. The frame's copy is checked against this, and the
  * harness writes it into the frame record, so a change to the halt has to face the sentences on the glass. */
 int hb_screen_boot_continues(void);
 
