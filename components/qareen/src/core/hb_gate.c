@@ -220,6 +220,9 @@ hb_gate_decision_t hb_gate_check_target(hb_effect_t e, uint32_t target_ip_be,
         .target_named = (target_ip_be != 0),
         .perms = hb_perm_granted(),
         .authority = authority,
+        /* Q586: the presence the gate compares the offered authority against, read from the device rather than
+         * from the caller. A caller cannot set this. */
+        .presence = hb_lock_presence_proved(HB_LOCK_PRESENCE_WINDOW_MS),
     };
     hb_gate_decision_t d = hb_gate_eval(e, &in);
     if (d != HB_GATE_ALLOW) {

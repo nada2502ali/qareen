@@ -177,14 +177,14 @@ void hb_effect_record(hb_effect_t e, uint32_t target_ip_be, const char *source,
         HB_LOGI("effect", "%s: %d, unproved", hb_gate_effect_name(e), (int)result);
 }
 
-hb_result_t hb_effect_run_gated(hb_effect_t e, uint32_t target_ip_be, const char *source,
-                                hb_effect_body_fn body, void *ctx,
+hb_result_t hb_effect_run_gated(hb_effect_t e, uint32_t target_ip_be, hb_authority_t authority,
+                                const char *source, hb_effect_body_fn body, void *ctx,
                                 hb_gate_decision_t *out_decision)
 {
     if (!body) return HB_ERR_ARG;
     // The gate records the decision. A refusal ends it here: nothing ran, so
     // there is no outcome to record and the record must not suggest otherwise.
-    const hb_gate_decision_t d = hb_gate_check_target(e, target_ip_be, HB_AUTH_SCOPE_TOKEN);
+    const hb_gate_decision_t d = hb_gate_check_target(e, target_ip_be, authority);
     if (out_decision) *out_decision = d;
     if (d != HB_GATE_ALLOW) return HB_ERR_PERM;
 

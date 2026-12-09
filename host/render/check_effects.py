@@ -155,12 +155,18 @@ def split_args(s):
 
 
 def gated_bodies(text):
-    """[(body_name, effect_name)] from hb_effect_run_gated(effect, target, source, body, ctx, out) calls."""
+    """[(body_name, effect_name)] from hb_effect_run_gated(effect, target, authority, source, body, ctx, out).
+
+    Q586: the authority became an argument, so the body moved one place right. Which shape a call is in is read
+    from the argument itself - an authority is spelled HB_AUTH_* and nothing else in that position is - rather than
+    from the argument count, so a call site that forgot the authority is still parsed as the old shape and fails
+    the check that every effect has a decision call site."""
     out = []
     for m in re.finditer(r"hb_effect_run_gated\s*\(\s*HB_EFFECT_([A-Z0-9_]+)\s*,(.*?)\)\s*;", text, re.S):
         args = split_args(m.group(2))
-        if len(args) >= 3:
-            body = args[2].strip()
+        idx = 3 if len(args) >= 2 and args[1].strip().startswith("HB_AUTH_") else 2
+        if len(args) > idx:
+            body = args[idx].strip()
             if re.fullmatch(r"[A-Za-z_]\w*", body):
                 out.append((body, m.group(1)))
     return out
@@ -438,7 +444,7 @@ def selftest3():
     def body(effect):
         return ("static int body(void) { hb_hal_gpio_write(1, 1); return 0; }\n"
                 "void use(void) { hb_gate_decision_t d; "
-                "hb_effect_run_gated(HB_EFFECT_%s, 0, \"x\", body, NULL, &d); }\n" % effect)
+                "hb_effect_run_gated(HB_EFFECT_%s, 0, HB_AUTH_SCOPE_TOKEN, \"x\", body, NULL, &d); }\n" % effect)
 
     cases = [
         ("gated-body", tree("", body("GPIO_DRIVE")), 0),

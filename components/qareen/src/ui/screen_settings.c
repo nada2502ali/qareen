@@ -73,7 +73,7 @@ static void add_perm(lv_obj_t *col, uint32_t bit)
 static void run_gated(const char *source, hb_effect_body_fn body)
 {
     hb_gate_decision_t d = HB_GATE_ALLOW;
-    const hb_result_t r = hb_effect_run_gated(HB_EFFECT_CONSOLE_WRITE, 0, source, body, NULL, &d);
+    const hb_result_t r = hb_effect_run_gated(HB_EFFECT_CONSOLE_WRITE, 0, HB_AUTH_SCOPE_TOKEN, source, body, NULL, &d);
     if (d != HB_GATE_ALLOW) HB_LOGW("settings", "%s refused: %s", source, hb_gate_decision_name(d));
     else if (r != HB_OK) HB_LOGW("settings", "%s failed (%d)", source, (int)r);
     hb_ui_refresh_settings();

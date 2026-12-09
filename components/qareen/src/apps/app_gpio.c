@@ -114,7 +114,7 @@ static void drive_cb(lv_event_t *e)
      * "Level 1" beside a REFUSED chip on a pin that was never driven (Q80). */
     s_pending = s_level ? 0 : 1;
     hb_gate_decision_t d = HB_GATE_ALLOW;
-    const hb_result_t r = hb_effect_run_gated(HB_EFFECT_GPIO_DRIVE, 0, "gpio", body_drive, NULL, &d);
+    const hb_result_t r = hb_effect_run_gated(HB_EFFECT_GPIO_DRIVE, 0, HB_AUTH_SCOPE_TOKEN, "gpio", body_drive, NULL, &d);
     if (d != HB_GATE_ALLOW) {
         say(hb_gate_decision_name(d), HB_C_WARN);
         hb_appbox_set_state(s_box, "REFUSED", HB_C_WARN);

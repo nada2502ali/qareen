@@ -129,6 +129,11 @@ typedef struct {
      * effect has no target", which made the scope's CIDR check unreachable for every effect that
      * passes zero - which was all of them. */
     bool target_named;
+    /* Q586: presence, re-derived from live state by hb_gate_check_target(). A presence-proved effect used to be
+     * asked with a scope token by the one runner every caller goes through, which refused it on a device with no
+     * engagement and would have recorded an authority the effect does not take. The caller names what it can
+     * offer; this is the fact the gate compares that name against. */
+    bool presence;
 } hb_gate_inputs_t;
 
 _Static_assert(HB_EFFECT_AUTH_ROWS == (int)HB_EFFECT__COUNT,
@@ -335,7 +340,17 @@ static inline hb_gate_decision_t hb_gate_eval(hb_effect_t e, const hb_gate_input
      * that the effect's authority is not a token at all, so nothing is refused on its account here. */
     {
         const uint32_t accepted = hb_gate_effect_authorities(e);
-        if (accepted != 0 && (accepted & (uint32_t)in->authority) == 0) return HB_GATE_REFUSED_AUTHORITY;
+        if (accepted == 0) {
+            /* A row of HB_AUTH_NONE: this effect's authority is not a token at all. Two refusals, because they
+             * are two facts (method rule 9). The kind: a token offered to a presence effect is the wrong
+             * authority, and refusing it here is what stops an engagement being recorded for a PIN change. The
+             * state: the label is what the caller believes it can offer, so presence claimed with no presence
+             * proved is refused rather than believed. */
+            if (in->authority != HB_AUTH_NONE) return HB_GATE_REFUSED_AUTHORITY;
+            if (!in->presence) return HB_GATE_REFUSED_AUTHORITY;
+            return HB_GATE_ALLOW;
+        }
+        if ((accepted & (uint32_t)in->authority) == 0) return HB_GATE_REFUSED_AUTHORITY;
     }
 
     /* Q353 closed: the management token is the operator's own credential, presented to the device and checked

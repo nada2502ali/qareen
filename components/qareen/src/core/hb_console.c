@@ -193,6 +193,9 @@ static bool console_pin_ok(void)
         printf("refused: the console is locked - unlock <pin> first\n");
         return false;
     }
+    /* Q586: the person at the lead has proved presence by unlocking, and the gate reads that proof from the lock
+     * rather than from this function's word. */
+    hb_lock_presence_note();
     return true;
 }
 
@@ -215,7 +218,8 @@ bool hb_console_last_proved(void) { return s_last_proof.proved; }
 const char *hb_console_last_proof_value(void) { return s_last_proof.value; }
 #endif
 
-static bool console_write_effect(const char *name, hb_effect_t eff, hb_effect_body_fn body, void *ctx)
+static bool console_write_effect(const char *name, hb_effect_t eff, hb_authority_t authority,
+                                hb_effect_body_fn body, void *ctx)
 {
     if (!console_pin_ok()) return false;
     char source[48];
@@ -223,9 +227,9 @@ static bool console_write_effect(const char *name, hb_effect_t eff, hb_effect_bo
     hb_gate_decision_t d = HB_GATE_ALLOW;
 #ifdef HB_HOST_BUILD
     proof_capture_t cap = { body, ctx };
-    const hb_result_t r = hb_effect_run_gated(eff, 0, source, proof_capture, &cap, &d);
+    const hb_result_t r = hb_effect_run_gated(eff, 0, authority, source, proof_capture, &cap, &d);
 #else
-    const hb_result_t r = hb_effect_run_gated(eff, 0, source, body, ctx, &d);
+    const hb_result_t r = hb_effect_run_gated(eff, 0, authority, source, body, ctx, &d);
 #endif
     if (d != HB_GATE_ALLOW) {
         printf("refused: %s\n", hb_gate_decision_name(d));
@@ -237,8 +241,13 @@ static bool console_write_effect(const char *name, hb_effect_t eff, hb_effect_bo
 
 static bool console_write(const char *name, hb_effect_body_fn body, void *ctx)
 {
-    return console_write_effect(name, HB_EFFECT_CONSOLE_WRITE, body, ctx);
+    return console_write_effect(name, HB_EFFECT_CONSOLE_WRITE, HB_AUTH_SCOPE_TOKEN, body, ctx);
 }
+
+/* The two console commands whose authority is the person at the lead rather than an engagement call
+ * console_write_effect() with HB_AUTH_NONE directly, and not through a wrapper: a wrapper is an indirection a
+ * checker cannot follow, and check_effects.py said so within a minute of it existing (method rule 8). The gate
+ * re-derives the presence from the lock, not from the call site's word (Q586). */
 
 /* Row 11p: the install path's refusal says "Replacing the trusted key is a separate action, from Settings or the
  * console", so the console has to have it. The key is read from inbox/trust.pem on the card, the same file the
@@ -538,7 +547,7 @@ static void run(char *line)
         }
         uint8_t bssid[6] = { (uint8_t)m[0], (uint8_t)m[1], (uint8_t)m[2], (uint8_t)m[3], (uint8_t)m[4], (uint8_t)m[5] };
         hb_baseline_change_t c = { .ssid = ssid, .sec = sec_class(sec), .bssid = bssid, .forget = false };
-        if (console_write_effect("detect-known", HB_EFFECT_BASELINE_SET, hb_baseline_body, &c))
+        if (console_write_effect("detect-known", HB_EFFECT_BASELINE_SET, HB_AUTH_SCOPE_TOKEN, hb_baseline_body, &c))
             printf("marked %.32s known for this boot; recorded\n", ssid);
         return;
     }
@@ -549,7 +558,7 @@ static void run(char *line)
         char ssid[33];
         snprintf(ssid, sizeof ssid, "%32s", rest);
         hb_baseline_change_t c = { .ssid = ssid, .sec = 0, .bssid = NULL, .forget = true };
-        if (console_write_effect("detect-forget", HB_EFFECT_BASELINE_SET, hb_baseline_body, &c))
+        if (console_write_effect("detect-forget", HB_EFFECT_BASELINE_SET, HB_AUTH_SCOPE_TOKEN, hb_baseline_body, &c))
             printf("forgot %.32s; recorded\n", ssid);
         return;
     }
@@ -692,14 +701,14 @@ static void run(char *line)
         if (!strncmp(arg ? arg : "", "set ", 4)) {
             wargs_t w; memset(&w, 0, sizeof w);
             snprintf(w.a, sizeof w.a, "%.19s", arg + 4);
-            if (console_write_effect("lock-set", HB_EFFECT_LOCK_SET, body_lock_set, &w)) printf("PIN set\n");
+            if (console_write_effect("lock-set", HB_EFFECT_LOCK_SET, HB_AUTH_NONE, body_lock_set, &w)) printf("PIN set\n");
             /* The refusal is hb_lock_set's, not this branch's; this line only reads the
              * state after it failed and says what a person has to do instead (Q309 closed). */
             else if (hb_lock_is_set()) printf("no PIN was set: this device already has one. To change it,\nprove the old one first: lock clear <old pin>, then lock set <new pin>.\n");
         } else if (!strncmp(arg ? arg : "", "clear ", 6)) {
             wargs_t w; memset(&w, 0, sizeof w);
             snprintf(w.a, sizeof w.a, "%.19s", arg + 6);
-            if (console_write_effect("lock-clear", HB_EFFECT_LOCK_SET, body_lock_clear, &w)) printf("PIN cleared\n");
+            if (console_write_effect("lock-clear", HB_EFFECT_LOCK_SET, HB_AUTH_NONE, body_lock_clear, &w)) printf("PIN cleared\n");
         } else {
             printf("usage: lock [set <pin> | clear <pin>]\n");
         }

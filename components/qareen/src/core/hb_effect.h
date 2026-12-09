@@ -101,8 +101,8 @@ hb_result_t hb_effect_record_build(char *out, size_t cap, const hb_effect_record
 // reason it was refused. It is one gate call, not two: a caller that asked the
 // gate itself and then called hb_effect_run wrote two authorisation records for
 // one action, and the console is a caller that has to say why it refused.
-hb_result_t hb_effect_run_gated(hb_effect_t e, uint32_t target_ip_be, const char *source,
-                                hb_effect_body_fn body, void *ctx,
+hb_result_t hb_effect_run_gated(hb_effect_t e, uint32_t target_ip_be, hb_authority_t authority,
+                                const char *source, hb_effect_body_fn body, void *ctx,
                                 hb_gate_decision_t *out_decision);
 
 // Record an outcome for an effect whose gate was asked elsewhere (the IR front

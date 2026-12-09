@@ -43,7 +43,7 @@ hb_result_t hb_baseline_set(const char *ssid, uint8_t sec, const uint8_t bssid[6
     if (!ssid || !ssid[0]) return HB_ERR_ARG;
     hb_baseline_change_t c = { .ssid = ssid, .sec = sec, .bssid = bssid, .forget = forget };
     hb_gate_decision_t d = HB_GATE_ALLOW;
-    const hb_result_t r = hb_effect_run_gated(HB_EFFECT_BASELINE_SET, 0,
+    const hb_result_t r = hb_effect_run_gated(HB_EFFECT_BASELINE_SET, 0, HB_AUTH_SCOPE_TOKEN,
                                               source ? source : "detect:baseline", hb_baseline_body, &c, &d);
     if (d != HB_GATE_ALLOW) return HB_ERR_PERM;
     return r;

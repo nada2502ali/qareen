@@ -230,6 +230,16 @@ uint32_t hb_lock_wait_s(void)
     return (uint32_t)((s_wait_until_ms - now + 999) / 1000);
 }
 
+/* The presence window, in milliseconds since the last PIN that verified. */
+static uint64_t s_presence_ms;
+void hb_lock_presence_note(void) { s_presence_ms = (uint64_t)(esp_timer_get_time() / 1000); }
+bool hb_lock_presence_proved(uint32_t window_ms)
+{
+    if (s_presence_ms == 0) return false;
+    const uint64_t now = (uint64_t)(esp_timer_get_time() / 1000);
+    return now >= s_presence_ms && now - s_presence_ms <= (uint64_t)window_ms;
+}
+
 bool hb_lock_verify(const char *pin)
 {
     ensure_loaded();
@@ -247,6 +257,7 @@ bool hb_lock_verify(const char *pin)
     uint8_t diff = 0;
     for (int i = 0; i < 32; i++) diff |= (uint8_t)(want[i] ^ got[i]);
     if (diff == 0) {
+        hb_lock_presence_note();
         s_tries = 0;
         s_rounds = 0;
         s_wait_until_ms = 0;
