@@ -490,7 +490,22 @@ static hb_result_t case_begin_restore(const char *prev_case, const char *prev_na
     return r;
 }
 
+/* Whether the case in force was opened on a verified chain, and the verifier's sentence when it was not. The record
+ * on the card carries both; these are what the surfaces read without opening the file again. */
+static bool s_case_chain_verified = true;
+static char s_case_chain_note[160];
+bool hb_evidence_case_chain_verified(void) { return s_case_chain_verified; }
+
 hb_result_t hb_evidence_case_begin(const char *case_id, const char *name)
+{
+    return hb_evidence_case_begin_unverified(case_id, name, NULL);
+}
+
+/* Q581: one explicit override, and it is the only way a case opens on a chain the device has not vouched for. The
+ * record carries the fact and the reason, so a case read off the card next year says how it was opened; the flag is
+ * not a screen-only mark. A NULL `why` is the ordinary path - the open is recorded as verified, which today means
+ * the device did not have a chain verdict to contradict. */
+hb_result_t hb_evidence_case_begin_unverified(const char *case_id, const char *name, const char *why)
 {
     if (!case_id || !case_id[0]) return HB_ERR_ARG;
     char prev_case[24], prev_name[40];
@@ -518,10 +533,14 @@ hb_result_t hb_evidence_case_begin(const char *case_id, const char *name)
     mkdir(cdir, 0777);
     FILE *cf = fopen(cpath, "w");
     if (!cf) return case_begin_restore(prev_case, prev_name, cpath, HB_ERR);
+    s_case_chain_verified = (why == NULL || why[0] == 0);
+    snprintf(s_case_chain_note, sizeof s_case_chain_note, "%s",
+             s_case_chain_verified ? "" : why);
     const int wrote = fprintf(cf, "{\"case\":\"%s\",\"unit\":\"%s\",\"name\":\"%s\",\"rules\":\"%s\","
-                    "\"parser\":\"%s\",\"fw\":\"%s\",\"anchor\":\"none\"}\n",
+                    "\"parser\":\"%s\",\"fw\":\"%s\",\"anchor\":\"none\","
+                    "\"chain_verified\":%s,\"chain_note\":\"%s\"}\n",
                 s_case, unit_id(), s_case_name, HB_RULES_VERSION, HB_PARSER_VERSION,
-                HB_FW_VERSION);
+                HB_FW_VERSION, s_case_chain_verified ? "true" : "false", s_case_chain_note);
     bool pkg_ok = wrote > 0 && fflush(cf) == 0 && fsync(fileno(cf)) == 0;
     if (fclose(cf) != 0) pkg_ok = false;
     if (!pkg_ok) {

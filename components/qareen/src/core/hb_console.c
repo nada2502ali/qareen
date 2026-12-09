@@ -285,13 +285,20 @@ static hb_result_t body_checkpoint(void *ctx, hb_effect_proof_t *p)
  * to start something new is how two cases end up sharing a number, or one carries a typo, and both are discovered at
  * the worst moment. The name is optional and short: it is for a human reading a list later, and a case with no name
  * is not broken. */
-struct case_begin_args { const char *attach; const char *name; };
+struct case_begin_args { const char *attach; const char *name; bool unverified; };
 
 static hb_result_t body_case_begin(void *ctx, hb_effect_proof_t *proof)
 {
     (void)proof;
     const struct case_begin_args *a = ctx;
-    if (a->attach) return hb_evidence_case_begin(a->attach, a->name);
+    if (a->attach) {
+        /* The labelled override: the operator has been told the chain cannot be vouched for and is opening the case
+         * anyway. The record carries that it was opened this way, with the verifier's sentence, so a case read off
+         * the card says how it was opened rather than looking like every other one. */
+        if (a->unverified) return hb_evidence_case_begin_unverified(a->attach, a->name,
+                                                                   "opened by the operator on an unverified chain");
+        return hb_evidence_case_begin(a->attach, a->name);
+    }
     return hb_evidence_case_new(a->name);
 }
 
@@ -516,21 +523,29 @@ static void run(char *line)
         return;
     }
     if (!strcmp(line, "case") && arg &&
-        (!strncmp(arg, "begin", 5) || !strncmp(arg, "attach", 6))) {
-        char word[8] = {0};
+        (!strncmp(arg, "begin", 5) || !strncmp(arg, "attach", 6) || !strncmp(arg, "unverified", 10))) {
+        /* Sixteen, not eight: "unverified" is ten characters and was cut to "unverif", so the override fell through
+         * to the generated-id path and opened a case nobody asked for. */
+        char word[16] = {0};
         const char *rest = arg;
         size_t k = 0;
         while (*rest && *rest != ' ' && k < sizeof word - 1) word[k++] = *rest++;
         while (*rest == ' ') rest++;
-        struct case_begin_args a = { NULL, rest && rest[0] ? rest : NULL };
+        struct case_begin_args a = { NULL, rest && rest[0] ? rest : NULL, false };
         char id[24] = {0};
-        if (!strcmp(word, "attach")) {
+        if (!strcmp(word, "attach") || !strcmp(word, "unverified")) {
             size_t m = 0;
             while (*rest && *rest != ' ' && m < sizeof id - 1) id[m++] = *rest++;
             while (*rest == ' ') rest++;
-            if (!id[0]) { printf("usage: case attach <id> [name]\n"); return; }
+            if (!id[0]) {
+                printf("usage: case %s <id> [name]\n", word);
+                if (!strcmp(word, "unverified"))
+                    printf("unverified opens the case although the chain cannot be vouched for; the record says so\n");
+                return;
+            }
             a.attach = id;
             a.name = rest && rest[0] ? rest : NULL;
+            a.unverified = !strcmp(word, "unverified");
         }
         if (console_write(a.attach ? "case attach" : "case begin", body_case_begin, &a)) {
             printf("case %s: begun", hb_evidence_case());
@@ -549,6 +564,26 @@ static void run(char *line)
             return;
         }
         printf("case %s, %u artifacts\n", hb_evidence_case(), (unsigned)hb_evidence_count());
+        /* How the case was opened, read from the record rather than from the flag in RAM: the card is what a reader
+         * gets next year, and a case opened on an unverified chain has to say so wherever it is read. */
+        {
+            char path[160], buf[512] = {0};
+            snprintf(path, sizeof path, "%s/cases/%s/case.json", hb_hal_storage_root(), hb_evidence_case());
+            FILE *f = fopen(path, "rb");
+            if (f != NULL) {
+                const size_t n = fread(buf, 1, sizeof buf - 1, f);
+                fclose(f);
+                buf[n] = 0;
+            }
+            if (strstr(buf, "\"chain_verified\":false") != NULL) {
+                const char *note = strstr(buf, "\"chain_note\":\"");
+                printf("chain: NOT verified - %s\n", note ? note + 14 : "no reason in the record");
+            } else if (buf[0]) {
+                printf("chain: verified at the open\n");
+            } else {
+                printf("chain: the case record cannot be read, so how this case was opened is unknown\n");
+            }
+        }
         return;
     }
     if (!strcmp(line, "manifest")) {

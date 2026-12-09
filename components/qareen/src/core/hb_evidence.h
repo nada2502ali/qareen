@@ -13,6 +13,12 @@
 // artifact.
 hb_result_t hb_evidence_init(void);
 hb_result_t hb_evidence_case_begin(const char *case_id, const char *name);
+/* The labelled override: opens the case although the chain could not be vouched for, and the case record says
+ * so in its own field. `why` is the verifier's sentence, kept in the record rather than only on the screen. */
+hb_result_t hb_evidence_case_begin_unverified(const char *case_id, const char *name, const char *why);
+/* Whether the case in force was opened on a chain the device had verified. True for every open that was not
+ * the override, and true before any case is open. */
+bool hb_evidence_case_chain_verified(void);
 /* Begins a case with a generated id and an optional name: namespace then counter, the counter from NVS. The id is
  * never taken from a person - see docs/DECISIONS.md - and the name is for a human reading a list later, so a case
  * with no name is not broken. */

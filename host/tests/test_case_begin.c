@@ -42,6 +42,20 @@ static bool name_in_package(const char *root, const char *id, const char *want)
     return strstr(got, needle) != NULL;
 }
 
+/* The same file read as a plain needle: the helper above wraps what it is given in a "name" field, and these
+ * assertions are about fields that are not the name. */
+static bool field_in_package(const char *root, const char *id, const char *needle)
+{
+    char path[256], got[512] = {0};
+    snprintf(path, sizeof path, "%s/cases/%s/case.json", root, id);
+    FILE *f = fopen(path, "rb");
+    if (!f) return false;
+    const size_t n = fread(got, 1, sizeof got - 1, f);
+    fclose(f);
+    got[n] = 0;
+    return strstr(got, needle) != NULL;
+}
+
 /* The console's other dependencies, stubbed: this suite is about the gate, not about the boot
  * decision or the token check, and a test that links half the component to ask one question hides
  * which of them refused. */
@@ -131,6 +145,20 @@ int main(void)
     snprintf(id4, sizeof id4, "%s", hb_evidence_case());
     check("a press with no name still begins a case", strcmp(id4, id3) != 0);
     check("and its id is generated too", strncmp(id4, "00000000-", 9) == 0);
+
+    /* How the case was opened is in the record, not only in RAM. An ordinary open is recorded as verified; the
+     * labelled override is the one path that records it as not, with the verifier's sentence, so a case read off the
+     * card next year says how it was opened instead of looking like every other one (Q581). */
+    check("an ordinary open records the chain as verified", field_in_package(root, id4, "\"chain_verified\":true"));
+    check("and the device agrees", hb_evidence_case_chain_verified());
+    hb_console_line("case unverified CASE-9101 operator override");
+    check("the labelled override opens a case", strcmp(hb_evidence_case(), "CASE-9101") == 0);
+    check("and the device knows the chain was not vouched for", !hb_evidence_case_chain_verified());
+    check("the record carries the flag", field_in_package(root, "CASE-9101", "\"chain_verified\":false"));
+    check("the record carries the reason", field_in_package(root, "CASE-9101", "unverified chain"));
+    hb_console_line("case begin after the override");
+    check("a later ordinary open is verified again", hb_evidence_case_chain_verified());
+    check("and its record says so", field_in_package(root, hb_evidence_case(), "\"chain_verified\":true"));
 
     printf("test_case_begin: %d passed, %d failed\n", s_pass, s_fail);
     return s_fail ? 1 : 0;
