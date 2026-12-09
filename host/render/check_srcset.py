@@ -116,6 +116,48 @@ if missing or extra:
     for p in extra:
         print(f"  host only, not in the device build: {p}")
     sys.exit(1)
+# The third list: the filesystem. The comparison above reads two hand-written lists against each other, so a file in
+# neither is invisible to it - which is the Q357 shape, where hb_baseline.c was in neither and every suite and the
+# device build were green. Every .c under the three directories is either named in the CMakeLists block or included by
+# name from a source that is (hb_manifest_gen.c is generated and compiled inside hb_board_profile.c).
+def disk_set():
+    out = set()
+    for d in ("src", "interfaces", "boards"):
+        for base, _dirs, files in os.walk(ROOT / "components/qareen" / d):
+            for f in files:
+                if f.endswith(".c"):
+                    out.add(os.path.relpath(os.path.join(base, f), ROOT / "components/qareen"))
+    return out
+
+def included_c():
+    inc = {}
+    for rel in disk_set():
+        try:
+            text = (ROOT / "components/qareen" / rel).read_text(errors="replace")
+        except OSError:
+            continue
+        for m in re.finditer(r'#\s*include\s+"([^"]+\.c)"', text):
+            inc.setdefault(m.group(1), set()).add(rel)
+    return inc
+
+disk = disk_set()
+if not disk:
+    sys.exit("check_srcset: no .c files under src, interfaces or boards - nothing was measured, so this is not a pass")
+inc = included_c()
+orphans = []
+for rel in sorted(disk - dev):
+    hosts = sorted(inc.get(os.path.basename(rel), set()))
+    if any(h in dev for h in hosts):
+        continue
+    orphans.append((rel, hosts))
+if orphans:
+    print("check_srcset: these sources are in no image - not in the CMakeLists SRCS block, and not included by a "
+          "source that is")
+    for rel, hosts in orphans:
+        why = f" (included by {', '.join(hosts)}, which is not in the block)" if hosts else ""
+        print(f"  {rel}{why}  - name it in SRCS, or include it from a source that is named")
+    sys.exit(1)
+
 # The list is printed with its reasons on every run, not only counted: an exclusion is a hole in the
 # build gate, and a hole that grows quietly is what this line exists to stop. The rule below is a speed
 # bump, not a proof - no regex reads intent - but it forces each sentence to name the binary the module
@@ -124,7 +166,8 @@ for path in sorted(exc):
     if "not in the host build" not in exc[path]:
         sys.exit(f"check_srcset: {path} is excluded without naming the binary it is not part of; "
                  f"say 'not in the host build' and why")
-print(f"srclist: {len(host)} sources compile on the host, {len(dev)} in the device build, "
+print(f"srclist: {len(disk)} .c files under src, interfaces and boards, {len(disk - dev)} of them compiled "
+      f"inside another source; {len(host)} sources compile on the host, {len(dev)} in the device build, "
       f"{len(exc)} excluded from the host build:")
 for path in sorted(exc):
     print(f"  {path}  ({exc[path]})")
