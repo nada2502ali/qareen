@@ -67,6 +67,19 @@ page with a derived number in it.
 directions: the checker refuses an unknown page with markers, and refuses a table row whose page has no
 markers. A record cannot become live status by editing one file.
 
+## 6. Found after the review, while starting step 1: the frame count is not a property of the tree
+
+The review's fix for flaw 1 was one derivation used twice. Starting it measured the thing: `./render
+scenes` answers 24 and `./render apps` answers 16, and a full sweep writes 48 frames for its last board
+while printing 275 over five boards - 55 apiece. So the per-board count depends on what each board's
+fixtures render, which is a fact about a run, not about the source. No derivation that reads the tree
+reproduces it, and a page quoting it will drift by design.
+
+**Fix, and it is the plan's own rule:** the frame count leaves the page. "The sweep is green on every
+board the manifests declare, excluding any board with no panel size" is true, checkable from the
+manifests, and cannot go stale. What a reader loses is a number; what he stops reading is a number that
+was wrong in his favour.
+
 ## What survives the review
 
 - Decision 1 (a closed list of live-status pages) and decision 2 (one live ordering, one roadmap, one

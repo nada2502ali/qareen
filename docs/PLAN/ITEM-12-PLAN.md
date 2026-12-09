@@ -51,11 +51,15 @@ header and whose docstring records why a hand-written count is not worth having.
 - The values are computed from what the tree holds, never by running the command that prints them:
   running `make tests` from inside `make tests` is recursion, and a checker that runs the sweep to learn
   the frame count costs a sweep on every push. Suite count and gate count come from the Makefile's own
-  lists. The frame count comes from `host/render/frame_count.py`, which reads the renderer's tables from
-  the source, applies the manifests' panel-size rule (the sweep skips a board with no panel size) and
-  adds the per-app fixture frames the sweep renders - one derivation used twice, because `sweep.sh`
-  asserts its own rendered count against the same script. If the two ever disagree the sweep fails, not
-  the page.
+  lists. **The frame count leaves the pages.** Measured while starting step 1: `./render scenes` answers
+  24 and `./render apps` answers 16, so a board's frames are not `scenes + apps` - the last board of a
+  full sweep wrote 48 frames and the sweep printed 275 over five boards, which is 55 apiece, so the
+  per-board count depends on what each board's fixtures render. That is a property of a run, not of the
+  tree, and no source derivation reproduces it without running the sweep. A page that quotes it will
+  drift by design, so the page stops quoting it: "the sweep is green on every board the manifests
+  declare, excluding any board with no panel size" is true, checkable by reading the manifests, and
+  cannot go stale. This is the plan's own rule - a number no derivation can reach leaves the page -
+  applied to the number the plan was written to keep.
 - Per-target numbers (`applayer: 5 cases, 22 checks`) are rows too, read from the target's own case and
   check tables as data. A target whose numbers cannot be read as data leaves the block, and its number
   leaves the page with it.
@@ -79,8 +83,9 @@ keeps this from growing a hand-maintained exception list.
 
 ## Steps
 
-1. `host/render/frame_count.py`: the derivation, reading the tables from source, with the panel-size
-   rule and the fixture frames; `sweep.sh` asserts its rendered count against it.
+1. The derivable values only: suite count and gate count from the Makefile's lists, effect count from
+   the enum, board and app and scene counts from the manifests and the registries. The frame count is
+   not one of them and is removed from the page instead.
 2. `gen_docs_counts.py` with the table, `--check`/`--write`, the four plants above, and a self-test.
 3. The blocks in `GATES.md`, `UI/REFERENCE-CHECKS.md`, `PHASES.md` and `PLAN-MASTER.md`, each number
    replaced in place by a reference to the block. No sentence is deleted: a sentence that exists only to
@@ -89,7 +94,9 @@ keeps this from growing a hand-maintained exception list.
 5. `PHASES.md`'s board table corrected from the tree.
 6. `doc-counts` gate in the fast set; `make tests` and `push.sh` green; review; queue row closed.
 
-The plan review (`docs/PLAN/ITEM-12-PLAN-REVIEW.md`) found five flaws, four of them in the derivation this
+The plan review (`docs/PLAN/ITEM-12-PLAN-REVIEW.md`) found five flaws, and starting step 1 found a sixth
+that the review could not: the frame count is a property of a run rather than of the tree, so it leaves
+the page instead of being derived, four of them in the derivation this
 plan rests on - the frame count was not derivable the way the first draft said, the gate had a hidden
 order dependency, the prose step would have deleted arguments, and the `applayer` number was left out.
 The plan above is the amended one.
