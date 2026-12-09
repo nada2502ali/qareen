@@ -142,6 +142,11 @@ hb_result_t hb_netmgr_set_xfer(bool on)
 
 hb_result_t hb_netmgr_join(const char *ssid, const char *pass)
 {
+    return hb_netmgr_join_bssid(ssid, pass, NULL);
+}
+
+hb_result_t hb_netmgr_join_bssid(const char *ssid, const char *pass, const uint8_t bssid[6])
+{
     if (!ssid || !ssid[0]) return HB_ERR_ARG;
     if (hb_hal_radio_wifi_mode("netmgr", s_ap ? WIFI_MODE_APSTA : WIFI_MODE_STA) != HB_OK) {
         HB_LOGW("net", "join refused: the radio is held by %s", hb_hal_radio_owner());
@@ -149,14 +154,16 @@ hb_result_t hb_netmgr_join(const char *ssid, const char *pass)
     }
     /* Same reason as the AP path: a failed configuration write must not leave the radio
      * held by a join that never happened (Q105). */
-    if (hb_hal_wifi_sta_config(ssid, pass) != HB_OK) {
+    if (hb_hal_wifi_sta_config(ssid, pass, bssid) != HB_OK) {
         hb_hal_radio_wifi_stop("netmgr");
         return HB_ERR;
     }
     if (hb_hal_radio_wifi_start("netmgr") != HB_OK) return HB_ERR;
     hb_config_set_str("sta_ssid", ssid);
     s_joined = true;
-    HB_LOGI("net", "joining %s", ssid);
+    HB_LOGI("net", "joining %s (%02x:%02x:%02x:%02x:%02x:%02x)", ssid,
+            bssid ? bssid[0] : 0, bssid ? bssid[1] : 0, bssid ? bssid[2] : 0,
+            bssid ? bssid[3] : 0, bssid ? bssid[4] : 0, bssid ? bssid[5] : 0);
     return HB_OK;
 }
 

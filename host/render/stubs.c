@@ -297,9 +297,21 @@ hb_result_t hb_netmgr_effect_xfer_off(void *ctx, hb_effect_proof_t *p) { (void)c
 hb_result_t hb_web_start(void) { return HB_OK; }
 void hb_web_stop(void) {}
 bool hb_web_running(void) { return false; }
+/* Q422: the join state the page must be honest about. A device that has joined transmits, and the harness could
+ * only ever render the listening state, so the sentence "nothing is transmitted" was the only one any frame proved.
+ * HB_FAKE_JOINED=1 is the fixture for the other state; it says nothing about whether a join succeeds on a device. */
 hb_result_t hb_netmgr_join(const char *ssid, const char *pass) { (void)ssid; (void)pass; return HB_ERR_NO_HW; }
+hb_result_t hb_netmgr_join_bssid(const char *ssid, const char *pass, const uint8_t bssid[6])
+{
+    (void)ssid; (void)pass; (void)bssid;
+    return HB_ERR_NO_HW;
+}
 hb_result_t hb_netmgr_forget(void) { return HB_OK; }
-bool hb_netmgr_joined(void) { return false; }
+bool hb_netmgr_joined(void)
+{
+    const char *j = getenv("HB_FAKE_JOINED");
+    return j && j[0] == '1';
+}
 const char *hb_netmgr_ip(void) { return "--"; }
 
 // The device half of the boot check reads the card. The harness has no card, so

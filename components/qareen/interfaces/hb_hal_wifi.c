@@ -95,13 +95,19 @@ hb_result_t hb_hal_wifi_ap_config(const char *ssid, const char *pass, uint8_t ch
     return esp_wifi_set_config(WIFI_IF_AP, &c) == ESP_OK ? HB_OK : HB_ERR;
 }
 
-hb_result_t hb_hal_wifi_sta_config(const char *ssid, const char *pass)
+hb_result_t hb_hal_wifi_sta_config(const char *ssid, const char *pass, const uint8_t bssid[6])
 {
     if (!ssid || !ssid[0]) return HB_ERR_ARG;
     wifi_config_t c;
     memset(&c, 0, sizeof c);
     snprintf((char *)c.sta.ssid, sizeof c.sta.ssid, "%s", ssid);
     if (pass) snprintf((char *)c.sta.password, sizeof c.sta.password, "%s", pass);
+    /* Q422: the driver joins the BSSID it is given. Without this the SSID is the only thing the station is told, and
+     * the AP that answers may be any AP carrying that name. */
+    if (bssid) {
+        memcpy(c.sta.bssid, bssid, 6);
+        c.sta.bssid_set = 1;
+    }
     return esp_wifi_set_config(WIFI_IF_STA, &c) == ESP_OK ? HB_OK : HB_ERR;
 }
 

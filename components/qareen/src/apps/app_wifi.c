@@ -50,6 +50,19 @@ static bool s_chart_on = true;
  * share a 240 px panel without starving the options to two rows of ten, so the
  * list lives behind the Results row and the box shows one of them at a time. */
 static uint8_t s_mode;   /* 0 options, 1 access point list */
+/* Q422: what this page may say about the radio, derived from the radio's mode rather than written once. A monitor
+ * scan transmits nothing; a join associates and transmits. The page said "RX ONLY" and "Passive: listen only" in
+ * both states, over a Join option that associates - a sentence the device could not support, next to the control
+ * that falsified it. */
+static const char *mode_chip(void) { return hb_netmgr_joined() ? "STA" : "RX ONLY"; }
+static uint32_t mode_colour(void) { return hb_netmgr_joined() ? HB_C_OK : HB_C_TXT2; }
+static const char *mode_line(void)
+{
+    return hb_netmgr_joined() ? "Joined: this device transmits." : "Passive scan. Nothing is transmitted.";
+}
+static const char *mode_detail(void) { return hb_netmgr_joined() ? "STA: associated" : "Passive: listen only"; }
+static const char *mode_option(void) { return hb_netmgr_joined() ? "joined (transmits)" : "passive scan"; }
+
 static lv_obj_t *s_body;
 static char s_results[24] = "none yet";
 
@@ -233,6 +246,8 @@ static void poll_cb(lv_timer_t *t)
      * busy flag. The stop button used to set IDLE itself, one press after a scan it had not
      * stopped. */
     if (s_box) {
+        /* Q422: the chip is the mode, not a constant. A join that lands while the page is open moves it. */
+        if (!s_busy) hb_appbox_set_state(s_box, mode_chip(), mode_colour());
         if (s_busy) {
             if (!s_shown_busy || s_stopping) {
                 hb_appbox_set_state(s_box, s_stopping ? "STOPPING" : "SCANNING", HB_C_WARN);
@@ -287,9 +302,14 @@ static void join_cb(lv_event_t *e)
         say(b, HB_C_WARN);
         return;
     }
-    hb_result_t r = hb_netmgr_join(s_picked.ssid, NULL);
+    /* Q422: the access point picked, by BSSID. Joining by SSID alone let the driver choose, so the AP whose signal,
+     * channel and security the person was reading was not necessarily the AP they associated with. */
+    hb_result_t r = hb_netmgr_join_bssid(s_picked.ssid, NULL, s_picked.bssid);
     char b[80];
-    if (r == HB_OK) snprintf(b, sizeof(b), "joining %s", s_picked.ssid);
+    if (r == HB_OK)
+        snprintf(b, sizeof(b), "joining %s %02x:%02x:%02x:%02x:%02x:%02x", s_picked.ssid,
+                 s_picked.bssid[0], s_picked.bssid[1], s_picked.bssid[2],
+                 s_picked.bssid[3], s_picked.bssid[4], s_picked.bssid[5]);
     else snprintf(b, sizeof(b), "cannot join %s (%d)", s_picked.ssid, (int)r);
     say(b, r == HB_OK ? HB_C_OK : HB_C_WARN);
 }
@@ -357,7 +377,7 @@ static void chart_cb(lv_event_t *e)
 
 static lv_obj_t *view(lv_obj_t *parent)
 {
-    s_box = hb_appbox_begin(parent, "RX ONLY", "wifi");
+    s_box = hb_appbox_begin(parent, mode_chip(), "wifi");
     lv_obj_t *body = hb_appbox_body(s_box);
 
     // The chart sits at the top of the content region and can be switched off
@@ -442,11 +462,10 @@ static void show_options(void)
         { "Auto",    AUTO_NAME[s_auto],            HB_OPT_CHOICE,  cycle_cb,   &s_auto },
         { "Chart",   s_chart_on ? "on" : "off",    HB_OPT_TOGGLE,  chart_cb,   NULL },
         { "Band",    "2.4 GHz",                    HB_OPT_READOUT, NULL,       NULL },
-        { "Mode",    "passive only",               HB_OPT_LOCKED,  NULL,       NULL },
+        { "Mode",    mode_option(),                HB_OPT_READOUT, NULL,       NULL },
     };
     hb_appbox_options(s_box, opts, (uint8_t)(sizeof opts / sizeof opts[0]));
-    hb_appbox_footer2(s_box, "Passive scan. Nothing is transmitted.",
-                      "Passive: listen only", HB_C_TXT2);
+    hb_appbox_footer2(s_box, mode_line(), mode_detail(), mode_colour());
 }
 
 /* The access point list, with the whole content region to itself. One row, so the

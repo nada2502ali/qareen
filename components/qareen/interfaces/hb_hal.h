@@ -120,7 +120,9 @@ hb_result_t hb_hal_wifi_ready(void);
 hb_result_t hb_hal_wifi_mac(bool ap, uint8_t out[6]);
 hb_result_t hb_hal_wifi_ap_config(const char *ssid, const char *pass, uint8_t channel,
                                   uint8_t max_conn);
-hb_result_t hb_hal_wifi_sta_config(const char *ssid, const char *pass);
+/* Q422: bssid is the access point to join, or NULL for whichever answers to the SSID. A non-NULL bssid is set in the
+ * station config as a pinned BSSID, which is what makes "join the one I picked" true. */
+hb_result_t hb_hal_wifi_sta_config(const char *ssid, const char *pass, const uint8_t bssid[6]);
 /* One radio, one owner. A second requester gets HB_ERR_BUSY rather than a
  * half-working radio.
  *
