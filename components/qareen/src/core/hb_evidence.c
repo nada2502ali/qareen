@@ -913,6 +913,7 @@ hb_result_t hb_evidence_checkpoint_write(const uint8_t *blob, size_t len, char *
         if (why) snprintf(why, wn, "no case is open, so there is no head to checkpoint");
         return HB_ERR_NOCASE;
     }
+    chain_load();   /* this case's chain, not the previous case's: the same rule the other readers follow */
     if (!chain_agrees_with_card(s_chain.count, s_chain.head)) {
         if (why) snprintf(why, wn, "the chain on the card is not the chain this device holds, so a checkpoint "
                           "now would attest to a head this device cannot see");
