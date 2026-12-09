@@ -3727,3 +3727,34 @@ holds for sealed artefacts too.
 Cost to reverse: containers written by this decision cannot be read by a build without it, and the nonce and version
 in the header are what a later scheme would have to keep honouring. The alternative - sealing later, after artefacts
 are on cards in the field - is the one that cannot be reversed at all.
+
+## D135 - a tool the board cannot run is hidden and counted; a tool that refuses is recorded
+
+Item 25's fifth piece: the filtered tool library "with every refusal recorded". Read at 602b127, the filter already
+has two surfaces, and they must not be conflated - that conflation is what would make the record noise.
+
+**Capability filtering hides, and counts.** `hb_caps_app_available()` (hb_caps.c:93) decides whether this board gets
+an app at all, the launcher skips what it refuses (screen_home.c:176) and counts what it skipped
+(`hb_caps_hidden_count()`, hb_caps.c:102, screen_home.c:154), and the count is what the note carries. Nothing was
+asked for on that path: the tile was never drawn, so no person asked and there is nothing to refuse.
+
+**A launch that is refused is recorded and named.** `hb_app.c` keeps the last refusal sentence for the page (Q364)
+and answers six distinct refusal codes (Q193), logging each with the id and the reason (hb_app.c:90-105, :153-167).
+That is the path a record belongs on, because a person asked for a tool and the device said no.
+
+Decision:
+
+1. The two surfaces stay separate. Hidden means the board cannot run it and nobody asked; refused means somebody
+   asked and the answer was no.
+2. Every refusal is recorded, with which of the six codes it was and the id it refused. A refusal that reaches the
+   page without reaching the record is the failure this decision exists to prevent, because the page is a moment and
+   the record is the evidence.
+3. Hiding is counted, not recorded as a refusal. The count is already carried for the note; a refusal line for a
+   request nobody made would make the refusal record unreadable, and an unreadable record is how a real refusal gets
+   lost among false ones.
+4. The filter reads capability, not the manifest of the moment: `hb_caps_app_available()` is the one place a board's
+   answer lives, so a tool cannot be available in one surface and refused in another.
+
+Cost to reverse: an operator who wants to know what a board *could* run reads the capability register rather than the
+refusal log, and the log stops being a list of everything the device lacks. That is the point: the log is what
+happened, not what could not.
