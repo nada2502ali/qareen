@@ -1,5 +1,10 @@
 // Q357: the only writer of HB_EFFECT_BASELINE_SET.
 //
+// Row 11r, decided 2026-12-09: nothing in the tree calls it, so the baseline is a constant for the life of the
+// boot, which is what its RAM-only design already said. The other branch the row offered - the scan path records
+// what it saw - needs a surface that shows a scan result and an operator action on it, and neither exists. Until
+// one does, this is the constant, and host/tests/callers-baseline.txt carries the entry that says so.
+//
 // It is not in hb_detect.c because that file is dependency-free on purpose - it is what test_detect links and
 // the rule vectors are its contract - and this needs the gate. Measured: putting it there made that suite link
 // hb_sys.c and fail on heap_caps_get_free_size, hb_hal_power_battery and hb_hal_board_psram_total_kb.
