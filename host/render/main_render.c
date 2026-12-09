@@ -1695,6 +1695,22 @@ int main(int argc, char **argv)
         return fail ? 1 : 0;
     }
 
+    // "typed <app>": N9. Type HB_TYPE into the focused field of an app through the indevs HB_BOARD declares and
+    // print what the field holds. With HB_POLL_COST_MS=1 the poll takes a millisecond, as an I2C read does.
+    if (argc > 2 && !strcmp(argv[1], "typed")) {
+        const hb_app_t *a = hb_app_find(argv[2]);
+        if (a && a->perms) hb_perm_grant(a->perms);
+        hb_ui_open_app(argv[2]);
+        settle(400);
+        hb_input_indev_init_for(hb_profile_by_id(getenv("HB_BOARD")));
+        hb_input_indev_attach_group(hb_ui_group());
+        printf("typed|indev=%s\n", hb_input_indev_kind());
+        for (int i = 0; i < 60; i++) { lv_tick_inc(10); lv_timer_handler(); }
+        lv_obj_t *f = lv_group_get_focused(hb_ui_group());
+        printf("typed|field=%s\n", f && lv_obj_check_type(f, &lv_textarea_class) ? lv_textarea_get_text(f) : "(no field)");
+        return 0;
+    }
+
     // "editing <app>": N8. An app that puts the shared group in edit mode must hand it back. Open it, leave by
     // Home, turn the encoder one detent and read whether the group is still editing and whether focus moved.
     // In edit mode an encoder changes the focused object's value instead of moving focus, so a group left

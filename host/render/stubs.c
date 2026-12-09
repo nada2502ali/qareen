@@ -214,6 +214,10 @@ void hb_hal_input_poll(hb_input_state_t *out)
 {
     if (!out) return;
     memset(out, 0, sizeof *out);
+    /* N9: on the device a poll is an I2C read and takes real time, so the tick moves while it runs. HB_POLL_COST_MS
+     * lets the harness say how long; without it the host poll is instant and the two indevs always agree on
+     * the tick, which is the one condition under which the reader's cache cannot fail. */
+    if (getenv("HB_POLL_COST_MS")) lv_tick_inc((uint32_t)atoi(getenv("HB_POLL_COST_MS")));
     if (!s_type) return;
     /* A key goes down and comes up: a surface that stays pressed for the whole word is one press as far as a widget
      * is concerned, and it typed one letter and stopped. */

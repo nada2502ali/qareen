@@ -127,6 +127,7 @@ GATES := \
   reach="python3 ../tests/check_reach.py" \
   token="bash token_proof.sh" \
   editing="bash editing_proof.sh" \
+  typed="bash typed_proof.sh" \
   caps="python3 ../tests/check_caps.py" \
   queue="python3 ../tests/check_queue.py" \
   release="python3 ../tests/check_release.py" \

@@ -16,26 +16,34 @@
 static lv_indev_t *s_encoder;
 static lv_indev_t *s_keypad;
 static hb_reader_out_t s_last;
-static uint32_t s_last_tick;
 static bool s_last_valid;
+/* Which indevs have already been handed the cached sample. */
+static bool s_seen[2];
+enum { WHO_ENCODER = 0, WHO_KEYPAD = 1 };
 
-static const hb_reader_out_t *poll_once(void)
+/* N9: the cache used to be keyed on lv_tick_get(). The two indevs are separate timers, and the tick is read
+ * before the HAL poll that takes real time on the device (an I2C read), so the second indev could see a later
+ * millisecond, poll again, and find nothing: the first indev got the key and the keypad, which owns it, got an
+ * empty poll. The harness reproduced it with a poll that costs 1 ms: a word typed on a T-Deck arrived as an empty
+ * field. The cache is now keyed on who has read it. A new sample is taken when the asking indev has already
+ * seen the current one, so each indev sees each sample exactly once, whatever the clock does between them. */
+static const hb_reader_out_t *poll_once(int who)
 {
-    const uint32_t now = lv_tick_get();
-    if (!s_last_valid || now != s_last_tick) {
+    if (!s_last_valid || s_seen[who]) {
         hb_input_state_t st;
         hb_hal_input_poll(&st);
         hb_reader_map(&st, &s_last);
-        s_last_tick = now;
         s_last_valid = true;
+        s_seen[0] = s_seen[1] = false;
     }
+    s_seen[who] = true;
     return &s_last;
 }
 
 static void encoder_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
 {
     (void)indev;
-    const hb_reader_out_t *o = poll_once();
+    const hb_reader_out_t *o = poll_once(WHO_ENCODER);
     data->enc_diff = o->ticks;
     /* A key event belongs to the keypad indev. On a board with both (the T-Deck declares a trackball and carries a
      * keyboard) reporting the same press here as well sends LV_KEY_ENTER to the focused widget, which submitted the
@@ -49,7 +57,7 @@ static void encoder_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
 static void keypad_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
 {
     (void)indev;
-    const hb_reader_out_t *o = poll_once();
+    const hb_reader_out_t *o = poll_once(WHO_KEYPAD);
     data->continue_reading = false;
     data->key = 0;
     data->state = LV_INDEV_STATE_RELEASED;
