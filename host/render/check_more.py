@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Q303/Q305: a count row says what it counts, and only the page's own list sits at the top.
+"""Q303 closed/Q305: a count row says what it counts, and only the page's own list sits at the top.
 
 Usage: check_more.py <board> <many.layout> <few.layout> <nest.layout>
 

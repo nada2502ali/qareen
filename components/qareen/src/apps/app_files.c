@@ -59,7 +59,7 @@ static void list_dir(const char *path, int depth)
 {
     DIR *d = opendir(path);
     if (!d) {
-        /* Q303: this file draws "Storage is not mounted." for the unmounted case and drew nothing at all for a
+        /* Q303 closed: this file draws "Storage is not mounted." for the unmounted case and drew nothing at all for a
          * directory it could not open, which on this page is indistinguishable from an empty folder. */
         hb_app_row(s_body, "Folder", "cannot be opened", HB_C_WARN);
         return;
@@ -68,7 +68,7 @@ static void list_dir(const char *path, int depth)
     int shown = 0, total = 0;
     while ((e = readdir(d)) != NULL) {
         if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
-        /* Q303: this buffer cut the name at 24 characters, so an entry with a longer name could not be
+        /* Q303 closed: this buffer cut the name at 24 characters, so an entry with a longer name could not be
          * stat'ed and vanished from the page without a word - the fixture's 30-character pcap was the 25th
          * file in a directory the page called 24. A path is built from the whole name now. */
         char full[512];

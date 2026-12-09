@@ -42,7 +42,7 @@ The same work by both numbers, every open register row the queue names:
 | --- | --- | --- | --- |
 | a closed finding | defect, small | 7, 30 | a state-hidden item still records a change |
 | Q279 | unknown | 27 | the log's durability, which only a card can settle |
-| Q303 | defect, small | 30 | two surfaces answer "which apps are on this device" differently |
+| Q303 closed | defect, small | 30 | two surfaces answer "which apps are on this device" differently |
 | Q350 | defect, small | 9a | the band lights the radio glyphs from state, never from the owner it names |
 | Q351 | defect, small | 9b | a refused START is silent on the boards that ship first |
 | Q352 | defect, medium | 9b | five app-level refusals say nothing on the glass |
@@ -61,7 +61,7 @@ Q353 closed is named by five queue items and Q357 by three. That is the one plac
 ## 4. Where the queue counts work the register has already settled
 
 - Item 1 is closed at `5ae318e` and Q307 is closed at `d630462`; the queue keeps both rows in place rather than deleting them, which is the shape to keep.
-- The three rows the queue's defect table calls "what is left" carry the register's own verdicts: a closed finding defect small against "narrowed, not closed", Q279 unknown against "open, hardware", Q303 defect small against "residual". The queue's state words are the better statement of a closed finding, because the register's `small` says how big the work is and the queue says how much of it is proved.
+- The three rows the queue's defect table calls "what is left" carry the register's own verdicts: a closed finding defect small against "narrowed, not closed", Q279 unknown against "open, hardware", Q303 closed defect small against "residual". The queue's state words are the better statement of a closed finding, because the register's `small` says how big the work is and the queue says how much of it is proved.
 - The queue's defect paragraph says nine rows closed this morning and that two of the nine are still open in the register. The register shows one: a closed finding, defect small, a failed log open is silent while the page says "persist: on". The queue's "two" is a typed count of the same family as the register's own header, and it is one off.
 - Q279 is the case that matters for the plan. The register's verdict is `unknown`: it cannot be decided from the tree and needs a measurement on a card. The queue gives it item 27, six measurements. Both are right and they are different claims: the register says the row cannot close from the tree, the queue says the measurement is work. Item 27 should say it is a measurement task so the two files read as one statement.
 - The register's three `not a defect` rows and eighteen `unknown` rows are not queue items and should not become any. If a list here is to shrink, it is not the queue that shrinks.

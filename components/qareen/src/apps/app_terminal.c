@@ -4,6 +4,7 @@
 #include "hb_hal.h"
 #include "hb_scope.h"
 #include "hb_perm.h"
+#include "hb_caps.h"
 #include "hb_app.h"
 #include "hb_event.h"
 #include "hb_ui.h"
@@ -44,8 +45,17 @@ static void cmd_apps(void)
 {
     for (size_t i = 0; i < hb_app_count(); i++) {
         const hb_app_t *a = hb_app_at(i);
-        out("%-10s %-12s %s\n", a->id, hb_cat_name(a->cat),
-            hb_app_state(a->id) == HB_APP_RUNNING ? "running" : "stopped");
+        /* Q303 closed: this list walked the registry and nothing else, so `apps` named an app the runtime could not
+         * back - files on a board with no storage - while the launcher had already dropped it. Two surfaces, one
+         * question, and the operator met "Storage is not mounted." one surface too late. The launcher's predicate is
+         * the one that answers it, so this surface asks the same function and marks what the board cannot back
+         * instead of listing it as if it could. Marked rather than hidden: an operator who typed `apps` is asking
+         * what the device carries, and an app that is present and unavailable is a different answer from an app
+         * that is not there. */
+        const bool avail = hb_caps_app_available(a->id);
+        out("%-10s %-12s %s%s\n", a->id, hb_cat_name(a->cat),
+            hb_app_state(a->id) == HB_APP_RUNNING ? "running" : "stopped",
+            avail ? "" : "  (this board cannot back it)");
     }
 }
 
@@ -89,7 +99,7 @@ static void cmd_logs(void)
         out("%s %s\n", e.tag, e.msg);
         shown++;
     }
-    /* Q303: six lines of a ring that holds up to 160, and the terminal said nothing about the rest. */
+    /* Q303 closed: six lines of a ring that holds up to 160, and the terminal said nothing about the rest. */
     char more[40];
     const char *m = hb_app_list_more_str(more, sizeof more, "logs", (int)shown, (int)hb_log_count());
     if (m[0]) out("%s\n", m);

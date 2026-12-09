@@ -306,7 +306,7 @@ static void refresh(void)
                  (unsigned)s_bss[i].n);
         hb_app_row(s_list, "BSS seen", b, HB_C_TXT2);
     }
-    /* Q303: three rows of up to eight, and the page said nothing about the five it left out.
+    /* Q303 closed: three rows of up to eight, and the page said nothing about the five it left out.
      * Q305 review: two lists on one page, so each count is drawn where its own rows end and names them; the row
      * no longer moves to the top, where it described the list underneath it. */
     hb_app_list_more(s_list, "More BSS", s_nbss < 3 ? s_nbss : 3, s_nbss);

@@ -823,7 +823,7 @@ static const char *app_fixture(const char *id)
             "assessment-2026-12-08T0112.pcap", "case-0001-notes.txt", "handshake-lab.pcapng",
             "scope-token.json", "log-2026-12-08.txt",
         };
-        /* Q303: the page draws 14 rows and used to say nothing about the rest. A fixture of five files could
+        /* Q303 closed: the page draws 14 rows and used to say nothing about the rest. A fixture of five files could
          * not tell a page that counts from a page that draws a constant, so the default is now more entries
          * than the page holds and the frame shows the count row. HB_FILES_FEW is the other direction: three
          * files, everything drawn, and the count row must be absent - the half that gets forgotten is the one

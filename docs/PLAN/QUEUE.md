@@ -39,7 +39,7 @@ this queue depend on.
 | --- | --- | --- |
 | a closed finding | narrowed, not closed | the decision is proved; the path from a state hide to the glass is not, and its own plant did not reproduce |
 | Q279 | open, hardware | every log line is `fprintf` then `fflush` inside the mutex, on the same card the record needs; unmeasured on a card |
-| Q303 | residual | the files page is measured in both directions; Defense and Terminal have the count row but no fixture fills their lists, so two of the three surfaces have no frame |
+| Q303 closed | residual | the files page is measured in both directions; Defense and Terminal have the count row but no fixture fills their lists, so two of the three surfaces have no frame |
 | Q282 closed, Q299 closed | verification owed | open because the auditor has not re-read them yet, not because they are believed wrong |
 | bare archive | 15 of 20 suites | until `make vendor` runs; loud and therefore honest, and it belongs in the docs as the first step after a fresh unpack |
 | the two gate holes the evaluation found | already in the queue | E3 and E5 asking about a row where the thing on screen is a tile (item 9), and the intro frames being byte-identical in the harness (the note in band 3) |
@@ -797,7 +797,7 @@ the check that decides whether any of the above is a product.
 ### Band 6: keep visible, not work now
 **30. The residual and unverified rows.** `tree` **State:** open.
 a closed finding: the path from a state hide to the glass is unproven and its plant did not reproduce, so it stays open and a
-report that calls it closed is to be corrected - item 7 is what closes it. Q303: Defense and Terminal need a fixture
+report that calls it closed is to be corrected - item 7 is what closes it. Q303 closed: Defense and Terminal need a fixture
 that fills their lists before their count rows count. Q282 closed and Q299 closed are open because the auditor has not re-read them
 yet, not because they are believed wrong: that is verification owed, and it is not counted as work above. Q307 is
 closed at `d630462` and its row is kept in band 1. And the audit's unread faces will produce more; they land here

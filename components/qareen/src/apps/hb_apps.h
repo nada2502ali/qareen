@@ -42,7 +42,7 @@ lv_obj_t *hb_app_body_last(void);
 /* Q397: settle a scrolled body onto a line boundary, the same call the scroll-end event makes. */
 void hb_app_body_snap(lv_obj_t *body);
 #endif
-/* Q303: the one wording for "this list is longer than the page". The string form is for surfaces that draw text
+/* Q303 closed: the one wording for "this list is longer than the page". The string form is for surfaces that draw text
  * rather than rows (the terminal), the row form for bodies; both say nothing when nothing was left out. */
 const char *hb_app_list_more_str(char *buf, size_t n, const char *subject, int shown, int total);
 void hb_app_list_more(lv_obj_t *body, const char *subject, int shown, int total);

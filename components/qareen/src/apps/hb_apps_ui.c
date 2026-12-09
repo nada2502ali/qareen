@@ -368,7 +368,7 @@ lv_obj_t *hb_app_body_last(void) { return s_body; }
 #endif
 int hb_app_hidden_px(void) { return s_hidden_px; }
 
-/* Q303: a page that draws a fraction of a list and says nothing reads as a complete list - the file browser
+/* Q303 closed: a page that draws a fraction of a list and says nothing reads as a complete list - the file browser
  * showed 14 of 25 rows, the terminal 6 of 160, defense 3 of up to 8, and not one of them said so. One wording,
  * one helper, so the four pages cannot drift apart. The count comes from the walk that drew the rows; a second
  * walk of a directory is a second answer, and two answers can disagree. */

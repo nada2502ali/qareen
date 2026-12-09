@@ -325,7 +325,7 @@ done
   done
 done
 
-# Q303: a page that draws a fraction of a list has to say so, and a page that draws all of it has to say
+# Q303 closed: a page that draws a fraction of a list has to say so, and a page that draws all of it has to say
 # nothing. Q305 review added the case a flat fixture could not see: three entries at the top, one of them a
 # folder of twenty, so the page's own listing has nothing to say and the nested one has plenty - and the
 # nested row must not take the top of the page. Three frames per board, all from the tree, all asserted.
@@ -341,7 +341,7 @@ for b in $BOARDS; do
   HB_BOARD=$b HB_FILES_FEW=1 HB_OUT_DIR=/tmp/hb-q303/few ./render app files >/dev/null 2>&1 || ok=0
   HB_BOARD=$b HB_FILES_NEST=1 HB_OUT_DIR=/tmp/hb-q303/nest ./render app files >/dev/null 2>&1 || ok=0
   if [ "$ok" = 0 ]; then
-    echo "FAIL $b: Q303 a files frame was refused"; fail=$((fail+1))
+    echo "FAIL $b: Q303 closed a files frame was refused"; fail=$((fail+1))
   elif ! python3 check_more.py "$b" /tmp/hb-q303/many/app-files.layout \
        /tmp/hb-q303/few/app-files.layout /tmp/hb-q303/nest/app-files.layout; then
     fail=$((fail+1))
