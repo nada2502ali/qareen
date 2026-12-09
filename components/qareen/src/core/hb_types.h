@@ -138,7 +138,7 @@ static inline const char *hb_result_name(hb_result_t r)
     case HB_ERR_PERM:                return "permission not granted";
     case HB_ERR_STATE:               return "wrong state";
     case HB_ERR_NOMEM:               return "out of memory";
-    case HB_ERR_NO_HW:               return "no hardware (no card)";
+    case HB_ERR_NO_HW:               return "no hardware on this board";
     case HB_ERR_SCOPE:               return "no valid scope";
     case HB_ERR_BUSY:                return "busy";
     case HB_ERR_ARG:                 return "bad argument";

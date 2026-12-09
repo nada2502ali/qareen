@@ -24,7 +24,7 @@ static void refresh(void)
         hb_app_note(s_body, b, HB_C_WARN);
     }
     char c[64];
-    snprintf(c, sizeof(c), "card: %lu B, %lu lines",
+    snprintf(c, sizeof(c), "volume: %lu B, %lu lines",
              (unsigned long)hb_log_file_bytes(), (unsigned long)hb_log_file_lines());
     hb_app_note(s_body, c, HB_C_TXT2);
     for (size_t i = 0; i < 9; i++) {

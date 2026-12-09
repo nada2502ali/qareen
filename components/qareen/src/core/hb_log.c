@@ -1,4 +1,5 @@
 #include "hb_log.h"
+#include "hb_config.h"
 #include "hb_hal.h"
 #include <stdio.h>
 #include <stdarg.h>
@@ -104,7 +105,11 @@ void hb_log_init(void)
     memset(s_ring, 0, sizeof(s_ring));
     s_head = s_count = 0;
     s_seq = s_dropped = 0;
-    s_persist = false;
+    /* Q577: persistence is on unless the operator turned it off, and the switch is remembered. A log that started
+     * off, forgot the switch every reboot and kept twenty minutes in RAM that died with the power contradicted the
+     * product's one claim - that it records what happened and can show it later. A default that loses evidence is not
+     * a preference with a setting in front of it. */
+    s_persist = hb_config_get_i32("log_persist", 1) != 0;
     s_blocked = false;   /* a fresh init is a fresh state: the flag survived a re-init and the next section
                           * started blocked for a reason that belonged to the section before it */
     /* Q557: the same rule as the line above, applied to the rest of the state it names. These four survived a
@@ -122,6 +127,9 @@ void hb_log_set_persist(bool on)
 {
     if (xSemaphoreTake(s_lock, portMAX_DELAY) != pdTRUE) return;
     s_persist = on;
+    /* Q577: the switch survives the boot that follows it. Its result is not swallowed: a store that will not take
+     * the setting is a log that will come back on next boot, and the page reads the setting it just set. */
+    (void)hb_config_set_i32("log_persist", on ? 1 : 0);
     if (!on && s_file) { fclose(s_file); s_file = NULL; }
     xSemaphoreGive(s_lock);
 }
@@ -236,7 +244,7 @@ void hb_log_write(hb_log_level_t lvl, const char *tag, const char *fmt, ...)
                     if (!s_open_failed) {
                         s_open_failed = true;
                         ring_push_locked(HB_LOG_WARN, "log",
-                                         "the log file could not be opened: nothing is written to the card");
+                                         "the log file could not be opened: nothing is written to the volume");
                     }
                 } else if (s_open_failed) {
                     s_open_failed = false;
