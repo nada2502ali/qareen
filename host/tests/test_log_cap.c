@@ -32,6 +32,24 @@ static long fsize(const char *p)
     return stat(p, &st) == 0 ? (long)st.st_size : -1;
 }
 
+/* The file's last line, without its newline. This suite asserted the cap and the rotation for a year and never read a
+ * line, which is how a writer that persisted the wrong text under the wrong level stayed green (Q556). */
+static bool last_line(const char *p, char *out, size_t cap)
+{
+    out[0] = 0;
+    FILE *f = fopen(p, "r");
+    if (!f) return false;
+    char line[512];
+    bool have = false;
+    while (fgets(line, sizeof line, f)) {
+        size_t n = strlen(line);
+        while (n && (line[n - 1] == '\n' || line[n - 1] == '\r')) line[--n] = 0;
+        if (n) { snprintf(out, cap, "%s", line); have = true; }
+    }
+    fclose(f);
+    return have;
+}
+
 int main(void)
 {
     const char *root = "/tmp/hb-log-cap";
@@ -45,6 +63,18 @@ int main(void)
     hb_log_init();
     hb_log_set_persist(true);
     check("the log persists once the card is there", hb_log_persisting());
+
+    /* Two lines, distinct text at distinct levels, then read the file: the last line has to be the second message
+     * under the level it was logged at. Red on the code before Q556: the pointer was taken before the push, so the
+     * last line carried the first message and the first line was the zeroed slot. */
+    HB_LOGI("probe", "first line alpha");
+    HB_LOGW("probe", "second line bravo");
+    char last[512];
+    check("the log file has a line to read", last_line(path, last, sizeof last));
+    printf("  last line on the card: %s\n", last);
+    check("the last line is the last message logged", strstr(last, "second line bravo") != NULL);
+    check("the last line carries the level it was logged at", strstr(last, " W probe second line bravo") != NULL);
+    check("the last line is not the message before it", strstr(last, "first line alpha") == NULL);
 
     for (int i = 0; i < 6000; i++)
         HB_LOGI("cap", "line %d padding padding padding padding padding padding padding", i);

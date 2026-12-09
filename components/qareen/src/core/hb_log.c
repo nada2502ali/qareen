@@ -50,7 +50,11 @@ static bool s_blocked;
 
 /* Declared before the rotation, which is the first caller: the rotation runs under s_lock, so it pushes the ring
  * through the lockless path rather than through hb_log_write() (Q275). */
-static void ring_push_locked(hb_log_level_t lvl, const char *tag, const char *msg);
+/* Q556: it answers with the entry it filled. The caller used to compute the slot itself, from the same
+ * "last written" arithmetic, and the two copies disagreed: the pointer was taken before the push, so every
+ * persisted line carried the previous message under the current level, the first line was the zeroed slot and
+ * the line before a stop was never written. One answer, from the function that fills the slot. */
+static hb_log_entry_t *ring_push_locked(hb_log_level_t lvl, const char *tag, const char *msg);
 
 static void log_rotate_if_needed(void)
 {
@@ -79,7 +83,7 @@ static SemaphoreHandle_t s_lock;
 /* Q275: the ring push, without the lock. hb_log_write() takes s_lock and the block transitions happen inside
  * it, so a transition that logged through the public path would deadlock on its own mutex. One push, two
  * callers, and the lock stays where it is. */
-static void ring_push_locked(hb_log_level_t lvl, const char *tag, const char *msg)
+static hb_log_entry_t *ring_push_locked(hb_log_level_t lvl, const char *tag, const char *msg)
 {
     hb_log_entry_t *e = &s_ring[s_head];
     e->seq = ++s_seq;
@@ -89,6 +93,7 @@ static void ring_push_locked(hb_log_level_t lvl, const char *tag, const char *ms
     snprintf(e->msg, sizeof(e->msg), "%s", msg);
     s_head = (s_head + 1) % HB_LOG_RING;
     if (s_count < HB_LOG_RING) s_count++; else s_dropped++;
+    return e;
 }
 
 void hb_log_init(void)
@@ -102,6 +107,14 @@ void hb_log_init(void)
     s_persist = false;
     s_blocked = false;   /* a fresh init is a fresh state: the flag survived a re-init and the next section
                           * started blocked for a reason that belonged to the section before it */
+    /* Q557: the same rule as the line above, applied to the rest of the state it names. These four survived a
+     * re-init: a failed open from the section before made the next section start "the log file could not be
+     * opened" and answer persisting() no, and the byte and line counters started from the previous section's
+     * totals. The reserve probe calls init per case, so every case after the first read the first one's numbers. */
+    s_open_failed = false;
+    s_open_failures = 0;
+    s_file_bytes = 0;
+    s_file_lines = 0;
     s_file = NULL;
 }
 
@@ -160,8 +173,7 @@ void hb_log_write(hb_log_level_t lvl, const char *tag, const char *fmt, ...)
     va_end(ap);
 
     if (xSemaphoreTake(s_lock, pdMS_TO_TICKS(20)) != pdTRUE) { s_dropped++; return; }
-    hb_log_entry_t *e = &s_ring[(s_head + HB_LOG_RING - 1) % HB_LOG_RING];   /* the entry the push filled */
-    ring_push_locked(lvl, tag, buf);
+    hb_log_entry_t *e = ring_push_locked(lvl, tag, buf);   /* the entry the push filled, from the push */
 
     if (s_persist) {
         /* Q272: the floor was checked only while a handle was open, and the stop was not sticky - the next

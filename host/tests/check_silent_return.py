@@ -55,6 +55,10 @@ BENIGN = [
     ("components/qareen/src/core/hb_log.c",
      "if (!s_lock || xSemaphoreTake(s_lock, portMAX_DELAY) != pdTRUE) return;",
      "clear: the page re-reads the file's size afterwards, so the display stays true"),
+    ("components/qareen/src/core/hb_log.c",
+     "if (xSemaphoreTake(s_lock, pdMS_TO_TICKS(20)) != pdTRUE) { s_dropped++; return; }",
+     "the writer: a line lost to a 20 ms mutex timeout is counted in s_dropped, which the Logs page shows, and the "
+     "alternative is a log line about the log inside the lock that just timed out"),
     ("components/qareen/src/apps/app_defense.c",
      "if (type != 0) return;",
      "a frame the sniffer does not count is not an action a person took; the counter's own definition is what the "

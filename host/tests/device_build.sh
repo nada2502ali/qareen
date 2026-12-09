@@ -18,6 +18,9 @@ if [ ! -f "$idf/export.sh" ]; then
          "a documented gate with no result is a failure, not a pass"
     exit 1
 fi
+# Which build this is, said in the output: the incremental run and the from-clean run are different claims, and a
+# report that says "device build ok" without saying which one is how a tree that cannot configure passed all day.
+if [ -d "$root/build" ]; then was_configured=1; else was_configured=0; fi
 log=$(mktemp)
 ( cd "$root" && . "$idf/export.sh" >/dev/null 2>&1 && python3 "$root/host/tests/gen_build.py" --out "$root/build/esp-idf/qareen/gen" && HB_GEN_INCLUDE="$root/build/esp-idf/qareen/gen" idf.py -B build build ) > "$log" 2>&1
 rc=$?
@@ -30,5 +33,6 @@ if [ "$rc" -ne 0 ] || [ "$errs" != "0" ]; then
 fi
 bin="$root/build/qareen.bin"
 size=$(wc -c < "$bin" 2>/dev/null || echo 0)
-echo "device-build: ok - idf.py build exit 0, 0 error lines, build/qareen.bin $size bytes"
+if [ "$was_configured" = 1 ]; then kind=incremental; else kind="from clean - no build directory when it started"; fi
+echo "device-build: ok ($kind) - idf.py build exit 0, 0 error lines, build/qareen.bin $size bytes"
 rm -f "$log"
