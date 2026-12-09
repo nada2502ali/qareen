@@ -14,6 +14,11 @@ Two directions, both refused:
   - a key in the inventory that nothing writes                  (a claim about a field that no longer exists)
 An empty inventory is a failure with its own sentence: a scan that compares nothing to nothing is not a pass.
 
+And a third direction, which is item 4: the counts cannot get worse. The inventory's header line declares how many
+fields the device reads, how many a client outside this tree reads, and how many nothing reads. `none` and `unknown`
+may fall and may not rise; `device` may rise and may not fall. Without that line a field can be added with no reader
+and the inventory can be updated to match it, which is a table that records the decay instead of stopping it.
+
 Usage: check_fields.py [--list PATH] [--src PATH]
 """
 import argparse
@@ -25,6 +30,8 @@ from pathlib import Path
 DEFAULT_LIST = str(Path(__file__).resolve().parent / "field_inventory.txt")
 DEFAULT_SRC = str(Path(__file__).resolve().parents[2] / "components/qareen/src")
 COLOUMNS = ("device", "offdevice", "none", "unknown")
+# The counts that may not get worse. `none` and `unknown` are debt; `device` is the thing the debt is measured against.
+DEBT = ("none", "unknown")
 
 
 def written(src):
@@ -61,6 +68,20 @@ def nvs_written(src):
         if m:
             keys.setdefault("nvs:" + m.group(1), "%s:%s" % (f, ln))
     return keys
+
+
+def declared(path):
+    """The `# counts: device=19 ...` line, or None. A gate that cannot fail on growth is not the rule."""
+    for line in open(path, encoding="utf-8"):
+        if line.startswith("# counts:"):
+            out = {}
+            for part in line.split(":", 1)[1].replace(",", " ").split():
+                if "=" in part:
+                    k, v = part.split("=", 1)
+                    if k in COLOUMNS and v.isdigit():
+                        out[k] = int(v)
+            return out
+    return None
 
 
 def listed(path):
@@ -108,6 +129,21 @@ def main() -> int:
         print("check_fields: %d written, %d listed" % (len(keys), len(rows)))
         return 1
     counts = {c: sum(1 for col, _ in rows.values() if col == c) for c in COLOUMNS}
+    want = declared(a.list)
+    if want is None:
+        print("check_fields: FAIL - %s has no '# counts:' line, so a field with no reader can be added and the "
+              "inventory updated to match it" % a.list)
+        return 1
+    grew = [c for c in DEBT if counts[c] > want.get(c, 0)]
+    for c in grew:
+        print("FAIL %s went from %d to %d: a field with no reader was added, and that is the decay this line is for"
+              % (c, want.get(c, 0), counts[c]))
+    if counts["device"] < want.get("device", 0):
+        print("FAIL device fell from %d to %d: a reader was removed" % (want.get("device", 0), counts["device"]))
+        grew.append("device")
+    if grew:
+        print("check_fields: %d written, %d listed" % (len(keys), len(rows)))
+        return 1
     print("check_fields: %d field(s) written, %d listed, and the lists agree; %s"
           % (len(keys), len(rows), ", ".join("%s %d" % (c, counts[c]) for c in COLOUMNS)))
     return 0

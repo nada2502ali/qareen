@@ -1,3 +1,4 @@
+# counts: device=19 offdevice=0 none=34 unknown=15
 anchor|none|dead: the literal is "none" at the format string, so the field cannot carry information
 assessment|none|reader never built, and it cannot be consumed until the scope id it copies is fixed
 authority|none|reader never built
