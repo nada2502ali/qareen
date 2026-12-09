@@ -34,3 +34,4 @@ src/net/hb_web.c  esp_wifi/esp_http_server: needs ESP-IDF; not in the host build
 src/qareen.c  component entry: app_main and the boot sequence need ESP-IDF; not in the host build
 src/ui/hb_display.c  the device panel path; the host build renders through its own display (hb_display is filtered out of SRC_HB on purpose); not in the host build
 src/core/hb_console_readonly.c  the console commands hb_console.c dispatches; the host build has no console (hb_console.c is excluded for the same reason) and test_console runs these directly; not in the host build
+src/core/hb_seal.c  not in the host build: it needs the device's eFuse HMAC key and links mbedcrypto, which the host render build does not; host/tests/test_seal.c compiles it with the test key and the seal-key gate proves the device build cannot reach that key
