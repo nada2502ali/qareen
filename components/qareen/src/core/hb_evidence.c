@@ -6,6 +6,8 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "hb_store.h"
+#include "hb_record.h"
+#include "hb_seal_key.h"
 #include "hb_hal.h"
 #include "hb_time.h"
 
@@ -620,10 +622,18 @@ static bool artifact_path_from_meta(const char *mpath, char *out, size_t on,
     if (!f) return false;
     /* Q211: same budget as the writer, so a record the writer accepted is always fully readable. */
     char buf[HB_CHAIN_RECORD_MAX];
+    uint8_t body[HB_CHAIN_RECORD_MAX];
     const size_t got = fread(buf, 1, sizeof buf - 1, f);
     fclose(f);
     buf[got] = 0;
-    const char *k = strstr(buf, "\"file\":\"");
+    /* D137: the metadata on the card is a sealed record, so this reader opens it like the verifier does. A plaintext
+     * file here is not a metadata record and says nothing about an artifact. */
+    size_t blen = 0;
+    uint32_t kid = 0;
+    if (got == 0 || hb_record_accept((const uint8_t *)buf, got, body, sizeof body - 1, &blen, &kid) != HB_RECORD_OK)
+        return false;
+    body[blen] = 0;
+    const char *k = strstr((const char *)body, "\"file\":\"");
     if (!k) return false;
     k += 8;
     const char *end = strchr(k, '"');
@@ -887,7 +897,24 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
      * record at the metadata's final path and a chain that had hashed the whole buffer, which is the one thing an
      * evidence trail exists not to do; and two copies of a write sequence is how the Q122 sync landed on a dead
      * function. One path now, and it refuses before the chain append rather than after it. */
-    const hb_result_t mr = write_artifact_atomic(mpath, meta, (size_t)mlen);
+    /* D137: the record goes on the card sealed, and the chain hashes the bytes that are on the card - not the
+     * plaintext, or the verifier would hash something no file holds. A record that cannot be sealed is not written
+     * at all: a plaintext record is a record nothing vouches for, and the failure says which refusal it was. */
+    uint8_t sealed[HB_CHAIN_RECORD_MAX + HB_RECORD_HEADER_LEN + 48 + 12 + 16];
+    const size_t slen = hb_record_size((size_t)mlen);
+    if (slen > sizeof sealed) {
+        HB_LOGE("evidence", "record refused: %u bytes is too long to seal", (unsigned)mlen);
+        return evidence_done(HB_ERR_UNRECORDED);
+    }
+    {
+        const hb_record_result_t sr = hb_record_seal(HB_SEAL_KEY_ID, (const uint8_t *)meta, (size_t)mlen,
+                                                     sealed, sizeof sealed);
+        if (sr != HB_RECORD_OK) {
+            HB_LOGE("evidence", "record refused: %s (%s)", hb_record_result_name(sr), hb_record_seal_reason());
+            return evidence_done(HB_ERR_UNRECORDED);
+        }
+    }
+    const hb_result_t mr = write_artifact_atomic(mpath, sealed, slen);
     if (mr != HB_OK) { HB_LOGE("evidence", "metadata write failed %s", mpath); return evidence_done(mr); }
 
     // Chain before the index claims the record exists: an artifact that is listed
@@ -915,7 +942,7 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
             return evidence_done(hr);
         }
     }
-    hb_result_t cr = hb_chain_append(&s_chain, meta, (size_t)mlen);
+    hb_result_t cr = hb_chain_append(&s_chain, sealed, slen);
     if (cr != HB_OK) {
         (void)case_hw_set(s_chain.count);   /* the append did not happen, so neither did the count */
         HB_LOGE("evidence", "chain append failed (%d)", (int)cr);
@@ -1207,6 +1234,22 @@ hb_result_t hb_evidence_verify(char *why, size_t wn)
             return HB_ERR_CHAIN_BROKEN;
         }
 
+        /* D137: the reader decides from the bytes, and a plaintext record is refused by name. Without this the
+         * chain verifies over bytes anything on the card could have written, which is the strongest verdict in the
+         * product reported for a file a text editor made. */
+        {
+            uint8_t body[HB_CHAIN_RECORD_MAX];
+            size_t blen = 0;
+            uint32_t kid = 0;
+            const hb_record_result_t ar = hb_record_accept((const uint8_t *)meta, mlen, body, sizeof body - 1,
+                                                           &blen, &kid);
+            if (ar != HB_RECORD_OK) {
+                if (why) snprintf(why, wn, "record %u: %s is refused - %s", (unsigned)n, file,
+                                  hb_record_result_name(ar));
+                fclose(f);
+                return HB_ERR_CHAIN_BROKEN;
+            }
+        }
         uint8_t next[HB_CHAIN_HASH_LEN];
         hb_result_t r = hb_chain_step(head, n, meta, mlen, next);
         if (r != HB_OK) {

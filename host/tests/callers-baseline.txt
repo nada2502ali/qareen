@@ -66,12 +66,10 @@ hb_proto_by_id  components/qareen/src/core/hb_proto.c  no caller found at the ga
 hb_proto_decode  multi-line definition the gate could not see until its parser was fixed (2026-12-07): protocol codec with no caller yet
 hb_proto_encode  multi-line definition the gate could not see until its parser was fixed (2026-12-07): same
 hb_proto_table  components/qareen/src/core/hb_proto.c  no caller found at the gate's first run
-hb_record_body_size  components/qareen/src/core/hb_record.c  D136: the record layer's API, called only by host/tests/test_record.c; hb_evidence.c seals through it next, and these lines go when it does
-hb_record_open  components/qareen/src/core/hb_record.c  D136: the record layer's API, called only by host/tests/test_record.c; hb_evidence.c seals through it next, and these lines go when it does
-hb_record_result_name  components/qareen/src/core/hb_record.c  D136: the record layer's API, called only by host/tests/test_record.c; hb_evidence.c seals through it next, and these lines go when it does
-hb_record_seal  components/qareen/src/core/hb_record.c  D136: the record layer's API, called only by host/tests/test_record.c; hb_evidence.c seals through it next, and these lines go when it does
-hb_record_seal_reason  components/qareen/src/core/hb_record.c  D136: the record layer's API, called only by host/tests/test_record.c; hb_evidence.c seals through it next, and these lines go when it does
-hb_record_size  components/qareen/src/core/hb_record.c  D136: the record layer's API, called only by host/tests/test_record.c; hb_evidence.c seals through it next, and these lines go when it does
+hb_record_body_size  components/qareen/src/core/hb_record.c  the reader sizes its buffer with HB_CHAIN_RECORD_MAX rather than this, so nothing calls it; the next caller is the import path D137 describes, and it goes then
+hb_record_kind  components/qareen/src/core/hb_record.c  called by hb_record_accept in the same file, which the evidence reader calls; this gate counts a caller outside the file
+hb_record_kind_name  components/qareen/src/core/hb_record.c  D137: the reader's kind check; the sentence is named in the refusal hb_record_accept returns and nothing outside this file prints it yet
+hb_record_open  components/qareen/src/core/hb_record.c  called by hb_record_accept in the same file, which is the one reader entry point; this gate counts a caller outside the file
 hb_role_name  components/qareen/interfaces/hb_hal_pins.c  no caller found at the gate's first run
 hb_scope_install_token  components/qareen/src/core/hb_scope.c  no caller found at the gate's first run
 hb_scope_parse_cidr  components/qareen/src/core/hb_scope.c  no caller found at the gate's first run

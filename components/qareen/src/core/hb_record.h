@@ -25,6 +25,7 @@ typedef enum {
     HB_RECORD_ERR_LENGTH,   /* the record's length, the container's length or the caller's buffer disagree */
     HB_RECORD_ERR_DIGEST,   /* the record header's digest and the body disagree: a writer bug, refused by name */
     HB_RECORD_ERR_SEAL,     /* the container refused; hb_record_seal_reason() says which of its reasons */
+    HB_RECORD_ERR_PLAINTEXT,/* a record nothing sealed: the bytes open with { or [, so anything could have written them */
 } hb_record_result_t;
 
 const char *hb_record_result_name(hb_record_result_t r);
@@ -32,6 +33,22 @@ const char *hb_record_result_name(hb_record_result_t r);
 /* The container's own reason for the last failed seal or open, so a caller reports "the tag failed" rather than
  * "the record failed". */
 const char *hb_record_seal_reason(void);
+
+/* What the bytes are, decided from the bytes and from nothing else (D137). A reader that had to be told which code
+ * path wrote a record would accept a plaintext file as evidence. */
+typedef enum {
+    HB_RECORD_KIND_SEALED = 0, /* starts with QREC; the version is the container's question, decided by the open */
+    HB_RECORD_KIND_PLAINTEXT,  /* opens with { or [ : a body nothing sealed */
+    HB_RECORD_KIND_UNKNOWN,    /* neither: not a record */
+} hb_record_kind_t;
+
+const char *hb_record_kind_name(hb_record_kind_t k);
+hb_record_kind_t hb_record_kind(const uint8_t *bytes, size_t len);
+
+/* The reader's one entry point: decide what the bytes are, then open a sealed record. A plaintext record is
+ * HB_RECORD_ERR_PLAINTEXT, by name, and no body comes back. */
+hb_record_result_t hb_record_accept(const uint8_t *bytes, size_t len, uint8_t *body, size_t body_cap,
+                                    size_t *body_len, uint32_t *key_id_out);
 
 /* A record of `body_len` bytes, and the body length a record of `record_len` bytes holds. */
 size_t hb_record_size(size_t body_len);

@@ -14,8 +14,41 @@ const char *hb_record_result_name(hb_record_result_t r)
     case HB_RECORD_ERR_LENGTH: return "the record's lengths and the bytes present disagree";
     case HB_RECORD_ERR_DIGEST: return "the record header's digest and the body disagree";
     case HB_RECORD_ERR_SEAL: return "the container refused the body";
+    case HB_RECORD_ERR_PLAINTEXT: return "a plaintext record, which nothing vouches for";
     }
     return "unknown";
+}
+
+const char *hb_record_kind_name(hb_record_kind_t k)
+{
+    switch (k) {
+    case HB_RECORD_KIND_SEALED: return "a sealed record";
+    case HB_RECORD_KIND_PLAINTEXT: return "a plaintext record";
+    case HB_RECORD_KIND_UNKNOWN: return "not a record";
+    }
+    return "unknown";
+}
+
+hb_record_kind_t hb_record_kind(const uint8_t *bytes, size_t len)
+{
+    if (!bytes || !len) return HB_RECORD_KIND_UNKNOWN;
+    if (len >= 4 && memcmp(bytes, HB_RECORD_MAGIC, 4) == 0) return HB_RECORD_KIND_SEALED;
+    size_t i = 0;
+    while (i < len && (bytes[i] == ' ' || bytes[i] == '\t' || bytes[i] == '\r' || bytes[i] == '\n')) i++;
+    if (i < len && (bytes[i] == '{' || bytes[i] == '[')) return HB_RECORD_KIND_PLAINTEXT;
+    return HB_RECORD_KIND_UNKNOWN;
+}
+
+hb_record_result_t hb_record_accept(const uint8_t *bytes, size_t len, uint8_t *body, size_t body_cap,
+                                    size_t *body_len, uint32_t *key_id_out)
+{
+    switch (hb_record_kind(bytes, len)) {
+    case HB_RECORD_KIND_SEALED: return hb_record_open(bytes, len, body, body_cap, body_len, key_id_out);
+    case HB_RECORD_KIND_PLAINTEXT: if (body_len) *body_len = 0; return HB_RECORD_ERR_PLAINTEXT;
+    case HB_RECORD_KIND_UNKNOWN: break;
+    }
+    if (body_len) *body_len = 0;
+    return HB_RECORD_ERR_MAGIC;
 }
 
 const char *hb_record_seal_reason(void) { return hb_seal_result_name(s_last_seal); }
