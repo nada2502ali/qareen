@@ -282,6 +282,33 @@ def break_rostate(root):
         raise SystemExit("plant could not rebuild the harness: %s" % r.stderr[-200:])
 
 
+def break_typed_gate(root):
+    """The reader's cache keyed on the millisecond tick again (the N9 defect): the second indev lands on a later
+    tick than the first, polls again and gets nothing. The gate is a render run, so the copy is rebuilt."""
+    rel = "components/qareen/src/ui/hb_input_indev.c"
+    p = root / rel
+    s = p.read_text(encoding="utf-8")
+    a = s.index("static const hb_reader_out_t *poll_once(int who)")
+    b = s.index("static void encoder_read_cb")
+    s = s[:a] + (
+        "static uint32_t s_last_tick;\n"
+        "static const hb_reader_out_t *poll_once(int who)\n{\n    (void)who;\n"
+        "    const uint32_t now = lv_tick_get();\n"
+        "    if (!s_last_valid || now != s_last_tick) {\n"
+        "        hb_input_state_t st;\n        hb_hal_input_poll(&st);\n        hb_reader_map(&st, &s_last);\n"
+        "        s_last_tick = now;\n        s_last_valid = true;\n    }\n    return &s_last;\n}\n\n") + s[b:]
+    p.write_text(s, encoding="utf-8")
+    _rebuild_render(root)
+
+
+def _rebuild_render(root):
+    env = dict(os.environ, HB_ALLOW_DIRTY="1")
+    r = subprocess.run(["make", "-s", "render"], cwd=str(root / "host/render"), env=env,
+                       capture_output=True, text=True)
+    if r.returncode != 0 or not (root / "host/render/render").exists():
+        raise SystemExit("plant could not rebuild the harness: %s" % r.stderr[-200:])
+
+
 def break_absence_proof(root):
     """A function that reports absence without having tested for it."""
     rel = "components/qareen/src/core/hb_scope.c"
@@ -333,6 +360,13 @@ def break_readback_proof(root):
          "    (void)ctx;\n    hb_netmgr_set_xfer(true);\n",
          '    (void)ctx;\n    hb_config_set_bool("xfer_plant", true);\n    hb_netmgr_set_xfer(true);\n')
 
+
+# Gate scripts that are not check_*.py: a command run in a directory of the tree, with a plant that must turn it
+# red. The tree is the green side. Same rule as the checkers: a control that gives one answer proves nothing.
+GATE_CONTROLS = {
+    "typed (host/render/typed_proof.sh)": {"cwd": "host/render", "cmd": ["sh", "typed_proof.sh"],
+                                           "break": break_typed_gate},
+}
 
 CONTROLS = {
     # check_guard_order has no control yet: its rule flags any bound after a function's first effect, which
@@ -521,6 +555,21 @@ def main():
                 print("CONTROL FAILS   %-34s green-on-%s rc=%d (%s); red-on-%s rc=%d (%s)"
                       % (name, g_where, g_rc, g_last[:60], r_where, r_rc, r_last[:60]))
                 bad = 1
+    with tempfile.TemporaryDirectory(prefix="ncg-") as tmp:
+        tmp = pathlib.Path(tmp)
+        for name, spec in sorted(GATE_CONTROLS.items()):
+            env = dict(os.environ, HB_ALLOW_DIRTY="1")
+            g = subprocess.run(spec["cmd"], cwd=str(tree / spec["cwd"]), env=env, capture_output=True, text=True)
+            d = tmp / "gate"
+            copy_tree(tree, d)
+            spec["break"](d)
+            r = subprocess.run(spec["cmd"], cwd=str(d / spec["cwd"]), env=env, capture_output=True, text=True)
+            if g.returncode == 0 and r.returncode != 0:
+                print("control holds   %-34s green on tree, red on plant" % name)
+            else:
+                print("CONTROL FAILS   %-34s green-on-tree rc=%d; red-on-plant rc=%d" % (name, g.returncode, r.returncode))
+                bad = 1
+            shutil.rmtree(d, ignore_errors=True)
     print("negative_controls: %d registered, %d without a control, %s"
           % (len(CONTROLS), len(UNCONTROLLED), "all hold" if bad == 0 else "not all hold"))
     return bad
