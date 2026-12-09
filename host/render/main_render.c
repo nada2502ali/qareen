@@ -523,7 +523,10 @@ static void dump(const char *name)
         exit(3);
     }
     if (hb_app_bar_overflow()) {
-        fprintf(stderr, "render: %s: the action bar does not fit - refusing the frame\n", name);
+        /* Q537: the number, not only the sentence. A refusal that names no width is a reader walking the layout
+         * record to find out what the page was short by. */
+        fprintf(stderr, "render: %s: the action bar does not fit - its buttons are %d px wider than the bar - refusing the frame\n",
+                name, hb_app_bar_overflow());
         exit(3);
     }
     if (!out_dir_ready()) {

@@ -3516,3 +3516,11 @@ the abbreviations only when they do not. A narrow panel may spend two rows on th
 The second decision, taken at draw time and asking whether the words fitted a single line, is gone; it is what made
 the 170 px header reserve two rows and fill one. Cost to reverse: restore the second test in `axes_draw()`, and the
 empty band with it. He can overturn this.
+
+**D135. The terminal's bar carries one chip, and the input line is the app. (2026-12-09)**
+Seven command chips were 113 px wider than the bar on a 170 px panel and 17 px on the 240 px one, so the shipped page
+broke the one-line rule on four boards. The bar now carries COMMANDS, which runs the help command through the same
+dispatcher a typed command uses and names all seven; every command is typed in the field, and both boards this product
+claims have a keyboard. A chip per command is what was lost. Cost to reverse: add the chips back and shorten the
+command names until the widest panel and the narrowest both fit, or move the chips into the body as a wrapping block
+and give up the output row they take. He can overturn this.

@@ -30,19 +30,19 @@ static void open_cb(lv_event_t *e) { (void)e; hb_ui_show_settings(); }
 
 static lv_obj_t *view(lv_obj_t *parent)
 {
-    // Heights from the region (D93). The bar is built first so its height is
-    // measured: two buttons wrap to a second row on a 170 px board.
+    // Heights from the region (D93). The bar is built first so its height is measured, not assumed.
+    /* Q537: two f_sm buttons were 34 px wider than the bar on a 170 px panel, and the wrap hid it. The micro variant
+     * leaves the full word 17 px over on that panel and fits it on the 240 px one, so the narrow board keeps the
+     * short word the rest of the UI uses for the same move ('OPEN >' on the settings row). Measured, not typed:
+     * check_bars.sh renders this page on every panel and refuses a bar that does not fit. */
     lv_obj_t *bar = hb_app_bar(parent);
-    hb_button(bar, "MOTION", HB_C_BLUE, motion_cb, NULL);
-    /* Two buttons have to stay on one row: the bar wraps to 97 px on a 170 px
-     * board, and the 53 px it takes from the region is the difference between
-     * three rows of preferences and one. 'ALL SETTINGS' is 116 px and does not
-     * fit beside MOTION there; 'OPEN' is the affordance the rest of the UI uses
-     * for the same move ('OPEN >' on the settings row), so the narrow board gets
-     * the short word and the wide board keeps the long one. */
+    hb_button_sm(bar, "MOTION", HB_C_BLUE, motion_cb, NULL);
     const int dw = (int)lv_display_get_horizontal_resolution(lv_obj_get_display(parent));
-    hb_button(bar, dw < 220 ? "OPEN" : "ALL SETTINGS", HB_C_CYAN, open_cb, NULL);
+    hb_button_sm(bar, dw < 220 ? "OPEN" : "ALL SETTINGS", HB_C_CYAN, open_cb, NULL);
     lv_obj_update_layout(bar);
+    /* Q537: the bar's own rule, asked of every page that builds one. It ran on this page only while it was
+     * called from one file, so a bar that did not fit shipped on every other page and no gate could see it. */
+    hb_app_bar_check(bar);
     const int body_h = hb_app_body_for((int)lv_obj_get_height(bar));
     lv_obj_t *p = hb_app_panel(parent, "PREFERENCES", body_h);
     lv_obj_t *body = hb_app_body_h(p, body_h);

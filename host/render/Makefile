@@ -125,6 +125,7 @@ GATES := \
   back="python3 check_back.py --selftest" \
   effects="python3 check_effects.py --selftest" \
   render="$(MAKE) -s render" \
+  bars="sh check_bars.sh" \
   stubs="python3 ../tests/check_stubs.py" \
   hooks="python3 ../tests/check_hooks.py" \
   owner="python3 ../tests/gate_strip_owner.py" \

@@ -124,11 +124,9 @@ static void run(const char *name)
     out("unknown command: %s\n", name);
 }
 
-static void make_cb(lv_event_t *e)
-{
-    const char *name = (const char *)lv_event_get_user_data(e);
-    run(name);
-}
+/* Q537: the one chip the terminal's bar carries. It goes through the same dispatcher as a typed command, so it is
+ * the help command - permission checked and logged like any other - rather than a second path to the same text. */
+static void help_cb(lv_event_t *e) { (void)e; run("help"); }
 
 /* Q460: the page said "type a command below" and there was nothing to type in. Every command was a chip on the
  * bar, the reader had no field to hand a character to, and a keyboard board could not put one anywhere: a terminal
@@ -153,27 +151,25 @@ static void in_ready_cb(lv_event_t *e)
 
 static lv_obj_t *view(lv_obj_t *parent)
 {
-    // Heights from the region the page will get (D93), the same shape as the app
-    // views. The command bar is built first and measured, and its buttons are the small variant: six
-    // page-sized buttons wrap to two rows on a 240 px board, and two rows of 103 px is taller than the
-    // whole content region (Q264: bar 103, body 22, region_max 95). Small buttons keep the bar one row,
-    // and the output takes what the bar leaves and scrolls, because the output is what the app is for.
+    // Heights from the region the page will get (D93), the same shape as the app views. The bar is built first and
+    // measured, not assumed, and the output takes what the bar leaves and scrolls, because the output is the app.
+    /* Q537: seven chips did not fit the bar on any panel this product claims - 113 px too wide on a 170 px panel and
+     * 17 px on the 240 px one - and the bar's own rule never ran on this page, so the shipped page broke it on four
+     * boards. The chips are a convenience and the input line is the app (Q460), so the bar keeps the one chip that
+     * names the rest: the help command lists all seven, and each command is typed in the field. */
     lv_obj_t *bar = hb_app_bar(parent);
-    for (size_t i = 0; i < NCMDS; i++)
-        hb_button_sm(bar, CMDS[i].name, CMDS[i].perm ? HB_C_CYAN : HB_C_BLUE, make_cb, (void *)CMDS[i].name);
+    hb_button_sm(bar, "COMMANDS", HB_C_BLUE, help_cb, NULL);
     lv_obj_update_layout(bar);
     int body_h = hb_app_body_for((int)lv_obj_get_height(bar));
-    /* On the 240x135 panel the chip bar wraps to two rows and the body is left with 22 px: a shell whose output is
-     * one clipped line. The chips are a convenience and the input line is the app, so where both do not fit the bar
-     * goes and the field stays - a person with a keyboard does not need a chip for every command. */
-    /* A body that cannot hold the output row and the field together has no room for the chips as well: the field is
-     * the app, and a chip bar that costs the field its row is the wrong trade. */
+    /* A body that cannot hold the output row and the field together has no room for a bar as well: the field is the
+     * app, and a bar that costs the field its row is the wrong trade. */
     if (body_h < 40) {
         lv_obj_del(bar);
         bar = NULL;
         body_h = hb_app_body_for(0);
     }
-    (void)bar;
+    /* Q537: measured only where the bar stays - a page that drops its bar has no bar to be too wide. */
+    if (bar) hb_app_bar_check(bar);
     /* The field is the first row of the body and the output takes the rest: on the 240x135 panel the body is two
      * rows, and a field aligned to the bottom of the panel drew over the panel's own header - the frame read
      * "HB SHELL" with "hello" through it. In the body, the two rows cannot overlap whatever the panel does. */

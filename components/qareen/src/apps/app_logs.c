@@ -52,12 +52,17 @@ static lv_obj_t *view(lv_obj_t *parent)
 {
     // Heights from the region (D93), the app_ble shape: the body takes what the
     // bar leaves and scrolls inside it.
-    // The bar is built first so its height is measured, not assumed: with two
-    // buttons on a 170 px board it wraps to a second row.
+    // The bar is built first so its height is measured, not assumed.
+    /* Q537: two f_sm buttons were 38 px wider than the bar on a 170 px panel, and the wrap hid it. The micro
+     * variant is the same shape one row tall, which is what the terminal and the mission bar already use where
+     * the words have to fit a narrow panel. */
     lv_obj_t *bar = hb_app_bar(parent);
-    hb_button(bar, "PERSIST", HB_C_BLUE, toggle_cb, NULL);
-    hb_button(bar, "CLEAR", HB_C_TXT2, clear_cb, NULL);
+    hb_button_sm(bar, "PERSIST", HB_C_BLUE, toggle_cb, NULL);
+    hb_button_sm(bar, "CLEAR", HB_C_TXT2, clear_cb, NULL);
     lv_obj_update_layout(bar);
+    /* Q537: the bar's own rule, asked of every page that builds one. It ran on this page only while it was
+     * called from one file, so a bar that did not fit shipped on every other page and no gate could see it. */
+    hb_app_bar_check(bar);
     const int body_h = hb_app_body_for((int)lv_obj_get_height(bar));
     lv_obj_t *p = hb_app_panel(parent, "SYSTEM LOG", body_h);
     lv_obj_t *body = hb_app_body_h(p, body_h);

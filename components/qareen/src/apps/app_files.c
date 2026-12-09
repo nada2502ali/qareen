@@ -165,6 +165,9 @@ static lv_obj_t *view(lv_obj_t *parent)
     lv_obj_t *bar = hb_app_bar(parent);
     hb_button(bar, "REFRESH", HB_C_BLUE, refresh_cb, NULL);
     lv_obj_update_layout(bar);
+    /* Q537: the bar's own rule, asked of every page that builds one. It ran on this page only while it was
+     * called from one file, so a bar that did not fit shipped on every other page and no gate could see it. */
+    hb_app_bar_check(bar);
     const int body_h = hb_app_body_for((int)lv_obj_get_height(bar));
     s_body_px = body_h;
     lv_obj_t *p = hb_app_panel(parent, "STORAGE", body_h);
