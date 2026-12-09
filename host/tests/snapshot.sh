@@ -23,13 +23,15 @@ sha=$(git rev-parse --short "$rev")
 full=$(git rev-parse "$rev")
 mkdir -p "$outdir"
 
+# demos and examples are NOT excluded: lvgl's esp.cmake registers both as include directories unconditionally, so a
+# tree without them fails configure with "Include directory ... is not a directory".
+# env_support is NOT excluded: components/lvgl/CMakeLists.txt includes env_support/cmake/esp.cmake, so an archive
+# without it cannot configure at all. It was excluded as "vendored support files" and it is the one vendored path the
+# build reads (Q-snapshot). Documentation, tests and scripts stay out: nothing reads them.
 EXCLUDES=':!graphify-out
-:!components/lvgl/demos
 :!components/lvgl/docs
-:!components/lvgl/examples
 :!components/lvgl/tests
-:!components/lvgl/scripts
-:!components/lvgl/env_support'
+:!components/lvgl/scripts'
 
 out="$outdir/qareen-$sha.tar.gz"
 # The archive names itself. A copy with no .git answers to whatever the reader calls it - one archive was
