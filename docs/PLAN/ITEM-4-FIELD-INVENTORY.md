@@ -167,3 +167,105 @@ name. Then the real list: 52 fields, 52 listed, device 4, offdevice 0, none 48, 
 The counts in that line come from the rows, not from this paragraph. What the gate does not do is judge the column:
 `none` is a claim a person made and the gate only keeps the claims equal to the writes, which is the part that
 decays when nobody is looking.
+
+## The mapping onto the audit's table
+
+The audit counts 57 fields across five schemas; this inventory counts 52 distinct names. The two totals are not
+comparable and neither is wrong: a name written in three schemas is one row here and three there. Every row of mine
+is mapped below onto the audit's verdict, and where the two disagree both are written.
+
+| field | written in | audit table |
+|---|---|---|
+| `anchor` | case.json, metadata | dead: the literal is "none" at the format string, so the field cannot carry information |
+| `assessment` | metadata | reader never built, and it cannot be consumed until the scope id it copies is fixed |
+| `authority` | authz | reader never built |
+| `board` | web status | the web status body, served to a client outside this tree |
+| `boot` | authz | reader never built: the field exists because a client could not tell, and there is still no client |
+| `boot_id` | authz, effect | read by nobody, not even the boot path |
+| `bytes` | metadata | reader never built: compare it to the size on the card, which catches a truncated capture |
+| `case` | authz, case.json, metadata | reader never built: a station consumes it to know it has the right directory, and the file is not chained, so consuming it proves nothing yet |
+| `claims` | web status | the web status body, served to a client outside this tree |
+| `clock` | authz, effect, web status | reader never built, same |
+| `clock_set` | web status | the web status body, served to a client outside this tree |
+| `count` | chain.json | chain.json, parsed at hb_evidence.c:201 - the chain is the one thing the device checks |
+| `decision` | authz | reader never built: the verdict is the whole point of the record |
+| `device` | web status | the web status body, served to a client outside this tree |
+| `effect` | authz, effect | reader never built: the pair with effect_name is what makes a record legible without the firmware enum |
+| `effect_name` | authz, effect | reader never built, same pair as effect |
+| `effect_ran` | effect | reader never built: split from observed so a reviewer can tell "it happened and nobody watched" from "it did not happen", and no reader makes the distinction |
+| `file` | index line, metadata, other | the index line, parsed at hb_evidence.c:476 and :909; in metadata the audit calls it consume, and nothing compares it to the artifact name |
+| `files` | web status | the web status body, served to a client outside this tree |
+| `free_kb` | authz | reader never built, after "unknown" is expressible in the field |
+| `fw` | case.json, metadata, web status | dead in metadata, kept in case.json |
+| `gated` | effect | reader never built |
+| `head` | chain.json | chain.json, parsed at hb_evidence.c:201 |
+| `heap_low_kb` | web status | read by nobody |
+| `lock_set` | authz | reader never built |
+| `mode` | authz, effect | reader never built, same |
+| `monotonic_ms` | authz, effect, metadata | reader never built: with time_unix it orders two records written in the same second |
+| `ms` | index line | reader never built: verify could refuse a record whose ms goes backwards |
+| `n` | index line | reader never built: compare it against the chain length at that line, which is the check that would catch a spliced index |
+| `name` | case.json | reader never built, and it is in the file that is not chained |
+| `observed` | effect | reader never built, the other half of the same split |
+| `operator` | authz, effect | reader never built, same |
+| `outcome` | effect | reader never built: the effect record outcome |
+| `parser` | case.json, index line, metadata, web status | dead in the index line and in metadata, kept in case.json |
+| `proof` | effect | reader never built |
+| `proof_kind` | effect | reader never built, and this is the field a recipient misreads as "did not happen" |
+| `proven` | web status | the web status body, served to a client outside this tree |
+| `refused` | web status | the web status body, served to a client outside this tree |
+| `rules` | case.json, index line, metadata, web status | dead in the index line and in metadata - three copies of one fact - and kept in case.json, where the audit says a station consumes it |
+| `schema` | authz, effect | reader never built: a reader that does not know the version cannot parse the rest |
+| `scope` | authz | reader never built, same |
+| `sha256` | effect, index line, metadata | the index line, parsed at hb_evidence.c:909; the metadata copy has no reader and nothing compares the two |
+| `source` | effect, metadata | reader never built: the only field that says which app produced the record |
+| `target` | authz, effect | reader never built: a question an incident review asks first |
+| `time_source` | metadata | reader never built: it says whether the time can be trusted |
+| `time_unix` | authz, effect, metadata | reader never built: the operator timeline is the first question asked of a bundle |
+| `token` | authz, effect | reader never built, same |
+| `unit` | case.json, metadata | reader never built |
+| `unproven` | web status | the web status body, served to a client outside this tree |
+| `unverified` | web status | the web status body, served to a client outside this tree |
+| `uptime_s` | web status | read by nobody, not even the boot path |
+| `xfer` | web status | the web status body, served to a client outside this tree |
+
+**Where the two disagree.**
+
+- `file` and `sha256` are read on the device here, because the index parser reads them at `hb_evidence.c:476` and
+  `:909`. The audit has the index copies read and the metadata copies as consume. Both are true: the row says read,
+  and its note says the metadata copy has no reader and nothing compares the two.
+- `rules`, `parser` and `fw` are dead in the index line and in metadata and kept in `case.json`. One row here,
+  three schemas there, two verdicts.
+- The audit's `pin_set` has no writer left in the tree - it is the schema-1 name for `lock_set` - so it is not a row
+  here. That is part of why 57 and 52 are different numbers, and the rest is the per-schema counting.
+
+## The three verdicts
+
+**`sta_ssid` is dead.** Set at `hb_netmgr.c:157`, cleared at `:165`, read nowhere in the tree and not by any other
+API either. The firmware stores the network it joined for nobody.
+
+**`case.json`.** I believe the device writes it for the station: case, unit, name, rules, parser and firmware are
+exactly what a station needs to know it is looking at the right directory, and nothing on the glass ever shows them.
+The file is created at `hb_evidence.c:421`, filled at `:423`, and no `fopen` in this repository opens it again. So
+either the station reads it and its reader is outside this tree, or the device writes a file it has no use for. My
+reading is the first, and the real defect in it is the one the audit already found: the file is not chained, so a
+station that consumes it proves nothing about the case it names.
+
+**`n` and `ms` are not noise.** They are the record's position in the chain and the monotonic time it was written at,
+and they are the two numbers the audit already names the checks for: compare `n` to the chain length at that line,
+which catches a spliced index, and refuse an `ms` that goes backwards. A reader never built, not a field to delete.
+
+## The boot fields, as a question for the audit
+
+`boot_id`, `uptime_s`, `monotonic_ms`, `time_source`, `time_unix`, `heap_low_kb` and `free_kb` are read by nothing in
+the tree, not even the boot path. Whether that is a defect or the intended shape is not this inventory's to decide:
+a record written for a reader that does not exist yet may be exactly what it is meant to be. It goes to the audit as
+a question, and the inventory marks those rows `unknown` rather than `none`.
+
+## Where the columns stand
+
+52 fields: **4 device**, **0 offdevice**, **33 none**, **15 unknown**.
+
+The zero in the offdevice column is itself the finding: nothing the device persists is read by the host, the suites
+or the frames. The frames are rendered from fixtures, not from records, so a record field cannot be exercised by the
+harness at all.

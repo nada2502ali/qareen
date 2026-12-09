@@ -1,52 +1,52 @@
-anchor|none|stop, per the audit table: the literal is "none" at the format string, so it cannot carry information
-assessment|none|no reader in the tree; the consumer would be off-device and is not in this repository
-authority|none|no reader in the tree; the consumer would be off-device and is not in this repository
-board|none|no reader in the tree; the consumer would be off-device and is not in this repository
-boot|none|no reader in the tree; the consumer would be off-device and is not in this repository
-boot_id|none|no reader in the tree; the consumer would be off-device and is not in this repository
-bytes|none|no reader in the tree; the consumer would be off-device and is not in this repository
-case|none|no reader in the tree; the consumer would be off-device and is not in this repository
-claims|none|no reader in the tree; the consumer would be off-device and is not in this repository
-clock|none|no reader in the tree; the consumer would be off-device and is not in this repository
-clock_set|none|no reader in the tree; the consumer would be off-device and is not in this repository
-count|device|chain.json, parsed at hb_evidence.c:201
-decision|none|no reader in the tree; the consumer would be off-device and is not in this repository
-device|none|no reader in the tree; the consumer would be off-device and is not in this repository
-effect|none|no reader in the tree; the consumer would be off-device and is not in this repository
-effect_name|none|no reader in the tree; the consumer would be off-device and is not in this repository
-effect_ran|none|no reader in the tree; the consumer would be off-device and is not in this repository
-file|device|index line, parsed at hb_evidence.c:476 and :909
-files|none|no reader in the tree; the consumer would be off-device and is not in this repository
-free_kb|none|no reader in the tree; the consumer would be off-device and is not in this repository
-fw|none|stop in metadata, keep in case.json, per the audit table: the build identity three times
-gated|none|no reader in the tree; the consumer would be off-device and is not in this repository
+anchor|none|dead: the literal is "none" at the format string, so the field cannot carry information
+assessment|none|reader never built, and it cannot be consumed until the scope id it copies is fixed
+authority|none|reader never built
+board|unknown|the web status body, served to a client outside this tree
+boot|none|reader never built: the field exists because a client could not tell, and there is still no client
+boot_id|unknown|read by nobody, not even the boot path
+bytes|none|reader never built: compare it to the size on the card, which catches a truncated capture
+case|unknown|reader never built: a station consumes it to know it has the right directory, and the file is not chained, so consuming it proves nothing yet
+claims|unknown|the web status body, served to a client outside this tree
+clock|none|reader never built, same
+clock_set|unknown|the web status body, served to a client outside this tree
+count|device|chain.json, parsed at hb_evidence.c:201 - the chain is the one thing the device checks
+decision|none|reader never built: the verdict is the whole point of the record
+device|unknown|the web status body, served to a client outside this tree
+effect|none|reader never built: the pair with effect_name is what makes a record legible without the firmware enum
+effect_name|none|reader never built, same pair as effect
+effect_ran|none|reader never built: split from observed so a reviewer can tell "it happened and nobody watched" from "it did not happen", and no reader makes the distinction
+file|device|the index line, parsed at hb_evidence.c:476 and :909; in metadata the audit calls it consume, and nothing compares it to the artifact name
+files|unknown|the web status body, served to a client outside this tree
+free_kb|none|reader never built, after "unknown" is expressible in the field
+fw|none|dead in metadata, kept in case.json
+gated|none|reader never built
 head|device|chain.json, parsed at hb_evidence.c:201
-heap_low_kb|none|no reader in the tree; the consumer would be off-device and is not in this repository
-lock_set|none|no reader in the tree; the consumer would be off-device and is not in this repository
-mode|none|no reader in the tree; the consumer would be off-device and is not in this repository
-monotonic_ms|none|no reader in the tree; the consumer would be off-device and is not in this repository
-ms|none|written in the index line and parsed by nothing - the parser reads file and sha256 only
-n|none|written in the index line and parsed by nothing - the parser reads file and sha256 only
-name|none|no reader in the tree; the consumer would be off-device and is not in this repository
-observed|none|no reader in the tree; the consumer would be off-device and is not in this repository
-operator|none|no reader in the tree; the consumer would be off-device and is not in this repository
-outcome|none|no reader in the tree; the consumer would be off-device and is not in this repository
-parser|none|stop in metadata, keep in case.json, per the audit table: the build identity three times
-proof|none|no reader in the tree; the consumer would be off-device and is not in this repository
-proof_kind|none|no reader in the tree; the consumer would be off-device and is not in this repository
-proven|none|no reader in the tree; the consumer would be off-device and is not in this repository
-refused|none|no reader in the tree; the consumer would be off-device and is not in this repository
-rules|none|stop in metadata, keep in case.json, per the audit table: the build identity three times
-schema|none|no reader in the tree; the consumer would be off-device and is not in this repository
-scope|none|no reader in the tree; the consumer would be off-device and is not in this repository
-sha256|device|index line, parsed at hb_evidence.c:909
-source|none|no reader in the tree; the consumer would be off-device and is not in this repository
-target|none|no reader in the tree; the consumer would be off-device and is not in this repository
-time_source|none|no reader in the tree; the consumer would be off-device and is not in this repository
-time_unix|none|no reader in the tree; the consumer would be off-device and is not in this repository
-token|none|no reader in the tree; the consumer would be off-device and is not in this repository
-unit|none|no reader in the tree; the consumer would be off-device and is not in this repository
-unproven|none|no reader in the tree; the consumer would be off-device and is not in this repository
-unverified|none|no reader in the tree; the consumer would be off-device and is not in this repository
-uptime_s|none|no reader in the tree; the consumer would be off-device and is not in this repository
-xfer|none|no reader in the tree; the consumer would be off-device and is not in this repository
+heap_low_kb|unknown|read by nobody
+lock_set|none|reader never built
+mode|none|reader never built, same
+monotonic_ms|none|reader never built: with time_unix it orders two records written in the same second
+ms|none|reader never built: verify could refuse a record whose ms goes backwards
+n|none|reader never built: compare it against the chain length at that line, which is the check that would catch a spliced index
+name|unknown|reader never built, and it is in the file that is not chained
+observed|none|reader never built, the other half of the same split
+operator|none|reader never built, same
+outcome|none|reader never built: the effect record outcome
+parser|none|dead in the index line and in metadata, kept in case.json
+proof|none|reader never built
+proof_kind|none|reader never built, and this is the field a recipient misreads as "did not happen"
+proven|unknown|the web status body, served to a client outside this tree
+refused|unknown|the web status body, served to a client outside this tree
+rules|none|dead in the index line and in metadata - three copies of one fact - and kept in case.json, where the audit says a station consumes it
+schema|none|reader never built: a reader that does not know the version cannot parse the rest
+scope|none|reader never built, same
+sha256|device|the index line, parsed at hb_evidence.c:909; the metadata copy has no reader and nothing compares the two
+source|none|reader never built: the only field that says which app produced the record
+target|none|reader never built: a question an incident review asks first
+time_source|none|reader never built: it says whether the time can be trusted
+time_unix|none|reader never built: the operator timeline is the first question asked of a bundle
+token|none|reader never built, same
+unit|none|reader never built
+unproven|unknown|the web status body, served to a client outside this tree
+unverified|unknown|the web status body, served to a client outside this tree
+uptime_s|unknown|read by nobody, not even the boot path
+xfer|unknown|the web status body, served to a client outside this tree
