@@ -1,6 +1,6 @@
 # The queue
 
-70 items: 24 closed, 2 partly done, 44 open, counted from the **State:** line on each item below, at 098c4ff.
+71 items: 24 closed, 2 partly done, 45 open, counted from the **State:** line on each item below, at 0150e05.
 
 Register: generated from the ledger under `docs/AUDIT` by `gen_register.py`, and `check_register.py` refuses a hand
 edit to it. Its counts are the ledger's and are not these. The two sets are different things and are not added
@@ -905,6 +905,15 @@ report `owner_hidden=1`; red on the first fix at `ec0fa91`, where cardputer repo
 refuses the frame.
 *Why here:* the measurement exists and the fix is small, but it is not tonight's work and a row is cheaper than a note
 that the next reader would have to reconstruct.
+
+**42. The sweep is not in the push set, so a check that lives there does not run.** `tests` **State:** open.
+`push.sh` derives its fast gates from the Makefile's `GATES` block and leaves `sweep` out, so the frame evidence the
+sweep produces is checked when someone remembers to run it, which is the same as not being checked. This is why the
+owner mark needed a gate of its own in the fast set (`098c4ff`) rather than the check inside the sweep. Two options,
+with their cost: promote the frame checks that can catch a regression into the fast set, at the price of building and
+rendering per board on every push (5 boards at about a second each today, and it grows with every check promoted);
+or join the sweep to push, at the price of the whole 24-frame render per board on every push (about 90 seconds today).
+Until CI exists there is no third option, and CI is blocked on a question only the owner can answer.
 
 **37. The 49 fields nothing reads.** `tree` **State:** open.
 Item 4 closed at `9952795` as the rule: the inventory declares its own counts, the gate refuses a rise in `none` or
