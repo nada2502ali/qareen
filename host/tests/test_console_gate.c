@@ -34,6 +34,7 @@
 #include "hb_trust.h"
 #include "hb_config.h"
 #include "hb_ckpt.h"
+#include "hb_chain.h"
 
 static int s_pass, s_fail;
 static void check(const char *name, bool got, bool want)
@@ -185,6 +186,7 @@ int main(void)
         uint8_t b[HB_CKPT_ALG1_TOTAL];
         memset(b, 0, sizeof b);
         memcpy(b + HB_CKPT_OFF_MAGIC, "QRCK", HB_CKPT_MAGIC_LEN);
+        memset(b + HB_CKPT_OFF_HEAD, 0x5A, HB_CKPT_HEAD_LEN);
         b[HB_CKPT_OFF_VERSION] = HB_CKPT_VERSION;
         b[HB_CKPT_OFF_KEY_ID] = 7;
         b[HB_CKPT_OFF_ALG] = HB_CKPT_ALG_RSA3072_SHA256;
@@ -195,7 +197,17 @@ int main(void)
         fwrite(b, 1, sizeof b, cf);
         fclose(cf);
         hb_console_line("checkpoint ck.bin");
-        check("checkpoint: a readable blob is filed in the open case", access(sig, F_OK) == 0, true);
+        check("checkpoint: a readable blob over a head this device does not hold is not filed", access(sig, F_OK) != 0, true);
+        uint8_t head[HB_CHAIN_HASH_LEN];
+        uint32_t cnt = 0;
+        hb_evidence_chain_head(head, &cnt);
+        memcpy(b + HB_CKPT_OFF_HEAD, head, HB_CHAIN_HASH_LEN);
+        cf = fopen("/tmp/hb-console-gate/inbox/ck.bin", "wb");
+        if (!cf) return 1;
+        fwrite(b, 1, sizeof b, cf);
+        fclose(cf);
+        hb_console_line("checkpoint ck.bin");
+        check("checkpoint: a readable blob over this device's head is filed in the open case", access(sig, F_OK) == 0, true);
     }
 
     printf("test_console_gate: %d checks, %d failures\n", s_pass + s_fail, s_fail);

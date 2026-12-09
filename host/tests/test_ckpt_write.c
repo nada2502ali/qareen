@@ -12,6 +12,7 @@
 #include <stdlib.h>
 #include "hb_evidence.h"
 #include "hb_ckpt.h"
+#include "hb_chain.h"
 
 static int s_pass, s_fail;
 static void check(const char *what, bool ok)
@@ -35,6 +36,15 @@ static void build(uint8_t *b, uint8_t version)
     b[HB_CKPT_OFF_SIGLEN + 1] = (uint8_t)(HB_CKPT_ALG1_SIG_LEN >> 8);
     memset(b + HB_CKPT_OFF_HEAD, 0x5A, HB_CKPT_HEAD_LEN);
     memset(b + HB_CKPT_OFF_SIG, 0xC3, HB_CKPT_ALG1_SIG_LEN);
+}
+
+/* The blob's head field set to the head this device holds for the open case: what a station signs. */
+static void head_of_chain(uint8_t *b)
+{
+    uint8_t head[HB_CHAIN_HASH_LEN];
+    uint32_t cnt = 0;
+    hb_evidence_chain_head(head, &cnt);
+    memcpy(b + HB_CKPT_OFF_HEAD, head, HB_CHAIN_HASH_LEN);
 }
 
 /* The bytes on the card, or -1 when there are none. */
@@ -81,6 +91,15 @@ int main(void)
 
     check("a case begins", hb_evidence_case_begin("00000000-0001", "write test") == HB_OK);
 
+    /* Q523: a blob over a head this device does not hold is not filed. The head in the blob is 0x5A throughout and
+     * the case's head is not. Filing it would put a signature over some other chain in this case's chain.sig. */
+    why[0] = '\0';
+    check("a blob over a different head is refused",
+          hb_evidence_checkpoint_write(good, sizeof good, why, sizeof why) == HB_ERR_UNRECORDED);
+    check("and the sentence names the head", strstr(why, "head") != NULL);
+    check("and nothing was created for it", !file_exists("chain.sig"));
+    head_of_chain(good);
+
     /* A blob this build cannot read is a blob it does not write, and the sentence is the parser's. */
     build(bad, 2);
     why[0] = '\0';
@@ -126,6 +145,9 @@ int main(void)
      * verifier would call a checkpoint this writer produced either the older shape or a signature that does not
      * verify, and both are loud here. */
     check("a record is written", hb_evidence_write("probe.bin", "x", 1, NULL, NULL, 0) == HB_OK);
+    why[0] = '\0';
+    check("the old head no longer matches the chain", hb_evidence_checkpoint_write(good, sizeof good, why, sizeof why) == HB_ERR_UNRECORDED);
+    head_of_chain(good);
     why[0] = '\0';
     check("a checkpoint over the new head is written",
           hb_evidence_checkpoint_write(good, sizeof good, why, sizeof why) == HB_OK);

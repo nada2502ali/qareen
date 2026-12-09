@@ -920,6 +920,14 @@ hb_result_t hb_evidence_checkpoint_write(const uint8_t *blob, size_t len, char *
         return HB_ERR_UNRECORDED;
     }
 
+    /* Q523: the blob names the head it was signed over. A station that signed some other chain, or this one before
+     * the last record, produces a blob that parses and attests to something this case does not hold. */
+    if (!ck.head || memcmp(ck.head, s_chain.head, HB_CHAIN_HASH_LEN) != 0) {
+        if (why) snprintf(why, wn, "the checkpoint is over a different head than the one this device holds for "
+                          "case %s (%u records), so it was not filed", s_case, (unsigned)s_chain.count);
+        return HB_ERR_UNRECORDED;
+    }
+
     char tmp[192], fin[176];
     snprintf(tmp, sizeof tmp, "%s/cases/%s/chain.sig.tmp", hb_hal_storage_root(), s_case);
     snprintf(fin, sizeof fin, "%s/cases/%s/chain.sig", hb_hal_storage_root(), s_case);
