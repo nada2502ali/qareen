@@ -1,6 +1,6 @@
 # The queue
 
-71 items: 24 closed, 2 partly done, 45 open, counted from the **State:** line on each item below, at 10c3961.
+71 items: 25 closed, 2 partly done, 44 open, counted from the **State:** line on each item below, at c3e9ef3.
 
 Register: generated from the ledger under `docs/AUDIT` by `gen_register.py`, and `check_register.py` refuses a hand
 edit to it. Its counts are the ledger's and are not these. The two sets are different things and are not added
@@ -892,9 +892,13 @@ what it looks like when it is unavailable, and how a frame proves it. A pass loo
 page that begins a case through the same entry point the console command calls, drawn on all five panels, with a frame
 showing it enabled, disabled and refused.
 
-**35. Q298: the log file that could not be opened is silent on the page.** `tree` **State:** open.
-The fix is in the tree at `a7e2313`, but its proof ran in a scratch copy and cannot be replayed, so the audit reopened
-it. The row is the check rather than the fix: make `logs/system.log` unopenable and assert what the page says.
+**35. Q298: the log file that could not be opened is silent on the page.** `tree` **State:** closed @ c3e9ef3.
+Closed on the replay the row asked for. The fix is `42d82a8` - this row named `a7e2313`, which is the terminal page
+commit and not this fix - and its proof had run by hand in a scratch copy. `host/tests/test_log_openfail.c` puts a
+directory where `logs/system.log` goes so every open fails, then asserts the count, the ring's one line, the page's
+word and the recovery. The word was an if-chain inside the Logs page, reachable only through a frame; it is
+`hb_log_state_word()` now, drawn by the page and read by the suite. Red first: with the guard in `hb_log_persisting()`
+removed, 2 of 10 checks fail - persisting true and the page saying "on" - and 10 of 10 pass with it.
 *Why here:* it is the same shape as the rest of this band - a state the device can be in that no surface reports - and it
 sits behind the format half of 5b rather than in front of it.
 
