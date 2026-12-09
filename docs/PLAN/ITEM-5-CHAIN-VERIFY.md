@@ -307,3 +307,39 @@ the evidence is invalid, because the device has not established that.
   no case has been opened, so what is recorded here is not yet filed under one - not as a case that happens to be
   called unassigned. That belongs with the row above: both are about the operator knowing which case the evidence is
   under.
+
+# Critical review of that plan, before any of it is written
+
+Read against the code at `f42e4be`. Four things in the plan above are wrong or under-specified. The first two change
+what gets built; the last two are notes the implementer needs.
+
+**1. Do not call `hb_evidence_verify()` at boot.** It recomputes the chain record by record, re-hashes every artifact
+and checks the index against the card. On a case with a few thousand artifacts that is a full read of the card at every
+boot, on a device whose boot is already the thing users complain about - and it answers a stronger question than the
+state needs. The state needs one answer: does the chain state on the card agree with the chain the device just loaded?
+That is `chain_agrees_with_card()`'s question, which step B already built, and at open it costs two reads of one small
+file. So the entry at open is the read-back, not the full verify. The full verify stays where it is: on demand, in the
+console. If the read-back agrees, the case opens writable, and a deeper disagreement still surfaces at the first write
+that touches it.
+
+**2. Refusing `hb_evidence_case_begin()` while read-only is the lockout the decision refused.** The plan said "a new
+case is a write, so it is refused". That reads the condition too widely: the condition is that nothing may be filed
+*into* a case the device cannot vouch for. Beginning a different case writes a new directory and a new store value; it
+adds nothing to the refused case. Refusing it would leave the operator with a device that will not record anything
+until the chain is explained, which is exactly the outcome the read-only decision was chosen to avoid. So: the write
+path into the case refuses, `case_begin` does not, and switching cases is the documented way out. The one thing
+`case_begin` must do is clear the state along with the case, so the new case starts writable.
+
+**3. `HB_ERR_UNRECORDED` is not the same as "the read-back disagreed".** The state may only be entered from the branch
+where `chain_agrees_with_card()` returned false. Other failures on the way to recording an authorisation are not a
+disagreement and must not lock the case - a full card and an edited chain state produce the same code today and mean
+opposite things about the evidence. The implementer has to split the branch, not add a line after the call.
+
+**4. What the plan deliberately does not do.** A card removed mid-run and reinserted with a different chain is not
+noticed until the next write or the next boot. That is acceptable and it is not an oversight: there is no card-removal
+event to hook, and the write that notices refuses. It belongs in the register as a limit rather than being papered
+over with a poll.
+
+With 1 and 2 applied, the shape is: `chain_agrees_with_card()` at open, the same check mid-case, `HB_ERR_READONLY`
+enforced in `hb_evidence_write()` only, `case_begin` still allowed and it clears the state, and one accessor for the
+four surfaces.
