@@ -2228,7 +2228,7 @@ for no behaviour). The durable half is `host/tests/check_codes.py`, wired as `ma
 reads the declarations as text, so a value computed from another macro would slip past it, and
 that limit is written in the file.
 
-## Q201 - the tree had no code-to-text table
+## The code-to-text table, and the log split one level too shallow
 Every refusal log printed a bare integer (`authorisation record not written (-43)`) and a reader
 needed the header open to know what happened. Candidates: a function in a new .c file (a new
 translation unit and two build lists for a table); a static array indexed by -r (breaks the day
@@ -2396,7 +2396,7 @@ than patched.
 ## Review stage, not fixed tonight: a refusal has no short handle
 Six different refusals arrive on a screen that looks identical, and the sentence carries the
 meaning. Someone reporting one has to retype a sentence; a short code on the page - the number
-we spent Q198 making unique - would let them say "I got a -11". The inverse of Q201: a code with
+we spent Q198 making unique - would let them say "I got a -11". The inverse of that: a code with
 no name is useless, and a name with no short handle is harder to report than it needs to be.
 
 ## Q197 in progress: the record path on the host

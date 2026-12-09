@@ -242,7 +242,7 @@ hb_gate_decision_t hb_gate_check_target(hb_effect_t e, uint32_t target_ip_be,
                 HB_LOGW("gate", "%s: %s - the token's case does not match the evidence case",
                         hb_gate_effect_name(e), hb_gate_decision_name(recorded));
             else
-                /* Q201: an exhaustive else is a guess. This one says it does not know
+                /* An exhaustive else is a guess. This one says it does not know
                  * rather than naming a cause it has not established. */
                 HB_LOGW("gate", "%s: %s - cause not identified by this build",
                         hb_gate_effect_name(e), hb_gate_decision_name(recorded));

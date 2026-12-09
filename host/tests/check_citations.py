@@ -16,7 +16,11 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(os.path.dirname(HERE))
 AUDIT = os.path.join(ROOT, "docs", "AUDIT")
-SKIP_DIRS = {".git", "vendor", "build", "node_modules", "__pycache__", "managed_components"}
+# graphify-out is a generated view of the tree, refreshed on request by the code-graph workflow, and it quotes
+# whatever the docs and comments said when it was built. It is not a citation site: nobody edits it, and requiring it
+# to carry no stale number would mean every closed row has to be scrubbed out of a 27 MB JSON, which is why the
+# first attempt to refresh it here made this checker report 105 unresolved numbers instead of one.
+SKIP_DIRS = {".git", "vendor", "build", "node_modules", "__pycache__", "managed_components", "graphify-out"}
 EXTS = (".c", ".h", ".py", ".sh", ".md", ".txt", ".json", ".cmake", ".yml")
 CITE = re.compile(r"\bQ(\d+)\b")
 

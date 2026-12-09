@@ -123,7 +123,7 @@ static void write_record(hb_effect_t e, uint32_t target_ip_be, const char *sourc
     }
     /* Q142: the name is derived from the record's digest inside hb_evidence_write. */
     const hb_result_t r = hb_evidence_write("effect", rec, (size_t)n, source ? source : "effect", NULL, 0);
-    /* Q201/Q199: this said "not written (-43)" for a record that was already there - the same
+    /* Q199: this said "not written (-43)" for a record that was already there - the same
      * false-refusal class as the gate, in a log line. A duplicate is a record that exists. */
     if (r == HB_ERR_ALREADY_RECORDED)
         HB_LOGI("effect", "outcome record already present for these exact bytes");

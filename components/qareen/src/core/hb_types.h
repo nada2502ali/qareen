@@ -116,7 +116,7 @@ typedef enum {
     HB_ERR_READONLY = -52,
 } hb_result_t;
 
-/* Q201: the tree had no code-to-text table anywhere, so every log line printed a bare
+/* The tree had no code-to-text table anywhere, so every log line printed a bare
  * integer and a reader needed the header open to know what it meant. Static inline because it
  * is a table, not a service: no state, and every code it names is in the enum above, so there
  * is nothing to guard. The default is a deliberate silence: a code added tomorrow without a
