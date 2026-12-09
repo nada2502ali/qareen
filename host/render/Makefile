@@ -174,6 +174,8 @@ GATES := \
   scope-record-selftest="python3 ../tests/check_scope_record.py --selftest" \
   no-erase="QAREEN_ROOT=../.. python3 ../tests/check_no_erase.py" \
   no-erase-selftest="python3 ../tests/check_no_erase.py --selftest" \
+  start-hooks="QAREEN_ROOT=../.. python3 ../tests/check_start_hooks.py" \
+  start-hooks-selftest="python3 ../tests/check_start_hooks.py --selftest" \
   debris="QAREEN_ROOT=../.. python3 ../tests/check_debris.py" \
   board-manifest="QAREEN_ROOT=../.. python3 ../tests/check_board_manifest.py" \
   register="python3 ../tests/check_register.py" \
