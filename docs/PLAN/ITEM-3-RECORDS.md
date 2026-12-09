@@ -48,3 +48,17 @@ to spare, and requires a buffer one byte short to be refused with `HB_ERR_CAP` r
 lowering the cap to 600: the static assertion fires with its own sentence. Restored, 5 of 5.
 
 What is left in item 3 is the out-of-scope suite that settles the row's own example, and the Q449 mapping lift.
+
+## The two halves are one job, and that is why the row's example cannot be settled first
+
+The out-of-scope suite cannot observe a record on the host, because `record_decision()` - the function that builds and
+writes the authorisation record, refusals included - sits inside `#ifndef HB_HOST_BUILD`. A host build of
+`hb_gate_check_target()` returns the decision and writes nothing, so a suite asserting "the refusal was recorded" would
+be asserting about code the host does not compile. That is the Q449 defect itself, one level up from where the row
+names it.
+
+So the order inside this item is forced: lift the mapping out of the device-only block first, then the suite can drive
+an out-of-scope target through the gate and assert what the record says. The row treats "settle the example" and "lift
+the mapping" as two pieces; they are one, and doing them in the other order would produce a suite that proves nothing.
+
+Measured at `f9027e5`.
