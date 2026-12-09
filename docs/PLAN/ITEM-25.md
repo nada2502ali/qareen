@@ -49,3 +49,28 @@ So the first question does not need re-deciding; it needs the code that the deci
 
 The cheapest first step is 1's design: it is a decision about a writer and a page, it needs no card to write down,
 and both 3 and 5 get easier once the cap behaviour is fixed.
+
+## The log at the cap, read at 0033fb9 (hb_log.c)
+
+The first open question - what happens when the card fills mid-write - is half answered by the log path already, and
+the half that is answered is worth writing down before anyone designs a second mechanism beside it:
+
+- **A floor, not a guess.** `HB_LOG_MIN_FREE_KB` is 512 KB and the hysteresis is 64 KB (`HB_LOG_HYST_KB`), measured
+  every 32 writes whether or not a handle is open (hb_log.c:192-220). Under the floor the log sets a sticky
+  `s_blocked`, closes the handle and counts the drop; above floor plus hysteresis it clears and says so. A volume
+  that cannot be measured is treated as a volume with no room (hb_log.c:196-205), which is the correct direction:
+  the failure of the measurement must not become permission to write into the reserve.
+- **Both transitions reach the ring.** A block and a recovery each push a line the page can read (hb_log.c:213-220),
+  because a state that changes on the glass and says nothing is one a reader cannot act on.
+- **The cap is on the file, and it holds when rotation cannot.** `log_rotate_if_needed()` drops the oldest
+  generation rather than let the file grow past its cap when it cannot be moved aside (hb_log.c:68-79).
+- **A failed open is counted and said once**, and `hb_log_persisting()` answers no until a handle exists
+  (hb_log.c:255-275), so the page cannot say "persist: on" while every line goes nowhere.
+
+So the 512 KB floor is already the reservation the record needs: the log stops before the card is full, which is
+what makes "the record write is refused before the log can consume the space it needs" a question about the record
+writer and not about the log.
+
+What the decision still needs: where a record append reports a short write or a full volume (the append lives
+outside hb_chain.c, which is chain arithmetic only), and whether that answer is the same one the page prints. That is
+the next read, and it is the one that turns this from a study into decision 1.
