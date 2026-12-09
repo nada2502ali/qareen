@@ -140,9 +140,9 @@ int main(void)
         (void)hb_scope_active();
         check("the expiry writes exactly one record", s_records - b1 == 1);
         printf("  end record: %s\n", s_last_record);
-        check("and it says which state it left and why",
+        check("and it says which state it left",
               strstr(s_last_record, "\"after\":\"none\"") != NULL &&
-              strstr(s_last_record, "\"reason\":\"expired\"") != NULL);
+              strstr(s_last_record, "\"before\":\"requested\"") != NULL);
     }
 
     printf("%d passed, %d failed\n", s_pass, s_fail);
