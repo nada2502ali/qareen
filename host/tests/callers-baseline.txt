@@ -66,16 +66,17 @@ hb_proto_by_id  components/qareen/src/core/hb_proto.c  no caller found at the ga
 hb_proto_decode  multi-line definition the gate could not see until its parser was fixed (2026-12-07): protocol codec with no caller yet
 hb_proto_encode  multi-line definition the gate could not see until its parser was fixed (2026-12-07): same
 hb_proto_table  components/qareen/src/core/hb_proto.c  no caller found at the gate's first run
+hb_record_body_size  components/qareen/src/core/hb_record.c  D136: the record layer's API, called only by host/tests/test_record.c; hb_evidence.c seals through it next, and these lines go when it does
+hb_record_open  components/qareen/src/core/hb_record.c  D136: the record layer's API, called only by host/tests/test_record.c; hb_evidence.c seals through it next, and these lines go when it does
+hb_record_result_name  components/qareen/src/core/hb_record.c  D136: the record layer's API, called only by host/tests/test_record.c; hb_evidence.c seals through it next, and these lines go when it does
+hb_record_seal  components/qareen/src/core/hb_record.c  D136: the record layer's API, called only by host/tests/test_record.c; hb_evidence.c seals through it next, and these lines go when it does
+hb_record_seal_reason  components/qareen/src/core/hb_record.c  D136: the record layer's API, called only by host/tests/test_record.c; hb_evidence.c seals through it next, and these lines go when it does
+hb_record_size  components/qareen/src/core/hb_record.c  D136: the record layer's API, called only by host/tests/test_record.c; hb_evidence.c seals through it next, and these lines go when it does
 hb_role_name  components/qareen/interfaces/hb_hal_pins.c  no caller found at the gate's first run
 hb_scope_install_token  components/qareen/src/core/hb_scope.c  no caller found at the gate's first run
 hb_scope_parse_cidr  components/qareen/src/core/hb_scope.c  no caller found at the gate's first run
 hb_scope_token_valid  components/qareen/src/core/hb_scope.c  no caller found at the gate's first run
 hb_screen_boot_stage  components/qareen/src/ui/screen_boot.c  found by the one-line-body parser fix (Q257); not yet wired or deleted
-hb_seal  components/qareen/src/core/hb_seal.c  D134: the container's API, called only by host/tests/test_seal.c; the record layer that seals records is the next step, and these five lines go when it lands
-hb_seal_open  components/qareen/src/core/hb_seal.c  D134: the container's API, called only by host/tests/test_seal.c; the record layer that seals records is the next step, and these five lines go when it lands
-hb_seal_plain_size  components/qareen/src/core/hb_seal.c  D134: the container's API, called only by host/tests/test_seal.c; the record layer that seals records is the next step, and these five lines go when it lands
-hb_seal_result_name  components/qareen/src/core/hb_seal.c  D134: the container's API, called only by host/tests/test_seal.c; the record layer that seals records is the next step, and these five lines go when it lands
-hb_seal_size  components/qareen/src/core/hb_seal.c  D134: the container's API, called only by host/tests/test_seal.c; the record layer that seals records is the next step, and these five lines go when it lands
 hb_sec_class_of  components/qareen/src/core/hb_detect.c  no caller found at the gate's first run
 hb_sev_name  components/qareen/src/core/hb_detect.c  no caller found at the gate's first run
 hb_size_class_for  components/qareen/boards/hb_board_profile.c  no caller found at the gate's first run

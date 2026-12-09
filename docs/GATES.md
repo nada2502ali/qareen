@@ -20,11 +20,12 @@ shape, and a command that does not is the failure this table exists to make visi
 | gate | command | exit | last line the gate prints on a pass |
 | --- | --- | --- | --- |
 | device build | `. ~/esp-idf/export.sh && idf.py -B build build` | 0 | `Project build complete.` and no line containing `error:` |
-| host tests | `make -C host/render vendor && make -C host/render tests` | 0 | `tests: 71 of 71 suites ran, 0 failed, 0 skipped` |
+| host tests | `make -C host/render vendor && make -C host/render tests` | 0 | `tests: 72 of 72 suites ran, 0 failed, 0 skipped` |
 | application layer | `make -C host/render applayer` | 0 | `applayer: 5 cases, 22 checks, 0 failed` |
 | action bars | `sh host/render/check_bars.sh` | 0 | `bars: N pages on M boards, 0 refused, K skipped: <boards>` - every app page on every board with a panel size, and a page the harness refuses a frame for is a failure here (Q537) |
 | render sweep | `make -C host/render sweep` | 0 | `sweep: N frames, 0 failed (render built <time>, newest source <path>)` - and, when a manifest declares no panel size, `(skipped: <board> - no panel size in the manifest)` - the count must match the frames the run rendered, and the two times must bracket the sources under review |
 | caller gate | `make -C host/render callers` | 0 | `check_callers: N non-static definitions, N on the baseline, none new` - the counts move with every file that lands, so the row asserts the invariant (`none new`), not the number |
+| | | | The gate counts a caller only in the device tree or `host/render`, not in `host/tests` - so a function exercised by a suite and called by no shipping code is an orphan to this gate, which is the right answer for code that is meant to ship and the wrong one for an API that lands a commit before its caller. The record layer and the container sat on the baseline for exactly that reason; the line that removes them is the commit that gives them a shipping caller, not a wider search. |
 | buffer warning gate | `make -C host/render warn` | 0 | `warn: N sources fit their buffers` - N moves with the source count, so the row asserts that every source fits, not how many there are |
 | repo graph | `make -C host/render graph` | 0 | `graph: two runs identical, <sha> graph.json, artifacts copied` |
 | error codes | `make -C host/render codes` | 0 | `check_codes: N HB_ERR_* values, all distinct; hb_result_name names every code, and the console has an arm for every chain code` |
