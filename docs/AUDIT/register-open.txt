@@ -32,8 +32,6 @@ Q333 | open | unreachable@f5413be | read | hb_console_line is written and has no
 Q334 | open | read@unknown | read | the mutation suite never asserts a refusal string
 Q335 | open | read@f5413be | read | the CBMC harnesses sit outside the compile gate
 Q338 | open | read@unknown | read | the CBMC token stub never writes the out-parameter
-Q340 | open | measured@unknown | read | the board selector maps CONFIG values to array indices
-Q341 | open | measured@unknown | read | hb_manifest_gen.c was hand-edited and nothing regenerates it
 Q342 | open | measured@unknown | read | sub-GHz capability names SX1262 where the profile has none
 Q343 | open | measured@unknown | read | s_host is the harness's board table, not the device's
 Q344 | open | read@unknown | read | hidden networks are switched off in the scan config
