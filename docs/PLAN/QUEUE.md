@@ -1,6 +1,6 @@
 # The queue
 
-71 items: 29 closed, 2 partly done, 40 open, counted from the **State:** line on each item below, at 4985099.
+71 items: 30 closed, 2 partly done, 39 open, counted from the **State:** line on each item below, at 79c75ec.
 
 Register: generated from the ledger under `docs/AUDIT` by `gen_register.py`, and `check_register.py` refuses a hand
 edit to it. Its counts are the ledger's and are not these. The two sets are different things and are not added
@@ -330,7 +330,7 @@ done.
 *Why here:* it changes the action bar, and the body is sized from the bar's measured height (D93, D96). Every
 other screen pattern measured before it would be measured against a bar that is about to change. Late cost: the
 other nine patterns get measured twice.
-**11. The effects the gate only pretends to decide.** `tree` **State:** open.
+**11. The effects the gate only pretends to decide.** `tree` **State:** closed @ 79c75ec.
 **Where it stands at `57f3f09`.** Study at `57f3f09` re-derived the row's inventory and one of its four findings is
 closed: `CARD_WRITE` is gated on the web path (`hb_web.c:231`, Q353 landed after this row was written) and its outcome
 record names the authority. Of the three left, none is an ungated capability - `RADIO_TX` maps to `C13`, which the
@@ -606,6 +606,15 @@ the second half of the same defect.
 finding.
 
 ### Band 2: needs his decision, then the work lands
+**Closed at `79c75ec`.** `host/render/check_effects.py` carries four rules and `host/tests/test_gate.c` carries the
+runtime one: every effect is decided or declared refused (14 effects, 7 and 7); the refused ones deny every authority
+(`RADIO_TX` and the four action classes, asserted for all four authorities including `HB_AUTH_PASSIVE`); every
+world-writing HAL call sits in a body gated for its own effect (1 call site, `hb_hal_gpio_write` in `body_drive`, with a
+table the checker owns and an unclassified function failing); and the one file that receives on a socket asks the gate
+before it opens a file for writing (`hb_web.c`, gate 231, write 289). Each rule has its self-test and was shown red on
+the code as it was. Gates 42 of 42, suites 62 of 62, `push.sh` 39 of 39 with the device build clean. The review, with
+what the row found, what the instruments got wrong on the way, and what the rules do not prove, is
+`docs/PLAN/ITEM-11-REVIEW.md`.
 **12. One plan, one numbering.** `tree` **State:** open.
 The planning documents disagree with the tree and with each other: `docs/PHASES.md` still says the input drivers are
 "not written" and they are; `docs/PLAN-MASTER.md` numbers phases 0 to 5 while the four-phase queue numbers four and
