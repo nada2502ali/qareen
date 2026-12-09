@@ -1826,6 +1826,16 @@ int main(int argc, char **argv)
         settle(400);
         printf("page after back: '%s'\n", hb_ui_current_app());
         focus_report("focused after back", lv_group_get_focused(g));
+        /* What the cycle holds after Back, and how much of it a person can see: a row of the page that was left is
+         * in the group and hidden, so the two numbers part company when the page is not cleaned out of it. */
+        {
+            unsigned total = lv_group_get_obj_count(g), visible = 0;
+            for (unsigned i = 0; i < total; i++) {
+                lv_obj_t *o = lv_group_get_obj_by_index(g, i);
+                if (o && focus_visible(o)) visible++;
+            }
+            printf("group after back: %u objects, %u visible\n", total, visible);
+        }
         /* What the encoder's click does to whatever holds the focus. A press on the launcher opens a
          * tile; a press on a row of the page that was left is the same event delivered to a widget on a
          * page nobody can see, and the page name after it says which of the two happened. */
@@ -1865,6 +1875,33 @@ int main(int argc, char **argv)
             for (lv_obj_t *q = again; q; q = lv_obj_get_parent(q)) if (q == box) { inside = 1; break; }
         }
         printf("after rebuild: first=%p valid=%d in_the_new_launcher=%d\n", (void *)again, valid, inside);
+        return 0;
+    }
+
+    // "axesstale": Q526's failing direction. An application page sets the axes band's words; a page that refuses
+    // to start hides the band. The accessor the layout record reads must answer empty for a hidden band, so a
+    // refused page cannot be recorded as carrying the previous page's line.
+    if (argc > 1 && !strcmp(argv[1], "axesstale")) {
+        const hb_app_t *a = hb_app_find("wifi");
+        if (a && a->perms) hb_perm_grant(a->perms);
+        hb_ui_show_home();
+        settle(100);
+        hb_ui_open_app("wifi");
+        settle(220);
+        printf("axes after the application page: '%s'\n", hb_ui_app_axes_want());
+        hb_ui_show_home();
+        settle(100);
+        /* The harness fixture the refusal page is drawn through: a result injected into hb_ui_open_app, which is
+         * the same path a launch that fails takes. */
+        setenv("HB_FORCE_REFUSAL", "-22", 1);
+        hb_ui_open_app("ble");
+        settle(220);
+        printf("axes after the refused page: '%s'\n", hb_ui_app_axes_want());
+        /* A page that draws no axes row at all, entered from one that did: the accessor must not still name the
+         * application page's line. */
+        hb_ui_show_settings();
+        settle(220);
+        printf("axes after the settings page: '%s'\n", hb_ui_app_axes_want());
         return 0;
     }
 

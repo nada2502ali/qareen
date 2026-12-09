@@ -1,0 +1,120 @@
+#!/usr/bin/env python3
+"""A page's own state after a person leaves it: three rows closed by measurement.
+
+Q524 - after Back from an application the encoder's cycle must hold the launcher's tiles and nothing else, and
+the focus must be on something a person can see. Q525 - the launcher's first tile must be an object the rebuilt
+launcher still has. Q526 - the axes band's reported words must be empty for a page that draws no band.
+
+The instrument is the render harness, which drives LVGL's own key path: `backfocus` opens an app, comes back the
+way Back does, and reports what the group holds and what a press on the focus does; `homebuild` builds the
+launcher twice the way hb_ui does on a rebuild and asks whether the accessor names a live child of the new one;
+`axesstale` reads the accessor the layout record uses after pages that draw no axes row.
+
+What it cannot see: whether the cursor is legible, whether a tile's label fits, or anything about a board it did
+not run on. It asserts state, and the frames remain the instrument for appearance.
+"""
+import os
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+RENDER_DIR = os.path.join(HERE, "..", "render")
+BOARDS = ("t-embed-cc1101", "t-deck")
+
+fails = []
+
+
+def run(board, args):
+    env = dict(os.environ)
+    env["HB_BOARD"] = board
+    env.setdefault("HB_ALLOW_DIRTY", "1")
+    p = subprocess.run(["./render"] + args, cwd=RENDER_DIR, env=env, capture_output=True, text=True, timeout=300)
+    if p.returncode != 0:
+        fails.append("%s: ./render %s exited %d: %s" % (board, " ".join(args), p.returncode, p.stderr.strip()[:200]))
+        return None
+    return p.stdout
+
+
+def line(out, prefix):
+    for ln in out.splitlines():
+        if ln.startswith(prefix):
+            return ln
+    fails.append("no line starting %r" % prefix)
+    return None
+
+
+def check_backfocus(board):
+    out = run(board, ["backfocus", "wifi"])
+    if out is None:
+        return
+    focused = line(out, "focused after back:")
+    if focused and "visible=yes" not in focused:
+        fails.append("%s: after Back the focus is on an object a person cannot see: %s" % (board, focused.strip()))
+    grp = line(out, "group after back:")
+    if grp:
+        # "group after back: N objects, M visible"
+        try:
+            words = grp.replace(",", " ").split()
+            total, visible = int(words[3]), int(words[5])
+        except (IndexError, ValueError):
+            fails.append("%s: cannot read %r" % (board, grp.strip()))
+        else:
+            if total != visible:
+                fails.append("%s: the cycle holds %d objects after Back and %d of them are visible: the page that "
+                             "was left is still in it" % (board, total, visible))
+            if total == 0:
+                fails.append("%s: the cycle is empty after Back" % board)
+
+
+def check_press(board):
+    env = dict(os.environ)
+    env["HB_BACKFOCUS_PRESS"] = "1"
+    os.environ["HB_BACKFOCUS_PRESS"] = "1"
+    try:
+        out = run(board, ["backfocus", "wifi"])
+    finally:
+        os.environ.pop("HB_BACKFOCUS_PRESS", None)
+    if out is None:
+        return
+    press = line(out, "page after press:")
+    if press and "'wifi'" not in press:
+        fails.append("%s: the first press after Back did not open the focused tile: %s" % (board, press.strip()))
+
+
+def check_homebuild(board):
+    out = run(board, ["homebuild"])
+    if out is None:
+        return
+    ln = line(out, "after rebuild:")
+    if ln and "in_the_new_launcher=1" not in ln:
+        fails.append("%s: the first-tile accessor names an object the rebuilt launcher does not hold: %s"
+                     % (board, ln.strip()))
+
+
+def check_axes(board):
+    out = run(board, ["axesstale"])
+    if out is None:
+        return
+    for prefix in ("axes after the refused page:", "axes after the settings page:"):
+        ln = line(out, prefix)
+        if ln and ln.split(":", 1)[1].strip() != "''":
+            fails.append("%s: a page with no axes band still reports %s" % (board, ln.split(":", 1)[1].strip()))
+
+
+def main():
+    for board in BOARDS:
+        check_backfocus(board)
+        check_press(board)
+        check_homebuild(board)
+        check_axes(board)
+    if fails:
+        for f in fails:
+            print("  FAIL " + f)
+        print("page state: %d failure(s)" % len(fails))
+        return 1
+    print("page state: ok - %d boards, focus, cycle, first tile and axes band" % len(BOARDS))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

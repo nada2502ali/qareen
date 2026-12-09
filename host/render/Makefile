@@ -181,6 +181,7 @@ GATES := \
   register="python3 ../tests/check_register.py" \
   docs="$(MAKE) -s docs-check" \
   bootanim="python3 check_bootanim.py" \
+  page-state="python3 ../tests/check_page_state.py" \
   fields="python3 ../tests/check_fields.py" \
   rostate="python3 ../tests/check_rostate.py" \
   sweep="$(MAKE) -s sweep"
