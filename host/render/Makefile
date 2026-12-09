@@ -181,6 +181,7 @@ GATES := \
   user-key="QAREEN_ROOT=../.. python3 ../tests/check_user_key.py" \
   mission-note="QAREEN_ROOT=../.. python3 ../tests/check_mission_note.py" \
   wifi-mode="QAREEN_ROOT=../.. python3 ../tests/check_wifi_mode.py" \
+  perm-scope="QAREEN_ROOT=../.. python3 ../tests/check_perm_scope.py" \
   register="python3 ../tests/check_register.py" \
   docs="$(MAKE) -s docs-check" \
   bootanim="python3 check_bootanim.py" \

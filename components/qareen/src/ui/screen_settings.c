@@ -186,6 +186,16 @@ void hb_screen_settings_build(lv_obj_t *parent)
     lv_obj_t *p = hb_card(cols, lv_pct(100), 250, false);
     lv_obj_set_style_pad_all(p, 8, 0);
     hb_label(p, "PERMISSIONS", HB_C_TXT2, f->f_xs);
+    /* Q423: one mask for the whole device. The screen listed the bits as if a grant belonged to the application
+     * that asked for it, and hb_perm holds a single mask that hb_gate_eval reads for every effect: a grant to one
+     * app is a grant to all of them. Until the mask carries an owner, the screen says so where the bits are, and
+     * the Settings page repeats it - a person granting GPIO should not have to find this out from the gate's
+     * source. */
+    lv_obj_t *wide = hb_label(p, "One mask for the whole device: a grant here applies to every application that asks for it.",
+                              HB_C_WARN, f->f_xs);
+    /* Wrapped to the card, not to its text: the sentence is 523 px on one line and this panel is 170. */
+    lv_label_set_long_mode(wide, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(wide, lv_pct(100));
     lv_obj_t *pcol = lv_obj_create(p);
     lv_obj_remove_style_all(pcol);
     lv_obj_set_size(pcol, lv_pct(100), LV_SIZE_CONTENT);

@@ -14,6 +14,8 @@ static void refresh(void)
     char b[40];
     snprintf(b, sizeof(b), "0x%08x", (unsigned)hb_perm_granted());
     hb_app_row(s_body, "Granted mask", b, HB_C_TXT);
+    /* Q423: the same fact on the page that shows the mask. */
+    hb_app_row(s_body, "Applies to", "every app", HB_C_WARN);
     hb_app_row(s_body, "Motion", hb_config_get_i32("motion", 1) ? "full" : "reduced", HB_C_TXT2);
     hb_app_row(s_body, "Theme", "specification 12.2", HB_C_TXT2);
 }
