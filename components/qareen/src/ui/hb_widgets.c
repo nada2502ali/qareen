@@ -532,13 +532,25 @@ static void strip_fit_pass(lv_obj_t *bar, lv_obj_t *left, lv_obj_t *right)
          * storage tag on a device with no card, the mark when no radio is held - recorded a change that never
          * happened, and the next pass's restore cleared the flag the refresh had set. The item came back on a
          * bar that had nothing to say about it. */
-        const bool changed = hb_strip_step_changes(steps[i].compact,
-                                                  lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN),
-                                                  lv_obj_has_flag(o, LV_OBJ_FLAG_USER_3));
-        if (changed) {
-            if (steps[i].compact) strip_owner_compact(o);
-            else lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
+        switch (hb_strip_step_action(steps[i].compact,
+                                      lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN),
+                                      lv_obj_has_flag(o, LV_OBJ_FLAG_USER_3))) {
+        case HB_STRIP_DO_HIDE:
+            lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
             s_fit_shed |= 1u << i;
+            break;
+        case HB_STRIP_DO_COMPACT:
+            strip_owner_compact(o);
+            s_fit_shed |= 1u << i;
+            break;
+        case HB_STRIP_DO_UNCOMPACT:
+            /* Not a change this pass made, so it does not enter the mask: the restore must not un-hide it. */
+            lv_obj_clear_flag(o, LV_OBJ_FLAG_USER_3);
+            lv_obj_set_width(o, strip_owner_width(hb_fonts()->f_xs));
+            break;
+        case HB_STRIP_DO_NONE:
+        default:
+            break;
         }
         strip_place_x(bar, right, false);
     }
