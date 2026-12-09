@@ -4,7 +4,13 @@
 
 hb_result_t hb_hal_gpio_config(int pin, bool output)
 {
-    if (pin < 0 || pin > 48) return HB_ERR_ARG;
+    /* Q421: the chip's own lines are not the header's to drive either - the flash, the strapping pins and the USB
+     * PHY are all inside the number range, and the refusal names which one it is. */
+    const char *why = NULL;
+    if (!hb_pin_drivable(pin, &why)) {
+        HB_LOGW("gpio", "pin %d is %s", pin, why);
+        return HB_ERR_ARG;
+    }
     /* A pin the board already uses is not the header's to drive: configuring it
      * here would take it away from the keyboard, the panel or the ADC that the
      * same boot set up (N1). The refusal names the owner so the caller can say
@@ -25,13 +31,22 @@ hb_result_t hb_hal_gpio_config(int pin, bool output)
 
 hb_result_t hb_hal_gpio_write(int pin, int level)
 {
-    if (pin < 0 || pin > 48) return HB_ERR_ARG;
+    const char *why = NULL;
+    if (!hb_pin_drivable(pin, &why)) {
+        HB_LOGW("gpio", "pin %d is %s", pin, why);
+        return HB_ERR_ARG;
+    }
     return gpio_set_level((gpio_num_t)pin, level ? 1 : 0) == ESP_OK ? HB_OK : HB_ERR;
 }
 
 hb_result_t hb_hal_gpio_read(int pin, int *level)
 {
-    if (pin < 0 || pin > 48 || !level) return HB_ERR_ARG;
+    const char *why = NULL;
+    if (!level) return HB_ERR_ARG;
+    if (!hb_pin_drivable(pin, &why)) {
+        HB_LOGW("gpio", "pin %d is %s", pin, why);
+        return HB_ERR_ARG;
+    }
     *level = gpio_get_level((gpio_num_t)pin);
     return HB_OK;
 }
