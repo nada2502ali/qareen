@@ -165,3 +165,33 @@ what happens at first boot on a fresh unit:
 
 My reading is the first, because the case is the unit the evidence is filed under and an automatic one would name
 engagements nobody named - but it is a product decision and it changes what a fresh device does on its first press.
+
+## Settled: why the write failed, and what "no case" has to become
+
+Two readings of the same code disagreed and both were half right, which is worth keeping because it is the shape of
+the defect.
+
+- `s_case[24]` is initialised to `"CASE-0001"` at `hb_evidence.c:62`, the old shared constant, with a
+  `HB_CASE_OLD_CONSTANT` define at `:67` and `s_case_name[40] = "unassigned"` at `:68`. So the module already has a
+  concept of unassigned; it just does not apply it to `s_case`. "No case begun" and "the previous build's constant"
+  are the same value, and that is exactly what makes a guard unwritable today.
+- `s_unit` is empty until init, but `unit_id()` substitutes `"QR-UNASSIGNED"`, so no record is ever unit-less. That
+  half is handled, and it is the pattern the case should copy.
+- The `-1` is mechanical rather than a refusal: `cases/<case>/` is created by `case_begin` at `:418-419`, and the
+  write's own `mkdir` at `:683-684` only creates the captures subdirectory under it, so with no `case_begin` that
+  `mkdir` gets `ENOENT` and the `fopen` fails. Nothing noticed the missing case; a directory happened not to exist.
+  The module is guarded by a side effect of a call that never happens.
+
+**The order that follows, final:**
+
+1. `s_case` starts empty, so "no case" is a state the module can be in, the way `s_unit` already has one. The old
+   constant and the unassigned handling stay exactly as they are - they exist for a reason and they are not the
+   defect.
+2. The named refusal: a write with no case returns a code that says so, and the operator's sentence names the missing
+   case rather than "failed".
+3. `hb_evidence_init()` and the case open wired into `qareen_start()`'s list, like the other twelve.
+4. B stays as it landed.
+5. The read-only state on a real open.
+
+The red-first test for step 2 is a write before any case open, asserting the named code and the sentence; against the
+head it fails because the code today is the `ENOENT` one, not because nothing happens.
