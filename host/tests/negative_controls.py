@@ -270,9 +270,17 @@ def break_board_manifest(root):
 
 
 def break_build_gen(root):
-    """The generator names the commit as 'unknown' when git fails, instead of failing the build."""
-    _sub(root, "host/tests/gen_build.py", "        raise SystemExit('gen_build: git is not available",
-         "        return 'unknown'\n        raise SystemExit('gen_build: git is not available")
+    """The generator names the commit as 'unknown' when it cannot find one, instead of failing the build.
+
+    Two earlier versions of this plant did not move the checker, and both were the harness being wrong rather than
+    the check: the first anchored on an eight-space prefix that also matched the twelve-space raise inside the guard,
+    so it pushed the raise out of the guard and made a non-fatal call fatal; the second replaced the `if fatal:`
+    raise, which is on a path nothing reaches - `git()` is called with fatal=False everywhere, so the refusal that
+    actually happens with no git on the path is the no-commit one below. This plant breaks that guard, which is the
+    code the checker's second direction really reads."""
+    _sub(root, "host/tests/gen_build.py",
+         "            raise SystemExit('gen_build: no git commit for %s and no COMMIT file beside it' % root)",
+         "            commit = 'unknown'")
 
 
 def break_guard_order(root):

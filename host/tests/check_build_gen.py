@@ -4,8 +4,10 @@
 Two directions, because the header is only worth having if both hold:
   * with git, it carries HEAD's commit and the tree's dirty state, read from git by this gate independently of the
     generator's own reading;
-  * without git on the path, the generator exits non-zero and writes nothing. "unknown" would be a boot line that names
-    no image, which is the defect the header exists to remove, so the build has to fail instead.
+  * without git on the path, the generator exits non-zero, writes nothing, and says which way it refused. "unknown"
+    would be a boot line that names no image, which is the defect the header exists to remove, so the build has to
+    fail instead. A non-zero exit on its own is not the answer this direction wants: a traceback also exits
+    non-zero, and a plant that broke the generator's syntax would satisfy it while proving nothing.
 """
 import os
 import shutil
@@ -58,6 +60,19 @@ res = subprocess.run([sys.executable, GEN, '--out', NEG, '--root', ROOT],
                      capture_output=True, text=True, env=env)
 if res.returncode == 0:
     bad.append('the generator exited 0 with no git on the path - a build that cannot name its commit must fail')
+else:
+    # A non-zero exit is not the same as a refusal: a traceback also exits non-zero, and a plant that breaks the
+    # generator's syntax would satisfy this direction while proving nothing about the rule it claims to check. The
+    # refusal has to be the generator's own sentence.
+    said = (res.stderr or '') + (res.stdout or '')
+    # The sentence the generator actually produces in this state is the no-commit one: git() is called with
+    # fatal=False, so a missing git is a failed lookup, and the refusal comes from the guard that finds neither git
+    # nor a COMMIT file. Either sentence is the generator's own refusal; a traceback is not.
+    if not any(s in said for s in ('git is not available', 'no git commit for')):
+        bad.append('the generator failed with no git on the path, but not by its own refusal: %r'
+                   % said.strip()[:160])
+    if 'Traceback' in said:
+        bad.append('the generator crashed instead of refusing: %r' % said.strip()[:160])
 if os.path.exists(os.path.join(NEG, 'hb_build.h')):
     bad.append('the generator wrote a header with no git on the path')
 
