@@ -1,0 +1,52 @@
+anchor|none|stop, per the audit table: the literal is "none" at the format string, so it cannot carry information
+assessment|none|no reader in the tree; the consumer would be off-device and is not in this repository
+authority|none|no reader in the tree; the consumer would be off-device and is not in this repository
+board|none|no reader in the tree; the consumer would be off-device and is not in this repository
+boot|none|no reader in the tree; the consumer would be off-device and is not in this repository
+boot_id|none|no reader in the tree; the consumer would be off-device and is not in this repository
+bytes|none|no reader in the tree; the consumer would be off-device and is not in this repository
+case|none|no reader in the tree; the consumer would be off-device and is not in this repository
+claims|none|no reader in the tree; the consumer would be off-device and is not in this repository
+clock|none|no reader in the tree; the consumer would be off-device and is not in this repository
+clock_set|none|no reader in the tree; the consumer would be off-device and is not in this repository
+count|device|chain.json, parsed at hb_evidence.c:201
+decision|none|no reader in the tree; the consumer would be off-device and is not in this repository
+device|none|no reader in the tree; the consumer would be off-device and is not in this repository
+effect|none|no reader in the tree; the consumer would be off-device and is not in this repository
+effect_name|none|no reader in the tree; the consumer would be off-device and is not in this repository
+effect_ran|none|no reader in the tree; the consumer would be off-device and is not in this repository
+file|device|index line, parsed at hb_evidence.c:476 and :909
+files|none|no reader in the tree; the consumer would be off-device and is not in this repository
+free_kb|none|no reader in the tree; the consumer would be off-device and is not in this repository
+fw|none|stop in metadata, keep in case.json, per the audit table: the build identity three times
+gated|none|no reader in the tree; the consumer would be off-device and is not in this repository
+head|device|chain.json, parsed at hb_evidence.c:201
+heap_low_kb|none|no reader in the tree; the consumer would be off-device and is not in this repository
+lock_set|none|no reader in the tree; the consumer would be off-device and is not in this repository
+mode|none|no reader in the tree; the consumer would be off-device and is not in this repository
+monotonic_ms|none|no reader in the tree; the consumer would be off-device and is not in this repository
+ms|none|written in the index line and parsed by nothing - the parser reads file and sha256 only
+n|none|written in the index line and parsed by nothing - the parser reads file and sha256 only
+name|none|no reader in the tree; the consumer would be off-device and is not in this repository
+observed|none|no reader in the tree; the consumer would be off-device and is not in this repository
+operator|none|no reader in the tree; the consumer would be off-device and is not in this repository
+outcome|none|no reader in the tree; the consumer would be off-device and is not in this repository
+parser|none|stop in metadata, keep in case.json, per the audit table: the build identity three times
+proof|none|no reader in the tree; the consumer would be off-device and is not in this repository
+proof_kind|none|no reader in the tree; the consumer would be off-device and is not in this repository
+proven|none|no reader in the tree; the consumer would be off-device and is not in this repository
+refused|none|no reader in the tree; the consumer would be off-device and is not in this repository
+rules|none|stop in metadata, keep in case.json, per the audit table: the build identity three times
+schema|none|no reader in the tree; the consumer would be off-device and is not in this repository
+scope|none|no reader in the tree; the consumer would be off-device and is not in this repository
+sha256|device|index line, parsed at hb_evidence.c:909
+source|none|no reader in the tree; the consumer would be off-device and is not in this repository
+target|none|no reader in the tree; the consumer would be off-device and is not in this repository
+time_source|none|no reader in the tree; the consumer would be off-device and is not in this repository
+time_unix|none|no reader in the tree; the consumer would be off-device and is not in this repository
+token|none|no reader in the tree; the consumer would be off-device and is not in this repository
+unit|none|no reader in the tree; the consumer would be off-device and is not in this repository
+unproven|none|no reader in the tree; the consumer would be off-device and is not in this repository
+unverified|none|no reader in the tree; the consumer would be off-device and is not in this repository
+uptime_s|none|no reader in the tree; the consumer would be off-device and is not in this repository
+xfer|none|no reader in the tree; the consumer would be off-device and is not in this repository

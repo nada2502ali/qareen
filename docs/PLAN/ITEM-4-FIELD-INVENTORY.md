@@ -147,3 +147,23 @@ record. Nobody should read that line as evidence that record bodies are parsed o
 - **Column 3, no reader found:** `sta_ssid` is the only one that is a fact rather than a "none found". The 48 record
   keys are still "none found" for the reason above.
 - **Column 4, unknown:** everything the tree cannot settle, which is most of the 48.
+
+## The inventory is a gate now
+
+`host/tests/check_fields.py` with `host/tests/field_inventory.txt`, run as the `fields` gate. The list holds one row
+per field: `key|column|note`, where the column is `device`, `offdevice`, `none` or `unknown`. The gate compares the
+list against the keys the source actually writes and refuses both directions:
+
+- a key written in the source and absent from the list - a field nobody has classified;
+- a key in the list that nothing writes - a claim about a field that no longer exists;
+- a column that is not one of the four, a row with the wrong number of fields, a key listed twice;
+- an empty list, or a source with no writer in it: a scan that compares nothing to nothing is not a pass.
+
+Proved in both directions before it was wired, on copies of the list rather than by editing the tree: dropping the
+`anchor` row fails with the file and line the key is written at (52 written, 51 listed); adding a row for a field
+nothing writes fails naming it (52 written, 53 listed); an empty list fails as NOT RUN; a made-up column fails by
+name. Then the real list: 52 fields, 52 listed, device 4, offdevice 0, none 48, unknown 0.
+
+The counts in that line come from the rows, not from this paragraph. What the gate does not do is judge the column:
+`none` is a claim a person made and the gate only keeps the claims equal to the writes, which is the part that
+decays when nobody is looking.

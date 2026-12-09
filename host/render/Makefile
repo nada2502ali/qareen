@@ -122,6 +122,7 @@ GATES := \
   register="python3 ../tests/check_register.py" \
   docs="$(MAKE) -s docs-check" \
   bootanim="python3 check_bootanim.py" \
+  fields="python3 ../tests/check_fields.py" \
   sweep="$(MAKE) -s sweep"
 
 # A suite that declares libs: mbedcrypto needs two things that can each be absent: the vendored tree it
