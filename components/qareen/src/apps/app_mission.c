@@ -223,6 +223,12 @@ static void render(void)
                  (unsigned long)hb_trust_key_id(), hb_trust_fingerprint());
         hb_app_note(s_body, line, HB_C_TXT2);
     }
+    /* The case state's position depends on its value. A healthy case is an identity row like the rest, wherever the
+     * block ends up. A case the device will not file into is not an identity row: it goes above everything, so it is
+     * on the page without scrolling, because a refusal that has to be found is not a refusal. Same rule for the
+     * "no case has been opened" state in item 33 - it is written once, in docs/PLAN/ITEM-5-CHAIN-VERIFY.md. */
+    if (hb_evidence_case_readonly(NULL, 0))
+        hb_app_row(s_body, "Case state", "read-only", HB_C_WARN);
     if (hb_ui_header_in_box()) hb_app_row(s_body, "Record", hb_ui_app_axes_values(), HB_C_TXT2);
     hb_app_row(s_body, "Bound", hb_scope_mode_str(), HB_C_TXT2);
     {
@@ -240,11 +246,7 @@ static void render(void)
     snprintf(b, sizeof(b), "%lu", (unsigned long)hb_gate_refusals());
     hb_app_row(s_body, "Gate refusals", b, hb_gate_refusals() ? HB_C_WARN : HB_C_TXT2);
     hb_app_row(s_body, "Case", hb_evidence_case(), HB_C_TXT2);
-    /* A case the device will not file into says so in its own row, in the state's own words: the chain does not agree
-     * with itself, not that the evidence is invalid. Its own row rather than a suffix on the case id, because the id
-     * is 24 characters and the row is not wide enough for both - a clipped word here would read as a name. */
-    if (hb_evidence_case_readonly(NULL, 0))
-        hb_app_row(s_body, "Case state", "read-only", HB_C_WARN);
+    /* The read-only row is not here: an unhealthy case puts its state at the top of the page. */
     snprintf(b, sizeof(b), "%u", (unsigned)hb_evidence_count());
     hb_app_row(s_body, "Artifacts", b, HB_C_TXT2);
     /* Identity rows: what this engagement is, after the state of the record itself. */

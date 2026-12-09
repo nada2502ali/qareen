@@ -343,3 +343,17 @@ over with a poll.
 With 1 and 2 applied, the shape is: `chain_agrees_with_card()` at open, the same check mid-case, `HB_ERR_READONLY`
 enforced in `hb_evidence_write()` only, `case_begin` still allowed and it clears the state, and one accessor for the
 four surfaces.
+
+# The rule both states point at: position depends on value
+
+A state that says the case is not healthy is not an identity row. It goes at the top of the page, above everything
+else, so it is there without scrolling on every panel - because a refusal that has to be found is not a refusal. A
+healthy case carries nothing extra: the identity block is where the case's own row belongs, and a row that is always
+there is a row a reader learns to skip.
+
+This is condition 3 of the read-only decision and it is also what item 33's "no case has been opened" has to do. It is
+written once, here, and the code points at this paragraph rather than repeating it.
+
+Measured at `4f0a3f8` on all five boards by `check_rostate.py`, one frame each way per board: the read-only row is
+visible at y 38..53 on the cardputer, 116..131 on the t-deck and 160..175 on the three 480x320 boards, and absent when
+the case is healthy.
