@@ -399,6 +399,20 @@ int main(void)
         check("the arabic record is there under a readable name", found > 0);
     }
 
+    /* Q379: the artifact count was a RAM counter zeroed at boot, so a restarted device showed 0 artifacts for a case
+     * whose chain says N - the screen contradicting the card. init() is the boot path. */
+    {
+        check("a case for the count begins", hb_evidence_case_begin("CASE-9012", "counted") == HB_OK);
+        char csha[65] = "";
+        check("one record lands", hb_evidence_write("c1.txt", "one\n", 4, "test", csha, sizeof csha) == HB_OK);
+        check("a second record lands", hb_evidence_write("c2.txt", "two\n", 4, "test", NULL, 0) == HB_OK);
+        check("the count is two before the restart", hb_evidence_count() == 2);
+        check("the device restarts", hb_evidence_init() == HB_OK);
+        printf("  count after restart: %u (case %s)\n", (unsigned)hb_evidence_count(), hb_evidence_case());
+        check("and the count is still two, from the chain on the card", hb_evidence_count() == 2);
+        check("the case is the same one", strcmp(hb_evidence_case(), "CASE-9012") == 0);
+    }
+
     /* Q376: a card read error became a digest of the bytes that arrived, and the verifier answered with a tamper
      * claim - "does not hash to its record" - when the truth was that the reader failed. A directory at the
      * artifact's path is the reachable form of that on this host: fopen succeeds and the read fails, which is the

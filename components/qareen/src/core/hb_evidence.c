@@ -961,7 +961,18 @@ hb_result_t hb_evidence_checkpoint_write(const uint8_t *blob, size_t len, char *
     return HB_OK;
 }
 
-size_t hb_evidence_count(void) { return s_count; }
+size_t hb_evidence_count(void)
+{
+    /* Q379: this was a RAM counter, zeroed at boot and at every case change, so a device that had just restarted told
+     * the operator "0 artifacts" for a case whose chain says N - the screen contradicting the card. The chain state is
+     * the count of records this case holds, and it is on the card: the counter is what the writer raises in flight, and
+     * the chain is what answers once a case is open. */
+    if (s_case[0]) {
+        chain_load();
+        return (size_t)s_chain.count;
+    }
+    return s_count;
+}
 
 /* Q331: what the writer's own guard saw. Read by host/tests/test_evidence_lock.c; the peak is
  * the assertion that no two writers were ever inside at once. */
