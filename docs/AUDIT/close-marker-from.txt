@@ -1,0 +1,6 @@
+The closure marker, and the row it starts at.
+Q396 closed because the defect was already gone from the code and the guard that keeps it gone was the work, and
+that is not the same fact as a row closed by a change to the code. Every close from 396 on begins its why-it-closes
+with 'fixed:' or 'already-gone + guard:'. Rows before it are unmarked and the checker counts them as such rather
+than inventing a category for them.
+396

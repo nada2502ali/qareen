@@ -155,6 +155,39 @@ def main():
             print("check_register: the close of Q%s carries no proof word (%r) as its last column" % (f[0], p))
         else:
             tally[p] += 1
+    # Closed is two facts: the defect was fixed, or it was already gone and the work was the guard that keeps it
+    # gone. A closed count that mixes them overstates the first, so every close from the marker's row on says which
+    # one it is, and the page can be read without opening commits.
+    marker = 396
+    mf = AUDIT / "close-marker-from.txt"
+    if mf.exists():
+        for l in mf.read_text(encoding="utf-8").splitlines():
+            if l.strip().isdigit():
+                marker = int(l.strip())
+    bf = AUDIT / "close-marker-baseline.txt"
+    before = set()
+    if bf.exists():
+        before = {l.strip() for l in bf.read_text(encoding="utf-8").splitlines()
+                  if l.strip() and not l.startswith("#")}
+    kinds = {"fixed": 0, "already-gone + guard": 0, "unmarked": 0}
+    for l in (AUDIT / "closes.tsv").read_text(encoding="utf-8").splitlines():
+        if not l or l.startswith("#"):
+            continue
+        f = l.split("\t")
+        if not f[0].isdigit() or len(f) < 4:
+            continue
+        why = f[3].strip()
+        if why.startswith("fixed:"):
+            kinds["fixed"] += 1
+        elif why.startswith("already-gone + guard:"):
+            kinds["already-gone + guard"] += 1
+        else:
+            kinds["unmarked"] += 1
+            if f[0] not in before:
+                bad = 1
+                print("check_register: the close of Q%s does not say whether the defect was fixed or already gone - "
+                      "every close not listed in close-marker-baseline.txt begins with 'fixed:' or "
+                      "'already-gone + guard:' (the marker starts at Q%d)" % (f[0], marker))
     # One claim, one record: a number cannot be open and closed at once, and the page's line count must equal
     # the number of distinct ids, or two records of one row are hiding behind a count that looks right.
     both = sorted(open_ids & closed_ids)
@@ -219,6 +252,8 @@ def main():
                 bad = 1
                 print("check_register: %s does not match the manifest - it has changed since the drop was "
                       "sealed, so this tree holds files from two different regenerations" % name)
+    print("check_register: closed by - %d fixed, %d already-gone + guard, %d unmarked (before Q%d)"
+          % (kinds["fixed"], kinds["already-gone + guard"], kinds["unmarked"] - len(before), marker))
     print("check_register: proof - %d rule, %d frame, %d read, %d none (%d rows)"
           % (tally["rule"], tally["frame"], tally["read"], tally["none"], sum(tally.values())))
     print("check_register: %d distinct numbers cited, %d open, %d closed, %d folded, %d untracked"
