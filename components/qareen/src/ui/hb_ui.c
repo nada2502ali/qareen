@@ -572,7 +572,22 @@ static page_budget_t page_budget(bool actions_used)
     b.status   = sm->line_height + 2 * HB_STATUS_PAD_V;
     b.actions  = actions_used ? (sm->line_height + 2 * HB_BUTTON_PAD_V) : 0;
     b.axes_folded = false;
-    b.axes_rows = (v == HDR_NONE) ? 0 : axes_rows_needed(s_axes_full);
+    /* 11v: the rows the axes line gets, decided once. The narrow panel can hold two lines of the full words and
+     * spends two on them; every other panel gives the line one, because there the height is the scarce thing. A
+     * line that needs more rows than that is folded to its abbreviations, and only then: the fold was also being
+     * taken at draw time whenever the full words did not fit a single row, so the 170 px header reserved two rows
+     * and drew one line in them - the empty band under the pill was a row nobody filled. */
+    const int32_t axes_cap = (v == HDR_NARROW) ? 2 : 1;
+    if (v != HDR_NONE) {
+        int32_t r = axes_rows_needed(s_axes_full);
+        if (r > axes_cap && s_axes_fold && s_axes_fold[0]) {
+            const int32_t fr = axes_rows_needed(s_axes_fold);
+            if (fr <= axes_cap) { b.axes_folded = true; r = fr; }
+        }
+        b.axes_rows = r > axes_cap ? axes_cap : r;
+    } else {
+        b.axes_rows = 0;
+    }
     b.header   = (v == HDR_NONE) ? 0 : header_metrics(v, b.axes_rows).total;
     b.activity_lines = HB_ACTIVITY_LINES_MAX;
     b.activity = activity_height(b.activity_lines);
@@ -785,26 +800,16 @@ const char *hb_ui_app_axes_want(void) { return s_axes_want; }
 /* The counters as values only: "<evidence> / <confirm>", no labels. */
 const char *hb_ui_app_axes_values(void) { return s_axes_values_buf; }
 
-/* Does this string fit the band's own box? Measured on the label that will draw it, not on the width the
- * budget assumed: the two disagreed by the label's padding, so the band was planned for one line and drawn
- * as "OBSERVED NONE / CONFIR..." - a count and a stop, with the second counter never said. */
-static bool axes_fits(const char *t)
-{
-    if (!s_app_axes || !t || !t[0]) return true;
-    lv_coord_t w = lv_obj_get_content_width(s_app_axes);
-    if (w <= 0) w = lv_obj_get_width(s_app_axes);
-    if (w <= 0) return true;
-    lv_point_t sz;
-    lv_txt_get_size(&sz, t, hb_fonts()->f_xs, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-    return sz.x <= w;
-}
 
-static void axes_draw(bool fold)
+static void axes_draw(int32_t rows)
 {
     if (!s_app_axes) return;
-    const bool fold_now = (fold && s_axes_fold_buf[0])
-                          || (!axes_fits(s_axes_full_buf) && s_axes_fold_buf[0] && axes_fits(s_axes_fold_buf));
-    const char *t = fold_now ? s_axes_fold_buf : s_axes_full_buf;
+    /* The words follow from the rows the header gave the line: the full ones when they fit in that many, the
+     * abbreviations only when they do not. This used to be a second decision, taken here, that asked whether the
+     * full words fitted on ONE line - so a header sized for two rows drew one and left the second empty. */
+    const bool full_fits = axes_rows_needed(s_axes_full_buf) <= rows;
+    const bool fold_fits = s_axes_fold_buf[0] && axes_rows_needed(s_axes_fold_buf) <= rows;
+    const char *t = (!full_fits && fold_fits) ? s_axes_fold_buf : s_axes_full_buf;
     s_axes_want = t;
     if (strcmp(lv_label_get_text(s_app_axes), t) == 0) return;
     lv_label_set_text(s_app_axes, t);
@@ -847,7 +852,7 @@ static void set_axes_text(const char *s)
     snprintf(s_axes_values_buf, sizeof s_axes_values_buf, "%s", s);
     s_axes_full = s_axes_full_buf;
     s_axes_fold = s_axes_fold_buf;
-    axes_draw(page_budget(cur_actions_used()).axes_folded);
+    axes_draw(page_budget(cur_actions_used()).axes_rows);
 }
 
 static void set_axes_line(const hb_claim_t *cl)
@@ -880,7 +885,7 @@ static void set_axes_line(const hb_claim_t *cl)
     }
     s_axes_full = s_axes_full_buf;
     s_axes_fold = s_axes_fold_buf;
-    axes_draw(page_budget(cur_actions_used()).axes_folded);
+    axes_draw(page_budget(cur_actions_used()).axes_rows);
 }
 
 // The header is one band and four rows; both are sized here from the same
@@ -896,7 +901,7 @@ static void header_apply(const page_budget_t *b)
         lv_obj_set_height(s_hdr_axrow, (lv_coord_t)m.axes);
     if (s_app_axes && b->axes_rows)
         lv_obj_set_height(s_app_axes, (lv_coord_t)(b->axes_rows * hb_fonts()->f_xs->line_height));
-    axes_draw(b->axes_folded);
+    axes_draw(b->axes_rows);
 }
 
 // Every band on the page takes its height from one budget, on both the page that
