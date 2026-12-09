@@ -43,3 +43,8 @@ hb_result_t hb_evidence_verify(char *why, size_t wn);
 /* The saved head against a signature from the provisioning station. Says nothing
  * about the records: use hb_evidence_verify() for that. */
 hb_result_t hb_evidence_verify_head_sig(const uint8_t *sig, size_t siglen, uint32_t key_id);
+
+/* Writes a signed head checkpoint for the open case, after checking it is one this build can read and that the chain
+ * on the card is the chain this device holds. Takes the blob from its caller: the device does not sign its own head.
+ * why, when given, receives a sentence naming what refused it. */
+hb_result_t hb_evidence_checkpoint_write(const uint8_t *blob, size_t len, char *why, size_t wn);

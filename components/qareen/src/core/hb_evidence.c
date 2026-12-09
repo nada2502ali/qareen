@@ -893,6 +893,58 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
     return evidence_done(HB_OK);
 }
 
+/* The checkpoint writer. The station signs and this device validates and writes: the blob is an input and is not
+ * modified, and a blob this build cannot read is a blob it does not write. It refuses when the chain does not agree
+ * with the card, for the same reason the record writer does - a checkpoint over a head this device is not holding
+ * would attest to something else - and it writes through a temporary name and renames, so a power cut never leaves a
+ * half checkpoint at the final name. It does not promise durability: FAT on this card gives no directory fsync, so
+ * the rename can be lost after the bytes land (queue row 41), and the reader's verdicts are what make that visible. */
+hb_result_t hb_evidence_checkpoint_write(const uint8_t *blob, size_t len, char *why, size_t wn)
+{
+    if (why && wn) why[0] = '\0';
+
+    hb_ckpt_t ck;
+    char cwhy[192];
+    if (hb_ckpt_parse(blob, len, &ck, cwhy, sizeof cwhy) != HB_CKPT_OK) {
+        if (why) snprintf(why, wn, "%s", cwhy);
+        return HB_ERR_STATE;
+    }
+    if (!s_case[0]) {
+        if (why) snprintf(why, wn, "no case is open, so there is no head to checkpoint");
+        return HB_ERR_NOCASE;
+    }
+    if (!chain_agrees_with_card(s_chain.count, s_chain.head)) {
+        if (why) snprintf(why, wn, "the chain on the card is not the chain this device holds, so a checkpoint "
+                          "now would attest to a head this device cannot see");
+        return HB_ERR_UNRECORDED;
+    }
+
+    char tmp[192], fin[176];
+    snprintf(tmp, sizeof tmp, "%s/cases/%s/chain.sig.tmp", hb_hal_storage_root(), s_case);
+    snprintf(fin, sizeof fin, "%s/cases/%s/chain.sig", hb_hal_storage_root(), s_case);
+
+    FILE *f = fopen(tmp, "wb");
+    if (!f) {
+        if (why) snprintf(why, wn, "the checkpoint could not be created for writing");
+        return HB_ERR;
+    }
+    const bool wrote = fwrite(blob, 1, len, f) == len;
+    const bool flushed = fflush(f) == 0 && fsync(fileno(f)) == 0;
+    const bool closed = fclose(f) == 0;
+    if (!(wrote && flushed && closed)) {
+        (void)remove(tmp);
+        if (why) snprintf(why, wn, "the checkpoint did not reach the card");
+        return HB_ERR;
+    }
+    if (rename(tmp, fin) != 0) {
+        (void)remove(tmp);
+        if (why) snprintf(why, wn, "the checkpoint was written and could not be put in place");
+        return HB_ERR;
+    }
+    HB_LOGI("evidence", "checkpoint written (%u bytes, key %u)", (unsigned)len, (unsigned)ck.key_id);
+    return HB_OK;
+}
+
 size_t hb_evidence_count(void) { return s_count; }
 
 /* Q331: what the writer's own guard saw. Read by host/tests/test_evidence_lock.c; the peak is
