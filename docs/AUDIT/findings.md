@@ -5841,7 +5841,11 @@ Nothing in the block sets a flag, changes the footer, or draws anything. The cou
 
 The question was: which fields are written and read by nothing - not shown on a screen, not consumed by verify, not used by any caller.
 
-**The answer is: every field of every schema except two.** `hb_evidence_verify()` parses exactly two fields from each index line (`hb_evidence.c:290`):
+**The answer is: every field of every schema except two.**
+
+**Re-counted at c778903, 2026-12-09, because this was counted once and never again.** Two schemas have grown since the count above: the metadata writer emits fourteen keys (`hb_evidence.c:704-713`: `file`, `bytes`, `sha256`, `source`, `assessment`, `unit`, `case`, `time_unix`, `time_source`, `monotonic_ms`, `anchor`, `rules`, `parser`, `fw`), not twelve, and `case.json` emits seven (`hb_evidence.c:422-424`: `case`, `unit`, `name`, `rules`, `parser`, `fw`, `anchor`), not six. `chain.json` was not named here at all and is two keys (`hb_evidence.c:282`: `count`, `head`), and those two are now proven read on the device, which makes them the third and fourth fields in the tree with a reader. The index line's six, the authorisation record's thirteen and the effect record's fifteen are as originally counted and were **not** re-verified at `c778903`; that is said rather than implied.
+
+**Which count this table carries, decided.** Per schema, not distinct key names. The finding's question is per record - a name in the metadata and the same name in the index are two promises to two different readers, and collapsing them to one number hides the record that has no reader at all. A distinct-name count answers a different question, so it belongs beside this one as a second figure when it has been measured, never instead of it. Every count here carries the tree it was counted at, because a schema grows and an unstamped table cannot be re-checked - which is what Q509 records. `hb_evidence_verify()` parses exactly two fields from each index line (`hb_evidence.c:290`):
 ```
         if (sscanf(line, "{\"file\":\"%95[^\"]\",\"sha256\":\"%79[^\"]\"", file, sha) != 2) {
 ```
