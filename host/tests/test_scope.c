@@ -124,7 +124,14 @@ int main(void)
      * that writes nothing passes the second and fails the first. */
     {
         const int b0 = s_records;
-        check("a scope that will expire opens", hb_scope_begin("test", "recorded", "10.0.0.0/8", 0) == HB_OK);
+        /* Q583 closed: the gate loop below used to run against a scope opened with 0 minutes, whose expiry is its own start
+         * instant (hb_scope.c:63 - expires_ms = started_ms + minutes * 60000, so 0 means expires at once), so "no
+         * transition during a thousand calls" held only while those thousand calls stayed inside the same
+         * millisecond. That is a margin of zero: it passes on a fast host and fails when the machine is loaded, and
+         * it was read as a flaky suite rather than as a test that assumes a state it does not hold. The gate is that
+         * the transition writes and the call does not, so the loop runs against a scope that cannot expire during it
+         * and the expiry is reached on purpose afterwards. */
+        check("a scope opens", hb_scope_begin("test", "recorded", "10.0.0.0/8", 5) == HB_OK);
         check("opening one writes exactly one record", s_records - b0 == 1);
         printf("  open record: %s\n", s_last_record);
         check("the record carries the state before and the state after",
@@ -134,12 +141,15 @@ int main(void)
         const int b1 = s_records;
         for (int i = 0; i < 1000; i++) (void)hb_scope_active();
         check("a thousand gate checks with no transition write nothing", s_records == b1);
+        /* Now the expiry, on a scope whose end instant is its start: opened deliberately, not raced into. */
+        check("a scope at its end instant opens", hb_scope_begin("test", "expiring", "10.0.0.0/8", 0) == HB_OK);
+        const int b2 = s_records;
         {
             struct timespec w = { 0, 2 * 1000 * 1000 };
             nanosleep(&w, NULL);
         }
         (void)hb_scope_active();
-        check("the expiry writes exactly one record", s_records - b1 == 1);
+        check("the expiry writes exactly one record", s_records - b2 == 1);
         printf("  end record: %s\n", s_last_record);
         check("and it says which state it left",
               strstr(s_last_record, "\"after\":\"none\"") != NULL &&
