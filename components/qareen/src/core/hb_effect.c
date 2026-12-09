@@ -79,8 +79,8 @@ hb_result_t hb_effect_record_build(char *out, size_t cap, const hb_effect_record
 }
 
 #ifndef HB_HOST_BUILD
-static void write_record(hb_effect_t e, uint32_t target_ip_be, const char *source,
-                         hb_result_t result, const hb_effect_proof_t *proof, bool gated)
+static hb_result_t write_record(hb_effect_t e, uint32_t target_ip_be, const char *source,
+                                hb_result_t result, const hb_effect_proof_t *proof, bool gated)
 {
     const hb_scope_t *s = hb_scope_current();
     char target[16];
@@ -119,16 +119,26 @@ static void write_record(hb_effect_t e, uint32_t target_ip_be, const char *sourc
          * happened. The line names which cause, and the builder's counter makes it countable from outside. */
         HB_LOGE("effect", "outcome record dropped (%s) - the audit trail lost an entry",
                 hb_effect_drop_name(br == HB_ERR_CAP ? HB_EFFECT_DROP_CAP : HB_EFFECT_DROP_ARG));
-        return;
+        return br;
     }
     /* Q142: the name is derived from the record's digest inside hb_evidence_write. */
     const hb_result_t r = hb_evidence_write("effect", rec, (size_t)n, source ? source : "effect", NULL, 0);
     /* Q199: this said "not written (-43)" for a record that was already there - the same
      * false-refusal class as the gate, in a log line. A duplicate is a record that exists. */
-    if (r == HB_ERR_ALREADY_RECORDED)
+    if (r == HB_ERR_ALREADY_RECORDED) {
         HB_LOGI("effect", "outcome record already present for these exact bytes");
-    else if (r != HB_OK && r != HB_ERR_NO_HW)
+        return HB_OK;
+    }
+    /* Q361: no card is not a failed record - the gate's own rule for the authorisation record
+     * (hb_gate.c's RECORD_NO_CARD) is that the decision stands and the record is absent, and a
+     * reader sees the absence from the card. Every other code is a record that was meant to be
+     * written and is not, and the caller that has no gate has to be able to refuse on it. */
+    if (r == HB_ERR_NO_HW) return HB_OK;
+    if (r != HB_OK) {
         HB_LOGE("effect", "outcome record not written: %s", hb_result_name(r));
+        return r;
+    }
+    return HB_OK;
 }
 #endif
 
@@ -137,13 +147,19 @@ static void write_record(hb_effect_t e, uint32_t target_ip_be, const char *sourc
  * to ask. It writes the same record with "gated":false rather than a record that looks
  * authorised. A record that says "allowed" about an action nothing allowed is worse than no
  * record, because it reads as permission. */
-void hb_effect_record_ungated(hb_effect_t e, uint32_t target_ip_be, const char *source,
-                              hb_result_t result, const hb_effect_proof_t *proof)
+hb_result_t hb_effect_record_ungated(hb_effect_t e, uint32_t target_ip_be, const char *source,
+                                     hb_result_t result, const hb_effect_proof_t *proof)
 {
 #ifndef HB_HOST_BUILD
-    write_record(e, target_ip_be, source, result, proof, false);
+    return write_record(e, target_ip_be, source, result, proof, false);
 #else
+    /* The host build has no card to write to, and this used to answer nothing at all, which made
+     * "the record could not be written" untestable off the device. It answers HB_OK for the same
+     * reason the device path does: a build with no evidence store has no record to lose, and the
+     * caller's refusal is for a store that exists and failed. The shape this cannot show is a
+     * device whose evidence write fails, which test_console_gate.c says out loud. */
     (void)e; (void)target_ip_be; (void)source; (void)result; (void)proof;
+    return HB_OK;
 #endif
 }
 

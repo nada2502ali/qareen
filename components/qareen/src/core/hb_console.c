@@ -170,14 +170,28 @@ static hb_result_t body_perm_revoke_all(void *ctx, hb_effect_proof_t *proof)
     return HB_OK;
 }
 
-static bool console_write_effect(const char *name, hb_effect_t eff, hb_effect_body_fn body, void *ctx)
+/* Q333: a write command is refused until someone at this console has proved they hold the PIN.
+ * With no PIN set there is nothing to prove, and the refusal says which of the two it is.
+ *
+ * Q361: this check lives here rather than inside the gate call below, because it is not a gate
+ * question - the gate asks whether the device may do this, and the PIN asks whether the person
+ * holding the lead is the owner. One command changed state without passing through the gate
+ * (`detect reset`), and while the check sat inside the gate call it skipped the PIN too, so a
+ * serial lead on a locked device cleared the detection tables and the baseline with no presence
+ * proof. The check is now a helper that every state-changing console command calls, gated or not,
+ * and the one that cannot call the gate calls this before it acts. */
+static bool console_pin_ok(void)
 {
-    /* Q333: a write command is refused until someone at this console has proved they hold the PIN.
-     * With no PIN set there is nothing to prove, and the refusal says which of the two it is. */
     if (hb_lock_is_set() && !s_unlocked) {
         printf("refused: the console is locked - unlock <pin> first\n");
         return false;
     }
+    return true;
+}
+
+static bool console_write_effect(const char *name, hb_effect_t eff, hb_effect_body_fn body, void *ctx)
+{
+    if (!console_pin_ok()) return false;
     char source[48];
     snprintf(source, sizeof source, "console:%s", name);
     hb_gate_decision_t d = HB_GATE_ALLOW;
@@ -433,12 +447,28 @@ static void run(char *line)
          * tables only - no pin, no radio, no card write - so gating it would be a lock on nothing.
          * It is recorded, as what it is: an action that did not pass the gate, with the proof that
          * says why. The help line moved under its own heading in the same commit, so the console
-         * stops vouching for a gate that was never asked. */
-        hb_detect_reset();
+         * stops vouching for a gate that was never asked.
+         *
+         * Q361, two holes in that shape, both closed here. It skipped the PIN as well as the gate,
+         * which was never the argument - the argument was that the gate has nothing to refuse, and
+         * the PIN is a different question with a real answer, so it now asks console_pin_ok() like
+         * every other state change. And it acted first and recorded second, through a writer that
+         * returned nothing, so a failed evidence write left the tables cleared with no record: the
+         * record is written first now and a record that cannot be written refuses the clear. For a
+         * RAM-only effect that order is sound rather than optimistic - the clear cannot fail, and a
+         * device that dies in the gap has rebooted, which clears the same tables. */
+        if (!console_pin_ok()) return;
         hb_effect_proof_t proof;
         memset(&proof, 0, sizeof proof);
         hb_effect_proof_set(&proof, false, "no-gate", HB_NOGATE_RAM_ONLY);
-        hb_effect_record_ungated(HB_EFFECT_CONSOLE_WRITE, 0, "console:detect-reset", HB_OK, &proof);
+        const hb_result_t rec = hb_effect_record_ungated(HB_EFFECT_CONSOLE_WRITE, 0,
+                                                         "console:detect-reset", HB_OK, &proof);
+        if (rec != HB_OK) {
+            printf("refused: this action could not be recorded (%s) - nothing was cleared\n",
+                   hb_result_name(rec));
+            return;
+        }
+        hb_detect_reset();
         printf("detection tables cleared, baseline included\n");
         printf("recorded as NOT gated: this command writes no card, so there was no gate to ask.\n");
         return;

@@ -3553,3 +3553,31 @@ level up: an instrument whose broken input was never actually broken. Every plan
 is present before it builds the variant, and the assertion fires when a later change to the source moves the line -
 which is what happened when the origin field landed and the plant text no longer matched. Cost to reverse: none worth
 having; a plant that cannot state what it broke is a comment.
+
+**D138. The PIN check is its own question, and the ungated record refuses before the act. (2026-12-09)**
+Q361 named two holes in `detect reset`, and both come from the same mistake: the console's presence check lived
+inside the gate call. `console_write_effect()` asked "is the console locked" and then "may the device do this", so
+the one command that does not ask the gate - it writes RAM tables only, no pin, no radio, no card - also never
+asked for the PIN. A serial lead on a locked device cleared the detection tables and the baseline, which is the
+observation base the defensive rules count, without anyone proving they were the owner. Q333's own rationale is
+that case, so this was never a design choice being overruled; it was a check placed one level too deep.
+
+The check is now `console_pin_ok()`, a helper every state-changing console command calls, gated or not. That is the
+row's F2, and it keeps the argument Q325/Q327 made intact: the gate is still not asked for a RAM-only action,
+because there is nothing for the gate to refuse.
+
+The second hole was the order. The action ran, then the record was written through a writer that returned nothing,
+so a failed evidence write left the tables cleared with no record at all - "effect, then a best-effort record" where
+the gated path gets "no record, no effect" from `HB_GATE_REFUSED_UNRECORDED` before the body runs. The writer now
+returns its result and `detect reset` writes the record first and refuses the clear when the record cannot be
+written. For this effect that order is sound rather than optimistic: the clear is a void call that cannot fail, and
+a device that dies between the record and the clear has rebooted, which empties the same tables.
+
+Rejected: (a) F1, routing the command through `console_write_effect()` - it buys the PIN check at the price of a
+live scope token for a RAM-only action, which is the "lock on nothing" the earlier commit refused, and it would make
+a useful console command unusable offline; (b) leaving the order alone and only fixing the PIN - the record-after-act
+hole is the half that leaves no evidence, and closing the row on the half that is easy to see is how a row comes back.
+The shape the host suite cannot see is the refusal path itself: a host build has no card, so the ungated writer
+answers HB_OK there, and `test_console_gate.c` says so where the vector stands rather than implying the refusal is
+pinned. Cost to reverse: move the two `hb_effect_record_ungated` callers back to a void writer and put the PIN check
+back inside the gate call; both are mechanical. He can overturn this.

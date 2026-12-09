@@ -109,8 +109,15 @@ hb_result_t hb_effect_run_gated(hb_effect_t e, uint32_t target_ip_be, const char
 // end gates itself at the hardware boundary). No gate call, no second decision.
 // The same record for an action that did NOT pass the gate, with "gated":false. Only for
 // surfaces that run when the gate cannot be asked at all (the recovery console, Q146).
-void hb_effect_record_ungated(hb_effect_t e, uint32_t target_ip_be, const char *source,
-                              hb_result_t result, const hb_effect_proof_t *proof);
+//
+// Q361: it returns the write's result, because the caller that runs without a gate has no
+// other way to keep "no record, no effect" - the gated path gets it from
+// HB_GATE_REFUSED_UNRECORDED before the body runs, and a void return here made the ungated
+// path "effect, then a best-effort record" instead. HB_OK means the record is on the card (or
+// that this build has no card to write, which the record's reader sees from the card), and any
+// other code means the caller must not act.
+hb_result_t hb_effect_record_ungated(hb_effect_t e, uint32_t target_ip_be, const char *source,
+                                     hb_result_t result, const hb_effect_proof_t *proof);
 
 void hb_effect_record(hb_effect_t e, uint32_t target_ip_be, const char *source,
                       hb_result_t result, const hb_effect_proof_t *proof);

@@ -35,6 +35,7 @@
 #include "hb_config.h"
 #include "hb_ckpt.h"
 #include "hb_chain.h"
+#include "hb_detect.h"
 
 static int s_pass, s_fail;
 static void check(const char *name, bool got, bool want)
@@ -118,6 +119,24 @@ int main(void)
     hb_console_line("ap on");
     check("a wrong PIN leaves the console locked", s_ap_on_calls == 0, true);
 
+    /* Q361: `detect reset` is the one state change that does not pass through the gate, and while the
+     * PIN check lived inside console_write_effect() it skipped the PIN with the gate: a serial lead on a
+     * locked device cleared the detection tables and the baseline with no presence proof. Negative
+     * first - the baseline is the table the twin rule needs, so a mark in it is the thing the clear
+     * destroys. This vector drives the console, not the gate, so it does not depend on a token.
+     *
+     * The shape it cannot see: the record-before-act order. The host build has no card, so
+     * hb_effect_record_ungated() answers HB_OK here and the refusal path (a record that cannot be
+     * written) is unreachable off the device - it is stated in the code rather than pinned here. */
+    {
+        static const uint8_t bssid[6] = { 0x10, 0x10, 0x10, 0x10, 0x10, 0x11 };
+        check("a baseline mark can be made for the probe", hb_detect_baseline_add("probe-net", HB_SEC_WPA2, bssid), true);
+        const size_t before = hb_detect_baseline_count();
+        check("the probe mark is in the baseline", before, 1);
+        hb_console_line("detect reset");
+        check("locked: detect reset does not clear the baseline", hb_detect_baseline_count(), before);
+    }
+
     /* Q334: `scope` is a state change like any other, so it is refused while locked and recorded
      * when it runs. The record is what makes the writes that follow attributable to the scope. */
     hb_console_line("scope /tmp/no-such-token.bin");
@@ -133,6 +152,11 @@ int main(void)
 
     hb_console_line("scope /tmp/no-such-token.bin");
     check("unlocked: scope reaches the write path", s_scope_installs == 1, true);
+
+    /* Q361, the other direction: unlocked, the same command does clear the tables. Without this the
+     * check above would pass on a console where `detect reset` never works at all. */
+    hb_console_line("detect reset");
+    check("unlocked: detect reset clears the baseline", hb_detect_baseline_count(), 0);
 
 
     /* Row 11p: the trusted key can be replaced from the console, with the real store and the real chain.

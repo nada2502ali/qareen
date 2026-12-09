@@ -33,7 +33,11 @@ PROOF = re.compile(
 def sites():
     for path in sorted(SRC.rglob("*.c")):
         text = path.read_text(encoding="utf-8", errors="replace")
-        for m in re.finditer(r"(?<!void )hb_effect_record_ungated\s*\(", text):
+        # The definition is not a call site. Q361 changed the return type from void to
+        # hb_result_t so the ungated caller can refuse when the record cannot be written, and a
+        # lookbehind for "void " alone then read the definition as a site whose proof was
+        # whatever proof_set happened to sit above it in the file.
+        for m in re.finditer(r"(?<!void )(?<!hb_result_t )hb_effect_record_ungated\s*\(", text):
             # the proof for this record is the last one set before it
             before = text[: m.start()]
             proofs = list(PROOF.finditer(before))
