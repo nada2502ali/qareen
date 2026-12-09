@@ -36,6 +36,25 @@ const char *hb_effect_drop_name(hb_effect_drop_t why)
     }
 }
 
+/* The record's own text, named so its length can be asserted against the buffer it is built in - the shape
+ * hb_gate_record.c already uses for the authorisation record, and for the same reason.
+ *
+ * Worst case, from the bounds the fields carry rather than from a guess: 267 characters of the format's own text,
+ * every string field at its array size minus one, the integers at their widest decimal, and `source` at the longest
+ * string any caller passes today (48, "scope opened from a token this device verified"). 680 of the 768 bytes.
+ *
+ * Without this the drop below is a live path: an action happens, the record of it does not fit, and the only
+ * evidence it ever happened is a log line - the one defect in this chain that no later pass can repair. */
+#define HB_EFFECT_REC_FMT \
+        "{\"schema\":2,\"effect\":\"%s\",\"effect_name\":\"%s\",\"outcome\":%d," \
+        "\"gated\":%s,\"effect_ran\":%s,\"observed\":%s,\"proof_kind\":\"%s\"," \
+        "\"proof\":\"%s\",\"sha256\":\"%s\",\"target\":\"%s\",\"source\":\"%s\",\"token\":\"%s\"," \
+        "\"operator\":\"%s\",\"mode\":\"%s\",\"clock\":\"%s\",\"time_unix\":%ld," \
+        "\"monotonic_ms\":%llu,\"boot_id\":\"%08lx\"}\n"
+#define HB_EFFECT_REC_VALUES_MAX 413
+_Static_assert(sizeof(HB_EFFECT_REC_FMT) - 1 + HB_EFFECT_REC_VALUES_MAX <= HB_EFFECT_REC_CAP,
+               "the effect record buffer must hold the worst case, or a record is dropped after the action ran");
+
 hb_result_t hb_effect_record_build(char *out, size_t cap, const hb_effect_record_fields_t *f, size_t *len)
 {
     if (len) *len = 0;
@@ -46,12 +65,7 @@ hb_result_t hb_effect_record_build(char *out, size_t cap, const hb_effect_record
      * effect was invoked and the call reported success) and observed (something was read back after it).
      * Neither implies the other. Q141: "schema" versions the record's shape, so a field added later cannot
      * make an old bundle ambiguous. Q140: the effect is the machine key, with the display name beside it. */
-    const int n = snprintf(out, cap,
-        "{\"schema\":2,\"effect\":\"%s\",\"effect_name\":\"%s\",\"outcome\":%d,"
-        "\"gated\":%s,\"effect_ran\":%s,\"observed\":%s,\"proof_kind\":\"%s\","
-        "\"proof\":\"%s\",\"sha256\":\"%s\",\"target\":\"%s\",\"source\":\"%s\",\"token\":\"%s\","
-        "\"operator\":\"%s\",\"mode\":\"%s\",\"clock\":\"%s\",\"time_unix\":%ld,"
-        "\"monotonic_ms\":%llu,\"boot_id\":\"%08lx\"}\n",
+    const int n = snprintf(out, cap, HB_EFFECT_REC_FMT,
         f->effect_key, f->effect_name, f->outcome,
         f->gated ? "true" : "false",
         f->effect_ran ? "true" : "false",

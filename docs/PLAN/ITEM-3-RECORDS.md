@@ -32,3 +32,19 @@ HB_OK)`, and the token, operator, mode and clock reads - still sits inside `#ifn
 so a host test can prove the builder formats what it is handed and nothing compiles the code that decides what it is
 handed. Lifting it into a host-compiled function with the device reads passed in is the fix, and the sink stays
 device-only.
+
+## The effect record's buffer landed
+
+`hb_effect.c` now names its format (`HB_EFFECT_REC_FMT`), states the worst case it can produce (`680` bytes: 267 of
+the format's own text, every string field at its array size minus one, the integers at their widest decimal, and
+`source` at the longest string any caller passes today), and asserts that `HB_EFFECT_REC_CAP` holds it. The shape is
+the one `hb_gate_record.c` already used for the authorisation record.
+
+The drop below the build is now a guard against a future field rather than a live path: an action that happens with no
+record of it is the one defect in this chain that no later pass can repair.
+
+`host/tests/test_effect_rec_cap.c` fills every field to the bound its type carries, requires the build to fit with room
+to spare, and requires a buffer one byte short to be refused with `HB_ERR_CAP` rather than truncated. Proved red by
+lowering the cap to 600: the static assertion fires with its own sentence. Restored, 5 of 5.
+
+What is left in item 3 is the out-of-scope suite that settles the row's own example, and the Q449 mapping lift.
