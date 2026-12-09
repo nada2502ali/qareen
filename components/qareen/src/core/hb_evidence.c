@@ -365,6 +365,11 @@ static uint32_t case_dir_count(void)
 
 /* The counter is the uniqueness source, so it only ever goes up. A stored value below what the card holds
  * is raised to the card's count, never lowered, and the next id is one above that. */
+/* The namespace slot: fixed width, filled from identity when identity exists. Zeros today is the cheap place to
+ * stand - two decks' cards will be read by one device, and a format that gains a prefix afterwards costs every case
+ * already written. */
+#define HB_CASE_NAMESPACE_NOW "00000000"
+
 static uint32_t case_seq_next(void)
 {
     char v[16], nb[16];
@@ -382,15 +387,14 @@ hb_result_t hb_evidence_case_new(const char *name)
 {
     const uint32_t n = case_seq_next();
     char id[sizeof s_case];
-    const char *date = hb_sys_date_str();
-    /* The date is decoration and the counter is the fact. A clock that has not been disciplined is not
-     * allowed to name a case, the same rule the records apply to time_unix - so an undisciplined unit
-     * produces C-U-<n>, which says plainly that the date is not part of this id. */
-    /* Q444: the date comes from hb_sys, the one place allowed to format a time. */
-    if (strcmp(date, "--") != 0)
-        snprintf(id, sizeof id, "C-%s-%03u", date, (unsigned)n);
-    else
-        snprintf(id, sizeof id, "C-U-%03u", (unsigned)n);
+    /* Namespace then counter, as docs/DECISIONS.md decides. The namespace is a fixed-width field filled from the
+     * device's identity when identity exists and from this constant today, so the format does not change when
+     * identity lands and no case already written has to be renamed. The counter comes from case_seq_next(), which
+     * lives in NVS and only ever goes up: it has to be monotonic across a reboot with the card out and the clock
+     * unset, and NVS is the only one of the three that is true in that state. The date is not in the id at all -
+     * a clock that has not been disciplined is not allowed to name a case, the same rule the records apply to
+     * time_unix. */
+    snprintf(id, sizeof id, "%s-%04u", HB_CASE_NAMESPACE_NOW, (unsigned)n);
     return hb_evidence_case_begin(id, name);
 }
 

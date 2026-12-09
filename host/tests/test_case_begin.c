@@ -1,0 +1,139 @@
+// deps: ../../components/qareen/src/core/hb_baseline.c ../../components/qareen/src/core/hb_detect.c ../../components/qareen/src/core/hb_rsn.c ../../components/qareen/src/core/hb_console.c ../../components/qareen/src/core/hb_console_readonly.c ../../components/qareen/src/core/hb_lock.c ../../components/qareen/src/core/hb_effect.c ../../components/qareen/src/core/hb_evidence.c ../tests/stub_sys_date.c ../../components/qareen/src/core/hb_chain.c ../../components/qareen/src/core/hb_crypto.c ../../components/qareen/src/core/hb_store.c ../../components/qareen/src/core/hb_log.c ../../components/qareen/interfaces/hb_radio.c ../tests/stub_hal.c ../tests/stub_sys_delay.c
+// libs: mbedcrypto
+// Item 33: a person can begin a real case, the id is generated, and it is unique across reboots.
+//
+// hb_evidence_case_begin() has no firmware caller: the only way a case is ever begun is the generation inside
+// hb_evidence_init(), which names it "unassigned" because the press that would have called this does not exist. So
+// every record on every device is filed under one name, and the operator has no way to say which case this is.
+//
+// This suite asserts the correct behaviour, so it is red until the console answers `case begin`.
+#include <stdio.h>
+#include <string.h>
+#include <stdlib.h>
+#include <stdbool.h>
+#include <sys/stat.h>
+#include "hb_console.h"
+#include "hb_lock.h"
+#include "hb_evidence.h"
+#include "hb_scope.h"
+#include "hb_boottrust.h"
+#include "hb_token.h"
+#include "hb_sys.h"
+#include "hb_time.h"
+
+static int s_pass, s_fail;
+static void check(const char *what, bool ok)
+{
+    if (ok) s_pass++;
+    else { s_fail++; printf("  FAIL %s\n", what); }
+}
+
+static bool name_in_package(const char *root, const char *id, const char *want)
+{
+    char path[256], got[512] = {0};
+    snprintf(path, sizeof path, "%s/cases/%s/case.json", root, id);
+    FILE *f = fopen(path, "rb");
+    if (!f) return false;
+    const size_t n = fread(got, 1, sizeof got - 1, f);
+    fclose(f);
+    got[n] = 0;
+    char needle[128];
+    snprintf(needle, sizeof needle, "\"name\":\"%s\"", want);
+    return strstr(got, needle) != NULL;
+}
+
+/* The console's other dependencies, stubbed: this suite is about the gate, not about the boot
+ * decision or the token check, and a test that links half the component to ask one question hides
+ * which of them refused. */
+hb_boot_state_t hb_boot_trust_state(char *why, size_t wn) { (void)why; (void)wn; return (hb_boot_state_t)0; }
+const char *hb_boot_state_name(hb_boot_state_t s) { (void)s; return "ok"; }
+bool hb_scope_active(void) { return false; }
+bool hb_scope_confirmed(void) { return false; }
+/* The scope module is stubbed: this suite asks whether the console refused before the PIN and
+ * recorded when it did not, not whether a token file verifies - that is hb_scope's own suite. */
+static int s_scope_installs;
+hb_result_t hb_scope_install_token_file(const char *p) { (void)p; s_scope_installs++; return HB_OK; }
+const char *hb_scope_last_refusal(void) { return "not a token"; }
+const hb_scope_t *hb_scope_current(void) { static hb_scope_t s; return &s; }
+uint32_t hb_scope_token_effects(void) { return 0; }
+uint32_t hb_perm_granted(void) { return 0; }
+/* The gate itself is stubbed to allow: this suite asks whether the console asked for the PIN, not
+ * whether the device's scope token is valid - that is the gate's own suite. With the real gate in
+ * the link every write stops at "no valid scope token" and the console's refusal is untestable. */
+/* Q399: the console now has a revoke-all write, so its body calls this. The suite measures the gate, not the
+ * permission store, one function of which it already fakes. */
+void hb_perm_revoke_all(void) { }
+
+hb_gate_decision_t hb_gate_check_target(hb_effect_t e, uint32_t ip_be, hb_authority_t auth)
+{
+    (void)e; (void)ip_be;
+    return HB_GATE_ALLOW;
+}
+hb_token_status_t hb_token_covers(const hb_token_t *t, hb_effect_t e, uint32_t ip_be,
+                                  int64_t now_unix, hb_clock_t clock)
+{
+    (void)t; (void)e; (void)ip_be; (void)now_unix; (void)clock;
+    return HB_TOKEN_OK;
+}
+const hb_sys_state_t *hb_sys_state(void) { static hb_sys_state_t st; return &st; }
+const char *hb_sys_time_str(void) { return "--:--"; }
+hb_clock_t hb_time_clock(void) { return HB_CLOCK_UNSET; }
+void vTaskDelay(uint32_t t) { (void)t; }
+
+static int s_ap_on_calls;
+hb_result_t hb_netmgr_effect_ap_on(void) { s_ap_on_calls++; return HB_OK; }
+hb_result_t hb_netmgr_effect_ap_off(void) { return HB_OK; }
+hb_result_t hb_netmgr_effect_xfer_on(void) { return HB_OK; }
+hb_result_t hb_netmgr_effect_xfer_off(void) { return HB_OK; }
+const char *hb_netmgr_ap_ssid(void) { return "hb-test"; }
+const char *hb_netmgr_token(void) { return "tok"; }
+bool hb_netmgr_ap_running(void) { return s_ap_on_calls > 0; }
+bool hb_netmgr_xfer_enabled(void) { return false; }
+hb_result_t hb_netmgr_join(const char *ssid, const char *pass) { (void)ssid; (void)pass; return HB_OK; }
+
+int main(void)
+{
+    const char *root = "/tmp/hb-casebegin";
+    char cmd[512];
+    snprintf(cmd, sizeof cmd, "rm -rf %s && mkdir -p %s/cases %s/chain", root, root, root);
+    if (system(cmd) != 0) { printf("cannot prepare %s\n", root); return 1; }
+    setenv("HB_CARD_ROOT", root, 1);
+
+    check("init", hb_evidence_init() == HB_OK);
+    const char *generated = hb_evidence_case();
+    check("the stopgap case is there before the press", generated[0] != 0);
+    char first[24];
+    snprintf(first, sizeof first, "%s", generated);
+
+    /* The press. A generated id, a name that came from the person, and no id typed anywhere. */
+    hb_console_line("case begin survey");
+    char id1[24];
+    snprintf(id1, sizeof id1, "%s", hb_evidence_case());
+    check("the command begins a case", strcmp(id1, first) != 0);
+    check("the id is namespace then counter", strncmp(id1, "00000000-", 9) == 0 && id1[9] >= '0' && id1[9] <= '9');
+    check("the name is in the package", name_in_package(root, id1, "survey"));
+
+    /* A second press is a second case: the counter only goes up. */
+    hb_console_line("case begin second");
+    char id2[24];
+    snprintf(id2, sizeof id2, "%s", hb_evidence_case());
+    check("a second press gives a different id", strcmp(id2, id1) != 0);
+
+    /* Across a reboot: the store is the source, the card is only a floor. */
+    check("the case reloads", hb_evidence_init() == HB_OK);
+    check("and it is the one that was begun", strcmp(hb_evidence_case(), id2) == 0);
+    hb_console_line("case begin third");
+    char id3[24];
+    snprintf(id3, sizeof id3, "%s", hb_evidence_case());
+    check("a press after a reboot gives a third id", strcmp(id3, id2) != 0 && strcmp(id3, id1) != 0);
+
+    /* No name is not broken: the case still begins and the id is still generated. */
+    hb_console_line("case begin");
+    char id4[24];
+    snprintf(id4, sizeof id4, "%s", hb_evidence_case());
+    check("a press with no name still begins a case", strcmp(id4, id3) != 0);
+    check("and its id is generated too", strncmp(id4, "00000000-", 9) == 0);
+
+    printf("test_case_begin: %d passed, %d failed\n", s_pass, s_fail);
+    return s_fail ? 1 : 0;
+}

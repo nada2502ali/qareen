@@ -195,6 +195,21 @@ static bool console_write(const char *name, hb_effect_body_fn body, void *ctx)
 
 /* ---------------------------------------------------------------- dispatch */
 
+/* Item 33: the press that begins a real case. The id is generated here and never taken from the person typing -
+ * `case begin [name]` generates and starts, `case attach <id> [name]` selects a case that already exists. An id typed
+ * to start something new is how two cases end up sharing a number, or one carries a typo, and both are discovered at
+ * the worst moment. The name is optional and short: it is for a human reading a list later, and a case with no name
+ * is not broken. */
+struct case_begin_args { const char *attach; const char *name; };
+
+static hb_result_t body_case_begin(void *ctx, hb_effect_proof_t *proof)
+{
+    (void)proof;
+    const struct case_begin_args *a = ctx;
+    if (a->attach) return hb_evidence_case_begin(a->attach, a->name);
+    return hb_evidence_case_new(a->name);
+}
+
 static void run(char *line)
 {
     // Trim, then split on the first space: the rest of the line is the argument,
@@ -364,6 +379,31 @@ static void run(char *line)
         hb_baseline_change_t c = { .ssid = ssid, .sec = 0, .bssid = NULL, .forget = true };
         if (console_write_effect("detect-forget", HB_EFFECT_BASELINE_SET, hb_baseline_body, &c))
             printf("forgot %.32s; recorded\n", ssid);
+        return;
+    }
+    if (!strcmp(line, "case") && arg &&
+        (!strncmp(arg, "begin", 5) || !strncmp(arg, "attach", 6))) {
+        char word[8] = {0};
+        const char *rest = arg;
+        size_t k = 0;
+        while (*rest && *rest != ' ' && k < sizeof word - 1) word[k++] = *rest++;
+        while (*rest == ' ') rest++;
+        struct case_begin_args a = { NULL, rest && rest[0] ? rest : NULL };
+        char id[24] = {0};
+        if (!strcmp(word, "attach")) {
+            size_t m = 0;
+            while (*rest && *rest != ' ' && m < sizeof id - 1) id[m++] = *rest++;
+            while (*rest == ' ') rest++;
+            if (!id[0]) { printf("usage: case attach <id> [name]\n"); return; }
+            a.attach = id;
+            a.name = rest && rest[0] ? rest : NULL;
+        }
+        if (console_write(a.attach ? "case attach" : "case begin", body_case_begin, &a)) {
+            printf("case %s: begun", hb_evidence_case());
+            if (!a.attach) printf(" (the id is generated, never typed)");
+            if (hb_evidence_case_readonly(NULL, 0)) printf(" - read-only: the chain does not agree with itself");
+            printf("\n");
+        }
         return;
     }
     if (!strcmp(line, "case")) {

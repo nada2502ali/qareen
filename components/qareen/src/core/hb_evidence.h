@@ -13,6 +13,10 @@
 // artifact.
 hb_result_t hb_evidence_init(void);
 hb_result_t hb_evidence_case_begin(const char *case_id, const char *name);
+/* Begins a case with a generated id and an optional name: namespace then counter, the counter from NVS. The id is
+ * never taken from a person - see docs/DECISIONS.md - and the name is for a human reading a list later, so a case
+ * with no name is not broken. */
+hb_result_t hb_evidence_case_new(const char *name);
 const char *hb_evidence_case(void);
 /* True when the case is open and the device will file nothing into it, because the chain on the card does not agree
  * with the chain this device holds. `why` carries the cause for the surfaces that print it. Reading and export are
