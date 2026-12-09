@@ -86,9 +86,18 @@ static inline bool hb_boot_requires_recovery(hb_boot_state_t st)
     return st != HB_BOOT_VERIFIED && st != HB_BOOT_ABSENT;
 }
 
+/* Q416: the manifest carries the digest and the size of the image it authorises, and nothing compared them
+ * with the image the device is running - so a manifest for one image authorised any image, and every other
+ * check in this file was a check on the paper rather than on the thing the paper is about.
+ *
+ * `running_image_sha` is the digest of the image this device booted, or NULL when the caller has not
+ * measured one. A NULL is not a pass: the state is UNVERIFIABLE and the reason says the image was not
+ * measured, because "I did not look" and "it matches" must not read the same. The device half that would
+ * measure it - reading the app partition at boot and hashing it - is not in this build; see hb_boot_trust_check. */
 hb_boot_state_t hb_boot_trust_eval(const uint8_t *manifest, size_t mlen,
                                    const uint8_t *sig, size_t siglen,
                                    const char *running_profile,
+                                   const uint8_t *running_image_sha,
                                    char *why, size_t wn);
 
 const char *hb_boot_state_name(hb_boot_state_t s);

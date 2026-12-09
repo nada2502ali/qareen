@@ -18,6 +18,7 @@ const char *hb_boot_state_name(hb_boot_state_t s)
 hb_boot_state_t hb_boot_trust_eval(const uint8_t *manifest, size_t mlen,
                                    const uint8_t *sig, size_t siglen,
                                    const char *running_profile,
+                                   const uint8_t *running_image_sha,
                                    char *why, size_t wn)
 {
     if (why && wn) why[0] = 0;
@@ -65,7 +66,26 @@ hb_boot_state_t hb_boot_trust_eval(const uint8_t *manifest, size_t mlen,
                                 m.hw_target, running_profile ? running_profile : "unknown");
         return HB_BOOT_REFUSED;
     }
-    if (why && wn) snprintf(why, wn, "manifest v%u for %s, signature verified",
+    /* Q416: the binding. The manifest names the digest of the image it authorises; without this comparison a
+     * manifest signed for one build authorises any build on the same board, which makes the signature a
+     * statement about the board rather than about what is running on it. A caller that has not measured the
+     * running image gets UNVERIFIABLE with that sentence: the check that did not happen cannot be the check
+     * that passed. */
+    if (!running_image_sha) {
+        if (why && wn) snprintf(why, wn, "manifest v%u for %s, signature verified, but the running image was "
+                                "not measured, so its digest is not checked against the manifest",
+                                (unsigned)m.version, m.hw_target);
+        return HB_BOOT_UNVERIFIABLE;
+    }
+    if (memcmp(running_image_sha, m.image_hash, HB_MANIFEST_HASH_LEN) != 0) {
+        if (why && wn) snprintf(why, wn, "manifest names image %02x%02x%02x%02x, this device runs %02x%02x%02x%02x",
+                                (unsigned)m.image_hash[0], (unsigned)m.image_hash[1],
+                                (unsigned)m.image_hash[2], (unsigned)m.image_hash[3],
+                                (unsigned)running_image_sha[0], (unsigned)running_image_sha[1],
+                                (unsigned)running_image_sha[2], (unsigned)running_image_sha[3]);
+        return HB_BOOT_REFUSED;
+    }
+    if (why && wn) snprintf(why, wn, "manifest v%u for %s, signature verified, image digest matches",
                             (unsigned)m.version, m.hw_target);
     return HB_BOOT_VERIFIED;
 }

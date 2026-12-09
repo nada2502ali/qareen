@@ -173,28 +173,44 @@ int main(int argc, char **argv)
     printf("boot trust states\n");
     {
         char why[160];
+        /* Q416: the digest of the image the fixture manifest names, and the three answers it can get. */
+        uint8_t img_sha[HB_SHA256_LEN];
+        expect("the fixture image hashes", hb_sha256(image, image_len, img_sha), HB_OK);
+        uint8_t wrong_sha[HB_SHA256_LEN];
+        memcpy(wrong_sha, img_sha, sizeof wrong_sha);
+        wrong_sha[0] ^= 0xff;
         expect("a good manifest resolves verified",
-               hb_boot_trust_eval(manifest, mlen, sig, siglen, "t-embed-cc1101",
+               hb_boot_trust_eval(manifest, mlen, sig, siglen, "t-embed-cc1101", img_sha,
                                   why, sizeof why) == HB_BOOT_VERIFIED ? HB_OK : HB_ERR_MANIFEST_SIG,
                HB_OK);
         printf("       %s\n", why);
         expect("a tampered manifest resolves refused",
-               hb_boot_trust_eval(bad, mlen, sig, siglen, "t-embed-cc1101",
+               hb_boot_trust_eval(bad, mlen, sig, siglen, "t-embed-cc1101", img_sha,
                                   why, sizeof why) == HB_BOOT_REFUSED ? HB_OK : HB_ERR_MANIFEST_SIG,
                HB_OK);
         printf("       %s\n", why);
         expect("no manifest resolves absent",
-               hb_boot_trust_eval(NULL, 0, NULL, 0, "t-embed-cc1101",
+               hb_boot_trust_eval(NULL, 0, NULL, 0, "t-embed-cc1101", img_sha,
                                   why, sizeof why) == HB_BOOT_ABSENT ? HB_OK : HB_ERR_MANIFEST_SIG,
                HB_OK);
         printf("       %s\n", why);
         expect("a manifest for another board resolves refused",
-               hb_boot_trust_eval(manifest, mlen, sig, siglen, "t-deck",
+               hb_boot_trust_eval(manifest, mlen, sig, siglen, "t-deck", img_sha,
                                   why, sizeof why) == HB_BOOT_REFUSED ? HB_OK : HB_ERR_MANIFEST_SIG,
                HB_OK);
         printf("       %s\n", why);
+        expect("a manifest whose image digest does not match the running image is refused",
+               hb_boot_trust_eval(manifest, mlen, sig, siglen, "t-embed-cc1101", wrong_sha,
+                                  why, sizeof why) == HB_BOOT_REFUSED ? HB_OK : HB_ERR_MANIFEST_SIG,
+               HB_OK);
+        printf("       %s\n", why);
+        expect("a manifest with no measured image is unverifiable, not verified",
+               hb_boot_trust_eval(manifest, mlen, sig, siglen, "t-embed-cc1101", NULL,
+                                  why, sizeof why) == HB_BOOT_UNVERIFIABLE ? HB_OK : HB_ERR_MANIFEST_SIG,
+               HB_OK);
+        printf("       %s\n", why);
         expect("an unsigned manifest resolves refused, not absent",
-               hb_boot_trust_eval(manifest, mlen, NULL, 0, "t-embed-cc1101",
+               hb_boot_trust_eval(manifest, mlen, NULL, 0, "t-embed-cc1101", img_sha,
                                   why, sizeof why) == HB_BOOT_REFUSED ? HB_OK : HB_ERR_MANIFEST_SIG,
                HB_OK);
         printf("       %s\n", why);

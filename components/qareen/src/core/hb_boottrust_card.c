@@ -65,7 +65,7 @@ hb_boot_state_t hb_boot_trust_check(void)
     size_t mlen = 0;
     const read_t mr = slurp(p, man, sizeof man, &mlen);
     if (mr == READ_MISSING) {
-        s_state = hb_boot_trust_eval(NULL, 0, NULL, 0, profile, s_why, sizeof s_why);
+        s_state = hb_boot_trust_eval(NULL, 0, NULL, 0, profile, NULL, s_why, sizeof s_why);
     } else if (mr == READ_UNREADABLE) {
         /* The check ran and could not finish: that is UNVERIFIABLE, not the
          * not-yet-run state, and the distinction is the point of Q91. */
@@ -105,9 +105,13 @@ hb_boot_state_t hb_boot_trust_check(void)
                 }
             }
         }
+        /* Q416: the running image's digest would go here, and nothing on this device measures it yet -
+         * reading the app partition and hashing it at every boot is a design decision (which partition, what
+         * it costs on a 1.7 MB image, and what the device does when the read fails) rather than a line. NULL
+         * makes the state UNVERIFIABLE with that reason, which is what the tree can honestly say today. */
         s_state = hb_boot_trust_eval(man, mlen, sr == READ_MISSING ? NULL : sig,
                                      sr == READ_MISSING ? 0 : siglen,
-                                     profile, s_why, sizeof s_why);
+                                     profile, NULL, s_why, sizeof s_why);
     }
     if (s_state == HB_BOOT_VERIFIED) HB_LOGI("boot", "manifest %s", s_why);
     else if (s_state == HB_BOOT_ABSENT) HB_LOGW("boot", "manifest absent: %s", s_why);
