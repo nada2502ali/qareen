@@ -29,7 +29,11 @@ STATE_CALLS = [
 ]
 
 RECORD_PATHS = ("hb_effect_run_gated(", "hb_effect_record_ungated(", "hb_effect_record(",
-                "console_write(", "console_write_effect(")
+                "console_write(", "console_write_effect(",
+                # Q532: a record of its own through the evidence writer is a record path. The scope's lifecycle
+                # reaches one now (D136), and a checker that does not know the writer is a path would have called
+                # that fix a silence.
+                "hb_evidence_write(")
 
 
 def function_name(line):
