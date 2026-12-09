@@ -354,6 +354,6 @@ there is a row a reader learns to skip.
 This is condition 3 of the read-only decision and it is also what item 33's "no case has been opened" has to do. It is
 written once, here, and the code points at this paragraph rather than repeating it.
 
-Measured at `4f0a3f8` on all five boards by `check_rostate.py`, one frame each way per board: the read-only row is
+Measured at `1689b03` on all five boards by `check_rostate.py`, one frame each way per board: the read-only row is
 visible at y 38..53 on the cardputer, 116..131 on the t-deck and 160..175 on the three 480x320 boards, and absent when
 the case is healthy.
