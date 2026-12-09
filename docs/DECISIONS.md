@@ -3396,6 +3396,23 @@ absent or swapped), and from a random value (two devices can collide and neither
 fallback stays as the shape that says the date is not part of the id; it becomes the namespace-and-counter form when
 the format lands.
 
+## The instrument must be in the same build as the thing it measures, and must see the thing itself
+
+This is the general form; the two rules below are instances of it, and so are the three defects found in one night.
+
+The instrument must be in the same build as the thing it measures. A check that lives in a different build from the
+code it is about measures the build, not the code: a suite asserting on a function the host build compiles out sees
+nothing and reports green, which is worse than no suite, because it is a green light nobody re-examines.
+
+And it must see the thing itself, not something that resembles it. A checker that scans the tree it lives in finds
+itself; a checker that accepts a format string sees a conversion where it wanted a read. Both satisfy their own shape
+and neither touches the fact they were written for.
+
+The test for a new instrument is one question, asked before writing it: what is the thing I want to know, and does
+this instrument's build contain that thing, and does it read that thing and not a copy of it. When the answer is "the
+host build compiles that out" or "it reads a string that stands for it", the instrument is not weak, it is measuring
+something else.
+
 ## A suite never asserts what the code does when what the code does is the defect
 
 `host/tests/test_evidence.c` asserted "a write with no case open is accepted", with the record landing in a case
