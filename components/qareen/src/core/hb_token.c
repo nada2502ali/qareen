@@ -41,7 +41,14 @@ static bool copy_field(const uint8_t *src, size_t n, char *dst, size_t dn)
 {
     size_t i = 0;
     while (i < n && src[i]) {
-        if (src[i] < 0x20 || src[i] == 0x7f) return false;
+        /* Q409: a control byte was refused and the two characters that end a JSON string were not. Every
+         * field copied here is interpolated into an authorisation record with %s, so a token carrying a
+         * quote closed the string early and a backslash started an escape: the record then said something
+         * the gate never decided, in a file whose whole purpose is to be read as the device's account of
+         * what it authorised. Neither character has a legitimate use in a scope id, an operator name or a
+         * CIDR, so the field is refused rather than escaped - an escape is a second grammar to get right,
+         * and the signer controls what it puts in a field. */
+        if (src[i] < 0x20 || src[i] == 0x7f || src[i] == '"' || src[i] == '\\') return false;
         if (i + 1 >= dn) return false;
         dst[i] = (char)src[i];
         i++;
@@ -177,9 +184,24 @@ hb_result_t hb_token_parse_cidr(const char *cidr, uint32_t *net_be, uint32_t *ma
     snprintf(buf, sizeof(buf), "%s", cidr);
     char *slash = strchr(buf, '/');
     int bits = 32;
-    if (slash) { *slash = 0; bits = atoi(slash + 1); if (bits < 0 || bits > 32) return HB_ERR_ARG; }
+    if (slash) {
+        /* Q409: atoi() stopped at the first non-digit, so "/24junk" was 24 and the rest was ignored. The
+         * prefix length decides which addresses a token covers, so it is read as digits to the end and
+         * nothing else. */
+        *slash = 0;
+        const char *bp = slash + 1;
+        if (!*bp || strlen(bp) > 2) return HB_ERR_ARG;
+        for (const char *q = bp; *q; q++) if (*q < '0' || *q > '9') return HB_ERR_ARG;
+        bits = atoi(bp);
+        if (bits < 0 || bits > 32) return HB_ERR_ARG;
+    }
     unsigned a = 0, b = 0, c = 0, d = 0;
-    if (sscanf(buf, "%u.%u.%u.%u", &a, &b, &c, &d) != 4) return HB_ERR_ARG;
+    int used = 0;
+    /* The same defect on the address: sscanf stopped after the fourth number, so "1.2.3.4junk" parsed as
+     * 1.2.3.4 and the token covered a network it did not name. %n says where the match ended, and the end
+     * has to be the end. */
+    if (sscanf(buf, "%u.%u.%u.%u%n", &a, &b, &c, &d, &used) != 4) return HB_ERR_ARG;
+    if (used <= 0 || buf[used] != '\0') return HB_ERR_ARG;
     if (a > 255 || b > 255 || c > 255 || d > 255) return HB_ERR_ARG;
     uint32_t host = (a << 24) | (b << 16) | (c << 8) | d;
     uint32_t mask = bits == 0 ? 0u : (0xFFFFFFFFu << (32 - bits));

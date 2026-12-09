@@ -186,6 +186,40 @@ int main(void)
     expect("and the stored span is shorter than the cap that was signed",
            s && s->expires_ms - s->started_ms < 900000ull * 1000ull);
 
+    /* Q409: a signed token could forge the fields of the authorisation record. copy_field() refused control
+     * bytes and admitted the two characters that end a JSON string, and the record is built by interpolating
+     * each field with %s - so a token whose operator name carried a quote closed the string early and the
+     * record said something the gate never decided. The name is signed here exactly as a signing tool would
+     * sign it; the device has to refuse the field rather than write a record that reads as permission. */
+    {
+        const char *forged = "ops\",\"gated\":true";
+        hb_scope_end();
+        hb_scope_init();
+        n = build(b, forged, now - 60, now + 3600, 0);
+        const hb_result_t fr = hb_scope_install_token(b, n);
+        printf("  a token whose operator name carries a quote: %d\n", (int)fr);
+        expect("a field carrying a JSON quote is refused, not written into a record", fr != HB_OK);
+        expect("and no scope was installed from it", hb_scope_current() == NULL || !hb_scope_active());
+    }
+
+    /* The CIDR the record carries is parsed by the same kind of reading: sscanf stopped after the fourth
+     * number and atoi stopped at the first non-digit, so "1.2.3.4junk" and "1.2.3.4/24junk" both parsed as
+     * the network they were not. Each is refused now, and the well-formed forms still parse. */
+    {
+        uint32_t net = 0, mask = 0;
+        expect("a well-formed cidr parses", hb_token_parse_cidr("192.168.1.0/24", &net, &mask) == HB_OK);
+        expect("and its mask is a /24", mask == 0x00FFFFFFu);
+        expect("a host-only cidr parses", hb_token_parse_cidr("10.0.0.7/32", &net, &mask) == HB_OK);
+        expect("a zero-length prefix parses", hb_token_parse_cidr("0.0.0.0/0", &net, &mask) == HB_OK);
+        expect("trailing junk after the address is refused",
+               hb_token_parse_cidr("192.168.1.0junk/24", &net, &mask) == HB_ERR_ARG);
+        expect("trailing junk after the prefix is refused",
+               hb_token_parse_cidr("192.168.1.0/24junk", &net, &mask) == HB_ERR_ARG);
+        expect("an empty prefix is refused", hb_token_parse_cidr("192.168.1.0/", &net, &mask) == HB_ERR_ARG);
+        expect("a prefix past 32 is refused", hb_token_parse_cidr("192.168.1.0/33", &net, &mask) == HB_ERR_ARG);
+        expect("a negative prefix is refused", hb_token_parse_cidr("192.168.1.0/-1", &net, &mask) == HB_ERR_ARG);
+    }
+
     printf("test_scope_token: %d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
 }
