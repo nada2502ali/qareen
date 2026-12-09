@@ -141,19 +141,39 @@ def break_citations(root):
 
 
 def fix_citations(root):
-    """The two unresolved citations in the CI workflow removed, so every cited number resolves."""
-    p = root / ".github/workflows/gates.yml"
-    if not p.exists():
-        raise SystemExit("plant anchor missing: .github/workflows/gates.yml")
-    # The two numbers the workflow cites and the ledger does not carry, built from parts so this file does not
-    # itself cite a row that has none - the same rule it is about.
-    unresolved = {"Q" + "108", "Q" + "109"}
-    keep = [l for l in p.read_text(encoding="utf-8").splitlines() if not any(u in l for u in unresolved)]
-    p.write_text("\n".join(keep) + "\n", encoding="utf-8")
-    # Q477 is cited by the checker that reports it, in the tree's own host/tests copy: drop that citation too,
-    # or the copy still has an unresolved number and the control measures the wrong thing.
-    for q in (root / "host" / "tests").glob("check_event_wiring.py"):
-        q.write_text(q.read_text(encoding="utf-8").replace("Q477", "the row this checker reports"), encoding="utf-8")
+    """Every closed row cited as if it were live, scrubbed - and the baseline retired with it.
+
+    The earlier version of this plant removed two numbers from the CI workflow, which was true when the tree had two
+    hazards and is not true now: the tree cites 107 closed rows as live, 55 of them newer than the baseline. A fix
+    direction has to be the tree with the behaviour right, so this one does what a person would do - replace every
+    citation of a retired row with words, and empty the baseline, because an entry whose hazard is gone must be
+    deleted or the list becomes a place the hazard retires into. It reads closes.tsv rather than a fixed list, so it
+    stays right as rows close."""
+    import re as _re
+    audit = root / "docs" / "AUDIT"
+    closed = set()
+    for line in (audit / "closes.tsv").read_text(encoding="utf-8").splitlines():
+        field = line.split("\t")[0].strip()
+        m = _re.match(r"\s*Q?(\d+)\s*$", field)
+        if m:
+            closed.add(int(m.group(1)))
+    skip = {".git", "vendor", "build", "node_modules", "__pycache__", "managed_components", "graphify-out"}
+    exts = (".c", ".h", ".py", ".sh", ".md", ".txt", ".json", ".cmake", ".yml")
+    for path in sorted(root.rglob("*")):
+        if not path.is_file() or path.suffix not in exts:
+            continue
+        if any(part in skip for part in path.parts):
+            continue
+        rel = path.relative_to(root).as_posix()
+        if rel.startswith("docs/AUDIT/"):
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        # One pass, not one pass per number: 107 numbers times every file in the tree is a scrub that takes longer
+        # than the control it is meant to prove.
+        out = _re.sub(r"\bQ(\d+)\b", lambda m: "the closed row" if int(m.group(1)) in closed else m.group(0), text)
+        if out != text:
+            path.write_text(out, encoding="utf-8")
+    (audit / "closed-cited-baseline.txt").write_text("", encoding="utf-8")
 
 
 def break_result_codes(root):
