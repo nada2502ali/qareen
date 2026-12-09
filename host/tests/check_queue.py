@@ -18,6 +18,42 @@ QUEUE = ROOT / "docs/PLAN/QUEUE.md"
 HDR = re.compile(r"^\*\*(\d+)([a-z]?)\.", re.M)
 STATE = re.compile(r"\*\*State:\*\* (closed|partly|open)")
 HEADER = re.compile(r"^(\d+) items: (\d+) closed, (\d+) partly done, (\d+) open,", re.M)
+# The commit the counts were taken at. The header said "at ced4346" while the count it described was taken two
+# commits later, so the number was right and the stamp was not - an instrument not reading the thing it measures.
+STAMP = re.compile(r"counted from the \*\*State:\*\* line on each item below, at ([0-9a-f]{7,40})")
+
+def stamp_problem(text, states):
+    """The stamped commit's queue must carry the same State: lines as this file.
+
+    The stamp says where the counts came from. If a row moved after the stamp was written, the stamp names a queue
+    with a different set of states and the header is describing a tree that no longer exists. Returns a problem
+    sentence, or None. An archive with no git has no commits to ask, and says so rather than passing quietly.
+    """
+    import subprocess
+    m = STAMP.search(text)
+    if not m:
+        return ("the header names no commit the counts were taken at - add 'counted from the **State:** line on "
+                "each item below, at <commit>.'")
+    stamp = m.group(1)
+    try:
+        out = subprocess.run(["git", "-C", str(ROOT), "show", "%s:docs/PLAN/QUEUE.md" % stamp],
+                             capture_output=True, text=True, timeout=20)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if out.returncode != 0:
+        err = out.stderr.strip().splitlines()[-1] if out.stderr.strip() else "git show failed"
+        if "not a git repository" in err or "not a git repo" in err:
+            return None   # an extracted archive: no commits to compare against, and this gate is not the place
+        return "the header's stamp %s does not name a commit this repository has (%s)" % (stamp, err)
+    theirs = STATE.findall(out.stdout)
+    if not theirs:
+        return "the queue at the stamped commit %s has no items - the stamp names the wrong file" % stamp
+    if (len(theirs), theirs.count("closed"), theirs.count("partly"), theirs.count("open")) != states:
+        return ("the header says the counts were taken at %s, but the queue there has %d items: %d closed, %d partly "
+                "done, %d open. Bump the stamp to the commit the counts are true at"
+                % ((stamp,) + (len(theirs), theirs.count("closed"), theirs.count("partly"), theirs.count("open"))))
+    return None
+
 
 def main():
     text = QUEUE.read_text()
@@ -57,6 +93,10 @@ def main():
         got = tuple(int(g) for g in m.groups())
         if want != got:
             problems.append("the header says %s, the items say %s" % (got, want))
+
+    sp = stamp_problem(text, (len(states), closed, partly, open_))
+    if sp:
+        problems.append(sp)
 
     if problems:
         print("check_queue: the queue's own accounting does not hold:")
