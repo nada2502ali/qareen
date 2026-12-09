@@ -65,6 +65,15 @@ place in `src/` that writes bytes it received on a socket, and a checker can ass
 source rule about one file, and it belongs in this row because it is the half of the claim the three
 general rules cannot reach.
 
+## 6. The review's own step 0 overturned decision 2
+
+Reading the host suite for rule 2's home (`test_gate.c` already iterates every effect, and
+`host/tests/cbmc/gate_per_effect.c:31` carries `P1_ERASE refused class is not ALLOW`) showed that
+`ERASE` is not an unreachable member: the gate refuses it today by the class path, and a CBMC proof
+says so. Deleting it would have deleted a machine-checked refusal and the slot a future erase must
+declare in. The plan now keeps `ERASE` as a refused-by-decision effect beside `RADIO_TX` and `IR_TX`.
+This is the review doing what it exists for, and it is recorded because the first draft was wrong.
+
 ## What survives the review
 
 - The reading itself: the device's own record-keeping writes are not effects. Nothing in the review

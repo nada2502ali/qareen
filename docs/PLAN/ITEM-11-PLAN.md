@@ -27,12 +27,14 @@ Consequences, taken as decisions:
 1. **`CARD_WRITE` means a card write whose payload an authority supplied.** The inbox upload is the
    only such path in the tree and it is gated. The other five `fopen(...,"wb")` sites are the device's
    own record-keeping and stay ungated, by this reading, not by omission. Recorded in the queue row.
-2. **`ERASE` leaves the enum.** No implementation, no caller, and no claim in `hb_claims.h` describes
-   it, so it is a member that no authority can reach and no register row explains. Both
-   `HB_EFFECT_AUTH_LIST` and `HB_EFFECT_TARGET_LIST` are static-asserted against `HB_EFFECT__COUNT`, so
-   removing it is two lines and the compiler enforces the rest. Cost to reverse: add the two rows back
-   plus the claim row it should have had; a future erase cannot land without them, because the static
-   asserts refuse to compile.
+2. **`ERASE` stays, refused by decision.** The first draft of this plan removed it: no implementation,
+   no caller, no claim row in `hb_claims.h`. Reading the proofs before the code changed the answer.
+   `host/tests/cbmc/gate_per_effect.c:31` already carries a refusal proof for `HB_EFFECT_ERASE`
+   (`P1_ERASE refused class is not ALLOW`), and `hb_gate.h:226` gives it `HB_PERM_SYS_ADMIN`, so the
+   gate refuses it today by the class path - an effect with no claim row is refused before any
+   authority is read. Deleting it would delete a machine-checked refusal and the slot a future erase
+   must declare its authority and target in. It is a refused-by-decision effect exactly like
+   `RADIO_TX` and `IR_TX`, and rule 1's declared list names all three.
 3. **`RADIO_TX` and `IR_TX` stay, refused for every authority.** The register names them (`C13`
    `HB_DEC_REFUSED`, `C15` `HB_DEC_STUB`), so they are the place a future call site must pass, and the
    gate must refuse them for every authority rather than falling through to a class that allows them.
@@ -85,7 +87,8 @@ Red first, all three:
 ## What this row does not do
 
 - It does not gate the device's own record-keeping writes, by decision 1.
-- It does not implement `ERASE`, `RADIO_TX` or `IR_TX`. Refusing to perform an action and refusing to
+- It does not implement `ERASE`, `RADIO_TX` or `IR_TX`, and it does not delete them: all three are
+  refused by decision, and the row's work is to make that decision visible and proved. Refusing to perform an action and refusing to
   decide about it are different, and only the second is this row.
 - It does not change the token work. It establishes what a token would be stopping, which is the row's
   own "why here".
@@ -96,7 +99,8 @@ Red first, all three:
    can call `hb_gate_check_target` for a chosen effect and authority. If it cannot, rule 2 is an
    exhaustive generated test (twelve effects × four authorities, compiled from the same list the enum
    uses), and this plan says which before the code exists.
-1. `ERASE` out of the enum, the two lists and the switch; build.
+1. The refused-by-decision list: `RADIO_TX`, `IR_TX`, `ERASE`, each with the proof or the register row
+   that makes it refused, and the reason at the table row.
 2. `RADIO_TX` and `IR_TX` refused for every authority in `hb_gate_check_target`, with the reason at the
    table row; the host test asserts all four authorities.
 3. `check_effects.py` with the four rules and its self-test; `effects` gate on the self-test; sweep
