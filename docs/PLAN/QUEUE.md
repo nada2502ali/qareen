@@ -211,6 +211,12 @@ it is instead of a box that claimed the region's edge - and the sweep still name
 real, which is this item. The three answers above are untouched: nothing here gives the page a row.
 *Why here:* a rule here stops the next twenty pages being twenty findings. Late cost: every screen added at 135 px
 before the rule is a screen that has to be revisited.
+**Where it stands at `ef17bc8`.** Study at `5faefb0` and plan at `931a7ae` with its review at `ef17bc8`, and the rule is
+the third answer - the panel gets its own grammar, with the first answer allowed only under the strict form. Measured:
+16 cardputer frames, every one 22 px short, twelve app pages and four scenes, and 0 on the other four boards. The review
+dropped the plan's per-page declared row count in favour of reading the drawn rows off the body, and dropped the new
+capacity function because `body / rh` already is the capacity and the typed number is the three in `floor_px`. Code next:
+the record's terms, the capacity replacing the typed three, `check_rows.py`, three plants.
 
 **Q307, the value column: closed at `d630462` (Q306).**
 It was true at `89d2360` and the head is the commit that fixed it. At `d630462` the sweep asserts that every stat row
