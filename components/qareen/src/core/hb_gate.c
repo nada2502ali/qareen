@@ -43,7 +43,7 @@ static record_state_t record_state(hb_result_t r)
         return RECORD_NO_CARD;
     /* the write was attempted and there is no record */
     case HB_ERR: case HB_ERR_PERM: case HB_ERR_STATE: case HB_ERR_NOMEM: case HB_ERR_SCOPE:
-    case HB_ERR_BUSY: case HB_ERR_ARG: case HB_ERR_UNRECORDED:
+    case HB_ERR_BUSY: case HB_ERR_ARG: case HB_ERR_UNRECORDED: case HB_ERR_CARD_READ:
     case HB_ERR_MANIFEST_FORMAT: case HB_ERR_MANIFEST_TARGET: case HB_ERR_MANIFEST_SIG:
     case HB_ERR_MANIFEST_KEY: case HB_ERR_MANIFEST_DOWNGRADE: case HB_ERR_IMAGE_HASH:
     case HB_ERR_CHAIN_BROKEN: case HB_ERR_CHAIN_ORDER: case HB_ERR_CRYPTO:
@@ -223,7 +223,6 @@ hb_gate_decision_t hb_gate_check_target(hb_effect_t e, uint32_t target_ip_be,
     };
     hb_gate_decision_t d = hb_gate_eval(e, &in);
     if (d != HB_GATE_ALLOW) {
-        s_refusals++;
         // The reason is logged, not just the verdict: a refusal nobody can
         // explain is indistinguishable from a bug.
         HB_LOGW("gate", "%s: %s%s%s", hb_gate_effect_name(e), hb_gate_decision_name(d),
@@ -250,6 +249,11 @@ hb_gate_decision_t hb_gate_check_target(hb_effect_t e, uint32_t target_ip_be,
         }
     }
 #endif
+    /* Q558: counted once, here, after the record path has had its say. The counter used to be incremented on the
+     * decision from hb_gate_eval(), before record_decision() could turn an allow into REFUSED_UNRECORDED or
+     * REFUSED_SCOPE - so the number the mission page prints could be lower than the number of actions refused, and low
+     * for exactly the class that matters: refused because the authorisation could not be written. */
+    if (d != HB_GATE_ALLOW) s_refusals++;
     return d;
 }
 
