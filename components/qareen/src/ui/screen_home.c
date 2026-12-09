@@ -46,6 +46,11 @@ static void tile_clicked(lv_event_t *e)
  * future panel would be built from, not these. */
 void hb_screen_home_build(lv_obj_t *parent)
 {
+    /* Q525: the accessor names a tile of THIS build. It used to be assigned only when NULL, so after the launcher
+     * was rebuilt - hb_ui.c cleans it on APP_CRASHED or PERM_DENIED and builds it again - it named an object the
+     * clean had taken out of the tree, and the repair that focuses the first tile would have focused a dead one.
+     * Cleared first, before the size guard, so a build that returns early cannot leave the old pointer behind. */
+    s_first_tile = NULL;
     const hb_sys_state_t *st = hb_sys_state();
     lv_display_t *disp = lv_display_get_default();
     int32_t W = disp ? lv_display_get_horizontal_resolution(disp) : lv_obj_get_width(parent);

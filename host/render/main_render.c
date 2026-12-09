@@ -1796,6 +1796,29 @@ int main(int argc, char **argv)
         return 0;
     }
 
+    // "homebuild": Q525's failing direction. The launcher is rebuilt on APP_CRASHED or PERM_DENIED
+    // (hb_ui.c's event tick cleans s_home and calls hb_screen_home_build again), and the accessor Q524's
+    // repair needs is s_first_tile, assigned only when NULL. Build twice the way hb_ui does and say whether
+    // the object the accessor names after the rebuild is one the toolkit still has.
+    if (argc > 1 && !strcmp(argv[1], "homebuild")) {
+        lv_obj_t *box = lv_obj_create(lv_screen_active());
+        lv_obj_remove_style_all(box);
+        lv_obj_set_size(box, lv_pct(100), lv_pct(100));
+        hb_screen_home_build(box);
+        lv_obj_t *first = hb_screen_home_first();
+        printf("first build: first=%p valid=%d\n", (void *)first, first ? (int)lv_obj_is_valid(first) : 0);
+        lv_obj_clean(box);
+        hb_screen_home_build(box);
+        lv_obj_t *again = hb_screen_home_first();
+        const int valid = again ? (int)lv_obj_is_valid(again) : 0;
+        int inside = 0;
+        if (valid) {
+            for (lv_obj_t *q = again; q; q = lv_obj_get_parent(q)) if (q == box) { inside = 1; break; }
+        }
+        printf("after rebuild: first=%p valid=%d in_the_new_launcher=%d\n", (void *)again, valid, inside);
+        return 0;
+    }
+
     // "focus N": drive the launcher the way an encoder does - LVGL's own key
     // path, the same one the indev calls - so the frames prove that a person can
     // move the cursor and open an app, not merely that a tile was drawn.

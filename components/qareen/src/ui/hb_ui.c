@@ -201,6 +201,24 @@ static void page_show(lv_obj_t *page)
     }
 }
 
+/* Q524: a page nobody can see is not a page the encoder can reach. The launcher's tiles go into the group when the
+ * launcher is built and an app page's rows when the page is built; hiding the page took neither out, and LVGL
+ * refocuses on deletion, not on hiding. So after Back the group still held a row of the page that was left: no cursor
+ * on the launcher, TURN walking invisible rows, and the first press swallowed by a row of the page behind. Everything
+ * under the page that is leaving comes out of the group, and the launcher's first live tile takes the focus back. */
+static void group_drop_below(lv_obj_t *page)
+{
+    lv_group_t *g = hb_ui_group();
+    if (!g || !page) return;
+    for (uint32_t i = lv_group_get_obj_count(g); i > 0; i--) {
+        lv_obj_t *o = lv_group_get_obj_by_index(g, i - 1);
+        if (!o) continue;
+        for (lv_obj_t *p = o; p; p = lv_obj_get_parent(p)) {
+            if (p == page) { lv_group_remove_obj(o); break; }
+        }
+    }
+}
+
 void hb_ui_show_home(void)
 {
     /* Leaving by Home is leaving the app, so it is stopped here and every caller
@@ -216,7 +234,12 @@ void hb_ui_show_home(void)
     if (s_recovery) lv_obj_add_flag(s_recovery, LV_OBJ_FLAG_HIDDEN);
     s_cur_app[0] = 0;
     s_caps_detail = false;
+    if (s_app) group_drop_below(s_app);
     page_show(s_home);
+    /* Q524: the cursor comes back with the launcher, not with the next turn of the encoder. Q525: the accessor
+     * names a tile of the current build, which is why it is read here and not kept. */
+    lv_obj_t *first = hb_screen_home_first();
+    if (first && hb_ui_group()) lv_group_focus_obj(first);
 }
 
 /* The capability register. Both entry points build the page from the register on
