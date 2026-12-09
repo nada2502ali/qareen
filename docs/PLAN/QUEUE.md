@@ -2,7 +2,7 @@
 
 **Which question this answers:** what to do next, and why in that order. The roadmap is `docs/PLAN/MASTER.md`; `docs/PLAN/QUEUE-FOUR-PHASES.md` is a record of the replaced ordering.
 
-73 items: 40 closed, 2 partly done, 31 open, counted from the **State:** line on each item below, at ef972b3.
+73 items: 41 closed, 2 partly done, 30 open, counted from the **State:** line on each item below, at ced4346.
 
 Register: generated from the ledger under `docs/AUDIT` by `gen_register.py`, and `check_register.py` refuses a hand
 edit to it. Its counts are the ledger's and are not these. The two sets are different things and are not added
@@ -573,7 +573,7 @@ no caller, so the baseline the detection path compares against is never updated 
 largest of the fifteen: either the scan path records what it saw (a caller), or the baseline is a constant and the
 module's header has to say so.
 
-**11s. A case can be created only by its own file.** `tree` **State:** open. `hb_evidence_case_new()`
+**11s. A case can be created only by its own file.** `tree` **State:** closed @ 58e1061. **Closed as stale, found closed.** Item 33 (`58e1061`) gave `hb_evidence_case_new()` its caller: `case begin [name]` in `hb_console.c` (`body_case_begin`), and `test_case_begin` drives it. The `callers` gate agrees: it is on no baseline. Original text: `hb_evidence_case_new()`
 (`hb_evidence.c:331`) is called at :358 by the unassigned-case fallback in the same file, so the tree can create a
 case only when it has none. Answer is a caller on the flow that starts a case, or static with the fallback named as
 the only creator.
