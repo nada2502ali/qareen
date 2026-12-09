@@ -1163,6 +1163,47 @@ static int proto_bootanim(const char *which)
     return 0;
 }
 
+/* Inventory helpers: how many objects a subtree holds, how many of them a person can see, and what the page
+ * on screen costs with the encoder's cycle beside it. */
+static int count_objs(lv_obj_t *o)
+{
+    int n = 1;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) n += count_objs(lv_obj_get_child(o, i));
+    return n;
+}
+static int count_visible(lv_obj_t *o, bool hidden_above)
+{
+    const bool hid = hidden_above || lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN);
+    int n = hid ? 0 : 1;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) n += count_visible(lv_obj_get_child(o, i), hid);
+    return n;
+}
+static void first_label(lv_obj_t *o, char *out, size_t n)
+{
+    if (lv_obj_check_type(o, &lv_label_class)) {
+        snprintf(out, n, "%s", lv_label_get_text(o));
+        return;
+    }
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o) && out[0] == 0; i++)
+        first_label(lv_obj_get_child(o, i), out, n);
+}
+static void page_cost(const char *what)
+{
+    lv_obj_t *sc = lv_screen_active();
+    lv_group_t *g = hb_ui_group();
+    printf("objcost %-18s screen %4d visible %4d group %2u\n", what, count_objs(sc), count_visible(sc, false),
+           (unsigned)(g ? lv_group_get_obj_count(g) : 0));
+    for (uint32_t i = 0; i < lv_obj_get_child_count(sc); i++) {
+        lv_obj_t *c = lv_obj_get_child(sc, i);
+        /* The first label under the child names it: a page's own heading, an app title, the lock prompt. */
+        char name[48] = "";
+        first_label(c, name, sizeof name);
+        printf("  child %2u %-7s total %4d visible %4d  '%s'\n", (unsigned)i,
+               lv_obj_has_flag(c, LV_OBJ_FLAG_HIDDEN) ? "hidden" : "shown", count_objs(c), count_visible(c, false),
+               name);
+    }
+}
+
 /* Q524 probe: what the input group holds, and whether a person can see it. A focused object whose
  * own chain to the screen carries LV_OBJ_FLAG_HIDDEN is a cursor on a page that is not up. */
 static bool focus_visible(lv_obj_t *o)
@@ -1824,6 +1865,58 @@ int main(int argc, char **argv)
             for (lv_obj_t *q = again; q; q = lv_obj_get_parent(q)) if (q == box) { inside = 1; break; }
         }
         printf("after rebuild: first=%p valid=%d in_the_new_launcher=%d\n", (void *)again, valid, inside);
+        return 0;
+    }
+
+    // "objcost": the inventory a restructuring plan needs, measured rather than read. For each page the screen
+    // tree, the objects a person can see, and how many of them the encoder's cycle holds - plus the same three
+    // for every registered application page. This is not a check and asserts nothing; it is the cost side of
+    // the page graph, taken through the objects the frames are drawn from.
+    if (argc > 1 && !strcmp(argv[1], "objcost")) {
+        hb_apps_register_all();
+        /* The application pages first: the lock page is deleted by the unlock path rather than hidden, so
+         * measuring it before them would leave it on the screen and every later count would carry it. */
+        hb_ui_show_home();
+        settle(120);
+        for (size_t i = 0; i < hb_app_count(); i++) {
+            const hb_app_t *a = hb_app_at(i);
+            if (!a || !a->id) continue;
+            hb_ui_show_home();
+            settle(80);
+            hb_ui_open_app(a->id);
+            settle(220);
+            char label[80];
+            snprintf(label, sizeof label, "app:%s%s", a->id,
+                     hb_caps_app_available(a->id) ? "" : "(unavailable)");
+            page_cost(label);
+            if (argc > 2 && !strcmp(argv[2], "graph")) {
+                /* The exits an application page has: the back control, whether the cycle can reach it, and
+                 * whether a person can see it in this frame. */
+                printf("  exits back_control=%s in_cycle=%s visible=%s on_glass=%d where='%s'\n",
+                       hb_ui_back_object() ? "yes" : "no", hb_ui_back_in_group() ? "yes" : "no",
+                       hb_ui_back_object() && focus_visible(hb_ui_back_object()) ? "yes" : "NO",
+                       hb_ui_back_controls(), hb_ui_back_where());
+            }
+        }
+        static const struct { const char *what; int kind; } PAGES[] = {
+            { "home", 0 }, { "settings", 1 }, { "caps", 2 }, { "lock", 3 },
+        };
+        for (size_t i = 0; i < sizeof PAGES / sizeof PAGES[0]; i++) {
+            switch (PAGES[i].kind) {
+            case 0: hb_ui_show_home(); break;
+            case 1: hb_ui_show_settings(); break;
+            case 2: hb_ui_show_caps(); break;
+            case 3: hb_ui_show_lock(false); break;
+            }
+            settle(200);
+            page_cost(PAGES[i].what);
+            if (PAGES[i].kind != 3)
+                printf("  exits back_control=%s visible=%s on_glass=%d where='%s' in_cycle=%s\n",
+                       hb_ui_back_object() ? "yes" : "no",
+                       hb_ui_back_object() && focus_visible(hb_ui_back_object()) ? "yes" : "NO",
+                       hb_ui_back_controls(), hb_ui_back_where(),
+                       hb_ui_back_in_group() ? "yes" : "no");
+        }
         return 0;
     }
 
