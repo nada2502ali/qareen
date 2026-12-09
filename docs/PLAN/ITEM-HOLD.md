@@ -35,6 +35,12 @@ The parent's brief, unchanged:
 
 - 800 ms. Above LVGL's 600 ms long-press mark, so the gesture is distinguishable from the long press
   the indev already reports, and short enough that it does not feel stuck.
+- Why the 200 ms gap exists, so nobody sets this back to 600: the indev reports its long press at
+  600 ms to whichever widget holds focus, and this gesture would claim the same press. Firing at the
+  same instant makes the two race, and which one wins depends on delivery order rather than on a
+  decision. The gap keeps the back gesture strictly later than the widget's own long press, so a
+  widget that uses that event keeps it. No widget reads it today - nothing acts on the indev's long
+  press at all - which is why the gap costs nothing now and is worth having before something does.
 - Feedback: an arc that fills from the back control (or, on a page with no footer, at the bottom
   edge) over the same 800 ms, cancelled and cleared the moment the press is released early. The frame
   checkers read the harness, so this has to be a harness hook, not a device-only path.
