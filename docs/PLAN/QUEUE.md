@@ -2,7 +2,7 @@
 
 **Which question this answers:** what to do next, and why in that order. The roadmap is `docs/PLAN/MASTER.md`; `docs/PLAN/QUEUE-FOUR-PHASES.md` is a record of the replaced ordering.
 
-73 items: 37 closed, 2 partly done, 34 open, counted from the **State:** line on each item below, at 3f66db8.
+73 items: 39 closed, 2 partly done, 32 open, counted from the **State:** line on each item below, at ab253e4.
 
 Register: generated from the ledger under `docs/AUDIT` by `gen_register.py`, and `check_register.py` refuses a hand
 edit to it. Its counts are the ledger's and are not these. The two sets are different things and are not added
@@ -510,7 +510,8 @@ makes `hb_event_publish()` a log call with extra steps - a defect of the whole b
 one of two: a subscriber that earns the bus (the activity panel is the obvious one), or the bus is deleted and its
 publishers go back to `hb_log`. This one needs a decision with the screens in front of it, not a mechanical caller.
 
-**11h. Same surface, unsubscribe.** `tree` **State:** open. Folded with 11g; kept separate so the row count matches
+**11h. Same surface, unsubscribe.** `tree` **State:** closed @ ab253e4.
+**Closed at `ab253e4`, decided as the limit rather than a caller.** Nothing in the tree is torn down: the only subscriber is the UI event callback in `hb_ui.c`, which subscribes once for the process lifetime. `hb_event.h` now says so, and says the baseline entry is deleted in the same change that lands a surface which goes away. The entry stays in `callers-baseline.txt` with that decision in its reason column, so the gate keeps naming it on purpose. Folded with 11g; kept separate so the row count matches
 the gate's list and so nobody closes 11g by wiring a subscribe with no unsubscribe.
 
 **11i. The publish path with no caller outside its own file.** `tree` **Done at `7bdd85d`.** **State:** closed @ 7bdd85d.
@@ -565,7 +566,8 @@ at all.
 sentence reads something else. Answer is a caller on the surface that already exists, and it is the same defect class
 as Q391.
 
-**11r. The baseline can be written by nobody.** `tree` **State:** open. `hb_baseline_set()` (`hb_baseline.c:40`) has
+**11r. The baseline can be written by nobody.** `tree` **State:** closed @ ab253e4.
+**Closed at `ab253e4`, decided as the constant the row offered.** Nothing calls `hb_baseline_set()`, so the baseline is a constant for the life of the boot, which its RAM-only design already said. The other branch - the scan path records what it saw - needs a surface that shows a scan result and an operator action on it, and neither exists in the tree. `hb_baseline.h` now carries that, and the baseline entry carries the decision in its reason column. `hb_baseline_set()` (`hb_baseline.c:40`) has
 no caller, so the baseline the detection path compares against is never updated by anything in the tree. This is the
 largest of the fifteen: either the scan path records what it saw (a caller), or the baseline is a constant and the
 module's header has to say so.
