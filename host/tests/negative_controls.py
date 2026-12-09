@@ -399,6 +399,23 @@ def break_user_key_undeclared(root):
     p.write_text(out, encoding="utf-8")
 
 
+def break_wifi_mode(root):
+    """The Wi-Fi page says it is only listening whatever the radio is doing: the sentence the row was filed for."""
+    _sub(root, "components/qareen/src/apps/app_wifi.c",
+         'static const char *mode_chip(void) { return hb_netmgr_joined() ? "STA" : "RX ONLY"; }',
+         'static const char *mode_chip(void) { return "RX ONLY"; }')
+    _sub(root, "components/qareen/src/apps/app_wifi.c",
+         'static const char *mode_detail(void) { return hb_netmgr_joined() ? "STA: associated" : "Passive: listen only"; }',
+         'static const char *mode_detail(void) { return "Passive: listen only"; }')
+
+
+def break_perm_scope(root):
+    """The permissions card stops saying the mask is device-wide, so the screen reads as if the grant were the app's."""
+    _sub(root, "components/qareen/src/ui/screen_settings.c",
+         '"One mask for the whole device: a grant here applies to every application that asks for it."',
+         '"Permissions for this application."')
+
+
 def break_guard_order(root):
     """A size bound checked after the function's first write: the order Q370 closed was filed for."""
     rel = "components/qareen/src/core/hb_log.c"
@@ -519,6 +536,8 @@ CONTROLS = {
     "check_gate_coverage.py": {"fix": None, "break": break_gate_coverage},
     "check_start_hooks.py": {"fix": None, "break": break_start_hooks},
     "check_user_key.py": {"fix": None, "break": [break_user_key_bound, break_user_key_undeclared]},
+    "check_wifi_mode.py": {"fix": None, "break": break_wifi_mode, "build": True},
+    "check_perm_scope.py": {"fix": None, "break": break_perm_scope, "build": True},
     "check_register.py": {"fix": None, "break": break_register},
     "check_rollback_boundary.py": {"fix": None, "break": break_rollback_boundary},
     "check_debris.py": {"fix": None, "break": break_debris},
@@ -616,6 +635,19 @@ def copy_tree(tree, dest):
         shutil.copytree(gen, dest / "build/esp-idf/qareen/gen")
 
 
+def build_harness(dest):
+    """Rebuild the render harness inside a copy of the tree.
+
+    The checkers that read a frame read what ./render draws, and a copy carries the binary built from the unplanted
+    source - so a plant that edits a page changes nothing until the copy's harness is rebuilt, and the control
+    reports green while measuring the old binary. A copy that cannot build is not a control either: that raises.
+    """
+    r = subprocess.run(["make", "-s", "render"], cwd=str(dest / "host" / "render"),
+                       env=dict(os.environ, HB_ALLOW_DIRTY="1"), capture_output=True, text=True)
+    if r.returncode != 0:
+        raise SystemExit("plant copy cannot build its harness: %s" % (r.stderr or r.stdout)[-400:])
+
+
 def main():
     if len(sys.argv) < 2 or not os.path.isdir(sys.argv[1]):
         sys.exit("usage: negative_controls.py <tree> [--list]")
@@ -655,6 +687,8 @@ def main():
                         d = tmp / ("r-%s-%d" % (name, k))
                         copy_tree(tree, d)
                         br(d)
+                        if spec.get("build"):
+                            build_harness(d)
                         rc, _ = run_checker(d, name)
                         if rc == 0:
                             r_rc = 0
@@ -705,6 +739,8 @@ def main():
                     d = tmp / ("r-%s-%d" % (name, k))
                     copy_tree(tree, d)
                     br(d)
+                    if spec.get("build"):
+                        build_harness(d)
                     rc, last = run_checker(d, name)
                     if rc == 0:
                         r_rc, r_last = 0, last
