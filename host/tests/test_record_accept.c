@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "../../components/qareen/src/core/hb_record.h"
+#include "mbedtls/sha256.h"
 
 static int failures, checks;
 
@@ -73,6 +74,26 @@ int main(void)
         check("a record under an unknown key id is refused", r == HB_RECORD_ERR_SEAL);
         check("and it is named as no key for that id", strcmp(hb_record_seal_reason(),
               "no key for that id on this device") == 0);
+    }
+
+    /* 5b. The realistic attack: change the payload AND rewrite the digest to match it, in both places a reader looks.
+     *     The digest is not keyed, so an attacker can always recompute it - the tag is the only thing they cannot
+     *     forge, and this is the case that proves the tag is doing the work rather than the digest standing in for it. */
+    {
+        uint8_t t[512];
+        const size_t body_at = HB_RECORD_HEADER_LEN + 48 + 12;
+        memcpy(t, rec, hb_record_size(sizeof BODY));
+        t[body_at + 2] ^= 0x01;
+        uint8_t forged[32];
+        const int hashed = mbedtls_sha256(t + body_at, sizeof BODY, forged, 0) == 0;
+        check("the attacker can recompute the digest", hashed);
+        memcpy(t + 12, forged, 32);                                   /* the record header's digest */
+        memcpy(t + HB_RECORD_HEADER_LEN + 16, forged, 32);            /* the container header's digest */
+        r = hb_record_accept(t, hb_record_size(sizeof BODY), body, sizeof body, &body_len, &key_id);
+        check("a payload changed with its digest rewritten is refused", r == HB_RECORD_ERR_SEAL);
+        check("and it is refused on the tag, not on the digest", strcmp(hb_record_seal_reason(),
+              "the tag failed: the payload or an authenticated header field was changed") == 0);
+        check("and no body comes back", body_len == 0);
     }
 
     /* 6. Something that is neither is refused as not a record. */
