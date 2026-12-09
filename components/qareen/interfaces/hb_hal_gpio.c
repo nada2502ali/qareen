@@ -1,5 +1,6 @@
 #include "hb_hal.h"
 #include "../src/core/hb_log.h"
+#include "../src/core/hb_pinmap.h"
 #include "driver/gpio.h"
 
 hb_result_t hb_hal_gpio_config(int pin, bool output)
