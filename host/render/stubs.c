@@ -392,10 +392,16 @@ void hb_crypto_set_key_source(const char *(*src)(uint32_t *key_id))
  * answer: HB_PRESENCE=1 proves it, stub_presence_set() does the same from C, and the default is no presence,
  * which is what a device that nobody has unlocked has. */
 static bool s_presence;
-void stub_presence_set(bool on) { s_presence = on; }
-void hb_lock_presence_note(void) { s_presence = true; }
+/* How long ago presence was proved. Presence that was proved once and reported for ever is not presence, so the
+ * harness honours the device's window instead of answering a boolean: stub_presence_age_ms_set() moves the
+ * verification into the past and the same call the device makes then answers false. A harness that ignored the
+ * window would report a verification that stopped being true, which is the defect the gate exists to refuse. */
+static uint32_t s_presence_age_ms;
+void stub_presence_set(bool on) { s_presence = on; s_presence_age_ms = 0; }
+void stub_presence_age_ms_set(uint32_t ms) { s_presence = true; s_presence_age_ms = ms; }
+void hb_lock_presence_note(void) { s_presence = true; s_presence_age_ms = 0; }
 bool hb_lock_presence_proved(uint32_t window_ms)
 {
-    (void)window_ms;
-    return s_presence || getenv("HB_PRESENCE") != NULL;
+    if (getenv("HB_PRESENCE") != NULL) return true;
+    return s_presence && s_presence_age_ms <= window_ms;
 }
