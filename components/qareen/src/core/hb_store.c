@@ -109,6 +109,14 @@ bool hb_store_name_ok(const char *n)
     return true;
 }
 
+#ifdef HB_HOST_BUILD
+/* Q548: how many directory syncs this build has done and which directory the last one was, so a
+ * suite can assert that the chain state's rename is synced the way the artifact's is. The device
+ * build has no reader for it and pays nothing. */
+unsigned hb_store_sync_dir_calls;
+char hb_store_sync_dir_last[256];
+#endif
+
 /* Open the directory that holds `path` and fsync it, so the rename that put `path`
  * there survives a power cut. Returns false when the filesystem will not do it. */
 bool hb_store_sync_dir(const char *path)
@@ -119,6 +127,10 @@ bool hb_store_sync_dir(const char *path)
     char *slash = strrchr(dir, '/');
     if (!slash) return false;
     if (slash == dir) slash[1] = 0; else *slash = 0;
+#ifdef HB_HOST_BUILD
+    hb_store_sync_dir_calls++;
+    snprintf(hb_store_sync_dir_last, sizeof hb_store_sync_dir_last, "%s", dir);
+#endif
     const int fd = open(dir, O_RDONLY);
     if (fd < 0) { HB_LOGW("store", "cannot open %s to sync it", dir); return false; }
     const bool ok = fsync(fd) == 0;

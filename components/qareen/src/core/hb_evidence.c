@@ -308,22 +308,28 @@ static bool chain_agrees_with_card(unsigned want_count, const uint8_t want_head[
     return false;
 }
 
+/* Q548: the chain state had its own copy of the durable-write sequence - temp, flush, fsync,
+ * rename - and it stopped one step short of the artifact's: there was no directory sync after the
+ * rename, so a power cut could leave the artifact and its metadata on the card with the chain
+ * state reverted, and the next write then found more records than the chain covered and ended the
+ * case for a reason this ordering created. The state now goes through the same function as the
+ * artifact and the metadata, which is the end state the row asked for rather than a second copy of
+ * the sequence with one more line in it. */
+static hb_result_t write_artifact_atomic(const char *path, const void *data, size_t len);
+
 static hb_result_t chain_save(void)
 {
     char hexhead[65];
     hex(s_chain.head, 32, hexhead, sizeof hexhead);
-    char p[112], tmp[128], cdir[64];
+    char p[112], cdir[64];
     snprintf(cdir, sizeof(cdir), "%s/chain", hb_hal_storage_root());
     mkdir(cdir, 0777);
     chain_path(p, sizeof p);
-    tmp_name_for(tmp, sizeof tmp, p);
-    FILE *f = fopen(tmp, "wb");
-    if (!f) return HB_ERR;
-    bool ok = fprintf(f, "{\"count\":%u,\"head\":\"%s\"}\n", (unsigned)s_chain.count, hexhead) > 0;
-    ok = ok && fflush(f) == 0 && fsync(fileno(f)) == 0;
-    fclose(f);
-    if (!ok || rename(tmp, p) != 0) { remove(tmp); return HB_ERR; }
-    return HB_OK;
+    char buf[128];
+    const int n = snprintf(buf, sizeof buf, "{\"count\":%u,\"head\":\"%s\"}\n",
+                           (unsigned)s_chain.count, hexhead);
+    if (n <= 0 || (size_t)n >= sizeof buf) { HB_LOGE("evidence", "chain state does not fit"); return HB_ERR_CAP; }
+    return write_artifact_atomic(p, buf, (size_t)n);
 }
 
 // Whole-file SHA-256, streamed: an artifact can be larger than a comfortable
