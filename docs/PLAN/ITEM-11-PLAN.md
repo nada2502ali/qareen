@@ -47,18 +47,28 @@ The row's own question, answered by an instrument rather than by a reading:
 **`host/render/check_effects.py`**, a source-level checker with three rules.
 
 - **Rule 1, every effect is decided or declared refused.** Every member of `hb_effect_t` either has a
-  call site of `hb_gate_check*` / `hb_effect_run_gated` / `hb_effect_record` in `src/`, or appears in a
-  declared list of effects the product refuses by decision. An effect in neither list fails, named.
+  *decision* call site in `src/` (`hb_gate_check`, `hb_gate_check_target`, `hb_effect_run_gated`,
+  `console_write_effect`), or appears in a declared list of effects the product refuses by decision. A
+  call site of `hb_effect_record` alone does not satisfy it: the outcome record is not the decision, and
+  a record describing an action nothing authorised is the defect next door (Q41). The failure message
+  says so, so the next reader does not "fix" it by adding a record.
 - **Rule 2, the refused ones refuse every authority.** For each effect in the refused list, the gate's
   decision is `HB_GATE_DENY` for each of the four authorities. This is a runtime assertion in the host
   harness (`test_effect.c`), not a reading of the switch: a table row that accepts `HB_AUTH_PASSIVE`
   by accident is exactly the failure mode the register's comment warns about.
-- **Rule 3, every world-writing HAL call is inside a gated body.** For each `hb_hal_*` function that
-  writes to the world (`hb_hal_gpio_write`, `hb_hal_ir_send_nec`, and any added later, derived from
-  the headers by a naming rule rather than a hand list), every call site must sit in a function that
-  is passed to `hb_effect_run_gated` in the same file, or the call site fails with its file and line.
-  The check is textual on purpose: it answers "which function contains this call", which is a fact
-  about the source, and it cannot be satisfied by a fixture that builds the precondition.
+- **Rule 3, every world-writing HAL call is inside a body gated for its own effect.** For each
+  `hb_hal_*` function that writes to the world, every call site must sit in a function passed to
+  `hb_effect_run_gated`, and that call must name the effect the HAL call belongs to, from a table the
+  checker owns (`hb_hal_gpio_write` → `HB_EFFECT_GPIO_DRIVE`). A HAL write function with no table row
+  fails as unclassified rather than passing. The check follows one level of same-file static call from
+  a gated body, and a call site it cannot place is reported as *unplaced*, not as *ungated*: a false
+  red is cheaper than a false green, but the two states must not be confused in a report. The check is
+  textual on purpose - it answers "which function contains this call", which is a fact about the
+  source, and it cannot be satisfied by a fixture that builds the precondition.
+- **Rule 4, the socket path.** The web handler is the only place in `src/` that writes bytes it received
+  on a socket, so `hb_web.c`'s receive-to-file path must pass the gate before its `fopen`. This is the
+  half of "no sixth write path" that rules 1-3 cannot reach: they are about effects and HAL calls, and
+  neither can tell a payload that came from a socket from one the device composed.
 
 Red first, all three:
 
@@ -67,7 +77,10 @@ Red first, all three:
 - Rule 2: add `HB_AUTH_PASSIVE` to `RADIO_TX`'s row in `HB_EFFECT_AUTH_LIST` → the runtime assertion
   fails on the authority that now gets through.
 - Rule 3: move `hb_hal_gpio_write()` out of `body_drive` into `app_gpio.c`'s option handler → the
-  checker names the call site and the function that no longer gates it.
+  checker names the call site and the function that no longer gates it. And: change the gated call's
+  effect to `HB_EFFECT_CONSOLE_WRITE` → the checker fails on the mismatch rather than passing.
+- Rule 4: move the gate call below the `fopen` in `hb_web.c` → the checker names the file and the
+  order.
 
 ## What this row does not do
 
@@ -79,12 +92,24 @@ Red first, all three:
 
 ## Steps
 
+0. Read `host/tests/` for rule 2's home before writing any of it: confirm a suite links `hb_gate.c` and
+   can call `hb_gate_check_target` for a chosen effect and authority. If it cannot, rule 2 is an
+   exhaustive generated test (twelve effects × four authorities, compiled from the same list the enum
+   uses), and this plan says which before the code exists.
 1. `ERASE` out of the enum, the two lists and the switch; build.
 2. `RADIO_TX` and `IR_TX` refused for every authority in `hb_gate_check_target`, with the reason at the
    table row; the host test asserts all four authorities.
-3. `check_effects.py` with the three rules and its self-test; `effects` gate on the self-test; sweep
+3. `check_effects.py` with the four rules and its self-test; `effects` gate on the self-test; sweep
    and `make tests` clean.
 4. `docs/PLAN/ITEM-11-REVIEW.md`; queue row 11 closed with the numbers.
+
+## What this plan claims and does not claim
+
+The three general rules prove that every effect is decided or declared refused, that the refused ones
+refuse every authority, and that every world-writing HAL call runs inside a body gated for its own
+effect. They do not prove the card-write reading; rule 4 covers the one file where a payload can arrive
+from outside, and the reading itself remains an argument, recorded as one. The plan review
+(`docs/PLAN/ITEM-11-PLAN-REVIEW.md`) is where that limit and the four instrument flaws are written down.
 
 ## Cost to reverse
 
