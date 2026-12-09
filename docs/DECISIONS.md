@@ -3738,8 +3738,8 @@ an app at all, the launcher skips what it refuses (screen_home.c:176) and counts
 (`hb_caps_hidden_count()`, hb_caps.c:102, screen_home.c:154), and the count is what the note carries. Nothing was
 asked for on that path: the tile was never drawn, so no person asked and there is nothing to refuse.
 
-**A launch that is refused is recorded and named.** `hb_app.c` keeps the last refusal sentence for the page (Q364)
-and answers six distinct refusal codes (Q193), logging each with the id and the reason (hb_app.c:90-105, :153-167).
+**A launch that is refused is recorded and named.** `hb_app.c` keeps the last refusal sentence for the page (Q364 closed)
+and answers six distinct refusal codes (Q193 closed), logging each with the id and the reason (hb_app.c:90-105, :153-167).
 That is the path a record belongs on, because a person asked for a tool and the device said no.
 
 Decision:
