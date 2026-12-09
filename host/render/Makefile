@@ -84,7 +84,9 @@ TEST_SRC := $(shell python3 ../tests/runlist.py --files)
 # The header is generated when the commit or the staged tree moves, not on every make: a FORCE prerequisite is always
 # newer than its target, so anything depending on this header is out of date forever and `make -q render` answers "yes,
 # rebuild" straight after a successful build - which the sweep reads as a stale binary and refuses to render a frame.
-$(GEN_DIR)/hb_build.stamp: ../../.git/HEAD ../../.git/index
+# HEAD, not .git/index: the index moves on every git command - a status, a diff - so a rule keyed on it re-runs and marks
+# the header updated forever, which is the same defect as FORCE. The dirty flag is read whenever the commit moves.
+$(GEN_DIR)/hb_build.stamp: ../../.git/HEAD
 	@python3 ../tests/gen_build.py --out $(GEN_DIR) --stamp $@ >/dev/null
 $(GEN_DIR)/hb_build.h: $(GEN_DIR)/hb_build.stamp
 TEST_INCS := -I$(GEN_DIR) -I../port/include -I../../components/qareen -I../../components/qareen/src/core -I../../components/qareen/src/ui -I../../components/qareen/src/net -I../../components/qareen/interfaces -I../../components/qareen/boards
