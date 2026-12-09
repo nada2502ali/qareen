@@ -589,6 +589,26 @@ static hb_result_t write_artifact_atomic(const char *path, const void *data, siz
     return HB_OK;
 }
 
+/* Q531: one formatter for the metadata record, so the bound the pre-flight measures and the bytes the card
+ * receives cannot drift apart. They had: the measurement passed a placeholder digest, a zero clock and no monotonic
+ * value while the write passed the real ones, so a ten-digit epoch was measured as one character and the record that
+ * "either happens completely or not at all" could be refused only after the artifact was already on the card - the
+ * orphan Q126 exists to prevent. A second argument list is the defect; there is one now. */
+static int meta_format(char *out, size_t cap, const char *file, size_t len, const char *sha,
+                       const char *source_app, long time_unix, const char *time_source,
+                       unsigned long long mono_ms)
+{
+    return snprintf(out, cap,
+                "{\"file\":\"%s\",\"bytes\":%u,\"sha256\":\"%s\",\"source\":\"%s\","
+                "\"assessment\":\"%s\",\"unit\":\"%s\",\"case\":\"%s\","
+                "\"time_unix\":%ld,\"time_source\":\"%s\","
+                "\"monotonic_ms\":%llu,\"anchor\":\"none\",\"rules\":\"%s\",\"parser\":\"%s\",\"fw\":\"%s\"}\n",
+                file, (unsigned)len, sha, source_app ? source_app : "?",
+                hb_scope_current()->id[0] ? hb_scope_current()->id : "none",
+                unit_id(), s_case, time_unix, time_source, mono_ms,
+                HB_RULES_VERSION, HB_PARSER_VERSION, HB_FW_VERSION);
+}
+
 hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len,
                               const char *source_app, char *out_sha, size_t sha_len)
 {
@@ -655,19 +675,26 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
      * nothing references. The same format is measured here with a placeholder digest of
      * the right width, before anything is created, so a record either happens completely
      * or not at all. */
-    static const char sha_placeholder[65] =
-        "0000000000000000000000000000000000000000000000000000000000000000";
+    /* Q531: the digest, the file name and the clock are read before the bound is measured, and the measurement and
+     * the write both go through meta_format(), so the bound is the length of the record the card will receive. */
+    char dir[64], path[128], sha[HB_EVIDENCE_SHA_CAP];
+    uint8_t digest[32];
+    mbedtls_sha256((const unsigned char *)data, len, digest, 0);
+    hex(digest, 32, sha, sizeof(sha));
+    char fname[HB_EVIDENCE_NAME_CAP];
     {
-        const int need = snprintf(NULL, 0,
-                "{\"file\":\"%s\",\"bytes\":%u,\"sha256\":\"%s\",\"source\":\"%s\","
-                "\"assessment\":\"%s\",\"unit\":\"%s\",\"case\":\"%s\","
-                "\"time_unix\":%ld,\"time_source\":\"%s\","
-                "\"monotonic_ms\":%llu,\"anchor\":\"none\",\"rules\":\"%s\",\"parser\":\"%s\",\"fw\":\"%s\"}\n",
-                filename, (unsigned)len, sha_placeholder, source_app ? source_app : "?",
-                hb_scope_current()->id[0] ? hb_scope_current()->id : "none",
-                unit_id(), s_case,
-                (long)0, hb_time_source_str(), 0ULL,
-                HB_RULES_VERSION, HB_PARSER_VERSION, HB_FW_VERSION);
+        size_t sl = 0;
+        while (filename[sl] && filename[sl] != '.' && sl < 16) sl++;
+        /* This cut is written to the card, so a fragment here is a filename no other tool can read: the stem
+         * keeps its head (the digest beside it is what makes the name unique) and loses only whole characters. */
+        sl = hb_utf8_prefix(filename, sl);
+        snprintf(fname, sizeof fname, "%.*s-%.16s.json", (int)sl, filename, sha);
+    }
+    const char *tsrc = hb_time_source_str();
+    const long t = (long)hb_time_unix();
+    const unsigned long long mono_ms = (unsigned long long)(esp_timer_get_time() / 1000);
+    {
+        const int need = meta_format(NULL, 0, fname, len, sha, source_app, t, tsrc, mono_ms);
         if (need <= 0 || (size_t)need >= HB_CHAIN_RECORD_MAX) {
             HB_LOGE("evidence", "record refused before any write: metadata would need %d bytes",
                     need);
@@ -691,28 +718,8 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
         }
     }
 
-    char dir[64], path[128], sha[HB_EVIDENCE_SHA_CAP];
-    /* Q142: the artifact's name is a fact about its bytes, not a claim about the order it
-     * was written in. It used to be authz-%05u.json from hb_evidence_count()+1, and that
-     * count only advances on success, so two records written concurrently computed the same
-     * name: the second overwrote the first's artifact and metadata, the chain recorded
-     * both, and verify then reported a hash mismatch on a record nobody had touched. The
-     * name is now <stem>-<first 16 hex of the digest>.json, where the stem is the caller's
-     * name up to its first '.', so identical bytes land on the same name and different
-     * bytes cannot collide. The number is gone from the name entirely; the chain's counter
-     * is the only count there is. */
-    uint8_t digest[32];
-    mbedtls_sha256((const unsigned char *)data, len, digest, 0);
-    hex(digest, 32, sha, sizeof(sha));
-    char fname[HB_EVIDENCE_NAME_CAP];
-    {
-        size_t sl = 0;
-        while (filename[sl] && filename[sl] != '.' && sl < 16) sl++;
-        /* This cut is written to the card, so a fragment here is a filename no other tool can read: the stem
-         * keeps its head (the digest beside it is what makes the name unique) and loses only whole characters. */
-        sl = hb_utf8_prefix(filename, sl);
-        snprintf(fname, sizeof fname, "%.*s-%.16s.json", (int)sl, filename, sha);
-    }
+    /* Q142: the artifact's name is a fact about its bytes, not a claim about the order it was written in - the
+     * name is <stem>-<first 16 hex of the digest>.json, built above with the digest it names. */
     /* Q184: identical bytes produce the same name, which is right for a store and wrong for
      * a log - the second write overwrote the artifact and its metadata while the chain
      * appended a second record, and verify then read record 2's metadata for record 1 and
@@ -783,25 +790,9 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
     snprintf(mdir, sizeof(mdir), "%s/cases/%s/metadata", hb_hal_storage_root(), s_case);
     mkdir(mdir, 0777);
     snprintf(mpath, sizeof(mpath), "%s/%s.json", mdir, fname);
-    // A wall-clock time is only recorded when the clock has been disciplined;
-    // otherwise the record carries the monotonic millisecond and says so.
-    const char *tsrc = hb_time_source_str();
-    time_t t = (time_t)hb_time_unix();
-    // One record, built once. The bytes that go into the chain are the bytes on
-    // disk, so a reader can recompute the head from the files alone without
-    // trusting this code to remember what it hashed.
+    // One record, built once, by the same formatter that measured it (Q531).
     char meta[HB_CHAIN_RECORD_MAX];
-    int mlen = snprintf(meta, sizeof meta,
-                "{\"file\":\"%s\",\"bytes\":%u,\"sha256\":\"%s\",\"source\":\"%s\","
-                "\"assessment\":\"%s\",\"unit\":\"%s\",\"case\":\"%s\","
-                "\"time_unix\":%ld,\"time_source\":\"%s\","
-                "\"monotonic_ms\":%llu,\"anchor\":\"none\",\"rules\":\"%s\",\"parser\":\"%s\",\"fw\":\"%s\"}\n",
-                fname, (unsigned)len, sha, source_app ? source_app : "?",
-                hb_scope_current()->id[0] ? hb_scope_current()->id : "none",
-                unit_id(), s_case,
-                (long)t, tsrc,
-                (unsigned long long)(esp_timer_get_time() / 1000),
-                HB_RULES_VERSION, HB_PARSER_VERSION, HB_FW_VERSION);
+    const int mlen = meta_format(meta, sizeof meta, fname, len, sha, source_app, t, tsrc, mono_ms);
     if (mlen <= 0 || (size_t)mlen >= sizeof meta) return evidence_done(HB_ERR);
     FILE *m = fopen(mpath, "wb");
     if (m) {
