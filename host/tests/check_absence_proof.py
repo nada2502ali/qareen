@@ -40,10 +40,21 @@ PROOF = re.compile(
 
 # (file basename, function, verdict) -> (reason, the proof text the site rests on)
 ALLOW = {
+    # Migrated 2026-12-09, with the checkpoint parser's wiring. The proof at this site moved from a length to a
+    # verdict: the wired code decides whether a checkpoint is present from the parser's own answer about the file
+    # (cv compared against HB_CKPT_OK and HB_CKPT_OLD_SHAPE) instead of inferring a shape from a count of fields
+    # read. A count is a guess about a shape - a four-byte checkpoint satisfied it - and a verdict is the parser
+    # saying what it read. The requirement this entry carries is unchanged: some positive proof of the presence
+    # must appear in the function before the site. Only what satisfies it changed.
     ("hb_evidence.c", "hb_evidence_verify", "HB_ERR_CHAIN_UNCHECKED"): (
         "the presence claim rests on the checkpoint that was read and parsed above; the guard is the "
-        "key-missing branch and cannot re-test the read without opening the file a second time",
-        "if (got > 4)",
+        "key-missing branch and cannot re-test the read without opening the file a second time. The proof is the "
+        "parser's verdict, not a count: the token is the identifier rather than the whole comparison because this "
+        "checker matches text and the audit does not hold the tree that carries the wiring, so it cannot see the "
+        "wiring's spacing. NOT RUN against the wired tree: the builder's run is the proof of this entry, and on a "
+        "tree without the wiring the entry fails with the proof-not-before-it message, which is the right answer "
+        "there",
+        "HB_CKPT_OLD_SHAPE",
     ),
 }
 

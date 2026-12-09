@@ -1,4 +1,4 @@
-// deps: ../../components/qareen/src/core/hb_evidence.c ../tests/stub_sys_date.c ../../components/qareen/src/core/hb_chain.c ../../components/qareen/src/core/hb_crypto.c ../../components/qareen/src/core/hb_store.c ../../components/qareen/src/core/hb_log.c ../tests/stub_hal.c
+// deps: ../../components/qareen/src/core/hb_evidence.c ../../components/qareen/src/core/hb_ckpt.c ../tests/stub_sys_date.c ../../components/qareen/src/core/hb_chain.c ../../components/qareen/src/core/hb_crypto.c ../../components/qareen/src/core/hb_store.c ../../components/qareen/src/core/hb_log.c ../tests/stub_hal.c
 // libs: mbedcrypto
 // Q209: a chain state that is still in the old location - inside the case directory, where a rollback can
 // remove it - must be reported as that, not accepted as a clean chain. The reader that used to accept it

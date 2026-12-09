@@ -1,5 +1,6 @@
 #include <stdatomic.h>
 #include "hb_evidence.h"
+#include "hb_ckpt.h"
 #include "hb_utf8.h"
 #include "hb_sys.h"
 #include "freertos/FreeRTOS.h"
@@ -1114,15 +1115,31 @@ hb_result_t hb_evidence_verify(char *why, size_t wn)
         FILE *sf = fopen(sp, "rb");
         bool signed_ok = false;
         bool sig_present = (sf != NULL);
-        size_t sig_len = 0;
         if (sf) {
-            uint8_t blob[640];
+            /* One byte more than the largest legal checkpoint, so a file with more after it is a read the parser
+             * refuses as too long rather than one silently cut to fit. */
+            uint8_t blob[HB_CKPT_ALG1_TOTAL + 1];
             const size_t got = fread(blob, 1, sizeof blob, sf);
-            sig_len = got;
             fclose(sf);
-            if (got > 4) {
-                const uint32_t key_id = (uint32_t)blob[0] | ((uint32_t)blob[1] << 8) |
-                                        ((uint32_t)blob[2] << 16) | ((uint32_t)blob[3] << 24);
+            {
+                /* Two shapes, and the file says which it is: a leading magic is a version 1 checkpoint, anything
+                 * else is the shape written before this format. The parser owns that decision and every sentence
+                 * for a file it cannot use, so this block does not repeat them. */
+                hb_ckpt_t ck;
+                char cwhy[192];
+                const hb_ckpt_verdict_t cv = hb_ckpt_parse(blob, got, &ck, cwhy, sizeof cwhy);
+                if (cv != HB_CKPT_OK && cv != HB_CKPT_OLD_SHAPE) {
+                    /* Q371's rule, one shape further on: present and unusable is not absent, and the sentence
+                     * says what it read rather than which branch it took. */
+                    if (why) snprintf(why, wn, "%u records agree with each other; a checkpoint is on this card "
+                                      "and cannot be read: %s", (unsigned)n, cwhy);
+                    return HB_ERR_CHAIN_UNREADABLE;
+                }
+                const uint32_t key_id = (cv == HB_CKPT_OK) ? ck.key_id
+                                        : (uint32_t)blob[0] | ((uint32_t)blob[1] << 8) |
+                                          ((uint32_t)blob[2] << 16) | ((uint32_t)blob[3] << 24);
+                const uint8_t *const csig = (cv == HB_CKPT_OK) ? ck.sig : blob + HB_CKPT_KEY_ID_LEN;
+                const size_t csig_n = (cv == HB_CKPT_OK) ? (size_t)ck.sig_len : got - HB_CKPT_KEY_ID_LEN;
                 /* Q214: this returned CHAIN_BROKEN for two different things - a device with no key,
                  * and a checkpoint that is present and forged. The day a station writes a
                  * checkpoint, every unprovisioned device would have told its operator the chain was
@@ -1130,7 +1147,7 @@ hb_result_t hb_evidence_verify(char *why, size_t wn)
                  * no checkpoint is UNCHECKED-adjacent (UNSIGNED below), a checkpoint this device
                  * cannot check is CHAIN_UNCHECKED, and a signature that is wrong is CHAIN_BROKEN -
                  * the only one of the three that is a finding about the evidence. */
-                const hb_result_t vr = hb_evidence_verify_head_sig(blob + 4, got - 4, key_id);
+                const hb_result_t vr = hb_evidence_verify_head_sig(csig, csig_n, key_id);
                 if (vr == HB_ERR_MANIFEST_KEY) {
                     if (why) snprintf(why, wn, "%u records agree with each other; a signed head is on "
                                       "the card under key %u and this device holds no key to check "
@@ -1147,17 +1164,6 @@ hb_result_t hb_evidence_verify(char *why, size_t wn)
                 if (why) snprintf(why, wn, "%u records, head matches, signed by key %u",
                                   (unsigned)n, (unsigned)key_id);
             }
-        }
-        /* Q371: a checkpoint shorter than a key id and a signature fell through to the absence branch
-         * below and the operator was told, word for word, the sentence for a card carrying no
-         * checkpoint at all - because the only test on the read was got > 4. Present and unusable is
-         * not absent: the rule this tree adopted is that a branch reporting absence proves absence
-         * first, and here the file is open and its length says it cannot be read. */
-        if (sig_present && sig_len <= 4) {
-            if (why) snprintf(why, wn, "%u records agree with each other; a signed head checkpoint is on "
-                              "this card and carries %u bytes, too short to hold a key id and a signature, "
-                              "so it cannot be read at all", (unsigned)n, (unsigned)sig_len);
-            return HB_ERR_CHAIN_UNREADABLE;
         }
         if (!sig_present && access(sp, F_OK) != 0) {
             /* The absence claim is proved at the moment it is made: no file was open at the top of this block
