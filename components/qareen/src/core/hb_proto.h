@@ -8,9 +8,16 @@
 //
 // The table is data, not code, and it carries its own evidence: every entry says
 // where its numbers came from and whether they have been checked against a
-// datasheet. An entry with verified=false cannot make a capture PROVEN, and the
-// register reads the same flag, so a remembered number cannot become a claim by
-// being compiled in.
+// datasheet.
+//
+// Q392: this paragraph used to promise that "an entry with verified=false cannot make a capture PROVEN, and the
+// register reads the same flag". The flag was read by nothing, and that was not the hole it looked like: PROVEN is
+// not writable anywhere (hb_claims.h), it is derived from a claim entry whose evidence is ON_HARDWARE and whose
+// confirmation is READ_BACK, and the static assertions there refuse to compile such an entry unless it names the test
+// and the board that produced it. No protocol entry can reach that: there is no path from this table to hb_claim_t.
+// So the guarantee holds, and it holds by construction rather than by this flag - which records what the numbers are
+// worth, not what a capture may claim. A capture decoded with an entry marked false is still a measurement of a
+// pulse train; what it may be called is the register's question, and the register does not ask this table.
 //
 // The encoding handled here is the pulse-width kind: a carrier-off gap between
 // pulses, where a bit is one short pulse or one long pulse. That covers the
