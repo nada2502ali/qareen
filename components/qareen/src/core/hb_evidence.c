@@ -794,16 +794,14 @@ hb_result_t hb_evidence_write(const char *filename, const void *data, size_t len
     char meta[HB_CHAIN_RECORD_MAX];
     const int mlen = meta_format(meta, sizeof meta, fname, len, sha, source_app, t, tsrc, mono_ms);
     if (mlen <= 0 || (size_t)mlen >= sizeof meta) return evidence_done(HB_ERR);
-    FILE *m = fopen(mpath, "wb");
-    if (m) {
-        size_t wrote_meta = fwrite(meta, 1, (size_t)mlen, m);
-        bool ok = wrote_meta == (size_t)mlen && fflush(m) == 0 && fsync(fileno(m)) == 0;
-        fclose(m);
-        if (!ok) { remove(mpath); HB_LOGE("evidence", "metadata write failed %s", mpath); return evidence_done(HB_ERR); }
-    } else {
-        HB_LOGE("evidence", "cannot open %s", mpath);
-        return evidence_done(HB_ERR);
-    }
+    /* Q545: the metadata goes through the same function as the artifact. It used to be an inline fopen(mpath,
+     * "wb") with fwrite, fflush, fsync, fclose - no temp name, no rename, no directory sync, no read-back - while
+     * the chain then appended the buffer rather than the bytes on disk. A power cut mid-write left a truncated
+     * record at the metadata's final path and a chain that had hashed the whole buffer, which is the one thing an
+     * evidence trail exists not to do; and two copies of a write sequence is how the Q122 sync landed on a dead
+     * function. One path now, and it refuses before the chain append rather than after it. */
+    const hb_result_t mr = write_artifact_atomic(mpath, meta, (size_t)mlen);
+    if (mr != HB_OK) { HB_LOGE("evidence", "metadata write failed %s", mpath); return evidence_done(mr); }
 
     // Chain before the index claims the record exists: an artifact that is listed
     // but not chained is the gap this closes. The state itself was loaded at the top of this
