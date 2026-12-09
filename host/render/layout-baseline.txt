@@ -2,7 +2,7 @@
 # excuse is not a fix. Format: board|page|first 60 chars of the label. It can only shrink - an entry whose page
 # learns to reach its content must be deleted, and check_layout.py fails if it is left behind.
 #
-# What it held, and why it is empty. Q490: the generator emitted every cut label and the reach field was a
+# What it held, and why it is empty. The reach field: the generator emitted every cut label and that field was a
 # constant, so 730 entries could not tell a label a person can scroll to from one that is cut for good. The
 # corrected generator emitted only reach=none: 730 -> 4 -> 0, ac1c230 and f0cc364 doing the work and b9de460
 # carrying it.
@@ -11,7 +11,7 @@
 # LV_OBJ_FLAG_SCROLLABLE, so on the cardputer's 240x135 panel the card's top edge sat at y=-68 and
 # "LOCKED" / "SET PIN" (y=-50..-24) and the claim line (y=-15..14) were drawn above the panel, with no gesture
 # able to reach them. At 6f3e990 the card is sized from its content (:141, the tight branch at :156-161, the
-# zero offset at :172), the sweep there is 270 frames, 0 failed, 0 T13 lines, and Q492 closed on that frame.
+# zero offset at :172), the sweep there is 270 frames, 0 failed, 0 T13 lines, and the lock-card row closed on that frame.
 # This file is empty because the card was sized, not because four labels were dropped. A gate that is green
 # because four labels are excused is a gate reporting a pass it cannot fail, and the red that came before this
 # empty file was the point of it.

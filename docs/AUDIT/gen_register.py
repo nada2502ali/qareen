@@ -94,11 +94,11 @@ def main():
                "the rest carry what was recorded, and a field nobody recorded reads `unknown`."
                % (full, len(closed)))
     out.append("- **what a close has to cover:** the close statement is a claim about behaviour and takes the same "
-               "evidence as the finding. Q414 closed saying the token reveal \"re-masks on leaving\" and no line "
-               "cleared it, so it is open again; Q444 stayed open for four commits after its offender was gone. A "
+               "evidence as the finding. The token-reveal row closed saying the reveal \"re-masks on leaving\" and no line "
+               "cleared it, so it is open again, and another row stayed open for four commits after its offender was gone. A "
                "close that proves the half a static checker can see and asserts the other half in prose is not a "
                "close - it is a wish with a command beside it. And a check that could catch the behaviour has to be shown red by "
-               "removing the thing it guards, on a real run: the Q414 reset carries HB_SETTINGS_KEEP_REVEAL so "
+               "removing the thing it guards, on a real run: the settings-reveal reset carries HB_SETTINGS_KEEP_REVEAL so "
                "host/render/token_proof.sh can drive the same flow with the reset disabled and require the token to "
                "appear, which is the difference between a check and a second wish.")
     out.append("- **named but untracked: %d** - Q-numbers cited in this tree with no ledger row. "
@@ -118,7 +118,13 @@ def main():
                "rather than scattered through the rows below.")
     out.append("")
     for rid, why in INSTRUMENTS:
-        out.append("- **Q%d** (%s) - %s" % (rid, status.get(rid, "no row"), why))
+        st = status.get(rid, "no row")
+        # A closed row's Q-number is not printed here. A number in this tree is a citation, and
+        # check_citations counts every one as a promise that the row is still held; this section is
+        # history - the instrument that was wrong and what closed it - so a closed entry names the
+        # finding and the commit and not the id.
+        head = "" if st.startswith("closed") else "**Q%d** " % rid
+        out.append("- %s(%s) - %s" % (head, st, why))
     out.append("")
     out.append("## Open rows")
     out.append("")
