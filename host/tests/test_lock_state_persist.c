@@ -49,6 +49,32 @@ int main(void)
     check("the two writes before it still landed", hb_config_get_i32("lock_tries", -1) == 0, true);
     check("the third one did not", hb_config_get_i32("lock_wait_s", -1) == -1, true);
 
+    /* Q385: hb_lock_clear() discarded both writes and cleared the RAM anyway, so a store that refused them left the
+     * PIN in flash while the device said it was removed - the operator told the lock was gone and the next boot asking
+     * for it. The second of the two writes fails here: the clear must report failure, the PIN must still be set, and
+     * the store must still hold a salt and a hash that agree, because one write landing alone refuses every PIN
+     * including the right one. */
+    {
+        extern void stub_config_fail_set_str_next(void);
+        extern int stub_config_fail_set_str_at;
+        stub_config_erase();
+        hb_lock_init();
+        check("a PIN can be set before the clear", hb_lock_set("4321") == HB_OK, true);
+        check("and it is set", hb_lock_is_set(), true);
+        stub_config_fail_set_str_next();
+        stub_config_fail_set_str_next();   /* the salt lands, the hash does not */
+        const hb_result_t c = hb_lock_clear();
+        stub_config_fail_set_str_at = 0;
+        printf("hb_lock_clear with the second write failing returned %d\n", (int)c);
+        check("a clear whose write did not land is not reported as cleared", c == HB_OK, false);
+        check("the PIN is still set", hb_lock_is_set(), true);
+        check("and the right PIN still opens the lock", hb_lock_verify("4321"), true);
+        check("while a wrong one does not", hb_lock_verify("1234"), false);
+        check("the clear reports the same after a restart",
+              (hb_lock_init(), hb_lock_is_set()), true);
+        check("and the right PIN still opens it after a restart", hb_lock_verify("4321"), true);
+    }
+
     printf("test_lock_state_persist: %d checks, %d failures\n", s_pass + s_fail, s_fail);
     return s_fail ? 1 : 0;
 }

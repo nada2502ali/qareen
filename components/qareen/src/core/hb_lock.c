@@ -141,8 +141,28 @@ hb_result_t hb_lock_set(const char *pin)
 
 hb_result_t hb_lock_clear(void)
 {
-    hb_config_set_str("lock_salt", "");
-    hb_config_set_str("lock_hash", "");
+    /* Q385: both writes were discarded and the RAM was cleared anyway, so a store that refused them left the PIN in
+     * flash while the device said it was removed - the operator told the lock was gone and the next boot asking for
+     * it. The old values are read first so a half-done clear can be put back: one write landing and the other not is
+     * a store holding a salt that does not match its hash, which refuses every PIN including the right one. */
+    ensure_loaded();
+    char old_salt[33], old_hash[65];
+    hb_config_get_str("lock_salt", old_salt, sizeof old_salt, "");
+    hb_config_get_str("lock_hash", old_hash, sizeof old_hash, "");
+    const hb_result_t a = hb_config_set_str("lock_salt", "");
+    const hb_result_t b = hb_config_set_str("lock_hash", "");
+    if (a != HB_OK || b != HB_OK) {
+        /* Put back whichever half landed. A restore that fails too is named rather than swallowed: the store then
+         * holds a salt and a hash from different PINs, and no PIN will open it. */
+        const hb_result_t ra = (a == HB_OK) ? hb_config_set_str("lock_salt", old_salt) : HB_OK;
+        const hb_result_t rb = (b == HB_OK) ? hb_config_set_str("lock_hash", old_hash) : HB_OK;
+        HB_LOGE("lock", "PIN not cleared: the store refused a write (%d, %d); the PIN is still set",
+                (int)a, (int)b);
+        if (ra != HB_OK || rb != HB_OK)
+            HB_LOGE("lock", "and the store could not be put back (%d, %d): it may hold a salt and a hash "
+                    "from different PINs", (int)ra, (int)rb);
+        return HB_ERR;
+    }
     s_set = false;
     s_tries = 0;
     s_rounds = 0;
