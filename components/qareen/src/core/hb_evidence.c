@@ -321,14 +321,16 @@ static hb_result_t chain_save(void)
 {
     char hexhead[65];
     hex(s_chain.head, 32, hexhead, sizeof hexhead);
-    char p[112], cdir[64];
-    snprintf(cdir, sizeof(cdir), "%s/chain", hb_hal_storage_root());
-    mkdir(cdir, 0777);
-    chain_path(p, sizeof p);
+    /* The bound is checked before the first effect, which is the mkdir below: a state that does not
+     * fit must not leave a directory behind to say an attempt was made (check_guard_order's rule). */
     char buf[128];
     const int n = snprintf(buf, sizeof buf, "{\"count\":%u,\"head\":\"%s\"}\n",
                            (unsigned)s_chain.count, hexhead);
     if (n <= 0 || (size_t)n >= sizeof buf) { HB_LOGE("evidence", "chain state does not fit"); return HB_ERR_CAP; }
+    char p[112], cdir[64];
+    snprintf(cdir, sizeof(cdir), "%s/chain", hb_hal_storage_root());
+    mkdir(cdir, 0777);
+    chain_path(p, sizeof p);
     return write_artifact_atomic(p, buf, (size_t)n);
 }
 
