@@ -79,6 +79,6 @@ void hb_display_tick(void) { lv_timer_handler(); }
 // Q460: the reader lives in hb_reader.c (the mapping) and hb_input_indev.c (the two LVGL indevs), both of which
 // are compiled into the host build as well, so the code that consumes key, ch and shift is held by a suite and
 // exercised by the harness instead of only by a device this tree cannot build.
-void hb_display_input_init(void) { hb_input_indev_init(); }
+static void hb_display_input_init(void) { hb_input_indev_init(); }
 
 void hb_display_attach_group(lv_group_t *g) { hb_input_indev_attach_group(g); }

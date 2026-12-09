@@ -111,7 +111,7 @@ static void back_cb(lv_event_t *e);
 
 /* Item 10: the one place a back control is built, so the container can differ by panel while the control, its
  * callback and what the record says about it stay the same. */
-lv_obj_t *hb_ui_back_control(lv_obj_t *parent, int size, const char *where)
+static lv_obj_t *hb_ui_back_control(lv_obj_t *parent, int size, const char *where)
 {
     lv_obj_t *b = hb_icon(parent, HB_ICON_BACK, size, HB_C_TXT2);
     if (!b) return NULL;

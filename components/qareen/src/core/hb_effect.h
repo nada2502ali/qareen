@@ -92,7 +92,6 @@ const char *hb_effect_drop_name(hb_effect_drop_t why);
 uint32_t hb_effect_record_drops(hb_effect_drop_t why);
 
 /* HB_OK and *len set, HB_ERR_CAP when the record does not fit cap, HB_ERR_ARG for a null buffer or fields. */
-hb_result_t hb_effect_record_build(char *out, size_t cap, const hb_effect_record_fields_t *f, size_t *len);
 
 // Gate, run, record. Returns the gate's refusal as HB_ERR_PERM without running
 // the body, or the body's own result.

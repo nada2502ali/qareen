@@ -55,7 +55,7 @@ const char *hb_effect_drop_name(hb_effect_drop_t why)
 _Static_assert(sizeof(HB_EFFECT_REC_FMT) - 1 + HB_EFFECT_REC_VALUES_MAX <= HB_EFFECT_REC_CAP,
                "the effect record buffer must hold the worst case, or a record is dropped after the action ran");
 
-hb_result_t hb_effect_record_build(char *out, size_t cap, const hb_effect_record_fields_t *f, size_t *len)
+static hb_result_t hb_effect_record_build(char *out, size_t cap, const hb_effect_record_fields_t *f, size_t *len)
 {
     if (len) *len = 0;
     if (!out || cap == 0 || !f) { s_drops[HB_EFFECT_DROP_ARG]++; return HB_ERR_ARG; }
