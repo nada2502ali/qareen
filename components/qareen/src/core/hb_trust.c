@@ -134,6 +134,7 @@ static bool chain_scan(const char *want_fp, bool *any, bool *this_one)
         return true;
     }
     struct dirent *e;
+    bool named = false, retired = false;
     while ((e = readdir(d)) != NULL) {
         if (strncmp(e->d_name, "trust-key-", 10) != 0) continue;
         *any = true;
@@ -148,13 +149,20 @@ static bool chain_scan(const char *want_fp, bool *any, bool *this_one)
         char line[160];
         while (fgets(line, sizeof line, f)) {
             const char *v = !strncmp(line, "fingerprint ", 12) ? line + 12
-                          : !strncmp(line, "new fingerprint ", 16) ? line + 16 : NULL;
-            if (v && !strncmp(v, want_fp, strlen(want_fp)) && (v[strlen(want_fp)] == '\n' || v[strlen(want_fp)] == 0 || v[strlen(want_fp)] == '\r'))
-                *this_one = true;
+                          : !strncmp(line, "new fingerprint ", 16) ? line + 16
+                          : !strncmp(line, "old fingerprint ", 16) ? line + 16 : NULL;
+            if (!v || strncmp(v, want_fp, strlen(want_fp))) continue;
+            const char c = v[strlen(want_fp)];
+            if (c != '\n' && c != 0 && c != '\r') continue;
+            if (!strncmp(line, "old ", 4)) retired = true; else named = true;
         }
         fclose(f);
     }
     closedir(d);
+    /* A key a later record replaced is not the key the chain trusts now: a store rolled back to it is corrupt,
+     * not trusted. The records carry no clock, so the order between "retired" and "named again" is not known:
+     * a retired key that is trusted again reads as retired, and a new key has to be used instead. */
+    *this_one = named && !retired;
     return true;
 }
 

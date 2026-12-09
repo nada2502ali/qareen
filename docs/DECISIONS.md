@@ -3503,3 +3503,9 @@ own head, so a case close has no blob to file; the station's blob has to be on t
 a separate act, and the checkpoint is filed after it by the operator. This does not settle row 17: the Evidence button
 writes an operator note, a different artifact from a checkpoint. Cost to reverse: remove the one caller and the
 command; the writer and its suites stay. He can overturn this.
+
+**D133. A retired trusted key stays retired. (on his reading, 2026-12-09)**
+The trust scan treats a fingerprint that a later chain record names as "old" as retired, so a store rolled back to a
+replaced key reads as corrupt, not trusted. The records carry no clock, so the scan cannot tell "retired, then trusted
+again" from "retired". Trusting a retired key again is therefore refused; a new key has to be used. Cost to reverse:
+order the records by the case index and let the newest one decide. Q521.
