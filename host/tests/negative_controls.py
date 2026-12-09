@@ -365,6 +365,40 @@ def break_gate_coverage(root):
                  encoding="utf-8")
 
 
+def break_start_hooks(root):
+    """A start hook that swallows the failure of the call it makes.
+
+    The honest shape in this tree is `return start_monitor();` - the hook can tell the framework its work failed.
+    The plant keeps the call and returns HB_OK anyway, which is the defect the row is about."""
+    _sub(root, "components/qareen/src/apps/app_defense.c",
+         "static hb_result_t start(void) { return start_monitor(); }",
+         "static hb_result_t start(void) { start_monitor(); return HB_OK; }")
+
+
+def break_user_key_bound(root):
+    """Something reads the user button, which the decision has not bound to an action yet.
+
+    The reader has to land under components/qareen/src: that is the tree the checker walks, and the first version of
+    this plant put it in interfaces/ - a file the scan never opens, so the plant proved nothing and the control read
+    green."""
+    p = root / "components/qareen/src/core/hb_config.c"
+    p.write_text(p.read_text(encoding="utf-8") +
+                 "\nint hb_plant_user_key(void)\n{\n    return hb_board_profile()->user_key;\n}\n", encoding="utf-8")
+
+
+def break_user_key_undeclared(root):
+    """The board's button is not declared, which is the state the row was filed against."""
+    rel = "components/qareen/boards/manifests/t-embed-cc1101.json"
+    p = root / rel
+    if not p.exists():
+        raise SystemExit("plant anchor missing: %s" % rel)
+    text = p.read_text(encoding="utf-8")
+    out = re.sub(r'"user_key":\s*"-?\d+",?', "", text, count=1)
+    if out == text:
+        raise SystemExit("plant anchor missing: no user_key in %s" % rel)
+    p.write_text(out, encoding="utf-8")
+
+
 def break_guard_order(root):
     """A size bound checked after the function's first write: the order Q370 closed was filed for."""
     rel = "components/qareen/src/core/hb_log.c"
@@ -483,6 +517,8 @@ CONTROLS = {
     "check_no_erase.py": {"fix": None, "break": break_no_erase},
     "check_boot_evidence.py": {"fix": None, "break": break_boot_evidence},
     "check_gate_coverage.py": {"fix": None, "break": break_gate_coverage},
+    "check_start_hooks.py": {"fix": None, "break": break_start_hooks},
+    "check_user_key.py": {"fix": None, "break": [break_user_key_bound, break_user_key_undeclared]},
     "check_register.py": {"fix": None, "break": break_register},
     "check_rollback_boundary.py": {"fix": None, "break": break_rollback_boundary},
     "check_debris.py": {"fix": None, "break": break_debris},
