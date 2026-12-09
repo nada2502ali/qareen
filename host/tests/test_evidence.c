@@ -399,6 +399,31 @@ int main(void)
         check("the arabic record is there under a readable name", found > 0);
     }
 
+    /* Q376: a card read error became a digest of the bytes that arrived, and the verifier answered with a tamper
+     * claim - "does not hash to its record" - when the truth was that the reader failed. A directory at the
+     * artifact's path is the reachable form of that on this host: fopen succeeds and the read fails, which is the
+     * state a failing card leaves the reader in. */
+    {
+        check("a case for the read failure begins", hb_evidence_case_begin("CASE-9011", "read failure") == HB_OK);
+        char srr[65] = "";
+        const char *body = "one record, then the card stops answering\n";
+        check("a record lands first",
+              hb_evidence_write("read.txt", body, strlen(body), "test", srr, sizeof srr) == HB_OK);
+        char artp[512];
+        snprintf(artp, sizeof artp, "%s/cases/CASE-9011/captures/read-%.16s.json", root, srr);
+        check("the artifact is there", exists(artp));
+        char rm[600];
+        snprintf(rm, sizeof rm, "rm -f %s && mkdir %s", artp, artp);
+        check("the artifact is replaced by something that opens and cannot be read", system(rm) == 0);
+        char whyr[256] = "";
+        const hb_result_t vr = hb_evidence_verify(whyr, sizeof whyr);
+        printf("  verify with the card failing to read: %d (%s) - %s\n", (int)vr, hb_result_name(vr), whyr);
+        check("the verifier says the card could not be read", vr == HB_ERR_CARD_READ);
+        check("it does not accuse the record of not hashing", vr != HB_ERR_IMAGE_HASH);
+        check("and the sentence names a read failure, not a mismatch",
+              strstr(whyr, "could not be read") != NULL && strstr(whyr, "not a hash mismatch") != NULL);
+    }
+
     snprintf(cmd, sizeof cmd, "rm -rf %s", root);
     if (system(cmd) != 0) printf("  (could not remove %s)\n", root);
     printf("%d passed, %d failed\n", s_pass, s_fail);

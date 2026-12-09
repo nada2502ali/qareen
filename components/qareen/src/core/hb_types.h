@@ -78,6 +78,10 @@ typedef enum {
      * to the hash they carry, or whose fields do not fit the buffer */
     HB_ERR_CAP_FORMAT = -30,
     HB_ERR_CAP_HASH = -31,
+    /* Q376: the card was read and the read failed. It is neither "missing" (the file opened) nor "does not hash to
+     * its record" (the bytes never all arrived), and a verifier that reports a read error as a hash mismatch accuses
+     * the card of lying when the reader failed - the worst kind of wrong for a device whose product is the trail. */
+    HB_ERR_CARD_READ = -53,
     HB_ERR_CAP_ROOM = -32,
     /* Q198: these four were -28..-31, three of which were already taken, so "these bytes are
      * not what they claim" and "this record already exists" were the same integer. -40..-43
@@ -151,6 +155,7 @@ static inline const char *hb_result_name(hb_result_t r)
     case HB_ERR_CRYPTO:              return "crypto failed";
     case HB_ERR_CAP_FORMAT:          return "not a capture this encoder could have written";
     case HB_ERR_CAP_HASH:            return "the bytes do not hash to the hash they carry";
+    case HB_ERR_CARD_READ:           return "the card could not be read";
     case HB_ERR_CAP_ROOM:            return "a capture field does not fit its buffer";
     case HB_ERR_CHAIN_UNLISTED:      return "an artifact no index line names";
     case HB_ERR_CHAIN_UNSIGNED:      return "no signed head says this device produced these";

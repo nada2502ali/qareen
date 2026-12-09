@@ -334,14 +334,21 @@ static hb_result_t hash_file(const char *path, char *out_hex, size_t on)
     if (!f) return HB_ERR_NO_HW;
     mbedtls_sha256_context ctx;
     mbedtls_sha256_init(&ctx);
-    mbedtls_sha256_starts(&ctx, 0);
+    /* Q376: every one of these results was ignored, and ferror was never asked. A card read error then produced a
+     * digest of the bytes that happened to arrive, which the verifier compared with the record's digest and reported
+     * as a tamper claim - "does not hash to its record" - when the truth was that the reader failed. The bytes that
+     * arrived are not the file, so a read that failed returns HB_ERR_CARD_READ and no digest at all. */
+    int bad = mbedtls_sha256_starts(&ctx, 0) != 0;
     uint8_t buf[512];
     size_t got;
-    while ((got = fread(buf, 1, sizeof buf, f)) > 0) mbedtls_sha256_update(&ctx, buf, got);
+    while (!bad && (got = fread(buf, 1, sizeof buf, f)) > 0)
+        if (mbedtls_sha256_update(&ctx, buf, got) != 0) bad = 1;
+    if (ferror(f)) bad = 1;
     uint8_t digest[32];
-    mbedtls_sha256_finish(&ctx, digest);
+    if (mbedtls_sha256_finish(&ctx, digest) != 0) bad = 1;
     mbedtls_sha256_free(&ctx);
-    fclose(f);
+    if (fclose(f) != 0) bad = 1;
+    if (bad) { if (on) out_hex[0] = 0; return HB_ERR_CARD_READ; }
     hex(digest, 32, out_hex, on);
     return HB_OK;
 }
@@ -1071,10 +1078,25 @@ hb_result_t hb_evidence_verify(char *why, size_t wn)
         char cap[176];
         snprintf(cap, sizeof(cap), "%s/cases/%s/captures/%s", hb_hal_storage_root(), s_case, file);
         char got[65];
-        if (hash_file(cap, got, sizeof got) != HB_OK) {
+        const hb_result_t hr = hash_file(cap, got, sizeof got);
+        if (hr == HB_ERR_NO_HW) {
             if (why) snprintf(why, wn, "record %u: %s is missing", (unsigned)n, file);
             fclose(f);
             return HB_ERR_CHAIN_BROKEN;
+        }
+        if (hr == HB_ERR_CARD_READ) {
+            /* Q376: the file is there and could not be read. Saying so is the difference between a card that failed
+             * and a card that lied, and only one of those is a tamper claim. */
+            if (why) snprintf(why, wn, "record %u: %s could not be read from the card - a read failure, not a "
+                              "hash mismatch", (unsigned)n, file);
+            fclose(f);
+            return HB_ERR_CARD_READ;
+        }
+        if (hr != HB_OK) {
+            if (why) snprintf(why, wn, "record %u: %s could not be hashed (%s)", (unsigned)n, file,
+                              hb_result_name(hr));
+            fclose(f);
+            return hr;
         }
         if (strcmp(got, sha) != 0) {
             if (why) snprintf(why, wn, "record %u: %s does not hash to its record", (unsigned)n, file);
