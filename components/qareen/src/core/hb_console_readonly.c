@@ -52,6 +52,7 @@ static void help(bool recovery, hb_boot_state_t boot_state)
     printf("  detect reset    clear the detection tables and the baseline\n");
     printf("  writes, gated by %s and recorded:\n", hb_gate_effect_name(HB_EFFECT_CONSOLE_WRITE));
     printf("  scope <file>    open a scope from a signed token on the card\n");
+    printf("  trust replace <key id> <reason>   replace the trusted key with inbox/trust.pem; the reason is kept\n");
     printf("  lock set <pin>  set a 4-8 digit PIN, only when none is set\n");
     printf("  lock clear <pin> clear it, PIN required\n");
     printf("  change a PIN     lock clear <old pin>, then lock set <new pin>\n");

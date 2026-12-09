@@ -6,6 +6,7 @@
 #include "hb_lock.h"
 #include "hb_perm.h"
 #include "hb_scope.h"
+#include "hb_trust.h"
 #include "hb_time.h"
 #include "hb_versions.h"
 #include "hb_evidence.h"
@@ -193,6 +194,38 @@ static bool console_write(const char *name, hb_effect_body_fn body, void *ctx)
     return console_write_effect(name, HB_EFFECT_CONSOLE_WRITE, body, ctx);
 }
 
+/* Row 11p: the install path's refusal says "Replacing the trusted key is a separate action, from Settings or the
+ * console", so the console has to have it. The key is read from inbox/trust.pem on the card, the same file the
+ * first-use screen reads, so the operator compares one fingerprint in one place. The key id is typed because the
+ * console has no token to read it from; a wrong id fails later at the token check, which names the id it needs.
+ * hb_trust_replace() refuses with no reason and writes its chain record before it touches the store, and the
+ * gated write records the elevation (D37). The proof is the store read back: the fingerprint it now holds is the
+ * fingerprint of the file, not the return code. */
+struct trust_args { uint32_t key_id; const char *reason; bool reached; };
+
+static hb_result_t body_trust_replace(void *ctx, hb_effect_proof_t *p)
+{
+    struct trust_args *a = ctx;
+    char path[160];
+    static char pem[900];
+    snprintf(path, sizeof path, "%s/inbox/trust.pem", hb_hal_storage_root());
+    FILE *f = fopen(path, "rb");
+    size_t n = f ? fread(pem, 1, sizeof pem - 1, f) : 0;
+    if (f) fclose(f);
+    if (!n) {
+        hb_effect_proof_set(p, false, "no-key", "inbox/trust.pem is missing or empty, nothing replaced");
+        return HB_ERR_ARG;
+    }
+    pem[n] = 0;
+    a->reached = true;
+    const hb_result_t r = hb_trust_replace(a->key_id, pem, a->reason);
+    char want[HB_TRUST_FP_HEX + 1] = "";
+    const bool held = r == HB_OK && hb_trust_fingerprint_of(pem, want) == HB_OK &&
+                      !strcmp(hb_trust_fingerprint(), want);
+    hb_effect_proof_set(p, held, "read-back", held ? "store holds the fingerprint of trust.pem" : hb_trust_last_refusal());
+    return r;
+}
+
 /* ---------------------------------------------------------------- dispatch */
 
 /* Item 33: the press that begins a real case. The id is generated here and never taken from the person typing -
@@ -312,6 +345,28 @@ static void run(char *line)
         if (!arg || !arg[0]) { printf("usage: unlock <pin>\n"); return; }
         if (hb_lock_verify(arg)) { s_unlocked = true; printf("unlocked: the writes below are available for this session\n"); }
         else printf("refused: that is not the PIN (or the lockout is running)\n");
+        return;
+    }
+    if (!strcmp(line, "trust")) {
+        /* `trust replace <key id> <reason...>`: no reason, no key id or no such word is refused here, before the gate,
+         * so a refused line leaves no elevation record for something that never ran. */
+        char *id = NULL, *why = NULL;
+        if (arg && !strncmp(arg, "replace ", 8)) {
+            id = arg + 8; while (*id == ' ') id++;
+            why = strchr(id, ' ');
+            if (why) { *why++ = 0; while (*why == ' ') why++; }
+        }
+        char *end = NULL;
+        const unsigned long kid = id ? strtoul(id, &end, 10) : 0;
+        if (!id || !*id || *end || !why || !*why) {
+            printf("usage: trust replace <key id> <reason> (the key is inbox/trust.pem on the card; a reason is required)\n");
+            return;
+        }
+        struct trust_args ta = { (uint32_t)kid, why, false };
+        if (console_write("trust", body_trust_replace, &ta))
+            printf("trusted key replaced: %s\n", hb_trust_fingerprint());
+        else if (ta.reached)
+            printf("%s\n", hb_trust_last_refusal());
         return;
     }
     if (!strcmp(line, "scope")) {

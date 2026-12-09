@@ -23,14 +23,17 @@ static bool s_chain_fails;
 static int s_chain_writes;
 hb_result_t hb_evidence_write(const char *name, const void *d, size_t n, const char *src, char *sha, size_t shan)
 {
-    (void)d; (void)n; (void)src; (void)sha; (void)shan;
+    (void)src; (void)sha; (void)shan;
     if (s_chain_fails) return HB_ERR;
     char caseid[64] = "";
     hb_config_get_str("case", caseid, sizeof caseid, "");
     char path[384];
-    snprintf(path, sizeof path, "%s/cases/%s/captures/%s", hb_hal_storage_root(), caseid, name);
+    /* The real writer's shape (hb_evidence.c): "trust-key-<64 hex>.txt" lands as trust-key-<6 hex>-<16 hex>.json
+     * with the text inside. A fixture that kept the full name was the reason the scan was never found wrong. */
+    snprintf(path, sizeof path, "%s/cases/%s/captures/%.16s-%016x.json", hb_hal_storage_root(), caseid, name, 0x1234u + s_chain_writes);
     FILE *f = fopen(path, "wb");
     if (!f) { printf("  (fixture: could not write %s)\n", path); return HB_ERR; }
+    fwrite(d, 1, n, f);
     fclose(f);
     s_chain_writes++;
     return HB_OK;
@@ -55,17 +58,19 @@ static char g_dir[320];
 static void card_clear(void)
 {
     char cmd[420];
-    snprintf(cmd, sizeof cmd, "rm -f '%s'/trust-key-*.txt", g_dir);
+    snprintf(cmd, sizeof cmd, "rm -f '%s'/trust-key-*", g_dir);
     if (system(cmd) != 0) { printf("  FAIL could not clear the chain fixture\n"); s_fail++; }
 }
 
 static void card_record(const char *fp)
 {
     char path[420];
-    snprintf(path, sizeof path, "%s/trust-key-%s.txt", g_dir, fp);
+    /* The name the real writer gives it, seen on a file it wrote: the fingerprint is cut to six characters and a
+     * hash follows. The fingerprint is only in the record's text, so that is where the scan has to look. */
+    snprintf(path, sizeof path, "%s/trust-key-%.6s-0123456789abcdef.json", g_dir, fp);
     FILE *f = fopen(path, "wb");
     if (!f) { printf("  FAIL could not write the chain fixture\n"); s_fail++; return; }
-    fputs("recorded", f);
+    fprintf(f, "trust on first use\nfingerprint %s\n", fp);
     fclose(f);
 }
 
@@ -328,6 +333,16 @@ int main(void)
         check("and the state is trusted again",
               hb_trust_init() == HB_OK && hb_trust_state() == HB_TRUST_TRUSTED);
         check("replacement wrote its record", s_chain_writes == writes_after_first + 1);
+        {
+            /* 11p: the record comes before the replacement. A card that cannot take it leaves the old key. */
+            char before[HB_TRUST_FP_HEX + 1];
+            snprintf(before, sizeof before, "%s", hb_trust_fingerprint());
+            s_chain_fails = true;
+            check("an unwritable record refuses the replacement", hb_trust_replace(9, "PEM-C", "rotated") != HB_OK);
+            s_chain_fails = false;
+            check("and the old key is still the one held",
+                  hb_trust_init() == HB_OK && hb_trust_state() == HB_TRUST_TRUSTED && strcmp(hb_trust_fingerprint(), before) == 0);
+        }
         if (s_fail) printf("  (state now: %s, refusal: %s)\n", hb_trust_state_name(hb_trust_state()),
                            hb_trust_last_refusal());
         test_restart_keeps_the_key();

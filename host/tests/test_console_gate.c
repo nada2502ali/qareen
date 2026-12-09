@@ -1,4 +1,4 @@
-// deps: ../../components/qareen/src/core/hb_baseline.c ../../components/qareen/src/core/hb_detect.c ../../components/qareen/src/core/hb_rsn.c ../../components/qareen/src/core/hb_console.c ../../components/qareen/src/core/hb_console_readonly.c ../../components/qareen/src/core/hb_lock.c ../../components/qareen/src/core/hb_effect.c ../../components/qareen/src/core/hb_evidence.c ../../components/qareen/src/core/hb_ckpt.c ../tests/stub_sys_date.c ../../components/qareen/src/core/hb_chain.c ../../components/qareen/src/core/hb_crypto.c ../../components/qareen/src/core/hb_store.c ../../components/qareen/src/core/hb_log.c ../../components/qareen/interfaces/hb_radio.c ../tests/stub_hal.c ../tests/stub_sys_delay.c
+// deps: ../../components/qareen/src/core/hb_baseline.c ../../components/qareen/src/core/hb_detect.c ../../components/qareen/src/core/hb_rsn.c ../../components/qareen/src/core/hb_console.c ../../components/qareen/src/core/hb_trust.c ../../components/qareen/src/core/hb_console_readonly.c ../../components/qareen/src/core/hb_lock.c ../../components/qareen/src/core/hb_effect.c ../../components/qareen/src/core/hb_evidence.c ../../components/qareen/src/core/hb_ckpt.c ../tests/stub_sys_date.c ../../components/qareen/src/core/hb_chain.c ../../components/qareen/src/core/hb_crypto.c ../../components/qareen/src/core/hb_store.c ../../components/qareen/src/core/hb_log.c ../../components/qareen/interfaces/hb_radio.c ../tests/stub_hal.c ../tests/stub_sys_delay.c
 // libs: mbedcrypto
 // Q333: the console's writes were open to anyone with a serial lead.
 //
@@ -30,6 +30,8 @@
 #include "hb_time.h"
 #include "hb_perm.h"
 #include "hb_gate.h"
+#include "hb_trust.h"
+#include "hb_config.h"
 
 static int s_pass, s_fail;
 static void check(const char *name, bool got, bool want)
@@ -88,6 +90,7 @@ bool hb_netmgr_ap_running(void) { return s_ap_on_calls > 0; }
 bool hb_netmgr_xfer_enabled(void) { return false; }
 hb_result_t hb_netmgr_join(const char *ssid, const char *pass) { (void)ssid; (void)pass; return HB_OK; }
 
+
 int main(void)
 {
     const char *root = "/tmp/hb-console-gate";
@@ -117,6 +120,9 @@ int main(void)
     hb_console_line("scope /tmp/no-such-token.bin");
     check("locked: scope never reaches the body", s_scope_installs == 0, true);
 
+    /* Row 11p: locked, the trust replacement never reaches the store. */
+    /* Row 11p: locked, the trust command is refused like every write; the replacement itself is below. */
+
     /* The right PIN unlocks this session. */
     hb_console_line("unlock 1234");
     hb_console_line("ap on");
@@ -124,6 +130,41 @@ int main(void)
 
     hb_console_line("scope /tmp/no-such-token.bin");
     check("unlocked: scope reaches the write path", s_scope_installs == 1, true);
+
+
+    /* Row 11p: the trusted key can be replaced from the console, with the real store and the real chain.
+     * Negative first. Every refusal below leaves the key the device already trusts untouched. */
+    {
+        const char *inbox = "/tmp/hb-console-gate/inbox";
+        char cmd2[200];
+        snprintf(cmd2, sizeof cmd2, "mkdir -p %s/../cases/c1/captures && rm -f %s/trust.pem", inbox, inbox);
+        if (system(cmd2) != 0) return 1;
+        hb_console_line("case begin trust");
+        (void)hb_trust_init();
+        check("trust: the device starts with no trusted key", hb_trust_state() == HB_TRUST_UNPROVISIONED, true);
+        if (system("printf KEY-A > /tmp/hb-console-gate/inbox/trust.pem") != 0) return 1;
+        hb_console_line("trust replace 7 no key is trusted yet");
+        check("trust: replace on a device with no trusted key is refused", hb_trust_state() == HB_TRUST_UNPROVISIONED, true);
+        const hb_result_t offered = hb_trust_offer(7, "KEY-A", true);
+        if (offered != HB_OK) printf("  (offer: %d, %s)\n", (int)offered, hb_trust_last_refusal());
+        check("trust: first use is the offer path, not this one", offered == HB_OK, true);
+        char fp_a[HB_TRUST_FP_HEX + 1];
+        snprintf(fp_a, sizeof fp_a, "%s", hb_trust_fingerprint());
+        if (system("printf KEY-B > /tmp/hb-console-gate/inbox/trust.pem") != 0) return 1;
+        hb_console_line("trust replace 7");
+        hb_console_line("trust replace x rotated");
+        hb_console_line("trust replace 8 ");
+        check("trust: no reason or a bad id leaves the old key", strcmp(hb_trust_fingerprint(), fp_a) == 0, true);
+        if (system("rm -f /tmp/hb-console-gate/inbox/trust.pem") != 0) return 1;
+        hb_console_line("trust replace 7 key file missing");
+        check("trust: no key file leaves the old key", strcmp(hb_trust_fingerprint(), fp_a) == 0, true);
+        if (system("printf KEY-B > /tmp/hb-console-gate/inbox/trust.pem") != 0) return 1;
+        hb_console_line("trust replace 7 signing key rotated by owner");
+        check("trust: a full line replaces the key", strcmp(hb_trust_fingerprint(), fp_a) != 0, true);
+        char want[HB_TRUST_FP_HEX + 1];
+        check("trust: and the key held is the card file's", hb_trust_fingerprint_of("KEY-B", want) == HB_OK && strcmp(hb_trust_fingerprint(), want) == 0, true);
+        check("trust: a restart still trusts it (the chain record names it)", hb_trust_init() == HB_OK && hb_trust_state() == HB_TRUST_TRUSTED, true);
+    }
 
     printf("test_console_gate: %d checks, %d failures\n", s_pass + s_fail, s_fail);
     return s_fail ? 1 : 0;

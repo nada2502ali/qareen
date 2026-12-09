@@ -133,13 +133,26 @@ static bool chain_scan(const char *want_fp, bool *any, bool *this_one)
         closedir(root);
         return true;
     }
-    char want[96] = "";
-    if (want_fp && want_fp[0]) snprintf(want, sizeof want, "trust-key-%s.txt", want_fp);
     struct dirent *e;
     while ((e = readdir(d)) != NULL) {
         if (strncmp(e->d_name, "trust-key-", 10) != 0) continue;
         *any = true;
-        if (want[0] && strcmp(e->d_name, want) == 0) *this_one = true;
+        if (!want_fp || !want_fp[0]) continue;
+        /* The writer cuts the name to "trust-key-<6 hex>-<hash>.json" (a file it wrote showed it), so the
+         * fingerprint is only in the record's text. A replacement record names the new one on its own line;
+         * the old one appears there too, so the line is matched, not the substring. */
+        char path[320];
+        snprintf(path, sizeof path, "%s/%s", dir, e->d_name);
+        FILE *f = fopen(path, "rb");
+        if (!f) continue;
+        char line[160];
+        while (fgets(line, sizeof line, f)) {
+            const char *v = !strncmp(line, "fingerprint ", 12) ? line + 12
+                          : !strncmp(line, "new fingerprint ", 16) ? line + 16 : NULL;
+            if (v && !strncmp(v, want_fp, strlen(want_fp)) && (v[strlen(want_fp)] == '\n' || v[strlen(want_fp)] == 0 || v[strlen(want_fp)] == '\r'))
+                *this_one = true;
+        }
+        fclose(f);
     }
     closedir(d);
     return true;
