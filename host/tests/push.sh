@@ -23,6 +23,13 @@ items = re.findall(r'(\S+)="([^"]*)"', block)
 print(" ".join('%s="%s"' % (k, v) for k, v in items if k not in ("protected", "sweep", "device-build")))
 PYFAST
 )
+# An empty derivation is a refused push, not a green one: if the GATES block ever stops looking the way this reads it,
+# the fast set becomes nothing and every gate passes because none ran. The runner refuses an empty set too; this is the
+# second lock on the same door, because this is the door a push walks through.
+if [ -z "${fast// /}" ]; then
+    echo "push: refused - no fast gates were derived from the Makefile's GATES block, so nothing was checked."
+    exit 1
+fi
 # The suites run with the gates, not instead of them: the runner counts an empty suite list as a failure, and it
 # is right to - a run that proved nothing is not a pass.
 if ! make -s -C "$root/host/render" tests GATES="$fast"; then
