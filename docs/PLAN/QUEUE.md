@@ -2,7 +2,7 @@
 
 **Which question this answers:** what to do next, and why in that order. The roadmap is `docs/PLAN/MASTER.md`; `docs/PLAN/QUEUE-FOUR-PHASES.md` is a record of the replaced ordering.
 
-72 items: 32 closed, 2 partly done, 38 open, counted from the **State:** line on each item below, at a53c04c.
+72 items: 33 closed, 2 partly done, 37 open, counted from the **State:** line on each item below, at fb615b7.
 
 Register: generated from the ledger under `docs/AUDIT` by `gen_register.py`, and `check_register.py` refuses a hand
 edit to it. Its counts are the ledger's and are not these. The two sets are different things and are not added
@@ -643,7 +643,8 @@ shipped as a claim.
 one of these is an effect that will have to declare an authority - adding them first means reworking them. After
 the register mapping, because that is the order he gave. Receive-only, so none of them needs a transmit authority;
 several still need a scope to be on, and the plan says which.
-**12b. The device source list is written by hand, so a new file is in no image until someone notices.** `tree` **State:** open.
+**12b. The device source list is written by hand, so a new file is in no image until someone notices.** `tree` **State:** closed @ fb615b7.
+**Closed at `fb615b7`.** `host/render/check_srcset.py` (behind `make srclist`, which runs first in `make tests`) now walks `src`, `interfaces` and `boards` and requires every `.c` to be named in the CMakeLists `SRCS` block or included by name from a source that is, so a file in neither image fails on the run that adds it. Shown red on a planted `src/core/hb_orphan_probe.c`, naming the file and the two ways out, and green on the tree: 90 `.c` files, 1 compiled inside another (`hb_manifest_gen.c` inside `hb_board_profile.c`), 89 in the device build. There is no exclusion file: nothing needs one today. The study, plan and review are `docs/PLAN/ITEM-12B-STUDY.md`, `-PLAN.md` and `-REVIEW.md`.
 `components/qareen/CMakeLists.txt` lists its sources one path at a time, and so does `SRC_HB` in
 `host/render/Makefile`. Q357's writer, `hb_baseline.c`, was added to neither: twenty-seven host suites were green,
 one of them the suite that tests that very file, and the target build was green, because the file was in neither
