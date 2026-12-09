@@ -156,7 +156,13 @@ void stub_evidence_set_digest(const char *hex) { snprintf(s_ev_digest, sizeof s_
 
 hb_result_t hb_evidence_init(void) { return HB_OK; }
 hb_result_t hb_evidence_case_begin(const char *a, const char *b) { (void)a; (void)b; return HB_OK; }
-const char *hb_evidence_case(void) { return "CASE-0001"; }
+const char *hb_evidence_case(void)
+{
+    /* The harness hook for the other state the case can be in: HB_EVIDENCE_NOCASE=1 renders the pages as a device
+     * that has never been told which case this is. */
+    const char *none = getenv("HB_EVIDENCE_NOCASE");
+    return none && none[0] == '1' ? "" : "CASE-0001";
+}
 /* The harness hook for the read-only state: HB_EVIDENCE_READONLY=1 renders the pages as a case whose chain does not
  * agree with itself looks. A state the product can be in and the harness cannot reach is a state no frame proves. */
 bool hb_evidence_case_readonly(char *why, size_t wn)
