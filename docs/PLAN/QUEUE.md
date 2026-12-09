@@ -2,7 +2,7 @@
 
 **Which question this answers:** what to do next, and why in that order. The roadmap is `docs/PLAN/MASTER.md`; `docs/PLAN/QUEUE-FOUR-PHASES.md` is a record of the replaced ordering.
 
-72 items: 31 closed, 2 partly done, 39 open, counted from the **State:** line on each item below, at b29eedb.
+72 items: 32 closed, 2 partly done, 38 open, counted from the **State:** line on each item below, at a53c04c.
 
 Register: generated from the ledger under `docs/AUDIT` by `gen_register.py`, and `check_register.py` refuses a hand
 edit to it. Its counts are the ledger's and are not these. The two sets are different things and are not added
@@ -656,7 +656,8 @@ answer and is now the case. Whether it is the whole of it is the open part: the 
 lists against each other, so a file added to both and to neither image would still pass, and the only thing that
 would catch that is the build itself. Plausible completions are a check that every `.c` under `src/` appears in
 CMakeLists.txt or in a reasoned exclusion, and a post-build assertion that the image's object list matches it.
-**13. Whether the first unit burns the fuses.** `him` **State:** open.
+**13. Whether the first unit burns the fuses.** `him` **State:** closed @ a53c04c.
+**Closed at `a53c04c`: he chose A, the first unit burns nothing.** Recorded as D130 with his reasons: no board exists, so nothing in the tree is evidence for the encrypted options; eFuse bits are one-way; release mode needs the signer (item 14), an over-the-air update path and a recorded key ceremony. D35 and D42 now say they are the release target and name those preconditions, and `docs/RECOVERY.md` says "as it ships" rather than "never", so the two documents no longer contradict each other. Moving a physical unit to B or C is his decision at that time, on that unit. The study is `docs/PLAN/ITEM-13-STUDY.md`.
 Studied at the commit that adds `docs/PLAN/ITEM-13-STUDY.md`: the tree contradicts itself (RECOVERY.md says never; D35, D36, D42 assume yes; the build says no) and the choice is A (burn nothing), B (development-mode encryption and a spare digest) or C (release mode). It waits on his answer and nothing in the tree is changed.
 `CONFIG_SECURE_BOOT`, flash encryption, NVS encryption and app anti-rollback are all unset at `d630462`, so only the
 SoC capability is on, while the provisioning design assumes the rest; `docs/RECOVERY.md` says outright that secure
