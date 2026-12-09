@@ -299,22 +299,26 @@ static esp_err_t put_file(httpd_req_t *r)
      * on the card was the one the station issued. The digest is of the stream as it is written,
      * not of a read-back, and it is streamed because hb_sha256 is one-shot and a 256 KB buffer
      * on a device that reports its low heap is not an option. */
-    mbedtls_sha256_context sha;
-    mbedtls_sha256_init(&sha);
-    const bool hashing = (mbedtls_sha256_starts(&sha, 0) == 0);
+    /* Q378: the digest used to be computed here, in a conditional, and the record was made either way: a start that
+     * failed left a card write recorded as proved with an empty digest and nothing saying the digest was missing. The
+     * digest is now one function over the file that was just written (hb_crypto_file_sha256), and an upload whose
+     * digest cannot be taken is refused - there is no branch left in which the record is made without one. */
     while (left > 0) {
         const int want = left < (int)sizeof buf ? left : (int)sizeof buf;
         const int got = httpd_req_recv(r, buf, (size_t)want);
         if (got <= 0) { bad = true; break; }
         const size_t w = fwrite(buf, 1, (size_t)got, f);
         if (w != (size_t)got) { bad = true; break; }
-        if (hashing) mbedtls_sha256_update(&sha, (const unsigned char *)buf, w);
         total += w;
         left -= got;
     }
     if (!bad && (fflush(f) != 0 || fsync(fileno(f)) != 0)) bad = true;
     if (fclose(f) != 0) bad = true;
     if (!bad && total != (size_t)r->content_len) bad = true;
+    /* Q378: the digest is part of what the upload is, not a decoration added afterwards: the station compares it with
+     * the token it issued. A file whose digest cannot be taken is not stored, so no record can be made without one. */
+    char filehex[65] = "";
+    if (!bad && hb_crypto_file_sha256(tmp, filehex) != HB_OK) bad = true;
     if (!bad && rename(tmp, path) != 0) bad = true;
     /* The bytes are durable but the name is not until the directory is synced - the same
      * gap hb_cap_write fixed next to this instead of on it (Q122). Best effort: FAT on
@@ -330,16 +334,9 @@ static esp_err_t put_file(httpd_req_t *r)
         char obs[160];
         snprintf(obs, sizeof obs, "inbox/%.64s %u bytes, renamed into place", name, (unsigned)total);
         hb_effect_proof_set(&proof, true, "authority: management_token", obs);
-        if (hashing) {
-            unsigned char dig[32];
-            if (mbedtls_sha256_finish(&sha, dig) == 0) {
-                for (int i = 0; i < 32; i++)
-                    snprintf(proof.digest + i * 2, 3, "%02x", dig[i]);
-            }
-        }
+        snprintf(proof.digest, sizeof proof.digest, "%s", filehex);
         hb_effect_record(HB_EFFECT_CARD_WRITE, 0, "web:inbox", HB_OK, &proof);
     }
-    mbedtls_sha256_free(&sha);
     if (bad) {
         remove(tmp);
         HB_LOGE("web", "inbox/%s not stored: %u of %d bytes", name, (unsigned)total, (int)r->content_len);

@@ -1,4 +1,5 @@
 #include "hb_crypto.h"
+#include <stdio.h>
 #include "hb_keys.h"
 #include <string.h>
 
@@ -19,6 +20,28 @@ hb_result_t hb_sha256(const void *data, size_t len, uint8_t out[HB_SHA256_LEN])
 {
     if (!data || !out) return HB_ERR_ARG;
     return mbedtls_sha256((const unsigned char *)data, len, out, 0) == 0 ? HB_OK : HB_ERR_CRYPTO;
+}
+
+hb_result_t hb_crypto_file_sha256(const char *path, char out_hex[65])
+{
+    if (!path || !out_hex) return HB_ERR_ARG;
+    FILE *f = fopen(path, "rb");
+    if (!f) return HB_ERR_NO_HW;
+    mbedtls_sha256_context ctx;
+    mbedtls_sha256_init(&ctx);
+    int bad = mbedtls_sha256_starts(&ctx, 0) != 0;
+    uint8_t buf[512];
+    size_t got;
+    while (!bad && (got = fread(buf, 1, sizeof buf, f)) > 0)
+        if (mbedtls_sha256_update(&ctx, buf, got) != 0) bad = 1;
+    if (ferror(f)) bad = 1;
+    uint8_t dig[32];
+    if (mbedtls_sha256_finish(&ctx, dig) != 0) bad = 1;
+    mbedtls_sha256_free(&ctx);
+    if (fclose(f) != 0) bad = 1;
+    if (bad) { out_hex[0] = 0; return HB_ERR_CARD_READ; }
+    for (int i = 0; i < 32; i++) snprintf(out_hex + i * 2, 3, "%02x", dig[i]);
+    return HB_OK;
 }
 
 static const hb_pubkey_t *find_manifest_key(uint32_t key_id)

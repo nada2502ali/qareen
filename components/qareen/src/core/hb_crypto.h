@@ -47,6 +47,13 @@ typedef struct {
 
 hb_result_t hb_sha256(const void *data, size_t len, uint8_t out[HB_SHA256_LEN]);
 
+/* Q378: the digest of a file, as lowercase hex, or a refusal. It exists because the inbox upload computed its digest
+ * in a conditional: a hash start that failed left the record claiming a card write, proved, with an empty digest and
+ * nothing saying the digest was missing - which defeats the reason the digest is there, a recipient comparing the
+ * token on the card with the token the station issued. One function, one answer, so the caller has no branch in which
+ * a record is made without a digest. A read that fails is HB_ERR_CARD_READ, not a digest of the bytes that arrived. */
+hb_result_t hb_crypto_file_sha256(const char *path, char out_hex[65]);
+
 // ECDSA P-256 over SHA-256 of msg, against the public key named by key_id. The
 // manifest check and the scope token both go through here: one signature path,
 // because a second one is a second thing to get wrong.

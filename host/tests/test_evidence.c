@@ -11,6 +11,7 @@
 #include <stdbool.h>
 #include <sys/stat.h>
 #include "hb_evidence.h"
+#include "hb_crypto.h"
 
 static int s_pass, s_fail;
 static void check(const char *what, bool ok)
@@ -411,6 +412,27 @@ int main(void)
         printf("  count after restart: %u (case %s)\n", (unsigned)hb_evidence_count(), hb_evidence_case());
         check("and the count is still two, from the chain on the card", hb_evidence_count() == 2);
         check("the case is the same one", strcmp(hb_evidence_case(), "CASE-9012") == 0);
+    }
+
+    /* Q378: the inbox upload records a card write with the digest of the file it stored, or it does not store the
+     * file. That digest is one function over the file, so there is no branch in which a record is made with an empty
+     * digest - and a path that opens and cannot be read is a read failure, not a digest of the bytes that arrived. */
+    {
+        const char *fp = "/tmp/hb-file-digest.txt";
+        FILE *f = fopen(fp, "wb");
+        if (f) { fputs("digest me\n", f); fclose(f); }
+        char hex[65] = "";
+        check("a file's digest is taken", hb_crypto_file_sha256(fp, hex) == HB_OK);
+        uint8_t want[32];
+        char wanthex[65] = "";
+        if (hb_sha256("digest me\n", 10, want) == HB_OK)
+            for (int i = 0; i < 32; i++) snprintf(wanthex + i * 2, 3, "%02x", want[i]);
+        check("and it is the digest of those bytes", hex[0] && strcmp(hex, wanthex) == 0);
+        check("a directory opens and cannot be read, and that is a read failure",
+              hb_crypto_file_sha256(root, hex) == HB_ERR_CARD_READ);
+        check("and no digest is left behind", hex[0] == 0);
+        check("a path that is not there is a missing file",
+              hb_crypto_file_sha256("/tmp/hb-no-such-file-q378", hex) == HB_ERR_NO_HW);
     }
 
     /* Q376: a card read error became a digest of the bytes that arrived, and the verifier answered with a tamper
