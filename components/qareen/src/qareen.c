@@ -62,7 +62,7 @@ void qareen_start(void)
                            "the console PIN, the grants, the case identity and the record count", cfg);
         /* Q393: the row is 158 px on a 170 px board. This is what fits; the sentence above is the log's. */
         hb_boot_fault_headline("SETTINGS LOST");
-        HB_LOGE("boot", "%s", hb_boot_fault());
+        HB_LOGE("boot", "%s (%s)", hb_boot_fault(), hb_result_name(hb_boot_fault_result()));
     }
     hb_event_init();
     hb_perm_init();
@@ -84,7 +84,7 @@ void qareen_start(void)
     if (ev != HB_OK) {
         hb_boot_fault_note("the evidence store", "the chain head and the open case", ev);
         hb_boot_fault_headline("EVIDENCE OFF");
-        HB_LOGE("boot", "%s", hb_boot_fault());
+        HB_LOGE("boot", "%s (%s)", hb_boot_fault(), hb_result_name(hb_boot_fault_result()));
     }
     const hb_result_t disp = hb_display_init();
     hb_netmgr_init();
