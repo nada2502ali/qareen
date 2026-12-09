@@ -1,6 +1,6 @@
 # The queue
 
-68 items: 21 closed, 2 partly done, 45 open, counted from the **State:** line on each item below, at ec5023e.
+68 items: 22 closed, 2 partly done, 44 open, counted from the **State:** line on each item below, at ec5023e.
 
 Register: generated from the ledger under `docs/AUDIT` by `gen_register.py`, and `check_register.py` refuses a hand
 edit to it. Its counts are the ledger's and are not these. The two sets are different things and are not added
@@ -909,8 +909,14 @@ the 56-suite sweep and passed on its own immediately afterwards: 17 passed, 0 fa
 between the two runs. It is the suite that reads the clock, and the run before it had 33 gates and 55 other suites
 compiling in the same call, so the reading is a timing flake under load - but that is a reading, not a measurement,
 and this row exists because a red that goes green unexplained teaches the next person that red is sometimes nothing.
-What would settle it: a controlled clock (the suite takes the time source as an argument rather than reading it), or
-a bound wide enough that load cannot cross it. A third run is not evidence either way and does not close this.
+Settled, and it was not load. Reproduced by running the suite in a loop: 1 failure in 200 runs, then 2 in 600, both
+on the same two assertions, and the two outputs differ in one word - `ASM-0002 expired` against `ASM-0002 closed`. The
+cause is `hb_scope.c` reading `esp_timer_get_time()` and the host answering with the live monotonic clock, so a
+zero-length session expires at the millisecond it began and whether the read landed in that same millisecond was up
+to the machine. Two fixes, both in the suite: the boundary case waits 2 ms past the boundary before reading (a
+monotonic clock always advances at least the time asked for, and load can only make it longer), and the `hb_scope_end()`
+case now runs on a scope that has not expired, because "ended" and "closed" are two different sentences on that page
+and which one the suite saw was the same race. 300 runs, 0 failures.
 
 **39. No suite can install a signed token, so two refusals cannot be told apart.** `tests` **State:** open.
 `test_gate_out_of_scope` drives the real gate and asserts the record for a refused target, and it says in its own
