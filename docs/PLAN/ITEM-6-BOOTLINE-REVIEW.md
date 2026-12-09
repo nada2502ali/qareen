@@ -71,3 +71,15 @@ prerequisite and both fail when git is absent; `qareen.c`'s boot line gains `bui
 `host/tests/test_boot_line.c` reads that line out of the ring and asserts it carries the constant the suite was
 compiled against and the boot id the same process reads, which is also the assertion that catches truncation. Failing
 direction: with the two fields removed from the format string, both checks fail.
+
+## An ordering constraint found by landing the checker rule
+
+The generated-include rule puts the generated directory on every device-compile line and defaults it to
+`build/esp-idf/qareen/gen`, which exists only after a device build. `device-compile` is a gate, and the gates run before
+`push.sh`'s device-build step, so on a fresh tree the directory is absent, the note is printed, and the first source that
+includes a generated header fails to compile - the gate red for a reason that has nothing to do with the change.
+
+So the wiring has to generate the header before the gate set runs, not only before the firmware compiles: the host
+Makefile generates it as a prerequisite of the suite target, and the same rule must be a prerequisite of the `tests`
+target's gate half. The alternative - pointing `QAREEN_GEN_INCLUDE` at the host's generated directory - would make the
+gate compile against a header generated for a different build, which is the thing this item is about not doing.
