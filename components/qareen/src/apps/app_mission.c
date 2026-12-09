@@ -227,7 +227,12 @@ static void render(void)
      * block ends up. A case the device will not file into is not an identity row: it goes above everything, so it is
      * on the page without scrolling, because a refusal that has to be found is not a refusal. Same rule for the
      * "no case has been opened" state in item 33 - it is written once, in docs/PLAN/ITEM-5-CHAIN-VERIFY.md. */
-    if (hb_evidence_case_readonly(NULL, 0))
+    /* Position depends on value (docs/PLAN/ITEM-5-CHAIN-VERIFY.md): a state that says the case is not usable is at
+     * the top of the page, above every identity row, so it is there without scrolling. */
+    if (!hb_evidence_case()[0])
+        hb_app_note(s_body, "No case has been opened, so what is recorded here is not yet filed under one.",
+                    HB_C_WARN);
+    else if (hb_evidence_case_readonly(NULL, 0))
         hb_app_row(s_body, "Case state", "read-only", HB_C_WARN);
     if (hb_ui_header_in_box()) hb_app_row(s_body, "Record", hb_ui_app_axes_values(), HB_C_TXT2);
     hb_app_row(s_body, "Bound", hb_scope_mode_str(), HB_C_TXT2);

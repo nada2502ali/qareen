@@ -100,16 +100,14 @@ int main(void)
     setenv("HB_CARD_ROOT", root, 1);
 
     check("init", hb_evidence_init() == HB_OK);
-    const char *generated = hb_evidence_case();
-    check("the stopgap case is there before the press", generated[0] != 0);
-    char first[24];
-    snprintf(first, sizeof first, "%s", generated);
+    /* No stopgap: a device that has never been told which case this is has no case, and says so. */
+    check("no case is open before the press", hb_evidence_case()[0] == 0);
 
     /* The press. A generated id, a name that came from the person, and no id typed anywhere. */
     hb_console_line("case begin survey");
     char id1[24];
     snprintf(id1, sizeof id1, "%s", hb_evidence_case());
-    check("the command begins a case", strcmp(id1, first) != 0);
+    check("the command begins a case", id1[0] != 0);
     check("the id is namespace then counter", strncmp(id1, "00000000-", 9) == 0 && id1[9] >= '0' && id1[9] <= '9');
     check("the name is in the package", name_in_package(root, id1, "survey"));
 

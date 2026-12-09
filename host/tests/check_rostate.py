@@ -29,13 +29,17 @@ def panels():
     return out
 
 
-def frame(board, w, h, ro):
+def frame(board, w, h, ro, nocase=False):
     with tempfile.TemporaryDirectory() as out:
         env = dict(os.environ, BOARD_ID=board, HB_OUT_DIR=out, HB_SIZE=f"{w}x{h}")
         if ro:
             env["HB_EVIDENCE_READONLY"] = "1"
         else:
             env.pop("HB_EVIDENCE_READONLY", None)
+        if nocase:
+            env["HB_EVIDENCE_NOCASE"] = "1"
+        else:
+            env.pop("HB_EVIDENCE_NOCASE", None)
         r = subprocess.run([str(RENDER / "render"), "mission"], env=env, capture_output=True, text=True)
         if r.returncode != 0:
             return None, f"the harness refused to draw it ({r.returncode}): {r.stdout[-200:]}"
@@ -76,8 +80,25 @@ def main():
             print(f"check_rostate {board}: a healthy case still carries a {ROW} row")
             bad += 1
             continue
+        # The other state the case can be in, and the same rule: a device that has never been told which case this
+        # is says so at the top of the page, above every identity row.
+        none, err = frame(board, w, h, False, nocase=True)
+        if err:
+            print(f"check_rostate {board}: {err}")
+            bad += 1
+            continue
+        notes = [t for t in none["texts"] if t["t"].startswith("No case has been opened")]
+        if not notes:
+            print(f"check_rostate {board}: a device with no case open says nothing about it")
+            bad += 1
+            continue
+        if [t for t in notes if not t.get("v")]:
+            print(f"check_rostate {board}: the no-case sentence is below the fold at y {notes[0]['y1']}")
+            bad += 1
+            continue
         checked += 1
-        print(f"check_rostate {board}: read-only row at y {runs[0]['y1']}..{runs[0]['y2']}, visible; absent when healthy")
+        print(f"check_rostate {board}: read-only row at y {runs[0]['y1']}..{runs[0]['y2']} and the no-case sentence "
+              f"at y {notes[0]['y1']}, both visible; neither when healthy")
     if not checked:
         print("check_rostate: no board was checked - an empty set is a failure")
         return 1

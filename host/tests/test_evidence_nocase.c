@@ -36,10 +36,18 @@ int main(void)
     check("the refusal names the missing case", before == HB_ERR_NOCASE);
     check("and no case name is invented", hb_evidence_case()[0] == 0);
 
-    /* After init a case exists - the module generates one because no press calls case_begin in any build - and the
-     * same write lands, which is what makes the refusal above about the case and not about the card. */
+    /* Init does not invent a case either: it used to generate one named "unassigned" because nothing called
+     * case_begin, and that stopgap is gone now that the console can begin a real one. A device that has never been
+     * told which case this is stays in "no case", and says so. */
     check("init", hb_evidence_init() == HB_OK);
-    check("a case is in force after init", hb_evidence_case()[0] != 0);
+    check("init does not invent a case", hb_evidence_case()[0] == 0);
+    const hb_result_t still = hb_evidence_write("one.txt", "one", 3, "suite", sha, sizeof sha);
+    check("a write after init is still refused by name", still == HB_ERR_NOCASE);
+
+    /* And the same write lands once a case is opened, which is what makes the refusal about the case and not the
+     * card. */
+    check("a case is opened", hb_evidence_case_new("suite") == HB_OK);
+    check("a case is in force", hb_evidence_case()[0] != 0);
     const hb_result_t after = hb_evidence_write("one.txt", "one", 3, "suite", sha, sizeof sha);
     check("the same write lands once a case is open", after == HB_OK);
 

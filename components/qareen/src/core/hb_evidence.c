@@ -423,16 +423,17 @@ hb_result_t hb_evidence_init(void)
     s_ro_why[0] = 0;
     snprintf(s_unit, sizeof s_unit, "%s", hb_hal_unit_id());
     hb_config_get_str("case", s_case, sizeof(s_case), "");
-    /* No case yet, or the constant every unit used to share: generate one here, because the press that would
-     * have called hb_evidence_case_begin does not exist in any build. A failure to generate leaves the old
-     * behaviour rather than an empty id, and says so. */
-    if (!s_case[0] || strcmp(s_case, HB_CASE_OLD_CONSTANT) == 0) {
-        if (hb_evidence_case_new("unassigned") != HB_OK) {
-            snprintf(s_case, sizeof s_case, "%s", HB_CASE_OLD_CONSTANT);
-            HB_LOGE("evidence", "no case id could be generated; falling back to %s", s_case);
-        }
+    /* No case, or the constant every unit used to share: that is "no case is open", which this module can now say.
+     * It used to generate one named "unassigned" here, because nothing in any build called hb_evidence_case_begin() -
+     * the stopgap that only needed a caller. The console's `case begin` is that caller now, so a device that has
+     * never been told which case this is says so instead of inventing a name and filing the operator's evidence
+     * under it. */
+    if (strcmp(s_case, HB_CASE_OLD_CONSTANT) == 0) s_case[0] = 0;
+    hb_config_get_str("case_name", s_case_name, sizeof(s_case_name), "");
+    if (!s_case[0]) {
+        s_case_name[0] = 0;
+        HB_LOGI("evidence", "no case is open: records are refused until `case begin` names one");
     }
-    hb_config_get_str("case_name", s_case_name, sizeof(s_case_name), "unassigned");
     s_count = 0;
     /* The open is where a chain edited while the device was off is caught. The read-back is the right question and
      * the full verify is not: verify() recomputes every record and re-hashes every artifact, which is a pass over the

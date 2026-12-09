@@ -407,6 +407,13 @@ static void run(char *line)
         return;
     }
     if (!strcmp(line, "case")) {
+        /* The state in its own words, not a case named "unassigned": a device that has never been told which case
+         * this is says so, and the next line says how to leave the state. */
+        if (!hb_evidence_case()[0]) {
+            printf("no case is open, so what is recorded here is not yet filed under one\n");
+            printf("case begin [name] begins one; the id is generated, never typed\n");
+            return;
+        }
         printf("case %s, %u artifacts\n", hb_evidence_case(), (unsigned)hb_evidence_count());
         return;
     }
