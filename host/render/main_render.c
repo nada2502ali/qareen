@@ -1214,6 +1214,49 @@ static void count_click_cb(lv_event_t *e)
     if (n) (*n)++;
 }
 
+/* Q554 follow-up: every event an object receives, counted by name, plus the last one. A probe that counts one event
+ * and reports zero while the action fires is worse than no probe. */
+typedef struct {
+    int clicked, pressed, short_clicked, long_pressed, released, key, focused, other;
+    lv_event_code_t last;
+} ev_census_t;
+
+static const char *ev_name(lv_event_code_t c)
+{
+    switch (c) {
+    case LV_EVENT_CLICKED: return "CLICKED";
+    case LV_EVENT_PRESSED: return "PRESSED";
+    case LV_EVENT_SHORT_CLICKED: return "SHORT_CLICKED";
+    case LV_EVENT_LONG_PRESSED: return "LONG_PRESSED";
+    case LV_EVENT_RELEASED: return "RELEASED";
+    case LV_EVENT_KEY: return "KEY";
+    case LV_EVENT_FOCUSED: return "FOCUSED";
+    case LV_EVENT_DEFOCUSED: return "DEFOCUSED";
+    case LV_EVENT_VALUE_CHANGED: return "VALUE_CHANGED";
+    case LV_EVENT_READY: return "READY";
+    case LV_EVENT_CANCEL: return "CANCEL";
+    case LV_EVENT_PRESS_LOST: return "PRESS_LOST";
+    default: return "another code";
+    }
+}
+
+static void census_cb(lv_event_t *e)
+{
+    ev_census_t *c = (ev_census_t *)lv_event_get_user_data(e);
+    if (!c) return;
+    c->last = lv_event_get_code(e);
+    switch (c->last) {
+    case LV_EVENT_CLICKED: c->clicked++; break;
+    case LV_EVENT_PRESSED: c->pressed++; break;
+    case LV_EVENT_SHORT_CLICKED: c->short_clicked++; break;
+    case LV_EVENT_LONG_PRESSED: c->long_pressed++; break;
+    case LV_EVENT_RELEASED: c->released++; break;
+    case LV_EVENT_KEY: c->key++; break;
+    case LV_EVENT_FOCUSED: c->focused++; break;
+    default: c->other++; break;
+    }
+}
+
 static void dump_labels(lv_obj_t *o, int depth)
 {
     if (!o || depth > 8) return;
@@ -1935,21 +1978,41 @@ int main(int argc, char **argv)
     // for this board's profile. Nothing here sends CLICKED itself, which is the point - the probes that do prove the
     // widget works, not that a person can reach it.
     if (argc > 1 && !strcmp(argv[1], "presspath")) {
-        static int clicks;
+        /* Q554 follow-up: the census, not just a CLICKED count. The first run of this probe reported clicks=0 beside
+         * opens=1 - a press that plainly worked and a counter that plainly did not count it - and a zero like that
+         * reads as a defect to the next person. So every event the tile receives is counted, the one that arrived
+         * last is named, and the tile object is re-fetched every tick: a redraw that replaces it would leave the
+         * counter attached to an object nothing presses. */
+        static ev_census_t census;
+        /* The screen is built and settled BEFORE the indev is registered. The other order looks harmless and is
+         * not: the indev's own timer runs inside lv_timer_handler, so the press is delivered during the settle,
+         * before any counter is attached - which is exactly how this probe came to report clicks=0 beside a page
+         * that had already opened. */
+        hb_ui_show_home();
+        settle(200);
         hb_input_indev_init_for(hb_profile_by_id(getenv("HB_BOARD")));
         hb_input_indev_attach_group(hb_ui_group());
         printf("presspath|indev=%s\n", hb_input_indev_kind());
-        hb_ui_show_home();
-        settle(200);
         lv_obj_t *first = hb_screen_home_first();
         if (!first) { printf("presspath|no tile to focus\n"); return 0; }
         lv_group_focus_obj(first);
-        lv_obj_add_event_cb(first, count_click_cb, LV_EVENT_CLICKED, &clicks);
+        lv_obj_add_event_cb(first, census_cb, LV_EVENT_ALL, &census);
         printf("presspath|focused='%s'\n", hb_tile_label(first));
-        int opens = 0;
+        printf("presspath|page before the press='%s'\n", hb_ui_current_app());
+        int opens = 0, replaced = 0;
         for (int i = 0; i < 80; i++) {
             lv_tick_inc(10);
             lv_timer_handler();
+            lv_obj_t *now_tile = hb_screen_home_first();
+            if (now_tile && now_tile != first) {
+                /* The page redrew and built new tiles. Whatever the counter was attached to is gone, so it moves to
+                 * the object the press will actually reach - and says it moved, because a silent re-attach would
+                 * hide the very thing this probe is here to catch. */
+                replaced++;
+                first = now_tile;
+                lv_group_focus_obj(first);
+                lv_obj_add_event_cb(first, census_cb, LV_EVENT_ALL, &census);
+            }
             static int was_open;
             const int now = hb_ui_current_app()[0] ? 1 : 0;
             if (now && !was_open) opens++;
@@ -1957,8 +2020,23 @@ int main(int argc, char **argv)
         }
         {
             extern int hb_input_indev_last_enc_state(void);
-            printf("presspath|clicks=%d opens=%d page='%s' encoder_reported_press=%s\n", clicks, opens,
+            printf("presspath|clicks=%d opens=%d page='%s' encoder_reported_press=%s\n", census.clicked, opens,
                    hb_ui_current_app(), hb_input_indev_last_enc_state() ? "yes" : "no");
+            printf("presspath|events on the tile: clicked=%d pressed=%d short_clicked=%d long_pressed=%d "
+                   "released=%d key=%d focused=%d other=%d\n", census.clicked, census.pressed,
+                   census.short_clicked, census.long_pressed, census.released, census.key, census.focused,
+                   census.other);
+            printf("presspath|last event on the tile=%s, tile objects replaced under the counter=%d\n",
+                   census.last ? ev_name(census.last) : "none", replaced);
+            if (opens && !census.clicked) {
+                /* The page opened and no CLICKED arrived here. Say which object the press went to instead of
+                 * leaving the zero beside a successful open: it is either a different event or a different
+                 * object, and the next reader has to be told which. */
+                lv_obj_t *foc = lv_group_get_focused(hb_ui_group());
+                printf("presspath|the page opened with no CLICKED on this tile: last event=%s, focused object %s "
+                       "the tile\n", census.last ? ev_name(census.last) : "none",
+                       foc == first ? "is" : "is NOT");
+            }
         }
         /* Q552 on the same path: with an application page up, the back control is in the cycle, so a press on it
          * must leave the page - on the encoder board through the press itself, not through a sent CLICKED. */

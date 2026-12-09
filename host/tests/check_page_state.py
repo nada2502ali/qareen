@@ -146,6 +146,20 @@ def check_press(board, encoder_owns):
                      % (board, fields.get("opens")))
     if fields.get("page") != "'wifi'":
         fails.append("%s: the press did not open the focused tile: %s" % (board, line_.strip()))
+    # The counter has to agree with the open. A probe that reports one press opening the page while counting no
+    # event on the tile is measuring nothing: it reported clicks=0 beside opens=1 once because the indev was
+    # registered before the settle, so the press was delivered before the counter was attached.
+    if fields.get("clicks") != "1":
+        fails.append("%s: one press delivered %s CLICKED to the focused tile - the counter is attached to the "
+                     "wrong moment or the wrong object" % (board, fields.get("clicks")))
+    before = line(out, "presspath|page before the press=")
+    if before and not before.endswith("''"):
+        fails.append("%s: the page was already open before the press, so the open it reports is not the press's: %s"
+                     % (board, before.strip()))
+    census = line(out, "presspath|events on the tile:")
+    if census and "clicked=1" not in census:
+        fails.append("%s: the tile's event census does not show the CLICKED the open came from: %s"
+                     % (board, census.strip()))
     got = fields.get("encoder_reported_press")
     want = "yes" if encoder_owns else "no"
     if got != want:
