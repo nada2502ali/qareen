@@ -70,7 +70,7 @@ done
 [ -n "$BOARDS" ] || { echo "sweep: no board manifests found"; exit 1; }
 EXTRA="recovery lock"
 
-fail=0; n=0; short_total=0; rows_total=0
+fail=0; n=0; short_total=0; rows_total=0; bar_total=0
 mkdir -p /tmp/hb-render
 
 check() { # check <label> <layout> <ppm>
@@ -197,6 +197,17 @@ for b in $BOARDS; do
   else
     printf '%s\n' "$rr" | head -4
     echo "FAIL $b: a page drew more rows than its panel holds, or the record has no rows field"; fail=$((fail+1))
+  fi
+  # Item 10: the action bar's cells, in their order. The assertion about Back lands with the placement change; what
+  # this holds now is that the bar can be read at all, because until it could, "Back is the last cell" was a claim
+  # nothing in the tree could check.
+  if cb=$(python3 check_bar.py "$b" /tmp/hb-render); then
+    echo "$cb"
+    k=$(printf '%s\n' "$cb" | sed -n 's/.*: [0-9][0-9]* frames, [0-9][0-9]* with an action bar, \([0-9][0-9]*\) cells.*/\1/p')
+    bar_total=$((bar_total + ${k:-0}))
+  else
+    printf '%s\n' "$cb" | head -4
+    echo "FAIL $b: the record has no usable bar field"; fail=$((fail+1))
   fi
   # Q302: a figure with no source draws as --, a figure from the board profile is marked ~, and a measured one is
 # neither. The monitor page printed the number whatever the source was, so "nothing was read" and "the profile says

@@ -49,6 +49,9 @@ void hb_app_list_more(lv_obj_t *body, const char *subject, int shown, int total)
 void hb_app_list_more_top(lv_obj_t *body, const char *subject, int shown, int total);
 void hb_app_body_fit(lv_obj_t *body);
 lv_obj_t *hb_app_bar(lv_obj_t *parent);
+/* Item 10: the bar's cells in their order, which is what "Back is the last cell" is a claim about. */
+int hb_app_bar_cell_count(void);
+const char *hb_app_bar_cell(int i);
 int hb_app_row_h(void);
 int hb_app_body_bottom(void);
 void hb_app_body_bottom_reset(void);

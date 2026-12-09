@@ -250,6 +250,8 @@ int hb_app_row_h(void)
     return (int)rh;
 }
 
+static lv_obj_t *s_bar;   /* Item 10: the action bar of the page being built, for the record's cell list */
+
 lv_obj_t *hb_app_bar(lv_obj_t *parent)
 {
     /* A row of buttons is not a line of text: it does not shrink, so a fourth
@@ -272,7 +274,30 @@ lv_obj_t *hb_app_bar(lv_obj_t *parent)
     lv_obj_set_style_pad_ver(b, 0, 0);
     lv_obj_set_style_pad_row(b, 0, 0);
     lv_obj_clear_flag(b, LV_OBJ_FLAG_SCROLLABLE);
+    /* Item 10: the bar is the one container every page's actions live in, and until now nothing could say what
+     * was in it. "Back is the last cell" is a claim about the cells in their order, so the record has to be able
+     * to read them. Kept as a pointer rather than copied: the labels are the bar's own. */
+    s_bar = b;
     return b;
+}
+
+int hb_app_bar_cell_count(void)
+{
+    if (!s_bar) return 0;
+    return (int)lv_obj_get_child_count(s_bar);
+}
+
+const char *hb_app_bar_cell(int i)
+{
+    if (!s_bar) return "";
+    lv_obj_t *c = lv_obj_get_child(s_bar, (uint32_t)i);
+    if (!c) return "";
+    /* A cell is a box with one label in it; the label carries the word a person reads. */
+    if (lv_obj_get_child_count(c) > 0) {
+        lv_obj_t *l = lv_obj_get_child(c, 0);
+        if (lv_obj_check_type(l, &lv_label_class)) return lv_label_get_text(l);
+    }
+    return "";
 }
 
 static int s_bar_overflow;

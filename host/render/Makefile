@@ -116,6 +116,7 @@ GATES := \
   srcset="python3 check_srcset.py" \
   counts="python3 ../tests/gen_counts.py --check" \
   rows="python3 check_rows.py --selftest" \
+  bar="python3 check_bar.py --selftest" \
   render="$(MAKE) -s render" \
   stubs="python3 ../tests/check_stubs.py" \
   hooks="python3 ../tests/check_hooks.py" \

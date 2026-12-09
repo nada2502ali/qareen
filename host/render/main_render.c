@@ -646,6 +646,14 @@ static void dump(const char *name)
         const int bs = s_frame_bs, bh = s_frame_bh, ba = s_frame_ba, bt = s_frame_bt, bc = s_frame_bc;
         /* Item 8: the panel's capacity in rows and the rows the body drew, so a checker compares the two
          * numbers instead of judging every page against a typed three. -1 is a frame that built no body. */
+        /* Item 10: the action bar's cells, in their order, so a checker can hold "Back is the last cell" to the
+         * frame instead of to a reader's eye. Empty on a page with no bar, never absent. */
+        fprintf(j, "],\"bar\":[");
+        for (int ci = 0, cn = hb_app_bar_cell_count(); ci < cn; ci++) {
+            fprintf(j, "%s\"", ci ? "," : "");
+            json_esc(j, hb_app_bar_cell(ci));
+            fprintf(j, "\"");
+        }
         fprintf(j, "],\"budget\":{\"status\":%d,\"header\":%d,\"actions\":%d,"
                    "\"activity\":%d,\"content\":%d},"
                    "\"rows\":{\"max\":%d,\"drawn\":%d,\"total\":%d,\"paragraph\":%s},\"texts\":[",
