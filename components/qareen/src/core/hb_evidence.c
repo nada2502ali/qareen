@@ -371,7 +371,11 @@ static uint32_t case_dir_count(void)
  * already written. */
 #define HB_CASE_NAMESPACE_NOW "00000000"
 
-static uint32_t case_seq_next(void)
+/* Q375: the result of the write is the whole point of this function. The counter is the uniqueness source, so a
+ * store that did not take the new number means the next case would be handed the number this one used - and the
+ * caller used to be told the case had begun anyway, because the result was dropped on the floor here and the case
+ * directory was created regardless. A caller that cannot raise the counter does not get a case. */
+static hb_result_t case_seq_next(uint32_t *out)
 {
     char v[16], nb[16];
     hb_config_get_str("case_seq", v, sizeof v, "0");
@@ -380,13 +384,20 @@ static uint32_t case_seq_next(void)
     if (cur < (unsigned long)dirs) cur = dirs;
     const uint32_t n = (uint32_t)cur + 1;
     snprintf(nb, sizeof nb, "%u", (unsigned)n);
-    hb_config_set_str("case_seq", nb);
-    return n;
+    const hb_result_t wr = hb_config_set_str("case_seq", nb);
+    if (wr != HB_OK) {
+        HB_LOGE("evidence", "case counter not raised: the store refused the write (%d)", (int)wr);
+        return wr;
+    }
+    *out = n;
+    return HB_OK;
 }
 
 hb_result_t hb_evidence_case_new(const char *name)
 {
-    const uint32_t n = case_seq_next();
+    uint32_t n = 0;
+    const hb_result_t sr = case_seq_next(&n);
+    if (sr != HB_OK) return sr;
     char id[sizeof s_case];
     /* Namespace then counter, as docs/DECISIONS.md decides. The namespace is a fixed-width field filled from the
      * device's identity when identity exists and from this constant today, so the format does not change when

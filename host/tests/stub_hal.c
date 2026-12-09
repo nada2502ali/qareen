@@ -150,6 +150,13 @@ hb_result_t hb_config_set_i32(const char *k, int32_t val)
 int stub_config_fail_set_str_at;
 static int s_set_str_calls;
 
+/* Q375: the counter above is monotonic across the whole suite, so "fail the first call" only works before any
+ * other write has happened. This asks for the next one, wherever in the suite it is called. */
+void stub_config_fail_set_str_next(void)
+{
+    stub_config_fail_set_str_at = s_set_str_calls + 1;
+}
+
 hb_result_t hb_config_set_str(const char *k, const char *v)
 {
     if (stub_config_fail_set_str_at && ++s_set_str_calls == stub_config_fail_set_str_at)

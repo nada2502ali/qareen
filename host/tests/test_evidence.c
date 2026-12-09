@@ -334,6 +334,31 @@ int main(void)
         check("no package file is left behind for the case that did not begin", !exists(cmd));
     }
 
+    /* Q375, the second site: case_seq_next() dropped the store's answer and hb_evidence_case_new() created the case
+     * directory anyway, so a device whose counter write failed handed the next case the number this one used. */
+    {
+        extern int stub_config_fail_set_str_at;
+        char prev[32];
+        snprintf(prev, sizeof prev, "%s", hb_evidence_case());
+        char cmd2[256];
+        snprintf(cmd2, sizeof cmd2, "ls %s/cases | wc -l", root);
+        int dirs_before = -1;
+        FILE *pp = popen(cmd2, "r");
+        if (pp) { if (fscanf(pp, "%d", &dirs_before) != 1) dirs_before = -1; pclose(pp); }
+        check("the case count is readable", dirs_before > 0);
+        extern void stub_config_fail_set_str_next(void);
+        stub_config_fail_set_str_next();
+        const hb_result_t nw = hb_evidence_case_new("counter refused");
+        stub_config_fail_set_str_at = 0;
+        printf("  case_new with the store refusing the counter: %d (%s)\n", (int)nw, hb_result_name(nw));
+        check("a case whose counter could not be raised is not reported as begun", nw != HB_OK);
+        check("the active case is still the one before it", strcmp(hb_evidence_case(), prev) == 0);
+        int dirs_after = -2;
+        pp = popen(cmd2, "r");
+        if (pp) { if (fscanf(pp, "%d", &dirs_after) != 1) dirs_after = -2; pclose(pp); }
+        check("and no case directory was created for it", dirs_after == dirs_before);
+    }
+
     /* A name that is not ASCII is a name the cut can break. The artifact filename is written to the card, so a
      * fragment here is a file no other tool can read: the stem was cut at 16 bytes and the cut could land inside
      * a character. It runs last and in its own case, so the chain counts the records the cases above made and
