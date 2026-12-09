@@ -21,7 +21,10 @@ import sys
 
 ROOT = os.environ.get("QAREEN_ROOT", os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "components/qareen/src/core/hb_evidence.c")
-OWNERS = {"chain_load", "chain_save", "case_begin_restore", "hb_evidence_case_begin"}
+# The open is one function with two public entries, so both names are owners - the ordinary open and the
+# labelled override, which is the same code with the reason it carries.
+OWNERS = {"chain_load", "chain_save", "case_begin_restore", "hb_evidence_case_begin",
+          "hb_evidence_case_begin_unverified"}
 
 
 def spans(lines):
@@ -65,12 +68,33 @@ def main():
         print("check_chain_reload: hb_evidence_case_begin() not found - nothing was measured")
         return 1
     name, start, end = begin[0]
+    owner, where = name, start
+    # The open is done by the function the two public entries share - the ordinary one and the labelled
+    # override - so the clear lives in that function and the name callers use is a one-line wrapper. The question
+    # this check asks is whether the open clears the cache, not which function's braces the line is inside, so a
+    # wrapper that delegates is followed to the function it delegates to. A wrapper with the clear in neither place
+    # is still a failure, and the message names the function that was checked.
     if not any("s_chain_loaded = false" in l for l in lines[start:end]):
+        target = None
+        for l in lines[start:end]:
+            m = re.search(r"return\s+(\w+)\s*\(", l)
+            if m:
+                target = m.group(1)
+                break
+        if target:
+            t = [s for s in spans(lines) if s[0] == target]
+            if t and any("s_chain_loaded = false" in l for l in lines[t[0][1]:t[0][2]]):
+                owner, where = target, t[0][1]
+                end = t[0][2]
+    if not any("s_chain_loaded = false" in l for l in lines[where:end]):
         print("hb_evidence_case_begin() at hb_evidence.c:%d does not clear s_chain_loaded - the next "
               "reader keeps the previous case's chain" % (start + 1))
         fails += 1
-    else:
+    elif owner == name:
         print("hb_evidence_case_begin() at hb_evidence.c:%d clears s_chain_loaded" % (start + 1))
+    else:
+        print("hb_evidence_case_begin() delegates the open to %s() at hb_evidence.c:%d, which clears "
+              "s_chain_loaded" % (owner, where + 1))
     print("check_chain_reload: %d reader site(s), %d failing" % (readers, fails))
     return 0 if fails == 0 else 1
 
