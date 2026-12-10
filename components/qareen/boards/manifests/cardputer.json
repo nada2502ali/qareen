@@ -1,7 +1,7 @@
 {
-  "id": "\"cardputer\"",
-  "name": "\"M5Stack Cardputer\"",
-  "doc": "\"docs.m5stack.com Cardputer PinMap\"",
+  "id": "cardputer",
+  "name": "M5Stack Cardputer",
+  "doc": "docs.m5stack.com Cardputer PinMap",
   "panel_bus": "HB_PANEL_ST7789_SPI",
   "width": "240",
   "height": "135",
@@ -44,5 +44,5 @@
   "kb_in_n": 7,
   "kb_i2c_addr": 0,
   "kb_int": -1,
-  "keys_doc": "\"docs.m5stack.com Cardputer pin map: 74HC138 A2/A1/A0 on G11/G9/G8, Y7..Y0 read on G7/G6/G5/G4/G3/G15/G13, 56 keys = 8 x 7 (read 2026-12-07)\""
+  "keys_doc": "docs.m5stack.com Cardputer pin map: 74HC138 A2/A1/A0 on G11/G9/G8, Y7..Y0 read on G7/G6/G5/G4/G3/G15/G13, 56 keys = 8 x 7 (read 2026-12-07)"
 }

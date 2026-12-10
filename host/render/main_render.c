@@ -811,7 +811,10 @@ static void dump(const char *name)
          * check that reads it here can say so on every board without reading pixels. */
         fprintf(j, "\",\"scope\":\"");
         json_esc(j, hb_appbox_get_scope(hb_appbox_current()));
-        fprintf(j, "\",\"expect\":[");
+        /* The user key's state in the record: a press the harness makes has to be visible
+         * somewhere a check can read it, or "pressable" is a claim about code no one ran. */
+        fprintf(j, "\",\"user_key\":%s", hb_hal_user_key_down() ? "true" : "false");
+        fprintf(j, ",\"expect\":[");
         const char *const *want = expect_for(name, hb_ui_current_app());
         for (int i = 0; want && want[i]; i++) fprintf(j, "%s\"%s\"", i ? "," : "", want[i]);
         fprintf(j, "]}\n");
@@ -1655,6 +1658,14 @@ static void drive_probe(const char *scene)
         setenv("HB_TYPE", keys, 1);
         hb_hal_input_init();
     }
+    /* A gesture is not one key repeated: entering a PIN is a turn, a press, a turn, a press, and a
+     * probe that can only repeat one key cannot ask whether the lock opens. HB_DRIVE_SEQ names the
+     * sequence, one character per input, with the same alphabet HB_DRIVE_KEY uses. */
+    if (getenv("HB_DRIVE_SEQ")) {
+        snprintf(keys, sizeof keys, "%s", getenv("HB_DRIVE_SEQ"));
+        setenv("HB_TYPE", keys, 1);
+        hb_hal_input_init();
+    }
     hb_input_indev_delivered_reset();
     const int before = hb_app_scroll_px();
     lv_obj_t *f0 = lv_group_get_focused(hb_ui_group());
@@ -1676,7 +1687,11 @@ static void drive_probe(const char *scene)
      * turns and five presses that did nothing would print the same sequence, which is the collapse rule 26 is about. */
     uint32_t seen_h = page_body ? visible_text_hash(page_body, 0) : 0;
     seq[0] = 0;
-    for (int t = 0; t < n * 12 + 40; t++) {
+    /* How many handler passes the drive gets. The default was tuned for a press that is one poll long;
+     * a HOLD needs the press to survive 600 ms of tick time, which is more passes than a tap needs, so
+     * HB_DRIVE_TICKS says how many (Q638). */
+    const int ticks = getenv("HB_DRIVE_TICKS") ? atoi(getenv("HB_DRIVE_TICKS")) : (n * 12 + 40);
+    for (int t = 0; t < ticks; t++) {
         lv_tick_inc(10);
         lv_timer_handler();
         const int o = hb_app_scroll_px();
@@ -2007,6 +2022,81 @@ int main(int argc, char **argv)
             settle(200);
             dump(cases[i].name);
         }
+        return 0;
+    }
+
+    // "drivehash <scene>": does a delivered event repaint the panel? The same hash-before and
+    // hash-after the lock probe uses, on any scene, so "the panel does not move" can be answered on a
+    // page that is not the lock (Q638). Prints changed=yes|no and the pixel count that differs.
+    if (argc > 2 && !strcmp(argv[1], "drivehash")) {
+        if (!getenv("HB_DRIVE")) setenv("HB_DRIVE", "1", 1);
+        /* Rule 30, applied to this probe before anything is measured: open the page it names, and refuse if
+         * the page that drew is a different one. The first version of this branch took the name for a label
+         * only, drew whatever the harness had up, and reported five boards of the same page under five
+         * different names. */
+        const char *want_page = argv[2];
+        const bool lock_page = !strcmp(want_page, "lock");
+        if (lock_page) {
+            hb_lock_set_fake(true);
+            hb_ui_show_lock(false);
+        } else {
+            hb_ui_show_home();
+            hb_ui_open_app(want_page);
+        }
+        settle(300);
+        if (!lock_page && strcmp(hb_ui_current_app(), want_page) != 0) {
+            printf("FAIL drivehash names app '%s' and the page that drew is '%s'\n", want_page, hb_ui_current_app());
+            return 1;
+        }
+        char pin0[8] = "";
+        int cur0 = -1;
+        if (lock_page) hb_lock_ui_state(pin0, sizeof pin0, &cur0);
+        const uint32_t h0 = fb_hash();
+        const size_t npx = (size_t)W * H;
+        uint32_t *f0 = (uint32_t *)lv_malloc(npx * 4);
+        if (f0) memcpy(f0, hb_host_display_fb(), npx * 4);
+        dump("drivehash-before");
+        drive_probe(argv[2]);
+        settle(200);
+        const uint32_t h1 = fb_hash();
+        int diff = -1;
+        if (f0) {
+            const uint32_t *f1 = hb_host_display_fb();
+            diff = 0;
+            for (size_t i = 0; i < npx; i++) if (f0[i] != f1[i]) diff++;
+            lv_free(f0);
+        }
+        dump("drivehash-after");
+        /* The state, not only the pixels: on the lock the question is whether the digit the cursor is
+         * on changed, and a highlight repaint is indistinguishable from that in a pixel count. */
+        char pin1[8] = "";
+        int cur1 = -1;
+        if (lock_page) hb_lock_ui_state(pin1, sizeof pin1, &cur1);
+        printf("drivehash|scene=%s|board=%s|hash_before=%08x|hash_after=%08x|changed=%s|px_diff=%d|px_total=%ld|pin_before=%s|pin_after=%s|cur_before=%d|cur_after=%d\n",
+               argv[2], getenv("HB_BOARD") ? getenv("HB_BOARD") : "?", (unsigned)h0, (unsigned)h1,
+               h0 == h1 ? "no" : "yes", diff, (long)npx, pin0, pin1, cur0, cur1);
+        return 0;
+    }
+
+    // "lockboot": the lock reached the way the product reaches it - hb_ui_init() with a PIN set -
+    // and then driven through the input device, not through hb_lock_ui_key(). The "lock" scene below
+    // called hb_ui_show_lock() directly and then fed the pad itself, so it certified a screen whose
+    // focus the boot path had already taken: the same instrument-driving-the-thing-it-measures defect
+    // as the composite frame ((Q635, closed)).
+    if (argc > 1 && !strcmp(argv[1], "lockboot")) {
+        hb_lock_set_fake(true);
+        hb_ui_init();
+        settle(300);
+        const uint32_t h0 = fb_hash();
+        dump("lockboot-before");
+        if (getenv("HB_DRIVE")) drive_probe("lockboot");
+        settle(300);
+        const uint32_t h1 = fb_hash();
+        dump("lockboot-after");
+        lv_obj_t *foc = hb_ui_group() ? lv_group_get_focused(hb_ui_group()) : NULL;
+        printf("lockboot|hash_before=%08x|hash_after=%08x|changed=%s|focus=%s\n",
+               (unsigned)h0, (unsigned)h1, h0 == h1 ? "no" : "yes",
+               foc ? "an object" : "nothing");
         return 0;
     }
 
@@ -2576,6 +2666,60 @@ int main(int argc, char **argv)
             printf("noteprobe|press %d: file='%s' records=%u\n", press, stub_evidence_last_name(),
                    (unsigned)hb_evidence_count());
             printf("noteprobe|body of %s:\n%s\n", stub_evidence_last_name(), stub_evidence_last_body());
+        }
+        return 0;
+    }
+
+    // "shellprobe": item 2 of the 2026-12-10 order. A command that ran and a command that was refused are both
+    // records in the evidence chain, and the dispatcher writes them, not the command. The probe opens the terminal,
+    // presses the one chip the page draws (help, through run()) and types a word no command answers, then prints the
+    // name and body the page handed the writer. Stub declared: hb_evidence_write is the harness stub, so this proves
+    // what the page hands over and says nothing about the bytes on a card - test_evidence.c covers the writer.
+    if (argc > 1 && !strcmp(argv[1], "shellprobe")) {
+        extern void stub_evidence_set_count(size_t n);
+        extern void stub_evidence_set_write_result(hb_result_t r);
+        extern const char *stub_evidence_last_body(void);
+        extern const char *stub_evidence_last_name(void);
+        extern lv_obj_t *hb_app_terminal_input(void);
+        stub_evidence_set_count(0);
+        stub_evidence_set_write_result(HB_OK);
+        hb_ui_show_home();
+        settle(80);
+        hb_ui_open_app("terminal");
+        settle(240);
+        lv_obj_t *ta = hb_app_terminal_input();
+        printf("shellprobe|input field: %s\n", ta ? "found" : "MISSING");
+        /* The chip is found by the word the page puts on it, not by its position in the tree: a button found by
+         * position is a button found by a guess about the bar's layout. */
+        lv_obj_t *chip = NULL;
+        lv_obj_t *root = lv_scr_act();
+        static lv_obj_t *stack[256];
+        int sp = 0;
+        stack[sp++] = root;
+        while (sp > 0 && !chip) {
+            lv_obj_t *o = stack[--sp];
+            if (lv_obj_check_type(o, &lv_label_class)) {
+                const char *t = lv_label_get_text(o);
+                if (t && !strcmp(t, "COMMANDS")) chip = lv_obj_get_parent(o);
+                continue;
+            }
+            for (uint32_t i = 0; i < lv_obj_get_child_cnt(o) && sp < 255; i++) stack[sp++] = lv_obj_get_child(o, i);
+        }
+        printf("shellprobe|command chip: %s\n", chip ? "found" : "MISSING");
+        if (chip) {
+            lv_obj_send_event(chip, LV_EVENT_CLICKED, NULL);
+            settle(120);
+            printf("shellprobe|run file='%s' records=%u\n", stub_evidence_last_name(),
+                   (unsigned)hb_evidence_count());
+            printf("shellprobe|run body: %s", stub_evidence_last_body());
+        }
+        if (ta) {
+            lv_textarea_set_text(ta, "nope");
+            lv_obj_send_event(ta, LV_EVENT_READY, NULL);
+            settle(120);
+            printf("shellprobe|refused file='%s' records=%u\n", stub_evidence_last_name(),
+                   (unsigned)hb_evidence_count());
+            printf("shellprobe|refused body: %s", stub_evidence_last_body());
         }
         return 0;
     }

@@ -60,8 +60,8 @@ int main(int argc, char **argv)
 {
     snprintf(g_dir, sizeof(g_dir), "%s", argc > 1 ? argv[1]
              : (getenv("HB_FIXTURES") ? getenv("HB_FIXTURES") : "../tests/fixtures"));
-    char *ec_key = read_file("manifest-signing.key.pem", NULL);
-    char *rsa_key = read_file("evidence-signing.key.pem", NULL);
+    char *ec_key = read_file("test-only-manifest-signing.key.pem", NULL);
+    char *rsa_key = read_file("test-only-evidence-signing.key.pem", NULL);
 
     const char *image = "HB-FW-IMAGE-0123456789";
     size_t image_len = strlen(image);

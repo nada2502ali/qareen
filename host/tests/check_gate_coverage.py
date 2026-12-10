@@ -31,6 +31,13 @@ def gate_names(root):
     names = set()
     for entry in block.splitlines():
         names |= set(re.findall(r"check_([a-z_]+)\.py", entry.split("--only", 1)[0]))
+        # A gate whose command is a script (`bash repaint_proof.sh`) names no checker in the block, and the
+        # checkers that script runs were therefore counted as unwatched while they ran on every gate pass -
+        # the same shape as a gate that prints green without running anything. Read the script it names.
+        for script in re.findall(r"\bbash ([a-z0-9_]+\.sh)", entry):
+            path = os.path.join(root, "host/render", script)
+            if os.path.exists(path):
+                names |= set(re.findall(r"check_([a-z_]+)\.py", open(path, encoding="utf-8").read()))
     return names
 
 

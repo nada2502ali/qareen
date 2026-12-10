@@ -7,6 +7,7 @@
 #include "hb_caps.h"
 #include "hb_app.h"
 #include "hb_event.h"
+#include "hb_evidence.h"
 #include "hb_ui.h"
 #include <stdio.h>
 #include <stdarg.h>
@@ -120,6 +121,36 @@ static const cmd_t CMDS[] = {
 };
 #define NCMDS (sizeof(CMDS) / sizeof(CMDS[0]))
 
+/* A command that ran and a command that was refused are both records in the evidence chain, not lines in a
+ * log ring that the next boot overwrites. The dispatcher writes the record, never the command: a command that
+ * could write its own audit row is the first thing a hostile or buggy one would use to forge the record that
+ * is meant to catch it, so check_terminal_cmds.py refuses any cmd_* that names the chain.
+ *
+ * The bytes carry the boot id and the uptime, because hb_evidence_write() treats identical bytes as the same
+ * record and returns HB_ERR_ALREADY_RECORDED - a run counter alone would make the first "status" of every boot
+ * the same record as the first "status" of the boot before, and the chain would hold one row where there were
+ * two runs. */
+static uint32_t s_rec_seq;
+
+static void record(const char *name, bool ran, const char *why)
+{
+    const hb_sys_state_t *st = hb_sys_state();
+    char rec[224];
+    const int n = snprintf(rec, sizeof rec, "terminal %s %s%s%s (boot %08lx, uptime %lus, n %lu)\n",
+                           ran ? "run" : "refused", name, why ? ": " : "", why ? why : "",
+                           (unsigned long)hb_boot_id(), (unsigned long)(st ? st->uptime_s : 0),
+                           (unsigned long)++s_rec_seq);
+    if (n <= 0 || (size_t)n >= sizeof rec) {
+        hb_log_write(HB_LOG_WARN, "shell", "%s %s: the record does not fit, not written", ran ? "run" : "refused", name);
+        return;
+    }
+    const hb_result_t r = hb_evidence_write("terminal", rec, (size_t)n, "terminal", NULL, 0);
+    /* The log line stays beside the chain record: the chain is the record of what happened, the log is what
+     * the page can show without a card, and a write that was refused has to be visible where a person looks. */
+    if (r != HB_OK && r != HB_ERR_ALREADY_RECORDED)
+        hb_log_write(HB_LOG_WARN, "shell", "%s %s not in the chain (%d)", ran ? "run" : "refused", name, (int)r);
+}
+
 static void run(const char *name)
 {
     for (size_t i = 0; i < NCMDS; i++) {
@@ -127,13 +158,16 @@ static void run(const char *name)
         if (CMDS[i].perm && !hb_perm_check(CMDS[i].perm)) {
             out("permission denied: %s needs 0x%x\n", name, (unsigned)CMDS[i].perm);
             hb_log_write(HB_LOG_WARN, "shell", "%s denied (perm 0x%x)", name, (unsigned)CMDS[i].perm);
+            record(name, false, "permission denied");
             return;
         }
         hb_log_write(HB_LOG_INFO, "shell", "run %s", name);
+        record(name, true, NULL);
         CMDS[i].fn();
         return;
     }
     out("unknown command: %s\n", name);
+    record(name, false, "unknown command");
 }
 
 /* Q537: the one chip the terminal's bar carries. It goes through the same dispatcher as a typed command, so it is
@@ -146,6 +180,10 @@ static void help_cb(lv_event_t *e) { (void)e; run("help"); }
  * when the page opens, and Enter runs what it holds through the same dispatcher the chips use - so a typed command
  * is the same command, with the same permission check, as a pressed one. */
 static lv_obj_t *s_in;
+
+/* The harness drives the field a person types into, so the record the dispatcher writes is measured from the
+ * page's own act rather than from a string in the source. */
+lv_obj_t *hb_app_terminal_input(void) { return s_in; }
 
 static void in_ready_cb(lv_event_t *e)
 {

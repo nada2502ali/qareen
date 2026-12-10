@@ -24,8 +24,11 @@ idf.py -B build set-target esp32s3
 idf.py -B build build
 ```
 
-Expected: `build/qareen.bin`, roughly 1.4 MB. The app partition is 6 MB, so there is room
-for the phase 2 work.
+Expected: `build/qareen.bin` at 1,738,880 bytes, measured on the T-Embed CC1101 profile at this commit, with a
+20,464-byte bootloader. The app partition is 6,291,456 bytes, so there is room for the phase 2 work - and the
+image-fit gate refuses a build that does not fit the board it is for, so this number moving is a gate failure rather
+than a surprise. (The guide said "roughly 1.4 MB" for a long time; no build in this tree has measured that, and a
+figure nobody re-measured is how a reader ends up unable to tell a good build from a bad one.)
 
 ## 3. Flash
 
@@ -71,10 +74,14 @@ python -m esptool --chip esp32s3 -b 460800 --before default_reset --after hard_r
 
 ## 6. Display
 
-This build renders into an LVGL framebuffer and does not drive a panel: no panel driver is
-compiled in yet. On hardware you will get the serial log and a working system, but a black
-screen until the panel driver for your specific display is added (`main/ui/hb_display.c`,
-`flush_cb`). That is the first hardware task, and it is stated here rather than discovered later.
+The build drives a panel. `components/qareen/interfaces/hb_panel.c` brings up an ST7789 through esp_lcd over SPI
+(`esp_lcd_panel_io_spi` and `esp_lcd_new_panel_st7789`), and `components/qareen/src/ui/hb_display.c` calls
+`hb_panel_init()` and takes its width and height from `hb_panel_width()` and `hb_panel_height()` rather than from a
+constant, so the resolution comes from the active board profile. What is not measured: no panel in this project has
+ever been lit. There is no board, so the code path compiles and is exercised on the host only through the harness's
+own flush, and the panel pins are the manifest's word until someone puts a meter on them (Q644 and the hardware
+checklist in `docs/HARDWARE-VERIFICATION.md`). A build for a board whose manifest names no panel falls back to the
+safe profile, and that fallback is what draws nothing.
 
 ## 7. Known untested paths
 

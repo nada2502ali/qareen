@@ -39,9 +39,9 @@ int main(int argc, char **argv)
     if (mbedtls_pk_setup(&ec, mbedtls_pk_info_from_type(MBEDTLS_PK_ECKEY)) != 0) return 1;
     if (mbedtls_ecp_gen_key(MBEDTLS_ECP_DP_SECP256R1, mbedtls_pk_ec(ec),
                             mbedtls_ctr_drbg_random, &drbg) != 0) return 1;
-    snprintf(path, sizeof(path), "%s/manifest-signing.key.pem", dir);
+    snprintf(path, sizeof(path), "%s/test-only-manifest-signing.key.pem", dir);
     if (write_pem(path, &ec, 0)) return 1;
-    snprintf(path, sizeof(path), "%s/manifest-signing.pub.pem", dir);
+    snprintf(path, sizeof(path), "%s/test-only-manifest-signing.pub.pem", dir);
     if (write_pem(path, &ec, 1)) return 1;
     mbedtls_pk_free(&ec);
 
@@ -50,9 +50,9 @@ int main(int argc, char **argv)
     if (mbedtls_pk_setup(&rsa, mbedtls_pk_info_from_type(MBEDTLS_PK_RSA)) != 0) return 1;
     if (mbedtls_rsa_gen_key(mbedtls_pk_rsa(rsa), mbedtls_ctr_drbg_random, &drbg,
                             3072, 65537) != 0) return 1;
-    snprintf(path, sizeof(path), "%s/evidence-signing.key.pem", dir);
+    snprintf(path, sizeof(path), "%s/test-only-evidence-signing.key.pem", dir);
     if (write_pem(path, &rsa, 0)) return 1;
-    snprintf(path, sizeof(path), "%s/evidence-signing.pub.pem", dir);
+    snprintf(path, sizeof(path), "%s/test-only-evidence-signing.pub.pem", dir);
     if (write_pem(path, &rsa, 1)) return 1;
     mbedtls_pk_free(&rsa);
 

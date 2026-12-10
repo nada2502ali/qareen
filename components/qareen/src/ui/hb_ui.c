@@ -1567,13 +1567,21 @@ void hb_ui_init(void)
     }
 
 
-    if (hb_lock_is_set()) hb_ui_show_lock(false);
+    const bool locked = hb_lock_is_set();
+    if (locked) hb_ui_show_lock(false);
     else page_show(s_home);
     hb_display_attach_group(s_group);
-    // Start the cursor on the first tile that can open, so a board with an
-    // encoder has something focused the moment the launcher appears.
-    lv_obj_t *first = hb_screen_home_first();
-    if (first) lv_group_focus_obj(first);
+    /* Start the cursor on the first tile that can open, so a board with an encoder has something
+     * focused the moment the launcher appears - but only when the launcher is what is up. With the
+     * lock showing, this focused a tile behind the overlay: the lock page had already put the cursor
+     * on its own pad (screen_lock.c), and this took it away to an object the overlay hides, so LVGL
+     * delivered every turn and press to something invisible and the screen took no input at all
+     * ((Q635, closed)). The lock page owns its own focus. */
+    if (locked) hb_lock_ui_focus();
+    else {
+        lv_obj_t *first = hb_screen_home_first();
+        if (first) lv_group_focus_obj(first);
+    }
     s_tick = lv_timer_create(tick_cb, 500, NULL);
     events_subscribe();   /* Q477: the bus has a consumer from here on */
     (void)s_tick;

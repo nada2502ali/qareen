@@ -121,8 +121,8 @@ int main(void)
     hb_config_set_str("case", "CEREMONY-1");
     hb_trust_init();
 
-    char *pub = slurp("../tests/fixtures/manifest-signing.pub.pem");
-    char *priv = slurp("../tests/fixtures/manifest-signing.key.pem");
+    char *pub = slurp("../tests/fixtures/test-only-manifest-signing.pub.pem");
+    char *priv = slurp("../tests/fixtures/test-only-manifest-signing.key.pem");
     check("the fixtures' key pair is readable", pub && priv);
     if (!pub || !priv) { printf("test_ceremony: %d checks, %d failed\n", checks, fails); return 1; }
 

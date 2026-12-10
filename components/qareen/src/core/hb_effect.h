@@ -92,6 +92,11 @@ const char *hb_effect_drop_name(hb_effect_drop_t why);
 uint32_t hb_effect_record_drops(hb_effect_drop_t why);
 hb_result_t hb_effect_record_build(char *out, size_t cap, const hb_effect_record_fields_t *f, size_t *len);
 
+/* How many outcome records this boot has written: the mission page's record carries it, so a reader counting
+ * effects in the chain does not have to take the page's word for the number. Zero in a host build, where there is
+ * no card to write to. */
+uint32_t hb_effect_recorded_count(void);
+
 /* HB_OK and *len set, HB_ERR_CAP when the record does not fit cap, HB_ERR_ARG for a null buffer or fields. */
 
 // Gate, run, record. Returns the gate's refusal as HB_ERR_PERM without running

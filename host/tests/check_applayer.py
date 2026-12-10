@@ -34,7 +34,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 RENDER = os.path.join(HERE, "..", "render", "render")
 RENDER_CRYPTO = os.path.join(HERE, "..", "render", "render-crypto")
 MINT = os.path.join(HERE, "hb-token-mint")
-KEY = os.path.join(HERE, "fixtures", "manifest-signing.key.pem")
+KEY = os.path.join(HERE, "fixtures", "test-only-manifest-signing.key.pem")
 
 # name, options pressed, env, which build, token (effects-hex, session-cap seconds) or
 # None, expected states (one per press), footer prefixes (one per press), expected Level

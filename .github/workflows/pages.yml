@@ -1,11 +1,13 @@
 name: pages
 
-# Publishes the browser flasher. GitHub Pages does not publish from a private
-# repository on the Free plan: this workflow is the whole delivery, and it
-# needs the repository public (or a plan that allows private Pages). Nothing
+# Publishes the browser installer in site/. GitHub Pages does not publish from a
+# private repository on the Free plan: this workflow is the whole delivery, and
+# it needs the repository public (or a plan that allows private Pages). Nothing
 # else has to change when that setting does.
-# Published when there is something to publish: a release tag, or on request. The flasher does not
-# change between commits, and publishing it on every push spent minutes on a page nobody re-read.
+#
+# Published when there is something to publish: a release tag, or on request. The
+# installer does not change between commits, and publishing it on every push spent
+# minutes on a page nobody re-read.
 on:
   push:
     tags: [ 'v*' ]
@@ -29,18 +31,36 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
-      - name: Fetch the factory image beside the manifest
-        # Q447: the manifest used to name the release asset by URL, which carried the account. The path is
-        # relative now, so the asset has to be in the artifact next to it or the flasher fails at its last
-        # step for the person who came to flash. This runs on the tag trigger the workflow already has, so
-        # the release exists when it runs.
+
+      - name: Put the release image beside its manifest, and stamp the version
+        # The manifest used to name the release asset by URL, which carried the account. The
+        # path is relative now, so the asset has to sit next to the manifest or the installer
+        # fails at its last step for the person who came to flash.
+        #
+        # The version the page shows is the tag this ran on, written into the same manifest the
+        # installer reads, so the number on the page and the number being written cannot
+        # disagree. site/stamp.py refuses anything that is not a version, which is what keeps a
+        # manual dispatch on a branch from stamping "main" into a release page.
+        #
+        # One board today, because one board profile is in the firmware. A second board is a row
+        # in site/boards.json, a manifest beside it, and one more fetch here: site/README.md.
         run: |
-          set -e
-          curl -fsSL -o pages/qareen-factory.bin \
-            "${{ github.server_url }}/${{ github.repository }}/releases/download/${GITHUB_REF_NAME}/qareen-factory.bin"
-          test -s pages/qareen-factory.bin
+          set -euo pipefail
+          board=t-embed-cc1101
+          dest="site/boards/$board"
+          if [ "${GITHUB_REF_TYPE:-}" = "tag" ]; then
+            ver="${GITHUB_REF_NAME#v}"
+            curl -fsSL -o "$dest/qareen-factory.bin" \
+              "${{ github.server_url }}/${{ github.repository }}/releases/download/${GITHUB_REF_NAME}/qareen-factory.bin"
+            test -s "$dest/qareen-factory.bin"
+            python3 site/stamp.py "$dest/manifest.json" "$ver"
+          else
+            echo "::warning::not a tag: publishing with the manifest's own version and no image beside it."
+          fi
+          ls -l "$dest"
+
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: pages
+          path: site
       - id: deploy
         uses: actions/deploy-pages@v4

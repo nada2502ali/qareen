@@ -60,7 +60,21 @@ static bool s_unlocked;
  * with CONSOLE_WRITE's authority being presence it is a standing grant on the AP, the trust key and the baseline.
  * Five minutes of no input, because the case that matters is the person who walks away without typing anything. */
 static uint64_t s_last_line_ms;
-static uint64_t console_now_ms(void) { return (uint64_t)(esp_timer_get_time() / 1000); }
+#ifdef HB_HOST_BUILD
+/* (Q640, closed): the session seam ages the clock, not the timestamp. It used to backdate s_last_line_ms, which
+ * cannot work on a machine that has not been up for the age being asked for - the hook clamped to 1,
+ * a timestamp a moment ago, and the session read as fresh. The suite then measured the host's uptime
+ * instead of the timeout, and went red on any host up for less than five minutes. */
+static uint64_t s_clock_skew_ms;
+#endif
+static uint64_t console_now_ms(void)
+{
+#ifdef HB_HOST_BUILD
+    return (uint64_t)(esp_timer_get_time() / 1000) + s_clock_skew_ms;
+#else
+    return (uint64_t)(esp_timer_get_time() / 1000);
+#endif
+}
 static void console_session_end(void)
 {
     if (!s_unlocked) return;
@@ -70,12 +84,9 @@ static void console_session_end(void)
     hb_lock_presence_clear();
 }
 #ifdef HB_HOST_BUILD
-/* A host seam, named: a suite cannot sit still for five minutes to watch a session end. */
-void hb_console_session_age_for_test(uint32_t ms)
-{
-    const uint64_t now = console_now_ms();
-    s_last_line_ms = (now > (uint64_t)ms) ? now - (uint64_t)ms : 1;
-}
+/* A host seam, named: a suite cannot sit still for five minutes to watch a session end. It moves the
+ * console's clock forward, which is what actually happens on a device and what the timeout measures. */
+void hb_console_session_age_for_test(uint32_t ms) { s_clock_skew_ms += (uint64_t)ms; }
 #endif
 /* The boot state the surface was chosen from, kept so help() can say which recovery this
  * is. Before it, the recovery help told everyone their manifest disowned the image - on a

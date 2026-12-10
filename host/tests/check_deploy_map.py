@@ -1,0 +1,92 @@
+#!/usr/bin/env python3
+"""The deploy step must place each board's own image, and must refuse anything else.
+
+site/deploy_map.py decides which image a board receives. Its whole value is the refusal, so this
+check builds the two cases that matter out of synthetic images - a four-byte ESP header with the
+class in the high nibble of byte 3 - and requires the script to place the right one and to refuse the
+wrong one. A check that only ran the happy path would pass on a script with the comparison removed.
+
+    check_deploy_map.py [--selftest]
+"""
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+SITE = ROOT / "site"
+
+
+def header(mb):
+    codes = {1: 0x0, 2: 0x1, 4: 0x2, 8: 0x3, 16: 0x4}
+    return bytes([0xE9, 0x00, 0x00, (codes[mb] << 4) | 0x0F]) + b"\x00" * 60
+
+
+def run(assets, version="0.4.0"):
+    return subprocess.run([sys.executable, str(SITE / "deploy_map.py"), str(assets), version],
+                          capture_output=True, text=True)
+
+
+def main(argv):
+    boards = json.loads((SITE / "boards.json").read_text(encoding="utf-8"))["boards"]
+    avail = [b for b in boards if b.get("status") == "available"]
+    fails = []
+
+    for b in avail:
+        if not b.get("flash_mb"):
+            fails.append("%s is offered with no flash class declared" % b["id"])
+        if not (SITE / b.get("manifest", "missing")).exists():
+            fails.append("%s has no manifest in the tree" % b["id"])
+    classes = sorted({b["flash_mb"] for b in avail if b.get("flash_mb")})
+
+    tmp = Path(tempfile.mkdtemp())
+    try:
+        good = tmp / "good"
+        good.mkdir()
+        for mb in classes:
+            (good / ("qareen-factory-%dmb.bin" % mb)).write_bytes(header(mb))
+        r = run(good)
+        if r.returncode != 0:
+            fails.append("a correct set of images was refused: %s" % (r.stderr or r.stdout).strip())
+        # the script writes into the tree on purpose; this check puts the tree back
+        for b in avail:
+            placed = SITE / b.get("manifest", "missing")
+            if placed.exists():
+                (placed.parent / "qareen-factory.bin").unlink(missing_ok=True)
+
+        for mb in classes:
+            bad = tmp / ("bad%d" % mb)
+            bad.mkdir()
+            for other in classes:
+                (bad / ("qareen-factory-%dmb.bin" % other)).write_bytes(
+                    header(mb if other == mb else other))
+            # the image named for this class carries another class's header
+            wrong = [c for c in classes if c != mb]
+            if not wrong:
+                continue
+            (bad / ("qareen-factory-%dmb.bin" % mb)).write_bytes(header(wrong[0]))
+            r = run(bad)
+            for b in avail:
+                placed = SITE / b.get("manifest", "missing")
+                if placed.exists():
+                    (placed.parent / "qareen-factory.bin").unlink(missing_ok=True)
+            if r.returncode == 0:
+                fails.append("a %d MB asset carrying a %d MB header was accepted" % (mb, wrong[0]))
+            elif "header" not in (r.stderr or ""):
+                fails.append("the refusal for a %d MB mismatch did not name the header" % mb)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+    if fails:
+        for f in fails:
+            print("check_deploy_map: " + f)
+        return 1
+    print("check_deploy_map: %d board(s) over %d flash class(es); a right image is placed and a "
+          "wrong-class header is refused by name" % (len(avail), len(classes)))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

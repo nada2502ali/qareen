@@ -1,0 +1,14 @@
+# Boards whose flash size the tree does not carry yet. The check refuses a board that is in neither
+# the manifests' flash_mb nor this file, so a new board cannot arrive unchecked; and it refuses a line
+# here for a board that no longer has a manifest, so this list can only shrink.
+#
+# Why they are here: none of the six manifests carries flash_mb. The device build targets one flash
+# size (CONFIG_ESPTOOLPY_FLASHSIZE), which is the build's target and not a per-board fact, and the
+# 29-board table the fit question is really about lives outside this tree. The app half of the check
+# runs for all six today; the layout half cannot, and says so by name rather than passing.
+cardputer          | no flash_mb in the manifest; the 29-board table is not in this tree
+safe-s3            | no flash_mb in the manifest; the 29-board table is not in this tree
+t-deck             | no flash_mb in the manifest; the 29-board table is not in this tree
+t-display-s3       | no flash_mb in the manifest; the 29-board table is not in this tree
+t-embed-cc1101     | no flash_mb in the manifest; the 29-board table is not in this tree
+t-embed            | no flash_mb in the manifest; the 29-board table is not in this tree

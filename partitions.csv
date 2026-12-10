@@ -3,14 +3,18 @@
 nvs,        data, nvs,      0x9000,    0x6000,
 otadata,    data, ota,      0xf000,    0x2000,
 phy_init,   data, phy,      0x11000,   0x1000,
-# C01: the NVS encryption keys live in their own partition, which is the shape ESP-IDF
-# requires for NVS encryption and the only place a key that protects the settings store can
-# be kept. It sits in the gap between phy_init and ota_0, so no existing partition moves and
-# nothing on a provisioned device is erased: the erase cost is zero today, and it will not be
-# zero once units are in the field, which is why the row lands now rather than later.
-# NVS encryption itself is NOT enabled here (CONFIG_NVS_ENCRYPTION stays off); this is the
-# layout the decision needs, and turning it on is a separate, explicit change.
-nvs_keys,   data, nvs_keys, 0x12000,   0x1000,
+# C02: this row was an nvs_keys partition (C01) for the key-partition scheme of NVS encryption. The
+# decision is HMAC-based derivation instead: the key is computed at runtime from an eFuse HMAC_UP key
+# that software can use and never read, so no key partition is used at all. The 4 KB stays and its
+# purpose changes - it is the DS key blob store, 1200 to 1600 bytes of signing identity that has to
+# survive a reflash and an OTA. Losing it does not weaken the device, it ends its identity: the
+# evidence chain can only restart, which is the one failure this design exists to prevent.
+ds_key,     data, 0x40,     0x12000,   0x1000,
 ota_0,      app,  ota_0,    0x20000,   0x600000,
 ota_1,      app,  ota_1,    0x620000,  0x600000,
-storage,    data, fat,      0xC20000,  0x3D0000,
+# C02: the internal FAT volume is flagged encrypted, so evidence exported to it is ciphertext at rest.
+# The flag has to be set before the first encryption pass on a device - changing it afterwards costs a
+# reformat of the volume - which is why it lands now, with no fleet in the field and nothing on the
+# devices. The SD card is not covered by flash encryption at all: it is removable media, and the design
+# says so rather than implying otherwise.
+storage,    data, fat,      0xC20000,  0x3D0000,  encrypted,

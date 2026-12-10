@@ -15,6 +15,11 @@ const char *hb_screen_home_more_key(void);
 /* The device lock: verify mode, or set mode which asks for the PIN twice. */
 void hb_screen_lock_build(lv_obj_t *parent, bool set_mode);
 void hb_lock_ui_key(uint32_t key);
+/* The pad's digits and cursor, so a check asserts the state a person sees, not that pixels moved. */
+void hb_lock_ui_state(char *digits, size_t n, int *cur);
+/* Put the cursor back on the lock's pad: the shell attaches the group after the lock builds, which
+ * leaves the group with nothing focused and every turn delivered to nobody ((Q635, closed)). */
+void hb_lock_ui_focus(void);
 void hb_screen_settings_build(lv_obj_t *parent);
 
 /* the token row's sentence, made checkable: the token row reads a mask, the tap reveals it for this visit, and

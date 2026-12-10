@@ -121,10 +121,37 @@ def main():
               "a hand-typed tally in a checkable file is a count nothing can fail on")
     else:
         (AUDIT / "verdicts.txt").write_text(before, encoding="utf-8")
+    # The open register's second line is a count about the rows below it, so gen_register writes it. If the file on
+    # disk carried a different number, someone typed it, and the page and the ledger were then two counts of one thing
+    # taken at different moments - the exact state that read 225, 224 and 233 on 2026-12-10.
+    header_before = (AUDIT / "register-open.txt").read_text(encoding="utf-8").splitlines()
+    header_before = header_before[1] if len(header_before) > 1 else ""
     gen = subprocess.run([sys.executable, str(AUDIT / "gen_register.py")], capture_output=True, text=True)
     if gen.returncode != 0:
         print("check_register: gen_register.py failed: %s" % (gen.stderr or gen.stdout).strip())
         return 1
+    # The CLAIMS summary line is the same defect one document over: a tally typed beside the rows it counts. It is
+    # written by gen_claims.py, and a file whose line the generator had to correct was typed.
+    claims_before = (AUDIT.parent / "CLAIMS.md").read_text(encoding="utf-8")
+    gc = subprocess.run([sys.executable, str(AUDIT / "gen_claims.py")], capture_output=True, text=True)
+    if gc.returncode != 0:
+        print("check_register: gen_claims.py failed: %s" % (gc.stderr or gc.stdout).strip())
+        return 1
+    claims_after = (AUDIT.parent / "CLAIMS.md").read_text(encoding="utf-8")
+    if claims_before != claims_after:
+        bad = 1
+        was = [l for l in claims_before.splitlines() if l[:1].isdigit() and " claims: " in l]
+        now = [l for l in claims_after.splitlines() if l[:1].isdigit() and " claims: " in l]
+        print("check_register: the CLAIMS summary line said %r and its rows say %r; it is written from the rows, so a "
+              "hand-typed one is a count nothing can fail on"
+              % (was[0] if was else "", now[0] if now else ""))
+    header_after = (AUDIT / "register-open.txt").read_text(encoding="utf-8").splitlines()
+    header_after = header_after[1] if len(header_after) > 1 else ""
+    if header_before != header_after:
+        bad = 1
+        print("check_register: the open register's header said %r and its rows number %r; the header is written from "
+              "the rows, so a hand-typed one is a count nothing can fail on"
+              % (header_before.split(":")[-1].split(",")[0], header_after.split(":")[-1].split(",")[0]))
     if "is current" not in gen.stdout:
         bad = 1
         print("check_register: docs/REGISTER.md did not match the ledger and was regenerated; "

@@ -45,7 +45,7 @@ static char *read_file(const char *dir, const char *name)
 int main(int argc, char **argv)
 {
     const char *dir = argc > 1 ? argv[1] : (getenv("HB_FIXTURES") ? getenv("HB_FIXTURES") : "../tests/fixtures");
-    char *key = read_file(dir, "manifest-signing.key.pem");
+    char *key = read_file(dir, "test-only-manifest-signing.key.pem");
     /* A distinct message each run: with MBEDTLS_ECDSA_DETERMINISTIC the nonce is derived
      * from key and hash, so re-signing one message 40 times would produce one length 40
      * times and pin a constant again. Varying the message is what varies (r, s). */

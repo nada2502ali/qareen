@@ -258,11 +258,22 @@ typedef struct {
     hb_key_t key;        /* a discrete key, on boards that have keys */
     char ch;             /* the character, when key == HB_KEY_CHAR */
     bool shift;          /* a shift key is down: the next character is upper case */
+    /* The board's own user key, under the vendor's name. On the LilyGo T-Embed CC1101 the
+     * vendor's README defines BOARD_USER_KEY 6 beside BOARD_PWR_EN 15 and lists the encoder
+     * as INA 4 / INB 5 / KEY 0, its pin map calls it an independent key on GPIO6 sourced to
+     * schematic page 2, and the schematic shows IO6 to SW3. It is read and reported here and
+     * given no action: what the key does is the sheet's decision, and a binding invented in
+     * the HAL would be a second owner of it. */
+    bool user_key;       /* the user key is down now (active low, pull-up on) */
+    bool user_key_edge;  /* it went down since the last poll */
 } hb_input_state_t;
 
 bool hb_hal_input_present(void);
 void hb_hal_input_init(void);
 void hb_hal_input_poll(hb_input_state_t *out);
+/* The user key's state without consuming a poll: the frame record asks this so that reading
+ * the record cannot move the input the probe is driving. */
+bool hb_hal_user_key_down(void);
 
 /* Frames this radio handed us and frames our own callback dropped because the
  * consumer was busy. Radio-level loss cannot be measured from inside the driver

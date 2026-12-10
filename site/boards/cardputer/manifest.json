@@ -1,6 +1,6 @@
 {
-  "name": "Qareen",
-  "version": "0.1.0",
+  "name": "Qareen (M5Stack Cardputer)",
+  "version": "0.4.0",
   "home_assistant_domain": "qareen",
   "new_install_prompt_erase": true,
   "builds": [

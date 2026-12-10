@@ -72,10 +72,33 @@ def baseline():
     return [int(l) for l in p.read_text(encoding="utf-8").split() if l.isdigit()]
 
 
+HEADER = "measured at the tree named in MANIFEST.txt: %d open, counted from the rows below, never carried forward"
+
+
+def write_header(count):
+    """The second line of register-open.txt is a count about the rows below it, so it is written from them.
+
+    It was typed by hand for the whole life of the ledger, and on 2026-12-10 it read 225 while the rows numbered 226 -
+    the page, the header and a grep each said something different. A number beside its own rows is derived or it is a
+    guess; this writes it, and check_register refuses a file whose header it had to correct."""
+    p = AUDIT / "register-open.txt"
+    lines = p.read_text(encoding="utf-8").splitlines()
+    if len(lines) < 2 or not lines[1].startswith("measured at the tree named in MANIFEST.txt:"):
+        return None
+    want = HEADER % count
+    if lines[1] == want:
+        return None
+    was = lines[1]
+    lines[1] = want
+    p.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return was
+
+
 def main():
     open_rows = rows(AUDIT / "register-open.txt")
     closed = close_rows()
     base = baseline()
+    write_header(len(open_rows))
     open_ids = {int(l.split("|")[0].strip()[1:]) for l in open_rows}
     closed_ids = {int(f[0]) for f in closed}
     full = sum(1 for f in closed if len(f) >= 6 and "unknown" not in f[1:6])
