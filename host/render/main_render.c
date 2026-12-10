@@ -832,6 +832,8 @@ static void dump(const char *name)
         }
         fprintf(j, "],\"back\":{\"count\":%d,\"in_group\":%d,\"where\":\"", hb_ui_back_controls(), group_back_members());
         json_esc(j, hb_ui_back_where());
+        fprintf(j, "\",\"declared\":\"");
+        json_esc(j, hb_ui_back_declared());
         fprintf(j, "\"},\"budget\":{\"status\":%d,\"header\":%d,\"actions\":%d,"
                    "\"activity\":%d,\"content\":%d},"
                    "\"rows\":{\"max\":%d,\"drawn\":%d,\"total\":%d,\"paragraph\":%s},"

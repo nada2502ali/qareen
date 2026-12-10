@@ -630,6 +630,7 @@ static void show_list(void)
     /* The page is a child of the screen, not of the app's workspace: the workspace clips its children to its own
      * box, which starts below the strip, and the sheet's page starts under it. stop() deletes it with the app. */
     hb_ui_app_chrome_hide(true);
+    hb_ui_declare_back_place("row");
     s_page = lv_obj_create(lv_screen_active());
     lv_obj_remove_style_all(s_page);
     lv_obj_set_pos(s_page, 0, HB_STRIP_H);

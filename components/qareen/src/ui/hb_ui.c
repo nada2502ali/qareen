@@ -1884,8 +1884,16 @@ lv_obj_t *hb_ui_activity(lv_obj_t *parent)
 /* An app that draws the sheet's own page over the whole panel (the Wi-Fi networks page) takes the shell's app
  * header and strips out of the frame while it is up, so the frame holds one drawing of the page and not two
  * on top of each other. Showing it again puts them back. */
+static const char *s_back_declared = "";
+/* The place a page says its back control is, when it is not the shell's own (header or status row). The record
+ * carries it beside where the control actually is, so a check can tell a control the page put where it said from
+ * one that is somewhere it did not declare. Cleared when the page gives the shell's chrome back. */
+void hb_ui_declare_back_place(const char *where) { s_back_declared = where ? where : ""; }
+const char *hb_ui_back_declared(void) { return s_back_declared; }
+
 void hb_ui_app_chrome_hide(bool hide)
 {
+    if (!hide) s_back_declared = "";
     if (!s_app) return;
     if (hide) lv_obj_add_flag(s_app, LV_OBJ_FLAG_HIDDEN);
     else lv_obj_clear_flag(s_app, LV_OBJ_FLAG_HIDDEN);

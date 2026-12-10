@@ -46,6 +46,14 @@ def main_dir(d, board=""):
             if cnt != 1:
                 bad.append("%s: an application frame has %d back control(s)" % (name, cnt))
                 continue
+            declared = back.get("declared", "")
+            if declared:
+                # Amended: a page that draws the sheet's own page (BACK as its last row) declares where its one
+                # back control is. The control must be exactly there. Zero, two, or a control somewhere the page
+                # did not declare still fail, and a declared frame does not move the board's shell place.
+                if back["where"] != declared:
+                    bad.append("%s: the back control is at %r, the page declared %r" % (name, back["where"], declared))
+                continue
             places[back["where"]] = places.get(back["where"], 0) + 1
         else:
             nonapp += 1
@@ -76,6 +84,10 @@ def selftest():
         ("none-on-app", {"shell": "app", "back": {"count": 0, "where": ""}}, 1),
         ("two-on-app", {"shell": "app", "back": {"count": 2, "where": "header"}}, 1),
         ("good", {"shell": "app", "back": {"count": 1, "where": "header"}}, 0),
+        ("declared-row-ok", {"shell": "app", "back": {"count": 1, "where": "row", "declared": "row"}}, 0),
+        ("declared-row-two", {"shell": "app", "back": {"count": 2, "where": "row", "declared": "row"}}, 1),
+        ("declared-row-none", {"shell": "app", "back": {"count": 0, "where": "", "declared": "row"}}, 1),
+        ("declared-elsewhere", {"shell": "app", "back": {"count": 1, "where": "header", "declared": "row"}}, 1),
         ("launcher", {"shell": "launcher", "back": {"count": 0, "where": ""}}, 0),
         ("boot", {"shell": "boot", "back": {"count": 0, "where": ""}}, 0),
     ]

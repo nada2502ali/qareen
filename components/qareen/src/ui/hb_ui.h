@@ -30,6 +30,8 @@ void hb_ui_after_boot(void);
 void hb_ui_back(void);
 void hb_ui_app_chrome_hide(bool hide);
 void hb_ui_mark_back(lv_obj_t *o, const char *where);
+void hb_ui_declare_back_place(const char *where);
+const char *hb_ui_back_declared(void);
 /* Q668 closed: true while the lock page is the visible page. Back asks this, not hb_lock_is_set(). */
 bool hb_ui_lock_is_up(void);
 void hb_ui_tick(void);
