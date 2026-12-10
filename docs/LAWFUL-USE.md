@@ -46,4 +46,4 @@ If you build one and hand it to somebody, this page goes with it.
 
 This page is a plain statement of intent, not legal advice, and it is not a
 substitute for a lawyer in your jurisdiction. The legal background this project
-worked from, with its own limits stated, is in `docs/RESEARCH/18-egypt-authorisation-and-licensing.md`.
+worked from is recorded in the decision record (`docs/DECISIONS.md`).
