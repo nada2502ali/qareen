@@ -181,6 +181,9 @@ const char *hb_ui_back_where(void)
  * other control; on the launcher and the other pages it stays out of the cycle, where a Back that goes
  * nowhere would only be one more stop. */
 static bool s_back_in_group;
+/* A page that asked for the app chrome to be hidden keeps it hidden while it is the page on screen: showing a page
+ * clears its hidden flag, and that is what put the BLE app's own header and body under the sheet's page. */
+static bool s_chrome_hidden;
 static lv_obj_t *s_back_obj;   /* the control the group holds, whichever one it is */
 
 static lv_obj_t *tagged_back(lv_obj_t *root)
@@ -294,7 +297,9 @@ static void page_show(lv_obj_t *page)
     for (int i = 0; i < HB_UI_PAGE_COUNT; i++) {
         if (!pages[i]) continue;
         if (pages[i] == page) {
-            lv_obj_clear_flag(pages[i], LV_OBJ_FLAG_HIDDEN);
+            /* A page that hid the app chrome keeps it hidden: the sheet's page is drawn above the app's own page,
+             * and showing the app page again would put its header and body back underneath it. */
+            if (!(pages[i] == s_app && s_chrome_hidden)) lv_obj_clear_flag(pages[i], LV_OBJ_FLAG_HIDDEN);
             lv_obj_set_style_opa(pages[i], LV_OPA_TRANSP, 0);
             lv_obj_set_style_translate_x(pages[i], 18, 0);
             lv_anim_t a;
@@ -1967,6 +1972,7 @@ const char *hb_ui_back_declared(void) { return s_back_declared; }
 
 void hb_ui_app_chrome_hide(bool hide)
 {
+    s_chrome_hidden = hide;
     if (!hide) s_back_declared = "";
     if (!s_app) return;
     if (hide) lv_obj_add_flag(s_app, LV_OBJ_FLAG_HIDDEN);
