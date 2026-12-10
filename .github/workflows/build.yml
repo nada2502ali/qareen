@@ -98,6 +98,10 @@ jobs:
     runs-on: ubuntu-22.04
     permissions:
       contents: write
+      # The site is published from main, not from this tag: the github-pages environment refuses a
+      # tag ref. So the release job asks the pages workflow to run on main once the release exists,
+      # which is the only thing that makes a tag end in a deployed site without a click.
+      actions: write
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -119,6 +123,11 @@ jobs:
 
             The site at https://nada2502ali.github.io/qareen/ fetches the class each board declares
             and refuses an image whose header names another class.
+
+      - name: Ask the site to publish this release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --ref main
 
             Compile-verified only. No Qareen image has run on Qareen hardware
             yet. `docs/CLAIMS.md` says which features are UNPROVEN and which are

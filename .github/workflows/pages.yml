@@ -5,18 +5,22 @@ name: pages
 # it needs the repository public (or a plan that allows private Pages). Nothing
 # else has to change when that setting does.
 #
-# It publishes from main, after the build that publishes a release, and reads the
-# release it publishes: which tag, which version, which images. It used to run on
-# the tag itself, and the github-pages environment refuses a tag ref - "Tag
-# "v0.4.0" is not allowed to deploy to github-pages due to environment protection
-# rules" - so every tag deploy was rejected after the site had been created. A
-# workflow_run fires on the default branch and carries the conclusion of the run
-# that triggered it, so the deploy is a branch ref and the version still comes
-# from the release the build just published.
+# It publishes from main and reads the release it publishes: which tag, which
+# version, which images. It used to run on the tag itself, and the github-pages
+# environment refuses a tag ref - "Tag "v0.4.0" is not allowed to deploy to
+# github-pages due to environment protection rules" - so every tag deploy was
+# rejected after the site had been created.
+#
+# It does not run on workflow_run either, though that fires on the default branch:
+# deploy-pages resolves the artifact from the run it was triggered by, so a
+# workflow_run-triggered deploy asked the BUILD run for an artifact named
+# "github-pages", which that run does not have - "No artifacts named "github-pages"
+# were found for this workflow run" - while the pages run had uploaded exactly that
+# artifact itself. The release job in build.yml dispatches this workflow on main
+# after it publishes, so a tag still ends in a deployed site.
 on:
-  workflow_run:
-    workflows: [ "build" ]
-    types: [ completed ]
+  push:
+    branches: [ main ]
   workflow_dispatch:
 
 permissions:
@@ -31,10 +35,6 @@ concurrency:
 
 jobs:
   deploy:
-    # A build that failed published nothing, so there is no release to publish from. A manual
-    # dispatch is allowed through because it is how a release that landed while Pages was off gets
-    # published; the step below still refuses to publish without a release to read.
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-22.04
     environment:
       name: github-pages
