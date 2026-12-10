@@ -360,6 +360,16 @@ h2.step-title {
 
 .choice:disabled:hover { border-color: var(--hair); }
 
+/* Product and board names stay whole. A hyphen is a break opportunity by
+   default, so "ESP32-S3" would split after the hyphen in the largest type on
+   the page, which reads as a typo. These are single words to a reader. */
+.nw { white-space: nowrap; }
+.choice,
+#chip,
+.board-line b,
+ul.profiles b,
+#download-modes b { white-space: nowrap; }
+
 .choice:focus-visible,
 .nav-toggle:focus-visible,
 summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
