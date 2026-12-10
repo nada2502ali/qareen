@@ -621,21 +621,15 @@ static void show_list(void)
     if (!s_body || !s_box) return;
     s_mode = 1;
     lv_obj_t *par = lv_obj_get_parent(s_box);
-    lv_obj_update_layout(par);
     lv_obj_add_flag(s_box, LV_OBJ_FLAG_HIDDEN);
     /* The page sits over the workspace's padding; the workspace must not grow a scroll bar of its own for it. */
     lv_obj_clear_flag(par, LV_OBJ_FLAG_SCROLLABLE);
     if (s_page) lv_obj_delete(s_page);
-    s_page = lv_obj_create(par);
+    /* The page is a child of the screen, not of the app's workspace: the workspace clips its children to its own
+     * box, which starts below the strip, and the sheet's page starts under it. stop() deletes it with the app. */
+    s_page = lv_obj_create(lv_screen_active());
     lv_obj_remove_style_all(s_page);
-    lv_obj_add_flag(s_page, LV_OBJ_FLAG_IGNORE_LAYOUT);
-    /* The page covers the app's whole workspace, padding included: the sheet draws its own margins. */
-    lv_area_t pa;
-    lv_obj_get_coords(par, &pa);
-    /* From the strip's bottom edge to the panel's: the workspace itself starts lower on every panel (the page
-     * budget still reserves the old status bar), and the sheet's page starts under the strip. */
-    lv_obj_set_pos(s_page, (lv_coord_t)-(pa.x1 + lv_obj_get_style_pad_left(par, 0)),
-                   (lv_coord_t)(HB_STRIP_H - (pa.y1 + lv_obj_get_style_pad_top(par, 0))));
+    lv_obj_set_pos(s_page, 0, HB_STRIP_H);
     lv_obj_set_size(s_page, (lv_coord_t)lv_display_get_horizontal_resolution(NULL),
                     (lv_coord_t)(lv_display_get_vertical_resolution(NULL) - HB_STRIP_H));
     lv_obj_clear_flag(s_page, LV_OBJ_FLAG_SCROLLABLE);
@@ -653,7 +647,7 @@ static void stop(void)
     hb_task_cancel(&s_task);
     if (s_poll) { lv_timer_delete(s_poll); s_poll = NULL; }
     if (s_auto_timer) { lv_timer_delete(s_auto_timer); s_auto_timer = NULL; }
-    s_page = NULL;
+    if (s_page) { lv_obj_delete(s_page); s_page = NULL; }
     s_box = s_list = s_bars = s_chart_row = NULL;
     s_body = NULL;
     s_mode = 0;
