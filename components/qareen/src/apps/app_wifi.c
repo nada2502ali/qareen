@@ -520,7 +520,7 @@ static void page_fill(void)
     const int16_t W = (int16_t)lv_obj_get_width(s_page), H = (int16_t)lv_obj_get_height(s_page);
     const lv_font_t *nf = hb_font_for_cell(8), *df = hb_font_for_cell(7);
     const int16_t M = 5, head_h = (int16_t)hb_sheet_head_h(), foot_h = (int16_t)hb_sheet_foot_h();
-    hb_sheet_head(s_page, W, 1, "QAREEN > RADIO > WI-FI", "NETWORKS FOUND", NULL);
+    hb_sheet_head(s_page, W, 1, "QAREEN > RADIO > WI-FI", "NETWORKS FOUND", NULL, df);
     char sect[40];
     snprintf(sect, sizeof sect, "%s - %u NETWORK%s", s_sort == 0 ? "STRONGEST FIRST" : s_sort == 1 ? "A TO Z" : "BY CHANNEL",
              (unsigned)s_view_n, s_view_n == 1 ? "" : "S");
@@ -614,7 +614,7 @@ static void page_fill(void)
     }
     const char *acts[3] = { "END = BACK", "PRESS SELECT", "TURN MOVE" };
     const uint32_t cols[3] = { HB_C_TXT2, HB_C_BLUE, HB_C_TXT2 };
-    hb_sheet_footer(s_page, W, foot_y, acts, cols, 3);
+    hb_sheet_footer(s_page, W, foot_y, acts, cols, 3, df);
 }
 
 /* The access point list is the sheet's networks page, built over the box and in place of it. */

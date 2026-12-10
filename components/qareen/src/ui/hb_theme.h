@@ -15,11 +15,11 @@
 #define HB_C_CYAN      0xB0FC3A
 #define HB_C_BRIGHT    0xB0FC3A
 #define HB_C_TXT       0xE6F0E4   /* ink */
-#define HB_C_TXT2      0x9AAA9F   /* dim: 4.5:1 and over on the glass (check_text.py), thin faces included */
+#define HB_C_TXT2      0xBCCCC0   /* dim: 4.5:1 and over on the glass (check_text.py), thin faces included */
 #define HB_C_OK        0xB0FC3A
 #define HB_C_WARN      0xFF6E40   /* alert */
 #define HB_C_DANGER    0xFF6E40
-#define HB_C_DISABLED  0x8A998E   /* dimmed, still over the 4.5:1 floor */
+#define HB_C_DISABLED  0xB4C4B8   /* dimmed, still over the 4.5:1 floor */
 
 /* The sheet's status strip, in its own numbers: .qr-sb { height: 13px; padding: 0 5px }. One strip
  * serves every screen, so the height and the padding are here rather than in each screen. */

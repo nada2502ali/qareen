@@ -131,7 +131,7 @@ for b in $BOARDS; do
   # Legibility is read from the glass: face size, ink against its own background, and cut strings.
   for t in 01-launcher; do
     [ -e "/tmp/hb-render/$t.layout" ] || continue
-    if ! python3 check_text.py "/tmp/hb-render/$t.layout"; then
+    if ! python3 check_text.py --board "$b" "/tmp/hb-render/$t.layout"; then
       echo "FAIL $b: $t text legibility"
       fail=$((fail+1))
     fi
@@ -160,7 +160,7 @@ for b in $BOARDS; do
       [ -e "$f" ] || continue
       check "$b $(basename "$f" .layout)" "$f" "${f%.layout}.ppm"
     done
-    if [ "$a" = wifi ] && ! python3 check_text.py /tmp/hb-render/app-wifi-results.layout; then
+    if [ "$a" = wifi ] && ! python3 check_text.py --board "$b" /tmp/hb-render/app-wifi-results.layout; then
       echo "FAIL $b: app-wifi-results text legibility"; fail=$((fail+1))
     fi
   done
