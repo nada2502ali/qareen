@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""UI-COPY-01: no user-facing text carries a source identifier or a placeholder.
+"""UI-COPY-01: no RECORDED user-facing text matches one of the shapes below.
+
+Its honest claim is narrow and it is the shapes, not the intent: a source identifier that is not one of these shapes is
+not caught, and three times in one day a frame held a shape nobody had thought of (a constant-case name, a capability
+row id, a register id in a title). Read the frames when the number matters. No user-facing text carries a source identifier or a placeholder.
 
 WHAT THIS CHECKS, AND WHAT IT CANNOT. It reads the frame records the renderer writes, and a frame record holds what the
 renderer recorded. That is not the same as everything on the glass: earlier tonight a drawn note was missing from the
