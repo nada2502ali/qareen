@@ -106,6 +106,11 @@ MIT for our code. No AGPL text is copied from Bruce. MIT-licensed ideas borrowed
 are credited in `NOTICE`. Reason: MIT keeps every option open for the owner, including a later
 choice to publish under something else, and we are not linking any AGPL code.
 
+*Superseded 2026-12-10: the licence of record is Apache License 2.0. The reason is the one this
+decision gave for MIT - it keeps every option open, including publishing under something else -
+and Apache-2.0 adds the patent grant and the change notice that a firmware people flash should
+carry. The text above stays as it was written; `LICENSE` is the licence that applies.*
+
 **D21 - "Working" is defined per app. (closes R21)**
 `docs/PHASES.md` lists, for each application, the no-hardware behaviour and the
 hardware-present behaviour. An app counts as working only when both branches exist.

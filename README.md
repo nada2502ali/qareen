@@ -220,3 +220,11 @@ comes with no warranty.
 See [LICENSE](LICENSE) for the terms and [NOTICE](NOTICE) for the third-party components: LVGL
 (MIT), ESP-IDF (Apache-2.0), and the Montserrat and Font Awesome glyph tables (SIL OFL 1.1).
 Bruce is AGPL-3.0 and was read, not copied.
+
+Two private keys are in the tree, and they are test fixtures:
+`host/tests/fixtures/test-only-evidence-signing.key.pem` and
+`host/tests/fixtures/test-only-manifest-signing.key.pem`. Nothing in the firmware and nothing in
+the build trusts either one: no device key exists to match them (the register carries that gap as
+Q652), and the only readers are the host tests that check signatures. They are here so those tests
+have a fixed key to sign and verify with. They are not credentials for anything, and they have
+never been used against a repository, a service or a board.
