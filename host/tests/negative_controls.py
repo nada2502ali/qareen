@@ -334,6 +334,12 @@ def break_bar_field(root):
     _sub(root, "host/render/main_render.c", '],\\"bar\\":[', '],\\"br\\":[')
 
 
+def break_scrollbar(root):
+    """A container with content below its box draws no bar: both AUTO scrollbar modes in the page shell turned off."""
+    _sub(root, "components/qareen/src/ui/hb_ui.c", "lv_obj_set_scrollbar_mode(w, LV_SCROLLBAR_MODE_AUTO);",
+         "lv_obj_set_scrollbar_mode(w, LV_SCROLLBAR_MODE_OFF);", count=2)
+
+
 def break_auth_record(root):
     """The authorisation record's write result discarded (the count-before-append row2)."""
     _sub(root, "components/qareen/src/core/hb_app.c",
@@ -711,6 +717,8 @@ CONTROLS = {
     "check_rostate.py": {"fix": None, "break": break_rostate},
     "check_lock_back.py": {"fix": None, "break": break_lock_back},
     "check_web_refusals.py": {"fix": None, "break": break_web_refusals},
+    "check_scrollbar.py": {"fix": None, "break": break_scrollbar, "build": True,
+                           "frames": {"boards": ["t-embed"], "args": ["{out}"]}},
     "check_rows.py": {"fix": None, "break": break_rows_field, "build": True,
                       "frames": {"boards": ["t-embed"], "args": ["{board}", "{out}"]}},
     "check_bar.py": {"fix": None, "break": break_bar_field, "build": True,
