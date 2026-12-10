@@ -1,0 +1,9 @@
+# scene@board | event | row | why the event is swallowed today
+# Q618: an event the harness can inject into a path that cannot use it, and the path throws it away instead of handing
+# it off or refusing it visibly. None of these can arise from a person on that board (a keypad has no detent, an encoder
+# has no NEXT key), so this is a consistency defect and a harness hazard rather than a user-facing one. The line comes
+# off when the path acts, hands off, or refuses.
+90-body-handoff@cardputer|detent|Q618|the keypad reader takes the sample, sees no key, and drops the ticks a detent put there
+90-body-handoff@t-embed|next|Q618|with no keypad indev the encoder reports the NEXT key as a press, and ENTER on a body does nothing
+90-body-handoff@t-embed-cc1101|next|Q618|the same path as t-embed: the key becomes a press and the press is swallowed
+90-body-handoff@t-display-s3|next|Q618|the same path again, on a board with no keys and an encoder

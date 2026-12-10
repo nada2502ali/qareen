@@ -17566,6 +17566,19 @@ behaviour. With a detent, the same t-embed pages scroll: `04-mission-caveat` rea
 moved=5 stepped=2` and `90-body-handoff` reads `seq=+22,f`. Every press figure therefore carries the board, the input
 used, and whether delivery was confirmed; a figure without those three is unproven, not measured.
 
+## Rule 29: an event that reaches a page and is swallowed is indistinguishable from a page with nothing to do
+
+A detent delivered to a keypad reader, and a NEXT key delivered to an encoder, both arrive and both vanish. On the glass
+that is the same frame as a page with nothing left to move, and the difference matters to the person holding the device:
+one means the page is finished, the other means the device did not hear them.
+
+This is rule 27 from the other side. There, silence was mistaken for an answer by the instrument; here, silence is what
+the code produces. The rule for every input path and every event: act, hand off, or refuse visibly. Nothing is swallowed.
+
+The boundary is stated, not implied: an event a board cannot physically produce (a detent on a keypad, a NEXT key on an
+encoder) is a consistency defect and a harness hazard, not a user-facing one - and it is still a row, because the harness
+can inject it and the code path will be handed it again.
+
 ## What a plant has to prove
 
 A plant is a deliberate defect that must turn a check red. It is not enough that something goes red: the plant has to

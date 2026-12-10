@@ -118,6 +118,7 @@ TEST_INCS := -I$(GEN_DIR) -I../port/include -I../../components/qareen -I../../co
 GATES := \
   srcset="python3 check_srcset.py" \
   callers="python3 ../tests/check_callers.py" \
+  input-paths="QAREEN_ROOT=../.. python3 ../tests/check_input_paths.py" \
   counts="python3 ../tests/gen_counts.py --check" \
   doc-counts="python3 ../tests/gen_docs_counts.py --check" \
   doc-count-quotes="QAREEN_ROOT=../.. python3 ../tests/check_doc_counts.py" \
