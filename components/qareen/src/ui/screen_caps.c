@@ -193,10 +193,13 @@ void hb_screen_caps_build(lv_obj_t *parent)
     for (uint32_t i = 0; i < HB_CLAIM_COUNT; i++)
         if (hb_claims[i].decision == HB_DEC_STUB) claim_row(parent, &hb_claims[i], two);
 
+    /* Q594 closed: the section is named BUILT and it listed every claim whose decision was not one of the three it
+     * knew about - so a fourth decision, or a fifth, would have been drawn under a heading that claims the code
+     * exists and does its work. The state it draws is named positively now, and anything else falls through to no
+     * row at all rather than into the one heading that would be a lie. Method rule 10. */
     section(parent, "BUILT");
     for (uint32_t i = 0; i < HB_CLAIM_COUNT; i++)
-        if (hb_claims[i].decision != HB_DEC_REFUSED && hb_claims[i].decision != HB_DEC_GATED &&
-            hb_claims[i].decision != HB_DEC_STUB)
+        if (hb_claims[i].decision == HB_DEC_BUILT)
             claim_row(parent, &hb_claims[i], two);
 }
 

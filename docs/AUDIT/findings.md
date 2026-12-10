@@ -17269,3 +17269,23 @@ now reads `run.sh` as the run list and holds it to the same two requirements it 
 assertion on every proof, and no harness outside the list unless NOT-PROOFS declares it. Planted twice: dropping the
 radio proof from `run.sh` brings back "not run by any cbmc step", and dropping its `--unwinding-assertions` brings
 back "a bound that is too small reads like a proof".
+
+## Rule 10 - never gate on the negation of a state you have not enumerated
+
+Name the states you accept, positively, and let everything else fall through. A condition written as the negation of
+one state silently claims that every other state is the one you meant, including the states nobody enumerated and the
+states that mean "cannot check".
+
+The defect this comes from: the mission page drew "provisioned on first use, this date, this key" whenever the trust
+state was *not* unprovisioned. On a device reporting "no card" - a state in which the device cannot check the store at
+all - it drew a date and a fingerprint for a key it had not verified, with an empty key on the glass. The screen told a
+person their key was X while the device did not know what X was.
+
+The sweep, and what it separates. 129 negated comparisons against an `HB_` value in `components/qareen/src`: 79 are
+result codes (`!= HB_OK`, `!= HB_ERR_*`) and 10 are `!= HB_GATE_ALLOW`, where the negation is right because the
+accepted value is the single success one and there is nothing else to enumerate. That leaves 40 state comparisons.
+39 of them have the restrictive branch on the "everything else" side - refuse, warn, clear, hide, return an error - and
+a negation there is the safe direction, because a state nobody enumerated is treated as not proved. One had the
+permissive branch: the capabilities page listed every claim whose decision was not REFUSED, GATED or STUB under the
+heading BUILT, so a fourth decision would have been drawn as built (Q594 closed).
+
