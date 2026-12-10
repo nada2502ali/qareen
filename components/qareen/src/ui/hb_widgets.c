@@ -421,6 +421,15 @@ lv_obj_t *hb_status_bar(lv_obj_t *parent)
      * the fact when it is crowded has kept the wrong fact. */
     s_strip_note = hb_chip(right, "", HB_C_WARN);
     lv_obj_set_user_data(s_strip_note, (void *)"fit");
+    /* The chip is built for a 34 px band: 18 px tall, with the label set in the 15 px face. In the
+     * sheet's 13 px strip that is a line of text with two pixels cut off it, which is what the row
+     * check caught on every panel. The note is strip furniture now, so it takes the strip's face and
+     * a height that is the whole line. */
+    {
+        lv_obj_set_height(s_strip_note, (lv_coord_t)(mf->line_height + 2));
+        lv_obj_t *nl = lv_obj_get_child(s_strip_note, 0);
+        if (nl) lv_obj_set_style_text_font(nl, mf, 0);
+    }
     lv_obj_set_style_bg_opa(s_strip_note, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(s_strip_note, 1, 0);
     lv_obj_set_style_border_color(s_strip_note, hb_hex(HB_C_WARN), 0);
