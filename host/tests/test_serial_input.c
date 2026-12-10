@@ -53,10 +53,13 @@ int main(void)
     st = poll_once();
     check("and the LF after it produces nothing", st.key == HB_KEY_NONE && st.ch == 0);
 
+    /* Up and down are the vocabulary the board's own indev consumes. This suite runs with no board profile, which is the
+     * no-keys case, so they arrive as detents: on t-display-s3 the key form was delivered (delivered=2 of n=0) and moved
+     * nothing, because that board's indev is an encoder. */
     st = feed_one("\x1b[A");
-    check("ESC [ A is up, which is the encoder's PREV", st.key == HB_KEY_PREV);
+    check("ESC [ A is up: a backward detent and the key a keyboard board reads", st.ticks == -1 && st.key == HB_KEY_PREV);
     st = feed_one("\x1b[B");
-    check("ESC [ B is down, which is NEXT", st.key == HB_KEY_NEXT);
+    check("ESC [ B is down: a forward detent and NEXT", st.ticks == 1 && st.key == HB_KEY_NEXT);
     st = feed_one("\x1b[C");
     check("ESC [ C is right, which is PRESS", st.key == HB_KEY_PRESS);
     st = feed_one("\x1b[D");

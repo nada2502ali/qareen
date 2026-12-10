@@ -90,8 +90,21 @@ void hb_hal_input_serial_poll(hb_input_state_t *out)
         if (s_esc == 2) {
             s_esc = 0;
             switch (c) {
-            case 'A': out->key = HB_KEY_PREV;  s_events++; return;
-            case 'B': out->key = HB_KEY_NEXT;  s_events++; return;
+            /* Up and down are whatever the board's own indev consumes: a board with keys takes a discrete key, a board
+             * whose only surface is a wheel or nothing takes a detent. Emitting the key on an encoder board delivers an
+             * event that no indev reads - measured on t-display-s3, where the arrow arrived (delivered=2 of n=0) and moved
+             * nothing, because its indev is an encoder. */
+            /* Up and down carry both vocabularies, because the board decides which indev exists: a board with keys reads
+             * the discrete key, a board whose only surface is a wheel reads the detent. Measured on t-display-s3, whose
+             * indev is an encoder: the key alone was delivered (delivered=2 of n=0) and moved nothing, and the detent moves
+             * focus (what=focus, stepped=1). A board that had both indevs would see the event twice, which is why no
+             * manifest declares both. */
+            case 'A':
+            case 'B':
+                out->key = (c == 'A') ? HB_KEY_PREV : HB_KEY_NEXT;
+                out->ticks = (c == 'A') ? -1 : 1;
+                s_events++;
+                return;
             case 'C': out->key = HB_KEY_PRESS; s_events++; return;
             case 'D': out->key = HB_KEY_BACK;  s_events++; return;
             default:  s_dropped++; continue;
