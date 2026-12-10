@@ -518,7 +518,7 @@ static void stop(void)
 }
 
 static const hb_app_t APP = {
-    .id = "wifi", .name = "Wi-Fi Lab", .summary = "Discovery, channel and signal analysis",
+    .id = "wifi", .name = "Wi-Fi", .summary = "Scans; joins a network",
     .cat = HB_CAT_LAB, .perms = HB_PERM_NET_READ, .icon = "wifi",
     .start = start, .stop = stop, .view = view,
 };

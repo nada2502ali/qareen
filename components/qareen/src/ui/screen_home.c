@@ -148,11 +148,18 @@ static void strip_build(lv_obj_t *parent, const hb_geo_out_t *g, int16_t h, cons
     lv_obj_t *sl = hb_label(bar, scope, HB_C_TXT2, mf);
     lv_obj_set_pos(sl, LC_MARGIN + 8, (lv_coord_t)((h - mf->line_height) / 2));
 
-    /* Right side: the battery, and only when the board measured one. "--" is the honest
-     * figure on a board with no charge reading, and it is the same figure the strip draws on
-     * every other page, so the two cannot disagree. */
+    /* Right side: the battery, and only when the board can measure one AND something did.
+     *
+     * Two conditions, because they are two different facts and only one of them is the HAL's.
+     * The board profile knows what the board has - t-embed-cc1101 declares batt_adc -1, which
+     * is no charge circuit at all - and the HAL only knows what answered. A host build's HAL
+     * answers with a literal and calls it MEASURED, which is how a frame came to draw 78% on a
+     * board with no ADC. Asking the profile first means that figure cannot reach the glass on
+     * any board, whatever a stub returns. */
     char bat[12];
-    if (st && st->battery_src == HB_SRC_MEASURED) snprintf(bat, sizeof bat, "%u%%", (unsigned)st->battery_pct);
+    const hb_board_profile_t *bp = hb_profile_active();
+    const bool has_batt = bp && bp->batt_adc >= 0;
+    if (has_batt && st && st->battery_src == HB_SRC_MEASURED) snprintf(bat, sizeof bat, "%u%%", (unsigned)st->battery_pct);
     else snprintf(bat, sizeof bat, "--");
     lv_obj_t *bl = hb_label(bar, bat, HB_C_TXT2, mf);
     lv_obj_set_pos(bl, (lv_coord_t)(g->w - LC_MARGIN - hb_text_w(bat, mf)),
@@ -183,8 +190,11 @@ static void head_build(lv_obj_t *parent, const hb_geo_out_t *g, int16_t y, const
     }
 }
 
+/* Two lines a cell: the gesture on the first, what it does here on the second. One line could
+ * not hold "PRESS OPEN" in a 56 px cell at the smallest face the tree has, and the fix is the
+ * word count rather than a face the device cannot read at arm's length. */
 static void footer_build(lv_obj_t *parent, const hb_geo_out_t *g, int16_t y, int16_t h,
-                         const char *const *acts, const uint32_t *cols, uint8_t n)
+                         const char *const *keys, const char *const *acts, const uint32_t *cols, uint8_t n)
 {
     const lv_font_t *mf = hb_font_for_cell(g->face->micro.cell_h);
     lv_obj_t *bar = lv_obj_create(parent);
@@ -211,9 +221,11 @@ static void footer_build(lv_obj_t *parent, const hb_geo_out_t *g, int16_t y, int
             lv_obj_set_style_border_side(cell, LV_BORDER_SIDE_LEFT, 0);
             lv_obj_set_style_border_color(cell, hb_hex(0x161A14), 0);
         }
+        const int16_t y1 = (int16_t)((h - 2 * mf->line_height) / 2);
+        lv_obj_t *k = hb_label(cell, keys[i], HB_C_TXT2, mf);
+        lv_obj_set_pos(k, (lv_coord_t)((cw - hb_text_w(keys[i], mf)) / 2), y1);
         lv_obj_t *l = hb_label(cell, acts[i], cols[i], mf);
-        int16_t tw = (int16_t)hb_text_w(acts[i], mf);
-        lv_obj_set_pos(l, (lv_coord_t)((cw - tw) / 2), (lv_coord_t)((h - mf->line_height) / 2));
+        lv_obj_set_pos(l, (lv_coord_t)((cw - hb_text_w(acts[i], mf)) / 2), (lv_coord_t)(y1 + mf->line_height));
     }
 }
 
@@ -284,7 +296,7 @@ void hb_screen_home_build(lv_obj_t *parent)
     /* --- head: the mark, where you are, what this page is, and which page of how many */
     char pos[12];
     snprintf(pos, sizeof pos, "%u/%u", (unsigned)(s_page + 1), (unsigned)s_pages);
-    head_build(parent, &g, status_h, "QAREEN > HOME > LAUNCHER", "APPS", pos);
+    head_build(parent, &g, status_h, "QAREEN > HOME", "APPS", pos);
 
     /* --- the section line names the range this page holds, cut from the list itself */
     {
@@ -382,10 +394,11 @@ void hb_screen_home_build(lv_obj_t *parent)
      * offering a back the page would refuse. */
     {
         static char turn[20];
-        snprintf(turn, sizeof turn, "TURN PAGE %u", (unsigned)((s_page + 1) % s_pages + 1));
-        const char *acts[3] = { "HOLD NONE", "PRESS OPEN", turn };
+        snprintf(turn, sizeof turn, "PAGE %u", (unsigned)((s_page + 1) % s_pages + 1));
+        const char *keys[3] = { "HOLD", "PRESS", "TURN" };
+        const char *acts[3] = { "NONE", "OPEN", turn };
         const uint32_t cols[3] = { HB_C_DISABLED, HB_C_BLUE, HB_C_TXT2 };
-        footer_build(parent, &g, (int16_t)(H - foot_h), foot_h, acts, cols, 3);
+        footer_build(parent, &g, (int16_t)(H - foot_h), foot_h, keys, acts, cols, 3);
         snprintf(s_more_key, sizeof s_more_key, "%s", s_pages > 1 ? "TURN" : "");
     }
 }

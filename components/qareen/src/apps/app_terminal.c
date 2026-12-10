@@ -268,7 +268,7 @@ static lv_obj_t *view(lv_obj_t *parent)
 }
 
 static const hb_app_t APP = {
-    .id = "terminal", .name = "Terminal", .summary = "HB shell with permission-checked commands",
+    .id = "terminal", .name = "Console", .summary = "Permission-checked shell",
     .cat = HB_CAT_SYSTEM, .perms = HB_PERM_SYS_ADMIN, .icon = "terminal", .view = view,
 };
 

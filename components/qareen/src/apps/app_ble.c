@@ -107,7 +107,7 @@ static void stop(void)
 }
 
 static const hb_app_t APP = {
-    .id = "ble", .name = "BLE Lab", .summary = "Nearby BLE advertisers and their signal strength",
+    .id = "ble", .name = "BLE", .summary = "Lists nearby advertisers",
     .cat = HB_CAT_LAB, .perms = HB_PERM_NET_READ, .icon = "ble",
     .stop = stop, .view = view,
 };

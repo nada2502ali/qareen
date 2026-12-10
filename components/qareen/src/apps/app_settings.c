@@ -57,7 +57,7 @@ static lv_obj_t *view(lv_obj_t *parent)
 }
 
 static const hb_app_t APP = {
-    .id = "settings", .name = "Settings", .summary = "Preferences, permissions, storage",
+    .id = "settings", .name = "Settings", .summary = "Preferences and storage",
     .cat = HB_CAT_SYSTEM, .perms = 0, .icon = "settings", .view = view,
 };
 

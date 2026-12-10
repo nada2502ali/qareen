@@ -67,7 +67,7 @@ static lv_obj_t *view(lv_obj_t *parent)
 }
 
 static const hb_app_t APP = {
-    .id = "nfc", .name = "NFC Lab", .summary = "PN532 reader status",
+    .id = "nfc", .name = "NFC", .summary = "Reader status; no polling",
     .cat = HB_CAT_LAB, .perms = HB_PERM_HW_NFC, .icon = "nfc", .view = view,
 };
 

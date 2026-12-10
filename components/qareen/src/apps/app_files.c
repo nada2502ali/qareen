@@ -182,7 +182,7 @@ static lv_obj_t *view(lv_obj_t *parent)
 }
 
 static const hb_app_t APP = {
-    .id = "files", .name = "Files", .summary = "Case and export storage browser",
+    .id = "files", .name = "Files", .summary = "Case and export storage",
     .cat = HB_CAT_SYSTEM, .perms = HB_PERM_STORAGE_R, .icon = "files", .view = view,
 };
 

@@ -713,7 +713,7 @@ static lv_obj_t *view(lv_obj_t *parent)
 }
 
 static const hb_app_t APP = {
-    .id = "mission", .name = "Mission Center", .summary = "Assessment scope, confirmation, evidence",
+    .id = "mission", .name = "Missions", .summary = "Scope, confirm, evidence",
     .cat = HB_CAT_OFFENSIVE, .perms = HB_PERM_STORAGE_W, .icon = "mission",
     // Creating a scope is the act that unlocks everything else, so this screen
     // carries the token install step and cannot require a token or a confirmation
