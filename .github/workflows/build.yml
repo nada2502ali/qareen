@@ -45,7 +45,15 @@ jobs:
 
       - name: Version stamp
         shell: bash
-        run: echo "QAREEN_VER=${GITHUB_REF_NAME}-${GITHUB_SHA::7}" >> $GITHUB_ENV
+        # The image has to name its commit, and nothing in this workflow wrote that header: the local
+        # build gets it from host/tests/device_build.sh, which the workflow never calls. Without it CMake
+        # stops at components/qareen/CMakeLists.txt:13 with "no hb_build.h", which is exactly what the
+        # first run of this job said. gen_build.py writes it into the build's own output directory and
+        # HB_GEN_INCLUDE points the component at it; it refuses a tree it cannot name, by design.
+        run: |
+          echo "QAREEN_VER=${GITHUB_REF_NAME}-${GITHUB_SHA::7}" >> $GITHUB_ENV
+          python3 host/tests/gen_build.py --out build/gen
+          echo "HB_GEN_INCLUDE=$PWD/build/gen" >> $GITHUB_ENV
 
       - name: Build
         shell: bash
