@@ -244,6 +244,48 @@ def break_web_refusals(root):
          'return refuse(r, "401 Unauthorized", why, &s_refused_perm);')
 
 
+def break_app_list(root):
+    """Q303 put back: the terminal's `apps` command lists the registry without asking whether the board can back an
+    app - the one question the launcher already asks."""
+    _sub(root, "components/qareen/src/apps/app_terminal.c", "!hb_caps_app_available(a->id) ?", "0 ?")
+
+
+def break_doc_counts(root):
+    """Q312 put back: a design document quotes a suite's check count as if it were current."""
+    p = root / "docs/AUTH/scope-token.md"
+    p.write_text(p.read_text(encoding="utf-8") + "\nThe suite runs 107 checks today.\n", encoding="utf-8")
+
+
+def break_boot_literal(root):
+    """Q396 put back, the invented figure: a probe writes a millisecond count nothing measured."""
+    _sub(root, "components/qareen/src/ui/screen_boot.c", "case 4: *ms = 0;  return STEP_SKIP;",
+         "case 4: *ms = 31; return STEP_SKIP;")
+
+
+def break_boot_print(root):
+    """Q396 put back, the gate on printing: a duration prints for any OK step, measured or not."""
+    _sub(root, "components/qareen/src/ui/screen_boot.c", "st == STEP_OK && ms > 0", "st == STEP_OK")
+
+
+def break_scratch(root):
+    """Q623 put back: the harness makes its scratch volume and never removes it. The check runs the copy's render,
+    so the copy is rebuilt."""
+    _sub(root, "host/render/main_render.c", "    atexit(remove_card_root);\n", "")
+
+
+def break_app_scope(root):
+    """Q629 put back: the Wi-Fi lab fills the scope slot with its mode, so 'RX ONLY' is drawn in two slots and the
+    scope slot says a word the tree's scope vocabulary does not produce."""
+    _sub(root, "components/qareen/src/apps/app_wifi.c", 'hb_appbox_begin(parent, hb_perm_name(HB_PERM_NET_READ), "wifi")',
+         'hb_appbox_begin(parent, mode_chip(), "wifi")')
+
+
+def break_repaint(root):
+    """Q635 put back: the encoder reader reports no detents to LVGL, so a turn reaches the input device (it counts as
+    delivered) and the page never moves."""
+    _sub(root, "components/qareen/src/ui/hb_input_indev.c", "    data->enc_diff = o->ticks;", "    data->enc_diff = 0;")
+
+
 def break_auth_record(root):
     """The authorisation record's write result discarded (the count-before-append row2)."""
     _sub(root, "components/qareen/src/core/hb_app.c",
@@ -619,6 +661,12 @@ CONTROLS = {
     "check_rostate.py": {"fix": None, "break": break_rostate},
     "check_lock_back.py": {"fix": None, "break": break_lock_back},
     "check_web_refusals.py": {"fix": None, "break": break_web_refusals},
+    "check_app_list.py": {"fix": None, "break": break_app_list},
+    "check_doc_counts.py": {"fix": None, "break": break_doc_counts},
+    "check_boot_steps.py": {"fix": None, "break": [break_boot_literal, break_boot_print]},
+    "check_scratch.py": {"fix": None, "break": break_scratch, "build": True},
+    "check_app_scope.py": {"fix": None, "break": break_app_scope, "build": True},
+    "check_repaint.py": {"fix": None, "break": break_repaint, "build": True},
     "check_token_display.py": {"fix": None, "break": break_token_display},
     "check_auth_record.py": {"fix": None, "break": break_auth_record},
     "check_chain_reload.py": {"fix": None, "break": break_chain_reload},
