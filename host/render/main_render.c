@@ -305,6 +305,22 @@ static int group_reachable(void)
     return n;
 }
 
+/* Q612: what a press did, in the words the probe reports it in. A hash of every visible label's text is the page's
+ * identity: the mission screen's counter changes when a press turns the page, and nothing else on that screen does. */
+static uint32_t text_hash(uint32_t h, const char *t)
+{
+    for (; t && *t; t++) h = h * 31u + (uint8_t)*t;
+    return h;
+}
+
+static uint32_t visible_text_hash(lv_obj_t *o, uint32_t h)
+{
+    if (!o || lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN)) return h;
+    if (lv_obj_check_type(o, &lv_label_class)) h = text_hash(h, lv_label_get_text(o));
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) h = visible_text_hash(lv_obj_get_child(o, i), h);
+    return h;
+}
+
 static const char *const W_CAPS_LIST[] = { "CAPABILITIES", "REFUSED", NULL };
 static const char *const W_CAPS_REFUSED[] = { "C17", "REFUSED", "WHAT IT NEEDS", NULL };
 static const char *const W_CAPS_GATED[] = { "C31", "GATED", NULL };
@@ -2504,17 +2520,44 @@ int main(int argc, char **argv)
                 hb_input_indev_init_for(hb_profile_by_id(getenv("HB_BOARD")));
                 hb_input_indev_attach_group(hb_ui_group());
                 const int before = hb_app_scroll_px();
+                lv_obj_t *f0 = lv_group_get_focused(hb_ui_group());
+                /* The page's own body, not the whole screen: the status strip's clock and counters tick between the
+                 * two samples, and a hash that includes them says "the page changed" on every scene. */
+                lv_obj_t *page_body = hb_app_body_last();
+                const uint32_t h0 = page_body ? visible_text_hash(page_body, 0) : 0;
                 for (int t = 0; t < n * 12 + 40; t++) { lv_tick_inc(10); lv_timer_handler(); }
                 const int after = hb_app_scroll_px();
                 lv_obj_t *f = lv_group_get_focused(hb_ui_group());
+                const uint32_t h1 = page_body ? visible_text_hash(page_body, 0) : 0;
+                /* Four outcomes, and "nothing happened" is the only failure: a press that leaves the page and a press
+                 * that does nothing are opposite results, and a line that reports only the offset calls them the same
+                 * thing. */
+                const bool scrolled = after != before;
+                const bool focus_moved = f != NULL && f != f0;
+                bool focus_visible = false;
+                if (f) {
+                    lv_area_t a;
+                    lv_obj_get_coords(f, &a);
+                    const int32_t top = hb_app_body_last() ? lv_obj_get_coords(hb_app_body_last(), &a), lv_area_get_height(&a) : 0;
+                    lv_obj_get_coords(f, &a);
+                    focus_visible = a.y1 >= 0 && a.y2 <= (int32_t)lv_display_get_vertical_resolution(NULL) && top >= 0;
+                }
+                /* Where a page has no measured body there is no page identity to compare, and the status strip's
+                 * clock would answer "changed" on every scene: that is reported as unknown, not as a page turn. */
+                const bool page_known = page_body != NULL;
+                const bool page_changed = page_known && h1 != h0;
+                const char *what = scrolled ? "scrolled" : page_changed ? "page" : focus_moved ? "focus"
+                                 : (page_known ? "nothing" : "nothing(no body)");
                 /* A file, not stdout: a scene's stdout is not the harness's to write to, and a probe line that
                  * lands nowhere is worse than no probe. One line per run, appended. */
                 FILE *df = fopen("/tmp/hb-render/drive.txt", "a");
                 if (df) {
-                    fprintf(df, "drive|scene=%s|board=%s|key=next|n=%d|before=%d|after=%d|moved=%s|focus=%s|g=%d|fy=%d|bodyh=%d\n",
+                    fprintf(df, "drive|scene=%s|board=%s|key=next|n=%d|before=%d|after=%d|what=%s|scrolled=%s|page=%s|focus=%s|focus_visible=%s|g=%d|fy=%d|bodyh=%d\n",
                             SCENES[i].name, getenv("HB_BOARD") ? getenv("HB_BOARD") : "?",
-                            n, before, after, after != before ? "yes" : "no",
-                            f ? (lv_obj_check_type(f, &lv_label_class) ? lv_label_get_text(f) : "(box)") : "(none)",
+                            n, before, after, what,
+                            scrolled ? "yes" : "no", page_known ? (page_changed ? "yes" : "no") : "unknown",
+                            focus_moved ? "yes" : "no",
+                            focus_visible ? "yes" : "no",
                             hb_ui_group() ? (int)lv_group_get_obj_count(hb_ui_group()) : 0,
                             f ? (int)lv_obj_get_y(f) : -1,
                             hb_app_body_last() ? (int)lv_obj_get_height(hb_app_body_last()) : -1);
