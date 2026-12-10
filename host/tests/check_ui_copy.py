@@ -58,9 +58,16 @@ def violations(records):
         board = d.get("board", "?")
         scene = os.path.basename(path)[:-len(".layout")]
         texts = [t.get("t", "") for t in d.get("texts", [])]
+        # A word drawn in a badge or a cell is recorded as a rect, not as a text: the launcher's tile badges carry
+        # "UNPROV" and never appeared in the text list, so this gate read zero while a truncated word was on the
+        # launcher on every board. Every drawn string counts, wherever the record files it.
         # The record must not have drawn a note it does not list.
         if d.get("note") and not d.get("note_drawn"):
             out.append((scene, board, "<note drawn but not recorded>", "a drawn note missing from the record"))
+        for r in d.get("rects", []) or []:
+            rt = r.get("t") if isinstance(r, dict) else None
+            if rt and rt not in texts:
+                texts.append(rt)
         for t in texts:
             if not t or t in ALLOW:
                 continue
