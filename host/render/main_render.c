@@ -1030,8 +1030,12 @@ static void scene_handoff(lv_obj_t *parent)
 {
     const int row = hb_app_row_h();
     /* Three rows in a body eight pixels short of them: the first press scrolls the body to its end and the second has
-     * nowhere to go, so the line shows both halves of the handoff inside a press budget anyone can read. */
-    const int body_h = row * 3 - 8;
+     * nowhere to go, so the line shows both halves of the handoff inside a press budget anyone can read. Capped at the
+     * workspace it now builds in: the body cannot be taller than the page that holds it, and asking for more than the
+     * region has is how the fixture's frame failed on the one board where the region is smallest. */
+    const int avail = hb_ui_workspace_height();
+    int body_h = row * 3 - 8;
+    if (avail > 0 && body_h > avail) body_h = avail;
     lv_obj_t *p = hb_app_panel(parent, "HANDOFF", (int16_t)body_h);
     lv_obj_t *b = hb_app_body_h(p, (int16_t)body_h);
     hb_app_row(b, "Row one", "1", HB_C_TXT);
@@ -1051,7 +1055,10 @@ static void scene_handoff(lv_obj_t *parent)
 static void scene_body_only(lv_obj_t *parent)
 {
     const int row = hb_app_row_h();
-    const int body_h = row * 3;
+    /* The body is the whole page - that is the fixture: a group that holds nothing else. So its height is the
+     * workspace's, and three rows inside it is the overflow the scroll claim needs. */
+    const int avail = hb_ui_workspace_height();
+    const int body_h = (avail > 0) ? avail : row * 3;
     lv_obj_t *p = hb_app_panel(parent, "BODY ONLY", (int16_t)body_h);
     lv_obj_t *b = hb_app_body_h(p, (int16_t)body_h);
     hb_app_row(b, "Row one", "1", HB_C_TXT);

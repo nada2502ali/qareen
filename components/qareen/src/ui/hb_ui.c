@@ -1752,6 +1752,9 @@ lv_obj_t *hb_ui_app_page_begin(void)
     lv_obj_clean(s_app_workspace);
     if (s_app_activity) lv_obj_clean(s_app_activity);
     page_show(s_app);
+    /* The fixtures size their body from the workspace's real height, and a height asked for before the page
+     * has been laid out once is the requested one - the same trap the axes band fell into. */
+    lv_obj_update_layout(s_app);
     return s_app_workspace;
 }
 
