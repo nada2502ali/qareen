@@ -8,15 +8,16 @@
 <meta property="og:title" content="Qareen">
 <meta property="og:description" content="A portable security platform for ESP32-S3 handhelds.">
 <meta property="og:image" content="https://nada2502ali.github.io/qareen/assets/social-preview.png">
+<link rel="icon" href="assets/icon-180.png" type="image/png">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
 <header class="top">
   <div class="wrap top-inner">
-    <a class="brand" href="index.html">
+    <a class="brand" href="index.html" aria-label="Qareen home">
       <span class="mark"><img src="assets/mark.png" alt="" width="170" height="264"></span>
-      <span class="word">QAREEN</span>
     </a>
     <nav id="nav">
       <a href="index.html" aria-current="page">Home</a>
@@ -31,23 +32,16 @@
 <main>
 
   <section class="hero">
-    <div class="wrap hero-grid">
-      <div>
-        <div class="hero-lockup">
-          <span class="mark"><img src="assets/mark.png" alt="Qareen" width="170" height="264"></span>
-          <span class="word">QAREEN</span>
-        </div>
-        <h1>A portable security platform for <span class="nw">ESP32-S3</span> handhelds.</h1>
-        <p class="lede">A launcher, an application manager with real permissions, and a hardware
-          abstraction layer that reports what is actually wired to the board.</p>
-        <p class="status-line">No Qareen image has run on hardware yet; every build is compile-verified
-          only.</p>
-      </div>
-      <div class="hero-visual">
-        <span class="screen-frame">
-          <img src="assets/screens/launcher.png" alt="The Qareen launcher: a grid of applications under a status bar, with the current mission scope in the head." width="356" height="696">
-        </span>
-      </div>
+    <div class="wrap">
+      <figure class="hero-banner">
+        <img src="assets/banner.png" alt="Qareen: a horned ghost lit in green above a bank of circuit traces, the word Qareen and the line portable security platform" width="1600" height="533">
+        <figcaption class="render-note">A design render. Not run on hardware.</figcaption>
+      </figure>
+      <h1>A portable security platform for <span class="nw">ESP32-S3</span> handhelds.</h1>
+      <p class="lede">A launcher, an application manager with real permissions, and a hardware
+        abstraction layer that reports what is actually wired to the board.</p>
+      <p class="status-line">No Qareen image has run on hardware yet; every build is compile-verified
+        only.</p>
     </div>
   </section>
 
@@ -82,40 +76,12 @@
     </div>
   </div>
 
-  <section>
-    <div class="wrap" style="padding-top: var(--s6);">
-      <p class="label">Screens</p>
-      <h2>What it looks like on a 170 by 320 panel.</h2>
-      <div class="screens">
-        <figure>
-          <span class="screen-frame"><img src="assets/screens/apps.png" alt="The application grid, page two of four." width="356" height="696"></span>
-          <figcaption>Applications</figcaption>
-        </figure>
-        <figure>
-          <span class="screen-frame"><img src="assets/screens/networks.png" alt="A passive Wi-Fi scan: strongest first, with channel, signal and lock state." width="356" height="696"></span>
-          <figcaption>Networks found</figcaption>
-        </figure>
-        <figure>
-          <span class="screen-frame"><img src="assets/screens/defense.png" alt="Defense Watch: beacon and deauthentication counters from frames already in the air." width="356" height="696"></span>
-          <figcaption>Defense watch</figcaption>
-        </figure>
-        <figure>
-          <span class="screen-frame"><img src="assets/screens/scope.png" alt="A scope check before an application may start, with the evidence written first." width="356" height="696"></span>
-          <figcaption>Scope check</figcaption>
-        </figure>
-        <figure>
-          <span class="screen-frame"><img src="assets/screens/logbook.png" alt="The logbook: a hash-linked evidence record with a seal state and a tail hash." width="356" height="696"></span>
-          <figcaption>The logbook</figcaption>
-        </figure>
-      </div>
-    </div>
-  </section>
-
   <section class="cta">
     <div class="wrap">
       <h2>Flash a board from the browser.</h2>
-      <p class="lede">WebSerial, no toolchain, no drivers beyond the USB serial one. Six boards, one
-        image each, and a page that tells you what it would write before it writes it.</p>
+      <p class="lede">WebSerial, no toolchain, no drivers beyond the USB serial one. Six boards in
+        the picker, an image built for each flash class, and a page that shows you what it would
+        write before it writes it.</p>
       <a class="button" href="flasher.html">Open the flasher</a>
     </div>
   </section>

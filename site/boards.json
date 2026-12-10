@@ -71,7 +71,8 @@
    "manifest": "boards/safe-s3/manifest.json",
    "note": "This image draws nothing. The screen stays off until the board is recognised, and on a board it cannot recognise it never comes on. This is the fallback, not a screen.",
    "download_mode": "Standard BOOT and RST pair - this is not a board but the fallback profile for any ESP32-S3 the probe does not recognise, and it draws nothing on screen by design.",
-   "flash_mb": 4
+   "flash_mb": 4,
+   "note_fact": "This image draws nothing: the screen stays off until the board is recognised, and on a board it cannot recognise it never comes on. This is the fallback, not a screen."
   },
   {
    "id": "cardputer",
@@ -85,7 +86,8 @@
    "manifest": "boards/cardputer/manifest.json",
    "note": "One 8 MB image serves this board; it is the only 8 MB class in the tree, and its partition table has no storage volume, so the evidence record cannot be written to a card on this board.",
    "download_mode": "Set the side power switch to OFF, then hold G0 while you plug in USB-C and release it once the board is powered - M5Stack's own sequence for this board.",
-   "flash_mb": 8
+   "flash_mb": 8,
+   "note_fact": "Its partition table has no storage volume, so the evidence record cannot be written to a card on this board."
   }
  ]
 }

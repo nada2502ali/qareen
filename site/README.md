@@ -11,17 +11,23 @@ site/
   nav.js                           the nav fold, shared by both pages
   app.js                           board picker, manifest reader, artefact check
   style.css                        the site palette as CSS tokens: the sheet's three colours
-  assets/mark.png                  the ghost, one reduction of the delivered PNG
-  assets/screens/*.png             six screens cropped from the redesign sheet, 356x696
+  assets/mark.png                  the small ghost, the nav mark, one reduction of the delivered PNG
+  assets/icon-180.png              the tab icon, the same mark on the sheet's ground
+  assets/banner.png                the owner's delivered banner; the hero on both pages
   boards.json                      the board table the flasher renders
+  release.json                     the release's own metadata: date, notes, file sizes, SHA-256
   boards/<board>/manifest.json     ESP Web Tools manifest per board
   boards/<board>/qareen-factory.bin  fetched from the release at deploy, never committed
   stamp.py                         writes the release version into a manifest at deploy
 ```
 
-The root is the home page, not the installer: it carries the statement, the three blocks, the
-screens and one call to action, and the flasher is `/flasher.html`. The screens on the home page are
-crops of the redesign sheet's own device panels, not drawings made for the site.
+The root is the home page, not the installer: it carries the statement, the three blocks and one
+call to action, and the flasher is `/flasher.html`. Both pages open with the banner, which carries
+its own wordmark, so no second lockup is set beside it; the nav keeps the small ghost alone as the
+mark, and the line under the banner on the home page says it is a design render that has not run on
+hardware. `site/assets/banner.png` is the same file as the repository's `assets/banner.png`: the
+site is published as its own root, so it needs its own copy, and the `cmp` in `APPLY.md` keeps the
+two honest.
 
 ## How it is built
 
@@ -64,46 +70,75 @@ because "flash" with no version is not a decision anyone can make; the unsupport
 the button's own slots; and the manufacturer-then-board picker, so the list stays short as boards are
 added.
 
-Two things are done differently. This page says once, in plain words above the button, that flashing
-erases the board's settings and the card it holds; his never tells the visitor before they commit.
-And no state of this page is a dead end: every row always has a real choice, the two empty release
-buttons say they are empty rather than being silently missing, and when the image is not on the
-server the notice says so and points at the by-hand path.
+Three things are done differently. The page confirms before it writes: a panel above the button
+names the board, the version, the size of the image measured on the server, its published checksum,
+the release date and the notes for that version, and says in plain words that writing erases the
+board's settings and the card it holds. Nothing is selected for you: no board is chosen on load, the
+write button stays disabled until one is, and changing the manufacturer clears the board and
+disables the button again, so the page cannot write an image for a board the visitor is not looking
+at. And no state of this page is a dead end: every row always has a real choice, the two empty
+release buttons say they are empty rather than being silently missing, and when the image is not on
+the server the notice says so and points at the by-hand path.
 
-What is ours is the identity: the ghost, the sheet's three colours, the mono. One 16 MB image serves
-every 16 MB board, so four of the five board rows lead to the same bytes under four probes, and the
-page says that in one line under the row instead of implying four different builds. The fifth row is
-the safe profile, and its line says the screen stays off until the board is recognised.
+What is ours is the identity: the ghost, the sheet's three colours, the mono. The line under the
+board row is not written for any one board: it counts the boards in the chosen board's flash class
+from `boards.json`, so the four 16 MB rows say that one image serves this board and the other three
+in the class, naming them, and a class of one says that the board takes an image of its own. A
+board's own sentence is appended from its `note_fact` entry.
 
-## What still blocks a board from being flashable here
+## Flash classes, not board names
 
 The partition table is compiled in, so what runs on a board is decided by its flash size, not by its
 name. One 16 MB image serves every 16 MB board, and the board itself is picked at boot by probe, with
-the safe profile as the fallback. That is why five rows in the picker lead to four byte-identical
-images: the T-Embed CC1101, T-Embed, T-Deck and T-Display S3 are the same build under four probes,
-and the fifth row is the safe profile, which draws nothing.
+the safe profile as the fallback.
 
-A board that is not a 16 MB ESP32-S3 cannot take the image. The Cardputer and the S3 supermini are
-not in the picker for that reason, and the page says so where the profiles are listed rather than
-offering a board that cannot boot.
+Six boards are in the picker, in three classes: the T-Embed CC1101, T-Embed, T-Deck and T-Display S3
+are the same 16 MB build under four probes; the M5Stack Cardputer takes an 8 MB image, whose
+partition table has no storage volume, so the evidence record cannot be written to a card on it; and
+the generic ESP32-S3 row is the 4 MB safe profile, which draws nothing on screen by design.
+
+A board that is not in one of those classes cannot take an image. A board appears in the picker only
+when the release carries an image built for its own flash class; the deploy step refuses a board
+whose class has no image rather than handing it the nearest one.
 
 For a board to move to available, three things have to exist:
 
-1. A merged 16 MB factory image in the release, built once for the profile the firmware is
-   configured for.
+1. A merged factory image in the release, built for the board's own flash class.
 2. A manifest at `site/boards/<board>/manifest.json` naming that image.
-3. A `status` of `available` for that row in `site/boards.json`.
+3. A row in `site/boards.json` with `status: available`, `flash_mb` set, and a manifest path.
 
 Then the deploy step has to put the image next to each manifest. Today the workflow fetches one
 asset; a per-board fetch is a loop over the available boards in `boards.json`.
 
 ## Adding a board
 
-1. Add the row to `boards.json` with `id`, `name`, `panel`, `claims`, `profile`, `status`,
-   `manifest`, `note` and `download_mode`. `note` is the line under the picker: it says what the
-   chosen image is, and it is where a fallback has to say plainly what it does not do.
+1. Add the row to `boards.json` with `id`, `maker`, `name`, `short`, `panel`, `claims`, `profile`,
+   `status`, `manifest`, `download_mode`, `flash_mb` and, where the board has a fact of its own
+   worth stating, `note_fact`. The line under the picker is derived from `flash_mb`; `note_fact` is
+   only the board's own sentence.
 2. Add `boards/<id>/manifest.json` in the shape above, with the version the release will carry.
 3. Add the board to the fetch step in `.github/workflows/pages.yml`.
+
+## What a release has to publish
+
+The manifest can say the version, the chip family and the files. It cannot say when the release was
+cut, what changed in it, or what the image's checksum is. Those live in `site/release.json`:
+
+```json
+{
+  "version": "0.4.0",
+  "date": "2026-12-10",
+  "notes": ["one line per change", "written for a reader, not a changelog bot"],
+  "files": { "qareen-factory.bin": { "bytes": 1738880, "sha256": "..." } }
+}
+```
+
+The page reads it beside the manifest: `date` and `notes` fill the confirmation panel, and `files`
+gives the checksum for the file the installer will fetch. A value that is not published is shown as
+`not published`, never left blank, and if `release.json` names a different version from the manifest
+the page says so instead of quietly showing the wrong release's notes. `bytes` is not used for the
+size on the page: that is measured with a HEAD request against the file the manifest names, because
+the size of the thing on the server is the fact that matters.
 
 ## The version on the page
 
