@@ -117,6 +117,11 @@ hb_result_t hb_panel_init(void)
     }
 
     if (p->bl >= 0) gpio_out(p->bl, 0);       // backlight off until the panel is up
+    /* Q601: the peripheral rail, raised before the panel driver is called because the vendor's pin table for the
+     * t-display-s3 says GPIO15 is the power control and the LCD does not work at all until it is driven high. The
+     * ORDER here is what the vendor asks for, and that is all this line can claim: no board has confirmed the rail
+     * comes up in time, because the harness has no panel to go dark. A host frame that draws a perfect screen says
+     * nothing about this call - it is the one thing on this path a frame cannot prove. */
     if (p->pwr_en >= 0) gpio_out(p->pwr_en, 1);
 
     hb_result_t r = (p->panel_bus == HB_PANEL_ST7789_I80) ? panel_i80(p) : panel_spi(p);
