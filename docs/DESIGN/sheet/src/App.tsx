@@ -475,13 +475,13 @@ function InputModel() {
         <div className="qr-g">
             <div className="qr-card"><h4>Turn</h4><p>One detent, one step through the list on screen. Turn moves focus and never activates anything. At the last item of a page it turns the page; on the last page it returns to the first item, and the user has just passed a labelled stop to get there.</p></div>
             <div className="qr-card"><h4>Press</h4><p>Activates the focused row. That is its only meaning, on every screen. A screen with nothing to activate says so in the footer rather than offering a press that does nothing.</p></div>
-            <div className="qr-card"><h4>Hold</h4><p>Press and keep it down for 600 ms. One meaning, everywhere: back. It is the only gesture that leaves a page, and it is the only gesture that dismisses a modal.</p></div>
+            <div className="qr-card"><h4>Hold</h4><p>Press and keep it down for 800 ms. One meaning, everywhere: back. It is the only gesture that leaves a page, and it is the only gesture that dismisses a modal. 800 and not the 600 the input driver reports its own long press at, because a widget using that event would otherwise fire on the same tick as the back, and which of the two won would depend on delivery order rather than on a decision.</p></div>
         </div>
 
         <Paragraph>The three gestures above are the encoder's, and this sheet is drawn for the {FAMILY} family: lilygo-t-embed-cc1101, which is 5 of the 74 board and revision rows Bruce builds. The pill in the head and the left cell of every footer print the way back for that board, and both read one table in the source, so a page cannot print a gesture its board cannot make. A press that is held is the way back on 30 of the 74 rows, the encoder and button boards together; on the other 44 it is not, so the sheet states the {Object.keys(BACK_WORDS).length} families here rather than printing HOLD on 35 screens that would be wrong on 69 boards.</Paragraph>
         <Rows>
-            <Row name="encoder, 5 boards" detail="one detent, one press, and a press held 600 ms" value={BACK_WORDS.encoder.pill} valueKnown />
-            <Row name="buttons, 25 boards" detail="an up and down pair, SEL, and SEL held 600 ms" value={BACK_WORDS.buttons.pill} valueKnown />
+            <Row name="encoder, 5 boards" detail="one detent, one press, and a press held 800 ms" value={BACK_WORDS.encoder.pill} valueKnown />
+            <Row name="buttons, 25 boards" detail="an up and down pair, SEL, and SEL held 800 ms" value={BACK_WORDS.buttons.pill} valueKnown />
             <Row name="touch only, 31 boards" detail="a drag of 24 px per row, a tap on the lit row, and a tap on the pill" value={BACK_WORDS.touch.pill} valueKnown />
             <Row name="touch plus buttons, 5 boards" detail="both paths write the same focus, so the tap and SEL are the same event" value={BACK_WORDS['touch+buttons'].pill} valueKnown />
             <Row name="keyboard, 4 boards" detail="arrows turn, Enter presses, and Esc leaves in one press" value={BACK_WORDS.keyboard.pill} valueKnown />

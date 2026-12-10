@@ -13,7 +13,7 @@ export const defects: Defect[] = [
     title: 'The knob\'s press never becomes a click on this board',
     what: 'On the T-Embed the switch press is reported as a key code, and the only input driver that board has is the encoder, which drops any press that carries a key. So the one control the product depends on may do nothing at all on hardware.',
     evidence: 'Read from the input path at bed23fa: hb_hal_input.c poll_surface sets out->key = HB_KEY_PRESS and out->pressed on the switch; hb_reader_map maps HB_KEY_PRESS to HB_RK_ENTER; hb_input_indev.c encoder_read_cb sets data->state = (pressed && !key) ? PRESSED : RELEASED, so a press with a key is reported RELEASED; board_has_keys() is false on t-embed-cc1101, so no keypad driver exists. The simulator works around it by delivering the press as a pressed-only event, which is why the simulator felt better than the device.',
-    fix: 'On an encoder-only board the switch produces a plain PRESSED/RELEASED click with no key code. HOLD is read from the same switch: a press held 600 ms or more emits one hold event on release and no click. Nothing else in the tree may synthesize a key to mean a press.',
+    fix: 'On an encoder-only board the switch produces a plain PRESSED/RELEASED click with no key code. HOLD is read from the same switch: a press held 800 ms or more emits one hold event on release and no click. Nothing else in the tree may synthesize a key to mean a press.',
   },
   {
     n: 2, sev: 'P0',
