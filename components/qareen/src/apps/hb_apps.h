@@ -33,6 +33,9 @@ const char *hb_app_fit_note(void);
 int hb_app_scroll_px(void);
 /* Q397: how much of the page is below the fold, as measured. The offset the page is drawn at is
  * hb_app_scroll_px(). */
+/* Q611: measure a page that is not an app body against the box that clips it, and record the same two fields the app
+ * body's fit writes. It resizes nothing; it only says how much is below the fold and which box cut it. */
+void hb_app_measure_overflow(lv_obj_t *container);
 int hb_app_hidden_px(void);
 /* Q599: which surface produced that count - "panel", "body" or "body-scroll". */
 const char *hb_app_hidden_surface(void);

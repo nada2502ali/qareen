@@ -201,6 +201,10 @@ void hb_screen_caps_build(lv_obj_t *parent)
     for (uint32_t i = 0; i < HB_CLAIM_COUNT; i++)
         if (hb_claims[i].decision == HB_DEC_BUILT)
             claim_row(parent, &hb_claims[i], two);
+    /* Q611: the register is a scrolling column and not an app body, and nothing measured it: 367 px of content in a
+     * 135 px frame was recorded as hidden 0 with a reach=scroll box, which is a claim nothing could test. The same
+     * instrument the app bodies use now reads it. */
+    hb_app_measure_overflow(parent);
 }
 
 /* The detail page. Every line below is read from the register entry it is given;
@@ -262,4 +266,6 @@ void hb_screen_caps_detail_build(lv_obj_t *parent, const hb_claim_t *c)
 
     section(parent, "WHY");
     hb_app_note(parent, c->why, HB_C_TXT2);
+    /* Q611: the detail page is the one that hides the most - 232 px on the cardputer - and it now says so. */
+    hb_app_measure_overflow(parent);
 }

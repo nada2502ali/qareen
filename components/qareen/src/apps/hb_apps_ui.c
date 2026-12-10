@@ -552,6 +552,66 @@ static int32_t clip_avail(int32_t limit)
     return avail;
 }
 
+/* The children of a column, summed against the box that clips them. One instrument, two callers: the app body's fit
+ * below, and any page that is a scrolling column but not an app body - Q611 found the capability register drawing 367 px
+ * of content in a 135 px frame while the record said hidden 0, because this arithmetic lived inside the app body's fit
+ * and nowhere else. */
+static void measure_column(lv_obj_t *body, int32_t limit, int32_t gap,
+                           int32_t *out_total, int32_t *out_sum, uint32_t *out_vis, uint32_t *out_fit)
+{
+    int32_t sum = 0, total = 0;
+    const uint32_t n = lv_obj_get_child_count(body);
+    uint32_t vis = 0, fit = 0;
+    bool cut = false;
+    for (uint32_t i = 0; i < n; i++) {
+        lv_obj_t *c = lv_obj_get_child(body, i);
+        if (lv_obj_has_flag(c, LV_OBJ_FLAG_HIDDEN)) continue;
+        vis++;
+        const int32_t h = (int32_t)lv_obj_get_height(c) + gap;
+        total += h;
+        /* The cut is at the first child the body cannot hold: everything after it is below it, so it does
+         * not fit either. Counting the ones that would fit below a cut would size the body past the row it
+         * stopped at, which is how a paragraph and the rows under it came out 16 px tall. */
+        if (cut) continue;
+        if (sum + h > limit) { cut = true; continue; }
+        sum += h;
+        fit++;
+    }
+    *out_total = total;
+    *out_sum = sum;
+    *out_vis = vis;
+    *out_fit = fit;
+}
+
+/* Q611: a page that is not an app body still has to report what it hides. This measures a column against the box that
+ * clips it and writes the same two fields the app body's fit writes, so a frame from the capability register carries a
+ * number instead of a reach=scroll claim nothing can test. It does not resize anything: the page owns its own layout,
+ * and this only says how much of it is below the fold and which box cut it. */
+void hb_app_measure_overflow(lv_obj_t *container)
+{
+    if (!container) return;
+    s_body = container;
+    lv_obj_update_layout(container);
+    const int32_t limit = lv_obj_get_height(container);
+    const int32_t gap = (int32_t)lv_obj_get_style_pad_row(container, 0);
+    int32_t total = 0, sum = 0;
+    uint32_t vis = 0, fit = 0;
+    measure_column(container, limit, gap, &total, &sum, &vis, &fit);
+    /* A paragraph page is one label taller than its box: the same rule the app body's fit applies.
+     * Q608 closed: a note was measured as nothing because this arithmetic never ran. */
+    if (lv_obj_get_child_count(container) > 0) {
+        lv_obj_t *first = lv_obj_get_child(container, 0);
+        if (first && !lv_obj_has_flag(first, LV_OBJ_FLAG_HIDDEN) && (int32_t)lv_obj_get_height(first) > limit) {
+            total = (int32_t)lv_obj_get_height(first);
+            s_rows_paragraph = true;
+        }
+    }
+    const int32_t avail = clip_avail(limit);
+    s_hidden_px = (total > avail) ? (int)(total - avail) : 0;
+    s_rows_drawn = (int)fit;
+    s_rows_total = (int)vis;
+}
+
 void hb_app_body_fit(lv_obj_t *body)
 {
     /* Q397: the record asks this body for its drawn offset at frame time. */
@@ -594,22 +654,8 @@ void hb_app_body_fit(lv_obj_t *body)
         }
     }
     int32_t sum = 0, total = 0;
-    uint32_t n = lv_obj_get_child_count(body), vis = 0, fit = 0;
-    bool cut = false;
-    for (uint32_t i = 0; i < n; i++) {
-        lv_obj_t *c = lv_obj_get_child(body, i);
-        if (lv_obj_has_flag(c, LV_OBJ_FLAG_HIDDEN)) continue;
-        vis++;
-        const int32_t h = (int32_t)lv_obj_get_height(c) + gap;
-        total += h;
-        /* The cut is at the first child the body cannot hold: everything after it is below it, so it does
-         * not fit either. Counting the ones that would fit below a cut would size the body past the row it
-         * stopped at, which is how a paragraph and the rows under it came out 16 px tall. */
-        if (cut) continue;
-        if (sum + h > limit) { cut = true; continue; }
-        sum += h;
-        fit++;
-    }
+    uint32_t vis = 0, fit = 0;
+    measure_column(body, limit, gap, &total, &sum, &vis, &fit);
     /* Q286 closed: a body that holds fewer rows than the record has is a page that scrolls, and on a 135 px panel that
      * is a design fact, not a loss - the row is reachable and nothing is gone. It was the widest of the four
      * conditions and it put "CUT" on half the app pages, where the word was false for eight of nine of them: a
@@ -634,7 +680,7 @@ void hb_app_body_fit(lv_obj_t *body)
      * a stacked row is 36 px, not the 22 px hb_app_row_h() names. A page with less
      * room than one row is over-full, and the sweep says so instead of this
      * function quietly cropping the row. */
-    if (n > 0) {
+    if (lv_obj_get_child_count(body) > 0) {
         lv_obj_t *first = lv_obj_get_child(body, 0);
         if (!lv_obj_has_flag(first, LV_OBJ_FLAG_HIDDEN)) {
             const int32_t one = (int32_t)lv_obj_get_height(first);

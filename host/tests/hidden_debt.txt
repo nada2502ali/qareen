@@ -35,3 +35,7 @@ app-subghz@t-display-s3 | Q606 | 60 | the sub-GHz panel scrolls 60 px and nothin
 # against the real input layer with the stub GPIO underneath - a press that moves the offset or leaves the page
 # for the thirty, a scroll that moves it for the twelve - and the line that closes them quotes what the drive
 # printed. If a manifest field empties this file, the defect has moved here and will read green forever.
+# Q611: the register pages now report what they hide (they read hidden 0 until the overflow meter existed). On the one
+# board whose manifest declares no input the content is reachable only when that board has a driver, so Q606 owns it.
+08-capabilities@t-display-s3 | Q606 | 936 | the capability register scrolls 936 px and nothing on this board can scroll it
+08-capabilities-gated@t-display-s3 | Q606 | 147 | the gated claim page scrolls 147 px and nothing on this board can scroll it
