@@ -57,6 +57,20 @@ def debt():
     return out, bad
 
 
+def scroll_pages():
+    """Q599: the pages that hide content by scrolling on purpose, one line per scene. A fact in the record, not a list
+    of names a reader has to trust: the frame says body-scroll, and this says which pages may."""
+    out = set()
+    path = os.path.join(ROOT, "host", "tests", "scroll_pages.txt")
+    if not os.path.exists(path):
+        return out
+    for ln in open(path, encoding="utf-8"):
+        ln = ln.strip()
+        if ln and not ln.startswith("#"):
+            out.add(ln.split("|")[0].strip())
+    return out
+
+
 def manifest():
     """The scenes this harness still has. The directory is not cleared between runs, so a frame from a scene that no
     longer exists can be on disk and must not be read as a page in the tree."""
@@ -70,6 +84,8 @@ def main():
     if not os.path.isdir(FRAMES):
         sys.exit("check_hidden_content: NOT RUN - %s is missing (render the frames first)" % FRAMES)
     known, malformed = debt()
+    scroll_named = scroll_pages()
+    seen_scroll = set()
     scenes = manifest()
     problems = ["hidden_debt.txt line is not `scene@board | row | px | why`: " + ln for ln in malformed]
     seen, boards, frames = set(), set(), 0
@@ -89,10 +105,29 @@ def main():
         board = d.get("board", "")
         boards.add(board)
         hidden = d.get("hidden", 0)
+        surface = d.get("hidden_surface")
         page = d.get("page", "")
+        if surface is None:
+            problems.append("%s: the record does not say which surface it measured - a count without a surface is a "
+                            "number with no subject (Q599)" % scene)
+            continue
         if hidden <= 0:
             continue
-        if page in EXCEPTIONS:
+        if surface == "panel":
+            problems.append("%s: %d px past the PANEL on a %dx%d display - a panel does not scroll, so this content "
+                            "is gone, whatever row owns it (page '%s')"
+                            % (scene, hidden, d.get("w", 0), d.get("h", 0), page))
+            continue
+        if surface == "body-scroll":
+            if scene not in scroll_named:
+                problems.append("%s: scrolls by %d px and is not named in host/tests/scroll_pages.txt - a scrolling "
+                                "page has to be a fact in the record, not a silence (page '%s')"
+                                % (scene, hidden, page))
+            else:
+                seen_scroll.add(scene)
+            continue
+        if surface != "body":
+            problems.append("%s: hidden_surface is '%s', which is not one of panel, body or body-scroll" % (scene, surface))
             continue
         key = "%s@%s" % (scene, board)
         if key in known:

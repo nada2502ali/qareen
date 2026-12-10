@@ -1,0 +1,20 @@
+# Q599: the pages that hide content by scrolling on purpose. The frame record says hidden_surface=body-scroll for
+# these and names no row, because a scrolling page is not a defect - it is a fact, and a fact that has to be in the
+# record. This file is where it is written down. A page whose body does NOT scroll is a different case entirely: its
+# hidden count is a defect always, and it is owned in hidden_debt.txt.
+#
+# One line per page. A line for a page that no longer scrolls is a failure, so this list cannot rot either.
+#
+# Format: scene | why it scrolls
+04-mission-center | the mission page: a record longer than any panel, and the page that Q597 is splitting so it fits
+10-csi-motion | a spectrum trace: the trace is longer than the panel by design
+app-ble | the scan list
+app-csi | a spectrum trace
+app-files | a file list
+app-ir | a code list
+app-logs | the log viewer
+app-mission | the mission page reached through the launcher
+app-monitor | a live trace
+app-nfc | a tag list
+app-settings | a settings list
+app-subghz | a capture list

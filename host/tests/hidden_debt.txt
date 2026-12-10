@@ -1,41 +1,9 @@
-# Pages that hide content today, and the row that owns each. One line per page per board, because the same page hides
-# a different number of pixels on a different panel and a single number would be a guess on two of the three.
+# Pages that hide content on a surface that does not scroll, and the row that owns the fix. This file only shrinks:
+# an entry that no longer hides content is a failure, and a page that starts hiding content is a failure until someone
+# writes a line here and says which row will fix it. Format: scene@board | row | pixel ceiling | what is hidden
 #
-# This file only shrinks: a line whose page no longer hides anything on that board is a failure, and a page that starts
-# hiding content is a failure until someone writes a line here and says which row will fix it. The pixel number is a
-# ceiling - hiding more fails, hiding less passes while the row is still open.
-#
-# Format: scene@board | row | px ceiling | what is hidden
-04-mission-center@t-deck | Q597 | 281 | the counts and the token caveat: the state sentence is above the fold now, the numbers are not
-04-mission-center@t-embed | Q597 | 408 | the same page on a 170 px wide panel, where the body is 177 px
-04-mission-center@t-embed-cc1101 | Q597 | 408 | the same page on the other 170 px board
-app-mission@t-deck | Q597 | 281 | the same page reached through the launcher
-app-mission@t-embed | Q597 | 408 | the same, on a narrow panel
-app-mission@t-embed-cc1101 | Q597 | 408 | the same, on a narrow panel
-app-ble@t-deck | Q597 | 64 | the panel's own rows run past the body
-app-ble@t-embed | Q597 | 179 | the same rows on a panel 90 px shorter
-app-ble@t-embed-cc1101 | Q597 | 179 | the same
-app-ir@t-deck | Q597 | 1 | one pixel: the last row's descender, and the first one to fix
-app-ir@t-embed | Q597 | 81 | the panel's rows run past the body
-app-ir@t-embed-cc1101 | Q597 | 81 | the same
-app-nfc@t-deck | Q597 | 16 | one row past the fold
-app-nfc@t-embed | Q597 | 89 | the panel's rows run past the body
-app-nfc@t-embed-cc1101 | Q597 | 89 | the same
-app-subghz@t-embed | Q597 | 60 | the panel's rows run past the body
-app-subghz@t-embed-cc1101 | Q597 | 60 | the same
-app-settings@t-deck | Q597 | 22 | one row past the fold
-app-settings@t-embed | Q597 | 42 | two rows past the fold, and the smallest case, so the one to learn from
-app-settings@t-embed-cc1101 | Q597 | 42 | the same
-04-mission-center@cardputer | Q597 | 348 | the same page on the 240x135 panel, where the body is 60 px
-app-mission@cardputer | Q597 | 348 | the same, reached through the launcher
-app-ir@cardputer | Q597 | 82 | the panel rows run past the body
-app-nfc@cardputer | Q597 | 75 | the same
-app-settings@cardputer | Q597 | 22 | one row past the fold
-app-subghz@cardputer | Q597 | 74 | the same rows on the shortest panel
-04-mission-center@t-display-s3 | Q597 | 408 | the counts and the caveat, on the third 170 px board
-app-mission@t-display-s3 | Q597 | 408 | the same, reached through the launcher
-app-ble@t-display-s3 | Q597 | 179 | the panel rows run past the body
-app-ir@t-display-s3 | Q597 | 81 | the same
-app-nfc@t-display-s3 | Q597 | 89 | the same
-app-settings@t-display-s3 | Q597 | 42 | two rows past the fold
-app-subghz@t-display-s3 | Q597 | 60 | the panel rows run past the body, on the third 170 px board
+# It is empty at this commit because every page it held turned out to be a body-scroll page, which is not a defect:
+# the frame record now says which surface it measured (Q599), and those pages are named in scroll_pages.txt instead.
+# The mission page's 408 px is still a design obligation - Q597 is splitting it into four pages - but it is not a gate
+# failure, because the content it hides is reachable by scrolling the body. An empty file here means no page in the tree
+# hides content on a surface that cannot scroll.

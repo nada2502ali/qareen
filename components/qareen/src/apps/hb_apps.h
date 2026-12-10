@@ -34,6 +34,8 @@ int hb_app_scroll_px(void);
 /* Q397: how much of the page is below the fold, as measured. The offset the page is drawn at is
  * hb_app_scroll_px(). */
 int hb_app_hidden_px(void);
+/* Q599: which surface produced that count - "panel", "body" or "body-scroll". */
+const char *hb_app_hidden_surface(void);
 #ifdef HB_HOST_BUILD
 typedef struct lv_obj_t lv_obj_t;
 /* Q397: the body the last page was fitted into, for the frame harness. A frame of an app page is a

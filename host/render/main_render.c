@@ -628,12 +628,12 @@ static void dump(const char *name)
         fprintf(j, "\",\"note_drawn\":\"");
         json_esc(j, hb_status_bar_note_drawn());
         fprintf(j, "\",\"built_at\":%ld,\"newest_src\":%ld,\"fixture\":%s,\"fixture_tag\":%s,\"dirty\":%s,\"scroll\":%d,"
-                   "\"hidden\":%d,\"page_scroll\":%d,\"scroll_proves\":\"an offset, not a drag: the page can be at this "
+                   "\"hidden\":%d,\"hidden_surface\":\"%s\",\"page_scroll\":%d,\"scroll_proves\":\"an offset, not a drag: the page can be at this "
                    "offset and its rows are whole there; it does not prove a drag moves it\",\"short\":%d,\"status_h\":%d,"
                    "\"continues\":%d,\"storage\":\"%s\",\"input\":\"%s\",",
                 (long)s_built_at, (long)s_newest_src,
                 hb_status_bar_tag_bound() ? "true" : "false",
-                hb_status_bar_tag_shown() ? "true" : "false", s_dirty ? "true" : "false", hb_app_scroll_px(), hb_app_hidden_px(), s_page_scroll,
+                hb_status_bar_tag_shown() ? "true" : "false", s_dirty ? "true" : "false", hb_app_scroll_px(), hb_app_hidden_px(), hb_app_hidden_surface(), s_page_scroll,
                 hb_app_short_px(), hb_ui_status_height(), hb_screen_boot_continues(),
                 /* Q455: the device state the frame is a frame of. The strip's FAT tag is drawn from this fact, so a
                  * record that carries it can be held to the glass: absent storage and a FAT tag in the same frame is a

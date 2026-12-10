@@ -302,6 +302,14 @@ const char *hb_app_bar_cell(int i)
 
 static int s_bar_overflow;
 static int s_hidden_px;   /* Q286 closed/Q397: how much of the body's content is below the fold. A measurement. */
+/* Q599: which surface produced that number, from a closed set of three, so a frame says what it measured instead of a
+ * reader inferring it from box coordinates. The three are not three shades of one thing:
+ *   panel       - the panel's bottom edge is the tighter box and a panel does not scroll, so anything past it is gone;
+ *   body        - the body is the tighter box and it does not scroll, so the same rule as a panel;
+ *   body-scroll - the body is the tighter box and it scrolls, so the content is reachable and is not a defect - but it
+ *                 has to be NAMED, in host/tests/scroll_pages.txt, because silence for a scrolling page is
+ *                 indistinguishable from a page that lost its last row. */
+static const char *s_hidden_surface = "body";
 static lv_obj_t *s_body;   /* Q397: the body whose drawn offset the record must report, not the measurement */
 static int s_label_overflow;
 int hb_app_label_overflow(void) { return s_label_overflow; }
@@ -367,6 +375,7 @@ int hb_app_scroll_px(void) { return s_body ? (int)lv_obj_get_scroll_y(s_body) : 
 lv_obj_t *hb_app_body_last(void) { return s_body; }
 #endif
 int hb_app_hidden_px(void) { return s_hidden_px; }
+const char *hb_app_hidden_surface(void) { return s_hidden_surface; }
 
 /* Q303 closed: a page that draws a fraction of a list and says nothing reads as a complete list - the file browser
  * showed 14 of 25 rows, the terminal 6 of 160, defense 3 of up to 8, and not one of them said so. One wording,
@@ -557,7 +566,28 @@ void hb_app_body_fit(lv_obj_t *body)
      * conditions and it put "CUT" on half the app pages, where the word was false for eight of nine of them: a
      * warning on every other page is a warning nobody reads. It is a number the frame record carries and the
      * sweep prints, so the scroll stays visible and can be reduced, and nothing is drawn on the glass for it. */
-    s_hidden_px = (fit < vis && total > limit) ? (int)(total - limit) : 0;
+    /* Q599: the count is taken against the surface that actually clips. `limit` is the height the body was granted, and
+     * the panel around it can be shorter than that - a page that sizes its own panel did exactly that, and its frame
+     * recorded hidden 0 while its last two children sat past the panel's bottom edge. So the box that matters is the
+     * smaller of the two, and the record says which one it was. */
+    int32_t avail = limit;
+    const char *surface = "body";
+    {
+        lv_obj_t *panel = lv_obj_get_parent(s_body);
+        if (panel) {
+            lv_area_t pb, bb;
+            lv_obj_get_coords(panel, &pb);
+            lv_obj_get_coords(s_body, &bb);
+            const int32_t room = pb.y2 - bb.y1 + 1;
+            if (room > 0 && room < avail) { avail = room; surface = "panel"; }
+        }
+        if (!strcmp(surface, "body") && lv_obj_has_flag(s_body, LV_OBJ_FLAG_SCROLLABLE) &&
+            (lv_obj_get_scroll_dir(s_body) & LV_DIR_VER)) {
+            surface = "body-scroll";
+        }
+    }
+    s_hidden_surface = surface;
+    s_hidden_px = (total > avail) ? (int)(total - avail) : 0;
     /* The rows the body drew: the ones it can hold, which is the count this loop already reached. */
     s_rows_paragraph = false;
     s_rows_drawn = (int)fit;
