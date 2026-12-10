@@ -238,6 +238,12 @@ int main(void)
      * and the baseline. Negative first: age the session past the timeout and the next write is refused,
      * and the proof of presence the lock was carrying went with it. */
     {
+        /* Both directions of the same clock: a session still inside the timeout writes, and one past it
+         * does not. Without the first line the expiry check would pass on a seam that expires everything. */
+        const int ap_fresh = s_ap_on_calls;
+        hb_console_session_age_for_test(HB_CONSOLE_SESSION_MS - 1000);
+        hb_console_line("ap on");
+        check("Q587 closed: a session inside the timeout still writes", s_ap_on_calls == ap_fresh + 1, true);
         const int ap_before = s_ap_on_calls;
         hb_console_session_age_for_test(HB_CONSOLE_SESSION_MS + 1000);
         hb_console_line("ap on");
