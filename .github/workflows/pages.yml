@@ -31,6 +31,11 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: actions/configure-pages@v5
+        with:
+          # The repository had no Pages site at all, so this step stopped asking the API for one and
+          # every tag published nothing: "Get Pages site failed". enablement asks the workflow's own
+          # token to create the site, instead of waiting for a settings click nobody had made.
+          enablement: true
 
       - name: Put the release image beside its manifest, and stamp the version
         # The manifest used to name the release asset by URL, which carried the account. The
@@ -50,8 +55,13 @@ jobs:
           dest="site/boards/$board"
           if [ "${GITHUB_REF_TYPE:-}" = "tag" ]; then
             ver="${GITHUB_REF_NAME#v}"
-            curl -fsSL -o "$dest/qareen-factory.bin" \
-              "${{ github.server_url }}/${{ github.repository }}/releases/download/${GITHUB_REF_NAME}/qareen-factory.bin"
+            # A bare curl failure reads as a broken download. The usual cause is that the build
+            # workflow has not published this tag's release yet, so name that instead of the file.
+            if ! curl -fsSL -o "$dest/qareen-factory.bin" \
+              "${{ github.server_url }}/${{ github.repository }}/releases/download/${GITHUB_REF_NAME}/qareen-factory.bin"; then
+              echo "::error::there is no qareen-factory.bin at release ${GITHUB_REF_NAME}. The build workflow publishes that release, so this run came before build finished or build failed. Re-run this workflow once the release exists."
+              exit 1
+            fi
             test -s "$dest/qareen-factory.bin"
             python3 site/stamp.py "$dest/manifest.json" "$ver"
           else
