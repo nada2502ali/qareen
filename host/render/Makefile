@@ -78,6 +78,11 @@ CFLAGS_LOCK := $(CFLAGS) -DHB_REAL_LOCK -I$(MBED_BUILD)/include -I$(MBED_SRC)/in
 render-real: $(OBJL) $(MBED_LIB)
 	$(CC) -o render-real $(OBJL) $(MBED_LIB) -lm
 
+# Q662: the archive the mbedcrypto suites link against was built only as a prerequisite of the crypto
+# renders, so a run that called `make tests` on its own skipped every one of those suites - and a skip
+# fails the run. This target is what CI calls before the suites.
+mbedcrypto: $(MBED_LIB)
+
 $(MBED_LIB):
 	cmake -S $(MBED_SRC) -B $(MBED_BUILD) -DENABLE_TESTING=Off -DENABLE_PROGRAMS=Off \
 	  -DCMAKE_BUILD_TYPE=Release && make -C $(MBED_BUILD) -j8 mbedcrypto

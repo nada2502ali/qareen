@@ -24,6 +24,18 @@ jobs:
       # pattern needs zig, and without it the target used to print "skipped" and exit 0,
       # so the one gate that catches uninitialised stack reads never ran in CI).
       - run: pip3 install --user ziglang
+      # Q662: this job never vendored, so every suite that declares `libs: mbedcrypto` or `libs: lvgl`
+      # printed SKIPPED, the runner counts a skip as rc=1, and the job was red by construction - 39 of 77
+      # suites, on every run since it was written. The two vendored trees are cached by version, which is
+      # what makes fetching them affordable on every push; the archives are built after the cache is
+      # restored, because a cache hit has the sources and not the object files.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            components/lvgl
+            host/vendor/mbedtls
+          key: vendor-lvgl-9.2.2-mbedtls-3.6.7
+      - run: cd host/render && make vendor && make lvgl-archive && make mbedcrypto
       - run: cd host/render && make render && make warn && make radio && make pin && make tests && make lifecycle && make pattern && make sweep && make applayer
       # every CBMC harness accounted for, and every step asserting its own bound
       - run: python3 host/tests/check_cbmc.py
@@ -65,6 +77,13 @@ jobs:
       # reachable from nothing, so no score it produced could be dated. It is slow, so it lives here and not in
       # the fast set; `make mutation` is the same command locally and records the commit it ran against.
       - run: pip3 install --user universalmutator
+      # Q663: this job is expected RED and has never been green. Two reasons, both live: the mutation
+      # runner needs universalmutator and the baseline build has failed on recent commits, and the score it
+      # would print is 29% on hb_token.c (Q655) - the suite that decides whether a token authorises an
+      # effect cannot tell most changed verifiers from the original. It stays non-blocking because a
+      # blocking check at 29% would be a check nobody could land past, and it stays in the file because
+      # deleting it would make the number invisible. It becomes blocking when Q655 closes. If you are
+      # reading a red X here, that is this comment and not a regression.
       - run: cd host/render && make mutation
 
   fuzz:
