@@ -122,7 +122,7 @@ def fit_table():
 # The partition tables this tree actually carries, and the flash size each is cut for. The doc's figures are
 # compared against these: a number in a doc that no table implements is a promise, and a table that does not match
 # the doc is two numbers with one name.
-TREE_TABLES = {"partitions.csv": 16, "partitions_4mb.csv": 4}
+TREE_TABLES = {"partitions.csv": 16, "partitions_8mb.csv": 8, "partitions_4mb.csv": 4}
 
 
 def table_agrees(ab):

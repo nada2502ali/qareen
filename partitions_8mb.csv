@@ -1,0 +1,20 @@
+# Qareen partition table (8 MB flash) - the Cardputer class.
+#
+# Same shape as the 16 MB and 4 MB tables: A/B (D36) needs two app slots and D59 forbids a single
+# factory partition, so the app pair takes the part. Two slots of 0x3F0000 = 4,128,768 bytes, which is
+# the figure docs/QAREEN-BOARD-FIT-01.md gives for an 8 MB board and the one check_image_fit.py
+# refuses against; the two are compared by check_board_fit_table.py so they cannot drift.
+#
+# What that costs, stated here because it is not obvious from the numbers: at the doc's figure the two
+# slots fill an 8 MB part (0x20000 + 2 x 0x3F0000 = 0x800000 exactly), so there is no storage volume
+# on this class, exactly as there is none on the 4 MB table. A board flashed with this table can run
+# the firmware and cannot write the evidence record to a card-backed FAT partition, which is the same
+# limitation the 4 MB class already carries and the reason the 16 MB class is the one to offer first.
+#
+# name,     type, subtype,  offset,    size,      flags
+nvs,        data, nvs,      0x9000,    0x6000,
+otadata,    data, ota,      0xf000,    0x2000,
+phy_init,   data, phy,      0x11000,   0x1000,
+ds_key,     data, 0x40,     0x12000,   0x1000,
+ota_0,      app,  ota_0,    0x20000,   0x3F0000,
+ota_1,      app,  ota_1,    0x410000,  0x3F0000,
