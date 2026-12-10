@@ -36,6 +36,10 @@ uint32_t hb_boot_id(void);
 
 void hb_sys_init(void);
 void hb_sys_tick(void);
+/* Q598: read every figure again now, past the 1 Hz throttle, without touching the clock. The harness calls this in
+ * each scene's child process, after the scene's knob is in the environment, so a frame is a frame of the state the
+ * scene names rather than the state the parent happened to read. */
+void hb_sys_reread(void);
 
 /* Sleep, in milliseconds. The platform owns this call so that no source outside the platform has to
  * include an RTOS header to wait: the warn gate compiles each source on its own, and the host FreeRTOS

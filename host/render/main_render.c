@@ -2396,6 +2396,11 @@ int main(int argc, char **argv)
                     else setenv(k, "1", 1);
                 }
             }
+            /* Q598: the parent read the device before the fork, and the knob above was set after that read, so the
+             * child asks again - every figure, past the 1 Hz throttle - before it draws. Without this a scene that
+             * names a state the parent was not in draws the parent's state: 07-settings-nostorage drew the strip's
+             * FAT tag while the record said storage absent. */
+            hb_sys_reread();
             if (SCENES[i].intro) {
                 if (SCENES[i].fixture) setenv("HB_BOOT_FAIL", SCENES[i].fixture, 1);
                 hb_ui_boot();

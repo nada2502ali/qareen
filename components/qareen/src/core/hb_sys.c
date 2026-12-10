@@ -54,6 +54,20 @@ void hb_sys_init(void)
     hb_sys_tick();
 }
 
+/* Q598: the harness reads the device once, in the parent process, and forks a child per scene. The child sets the
+ * scene's knob after that read, and its only refresh is hb_sys_tick(), which returns inside its 1 Hz throttle - so a
+ * frame could be a frame of the state the parent read rather than the state the scene names. 07-settings-nostorage
+ * drew the strip's FAT tag while the record said storage absent, which is what the sweep's T12 rule caught.
+ *
+ * This is that re-read under its own name: forget the throttle, read every figure again. It deliberately does not
+ * touch the clock - hb_time_init() is not called, so a scene's clock is still the scene's business and the time
+ * surfaces keep the state the harness gave them. */
+void hb_sys_reread(void)
+{
+    s_last = 0;
+    hb_sys_tick();
+}
+
 void hb_sys_tick(void)
 {
     uint64_t now = (uint64_t)(esp_timer_get_time() / 1000);
