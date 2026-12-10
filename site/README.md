@@ -6,14 +6,22 @@ served from GitHub Pages.
 
 ```
 site/
-  index.html                       the page
+  index.html                       the home page
+  flasher.html                     the flasher
+  nav.js                           the nav fold, shared by both pages
   app.js                           board picker, manifest reader, artefact check
-  style.css                        the page palette as CSS tokens: the sheet's three colours
-  boards.json                      the board table the page renders
+  style.css                        the site palette as CSS tokens: the sheet's three colours
+  assets/mark.png                  the ghost, one reduction of the delivered PNG
+  assets/screens/*.png             six screens cropped from the redesign sheet, 356x696
+  boards.json                      the board table the flasher renders
   boards/<board>/manifest.json     ESP Web Tools manifest per board
   boards/<board>/qareen-factory.bin  fetched from the release at deploy, never committed
   stamp.py                         writes the release version into a manifest at deploy
 ```
+
+The root is the home page, not the installer: it carries the statement, the three blocks, the
+screens and one call to action, and the flasher is `/flasher.html`. The screens on the home page are
+crops of the redesign sheet's own device panels, not drawings made for the site.
 
 ## How it is built
 

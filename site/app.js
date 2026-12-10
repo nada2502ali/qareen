@@ -29,8 +29,6 @@
     boardNote: $("board-note"),
     downloadModes: $("download-modes"),
     relVersion: $("rel-version"),
-    nav: $("nav"),
-    navToggle: $("nav-toggle"),
     slot: $("install-slot"),
     preflight: $("preflight"),
     version: $("version"),
@@ -316,13 +314,6 @@
     });
   }
 
-  if (els.navToggle && els.nav) {
-    els.navToggle.addEventListener("click", function () {
-      var open = els.nav.classList.toggle("is-open");
-      els.navToggle.setAttribute("aria-expanded", open ? "true" : "false");
-    });
-  }
-
   fetch("boards.json", { cache: "no-store" })
     .then(function (r) { return r.json(); })
     .then(function (data) {
@@ -354,3 +345,4 @@
         "what it would write.");
     });
 })();
+

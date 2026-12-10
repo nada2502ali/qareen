@@ -3,137 +3,137 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Qareen install</title>
-<meta name="description" content="Flash the Qareen firmware to an ESP32-S3 board from this browser.">
-<meta property="og:title" content="Qareen install">
-<meta property="og:description" content="Flash the Qareen firmware to an ESP32-S3 board from this browser.">
+<title>Qareen</title>
+<meta name="description" content="A portable security platform for ESP32-S3 handhelds: a launcher, an application manager with real permissions, and a claim register the device draws itself.">
+<meta property="og:title" content="Qareen">
+<meta property="og:description" content="A portable security platform for ESP32-S3 handhelds.">
 <meta property="og:image" content="https://nada2502ali.github.io/qareen/assets/social-preview.png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
 <header class="top">
-  <a class="brand" href="./">
-    <!-- The ghost: the identity drawn on 9 Dec, the horned ghost with the
-         stitched mouth. assets/mark.png is one reduction of that PNG at its own
-         ratio; the box is fixed so the header does not move if it changes. -->
-    <span class="mark"><img src="assets/mark.png" alt="" width="170" height="264"></span>
-    <span class="word">QAREEN</span>
-  </a>
-  <button class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="nav">Menu</button>
-  <nav id="nav">
-    <a href="./" aria-current="page">Install</a>
-    <a href="https://github.com/nada2502ali/qareen">GitHub</a>
-    <a href="https://github.com/nada2502ali/qareen/blob/main/docs/FLASHING.md">Docs</a>
-  </nav>
+  <div class="wrap top-inner">
+    <a class="brand" href="index.html">
+      <span class="mark"><img src="assets/mark.png" alt="" width="170" height="264"></span>
+      <span class="word">QAREEN</span>
+    </a>
+    <nav id="nav">
+      <a href="index.html" aria-current="page">Home</a>
+      <a href="flasher.html">Flasher</a>
+      <a href="https://github.com/nada2502ali/qareen">GitHub</a>
+      <a href="https://github.com/nada2502ali/qareen/blob/main/docs/FLASHING.md">Docs</a>
+    </nav>
+    <button class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="nav">Menu</button>
+  </div>
 </header>
 
 <main>
 
   <section class="hero">
-    <h1>Qareen flasher</h1>
-    <p class="lede">Flash the firmware to a board from this browser.</p>
-  </section>
-
-  <section class="panel">
-    <h2>Flashing instructions</h2>
-    <p class="panel-line">Connect the board, put it in download mode, then install.</p>
-    <ul id="download-modes"></ul>
-    <p class="panel-line">On Linux you may need
-      <code>sudo setfacl -m u::rw /dev/ttyACM0</code> before the browser can open the port.</p>
-  </section>
-
-  <section>
-    <h2>Release</h2>
-    <div class="row" role="group" aria-label="Release">
-      <button class="choice is-on" type="button" aria-pressed="true">Latest <b id="rel-version">&hellip;</b></button>
-      <button class="choice" type="button" disabled>Beta</button>
-      <button class="choice" type="button" disabled>Other</button>
+    <div class="wrap hero-grid">
+      <div>
+        <div class="hero-lockup">
+          <span class="mark"><img src="assets/mark.png" alt="Qareen" width="170" height="264"></span>
+          <span class="word">QAREEN</span>
+        </div>
+        <h1>A portable security platform for ESP32-S3 handhelds.</h1>
+        <p class="lede">A launcher, an application manager with real permissions, and a hardware
+          abstraction layer that reports what is actually wired to the board.</p>
+        <p class="status-line">No Qareen image has run on hardware yet; every build is compile-verified
+          only.</p>
+      </div>
+      <div class="hero-visual">
+        <span class="screen-frame">
+          <img src="assets/screens/launcher.png" alt="The Qareen launcher: a grid of applications under a status bar, with the current mission scope in the head." width="356" height="696">
+        </span>
+      </div>
     </div>
-    <p class="hint">Beta and Other are empty: nothing is published under either of them.</p>
   </section>
+
+  <div class="band">
+    <div class="band-inner">
+      <p class="label">What it is</p>
+      <h2>Three things, and none of them is a promise.</h2>
+      <div class="blocks">
+        <div class="block">
+          <span class="num">01</span>
+          <h3>A launcher with permissions</h3>
+          <p>Every application carries a manifest, a permission gate and a scope gate, and it arms
+            before it launches. The launcher draws the mission scope in its head, so the screen always
+            says what the device is allowed to do right now.</p>
+        </div>
+        <div class="block">
+          <span class="num">02</span>
+          <h3>It reports what is wired</h3>
+          <p>A board probe and a HAL that names the panel, the sensors, the storage and the radio, with
+            one owner of the radio at a time. Where hardware is missing the screen says so instead of
+            drawing a plausible value, and a probe that fails falls back to a safe profile rather than
+            rebooting.</p>
+        </div>
+        <div class="block">
+          <span class="num">03</span>
+          <h3>A register, on the device</h3>
+          <p>Every capability the firmware can report is a row in a claim register, marked proven,
+            unproven or refused. It reads 30 claims: 0 proven, 21 unproven, 9 refused, and the device
+            draws that same register on its Capabilities screen.</p>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <section>
-    <h2>Manufacturer</h2>
-    <div class="row" role="group" aria-label="Manufacturer" id="makers"></div>
+    <div class="wrap" style="padding-top: var(--s6);">
+      <p class="label">Screens</p>
+      <h2>What it looks like on a 170 by 320 panel.</h2>
+      <div class="screens">
+        <figure>
+          <span class="screen-frame"><img src="assets/screens/apps.png" alt="The application grid, page two of four." width="356" height="696"></span>
+          <figcaption>Applications</figcaption>
+        </figure>
+        <figure>
+          <span class="screen-frame"><img src="assets/screens/networks.png" alt="A passive Wi-Fi scan: strongest first, with channel, signal and lock state." width="356" height="696"></span>
+          <figcaption>Networks found</figcaption>
+        </figure>
+        <figure>
+          <span class="screen-frame"><img src="assets/screens/defense.png" alt="Defense Watch: beacon and deauthentication counters from frames already in the air." width="356" height="696"></span>
+          <figcaption>Defense watch</figcaption>
+        </figure>
+        <figure>
+          <span class="screen-frame"><img src="assets/screens/scope.png" alt="A scope check before an application may start, with the evidence written first." width="356" height="696"></span>
+          <figcaption>Scope check</figcaption>
+        </figure>
+        <figure>
+          <span class="screen-frame"><img src="assets/screens/logbook.png" alt="The logbook: a hash-linked evidence record with a seal state and a tail hash." width="356" height="696"></span>
+          <figcaption>The logbook</figcaption>
+        </figure>
+      </div>
+    </div>
   </section>
 
-  <section>
-    <h2>Board</h2>
-    <div class="row" role="group" aria-label="Board" id="devices"></div>
-    <p class="hint" id="board-note"></p>
+  <section class="cta">
+    <div class="wrap">
+      <h2>Flash a board from the browser.</h2>
+      <p class="lede">WebSerial, no toolchain, no drivers beyond the USB serial one. Six boards, one
+        image each, and a page that tells you what it would write before it writes it.</p>
+      <a class="button" href="flasher.html">Open the flasher</a>
+    </div>
   </section>
-
-  <section class="act">
-    <div id="install-slot"></div>
-    <p class="consent">Flashing erases the board's settings and the card it holds, and the installer asks
-      before it starts.</p>
-    <p class="notice" id="preflight" hidden></p>
-  </section>
-
-  <details>
-    <summary>The image, the offsets, flashing by hand</summary>
-
-    <p class="board-line" id="board-line"></p>
-
-    <dl class="meta">
-      <div><dt>Version</dt><dd id="version">reading the manifest&hellip;</dd></div>
-      <div><dt>Chip</dt><dd id="chip">ESP32-S3</dd></div>
-      <div><dt>Image</dt><dd id="image-state">&mdash;</dd></div>
-    </dl>
-
-    <p class="facts" id="artefact-line"></p>
-
-    <table class="parts">
-      <thead>
-        <tr><th>Part</th><th>Flash offset</th><th>Size on the server</th></tr>
-      </thead>
-      <tbody id="parts-body"></tbody>
-    </table>
-
-    <p class="facts">
-      The image is the merged factory build: bootloader, partition table and application in one pass,
-      starting at offset <b>0x0</b>. The partition table is compiled in, so the flash size decides what
-      runs, not the board name.
-    </p>
-
-    <h3>Other board profiles in the tree</h3>
-    <ul class="profiles" id="profiles"></ul>
-
-    <p class="facts">By hand, without this page, write the merged image at offset 0:</p>
-    <pre><code>python -m esptool --chip esp32s3 -p /dev/ttyACM0 write_flash 0x0 qareen-factory.bin</code></pre>
-
-    <p class="facts">
-      <a href="https://github.com/nada2502ali/qareen/blob/main/docs/FLASHING.md">docs/FLASHING.md</a>
-      has the toolchain, the partition table, the first-boot sequence and the esptool line for a split
-      image.
-      <a href="https://github.com/nada2502ali/qareen/blob/main/docs/RECOVERY.md">docs/RECOVERY.md</a>
-      is what to read when a flash goes wrong.
-      <a href="https://github.com/nada2502ali/qareen/blob/main/docs/CLAIMS.md">docs/CLAIMS.md</a> is the
-      claim register, the same one the device draws on its Capabilities screen.
-    </p>
-
-    <p class="facts">
-      No Qareen image has run on hardware yet; every build is compile-verified only.
-    </p>
-  </details>
 
 </main>
 
-<footer>
-  <p>
-    Qareen firmware &middot; Apache-2.0 &middot;
-    <a href="https://github.com/nada2502ali/qareen">source</a> &middot;
-    <a href="https://github.com/nada2502ali/qareen/blob/main/docs/CLAIMS.md">claim register</a> &middot;
-    <a href="https://github.com/nada2502ali/qareen/blob/main/docs/LAWFUL-USE.md">lawful use</a>
-  </p>
-  <p>Installer by <a href="https://esphome.github.io/esp-web-tools/">ESP Web Tools</a>.</p>
+<footer class="band">
+  <div class="foot-inner">
+    <p>
+      Qareen firmware &middot; Apache-2.0 &middot;
+      <a href="https://github.com/nada2502ali/qareen">source</a> &middot;
+      <a href="https://github.com/nada2502ali/qareen/blob/main/docs/CLAIMS.md">claim register</a> &middot;
+      <a href="https://github.com/nada2502ali/qareen/blob/main/docs/LAWFUL-USE.md">lawful use</a>
+    </p>
+    <p>Installer by <a href="https://esphome.github.io/esp-web-tools/">ESP Web Tools</a>.</p>
+  </div>
 </footer>
 
-<!-- ESP Web Tools, pinned to major version 10, is the installer itself: it owns
-     the serial port, the manifest and the erase prompt. Everything else on the
-     page is our own. -->
-<script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
-<script src="app.js"></script>
+<script src="nav.js"></script>
 </body>
 </html>
