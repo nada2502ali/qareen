@@ -256,7 +256,7 @@ extern const char *hb_app_mission_note(void);
 static const char *const W_WIFI[]    = { "Scan", NULL };
 /* The lab page states the radio's mode twice on purpose: the chip names it in the radio's own word and the footer
  * says the consequence. The footer used to fall back to "Passive: listen only" when the long sentence did not fit,
- * which restated the chip and dropped the fact, so the footer is pinned by check_wifi_mode.py on the fact, not on the chip (Q629).
+ * which restated the chip and dropped the fact, so the footer is pinned by check_wifi_mode.py on the fact, not on the chip (Q629, closed).
  * The footer is not in this list because its words change with the panel: the long sentence draws on t-deck and cardputer
  * and the short one on the boards without the width for it, so a list holding either would be red on the other boards.
  * What every board draws is the chip. */
@@ -807,6 +807,10 @@ static void dump(const char *name)
         collect_texts(lv_screen_active(), j, &tn, 0, screen, 0, screen_box, lv_screen_active());
         fprintf(j, "],\"axes\":\"");
         json_esc(j, hb_ui_app_axes_want());
+        /* Q629 (closed): the scope slot's own word. The slot means what the box may touch, and a
+         * check that reads it here can say so on every board without reading pixels. */
+        fprintf(j, "\",\"scope\":\"");
+        json_esc(j, hb_appbox_get_scope(hb_appbox_current()));
         /* The user key's state in the record: a press the harness makes has to be visible
          * somewhere a check can read it, or "pressable" is a claim about code no one ran. */
         fprintf(j, "\",\"user_key\":%s", hb_hal_user_key_down() ? "true" : "false");

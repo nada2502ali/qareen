@@ -17,6 +17,11 @@ static lv_obj_t *s_last_box;
 
 typedef struct {
     lv_obj_t *box, *strip, *strip2, *body, *opts, *counter, *footer, *state;
+    /* Q629 (closed): the strip has two slots that mean different things - the scope chip says
+     * what the box may touch, the state label says what it is doing now. They are
+     * kept apart here so the fit rule can drop the scope and never the state. */
+    lv_obj_t *scope_chip, *axes;
+    const char *scope_text;
     int32_t box_h, opts_h, strip_h;
     uint8_t n_rules;
     uint8_t row_h;
@@ -194,6 +199,7 @@ lv_obj_t *hb_appbox_begin(lv_obj_t *parent, const char *scope, const char *icon_
      * page header (a 135 px Cardputer) the strip is the only place the name, the
      * claim and the three axes can live, so it carries them and takes two lines.
      * One owner per fact, chosen by panel. */
+    c->scope_text = scope;
     const bool in_box = hb_ui_header_in_box();
     const lv_font_t *f_micro = hb_font_for_cell(g.face->micro.cell_h);
     const lv_font_t *f_body = hb_font_for_cell(g.face->body.cell_h);
@@ -233,7 +239,7 @@ lv_obj_t *hb_appbox_begin(lv_obj_t *parent, const char *scope, const char *icon_
          * half said. A measured budget is what keeps it on. */
         int32_t used = 0;
         if (scope && scope[0]) {
-            chip(r1, scope, HB_C_TXT2, HB_C_LINE, f_micro, (lv_coord_t)lh_body);
+            c->scope_chip = chip(r1, scope, HB_C_TXT2, HB_C_LINE, f_micro, (lv_coord_t)lh_body);
             used += text_width(scope, f_micro) + 10 + 4;
         }
         chip(r1, hb_ui_app_chip_text(), hb_ui_app_chip_color(), hb_ui_app_chip_color(), f_micro,
@@ -241,6 +247,17 @@ lv_obj_t *hb_appbox_begin(lv_obj_t *parent, const char *scope, const char *icon_
         used += text_width(hb_ui_app_chip_text(), f_micro) + 10 + 4;
         const int32_t row_w = (int32_t)W - 2 * (int32_t)(pad + 1) - 4;
         int32_t title_w = row_w - used;
+        /* The name is the one fact on this line a person cannot infer from the others, so
+         * the scope chip gives way before the name is cut: a box that reads "Wi-Fi ..." to
+         * say what it may touch has traded the subject for the qualifier (Q629, closed). */
+        if (c->scope_chip) {
+            const int32_t need = text_width(hb_ui_app_title_text(), f_micro);
+            if (title_w < need && title_w < row_w - 24) {
+                lv_obj_add_flag(c->scope_chip, LV_OBJ_FLAG_HIDDEN);
+                used -= text_width(scope, f_micro) + 10 + 4;
+                title_w = row_w - used;
+            }
+        }
         if (title_w < 24) title_w = 24;
         lv_obj_t *title = hb_label(r1, hb_ui_app_title_text(), HB_C_TXT, f_micro);
         lv_obj_set_width(title, (lv_coord_t)title_w);
@@ -280,7 +297,12 @@ lv_obj_t *hb_appbox_begin(lv_obj_t *parent, const char *scope, const char *icon_
          * the footer (READY / SCANNING), so nothing is hidden by dropping it here. */
         c->state = hb_label(r2, "", HB_C_TXT2, f_micro);
         lv_obj_set_style_pad_left(c->state, 4, 0);
-        if (hb_ui_header_in_box()) lv_obj_add_flag(c->state, LV_OBJ_FLAG_HIDDEN);
+        c->axes = ax;
+        /* The state label is not hidden on this branch. It used to be, on the reading
+         * that the box's own chip said the same thing - and it did, because the app
+         * had put its mode in the scope slot. With the scope slot carrying scope, the
+         * state is the only place the mode is said, so it stays and the scope is what
+         * gives way when the row cannot hold both (Q629, closed). */
     } else {
         lv_obj_set_flex_flow(strip, LV_FLEX_FLOW_ROW);
         lv_obj_set_flex_align(strip, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
@@ -289,7 +311,7 @@ lv_obj_t *hb_appbox_begin(lv_obj_t *parent, const char *scope, const char *icon_
         if (icon_key && icon_key[0])
             hb_icon(strip, hb_icon_from_key(icon_key), small ? 8 : 16, HB_C_TXT2);
 
-        if (scope && scope[0]) chip(strip, scope, HB_C_TXT2, HB_C_LINE, f_micro, (lv_coord_t)strip_h - 2);
+        if (scope && scope[0]) c->scope_chip = chip(strip, scope, HB_C_TXT2, HB_C_LINE, f_micro, (lv_coord_t)strip_h - 2);
 
         /* Fixture data says so on the frame. A value that came from a test
          * harness and a value that came from a radio look identical on a screen,
@@ -300,9 +322,10 @@ lv_obj_t *hb_appbox_begin(lv_obj_t *parent, const char *scope, const char *icon_
 
         c->state = hb_label(strip, "", HB_C_TXT2, f_micro);
         lv_obj_set_style_pad_left(c->state, 4, 0);
-        // 170 px holds an icon, a scope chip and one word; a second word is what
-        // pushed the strip into itself, so on a narrow panel the state goes first.
-        if (W < 240) lv_obj_add_flag(c->state, LV_OBJ_FLAG_HIDDEN);
+        // The state used to go first on a narrow panel. It is the mode, and a lab that
+        // does not say it is only listening is worse than one that does not say what it
+        // may touch, so the scope chip is the one that gives way now - by measurement,
+        // in strip_fit, not by a width comparison here (Q629, closed).
     }
 
     /* Two rules are chrome, and on a 135 px panel two rules plus their gaps are
@@ -464,63 +487,86 @@ void hb_appbox_options(lv_obj_t *box, const hb_opt_t *opts, uint8_t n)
      * height is content-sized keeps its content height, which drew the fourth
      * option row straight through the footer on the 170 px board. The box knows
      * its own height, so it divides it: strip, content, options, footer, and the
-     * options get a whole number of rows so a half row is never drawn. */
-    int32_t opts_h;
-    if (c->body_used && c->body_visible) {
-        const int32_t want = (int32_t)n * row_h;
-        const int32_t body_min = 3 * (int32_t)lf_micro->line_height + 12;
-        const int32_t body_h = free_h - want;
-        if (body_h < body_min) {
-            /* The options are the surface. Content that would leave them two rows
-             * of ten has taken the screen rather than shared it, so it is not
-             * drawn here; the app offers it behind an action instead. */
+     * options get a whole number of rows so a half row is never drawn.
+     *
+     * Divided, then measured, because the division is an estimate and the layout is the
+     * fact. The estimate came out five pixels long on the 320x240 board - the strip is
+     * taller than the height it was built with because its icon is, and the box's border
+     * takes a pixel at the top and the bottom, neither of which the arithmetic subtracts -
+     * and on the 170x320 board the same five pixels, plus an options block measured against
+     * a content region that had not been laid out yet, put the results page's footer
+     * twenty-three pixels past its panel. So the estimate decides the font and how many rows
+     * the options get; the heights come from the layout: with the content region at zero the
+     * block below it sits at its highest possible place, and the room between the region's
+     * top and that block is what the region really has. */
+    const int32_t want = (int32_t)n * row_h;
+    /* The options are the surface when there are many of them: content that would leave
+     * them two rows of ten has taken the screen rather than shared it, and the app offers
+     * it behind an action instead. With one or two options there is nothing to protect -
+     * they take their rows, and the content region gets what is left down to one line. */
+    const int32_t body_min = (n > 2) ? 3 * (int32_t)lf_micro->line_height + 12
+                                     : (int32_t)lf_micro->line_height + 12;
+    const bool body_wanted = c->body && c->body_used && c->body_visible;
+    lv_obj_set_flex_grow(c->opts, 0);
+    lv_obj_set_height(c->opts, (lv_coord_t)want);
+    int32_t opts_h = want;
+    if (body_wanted) {
+        lv_obj_set_height(c->body, 0);
+        lv_obj_update_layout(c->box);
+        /* The first visible sibling below the content region: the counter when it is drawn,
+         * the options otherwise. Read from the layout, not assumed, because the counter
+         * gives way on a short panel. */
+        lv_obj_t *below = NULL;
+        bool after = false;
+        for (uint32_t i = 0; i < lv_obj_get_child_count(c->box); i++) {
+            lv_obj_t *k = lv_obj_get_child(c->box, i);
+            if (k == c->body) { after = true; continue; }
+            if (!after || lv_obj_has_flag(k, LV_OBJ_FLAG_HIDDEN)) continue;
+            if (k == c->opts || k == c->counter) { below = k; break; }
+        }
+        int32_t room = 0;
+        if (below) {
+            lv_area_t ra, sa;
+            lv_obj_get_coords(c->body, &ra);
+            lv_obj_get_coords(below, &sa);
+            room = (int32_t)sa.y1 - (int32_t)ra.y1 -
+                   (int32_t)lv_obj_get_style_pad_row(c->box, 0);
+        }
+        if (room < body_min) {
             lv_obj_add_flag(c->body, LV_OBJ_FLAG_HIDDEN);
-            opts_h = free_h;
+            opts_h = room > 0 ? room : 0;
         } else {
             lv_obj_clear_flag(c->body, LV_OBJ_FLAG_HIDDEN);
-            lv_obj_set_height(c->body, (lv_coord_t)body_h);
             lv_obj_set_flex_grow(c->body, 0);
-            opts_h = free_h - body_h;
+            lv_obj_set_height(c->body, (lv_coord_t)room);
         }
     } else {
         if (c->body) lv_obj_add_flag(c->body, LV_OBJ_FLAG_HIDDEN);
-        opts_h = free_h;
+        /* No content region: the options take the room the box has, measured the same way.
+         * With the options at zero height the footer sits at its highest, and the rows get
+         * the space above it in whole rows. The measurement wins in both directions: it is
+         * the space that is really there, and taking it only when it was smaller left
+         * sixteen dead pixels under the footer and an option row that would have fit. */
+        if (c->footer && !lv_obj_has_flag(c->footer, LV_OBJ_FLAG_HIDDEN)) {
+            lv_obj_set_height(c->opts, 0);
+            lv_obj_update_layout(c->box);
+            lv_area_t ba, oa;
+            lv_obj_get_coords(c->box, &ba);
+            lv_obj_get_coords(c->opts, &oa);
+            const int32_t inner_bottom = (int32_t)ba.y2 - 1 -
+                                         (int32_t)lv_obj_get_style_pad_bottom(c->box, 0);
+            const int32_t room = inner_bottom - (int32_t)lv_obj_get_height(c->footer) -
+                                 (int32_t)oa.y1 -
+                                 (int32_t)lv_obj_get_style_pad_row(c->box, 0);
+            if (room > 0) opts_h = room;
+        }
     }
     opts_h = (opts_h / row_h) * row_h;
     lv_obj_set_height(c->opts, (lv_coord_t)opts_h);
-    lv_obj_set_flex_grow(c->opts, 0);
     c->opts_h = opts_h;
-
-    /* Measured correction, because computed heights and the fonts' real line
-     * boxes disagreed by ten pixels on the 135 px panel and the footer was drawn
-     * through the second option row. With the options at zero height the footer
-     * sits at its highest possible place; the rows then get exactly the room
-     * above it, in whole rows. The arithmetic above stays as the first estimate
-     * and this is what the box actually obeys. */
-    if (c->footer && !lv_obj_has_flag(c->footer, LV_OBJ_FLAG_HIDDEN)) {
-        lv_obj_set_height(c->opts, 0);
-        lv_obj_update_layout(c->box);
-        lv_area_t ba, oa;
-        lv_obj_get_coords(c->box, &ba);
-        lv_obj_get_coords(c->opts, &oa);
-        /* The room is measured to where the footer sits when it is at the bottom
-         * of the box, not to where it sits when the options are zero high: the
-         * footer follows the options in the column, so the second measurement
-         * would be zero every time. */
-        const int32_t inner_bottom = (int32_t)ba.y2 - 1 -
-                                     (int32_t)lv_obj_get_style_pad_bottom(c->box, 0);
-        const int32_t room = inner_bottom - (int32_t)lv_obj_get_height(c->footer) -
-                             (int32_t)oa.y1 -
-                             (int32_t)lv_obj_get_style_pad_row(c->box, 0);
-        if (room > 0) {
-            /* The measurement wins in both directions: it is the space that is
-             * really there, and taking it only when it was smaller left sixteen
-             * dead pixels under the footer and an option row that would have fit. */
-            opts_h = (room / row_h) * row_h;
-            c->opts_h = opts_h;
-        }
-        lv_obj_set_height(c->opts, (lv_coord_t)opts_h);
-    }
+    /* One pass at the end so the caller measures the box it will draw rather than the
+     * estimate this function started from. */
+    lv_obj_update_layout(c->box);
 
     for (uint8_t i = 0; i < n; i++) {
         const hb_opt_t *o = &opts[i];
@@ -593,13 +639,35 @@ void hb_appbox_fit_rows(lv_obj_t *box)
     for (uint32_t i = 0; i < lv_obj_get_child_count(c->body); i++) {
         lv_obj_t *k = lv_obj_get_child(c->body, (int32_t)i);
         if (!k || !lv_obj_has_flag(k, LV_OBJ_FLAG_USER_4)) continue;
-        const int32_t pitch = hb_app_row_h() + (int32_t)lv_obj_get_style_pad_row(k, 0);
-        if (pitch <= 0) continue;
+        /* The pitch is the list's own, never the toolkit's: hb_app_row_h() is a one-line
+         * row, and the Wi-Fi results list draws two-line rows, so a pitch read from the
+         * toolkit set a 24 px window over 36 px rows and the row's second line was cut
+         * through the middle. Two rows give the pitch; a single row gives it with the
+         * list's own gap. */
+        const int32_t gap = (int32_t)lv_obj_get_style_pad_row(k, 0);
+        int32_t pitch = 0;
+        const uint32_t nk = lv_obj_get_child_count(k);
+        if (nk >= 2) {
+            lv_area_t a0, a1;
+            lv_obj_get_coords(lv_obj_get_child(k, 0), &a0);
+            lv_obj_get_coords(lv_obj_get_child(k, 1), &a1);
+            pitch = (int32_t)a1.y1 - (int32_t)a0.y1;
+        }
+        if (pitch <= 0) {
+            const int32_t rh = nk ? (int32_t)lv_obj_get_height(lv_obj_get_child(k, 0))
+                                  : (int32_t)hb_app_row_h();
+            pitch = rh + gap;
+        }
+        if (pitch <= gap) continue;
         lv_area_t ka;
         lv_obj_get_coords(k, &ka);
         const int32_t room = (int32_t)bc.y2 - (int32_t)ka.y1 + 1;
-        if (room < pitch) continue;
-        const int32_t want = (room / pitch) * pitch;
+        /* Whole rows, counted as the rows that fit rather than as the room divided by a
+         * pitch: n rows occupy n*pitch - gap, and dividing the room by the pitch loses a
+         * row every time the room is between those two numbers. */
+        if (room < pitch - gap) continue;
+        const int32_t rows = (room + gap) / pitch;
+        const int32_t want = rows * pitch - gap;
         if (want == (int32_t)lv_obj_get_height(k)) continue;
         lv_obj_set_flex_grow(k, 0);
         lv_obj_set_height(k, (lv_coord_t)want);
@@ -678,10 +746,58 @@ const char *hb_appbox_get_state(lv_obj_t *box)
     return (c && c->state) ? lv_label_get_text(c->state) : "";
 }
 
+/* What the box says it may touch, for the frame record: the slot's own word, not a
+ * drawing of it, so a check can read the slot on every board (Q629, closed). */
+const char *hb_appbox_get_scope(lv_obj_t *box)
+{
+    box_ctx_t *c = ctx_of(box);
+    return (c && c->scope_text) ? c->scope_text : "";
+}
+
 const char *hb_appbox_get_footer(lv_obj_t *box)
 {
     box_ctx_t *c = ctx_of(box);
     return (c && c->footer) ? lv_label_get_text(c->footer) : "";
+}
+
+/* Q629 (closed): the scope gives way, the mode does not.
+ *
+ * The strip has two slots: the scope chip (what the box may touch - LOCAL, Network read)
+ * and the state label (what it is doing now - RX ONLY, STA). They were one slot's worth of
+ * room and the app had filled both with its mode, so the mode was drawn twice where the
+ * row was wide and once where the row was narrow. The rule written here is the one that
+ * replaces both width tests: measure the two against the row they are drawn in, and if
+ * they do not fit together the scope chip is hidden. A lab that does not say it is only
+ * listening is worse than one that does not say what it may touch, so the mode is the fact
+ * that stays, on every panel. */
+static void strip_fit(box_ctx_t *c)
+{
+    if (!c || !c->state) return;
+    const char *st = lv_label_get_text(c->state);
+    if (!st || !st[0]) return;
+    const lv_font_t *f = lv_obj_get_style_text_font(c->state, 0);
+    const int32_t state_w = text_width(st, f);
+    lv_obj_clear_flag(c->state, LV_OBJ_FLAG_HIDDEN);
+    if (c->axes) {
+        /* The two-line strip: the axes takes what the mode leaves. It is a share of the row
+         * measured against the mode, not 82% chosen once. The row is the axes label's own
+         * parent - measuring the label against itself gives its current width plus its
+         * current width, which is how the first version of this set a 17 000 px label. */
+        lv_obj_t *row = lv_obj_get_parent(c->axes);
+        if (!row) return;
+        const int32_t avail = (int32_t)lv_obj_get_content_width(row);
+        if (avail <= 0) return;
+        int32_t ax_w = avail - state_w - 6;
+        if (ax_w < 24) ax_w = 24;
+        if (ax_w > avail) ax_w = avail;
+        lv_obj_set_width(c->axes, (lv_coord_t)ax_w);
+        return;
+    }
+    if (!c->scope_chip) return;
+    const int32_t avail = (int32_t)lv_obj_get_content_width(c->strip);
+    int32_t need = (int32_t)lv_obj_get_width(c->scope_chip) + 4 + state_w;
+    if (need > avail) lv_obj_add_flag(c->scope_chip, LV_OBJ_FLAG_HIDDEN);
+    else lv_obj_clear_flag(c->scope_chip, LV_OBJ_FLAG_HIDDEN);
 }
 
 void hb_appbox_set_state(lv_obj_t *box, const char *text, uint32_t color)
@@ -690,6 +806,10 @@ void hb_appbox_set_state(lv_obj_t *box, const char *text, uint32_t color)
     if (!c || !c->state) return;
     lv_label_set_text(c->state, text ? text : "");
     lv_obj_set_style_text_color(c->state, hb_hex(color), 0);
+    /* The row the two labels live in, not the whole box: a full layout pass here re-flows
+     * the body and pushed the results page's footer five pixels past its panel. */
+    lv_obj_update_layout(c->strip2 ? c->strip2 : c->strip);
+    strip_fit(c);
 }
 
 int hb_appbox_height(lv_obj_t *box)
