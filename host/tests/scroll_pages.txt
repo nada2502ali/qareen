@@ -27,3 +27,4 @@ app-subghz | a capture list
 08-capabilities-gated | one claim page with its gate named: 227 px below the fold on the cardputer, 147 on the 170 px boards (Q611)
 08-capabilities-refused | one claim page with its refusal named: 91 px below the fold on the cardputer and nothing on the 320 px boards (Q611)
 90-body-handoff | the fixture that exists to run out of scroll: three rows in a body eight pixels short of them, so the presses land on the end and step onto the ring row - the handoff the owner asked to see
+91-body-only | the fifth harness case (Q617): five rows in a three-row body with the group narrowed to the body, so the presses scroll to the end and then have nowhere to put the ring - the state 'nothing left to press', which no page in the tree can produce and the register could not describe. It scrolls 44 px by construction, and 44 px is the whole of what it hides.
