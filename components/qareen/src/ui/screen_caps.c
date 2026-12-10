@@ -109,6 +109,10 @@ static void claim_row(lv_obj_t *parent, const hb_claim_t *c, bool two_line)
     hb_label(r, hb_cap_state_name(st), state_colour(st), f->f_xs);
 
     lv_obj_add_flag(r, LV_OBJ_FLAG_CLICKABLE);
+    /* A row in the group moves the cursor; this is what makes the page follow it. Without the flag the focus
+     * walked to a row 502 px down a 102 px body and the offset stayed 0, which is a press that moves a cursor
+     * nobody can see. */
+    lv_obj_add_flag(r, LV_OBJ_FLAG_SCROLL_ON_FOCUS);
     lv_obj_add_event_cb(r, claim_open_cb, LV_EVENT_CLICKED, (void *)c->id);
     /* Q612: the rows were clickable and nothing more, and this file had no lv_group call at all, so on the page that
      * hides 1106 px on the cardputer a key, an encoder turn and a trackball all reached nothing and the content could

@@ -2489,6 +2489,38 @@ int main(int argc, char **argv)
             }
             // With the chart fixture on, give the signal trace a few polls to fill.
             settle(getenv("HB_FAKE_APS") ? 2600 : 600);
+            /* Q612: the driven proof. HB_DRIVE=<n> presses a key n times through the indev the board's manifest
+             * declares - the stub's keys come from HB_TYPE, where '\t' is HB_KEY_NEXT - and prints the page's own
+             * scroll offset before and after. A page that hides content and does not move under a press is a page
+             * whose content no input can reach, whatever the manifest says. */
+            if (getenv("HB_DRIVE")) {
+                const int n = atoi(getenv("HB_DRIVE"));
+                char keys[64];
+                int k = 0;
+                for (int d = 0; d < n && k < (int)sizeof keys - 2; d++) keys[k++] = '\t';
+                keys[k] = 0;
+                setenv("HB_TYPE", keys, 1);
+                hb_hal_input_init();
+                hb_input_indev_init_for(hb_profile_by_id(getenv("HB_BOARD")));
+                hb_input_indev_attach_group(hb_ui_group());
+                const int before = hb_app_scroll_px();
+                for (int t = 0; t < n * 12 + 40; t++) { lv_tick_inc(10); lv_timer_handler(); }
+                const int after = hb_app_scroll_px();
+                lv_obj_t *f = lv_group_get_focused(hb_ui_group());
+                /* A file, not stdout: a scene's stdout is not the harness's to write to, and a probe line that
+                 * lands nowhere is worse than no probe. One line per run, appended. */
+                FILE *df = fopen("/tmp/hb-render/drive.txt", "a");
+                if (df) {
+                    fprintf(df, "drive|scene=%s|board=%s|key=next|n=%d|before=%d|after=%d|moved=%s|focus=%s|g=%d|fy=%d|bodyh=%d\n",
+                            SCENES[i].name, getenv("HB_BOARD") ? getenv("HB_BOARD") : "?",
+                            n, before, after, after != before ? "yes" : "no",
+                            f ? (lv_obj_check_type(f, &lv_label_class) ? lv_label_get_text(f) : "(box)") : "(none)",
+                            hb_ui_group() ? (int)lv_group_get_obj_count(hb_ui_group()) : 0,
+                            f ? (int)lv_obj_get_y(f) : -1,
+                            hb_app_body_last() ? (int)lv_obj_get_height(hb_app_body_last()) : -1);
+                    fclose(df);
+                }
+            }
             s_shell = SCENES[i].app ? "app"
                      : SCENES[i].intro ? "boot"
                      : SCENES[i].settings ? "settings"
