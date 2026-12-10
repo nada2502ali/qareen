@@ -1,0 +1,57 @@
+# Q611, the design half: what pages and what scrolls
+
+The owner's decision, 2026-12-10 04:50, and the reasoning behind it, so the question does not come back:
+
+> the choice follows the shape of the content, not the size of the board. A list is browsed, and scrolling is the
+> affordance a person already expects for a list; 18 pages of two rows each is worse than one scroll, because paging a
+> list makes the reader lose the list. A document is read, and a document pages.
+
+So:
+
+* **The register list scrolls**, on the boards that can drive a scroll, and its hidden pixels stay named and measured
+  in `host/tests/scroll_pages.txt` (1106 on the cardputer, 936 on the 170 px boards).
+* **The claim detail pages page**, with the mission screen's model: page name plus a counter in the title line, no
+  navigation row, page breaks where the rows break, and a page count derived from the content rather than a constant.
+* **The invariant that comes with it**: a scroll is allowed only on a board where something can drive it. That is why
+  the t-display-s3 lines sit in `hidden_debt.txt` under Q606 and nothing else.
+
+## Why the list is not paged
+
+Measured from the frame on 2026-12-10 (`08-capabilities`, packed by item height into the body's own height, title line
+repeated on each page):
+
+| board | body | content | items | pages |
+| --- | --- | --- | --- | --- |
+| cardputer 240x135 | 103 px | 1263 px | 39 | 18 |
+| t-deck 320x240 | 89 px | 1380 px | 71 | 23 |
+| t-embed / t-display-s3 170x320 | 147 px | 1278 px | 39 | 11 |
+
+Five pages of 103 px allow 425 px of content for 30 claims, which is 14 px a row: one text line with no padding, and
+no room for the state word beside the name. One-line rows at 22 px still give about ten pages on the cardputer. A
+30-claim index cannot be a five-page document, so paging was the wrong instrument for it. The number is the argument,
+not the size.
+
+## Section headers in the list
+
+They already exist: `REFUSED`, `GATED`, `STUB`, `BUILT` are drawn as their own rows between the groups, and the list
+is sorted into them. What an eight-screen scroll lacks is not the labels but a way to jump between them. Judged and
+**not taken**: a jump needs a key binding on the list, and on this screen NEXT and PREV are free only because the list
+does not page, so binding them to a section jump would make the same two keys mean "next section" on the list and
+"next page" on the detail pages of the same screen, one press away from each other. The labels cost four rows and buy
+the reader the order; a jump would cost a second meaning for the same keys, which is the thing the owner's rule
+against a second navigation model is protecting.
+
+## The detail page pager
+
+* Page count is derived: after the page is built, its children are packed in draw order into the body's height, the
+  title line's height is reserved on every page, and the resulting page count is what the counter shows.
+* The title line is the page's name plus `n/N`. The name is the claim's id and name, already there.
+* NEXT and PREV move a page and wrap; on the last page NEXT returns to the first, the same as the mission screen.
+* Nothing is dropped to make a page fit: the packer breaks where the rows break, and a single item taller than the
+  body is one page of its own (the same case the app body's fit handles).
+* The page is measured by `hb_app_measure_overflow()` after the current page is the only one shown, so the frame
+  record says hidden 0 on a page that fits and a non-zero number on a page that cannot.
+
+Scenes: `08-capabilities-gated` and `-refused` render page 1; `HB_CAPS_PAGE=n` selects another page for the harness,
+the same knob shape the mission split uses (`HB_MISSION_PAGE`). The sweep's per-page expectations read the counter
+from the frame, so a page count that drifts shows up as a diff rather than as a silent second page nobody renders.
