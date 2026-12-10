@@ -343,8 +343,8 @@ static uint32_t visible_text_hash(lv_obj_t *o, uint32_t h)
 }
 
 static const char *const W_CAPS_LIST[] = { "CAPABILITIES", "REFUSED", NULL };
-static const char *const W_CAPS_REFUSED[] = { "C17", "REFUSED", "WHAT IT NEEDS", NULL };
-static const char *const W_CAPS_GATED[] = { "C31", "GATED", NULL };
+static const char *const W_CAPS_REFUSED[] = { "DEAUTH", "REFUSED", "WHAT IT NEEDS", NULL };
+static const char *const W_CAPS_GATED[] = { "ASSET RECON", "GATED", NULL };
 
 static const char *const *expect_for(const char *name, const char *app)
 {
