@@ -968,11 +968,12 @@ static void set_axes_line(const hb_claim_t *cl)
          * form that was never filled in, not a verdict. "NONE" is the name of a value here, and a value's name is
          * not what a screen says to the person holding it. The two facts stay two facts: nothing has been observed
          * and nothing is confirmed. */
-        snprintf(s_axes_full_buf, sizeof s_axes_full_buf, "NOTHING OBSERVED / NOT CONFIRMED");
+        snprintf(s_axes_full_buf, sizeof s_axes_full_buf, "NOTHING SEEN / NOT CONFIRMED");
         /* The fold has to fit the band that folds it: "NOTHING SEEN / NOT CONFIRMED" is 27 characters and the
          * narrow band shortened it with a dot, which is E4's defect - a band that ends "NOT CONFI..." says less
          * than the two words it kept. Nothing seen cannot have been read back, so the folded form carries the
-         * whole verdict it can carry and no ellipsis. */
+         * whole verdict it can carry and no ellipsis. Both forms open with the same two words, so a person who moves
+         * from one board to another reads one sentence at two widths rather than two different states. */
         snprintf(s_axes_fold_buf, sizeof s_axes_fold_buf, "NOTHING SEEN");
     } else {
         /* Two facts and a separator: "OBSERVED NONE  CONFIRM NONE  BUILT" read as one sentence and was cut

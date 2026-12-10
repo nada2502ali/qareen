@@ -73,7 +73,7 @@ static void claim_row(lv_obj_t *parent, const hb_claim_t *c, bool two_line)
 {
     const hb_fonts_t *f = hb_fonts();
     char label[48];
-    snprintf(label, sizeof label, "%s  %s", c->id, c->text);
+    snprintf(label, sizeof label, "%s", c->text);
     const hb_cap_state_t st = hb_claim_state(c);
 
     lv_obj_t *r = lv_obj_create(parent);
@@ -131,7 +131,7 @@ static bool list_needs_two_lines(const lv_obj_t *page)
     uint16_t lw = 0, vw = 0;
     for (uint32_t i = 0; i < HB_CLAIM_COUNT; i++) {
         char label[48];
-        snprintf(label, sizeof label, "%s  %s", hb_claims[i].id, hb_claims[i].text);
+        snprintf(label, sizeof label, "%s", hb_claims[i].text);
         uint16_t w = hb_text_w(label, f->f_xs);
         if (w > lw) lw = w;
         uint16_t v = hb_text_w(hb_cap_state_name(hb_claim_state(&hb_claims[i])), f->f_xs);
@@ -239,7 +239,7 @@ void hb_screen_caps_detail_build(lv_obj_t *parent, const hb_claim_t *c)
          * and still show the reason it was opened for. */
         const hb_fonts_t *f = hb_fonts();
         char title[48];
-        snprintf(title, sizeof title, "%s  %s", c->id, c->text);
+        snprintf(title, sizeof title, "%s", c->text);
         const char *word = hb_cap_state_name(st);
         // Same measurement as the list rows: the state goes under the title when
         // the two do not fit beside each other, so the claim's own name is never

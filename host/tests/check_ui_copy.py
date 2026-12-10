@@ -34,6 +34,8 @@ PATTERNS = [
     (re.compile(r"\b[a-z][a-z0-9_]*\(\)"), "a call shape"),
     (re.compile(r"\b[\w-]+\.(?:c|h|py|md|json|txt|sh)\b"), "a file name"),
     (re.compile(r"\bQ\d{2,}\b"), "a register number"),
+    # a capability row id (C17, C31): the register's own number, and the glass is not the register.
+    (re.compile(r"\bC\d{2,3}\b"), "a register number"),
     (re.compile(r"\bOBS NONE\b|\bCF NONE\b|\bNONE\b(?!\s+/)"), "a placeholder where a value belongs"),
     (re.compile(r"\bUNPROV\b"), "a truncated word"),
     (re.compile(r"\bTODO\b|\bFIXME\b|\bXXX\b"), "a work marker"),
