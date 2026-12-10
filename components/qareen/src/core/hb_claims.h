@@ -325,7 +325,7 @@ static inline const char *hb_claim_axes(const hb_claim_t *c, char *buf, size_t n
     else if (c->evidence == HB_EVID_NONE && c->confirm == HB_RB_NONE)
         /* UI-COPY-01 item 2: "observed: NONE  confirmation: NONE" is a form with two blanks in it, read by a
          * person, not a record with two empty fields. The same two facts are said as words. */
-        snprintf(buf, n, "nothing observed  not confirmed");
+        snprintf(buf, n, "nothing observed  not confirmed\ndecision: %s", hb_decision_name(c->decision));
     else
         snprintf(buf, n, "observed: %s  confirmation: %s  decision: %s",
                  hb_evidence_name(c->evidence), hb_confirm_name(c->confirm),
