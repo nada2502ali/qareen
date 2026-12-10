@@ -353,9 +353,33 @@ static const char *const W_CAPS_LIST[] = { "CAPABILITIES", "REFUSED", NULL };
 static const char *const W_CAPS_REFUSED[] = { "DEAUTH", "REFUSED", "WHAT IT NEEDS", NULL };
 static const char *const W_CAPS_GATED[] = { "ASSET RECON", "GATED", NULL };
 
+/* The launcher draws four cards, and each card's name and line are the registry's own fields. The
+ * expectation is therefore read out of the registry instead of copied here: a card that stops drawing
+ * its app's line fails the sweep, and a rename in the registry cannot leave a stale copy of the string
+ * in the checker (rule 13). Which four depends on the board - the launcher only draws apps the board
+ * admits - so the list is the first four admitted, which is what the 01-launcher scene renders. The
+ * page arithmetic (the section line, the count line, the footer's page number) is not here: those are
+ * numbers the drive probe already reads back through hb_screen_home_*, and a copy of them here would
+ * be a second structure holding the same fact. */
+static const char *s_home_expect[10];
+static const char *const *expect_home(void)
+{
+    size_t n = 0;
+    for (size_t i = 0; i < hb_app_count() && n + 2 < sizeof s_home_expect / sizeof s_home_expect[0]; i++) {
+        const hb_app_t *a = hb_app_at(i);
+        if (!a || !hb_caps_app_available(a->id)) continue;
+        s_home_expect[n++] = a->name;
+        if (a->summary) s_home_expect[n++] = a->summary;
+        if (n + 2 >= sizeof s_home_expect / sizeof s_home_expect[0]) break;
+    }
+    s_home_expect[n] = NULL;
+    return s_home_expect;
+}
+
 static const char *const *expect_for(const char *name, const char *app)
 {
     if (name) {
+        if (!strcmp(name, "01-launcher")) return expect_home();
         if (strstr(name, "capabilities-refused")) return W_CAPS_REFUSED;
         if (strstr(name, "capabilities-gated")) return W_CAPS_GATED;
         if (strstr(name, "capabilities")) return W_CAPS_LIST;
