@@ -1595,8 +1595,11 @@ static void drive_probe(const char *scene)
      * sequence: +N for a press that moved the body, "f" for a press that stepped the focus, and the count of presses that
      * did neither, which is a page with nothing left. The three are the whole handoff, and the aggregate hid all three. */
     char seq[192];
-    int sl = 0, moved = 0, stepped = 0, seen = 0;
+    int sl = 0, moved = 0, stepped = 0, seen = 0, turned = 0;
     lv_obj_t *seen_f = lv_group_get_focused(hb_ui_group());
+    /* Q613 closed: the page turn is a third thing a press can do, and without a symbol of its own it reads as idle - five page
+     * turns and five presses that did nothing would print the same sequence, which is the collapse rule 26 is about. */
+    uint32_t seen_h = page_body ? visible_text_hash(page_body, 0) : 0;
     seq[0] = 0;
     for (int t = 0; t < n * 12 + 40; t++) {
         lv_tick_inc(10);
@@ -1613,8 +1616,17 @@ static void drive_probe(const char *scene)
             seen_f = now_f;
             stepped++;
         }
+        {
+            lv_obj_t *now_b = hb_app_body_last();
+            const uint32_t h = now_b ? visible_text_hash(now_b, 0) : 0;
+            if (h != seen_h) {
+                if (sl < (int)sizeof seq - 12) sl += snprintf(seq + sl, sizeof seq - sl, "%st", sl ? "," : "");
+                seen_h = h;
+                turned++;
+            }
+        }
     }
-    const int idle = n - moved - stepped;
+    const int idle = n - moved - stepped - turned;
     const int after = hb_app_scroll_px();
     lv_obj_t *f = lv_group_get_focused(hb_ui_group());
     /* Q616: the body captured before the presses is not guaranteed to be alive after them - a press that
@@ -1658,7 +1670,7 @@ static void drive_probe(const char *scene)
      * lands nowhere is worse than no probe. One line per run, appended. */
     FILE *df = fopen("/tmp/hb-render/drive.txt", "a");
     if (df) {
-        fprintf(df, "drive|scene=%s|board=%s|input=%s|delivered=%d/%d|key=%s|n=%d|fy0=%d|before=%d|after=%d|what=%s|scrolled=%s|page=%s|focus=%s|focus_visible=%s|g=%d|fy=%d|bodyh=%d|seq=%s|moved=%d|stepped=%d|idle=%d|ring=%s\n",
+        fprintf(df, "drive|scene=%s|board=%s|input=%s|delivered=%d/%d|key=%s|n=%d|fy0=%d|before=%d|after=%d|what=%s|scrolled=%s|page=%s|focus=%s|focus_visible=%s|g=%d|fy=%d|bodyh=%d|seq=%s|moved=%d|stepped=%d|turned=%d|idle=%d|ring=%s\n",
                 scene, getenv("HB_BOARD") ? getenv("HB_BOARD") : "?",
                 inkind ? inkind : "none", delivered, n,
                 drive_key == '\t' ? "next" : drive_key == '\n' ? "press" : drive_key == '\b' ? "back"
@@ -1670,7 +1682,7 @@ static void drive_probe(const char *scene)
                 hb_ui_group() ? (int)lv_group_get_obj_count(hb_ui_group()) : 0,
                 f ? (int)lv_obj_get_y(f) : -1,
                 hb_app_body_last() ? (int)lv_obj_get_height(hb_app_body_last()) : -1,
-                seq, moved, stepped, idle, ring);
+                seq, moved, stepped, turned, idle, ring);
         fclose(df);
     }
 }

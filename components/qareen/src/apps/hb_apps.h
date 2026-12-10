@@ -44,6 +44,10 @@ typedef struct lv_obj_t lv_obj_t;
 /* Q397: the body the last page was fitted into, for the frame harness. A frame of an app page is a
  * frame of this object, so the harness has to be able to name it rather than search for it. */
 lv_obj_t *hb_app_body_last(void);
+/* Q613 closed: the page turn, one level above the body's handoff. A page registers what "next page" means for it; a page that
+ * registers nothing does not turn, and a handler that returns false is a page refusing in the open. */
+void hb_app_set_page_turn(bool (*fn)(int dir));
+bool hb_app_page_turn(int dir);
 /* Q397: settle a scrolled body onto a line boundary, the same call the scroll-end event makes. */
 void hb_app_body_snap(lv_obj_t *body);
 #endif

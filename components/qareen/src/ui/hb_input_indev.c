@@ -4,6 +4,7 @@
 #include "hb_hal.h"
 #include "hb_hold.h"
 #include "hb_lock.h"
+#include "hb_apps.h"
 #include "hb_ui.h"
 
 /* Q460 closed: what the reader said, in the two kinds of indev LVGL has for it.
@@ -163,6 +164,20 @@ static bool scroll_focused(int dir)
     return lv_obj_get_scroll_y(f) != was;
 }
 
+/* Q613 closed: is the ring on the edge object of the page's group? The page turn is decided here, beside the body's handoff,
+ * so the two are one decision: the body scrolls while it can, the ring steps while there is an object after it, and the
+ * page turns when there is not. NEXT is the key LVGL takes for focus movement and never forwards to a widget, so the
+ * turn cannot live in a widget's key handler however the group is set. */
+static bool ring_at_edge(int dir)
+{
+    lv_group_t *g = hb_ui_group();
+    if (!g) return false;
+    const int n = (int)lv_group_get_obj_count(g);
+    lv_obj_t *f = lv_group_get_focused(g);
+    if (!f || n <= 0) return false;
+    return lv_group_get_obj_by_index(g, dir > 0 ? n - 1 : 0) == f;
+}
+
 static void encoder_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
 {
     (void)indev;
@@ -176,6 +191,9 @@ static void encoder_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
         const int dir = data->enc_diff > 0 ? 1 : -1;
         int32_t left = data->enc_diff > 0 ? data->enc_diff : -data->enc_diff;
         while (left > 0 && scroll_focused(dir)) left--;
+        /* Q613 closed: a detent with nothing left to scroll and the ring on the page's edge object turns the page, the same
+         * handoff the keypad's NEXT makes one level up from the body. */
+        if (left > 0 && ring_at_edge(dir) && hb_app_page_turn(dir)) left = 0;
         data->enc_diff = left == 0 ? 0 : dir * left;
     }
     /* A key event belongs to the keypad indev. On a board with both (the T-Deck declares a trackball and carries a
@@ -209,8 +227,18 @@ static void keypad_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
     data->state = LV_INDEV_STATE_RELEASED;
     switch (o->key) {
     /* Q614: the press scrolls the page's own body while it can, and only moves the focus once it cannot. */
-    case HB_RK_NEXT:  if (scroll_focused(1)) return;  data->key = LV_KEY_NEXT;      break;
-    case HB_RK_PREV:  if (scroll_focused(-1)) return; data->key = LV_KEY_PREV;      break;
+    /* Q613 closed: body, then page, then ring - the same rule at each level. A page with nothing to turn refuses, and the key
+     * falls through to the focus exactly as it did before this row. */
+    case HB_RK_NEXT:
+        if (scroll_focused(1)) return;
+        if (ring_at_edge(1) && hb_app_page_turn(1)) return;
+        data->key = LV_KEY_NEXT;
+        break;
+    case HB_RK_PREV:
+        if (scroll_focused(-1)) return;
+        if (ring_at_edge(-1) && hb_app_page_turn(-1)) return;
+        data->key = LV_KEY_PREV;
+        break;
     case HB_RK_ENTER: data->key = LV_KEY_ENTER;     break;
     case HB_RK_BACK:  data->key = LV_KEY_BACKSPACE; break;
     /* A printable character goes to the focused widget as itself: that is what makes a field a field. */

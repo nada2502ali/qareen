@@ -335,6 +335,15 @@ static char s_fit_note[HB_FIT_NOTE_MAX];
 static size_t s_fit_base;      /* length before the "+n" counter, which is rewritten in place */
 static int s_fit_more;
 
+/* Q613 closed: the page turn, at the level above the body. A body with nothing left hands the press to the ring; the ring on
+ * the page's last object hands it to the page; the page on its last page refuses. One rule at three levels, decided in
+ * the one place the body's own handoff is decided. The hook is cleared by the same reset that clears the body, so a page
+ * that does not set it cannot inherit the last page's. */
+static bool (*s_page_turn)(int dir);
+
+void hb_app_set_page_turn(bool (*fn)(int dir)) { s_page_turn = fn; }
+bool hb_app_page_turn(int dir) { return s_page_turn ? s_page_turn(dir) : false; }
+
 void hb_app_fit_reset(void)
 {
     s_fit_note[0] = 0;
@@ -344,6 +353,7 @@ void hb_app_fit_reset(void)
     s_label_overflow = 0;
     s_hidden_px = 0;
     s_body = NULL;
+    s_page_turn = NULL;
     s_rows_stacked = -1;   /* Q306: the next page's rows decide their own shape unless it asks */
 #ifdef HB_HOST_BUILD
     /* Harness fixture, labelled as one: draw the note with this text so a frame can prove the state fits the

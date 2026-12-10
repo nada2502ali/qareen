@@ -209,25 +209,35 @@ static const char *const k_page_name[MP_N] = { "STATE", "COUNTS", "RECORD", "OWN
 
 static void page_title(char *buf, size_t n)
 {
-    snprintf(buf, n, "%s %d/%d", k_page_name[s_page], (int)s_page + 1, (int)MP_N);
+    /* The last page says it is the last page: a refusal a person cannot see is a page that looks stuck. */
+    snprintf(buf, n, "%s %d/%d%s", k_page_name[s_page], (int)s_page + 1, (int)MP_N,
+             s_page == MP_N - 1 ? " - last" : "");
 }
 
 static void render(void);
 
-static void page_key_cb(lv_event_t *e)
+/* Q613 closed: the turn is asked for by the reader, where the focus decision is made, and not by a key handler on the panel.
+ * NEXT is the one key LVGL's keypad path takes for focus movement and never forwards to a widget, so the handler that
+ * used to sit here could not fire on any board however the group was set - it was dead code that looked like a
+ * mechanism. The rule is one rule at three levels: the body scrolls while it can, the ring steps while there is an
+ * object after it, and the page turns when there is not.
+ *
+ * No wrap. The last page refuses, and the title says so, because on a device with a 5/5 indicator a wrap hides where
+ * the person is. The refusal returns false rather than pretending, so the key falls through to the focus as before. */
+static bool mission_page_turn(int dir)
 {
-    const uint32_t k = lv_event_get_key(e);
-    if (k == LV_KEY_NEXT || k == LV_KEY_RIGHT) {
-        s_page = (mp_page_t)(((int)s_page + 1) % MP_N);
-    } else if (k == LV_KEY_PREV || k == LV_KEY_LEFT) {
-        s_page = (mp_page_t)(((int)s_page + (MP_N - 1)) % MP_N);
+    if (dir > 0) {
+        if (s_page >= MP_N - 1) return false;
+        s_page = (mp_page_t)((int)s_page + 1);
     } else {
-        return;
+        if (s_page <= MP_STATE) return false;
+        s_page = (mp_page_t)((int)s_page - 1);
     }
-    char t[24];
+    char t[32];
     page_title(t, sizeof t);
     if (s_title) lv_label_set_text(s_title, t);
     render();
+    return true;
 }
 
 static void render(void)
@@ -649,9 +659,9 @@ static lv_obj_t *view(lv_obj_t *parent)
         if (lv_obj_check_type(c0, &lv_label_class)) s_title = c0;
     }
     lv_obj_add_flag(p, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_add_event_cb(p, page_key_cb, LV_EVENT_KEY, NULL);
+    hb_app_set_page_turn(mission_page_turn);
     {
-        /* Q613: this asked lv_group_get_default(), and nothing in the tree ever sets that default - the group the
+        /* Q613 closed: this asked lv_group_get_default(), and nothing in the tree ever sets that default - the group the
          * indevs are attached to is hb_ui_group() (hb_ui.c:1503, hb_display_attach_group). So the panel was in a group
          * no press could reach, on every board: the page keys were wired to a handler nothing delivered to, and the
          * only reachable object on the page was the header's back control (measured: the reach count equalled the back
