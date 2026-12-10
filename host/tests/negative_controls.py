@@ -123,7 +123,7 @@ def break_scope_id(root):
 def break_web_tokens(root):
     """A handler that touches the request with no token check (the handler-token row, closed)."""
     rel = "components/qareen/src/net/hb_web.c"
-    _sub(root, rel, '    if (!token_ok(r)) return deny(r, "token required");\n', "")
+    _sub(root, rel, '    if (!token_ok(r)) return deny_token(r, "token required");\n', "")
 
 
 def break_dev_key_guard(root):
@@ -232,7 +232,7 @@ def break_result_codes(root):
 def break_web_token_transport(root):
     """The token read out of the query string instead of a header (the token-transport row, closed)."""
     rel = "components/qareen/src/net/hb_web.c"
-    old = '    if (!token_ok(r)) return deny(r, "token required");'
+    old = '    if (!token_ok(r)) return deny_token(r, "token required");'
     _sub(root, rel, old, '    const char *nc_probe = hb_query_key_value(r->uri, "token");\n' + old)
 
 
@@ -617,10 +617,10 @@ def break_gate_log(root):
 
 
 def break_readback_proof(root):
-    """A config write inside an effect that proves itself, with no read-back of that key in the function."""
+    """Q373 put back: the effect proves its write by reading the RAM switch the setter had just written, not the
+    store - so a store that dropped the write still produces a green proof."""
     _sub(root, "components/qareen/src/net/hb_netmgr.c",
-         "    (void)ctx;\n    hb_netmgr_set_xfer(true);\n",
-         '    (void)ctx;\n    hb_config_set_bool("xfer_plant", true);\n    hb_netmgr_set_xfer(true);\n')
+         "const bool stored = hb_netmgr_xfer_stored(true);", "const bool stored = hb_netmgr_xfer_enabled();")
 
 
 # Gate scripts that are not check_*.py: a command run in a directory of the tree, with a plant that must turn it
@@ -994,6 +994,7 @@ def main():
                 r_where = "tree"
             else:
                 r_rc, r_last, r_where = 1, "", "plant"
+                ineffective = False
                 for k, br in enumerate(spec["break"] if isinstance(spec["break"], list) else [spec["break"]]):
                     if work is not None:
                         reset_work(work)
@@ -1008,12 +1009,17 @@ def main():
                     except PlantIneffective as e:
                         print("plant ineffective, control did not run: %-30s %s" % (name, e))
                         bad = 1
-                        r_rc, r_last, r_where = 1, "", "no plant"
+                        ineffective = True
                         continue
                     rc, last = run_checker(d, name)
                     if rc == 0:
                         r_rc, r_last = 0, last
-            if g_rc == 0 and r_rc != 0:
+            if spec.get("break") is not None and ineffective:
+                # Already printed as "plant ineffective". It used to fall through to the line below with r_rc left at
+                # 1, and print "control holds ... red on no plant" for a control that had not run - a verdict from
+                # an instrument that never looked (Q683).
+                pass
+            elif g_rc == 0 and r_rc != 0:
                 print("control holds   %-34s green on %s, red on %s" % (name, g_where, r_where))
             else:
                 print("CONTROL FAILS   %-34s green-on-%s rc=%d (%s); red-on-%s rc=%d (%s)"
