@@ -194,6 +194,7 @@ GATES := \
   excluded-compiles="sh check_excluded_compiles.sh" \
   log-reserve="sh ../tests/log-reserve/probe.sh ../.." \
   proofs-can-fail="QAREEN_ROOT=../.. python3 ../tests/check_proofs_can_fail.py" \
+  operable="QAREEN_ROOT=../.. python3 ../tests/check_operable.py" \
   user-key="QAREEN_ROOT=../.. python3 ../tests/check_user_key.py" \
   mission-note="QAREEN_ROOT=../.. python3 ../tests/check_mission_note.py" \
   wifi-mode="QAREEN_ROOT=../.. python3 ../tests/check_wifi_mode.py" \

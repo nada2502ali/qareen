@@ -2,6 +2,9 @@
 # an entry that no longer hides content is a failure, and a page that starts hiding content is a failure until someone
 # writes a line here and says which row will fix it. Format: scene@board | row | pixel ceiling | what is hidden
 #
+# The sibling file is host/tests/operable_debt.txt - controls drawn on a board whose declared input cannot press them.
+# An empty file here is not a clean tree if that one is not empty. Both empty when Q606 lands, and the checks stay.
+#
 # It is empty at this commit because every page it held turned out to be a body-scroll page, which is not a defect:
 # the frame record now says which surface it measured (Q599), and those pages are named in scroll_pages.txt instead.
 # The mission page's 408 px is still a design obligation - Q597 is splitting it into four pages - but it is not a gate

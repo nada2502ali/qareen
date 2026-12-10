@@ -1,0 +1,35 @@
+# Controls on a board whose manifest declares no input, and the row that makes them operable. This file only
+# shrinks: a line whose frame no longer draws a control is a failure. Format: scene@board | row | why it is inert.
+# The sibling file is hidden_debt.txt - pages that hide content nobody can reach on a board like this one. An empty
+# file here is not a clean tree if that one is not empty. Both empty when Q606 lands, and the check stays.
+
+02-wifi-lab@t-display-s3 | Q606 | the board has two buttons in the vendor pin table and the manifest declares none, so nothing can press this
+03-defense-center@t-display-s3 | Q606 | the board has two buttons in the vendor pin table and the manifest declares none, so nothing can press this
+04-mission-center@t-display-s3 | Q606 | the board has two buttons in the vendor pin table and the manifest declares none, so nothing can press this
+05-refuse-image@t-display-s3 | Q606 | the board has two buttons in the vendor pin table and the manifest declares none, so nothing can press this
+05-refuse-perm@t-display-s3 | Q606 | the board has two buttons in the vendor pin table and the manifest declares none, so nothing can press this
+05-refuse-register@t-display-s3 | Q606 | the board has two buttons in the vendor pin table and the manifest declares none, so nothing can press this
+05-refuse-scope@t-display-s3 | Q606 | the board has two buttons in the vendor pin table and the manifest declares none, so nothing can press this
+05-refuse-token@t-display-s3 | Q606 | the board has two buttons in the vendor pin table and the manifest declares none, so nothing can press this
+05-refuse-unverified@t-display-s3 | Q606 | the board has two buttons in the vendor pin table and the manifest declares none, so nothing can press this
+05-scope-denied@t-display-s3 | Q606 | the board has two buttons in the vendor pin table and the manifest declares none, so nothing can press this
+06-terminal-typed@t-display-s3 | Q606 | the board has two buttons in the vendor pin table and the manifest declares none, so nothing can press this
+06-terminal@t-display-s3 | Q606 | the board has two buttons in the vendor pin table and the manifest declares none, so nothing can press this
+10-csi-motion@t-display-s3 | Q606 | the board has two buttons in the vendor pin table and the manifest declares none, so nothing can press this
+app-ble@t-display-s3 | Q606 | the board has two buttons in the vendor pin table and the manifest declares none, so nothing can press this
+app-csi@t-display-s3 | Q606 | the board has two buttons in the vendor pin table and the manifest declares none, so nothing can press this
+app-defense@t-display-s3 | Q606 | the board has two buttons in the vendor pin table and the manifest declares none, so nothing can press this
+app-files@t-display-s3 | Q606 | the board has two buttons in the vendor pin table and the manifest declares none, so nothing can press this
+app-gpio@t-display-s3 | Q606 | the board has two buttons in the vendor pin table and the manifest declares none, so nothing can press this
+app-ir@t-display-s3 | Q606 | the board has two buttons in the vendor pin table and the manifest declares none, so nothing can press this
+app-logs@t-display-s3 | Q606 | the board has two buttons in the vendor pin table and the manifest declares none, so nothing can press this
+app-mission@t-display-s3 | Q606 | the board has two buttons in the vendor pin table and the manifest declares none, so nothing can press this
+app-monitor@t-display-s3 | Q606 | the board has two buttons in the vendor pin table and the manifest declares none, so nothing can press this
+app-nfc@t-display-s3 | Q606 | the board has two buttons in the vendor pin table and the manifest declares none, so nothing can press this
+app-recon@t-display-s3 | Q606 | the board has two buttons in the vendor pin table and the manifest declares none, so nothing can press this
+app-sensors@t-display-s3 | Q606 | the board has two buttons in the vendor pin table and the manifest declares none, so nothing can press this
+app-settings@t-display-s3 | Q606 | the board has two buttons in the vendor pin table and the manifest declares none, so nothing can press this
+app-subghz@t-display-s3 | Q606 | the board has two buttons in the vendor pin table and the manifest declares none, so nothing can press this
+app-terminal@t-display-s3 | Q606 | the board has two buttons in the vendor pin table and the manifest declares none, so nothing can press this
+app-wifi-results@t-display-s3 | Q606 | the board has two buttons in the vendor pin table and the manifest declares none, so nothing can press this
+app-wifi@t-display-s3 | Q606 | the board has two buttons in the vendor pin table and the manifest declares none, so nothing can press this
