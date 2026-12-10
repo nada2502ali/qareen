@@ -134,6 +134,7 @@ static void page_fill(void)
     const int16_t M = 5, head_h = (int16_t)hb_sheet_head_h(), foot_h = (int16_t)hb_sheet_foot_h();
     const int16_t foot_y = (int16_t)(H - foot_h);
     const bool tall = H >= 200;
+    const lv_font_t *wf = tall ? hb_font_for_cell(16) : nf;
     hb_sheet_head(s_page, W, 1, "QAREEN > RADIO > NFC", "NFC READER", NULL, df);
 
     const bool present = hb_hal_nfc_present();
@@ -149,18 +150,23 @@ static void page_fill(void)
     const int16_t back_y = (int16_t)(tall ? poll_y - 2 - row_h : -1);
     const int16_t rows_top = (int16_t)((tall ? back_y : poll_y) - 3);
 
-    /* The rows: what the tree can and cannot do, each a pair of lines the sheet draws as a reference row. A 135 px
-     * panel has no height for them beside the state and the press, so there they are left out and the state carries
-     * the same three facts in its two sentences: named in docs/DESIGN/sheet/README.md. */
+    /* The state's smallest honest height: the word and the two sentences, no glyph. The glyph, then the rows, are
+     * given only what is left after it, and a panel that cannot hold both keeps the word and the sentences and drops
+     * the rest. The font's line box is taller than its ink, so this is measured from the font, never guessed: on the
+     * 240 px panel the word box is 28 px and the three rows plus the two presses leave exactly 60 for the state, which
+     * is the word and its two sentences with 10 px to spare and no room for the glyph. */
+    const int16_t need_min = (int16_t)(wf->line_height + 2 * df->line_height + 4);
     const int16_t ref_h = (int16_t)(nf->line_height + df->line_height + 4);
-    const int16_t rows_h = tall ? (int16_t)(3 * ref_h + 4) : 0;
+    const int16_t ref_all = (int16_t)(3 * ref_h + 4);
+    const bool rows = tall && ((rows_top - 6) - (head_h + 3)) >= (int16_t)(need_min + 4 + ref_all);
+    const int16_t rows_h = rows ? ref_all : 0;
     const int16_t ry = (int16_t)(rows_top - rows_h);
     static const char *const l1s[3] = { "TAG POLL", "EMULATION", "READER" };
     char v2[3][40];
     snprintf(v2[0], sizeof v2[0], "%s", "WRITTEN - NEVER RUN ON A READER");
     snprintf(v2[1], sizeof v2[1], "%s", "NOT IMPLEMENTED");
     snprintf(v2[2], sizeof v2[2], "%s", present ? "PN532 - PRESENT" : "NO PART ON THIS BOARD");
-    for (int i = 0; tall && i < 3; i++) {
+    for (int i = 0; rows && i < 3; i++) {
         lv_obj_t *r = page_row(s_page, (lv_coord_t)(W - 2 * M), ref_h);
         lv_obj_set_pos(r, M, (lv_coord_t)(ry + i * (ref_h + 2)));
         lv_obj_t *a = hb_label(r, l1s[i], HB_C_TXT, nf);
@@ -173,11 +179,9 @@ static void page_fill(void)
      * takes what height is left, so the page reads from the answer down to what it can do. */
     const int16_t st_top = (int16_t)(head_h + 3);
     const int16_t st_h = (int16_t)((tall ? ry : poll_y) - 6 - st_top);
-    const lv_font_t *wf = tall ? hb_font_for_cell(16) : nf;
-    const int16_t glyph = tall ? 17 : 0;
-    int16_t wy = (int16_t)(st_top + (st_h > (int16_t)(wf->line_height + 2 * df->line_height + 4 + glyph)
-                                             ? (st_h - (wf->line_height + 2 * df->line_height + 4 + glyph)) / 2
-                                             : 0));
+    const int16_t glyph = (tall && st_h >= (int16_t)(need_min + 4 + 17 + 2)) ? 17 : 0;
+    const int16_t need = (int16_t)(need_min + (glyph ? glyph + 2 : 0));
+    int16_t wy = (int16_t)(st_top + (st_h > need ? (st_h - need) / 2 : 0));
     if (glyph) {
         lv_obj_t *g = hb_icon(s_page, HB_ICON_NFC, glyph, HB_C_TXT2);
         lv_obj_set_pos(g, M, wy);

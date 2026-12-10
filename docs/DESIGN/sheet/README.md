@@ -127,6 +127,9 @@ than changing the drawing quietly.
   answer it can give has a sentence on the page: a card read with its UID, an empty field, a reader that did not
   answer, a board with no part. The empty field is a sentence and not an empty list.
 
-- **10 NFC reader, the three reference rows on a 135 px panel.** The state, the press row and the footer take the whole
-  Cardputer, so the three rows are not drawn there and the state's two sentences carry the same facts: the probe
-  answered, the poll is written and has not run on a reader, emulation is not implemented.
+- **10 NFC reader, what a short panel keeps.** The state block, the glyph and the three reference rows are placed by
+  measurement, not by a board list: the word and its two sentences come first, the glyph is drawn only if what is left
+  above the rows holds it, and the three rows only if it holds them too. The 135 px Cardputer keeps the state and the
+  presses, and its two sentences carry the three facts the rows would have stated: the probe answered, the poll is
+  written and has not run on a reader, emulation is not implemented. The 240 px panel keeps the rows and drops the
+  glyph, because the word box there is 28 px and the three rows plus two presses leave 60 px for the state.
