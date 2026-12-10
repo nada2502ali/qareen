@@ -33,6 +33,11 @@ def apps():
     return subprocess.run(["./render", "apps"], capture_output=True, text=True, check=True).stdout.split()
 
 
+# The frames this audit reads are the ones it just rendered: a stale frame from another run (the drive hook's
+# back-press frame is the launcher, and would be read as an app page with no back) is not evidence about a page.
+for stale in glob.glob("/tmp/hb-render/app-*.layout") + glob.glob("/tmp/hb-render/app-*.ppm"):
+    os.remove(stale)
+
 rows, drawn_bad, reach_bad = [], [], []
 for b in boards():
     for a in apps():
@@ -42,6 +47,8 @@ for b in boards():
             drawn_bad.append("%s %s: the renderer exited %d" % (b, a, r.returncode))
             continue
         for p in sorted(glob.glob("/tmp/hb-render/app-%s*.layout" % a)):
+            if p.endswith(("-backfocus.layout", "-backpress.layout")):
+                continue
             d = json.load(open(p))
             back = d.get("back") or {}
             name = os.path.basename(p)

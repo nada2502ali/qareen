@@ -2264,6 +2264,32 @@ int main(int argc, char **argv)
             snprintf(name, sizeof name, "app-%s-results", argv[2]);
             dump(name);
         }
+        /* Q638: the shell's back on a panel with no page header is the strip chevron. This drives the dial onto it
+         * and presses it, so the focus ring and the page the press lands on are frames and not a claim. */
+        if (getenv("HB_BACK_DRIVE")) {
+            lv_group_t *g = hb_ui_group();
+            lv_obj_t *back = NULL;
+            for (uint32_t i = 0; g && i < lv_group_get_obj_count(g); i++) {
+                lv_obj_t *o = lv_group_get_obj_by_index(g, i);
+                if (o && hb_ui_is_back(o)) { back = o; break; }
+            }
+            if (!back) { fprintf(stderr, "render: %s: no back control in the group\n", argv[2]); exit(3); }
+            lv_group_focus_obj(back);
+            settle(300);
+            printf("back box x=%d y=%d w=%d h=%d focused=%s\n", (int)lv_obj_get_x(back), (int)lv_obj_get_y(back),
+                   (int)lv_obj_get_width(back), (int)lv_obj_get_height(back),
+                   g && lv_group_get_focused(g) == back ? "this" : "another");
+            snprintf(name, sizeof name, "app-%s-backfocus", argv[2]);
+            dump(name);
+            /* The indev delivers this exact event on a press: lv_indev.c:857 sends LV_EVENT_CLICKED to the focused
+             * object when ENTER is released, so sending it here is what the board's SELECT does, not a shortcut
+             * around it. lv_group_send_data alone only sends LV_EVENT_KEY, which an image has nothing to do with. */
+            lv_obj_send_event(back, LV_EVENT_CLICKED, NULL);
+            settle(400);
+            snprintf(name, sizeof name, "app-%s-backpress", argv[2]);
+            dump(name);
+            printf("app %s: after the back press the page is '%s'\n", argv[2], hb_ui_current_app());
+        }
         /* Q616: the app pages get the driven line too. They were outside the probe while it lived in the shell scene
          * loop, which is how fifty-three app rows were written into a debt file with no line that could ever close
          * them. Same question, same four outcomes, same file. */

@@ -110,6 +110,16 @@ static void hide_all_pages(void)
 #define HB_BACK_TAG LV_OBJ_FLAG_USER_2
 static void back_cb(lv_event_t *e);
 
+/* The ring is shown by the control's own focus events, so there is never a mark on a control that does not hold the
+ * focus, and never a focused control with no mark. */
+static void back_focus_cb(lv_event_t *e)
+{
+    lv_obj_t *ring = (lv_obj_t *)lv_event_get_user_data(e);
+    if (!ring) return;
+    if (lv_event_get_code(e) == LV_EVENT_FOCUSED) lv_obj_clear_flag(ring, LV_OBJ_FLAG_HIDDEN);
+    else lv_obj_add_flag(ring, LV_OBJ_FLAG_HIDDEN);
+}
+
 /* Item 10: the one place a back control is built, so the container can differ by panel while the control, its
  * callback and what the record says about it stay the same. */
 static lv_obj_t *hb_ui_back_control(lv_obj_t *parent, int size, const char *where)
@@ -120,6 +130,24 @@ static lv_obj_t *hb_ui_back_control(lv_obj_t *parent, int size, const char *wher
     lv_obj_add_event_cb(b, back_cb, LV_EVENT_CLICKED, NULL);
     lv_obj_add_flag(b, HB_BACK_TAG);
     lv_obj_set_user_data(b, (void *)(where ? where : ""));
+    /* The focus state has to be visible on the frame, and it has to hug the control. A border on the icon itself
+     * draws around the icon's box, which on the strip is 24 px tall inside a 13 px bar and sits at y -5, so its
+     * top edge is off the screen and what a person sees is two vertical accent lines flanking the bar. The ring is
+     * its own small object inside the visible part of the icon instead: it is shown when the control takes focus
+     * and hidden when it loses it, so exactly one mark is on the glass and it is on the control. */
+    lv_obj_t *ring = lv_obj_create(b);
+    lv_obj_remove_style_all(ring);
+    lv_obj_set_size(ring, 15, 11);
+    lv_obj_set_pos(ring, 4, 6);
+    lv_obj_clear_flag(ring, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_clear_flag(ring, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_border_width(ring, 1, 0);
+    lv_obj_set_style_border_color(ring, hb_hex(HB_C_BLUE), 0);
+    lv_obj_set_style_bg_opa(ring, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_radius(ring, 2, 0);
+    lv_obj_add_flag(ring, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_event_cb(b, back_focus_cb, LV_EVENT_FOCUSED, ring);
+    lv_obj_add_event_cb(b, back_focus_cb, LV_EVENT_DEFOCUSED, ring);
     return b;
 }
 
@@ -178,10 +206,19 @@ static void back_follow_page(lv_obj_t *page)
     }
     lv_group_t *g = hb_ui_group();
     if (!g) return;
+    /* Q638: the back the group holds is whichever one the person can actually see. On the boards with a page header
+     * that is the header's chevron; on the boards without one the shell's back is the strip chevron, and it used to
+     * stay out of the group, so a press could not land on it and the drawn control was one that does not work. */
     lv_obj_t *b = tagged_back(s_app_header);
+    if (!b || !lv_obj_is_visible(b)) b = s_bar ? tagged_back(s_bar) : NULL;
     if (!b) return;
     if (page == s_app) {
-        if (!s_back_in_group) { lv_group_add_obj(g, b); s_back_in_group = true; }
+        /* Membership is asked of the object, not remembered in a flag: a page that rebuilds its header after the
+         * shell has shown it makes a new chevron, and a flag that said "already in" left that new control outside
+         * the group. Measured on app-recon, the one page in the tree that rebuilt its header: the control was
+         * drawn at 'header' and no press could land on it. */
+        if (lv_obj_get_group(b) != g) lv_group_add_obj(g, b);
+        s_back_in_group = true;
     } else if (s_back_in_group) {
         lv_group_remove_obj(b);
         s_back_in_group = false;
