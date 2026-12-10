@@ -17404,3 +17404,25 @@ reachable was wrong in the direction that hides a defect. The rule is therefore:
 flag first, then measure, and if a page must change it later it measures again in the same breath - the record cannot
 lag the page. A caller that flips the flag by hand after a measure is writing a lie into the frame, and the frame is
 what the sweep, the debt files and every report read.
+
+## Rule 19 - an affordance claimed on a surface that cannot reach it
+
+Four instances in one night, four different mechanisms, one sentence: **an affordance claimed on a surface that cannot
+reach it.** The sentence is worth more than the four rows, because the fifth instance will not look like any of them.
+
+1. **A control drawn on a board whose input cannot press it** (Q607, Q600). The t-display-s3 draws a back control and
+   its manifest declares `HB_INPUT_NONE`, so nothing on that board can press it.
+2. **Content named as scrolled on a board whose input cannot scroll it** (Q612). The register list was recorded as a
+   scrolling page hiding 1106 px on the cardputer while no row on it was in the group, so a key, an encoder turn and a
+   trackball all reached nothing.
+3. **A panel in a group nothing delivers to** (Q613). The mission screen added its panel to `lv_group_get_default()`,
+   which nothing in the tree ever sets, so its page keys were wired to a handler no press was delivered to, on every
+   board, while the reach count quietly equalled the header's back control.
+4. **A press that moves a focus nobody can see** (Q612 again, found by the probe). With the rows in the group and no
+   `LV_OBJ_FLAG_SCROLL_ON_FOCUS`, twelve presses walked the focus to a row 502 px down a 102 px body and left the
+   offset at 0: the press did something, and what it did was invisible.
+
+The check is one pass over every scene and every board, in both directions: anything below the fold and anything drawn
+to be pressed must be reachable by an input that board declares. `check_operable.py` holds the first direction today;
+the reach direction is measured and not landed until a debt file names the pages it finds, because a check that arrives
+red on 17 pages teaches people to add lines rather than to look.
