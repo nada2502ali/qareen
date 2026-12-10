@@ -6,35 +6,43 @@
 # Row 44, 2026-12-09: the gate joined the fast set, so push.sh runs it. These fifteen were red at the time; six name
 # the row that closes them and nine are owned by row 44 itself, which found them. A sixteenth fails the push, and
 # an entry that gains a caller must be pruned.
-app_main  main/main.c  no caller found at the gate's first run
+hb_profile_all  components/qareen/boards/hb_board_profile.c  no caller found at the gate's first run
+hb_profile_built  components/qareen/boards/hb_board_profile.c  found by the one-line-body parser fix (Q257); not yet wired or deleted
+hb_profile_dev_name  components/qareen/boards/hb_board_profile.c  no caller found at the gate's first run
+hb_size_class_for  components/qareen/boards/hb_board_profile.c  no caller found at the gate's first run
+hb_size_class_name  components/qareen/boards/hb_board_profile.c  no caller found at the gate's first run
+hb_hal_host_unused  components/qareen/interfaces/hb_hal_host.c  found by the one-line-body parser fix (Q257); not yet wired or deleted
+hb_hal_input_serial_counts  components/qareen/interfaces/hb_hal_input_serial.c  the three counters the serial suite reads (Q622); a frame reads them once a board declares the serial surface
+hb_hal_input_serial_feed  components/qareen/interfaces/hb_hal_input_serial.c  the seam host/tests/test_serial_input.c and the harness feed bytes through (Q622); a device build fills the same ring from the USB CDC task
+hb_hal_pin_free  components/qareen/interfaces/hb_hal_pins.c  no caller found at the gate's first run
+hb_hal_pin_release  components/qareen/interfaces/hb_hal_pins.c  no caller found at the gate's first run
+hb_hal_pin_role_exists  components/qareen/interfaces/hb_hal_pins.c  no caller found at the gate's first run
+hb_role_name  components/qareen/interfaces/hb_hal_pins.c  no caller found at the gate's first run
+hb_panel_backlight  components/qareen/interfaces/hb_panel.c  no caller found at the gate's first run
+hb_hal_capture_owner  components/qareen/interfaces/hb_radio.c  found by the one-line-body parser fix (Q257); not yet wired or deleted
+hb_app_panel_chrome  components/qareen/src/apps/hb_apps_ui.c  no caller found at the gate's first run
+hb_app_region_h  components/qareen/src/apps/hb_apps_ui.c  found by the one-line-body parser fix (Q257); not yet wired or deleted
 hb_app_arm  components/qareen/src/core/hb_app.c  no caller found at the gate's first run
 hb_app_crashes  components/qareen/src/core/hb_app.c  found by the one-line-body parser fix (Q257); not yet wired or deleted
 hb_app_is_armed  components/qareen/src/core/hb_app.c  no caller found at the gate's first run
-hb_app_panel_chrome  components/qareen/src/apps/hb_apps_ui.c  no caller found at the gate's first run
-hb_app_region_h  components/qareen/src/apps/hb_apps_ui.c  found by the one-line-body parser fix (Q257); not yet wired or deleted
-hb_band_name  components/qareen/src/core/hb_detect.c  no caller found at the gate's first run
 hb_baseline_set  components/qareen/src/core/hb_baseline.c  row 11r decided: the baseline is a constant for the boot until a scan surface calls this (hb_baseline.h says so)
-hb_bootanim_colours  components/qareen/src/ui/hb_bootanim.c  row 44: no caller anywhere; the recolour hook the alert frames would use. Deleting it is one line and reversible; wiring it needs animation state that does not exist yet
-hb_cap_decode  components/qareen/src/core/hb_store.c  no caller found at the gate's first run
-hb_cap_encode  components/qareen/src/core/hb_store.c  no caller found at the gate's first run
-hb_cap_kind_dir  components/qareen/src/core/hb_store.c  no caller found at the gate's first run
-hb_cap_path  components/qareen/src/core/hb_store.c  no caller found at the gate's first run
-hb_cap_read  components/qareen/src/core/hb_store.c  no caller found at the gate's first run
-hb_cap_write  components/qareen/src/core/hb_store.c  no caller found at the gate's first run
 hb_caps_has  components/qareen/src/core/hb_caps.c  no caller found at the gate's first run
 hb_caps_hidden_count  components/qareen/src/core/hb_caps.c  no caller found at the gate's first run
-hb_chain_verify  multi-line definition the gate could not see until its parser was fixed (2026-12-07): the replay a verifier would use; no device path verifies a chain yet, hb_claims.h says so
 hb_ckpt_verdict_name  components/qareen/src/core/hb_ckpt.c  row 44: called by test_ckpt_format.c and nowhere in the product
 hb_claims_count  components/qareen/src/core/hb_claims.c  found by the one-line-body parser fix (Q257); not yet wired or deleted
-hb_class_mismatch  components/qareen/src/core/hb_detect.c  no caller found at the gate's first run
-hb_conf_name  components/qareen/src/core/hb_detect.c  no caller found at the gate's first run
+hb_console_last_proof_value  components/qareen/src/core/hb_console.c  the same seam, for the observation text the proof carries (Q386 closed)
+hb_console_last_proved  components/qareen/src/core/hb_console.c  the host-only seam test_store_proofs reads the proof flag through (Q386 closed); the device build does not compile it
 hb_console_line  components/qareen/src/core/hb_console.c  feeds the console one line at a time on the host (Q333); no host harness calls it yet, so the host console path is written and unreachable - wire it or delete it
+hb_console_session_age_for_test  components/qareen/src/core/hb_console.c  the host-only seam test_console_gate ages a console session past the timeout with (Q587 closed); the device build does not compile it
 hb_crypto_evidence_keys  components/qareen/src/core/hb_crypto.c  no caller found at the gate's first run
 hb_crypto_keys  components/qareen/src/core/hb_crypto.c  no caller found at the gate's first run
-hb_crypto_sign  multi-line definition the gate could not see until its parser was fixed (2026-12-07): signing for station tooling; the device holds no private key (Q96)
-hb_crypto_sign_rsa  multi-line definition the gate could not see until its parser was fixed (2026-12-07): same, the RSA path
+hb_band_name  components/qareen/src/core/hb_detect.c  no caller found at the gate's first run
+hb_class_mismatch  components/qareen/src/core/hb_detect.c  no caller found at the gate's first run
+hb_conf_name  components/qareen/src/core/hb_detect.c  no caller found at the gate's first run
 hb_detect_baseline_count  components/qareen/src/core/hb_detect.c  found by the one-line-body parser fix (Q257); not yet wired or deleted
 hb_detect_feed  components/qareen/src/core/hb_detect.c  no caller found at the gate's first run
+hb_sec_class_of  components/qareen/src/core/hb_detect.c  no caller found at the gate's first run
+hb_sev_name  components/qareen/src/core/hb_detect.c  no caller found at the gate's first run
 hb_effect_drop_name  components/qareen/src/core/hb_effect.c  row 44: called at hb_effect.c:121 and by test_effect_record.c; static would break the suite, so it stays and the reason is here
 hb_effect_record_build  components/qareen/src/core/hb_effect.c  row 44: called by test_effect_record.c and test_effect_rec_cap and nowhere in the product; static broke both suites
 hb_effect_record_drops  components/qareen/src/core/hb_effect.c  row 44: the only reader of the drop counters; deleting it would leave them incremented and never shown (row 11f)
@@ -42,54 +50,48 @@ hb_event_unsubscribe  components/qareen/src/core/hb_event.c  row 11h decided: no
 hb_evidence_in_flight  components/qareen/src/core/hb_evidence.c  read by test_evidence_lock.c to prove the writer lock; the Evidence page will show it when that button lands
 hb_evidence_in_flight_peak  components/qareen/src/core/hb_evidence.c  same: the peak is the proof that two writers never overlap
 hb_evidence_verify_head_sig  components/qareen/src/core/hb_evidence.c  no caller found at the gate's first run
-hb_font_has  components/qareen/src/ui/hb_widgets.c  no caller found at the gate's first run
 hb_gate_record_fields_from  components/qareen/src/core/hb_gate.c  row 44: called by test_gate_out_of_scope.c and nowhere in the product
-hb_gauge  multi-line definition the gate could not see until its parser was fixed (2026-12-07): a widget no screen uses yet
-hb_geo_for  components/qareen/src/ui/hb_theme.c  no caller found at the gate's first run
-hb_hal_capture_owner  components/qareen/interfaces/hb_radio.c  found by the one-line-body parser fix (Q257); not yet wired or deleted
-hb_hal_host_unused  components/qareen/interfaces/hb_hal_host.c  found by the one-line-body parser fix (Q257); not yet wired or deleted
-hb_hal_pin_free  components/qareen/interfaces/hb_hal_pins.c  no caller found at the gate's first run
-hb_hal_pin_release  components/qareen/interfaces/hb_hal_pins.c  no caller found at the gate's first run
-hb_hal_pin_role_exists  components/qareen/interfaces/hb_hal_pins.c  no caller found at the gate's first run
-hb_lay_text  components/qareen/src/ui/hb_toolkit.c  no caller found at the gate's first run
 hb_lock_hash  components/qareen/src/core/hb_lock.c  no caller found at the gate's first run
+hb_lock_presence_age_for_test  components/qareen/src/core/hb_lock.c  the host-only seam test_gate_presence moves the presence window into the past with (Q586 closed); the device build does not compile it
 hb_log_persisting  components/qareen/src/core/hb_log.c  row 44: called by test_log_openfail.c and test_log_cap.c and nowhere in the product
 hb_manifest_check_image  components/qareen/src/core/hb_manifest.c  no caller found at the gate's first run
-hb_manifest_check_rollback  multi-line definition the gate could not see until its parser was fixed (2026-12-07): rollback refusal, waiting on the Q96 policy decision
 hb_manifest_encode  components/qareen/src/core/hb_manifest.c  no caller found at the gate's first run
-hb_measure  components/qareen/src/ui/hb_toolkit.c  found by the one-line-body parser fix (Q257); not yet wired or deleted
-hb_panel_backlight  components/qareen/interfaces/hb_panel.c  no caller found at the gate's first run
-hb_profile_all  components/qareen/boards/hb_board_profile.c  no caller found at the gate's first run
-hb_profile_built  components/qareen/boards/hb_board_profile.c  found by the one-line-body parser fix (Q257); not yet wired or deleted
-hb_profile_dev_name  components/qareen/boards/hb_board_profile.c  no caller found at the gate's first run
 hb_proto_by_id  components/qareen/src/core/hb_proto.c  no caller found at the gate's first run
-hb_proto_decode  multi-line definition the gate could not see until its parser was fixed (2026-12-07): protocol codec with no caller yet
-hb_proto_encode  multi-line definition the gate could not see until its parser was fixed (2026-12-07): same
 hb_proto_table  components/qareen/src/core/hb_proto.c  no caller found at the gate's first run
 hb_record_body_size  components/qareen/src/core/hb_record.c  the reader sizes its buffer with HB_CHAIN_RECORD_MAX rather than this, so nothing calls it; the next caller is the import path D137 describes, and it goes then
 hb_record_kind  components/qareen/src/core/hb_record.c  called by hb_record_accept in the same file, which the evidence reader calls; this gate counts a caller outside the file
 hb_record_kind_name  components/qareen/src/core/hb_record.c  D137: the reader's kind check; the sentence is named in the refusal hb_record_accept returns and nothing outside this file prints it yet
 hb_record_open  components/qareen/src/core/hb_record.c  called by hb_record_accept in the same file, which is the one reader entry point; this gate counts a caller outside the file
-hb_role_name  components/qareen/interfaces/hb_hal_pins.c  no caller found at the gate's first run
 hb_scope_install_token  components/qareen/src/core/hb_scope.c  no caller found at the gate's first run
 hb_scope_parse_cidr  components/qareen/src/core/hb_scope.c  no caller found at the gate's first run
 hb_scope_token_valid  components/qareen/src/core/hb_scope.c  no caller found at the gate's first run
-hb_screen_boot_stage  components/qareen/src/ui/screen_boot.c  found by the one-line-body parser fix (Q257); not yet wired or deleted
 hb_seal_key_result_name  components/qareen/src/core/hb_seal_key_names.c  the sentence for a key refusal; the suites assert it and nothing in the shipping tree prints it yet - the line that reports key state is not built, and this goes when it is
-hb_sec_class_of  components/qareen/src/core/hb_detect.c  no caller found at the gate's first run
-hb_sev_name  components/qareen/src/core/hb_detect.c  no caller found at the gate's first run
-hb_size_class_for  components/qareen/boards/hb_board_profile.c  no caller found at the gate's first run
-hb_size_class_name  components/qareen/boards/hb_board_profile.c  no caller found at the gate's first run
+hb_cap_decode  components/qareen/src/core/hb_store.c  no caller found at the gate's first run
+hb_cap_encode  components/qareen/src/core/hb_store.c  no caller found at the gate's first run
+hb_cap_kind_dir  components/qareen/src/core/hb_store.c  no caller found at the gate's first run
+hb_cap_path  components/qareen/src/core/hb_store.c  no caller found at the gate's first run
+hb_cap_read  components/qareen/src/core/hb_store.c  no caller found at the gate's first run
+hb_cap_write  components/qareen/src/core/hb_store.c  no caller found at the gate's first run
 hb_sys_date_str  components/qareen/src/core/hb_sys.c  row 44: called by test_clock.c through a stub and nowhere in the product
+hb_bootanim_colours  components/qareen/src/ui/hb_bootanim.c  row 44: no caller anywhere; the recolour hook the alert frames would use. Deleting it is one line and reversible; wiring it needs animation state that does not exist yet
+hb_geo_for  components/qareen/src/ui/hb_theme.c  no caller found at the gate's first run
+hb_lay_text  components/qareen/src/ui/hb_toolkit.c  no caller found at the gate's first run
+hb_measure  components/qareen/src/ui/hb_toolkit.c  found by the one-line-body parser fix (Q257); not yet wired or deleted
 hb_ui_action_bar  components/qareen/src/ui/hb_ui.c  no caller found at the gate's first run
 hb_ui_activity  components/qareen/src/ui/hb_ui.c  no caller found at the gate's first run
 hb_ui_activity_refresh  components/qareen/src/ui/hb_ui.c  no caller found at the gate's first run
 hb_ui_content  components/qareen/src/ui/hb_ui.c  found by the one-line-body parser fix (Q257); not yet wired or deleted
-hb_ui_header  multi-line definition the gate could not see until its parser was fixed (2026-12-07): every screen draws its own header
 hb_ui_snap_page  components/qareen/src/ui/hb_ui.c  no caller found at the gate's first run
 hb_ui_workspace  components/qareen/src/ui/hb_ui.c  no caller found at the gate's first run
 hb_ui_workspace_height  components/qareen/src/ui/hb_ui.c  no caller found at the gate's first run
-hb_console_last_proved  components/qareen/src/core/hb_console.c  the host-only seam test_store_proofs reads the proof flag through (Q386 closed); the device build does not compile it
-hb_console_last_proof_value  components/qareen/src/core/hb_console.c  the same seam, for the observation text the proof carries (Q386 closed)
-hb_lock_presence_age_for_test  components/qareen/src/core/hb_lock.c  the host-only seam test_gate_presence moves the presence window into the past with (Q586 closed); the device build does not compile it
-hb_console_session_age_for_test  components/qareen/src/core/hb_console.c  the host-only seam test_console_gate ages a console session past the timeout with (Q587 closed); the device build does not compile it
+hb_font_has  components/qareen/src/ui/hb_widgets.c  no caller found at the gate's first run
+hb_screen_boot_stage  components/qareen/src/ui/screen_boot.c  found by the one-line-body parser fix (Q257); not yet wired or deleted
+app_main  main/main.c  no caller found at the gate's first run
+hb_gauge  multi-line definition the gate could not see until its parser was fixed (2026-12-07): a widget no screen uses yet
+hb_ui_header  multi-line definition the gate could not see until its parser was fixed (2026-12-07): every screen draws its own header
+hb_proto_decode  multi-line definition the gate could not see until its parser was fixed (2026-12-07): protocol codec with no caller yet
+hb_manifest_check_rollback  multi-line definition the gate could not see until its parser was fixed (2026-12-07): rollback refusal, waiting on the Q96 policy decision
+hb_proto_encode  multi-line definition the gate could not see until its parser was fixed (2026-12-07): same
+hb_crypto_sign_rsa  multi-line definition the gate could not see until its parser was fixed (2026-12-07): same, the RSA path
+hb_crypto_sign  multi-line definition the gate could not see until its parser was fixed (2026-12-07): signing for station tooling; the device holds no private key (Q96)
+hb_chain_verify  multi-line definition the gate could not see until its parser was fixed (2026-12-07): the replay a verifier would use; no device path verifies a chain yet, hb_claims.h says so
