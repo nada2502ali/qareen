@@ -646,6 +646,54 @@ static void body_make_reachable(lv_obj_t *body)
     if (g) lv_group_focus_obj(body);
 }
 
+/* Q617: one function, one moment, one answer, for the two facts the record makes about a body: how many pixels of its
+ * content sit below the box that clips it, and which surface that box is.
+ *
+ * They used to be taken at two different points in the page's build - the count against the height the body was GRANTED,
+ * the surface from the flag the fit had added by then - and the fit then cut the body back to its last whole row, so the
+ * count described a height the body never kept while the surface described a body that no longer existed. Each was right
+ * where it was taken and the pair was wrong. Six pages on the t-display-s3 read hidden 490, 75, 161, 950, 239 and 22
+ * while every one of them filed itself as an unscrollable page.
+ *
+ * So both are taken here, from the finished object, after the layout settles: if the body scrolls, its own scroll extent
+ * is the answer and the surface is the scroll; if it does not, the children's bottom edge against the tighter of the
+ * body's box and its panel's is the answer and the surface is the box that clips. The caller does not choose.
+ */
+static int hb_app_body_below_px(lv_obj_t *body)
+{
+    if (!body) return 0;
+    lv_obj_update_layout(body);
+    const bool scrolls = lv_obj_has_flag(body, LV_OBJ_FLAG_SCROLLABLE) &&
+                         (lv_obj_get_scroll_dir(body) & LV_DIR_VER) != 0;
+    if (scrolls) {
+        const int32_t below = lv_obj_get_scroll_bottom(body);
+        s_hidden_surface = below > 0 ? "body-scroll" : "none";
+        return below > 0 ? (int)below : 0;
+    }
+    int32_t lowest = 0;
+    const uint32_t n = lv_obj_get_child_count(body);
+    for (uint32_t i = 0; i < n; i++) {
+        lv_obj_t *c = lv_obj_get_child(body, i);
+        if (!c || lv_obj_has_flag(c, LV_OBJ_FLAG_HIDDEN)) continue;
+        lv_area_t a;
+        lv_obj_get_coords(c, &a);
+        if (a.y2 > lowest) lowest = a.y2;
+    }
+    lv_area_t b;
+    lv_obj_get_coords(body, &b);
+    int32_t box = b.y2;
+    /* Q599: the panel can be the tighter box, and a page that sizes its own panel is exactly that case. */
+    lv_obj_t *panel = lv_obj_get_parent(body);
+    if (panel) {
+        lv_area_t pa;
+        lv_obj_get_coords(panel, &pa);
+        if (pa.y2 < box) box = pa.y2;
+    }
+    const int32_t below = lowest - box;
+    s_hidden_surface = below > 0 ? "body" : "none";
+    return below > 0 ? (int)below : 0;
+}
+
 void hb_app_measure_overflow(lv_obj_t *container)
 {
     if (!container) return;
@@ -665,8 +713,8 @@ void hb_app_measure_overflow(lv_obj_t *container)
             s_rows_paragraph = true;
         }
     }
-    const int32_t avail = clip_avail(limit);
-    s_hidden_px = (total > avail) ? (int)(total - avail) : 0;
+    /* Q617: the count and the surface come from the finished container, not from this arithmetic. */
+    s_hidden_px = hb_app_body_below_px(container);
     s_rows_drawn = (int)fit;
     s_rows_total = (int)vis;
     body_make_reachable(container);
@@ -750,8 +798,9 @@ void hb_app_body_fit(lv_obj_t *body)
      * the panel around it can be shorter than that - a page that sizes its own panel did exactly that, and its frame
      * recorded hidden 0 while its last two children sat past the panel's bottom edge. So the box that matters is the
      * smaller of the two, and the record says which one it was. */
-    const int32_t avail = clip_avail(limit);
-    s_hidden_px = (total > avail) ? (int)(total - avail) : 0;
+    /* Q617: one provisional answer decides whether this body scrolls at all - asked of the children, because it does not
+     * scroll yet - and the final answer is taken again at the end of the fit, from the body, once it does. */
+    s_hidden_px = hb_app_body_below_px(body);
     /* The rows the body drew: the ones it can hold, which is the count this loop already reached. */
     s_rows_paragraph = false;
     s_rows_drawn = (int)fit;
@@ -773,7 +822,7 @@ void hb_app_body_fit(lv_obj_t *body)
             if (sum <= 0) sum = one;
         }
     }
-    if (sum <= 0 || sum == limit) return;
+    if (sum <= 0 || sum == limit) { s_hidden_px = hb_app_body_below_px(body); return; }
     /* Q397: a body whose record has more rows than the region holds used to be shrunk to the rows
      * that fit, which left the rest with no way to be reached: not clipped, not hidden, not
      * scrolled, simply not there. When there is more, the body keeps the region's height and
@@ -812,12 +861,15 @@ void hb_app_body_fit(lv_obj_t *body)
             s_padded_px = rest;
         }
         lv_obj_update_layout(body);
+        /* Q617: the final answer, from the body, after the cut and the padding - the one the record keeps. */
+        s_hidden_px = hb_app_body_below_px(body);
         /* Q397: a drag stops where the finger left it; the body settles on a line. */
         lv_obj_add_event_cb(body, body_scroll_end, LV_EVENT_SCROLL_END, NULL);
         body_make_reachable(body);
         return;
     }
     lv_obj_set_height(body, (lv_coord_t)sum);
+    s_hidden_px = hb_app_body_below_px(body);
     body_make_reachable(body);
 }
 

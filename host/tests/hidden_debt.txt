@@ -1,3 +1,9 @@
+# Q617: every ceiling below was restated from the body's own answer. The count used to be taken against the height
+# the body was GRANTED, before the fit cut it back to its last whole row, so it described a height the body never
+# kept: sixteen pages, every one smaller than the truth (app-subghz 60 was 120, the fixture 8 was 22, the CSI body
+# 207 was 239). No page got worse and none of these lines closes because a number moved - the work on them is where
+# it was, and the numbers now say how much of it there is. This is a correction of the ruler, not progress on the
+# debt, and a reader must be able to tell those apart from the file alone, which is what this note is for.
 # Pages that hide content on a surface that does not scroll, and the row that owns the fix. This file only shrinks:
 # an entry that no longer hides content is a failure, and a page that starts hiding content is a failure until someone
 # writes a line here and says which row will fix it. Format: scene@board | row | pixel ceiling | what is hidden
@@ -19,16 +25,16 @@ app-defense@t-display-s3 | Q608 closed | 167 | the defense app note scrolls 167 
 # Q600: ten frames on the t-display-s3 hide content behind a scroll, on the one board whose manifest says it has
 # no control surface. They are not a ceiling and not a reclassification - each names Q606, the driver that gives the
 # board its two buttons, and the lines go when it lands. Until then this board cannot reach its own content.
-10-csi-motion@t-display-s3 | Q606 | 207 | the CSI body scrolls 207 px and nothing on this board can scroll it
-app-ble@t-display-s3 | Q606 | 179 | the BLE panel scrolls 179 px and nothing on this board can scroll it
-app-csi@t-display-s3 | Q606 | 207 | the CSI app body scrolls 207 px and nothing on this board can scroll it
-app-files@t-display-s3 | Q606 | 271 | the files list scrolls 271 px and nothing on this board can scroll it
-app-ir@t-display-s3 | Q606 | 81 | the IR panel scrolls 81 px and nothing on this board can scroll it
-app-logs@t-display-s3 | Q606 | 205 | the log view scrolls 205 px and nothing on this board can scroll it
-app-monitor@t-display-s3 | Q606 | 208 | the monitor body scrolls 208 px and nothing on this board can scroll it
-app-nfc@t-display-s3 | Q606 | 89 | the NFC panel scrolls 89 px and nothing on this board can scroll it
-app-settings@t-display-s3 | Q606 | 42 | the settings list scrolls 42 px and nothing on this board can scroll it
-app-subghz@t-display-s3 | Q606 | 60 | the sub-GHz panel scrolls 60 px and nothing on this board can scroll it
+10-csi-motion@t-display-s3 | Q606 | 239 | the CSI body scrolls 239 px and nothing on this board can scroll it
+app-ble@t-display-s3 | Q606 | 188 | the BLE panel scrolls 188 px and nothing on this board can scroll it
+app-csi@t-display-s3 | Q606 | 239 | the CSI app body scrolls 239 px and nothing on this board can scroll it
+app-files@t-display-s3 | Q606 | 275 | the files list scrolls 275 px and nothing on this board can scroll it
+app-ir@t-display-s3 | Q606 | 105 | the IR panel scrolls 105 px and nothing on this board can scroll it
+app-logs@t-display-s3 | Q606 | 214 | the log view scrolls 214 px and nothing on this board can scroll it
+app-monitor@t-display-s3 | Q606 | 221 | the monitor body scrolls 221 px and nothing on this board can scroll it
+app-nfc@t-display-s3 | Q606 | 90 | the NFC panel scrolls 90 px and nothing on this board can scroll it
+app-settings@t-display-s3 | Q606 | 58 | the settings list scrolls 58 px and nothing on this board can scroll it
+app-subghz@t-display-s3 | Q606 | 120 | the sub-GHz panel scrolls 120 px and nothing on this board can scroll it
 #
 # They do NOT empty when Q606 lands and the manifest declares the board's two buttons. A manifest field is a
 # declaration, and this whole file exists because a declaration was wrong. Each file empties on a driven proof
@@ -40,10 +46,10 @@ app-subghz@t-display-s3 | Q606 | 60 | the sub-GHz panel scrolls 60 px and nothin
 # not because the hardware cannot scroll it: the t-display-s3 has two buttons, BOOT on GPIO0 and User on GPIO14. The
 # line closes when that board's manifest declares those two buttons and the input layer drives them (Q606), not when
 # someone decides the content is unreachable.
-08-capabilities@t-display-s3 | Q606 | 936 | the capability register scrolls 936 px on a board whose manifest declares no input; the two buttons it has (BOOT GPIO0, User GPIO14) have no driver yet, and this line closes when the manifest declares them
-08-capabilities-gated@t-display-s3 | Q606 | 147 | the gated claim page scrolls 147 px for the same missing driver on the same two pins; closes with the manifest declaration, not by giving up on the content
+08-capabilities@t-display-s3 | Q606 | 950 | the capability register scrolls 950 px on a board whose manifest declares no input; the two buttons it has (BOOT GPIO0, User GPIO14) have no driver yet, and this line closes when the manifest declares them
+08-capabilities-gated@t-display-s3 | Q606 | 161 | the gated claim page scrolls 161 px for the same missing driver on the same two pins; closes with the manifest declaration, not by giving up on the content
 # The handoff fixture (90-body-handoff) is a harness page, not a product page, and it is built to hide exactly
 # eight pixels: three rows in a body eight short of them, so presses scroll and then step onto the ring row.
 # On the one board whose manifest declares no input it is unreachable like the ten above, and for the same
 # reason - the driver does not exist yet. It is owed by the same row.
-90-body-handoff@t-display-s3 | Q606 | 8 | the handoff fixture scrolls 8 px on a board whose declared input cannot scroll it
+90-body-handoff@t-display-s3 | Q606 | 22 | the handoff fixture scrolls 22 px on a board whose declared input cannot scroll it

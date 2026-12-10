@@ -17504,3 +17504,28 @@ first attempt at the reach plant did exactly that: five boards reported "wrote n
 themselves as no longer inert. It failed loudly rather than green, which is the right direction, but a plant read
 without noticing that is a red about the wrong thing - the same trap as a verdict line that names the other question,
 one layer out.
+
+## Rule 24 - two facts about one thing, taken at two points in a pipeline, will disagree, and the disagreement is invisible
+
+The record made two statements about one body: how many pixels of its content sat below the fold, and which surface that
+was. The count was taken before the fit cut the body back to its last whole row; the surface was read from the flag the
+fit added on the way. Each was correct where it was taken. Together they described a body that did not exist: six pages
+on the t-display-s3 reported 490, 75, 161, 950, 239 and 22 px hidden while every one of them called itself an
+unscrollable page, and sixteen ceilings in `hidden_debt.txt` had been set from the earlier of the two.
+
+The fix is never to reconcile the two afterwards. It is to take both at the moment the thing is finished, from the same
+evidence, in one call: `hb_app_body_below_px()` settles the layout and then answers the count and the surface together,
+asking the object where the object can answer and its children where it cannot. Anything that can only be known after
+the fit cannot be recorded before it either.
+
+## Rule 25 - the unit of the snap has to be the unit of the thing being snapped
+
+A snap exists to stop a box ending part-way through something. It can only do that if it counts in the same unit as the
+thing it is aligning: rows are 22 px and a line box is 15, so `hb_app_body_snap` scrolling back by `cut % lh` left the
+body two pixels inside the row above - the slicing it was written to prevent - and pulled every 11 px press back to 2.
+
+The question to ask of any quantisation is: does the unit appear in the thing being snapped? A paragraph's unit is the
+line, so the line arithmetic in the fit (`(limit / lh) * lh`), in the label height (`((need + lh - 1) / lh) * lh`) and
+in the straddling-label rule in `hb_ui.c` is right, because what is being placed there is a line box. A row's unit is
+the row, so the snap now measures the row. Not yet checked when this was written: the mission pager's page height and
+the activity strip's line budget.
