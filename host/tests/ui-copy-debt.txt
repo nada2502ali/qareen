@@ -1,0 +1,34 @@
+# UI-COPY-01: user-facing text that carries a source identifier or a placeholder, one line per
+# (frame, text). The file only shrinks: a line that no longer matches is a failure.
+02-wifi-lab@t-embed-cc1101 | OBS NONE / CF NONE | a placeholder where a value belongs
+03-defense-center@t-embed-cc1101 | OBS NONE / CF NONE | a placeholder where a value belongs
+04-mission-caveat@t-embed-cc1101 | OBS NONE / CF NONE | a placeholder where a value belongs
+04-mission-center@t-embed-cc1101 | OBS NONE / CF NONE | a placeholder where a value belongs
+04-mission-counts@t-embed-cc1101 | OBS NONE / CF NONE | a placeholder where a value belongs
+04-mission-owner@t-embed-cc1101 | OBS NONE / CF NONE | a placeholder where a value belongs
+04-mission-record@t-embed-cc1101 | OBS NONE / CF NONE | a placeholder where a value belongs
+04-mission-state@t-embed-cc1101 | OBS NONE / CF NONE | a placeholder where a value belongs
+06-terminal-typed@t-embed-cc1101 | OBS NONE / CF NONE | a placeholder where a value belongs
+06-terminal@t-embed-cc1101 | OBS NONE / CF NONE | a placeholder where a value belongs
+08-capabilities-gated@t-embed-cc1101 | app_recon.c asks hb_gate_check(HB_EFFECT_SCOPED_APP) at launch and checks each candidate with hb_scope_allows(); the list is fixed, not enumerated. Each candidate is passed as four wire-order bytes, the same form the token's CIDR is held in, so an in-scope target reads in scope and an out-of-scope one is refused (audit Q07, fixed). | a source identifier
+08-capabilities-gated@t-embed-cc1101 | observed: NONE  confirmation: NONE  decision: GATED | a placeholder where a value belongs
+08-capabilities-refused@t-embed-cc1101 | no function implements it, and hb_gate_eval() returns REFUSED_REGISTER for the deauth class (register B1, D54). | a source identifier
+08-capabilities-refused@t-embed-cc1101 | observed: NONE  confirmation: NONE  decision: REFUSED | a placeholder where a value belongs
+10-csi-motion@t-embed-cc1101 | OBS NONE / CF NONE | a placeholder where a value belongs
+app-ble@t-embed-cc1101 | OBS NONE / CF NONE | a placeholder where a value belongs
+app-csi@t-embed-cc1101 | OBS NONE / CF NONE | a placeholder where a value belongs
+app-defense@t-embed-cc1101 | OBS NONE / CF NONE | a placeholder where a value belongs
+app-files@t-embed-cc1101 | OBS NONE / CF NONE | a placeholder where a value belongs
+app-gpio@t-embed-cc1101 | OBS NONE / CF NONE | a placeholder where a value belongs
+app-ir@t-embed-cc1101 | OBS NONE / CF NONE | a placeholder where a value belongs
+app-logs@t-embed-cc1101 | OBS NONE / CF NONE | a placeholder where a value belongs
+app-logs@t-embed-cc1101 | evidence note-0001.txt recorded, sha256 kept | a file name
+app-mission@t-embed-cc1101 | OBS NONE / CF NONE | a placeholder where a value belongs
+app-monitor@t-embed-cc1101 | OBS NONE / CF NONE | a placeholder where a value belongs
+app-nfc@t-embed-cc1101 | OBS NONE / CF NONE | a placeholder where a value belongs
+app-sensors@t-embed-cc1101 | OBS NONE / CF NONE | a placeholder where a value belongs
+app-settings@t-embed-cc1101 | OBS NONE / CF NONE | a placeholder where a value belongs
+app-subghz@t-embed-cc1101 | OBS NONE / CF NONE | a placeholder where a value belongs
+app-terminal@t-embed-cc1101 | OBS NONE / CF NONE | a placeholder where a value belongs
+app-wifi-results@t-embed-cc1101 | OBS NONE / CF NONE | a placeholder where a value belongs
+app-wifi@t-embed-cc1101 | OBS NONE / CF NONE | a placeholder where a value belongs

@@ -1,0 +1,102 @@
+#!/usr/bin/env python3
+"""UI-COPY-01: no user-facing text carries a source identifier or a placeholder.
+
+WHAT THIS CHECKS, AND WHAT IT CANNOT. It reads the frame records the renderer writes, and a frame record holds what the
+renderer recorded. That is not the same as everything on the glass: earlier tonight a drawn note was missing from the
+layout, and a frame drew a different page than its name said. So the honest claim is "no RECORDED user-facing text carries
+a source identifier or a placeholder", and the record is asked to show that the note it drew is in the text list, so a
+record that sees fewer strings than it drew fails here instead of passing quietly.
+
+WHAT IS NOT IN THE BLOCKLIST. Words a person reads on a device: Wi-Fi, FAT, SD, BLE, GPS, SSID, AP, MAC, and the palette
+names. A checker that flags those gets suppressed by whoever is editing, and a suppressed checker is worse than none. The
+blocklist is source identifiers (hb_ prefixed names, call shapes, file names with extensions, Q numbers) and placeholder
+forms (NONE where a value belongs, UNPROV, TODO, FIXME, XXX, a bare %s, angle-bracket stand-ins).
+
+The debt file host/tests/ui-copy-debt.txt lists what is there today, one line per (frame, text), each with the item it
+belongs to. The file only shrinks: a line that no longer matches is a failure, and so is a text that is not on it.
+"""
+import glob
+import json
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+DEBT = os.path.join(HERE, "ui-copy-debt.txt")
+RECORDS = "/tmp/hb-render/*.layout"
+
+# Source identifiers and placeholder forms. Deliberately no product words.
+PATTERNS = [
+    (re.compile(r"\bhb_[a-z0-9_]+\b"), "a source identifier"),
+    (re.compile(r"\b[a-z][a-z0-9_]*\(\)"), "a call shape"),
+    (re.compile(r"\b[\w-]+\.(?:c|h|py|md|json|txt|sh)\b"), "a file name"),
+    (re.compile(r"\bQ\d{2,}\b"), "a register number"),
+    (re.compile(r"\bOBS NONE\b|\bCF NONE\b|\bNONE\b(?!\s+/)"), "a placeholder where a value belongs"),
+    (re.compile(r"\bUNPROV\b"), "a truncated word"),
+    (re.compile(r"\bTODO\b|\bFIXME\b|\bXXX\b"), "a work marker"),
+    (re.compile(r"%[sd]", ), "a format specifier"),
+    (re.compile(r"<[a-z_ ]+>"), "an angle-bracket stand-in"),
+]
+# The harness captions itself, and a frame is allowed to say so.
+ALLOW = {"SIM"}
+
+
+def violations(records):
+    out = []
+    for path in sorted(records):
+        with open(path) as f:
+            d = json.load(f)
+        board = d.get("board", "?")
+        scene = os.path.basename(path)[:-len(".layout")]
+        texts = [t.get("t", "") for t in d.get("texts", [])]
+        # The record must not have drawn a note it does not list.
+        if d.get("note") and not d.get("note_drawn"):
+            out.append((scene, board, "<note drawn but not recorded>", "a drawn note missing from the record"))
+        for t in texts:
+            if not t or t in ALLOW:
+                continue
+            for rx, why in PATTERNS:
+                if rx.search(t):
+                    out.append((scene, board, t, why))
+                    break
+    return out
+
+
+def main():
+    write = "--write" in sys.argv
+    records = glob.glob(RECORDS)
+    if not records:
+        print("check_ui_copy: no frame records under %s - a checker that reads frames must be given frames" % RECORDS)
+        return 1
+    found = violations(records)
+    key = lambda v: "%s@%s | %s" % (v[0], v[1], v[2])
+    have = {key(v): v for v in found}
+    if write:
+        with open(DEBT, "w") as f:
+            f.write("# UI-COPY-01: user-facing text that carries a source identifier or a placeholder, one line per\n")
+            f.write("# (frame, text). The file only shrinks: a line that no longer matches is a failure.\n")
+            for k in sorted(have):
+                f.write("%s | %s\n" % (k, have[k][3]))
+        print("check_ui_copy: wrote %d line(s) to the debt file" % len(have))
+        return 0
+    debt = set()
+    if os.path.exists(DEBT):
+        for line in open(DEBT):
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            debt.add(line.rsplit(" | ", 1)[0])   # the text itself may contain " | "
+    bad = 0
+    for k in sorted(have):
+        if k not in debt:
+            bad += 1
+            print("check_ui_copy: FAIL %s - %s" % (k, have[k][3]))
+    for k in sorted(debt - set(have)):
+        bad += 1
+        print("check_ui_copy: FAIL %s is in the debt file and no longer present - remove the line, the file only shrinks" % k)
+    print("check_ui_copy: %d frame(s) read, %d text(s) carrying a source identifier or a placeholder (%d in the debt file)"
+          % (len(records), len(have), len(debt)))
+    return 1 if bad else 0
+
+
+sys.exit(main())
