@@ -63,3 +63,31 @@ HB_ALLOW_DIRTY (rule 23), HB_STRIP_ORDER_CHECK (walks the bar and asserts), HB_S
 
 HB_STORAGE_ROOT and HB_TRUST_SEED are the model the rest should follow: they do not replace a decision, they put a real
 store at a path the harness can write and let the product decide. Q620 was closed on frames drawn that way.
+
+## Appendix: the fourteen closed-by-reading rows, judged one at a time
+
+Rule 34 made the register's split visible: 14 of the 160 closes rest on a reading. These are the only closed rows where a
+check could replace a reading, so they were read one at a time. Each was judged against its own cited proof, and where the
+proof was a command the command was run on 2026-12-10 rather than trusted.
+
+**The proof word was wrong on four of them.** Q336, Q384, Q394 and Q512 each cite a command, and each command runs green
+now: `check_records.py`, `test_bootfault.c` (12 checks), `test_evidence.c` (117 passed), `check_boot_evidence.py`. A row held
+by a check that runs is a rule proof, so the word was corrected to `rule` and the closed split moved to 116 rule and 10 read.
+The rows did not move; the claim about how they are held did, and it was measured by running what they cite.
+
+| row | held today by | can a check hold it, an hour's work? |
+|---|---|---|
+| Q190 | a reading of the caller gate at 4e16c79 | yes: a check that the callers baseline prunes entries with no caller |
+| Q267 | a grep for the three names, both directions | yes: an assertion that each accessor has a caller in the app layer |
+| Q349 | a grep showing nothing calls `hb_config_erase` | yes: a dead-code guard over the callers baseline |
+| Q353 | a grep of `body_checkpoint`'s one call path | yes, but the row is a rejected claim, so the check buys little |
+| Q392 | a grep of `hb_claim_state` and its readers | yes: an assertion that nothing reads the flag |
+| Q450 | `git log -S'rest = limit - sum'` | yes if a frame check asserts the body's bottom edge against the region's |
+| Q619 | a grep of the `MP_OWNER` block | yes: the page-name assertion already ordered as rule 30's amendment |
+| Q164 | a reading of the comment at `hb_web.c:136-142` | no: the claim is about what a comment says, and a reading is the proof |
+| Q308 | a reading of CLAIMS.md, the header and two suites' lines | not in an hour: it spans three artefacts and a claim table |
+| Q551 | a frame (`HB_BOARD=t-embed-cc1101 ./render focus 0`) | it is a frame proof already; the word should say so |
+
+So seven of the fourteen could be held by a check somebody could write in an hour, one is a frame proof wearing the wrong
+word, one is a comment and a reading is the right proof, one spans too much for an hour, and four were already held by a
+check that runs. None of them is a project: the tail is small, and the work it names is seven checks and three words.
