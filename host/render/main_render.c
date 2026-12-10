@@ -2666,6 +2666,60 @@ int main(int argc, char **argv)
         return 0;
     }
 
+    // "shellprobe": item 2 of the 2026-12-10 order. A command that ran and a command that was refused are both
+    // records in the evidence chain, and the dispatcher writes them, not the command. The probe opens the terminal,
+    // presses the one chip the page draws (help, through run()) and types a word no command answers, then prints the
+    // name and body the page handed the writer. Stub declared: hb_evidence_write is the harness stub, so this proves
+    // what the page hands over and says nothing about the bytes on a card - test_evidence.c covers the writer.
+    if (argc > 1 && !strcmp(argv[1], "shellprobe")) {
+        extern void stub_evidence_set_count(size_t n);
+        extern void stub_evidence_set_write_result(hb_result_t r);
+        extern const char *stub_evidence_last_body(void);
+        extern const char *stub_evidence_last_name(void);
+        extern lv_obj_t *hb_app_terminal_input(void);
+        stub_evidence_set_count(0);
+        stub_evidence_set_write_result(HB_OK);
+        hb_ui_show_home();
+        settle(80);
+        hb_ui_open_app("terminal");
+        settle(240);
+        lv_obj_t *ta = hb_app_terminal_input();
+        printf("shellprobe|input field: %s\n", ta ? "found" : "MISSING");
+        /* The chip is found by the word the page puts on it, not by its position in the tree: a button found by
+         * position is a button found by a guess about the bar's layout. */
+        lv_obj_t *chip = NULL;
+        lv_obj_t *root = lv_scr_act();
+        static lv_obj_t *stack[256];
+        int sp = 0;
+        stack[sp++] = root;
+        while (sp > 0 && !chip) {
+            lv_obj_t *o = stack[--sp];
+            if (lv_obj_check_type(o, &lv_label_class)) {
+                const char *t = lv_label_get_text(o);
+                if (t && !strcmp(t, "COMMANDS")) chip = lv_obj_get_parent(o);
+                continue;
+            }
+            for (uint32_t i = 0; i < lv_obj_get_child_cnt(o) && sp < 255; i++) stack[sp++] = lv_obj_get_child(o, i);
+        }
+        printf("shellprobe|command chip: %s\n", chip ? "found" : "MISSING");
+        if (chip) {
+            lv_obj_send_event(chip, LV_EVENT_CLICKED, NULL);
+            settle(120);
+            printf("shellprobe|run file='%s' records=%u\n", stub_evidence_last_name(),
+                   (unsigned)hb_evidence_count());
+            printf("shellprobe|run body: %s", stub_evidence_last_body());
+        }
+        if (ta) {
+            lv_textarea_set_text(ta, "nope");
+            lv_obj_send_event(ta, LV_EVENT_READY, NULL);
+            settle(120);
+            printf("shellprobe|refused file='%s' records=%u\n", stub_evidence_last_name(),
+                   (unsigned)hb_evidence_count());
+            printf("shellprobe|refused body: %s", stub_evidence_last_body());
+        }
+        return 0;
+    }
+
     // "installprobe": Q482 closed. The mission page's TOKEN press must name the file it would install before it installs
     // anything, and the second press is the confirmation of that name. The token here is a fabricated file, so a
     // press that reaches the verifier and is refused is the proof the install was attempted - which is the moment

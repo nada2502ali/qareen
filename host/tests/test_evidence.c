@@ -27,6 +27,53 @@ static bool exists(const char *p)
     return stat(p, &st) == 0;
 }
 
+/* The names in one directory of the open case, newline separated, and how many there are. A record's file name is
+ * the writer's business; a test that predicts it tests its own arithmetic. */
+static int listdir(const char *cs, const char *sub, char *out, size_t n)
+{
+    char dir[512];
+    snprintf(dir, sizeof dir, "/tmp/hb-evidence-test/cases/%s/%s", cs, sub);
+    DIR *d = opendir(dir);
+    if (!d) return -1;
+    out[0] = 0;
+    int count = 0;
+    struct dirent *e;
+    while ((e = readdir(d)) != NULL) {
+        if (e->d_name[0] == '.') continue;
+        if (count) strncat(out, "\n", n - strlen(out) - 1);
+        strncat(out, e->d_name, n - strlen(out) - 1);
+        count++;
+    }
+    closedir(d);
+    return count;
+}
+
+/* The one name in `after` that is not in `before`: the file the last write created. */
+static bool added(const char *before, const char *after, char *out, size_t n)
+{
+    char buf[4096];
+    snprintf(buf, sizeof buf, "%s", after);
+    for (char *line = strtok(buf, "\n"); line; line = strtok(NULL, "\n")) {
+        char probe[256];
+        snprintf(probe, sizeof probe, "\n%s\n", line);
+        char wrapped[512];
+        snprintf(wrapped, sizeof wrapped, "\n%s\n", before);
+        if (!strstr(wrapped, probe)) { snprintf(out, n, "%s", line); return true; }
+    }
+    return false;
+}
+
+/* The bytes of a file, as a count. -1 when it cannot be read, so a missing record and an empty one are different
+ * answers. */
+static int slurp(const char *p, char *buf, size_t n)
+{
+    FILE *f = fopen(p, "rb");
+    if (!f) return -1;
+    const size_t got = fread(buf, 1, n, f);
+    fclose(f);
+    return (int)got;
+}
+
 int main(void)
 {
     const char *root = "/tmp/hb-evidence-test";
@@ -421,7 +468,7 @@ int main(void)
     /* Q379 closed: the artifact count was a RAM counter zeroed at boot, so a restarted device showed 0 artifacts for a case
      * whose chain says N - the screen contradicting the card. init() is the boot path. */
     {
-        check("a case for the count begins", hb_evidence_case_begin("CASE-9012", "counted") == HB_OK);
+        check("a case for the count begins", hb_evidence_case_begin("CASE-9015", "counted") == HB_OK);
         char csha[65] = "";
         check("one record lands", hb_evidence_write("c1.txt", "one\n", 4, "test", csha, sizeof csha) == HB_OK);
         check("a second record lands", hb_evidence_write("c2.txt", "two\n", 4, "test", NULL, 0) == HB_OK);
@@ -429,7 +476,7 @@ int main(void)
         check("the device restarts", hb_evidence_init() == HB_OK);
         printf("  count after restart: %u (case %s)\n", (unsigned)hb_evidence_count(), hb_evidence_case());
         check("and the count is still two, from the chain on the card", hb_evidence_count() == 2);
-        check("the case is the same one", strcmp(hb_evidence_case(), "CASE-9012") == 0);
+        check("the case is the same one", strcmp(hb_evidence_case(), "CASE-9015") == 0);
     }
 
     /* Q378 closed: the inbox upload records a card write with the digest of the file it stored, or it does not store the
@@ -451,6 +498,64 @@ int main(void)
         check("and no digest is left behind", hex[0] == 0);
         check("a path that is not there is a missing file",
               hb_crypto_file_sha256("/tmp/hb-no-such-file-q378", hex) == HB_ERR_NO_HW);
+    }
+
+    /* The append-only property, measured rather than asserted (order of 2026-12-10): after a case holds records, a
+     * later write must leave every earlier record's bytes untouched, and the same bytes must not become a second
+     * record. Files are discovered by listing the case's directory before and after a write, because a test that
+     * builds the name itself would pass on a name the writer does not use. */
+    {
+        /* The labelled override, not a hole: the card already holds records from the sections above and no signed
+         * head, so a plain begin is refused (and that refusal is itself the behaviour the store wants). The
+         * override writes the reason into the case record, which is what it is for. */
+        const hb_result_t cb = hb_evidence_case_begin_unverified("CASE-9015", "append only",
+                                                                 "the append-only measurement writes its own records");
+        if (cb != HB_OK) printf("  append-only: case_begin refused: %d (%s) - %s\n", (int)cb,
+                                hb_result_name(cb), hb_evidence_case_refusal());
+        check("a case for the append-only measurement begins", cb == HB_OK);
+        char l0[2048], l1[2048], l2[2048], l3[2048];
+        const int n0 = listdir("CASE-9015", "captures", l0, sizeof l0);
+        check("the case's captures directory lists", n0 >= 0);
+        const char *b1 = "first row of the store\n";
+        const char *b2 = "second row of the store\n";
+        char sha1[65] = "", sha2[65] = "";
+        check("row one lands",
+              hb_evidence_write("row.txt", b1, strlen(b1), "test", sha1, sizeof sha1) == HB_OK);
+        const int n1 = listdir("CASE-9015", "captures", l1, sizeof l1);
+        check("row one added exactly one file", n1 == n0 + 1);
+        char a1[128] = "";
+        check("and its name can be found", added(l0, l1, a1, sizeof a1) && a1[0]);
+        check("row two lands",
+              hb_evidence_write("row.txt", b2, strlen(b2), "test", sha2, sizeof sha2) == HB_OK);
+        const int n2 = listdir("CASE-9015", "captures", l2, sizeof l2);
+        check("a second payload adds a second file rather than reusing the first", n2 == n0 + 2);
+        char a2[128] = "";
+        check("and the second file is a different one", added(l1, l2, a2, sizeof a2) && strcmp(a1, a2) != 0);
+        check("the two payloads are two digests", sha1[0] && sha2[0] && strcmp(sha1, sha2) != 0);
+        char art[512], meta[512];
+        snprintf(art, sizeof art, "%s/cases/CASE-9015/captures/%s", root, a1);
+        snprintf(meta, sizeof meta, "%s/cases/CASE-9015/metadata/%s.json", root, a1);
+        static char abefore[8192], aafter[8192], mbefore[8192], mafter[8192];
+        const int an = slurp(art, abefore, sizeof abefore);
+        const int mn = slurp(meta, mbefore, sizeof mbefore);
+        check("the first record's artifact can be read back", an > 0);
+        check("the first record's metadata can be read back", mn > 0);
+        char sha3[65] = "";
+        check("row three lands",
+              hb_evidence_write("row.txt", "third row of the store\n", 22, "test", sha3, sizeof sha3) == HB_OK);
+        check("and the first record's artifact is byte-identical after it",
+              slurp(art, aafter, sizeof aafter) == an && memcmp(abefore, aafter, (size_t)an) == 0);
+        check("and the first record's metadata is byte-identical after it",
+              slurp(meta, mafter, sizeof mafter) == mn && memcmp(mbefore, mafter, (size_t)mn) == 0);
+        char sha1b[65] = "";
+        const hb_result_t again = hb_evidence_write("row.txt", b1, strlen(b1), "test", sha1b, sizeof sha1b);
+        check("the same bytes are the record that exists, not a second one", again == HB_ERR_ALREADY_RECORDED);
+        check("and that record is still byte-identical",
+              slurp(art, aafter, sizeof aafter) == an && memcmp(abefore, aafter, (size_t)an) == 0);
+        const int n3 = listdir("CASE-9015", "captures", l3, sizeof l3);
+        check("the repeat added no file at all", n3 == n0 + 3);
+        printf("  append-only: %d file(s) before the writes, %d after one, %d after two, %d after a third and a\n"
+               "  repeat of the first; the first file is %s and its bytes did not change\n", n0, n1, n2, n3, art);
     }
 
     /* Q376 closed: a card read error became a digest of the bytes that arrived, and the verifier answered with a tamper

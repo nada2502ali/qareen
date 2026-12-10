@@ -80,6 +80,52 @@ def forbidden_calls(text):
     return hits
 
 
+RECORD = ("hb_evidence_", "hb_effect_record")
+
+
+def fn_bodies(text):
+    """(name, body) for each top-level `static <type> name(args) { ... }`, braces matched.
+
+    A command that writes its own audit row is the hole this rule closes, and a line-based scan cannot tell a
+    call in run() from a call in cmd_logs - so the bodies are cut apart first."""
+    out = []
+    for m in re.finditer(r"^static\s+[A-Za-z_][\w\s\*]*?\b(\w+)\s*\([^;{]*\)\s*\{", text, re.M):
+        i, depth = m.end(), 1
+        while i < len(text) and depth:
+            if text[i] == "{": depth += 1
+            elif text[i] == "}": depth -= 1
+            i += 1
+        out.append((m.group(1), text[m.end():i - 1]))
+    return out
+
+
+def audit_rows(text):
+    """(what, line) for each breach of the dispatcher rule, empty when the rule holds."""
+    bad = []
+    bodies = dict(fn_bodies(text))
+    for name, body in bodies.items():
+        if not name.startswith("cmd_"):
+            continue
+        for pref in RECORD:
+            if pref in body:
+                bad.append(f"{name} names {pref}* - a command must not write its own audit row: the dispatcher "
+                           f"records the run, or the first thing a buggy or hostile command does is forge the "
+                           f"record that is meant to catch it")
+    # The other direction: the rule is only worth having if the dispatcher does the recording.
+    if "run" not in bodies:
+        bad.append("there is no run() to check - the dispatcher's record cannot be found")
+    else:
+        # One hop is allowed: the dispatcher may keep the record in a small function of its own. What it may
+        # not do is leave the recording to the command, or to nobody.
+        direct = any(pref in bodies["run"] for pref in RECORD)
+        via = [c for c in re.findall(r"\b(\w+)\s*\(", bodies["run"])
+               if c in bodies and any(pref in bodies[c] for pref in RECORD)]
+        if not direct and not via:
+            bad.append("run() writes no evidence record - a run and a refusal that only reach the log ring are "
+                       "gone at the next boot, and the order was that both reach the chain")
+    return bad
+
+
 def main():
     selftest = "--selftest" in sys.argv[1:]
     text = SRC.read_text(encoding="utf-8")
@@ -104,6 +150,9 @@ def main():
         fails.append(f"app_terminal.c:{line} calls {name} - the shell reports, it does not change the "
                      f"device; a write or a key path here is the hole the terminal must not become")
 
+    for bad in audit_rows(text):
+        fails.append(bad)
+
     if selftest:
         # The check must fail for the reason it exists. Both directions, on the real parser.
         planted = text.replace("cmd_logs },", "cmd_logs }, { \"wipe\", 0, cmd_wipe },", 1)
@@ -119,6 +168,21 @@ def main():
         else:
             print("check_terminal_cmds: FAIL selftest - a planted write was not seen")
             fails.append("selftest forbidden")
+        # A command that writes its own audit row, in the body of a real command function.
+        planted3 = text.replace("static void cmd_logs(void)\n{",
+                                "static void cmd_logs(void)\n{\n    hb_evidence_write(\"x\", 0, 0, \"x\", 0, 0);", 1)
+        if any("cmd_logs names hb_evidence_" in b for b in audit_rows(planted3)):
+            print("selftest: a command that writes its own audit row is refused")
+        else:
+            print("check_terminal_cmds: FAIL selftest - a command writing its own record was not seen")
+            fails.append("selftest audit row")
+        # And the dispatcher that does not record is refused too, or the rule is one-sided.
+        planted4 = text.replace("static void record(", "static void record_unused(", 1)
+        if any("run() writes no evidence record" in b for b in audit_rows(planted4)):
+            print("selftest: a dispatcher that records nothing is refused")
+        else:
+            print("check_terminal_cmds: FAIL selftest - a dispatcher with no record was not seen")
+            fails.append("selftest dispatcher")
 
     if fails:
         for f in fails:
@@ -127,8 +191,9 @@ def main():
     if selftest:
         print("check_terminal_cmds: selftest ok")
         return 0
-    print(f"check_terminal_cmds: {len(fns)} command(s), every one on the read-only allowlist, and no "
-          f"write or key path anywhere in the file")
+    print(f"check_terminal_cmds: {len(fns)} command(s), every one on the read-only allowlist; no write or "
+          f"key path anywhere in the file; no command writes its own audit row, and the dispatcher records "
+          f"the run and the refusal")
     return 0
 
 
