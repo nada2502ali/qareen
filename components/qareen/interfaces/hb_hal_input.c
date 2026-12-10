@@ -4,6 +4,7 @@
 // MIT, 2023-05-30. The code here is ours; the protocol is theirs.
 #include "hb_hal.h"
 #include "hb_board_profile.h"
+#include "hb_hal_input_serial.h"
 #include "../src/core/hb_log.h"
 #include "driver/gpio.h"
 #include "driver/i2c.h"
@@ -78,6 +79,7 @@ static int s_kb_last = -1;       // last cell seen down, -1 for none
 static bool s_kb_shift;
 
 static bool s_ready, s_present;
+static bool s_serial;   /* the manifest declared the serial surface, so the three functions route to the reader */
 static int s_a = -1, s_b = -1, s_key = -1;
 static uint8_t s_prev_ab;
 static int8_t s_accum;
@@ -183,6 +185,16 @@ void hb_hal_input_init(void)
 {
     if (s_ready) return;
     s_ready = true;
+    /* A board whose manifest declares the serial surface reads bytes from its USB CDC port and has no key reader of its
+     * own. Routed here rather than in the indev, so the UI keeps talking to one interface. */
+    {
+        const hb_board_profile_t *p0 = hb_profile_active();
+        if (p0 && p0->input == HB_INPUT_SERIAL) {
+            s_serial = true;
+            hb_hal_input_serial_init();
+            return;
+        }
+    }
     const hb_board_profile_t *p = hb_profile_active();
     if (!p || p->input == HB_INPUT_NONE) {
         s_present = false;
@@ -232,6 +244,7 @@ void hb_hal_input_init(void)
 bool hb_hal_input_present(void)
 {
     if (!s_ready) hb_hal_input_init();
+    if (s_serial) return hb_hal_input_serial_present();
     return s_present;
 }
 
@@ -287,6 +300,7 @@ void hb_hal_input_poll(hb_input_state_t *out)
     if (!out) return;
     memset(out, 0, sizeof *out);
     if (!s_ready) hb_hal_input_init();
+    if (s_serial) { hb_hal_input_serial_poll(out); return; }
 
     if (s_kb_ready) {
         const uint64_t down = kb_scan();

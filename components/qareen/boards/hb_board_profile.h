@@ -55,6 +55,7 @@ typedef enum {
     HB_INPUT_KEYBOARD_I2C,
     HB_INPUT_KEYBOARD_MATRIX,
     HB_INPUT_TRACKBALL,
+    HB_INPUT_SERIAL,   /* no key reader on the board: the control surface is the native USB CDC port */
 } hb_input_kind_t;
 
 typedef enum {

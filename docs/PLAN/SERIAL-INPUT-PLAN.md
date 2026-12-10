@@ -3,6 +3,12 @@
 Follows `SERIAL-INPUT-STUDY.md` (study) and the owner's decision of 2026-12-10 08:02 (route 3, native USB CDC as a second
 port). Written before any code, per the process order: study, plan, review, then implement.
 
+**Status 2026-12-10:** the reader has landed (`interfaces/hb_hal_input_serial.c` and its header, routed from
+`hb_hal_input.c` on `HB_INPUT_SERIAL`, proved by `host/tests/test_serial_input.c`). What is left is the board declaration
+(t-display-s3's manifest, which also turns on the device driver), the harness feed so `delivered=` can be compared against
+the keyboard backend for the same input, and the frame sweep over the other five boards. None of those needs a board on a
+bench; the two-port coexistence does, and it is the one item Q622 lists as unmeasured.
+
 ## What ships
 
 One new file, `components/qareen/interfaces/hb_hal_input_serial.c`, implementing the same three functions the other readers
