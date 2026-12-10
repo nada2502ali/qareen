@@ -319,6 +319,11 @@ def break_timefmt(root):
         "#include <time.h>\nlong plant_now(void) { return (long)time(NULL); }\n", encoding="utf-8")
 
 
+def break_short_field(root):
+    """Q284 put back: the frame record stops carrying the shortfall, so a field a checker may skip is skipped."""
+    _sub(root, "host/render/main_render.c", '\\"short\\":%d,', '\\"shrt\\":%d,')
+
+
 def break_auth_record(root):
     """The authorisation record's write result discarded (the count-before-append row2)."""
     _sub(root, "components/qareen/src/core/hb_app.c",
@@ -696,6 +701,8 @@ CONTROLS = {
     "check_rostate.py": {"fix": None, "break": break_rostate},
     "check_lock_back.py": {"fix": None, "break": break_lock_back},
     "check_web_refusals.py": {"fix": None, "break": break_web_refusals},
+    "check_short.py": {"fix": None, "break": break_short_field, "build": True,
+                       "frames": {"boards": ["t-embed"], "args": ["{board}", "{out}"]}},
     "check_timefmt.py": {"fix": None, "break": break_timefmt},
     "check_seal_key.py": {"fix": None, "break": break_seal_key},
     "check_proofs_can_fail.py": {"fix": None, "break": break_proofs_can_fail},
@@ -783,7 +790,30 @@ def run_checker(tree, name):
     env = dict(os.environ, QAREEN_ROOT=str(tree))
     # check_fields takes --list/--src flags and reads its own location; a positional tree is an argparse error.
     args = [] if name in TAKES_NO_TREE_ARG else [str(tree)]
-    p = subprocess.run([sys.executable, str(path)] + args, capture_output=True, text=True, env=env, cwd=cwd)
+    frames = (CONTROLS.get(name) or {}).get("frames")
+    out = None
+    if frames:
+        # A checker that reads frame records read /tmp/hb-render, which is whatever the last render of ANY tree
+        # left there: the green side and the red side shared it, so a plant that changed the drawing was read
+        # through frames drawn by the unplanted binary, and a control could report red or green about a render it
+        # had not made. The copy now draws into a directory of its own, and the checker is pointed at it.
+        out = tempfile.mkdtemp(prefix="ncf-")
+        MADE.append(out)
+        for board in frames["boards"]:
+            renv = dict(os.environ, HB_BOARD=board, HB_FAKE_APS="1", HB_ALLOW_DIRTY="1", HB_OUT_DIR=out)
+            r = subprocess.run(["./render"] + frames.get("render", []), capture_output=True, text=True, env=renv,
+                               cwd=str(tree / "host" / "render"), timeout=300)
+            if r.returncode != 0:
+                shutil.rmtree(out, ignore_errors=True)
+                return 98, "the render for %s exited %d, so there are no frames to read" % (board, r.returncode)
+        board = frames["boards"][0]
+        args = [a.format(tree=str(tree), out=out, board=board) for a in frames["args"]]
+        env["HB_OUT_DIR"] = out
+    try:
+        p = subprocess.run([sys.executable, str(path)] + args, capture_output=True, text=True, env=env, cwd=cwd)
+    finally:
+        if out:
+            shutil.rmtree(out, ignore_errors=True)
     last = (p.stdout.strip().splitlines() or [""])[-1]
     return p.returncode, last
 
