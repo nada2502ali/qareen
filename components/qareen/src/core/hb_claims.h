@@ -190,9 +190,12 @@ static inline const char *hb_decision_name(hb_decision_t d)
       "hb_hal_gpio_write() drives one pin and hb_hal_gpio_read() reads it back; the read is what the row shows, not the write.")   \
     /* refused: register B1, file 11 and DECISIONS. A refusal is a promise to the
      * user, so it stays in the table even though no code exists. */                         \
+    /* UI-COPY-01 item 1: the sentence under the title is read by a person on the glass, so it names nothing from the
+     * source. The audit detail it used to carry lives here: no function implements this, and hb_gate_eval() returns
+     * REFUSED_REGISTER for the deauth class (register B1, D54). */                            \
     X("C17", "DEAUTH",              HB_DEC_REFUSED, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "nothing unlocks it: refused before any other input is read", \
-      "no function implements it, and hb_gate_eval() returns REFUSED_REGISTER for the deauth class (register B1, D54).") \
+      "Nothing on this device sends a deauthentication frame. It is refused before any other input is read, whatever the operator holds.") \
     X("C18", "JAMMING",             HB_DEC_REFUSED, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "nothing unlocks it: refused before any other input is read", \
       "no function implements it. The jam class is refused by the register whatever the operator holds.") \
@@ -243,9 +246,13 @@ static inline const char *hb_decision_name(hb_decision_t d)
     X("C30", "ASSESSMENT PLANNER",  HB_DEC_GATED, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "HB_PERM_STORAGE_W, which the app declares: it opens scopes and writes the record", \
       "hb_scope_begin/confirm/end and hb_evidence_write live here. It needs no scope of its own, because a scope cannot be created from inside one.")   \
+    /* UI-COPY-01 item 1: audit detail moved out of the drawn sentence - app_recon.c asks
+     * hb_gate_check(HB_EFFECT_SCOPED_APP) at launch and checks each candidate with hb_scope_allows(); the list is
+     * fixed, not enumerated, and each candidate is passed as four wire-order bytes, the same form the token's CIDR is
+     * held in (audit Q07, fixed). */                                                         \
     X("C31", "ASSET RECON",         HB_DEC_GATED, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "a confirmed scope whose token names this action, HB_PERM_NET_READ, and an armed launch", \
-      "app_recon.c asks hb_gate_check(HB_EFFECT_SCOPED_APP) at launch and checks each candidate with hb_scope_allows(); the list is fixed, not enumerated. Each candidate is passed as four wire-order bytes, the same form the token's CIDR is held in, so an in-scope target reads in scope and an out-of-scope one is refused (audit Q07, fixed).")   \
+      "It checks its scope token when it starts, then asks whether that token covers each target on a fixed list. A target inside the scope reads in scope and one outside is refused.")   \
     X("C32", "FILE BROWSER",        HB_DEC_BUILT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "HB_PERM_STORAGE_R and a mounted volume", \
       "list_dir() reads the storage root; with no card the page says so instead of drawing an empty directory.")   \

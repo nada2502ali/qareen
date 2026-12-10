@@ -896,7 +896,7 @@ static const char *app_fixture(const char *id)
         hb_log_write(HB_LOG_INFO, "wifi", "scan started, 6 access points in range");
         hb_log_write(HB_LOG_WARN, "scope", "assessment scope expires in 12 minutes");
         hb_log_write(HB_LOG_ERROR, "storage", "write refused: the case directory is full");
-        hb_log_write(HB_LOG_INFO, "evidence", "note-0001.txt recorded, sha256 kept");
+        hb_log_write(HB_LOG_INFO, "evidence", "evidence note recorded, fingerprint kept");
         return NULL;
     }
     if (!strcmp(id, "files")) {
