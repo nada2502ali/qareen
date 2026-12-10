@@ -116,6 +116,30 @@ some. A fast turn that silently counts as one detent is a fail.
 
 ---
 
+## Q644 - every input-path row in the register is a harness frame, not a board proof
+
+**Why this is here rather than in the closed rows.** The lock took no input (Q635, closed), hold through the indev (Q582, closed),
+a switch's press reaching the focused widget (Q554, closed), the encoder's cycle (Q552, closed and Q524, closed), turning the mission
+pages (Q613, closed) and typed input (Q460, closed) are all closed, and every one of them is closed on a frame from the host render
+harness or on a host suite that compiles the same C against a stub HAL. `test_lock_wiring.c` (Q285, closed) walks the real
+path in a host process, which is a real path in the source and not a wire. A frame-class proof shows the logic and
+the drawing; it cannot show that the encoder's two lines are on the pins the board manifest names, that a detent
+reaches the driver on silicon, that a press line arrives at all, or that the user button on GPIO 6 is the pin the
+manifest declares. A simulator pass is the same class of proof and is never a board proof: it shows input behaviour
+against a model of the board, and the model is the thing in question.
+
+**Measure.** On each board that has an encoder, a keypad or a user button: turn one detent and read the indev's own
+log line for what it delivered; press once on a focused row; hold past the threshold; and set 1379 through the
+lock's pad, lock, then enter it. Separately, with a meter on the board, confirm the pin the manifest names for each
+input line is the pin the schematic and the vendor's pinout give, and that the other side of the switch or the
+encoder's common is where the manifest says.
+
+**Pass.** One detent moves the focus exactly one step and the log names the input kind and a delivered event; one
+press activates the focused row; one hold returns from a page; 1379 set through the pad opens the lock and 0000
+against it refuses with the counter walking; and every input pin the manifest names agrees with the schematic. The
+board and the run are recorded here. Until then the input rows stay as they are - closed on what a frame can show,
+with the wiring unverified - and no row may be restated as a board proof.
+
 ## Also needs a board, outside the register
 
 The panel and radio bring-up (Q01 closed, Q02 closed, Q03 closed) is closed against the source and the host
