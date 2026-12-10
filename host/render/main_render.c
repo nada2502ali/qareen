@@ -1715,16 +1715,26 @@ static void drive_key_append(char *dst, size_t cap, char c)
     dst[at + 1] = 0;
 }
 
+/* True when a token holds a letter, which is what makes it a name rather than a run of keys: "left" is a name this
+ * probe may or may not know, and ">>>" is three detents. */
+static bool has_letter(const char *name, size_t len)
+{
+    for (size_t i = 0; i < len; i++)
+        if ((name[i] >= 'a' && name[i] <= 'z') || (name[i] >= 'A' && name[i] <= 'Z')) return true;
+    return false;
+}
+
 static char stub_step_for(const char *name, size_t len, bool enc_board)
 {
     if (len == 4 && !strncmp(name, "next", 4))  return enc_board ? '>' : '\t';
     if (len == 4 && !strncmp(name, "prev", 4))  return enc_board ? '<' : '\001';
     if (len == 5 && !strncmp(name, "enter", 5)) return '\n';
     if (len == 4 && !strncmp(name, "back", 4))  return '\b';
-    /* The arrows are the keypad board's own keys and the only ones LVGL forwards to the focused object; a rotary
-     * board has no arrow key, and what a person would do there is turn, so the step becomes a detent. */
-    if (len == 4 && !strncmp(name, "left", 4))  return enc_board ? '<' : '\002';
-    if (len == 5 && !strncmp(name, "right", 5)) return enc_board ? '>' : '\003';
+    /* The arrows are the keypad board's own keys, and the only keys LVGL forwards to the focused object. A rotary
+     * board has no arrow, so the step answers 0 and the record says left(?) rather than pretending: an input the board
+     * does not have is named as absent, and the same rule holds for a footer that draws it. */
+    if (len == 4 && !strncmp(name, "left", 4))  return enc_board ? 0 : '\002';
+    if (len == 5 && !strncmp(name, "right", 5)) return enc_board ? 0 : '\003';
     if (len == 1) return name[0];
     return 0;
 }
@@ -1789,9 +1799,11 @@ static void drive_probe(const char *scene)
             if (c) {
                 drive_key_append(keys, sizeof keys, c);
                 steps++;
-            } else if (len > 1) {
-                /* Not a name, so it is a run of characters and each of them is a step: a sequence written as raw keys
-                 * - the lock's three detents are ">>>" - has to keep meaning what it meant before names existed. */
+            } else if (len > 1 && !has_letter(p, len)) {
+                /* Not a name and not a word, so it is a run of characters and each of them is a step: a sequence
+                 * written as raw keys - the lock's three detents are ">>>" - has to keep meaning what it meant before
+                 * names existed. A token with a letter in it is a name this probe does not know, and it is recorded as
+                 * name(?) rather than typed out one letter at a time. */
                 for (size_t i = 0; i < len; i++) {
                     drive_key_append(keys, sizeof keys, p[i]);
                     steps++;
@@ -1800,7 +1812,10 @@ static void drive_probe(const char *scene)
                     drive_asked_append(asked, sizeof asked, nm, strlen(nm), true);
                 }
             }
-            if (c || len <= 1)
+            /* The record names every step the caller asked for: a step that was delivered, a name this probe does
+             * not know (with its (?)), and a single character. Only a raw run is already recorded character by
+             * character above. */
+            if (c || !(len > 1 && !has_letter(p, len)))
                 drive_asked_append(asked, sizeof asked, p, len, c != 0);
             if (!comma) break;
             p = comma + 1;
@@ -1920,7 +1935,8 @@ static void drive_probe(const char *scene)
                 scene, getenv("HB_BOARD") ? getenv("HB_BOARD") : "?",
                 inkind ? inkind : "none", delivered, n,
                 drive_key == '\t' ? "next" : drive_key == '\n' ? "press" : drive_key == '\b' ? "back"
-                : drive_key == '>' ? "detent" : drive_key == '<' ? "detent-back" : "char",
+                : drive_key == '>' ? "detent" : drive_key == '<' ? "detent-back"
+                : drive_key == '\001' ? "prev" : drive_key == '\002' ? "left" : drive_key == '\003' ? "right" : "char",
                 asked, n, fy0, before, after, what,
                 scrolled ? "yes" : "no", page_known ? (page_changed ? "yes" : "no") : "unknown",
                 focus_moved ? "yes" : "no",
