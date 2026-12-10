@@ -55,3 +55,5 @@ docs/PLAN-DEFENSE-RSN.md
 docs/AUDIT/findings.md
 docs/WORKING-METHOD.md
 
+host/render/render-asan
+host/render/obj-asan/
