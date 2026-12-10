@@ -617,10 +617,12 @@ def break_gate_log(root):
 
 
 def break_readback_proof(root):
-    """Q373 put back: the effect proves its write by reading the RAM switch the setter had just written, not the
-    store - so a store that dropped the write still produces a green proof."""
+    """A config write inside an effect that proves itself, with no read-back of that key in the function - the one
+    shape this checker fails on. The Q373 shape (the proof reads the RAM switch the setter just wrote) is NOT what it
+    fails on: it prints that as a hit and exits 0, which is Q684, and a plant for it would read green."""
     _sub(root, "components/qareen/src/net/hb_netmgr.c",
-         "const bool stored = hb_netmgr_xfer_stored(true);", "const bool stored = hb_netmgr_xfer_enabled();")
+         "    (void)ctx;\n    const hb_result_t r = hb_netmgr_set_xfer(true);\n",
+         '    (void)ctx;\n    hb_config_set_bool("xfer_plant", true);\n    const hb_result_t r = hb_netmgr_set_xfer(true);\n')
 
 
 # Gate scripts that are not check_*.py: a command run in a directory of the tree, with a plant that must turn it
