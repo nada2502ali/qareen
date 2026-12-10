@@ -27,6 +27,9 @@ python3 check_layout.py --selftest || exit 1
 # An empty file under our own component is a named error rather than a mystery: see check_empty.py. It runs before
 # any frame is checked, because a shadowed header changes what the binary is.
 python3 ../tests/check_empty.py || exit 1
+# The fuel gauge's decode, before any frame: a board's I2C read cannot run here, but the bounds that stop a stub from
+# closing the battery row can, and a row closed by a plausible number is the defect this check exists for.
+python3 ../tests/check_gauge.py || exit 1
 
 # a closed finding: the staleness test asks the build, not the clock. `make -q render` answers 0 only when the binary is
 # newer than every source and header it is built from - headers included, which the old test never looked at.

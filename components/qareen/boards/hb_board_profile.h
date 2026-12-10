@@ -69,6 +69,9 @@ typedef enum {
     HB_DEV_ENCODER   = 1u << 6,
     HB_DEV_SD        = 1u << 7,
     HB_DEV_BATTERY   = 1u << 8,
+    /* A battery the board measures with a fuel gauge rather than a divider. Its own flag, because the two are
+     * different claims: HB_DEV_BATTERY says the board has a battery, this says what answers for it. */
+    HB_DEV_FUEL_GAUGE = 1u << 9,
 } hb_dev_t;
 
 /* Q451 closed: the devices the boot actually probes, and therefore the only claim that can FAIL. IR is not in it: two

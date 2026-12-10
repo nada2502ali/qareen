@@ -34,6 +34,7 @@
 #include "hb_widgets.h"
 #include "hb_bootanim.h"
 #include "hb_caps.h"
+#include "hb_gauge.h"
 #include "hb_lock.h"
 #include "hb_netmgr.h"
 #include "hb_screens.h"
@@ -2018,6 +2019,26 @@ int main(int argc, char **argv)
             printf("  wrap@%s xs %dx%d", argv[3], (int)sz.x, (int)sz.y);
         }
         printf("\n");
+        return 0;
+    }
+    /* The gauge's arithmetic, driven with planted bytes: a board's I2C read cannot run here, but "is this a charge
+     * at all" can, and that is the half that must refuse a stub. */
+    if (argc > 1 && !strcmp(argv[1], "gauge")) {
+        static const struct { const char *what; uint8_t b[2]; } cases[] = {
+            { "real-78",    { 78, 0 } },
+            { "real-100",   { 100, 0 } },
+            { "soc-101",    { 101, 0 } },
+            { "soc-255",    { 255, 1 } },
+            { "volt-4100",  { 0x04, 0x10 } },
+            { "volt-3200",  { 0x80, 0x0C } },
+            { "volt-9000",  { 0x28, 0x23 } },
+            { "keyboard-0", { 0, 0 } },
+        };
+        for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+            const int soc = hb_gauge_decode_soc(cases[i].b), mv = hb_gauge_decode_mv(cases[i].b);
+            printf("%s soc=%d soc_ok=%d mv=%d mv_ok=%d\n", cases[i].what, soc, hb_gauge_soc_ok(soc), mv,
+                   hb_gauge_mv_ok(mv));
+        }
         return 0;
     }
     if (argc > 1 && !strcmp(argv[1], "glyphs")) {
