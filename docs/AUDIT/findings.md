@@ -17614,6 +17614,29 @@ memory is worth none.
 Extending it means a scene declares the page it expects and the frame record names the page it drew, the same shape as the
 app comparison.
 
+## Rule 33: a frame proves the sentence renders; it proves the store decides only when the frame came from the store
+
+This is the limit that belongs beside the instrumented-versus-asserted split. A frame drawn with a forced variable
+(`HB_TRUST_STATE`, `HB_FORCE_BOOT_FAULT`, `HB_PRESENCE`, and the rest) is proof that a sentence renders, that it fits its
+board, that the copy is right and the layout holds. It is not proof of behaviour: the thing the product does is decide, and
+the decision was replaced by a constant before the frame was drawn. A row that rests on a forced variable has to say which
+of the two it is resting on, in the row, not in a reader's memory of how the harness works.
+
+The distinction is checkable, and the check is where the value came from: if deleting the forced variable still draws the
+same frame from a store, a chain or a pin table, the frame is about the code; if it does not, the frame is about the variable.
+
+**Q620 is the worked example, and the shape of the mistake is worth keeping.** Three wrong answers came before the right
+one. First I read `/storage` in `interfaces/hb_hal_storage.c:12` and said there was no host override, so the harness could
+not write a store; the override was already there, in `interfaces/hb_hal_host.c:245` (`HB_STORAGE_ROOT`). Second I added a
+root override to `hb_hal_storage.c` and reverted it: the wrong file, an edit that could not have changed the outcome. Third,
+with the right root in place, the frame still refused, and I read that as the override failing; it was the seed's own record
+that was wrong. `seed_trust()` wrote a `trust-key-*` file saying "trust on first use", and the chain is read for a line
+starting `fingerprint ` that carries the fp (`hb_trust.c:147-155`), so the chain counted a record it could never match and
+the store held a key the chain had never heard of. Every seeded frame read "store corrupt" for that reason and no other.
+
+The three wrong answers share one shape: each was a claim about the tree made from a reading of the tree rather than from a
+run of it, and each was cheap to check and was not checked. The fix, once the third was measured, was two lines.
+
 ## Rule 32: a row is entered from the tree, and a withdrawal takes its dependants with it
 
 Two halves of one discipline, both learned the hard way at 07:29 on 2026-12-10.

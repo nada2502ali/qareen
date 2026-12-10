@@ -495,7 +495,31 @@ static void note_source(const char *dir)
 static void seed_trust(void)
 {
     const char *want = getenv("HB_TRUST_SEED");
-    if (want == NULL || strcmp(want, "trusted") != 0) return;
+    if (want == NULL) return;
+    /* Q620 closed: the Dec 8 gap's fourth case, loss. The chain records a key and the store holds none, which is the state the mission
+     * page's STATE block refuses. Writing an empty string into the config stub's fixed slot table is not the same as the
+     * slot being absent, so the store is simply never written here. */
+    if (strcmp(want, "lost") == 0) {
+        char dir[256], path[384];
+        mkdir(hb_hal_storage_root(), 0755);
+        snprintf(dir, sizeof dir, "%s/cases", hb_hal_storage_root());
+        mkdir(dir, 0755);
+        snprintf(dir, sizeof dir, "%s/cases/case-1", hb_hal_storage_root());
+        mkdir(dir, 0755);
+        snprintf(dir, sizeof dir, "%s/cases/case-1/captures", hb_hal_storage_root());
+        mkdir(dir, 0755);
+        snprintf(path, sizeof path, "%s/trust-key-lost-%s.json", dir,
+                 "9f2c4e1a7b3d5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8");
+        FILE *lf = fopen(path, "w");
+        if (lf != NULL) {
+            fputs("fingerprint 9f2c4e1a7b3d5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8\n", lf);
+            fclose(lf);
+        }
+        hb_config_set_str("case", "case-1");
+        hb_trust_init();
+        return;
+    }
+    if (strcmp(want, "trusted") != 0) return;
     char pem[640];
     int n = snprintf(pem, sizeof pem, "-----BEGIN PUBLIC KEY-----\n");
     for (int i = 0; i < 6; i++)
@@ -517,7 +541,10 @@ static void seed_trust(void)
     mkdir(dir, 0755);
     snprintf(path, sizeof path, "%s/trust-key-%s.txt", dir, fp);
     FILE *f = fopen(path, "w");
-    if (f != NULL) { fputs("trust on first use\n", f); fclose(f); }
+    /* Q620 closed: the chain record is read for a line that starts "fingerprint " and carries the fp (hb_trust.c:147-155), so a
+     * file that says "trust on first use" is a record the chain counts but never matches - which is why a seeded frame
+     * read "store corrupt": the store held a key the chain had never heard of. The line is the record. */
+    if (f != NULL) { fprintf(f, "fingerprint %s\n", fp); fclose(f); }
     hb_trust_init();
 }
 static int check_binary_is_fresh(void)
