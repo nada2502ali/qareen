@@ -356,3 +356,114 @@ the hook refuses, fix the tree and push again; there is no state in which pushin
 Two things this does not do. It does not run on the host's compiler, so a host-only defect still needs the
 fast set. And it does not run the device binary: a build proves the tree compiles for the target, not that
 the target behaves, and there is no board here to prove the second.
+
+## The driven record: how to ask a page a question (2026-12-10)
+
+A frame says what a page looks like. It does not say what a turn, a press or a key does, and the question
+"can a person reach this" is answered by driving the page and reading what happened. This is the interface
+to that driver, because a token set that lives in a message drifts: two people write sequences against it
+and one of them is wrong.
+
+**Run one.** `HB_DRIVE=<n>` presses n times; `HB_DRIVE_SEQ=<steps>` sends an explicit sequence, and its
+step count becomes the press count. `HB_DRIVE_TICKS=<n>` overrides how many handler passes the drive gets
+(the default is `n*12+40`, which is more than a tap needs and enough for a hold).
+
+**The steps are named.** A sequence is comma separated, and each name is translated into the input the
+board actually has:
+
+| name | rotary board (encoder) | keypad board |
+| --- | --- | --- |
+| `next` | one detent forward | the NEXT key |
+| `prev` | one detent back | the PREV key |
+| `enter` | a press | a press |
+| `back` | the back key | the back key |
+| any single character | itself | itself |
+
+`HB_DRIVE_KEY=<name>` takes the same names for the single-key form (`HB_DRIVE=3 HB_DRIVE_KEY=prev`).
+A run of characters with no comma is a run of steps, so `HB_DRIVE_SEQ='>>>'` still means three detents.
+A name the probe cannot translate is recorded as `name(?)` and is not sent, so a typo is visible in the
+record instead of reaching the page as a space.
+
+**The two paths are not the same path, and this is the part that costs a day if it is assumed.** On a
+keypad board LVGL consumes NEXT and PREV for focus movement before any object sees them
+(`indev/lv_indev.c:766-779`: LV_KEY_NEXT goes to `lv_group_focus_next`, never to `lv_group_send_data`). A
+detent in navigate mode does the same (`lv_indev.c:1073-1090`). So a page object that owns a key handler
+"on NEXT" cannot be reached by any board's real input. What a page can act on is the turn the reader
+offers it: `hb_input_indev.c`'s `HB_RK_NEXT` path tries the focused object's scroll, then
+`hb_app_page_turn(+1)` when the ring is at the body's edge, then focus movement. A page that turns
+implements `hb_app_page_turn`, and the drive line counts those turns in `turned=`.
+
+**The record.** One line per run, appended to `/tmp/hb-render/drive.txt`; the group order line goes to
+`/tmp/hb-render/group.txt` in its own file on purpose. The fields a check reads:
+
+- `scene`, `board`, `input` (keypad, encoder or none), `delivered=<got>/<want>` (a short count is a silence,
+  not a page with nothing left), `key` (the first step's kind), `keys` (the steps asked for, in order),
+  `n` (the press count).
+- `before`, `after` (the body's scroll offset), `fy0`, `fy` (the focused object's y), `bodyh`.
+- `what` (scrolled, page, focus, nothing, silence), `scrolled`, `page`, `focus`, `focus_visible`, `ring`
+  (body, back, other or none).
+- `seq` (per press: `+N` a body move, `f` a focus step, and the count of presses that did nothing),
+  `moved`, `stepped`, `turned`, `idle`.
+- `clicks_sent`, `clicks_dropped` (Q702's instrument: a press that reached the button's callback, and one
+  the deferred path refused because the object was gone).
+
+**Two worked examples.**
+
+    HB_DRIVE_SEQ='next,enter,prev' HB_BOARD=cardputer ./render app subghz
+    -> keys=next,enter,prev delivered=3/3 input=keypad key=next
+
+    HB_DRIVE_SEQ='next,enter,next' HB_BOARD=t-embed-cc1101 ./render app subghz
+    -> keys=next,enter,next delivered=3/3 input=encoder key=detent
+
+A page that turns both ways reads `turned=2` on the second line. `HB_ALLOW_DIRTY=1` is for a hand run on a
+tree with uncommitted changes: the binary refuses to write a record it cannot name a commit for, which is
+the same rule as everywhere else here.
+
+## pages: the deploy step can lose an artifact that is there (2026-12-10)
+
+The pages workflow failed twice on main with the same annotation, at 5715cae1 and at 66d25706:
+
+    Error: No artifacts named "github-pages" were found for this workflow run.
+    Ensure artifacts are uploaded with actions/upload-artifact@v4 or later.
+
+The artifact was there both times. In the run's own artifact list it is `github-pages`, 4,365,453 bytes
+at 66d25706 and 4,365,430 at 5715cae1, not expired, and the step that made it
+(`actions/upload-pages-artifact@v3`) completed success at step 5 of 6; the deploy step (`actions/deploy-pages@v4`)
+failed at step 6. The same workflow with the same repository settings succeeded at 18:02 (b8455323), 18:18
+(7f5a3b82) and 18:36 (d93523b3), which is what makes it GitHub's handoff rather than a permission, a Pages
+setting or the tree.
+
+What to do: re-run the failed job. That is what the three successes were, and a retry around the deploy step
+would make the workflow self-healing. **Do not file this shape as a register row** - a red that is really
+GitHub's handoff teaches the register to lie, and it costs a run to prove again.
+
+What to watch for instead: the version where the artifact really is missing. Then either the upload step is
+red, or the artifact list is empty, or the name is not `github-pages`. Those are the tree's and they are
+worth a row.
+
+## The sim's recipe is not in the tree (2026-12-10)
+
+`site/sim/` holds five modules, one per board, and `site/sim.js` drives them. They are builds of this
+firmware - emscripten output, five files that differ by md5 at identical size - but nothing in this
+repository can produce them, and the gap is larger than a missing script.
+
+What the page needs from a module, read from `site/sim.js`: a factory named `createQareen`, and on the module
+it returns `_qareen_fb` (the framebuffer pointer, read as `HEAPU8`), `_qareen_tick(dt)`, `_qareen_page`
+(a C string, via `UTF8ToString`), `_qareen_boot`, `_qareen_init`, `_qareen_hold`, `_qareen_key`,
+`_qareen_key_down`, `_qareen_key_up`, `_qareen_user_key`. Ten exported functions and one factory.
+
+What the tree has: the modules and the page. What it does not have: the build script (`build.sh`, which
+`site/sim.js` names in its first line, exists nowhere in the tree or in its history) and **the entry point
+that defines those ten functions** - no `.c` file anywhere defines `qareen_fb`, `qareen_tick` or the rest.
+So the missing piece is not only the recipe but the adapter that turns the harness into a module.
+
+The toolchain is not the obstacle. `emsdk` installs and works in this box (emcc 7.0.4), and this produces a
+factory of the right shape:
+
+    emcc entry.c -O1 -o board.js -sMODULARIZE=1 -sEXPORT_NAME=createQareen \
+      -sEXPORTED_FUNCTIONS=_qareen_fb,_qareen_tick,_qareen_page,_qareen_boot,_qareen_init,_qareen_hold,_qareen_key,_qareen_key_down,_qareen_key_up,_qareen_user_key \
+      -sEXPORTED_RUNTIME_METHODS=UTF8ToString,HEAPU8
+
+The remaining work is that entry file: boot the harness, hand it a tick, expose the framebuffer and the key
+input. It is a real piece of work and not a re-cut, and until it exists the published sim lags the firmware
+however green the tree is.

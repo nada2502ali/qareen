@@ -253,6 +253,12 @@ static void keypad_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
         break;
     case HB_RK_ENTER: data->key = LV_KEY_ENTER;     break;
     case HB_RK_BACK:  data->key = LV_KEY_BACKSPACE; break;
+    /* The arrows are the one key kind the keypad path forwards to the focused object as a key event
+     * (lv_group_send_data, lv_indev.c:790-800). NEXT and PREV above are consumed for focus movement before
+     * any object sees them, which is why a page that wants a turn implements hb_app_page_turn and a page
+     * that wants a sideways key takes an arrow. */
+    case HB_RK_LEFT:  data->key = LV_KEY_LEFT;      break;
+    case HB_RK_RIGHT: data->key = LV_KEY_RIGHT;     break;
     /* A printable character goes to the focused widget as itself: that is what makes a field a field. */
     case HB_RK_CHAR:  data->key = (uint32_t)(unsigned char)o->ch; break;
     case HB_RK_NONE:

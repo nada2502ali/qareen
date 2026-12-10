@@ -22,6 +22,8 @@ typedef enum {
     HB_RK_ENTER,    /* activate the focused widget */
     HB_RK_BACK,     /* leave, or delete one character in a field */
     HB_RK_CHAR,     /* a printable character, in ch */
+    HB_RK_LEFT,     /* the left arrow: a key a page can receive, not a focus move */
+    HB_RK_RIGHT,    /* the right arrow */
 } hb_reader_key_t;
 
 typedef struct {

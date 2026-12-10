@@ -304,6 +304,12 @@ void hb_hal_input_poll(hb_input_state_t *out)
     if (c == '\n' || c == '\r') out->key = HB_KEY_PRESS;
     else if (c == '\b') out->key = HB_KEY_BACK;
     else if (c == '\t') out->key = HB_KEY_NEXT;
+    /* The other direction of the same key: a keypad board's PREV is a key of its own, and a probe that can only ask
+     * for NEXT can walk a page's rows forward and never back. 0x01 rather than a printable character, so the alphabet
+     * a typed frame uses stays exactly what a person could type. */
+    else if (c == '\001') out->key = HB_KEY_PREV;
+    else if (c == '\002') out->key = HB_KEY_LEFT;
+    else if (c == '\003') out->key = HB_KEY_RIGHT;
     else { out->key = HB_KEY_CHAR; out->ch = c; }
     out->pressed = true;
     out->pressed_edge = true;
