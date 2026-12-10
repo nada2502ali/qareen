@@ -17602,6 +17602,17 @@ are one defect in four costumes. Each time the number was right and the word was
 fact that can change the answer - the sign, the surface, the sequence, the population, the delivery - and take it at the
 point where the thing is finished.
 
+## Rule 31: a gap list is a claim about the tree, so every item carries what would close it
+
+The Dec 8 list of four fixture gaps sat in a document for two days. Two of the four closed without anyone noticing: the boot
+fault note got its flag, and the free GPIO pin for Q80's refused drive became reachable because the pin table grew, so
+`app-gpio` draws "No free pin" on the t-display-s3 today. Nothing announced either. A list that stays tidy while the tree
+moves under it is worse than no list, because the next reader trusts it.
+
+So every item on a gap list carries the condition that would close it, in terms that can be checked against the tree - "the
+harness can enter this state" rather than "this is a gap" - and it is re-checked rather than remembered. That is the same
+shape as the debt files: a named line that has to come off when the thing it names is no longer true.
+
 ## What a plant has to prove
 
 A plant is a deliberate defect that must turn a check red. It is not enough that something goes red: the plant has to
