@@ -55,9 +55,16 @@
 #define LC_ICON_GAP   8   /* .qr-card2 { gap: 8px } */
 #define LC_NAME_GAP   1   /* .qr-cb { gap: 1px } */
 #define LC_COLS       2
-#define LC_ROWS       2
-#define LC_PER_PAGE  (LC_COLS * LC_ROWS)
 #define LC_COUNT_PB   2   /* .qr-note { padding: 0 1px 2px } */
+
+/* How tall the sheet's card has to be to hold what the sheet puts in it: the 42 px glyph, the 8 px
+ * gap, the 7 px name, the 1 px gap, two lines at 5 px, the 8 px padding above and below, and the
+ * 1 px border on each side. Nothing here is a preference - it is the sum of the sheet's own parts. */
+#define LC_CARD_MIN_FULL  (LC_ICON_PX + LC_ICON_GAP + 9 + LC_NAME_GAP + 2 * 7 + 2 * LC_CARD_PAD_V + 2)
+/* The same card without the glyph, for a panel too short to hold one: the name, the 1 px gap, two
+ * lines, 4 px of padding and the border. A 240x135 panel has 40 px of grid, which is this and not
+ * the card above; the tree has four boards and only one of them is the panel the sheet was drawn on. */
+#define LC_CARD_MIN_COMPACT (9 + LC_NAME_GAP + 2 * 7 + 2 * 4 + 2)
 
 static uint16_t s_page;
 static uint16_t s_pages = 1;
@@ -79,7 +86,10 @@ typedef struct {
     uint16_t card_h;
 } lc_t;
 
-static lc_t s_cards[LC_PER_PAGE];
+/* The most cards any panel draws on one page: two columns by two rows. A shorter panel draws
+ * fewer rows, and this is the ceiling the array is sized for. */
+#define LC_CARDS_MAX 4
+static lc_t s_cards[LC_CARDS_MAX];
 static uint8_t s_ncards;
 
 /* ------------------------------------------------------------------ one card */
@@ -317,10 +327,6 @@ void hb_screen_home_build(lv_obj_t *parent)
         if (a && hb_caps_app_available(a->id)) avail++;
     }
     s_total = avail;
-    s_per_page = LC_PER_PAGE;
-    s_pages = avail ? (uint16_t)((avail + LC_PER_PAGE - 1) / LC_PER_PAGE) : 1;
-    if (s_page >= s_pages) s_page = 0;
-    const uint16_t first = (uint16_t)(s_page * LC_PER_PAGE);
 
     /* --- status strip */
     char scope[32];
@@ -353,23 +359,40 @@ void hb_screen_home_build(lv_obj_t *parent)
     const int16_t grid_top = (int16_t)(sect_y + sf->line_height + LC_GRID_MY);
     const int16_t grid_h = (int16_t)(count_y - LC_GRID_MY - grid_top);
     const int16_t card_w = (int16_t)((W - 2 * LC_MARGIN - LC_GAP) / LC_COLS);
-    const int16_t card_h = (int16_t)((grid_h - LC_GAP) / LC_ROWS);
+    /* The sheet fixes four cards on a 170x320 panel. A panel that is shorter decides how many rows
+     * of the sheet's card it can hold, and the count line then tells the truth about the page
+     * count - the launcher does not draw four cards into a space that holds two and let them
+     * overlap, which is what a fixed grid did on the cardputer. */
+    int16_t rows = (int16_t)((grid_h + LC_GAP) / (LC_CARD_MIN_COMPACT + LC_GAP));
+    if (rows < 1) rows = 1;
+    if (rows > 2) rows = 2;
+    const int16_t card_h = (int16_t)((grid_h - (rows - 1) * LC_GAP) / rows);
+    /* A card that cannot hold the glyph draws the sheet's card without it rather than a glyph over
+     * its own name. The panel is the limit, and the alternative is text on text. */
+    const bool with_icon = card_h >= LC_CARD_MIN_FULL;
+
+    const uint16_t per_page = (uint16_t)(LC_COLS * rows);
+    s_per_page = per_page;
+    s_pages = avail ? (uint16_t)((avail + per_page - 1) / per_page) : 1;
+    if (s_page >= s_pages) s_page = 0;
+    const uint16_t first = (uint16_t)(s_page * per_page);
 
     /* --- the section line names the range this page holds, cut from the list itself */
     {
         char sect[24];
-        const uint16_t last = (uint16_t)(first + LC_PER_PAGE < avail ? first + LC_PER_PAGE : avail);
+        const uint16_t last = (uint16_t)(first + per_page < avail ? first + per_page : avail);
         if (avail) snprintf(sect, sizeof sect, "APPS %u-%u", (unsigned)(first + 1), (unsigned)last);
         else snprintf(sect, sizeof sect, "NO APPS ON THIS BOARD");
         lv_obj_t *l = hb_label(parent, sect, HB_C_BLUE, sf);
         lv_obj_set_pos(l, LC_MARGIN, sect_y);
     }
 
+    const int16_t pad_v = with_icon ? LC_CARD_PAD_V : 4;
     const int16_t inner_w = (int16_t)(card_w - 2 - 2 * LC_CARD_PAD_H);
-    const int16_t inner_h = (int16_t)(card_h - 2 - 2 * LC_CARD_PAD_V);
+    const int16_t inner_h = (int16_t)(card_h - 2 - 2 * pad_v);
 
     uint16_t idx = 0, drawn = 0;
-    for (size_t i = 0; i < hb_app_count() && drawn < LC_PER_PAGE; i++) {
+    for (size_t i = 0; i < hb_app_count() && drawn < per_page; i++) {
         const hb_app_t *a = hb_app_at(i);
         if (!a || !hb_caps_app_available(a->id)) continue;
         if (idx++ < first) continue;
@@ -379,7 +402,8 @@ void hb_screen_home_build(lv_obj_t *parent)
         /* The sheet centres the card's column, so a card with one short line sits its icon lower
          * than a card with four. That is the sheet's own behaviour (justify-content: center) and
          * the empty space at the bottom of a card is what makes four cards read as four things. */
-        const int16_t content_h = (int16_t)(LC_ICON_PX + LC_ICON_GAP + nf->line_height + LC_NAME_GAP
+        const int16_t glyph_h = with_icon ? (int16_t)(LC_ICON_PX + LC_ICON_GAP) : 0;
+        const int16_t content_h = (int16_t)(glyph_h + nf->line_height + LC_NAME_GAP
                                             + nlines * df->line_height);
         const int16_t top = (int16_t)((inner_h - content_h) / 2);
 
@@ -403,7 +427,7 @@ void hb_screen_home_build(lv_obj_t *parent)
         /* inner_h already excludes the card's border and its 8 px padding, so `top` is measured
          * from inside that padding: adding the padding again put the whole block 8 px low. */
         const int16_t icon_y = (int16_t)(1 + top);
-        const int16_t name_y = (int16_t)(icon_y + LC_ICON_PX + LC_ICON_GAP);
+        const int16_t name_y = (int16_t)(icon_y + glyph_h);
         const int16_t desc_y = (int16_t)(name_y + nf->line_height + LC_NAME_GAP);
 
         cc->name = hb_label(c, a->name, HB_C_TXT, nf);
@@ -421,7 +445,7 @@ void hb_screen_home_build(lv_obj_t *parent)
         lv_obj_add_event_cb(c, card_blur_cb, LV_EVENT_DEFOCUSED, cc);
         card_paint(cc, false);
         if (cc->icon) lv_obj_set_pos(cc->icon, LC_CARD_PAD_H, icon_y);
-        else s_no_icon++;
+        else if (with_icon) s_no_icon++;
 
         s_ncards++;
         drawn++;
