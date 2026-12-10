@@ -104,6 +104,13 @@ Ordered by value over effort. Each line is the next thing to build.
 7. Background scan task with a cached result.
 8. Docs generated per board from the manifest.
 9. Wardriving to WiGLE CSV, on the GPS family.
+   *Walked past, and serial went ahead of it (2026-12-10).* The planning directory has study, plan and review
+   sets for items 10, 11, 12, 12B and 13 and none for this one, and the only two files in the tree that mention
+   WiGLE are this list and `PLAN-MASTER.md`. A row the planning directory walked past is not the next row; it is a
+   row that needs its own plan before it can be built. The serial input backend went ahead of it because serial
+   improves a capability that already exists on every board, including the one with no input device at all, and
+   because it is the prerequisite that makes USB and BLE testable, while item 9 is a new feature on a family the
+   firmware does not ship. Item 9 is not dropped: it is unplanned, and it starts with a study.
 10. Recovery mode and its button sequence.
 11. One published scope list.
 12. Merged per-board image and the browser flasher page.
