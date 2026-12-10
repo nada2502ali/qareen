@@ -176,7 +176,7 @@ def main():
     else:
         facts += 1
 
-    # 8. Reading only. Every eFuse write path is out of scope (docs/PLAN/EFUSE-KEY.md), and this is where that is
+    # 8. Reading only. Every eFuse write path is out of scope (the eFuse key row in docs/REGISTER.md), and this is where that is
     #    enforced rather than remembered.
     writes = [w for w in ("esp_efuse_write_key", "esp_efuse_write_keys", "esp_efuse_set_key_purpose",
                           "esp_efuse_set_read_protect", "esp_efuse_set_write_protect") if w in efuse]

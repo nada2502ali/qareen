@@ -1,6 +1,6 @@
 # Step 3: plan
 
-Status: written before implementation, reviewed in `docs/PLAN-REVIEW.md`, corrected in
+Status: written before implementation, corrected in
 `docs/DECISIONS.md`. Where the review changed something, the plan below is the corrected version.
 
 ## 1. What this phase ships

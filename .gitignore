@@ -33,3 +33,23 @@ build4/
 # time (see .github/workflows/pages.yml). A 1.4 MB build artefact does not belong in the
 # tree, and the file that ships has to be the file the release names.
 site/boards/*/qareen-factory.bin
+
+# Working notes and audit write-ups. They are the author's, kept on disk and out of the
+# repository: a visitor needs the register, the decision record and the docs, not the
+# per-item study/plan/review trail that produced them.
+docs/PLAN/*
+!docs/PLAN/QUEUE.md
+docs/CARD/
+docs/GATE/
+docs/TOFU/
+docs/RESEARCH/
+docs/PLAN-MASTER.md
+docs/PLAN-REVIEW.md
+docs/MERGE-GRAPH.md
+docs/REFERENCE-STUDY.md
+docs/SECURITY-STUDY.md
+docs/QAREEN-BOARD-FIT-01.md
+docs/PLAN-DEFENSE-COUNTERPARTS.md
+docs/PLAN-DEFENSE-RSN.md
+docs/AUDIT/findings.md
+docs/WORKING-METHOD.md

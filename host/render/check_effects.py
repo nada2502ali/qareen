@@ -3,7 +3,7 @@
 
 Usage: check_effects.py [--src DIR]
 
-Rule 1 of docs/PLAN/ITEM-11-PLAN.md. The effect enum says how many effects this device can perform.
+Rule 1 of the effect inventory in docs/DECISIONS.md. The effect enum says how many effects this device can perform.
 For each member this asks one question: is there a place in the source that asks the gate about it, or
 is it in the list of effects the product refuses by decision?
 
