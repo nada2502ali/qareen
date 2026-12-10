@@ -355,7 +355,7 @@ static void install_cb(lv_event_t *e)
     if (hb_gate_check(HB_EFFECT_CARD_WRITE, HB_AUTH_PRESENCE) != HB_GATE_ALLOW) {
         snprintf(s_install_refused, sizeof s_install_refused,
                  "Token not installed: this device has an owner and nobody proved they were at it. "
-                 "Enter the PIN on this device, or use the transfer page.");
+                 "Enter the PIN, or use the transfer page.");
         render();
         return;
     }
