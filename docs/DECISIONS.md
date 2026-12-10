@@ -3936,3 +3936,41 @@ set before the first encryption pass or a later change costs a reformat, and the
 SD card is not covered by flash encryption and the design says so; the 4 KB nvs_keys row C01 added is now the DS key
 blob store, because HMAC-based NVS derivation uses no key partition, and losing the DS blob would end the device's
 identity rather than merely weaken it.
+
+## 2026-12-10 12:09 EET - write authority is device state, not a property of the credential
+
+Remote card write does not become a property of the credential. The device boots unprovisioned and accepts a write;
+the first verified install closes that state permanently, and reopening it needs a local act carrying a secret.
+Authority to write is therefore a property of where the device is in its life, not of what the writer holds.
+
+The cost, stated: two device states and one write path, instead of two write paths. Every write surface has to read
+the state before it writes, and a device that has been provisioned and then loses its card is a device whose state
+must be re-established by a local act rather than by the card alone. The benefit: a stolen token has no write
+authority after provisioning, so the thing an attacker most wants - a way to put bytes on the card from a distance -
+stops existing rather than being guarded.
+
+What it depends on: that the "first verified install" is a moment the device can recognise without trusting the
+writer, and that the local act carries a secret the device holds and the credential does not. If either turns out to
+be untrue, this decision reverts to two write paths and the row that named it comes back.
+
+Commissioning is the target for the phase after the console harness, not an emergency. The two small fixes proceed
+now without waiting for it: the inbox size and count cap, and the install press reading a fixed filename. Their
+register rows stay as they are.
+
+## 2026-12-10 12:09 EET - the Evidence button records what the device observed, not what the operator did
+
+The Evidence button records what the device observed, not a sentence about the operator's conduct. The fixed
+sentence "operator note: passive survey, no active testing performed" comes out. In its place: the scope id in
+force, the effects recorded in this case, and the count of denied actions.
+
+The reason: the device cannot know whether active testing was performed. An entry that asserts something the device
+cannot verify is worth less than an entry that says what it saw, on a chain whose whole value is that it is
+trustworthy - and a chain with one unverifiable sentence in it is a chain a reader has to argue with.
+
+The cost: the record no longer carries a sentence a reader can quote as an assurance of good conduct, and anyone who
+wanted that sentence has to read the effects and the denials and draw the conclusion themselves. The benefit: every
+field in the record is something the device witnessed.
+
+What it depends on: the host-side record buffer that lets the scope id, the effects and the denied count be
+assembled and asserted before the record is written. That comes first, as already ordered. If the buffer cannot
+carry those three facts without inventing one, this decision reverts to a record that names only what it can carry.
