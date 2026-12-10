@@ -324,6 +324,16 @@ def break_short_field(root):
     _sub(root, "host/render/main_render.c", '\\"short\\":%d,', '\\"shrt\\":%d,')
 
 
+def break_rows_field(root):
+    """Item 8 put back: the record's rows capacity field loses its max, so a reader re-derives it by hand."""
+    _sub(root, "host/render/main_render.c", '\\"rows\\":{\\"max\\":%d,', '\\"rows\\":{\\"mx\\":%d,')
+
+
+def break_bar_field(root):
+    """Item 10 put back: the action bar's cells leave the frame record."""
+    _sub(root, "host/render/main_render.c", '],\\"bar\\":[', '],\\"br\\":[')
+
+
 def break_auth_record(root):
     """The authorisation record's write result discarded (the count-before-append row2)."""
     _sub(root, "components/qareen/src/core/hb_app.c",
@@ -701,6 +711,10 @@ CONTROLS = {
     "check_rostate.py": {"fix": None, "break": break_rostate},
     "check_lock_back.py": {"fix": None, "break": break_lock_back},
     "check_web_refusals.py": {"fix": None, "break": break_web_refusals},
+    "check_rows.py": {"fix": None, "break": break_rows_field, "build": True,
+                      "frames": {"boards": ["t-embed"], "args": ["{board}", "{out}"]}},
+    "check_bar.py": {"fix": None, "break": break_bar_field, "build": True,
+                     "frames": {"boards": ["t-embed"], "args": ["{board}", "{out}"]}},
     "check_short.py": {"fix": None, "break": break_short_field, "build": True,
                        "frames": {"boards": ["t-embed"], "args": ["{board}", "{out}"]}},
     "check_timefmt.py": {"fix": None, "break": break_timefmt},
