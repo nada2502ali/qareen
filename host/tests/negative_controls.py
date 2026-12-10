@@ -335,12 +335,21 @@ def break_bar_field(root):
 
 
 def break_scrollbar(root):
-    """A container with content below its box draws no bar: the shell's scrollbar style goes transparent. (Turning
-    the AUTO mode off was the first plant and it was not enough - it removed only the bars no label's container
-    claims, and the seven overflowing containers kept theirs, so the control read green on a checker it had not
-    tested.)"""
-    _sub(root, "components/qareen/src/ui/hb_ui.c", "lv_obj_set_style_bg_opa(w, LV_OPA_70, LV_PART_SCROLLBAR);",
-         "lv_obj_set_style_bg_opa(w, LV_OPA_TRANSP, LV_PART_SCROLLBAR);")
+    """Containers with content below their box draw no bar: every scrollbar style in the UI goes transparent.
+    Two earlier plants were not enough and both read green on a checker they had not tested: turning the AUTO mode off
+    removed only the bars no label's container claims, and making the shell's one style transparent left the
+    settings, capabilities and defence pages' own scrollbar styles drawing - the seven overflowing containers kept
+    their bars. The plant is every style, so nothing is left drawing."""
+    n = 0
+    for sub in ("components/qareen/src/ui", "components/qareen/src/apps"):
+        for f in sorted((root / sub).glob("*.c")):
+            t = f.read_text(encoding="utf-8")
+            u = re.sub(r"(lv_obj_set_style_bg_opa\([^,]+,\s*)LV_OPA_\d+(,\s*LV_PART_SCROLLBAR\))", r"\1LV_OPA_TRANSP\2", t)
+            if u != t:
+                f.write_text(u, encoding="utf-8")
+                n += 1
+    if n == 0:
+        raise PlantIneffective("no scrollbar style found to make transparent")
 
 
 def break_auth_record(root):
