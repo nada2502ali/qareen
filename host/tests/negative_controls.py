@@ -418,14 +418,21 @@ def break_bar_field(root):
 
 def break_input_model(root):
     """The settings page draws one model on every board: input_model_name() answers "encoder" whatever the manifest
-    says. A constant is the plant that matters, because the page's mapping and the checker's table are two copies of
-    the same fact - a plant that changed both would prove nothing."""
+    says. A constant is the plant that matters here, because the page's mapping and the checker's table are two copies
+    of the same fact - a plant that changed both would prove nothing, and a plant that leaves one board right still
+    fails on the four that declare something else."""
     _sub(root, "components/qareen/src/ui/screen_settings.c",
          '    case HB_INPUT_ENCODER:         return "encoder";',
-         '    case HB_INPUT_ENCODER:         return "encoder";\n    default:                       return "encoder";')
+         '    case HB_INPUT_ENCODER:         return "encoder";\n    case HB_INPUT_TRACKBALL:       return "encoder";')
+    _sub(root, "components/qareen/src/ui/screen_settings.c",
+         '    case HB_INPUT_KEYBOARD_MATRIX: return "keyboard (matrix)";',
+         '    case HB_INPUT_KEYBOARD_MATRIX: return "encoder";')
+    _sub(root, "components/qareen/src/ui/screen_settings.c",
+         '    case HB_INPUT_SERIAL:          return "serial console";',
+         '    case HB_INPUT_SERIAL:          return "encoder";')
     _sub(root, "components/qareen/src/ui/screen_settings.c",
          '    default:                       return "none";',
-         '    default:                       return "";')
+         '    default:                       return "encoder";')
 
 
 def break_ui_copy(root):
