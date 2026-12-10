@@ -273,6 +273,17 @@ footer a:hover { text-decoration-color: var(--ink); }
 
 .flash-head .lede { font-size: 1.0625rem; }
 
+.flash-head .board-fact {
+  margin: var(--s3) 0 0;
+  font-size: 1rem;
+  line-height: 1.55;
+  color: var(--ink);
+  padding-left: .9rem;
+  border-left: 2px solid var(--accent);
+}
+
+.flash-head #board-note { margin-top: var(--s2); }
+
 .flash-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
@@ -605,3 +616,4 @@ pre code { padding: 0; }
   nav a { padding: .85rem 1rem; border: 0; border-bottom: 1px solid var(--hair); }
   nav a:last-child { border-bottom: 0; }
 }
+
