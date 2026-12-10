@@ -24,10 +24,32 @@ OVERFLOW_ROWS = 2     # content below the fold, counted in the container's own l
 BAR_MIN_ROWS = 6      # shorter than this is a panel edge or a box side, not a scrollbar thumb
 MIN_THUMB_ROWS = 8    # the floor LVGL clamps a thumb to, measured: a 31 px box with 170 px under it draws 8
 BAR_COLUMNS = 2       # the shipped bar is 2 px wide
-# The shipped bar is HB_C_TXT2 at 70% cover, so what lands on the glass is that colour blended with whatever is
-# behind it: 0x6E7A72 over the page paper, 0x6F7B73 over the panel fill (TXT2 is now 0x9AAA9F). Four identical adjacent columns of
-# either, held for a run of rows, is a bar and nothing else.
-BAR_COLOURS = ((0x6E, 0x7A, 0x72), (0x6F, 0x7B, 0x73))
+# The shipped bar is HB_C_TXT2 at LV_OPA_70 (hb_ui.c:1841-1842), so what lands on the glass is that colour
+# blended with whatever is behind it. The colours are DERIVED from the theme header, not written here: the bar
+# moved with the palette when the dim colour was raised for contrast, and a hardcoded blend would have gone on
+# reporting bars missing from frames that draw them. Four identical adjacent columns of any blend, held for a
+# run of rows, is a bar and nothing else.
+THEME = Path(__file__).resolve().parents[2] / "components/qareen/src/ui/hb_theme.h"
+BAR_OPA = 70
+
+
+def theme_colour(name):
+    import re
+    m = re.search(r"#define\s+%s\s+0x([0-9A-Fa-f]{6})" % name, THEME.read_text())
+    if not m:
+        raise SystemExit("check_scrollbar: %s is not in %s" % (name, THEME))
+    v = int(m.group(1), 16)
+    return ((v >> 16) & 255, (v >> 8) & 255, v & 255)
+
+
+def blend(fg, bg, opa):
+    a = opa / 100.0
+    return tuple(int(round(a * f + (1 - a) * b)) for f, b in zip(fg, bg))
+
+
+_bar_fg = theme_colour("HB_C_TXT2")
+BAR_COLOURS = tuple(blend(_bar_fg, theme_colour(k), BAR_OPA)
+                    for k in ("HB_C_BG", "HB_C_BG2", "HB_C_SURF2"))
 TOL = 3
 
 
