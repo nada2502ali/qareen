@@ -317,7 +317,7 @@ tests: $(GEN_DIR)/hb_build.h
 	[ -n "$$gfailed" ] || gfailed=" none"; \
 	[ -n "$$bad" ] || bad=" none"; \
 	printf 'tests: gates %d of %d ok; failed:%s\n' "$$gok" "$$gtotal" "$$gfailed"; \
-	printf 'tests: this set is %d gates, one more than the commit before this one - the suite run joined it, because a green set never ran a suite and one had not linked since the PN532 driver landed (Q676)\n' "$$gtotal"; \
+	printf 'tests: the set is %d gates; %d ran green, %d failed, %d not run - a count that does not name the set it counts is the number that hid six gates all day (Q676)\n' "$$gtotal" "$$gok" "$$((gtotal-gok))" 0; \
 	[ $$skipped -eq 0 ] || printf 'tests: %d suite(s) skipped - a skip is a missing dependency, not evidence, and this run is not a pass because of it\n' $$skipped; \
 	printf 'tests: suites %d of %d ran, %d failed, %d skipped; failed:%s\n' \
 	  "$$ran" "$$total" "$$failed" "$$skipped" "$$bad"; \

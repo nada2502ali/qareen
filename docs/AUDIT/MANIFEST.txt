@@ -1,6 +1,6 @@
-# measured at 8878c4c
-bfb490a7276fdf0720222f8b62f1ff94f1c8eec65ed267e8101c413f341ab2fb  register-open.txt
-ca8a28e3efa464b8a678e11cfdd37a8951cebf2837d0e492b9c4b7cbac7630f1  ../REGISTER.md
+# measured at a612583
+bfc65c6f03ed286630a7b2aee05de7edfbeed9f83abc1b052e47bbf9a87c8b61  register-open.txt
+831c9730987aab755b70ccded08200823b66241cfc3e14d95b9ff77669ce5e94  ../REGISTER.md
 13c12e1003d0eb02a70277dbc8b843cd439345585b6733ec73f0b335f1f78144  verdicts.txt
 c7bdcab72af0e9b6e70fc6ad43edfa29b9b9098fa0cd8df77e80836fd0863812  closes.tsv
 9bb5d43359f98728507d5615d9a74c51bafa2d47cc54014d76baebe073b215a3  folds.tsv
