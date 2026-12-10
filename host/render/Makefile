@@ -191,6 +191,7 @@ GATES := \
   debris="QAREEN_ROOT=../.. python3 ../tests/check_debris.py" \
   board-manifest="QAREEN_ROOT=../.. python3 ../tests/check_board_manifest.py" \
   boardgen="python3 ../../tools/boardgen.py --check" \
+  excluded-compiles="sh check_excluded_compiles.sh" \
   user-key="QAREEN_ROOT=../.. python3 ../tests/check_user_key.py" \
   mission-note="QAREEN_ROOT=../.. python3 ../tests/check_mission_note.py" \
   wifi-mode="QAREEN_ROOT=../.. python3 ../tests/check_wifi_mode.py" \
