@@ -20,10 +20,18 @@ BOARDS=$ROOT/components/qareen/boards
 CLAIMS=$(grep -c 'X("C' "$CORE/hb_claims.h")
 UNWIND=$((CLAIMS + 2))
 pass=0; fail=0
+PROOF_TIMEOUT=${PROOF_TIMEOUT:-600}   # seconds per proof; override in the environment
 
 proof() {   # name, expected (ok|fail), command...
     name=$1; want=$2; shift 2
-    if out=$("$@" 2>&1); then got=ok; else got=fail; fi
+    # A proof that hangs must fail with its own name. Without a bound it held a runner for the platform's six hours,
+    # twelve of them held the queue at once, and "still running" read the same as "never finished".
+    rc=0; out=$(timeout "$PROOF_TIMEOUT" "$@" 2>&1) || rc=$?
+    if [ "$rc" -eq 124 ]; then
+        fail=$((fail + 1)); printf 'cbmc %-16s TIMED OUT after %ss, not proved and not refuted\n' "$name" "$PROOF_TIMEOUT"
+        return 0
+    fi
+    if [ "$rc" -eq 0 ]; then got=ok; else got=fail; fi
     if [ "$got" = "$want" ]; then
         pass=$((pass + 1)); printf 'cbmc %-16s %s (as expected)\n' "$name" "$got"
     else
