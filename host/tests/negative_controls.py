@@ -936,7 +936,36 @@ def run_checker(tree, name):
         # had not made. The copy now draws into a directory of its own, and the checker is pointed at it.
         out = tempfile.mkdtemp(prefix="ncf-")
         MADE.append(out)
-        for board in frames["boards"]:
+        rendered_all = False
+        if frames.get("all"):
+            # Every scene and every app for each board, from the renderer's own tables: the frame set a checker whose
+            # debt file names several boards has to read. sweep.sh writes one shared directory and clears it per
+            # board, so a checker run after the sweep sees only the last board's frames. This writes one directory per
+            # board and prints what it rendered, so a set that shrinks under the checker is visible.
+            rendered = []
+            for board in frames["boards"]:
+                bout = pathlib.Path(out) / board
+                bout.mkdir(parents=True, exist_ok=True)
+                benv = dict(os.environ, HB_BOARD=board, HB_FAKE_APS="1", HB_ALLOW_DIRTY="1", HB_OUT_DIR=str(bout))
+                apps = subprocess.run(["./render", "apps"], capture_output=True, text=True, env=benv,
+                                      cwd=str(tree / "host" / "render"))
+                scenes = subprocess.run(["./render", "scenes"], capture_output=True, text=True, env=benv,
+                                        cwd=str(tree / "host" / "render"))
+                if apps.returncode != 0 or scenes.returncode != 0:
+                    shutil.rmtree(out, ignore_errors=True)
+                    return 98, "the renderer could not answer its own tables for %s" % board
+                runs = ([["./render"]] + [["./render", "app", a] for a in apps.stdout.split()]
+                        + [["./render", sc] for sc in scenes.stdout.split()])
+                for cmd in runs:
+                    r = subprocess.run(cmd, capture_output=True, text=True, env=benv,
+                                       cwd=str(tree / "host" / "render"))
+                    if r.returncode != 0:
+                        shutil.rmtree(out, ignore_errors=True)
+                        return 98, "the render for %s exited %d, so there are no frames to read" % (board, r.returncode)
+                rendered.append("%s: %d render(s)" % (board, len(runs)))
+            print("negative_controls: frames rendered into %s (%s)" % (out, ", ".join(rendered)))
+            rendered_all = True
+        for board in ([] if rendered_all else frames["boards"]):
             # One directory per board. A shared one let the second board's render overwrite the first's records under
             # the same scene names, so a checker whose debt file names two boards saw one board's frames and failed on
             # the other's lines - the copy was measuring a directory, not a board.
