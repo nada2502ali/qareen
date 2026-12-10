@@ -69,6 +69,8 @@ int hb_ui_back_controls(void);
 /* Q552 closed: the back control on the application page, and whether the encoder's cycle holds it. */
 lv_obj_t *hb_ui_back_object(void);
 bool hb_ui_back_in_group(void);
+/* Q614: whether this object is a back control, so a reader can count the chrome that is in the group. */
+bool hb_ui_is_back(const lv_obj_t *o);
 /* The one builder for an on-glass back control, wherever the panel puts it. */
 const char *hb_ui_back_where(void);
 const char *hb_ui_app_title_text(void);

@@ -12,17 +12,12 @@
 # scene@board must report the outcome the page was built to give - scrolled for a list, page for a document - under a
 # press through the input that board declares. A count above the chrome is necessary and not sufficient: a press that
 # moves a focus nobody can see reads above it too (rule 19, fourth instance).
-03-defense-center@cardputer | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
-08-capabilities-gated@cardputer | Q612 | the register's claim page hides content and its own body is not reachable; closes when Q611's pager lands and a press turns the page
-08-capabilities-refused@cardputer | Q612 | the register's claim page hides content and its own body is not reachable; closes when Q611's pager lands and a press turns the page
-10-csi-motion@cardputer | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
-app-ble@cardputer | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
-app-csi@cardputer | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
-app-defense@cardputer | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
-app-files@cardputer | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
-app-ir@cardputer | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
-app-logs@cardputer | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
-app-monitor@cardputer | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
-app-nfc@cardputer | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
-app-settings@cardputer | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
-app-subghz@cardputer | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
+#
+# EMPTY as of the chrome fix: every page in the tree that hides content behind a scroll now holds an object a press can
+# reach, because the page's own body is in the group and takes the focus (hb_app_body_claim_focus), and because the rule
+# now counts the chrome a press can actually land on. The second half was the last fourteen: on the cardputer the back
+# control is drawn in the status strip and is never in the group, so counting it asked every page on that board for a
+# second reachable object it never had. Fifty-five pages, then fourteen, then none, and the fourteen were the instrument.
+#
+# The file stays, and so does the check: the next page that hides content with nothing reachable is a failure until a
+# line here names its row and the condition that closes it.

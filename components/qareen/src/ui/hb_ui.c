@@ -184,6 +184,12 @@ static void back_follow_page(lv_obj_t *page)
 lv_obj_t *hb_ui_back_object(void) { return tagged_back(s_app_header); }
 bool hb_ui_back_in_group(void) { return s_back_in_group; }
 
+/* Q614: whether an object is a back control. The reach rule compares the objects a press can reach with the chrome on
+ * the page, and it can only compare like with like: a back control that is drawn but not in the group is not one of the
+ * things a press can land on, and counting it as chrome made the rule demand two reachable objects where the page had
+ * one. This is the predicate the frame record uses to count the chrome that is actually in the cycle. */
+bool hb_ui_is_back(const lv_obj_t *o) { return o != NULL && lv_obj_has_flag(o, HB_BACK_TAG); }
+
 static void page_show(lv_obj_t *page)
 {
     /* Entering Settings is a new visit, and a revealed credential does not survive it. This is the one

@@ -115,7 +115,11 @@ def reach_problems(scene, bid, d):
     except (TypeError, ValueError):
         return ["%s@%s: the frame's hidden or group count is not a number, so reach cannot be read" % (scene, bid)]
     back = d.get("back") or {}
-    chrome = int(back.get("count", 0)) if isinstance(back, dict) else 0
+    # Q614: the chrome is the back control a press can actually land on, which is the one in the group. A back control
+    # that is drawn but not in the group (the cardputer draws it in the status strip) is not one of the objects a press
+    # reaches, and counting it asked the page for a second reachable object it never had - fourteen pages failed the
+    # rule for that reason alone. The count stays in the record, because it is the answer to a different question.
+    chrome = int(back.get("in_group", back.get("count", 0))) if isinstance(back, dict) else 0
     # The chrome is not content: a back control is always reachable, so a rule of "something is reachable" passes a page
     # whose own rows nothing can reach. The count has to beat the chrome before the page counts as reachable at all.
     if hidden > 0 and str(d.get("hidden_surface") or "") == "body-scroll" and group <= chrome:

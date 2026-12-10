@@ -289,6 +289,26 @@ static const char *const W_REF_PERM[] = { "Grant the permissions it declares", N
  * expected (a page with no focusable row has only Back), and the mission reading 0 on the cardputer is not: its panel
  * adds itself to lv_group_get_default(), so either that is not hb_ui_group() on that board or the panel is not the
  * object the group holds. That is one check, not a guess, and the field is a measurement until it is settled. */
+/* Q614: the chrome a press can land on. A back control that is drawn but not in the group is not one of the objects a
+ * press reaches, and counting it made the reach rule compare two different populations - on the cardputer the back sits
+ * in the status strip, is never in the group, and the rule demanded a second reachable object the page did not have. */
+static int group_back_members(void)
+{
+    lv_group_t *g = hb_ui_group();
+    if (!g) return 0;
+    int n = 0;
+    for (uint32_t i = 0; i < lv_group_get_obj_count(g); i++) {
+        lv_obj_t *o = lv_group_get_obj_by_index(g, i);
+        if (!hb_ui_is_back(o)) continue;
+        bool vis = true;
+        for (lv_obj_t *p = o; p; p = lv_obj_get_parent(p)) {
+            if (lv_obj_has_flag(p, LV_OBJ_FLAG_HIDDEN)) { vis = false; break; }
+        }
+        if (vis) n++;
+    }
+    return n;
+}
+
 static int group_reachable(void)
 {
     lv_group_t *g = hb_ui_group();
@@ -732,7 +752,7 @@ static void dump(const char *name)
         }
         /* Item 10: the on-glass back control, counted and placed, so "one Back, always visible" is a fact a
          * checker reads rather than a claim about a comment. */
-        fprintf(j, "],\"back\":{\"count\":%d,\"where\":\"", hb_ui_back_controls());
+        fprintf(j, "],\"back\":{\"count\":%d,\"in_group\":%d,\"where\":\"", hb_ui_back_controls(), group_back_members());
         json_esc(j, hb_ui_back_where());
         fprintf(j, "\"},\"budget\":{\"status\":%d,\"header\":%d,\"actions\":%d,"
                    "\"activity\":%d,\"content\":%d},"
