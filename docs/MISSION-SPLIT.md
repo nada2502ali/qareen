@@ -39,3 +39,27 @@ operate (D141: short press moves, short press activates).
 reverted because the mission page still hid 348 px. So the order of work is: split, render, read the frame, and only
 then believe it. If Record does not fit once the case detail grows a line, it becomes two pages - it does not get a
 raised ceiling, because a ceiling is the permissive branch with a number written on it.
+
+## Measured against the real body: the 177 px in the table above is wrong, and four pages do not fit
+
+The first pass at the C put the numbers above to the test and the body turned out to be about **100 px**, not 177: the
+action bar starts at y272 on the t-embed and the body ends above it, so a page holds the navigation row (15 px) plus
+three single-line rows (66 px) and no more. Measured on the frames from that pass, then reverted:
+
+- nav + 3 rows: fits (State, Record, Owner and Caveat all reported `hidden:0`).
+- nav + 4 rows: Counts reported `hidden:15`, Owner `hidden:29` - and Owner's fourth row wraps to two lines because
+  "Assessment" and its value do not share a line at 170 px.
+
+Eleven rows (Bound, Expiry, Out of scope, Gate refusals, Case, Artifacts, Assessment, Name, Target, Token, Operator)
+therefore need four row-pages at three rows each, which makes six pages with State and Caveat - and six one-word values
+do not fit a 170 px navigation row. The three ways out are a decision, not a measurement:
+
+1. **The navigation row moves into the panel title** (the line that says ASSESSMENT SCOPE today), freeing its 15 px so
+   each page holds four rows. Five pages then work: State, Counts, Record, Owner, Caveat. What is lost is the visible
+   row of values a two-button board moves along (D141), so navigation needs a different affordance.
+2. **Fewer rows by merging facts** - Bound with Expiry, Case with Artifacts - which is a copy decision and would make
+   two rows carry two facts each, the thing rule 12 warns about in a different place.
+3. **Six pages with a two-value navigation** (previous / next), which keeps the rows intact and costs a press to move
+   between pages rather than showing where you are.
+
+The C for the split exists and was reverted rather than carried half-applied; the frames above are what it measured.
