@@ -133,6 +133,11 @@ def main():
     # claim only the source supports. That count is the size of the hole, so it is printed every run.
     WORDS = ("rule", "frame", "read", "none")
     tally = {w: 0 for w in WORDS}
+    # Rule 34: an open row and a close mean opposite things. An open row says how its claim was entered, a close says
+    # how it was held. Summed, the two produce a number that reads as whichever half the reader is thinking about: on
+    # 2026-12-10 "204 read of 367" was read as 204 closes resting on a reading, when 190 of the 204 were open rows and
+    # the closed set was 112 rule and 31 frame. The total stays for the historical line, and the split is printed with it.
+    by_status = {"open": {w: 0 for w in WORDS}, "closed": {w: 0 for w in WORDS}}
     for l in (AUDIT / "register-open.txt").read_text(encoding="utf-8").splitlines():
         if not re.match(r"^Q\d+ \|", l):
             continue
@@ -143,6 +148,7 @@ def main():
             print("check_register: %s carries no proof word (%r) - one of rule, frame, read, none" % (f[0], p))
         else:
             tally[p] += 1
+            by_status["open"][p] += 1
     for l in (AUDIT / "closes.tsv").read_text(encoding="utf-8").splitlines():
         if not l or l.startswith("#"):
             continue
@@ -155,6 +161,7 @@ def main():
             print("check_register: the close of Q%s carries no proof word (%r) as its last column" % (f[0], p))
         else:
             tally[p] += 1
+            by_status["closed"][p] += 1
     # Closed is two facts: the defect was fixed, or it was already gone and the work was the guard that keeps it
     # gone. A closed count that mixes them overstates the first, so every close from the marker's row on says which
     # one it is, and the page can be read without opening commits.
@@ -256,6 +263,18 @@ def main():
           % (kinds["fixed"], kinds["already-gone + guard"], kinds["unmarked"] - len(before), marker))
     print("check_register: proof - %d rule, %d frame, %d read, %d none (%d rows)"
           % (tally["rule"], tally["frame"], tally["read"], tally["none"], sum(tally.values())))
+    # The split is a second count of the same rows, so it can drift from the total it explains. A split that no longer
+    # adds up is not a presentation detail: it means one of the two loops stopped counting and the printed total is the
+    # only number left, which is the reading rule 34 exists to stop.
+    for w in WORDS:
+        if by_status["open"][w] + by_status["closed"][w] != tally[w]:
+            bad = 1
+            print("check_register: the proof split does not add up for %r: open %d + closed %d != %d"
+                  % (w, by_status["open"][w], by_status["closed"][w], tally[w]))
+    for st in ("open", "closed"):
+        t = by_status[st]
+        print("check_register: proof by status - %s %d rows: %d rule, %d frame, %d read, %d none"
+              % (st, sum(t.values()), t["rule"], t["frame"], t["read"], t["none"]))
     print("check_register: %d distinct numbers cited, %d open, %d closed, %d folded, %d untracked"
           % (len({n for n, _, _ in cites}), len(open_ids), len(closed_ids), len(folded), len(base)))
     return bad
