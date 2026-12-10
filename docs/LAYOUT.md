@@ -203,8 +203,7 @@ drawn outside its box, and a mark drawn at the panel edge.
 
 Run them with `make -C host/render sweep`, which renders
 every scene and every application on every board whose manifest declares a panel size - 185 frames
-across five panels, and a count of frames rather than of distinct pages: a scene that draws a different page than its
-name makes two names for one page and leaves another page with no frame at all (Q619) - through the same rules, and says out loud which manifest it skipped and why. The sweep is a target rather than a loop in someone's shell history,
+across five panels - through the same rules, and says out loud which manifest it skipped and why. The sweep is a target rather than a loop in someone's shell history,
 because a sweep that has to be remembered gets shortened on a short afternoon.
 
 T5 exists because a face is not obliged to carry every codepoint a label is given. The
