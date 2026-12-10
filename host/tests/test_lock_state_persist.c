@@ -75,6 +75,39 @@ int main(void)
         check("and the right PIN still opens it after a restart", hb_lock_verify("4321"), true);
     }
 
+    /* Q642's question, measured rather than read: does the counter that makes guessing expensive
+     * survive the power going off? A lockout that a reboot resets is decorative - guess five, pull the
+     * plug, guess five. The store here is the RAM map, so what this measures is the firmware's own
+     * path: what state_save() writes on a failure and what state_load() reads back at init, which is
+     * exactly what a boot does against NVS. */
+    {
+        stub_config_erase();
+        hb_lock_init();
+        check("persist: a PIN can be set", hb_lock_set("1379") == HB_OK, true);
+        check("persist: five tries to begin with", hb_lock_tries_left() == 5, true);
+        check("persist: a wrong PIN is refused", hb_lock_verify("0000"), false);
+        check("persist: and costs a try", hb_lock_tries_left() == 4, true);
+        (void)hb_lock_verify("0000");
+        (void)hb_lock_verify("0000");
+        check("persist: three wrong attempts leave two", hb_lock_tries_left() == 2, true);
+
+        /* The power cycle. hb_lock_init() is the boot path: it reads the config and nothing else. */
+        hb_lock_init();
+        check("persist: the try count survives a restart", hb_lock_tries_left() == 2, true);
+        check("persist: a reboot does not hand back the tries", hb_lock_tries_left() == 5, false);
+        check("persist: the right PIN still opens it after the restart", hb_lock_verify("1379"), true);
+        check("persist: and a correct PIN clears the count", hb_lock_tries_left() == 5, true);
+
+        /* To the lockout, and then a restart: the wait must repeat, not vanish. */
+        for (int i = 0; i < 5; i++) (void)hb_lock_verify("0000");
+        check("persist: five wrong attempts start a wait", hb_lock_wait_s() > 0, true);
+        const uint32_t w = hb_lock_wait_s();
+        hb_lock_init();
+        check("persist: the wait survives a restart", hb_lock_wait_s() > 0, true);
+        check("persist: and a restart does not shorten it", hb_lock_wait_s() + 2 >= w, true);
+        check("persist: the right PIN is refused during the wait", hb_lock_verify("1379"), false);
+    }
+
     printf("test_lock_state_persist: %d checks, %d failures\n", s_pass + s_fail, s_fail);
     return s_fail ? 1 : 0;
 }
