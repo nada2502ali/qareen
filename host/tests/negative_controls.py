@@ -892,7 +892,14 @@ UNCONTROLLED_CAP = 21
 # UNCONTROLLED on purpose: that list is the builder's own checkers and is capped at 21, so charging a justified absence
 # to the same budget meant an audit reason could only be recorded by closing somebody else's control. A reason with no
 # path is a shrug and does not count, so every entry here says what would make it runnable.
-REASONED = {}
+REASONED = {
+    "check_ui_copy.py": "green on the tree is the tree's own red. Given the real frame set - 96 records over the two "
+                        "boards its debt file names, every scene and every app - it fails on 01-launcher@t-embed | "
+                        "UNPROV, a truncated badge no debt line covers, and on its own stale lock-unlocked@t-embed-cc1101 "
+                        "line, which is no longer drawn. A control would take the launcher badge drawing the full word "
+                        "(the app chip already does, hb_ui.c) and that stale line removed; then the same 96-frame set "
+                        "renders on each side and the plant renames an app to hb_gate_check.",
+}
 # A control that exists, on a branch that has not merged. Not a "no control written" reason, so it does not spend
 # the UNCONTROLLED budget, which may not grow; and not a pass, because nothing on this tree has shown the checker
 # can fail. The entry names where the control is and which head carries it, and it is deleted at the merge, when the
