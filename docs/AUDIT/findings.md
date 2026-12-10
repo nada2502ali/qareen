@@ -17614,6 +17614,15 @@ memory is worth none.
 Extending it means a scene declares the page it expects and the frame record names the page it drew, the same shape as the
 app comparison.
 
+## Rule 36: a closed row names its proof, or says it was dropped and why
+
+Three closed rows carried the word `none`, and the owner asked what closed them. Q1, Q4 and Q5 are numbers the parent's
+question used that never held a claim of the builder's: the findings written under them became Q209 and Q211, and the
+disposition was recorded with its reason on 2026-12-08. That is a real outcome, but it is not a close - nothing was proved
+because there was nothing to prove - so the word is `dropped`, the row says "dropped with reason" in its own text, and its
+proof column names the decision behind it. `none` is no longer a proof word: a closed row that names no proof is a green gate
+with debt behind it, one layer down. `check_register` refuses both, and refuses a `dropped` row that gives no reason.
+
 ## Rule 35: a folded row is held by the row it folded into, and says so
 
 A row folded into another is not held by its own proof any more, it is held by whatever holds the row it went into. Q551 was

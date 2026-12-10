@@ -131,7 +131,7 @@ def main():
               "a hand edit to a generated page is a defect")
     # The proof column: every row says how its claim is held, one word, and a row that says "read" is a
     # claim only the source supports. That count is the size of the hole, so it is printed every run.
-    WORDS = ("rule", "frame", "read", "none", "folded")
+    WORDS = ("rule", "frame", "read", "none", "folded", "dropped")
     tally = {w: 0 for w in WORDS}
     # Rule 34: an open row and a close mean opposite things. An open row says how its claim was entered, a close says
     # how it was held. Summed, the two produce a number that reads as whichever half the reader is thinking about: on
@@ -162,6 +162,26 @@ def main():
         else:
             tally[p] += 1
             by_status["closed"][p] += 1
+    # Rule 36: a closed row carries a proof word, or it says it was dropped and why. "none" is not a proof: a closed row
+    # that names no proof is a green gate with debt behind it, one layer down. Three rows (Q1 closed, Q4 closed, Q5 closed) are the legitimate
+    # case - numbers that never held a claim of the builder's, dropped by the owner's decision of 2026-12-08 - and they say
+    # so in the row rather than leaving a blank where a proof would be.
+    for l in (AUDIT / "closes.tsv").read_text(encoding="utf-8").splitlines():
+        f = l.split("\t")
+        if len(f) != 8 or not f[0].isdigit():
+            continue
+        w = f[7].strip()
+        if w == "none":
+            bad = 1
+            print("check_register: the close of Q%s carries no proof word at all - name the proof, or say the row was "
+                  "dropped and why" % f[0])
+        if w == "dropped":
+            if not f[2].strip().lower().startswith("dropped with reason"):
+                bad = 1
+                print("check_register: Q%s says it was dropped and does not say why it had no claim" % f[0])
+            if "decision" not in f[4]:
+                bad = 1
+                print("check_register: Q%s says it was dropped and its proof column does not name the decision behind it" % f[0])
     # Rule 35: a folded row is held by the row it folded into, not by a proof of its own. A row that keeps its own proof
     # word after being folded is claiming a proof it no longer carries - the same defect as a ceiling measured against a
     # height the body did not keep - and it is invisible, because the row looks complete.
@@ -281,8 +301,8 @@ def main():
                       "sealed, so this tree holds files from two different regenerations" % name)
     print("check_register: closed by - %d fixed, %d already-gone + guard, %d unmarked (before Q%d)"
           % (kinds["fixed"], kinds["already-gone + guard"], kinds["unmarked"] - len(before), marker))
-    print("check_register: proof - %d rule, %d frame, %d read, %d none, %d folded (%d rows)"
-          % (tally["rule"], tally["frame"], tally["read"], tally["none"], tally["folded"], sum(tally.values())))
+    print("check_register: proof - %d rule, %d frame, %d read, %d none, %d folded, %d dropped (%d rows)"
+          % (tally["rule"], tally["frame"], tally["read"], tally["none"], tally["folded"], tally["dropped"], sum(tally.values())))
     # The split is a second count of the same rows, so it can drift from the total it explains. A split that no longer
     # adds up is not a presentation detail: it means one of the two loops stopped counting and the printed total is the
     # only number left, which is the reading rule 34 exists to stop.
@@ -293,8 +313,8 @@ def main():
                   % (w, by_status["open"][w], by_status["closed"][w], tally[w]))
     for st in ("open", "closed"):
         t = by_status[st]
-        print("check_register: proof by status - %s %d rows: %d rule, %d frame, %d read, %d none, %d folded"
-              % (st, sum(t.values()), t["rule"], t["frame"], t["read"], t["none"], t["folded"]))
+        print("check_register: proof by status - %s %d rows: %d rule, %d frame, %d read, %d none, %d folded, %d dropped"
+              % (st, sum(t.values()), t["rule"], t["frame"], t["read"], t["none"], t["folded"], t["dropped"]))
     print("check_register: %d distinct numbers cited, %d open, %d closed, %d folded, %d untracked"
           % (len({n for n, _, _ in cites}), len(open_ids), len(closed_ids), len(folded), len(base)))
     return bad
