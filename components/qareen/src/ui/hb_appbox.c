@@ -487,63 +487,86 @@ void hb_appbox_options(lv_obj_t *box, const hb_opt_t *opts, uint8_t n)
      * height is content-sized keeps its content height, which drew the fourth
      * option row straight through the footer on the 170 px board. The box knows
      * its own height, so it divides it: strip, content, options, footer, and the
-     * options get a whole number of rows so a half row is never drawn. */
-    int32_t opts_h;
-    if (c->body_used && c->body_visible) {
-        const int32_t want = (int32_t)n * row_h;
-        const int32_t body_min = 3 * (int32_t)lf_micro->line_height + 12;
-        const int32_t body_h = free_h - want;
-        if (body_h < body_min) {
-            /* The options are the surface. Content that would leave them two rows
-             * of ten has taken the screen rather than shared it, so it is not
-             * drawn here; the app offers it behind an action instead. */
+     * options get a whole number of rows so a half row is never drawn.
+     *
+     * Divided, then measured, because the division is an estimate and the layout is the
+     * fact. The estimate came out five pixels long on the 320x240 board - the strip is
+     * taller than the height it was built with because its icon is, and the box's border
+     * takes a pixel at the top and the bottom, neither of which the arithmetic subtracts -
+     * and on the 170x320 board the same five pixels, plus an options block measured against
+     * a content region that had not been laid out yet, put the results page's footer
+     * twenty-three pixels past its panel. So the estimate decides the font and how many rows
+     * the options get; the heights come from the layout: with the content region at zero the
+     * block below it sits at its highest possible place, and the room between the region's
+     * top and that block is what the region really has. */
+    const int32_t want = (int32_t)n * row_h;
+    /* The options are the surface when there are many of them: content that would leave
+     * them two rows of ten has taken the screen rather than shared it, and the app offers
+     * it behind an action instead. With one or two options there is nothing to protect -
+     * they take their rows, and the content region gets what is left down to one line. */
+    const int32_t body_min = (n > 2) ? 3 * (int32_t)lf_micro->line_height + 12
+                                     : (int32_t)lf_micro->line_height + 12;
+    const bool body_wanted = c->body && c->body_used && c->body_visible;
+    lv_obj_set_flex_grow(c->opts, 0);
+    lv_obj_set_height(c->opts, (lv_coord_t)want);
+    int32_t opts_h = want;
+    if (body_wanted) {
+        lv_obj_set_height(c->body, 0);
+        lv_obj_update_layout(c->box);
+        /* The first visible sibling below the content region: the counter when it is drawn,
+         * the options otherwise. Read from the layout, not assumed, because the counter
+         * gives way on a short panel. */
+        lv_obj_t *below = NULL;
+        bool after = false;
+        for (uint32_t i = 0; i < lv_obj_get_child_count(c->box); i++) {
+            lv_obj_t *k = lv_obj_get_child(c->box, i);
+            if (k == c->body) { after = true; continue; }
+            if (!after || lv_obj_has_flag(k, LV_OBJ_FLAG_HIDDEN)) continue;
+            if (k == c->opts || k == c->counter) { below = k; break; }
+        }
+        int32_t room = 0;
+        if (below) {
+            lv_area_t ra, sa;
+            lv_obj_get_coords(c->body, &ra);
+            lv_obj_get_coords(below, &sa);
+            room = (int32_t)sa.y1 - (int32_t)ra.y1 -
+                   (int32_t)lv_obj_get_style_pad_row(c->box, 0);
+        }
+        if (room < body_min) {
             lv_obj_add_flag(c->body, LV_OBJ_FLAG_HIDDEN);
-            opts_h = free_h;
+            opts_h = room > 0 ? room : 0;
         } else {
             lv_obj_clear_flag(c->body, LV_OBJ_FLAG_HIDDEN);
-            lv_obj_set_height(c->body, (lv_coord_t)body_h);
             lv_obj_set_flex_grow(c->body, 0);
-            opts_h = free_h - body_h;
+            lv_obj_set_height(c->body, (lv_coord_t)room);
         }
     } else {
         if (c->body) lv_obj_add_flag(c->body, LV_OBJ_FLAG_HIDDEN);
-        opts_h = free_h;
+        /* No content region: the options take the room the box has, measured the same way.
+         * With the options at zero height the footer sits at its highest, and the rows get
+         * the space above it in whole rows. The measurement wins in both directions: it is
+         * the space that is really there, and taking it only when it was smaller left
+         * sixteen dead pixels under the footer and an option row that would have fit. */
+        if (c->footer && !lv_obj_has_flag(c->footer, LV_OBJ_FLAG_HIDDEN)) {
+            lv_obj_set_height(c->opts, 0);
+            lv_obj_update_layout(c->box);
+            lv_area_t ba, oa;
+            lv_obj_get_coords(c->box, &ba);
+            lv_obj_get_coords(c->opts, &oa);
+            const int32_t inner_bottom = (int32_t)ba.y2 - 1 -
+                                         (int32_t)lv_obj_get_style_pad_bottom(c->box, 0);
+            const int32_t room = inner_bottom - (int32_t)lv_obj_get_height(c->footer) -
+                                 (int32_t)oa.y1 -
+                                 (int32_t)lv_obj_get_style_pad_row(c->box, 0);
+            if (room > 0) opts_h = room;
+        }
     }
     opts_h = (opts_h / row_h) * row_h;
     lv_obj_set_height(c->opts, (lv_coord_t)opts_h);
-    lv_obj_set_flex_grow(c->opts, 0);
     c->opts_h = opts_h;
-
-    /* Measured correction, because computed heights and the fonts' real line
-     * boxes disagreed by ten pixels on the 135 px panel and the footer was drawn
-     * through the second option row. With the options at zero height the footer
-     * sits at its highest possible place; the rows then get exactly the room
-     * above it, in whole rows. The arithmetic above stays as the first estimate
-     * and this is what the box actually obeys. */
-    if (c->footer && !lv_obj_has_flag(c->footer, LV_OBJ_FLAG_HIDDEN)) {
-        lv_obj_set_height(c->opts, 0);
-        lv_obj_update_layout(c->box);
-        lv_area_t ba, oa;
-        lv_obj_get_coords(c->box, &ba);
-        lv_obj_get_coords(c->opts, &oa);
-        /* The room is measured to where the footer sits when it is at the bottom
-         * of the box, not to where it sits when the options are zero high: the
-         * footer follows the options in the column, so the second measurement
-         * would be zero every time. */
-        const int32_t inner_bottom = (int32_t)ba.y2 - 1 -
-                                     (int32_t)lv_obj_get_style_pad_bottom(c->box, 0);
-        const int32_t room = inner_bottom - (int32_t)lv_obj_get_height(c->footer) -
-                             (int32_t)oa.y1 -
-                             (int32_t)lv_obj_get_style_pad_row(c->box, 0);
-        if (room > 0) {
-            /* The measurement wins in both directions: it is the space that is
-             * really there, and taking it only when it was smaller left sixteen
-             * dead pixels under the footer and an option row that would have fit. */
-            opts_h = (room / row_h) * row_h;
-            c->opts_h = opts_h;
-        }
-        lv_obj_set_height(c->opts, (lv_coord_t)opts_h);
-    }
+    /* One pass at the end so the caller measures the box it will draw rather than the
+     * estimate this function started from. */
+    lv_obj_update_layout(c->box);
 
     for (uint8_t i = 0; i < n; i++) {
         const hb_opt_t *o = &opts[i];
