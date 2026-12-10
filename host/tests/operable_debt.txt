@@ -44,4 +44,3 @@ app-wifi@t-display-s3 | Q606 | the board has two buttons in the vendor pin table
 # against the real input layer with the stub GPIO underneath - a press that moves the offset or leaves the page
 # for the thirty, a scroll that moves it for the twelve - and the line that closes them quotes what the drive
 # printed. If a manifest field empties this file, the defect has moved here and will read green forever.
-91-body-only@t-display-s3 | Q606 | a harness fixture, not a product page: it exists to be pressed to the end of its body, so on a board that declares no input its 44 px of content is unreachable by construction and the line says nothing about the board
