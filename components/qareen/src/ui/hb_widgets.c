@@ -966,10 +966,24 @@ void hb_chip_set_text(lv_obj_t *chip, const char *text)
  * useless - LVGL's keypad path never forwards NEXT to the focused object, so a button with only a CLICKED handler is a
  * button no press can reach on a board with no pointer, and a button that is not in the group never receives a key at
  * all. ENTER is the press and it runs the same handler a click does: one handler, not two. */
+/* Q702: the click cannot be sent from inside the key event. LVGL delivers the key to the focused object from
+ * lv_group_send_data, and a send nested inside that send walks the event list it is already walking: on t-deck the
+ * descriptor was invalidated under it and the next read dereferenced null. The send is deferred to LVGL's own "after
+ * this event" mechanism instead, and the object is checked there because a page teardown between the press and the
+ * callback leaves the pointer dead - that is the press-then-teardown path, not a defensive guess. */
+static void button_click_deferred(void *obj)
+{
+    lv_obj_t *b = (lv_obj_t *)obj;
+    if (!b || !lv_obj_is_valid(b)) return;     /* the page went away in the window: the press has nowhere to land */
+    lv_obj_send_event(b, LV_EVENT_CLICKED, NULL);
+}
+
 static void button_key_cb(lv_event_t *e)
 {
     if (lv_event_get_key(e) != LV_KEY_ENTER) return;
-    lv_event_send(lv_event_get_target(e), LV_EVENT_CLICKED, NULL);
+    lv_obj_t *b = lv_event_get_target(e);
+    if (!b) return;
+    lv_async_call(button_click_deferred, b);
 }
 
 /* The page's actions join the group last, when the page says so, not when they are built. Build order is an accident
