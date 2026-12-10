@@ -94,7 +94,18 @@ def violations(records):
 
 def main():
     write = "--write" in sys.argv
-    records = glob.glob(RECORDS) + glob.glob(RECORDS_BOARD)
+    # One population, named. Globbing both shapes at once read the per-board set AND whatever flat render a previous
+    # run had left in the shared directory: 275 records over five boards plus 48 stale ones read as 323, a count no
+    # sweep wrote and no board can be asked about. The set is the flat directory when it holds frames of its own (a
+    # hand render, a gate line), and the per-board directories when it does not (the sweep).
+    flat = glob.glob(RECORDS)
+    per_board = glob.glob(RECORDS_BOARD)
+    # The per-board set wins when it exists: that is what a sweep writes, and it is the set a board can be asked
+    # about. A flat render beside it is a hand render or a gate line of its own, not the sweep's population.
+    if per_board:
+        records, shape = per_board, "one directory per board"
+    else:
+        records, shape = flat, "flat directory"
     if not records:
         print("check_ui_copy: no frame records under %s - a checker that reads frames must be given frames" % RECORDS)
         return 1
@@ -124,8 +135,8 @@ def main():
     for k in sorted(debt - set(have)):
         bad += 1
         print("check_ui_copy: FAIL %s is in the debt file and no longer present - remove the line, the file only shrinks" % k)
-    print("check_ui_copy: %d frame(s) read, %d text(s) carrying a source identifier or a placeholder (%d in the debt file)"
-          % (len(records), len(have), len(debt)))
+    print("check_ui_copy: %d frame(s) read (%s), %d text(s) carrying a source identifier or a placeholder "
+          "(%d in the debt file)" % (len(records), shape, len(have), len(debt)))
     return 1 if bad else 0
 
 
