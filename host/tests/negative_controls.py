@@ -798,6 +798,14 @@ UNCONTROLLED = {
     # The audit's own, in cost order: each needs a plant on both sides.
 }
 UNCONTROLLED_CAP = 21
+# A control that exists, on a branch that has not merged. Not a "no control written" reason, so it does not spend
+# the UNCONTROLLED budget, which may not grow; and not a pass, because nothing on this tree has shown the checker
+# can fail. The entry names where the control is and which head carries it, and it is deleted at the merge, when the
+# checker and its control arrive together (Q689).
+CONTROLLED_ELSEWHERE = {
+    "check_back.py": "control lands from branch ui/sheet-launcher at 90a0f8b4 (its plant holds there); main does "
+                     "not get a second control. Resolves at merge.",
+}
 
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -1059,6 +1067,8 @@ def main():
             bad = 1
         elif n in UNCONTROLLED:
             print("unproven        %-34s %s" % (n, UNCONTROLLED[n]))
+        elif n in CONTROLLED_ELSEWHERE:
+            print("control elsewhere %-32s %s" % (n, CONTROLLED_ELSEWHERE[n]))
     if len(UNCONTROLLED) > UNCONTROLLED_CAP:
         print("FAIL uncontrolled list holds %d entries, over its %d - it may not grow"
               % (len(UNCONTROLLED), UNCONTROLLED_CAP))
