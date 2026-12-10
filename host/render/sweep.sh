@@ -523,6 +523,8 @@ utf8_note=""
 if [ "$utf8_skipped" -gt 0 ]; then
   utf8_note=" (utf8 check not run on $utf8_skipped board(s) - the config file it reads is not in this tree)"
 fi
-echo "sweep: $n frames, $fail failed${skipped:+ (skipped:$skipped - no panel size in the manifest)}${utf8_note} (render built $(date -r ./render '+%Y-%m-%dT%H:%M:%S'), newest source ${NEWEST:-none})"
+# Q619: this counts frames, not distinct pages. A scene that draws a different page than its name makes two names for
+# one page and leaves another page with no frame at all, so the total is an upper bound on what was looked at.
+echo "sweep: $n frames (distinct pages not counted - one or more may be the same page under two names until Q619 is fixed), $fail failed${skipped:+ (skipped:$skipped - no panel size in the manifest)}${utf8_note} (render built $(date -r ./render '+%Y-%m-%dT%H:%M:%S'), newest source ${NEWEST:-none})"
 [ "$xfail" -eq 0 ] || echo "sweep: $xfail time check(s) failed"
 [ "$fail" -eq 0 ] && [ "$xfail" -eq 0 ] || exit 1

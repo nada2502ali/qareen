@@ -1,6 +1,6 @@
-# measured at 46aa0ea
-bb1e1361daec8711130352bb1509a8f6dbc24de1186a0ab754a762f1d2d6e55f  register-open.txt
-d6475480cad73987c2d7e30997f3cb3b06e07d6eae3a76c1ece2eccd33fac422  ../REGISTER.md
+# measured at cd1550b
+94efbcf52a69192b038cbf00f7c0ca4e6d0fde2129d8e53d5e026a9faf6550e6  register-open.txt
+f62918a3b3ff418dcd6d171cde19286291466fdcf313dda5b11580bee9c2f29f  ../REGISTER.md
 643ce6f657a1d478a96b482b8c57e8cf9f1cffe7dc56ed211a2562ed0f6b5f5a  verdicts.txt
 4d0c4ac9402f0ec18d2ebbccbf750996bc01d55689acb1ea706b7075fb5173a1  closes.tsv
 9bb5d43359f98728507d5615d9a74c51bafa2d47cc54014d76baebe073b215a3  folds.tsv

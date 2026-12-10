@@ -17602,6 +17602,18 @@ are one defect in four costumes. Each time the number was right and the word was
 fact that can change the answer - the sign, the surface, the sequence, the population, the delivery - and take it at the
 point where the thing is finished.
 
+### Amendment to rule 30: the assertion checks the app a scene names, not the page inside it
+
+Two hours after it landed, the assertion was blind to Q619: `04-mission-owner` names the mission app, the mission app opens,
+and the frame draws the mission screen's first page rather than the OWNER page. The check asked the right question of the
+wrong thing - a scene names an app and a page, and it only compared the app.
+
+So the boundary of rule 30's check, stated rather than implied: it catches a scene whose app did not open, and it does not
+catch a scene whose app opened and whose page did not. Extending it means a scene declares the page it expects and the
+frame record carries the page it drew, which is the same shape as the app comparison and needs the record to name the page
+inside the app rather than the app alone. Until that exists, a frame count is a count of frames: one or more may be the
+same page under two names, and a page nobody looked at is not in the total at all.
+
 ## Rule 31: a gap list is a claim about the tree, so every item carries what would close it
 
 The Dec 8 list of four fixture gaps sat in a document for two days. Two of the four closed without anyone noticing: the boot
