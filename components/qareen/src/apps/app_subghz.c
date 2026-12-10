@@ -1,35 +1,68 @@
 #include "hb_apps.h"
+#include "hb_config.h"
 #include "hb_hal.h"
 #include "hb_screens.h"
 #include "hb_theme.h"
 #include "hb_toolkit.h"
 #include "hb_ui.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
-/* Sub-GHz, drawn the way the sheet draws it (docs/DESIGN/sheet, screen 8 THE 433 BAND).
+/* Sub-GHz, drawn the way the sheet draws it: two pages of one app (docs/DESIGN/sheet, screens 8 and 9).
  *
- * The app is in the build and the module is in the board; the receive path is not written. So the page draws what
- * exists and nothing else: the frame the trace will be read in, the threshold rule the operator sets, and the tune.
- * There is no trace, because a trace is a measurement and nothing here measured anything, and the page says so in the
- * frame rather than leaving an empty box to be read as a flat signal. The head carries the peak as "--" and the
- * frequency the part is tuned to; when the receive path is written the trace appears in this same frame and nothing
- * else about the page changes.
+ * Page one is THE 433 BAND: the frame the trace will be read in, the threshold rule the operator sets, and the tune.
+ * There is no trace, because a trace is a measurement and nothing here measured anything. Page two is TUNED TO 433:
+ * the gauge, which is a number that was set and not a number that was read, and the two rows under it.
  *
- * Nothing on the page is pressed: with no trace there is no peak to hold, and with no tune call there is nothing for
- * the dial to turn. The footer says both, in the sheet's own vocabulary. */
+ * The app is in the build and the module is in the board; the receive path is not written and there is no tune call
+ * in the HAL at all - hb_hal.h offers hb_hal_subghz_present() and hb_hal_subghz_status() and nothing that sets the
+ * part - so the gauge says the part has not been set, in the same voice page one uses for the trace it has not got.
+ *
+ * The turn is the route and the tune, which is the sheet's own footer on both pages (TURN TUNE) and its own input
+ * model: a turn moves the ring, and a page with nothing on it to stop the ring turns the page. Page one has nothing
+ * focusable, so a turn there goes to the gauge; on the gauge the ring sits on the step row and a turn past it comes
+ * back. The page owns that, through its own key handler, rather than the shell guessing where the turn should go. */
 
 #define SUBGHZ_LO_MHZ   300
 #define SUBGHZ_HI_MHZ   928
 #define SUBGHZ_TUNE_MHZ 433.920f
 #define SUBGHZ_THRESH   34   /* per cent of the frame height, the sheet's threshold rule */
 
-static lv_obj_t *s_page;
+#define SUBGHZ_STEP_KEY "subghz.step"
+
+static lv_obj_t *s_band, *s_gauge;   /* page one, page two */
+static lv_obj_t *s_band_focus;       /* the page-one object the group holds so a turn reaches it */
+static lv_obj_t *s_step_row;         /* the gauge's one pressable row */
+static bool s_on_gauge;
 
 static void back_cb(lv_event_t *e)
 {
     (void)e;
     hb_ui_back();
+}
+
+static int32_t step_ms(void)
+{
+    int32_t v = hb_config_get_i32(SUBGHZ_STEP_KEY, 40);
+    if (v != 20 && v != 40 && v != 80 && v != 160) v = 40;
+    return v;
+}
+
+static lv_obj_t *page_row(lv_obj_t *parent, lv_coord_t w, int16_t h)
+{
+    lv_obj_t *r = lv_obj_create(parent);
+    lv_obj_remove_style_all(r);
+    lv_obj_set_size(r, w, h);
+    lv_obj_clear_flag(r, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_bg_color(r, hb_hex(HB_C_BG2), 0);
+    lv_obj_set_style_bg_opa(r, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(r, 4, 0);
+    lv_obj_set_style_border_width(r, 1, 0);
+    lv_obj_set_style_border_color(r, hb_hex(HB_C_LINE), 0);
+    lv_obj_set_style_bg_color(r, hb_hex(HB_C_BLUE), LV_STATE_FOCUSED);
+    lv_obj_set_style_border_color(r, hb_hex(HB_C_BLUE), LV_STATE_FOCUSED);
+    return r;
 }
 
 /* A hairline across the frame: the grid the trace will be read against. */
@@ -89,12 +122,14 @@ static int16_t boundary(lv_obj_t *page, int16_t x, int16_t w, int16_t y, const l
     return (int16_t)(y + df->line_height + 4);
 }
 
-static void page_fill(void)
+/* ---------------------------------------------------------------- page one: the band */
+
+static void band_fill(void)
 {
-    if (!s_page) return;
-    lv_obj_clean(s_page);
-    lv_obj_update_layout(s_page);
-    const int16_t W = (int16_t)lv_obj_get_width(s_page), H = (int16_t)lv_obj_get_height(s_page);
+    if (!s_band) return;
+    lv_obj_clean(s_band);
+    lv_obj_update_layout(s_band);
+    const int16_t W = (int16_t)lv_obj_get_width(s_band), H = (int16_t)lv_obj_get_height(s_band);
     const lv_font_t *nf = hb_font_for_cell(8), *df = hb_font_for_cell(7);
     const int16_t M = 5, head_h = (int16_t)hb_sheet_head_h(), foot_h = (int16_t)hb_sheet_foot_h();
     const int16_t foot_y = (int16_t)(H - foot_h);
@@ -102,19 +137,19 @@ static void page_fill(void)
      * over. Neither panel is shrunk to suit the other: the frame grows with the glass, and what a short panel cannot
      * hold is named in docs/DESIGN/sheet/README.md rather than set in a smaller face. */
     const bool tall = H >= 200;
-    hb_sheet_head(s_page, W, 1, "QAREEN > RADIO > SUB-GHZ", "THE 433 BAND", NULL, df);
+    hb_sheet_head(s_band, W, 1, "QAREEN > RADIO > SUB-GHZ", "THE 433 BAND", NULL, df);
 
     const bool present = hb_hal_subghz_present();
-    int16_t y = boundary(s_page, M, (int16_t)(W - 2 * M), (int16_t)(head_h + 3), df, present);
+    int16_t y = boundary(s_band, M, (int16_t)(W - 2 * M), (int16_t)(head_h + 3), df, present);
 
     /* The head of the frame: the peak the trace has not given, and the frequency the part is tuned to. The peak is
      * the big figure and the frequency is the accent one, in the sheet's order and at its weights. */
     const lv_font_t *bf = tall ? hb_font_for_cell(16) : nf;
     char freq[20];
     snprintf(freq, sizeof freq, "%.3f MHz", (double)SUBGHZ_TUNE_MHZ);
-    lv_obj_t *pk = hb_label(s_page, "PEAK --", HB_C_TXT, bf);
+    lv_obj_t *pk = hb_label(s_band, "PEAK --", HB_C_TXT, bf);
     lv_obj_set_pos(pk, M, y);
-    lv_obj_t *fq = hb_label(s_page, freq, HB_C_BLUE, df);
+    lv_obj_t *fq = hb_label(s_band, freq, HB_C_BLUE, df);
     lv_obj_set_pos(fq, (lv_coord_t)(W - M - hb_text_w(freq, df)),
                    (lv_coord_t)(y + bf->line_height - df->line_height));
 
@@ -139,7 +174,7 @@ static void page_fill(void)
 
     /* The frame the trace will be read in, drawn as a frame: one hairline round it, so the grid and the rule inside
      * are read as one picture and not as rules across the page. */
-    lv_obj_t *frame = lv_obj_create(s_page);
+    lv_obj_t *frame = lv_obj_create(s_band);
     lv_obj_remove_style_all(frame);
     lv_obj_set_pos(frame, M, plot_top);
     lv_obj_set_size(frame, plot_w, plot_h);
@@ -150,21 +185,21 @@ static void page_fill(void)
     const int16_t in_x = (int16_t)(M + 1), in_w = (int16_t)(plot_w - 2), in_y = (int16_t)(plot_top + 1);
     const int16_t in_h = (int16_t)(plot_h - 2);
     if (in_h >= 28) {
-        for (int i = 1; i <= 3; i++) hline(s_page, in_x, (int16_t)(in_y + in_h * i / 4), in_w, HB_C_LINE);
+        for (int i = 1; i <= 3; i++) hline(s_band, in_x, (int16_t)(in_y + in_h * i / 4), in_w, HB_C_LINE);
     }
     const int16_t th_y = (int16_t)(in_y + in_h - (in_h * SUBGHZ_THRESH) / 100);
-    rule_dashed(s_page, in_x, th_y, in_w, HB_C_BLUE);
+    rule_dashed(s_band, in_x, th_y, in_w, HB_C_BLUE);
 
     /* The words sit in the space above the rule, which is where a peak would be read: on a short panel that space is
      * all the frame has, and centring the words in the whole frame put them across the rule. */
     const char *nt = "NO TRACE";
     const int16_t above_h = (int16_t)(th_y - in_y);
     const int16_t nt_y = (int16_t)(in_y + (above_h - nf->line_height) / 2);
-    lv_obj_t *ntl = hb_label(s_page, nt, HB_C_TXT2, nf);
+    lv_obj_t *ntl = hb_label(s_band, nt, HB_C_TXT2, nf);
     lv_obj_set_pos(ntl, (lv_coord_t)(M + (plot_w - hb_text_w(nt, nf)) / 2), nt_y);
     if (in_h >= 44) {
         const char *nm = "NOTHING WAS MEASURED";
-        lv_obj_t *nml = hb_label(s_page, nm, HB_C_TXT2, df);
+        lv_obj_t *nml = hb_label(s_band, nm, HB_C_TXT2, df);
         lv_obj_set_pos(nml, (lv_coord_t)(M + (plot_w - hb_text_w(nm, df)) / 2),
                        (lv_coord_t)(nt_y + nf->line_height + 1));
     }
@@ -173,23 +208,13 @@ static void page_fill(void)
     if (cap_y > 0) {
         char cap[40];
         snprintf(cap, sizeof cap, "%d - %d - %d - %d MHz", SUBGHZ_LO_MHZ, 433, 868, SUBGHZ_HI_MHZ);
-        lv_obj_t *cpl = hb_label(s_page, cap, HB_C_TXT2, df);
+        lv_obj_t *cpl = hb_label(s_band, cap, HB_C_TXT2, df);
         lv_obj_set_pos(cpl, M, cap_y);
     }
 
     if (tall) {
-        lv_obj_t *back = lv_obj_create(s_page);
-        lv_obj_remove_style_all(back);
-        lv_obj_set_size(back, plot_w, row_h);
+        lv_obj_t *back = page_row(s_band, plot_w, row_h);
         lv_obj_set_pos(back, M, row_y);
-        lv_obj_clear_flag(back, LV_OBJ_FLAG_SCROLLABLE);
-        lv_obj_set_style_bg_color(back, hb_hex(HB_C_BG2), 0);
-        lv_obj_set_style_bg_opa(back, LV_OPA_COVER, 0);
-        lv_obj_set_style_radius(back, 4, 0);
-        lv_obj_set_style_border_width(back, 1, 0);
-        lv_obj_set_style_border_color(back, hb_hex(HB_C_LINE), 0);
-        lv_obj_set_style_bg_color(back, hb_hex(HB_C_BLUE), LV_STATE_FOCUSED);
-        lv_obj_set_style_border_color(back, hb_hex(HB_C_BLUE), LV_STATE_FOCUSED);
         lv_obj_add_flag(back, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_t *blb = hb_label(back, "BACK", HB_C_TXT, nf);
         lv_obj_set_pos(blb, 5, (lv_coord_t)((row_h - 2 - nf->line_height) / 2));
@@ -199,38 +224,264 @@ static void page_fill(void)
         if (g) lv_group_add_obj(g, back);
     }
 
-    /* The sheet's footer for this page is EXIT / NO RECEIVE / TURN TUNE. Two of those three would be untrue here:
-     * the page has no press that receives, and nothing in the tree tunes, so the dial has nothing to turn. The words
-     * are the sheet's own vocabulary for an absent action, and the reason is in docs/DESIGN/sheet/README.md. */
-    const char *acts[3] = { "END = BACK", "NO RECEIVE", "TURN NONE" };
+    /* The sheet's footer for this page is EXIT / NO RECEIVE / TURN TUNE. The turn is not dead on this page: it is
+     * the route to the gauge and back, so the cell says TUNE, and the press cell keeps saying there is nothing here
+     * to press, because there is not. */
+    const char *acts[3] = { "END = BACK", "NO RECEIVE", "TURN TUNE" };
     const uint32_t cols[3] = { HB_C_TXT2, HB_C_TXT2, HB_C_TXT2 };
-    hb_sheet_footer(s_page, W, foot_y, acts, cols, 3, df);
+    hb_sheet_footer(s_band, W, foot_y, acts, cols, 3, df);
+}
+
+/* ---------------------------------------------------------------- page two: the gauge */
+
+static void gauge_fill(void);
+
+static void step_cb(lv_event_t *e)
+{
+    (void)e;
+    int32_t v = step_ms();
+    v = v == 20 ? 40 : v == 40 ? 80 : v == 80 ? 160 : 20;
+    hb_config_set_i32(SUBGHZ_STEP_KEY, v);
+    gauge_fill();
+}
+
+/* The page owns its own exit. A turn on the gauge's last row goes back to the band, which is the sheet's input
+ * model: the last item of a page turns the page. */
+static void show(bool gauge_page);
+
+static void gauge_key_cb(lv_event_t *e)
+{
+    const uint32_t k = lv_event_get_key(e);
+    if (k == LV_KEY_NEXT || k == LV_KEY_PREV) show(false);
+}
+
+static void gauge_fill(void)
+{
+    if (!s_gauge) return;
+    lv_obj_clean(s_gauge);
+    lv_obj_update_layout(s_gauge);
+    const int16_t W = (int16_t)lv_obj_get_width(s_gauge), H = (int16_t)lv_obj_get_height(s_gauge);
+    const lv_font_t *nf = hb_font_for_cell(8), *df = hb_font_for_cell(7);
+    const int16_t M = 5, head_h = (int16_t)hb_sheet_head_h(), foot_h = (int16_t)hb_sheet_foot_h();
+    const int16_t foot_y = (int16_t)(H - foot_h);
+    const bool tall = H >= 200;
+    hb_sheet_head(s_gauge, W, 1, "QAREEN > RADIO > 433 MHZ", "TUNED TO 433", NULL, df);
+
+    const bool present = hb_hal_subghz_present();
+    int16_t y = boundary(s_gauge, M, (int16_t)(W - 2 * M), (int16_t)(head_h + 3), df, present);
+
+    /* A 135 px panel needs every pixel between the boundary line and the two setting rows for the number, so the row
+     * boxes there are the words plus the smallest padding that still reads as a row. The words are not smaller. */
+    const int16_t row_h = (int16_t)(nf->line_height + (tall ? 8 : 6));
+    const int16_t row_y = (int16_t)(foot_y - 3 - row_h);
+    const int16_t back_y = tall ? row_y : (int16_t)-1;
+    /* The two setting rows sit above the BACK row, and the gauge takes what is left between the boundary line and
+     * them. Rows grow with the panel; the type does not. */
+    const int16_t settings_y = (int16_t)((tall ? row_y : foot_y - 3) - 3 - 2 * row_h - 2);
+    const int16_t g_top = (int16_t)(y + 2);
+    int16_t g_h = (int16_t)(settings_y - 4 - g_top);
+    if (g_h < 40) g_h = 40;
+
+    /* The gauge: the part's own range as the arc, and the set frequency as the accent part of it. Nothing here is a
+     * reading - the arc is the band, the accent is where the dial was put. The number and the line that says what it
+     * is sit under the arc rather than inside it, so the arc's own strokes never cross the words. */
+    const lv_font_t *vf = tall ? hb_font_for_cell(16) : nf;
+    char val[16], lo[8], hi[8];
+    snprintf(val, sizeof val, "%.2f", (double)SUBGHZ_TUNE_MHZ);
+    snprintf(lo, sizeof lo, "%d", SUBGHZ_LO_MHZ);
+    snprintf(hi, sizeof hi, "%d", SUBGHZ_HI_MHZ);
+    const int16_t vw = (int16_t)hb_text_w(val, vf);
+    const int16_t uw = (int16_t)hb_text_w("MHz", df);
+    const char *set = "SET HERE";
+    const char *nt = "NOT TUNED - THE PART HAS NOT BEEN SET";
+    if (tall) {
+        /* The arc, with the number inside it where the sheet puts it, and the line that says what the number is under
+         * the arc so the arc's own strokes never cross the words. */
+        int16_t room = (int16_t)(g_h - df->line_height - 4);
+        if (room > (W - 2 * M)) room = (int16_t)(W - 2 * M);
+        const int16_t arc_d = room > 40 ? room : 40;
+        const int16_t arc_x = (int16_t)(M + ((W - 2 * M) - arc_d) / 2);
+        lv_obj_t *arc = lv_arc_create(s_gauge);
+        lv_obj_set_size(arc, arc_d, arc_d);
+        lv_obj_set_pos(arc, arc_x, g_top);
+        lv_obj_clear_flag(arc, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_remove_style(arc, NULL, LV_PART_KNOB);
+        lv_obj_set_style_bg_opa(arc, LV_OPA_TRANSP, LV_PART_MAIN);
+        lv_obj_set_style_arc_width(arc, 6, LV_PART_MAIN);
+        lv_obj_set_style_arc_color(arc, hb_hex(HB_C_LINE), LV_PART_MAIN);
+        lv_obj_set_style_arc_width(arc, 6, LV_PART_INDICATOR);
+        lv_obj_set_style_arc_color(arc, hb_hex(HB_C_BLUE), LV_PART_INDICATOR);
+        lv_arc_set_rotation(arc, 135);
+        lv_arc_set_bg_angles(arc, 0, 270);
+        lv_arc_set_range(arc, 0, 1000);
+        const int32_t frac =
+            (int32_t)(((SUBGHZ_TUNE_MHZ - SUBGHZ_LO_MHZ) / (SUBGHZ_HI_MHZ - SUBGHZ_LO_MHZ)) * 1000.0f);
+        lv_arc_set_value(arc, frac);
+        lv_obj_t *lol = hb_label(s_gauge, lo, HB_C_TXT2, df);
+        lv_obj_set_pos(lol, (lv_coord_t)(arc_x + 2), (lv_coord_t)(g_top + arc_d - df->line_height - 2));
+        lv_obj_t *hil = hb_label(s_gauge, hi, HB_C_TXT2, df);
+        lv_obj_set_pos(hil, (lv_coord_t)(arc_x + arc_d - 2 - hb_text_w(hi, df)),
+                       (lv_coord_t)(g_top + arc_d - df->line_height - 2));
+        /* The number in the middle of the arc, in one block: value, unit, then the words that say what it is. */
+        const int16_t block_h = (int16_t)(vf->line_height + df->line_height + 1);
+        const int16_t by = (int16_t)(g_top + (arc_d - block_h) / 2);
+        const int16_t bx = (int16_t)(arc_x + (arc_d - (vw + 4 + uw)) / 2);
+        lv_obj_t *vl = hb_label(s_gauge, val, HB_C_TXT, vf);
+        lv_obj_set_pos(vl, bx, by);
+        lv_obj_t *ul = hb_label(s_gauge, "MHz", HB_C_BLUE, df);
+        lv_obj_set_pos(ul, (lv_coord_t)(bx + vw + 4), (lv_coord_t)(by + vf->line_height - df->line_height));
+        lv_obj_t *sl = hb_label(s_gauge, set, HB_C_TXT2, df);
+        lv_obj_set_pos(sl, (lv_coord_t)(arc_x + (arc_d - hb_text_w(set, df)) / 2),
+                       (lv_coord_t)(by + vf->line_height + 1));
+        lv_obj_t *nl = hb_label(s_gauge, nt, HB_C_TXT2, df);
+        lv_obj_set_pos(nl, (lv_coord_t)(M + ((W - 2 * M) - hb_text_w(nt, df)) / 2),
+                       (lv_coord_t)(g_top + arc_d + 2));
+    } else {
+        /* A 135 px panel has no height for a gauge: the boundary line, two rows, the back row and the footer leave
+         * about twenty pixels between them. The number is set on one line there, with the words that say what it is
+         * beside it, and no arc and no band rule at all. Named in docs/DESIGN/sheet/README.md like the rest. */
+        const int16_t vx = M;
+        lv_obj_t *vl = hb_label(s_gauge, val, HB_C_TXT, vf);
+        lv_obj_set_pos(vl, vx, g_top);
+        lv_obj_t *ul = hb_label(s_gauge, "MHz", HB_C_BLUE, df);
+        lv_obj_set_pos(ul, (lv_coord_t)(vx + vw + 4), (lv_coord_t)(g_top + vf->line_height - df->line_height));
+        /* The words that matter most on this page are the ones that say the number has not been applied, so the short
+         * panel keeps NOT TUNED where a tall one has room for both SET HERE and the whole sentence. */
+        const char *shortsay = "NOT TUNED";
+        lv_obj_t *sl = hb_label(s_gauge, shortsay, HB_C_TXT2, df);
+        lv_obj_set_pos(sl, (lv_coord_t)(W - M - hb_text_w(shortsay, df)),
+                       (lv_coord_t)(g_top + vf->line_height - df->line_height));
+    }
+
+    /* The two settings. COUNTRY is read-only and empty: the tree carries no country source and no band table, so the
+     * row says it has no value rather than printing one nothing stands behind. The step row is the one press on the
+     * page, and the footer names it. */
+    const int16_t sy = (int16_t)(settings_y + 1);
+    lv_obj_t *cr = page_row(s_gauge, (lv_coord_t)(W - 2 * M), row_h);
+    lv_obj_set_pos(cr, M, sy);
+    lv_obj_t *cl = hb_label(cr, "COUNTRY", HB_C_TXT2, nf);
+    lv_obj_set_pos(cl, 5, (lv_coord_t)((row_h - 2 - nf->line_height) / 2));
+    lv_obj_t *cv = hb_label(cr, "--", HB_C_TXT2, nf);
+    lv_obj_set_pos(cv, (lv_coord_t)(W - 2 * M - 5 - hb_text_w("--", nf)),
+                   (lv_coord_t)((row_h - 2 - nf->line_height) / 2));
+
+    char stepv[12];
+    snprintf(stepv, sizeof stepv, "%d MS", (int)step_ms());
+    lv_obj_t *sr = page_row(s_gauge, (lv_coord_t)(W - 2 * M), row_h);
+    lv_obj_set_pos(sr, M, (lv_coord_t)(sy + row_h + 2));
+    lv_obj_add_flag(sr, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_t *srl = hb_label(sr, "STAY ON EACH STEP", HB_C_TXT, nf);
+    lv_obj_set_pos(srl, 5, (lv_coord_t)((row_h - 2 - nf->line_height) / 2));
+    lv_obj_t *srv = hb_label(sr, stepv, HB_C_BLUE, nf);
+    lv_obj_set_pos(srv, (lv_coord_t)(W - 2 * M - 5 - hb_text_w(stepv, nf)),
+                   (lv_coord_t)((row_h - 2 - nf->line_height) / 2));
+    lv_obj_add_event_cb(sr, step_cb, LV_EVENT_CLICKED, NULL);
+    lv_obj_add_event_cb(sr, gauge_key_cb, LV_EVENT_KEY, NULL);
+    s_step_row = sr;
+    lv_group_t *g = hb_ui_group();
+    if (g) lv_group_add_obj(g, sr);
+
+    if (tall) {
+        lv_obj_t *back = page_row(s_gauge, (lv_coord_t)(W - 2 * M), row_h);
+        lv_obj_set_pos(back, M, back_y);
+        lv_obj_add_flag(back, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_t *blb = hb_label(back, "BACK", HB_C_TXT, nf);
+        lv_obj_set_pos(blb, 5, (lv_coord_t)((row_h - 2 - nf->line_height) / 2));
+        lv_obj_add_event_cb(back, back_cb, LV_EVENT_CLICKED, NULL);
+        hb_ui_mark_back(back, "row");
+        if (g) lv_group_add_obj(g, back);
+    }
+
+    /* The sheet's footer for this page is EXIT / NO SEND / TURN TUNE. NO SEND stays: this app has no transmit path
+     * and the sheet says so. The press cell names the press the page actually has - the step row - and the turn cell
+     * says what the turn does here, which is move the ring. */
+    const char *acts[3] = { "END = BACK", "PRESS CHANGE", "TURN MOVE" };
+    const uint32_t cols[3] = { HB_C_TXT2, HB_C_BLUE, HB_C_TXT2 };
+    hb_sheet_footer(s_gauge, W, foot_y, acts, cols, 3, df);
+}
+
+/* ---------------------------------------------------------------- routing between the two pages */
+
+static void show(bool gauge_page)
+{
+    if (!s_band || !s_gauge) return;
+    s_on_gauge = gauge_page;
+    if (gauge_page) {
+        lv_obj_add_flag(s_band, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_clear_flag(s_gauge, LV_OBJ_FLAG_HIDDEN);
+        gauge_fill();
+        lv_group_t *g = hb_ui_group();
+        if (g && s_band_focus) lv_group_remove_obj(s_band_focus);
+        if (g && s_step_row) lv_group_focus_obj(s_step_row);
+    } else {
+        lv_obj_add_flag(s_gauge, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_clear_flag(s_band, LV_OBJ_FLAG_HIDDEN);
+        band_fill();
+        lv_group_t *g = hb_ui_group();
+        if (g && s_step_row) lv_group_remove_obj(s_step_row);
+        if (g && s_band_focus) lv_group_focus_obj(s_band_focus);
+    }
+}
+
+/* Page one has nothing focusable on it, so the page itself is what the group holds, and it is what takes the turn:
+ * a detent here goes to the gauge, which is the sheet's own route between its two screens. */
+static void band_key_cb(lv_event_t *e)
+{
+    const uint32_t k = lv_event_get_key(e);
+    if (k == LV_KEY_NEXT || k == LV_KEY_PREV) show(true);
+}
+
+static lv_obj_t *page_new(void)
+{
+    lv_obj_t *p = lv_obj_create(lv_screen_active());
+    lv_obj_remove_style_all(p);
+    lv_obj_set_pos(p, 0, HB_STRIP_H);
+    lv_obj_set_size(p, (lv_coord_t)lv_display_get_horizontal_resolution(NULL),
+                    (lv_coord_t)(lv_display_get_vertical_resolution(NULL) - HB_STRIP_H));
+    lv_obj_clear_flag(p, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_bg_color(p, hb_hex(HB_C_BG), 0);
+    lv_obj_set_style_bg_opa(p, LV_OPA_COVER, 0);
+    return p;
 }
 
 static lv_obj_t *view(lv_obj_t *parent)
 {
     (void)parent;
-    /* The sheet's page covers the app's own chrome: its head is the only header, as on the Wi-Fi and BLE pages. */
+    /* The sheet's pages cover the app's own chrome: their heads are the only header, as on the Wi-Fi and BLE pages. */
     hb_ui_app_chrome_hide(true);
-    /* Where the page draws its own back row it says so, so the record can tell a control the page put where it said
-     * from one that is somewhere it did not. On a short panel the control is the shell's chevron and there is nothing
-     * to declare. */
     hb_ui_declare_back_place((lv_display_get_vertical_resolution(NULL) - HB_STRIP_H) >= 200 ? "row" : "");
-    s_page = lv_obj_create(lv_screen_active());
-    lv_obj_remove_style_all(s_page);
-    lv_obj_set_pos(s_page, 0, HB_STRIP_H);
-    lv_obj_set_size(s_page, (lv_coord_t)lv_display_get_horizontal_resolution(NULL),
-                    (lv_coord_t)(lv_display_get_vertical_resolution(NULL) - HB_STRIP_H));
-    lv_obj_clear_flag(s_page, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_style_bg_color(s_page, hb_hex(HB_C_BG), 0);
-    lv_obj_set_style_bg_opa(s_page, LV_OPA_COVER, 0);
-    page_fill();
-    return s_page;
+    s_band = page_new();
+    s_gauge = page_new();
+    lv_obj_add_flag(s_gauge, LV_OBJ_FLAG_HIDDEN);
+    /* The page-one object the group holds. It draws nothing of its own; it exists so a turn has somewhere to land on
+     * a page whose whole body is a frame. */
+    s_band_focus = lv_obj_create(s_band);
+    lv_obj_remove_style_all(s_band_focus);
+    lv_obj_set_size(s_band_focus, 1, 1);
+    lv_obj_set_pos(s_band_focus, 0, 0);
+    lv_obj_add_flag(s_band_focus, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(s_band_focus, band_key_cb, LV_EVENT_KEY, NULL);
+    band_fill();
+    gauge_fill();
+    lv_obj_add_flag(s_gauge, LV_OBJ_FLAG_HIDDEN);
+    /* The harness cannot turn a knob, so the page the turn reaches needs a way to be a frame. HB_SUBGHZ_GAUGE=1 opens
+     * on page two, the way HB_UI_KEEP_EDITING opens the group in edit mode: a route a person takes with their hand,
+     * and a frame for it, without the page being drawn from a second code path. */
+    if (getenv("HB_SUBGHZ_GAUGE")) show(true);
+    lv_group_t *g = hb_ui_group();
+    if (g) {
+        lv_group_add_obj(g, s_band_focus);
+        lv_group_focus_obj(s_band_focus);
+    }
+    return s_band;
 }
 
 static void stop(void)
 {
-    if (s_page) { lv_obj_delete(s_page); s_page = NULL; }
+    if (s_band) { lv_obj_delete(s_band); s_band = NULL; }
+    if (s_gauge) { lv_obj_delete(s_gauge); s_gauge = NULL; }
+    s_band_focus = NULL;
+    s_step_row = NULL;
     hb_ui_declare_back_place("");
 }
 

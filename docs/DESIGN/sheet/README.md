@@ -93,3 +93,18 @@ than changing the drawing quietly.
 - **08 The 433 band, the footer's third cell.** The sheet's footer reads TURN TUNE. Nothing in the tree tunes a
   frequency yet, so the cell reads TURN NONE, the sheet's own word for an absent action. The first two cells are the
   sheet's own: END = BACK, NO RECEIVE.
+
+- **09 Tuned to 433, the label and the line under it.** The sheet labels the gauge TUNED HERE. Nothing in the tree has
+  ever set the part - hb_hal.h offers hb_hal_subghz_present() and hb_hal_subghz_status() and no call that tunes - so
+  the label reads SET HERE and the line under the gauge reads NOT TUNED - THE PART HAS NOT BEEN SET, the same voice
+  page one uses for the trace it has not got. When a tune call exists the label becomes TUNED HERE and the line goes.
+
+- **09 Tuned to 433, the country row.** The sheet draws COUNTRY | EGYPT - 433 MHz. The tree carries no country source
+  and no band table, so the row reads COUNTRY | -- and is read-only: a value with nothing behind it is a regulatory
+  claim on the one page whose job is not to claim things. When a band table exists in the firmware the row fills
+  itself from it and nobody has to remember to come back.
+
+- **09 Tuned to 433, the gauge on a 135 px panel.** The boundary line, two setting rows and the footer leave about
+  twenty pixels between them on the Cardputer, so there the band is not drawn at all: the number is set on one line
+  with NOT TUNED beside it. Nothing is smaller than the words around it, and the number still says it was set and not
+  measured.
