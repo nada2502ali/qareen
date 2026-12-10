@@ -30,8 +30,15 @@ def gates():
         sys.exit("split_gates: no GATES in %s - an empty set is not a pass" % MAKEFILE)
     out = []
     for l in lines[i:]:
-        m = re.match(r'\s{2}([A-Za-z0-9_-]+)="(.*)"\s*\\$', l)
+        # The last line of the block has no continuation, so a pattern that demands one reads 106 of the 107
+        # lines and says nothing about the line it dropped: that is how ui-copy came to hold a gate line that no
+        # set ever ran. A gate-shaped line is a gate; the block ends at the first line that is not one, and a line
+        # that starts like a gate but does not parse stops the read rather than shortening the set.
+        m = re.match(r'\s{2}([A-Za-z0-9_-]+)="(.*)"\s*(?:\\\s*)?$', l)
         if not m:
+            if re.match(r'\s{2}[A-Za-z0-9_-]+=', l):
+                sys.exit("split_gates: GATES line %d looks like a gate and did not parse: %r - a set cut short "
+                         "is a set reported as done" % (i + out.__len__() + 1, l[:80]))
             break
         # $(MAKE) is expanded by make when the target runs; a runner reads these lines with sh, so the
         # expansion is done here the same way rather than left as a literal the shell cannot execute.
