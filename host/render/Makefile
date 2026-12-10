@@ -158,6 +158,7 @@ GATES := \
   hold="bash hold_proof.sh" \
   repaint="bash repaint_proof.sh" \
   image-fit="QAREEN_ROOT=../.. python3 ../tests/check_image_fit.py" \
+  terminal-cmds="QAREEN_ROOT=../.. python3 ../tests/check_terminal_cmds.py --selftest" \
   seal-key="QAREEN_ROOT=../.. python3 ../tests/check_seal_key.py" \
   boot-steps="QAREEN_ROOT=../.. python3 ../tests/check_boot_steps.py" \
   app-list="QAREEN_ROOT=../.. python3 ../tests/check_app_list.py" \
