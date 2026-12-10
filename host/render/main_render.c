@@ -1745,6 +1745,17 @@ static char stub_step_for(const char *name, size_t len, bool enc_board)
  * after. A page that hides content and does not move under a press is a page whose content no input can reach, whatever
  * the manifest says. The app pages were outside this for the first day of its life: the probe lived in the shell scene
  * loop, so the fifty-three app rows the reach direction found had no line that could close them. */
+/* The subject the page identity is taken over. An app that scrolls builds a body and the body is the page; a page
+ * that draws itself - the sheet pages, the results pages - builds its rows into the content area and has no body at
+ * all, so a hash of "the body" is a hash of nothing and the counter that exists to notice a page turn reads 0 on
+ * exactly the pages it was built for. The content area is the same subject on both shapes: on a body page the body
+ * is inside it, and the status strip's clock is outside it either way. */
+static lv_obj_t *page_subject(void)
+{
+    lv_obj_t *b = hb_app_body_last();
+    return b != NULL ? b : hb_ui_content();
+}
+
 static void drive_probe(const char *scene)
 {
     if (hb_ui_group() == NULL) {
@@ -1844,7 +1855,8 @@ static void drive_probe(const char *scene)
     /* The page's own body, not the whole screen: the status strip's clock and counters tick between the
      * two samples, and a hash that includes them says "the page changed" on every scene. */
     lv_obj_t *page_body = hb_app_body_last();
-    const uint32_t h0 = page_body ? visible_text_hash(page_body, 0) : 0;
+    lv_obj_t *page_subj = page_subject();
+    const uint32_t h0 = page_subj ? visible_text_hash(page_subj, 0) : 0;
     /* Q617: what each press DID, not where the page ended up. A total offset cannot tell a stop from a slide - a page
      * that has reached its end and a page that ignores the key both read the same number - so the line keeps the
      * sequence: +N for a press that moved the body, "f" for a press that stepped the focus, and the count of presses that
@@ -1854,7 +1866,7 @@ static void drive_probe(const char *scene)
     lv_obj_t *seen_f = lv_group_get_focused(hb_ui_group());
     /* Q613 closed: the page turn is a third thing a press can do, and without a symbol of its own it reads as idle - five page
      * turns and five presses that did nothing would print the same sequence, which is the collapse rule 26 is about. */
-    uint32_t seen_h = page_body ? visible_text_hash(page_body, 0) : 0;
+    uint32_t seen_h = page_subj ? visible_text_hash(page_subj, 0) : 0;
     seq[0] = 0;
     /* How many handler passes the drive gets. The default was tuned for a press that is one poll long;
      * a HOLD needs the press to survive 600 ms of tick time, which is more passes than a tap needs, so
@@ -1876,7 +1888,7 @@ static void drive_probe(const char *scene)
             stepped++;
         }
         {
-            lv_obj_t *now_b = hb_app_body_last();
+            lv_obj_t *now_b = page_subject();
             const uint32_t h = now_b ? visible_text_hash(now_b, 0) : 0;
             if (h != seen_h) {
                 if (sl < (int)sizeof seq - 12) sl += snprintf(seq + sl, sizeof seq - sl, "%st", sl ? "," : "");
@@ -1894,8 +1906,9 @@ static void drive_probe(const char *scene)
      * comes from whatever body the page has now, and a body that was destroyed and replaced is itself the
      * page turning. */
     lv_obj_t *pb1 = hb_app_body_last();
-    const bool body_died = page_body != NULL && !lv_obj_is_valid(page_body);
-    const uint32_t h1 = pb1 ? visible_text_hash(pb1, 0) : 0;
+    lv_obj_t *subj1 = page_subject();
+    const bool body_died = page_subj != NULL && !lv_obj_is_valid(page_subj);
+    const uint32_t h1 = subj1 ? visible_text_hash(subj1, 0) : 0;
     /* Four outcomes, and "nothing happened" is the only failure: a press that leaves the page and a press
      * that does nothing are opposite results, and a line that reports only the offset calls them the same
      * thing. */
@@ -1921,8 +1934,8 @@ static void drive_probe(const char *scene)
     /* Rule 27: was the press delivered at all? A short count is a silence, not a page with nothing left. */
     const int delivered = hb_input_indev_delivered();
     const bool measured = delivered >= n;
-    const bool page_known = pb1 != NULL;
-    const bool page_changed = page_known && (body_died || pb1 != page_body || h1 != h0);
+    const bool page_known = subj1 != NULL;
+    const bool page_changed = page_known && (body_died || subj1 != page_subj || h1 != h0);
     const char *what = !measured ? "silence" : scrolled ? "scrolled" : page_changed ? "page" : focus_moved ? "focus"
                      : (page_known ? "nothing" : "nothing(no body)");
     /* A file, not stdout: a scene's stdout is not the harness's to write to, and a probe line that
