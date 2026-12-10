@@ -116,3 +116,17 @@ than changing the drawing quietly.
 - **09 The 433 gauge, the title.** The sheet titles the page TUNED TO 433, and the page's own line under the gauge
   says the part has not been set. A title is the largest claim on the glass, so it names the page instead of asserting
   a state: THE 433 GAUGE, the way page one is THE 433 BAND. When a tune call exists the title can go back.
+
+- **10 NFC reader, the poll row.** The sheet draws TAG POLL IS NOT IMPLEMENTED / THE POLL ERRORS - NO TAG IS READ. That
+  was true when the sheet was drawn and is not true now: hb_hal_nfc_poll() sends InListPassiveTarget and parses the
+  answer (hb_pn532.c), so the row reads TAG POLL / WRITTEN - NEVER RUN ON A READER, which is what claim row C14 says.
+  No card is drawn and none is claimed, because nothing in this tree has run the poll against a reader.
+
+- **10 NFC reader, the press.** The sheet's footer reads PRESS NONE, because the sheet was drawn when the poll errored
+  unconditionally. The poll path exists, so the page has one press - POLL THE FIELD - and the footer names it. Every
+  answer it can give has a sentence on the page: a card read with its UID, an empty field, a reader that did not
+  answer, a board with no part. The empty field is a sentence and not an empty list.
+
+- **10 NFC reader, the three reference rows on a 135 px panel.** The state, the press row and the footer take the whole
+  Cardputer, so the three rows are not drawn there and the state's two sentences carry the same facts: the probe
+  answered, the poll is written and has not run on a reader, emulation is not implemented.
