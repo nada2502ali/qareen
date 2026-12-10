@@ -1449,6 +1449,85 @@ static uint32_t fb_hash(void)
     return h;
 }
 
+/* Q612/Q616: the driven proof, as a function so a page that is not a shell scene can be asked the same question.
+ * HB_DRIVE=<n> presses a key n times through the indev the board's manifest declares - the stub's keys come from
+ * HB_TYPE, where '\t' is HB_KEY_NEXT - and prints the page's own scroll offset, page identity and focus before and
+ * after. A page that hides content and does not move under a press is a page whose content no input can reach, whatever
+ * the manifest says. The app pages were outside this for the first day of its life: the probe lived in the shell scene
+ * loop, so the fifty-three app rows the reach direction found had no line that could close them. */
+static void drive_probe(const char *scene)
+{
+    if (hb_ui_group() == NULL) {
+        FILE *df = fopen("/tmp/hb-render/drive.txt", "a");
+        if (df) {
+            fprintf(df, "drive|scene=%s|board=%s|key=next|n=%s|before=0|after=0|what=nothing(no group)|scrolled=no|page=unknown|focus=no|focus_visible=no|g=0|fy=0|bodyh=-1\n",
+                    scene, getenv("HB_BOARD") ? getenv("HB_BOARD") : "?", getenv("HB_DRIVE"));
+            fclose(df);
+        }
+        return;
+    }
+
+    const int n = atoi(getenv("HB_DRIVE"));
+    char keys[64];
+    int k = 0;
+    for (int d = 0; d < n && k < (int)sizeof keys - 2; d++) keys[k++] = '\t';
+    keys[k] = 0;
+    setenv("HB_TYPE", keys, 1);
+    hb_hal_input_init();
+    hb_input_indev_init_for(hb_profile_by_id(getenv("HB_BOARD")));
+    hb_input_indev_attach_group(hb_ui_group());
+    const int before = hb_app_scroll_px();
+    lv_obj_t *f0 = lv_group_get_focused(hb_ui_group());
+    /* The page's own body, not the whole screen: the status strip's clock and counters tick between the
+     * two samples, and a hash that includes them says "the page changed" on every scene. */
+    lv_obj_t *page_body = hb_app_body_last();
+    const uint32_t h0 = page_body ? visible_text_hash(page_body, 0) : 0;
+    for (int t = 0; t < n * 12 + 40; t++) { lv_tick_inc(10); lv_timer_handler(); }
+    const int after = hb_app_scroll_px();
+    lv_obj_t *f = lv_group_get_focused(hb_ui_group());
+    /* Q616: the body captured before the presses is not guaranteed to be alive after them - a press that
+     * rebuilds a page frees the body it was drawn into, and hashing that pointer is the probe dying on
+     * freed memory (six of the eight scenes that failed this way). The page's identity after the presses
+     * comes from whatever body the page has now, and a body that was destroyed and replaced is itself the
+     * page turning. */
+    lv_obj_t *pb1 = hb_app_body_last();
+    const bool body_died = page_body != NULL && !lv_obj_is_valid(page_body);
+    const uint32_t h1 = pb1 ? visible_text_hash(pb1, 0) : 0;
+    /* Four outcomes, and "nothing happened" is the only failure: a press that leaves the page and a press
+     * that does nothing are opposite results, and a line that reports only the offset calls them the same
+     * thing. */
+    const bool scrolled = after != before;
+    const bool focus_moved = f != NULL && f != f0;
+    bool focus_visible = false;
+    if (f) {
+        lv_area_t a, b;
+        lv_obj_get_coords(f, &a);
+        const int32_t body_h = pb1 ? (lv_obj_get_coords(pb1, &b), lv_area_get_height(&b)) : 0;
+        focus_visible = a.y1 >= 0 && a.y2 <= (int32_t)lv_display_get_vertical_resolution(NULL) && body_h >= 0;
+    }
+    /* Where a page has no measured body there is no page identity to compare, and the status strip's
+     * clock would answer "changed" on every scene: that is reported as unknown, not as a page turn. */
+    const bool page_known = pb1 != NULL;
+    const bool page_changed = page_known && (body_died || pb1 != page_body || h1 != h0);
+    const char *what = scrolled ? "scrolled" : page_changed ? "page" : focus_moved ? "focus"
+                     : (page_known ? "nothing" : "nothing(no body)");
+    /* A file, not stdout: a scene's stdout is not the harness's to write to, and a probe line that
+     * lands nowhere is worse than no probe. One line per run, appended. */
+    FILE *df = fopen("/tmp/hb-render/drive.txt", "a");
+    if (df) {
+        fprintf(df, "drive|scene=%s|board=%s|key=next|n=%d|before=%d|after=%d|what=%s|scrolled=%s|page=%s|focus=%s|focus_visible=%s|g=%d|fy=%d|bodyh=%d\n",
+                scene, getenv("HB_BOARD") ? getenv("HB_BOARD") : "?",
+                n, before, after, what,
+                scrolled ? "yes" : "no", page_known ? (page_changed ? "yes" : "no") : "unknown",
+                focus_moved ? "yes" : "no",
+                focus_visible ? "yes" : "no",
+                hb_ui_group() ? (int)lv_group_get_obj_count(hb_ui_group()) : 0,
+                f ? (int)lv_obj_get_y(f) : -1,
+                hb_app_body_last() ? (int)lv_obj_get_height(hb_app_body_last()) : -1);
+        fclose(df);
+    }
+}
+
 int main(int argc, char **argv)
 {
     if (!check_binary_is_fresh()) return 3;
@@ -1817,6 +1896,10 @@ int main(int argc, char **argv)
             snprintf(name, sizeof name, "app-%s-results", argv[2]);
             dump(name);
         }
+        /* Q616: the app pages get the driven line too. They were outside the probe while it lived in the shell scene
+         * loop, which is how fifty-three app rows were written into a debt file with no line that could ever close
+         * them. Same question, same four outcomes, same file. */
+        if (getenv("HB_DRIVE")) drive_probe(name);
         printf("app %s: page '%s'\n", argv[2], hb_ui_current_app());
         return 0;
     }
@@ -2505,83 +2588,7 @@ int main(int argc, char **argv)
             }
             // With the chart fixture on, give the signal trace a few polls to fill.
             settle(getenv("HB_FAKE_APS") ? 2600 : 600);
-            /* Q612: the driven proof. HB_DRIVE=<n> presses a key n times through the indev the board's manifest
-             * declares - the stub's keys come from HB_TYPE, where '\t' is HB_KEY_NEXT - and prints the page's own
-             * scroll offset before and after. A page that hides content and does not move under a press is a page
-             * whose content no input can reach, whatever the manifest says. */
-            /* Q616: a page with no group has nothing a press can be delivered to, and the probe used to die on it -
-             * eight scenes on signal 11, because lv_group_get_focused(NULL) is a dereference and the group is NULL on
-             * every page that never built one. A probe that crashes has no verdict to give, and the missing group is
-             * the finding, not an accident: it is reported as its own line. */
-            if (getenv("HB_DRIVE") && hb_ui_group() == NULL) {
-                FILE *df = fopen("/tmp/hb-render/drive.txt", "a");
-                if (df) {
-                    fprintf(df, "drive|scene=%s|board=%s|key=next|n=%s|before=0|after=0|what=nothing(no group)|scrolled=no|page=unknown|focus=no|focus_visible=no|g=0|fy=0|bodyh=-1\n",
-                            SCENES[i].name, getenv("HB_BOARD") ? getenv("HB_BOARD") : "?", getenv("HB_DRIVE"));
-                    fclose(df);
-                }
-            }
-            else if (getenv("HB_DRIVE")) {
-                const int n = atoi(getenv("HB_DRIVE"));
-                char keys[64];
-                int k = 0;
-                for (int d = 0; d < n && k < (int)sizeof keys - 2; d++) keys[k++] = '\t';
-                keys[k] = 0;
-                setenv("HB_TYPE", keys, 1);
-                hb_hal_input_init();
-                hb_input_indev_init_for(hb_profile_by_id(getenv("HB_BOARD")));
-                hb_input_indev_attach_group(hb_ui_group());
-                const int before = hb_app_scroll_px();
-                lv_obj_t *f0 = lv_group_get_focused(hb_ui_group());
-                /* The page's own body, not the whole screen: the status strip's clock and counters tick between the
-                 * two samples, and a hash that includes them says "the page changed" on every scene. */
-                lv_obj_t *page_body = hb_app_body_last();
-                const uint32_t h0 = page_body ? visible_text_hash(page_body, 0) : 0;
-                for (int t = 0; t < n * 12 + 40; t++) { lv_tick_inc(10); lv_timer_handler(); }
-                const int after = hb_app_scroll_px();
-                lv_obj_t *f = lv_group_get_focused(hb_ui_group());
-                /* Q616: the body captured before the presses is not guaranteed to be alive after them - a press that
-                 * rebuilds a page frees the body it was drawn into, and hashing that pointer is the probe dying on
-                 * freed memory (six of the eight scenes that failed this way). The page's identity after the presses
-                 * comes from whatever body the page has now, and a body that was destroyed and replaced is itself the
-                 * page turning. */
-                lv_obj_t *pb1 = hb_app_body_last();
-                const bool body_died = page_body != NULL && !lv_obj_is_valid(page_body);
-                const uint32_t h1 = pb1 ? visible_text_hash(pb1, 0) : 0;
-                /* Four outcomes, and "nothing happened" is the only failure: a press that leaves the page and a press
-                 * that does nothing are opposite results, and a line that reports only the offset calls them the same
-                 * thing. */
-                const bool scrolled = after != before;
-                const bool focus_moved = f != NULL && f != f0;
-                bool focus_visible = false;
-                if (f) {
-                    lv_area_t a, b;
-                    lv_obj_get_coords(f, &a);
-                    const int32_t body_h = pb1 ? (lv_obj_get_coords(pb1, &b), lv_area_get_height(&b)) : 0;
-                    focus_visible = a.y1 >= 0 && a.y2 <= (int32_t)lv_display_get_vertical_resolution(NULL) && body_h >= 0;
-                }
-                /* Where a page has no measured body there is no page identity to compare, and the status strip's
-                 * clock would answer "changed" on every scene: that is reported as unknown, not as a page turn. */
-                const bool page_known = pb1 != NULL;
-                const bool page_changed = page_known && (body_died || pb1 != page_body || h1 != h0);
-                const char *what = scrolled ? "scrolled" : page_changed ? "page" : focus_moved ? "focus"
-                                 : (page_known ? "nothing" : "nothing(no body)");
-                /* A file, not stdout: a scene's stdout is not the harness's to write to, and a probe line that
-                 * lands nowhere is worse than no probe. One line per run, appended. */
-                FILE *df = fopen("/tmp/hb-render/drive.txt", "a");
-                if (df) {
-                    fprintf(df, "drive|scene=%s|board=%s|key=next|n=%d|before=%d|after=%d|what=%s|scrolled=%s|page=%s|focus=%s|focus_visible=%s|g=%d|fy=%d|bodyh=%d\n",
-                            SCENES[i].name, getenv("HB_BOARD") ? getenv("HB_BOARD") : "?",
-                            n, before, after, what,
-                            scrolled ? "yes" : "no", page_known ? (page_changed ? "yes" : "no") : "unknown",
-                            focus_moved ? "yes" : "no",
-                            focus_visible ? "yes" : "no",
-                            hb_ui_group() ? (int)lv_group_get_obj_count(hb_ui_group()) : 0,
-                            f ? (int)lv_obj_get_y(f) : -1,
-                            hb_app_body_last() ? (int)lv_obj_get_height(hb_app_body_last()) : -1);
-                    fclose(df);
-                }
-            }
+            if (getenv("HB_DRIVE")) drive_probe(SCENES[i].name);
             s_shell = SCENES[i].app ? "app"
                      : SCENES[i].intro ? "boot"
                      : SCENES[i].settings ? "settings"

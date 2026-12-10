@@ -17464,3 +17464,19 @@ every frame on every board that declares an input, and `host/tests/reach_debt.tx
 row that will fix it and the close condition, so the number is visible in the verdict line while it counts down
 (`55 page(s) hiding unreachable content (55 in reach_debt.txt)`). Both ratchet directions are proved: an empty file
 fails with 55, a dropped line fails naming that page, and a line whose page no longer hides content fails as stale.
+
+## Rule 21 - a ring means pressable, and it appears on nothing else
+
+A focus ring is a claim. On a readout row it promises an action that does not exist, which is rule 19 with a new
+mechanism: the affordance is drawn, and what it names is nothing. So the group is joined for two different reasons and
+they must not be confused:
+
+- **Reachability.** A page whose content is below the fold is reachable when its *body* is in the group and a key
+  scrolls it: one focus target, no ring on the rows. Putting a readout row in the group to make the page reachable
+  gives the row a ring and tells a person it can be pressed.
+- **Action.** A row that does something when pressed joins the group and carries the ring, because there the ring is
+  true.
+
+The condition that goes with it: a body that scrolls must show that it scrolls. A scroll with nothing on the glass
+saying so is the 1106 px again - the content is reachable and the page still lies about it. `check_scrollbar` is the
+check for that, and it is a condition of the reach fix, not a separate nicety.
