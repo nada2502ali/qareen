@@ -3857,3 +3857,25 @@ button on every press and reports the outcome: whether the press reached the ver
 hb_scope_last_refusal()) and how many times the gate refused. Both directions are measured, because a press that never
 reaches the gate looks like a pass on the allow case and like nothing at all on the refusal case.
 
+
+## D141 - a two-button board: the User button moves, BOOT activates, a long BOOT goes back
+
+**Decided 2026-12-10, after Q600.** The t-display-s3 declares no control surface and has two buttons - BOOT on GPIO0
+and User on GPIO14. The driver that fixes it needs a mapping, and the mapping is decided against the bar the tree
+already draws rather than against a new one.
+
+- **Short press, GPIO14 (User): moves.** On a page whose navigation row has two or three values, this is the same move
+  the encoder's rotation produces: `HB_KEY_NEXT`, wrapping at the end of the row. It does not activate, because a board
+  with two buttons cannot afford a button that both moves and commits.
+- **Short press, GPIO0 (BOOT): activates** the focused control - `HB_KEY_PRESS`. This is the only commit on the board.
+- **Long press, GPIO0 (BOOT): goes back** - the header's back control, which is where every app page already exits.
+  BOOT carries both because it is the button a hand finds without looking, and because the alternative - long-press on
+  the move button - makes the one button that navigates also the one that leaves the page.
+
+**Why not a menu on the move button**: the bar is the page's own navigation, and every board with more inputs already
+drives it. A second interaction model for one board is the per-board exception the four-page split was kept global to
+avoid.
+
+**What this does not claim.** No board was in hand: the mapping is compile-verified and frame-verified only, and the
+long-press timing is a number chosen in the driver, not measured on hardware. The debounce and the repeat for a held
+move are the encoder driver's, reused rather than invented.
