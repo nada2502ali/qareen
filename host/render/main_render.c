@@ -1663,6 +1663,68 @@ static void probe_group_line(const char *scene)
     fclose(df);
 }
 
+/* One named step of a drive, as the stub's alphabet for the input this board actually has: a turn is a detent on a
+ * rotary board and the NEXT or PREV key on a keypad one, because those are the two paths the product has and they are
+ * different paths - the keypad's NEXT goes through the reader's scroll, page turn and focus order, the detent goes
+ * through LVGL's group. A name this probe does not know answers 0, which the caller records rather than feeding a
+ * space to the page. Any single character is itself, because typing a word is still typing. */
+/* One step appended to the drive's key string, bounded here rather than at each call: the probe already writes a file
+ * (the group line and the drive line), so a size comparison inside it reads to check_guard_order as a guard that runs
+ * after the function's first effect. The bound belongs with the append it protects. */
+/* The record of what was asked for: one name appended to the sequence's own line, comma separated, with "(?)" after a
+ * name this probe could not translate. Bounded here, with the append, for the same reason as the key string above. */
+static void drive_asked_append(char *dst, size_t cap, const char *name, size_t len, bool known)
+{
+    const size_t at = strlen(dst);
+    if (at + len + 6 >= cap) return;
+    /* The record is one line, and a raw step is a byte that may be a newline or the line's own separator: a key
+     * string printed as-is split the drive line into fragments, so the first field of the record read ">". Anything
+     * that cannot be printed becomes '_', and the step's name is what the reader gets from drive_step_name. */
+    char safe[32];
+    size_t n = len < sizeof safe - 1 ? len : sizeof safe - 1;
+    for (size_t i = 0; i < n; i++) {
+        const unsigned char c = (unsigned char)name[i];
+        safe[i] = (c < 0x20 || c == '|' || c == 0x7f) ? '_' : (char)c;
+    }
+    safe[n] = 0;
+    snprintf(dst + at, cap - at, "%s%s%s", at ? "," : "", safe, known ? "" : "(?)");
+}
+
+/* A step as a person reads it, for the record: the four named steps by name, anything else as itself when it can be
+ * printed and as its hex when it cannot. */
+static const char *drive_step_name(char c, char *buf, size_t cap)
+{
+    if (c == '>') return "detent";
+    if (c == '<') return "detent-back";
+    if (c == '\n' || c == '\r') return "enter";
+    if (c == '\b') return "back";
+    if (c == '\t') return "next";
+    if ((unsigned char)c < 0x20 || c == '|') {
+        snprintf(buf, cap, "0x%02x", (unsigned)(unsigned char)c);
+        return buf;
+    }
+    snprintf(buf, cap, "%c", c);
+    return buf;
+}
+
+static void drive_key_append(char *dst, size_t cap, char c)
+{
+    const size_t at = strlen(dst);
+    if (at + 1 >= cap) return;
+    dst[at] = c;
+    dst[at + 1] = 0;
+}
+
+static char stub_step_for(const char *name, size_t len, bool enc_board)
+{
+    if (len == 4 && !strncmp(name, "next", 4))  return enc_board ? '>' : '\t';
+    if (len == 4 && !strncmp(name, "prev", 4))  return enc_board ? '<' : '\001';
+    if (len == 5 && !strncmp(name, "enter", 5)) return '\n';
+    if (len == 4 && !strncmp(name, "back", 4))  return '\b';
+    if (len == 1) return name[0];
+    return 0;
+}
+
 /* Q612/Q616: the driven proof, as a function so a page that is not a shell scene can be asked the same question.
  * HB_DRIVE=<n> presses a key n times through the indev the board's manifest declares - the stub's keys come from
  * HB_TYPE, where '\t' is HB_KEY_NEXT - and prints the page's own scroll offset, page identity and focus before and
@@ -1681,7 +1743,7 @@ static void drive_probe(const char *scene)
         return;
     }
 
-    const int n = atoi(getenv("HB_DRIVE"));
+    int n = atoi(getenv("HB_DRIVE"));
     /* Q616: which key the probe presses. '\t' is HB_KEY_NEXT, the stub's only navigation key, and NEXT is the one key
      * LVGL's keypad path takes for focus movement and never forwards to the focused object (indev/lv_indev.c:765). So a
      * page whose handler waits for a key has to be asked with a key that is actually delivered - '\n' is HB_KEY_PRESS -
@@ -1690,35 +1752,70 @@ static void drive_probe(const char *scene)
      * detent - and the probe's keypad key was consumed by the reader and reached nothing, so the t-embed read
      * idle=7 for seven presses that never arrived. '>' is one detent on the stub, and the line names which input it
      * used so nobody has to infer it from the board name. */
-    char drive_key = getenv("HB_DRIVE_KEY") ? getenv("HB_DRIVE_KEY")[0] : '\t';
     char keys[64];
-    int k = 0;
-    for (int d = 0; d < n && k < (int)sizeof keys - 2; d++) keys[k++] = drive_key;
-    keys[k] = 0;
+    char asked[96];
+    keys[0] = 0;
+    asked[0] = 0;
+    const char *seqenv = getenv("HB_DRIVE_SEQ");
+    const char *keytok = getenv("HB_DRIVE_KEY");
+    /* The stub answers "this board has input" from HB_TYPE, so something has to be in it before the reader is created:
+     * a provisional sequence goes in here and the translated one replaces it below. Without this the reader is never
+     * made, and the line reads input=none delivered=0/n - a silence reported as the page's own. */
+    if (seqenv) snprintf(keys, sizeof keys, "%s", seqenv);
+    else for (int d = 0; d < n; d++) drive_key_append(keys, sizeof keys, '\t');
     setenv("HB_TYPE", keys, 1);
     hb_hal_input_init();
     hb_input_indev_init_for(hb_profile_by_id(getenv("HB_BOARD")));
     hb_input_indev_attach_group(hb_ui_group());
-    /* Now the reader exists, so it can say which input this board has. An encoder board has no NEXT key - its gesture is
-     * a detent - and a keypad key there is consumed by the reader and reaches the page as a press that does nothing. The
-     * line names the input it used, so nobody has to infer it from the board name. */
+    /* The reader exists now, so it can say which input this board has: an encoder board has no NEXT key, a keypad board
+     * has no detent. The steps are named and translated here, once, so one sequence can be asked of every board. */
     const char *inkind = hb_input_indev_kind();
     const bool enc_board = inkind && inkind[0] == 'e';
-    if (enc_board && !getenv("HB_DRIVE_KEY")) {
-        drive_key = '>';
-        for (int d = 0; d < n && d < (int)sizeof keys - 2; d++) keys[d] = drive_key;
-        keys[n < (int)sizeof keys - 2 ? n : (int)sizeof keys - 2] = 0;
-        setenv("HB_TYPE", keys, 1);
-        hb_hal_input_init();
+    keys[0] = 0;
+    if (seqenv) {
+        /* A gesture is not one key repeated: entering a PIN is a turn, a press, a turn, a press, and a probe that can
+         * only repeat one key cannot ask whether the lock opens. HB_DRIVE_SEQ names the steps, comma separated: next,
+         * prev, enter and back are names, and any other single character is itself. The step count becomes the press
+         * count, so delivered=n/n is a question about this sequence rather than a number set somewhere else. */
+        int steps = 0;
+        for (const char *p = seqenv; *p; ) {
+            const char *comma = strchr(p, ',');
+            const size_t len = comma ? (size_t)(comma - p) : strlen(p);
+            const char c = stub_step_for(p, len, enc_board);
+            if (c) {
+                drive_key_append(keys, sizeof keys, c);
+                steps++;
+            } else if (len > 1) {
+                /* Not a name, so it is a run of characters and each of them is a step: a sequence written as raw keys
+                 * - the lock's three detents are ">>>" - has to keep meaning what it meant before names existed. */
+                for (size_t i = 0; i < len; i++) {
+                    drive_key_append(keys, sizeof keys, p[i]);
+                    steps++;
+                    char nb[8];
+                    const char *nm = drive_step_name(p[i], nb, sizeof nb);
+                    drive_asked_append(asked, sizeof asked, nm, strlen(nm), true);
+                }
+            }
+            if (c || len <= 1)
+                drive_asked_append(asked, sizeof asked, p, len, c != 0);
+            if (!comma) break;
+            p = comma + 1;
+        }
+        if (steps > 0) n = steps;
+    } else {
+        /* One step repeated n times. HB_DRIVE_KEY names it, or is a single character; with no name the default is the
+         * board's own forward step, a detent on a rotary board and the NEXT key on a keypad one. */
+        char c = enc_board ? '>' : '\t';
+        if (keytok) {
+            const char named = stub_step_for(keytok, strlen(keytok), enc_board);
+            c = named ? named : keytok[0];
+        }
+        for (int d = 0; d < n; d++) drive_key_append(keys, sizeof keys, c);
+        snprintf(asked, sizeof asked, "%s x%d", keytok ? keytok : "next", n);
     }
-    /* A gesture is not one key repeated: entering a PIN is a turn, a press, a turn, a press, and a
-     * probe that can only repeat one key cannot ask whether the lock opens. HB_DRIVE_SEQ names the
-     * sequence, one character per input, with the same alphabet HB_DRIVE_KEY uses. */
-    if (getenv("HB_DRIVE_SEQ")) {
-        snprintf(keys, sizeof keys, "%s", getenv("HB_DRIVE_SEQ"));
-        setenv("HB_TYPE", keys, 1);
-        hb_hal_input_init();
-    }
+    const char drive_key = keys[0] ? keys[0] : '\t';
+    setenv("HB_TYPE", keys, 1);
+    hb_hal_input_init();
     hb_input_indev_delivered_reset();
     const int before = hb_app_scroll_px();
     lv_obj_t *f0 = lv_group_get_focused(hb_ui_group());
@@ -1815,12 +1912,12 @@ static void drive_probe(const char *scene)
     hb_button_click_counts(&cs, &cd);
     FILE *df = fopen("/tmp/hb-render/drive.txt", "a");
     if (df) {
-        fprintf(df, "drive|scene=%s|board=%s|input=%s|delivered=%d/%d|key=%s|n=%d|fy0=%d|before=%d|after=%d|what=%s|scrolled=%s|page=%s|focus=%s|focus_visible=%s|g=%d|fy=%d|bodyh=%d|seq=%s|moved=%d|stepped=%d|turned=%d|idle=%d|ring=%s|clicks_sent=%u|clicks_dropped=%u\n",
+        fprintf(df, "drive|scene=%s|board=%s|input=%s|delivered=%d/%d|key=%s|keys=%s|n=%d|fy0=%d|before=%d|after=%d|what=%s|scrolled=%s|page=%s|focus=%s|focus_visible=%s|g=%d|fy=%d|bodyh=%d|seq=%s|moved=%d|stepped=%d|turned=%d|idle=%d|ring=%s|clicks_sent=%u|clicks_dropped=%u\n",
                 scene, getenv("HB_BOARD") ? getenv("HB_BOARD") : "?",
                 inkind ? inkind : "none", delivered, n,
                 drive_key == '\t' ? "next" : drive_key == '\n' ? "press" : drive_key == '\b' ? "back"
                 : drive_key == '>' ? "detent" : drive_key == '<' ? "detent-back" : "char",
-                n, fy0, before, after, what,
+                asked, n, fy0, before, after, what,
                 scrolled ? "yes" : "no", page_known ? (page_changed ? "yes" : "no") : "unknown",
                 focus_moved ? "yes" : "no",
                 focus_visible ? "yes" : "no",
