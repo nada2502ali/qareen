@@ -406,6 +406,20 @@ implements `hb_app_page_turn`, and the drive line counts those turns in `turned=
   `moved`, `stepped`, `turned`, `idle`.
 - `clicks_sent`, `clicks_dropped` (Q702's instrument: a press that reached the button's callback, and one
   the deferred path refused because the object was gone).
+- `keyev` (how many LV_EVENT_KEY events a widget actually took), `keyto` (the group index of the object that
+  took one, `-1` for none), `tgt` and `teardown` (the constructed press Q703 needs).
+
+**`focus=` and `keyev=`/`keyto=` answer different questions, and reading one as the other has cost two
+wrong conclusions in one night.** `focus=` and `ring=` say where the ring is now - they are the probe's
+belief, read off the group after the drive. `keyev=` and `keyto=` come from the event itself: a watcher on
+the focused object counts the KEY events delivered to it and records the group index of the object that
+took one. A line that says `focus=no ring=other keyev=0` therefore has two readings - the press went
+somewhere and moved nothing, or the press never reached a widget at all - and only `keyev=0` with a
+`what=nothing` distinguishes them, which is why the pair exists. On a rotary board `keyev` is always 0:
+LVGL's encoder path sends PRESSED and CLICKED but never LV_EVENT_KEY (`indev/lv_indev.c`, the LV_KEY_ENTER
+branch), so a KEY-event count cannot be evidence about an encoder press at all. There the instrument is
+`clicks_sent` and `stepped=`, and a fix that listens for LV_EVENT_KEY cannot reach that board however
+right it is on a keypad one - which is Q705, and it sat under every frame we drew for a whole evening.
 
 **Two worked examples.**
 
