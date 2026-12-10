@@ -962,6 +962,14 @@ static void set_axes_line(const hb_claim_t *cl)
         snprintf(s_axes_fold_buf, sizeof s_axes_fold_buf,
                  "OBS %s (%s) / CF %s",
                  hb_evidence_name(cl->evidence), cl->test_id, hb_confirm_name(cl->confirm));
+    } else if (cl->evidence == HB_EVID_NONE && cl->confirm == HB_RB_NONE) {
+        /* UI-COPY-01 item 2: with nothing observed and nothing confirmed the band read "OBSERVED NONE /
+         * CONFIRM NONE", and on the 240 px panel it folded to "OBS NONE / CF NONE" - a person reading that sees a
+         * form that was never filled in, not a verdict. "NONE" is the name of a value here, and a value's name is
+         * not what a screen says to the person holding it. The two facts stay two facts: nothing has been observed
+         * and nothing is confirmed. */
+        snprintf(s_axes_full_buf, sizeof s_axes_full_buf, "NOTHING OBSERVED / NOT CONFIRMED");
+        snprintf(s_axes_fold_buf, sizeof s_axes_fold_buf, "NOTHING SEEN / NOT CONFIRMED");
     } else {
         /* Two facts and a separator: "OBSERVED NONE  CONFIRM NONE  BUILT" read as one sentence and was cut
          * before it said anything. The build decision is not a per-case count - the verdict chip above the
