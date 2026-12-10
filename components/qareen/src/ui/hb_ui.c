@@ -167,6 +167,15 @@ static lv_obj_t *tagged_back(lv_obj_t *root)
 
 static void back_follow_page(lv_obj_t *page)
 {
+    /* The status row's back control (panels with no page header) exists only where there is somewhere to go
+     * back to. The launcher is the root: it shows no chevron, and its footer says so. */
+    if (s_bar) {
+        lv_obj_t *sb = tagged_back(s_bar);
+        if (sb) {
+            if (page == s_home) lv_obj_add_flag(sb, LV_OBJ_FLAG_HIDDEN);
+            else lv_obj_clear_flag(sb, LV_OBJ_FLAG_HIDDEN);
+        }
+    }
     lv_group_t *g = hb_ui_group();
     if (!g) return;
     lv_obj_t *b = tagged_back(s_app_header);
