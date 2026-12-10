@@ -70,16 +70,24 @@ its flush callback, and `lv_image_dsc_t` for icons. What does not stay:
 
 ## The widget kit this implies
 
-Sixteen functions, all of them straight ports of the reference renderer in
+Twelve functions, all of them straight ports of the reference renderer in
 this folder. The first two are the reason the rest work at six panel sizes.
+
+The launcher is no longer one of them. It used to be four of them - `hb_header()`,
+`hb_rail()`, `hb_tile()` and `hb_footer()` - and those four are gone, deleted with the
+launcher they were written for rather than left in the file with no caller. The launcher
+is now drawn to the approved sheet (docs/DESIGN/sheet/) at that sheet's own numbers:
+`screen_home.c` builds the status band, the head, the grid and the footer itself, a card is
+`hb_card()` plus `hb_sheet_glyph()` for the icon, and the type is the sheet's 7 px and 5 px
+faces. What a person sees on a card, and how the four cards sit, is in the sheet and in
+`screen_home.c`, not in this kit. The rest of the UI - the app pages, settings, the
+capability list - is still built from the kit below, and that is the part still waiting to
+be redrawn to the same sheet.
 
 ```
 hb_geo()        panel -> size class, four faces, margin, rail, cell metrics
 hb_measure()    measured block height for a cell or row, and the row count the
                 height actually allows
-hb_header()     status band: device id, scope, battery; drops fields by width
-hb_rail()       pillar rail: icons below L, icon plus name from L, measured
-hb_tile()       launcher cell: icon, tag, label, sub-line, centred block
 hb_row()        list row, height from the body cell, inverse when selected
 hb_detail()     side panel at L and up, running y, clipped at the bottom rule
 hb_readout()    label, number, sub-label cell
@@ -87,7 +95,6 @@ hb_progress()   1 px track with a solid fill, label and percentage
 hb_scroll()     2 px track plus a dim thumb, only when the list overflows
 hb_bars()       one bar per sample, bar width from the panel, peak in accent
 hb_waterfall()  one bar per sample of history, peak in accent
-hb_footer()     hint band: key in accent, items dropped when they do not fit
 hb_dialog()     bottom sheet below L, framed box at L and up, two buttons
 hb_intro()      boot stages, the 2 px step spine, the fail row, the skip key
 hb_toast()      one line at the bottom, no box

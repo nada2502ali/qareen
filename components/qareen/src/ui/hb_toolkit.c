@@ -3,6 +3,12 @@
 #include "hb_widgets.h"
 #include <string.h>
 #include <stdio.h>
+/* Used inside this file only: the launcher stopped calling them when it was redrawn to the
+ * sheet, and a helper with no caller outside its own file is static. */
+static bool hb_text_fit(char *dst, size_t n, const char *src, int w, const lv_font_t *f);
+static uint16_t hb_tile_height(const hb_geo_out_t *g, const char *key);
+static bool hb_tile_opens(lv_obj_t *o);
+
 
 // Port of docs/UI/signal.py Geo. The rail is measured from the longest pillar
 // label rather than being a constant, so a translation that makes a pillar name
@@ -166,44 +172,6 @@ void hb_geo(uint16_t w, uint16_t h, hb_geo_out_t *o)
     // own line under the name, and the cell has to be tall enough to hold it.
     if (o->cell_w < 120) o->cell_min_h = (uint16_t)(o->cell_min_h + hb_font_for_cell(10)->line_height);
 }
-
-void hb_geo_fit_icons(hb_geo_out_t *g, uint16_t glyph_px)
-{
-    if (!g || !glyph_px) return;
-    uint16_t want = (uint16_t)(glyph_px + 4);
-    if (want <= g->icon_px) return;
-    g->icon_px = want;
-    g->icon_scale = (uint8_t)(g->icon_px / HB_ICON_GRID);
-    if (g->icon_scale < 1) g->icon_scale = 1;
-    if (g->rail_labels) {
-        g->rail_icon_x = (uint16_t)(g->m + 2);
-        g->rail_label_x = (uint16_t)(g->rail_icon_x + g->icon_px + 6);
-        uint16_t lw = 0;
-        for (size_t i = 0; i < sizeof(PILLARS) / sizeof(PILLARS[0]); i++) {
-            uint16_t n2 = hb_text_w(PILLARS[i], hb_font_for_cell(g->face->body.cell_h));
-            if (n2 > lw) lw = n2;
-        }
-        g->rail = (uint16_t)(g->rail_label_x + lw + g->m);
-    } else {
-        g->rail = (uint16_t)(g->icon_px + 2 * g->m);
-        g->rail_icon_x = g->m;
-    }
-    g->x0 = (uint16_t)(g->rail + 4);
-    g->avail = (uint16_t)(g->w - g->x0 - g->m);
-    g->cell_min_h = (uint16_t)(2 * g->pad + g->icon_px + g->gap +
-                               hb_font_for_cell(g->face->body.cell_h)->line_height + 2);
-    uint16_t grid = g->avail;
-    uint16_t cols = 1;
-    if (g->w >= 240) {
-        cols = (uint16_t)((grid + g->gap) / (72 + g->gap));
-        if (cols < 1) cols = 1;
-        if (cols > 4) cols = 4;
-    }
-    g->cols = cols;
-    g->cell_w = (uint16_t)((grid - (cols - 1) * g->gap) / cols);
-    if (g->cell_w < 120) g->cell_min_h = (uint16_t)(g->cell_min_h + hb_font_for_cell(10)->line_height);
-}
-
 uint16_t hb_geo_rows(const hb_geo_out_t *g, uint16_t count)
 {
     uint16_t need = (uint16_t)((count + g->cols - 1) / g->cols);
@@ -495,29 +463,6 @@ static void header_draw_cb(lv_event_t *e)
         hb_lay_text(sbuf);
     }
 }
-
-lv_obj_t *hb_header(lv_obj_t *parent, const hb_geo_out_t *g, const char *id,
-                    const char *scope, uint8_t battery, hb_stat_src_t battery_src,
-                    bool storage_ok)
-{
-    lv_obj_t *o = lv_obj_create(parent);
-    lv_obj_remove_style_all(o);
-    lv_obj_set_size(o, g->w, g->status_h);
-    lv_obj_set_pos(o, 0, 0);
-    lv_obj_clear_flag(o, LV_OBJ_FLAG_SCROLLABLE);
-    header_ctx_t *c = (header_ctx_t *)lv_malloc(sizeof *c);
-    if (!c) { lv_obj_delete(o); return NULL; }
-    snprintf(c->id, sizeof c->id, "%s", id ? id : "");
-    snprintf(c->scope, sizeof c->scope, "%s", scope ? scope : "");
-    c->battery = battery;
-    c->battery_src = battery_src;
-    c->storage_ok = storage_ok;
-    c->f = hb_font_num(g->face->body.cell_h);
-    lv_obj_add_event_cb(o, header_draw_cb, LV_EVENT_DRAW_MAIN, c);
-    lv_obj_add_event_cb(o, hb_ctx_free_cb, LV_EVENT_DELETE, c);
-    return o;
-}
-
 // ---------------------------------------------------------------- footer
 // Hint band: the key in accent, the action in dim. Items that do not fit are
 // dropped, never clipped mid-word.
@@ -605,29 +550,6 @@ static void footer_draw_cb(lv_event_t *e)
         x += aw[i] + gapx;
     }
 }
-
-lv_obj_t *hb_footer(lv_obj_t *parent, const hb_geo_out_t *g, const char *const *keys,
-                    const char *const *acts, uint8_t n)
-{
-    if (n > 4) n = 4;
-    lv_obj_t *o = lv_obj_create(parent);
-    lv_obj_remove_style_all(o);
-    lv_obj_set_size(o, g->w, g->hints_h);
-    lv_obj_set_pos(o, 0, g->h - g->hints_h);
-    lv_obj_clear_flag(o, LV_OBJ_FLAG_SCROLLABLE);
-    footer_ctx_t *c = (footer_ctx_t *)lv_malloc(sizeof *c);
-    if (!c) { lv_obj_delete(o); return NULL; }
-    c->n = n;
-    c->f = hb_font_for_cell(g->face->micro.cell_h);
-    for (uint8_t i = 0; i < n; i++) {
-        snprintf(c->keys[i], sizeof c->keys[i], "%s", keys[i] ? keys[i] : "");
-        snprintf(c->acts[i], sizeof c->acts[i], "%s", acts[i] ? acts[i] : "");
-    }
-    lv_obj_add_event_cb(o, footer_draw_cb, LV_EVENT_DRAW_MAIN, c);
-    lv_obj_add_event_cb(o, hb_ctx_free_cb, LV_EVENT_DELETE, c);
-    return o;
-}
-
 // ---------------------------------------------------------------- tile
 // One launcher cell, drawn from the claim register. The sub-line is the state
 // of a claim, not a caption somebody typed into a screen: a tile whose claim is
@@ -653,7 +575,7 @@ typedef struct {
 // Cut on a space where one is available, and measure the result with the face
 // rather than guessing. Returns true when the string had to be shortened, so the
 // caller records it and the harness can insist the marker is present (A6).
-bool hb_text_fit(char *dst, size_t dst_n, const char *src, int max_px, const lv_font_t *f)
+static bool hb_text_fit(char *dst, size_t dst_n, const char *src, int max_px, const lv_font_t *f)
 {
     if (!dst || dst_n < 5) return false;
     dst[0] = 0;
@@ -768,7 +690,7 @@ static void tile_draw_cb(lv_event_t *e)
     }
 }
 
-uint16_t hb_tile_height(const hb_geo_out_t *g, const char *icon)
+static uint16_t hb_tile_height(const hb_geo_out_t *g, const char *icon)
 {
     // One height for every cell: the icon box is a fixed square, so the grid has
     // a single pitch and rows cannot be ragged.
@@ -777,106 +699,6 @@ uint16_t hb_tile_height(const hb_geo_out_t *g, const char *icon)
     // by a strip of unused background.
     return g->row_h ? g->row_h : g->cell_min_h;
 }
-
-lv_obj_t *hb_tile(lv_obj_t *parent, const hb_geo_out_t *g, const hb_tile_cfg_t *cfg)
-{
-    if (!parent || !g || !cfg) return NULL;
-    const hb_claim_t *cl = cfg->claim_id ? hb_claim_by_id(cfg->claim_id) : NULL;
-    bool locked = cfg->locked || (cl && hb_claim_state(cl) == HB_CAP_REFUSED);
-
-    lv_obj_t *o = lv_obj_create(parent);
-    lv_obj_remove_style_all(o);
-    lv_obj_set_size(o, g->cell_w, hb_tile_height(g, cfg->icon));
-    lv_obj_clear_flag(o, LV_OBJ_FLAG_SCROLLABLE);
-    if (!locked) lv_obj_add_flag(o, LV_OBJ_FLAG_CLICKABLE);
-
-    tile_ctx_t *c = (tile_ctx_t *)lv_malloc(sizeof *c);
-    if (!c) { lv_obj_delete(o); return NULL; }
-    memset(c, 0, sizeof *c);
-    // Q565: the face the badge is measured in is the face it is drawn in, chosen here, once, before any of the
-    // measurements below. It used to be measured in a fixed 10 px face and then drawn in the micro face
-    // (assigned again further down), which is the same object on every shipped board and a different one on class L -
-    // a badge sized for one font and set in another. The badge still sits one size under the micro face's own line
-    // height, so it fits beside a name in a 90 px cell.
-    c->sf = hb_font_for_cell(g->face->micro.cell_h);
-    // The badge gets the full state word when it fits in 55 percent of the cell,
-    // and the register's short form when it does not. Either way it is the
-    // register's vocabulary, not a word this screen invented.
-    const hb_cap_state_t st = hb_claim_state(cl);
-    const char *state_long = cl ? hb_cap_state_name(st) : (cfg->sub ? cfg->sub : "NO CLAIM");
-    const char *state_txt = state_long;
-    if (cl && (int)hb_text_w(state_long, c->sf) > (int)(g->cell_w * 55 / 100)) state_txt = hb_cap_state_short(st);
-    c->badge_w = (uint16_t)(hb_text_w(state_txt, c->sf) + 2);
-    // Where the badge goes depends on the cell. A wide cell (T-Embed, 170 px) has
-    // room for the name and the state word on one line, which is what buys the
-    // fourth row. A 90 px cell does not: "UNPROV" takes half of it and the name is
-    // left with two letters, so there the badge sits on the icon's row, where the
-    // icon leaves about 50 px free, and the name keeps the full width below it.
-    c->badge_top = 0;
-    if (g->cell_w < 120) c->badge_w = 0;
-    // The label gets what the badge leaves, minus a 4 px gap: a badge that
-    // touches the name reads as part of it.
-    // 6 px of slack against the 4 px gap the draw box leaves: the fit is measured
-    // against a budget, the box is inclusive, and 1 px of rounding is enough to
-    // put a glyph outside it.
-    int max_w = (int)g->cell_w - 2 * (int)g->pad
-                - (c->badge_top ? 0 : (int)c->badge_w + 6);
-    if (max_w < 24) max_w = 24;
-    // The label steps down one face before it is cut: "CREDENTIAL CAPTURE" is
-    // eighteen characters and the body face fits seventeen at this width, so it
-    // is set in the micro face rather than shown as "CREDENTIAL..".
-    c->lf = hb_font_for_cell(g->face->body.cell_h);
-    c->label_h = c->lf->line_height;
-    c->label_trunc = (uint8_t)hb_text_fit(c->label, sizeof c->label, cfg->label, max_w, c->lf);
-    // Step down through the smaller faces before cutting. A name with a space in it
-    // is not shortened while a face exists that can hold it whole: "Sub-GHz Lab" is
-    // 95 px at the body face, 83 at the micro face, and 71 at the small face, which
-    // is the one that fits an 81 px cell.
-    static const uint8_t k_step[] = { 10, 8 };   // Montserrat 12, then 10
-    for (size_t k = 0; k < sizeof k_step / sizeof k_step[0]; k++) {
-        // Test the marker, not the length: a truncated "Senso.." is the same length
-        // as the word it came from, so a length test stops the step-down early.
-        if (!cfg->label || !c->label_trunc) break;
-        const lv_font_t *sf = hb_font_for_cell(k_step[k]);
-        if (sf == c->lf) continue;
-        char alt[28];
-        bool at = hb_text_fit(alt, sizeof alt, cfg->label, max_w, sf);
-        if (!alt[0]) continue;
-        if (!at || strlen(alt) > strlen(c->label)) {
-            snprintf(c->label, sizeof c->label, "%s", alt);
-            c->lf = sf;
-            c->label_h = c->lf->line_height;
-            c->label_trunc = (uint8_t)at;
-            if (!at) break;
-        }
-    }
-    c->label_w = hb_text_w(c->label, c->lf);
-    // Without a badge the state has the whole cell width on its own line. Fitting
-    // it to a zero-width badge is what silently emptied it on the 90 px panels.
-    int sub_max = c->badge_w ? (int)c->badge_w - 2 : (int)g->cell_w - 2 * (int)g->pad;
-    c->sub_trunc = (uint8_t)hb_text_fit(c->sub, sizeof c->sub, state_txt, sub_max, c->sf);
-    c->sub_w = hb_text_w(c->sub, c->sf);
-    c->has_claim = cl != NULL;
-    // A tile with no claim is not a proven one: the derived state for a missing
-    // claim is UNPROVEN, and has_claim keeps the badge colour neutral.
-    c->state = hb_claim_state(cl);
-    c->locked = locked;
-    c->selected = cfg->selected;
-    c->icon = hb_px_icon(cfg->icon, g->icon_px, &c->icon_scale);
-    /* Q565: c->sf is already the micro face - set once, above, before the badge was measured. Re-assigning it here was
-     * the second copy of the same decision, and the two disagreed on class L. */
-    c->pad = g->pad;
-    c->gap = g->gap;
-    c->icon_px = g->icon_px;
-    // The context is reachable two ways on purpose: the draw callback gets it as
-    // event data, and hb_tile_opens() asks the object itself. Without this the
-    // launcher could draw every tile and open none of them.
-    lv_obj_set_user_data(o, c);
-    lv_obj_add_event_cb(o, tile_draw_cb, LV_EVENT_DRAW_MAIN, c);
-    lv_obj_add_event_cb(o, hb_ctx_free_cb, LV_EVENT_DELETE, c);
-    return o;
-}
-
 const char *hb_tile_label(lv_obj_t *tile)
 {
     if (!tile) return "";
@@ -884,7 +706,7 @@ const char *hb_tile_label(lv_obj_t *tile)
     return c ? c->label : "";
 }
 
-bool hb_tile_opens(lv_obj_t *tile)
+static bool hb_tile_opens(lv_obj_t *tile)
 {
     if (!tile) return false;
     tile_ctx_t *c = (tile_ctx_t *)lv_obj_get_user_data(tile);
@@ -958,41 +780,6 @@ static void rail_draw_cb(lv_event_t *e)
         }
     }
 }
-
-lv_obj_t *hb_rail(lv_obj_t *parent, const hb_geo_out_t *g, const char *const *names,
-                  const char *const *icons, uint8_t n, uint8_t active)
-{
-    if (!parent || !g) return NULL;
-    if (n > HB_RAIL_MAX) n = HB_RAIL_MAX;
-    lv_obj_t *o = lv_obj_create(parent);
-    lv_obj_remove_style_all(o);
-    lv_obj_set_size(o, g->rail, (uint16_t)(g->bottom - g->top));
-    lv_obj_clear_flag(o, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_clear_flag(o, LV_OBJ_FLAG_CLICKABLE);
-
-    rail_ctx_t *c = (rail_ctx_t *)lv_malloc(sizeof *c);
-    if (!c) { lv_obj_delete(o); return NULL; }
-    memset(c, 0, sizeof *c);
-    c->n = n;
-    c->f = hb_font_for_cell(g->face->body.cell_h);
-    c->icon_x = g->rail_icon_x;
-    c->label_x = g->rail_label_x;
-    c->labels = g->rail_labels != 0;
-    c->w = g->rail;
-    uint16_t tallest = 0;
-    for (uint8_t i = 0; i < n; i++) {
-        c->name[i] = names ? names[i] : NULL;
-        c->icon[i] = icons ? hb_px_icon(icons[i], g->icon_px, &c->scale[i]) : NULL;
-        c->active[i] = (i == active);
-        uint16_t ih = c->icon[i] ? (uint16_t)(c->icon[i]->h * c->scale[i]) : 0;
-        if (ih > tallest) tallest = ih;
-    }
-    c->item_h = (uint16_t)(tallest + 10);
-    lv_obj_add_event_cb(o, rail_draw_cb, LV_EVENT_DRAW_MAIN, c);
-    lv_obj_add_event_cb(o, hb_ctx_free_cb, LV_EVENT_DELETE, c);
-    return o;
-}
-
 // ---------------------------------------------------------------- bars
 // A bar column for counts per channel. The floor is one pixel, so an empty
 // channel reads as empty rather than as absent: a chart that hides zeroes makes

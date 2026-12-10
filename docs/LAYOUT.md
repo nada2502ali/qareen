@@ -127,13 +127,15 @@ The column counts are lower than the first draft of this table predicted, and th
 rule is why: a cell is only worth having if a label fits in it at the size the
 panel's density demands, and 78 px cells on the T-Watch produced truncated labels
 where 97 px cells do not. The icon box is 24 px on all three because that is the
-largest glyph in the menu plus the 2 px margin, computed at build time by
-`hb_geo_fit_icons()` rather than assumed from the class.
+largest glyph in the menu plus the 2 px margin, set by `hb_geo()` from the glyphs the menu
+actually registers rather than assumed from the class. (It used to be a separate pass,
+`hb_geo_fit_icons()`; that function had no caller left once the launcher stopped sizing its own
+cells and is deleted.)
 
 **Inside a cell**, top to bottom, and this is the part that broke:
 
 1. icon box: the largest glyph in the menu plus 4 px, flush at the cell's top pad
-   (`hb_geo_fit_icons()`, measured at 24 px on the three boards today). The glyph
+   (set by `hb_geo()`, measured at 24 px on the three boards today). The glyph
    is drawn centred in that box, so its ink can never touch the box edge. The
    first attempt used the class's nominal icon size and the glyphs were 50 percent
    larger than their boxes, which is what put labels on top of icons.

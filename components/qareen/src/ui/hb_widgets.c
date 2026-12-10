@@ -156,7 +156,7 @@ void hb_px_blit_bytes(lv_layer_t *layer, const lv_area_t *box, const uint8_t *ro
     }
 }
 
-const hb_px_icon_t *hb_px_icon(const char *key, int size, uint8_t *scale)
+static const hb_px_icon_t *hb_px_icon(const char *key, int size, uint8_t *scale)
 {
     uint8_t s = 1;
     const hb_px_icon_t *px = NULL;

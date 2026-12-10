@@ -463,7 +463,9 @@ void hb_screen_home_build(lv_obj_t *parent)
      * is the end, so the ring is not something a person has to discover by turning past it and
      * watching nothing happen. */
     {
-        char line[40];
+        /* 64 bytes, not 40: the device build carries -Werror=format-truncation, and a line that can
+         * hold "PAGE 99 OF 99 - 999 APPS - END OF GRID" does not fit forty. */
+        char line[64];
         if (s_page + 1 == s_pages && s_pages > 1)
             snprintf(line, sizeof line, "PAGE %u OF %u - %u APPS - END OF GRID",
                      (unsigned)(s_page + 1), (unsigned)s_pages, (unsigned)avail);

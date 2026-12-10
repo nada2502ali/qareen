@@ -29,8 +29,8 @@ void hb_px_blit(lv_layer_t *layer, const lv_area_t *box, const uint32_t *rows,
  * could not be drawn. */
 void hb_px_blit_bytes(lv_layer_t *layer, const lv_area_t *box, const uint8_t *rows,
                       int w, int h, uint32_t color);
-/* Nearest grid for a key: the 16 grid when one exists, else the 24 grid. */
-const hb_px_icon_t *hb_px_icon(const char *key, int size, uint8_t *scale);
+/* Nearest grid for a key: the 16 grid when one exists, else the 24 grid. Used only by hb_icon()
+ * in hb_widgets.c now that the launcher draws the sheet's own glyphs instead of the pixel set. */
 /* The accent to draw on this frame, from the active board's palette (hb_pal_signal when the board names none):
  * the accent on a clean frame, paper on an alert one. The mark and the boot picture both ask here, so they
  * cannot disagree about what an alert frame looks like. hb_mark_frame_t is in hb_mark.h. */
