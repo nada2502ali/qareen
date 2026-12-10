@@ -503,8 +503,30 @@ void hb_app_body_snap(lv_obj_t *body)
     lv_obj_get_coords(cut_label, &a);
     const int32_t cut = top - a.y1;
     if (cut <= 0) return;
-    /* Scrolling back by the part-line shows that line whole, and never more than one line. */
-    lv_obj_scroll_by(body, 0, cut % lh, LV_ANIM_OFF);
+    /* Q617: a row body snaps to a ROW, not to a line. The line rule was written for a paragraph, where a body that
+     * ends inside a line of it reads as a defect. A list of rows is the other case: the rows are 22 px and a line box
+     * is 15, so scrolling back by `cut % lh` left the body 2 px into the row above - the row was still sliced, and
+     * every press that scrolled 11 px was pulled back to 2. The fixture's first press moved 2 px of the 22 its
+     * content had, which is how this was found. A row body snaps forward instead, to the next row boundary, so the
+     * press lands on a whole row and the body is never part-way through one. */
+    if (lv_obj_get_child_count(body) > 0 &&
+        !lv_obj_check_type(lv_obj_get_child(body, 0), &lv_label_class)) {
+        /* The row, not the label inside it: a label is one line of the row's two, and snapping by its height left the
+         * body 18 px into a 22 px row - a press that lands part-way through the thing it exists to show whole. */
+        lv_obj_t *row = lv_obj_get_parent(cut_label);
+        int32_t rh = row ? (int32_t)lv_obj_get_height(row) : 0;
+        if (rh <= 0) rh = (int32_t)lv_obj_get_height(cut_label);
+        int32_t fwd = rh - cut;
+        /* And never past the end: the scroll call does not clamp, so a snap that overshoots leaves the body 2 px into
+         * the row below its content and the next press finds "nothing left" on a page that is not at its end. */
+        const int32_t left = (int32_t)lv_obj_get_scroll_bottom(body);
+        if (left > 0 && fwd > left) fwd = left;
+        if (fwd > 0) lv_obj_scroll_by(body, 0, -fwd, LV_ANIM_OFF);
+    }
+    else {
+        /* Scrolling back by the part-line shows that line whole, and never more than one line. */
+        lv_obj_scroll_by(body, 0, cut % lh, LV_ANIM_OFF);
+    }
     lv_obj_update_layout(body);
 }
 
@@ -790,6 +812,14 @@ void hb_app_body_fit(lv_obj_t *body)
             s_padded_px = rest;
         }
         lv_obj_update_layout(body);
+        /* Q617: the record's hidden count is taken against the height the body ENDED at, not the height it was
+         * granted. The fit cuts the body back to its last whole row two statements above, so a page granted 58 px and
+         * cut to 44 recorded 8 px hidden while 22 px of it were below the fold - the fixture's own numbers, and the
+         * record disagreeing with the body it describes. The behaviour is the measurement; the record derives. */
+        {
+            const int32_t final_avail = clip_avail(lv_obj_get_height(body));
+            s_hidden_px = (total > final_avail) ? (int)(total - final_avail) : 0;
+        }
         /* Q397: a drag stops where the finger left it; the body settles on a line. */
         lv_obj_add_event_cb(body, body_scroll_end, LV_EVENT_SCROLL_END, NULL);
         body_make_reachable(body);
