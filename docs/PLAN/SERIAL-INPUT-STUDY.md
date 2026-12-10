@@ -44,7 +44,24 @@ would want. Three ways out, and the study does not choose between them yet:
 2. A second UART on a free pin pair, which only some boards have.
 3. USB CDC as a second port on the S3, which is a different driver and a different set of boards.
 
-Whichever is chosen, the decision goes in `docs/DECISIONS.md` before the file exists.
+**Decided 2026-12-10: route 3, USB CDC as a second port.** Route 1 is out because the console is the channel used when the UI
+is broken: if UI input depends on the console, a broken console breaks input, and the diagnostic path and the product path
+become one thing that fails together. It also puts two consumers on one port, where every keystroke is also a command line
+and the console's line discipline has to be defeated to get a byte out, which is the "two things claiming one channel"
+defect one layer down. Route 2 is out because it is not universal: a free pin pair exists on some boards and not others, and
+the whole reason serial goes first is that it needs no new hardware on any board. Route 3 is out of the console's way, needs
+no pins, and is a driver question rather than a wiring one. Smallest change was not the measure: the coupling route 1 buys
+is permanent.
+
+## Two things to settle before the file exists, both from vendor sources
+
+1. **Which boards expose the S3's native USB peripheral and which route their USB-C through a bridge chip.** On a board
+   behind a bridge there is no native CDC port and route 3 is not available on it, so the honest claim is not "works on
+   every board" but "works on every board whose USB is native", with the others named. That list decides whether serial is
+   the universal path or whether the t-display-s3 case needs a different fallback. The source is each vendor's own pinout
+   or schematic per board, not reasoning from the part number.
+2. **Whether a second CDC instance coexists with the console's UART0 on the same S3 without either losing bytes under
+   load.** Measured, not assumed: the failure mode is intermittent and would surface months later as a dropped keystroke.
 
 ## Which board first
 

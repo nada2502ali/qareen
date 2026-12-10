@@ -3895,3 +3895,13 @@ change to fill. It is written here because the honest reading of "BOOT activates
 with no control has nothing to activate, and the dishonest repair is to give a read-only page an action so that the
 button appears to work. The move (short User) is the only press those four pages answer; the fifth page answers
 nothing at all, because a paragraph has nothing to focus.
+
+## 2026-12-10 08:02 EET - serial input backend uses USB CDC, not the console's UART
+
+The serial input backend (the fourth reader behind `hb_hal_input_present/init/poll`, first board t-display-s3) reads the
+S3's native USB CDC as a second port. Rejected: reading from the console's own UART0 driver, because the console is the
+channel used when the UI is broken and coupling UI input to it makes one failure take both, and because two consumers on
+one port is the "two things claiming one channel" defect. Rejected: a second UART on free pins, because free pin pairs
+exist on some boards and not others and the point of serial first is that it needs no new hardware on any board.
+Open before the file exists: which boards expose native USB rather than a bridge chip, from vendor sources per board, and
+whether a second CDC instance coexists with UART0 without byte loss under load, measured rather than assumed.
