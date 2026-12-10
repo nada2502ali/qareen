@@ -9,7 +9,8 @@ scope, defensive monitoring, and system hardening. This repository is the firmwa
 with ESP-IDF v5.5.6 and produces one flashable image.
 
 **Status: it compiles, and nothing has run on hardware.** The image builds and links for
-esp32s3 on the T-Embed CC1101 profile, about 1.7 MB against a 6 MB application partition. No
+esp32s3 on the T-Embed CC1101 profile: 1,738,880 bytes, about 1.7 MB, against a 6 MB
+application partition. No
 physical board was available while it was written, so no Qareen image has been flashed to a
 device. Every table below describes what the code does, not what a device has been seen doing.
 
@@ -133,7 +134,7 @@ close it. That is the honest majority today.
 Two ledgers live here and their numbers do not match, because they count different things.
 
 [docs/CLAIMS.md](docs/CLAIMS.md) is the short public list: 30 capability claims, each with the
-evidence that would make it PROVEN, and it is where the number on the banner comes from. It asks
+evidence that would make it PROVEN, and the numbers quoted above come from it. It asks
 one question, whether the product's claims are proven on hardware.
 
 [docs/REGISTER.md](docs/REGISTER.md) is the audit ledger: the defect and question rows turned up
@@ -209,7 +210,7 @@ are not, because those are the things the product refuses to ship.
 
 ## Licence
 
-Apache-2.0. Copyright (c) 2026 Nada Ali.
+Apache License 2.0. Copyright 2026 Nada Ali.
 
 In plain words: anyone may use, modify and redistribute this firmware, including in a commercial
 product, as long as they keep the copyright and licence notices, pass on the licence text, keep

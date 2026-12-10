@@ -1,24 +1,27 @@
 /* Qareen install page.
  *
- * The colours are the firmware's own tokens, from
- * components/qareen/src/ui/hb_theme.h, so the page and the device cannot drift:
- * paper 080B09, surface 0C0F0D, surface2 121714, hairline 263029,
- * accent B0FC3A (the single accent, active things only), ink E6F0E4,
- * dim 7E8C82, alert FF6E40, disabled 6B7A70.
- * Rules are one pixel, boxes are hairlines rather than fills, and the accent
- * marks only the thing you are meant to act on.
+ * This page is the identity, not the device, so its ground, ink and accent are
+ * the redesign sheet's own: 0A0C09, EDF2E8, B6FF2E. The firmware keeps its own
+ * tokens in components/qareen/src/ui/hb_theme.h and nothing here borrows them.
+ * Every colour on the page is one of the sheet's: muted 6F7A68 and its two
+ * strokes 1B2618 and 2B3327 for the only fill and the hairlines.
+ *
+ * The structure is Bruce's flasher: header, hero, instructions panel, release,
+ * manufacturer, board, install, footer. The restraint is his too. What is ours:
+ * the mark, the palette, the mono, and one plain sentence above the button
+ * saying that flashing erases the board's settings and its card.
+ *
+ * One filled thing on the page, the install button. The accent is spent there
+ * and nowhere else.
  */
 
 :root {
-  --paper: #080B09;
-  --surface: #0C0F0D;
-  --surface2: #121714;
-  --hair: #263029;
-  --accent: #B0FC3A;
-  --ink: #E6F0E4;
-  --dim: #7E8C82;
-  --alert: #FF6E40;
-  --disabled: #6B7A70;
+  --paper: #0A0C09;    /* the sheet's ground, the mark's interior */
+  --surface: #1B2618;  /* the sheet's darkest stroke, used as its only fill */
+  --hair: #2B3327;     /* the sheet's secondary stroke */
+  --accent: #B6FF2E;
+  --ink: #EDF2E8;
+  --dim: #6F7A68;
 
   --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
   --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -35,36 +38,246 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-main, header, footer { max-width: 46rem; margin: 0 auto; padding: 0 1.25rem; }
+main, .top, footer { max-width: 52rem; margin: 0 auto; padding: 0 1.25rem; }
 
 /* --- header ---------------------------------------------------------- */
 
-header { padding-top: 2.5rem; }
-
-.rail {
-  font: 12px/1.4 var(--mono);
-  letter-spacing: .16em;
-  color: var(--dim);
-  text-transform: uppercase;
-  padding-bottom: .75rem;
-  border-bottom: 1px solid var(--hair);
+.top {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding-top: 1.5rem;
+  padding-bottom: 1.5rem;
 }
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: .8rem;
+  text-decoration: none;
+  margin-right: auto;
+}
+
+.mark { display: block; height: 44px; flex: 0 0 auto; }
+
+/* The ghost is smooth artwork, shown as delivered and never smoothed twice:
+   the file is one reduction of the identity PNG, at its own ratio. */
+.mark img { display: block; height: 100%; width: auto; }
+
+.word {
+  font: 600 1.15rem/1 var(--mono);
+  letter-spacing: .14em;
+  color: var(--ink);
+}
+
+nav { display: flex; gap: 1.5rem; align-items: center; }
+
+nav a {
+  font: 12px/1 var(--mono);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--dim);
+  text-decoration: none;
+  padding: .55rem .8rem;
+  border: 1px solid transparent;
+}
+
+nav a:hover { color: var(--ink); }
+
+nav a[aria-current="page"] { color: var(--ink); border-color: var(--hair); }
+
+.nav-toggle {
+  display: none;
+  font: 12px/1 var(--mono);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--ink);
+  background: none;
+  border: 1px solid var(--hair);
+  border-radius: 0;
+  padding: .6rem .8rem;
+  cursor: pointer;
+}
+
+/* --- hero ------------------------------------------------------------ */
+
+.hero { padding: 1.9rem 0 1.5rem; border-bottom: 1px solid var(--hair); }
 
 h1 {
-  font: 600 2.6rem/1 var(--mono);
-  letter-spacing: .1em;
-  margin: 1.5rem 0 .5rem;
-  padding-left: 1rem;
-  border-left: 3px solid var(--accent);
+  font: 600 2.3rem/1.05 var(--mono);
+  letter-spacing: .06em;
+  margin: 0 0 .7rem;
 }
 
-.sub { color: var(--dim); margin: 0 0 1.75rem; max-width: 34rem; }
+.lede { margin: 0; font-size: 16px; color: var(--ink); max-width: 34rem; }
+
+/* --- sections -------------------------------------------------------- */
+
+section { padding: 1.6rem 0 0; }
+
+h2 {
+  font: 11px/1 var(--mono);
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--dim);
+  margin: 0 0 .7rem;
+  font-weight: 400;
+}
+
+/* The one bordered thing on the page: Bruce's instructions panel, which is
+   where people get stuck, so it keeps its box. */
+.panel {
+  margin-top: 1.6rem;
+  border: 1px solid var(--hair);
+  padding: 1.2rem 1.2rem .9rem;
+}
+
+.panel h2 { margin-bottom: .7rem; }
+
+.panel-line { margin: 0 0 .8rem; font-size: 14px; color: var(--ink); }
+
+.panel ul { margin: 0 0 .8rem; padding-left: 1.1rem; }
+
+.panel li { font-size: 14px; color: var(--ink); margin: .22rem 0; }
+
+.panel code {
+  font: 13px/1.4 var(--mono);
+  color: var(--ink);
+}
+
+/* --- rows of choices ------------------------------------------------- */
+
+.row { display: flex; flex-wrap: wrap; gap: .6rem; }
+
+.choice {
+  font: 13px/1.2 var(--mono);
+  letter-spacing: .06em;
+  color: var(--dim);
+  background: none;
+  border: 1px solid var(--hair);
+  border-radius: 0;
+  padding: .75rem 1rem;
+  cursor: pointer;
+  text-align: left;
+}
+
+.choice b { font-weight: 600; color: var(--ink); margin-left: .45rem; letter-spacing: .02em; }
+
+.choice:hover { color: var(--ink); border-color: var(--ink); }
+
+.choice.is-on { color: var(--ink); border-color: var(--ink); }
+
+.choice:disabled { cursor: default; color: var(--dim); border-color: var(--hair); opacity: .55; }
+
+.choice:disabled:hover { color: var(--dim); border-color: var(--hair); }
+
+.choice:focus-visible,
+.nav-toggle:focus-visible,
+summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+.hint {
+  margin: .6rem 0 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--dim);
+  max-width: 44rem;
+}
+
+/* --- the action ------------------------------------------------------ */
+
+.act { padding-bottom: 2.2rem; }
+
+#install-slot {
+  margin: 0 0 1rem;
+  min-height: 3rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem 1.25rem;
+}
+
+esp-web-install-button button,
+#install-slot button {
+  background: var(--accent);
+  color: var(--paper);
+  border: 1px solid var(--accent);
+  border-radius: 0;
+  padding: .95rem 1.4rem;
+  cursor: pointer;
+  font: 600 13px/1 var(--mono);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+esp-web-install-button button:hover,
+#install-slot button:hover { outline: 1px solid var(--ink); outline-offset: 2px; }
+
+esp-web-install-button [slot="unsupported"],
+esp-web-install-button [slot="not-allowed"] {
+  display: block;
+  color: var(--ink);
+  font: 13px/1.5 var(--mono);
+  padding: .75rem 0;
+}
+
+.beside { margin: 0; font: 13px/1.5 var(--mono); }
+
+.download {
+  font: 13px/1.5 var(--mono);
+  color: var(--ink);
+  text-decoration: none;
+  border-bottom: 1px solid var(--hair);
+  padding-bottom: 1px;
+}
+
+.download:hover { border-bottom-color: var(--ink); }
+
+.browser-line { margin: 0; font-size: 15px; color: var(--ink); }
+
+/* Said once, before anyone commits, in plain words. */
+.consent { margin: 0; font-size: 14px; color: var(--ink); max-width: 44rem; }
+
+/* The notice about the image is a line, not a block: muted, no rule, no box. */
+.notice {
+  margin: 1rem 0 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--dim);
+  max-width: 44rem;
+}
+
+/* --- the rest, folded away ------------------------------------------- */
+
+details {
+  margin: 0 0 1rem;
+  border-top: 1px solid var(--hair);
+  padding-top: 1.25rem;
+}
+
+summary {
+  font: 11px/1.4 var(--mono);
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--dim);
+  cursor: pointer;
+}
+
+summary:hover { color: var(--ink); }
+
+details[open] summary { margin-bottom: 1.25rem; }
+
+.board-line { font: 14px/1.5 var(--mono); color: var(--ink); margin: 0 0 .75rem; }
+
+.board-line b { color: var(--ink); font-weight: 600; letter-spacing: .02em; }
+
+.board-line .profile { color: var(--dim); }
+.board-line .profile::before { content: " \00b7 "; color: var(--hair); }
 
 .meta {
   display: flex;
   flex-wrap: wrap;
   gap: 0 2.5rem;
-  margin: 0 0 2rem;
+  margin: 0 0 1rem;
   padding: .9rem 0;
   border-top: 1px solid var(--hair);
   border-bottom: 1px solid var(--hair);
@@ -80,50 +293,6 @@ h1 {
 }
 
 .meta dd { margin: 0; font: 13px/1 var(--mono); color: var(--ink); }
-
-/* --- sections -------------------------------------------------------- */
-
-section { margin: 2.5rem 0; }
-
-h2 {
-  font: 11px/1 var(--mono);
-  letter-spacing: .16em;
-  text-transform: uppercase;
-  color: var(--dim);
-  margin: 0 0 1rem;
-  padding-bottom: .6rem;
-  border-bottom: 1px solid var(--hair);
-}
-
-label {
-  display: block;
-  font: 11px/1 var(--mono);
-  letter-spacing: .14em;
-  text-transform: uppercase;
-  color: var(--dim);
-  margin-bottom: .5rem;
-}
-
-select {
-  width: 100%;
-  appearance: none;
-  background: var(--surface);
-  color: var(--ink);
-  border: 1px solid var(--hair);
-  border-radius: 0;
-  padding: .8rem .9rem;
-  font: 15px/1.2 var(--mono);
-}
-
-select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-
-.board-line {
-  font: 13px/1.5 var(--mono);
-  color: var(--dim);
-  margin: .75rem 0 0;
-}
-
-.board-line b { color: var(--ink); font-weight: 500; }
 
 /* --- what it writes -------------------------------------------------- */
 
@@ -147,96 +316,99 @@ table.parts td {
   vertical-align: top;
 }
 
-table.parts td.num { color: var(--accent); white-space: nowrap; }
+table.parts td.num { color: var(--ink); white-space: nowrap; }
 
-.facts { font-size: 14px; color: var(--dim); margin: 1rem 0 0; }
+.facts { font-size: 14px; color: var(--ink); margin: 1rem 0 0; }
 .facts b { color: var(--ink); font-weight: 500; }
 
-/* --- install button -------------------------------------------------- */
+/* --- other profiles --------------------------------------------------- */
 
-#install-slot { margin: 1.5rem 0 1rem; min-height: 3rem; }
-
-#install-slot button,
-esp-web-install-button::part(button) {
-  font: 13px/1 var(--mono);
-  letter-spacing: .12em;
+h3 {
+  font: 11px/1 var(--mono);
+  letter-spacing: .16em;
   text-transform: uppercase;
+  color: var(--dim);
+  margin: 2rem 0 .75rem;
+  font-weight: 400;
 }
 
-esp-web-install-button button,
-#install-slot button {
-  background: var(--accent);
-  color: var(--paper);
-  border: 1px solid var(--accent);
-  border-radius: 0;
-  padding: .95rem 1.4rem;
-  cursor: pointer;
-  font: 600 13px/1 var(--mono);
-  letter-spacing: .12em;
-  text-transform: uppercase;
-}
+ul.profiles { padding-left: 1.1rem; margin: 0 0 1rem; }
+ul.profiles li { font-size: 13px; color: var(--ink); margin: .4rem 0; }
+ul.profiles b { color: var(--ink); font-weight: 500; }
 
-esp-web-install-button button:hover,
-#install-slot button:hover { background: #c8ff62; border-color: #c8ff62; }
+/* --- lists, code ------------------------------------------------------ */
 
-esp-web-install-button [slot="unsupported"],
-esp-web-install-button [slot="not-allowed"] {
-  display: block;
-  color: var(--alert);
-  font: 13px/1.5 var(--mono);
-  padding: .75rem 0;
-}
-
-/* --- unsupported ----------------------------------------------------- */
-
-.alert {
-  border-left: 3px solid var(--alert);
-  padding: .6rem 0 .6rem .9rem;
-  margin: 0 0 1rem;
-  color: var(--ink);
-}
-
-.needs { color: var(--dim); font-size: 15px; }
-
-/* --- lists ----------------------------------------------------------- */
+/* Sentence, or label? The muted 6F7A68 measures 4.36:1 on the ground, just under
+ * the 4.5:1 bar for small text, so it is kept for the label-sized things only:
+ * the section heads, the hints, the meta terms, the table headings, the folded
+ * summary, the config id beside the board name and the footer stamps. Anything
+ * that reads as a sentence is ink at 17.3:1. */
 
 ul { padding-left: 1.1rem; }
-li { margin: .35rem 0; color: var(--dim); }
+li { margin: .35rem 0; color: var(--ink); }
 li b, li strong { color: var(--ink); font-weight: 500; }
 
-code {
-  font: 13px/1.4 var(--mono);
-  background: var(--surface2);
-  padding: .1rem .35rem;
-}
+code { font: 13px/1.4 var(--mono); }
 
-pre {
-  background: var(--surface);
-  border: 1px solid var(--hair);
-  padding: .9rem 1rem;
-  overflow-x: auto;
-}
-
-pre code { background: none; padding: 0; }
+/* Nothing on this page is boxed except the instructions panel. The esptool
+   line is a line. */
+pre { padding: 0; margin: 0 0 1rem; overflow-x: auto; }
+pre code { padding: 0; }
 
 /* --- footer ---------------------------------------------------------- */
 
 footer {
-  margin-top: 3.5rem;
-  padding: 1.25rem 1.25rem 3.5rem;
+  padding-top: 1.5rem;
+  padding-bottom: 3.5rem;
   border-top: 1px solid var(--hair);
   font: 12px/1.7 var(--mono);
   color: var(--dim);
 }
 
+footer p { margin: 0 0 .4rem; }
+
 footer a { color: var(--dim); text-decoration-color: var(--hair); }
-footer a:hover { color: var(--accent); }
+footer a:hover { color: var(--ink); }
 
-a { color: var(--accent); }
-
-.status-ok { color: var(--accent); }
-.status-missing { color: var(--alert); }
+a { color: var(--ink); text-decoration-color: var(--hair); }
+a:hover { text-decoration-color: var(--ink); }
 
 @media (prefers-reduced-motion: no-preference) {
-  #install-slot, #panel-unavailable { transition: opacity .12s linear; }
+  #install-slot { transition: opacity .12s linear; }
+}
+
+/* --- narrow screens --------------------------------------------------- */
+
+@media (max-width: 640px) {
+  .top { padding-top: 1rem; padding-bottom: 1rem; }
+  .mark { height: 34px; }
+  .word { font-size: 1rem; }
+  h1 { font-size: 1.9rem; }
+  .hero { padding-top: 1.5rem; }
+  .panel { padding: 1.1rem 1.1rem .9rem; }
+  #install-slot button, esp-web-install-button button { width: 100%; }
+  .row { flex-direction: column; }
+  .choice { width: 100%; }
+  .board-line .profile { display: block; }
+  .board-line .profile::before { content: ""; }
+
+  /* The nav folds to a button, as his does. */
+  .nav-toggle { display: block; }
+  nav {
+    display: none;
+    position: absolute;
+    left: 1.25rem;
+    right: 1.25rem;
+    top: 3.9rem;
+    flex-direction: column;
+    gap: 0;
+    align-items: stretch;
+    background: var(--paper);
+    border: 1px solid var(--hair);
+    z-index: 10;
+  }
+  nav.is-open { display: flex; }
+  nav a { padding: .9rem 1rem; border: 0; border-bottom: 1px solid var(--hair); }
+  nav a:last-child { border-bottom: 0; }
+  nav a[aria-current="page"] { border-color: var(--hair); }
 }

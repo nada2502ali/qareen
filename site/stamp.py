@@ -6,7 +6,7 @@ on, so the number on the page has to be the number in the file. The deploy step
 calls this with the tag it ran on, which is the only place the two can be made to
 agree without a hand edit.
 
-    python3 site/stamp.py site/boards/t-embed-cc1101/manifest.json 0.4.0
+    python3 site/stamp.py site/boards/t-embed-cc1101/manifest.json 0.1.0
 """
 
 import json
