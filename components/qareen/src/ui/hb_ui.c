@@ -365,6 +365,28 @@ static void group_drop_below(lv_obj_t *page)
     }
 }
 
+/* Q524 closed's other half. The rule above drops the page that is being left; this one drops what is not on the glass
+ * at all, which is what the launcher's tiles were on every app page: twelve objects under a hidden page, first in the
+ * ring, so a turn walked rows nobody could see before it reached the page's own first object. The sheet's pages do not
+ * hang off s_app - they are built on the screen, beside it - so no ancestry test can tell the launcher's tiles from
+ * theirs; visibility can. It also decides the page turn: the shell hands a turn up only when the ring is on the
+ * group's edge, and with twelve invisible members ahead of it, it never was. The driven line said so: five presses on
+ * the Sub-GHz page, seq=f,f,f,f,f, turned=0. */
+static void group_drop_hidden(void)
+{
+    lv_group_t *g = hb_ui_group();
+    if (!g) return;
+    for (uint32_t i = lv_group_get_obj_count(g); i > 0; i--) {
+        lv_obj_t *o = lv_group_get_obj_by_index(g, i - 1);
+        if (!o) continue;
+        bool hidden = false;
+        for (lv_obj_t *q = o; q; q = lv_obj_get_parent(q)) {
+            if (lv_obj_has_flag(q, LV_OBJ_FLAG_HIDDEN)) { hidden = true; break; }
+        }
+        if (hidden) lv_group_remove_obj(o);
+    }
+}
+
 void hb_ui_show_home(void)
 {
     /* Leaving by Home is leaving the app, so it is stopped here and every caller
@@ -1401,6 +1423,12 @@ void hb_ui_open_app(const char *id)
      * forty-four frames are 22 px short of the record's three rows, and this draws "BODY 22PX" for each. */
     hb_status_bar_note(hb_app_fit_note());
     page_show(s_app);
+    /* Q524 closed's other half. Leaving by Home dropped the page's rows out of the group; entering an app kept the
+     * launcher's tiles in it, so the ring walked twelve objects nobody could see before it reached the page's first
+     * one, and a page turn - which the shell hands up only when the ring is on the group's edge - could never happen
+     * on any app page. The driven line read it exactly: three presses on the Sub-GHz page, seq=f,f,f over the
+     * launcher's tiles, turned=0, with the page's own anchor still unvisited. The page that is up owns the ring. */
+    group_drop_hidden();
     /* Q614: the body is what a press scrolls, and everything above this line can move the focus after the body's own fit
      * asked for it - the header's back control, the box fitter, the give-back loop's relayout. This is the last moment
      * anything on the page moves, so the body's claim is the one that stands. */
