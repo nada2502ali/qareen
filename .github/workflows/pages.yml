@@ -36,11 +36,11 @@ jobs:
         # the release exists when it runs.
         run: |
           set -e
-          curl -fsSL -o pages/qareen-factory.bin \
+          curl -fsSL -o site/boards/t-embed-cc1101/qareen-factory.bin \
             "${{ github.server_url }}/${{ github.repository }}/releases/download/${GITHUB_REF_NAME}/qareen-factory.bin"
-          test -s pages/qareen-factory.bin
+          test -s site/boards/t-embed-cc1101/qareen-factory.bin
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: pages
+          path: site
       - id: deploy
         uses: actions/deploy-pages@v4
