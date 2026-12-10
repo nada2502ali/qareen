@@ -472,13 +472,25 @@ Two facts that took a build to learn, both now in the code's own comments:
   the shipped modules.
 
 What was proven, and what was not. All five modules build (`./sim/build.sh`, 1,121,759 bytes each,
-`-sSINGLE_FILE=1`), and every one loads, boots past its boot screen and answers `qareen_page()`. The
-Cardputer module was driven with the page's own sequence - `init(240,135)`, `boot()`, 400 ticks of 16 ms,
-then a knob press held past one poll - and the launcher opened `wifi`; its wifi frame was then compared with
-the native renderer's `app wifi` frame on the same board: **61 pixels of 32,400 differ, all of them one
-counter in the body ("6 found" against "0 found", which is the harness's stub scan result and nothing the
-module can have), and the status band is identical.** Nothing was loaded in the published page (the bundle
-has not been re-cut) and nothing has run on hardware.
+`-sSINGLE_FILE=1`). Each one loads, boots past its boot screen and answers `qareen_page()`, and each was
+driven with the page's own sequence - `init(w,h)`, `boot()`, 400 ticks of 16 ms, then a knob press held past
+one poll - which opened `wifi` on every board. Each module's wifi frame was then compared with the native
+renderer's `app wifi` frame for the same board:
+
+| board | panel | pixels differing | where |
+| --- | --- | --- | --- |
+| t-embed-cc1101 | 170x320 | 61 of 54,400 | one counter in the body |
+| t-embed | 170x320 | 61 of 54,400 | one counter in the body |
+| t-display-s3 | 170x320 | 61 of 54,400 | one counter in the body |
+| t-deck | 320x240 | 61 of 76,800 | one counter in the body |
+| cardputer | 240x135 | 61 of 32,400 | one counter in the body |
+
+The differing pixels are one numeric counter in the body - "6 found" in the native frame against "0 found" in
+the module, which is the harness's stub scan result and nothing the module can have - and the status band is
+identical on every board. Frames: `sim-<board>-wifi.png` beside `native-<board>-wifi.png`, the pair stacked
+for cardputer in `sim-vs-native-stack.png`.
+
+Nothing was loaded in the published page (the bundle has not been re-cut) and nothing has run on hardware.
 
 The set that ships from here does not reproduce the five files that were published before it. That is
 expected and it is stated in `site/README.md`: the shipped set is unverifiable, this set is reproducible
