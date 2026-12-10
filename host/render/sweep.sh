@@ -123,6 +123,11 @@ for b in $BOARDS; do
       echo "FAIL $b: scene $s wrote no frame"; fail=$((fail+1))
     fi
   done
+  # This regression needs the framebuffer, not the renderer's description of its widgets.
+  if ! python3 check_strip.py /tmp/hb-render/01-launcher.ppm; then
+    echo "FAIL $b: launcher status strip pixels"
+    fail=$((fail+1))
+  fi
   for f in /tmp/hb-render/*.layout; do
     [ -e "$f" ] || continue
     check "$b $(basename "$f" .layout)" "$f" "${f%.layout}.ppm"
