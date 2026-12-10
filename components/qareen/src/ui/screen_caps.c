@@ -110,6 +110,14 @@ static void claim_row(lv_obj_t *parent, const hb_claim_t *c, bool two_line)
 
     lv_obj_add_flag(r, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(r, claim_open_cb, LV_EVENT_CLICKED, (void *)c->id);
+    /* Q612: the rows were clickable and nothing more, and this file had no lv_group call at all, so on the page that
+     * hides 1106 px on the cardputer a key, an encoder turn and a trackball all reached nothing and the content could
+     * not be scrolled by any input the board declares. A row in the group is the standard path: focus moves, LVGL
+     * scrolls the focused row into view, and the press that moves the page is the one a person presses. */
+    {
+        lv_group_t *g = hb_ui_group();
+        if (g) lv_group_add_obj(g, r);
+    }
 }
 
 /* True when the widest label and the widest state do not fit on one line. */

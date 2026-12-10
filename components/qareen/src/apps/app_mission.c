@@ -651,7 +651,12 @@ static lv_obj_t *view(lv_obj_t *parent)
     lv_obj_add_flag(p, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(p, page_key_cb, LV_EVENT_KEY, NULL);
     {
-        lv_group_t *grp = lv_group_get_default();
+        /* Q613: this asked lv_group_get_default(), and nothing in the tree ever sets that default - the group the
+         * indevs are attached to is hb_ui_group() (hb_ui.c:1503, hb_display_attach_group). So the panel was in a group
+         * no press could reach, on every board: the page keys were wired to a handler nothing delivered to, and the
+         * only reachable object on the page was the header's back control (measured: the reach count equalled the back
+         * control's count on all four boards, and 0 on the cardputer, whose header has no back control). */
+        lv_group_t *grp = hb_ui_group();
         if (grp) lv_group_add_obj(grp, p);
     }
     if (s_first_use) {
