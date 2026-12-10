@@ -8,15 +8,16 @@
 <meta property="og:title" content="Qareen flasher">
 <meta property="og:description" content="Flash the Qareen firmware to an ESP32-S3 board from this browser.">
 <meta property="og:image" content="https://nada2502ali.github.io/qareen/assets/social-preview.png">
+<link rel="icon" href="assets/icon-180.png" type="image/png">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
 <header class="top">
   <div class="wrap top-inner">
-    <a class="brand" href="index.html">
+    <a class="brand" href="index.html" aria-label="Qareen home">
       <span class="mark"><img src="assets/mark.png" alt="" width="170" height="264"></span>
-      <span class="word">QAREEN</span>
     </a>
     <nav id="nav">
       <a href="index.html">Home</a>
@@ -30,6 +31,10 @@
 
 <main class="flash">
   <div class="wrap">
+
+    <figure class="flash-banner">
+      <img src="assets/banner.png" alt="Qareen: a horned ghost lit in green above a bank of circuit traces, the word Qareen and the line portable security platform" width="1600" height="533">
+    </figure>
 
     <div class="flash-head">
       <h1>Flash Qareen</h1>
@@ -74,10 +79,20 @@
         </section>
 
         <section class="step">
-          <h2 class="step-title">Install</h2>
+          <h2 class="step-title">Confirm</h2>
+          <div class="summary" id="summary" hidden>
+            <dl>
+              <div><dt>Board</dt><dd class="summary-value" id="sum-board">&mdash;</dd></div>
+              <div><dt>Version</dt><dd class="summary-value" id="sum-version">&mdash;</dd></div>
+              <div><dt>Image size</dt><dd class="summary-value" id="sum-size">&mdash;</dd></div>
+              <div><dt>SHA-256</dt><dd class="summary-value" id="sum-sha">&mdash;</dd></div>
+              <div><dt>Released</dt><dd class="summary-value" id="sum-date">&mdash;</dd></div>
+            </dl>
+            <p class="summary-warn">Writing erases the board's flash first, so its settings and the
+              card it holds are cleared.</p>
+            <div id="sum-notes"></div>
+          </div>
           <div id="install-slot"></div>
-          <p class="consent">Flashing erases the board's settings and the card it holds, and the
-            installer asks before it starts.</p>
           <p class="notice" id="preflight" hidden></p>
         </section>
 

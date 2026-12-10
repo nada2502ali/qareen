@@ -3,9 +3,23 @@
  * The page reads site/boards.json, and for the picked board it reads that
  * board's ESP Web Tools manifest. The board is chosen in two steps, maker then
  * board, and every step leaves a real choice on screen: there is no state of
- * this page where the thing you came to do is unavailable and unexplained. Everything it shows about the image - the
- * version, the chip family, the files, their flash offsets - comes from the
- * manifest the installer will act on, not from a sentence typed into the HTML.
+ * this page where the thing you came to do is unavailable and unexplained.
+ *
+ * Nothing is selected for you. A board is picked by hand, changing the maker
+ * clears the board that was picked, and the write button is disabled until a
+ * board is chosen, so no one can write an image for a board they are not
+ * looking at.
+ *
+ * The line under the board row is derived from boards.json: the flash class
+ * decides which image a board takes, so the count of boards sharing that image
+ * is counted from the list, and a board's own facts come from its own entry.
+ *
+ * Everything it shows about the image - the version, the chip family, the
+ * files, their flash offsets, their size on the server - comes from the
+ * manifest the installer will act on and from the server itself. The release
+ * date, notes and checksum come from site/release.json, which is the release's
+ * own metadata; where a value is not published the page says so rather than
+ * leaving a blank that reads like a value.
  *
  * Before offering the button it asks the server whether every file the manifest
  * names is really there, and if one is missing it says so above the button
@@ -36,12 +50,25 @@
     imageState: $("image-state"),
     artefact: $("artefact-line"),
     parts: $("parts-body"),
-    profiles: $("profiles")
+    profiles: $("profiles"),
+    summary: $("summary"),
+    sumBoard: $("sum-board"),
+    sumVersion: $("sum-version"),
+    sumSize: $("sum-size"),
+    sumSha: $("sum-sha"),
+    sumDate: $("sum-date"),
+    sumNotes: $("sum-notes")
   };
 
   var HAS_SERIAL = "serial" in navigator;
   var SECURE = window.location.protocol === "https:" ||
     /^(localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname);
+
+  var ALL = [];
+  var AVAILABLE = [];
+  var MAKER = null;
+  var CURRENT = null;
+  var RELEASE = null;
 
   function bytes(n) {
     if (n === null || n === undefined) return "unknown";
@@ -58,7 +85,7 @@
   }
 
   function clear(node) {
-    while (node.firstChild) node.removeChild(node.firstChild);
+    while (node && node.firstChild) node.removeChild(node.firstChild);
   }
 
   /* A HEAD request, because the interesting fact is whether the file the
@@ -90,9 +117,71 @@
     return a;
   }
 
-  /* The install control, or the honest alternative when this browser or this
-   * origin cannot do it. The download link is the same file the installer
-   * fetches: the path the manifest names, resolved beside the manifest. */
+  /* --- the release's own metadata ---------------------------------------
+   * site/release.json carries what a release has and the manifest cannot say:
+   * the date it was cut, the notes for that version, and the size and SHA-256
+   * of each file. Keyed by the file name the manifest names, and also by its
+   * path, so either way of writing it works.
+   */
+  function fileMeta(path) {
+    if (!RELEASE || !RELEASE.files || !path) return null;
+    if (RELEASE.files[path]) return RELEASE.files[path];
+    var base = String(path).split("/").pop();
+    return RELEASE.files[base] || null;
+  }
+
+  function renderNotes(version) {
+    clear(els.sumNotes);
+    var notes = (RELEASE && RELEASE.notes) || [];
+    if (!notes.length) {
+      els.sumNotes.appendChild(el("p",
+        "No release notes are published for this version.", "summary-line"));
+    } else {
+      var ul = el("ul", null, "summary-notes");
+      notes.forEach(function (n) { ul.appendChild(el("li", n)); });
+      els.sumNotes.appendChild(ul);
+    }
+    if (RELEASE && RELEASE.version && version && RELEASE.version !== version) {
+      els.sumNotes.appendChild(el("p",
+        "The release metadata published beside this page is for " + RELEASE.version +
+        ", not for the " + version + " this manifest offers, so read the date and checksum " +
+        "above as unconfirmed for this build.", "summary-line warn"));
+    }
+  }
+
+  /* --- the line under the board row -------------------------------------
+   * Derived from boards.json, not written for one board. The flash size
+   * decides which image a board takes, so the class and the number of boards
+   * in it are counted from the list itself.
+   */
+  function classNote(board) {
+    if (!board || !board.flash_mb) return "";
+    var mb = Number(board.flash_mb) + " MB";
+    var peers = ALL.filter(function (b) {
+      return b.id !== board.id && Number(b.flash_mb) === Number(board.flash_mb);
+    });
+    if (!peers.length) {
+      return "This is the only " + mb + " board in this list, so it takes an image of its own.";
+    }
+    var names = peers.map(function (b) { return b.short || b.name; });
+    return "One " + mb + " image serves this board and the other " + names.length +
+      (names.length === 1 ? " board" : " boards") + " in the " + mb +
+      " class (" + names.join(", ") + "); the board is recognised when it boots.";
+  }
+
+  function renderNote(board) {
+    var text = [];
+    var derived = classNote(board);
+    // If the list carries no flash class for this board, fall back to the
+    // board's own sentence rather than inventing a class for it.
+    if (derived) text.push(derived);
+    else if (board && board.note) text.push(board.note);
+    if (board && board.note_fact) text.push(board.note_fact);
+    els.boardNote.textContent = text.join(" ");
+  }
+
+  /* --- the install control --------------------------------------------- */
+
   function renderInstall(board, firstUrl) {
     clear(els.slot);
 
@@ -100,7 +189,7 @@
       var button = el("esp-web-install-button");
       button.setAttribute("manifest", board.manifest);
       button.innerHTML =
-        '<button slot="activate">Install Qareen</button>' +
+        '<button slot="activate">Write the image</button>' +
         '<span slot="unsupported">This browser cannot flash a board. Use Chrome or Edge on a desktop.</span>' +
         '<span slot="not-allowed">This page has to be served over HTTPS to reach the serial port.</span>';
       els.slot.appendChild(button);
@@ -120,15 +209,68 @@
     if (firstUrl) els.slot.appendChild(downloadLink(firstUrl, "Download the image (.bin)"));
   }
 
+  /* No board chosen: the control is there, visibly disabled, with the reason
+   * beside it. The page never leaves a write button that acts on a board the
+   * visitor is not looking at. */
+  function renderNothingSelected() {
+    clear(els.slot);
+    var b = el("button", "Write the image");
+    b.type = "button";
+    b.disabled = true;
+    els.slot.appendChild(b);
+    els.slot.appendChild(el("p", "Pick a board above first.", "beside"));
+  }
+
+  function clearSelection() {
+    CURRENT = null;
+    els.boardLine.textContent = "";
+    els.boardNote.textContent = "Pick a board above to see which image it takes.";
+    els.summary.hidden = true;
+    clear(els.sumNotes);
+    clear(els.parts);
+    els.version.textContent = "\u2014";
+    els.chip.textContent = "\u2014";
+    els.imageState.textContent = "\u2014";
+    els.imageState.className = "";
+    els.artefact.textContent = "";
+    els.artefact.className = "facts";
+    preflight(null);
+    renderNothingSelected();
+  }
+
+  /* --- the confirmation summary ----------------------------------------
+   * One screen before the write: which board, which version, how big the
+   * image is, what its checksum is, when it was released, and what it clears.
+   */
+  function renderSummary(board, manifest, path) {
+    var version = (manifest && manifest.version) || "unversioned";
+    var meta = fileMeta(path);
+    els.summary.hidden = false;
+    els.sumBoard.textContent = board.name;
+    els.sumVersion.textContent = version;
+    els.sumSize.textContent = "checking the server\u2026";
+    els.sumSize.className = "summary-value";
+    els.sumSha.textContent = (meta && meta.sha256) || "not published";
+    els.sumDate.textContent = (RELEASE && RELEASE.date) || "not published";
+    renderNotes(version);
+  }
+
+  /* --- a board that has an image ---------------------------------------- */
+
   function renderAvailable(board) {
     els.boardLine.innerHTML = "";
     els.boardLine.appendChild(el("b", board.name));
     els.boardLine.appendChild(el("span", board.profile, "profile"));
-    els.boardNote.textContent = board.note || "";
+    renderNote(board);
 
     clear(els.parts);
 
-    return fetch(board.manifest, { cache: "no-store" })
+    // The release metadata is read once, in parallel with the board list; wait
+    // for it so the summary never prints "not published" for a value that is
+    // simply still loading.
+    return releaseReady.then(function () {
+      return fetch(board.manifest, { cache: "no-store" });
+    })
       .then(function (r) {
         if (!r.ok) throw new Error("manifest " + r.status);
         return r.json();
@@ -146,6 +288,8 @@
         // page prints and links is the URL the installer will fetch.
         var base = new URL(board.manifest, window.location.href);
         var urls = parts.map(function (part) { return new URL(part.path, base).href; });
+
+        renderSummary(board, manifest, parts[0] ? parts[0].path : "");
 
         var checks = parts.map(function (part, i) {
           var row = el("tr");
@@ -170,6 +314,17 @@
 
         return Promise.all(checks).then(function (infos) {
           var missing = infos.filter(function (i) { return !i; }).length;
+
+          // The summary's size is the size of the file the installer fetches,
+          // measured on the server, not a number copied into the page.
+          var first = infos[0];
+          if (first) {
+            els.sumSize.textContent = bytes(first.size);
+          } else {
+            els.sumSize.textContent = "not on this server";
+            els.sumSize.className = "summary-value missing";
+          }
+
           if (missing === infos.length) {
             els.imageState.textContent = "missing";
             els.imageState.className = "status-missing";
@@ -200,6 +355,7 @@
         });
       })
       .catch(function (err) {
+        els.summary.hidden = true;
         els.imageState.textContent = "manifest unreadable";
         els.imageState.className = "status-missing";
         els.artefact.className = "facts status-missing";
@@ -214,6 +370,7 @@
 
   function renderNoImage(board) {
     els.boardLine.textContent = "No image is published for any board profile yet.";
+    els.summary.hidden = true;
     els.imageState.textContent = "none";
     els.imageState.className = "status-missing";
     clear(els.slot);
@@ -242,7 +399,8 @@
     els.boardLine.innerHTML = "";
     els.boardLine.appendChild(el("b", board.name));
     els.boardLine.appendChild(el("span", board.profile, "profile"));
-    els.boardNote.textContent = board.note || "";
+    renderNote(board);
+    els.summary.hidden = true;
     clear(els.slot);
     clear(els.parts);
     els.version.textContent = "no build";
@@ -257,13 +415,11 @@
 
   /* --- the picker ------------------------------------------------------
    * Maker, then board, both as rows of real buttons. The rows are built from
-   * boards.json so a board the builder adds needs no change here.
+   * boards.json so a board the builder adds needs no change here. A maker
+   * change clears the board that was picked: the note, the summary and the
+   * write button all describe the board that is actually selected, and with
+   * nothing selected there is nothing to write.
    */
-
-  var ALL = [];
-  var AVAILABLE = [];
-  var MAKER = null;
-  var CURRENT = null;
 
   function renderMakers() {
     clear(els.makers);
@@ -278,6 +434,7 @@
       if (m === MAKER) b.classList.add("is-on");
       b.addEventListener("click", function () {
         MAKER = m;
+        clearSelection();
         renderMakers();
         renderDevices();
       });
@@ -294,6 +451,8 @@
         if (CURRENT && board.id === CURRENT.id) {
           b.classList.add("is-on");
           b.setAttribute("aria-pressed", "true");
+        } else {
+          b.setAttribute("aria-pressed", "false");
         }
         b.addEventListener("click", function () {
           pick(ALL, board);
@@ -314,6 +473,13 @@
     });
   }
 
+  /* The release's own metadata is optional: a page with no release.json still
+   * works and says the date, the notes and the checksum are not published. */
+  var releaseReady = fetch("release.json", { cache: "no-store" })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .catch(function () { return null; })
+    .then(function (data) { RELEASE = data || null; });
+
   fetch("boards.json", { cache: "no-store" })
     .then(function (r) { return r.json(); })
     .then(function (data) {
@@ -328,11 +494,20 @@
         return;
       }
 
+      // A maker is shown, but no board is chosen for the visitor.
       MAKER = AVAILABLE[0].maker;
       renderDownloadModes();
       renderMakers();
-      pick(ALL, AVAILABLE[0]);
       renderDevices();
+      clearSelection();
+
+      // The release chip can say which version is published before a board is
+      // chosen; the manifest's own version replaces it as soon as one is.
+      return releaseReady.then(function () {
+        if (!CURRENT && RELEASE && RELEASE.version) {
+          els.relVersion.textContent = RELEASE.version;
+        }
+      });
     })
     .catch(function (err) {
       els.boardLine.textContent = "site/boards.json could not be read (" + err.message + ").";
@@ -345,4 +520,3 @@
         "what it would write.");
     });
 })();
-

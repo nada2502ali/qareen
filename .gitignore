@@ -33,8 +33,3 @@ build4/
 # time (see .github/workflows/pages.yml). A 1.4 MB build artefact does not belong in the
 # tree, and the file that ships has to be the file the release names.
 site/boards/*/qareen-factory.bin
-
-# a tool's output and the dead page directory: neither is source, neither is read by a gate
-/graphify-out/
-/pages/
-build8/

@@ -18,7 +18,12 @@
   --hair: #2B3327;
   --accent: #B6FF2E;
   --ink: #EDF2E8;
-  --dim: #6F7A68;
+  /* The sheet's muted is 6F7A68, which measures 4.36:1 on the ground: under the
+     4.5:1 floor for text at the sizes it is used here. Five percent toward the
+     ink gives 75806E at 4.74:1, the same hue one step up. The sheet value is
+     kept for hairlines and underlines, which are not read. */
+  --dim: #75806E;
+  --dim-line: #6F7A68;
 
   --serif: ui-serif, "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
   --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
@@ -78,12 +83,6 @@ body {
    the file is one reduction of the identity PNG, at its own ratio. */
 .mark img { display: block; height: 100%; width: auto; }
 
-.word {
-  font: 700 1rem/1 var(--mono);
-  letter-spacing: .18em;
-  color: var(--ink);
-}
-
 nav { display: flex; gap: var(--s1); align-items: center; }
 
 nav a {
@@ -142,7 +141,7 @@ h3 {
 
 p { margin: 0 0 var(--s2); }
 
-a { color: var(--ink); text-decoration-color: var(--dim); }
+a { color: var(--ink); text-decoration-color: var(--dim-line); }
 a:hover { text-decoration-color: var(--ink); }
 
 .label {
@@ -157,35 +156,32 @@ a:hover { text-decoration-color: var(--ink); }
 
 /* --- hero ------------------------------------------------------------ */
 
-.hero { padding: var(--s7) 0 var(--s6); }
+.hero { padding: var(--s6) 0 var(--s6); }
 
-.hero-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr);
-  gap: var(--s6);
-  align-items: center;
-}
+/* The banner is the owner's artwork, placed whole: one reduction to the width
+   of the column, a hairline so it reads as a picture rather than as a panel,
+   and no word set beside it, because it carries its own. */
+.hero-banner, .flash-banner { margin: 0 0 var(--s5); }
 
-.hero-lockup { display: flex; align-items: center; gap: var(--s2); margin-bottom: var(--s4); }
-
-.hero-lockup .mark { height: 62px; }
-
-.hero-lockup .word { font-size: 1.6rem; }
-
-.hero-visual { display: flex; justify-content: center; }
-
-.screen-frame {
+.hero-banner img, .flash-banner img {
   display: block;
+  width: 100%;
+  height: auto;
   border: 1px solid var(--hair);
-  border-radius: 6px;
-  overflow: hidden;
-  background: var(--paper);
-  line-height: 0;
+  border-radius: 3px;
 }
 
-.screen-frame img { display: block; width: 100%; height: auto; }
+.hero h1 { max-width: 44rem; }
 
-.hero-visual .screen-frame { width: min(100%, 21rem); }
+/* The artwork is a render, and the page says so where the render is, not in a
+   footnote. */
+.render-note {
+  margin: var(--s2) 0 0;
+  font-size: .875rem;
+  line-height: 1.5;
+  color: var(--ink);
+  text-align: left;
+}
 
 .status-line {
   margin: var(--s4) 0 0;
@@ -219,25 +215,6 @@ a:hover { text-decoration-color: var(--ink); }
   color: var(--accent);
   display: block;
   margin-bottom: var(--s2);
-}
-
-/* --- screens --------------------------------------------------------- */
-
-.screens {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: var(--s3);
-  margin-top: var(--s4);
-}
-
-.screens figure { margin: 0; }
-
-.screens figcaption {
-  font: 11px/1.4 var(--mono);
-  letter-spacing: .12em;
-  text-transform: uppercase;
-  color: var(--dim);
-  margin-top: var(--s2);
 }
 
 /* --- call to action -------------------------------------------------- */
@@ -281,7 +258,7 @@ footer.band { border-bottom: 0; }
 
 .foot-inner p { margin: 0; }
 
-footer a { color: var(--ink); text-decoration-color: var(--dim); }
+footer a { color: var(--ink); text-decoration-color: var(--dim-line); }
 footer a:hover { text-decoration-color: var(--ink); }
 
 /* ====================================================================
@@ -350,7 +327,7 @@ h2.step-title {
 
 .choice b { font: 600 13px/1 var(--mono); letter-spacing: .01em; margin-left: .4rem; }
 
-.choice:hover { border-color: var(--dim); }
+.choice:hover { border-color: var(--dim-line); }
 
 .choice.is-on { background: var(--accent); border-color: var(--accent); color: var(--paper); }
 
@@ -408,6 +385,17 @@ esp-web-install-button button,
 esp-web-install-button button:hover,
 #install-slot button:hover { filter: brightness(1.06); }
 
+/* Nothing selected: the control is visible and disabled, so it is obvious the
+   page will not write anything until a board is chosen. */
+#install-slot button:disabled,
+esp-web-install-button button:disabled {
+  background: none;
+  color: var(--dim);
+  border: 1px dashed var(--hair);
+  cursor: default;
+  filter: none;
+}
+
 esp-web-install-button [slot="unsupported"],
 esp-web-install-button [slot="not-allowed"] {
   display: block;
@@ -422,13 +410,67 @@ esp-web-install-button [slot="not-allowed"] {
   font-size: .875rem;
   color: var(--ink);
   text-decoration: none;
-  border-bottom: 1px solid var(--dim);
+  border-bottom: 1px solid var(--dim-line);
   padding-bottom: 1px;
 }
 
 .download:hover { border-bottom-color: var(--ink); }
 
 .browser-line { margin: 0; font-size: .9375rem; color: var(--ink); }
+
+/* --- the confirmation, before the write ------------------------------- */
+
+.summary {
+  border: 1px solid var(--hair);
+  border-radius: 3px;
+  padding: var(--s3);
+  margin: 0 0 var(--s3);
+  max-width: 44rem;
+}
+
+.summary dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: var(--s2) var(--s3);
+}
+
+.summary dl > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+
+.summary dt {
+  font: 11px/1.4 var(--mono);
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+.summary-value {
+  margin: 0;
+  font: 13px/1.5 var(--mono);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.summary-value.missing { color: var(--ink); border-bottom: 1px dotted var(--dim-line); }
+
+.summary-warn {
+  margin: var(--s3) 0 0;
+  padding-top: var(--s2);
+  border-top: 1px solid var(--hair);
+  font-size: .9375rem;
+  line-height: 1.55;
+  color: var(--ink);
+}
+
+#sum-notes:not(:empty) { margin-top: var(--s2); }
+
+ul.summary-notes { margin: 0; padding-left: 1.15rem; }
+
+ul.summary-notes li { font-size: .9375rem; line-height: 1.55; color: var(--ink); }
+
+.summary-line { margin: 0; font-size: .9375rem; line-height: 1.55; color: var(--ink); }
+
+.summary-line.warn { border-left: 2px solid var(--accent); padding-left: var(--s2); }
 
 .consent { margin: 0; font-size: .9375rem; line-height: 1.55; color: var(--ink); max-width: 44rem; }
 
@@ -529,21 +571,13 @@ pre code { padding: 0; }
 /* --- narrow screens --------------------------------------------------- */
 
 @media (max-width: 900px) {
-  .hero-grid { grid-template-columns: minmax(0, 1fr); gap: var(--s5); }
-  /* The top bar already carries the mark on a narrow screen. */
-  .hero-lockup { display: none; }
-  .hero-visual { order: -1; }
-  .hero-visual .screen-frame { width: min(100%, 16rem); }
   .blocks { grid-template-columns: minmax(0, 1fr); gap: var(--s4); }
-  .screens { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .flash-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "howto" "flow"; gap: var(--s4); }
 }
 
 @media (max-width: 700px) {
-  .hero { padding: var(--s5) 0 var(--s4); }
-  .hero-lockup .mark { height: 48px; }
-  .hero-lockup .word { font-size: 1.25rem; }
-  .screens { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hero { padding: var(--s4) 0 var(--s4); }
+  .hero-banner, .flash-banner { margin-bottom: var(--s4); }
   .row { flex-direction: column; }
   .choice { width: 100%; }
   #install-slot button, esp-web-install-button button { width: 100%; }
