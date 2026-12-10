@@ -20,7 +20,7 @@ import re
 s = open("Makefile", encoding="utf-8").read()
 block = s.split("GATES :=", 1)[1].split("\n\n", 1)[0]
 items = re.findall(r'(\S+)="([^"]*)"', block)
-print(" ".join('%s="%s"' % (k, v) for k, v in items if k not in ("protected", "sweep", "device-build", "negative-controls-a", "negative-controls-b")))
+print(" ".join('%s="%s"' % (k, v) for k, v in items if k not in ("protected", "device-build", "negative-controls-a", "negative-controls-b")))
 PYFAST
 )
 # The code graph is built by Joern, which is not on every box, so its age is reported rather than enforced: a gate

@@ -2820,7 +2820,13 @@ int main(int argc, char **argv)
             // With the chart fixture on, give the signal trace a few polls to fill.
             settle(getenv("HB_FAKE_APS") ? 2600 : 600);
             if (getenv("HB_DRIVE")) drive_probe(SCENES[i].name);
-            s_shell = SCENES[i].app ? "app"
+            /* A fixture is not an application frame, and the record has to say so: 90-body-handoff and 91-body-only
+             * are built by this harness and by no app, and one of them exists precisely because the product cannot
+             * show a page with no chrome. Filed as "app", the record made check_back demand a back control on the two
+             * pages that were built to have none - five boards failing on one fixture defect. The kind is the
+             * harness's fact, not the checker's guess. */
+            s_shell = (SCENES[i].app && SCENES[i].app[0] == '\x01') ? "fixture"
+                     : SCENES[i].app ? "app"
                      : SCENES[i].intro ? "boot"
                      : SCENES[i].settings ? "settings"
                      : SCENES[i].caps ? "caps" : "launcher";
