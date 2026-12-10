@@ -356,3 +356,65 @@ the hook refuses, fix the tree and push again; there is no state in which pushin
 Two things this does not do. It does not run on the host's compiler, so a host-only defect still needs the
 fast set. And it does not run the device binary: a build proves the tree compiles for the target, not that
 the target behaves, and there is no board here to prove the second.
+
+## The driven record: how to ask a page a question (2026-12-10)
+
+A frame says what a page looks like. It does not say what a turn, a press or a key does, and the question
+"can a person reach this" is answered by driving the page and reading what happened. This is the interface
+to that driver, because a token set that lives in a message drifts: two people write sequences against it
+and one of them is wrong.
+
+**Run one.** `HB_DRIVE=<n>` presses n times; `HB_DRIVE_SEQ=<steps>` sends an explicit sequence, and its
+step count becomes the press count. `HB_DRIVE_TICKS=<n>` overrides how many handler passes the drive gets
+(the default is `n*12+40`, which is more than a tap needs and enough for a hold).
+
+**The steps are named.** A sequence is comma separated, and each name is translated into the input the
+board actually has:
+
+| name | rotary board (encoder) | keypad board |
+| --- | --- | --- |
+| `next` | one detent forward | the NEXT key |
+| `prev` | one detent back | the PREV key |
+| `enter` | a press | a press |
+| `back` | the back key | the back key |
+| any single character | itself | itself |
+
+`HB_DRIVE_KEY=<name>` takes the same names for the single-key form (`HB_DRIVE=3 HB_DRIVE_KEY=prev`).
+A run of characters with no comma is a run of steps, so `HB_DRIVE_SEQ='>>>'` still means three detents.
+A name the probe cannot translate is recorded as `name(?)` and is not sent, so a typo is visible in the
+record instead of reaching the page as a space.
+
+**The two paths are not the same path, and this is the part that costs a day if it is assumed.** On a
+keypad board LVGL consumes NEXT and PREV for focus movement before any object sees them
+(`indev/lv_indev.c:766-779`: LV_KEY_NEXT goes to `lv_group_focus_next`, never to `lv_group_send_data`). A
+detent in navigate mode does the same (`lv_indev.c:1073-1090`). So a page object that owns a key handler
+"on NEXT" cannot be reached by any board's real input. What a page can act on is the turn the reader
+offers it: `hb_input_indev.c`'s `HB_RK_NEXT` path tries the focused object's scroll, then
+`hb_app_page_turn(+1)` when the ring is at the body's edge, then focus movement. A page that turns
+implements `hb_app_page_turn`, and the drive line counts those turns in `turned=`.
+
+**The record.** One line per run, appended to `/tmp/hb-render/drive.txt`; the group order line goes to
+`/tmp/hb-render/group.txt` in its own file on purpose. The fields a check reads:
+
+- `scene`, `board`, `input` (keypad, encoder or none), `delivered=<got>/<want>` (a short count is a silence,
+  not a page with nothing left), `key` (the first step's kind), `keys` (the steps asked for, in order),
+  `n` (the press count).
+- `before`, `after` (the body's scroll offset), `fy0`, `fy` (the focused object's y), `bodyh`.
+- `what` (scrolled, page, focus, nothing, silence), `scrolled`, `page`, `focus`, `focus_visible`, `ring`
+  (body, back, other or none).
+- `seq` (per press: `+N` a body move, `f` a focus step, and the count of presses that did nothing),
+  `moved`, `stepped`, `turned`, `idle`.
+- `clicks_sent`, `clicks_dropped` (Q702's instrument: a press that reached the button's callback, and one
+  the deferred path refused because the object was gone).
+
+**Two worked examples.**
+
+    HB_DRIVE_SEQ='next,enter,prev' HB_BOARD=cardputer ./render app subghz
+    -> keys=next,enter,prev delivered=3/3 input=keypad key=next
+
+    HB_DRIVE_SEQ='next,enter,next' HB_BOARD=t-embed-cc1101 ./render app subghz
+    -> keys=next,enter,next delivered=3/3 input=encoder key=detent
+
+A page that turns both ways reads `turned=2` on the second line. `HB_ALLOW_DIRTY=1` is for a hand run on a
+tree with uncommitted changes: the binary refuses to write a record it cannot name a commit for, which is
+the same rule as everywhere else here.
