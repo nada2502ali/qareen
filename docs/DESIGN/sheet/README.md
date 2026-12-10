@@ -1,0 +1,33 @@
+# The approved screen set
+
+This directory is the design sheet the launcher is being built against, kept in
+the tree so a screen can be checked against it without a browser and a link that
+may have expired.
+
+- Hosted page: https://files.instinct.com/rpqq7ztsuqvh-qareen-redesign-one-knob-no-lies
+- File: file-01M9DK50VWTSFW6XRXB96P274N, generation 40, revision
+  filerevision-01M9FMPTVGXTW2GZWRQ1A52TX, 35 screens, approved by the owner on
+  2026-12-10 ("الشيت اللى انت باعته ممتاز اعتمده").
+- `src/` is the sheet's own source, restored from that revision: `screens.ts`
+  holds every screen and every string on it, `App.tsx` the frame composition,
+  `style.css` the metrics, `register.ts` the defect register the sheet answers.
+
+## The PNGs
+
+One file per screen, `NN-name.png`, 170 x 320 - the panel, at its own size, not a
+scaled picture. They are rendered from `src/` by `render.sh`, in the same
+Chromium the hosted page draws in, so the geometry is the sheet's geometry.
+
+One difference worth knowing: the sheet sets its type in the browser's monospace
+face, and this machine does not have the face the hosted page was drawn in, so a
+line of body text can break a word earlier or later here than it does on the
+hosted page. The words, the boxes, the icons and the selection are the sheet's.
+Where a PNG and the hosted page disagree about a line break, the page is right.
+
+## What it is for
+
+A screen rebuilt to this sheet is checked against its PNG frame by frame. It is
+not a style guide and it is not a mock: it is the approved drawing of the thing
+the firmware has to become, and a screen that cannot be drawn this way because
+the tree lacks the capability says so on its own glass rather than changing the
+drawing.
