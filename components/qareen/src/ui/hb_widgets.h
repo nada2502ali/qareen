@@ -77,6 +77,11 @@ lv_obj_t *hb_button(lv_obj_t *parent, const char *text, uint32_t color,
  * and it must never hang off the edge, so the label size is what gives way, not the line. */
 lv_obj_t *hb_button_sm(lv_obj_t *parent, const char *text, uint32_t color,
                        lv_event_cb_t cb, void *user);
+/* The page's actions join the input group after its rows: the default order is body first, actions last. Called by
+ * the page assembler once the body is built, so a page does not repeat the rule and build order cannot decide it. */
+void hb_actions_join_group(lv_obj_t *bar);
+/* Cleared when a page build begins, so a bar can only be joined by the build that made it. */
+void hb_app_page_bar_forget(void);
 lv_obj_t *hb_kv_row(lv_obj_t *parent, const char *key, const char *value, uint32_t vcolor);
 lv_obj_t *hb_gauge(lv_obj_t *parent, int w, const char *label, const char *value,
                    int pct, uint32_t color);

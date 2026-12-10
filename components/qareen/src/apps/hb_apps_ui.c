@@ -252,6 +252,15 @@ int hb_app_row_h(void)
 
 static lv_obj_t *s_bar;   /* Item 10: the action bar of the page being built, for the record's cell list */
 
+/* The bar belongs to the build that made it and to nothing else. It was a static pointer with no owner, so a page
+ * that builds no bar (the IR and Sub-GHz pages) was joined with the bar of the page before it - freed memory - and
+ * the press that opened it crashed. The pointer is cleared when a page build begins and consumed when the page's
+ * actions are joined, so it can only ever name a bar built in this build. */
+void hb_app_page_bar_forget(void)
+{
+    s_bar = NULL;
+}
+
 lv_obj_t *hb_app_bar(lv_obj_t *parent)
 {
     /* A row of buttons is not a line of text: it does not shrink, so a fourth
@@ -644,6 +653,20 @@ static void measure_column(lv_obj_t *body, int32_t limit, int32_t gap,
  * The handoff is the input layer's (hb_input_indev.c, scroll_focused): while the body can still scroll, the press
  * scrolls it; once it cannot, the press moves the focus as it always has, so a page can be read to the bottom and then
  * stepped onto the row under it. Nothing is ever trapped inside a body. */
+static void page_actions_join(lv_obj_t *body);
+
+/* The page's actions join after its rows, once, from the bar this build made. The pointer is consumed: a page that
+ * builds no bar joins nothing, which is the truth about it. */
+static void page_actions_join(lv_obj_t *body)
+{
+    (void)body;
+    lv_obj_t *bar = s_bar;
+    s_bar = NULL;
+    if (!bar) return;
+    if (!lv_obj_is_valid(bar)) return;
+    hb_actions_join_group(bar);
+}
+
 static void body_make_reachable(lv_obj_t *body)
 {
     if (!body) return;
@@ -654,6 +677,10 @@ static void body_make_reachable(lv_obj_t *body)
     lv_group_t *g = hb_ui_group();
     if (g && lv_obj_get_group(body) == NULL) lv_group_add_obj(g, body);
     if (g) lv_group_focus_obj(body);
+    /* A body joins the group in more than one place - the fit, a re-fit and the claim - and every one of them is a
+     * moment the page's actions must end up after it. The order is asked for again here rather than assumed to have
+     * survived the last one. */
+    page_actions_join(body);
 }
 
 /* Q617: one function, one moment, one answer, for the two facts the record makes about a body: how many pixels of its
@@ -728,6 +755,7 @@ void hb_app_measure_overflow(lv_obj_t *container)
     s_rows_drawn = (int)fit;
     s_rows_total = (int)vis;
     body_make_reachable(container);
+    page_actions_join(container);
 }
 
 /* Q614: the page's body is the thing a press scrolls, so it has to be the focused object once the page is built. A page
@@ -752,9 +780,25 @@ void hb_app_body_claim_focus(void)
     if (lv_obj_get_scroll_dir(s_body) & LV_DIR_VER) lv_obj_add_flag(s_body, LV_OBJ_FLAG_SCROLL_WITH_ARROW);
     if (lv_obj_get_group(s_body) == NULL) lv_group_add_obj(g, s_body);
     lv_group_focus_obj(s_body);
+    /* The body has just joined the group, and the page's actions belong after it. This is the last moment anything on
+     * the page moves, so it is also the last moment the order can be made true. */
+    page_actions_join(s_body);
 }
 
+/* The fit has four ways to end - a paragraph, a body with no room for a row, a body that fits its region exactly, and
+ * a body that scrolls - and the page's actions must be joined on every one of them. They were joined on two, so half
+ * the pages kept the order the build happened to produce: the ble page ends on "fits its region exactly" and its
+ * action was still wherever it was constructed. One exit is the only version of this that stays true when a fifth
+ * branch is added. */
+static void body_fit(lv_obj_t *body);
+
 void hb_app_body_fit(lv_obj_t *body)
+{
+    body_fit(body);
+    page_actions_join(body);
+}
+
+static void body_fit(lv_obj_t *body)
 {
     /* Q397: the record asks this body for its drawn offset at frame time. */
     track_body(body);

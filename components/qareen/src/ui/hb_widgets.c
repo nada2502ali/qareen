@@ -972,10 +972,27 @@ static void button_key_cb(lv_event_t *e)
     lv_event_send(lv_event_get_target(e), LV_EVENT_CLICKED, NULL);
 }
 
-static void button_join_group(lv_obj_t *b)
+/* The page's actions join the group last, when the page says so, not when they are built. Build order is an accident
+ * of code, and a page whose first turn lands on its action spends every page's first input on nothing. The default
+ * order is body rows first, actions last, and a page that declares nothing gets it. */
+void hb_actions_join_group(lv_obj_t *bar)
 {
     lv_group_t *g = hb_ui_group();
-    if (g && lv_obj_get_group(b) == NULL) lv_group_add_obj(g, b);
+    if (!g || !bar) return;
+    /* The page's exit stays the last thing in the cycle. It is chrome, not an action of the page, and it was the last
+     * object a person reached before this order existed; the actions go in front of it rather than after it. */
+    lv_obj_t *back = hb_ui_back_object();
+    const bool back_in = back && lv_obj_get_group(back) == g;
+    if (back_in) lv_group_remove_obj(back);
+    const uint32_t n = lv_obj_get_child_count(bar);
+    for (uint32_t i = 0; i < n; i++) {
+        lv_obj_t *c = lv_obj_get_child(bar, i);
+        if (!c || !lv_obj_has_flag(c, LV_OBJ_FLAG_CLICKABLE)) continue;
+        /* Move, not add: the button joined the group when it was built, and this is the page saying where it belongs. */
+        if (lv_obj_get_group(c) == g) lv_group_remove_obj(c);
+        lv_group_add_obj(g, c);
+    }
+    if (back_in) lv_group_add_obj(g, back);
 }
 
 lv_obj_t *hb_button(lv_obj_t *parent, const char *text, uint32_t color,
@@ -1001,7 +1018,11 @@ lv_obj_t *hb_button(lv_obj_t *parent, const char *text, uint32_t color,
         /* A focus ring the person can see: the row keeps its own, and a button that takes focus without one reads as
          * nothing happening when a detent lands on it. */
         lv_obj_set_style_border_width(b, 2, LV_STATE_FOCUSED);
-        button_join_group(b);
+        /* A control that lives inside a row - the settings page's toggles - is reachable from the turn it is built on,
+         * because no page assembler knows about it: it is not a page action and has no bar to be declared in. A bar's
+         * buttons are moved to their declared place at the end of the build (hb_actions_join_group). */
+        lv_group_t *g = hb_ui_group();
+        if (g && lv_obj_get_group(b) == NULL) lv_group_add_obj(g, b);
     }
     return b;
 }
@@ -1033,7 +1054,11 @@ lv_obj_t *hb_button_sm(lv_obj_t *parent, const char *text, uint32_t color,
         /* A focus ring the person can see: the row keeps its own, and a button that takes focus without one reads as
          * nothing happening when a detent lands on it. */
         lv_obj_set_style_border_width(b, 2, LV_STATE_FOCUSED);
-        button_join_group(b);
+        /* A control that lives inside a row - the settings page's toggles - is reachable from the turn it is built on,
+         * because no page assembler knows about it: it is not a page action and has no bar to be declared in. A bar's
+         * buttons are moved to their declared place at the end of the build (hb_actions_join_group). */
+        lv_group_t *g = hb_ui_group();
+        if (g && lv_obj_get_group(b) == NULL) lv_group_add_obj(g, b);
     }
     return b;
 }

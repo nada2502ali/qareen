@@ -1264,6 +1264,7 @@ void hb_ui_open_app(const char *id)
      * with no size, and a button bar that wraps measured itself as one row. */
     page_show(s_app);
     lv_obj_update_layout(s_app);
+    hb_app_page_bar_forget();     /* the bar of the page that is leaving is not this page's */
     if (app->view) app->view(s_app_workspace);
     lv_obj_update_layout(s_app_workspace);
     fit_boxes(s_app_workspace);
