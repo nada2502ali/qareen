@@ -283,11 +283,24 @@ void hb_screen_lock_build(lv_obj_t *parent, bool set_mode) { build(parent, set_m
 // For the harness: feed the pad the same events a knob produces.
 /* Put the cursor back on the pad. The lock page focuses it when it builds, but the shell attaches
  * the group afterwards, which leaves nothing focused - and a group with no focused object delivers
- * a turn to nobody, so the screen takes no input (Q635). */
+ * a turn to nobody, so the screen takes no input ((Q635, closed)). */
 void hb_lock_ui_focus(void)
 {
     lv_group_t *g = hb_ui_group();
     if (g && s_padobj) { lv_group_focus_obj(s_padobj); lv_group_set_editing(g, true); }
+}
+
+/* The pad's state, so a check can assert what a person would see rather than that some pixels
+ * changed: the digits, and which one the cursor is on. A repaint of a highlight is not a digit
+ * turning, and 155 pixels cannot tell the two apart (Q635's own lesson, one level down). */
+void hb_lock_ui_state(char *digits, size_t n, int *cur)
+{
+    if (digits && n) {
+        size_t k = 0;
+        for (int i = 0; i < DIGITS && k + 1 < n; i++) digits[k++] = (char)('0' + s_pad.d[i]);
+        digits[k] = 0;
+    }
+    if (cur) *cur = s_pad.cur;
 }
 
 void hb_lock_ui_key(uint32_t key)

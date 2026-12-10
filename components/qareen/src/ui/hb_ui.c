@@ -1576,7 +1576,7 @@ void hb_ui_init(void)
      * lock showing, this focused a tile behind the overlay: the lock page had already put the cursor
      * on its own pad (screen_lock.c), and this took it away to an object the overlay hides, so LVGL
      * delivered every turn and press to something invisible and the screen took no input at all
-     * (Q635). The lock page owns its own focus. */
+     * ((Q635, closed)). The lock page owns its own focus. */
     if (locked) hb_lock_ui_focus();
     else {
         lv_obj_t *first = hb_screen_home_first();

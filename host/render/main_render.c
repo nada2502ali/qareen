@@ -2044,6 +2044,9 @@ int main(int argc, char **argv)
             printf("FAIL drivehash names app '%s' and the page that drew is '%s'\n", want_page, hb_ui_current_app());
             return 1;
         }
+        char pin0[8] = "";
+        int cur0 = -1;
+        if (lock_page) hb_lock_ui_state(pin0, sizeof pin0, &cur0);
         const uint32_t h0 = fb_hash();
         const size_t npx = (size_t)W * H;
         uint32_t *f0 = (uint32_t *)lv_malloc(npx * 4);
@@ -2060,9 +2063,14 @@ int main(int argc, char **argv)
             lv_free(f0);
         }
         dump("drivehash-after");
-        printf("drivehash|scene=%s|board=%s|hash_before=%08x|hash_after=%08x|changed=%s|px_diff=%d|px_total=%ld\n",
+        /* The state, not only the pixels: on the lock the question is whether the digit the cursor is
+         * on changed, and a highlight repaint is indistinguishable from that in a pixel count. */
+        char pin1[8] = "";
+        int cur1 = -1;
+        if (lock_page) hb_lock_ui_state(pin1, sizeof pin1, &cur1);
+        printf("drivehash|scene=%s|board=%s|hash_before=%08x|hash_after=%08x|changed=%s|px_diff=%d|px_total=%ld|pin_before=%s|pin_after=%s|cur_before=%d|cur_after=%d\n",
                argv[2], getenv("HB_BOARD") ? getenv("HB_BOARD") : "?", (unsigned)h0, (unsigned)h1,
-               h0 == h1 ? "no" : "yes", diff, (long)npx);
+               h0 == h1 ? "no" : "yes", diff, (long)npx, pin0, pin1, cur0, cur1);
         return 0;
     }
 
@@ -2070,7 +2078,7 @@ int main(int argc, char **argv)
     // and then driven through the input device, not through hb_lock_ui_key(). The "lock" scene below
     // called hb_ui_show_lock() directly and then fed the pad itself, so it certified a screen whose
     // focus the boot path had already taken: the same instrument-driving-the-thing-it-measures defect
-    // as the composite frame (Q635).
+    // as the composite frame ((Q635, closed)).
     if (argc > 1 && !strcmp(argv[1], "lockboot")) {
         hb_lock_set_fake(true);
         hb_ui_init();

@@ -155,16 +155,20 @@ def lock_runs(board):
     if got != want or want <= 0:
         fails.append(f"{board} lock: the detent never reached the input device (delivered={got}/{want})")
         return fails
-    if int(detent.get("px_diff", "0") or 0) <= 0:
-        fails.append(f"{board} lock: a detent moved nothing ({detent.get('px_diff')} pixels) - the knob "
-                     f"cannot turn a digit, and it is the only input this board has")
+    # The state, not the pixels. 155 pixels could be a highlight; what a person needs is the digit the
+    # cursor is on turning, and the pad reports its digits for exactly this assertion.
+    if detent.get("pin_after", "") == detent.get("pin_before", ""):
+        fails.append(f"{board} lock: three detents left the PIN at {detent.get('pin_after')} - the knob "
+                     f"cannot turn a digit, and it is the only input this board has "
+                     f"({detent.get('px_diff')} pixels moved)")
     pin, pdrive = run_seq(board, LOCK_SEQ, LOCK)
     pgot, pwant = delivered(pdrive)
     if pgot != pwant or pwant <= 0:
         fails.append(f"{board} lock: the turn-press sequence never reached the input device "
                      f"(delivered={pgot}/{pwant})")
-    elif int(pin.get("px_diff", "0") or 0) <= 0:
-        fails.append(f"{board} lock: turn-press-turn-press moved nothing ({pin.get('px_diff')} pixels)")
+    elif int(pin.get("cur_after", "0") or 0) <= int(pin.get("cur_before", "0") or 0):
+        fails.append(f"{board} lock: a press did not move the cursor (cur {pin.get('cur_before')} -> "
+                     f"{pin.get('cur_after')}) - the pad cannot be filled one digit at a time")
     return fails
 
 
