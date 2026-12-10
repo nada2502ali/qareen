@@ -2013,6 +2013,33 @@ int main(int argc, char **argv)
         return 0;
     }
 
+    // "drivehash <scene>": does a delivered event repaint the panel? The same hash-before and
+    // hash-after the lock probe uses, on any scene, so "the panel does not move" can be answered on a
+    // page that is not the lock (Q638). Prints changed=yes|no and the pixel count that differs.
+    if (argc > 2 && !strcmp(argv[1], "drivehash")) {
+        if (!getenv("HB_DRIVE")) setenv("HB_DRIVE", "1", 1);
+        const uint32_t h0 = fb_hash();
+        const size_t npx = (size_t)W * H;
+        uint32_t *f0 = (uint32_t *)lv_malloc(npx * 4);
+        if (f0) memcpy(f0, hb_host_display_fb(), npx * 4);
+        dump("drivehash-before");
+        drive_probe(argv[2]);
+        settle(200);
+        const uint32_t h1 = fb_hash();
+        int diff = -1;
+        if (f0) {
+            const uint32_t *f1 = hb_host_display_fb();
+            diff = 0;
+            for (size_t i = 0; i < npx; i++) if (f0[i] != f1[i]) diff++;
+            lv_free(f0);
+        }
+        dump("drivehash-after");
+        printf("drivehash|scene=%s|board=%s|hash_before=%08x|hash_after=%08x|changed=%s|px_diff=%d|px_total=%ld\n",
+               argv[2], getenv("HB_BOARD") ? getenv("HB_BOARD") : "?", (unsigned)h0, (unsigned)h1,
+               h0 == h1 ? "no" : "yes", diff, (long)npx);
+        return 0;
+    }
+
     // "lockboot": the lock reached the way the product reaches it - hb_ui_init() with a PIN set -
     // and then driven through the input device, not through hb_lock_ui_key(). The "lock" scene below
     // called hb_ui_show_lock() directly and then fed the pad itself, so it certified a screen whose
