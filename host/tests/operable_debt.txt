@@ -6,6 +6,11 @@
 02-wifi-lab@t-display-s3 | Q606 | the board has two buttons in the vendor pin table and the manifest declares none, so nothing can press this
 03-defense-center@t-display-s3 | Q606 | the board has two buttons in the vendor pin table and the manifest declares none, so nothing can press this
 04-mission-center@t-display-s3 | Q606 | the board has two buttons in the vendor pin table and the manifest declares none, so nothing can press this
+04-mission-state@t-display-s3 | Q606 | the board has two buttons in the vendor pin table and the manifest declares none, so nothing can press this
+04-mission-counts@t-display-s3 | Q606 | the board has two buttons in the vendor pin table and the manifest declares none, so nothing can press this
+04-mission-record@t-display-s3 | Q606 | the board has two buttons in the vendor pin table and the manifest declares none, so nothing can press this
+04-mission-owner@t-display-s3 | Q606 | the board has two buttons in the vendor pin table and the manifest declares none, so nothing can press this
+04-mission-caveat@t-display-s3 | Q606 | the board has two buttons in the vendor pin table and the manifest declares none, so nothing can press this
 05-refuse-image@t-display-s3 | Q606 | the board has two buttons in the vendor pin table and the manifest declares none, so nothing can press this
 05-refuse-perm@t-display-s3 | Q606 | the board has two buttons in the vendor pin table and the manifest declares none, so nothing can press this
 05-refuse-register@t-display-s3 | Q606 | the board has two buttons in the vendor pin table and the manifest declares none, so nothing can press this

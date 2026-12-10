@@ -71,7 +71,6 @@ bool hb_ui_back_in_group(void);
 const char *hb_ui_back_where(void);
 const char *hb_ui_app_title_text(void);
 /* The band's two counters as values only ("NONE / NONE"), for the panels that have no band. */
-const char *hb_ui_app_axes_values(void);
 const char *hb_ui_app_chip_text(void);
 const char *hb_ui_app_axes_text(void);
 /* The same line before the toolkit shortened it; the frame checker needs both. */

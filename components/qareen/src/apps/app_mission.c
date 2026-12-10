@@ -345,17 +345,6 @@ static void render(void)
          * authority end" was "session cap". Two rows now, because they are two facts: the bound is what
          * kind of limit it is (and whether the instant can be trusted), the expiry is the instant. */
         if (s_have_last) hb_app_row(s_body, "Last save", s_last, s_last_ok ? HB_C_OK : HB_C_WARN);
-        /* Q478: a refused install used to answer with a log line and a redraw, so the person tapping
-         * Install saw the identical screen whether the token was refused or nothing happened. A
-         * failure with no sentence and no action is a dead end; this one says what happened and what
-         * to do next, and it clears when an install succeeds. */
-        if (s_install_refused[0]) hb_app_note(s_body, s_install_refused, HB_C_WARN);
-        /* Q482 closed: the file the next press installs, named on the glass before the press that installs it. */
-        if (s_install_pending[0]) {
-            char ask[128];
-            snprintf(ask, sizeof ask, "Install %s? Press TOKEN again to confirm.", s_install_pending);
-            hb_app_note(s_body, ask, HB_C_WARN);
-        }
         /* Q590: a device provisioned on first use says so, until an owner exists - which is the moment a PIN is set.
          * The sentence is the register's, rendered here rather than invented here, and the date and the key are read
          * from what hb_trust_offer wrote when it accepted, not from a second copy. It matters because trust on first
@@ -385,6 +374,21 @@ static void render(void)
     /* ---- CAVEAT: the one paragraph that qualifies everything above it. --------------------------------- */
     if (s_page == MP_CAVEAT) {
         hb_app_note(s_body, MISSION_NOTE, HB_C_TXT2);
+    }
+
+    /* The answer to a press, on whatever page the press happened on. The action bar is on every page, so TOKEN can be
+     * pressed from any of them, and the notes lived on the owner page only for one build - which meant a press from
+     * STATE, COUNTS, RECORD or CAVEAT drew nothing at all, the dead end Q478 closed coming back one page over. */
+    /* Q478 closed: a refused install used to answer with a log line and a redraw, so the person tapping
+     * Install saw the identical screen whether the token was refused or nothing happened. A
+     * failure with no sentence and no action is a dead end; this one says what happened and what
+     * to do next, and it clears when an install succeeds. */
+    if (s_install_refused[0]) hb_app_note(s_body, s_install_refused, HB_C_WARN);
+    /* Q482 closed: the file the next press installs, named on the glass before the press that installs it. */
+    if (s_install_pending[0]) {
+        char ask[128];
+        snprintf(ask, sizeof ask, "Install %s? Press TOKEN again to confirm.", s_install_pending);
+        hb_app_note(s_body, ask, HB_C_WARN);
     }
 }
 

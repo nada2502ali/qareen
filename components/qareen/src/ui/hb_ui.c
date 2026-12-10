@@ -859,10 +859,6 @@ static int32_t snap_workspace(lv_obj_t *w, const page_budget_t *b)
 // afford. The abbreviations are a give-up, not a style.
 static char s_axes_full_buf[192];
 static char s_axes_fold_buf[96];
-/* The two values without the words that name them. The band says what the counters are; where the band is
- * dropped the row has a body's width to fit in and the labels are the first thing it can spend. */
-static char s_axes_values_buf[96];
-
 static const char *s_axes_want = "";
 
 /* The words the band was set to, before the toolkit had a chance to shorten them.
@@ -870,9 +866,6 @@ static const char *s_axes_want = "";
  * "OBSERVED NONE  CONFIRM..." has lost the verdict it exists to carry, and only
  * the string that was asked for can tell a shortened band from a short one. */
 const char *hb_ui_app_axes_want(void) { return s_axes_want; }
-
-/* The counters as values only: "<evidence> / <confirm>", no labels. */
-const char *hb_ui_app_axes_values(void) { return s_axes_values_buf; }
 
 
 static void axes_draw(int32_t rows)
@@ -923,7 +916,6 @@ static void set_axes_none(void)
     if (!s_app_axes) return;
     s_axes_full_buf[0] = 0;
     s_axes_fold_buf[0] = 0;
-    s_axes_values_buf[0] = 0;
     s_axes_full = s_axes_full_buf;
     s_axes_fold = s_axes_fold_buf;
     lv_label_set_text(s_app_axes, "");
@@ -944,7 +936,6 @@ static void set_axes_text(const char *s)
     if (!s_app_axes) return;
     snprintf(s_axes_full_buf, sizeof s_axes_full_buf, "%s", s);
     snprintf(s_axes_fold_buf, sizeof s_axes_fold_buf, "%s", s);
-    snprintf(s_axes_values_buf, sizeof s_axes_values_buf, "%s", s);
     s_axes_full = s_axes_full_buf;
     s_axes_fold = s_axes_fold_buf;
     axes_draw(page_budget(cur_actions_used()).axes_rows);
@@ -956,15 +947,12 @@ static void set_axes_line(const hb_claim_t *cl)
     if (!cl) {
         snprintf(s_axes_full_buf, sizeof s_axes_full_buf, "NO CAPABILITY CLAIM");
         snprintf(s_axes_fold_buf, sizeof s_axes_fold_buf, "NO CLAIM");
-        snprintf(s_axes_values_buf, sizeof s_axes_values_buf, "NO CLAIM");
     } else if (cl->test_id && cl->hardware) {
         snprintf(s_axes_full_buf, sizeof s_axes_full_buf,
                  "OBSERVED %s (%s) / CONFIRM %s",
                  hb_evidence_name(cl->evidence), cl->test_id, hb_confirm_name(cl->confirm));
         snprintf(s_axes_fold_buf, sizeof s_axes_fold_buf,
                  "OBS %s (%s) / CF %s",
-                 hb_evidence_name(cl->evidence), cl->test_id, hb_confirm_name(cl->confirm));
-        snprintf(s_axes_values_buf, sizeof s_axes_values_buf, "%s (%s) / %s",
                  hb_evidence_name(cl->evidence), cl->test_id, hb_confirm_name(cl->confirm));
     } else {
         /* Two facts and a separator: "OBSERVED NONE  CONFIRM NONE  BUILT" read as one sentence and was cut
@@ -974,8 +962,6 @@ static void set_axes_line(const hb_claim_t *cl)
                  "OBSERVED %s / CONFIRM %s",
                  hb_evidence_name(cl->evidence), hb_confirm_name(cl->confirm));
         snprintf(s_axes_fold_buf, sizeof s_axes_fold_buf, "OBS %s / CF %s",
-                 hb_evidence_name(cl->evidence), hb_confirm_name(cl->confirm));
-        snprintf(s_axes_values_buf, sizeof s_axes_values_buf, "%s / %s",
                  hb_evidence_name(cl->evidence), hb_confirm_name(cl->confirm));
     }
     s_axes_full = s_axes_full_buf;
