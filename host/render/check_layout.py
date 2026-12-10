@@ -314,7 +314,11 @@ def check_frame(d, name, board):
     else:
         # Q295: "v" says the label is wholly inside every ancestor, and a SIM clipped out of view is a tag the
         # frame does not show. Reading the texts alone made the check fire on frames whose tag was scrolled away.
-        sim_drawn = any((t.get("t") or "") == "SIM" and t.get("v") for t in texts)
+        # The tag's word is the sheet's: its status strip draws a badge reading SIMULATED, so a check that
+        # looked for the older three-letter chip would report every fixture frame as untagged - and would
+        # keep passing a frame that drew nothing at all. One word, so the check and the glass cannot drift.
+        TAG_WORD = "SIMULATED"
+        sim_drawn = any((t.get("t") or "") == TAG_WORD and t.get("v") for t in texts)
         if bool(fxt) != sim_drawn:
             fail(out, name, "T9", "fixture_tag says %s and the glass %s the tag"
                  % (bool(fxt), "shows" if sim_drawn else "does not show"))

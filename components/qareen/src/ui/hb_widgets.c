@@ -763,7 +763,10 @@ static void strip_place_x(lv_obj_t *bar, lv_obj_t *right, bool report)
     /* The cluster spans the bar's content area, so its right edge is its own width: using the display
      * width here put the last item on the panel's last pixel instead of the strip's padding. */
     const lv_coord_t gap = lv_obj_get_style_pad_column(right, 0);
-    lv_coord_t x = lv_obj_get_width(right)
+    /* The sheet's strip is padded 5 px at each end (.qr-sb { padding: 0 5px }), so the cluster's right
+     * edge is the bar's width less that padding - not the bar's last pixel, which put the charge
+     * against the glass. */
+    lv_coord_t x = lv_obj_get_width(right) - lv_obj_get_style_pad_right(right, 0)
 #ifdef HB_HOST_BUILD
                    - hb_hal_strip_reserve_px()   /* harness only: no symbol and no branch in a device image */
 #endif
