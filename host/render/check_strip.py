@@ -57,9 +57,9 @@ def check(path):
     if screen > w * STRIP_H * 0.15:
         fails.append("the panel's background shows through %d pixels of the strip's band" % screen)
     dot = any(near(pixel(x, y), ACCENT, 40) or near(pixel(x, y), (38, 48, 41), 8)
-              for x in range(3, 30) for y in range(2, 10))
+              for x in range(3, 10) for y in range(2, 10))
     if not dot:
-        fails.append("no scope dot at the strip's left end (x 3-30, y 2-10)")
+        fails.append("no scope dot at the strip's left end (x 3-10, y 2-10)")
     accent = sum(1 for x in range(w // 2, w) for y in range(STRIP_H) if near(pixel(x, y), ACCENT, 40))
     if accent < 40:
         fails.append("the badge's accent fill is %d pixels in the right half - the badge is not drawn" % accent)
