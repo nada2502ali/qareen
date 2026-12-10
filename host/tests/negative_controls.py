@@ -103,6 +103,19 @@ def break_deploy_map(root):
          "        if False:  # planted: the flash-class comparison removed")
 
 
+def break_terminal_cmds(root):
+    """A command added to the table alone, which is the shape the allowlist exists for.
+
+    The dispatcher checks a permission mask, so a command the operator may not run is refused - but a command that
+    writes flash or reaches a key path can be added to the table and the mask says nothing about it. The plant adds
+    one entry naming a function that is not on the read-only allowlist; the checker reads the source, so nothing
+    needs to build."""
+    _sub(root, "components/qareen/src/apps/app_terminal.c",
+         '    { "logs",   HB_PERM_STORAGE_R,  cmd_logs },',
+         '    { "logs",   HB_PERM_STORAGE_R,  cmd_logs },\n'
+         '    { "wipe",   HB_PERM_STORAGE_W,  cmd_wipe },')
+
+
 def break_record_width(root):
     """A second argument list, which is the shape the row was written on.
 
@@ -789,6 +802,7 @@ CONTROLS = {
     "check_effects.py": {"fix": None, "break": break_effects},
     "check_string_fit.py": {"fix": None, "break": break_string_fit},
     "check_deploy_map.py": {"fix": None, "break": break_deploy_map},
+    "check_terminal_cmds.py": {"fix": None, "break": break_terminal_cmds},
     "check_seal_key.py": {"fix": None, "break": break_seal_key},
     "check_proofs_can_fail.py": {"fix": None, "break": break_proofs_can_fail},
     "check_terminal_record.py": {"fix": None, "break": [break_terminal_filed_name, break_terminal_no_boot], "build": True},
