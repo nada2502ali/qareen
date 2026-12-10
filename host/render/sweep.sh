@@ -155,6 +155,12 @@ for b in $BOARDS; do
   # draw one, and a container that fits must not: nothing else in this sweep looks at the scrollbar, so eleven
   # frames across five panels scrolled with no sign that they did and every check here passed them. It is a
   # separate pass because it reads pixels and LVGL's own extents together, and the frames are still on disk here.
+  # Q597: the frame record already says how much of each page sits below its own fold. This reads that number for
+  # every frame this board just wrote - the frames on disk here are one board's, which is the reason it runs inside
+  # the loop and not after it: a check that runs once, outside the loop, sees only the last board rendered.
+  if ! hc=$(QAREEN_ROOT=../.. python3 ../tests/check_hidden_content.py 2>&1); then
+    fail=$((fail+1)); echo "FAIL $b: hidden content"; printf '%s\n' "$hc" | sed 's/^/  /'
+  fi
   if ! python3 check_scrollbar.py /tmp/hb-render > /tmp/hb-sb.out 2>&1; then
     fail=$((fail+1)); echo "FAIL $b: the scrollbar check"; sed -n '1,4p' /tmp/hb-sb.out
   fi

@@ -5,7 +5,7 @@
 #include "hb_evidence.h"
 #include "hb_gate.h"
 #include "hb_trust.h"
-#include <time.h>
+#include "hb_sys.h"
 #include "hb_config.h"
 #include "hb_lock.h"
 #include "hb_token.h"
@@ -217,42 +217,80 @@ static void render(void)
      * every install looked exactly like a device waiting for its first. The row leads, because it is the
      * reason nothing below it will work, and it carries the store's own sentence, which names where the
      * fix lives. */
-    {
-        hb_trust_state_t ts = hb_trust_state();
+    /* The state of the device comes first: at the top of the body, directly under the badge, above every number on
+     * the page. A person opening this screen is asking one question - is my device set up, and is anything wrong
+     * with it - and the numbers below are the evidence for the answer, not the answer itself.
+     *
+     * Until this change the sentences that answer it were the last thing in the body. On the 170 px boards the body
+     * is 177 px and the page is 422, so the explanation sat below the fold and the first screen a person saw was
+     * eleven rows of counts with no sentence anywhere on it. The frame record said "hidden":348 and the gate that
+     * reads it (check_hidden_content.py) is the reason this order is now a thing the sweep can fail.
+     *
+     * One state, one sentence, chosen by the same positive enumeration the condition uses (rule 11). */
+    hb_trust_state_t ts = hb_trust_state();
 #ifdef HB_HOST_BUILD
-        /* Fixture, labelled as one: the harness cannot lose a card or corrupt a store, so the three
-         * refusing states are named here to be drawn. */
-        const char *fs = getenv("HB_TRUST_STATE");
-        if (fs != NULL) {
-            if (strcmp(fs, "lost") == 0) ts = HB_TRUST_LOST;
-            else if (strcmp(fs, "corrupt") == 0) ts = HB_TRUST_CORRUPT;
-            else if (strcmp(fs, "no_card") == 0) ts = HB_TRUST_NO_CARD;
-        }
-#endif
-        if (ts == HB_TRUST_LOST || ts == HB_TRUST_CORRUPT || ts == HB_TRUST_NO_CARD) {
-            const char *why = hb_trust_refusal(ts);
-            if (why != NULL) {
-                /* A row would ellipsise the sentence at the card's width, and this is the one
-                 * sentence on the page that must be readable whole: it says what is wrong and where
-                 * the fix lives. The note wraps instead. */
-                char line[192], nm[32];
-                snprintf(nm, sizeof nm, "%s", hb_trust_state_name(ts));
-                if (nm[0] >= 'a' && nm[0] <= 'z') nm[0] = (char)(nm[0] - 32);
-                snprintf(line, sizeof line, "%s: %s", nm, why);
-                hb_app_note(s_body, line, HB_C_DANGER);
-            }
-        }
+    /* Fixture, labelled as one: the harness cannot lose a card or corrupt a store, so the three
+     * refusing states are named here to be drawn. */
+    const char *fs = getenv("HB_TRUST_STATE");
+    if (fs != NULL) {
+        if (strcmp(fs, "lost") == 0) ts = HB_TRUST_LOST;
+        else if (strcmp(fs, "corrupt") == 0) ts = HB_TRUST_CORRUPT;
+        else if (strcmp(fs, "no_card") == 0) ts = HB_TRUST_NO_CARD;
     }
-    /* 11n/11o: the key the device trusts had no reader on any surface. The operator's question is
-     * "which key am I trusting", and the answer is the id the evidence records carry plus a
-     * fingerprint they can hold against the card. 64 hex is wider than any card, so the note gives
-     * the start and says it is the start - enough to compare, not enough to fake. A note rather than
-     * a row: a row ellipsises, and a fingerprint cut off mid-hex is worse than none. */
-    if (hb_trust_state() == HB_TRUST_TRUSTED) {
+#endif
+    if (ts == HB_TRUST_LOST || ts == HB_TRUST_CORRUPT || ts == HB_TRUST_NO_CARD) {
+        const char *why = hb_trust_refusal(ts);
+        if (why != NULL) {
+            /* A row would ellipsise the sentence at the card's width, and this is the one
+             * sentence on the page that must be readable whole: it says what is wrong and where
+             * the fix lives. The note wraps instead. */
+            char line[192], nm[32];
+            snprintf(nm, sizeof nm, "%s", hb_trust_state_name(ts));
+            if (nm[0] >= 'a' && nm[0] <= 'z') nm[0] = (char)(nm[0] - 32);
+            snprintf(line, sizeof line, "%s: %s", nm, why);
+            hb_app_note(s_body, line, HB_C_DANGER);
+        }
+    } else if (ts == HB_TRUST_UNPROVISIONED) {
+        /* The first of the three states, and the one a device is in when it is handed to somebody: the badge says
+         * UNPROVEN and this says what that means. Two notes and not a row, for the same reason the refusal is a
+         * note - a row ellipsises, and this is the sentence the page exists to say. */
+        hb_app_note(s_body, "NOT SET UP YET", HB_C_WARN);
+        hb_app_note(s_body, "No key has been trusted on this device.", HB_C_TXT2);
+    }
+    if (ts == HB_TRUST_TRUSTED) {
+        /* 11n/11o: the key the device trusts had no reader on any surface. The operator's question is
+         * "which key am I trusting", and the answer is the id the evidence records carry plus a
+         * fingerprint they can hold against the card. 64 hex is wider than any card, so the note gives
+         * the start and says it is the start - enough to compare, not enough to fake. A note rather than
+         * a row: a row ellipsises, and a fingerprint cut off mid-hex is worse than none. */
         char line[112];
         snprintf(line, sizeof line, "Trusted key %lu, fingerprint starts %.8s",
                  (unsigned long)hb_trust_key_id(), hb_trust_fingerprint());
         hb_app_note(s_body, line, HB_C_TXT2);
+        /* Q590: a device provisioned on first use says so, until an owner exists - which is the moment a PIN is set.
+         * The sentence is the register's, rendered here rather than invented here, and the date and the key are read
+         * from what hb_trust_offer wrote when it accepted, not from a second copy. It matters because trust on first
+         * use means the first person to hold an unprovisioned device owns it, and nothing at the press can change
+         * that - so the honest thing is to tell the person what they are looking at. It is here, at the top with the
+         * other state sentences, for the reason the state line is: a sentence below the fold is not a sentence. */
+        if (!hb_lock_is_set()) {
+            const char *fp = hb_trust_fingerprint();
+            char shortfp[10] = "";
+            if (fp && strlen(fp) >= 8) snprintf(shortfp, sizeof shortfp, "%.4s-%.4s", fp, fp + 4);
+            const int32_t when = hb_config_get_i32("trust.when", 0);
+            char line2[160];
+            if (when > 0) {
+                /* The day comes from the clock's own module, the way every other time on the glass does: a caller
+                 * that formats its own date has decided for itself what a defensible moment is. */
+                snprintf(line2, sizeof line2, "NO OWNER YET: provisioned on first use, %s, key %s.",
+                         hb_sys_date_of_str(when), shortfp);
+            } else {
+                snprintf(line2, sizeof line2, "NO OWNER YET: provisioned on first use, key %s.", shortfp);
+            }
+            hb_app_note(s_body, line2, HB_C_WARN);
+            hb_app_note(s_body, "This key was trusted because it came on the card you inserted. "
+                                "If that card is not yours, wipe this device and set it up again.", HB_C_TXT2);
+        }
     }
     /* The case state's position depends on its value. A healthy case is an identity row like the rest, wherever the
      * block ends up. A case the device will not file into is not an identity row: it goes above everything, so it is
@@ -309,31 +347,6 @@ static void render(void)
         char ask[128];
         snprintf(ask, sizeof ask, "Install %s? Press TOKEN again to confirm.", s_install_pending);
         hb_app_note(s_body, ask, HB_C_WARN);
-    }
-    /* Q590: a device provisioned on first use says so, until an owner exists - which is the moment a PIN is set.
-     * The sentence is the register's, rendered here rather than invented here, and the date and the key are read
-     * from what hb_trust_offer wrote when it accepted, not from a second copy. It matters because trust on first
-     * use means the first person to hold an unprovisioned device owns it, and nothing at the press can change that -
-     * so the honest thing is to tell the person what they are looking at. */
-    if (hb_trust_state() == HB_TRUST_TRUSTED && !hb_lock_is_set()) {
-        const char *fp = hb_trust_fingerprint();
-        char shortfp[10] = "";
-        if (fp && strlen(fp) >= 8) snprintf(shortfp, sizeof shortfp, "%.4s-%.4s", fp, fp + 4);
-        const int32_t when = hb_config_get_i32("trust.when", 0);
-        char line[160];
-        if (when > 0) {
-            const time_t t = (time_t)when;
-            struct tm tmv;
-            gmtime_r(&t, &tmv);
-            char day[24];
-            strftime(day, sizeof day, "%d %b %Y", &tmv);
-            snprintf(line, sizeof line, "NO OWNER YET: provisioned on first use, %s, key %s.", day, shortfp);
-        } else {
-            snprintf(line, sizeof line, "NO OWNER YET: provisioned on first use, key %s.", shortfp);
-        }
-        hb_app_note(s_body, line, HB_C_WARN);
-        hb_app_note(s_body, "This key was trusted because it came on the card you inserted. "
-                            "If that card is not yours, wipe this device and set it up again.", HB_C_TXT2);
     }
     hb_app_note(s_body, MISSION_NOTE, HB_C_TXT2);
 }

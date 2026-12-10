@@ -5,14 +5,21 @@ The frame record already carries the pixels a page hid below its own fold, becau
 This reads that number for every frame and refuses a page that hides content without saying so in one place a person
 can read.
 
+"hidden" is the body's own overflow: content below the fold, reachable by scrolling the body. It is not lost, and a
+list is right to do it. A page whose whole job is to say one thing is not. The mission page hides 348 px on the
+170x320 boards and 251 px on the 320x240 one, and the sentences that explain the device are in it - a person opening
+the page sees the badge and the first four rows, and has to know to scroll before the page tells them anything.
+
 Two ways a frame may hide content, and only two:
 
   * the page is a list, and scrolling is what it is for - named in EXCEPTIONS with the reason;
-  * the page hides it today and a row owns the fix - named in hidden_debt.txt with the row number, and the file can
-    only shrink. A debt file that can grow is a place to put anything.
+  * the page hides it today and a row owns the fix - named in hidden_debt.txt as `scene@board | row | px | why`, where
+    px is the most that page may hide on that board. Hiding more than the line allows fails, so the number cannot rot
+    while the page gets worse; hiding less passes, because the row is still open and the fix is still owed. The list
+    only shrinks: a line whose page no longer hides anything on that board is itself a failure.
 
-Everything else fails. The number matters: the mission page hid 251 px on a 240 px display, most of a screen of
-content that no person has ever seen, and the sentences that explain the device were in it.
+Every board is checked, not just the last one rendered: the sweep clears the frame directory per board and runs this
+inside that loop. A run outside the sweep reads whatever board is on disk and says so in its count.
 """
 import json
 import os
@@ -23,8 +30,6 @@ FRAMES = os.environ.get("HB_FRAMES", "/tmp/hb-render")
 DEBT = os.path.join(ROOT, "host", "tests", "hidden_debt.txt")
 
 # Pages whose content continues by scrolling on purpose, with the reason it is the page's job.
-MANIFEST = set()
-
 EXCEPTIONS = {
     "files": "a file list: the page is the list, and the record carries the scroll offset it was drawn at",
     "logs": "the log viewer: the page is the log, and a viewer that fitted its content would not be a viewer",
@@ -35,20 +40,26 @@ EXCEPTIONS = {
 
 
 def debt():
-    out = {}
+    """{scene@board: [scene, board, row, ceiling, why]} - a malformed line is a failure, not a silent skip."""
+    out, bad = {}, []
     if not os.path.exists(DEBT):
-        return out
+        return out, bad
     for ln in open(DEBT, encoding="utf-8"):
         ln = ln.strip()
         if not ln or ln.startswith("#"):
             continue
         parts = [p.strip() for p in ln.split("|")]
-        if len(parts) >= 2:
-            out[parts[0]] = parts
-    return out
+        if len(parts) < 4 or "@" not in parts[0]:
+            bad.append(ln)
+            continue
+        scene, board = parts[0].split("@", 1)
+        out["%s@%s" % (scene, board)] = [scene, board, parts[2], parts[3]]
+    return out, bad
 
 
 def manifest():
+    """The scenes this harness still has. The directory is not cleared between runs, so a frame from a scene that no
+    longer exists can be on disk and must not be read as a page in the tree."""
     path = os.path.join(FRAMES, "frames.txt")
     if not os.path.exists(path):
         return set()
@@ -58,11 +69,10 @@ def manifest():
 def main():
     if not os.path.isdir(FRAMES):
         sys.exit("check_hidden_content: NOT RUN - %s is missing (render the frames first)" % FRAMES)
-    known = debt()
-    global MANIFEST
-    MANIFEST = manifest()
-    problems, seen = [], set()
-    frames = 0
+    known, malformed = debt()
+    scenes = manifest()
+    problems = ["hidden_debt.txt line is not `scene@board | row | px | why`: " + ln for ln in malformed]
+    seen, boards, frames = set(), set(), 0
     for name in sorted(os.listdir(FRAMES)):
         if not name.endswith(".layout"):
             continue
@@ -72,32 +82,46 @@ def main():
         except (ValueError, OSError):
             problems.append("%s: unreadable record" % name)
             continue
-        frames += 1
         scene = name[:-len(".layout")]
-        if MANIFEST and scene not in MANIFEST:
-            continue    # a frame from a scene the harness no longer has; the directory is not cleared between runs
+        if scenes and scene not in scenes:
+            continue    # a frame from a scene the harness no longer has
+        frames += 1
+        board = d.get("board", "")
+        boards.add(board)
         hidden = d.get("hidden", 0)
         page = d.get("page", "")
         if hidden <= 0:
             continue
         if page in EXCEPTIONS:
             continue
-        if scene in known:
-            seen.add(scene)
+        key = "%s@%s" % (scene, board)
+        if key in known:
+            seen.add(key)
+            try:
+                ceiling = int(known[key][2])
+            except ValueError:
+                problems.append("%s: the pixel ceiling in hidden_debt.txt is not a number" % key)
+                continue
+            if hidden > ceiling:
+                problems.append("%s: hides %d px on a %dx%d display and its row records a ceiling of %d - the page "
+                                "got worse than the line that owns it" % (key, hidden, d.get("w", 0), d.get("h", 0),
+                                                                          ceiling))
             continue
         problems.append("%s: hides %d px of its own content on a %dx%d display (page '%s') and no row owns it"
-                        % (scene, hidden, d.get("w", 0), d.get("h", 0), page))
-    for scene in known:
-        if scene not in seen:
-            problems.append("%s: in hidden_debt.txt and no longer hiding content - remove the line, the file only shrinks"
-                            % scene)
+                        % (key, hidden, d.get("w", 0), d.get("h", 0), page))
+    for key in known:
+        if known[key][1] in boards and key not in seen:
+            problems.append("%s: in hidden_debt.txt and no longer hiding content on that board - remove the line, "
+                            "the file only shrinks" % key)
     if problems:
         for p in problems:
             print("  FAIL " + p)
-        print("hidden content: %d frame(s), %d hiding without a reason" % (frames, len(problems)))
+        print("hidden content: %d frame(s) on %d board(s), %d hiding without a reason"
+              % (frames, len(boards), len(problems)))
         return 1
-    print("hidden content: %d frame(s); every page that hides content is a list that scrolls or a row that owns it (%d "
-          "in the debt file)" % (frames, len(known)))
+    print("hidden content: %d frame(s) on %d board(s) (%s); every page that hides content is a list that scrolls or a "
+          "row that owns it (%d in the debt file)" % (frames, len(boards), ", ".join(sorted(boards)) or "none",
+                                                      len(known)))
     return 0
 
 

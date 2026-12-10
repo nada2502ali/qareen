@@ -147,3 +147,28 @@ const char *hb_sys_date_str(void)
     snprintf(buf, sizeof(buf), "%02d%02d%02d", (tm.tm_year + 1900) % 100, tm.tm_mon + 1, tm.tm_mday);
     return buf;
 }
+
+const char *hb_sys_date_of_str(int64_t unix_ts)
+{
+    /* A moment the device wrote down earlier, formatted here for the reason the clock is: hb_sys.c is the one place
+     * that decides what a defensible time is, and the mission page's "provisioned on first use, <day>" line was
+     * formatting its own with gmtime_r and strftime until check_timefmt named it. The date is read in the device's
+     * current zone, the same zone hb_sys_time_str uses, so the two lines of one screen cannot be a day apart.
+     *
+     * There is no state to ask about here and no guessing to do: a timestamp that is not positive is a moment the
+     * device never had - hb_time_unix answers -1 for an undisciplined clock - and "--" says so rather than naming
+     * 1970. */
+    static char buf[24];
+    static const char *MON[12] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                                   "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
+    if (unix_ts <= 0) {
+        snprintf(buf, sizeof(buf), "--");
+        return buf;
+    }
+    time_t t = (time_t)unix_ts;
+    struct tm tm = { 0 };
+    localtime_r(&t, &tm);
+    const int mon = (tm.tm_mon >= 0 && tm.tm_mon < 12) ? tm.tm_mon : 0;
+    snprintf(buf, sizeof(buf), "%02d %s %04d", tm.tm_mday, MON[mon], tm.tm_year + 1900);
+    return buf;
+}
