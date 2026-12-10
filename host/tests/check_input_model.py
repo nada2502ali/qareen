@@ -109,7 +109,10 @@ def render_set():
 
 def main():
     global FRAMES
-    if "--render" in sys.argv:
+    # No frame set named means this run draws its own: a checker that is asked to check without one must not fall
+    # back to whatever the last sweep left in the shared directory, which is how it read a stale set and reported ten
+    # failures over zero boards.
+    if "--render" in sys.argv or "HB_FRAMES" not in os.environ:
         out, rc = render_set()
         if out is None:
             return rc
