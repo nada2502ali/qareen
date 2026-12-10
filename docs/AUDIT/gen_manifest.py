@@ -49,7 +49,19 @@ def main():
             return 1
         h = hashlib.sha256(p.read_bytes()).hexdigest()
         out.append("%s  %s" % (h, name))
-    (HERE / "MANIFEST.txt").write_text("\n".join(out) + "\n", encoding="utf-8")
+    man = HERE / "MANIFEST.txt"
+    body = "\n".join(out[1:]) + "\n"
+    if man.exists():
+        # Idempotent when the six files have not moved. The stamp names the commit these hashes were sealed at, so
+        # rewriting it on every run moved it to whatever HEAD happened to be - and check_register.py regenerates the
+        # register as part of its own check, so every check left MANIFEST.txt modified and the control runner then
+        # refused the tree as DIRTY (Q687). The hashes are what is verified; the stamp only says where they were
+        # sealed, and it is only rewritten when they change.
+        kept = [l for l in man.read_text(encoding="utf-8").splitlines() if not l.startswith("#")]
+        if "\n".join(kept) + "\n" == body:
+            print("gen_manifest: %d files hashed, unchanged since %s" % (len(FILES), out[0][2:]))
+            return 0
+    man.write_text("\n".join(out) + "\n", encoding="utf-8")
     print("gen_manifest: %d files hashed, sealed at the commit above" % len(FILES))
     return 0
 
