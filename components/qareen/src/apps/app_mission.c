@@ -189,100 +189,180 @@ static bool install_candidate(char *path, size_t pn, const char **name)
 lv_obj_t *hb_app_mission_token_button(void) { return s_token_btn; }
 #endif
 
+/* The mission screen is five pages, and the navigation is the title line: "STATE 1/5", "COUNTS 2/5", "RECORD 3/5",
+ * "OWNER 4/5", "CAVEAT 5/5". The title line already existed and already said what the page was; the count is the one
+ * thing it was missing, and it costs no pixel the body needs. A navigation row was the other option and it was
+ * measured against the frame, not against the layout constants: on the t-embed the body is about 100 px (the bar
+ * starts at y272), so a navigation row would have been paid for with a value row on every page - a control the
+ * person can already reach with a key, bought with the record they opened the screen for.
+ *
+ * The pages are ordered the way a person reads them: what the device is (STATE), what the authority is bounded by
+ * (COUNTS), what has been recorded (RECORD), who is acting (OWNER), and the one paragraph that qualifies all of it
+ * (CAVEAT). Short BOOT activates, and on four of these five pages there is nothing to activate, which is correct:
+ * D141 records it so that nobody later "fixes" it by giving a read-only page an action. A short press of the other
+ * button moves to the next page, on every board, because a page you cannot see you are on is a page you cannot
+ * leave. */
+typedef enum { MP_STATE = 0, MP_COUNTS, MP_RECORD, MP_OWNER, MP_CAVEAT, MP_N } mp_page_t;
+static mp_page_t s_page;
+static lv_obj_t *s_title;                       /* the panel's title label, rewritten when the page moves */
+static const char *const k_page_name[MP_N] = { "STATE", "COUNTS", "RECORD", "OWNER", "CAVEAT" };
+
+static void page_title(char *buf, size_t n)
+{
+    snprintf(buf, n, "%s %d/%d", k_page_name[s_page], (int)s_page + 1, (int)MP_N);
+}
+
+static void render(void);
+
+static void page_key_cb(lv_event_t *e)
+{
+    const uint32_t k = lv_event_get_key(e);
+    if (k == LV_KEY_NEXT || k == LV_KEY_RIGHT) {
+        s_page = (mp_page_t)(((int)s_page + 1) % MP_N);
+    } else if (k == LV_KEY_PREV || k == LV_KEY_LEFT) {
+        s_page = (mp_page_t)(((int)s_page + (MP_N - 1)) % MP_N);
+    } else {
+        return;
+    }
+    char t[24];
+    page_title(t, sizeof t);
+    if (s_title) lv_label_set_text(s_title, t);
+    render();
+}
+
 static void render(void)
 {
     if (!s_body) return;
     lv_obj_clean(s_body);
-    /* The caveat goes last, on every panel. It used to be the first child, re-added on every rebuild, and
-     * on a short panel the note ran to about five lines at that width: the first screen was the caveat and
-     * not one fact, a warning that displaced everything it was warning about. Last, it still sits under the
-     * rows it applies to and is still on the page, one scroll down. */
     const hb_scope_t *sc = hb_scope_current();
     char b[64];
-    /* The evidence block comes first, because the first thing a person opens this screen for is whether the
-     * record is intact and whether their authority is live. Every board used to show none of it without
-     * scrolling: the whole block sat below the fold, three screens down on the smallest panel. */
     /* A row that does not fit its panel stacks its value under its name and becomes two or three lines
      * high, so on 170 px the record spent its whole height on three rows. The names shorten there, and the
      * verdict stays: Bound, Expiry, Out of scope, Case, Artifacts. */
     const bool narrow = lv_display_get_horizontal_resolution(lv_display_get_default()) < 240;
-    /* The 170 px boards have the band, which says the radio state at the top of the page. Where the band is
-     * dropped the record says it itself, as its own first row inside the scroll: a fixed line above the
-     * record cost the smallest board a whole row, and the record is the point of that screen.
-     * The label is "Record", not "Radio": "Radio  NONE / NONE" reads as a statement about the radio - that
-     * there is no radio - when it is a count of what has been observed and confirmed. The label has to say
-     * what the numbers are. */
-    /* 11k/11l: the store refuses in LOST, CORRUPT and NO_CARD, and until now it said so to nobody - the
-     * sentences existed, the suite asserted them, and no screen drew one, so a device that would refuse
-     * every install looked exactly like a device waiting for its first. The row leads, because it is the
-     * reason nothing below it will work, and it carries the store's own sentence, which names where the
-     * fix lives. */
-    /* A case the device will not file into outranks the trust state and sits above it: both rules want their sentence
-     * first, and the one that says the record is not being written is the worse news. This row was below the trust
-     * sentences for one render and check_rostate refused it on four of five boards - the row at y220 on a body that
-     * ends above it - which is the guard doing its job. */
-    if (!hb_evidence_case()[0])
-        hb_app_note(s_body, "No case has been opened, so what is recorded here is not yet filed under one.",
-                    HB_C_WARN);
-    else if (hb_evidence_case_readonly(NULL, 0))
-        hb_app_row(s_body, "Case state", "read-only", HB_C_WARN);
-    /* The state of the device comes first: at the top of the body, directly under the badge, above every number on
-     * the page. A person opening this screen is asking one question - is my device set up, and is anything wrong
-     * with it - and the numbers below are the evidence for the answer, not the answer itself.
-     *
-     * Until this change the sentences that answer it were the last thing in the body. On the 170 px boards the body
-     * is 177 px and the page is 422, so the explanation sat below the fold and the first screen a person saw was
-     * eleven rows of counts with no sentence anywhere on it. The frame record said "hidden":348 and the gate that
-     * reads it (check_hidden_content.py) is the reason this order is now a thing the sweep can fail.
-     *
-     * One state, one sentence, chosen by the same positive enumeration the condition uses (rule 11). */
-    hb_trust_state_t ts = hb_trust_state();
+
+    /* ---- STATE: what this device is, and whether anything is wrong with it. ---------------------------- */
+    if (s_page == MP_STATE) {
+        /* A case the device will not file into outranks the trust state and sits above it: both rules want their
+         * sentence first, and the one that says the record is not being written is the worse news. This row was
+         * below the trust sentences for one render and check_rostate refused it on four of five boards - the row at
+         * y220 on a body that ends above it - which is the guard doing its job. */
+        if (!hb_evidence_case()[0])
+            hb_app_note(s_body, "No case has been opened, so what is recorded here is not yet filed under one.",
+                        HB_C_WARN);
+        else if (hb_evidence_case_readonly(NULL, 0))
+            hb_app_row(s_body, "Case state", "read-only", HB_C_WARN);
+        /* The state of the device comes first on the page, above every number in the set: a person opening this
+         * screen is asking one question - is my device set up, and is anything wrong with it - and the numbers on
+         * the next page are the evidence for the answer, not the answer itself.
+         *
+         * One state, one sentence, chosen by the same positive enumeration the condition uses (rule 11). */
+        hb_trust_state_t ts = hb_trust_state();
 #ifdef HB_HOST_BUILD
-    /* Fixture, labelled as one: the harness cannot lose a card or corrupt a store, so the three
-     * refusing states are named here to be drawn. */
-    const char *fs = getenv("HB_TRUST_STATE");
-    if (fs != NULL) {
-        if (strcmp(fs, "lost") == 0) ts = HB_TRUST_LOST;
-        else if (strcmp(fs, "corrupt") == 0) ts = HB_TRUST_CORRUPT;
-        else if (strcmp(fs, "no_card") == 0) ts = HB_TRUST_NO_CARD;
-    }
-#endif
-    if (ts == HB_TRUST_LOST || ts == HB_TRUST_CORRUPT || ts == HB_TRUST_NO_CARD) {
-        const char *why = hb_trust_refusal(ts);
-        if (why != NULL) {
-            /* A row would ellipsise the sentence at the card's width, and this is the one
-             * sentence on the page that must be readable whole: it says what is wrong and where
-             * the fix lives. The note wraps instead. */
-            char line[192], nm[32];
-            snprintf(nm, sizeof nm, "%s", hb_trust_state_name(ts));
-            if (nm[0] >= 'a' && nm[0] <= 'z') nm[0] = (char)(nm[0] - 32);
-            snprintf(line, sizeof line, "%s: %s", nm, why);
-            hb_app_note(s_body, line, HB_C_DANGER);
+        /* Fixture, labelled as one: the harness cannot lose a card or corrupt a store, so the three
+         * refusing states are named here to be drawn. */
+        const char *fs = getenv("HB_TRUST_STATE");
+        if (fs != NULL) {
+            if (strcmp(fs, "lost") == 0) ts = HB_TRUST_LOST;
+            else if (strcmp(fs, "corrupt") == 0) ts = HB_TRUST_CORRUPT;
+            else if (strcmp(fs, "no_card") == 0) ts = HB_TRUST_NO_CARD;
         }
-    } else if (ts == HB_TRUST_UNPROVISIONED) {
-        /* The first of the three states, and the one a device is in when it is handed to somebody: the badge says
-         * UNPROVEN and this says what that means. Two notes and not a row, for the same reason the refusal is a
-         * note - a row ellipsises, and this is the sentence the page exists to say. */
-        hb_app_note(s_body, "NOT SET UP YET", HB_C_WARN);
-        hb_app_note(s_body, "No key has been trusted on this device.", HB_C_TXT2);
+#endif
+        if (ts == HB_TRUST_LOST || ts == HB_TRUST_CORRUPT || ts == HB_TRUST_NO_CARD) {
+            const char *why = hb_trust_refusal(ts);
+            if (why != NULL) {
+                /* A row would ellipsise the sentence at the card's width, and this is the one
+                 * sentence on the page that must be readable whole: it says what is wrong and where
+                 * the fix lives. The note wraps instead. */
+                char line[192], nm[32];
+                snprintf(nm, sizeof nm, "%s", hb_trust_state_name(ts));
+                if (nm[0] >= 'a' && nm[0] <= 'z') nm[0] = (char)(nm[0] - 32);
+                snprintf(line, sizeof line, "%s: %s", nm, why);
+                hb_app_note(s_body, line, HB_C_DANGER);
+            }
+        } else if (ts == HB_TRUST_UNPROVISIONED) {
+            /* The first of the three states, and the one a device is in when it is handed to somebody: the badge
+             * says UNPROVEN and this says what that means. Two notes and not a row, for the same reason the
+             * refusal is a note - a row ellipsises, and this is the sentence the page exists to say. */
+            hb_app_note(s_body, "NOT SET UP YET", HB_C_WARN);
+            hb_app_note(s_body, "No key has been trusted on this device.", HB_C_TXT2);
+        }
+        if (ts == HB_TRUST_TRUSTED) {
+            /* 11n/11o: the key the device trusts had no reader on any surface. The operator's question is
+             * "which key am I trusting", and the answer is the id the evidence records carry plus a
+             * fingerprint they can hold against the card. 64 hex is wider than any card, so the note gives
+             * the start and says it is the start - enough to compare, not enough to fake. A note rather than
+             * a row: a row ellipsises, and a fingerprint cut off mid-hex is worse than none. */
+            char line[112];
+            snprintf(line, sizeof line, "Trusted key %lu, fingerprint starts %.8s",
+                     (unsigned long)hb_trust_key_id(), hb_trust_fingerprint());
+            hb_app_note(s_body, line, HB_C_TXT2);
+        }
     }
-    if (ts == HB_TRUST_TRUSTED) {
-        /* 11n/11o: the key the device trusts had no reader on any surface. The operator's question is
-         * "which key am I trusting", and the answer is the id the evidence records carry plus a
-         * fingerprint they can hold against the card. 64 hex is wider than any card, so the note gives
-         * the start and says it is the start - enough to compare, not enough to fake. A note rather than
-         * a row: a row ellipsises, and a fingerprint cut off mid-hex is worse than none. */
-        char line[112];
-        snprintf(line, sizeof line, "Trusted key %lu, fingerprint starts %.8s",
-                 (unsigned long)hb_trust_key_id(), hb_trust_fingerprint());
-        hb_app_note(s_body, line, HB_C_TXT2);
+
+    /* ---- COUNTS: what the authority is bounded by, and what it has refused. ---------------------------- */
+    if (s_page == MP_COUNTS) {
+        hb_app_row(s_body, "Bound", hb_scope_mode_str(), HB_C_TXT2);
+        {
+            char ex[48];
+            hb_scope_expiry_value(ex, sizeof ex);
+            if (narrow && !hb_scope_active()) snprintf(ex, sizeof ex, "none");
+            hb_app_row(s_body, "Expiry", ex, HB_C_TXT2);
+        }
+        snprintf(b, sizeof(b), "%lu", (unsigned long)hb_scope_denied());
+        hb_app_row(s_body, "Out of scope", b,
+                   hb_scope_denied() ? HB_C_WARN : HB_C_TXT2);
+        /* Q267 closed: the count the recon page's note promised, on the page that installs the scope - the one that
+         * renders. hb_gate_refusals() had no reader on any surface: the sentence said "the refusal is counted"
+         * and nothing showed the number. */
+        snprintf(b, sizeof(b), "%lu", (unsigned long)hb_gate_refusals());
+        hb_app_row(s_body, "Gate refusals", b, hb_gate_refusals() ? HB_C_WARN : HB_C_TXT2);
+    }
+
+    /* ---- RECORD: what has been written down, and under which case. ------------------------------------- */
+    if (s_page == MP_RECORD) {
+        hb_app_row(s_body, "Case", hb_evidence_case(), HB_C_TXT2);
+        /* The read-only row is not here: an unhealthy case puts its state on the first page, above this one. */
+        snprintf(b, sizeof(b), "%u", (unsigned)hb_evidence_count());
+        hb_app_row(s_body, "Artifacts", b, HB_C_TXT2);
+        hb_app_row(s_body, "Name", hb_scope_active() ? sc->name : "-", HB_C_TXT2);
+    }
+
+    /* ---- OWNER: who is acting, and on what. ----------------------------------------------------------- */
+    if (s_page == MP_OWNER) {
+        /* "Assessment" and its value do not fit one line on a 170 px card, so the row stacks and costs 32 px of a
+         * 100 px body - which is the whole page's overflow. The name shortens there, the way Bound, Expiry and the
+         * rest already shorten on the same card, and the verdict (the scope id) stays. */
+        hb_app_row(s_body, narrow ? "Scope" : "Assessment", hb_scope_active() ? sc->id : "none",
+                   hb_scope_active() ? HB_C_TXT : HB_C_DISABLED);
+        hb_app_row(s_body, "Target", hb_scope_active() ? sc->cidr : "-", HB_C_TXT2);
+        // The token id is the row, not a yes/no: "confirmed" is a state a reader has
+        // to take on trust, and the id is the thing the evidence records carry.
+        hb_app_row(s_body, "Token", sc->token_installed ? sc->token_id : "none",
+                   hb_scope_confirmed() ? HB_C_OK : HB_C_WARN);
+        hb_app_row(s_body, "Operator", sc->token_installed ? sc->operator_name : "-", HB_C_TXT2);
+        /* Q213 closed: this row was labelled "Expiry" and drew the mode string, so the answer to "when does my
+         * authority end" was "session cap". Two rows now, because they are two facts: the bound is what
+         * kind of limit it is (and whether the instant can be trusted), the expiry is the instant. */
+        if (s_have_last) hb_app_row(s_body, "Last save", s_last, s_last_ok ? HB_C_OK : HB_C_WARN);
+        /* Q478: a refused install used to answer with a log line and a redraw, so the person tapping
+         * Install saw the identical screen whether the token was refused or nothing happened. A
+         * failure with no sentence and no action is a dead end; this one says what happened and what
+         * to do next, and it clears when an install succeeds. */
+        if (s_install_refused[0]) hb_app_note(s_body, s_install_refused, HB_C_WARN);
+        /* Q482 closed: the file the next press installs, named on the glass before the press that installs it. */
+        if (s_install_pending[0]) {
+            char ask[128];
+            snprintf(ask, sizeof ask, "Install %s? Press TOKEN again to confirm.", s_install_pending);
+            hb_app_note(s_body, ask, HB_C_WARN);
+        }
         /* Q590: a device provisioned on first use says so, until an owner exists - which is the moment a PIN is set.
          * The sentence is the register's, rendered here rather than invented here, and the date and the key are read
          * from what hb_trust_offer wrote when it accepted, not from a second copy. It matters because trust on first
          * use means the first person to hold an unprovisioned device owns it, and nothing at the press can change
-         * that - so the honest thing is to tell the person what they are looking at. It is here, at the top with the
-         * other state sentences, for the reason the state line is: a sentence below the fold is not a sentence. */
-        if (!hb_lock_is_set()) {
+         * that - so the honest thing is to tell the person what they are looking at. It sits on this page because it
+         * is a fact about who owns the device, which is this page's question. */
+        if (hb_trust_state() == HB_TRUST_TRUSTED && !hb_lock_is_set()) {
             const char *fp = hb_trust_fingerprint();
             char shortfp[10] = "";
             if (fp && strlen(fp) >= 8) snprintf(shortfp, sizeof shortfp, "%.4s-%.4s", fp, fp + 4);
@@ -301,52 +381,11 @@ static void render(void)
                                 "If that card is not yours, wipe this device and set it up again.", HB_C_TXT2);
         }
     }
-    if (hb_ui_header_in_box()) hb_app_row(s_body, "Record", hb_ui_app_axes_values(), HB_C_TXT2);
-    hb_app_row(s_body, "Bound", hb_scope_mode_str(), HB_C_TXT2);
-    {
-        char ex[48];
-        hb_scope_expiry_value(ex, sizeof ex);
-        if (narrow && !hb_scope_active()) snprintf(ex, sizeof ex, "none");
-        hb_app_row(s_body, "Expiry", ex, HB_C_TXT2);
+
+    /* ---- CAVEAT: the one paragraph that qualifies everything above it. --------------------------------- */
+    if (s_page == MP_CAVEAT) {
+        hb_app_note(s_body, MISSION_NOTE, HB_C_TXT2);
     }
-    snprintf(b, sizeof(b), "%lu", (unsigned long)hb_scope_denied());
-    hb_app_row(s_body, "Out of scope", b,
-               hb_scope_denied() ? HB_C_WARN : HB_C_TXT2);
-    /* Q267 closed: the count the recon page's note promised, on the page that installs the scope - the one that
-     * renders. hb_gate_refusals() had no reader on any surface: the sentence said "the refusal is counted"
-     * and nothing showed the number. */
-    snprintf(b, sizeof(b), "%lu", (unsigned long)hb_gate_refusals());
-    hb_app_row(s_body, "Gate refusals", b, hb_gate_refusals() ? HB_C_WARN : HB_C_TXT2);
-    hb_app_row(s_body, "Case", hb_evidence_case(), HB_C_TXT2);
-    /* The read-only row is not here: an unhealthy case puts its state at the top of the page. */
-    snprintf(b, sizeof(b), "%u", (unsigned)hb_evidence_count());
-    hb_app_row(s_body, "Artifacts", b, HB_C_TXT2);
-    /* Identity rows: what this engagement is, after the state of the record itself. */
-    hb_app_row(s_body, "Assessment", hb_scope_active() ? sc->id : "none",
-               hb_scope_active() ? HB_C_TXT : HB_C_DISABLED);
-    hb_app_row(s_body, "Name", hb_scope_active() ? sc->name : "-", HB_C_TXT2);
-    hb_app_row(s_body, "Target", hb_scope_active() ? sc->cidr : "-", HB_C_TXT2);
-    // The token id is the row, not a yes/no: "confirmed" is a state a reader has
-    // to take on trust, and the id is the thing the evidence records carry.
-    hb_app_row(s_body, "Token", sc->token_installed ? sc->token_id : "none",
-               hb_scope_confirmed() ? HB_C_OK : HB_C_WARN);
-    hb_app_row(s_body, "Operator", sc->token_installed ? sc->operator_name : "-", HB_C_TXT2);
-    /* Q213 closed: this row was labelled "Expiry" and drew the mode string, so the answer to "when does my
-     * authority end" was "session cap". Two rows now, because they are two facts: the bound is what
-     * kind of limit it is (and whether the instant can be trusted), the expiry is the instant. */
-    if (s_have_last) hb_app_row(s_body, "Last save", s_last, s_last_ok ? HB_C_OK : HB_C_WARN);
-    /* Q478: a refused install used to answer with a log line and a redraw, so the person tapping
-     * Install saw the identical screen whether the token was refused or nothing happened. A
-     * failure with no sentence and no action is a dead end; this one says what happened and what
-     * to do next, and it clears when an install succeeds. */
-    if (s_install_refused[0]) hb_app_note(s_body, s_install_refused, HB_C_WARN);
-    /* Q482 closed: the file the next press installs, named on the glass before the press that installs it. */
-    if (s_install_pending[0]) {
-        char ask[128];
-        snprintf(ask, sizeof ask, "Install %s? Press TOKEN again to confirm.", s_install_pending);
-        hb_app_note(s_body, ask, HB_C_WARN);
-    }
-    hb_app_note(s_body, MISSION_NOTE, HB_C_TXT2);
 }
 
 static void new_scope_cb(lv_event_t *e)
@@ -572,7 +611,35 @@ static lv_obj_t *view(lv_obj_t *parent)
     /* Compact when the panel cannot give the record three rows with the header and the gap in place: the
      * header and the gap go, the record stays. */
     const int compact = hb_app_body_compact();
-    lv_obj_t *p = hb_app_panel(parent, (compact || s_first_use) ? NULL : "ASSESSMENT SCOPE", body_h);
+    /* The screen opens on the first page every time. A remembered page is a screen a person can be lost on, and
+     * the state of the device is the reason they opened it. The harness names a page so each one can be framed;
+     * the frame proves the page's content fits, not that a press reaches it. */
+    s_page = MP_STATE;
+#ifdef HB_HOST_BUILD
+    {
+        const char *pg = getenv("HB_MISSION_PAGE");
+        if (pg != NULL) {
+            const int v = (int)strtol(pg, NULL, 10);
+            if (v >= 0 && v < (int)MP_N) s_page = (mp_page_t)v;
+        }
+    }
+#endif
+    char ttl[24];
+    page_title(ttl, sizeof ttl);
+    lv_obj_t *p = hb_app_panel(parent, (compact || s_first_use) ? NULL : ttl, body_h);
+    /* The title line is the navigation: it says which page this is and how many there are, and it is the thing the
+     * key handler rewrites when a press moves. A page you cannot see you are on is a page you cannot leave. */
+    s_title = NULL;
+    if (!compact && !s_first_use && lv_obj_get_child_cnt(p) > 0) {
+        lv_obj_t *c0 = lv_obj_get_child(p, 0);
+        if (lv_obj_check_type(c0, &lv_label_class)) s_title = c0;
+    }
+    lv_obj_add_flag(p, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(p, page_key_cb, LV_EVENT_KEY, NULL);
+    {
+        lv_group_t *grp = lv_group_get_default();
+        if (grp) lv_group_add_obj(grp, p);
+    }
     if (s_first_use) {
         /* No body: this page's three lines are placed here, in the order they are read. */
         s_body = NULL;
@@ -621,5 +688,11 @@ static const hb_app_t APP = {
     .needs_confirm = false,
     .view = view,
 };
+
+#ifdef HB_HOST_BUILD
+/* The harness asserts the caveat page carries the note. The note is this file's string, so the expectation is read
+ * from here rather than copied into the frame table, where it would be a second structure holding one fact. */
+const char *hb_app_mission_note(void) { return MISSION_NOTE; }
+#endif
 
 void hb_app_mission_register(void) { hb_app_register(&APP); }

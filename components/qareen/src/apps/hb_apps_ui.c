@@ -511,6 +511,32 @@ static void padded_panel_deleted(lv_event_t *e)
     }
 }
 
+/* Q599: the box that actually clips a page, and its name. The body was granted `limit` px, and the panel around it
+ * can be shorter than that - a page that sizes its own panel did exactly that, and its frame recorded hidden 0 while
+ * its last two children sat past the panel's bottom edge. So the box that matters is the smaller of the two, and the
+ * record says which one it was. Two callers now: the row path below, and the paragraph path, which returned before
+ * this was ever asked - which is why the caveat page, whose whole body is one note, recorded hidden 0 while four lines
+ * of its note sat below the fold. */
+static int32_t clip_avail(int32_t limit)
+{
+    int32_t avail = limit;
+    const char *surface = "body";
+    lv_obj_t *panel = lv_obj_get_parent(s_body);
+    if (panel) {
+        lv_area_t pb, bb;
+        lv_obj_get_coords(panel, &pb);
+        lv_obj_get_coords(s_body, &bb);
+        const int32_t room = pb.y2 - bb.y1 + 1;
+        if (room > 0 && room < avail) { avail = room; surface = "panel"; }
+    }
+    if (!strcmp(surface, "body") && lv_obj_has_flag(s_body, LV_OBJ_FLAG_SCROLLABLE) &&
+        (lv_obj_get_scroll_dir(s_body) & LV_DIR_VER)) {
+        surface = "body-scroll";
+    }
+    s_hidden_surface = surface;
+    return avail;
+}
+
 void hb_app_body_fit(lv_obj_t *body)
 {
     /* Q397: the record asks this body for its drawn offset at frame time. */
@@ -541,6 +567,14 @@ void hb_app_body_fit(lv_obj_t *body)
             /* A paragraph is not a row list: one item, and the capacity comparison does not apply to it. */
             s_rows_paragraph = true;
             s_rows_drawn = 1;
+            /* Q599: but it still has to be measured. This branch returned before the hidden count was taken, so a page
+             * whose whole body is one note - the caveat page - recorded hidden 0 with four lines of the note below the
+             * fold, which is a green number that is not true. The measurement is the row path's own. */
+            {
+                const int32_t content = (int32_t)lv_obj_get_height(first);
+                const int32_t avail = clip_avail(lv_obj_get_height(body));
+                s_hidden_px = content > avail ? (int)(content - avail) : 0;
+            }
             return;
         }
     }
@@ -570,23 +604,7 @@ void hb_app_body_fit(lv_obj_t *body)
      * the panel around it can be shorter than that - a page that sizes its own panel did exactly that, and its frame
      * recorded hidden 0 while its last two children sat past the panel's bottom edge. So the box that matters is the
      * smaller of the two, and the record says which one it was. */
-    int32_t avail = limit;
-    const char *surface = "body";
-    {
-        lv_obj_t *panel = lv_obj_get_parent(s_body);
-        if (panel) {
-            lv_area_t pb, bb;
-            lv_obj_get_coords(panel, &pb);
-            lv_obj_get_coords(s_body, &bb);
-            const int32_t room = pb.y2 - bb.y1 + 1;
-            if (room > 0 && room < avail) { avail = room; surface = "panel"; }
-        }
-        if (!strcmp(surface, "body") && lv_obj_has_flag(s_body, LV_OBJ_FLAG_SCROLLABLE) &&
-            (lv_obj_get_scroll_dir(s_body) & LV_DIR_VER)) {
-            surface = "body-scroll";
-        }
-    }
-    s_hidden_surface = surface;
+    const int32_t avail = clip_avail(limit);
     s_hidden_px = (total > avail) ? (int)(total - avail) : 0;
     /* The rows the body drew: the ones it can hold, which is the count this loop already reached. */
     s_rows_paragraph = false;

@@ -3887,3 +3887,11 @@ recovery written for a person holding the device - press RST and let go of BOOT.
 **What this does not claim.** No board was in hand: the mapping is compile-verified and frame-verified only, and the
 long-press timing is a number chosen in the driver, not measured on hardware. The debounce and the repeat for a held
 move are the encoder driver's, reused rather than invented.
+
+**On the mission screen's five pages, short BOOT does nothing on four of them, and that is the design.** The pages are
+read-only: STATE, COUNTS, RECORD and OWNER draw values, and CAVEAT draws one paragraph. There is nothing on them to
+activate, so a short BOOT on those pages is a press with no action - not a broken press, and not a gap for a later
+change to fill. It is written here because the honest reading of "BOOT activates the focused control" is that a page
+with no control has nothing to activate, and the dishonest repair is to give a read-only page an action so that the
+button appears to work. The move (short User) is the only press those four pages answer; the fifth page answers
+nothing at all, because a paragraph has nothing to focus.

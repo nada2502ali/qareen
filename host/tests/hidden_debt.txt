@@ -11,17 +11,20 @@
 # failure, because the content it hides is reachable by scrolling the body. An empty file here means no page in the tree
 # hides content on a surface that cannot scroll.
 
-# Q600: twelve frames on the t-display-s3 hide content behind a scroll, on the one board whose manifest says it has
+# Q599: the caveat page on the t-display-s3 scrolls by 62 px on the one board whose manifest declares no input, so the
+# content is reachable only when that board has a driver. The row owns it until then (Q600, Q606).
+04-mission-caveat@t-display-s3 | Q599 | 62 | the caveat page scrolls 62 px on a board whose declared input cannot scroll it
+03-defense-center@t-display-s3 | Q608 closed | 167 | the defense note scrolls 167 px on a board whose declared input cannot scroll it
+app-defense@t-display-s3 | Q608 closed | 167 | the defense app note scrolls 167 px on the same board
+# Q600: ten frames on the t-display-s3 hide content behind a scroll, on the one board whose manifest says it has
 # no control surface. They are not a ceiling and not a reclassification - each names Q606, the driver that gives the
 # board its two buttons, and the lines go when it lands. Until then this board cannot reach its own content.
-04-mission-center@t-display-s3 | Q606 | 408 | the mission body scrolls 408 px and nothing on this board can scroll it
 10-csi-motion@t-display-s3 | Q606 | 207 | the CSI body scrolls 207 px and nothing on this board can scroll it
 app-ble@t-display-s3 | Q606 | 179 | the BLE panel scrolls 179 px and nothing on this board can scroll it
 app-csi@t-display-s3 | Q606 | 207 | the CSI app body scrolls 207 px and nothing on this board can scroll it
 app-files@t-display-s3 | Q606 | 271 | the files list scrolls 271 px and nothing on this board can scroll it
 app-ir@t-display-s3 | Q606 | 81 | the IR panel scrolls 81 px and nothing on this board can scroll it
 app-logs@t-display-s3 | Q606 | 205 | the log view scrolls 205 px and nothing on this board can scroll it
-app-mission@t-display-s3 | Q606 | 408 | the mission app body scrolls 408 px and nothing on this board can scroll it
 app-monitor@t-display-s3 | Q606 | 208 | the monitor body scrolls 208 px and nothing on this board can scroll it
 app-nfc@t-display-s3 | Q606 | 89 | the NFC panel scrolls 89 px and nothing on this board can scroll it
 app-settings@t-display-s3 | Q606 | 42 | the settings list scrolls 42 px and nothing on this board can scroll it

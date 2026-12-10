@@ -6,14 +6,19 @@
 # One line per page. A line for a page that no longer scrolls is a failure, so this list cannot rot either.
 #
 # Format: scene | why it scrolls
-04-mission-center | the mission page: a record longer than any panel, and the page that Q597 is splitting so it fits
+04-mission-center | the mission screen's first page (STATE): the body scrolls, and its content fits inside it today
+04-mission-counts | four counts on a body that holds three rows on the 170 px and 240 px boards: the fourth is one scroll away, measured at 22 px
+04-mission-owner | four identity rows on a body that holds three rows on the 170 px and 240 px boards: the fourth is one scroll away, measured at 22 px
+04-mission-caveat | one paragraph, 150 px of it in a 75 px body on the 170 px boards: the note is one scroll, and it is the page
+03-defense-center | the defense page's note is longer than its body, measured at 167 px on the 170 px boards: reachable, and silent until the paragraph path was measured (Q608 closed)
+app-defense | the defense app reached through the launcher: the same note and the same 167 px, its own scene (Q608 closed)
 10-csi-motion | a spectrum trace: the trace is longer than the panel by design
 app-ble | the scan list
 app-csi | a spectrum trace
 app-files | a file list
 app-ir | a code list
 app-logs | the log viewer
-app-mission | the mission page reached through the launcher
+app-mission | the mission screen reached through the launcher: its first page (STATE), the same body as 04-mission-center
 app-monitor | a live trace
 app-nfc | a tag list
 app-settings | a settings list

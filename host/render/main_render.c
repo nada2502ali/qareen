@@ -233,14 +233,25 @@ static void collect_texts(lv_obj_t *o, FILE *j, int *count, int depth, lv_area_t
 // at: a fact that does not fit is a layout bug, not a fact that may leave.
 // The app box: the options surface is the same object in every application, so
 // the frame is expected to carry its counter and the first of its actions.
-/* The mission page's rows, in the order it draws them. State-aware by omission: "Last save" is not
- * here because it exists only after a save (s_have_last in app_mission.c), and asking a page for a row
- * it is right not to draw is how an expectation becomes noise. Every name here is drawn in every state
- * the sweep renders, and the check reads the whole tree, so a row below the fold on a short board still
- * counts as present while a row that stopped being built does not. */
-static const char *const W_MISSION[] = {
-    "Bound", "Expiry", "Out of scope", "Gate refusals", "Case", "Artifacts",
-    "Assessment", "Name", "Target", "Token", "Operator", NULL };
+/* The mission screen is five pages, so the expectation is per page: one list for the whole screen would ask
+ * every page for the other four pages' rows, and a page would fail the sweep for doing the right thing. Each
+ * list is the rows that page draws in every state the sweep renders. State-aware by omission: "Last save" is
+ * not here because it exists only after a save (s_have_last in app_mission.c), and "Assessment" is not here
+ * because the row shortens to "Scope" on a 170 px card. The check reads the whole tree, so a row below the
+ * fold on a short board still counts as present while a row that stopped being built does not.
+ *
+ * The counter in the title ("STATE 1/5") is not in these lists: a compact panel drops its title (hb_app_panel),
+ * and the cardputer is compact, so asking for it would be asking a page for something it is right not to draw. */
+static const char *const W_MISSION_STATE[] = { "No key has been trusted on this device.", NULL };
+static const char *const W_MISSION_COUNTS[] = { "Bound", "Expiry", "Out of scope", "Gate refusals", NULL };
+static const char *const W_MISSION_RECORD[] = { "Case", "Artifacts", "Name", NULL };
+static const char *const W_MISSION_OWNER[] = { "Target", "Token", "Operator", NULL };
+/* The caveat page carries one string, and it is the app's own: the expectation is read from app_mission.c rather
+ * than copied here, where it would be a second structure holding one fact (rule 13). */
+static const char *s_caveat[2];
+#ifdef HB_HOST_BUILD
+extern const char *hb_app_mission_note(void);
+#endif
 static const char *const W_WIFI[]    = { "Scan", NULL };
 /* The page's title is no longer guaranteed: a compact panel drops it (hb_app_panel), so the expectation is a
  * row the page always carries - the reading it exists to show. */
@@ -291,8 +302,17 @@ static const char *const *expect_for(const char *name, const char *app)
     /* A surface behind an option row has its own contents: the Wi-Fi list is not the options page, and
      * asking it for the options page's rows is asking a page for something it is right not to draw. */
     if (name && strstr(name, "-results")) return NULL;
+    if (name && strstr(name, "mission-caveat")) {
+        s_caveat[0] = hb_app_mission_note();
+        s_caveat[1] = NULL;
+        return s_caveat;
+    }
+    if (name && strstr(name, "mission-counts")) return W_MISSION_COUNTS;
+    if (name && strstr(name, "mission-record")) return W_MISSION_RECORD;
+    if (name && strstr(name, "mission-owner"))  return W_MISSION_OWNER;
     if (!app || !app[0]) return NULL;
-    if (!strcmp(app, "mission")) return W_MISSION;
+    /* 04-mission-state, 04-mission-center and the launcher-reached page are the first page: the state of the device. */
+    if (!strcmp(app, "mission")) return W_MISSION_STATE;
     if (!strcmp(app, "wifi")) return W_WIFI;
     if (!strcmp(app, "sensors")) return W_SENSORS;
     return NULL;
@@ -925,6 +945,15 @@ static const scene_t SCENES[] = {
     { "02-wifi-lab",      "wifi",      0, 0, NULL },
     { "03-defense-center","defense",   0, 0, NULL },
     { "04-mission-center","mission",   0, 0, NULL },
+    /* The mission screen is five pages, and each one is a frame: a page nothing renders is a page whose overflow
+     * nobody sees. The navigation is the title line ("STATE 1/5" ... "CAVEAT 5/5") and the page is named here by
+     * the same harness knob a person's press moves, so a frame proves the page's content fits - the press that
+     * reaches it is the driven proof, and it is not this. */
+    { "04-mission-state", "mission",   0, 0, NULL, 0, NULL, "HB_MISSION_PAGE=0" },
+    { "04-mission-counts","mission",   0, 0, NULL, 0, NULL, "HB_MISSION_PAGE=1" },
+    { "04-mission-record","mission",   0, 0, NULL, 0, NULL, "HB_MISSION_PAGE=2" },
+    { "04-mission-owner", "mission",   0, 0, NULL, 0, NULL, "HB_MISSION_PAGE=3" },
+    { "04-mission-caveat","mission",   0, 0, NULL, 0, NULL, "HB_MISSION_PAGE=4" },
     /* Q590: the same page on a device that was provisioned on first use and has no owner yet - a trusted key and no
      * PIN. The line it must draw is the register's sentence, and this is the frame that proves it draws. */
     { "05-scope-denied",  "recon",     0, 0, NULL },
@@ -2433,6 +2462,24 @@ int main(int argc, char **argv)
                      : SCENES[i].intro ? "boot"
                      : SCENES[i].settings ? "settings"
                      : SCENES[i].caps ? "caps" : "launcher";
+            /* HB_GEOM: the box tree behind a scene's frame, for the question a frame record cannot answer - which box
+             * clips what. The app path has had it since Q457; a scene that is a frame of a page needs the same view. */
+            if (getenv("HB_GEOM")) {
+                geom_tree(lv_screen_active(), 0);
+                /* The app page lives on its own screen, so the tree above is the launcher's. The body and the panel
+                 * around it are the boxes a frame's hidden count is measured against, and only their numbers say
+                 * which one clips. */
+                lv_obj_t *bd = hb_app_body_last();
+                if (bd) {
+                    lv_area_t ba, pa;
+                    lv_obj_get_coords(bd, &ba);
+                    lv_obj_get_coords(lv_obj_get_parent(bd), &pa);
+                    fprintf(stderr, "geom: panel %d..%d body %d..%d (h %d) first %d hidden %d surface %s\n",
+                            (int)pa.y1, (int)pa.y2, (int)ba.y1, (int)ba.y2, (int)lv_obj_get_height(bd),
+                            (int)lv_obj_get_height(lv_obj_get_child(bd, 0)), hb_app_hidden_px(),
+                            hb_app_hidden_surface());
+                }
+            }
             dump(SCENES[i].name);
             _exit(0);
         }
