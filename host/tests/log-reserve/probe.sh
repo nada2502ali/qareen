@@ -40,8 +40,17 @@ cc -O1 -g -Wall -Wextra -DHB_HOST_BUILD \
   -I host/port/include -I components/qareen -I components/qareen/src/core \
   -I components/qareen/src/net -I components/qareen/interfaces -I components/qareen/boards \
   -o "$P/probe" "$P/probe.c" "$P/hb_log_under_test.c" host/tests/stub_hal.c 2>&1 | grep -v 'implicit declaration of function .rmdir' || true
-out=$("$P/probe")
+# Q604: the probe binary now carries its own verdict in its exit code, and under `set -e` a non-zero exit here
+# killed the script before it printed a single line - the failure would have been invisible. Capture the status,
+# print what the probe said, then refuse.
+set +e
+out=$("$P/probe"); prc=$?
+set -e
 printf '%s\n' "$out"
+if [ "$prc" -ne 0 ]; then
+  echo "logreserve: FAIL - the probe's own checks failed; the FAIL lines above say which"
+  exit 1
+fi
 # Q273: an unmeasurable volume must stop the log. The measurement runs every 32 lines, so the honest bound is
 # "far below the 100 it wrote when it failed open", not zero.
 b_lines=$(printf '%s\n' "$out" | sed -n 's/.*unmeasurable volume, 100 writes: \([0-9][0-9]*\) lines.*/\1/p')

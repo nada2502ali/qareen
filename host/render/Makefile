@@ -192,6 +192,7 @@ GATES := \
   board-manifest="QAREEN_ROOT=../.. python3 ../tests/check_board_manifest.py" \
   boardgen="python3 ../../tools/boardgen.py --check" \
   excluded-compiles="sh check_excluded_compiles.sh" \
+  log-reserve="sh ../tests/log-reserve/probe.sh ../.." \
   user-key="QAREEN_ROOT=../.. python3 ../tests/check_user_key.py" \
   mission-note="QAREEN_ROOT=../.. python3 ../tests/check_mission_note.py" \
   wifi-mode="QAREEN_ROOT=../.. python3 ../tests/check_wifi_mode.py" \
@@ -444,9 +445,16 @@ applayer: render render-crypto
 # not triaged: a gate that is red on arrival is a gate people learn to ignore, so it
 # joins the chain when each survivor is pinned or shown equivalent. Target now is
 # hb_gate.h with test_gate; then the other header-only units.
+# Q603: this target was reachable from nothing, so the score it produces could never be dated - a number that
+# describes a tree that no longer exists. It refuses loudly when the mutator is absent rather than printing a
+# green with nothing mutated, and on success it records the commit and the time, which is the only thing that
+# makes the number quotable later.
 mutation:
+	@command -v mutate >/dev/null 2>&1 || { echo "mutation: universalmutator is not installed (pip3 install universalmutator); nothing was mutated, so this is not a pass"; exit 1; }
 	@python3 ../tests/mutation.py ../../components/qareen/src/core/hb_gate.h ../tests/test_gate.c --max 60
 	@python3 ../tests/mutation.py ../../components/qareen/src/core/hb_token.c ../tests/test_token.c --max 60
+	@printf 'mutation: ran green at %s on %s\n' "$$(git -C ../.. rev-parse --short HEAD)" "$$(date -u +%%Y-%%m-%%dT%%H:%%M:%%SZ)" > ../../docs/AUDIT/mutation-last-run.txt
+	@cat ../../docs/AUDIT/mutation-last-run.txt
 
 # An uninitialised stack read is invisible until the stack happens to hold a bad
 # value, which is why the GPIO page crashed on one build and rendered on the next.

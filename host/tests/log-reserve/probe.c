@@ -28,6 +28,19 @@ extern void stub_storage_usage_rc(hb_result_t rc);
 
 static char s_log[256], s_log1[260];
 
+/* Q604: every section printed a verdict and main returned 0 whatever it said, so this probe could not fail.
+ * Measured: with HB_LOG_HYST_KB planted to 0 it printed "65 lines - the block holds" where the tree prints 31,
+ * and exited 0 - the same code as the tree. A probe that reports and never fails is a report. Each check now
+ * states what it requires and the exit code carries the answer. */
+static int s_fails;
+
+static void expect(int ok, const char *what)
+{
+    if (ok) return;
+    printf("  FAIL: %s\n", what);
+    s_fails++;
+}
+
 static void paths(void)
 {
     const char *r = getenv("HB_CARD_ROOT");
@@ -195,6 +208,8 @@ int main(void)
     for (int i = 1; i <= 64; i++) hb_log_write(HB_LOG_INFO, "t", "half %d", i);
     const int half_lines = flines(s_log);
     printf("  recovered to 520 KB free (floor + 8): %d lines - the block holds\n", half_lines);
+    expect(half_lines == blocked_lines,
+           "the block holds at floor + 8 KB: no line may be written while the block is sticky");
     /* 600 KB free: above the floor and above floor + 64 KB of hysteresis. */
     stub_storage_set(true, 3400, 4000);
     for (int i = 1; i <= 64; i++) hb_log_write(HB_LOG_INFO, "t", "released %d", i);
@@ -202,6 +217,8 @@ int main(void)
     printf("  blocked: %d lines; 520 KB: %d lines; 600 KB: %d lines\n", blocked_lines, half_lines,
            released_lines);
     printf("  %s\n", released_lines > blocked_lines ? "the log restarts" : "THE LOG DOES NOT RESTART");
+    expect(released_lines > blocked_lines,
+           "the log restarts above floor + 64 KB, or a full card is a permanently silent log");
 
     /* Q275: three states, not two. "Answers 0 when blocked" passes a fix that never answers 1 again, so the
      * third state is the one that matters: enabled, blocked, and enabled again after the release. The ring has
@@ -277,6 +294,8 @@ int main(void)
     const bool ok = fails >= 1 && persisting == 0 && strstr(line, "could not be opened") && said == 1 &&
                     fails_after == fails && persisting_after == 1 && strstr(back, "written again");
     printf("  %s\n", ok ? "counted, said once, no, then yes" : "WRONG ANSWER");
+    expect(ok, "an open that fails is counted, said once, answers no, then yes once repaired");
 
-    return 0;
+    printf("\n%s\n", s_fails ? "PROBE FAILED" : "probe: every stated requirement held");
+    return s_fails ? 1 : 0;
 }

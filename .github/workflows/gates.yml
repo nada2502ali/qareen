@@ -49,6 +49,17 @@ jobs:
       - name: the authority proof fails when the check it measures is weakened
         run: sh host/tests/cbmc/plants/authority_plants.sh
 
+  mutation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y gcc make python3-pip
+      # Q603: the mutation score asks whether a suite can tell a changed program from the original. It was
+      # reachable from nothing, so no score it produced could be dated. It is slow, so it lives here and not in
+      # the fast set; `make mutation` is the same command locally and records the commit it ran against.
+      - run: pip3 install --user universalmutator
+      - run: cd host/render && make mutation
+
   fuzz:
     runs-on: ubuntu-latest
     steps:

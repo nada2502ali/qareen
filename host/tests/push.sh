@@ -23,6 +23,10 @@ items = re.findall(r'(\S+)="([^"]*)"', block)
 print(" ".join('%s="%s"' % (k, v) for k, v in items if k not in ("protected", "sweep", "device-build", "negative-controls-a", "negative-controls-b")))
 PYFAST
 )
+# The code graph is built by Joern, which is not on every box, so its age is reported rather than enforced: a gate
+# that refuses a push until someone installs a toolchain is a wall nobody here can take down. The map todo promises
+# "current whenever regenerated, and its age always stated", and this is the stated half.
+sh "$root/host/tools/graph/age.sh" || true
 # An empty derivation is a refused push, not a green one: if the GATES block ever stops looking the way this reads it,
 # the fast set becomes nothing and every gate passes because none ran. The runner refuses an empty set too; this is the
 # second lock on the same door, because this is the door a push walks through.
