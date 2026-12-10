@@ -132,19 +132,19 @@ for b in $BOARDS; do
     fi
   done
   # This regression needs the framebuffer, not the renderer's description of its widgets.
-  if ! python3 check_strip.py /tmp/hb-render/01-launcher.ppm; then
+  if ! python3 check_strip.py "$BO"/01-launcher.ppm; then
     echo "FAIL $b: launcher status strip pixels"
     fail=$((fail+1))
   fi
   # Legibility is read from the glass: face size, ink against its own background, and cut strings.
   for t in 01-launcher; do
-    [ -e "/tmp/hb-render/$t.layout" ] || continue
-    if ! python3 check_text.py --board "$b" "/tmp/hb-render/$t.layout"; then
+    [ -e "$BO/$t.layout" ] || continue
+    if ! python3 check_text.py --board "$b" "$BO/$t.layout"; then
       echo "FAIL $b: $t text legibility"
       fail=$((fail+1))
     fi
   done
-  if ! python3 check_cards.py /tmp/hb-render/01-launcher.layout; then
+  if ! python3 check_cards.py "$BO"/01-launcher.layout; then
     echo "FAIL $b: launcher card boxes overlap"
     fail=$((fail+1))
   fi
@@ -168,7 +168,7 @@ for b in $BOARDS; do
       [ -e "$f" ] || continue
       check "$b $(basename "$f" .layout)" "$f" "${f%.layout}.ppm"
     done
-    if [ "$a" = wifi ] && ! python3 check_text.py --board "$b" /tmp/hb-render/app-wifi-results.layout; then
+    if [ "$a" = wifi ] && ! python3 check_text.py --board "$b" "$BO"/app-wifi-results.layout; then
       echo "FAIL $b: app-wifi-results text legibility"; fail=$((fail+1))
     fi
   done
