@@ -46,12 +46,6 @@ typedef struct hb_pn532_bus {
  * longer than the one length byte can describe. */
 size_t hb_pn532_frame(uint8_t *out, size_t n, const uint8_t *body, size_t body_n);
 
-/* Read a frame back. On HB_PN532_TAG-like success the body (TFI first) is pointed at inside buf,
- * so the caller must keep buf alive. ack is set when the bytes are the reader's six byte ACK,
- * which carries no body. */
-hb_pn532_outcome_t hb_pn532_unframe(const uint8_t *buf, size_t n,
-                                    const uint8_t **body, size_t *body_n, bool *ack);
-
 /* Send InListPassiveTarget for one ISO14443A tag and read its UID.
  * uid/uid_n is the caller's buffer; uid_len receives the length actually read. */
 hb_pn532_outcome_t hb_pn532_read_uid(const hb_pn532_bus_t *bus,

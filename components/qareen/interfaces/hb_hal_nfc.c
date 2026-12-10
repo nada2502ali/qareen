@@ -1,4 +1,5 @@
 #include "hb_hal.h"
+#include "hb_board_pins.h"
 #include "hb_pn532.h"
 #include <string.h>
 #include "driver/i2c.h"

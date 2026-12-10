@@ -45,8 +45,13 @@ size_t hb_pn532_frame(uint8_t *out, size_t n, const uint8_t *body, size_t body_n
     return total;
 }
 
-hb_pn532_outcome_t hb_pn532_unframe(const uint8_t *buf, size_t n,
-                                    const uint8_t **body, size_t *body_n, bool *ack)
+/* Read a frame back. On HB_PN532_TAG-like success the body (TFI first) is pointed at inside buf, so the
+ * caller must keep buf alive; ack is set when the bytes are the reader's six byte ACK, which carries no
+ * body. Static because the only caller that ships is hb_pn532_read_uid below, and a public decoder with
+ * no caller outside its own file is the shape the caller gate refuses: the frame cases are exercised
+ * through the public read path in host/tests/test_pn532.c, which is where they belong. */
+static hb_pn532_outcome_t hb_pn532_unframe(const uint8_t *buf, size_t n,
+                                           const uint8_t **body, size_t *body_n, bool *ack)
 {
     if (body) *body = NULL;
     if (body_n) *body_n = 0;
