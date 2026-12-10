@@ -27,12 +27,12 @@ static void expect(const char *what, hb_gate_decision_t got, hb_gate_decision_t 
 }
 
 /* Neighbours with their own suites: no engagement, no boot manifest, no capability bits, no record. */
-hb_boot_state_t hb_boot_trust_state(char *why, size_t wn) { if (why && wn) why[0] = 0; return HB_BOOT_OK; }
+hb_boot_state_t hb_boot_trust_state(char *why, size_t wn) { if (why && wn) why[0] = 0; return HB_BOOT_VERIFIED; }
 uint32_t hb_perm_granted(void) { return 0xFFFFFFFFu; }
 bool hb_scope_active(void) { return false; }
 bool hb_scope_confirmed(void) { return false; }
 hb_token_status_t hb_token_covers(const hb_token_t *t, hb_effect_t e, uint32_t ip, int64_t now, hb_clock_t c)
-{ (void)t; (void)e; (void)ip; (void)now; (void)c; return HB_TOKEN_ERR; }
+{ (void)t; (void)e; (void)ip; (void)now; (void)c; return HB_TOKEN_ERR_FORMAT; }
 hb_result_t hb_evidence_write(const char *k, const void *b, size_t n) { (void)k; (void)b; (void)n; return HB_OK; }
 void hb_event_publish_simple(int e, int a, int b) { (void)e; (void)a; (void)b; }
 
