@@ -673,7 +673,9 @@ static page_budget_t page_budget(bool actions_used)
     const int32_t min_content = HB_CONTENT_MIN_LINES * xs->line_height;
 
     page_budget_t b;
-    b.status   = sm->line_height + 2 * HB_STATUS_PAD_V;
+    /* The strip is HB_STRIP_H tall on every panel. The budget still reserved the old 34 px status bar, so every
+     * app page sat 19 px below the strip it was drawn under. */
+    b.status   = HB_STRIP_H;
     b.actions  = actions_used ? (sm->line_height + 2 * HB_BUTTON_PAD_V) : 0;
     b.axes_folded = false;
     /* 11v: the rows the axes line gets, decided once. The narrow panel can hold two lines of the full words and
