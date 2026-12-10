@@ -62,7 +62,12 @@ MBED_VERSION ?= 3.6.7
 MBED_SRC ?= ../../host/vendor/mbedtls
 MBED_BUILD ?= /tmp/hb-mbed-$(notdir $(abspath $(MBED_SRC)))
 MBED_LIB := $(MBED_BUILD)/library/libmbedcrypto.a
-OBJC := $(patsubst %.c,objc/%.o,$(notdir $(SRC_LVGL) $(SRC_HB) ../../components/qareen/src/core/hb_crypto.c $(SRC_HOST)))
+# The crypto build carries the real boot check as well as the real verifier, so a manifest on the
+# harness's own card is read and judged by the code the device runs. It is here and not in SRC_HB on
+# purpose: the plain build must stay unable to show an authorised scope, and a boot check that can
+# find a valid manifest is the first half of one.
+SRC_BOOT := ../../components/qareen/src/core/hb_boottrust_card.c ../../components/qareen/src/core/hb_manifest.c ../../components/qareen/src/core/hb_boottrust.c
+OBJC := $(patsubst %.c,objc/%.o,$(notdir $(SRC_LVGL) $(SRC_HB) ../../components/qareen/src/core/hb_crypto.c $(SRC_BOOT) $(SRC_HOST)))
 CFLAGS_CRYPTO := $(CFLAGS) -DHB_HOST_CRYPTO -I$(MBED_BUILD)/include -I$(MBED_SRC)/include
 
 render-crypto: $(OBJC) $(MBED_LIB)
@@ -72,7 +77,7 @@ render-crypto: $(OBJC) $(MBED_LIB)
 # entered on the host instead of the stub that answers true for any PIN. Same sources, its own objects:
 # the plain build has to stay buildable without the mbedtls tree, and the frames it draws must not
 # change because a lock started verifying.
-OBJL := $(patsubst %.c,objl/%.o,$(notdir $(SRC_LVGL) $(SRC_HB) ../../components/qareen/src/core/hb_lock.c $(SRC_HOST)))
+OBJL := $(patsubst %.c,objl/%.o,$(notdir $(SRC_LVGL) $(SRC_HB) ../../components/qareen/src/core/hb_lock.c $(SRC_BOOT) $(SRC_HOST)))
 CFLAGS_LOCK := $(CFLAGS) -DHB_REAL_LOCK -I$(MBED_BUILD)/include -I$(MBED_SRC)/include
 
 render-real: $(OBJL) $(MBED_LIB)
