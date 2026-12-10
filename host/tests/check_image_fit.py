@@ -119,6 +119,44 @@ def fit_table():
     return rows, ab
 
 
+# The partition tables this tree actually carries, and the flash size each is cut for. The doc's figures are
+# compared against these: a number in a doc that no table implements is a promise, and a table that does not match
+# the doc is two numbers with one name.
+TREE_TABLES = {"partitions.csv": 16, "partitions_4mb.csv": 4}
+
+
+def table_agrees(ab):
+    """(failures) for each tree partition table that disagrees with the doc's A/B figure for its flash size."""
+    bad = []
+    for name, mb in TREE_TABLES.items():
+        path = ROOT / name
+        if not path.exists():
+            bad.append(f"{name} is not in the tree, so the {mb} MB figure the gate enforces has no table behind it")
+            continue
+        app, end = None, 0
+        for line in path.read_text(encoding="utf-8").splitlines():
+            line = line.split("#", 1)[0].strip()
+            if not line or line.startswith("name,"):
+                continue
+            f = [x.strip() for x in line.split(",")]
+            if len(f) < 5:
+                continue
+            off, size = int(f[3], 0), int(f[4], 0)
+            end = max(end, off + size)
+            if f[1] == "app" and app is None:
+                app = size
+        if app is None:
+            bad.append(f"{name} has no app partition")
+            continue
+        if mb in ab and app != ab[mb]:
+            bad.append(f"{name} gives its app partition {app} bytes and the board table says a {mb} MB board gets "
+                       f"{ab[mb]} - the gate would enforce a number the tree does not implement")
+        flash = mb * 1024 * 1024
+        if end > flash:
+            bad.append(f"{name} ends at {end} bytes, past the {flash} bytes of a {mb} MB part")
+    return bad
+
+
 def main():
     numbers = "--numbers" in sys.argv[1:]
     img = image_bytes("qareen.bin")
@@ -137,6 +175,7 @@ def main():
         print("check_image_fit: FAIL the board table carries no A/B app partition per flash size")
         return 1
 
+    fails.extend(table_agrees(ab))
     projected_img = img + PROJECTED_GROWTH
     smallest = None
     for r in rows:

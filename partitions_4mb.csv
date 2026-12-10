@@ -1,0 +1,16 @@
+# Qareen partition table (4 MB flash) - the smallest board, S3_supermini_madara.
+#
+# Same shape as the 16 MB table, cut to fit: A/B (D36) needs two app slots, and D59 forbids a single
+# factory partition, so there is no room for the storage volume on this part. Two slots of 0x1F0000 =
+# 2,031,616 bytes, which is the figure docs/QAREEN-BOARD-FIT-01.md gives for a 4 MB board and the one
+# check_image_fit.py refuses against; the two are compared by check_board_fit_table.py so they cannot
+# drift. The app partitions start at 0x20000 because flash encryption and secure boot both want a
+# 64 KB aligned app offset.
+#
+# name,     type, subtype,  offset,    size,      flags
+nvs,        data, nvs,      0x9000,    0x6000,
+otadata,    data, ota,      0xf000,    0x2000,
+phy_init,   data, phy,      0x11000,   0x1000,
+ds_key,     data, 0x40,     0x12000,   0x1000,
+ota_0,      app,  ota_0,    0x20000,   0x1F0000,
+ota_1,      app,  ota_1,    0x210000,  0x1F0000,
