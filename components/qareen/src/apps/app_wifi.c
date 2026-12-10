@@ -60,7 +60,12 @@ static const char *mode_line(void)
 {
     return hb_netmgr_joined() ? "Joined: this device transmits." : "Passive scan. Nothing is transmitted.";
 }
-static const char *mode_detail(void) { return hb_netmgr_joined() ? "STA: associated" : "Passive: listen only"; }
+/* The short form of the same sentence, for the panels where the long one does not fit.
+ * It has to keep the fact and drop only the words: "Passive: listen only" was the
+ * short form and it repeated the chip in other words, so the panel with the least
+ * room lost "Nothing is transmitted" and kept a restatement of "RX ONLY". A footer
+ * earns its line by saying what the chip does not. */
+static const char *mode_detail(void) { return hb_netmgr_joined() ? "STA: associated" : "nothing sent"; }
 static const char *mode_option(void) { return hb_netmgr_joined() ? "joined (transmits)" : "passive scan"; }
 
 static lv_obj_t *s_body;
