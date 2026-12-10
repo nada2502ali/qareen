@@ -1582,6 +1582,14 @@ static void drive_probe(const char *scene)
         const int32_t body_h = pb1 ? (lv_obj_get_coords(pb1, &b), lv_area_get_height(&b)) : 0;
         focus_visible = a.y1 >= 0 && a.y2 <= (int32_t)lv_display_get_vertical_resolution(NULL) && body_h >= 0;
     }
+    /* Q617: after the last press that moved the body, where is the ring? The signal that a body is finished is the ring
+     * leaving it, so the line names the owner - body, back, or another object - and focus_visible already says whether
+     * that owner is drawn where a person can see it. A ring that lands on nothing, or on something painted outside the
+     * glass, is a page that reads as frozen however far the body scrolled. */
+    const char *ring = "none";
+    if (f && pb1 && f == pb1) ring = "body";
+    else if (f && f == hb_ui_back_object()) ring = "back";
+    else if (f) ring = "other";
     /* Where a page has no measured body there is no page identity to compare, and the status strip's
      * clock would answer "changed" on every scene: that is reported as unknown, not as a page turn. */
     const bool page_known = pb1 != NULL;
@@ -1592,7 +1600,7 @@ static void drive_probe(const char *scene)
      * lands nowhere is worse than no probe. One line per run, appended. */
     FILE *df = fopen("/tmp/hb-render/drive.txt", "a");
     if (df) {
-        fprintf(df, "drive|scene=%s|board=%s|key=%s|n=%d|fy0=%d|before=%d|after=%d|what=%s|scrolled=%s|page=%s|focus=%s|focus_visible=%s|g=%d|fy=%d|bodyh=%d|seq=%s|moved=%d|stepped=%d|idle=%d\n",
+        fprintf(df, "drive|scene=%s|board=%s|key=%s|n=%d|fy0=%d|before=%d|after=%d|what=%s|scrolled=%s|page=%s|focus=%s|focus_visible=%s|g=%d|fy=%d|bodyh=%d|seq=%s|moved=%d|stepped=%d|idle=%d|ring=%s\n",
                 scene, getenv("HB_BOARD") ? getenv("HB_BOARD") : "?",
                 drive_key == '\t' ? "next" : drive_key == '\n' ? "press" : drive_key == '\b' ? "back" : "char",
                 n, fy0, before, after, what,
@@ -1602,7 +1610,7 @@ static void drive_probe(const char *scene)
                 hb_ui_group() ? (int)lv_group_get_obj_count(hb_ui_group()) : 0,
                 f ? (int)lv_obj_get_y(f) : -1,
                 hb_app_body_last() ? (int)lv_obj_get_height(hb_app_body_last()) : -1,
-                seq, moved, stepped, idle);
+                seq, moved, stepped, idle, ring);
         fclose(df);
     }
 }
