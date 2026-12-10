@@ -116,6 +116,17 @@ def break_terminal_cmds(root):
          '    { "wipe",   HB_PERM_STORAGE_W,  cmd_wipe },')
 
 
+def break_board_fit_table(root):
+    """A row in the machine table that the doc does not have, which is the drift the checker exists to catch.
+
+    The doc (QAREEN-BOARD-FIT-01.md, in Arabic) and host/tests/board-fit-table.txt are two numbers with one name; the
+    gate's fit figures come from the table and the reader reads the doc. The plant adds one board to the table only,
+    which is a figure a person would read in the doc and never find in the gate's table."""
+    t = root / "host/tests/board-fit-table.txt"
+    t.write_text(t.read_text(encoding="utf-8").rstrip("\n")
+                 + "\nesp32s3-planted | 8388608 | 5111808 | inferred | custom_8Mb.csv\n", encoding="utf-8")
+
+
 def break_record_width(root):
     """A second argument list, which is the shape the row was written on.
 
@@ -803,6 +814,7 @@ CONTROLS = {
     "check_string_fit.py": {"fix": None, "break": break_string_fit},
     "check_deploy_map.py": {"fix": None, "break": break_deploy_map},
     "check_terminal_cmds.py": {"fix": None, "break": break_terminal_cmds},
+    "check_board_fit_table.py": {"fix": None, "break": break_board_fit_table},
     "check_seal_key.py": {"fix": None, "break": break_seal_key},
     "check_proofs_can_fail.py": {"fix": None, "break": break_proofs_can_fail},
     "check_terminal_record.py": {"fix": None, "break": [break_terminal_filed_name, break_terminal_no_boot], "build": True},
