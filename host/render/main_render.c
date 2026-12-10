@@ -1535,23 +1535,31 @@ static void drive_probe(const char *scene)
      * two samples, and a hash that includes them says "the page changed" on every scene. */
     lv_obj_t *page_body = hb_app_body_last();
     const uint32_t h0 = page_body ? visible_text_hash(page_body, 0) : 0;
-    /* Q617: the offsets this page passed through, in order, sampled every tick. One line reporting only the total
-     * cannot tell "the presses reached the end" from "the last presses moved nothing", and that distinction is the whole
-     * of the handoff the owner asked for: a body-only page stops at its end, a body-plus-row page steps onto the row.
-     * The list is the trajectory, so a run of presses that changed nothing is visible as a short list against a long
-     * press count. */
+    /* Q617: what each press DID, not where the page ended up. A total offset cannot tell a stop from a slide - a page
+     * that has reached its end and a page that ignores the key both read the same number - so the line keeps the
+     * sequence: +N for a press that moved the body, "f" for a press that stepped the focus, and the count of presses that
+     * did neither, which is a page with nothing left. The three are the whole handoff, and the aggregate hid all three. */
     char seq[192];
-    int sl = 0, seen = 0;
+    int sl = 0, moved = 0, stepped = 0, seen = 0;
+    lv_obj_t *seen_f = lv_group_get_focused(hb_ui_group());
     seq[0] = 0;
     for (int t = 0; t < n * 12 + 40; t++) {
         lv_tick_inc(10);
         lv_timer_handler();
         const int o = hb_app_scroll_px();
+        lv_obj_t *now_f = lv_group_get_focused(hb_ui_group());
         if (o != seen) {
+            if (sl < (int)sizeof seq - 12) sl += snprintf(seq + sl, sizeof seq - sl, "%s%+d", sl ? "," : "", o - seen);
             seen = o;
-            if (sl < (int)sizeof seq - 8) sl += snprintf(seq + sl, sizeof seq - sl, "%s%d", sl ? "," : "", o);
+            moved++;
+        }
+        if (now_f != seen_f) {
+            if (sl < (int)sizeof seq - 12) sl += snprintf(seq + sl, sizeof seq - sl, "%sf", sl ? "," : "");
+            seen_f = now_f;
+            stepped++;
         }
     }
+    const int idle = n - moved - stepped;
     const int after = hb_app_scroll_px();
     lv_obj_t *f = lv_group_get_focused(hb_ui_group());
     /* Q616: the body captured before the presses is not guaranteed to be alive after them - a press that
@@ -1584,7 +1592,7 @@ static void drive_probe(const char *scene)
      * lands nowhere is worse than no probe. One line per run, appended. */
     FILE *df = fopen("/tmp/hb-render/drive.txt", "a");
     if (df) {
-        fprintf(df, "drive|scene=%s|board=%s|key=%s|n=%d|fy0=%d|before=%d|after=%d|what=%s|scrolled=%s|page=%s|focus=%s|focus_visible=%s|g=%d|fy=%d|bodyh=%d|seq=%s\n",
+        fprintf(df, "drive|scene=%s|board=%s|key=%s|n=%d|fy0=%d|before=%d|after=%d|what=%s|scrolled=%s|page=%s|focus=%s|focus_visible=%s|g=%d|fy=%d|bodyh=%d|seq=%s|moved=%d|stepped=%d|idle=%d\n",
                 scene, getenv("HB_BOARD") ? getenv("HB_BOARD") : "?",
                 drive_key == '\t' ? "next" : drive_key == '\n' ? "press" : drive_key == '\b' ? "back" : "char",
                 n, fy0, before, after, what,
@@ -1594,7 +1602,7 @@ static void drive_probe(const char *scene)
                 hb_ui_group() ? (int)lv_group_get_obj_count(hb_ui_group()) : 0,
                 f ? (int)lv_obj_get_y(f) : -1,
                 hb_app_body_last() ? (int)lv_obj_get_height(hb_app_body_last()) : -1,
-                seq);
+                seq, moved, stepped, idle);
         fclose(df);
     }
 }

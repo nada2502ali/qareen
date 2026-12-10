@@ -17529,3 +17529,27 @@ line, so the line arithmetic in the fit (`(limit / lh) * lh`), in the label heig
 in the straddling-label rule in `hb_ui.c` is right, because what is being placed there is a line box. A row's unit is
 the row, so the snap now measures the row. Not yet checked when this was written: the mission pager's page height and
 the activity strip's line budget.
+
+## Rule 26 - a measurement that collapses a sequence into an aggregate cannot tell a stop from a slide
+
+Three costumes of one defect tonight. `scrolled=yes` collapsed a signed movement into a boolean, so a page scrolled off
+its own top edge read as a page that scrolled. The count and the surface of a body were taken at two different points,
+so a body could be measured as hiding 950 px and filed as one that hides nothing. And the probe reported the offset a
+page ENDED at, so "six presses reached the end", "the seventh pressed on and moved nothing" and "the seventh stepped the
+focus onto a row" were the same line.
+
+The line now keeps the sequence: `+N` for a press that moved the body, `f` for a press that stepped the focus, and the
+counts of each against the number of presses asked for. On 04-mission-caveat the sequence is `+15,+15,f,f,f,f,f` over
+seven presses - the body reaches its 30 px end in two and the other five step the focus, which the total offset could
+never have said, and which the earlier reading of that same page got wrong.
+
+The rule: when a measurement collapses a sequence into an aggregate, the aggregate cannot distinguish a stop from a
+slide, and both look like success. Keep the part of the fact that can change the answer.
+
+## What a plant has to prove
+
+A plant is a deliberate defect that must turn a check red. It is not enough that something goes red: the plant has to
+fail on the number the change produced. Removing app-ble's line from `scroll_pages.txt` fails with "scrolls by 188 px",
+and 188 is the new derivation's own answer for that page - so the plant proves the new number is the live one, not merely
+that the check can fail. A plant that fails on any number proves the check runs; a plant that fails on the new number
+proves the new number is the one in the tree.
