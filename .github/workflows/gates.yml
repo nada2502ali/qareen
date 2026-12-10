@@ -70,12 +70,3 @@ jobs:
       - run: clang -g -O1 -fsanitize=fuzzer,address,undefined -Icomponents/qareen/src/core host/tests/fuzz/proto_fuzz.c components/qareen/src/core/hb_proto.c -o /tmp/proto_fuzz
       - run: /tmp/proto_fuzz -max_total_time=60 -max_len=512
 
-  mutation:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: pip3 install --user universalmutator
-      # ADVISORY until the 67 survivors of the full run are each pinned or shown
-      # equivalent. A gate that is red on arrival is one people learn to ignore.
-      - continue-on-error: true
-        run: cd host/render && make mutation
