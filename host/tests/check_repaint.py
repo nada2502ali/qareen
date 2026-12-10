@@ -142,6 +142,13 @@ def lock_runs(board):
     """
     fails = []
     control, _cdrive = run(board, swallowed=True, page=LOCK)
+    # A run that never happened is not a page that did not move. This clause used to read px_diff straight
+    # out of the record, so a harness that refused to render - the freshness guard, exit 3, "this binary is
+    # older than a source it compiles" - printed "the control run moved None pixels", which reads as a lock
+    # page defect. It cost a run to tell the two apart. The child's own sentence is the report.
+    if "error" in control:
+        fails.append(f"{board} lock: the harness printed no drivehash line: {control['error']}")
+        return fails
     if control.get("px_diff") != "0":
         fails.append(f"{board} lock: the control run moved {control.get('px_diff')} pixels with no input "
                      f"delivered - the lock animates on its own, so no run below means anything")

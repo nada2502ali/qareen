@@ -20,3 +20,12 @@ void stub_evidence_set_count(size_t n);
 void stub_evidence_set_write_result(hb_result_t r);
 void stub_evidence_set_digest(const char *hex);
 void stub_task_set_start_result(hb_result_t r);
+
+/* The module build's input (sim/): the same keys the environment's typing sends, arriving at runtime instead.
+ * A page in a browser has no environment to set per press, and a second input path written for it would prove
+ * something about the second path rather than about the board's reader. */
+void hb_stub_rt_on(void);
+void hb_stub_rt_key(char c);
+void hb_stub_rt_press(bool down);
+void hb_stub_rt_hold(int ms);
+void hb_stub_rt_user_key(bool down);
