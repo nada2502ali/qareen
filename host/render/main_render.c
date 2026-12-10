@@ -1625,6 +1625,19 @@ static const char *probe_obj_text(lv_obj_t *o)
     return "";
 }
 
+/* One member's text, as the order line carries it: at most cap-1 characters, and the line's own separator and newline
+ * flattened to spaces so a member cannot end the entry it is in. The copy's bound sits here, with the copy it protects,
+ * rather than in the writer below - the guard_order scan reads a bound that sits after a function's first effect as a
+ * guard that runs too late, and in the writer the only effect is the fopen, so the two belong in different functions:
+ * this one says what a member may contribute, the writer says what the line is. */
+static void probe_obj_text_flat(lv_obj_t *o, char *dst, size_t cap)
+{
+    size_t k = 0;
+    for (const char *c = probe_obj_text(o); *c && k < cap - 1; c++)
+        dst[k++] = (*c == '|' || *c == '\n') ? ' ' : *c;
+    dst[k] = 0;
+}
+
 /* The order the page actually assembled, in one line: the run's own question is which object a turn reaches first,
  * and a count of objects cannot answer it. Written beside the drive line, one entry per member. */
 static void probe_group_line(const char *scene)
@@ -1642,10 +1655,7 @@ static void probe_group_line(const char *scene)
     for (uint32_t i = 0; i < n; i++) {
         lv_obj_t *o = lv_group_get_obj_by_index(g, i);
         char txt[24];
-        size_t k = 0;
-        for (const char *c = probe_obj_text(o); *c && k < sizeof txt - 1; c++)
-            txt[k++] = (*c == '|' || *c == '\n') ? ' ' : *c;
-        txt[k] = 0;
+        probe_obj_text_flat(o, txt, sizeof txt);
         fprintf(df, "|[%u]%s%s%s", (unsigned)i, o == body ? "BODY:" : o == back ? "BACK:" : "",
                 txt[0] ? txt : "-", o == f ? "*" : "");
     }
