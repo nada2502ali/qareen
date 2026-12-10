@@ -17393,3 +17393,14 @@ The narrower half is what the note draw handler was thought to be: it is not a d
 (`LV_LABEL_LONG_WRAP`), so a note is never shortened or ellipsised the way a row's label can be; its text and its box
 are in the frame record; and a note cut by a body is counted in that body's `hidden` pixels, which is Q608. Nothing
 needs to be recorded at draw time that the record does not already carry.
+
+## Rule 18 - the surface is decided before the measure, never after
+
+The fitter records which surface clips a body by reading that body's own scrollability at the moment it measures
+(`clip_avail`, `hb_apps_ui.c:520`). A caller that changes the flag afterwards leaves the record describing a page that
+no longer exists: on the Q611 pager the page that overflowed was measured, then made scrollable, and the frame said
+`hidden 102, hidden_surface body` for a page that did scroll - the one number a reader would need to know it was
+reachable was wrong in the direction that hides a defect. The rule is therefore: decide the
+flag first, then measure, and if a page must change it later it measures again in the same breath - the record cannot
+lag the page. A caller that flips the flag by hand after a measure is writing a lie into the frame, and the frame is
+what the sweep, the debt files and every report read.
