@@ -27,7 +27,10 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEBT = os.path.join(HERE, "ui-copy-debt.txt")
-RECORDS = "/tmp/hb-render/*.layout"
+# A control renders into a directory of its own and points the checker at it. Hard-coded, the green side and the red
+# side read the same shared directory - whatever the last render of any tree left there - which is the shape the
+# frames mechanism exists to remove.
+RECORDS = os.path.join(os.environ.get("HB_OUT_DIR", "/tmp/hb-render"), "*.layout")
 
 # Source identifiers and placeholder forms. Deliberately no product words.
 PATTERNS = [

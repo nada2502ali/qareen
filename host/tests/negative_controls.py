@@ -138,6 +138,17 @@ def break_image_fit(root):
          "ota_0,      app,  ota_0,    0x20000,   0x100000,")
 
 
+def break_ui_copy(root):
+    """A source identifier drawn on the glass, which is the shape UI-COPY-01 was written on.
+
+    The blocklist is source identifiers (hb_ prefixed names, call shapes, file names, Q numbers) and placeholder forms.
+    The plant renames the Wi-Fi app to hb_gate_check, so the launcher tile and the page header draw a source name; the
+    checker reads the frame records, so the copy's harness has to be rebuilt for the string to reach a frame."""
+    _sub(root, "components/qareen/src/apps/app_wifi.c",
+         '.id = "wifi", .name = "Wi-Fi Lab",',
+         '.id = "wifi", .name = "hb_gate_check",')
+
+
 def break_record_width(root):
     """A second argument list, which is the shape the row was written on.
 
@@ -827,6 +838,8 @@ CONTROLS = {
     "check_terminal_cmds.py": {"fix": None, "break": break_terminal_cmds},
     "check_board_fit_table.py": {"fix": None, "break": break_board_fit_table},
     "check_image_fit.py": {"fix": None, "break": break_image_fit},
+    "check_ui_copy.py": {"fix": None, "break": break_ui_copy, "build": True,
+                        "frames": {"boards": ["t-embed"], "args": []}},
     "check_seal_key.py": {"fix": None, "break": break_seal_key},
     "check_proofs_can_fail.py": {"fix": None, "break": break_proofs_can_fail},
     "check_terminal_record.py": {"fix": None, "break": [break_terminal_filed_name, break_terminal_no_boot], "build": True},
