@@ -974,7 +974,16 @@ def main():
             g = subprocess.run(spec["cmd"], cwd=str(tree / spec["cwd"]), env=env, capture_output=True, text=True)
             d = tmp / "gate"
             copy_tree(tree, d)
-            spec["break"](d)
+            try:
+                spec["break"](d)
+            except PlantIneffective as e:
+                # The checker loop below learned this and this loop did not: a plant that cannot rebuild the copy
+                # stopped the whole run with a traceback, so the controls after it never ran and the gate read as a
+                # crash rather than as a plant that did not land. Name it, record it as not run, carry on.
+                print("plant ineffective, control did not run: %-30s %s" % (name, e))
+                bad = 1
+                shutil.rmtree(d, ignore_errors=True)
+                continue
             r = subprocess.run(spec["cmd"], cwd=str(d / spec["cwd"]), env=env, capture_output=True, text=True)
             if g.returncode == 0 and r.returncode != 0:
                 print("control holds   %-34s green on tree, red on plant" % name)
