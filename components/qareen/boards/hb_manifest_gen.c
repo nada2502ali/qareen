@@ -42,7 +42,7 @@ static const hb_board_profile_t s_profiles[] = {
     {
         .id = "safe-s3",
         .name = "Generic ESP32-S3 (safe profile)",
-        .doc = "fallback: no panel, no radios, serial log only",
+        .doc = "fallback: no panel, no radios, serial log only - a profile that draws nothing, and the sweep skips it for that reason",
         .panel_bus = HB_PANEL_NONE,
         .width = 0,
         .height = 0,
