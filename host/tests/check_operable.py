@@ -185,7 +185,14 @@ def main():
     if problems:
         for p in problems:
             print("  FAIL " + p)
-        print("check_operable: FAILED - %d control(s) a board cannot operate" % len(problems))
+        # Q614: two directions, two verdicts. The single line this used to print counted every problem under the
+        # operability wording, so a reach failure - a page hiding content nothing can reach - was reported as a
+        # control a board cannot operate. The plant that was meant to prove the reach direction red could not be
+        # read as such: the line named the wrong question, and a verdict line is the last thing a gate says.
+        reach_n = sum(1 for p in problems if "hides content behind a scroll" in p)
+        other_n = len(problems) - reach_n
+        print("check_operable: FAILED - %d page(s) hiding unreachable content, %d control(s) a board cannot operate"
+              % (reach_n, other_n))
         return 1
     print("check_operable: %d boards rendered, %d frames, %d controls on a board with no input (%d in the debt file), "
           "%d page(s) hiding unreachable content (%d in reach_debt.txt)"
