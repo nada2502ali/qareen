@@ -42,7 +42,6 @@
 
 /* --- the sheet's geometry, in pixels on a 170x320 panel --------------------- */
 
-#define LC_STATUS_H  13   /* .qr-sb { height: 13px } */
 #define LC_HEAD_H    32   /* .qr-head { height: 32px } */
 #define LC_FOOT_H    19   /* .qr-ft { height: 19px } */
 #define LC_PAD_T      4   /* .qr-bgrid { padding: 4px 5px 3px } */
@@ -258,14 +257,14 @@ void hb_screen_home_build(lv_obj_t *parent)
     const hb_sys_state_t *st = hb_sys_state();
     lv_display_t *disp = lv_display_get_default();
     int32_t W = disp ? lv_display_get_horizontal_resolution(disp) : lv_obj_get_width(parent);
-    int32_t H = disp ? lv_display_get_vertical_resolution(disp) : lv_obj_get_height(parent);
+    /* The shell owns the launcher bounds and reserves the shared strip above it. */
+    lv_obj_update_layout(parent);
+    const int32_t H = lv_obj_get_height(parent);
     if (W <= 0 || H <= 0) return;
     hb_geo_out_t g;
     hb_geo((uint16_t)W, (uint16_t)H, &g);
     hb_lay_reset();
 
-    lv_obj_set_size(parent, W, H);
-    lv_obj_set_pos(parent, 0, 0);
     lv_obj_set_style_bg_color(parent, hb_hex(HB_C_BG), 0);
     lv_obj_set_style_bg_opa(parent, LV_OPA_COVER, 0);
     lv_obj_clear_flag(parent, LV_OBJ_FLAG_SCROLLABLE);

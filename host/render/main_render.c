@@ -2520,7 +2520,8 @@ int main(int argc, char **argv)
     if (argc > 1 && !strcmp(argv[1], "homepages")) {
         lv_obj_t *box = lv_obj_create(lv_screen_active());
         lv_obj_remove_style_all(box);
-        lv_obj_set_size(box, lv_pct(100), lv_pct(100));
+        lv_obj_set_size(box, lv_pct(100), H - HB_STRIP_H);
+        lv_obj_set_y(box, HB_STRIP_H);
         hb_screen_home_build(box);
         printf("homepages page=%u pages=%u tiles=%u total=%u per_page=%u more_key=%s\n",
                (unsigned)hb_screen_home_page(), (unsigned)hb_screen_home_pages(),
@@ -2532,7 +2533,8 @@ int main(int argc, char **argv)
     if (argc > 1 && !strcmp(argv[1], "homebuild")) {
         lv_obj_t *box = lv_obj_create(lv_screen_active());
         lv_obj_remove_style_all(box);
-        lv_obj_set_size(box, lv_pct(100), lv_pct(100));
+        lv_obj_set_size(box, lv_pct(100), H - HB_STRIP_H);
+        lv_obj_set_y(box, HB_STRIP_H);
         hb_screen_home_build(box);
         lv_obj_t *first = hb_screen_home_first();
         printf("first build: first=%p valid=%d\n", (void *)first, first ? (int)lv_obj_is_valid(first) : 0);
