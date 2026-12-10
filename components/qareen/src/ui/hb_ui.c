@@ -1880,3 +1880,13 @@ lv_obj_t *hb_ui_activity(lv_obj_t *parent)
     lv_obj_clear_flag(act, LV_OBJ_FLAG_SCROLLABLE);
     return act;
 }
+
+/* An app that draws the sheet's own page over the whole panel (the Wi-Fi networks page) takes the shell's app
+ * header and strips out of the frame while it is up, so the frame holds one drawing of the page and not two
+ * on top of each other. Showing it again puts them back. */
+void hb_ui_app_chrome_hide(bool hide)
+{
+    if (!s_app) return;
+    if (hide) lv_obj_add_flag(s_app, LV_OBJ_FLAG_HIDDEN);
+    else lv_obj_clear_flag(s_app, LV_OBJ_FLAG_HIDDEN);
+}

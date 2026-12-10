@@ -25,9 +25,9 @@ BAR_MIN_ROWS = 6      # shorter than this is a panel edge or a box side, not a s
 MIN_THUMB_ROWS = 8    # the floor LVGL clamps a thumb to, measured: a 31 px box with 170 px under it draws 8
 BAR_COLUMNS = 2       # the shipped bar is 2 px wide
 # The shipped bar is HB_C_TXT2 at 70% cover, so what lands on the glass is that colour blended with whatever is
-# behind it: 0x5A645D over the page paper, 0x5C6760 over the panel fill. Four identical adjacent columns of
+# behind it: 0x6E7A72 over the page paper, 0x6F7B73 over the panel fill (TXT2 is now 0x9AAA9F). Four identical adjacent columns of
 # either, held for a run of rows, is a bar and nothing else.
-BAR_COLOURS = ((0x5A, 0x64, 0x5D), (0x5C, 0x67, 0x60))
+BAR_COLOURS = ((0x6E, 0x7A, 0x72), (0x6F, 0x7B, 0x73))
 TOL = 3
 
 

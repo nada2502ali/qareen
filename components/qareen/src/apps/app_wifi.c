@@ -493,6 +493,7 @@ static void page_back_cb(lv_event_t *e)
 {
     (void)e;
     if (s_page) { lv_obj_delete(s_page); s_page = NULL; }
+    hb_ui_app_chrome_hide(false);
     if (s_box) {
         lv_obj_clear_flag(s_box, LV_OBJ_FLAG_HIDDEN);
         lv_obj_t *par = lv_obj_get_parent(s_box);
@@ -610,7 +611,7 @@ static void page_fill(void)
         }
         if (grp) lv_group_add_obj(grp, r);
     }
-    const char *acts[3] = { "BACK: LAST ROW", "PRESS SELECT", "TURN MOVE" };
+    const char *acts[3] = { "END = BACK", "PRESS SELECT", "TURN MOVE" };
     const uint32_t cols[3] = { HB_C_TXT2, HB_C_BLUE, HB_C_TXT2 };
     hb_sheet_footer(s_page, W, foot_y, acts, cols, 3);
 }
@@ -627,6 +628,7 @@ static void show_list(void)
     if (s_page) lv_obj_delete(s_page);
     /* The page is a child of the screen, not of the app's workspace: the workspace clips its children to its own
      * box, which starts below the strip, and the sheet's page starts under it. stop() deletes it with the app. */
+    hb_ui_app_chrome_hide(true);
     s_page = lv_obj_create(lv_screen_active());
     lv_obj_remove_style_all(s_page);
     lv_obj_set_pos(s_page, 0, HB_STRIP_H);
@@ -647,7 +649,7 @@ static void stop(void)
     hb_task_cancel(&s_task);
     if (s_poll) { lv_timer_delete(s_poll); s_poll = NULL; }
     if (s_auto_timer) { lv_timer_delete(s_auto_timer); s_auto_timer = NULL; }
-    if (s_page) { lv_obj_delete(s_page); s_page = NULL; }
+    if (s_page) { lv_obj_delete(s_page); s_page = NULL; hb_ui_app_chrome_hide(false); }
     s_box = s_list = s_bars = s_chart_row = NULL;
     s_body = NULL;
     s_mode = 0;
