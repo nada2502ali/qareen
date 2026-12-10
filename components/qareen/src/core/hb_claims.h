@@ -251,7 +251,7 @@ static inline const char *hb_decision_name(hb_decision_t d)
      * fixed, not enumerated, and each candidate is passed as four wire-order bytes, the same form the token's CIDR is
      * held in (audit Q07, fixed). */                                                         \
     X("C31", "ASSET RECON",         HB_DEC_GATED, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
-      "a confirmed scope whose token names this action, HB_PERM_NET_READ, and an armed launch", \
+      "a confirmed scope whose token names this action, permission to read the network, and an armed launch", \
       "It checks its scope token at start, then asks whether that token covers each target on a fixed list. A target outside the scope is refused.")   \
     X("C32", "FILE BROWSER",        HB_DEC_BUILT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "HB_PERM_STORAGE_R and a mounted volume", \

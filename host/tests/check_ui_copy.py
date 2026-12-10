@@ -28,6 +28,9 @@ RECORDS = "/tmp/hb-render/*.layout"
 # Source identifiers and placeholder forms. Deliberately no product words.
 PATTERNS = [
     (re.compile(r"\bhb_[a-z0-9_]+\b"), "a source identifier"),
+    # the constant-case identifier: two or more all-capitals words joined by underscores. Product words a person
+    # reads are single tokens with no underscore - FAT, SD, BLE, GPS, AP, SSID, MAC - so this cannot catch one.
+    (re.compile(r"\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b"), "a source identifier"),
     (re.compile(r"\b[a-z][a-z0-9_]*\(\)"), "a call shape"),
     (re.compile(r"\b[\w-]+\.(?:c|h|py|md|json|txt|sh)\b"), "a file name"),
     (re.compile(r"\bQ\d{2,}\b"), "a register number"),
