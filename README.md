@@ -8,7 +8,7 @@ This repository is the firmware. It builds with ESP-IDF v5.5.6 and produces a si
 image.
 
 **Status: builds clean, not yet run on hardware.** The image compiles and links for esp32s3
-(`build/qareen.bin`, ~1.4 MB). No physical board was available, so nothing below has been
+(`build/qareen.bin`, 1,738,880 bytes on the T-Embed CC1101 profile). No physical board was available, so nothing below has been
 verified on silicon. Everything that follows says what the code does, not what a device has been
 seen doing.
 
@@ -117,4 +117,4 @@ board) can depend on it without inheriting an application. Nothing above the
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE) and [NOTICE](NOTICE). Bruce is AGPL-3.0 and was read, not copied.
+You may use, change and share this code, including commercially, as long as you keep the copyright and licence notices with it. If you ship a changed version, say plainly in the files you changed that you changed them and what you changed - the point of this project is that a record is honest, so a fork that edits the evidence system has to say so rather than pass its edits off as ours. It comes with no warranty. The full terms are in [LICENSE](LICENSE) (Apache-2.0), and [NOTICE](NOTICE) lists what is third-party and under what terms. Bruce is AGPL-3.0 and was read, not copied.
