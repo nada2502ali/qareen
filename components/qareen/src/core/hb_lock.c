@@ -237,6 +237,15 @@ uint32_t hb_lock_wait_s(void)
 static uint64_t s_presence_ms;
 void hb_lock_presence_note(void) { s_presence_ms = (uint64_t)(esp_timer_get_time() / 1000); }
 void hb_lock_presence_clear(void) { s_presence_ms = 0; }
+#ifdef HB_HOST_BUILD
+/* A host seam, named and commented: the window is the device's, and a suite cannot wait two minutes to watch it
+ * lapse. This moves the stored verification into the past; nothing else in the file reads it. */
+void hb_lock_presence_age_for_test(uint32_t ms)
+{
+    const uint64_t now = (uint64_t)(esp_timer_get_time() / 1000);
+    s_presence_ms = (now > (uint64_t)ms) ? now - (uint64_t)ms : 1;
+}
+#endif
 bool hb_lock_presence_proved(uint32_t window_ms)
 {
     if (s_presence_ms == 0) return false;
