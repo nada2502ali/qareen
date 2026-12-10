@@ -61,6 +61,12 @@ across pages.
 One line each. A screen that cannot be drawn exactly as the sheet draws it says so here, with the reason, rather
 than changing the drawing quietly.
 
+- **07 BLE advertisers, the count on a 135 px panel.** The sheet draws the count in a large face above the list. On
+  the Cardputer that face takes the height a device row needs and leaves the page with no row at all, so there the
+  count is drawn in the row's own face, on the line beside its words. Nothing on the page is smaller than the words
+  around it and the page keeps a row to show; the count, the words and the rows say the same thing they say on a tall
+  panel.
+
 - **06 Wi-Fi networks found, the list's overflow bar.** The sheet draws no overflow state: its network list is
   exactly as tall as its rows. On a panel that holds fewer rows than the scan returned, the tree draws the
   standard scrollable-container bar (4 px, the dim colour, 70%, `hb_ui.c:1840-1843`), in AUTO mode so it appears

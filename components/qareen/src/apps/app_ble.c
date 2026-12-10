@@ -139,7 +139,11 @@ static void page_fill(void)
     char found[8], words[24];
     snprintf(found, sizeof found, "%u", (unsigned)n);
     elapsed_words(words, sizeof words);
-    const lv_font_t *bf = hb_font_for_cell(16);
+    /* The count is drawn large where the panel can afford it. On a 135 px panel the large face takes the height a
+     * device row needs and leaves the page with no row at all, so there the count is drawn in the row's own face on
+     * the line beside its words: nothing on the page is smaller than the words around it, and the page keeps a row to
+     * show. Recorded as a named exception in docs/DESIGN/sheet/README.md with that reason. */
+    const lv_font_t *bf = (H >= 200) ? hb_font_for_cell(16) : nf;
     lv_obj_t *fl = hb_label(s_page, found, s_busy ? HB_C_OK : HB_C_TXT, bf);
     lv_obj_set_pos(fl, M, (lv_coord_t)(head_h + 2));
     lv_obj_t *wl = hb_label(s_page, words, HB_C_TXT2, df);
