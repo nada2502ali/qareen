@@ -195,7 +195,7 @@ int main(void)
     printf("  rename cannot replace a directory: system.log %ld bytes (cap 262144), %d lines, %d after one "
            "more write\n", e_bytes, e_lines, flines(s_log));
     rmdir(s_log1);
-    printf("\n=== F. the block releases above floor + 64 KB (Q272) ===\n");
+    printf("\n=== F. the block releases above floor + 64 KB (Q272 closed) ===\n");
     reset();
     stub_storage_usage_rc(HB_OK);
     stub_storage_set(true, 3600, 4000);   /* 400 KB free: inside the 512 KB reserve */

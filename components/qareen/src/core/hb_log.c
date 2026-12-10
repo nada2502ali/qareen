@@ -19,7 +19,7 @@ static bool s_persist;
  * rotation: anything that can make the device log could fill the card, and the first thing
  * to fail would be the function the device exists for (Q124 closed). One generation of history is
  * enough to debug with, and the ceiling is small enough that it can never matter. */
-/* Q277: the path was a literal, so nothing that ran on a host could create it - which is why five defects on the
+/* Q277 closed: the path was a literal, so nothing that ran on a host could create it - which is why five defects on the
  * file that guards the record's space survived: no test could reach the file. Built from the storage root the
  * HAL reports, the way the evidence writer builds its paths, so a probe can point a card at a directory and the
  * same source runs. */
@@ -33,7 +33,7 @@ static char s_log_file1[200];
  * would take it, the artifact write would come up short, and every failure path logs
  * another line - a loop that starves the record it is describing (Q125). */
 #define HB_LOG_MIN_FREE_KB 512u
-/* Q272: the log restarts only when the volume is above the floor by this much. A card that recovers by one
+/* Q272 closed: the log restarts only when the volume is above the floor by this much. A card that recovers by one
  * block must not start writing into the space it has just left. */
 #define HB_LOG_HYST_KB 64u
 static size_t s_file_bytes;
@@ -46,7 +46,7 @@ static uint32_t s_open_failures;
  * when the handle is opened, so a log from the session before is counted too. */
 static size_t s_file_lines;
 static FILE *s_file;
-/* Q272: the volume is inside the evidence reserve. A flag, consulted before the file is opened, because the
+/* Q272 closed: the volume is inside the evidence reserve. A flag, consulted before the file is opened, because the
  * stop used to be a closed handle that the next write reopened. */
 static bool s_blocked;
 
@@ -185,7 +185,7 @@ void hb_log_write(hb_log_level_t lvl, const char *tag, const char *fmt, ...)
     hb_log_entry_t *e = ring_push_locked(lvl, tag, buf);   /* the entry the push filled, from the push */
 
     if (s_persist) {
-        /* Q272: the floor was checked only while a handle was open, and the stop was not sticky - the next
+        /* Q272 closed: the floor was checked only while a handle was open, and the stop was not sticky - the next
          * write reopened the file. Measured with 400 KB free, already inside the reserve: 200 writes put 200
          * lines on the card and hb_log_persisting() still said 1. The measurement happens whether or not a
          * handle is open, so a stopped log can recover; the refusal is a flag consulted before opening; and it

@@ -2,7 +2,7 @@
 # The log-reserve suite: the auditor's probe, extended with section F.
 #
 # Sections A-E are the auditor's, written to be run against a tree whose log path is derived from the
-# storage root (Q277). Section F is mine (Q272): it raises the free space above the floor and shows the log
+# storage root (Q277 closed). Section F is mine (Q272 closed): it raises the free space above the floor and shows the log
 # restarting, and stops one block short of the hysteresis to show the block holding - a sticky block with no
 # proved release turns a full card into a permanently silent log.
 #
