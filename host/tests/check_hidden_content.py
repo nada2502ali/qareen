@@ -105,13 +105,26 @@ def scroll_pages():
     return out
 
 
+def roots():
+    """Every directory in the frame set. The sweep writes one per board now, so the set is all of them; a single flat
+    directory - the gate's own line, or a hand render - is a set of one."""
+    out = [FRAMES]
+    for name in sorted(os.listdir(FRAMES)):
+        sub = os.path.join(FRAMES, name)
+        if os.path.isdir(sub) and os.path.exists(os.path.join(sub, "frames.txt")):
+            out.append(sub)
+    return out
+
+
 def manifest():
     """The scenes this harness still has. The directory is not cleared between runs, so a frame from a scene that no
-    longer exists can be on disk and must not be read as a page in the tree."""
-    path = os.path.join(FRAMES, "frames.txt")
-    if not os.path.exists(path):
-        return set()
-    return {ln.strip() for ln in open(path, encoding="utf-8") if ln.strip()}
+    longer exists can be on disk and must not be read as a page in the tree. Across a set, the union."""
+    scenes = set()
+    for root in roots():
+        path = os.path.join(root, "frames.txt")
+        if os.path.exists(path):
+            scenes |= {ln.strip() for ln in open(path, encoding="utf-8") if ln.strip()}
+    return scenes
 
 
 def main():
@@ -124,10 +137,13 @@ def main():
     scenes = manifest()
     problems = ["hidden_debt.txt line is not `scene@board | row | px | why`: " + ln for ln in malformed]
     seen, boards, frames = set(), set(), 0
-    for name in sorted(os.listdir(FRAMES)):
-        if not name.endswith(".layout"):
-            continue
-        path = os.path.join(FRAMES, name)
+    files = []
+    for root in roots():
+        for name in sorted(os.listdir(root)):
+            if name.endswith(".layout"):
+                files.append(os.path.join(root, name))
+    for path in files:
+        name = os.path.basename(path)
         try:
             d = json.load(open(path, encoding="utf-8"))
         except (ValueError, OSError):
@@ -204,7 +220,10 @@ def main():
     # Reading it anyway would compare one board's frames against another board's ceilings - the failure this run hit,
     # where a manual render left one board's mission frames next to another board's, and the gate reported seven pages
     # hiding without a reason. Mixed frames are a stale directory, and a stale directory is not evidence.
-    if len(boards) > 1:
+    # A set of per-board directories is what the sweep writes now, and reading it is the point: each frame is compared
+    # against its own board's ceilings, which the record carries. Only a single flat directory holding more than one
+    # board is the stale-directory case this guard was written for.
+    if len(boards) > 1 and len(roots()) == 1:
         problems.insert(0, "the frame directory holds %d boards (%s) - one sweep writes one board, so these frames are "
                            "leftovers; run the sweep or render one board" % (len(boards), ", ".join(sorted(boards))))
     if problems:
