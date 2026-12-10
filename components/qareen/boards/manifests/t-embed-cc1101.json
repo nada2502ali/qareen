@@ -1,7 +1,7 @@
 {
   "id": "\"t-embed-cc1101\"",
   "name": "\"LilyGo T-Embed CC1101\"",
-  "doc": "\"wiki.lilygo.cc t-embed-cc1101 + LilyGo/T-Embed-CC1101 README + docs/pinmap_cn.md (user key GPIO6, schematic page 2) - neither the pin map nor the schematic is in this repo: the number comes from material read outside the tree and not kept, so this line records where it came from and is not evidence anyone can open\"",
+  "doc": "\"user key GPIO6, three sources that can be opened: the vendor README (github.com/Xinyuan-LilyGO/T-Embed-CC1101) defines BOARD_USER_KEY 6 beside BOARD_PWR_EN 15 and lists the encoder as INA 4 / INB 5 / KEY 0, so the key is its own switch and not the encoder press; the vendor pin map (that repo, docs/pinmap_cn.md, V1.0 2026-06-23) names it an independent key on GPIO6 sourced to schematic page 2; and a third party running this board lists pin 6 as user key, active low, on hardware (espresense.com/nodes/lilygo-t-embed-cc1101). GPIO0 is the encoder press and also BOOT, so holding the encoder through power-on enters the bootloader - the design must not rest on that\"",
   "panel_bus": "HB_PANEL_ST7789_SPI",
   "width": "170",
   "height": "320",

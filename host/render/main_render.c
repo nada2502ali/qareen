@@ -807,7 +807,10 @@ static void dump(const char *name)
         collect_texts(lv_screen_active(), j, &tn, 0, screen, 0, screen_box, lv_screen_active());
         fprintf(j, "],\"axes\":\"");
         json_esc(j, hb_ui_app_axes_want());
-        fprintf(j, "\",\"expect\":[");
+        /* The user key's state in the record: a press the harness makes has to be visible
+         * somewhere a check can read it, or "pressable" is a claim about code no one ran. */
+        fprintf(j, "\",\"user_key\":%s", hb_hal_user_key_down() ? "true" : "false");
+        fprintf(j, ",\"expect\":[");
         const char *const *want = expect_for(name, hb_ui_current_app());
         for (int i = 0; want && want[i]; i++) fprintf(j, "%s\"%s\"", i ? "," : "", want[i]);
         fprintf(j, "]}\n");

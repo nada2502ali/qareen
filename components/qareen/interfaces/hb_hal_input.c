@@ -81,6 +81,9 @@ static bool s_kb_shift;
 static bool s_ready, s_present;
 static bool s_serial;   /* the manifest declared the serial surface, so the three functions route to the reader */
 static int s_a = -1, s_b = -1, s_key = -1;
+static int s_user_key = -1;
+static bool s_uk_raw, s_uk_stable;
+static uint8_t s_uk_count;
 static uint8_t s_prev_ab;
 static int8_t s_accum;
 static bool s_key_stable, s_key_raw;
@@ -212,9 +215,14 @@ void hb_hal_input_init(void)
             .pull_down_en = GPIO_PULLDOWN_DISABLE,
             .intr_type = GPIO_INTR_DISABLE,
         };
+        s_user_key = p->user_key;
         if (s_a >= 0) c.pin_bit_mask |= 1ULL << s_a;
         if (s_b >= 0) c.pin_bit_mask |= 1ULL << s_b;
         if (s_key >= 0) c.pin_bit_mask |= 1ULL << s_key;
+        /* The user key is configured with the same pull-up and read the same way as the
+         * encoder's own switch: active low, debounced. Declared in the manifest as the
+         * vendor names it, and read whether or not anything acts on it. */
+        if (s_user_key >= 0) c.pin_bit_mask |= 1ULL << s_user_key;
         if (c.pin_bit_mask) gpio_config(&c);
         s_prev_ab = (uint8_t)((read_pin(s_a) << 1) | read_pin(s_b));
         s_key_stable = s_key_raw = (s_key >= 0) ? !read_pin(s_key) : false;
@@ -281,6 +289,17 @@ static void poll_surface(hb_input_state_t *out)
         while (s_accum <= -ENC_STEPS_PER_DETENT) { out->ticks--; s_accum += ENC_STEPS_PER_DETENT; }
     }
 
+    if (s_user_key >= 0) {
+        bool raw = !read_pin(s_user_key);
+        if (raw != s_uk_raw) { s_uk_raw = raw; s_uk_count = 0; }
+        else if (s_uk_count < KEY_DEBOUNCE_POLLS) s_uk_count++;
+        if (s_uk_count >= KEY_DEBOUNCE_POLLS && raw != s_uk_stable) {
+            s_uk_stable = raw;
+            if (raw) out->user_key_edge = true;
+        }
+        out->user_key = s_uk_stable;
+    }
+
     if (s_key >= 0) {
         // Active low with the pull-up on: a pressed switch reads 0.
         bool raw = !read_pin(s_key);
@@ -293,6 +312,12 @@ static void poll_surface(hb_input_state_t *out)
         }
         out->pressed = s_key_stable;
     }
+}
+
+bool hb_hal_user_key_down(void)
+{
+    if (s_user_key < 0) return false;
+    return s_uk_stable;
 }
 
 void hb_hal_input_poll(hb_input_state_t *out)
