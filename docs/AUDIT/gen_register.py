@@ -15,6 +15,7 @@ three variants of that word produced three different wrong counts in one day.
 """
 import pathlib
 import re
+import subprocess
 import sys
 
 AUDIT = pathlib.Path(__file__).resolve().parent
@@ -94,6 +95,19 @@ def write_header(count):
     return was
 
 
+def reseal():
+    """Write MANIFEST.txt, because a drop is six files and their hashes and a written drop that is not resealed
+    is half an artefact. This was a separate command somebody had to remember to run after this one, and the
+    register was regenerated without it: the page and the ledger were correct and check_register stayed red,
+    while the line every report quoted was this script's own count of rows (Q686)."""
+    r = subprocess.run([sys.executable, str(AUDIT / "gen_manifest.py")], capture_output=True, text=True)
+    sys.stdout.write(r.stdout)
+    if r.returncode != 0:
+        sys.stderr.write(r.stderr)
+        return 1
+    return 0
+
+
 def main():
     open_rows = rows(AUDIT / "register-open.txt")
     closed = close_rows()
@@ -168,11 +182,11 @@ def main():
     if OUT.exists() and OUT.read_text(encoding="utf-8") == text:
         print("gen_register: docs/REGISTER.md is current (%d open, %d closed, %d untracked)"
               % (len(open_rows), len(closed), len(base)))
-        return 0
+        return reseal()
     OUT.write_text(text, encoding="utf-8")
     print("gen_register: wrote docs/REGISTER.md (%d open, %d closed, %d untracked)"
           % (len(open_rows), len(closed), len(base)))
-    return 0
+    return reseal()
 
 
 if __name__ == "__main__":

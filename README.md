@@ -1,5 +1,10 @@
 <img src="assets/banner.png" alt="Qareen: a horned ghost lit in green above a band of circuit traces, the word Qareen and the line portable security platform" width="100%">
 
+<p align="center">
+  <a href="https://github.com/nada2502ali/qareen/actions/workflows/build.yml"><img src="https://github.com/nada2502ali/qareen/actions/workflows/build.yml/badge.svg" alt="build workflow status"></a>
+  <a href="https://github.com/nada2502ali/qareen/actions/workflows/gates.yml"><img src="https://github.com/nada2502ali/qareen/actions/workflows/gates.yml/badge.svg" alt="gates workflow status"></a>
+</p>
+
 # Qareen
 
 A handheld security platform for ESP32-S3 boards. It has never run on hardware.

@@ -1655,6 +1655,49 @@ static uint32_t fb_hash(void)
     return h;
 }
 
+/* What an object in the input group says, for the order line: a button keeps its text in a child label, a launcher
+ * tile in its own context, and the body of a page says nothing at all - which is how the line tells the three apart
+ * without asking the page to describe itself. */
+static const char *probe_obj_text(lv_obj_t *o)
+{
+    if (!o) return "";
+    if (lv_obj_check_type(o, &lv_label_class)) return lv_label_get_text(o);
+    const uint32_t n = lv_obj_get_child_count(o);
+    for (uint32_t i = 0; i < n; i++) {
+        lv_obj_t *c = lv_obj_get_child(o, i);
+        if (c && lv_obj_check_type(c, &lv_label_class)) return lv_label_get_text(c);
+    }
+    return "";
+}
+
+/* The order the page actually assembled, in one line: the run's own question is which object a turn reaches first,
+ * and a count of objects cannot answer it. Written beside the drive line, one entry per member. */
+static void probe_group_line(const char *scene)
+{
+    lv_group_t *g = hb_ui_group();
+    FILE *df = fopen("/tmp/hb-render/group.txt", "a");
+    if (!df) return;
+    if (!g) { fprintf(df, "group|scene=%s|members=0\n", scene); fclose(df); return; }
+    const uint32_t n = lv_group_get_obj_count(g);
+    lv_obj_t *body = hb_app_body_last();
+    lv_obj_t *back = hb_ui_back_object();
+    lv_obj_t *f = lv_group_get_focused(g);
+    fprintf(df, "group|scene=%s|members=%u|focused_index=", scene, (unsigned)n);
+    for (uint32_t i = 0; i < n; i++) if (lv_group_get_obj_by_index(g, i) == f) fprintf(df, "%u", (unsigned)i);
+    for (uint32_t i = 0; i < n; i++) {
+        lv_obj_t *o = lv_group_get_obj_by_index(g, i);
+        char txt[24];
+        size_t k = 0;
+        for (const char *c = probe_obj_text(o); *c && k < sizeof txt - 1; c++)
+            txt[k++] = (*c == '|' || *c == '\n') ? ' ' : *c;
+        txt[k] = 0;
+        fprintf(df, "|[%u]%s%s%s", (unsigned)i, o == body ? "BODY:" : o == back ? "BACK:" : "",
+                txt[0] ? txt : "-", o == f ? "*" : "");
+    }
+    fprintf(df, "\n");
+    fclose(df);
+}
+
 /* Q612/Q616: the driven proof, as a function so a page that is not a shell scene can be asked the same question.
  * HB_DRIVE=<n> presses a key n times through the indev the board's manifest declares - the stub's keys come from
  * HB_TYPE, where '\t' is HB_KEY_NEXT - and prints the page's own scroll offset, page identity and focus before and
@@ -1820,6 +1863,7 @@ static void drive_probe(const char *scene)
                 seq, moved, stepped, turned, idle, ring);
         fclose(df);
     }
+    probe_group_line(scene);
 }
 
 int main(int argc, char **argv)
@@ -1838,6 +1882,10 @@ int main(int argc, char **argv)
     setenv("TZ", "UTC", 1);
     tzset();
     hb_time_init();
+    /* The board this run draws is the one HB_BOARD names, and it is the board every page should report. The
+     * harness never called hb_hal_init(), so the active profile was the safe one: the settings page said the
+     * input model was "none" on an encoder board while the panel around it was the board's own size. */
+    hb_profile_select(getenv("HB_BOARD"));
     hb_sys_init();
     hb_sys_tick();
     /* Q280/Q268: a frame of a synced device, for check_time_surfaces.py. The device learns this from
@@ -2314,7 +2362,14 @@ int main(int argc, char **argv)
         /* Q616: the app pages get the driven line too. They were outside the probe while it lived in the shell scene
          * loop, which is how fifty-three app rows were written into a debt file with no line that could ever close
          * them. Same question, same four outcomes, same file. */
-        if (getenv("HB_DRIVE")) drive_probe(name);
+        if (getenv("HB_DRIVE")) {
+            drive_probe(name);
+            /* The frame above is the page before the presses. A driven page is a different picture, and a claim about
+             * what a press drew has to be made from a frame that was taken after it: the same dump, one name on. */
+            char driven[112];
+            snprintf(driven, sizeof driven, "%s-driven", name);
+            dump(driven);
+        }
         printf("app %s: page '%s'\n", argv[2], hb_ui_current_app());
         return 0;
     }

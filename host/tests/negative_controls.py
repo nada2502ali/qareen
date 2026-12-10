@@ -56,6 +56,88 @@ def _sub(root, rel, old, new, count=1):
     p.write_text(s.replace(old, new, count), encoding="utf-8")
 
 
+def break_srcset(root):
+    """A source in neither list, which is the shape the third list exists for.
+
+    check_srcset compares the device set in CMakeLists.txt with what the host build prints, and a file in neither was
+    invisible to that comparison: hb_baseline.c sat in neither while every suite and the device build were green
+    (Q357). The plant writes such a file and the checker finds it by walking the tree, so nothing needs to build."""
+    (root / "components/qareen/src/hb_plant_ghost.c").write_text(
+        "/* planted: a source in neither the device list nor the host build */\n", encoding="utf-8")
+
+
+def break_effects(root):
+    """An effect the device can perform with no decision site, which is the shape rule 1 exists for.
+
+    The enum says how many effects this device can perform; the checker asks, for each member, whether some place in
+    the source asks the gate about it or the product refuses it by a recorded decision. The plant adds a member with
+    neither, so the enum claims an effect and nothing authorises it (Q41's shape). It reads source text, so nothing
+    needs to build."""
+    _sub(root, "components/qareen/src/core/hb_effect_id.h",
+         "    HB_EFFECT__COUNT\n} hb_effect_t;",
+         "    HB_EFFECT_PLANT_SMOKE,\n    HB_EFFECT__COUNT\n} hb_effect_t;")
+
+
+def break_string_fit(root):
+    """A literal longer than the surface that draws it, which is the shape Q593 was written on.
+
+    The card press wrote 136 bytes into a 128-byte note and only the device compiler said so. The plant puts a 250-byte
+    literal into a snprintf whose destination is char[200] in the same file, which is the exact comparison the checker
+    makes (literal length against the declared capacity). It reads source text, so nothing needs to build."""
+    long_text = ("The deauth caveat a person reads here used to be one sentence and is now a paragraph, because "
+                 "somebody added the reason beside the finding and the reason grew until the sentence could no "
+                 "longer be drawn on the surface that carries it without being cut short in the middle. ")
+    _sub(root, "components/qareen/src/apps/app_defense.c",
+         '        snprintf(fp, sizeof fp, "Deauth: also %s.", hb_rule_false_positives(HB_RULE_DEAUTH));',
+         '        snprintf(fp, sizeof fp, "Deauth: also %s. ' + long_text + '", hb_rule_false_positives(HB_RULE_DEAUTH));')
+
+
+def break_deploy_map(root):
+    """The flash-class comparison removed, which is the shape the checker's own docstring names.
+
+    site/deploy_map.py decides which image a board receives and its whole value is the refusal: an image whose ESP
+    header names another flash class is a partition table describing space the chip does not have. The plant deletes
+    the comparison, so the wrong image is placed and the checker's bad-class case stops failing."""
+    _sub(root, "site/deploy_map.py",
+         "        if got != mb:",
+         "        if False:  # planted: the flash-class comparison removed")
+
+
+def break_terminal_cmds(root):
+    """A command added to the table alone, which is the shape the allowlist exists for.
+
+    The dispatcher checks a permission mask, so a command the operator may not run is refused - but a command that
+    writes flash or reaches a key path can be added to the table and the mask says nothing about it. The plant adds
+    one entry naming a function that is not on the read-only allowlist; the checker reads the source, so nothing
+    needs to build."""
+    _sub(root, "components/qareen/src/apps/app_terminal.c",
+         '    { "logs",   HB_PERM_STORAGE_R,  cmd_logs },',
+         '    { "logs",   HB_PERM_STORAGE_R,  cmd_logs },\n'
+         '    { "wipe",   HB_PERM_STORAGE_W,  cmd_wipe },')
+
+
+def break_board_fit_table(root):
+    """A row in the machine table that the doc does not have, which is the drift the checker exists to catch.
+
+    The doc (QAREEN-BOARD-FIT-01.md, in Arabic) and host/tests/board-fit-table.txt are two numbers with one name; the
+    gate's fit figures come from the table and the reader reads the doc. The plant adds one board to the table only,
+    which is a figure a person would read in the doc and never find in the gate's table."""
+    t = root / "host/tests/board-fit-table.txt"
+    t.write_text(t.read_text(encoding="utf-8").rstrip("\n")
+                 + "\nesp32s3-planted | 8388608 | 5111808 | inferred | custom_8Mb.csv\n", encoding="utf-8")
+
+
+def break_image_fit(root):
+    """An app partition smaller than the app image, which is the silent failure the checker exists for.
+
+    A device whose image is larger than its app partition does not warn, it does not boot - and it works on the
+    developer's board because that board has the biggest flash. The plant shrinks ota_0 in partitions.csv below the
+    size of the image the tree has built, so the image no longer fits the partition the table gives it."""
+    _sub(root, "partitions.csv",
+         "ota_0,      app,  ota_0,    0x20000,   0x600000,",
+         "ota_0,      app,  ota_0,    0x20000,   0x100000,")
+
+
 def break_record_width(root):
     """A second argument list, which is the shape the row was written on.
 
@@ -123,7 +205,7 @@ def break_scope_id(root):
 def break_web_tokens(root):
     """A handler that touches the request with no token check (the handler-token row, closed)."""
     rel = "components/qareen/src/net/hb_web.c"
-    _sub(root, rel, '    if (!token_ok(r)) return deny(r, "token required");\n', "")
+    _sub(root, rel, '    if (!token_ok(r)) return deny_token(r, "token required");\n', "")
 
 
 def break_dev_key_guard(root):
@@ -232,8 +314,157 @@ def break_result_codes(root):
 def break_web_token_transport(root):
     """The token read out of the query string instead of a header (the token-transport row, closed)."""
     rel = "components/qareen/src/net/hb_web.c"
-    old = '    if (!token_ok(r)) return deny(r, "token required");'
+    old = '    if (!token_ok(r)) return deny_token(r, "token required");'
     _sub(root, rel, old, '    const char *nc_probe = hb_query_key_value(r->uri, "token");\n' + old)
+
+
+def break_web_refusals(root):
+    """Q220 put back: the permission refusal answers 401 again, so a correct token with the transfer switch off is
+    told its credentials were wrong and lands in the attack count's status. One line in the wrapper."""
+    _sub(root, "components/qareen/src/net/hb_web.c",
+         'return refuse(r, "403 Forbidden", why, &s_refused_perm);',
+         'return refuse(r, "401 Unauthorized", why, &s_refused_perm);')
+
+
+def break_app_list(root):
+    """Q303 put back: the terminal's `apps` command lists the registry without asking whether the board can back an
+    app - the one question the launcher already asks."""
+    _sub(root, "components/qareen/src/apps/app_terminal.c", "!hb_caps_app_available(a->id) ?", "0 ?")
+
+
+def break_doc_counts(root):
+    """Q312 put back: a design document quotes a suite's check count as if it were current."""
+    p = root / "docs/AUTH/scope-token.md"
+    p.write_text(p.read_text(encoding="utf-8") + "\nThe suite runs 107 checks today.\n", encoding="utf-8")
+
+
+def break_boot_literal(root):
+    """Q396 put back, the invented figure: a probe writes a millisecond count nothing measured."""
+    _sub(root, "components/qareen/src/ui/screen_boot.c", "case 4: *ms = 0;  return STEP_SKIP;",
+         "case 4: *ms = 31; return STEP_SKIP;")
+
+
+def break_boot_print(root):
+    """Q396 put back, the gate on printing: a duration prints for any OK step, measured or not."""
+    _sub(root, "components/qareen/src/ui/screen_boot.c", "st == STEP_OK && ms > 0", "st == STEP_OK")
+
+
+def break_scratch(root):
+    """Q623 put back: the harness makes its scratch volume and never removes it. The check runs the copy's render,
+    so the copy is rebuilt."""
+    _sub(root, "host/render/main_render.c", "    atexit(remove_card_root);\n", "")
+
+
+def break_app_scope(root):
+    """Q629 put back: the Wi-Fi lab fills the scope slot with its mode, so 'RX ONLY' is drawn in two slots and the
+    scope slot says a word the tree's scope vocabulary does not produce."""
+    _sub(root, "components/qareen/src/apps/app_wifi.c", 'hb_appbox_begin(parent, hb_perm_name(HB_PERM_NET_READ), "wifi")',
+         'hb_appbox_begin(parent, mode_chip(), "wifi")')
+
+
+def break_repaint(root):
+    """Q635 put back: the encoder reader reports no detents to LVGL, so a turn reaches the input device (it counts as
+    delivered) and the page never moves."""
+    _sub(root, "components/qareen/src/ui/hb_input_indev.c", "    data->enc_diff = o->ticks;", "    data->enc_diff = 0;")
+
+
+def break_proofs_can_fail(root):
+    """A closed row whose proof command names a script that cannot come back red: a script with no exit path but
+    zero, and a close that cites it."""
+    (root / "host/tests/plant_always_zero.py").write_text('print("ok")\n', encoding="utf-8")
+    c = root / "docs/AUDIT/closes.tsv"
+    c.write_text(c.read_text(encoding="utf-8") + "9999\tabc1234\ta planted row\tfixed\tpython3 host/tests/plant_always_zero.py\thost only\t-\trule\n",
+                 encoding="utf-8")
+
+
+def break_terminal_filed_name(root):
+    """The terminal's records filed under another name than 'terminal'."""
+    _sub(root, "components/qareen/src/apps/app_terminal.c", 'hb_evidence_write("terminal", rec', 'hb_evidence_write("termx", rec')
+
+
+def break_terminal_no_boot(root):
+    """The boot id dropped from the record, so two boots' first runs are the same bytes."""
+    _sub(root, "components/qareen/src/apps/app_terminal.c", "(boot %08lx, uptime", "(bt %08lx, uptime")
+
+
+def break_seal_key(root):
+    """D134 put back: a device build input defines the sealing test key, so the key that must never ship is compiled
+    into the device image. One line in the component's CMakeLists."""
+    c = root / "components/qareen/CMakeLists.txt"
+    c.write_text(c.read_text(encoding="utf-8") + "\ntarget_compile_definitions(${COMPONENT_LIB} PRIVATE HB_SEAL_TEST_KEY)\n",
+                 encoding="utf-8")
+
+
+def break_timefmt(root):
+    """Q268 put back: a source outside the clock's own module reads the clock for itself."""
+    (root / "components/qareen/src/core/plant_time.c").write_text(
+        "#include <time.h>\nlong plant_now(void) { return (long)time(NULL); }\n", encoding="utf-8")
+
+
+def break_short_field(root):
+    """Q284 put back: the frame record stops carrying the shortfall, so a field a checker may skip is skipped."""
+    _sub(root, "host/render/main_render.c", '\\"short\\":%d,', '\\"shrt\\":%d,')
+
+
+def break_rows_field(root):
+    """Item 8 put back: the record's rows capacity field loses its max, so a reader re-derives it by hand."""
+    _sub(root, "host/render/main_render.c", '\\"rows\\":{\\"max\\":%d,', '\\"rows\\":{\\"mx\\":%d,')
+
+
+def break_bar_field(root):
+    """Item 10 put back: the action bar's cells leave the frame record."""
+    _sub(root, "host/render/main_render.c", '],\\"bar\\":[', '],\\"br\\":[')
+
+
+def break_input_model(root):
+    """The settings page draws one model on every board: every branch of input_model_name() answers "encoder" whatever
+    the manifest says. A constant is the plant that matters, because the page's mapping and the checker's table are two
+    copies of the same fact - a plant that changed both would prove nothing, and this one leaves the two encoder boards
+    right and fails on the three that declare something else."""
+    _sub(root, "components/qareen/src/ui/screen_settings.c",
+         'case HB_INPUT_TRACKBALL:       return "trackball";',
+         'case HB_INPUT_TRACKBALL:       return "encoder";')
+    _sub(root, "components/qareen/src/ui/screen_settings.c",
+         'case HB_INPUT_KEYBOARD_I2C:    return "keyboard (i2c)";',
+         'case HB_INPUT_KEYBOARD_I2C:    return "encoder";')
+    _sub(root, "components/qareen/src/ui/screen_settings.c",
+         'case HB_INPUT_KEYBOARD_MATRIX: return "keyboard (matrix)";',
+         'case HB_INPUT_KEYBOARD_MATRIX: return "encoder";')
+    _sub(root, "components/qareen/src/ui/screen_settings.c",
+         'case HB_INPUT_SERIAL:          return "serial console";',
+         'case HB_INPUT_SERIAL:          return "encoder";')
+    _sub(root, "components/qareen/src/ui/screen_settings.c",
+         'default:                       return "none";',
+         'default:                       return "encoder";')
+
+
+def break_ui_copy(root):
+    """A settings row draws a source file name: the label "Firmware" becomes "screen_settings.c".
+
+    The name carries no hb_ prefix, no call shape and no register number, so the only rule that can match it is the
+    file-name one - the rule this plant exists to keep alive after it was narrowed to leave the files app alone. A
+    plant that also matched another rule would go red on the wrong rule and prove nothing about this one."""
+    _sub(root, "components/qareen/src/ui/screen_settings.c",
+         'hb_kv_row(scol, "Firmware", HB_FW_VERSION, HB_C_TXT2);',
+         'hb_kv_row(scol, "screen_settings.c", HB_FW_VERSION, HB_C_TXT2);')
+
+
+def break_scrollbar(root):
+    """Containers with content below their box draw no bar: every scrollbar style in the UI goes transparent.
+    Two earlier plants were not enough and both read green on a checker they had not tested: turning the AUTO mode off
+    removed only the bars no label's container claims, and making the shell's one style transparent left the
+    settings, capabilities and defence pages' own scrollbar styles drawing - the seven overflowing containers kept
+    their bars. The plant is every style, so nothing is left drawing."""
+    n = 0
+    for sub in ("components/qareen/src/ui", "components/qareen/src/apps"):
+        for f in sorted((root / sub).glob("*.c")):
+            t = f.read_text(encoding="utf-8")
+            u = re.sub(r"(lv_obj_set_style_bg_opa\([^,]+,\s*)LV_OPA_\d+(,\s*LV_PART_SCROLLBAR\))", r"\1LV_OPA_TRANSP\2", t)
+            if u != t:
+                f.write_text(u, encoding="utf-8")
+                n += 1
+    if n == 0:
+        raise PlantIneffective("no scrollbar style found to make transparent")
 
 
 def break_auth_record(root):
@@ -489,26 +720,27 @@ def break_rostate(root):
 
 def break_typed_gate(root):
     """The reader's cache keyed on the millisecond tick again (the N9 defect): the second indev lands on a later
-    tick than the first, polls again and gets nothing. The gate is a render run, so the copy is rebuilt."""
+    tick than the first, polls again and gets nothing. The gate is a render run, so the copy is rebuilt.
+
+    Only poll_once itself is replaced. The first version sliced from poll_once to encoder_read_cb, which is 150 lines
+    and holds scroll_focused, ring_at_edge and the HOLD arc as well - the plant deleted functions the rest of the file
+    calls, so the copy could not compile and the control raised instead of going red (Q679, Q681)."""
     rel = "components/qareen/src/ui/hb_input_indev.c"
     p = root / rel
     s = p.read_text(encoding="utf-8")
     a = s.index("static const hb_reader_out_t *poll_once(int who)")
-    b = s.index("static void encoder_read_cb")
+    b = s.index("\n}\n", a) + 3
     s = s[:a] + (
-        "static uint32_t s_last_tick;\n"
-        "static const hb_reader_out_t *poll_once(int who)\n{\n    (void)who;\n"
+        "static const hb_reader_out_t *poll_once(int who)\n"
+        "{\n    (void)who;\n    static uint32_t s_last_tick;\n"
         "    const uint32_t now = lv_tick_get();\n"
         "    if (!s_last_valid || now != s_last_tick) {\n"
         "        hb_input_state_t st;\n        hb_hal_input_poll(&st);\n        hb_reader_map(&st, &s_last);\n"
-        "        s_last_tick = now;\n        s_last_valid = true;\n    }\n    return &s_last;\n}\n\n"
-        # The host-only block between the two anchors declares s_last_enc_state and its accessor; the first version
-        # of this plant replaced that region without it, so the copy did not compile and the control raised instead
-        # of going red.
         "#ifdef HB_HOST_BUILD\n"
-        "static int s_last_enc_state;\n"
-        "int hb_input_indev_last_enc_state(void) { return s_last_enc_state; }\n"
-        "#endif\n\n") + s[b:]
+        "        if (s_last.key != HB_RK_NONE || s_last.ticks != 0) s_delivered++;\n"
+        "#endif\n"
+        "        s_last_tick = now;\n        s_last_valid = true;\n    }\n"
+        "    s_seen[who] = true;\n    return &s_last;\n}\n") + s[b:]
     p.write_text(s, encoding="utf-8")
     _rebuild_render(root)
 
@@ -566,10 +798,12 @@ def break_gate_log(root):
 
 
 def break_readback_proof(root):
-    """A config write inside an effect that proves itself, with no read-back of that key in the function."""
+    """A config write inside an effect that proves itself, with no read-back of that key in the function - the one
+    shape this checker fails on. The Q373 shape (the proof reads the RAM switch the setter just wrote) is NOT what it
+    fails on: it prints that as a hit and exits 0, which is Q684, and a plant for it would read green."""
     _sub(root, "components/qareen/src/net/hb_netmgr.c",
-         "    (void)ctx;\n    hb_netmgr_set_xfer(true);\n",
-         '    (void)ctx;\n    hb_config_set_bool("xfer_plant", true);\n    hb_netmgr_set_xfer(true);\n')
+         "    (void)ctx;\n    const hb_result_t r = hb_netmgr_set_xfer(true);\n",
+         '    (void)ctx;\n    hb_config_set_bool("xfer_plant", true);\n    const hb_result_t r = hb_netmgr_set_xfer(true);\n')
 
 
 # Gate scripts that are not check_*.py: a command run in a directory of the tree, with a plant that must turn it
@@ -609,6 +843,33 @@ CONTROLS = {
     "check_guard_order.py": {"fix": None, "break": break_guard_order},
     "check_rostate.py": {"fix": None, "break": break_rostate},
     "check_lock_back.py": {"fix": None, "break": break_lock_back},
+    "check_web_refusals.py": {"fix": None, "break": break_web_refusals},
+    "check_input_model.py": {"fix": None, "break": break_input_model, "build": True},
+    "check_scrollbar.py": {"fix": None, "break": break_scrollbar, "build": True,
+                           "frames": {"boards": ["t-embed"], "args": ["{out}"]}},
+    "check_rows.py": {"fix": None, "break": break_rows_field, "build": True,
+                      "frames": {"boards": ["t-embed"], "args": ["{board}", "{out}"]}},
+    "check_bar.py": {"fix": None, "break": break_bar_field, "build": True,
+                     "frames": {"boards": ["t-embed"], "args": ["{board}", "{out}"]}},
+    "check_short.py": {"fix": None, "break": break_short_field, "build": True,
+                       "frames": {"boards": ["t-embed"], "args": ["{board}", "{out}"]}},
+    "check_timefmt.py": {"fix": None, "break": break_timefmt},
+    "check_srcset.py": {"fix": None, "break": break_srcset},
+    "check_effects.py": {"fix": None, "break": break_effects},
+    "check_string_fit.py": {"fix": None, "break": break_string_fit},
+    "check_deploy_map.py": {"fix": None, "break": break_deploy_map},
+    "check_terminal_cmds.py": {"fix": None, "break": break_terminal_cmds},
+    "check_board_fit_table.py": {"fix": None, "break": break_board_fit_table},
+    "check_image_fit.py": {"fix": None, "break": break_image_fit},
+    "check_seal_key.py": {"fix": None, "break": break_seal_key},
+    "check_proofs_can_fail.py": {"fix": None, "break": break_proofs_can_fail},
+    "check_terminal_record.py": {"fix": None, "break": [break_terminal_filed_name, break_terminal_no_boot], "build": True},
+    "check_app_list.py": {"fix": None, "break": break_app_list},
+    "check_doc_counts.py": {"fix": None, "break": break_doc_counts},
+    "check_boot_steps.py": {"fix": None, "break": [break_boot_literal, break_boot_print]},
+    "check_scratch.py": {"fix": None, "break": break_scratch, "build": True},
+    "check_app_scope.py": {"fix": None, "break": break_app_scope, "build": True},
+    "check_repaint.py": {"fix": None, "break": break_repaint, "build": True},
     "check_token_display.py": {"fix": None, "break": break_token_display},
     "check_auth_record.py": {"fix": None, "break": break_auth_record},
     "check_chain_reload.py": {"fix": None, "break": break_chain_reload},
@@ -661,11 +922,41 @@ UNCONTROLLED = {
 }
 UNCONTROLLED_CAP = 21
 
+# A checker the audit wrote, with a reason and no control, and what it would take to make it provable. Separate from
+# UNCONTROLLED on purpose: that list is the builder's own checkers and is capped at 21, so charging a justified absence
+# to the same budget meant an audit reason could only be recorded by closing somebody else's control. A reason with no
+# path is a shrug and does not count, so every entry here says what would make it runnable.
+REASONED = {
+    # The rule was narrowed (Q702) and the plant that proves it is written - break_ui_copy puts screen_settings.c in a
+    # settings row, a name with no hb_ prefix and no call shape, and the gate line fails on it as "a file name". What
+    # is missing is the green side, not the plant: check_ui_copy's debt file is a whole-population contract ("a text
+    # that is not on it" fails as well as a line that no longer matches), so a control's green side has to be the
+    # tree's own set, and the tree's own set is red on eight launcher and lock frames whose UNPROV the debt does not
+    # name (Q701, five boards, ten frames). Recording those eight in the debt file would make this control hold and
+    # would turn the gate green over a defect that is still there, which is the trade this entry refuses. Register it
+    # the day hb_toolkit.c draws the full word: the debt file then empties, the same plant still fails, and the entry
+    # moves out of this list into CONTROLS with frames {"boards": ["t-embed-cc1101"], "all": True}.
+    "check_ui_copy.py": "the plant is written and fires: break_ui_copy puts screen_settings.c in a settings row and "
+                        "the gate line fails on it as a file name. What is missing is the green side. The debt file "
+                        "fails a text that is not on it as well as a line that no longer matches, so a control's "
+                        "green side must be the tree's own set, and the tree's own set is red on eight UNPROV frames "
+                        "Q701 owns. Register it with frames {boards: [t-embed-cc1101], all: True} the day "
+                        "hb_toolkit.c draws the full word and the debt file empties.",
+}
+# A control that exists, on a branch that has not merged. Not a "no control written" reason, so it does not spend
+# the UNCONTROLLED budget, which may not grow; and not a pass, because nothing on this tree has shown the checker
+# can fail. The entry names where the control is and which head carries it, and it is deleted at the merge, when the
+# checker and its control arrive together (Q689).
+CONTROLLED_ELSEWHERE = {
+    "check_back.py": "control lands from branch ui/sheet-launcher at 90a0f8b4 (its plant holds there); main does "
+                     "not get a second control. Resolves at merge.",
+}
+
 
 HERE = pathlib.Path(__file__).resolve().parent
 
 
-TAKES_NO_TREE_ARG = {"check_fields.py"}
+TAKES_NO_TREE_ARG = {"check_fields.py", "check_timefmt.py"}
 
 
 def run_checker(tree, name):
@@ -686,7 +977,64 @@ def run_checker(tree, name):
     env = dict(os.environ, QAREEN_ROOT=str(tree))
     # check_fields takes --list/--src flags and reads its own location; a positional tree is an argparse error.
     args = [] if name in TAKES_NO_TREE_ARG else [str(tree)]
-    p = subprocess.run([sys.executable, str(path)] + args, capture_output=True, text=True, env=env, cwd=cwd)
+    frames = (CONTROLS.get(name) or {}).get("frames")
+    out = None
+    if frames:
+        # A checker that reads frame records read /tmp/hb-render, which is whatever the last render of ANY tree
+        # left there: the green side and the red side shared it, so a plant that changed the drawing was read
+        # through frames drawn by the unplanted binary, and a control could report red or green about a render it
+        # had not made. The copy now draws into a directory of its own, and the checker is pointed at it.
+        out = tempfile.mkdtemp(prefix="ncf-")
+        MADE.append(out)
+        rendered_all = False
+        if frames.get("all"):
+            # Every scene and every app for each board, from the renderer's own tables: the frame set a checker whose
+            # debt file names several boards has to read. sweep.sh writes one shared directory and clears it per
+            # board, so a checker run after the sweep sees only the last board's frames. This writes one directory per
+            # board and prints what it rendered, so a set that shrinks under the checker is visible.
+            rendered = []
+            for board in frames["boards"]:
+                bout = pathlib.Path(out) / board
+                bout.mkdir(parents=True, exist_ok=True)
+                benv = dict(os.environ, HB_BOARD=board, HB_FAKE_APS="1", HB_ALLOW_DIRTY="1", HB_OUT_DIR=str(bout))
+                apps = subprocess.run(["./render", "apps"], capture_output=True, text=True, env=benv,
+                                      cwd=str(tree / "host" / "render"))
+                scenes = subprocess.run(["./render", "scenes"], capture_output=True, text=True, env=benv,
+                                        cwd=str(tree / "host" / "render"))
+                if apps.returncode != 0 or scenes.returncode != 0:
+                    shutil.rmtree(out, ignore_errors=True)
+                    return 98, "the renderer could not answer its own tables for %s" % board
+                runs = ([["./render"]] + [["./render", "app", a] for a in apps.stdout.split()]
+                        + [["./render", sc] for sc in scenes.stdout.split()])
+                for cmd in runs:
+                    r = subprocess.run(cmd, capture_output=True, text=True, env=benv,
+                                       cwd=str(tree / "host" / "render"))
+                    if r.returncode != 0:
+                        shutil.rmtree(out, ignore_errors=True)
+                        return 98, "the render for %s exited %d, so there are no frames to read" % (board, r.returncode)
+                rendered.append("%s: %d render(s)" % (board, len(runs)))
+            print("negative_controls: frames rendered into %s (%s)" % (out, ", ".join(rendered)))
+            rendered_all = True
+        for board in ([] if rendered_all else frames["boards"]):
+            # One directory per board. A shared one let the second board's render overwrite the first's records under
+            # the same scene names, so a checker whose debt file names two boards saw one board's frames and failed on
+            # the other's lines - the copy was measuring a directory, not a board.
+            bout = pathlib.Path(out) / board
+            bout.mkdir(parents=True, exist_ok=True)
+            renv = dict(os.environ, HB_BOARD=board, HB_FAKE_APS="1", HB_ALLOW_DIRTY="1", HB_OUT_DIR=str(bout))
+            r = subprocess.run(["./render"] + frames.get("render", []), capture_output=True, text=True, env=renv,
+                               cwd=str(tree / "host" / "render"), timeout=300)
+            if r.returncode != 0:
+                shutil.rmtree(out, ignore_errors=True)
+                return 98, "the render for %s exited %d, so there are no frames to read" % (board, r.returncode)
+        board = frames["boards"][0]
+        args = [a.format(tree=str(tree), out=out, board=board) for a in frames["args"]]
+        env["HB_OUT_DIR"] = out
+    try:
+        p = subprocess.run([sys.executable, str(path)] + args, capture_output=True, text=True, env=env, cwd=cwd)
+    finally:
+        if out:
+            shutil.rmtree(out, ignore_errors=True)
     last = (p.stdout.strip().splitlines() or [""])[-1]
     return p.returncode, last
 
@@ -712,6 +1060,15 @@ def copy_tree(tree, dest):
         # The header is a build artefact that a clean tree or a moved build/ does not have, so say which path.
         raise SystemExit("tree has no generated harness header at %s: run `make -s render` in the tree first, "
                          "the copies cannot build without it" % gen)
+    # Two build outputs a checker measures rather than draws: check_image_fit reads the app image and the bootloader
+    # against the partition table. They are 1.7 MB together, against 378 MB for build/, and without them that
+    # checker fails on every copy with "there is no build/qareen.bin to measure" - a copy that cannot be measured
+    # rather than a checker that cannot fail.
+    for rel in ("build/qareen.bin", "build/bootloader/bootloader.bin"):
+        src = pathlib.Path(tree) / rel
+        if src.is_file():
+            (dest / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, dest / rel)
 
 
 def build_harness(dest):
@@ -827,6 +1184,21 @@ def main():
     for i, a in enumerate(sys.argv):
         if a == "--only" and i + 1 < len(sys.argv):
             only = {n.strip() for n in sys.argv[i + 1].split(",") if n.strip()}
+    # --part i/n: the i-th of n strided slices of the registry, cut from the registry itself. The gate lines used to
+    # carry two typed lists of 41 names, so a control registered after they were typed was in the registry and in
+    # neither half - sixteen of them, every one of this session's, never ran in the gate (Q685). A list in a
+    # Makefile is a second owner of the registry; a slice of it is not.
+    part_i = part_n = None
+    for i, a in enumerate(sys.argv):
+        if a == "--part" and i + 1 < len(sys.argv):
+            try:
+                part_i, part_n = (int(x) for x in sys.argv[i + 1].split("/"))
+            except ValueError:
+                sys.exit("negative_controls: --part takes i/n, e.g. 1/2")
+            if not (1 <= part_i <= part_n):
+                sys.exit("negative_controls: --part i/n needs 1 <= i <= n")
+            only = set(sorted(CONTROLS)[part_i - 1::part_n])
+            print("negative_controls: part %d/%d holds %d of %d registered controls" % (part_i, part_n, len(only), len(CONTROLS)))
     # A name that is not registered runs nothing and reports nothing: --only with a typo would print "all hold"
     # over an empty set, which is the green number that is not true. Unknown names are an error, not a filter.
     if only is not None:
@@ -873,7 +1245,7 @@ def main():
 
     bad = 0
     for n in present:
-        if n not in CONTROLS and n not in UNCONTROLLED:
+        if n not in CONTROLS and n not in UNCONTROLLED and n not in CONTROLLED_ELSEWHERE:
             # The old line read "no control registered and no reason recorded", which sounds like a statement
             # about this checker's registry entry and is really a statement about the tree having more checkers
             # than the registry covers. It says which one now, with both counts, because a sentence about the
@@ -883,6 +1255,15 @@ def main():
             bad = 1
         elif n in UNCONTROLLED:
             print("unproven        %-34s %s" % (n, UNCONTROLLED[n]))
+        elif n in CONTROLLED_ELSEWHERE:
+            print("control elsewhere %-32s %s" % (n, CONTROLLED_ELSEWHERE[n]))
+        elif n in REASONED:
+            print("reasoned        %-34s %s" % (n, REASONED[n]))
+    for n, why in REASONED.items():
+        # A reason is only a reason if it says what would make the checker provable. "Not worth it" is a shrug.
+        if "would take" not in why:
+            print("FAIL reasoned   %-34s has no path: say what it would take to make it provable" % n)
+            bad = 1
     if len(UNCONTROLLED) > UNCONTROLLED_CAP:
         print("FAIL uncontrolled list holds %d entries, over its %d - it may not grow"
               % (len(UNCONTROLLED), UNCONTROLLED_CAP))
@@ -936,6 +1317,7 @@ def main():
                 r_where = "tree"
             else:
                 r_rc, r_last, r_where = 1, "", "plant"
+                ineffective = False
                 for k, br in enumerate(spec["break"] if isinstance(spec["break"], list) else [spec["break"]]):
                     if work is not None:
                         reset_work(work)
@@ -950,12 +1332,17 @@ def main():
                     except PlantIneffective as e:
                         print("plant ineffective, control did not run: %-30s %s" % (name, e))
                         bad = 1
-                        r_rc, r_last, r_where = 1, "", "no plant"
+                        ineffective = True
                         continue
                     rc, last = run_checker(d, name)
                     if rc == 0:
                         r_rc, r_last = 0, last
-            if g_rc == 0 and r_rc != 0:
+            if spec.get("break") is not None and ineffective:
+                # Already printed as "plant ineffective". It used to fall through to the line below with r_rc left at
+                # 1, and print "control holds ... red on no plant" for a control that had not run - a verdict from
+                # an instrument that never looked (Q683).
+                pass
+            elif g_rc == 0 and r_rc != 0:
                 print("control holds   %-34s green on %s, red on %s" % (name, g_where, r_where))
             else:
                 print("CONTROL FAILS   %-34s green-on-%s rc=%d (%s); red-on-%s rc=%d (%s)"
@@ -970,6 +1357,8 @@ def main():
     with tempfile.TemporaryDirectory(prefix="ncg-") as tmp:
         tmp = pathlib.Path(tmp)
         for name, spec in sorted(GATE_CONTROLS.items()):
+            if part_i is not None and part_i != 1:
+                break   # the gate controls run in part 1 only, not once per part
             env = dict(os.environ, HB_ALLOW_DIRTY="1")
             g = subprocess.run(spec["cmd"], cwd=str(tree / spec["cwd"]), env=env, capture_output=True, text=True)
             d = tmp / "gate"
@@ -991,8 +1380,9 @@ def main():
                 print("CONTROL FAILS   %-34s green-on-tree rc=%d; red-on-plant rc=%d" % (name, g.returncode, r.returncode))
                 bad = 1
             shutil.rmtree(d, ignore_errors=True)
-    print("negative_controls: %d registered, %d without a control, %s"
-          % (len(CONTROLS), len(UNCONTROLLED), "all hold" if bad == 0 else "not all hold"))
+    print("negative_controls: %d registered, %d without a control (naked, cap %d), %d reasoned, %s"
+          % (len(CONTROLS), len(UNCONTROLLED), UNCONTROLLED_CAP, len(REASONED),
+             "all hold" if bad == 0 else "not all hold"))
     return bad
 
 

@@ -17,6 +17,37 @@
 #include "hb_apps.h"
 #include <stdio.h>
 
+/* The control surface a board actually has, read from the profile the firmware booted with rather than from the
+ * board's name. Every board in this build is no-touch: no manifest declares a panel, hb_hal.h has no pointer call,
+ * and hb_board_pins.h names no touch pin. So a control that can only be clicked has no path to it (Q638), and this
+ * page says which model the person is holding instead of drawing a control they cannot reach. The sentence is
+ * checked against the manifests by check_input_model.py, so the day a board carries a panel the check fails here
+ * and the page has to change with it. */
+static const char *input_model_name(hb_input_kind_t k)
+{
+    switch (k) {
+    case HB_INPUT_ENCODER:         return "encoder";
+    case HB_INPUT_TRACKBALL:       return "trackball";
+    case HB_INPUT_KEYBOARD_I2C:    return "keyboard (i2c)";
+    case HB_INPUT_KEYBOARD_MATRIX: return "keyboard (matrix)";
+    case HB_INPUT_SERIAL:          return "serial console";
+    default:                       return "none";
+    }
+}
+
+static const char *input_gestures(hb_input_kind_t k)
+{
+    switch (k) {
+    case HB_INPUT_ENCODER:         return "turn, press, hold";
+    case HB_INPUT_TRACKBALL:       return "roll, press, hold";
+    case HB_INPUT_KEYBOARD_I2C:
+    case HB_INPUT_KEYBOARD_MATRIX: return "keys, hold to go back";
+    case HB_INPUT_SERIAL:          return "typed lines";
+    default:                       return "no control surface";
+    }
+}
+
+
 static void caps_open_cb(lv_event_t *e)
 {
     (void)e;
@@ -291,6 +322,9 @@ void hb_screen_settings_build(lv_obj_t *parent)
     lv_obj_clear_flag(scol, LV_OBJ_FLAG_SCROLLABLE);
     char b[40];
     hb_kv_row(scol, "Board", st->board, HB_C_TXT);
+    hb_kv_row(scol, "Control", input_model_name((hb_input_kind_t)st->input_kind), HB_C_TXT);
+    hb_kv_row(scol, "Gestures", input_gestures((hb_input_kind_t)st->input_kind), HB_C_TXT2);
+    hb_kv_row(scol, "Pointer", "none: no touch panel", HB_C_TXT2);
     /* Q268: the row asked the state whether there was a time and answered "--" when there was not, while the
      * strip asked hb_sys_time_str() and drew whatever the RTC held. Two surfaces, two answers, one frame. The
      * row now asks the same function, which is the one place that decides what a defensible time is. */

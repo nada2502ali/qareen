@@ -13,7 +13,7 @@ record that sees fewer strings than it drew fails here instead of passing quietl
 
 WHAT IS NOT IN THE BLOCKLIST. Words a person reads on a device: Wi-Fi, FAT, SD, BLE, GPS, SSID, AP, MAC, and the palette
 names. A checker that flags those gets suppressed by whoever is editing, and a suppressed checker is worse than none. The
-blocklist is source identifiers (hb_ prefixed names, call shapes, file names with extensions, Q numbers) and placeholder
+blocklist is source identifiers (hb_ prefixed names, call shapes, file names with extensions outside a file list, Q numbers) and placeholder
 forms (NONE where a value belongs, UNPROV, TODO, FIXME, XXX, a bare %s, angle-bracket stand-ins).
 
 The debt file host/tests/ui-copy-debt.txt lists what is there today, one line per (frame, text), each with the item it
@@ -27,7 +27,14 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEBT = os.path.join(HERE, "ui-copy-debt.txt")
-RECORDS = "/tmp/hb-render/*.layout"
+# A control renders into a directory of its own and points the checker at it. Hard-coded, the green side and the red
+# side read the same shared directory - whatever the last render of any tree left there - which is the shape the
+# frames mechanism exists to remove.
+RECORDS = os.path.join(os.environ.get("HB_OUT_DIR", "/tmp/hb-render"), "*.layout")
+# A control renders each board into its own subdirectory, so one board's frames cannot overwrite another's; the sweep
+# writes them flat. Both shapes are read, because a checker that only understood one would report the other's frames as
+# missing.
+RECORDS_BOARD = os.path.join(os.environ.get("HB_OUT_DIR", "/tmp/hb-render"), "*", "*.layout")
 
 # Source identifiers and placeholder forms. Deliberately no product words.
 PATTERNS = [
@@ -36,7 +43,6 @@ PATTERNS = [
     # reads are single tokens with no underscore - FAT, SD, BLE, GPS, AP, SSID, MAC - so this cannot catch one.
     (re.compile(r"\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b"), "a source identifier"),
     (re.compile(r"\b[a-z][a-z0-9_]*\(\)"), "a call shape"),
-    (re.compile(r"\b[\w-]+\.(?:c|h|py|md|json|txt|sh)\b"), "a file name"),
     (re.compile(r"\bQ\d{2,}\b"), "a register number"),
     # a capability row id (C17, C31): the register's own number, and the glass is not the register.
     (re.compile(r"\bC\d{2,3}\b"), "a register number"),
@@ -46,6 +52,14 @@ PATTERNS = [
     (re.compile(r"%[sd]", ), "a format specifier"),
     (re.compile(r"<[a-z_ ]+>"), "an angle-bracket stand-in"),
 ]
+# A file name with a source extension is a leak on a screen that is not a file list: a settings row reading
+# screen_settings.c is the build showing through the glass. On the files app it is the content - a file manager that
+# cannot print a file's name is broken - so the exemption is the screen, not the shape, and it is one screen (Q702).
+# The rule stays live everywhere else, and the control plants screen_settings.c in a settings row, a name with no hb_
+# prefix and no call shape, so nothing but this rule can be what fails it.
+FILE_NAME = (re.compile(r"\b[\w-]+\.(?:c|h|py|md|json|txt|sh)\b"), "a file name")
+FILE_LIST_SCENES = ("app-files",)
+
 # The harness captions itself, and a frame is allowed to say so.
 ALLOW = {"SIM"}
 
@@ -71,7 +85,7 @@ def violations(records):
         for t in texts:
             if not t or t in ALLOW:
                 continue
-            for rx, why in PATTERNS:
+            for rx, why in (PATTERNS if scene in FILE_LIST_SCENES else PATTERNS + [FILE_NAME]):
                 if rx.search(t):
                     out.append((scene, board, t, why))
                     break
@@ -80,7 +94,18 @@ def violations(records):
 
 def main():
     write = "--write" in sys.argv
-    records = glob.glob(RECORDS)
+    # One population, named. Globbing both shapes at once read the per-board set AND whatever flat render a previous
+    # run had left in the shared directory: 275 records over five boards plus 48 stale ones read as 323, a count no
+    # sweep wrote and no board can be asked about. The set is the flat directory when it holds frames of its own (a
+    # hand render, a gate line), and the per-board directories when it does not (the sweep).
+    flat = glob.glob(RECORDS)
+    per_board = glob.glob(RECORDS_BOARD)
+    # The per-board set wins when it exists: that is what a sweep writes, and it is the set a board can be asked
+    # about. A flat render beside it is a hand render or a gate line of its own, not the sweep's population.
+    if per_board:
+        records, shape = per_board, "one directory per board"
+    else:
+        records, shape = flat, "flat directory"
     if not records:
         print("check_ui_copy: no frame records under %s - a checker that reads frames must be given frames" % RECORDS)
         return 1
@@ -110,8 +135,8 @@ def main():
     for k in sorted(debt - set(have)):
         bad += 1
         print("check_ui_copy: FAIL %s is in the debt file and no longer present - remove the line, the file only shrinks" % k)
-    print("check_ui_copy: %d frame(s) read, %d text(s) carrying a source identifier or a placeholder (%d in the debt file)"
-          % (len(records), len(have), len(debt)))
+    print("check_ui_copy: %d frame(s) read (%s), %d text(s) carrying a source identifier or a placeholder "
+          "(%d in the debt file)" % (len(records), shape, len(have), len(debt)))
     return 1 if bad else 0
 
 

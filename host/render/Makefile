@@ -147,7 +147,7 @@ GATES := \
   gate-log="QAREEN_ROOT=../.. python3 ../tests/check_gate_log.py" \
   status-buffer="QAREEN_ROOT=../.. python3 ../tests/check_status_buffer.py" \
   string-fit="QAREEN_ROOT=../.. python3 ../tests/check_string_fit.py" \
-  hidden-content="rm -f /tmp/hb-render/*.layout /tmp/hb-render/*.ppm /tmp/hb-render/frames.txt && HB_BOARD=t-embed HB_FAKE_APS=1 ./render >/dev/null 2>&1 && HB_BOARD=t-embed ./render apps | xargs -I{} env HB_BOARD=t-embed HB_FAKE_APS=1 ./render app {} >/dev/null 2>&1; QAREEN_ROOT=../.. python3 ../tests/check_hidden_content.py && rm -f /tmp/hb-render/*.layout /tmp/hb-render/*.ppm /tmp/hb-render/frames.txt && HB_BOARD=t-display-s3 HB_FAKE_APS=1 ./render >/dev/null 2>&1 && HB_BOARD=t-display-s3 ./render apps | xargs -I{} env HB_BOARD=t-display-s3 HB_FAKE_APS=1 ./render app {} >/dev/null 2>&1; QAREEN_ROOT=../.. python3 ../tests/check_hidden_content.py" \
+  hidden-content="rm -rf /tmp/hb-hc && mkdir -p /tmp/hb-hc && HB_OUT_DIR=/tmp/hb-hc HB_BOARD=t-embed HB_FAKE_APS=1 ./render >/dev/null 2>&1 && HB_BOARD=t-embed ./render apps | xargs -I{} env HB_OUT_DIR=/tmp/hb-hc HB_BOARD=t-embed HB_FAKE_APS=1 ./render app {} >/dev/null 2>&1; QAREEN_ROOT=../.. HB_FRAMES=/tmp/hb-hc python3 ../tests/check_hidden_content.py && rm -f /tmp/hb-hc/*.layout /tmp/hb-hc/*.ppm /tmp/hb-hc/frames.txt && HB_OUT_DIR=/tmp/hb-hc HB_BOARD=t-display-s3 HB_FAKE_APS=1 ./render >/dev/null 2>&1 && HB_BOARD=t-display-s3 ./render apps | xargs -I{} env HB_OUT_DIR=/tmp/hb-hc HB_BOARD=t-display-s3 HB_FAKE_APS=1 ./render app {} >/dev/null 2>&1; QAREEN_ROOT=../.. HB_FRAMES=/tmp/hb-hc python3 ../tests/check_hidden_content.py" \
   rows="python3 check_rows.py --selftest" \
   bar="python3 check_bar.py --selftest" \
   back="python3 check_back.py --selftest" \
@@ -239,9 +239,10 @@ GATES := \
   refusal-drawn="QAREEN_ROOT=../.. python3 ../tests/check_refusal_drawn.py" \
   citations="python3 ../tests/check_citations.py" \
   scratch="python3 ../tests/check_scratch.py" \
-  negative-controls-a="python3 ../tests/negative_controls.py ../.. --only check_absence_proof.py,check_auth_record.py,check_board_manifest.py,check_boot_evidence.py,check_build_flags.py,check_build_gen.py,check_chain_reload.py,check_citations.py,check_count_raise.py,check_debris.py,check_dev_key_guard.py,check_event_wiring.py,check_fields.py,check_gate_coverage.py,check_gate_log.py,check_guard_order.py,check_home_pages.py,check_log_window.py,check_mission_note.py,check_no_erase.py" \
-  negative-controls-b="python3 ../tests/negative_controls.py ../.. --only check_page_state.py,check_perm_scope.py,check_readback_proof.py,check_record_width.py,check_records.py,check_refusal_drawn.py,check_register.py,check_result_codes.py,check_rollback_boundary.py,check_rostate.py,check_scope_id.py,check_scope_record.py,check_silent_return.py,check_start_hooks.py,check_state_sentences.py,check_status_buffer.py,check_token_display.py,check_user_key.py,check_web_token_transport.py,check_web_tokens.py,check_wifi_mode.py" \
+  negative-controls-a="python3 ../tests/negative_controls.py ../.. --part 1/2" \
+  negative-controls-b="python3 ../tests/negative_controls.py ../.. --part 2/2" \
   sweep="$(MAKE) -s sweep" \
+  input-model="QAREEN_ROOT=../.. python3 ../tests/check_input_model.py" \
   ui-copy="$(MAKE) -s sweep >/dev/null 2>&1; python3 ../tests/check_ui_copy.py"
 
 # A suite that declares libs: mbedcrypto needs two things that can each be absent: the vendored tree it

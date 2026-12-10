@@ -63,9 +63,10 @@ def main(argv):
                 (bad / ("qareen-factory-%dmb.bin" % other)).write_bytes(
                     header(mb if other == mb else other))
             # the image named for this class carries another class's header
-            wrong = [c for c in classes if c != mb]
-            if not wrong:
-                continue
+            # A tree with one flash class had no second class to borrow a header from, so the refusal case was
+            # skipped entirely and a deploy_map.py with the comparison deleted still passed (Q693). Any other class
+            # will do: the fixture writes the header itself.
+            wrong = [c for c in classes if c != mb] or [16 if mb != 16 else 8]
             (bad / ("qareen-factory-%dmb.bin" % mb)).write_bytes(header(wrong[0]))
             r = run(bad)
             for b in avail:

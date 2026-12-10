@@ -3979,3 +3979,18 @@ field in the record is something the device witnessed.
 What it depends on: the host-side record buffer that lets the scope id, the effects and the denied count be
 assembled and asserted before the record is written. That comes first, as already ordered. If the buffer cannot
 carry those three facts without inventing one, this decision reverts to a record that names only what it can carry.
+
+## Q682: the gates workflow is bounded, and only the newest commit per ref runs
+
+Decision: every job in gates.yml carries timeout-minutes, the CBMC runner bounds each proof with a wall-clock limit
+(PROOF_TIMEOUT, 600 s by default) and reports a hung proof as "TIMED OUT" under its own name, and the workflow has a
+concurrency group on workflow and ref with cancel-in-progress.
+
+Why: twelve gates runs sat in_progress for hours on one hung proof, each holding a runner for the platform's six-hour
+limit, and nine more queued behind them with no runner, so nothing new could start and the site did not update. A proof
+that cannot finish and a proof that never ran looked the same as "still running". The queue must not be able to grow
+without bound, and a red for a commit nobody is looking at is worth less than a green for the one they are.
+
+Not claimed: that any proof is slow because of its bound; the 600 s default is a ceiling picked to be well above a
+healthy proof, not a measurement. cbmc is not installed on the development box, so the timeout path was exercised
+against a stand-in command, not against cbmc itself.

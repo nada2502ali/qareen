@@ -15,9 +15,16 @@ on:
 # a runner can install, so they live here rather than in a developer's box.
 # CBMC's proof of the gate and of the fill was made by the research agent at 75412d8
 # on a box with no root; this job reproduces it, it did not produce it.
+# Q682: one run per ref, newest wins. Twelve runs sat in_progress on a hung proof and nine more queued behind them,
+# so nothing new could start. A red for a commit nobody is looking at is worth less than a green for the one they are.
+concurrency:
+  group: gates-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   host:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
       - run: sudo apt-get update && sudo apt-get install -y gcc make python3-pip
@@ -42,6 +49,7 @@ jobs:
 
   cbmc:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
       - run: sudo apt-get update && sudo apt-get install -y cbmc
@@ -63,6 +71,7 @@ jobs:
 
   mutation:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     # Q655: advisory, not blocking, and the reason is a number rather than a preference. hb_gate.h is
     # green (4 of 4 killed). hb_token.c is not: 24 of 34 measurable mutants survive, score 29%, because
     # test_token.c checks the decisions the verifier reaches and barely observes what it prints or which
@@ -88,6 +97,7 @@ jobs:
 
   fuzz:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
       - run: sudo apt-get update && sudo apt-get install -y clang

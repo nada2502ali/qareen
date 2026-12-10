@@ -74,7 +74,8 @@ done
 EXTRA="recovery lock"
 
 fail=0; n=0; utf8_skipped=0; short_total=0; rows_total=0; bar_total=0; nonapp_total=0
-mkdir -p /tmp/hb-render
+OUT=${HB_SWEEP_OUT:-/tmp/hb-render}
+mkdir -p "$OUT"
 
 check() { # check <label> <layout> <ppm>
   n=$((n+1))
@@ -89,6 +90,10 @@ check() { # check <label> <layout> <ppm>
 # look like a board that passed.
 skipped=""
 for b in $BOARDS; do
+  # One directory per board, kept after the loop ends: every checker that reads frames reads the set of
+  # them, so a checker run after the sweep can no longer see only the board that happened to be last.
+  BO=$OUT/$b
+  mkdir -p "$BO"
   man=../../components/qareen/boards/manifests/$b.json
   BOARD_ID=$b
   if ! grep -qE '"width": *"[1-9]' "$man" 2>/dev/null || ! grep -qE '"height": *"[1-9]' "$man" 2>/dev/null; then
@@ -105,7 +110,7 @@ for b in $BOARDS; do
   # fixture below: with the body condition narrowed (Q286 closed) no page in the tree loses anything, so the only honest
   # way to put a note in front of the shed loop is to ask for one.
   strip_out=/tmp/hb-strip-$b.out
-  if ! HB_BOARD=$b HB_FAKE_APS=1 HB_STRIP_ORDER_CHECK=1 HB_FIT_FORCE="BAR 12PX" ./render 03-defense-center >"$strip_out" 2>/tmp/hb-strip-$b.err; then
+  if ! HB_BOARD=$b HB_FAKE_APS=1 HB_STRIP_ORDER_CHECK=1 HB_FIT_FORCE="BAR 12PX" HB_OUT_DIR="$BO" ./render 03-defense-center >"$strip_out" 2>/tmp/hb-strip-$b.err; then
     head -2 /tmp/hb-strip-$b.err | sed 's/^/  /'
     echo "FAIL $b: a strip check refused this board's bar"
     fail=$((fail+1))
@@ -116,13 +121,13 @@ for b in $BOARDS; do
     echo "FAIL $b: the strip owner check said nothing - it did not run"
     fail=$((fail+1))
   fi
-  rm -f /tmp/hb-render/*.layout /tmp/hb-render/*.ppm /tmp/hb-render/frames.txt
+  rm -f "$BO"/*.layout "$BO"/*.ppm "$BO"/frames.txt
   before=$n
-  if ! HB_BOARD=$b HB_FAKE_APS=1 ./render >/dev/null 2>&1; then
+  if ! HB_BOARD=$b HB_FAKE_APS=1 HB_OUT_DIR="$BO" ./render >/dev/null 2>&1; then
     echo "FAIL $b: render exited non-zero"; fail=$((fail+1)); continue
   fi
   for s in $SCENES; do
-    if [ ! -e "/tmp/hb-render/$s.layout" ]; then
+    if [ ! -e ""$BO"/$s.layout" ]; then
       echo "FAIL $b: scene $s wrote no frame"; fail=$((fail+1))
     fi
   done
@@ -143,7 +148,7 @@ for b in $BOARDS; do
     echo "FAIL $b: launcher card boxes overlap"
     fail=$((fail+1))
   fi
-  for f in /tmp/hb-render/*.layout; do
+  for f in "$BO"/*.layout; do
     [ -e "$f" ] || continue
     check "$b $(basename "$f" .layout)" "$f" "${f%.layout}.ppm"
   done
@@ -152,14 +157,14 @@ for b in $BOARDS; do
     # the status bar's overlap check left the sweep reporting "211 frames, 0 failed", because the expected
     # count is the frames on disk and a frame that was never written is not on disk. The renderer's exit
     # status is the only thing that says a frame was refused, so it is checked.
-    HB_BOARD=$b HB_FAKE_APS=1 ./render app "$a" >/dev/null 2>&1 || { echo "FAIL $b app $a: render exited non-zero"; fail=$((fail+1)); }
+    HB_BOARD=$b HB_FAKE_APS=1 HB_OUT_DIR="$BO" ./render app "$a" >/dev/null 2>&1 || { echo "FAIL $b app $a: render exited non-zero"; fail=$((fail+1)); }
     # Q300: the exit status covers a frame that was refused; it cannot see one that was never asked for.
-    if [ ! -e "/tmp/hb-render/app-$a.layout" ]; then
+    if [ ! -e ""$BO"/app-$a.layout" ]; then
       echo "FAIL $b app $a: wrote no frame"; fail=$((fail+1))
     fi
     # An app may render more than its opening surface - the Wi-Fi list lives behind the Results row - so
     # every frame the app wrote is checked, not only the one named after it.
-    for f in /tmp/hb-render/app-$a*.layout; do
+    for f in "$BO"/app-$a*.layout; do
       [ -e "$f" ] || continue
       check "$b $(basename "$f" .layout)" "$f" "${f%.layout}.ppm"
     done
@@ -168,8 +173,8 @@ for b in $BOARDS; do
     fi
   done
   for x in $EXTRA; do
-    HB_BOARD=$b HB_FAKE_APS=1 ./render "$x" >/dev/null 2>&1 || { echo "FAIL $b $x: render exited non-zero"; fail=$((fail+1)); }
-    for f in /tmp/hb-render/$x*.layout; do
+    HB_BOARD=$b HB_FAKE_APS=1 HB_OUT_DIR="$BO" ./render "$x" >/dev/null 2>&1 || { echo "FAIL $b $x: render exited non-zero"; fail=$((fail+1)); }
+    for f in "$BO"/$x*.layout; do
       [ -e "$f" ] || continue
       check "$b $(basename "$f" .layout)" "$f" "${f%.layout}.ppm"
     done
@@ -181,16 +186,16 @@ for b in $BOARDS; do
   # Q597: the frame record already says how much of each page sits below its own fold. This reads that number for
   # every frame this board just wrote - the frames on disk here are one board's, which is the reason it runs inside
   # the loop and not after it: a check that runs once, outside the loop, sees only the last board rendered.
-  if ! hc=$(QAREEN_ROOT=../.. python3 ../tests/check_hidden_content.py 2>&1); then
+  if ! hc=$(QAREEN_ROOT=../.. HB_FRAMES="$BO" python3 ../tests/check_hidden_content.py 2>&1); then
     fail=$((fail+1)); echo "FAIL $b: hidden content"; printf '%s\n' "$hc" | sed 's/^/  /'
   fi
-  if ! python3 check_scrollbar.py /tmp/hb-render > /tmp/hb-sb.out 2>&1; then
+  if ! python3 check_scrollbar.py "$BO" > /tmp/hb-sb.out 2>&1; then
     fail=$((fail+1)); echo "FAIL $b: the scrollbar check"; sed -n '1,4p' /tmp/hb-sb.out
   fi
   # Q314: the PIN is set from the glass. The harness presses the Settings row's own button and enters
   # four digits twice through the pad's own key path; the flow reports what it found, and a missing
   # button or a row that does not change is a failure here rather than a frame that looks fine.
-  if ! lout=$(HB_BOARD=$b HB_FAKE_APS=1 ./render lockset 2>&1); then
+  if ! lout=$(HB_BOARD=$b HB_FAKE_APS=1 HB_OUT_DIR="$BO" ./render lockset 2>&1); then
     printf '%s\n' "$lout" | head -3
     echo "FAIL $b lockset: render exited non-zero"; fail=$((fail+1))
   else
@@ -200,7 +205,7 @@ for b in $BOARDS; do
         *) echo "FAIL $b lockset: the flow did not report '$want'"; fail=$((fail+1)) ;;
       esac
     done
-    for f in /tmp/hb-render/lockset-*.layout; do
+    for f in "$BO"/lockset-*.layout; do
       [ -e "$f" ] || continue
       check "$b $(basename "$f" .layout)" "$f" "${f%.layout}.ppm"
     done
@@ -208,7 +213,7 @@ for b in $BOARDS; do
 
   # Q284 closed: the body's shortfall had no reader. It is in the record and, when it is not zero, in the page's note;
   # this holds the two together for every frame this board just wrote - scenes, apps and the extra screens.
-  if cs=$(python3 check_short.py "$b" /tmp/hb-render); then
+  if cs=$(python3 check_short.py "$b" "$BO"); then
     echo "$cs"
     k=$(printf '%s\n' "$cs" | sed -n 's/.*: [0-9][0-9]* frames, \([0-9][0-9]*\) short.*/\1/p')
     short_total=$((short_total + ${k:-0}))
@@ -219,7 +224,7 @@ for b in $BOARDS; do
   # Item 8: the panel's capacity in rows against the rows the body drew. Every page used to be judged against a
   # typed three, on every panel, with the shortfall the only thing that said a 135 px panel holds two. Both numbers
   # are measurements in the record now, and this is the comparison that reads them.
-  if rr=$(python3 check_rows.py "$b" /tmp/hb-render); then
+  if rr=$(python3 check_rows.py "$b" "$BO"); then
     echo "$rr"
     k=$(printf '%s\n' "$rr" | sed -n 's/.*: [0-9][0-9]* frames, \([0-9][0-9]*\) with a body.*/\1/p')
     rows_total=$((rows_total + ${k:-0}))
@@ -230,7 +235,7 @@ for b in $BOARDS; do
   # Item 10: the action bar's cells, in their order. The assertion about Back lands with the placement change; what
   # this holds now is that the bar can be read at all, because until it could, "Back is the last cell" was a claim
   # nothing in the tree could check.
-  if cb=$(python3 check_bar.py "$b" /tmp/hb-render); then
+  if cb=$(python3 check_bar.py "$b" "$BO"); then
     echo "$cb"
     k=$(printf '%s\n' "$cb" | sed -n 's/.*: [0-9][0-9]* frames, [0-9][0-9]* with an action bar, \([0-9][0-9]*\) cells.*/\1/p')
     bar_total=$((bar_total + ${k:-0}))
@@ -240,14 +245,14 @@ for b in $BOARDS; do
   fi
   # A string that runs past its box in a container nothing can scroll is a sentence no one can finish: check_string_fit
   # cannot see it, because the string fits its label and it is the container that clips it.
-  if cc=$(python3 check_clip.py "$b" /tmp/hb-render); then
+  if cc=$(python3 check_clip.py "$b" "$BO"); then
     echo "$cc"
   else
     printf '%s\n' "$cc" | head -4
     echo "FAIL $b: the clipping check"; fail=$((fail+1))
   fi
   # Item 10: one on-glass back control on every application page, in the same place on that board.
-  if ck=$(python3 check_back.py "$b" /tmp/hb-render); then
+  if ck=$(python3 check_back.py "$b" "$BO"); then
     echo "$ck"
     k=$(printf '%s\n' "$ck" | sed -n 's/.*: [0-9][0-9]* app frames with one back control at .*, \([0-9][0-9]*\) non-app frames.*/\1/p')
     nonapp_total=$((nonapp_total + ${k:-0}))
@@ -333,7 +338,7 @@ done
   # eight of the nine pages it appeared on: a page that scrolls has lost nothing, the row is reachable. It is a
   # number here instead, per page and per board, so it stays visible and can be reduced.
   sc=""
-  for f in /tmp/hb-render/*.layout; do
+  for f in "$BO"/*.layout; do
     [ -e "$f" ] || continue
     v=$(sed -n 's/.*"scroll":\([0-9][0-9]*\).*/\1/p' "$f" | head -1)
     if [ -n "$v" ] && [ "$v" -gt 0 ]; then sc="$sc $(basename "$f" .layout)=$v"; fi
@@ -342,22 +347,22 @@ done
   # Q294: "fixture" is a fact the record carries, and a fact nothing reads is a fact that can rot. The natural
   # app wifi frame is a harness frame and shows its tag; the fixture frame below is the same fact with the tag
   # displaced or not. Both are asserted here, so the field has a reader that would notice if it stopped being set.
-  if [ -e /tmp/hb-render/app-wifi.layout ]; then
-    fx=$(sed -n 's/.*"fixture":\(true\|false\).*/\1/p' /tmp/hb-render/app-wifi.layout | head -1)
-    fxt=$(sed -n 's/.*"fixture_tag":\(true\|false\).*/\1/p' /tmp/hb-render/app-wifi.layout | head -1)
+  if [ -e "$BO"/app-wifi.layout ]; then
+    fx=$(sed -n 's/.*"fixture":\(true\|false\).*/\1/p' "$BO"/app-wifi.layout | head -1)
+    fxt=$(sed -n 's/.*"fixture_tag":\(true\|false\).*/\1/p' "$BO"/app-wifi.layout | head -1)
     if [ "$fx" != "true" ] || [ "$fxt" != "true" ]; then
       echo "FAIL $b: app wifi is a harness frame with its tag shown, the record says fixture=$fx tag=$fxt"
       fail=$((fail+1))
     fi
   fi
   # What the renderer says it wrote for this board, against what was checked here.
-  wb=$(wc -l < /tmp/hb-render/frames.txt 2>/dev/null || echo 0)
+  wb=$(wc -l < "$BO"/frames.txt 2>/dev/null || echo 0)
   cb=$((n - before))
   if [ "$wb" -ne "$cb" ]; then
     echo "FAIL $b: the renderer wrote $wb frames, this script checked $cb"; fail=$((fail+1))
   fi
   for want in recovery-verified recovery-absent recovery-refused lock lock-unlocked; do
-    grep -qx "$want" /tmp/hb-render/frames.txt 2>/dev/null || {
+    grep -qx "$want" "$BO"/frames.txt 2>/dev/null || {
       echo "FAIL $b: $want was not rendered"; fail=$((fail+1)); }
   done
 done

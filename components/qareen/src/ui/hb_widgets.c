@@ -10,6 +10,7 @@
 #include "hb_sys.h"
 #include "hb_scope.h"
 #include "hb_board_profile.h"
+#include "hb_ui.h"
 #include "hb_log.h"
 #include "hb_icons_px.h"
 #include "hb_logo_px.h"
@@ -1061,6 +1062,39 @@ void hb_chip_set_text(lv_obj_t *chip, const char *text)
     lv_obj_set_width(chip, (lv_coord_t)(tw + 2 * 7 + 8));
 }
 
+/* Q638: a bar action has to be reachable from the board's one control. Two things were missing and either alone is
+ * useless - LVGL's keypad path never forwards NEXT to the focused object, so a button with only a CLICKED handler is a
+ * button no press can reach on a board with no pointer, and a button that is not in the group never receives a key at
+ * all. ENTER is the press and it runs the same handler a click does: one handler, not two. */
+static void button_key_cb(lv_event_t *e)
+{
+    if (lv_event_get_key(e) != LV_KEY_ENTER) return;
+    lv_event_send(lv_event_get_target(e), LV_EVENT_CLICKED, NULL);
+}
+
+/* The page's actions join the group last, when the page says so, not when they are built. Build order is an accident
+ * of code, and a page whose first turn lands on its action spends every page's first input on nothing. The default
+ * order is body rows first, actions last, and a page that declares nothing gets it. */
+void hb_actions_join_group(lv_obj_t *bar)
+{
+    lv_group_t *g = hb_ui_group();
+    if (!g || !bar) return;
+    /* The page's exit stays the last thing in the cycle. It is chrome, not an action of the page, and it was the last
+     * object a person reached before this order existed; the actions go in front of it rather than after it. */
+    lv_obj_t *back = hb_ui_back_object();
+    const bool back_in = back && lv_obj_get_group(back) == g;
+    if (back_in) lv_group_remove_obj(back);
+    const uint32_t n = lv_obj_get_child_count(bar);
+    for (uint32_t i = 0; i < n; i++) {
+        lv_obj_t *c = lv_obj_get_child(bar, i);
+        if (!c || !lv_obj_has_flag(c, LV_OBJ_FLAG_CLICKABLE)) continue;
+        /* Move, not add: the button joined the group when it was built, and this is the page saying where it belongs. */
+        if (lv_obj_get_group(c) == g) lv_group_remove_obj(c);
+        lv_group_add_obj(g, c);
+    }
+    if (back_in) lv_group_add_obj(g, back);
+}
+
 lv_obj_t *hb_button(lv_obj_t *parent, const char *text, uint32_t color,
                     lv_event_cb_t cb, void *user)
 {
@@ -1084,6 +1118,17 @@ lv_obj_t *hb_button(lv_obj_t *parent, const char *text, uint32_t color,
     hb_theme_label(l, color, hb_fonts()->f_sm);
     lv_obj_center(l);
     if (cb) lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, user);
+    if (cb) {
+        lv_obj_add_event_cb(b, button_key_cb, LV_EVENT_KEY, NULL);
+        /* A focus ring the person can see: the row keeps its own, and a button that takes focus without one reads as
+         * nothing happening when a detent lands on it. */
+        lv_obj_set_style_border_width(b, 2, LV_STATE_FOCUSED);
+        /* A control that lives inside a row - the settings page's toggles - is reachable from the turn it is built on,
+         * because no page assembler knows about it: it is not a page action and has no bar to be declared in. A bar's
+         * buttons are moved to their declared place at the end of the build (hb_actions_join_group). */
+        lv_group_t *g = hb_ui_group();
+        if (g && lv_obj_get_group(b) == NULL) lv_group_add_obj(g, b);
+    }
     return b;
 }
 
@@ -1112,6 +1157,17 @@ lv_obj_t *hb_button_sm(lv_obj_t *parent, const char *text, uint32_t color,
     hb_theme_label(l, color, f);
     lv_obj_center(l);
     if (cb) lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, user);
+    if (cb) {
+        lv_obj_add_event_cb(b, button_key_cb, LV_EVENT_KEY, NULL);
+        /* A focus ring the person can see: the row keeps its own, and a button that takes focus without one reads as
+         * nothing happening when a detent lands on it. */
+        lv_obj_set_style_border_width(b, 2, LV_STATE_FOCUSED);
+        /* A control that lives inside a row - the settings page's toggles - is reachable from the turn it is built on,
+         * because no page assembler knows about it: it is not a page action and has no bar to be declared in. A bar's
+         * buttons are moved to their declared place at the end of the build (hb_actions_join_group). */
+        lv_group_t *g = hb_ui_group();
+        if (g && lv_obj_get_group(b) == NULL) lv_group_add_obj(g, b);
+    }
     return b;
 }
 

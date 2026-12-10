@@ -105,13 +105,41 @@ def scroll_pages():
     return out
 
 
+MIXED = []
+
+
+def roots():
+    """Every directory in the frame set. The sweep writes one directory per board now, so the set is all of them.
+
+    A flat directory holding frames of its own is a set of one: the gate line renders into one, and a hand render does
+    too. A flat directory holding frames *and* per-board subdirectories is two populations in one read - the stale
+    directory the guard below was written for - so the flat frames are the set and MIXED says why the rest was left
+    out, rather than reading five boards as if they were one board's pages.
+    """
+    if not os.path.isdir(FRAMES):
+        return [FRAMES]
+    names = sorted(os.listdir(FRAMES))
+    subs = [os.path.join(FRAMES, n) for n in names
+            if os.path.isdir(os.path.join(FRAMES, n)) and os.path.exists(os.path.join(FRAMES, n, "frames.txt"))]
+    flat = any(n.endswith(".layout") for n in names)
+    if flat and subs:
+        MIXED.append("the frame directory holds a flat render beside %d per-board director%s (%s) - reading only the "
+                     "flat frames; a set is one population or the other" %
+                     (len(subs), "y" if len(subs) == 1 else "ies", ", ".join(os.path.basename(s) for s in subs)))
+    if flat or not subs:
+        return [FRAMES]
+    return subs
+
+
 def manifest():
     """The scenes this harness still has. The directory is not cleared between runs, so a frame from a scene that no
-    longer exists can be on disk and must not be read as a page in the tree."""
-    path = os.path.join(FRAMES, "frames.txt")
-    if not os.path.exists(path):
-        return set()
-    return {ln.strip() for ln in open(path, encoding="utf-8") if ln.strip()}
+    longer exists can be on disk and must not be read as a page in the tree. Across a set, the union."""
+    scenes = set()
+    for root in roots():
+        path = os.path.join(root, "frames.txt")
+        if os.path.exists(path):
+            scenes |= {ln.strip() for ln in open(path, encoding="utf-8") if ln.strip()}
+    return scenes
 
 
 def main():
@@ -124,10 +152,13 @@ def main():
     scenes = manifest()
     problems = ["hidden_debt.txt line is not `scene@board | row | px | why`: " + ln for ln in malformed]
     seen, boards, frames = set(), set(), 0
-    for name in sorted(os.listdir(FRAMES)):
-        if not name.endswith(".layout"):
-            continue
-        path = os.path.join(FRAMES, name)
+    files = []
+    for root in roots():
+        for name in sorted(os.listdir(root)):
+            if name.endswith(".layout"):
+                files.append(os.path.join(root, name))
+    for path in files:
+        name = os.path.basename(path)
         try:
             d = json.load(open(path, encoding="utf-8"))
         except (ValueError, OSError):
@@ -204,7 +235,12 @@ def main():
     # Reading it anyway would compare one board's frames against another board's ceilings - the failure this run hit,
     # where a manual render left one board's mission frames next to another board's, and the gate reported seven pages
     # hiding without a reason. Mixed frames are a stale directory, and a stale directory is not evidence.
-    if len(boards) > 1:
+    # A set of per-board directories is what the sweep writes now, and reading it is the point: each frame is compared
+    # against its own board's ceilings, which the record carries. Only a single flat directory holding more than one
+    # board is the stale-directory case this guard was written for.
+    for m in MIXED:
+        problems.insert(0, m)
+    if len(boards) > 1 and len(roots()) == 1:
         problems.insert(0, "the frame directory holds %d boards (%s) - one sweep writes one board, so these frames are "
                            "leftovers; run the sweep or render one board" % (len(boards), ", ".join(sorted(boards))))
     if problems:
