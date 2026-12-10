@@ -105,15 +105,30 @@ def scroll_pages():
     return out
 
 
+MIXED = []
+
+
 def roots():
-    """Every directory in the frame set. The sweep writes one per board now, so the set is all of them; a single flat
-    directory - the gate's own line, or a hand render - is a set of one."""
-    out = [FRAMES]
-    for name in sorted(os.listdir(FRAMES)):
-        sub = os.path.join(FRAMES, name)
-        if os.path.isdir(sub) and os.path.exists(os.path.join(sub, "frames.txt")):
-            out.append(sub)
-    return out
+    """Every directory in the frame set. The sweep writes one directory per board now, so the set is all of them.
+
+    A flat directory holding frames of its own is a set of one: the gate line renders into one, and a hand render does
+    too. A flat directory holding frames *and* per-board subdirectories is two populations in one read - the stale
+    directory the guard below was written for - so the flat frames are the set and MIXED says why the rest was left
+    out, rather than reading five boards as if they were one board's pages.
+    """
+    if not os.path.isdir(FRAMES):
+        return [FRAMES]
+    names = sorted(os.listdir(FRAMES))
+    subs = [os.path.join(FRAMES, n) for n in names
+            if os.path.isdir(os.path.join(FRAMES, n)) and os.path.exists(os.path.join(FRAMES, n, "frames.txt"))]
+    flat = any(n.endswith(".layout") for n in names)
+    if flat and subs:
+        MIXED.append("the frame directory holds a flat render beside %d per-board director%s (%s) - reading only the "
+                     "flat frames; a set is one population or the other" %
+                     (len(subs), "y" if len(subs) == 1 else "ies", ", ".join(os.path.basename(s) for s in subs)))
+    if flat or not subs:
+        return [FRAMES]
+    return subs
 
 
 def manifest():
@@ -223,6 +238,8 @@ def main():
     # A set of per-board directories is what the sweep writes now, and reading it is the point: each frame is compared
     # against its own board's ceilings, which the record carries. Only a single flat directory holding more than one
     # board is the stale-directory case this guard was written for.
+    for m in MIXED:
+        problems.insert(0, m)
     if len(boards) > 1 and len(roots()) == 1:
         problems.insert(0, "the frame directory holds %d boards (%s) - one sweep writes one board, so these frames are "
                            "leftovers; run the sweep or render one board" % (len(boards), ", ".join(sorted(boards))))
