@@ -267,7 +267,10 @@ static void gauge_fill(void)
     const int16_t M = 5, head_h = (int16_t)hb_sheet_head_h(), foot_h = (int16_t)hb_sheet_foot_h();
     const int16_t foot_y = (int16_t)(H - foot_h);
     const bool tall = H >= 200;
-    hb_sheet_head(s_gauge, W, 1, "QAREEN > RADIO > 433 MHZ", "TUNED TO 433", NULL, df);
+    /* The sheet titles this page TUNED TO 433, and eight lines under the title the page says the part has not been
+     * set. The title is the largest claim on the glass, so it names the page instead of asserting a state the build
+     * cannot reach: THE 433 GAUGE, the way page one is THE 433 BAND. Named in docs/DESIGN/sheet/README.md. */
+    hb_sheet_head(s_gauge, W, 1, "QAREEN > RADIO > 433 MHZ", "THE 433 GAUGE", NULL, df);
 
     const bool present = hb_hal_subghz_present();
     int16_t y = boundary(s_gauge, M, (int16_t)(W - 2 * M), (int16_t)(head_h + 3), df, present);

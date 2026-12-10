@@ -112,3 +112,7 @@ than changing the drawing quietly.
 - **08 and 09, the footer's turn cell.** The sheet's right cell reads TURN TUNE on both pages. Nothing in the tree sets
   the part, so a turn does not tune: it moves the ring, and on these two pages it moves between them. Both footers
   read TURN MOVE, because a footer is read as instructions and TURN TUNE would instruct a tune the firmware cannot do.
+
+- **09 The 433 gauge, the title.** The sheet titles the page TUNED TO 433, and the page's own line under the gauge
+  says the part has not been set. A title is the largest claim on the glass, so it names the page instead of asserting
+  a state: THE 433 GAUGE, the way page one is THE 433 BAND. When a tune call exists the title can go back.
