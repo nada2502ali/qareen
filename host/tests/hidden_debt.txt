@@ -53,4 +53,3 @@ app-subghz@t-display-s3 | Q606 | 120 | the sub-GHz panel scrolls 120 px and noth
 # On the one board whose manifest declares no input it is unreachable like the ten above, and for the same
 # reason - the driver does not exist yet. It is owed by the same row.
 90-body-handoff@t-display-s3 | Q606 | 22 | the handoff fixture scrolls 22 px on a board whose declared input cannot scroll it
-91-body-only@t-display-s3 | Q618 | 44 | a harness fixture, not a product page: it exists to be pressed to the end of its body, so on a board that declares no input its 44 px is unreachable by construction and the line says nothing about the board
