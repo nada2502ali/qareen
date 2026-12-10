@@ -125,7 +125,7 @@ GATES := \
   gate-log="QAREEN_ROOT=../.. python3 ../tests/check_gate_log.py" \
   status-buffer="QAREEN_ROOT=../.. python3 ../tests/check_status_buffer.py" \
   string-fit="QAREEN_ROOT=../.. python3 ../tests/check_string_fit.py" \
-  hidden-content="QAREEN_ROOT=../.. python3 ../tests/check_hidden_content.py" \
+  hidden-content="rm -f /tmp/hb-render/*.layout /tmp/hb-render/*.ppm /tmp/hb-render/frames.txt && HB_BOARD=t-embed HB_FAKE_APS=1 ./render >/dev/null 2>&1 && HB_BOARD=t-embed ./render apps | xargs -I{} env HB_BOARD=t-embed HB_FAKE_APS=1 ./render app {} >/dev/null 2>&1; QAREEN_ROOT=../.. python3 ../tests/check_hidden_content.py" \
   rows="python3 check_rows.py --selftest" \
   bar="python3 check_bar.py --selftest" \
   back="python3 check_back.py --selftest" \
