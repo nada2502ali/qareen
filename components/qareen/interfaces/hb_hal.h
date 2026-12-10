@@ -248,6 +248,10 @@ hb_result_t hb_hal_gpio_read(int pin, int *level);
 typedef enum {
     HB_KEY_NONE = 0, HB_KEY_PREV, HB_KEY_NEXT, HB_KEY_PRESS, HB_KEY_BACK,
     HB_KEY_CHAR,   // a printable character, in `ch`
+    /* The two arrows are keys of their own on a keyboard board, and they are the only keys LVGL's keypad
+     * path forwards to the focused object as a key event (NEXT and PREV are consumed for focus movement
+     * first, lv_indev.c:766-779). Appended rather than inserted so no existing key's number moves. */
+    HB_KEY_LEFT, HB_KEY_RIGHT,
 } hb_key_t;
 
 typedef struct {

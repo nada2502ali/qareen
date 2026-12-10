@@ -1721,6 +1721,10 @@ static char stub_step_for(const char *name, size_t len, bool enc_board)
     if (len == 4 && !strncmp(name, "prev", 4))  return enc_board ? '<' : '\001';
     if (len == 5 && !strncmp(name, "enter", 5)) return '\n';
     if (len == 4 && !strncmp(name, "back", 4))  return '\b';
+    /* The arrows are the keypad board's own keys and the only ones LVGL forwards to the focused object; a rotary
+     * board has no arrow key, and what a person would do there is turn, so the step becomes a detent. */
+    if (len == 4 && !strncmp(name, "left", 4))  return enc_board ? '<' : '\002';
+    if (len == 5 && !strncmp(name, "right", 5)) return enc_board ? '>' : '\003';
     if (len == 1) return name[0];
     return 0;
 }

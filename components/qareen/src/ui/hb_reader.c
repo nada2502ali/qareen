@@ -20,6 +20,8 @@ void hb_reader_map(const hb_input_state_t *st, hb_reader_out_t *out)
     case HB_KEY_PREV:  out->key = HB_RK_PREV;  break;
     case HB_KEY_PRESS: out->key = HB_RK_ENTER; break;
     case HB_KEY_BACK:  out->key = HB_RK_BACK;  break;
+    case HB_KEY_LEFT:  out->key = HB_RK_LEFT;  break;
+    case HB_KEY_RIGHT: out->key = HB_RK_RIGHT; break;
     case HB_KEY_CHAR: {
         char c = st->ch;
         /* Shift is a state, not a latch: while it is down the letter under the other finger is the key. The
