@@ -1756,6 +1756,38 @@ static lv_obj_t *page_subject(void)
     return b != NULL ? b : hb_ui_content();
 }
 
+/* Q703, the press-then-teardown case, built rather than driven. No drive length reaches the window between the press
+ * and the deferred click: the async timer runs inside the same lv_timer_handler pass as the press event, so the case
+ * has to be constructed. This is the construction - a second LV_EVENT_KEY callback registered after button_key_cb, on
+ * the focused object, and then the KEY event sent to it. Callbacks run in registration order, so the press is accepted
+ * first and the page dies second, and the deferred click then runs against a dead object. HB_DRIVE_KEYPRESS=1 sends
+ * the same event with no teardown registered, which is the completing-press half of the same case. */
+/* What the press was actually delivered to. The drive line says where the ring was (focus=, ring=) but not which
+ * object the key event reached, so "focus=no ring=other and nothing moved" has two readings - the ring is on the app
+ * body, or the press went nowhere - and they need different answers. This counts the KEY events and records the group
+ * index of the object that took one, which is the only statement about delivery that comes from the event itself
+ * rather than from where we think the focus is. */
+static int s_key_owner = -1;
+static unsigned s_key_events;
+
+static void drive_key_watch_cb(lv_event_t *e)
+{
+    lv_obj_t *o = lv_event_get_target(e);
+    s_key_events++;
+    lv_group_t *g = hb_ui_group();
+    if (g == NULL || o == NULL) return;
+    const uint32_t n = lv_group_get_obj_count(g);
+    for (uint32_t i = 0; i < n; i++)
+        if (lv_group_get_obj_by_index(g, i) == o) { s_key_owner = (int)i; break; }
+}
+
+static int s_drive_target = -1;
+static void drive_teardown_cb(lv_event_t *e)
+{
+    (void)e;
+    hb_ui_show_home();
+}
+
 static void drive_probe(const char *scene)
 {
     if (hb_ui_group() == NULL) {
@@ -1790,6 +1822,26 @@ static void drive_probe(const char *scene)
     else for (int d = 0; d < n; d++) drive_key_append(keys, sizeof keys, '\t');
     setenv("HB_TYPE", keys, 1);
     hb_hal_input_init();
+    /* Q703: the constructed press. The KEY event is what button_key_cb listens for; sending it here is the same call
+     * lv_group_send_data makes (lv_group.c), on the same object, and the teardown callback below is registered after
+     * button_key_cb so the page dies in the press's own dispatch. */
+    const bool td = getenv("HB_DRIVE_TEARDOWN") != NULL;
+    const bool kp = getenv("HB_DRIVE_KEYPRESS") != NULL;
+    if ((td || kp) && hb_ui_group() != NULL) {
+        /* One press, on an object that is a button with a handler on every page: the on-glass back control. The
+         * focused object is a readout on the pages that carry a body, so a press sent there is a press on nothing -
+         * which is the answer the first version of this probe gave, and it was the probe's mistake, not the guard's. */
+        /* The page's exit is the last object in the cycle by construction (hb_actions_join_group moves it there), and it
+         * is a button with a handler on every page that has one. */
+        const uint32_t members = lv_group_get_obj_count(hb_ui_group());
+        lv_obj_t *tgt = members > 1 ? lv_group_get_obj_by_index(hb_ui_group(), 1) : NULL;
+        s_drive_target = members > 1 ? 1 : -1;
+        if (tgt != NULL) {
+            if (td) lv_obj_add_event_cb(tgt, drive_teardown_cb, LV_EVENT_KEY, NULL);
+            uint32_t evkey = LV_KEY_ENTER;
+            lv_obj_send_event(tgt, LV_EVENT_KEY, &evkey);
+        }
+    }
     hb_input_indev_init_for(hb_profile_by_id(getenv("HB_BOARD")));
     hb_input_indev_attach_group(hb_ui_group());
     /* The reader exists now, so it can say which input this board has: an encoder board has no NEXT key, a keypad board
@@ -1846,6 +1898,15 @@ static void drive_probe(const char *scene)
     const char drive_key = keys[0] ? keys[0] : '\t';
     setenv("HB_TYPE", keys, 1);
     hb_hal_input_init();
+    /* Watch every member for the KEY event, before anything is delivered. */
+    {
+        lv_group_t *g = hb_ui_group();
+        const uint32_t n = g ? lv_group_get_obj_count(g) : 0;
+        for (uint32_t i = 0; i < n; i++) {
+            lv_obj_t *o = lv_group_get_obj_by_index(g, i);
+            if (o) lv_obj_add_event_cb(o, drive_key_watch_cb, LV_EVENT_KEY, NULL);
+        }
+    }
     hb_input_indev_delivered_reset();
     const int before = hb_app_scroll_px();
     lv_obj_t *f0 = lv_group_get_focused(hb_ui_group());
@@ -1944,13 +2005,13 @@ static void drive_probe(const char *scene)
     hb_button_click_counts(&cs, &cd);
     FILE *df = fopen("/tmp/hb-render/drive.txt", "a");
     if (df) {
-        fprintf(df, "drive|scene=%s|board=%s|input=%s|delivered=%d/%d|key=%s|keys=%s|n=%d|fy0=%d|before=%d|after=%d|what=%s|scrolled=%s|page=%s|focus=%s|focus_visible=%s|g=%d|fy=%d|bodyh=%d|seq=%s|moved=%d|stepped=%d|turned=%d|idle=%d|ring=%s|clicks_sent=%u|clicks_dropped=%u\n",
+        fprintf(df, "drive|scene=%s|board=%s|input=%s|delivered=%d/%d|key=%s|keys=%s|teardown=%s|tgt=%d|keyto=%d|keyev=%u|n=%d|fy0=%d|before=%d|after=%d|what=%s|scrolled=%s|page=%s|focus=%s|focus_visible=%s|g=%d|fy=%d|bodyh=%d|seq=%s|moved=%d|stepped=%d|turned=%d|idle=%d|ring=%s|clicks_sent=%u|clicks_dropped=%u\n",
                 scene, getenv("HB_BOARD") ? getenv("HB_BOARD") : "?",
                 inkind ? inkind : "none", delivered, n,
                 drive_key == '\t' ? "next" : drive_key == '\n' ? "press" : drive_key == '\b' ? "back"
                 : drive_key == '>' ? "detent" : drive_key == '<' ? "detent-back"
                 : drive_key == '\001' ? "prev" : drive_key == '\002' ? "left" : drive_key == '\003' ? "right" : "char",
-                asked, n, fy0, before, after, what,
+                asked, td ? "built" : kp ? "keypress" : "no", s_drive_target, s_key_owner, s_key_events, n, fy0, before, after, what,
                 scrolled ? "yes" : "no", page_known ? (page_changed ? "yes" : "no") : "unknown",
                 focus_moved ? "yes" : "no",
                 focus_visible ? "yes" : "no",
