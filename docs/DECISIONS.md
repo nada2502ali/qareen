@@ -3830,7 +3830,7 @@ cannot be at the device.
 
 ## D140 - an effect may accept more than one authority, and the record has to say which one it was
 
-Q591 closed: on a device with an owner the card copy accepted a token signed by the trusted key and the press asked
+Q591: on a device with an owner the card copy accepted a token signed by the trusted key and the press asked
 for nothing, while the web path asked for the management token. CARD_WRITE's set is now
 {presence, management_token}: presence because the owner is standing at the device, the management token because an
 operator on a browser cannot prove presence, and the two entry points are named here so nobody later assumes one of
