@@ -568,10 +568,22 @@ static void page_fill(void)
     lv_obj_t *list = lv_obj_create(s_page);
     lv_obj_remove_style_all(list);
     lv_obj_set_pos(list, M, top);
-    lv_obj_set_size(list, (lv_coord_t)(W - 2 * M), (lv_coord_t)(net_rows * (row_h + gap) - gap));
+    /* The box is one bar wide wider than the rows, with that width as padding: the rows keep exactly the width and
+     * the x they had, and the overflow bar lands in the page's right margin, where the sheet draws nothing. Padding
+     * the rows themselves would have narrowed them and cut the dBm reading at their right edge. */
+    lv_obj_set_size(list, (lv_coord_t)(W - M), (lv_coord_t)(net_rows * (row_h + gap) - gap));
+    lv_obj_set_style_pad_right(list, 5, 0);
     lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(list, gap, 0);
     lv_obj_set_scroll_dir(list, LV_DIR_VER);
+    /* The sheet draws no overflow state, so the tree's own rule for a scrollable container governs here: a 4 px
+     * bar of the dim colour at 70%, and AUTO so it is drawn only when the list really holds more than the panel
+     * shows. Recorded as a named exception in docs/DESIGN/sheet/README.md, with that reason. */
+    lv_obj_set_scrollbar_mode(list, LV_SCROLLBAR_MODE_AUTO);
+    lv_obj_set_style_width(list, 4, LV_PART_SCROLLBAR);
+    lv_obj_set_style_bg_color(list, hb_hex(HB_C_TXT2), LV_PART_SCROLLBAR);
+    lv_obj_set_style_bg_opa(list, LV_OPA_70, LV_PART_SCROLLBAR);
+    lv_obj_set_style_radius(list, 0, LV_PART_SCROLLBAR);
     lv_obj_add_flag(list, LV_OBJ_FLAG_USER_4);
     lv_group_t *grp = hb_ui_group();
     for (size_t i = 0; i < (pin ? s_view_n : s_view_n + 1); i++) {

@@ -31,3 +31,15 @@ not a style guide and it is not a mock: it is the approved drawing of the thing
 the firmware has to become, and a screen that cannot be drawn this way because
 the tree lacks the capability says so on its own glass rather than changing the
 drawing.
+
+## Where the tree deviates, and why
+
+One line each. A screen that cannot be drawn exactly as the sheet draws it says so here, with the reason, rather
+than changing the drawing quietly.
+
+- **06 Wi-Fi networks found, the list's overflow bar.** The sheet draws no overflow state: its network list is
+  exactly as tall as its rows. On a panel that holds fewer rows than the scan returned, the tree draws the
+  standard scrollable-container bar (4 px, the dim colour, 70%, `hb_ui.c:1840-1843`), in AUTO mode so it appears
+  only when the list really holds more than the panel shows. The bar is the tree's rule for a container with
+  content below its box, and leaving it out would be a page that hides that there is more. Nothing else on the
+  page moves, and the header's "N NETWORKS" stays the count.
