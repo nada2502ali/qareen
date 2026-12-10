@@ -17,9 +17,9 @@
 // The scope-token caveat, in the list rather than beside it: on a 170 px board it
 // is nine lines and left no room for the rows or the buttons.
 #define MISSION_NOTE \
-    "Every offensive application refuses to start without a signed scope token. The " \
-    "token names the target, the operator and an expiry, the device verifies it, and " \
-    "each action it unlocks is written into the evidence case."
+    "Every offensive app refuses to start without a signed scope token naming the " \
+    "target, the operator and an expiry. The device verifies it; every action it " \
+    "unlocks is written into the case."
 
 static lv_obj_t *s_body;
 /* Q: SAVE NOTE is a button whose whole purpose is to add a record to the case, and it

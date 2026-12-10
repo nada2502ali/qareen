@@ -23,10 +23,12 @@ problem to be argued with; it is five sections sharing one scroll.
 3. **Record** - the case state row, then Name, Target, Token, Operator. 110 px. The case detail and the identity rows
    belong together because they are the same question - what is this record and whose is it - and the refusal sentence
    is not repeated here; it is the State page's.
-4. **Caveat** - its own panel sized to the note, no navigation row, the header's back control as the exit. The note is
-   180 px at this width and the body under a header is 177, which is the one place this split does not fit by three
-   pixels. The caveat page therefore draws the note in the full body with no badge, band or title above it: the page is
-   the note, and the header says what it is.
+4. **Caveat** - its own panel sized to the note, no navigation row, the header's back control as the exit. The note was
+   180 px at this width and the body under a header is 177, so it did not fit by three pixels. Re-wrapping was not the
+   answer: the note already drew at full body width, so its height does not change when the badge and band go. The copy
+   is shorter instead, and measured: the note now draws y475-624, **149 px**, which leaves 28 px of the 177. The new
+   sentence keeps every fact the old one carried - the refusal, what the token names, that the device verifies it, and
+   that unlocked actions are written into the case - and drops the words that were doing no work.
 
 Navigation is one row of four one-word values - State, Counts, Record, Caveat - which is what a two-button board can
 operate (D141: short press moves, short press activates).
