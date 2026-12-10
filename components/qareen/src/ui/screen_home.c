@@ -55,6 +55,7 @@
 #define LC_ICON_GAP   8   /* .qr-card2 { gap: 8px } */
 #define LC_NAME_GAP   1   /* .qr-cb { gap: 1px } */
 #define LC_COLS       2
+#define LC_CARD_MIN_W 77  /* the card's width on the panel the sheet was drawn on: (170 - 2*5 - 4) / 2 */
 #define LC_COUNT_PB   2   /* .qr-note { padding: 0 1px 2px } */
 
 /* How tall the sheet's card has to be to hold what the sheet puts in it: the 42 px glyph, the 8 px
@@ -87,7 +88,7 @@ typedef struct {
 
 /* The most cards any panel draws on one page: two columns by two rows. A shorter panel draws
  * fewer rows, and this is the ceiling the array is sized for. */
-#define LC_CARDS_MAX 4
+#define LC_CARDS_MAX 8
 static lc_t s_cards[LC_CARDS_MAX];
 static uint8_t s_ncards;
 
@@ -281,9 +282,6 @@ void hb_screen_home_build(lv_obj_t *parent)
      * launcher and the app pages are the same bar rather than two drawings of it. */
 
     /* --- head: the mark, where you are, what this page is, and which page of how many */
-    char pos[12];
-    snprintf(pos, sizeof pos, "%u/%u", (unsigned)(s_page + 1), (unsigned)s_pages);
-    head_build(parent, &g, 1, "QAREEN > HOME", "APPS", pos);
 
     const lv_font_t *sf = hb_font_for_cell(5);   /* the sheet's 4.2 to 5 px type */
     const lv_font_t *nf = hb_font_for_cell(7);   /* .qr-ct { font-size: 7.2px } */
@@ -295,24 +293,35 @@ void hb_screen_home_build(lv_obj_t *parent)
     const int16_t count_y = (int16_t)(foot_y - LC_PAD_B - sf->line_height);
     const int16_t grid_top = (int16_t)(sect_y + sf->line_height + LC_GRID_MY);
     const int16_t grid_h = (int16_t)(count_y - LC_GRID_MY - grid_top);
-    const int16_t card_w = (int16_t)((W - 2 * LC_MARGIN - LC_GAP) / LC_COLS);
+    /* The card is the sheet's width at the least; a wider panel holds more of them across rather than
+     * stretching one. 240 wide holds two (the next would be 77 px short), 320 holds three. */
+    int16_t cols = (int16_t)((W - 2 * LC_MARGIN + LC_GAP) / (LC_CARD_MIN_W + LC_GAP));
+    if (cols < LC_COLS) cols = LC_COLS;
+    const int16_t card_w = (int16_t)((W - 2 * LC_MARGIN - (cols - 1) * LC_GAP) / cols);
     /* The sheet fixes four cards on a 170x320 panel. A panel that is shorter decides how many rows
      * of the sheet's card it can hold, and the count line then tells the truth about the page
      * count - the launcher does not draw four cards into a space that holds two and let them
      * overlap, which is what a fixed grid did on the cardputer. */
-    int16_t rows = (int16_t)((grid_h + LC_GAP) / (LC_CARD_MIN_COMPACT + LC_GAP));
+    /* Whole sheet cards first: the glyph is 42 px on every panel, so a panel that holds one row of them
+     * draws one row and has more pages. Only a panel too short for even one whole card falls back to the
+     * card without its glyph (the Cardputer, until its list variant is drawn). */
+    const int16_t rows_full = (int16_t)((grid_h + LC_GAP) / (LC_CARD_MIN_FULL + LC_GAP));
+    const bool room_for_icon = rows_full >= 1;
+    int16_t rows = room_for_icon ? rows_full : (int16_t)((grid_h + LC_GAP) / (LC_CARD_MIN_COMPACT + LC_GAP));
     if (rows < 1) rows = 1;
     if (rows > 2) rows = 2;
     const int16_t card_h = (int16_t)((grid_h - (rows - 1) * LC_GAP) / rows);
-    /* A card that cannot hold the glyph draws the sheet's card without it rather than a glyph over
-     * its own name. The panel is the limit, and the alternative is text on text. */
-    const bool room_for_icon = card_h >= LC_CARD_MIN_FULL;
 
-    const uint16_t per_page = (uint16_t)(LC_COLS * rows);
+    const uint16_t per_page = (uint16_t)(cols * rows);
     s_per_page = per_page;
     s_pages = avail ? (uint16_t)((avail + per_page - 1) / per_page) : 1;
     if (s_page >= s_pages) s_page = 0;
     const uint16_t first = (uint16_t)(s_page * per_page);
+
+    /* The head's counter reads the page count, so it is drawn once the count is known. */
+    char pos[12];
+    snprintf(pos, sizeof pos, "%u/%u", (unsigned)(s_page + 1), (unsigned)s_pages);
+    head_build(parent, &g, 1, "QAREEN > HOME", "APPS", pos);
 
     /* --- the section line names the range this page holds, cut from the list itself */
     {
@@ -351,8 +360,8 @@ void hb_screen_home_build(lv_obj_t *parent)
         lv_obj_t *c = lv_obj_create(parent);
         lv_obj_remove_style_all(c);
         lv_obj_set_size(c, card_w, card_h);
-        lv_obj_set_pos(c, (lv_coord_t)(LC_MARGIN + (drawn % LC_COLS) * (card_w + LC_GAP)),
-                       (lv_coord_t)(grid_top + (drawn / LC_COLS) * (card_h + LC_GAP)));
+        lv_obj_set_pos(c, (lv_coord_t)(LC_MARGIN + (drawn % cols) * (card_w + LC_GAP)),
+                       (lv_coord_t)(grid_top + (drawn / cols) * (card_h + LC_GAP)));
         lv_obj_clear_flag(c, LV_OBJ_FLAG_SCROLLABLE);
         lv_obj_add_flag(c, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_set_style_pad_all(c, 0, 0);
@@ -361,7 +370,7 @@ void hb_screen_home_build(lv_obj_t *parent)
         memset(cc, 0, sizeof *cc);
         cc->card = c;
         cc->id = a->id;
-        cc->icon_key = a->icon;
+        cc->icon_key = with_icon ? a->icon : NULL;
         cc->card_w = (uint16_t)card_w;
         cc->card_h = (uint16_t)card_h;
 
