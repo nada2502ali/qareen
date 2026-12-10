@@ -89,7 +89,7 @@ static lv_obj_t *view(lv_obj_t *parent)
 }
 
 static const hb_app_t APP = {
-    .id = "monitor", .name = "Monitor", .summary = "Thermals, memory, radio",
+    .id = "monitor", .name = "Monitor", .summary = "Thermals, memory, storage, radio",
     .cat = HB_CAT_DEFENSIVE, .perms = 0, .icon = "monitor", .view = view,
 };
 

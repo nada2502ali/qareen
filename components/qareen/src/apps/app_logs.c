@@ -76,7 +76,7 @@ static lv_obj_t *view(lv_obj_t *parent)
 }
 
 static const hb_app_t APP = {
-    .id = "logs", .name = "Logs", .summary = "Bounded log; persists",
+    .id = "logs", .name = "Logs", .summary = "Bounded system log with persistence",
     .cat = HB_CAT_HARDENING, .perms = HB_PERM_STORAGE_R, .icon = "logs", .view = view,
 };
 

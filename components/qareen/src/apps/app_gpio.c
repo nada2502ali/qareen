@@ -228,7 +228,7 @@ static void stop(void)
 }
 
 static const hb_app_t APP = {
-    .id = "gpio", .name = "Pins", .summary = "Drive and read pins",
+    .id = "gpio", .name = "Pins", .summary = "Pin control and readback",
     .cat = HB_CAT_LAB, .perms = HB_PERM_HW_GPIO, .icon = "gpio",
     .stop = stop, .view = view,
 };

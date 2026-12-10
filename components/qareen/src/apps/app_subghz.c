@@ -23,7 +23,7 @@ static lv_obj_t *view(lv_obj_t *parent)
 }
 
 static const hb_app_t APP = {
-    .id = "subghz", .name = "Sub-GHz", .summary = "Detected; no receive yet",
+    .id = "subghz", .name = "Sub-GHz", .summary = "CC1101 detected; no receive path in this build",
     .cat = HB_CAT_LAB, .perms = HB_PERM_HW_RF, .icon = "rf", .view = view,
 };
 

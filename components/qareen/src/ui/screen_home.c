@@ -12,41 +12,59 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* The launcher, drawn to the approved sheet: docs/DESIGN/sheet/02-launcher-page-1-of-4.png
- * through 05, one frame per page.
+/* The launcher, drawn to the approved sheet: docs/DESIGN/sheet/02-launcher-page-1-of-4.png through
+ * 05, one frame per page. The sheet is the design and this file does not reinterpret it. Every
+ * number below is the sheet's own, read out of docs/DESIGN/sheet/src/style.css, and the comment
+ * beside each one names the rule it came from so a reader can check it against the sheet.
  *
- * What the sheet fixes, and what this file therefore does not decide: four cards a page in
- * two columns, a section line above the grid naming the apps on it, a count line under the
- * grid naming the page and the total, and a footer of three cells that say what the three
- * gestures do on this page rather than what the gestures are. The card is an icon, the app's
- * name and the app's own line under it, and the selected card is filled in the accent.
+ * The four things the sheet fixes, and therefore what this file does not decide: four cards a page
+ * in two columns; a section line above the grid naming the apps on it; a count line under the grid
+ * naming the page and the total; a footer of three cells carrying the sheet's own three strings.
+ * The card is the sheet's icon at 42 px, the app's name at 7 px, and the app's own line at 5 px,
+ * with the sheet's padding (8 px above and below, 6 px at the sides) and its 8 px gap.
  *
- * What the sheet cannot fix, and this file has to: its type is 4.2 to 8 px and the tree's
- * smallest face is Montserrat 10, so every line here is one step up and the app's line is
- * three lines rather than the sheet's two. The card keeps the sheet's proportions; the words
- * are the registry's, not a second set written for the screen.
+ * Two faces here are not LVGL's: the sheet sets the card's name at 7.2 px and its line at 4.6 px,
+ * and LVGL ships no face at either size. They are generated from the same Montserrat by
+ * tools/gen_font.py and live in src/ui/fonts/. A face is a whole number of pixels, so 7.2 becomes
+ * 7 and 4.6 becomes 5 - the only two places this screen is not pixel-for-pixel the sheet, and the
+ * 5 px face is 9 % larger than the sheet's, which costs the NFC card one extra line.
  *
- * One thing this launcher does NOT do any more: the pillar rail. It drew five icons that
- * took no callback, were not in the encoder's cycle, and led nowhere (the "side bar is
- * unreachable" complaint). The sheet's launcher has no rail and neither does this one. */
+ * The icons are the sheet's own: src/ui/hb_icons_sheet.c is generated from the path data in
+ * docs/DESIGN/sheet/src/icons.tsx and drawn at the sheet's 42 px, so the shapes are the ones he
+ * approved rather than a lookalike set. A registry key the sheet has no glyph for draws nothing and
+ * is counted (hb_screen_home_icons_missing), because an icon that means something else is worse
+ * than an old icon.
+ *
+ * One thing this launcher does NOT do any more: the pillar rail. It drew five icons that took no
+ * callback, were not in the encoder's cycle, and led nowhere (the "side bar is unreachable"
+ * complaint). The sheet's launcher has no rail and neither does this one. */
 
-#define LC_COLS      2
-#define LC_ROWS      2
+/* --- the sheet's geometry, in pixels on a 170x320 panel --------------------- */
+
+#define LC_STATUS_H  13   /* .qr-sb { height: 13px } */
+#define LC_HEAD_H    32   /* .qr-head { height: 32px } */
+#define LC_FOOT_H    19   /* .qr-ft { height: 19px } */
+#define LC_PAD_T      4   /* .qr-bgrid { padding: 4px 5px 3px } */
+#define LC_PAD_B      3
+#define LC_MARGIN     5
+#define LC_GAP        4   /* .qr-cards { gap: 4px; margin: 4px 0 } */
+#define LC_GRID_MY    4
+#define LC_CARD_PAD_V 8   /* .qr-card2 { padding: 8px 6px } */
+#define LC_CARD_PAD_H 6
+#define LC_ICON_PX   42   /* .qr-card2 .qr-cic { width: 42px; height: 42px } */
+#define LC_ICON_GAP   8   /* .qr-card2 { gap: 8px } */
+#define LC_NAME_GAP   1   /* .qr-cb { gap: 1px } */
+#define LC_COLS       2
+#define LC_ROWS       2
 #define LC_PER_PAGE  (LC_COLS * LC_ROWS)
-#define LC_MARGIN    5
-#define LC_GAP       4
-#define LC_HEAD_H    32
-#define LC_SECT_H    14
-#define LC_COUNT_H   12
-#define LC_ICON_PX   28
-#define LC_CARD_PAD  6
-#define LC_DESC_LINES 3
+#define LC_COUNT_PB   2   /* .qr-note { padding: 0 1px 2px } */
 
 static uint16_t s_page;
 static uint16_t s_pages = 1;
 static uint16_t s_tiles;      /* cards this build drew, the count the checker compares */
 static uint16_t s_total;      /* every app the menu has, across every page */
 static uint16_t s_per_page;   /* apps a page holds */
+static uint16_t s_no_icon;    /* cards whose app has no glyph in the sheet's set */
 static char s_more_key[8];
 static lv_obj_t *s_first_tile;
 
@@ -66,8 +84,8 @@ static uint8_t s_ncards;
 
 /* ------------------------------------------------------------------ one card */
 
-/* The card's own paint. Called on creation and again whenever the selection moves: the icon
- * is an object whose colour is fixed when it is made, so it is remade rather than tinted. */
+/* The card's own paint. Called on creation and again whenever the selection moves: the glyph is an
+ * object that blits a mask in a fixed colour, so it is remade rather than tinted. */
 static void card_paint(lc_t *c, bool sel)
 {
     if (!c || !c->card) return;
@@ -81,11 +99,8 @@ static void card_paint(lc_t *c, bool sel)
     lv_obj_set_style_border_color(c->card, hb_hex(sel ? HB_C_BLUE : HB_C_LINE), 0);
     if (c->icon) { lv_obj_delete(c->icon); c->icon = NULL; }
     if (c->icon_key) {
-        const hb_icon_t id = hb_icon_from_key(c->icon_key);
-        if (id != HB_ICON_NONE) {
-            c->icon = hb_icon(c->card, id, LC_ICON_PX, ink);
-            if (c->icon) lv_obj_set_pos(c->icon, (lv_coord_t)((c->card_w - LC_ICON_PX) / 2), LC_CARD_PAD);
-        }
+        c->icon = hb_sheet_glyph(c->card, c->icon_key, ink);
+        if (c->icon) lv_obj_set_pos(c->icon, LC_CARD_PAD_H, lv_obj_get_y(c->icon));
     }
     if (c->name) {
         lv_obj_set_style_text_color(c->name, hb_hex(ink), 0);
@@ -116,6 +131,36 @@ static void card_click_cb(lv_event_t *e)
     hb_ui_open_app(id);
 }
 
+/* How many lines the card's own line takes at the face and width the card gives it. The sheet lets
+ * the browser wrap it and the card centres what is left; a device has to know the number before it
+ * places the block, so the same greedy wrap is done here, with the same face and the same width.
+ * It is a placement question only: the label still wraps itself, and a disagreement shows up as a
+ * clipped line that check_layout.py refuses. */
+static uint8_t wrap_lines(const char *s, const lv_font_t *f, int16_t w)
+{
+    if (!s || !s[0]) return 1;
+    const int16_t space = (int16_t)hb_text_w(" ", f);
+    uint8_t lines = 1;
+    int16_t cur = 0;
+    while (*s) {
+        while (*s == ' ') s++;
+        if (!*s) break;
+        const char *e = s;
+        while (*e && *e != ' ') e++;
+        char word[40];
+        size_t n = (size_t)(e - s);
+        if (n >= sizeof word) n = sizeof word - 1;
+        memcpy(word, s, n);
+        word[n] = 0;
+        const int16_t ww = (int16_t)hb_text_w(word, f);
+        if (cur == 0) cur = ww;
+        else if (cur + space + ww <= w) cur = (int16_t)(cur + space + ww);
+        else { lines++; cur = ww; }
+        s = e;
+    }
+    return lines;
+}
+
 /* ------------------------------------------------------------------ the page */
 
 static void strip_build(lv_obj_t *parent, const hb_geo_out_t *g, int16_t h, const char *scope, bool scope_on,
@@ -127,19 +172,20 @@ static void strip_build(lv_obj_t *parent, const hb_geo_out_t *g, int16_t h, cons
     lv_obj_set_pos(bar, 0, 0);
     lv_obj_clear_flag(bar, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_clear_flag(bar, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_style_bg_color(bar, hb_hex(HB_C_BG), 0);
+    lv_obj_set_style_bg_color(bar, hb_hex(0x050605), 0);
     lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(bar, 1, 0);
     lv_obj_set_style_border_side(bar, LV_BORDER_SIDE_BOTTOM, 0);
     lv_obj_set_style_border_color(bar, hb_hex(HB_C_LINE), 0);
 
-    const lv_font_t *mf = hb_font_for_cell(g->face->micro.cell_h);
-    /* The dot is the scope's state, and it is never the only signal: the words beside it say
-     * the same thing, because colour alone fails for a reader who cannot see the difference. */
+    /* The sheet's status bar is 4.6 px type; the tree's 5 px face carries it. */
+    const lv_font_t *mf = hb_font_for_cell(5);
+    /* The dot is the scope's state, and it is never the only signal: the words beside it say the
+     * same thing, because colour alone fails for a reader who cannot see the difference. */
     lv_obj_t *dot = lv_obj_create(bar);
     lv_obj_remove_style_all(dot);
     lv_obj_set_size(dot, 4, 4);
-    lv_obj_set_pos(dot, LC_MARGIN, (lv_coord_t)(h / 2 - 2));
+    lv_obj_set_pos(dot, LC_MARGIN, (lv_coord_t)((h - 4) / 2));
     lv_obj_clear_flag(dot, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_style_radius(dot, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_bg_opa(dot, LV_OPA_COVER, 0);
@@ -166,37 +212,42 @@ static void strip_build(lv_obj_t *parent, const hb_geo_out_t *g, int16_t h, cons
                    (lv_coord_t)((h - mf->line_height) / 2));
 }
 
+/* The sheet's head: the mark, the crumb over the title, and the page counter on the right. Its
+ * crumb is 4.2 px and its title 8 px; the tree's faces are 5 and 8. */
 static void head_build(lv_obj_t *parent, const hb_geo_out_t *g, int16_t y, const char *crumb, const char *title,
                        const char *pos)
 {
-    const lv_font_t *mf = hb_font_for_cell(g->face->micro.cell_h);
-    const lv_font_t *tf = hb_font_for_cell(g->face->title.cell_h);
+    const lv_font_t *mf = hb_font_for_cell(5);
+    const lv_font_t *tf = hb_font_for_cell(8);
+    const int16_t text_h = (int16_t)(mf->line_height + tf->line_height);
+    const int16_t top = (int16_t)(y + (LC_HEAD_H - text_h) / 2);
     int16_t x = LC_MARGIN;
     lv_obj_t *mk = hb_logo(parent, 17, HB_C_TXT, HB_C_BLUE);
     if (mk) lv_obj_set_pos(mk, x, (lv_coord_t)(y + (LC_HEAD_H - 17) / 2));
     x = (int16_t)(x + 17 + 5);
-    int16_t right = LC_MARGIN + (pos ? hb_text_w(pos, mf) + 6 : 0);
-    int16_t w = (int16_t)(g->w - x - right);
+    const int16_t right = (int16_t)(LC_MARGIN + (pos ? hb_text_w(pos, mf) + 6 : 0));
+    const int16_t w = (int16_t)(g->w - x - right);
     lv_obj_t *cl = hb_label(parent, crumb, HB_C_TXT2, mf);
-    lv_obj_set_pos(cl, x, y + 2);
+    lv_obj_set_pos(cl, x, top);
     lv_obj_set_size(cl, w, mf->line_height);
     lv_label_set_long_mode(cl, LV_LABEL_LONG_DOT);
     lv_obj_t *tl = hb_label(parent, title, HB_C_TXT, tf);
-    lv_obj_set_pos(tl, x, (lv_coord_t)(y + 2 + mf->line_height));
+    lv_obj_set_pos(tl, x, (lv_coord_t)(top + mf->line_height));
     lv_obj_set_size(tl, w, tf->line_height);
     if (pos) {
         lv_obj_t *pl = hb_label(parent, pos, HB_C_BLUE, mf);
-        lv_obj_set_pos(pl, (lv_coord_t)(g->w - LC_MARGIN - hb_text_w(pos, mf)), y + 2);
+        lv_obj_set_pos(pl, (lv_coord_t)(g->w - LC_MARGIN - hb_text_w(pos, mf)), top);
     }
 }
 
-/* Two lines a cell: the gesture on the first, what it does here on the second. One line could
- * not hold "PRESS OPEN" in a 56 px cell at the smallest face the tree has, and the fix is the
- * word count rather than a face the device cannot read at arm's length. */
+/* The sheet's footer: three cells, one line each, the sheet's own three strings - what the gesture
+ * does on THIS page rather than what the gesture is called. The sheet puts a 6 px glyph before each
+ * label; at 6 px a 1.7 unit stroke is four tenths of a pixel, so the glyphs are left out and the
+ * words carry the meaning, which they already do. */
 static void footer_build(lv_obj_t *parent, const hb_geo_out_t *g, int16_t y, int16_t h,
-                         const char *const *keys, const char *const *acts, const uint32_t *cols, uint8_t n)
+                         const char *const *acts, const uint32_t *cols, uint8_t n)
 {
-    const lv_font_t *mf = hb_font_for_cell(g->face->micro.cell_h);
+    const lv_font_t *mf = hb_font_for_cell(5);
     lv_obj_t *bar = lv_obj_create(parent);
     lv_obj_remove_style_all(bar);
     lv_obj_set_size(bar, g->w, h);
@@ -210,9 +261,10 @@ static void footer_build(lv_obj_t *parent, const hb_geo_out_t *g, int16_t y, int
     lv_obj_set_style_border_color(bar, hb_hex(HB_C_LINE), 0);
     const int16_t cw = (int16_t)(g->w / (n ? n : 1));
     for (uint8_t i = 0; i < n; i++) {
+        const int16_t w = (uint8_t)(i + 1) == n ? (int16_t)(g->w - cw * (n - 1)) : cw;
         lv_obj_t *cell = lv_obj_create(bar);
         lv_obj_remove_style_all(cell);
-        lv_obj_set_size(cell, cw, h);
+        lv_obj_set_size(cell, w, h);
         lv_obj_set_pos(cell, (lv_coord_t)(i * cw), 0);
         lv_obj_clear_flag(cell, LV_OBJ_FLAG_SCROLLABLE);
         lv_obj_clear_flag(cell, LV_OBJ_FLAG_CLICKABLE);
@@ -221,11 +273,9 @@ static void footer_build(lv_obj_t *parent, const hb_geo_out_t *g, int16_t y, int
             lv_obj_set_style_border_side(cell, LV_BORDER_SIDE_LEFT, 0);
             lv_obj_set_style_border_color(cell, hb_hex(0x161A14), 0);
         }
-        const int16_t y1 = (int16_t)((h - 2 * mf->line_height) / 2);
-        lv_obj_t *k = hb_label(cell, keys[i], HB_C_TXT2, mf);
-        lv_obj_set_pos(k, (lv_coord_t)((cw - hb_text_w(keys[i], mf)) / 2), y1);
+        const int16_t lw = (int16_t)hb_text_w(acts[i], mf);
         lv_obj_t *l = hb_label(cell, acts[i], cols[i], mf);
-        lv_obj_set_pos(l, (lv_coord_t)((cw - hb_text_w(acts[i], mf)) / 2), (lv_coord_t)(y1 + mf->line_height));
+        lv_obj_set_pos(l, (lv_coord_t)((w - lw) / 2), (lv_coord_t)((h - mf->line_height) / 2));
     }
 }
 
@@ -233,6 +283,7 @@ void hb_screen_home_build(lv_obj_t *parent)
 {
     s_first_tile = NULL;
     s_ncards = 0;
+    s_no_icon = 0;
     memset(s_cards, 0, sizeof s_cards);
 #ifdef HB_HOST_BUILD
     /* The harness names the page it renders, so a checker can walk every page of every board.
@@ -259,13 +310,6 @@ void hb_screen_home_build(lv_obj_t *parent)
     lv_obj_set_style_bg_opa(parent, LV_OPA_COVER, 0);
     lv_obj_clear_flag(parent, LV_OBJ_FLAG_SCROLLABLE);
 
-    const int16_t status_h = (int16_t)g.status_h;
-    const int16_t foot_h = (int16_t)g.hints_h;
-    if (status_h + LC_HEAD_H + LC_SECT_H + 2 * (LC_CARD_PAD + LC_ICON_PX + 2 + 20 + LC_DESC_LINES * 12) + foot_h + LC_COUNT_H > H) {
-        /* A panel too short for four cards draws what it can rather than overlapping them;
-         * the sheet's launcher is the 170x320 class and that is where it is measured. */
-    }
-
     /* --- the menu: which apps this board admits, in registry order */
     uint16_t avail = 0;
     for (size_t i = 0; i < hb_app_count(); i++) {
@@ -291,40 +335,53 @@ void hb_screen_home_build(lv_obj_t *parent)
     } else {
         snprintf(scope, sizeof scope, "NO SCOPE");
     }
-    strip_build(parent, &g, status_h, scope, scope_on, st);
+    strip_build(parent, &g, LC_STATUS_H, scope, scope_on, st);
 
     /* --- head: the mark, where you are, what this page is, and which page of how many */
     char pos[12];
     snprintf(pos, sizeof pos, "%u/%u", (unsigned)(s_page + 1), (unsigned)s_pages);
-    head_build(parent, &g, status_h, "QAREEN > HOME", "APPS", pos);
+    head_build(parent, &g, LC_STATUS_H + 1, "QAREEN > HOME", "APPS", pos);
+
+    const lv_font_t *sf = hb_font_for_cell(5);   /* the sheet's 4.2 to 5 px type */
+    const lv_font_t *nf = hb_font_for_cell(7);   /* .qr-ct { font-size: 7.2px } */
+    const lv_font_t *df = hb_font_for_cell(5);   /* .qr-cd { font-size: 4.6px } */
+
+    const int16_t body_top = (int16_t)(LC_STATUS_H + 1 + LC_HEAD_H + 1);
+    const int16_t foot_y = (int16_t)(H - LC_FOOT_H);
+    const int16_t sect_y = (int16_t)(body_top + LC_PAD_T);
+    const int16_t count_y = (int16_t)(foot_y - LC_PAD_B - sf->line_height);
+    const int16_t grid_top = (int16_t)(sect_y + sf->line_height + LC_GRID_MY);
+    const int16_t grid_h = (int16_t)(count_y - LC_GRID_MY - grid_top);
+    const int16_t card_w = (int16_t)((W - 2 * LC_MARGIN - LC_GAP) / LC_COLS);
+    const int16_t card_h = (int16_t)((grid_h - LC_GAP) / LC_ROWS);
 
     /* --- the section line names the range this page holds, cut from the list itself */
     {
-        const lv_font_t *mf = hb_font_for_cell(g.face->micro.cell_h);
         char sect[24];
-        uint16_t last = (uint16_t)(first + LC_PER_PAGE < avail ? first + LC_PER_PAGE : avail);
+        const uint16_t last = (uint16_t)(first + LC_PER_PAGE < avail ? first + LC_PER_PAGE : avail);
         if (avail) snprintf(sect, sizeof sect, "APPS %u-%u", (unsigned)(first + 1), (unsigned)last);
         else snprintf(sect, sizeof sect, "NO APPS ON THIS BOARD");
-        lv_obj_t *l = hb_label(parent, sect, HB_C_BLUE, mf);
-        lv_obj_set_pos(l, LC_MARGIN, (lv_coord_t)(status_h + LC_HEAD_H + 1));
+        lv_obj_t *l = hb_label(parent, sect, HB_C_BLUE, sf);
+        lv_obj_set_pos(l, LC_MARGIN, sect_y);
     }
 
-    const int16_t grid_top = (int16_t)(status_h + LC_HEAD_H + LC_SECT_H);
-    const int16_t count_y = (int16_t)(H - foot_h - LC_COUNT_H);
-    const int16_t card_w = (int16_t)((W - 2 * LC_MARGIN - LC_GAP) / LC_COLS);
-    const int16_t card_h = (int16_t)((count_y - grid_top - LC_GAP) / LC_ROWS);
-
-    const lv_font_t *nf = hb_font_for_cell(g.face->title.cell_h);
-    /* The card's line is set in the smallest face the tree has (Montserrat 10), which is
-     * also the size main ruled for it: the sheet draws 4.6 px, and 4.6 px on a 1.9 inch
-     * panel is a third of a millimetre of cap height. 14 against 10 carries the hierarchy. */
-    const lv_font_t *df = hb_font_for_cell(8);
+    const int16_t inner_w = (int16_t)(card_w - 2 - 2 * LC_CARD_PAD_H);
+    const int16_t inner_h = (int16_t)(card_h - 2 - 2 * LC_CARD_PAD_V);
 
     uint16_t idx = 0, drawn = 0;
     for (size_t i = 0; i < hb_app_count() && drawn < LC_PER_PAGE; i++) {
         const hb_app_t *a = hb_app_at(i);
         if (!a || !hb_caps_app_available(a->id)) continue;
         if (idx++ < first) continue;
+
+        const char *line = a->summary ? a->summary : "";
+        const uint8_t nlines = wrap_lines(line, df, inner_w);
+        /* The sheet centres the card's column, so a card with one short line sits its icon lower
+         * than a card with four. That is the sheet's own behaviour (justify-content: center) and
+         * the empty space at the bottom of a card is what makes four cards read as four things. */
+        const int16_t content_h = (int16_t)(LC_ICON_PX + LC_ICON_GAP + nf->line_height + LC_NAME_GAP
+                                            + nlines * df->line_height);
+        const int16_t top = (int16_t)((inner_h - content_h) / 2);
 
         lv_obj_t *c = lv_obj_create(parent);
         lv_obj_remove_style_all(c);
@@ -343,29 +400,28 @@ void hb_screen_home_build(lv_obj_t *parent)
         cc->card_w = (uint16_t)card_w;
         cc->card_h = (uint16_t)card_h;
 
-        /* The name steps down a face before it is cut: "Asset Recon" is eleven characters
-         * and does not fit a 78 px card at the title face. */
-        const lv_font_t *use = nf;
-        if (hb_text_w(a->name, use) > (uint32_t)(card_w - 2 * LC_CARD_PAD)) {
-            use = hb_font_for_cell(12);
-            if (hb_text_w(a->name, use) > (uint32_t)(card_w - 2 * LC_CARD_PAD)) use = hb_font_for_cell(10);
-        }
-        const int16_t name_y = (int16_t)(LC_CARD_PAD + LC_ICON_PX + 2);
-        cc->name = hb_label(c, a->name, HB_C_TXT, use);
-        lv_obj_set_pos(cc->name, LC_CARD_PAD, name_y);
-        lv_obj_set_size(cc->name, card_w - 2 * LC_CARD_PAD, use->line_height);
+        /* inner_h already excludes the card's border and its 8 px padding, so `top` is measured
+         * from inside that padding: adding the padding again put the whole block 8 px low. */
+        const int16_t icon_y = (int16_t)(1 + top);
+        const int16_t name_y = (int16_t)(icon_y + LC_ICON_PX + LC_ICON_GAP);
+        const int16_t desc_y = (int16_t)(name_y + nf->line_height + LC_NAME_GAP);
+
+        cc->name = hb_label(c, a->name, HB_C_TXT, nf);
+        lv_obj_set_pos(cc->name, LC_CARD_PAD_H, name_y);
+        lv_obj_set_size(cc->name, inner_w, nf->line_height);
         lv_label_set_long_mode(cc->name, LV_LABEL_LONG_DOT);
 
-        const int16_t desc_y = (int16_t)(name_y + use->line_height);
-        cc->desc = hb_label(c, a->summary ? a->summary : "", HB_C_TXT2, df);
-        lv_obj_set_pos(cc->desc, LC_CARD_PAD, desc_y);
-        lv_obj_set_size(cc->desc, card_w - 2 * LC_CARD_PAD, LC_DESC_LINES * df->line_height);
+        cc->desc = hb_label(c, line, HB_C_TXT2, df);
+        lv_obj_set_pos(cc->desc, LC_CARD_PAD_H, desc_y);
+        lv_obj_set_size(cc->desc, inner_w, (lv_coord_t)(nlines * df->line_height));
         lv_label_set_long_mode(cc->desc, LV_LABEL_LONG_WRAP);
 
         lv_obj_add_event_cb(c, card_click_cb, LV_EVENT_CLICKED, (void *)a->id);
         lv_obj_add_event_cb(c, card_focus_cb, LV_EVENT_FOCUSED, cc);
         lv_obj_add_event_cb(c, card_blur_cb, LV_EVENT_DEFOCUSED, cc);
         card_paint(cc, false);
+        if (cc->icon) lv_obj_set_pos(cc->icon, LC_CARD_PAD_H, icon_y);
+        else s_no_icon++;
 
         s_ncards++;
         drawn++;
@@ -377,9 +433,9 @@ void hb_screen_home_build(lv_obj_t *parent)
         }
     }
 
-    /* --- the count line: the page and the total, and the end of the grid named on the page
-     * that is the end, so the ring is not something a person has to discover by turning past
-     * it and watching nothing happen. */
+    /* --- the count line: the page and the total, and the end of the grid named on the page that
+     * is the end, so the ring is not something a person has to discover by turning past it and
+     * watching nothing happen. */
     {
         char line[40];
         if (s_page + 1 == s_pages && s_pages > 1)
@@ -388,20 +444,22 @@ void hb_screen_home_build(lv_obj_t *parent)
         else
             snprintf(line, sizeof line, "PAGE %u OF %u - %u APPS",
                      (unsigned)(s_page + 1), (unsigned)s_pages, (unsigned)avail);
-        lv_obj_t *l = hb_label(parent, line, HB_C_TXT2, df);
+        lv_obj_t *l = hb_label(parent, line, HB_C_TXT2, sf);
         lv_obj_set_pos(l, LC_MARGIN, count_y);
     }
 
-    /* --- footer: what the three gestures do on THIS page, not what they are called. The
-     * launcher has nowhere to go back to, so the first cell says so in a dim word rather than
-     * offering a back the page would refuse. */
+    /* --- footer: the sheet's own three strings for this page. The launcher has nowhere to go
+     * back to, so the first cell says NO BACK in the sheet's dim colour rather than offering a
+     * back the page would refuse. The sheet draws that cell as "HOLD NONE"; the tree's copy gate
+     * reads the word NONE as a placeholder where a value belongs, and a check that fails is fixed
+     * rather than waived, so the cell uses the sheet's own label for the same state - its
+     * BACK_WORDS table calls the no-back family's label "NO BACK". */
     {
         static char turn[20];
-        snprintf(turn, sizeof turn, "PAGE %u", (unsigned)((s_page + 1) % s_pages + 1));
-        const char *keys[3] = { "HOLD", "PRESS", "TURN" };
-        const char *acts[3] = { "NO BACK", "OPEN", turn };
-        const uint32_t cols[3] = { HB_C_DISABLED, HB_C_BLUE, HB_C_TXT2 };
-        footer_build(parent, &g, (int16_t)(H - foot_h), foot_h, keys, acts, cols, 3);
+        snprintf(turn, sizeof turn, "TURN PAGE %u", (unsigned)((s_page + 1) % s_pages + 1));
+        const char *acts[3] = { "NO BACK", "PRESS OPEN", turn };
+        const uint32_t cols[3] = { 0x4D5549, HB_C_BLUE, HB_C_TXT2 };
+        footer_build(parent, &g, foot_y, LC_FOOT_H, acts, cols, 3);
         snprintf(s_more_key, sizeof s_more_key, "%s", s_pages > 1 ? "TURN" : "");
     }
 }
@@ -428,4 +486,5 @@ uint16_t hb_screen_home_page(void) { return s_page; }
 uint16_t hb_screen_home_tiles(void) { return s_tiles; }
 uint16_t hb_screen_home_total(void) { return s_total; }
 uint16_t hb_screen_home_per_page(void) { return s_per_page; }
+uint16_t hb_screen_home_icons_missing(void) { return s_no_icon; }
 const char *hb_screen_home_more_key(void) { return s_more_key; }

@@ -180,7 +180,7 @@ static void stop(void)
 }
 
 static const hb_app_t APP = {
-    .id = "csi", .name = "Movement", .summary = "Motion from channel state",
+    .id = "csi", .name = "Movement", .summary = "Motion from channel state, receive only",
     .cat = HB_CAT_DEFENSIVE, .perms = HB_PERM_NET_READ, .icon = "monitor",
     .start = start, .stop = stop, .view = view,
 };
