@@ -21,6 +21,11 @@
 #define HB_C_DANGER    0xFF6E40
 #define HB_C_DISABLED  0x6B7A70   /* 4.4:1: dimmed, still legible */
 
+/* The sheet's status strip, in its own numbers: .qr-sb { height: 13px; padding: 0 5px }. One strip
+ * serves every screen, so the height and the padding are here rather than in each screen. */
+#define HB_STRIP_H    13
+#define HB_STRIP_PAD  5
+
 /* The palette the mark reads. One spelling per colour: the tokens above, so a palette accent and the accent a
  * screen names cannot drift apart. hb_pal_signal is the default because no board profile names a palette of its
  * own yet; when one does, it answers here and the call sites do not change. */

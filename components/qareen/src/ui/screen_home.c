@@ -173,55 +173,6 @@ static uint8_t wrap_lines(const char *s, const lv_font_t *f, int16_t w)
 
 /* ------------------------------------------------------------------ the page */
 
-static void strip_build(lv_obj_t *parent, const hb_geo_out_t *g, int16_t h, const char *scope, bool scope_on,
-                        const hb_sys_state_t *st)
-{
-    lv_obj_t *bar = lv_obj_create(parent);
-    lv_obj_remove_style_all(bar);
-    lv_obj_set_size(bar, g->w, h);
-    lv_obj_set_pos(bar, 0, 0);
-    lv_obj_clear_flag(bar, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_clear_flag(bar, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_style_bg_color(bar, hb_hex(0x050605), 0);
-    lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_width(bar, 1, 0);
-    lv_obj_set_style_border_side(bar, LV_BORDER_SIDE_BOTTOM, 0);
-    lv_obj_set_style_border_color(bar, hb_hex(HB_C_LINE), 0);
-
-    /* The sheet's status bar is 4.6 px type; the tree's 5 px face carries it. */
-    const lv_font_t *mf = hb_font_for_cell(5);
-    /* The dot is the scope's state, and it is never the only signal: the words beside it say the
-     * same thing, because colour alone fails for a reader who cannot see the difference. */
-    lv_obj_t *dot = lv_obj_create(bar);
-    lv_obj_remove_style_all(dot);
-    lv_obj_set_size(dot, 4, 4);
-    lv_obj_set_pos(dot, LC_MARGIN, (lv_coord_t)((h - 4) / 2));
-    lv_obj_clear_flag(dot, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_set_style_radius(dot, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_opa(dot, LV_OPA_COVER, 0);
-    lv_obj_set_style_bg_color(dot, hb_hex(scope_on ? HB_C_BLUE : HB_C_LINE), 0);
-
-    lv_obj_t *sl = hb_label(bar, scope, HB_C_TXT2, mf);
-    lv_obj_set_pos(sl, LC_MARGIN + 8, (lv_coord_t)((h - mf->line_height) / 2));
-
-    /* Right side: the battery, and only when the board can measure one AND something did.
-     *
-     * Two conditions, because they are two different facts and only one of them is the HAL's.
-     * The board profile knows what the board has - t-embed-cc1101 declares batt_adc -1, which
-     * is no charge circuit at all - and the HAL only knows what answered. A host build's HAL
-     * answers with a literal and calls it MEASURED, which is how a frame came to draw 78% on a
-     * board with no ADC. Asking the profile first means that figure cannot reach the glass on
-     * any board, whatever a stub returns. */
-    char bat[12];
-    const hb_board_profile_t *bp = hb_profile_active();
-    const bool has_batt = bp && bp->batt_adc >= 0;
-    if (has_batt && st && st->battery_src == HB_SRC_MEASURED) snprintf(bat, sizeof bat, "%u%%", (unsigned)st->battery_pct);
-    else snprintf(bat, sizeof bat, "--");
-    lv_obj_t *bl = hb_label(bar, bat, HB_C_TXT2, mf);
-    lv_obj_set_pos(bl, (lv_coord_t)(g->w - LC_MARGIN - hb_text_w(bat, mf)),
-                   (lv_coord_t)((h - mf->line_height) / 2));
-}
-
 /* The sheet's head: the mark, the crumb over the title, and the page counter on the right. Its
  * crumb is 4.2 px and its title 8 px; the tree's faces are 5 and 8. */
 static void head_build(lv_obj_t *parent, const hb_geo_out_t *g, int16_t y, const char *crumb, const char *title,
@@ -327,20 +278,16 @@ void hb_screen_home_build(lv_obj_t *parent)
     }
     s_total = avail;
 
-    /* --- status strip */
-    char scope[32];
-    const hb_scope_t *sc = hb_scope_current();
-    bool scope_on = false;
-    if (hb_scope_confirmed() && sc) {
-        snprintf(scope, sizeof scope, "%.20s", sc->cidr);
-        scope_on = true;
-    } else if (hb_scope_active()) {
-        snprintf(scope, sizeof scope, "AWAITING CONFIRM");
-        scope_on = true;
-    } else {
-        snprintf(scope, sizeof scope, "NO SCOPE");
+    /* --- status strip: the one component, not a copy of it. The sheet's strip is drawn by
+     * hb_status_bar() and refreshed from the system state and the scope, so the launcher shows the
+     * same bar as every other page instead of a second drawing of the same thing that can drift. */
+    {
+        lv_obj_t *strip = hb_status_bar(parent);
+        if (strip) {
+            lv_obj_set_pos(strip, 0, 0);
+            hb_status_bar_refresh(strip);
+        }
     }
-    strip_build(parent, &g, LC_STATUS_H, scope, scope_on, st);
 
     /* --- head: the mark, where you are, what this page is, and which page of how many */
     char pos[12];
