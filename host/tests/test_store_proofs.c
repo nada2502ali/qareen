@@ -1,4 +1,4 @@
-// deps: ../../components/qareen/src/core/hb_baseline.c ../../components/qareen/src/core/hb_detect.c ../../components/qareen/src/core/hb_rsn.c ../../components/qareen/src/core/hb_console.c ../../components/qareen/src/core/hb_trust.c ../../components/qareen/src/core/hb_console_readonly.c ../../components/qareen/src/core/hb_lock.c ../../components/qareen/src/core/hb_effect.c ../../components/qareen/src/core/hb_evidence.c ../../components/qareen/src/core/hb_ckpt.c ../tests/stub_sys_date.c ../../components/qareen/src/core/hb_chain.c ../../components/qareen/src/core/hb_crypto.c ../../components/qareen/src/core/hb_store.c ../../components/qareen/src/core/hb_log.c ../../components/qareen/interfaces/hb_radio.c ../tests/stub_hal.c ../tests/stub_sys_delay.c ../../components/qareen/src/core/hb_record.c ../../components/qareen/src/core/hb_seal.c ../../components/qareen/src/core/hb_seal_key_names.c
+// deps: ../../components/qareen/src/core/hb_baseline.c ../../components/qareen/src/core/hb_detect.c ../../components/qareen/src/core/hb_rsn.c ../../components/qareen/src/core/hb_console.c ../../components/qareen/src/core/hb_trust.c ../../components/qareen/src/core/hb_console_readonly.c ../../components/qareen/src/core/hb_lock.c ../../components/qareen/src/core/hb_effect.c ../../components/qareen/src/core/hb_evidence.c ../../components/qareen/src/core/hb_ckpt.c ../tests/stub_sys_date.c ../../components/qareen/src/core/hb_chain.c ../../components/qareen/src/core/hb_crypto.c ../../components/qareen/src/core/hb_store.c ../../components/qareen/src/core/hb_log.c ../../components/qareen/interfaces/hb_radio.c ../tests/stub_hal.c ../tests/stub_sys_delay.c ../../components/qareen/src/core/hb_record.c ../../components/qareen/src/core/hb_seal.c ../../components/qareen/src/core/hb_seal_key_names.c ../../components/qareen/src/core/hb_gate.c ../../components/qareen/src/core/hb_gate_record.c ../../components/qareen/src/core/hb_scope.c ../../components/qareen/src/core/hb_token.c ../../components/qareen/src/core/hb_perm.c
 // libs: mbedcrypto
 // defines: -DHB_SEAL_TEST_KEY
 // Q386 closed: the console's lock proofs read the flag the write had just set.
@@ -21,6 +21,7 @@
 #include "hb_evidence.h"
 #include "hb_config.h"
 #include "hb_gate.h"
+void hb_event_publish_simple(int e, int a, int b) { (void)e; (void)a; (void)b; }
 #include "hb_scope.h"
 #include "hb_boottrust.h"
 #include "hb_token.h"
@@ -50,25 +51,10 @@ static void check(const char *name, bool got, bool want)
  * real gate every write stops at "no valid scope token" and the proof is unreachable. */
 hb_boot_state_t hb_boot_trust_state(char *why, size_t wn) { (void)why; (void)wn; return (hb_boot_state_t)0; }
 const char *hb_boot_state_name(hb_boot_state_t s) { (void)s; return "ok"; }
-bool hb_scope_active(void) { return false; }
-bool hb_scope_confirmed(void) { return false; }
-hb_result_t hb_scope_install_token_file(const char *p) { (void)p; return HB_OK; }
-const char *hb_scope_last_refusal(void) { return "not a token"; }
-const hb_scope_t *hb_scope_current(void) { static hb_scope_t s; return &s; }
-uint32_t hb_scope_token_effects(void) { return 0; }
-uint32_t hb_perm_granted(void) { return 0; }
-void hb_perm_revoke_all(void) { }
-hb_gate_decision_t hb_gate_check_target(hb_effect_t e, uint32_t ip_be, hb_authority_t auth)
-{
-    (void)e; (void)ip_be; (void)auth;
-    return HB_GATE_ALLOW;
-}
-hb_token_status_t hb_token_covers(const hb_token_t *t, hb_effect_t e, uint32_t ip_be,
-                                  int64_t now_unix, hb_clock_t clock)
-{
-    (void)t; (void)e; (void)ip_be; (void)now_unix; (void)clock;
-    return HB_TOKEN_OK;
-}
+/* Q588: the gate is the REAL one now. It used to be stubbed to ALLOW here, with the reason written above it -
+ * "with the real gate every write stops at no valid scope token and the proof is unreachable" - which meant this
+ * suite had never run the gate the device runs. The real gate allows a lock write only while presence is proved,
+ * so the suite proves presence where a person would and asserts the refusal where a person would not. */
 const hb_sys_state_t *hb_sys_state(void) { static hb_sys_state_t st; return &st; }
 const char *hb_sys_time_str(void) { return "--:--"; }
 hb_clock_t hb_time_clock(void) { return HB_CLOCK_UNSET; }
