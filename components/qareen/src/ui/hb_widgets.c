@@ -7,6 +7,7 @@
 #include "hb_theme.h"
 #include "hb_versions.h"
 #include "hb_sys.h"
+#include "hb_ui.h"
 #include "hb_log.h"
 #include "hb_icons_px.h"
 #include "hb_logo_px.h"
@@ -961,6 +962,22 @@ void hb_chip_set_text(lv_obj_t *chip, const char *text)
     lv_obj_set_width(chip, (lv_coord_t)(tw + 2 * 7 + 8));
 }
 
+/* Q638: a bar action has to be reachable from the board's one control. Two things were missing and either alone is
+ * useless - LVGL's keypad path never forwards NEXT to the focused object, so a button with only a CLICKED handler is a
+ * button no press can reach on a board with no pointer, and a button that is not in the group never receives a key at
+ * all. ENTER is the press and it runs the same handler a click does: one handler, not two. */
+static void button_key_cb(lv_event_t *e)
+{
+    if (lv_event_get_key(e) != LV_KEY_ENTER) return;
+    lv_event_send(lv_event_get_target(e), LV_EVENT_CLICKED, NULL);
+}
+
+static void button_join_group(lv_obj_t *b)
+{
+    lv_group_t *g = hb_ui_group();
+    if (g && lv_obj_get_group(b) == NULL) lv_group_add_obj(g, b);
+}
+
 lv_obj_t *hb_button(lv_obj_t *parent, const char *text, uint32_t color,
                     lv_event_cb_t cb, void *user)
 {
@@ -979,6 +996,13 @@ lv_obj_t *hb_button(lv_obj_t *parent, const char *text, uint32_t color,
     hb_theme_label(l, color, hb_fonts()->f_sm);
     lv_obj_center(l);
     if (cb) lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, user);
+    if (cb) {
+        lv_obj_add_event_cb(b, button_key_cb, LV_EVENT_KEY, NULL);
+        /* A focus ring the person can see: the row keeps its own, and a button that takes focus without one reads as
+         * nothing happening when a detent lands on it. */
+        lv_obj_set_style_border_width(b, 2, LV_STATE_FOCUSED);
+        button_join_group(b);
+    }
     return b;
 }
 
@@ -1004,6 +1028,13 @@ lv_obj_t *hb_button_sm(lv_obj_t *parent, const char *text, uint32_t color,
     hb_theme_label(l, color, f);
     lv_obj_center(l);
     if (cb) lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, user);
+    if (cb) {
+        lv_obj_add_event_cb(b, button_key_cb, LV_EVENT_KEY, NULL);
+        /* A focus ring the person can see: the row keeps its own, and a button that takes focus without one reads as
+         * nothing happening when a detent lands on it. */
+        lv_obj_set_style_border_width(b, 2, LV_STATE_FOCUSED);
+        button_join_group(b);
+    }
     return b;
 }
 
