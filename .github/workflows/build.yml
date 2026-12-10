@@ -120,8 +120,8 @@ jobs:
         # a claim about a file the person is not about to write.
         run: |
           set -euo pipefail
-          python3 - <<'PY'
-          import hashlib, json, pathlib, subprocess
+          python3 - "$GITHUB_REF_NAME" <<'PY'
+          import hashlib, json, pathlib, subprocess, sys
           boards = json.load(open("site/boards.json"))["boards"]
           by_name = {}
           for f in pathlib.Path("artifacts").rglob("*.bin"):
@@ -137,7 +137,10 @@ jobs:
                   continue
               files[b["id"]] = {"bytes": f.stat().st_size,
                                 "sha256": hashlib.sha256(f.read_bytes()).hexdigest()}
-          tag = "${GITHUB_REF_NAME}"
+          # The tag arrives as an argument: a heredoc quoted with 'PY' passes its body through
+          # without shell expansion, so a ${GITHUB_REF_NAME} written in here reached this script as
+          # those literal characters and the release published a version string of "${GITHUB_REF_NAME}".
+          tag = sys.argv[1]
           ver = tag[1:] if tag.startswith("v") else tag
           date = subprocess.run(["date", "-u", "+%Y-%m-%d"], capture_output=True, text=True).stdout.strip()
           out = {"version": ver, "date": date, "notes": [], "files": files}
