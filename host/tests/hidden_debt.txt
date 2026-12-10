@@ -42,3 +42,8 @@ app-subghz@t-display-s3 | Q606 | 60 | the sub-GHz panel scrolls 60 px and nothin
 # someone decides the content is unreachable.
 08-capabilities@t-display-s3 | Q606 | 936 | the capability register scrolls 936 px on a board whose manifest declares no input; the two buttons it has (BOOT GPIO0, User GPIO14) have no driver yet, and this line closes when the manifest declares them
 08-capabilities-gated@t-display-s3 | Q606 | 147 | the gated claim page scrolls 147 px for the same missing driver on the same two pins; closes with the manifest declaration, not by giving up on the content
+# The handoff fixture (90-body-handoff) is a harness page, not a product page, and it is built to hide exactly
+# eight pixels: three rows in a body eight short of them, so presses scroll and then step onto the ring row.
+# On the one board whose manifest declares no input it is unreachable like the ten above, and for the same
+# reason - the driver does not exist yet. It is owed by the same row.
+90-body-handoff@t-display-s3 | Q606 | 8 | the handoff fixture scrolls 8 px on a board whose declared input cannot scroll it
