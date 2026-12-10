@@ -1,0 +1,35 @@
+# The board fit table the image-fit gate reads, extracted from docs/QAREEN-BOARD-FIT-01.md.
+# board | flash bytes | vendor app partition bytes | declared or inferred | the vendor table it came from |
+# Qareen's own app partition per flash size (A/B, D36; no factory, D59). The operative number:
+# app 4MB=2031616 8MB=4128768 16MB=6291456
+# The doc and this file are compared by check_board_fit_table.py on every pair: if they disagree, the gate fails.
+
+S3_supermini_madara | 4194304 | 3932160 | declared | custom_4Mb_full.csv
+esp32s3-ili9341 | 8388608 | 5111808 | inferred | custom_8Mb.csv
+esp32s3-st7789 | 8388608 | 5111808 | inferred | custom_8Mb.csv
+m5stack-cardputer | 8388608 | 5111808 | declared | custom_8Mb.csv
+m5stack-dinmeter | 8388608 | 5111808 | declared | custom_8Mb.csv
+m5stack-sticks3 | 8388608 | 5111808 | declared | custom_8Mb.csv
+ES3C28P | 16777216 | 4653056 | inferred | boards/ES3C28P/partitions_16Mb.csv
+Freenove-FNK0104AB | 16777216 | 4653056 | inferred | boards/Freenove-FNK0104AB/partitions_16Mb.csv
+elecrow-advance-35-s3 | 16777216 | 4653056 | inferred | custom_16Mb.csv
+esp32-s3-n16r8-st7789v | 16777216 | 4653056 | inferred | custom_16Mb.csv
+lilka | 16777216 | 4653056 | inferred | custom_16Mb.csv
+lilygo-t-deck | 16777216 | 4653056 | inferred | custom_16Mb.csv
+lilygo-t-deck-pro | 16777216 | 4653056 | inferred | custom_16Mb.csv
+lilygo-t-display-S3-pro | 16777216 | 4653056 | inferred | custom_16Mb.csv
+lilygo-t-display-s3 | 16777216 | 4653056 | inferred | custom_16Mb.csv
+lilygo-t-display-s3-mmc | 16777216 | 4653056 | inferred | custom_16Mb.csv
+lilygo-t-display-s3-touch | 16777216 | 4653056 | inferred | custom_16Mb.csv
+lilygo-t-display-s3-touch-mmc | 16777216 | 4653056 | inferred | custom_16Mb.csv
+lilygo-t-embed | 16777216 | 4653056 | inferred | custom_16Mb.csv
+lilygo-t-embed-cc1101 | 16777216 | 4653056 | inferred | custom_16Mb.csv
+lilygo-t-hmi | 16777216 | 4653056 | inferred | custom_16Mb.csv
+lilygo-t-lora-pager | 16777216 | 4653056 | inferred | custom_16Mb.csv
+lilygo-t-watch-s3 | 16777216 | 4653056 | inferred | custom_16Mb.csv
+lilygo-t-watch-ultra | 16777216 | 4653056 | inferred | custom_16Mb.csv
+m5stack-cores3 | 16777216 | 4653056 | declared | custom_16Mb.csv
+m5stack-stackchan | 16777216 | 6553600 | declared | boards/m5stack-stackchan/partitions_16Mb.csv
+reaper | 16777216 | 4653056 | inferred | custom_16Mb.csv
+smoochiee-board | 16777216 | 4653056 | inferred | custom_16Mb.csv
+xk404 | 16777216 | 4653056 | inferred | custom_16Mb.csv

@@ -34,8 +34,7 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-MANIFESTS = ROOT / "components" / "qareen" / "boards" / "manifests"
-BASELINE = pathlib.Path(__file__).resolve().parent / "image-fit-baseline.txt"
+TABLE = pathlib.Path(__file__).resolve().parent / "board-fit-table.txt"
 
 
 def partitions():
@@ -95,63 +94,88 @@ def baseline():
     return rows
 
 
+# The growth the four things landing next are expected to add: the Arabic font (16 KB), the two-language
+# catalogue (27 KB), the script engine (~100 KB on ARM, more on Xtensa) and a larger bootloader once Secure Boot is
+# on. 256 KB is the top of the 150-250 KB range the research report gives, and the smallest board is measured
+# against the top of it rather than the middle.
+PROJECTED_GROWTH = 262144
+
+
+def fit_table():
+    """The machine-readable board table, and Qareen's own A/B app partition per flash size."""
+    rows, ab = [], {}
+    if not TABLE.exists():
+        return rows, ab
+    for line in TABLE.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if line.startswith("# app "):
+            for m in re.finditer(r"(\d+)MB=(\d+)", line):
+                ab[int(m.group(1))] = int(m.group(2))
+            continue
+        if not line or line.startswith("#"):
+            continue
+        f = [c.strip() for c in line.split("|")]
+        rows.append({"board": f[0], "flash": int(f[1]), "vendor_app": int(f[2]), "kind": f[3], "source": f[4]})
+    return rows, ab
+
+
 def main():
     numbers = "--numbers" in sys.argv[1:]
-    rows = partitions()
-    app = app_partition(rows)
-    end = layout_end(rows)
     img = image_bytes("qareen.bin")
     boot = image_bytes("bootloader/bootloader.bin")
-    base = baseline()
     fails = []
 
-    if app is None:
-        print("check_image_fit: FAIL partitions.csv has no app partition - nothing to measure against")
-        return 1
     if img is None:
         print("check_image_fit: FAIL there is no build/qareen.bin to measure - run the device build first")
         return 1
-
-    table = boards()
-    if not table:
-        print("check_image_fit: FAIL no board manifests - a check with no boards measures nothing")
+    rows, ab = fit_table()
+    if not rows:
+        print("check_image_fit: FAIL host/tests/board-fit-table.txt is missing or empty - a check with no boards "
+              "measures nothing")
+        return 1
+    if not ab:
+        print("check_image_fit: FAIL the board table carries no A/B app partition per flash size")
         return 1
 
-    for bid, d in sorted(table.items()):
-        flash_mb = d.get("flash_mb")
-        app_ok = img <= app["size"]
-        line = (f"{bid:<18} image {img:>9} app {app['size']:>9} "
-                f"{'ok' if app_ok else 'TOO BIG'}")
-        if not app_ok:
-            fails.append(f"{bid}: the image is {img} bytes and its app partition ({app['name']}) is "
-                         f"{app['size']} - this board will not boot")
-        if flash_mb:
-            flash = int(flash_mb) * 1024 * 1024
-            total = end
-            fit = total <= flash
-            line += f" | layout {total:>9} of flash {flash:>9} {'ok' if fit else 'TOO BIG'}"
-            if not fit:
-                fails.append(f"{bid}: the partition table ends at {total} bytes and the board declares "
-                             f"{flash} bytes of flash - the last partition is off the end")
-        elif bid in base:
-            line += f" | layout unknown ({base[bid]})"
-        else:
-            fails.append(f"{bid}: the manifest declares no flash size and the baseline does not name "
-                         f"it - a board whose flash is unknown cannot be checked for the layout half, "
-                         f"and it must not pass by saying nothing")
+    projected_img = img + PROJECTED_GROWTH
+    smallest = None
+    for r in rows:
+        mb = r["flash"] // (1024 * 1024)
+        if mb not in ab:
+            fails.append(f"{r['board']}: its flash is {r['flash']} bytes and the table has no Qareen A/B app "
+                         f"partition for a {mb} MB board - the size this board would get is unknown, and unknown "
+                         f"is not a pass")
+            continue
+        app = ab[mb]
+        headroom = app - img
+        proj_headroom = app - projected_img
+        line = (f"{r['board']:<24} flash {r['flash']:>9} ({r['kind']:<8}) app {app:>9} "
+                f"image {img:>9} headroom {headroom:>8} projected {proj_headroom:>8}")
+        # The smallest board is the one the next four things can break, so it is refused at the projected figure
+        # rather than warned about: a warning on the board that will not boot is a number nobody acts on.
+        if mb == 4 and proj_headroom < 0:
+            fails.append(f"{r['board']}: the image is {img} bytes, the next four changes are budgeted at "
+                         f"{PROJECTED_GROWTH}, and a 4 MB board gets {app} bytes of app partition under Qareen's own "
+                         f"A/B table - projected {projected_img} against {app}, short by {-proj_headroom}")
+        elif headroom < 0:
+            fails.append(f"{r['board']}: the image is {img} bytes and a {mb} MB board gets {app} bytes of app "
+                         f"partition under Qareen's own A/B table - this board will not boot")
+        if mb == 4:
+            smallest = (r, app, headroom, proj_headroom)
         if numbers:
             print(line)
 
-    for bid in base:
-        if bid not in table:
-            fails.append(f"{bid}: the baseline names a board that has no manifest - the baseline may "
-                         f"only shrink")
-
     if not numbers:
-        print(f"check_image_fit: {len(table)} board(s), image {img} bytes against app partition "
-              f"{app['size']} ({app['name']}); layout ends at {end}"
-              + (f", bootloader {boot}" if boot else ", no bootloader measured")
-              + f"; {len(base)} board(s) with no declared flash size in the baseline")
+        print(f"check_image_fit: {len(rows)} board(s) measured against Qareen's own A/B app partition per flash "
+              f"size (D36, no factory partition - D59), not against the vendor tables the boards ship: 4MB="
+              f"{ab.get(4)} 8MB={ab.get(8)} 16MB={ab.get(16)}. Image {img} bytes"
+              + (f", bootloader {boot}" if boot else "")
+              + f", projected after the next four changes {projected_img}.")
+        if smallest:
+            r, app, headroom, proj = smallest
+            print(f"check_image_fit: the smallest board is {r['board']} - app {app}, headroom now {headroom}, "
+                  f"projected headroom {proj} at a {PROJECTED_GROWTH}-byte growth budget; its flash size is "
+                  f"{r['kind']} and it is the board to build first")
     if fails:
         for f in fails:
             print(f"check_image_fit: FAIL {f}")
