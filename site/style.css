@@ -355,7 +355,6 @@ h2.step-title {
 .choice,
 #chip,
 .board-line b,
-ul.profiles b,
 #download-modes b { white-space: nowrap; }
 
 .choice:focus-visible,
@@ -559,9 +558,7 @@ table.parts td.num { white-space: nowrap; }
 
 h3.sub { font: 600 .9375rem/1.4 var(--sans); margin: var(--s4) 0 var(--s2); }
 
-ul.profiles { padding-left: 1.15rem; margin: 0 0 var(--s3); }
 
-ul.profiles li { font-size: .875rem; line-height: 1.55; color: var(--ink); margin: var(--s1) 0; }
 
 ul { padding-left: 1.15rem; }
 

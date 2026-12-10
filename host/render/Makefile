@@ -175,6 +175,7 @@ GATES := \
   queue="python3 ../tests/check_queue.py" \
   release="python3 ../tests/check_release.py" \
   tests="python3 ../tests/check_tests.py" \
+  lock-back="python3 check_lock_back.py" \
   console="python3 ../tests/check_console.py" \
   ungated="python3 ../tests/check_ungated.py" \
   protected="python3 ../tests/check_protected.py" \
