@@ -17350,3 +17350,18 @@ name - `sh: 1: boardgen: Permission denied`. The gate was reported FAILED both t
 A broken gate and a gate that caught something look the same in the one line a report carries. So the plant must fail
 for the reason it was planted, and the gate's own output must print that reason - here, `does not match the manifests`
 with the diff - before the red counts. Otherwise the proof is a proof of the harness, not of the check.
+
+## Rule 15 - the proof that counts is the plant in the tree itself, restored immediately, with git status checked after
+
+A red from a copy of the tree is a red from something that is not the tree. Twice in one hour I planted a defect in a
+copy - once in a `git archive` of HEAD, once in a tarball of the working tree - ran the check, got exit 1 and nearly
+recorded it. Both reds came from the compiler, not the check: the copy failed to build for a reason that had nothing to
+do with the plant, and the check never reached its own assertions. The output looked exactly like a proof.
+
+What replaced them was one line of sed in the real tree, the check run against it, the failure printed with the sentence
+that names the requirement, the file restored from a backup, and `git status --porcelain` read afterwards to prove the
+restore. The plant must be the only difference, so a copy introduces a second difference and that is where the proof
+leaks.
+
+The near-miss is the part that teaches: I caught it because I read the output instead of the exit code. An exit code is
+a summary of a run I did not see; the sentence that failed is the run.
