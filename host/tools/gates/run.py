@@ -113,7 +113,14 @@ def main():
             if stale:
                 print("gates: %d recorded result(s) discarded - they were measured on a different tree than %s, "
                       "and a result from one tree cannot stand in the count for another" % (stale, here))
-        resume.write_text("")
+        # Records for gates outside this selection are carried over, not dropped. The file is the record of what
+        # already ran, and rewriting it empty meant a second call with --only lost the first call's gates: the
+        # docstring promises a set finished across several commands, and the closing line then covered only the
+        # gates of the last call (Q688).
+        carried = [l for l in keep if json.loads(l).get("name") not in {n for n, _ in part}]
+        resume.write_text("".join(l + "\n" for l in carried))
+        if carried:
+            print("gates: %d earlier result(s) carried over in %s" % (len(carried), resume))
         print("gates: recording against tree %s in %s" % (here, resume))
     green, failed, unrun = [], [], []
     for name, cmd in part:
