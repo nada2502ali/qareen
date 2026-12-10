@@ -73,3 +73,23 @@ than changing the drawing quietly.
   only when the list really holds more than the panel shows. The bar is the tree's rule for a container with
   content below its box, and leaving it out would be a page that hides that there is more. Nothing else on the
   page moves, and the header's "N NETWORKS" stays the count.
+
+- **08 The 433 band, the back control.** The sheet puts back in the head as a pill (HOLD = BACK) and draws no BACK
+  row on this screen, because the page has nothing to press. A page that covers the app's own chrome also covers the
+  header's chevron, so on a tall panel the tree draws the sheet's own BACK row flush above the footer and declares it,
+  the way the BLE page does. On a 135 px panel the strip's chevron survives the same hide and is the page's one
+  control, so no row is drawn there and the frame keeps the height.
+
+- **08 The 433 band, the frame on a 135 px panel.** The head, the boundary line, the peak, the row and the footer
+  leave about 30 px of the Cardputer for the frame. The frame, its border, the dashed threshold rule at 34% and the
+  words NO TRACE are drawn there; the gridlines and the second line under NO TRACE ("NOTHING WAS MEASURED") are not,
+  because they would have to be set smaller or drawn on top of each other. The band caption stays. Nothing is smaller
+  than the words around it, and the frame still says that nothing was measured.
+
+- **08 The 433 band, the boundary line on a narrow panel.** "MODULE DETECTED - NO RECEIVE PATH IN THIS BUILD" is
+  wider than a 170 px panel at the sheet's face, so it is set on two lines at its own dash rather than clipped at the
+  glass. Every word stays and no face is reduced.
+
+- **08 The 433 band, the footer's third cell.** The sheet's footer reads TURN TUNE. Nothing in the tree tunes a
+  frequency yet, so the cell reads TURN NONE, the sheet's own word for an absent action. The first two cells are the
+  sheet's own: END = BACK, NO RECEIVE.
