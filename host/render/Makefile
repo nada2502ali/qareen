@@ -151,6 +151,7 @@ GATES := \
   rows="python3 check_rows.py --selftest" \
   bar="python3 check_bar.py --selftest" \
   back="python3 check_back.py --selftest" \
+  gauge="$(MAKE) -s render >/dev/null 2>&1; python3 ../tests/check_gauge.py" \
   effects="python3 check_effects.py --selftest" \
   render="$(MAKE) -s render" \
   suites="$(MAKE) -s suites" \
