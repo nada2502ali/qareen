@@ -17591,6 +17591,17 @@ The lesson is not the escape. It is that a scene that does not build is indistin
 that built and measured nothing - so a fixture has to fail loudly when the page it names is not the page that drew. A
 `bh=-1` on a page that was supposed to have a body is that signal, and it took two runs to read it.
 
+## The class, closed: one rule, four costumes, one lesson
+
+The offset that could not tell a stop from a slide (rule 26), the idle that could not tell a page at its end from a key
+that never arrived (rule 27), the swallowed event that could not tell a page with nothing to do from a device that did not
+hear you (rule 29), and the sequence that could not tell four page turns from four presses that did nothing (Q613, 07:22)
+are one defect in four costumes. Each time the number was right and the word was missing.
+
+**The number was never the problem, the missing word was.** Every fix in this class is the same fix: keep the half of the
+fact that can change the answer - the sign, the surface, the sequence, the population, the delivery - and take it at the
+point where the thing is finished.
+
 ## What a plant has to prove
 
 A plant is a deliberate defect that must turn a check red. It is not enough that something goes red: the plant has to
