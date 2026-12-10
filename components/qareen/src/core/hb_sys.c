@@ -54,7 +54,7 @@ void hb_sys_init(void)
     hb_sys_tick();
 }
 
-/* Q598: the harness reads the device once, in the parent process, and forks a child per scene. The child sets the
+/* Q598 closed: the harness reads the device once, in the parent process, and forks a child per scene. The child sets the
  * scene's knob after that read, and its only refresh is hb_sys_tick(), which returns inside its 1 Hz throttle - so a
  * frame could be a frame of the state the parent read rather than the state the scene names. 07-settings-nostorage
  * drew the strip's FAT tag while the record said storage absent, which is what the sweep's T12 rule caught.

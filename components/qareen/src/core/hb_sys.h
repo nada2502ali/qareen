@@ -36,7 +36,7 @@ uint32_t hb_boot_id(void);
 
 void hb_sys_init(void);
 void hb_sys_tick(void);
-/* Q598: read every figure again now, past the 1 Hz throttle, without touching the clock. The harness calls this in
+/* Q598 closed: read every figure again now, past the 1 Hz throttle, without touching the clock. The harness calls this in
  * each scene's child process, after the scene's knob is in the environment, so a frame is a frame of the state the
  * scene names rather than the state the parent happened to read. */
 void hb_sys_reread(void);

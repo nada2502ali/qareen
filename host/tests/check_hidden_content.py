@@ -113,6 +113,13 @@ def main():
         if known[key][1] in boards and key not in seen:
             problems.append("%s: in hidden_debt.txt and no longer hiding content on that board - remove the line, "
                             "the file only shrinks" % key)
+    # A directory that holds two boards' frames was not written by one sweep, and a sweep writes one board at a time.
+    # Reading it anyway would compare one board's frames against another board's ceilings - the failure this run hit,
+    # where a manual render left one board's mission frames next to another board's, and the gate reported seven pages
+    # hiding without a reason. Mixed frames are a stale directory, and a stale directory is not evidence.
+    if len(boards) > 1:
+        problems.insert(0, "the frame directory holds %d boards (%s) - one sweep writes one board, so these frames are "
+                           "leftovers; run the sweep or render one board" % (len(boards), ", ".join(sorted(boards))))
     if problems:
         for p in problems:
             print("  FAIL " + p)
