@@ -315,7 +315,10 @@ void hb_screen_home_build(lv_obj_t *parent)
     const int16_t card_h = (int16_t)((count_y - grid_top - LC_GAP) / LC_ROWS);
 
     const lv_font_t *nf = hb_font_for_cell(g.face->title.cell_h);
-    const lv_font_t *df = hb_font_for_cell(g.face->micro.cell_h);
+    /* The card's line is set in the smallest face the tree has (Montserrat 10), which is
+     * also the size main ruled for it: the sheet draws 4.6 px, and 4.6 px on a 1.9 inch
+     * panel is a third of a millimetre of cap height. 14 against 10 carries the hierarchy. */
+    const lv_font_t *df = hb_font_for_cell(8);
 
     uint16_t idx = 0, drawn = 0;
     for (size_t i = 0; i < hb_app_count() && drawn < LC_PER_PAGE; i++) {
