@@ -202,7 +202,14 @@ def main():
     print("check_citations: closed-cited baseline: %d entries, %d new, %d stale (%s)"
           % (len(closed_base), len(closed_new), len(closed_stale), closed_base_path or "none"))
     print("check_citations: %d table row(s) in docs/ name a row, and each agrees with the ledger" % len(claims))
-    return 1 if (unresolved or closed_new or closed_stale or marked_not_closed or state_bad) else 0
+    # Rule 16: a gate's last line is its verdict. This one printed its FAIL lines first and its ok line last, so a
+    # reader of the tail - and the gate runner, which reports the tail - could not tell a pass from a failure.
+    if unresolved or closed_new or closed_stale or marked_not_closed or state_bad:
+        print("check_citations: FAILED - %d unresolved, %d closed cited as live, %d cited as closed that are not, "
+              "%d state problems" % (len(unresolved), len(closed_new), len(marked_not_closed), len(state_bad)))
+        return 1
+    print("check_citations: ok")
+    return 0
 
 
 if __name__ == "__main__":

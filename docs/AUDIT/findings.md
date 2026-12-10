@@ -17365,3 +17365,14 @@ leaks.
 
 The near-miss is the part that teaches: I caught it because I read the output instead of the exit code. An exit code is
 a summary of a run I did not see; the sentence that failed is the run.
+
+## Rule 16 - a gate's last line is its verdict, and no gate prints an ok summary after a failure
+
+check_citations printed its FAIL lines first and ended with "19 table row(s) in docs/ name a row, and each agrees with
+the ledger". It exited 1. The gate runner reports the last line of a gate's output, so the report said a table agreed
+with the ledger while the push was being refused - and I read that line as a pass before I read the exit code.
+
+Two fixes, because the habit is the smaller half: the gate loop now shows the last line containing FAIL when a gate
+fails, and check_citations ends with "check_citations: FAILED - ..." or "check_citations: ok" so its tail cannot say the
+opposite of its exit code. Any checker whose summary prints after its failures has the same defect: the summary is not
+the verdict, and only the last line is read.

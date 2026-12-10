@@ -232,6 +232,10 @@ tests: $(GEN_DIR)/hb_build.h
 	  name=$${g%%=*}; cmd=$${g#*=}; gtotal=$$((gtotal+1)); \
 	  out=$$(timeout $(GATE_TIMEOUT) sh -c "$$cmd" 2>&1); st=$$?; \
 	  last=$$(printf '%s\n' "$$out" | grep -v '^[[:space:]]*$$' | tail -1); \
+	  if [ $$st -ne 0 ]; then \
+	    fl=$$(printf '%s\n' "$$out" | grep -i 'FAIL' | tail -1); \
+	    [ -n "$$fl" ] && last=$$fl; \
+	  fi; \
 	  if [ $$st -eq 0 ]; then \
 	    gok=$$((gok+1)); printf 'gate %-10s ok       %s\n' "$$name" "$$last"; \
 	  else \

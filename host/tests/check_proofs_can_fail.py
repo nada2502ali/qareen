@@ -71,11 +71,62 @@ def shell_can_fail(text):
     return True  # the last command's status is the exit code
 
 
+def make_targets_in(cmd):
+    """The targets a command line asks make for: skip flags and VAR=value, take the first bare word."""
+    out = []
+    for m in re.finditer(r"\bmake\b([^\n;|&]*)", cmd):
+        bare = [t for t in m.group(1).split() if not t.startswith("-") and "=" not in t and "/" not in t]
+        if bare:
+            out.append(bare[-1])
+    return out
+ALWAYS_ZERO = re.compile(r"^\s*(true|:|echo\b|printf\b)")
+
+
+def makefile_targets(path):
+    out, cur = {}, None
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        if line.startswith("\t"):
+            if cur is not None:
+                out[cur].append(line.strip())
+        else:
+            m = re.match(r"^([A-Za-z0-9_.-]+)\s*:(?!=)", line)
+            cur = m.group(1) if m else None
+            if cur is not None:
+                out.setdefault(cur, [])
+    return out
+
+
+def target_can_fail(name, tables):
+    """One more hop: a make target's recipe is a list of commands, and the target can fail iff one of them can."""
+    for table in tables:
+        if name in table:
+            body = [l for l in table[name] if l and not l.startswith("#") and not l.startswith("@echo")]
+            if not body:
+                return False, "an empty recipe"
+            for line in body:
+                toks = TOKEN.findall(line)
+                resolved = [p for p in (resolve(t) for t in toks) if p]
+                if resolved:
+                    for p in resolved:
+                        text = p.read_text(encoding="utf-8", errors="replace")
+                        can = python_can_fail(text) if p.suffix == ".py" else shell_can_fail(text)
+                        if can:
+                            return True, str(p.relative_to(ROOT))
+                    continue
+                if ALWAYS_ZERO.match(line):
+                    continue
+                return True, "a command in the recipe: " + line[:60]
+            return False, "every command in the recipe is a print or a no-op"
+    return False, "no recipe with that name"
+
+
 def main():
     if not CLOSES.is_file():
         print("check_proofs_can_fail: FAIL - no %s" % CLOSES)
         return 1
-    rows, scripts, unresolvable, flagged = 0, set(), [], []
+    tables = [makefile_targets(ROOT / "host/render/Makefile"), makefile_targets(ROOT / "host/tests/Makefile")]
+    rows, scripts, flagged = 0, set(), []
+    by_script = by_target = by_suite = by_command = asserted = 0
     for line in CLOSES.read_text(encoding="utf-8").splitlines():
         if not line or line.startswith("#"):
             continue
@@ -85,8 +136,26 @@ def main():
         rows += 1
         found = [p for p in (resolve(t) for t in TOKEN.findall(f[4])) if p]
         if not found:
-            unresolvable.append((f[0], f[4][:60]))
+            # Q605: a proof that names no script is one of three things, and the register has to say which.
+            targets = [t for t in make_targets_in(f[4])
+                       if t in tables[0] or t in tables[1] or (ROOT / "host/tests" / (t + ".c")).is_file()]
+            if targets:
+                if (ROOT / "host/tests" / (targets[0] + ".c")).is_file() and targets[0] not in tables[0] \
+                        and targets[0] not in tables[1]:
+                    by_suite += 1   # a suite the runner builds and runs: it asserts, so it can come back red
+                    continue
+                can, why = target_can_fail(targets[0], tables)
+                if can:
+                    by_target += 1
+                else:
+                    flagged.append((f[0], "make %s (%s)" % (targets[0], why)))
+                continue
+            if re.search(r"\b(git|grep|sha256sum|ls|wc|awk|sed|diff|python3?|sh)\b", f[4]):
+                by_command += 1   # a command that can legitimately fail, or not; counted, not claimed
+                continue
+            asserted += 1         # a sentence: a claim with no instrument behind it
             continue
+        by_script += 1
         for p in found:
             scripts.add(p)
             text = p.read_text(encoding="utf-8", errors="replace")
@@ -97,8 +166,9 @@ def main():
         for num, path in sorted(set(flagged)):
             print("check_proofs_can_fail: FAIL Q%s is proved by %s, whose every exit path is zero" % (num, path))
         return 1
-    print("check_proofs_can_fail: %d closed rows, %d distinct proof scripts, all of them can fail; "
-          "%d rows name no script (counted, not passed)" % (rows, len(scripts), len(unresolvable)))
+    print("check_proofs_can_fail: %d closed rows: %d proved by a script that can fail (%d distinct), %d by a make "
+          "target that resolves to one, %d by a suite the runner builds, %d by another command, %d asserted with no "
+          "instrument" % (rows, by_script, len(scripts), by_target, by_suite, by_command, asserted))
     return 0
 
 
