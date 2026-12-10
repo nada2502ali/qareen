@@ -195,7 +195,7 @@ static inline const char *hb_decision_name(hb_decision_t d)
      * REFUSED_REGISTER for the deauth class (register B1, D54). */                            \
     X("C17", "DEAUTH",              HB_DEC_REFUSED, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "nothing unlocks it: refused before any other input is read", \
-      "Nothing on this device sends a deauthentication frame. It is refused before any other input is read, whatever the operator holds.") \
+      "Nothing here sends a deauthentication frame. It is refused before anything else is read.") \
     X("C18", "JAMMING",             HB_DEC_REFUSED, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "nothing unlocks it: refused before any other input is read", \
       "no function implements it. The jam class is refused by the register whatever the operator holds.") \
@@ -252,7 +252,7 @@ static inline const char *hb_decision_name(hb_decision_t d)
      * held in (audit Q07, fixed). */                                                         \
     X("C31", "ASSET RECON",         HB_DEC_GATED, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "a confirmed scope whose token names this action, HB_PERM_NET_READ, and an armed launch", \
-      "It checks its scope token when it starts, then asks whether that token covers each target on a fixed list. A target inside the scope reads in scope and one outside is refused.")   \
+      "It checks its scope token at start, then asks whether that token covers each target on a fixed list. A target outside the scope is refused.")   \
     X("C32", "FILE BROWSER",        HB_DEC_BUILT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "HB_PERM_STORAGE_R and a mounted volume", \
       "list_dir() reads the storage root; with no card the page says so instead of drawing an empty directory.")   \

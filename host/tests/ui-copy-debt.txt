@@ -1,5 +1,2 @@
 # UI-COPY-01: user-facing text that carries a source identifier or a placeholder, one line per
 # (frame, text). The file only shrinks: a line that no longer matches is a failure.
-08-capabilities-gated@t-embed-cc1101 | app_recon.c asks hb_gate_check(HB_EFFECT_SCOPED_APP) at launch and checks each candidate with hb_scope_allows(); the list is fixed, not enumerated. Each candidate is passed as four wire-order bytes, the same form the token's CIDR is held in, so an in-scope target reads in scope and an out-of-scope one is refused (audit Q07, fixed). | a source identifier
-08-capabilities-refused@t-embed-cc1101 | no function implements it, and hb_gate_eval() returns REFUSED_REGISTER for the deauth class (register B1, D54). | a source identifier
-app-logs@t-embed-cc1101 | evidence note-0001.txt recorded, sha256 kept | a file name
