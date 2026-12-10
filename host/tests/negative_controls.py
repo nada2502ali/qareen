@@ -92,6 +92,17 @@ def break_string_fit(root):
          '        snprintf(fp, sizeof fp, "Deauth: also %s. ' + long_text + '", hb_rule_false_positives(HB_RULE_DEAUTH));')
 
 
+def break_deploy_map(root):
+    """The flash-class comparison removed, which is the shape the checker's own docstring names.
+
+    site/deploy_map.py decides which image a board receives and its whole value is the refusal: an image whose ESP
+    header names another flash class is a partition table describing space the chip does not have. The plant deletes
+    the comparison, so the wrong image is placed and the checker's bad-class case stops failing."""
+    _sub(root, "site/deploy_map.py",
+         "        if got != mb:",
+         "        if False:  # planted: the flash-class comparison removed")
+
+
 def break_record_width(root):
     """A second argument list, which is the shape the row was written on.
 
@@ -777,6 +788,7 @@ CONTROLS = {
     "check_srcset.py": {"fix": None, "break": break_srcset},
     "check_effects.py": {"fix": None, "break": break_effects},
     "check_string_fit.py": {"fix": None, "break": break_string_fit},
+    "check_deploy_map.py": {"fix": None, "break": break_deploy_map},
     "check_seal_key.py": {"fix": None, "break": break_seal_key},
     "check_proofs_can_fail.py": {"fix": None, "break": break_proofs_can_fail},
     "check_terminal_record.py": {"fix": None, "break": [break_terminal_filed_name, break_terminal_no_boot], "build": True},
