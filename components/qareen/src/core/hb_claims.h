@@ -322,10 +322,19 @@ static inline const char *hb_claim_axes(const hb_claim_t *c, char *buf, size_t n
         snprintf(buf, n, "observed: %s (%s on %s)  confirmation: %s  decision: %s",
                  hb_evidence_name(c->evidence), c->test_id, c->hardware,
                  hb_confirm_name(c->confirm), hb_decision_name(c->decision));
-    else if (c->evidence == HB_EVID_NONE && c->confirm == HB_RB_NONE)
+    else if (c->evidence == HB_EVID_NONE && c->confirm == HB_RB_NONE) {
         /* UI-COPY-01 item 2: "observed: NONE  confirmation: NONE" is a form with two blanks in it, read by a
-         * person, not a record with two empty fields. The same two facts are said as words. */
-        snprintf(buf, n, "nothing observed  not confirmed\ndecision: %s", hb_decision_name(c->decision));
+         * person, not a record with two empty fields. The same two facts are said as words.
+         *
+         * And the decision line is drawn only where it says something the state chip does not: the chip already
+         * names the state (UNPROVEN, REFUSED, ...), so a page whose decision word is the same word printed the fact
+         * twice, which is the shape Q629 is about. Where the two differ - a GATED decision under an UNPROVEN chip -
+         * the line earns its place and stays. */
+        const char *chip = hb_cap_state_name(hb_claim_state(c));
+        const char *dec = hb_decision_name(c->decision);
+        if (chip && dec && strcmp(chip, dec) == 0) snprintf(buf, n, "nothing observed  not confirmed");
+        else snprintf(buf, n, "nothing observed  not confirmed\ndecision: %s", dec);
+    }
     else
         snprintf(buf, n, "observed: %s  confirmation: %s  decision: %s",
                  hb_evidence_name(c->evidence), hb_confirm_name(c->confirm),
