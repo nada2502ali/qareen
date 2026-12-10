@@ -1846,9 +1846,11 @@ static void drive_probe(const char *scene)
                      : (page_known ? "nothing" : "nothing(no body)");
     /* A file, not stdout: a scene's stdout is not the harness's to write to, and a probe line that
      * lands nowhere is worse than no probe. One line per run, appended. */
+    unsigned cs = 0, cd = 0;
+    hb_button_click_counts(&cs, &cd);
     FILE *df = fopen("/tmp/hb-render/drive.txt", "a");
     if (df) {
-        fprintf(df, "drive|scene=%s|board=%s|input=%s|delivered=%d/%d|key=%s|n=%d|fy0=%d|before=%d|after=%d|what=%s|scrolled=%s|page=%s|focus=%s|focus_visible=%s|g=%d|fy=%d|bodyh=%d|seq=%s|moved=%d|stepped=%d|turned=%d|idle=%d|ring=%s\n",
+        fprintf(df, "drive|scene=%s|board=%s|input=%s|delivered=%d/%d|key=%s|n=%d|fy0=%d|before=%d|after=%d|what=%s|scrolled=%s|page=%s|focus=%s|focus_visible=%s|g=%d|fy=%d|bodyh=%d|seq=%s|moved=%d|stepped=%d|turned=%d|idle=%d|ring=%s|clicks_sent=%u|clicks_dropped=%u\n",
                 scene, getenv("HB_BOARD") ? getenv("HB_BOARD") : "?",
                 inkind ? inkind : "none", delivered, n,
                 drive_key == '\t' ? "next" : drive_key == '\n' ? "press" : drive_key == '\b' ? "back"
@@ -1860,7 +1862,7 @@ static void drive_probe(const char *scene)
                 hb_ui_group() ? (int)lv_group_get_obj_count(hb_ui_group()) : 0,
                 f ? (int)lv_obj_get_y(f) : -1,
                 hb_app_body_last() ? (int)lv_obj_get_height(hb_app_body_last()) : -1,
-                seq, moved, stepped, turned, idle, ring);
+                seq, moved, stepped, turned, idle, ring, cs, cd);
         fclose(df);
     }
     probe_group_line(scene);

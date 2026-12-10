@@ -87,6 +87,8 @@ lv_obj_t *hb_button_sm(lv_obj_t *parent, const char *text, uint32_t color,
 void hb_actions_join_group(lv_obj_t *bar);
 /* Cleared when a page build begins, so a bar can only be joined by the build that made it. */
 void hb_app_page_bar_forget(void);
+/* Q702: how the deferred press path answered - sent, and dropped because the object was gone. Read by the driven record. */
+void hb_button_click_counts(unsigned *sent, unsigned *dropped);
 lv_obj_t *hb_kv_row(lv_obj_t *parent, const char *key, const char *value, uint32_t vcolor);
 lv_obj_t *hb_gauge(lv_obj_t *parent, int w, const char *label, const char *value,
                    int pct, uint32_t color);

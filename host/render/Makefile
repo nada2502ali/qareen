@@ -48,6 +48,21 @@ lvgl-archive: render
 render: $(OBJ) $(TREE_SRC) $(GEN_DIR)/hb_build.h
 	$(CC) -o render $(OBJ) -lm
 
+# The same harness with AddressSanitizer, in objects of its own. A crash hunt without one costs a run per guess, and the
+# first attempt to get one by putting -fsanitize=address on CFLAGS left an instrumented main_render.o behind that broke
+# the next plain link - which is what a shared object directory invites. Nothing here is shared with the build above:
+# its own directory, its own binary, and the ordinary render target is never touched by it.
+ASAN_DIR := obj-asan
+ASAN_OBJ := $(patsubst %.c,$(ASAN_DIR)/%.o,$(notdir $(SRC_LVGL) $(SRC_HB) $(SRC_HOST)))
+ASAN_CFLAGS := $(CFLAGS) -fsanitize=address -fno-omit-frame-pointer
+
+$(ASAN_DIR)/%.o: %.c
+	@mkdir -p $(ASAN_DIR)
+	$(CC) $(ASAN_CFLAGS) -c $< -o $@
+
+render-asan: $(ASAN_OBJ) $(GEN_DIR)/hb_build.h
+	$(CC) -fsanitize=address -o render-asan $(ASAN_OBJ) -lm
+
 # A second build of the same harness with the real signature verifier linked in, so a
 # signed token can install and the ALLOW branch of a gated effect can be pressed on a
 # host. Same sources, separate objects: the plain build must stay buildable without the
