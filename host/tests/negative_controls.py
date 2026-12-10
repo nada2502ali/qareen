@@ -822,10 +822,6 @@ CONTROLS = {
     "check_rostate.py": {"fix": None, "break": break_rostate},
     "check_lock_back.py": {"fix": None, "break": break_lock_back},
     "check_web_refusals.py": {"fix": None, "break": break_web_refusals},
-    # The frame set is one scene on one board: the settings page. The tree's whole set is red on the launcher badge
-    # (Q701, five boards), and a control whose green side could not pass would prove nothing about this rule.
-    "check_ui_copy.py": {"fix": None, "break": break_ui_copy, "build": True,
-                         "frames": {"boards": ["t-deck"], "render": ["07-settings"], "args": []}},
     "check_scrollbar.py": {"fix": None, "break": break_scrollbar, "build": True,
                            "frames": {"boards": ["t-embed"], "args": ["{out}"]}},
     "check_rows.py": {"fix": None, "break": break_rows_field, "build": True,
@@ -908,6 +904,21 @@ UNCONTROLLED_CAP = 21
 # to the same budget meant an audit reason could only be recorded by closing somebody else's control. A reason with no
 # path is a shrug and does not count, so every entry here says what would make it runnable.
 REASONED = {
+    # The rule was narrowed (Q702) and the plant that proves it is written - break_ui_copy puts screen_settings.c in a
+    # settings row, a name with no hb_ prefix and no call shape, and the gate line fails on it as "a file name". What
+    # is missing is the green side, not the plant: check_ui_copy's debt file is a whole-population contract ("a text
+    # that is not on it" fails as well as a line that no longer matches), so a control's green side has to be the
+    # tree's own set, and the tree's own set is red on eight launcher and lock frames whose UNPROV the debt does not
+    # name (Q701, five boards, ten frames). Recording those eight in the debt file would make this control hold and
+    # would turn the gate green over a defect that is still there, which is the trade this entry refuses. Register it
+    # the day hb_toolkit.c draws the full word: the debt file then empties, the same plant still fails, and the entry
+    # moves out of this list into CONTROLS with frames {"boards": ["t-embed-cc1101"], "all": True}.
+    "check_ui_copy.py": "the plant is written and fires: break_ui_copy puts screen_settings.c in a settings row and "
+                        "the gate line fails on it as a file name. What is missing is the green side. The debt file "
+                        "fails a text that is not on it as well as a line that no longer matches, so a control's "
+                        "green side must be the tree's own set, and the tree's own set is red on eight UNPROV frames "
+                        "Q701 owns. Register it with frames {boards: [t-embed-cc1101], all: True} the day "
+                        "hb_toolkit.c draws the full word and the debt file empties.",
 }
 # A control that exists, on a branch that has not merged. Not a "no control written" reason, so it does not spend
 # the UNCONTROLLED budget, which may not grow; and not a pass, because nothing on this tree has shown the checker
