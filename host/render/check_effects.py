@@ -157,7 +157,7 @@ def split_args(s):
 def gated_bodies(text):
     """[(body_name, effect_name)] from hb_effect_run_gated(effect, target, authority, source, body, ctx, out).
 
-    Q586: the authority became an argument, so the body moved one place right. Which shape a call is in is read
+    Q586 closed: the authority became an argument, so the body moved one place right. Which shape a call is in is read
     from the argument itself - an authority is spelled HB_AUTH_* and nothing else in that position is - rather than
     from the argument count, so a call site that forgot the authority is still parsed as the old shape and fails
     the check that every effect has a decision call site."""

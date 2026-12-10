@@ -193,7 +193,7 @@ static bool console_pin_ok(void)
         printf("refused: the console is locked - unlock <pin> first\n");
         return false;
     }
-    /* Q586: the person at the lead has proved presence by unlocking, and the gate reads that proof from the lock
+    /* Q586 closed: the person at the lead has proved presence by unlocking, and the gate reads that proof from the lock
      * rather than from this function's word. */
     hb_lock_presence_note();
     return true;
@@ -247,7 +247,7 @@ static bool console_write(const char *name, hb_effect_body_fn body, void *ctx)
 /* The two console commands whose authority is the person at the lead rather than an engagement call
  * console_write_effect() with HB_AUTH_NONE directly, and not through a wrapper: a wrapper is an indirection a
  * checker cannot follow, and check_effects.py said so within a minute of it existing (method rule 8). The gate
- * re-derives the presence from the lock, not from the call site's word (Q586). */
+ * re-derives the presence from the lock, not from the call site's word (Q586 closed). */
 
 /* Row 11p: the install path's refusal says "Replacing the trusted key is a separate action, from Settings or the
  * console", so the console has to have it. The key is read from inbox/trust.pem on the card, the same file the

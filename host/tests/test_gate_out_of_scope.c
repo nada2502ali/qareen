@@ -30,7 +30,7 @@
 #include "hb_crypto.h"
 #include "hb_evidence.h"
 
-/* Q586: the gate re-derives presence from the lock, and this suite asks what the record says about a refused
+/* Q586 closed: the gate re-derives presence from the lock, and this suite asks what the record says about a refused
  * target. The lock is a neighbour with its own suites; the presence it would report is not what is under test
  * here, and saying so is better than linking a module whose state this suite never sets. */
 void hb_lock_presence_note(void) { }

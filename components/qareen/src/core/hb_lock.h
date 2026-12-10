@@ -32,7 +32,7 @@ bool hb_lock_verify(const char *pin);
 
 /* Presence: a PIN was verified on this device inside the window. A presence-proved effect re-derives this
  * instead of taking a caller's word for it - the label a caller names is what it believes it can offer, and the
- * gate is the thing that checks the belief (method rule 9, Q586). */
+ * gate is the thing that checks the belief (method rule 9, Q586 closed). */
 #define HB_LOCK_PRESENCE_WINDOW_MS 120000u
 void hb_lock_presence_note(void);
 bool hb_lock_presence_proved(uint32_t window_ms);

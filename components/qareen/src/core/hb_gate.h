@@ -129,7 +129,7 @@ typedef struct {
      * effect has no target", which made the scope's CIDR check unreachable for every effect that
      * passes zero - which was all of them. */
     bool target_named;
-    /* Q586: presence, re-derived from live state by hb_gate_check_target(). A presence-proved effect used to be
+    /* Q586 closed: presence, re-derived from live state by hb_gate_check_target(). A presence-proved effect used to be
      * asked with a scope token by the one runner every caller goes through, which refused it on a device with no
      * engagement and would have recorded an authority the effect does not take. The caller names what it can
      * offer; this is the fact the gate compares that name against. */

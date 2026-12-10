@@ -1,6 +1,6 @@
 // deps: ../../components/qareen/src/core/hb_gate.c ../../components/qareen/src/core/hb_gate_record.c ../../components/qareen/src/core/hb_scope.c ../../components/qareen/src/core/hb_token.c ../../components/qareen/src/core/hb_lock.c ../tests/stub_hal.c ../tests/stub_log.c
 // libs: mbedcrypto
-// Q586: the gate re-derives presence instead of believing a label, and presence ends when it ends.
+// Q586 closed: the gate re-derives presence instead of believing a label, and presence ends when it ends.
 //
 // This suite runs the REAL hb_gate_check_target() against the REAL lock. The scope, the token and the permission
 // bits are stubs on purpose: the device under test is a device with no engagement, which is the state the defect
@@ -44,7 +44,7 @@ void hb_lock_presence_age_for_test(uint32_t ms);
 
 int main(void)
 {
-    /* 1. Presence proved, then the effect: allowed. This is the branch Q586 could not reach, because the runner
+    /* 1. Presence proved, then the effect: allowed. This is the branch Q586 closed could not reach, because the runner
      * asked for a scope token and the scope stage refused it. */
     hb_lock_presence_note();
     expect("presence proved allows a presence effect",
