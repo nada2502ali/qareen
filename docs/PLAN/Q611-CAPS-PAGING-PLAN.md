@@ -55,3 +55,30 @@ against a second navigation model is protecting.
 Scenes: `08-capabilities-gated` and `-refused` render page 1; `HB_CAPS_PAGE=n` selects another page for the harness,
 the same knob shape the mission split uses (`HB_MISSION_PAGE`). The sweep's per-page expectations read the counter
 from the frame, so a page count that drifts shows up as a diff rather than as a silent second page nobody renders.
+
+## Built, measured, and stopped: the paragraph page
+
+The pager was built and taken out again in the same run, because it lands on one case that is a decision and not an
+implementation detail. What it did, measured on the frames before it was reverted:
+
+* The detail pages page with a derived count: `1/4` to `4/4` on the cardputer for C31, `1/3` for C17, `1/2` on each
+  170 px board and on the t-deck, the counter riding with the state word so the claim's name is never shortened.
+* Every page measured hidden 0 except one: C31's WHY paragraph is about 205 px on the cardputer and its page holds
+  103. A paragraph is a single label, so the packer gives it a page of its own and that page hides 102 px.
+* That page is body-scroll, but LVGL draws **no scrollbar** for it - the frame's pixels carry no bar-coloured column
+  at all - so `check_scrollbar.py` refuses it: "has 128 px below its box (two rows is 30) and draws no bar". The
+  surface was also recorded as `body` rather than `body-scroll`, because scrollability was decided after the measure
+  rather than before it.
+
+So the open question for the owner, with the three shapes it can take:
+
+1. **Split the paragraph across pages.** Correct for the reader, and it needs a text-splitting path this tree does not
+   have: a label drawn in two parts, measured in two parts, with the break inside a wrapped paragraph.
+2. **A named exception in the scrollbar check** for a page whose single visible child is taller than its container -
+   the page cannot show a bar for content it cannot scroll to a next page, and the reader is on a page with a
+   paragraph that runs off the bottom.
+3. **Cut the claim's WHY on the cardputer.** Not available: the standing rule is that copy does not move or shrink to
+   suit the instrument.
+
+Nothing of the pager is in the tree; the tree at `bae2d8c` renders 300 frames with 0 failures, and this document is
+the record so the next run starts from the measurement rather than from the build.
