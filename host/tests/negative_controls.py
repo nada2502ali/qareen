@@ -39,11 +39,20 @@ import tempfile
 # find the code it was written against must fail loudly, not pass by doing nothing.
 
 
+class PlantIneffective(Exception):
+    """A plant that could not be applied, or that stopped the harness compiling.
+
+    Neither is a verdict about the checker: the first says the code the plant was written against has moved, the
+    second says the plant tested the compiler. The run names it and carries on, because a control that ends the
+    run has reported on itself instead of on its subject - which is what happened to negative-controls-a, where a
+    plant broke obj/hb_input_indev.o and the whole gate stopped there."""
+
+
 def _sub(root, rel, old, new, count=1):
     p = root / rel
     s = p.read_text(encoding="utf-8")
     if old not in s:
-        raise SystemExit("plant anchor missing in %s: %r" % (rel, old[:70]))
+        raise PlantIneffective("plant anchor missing in %s: %r" % (rel, old[:70]))
     p.write_text(s.replace(old, new, count), encoding="utf-8")
 
 
@@ -156,7 +165,7 @@ def break_citations_closed_cited_live(root):
             num = "Q" + field
             break
     if num is None:
-        raise SystemExit("plant anchor missing: no closed row in closes.tsv")
+        raise PlantIneffective("plant anchor missing: no closed row in closes.tsv")
     _sub(root, rel, "static bool s_persist;",
          "static bool s_persist;  /* " + num + " is why this file is opened late */")
 
@@ -174,7 +183,7 @@ def break_citations_live_marked_closed(root):
             num = m.group(1)
             break
     if num is None:
-        raise SystemExit("plant anchor missing: no open row in register-open.txt")
+        raise PlantIneffective("plant anchor missing: no open row in register-open.txt")
     _sub(root, rel, "static bool s_persist;",
          "static bool s_persist;  /* " + num + " closed, the writer no longer holds the file */")
 
@@ -249,7 +258,7 @@ def break_chain_reload(root):
             del lines[i]
             (root / rel).write_text("".join(lines), encoding="utf-8")
             return
-    raise SystemExit("plant anchor missing: no chain_load() inside hb_evidence_verify")
+    raise PlantIneffective("plant anchor missing: no chain_load() inside hb_evidence_verify")
 
 
 def break_count_raise(root):
@@ -392,11 +401,11 @@ def break_user_key_undeclared(root):
     rel = "components/qareen/boards/manifests/t-embed-cc1101.json"
     p = root / rel
     if not p.exists():
-        raise SystemExit("plant anchor missing: %s" % rel)
+        raise PlantIneffective("plant anchor missing: %s" % rel)
     text = p.read_text(encoding="utf-8")
     out = re.sub(r'"user_key":\s*"-?\d+",?', "", text, count=1)
     if out == text:
-        raise SystemExit("plant anchor missing: no user_key in %s" % rel)
+        raise PlantIneffective("plant anchor missing: no user_key in %s" % rel)
     p.write_text(out, encoding="utf-8")
 
 
@@ -459,6 +468,14 @@ def break_guard_order(root):
         "    if (n > HB_PLANT_MAX) return -1;\n    return 0;\n}\n"), encoding="utf-8")
 
 
+def break_lock_back(root):
+    """The back guard asks whether a PIN exists instead of whether the lock page is up - the Q668 defect, put
+    back in one line. The checker reads the frame the harness draws, so the copy rebuilds its harness."""
+    _sub(root, "components/qareen/src/ui/hb_ui.c",
+         "    if (hb_ui_lock_is_up()) return;", "    if (hb_lock_is_set()) return;")
+    build_harness(root)
+
+
 def break_rostate(root):
     """The unhealthy case no longer shows its state row. The check reads a drawn frame, so the plant rebuilds
     the harness in the copy."""
@@ -467,7 +484,7 @@ def break_rostate(root):
     r = subprocess.run(["make", "-s", "render"], cwd=str(root / "host/render"), env=env,
                        capture_output=True, text=True)
     if not (root / "host/render/render").exists() or r.returncode != 0:
-        raise SystemExit("plant could not rebuild the harness: %s" % r.stderr[-200:])
+        raise PlantIneffective("plant could not rebuild the harness: %s" % r.stderr[-200:])
 
 
 def break_typed_gate(root):
@@ -501,7 +518,7 @@ def _rebuild_render(root):
     r = subprocess.run(["make", "-s", "render"], cwd=str(root / "host/render"), env=env,
                        capture_output=True, text=True)
     if r.returncode != 0 or not (root / "host/render/render").exists():
-        raise SystemExit("plant could not rebuild the harness: %s" % r.stderr[-200:])
+        raise PlantIneffective("plant could not rebuild the harness: %s" % r.stderr[-200:])
 
 
 def break_absence_proof(root):
@@ -526,7 +543,7 @@ def break_status_buffer(root):
             lines[i] = l.replace("status[24]", "status[16]").replace("status[32]", "status[16]")
             (root / rel).write_text("".join(lines), encoding="utf-8")
             return
-    raise SystemExit("plant anchor missing: no char status[ in screen_boot.c")
+    raise PlantIneffective("plant anchor missing: no char status[ in screen_boot.c")
 
 
 def fix_state_sentences(root):
@@ -591,6 +608,7 @@ CONTROLS = {
     "check_build_gen.py": {"fix": None, "break": break_build_gen},
     "check_guard_order.py": {"fix": None, "break": break_guard_order},
     "check_rostate.py": {"fix": None, "break": break_rostate},
+    "check_lock_back.py": {"fix": None, "break": break_lock_back},
     "check_token_display.py": {"fix": None, "break": break_token_display},
     "check_auth_record.py": {"fix": None, "break": break_auth_record},
     "check_chain_reload.py": {"fix": None, "break": break_chain_reload},
@@ -655,14 +673,20 @@ def run_checker(tree, name):
     # the copy under test. build_flags, status_buffer and state_sentences are drop-only, and their controls are
     # as real as the tree's.
     path = tree / "host" / "tests" / name
+    cwd = str(tree)
     if not path.exists():
-        path = HERE / ("qareen-" + name)
+        render = tree / "host" / "render" / name
+        if render.exists():
+            # A render-side checker runs from host/render: check_lock_back.py runs ./render, and the binary is there.
+            path, cwd = render, str(tree / "host" / "render")
+        else:
+            path = HERE / ("qareen-" + name)
     if not path.exists():
         return 99, "no %s in the tree or the drop" % name
     env = dict(os.environ, QAREEN_ROOT=str(tree))
     # check_fields takes --list/--src flags and reads its own location; a positional tree is an argparse error.
     args = [] if name in TAKES_NO_TREE_ARG else [str(tree)]
-    p = subprocess.run([sys.executable, str(path)] + args, capture_output=True, text=True, env=env)
+    p = subprocess.run([sys.executable, str(path)] + args, capture_output=True, text=True, env=env, cwd=cwd)
     last = (p.stdout.strip().splitlines() or [""])[-1]
     return p.returncode, last
 
@@ -682,6 +706,12 @@ def copy_tree(tree, dest):
     gen = pathlib.Path(tree) / "build/esp-idf/qareen/gen"
     if gen.is_dir():
         shutil.copytree(gen, dest / "build/esp-idf/qareen/gen")
+    else:
+        # Silent when it was missing: the copy then failed deep inside a checker's compile with an undeclared
+        # identifier, which reads as "the checker is broken" when the truth is "the tree has no generated header".
+        # The header is a build artefact that a clean tree or a moved build/ does not have, so say which path.
+        raise SystemExit("tree has no generated harness header at %s: run `make -s render` in the tree first, "
+                         "the copies cannot build without it" % gen)
 
 
 def build_harness(dest):
@@ -694,7 +724,9 @@ def build_harness(dest):
     r = subprocess.run(["make", "-s", "render"], cwd=str(dest / "host" / "render"),
                        env=dict(os.environ, HB_ALLOW_DIRTY="1"), capture_output=True, text=True)
     if r.returncode != 0:
-        raise SystemExit("plant copy cannot build its harness: %s" % (r.stderr or r.stdout)[-400:])
+        # A plant that stops the harness compiling is not a control: the checker never ran, so the control did not
+        # run. The runner names the plant and carries on; it must not read as the checker failing to catch it.
+        raise PlantIneffective("plant copy cannot build its harness: %s" % (r.stderr or r.stdout)[-400:])
 
 
 # Directories this run made, so a run that is killed still takes them with it: timeout sends SIGTERM, and a killed
@@ -771,7 +803,24 @@ def main():
     tests = tree / "host" / "tests"
     if not tests.is_dir():
         sys.exit("negative_controls: no host/tests under %s" % tree)
+    # Decided 2026-12-10, before anything is measured: a plant test on an uncommitted tree measures something
+    # other than what is committed, and the mode changes the experiment - the same gate took four minutes on a
+    # dirty tree where it takes two on a clean one. It does not run there at all, and it says so with an exit code
+    # of its own so a runner can report UNRUN rather than green. Nothing below this line runs on a dirty tree,
+    # including the registry count, so a DIRTY run cannot be read as a statement about the controls.
+    if not tree_is_clean(tree):
+        print("negative_controls: DIRTY - the tree has uncommitted changes, so no control ran. A plant test on an "
+              "uncommitted tree measures something other than what is committed, and this gate is the one thing "
+              "that says whether a green number is worth anything. Commit first; exit 2 means UNRUN, not passed "
+              "and not failed.")
+        return 2
+    # Q678: the registry read only host/tests, so every checker under host/render - the ones the newest work
+    # rests on, check_lock_back.py among them - was outside its subject altogether. It covers both now, and the
+    # "control or a reason" rule applies to what it gained.
     present = sorted(p.name for p in tests.glob("check_*.py"))
+    render_dir = tree / "host" / "render"
+    present += sorted(p.name for p in render_dir.glob("check_*.py"))
+    present = sorted(set(present))
     # --only a,b runs a subset: a full run is longer than one tool call, and a harness that can only run whole is a
     # harness nobody can check in halves.
     only = None
@@ -825,7 +874,12 @@ def main():
     bad = 0
     for n in present:
         if n not in CONTROLS and n not in UNCONTROLLED:
-            print("FAIL unproven   %-34s no control registered and no reason recorded" % n)
+            # The old line read "no control registered and no reason recorded", which sounds like a statement
+            # about this checker's registry entry and is really a statement about the tree having more checkers
+            # than the registry covers. It says which one now, with both counts, because a sentence about the
+            # reporter was being read as a sentence about the subject.
+            print("FAIL unproven   %-34s not in the control registry: it holds %d checkers, the tree has %d, and "
+                  "nothing has shown this one can fail" % (n, len(CONTROLS), len(present)))
             bad = 1
         elif n in UNCONTROLLED:
             print("unproven        %-34s %s" % (n, UNCONTROLLED[n]))
@@ -837,10 +891,7 @@ def main():
     # One copy for the whole run, reset between plants. A tree with uncommitted changes cannot be reset to the state
     # it was copied in, so it keeps the old shape - a copy per plant - and says so, because a shared copy that
     # silently measured HEAD instead of the tree would be the worst of both.
-    shared = tree_is_clean(tree)
-    if not shared:
-        print("negative_controls: the tree has uncommitted changes, so each plant gets its own copy "
-              "(a shared copy resets to HEAD and would not be this tree)")
+    shared = True
     tmpdir = tempfile.mkdtemp(prefix="nc-")
     MADE.append(tmpdir)
     tmp = pathlib.Path(tmpdir)
@@ -871,7 +922,12 @@ def main():
                 else:
                     d = tmp / ("g-" + name)
                     copy_tree(tree, d)
-                spec["fix"](d)
+                try:
+                    spec["fix"](d)
+                except PlantIneffective as e:
+                    print("plant ineffective, control did not run: %-30s %s" % (name, e))
+                    bad = 1
+                    continue
                 g_rc, g_last = run_checker(d, name)
                 g_where = "plant"
             # red direction
@@ -887,9 +943,15 @@ def main():
                     else:
                         d = tmp / ("r-%s-%d" % (name, k))
                         copy_tree(tree, d)
-                    br(d)
-                    if spec.get("build"):
-                        build_harness(d)
+                    try:
+                        br(d)
+                        if spec.get("build"):
+                            build_harness(d)
+                    except PlantIneffective as e:
+                        print("plant ineffective, control did not run: %-30s %s" % (name, e))
+                        bad = 1
+                        r_rc, r_last, r_where = 1, "", "no plant"
+                        continue
                     rc, last = run_checker(d, name)
                     if rc == 0:
                         r_rc, r_last = 0, last
@@ -912,7 +974,16 @@ def main():
             g = subprocess.run(spec["cmd"], cwd=str(tree / spec["cwd"]), env=env, capture_output=True, text=True)
             d = tmp / "gate"
             copy_tree(tree, d)
-            spec["break"](d)
+            try:
+                spec["break"](d)
+            except PlantIneffective as e:
+                # The checker loop below learned this and this loop did not: a plant that cannot rebuild the copy
+                # stopped the whole run with a traceback, so the controls after it never ran and the gate read as a
+                # crash rather than as a plant that did not land. Name it, record it as not run, carry on.
+                print("plant ineffective, control did not run: %-30s %s" % (name, e))
+                bad = 1
+                shutil.rmtree(d, ignore_errors=True)
+                continue
             r = subprocess.run(spec["cmd"], cwd=str(d / spec["cwd"]), env=env, capture_output=True, text=True)
             if g.returncode == 0 and r.returncode != 0:
                 print("control holds   %-34s green on tree, red on plant" % name)

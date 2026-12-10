@@ -7,7 +7,7 @@ SRC_LVGL := $(if $(wildcard $(LVGL_SRC_DIR)),$(shell find $(LVGL_SRC_DIR) -name 
 SRC_HB := $(filter-out ../../components/qareen/src/ui/hb_display.c,$(wildcard ../../components/qareen/src/ui/*.c)) \
           $(wildcard ../../components/qareen/src/ui/fonts/*.c) $(wildcard ../../components/qareen/src/apps/*.c) \
           ../../components/qareen/src/core/hb_bootid.c ../../components/qareen/src/core/hb_bootline.c ../../components/qareen/src/core/hb_sys.c ../../components/qareen/src/core/hb_time.c ../../components/qareen/src/core/hb_log.c ../../components/qareen/src/core/hb_app.c ../../components/qareen/src/core/hb_scope.c ../../components/qareen/src/core/hb_gate.c ../../components/qareen/src/core/hb_gate_record.c ../../components/qareen/src/core/hb_token.c ../../components/qareen/src/core/hb_trust.c ../../components/qareen/src/core/hb_scanwin.c ../../components/qareen/src/core/hb_event.c ../../components/qareen/src/core/hb_effect.c ../../components/qareen/src/core/hb_claim.c ../../components/qareen/src/core/hb_claims.c ../../components/qareen/src/core/hb_ckpt.c ../../components/qareen/src/core/hb_rsn.c ../../components/qareen/src/core/hb_caps.c ../../components/qareen/src/core/hb_detect.c ../../components/qareen/src/core/hb_findings.c ../../components/qareen/src/core/hb_baseline.c ../../components/qareen/src/core/hb_bootfault.c ../../components/qareen/src/core/hb_pinmap.c ../../components/qareen/src/core/hb_seal_key_names.c \
-          ../../components/qareen/interfaces/hb_hal_input_serial.c ../../components/qareen/interfaces/hb_hal_host.c ../../components/qareen/interfaces/hb_hal_pins.c ../../components/qareen/interfaces/hb_board_claims.c ../../components/qareen/interfaces/hb_radio.c ../../components/qareen/boards/hb_board_profile.c
+          ../../components/qareen/src/core/hb_pn532.c ../../components/qareen/interfaces/hb_hal_input_serial.c ../../components/qareen/interfaces/hb_hal_host.c ../../components/qareen/interfaces/hb_hal_pins.c ../../components/qareen/interfaces/hb_board_claims.c ../../components/qareen/interfaces/hb_radio.c ../../components/qareen/boards/hb_board_profile.c
 SRC_HOST := stubs.c stubs_time.c main_render.c ../../host/port/rtos_host.c ../../host/port/hb_host_display.c
 OBJ := $(patsubst %.c,obj/%.o,$(notdir $(SRC_LVGL) $(SRC_HB) $(SRC_HOST)))
 vpath %.c $(if $(wildcard $(LVGL_SRC_DIR)),$(shell find $(LVGL_SRC_DIR) -type d)) ../../host/port ../../components/qareen/src/ui ../../components/qareen/src/ui/fonts ../../components/qareen/src/apps ../../components/qareen/src/core ../../components/qareen/interfaces ../../components/qareen/boards .
@@ -79,6 +79,11 @@ CFLAGS_LOCK := $(CFLAGS) -DHB_REAL_LOCK -I$(MBED_BUILD)/include -I$(MBED_SRC)/in
 render-real: $(OBJL) $(MBED_LIB)
 	$(CC) -o render-real $(OBJL) $(MBED_LIB) -lm
 
+# Q662: the archive the mbedcrypto suites link against was built only as a prerequisite of the crypto
+# renders, so a run that called `make tests` on its own skipped every one of those suites - and a skip
+# fails the run. This target is what CI calls before the suites.
+mbedcrypto: $(MBED_LIB)
+
 $(MBED_LIB):
 	cmake -S $(MBED_SRC) -B $(MBED_BUILD) -DENABLE_TESTING=Off -DENABLE_PROGRAMS=Off \
 	  -DCMAKE_BUILD_TYPE=Release && make -C $(MBED_BUILD) -j8 mbedcrypto
@@ -148,6 +153,7 @@ GATES := \
   back="python3 check_back.py --selftest" \
   effects="python3 check_effects.py --selftest" \
   render="$(MAKE) -s render" \
+  suites="$(MAKE) -s suites" \
   bars="sh check_bars.sh" \
   stubs="python3 ../tests/check_stubs.py" \
   hooks="python3 ../tests/check_hooks.py" \
@@ -171,6 +177,7 @@ GATES := \
   queue="python3 ../tests/check_queue.py" \
   release="python3 ../tests/check_release.py" \
   tests="python3 ../tests/check_tests.py" \
+  lock-back="python3 check_lock_back.py" \
   console="python3 ../tests/check_console.py" \
   ungated="python3 ../tests/check_ungated.py" \
   protected="python3 ../tests/check_protected.py" \
@@ -250,25 +257,16 @@ GATE_TIMEOUT ?= 900
 # ninety-second suite run, and a single invocation here is cut at 119 seconds: the two halves are run
 # as two commands, and the gate half is docs-check, which runs the same list through the same loop.
 suites:
-	@$(MAKE) -s tests GATES=
+	@$(MAKE) -s tests GATES_RUN=
+
+# The gate half is run by host/tools/gates/run.py and by nothing else: a number that can come from two
+# loops is a number whose provenance has to be asked about, which is how "50 of 50" was a count of the
+# lines that ran rather than of the set (Q676). GATES_RUN= is the suites-only path.
+GATES_RUN ?= --all
 
 tests: $(GEN_DIR)/hb_build.h
-	@rc=0; gtotal=0; gok=0; gfailed=""; \
-	for g in $(GATES); do \
-	  name=$${g%%=*}; cmd=$${g#*=}; gtotal=$$((gtotal+1)); \
-	  out=$$(timeout $(GATE_TIMEOUT) sh -c "$$cmd" 2>&1); st=$$?; \
-	  last=$$(printf '%s\n' "$$out" | grep -v '^[[:space:]]*$$' | tail -1); \
-	  if [ $$st -ne 0 ]; then \
-	    fl=$$(printf '%s\n' "$$out" | grep -i 'FAIL' | tail -1); \
-	    [ -n "$$fl" ] && last=$$fl; \
-	  fi; \
-	  if [ $$st -eq 0 ]; then \
-	    gok=$$((gok+1)); printf 'gate %-10s ok       %s\n' "$$name" "$$last"; \
-	  else \
-	    rc=1; gfailed="$$gfailed $$name"; printf 'gate %-10s FAILED   %s\n' "$$name" "$$last"; \
-	  fi; \
-	done; \
-	if [ $$gtotal -eq 0 ] && [ -z '$(TEST_SRC)' ]; then rc=1; gfailed="$$gfailed (none)"; printf 'gate %-10s FAILED   no gates to run - an empty gate set is not a pass\n' "(none)"; fi; \
+	@rc=0; \
+	if [ -n '$(GATES_RUN)' ]; then python3 ../../host/tools/gates/run.py $(GATES_RUN) --timeout $(GATE_TIMEOUT) || rc=1; fi; \
 	mkdir -p /tmp/hb-tests; \
 	set -- $(TEST_SRC); total=$$#; ran=0; failed=0; skipped=0; bad=""; \
 	for t in $(TEST_SRC); do \
@@ -308,12 +306,11 @@ tests: $(GEN_DIR)/hb_build.h
 	done; \
 	[ $$total -gt 0 ] || { echo "tests: the runner was given an empty suite list - 0 of 0 is not a pass"; rc=1; }; \
 	[ $$failed -eq 0 ] || rc=1; \
-	[ -n "$$gfailed" ] || gfailed=" none"; \
 	[ -n "$$bad" ] || bad=" none"; \
-	printf 'tests: gates %d of %d ok; failed:%s\n' "$$gok" "$$gtotal" "$$gfailed"; \
 	[ $$skipped -eq 0 ] || printf 'tests: %d suite(s) skipped - a skip is a missing dependency, not evidence, and this run is not a pass because of it\n' $$skipped; \
 	printf 'tests: suites %d of %d ran, %d failed, %d skipped; failed:%s\n' \
 	  "$$ran" "$$total" "$$failed" "$$skipped" "$$bad"; \
+	python3 ../tests/runlist.py --excluded-summary; \
 	exit $$rc
 
 # The register page is generated, so a hand edit to it is a defect and the check

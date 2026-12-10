@@ -86,6 +86,13 @@ typedef enum {
      * printed both as one sentence - so a person holding a tag against a reader that answers on I2C was told "no tag"
      * when the firmware never sent a poll. C14 is a STUB and this is the code that says so. */
     HB_ERR_NOT_IMPL = -54,
+    /* Q576's other half: the reader answered and the field is empty. That is not a failure of the
+     * poll and it is not "this build cannot poll" - it is the one answer a person holding no tag
+     * should get, and the sentence they act on is different from both others. */
+    HB_ERR_NO_TAG = -55,
+    /* The reader was detected on the bus and did not answer inside the window: a wiring, power or
+     * baud fact, and not the same as no reader at all. */
+    HB_ERR_READER = -56,
     HB_ERR_CAP_ROOM = -32,
     /* Q198 closed: these four were -28..-31, three of which were already taken, so "these bytes are
      * not what they claim" and "this record already exists" were the same integer. -40..-43
@@ -161,6 +168,8 @@ static inline const char *hb_result_name(hb_result_t r)
     case HB_ERR_CAP_HASH:            return "the bytes do not hash to the hash they carry";
     case HB_ERR_CARD_READ:           return "the card could not be read";
     case HB_ERR_NOT_IMPL:            return "not implemented in this build";
+    case HB_ERR_NO_TAG:              return "no tag in the field";
+    case HB_ERR_READER:              return "the reader did not answer";
     case HB_ERR_CAP_ROOM:            return "a capture field does not fit its buffer";
     case HB_ERR_CHAIN_UNLISTED:      return "an artifact no index line names";
     case HB_ERR_CHAIN_UNSIGNED:      return "no signed head says this device produced these";

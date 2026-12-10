@@ -71,14 +71,26 @@ jobs:
             --flash_mode dio --flash_freq 80m --flash_size ${{ matrix.mb }}MB @flash_args
           ls -l qareen-factory-${{ matrix.mb }}mb.bin qareen.bin
 
+      - name: Name every image for the flash class it is for
+        shell: bash
+        # Three rows build the same board for three partition tables, and each row wrote qareen.bin,
+        # bootloader.bin and partition-table.bin under those names. The release job then had three
+        # files called qareen.bin in one directory: the tag's first publish uploaded one and stopped
+        # with "Not Found ... delete-a-release-asset", because it tried to replace a duplicate the
+        # API had never been given. A class is part of an image's name here, not a folder nobody sees.
+        run: |
+          mkdir -p dist
+          mb=${{ matrix.mb }}
+          cp build/qareen-factory-${mb}mb.bin "dist/qareen-factory-${mb}mb.bin"
+          cp build/qareen.bin "dist/qareen-${mb}mb.bin"
+          cp build/bootloader/bootloader.bin "dist/bootloader-${mb}mb.bin"
+          cp build/partition_table/partition-table.bin "dist/partition-table-${mb}mb.bin"
+          ls -l dist
+
       - uses: actions/upload-artifact@v4
         with:
           name: qareen-${{ env.QAREEN_VER }}-${{ matrix.mb }}mb
-          path: |
-            build/qareen-factory-${{ matrix.mb }}mb.bin
-            build/qareen.bin
-            build/bootloader/bootloader.bin
-            build/partition_table/partition-table.bin
+          path: dist/*.bin
 
   release:
     needs: build
@@ -86,20 +98,79 @@ jobs:
     runs-on: ubuntu-22.04
     permissions:
       contents: write
+      # The site is published from main, not from this tag: the github-pages environment refuses a
+      # tag ref. So the release job asks the pages workflow to run on main once the release exists,
+      # which is the only thing that makes a tag end in a deployed site without a click.
+      actions: write
     steps:
+      # The board table is what says which flash class each board is, so the metadata written below
+      # can name a board rather than an image. It is read from main, which is where the site is
+      # published from, so the two cannot disagree about which board takes which class.
+      - uses: actions/checkout@v5
+        with:
+          ref: main
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
+      - name: Write the release metadata the page reads
+        # site/release.json is written here, from the images this run built, and travels as a release
+        # asset. It used to be a static file in the tree with an empty "files" and a null date, so the
+        # confirmation panel said "not published" beside a version it could read. Keyed by board id:
+        # every board's image is a different file, and one board's checksum on another board's row is
+        # a claim about a file the person is not about to write.
+        run: |
+          set -euo pipefail
+          python3 - "$GITHUB_REF_NAME" <<'PY'
+          import hashlib, json, pathlib, subprocess, sys
+          boards = json.load(open("site/boards.json"))["boards"]
+          by_name = {}
+          for f in pathlib.Path("artifacts").rglob("*.bin"):
+              by_name.setdefault(f.name, f)
+          files = {}
+          for b in boards:
+              if b.get("status") != "available":
+                  continue
+              name = "qareen-factory-%dmb.bin" % b["flash_mb"]
+              f = by_name.get(name)
+              if f is None:
+                  print("release.json: no %s for %s, so it gets no checksum" % (name, b["id"]))
+                  continue
+              files[b["id"]] = {"bytes": f.stat().st_size,
+                                "sha256": hashlib.sha256(f.read_bytes()).hexdigest()}
+          # The tag arrives as an argument: a heredoc quoted with 'PY' passes its body through
+          # without shell expansion, so a ${GITHUB_REF_NAME} written in here reached this script as
+          # those literal characters and the release published a version string of "${GITHUB_REF_NAME}".
+          tag = sys.argv[1]
+          ver = tag[1:] if tag.startswith("v") else tag
+          date = subprocess.run(["date", "-u", "+%Y-%m-%d"], capture_output=True, text=True).stdout.strip()
+          out = {"version": ver, "date": date, "notes": [], "files": files}
+          pathlib.Path("site/release.json").write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")
+          print(pathlib.Path("site/release.json").read_text())
+          PY
       - name: Publish the release assets
         uses: softprops/action-gh-release@v2
         with:
-          files: artifacts/**/*.bin
+          files: |
+            artifacts/**/*.bin
+            site/release.json
           body: |
             Built by the `build` workflow from `${{ github.sha }}` with the pinned
             ESP-IDF v5.5.6.
 
-            - `qareen-factory.bin`: the merged image. Flash it at offset 0.
-            - `qareen.bin`: the OTA application image.
+            Every image is named for the flash class it is for, because the partition table is
+            compiled in and the classes are not interchangeable:
+
+            - `qareen-factory-<N>mb.bin`: the merged image for an N MB part. Flash it at offset 0.
+            - `qareen-<N>mb.bin`: the OTA application image for the same class.
+            - `bootloader-<N>mb.bin`, `partition-table-<N>mb.bin`: the pieces, for a manual flash.
+
+            The site at https://nada2502ali.github.io/qareen/ fetches the class each board declares
+            and refuses an image whose header names another class.
+
+      - name: Ask the site to publish this release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --ref main
 
             Compile-verified only. No Qareen image has run on Qareen hardware
             yet. `docs/CLAIMS.md` says which features are UNPROVEN and which are

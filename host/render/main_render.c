@@ -2553,8 +2553,10 @@ int main(int argc, char **argv)
     // for this board's profile. Nothing here sends CLICKED itself, which is the point - the probes that do prove the
     // widget works, not that a person can reach it.
     if (argc > 1 && !strcmp(argv[1], "backlocked")) {
-        /* Q581 closed: what hb_ui_back() does while the lock is set. Any caller that reaches back while locked must leave
-         * the lock where it is; a fall-through to the launcher is the lock being left without the PIN. */
+        /* Q668 closed: both directions, because the defect was a guard that answered a different question and only one of
+         * these two cases can see that. A PIN is set in both. On the lock the frame must not change and the lock
+         * must still be up; in a running app back must leave the app for the launcher, which is the case the old
+         * guard broke - hb_lock_is_set() is true there too, so back returned early and the person was stuck. */
         hb_ui_show_home();
         settle(200);
         (void)hb_lock_set("1234");
@@ -2563,8 +2565,25 @@ int main(int argc, char **argv)
         const uint32_t before = fb_hash();
         hb_ui_back();
         settle(200);
-        printf("backlocked|locked=%s|frame=%s\n", hb_lock_is_set() ? "yes" : "no",
+        printf("backlocked|case=lock|pin=%s|up=%s|frame=%s\n",
+               hb_lock_is_set() ? "set" : "none", hb_ui_lock_is_up() ? "yes" : "no",
                fb_hash() == before ? "unchanged" : "changed");
+
+        /* the same PIN, no lock page: an app is running and back has to work */
+        hb_ui_unlock_done();
+        settle(200);
+        hb_ui_open_app("logs");
+        settle(200);
+        const char *was = hb_ui_current_app();
+        char app_before[24];
+        snprintf(app_before, sizeof app_before, "%s", was ? was : "");
+        const uint32_t app_frame = fb_hash();
+        hb_ui_back();
+        settle(200);
+        printf("backlocked|case=app|pin=%s|up=%s|before='%s'|after='%s'|frame=%s\n",
+               hb_lock_is_set() ? "set" : "none", hb_ui_lock_is_up() ? "yes" : "no",
+               app_before, hb_ui_current_app(),
+               fb_hash() == app_frame ? "unchanged" : "changed");
         return 0;
     }
 

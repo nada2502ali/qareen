@@ -21,6 +21,7 @@
     </a>
     <nav id="nav">
       <a href="index.html" aria-current="page">Home</a>
+      <a href="sim.html">Simulator</a>
       <a href="flasher.html">Flasher</a>
       <a href="https://github.com/nada2502ali/qareen">GitHub</a>
       <a href="https://github.com/nada2502ali/qareen/blob/main/docs/FLASHING.md">Docs</a>
@@ -60,10 +61,9 @@
         <div class="block">
           <span class="num">02</span>
           <h3>It reports what is wired</h3>
-          <p>A board probe and a HAL that names the panel, the sensors, the storage and the radio, with
-            one owner of the radio at a time. Where hardware is missing the screen says so instead of
-            drawing a plausible value, and a probe that fails falls back to a safe profile rather than
-            rebooting.</p>
+          <p>A hardware abstraction layer that names the panel, the sensors, the storage and the
+            radio, with one owner of the radio at a time. Where hardware is missing the screen says so
+            instead of drawing a plausible value. None of it has run on a board.</p>
         </div>
         <div class="block">
           <span class="num">03</span>
@@ -78,10 +78,10 @@
 
   <section class="cta">
     <div class="wrap">
-      <h2>Flash a board from the browser.</h2>
-      <p class="lede">WebSerial, no toolchain, no drivers beyond the USB serial one. Six boards in
-        the picker, an image built for each flash class, and a page that shows you what it would
-        write before it writes it.</p>
+      <h2>Flash the LilyGo T-Embed CC1101 from the browser.</h2>
+      <p class="lede">WebSerial, no toolchain, no drivers beyond the USB serial one. One board, one
+        image, and a page that names the board and shows you what it would write before it writes
+        it.</p>
       <a class="button" href="flasher.html">Open the flasher</a>
     </div>
   </section>
@@ -103,3 +103,4 @@
 <script src="nav.js"></script>
 </body>
 </html>
+

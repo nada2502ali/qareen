@@ -152,7 +152,7 @@ static void test_q417_zero_target(void)
     }
 }
 
-/* Q654: every authority is one bit, and no two share a bit. The gate intersects an authority with an
+/* Q654 closed: every authority is one bit, and no two share a bit. The gate intersects an authority with an
  * effect's row, so a value with extra bits set still intersects and still allows - which is why the
  * mutation run found HB_AUTH_MANAGEMENT_TOKEN = -1u << 1 surviving every vector above. Nothing here
  * asked what the constants are, only what the gate decided. */

@@ -1,93 +1,21 @@
 {
- "site": "Qareen install",
- "updated": "2026-12-10",
- "note": "The partition table is compiled in, so the flash size decides which boards run an image, not the board name. One 16 MB image serves every 16 MB board; the board itself is picked at boot by probe, with the safe profile as the fallback. A board appears as available only when a merged factory image for it exists in the release the site was built from. A board is placed on the page only when the release carries an image built for its own flash class; the deploy step refuses a board whose class has no image rather than handing it the nearest one.",
- "boards": [
-  {
-   "id": "t-embed-cc1101",
-   "maker": "LilyGo",
-   "name": "LilyGo T-Embed CC1101",
-   "short": "T-Embed CC1101",
-   "panel": "ST7789 170x320",
-   "claims": "CC1101, PN532, encoder",
-   "profile": "CONFIG_HB_BOARD_T_EMBED_CC1101",
-   "status": "available",
-   "manifest": "boards/t-embed-cc1101/manifest.json",
-   "note": "One 16 MB image serves this board and the other three LilyGo boards in this list; the board is recognised when it boots.",
-   "download_mode": "Hold BOOT (the encoder's centre press), press and release RST, then release BOOT.",
-   "flash_mb": 16
-  },
-  {
-   "id": "t-embed",
-   "maker": "LilyGo",
-   "name": "LilyGo T-Embed",
-   "short": "T-Embed",
-   "panel": "ST7789 170x320",
-   "claims": "encoder, SD, battery, no radio",
-   "profile": "CONFIG_HB_BOARD_T_EMBED",
-   "status": "available",
-   "manifest": "boards/t-embed/manifest.json",
-   "note": "One 16 MB image serves this board and the other three LilyGo boards in this list; the board is recognised when it boots.",
-   "download_mode": "Hold BOOT (the encoder's centre press), press and release RST, then release BOOT.",
-   "flash_mb": 16
-  },
-  {
-   "id": "t-deck",
-   "maker": "LilyGo",
-   "name": "LilyGo T-Deck",
-   "short": "T-Deck",
-   "panel": "ST7789 320x240",
-   "claims": "SX1262, I2C keyboard, trackball",
-   "profile": "CONFIG_HB_BOARD_T_DECK",
-   "status": "available",
-   "manifest": "boards/t-deck/manifest.json",
-   "note": "One 16 MB image serves this board and the other three LilyGo boards in this list; the board is recognised when it boots.",
-   "download_mode": "Hold the trackball's centre button (BOOT = GPIO0), press and release RST, then release BOOT.",
-   "flash_mb": 16
-  },
-  {
-   "id": "t-display-s3",
-   "maker": "LilyGo",
-   "name": "LilyGo T-Display S3",
-   "short": "T-Display S3",
-   "panel": "ST7789 170x320, 8-bit parallel",
-   "claims": "parallel panel bus",
-   "profile": "CONFIG_HB_BOARD_T_DISPLAY_S3",
-   "status": "available",
-   "manifest": "boards/t-display-s3/manifest.json",
-   "note": "One 16 MB image serves this board and the other three LilyGo boards in this list; the board is recognised when it boots.",
-   "download_mode": "Hold BOOT, press RST, release BOOT.",
-   "flash_mb": 16
-  },
-  {
-   "id": "safe-s3",
-   "maker": "Generic",
-   "name": "Generic ESP32-S3 (safe profile)",
-   "short": "ESP32-S3 (safe profile)",
-   "panel": "none, serial log only",
-   "claims": "nothing beyond the SoC",
-   "profile": "CONFIG_HB_BOARD_SAFE_S3",
-   "status": "available",
-   "manifest": "boards/safe-s3/manifest.json",
-   "note": "This image draws nothing. The screen stays off until the board is recognised, and on a board it cannot recognise it never comes on. This is the fallback, not a screen.",
-   "download_mode": "Standard BOOT and RST pair - this is not a board but the fallback profile for any ESP32-S3 the probe does not recognise, and it draws nothing on screen by design.",
-   "flash_mb": 4,
-   "note_fact": "This image draws nothing: the screen stays off until the board is recognised, and on a board it cannot recognise it never comes on. This is the fallback, not a screen."
-  },
-  {
-   "id": "cardputer",
-   "maker": "M5Stack",
-   "name": "M5Stack Cardputer",
-   "short": "Cardputer",
-   "panel": "ST7789V2 240x135",
-   "claims": "56-key matrix keyboard",
-   "profile": "CONFIG_HB_BOARD_CARDPUTER",
-   "status": "available",
-   "manifest": "boards/cardputer/manifest.json",
-   "note": "One 8 MB image serves this board; it is the only 8 MB class in the tree, and its partition table has no storage volume, so the evidence record cannot be written to a card on this board.",
-   "download_mode": "Set the side power switch to OFF, then hold G0 while you plug in USB-C and release it once the board is powered - M5Stack's own sequence for this board.",
-   "flash_mb": 8,
-   "note_fact": "Its partition table has no storage volume, so the evidence record cannot be written to a card on this board."
-  }
- ]
+  "site": "Qareen install",
+  "updated": "2026-12-10",
+  "note": "One image is built and published: the merged 16 MB factory build for the LilyGo T-Embed CC1101. Nothing else has an image, and no image has run on hardware. The page names that board before anything is clicked, and it has no board picker: there is one board and one image.",
+  "boards": [
+    {
+      "id": "t-embed-cc1101",
+      "maker": "LilyGo",
+      "name": "LilyGo T-Embed CC1101",
+      "short": "T-Embed CC1101",
+      "panel": "ST7789 170x320",
+      "claims": "CC1101, PN532, encoder",
+      "profile": "CONFIG_HB_BOARD_T_EMBED_CC1101",
+      "status": "available",
+      "manifest": "boards/t-embed-cc1101/manifest.json",
+      "note": "16 MB flash, ST7789 170x320 panel, rotary encoder with a centre press. This is the board the published image was built for.",
+      "download_mode": "Hold BOOT (the encoder's centre press), press and release RST, then release BOOT.",
+      "flash_mb": 16
+    }
+  ]
 }

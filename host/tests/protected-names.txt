@@ -2,6 +2,11 @@
 # held the strings would be the leak it exists to prevent, and a reader who found this file would find them.
 # Normalise before hashing: lowercase, split on every non-alphanumeric boundary, join with single spaces -
 # so an account glued into a URL is its own candidate and cannot hide inside one long token.
-a668854d4ff9bf5ef09f8ee4d2fe5d5fe9d256b8e4a9caf97898071eab732942
-d7d9381c9678e657da54928e08a2e4c218c14286705c10cefec424cf45232e03
 d9e74c029533ec17fd27492ae06e32b9b23405cf8a0fab0b25d13b189441a41e
+# Narrowed 2026-12-10, deliberately, and the reason is here rather than in a commit message: two of the
+# three digests were the repository's own account and the account-plus-repository pair, and the page this
+# gate reads is served from that account's github.io address - the name is in the URL of every request, in
+# the address bar and in every link anyone copies, so removing the footer link would hide it from nobody
+# while removing the one link a visitor needs to find the source. The project is public by the owner's own
+# decision. The third digest is untouched and is what this gate now protects; a check that was narrowed
+# without a reason written down would be a silently relaxed gate, which is the shape this register records.

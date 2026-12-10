@@ -9,6 +9,22 @@ register is closed against the source, the host gates, CBMC or the fuzzer, and s
 These are the ones that stay open with no date, and this file is the answer to "is the
 firmware finished": not until each line below has a measurement beside it.
 
+## What a frame proves, and what it does not
+
+A frame is a 32-bit render of the real UI sources against a stubbed HAL with a 2 MB LVGL pool;
+it proves what a page looks like at a given offset on a given panel, and nothing about colour,
+memory or gesture on the device, which draws 16-bit.
+
+Three axes, and the harness reaches one of them. Colour: `host/render/lv_conf.h` sets
+`LV_COLOR_DEPTH 32` while the device runs 16-bit (`sdkconfig`), so a gradient, a dither or a
+banding artefact on the device is not in the picture. Memory: the pool is 2 MB on the host and
+the device's draw buffers are in PSRAM, so a frame cannot show an allocation that would fail on
+the part. Gesture: there is no finger here; a frame shows a state the harness put the page in,
+not a state a person reached.
+
+Any sentence in this tree that cites a frame as evidence has to live with that paragraph. Where
+one cannot, the citation is the defect, not the frame.
+
 Each entry: the finding, the exact thing to measure, and what a pass looks like. A
 measurement that is not written down here did not happen.
 

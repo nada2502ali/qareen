@@ -19,18 +19,13 @@ A handheld security platform for ESP32-S3 boards. It has never run on hardware.
 
 It also refuses: no jamming, no deauthentication, no credential capture, no flooding, no radio transmit. These are missing from the source, not hidden behind a setting.
 
-## The boards
+## The board
 
 | Board | What it is | Panel | Input |
 |---|---|---|---|
 | LilyGo T-Embed CC1101 | CC1101, PN532, encoder | ST7789 170x320 | Rotary knob |
-| LilyGo T-Embed | Same board, no radio | ST7789 170x320 | Rotary knob |
-| LilyGo T-Deck | SX1262 sub-GHz | ST7789 320x240 | Keyboard, trackball |
-| LilyGo T-Display S3 | Panel on a dev board | ST7789 170x320 | BOOT button |
-| M5Stack Cardputer | Keyboard handheld | ST7789V2 240x135 | 56-key keyboard |
-| Generic ESP32-S3 | Fallback, no panel | none | none |
 
-The board is probed at boot and its profile follows what answers. A board it cannot recognise falls back to the safe profile, which draws nothing.
+The image is built for the LilyGo T-Embed CC1101. No other board in the tree has a build or a test.
 
 ## Flash it
 
@@ -73,3 +68,4 @@ A signature against either one proves only that the signer held this repository,
 [The site](https://nada2502ali.github.io/qareen/) · [Claim register](docs/CLAIMS.md) · [Hardware verification](docs/HARDWARE-VERIFICATION.md) · [Gates](docs/GATES.md) · [Flashing](docs/FLASHING.md) · [Decisions](docs/DECISIONS.md) · [Lawful use](docs/LAWFUL-USE.md)
 
 `components/qareen` is the firmware, `main/` the entry point, `host/` the renderer and tests, `site/` the install page.
+

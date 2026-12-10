@@ -31,10 +31,17 @@ out=$(HB_BOARD=t-embed HB_HOLD_PRESS_MS=900 HB_HOLD_LOCKED=1 ./render hold 2>&1)
 frame=$(field "$out" frame)
 [ "$frame" = "unchanged" ] || { echo "hold: a hold on the lock screen changed the frame - the gesture fired while locked"; fail=1; }
 
-# 4. Q581 closed: hb_ui_back() itself must not leave the lock, whatever calls it.
+# 4. Q581 closed and Q668 closed: hb_ui_back() itself must not leave the lock, whatever calls it, and must
+# leave a running app. The probe reports both cases on its own lines, so the frame is read from the case it is
+# about: `field` takes the last match, and the last line here is the app case, whose frame is supposed to change -
+# read that way this check passed on a lock that was left and failed on a lock that held.
 out=$(HB_BOARD=t-embed ./render backlocked 2>&1)
-frame=$(field "$out" frame)
-[ "$frame" = "unchanged" ] || { echo "backlocked: hb_ui_back() while locked changed the frame - it left the lock without the PIN"; fail=1; }
+lock_frame=$(printf '%s\n' "$out" | sed -n 's/.*case=lock.*frame=\([a-z]*\).*/\1/p')
+app_frame=$(printf '%s\n' "$out" | sed -n 's/.*case=app.*frame=\([a-z]*\).*/\1/p')
+app_after=$(printf '%s\n' "$out" | sed -n "s/.*case=app.*after='\([^']*\)'.*/\1/p")
+[ "$lock_frame" = "unchanged" ] || { echo "backlocked: hb_ui_back() while locked reported frame='$lock_frame' - it left the lock without the PIN"; fail=1; }
+[ "$app_frame" = "changed" ] || { echo "backlocked: hb_ui_back() in a running app reported frame='$app_frame' - the probe drew nothing, so the lock case above proves nothing"; fail=1; }
+[ "$app_after" = "" ] || { echo "backlocked: hb_ui_back() in a running app left it at '$app_after', not the launcher"; fail=1; }
 
 [ "$fail" = 0 ] && echo "hold: 4 cases, short press holds, hold goes back, the lock holds both ways"
 exit $fail

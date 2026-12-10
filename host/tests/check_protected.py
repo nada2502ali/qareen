@@ -34,6 +34,13 @@ def tokens(line):
 
 
 def main():
+    # Q447 and 2026-12-10: this gate held three digests and now holds one. The two that were removed were the
+    # repository's own account and the account-plus-repository pair, and the page served from that account's
+    # github.io address carries the name in every URL - the footer link to the source was the only thing the
+    # gate could see and the last thing a visitor needs removed. The reason is written in protected-names.txt
+    # beside the digests, not only in a commit message, because a narrowed check with no stated reason is
+    # indistinguishable from one that was relaxed until it passed.
+
     if not DIGESTS.exists():
         print("check_protected: no digest file - this gate would pass by finding nothing")
         return 1

@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Qareen flasher</title>
-<meta name="description" content="Flash the Qareen firmware to an ESP32-S3 board from this browser.">
+<meta name="description" content="Flash the Qareen firmware to a LilyGo T-Embed CC1101 from this browser, over USB.">
 <meta property="og:title" content="Qareen flasher">
-<meta property="og:description" content="Flash the Qareen firmware to an ESP32-S3 board from this browser.">
+<meta property="og:description" content="Flash the Qareen firmware to a LilyGo T-Embed CC1101 from this browser, over USB.">
 <meta property="og:image" content="https://nada2502ali.github.io/qareen/assets/social-preview.png">
 <link rel="icon" href="assets/icon-180.png" type="image/png">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
@@ -21,6 +21,7 @@
     </a>
     <nav id="nav">
       <a href="index.html">Home</a>
+      <a href="sim.html">Simulator</a>
       <a href="flasher.html" aria-current="page">Flasher</a>
       <a href="https://github.com/nada2502ali/qareen">GitHub</a>
       <a href="https://github.com/nada2502ali/qareen/blob/main/docs/FLASHING.md">Docs</a>
@@ -37,9 +38,11 @@
     </figure>
 
     <div class="flash-head">
-      <h1>Flash Qareen</h1>
-      <p class="lede">Write the firmware to an <span class="nw">ESP32-S3</span> board from this browser, over WebSerial.</p>
-      <p class="status-line">No Qareen image has run on hardware yet; every build is compile-verified
+      <h1>Flash Qareen on the <span class="nw">LilyGo T-Embed CC1101</span></h1>
+      <p class="board-fact">The image is built for the LilyGo T-Embed CC1101. No other board in the
+        tree has a build or a test.</p>
+      <p class="hint" id="board-note"></p>
+      <p class="status-line">No Qareen image has run on hardware; every build is compile-verified
         only.</p>
     </div>
 
@@ -68,26 +71,16 @@
         </section>
 
         <section class="step">
-          <h2 class="step-title">Manufacturer</h2>
-          <div class="row" role="group" aria-label="Manufacturer" id="makers"></div>
-        </section>
-
-        <section class="step">
-          <h2 class="step-title">Board</h2>
-          <div class="row" role="group" aria-label="Board" id="devices"></div>
-          <p class="hint" id="board-note"></p>
-        </section>
-
-        <section class="step">
           <h2 class="step-title">Confirm</h2>
           <div class="summary" id="summary" hidden>
             <dl>
-              <div><dt>Board</dt><dd class="summary-value" id="sum-board">&mdash;</dd></div>
+              <div><dt>Board</dt><dd class="summary-value" id="sum-board">LilyGo T-Embed CC1101</dd></div>
               <div><dt>Version</dt><dd class="summary-value" id="sum-version">&mdash;</dd></div>
               <div><dt>Image size</dt><dd class="summary-value" id="sum-size">&mdash;</dd></div>
               <div><dt>SHA-256</dt><dd class="summary-value" id="sum-sha">&mdash;</dd></div>
               <div><dt>Released</dt><dd class="summary-value" id="sum-date">&mdash;</dd></div>
             </dl>
+            <p class="summary-line" id="sum-image-line"></p>
             <p class="summary-warn">Writing erases the board's flash first, so its settings and the
               card it holds are cleared.</p>
             <div id="sum-notes"></div>
@@ -118,12 +111,9 @@
 
           <p class="facts">
             The image is the merged factory build: bootloader, partition table and application in one
-            pass, starting at offset <b>0x0</b>. The partition table is compiled in, so the flash size
-            decides what runs, not the board name.
+            pass, starting at offset <b>0x0</b>. The partition table is compiled in, so the image is
+            built for a 16 MB flash layout.
           </p>
-
-          <h3 class="sub">Other board profiles in the tree</h3>
-          <ul class="profiles" id="profiles"></ul>
 
           <p class="facts">By hand, without this page, write the merged image at offset 0:</p>
           <pre><code>python -m esptool --chip esp32s3 -p /dev/ttyACM0 write_flash 0x0 qareen-factory.bin</code></pre>
@@ -164,3 +154,4 @@
 <script src="app.js"></script>
 </body>
 </html>
+

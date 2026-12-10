@@ -22,7 +22,11 @@ problems = []
 
 def labels(joined):
     env = dict(os.environ)
-    env["HB_ALLOW_DIRTY"] = "1"
+    # This used to force HB_ALLOW_DIRTY=1, which is the harness's freshness guard turned off: the
+    # binary draws a frame from sources it predates and the gate reads it as today's page. A stale
+    # binary built before the Wi-Fi footer changed failed this gate once with "a joined device does
+    # not say 'STA: associated'", then passed unchanged once the next gate rebuilt it - a wrong
+    # verdict, not a flaky one. The caller may still force it; the gate does not force it for them.
     env["HB_BOARD"] = env.get("HB_BOARD", "t-embed-cc1101")
     env["HB_GEOM"] = "1"
     if joined:
@@ -30,14 +34,22 @@ def labels(joined):
     else:
         env.pop("HB_FAKE_JOINED", None)
     out = subprocess.run([RENDER, "app", "wifi"], env=env, capture_output=True, text=True, timeout=120)
-    return re.findall(r'label [^"]*"([^"]*)"', out.stdout + out.stderr)
+    return re.findall(r'label [^"]*"([^"]*)"', out.stdout + out.stderr), out.stdout + out.stderr
 
 
 def main():
     if not os.path.exists(RENDER):
         sys.exit("check_wifi_mode: NOT RUN - %s is missing (build it first)" % RENDER)
-    listening = labels(False)
-    joined = labels(True)
+    listening, listened_out = labels(False)
+    joined, joined_out = labels(True)
+    # The harness refusing to draw is the harness's sentence, not a page with the wrong words on it:
+    # report it as itself so the reader is not sent to the Wi-Fi page for a stale binary.
+    refused = [o.strip().splitlines()[-1] for o in (listened_out, joined_out)
+               if "older than a source it compiles" in o]
+    if refused:
+        print("check_wifi_mode: the harness refused to draw it - %s" % refused[0])
+        print("  rebuild it (make -s render) or accept the staleness with HB_ALLOW_DIRTY=1")
+        return 1
     if not listening or not joined:
         problems.append("the harness returned no labels for one of the two states")
     for want in ("RX ONLY", "nothing sent"):

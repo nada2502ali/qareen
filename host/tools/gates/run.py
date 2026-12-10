@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+"""Run the gate set, and say what the set was.
+
+The set was run by a script in /tmp that took its lines from two files cut when GATES held 50 and never
+regenerated; by the time anyone looked GATES held 106, and the "50 of 50" that had been reported all day
+was a count of the lines that ran rather than of the set (Q676). So the lines come from GATES itself,
+through split_gates.py, which is the one owner of how the set is cut.
+
+Three states, and the difference between them is the point:
+
+  green   the gate exited 0
+  FAILED  it exited non-zero and said why
+  UNRUN   it was killed, or it declined to run (exit 2 from a checker that refuses an uncommitted tree)
+
+A killed gate and a gate that was never run look the same from the outside, which is how an unlinked
+suite and a two-minute control lived behind a green number. Neither is green here, and the unrun names
+are printed at the end where a reader looks for the total.
+
+    python3 host/tools/gates/run.py --half a
+    python3 host/tools/gates/run.py --all --timeout 900
+    python3 host/tools/gates/run.py --only srcset,callers
+"""
+import json
+import pathlib
+import subprocess
+import sys
+
+HERE = pathlib.Path(__file__).resolve().parent
+ROOT = HERE.parents[2]
+sys.path.insert(0, str(ROOT / "host" / "tests"))
+import split_gates  # noqa: E402  the one owner of how the set is cut
+
+RUN_CWD = ROOT / "host" / "render"
+
+
+def tree_id():
+    """What the number belongs to.
+
+    A record keyed to a gate name alone lets a result from one commit satisfy the count for another, and the
+    closing line then reads as a statement about a tree it never measured - the same defect as a count taken
+    over a different population, arriving through a new door. So the record carries the tree it was made on:
+    the commit, or "no-git" for an archive, plus whether the working tree had changes.
+    """
+    try:
+        head = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=str(ROOT),
+                              capture_output=True, text=True, timeout=20).stdout.strip()
+        dirty = subprocess.run(["git", "status", "--porcelain"], cwd=str(ROOT),
+                               capture_output=True, text=True, timeout=20).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return "no-git"
+    if not head:
+        return "no-git"
+    return head + ("+dirty" if dirty else "")
+KILLED = (124, 137, -9, -15)
+
+
+def last_line(text, limit=110):
+    for line in reversed([l.strip() for l in text.splitlines() if l.strip()]):
+        return line[:limit]
+    return "(no output)"
+
+
+def main():
+    args = sys.argv[1:]
+    half, only, timeout, resume = None, None, 900, None
+    if "--half" in args:
+        half = args[args.index("--half") + 1]
+    skip = set()
+    if "--skip" in args:
+        skip = {n.strip() for n in args[args.index("--skip") + 1].split(",") if n.strip()}
+    if "--only" in args:
+        only = {n.strip() for n in args[args.index("--only") + 1].split(",") if n.strip()}
+    if "--timeout" in args:
+        timeout = int(args[args.index("--timeout") + 1])
+    if "--resume" in args:
+        # A set that cannot be finished inside one command window is finished across several, and the record
+        # of what already ran lives in a file rather than in somebody's memory of which gates they had reached.
+        # Each line is one gate's result, appended as it happens, so a run that is killed leaves the gates it
+        # did finish and the next call picks up from there. Without this, a long set is either not run or run
+        # again from the top, and both of those end with a number nobody can defend.
+        resume = pathlib.Path(args[args.index("--resume") + 1])
+
+    gates = split_gates.gates()
+    if half in ("a", "b"):
+        cut = (len(gates) + 1) // 2
+        part = gates[:cut] if half == "a" else gates[cut:]
+    elif only:
+        part = [g for g in gates if g[0] in only]
+        missing = only - {n for n, _ in part}
+        if missing:
+            sys.exit("run_gates: --only names gates that are not in GATES: %s" % ", ".join(sorted(missing)))
+    else:
+        part = [g for g in gates if g[0] not in skip]
+    if not part:
+        sys.exit("run_gates: no gates selected - an empty set is not a pass")
+
+    print("gates: %d of %d in the set, from '%s' to '%s'"
+          % (len(part), len(gates), part[0][0], part[-1][0]))
+    here = tree_id()
+    done = {}
+    if resume is not None:
+        keep = []
+        if resume.exists():
+            for line in resume.read_text().splitlines():
+                if not line.strip():
+                    continue
+                rec = json.loads(line)
+                if rec.get("tree") != here:
+                    continue
+                keep.append(line)
+                done[rec["name"]] = rec
+            stale = len(resume.read_text().splitlines()) - len(keep)
+            if stale:
+                print("gates: %d recorded result(s) discarded - they were measured on a different tree than %s, "
+                      "and a result from one tree cannot stand in the count for another" % (stale, here))
+        resume.write_text("")
+        print("gates: recording against tree %s in %s" % (here, resume))
+    green, failed, unrun = [], [], []
+    for name, cmd in part:
+        if name in done:
+            continue
+        try:
+            r = subprocess.run(["sh", "-c", cmd], cwd=str(RUN_CWD), capture_output=True, text=True,
+                               timeout=timeout)
+            rc, out = r.returncode, (r.stdout or "") + (r.stderr or "")
+        except subprocess.TimeoutExpired as e:
+            rc = 124
+            out = (e.stdout or b"").decode("utf-8", "replace") if isinstance(e.stdout, bytes) else (e.stdout or "")
+        state = "green" if rc == 0 else ("UNRUN" if rc in KILLED or (rc == 2 and "DIRTY" in out) else "FAILED")
+        done[name] = {"name": name, "state": state, "last": last_line(out), "tree": here}
+        if resume is not None:
+            with resume.open("a") as f:
+                f.write(json.dumps(done[name]) + "\n")
+        print("gate %-22s %-7s %s" % (name, state, last_line(out)))
+
+    counted = [done[n] for n, _ in part if n in done]
+    g = [c["name"] for c in counted if c["state"] == "green"]
+    f_ = [c["name"] for c in counted if c["state"] == "FAILED"]
+    u = [c["name"] for c in counted if c["state"] == "UNRUN"]
+    notrun = [n for n, _ in part if n not in done]
+    print("gates: %d in the set, at tree %s; %d green, %d failed, %d UNRUN, %d not reached%s"
+          % (len(part), here, len(g), len(f_), len(u), len(notrun),
+             ((" - failed: " + ", ".join(f_)) if f_ else "")
+             + ((" - UNRUN: " + ", ".join(u)) if u else "")
+             + ((" - not reached: " + ", ".join(notrun)) if notrun else "")))
+    if f_:
+        return 1
+    if u or notrun:
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

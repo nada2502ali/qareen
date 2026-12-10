@@ -37,5 +37,9 @@ if not run:
           "gate exists to catch")
     sys.exit(1)
 print(f"check_tests: {len(run)} suites to run, {len(run)} of {len(run)} accounted for")
+parked = {r["file"]: r for r in runlist.red_exclusions()}
 for n, why in sorted(exc.items()):
-    print(f"  not a suite: {n} - {why}")
+    if n in parked:
+        print(f"  parked red: {n} - proves {parked[n]['row']} {parked[n]['label']}; {why}")
+    else:
+        print(f"  not a suite: {n} - {why}")

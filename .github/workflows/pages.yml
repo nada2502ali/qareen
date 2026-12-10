@@ -5,18 +5,29 @@ name: pages
 # it needs the repository public (or a plan that allows private Pages). Nothing
 # else has to change when that setting does.
 #
-# Published when there is something to publish: a release tag, or on request. The
-# installer does not change between commits, and publishing it on every push spent
-# minutes on a page nobody re-read.
+# It publishes from main and reads the release it publishes: which tag, which
+# version, which images. It used to run on the tag itself, and the github-pages
+# environment refuses a tag ref - "Tag "v0.4.0" is not allowed to deploy to
+# github-pages due to environment protection rules" - so every tag deploy was
+# rejected after the site had been created.
+#
+# It does not run on workflow_run either, though that fires on the default branch:
+# deploy-pages resolves the artifact from the run it was triggered by, so a
+# workflow_run-triggered deploy asked the BUILD run for an artifact named
+# "github-pages", which that run does not have - "No artifacts named "github-pages"
+# were found for this workflow run" - while the pages run had uploaded exactly that
+# artifact itself. The release job in build.yml dispatches this workflow on main
+# after it publishes, so a tag still ends in a deployed site.
 on:
   push:
-    tags: [ 'v*' ]
+    branches: [ main ]
   workflow_dispatch:
 
 permissions:
   contents: read
   pages: write
   id-token: write
+  actions: read
 
 concurrency:
   group: pages
@@ -30,34 +41,91 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          # The site is read from the default branch, which is the ref the environment admits.
+          ref: main
       - uses: actions/configure-pages@v5
+        with:
+          # The repository had no Pages site at all, so this step stopped asking the API for one and
+          # every publish produced nothing: "Get Pages site failed". enablement asks the workflow's
+          # own token to create the site. The site now exists; the flag stays so a fresh repository
+          # does not need a settings click before its first deploy.
+          enablement: true
 
-      - name: Put the release image beside its manifest, and stamp the version
-        # The manifest used to name the release asset by URL, which carried the account. The
-        # path is relative now, so the asset has to sit next to the manifest or the installer
-        # fails at its last step for the person who came to flash.
-        #
-        # The version the page shows is the tag this ran on, written into the same manifest the
-        # installer reads, so the number on the page and the number being written cannot
-        # disagree. site/stamp.py refuses anything that is not a version, which is what keeps a
-        # manual dispatch on a branch from stamping "main" into a release page.
-        #
-        # One board today, because one board profile is in the firmware. A second board is a row
-        # in site/boards.json, a manifest beside it, and one more fetch here: site/README.md.
+      - name: Read the newest release, and refuse to publish without one
+        # One source for the version and the images, and it is the release: not this file, not
+        # site/release.json's own copy of a number. A site that opens with no image beside its
+        # manifest cannot flash, and a stranger who clicks it concludes the project is broken rather
+        # than unfinished - so a missing release stops the deploy here, naming what it looked for.
         run: |
           set -euo pipefail
-          board=t-embed-cc1101
-          dest="site/boards/$board"
-          if [ "${GITHUB_REF_TYPE:-}" = "tag" ]; then
-            ver="${GITHUB_REF_NAME#v}"
-            curl -fsSL -o "$dest/qareen-factory.bin" \
-              "${{ github.server_url }}/${{ github.repository }}/releases/download/${GITHUB_REF_NAME}/qareen-factory.bin"
-            test -s "$dest/qareen-factory.bin"
-            python3 site/stamp.py "$dest/manifest.json" "$ver"
-          else
-            echo "::warning::not a tag: publishing with the manifest's own version and no image beside it."
+          api="${{ github.api_url }}/repos/${{ github.repository }}/releases?per_page=20"
+          if ! json=$(curl -fsSL -H "Authorization: Bearer ${{ github.token }}" \
+            -H "Accept: application/vnd.github+json" "$api"); then
+            echo "::error::could not read the releases list at $api, so there is no release to publish from and the site is not published."
+            exit 1
           fi
-          ls -l "$dest"
+          # The newest by its own published time, not by the order the API happened to return: the list
+          # is newest-first today, and a site that publishes an older release than the one that exists
+          # is the kind of defect that looks like a caching problem for an hour.
+          tag=$(printf '%s' "$json" | python3 -c 'import json,sys; r=[x for x in json.load(sys.stdin) if not x["draft"] and not x["prerelease"]]; r.sort(key=lambda x: x["published_at"] or x["created_at"]); print(r[-1]["tag_name"] if r else "")')
+          if [ -z "$tag" ]; then
+            echo "::error::no published release to publish from: read $api and found none that is neither draft nor prerelease. The site is not published, because a site whose manifest has no image beside it cannot flash."
+            exit 1
+          fi
+          ver="${tag#v}"
+          echo "publishing release $tag as version $ver"
+
+          # One image per flash class, because the partition table is compiled in: the release carries
+          # qareen-factory-16mb.bin, -8mb.bin and -4mb.bin, and site/boards.json says which class each
+          # board is. deploy_map.py places each board's own image and refuses a file whose header names
+          # a different class. Fetching one board's image and copying it for the rest is how a 16 MB
+          # image would reach an 8 MB board: the two differ by sixteen bytes.
+          assets="$(mktemp -d)"
+          for mb in $(python3 -c 'import json;print(" ".join(sorted({str(b["flash_mb"]) for b in json.load(open("site/boards.json"))["boards"] if b.get("status")=="available"}, key=int)))'); do
+            name="qareen-factory-${mb}mb.bin"
+            url="${{ github.server_url }}/${{ github.repository }}/releases/download/${tag}/${name}"
+            if ! curl -fsSL -H "Authorization: Bearer ${{ github.token }}" -o "$assets/$name" "$url"; then
+              echo "::error::release $tag has no $name (asked $url). The build workflow publishes one image per flash class for every v tag, so this release is incomplete and the site is not published."
+              exit 1
+            fi
+          done
+          # The release's own metadata, for the panel: the date and one checksum per board. It is
+          # built here from the images this run downloaded and from the release's own published time,
+          # because the copy the release job publishes can be stale or, as it was for v0.4.1, written
+          # with a version string the shell never expanded. The page must not depend on a file being
+          # right; it depends on the file the images came from, which is this directory.
+          reljson=$(curl -fsSL -H "Authorization: Bearer ${{ github.token }}" \
+            -H "Accept: application/vnd.github+json" \
+            "${{ github.api_url }}/repos/${{ github.repository }}/releases/tags/${tag}") || {
+            echo "::error::could not read release ${tag} at ${{ github.api_url }}/repos/${{ github.repository }}/releases/tags/${tag}"; exit 1; }
+          printf '%s' "$reljson" > /tmp/release.json
+          python3 - "$ver" "$assets" <<'PY'
+          import hashlib, json, pathlib, sys
+          ver, assets = sys.argv[1], pathlib.Path(sys.argv[2])
+          rel = json.load(open("/tmp/release.json"))
+          boards = json.load(open("site/boards.json"))["boards"]
+          files = {}
+          for b in boards:
+              if b.get("status") != "available":
+                  continue
+              img = assets / ("qareen-factory-%dmb.bin" % b["flash_mb"])
+              if not img.exists():
+                  print("release.json: %s has no image, so it gets no checksum" % b["id"])
+                  continue
+              files[b["id"]] = {"bytes": img.stat().st_size,
+                                "sha256": hashlib.sha256(img.read_bytes()).hexdigest()}
+          date = (rel.get("published_at") or rel.get("created_at") or "")[:10] or None
+          out = {"version": ver, "date": date, "notes": [], "files": files}
+          pathlib.Path("site/release.json").write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")
+          print("release.json: version %s, date %s, %d board(s) with a checksum"
+                % (ver, date, len(files)))
+          PY
+          python3 site/deploy_map.py "$assets" "$ver"
+          # stamp.py refuses a version that is not one, so a number that is not a version cannot reach
+          # the page the installer reads.
+          for m in site/boards/*/manifest.json; do python3 site/stamp.py "$m" "$ver"; done
+          ls -l site/boards/*/
 
       - uses: actions/upload-pages-artifact@v3
         with:
