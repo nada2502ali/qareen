@@ -78,6 +78,20 @@ def break_effects(root):
          "    HB_EFFECT_PLANT_SMOKE,\n    HB_EFFECT__COUNT\n} hb_effect_t;")
 
 
+def break_string_fit(root):
+    """A literal longer than the surface that draws it, which is the shape Q593 was written on.
+
+    The card press wrote 136 bytes into a 128-byte note and only the device compiler said so. The plant puts a 250-byte
+    literal into a snprintf whose destination is char[200] in the same file, which is the exact comparison the checker
+    makes (literal length against the declared capacity). It reads source text, so nothing needs to build."""
+    long_text = ("The deauth caveat a person reads here used to be one sentence and is now a paragraph, because "
+                 "somebody added the reason beside the finding and the reason grew until the sentence could no "
+                 "longer be drawn on the surface that carries it without being cut short in the middle. ")
+    _sub(root, "components/qareen/src/apps/app_defense.c",
+         '        snprintf(fp, sizeof fp, "Deauth: also %s.", hb_rule_false_positives(HB_RULE_DEAUTH));',
+         '        snprintf(fp, sizeof fp, "Deauth: also %s. ' + long_text + '", hb_rule_false_positives(HB_RULE_DEAUTH));')
+
+
 def break_record_width(root):
     """A second argument list, which is the shape the row was written on.
 
@@ -762,6 +776,7 @@ CONTROLS = {
     "check_timefmt.py": {"fix": None, "break": break_timefmt},
     "check_srcset.py": {"fix": None, "break": break_srcset},
     "check_effects.py": {"fix": None, "break": break_effects},
+    "check_string_fit.py": {"fix": None, "break": break_string_fit},
     "check_seal_key.py": {"fix": None, "break": break_seal_key},
     "check_proofs_can_fail.py": {"fix": None, "break": break_proofs_can_fail},
     "check_terminal_record.py": {"fix": None, "break": [break_terminal_filed_name, break_terminal_no_boot], "build": True},
