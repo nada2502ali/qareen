@@ -1,0 +1,10 @@
+# Pages that hide content today, and the row that owns each. This file only shrinks: an entry that no longer hides
+# content is a failure, and a page that starts hiding content is a failure until someone writes a line here and says
+# which row will fix it. Format: scene | row | pixels today | what is hidden
+04-mission-center | Q597 | 251 | the identity rows and all three notes: the sentences that explain the device are the part nobody sees
+app-mission | Q597 | 348 | the same page on the narrow board, and worse
+app-ble | Q597 | 179 | the app panel's own rows run past the body on the 170 px board
+app-ir | Q597 | 81 | the same
+app-nfc | Q597 | 89 | the same
+app-subghz | Q597 | 60 | the same
+app-settings | Q597 | 42 | the same, and smallest, so it is the one to fix first and learn from

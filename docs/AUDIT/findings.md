@@ -17295,3 +17295,20 @@ a negation there is the safe direction, because a state nobody enumerated is tre
 permissive branch: the capabilities page listed every claim whose decision was not REFUSED, GATED or STUB under the
 heading BUILT, so a fourth decision would have been drawn as built (Q594 closed).
 
+## Rule 11 - a screen with N states needs N sentences, and every one of them on the glass
+
+Every state a page can be in has something to say to the person looking at it, chosen by the same positive
+enumeration the condition uses. A state with no sentence is a page that is silent where it most needs to speak.
+
+The second half is the one that was missing, and it is the one that would have caught what the first half missed: a
+sentence that is not on the glass is not a sentence. The mission page has sentences for its states and appends them
+after its rows, and the frame record says "hidden":251 - the body overflows the panel by most of a screen, so the notes
+were never drawn. A page that hides its own explanation fails the same person as a page with none, and it fails them
+more quietly, because the code looks like it answered.
+
+Checked cheaply, both halves: for each page, count the states the code distinguishes against the sentences it can draw,
+and then read the frame record's hidden count for that page. `check_hidden_content.py` is the second half as a gate:
+no page hides content unless it is a list that scrolls (named with its reason) or a row owns the fix (named in
+`hidden_debt.txt`, which can only shrink). It found seven pages hiding content the day it was written, the mission page
+among them at 251 px on a 240 px display.
+
