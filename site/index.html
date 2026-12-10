@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Qareen - install from the browser</title>
+<meta name="description" content="Install the Qareen firmware on an ESP32-S3 handheld from a Chromium browser over WebSerial.">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+</head>
+<body>
+
+<header>
+  <div class="rail">Display &middot; PSRAM &middot; Storage &middot; Radio &middot; NFC &middot; Device key</div>
+  <h1>QAREEN</h1>
+  <p class="sub">
+    Install the firmware from this page over USB. No toolchain, no drivers beyond the USB serial
+    one, nothing uploaded anywhere.
+  </p>
+  <dl class="meta">
+    <div><dt>Version</dt><dd id="version">reading the manifest&hellip;</dd></div>
+    <div><dt>Chip</dt><dd id="chip">ESP32-S3</dd></div>
+    <div><dt>Image</dt><dd id="image-state">&mdash;</dd></div>
+    <div><dt>Proof</dt><dd>compile-verified only</dd></div>
+  </dl>
+</header>
+
+<main>
+
+  <section>
+    <h2>Board</h2>
+    <label for="board">Which board are you flashing</label>
+    <select id="board"></select>
+    <p class="board-line" id="board-line"></p>
+  </section>
+
+  <section id="panel-available" hidden>
+    <h2>What this writes, and where</h2>
+    <div id="install-slot"></div>
+    <p class="facts" id="artefact-line"></p>
+    <table class="parts">
+      <thead>
+        <tr><th>Part</th><th>Flash offset</th><th>Size on the server</th></tr>
+      </thead>
+      <tbody id="parts-body"></tbody>
+    </table>
+    <p class="facts">
+      The image is the merged factory build: bootloader, partition table and application in one
+      pass, starting at offset <b>0x0</b>. The installer asks before it erases the flash. If you
+      let it erase, the settings in NVS and the FAT storage partition (logs, cases, exports on the
+      card) go with it.
+    </p>
+    <p class="facts">
+      <b>Nothing here has run on Qareen hardware yet.</b> Every image is compile-verified only. The
+      claim register in the repository says which features are UNPROVEN and which are REFUSED, and
+      the device says the same thing on its Capabilities screen. Read
+      <a href="https://github.com/nada2502ali/qareen/blob/main/docs/CLAIMS.md">docs/CLAIMS.md</a>
+      before you believe a feature list.
+    </p>
+  </section>
+
+  <section id="panel-unavailable" hidden>
+    <h2>This board cannot be flashed from here yet</h2>
+    <p class="alert" id="why"></p>
+    <p class="needs"><strong>What has to exist first:</strong> <span id="needs"></span></p>
+  </section>
+
+  <section>
+    <h2>Before you start</h2>
+    <ul>
+      <li>Use <b>Chrome or Edge on a desktop</b>. Safari and Firefox cannot open a serial port;
+          iOS cannot either.</li>
+      <li>Plug the board in with a <b>data cable</b>, not a charge-only cable.</li>
+      <li>The page needs <b>HTTPS</b>. WebSerial does not exist on plain HTTP.</li>
+      <li>If no port appears, put the board in download mode: <span id="download-mode">&mdash;</span>
+          Then reload this page.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>By hand, without this page</h2>
+    <p>Download the merged image from the release and write it at offset 0:</p>
+    <pre><code>python -m esptool --chip esp32s3 -p /dev/ttyACM0 write_flash 0x0 qareen-factory.bin</code></pre>
+    <p class="facts">
+      <a href="https://github.com/nada2502ali/qareen/blob/main/docs/FLASHING.md">docs/FLASHING.md</a>
+      has the toolchain, the partition table, the first-boot sequence and the esptool line for a
+      split image.
+      <a href="https://github.com/nada2502ali/qareen/blob/main/docs/RECOVERY.md">docs/RECOVERY.md</a>
+      is what to read when a flash goes wrong and the board does not come back.
+    </p>
+  </section>
+
+</main>
+
+<footer>
+  Qareen firmware &middot; Apache-2.0 &middot;
+  <a href="https://github.com/nada2502ali/qareen">source</a> &middot;
+  <a href="https://github.com/nada2502ali/qareen/blob/main/docs/CLAIMS.md">claim register</a> &middot;
+  <a href="https://github.com/nada2502ali/qareen/blob/main/docs/LAWFUL-USE.md">lawful use</a>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>

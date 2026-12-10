@@ -1,0 +1,242 @@
+/* Qareen install page.
+ *
+ * The colours are the firmware's own tokens, from
+ * components/qareen/src/ui/hb_theme.h, so the page and the device cannot drift:
+ * paper 080B09, surface 0C0F0D, surface2 121714, hairline 263029,
+ * accent B0FC3A (the single accent, active things only), ink E6F0E4,
+ * dim 7E8C82, alert FF6E40, disabled 6B7A70.
+ * Rules are one pixel, boxes are hairlines rather than fills, and the accent
+ * marks only the thing you are meant to act on.
+ */
+
+:root {
+  --paper: #080B09;
+  --surface: #0C0F0D;
+  --surface2: #121714;
+  --hair: #263029;
+  --accent: #B0FC3A;
+  --ink: #E6F0E4;
+  --dim: #7E8C82;
+  --alert: #FF6E40;
+  --disabled: #6B7A70;
+
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 16px/1.6 var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+main, header, footer { max-width: 46rem; margin: 0 auto; padding: 0 1.25rem; }
+
+/* --- header ---------------------------------------------------------- */
+
+header { padding-top: 2.5rem; }
+
+.rail {
+  font: 12px/1.4 var(--mono);
+  letter-spacing: .16em;
+  color: var(--dim);
+  text-transform: uppercase;
+  padding-bottom: .75rem;
+  border-bottom: 1px solid var(--hair);
+}
+
+h1 {
+  font: 600 2.6rem/1 var(--mono);
+  letter-spacing: .1em;
+  margin: 1.5rem 0 .5rem;
+  padding-left: 1rem;
+  border-left: 3px solid var(--accent);
+}
+
+.sub { color: var(--dim); margin: 0 0 1.75rem; max-width: 34rem; }
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 2.5rem;
+  margin: 0 0 2rem;
+  padding: .9rem 0;
+  border-top: 1px solid var(--hair);
+  border-bottom: 1px solid var(--hair);
+}
+
+.meta div { display: flex; gap: .6rem; align-items: baseline; }
+
+.meta dt {
+  font: 11px/1 var(--mono);
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+.meta dd { margin: 0; font: 13px/1 var(--mono); color: var(--ink); }
+
+/* --- sections -------------------------------------------------------- */
+
+section { margin: 2.5rem 0; }
+
+h2 {
+  font: 11px/1 var(--mono);
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--dim);
+  margin: 0 0 1rem;
+  padding-bottom: .6rem;
+  border-bottom: 1px solid var(--hair);
+}
+
+label {
+  display: block;
+  font: 11px/1 var(--mono);
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--dim);
+  margin-bottom: .5rem;
+}
+
+select {
+  width: 100%;
+  appearance: none;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--hair);
+  border-radius: 0;
+  padding: .8rem .9rem;
+  font: 15px/1.2 var(--mono);
+}
+
+select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.board-line {
+  font: 13px/1.5 var(--mono);
+  color: var(--dim);
+  margin: .75rem 0 0;
+}
+
+.board-line b { color: var(--ink); font-weight: 500; }
+
+/* --- what it writes -------------------------------------------------- */
+
+table.parts { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+
+table.parts th {
+  text-align: left;
+  font: 11px/1 var(--mono);
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--dim);
+  font-weight: 400;
+  padding: 0 0 .5rem;
+  border-bottom: 1px solid var(--hair);
+}
+
+table.parts td {
+  font: 13px/1.5 var(--mono);
+  padding: .55rem 0;
+  border-bottom: 1px solid var(--hair);
+  vertical-align: top;
+}
+
+table.parts td.num { color: var(--accent); white-space: nowrap; }
+
+.facts { font-size: 14px; color: var(--dim); margin: 1rem 0 0; }
+.facts b { color: var(--ink); font-weight: 500; }
+
+/* --- install button -------------------------------------------------- */
+
+#install-slot { margin: 1.5rem 0 1rem; min-height: 3rem; }
+
+#install-slot button,
+esp-web-install-button::part(button) {
+  font: 13px/1 var(--mono);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+esp-web-install-button button,
+#install-slot button {
+  background: var(--accent);
+  color: var(--paper);
+  border: 1px solid var(--accent);
+  border-radius: 0;
+  padding: .95rem 1.4rem;
+  cursor: pointer;
+  font: 600 13px/1 var(--mono);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+esp-web-install-button button:hover,
+#install-slot button:hover { background: #c8ff62; border-color: #c8ff62; }
+
+esp-web-install-button [slot="unsupported"],
+esp-web-install-button [slot="not-allowed"] {
+  display: block;
+  color: var(--alert);
+  font: 13px/1.5 var(--mono);
+  padding: .75rem 0;
+}
+
+/* --- unsupported ----------------------------------------------------- */
+
+.alert {
+  border-left: 3px solid var(--alert);
+  padding: .6rem 0 .6rem .9rem;
+  margin: 0 0 1rem;
+  color: var(--ink);
+}
+
+.needs { color: var(--dim); font-size: 15px; }
+
+/* --- lists ----------------------------------------------------------- */
+
+ul { padding-left: 1.1rem; }
+li { margin: .35rem 0; color: var(--dim); }
+li b, li strong { color: var(--ink); font-weight: 500; }
+
+code {
+  font: 13px/1.4 var(--mono);
+  background: var(--surface2);
+  padding: .1rem .35rem;
+}
+
+pre {
+  background: var(--surface);
+  border: 1px solid var(--hair);
+  padding: .9rem 1rem;
+  overflow-x: auto;
+}
+
+pre code { background: none; padding: 0; }
+
+/* --- footer ---------------------------------------------------------- */
+
+footer {
+  margin-top: 3.5rem;
+  padding: 1.25rem 1.25rem 3.5rem;
+  border-top: 1px solid var(--hair);
+  font: 12px/1.7 var(--mono);
+  color: var(--dim);
+}
+
+footer a { color: var(--dim); text-decoration-color: var(--hair); }
+footer a:hover { color: var(--accent); }
+
+a { color: var(--accent); }
+
+.status-ok { color: var(--accent); }
+.status-missing { color: var(--alert); }
+
+@media (prefers-reduced-motion: no-preference) {
+  #install-slot, #panel-unavailable { transition: opacity .12s linear; }
+}

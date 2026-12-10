@@ -1,0 +1,67 @@
+{
+  "site": "Qareen install",
+  "updated": "2026-12-10",
+  "note": "One firmware per board profile. A board appears as available only when a merged factory image for that profile exists in the release the site was built from.",
+  "boards": [
+    {
+      "id": "t-embed-cc1101",
+      "name": "LilyGo T-Embed CC1101",
+      "panel": "ST7789 170x320",
+      "claims": "CC1101, PN532, encoder",
+      "profile": "CONFIG_HB_BOARD_T_EMBED_CC1101",
+      "status": "available",
+      "manifest": "boards/t-embed-cc1101/manifest.json",
+      "download_mode": "Keep the encoder centre button pressed, then press RST. The CC1101 button is on the board beside the ESP32-S3."
+    },
+    {
+      "id": "t-deck",
+      "name": "LilyGo T-Deck",
+      "panel": "ST7789 320x240",
+      "claims": "SX1262, I2C keyboard, trackball",
+      "profile": "CONFIG_HB_BOARD_T_DECK",
+      "status": "unavailable",
+      "why": "The profile and its pin map are in the firmware, but no image has been built for it: the build compiles one board profile at a time and the release carries the T-Embed CC1101 image only.",
+      "needs": "A build with CONFIG_HB_BOARD_T_DECK, its merged image attached to the release as qareen-t-deck-factory.bin, and a manifest beside it in site/boards/t-deck/."
+    },
+    {
+      "id": "t-embed",
+      "name": "LilyGo T-Embed",
+      "panel": "ST7789 170x320",
+      "claims": "encoder, SD, battery, no radio",
+      "profile": "CONFIG_HB_BOARD_T_EMBED",
+      "status": "unavailable",
+      "why": "The profile and its pin map are in the firmware, but no image has been built for it.",
+      "needs": "A build with CONFIG_HB_BOARD_T_EMBED, its merged image attached to the release as qareen-t-embed-factory.bin, and a manifest beside it in site/boards/t-embed/."
+    },
+    {
+      "id": "t-display-s3",
+      "name": "LilyGo T-Display S3",
+      "panel": "ST7789 170x320, 8-bit parallel",
+      "claims": "parallel panel bus",
+      "profile": "CONFIG_HB_BOARD_T_DISPLAY_S3",
+      "status": "unavailable",
+      "why": "The profile and its pin map are in the firmware, but no image has been built for it, and the parallel panel path is not exercised by any gate in this tree.",
+      "needs": "A build with CONFIG_HB_BOARD_T_DISPLAY_S3, a panel path that a gate renders, its merged image in the release as qareen-t-display-s3-factory.bin, and a manifest beside it in site/boards/t-display-s3/."
+    },
+    {
+      "id": "cardputer",
+      "name": "M5Stack Cardputer",
+      "panel": "ST7789V2 240x135",
+      "claims": "56-key matrix keyboard",
+      "profile": "CONFIG_HB_BOARD_CARDPUTER",
+      "status": "unavailable",
+      "why": "The profile and its key matrix are in the firmware, but no image has been built for it.",
+      "needs": "A build with CONFIG_HB_BOARD_CARDPUTER, its merged image in the release as qareen-cardputer-factory.bin, and a manifest beside it in site/boards/cardputer/."
+    },
+    {
+      "id": "safe-s3",
+      "name": "Generic ESP32-S3 (safe profile)",
+      "panel": "none, serial log only",
+      "claims": "nothing beyond the SoC",
+      "profile": "CONFIG_HB_BOARD_SAFE_S3",
+      "status": "unavailable",
+      "why": "This profile draws nothing and claims no peripheral, so there is no screen to install to. It is what the firmware falls back to when a board's probe fails, not a target to flash.",
+      "needs": "Nothing. It is a fallback state, not a board."
+    }
+  ]
+}
