@@ -127,6 +127,17 @@ def break_board_fit_table(root):
                  + "\nesp32s3-planted | 8388608 | 5111808 | inferred | custom_8Mb.csv\n", encoding="utf-8")
 
 
+def break_image_fit(root):
+    """An app partition smaller than the app image, which is the silent failure the checker exists for.
+
+    A device whose image is larger than its app partition does not warn, it does not boot - and it works on the
+    developer's board because that board has the biggest flash. The plant shrinks ota_0 in partitions.csv below the
+    size of the image the tree has built, so the image no longer fits the partition the table gives it."""
+    _sub(root, "partitions.csv",
+         "ota_0,      app,  ota_0,    0x20000,   0x600000,",
+         "ota_0,      app,  ota_0,    0x20000,   0x100000,")
+
+
 def break_record_width(root):
     """A second argument list, which is the shape the row was written on.
 
@@ -815,6 +826,7 @@ CONTROLS = {
     "check_deploy_map.py": {"fix": None, "break": break_deploy_map},
     "check_terminal_cmds.py": {"fix": None, "break": break_terminal_cmds},
     "check_board_fit_table.py": {"fix": None, "break": break_board_fit_table},
+    "check_image_fit.py": {"fix": None, "break": break_image_fit},
     "check_seal_key.py": {"fix": None, "break": break_seal_key},
     "check_proofs_can_fail.py": {"fix": None, "break": break_proofs_can_fail},
     "check_terminal_record.py": {"fix": None, "break": [break_terminal_filed_name, break_terminal_no_boot], "build": True},
@@ -958,6 +970,15 @@ def copy_tree(tree, dest):
         # The header is a build artefact that a clean tree or a moved build/ does not have, so say which path.
         raise SystemExit("tree has no generated harness header at %s: run `make -s render` in the tree first, "
                          "the copies cannot build without it" % gen)
+    # Two build outputs a checker measures rather than draws: check_image_fit reads the app image and the bootloader
+    # against the partition table. They are 1.7 MB together, against 378 MB for build/, and without them that
+    # checker fails on every copy with "there is no build/qareen.bin to measure" - a copy that cannot be measured
+    # rather than a checker that cannot fail.
+    for rel in ("build/qareen.bin", "build/bootloader/bootloader.bin"):
+        src = pathlib.Path(tree) / rel
+        if src.is_file():
+            (dest / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, dest / rel)
 
 
 def build_harness(dest):
