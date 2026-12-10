@@ -43,14 +43,31 @@ static void submit(void);
 
 static void handle_key(pad_t *p, uint32_t k)
 {
-    if (k == LV_KEY_NEXT) { p->d[p->cur] = (uint8_t)((p->d[p->cur] + 1) % 10); paint(p); }
-    else if (k == LV_KEY_PREV) { p->d[p->cur] = (uint8_t)((p->d[p->cur] + 9) % 10); paint(p); }
+    /* A detent arrives as LEFT/RIGHT, not NEXT/PREV. On an encoder board LVGL turns a turn into focus
+     * movement and only sends a key to the focused object while the group is in edit mode, and what it
+     * sends there is LEFT/RIGHT (components/lvgl/src/indev/lv_indev.c:1059-1075). The pad answered
+     * NEXT/PREV only, which is the keypad's key, so the knob turned on the lock and the digits never
+     * moved - 0 of 54,400 pixels on t-embed-cc1101, the board this is built for, whose only input is
+     * that knob. Both spellings are accepted because both are real inputs on the boards that carry
+     * either. */
+    if (k == LV_KEY_NEXT || k == LV_KEY_RIGHT) { p->d[p->cur] = (uint8_t)((p->d[p->cur] + 1) % 10); paint(p); }
+    else if (k == LV_KEY_PREV || k == LV_KEY_LEFT) { p->d[p->cur] = (uint8_t)((p->d[p->cur] + 9) % 10); paint(p); }
     else if (k == LV_KEY_ENTER) submit();
 }
 
 static void key_cb(lv_event_t *e)
 {
     handle_key((pad_t *)lv_event_get_user_data(e), lv_event_get_key(e));
+}
+
+/* The lock is the only page that turns edit mode on, and it must not leak: the pad's own deletion is the
+ * one event every way out of this screen passes through. */
+static void pad_delete_cb(lv_event_t *e)
+{
+    (void)e;
+    lv_group_t *g = hb_ui_group();
+    if (g) lv_group_set_editing(g, false);
+    s_padobj = NULL;
 }
 
 static void click_cb(lv_event_t *e)
@@ -251,6 +268,12 @@ static void build(lv_obj_t *parent, bool set_mode)
 
     lv_group_t *g = hb_ui_group();
     if (g) { lv_group_add_obj(g, s_padobj); lv_group_focus_obj(s_padobj); }
+    /* The focused object gets the detent before the group does: in edit mode LVGL sends a turn to the
+     * focused object as LEFT/RIGHT instead of moving the focus, which is what a four-digit pad with one
+     * object in the group needs. Cleared when the pad is deleted, so the next page keeps its own
+     * navigation. */
+    if (g) lv_group_set_editing(g, true);
+    lv_obj_add_event_cb(s_padobj, pad_delete_cb, LV_EVENT_DELETE, NULL);
     paint(&s_pad);
     (void)s_page;
 }
@@ -264,7 +287,7 @@ void hb_screen_lock_build(lv_obj_t *parent, bool set_mode) { build(parent, set_m
 void hb_lock_ui_focus(void)
 {
     lv_group_t *g = hb_ui_group();
-    if (g && s_padobj) lv_group_focus_obj(s_padobj);
+    if (g && s_padobj) { lv_group_focus_obj(s_padobj); lv_group_set_editing(g, true); }
 }
 
 void hb_lock_ui_key(uint32_t key)
