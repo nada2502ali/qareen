@@ -163,12 +163,6 @@ def main():
     w("    return NULL;")
     w("}")
     w("")
-    w("unsigned hb_sheet_icon_count(void) { return (unsigned)(sizeof s_icons / sizeof s_icons[0]); }")
-    w("const char *hb_sheet_icon_key(unsigned i)")
-    w("{")
-    w("    return i < sizeof s_icons / sizeof s_icons[0] ? s_icons[i].key : NULL;")
-    w("}")
-    w("")
     pathlib.Path(a.out).write_text("\n".join(L) + "\n")
     print("gen_sheet_icons: %d icons, %d bytes of alpha (%d per icon)"
           % (len(data), total, total // len(data)))

@@ -21,7 +21,5 @@ typedef struct {
 
 /* By the registry's icon key. NULL when the sheet has no such glyph. */
 const hb_sheet_icon_t *hb_sheet_icon(const char *key);
-unsigned hb_sheet_icon_count(void);
-const char *hb_sheet_icon_key(unsigned i);
 
 #endif

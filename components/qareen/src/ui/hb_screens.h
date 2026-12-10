@@ -11,10 +11,6 @@ uint16_t hb_screen_home_page(void);
 uint16_t hb_screen_home_tiles(void);
 uint16_t hb_screen_home_total(void);
 uint16_t hb_screen_home_per_page(void);
-/* Cards this build drew whose app has no glyph in the approved sheet's icon set. A card without its
- * icon is still a card, but a launcher quietly missing glyphs is a launcher that substituted
- * shapes, and the sheet has none to substitute: this is the number a frame check refuses on. */
-uint16_t hb_screen_home_icons_missing(void);
 const char *hb_screen_home_more_key(void);
 /* The page the turn reaches when the ring is on the last card, 1 when it moved. */
 int hb_screen_home_turn(int dir);

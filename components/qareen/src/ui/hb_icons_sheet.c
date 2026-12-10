@@ -928,9 +928,3 @@ const hb_sheet_icon_t *hb_sheet_icon(const char *key)
     return NULL;
 }
 
-unsigned hb_sheet_icon_count(void) { return (unsigned)(sizeof s_icons / sizeof s_icons[0]); }
-const char *hb_sheet_icon_key(unsigned i)
-{
-    return i < sizeof s_icons / sizeof s_icons[0] ? s_icons[i].key : NULL;
-}
-

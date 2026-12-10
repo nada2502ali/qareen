@@ -5,6 +5,7 @@
 #include "hb_app.h"
 #include "hb_sys.h"
 #include "hb_widgets.h"
+#include "hb_icons_sheet.h"
 #include "hb_scope.h"
 #include "hb_ui.h"
 #include "hb_board_profile.h"
@@ -71,7 +72,6 @@ static uint16_t s_pages = 1;
 static uint16_t s_tiles;      /* cards this build drew, the count the checker compares */
 static uint16_t s_total;      /* every app the menu has, across every page */
 static uint16_t s_per_page;   /* apps a page holds */
-static uint16_t s_no_icon;    /* cards whose app has no glyph in the sheet's set */
 static char s_more_key[8];
 static lv_obj_t *s_first_tile;
 
@@ -293,7 +293,6 @@ void hb_screen_home_build(lv_obj_t *parent)
 {
     s_first_tile = NULL;
     s_ncards = 0;
-    s_no_icon = 0;
     memset(s_cards, 0, sizeof s_cards);
 #ifdef HB_HOST_BUILD
     /* The harness names the page it renders, so a checker can walk every page of every board.
@@ -369,7 +368,7 @@ void hb_screen_home_build(lv_obj_t *parent)
     const int16_t card_h = (int16_t)((grid_h - (rows - 1) * LC_GAP) / rows);
     /* A card that cannot hold the glyph draws the sheet's card without it rather than a glyph over
      * its own name. The panel is the limit, and the alternative is text on text. */
-    const bool with_icon = card_h >= LC_CARD_MIN_FULL;
+    const bool room_for_icon = card_h >= LC_CARD_MIN_FULL;
 
     const uint16_t per_page = (uint16_t)(LC_COLS * rows);
     s_per_page = per_page;
@@ -387,7 +386,7 @@ void hb_screen_home_build(lv_obj_t *parent)
         lv_obj_set_pos(l, LC_MARGIN, sect_y);
     }
 
-    const int16_t pad_v = with_icon ? LC_CARD_PAD_V : 4;
+    const int16_t pad_v = room_for_icon ? LC_CARD_PAD_V : 4;
     const int16_t inner_w = (int16_t)(card_w - 2 - 2 * LC_CARD_PAD_H);
     const int16_t inner_h = (int16_t)(card_h - 2 - 2 * pad_v);
 
@@ -402,6 +401,10 @@ void hb_screen_home_build(lv_obj_t *parent)
         /* The sheet centres the card's column, so a card with one short line sits its icon lower
          * than a card with four. That is the sheet's own behaviour (justify-content: center) and
          * the empty space at the bottom of a card is what makes four cards read as four things. */
+        /* A glyph the sheet has no drawing for is the same case as a card with no room for one: the
+         * card is drawn without it. An icon that means something else is worse than no icon, and a
+         * card with a hole where its glyph goes is worse than both. */
+        const bool with_icon = room_for_icon && hb_sheet_icon(a->icon) != NULL;
         const int16_t glyph_h = with_icon ? (int16_t)(LC_ICON_PX + LC_ICON_GAP) : 0;
         const int16_t content_h = (int16_t)(glyph_h + nf->line_height + LC_NAME_GAP
                                             + nlines * df->line_height);
@@ -445,7 +448,6 @@ void hb_screen_home_build(lv_obj_t *parent)
         lv_obj_add_event_cb(c, card_blur_cb, LV_EVENT_DEFOCUSED, cc);
         card_paint(cc, false);
         if (cc->icon) lv_obj_set_pos(cc->icon, LC_CARD_PAD_H, icon_y);
-        else if (with_icon) s_no_icon++;
 
         s_ncards++;
         drawn++;
@@ -510,5 +512,4 @@ uint16_t hb_screen_home_page(void) { return s_page; }
 uint16_t hb_screen_home_tiles(void) { return s_tiles; }
 uint16_t hb_screen_home_total(void) { return s_total; }
 uint16_t hb_screen_home_per_page(void) { return s_per_page; }
-uint16_t hb_screen_home_icons_missing(void) { return s_no_icon; }
 const char *hb_screen_home_more_key(void) { return s_more_key; }
