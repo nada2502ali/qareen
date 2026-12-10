@@ -396,7 +396,7 @@ void hb_screen_home_build(lv_obj_t *parent)
         static char turn[20];
         snprintf(turn, sizeof turn, "PAGE %u", (unsigned)((s_page + 1) % s_pages + 1));
         const char *keys[3] = { "HOLD", "PRESS", "TURN" };
-        const char *acts[3] = { "NONE", "OPEN", turn };
+        const char *acts[3] = { "NO BACK", "OPEN", turn };
         const uint32_t cols[3] = { HB_C_DISABLED, HB_C_BLUE, HB_C_TXT2 };
         footer_build(parent, &g, (int16_t)(H - foot_h), foot_h, keys, acts, cols, 3);
         snprintf(s_more_key, sizeof s_more_key, "%s", s_pages > 1 ? "TURN" : "");

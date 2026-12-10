@@ -1,4 +1,2 @@
 # UI-COPY-01: user-facing text that carries a source identifier or a placeholder, one line per
 # (frame, text). The file only shrinks: a line that no longer matches is a failure.
-01-launcher@t-embed-cc1101 | UNPROV | a truncated word
-lock-unlocked@t-embed-cc1101 | UNPROV | a truncated word
