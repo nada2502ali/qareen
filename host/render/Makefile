@@ -68,9 +68,23 @@ CFLAGS_CRYPTO := $(CFLAGS) -DHB_HOST_CRYPTO -I$(MBED_BUILD)/include -I$(MBED_SRC
 render-crypto: $(OBJC) $(MBED_LIB)
 	$(CC) -o render-crypto $(OBJC) $(MBED_LIB) -lm
 
+# Q642: a third build, with the real hb_lock.c and the real verifier in it, so a PIN can be set and
+# entered on the host instead of the stub that answers true for any PIN. Same sources, its own objects:
+# the plain build has to stay buildable without the mbedtls tree, and the frames it draws must not
+# change because a lock started verifying.
+OBJL := $(patsubst %.c,objl/%.o,$(notdir $(SRC_LVGL) $(SRC_HB) ../../components/qareen/src/core/hb_lock.c $(SRC_HOST)))
+CFLAGS_LOCK := $(CFLAGS) -DHB_REAL_LOCK -I$(MBED_BUILD)/include -I$(MBED_SRC)/include
+
+render-real: $(OBJL) $(MBED_LIB)
+	$(CC) -o render-real $(OBJL) $(MBED_LIB) -lm
+
 $(MBED_LIB):
 	cmake -S $(MBED_SRC) -B $(MBED_BUILD) -DENABLE_TESTING=Off -DENABLE_PROGRAMS=Off \
 	  -DCMAKE_BUILD_TYPE=Release && make -C $(MBED_BUILD) -j8 mbedcrypto
+
+objl/%.o: %.c
+	@mkdir -p objl
+	$(CC) $(CFLAGS_LOCK) -c $< -o $@
 
 objc/%.o: %.c
 	@mkdir -p objc

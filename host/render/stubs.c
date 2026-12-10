@@ -321,6 +321,20 @@ static bool s_fake_lock;
 /* hb_lock_verify below answers true for any PIN, so an "unlocked" frame proves nothing about
  * hb_lock.c. The lock's own verification needs its own suite; until then this is a stub that
  * answers "fine" for the one question the screen exists to ask. */
+#ifdef HB_REAL_LOCK
+#include "hb_lock.h"
+/* Q642: with the real hb_lock.c linked in, "the lock is up" means a device holding a PIN a person
+ * could actually set. 1379 rather than 0000, because 0000 is the one PIN the broken pad could spell
+ * and a test that opens the lock with it proves nothing about a pad that cannot move its cursor. */
+void hb_lock_set_fake(bool on)
+{
+    /* The device logs "PIN set" when it takes one; the harness's rule is that a frame that logs is a
+     * frame hiding something. This is setup, not the page, so the setup's own line is cleared and the
+     * frame carries the lock and nothing else. */
+    if (on) { (void)hb_lock_clear(); (void)hb_lock_set("1379"); hb_log_clear(); }
+    else (void)hb_lock_clear();
+}
+#else
 bool hb_lock_is_set(void) { return s_fake_lock; }
 void hb_lock_set_fake(bool on) { s_fake_lock = on; }
 bool hb_lock_verify(const char *pin) { (void)pin; return true; }
@@ -329,6 +343,7 @@ hb_result_t hb_lock_clear(void) { s_fake_lock = false; return HB_OK; }
 uint8_t hb_lock_tries_left(void) { return 5; }
 uint32_t hb_lock_wait_s(void) { return 0; }
 const char *hb_lock_claim(void) { return "PIN locks this screen, not the flash"; }
+#endif /* HB_REAL_LOCK */
 
 // ---- management surface (no radio in the harness) ---------------------------
 /* The token row only draws while the access point is up, and the host build has no radio, so the harness
@@ -440,6 +455,7 @@ static bool s_presence;
 static uint32_t s_presence_age_ms;
 void stub_presence_set(bool on) { s_presence = on; s_presence_age_ms = 0; }
 void stub_presence_age_ms_set(uint32_t ms) { s_presence = true; s_presence_age_ms = ms; }
+#ifndef HB_REAL_LOCK
 void hb_lock_presence_note(void) { s_presence = true; s_presence_age_ms = 0; }
 void hb_lock_presence_clear(void) { s_presence = false; s_presence_age_ms = 0; }
 bool hb_lock_presence_proved(uint32_t window_ms)
@@ -447,3 +463,4 @@ bool hb_lock_presence_proved(uint32_t window_ms)
     if (getenv("HB_PRESENCE") != NULL) return true;
     return s_presence && s_presence_age_ms <= window_ms;
 }
+#endif

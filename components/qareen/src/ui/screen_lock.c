@@ -52,7 +52,16 @@ static void handle_key(pad_t *p, uint32_t k)
      * either. */
     if (k == LV_KEY_NEXT || k == LV_KEY_RIGHT) { p->d[p->cur] = (uint8_t)((p->d[p->cur] + 1) % 10); paint(p); }
     else if (k == LV_KEY_PREV || k == LV_KEY_LEFT) { p->d[p->cur] = (uint8_t)((p->d[p->cur] + 9) % 10); paint(p); }
-    else if (k == LV_KEY_ENTER) submit();
+    /* A press moves the cursor, and submits only from the last box. LVGL sets LV_KEY_ENTER for an
+     * encoder before every read (components/lvgl/src/indev/lv_indev.c:185-187), so one press arrives
+     * here as ENTER and as a click; mapping ENTER to submit() made submit win, and the pad could then
+     * spell only one non-zero digit followed by zeros - 1000, 2000, 9000 - because every press after
+     * the first was a PIN attempt. A PIN like 1379 could be set and never entered, which is a one-way
+     * door on a device whose only input is the knob. */
+    else if (k == LV_KEY_ENTER) {
+        if (p->cur + 1 < DIGITS) { p->cur++; paint(p); }
+        else submit();
+    }
 }
 
 static void key_cb(lv_event_t *e)
