@@ -17312,3 +17312,41 @@ no page hides content unless it is a list that scrolls (named with its reason) o
 `hidden_debt.txt`, which can only shrink). It found seven pages hiding content the day it was written, the mission page
 among them at 251 px on a 240 px display.
 
+
+## Rule 12 - a field's name is the question it answers, and one field carrying two facts becomes two fields
+
+Three times in one night a record field answered a different question than its name asked, and each time the check
+built on it was wrong in a way no reader of the record could see.
+
+- The install probe judged by page labels, so a page that had navigated away, a refusal and a completed install were
+  one reading.
+- The frame record had no field for notes, so a note with no draw handler recorded as a frame that drew everything.
+- The frame record's `input` reported the device the harness had attached, not the input the board declares, so every
+  app frame on every board read `input: none` and the check written against it failed twelve frames for a reason that
+  was not a defect.
+
+The rule: name the field for the question it answers. When one field is being read as the answer to two questions,
+it becomes two fields - `input_capability` from the manifest and `input_attached` from the harness - because a reader
+cannot tell which question a value answered unless the name says so.
+
+## Rule 13 - a check that nothing in the gate path calls is not a check
+
+`tools/boardgen.py --check` compared the generated board table against a fresh render, printed the diff and exited 1.
+It worked for two days. It was reachable only from a Makefile target nothing called, while `push.sh` builds its fast
+set from the GATES block. The board check every push actually ran compared board ids and their order, and a planted
+`.kb_sel` row order - the exact Q341 edit - passed it with rc=0.
+
+A script nobody runs and a script that passes are indistinguishable in every report we produce: the sweep cannot see
+it, the suites cannot see it, and the gate that is running returns zero on the same defect. Reachability is part of a
+check's correctness. A new checker is not landed until a gate line names it, and a check whose only caller is a target
+no gate or CI job invokes is a finding, not a check.
+
+## Rule 14 - a gate's red has to be produced by the planted defect
+
+Proving `boardgen` red took three attempts. The first two "reds" came from overriding `GATES` on the make command
+line: the shell ate the quotes, the loop split one gate into three words, and one of them was executed as a command
+name - `sh: 1: boardgen: Permission denied`. The gate was reported FAILED both times, on nothing.
+
+A broken gate and a gate that caught something look the same in the one line a report carries. So the plant must fail
+for the reason it was planted, and the gate's own output must print that reason - here, `does not match the manifests`
+with the diff - before the red counts. Otherwise the proof is a proof of the harness, not of the check.
