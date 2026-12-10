@@ -450,7 +450,14 @@ void hb_screen_home_build(lv_obj_t *parent)
      * BACK_WORDS table calls the no-back family's label "NO BACK". */
     {
         static char turn[20];
-        snprintf(turn, sizeof turn, "TURN PAGE %u", (unsigned)((s_page + 1) % s_pages + 1));
+        /* The verb comes from hb_sheet_turn_word(), the same one the four sheet pages use: a Cardputer has no knob, so
+         * its cell says ARROWS, and a launcher with one page has nothing to turn and says so instead of "TURN PAGE 1".
+         * The page number stays because it is useful; the input name is the part that has to be true. */
+        const char *tw = hb_sheet_turn_word();
+        const bool no_reader = strstr(tw, "NONE") != NULL;
+        if (s_pages < 2 || no_reader) snprintf(turn, sizeof turn, "%s", "TURN NONE");
+        else snprintf(turn, sizeof turn, "%s PAGE %u", tw[0] == 'A' ? "ARROWS" : "TURN",
+                      (unsigned)((s_page + 1) % s_pages + 1));
         const char *acts[3] = { "NO BACK", "PRESS OPEN", turn };
         const uint32_t cols[3] = { HB_C_DISABLED, HB_C_BLUE, HB_C_TXT2 };
         footer_build(parent, &g, foot_y, LC_FOOT_H, acts, cols, 3, hb_font_for_cell(5));
