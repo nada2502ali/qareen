@@ -8,6 +8,7 @@
 #include <sys/stat.h>
 #include <errno.h>
 #include <string.h>
+#include <stdarg.h>
 #include <stdlib.h>
 #include <time.h>
 #include <dirent.h>
@@ -1013,9 +1014,46 @@ static void scene_handoff(void)
     hb_app_body_claim_focus();
 }
 
+/* Q617, fifth case: the page whose group holds nothing but the body. Every real page hands the ring to chrome when the
+ * body runs out - that is the signal the owner named, and 04-mission-caveat measures it. The degenerate page is the one
+ * with no chrome to hand it to, and the claim to test is the one no screen of the product can show: with nowhere for the
+ * ring to go, does the page still move the body to its end and then say so, or does it read as frozen.
+ *
+ * A harness fixture, labelled as one: no app builds this page, and the panel says "BODY ONLY" on the frame. */
+
+static void scene_body_only(void)
+{
+    const int row = hb_app_row_h();
+    const int body_h = row * 3;
+    lv_obj_t *p = hb_app_panel(lv_screen_active(), "BODY ONLY", (int16_t)body_h);
+    lv_obj_t *b = hb_app_body_h(p, (int16_t)body_h);
+    hb_app_row(b, "Row one", "1", HB_C_TXT);
+    hb_app_row(b, "Row two", "2", HB_C_TXT);
+    hb_app_row(b, "Row three", "3", HB_C_TXT);
+    hb_app_row(b, "Row four", "4", HB_C_TXT);
+    hb_app_row(b, "Row five", "5", HB_C_TXT);
+    hb_app_body_fit(b);
+    lv_obj_update_layout(b);
+    hb_app_body_claim_focus();
+    /* The narrowing: every object the group holds that is not the body comes out, so the only thing a press can move is
+     * the body and the only place the ring can be is on it or nowhere. */
+    lv_group_t *g = hb_ui_group();
+    if (g) {
+        for (int i = lv_group_get_obj_count(g) - 1; i >= 0; i--) {
+            lv_obj_t *o = lv_group_get_obj_by_index(g, i);
+            if (o && o != b) lv_group_remove_obj(o);
+        }
+        lv_group_focus_obj(b);
+    }
+}
+
 static const scene_t SCENES[] = {
     /* Q614: the saturating fixture page, first in the table so its line is easy to find. */
     { "90-body-handoff",  "\x01handoff", 0, 0, NULL },
+    /* The two literals are concatenated on purpose: "\x01b" is a single hex escape (0x1b, ESC), because b is a hex digit,
+     * so the tag byte was never 0x01 and this scene opened no page at all - it drew the home screen and the probe
+     * reported the home screen's group. "\x01handoff" was safe only because h is not a hex digit. */
+    { "91-body-only",     "\x01" "bodyonly", 0, 0, NULL },
     { "00-intro-1",       NULL,        0, 1, NULL },
     { "00-intro-2",       NULL,        0, 2, NULL },
     { "00-intro-3",       NULL,        0, 3, NULL },
@@ -2685,7 +2723,10 @@ int main(int argc, char **argv)
                     snprintf(code, sizeof code, "%d", SCENES[i].force);
                     setenv("HB_FORCE_REFUSAL", code, 1);
                 }
-                if (SCENES[i].app[0] == '\x01') scene_handoff();
+                if (SCENES[i].app[0] == '\x01') {
+                    if (SCENES[i].app[1] == 'h') scene_handoff();
+                    else scene_body_only();
+                }
                 else hb_ui_open_app(SCENES[i].app);
             }
             /* Q460 closed: the control surface is created once the page it types into exists, so the keys are not eaten by

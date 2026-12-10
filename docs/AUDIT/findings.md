@@ -17579,6 +17579,18 @@ The boundary is stated, not implied: an event a board cannot physically produce 
 encoder) is a consistency defect and a harness hazard, not a user-facing one - and it is still a row, because the harness
 can inject it and the code path will be handed it again.
 
+## Rule 30: a fixture that fails to build must not report a line
+
+`91-body-only` was written as `"\x01bodyonly"`. In C, `\x01b` is one hex escape - `b` is a hex digit - so the tag byte
+was `0x1b`, not `0x01`, the scene fell through to `hb_ui_open_app()` with a name no app has, and the frame drew the home
+screen. The probe then reported that frame with the scene's name on it: `g=2`, `bh=-1`, five presses that stepped the
+focus. Every number was true of something and none of it was true of the page the line named. `"\x01handoff"` was safe
+only because `h` is not a hex digit, which is why one fixture worked and its neighbour silently did not.
+
+The lesson is not the escape. It is that a scene that does not build is indistinguishable, in the record, from a scene
+that built and measured nothing - so a fixture has to fail loudly when the page it names is not the page that drew. A
+`bh=-1` on a page that was supposed to have a body is that signal, and it took two runs to read it.
+
 ## What a plant has to prove
 
 A plant is a deliberate defect that must turn a check red. It is not enough that something goes red: the plant has to
