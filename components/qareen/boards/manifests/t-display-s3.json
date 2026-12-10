@@ -18,7 +18,7 @@
   "bl": "38",
   "wr": "8",
   "rd": "9",
-  "input": "HB_INPUT_NONE",
+  "input": "HB_INPUT_SERIAL",
   "devices": "HB_DEV_SD",
   "i2c_sda": "18",
   "i2c_scl": "17",

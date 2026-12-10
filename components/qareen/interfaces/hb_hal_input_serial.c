@@ -48,10 +48,15 @@ void hb_hal_input_serial_init(void)
 #if !defined(HB_HOST_BUILD) && defined(HB_INPUT_SERIAL_DEVICE)
     usb_serial_jtag_driver_config_t cfg = USB_SERIAL_JTAG_DRIVER_CONFIG_DEFAULT();
     s_present = usb_serial_jtag_driver_install(&cfg) == ESP_OK;
-#else
+#elif defined(HB_HOST_BUILD)
     /* The host has no port to open. The reader is present because it was asked to read, which is the same answer the
      * harness gives for the other readers: present means "there is something to read from", not "a board is attached". */
     s_present = true;
+#else
+    /* A device build without the USB CDC driver compiled in has no port to read from, and says so. Answering "present"
+     * here would claim a control surface the board does not have - the same lie as a board name where the honest answer
+     * is "no press available". */
+    s_present = false;
 #endif
 }
 

@@ -33,7 +33,7 @@ idf_component_register(
     "src/apps/app_logs.c" "src/apps/app_monitor.c" "src/apps/app_defense.c" "src/apps/app_mission.c"
     "src/apps/app_recon.c" "src/apps/app_terminal.c" "src/apps/app_csi.c" "src/ui/hb_toolkit.c" "src/ui/hb_appbox.c" "src/core/hb_claims.c"
   INCLUDE_DIRS "src" "src/core" "${HB_GEN_INCLUDE}" "src/ui" "src/apps" "src/net" "interfaces" "boards"
-  REQUIRES efuse lvgl mbedtls nvs_flash esp_wifi esp_timer driver esp_adc esp_lcd fatfs vfs app_update json esp_http_server esp_netif esp_psram
+  REQUIRES efuse lvgl mbedtls nvs_flash esp_wifi esp_timer driver esp_driver_usb_serial_jtag esp_adc esp_lcd fatfs vfs app_update json esp_http_server esp_netif esp_psram
   PRIV_REQUIRES bt
 )
 # The emulator build (idf.py -DSIM_NO_ADC=ON -B build-sim) drops the ADC and
@@ -41,6 +41,10 @@ idf_component_register(
 if(SIM_NO_ADC)
   target_compile_definitions(${COMPONENT_LIB} PRIVATE HB_SIM_NO_ADC=1)
 endif()
+# The serial input backend reads the S3's native USB CDC port (owner's decision 2026-12-10 08:02). The driver is compiled
+# into the device build so a board that declares the surface has it; it is installed only on such a board, because
+# hb_hal_input_init() calls the serial reader only when the manifest says HB_INPUT_SERIAL.
+target_compile_definitions(${COMPONENT_LIB} PRIVATE HB_INPUT_SERIAL_DEVICE=1)
 
 # -Werror=implicit-function-declaration is named rather than implied by -Werror: a call
 # with no declaration gets an int return, which truncates a pointer to 32 bits. The
