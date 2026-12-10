@@ -3,7 +3,7 @@
 # writes a line here and says which row will fix it. Format: scene@board | row | pixel ceiling | what is hidden
 #
 # The sibling file is host/tests/operable_debt.txt - controls drawn on a board whose declared input cannot press them.
-# An empty file here is not a clean tree if that one is not empty. Both empty when Q606 lands, and the checks stay.
+# An empty file here is not a clean tree if that one is not empty. The condition for emptying it is below, and the checks stay.
 #
 # It is empty at this commit because every page it held turned out to be a body-scroll page, which is not a defect:
 # the frame record now says which surface it measured (Q599), and those pages are named in scroll_pages.txt instead.
@@ -26,3 +26,9 @@ app-monitor@t-display-s3 | Q606 | 208 | the monitor body scrolls 208 px and noth
 app-nfc@t-display-s3 | Q606 | 89 | the NFC panel scrolls 89 px and nothing on this board can scroll it
 app-settings@t-display-s3 | Q606 | 42 | the settings list scrolls 42 px and nothing on this board can scroll it
 app-subghz@t-display-s3 | Q606 | 60 | the sub-GHz panel scrolls 60 px and nothing on this board can scroll it
+#
+# They do NOT empty when Q606 lands and the manifest declares the board's two buttons. A manifest field is a
+# declaration, and this whole file exists because a declaration was wrong. Each file empties on a driven proof
+# against the real input layer with the stub GPIO underneath - a press that moves the offset or leaves the page
+# for the thirty, a scroll that moves it for the twelve - and the line that closes them quotes what the drive
+# printed. If a manifest field empties this file, the defect has moved here and will read green forever.

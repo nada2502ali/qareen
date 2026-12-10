@@ -1,7 +1,7 @@
 # Controls on a board whose manifest declares no input, and the row that makes them operable. This file only
 # shrinks: a line whose frame no longer draws a control is a failure. Format: scene@board | row | why it is inert.
 # The sibling file is hidden_debt.txt - pages that hide content nobody can reach on a board like this one. An empty
-# file here is not a clean tree if that one is not empty. Both empty when Q606 lands, and the check stays.
+# file here is not a clean tree if that one is not empty. The condition for emptying it is below, and the check stays.
 
 02-wifi-lab@t-display-s3 | Q606 | the board has two buttons in the vendor pin table and the manifest declares none, so nothing can press this
 03-defense-center@t-display-s3 | Q606 | the board has two buttons in the vendor pin table and the manifest declares none, so nothing can press this
@@ -33,3 +33,9 @@ app-subghz@t-display-s3 | Q606 | the board has two buttons in the vendor pin tab
 app-terminal@t-display-s3 | Q606 | the board has two buttons in the vendor pin table and the manifest declares none, so nothing can press this
 app-wifi-results@t-display-s3 | Q606 | the board has two buttons in the vendor pin table and the manifest declares none, so nothing can press this
 app-wifi@t-display-s3 | Q606 | the board has two buttons in the vendor pin table and the manifest declares none, so nothing can press this
+#
+# They do NOT empty when Q606 lands and the manifest declares the board's two buttons. A manifest field is a
+# declaration, and this whole file exists because a declaration was wrong. Each file empties on a driven proof
+# against the real input layer with the stub GPIO underneath - a press that moves the offset or leaves the page
+# for the thirty, a scroll that moves it for the twelve - and the line that closes them quotes what the drive
+# printed. If a manifest field empties this file, the defect has moved here and will read green forever.
