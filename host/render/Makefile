@@ -209,6 +209,7 @@ GATES := \
   rostate="python3 ../tests/check_rostate.py" \
   refusal-drawn="QAREEN_ROOT=../.. python3 ../tests/check_refusal_drawn.py" \
   citations="python3 ../tests/check_citations.py" \
+  scratch="python3 ../tests/check_scratch.py" \
   negative-controls-a="python3 ../tests/negative_controls.py ../.. --only check_absence_proof.py,check_auth_record.py,check_board_manifest.py,check_boot_evidence.py,check_build_flags.py,check_build_gen.py,check_chain_reload.py,check_citations.py,check_count_raise.py,check_debris.py,check_dev_key_guard.py,check_event_wiring.py,check_fields.py,check_gate_coverage.py,check_gate_log.py,check_guard_order.py,check_home_pages.py,check_log_window.py,check_mission_note.py,check_no_erase.py" \
   negative-controls-b="python3 ../tests/negative_controls.py ../.. --only check_page_state.py,check_perm_scope.py,check_readback_proof.py,check_record_width.py,check_records.py,check_refusal_drawn.py,check_register.py,check_result_codes.py,check_rollback_boundary.py,check_rostate.py,check_scope_id.py,check_scope_record.py,check_silent_return.py,check_start_hooks.py,check_state_sentences.py,check_status_buffer.py,check_token_display.py,check_user_key.py,check_web_token_transport.py,check_web_tokens.py,check_wifi_mode.py" \
   sweep="$(MAKE) -s sweep"

@@ -1539,14 +1539,38 @@ static void focus_report(const char *what, lv_obj_t *f)
  * that logs". The harness gives itself a card now, one per process so two renders cannot share a log, and
  * HB_STORAGE_ROOT still wins where a check wants a particular volume or none at all (HB_STORAGE_FAIL=write is read
  * inside hb_hal_storage_root() and is unaffected). */
+/* Q623 closed: this made one scratch volume per run and never removed it. Sixty-three thousand runs later /tmp held
+ * 63474 subdirectories, the filesystem refused another (EMLINK, "Too many links"), and suites that have nothing to do
+ * with the harness failed with "preparing /tmp/hb-auth-record-card failed" and "no temp root" - an environmental
+ * failure that reads exactly like a code failure. The volume is removed at exit now, so a run leaves nothing behind. */
+static char s_card_root[96];
+
+static void remove_tree(const char *path)
+{
+    DIR *d = opendir(path);
+    if (d != NULL) {
+        struct dirent *e;
+        while ((e = readdir(d)) != NULL) {
+            if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+            char child[256];
+            snprintf(child, sizeof child, "%s/%s", path, e->d_name);
+            remove_tree(child);
+        }
+        closedir(d);
+    }
+    remove(path);
+}
+
+static void remove_card_root(void) { if (s_card_root[0] != 0) remove_tree(s_card_root); }
+
 static void give_the_harness_a_volume(void)
 {
     const char *set = getenv("HB_STORAGE_ROOT");
     if (set != NULL && set[0] != 0) return;
-    static char root[96];
-    snprintf(root, sizeof root, "/tmp/hb-render-card-%ld", (long)getpid());
-    mkdir(root, 0777);
-    setenv("HB_STORAGE_ROOT", root, 1);
+    snprintf(s_card_root, sizeof s_card_root, "/tmp/hb-render-card-%ld", (long)getpid());
+    mkdir(s_card_root, 0777);
+    setenv("HB_STORAGE_ROOT", s_card_root, 1);
+    atexit(remove_card_root);
 }
 
 /* A cheap whole-frame hash: two frames that hash the same are the same picture, which is how the lock case asks
