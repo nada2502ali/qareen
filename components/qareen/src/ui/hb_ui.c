@@ -1740,6 +1740,21 @@ lv_obj_t *hb_ui_header(lv_obj_t *parent, const char *title, const char *chip, ui
     return h;
 }
 
+/* Q626 closed: the start an app's view gets, for a harness fixture. The two fixture scenes used to build
+ * with hb_app_panel(lv_screen_active(), ...) - straight onto the screen root, over the page that was
+ * already up - so 90-body-handoff recorded the home screen's MORE cell and its own row value in the same
+ * pixels, and its group held five objects rather than the body alone. A frame with two pages in it is not
+ * evidence about either. Emptied here, put on screen here, and the workspace comes back as the parent so
+ * no caller names s_app_workspace. */
+lv_obj_t *hb_ui_app_page_begin(void)
+{
+    if (!s_app_workspace) return NULL;
+    lv_obj_clean(s_app_workspace);
+    if (s_app_activity) lv_obj_clean(s_app_activity);
+    page_show(s_app);
+    return s_app_workspace;
+}
+
 lv_obj_t *hb_ui_workspace(lv_obj_t *parent)
 {
     lv_obj_t *w = lv_obj_create(parent);

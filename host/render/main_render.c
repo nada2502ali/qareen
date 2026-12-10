@@ -1026,13 +1026,13 @@ static const char *app_fixture(const char *id)
  *
  * It is a harness fixture, labelled as one: no app builds this page, and the frame it writes says "HANDOFF" on the
  * panel so nobody reads it as a screen of the product. */
-static void scene_handoff(void)
+static void scene_handoff(lv_obj_t *parent)
 {
     const int row = hb_app_row_h();
     /* Three rows in a body eight pixels short of them: the first press scrolls the body to its end and the second has
      * nowhere to go, so the line shows both halves of the handoff inside a press budget anyone can read. */
     const int body_h = row * 3 - 8;
-    lv_obj_t *p = hb_app_panel(lv_screen_active(), "HANDOFF", (int16_t)body_h);
+    lv_obj_t *p = hb_app_panel(parent, "HANDOFF", (int16_t)body_h);
     lv_obj_t *b = hb_app_body_h(p, (int16_t)body_h);
     hb_app_row(b, "Row one", "1", HB_C_TXT);
     hb_app_row(b, "Row two", "2", HB_C_TXT);
@@ -1048,11 +1048,11 @@ static void scene_handoff(void)
  *
  * A harness fixture, labelled as one: no app builds this page, and the panel says "BODY ONLY" on the frame. */
 
-static void scene_body_only(void)
+static void scene_body_only(lv_obj_t *parent)
 {
     const int row = hb_app_row_h();
     const int body_h = row * 3;
-    lv_obj_t *p = hb_app_panel(lv_screen_active(), "BODY ONLY", (int16_t)body_h);
+    lv_obj_t *p = hb_app_panel(parent, "BODY ONLY", (int16_t)body_h);
     lv_obj_t *b = hb_app_body_h(p, (int16_t)body_h);
     hb_app_row(b, "Row one", "1", HB_C_TXT);
     hb_app_row(b, "Row two", "2", HB_C_TXT);
@@ -2787,8 +2787,17 @@ int main(int argc, char **argv)
                     setenv("HB_FORCE_REFUSAL", code, 1);
                 }
                 if (SCENES[i].app[0] == '\x01') {
-                    if (SCENES[i].app[1] == 'h') scene_handoff();
-                    else scene_body_only();
+                    /* Q626 closed: the fixture builds where an app's view builds. Built on the screen root it
+                     * drew over the page already up, so the frame held the home screen's MORE cell and the
+                     * fixture's row value in the same pixels, and 90-body-handoff's group held five objects
+                     * rather than the body. A frame with two pages in it is evidence about neither. */
+                    lv_obj_t *ws = hb_ui_app_page_begin();
+                    if (!ws) {
+                        printf("FAIL scene '%s' names a fixture and the app page has no workspace to build in\n",
+                               SCENES[i].name);
+                        failed++;
+                    } else if (SCENES[i].app[1] == 'h') scene_handoff(ws);
+                    else scene_body_only(ws);
                     /* Rule 30, the owner's clause: a fixture must assert that it opened the scene it names. Both
                      * fixtures build a body, so a fixture with no body after its own build did not build. */
                     if (hb_app_body_last() == NULL) {

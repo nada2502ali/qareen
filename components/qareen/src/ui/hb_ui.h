@@ -81,6 +81,12 @@ const char *hb_ui_app_axes_text(void);
 const char *hb_ui_app_axes_want(void);
 uint32_t hb_ui_app_chip_color(void);
 lv_obj_t *hb_ui_workspace(lv_obj_t *parent);
+/* Q626 closed: the page an app's view builds into, emptied, and the app page put on screen. A harness
+ * fixture that built on the screen root drew over whatever page was already up, so its frame held two
+ * pages and every number read from it was a number about a composite. This hands back the workspace as
+ * a parent, so a fixture builds where an app builds and never names a private static. NULL before the
+ * UI has been built. */
+lv_obj_t *hb_ui_app_page_begin(void);
 lv_obj_t *hb_ui_action_bar(lv_obj_t *parent);
 lv_obj_t *hb_ui_activity(lv_obj_t *parent);
 
