@@ -110,8 +110,15 @@ jobs:
             Built by the `build` workflow from `${{ github.sha }}` with the pinned
             ESP-IDF v5.5.6.
 
-            - `qareen-factory.bin`: the merged image. Flash it at offset 0.
-            - `qareen.bin`: the OTA application image.
+            Every image is named for the flash class it is for, because the partition table is
+            compiled in and the classes are not interchangeable:
+
+            - `qareen-factory-<N>mb.bin`: the merged image for an N MB part. Flash it at offset 0.
+            - `qareen-<N>mb.bin`: the OTA application image for the same class.
+            - `bootloader-<N>mb.bin`, `partition-table-<N>mb.bin`: the pieces, for a manual flash.
+
+            The site at https://nada2502ali.github.io/qareen/ fetches the class each board declares
+            and refuses an image whose header names another class.
 
             Compile-verified only. No Qareen image has run on Qareen hardware
             yet. `docs/CLAIMS.md` says which features are UNPROVEN and which are
