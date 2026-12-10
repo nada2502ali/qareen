@@ -330,6 +330,9 @@ static lv_obj_t *view(lv_obj_t *parent)
     (void)parent;
     /* The sheet's page covers the app's own chrome: its head is the only header, as on the Wi-Fi networks page. */
     hb_ui_app_chrome_hide(true);
+    /* This page draws the sheet's own BACK row, so it declares where its one back control is: the rule that a board
+     * keeps one back place is about the shell's chevron, and a page that replaces the shell's back says so. */
+    hb_ui_declare_back_place("row");
     s_page = lv_obj_create(lv_screen_active());
     lv_obj_remove_style_all(s_page);
     lv_obj_set_pos(s_page, 0, HB_STRIP_H);
