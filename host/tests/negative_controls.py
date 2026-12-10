@@ -1057,7 +1057,7 @@ def main():
 
     bad = 0
     for n in present:
-        if n not in CONTROLS and n not in UNCONTROLLED:
+        if n not in CONTROLS and n not in UNCONTROLLED and n not in CONTROLLED_ELSEWHERE:
             # The old line read "no control registered and no reason recorded", which sounds like a statement
             # about this checker's registry entry and is really a statement about the tree having more checkers
             # than the registry covers. It says which one now, with both counts, because a sentence about the
