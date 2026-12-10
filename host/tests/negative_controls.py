@@ -988,6 +988,21 @@ def main():
     for i, a in enumerate(sys.argv):
         if a == "--only" and i + 1 < len(sys.argv):
             only = {n.strip() for n in sys.argv[i + 1].split(",") if n.strip()}
+    # --part i/n: the i-th of n strided slices of the registry, cut from the registry itself. The gate lines used to
+    # carry two typed lists of 41 names, so a control registered after they were typed was in the registry and in
+    # neither half - sixteen of them, every one of this session's, never ran in the gate (Q685). A list in a
+    # Makefile is a second owner of the registry; a slice of it is not.
+    part_i = part_n = None
+    for i, a in enumerate(sys.argv):
+        if a == "--part" and i + 1 < len(sys.argv):
+            try:
+                part_i, part_n = (int(x) for x in sys.argv[i + 1].split("/"))
+            except ValueError:
+                sys.exit("negative_controls: --part takes i/n, e.g. 1/2")
+            if not (1 <= part_i <= part_n):
+                sys.exit("negative_controls: --part i/n needs 1 <= i <= n")
+            only = set(sorted(CONTROLS)[part_i - 1::part_n])
+            print("negative_controls: part %d/%d holds %d of %d registered controls" % (part_i, part_n, len(only), len(CONTROLS)))
     # A name that is not registered runs nothing and reports nothing: --only with a typo would print "all hold"
     # over an empty set, which is the green number that is not true. Unknown names are an error, not a filter.
     if only is not None:
@@ -1137,6 +1152,8 @@ def main():
     with tempfile.TemporaryDirectory(prefix="ncg-") as tmp:
         tmp = pathlib.Path(tmp)
         for name, spec in sorted(GATE_CONTROLS.items()):
+            if part_i is not None and part_i != 1:
+                break   # the gate controls run in part 1 only, not once per part
             env = dict(os.environ, HB_ALLOW_DIRTY="1")
             g = subprocess.run(spec["cmd"], cwd=str(tree / spec["cwd"]), env=env, capture_output=True, text=True)
             d = tmp / "gate"
