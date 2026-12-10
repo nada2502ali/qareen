@@ -17376,3 +17376,20 @@ Two fixes, because the habit is the smaller half: the gate loop now shows the la
 fails, and check_citations ends with "check_citations: FAILED - ..." or "check_citations: ok" so its tail cannot say the
 opposite of its exit code. Any checker whose summary prints after its failures has the same defect: the summary is not
 the verdict, and only the last line is read.
+
+## Rule 17 - a note is content, and content needs a fitter that measures it
+
+Every note in the tree was enumerated before the mission screen's five pages were called done, because a note drawn
+outside a fitted body hides content with nothing measuring it: 36 `hb_app_note` call sites, 33 of them into a body
+built by `hb_app_body_h` and fitted by `hb_app_body_fit`, one into a card inside the app workspace (fitted by
+`fit_workspace`/`snap_workspace`), and two on the capability register's pages (`s_caps`), which have no fitter of their
+own. Those two are the family this rule exists for: on the cardputer the register's detail page draws its WHY note at
+y203-367 in a 135 px frame - 232 px past the bottom - with `hidden` 0, `scroll` 0 and `page_scroll` 0, because the only
+fitter that records overflow is the app body's. Reachable-by-scroll is written `reach=scroll` on the box and recorded
+nowhere else. Q611 owns the fix; the row closes when the register page's overflow is measured by the same instrument
+the app body uses, or when it is fitted so that nothing overflows.
+
+The narrower half is what the note draw handler was thought to be: it is not a defect. `hb_app_note` wraps
+(`LV_LABEL_LONG_WRAP`), so a note is never shortened or ellipsised the way a row's label can be; its text and its box
+are in the frame record; and a note cut by a body is counted in that body's `hidden` pixels, which is Q608. Nothing
+needs to be recorded at draw time that the record does not already carry.

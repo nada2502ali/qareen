@@ -25,7 +25,19 @@ import json
 import os
 import sys
 
-ROOT = os.environ.get("QAREEN_ROOT", ".")
+# Q610: without QAREEN_ROOT this reads "." and finds no manifests and no scroll_pages.txt, so every scrolling scene is
+# reported as unnamed - a red produced by how the tool was invoked rather than by the tree. It refused to run that way
+# once, by hand, and the false red was nearly believed. A checker that cannot find its own root says so and stops.
+ROOT = os.environ.get("QAREEN_ROOT")
+if not ROOT:
+    print("check_hidden_content: QAREEN_ROOT is not set. Without it the manifests and host/tests/scroll_pages.txt are "
+          "not found, and every scrolling page is reported as unnamed - a false red, not a finding. Run it as the gate "
+          "does: QAREEN_ROOT=../.. python3 ../tests/check_hidden_content.py from host/render.")
+    sys.exit(2)
+if not os.path.isdir(os.path.join(ROOT, "components", "qareen", "boards", "manifests")):
+    print("check_hidden_content: QAREEN_ROOT=%s has no components/qareen/boards/manifests - the root is wrong, so the "
+          "board set would be empty and every frame would be checked against nothing. Refusing to run." % ROOT)
+    sys.exit(2)
 FRAMES = os.environ.get("HB_FRAMES", "/tmp/hb-render")
 DEBT = os.path.join(ROOT, "host", "tests", "hidden_debt.txt")
 
