@@ -133,3 +133,11 @@ than changing the drawing quietly.
   presses, and its two sentences carry the three facts the rows would have stated: the probe answered, the poll is
   written and has not run on a reader, emulation is not implemented. The 240 px panel keeps the rows and drops the
   glyph, because the word box there is 28 px and the three rows plus two presses leave 60 px for the state.
+
+- **Every footer, the input cell.** Changed on the owner's instruction, not drawn this way: the footer's input cell
+  names the input and nothing else, one word - TURN, ARROWS or NONE. The sheet spelled it TURN MOVE and TURN NONE, which
+  welded a verb about what the input does onto the name of the input, and told a board with arrow keys that it had a
+  knob. The verb belongs in the middle cell or the label above. The firmware follows the same rule through one helper
+  (`hb_sheet_turn_word()`), so the tree and this document now say the same thing. The PNGs beside this file were drawn
+  from the older source and still carry the two-word cells; they are re-rendered from this source before the sheet goes
+  back to him.

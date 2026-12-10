@@ -291,7 +291,7 @@ export const BACK_WORDS: Record<string, { pill: string; icon: string; label: str
 export const BACK_SPEC = BACK_WORDS[FAMILY];
 export const PILL = BACK_SPEC.pill;
 const EXIT: Foot = { icon: BACK_SPEC.icon, label: BACK_SPEC.label };
-const TURN: Foot = { icon: 'turn', label: 'TURN MOVE' };
+const TURN: Foot = { icon: 'turn', label: 'TURN' };
 const NO_HOLD: Foot = { icon: 'hold', label: 'HOLD NONE', state: 'dim' };
 
 export const screens: Screen[] = [
@@ -307,7 +307,7 @@ export const screens: Screen[] = [
       ],
       line: 'STARTED · 2 OF 5 NOT MEASURED', lineWarn: true,
     },
-    foot: [{ icon: 'none', label: 'HOLD NONE', state: 'dim' }, { icon: 'caret', label: 'PRESS CONTINUE', state: 'ac' }, { icon: 'turn', label: 'TURN NONE', state: 'dim' }],
+    foot: [{ icon: 'none', label: 'HOLD NONE', state: 'dim' }, { icon: 'caret', label: 'PRESS CONTINUE', state: 'ac' }, { icon: 'turn', label: 'NONE', state: 'dim' }],
   },
   {
     n: 2, name: 'Launcher, page 1 of 4', crumb: 'QAREEN › HOME › LAUNCHER', title: 'APPS', pos: `1/${PAGE_COUNT}`, back: false,
