@@ -226,7 +226,7 @@ static void page_fill(void)
 
     /* The sheet's footer is EXIT / PRESS NONE / TURN. The press is named because it does something; the turn is dead
      * on a page with nothing but two rows and one press on it, so it says so. */
-    const char *acts[3] = { "END = BACK", "PRESS POLL", "TURN NONE" };
+    const char *acts[3] = { "END = BACK", "PRESS POLL", hb_sheet_turn_word() };
     const uint32_t cols[3] = { HB_C_TXT2, HB_C_BLUE, HB_C_TXT2 };
     hb_sheet_footer(s_page, W, foot_y, acts, cols, 3, df);
 }
