@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Qareen simulator</title>
+<meta name="description" content="The Qareen firmware's own screens running in a browser at each board's real panel size. No radio, no sensors, no network.">
+<meta property="og:title" content="Qareen simulator">
+<meta property="og:description" content="Pick a board and see the firmware's own screen at that board's size.">
+<meta property="og:image" content="https://nada2502ali.github.io/qareen/assets/social-preview.png">
+<link rel="icon" href="assets/icon-180.png" type="image/png">
+<link rel="stylesheet" href="sim.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap top-inner">
+    <a class="brand" href="index.html" aria-label="Qareen home">
+      <span class="mark"><img src="assets/mark.png" alt="" width="170" height="264"></span>
+    </a>
+    <nav id="nav">
+      <a href="index.html">Home</a>
+      <a href="flasher.html">Flasher</a>
+      <a href="sim.html" aria-current="page">Simulator</a>
+      <a href="https://github.com/nada2502ali/qareen">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <h1>Pick your board.</h1>
+  <p class="lede">The firmware's own screens, compiled to WebAssembly and running in this tab at the
+    panel size of the board you choose. Turn the knob, press it, and the firmware answers.</p>
+
+  <div class="picks" id="picks" role="tablist" aria-label="Board">
+    <button type="button" class="pick is-on" data-board="t-embed-cc1101" role="tab" aria-selected="true">
+      <span class="pick-name">T-Embed CC1101</span><span class="pick-size">170 &times; 320</span></button>
+    <button type="button" class="pick" data-board="t-embed" role="tab" aria-selected="false">
+      <span class="pick-name">T-Embed</span><span class="pick-size">170 &times; 320</span></button>
+    <button type="button" class="pick" data-board="t-display-s3" role="tab" aria-selected="false">
+      <span class="pick-name">T-Display S3</span><span class="pick-size">170 &times; 320</span></button>
+    <button type="button" class="pick" data-board="t-deck" role="tab" aria-selected="false">
+      <span class="pick-name">T-Deck</span><span class="pick-size">320 &times; 240</span></button>
+    <button type="button" class="pick" data-board="cardputer" role="tab" aria-selected="false">
+      <span class="pick-name">Cardputer</span><span class="pick-size">240 &times; 135</span></button>
+  </div>
+
+  <div class="stage">
+
+    <div class="device-wrap">
+      <div class="device" id="device">
+        <div class="knob" id="knob" role="button" tabindex="0" aria-label="Encoder knob: press, or hold for back">
+          <span class="knob-grip"></span>
+        </div>
+        <div class="key key-left" id="key-left" role="button" tabindex="0" aria-label="Turn the encoder left">
+          <span>&#9664;</span>
+        </div>
+        <div class="key key-right" id="key-right" role="button" tabindex="0" aria-label="Turn the encoder right">
+          <span>&#9654;</span>
+        </div>
+        <div class="screen" id="screen">
+          <canvas id="lcd" width="170" height="320" aria-label="The firmware's screen"></canvas>
+        </div>
+        <div class="user-key" id="user-key" role="button" tabindex="0" aria-label="User key, GPIO 6">GPIO 6</div>
+        <div class="foot">
+          <span class="tag" id="board-name">T-Embed CC1101</span>
+          <span class="tag" id="board-size">170 &times; 320</span>
+        </div>
+      </div>
+      <p class="under">The five board modules are committed with this page, about 5.7 MB in total, so the simulator
+        serves from the site itself instead of waiting for a build job to finish. Drawn here, not photographed. The screen is the firmware's own framebuffer, at
+        this panel's real size.</p>
+    </div>
+
+    <div class="panel">
+      <div class="readout">
+        <span class="label">The firmware says it is showing</span>
+        <span class="value" id="page">&mdash;</span>
+      </div>
+
+      <div class="controls">
+        <button type="button" id="b-left" class="btn">&#9664; Turn</button>
+        <button type="button" id="b-press" class="btn btn-main">Press</button>
+        <button type="button" id="b-right" class="btn">Turn &#9654;</button>
+      </div>
+      <div class="controls second">
+        <button type="button" id="b-hold" class="btn">Hold <span class="hint">back</span></button>
+        <button type="button" id="b-pin6" class="btn">GPIO 6</button>
+        <button type="button" id="b-boot" class="btn btn-quiet">Power cycle</button>
+      </div>
+
+      <p class="keys">The knob is the control: click it to press, hold it down for the back gesture. The
+        keyboard works too: <b>&larr;</b> <b>&rarr;</b> turn, <b>Enter</b> presses and holds while it is
+        held. <b>GPIO 6</b> is the board's second button and the firmware has no read for it yet, so
+        nothing answers, which is the finding and not a broken control.</p>
+
+      <div class="honest">
+        <h2>What this is</h2>
+        <p>The firmware's own screens, apps, gate and state machine, built from the same sources the
+          device is built from, running as WebAssembly in this tab, one build per board. Every frame is
+          drawn by the firmware here, not recorded from a device, and every panel is drawn at its own
+          size rather than scaled from another board's. A button press sends the same encoder detent,
+          press or hold the board sends, through the same input reader and the same LVGL input device.</p>
+        <h2>What this is not</h2>
+        <p>Not a board. Underneath is the desktop host HAL the repository's screenshot harness uses:
+          there is no radio, no sensor and no network, so every capability that needs hardware stays
+          unproven here and the firmware's own register still says so. The <b>SIM</b> tag on the status
+          strip is the firmware's way of saying it, not a label this page added, and the figures that
+          would be measurements - battery, die temperature, sensors, the volume's capacity - read as
+          absent here because nothing measured them.</p>
+      </div>
+    </div>
+
+  </div>
+
+</main>
+
+<script src="sim.js"></script>
+</body>
+</html>

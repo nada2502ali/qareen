@@ -1,0 +1,228 @@
+/* Qareen simulator page.
+ *
+ * The identity is the site's: ground 0A0C09, ink EDF2E8, accent B6FF2E, muted 75806E,
+ * hairlines 2B3327. Nothing here borrows the firmware's tokens, and nothing here draws
+ * the screen: the canvas is the firmware's framebuffer, copied out verbatim.
+ */
+
+:root {
+  --paper: #0A0C09;
+  --surface: #1B2618;
+  --hair: #2B3327;
+  --accent: #B6FF2E;
+  --ink: #EDF2E8;
+  --dim: #75806E;
+  --serif: ui-serif, "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
+  --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  --s2: .75rem;
+  --s3: 1.25rem;
+  --s4: 2rem;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 16px/1.65 var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+.wrap { max-width: 68rem; margin: 0 auto; padding: 0 var(--s3); }
+
+/* top bar, the site's */
+.top { border-bottom: 1px solid var(--hair); }
+.top-inner { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); min-height: 64px; }
+.brand { display: inline-flex; align-items: center; text-decoration: none; }
+.brand .mark img { display: block; height: 40px; width: auto; }
+nav { display: flex; gap: var(--s3); }
+nav a { font: 500 14px/1 var(--sans); color: var(--dim); text-decoration: none; }
+nav a:hover, nav a[aria-current="page"] { color: var(--ink); }
+
+h1 {
+  font: 400 clamp(1.9rem, 5vw, 2.9rem)/1.15 var(--serif);
+  letter-spacing: -.01em;
+  margin: var(--s4) 0 .5rem;
+}
+.lede { color: var(--dim); max-width: 44rem; margin: 0 0 var(--s4); }
+
+/* --- the stage ------------------------------------------------------- */
+.stage {
+  display: grid;
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+  gap: var(--s4);
+  align-items: start;
+  padding-bottom: var(--s4);
+}
+@media (max-width: 760px) {
+  .stage { grid-template-columns: minmax(0, 1fr); }
+  .device-wrap { justify-self: center; }
+}
+
+.device-wrap { display: flex; flex-direction: column; align-items: center; gap: .6rem; }
+
+/* a landscape panel is a different object, not a rotated one */
+.device.wide { padding: 54px 20px 14px; }
+.device.wide .knob { top: 6px; right: 16px; }
+.device.wide .user-key { top: 96px; }
+
+/* --- the board selector ---------------------------------------------- */
+.picks { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 var(--s3); }
+.pick {
+  display: flex; flex-direction: column; gap: 2px; align-items: flex-start;
+  font: 500 14px/1.2 var(--sans); color: var(--ink);
+  background: #14170F; border: 1px solid var(--hair); border-radius: 10px;
+  padding: .55rem .8rem; cursor: pointer; transition: border-color .12s, background .12s;
+}
+.pick:hover { border-color: #46523D; }
+.pick.is-on { border-color: var(--accent); background: #1B2618; }
+.pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pick-size { font: 400 11px/1 var(--mono); color: var(--dim); }
+.pick.is-on .pick-size { color: #A8B39C; }
+
+/* The case. A handheld: 1.9in panel, an encoder at the top, a user key on the left
+   edge. The proportions are the board's, the finish is drawn. */
+.device {
+  position: relative;
+  width: 216px;   /* the page sets this from the panel: 46 px of case either side */
+  padding: 54px 20px 16px;   /* the band above the panel is where the knob and the detents live */
+  border-radius: 26px;
+  background: linear-gradient(168deg, #232823 0%, #14170F 46%, #0E110B 100%);
+  border: 1px solid #343B31;
+  box-shadow:
+    0 1px 0 rgba(255,255,255,.06) inset,
+    0 18px 40px -18px rgba(0,0,0,.9),
+    0 2px 0 #000;
+}
+
+/* encoder knob: top right, half proud of the case, like the part it is */
+.knob {
+  position: absolute;
+  top: 6px;
+  right: 16px;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 28%, #4A5244 0%, #2A2F26 46%, #14170F 100%);
+  border: 1px solid #454D3E;
+  box-shadow: 0 6px 14px -6px #000, 0 1px 0 rgba(255,255,255,.10) inset;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: transform .08s ease;
+}
+.knob:active, .knob.pressed { transform: scale(.96); }
+.knob:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.knob-grip {
+  width: 20px; height: 20px; border-radius: 50%;
+  border: 1px solid #565F4C;
+  background: repeating-linear-gradient(90deg, #3B4335 0 2px, #22271E 2px 4px);
+}
+
+/* the two halves of the ring either side of the knob are the detents */
+.key {
+  position: absolute;
+  top: 12px;
+  width: 32px; height: 32px;
+  border-radius: 50%;
+  display: grid; place-items: center;
+  color: var(--dim);
+  font-size: 13px;
+  cursor: pointer;
+  border: 1px solid var(--hair);
+  background: #14170F;
+  user-select: none;
+}
+.key:active { color: var(--accent); border-color: var(--accent); }
+.key:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.key-left { right: 74px; }
+.key-right { right: 112px; }
+
+.screen {
+  border-radius: 8px;
+  overflow: hidden;
+  background: #000;
+  border: 1px solid #2E3529;
+  box-shadow: 0 0 0 3px #0B0D08, 0 0 24px -6px rgba(182,255,46,.16) inset;
+  line-height: 0;
+}
+#lcd {
+  display: block;
+  /* Width and height are the panel's own, set by the page. Never scaled: a 240x135 panel is
+     240x135 pixels here, so what a person sees is what they will hold. */
+  image-rendering: pixelated;
+  background: #000;
+}
+
+/* the board's own user key, on the left edge */
+.user-key {
+  position: absolute;
+  left: -7px;
+  top: 168px;
+  width: 15px;
+  height: 46px;
+  border-radius: 4px 2px 2px 4px;
+  background: linear-gradient(90deg, #1B1F17, #2E3529);
+  border: 1px solid #3A4235;
+  font: 600 7px/1 var(--mono);
+  letter-spacing: .06em;
+  color: #6F7A68;
+  display: grid; place-items: center;
+  writing-mode: vertical-rl;
+  cursor: pointer;
+}
+.user-key:active { background: #3A4235; color: var(--accent); }
+
+.foot { display: flex; justify-content: space-between; margin-top: 12px; gap: 6px; }
+.tag { font: 500 9px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: #5A6454; }
+
+.under { font: 400 12px/1.5 var(--sans); color: var(--dim); text-align: center; max-width: 240px; margin: 0; }
+
+/* --- the panel -------------------------------------------------------- */
+.panel { min-width: 0; }
+.readout {
+  display: flex; flex-direction: column; gap: 2px;
+  border: 1px solid var(--hair);
+  border-radius: 10px;
+  background: var(--surface);
+  padding: .7rem .9rem;
+  margin-bottom: var(--s3);
+}
+.readout .label { font: 500 11px/1.3 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+.readout .value { font: 400 1.05rem/1.3 var(--mono); color: var(--accent); }
+
+.controls { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: .5rem; }
+.btn {
+  font: 500 14px/1 var(--sans);
+  color: var(--ink);
+  background: #14170F;
+  border: 1px solid var(--hair);
+  border-radius: 999px;
+  padding: .7rem 1rem;
+  cursor: pointer;
+  transition: border-color .12s, color .12s, background .12s;
+}
+.btn:hover { border-color: #46523D; }
+.btn:active { background: #1F2619; }
+.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn-main { border-color: var(--accent); color: var(--accent); }
+.btn-quiet { color: var(--dim); font-size: 13px; padding: .55rem .9rem; }
+
+.keys { color: var(--dim); font-size: 13px; margin: .8rem 0 var(--s3); }
+.keys b { font-family: var(--mono); font-weight: 500; color: #A8B39C; }
+
+.honest { border-top: 1px solid var(--hair); padding-top: var(--s3); }
+.honest h2 {
+  font: 500 12px/1 var(--mono);
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--dim);
+  margin: 0 0 .4rem;
+}
+.honest h2 + p { margin-top: 0; }
+.honest p { color: #C6CFBE; font-size: 14.5px; margin: 0 0 var(--s3); }
+.honest b { color: var(--ink); font-weight: 600; }
+
+.noscript { color: #FF8A6B; font-weight: 600; }
