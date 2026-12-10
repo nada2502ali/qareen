@@ -12,6 +12,8 @@ uint16_t hb_screen_home_tiles(void);
 uint16_t hb_screen_home_total(void);
 uint16_t hb_screen_home_per_page(void);
 const char *hb_screen_home_more_key(void);
+/* The page the turn reaches when the ring is on the last card, 1 when it moved. */
+int hb_screen_home_turn(int dir);
 /* The device lock: verify mode, or set mode which asks for the PIN twice. */
 void hb_screen_lock_build(lv_obj_t *parent, bool set_mode);
 void hb_lock_ui_key(uint32_t key);
