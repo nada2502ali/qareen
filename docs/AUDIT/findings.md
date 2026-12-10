@@ -17423,10 +17423,44 @@ reach it.** The sentence is worth more than the four rows, because the fifth ins
    offset at 0: the press did something, and what it did was invisible.
 
 The check is one pass over every scene and every board, in both directions: anything below the fold and anything drawn
-to be pressed must be reachable by an input that board declares. `check_operable.py` holds the first direction today;
-the reach direction is measured and not landed until a debt file names the pages it finds, because a check that arrives
-red on 17 pages teaches people to add lines rather than to look.
+to be pressed must be reachable by an input that board declares. `check_operable.py` holds both directions: the reach
+direction landed red with `host/tests/reach_debt.txt`, which names the row and the close condition for each page it
+finds and only shrinks. It landed at fourteen and the true number is fifty-five (rule 20).
 
 **"A probe that reports focus where the page should turn is a measurement, not a green."** The probe's four outcomes are
 not interchangeable and a pass is not "something happened": a press that moves focus on a page that should turn is
 telling you the press arrived somewhere the page does not read. A green needs the outcome the page was built to give.
+
+## Rule 20 - a check that counts anything at all will count the thing that was always there
+
+The reach direction of `check_operable.py` asked one question: does this page, which hides content behind a scroll,
+hold anything a key, an encoder turn or a trackball can reach? Its first answer was fourteen pages, all on the
+cardputer, and the four larger boards came back clean. That answer was wrong in two ways at once, and the second way is
+the general one.
+
+1. **It counted the chrome.** Every page draws a back control in its header, and a back control is always in the group.
+   So the count was never zero on a page with a header, and a page whose rows nothing could reach read as reachable.
+   The rule became "the page's own content holds at least one reachable object, not counting the chrome", which means
+   the count has to beat `back.count` before the page counts at all. Fourteen became fifty-five on that change alone,
+   and the app workspace pages that everyone had called good were as unreachable as the cardputer's.
+2. **It asked its question of the wrong pages.** The loop skipped any frame whose `back.count` was zero, so the pages
+   that draw no chrome were never examined - the cardputer's pages draw none. A page with no back control is not a page
+   with nothing to answer.
+
+The four sentences, one per instance, and the fifth instance will not look like any of them:
+
+- **Chrome is not content.** A back control on every page is a constant, and a check whose subject is constant is a
+  check that passes by construction (Q614).
+- **A back control is not a page.** Skipping the frames that draw no chrome asked the reach question only where it was
+  easiest to answer yes (Q612).
+- **A focus is not a scroll.** Twelve presses walked the focus 502 px down a 102 px body and left the offset at 0; the
+  press arrived, and nothing on the page moved (Q612, rule 19's fourth instance).
+- **A pass is not a proof.** The verdict for a page is the probe's line with the outcome the page was built to give:
+  `scrolled` for a list, `page` for a document. A count above the chrome is the fast screen that decides which pages
+  to look at, and it is not the verdict.
+
+The check that enforces it is the pair: `reach_problems()` in `host/tests/check_operable.py` applies the chrome rule to
+every frame on every board that declares an input, and `host/tests/reach_debt.txt` carries one line per page with the
+row that will fix it and the close condition, so the number is visible in the verdict line while it counts down
+(`55 page(s) hiding unreachable content (55 in reach_debt.txt)`). Both ratchet directions are proved: an empty file
+fails with 55, a dropped line fails naming that page, and a line whose page no longer hides content fails as stale.

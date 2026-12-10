@@ -114,7 +114,11 @@ def reach_problems(scene, bid, d):
         group = int(d.get("group") or 0)
     except (TypeError, ValueError):
         return ["%s@%s: the frame's hidden or group count is not a number, so reach cannot be read" % (scene, bid)]
-    if hidden > 0 and str(d.get("hidden_surface") or "") == "body-scroll" and group == 0:
+    back = d.get("back") or {}
+    chrome = int(back.get("count", 0)) if isinstance(back, dict) else 0
+    # The chrome is not content: a back control is always reachable, so a rule of "something is reachable" passes a page
+    # whose own rows nothing can reach. The count has to beat the chrome before the page counts as reachable at all.
+    if hidden > 0 and str(d.get("hidden_surface") or "") == "body-scroll" and group <= chrome:
         return ["%s@%s" % (scene, bid)]
     return []
 
@@ -141,15 +145,18 @@ def main():
             with open(p) as f:
                 d = json.load(f)
             back = d.get("back") or {}
-            if not isinstance(back, dict) or int(back.get("count", 0)) <= 0:
-                continue
             scene = os.path.basename(p)[:-len(".layout")]
+            # Q612: the reach direction is asked of every frame on a board with input, whether or not the page draws a
+            # back control - the cardputer's pages draw none, and asking only the pages with chrome is how the first
+            # version of this check missed them.
             if inp != "HB_INPUT_NONE":
                 for key in reach_problems(scene, bid, d):
                     reach_seen.add(key)
                     if key not in rknown:
                         problems.append("%s: hides content behind a scroll and holds nothing a key, encoder or "
                                         "trackball can reach, and no row owns it" % key)
+                continue
+            if not isinstance(back, dict) or int(back.get("count", 0)) <= 0:
                 continue
             inert += 1
             key = "%s@%s" % (scene, bid)
