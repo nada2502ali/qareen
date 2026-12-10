@@ -230,6 +230,14 @@ static void back_follow_page(lv_obj_t *page)
      * the page was undone a moment later. The rule is asked of the page here, where every page passes, instead of
      * being a hide call each page has to place at the right moment: what a page draws decides, not when it asked. */
     lv_obj_t *own = page ? page_own_back(page, tagged_back(s_bar), tagged_back(s_app_header)) : NULL;
+    /* A sheet page covers the whole panel, so it is built on the screen above the app's own page rather than inside
+     * it. Walking the app page alone therefore found nothing on a page that draws its own back row, and the strip
+     * chevron the page had just hidden came back on the frame as a second control: the sub-GHz page counted two, the
+     * BLE page one, and the difference was only that the BLE page happened to redraw itself once more after this ran.
+     * When the page on screen is the app, the whole screen is the app's frame, so look there before deciding the page
+     * has no back of its own. The other pages are hidden by the time this runs, and the walk asks for a visible
+     * control, so a hidden page's back cannot be mistaken for this one's. */
+    if (!own && page == s_app) own = page_own_back(lv_screen_active(), tagged_back(s_bar), tagged_back(s_app_header));
     const bool page_has_back = own != NULL;
     if (s_bar) {
         lv_obj_t *sb = tagged_back(s_bar);
