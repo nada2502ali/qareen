@@ -227,6 +227,41 @@ static const char *s_serial_keys;   /* Q622: the serial reader's own feed, so th
 static size_t s_type_i;
 static bool s_down;
 
+#define RT_RING 512
+static char s_rt[RT_RING];
+static unsigned s_rt_head, s_rt_tail;
+static bool s_rt_on, s_rt_down;
+static bool s_rt_press, s_rt_press_edge;
+static int s_rt_hold_ms, s_rt_hold_left;
+static bool s_rt_uk, s_rt_uk_edge;
+
+void hb_stub_rt_on(void) { s_rt_on = true; }
+
+void hb_stub_rt_key(char c)
+{
+    const unsigned next = (s_rt_head + 1) % RT_RING;
+    s_rt_on = true;
+    if (next == s_rt_tail) return;   /* the ring is full: a lost key is lost, not overwritten */
+    s_rt[s_rt_head] = c;
+    s_rt_head = next;
+}
+
+void hb_stub_rt_press(bool down)
+{
+    if (down && !s_rt_press) s_rt_press_edge = true;
+    s_rt_press = down;
+    s_rt_on = true;
+}
+
+void hb_stub_rt_hold(int ms) { s_rt_hold_ms = ms; s_rt_hold_left = -1; s_rt_on = true; }
+
+void hb_stub_rt_user_key(bool down)
+{
+    if (down && !s_rt_uk) s_rt_uk_edge = true;
+    s_rt_uk = down;
+    s_rt_on = true;
+}
+
 void hb_hal_input_init(void)
 {
     s_type = getenv("HB_TYPE");
@@ -242,12 +277,40 @@ void hb_hal_input_init(void)
  * something to feed it, by typing or by holding. */
 bool hb_hal_user_key_down(void)
 {
+    if (s_rt_uk) return true;
     const char *uk = getenv("HB_FAKE_USER_KEY");
     return uk && uk[0] && strcmp(uk, "0") != 0;
 }
 
+/* The alphabet, in one place: the environment's typing and the module's runtime feed send the same characters, so a
+ * key means the same thing whichever of the two asked for it. */
+static void stub_key_from_char(char c, hb_input_state_t *out)
+{
+    /* Q614: a detent. The encoder boards have no "next" key at all - their gesture is a turn - so a probe that can only
+     * send keys can never ask an encoder board whether its page scrolls. '>' and '<' are one detent each way. */
+    if (c == '>') { out->ticks = 1; return; }
+    if (c == '<') { out->ticks = -1; return; }
+    if (c == '\n' || c == '\r') out->key = HB_KEY_PRESS;
+    else if (c == '\b') out->key = HB_KEY_BACK;
+    else if (c == '\t') out->key = HB_KEY_NEXT;
+    /* The other direction of the same key: a keypad board's PREV is a key of its own, and a probe that can only ask
+     * for NEXT can walk a page's rows forward and never back. 0x01 rather than a printable character, so the alphabet
+     * a typed frame uses stays exactly what a person could type. */
+    else if (c == '\001') out->key = HB_KEY_PREV;
+    else if (c == '\002') out->key = HB_KEY_LEFT;
+    else if (c == '\003') out->key = HB_KEY_RIGHT;
+    else { out->key = HB_KEY_CHAR; out->ch = c; }
+    out->pressed = true;
+    out->pressed_edge = true;
+}
+
+/* ---- the module build's input (sim/) ------------------------------------------
+ * The environment is what a scene needs and what a page in a browser cannot do: a module has no HB_TYPE to set per
+ * press. These are the same inputs with the value arriving at runtime, so the sim drives the firmware through the
+ * board's reader and its indev, not through a path written for the sim. */
 bool hb_hal_input_present(void)
 {
+    if (s_rt_on) return true;
     if (s_serial_keys && s_serial_keys[0]) return hb_hal_input_serial_present();
     return (s_type && s_type[0]) || getenv("HB_HOLD_PRESS_MS") != NULL;
 }
@@ -267,6 +330,10 @@ void hb_hal_input_poll(hb_input_state_t *out)
             out->user_key = true;
             if (!edge_done) { out->user_key_edge = true; edge_done = true; }
         }
+    }
+    if (s_rt_uk) {
+        out->user_key = true;
+        if (s_rt_uk_edge) { out->user_key_edge = true; s_rt_uk_edge = false; }
     }
     if (s_serial_keys && s_serial_keys[0]) { hb_hal_input_serial_poll(out); return; }
     /* N9: on the device a poll is an I2C read and takes real time, so the tick moves while it runs. HB_POLL_COST_MS
@@ -290,6 +357,36 @@ void hb_hal_input_poll(hb_input_state_t *out)
         }
         return;     /* released: no key, nothing pressed */
     }
+    if (s_rt_on) {
+        if (s_rt_hold_ms > 0) {
+            const int total = s_rt_hold_ms / 10;
+            if (s_rt_hold_left < 0) s_rt_hold_left = total;
+            if (s_rt_hold_left > 0) {
+                s_rt_hold_left--;
+                out->key = HB_KEY_PRESS;
+                out->pressed = true;
+                out->pressed_edge = (s_rt_hold_left == total - 1);
+                return;
+            }
+            s_rt_hold_ms = 0;
+            return;     /* released: the hold is over */
+        }
+        if (s_rt_press) {
+            out->key = HB_KEY_PRESS;
+            out->pressed = true;
+            out->pressed_edge = s_rt_press_edge;
+            s_rt_press_edge = false;
+            return;
+        }
+        if (s_rt_down) { s_rt_down = false; out->released_edge = true; return; }
+        if (s_rt_head != s_rt_tail) {
+            const char c = s_rt[s_rt_tail];
+            s_rt_tail = (s_rt_tail + 1) % RT_RING;
+            s_rt_down = true;
+            stub_key_from_char(c, out);
+        }
+        return;
+    }
     if (!s_type) return;
     /* A key goes down and comes up: a surface that stays pressed for the whole word is one press as far as a widget
      * is concerned, and it typed one letter and stopped. */
@@ -297,22 +394,7 @@ void hb_hal_input_poll(hb_input_state_t *out)
     if (s_type_i >= strlen(s_type)) return;
     const char c = s_type[s_type_i++];
     s_down = true;
-    /* Q614: a detent. The encoder boards have no "next" key at all - their gesture is a turn - so a probe that can only
-     * send keys can never ask an encoder board whether its page scrolls. '>' and '<' are one detent each way. */
-    if (c == '>') { out->ticks = 1; return; }
-    if (c == '<') { out->ticks = -1; return; }
-    if (c == '\n' || c == '\r') out->key = HB_KEY_PRESS;
-    else if (c == '\b') out->key = HB_KEY_BACK;
-    else if (c == '\t') out->key = HB_KEY_NEXT;
-    /* The other direction of the same key: a keypad board's PREV is a key of its own, and a probe that can only ask
-     * for NEXT can walk a page's rows forward and never back. 0x01 rather than a printable character, so the alphabet
-     * a typed frame uses stays exactly what a person could type. */
-    else if (c == '\001') out->key = HB_KEY_PREV;
-    else if (c == '\002') out->key = HB_KEY_LEFT;
-    else if (c == '\003') out->key = HB_KEY_RIGHT;
-    else { out->key = HB_KEY_CHAR; out->ch = c; }
-    out->pressed = true;
-    out->pressed_edge = true;
+    stub_key_from_char(c, out);
 }
 
 // ---- capture stats ----------------------------------------------------------

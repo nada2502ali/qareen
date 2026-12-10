@@ -441,29 +441,45 @@ What to watch for instead: the version where the artifact really is missing. The
 red, or the artifact list is empty, or the name is not `github-pages`. Those are the tree's and they are
 worth a row.
 
-## The sim's recipe is not in the tree (2026-12-10)
+## The sim's recipe is in the tree (2026-12-10)
 
-`site/sim/` holds five modules, one per board, and `site/sim.js` drives them. They are builds of this
-firmware - emscripten output, five files that differ by md5 at identical size - but nothing in this
-repository can produce them, and the gap is larger than a missing script.
+The gap this section used to describe is closed, and its shape is worth keeping because it was the kind that
+hides: `site/sim/` held five modules and `site/sim.js` drove them, but the build script (`build.sh`, named in
+sim.js's first line) existed nowhere in the tree or its history, and **no `.c` file defined the ten functions
+the page calls**. The modules were a binary artifact with no commit id, so no tree state could be tied to them.
 
-What the page needs from a module, read from `site/sim.js`: a factory named `createQareen`, and on the module
-it returns `_qareen_fb` (the framebuffer pointer, read as `HEAPU8`), `_qareen_tick(dt)`, `_qareen_page`
-(a C string, via `UTF8ToString`), `_qareen_boot`, `_qareen_init`, `_qareen_hold`, `_qareen_key`,
-`_qareen_key_down`, `_qareen_key_up`, `_qareen_user_key`. Ten exported functions and one factory.
+What is in the tree now:
 
-What the tree has: the modules and the page. What it does not have: the build script (`build.sh`, which
-`site/sim.js` names in its first line, exists nowhere in the tree or in its history) and **the entry point
-that defines those ten functions** - no `.c` file anywhere defines `qareen_fb`, `qareen_tick` or the rest.
-So the missing piece is not only the recipe but the adapter that turns the harness into a module.
+- `sim/qareen_sim.c` - the entry point. It is the harness that draws every frame the gates check
+  (`hb_host_display_init`, `hb_ui_init`, the firmware's own `hb_ui_boot`) plus the exports `site/sim.js`
+  calls: `qareen_init`, `qareen_boot`, `qareen_tick`, `qareen_fb`, `qareen_page`, `qareen_key`,
+  `qareen_key_down`, `qareen_key_up`, `qareen_hold`, `qareen_user_key`, and `qareen_build` (the commit id).
+- `sim/build.sh` - one module per board, `-DHB_SIM_BOARD` compiled in so a module can only be the board it
+  names, `-DQAREEN_BUILD_ID` compiled in so it can always say which tree it came from. The source and
+  include lists come from `host/render/Makefile`'s `print-module-src` target rather than a second copy: a
+  list that can drift is a module built from a different tree than the one the gates read.
+- `host/render/stubs.c` - the harness's input, with the value arriving at runtime (`hb_stub_rt_*`) instead
+  of from the environment. Same alphabet, same reader, same indev: the sim drives the firmware's own input
+  path, not a path written for the browser.
 
-The toolchain is not the obstacle. `emsdk` installs and works in this box (emcc 7.0.4), and this produces a
-factory of the right shape:
+Two facts that took a build to learn, both now in the code's own comments:
 
-    emcc entry.c -O1 -o board.js -sMODULARIZE=1 -sEXPORT_NAME=createQareen \
-      -sEXPORTED_FUNCTIONS=_qareen_fb,_qareen_tick,_qareen_page,_qareen_boot,_qareen_init,_qareen_hold,_qareen_key,_qareen_key_down,_qareen_key_up,_qareen_user_key \
-      -sEXPORTED_RUNTIME_METHODS=UTF8ToString,HEAPU8
+- The harness owns the display, so it owns the input device. `hb_display.c` is not compiled in the host
+  build, so `hb_input_indev_init()` is the module's call to make. Without it the module draws a device with
+  no controls and every press lands nowhere, and the frame looks perfect.
+- `site/sim.js` reads the framebuffer as four bytes per pixel, R then G then B. LVGL's 32-bit pixel here is
+  a uint32 `0xAARRGGBB`, so the module publishes a converted copy. The page's blit defines the order, not
+  the shipped modules.
 
-The remaining work is that entry file: boot the harness, hand it a tick, expose the framebuffer and the key
-input. It is a real piece of work and not a re-cut, and until it exists the published sim lags the firmware
-however green the tree is.
+What was proven, and what was not. All five modules build (`./sim/build.sh`, 1,121,759 bytes each,
+`-sSINGLE_FILE=1`), and every one loads, boots past its boot screen and answers `qareen_page()`. The
+Cardputer module was driven with the page's own sequence - `init(240,135)`, `boot()`, 400 ticks of 16 ms,
+then a knob press held past one poll - and the launcher opened `wifi`; its wifi frame was then compared with
+the native renderer's `app wifi` frame on the same board: **61 pixels of 32,400 differ, all of them one
+counter in the body ("6 found" against "0 found", which is the harness's stub scan result and nothing the
+module can have), and the status band is identical.** Nothing was loaded in the published page (the bundle
+has not been re-cut) and nothing has run on hardware.
+
+The set that ships from here does not reproduce the five files that were published before it. That is
+expected and it is stated in `site/README.md`: the shipped set is unverifiable, this set is reproducible
+from the commit each module names.
