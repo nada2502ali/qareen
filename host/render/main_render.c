@@ -1654,6 +1654,14 @@ static void drive_probe(const char *scene)
         setenv("HB_TYPE", keys, 1);
         hb_hal_input_init();
     }
+    /* A gesture is not one key repeated: entering a PIN is a turn, a press, a turn, a press, and a
+     * probe that can only repeat one key cannot ask whether the lock opens. HB_DRIVE_SEQ names the
+     * sequence, one character per input, with the same alphabet HB_DRIVE_KEY uses. */
+    if (getenv("HB_DRIVE_SEQ")) {
+        snprintf(keys, sizeof keys, "%s", getenv("HB_DRIVE_SEQ"));
+        setenv("HB_TYPE", keys, 1);
+        hb_hal_input_init();
+    }
     hb_input_indev_delivered_reset();
     const int before = hb_app_scroll_px();
     lv_obj_t *f0 = lv_group_get_focused(hb_ui_group());
@@ -2018,6 +2026,24 @@ int main(int argc, char **argv)
     // page that is not the lock (Q638). Prints changed=yes|no and the pixel count that differs.
     if (argc > 2 && !strcmp(argv[1], "drivehash")) {
         if (!getenv("HB_DRIVE")) setenv("HB_DRIVE", "1", 1);
+        /* Rule 30, applied to this probe before anything is measured: open the page it names, and refuse if
+         * the page that drew is a different one. The first version of this branch took the name for a label
+         * only, drew whatever the harness had up, and reported five boards of the same page under five
+         * different names. */
+        const char *want_page = argv[2];
+        const bool lock_page = !strcmp(want_page, "lock");
+        if (lock_page) {
+            hb_lock_set_fake(true);
+            hb_ui_show_lock(false);
+        } else {
+            hb_ui_show_home();
+            hb_ui_open_app(want_page);
+        }
+        settle(300);
+        if (!lock_page && strcmp(hb_ui_current_app(), want_page) != 0) {
+            printf("FAIL drivehash names app '%s' and the page that drew is '%s'\n", want_page, hb_ui_current_app());
+            return 1;
+        }
         const uint32_t h0 = fb_hash();
         const size_t npx = (size_t)W * H;
         uint32_t *f0 = (uint32_t *)lv_malloc(npx * 4);
