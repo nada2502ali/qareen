@@ -20,6 +20,7 @@ are printed at the end where a reader looks for the total.
     python3 host/tools/gates/run.py --all --timeout 900
     python3 host/tools/gates/run.py --only srcset,callers
 """
+import json
 import pathlib
 import subprocess
 import sys
@@ -41,13 +42,24 @@ def last_line(text, limit=110):
 
 def main():
     args = sys.argv[1:]
-    half, only, timeout = None, None, 900
+    half, only, timeout, resume = None, None, 900, None
     if "--half" in args:
         half = args[args.index("--half") + 1]
+    skip = set()
+    if "--skip" in args:
+        skip = {n.strip() for n in args[args.index("--skip") + 1].split(",") if n.strip()}
     if "--only" in args:
         only = {n.strip() for n in args[args.index("--only") + 1].split(",") if n.strip()}
     if "--timeout" in args:
         timeout = int(args[args.index("--timeout") + 1])
+    if "--resume" in args:
+        # A set that cannot be finished inside one command window is finished across several, and the record
+        # of what already ran lives in a file rather than in somebody's memory of which gates they had reached.
+        # Each line is one gate's result, appended as it happens, so a run that is killed leaves the gates it
+        # did finish and the next call picks up from there. Without this, a long set is either not run or run
+        # again from the top, and both of those end with a number nobody can defend.
+        resume = pathlib.Path(args[args.index("--resume") + 1])
+        resume.write_text("") if not resume.exists() else None
 
     gates = split_gates.gates()
     if half in ("a", "b"):
@@ -59,14 +71,23 @@ def main():
         if missing:
             sys.exit("run_gates: --only names gates that are not in GATES: %s" % ", ".join(sorted(missing)))
     else:
-        part = gates
+        part = [g for g in gates if g[0] not in skip]
     if not part:
         sys.exit("run_gates: no gates selected - an empty set is not a pass")
 
     print("gates: %d of %d in the set, from '%s' to '%s'"
           % (len(part), len(gates), part[0][0], part[-1][0]))
+    done = {}
+    if resume is not None and resume.exists():
+        for line in resume.read_text().splitlines():
+            if line.strip():
+                rec = json.loads(line)
+                done[rec["name"]] = rec
+        print("gates: %d already recorded in %s" % (len(done), resume))
     green, failed, unrun = [], [], []
     for name, cmd in part:
+        if name in done:
+            continue
         try:
             r = subprocess.run(["sh", "-c", cmd], cwd=str(RUN_CWD), capture_output=True, text=True,
                                timeout=timeout)
@@ -74,22 +95,26 @@ def main():
         except subprocess.TimeoutExpired as e:
             rc = 124
             out = (e.stdout or b"").decode("utf-8", "replace") if isinstance(e.stdout, bytes) else (e.stdout or "")
-        if rc == 0:
-            green.append(name)
-            print("gate %-22s green   %s" % (name, last_line(out)))
-        elif rc in KILLED or (rc == 2 and "DIRTY" in out):
-            unrun.append(name)
-            print("gate %-22s UNRUN   %s" % (name, last_line(out)))
-        else:
-            failed.append(name)
-            print("gate %-22s FAILED  %s" % (name, last_line(out)))
+        state = "green" if rc == 0 else ("UNRUN" if rc in KILLED or (rc == 2 and "DIRTY" in out) else "FAILED")
+        done[name] = {"name": name, "state": state, "last": last_line(out)}
+        if resume is not None:
+            with resume.open("a") as f:
+                f.write(json.dumps(done[name]) + "\n")
+        print("gate %-22s %-7s %s" % (name, state, last_line(out)))
 
-    print("gates: %d in the set; %d green, %d failed, %d UNRUN%s"
-          % (len(part), len(green), len(failed), len(unrun),
-             (": " + ", ".join(unrun)) if unrun else ""))
-    if failed:
+    counted = [done[n] for n, _ in part if n in done]
+    g = [c["name"] for c in counted if c["state"] == "green"]
+    f_ = [c["name"] for c in counted if c["state"] == "FAILED"]
+    u = [c["name"] for c in counted if c["state"] == "UNRUN"]
+    notrun = [n for n, _ in part if n not in done]
+    print("gates: %d in the set; %d green, %d failed, %d UNRUN, %d not reached%s"
+          % (len(part), len(g), len(f_), len(u), len(notrun),
+             ((" - failed: " + ", ".join(f_)) if f_ else "")
+             + ((" - UNRUN: " + ", ".join(u)) if u else "")
+             + ((" - not reached: " + ", ".join(notrun)) if notrun else "")))
+    if f_:
         return 1
-    if unrun:
+    if u or notrun:
         return 2
     return 0
 
