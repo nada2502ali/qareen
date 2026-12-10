@@ -1535,7 +1535,23 @@ static void drive_probe(const char *scene)
      * two samples, and a hash that includes them says "the page changed" on every scene. */
     lv_obj_t *page_body = hb_app_body_last();
     const uint32_t h0 = page_body ? visible_text_hash(page_body, 0) : 0;
-    for (int t = 0; t < n * 12 + 40; t++) { lv_tick_inc(10); lv_timer_handler(); }
+    /* Q617: the offsets this page passed through, in order, sampled every tick. One line reporting only the total
+     * cannot tell "the presses reached the end" from "the last presses moved nothing", and that distinction is the whole
+     * of the handoff the owner asked for: a body-only page stops at its end, a body-plus-row page steps onto the row.
+     * The list is the trajectory, so a run of presses that changed nothing is visible as a short list against a long
+     * press count. */
+    char seq[192];
+    int sl = 0, seen = 0;
+    seq[0] = 0;
+    for (int t = 0; t < n * 12 + 40; t++) {
+        lv_tick_inc(10);
+        lv_timer_handler();
+        const int o = hb_app_scroll_px();
+        if (o != seen) {
+            seen = o;
+            if (sl < (int)sizeof seq - 8) sl += snprintf(seq + sl, sizeof seq - sl, "%s%d", sl ? "," : "", o);
+        }
+    }
     const int after = hb_app_scroll_px();
     lv_obj_t *f = lv_group_get_focused(hb_ui_group());
     /* Q616: the body captured before the presses is not guaranteed to be alive after them - a press that
@@ -1568,7 +1584,7 @@ static void drive_probe(const char *scene)
      * lands nowhere is worse than no probe. One line per run, appended. */
     FILE *df = fopen("/tmp/hb-render/drive.txt", "a");
     if (df) {
-        fprintf(df, "drive|scene=%s|board=%s|key=%s|n=%d|fy0=%d|before=%d|after=%d|what=%s|scrolled=%s|page=%s|focus=%s|focus_visible=%s|g=%d|fy=%d|bodyh=%d\n",
+        fprintf(df, "drive|scene=%s|board=%s|key=%s|n=%d|fy0=%d|before=%d|after=%d|what=%s|scrolled=%s|page=%s|focus=%s|focus_visible=%s|g=%d|fy=%d|bodyh=%d|seq=%s\n",
                 scene, getenv("HB_BOARD") ? getenv("HB_BOARD") : "?",
                 drive_key == '\t' ? "next" : drive_key == '\n' ? "press" : drive_key == '\b' ? "back" : "char",
                 n, fy0, before, after, what,
@@ -1577,7 +1593,8 @@ static void drive_probe(const char *scene)
                 focus_visible ? "yes" : "no",
                 hb_ui_group() ? (int)lv_group_get_obj_count(hb_ui_group()) : 0,
                 f ? (int)lv_obj_get_y(f) : -1,
-                hb_app_body_last() ? (int)lv_obj_get_height(hb_app_body_last()) : -1);
+                hb_app_body_last() ? (int)lv_obj_get_height(hb_app_body_last()) : -1,
+                seq);
         fclose(df);
     }
 }
