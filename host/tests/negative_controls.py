@@ -313,6 +313,12 @@ def break_seal_key(root):
                  encoding="utf-8")
 
 
+def break_timefmt(root):
+    """Q268 put back: a source outside the clock's own module reads the clock for itself."""
+    (root / "components/qareen/src/core/plant_time.c").write_text(
+        "#include <time.h>\nlong plant_now(void) { return (long)time(NULL); }\n", encoding="utf-8")
+
+
 def break_auth_record(root):
     """The authorisation record's write result discarded (the count-before-append row2)."""
     _sub(root, "components/qareen/src/core/hb_app.c",
@@ -690,6 +696,7 @@ CONTROLS = {
     "check_rostate.py": {"fix": None, "break": break_rostate},
     "check_lock_back.py": {"fix": None, "break": break_lock_back},
     "check_web_refusals.py": {"fix": None, "break": break_web_refusals},
+    "check_timefmt.py": {"fix": None, "break": break_timefmt},
     "check_seal_key.py": {"fix": None, "break": break_seal_key},
     "check_proofs_can_fail.py": {"fix": None, "break": break_proofs_can_fail},
     "check_terminal_record.py": {"fix": None, "break": [break_terminal_filed_name, break_terminal_no_boot], "build": True},
@@ -755,7 +762,7 @@ UNCONTROLLED_CAP = 21
 HERE = pathlib.Path(__file__).resolve().parent
 
 
-TAKES_NO_TREE_ARG = {"check_fields.py"}
+TAKES_NO_TREE_ARG = {"check_fields.py", "check_timefmt.py"}
 
 
 def run_checker(tree, name):
