@@ -46,7 +46,12 @@ against a second navigation model is protecting.
 * Page count is derived: after the page is built, its children are packed in draw order into the body's height, the
   title line's height is reserved on every page, and the resulting page count is what the counter shows.
 * The title line is the page's name plus `n/N`. The name is the claim's id and name, already there.
-* NEXT and PREV move a page and wrap; on the last page NEXT returns to the first, the same as the mission screen.
+* NEXT and PREV move a page and **do not wrap**. This line read "and wrap" until the owner's rule at 07:15 on
+  2026-12-10, which supersedes it: a wrap hides where the person is on a device that carries an `n/N` counter, and a
+  refusal has to be drawn rather than silent. The last page returns false and says it is the last page.
+* The turn is registered, not wired: `hb_app_set_page_turn()` is the hook the mission screen now uses and proves
+  (Q613 closed). NEXT never reaches a widget - LVGL takes it for focus movement - so a pager that listens for a key
+  on a widget is dead code, which is what the mission screen's handler was for a day.
 * Nothing is dropped to make a page fit: the packer breaks where the rows break, and a single item taller than the
   body is one page of its own (the same case the app body's fit handles).
 * The page is measured by `hb_app_measure_overflow()` after the current page is the only one shown, so the frame
@@ -69,6 +74,10 @@ implementation detail. What it did, measured on the frames before it was reverte
   at all - so `check_scrollbar.py` refuses it: "has 128 px below its box (two rows is 30) and draws no bar". The
   surface was also recorded as `body` rather than `body-scroll`, because scrollability was decided after the measure
   rather than before it.
+
+A second question joins it under the same rule: the paragraph page hides 102 px and draws no bar, so on that page a
+person is at the end of what they can read and nothing says so. The owner's 07:15 rule - a refusal has to be drawn,
+not silent - applies to a page that cannot show its content exactly as it applies to a page that cannot turn.
 
 So the open question for the owner, with the three shapes it can take:
 
