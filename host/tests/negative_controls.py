@@ -416,6 +416,17 @@ def break_bar_field(root):
     _sub(root, "host/render/main_render.c", '],\\"bar\\":[', '],\\"br\\":[')
 
 
+def break_ui_copy(root):
+    """A settings row draws a source file name: the label "Firmware" becomes "screen_settings.c".
+
+    The name carries no hb_ prefix, no call shape and no register number, so the only rule that can match it is the
+    file-name one - the rule this plant exists to keep alive after it was narrowed to leave the files app alone. A
+    plant that also matched another rule would go red on the wrong rule and prove nothing about this one."""
+    _sub(root, "components/qareen/src/ui/screen_settings.c",
+         'hb_kv_row(scol, "Firmware", HB_FW_VERSION, HB_C_TXT2);',
+         'hb_kv_row(scol, "screen_settings.c", HB_FW_VERSION, HB_C_TXT2);')
+
+
 def break_scrollbar(root):
     """Containers with content below their box draw no bar: every scrollbar style in the UI goes transparent.
     Two earlier plants were not enough and both read green on a checker they had not tested: turning the AUTO mode off
@@ -811,6 +822,10 @@ CONTROLS = {
     "check_rostate.py": {"fix": None, "break": break_rostate},
     "check_lock_back.py": {"fix": None, "break": break_lock_back},
     "check_web_refusals.py": {"fix": None, "break": break_web_refusals},
+    # The frame set is one scene on one board: the settings page. The tree's whole set is red on the launcher badge
+    # (Q701, five boards), and a control whose green side could not pass would prove nothing about this rule.
+    "check_ui_copy.py": {"fix": None, "break": break_ui_copy, "build": True,
+                         "frames": {"boards": ["t-deck"], "render": ["07-settings"], "args": []}},
     "check_scrollbar.py": {"fix": None, "break": break_scrollbar, "build": True,
                            "frames": {"boards": ["t-embed"], "args": ["{out}"]}},
     "check_rows.py": {"fix": None, "break": break_rows_field, "build": True,
@@ -893,12 +908,6 @@ UNCONTROLLED_CAP = 21
 # to the same budget meant an audit reason could only be recorded by closing somebody else's control. A reason with no
 # path is a shrug and does not count, so every entry here says what would make it runnable.
 REASONED = {
-    "check_ui_copy.py": "green on the tree is the tree's own red. Given the real frame set - 96 records over the two "
-                        "boards its debt file names, every scene and every app - it fails on 01-launcher@t-embed | "
-                        "UNPROV, a truncated badge no debt line covers, and on its own stale lock-unlocked@t-embed-cc1101 "
-                        "line, which is no longer drawn. A control would take the launcher badge drawing the full word "
-                        "(the app chip already does, hb_ui.c) and that stale line removed; then the same 96-frame set "
-                        "renders on each side and the plant renames an app to hb_gate_check.",
 }
 # A control that exists, on a branch that has not merged. Not a "no control written" reason, so it does not spend
 # the UNCONTROLLED budget, which may not grow; and not a pass, because nothing on this tree has shown the checker

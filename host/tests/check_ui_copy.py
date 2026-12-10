@@ -13,7 +13,7 @@ record that sees fewer strings than it drew fails here instead of passing quietl
 
 WHAT IS NOT IN THE BLOCKLIST. Words a person reads on a device: Wi-Fi, FAT, SD, BLE, GPS, SSID, AP, MAC, and the palette
 names. A checker that flags those gets suppressed by whoever is editing, and a suppressed checker is worse than none. The
-blocklist is source identifiers (hb_ prefixed names, call shapes, file names with extensions, Q numbers) and placeholder
+blocklist is source identifiers (hb_ prefixed names, call shapes, file names with extensions outside a file list, Q numbers) and placeholder
 forms (NONE where a value belongs, UNPROV, TODO, FIXME, XXX, a bare %s, angle-bracket stand-ins).
 
 The debt file host/tests/ui-copy-debt.txt lists what is there today, one line per (frame, text), each with the item it
@@ -43,7 +43,6 @@ PATTERNS = [
     # reads are single tokens with no underscore - FAT, SD, BLE, GPS, AP, SSID, MAC - so this cannot catch one.
     (re.compile(r"\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b"), "a source identifier"),
     (re.compile(r"\b[a-z][a-z0-9_]*\(\)"), "a call shape"),
-    (re.compile(r"\b[\w-]+\.(?:c|h|py|md|json|txt|sh)\b"), "a file name"),
     (re.compile(r"\bQ\d{2,}\b"), "a register number"),
     # a capability row id (C17, C31): the register's own number, and the glass is not the register.
     (re.compile(r"\bC\d{2,3}\b"), "a register number"),
@@ -53,6 +52,14 @@ PATTERNS = [
     (re.compile(r"%[sd]", ), "a format specifier"),
     (re.compile(r"<[a-z_ ]+>"), "an angle-bracket stand-in"),
 ]
+# A file name with a source extension is a leak on a screen that is not a file list: a settings row reading
+# screen_settings.c is the build showing through the glass. On the files app it is the content - a file manager that
+# cannot print a file's name is broken - so the exemption is the screen, not the shape, and it is one screen (Q702).
+# The rule stays live everywhere else, and the control plants screen_settings.c in a settings row, a name with no hb_
+# prefix and no call shape, so nothing but this rule can be what fails it.
+FILE_NAME = (re.compile(r"\b[\w-]+\.(?:c|h|py|md|json|txt|sh)\b"), "a file name")
+FILE_LIST_SCENES = ("app-files",)
+
 # The harness captions itself, and a frame is allowed to say so.
 ALLOW = {"SIM"}
 
@@ -78,7 +85,7 @@ def violations(records):
         for t in texts:
             if not t or t in ALLOW:
                 continue
-            for rx, why in PATTERNS:
+            for rx, why in (PATTERNS if scene in FILE_LIST_SCENES else PATTERNS + [FILE_NAME]):
                 if rx.search(t):
                     out.append((scene, board, t, why))
                     break
