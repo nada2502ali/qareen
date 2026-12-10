@@ -3802,3 +3802,28 @@ the reader on the next read rather than by a flag someone has to remember to set
 Cost to reverse: a card holding plaintext records from a build this one refuses needs an explicit import path that
 says what it is doing with unauthenticated bytes. Refusing costs that import path; accepting silently costs the
 distinction between the device's record and a text file.
+
+## D139 - a console write's authority is presence, and the session that proves it ends on its own
+
+Q589 closed found this the hard way: with CONSOLE_WRITE taking a scope token, every console write on a device with
+no engagement was refused, including `ap on`. The AP carries the transfer page, the transfer page is how a signed
+scope token reaches the device, and the token was what the gate demanded before the AP could come up. A fresh
+device could not reach its own transfer path. The only thing that broke the deadlock was the card-copy bootstrap in
+hb_web's inbox write, which accepts the management token because the inbox is where a token arrives.
+
+So the authority is presence, not an engagement. A console write is a change to this device by the person holding
+it - the AP, the trust key, the baseline, the detection tables - and none of those acts on anybody else. "The person
+at the device did" is the true sentence for every one of them, and "an engagement authorised this" was never true.
+This is not a loosening: presence is re-derived from the lock by the gate (D138's mechanism), it lapses after two
+minutes, and it is cleared when the device locks.
+
+**The session is the other clock.** An unlocked console refreshes presence on each state-changing command, so a
+session that never ended would be a standing presence grant on the AP, the trust key and the baseline. The session
+therefore ends after 300000 ms with no input, and a typed `lock` ends it too. The two clocks are different and
+neither replaces the other: the session bounds the session, the lock's window bounds presence, and the tighter one
+wins - an operator may read this decision and conclude the session timeout is what bounds presence. It is not.
+
+Cost to reverse: a console write on a device with an owner now requires presence where it used to require an
+engagement, so a remote operator with a token and no one at the device can no longer change the device's own
+settings. That is the point, and the card copy's management-token path stays open for the case where the operator
+cannot be at the device.

@@ -1,5 +1,6 @@
 #include "hb_hal.h"
 #include "hb_console.h"
+#include <esp_timer.h>
 #include "hb_console_readonly.h"
 #include "hb_sys.h"
 #include "hb_claims.h"
@@ -55,6 +56,27 @@ static bool s_recovery;
  * restart because nothing here is persisted. hb_lock_verify() is the check, so the lockout - tries,
  * rounds and the wait - applies to the console exactly as it does to the keypad. */
 static bool s_unlocked;
+/* Q587: the session ends on its own. An unlocked console that never relocks is a standing presence grant, and
+ * with CONSOLE_WRITE's authority being presence it is a standing grant on the AP, the trust key and the baseline.
+ * Five minutes of no input, because the case that matters is the person who walks away without typing anything. */
+static uint64_t s_last_line_ms;
+static uint64_t console_now_ms(void) { return (uint64_t)(esp_timer_get_time() / 1000); }
+static void console_session_end(void)
+{
+    if (!s_unlocked) return;
+    s_unlocked = false;
+    /* Presence ends with the session, not after it: the two clocks are different - this one bounds the session,
+     * the lock's window bounds presence - and the tighter one wins. */
+    hb_lock_presence_clear();
+}
+#ifdef HB_HOST_BUILD
+/* A host seam, named: a suite cannot sit still for five minutes to watch a session end. */
+void hb_console_session_age_for_test(uint32_t ms)
+{
+    const uint64_t now = console_now_ms();
+    s_last_line_ms = (now > (uint64_t)ms) ? now - (uint64_t)ms : 1;
+}
+#endif
 /* The boot state the surface was chosen from, kept so help() can say which recovery this
  * is. Before it, the recovery help told everyone their manifest disowned the image - on a
  * device that never read one (Q121). */
@@ -241,7 +263,7 @@ static bool console_write_effect(const char *name, hb_effect_t eff, hb_authority
 
 static bool console_write(const char *name, hb_effect_body_fn body, void *ctx)
 {
-    return console_write_effect(name, HB_EFFECT_CONSOLE_WRITE, HB_AUTH_SCOPE_TOKEN, body, ctx);
+    return console_write_effect(name, HB_EFFECT_CONSOLE_WRITE, HB_AUTH_NONE, body, ctx);
 }
 
 /* The two console commands whose authority is the person at the lead rather than an engagement call
@@ -344,6 +366,17 @@ static hb_result_t body_case_begin(void *ctx, hb_effect_proof_t *proof)
 
 static void run(char *line)
 {
+    /* Q587: the session ends on its own, before anything is read. */
+    {
+        const uint64_t now = console_now_ms();
+        if (s_unlocked && s_last_line_ms && now > s_last_line_ms &&
+            now - s_last_line_ms > HB_CONSOLE_SESSION_MS) {
+            console_session_end();
+            printf("locked: no input for %u minutes, so the session ended\n",
+                   (unsigned)(HB_CONSOLE_SESSION_MS / 60000u));
+        }
+        s_last_line_ms = now;
+    }
     // Trim, then split on the first space: the rest of the line is the argument,
     // so a PIN is never interpreted as a format or a flag.
     while (*line == ' ') line++;
@@ -709,6 +742,10 @@ static void run(char *line)
             wargs_t w; memset(&w, 0, sizeof w);
             snprintf(w.a, sizeof w.a, "%.19s", arg + 6);
             if (console_write_effect("lock-clear", HB_EFFECT_LOCK_SET, HB_AUTH_NONE, body_lock_clear, &w)) printf("PIN cleared\n");
+        } else if (s_unlocked) {
+            /* A typed relock: the same clear the timeout does, for the person who is being careful. */
+            console_session_end();
+            printf("locked\n");
         } else {
             printf("usage: lock [set <pin> | clear <pin>]\n");
         }

@@ -57,7 +57,7 @@ typedef enum {
     X(CRED_CAPTURE,  HB_AUTH_NONE)                                      \
     X(FLOOD,         HB_AUTH_NONE)                                      \
     X(GPIO_DRIVE,    HB_AUTH_SCOPE_TOKEN)                               \
-    X(CONSOLE_WRITE, HB_AUTH_SCOPE_TOKEN)                               \
+    X(CONSOLE_WRITE, HB_AUTH_NONE)                               \
     X(LOCK_SET,      HB_AUTH_NONE)                                      \
     X(BASELINE_SET,  HB_AUTH_SCOPE_TOKEN)                               \
     X(RADIO_RX,      HB_AUTH_PASSIVE)

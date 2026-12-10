@@ -12,3 +12,8 @@ void hb_console_line(const char *line);
 bool hb_console_last_proved(void);
 const char *hb_console_last_proof_value(void);
 #endif
+
+/* Q587: how long a console session lives with no input. The session and presence are two clocks: this one bounds
+ * the session, hb_lock_presence_proved() bounds presence, and the tighter one wins - so nobody may read this as
+ * what bounds presence. */
+#define HB_CONSOLE_SESSION_MS 300000u
