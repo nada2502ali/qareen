@@ -181,6 +181,7 @@ const char *hb_ui_back_where(void)
  * other control; on the launcher and the other pages it stays out of the cycle, where a Back that goes
  * nowhere would only be one more stop. */
 static bool s_back_in_group;
+static lv_obj_t *s_back_obj;   /* the control the group holds, whichever one it is */
 
 static lv_obj_t *tagged_back(lv_obj_t *root)
 {
@@ -193,35 +194,52 @@ static lv_obj_t *tagged_back(lv_obj_t *root)
     return NULL;
 }
 
+static void back_in_group_set(lv_obj_t *o)
+{
+    lv_group_t *g = hb_ui_group();
+    if (!g) return;
+    if (s_back_obj == o) return;
+    if (s_back_obj && lv_obj_get_group(s_back_obj) == g) lv_group_remove_obj(s_back_obj);
+    s_back_obj = o;
+    if (o && lv_obj_get_group(o) != g) lv_group_add_obj(g, o);
+    s_back_in_group = o != NULL;
+}
+
 static void back_follow_page(lv_obj_t *page)
 {
-    /* The status row's back control (panels with no page header) exists only where there is somewhere to go
-     * back to. The launcher is the root: it shows no chevron, and its footer says so. */
+    /* A page that draws its own back control is the page's back. The chrome's chevron would be a second control for
+     * the same job on the same glass, and two of them is what check_back fails on - the BLE page showed exactly that,
+     * because the page is built while the app opens and the shell shows its chrome afterwards, so a hide asked for by
+     * the page was undone a moment later. The rule is asked of the page here, where every page passes, instead of
+     * being a hide call each page has to place at the right moment: what a page draws decides, not when it asked. */
+    lv_obj_t *own = page ? tagged_back(page) : NULL;
+    const bool own_is_chrome = !own || own == tagged_back(s_bar) || own == tagged_back(s_app_header);
+    const bool page_has_back = !own_is_chrome;
     if (s_bar) {
         lv_obj_t *sb = tagged_back(s_bar);
         if (sb) {
-            if (page == s_home) lv_obj_add_flag(sb, LV_OBJ_FLAG_HIDDEN);
+            if (page == s_home || page_has_back) lv_obj_add_flag(sb, LV_OBJ_FLAG_HIDDEN);
             else lv_obj_clear_flag(sb, LV_OBJ_FLAG_HIDDEN);
         }
     }
-    lv_group_t *g = hb_ui_group();
-    if (!g) return;
+    if (page_has_back) {
+        back_in_group_set(own);
+        return;
+    }
     /* Q638: the back the group holds is whichever one the person can actually see. On the boards with a page header
      * that is the header's chevron; on the boards without one the shell's back is the strip chevron, and it used to
      * stay out of the group, so a press could not land on it and the drawn control was one that does not work. */
     lv_obj_t *b = tagged_back(s_app_header);
     if (!b || !lv_obj_is_visible(b)) b = s_bar ? tagged_back(s_bar) : NULL;
-    if (!b) return;
+    if (!b) { back_in_group_set(NULL); return; }
     if (page == s_app) {
         /* Membership is asked of the object, not remembered in a flag: a page that rebuilds its header after the
          * shell has shown it makes a new chevron, and a flag that said "already in" left that new control outside
          * the group. Measured on app-recon, the one page in the tree that rebuilt its header: the control was
          * drawn at 'header' and no press could land on it. */
-        if (lv_obj_get_group(b) != g) lv_group_add_obj(g, b);
-        s_back_in_group = true;
-    } else if (s_back_in_group) {
-        lv_group_remove_obj(b);
-        s_back_in_group = false;
+        back_in_group_set(b);
+    } else {
+        back_in_group_set(NULL);
     }
 }
 
