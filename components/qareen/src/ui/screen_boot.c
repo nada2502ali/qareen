@@ -117,7 +117,7 @@ static const fail_say_t s_fail_say[HB_BOOT_STEP_COUNT] = {
     /* UI-COPY-01 item 5: "no FAT" is the filesystem's name for itself and "power cycle" is a maintenance word; the
      * two lines say what it costs a person and what to do, in the words they would use. "runs on" stays because T10
      * holds the record to the glass on it. */
-    [2] = { "storage unreadable: runs on, saves nothing", "switch it off and on to retry" },
+    [2] = { "runs on, saves nothing", "switch it off and on to retry" },
     [3] = { "no CC1101, NFC or IR", "continues without radio" },
 };
 
