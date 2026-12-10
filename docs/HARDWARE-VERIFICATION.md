@@ -12,6 +12,29 @@ firmware finished": not until each line below has a measurement beside it.
 Each entry: the finding, the exact thing to measure, and what a pass looks like. A
 measurement that is not written down here did not happen.
 
+**None of these entries can close without a physical board.** This file is a set of measurements to make, not a
+set of proofs: nothing in it has been measured, and a reader who takes a line here as evidence has taken the
+opposite of what it says.
+
+The checklist, in the order a person should work through it when a device is in hand. Board means the board that
+can answer the question; instrument means what has to be in the room; the last column is the one reading that closes
+the row.
+
+| Row | Board it needs | Instrument | The one reading that closes it |
+|---|---|---|---|
+| Q37 | any board with an encoder or a keypad | a finger, and the serial log | with the input disconnected at boot and connected after, one detent or one keypress produces a delivered event and the page moves - no latch, no dead session |
+| Q36 | the 16 MB dev board (t-embed-cc1101) | the serial log, and a second copy of the firmware to reflash | every flash pin is refused by name before the write, and the device does not reset and does not lose the filesystem |
+| Q644 | t-embed-cc1101, plus the board whose manifest names GPIO 6 | a finger, a meter, the serial log | one detent = one focus step with the indev's own line naming what it delivered; one press activates the focused row; one hold returns; 1379 set through the pad opens the lock and 0000 refuses with the counter walking 4, 3, 2, 1; and each input pin the manifest names reads the same as the schematic |
+| Q73 | a keyboard board (m5stack-cardputer) | a finger, a stopwatch, the serial log | a 10 ms, a 30 ms and a 100 ms press register identically with the UI idle and with a frame-heavy app open, ten presses each |
+| Q72 | a keyboard board (m5stack-cardputer) | a second machine to type from, the serial log | ten runs of 500 characters with the radio busy, no dropped character, or a drop that is retried and reported |
+| Q74 | an encoder board (t-embed-cc1101) | a finger, the serial log | detent count equals clicks felt at slow, normal and fast rates, or the device says it dropped some |
+| Q34 | any board with Wi-Fi and BLE | the serial log | the lease counter returns to zero after a stopped scan, no lease is held by a stopped task, and the next scan starts without waiting |
+| Q35 | any board with Wi-Fi | the serial log | the counter does not saturate past 255 and a mode change with a lease held either refuses or carries the lease |
+| Q24 | every board with a battery | a calibrated voltmeter, the vendor's own tool | the raw ADC value and the voltmeter agree within the manifest's tolerance in three states: charging, idle, under load |
+| Q70 | every board with a battery | a calibrated voltmeter, a fixed load | the percentage is monotonic from cutoff to full, 100 at the real top of the curve and 0 at cutoff, and no more than a fifth of the range sits above the voltage a full cell reaches |
+| Q63 | a board with two or more I2C devices | a scope, or the device's own frame counter | no probe runs on the UI task: the longest frame stays inside the budget while probes are in flight, and a probe that never answers times out and says so |
+| Q66 | a CSI-capable board (any ESP32-S3 here) | a person to walk, a stopwatch | twenty walks detected at a rate the screen states as a probability, and twenty still periods with no false "motion" |
+
 ---
 
 ## Q24 - the battery ADC channel is hardcoded and its configuration is unchecked
