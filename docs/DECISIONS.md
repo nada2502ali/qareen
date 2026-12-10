@@ -3905,3 +3905,34 @@ one port is the "two things claiming one channel" defect. Rejected: a second UAR
 exist on some boards and not others and the point of serial first is that it needs no new hardware on any board.
 Open before the file exists: which boards expose native USB rather than a bridge chip, from vendor sources per board, and
 whether a second CDC instance coexists with UART0 without byte loss under load, measured rather than assumed.
+
+## 2026-12-10 11:52 EET - the security baseline: Secure Boot v2, XTS flash encryption, one HMAC_UP key
+
+Decision, and it is the project's, not a component's: Secure Boot v2 with RSA-PSS 3072; flash encryption in the
+XTS-AES-128 mode rather than the older two-block AES-128 scheme; an eFuse HMAC_UP key on KEY2 that serves both the
+PIN verifier and NVS key derivation; KEY3 for the DS peripheral's signing identity; KEY0 for the boot digest; KEY4
+kept as the rotation spare; KEY5 unusable for XTS because of the block-9 quirk in Espressif's own block accounting.
+
+The trade, stated here rather than in a footnote: XTS costs one key block, and taking that block is what frees the
+one HMAC_UP needs - so the margin is bought with half the XTS key length, 256 bits instead of 512. The alternative
+was a two-block AES-128 scheme with a longer key and no room for an HMAC key that software can use and never read,
+which would have meant either a key partition (readable by anything that can read flash) or no NVS derivation at
+all. The HMAC key is worth more than the key length, because a key that software can use and cannot read is the only
+kind this design can keep.
+
+Block accounting is to be verified against Espressif's published table for the exact part before anything is
+burned, not from this paragraph. The irreversible consequences, in the order they become irreversible: KEY0 and the
+secure-boot digest are written once and a wrong image thereafter means the device does not boot at all; XTS mode is
+chosen at the first encryption pass and cannot be changed without a full erase; the HMAC_UP key is unreadable
+forever once written and every PIN hash and NVS key depends on it. No eFuse is burned on the development board:
+the path is built, tested and documented against a sacrificial board, and burning is a separate, reviewed act.
+
+Why this is the floor rather than a feature: without secure boot, everything above it is a preference. Anyone with a
+cable can flash a build whose terminal has no permissions, whose lock never asks, and whose evidence chain starts
+wherever they like.
+
+Partition consequences, applied in the same change: the internal FAT volume is flagged `encrypted` (the flag must be
+set before the first encryption pass or a later change costs a reformat, and there is no fleet to reformat yet); the
+SD card is not covered by flash encryption and the design says so; the 4 KB nvs_keys row C01 added is now the DS key
+blob store, because HMAC-based NVS derivation uses no key partition, and losing the DS blob would end the device's
+identity rather than merely weaken it.
