@@ -21,9 +21,13 @@
  *
  * The turn is the route between the pages, which is the sheet's own input model: a turn moves the ring, and a page
  * with nothing on it to stop the ring turns the page. Neither footer says TURN TUNE: there is no call that sets the
- * part, so a turn does not tune, and a footer is read as instructions. Page one has nothing
- * focusable, so a turn there goes to the gauge; on the gauge the ring sits on the step row and a turn past it comes
- * back. The page owns that, through its own key handler, rather than the shell guessing where the turn should go. */
+ * part, so a turn does not tune, and a footer is read as instructions. Page one has nothing focusable, so a turn
+ * there goes to the gauge; on the gauge the ring sits on the step row and a turn past it comes back.
+ *
+ * The turn is not a widget's key handler, and that is checked rather than assumed: LVGL sends NEXT to
+ * lv_group_focus_next and a detent in navigate mode does the same, so LV_EVENT_KEY for either never reaches an
+ * object. The route lives on the hook the shell offers - hb_app_set_page_turn, called from hb_input_indev when the
+ * ring is on the page's edge object - so the same turn arrives from the knob and from the keyboard. */
 
 #define SUBGHZ_LO_MHZ   300
 #define SUBGHZ_HI_MHZ   928
@@ -232,6 +236,20 @@ static void band_fill(void)
     const char *acts[3] = { "END = BACK", "NO RECEIVE", "TURN MOVE" };
     const uint32_t cols[3] = { HB_C_TXT2, HB_C_TXT2, HB_C_TXT2 };
     hb_sheet_footer(s_band, W, foot_y, acts, cols, 3, df);
+
+    /* Page one's whole body is a frame and nothing on it can take the ring, so the page itself is what the ring
+     * holds: a 1 px object that draws nothing, so the turn has an edge object to be handed up from. It is rebuilt
+     * with the page, because the fill cleans everything the page owns. */
+    s_band_focus = lv_obj_create(s_band);
+    lv_obj_remove_style_all(s_band_focus);
+    lv_obj_set_size(s_band_focus, 1, 1);
+    lv_obj_set_pos(s_band_focus, 0, 0);
+    lv_obj_add_flag(s_band_focus, LV_OBJ_FLAG_CLICKABLE);
+    lv_group_t *g = hb_ui_group();
+    if (g) {
+        lv_group_add_obj(g, s_band_focus);
+        if (!s_on_gauge) lv_group_focus_obj(s_band_focus);
+    }
 }
 
 /* ---------------------------------------------------------------- page two: the gauge */
@@ -247,15 +265,7 @@ static void step_cb(lv_event_t *e)
     gauge_fill();
 }
 
-/* The page owns its own exit. A turn on the gauge's last row goes back to the band, which is the sheet's input
- * model: the last item of a page turns the page. */
 static void show(bool gauge_page);
-
-static void gauge_key_cb(lv_event_t *e)
-{
-    const uint32_t k = lv_event_get_key(e);
-    if (k == LV_KEY_NEXT || k == LV_KEY_PREV) show(false);
-}
 
 static void gauge_fill(void)
 {
@@ -383,10 +393,15 @@ static void gauge_fill(void)
     lv_obj_set_pos(srv, (lv_coord_t)(W - 2 * M - 5 - hb_text_w(stepv, nf)),
                    (lv_coord_t)((row_h - 2 - nf->line_height) / 2));
     lv_obj_add_event_cb(sr, step_cb, LV_EVENT_CLICKED, NULL);
-    lv_obj_add_event_cb(sr, gauge_key_cb, LV_EVENT_KEY, NULL);
     s_step_row = sr;
     lv_group_t *g = hb_ui_group();
-    if (g) lv_group_add_obj(g, sr);
+    if (g) {
+        lv_group_add_obj(g, sr);
+        /* The ring lands on the row that presses, so the first thing a turn does on this page is move, and a turn
+         * past the page's last object is the turn back. Focusing here rather than in show() keeps the hidden page
+         * from taking the ring while page one is on the glass. */
+        if (s_on_gauge) lv_group_focus_obj(sr);
+    }
 
     if (tall) {
         lv_obj_t *back = page_row(s_gauge, (lv_coord_t)(W - 2 * M), row_h);
@@ -416,26 +431,24 @@ static void show(bool gauge_page)
     if (gauge_page) {
         lv_obj_add_flag(s_band, LV_OBJ_FLAG_HIDDEN);
         lv_obj_clear_flag(s_gauge, LV_OBJ_FLAG_HIDDEN);
-        gauge_fill();
-        lv_group_t *g = hb_ui_group();
-        if (g && s_band_focus) lv_group_remove_obj(s_band_focus);
-        if (g && s_step_row) lv_group_focus_obj(s_step_row);
+        gauge_fill();     /* re-draws the page and puts the ring on its step row */
     } else {
         lv_obj_add_flag(s_gauge, LV_OBJ_FLAG_HIDDEN);
         lv_obj_clear_flag(s_band, LV_OBJ_FLAG_HIDDEN);
-        band_fill();
-        lv_group_t *g = hb_ui_group();
-        if (g && s_step_row) lv_group_remove_obj(s_step_row);
-        if (g && s_band_focus) lv_group_focus_obj(s_band_focus);
+        band_fill();      /* re-draws the page and puts the ring on the page itself */
     }
 }
 
-/* Page one has nothing focusable on it, so the page itself is what the group holds, and it is what takes the turn:
- * a detent here goes to the gauge, which is the sheet's own route between its two screens. */
-static void band_key_cb(lv_event_t *e)
+/* The route between the two pages, on the shell's page-turn hook. Page one has one neighbour, so a turn either way
+ * leaves it; the gauge is the last page, so a turn past its last object comes back to page one. Both directions are
+ * the same fact - there are two pages - so the hook is the toggle, and it says so rather than pretending one
+ * direction is "next" and the other "previous". */
+static bool subghz_page_turn(int dir)
 {
-    const uint32_t k = lv_event_get_key(e);
-    if (k == LV_KEY_NEXT || k == LV_KEY_PREV) show(true);
+    (void)dir;
+    if (!s_band || !s_gauge) return false;
+    show(!s_on_gauge);
+    return true;
 }
 
 static lv_obj_t *page_new(void)
@@ -460,14 +473,9 @@ static lv_obj_t *view(lv_obj_t *parent)
     s_band = page_new();
     s_gauge = page_new();
     lv_obj_add_flag(s_gauge, LV_OBJ_FLAG_HIDDEN);
-    /* The page-one object the group holds. It draws nothing of its own; it exists so a turn has somewhere to land on
-     * a page whose whole body is a frame. */
-    s_band_focus = lv_obj_create(s_band);
-    lv_obj_remove_style_all(s_band_focus);
-    lv_obj_set_size(s_band_focus, 1, 1);
-    lv_obj_set_pos(s_band_focus, 0, 0);
-    lv_obj_add_flag(s_band_focus, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_add_event_cb(s_band_focus, band_key_cb, LV_EVENT_KEY, NULL);
+    /* The route between the pages. The shell calls this when the ring is on the page's edge object, which is the one
+     * place a turn can be decided: a widget never sees the key. */
+    hb_app_set_page_turn(subghz_page_turn);
     band_fill();
     gauge_fill();
     lv_obj_add_flag(s_gauge, LV_OBJ_FLAG_HIDDEN);
@@ -475,11 +483,6 @@ static lv_obj_t *view(lv_obj_t *parent)
      * on page two, the way HB_UI_KEEP_EDITING opens the group in edit mode: a route a person takes with their hand,
      * and a frame for it, without the page being drawn from a second code path. */
     if (getenv("HB_SUBGHZ_GAUGE")) show(true);
-    lv_group_t *g = hb_ui_group();
-    if (g) {
-        lv_group_add_obj(g, s_band_focus);
-        lv_group_focus_obj(s_band_focus);
-    }
     return s_band;
 }
 
