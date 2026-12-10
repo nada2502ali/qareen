@@ -1069,6 +1069,7 @@ static void scene_body_only(lv_obj_t *parent)
     int inner = (int)lv_obj_get_content_height(p);
     if (inner <= 0) inner = (avail > 0) ? avail : row * 3;
     const int body_h = inner;
+    if (getenv("HB_FIXTURE_DEBUG")) fprintf(stderr, "fixture: row=%d avail=%d inner=%d body=%d panel=%d\n", row, avail, inner, body_h, (int)lv_obj_get_height(p));
     lv_obj_t *b = hb_app_body_h(p, (int16_t)body_h);
     hb_app_row(b, "Row one", "1", HB_C_TXT);
     hb_app_row(b, "Row two", "2", HB_C_TXT);
