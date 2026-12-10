@@ -194,13 +194,13 @@ static inline const char *hb_decision_name(hb_decision_t d)
      * source. The audit detail it used to carry lives here: no function implements this, and hb_gate_eval() returns
      * REFUSED_REGISTER for the deauth class (register B1, D54). */                            \
     X("C17", "DEAUTH",              HB_DEC_REFUSED, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
-      "nothing unlocks it: refused before any other input is read", \
-      "Nothing here sends a deauthentication frame. It is refused before anything else is read.") \
+      "nothing unlocks it", \
+      "Nothing here sends a deauthentication frame.") \
     X("C18", "JAMMING",             HB_DEC_REFUSED, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
-      "nothing unlocks it: refused before any other input is read", \
+      "nothing unlocks it", \
       "no function implements it. The jam class is refused by the register whatever the operator holds.") \
     X("C19", "CREDENTIAL CAPTURE",  HB_DEC_REFUSED, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
-      "nothing unlocks it: refused before any other input is read", \
+      "nothing unlocks it", \
       "no function implements it. Capturing a password is refused rather than gated, because the person it belongs to never consented.") \
     /* evidence */                                                                          \
     /* Q308 closed: the axes said NONE, and the enum says NONE is "nothing has observed this: no board, no \
@@ -219,13 +219,13 @@ static inline const char *hb_decision_name(hb_decision_t d)
      * airtime that every device in range shares. Reasons in file 12.5, file 11
      * art. 21 and the DECISIONS entry. */                                                 \
     X("C22", "BEACON FLOOD",        HB_DEC_REFUSED, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
-      "nothing unlocks it: refused before any other input is read", \
+      "nothing unlocks it", \
       "airtime is shared with devices that did not consent, so D74 refuses the flood class instead of gating it.") \
     X("C23", "PROBE FLOOD",         HB_DEC_REFUSED, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
-      "nothing unlocks it: refused before any other input is read", \
+      "nothing unlocks it", \
       "the same airtime reason as C22: a scope naming one BSSID cannot bound a flood that every nearby device hears.") \
     X("C24", "AUTH FLOOD",          HB_DEC_REFUSED, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
-      "nothing unlocks it: refused before any other input is read", \
+      "nothing unlocks it", \
       "the same airtime reason as C22: no scope can bound the interference this lands on other people's devices.") \
     X("C25", "MESSAGE SPAM",        HB_DEC_REFUSED, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "nothing: the tree has no modem and no mail path", \
