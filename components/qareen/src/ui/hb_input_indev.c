@@ -20,6 +20,14 @@ static lv_indev_t *s_encoder;
 static lv_indev_t *s_keypad;
 static hb_reader_out_t s_last;
 static bool s_last_valid;
+#ifdef HB_HOST_BUILD
+/* Rule 27: how many of the inputs the harness asked for the reader actually took. A line that reports what a press did
+ * without saying whether the press arrived cannot tell a page at its end from a probe pressing nothing - the t-embed
+ * read idle=7 for seven presses that were never delivered to anything. */
+static int s_delivered;
+int hb_input_indev_delivered(void) { return s_delivered; }
+void hb_input_indev_delivered_reset(void) { s_delivered = 0; }
+#endif
 /* Which indevs have already been handed the cached sample. */
 static bool s_seen[2];
 enum { WHO_ENCODER = 0, WHO_KEYPAD = 1 };
@@ -36,6 +44,10 @@ static const hb_reader_out_t *poll_once(int who)
         hb_input_state_t st;
         hb_hal_input_poll(&st);
         hb_reader_map(&st, &s_last);
+#ifdef HB_HOST_BUILD
+        /* One per input, not per sample: a key is a down and an up, and counting the up would double every press. */
+        if (s_last.key != HB_RK_NONE || s_last.ticks != 0) s_delivered++;
+#endif
         s_last_valid = true;
         s_seen[0] = s_seen[1] = false;
     }

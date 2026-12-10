@@ -1517,7 +1517,11 @@ static void drive_probe(const char *scene)
      * LVGL's keypad path takes for focus movement and never forwards to the focused object (indev/lv_indev.c:765). So a
      * page whose handler waits for a key has to be asked with a key that is actually delivered - '\n' is HB_KEY_PRESS -
      * or the line reports the page's silence as the page's defect. */
-    const char drive_key = getenv("HB_DRIVE_KEY") ? getenv("HB_DRIVE_KEY")[0] : '\t';
+    /* Rule 27, second half: drive the input the board actually has. An encoder board has no NEXT key - its gesture is a
+     * detent - and the probe's keypad key was consumed by the reader and reached nothing, so the t-embed read
+     * idle=7 for seven presses that never arrived. '>' is one detent on the stub, and the line names which input it
+     * used so nobody has to infer it from the board name. */
+    char drive_key = getenv("HB_DRIVE_KEY") ? getenv("HB_DRIVE_KEY")[0] : '\t';
     char keys[64];
     int k = 0;
     for (int d = 0; d < n && k < (int)sizeof keys - 2; d++) keys[k++] = drive_key;
@@ -1526,6 +1530,19 @@ static void drive_probe(const char *scene)
     hb_hal_input_init();
     hb_input_indev_init_for(hb_profile_by_id(getenv("HB_BOARD")));
     hb_input_indev_attach_group(hb_ui_group());
+    /* Now the reader exists, so it can say which input this board has. An encoder board has no NEXT key - its gesture is
+     * a detent - and a keypad key there is consumed by the reader and reaches the page as a press that does nothing. The
+     * line names the input it used, so nobody has to infer it from the board name. */
+    const char *inkind = hb_input_indev_kind();
+    const bool enc_board = inkind && inkind[0] == 'e';
+    if (enc_board && !getenv("HB_DRIVE_KEY")) {
+        drive_key = '>';
+        for (int d = 0; d < n && d < (int)sizeof keys - 2; d++) keys[d] = drive_key;
+        keys[n < (int)sizeof keys - 2 ? n : (int)sizeof keys - 2] = 0;
+        setenv("HB_TYPE", keys, 1);
+        hb_hal_input_init();
+    }
+    hb_input_indev_delivered_reset();
     const int before = hb_app_scroll_px();
     lv_obj_t *f0 = lv_group_get_focused(hb_ui_group());
     /* Q614: where the focus was before the first press. A page that claims its body at build time and loses it again to
@@ -1592,17 +1609,22 @@ static void drive_probe(const char *scene)
     else if (f) ring = "other";
     /* Where a page has no measured body there is no page identity to compare, and the status strip's
      * clock would answer "changed" on every scene: that is reported as unknown, not as a page turn. */
+    /* Rule 27: was the press delivered at all? A short count is a silence, not a page with nothing left. */
+    const int delivered = hb_input_indev_delivered();
+    const bool measured = delivered >= n;
     const bool page_known = pb1 != NULL;
     const bool page_changed = page_known && (body_died || pb1 != page_body || h1 != h0);
-    const char *what = scrolled ? "scrolled" : page_changed ? "page" : focus_moved ? "focus"
+    const char *what = !measured ? "silence" : scrolled ? "scrolled" : page_changed ? "page" : focus_moved ? "focus"
                      : (page_known ? "nothing" : "nothing(no body)");
     /* A file, not stdout: a scene's stdout is not the harness's to write to, and a probe line that
      * lands nowhere is worse than no probe. One line per run, appended. */
     FILE *df = fopen("/tmp/hb-render/drive.txt", "a");
     if (df) {
-        fprintf(df, "drive|scene=%s|board=%s|key=%s|n=%d|fy0=%d|before=%d|after=%d|what=%s|scrolled=%s|page=%s|focus=%s|focus_visible=%s|g=%d|fy=%d|bodyh=%d|seq=%s|moved=%d|stepped=%d|idle=%d|ring=%s\n",
+        fprintf(df, "drive|scene=%s|board=%s|input=%s|delivered=%d/%d|key=%s|n=%d|fy0=%d|before=%d|after=%d|what=%s|scrolled=%s|page=%s|focus=%s|focus_visible=%s|g=%d|fy=%d|bodyh=%d|seq=%s|moved=%d|stepped=%d|idle=%d|ring=%s\n",
                 scene, getenv("HB_BOARD") ? getenv("HB_BOARD") : "?",
-                drive_key == '\t' ? "next" : drive_key == '\n' ? "press" : drive_key == '\b' ? "back" : "char",
+                inkind ? inkind : "none", delivered, n,
+                drive_key == '\t' ? "next" : drive_key == '\n' ? "press" : drive_key == '\b' ? "back"
+                : drive_key == '>' ? "detent" : drive_key == '<' ? "detent-back" : "char",
                 n, fy0, before, after, what,
                 scrolled ? "yes" : "no", page_known ? (page_changed ? "yes" : "no") : "unknown",
                 focus_moved ? "yes" : "no",

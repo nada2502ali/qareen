@@ -17546,6 +17546,26 @@ never have said, and which the earlier reading of that same page got wrong.
 The rule: when a measurement collapses a sequence into an aggregate, the aggregate cannot distinguish a stop from a
 slide, and both look like success. Keep the part of the fact that can change the answer.
 
+## Rule 27: a press line has to say the press arrived before it says what the press did
+
+`idle=7` reads the same whether a page has nothing left to move or the key never reached a widget. The t-embed read
+`seq=` (empty) `moved=0 stepped=0 idle=7` for seven presses, and I reported it as a page that does not scroll - a
+firmware conclusion standing on a press that was never delivered as the board's input. The probe now counts what the
+reader took (`delivered=N of N asked`) and a short count is `what=silence`, never `nothing`. Silence is a fact about the
+probe, and a fact about the probe must never be written down as a fact about the page.
+
+This is rule 26 one layer down: the aggregate (idle) hid whether anything happened at all, exactly as the offset hid
+whether the body moved.
+
+## Rule 28: drive the input the board has, and name it in the line
+
+A board's gesture is whatever its profile declares. An encoder takes a detent and has no NEXT key; a keypad takes keys
+and has no detent. The probe sent a keypad key to every board, so on the t-embed it pressed a key that board's reader
+handed to the encoder as a press, which the page did nothing with - and that nothing was written down as the page's
+behaviour. With a detent, the same t-embed pages scroll: `04-mission-caveat` reads `seq=+18,+18,+18,+18,+3,f,f
+moved=5 stepped=2` and `90-body-handoff` reads `seq=+22,f`. Every press figure therefore carries the board, the input
+used, and whether delivery was confirmed; a figure without those three is unproven, not measured.
+
 ## What a plant has to prove
 
 A plant is a deliberate defect that must turn a check red. It is not enough that something goes red: the plant has to

@@ -12,5 +12,11 @@ void hb_input_indev_init(void);
 void hb_input_indev_init_for(const hb_board_profile_t *p);
 void hb_input_indev_attach_group(lv_group_t *g);
 const char *hb_input_indev_kind(void);
+#ifdef HB_HOST_BUILD
+/* Rule 27: inputs the reader took, against the inputs the harness asked for. A short count is a silence, and a
+ * silence must never be reported as "the press did nothing". */
+int hb_input_indev_delivered(void);
+void hb_input_indev_delivered_reset(void);
+#endif
 
 #endif
