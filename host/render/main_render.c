@@ -1675,7 +1675,11 @@ static void drive_probe(const char *scene)
      * turns and five presses that did nothing would print the same sequence, which is the collapse rule 26 is about. */
     uint32_t seen_h = page_body ? visible_text_hash(page_body, 0) : 0;
     seq[0] = 0;
-    for (int t = 0; t < n * 12 + 40; t++) {
+    /* How many handler passes the drive gets. The default was tuned for a press that is one poll long;
+     * a HOLD needs the press to survive 600 ms of tick time, which is more passes than a tap needs, so
+     * HB_DRIVE_TICKS says how many (Q638). */
+    const int ticks = getenv("HB_DRIVE_TICKS") ? atoi(getenv("HB_DRIVE_TICKS")) : (n * 12 + 40);
+    for (int t = 0; t < ticks; t++) {
         lv_tick_inc(10);
         lv_timer_handler();
         const int o = hb_app_scroll_px();

@@ -3,6 +3,7 @@
 #include "hb_board_profile.h"
 #include "hb_hal.h"
 #include "hb_hold.h"
+#include <stdlib.h>
 #include "hb_lock.h"
 #include "hb_apps.h"
 #include "hb_ui.h"
@@ -120,7 +121,18 @@ static bool press_owned_elsewhere(bool key_owned_elsewhere)
 static void hold_tick(bool pressed, bool owned_elsewhere)
 {
     const uint32_t now = lv_tick_get();
-    if (hb_hold_step(&s_hold, pressed, now, owned_elsewhere)) {
+    /* The step runs once per tick and the trace reads its result: a trace that called the step a second
+     * time to print it would advance the gesture it is measuring. */
+    const int done = hb_hold_step(&s_hold, pressed, now, owned_elsewhere);
+#ifdef HB_HOST_BUILD
+    /* Q638: the gesture's own trace, one line per tick, so "the hold does not return" can be answered with
+     * a log instead of a reading. HB_HOLD_TRACE=1 in the harness build only. */
+    if (getenv("HB_HOLD_TRACE"))
+        fprintf(stderr, "hold|t=%u|pressed=%d|owned=%d|held=%u|complete=%d\n",
+                (unsigned)now, pressed ? 1 : 0, owned_elsewhere ? 1 : 0,
+                (unsigned)hb_hold_held(&s_hold, now), done ? 1 : 0);
+#endif
+    if (done) {
         hold_arc_hide();
         hb_ui_back();
         return;
