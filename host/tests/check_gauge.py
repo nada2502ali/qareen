@@ -5,8 +5,11 @@ A board's I2C read cannot run in this tree, but the arithmetic that decides whet
 and that is the half that stops a stub from closing the row. ./render gauge prints a verdict for each planted pair;
 this check holds those verdicts, and it fails if a value outside the window is accepted.
 """
+import pathlib
 import subprocess
 import sys
+
+RENDER = pathlib.Path(__file__).resolve().parents[1] / "render"
 
 WANT = {
     "real-78": (1, 0),
@@ -21,7 +24,7 @@ WANT = {
 
 
 def main():
-    out = subprocess.run(["./render", "gauge"], capture_output=True, text=True, cwd="host/render")
+    out = subprocess.run(["./render", "gauge"], capture_output=True, text=True, cwd=RENDER)
     if out.returncode:
         print("check_gauge: ./render gauge exited %d: %s" % (out.returncode, out.stderr.strip()[:200]))
         return 1
