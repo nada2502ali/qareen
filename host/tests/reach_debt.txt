@@ -1,0 +1,27 @@
+# Pages that hide content behind a scroll on a board whose manifest declares an input, with nothing on the page a key,
+# an encoder turn or a trackball can reach. Q612 and Q614 are the rows. This file only shrinks: a page that starts
+# hiding unreachable content is a failure until a line here names the row and what closes it, and a line whose page no
+# longer hides unreachable content is a failure until the line is removed. The count is printed in the verdict line, so
+# the number is visible while it counts down.
+#
+# The close condition for every line below is the same, and it is a driven proof rather than a reach count: the probe's
+# line for that scene@board must report what the page was built to do - scrolled for a list, page for a document - with
+# a press through the input that board declares. A reach count above zero is necessary and not sufficient: a press that
+# moves a focus nobody can see reads above zero too (rule 19, fourth instance).
+#
+# All fourteen are on the cardputer, which is the board with a matrix keyboard and no header. Ten are app pages, two are
+# register detail pages, and two are screens that draw an app-shaped body - so the mechanism is one, and Q614 owns it.
+03-defense-center@cardputer | Q614 | the defense page hides 91 px and nothing on it is in the group; closes when its body is in the group and a press scrolls it
+10-csi-motion@cardputer | Q614 | the CSI page hides 26 px and nothing on it is in the group; closes on the same driven press
+app-ble@cardputer | Q614 | hides content with an empty group; closes when the workspace's rows are in the group on this board and a press scrolls the body
+app-csi@cardputer | Q614 | hides content with an empty group; closes with the workspace fix and a driven press
+app-defense@cardputer | Q614 | hides 91 px with an empty group; closes with the workspace fix and a driven press
+app-files@cardputer | Q614 | hides 301 px with an empty group, the worst of the fourteen; closes with the workspace fix and a driven press
+app-ir@cardputer | Q614 | hides 82 px with an empty group; closes with the workspace fix and a driven press
+app-logs@cardputer | Q614 | hides 137 px with an empty group; closes with the workspace fix and a driven press
+app-monitor@cardputer | Q614 | hides 140 px with an empty group; closes with the workspace fix and a driven press
+app-nfc@cardputer | Q614 | hides 75 px with an empty group; closes with the workspace fix and a driven press
+app-settings@cardputer | Q614 | hides 22 px with an empty group; closes with the workspace fix and a driven press
+app-subghz@cardputer | Q614 | hides 74 px with an empty group; closes with the workspace fix and a driven press
+08-capabilities-gated@cardputer | Q612 | the register's claim page hides 227 px and nothing on it is in the group; closes when Q611's pager lands and a press turns the page
+08-capabilities-refused@cardputer | Q612 | the register's claim page hides 91 px the same way; closes with Q611's pager and a driven page turn

@@ -73,8 +73,57 @@ def render_board(board):
     return sorted(glob.glob(os.path.join(FRAMES, "*.layout")))
 
 
+REACH_DEBT = os.path.join(ROOT, "host", "tests", "reach_debt.txt")
+
+
+def reach_debt():
+    """Q612/Q614: the pages that hide content with nothing reachable on them, and the row that will fix each.
+
+    This file only shrinks. A page that starts hiding content with nothing reachable is a failure until a line names
+    the row and the condition that closes it; a line whose page no longer hides content is a failure too, because a
+    debt file that keeps its lines is a list of claims nobody checks. The count is in the verdict line so the number
+    is visible while it counts down.
+    """
+    known, bad = {}, []
+    if not os.path.isfile(REACH_DEBT):
+        return known, bad
+    for ln in open(REACH_DEBT):
+        ln = ln.strip()
+        if not ln or ln.startswith("#"):
+            continue
+        parts = [p.strip() for p in ln.split("|")]
+        if len(parts) != 3 or "@" not in parts[0]:
+            bad.append(ln)
+            continue
+        known[parts[0]] = parts[1:]
+    return known, bad
+
+
+def reach_problems(scene, bid, d):
+    """Q612, the other direction of the same defect.
+
+    A control drawn on a board whose input cannot press it is one direction; content below the fold on a page whose
+    input cannot scroll it is the other. The frame record carries both: `hidden` and `hidden_surface` say the page
+    hides content behind a scroll, and `group` counts the objects a key or an encoder turn can reach on the page that
+    is up - group members whose whole ancestor chain is visible, since the group is global and holds hidden pages'
+    rows. A page that hides content and holds nothing reachable is a page no input can move, whatever its manifest
+    declares: the register list was one on every board until 3c73c13.
+    """
+    try:
+        hidden = int(d.get("hidden") or 0)
+        group = int(d.get("group") or 0)
+    except (TypeError, ValueError):
+        return ["%s@%s: the frame's hidden or group count is not a number, so reach cannot be read" % (scene, bid)]
+    if hidden > 0 and str(d.get("hidden_surface") or "") == "body-scroll" and group == 0:
+        return ["%s@%s" % (scene, bid)]
+    return []
+
+
 def main():
     known, malformed = debt()
+    rknown, rbad = reach_debt()
+    malformed = malformed + ["reach_debt.txt line is not `scene@board | row | close condition`: " + ln for ln in rbad]
+    reach_seen = set()
     problems = ["operable_debt.txt line is not `scene@board | row | why`: " + ln for ln in malformed]
     bs = boards()
     if not bs:
@@ -96,6 +145,11 @@ def main():
                 continue
             scene = os.path.basename(p)[:-len(".layout")]
             if inp != "HB_INPUT_NONE":
+                for key in reach_problems(scene, bid, d):
+                    reach_seen.add(key)
+                    if key not in rknown:
+                        problems.append("%s: hides content behind a scroll and holds nothing a key, encoder or "
+                                        "trackball can reach, and no row owns it" % key)
                 continue
             inert += 1
             key = "%s@%s" % (scene, bid)
@@ -109,6 +163,10 @@ def main():
             print("check_operable: %-14s %2d frames, %2d controls with no input" % (bid, len(files), inert))
         else:
             print("check_operable: %-14s %2d frames, input %s" % (bid, len(files), inp.replace("HB_INPUT_", "")))
+    for key in rknown:
+        if key not in reach_seen:
+            problems.append("%s: in reach_debt.txt and no longer hides unreachable content - remove the line, the file "
+                            "only shrinks" % key)
     for key in known:
         if key not in seen:
             problems.append("%s: in operable_debt.txt and no longer an inert control - remove the line, the file only "
@@ -118,8 +176,9 @@ def main():
             print("  FAIL " + p)
         print("check_operable: FAILED - %d control(s) a board cannot operate" % len(problems))
         return 1
-    print("check_operable: %d boards rendered, %d frames, %d controls on a board with no input (%d in the debt file)"
-          % (len(bs), frames_total, inert_total, len(known)))
+    print("check_operable: %d boards rendered, %d frames, %d controls on a board with no input (%d in the debt file), "
+          "%d page(s) hiding unreachable content (%d in reach_debt.txt)"
+          % (len(bs), frames_total, inert_total, len(known), len(reach_seen), len(rknown)))
     return 0
 
 

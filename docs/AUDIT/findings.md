@@ -17426,3 +17426,7 @@ The check is one pass over every scene and every board, in both directions: anyt
 to be pressed must be reachable by an input that board declares. `check_operable.py` holds the first direction today;
 the reach direction is measured and not landed until a debt file names the pages it finds, because a check that arrives
 red on 17 pages teaches people to add lines rather than to look.
+
+**"A probe that reports focus where the page should turn is a measurement, not a green."** The probe's four outcomes are
+not interchangeable and a pass is not "something happened": a press that moves focus on a page that should turn is
+telling you the press arrived somewhere the page does not read. A green needs the outcome the page was built to give.
