@@ -17614,6 +17614,18 @@ memory is worth none.
 Extending it means a scene declares the page it expects and the frame record names the page it drew, the same shape as the
 app comparison.
 
+## Rule 34: a count that spans two populations is quoted per set, or not at all
+
+The gate printed one line, "117 rule, 41 frame, 204 read, 5 none (367 rows)", and it was read as a statement about the 160
+closed rows. It was not: it summed the open ledger and the closed ledger, which mean opposite things. An open row says how
+its claim was entered, which for almost all of them is a reading of the code. A close says how the claim was held, which is
+mostly a rule or a frame. The truth under the total: open (207) was 190 read, 10 frame, 5 rule, 2 none; closed (160) was 112
+rule, 31 frame, 14 read, 3 none. The same five words, two populations, opposite stories.
+
+So a count that spans sets meaning different things is quoted per set or not at all, and a gate that prints a total over both
+prints the split beside it, because the total will be read as whichever half the reader is thinking about. That is the fifth
+costume of rule 26 and the most dangerous, because the number was right and the sentence about it was wrong.
+
 ## Rule 33: a frame proves the sentence renders; it proves the store decides only when the frame came from the store
 
 This is the limit that belongs beside the instrumented-versus-asserted split. A frame drawn with a forced variable
