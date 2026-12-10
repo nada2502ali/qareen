@@ -512,6 +512,29 @@ static void page_pick_cb(lv_event_t *e)
 
 static uint8_t bars_for(int8_t rssi) { return rssi >= -60 ? 4 : rssi >= -70 ? 3 : rssi >= -80 ? 2 : 1; }
 
+/* One row of the networks page, whether it is a network or the pinned BACK: same paint, same border, same
+ * focus colour, so the two cannot drift apart. */
+static lv_obj_t *page_row(lv_obj_t *parent, lv_coord_t w, int16_t h, bool selected)
+{
+    lv_obj_t *r = lv_obj_create(parent);
+    lv_obj_remove_style_all(r);
+    lv_obj_set_size(r, w, h);
+    lv_obj_clear_flag(r, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(r, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_style_bg_color(r, hb_hex(HB_C_BG2), 0);
+    lv_obj_set_style_bg_opa(r, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(r, 4, 0);
+    lv_obj_set_style_border_width(r, 1, 0);
+    lv_obj_set_style_border_color(r, hb_hex(selected ? HB_C_BLUE : HB_C_LINE), 0);
+    lv_obj_set_style_bg_color(r, hb_hex(HB_C_BLUE), LV_STATE_FOCUSED);
+    lv_obj_set_style_border_color(r, hb_hex(HB_C_BLUE), LV_STATE_FOCUSED);
+    return r;
+}
+
+/* A network row that takes focus is brought into the list's view: the list scrolls now, so a focus that moved
+ * below the fold would otherwise leave the glass showing the same rows it showed before the turn. */
+static void page_row_focus_cb(lv_event_t *e) { lv_obj_scroll_to_view(lv_event_get_target(e), LV_ANIM_OFF); }
+
 static void page_fill(void)
 {
     if (!s_page) return;
@@ -536,29 +559,24 @@ static void page_fill(void)
     const int16_t row_h = two ? two_h : one_h;
     const int16_t gap = 2;
     const int16_t whole = (int16_t)((area_h + gap) / (row_h + gap));
+    /* BACK is the last row of the viewport, not the last row of the list: the list scrolls, so a BACK row inside
+     * it goes below the fold on any panel that cannot hold every network, and a back control that is not on the
+     * glass is the thing check_back exists to catch. One row is given up to it and the networks scroll above it.
+     * On a panel that holds a single row there is nothing to give up, so BACK stays in the list. */
+    const bool pin = whole > 1;
+    const int16_t net_rows = pin ? (int16_t)(whole - 1) : whole;
     lv_obj_t *list = lv_obj_create(s_page);
     lv_obj_remove_style_all(list);
     lv_obj_set_pos(list, M, top);
-    lv_obj_set_size(list, (lv_coord_t)(W - 2 * M), (lv_coord_t)(whole * (row_h + gap) - gap));
+    lv_obj_set_size(list, (lv_coord_t)(W - 2 * M), (lv_coord_t)(net_rows * (row_h + gap) - gap));
     lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(list, gap, 0);
     lv_obj_set_scroll_dir(list, LV_DIR_VER);
     lv_obj_add_flag(list, LV_OBJ_FLAG_USER_4);
     lv_group_t *grp = hb_ui_group();
-    for (size_t i = 0; i <= s_view_n; i++) {
-        const bool is_back = i == s_view_n;
-        lv_obj_t *r = lv_obj_create(list);
-        lv_obj_remove_style_all(r);
-        lv_obj_set_size(r, lv_pct(100), row_h);
-        lv_obj_clear_flag(r, LV_OBJ_FLAG_SCROLLABLE);
-        lv_obj_add_flag(r, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_set_style_bg_color(r, hb_hex(i == (size_t)s_sel ? HB_C_BG2 : HB_C_BG2), 0);
-        lv_obj_set_style_bg_opa(r, LV_OPA_COVER, 0);
-        lv_obj_set_style_radius(r, 4, 0);
-        lv_obj_set_style_border_width(r, 1, 0);
-        lv_obj_set_style_border_color(r, hb_hex(i == (size_t)s_sel ? HB_C_BLUE : HB_C_LINE), 0);
-        lv_obj_set_style_bg_color(r, hb_hex(HB_C_BLUE), LV_STATE_FOCUSED);
-        lv_obj_set_style_border_color(r, hb_hex(HB_C_BLUE), LV_STATE_FOCUSED);
+    for (size_t i = 0; i < (pin ? s_view_n : s_view_n + 1); i++) {
+        const bool is_back = !pin && i == s_view_n;
+        lv_obj_t *r = page_row(list, lv_pct(100), row_h, i == (size_t)s_sel);
         const int16_t iw = (int16_t)(W - 2 * M - 2 - 2 * 5);
         if (is_back) {
             lv_obj_t *l = hb_label(r, "BACK", HB_C_TXT, nf);
@@ -610,7 +628,17 @@ static void page_fill(void)
             }
             lv_obj_add_event_cb(r, page_pick_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i);
         }
+        lv_obj_add_event_cb(r, page_row_focus_cb, LV_EVENT_FOCUSED, NULL);
         if (grp) lv_group_add_obj(grp, r);
+    }
+    if (pin) {
+        lv_obj_t *back = page_row(s_page, (lv_coord_t)(W - 2 * M), row_h, false);
+        lv_obj_set_pos(back, M, (lv_coord_t)(top + net_rows * (row_h + gap)));
+        lv_obj_t *l = hb_label(back, "BACK", HB_C_TXT, nf);
+        lv_obj_set_pos(l, 5, (lv_coord_t)((row_h - 2 - nf->line_height) / 2));
+        lv_obj_add_event_cb(back, page_back_cb, LV_EVENT_CLICKED, NULL);
+        hb_ui_mark_back(back, "row");
+        if (grp) lv_group_add_obj(grp, back);
     }
     const char *acts[3] = { "END = BACK", "PRESS SELECT", "TURN MOVE" };
     const uint32_t cols[3] = { HB_C_TXT2, HB_C_BLUE, HB_C_TXT2 };

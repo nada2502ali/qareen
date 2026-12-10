@@ -1897,6 +1897,19 @@ void hb_ui_app_chrome_hide(bool hide)
     if (!s_app) return;
     if (hide) lv_obj_add_flag(s_app, LV_OBJ_FLAG_HIDDEN);
     else lv_obj_clear_flag(s_app, LV_OBJ_FLAG_HIDDEN);
+    /* The strip's chevron is chrome too, on the panels whose app page has no header of its own. A page that hides
+     * the chrome and draws its own back row must not leave that chevron behind: two back controls on one page is
+     * what check_back fails on, and the second one is the chrome the page said it was hiding. Restoring the chrome
+     * restores the chevron under the same rule back_follow_page uses: never on the launcher, which is the root. */
+    if (s_bar) {
+        lv_obj_t *sb = tagged_back(s_bar);
+        if (sb) {
+            /* Restoring the chrome restores the chevron; a return to the launcher goes through page_show, which
+             * hides it under the rule it already had. */
+            if (hide) lv_obj_add_flag(sb, LV_OBJ_FLAG_HIDDEN);
+            else lv_obj_clear_flag(sb, LV_OBJ_FLAG_HIDDEN);
+        }
+    }
 }
 
 /* A page drawn the sheet's way carries its back control as the last row of its list. The row is the control: it
