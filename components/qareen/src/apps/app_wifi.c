@@ -51,7 +51,7 @@ static bool s_chart_on = true;
  * list lives behind the Results row and the box shows one of them at a time. */
 static uint8_t s_mode;   /* 0 options, 1 access point list */
 /* Q422 closed: what this page may say about the radio, derived from the radio's mode rather than written once. A monitor
- * scan transmits nothing; a join associates and transmits. The page said "RX ONLY" and "Passive: listen only" in
+ * scan transmits nothing; a join associates and transmits. The page said "RX ONLY" and "nothing sent" in
  * both states, over a Join option that associates - a sentence the device could not support, next to the control
  * that falsified it. */
 static const char *mode_chip(void) { return hb_netmgr_joined() ? "STA" : "RX ONLY"; }
@@ -61,7 +61,7 @@ static const char *mode_line(void)
     return hb_netmgr_joined() ? "Joined: this device transmits." : "Passive scan. Nothing is transmitted.";
 }
 /* The short form of the same sentence, for the panels where the long one does not fit.
- * It has to keep the fact and drop only the words: "Passive: listen only" was the
+ * It has to keep the fact and drop only the words: "nothing sent" was the
  * short form and it repeated the chip in other words, so the panel with the least
  * room lost "Nothing is transmitted" and kept a restatement of "RX ONLY". A footer
  * earns its line by saying what the chip does not. */

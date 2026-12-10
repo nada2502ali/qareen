@@ -254,6 +254,10 @@ static const char *s_caveat[2];
 extern const char *hb_app_mission_note(void);
 #endif
 static const char *const W_WIFI[]    = { "Scan", NULL };
+/* The lab page states the radio's mode twice on purpose: the chip names it in the radio's own word and the footer
+ * says the consequence. The footer used to fall back to "Passive: listen only" when the long sentence did not fit,
+ * which restated the chip and dropped the fact, so the frame is pinned on the fact, not on the chip (Q629). */
+static const char *const W_WIFI_LAB[] = { "RX ONLY", "nothing sent", NULL };
 /* The page's title is no longer guaranteed: a compact panel drops it (hb_app_panel), so the expectation is a
  * row the page always carries - the reading it exists to show. */
 static const char *const W_SENSORS[] = { "Temperature", NULL };
@@ -361,6 +365,7 @@ static const char *const *expect_for(const char *name, const char *app)
         if (strstr(name, "refuse-scope")) return W_REF_SCOPE;
         if (strstr(name, "refuse-token")) return W_REF_TOKEN;
         if (strstr(name, "refuse-perm")) return W_REF_PERM;
+        if (strstr(name, "wifi-lab")) return W_WIFI_LAB;
     }
     /* A surface behind an option row has its own contents: the Wi-Fi list is not the options page, and
      * asking it for the options page's rows is asking a page for something it is right not to draw. */
