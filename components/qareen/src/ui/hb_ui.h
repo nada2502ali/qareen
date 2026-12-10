@@ -29,6 +29,7 @@ void hb_ui_show_recovery(hb_boot_state_t st, const char *why);
 void hb_ui_after_boot(void);
 void hb_ui_back(void);
 void hb_ui_app_chrome_hide(bool hide);
+void hb_ui_mark_back(lv_obj_t *o, const char *where);
 /* Q668 closed: true while the lock page is the visible page. Back asks this, not hb_lock_is_set(). */
 bool hb_ui_lock_is_up(void);
 void hb_ui_tick(void);

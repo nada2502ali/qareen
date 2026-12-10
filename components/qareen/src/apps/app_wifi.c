@@ -564,6 +564,7 @@ static void page_fill(void)
             lv_obj_t *l = hb_label(r, "BACK", HB_C_TXT, nf);
             lv_obj_set_pos(l, 5, (lv_coord_t)((row_h - 2 - nf->line_height) / 2));
             lv_obj_add_event_cb(r, page_back_cb, LV_EVENT_CLICKED, NULL);
+            hb_ui_mark_back(r, "row");
         } else {
             const hb_wifi_ap_t *ap = &s_view[i];
             char det[32], val[12];

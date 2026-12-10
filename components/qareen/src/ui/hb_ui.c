@@ -1890,3 +1890,12 @@ void hb_ui_app_chrome_hide(bool hide)
     if (hide) lv_obj_add_flag(s_app, LV_OBJ_FLAG_HIDDEN);
     else lv_obj_clear_flag(s_app, LV_OBJ_FLAG_HIDDEN);
 }
+
+/* A page drawn the sheet's way carries its back control as the last row of its list. The row is the control: it
+ * is tagged like the header's, so the record counts it and a harness can find it, and `where` names the place. */
+void hb_ui_mark_back(lv_obj_t *o, const char *where)
+{
+    if (!o) return;
+    lv_obj_add_flag(o, HB_BACK_TAG);
+    lv_obj_set_user_data(o, (void *)(where ? where : ""));
+}
