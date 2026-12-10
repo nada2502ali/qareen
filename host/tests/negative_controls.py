@@ -335,9 +335,12 @@ def break_bar_field(root):
 
 
 def break_scrollbar(root):
-    """A container with content below its box draws no bar: both AUTO scrollbar modes in the page shell turned off."""
-    _sub(root, "components/qareen/src/ui/hb_ui.c", "lv_obj_set_scrollbar_mode(w, LV_SCROLLBAR_MODE_AUTO);",
-         "lv_obj_set_scrollbar_mode(w, LV_SCROLLBAR_MODE_OFF);", count=2)
+    """A container with content below its box draws no bar: the shell's scrollbar style goes transparent. (Turning
+    the AUTO mode off was the first plant and it was not enough - it removed only the bars no label's container
+    claims, and the seven overflowing containers kept theirs, so the control read green on a checker it had not
+    tested.)"""
+    _sub(root, "components/qareen/src/ui/hb_ui.c", "lv_obj_set_style_bg_opa(w, LV_OPA_70, LV_PART_SCROLLBAR);",
+         "lv_obj_set_style_bg_opa(w, LV_OPA_TRANSP, LV_PART_SCROLLBAR);")
 
 
 def break_auth_record(root):
