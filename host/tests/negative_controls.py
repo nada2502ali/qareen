@@ -839,7 +839,7 @@ CONTROLS = {
     "check_board_fit_table.py": {"fix": None, "break": break_board_fit_table},
     "check_image_fit.py": {"fix": None, "break": break_image_fit},
     "check_ui_copy.py": {"fix": None, "break": break_ui_copy, "build": True,
-                        "frames": {"boards": ["t-embed"], "args": []}},
+                        "frames": {"boards": ["t-embed", "t-embed-cc1101"], "args": []}},
     "check_seal_key.py": {"fix": None, "break": break_seal_key},
     "check_proofs_can_fail.py": {"fix": None, "break": break_proofs_can_fail},
     "check_terminal_record.py": {"fix": None, "break": [break_terminal_filed_name, break_terminal_no_boot], "build": True},
