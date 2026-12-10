@@ -74,6 +74,7 @@ nvs:log_persist|device|the PERSIST switch, read at hb_log.c:111 by hb_log_init()
 nvs:motion|device|read by the settings page and hb_ui.c:106
 nvs:sta_ssid|none|dead: stored at hb_netmgr.c:157, hb_netmgr.c:165, cleared or overwritten, and never read back - not through the config layer and not by any other API in the tree
 nvs:trust.fp|device|read at hb_trust.c:155
+nvs:trust.when|device|the date this device was taken on first use, read by the mission page for the line it draws while no owner exists (Q590)
 nvs:trust.id|device|read at hb_trust.c:157
 nvs:trust.pem|device|read at hb_trust.c:156 and :223
 nvs:xfer_on|device|read at hb_netmgr.c:73
