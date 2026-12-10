@@ -142,6 +142,7 @@ GATES := \
   editing="bash editing_proof.sh" \
   typed="bash typed_proof.sh" \
   hold="bash hold_proof.sh" \
+  repaint="bash repaint_proof.sh" \
   seal-key="QAREEN_ROOT=../.. python3 ../tests/check_seal_key.py" \
   boot-steps="QAREEN_ROOT=../.. python3 ../tests/check_boot_steps.py" \
   app-list="QAREEN_ROOT=../.. python3 ../tests/check_app_list.py" \
