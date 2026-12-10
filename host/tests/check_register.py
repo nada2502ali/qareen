@@ -131,7 +131,7 @@ def main():
               "a hand edit to a generated page is a defect")
     # The proof column: every row says how its claim is held, one word, and a row that says "read" is a
     # claim only the source supports. That count is the size of the hole, so it is printed every run.
-    WORDS = ("rule", "frame", "read", "none")
+    WORDS = ("rule", "frame", "read", "none", "folded")
     tally = {w: 0 for w in WORDS}
     # Rule 34: an open row and a close mean opposite things. An open row says how its claim was entered, a close says
     # how it was held. Summed, the two produce a number that reads as whichever half the reader is thinking about: on
@@ -162,6 +162,26 @@ def main():
         else:
             tally[p] += 1
             by_status["closed"][p] += 1
+    # Rule 35: a folded row is held by the row it folded into, not by a proof of its own. A row that keeps its own proof
+    # word after being folded is claiming a proof it no longer carries - the same defect as a ceiling measured against a
+    # height the body did not keep - and it is invisible, because the row looks complete.
+    for l in (AUDIT / "closes.tsv").read_text(encoding="utf-8").splitlines():
+        f = l.split("\t")
+        if len(f) != 8 or not f[0].isdigit():
+            continue
+        m = re.search(r"FOLDED into (Q\d+)", f[2], re.I)
+        if not m:
+            if f[7].strip() == "folded":
+                bad = 1
+                print("check_register: Q%s says its proof is 'folded' and names no row it folded into" % f[0])
+            continue
+        if f[7].strip() != "folded":
+            bad = 1
+            print("check_register: Q%s was folded into %s and still claims a proof of its own (%r)"
+                  % (f[0], m.group(1), f[7].strip()))
+        if ("proof is %s" % m.group(1)) not in f[4]:
+            bad = 1
+            print("check_register: Q%s was folded into %s and its proof column does not name that row" % (f[0], m.group(1)))
     # Closed is two facts: the defect was fixed, or it was already gone and the work was the guard that keeps it
     # gone. A closed count that mixes them overstates the first, so every close from the marker's row on says which
     # one it is, and the page can be read without opening commits.
@@ -261,8 +281,8 @@ def main():
                       "sealed, so this tree holds files from two different regenerations" % name)
     print("check_register: closed by - %d fixed, %d already-gone + guard, %d unmarked (before Q%d)"
           % (kinds["fixed"], kinds["already-gone + guard"], kinds["unmarked"] - len(before), marker))
-    print("check_register: proof - %d rule, %d frame, %d read, %d none (%d rows)"
-          % (tally["rule"], tally["frame"], tally["read"], tally["none"], sum(tally.values())))
+    print("check_register: proof - %d rule, %d frame, %d read, %d none, %d folded (%d rows)"
+          % (tally["rule"], tally["frame"], tally["read"], tally["none"], tally["folded"], sum(tally.values())))
     # The split is a second count of the same rows, so it can drift from the total it explains. A split that no longer
     # adds up is not a presentation detail: it means one of the two loops stopped counting and the printed total is the
     # only number left, which is the reading rule 34 exists to stop.
@@ -273,8 +293,8 @@ def main():
                   % (w, by_status["open"][w], by_status["closed"][w], tally[w]))
     for st in ("open", "closed"):
         t = by_status[st]
-        print("check_register: proof by status - %s %d rows: %d rule, %d frame, %d read, %d none"
-              % (st, sum(t.values()), t["rule"], t["frame"], t["read"], t["none"]))
+        print("check_register: proof by status - %s %d rows: %d rule, %d frame, %d read, %d none, %d folded"
+              % (st, sum(t.values()), t["rule"], t["frame"], t["read"], t["none"], t["folded"]))
     print("check_register: %d distinct numbers cited, %d open, %d closed, %d folded, %d untracked"
           % (len({n for n, _, _ in cites}), len(open_ids), len(closed_ids), len(folded), len(base)))
     return bad

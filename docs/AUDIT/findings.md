@@ -17614,6 +17614,14 @@ memory is worth none.
 Extending it means a scene declares the page it expects and the frame record names the page it drew, the same shape as the
 app comparison.
 
+## Rule 35: a folded row is held by the row it folded into, and says so
+
+A row folded into another is not held by its own proof any more, it is held by whatever holds the row it went into. Q551 was
+folded into Q425 and kept its own proof word, which is a claim to a proof the row no longer carries, and it is invisible
+because the row looks complete. So a folded row's proof column names the row it went into and its proof word is `folded`, and
+`check_register` refuses a folded row that still claims a proof of its own, or names no row. The same shape as a ceiling
+measured against a height the body did not keep: the number was true once and the row kept wearing it.
+
 ## Rule 34: a count that spans two populations is quoted per set, or not at all
 
 The gate printed one line, "117 rule, 41 frame, 204 read, 5 none (367 rows)", and it was read as a statement about the 160
