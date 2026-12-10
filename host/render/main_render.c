@@ -990,7 +990,32 @@ static const char *app_fixture(const char *id)
     return NULL;
 }
 
+/* Q614: the page that saturates. The handoff the owner asked to see - the press scrolls until the body reaches its end
+ * and only then moves the focus - cannot be shown on any page in the tree, because every real page hides hundreds of
+ * pixels and no press budget reaches the bottom of one. So the harness builds the one page that can show it: three rows
+ * in a body two rows high. The first press scrolls the body to its end, the second has nowhere to scroll and steps the
+ * focus onto the row list, and both are on the probe's line.
+ *
+ * It is a harness fixture, labelled as one: no app builds this page, and the frame it writes says "HANDOFF" on the
+ * panel so nobody reads it as a screen of the product. */
+static void scene_handoff(void)
+{
+    const int row = hb_app_row_h();
+    /* Three rows in a body eight pixels short of them: the first press scrolls the body to its end and the second has
+     * nowhere to go, so the line shows both halves of the handoff inside a press budget anyone can read. */
+    const int body_h = row * 3 - 8;
+    lv_obj_t *p = hb_app_panel(lv_screen_active(), "HANDOFF", (int16_t)body_h);
+    lv_obj_t *b = hb_app_body_h(p, (int16_t)body_h);
+    hb_app_row(b, "Row one", "1", HB_C_TXT);
+    hb_app_row(b, "Row two", "2", HB_C_TXT);
+    hb_app_row(b, "Row three", "3", HB_C_TXT);
+    hb_app_body_fit(b);
+    hb_app_body_claim_focus();
+}
+
 static const scene_t SCENES[] = {
+    /* Q614: the saturating fixture page, first in the table so its line is easy to find. */
+    { "90-body-handoff",  "\x01handoff", 0, 0, NULL },
     { "00-intro-1",       NULL,        0, 1, NULL },
     { "00-intro-2",       NULL,        0, 2, NULL },
     { "00-intro-3",       NULL,        0, 3, NULL },
@@ -2605,7 +2630,8 @@ int main(int argc, char **argv)
                     snprintf(code, sizeof code, "%d", SCENES[i].force);
                     setenv("HB_FORCE_REFUSAL", code, 1);
                 }
-                hb_ui_open_app(SCENES[i].app);
+                if (SCENES[i].app[0] == '\x01') scene_handoff();
+                else hb_ui_open_app(SCENES[i].app);
             }
             /* Q460 closed: the control surface is created once the page it types into exists, so the keys are not eaten by
              * the transition that opens it. The surface is the one the board's manifest declares, read from the
