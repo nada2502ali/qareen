@@ -29,6 +29,28 @@ ROOT = os.environ.get("QAREEN_ROOT", ".")
 FRAMES = os.environ.get("HB_FRAMES", "/tmp/hb-render")
 DEBT = os.path.join(ROOT, "host", "tests", "hidden_debt.txt")
 
+
+def declared_input():
+    """{board id: input kind} straight from the manifests, because that is what the firmware believes."""
+    import json as _json
+    out = {}
+    d = os.path.join(ROOT, "components", "qareen", "boards", "manifests")
+    try:
+        names = os.listdir(d)
+    except OSError:
+        return out
+    for n in names:
+        if not n.endswith(".json"):
+            continue
+        try:
+            with open(os.path.join(d, n)) as f:
+                fields = _json.load(f)
+        except (OSError, ValueError):
+            continue
+        bid = str(fields.get("id", "")).strip('"')
+        out[bid] = str(fields.get("input", "")).strip('"')
+    return out
+
 # Pages whose content continues by scrolling on purpose, with the reason it is the page's job.
 EXCEPTIONS = {
     "files": "a file list: the page is the list, and the record carries the scroll offset it was drawn at",
@@ -83,6 +105,7 @@ def manifest():
 def main():
     if not os.path.isdir(FRAMES):
         sys.exit("check_hidden_content: NOT RUN - %s is missing (render the frames first)" % FRAMES)
+    INPUTS = declared_input()
     known, malformed = debt()
     scroll_named = scroll_pages()
     seen_scroll = set()
@@ -117,6 +140,23 @@ def main():
             problems.append("%s: %d px past the PANEL on a %dx%d display - a panel does not scroll, so this content "
                             "is gone, whatever row owns it (page '%s')"
                             % (scene, hidden, d.get("w", 0), d.get("h", 0), page))
+            continue
+        if surface == "body-scroll" and INPUTS.get(board) == "HB_INPUT_NONE":
+            # Q600: a body that declares it scrolls, on a board whose manifest says it has no control surface, is
+            # content nobody can reach. The surface is not the question here - the input is.
+            key = "%s@%s" % (scene, board)
+            if key in known:
+                seen.add(key)
+                try:
+                    ceiling = int(known[key][2])
+                except ValueError:
+                    problems.append("%s: the pixel ceiling in hidden_debt.txt is not a number" % key)
+                    continue
+                if hidden > ceiling:
+                    problems.append("%s: hides %d px and its row records a ceiling of %d" % (key, hidden, ceiling))
+            else:
+                problems.append("%s: scrolls by %d px on a board that declares no input, and no row owns it - the "
+                                "content is unreachable until that board has a driver (Q600, Q606)" % (key, hidden))
             continue
         if surface == "body-scroll":
             if scene not in scroll_named:
