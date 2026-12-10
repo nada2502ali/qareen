@@ -1790,6 +1790,49 @@ static char stub_step_for(const char *name, size_t len, bool enc_board)
  * after. A page that hides content and does not move under a press is a page whose content no input can reach, whatever
  * the manifest says. The app pages were outside this for the first day of its life: the probe lived in the shell scene
  * loop, so the fifty-three app rows the reach direction found had no line that could close them. */
+/* The subject the page identity is taken over. An app that scrolls builds a body and the body is the page; a page
+ * that draws itself - the sheet pages, the results pages - builds its rows into the content area and has no body at
+ * all, so a hash of "the body" is a hash of nothing and the counter that exists to notice a page turn reads 0 on
+ * exactly the pages it was built for. The content area is the same subject on both shapes: on a body page the body
+ * is inside it, and the status strip's clock is outside it either way. */
+static lv_obj_t *page_subject(void)
+{
+    lv_obj_t *b = hb_app_body_last();
+    return b != NULL ? b : hb_ui_content();
+}
+
+/* Q703, the press-then-teardown case, built rather than driven. No drive length reaches the window between the press
+ * and the deferred click: the async timer runs inside the same lv_timer_handler pass as the press event, so the case
+ * has to be constructed. This is the construction - a second LV_EVENT_KEY callback registered after button_key_cb, on
+ * the focused object, and then the KEY event sent to it. Callbacks run in registration order, so the press is accepted
+ * first and the page dies second, and the deferred click then runs against a dead object. HB_DRIVE_KEYPRESS=1 sends
+ * the same event with no teardown registered, which is the completing-press half of the same case. */
+/* What the press was actually delivered to. The drive line says where the ring was (focus=, ring=) but not which
+ * object the key event reached, so "focus=no ring=other and nothing moved" has two readings - the ring is on the app
+ * body, or the press went nowhere - and they need different answers. This counts the KEY events and records the group
+ * index of the object that took one, which is the only statement about delivery that comes from the event itself
+ * rather than from where we think the focus is. */
+static int s_key_owner = -1;
+static unsigned s_key_events;
+
+static void drive_key_watch_cb(lv_event_t *e)
+{
+    lv_obj_t *o = lv_event_get_target(e);
+    s_key_events++;
+    lv_group_t *g = hb_ui_group();
+    if (g == NULL || o == NULL) return;
+    const uint32_t n = lv_group_get_obj_count(g);
+    for (uint32_t i = 0; i < n; i++)
+        if (lv_group_get_obj_by_index(g, i) == o) { s_key_owner = (int)i; break; }
+}
+
+static int s_drive_target = -1;
+static void drive_teardown_cb(lv_event_t *e)
+{
+    (void)e;
+    hb_ui_show_home();
+}
+
 static void drive_probe(const char *scene)
 {
     if (hb_ui_group() == NULL) {
@@ -1824,6 +1867,26 @@ static void drive_probe(const char *scene)
     else for (int d = 0; d < n; d++) drive_key_append(keys, sizeof keys, '\t');
     setenv("HB_TYPE", keys, 1);
     hb_hal_input_init();
+    /* Q703: the constructed press. The KEY event is what button_key_cb listens for; sending it here is the same call
+     * lv_group_send_data makes (lv_group.c), on the same object, and the teardown callback below is registered after
+     * button_key_cb so the page dies in the press's own dispatch. */
+    const bool td = getenv("HB_DRIVE_TEARDOWN") != NULL;
+    const bool kp = getenv("HB_DRIVE_KEYPRESS") != NULL;
+    if ((td || kp) && hb_ui_group() != NULL) {
+        /* One press, on an object that is a button with a handler on every page: the on-glass back control. The
+         * focused object is a readout on the pages that carry a body, so a press sent there is a press on nothing -
+         * which is the answer the first version of this probe gave, and it was the probe's mistake, not the guard's. */
+        /* The page's exit is the last object in the cycle by construction (hb_actions_join_group moves it there), and it
+         * is a button with a handler on every page that has one. */
+        const uint32_t members = lv_group_get_obj_count(hb_ui_group());
+        lv_obj_t *tgt = members > 1 ? lv_group_get_obj_by_index(hb_ui_group(), 1) : NULL;
+        s_drive_target = members > 1 ? 1 : -1;
+        if (tgt != NULL) {
+            if (td) lv_obj_add_event_cb(tgt, drive_teardown_cb, LV_EVENT_KEY, NULL);
+            uint32_t evkey = LV_KEY_ENTER;
+            lv_obj_send_event(tgt, LV_EVENT_KEY, &evkey);
+        }
+    }
     hb_input_indev_init_for(hb_profile_by_id(getenv("HB_BOARD")));
     hb_input_indev_attach_group(hb_ui_group());
     /* The reader exists now, so it can say which input this board has: an encoder board has no NEXT key, a keypad board
@@ -1880,6 +1943,15 @@ static void drive_probe(const char *scene)
     const char drive_key = keys[0] ? keys[0] : '\t';
     setenv("HB_TYPE", keys, 1);
     hb_hal_input_init();
+    /* Watch every member for the KEY event, before anything is delivered. */
+    {
+        lv_group_t *g = hb_ui_group();
+        const uint32_t n = g ? lv_group_get_obj_count(g) : 0;
+        for (uint32_t i = 0; i < n; i++) {
+            lv_obj_t *o = lv_group_get_obj_by_index(g, i);
+            if (o) lv_obj_add_event_cb(o, drive_key_watch_cb, LV_EVENT_KEY, NULL);
+        }
+    }
     hb_input_indev_delivered_reset();
     const int before = hb_app_scroll_px();
     lv_obj_t *f0 = lv_group_get_focused(hb_ui_group());
@@ -1889,7 +1961,8 @@ static void drive_probe(const char *scene)
     /* The page's own body, not the whole screen: the status strip's clock and counters tick between the
      * two samples, and a hash that includes them says "the page changed" on every scene. */
     lv_obj_t *page_body = hb_app_body_last();
-    const uint32_t h0 = page_body ? visible_text_hash(page_body, 0) : 0;
+    lv_obj_t *page_subj = page_subject();
+    const uint32_t h0 = page_subj ? visible_text_hash(page_subj, 0) : 0;
     /* Q617: what each press DID, not where the page ended up. A total offset cannot tell a stop from a slide - a page
      * that has reached its end and a page that ignores the key both read the same number - so the line keeps the
      * sequence: +N for a press that moved the body, "f" for a press that stepped the focus, and the count of presses that
@@ -1899,7 +1972,7 @@ static void drive_probe(const char *scene)
     lv_obj_t *seen_f = lv_group_get_focused(hb_ui_group());
     /* Q613 closed: the page turn is a third thing a press can do, and without a symbol of its own it reads as idle - five page
      * turns and five presses that did nothing would print the same sequence, which is the collapse rule 26 is about. */
-    uint32_t seen_h = page_body ? visible_text_hash(page_body, 0) : 0;
+    uint32_t seen_h = page_subj ? visible_text_hash(page_subj, 0) : 0;
     seq[0] = 0;
     /* How many handler passes the drive gets. The default was tuned for a press that is one poll long;
      * a HOLD needs the press to survive 600 ms of tick time, which is more passes than a tap needs, so
@@ -1921,7 +1994,7 @@ static void drive_probe(const char *scene)
             stepped++;
         }
         {
-            lv_obj_t *now_b = hb_app_body_last();
+            lv_obj_t *now_b = page_subject();
             const uint32_t h = now_b ? visible_text_hash(now_b, 0) : 0;
             if (h != seen_h) {
                 if (sl < (int)sizeof seq - 12) sl += snprintf(seq + sl, sizeof seq - sl, "%st", sl ? "," : "");
@@ -1939,8 +2012,9 @@ static void drive_probe(const char *scene)
      * comes from whatever body the page has now, and a body that was destroyed and replaced is itself the
      * page turning. */
     lv_obj_t *pb1 = hb_app_body_last();
-    const bool body_died = page_body != NULL && !lv_obj_is_valid(page_body);
-    const uint32_t h1 = pb1 ? visible_text_hash(pb1, 0) : 0;
+    lv_obj_t *subj1 = page_subject();
+    const bool body_died = page_subj != NULL && !lv_obj_is_valid(page_subj);
+    const uint32_t h1 = subj1 ? visible_text_hash(subj1, 0) : 0;
     /* Four outcomes, and "nothing happened" is the only failure: a press that leaves the page and a press
      * that does nothing are opposite results, and a line that reports only the offset calls them the same
      * thing. */
@@ -1966,8 +2040,8 @@ static void drive_probe(const char *scene)
     /* Rule 27: was the press delivered at all? A short count is a silence, not a page with nothing left. */
     const int delivered = hb_input_indev_delivered();
     const bool measured = delivered >= n;
-    const bool page_known = pb1 != NULL;
-    const bool page_changed = page_known && (body_died || pb1 != page_body || h1 != h0);
+    const bool page_known = subj1 != NULL;
+    const bool page_changed = page_known && (body_died || subj1 != page_subj || h1 != h0);
     const char *what = !measured ? "silence" : scrolled ? "scrolled" : page_changed ? "page" : focus_moved ? "focus"
                      : (page_known ? "nothing" : "nothing(no body)");
     /* A file, not stdout: a scene's stdout is not the harness's to write to, and a probe line that
@@ -1976,13 +2050,13 @@ static void drive_probe(const char *scene)
     hb_button_click_counts(&cs, &cd);
     FILE *df = fopen("/tmp/hb-render/drive.txt", "a");
     if (df) {
-        fprintf(df, "drive|scene=%s|board=%s|input=%s|delivered=%d/%d|key=%s|keys=%s|n=%d|fy0=%d|before=%d|after=%d|what=%s|scrolled=%s|page=%s|focus=%s|focus_visible=%s|g=%d|fy=%d|bodyh=%d|seq=%s|moved=%d|stepped=%d|turned=%d|idle=%d|ring=%s|clicks_sent=%u|clicks_dropped=%u\n",
+        fprintf(df, "drive|scene=%s|board=%s|input=%s|delivered=%d/%d|key=%s|keys=%s|teardown=%s|tgt=%d|keyto=%d|keyev=%u|n=%d|fy0=%d|before=%d|after=%d|what=%s|scrolled=%s|page=%s|focus=%s|focus_visible=%s|g=%d|fy=%d|bodyh=%d|seq=%s|moved=%d|stepped=%d|turned=%d|idle=%d|ring=%s|clicks_sent=%u|clicks_dropped=%u\n",
                 scene, getenv("HB_BOARD") ? getenv("HB_BOARD") : "?",
                 inkind ? inkind : "none", delivered, n,
                 drive_key == '\t' ? "next" : drive_key == '\n' ? "press" : drive_key == '\b' ? "back"
                 : drive_key == '>' ? "detent" : drive_key == '<' ? "detent-back"
                 : drive_key == '\001' ? "prev" : drive_key == '\002' ? "left" : drive_key == '\003' ? "right" : "char",
-                asked, n, fy0, before, after, what,
+                asked, td ? "built" : kp ? "keypress" : "no", s_drive_target, s_key_owner, s_key_events, n, fy0, before, after, what,
                 scrolled ? "yes" : "no", page_known ? (page_changed ? "yes" : "no") : "unknown",
                 focus_moved ? "yes" : "no",
                 focus_visible ? "yes" : "no",

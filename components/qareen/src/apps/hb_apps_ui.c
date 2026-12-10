@@ -165,6 +165,8 @@ int hb_app_panel_chrome(void)
 static int32_t s_body_bottom = -1;
 static lv_coord_t s_body_w;
 
+static void body_key_cb(lv_event_t *e);
+
 lv_obj_t *hb_app_body_h(lv_obj_t *panel, int h)
 {
     /* A body sized from the region rather than from a number guessed on one board.
@@ -177,6 +179,10 @@ lv_obj_t *hb_app_body_h(lv_obj_t *panel, int h)
     lv_obj_set_height(b, (lv_coord_t)h);
     lv_obj_set_flex_flow(b, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_scroll_dir(b, LV_DIR_VER);
+    /* Q704: every page's body is born here, so the press that must not do nothing is installed here rather than at
+     * the one place a body becomes focusable or the one place it is measured: a page whose content fits needs the
+     * same behaviour, and a page that is re-fitted must not end up with two handlers or none. */
+    lv_obj_add_event_cb(b, body_key_cb, LV_EVENT_KEY, NULL);
     lv_obj_set_scrollbar_mode(b, LV_SCROLLBAR_MODE_AUTO);
     /* The bar is styled and given a column here, where every page's body is born, and not on the page that
      * happens to overflow. AUTO with no LV_PART_SCROLLBAR style draws nothing a person can see on this theme,
@@ -675,6 +681,41 @@ static void page_actions_join(lv_obj_t *body)
     if (!bar) return;
     if (!lv_obj_is_valid(bar)) return;
     hb_actions_join_group(bar);
+}
+
+/* Q704: a press on the body is not a silent no-op. The body keeps the ring on open, because a page should read from
+ * its top, but a page whose first press does nothing is a page that feels broken before anything has been learned -
+ * the owner's own report of a device with no way out of Wi-Fi but a reset is that feeling with a whole evening behind
+ * it. So the body takes ENTER and hands the ring to the page's first action: the first clickable member after it that
+ * is not the exit, else the first clickable member before it, else the exit itself. The page still reads from the top,
+ * and the first press puts a person on something that acts.
+ *
+ * One handler, on the body, not one per page: every app page builds its body through here, so a page cannot be the
+ * one that forgot. */
+static void body_key_cb(lv_event_t *e)
+{
+    if (lv_event_get_key(e) != LV_KEY_ENTER) return;
+    lv_group_t *g = hb_ui_group();
+    lv_obj_t *body = lv_event_get_target(e);
+    if (g == NULL || body == NULL) return;
+    const uint32_t n = lv_group_get_obj_count(g);
+    uint32_t at = n;
+    for (uint32_t i = 0; i < n; i++)
+        if (lv_group_get_obj_by_index(g, i) == body) { at = i; break; }
+    if (at == n) return;
+    lv_obj_t *pick = NULL;
+    lv_obj_t *first_before = NULL;
+    for (uint32_t k = 1; k <= n; k++) {
+        const uint32_t i = (at + k) % n;
+        lv_obj_t *o = lv_group_get_obj_by_index(g, i);
+        if (o == NULL || o == body) continue;
+        if (!lv_obj_has_flag(o, LV_OBJ_FLAG_CLICKABLE)) continue;
+        if (o == hb_ui_back_object()) { if (pick == NULL) pick = o; continue; }
+        if (i > at) { pick = o; break; }           /* the first action after the body */
+        if (first_before == NULL) first_before = o; /* the page's rows before it, if it has none after */
+    }
+    if (pick == NULL) pick = first_before;
+    if (pick != NULL) lv_group_focus_obj(pick);
 }
 
 static void body_make_reachable(lv_obj_t *body)
