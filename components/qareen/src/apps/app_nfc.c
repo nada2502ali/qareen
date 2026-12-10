@@ -30,6 +30,15 @@ static void poll_cb(lv_event_t *e)
     } else if (r == HB_ERR_NO_HW) {
         lv_label_set_text(s_uid, "no reader on this board");
         lv_obj_set_style_text_color(s_uid, hb_hex(HB_C_WARN), 0);
+    } else if (r == HB_ERR_NO_TAG) {
+        /* The poll ran and the field is empty. The button stays live: holding a tag to the reader
+         * and pressing again is the next thing the person does, and a disabled button would be the
+         * page telling them the poll is broken. */
+        lv_label_set_text(s_uid, "no tag in the field");
+        lv_obj_set_style_text_color(s_uid, hb_hex(HB_C_WARN), 0);
+    } else if (r == HB_ERR_READER) {
+        lv_label_set_text(s_uid, "the reader did not answer");
+        lv_obj_set_style_text_color(s_uid, hb_hex(HB_C_WARN), 0);
     } else {
         lv_label_set_text_fmt(s_uid, "reader detected: %s", hb_result_name(r));
         lv_obj_set_style_text_color(s_uid, hb_hex(HB_C_WARN), 0);
@@ -58,6 +67,7 @@ static lv_obj_t *view(lv_obj_t *parent)
     lv_obj_move_to_index(p, 0);
 
     hb_app_row(body, "PN532", present ? "detected on I2C" : "not present", present ? HB_C_OK : HB_C_WARN);
+    hb_app_row(body, "Poll", present ? "106 kbps type A" : "no reader", present ? HB_C_TXT2 : HB_C_DISABLED);
     hb_app_row(body, "Emulation", "not implemented", HB_C_DISABLED);
     s_uid = hb_app_note(body, "press poll", HB_C_TXT2);
     hb_app_note(body, "Reading a UID is the limit here. Cloning credentials or bypassing access control is not "
@@ -67,7 +77,7 @@ static lv_obj_t *view(lv_obj_t *parent)
 }
 
 static const hb_app_t APP = {
-    .id = "nfc", .name = "NFC Lab", .summary = "PN532 reader status",
+    .id = "nfc", .name = "NFC Lab", .summary = "PN532 reader: UID only",
     .cat = HB_CAT_LAB, .perms = HB_PERM_HW_NFC, .icon = "nfc", .view = view,
 };
 

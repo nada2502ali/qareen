@@ -19,7 +19,7 @@ idf_component_register(
     "src/core/hb_perm.c" "src/core/hb_scope.c" "src/core/hb_gate.c" "src/core/hb_gate_record.c" "src/core/hb_token.c" "src/core/hb_effect.c" "src/core/hb_manifest.c" "src/core/hb_crypto.c" "src/core/hb_seal.c" "src/core/hb_record.c" "src/core/hb_seal_key_names.c" "src/core/hb_efuse_key.c"
     "src/core/hb_chain.c" "src/core/hb_claim.c" "src/core/hb_task.c" "src/core/hb_scanwin.c" "src/core/hb_sys.c"
     "src/core/hb_evidence.c" "src/core/hb_pinmap.c" "src/core/hb_ckpt.c" "src/core/hb_bootline.c" "src/core/hb_bootid.c" "src/core/hb_store.c" "src/core/hb_proto.c" "src/core/hb_boottrust.c" "src/core/hb_bootfault.c" "src/core/hb_boottrust_card.c" "src/core/hb_detect.c" "src/core/hb_findings.c" "src/core/hb_baseline.c" "src/core/hb_caps.c" "src/core/hb_rsn.c" "src/core/hb_trust.c" "src/core/hb_time.c" "src/core/hb_lock.c"
-    "src/core/hb_console.c" "src/core/hb_console_readonly.c" "src/net/hb_netmgr.c" "src/net/hb_web.c" "boards/hb_board_profile.c"
+    "src/core/hb_pn532.c" "src/core/hb_console.c" "src/core/hb_console_readonly.c" "src/net/hb_netmgr.c" "src/net/hb_web.c" "boards/hb_board_profile.c"
     "interfaces/hb_panel.c" "interfaces/hb_hal_board.c" "interfaces/hb_radio.c" "interfaces/hb_hal_wifi.c"
     "interfaces/hb_hal_ble.c" "interfaces/hb_hal_pins.c" "interfaces/hb_board_claims.c" "interfaces/hb_hal_gpio.c" "interfaces/hb_hal_ir.c"
     "interfaces/hb_hal_nfc.c" "interfaces/hb_hal_subghz.c" "interfaces/hb_hal_sensor.c"

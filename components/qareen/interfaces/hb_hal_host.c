@@ -3,6 +3,7 @@
 #ifdef HB_HOST_BUILD
 #include "hb_hal.h"
 #include "hb_board_profile.h"
+#include "hb_pn532.h"
 #include <string.h>
 #include <stdlib.h>
 #include <stdio.h>
@@ -201,7 +202,61 @@ hb_result_t hb_hal_wifi_promiscuous(const char *owner, bool on, void (*cb)(const
 bool hb_hal_ir_present(void) { return false; }
 hb_result_t hb_hal_ir_send_nec(uint16_t a, uint8_t c) { (void)a; (void)c; return HB_ERR_NO_HW; }
 bool hb_hal_nfc_present(void) { return true; }
-hb_result_t hb_hal_nfc_poll(char *u, size_t n) { if (u && n) u[0] = 0; return HB_ERR_NO_HW; }
+/* The harness's scripted chip. With HB_FAKE_NFC_UID unset the host has no reader path and says
+ * so, which is what the device says on a board with no driver. Set, the bytes go through the same
+ * codec the device runs, so a frame shows the real conversation - and the tag in it came from an
+ * environment variable, which is why every frame taken this way is captioned as harness state. */
+static uint8_t s_nfc_rx[64];
+static size_t s_nfc_rx_n, s_nfc_stage;
+
+static int fake_nfc_write(void *ctx, const uint8_t *b, size_t n)
+{
+    (void)ctx; (void)b; (void)n;
+    s_nfc_rx_n = 0; s_nfc_stage = 0;
+    const char *hex = getenv("HB_FAKE_NFC_UID");
+    if (!hex) return -1;
+    uint8_t uid[HB_PN532_UID_MAX];
+    size_t len = 0;
+    for (const char *q = hex; q[0] && q[1] && len < HB_PN532_UID_MAX; q += 2) {
+        unsigned v = 0;
+        if (sscanf(q, "%2x", &v) != 1) break;
+        uid[len++] = (uint8_t)v;
+    }
+    if (len == 0) return -1;
+    /* D5 4B NbTg Tg SENS_RES(2) SEL_RES NFCIDLength NFCID */
+    uint8_t body[8 + HB_PN532_UID_MAX];
+    size_t bn = 0;
+    body[bn++] = 0xD5; body[bn++] = 0x4B; body[bn++] = 0x01; body[bn++] = 0x01;
+    body[bn++] = 0x00; body[bn++] = 0x04; body[bn++] = 0x08; body[bn++] = (uint8_t)len;
+    memcpy(body + bn, uid, len); bn += len;
+    s_nfc_rx_n = hb_pn532_frame(s_nfc_rx, sizeof(s_nfc_rx), body, bn);
+    return s_nfc_rx_n ? 0 : -1;
+}
+
+static int fake_nfc_read(void *ctx, uint8_t *b, size_t n, size_t *got, int timeout_ms)
+{
+    (void)ctx; (void)timeout_ms; *got = 0;
+    static const uint8_t ACK[6] = { 0x00, 0x00, 0xFF, 0x00, 0xFF, 0x00 };
+    if (s_nfc_stage == 0) { memcpy(b, ACK, 6); *got = 6; s_nfc_stage = 1; return 0; }
+    if (s_nfc_stage == 1 && s_nfc_rx_n && n >= s_nfc_rx_n) {
+        memcpy(b, s_nfc_rx, s_nfc_rx_n); *got = s_nfc_rx_n; s_nfc_stage = 2;
+    }
+    return 0;
+}
+
+hb_result_t hb_hal_nfc_poll(char *u, size_t n)
+{
+    if (u && n) u[0] = 0;
+    if (getenv("HB_FAKE_NFC_UID") == NULL) return HB_ERR_NOT_IMPL;
+    hb_pn532_bus_t bus = { fake_nfc_write, fake_nfc_read, NULL };
+    uint8_t uid[HB_PN532_UID_MAX];
+    size_t len = 0;
+    const hb_pn532_outcome_t o = hb_pn532_read_uid(&bus, uid, sizeof(uid), &len, 200);
+    if (o == HB_PN532_NO_TAG) return HB_ERR_NO_TAG;
+    if (o != HB_PN532_TAG) return HB_ERR_READER;
+    if (hb_pn532_uid_hex(uid, len, u, n) == 0) return HB_ERR_ARG;
+    return HB_OK;
+}
 bool hb_hal_subghz_present(void) { return true; }
 hb_result_t hb_hal_subghz_status(char *o, size_t n) { snprintf(o, n, "CC1101 answers on SPI, no receive path yet"); return HB_OK; }
 size_t hb_hal_sensor_count(void) { return 2; }
