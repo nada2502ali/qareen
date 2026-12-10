@@ -260,6 +260,10 @@ void hb_hal_input_poll(hb_input_state_t *out)
     if (s_type_i >= strlen(s_type)) return;
     const char c = s_type[s_type_i++];
     s_down = true;
+    /* Q614: a detent. The encoder boards have no "next" key at all - their gesture is a turn - so a probe that can only
+     * send keys can never ask an encoder board whether its page scrolls. '>' and '<' are one detent each way. */
+    if (c == '>') { out->ticks = 1; return; }
+    if (c == '<') { out->ticks = -1; return; }
     if (c == '\n' || c == '\r') out->key = HB_KEY_PRESS;
     else if (c == '\b') out->key = HB_KEY_BACK;
     else if (c == '\t') out->key = HB_KEY_NEXT;

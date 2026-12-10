@@ -12,59 +12,17 @@
 # scene@board must report the outcome the page was built to give - scrolled for a list, page for a document - under a
 # press through the input that board declares. A count above the chrome is necessary and not sufficient: a press that
 # moves a focus nobody can see reads above it too (rule 19, fourth instance).
-
 03-defense-center@cardputer | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
-03-defense-center@t-deck | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
-03-defense-center@t-embed | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
-03-defense-center@t-embed-cc1101 | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
-04-mission-caveat@cardputer | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
-04-mission-counts@cardputer | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
-04-mission-owner@cardputer | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
 08-capabilities-gated@cardputer | Q612 | the register's claim page hides content and its own body is not reachable; closes when Q611's pager lands and a press turns the page
-08-capabilities-gated@t-deck | Q612 | the register's claim page hides content and its own body is not reachable; closes when Q611's pager lands and a press turns the page
-08-capabilities-gated@t-embed | Q612 | the register's claim page hides content and its own body is not reachable; closes when Q611's pager lands and a press turns the page
-08-capabilities-gated@t-embed-cc1101 | Q612 | the register's claim page hides content and its own body is not reachable; closes when Q611's pager lands and a press turns the page
 08-capabilities-refused@cardputer | Q612 | the register's claim page hides content and its own body is not reachable; closes when Q611's pager lands and a press turns the page
 10-csi-motion@cardputer | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
-10-csi-motion@t-deck | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
-10-csi-motion@t-embed | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
-10-csi-motion@t-embed-cc1101 | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
 app-ble@cardputer | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
-app-ble@t-deck | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
-app-ble@t-embed | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
-app-ble@t-embed-cc1101 | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
 app-csi@cardputer | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
-app-csi@t-deck | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
-app-csi@t-embed | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
-app-csi@t-embed-cc1101 | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
 app-defense@cardputer | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
-app-defense@t-deck | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
-app-defense@t-embed | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
-app-defense@t-embed-cc1101 | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
 app-files@cardputer | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
-app-files@t-deck | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
-app-files@t-embed | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
-app-files@t-embed-cc1101 | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
 app-ir@cardputer | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
-app-ir@t-deck | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
-app-ir@t-embed | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
-app-ir@t-embed-cc1101 | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
 app-logs@cardputer | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
-app-logs@t-deck | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
-app-logs@t-embed | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
-app-logs@t-embed-cc1101 | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
 app-monitor@cardputer | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
-app-monitor@t-deck | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
-app-monitor@t-embed | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
-app-monitor@t-embed-cc1101 | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
 app-nfc@cardputer | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
-app-nfc@t-deck | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
-app-nfc@t-embed | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
-app-nfc@t-embed-cc1101 | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
 app-settings@cardputer | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
-app-settings@t-deck | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
-app-settings@t-embed | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
-app-settings@t-embed-cc1101 | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
 app-subghz@cardputer | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
-app-subghz@t-embed | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body
-app-subghz@t-embed-cc1101 | Q614 | hides content with nothing in its own body reachable; closes when the workspace's rows are reachable on this board and a press scrolls the body

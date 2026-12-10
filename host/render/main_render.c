@@ -1483,6 +1483,9 @@ static void drive_probe(const char *scene)
     hb_input_indev_attach_group(hb_ui_group());
     const int before = hb_app_scroll_px();
     lv_obj_t *f0 = lv_group_get_focused(hb_ui_group());
+    /* Q614: where the focus was before the first press. A page that claims its body at build time and loses it again to
+     * its own header reads the same as a page that never claimed it, unless the line says which. */
+    const int fy0 = f0 ? (int)lv_obj_get_y(f0) : -1;
     /* The page's own body, not the whole screen: the status strip's clock and counters tick between the
      * two samples, and a hash that includes them says "the page changed" on every scene. */
     lv_obj_t *page_body = hb_app_body_last();
@@ -1520,10 +1523,10 @@ static void drive_probe(const char *scene)
      * lands nowhere is worse than no probe. One line per run, appended. */
     FILE *df = fopen("/tmp/hb-render/drive.txt", "a");
     if (df) {
-        fprintf(df, "drive|scene=%s|board=%s|key=%s|n=%d|before=%d|after=%d|what=%s|scrolled=%s|page=%s|focus=%s|focus_visible=%s|g=%d|fy=%d|bodyh=%d\n",
+        fprintf(df, "drive|scene=%s|board=%s|key=%s|n=%d|fy0=%d|before=%d|after=%d|what=%s|scrolled=%s|page=%s|focus=%s|focus_visible=%s|g=%d|fy=%d|bodyh=%d\n",
                 scene, getenv("HB_BOARD") ? getenv("HB_BOARD") : "?",
                 drive_key == '\t' ? "next" : drive_key == '\n' ? "press" : drive_key == '\b' ? "back" : "char",
-                n, before, after, what,
+                n, fy0, before, after, what,
                 scrolled ? "yes" : "no", page_known ? (page_changed ? "yes" : "no") : "unknown",
                 focus_moved ? "yes" : "no",
                 focus_visible ? "yes" : "no",

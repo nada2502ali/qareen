@@ -1272,6 +1272,10 @@ void hb_ui_open_app(const char *id)
      * forty-four frames are 22 px short of the record's three rows, and this draws "BODY 22PX" for each. */
     hb_status_bar_note(hb_app_fit_note());
     page_show(s_app);
+    /* Q614: the body is what a press scrolls, and everything above this line can move the focus after the body's own fit
+     * asked for it - the header's back control, the box fitter, the give-back loop's relayout. This is the last moment
+     * anything on the page moves, so the body's claim is the one that stands. */
+    hb_app_body_claim_focus();
 }
 
 int hb_ui_status_height(void)

@@ -604,6 +604,26 @@ static void measure_column(lv_obj_t *body, int32_t limit, int32_t gap,
  * clips it and writes the same two fields the app body's fit writes, so a frame from the capability register carries a
  * number instead of a reach=scroll claim nothing can test. It does not resize anything: the page owns its own layout,
  * and this only says how much of it is below the fold and which box cut it. */
+/* Q614: a page whose content is below the fold is reachable when its own body is the thing the input moves. The body
+ * joins the group as one object, carries LV_OBJ_FLAG_SCROLL_WITH_ARROW so a key or a detent can scroll it, and takes the
+ * focus when it is the page's first thing to read. It is not a row: no ring lands on a readout (rule 21), and a row a
+ * page can act on keeps its own ring, because there the ring is true.
+ *
+ * The handoff is the input layer's (hb_input_indev.c, scroll_focused): while the body can still scroll, the press
+ * scrolls it; once it cannot, the press moves the focus as it always has, so a page can be read to the bottom and then
+ * stepped onto the row under it. Nothing is ever trapped inside a body. */
+static void body_make_reachable(lv_obj_t *body)
+{
+    if (!body) return;
+    if (s_hidden_px <= 0 && lv_obj_get_scroll_bottom(body) <= 0) return;
+    if (!lv_obj_has_flag(body, LV_OBJ_FLAG_SCROLLABLE)) return;
+    if (!(lv_obj_get_scroll_dir(body) & LV_DIR_VER)) return;
+    lv_obj_add_flag(body, LV_OBJ_FLAG_SCROLL_WITH_ARROW);
+    lv_group_t *g = hb_ui_group();
+    if (g && lv_obj_get_group(body) == NULL) lv_group_add_obj(g, body);
+    if (g) lv_group_focus_obj(body);
+}
+
 void hb_app_measure_overflow(lv_obj_t *container)
 {
     if (!container) return;
@@ -627,6 +647,31 @@ void hb_app_measure_overflow(lv_obj_t *container)
     s_hidden_px = (total > avail) ? (int)(total - avail) : 0;
     s_rows_drawn = (int)fit;
     s_rows_total = (int)vis;
+    body_make_reachable(container);
+}
+
+/* Q614: the page's body is the thing a press scrolls, so it has to be the focused object once the page is built. A page
+ * builds its header, its body and its bar in an order of its own choosing, and one of them can take the focus after the
+ * body's fit has already asked for it - on the t-embed the header's back control won it and the press moved the focus
+ * instead of the page. The shell asks this once the view has returned, which is the last moment anything on the page
+ * moves, so the body's claim is the one that stands. */
+void hb_app_body_claim_focus(void)
+{
+    lv_group_t *g = hb_ui_group();
+    if (!g || !s_body || !lv_obj_is_valid(s_body)) return;
+    /* The body's extents are read here, so the layout they are read from has to be the current one: a claim that ran
+     * against a body nobody had laid out yet read zero below the fold and left the focus on the header, and the same
+     * frame read 271 px on the next run. A measurement taken without settling the thing measured is a coin toss. */
+    lv_obj_update_layout(s_body);
+    /* The question is asked of the body now, not of the number the fit recorded earlier: a page whose body was fitted
+     * before its panel had a height recorded nothing below the fold, and the same body measures 271 px below it once the
+     * layout settles. The live extents are the only answer that is true at the moment the focus is given. */
+    if (lv_obj_get_scroll_bottom(s_body) <= 0 && s_hidden_px <= 0) return;
+    /* The flag and the membership are the same claim as the focus: an object the input layer is allowed to scroll, and
+     * the group that delivers the press to it. Setting only the focus would leave the body focused and unmovable. */
+    if (lv_obj_get_scroll_dir(s_body) & LV_DIR_VER) lv_obj_add_flag(s_body, LV_OBJ_FLAG_SCROLL_WITH_ARROW);
+    if (lv_obj_get_group(s_body) == NULL) lv_group_add_obj(g, s_body);
+    lv_group_focus_obj(s_body);
 }
 
 void hb_app_body_fit(lv_obj_t *body)
@@ -667,6 +712,7 @@ void hb_app_body_fit(lv_obj_t *body)
                 const int32_t avail = clip_avail(lv_obj_get_height(body));
                 s_hidden_px = content > avail ? (int)(content - avail) : 0;
             }
+            body_make_reachable(body);
             return;
         }
     }
@@ -746,9 +792,11 @@ void hb_app_body_fit(lv_obj_t *body)
         lv_obj_update_layout(body);
         /* Q397: a drag stops where the finger left it; the body settles on a line. */
         lv_obj_add_event_cb(body, body_scroll_end, LV_EVENT_SCROLL_END, NULL);
+        body_make_reachable(body);
         return;
     }
     lv_obj_set_height(body, (lv_coord_t)sum);
+    body_make_reachable(body);
 }
 
 /* Q250: the label is the one string on a row that may not be cut, and this is the

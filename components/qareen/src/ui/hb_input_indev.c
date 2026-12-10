@@ -116,11 +116,43 @@ static void hold_tick(bool pressed, bool owned_elsewhere)
     else hold_arc_hide();
 }
 
+/* Q614: a key that only ever moves focus cannot read a page whose content is below the fold. When the focused object
+ * scrolls and still has somewhere to go, the press becomes a scroll of that object and the focus stays where it is; at
+ * the end of the scroll the press moves the focus exactly as it did before, so a page can be read to the bottom and then
+ * stepped onto the row under it, and nobody is ever trapped inside a body. The step is a quarter of the object's own
+ * height, which is LVGL's own step for a scroll key, so the two cannot be told apart. Opt-in by flag: an object that
+ * does not carry SCROLL_WITH_ARROW keeps today's behaviour, so nothing else on any board changes. */
+static bool scroll_focused(int dir)
+{
+    lv_group_t *g = hb_ui_group();
+    lv_obj_t *f = g ? lv_group_get_focused(g) : NULL;
+    if (!f) return false;
+    if (!lv_obj_has_flag(f, LV_OBJ_FLAG_SCROLLABLE)) return false;
+    if (!lv_obj_has_flag(f, LV_OBJ_FLAG_SCROLL_WITH_ARROW)) return false;
+    const int32_t step = lv_obj_get_height(f) / 4;
+    if (step <= 0) return false;
+    const int32_t left = dir > 0 ? lv_obj_get_scroll_bottom(f) : lv_obj_get_scroll_top(f);
+    if (left <= 0) return false;
+    const int32_t by = left < step ? left : step;
+    lv_obj_scroll_by(f, 0, dir > 0 ? by : -by, LV_ANIM_OFF);
+    return true;
+}
+
 static void encoder_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
 {
     (void)indev;
     const hb_reader_out_t *o = poll_once(WHO_ENCODER);
     data->enc_diff = o->ticks;
+    /* Q614: a detent on a page whose focused body still has content below the fold scrolls that body instead of moving
+     * the focus. The same handoff as the keypad's: the scroll happens first, the focus moves only once there is nothing
+     * left to scroll. A turn of one detent is one step, and a fast spin of n detents is n steps, so the two readers
+     * behave the same way a person would expect from either. */
+    if (data->enc_diff != 0) {
+        const int dir = data->enc_diff > 0 ? 1 : -1;
+        int32_t left = data->enc_diff > 0 ? data->enc_diff : -data->enc_diff;
+        while (left > 0 && scroll_focused(dir)) left--;
+        data->enc_diff = left == 0 ? 0 : dir * left;
+    }
     /* A key event belongs to the keypad indev. On a board with both (the T-Deck declares a trackball and carries a
      * keyboard) reporting the same press here as well sends LV_KEY_ENTER to the focused widget, which submitted the
      * word being typed one letter in: the frame said "unknown command: he". The press is the encoder's only when
@@ -151,8 +183,9 @@ static void keypad_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
     data->key = 0;
     data->state = LV_INDEV_STATE_RELEASED;
     switch (o->key) {
-    case HB_RK_NEXT:  data->key = LV_KEY_NEXT;      break;
-    case HB_RK_PREV:  data->key = LV_KEY_PREV;      break;
+    /* Q614: the press scrolls the page's own body while it can, and only moves the focus once it cannot. */
+    case HB_RK_NEXT:  if (scroll_focused(1)) return;  data->key = LV_KEY_NEXT;      break;
+    case HB_RK_PREV:  if (scroll_focused(-1)) return; data->key = LV_KEY_PREV;      break;
     case HB_RK_ENTER: data->key = LV_KEY_ENTER;     break;
     case HB_RK_BACK:  data->key = LV_KEY_BACKSPACE; break;
     /* A printable character goes to the focused widget as itself: that is what makes a field a field. */

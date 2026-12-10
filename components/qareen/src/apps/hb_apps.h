@@ -58,6 +58,8 @@ lv_obj_t *hb_app_bar(lv_obj_t *parent);
 int hb_app_bar_cell_count(void);
 const char *hb_app_bar_cell(int i);
 int hb_app_row_h(void);
+/* Q614: the page's body takes the focus once the page is built, so a press scrolls it rather than moving the focus. */
+void hb_app_body_claim_focus(void);
 int hb_app_body_bottom(void);
 void hb_app_body_bottom_reset(void);
 int hb_app_panel_chrome(void);
