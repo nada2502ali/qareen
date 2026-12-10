@@ -44,6 +44,18 @@ whoever draws screen thirty-six. The app pages will hit it harder than the launc
 240x135 is not a page but a set of pages, so that screen is drawn on the Cardputer first, because a page that works on
 the smallest panel works on the others and the reverse is how a page gets drawn three times.
 
+## Two layout rules the pages are built by
+
+A page is laid out from its footer up. The rows that take a press sit flush above the footer and the list gets
+whatever height is left between the head and them, because a page laid out from the top down lets the list take the
+panel and draws the press rows below the footer, which is a row nobody can see. The BLE page did exactly that on the
+Cardputer before this rule.
+
+Row boxes grow to fill the panel; the type does not. A panel taller than the rows need gives the extra height to the
+boxes, so the page ends where the sheet's page ends instead of leaving a blank band under the last row, and the words
+stay the size they were drawn at. This is the same law as the paragraph above, applied inside a page rather than
+across pages.
+
 ## Where the tree deviates, and why
 
 One line each. A screen that cannot be drawn exactly as the sheet draws it says so here, with the reason, rather
