@@ -43,6 +43,14 @@ RETURN = re.compile(r"\breturn\s*;")
 # file, the stripped source line, why it is allowed to be silent. A site whose line is gone must be removed
 # from this list: a baseline that keeps entries nobody can find is a place findings retire into.
 BENIGN = [
+    ("components/qareen/src/apps/hb_apps_ui.c",
+     "if (!lv_obj_has_flag(body, LV_OBJ_FLAG_SCROLLABLE)) return;",
+     "a body that cannot scroll has nothing to make reachable: the claim is about a scrollable page, and a page that "
+     "does not scroll has no content behind a fold to reach"),
+    ("components/qareen/src/apps/hb_apps_ui.c",
+     "if (!g || !s_body || !lv_obj_is_valid(s_body)) return;",
+     "a page with no group, no body or a body already destroyed has nothing to give the focus to: the page is either "
+     "not built yet or already gone, and a focus given to nothing is the defect this claim exists to prevent"),
     ("components/qareen/src/ui/hb_input_indev.c",
      "if (!hb_hal_input_present()) return;",
      "an init on a board with no input device creates no input device; nothing a person asked for was abandoned"),
