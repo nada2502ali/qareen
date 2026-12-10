@@ -1029,20 +1029,15 @@ static const char *app_fixture(const char *id)
 static void scene_handoff(lv_obj_t *parent)
 {
     const int row = hb_app_row_h();
-    /* Three rows in a body eight pixels short of them: the first press scrolls the body to its end and the second has
-     * nowhere to go, so the line shows both halves of the handoff inside a press budget anyone can read. Capped at the
-     * workspace it now builds in: the body cannot be taller than the page that holds it, and asking for more than the
-     * region has is how the fixture's frame failed on the one board where the region is smallest. */
-    const int avail = hb_ui_workspace_height();
-    lv_obj_t *p = hb_app_panel(parent, "HANDOFF", (int16_t)(avail > 0 ? avail : row * 3));
-    /* The body is sized from the panel's own content area, not from the workspace: the panel spends its title
-     * row and its padding inside the same box, so a body as tall as the workspace put its bottom 5 px past the
-     * region's bottom and the fixture exited 4 on the board with the least room. */
+    /* Q626 closed: the body is the panel's own content area, measured after the panel is laid out. The panel spends
+     * its title row and its padding inside the box the page gives it, so a body asked for three rows in a page that
+     * has less put the body's bottom 5 px past the content region's bottom on the board with the least room - the
+     * fixture drew outside the page it was on. Measured, the body is what the page can hold, the three rows overflow
+     * it, and one press takes the body to its end: seq +24 on all five boards, the ring left on the body. */
+    lv_obj_t *p = hb_app_panel(parent, "HANDOFF", (int16_t)(row * 3));
     lv_obj_update_layout(p);
-    int inner = (int)lv_obj_get_content_height(p);
-    if (inner <= 0) inner = avail > 0 ? avail : row * 3;
-    int body_h = row * 3 - 8;
-    if (body_h > inner) body_h = inner;
+    int body_h = (int)lv_obj_get_content_height(p);
+    if (body_h <= 0) body_h = row;
     lv_obj_t *b = hb_app_body_h(p, (int16_t)body_h);
     hb_app_row(b, "Row one", "1", HB_C_TXT);
     hb_app_row(b, "Row two", "2", HB_C_TXT);
@@ -1061,15 +1056,15 @@ static void scene_handoff(lv_obj_t *parent)
 static void scene_body_only(lv_obj_t *parent)
 {
     const int row = hb_app_row_h();
-    /* The body is the whole page - that is the fixture: a group that holds nothing else. So its height is the
-     * workspace's, and three rows inside it is the overflow the scroll claim needs. */
-    const int avail = hb_ui_workspace_height();
-    lv_obj_t *p = hb_app_panel(parent, "BODY ONLY", (int16_t)(avail > 0 ? avail : row * 3));
+    /* The body is the whole page - that is the fixture: a group that holds nothing else. Its height is the panel's
+     * content area, measured, for the reason the handoff fixture gives: the panel's title and padding come out of the
+     * same box, and a body sized from the page instead of from the panel drew past the page's bottom. The five rows
+     * overflow it and one press takes the body to its end: seq +24 on all five boards, and the group holds the body
+     * alone (g=1), so "the ring is on the body" is a sentence this frame can carry. */
+    lv_obj_t *p = hb_app_panel(parent, "BODY ONLY", (int16_t)(row * 3));
     lv_obj_update_layout(p);
-    int inner = (int)lv_obj_get_content_height(p);
-    if (inner <= 0) inner = (avail > 0) ? avail : row * 3;
-    const int body_h = inner;
-    if (getenv("HB_FIXTURE_DEBUG")) fprintf(stderr, "fixture: row=%d avail=%d inner=%d body=%d panel=%d\n", row, avail, inner, body_h, (int)lv_obj_get_height(p));
+    int body_h = (int)lv_obj_get_content_height(p);
+    if (body_h <= 0) body_h = row;
     lv_obj_t *b = hb_app_body_h(p, (int16_t)body_h);
     hb_app_row(b, "Row one", "1", HB_C_TXT);
     hb_app_row(b, "Row two", "2", HB_C_TXT);
