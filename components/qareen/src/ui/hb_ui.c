@@ -510,7 +510,7 @@ void hb_ui_after_boot(void)
     else hb_ui_show_recovery(st, why);
 }
 
-/* Q668: is the lock page the one on the glass? This is the state the back guard needs, and the tree did not have
+/* Q668 closed: is the lock page the one on the glass? This is the state the back guard needs, and the tree did not have
  * it - the hold probe's own comment said so in words ("there is no accessor for the lock screen is up") and used the
  * launcher tile's presence as a proxy. s_lock exists exactly while the lock overlay does: hb_ui_show_lock builds it
  * and hb_ui_unlock_done deletes it, so the pointer is the page's own answer rather than a second flag that could
@@ -522,7 +522,7 @@ void hb_ui_back(void)
     /* Q581 closed with the wrong predicate. The guard it added asked hb_lock_is_set() - "a PIN exists in NVS" -
      * which is true on every page once a person sets a PIN, so back returned early everywhere: inside a running app,
      * on the capability list, and for the HOLD gesture that reaches this function. A user who set a PIN could not
-     * leave an application, which is worse than having no lock at all (Q668). The question back has to ask is
+     * leave an application, which is worse than having no lock at all (Q668 closed). The question back has to ask is
      * whether the lock page is the visible page, because that is the one screen whose back has no meaning. */
     if (hb_ui_lock_is_up()) return;
     // Back from a claim detail is the list it came from, not the launcher: the

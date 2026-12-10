@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Q668: back is blocked by the lock PAGE, not by a stored PIN.
+"""Q668 closed: back is blocked by the lock PAGE, not by a stored PIN.
 
 The guard in hb_ui_back asked hb_lock_is_set(), which answers "a PIN exists in NVS" - true on every
 page once a person sets one - so back returned early inside a running app too, and the HOLD gesture

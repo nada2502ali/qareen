@@ -28,7 +28,7 @@ void hb_ui_show_recovery(hb_boot_state_t st, const char *why);
  * by accident on one path and shown on another. */
 void hb_ui_after_boot(void);
 void hb_ui_back(void);
-/* Q668: true while the lock page is the visible page. Back asks this, not hb_lock_is_set(). */
+/* Q668 closed: true while the lock page is the visible page. Back asks this, not hb_lock_is_set(). */
 bool hb_ui_lock_is_up(void);
 void hb_ui_tick(void);
 void hb_ui_activity_refresh(void);
