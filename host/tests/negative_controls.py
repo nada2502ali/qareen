@@ -66,6 +66,18 @@ def break_srcset(root):
         "/* planted: a source in neither the device list nor the host build */\n", encoding="utf-8")
 
 
+def break_effects(root):
+    """An effect the device can perform with no decision site, which is the shape rule 1 exists for.
+
+    The enum says how many effects this device can perform; the checker asks, for each member, whether some place in
+    the source asks the gate about it or the product refuses it by a recorded decision. The plant adds a member with
+    neither, so the enum claims an effect and nothing authorises it (Q41's shape). It reads source text, so nothing
+    needs to build."""
+    _sub(root, "components/qareen/src/core/hb_effect_id.h",
+         "    HB_EFFECT__COUNT\n} hb_effect_t;",
+         "    HB_EFFECT_PLANT_SMOKE,\n    HB_EFFECT__COUNT\n} hb_effect_t;")
+
+
 def break_record_width(root):
     """A second argument list, which is the shape the row was written on.
 
@@ -749,6 +761,7 @@ CONTROLS = {
                        "frames": {"boards": ["t-embed"], "args": ["{board}", "{out}"]}},
     "check_timefmt.py": {"fix": None, "break": break_timefmt},
     "check_srcset.py": {"fix": None, "break": break_srcset},
+    "check_effects.py": {"fix": None, "break": break_effects},
     "check_seal_key.py": {"fix": None, "break": break_seal_key},
     "check_proofs_can_fail.py": {"fix": None, "break": break_proofs_can_fail},
     "check_terminal_record.py": {"fix": None, "break": [break_terminal_filed_name, break_terminal_no_boot], "build": True},
