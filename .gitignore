@@ -28,3 +28,7 @@ host/tests/hb-token-mint
 host/tests/test_signfresh
 host/vendor/
 build4/
+
+# a tool's output and a dead page: neither is source, neither is read by a gate
+/graphify-out/
+/pages/
