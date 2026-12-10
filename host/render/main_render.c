@@ -2009,6 +2009,28 @@ int main(int argc, char **argv)
         return 0;
     }
 
+    // "lockboot": the lock reached the way the product reaches it - hb_ui_init() with a PIN set -
+    // and then driven through the input device, not through hb_lock_ui_key(). The "lock" scene below
+    // called hb_ui_show_lock() directly and then fed the pad itself, so it certified a screen whose
+    // focus the boot path had already taken: the same instrument-driving-the-thing-it-measures defect
+    // as the composite frame (Q635).
+    if (argc > 1 && !strcmp(argv[1], "lockboot")) {
+        hb_lock_set_fake(true);
+        hb_ui_init();
+        settle(300);
+        const uint32_t h0 = fb_hash();
+        dump("lockboot-before");
+        if (getenv("HB_DRIVE")) drive_probe("lockboot");
+        settle(300);
+        const uint32_t h1 = fb_hash();
+        dump("lockboot-after");
+        lv_obj_t *foc = hb_ui_group() ? lv_group_get_focused(hb_ui_group()) : NULL;
+        printf("lockboot|hash_before=%08x|hash_after=%08x|changed=%s|focus=%s\n",
+               (unsigned)h0, (unsigned)h1, h0 == h1 ? "no" : "yes",
+               foc ? "an object" : "nothing");
+        return 0;
+    }
+
     // "lock": the lock screen driven by the same events a knob produces, so the
     // frame proves a person can enter a PIN and reach the launcher.
     if (argc > 1 && !strcmp(argv[1], "lock")) {

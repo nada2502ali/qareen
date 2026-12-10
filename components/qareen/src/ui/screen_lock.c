@@ -258,6 +258,15 @@ static void build(lv_obj_t *parent, bool set_mode)
 void hb_screen_lock_build(lv_obj_t *parent, bool set_mode) { build(parent, set_mode); }
 
 // For the harness: feed the pad the same events a knob produces.
+/* Put the cursor back on the pad. The lock page focuses it when it builds, but the shell attaches
+ * the group afterwards, which leaves nothing focused - and a group with no focused object delivers
+ * a turn to nobody, so the screen takes no input (Q635). */
+void hb_lock_ui_focus(void)
+{
+    lv_group_t *g = hb_ui_group();
+    if (g && s_padobj) lv_group_focus_obj(s_padobj);
+}
+
 void hb_lock_ui_key(uint32_t key)
 {
     if (!s_padobj) return;
