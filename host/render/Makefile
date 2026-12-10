@@ -256,25 +256,16 @@ GATE_TIMEOUT ?= 900
 # ninety-second suite run, and a single invocation here is cut at 119 seconds: the two halves are run
 # as two commands, and the gate half is docs-check, which runs the same list through the same loop.
 suites:
-	@$(MAKE) -s tests GATES=
+	@$(MAKE) -s tests GATES_RUN=
+
+# The gate half is run by host/tools/gates/run.py and by nothing else: a number that can come from two
+# loops is a number whose provenance has to be asked about, which is how "50 of 50" was a count of the
+# lines that ran rather than of the set (Q676). GATES_RUN= is the suites-only path.
+GATES_RUN ?= --all
 
 tests: $(GEN_DIR)/hb_build.h
-	@rc=0; gtotal=0; gok=0; gfailed=""; \
-	for g in $(GATES); do \
-	  name=$${g%%=*}; cmd=$${g#*=}; gtotal=$$((gtotal+1)); \
-	  out=$$(timeout $(GATE_TIMEOUT) sh -c "$$cmd" 2>&1); st=$$?; \
-	  last=$$(printf '%s\n' "$$out" | grep -v '^[[:space:]]*$$' | tail -1); \
-	  if [ $$st -ne 0 ]; then \
-	    fl=$$(printf '%s\n' "$$out" | grep -i 'FAIL' | tail -1); \
-	    [ -n "$$fl" ] && last=$$fl; \
-	  fi; \
-	  if [ $$st -eq 0 ]; then \
-	    gok=$$((gok+1)); printf 'gate %-10s ok       %s\n' "$$name" "$$last"; \
-	  else \
-	    rc=1; gfailed="$$gfailed $$name"; printf 'gate %-10s FAILED   %s\n' "$$name" "$$last"; \
-	  fi; \
-	done; \
-	if [ $$gtotal -eq 0 ] && [ -z '$(TEST_SRC)' ]; then rc=1; gfailed="$$gfailed (none)"; printf 'gate %-10s FAILED   no gates to run - an empty gate set is not a pass\n' "(none)"; fi; \
+	@rc=0; \
+	if [ -n '$(GATES_RUN)' ]; then python3 ../../host/tools/gates/run.py $(GATES_RUN) --timeout $(GATE_TIMEOUT) || rc=1; fi; \
 	mkdir -p /tmp/hb-tests; \
 	set -- $(TEST_SRC); total=$$#; ran=0; failed=0; skipped=0; bad=""; \
 	for t in $(TEST_SRC); do \
@@ -314,10 +305,7 @@ tests: $(GEN_DIR)/hb_build.h
 	done; \
 	[ $$total -gt 0 ] || { echo "tests: the runner was given an empty suite list - 0 of 0 is not a pass"; rc=1; }; \
 	[ $$failed -eq 0 ] || rc=1; \
-	[ -n "$$gfailed" ] || gfailed=" none"; \
 	[ -n "$$bad" ] || bad=" none"; \
-	printf 'tests: gates %d of %d ok; failed:%s\n' "$$gok" "$$gtotal" "$$gfailed"; \
-	printf 'tests: the set is %d gates; %d ran green, %d failed, %d not run - a count that does not name the set it counts is the number that hid six gates all day (Q676)\n' "$$gtotal" "$$gok" "$$((gtotal-gok))" 0; \
 	[ $$skipped -eq 0 ] || printf 'tests: %d suite(s) skipped - a skip is a missing dependency, not evidence, and this run is not a pass because of it\n' $$skipped; \
 	printf 'tests: suites %d of %d ran, %d failed, %d skipped; failed:%s\n' \
 	  "$$ran" "$$total" "$$failed" "$$skipped" "$$bad"; \
