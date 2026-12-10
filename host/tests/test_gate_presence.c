@@ -1,4 +1,4 @@
-// deps: ../../components/qareen/src/core/hb_gate.c ../../components/qareen/src/core/hb_gate_record.c ../../components/qareen/src/core/hb_scope.c ../../components/qareen/src/core/hb_token.c ../../components/qareen/src/core/hb_lock.c ../../components/qareen/src/core/hb_config.c ../tests/stub_hal.c ../tests/stub_log.c
+// deps: ../../components/qareen/src/core/hb_gate.c ../../components/qareen/src/core/hb_gate_record.c ../../components/qareen/src/core/hb_scope.c ../../components/qareen/src/core/hb_token.c ../../components/qareen/src/core/hb_lock.c ../tests/stub_hal.c ../tests/stub_log.c
 // libs: mbedcrypto
 // Q586: the gate re-derives presence instead of believing a label, and presence ends when it ends.
 //
