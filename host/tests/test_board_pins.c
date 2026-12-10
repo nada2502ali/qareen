@@ -24,7 +24,7 @@ static int declared(const hb_board_profile_t *bp, int *out, int max)
 #define PUT(field) do { if (bp->field >= 0 && n < max) out[n++] = bp->field; } while (0)
     PUT(cs); PUT(dc); PUT(sclk); PUT(mosi); PUT(rst); PUT(bl);
     for (int i = 0; i < HB_PANEL_DATA_PINS; i++) PUT(data[i]);
-    PUT(wr); PUT(rd); PUT(in_a); PUT(in_b); PUT(in_key);
+    PUT(wr); PUT(rd); PUT(in_a); PUT(in_b); PUT(in_key); PUT(user_key);
     PUT(radio_cs); PUT(radio_irq); PUT(radio_busy); PUT(radio_rst); PUT(radio_dio1);
     PUT(radio_sw0); PUT(radio_sw1);
     PUT(i2c_sda); PUT(i2c_scl); PUT(sd_cs); PUT(sd_mosi); PUT(sd_miso); PUT(sd_sclk);

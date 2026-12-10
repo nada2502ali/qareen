@@ -32,6 +32,11 @@ void hb_board_claim_pins(const hb_board_profile_t *bp)
     claim("in a", bp->in_a);
     claim("in b", bp->in_b);
     claim("in key", bp->in_key);
+    /* The board's own user key. It was declared in the profile and claimed by nothing, so the
+     * pin table counted GPIO6 as free and the GPIO app could offer it - a pin the board uses
+     * for input, drawn as available (Q639, closed). Every pin the manifest names is claimed here or
+     * the table does not know the board. */
+    claim("user key", bp->user_key);
     claim("radio cs", bp->radio_cs);
     claim("radio irq", bp->radio_irq);
     claim("radio busy", bp->radio_busy);
