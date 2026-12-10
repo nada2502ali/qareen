@@ -1,6 +1,6 @@
 {
   "name": "Qareen (LilyGo T-Embed CC1101)",
-  "version": "0.1.0",
+  "version": "0.4.0",
   "home_assistant_domain": "qareen",
   "new_install_prompt_erase": true,
   "builds": [

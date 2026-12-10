@@ -6,4 +6,4 @@
 // package is then able to say which build saw what.
 #define HB_RULES_VERSION   "rules-1"
 #define HB_PARSER_VERSION  "parser-1"
-#define HB_FW_VERSION      "0.4.0-dev"
+#define HB_FW_VERSION      "0.4.0"
