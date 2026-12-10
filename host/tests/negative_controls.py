@@ -305,6 +305,14 @@ def break_terminal_no_boot(root):
     _sub(root, "components/qareen/src/apps/app_terminal.c", "(boot %08lx, uptime", "(bt %08lx, uptime")
 
 
+def break_seal_key(root):
+    """D134 put back: a device build input defines the sealing test key, so the key that must never ship is compiled
+    into the device image. One line in the component's CMakeLists."""
+    c = root / "components/qareen/CMakeLists.txt"
+    c.write_text(c.read_text(encoding="utf-8") + "\ntarget_compile_definitions(${COMPONENT_LIB} PRIVATE HB_SEAL_TEST_KEY)\n",
+                 encoding="utf-8")
+
+
 def break_auth_record(root):
     """The authorisation record's write result discarded (the count-before-append row2)."""
     _sub(root, "components/qareen/src/core/hb_app.c",
@@ -682,6 +690,7 @@ CONTROLS = {
     "check_rostate.py": {"fix": None, "break": break_rostate},
     "check_lock_back.py": {"fix": None, "break": break_lock_back},
     "check_web_refusals.py": {"fix": None, "break": break_web_refusals},
+    "check_seal_key.py": {"fix": None, "break": break_seal_key},
     "check_proofs_can_fail.py": {"fix": None, "break": break_proofs_can_fail},
     "check_terminal_record.py": {"fix": None, "break": [break_terminal_filed_name, break_terminal_no_boot], "build": True},
     "check_app_list.py": {"fix": None, "break": break_app_list},
