@@ -17270,11 +17270,17 @@ assertion on every proof, and no harness outside the list unless NOT-PROOFS decl
 radio proof from `run.sh` brings back "not run by any cbmc step", and dropping its `--unwinding-assertions` brings
 back "a bound that is too small reads like a proof".
 
-## Rule 10 - never gate on the negation of a state you have not enumerated
+## Rule 10 - never negate toward the permissive branch
 
-Name the states you accept, positively, and let everything else fall through. A condition written as the negation of
-one state silently claims that every other state is the one you meant, including the states nobody enumerated and the
-states that mean "cannot check".
+Name the states you accept, positively, and let everything else fall through to the guarded side. A condition written
+as the negation of one state silently claims that every other state is the one you meant, including the states nobody
+enumerated and the states that mean "cannot check" - so the negation is only safe when "everything else" refuses,
+warns, clears, hides or returns an error. Negating toward the permissive branch is the defect: a fourth decision drawn
+under BUILT, a key reported for a state where the device cannot check the store.
+
+The rule is not a ban on negation. A negation whose other side is guarded should stay, because a state nobody
+enumerated then falls to the guarded side, and the alternative - enumerating every failure state in a list that has to
+be updated whenever a state is added - is worse and will rot.
 
 The defect this comes from: the mission page drew "provisioned on first use, this date, this key" whenever the trust
 state was *not* unprovisioned. On a device reporting "no card" - a state in which the device cannot check the store at
