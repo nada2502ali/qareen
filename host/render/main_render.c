@@ -279,6 +279,32 @@ static const char *const W_REF_SCOPE[] = { "only runs inside a scope", NULL };
 static const char *const W_REF_TOKEN[] = { "token in force does not cover", NULL };
 static const char *const W_REF_PERM[] = { "Grant the permissions it declares", NULL };
 
+/* Q612: how many objects a key or an encoder turn can reach on the page that is up. The group is global and holds
+ * objects from pages that are hidden, and a hidden page's rows are not reachable (Q524 closed), so the count is the
+ * members whose whole ancestor chain is visible. A page that hides content and has nothing here but the back control
+ * is a page no input can scroll, whatever its manifest declares: the register list was one on every board.
+ *
+ * Open question before this becomes a gate, measured 2026-12-10: 02-wifi-lab reads 11 on the cardputer, the mission and
+ * defense pages read 1 on the t-embed and 0 on the cardputer, and the register reads 0 on every board. Two of those are
+ * expected (a page with no focusable row has only Back), and the mission reading 0 on the cardputer is not: its panel
+ * adds itself to lv_group_get_default(), so either that is not hb_ui_group() on that board or the panel is not the
+ * object the group holds. That is one check, not a guess, and the field is a measurement until it is settled. */
+static int group_reachable(void)
+{
+    lv_group_t *g = hb_ui_group();
+    if (!g) return 0;
+    int n = 0;
+    for (uint32_t i = 0; i < lv_group_get_obj_count(g); i++) {
+        lv_obj_t *o = lv_group_get_obj_by_index(g, i);
+        bool vis = true;
+        for (lv_obj_t *p = o; p; p = lv_obj_get_parent(p)) {
+            if (lv_obj_has_flag(p, LV_OBJ_FLAG_HIDDEN)) { vis = false; break; }
+        }
+        if (vis) n++;
+    }
+    return n;
+}
+
 static const char *const W_CAPS_LIST[] = { "CAPABILITIES", "REFUSED", NULL };
 static const char *const W_CAPS_REFUSED[] = { "C17", "REFUSED", "WHAT IT NEEDS", NULL };
 static const char *const W_CAPS_GATED[] = { "C31", "GATED", NULL };
@@ -694,9 +720,14 @@ static void dump(const char *name)
         json_esc(j, hb_ui_back_where());
         fprintf(j, "\"},\"budget\":{\"status\":%d,\"header\":%d,\"actions\":%d,"
                    "\"activity\":%d,\"content\":%d},"
-                   "\"rows\":{\"max\":%d,\"drawn\":%d,\"total\":%d,\"paragraph\":%s},\"texts\":[",
+                   "\"rows\":{\"max\":%d,\"drawn\":%d,\"total\":%d,\"paragraph\":%s},"
+                   /* Q612: how many objects on this page a key or an encoder turn can reach. A page that hides
+                    * content or draws something pressable and has none of these is a page no input can operate,
+                    * whatever its manifest declares - the register list was one, on every board, and nothing in the
+                    * record said so. */
+                   "\"group\":%d,\"texts\":[",
                 bs, bh, ba, bt, bc, hb_app_rows_max(), hb_app_rows_drawn(), hb_app_rows_total(),
-                hb_app_rows_paragraph() ? "true" : "false");
+                hb_app_rows_paragraph() ? "true" : "false", group_reachable());
     }
         lv_area_t screen = { 0, 0, (lv_coord_t)(W - 1), (lv_coord_t)(H - 1) };
         lv_area_t screen_box;
