@@ -887,6 +887,12 @@ UNCONTROLLED = {
     # The audit's own, in cost order: each needs a plant on both sides.
 }
 UNCONTROLLED_CAP = 21
+
+# A checker the audit wrote, with a reason and no control, and what it would take to make it provable. Separate from
+# UNCONTROLLED on purpose: that list is the builder's own checkers and is capped at 21, so charging a justified absence
+# to the same budget meant an audit reason could only be recorded by closing somebody else's control. A reason with no
+# path is a shrug and does not count, so every entry here says what would make it runnable.
+REASONED = {}
 # A control that exists, on a branch that has not merged. Not a "no control written" reason, so it does not spend
 # the UNCONTROLLED budget, which may not grow; and not a pass, because nothing on this tree has shown the checker
 # can fail. The entry names where the control is and which head carries it, and it is deleted at the merge, when the
@@ -1172,6 +1178,13 @@ def main():
             print("unproven        %-34s %s" % (n, UNCONTROLLED[n]))
         elif n in CONTROLLED_ELSEWHERE:
             print("control elsewhere %-32s %s" % (n, CONTROLLED_ELSEWHERE[n]))
+        elif n in REASONED:
+            print("reasoned        %-34s %s" % (n, REASONED[n]))
+    for n, why in REASONED.items():
+        # A reason is only a reason if it says what would make the checker provable. "Not worth it" is a shrug.
+        if "would take" not in why:
+            print("FAIL reasoned   %-34s has no path: say what it would take to make it provable" % n)
+            bad = 1
     if len(UNCONTROLLED) > UNCONTROLLED_CAP:
         print("FAIL uncontrolled list holds %d entries, over its %d - it may not grow"
               % (len(UNCONTROLLED), UNCONTROLLED_CAP))
@@ -1288,8 +1301,9 @@ def main():
                 print("CONTROL FAILS   %-34s green-on-tree rc=%d; red-on-plant rc=%d" % (name, g.returncode, r.returncode))
                 bad = 1
             shutil.rmtree(d, ignore_errors=True)
-    print("negative_controls: %d registered, %d without a control, %s"
-          % (len(CONTROLS), len(UNCONTROLLED), "all hold" if bad == 0 else "not all hold"))
+    print("negative_controls: %d registered, %d without a control (naked, cap %d), %d reasoned, %s"
+          % (len(CONTROLS), len(UNCONTROLLED), UNCONTROLLED_CAP, len(REASONED),
+             "all hold" if bad == 0 else "not all hold"))
     return bad
 
 
