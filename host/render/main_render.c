@@ -1460,7 +1460,7 @@ static void drive_probe(const char *scene)
     if (hb_ui_group() == NULL) {
         FILE *df = fopen("/tmp/hb-render/drive.txt", "a");
         if (df) {
-            fprintf(df, "drive|scene=%s|board=%s|key=next|n=%s|before=0|after=0|what=nothing(no group)|scrolled=no|page=unknown|focus=no|focus_visible=no|g=0|fy=0|bodyh=-1\n",
+            fprintf(df, "drive|scene=%s|board=%s|key=none|n=%s|before=0|after=0|what=nothing(no group)|scrolled=no|page=unknown|focus=no|focus_visible=no|g=0|fy=0|bodyh=-1\n",
                     scene, getenv("HB_BOARD") ? getenv("HB_BOARD") : "?", getenv("HB_DRIVE"));
             fclose(df);
         }
@@ -1468,9 +1468,14 @@ static void drive_probe(const char *scene)
     }
 
     const int n = atoi(getenv("HB_DRIVE"));
+    /* Q616: which key the probe presses. '\t' is HB_KEY_NEXT, the stub's only navigation key, and NEXT is the one key
+     * LVGL's keypad path takes for focus movement and never forwards to the focused object (indev/lv_indev.c:765). So a
+     * page whose handler waits for a key has to be asked with a key that is actually delivered - '\n' is HB_KEY_PRESS -
+     * or the line reports the page's silence as the page's defect. */
+    const char drive_key = getenv("HB_DRIVE_KEY") ? getenv("HB_DRIVE_KEY")[0] : '\t';
     char keys[64];
     int k = 0;
-    for (int d = 0; d < n && k < (int)sizeof keys - 2; d++) keys[k++] = '\t';
+    for (int d = 0; d < n && k < (int)sizeof keys - 2; d++) keys[k++] = drive_key;
     keys[k] = 0;
     setenv("HB_TYPE", keys, 1);
     hb_hal_input_init();
@@ -1515,8 +1520,9 @@ static void drive_probe(const char *scene)
      * lands nowhere is worse than no probe. One line per run, appended. */
     FILE *df = fopen("/tmp/hb-render/drive.txt", "a");
     if (df) {
-        fprintf(df, "drive|scene=%s|board=%s|key=next|n=%d|before=%d|after=%d|what=%s|scrolled=%s|page=%s|focus=%s|focus_visible=%s|g=%d|fy=%d|bodyh=%d\n",
+        fprintf(df, "drive|scene=%s|board=%s|key=%s|n=%d|before=%d|after=%d|what=%s|scrolled=%s|page=%s|focus=%s|focus_visible=%s|g=%d|fy=%d|bodyh=%d\n",
                 scene, getenv("HB_BOARD") ? getenv("HB_BOARD") : "?",
+                drive_key == '\t' ? "next" : drive_key == '\n' ? "press" : drive_key == '\b' ? "back" : "char",
                 n, before, after, what,
                 scrolled ? "yes" : "no", page_known ? (page_changed ? "yes" : "no") : "unknown",
                 focus_moved ? "yes" : "no",
