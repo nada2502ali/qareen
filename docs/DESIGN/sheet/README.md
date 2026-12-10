@@ -108,3 +108,7 @@ than changing the drawing quietly.
   twenty pixels between them on the Cardputer, so there the band is not drawn at all: the number is set on one line
   with NOT TUNED beside it. Nothing is smaller than the words around it, and the number still says it was set and not
   measured.
+
+- **08 and 09, the footer's turn cell.** The sheet's right cell reads TURN TUNE on both pages. Nothing in the tree sets
+  the part, so a turn does not tune: it moves the ring, and on these two pages it moves between them. Both footers
+  read TURN MOVE, because a footer is read as instructions and TURN TUNE would instruct a tune the firmware cannot do.

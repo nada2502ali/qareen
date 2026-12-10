@@ -19,8 +19,9 @@
  * in the HAL at all - hb_hal.h offers hb_hal_subghz_present() and hb_hal_subghz_status() and nothing that sets the
  * part - so the gauge says the part has not been set, in the same voice page one uses for the trace it has not got.
  *
- * The turn is the route and the tune, which is the sheet's own footer on both pages (TURN TUNE) and its own input
- * model: a turn moves the ring, and a page with nothing on it to stop the ring turns the page. Page one has nothing
+ * The turn is the route between the pages, which is the sheet's own input model: a turn moves the ring, and a page
+ * with nothing on it to stop the ring turns the page. Neither footer says TURN TUNE: there is no call that sets the
+ * part, so a turn does not tune, and a footer is read as instructions. Page one has nothing
  * focusable, so a turn there goes to the gauge; on the gauge the ring sits on the step row and a turn past it comes
  * back. The page owns that, through its own key handler, rather than the shell guessing where the turn should go. */
 
@@ -224,10 +225,11 @@ static void band_fill(void)
         if (g) lv_group_add_obj(g, back);
     }
 
-    /* The sheet's footer for this page is EXIT / NO RECEIVE / TURN TUNE. The turn is not dead on this page: it is
-     * the route to the gauge and back, so the cell says TUNE, and the press cell keeps saying there is nothing here
-     * to press, because there is not. */
-    const char *acts[3] = { "END = BACK", "NO RECEIVE", "TURN TUNE" };
+    /* The sheet's footer for this page is EXIT / NO RECEIVE / TURN TUNE. TURN TUNE would promise a tune this build
+     * cannot perform - there is no call that sets the part - and a footer is read as instructions, so the cell says
+     * what the turn does here instead: it moves, and on this page it moves to the next one. The press cell keeps
+     * saying there is nothing on this page to press, because there is not. */
+    const char *acts[3] = { "END = BACK", "NO RECEIVE", "TURN MOVE" };
     const uint32_t cols[3] = { HB_C_TXT2, HB_C_TXT2, HB_C_TXT2 };
     hb_sheet_footer(s_band, W, foot_y, acts, cols, 3, df);
 }
@@ -292,7 +294,9 @@ static void gauge_fill(void)
     snprintf(hi, sizeof hi, "%d", SUBGHZ_HI_MHZ);
     const int16_t vw = (int16_t)hb_text_w(val, vf);
     const int16_t uw = (int16_t)hb_text_w("MHz", df);
-    const char *set = "SET HERE";
+    /* The caption names the value and no action: nothing has set the part, so nothing here may read as though it
+     * had. NOMINAL is the frequency this build is for, and the line under the gauge says the part is not there yet. */
+    const char *set = "NOMINAL";
     const char *nt = "NOT TUNED - THE PART HAS NOT BEEN SET";
     if (tall) {
         /* The arc, with the number inside it where the sheet puts it, and the line that says what the number is under
@@ -346,7 +350,7 @@ static void gauge_fill(void)
         lv_obj_t *ul = hb_label(s_gauge, "MHz", HB_C_BLUE, df);
         lv_obj_set_pos(ul, (lv_coord_t)(vx + vw + 4), (lv_coord_t)(g_top + vf->line_height - df->line_height));
         /* The words that matter most on this page are the ones that say the number has not been applied, so the short
-         * panel keeps NOT TUNED where a tall one has room for both SET HERE and the whole sentence. */
+         * panel keeps NOT TUNED where a tall one has room for both the caption and the whole sentence. */
         const char *shortsay = "NOT TUNED";
         lv_obj_t *sl = hb_label(s_gauge, shortsay, HB_C_TXT2, df);
         lv_obj_set_pos(sl, (lv_coord_t)(W - M - hb_text_w(shortsay, df)),
