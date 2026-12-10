@@ -10,6 +10,9 @@
 #include "hb_netmgr.h"
 #include "hb_toolkit.h"
 #include "hb_appbox.h"
+#include "hb_theme.h"
+#include "hb_screens.h"
+#include "hb_ui.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -70,6 +73,8 @@ static const char *mode_detail(void) { return hb_netmgr_joined() ? "STA: associa
 static const char *mode_option(void) { return hb_netmgr_joined() ? "joined (transmits)" : "passive scan"; }
 
 static lv_obj_t *s_body;
+static lv_obj_t *s_page;   /* the sheet's networks page, up while the list surface is showing */
+static void page_fill(void);
 static char s_results[24] = "none yet";
 
 static const uint16_t DWELL_MS[] = { 3000, 6000, 12000 };
@@ -242,6 +247,7 @@ static void refresh(void)
     // list was open still says how much it found when the options come back.
     snprintf(s_results, sizeof s_results, "%u found", (unsigned)s_view_n);
     if (s_mode == 0) hb_appbox_set_value(s_box, "Results", s_results);
+    if (s_page) page_fill();
 }
 
 static void poll_cb(lv_timer_t *t)
@@ -478,28 +484,155 @@ static void show_options(void)
     hb_appbox_footer2(s_box, mode_line(), mode_detail(), mode_colour());
 }
 
-/* The access point list, with the whole content region to itself. One row, so the
- * list gets the room rather than sharing it with nine options it does not need. */
+/* ---- the sheet's networks page (docs/DESIGN/sheet/06-wi-fi-networks-found.png) ----
+ * Head, the order the list is in, one row per network, BACK as the last row, the three-cell footer. A row
+ * carries the name, the channel and security under it, a four-bar strength meter and the reading. A panel
+ * too short for two lines in a row draws the same row on one line. Nothing is invented: the channel, the
+ * security and the dBm are what the scan returned, and the four bars are the dBm in four steps. */
+static void page_back_cb(lv_event_t *e)
+{
+    (void)e;
+    if (s_page) { lv_obj_delete(s_page); s_page = NULL; }
+    if (s_box) lv_obj_clear_flag(s_box, LV_OBJ_FLAG_HIDDEN);
+    show_options();
+}
+
+static void page_pick_cb(lv_event_t *e)
+{
+    const int i = (int)(intptr_t)lv_event_get_user_data(e);
+    if (i < 0 || (size_t)i >= s_view_n) return;
+    s_sel = i;
+    s_picked = s_view[i];
+}
+
+static uint8_t bars_for(int8_t rssi) { return rssi >= -60 ? 4 : rssi >= -70 ? 3 : rssi >= -80 ? 2 : 1; }
+
+static void page_fill(void)
+{
+    if (!s_page) return;
+    lv_obj_clean(s_page);
+    lv_obj_update_layout(s_page);
+    const int16_t W = (int16_t)lv_obj_get_width(s_page), H = (int16_t)lv_obj_get_height(s_page);
+    const lv_font_t *nf = hb_font_for_cell(7), *df = hb_font_for_cell(5);
+    const int16_t M = 5, head_h = (int16_t)hb_sheet_head_h(), foot_h = (int16_t)hb_sheet_foot_h();
+    hb_sheet_head(s_page, W, 1, "QAREEN > RADIO > WI-FI", "NETWORKS FOUND", NULL);
+    char sect[40];
+    snprintf(sect, sizeof sect, "%s - %u NETWORK%s", s_sort == 0 ? "STRONGEST FIRST" : s_sort == 1 ? "A TO Z" : "BY CHANNEL",
+             (unsigned)s_view_n, s_view_n == 1 ? "" : "S");
+    lv_obj_t *sl = hb_label(s_page, sect, HB_C_BLUE, df);
+    const int16_t sect_y = (int16_t)(head_h + 4);
+    lv_obj_set_pos(sl, M, sect_y);
+    const int16_t top = (int16_t)(sect_y + df->line_height + 4);
+    const int16_t foot_y = (int16_t)(H - foot_h);
+    const int16_t area_h = (int16_t)(foot_y - 3 - top);
+    const int16_t two_h = (int16_t)(nf->line_height + 1 + df->line_height + 2 * 3 + 2);
+    const int16_t one_h = (int16_t)(nf->line_height + 3);
+    const bool two = area_h >= 3 * (two_h + 2);
+    const int16_t row_h = two ? two_h : one_h;
+    const int16_t gap = 2;
+    const int16_t whole = (int16_t)((area_h + gap) / (row_h + gap));
+    lv_obj_t *list = lv_obj_create(s_page);
+    lv_obj_remove_style_all(list);
+    lv_obj_set_pos(list, M, top);
+    lv_obj_set_size(list, (lv_coord_t)(W - 2 * M), (lv_coord_t)(whole * (row_h + gap) - gap));
+    lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(list, gap, 0);
+    lv_obj_set_scroll_dir(list, LV_DIR_VER);
+    lv_obj_add_flag(list, LV_OBJ_FLAG_USER_4);
+    lv_group_t *grp = hb_ui_group();
+    for (size_t i = 0; i <= s_view_n; i++) {
+        const bool is_back = i == s_view_n;
+        lv_obj_t *r = lv_obj_create(list);
+        lv_obj_remove_style_all(r);
+        lv_obj_set_size(r, lv_pct(100), row_h);
+        lv_obj_clear_flag(r, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_add_flag(r, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_set_style_bg_color(r, hb_hex(i == (size_t)s_sel ? HB_C_BG2 : HB_C_BG2), 0);
+        lv_obj_set_style_bg_opa(r, LV_OPA_COVER, 0);
+        lv_obj_set_style_radius(r, 4, 0);
+        lv_obj_set_style_border_width(r, 1, 0);
+        lv_obj_set_style_border_color(r, hb_hex(i == (size_t)s_sel ? HB_C_BLUE : HB_C_LINE), 0);
+        lv_obj_set_style_bg_color(r, hb_hex(HB_C_BLUE), LV_STATE_FOCUSED);
+        lv_obj_set_style_border_color(r, hb_hex(HB_C_BLUE), LV_STATE_FOCUSED);
+        const int16_t iw = (int16_t)(W - 2 * M - 2 - 2 * 5);
+        if (is_back) {
+            lv_obj_t *l = hb_label(r, "BACK", HB_C_TXT, nf);
+            lv_obj_set_pos(l, 5, (lv_coord_t)((row_h - 2 - nf->line_height) / 2));
+            lv_obj_add_event_cb(r, page_back_cb, LV_EVENT_CLICKED, NULL);
+        } else {
+            const hb_wifi_ap_t *ap = &s_view[i];
+            char det[32], val[12];
+            snprintf(det, sizeof det, "CH %u - %s", (unsigned)ap->channel, sec_name(ap->auth));
+            for (char *q = det; *q; q++) if (*q >= 'a' && *q <= 'z') *q = (char)(*q - 32);
+            snprintf(val, sizeof val, "%d dBm", (int)ap->rssi);
+            const int16_t vw = (int16_t)(hb_text_w(val, df) + 1);
+            const int16_t barsw = 14;
+            const int16_t right = (int16_t)(vw + 4 + barsw);
+            lv_obj_t *nm = hb_label(r, ap->ssid[0] ? ap->ssid : "<hidden>", HB_C_TXT, nf);
+            lv_obj_t *dt = hb_label(r, det, HB_C_TXT2, df);
+            if (two) {
+                const int16_t y0 = (int16_t)((row_h - 2 - (nf->line_height + 1 + df->line_height)) / 2);
+                lv_obj_set_pos(nm, 5, y0);
+                lv_obj_set_size(nm, (lv_coord_t)(iw - right - 3), nf->line_height);
+                lv_label_set_long_mode(nm, LV_LABEL_LONG_DOT);
+                lv_obj_set_pos(dt, 5, (lv_coord_t)(y0 + nf->line_height + 1));
+                lv_obj_set_size(dt, (lv_coord_t)(iw - right - 3), df->line_height);
+                lv_label_set_long_mode(dt, LV_LABEL_LONG_DOT);
+            } else {
+                const int16_t dw = (int16_t)(hb_text_w(det, df) + 1);
+                const int16_t nw_max = (int16_t)(iw - right - dw - 12);
+                const int16_t nw = (int16_t)(hb_text_w(ap->ssid[0] ? ap->ssid : "<hidden>", nf) + 1);
+                const int16_t use = nw < nw_max ? nw : nw_max;
+                lv_obj_set_pos(nm, 5, (lv_coord_t)((row_h - 2 - nf->line_height) / 2));
+                lv_obj_set_size(nm, use, nf->line_height);
+                lv_label_set_long_mode(nm, LV_LABEL_LONG_DOT);
+                lv_obj_set_pos(dt, (lv_coord_t)(5 + use + 6), (lv_coord_t)((row_h - 2 - df->line_height) / 2));
+                lv_obj_set_size(dt, dw, df->line_height);
+            }
+            lv_obj_t *vl = hb_label(r, val, HB_C_TXT2, df);
+            lv_obj_set_pos(vl, (lv_coord_t)(iw + 5 - vw), (lv_coord_t)((row_h - 2 - df->line_height) / 2));
+            const uint8_t nb = bars_for(ap->rssi);
+            for (uint8_t k = 0; k < 4; k++) {
+                lv_obj_t *b = lv_obj_create(r);
+                lv_obj_remove_style_all(b);
+                const int16_t bh = (int16_t)(3 + 2 * k);
+                lv_obj_set_size(b, 2, bh);
+                lv_obj_clear_flag(b, LV_OBJ_FLAG_CLICKABLE);
+                lv_obj_set_pos(b, (lv_coord_t)(iw + 5 - right + k * 3), (lv_coord_t)((row_h - 2 + 9) / 2 - bh));
+                lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
+                lv_obj_set_style_bg_color(b, hb_hex(k < nb ? HB_C_OK : HB_C_LINE), 0);
+            }
+            lv_obj_add_event_cb(r, page_pick_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i);
+        }
+        if (grp) lv_group_add_obj(grp, r);
+    }
+    const char *acts[3] = { "BACK: LAST ROW", "PRESS SELECT", "TURN MOVE" };
+    const uint32_t cols[3] = { HB_C_TXT2, HB_C_BLUE, HB_C_TXT2 };
+    hb_sheet_footer(s_page, W, foot_y, acts, cols, 3);
+}
+
+/* The access point list is the sheet's networks page, built over the box and in place of it. */
 static void show_list(void)
 {
-    if (!s_body) return;
+    if (!s_body || !s_box) return;
     s_mode = 1;
-    hb_appbox_body_show(s_box, true);
-    const hb_opt_t opts[] = {
-        { "Back", "options", HB_OPT_ACTION, back_cb, NULL },
-    };
-    hb_appbox_options(s_box, opts, 1);
-    hb_appbox_footer2(s_box, "Access points from the last scan.", "Last scan results", HB_C_TXT2);
-    /* The chart needs a content region tall enough for a bar strip and a list.
-     * When the swap leaves it short, the list wins: it carries the scan. */
-    lv_obj_update_layout(s_box);
-    if (s_chart_row) {
-        if (s_chart_on && lv_obj_get_height(s_body) >= 44) lv_obj_clear_flag(s_chart_row, LV_OBJ_FLAG_HIDDEN);
-        else lv_obj_add_flag(s_chart_row, LV_OBJ_FLAG_HIDDEN);
-    }
-    /* After the chart, not before: showing the chart takes 24 px off the list, and a fit that ran while it
-     * was hidden hands the list a height the panel no longer has. */
-    hb_appbox_fit_rows(s_box);
+    lv_obj_t *par = lv_obj_get_parent(s_box);
+    lv_obj_update_layout(par);
+    lv_obj_add_flag(s_box, LV_OBJ_FLAG_HIDDEN);
+    if (s_page) lv_obj_delete(s_page);
+    s_page = lv_obj_create(par);
+    lv_obj_remove_style_all(s_page);
+    lv_obj_add_flag(s_page, LV_OBJ_FLAG_IGNORE_LAYOUT);
+    /* The page covers the app's whole workspace, padding included: the sheet draws its own margins. */
+    lv_area_t pa;
+    lv_obj_get_coords(par, &pa);
+    lv_obj_set_pos(s_page, (lv_coord_t)-lv_obj_get_style_pad_left(par, 0), (lv_coord_t)-lv_obj_get_style_pad_top(par, 0));
+    lv_obj_set_size(s_page, (lv_coord_t)(lv_display_get_horizontal_resolution(NULL) - pa.x1),
+                    (lv_coord_t)(lv_display_get_vertical_resolution(NULL) - pa.y1));
+    lv_obj_clear_flag(s_page, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_bg_color(s_page, hb_hex(HB_C_BG), 0);
+    lv_obj_set_style_bg_opa(s_page, LV_OPA_COVER, 0);
+    refresh();
 }
 
 static hb_result_t start(void) { s_dirty = true; return HB_OK; }
@@ -511,6 +644,7 @@ static void stop(void)
     hb_task_cancel(&s_task);
     if (s_poll) { lv_timer_delete(s_poll); s_poll = NULL; }
     if (s_auto_timer) { lv_timer_delete(s_auto_timer); s_auto_timer = NULL; }
+    s_page = NULL;
     s_box = s_list = s_bars = s_chart_row = NULL;
     s_body = NULL;
     s_mode = 0;

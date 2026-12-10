@@ -497,3 +497,22 @@ bool hb_screen_home_card_box(int i, int kind, int *x1, int *y1, int *x2, int *y2
     return true;
 }
 int hb_screen_home_card_count(void) { return s_ncards; }
+
+/* The sheet's head and footer, for the app pages that are drawn the sheet's way. The same two functions
+ * the launcher uses, so a page's head and footer are the launcher's and not a second drawing of them. */
+void hb_sheet_head(lv_obj_t *parent, int16_t w, int16_t y, const char *crumb, const char *title, const char *pos)
+{
+    hb_geo_out_t g;
+    memset(&g, 0, sizeof g);
+    g.w = (uint16_t)w;
+    head_build(parent, &g, y, crumb, title, pos);
+}
+void hb_sheet_footer(lv_obj_t *parent, int16_t w, int16_t y, const char *const *acts, const uint32_t *cols, uint8_t n)
+{
+    hb_geo_out_t g;
+    memset(&g, 0, sizeof g);
+    g.w = (uint16_t)w;
+    footer_build(parent, &g, y, LC_FOOT_H, acts, cols, n);
+}
+int hb_sheet_head_h(void) { return LC_HEAD_H + 2; }
+int hb_sheet_foot_h(void) { return LC_FOOT_H; }
