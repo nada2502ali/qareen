@@ -17614,6 +17614,20 @@ memory is worth none.
 Extending it means a scene declares the page it expects and the frame record names the page it drew, the same shape as the
 app comparison.
 
+## Rule 32: a row is entered from the tree, and a withdrawal takes its dependants with it
+
+Two halves of one discipline, both learned the hard way at 07:29 on 2026-12-10.
+
+**Entered from the tree.** I registered Q619 saying `04-mission-owner` drew the STATE page, because four row labels
+(Assessment, Target, Token, Operator) felt like the state page's rows. They are the OWNER page's rows, listed in
+`app_mission.c:343-353`. One grep would have stopped it. A row is a claim about the tree and is entered from the tree -
+file and line, read at the time of writing, never a recollection of what the page felt like it would carry.
+
+**A withdrawal names what it was used to justify.** Withdrawing Q619 was not enough on its own: the sweep's "distinct pages
+not counted" caveat and the layout doc's version of it existed only because Q619 was true, and a fact that is only true
+because of a withdrawn row is a lie with a clean history - nothing points at the row that fell. So the withdrawal names its
+dependants and takes them out in the same commit. That is the requirement, not a good instinct.
+
 ## Rule 31: a gap list is a claim about the tree, so every item carries what would close it
 
 The Dec 8 list of four fixture gaps sat in a document for two days. Two of the four closed without anyone noticing: the boot
