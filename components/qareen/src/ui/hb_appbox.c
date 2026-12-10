@@ -761,7 +761,9 @@ void hb_appbox_set_state(lv_obj_t *box, const char *text, uint32_t color)
     if (!c || !c->state) return;
     lv_label_set_text(c->state, text ? text : "");
     lv_obj_set_style_text_color(c->state, hb_hex(color), 0);
-    lv_obj_update_layout(c->box);
+    /* The row the two labels live in, not the whole box: a full layout pass here re-flows
+     * the body and pushed the results page's footer five pixels past its panel. */
+    lv_obj_update_layout(c->strip2 ? c->strip2 : c->strip);
     strip_fit(c);
 }
 
