@@ -22,7 +22,6 @@ app-mission | the mission screen reached through the launcher: its first page (S
 app-monitor | a live trace
 app-nfc | a tag list
 app-settings | a settings list
-app-subghz | a capture list
 08-capabilities | the capability register: one list of every claim, 1106 px on the cardputer and 936 on the 170 px boards. Q611 owes it the page model the mission screen uses
 08-capabilities-gated | one claim page with its gate named: 227 px below the fold on the cardputer, 147 on the 170 px boards (Q611)
 08-capabilities-refused | one claim page with its refusal named: 91 px below the fold on the cardputer and nothing on the 320 px boards (Q611)
