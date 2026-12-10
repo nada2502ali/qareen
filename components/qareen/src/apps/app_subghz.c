@@ -233,7 +233,7 @@ static void band_fill(void)
      * cannot perform - there is no call that sets the part - and a footer is read as instructions, so the cell says
      * what the turn does here instead: it moves, and on this page it moves to the next one. The press cell keeps
      * saying there is nothing on this page to press, because there is not. */
-    const char *acts[3] = { "END = BACK", "NO RECEIVE", "TURN MOVE" };
+    const char *acts[3] = { "END = BACK", "NO RECEIVE", hb_sheet_turn_word() };
     const uint32_t cols[3] = { HB_C_TXT2, HB_C_TXT2, HB_C_TXT2 };
     hb_sheet_footer(s_band, W, foot_y, acts, cols, 3, df);
 
@@ -417,7 +417,7 @@ static void gauge_fill(void)
     /* The sheet's footer for this page is EXIT / NO SEND / TURN TUNE. NO SEND stays: this app has no transmit path
      * and the sheet says so. The press cell names the press the page actually has - the step row - and the turn cell
      * says what the turn does here, which is move the ring. */
-    const char *acts[3] = { "END = BACK", "PRESS CHANGE", "TURN MOVE" };
+    const char *acts[3] = { "END = BACK", "PRESS CHANGE", hb_sheet_turn_word() };
     const uint32_t cols[3] = { HB_C_TXT2, HB_C_BLUE, HB_C_TXT2 };
     hb_sheet_footer(s_gauge, W, foot_y, acts, cols, 3, df);
 }

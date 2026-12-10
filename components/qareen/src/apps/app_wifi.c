@@ -652,7 +652,7 @@ static void page_fill(void)
         hb_ui_mark_back(back, "row");
         if (grp) lv_group_add_obj(grp, back);
     }
-    const char *acts[3] = { "END = BACK", "PRESS SELECT", "TURN MOVE" };
+    const char *acts[3] = { "END = BACK", "PRESS SELECT", hb_sheet_turn_word() };
     const uint32_t cols[3] = { HB_C_TXT2, HB_C_BLUE, HB_C_TXT2 };
     hb_sheet_footer(s_page, W, foot_y, acts, cols, 3, df);
 }

@@ -295,7 +295,7 @@ static void page_fill(void)
     /* Device rows are not in the group: the page has no press for them, so the dial does not stop on a row whose
      * press would do nothing. The footer's middle cell says what the press does, which is why it reads SELECT and
      * not the sheet's STOP while the ring is on the BACK row. */
-    const char *acts[3] = { "END = BACK", "PRESS SELECT", "TURN MOVE" };
+    const char *acts[3] = { "END = BACK", "PRESS SELECT", hb_sheet_turn_word() };
     const uint32_t cols[3] = { HB_C_TXT2, HB_C_BLUE, HB_C_TXT2 };
     hb_sheet_footer(s_page, W, foot_y, acts, cols, 3, df);
 }

@@ -19,6 +19,9 @@ void hb_sheet_head(lv_obj_t *parent, int16_t w, int16_t y, const char *crumb, co
                     const lv_font_t *mf);
 void hb_sheet_footer(lv_obj_t *parent, int16_t w, int16_t y, const char *const *acts, const uint32_t *cols, uint8_t n,
                      const lv_font_t *mf);
+/* The footer cell that says what a turn does, named for the control the board carries: a knob turns, a keyboard's
+ * arrows step. A page that says TURN on a board with no knob sends a person looking for one. */
+const char *hb_sheet_turn_word(void);
 int hb_sheet_head_h(void);
 int hb_sheet_foot_h(void);
 /* The page the turn reaches when the ring is on the last card, 1 when it moved. */

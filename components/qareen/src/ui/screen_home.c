@@ -515,5 +515,23 @@ void hb_sheet_footer(lv_obj_t *parent, int16_t w, int16_t y, const char *const *
     g.w = (uint16_t)w;
     footer_build(parent, &g, y, LC_FOOT_H, acts, cols, n, mf);
 }
+/* One place decides what the turn cell says, so no page has to know what input its board carries. The input device is
+ * the fact, not the board name: hb_input_indev_kind() answers from the reader that was actually created, which is what
+ * a person's hand meets. Both words are the same length class the footer has room for, and both are checked on the
+ * glass by the sweep. */
+const char *hb_sheet_turn_word(void)
+{
+    /* The board's declaration, not the reader that exists at this instant: a page is built before the input device is
+     * attached, so asking the reader here answered "none" on every board and every footer would have said TURN. */
+    const hb_board_profile_t *p = hb_profile_active();
+    if (!p) return "TURN MOVE";
+    switch (p->input) {
+    case HB_INPUT_ENCODER:
+    case HB_INPUT_TRACKBALL:       return "TURN MOVE";      /* the rotary reader: a detent, or a roll */
+    case HB_INPUT_KEYBOARD_I2C:
+    case HB_INPUT_KEYBOARD_MATRIX: return "ARROWS MOVE";    /* the keypad reader: NEXT and PREV are the arrow keys */
+    default:                       return "TURN NONE";      /* no reader on this board, so nothing turns the ring */
+    }
+}
 int hb_sheet_head_h(void) { return LC_HEAD_H + 2; }
 int hb_sheet_foot_h(void) { return LC_FOOT_H; }
