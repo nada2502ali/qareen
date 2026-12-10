@@ -1,16 +1,17 @@
 name: code-graph
 
-# The graph is a view of the tree, refreshed on request. It used to refresh on every push to main,
-# which spent a runner to keep a file current that was already stale (graphify-out/graph.json still
-# names pin_set after Q310 renamed the field), and committed that staleness back. Run it when the
-# graph is wanted, and read the diff before believing it.
+# The graph is a view of the tree, rebuilt when it is wanted. host/tools/graph/regen.sh builds the
+# full one locally with Joern and graphify; this workflow runs the cheap graphify pass in CI and
+# keeps the result as a run artefact.
 #
-# It is committed by this workflow and carries [skip ci] so a graph commit does not start another.
+# It no longer commits the graph. Generated output in the tree goes stale between runs - graph.json
+# still named pin_set after Q310 renamed the field - and every commit of it trained readers to
+# ignore the diff. graphify-out/ is gitignored for the same reason: rebuild it, do not track it.
 on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: code-graph-${{ github.ref }}
@@ -41,14 +42,11 @@ jobs:
       - name: update the graph
         run: graphify update .
 
-      - name: commit the graph when it changed
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add graphify-out/graph.json graphify-out/GRAPH_REPORT.md graphify-out/manifest.json
-          if git diff --cached --quiet; then
-            echo "graph unchanged, nothing to commit"
-          else
-            git commit -m "chore(graph): refresh code graph [skip ci]"
-            git push
-          fi
+      - name: keep the graph as an artefact
+        uses: actions/upload-artifact@v4
+        with:
+          name: code-graph
+          path: graphify-out/
+          retention-days: 14
+          if-no-files-found: error
+
