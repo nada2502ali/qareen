@@ -15,7 +15,29 @@ def near(p, q, tol=24):
     return all(abs(a - b) <= tol for a, b in zip(p, q))
 
 
+# The pages that legitimately draw no strip, and why. This list lives here, outside the frame,
+# because a frame that declared its own expectation could silence the check - and the record is
+# written by the same code path that drew the frame. The launcher is NOT on this list and never may
+# be: a launcher without a status bar is not a design choice, it is the bug this check exists for.
+STRIPLESS = [
+    ("00-intro", "the start-up page covers the whole panel; it is the one scene with no chrome"),
+    ("recovery", "the recovery page covers the whole panel by design"),
+    ("lock", "the lock overlay covers the whole panel while it is up"),
+]
+
+
+def draws_strip(name):
+    for prefix, _why in STRIPLESS:
+        if name.startswith(prefix):
+            return False
+    return True
+
+
 def check(path):
+    name = path.rsplit("/", 1)[-1]
+    if not draws_strip(name):
+        print("skip %s: %s" % (name, [w for p, w in STRIPLESS if name.startswith(p)][0]))
+        return 0
     im = Image.open(path).convert("RGB")
     px = im.load()
     w, h = im.size

@@ -96,12 +96,6 @@ static void hide_all_pages(void)
     pages_all(p);
     for (int i = 0; i < HB_UI_PAGE_COUNT; i++)
         if (p[i]) lv_obj_add_flag(p[i], LV_OBJ_FLAG_HIDDEN);
-    /* The strip goes with them. A full-bleed scene - the boot page, the lock overlay, the recovery
-     * page - is drawn over the whole panel, so a strip left visible underneath is a strip nobody can
-     * see; the frame record reads whether the badge is on the glass, and it can only answer that
-     * honestly if the scene that covers the screen says so here. This is the same fact the drawing
-     * uses, not a parallel flag: an object is on the glass when it and its ancestors are unhidden. */
-    if (s_bar) lv_obj_add_flag(s_bar, LV_OBJ_FLAG_HIDDEN);
 }
 
 /* Item 10: is there an on-glass back control on the page this frame shows, and where. The app header's icon is
@@ -1538,9 +1532,13 @@ void hb_ui_init(void)
 
     s_home = lv_obj_create(s_root);
     lv_obj_remove_style_all(s_home);
+    /* The launcher starts below the strip, and the strip's height is the strip's own constant rather
+     * than page_budget()'s status: the budget describes a content page's chrome, and the launcher is
+     * the one page that draws its own bands. Read from the budget it came back 0 and the page covered
+     * the strip it was supposed to sit under. */
     lv_obj_set_size(s_home, lv_pct(100),
-                    (lv_coord_t)(lv_display_get_vertical_resolution(NULL) - status_h));
-    lv_obj_set_pos(s_home, 0, (lv_coord_t)status_h);
+                    (lv_coord_t)(lv_display_get_vertical_resolution(NULL) - HB_STRIP_H));
+    lv_obj_set_pos(s_home, 0, HB_STRIP_H);
     hb_screen_home_build(s_home);
 
     s_app = lv_obj_create(s_content);
@@ -1610,6 +1608,11 @@ void hb_ui_boot(void)
     // boot footer's rows, so two pages were on the screen at once. The lock screen
     // hides the launcher the same way; the boot page must too.
     hide_all_pages();
+    /* The boot page covers the whole panel, so the strip goes with the pages: a strip left visible
+     * underneath is a strip nobody can see, and the frame record reads whether the badge is on the
+     * glass. Hiding it here - in the scene that covers it - keeps that fact the same one the drawing
+     * uses. The launcher and the app pages clear it in page_show(). */
+    if (s_bar) lv_obj_add_flag(s_bar, LV_OBJ_FLAG_HIDDEN);
     hb_screen_boot_build(boot);
 }
 
