@@ -70,7 +70,7 @@ void hb_perm_revoke_all(void) { }
 
 /* Q588: the REAL gate. It used to be stubbed to ALLOW here with the reason written beside it - the real one
  * refuses every local write with no valid scope token - so this suite had never run the gate the device runs.
- * The ten refusals that came out of converting it are Q589, and with CONSOLE_WRITE at presence it is green. */
+ * The ten refusals that came out of converting it are Q589 closed, and with CONSOLE_WRITE at presence it is green. */
 hb_token_status_t hb_token_covers(const hb_token_t *t, hb_effect_t e, uint32_t ip_be,
                                   int64_t now_unix, hb_clock_t clock)
 {
@@ -231,6 +231,25 @@ int main(void)
         fclose(cf);
         hb_console_line("checkpoint ck.bin");
         check("checkpoint: a readable blob over this device's head is filed in the open case", access(sig, F_OK) == 0, true);
+    }
+
+    /* Q587 closed: the session ends on its own. An unlocked console refreshes presence on every state-changing
+     * command, so a session that never ended would be a standing presence grant on the AP, the trust key
+     * and the baseline. Negative first: age the session past the timeout and the next write is refused,
+     * and the proof of presence the lock was carrying went with it. */
+    {
+        const int ap_before = s_ap_on_calls;
+        hb_console_session_age_for_test(HB_CONSOLE_SESSION_MS + 1000);
+        hb_console_line("ap on");
+        check("Q587 closed: a session idle past the timeout does not reach the write path", s_ap_on_calls == ap_before, true);
+        check("Q587 closed: the session that ended took the presence proof with it",
+              hb_lock_presence_proved(HB_LOCK_PRESENCE_WINDOW_MS), false);
+        hb_console_line("unlock 1234");
+        hb_console_line("ap on");
+        check("Q587 closed: unlocking again starts a session that writes", s_ap_on_calls == ap_before + 1, true);
+        hb_console_line("lock");
+        hb_console_line("ap on");
+        check("Q587 closed: a typed lock ends the session", s_ap_on_calls == ap_before + 1, true);
     }
 
     printf("test_console_gate: %d checks, %d failures\n", s_pass + s_fail, s_fail);

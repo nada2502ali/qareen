@@ -54,6 +54,14 @@ static void test_q417_zero_target(void)
         for (unsigned i = 0; i < sizeof local / sizeof local[0]; i++) {
             hb_gate_inputs_t l = full();
             l.target_named = false;
+            /* Q589 closed: CONSOLE_WRITE and BASELINE_SET take presence, so the state in which their target
+             * check is reached is the caller offering no token and a device with presence proved.
+             * Without that they are refused at the authority stage and this row would be measuring
+             * the wrong stage. */
+            if (hb_gate_effect_authorities(local[i]) == 0) {
+                l.authority = HB_AUTH_NONE;
+                l.presence = true;
+            }
             char what[96];
             snprintf(what, sizeof what, "Q417 %s with no target is not refused for the target",
                      hb_gate_effect_name(local[i]));

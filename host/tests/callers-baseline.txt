@@ -92,3 +92,4 @@ hb_ui_workspace_height  components/qareen/src/ui/hb_ui.c  no caller found at the
 hb_console_last_proved  components/qareen/src/core/hb_console.c  the host-only seam test_store_proofs reads the proof flag through (Q386 closed); the device build does not compile it
 hb_console_last_proof_value  components/qareen/src/core/hb_console.c  the same seam, for the observation text the proof carries (Q386 closed)
 hb_lock_presence_age_for_test  components/qareen/src/core/hb_lock.c  the host-only seam test_gate_presence moves the presence window into the past with (Q586 closed); the device build does not compile it
+hb_console_session_age_for_test  components/qareen/src/core/hb_console.c  the host-only seam test_console_gate ages a console session past the timeout with (Q587 closed); the device build does not compile it

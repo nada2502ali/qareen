@@ -56,7 +56,7 @@ static bool s_recovery;
  * restart because nothing here is persisted. hb_lock_verify() is the check, so the lockout - tries,
  * rounds and the wait - applies to the console exactly as it does to the keypad. */
 static bool s_unlocked;
-/* Q587: the session ends on its own. An unlocked console that never relocks is a standing presence grant, and
+/* Q587 closed: the session ends on its own. An unlocked console that never relocks is a standing presence grant, and
  * with CONSOLE_WRITE's authority being presence it is a standing grant on the AP, the trust key and the baseline.
  * Five minutes of no input, because the case that matters is the person who walks away without typing anything. */
 static uint64_t s_last_line_ms;
@@ -366,7 +366,7 @@ static hb_result_t body_case_begin(void *ctx, hb_effect_proof_t *proof)
 
 static void run(char *line)
 {
-    /* Q587: the session ends on its own, before anything is read. */
+    /* Q587 closed: the session ends on its own, before anything is read. */
     {
         const uint64_t now = console_now_ms();
         if (s_unlocked && s_last_line_ms && now > s_last_line_ms &&
@@ -681,6 +681,14 @@ static void run(char *line)
         return;
     }
     if (!strcmp(line, "lock") && (!arg || !arg[0])) {
+        /* Q587 closed: `lock` means lock. While a session is open it ends it, the same clear the timeout does; with
+         * no session open there is nothing to end, so it answers the question a person asks when the console
+         * is shut - is a PIN set, and how many tries are left. */
+        if (s_unlocked) {
+            console_session_end();
+            printf("locked\n");
+            return;
+        }
         printf("lock %s, %u tries left, wait %lu s\n", hb_lock_is_set() ? "set" : "not set",
                (unsigned)hb_lock_tries_left(), (unsigned long)hb_lock_wait_s());
         return;
@@ -742,10 +750,6 @@ static void run(char *line)
             wargs_t w; memset(&w, 0, sizeof w);
             snprintf(w.a, sizeof w.a, "%.19s", arg + 6);
             if (console_write_effect("lock-clear", HB_EFFECT_LOCK_SET, HB_AUTH_NONE, body_lock_clear, &w)) printf("PIN cleared\n");
-        } else if (s_unlocked) {
-            /* A typed relock: the same clear the timeout does, for the person who is being careful. */
-            console_session_end();
-            printf("locked\n");
         } else {
             printf("usage: lock [set <pin> | clear <pin>]\n");
         }
