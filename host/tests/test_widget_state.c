@@ -1,4 +1,4 @@
-// deps: ../../components/qareen/src/core/hb_log.c ../../components/qareen/src/core/hb_bootfault.c ../../components/qareen/src/ui/hb_widgets.c ../../components/qareen/src/ui/hb_theme.c ../tests/stub_hal.c
+// deps: ../../components/qareen/src/core/hb_log.c ../../components/qareen/src/core/hb_bootfault.c ../../components/qareen/src/ui/hb_widgets.c ../../components/qareen/src/ui/hb_theme.c ../tests/stub_hal.c ../tests/stub_ui.c
 // libs: lvgl
 // Item 7: a suite that reads widget state back through LVGL, on the same display the frames are drawn through.
 //
