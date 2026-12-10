@@ -31,6 +31,26 @@ sys.path.insert(0, str(ROOT / "host" / "tests"))
 import split_gates  # noqa: E402  the one owner of how the set is cut
 
 RUN_CWD = ROOT / "host" / "render"
+
+
+def tree_id():
+    """What the number belongs to.
+
+    A record keyed to a gate name alone lets a result from one commit satisfy the count for another, and the
+    closing line then reads as a statement about a tree it never measured - the same defect as a count taken
+    over a different population, arriving through a new door. So the record carries the tree it was made on:
+    the commit, or "no-git" for an archive, plus whether the working tree had changes.
+    """
+    try:
+        head = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=str(ROOT),
+                              capture_output=True, text=True, timeout=20).stdout.strip()
+        dirty = subprocess.run(["git", "status", "--porcelain"], cwd=str(ROOT),
+                               capture_output=True, text=True, timeout=20).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return "no-git"
+    if not head:
+        return "no-git"
+    return head + ("+dirty" if dirty else "")
 KILLED = (124, 137, -9, -15)
 
 
@@ -59,7 +79,6 @@ def main():
         # did finish and the next call picks up from there. Without this, a long set is either not run or run
         # again from the top, and both of those end with a number nobody can defend.
         resume = pathlib.Path(args[args.index("--resume") + 1])
-        resume.write_text("") if not resume.exists() else None
 
     gates = split_gates.gates()
     if half in ("a", "b"):
@@ -77,13 +96,25 @@ def main():
 
     print("gates: %d of %d in the set, from '%s' to '%s'"
           % (len(part), len(gates), part[0][0], part[-1][0]))
+    here = tree_id()
     done = {}
-    if resume is not None and resume.exists():
-        for line in resume.read_text().splitlines():
-            if line.strip():
+    if resume is not None:
+        keep = []
+        if resume.exists():
+            for line in resume.read_text().splitlines():
+                if not line.strip():
+                    continue
                 rec = json.loads(line)
+                if rec.get("tree") != here:
+                    continue
+                keep.append(line)
                 done[rec["name"]] = rec
-        print("gates: %d already recorded in %s" % (len(done), resume))
+            stale = len(resume.read_text().splitlines()) - len(keep)
+            if stale:
+                print("gates: %d recorded result(s) discarded - they were measured on a different tree than %s, "
+                      "and a result from one tree cannot stand in the count for another" % (stale, here))
+        resume.write_text("")
+        print("gates: recording against tree %s in %s" % (here, resume))
     green, failed, unrun = [], [], []
     for name, cmd in part:
         if name in done:
@@ -96,7 +127,7 @@ def main():
             rc = 124
             out = (e.stdout or b"").decode("utf-8", "replace") if isinstance(e.stdout, bytes) else (e.stdout or "")
         state = "green" if rc == 0 else ("UNRUN" if rc in KILLED or (rc == 2 and "DIRTY" in out) else "FAILED")
-        done[name] = {"name": name, "state": state, "last": last_line(out)}
+        done[name] = {"name": name, "state": state, "last": last_line(out), "tree": here}
         if resume is not None:
             with resume.open("a") as f:
                 f.write(json.dumps(done[name]) + "\n")
@@ -107,8 +138,8 @@ def main():
     f_ = [c["name"] for c in counted if c["state"] == "FAILED"]
     u = [c["name"] for c in counted if c["state"] == "UNRUN"]
     notrun = [n for n, _ in part if n not in done]
-    print("gates: %d in the set; %d green, %d failed, %d UNRUN, %d not reached%s"
-          % (len(part), len(g), len(f_), len(u), len(notrun),
+    print("gates: %d in the set, at tree %s; %d green, %d failed, %d UNRUN, %d not reached%s"
+          % (len(part), here, len(g), len(f_), len(u), len(notrun),
              ((" - failed: " + ", ".join(f_)) if f_ else "")
              + ((" - UNRUN: " + ", ".join(u)) if u else "")
              + ((" - not reached: " + ", ".join(notrun)) if notrun else "")))

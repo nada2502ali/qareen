@@ -468,6 +468,14 @@ def break_guard_order(root):
         "    if (n > HB_PLANT_MAX) return -1;\n    return 0;\n}\n"), encoding="utf-8")
 
 
+def break_lock_back(root):
+    """The back guard asks whether a PIN exists instead of whether the lock page is up - the Q668 defect, put
+    back in one line. The checker reads the frame the harness draws, so the copy rebuilds its harness."""
+    _sub(root, "components/qareen/src/ui/hb_ui.c",
+         "    if (hb_ui_lock_is_up()) return;", "    if (hb_lock_is_set()) return;")
+    build_harness(root)
+
+
 def break_rostate(root):
     """The unhealthy case no longer shows its state row. The check reads a drawn frame, so the plant rebuilds
     the harness in the copy."""
@@ -600,6 +608,7 @@ CONTROLS = {
     "check_build_gen.py": {"fix": None, "break": break_build_gen},
     "check_guard_order.py": {"fix": None, "break": break_guard_order},
     "check_rostate.py": {"fix": None, "break": break_rostate},
+    "check_lock_back.py": {"fix": None, "break": break_lock_back},
     "check_token_display.py": {"fix": None, "break": break_token_display},
     "check_auth_record.py": {"fix": None, "break": break_auth_record},
     "check_chain_reload.py": {"fix": None, "break": break_chain_reload},
@@ -664,14 +673,20 @@ def run_checker(tree, name):
     # the copy under test. build_flags, status_buffer and state_sentences are drop-only, and their controls are
     # as real as the tree's.
     path = tree / "host" / "tests" / name
+    cwd = str(tree)
     if not path.exists():
-        path = HERE / ("qareen-" + name)
+        render = tree / "host" / "render" / name
+        if render.exists():
+            # A render-side checker runs from host/render: check_lock_back.py runs ./render, and the binary is there.
+            path, cwd = render, str(tree / "host" / "render")
+        else:
+            path = HERE / ("qareen-" + name)
     if not path.exists():
         return 99, "no %s in the tree or the drop" % name
     env = dict(os.environ, QAREEN_ROOT=str(tree))
     # check_fields takes --list/--src flags and reads its own location; a positional tree is an argparse error.
     args = [] if name in TAKES_NO_TREE_ARG else [str(tree)]
-    p = subprocess.run([sys.executable, str(path)] + args, capture_output=True, text=True, env=env)
+    p = subprocess.run([sys.executable, str(path)] + args, capture_output=True, text=True, env=env, cwd=cwd)
     last = (p.stdout.strip().splitlines() or [""])[-1]
     return p.returncode, last
 
@@ -791,7 +806,13 @@ def main():
               "that says whether a green number is worth anything. Commit first; exit 2 means UNRUN, not passed "
               "and not failed.")
         return 2
+    # Q678: the registry read only host/tests, so every checker under host/render - the ones the newest work
+    # rests on, check_lock_back.py among them - was outside its subject altogether. It covers both now, and the
+    # "control or a reason" rule applies to what it gained.
     present = sorted(p.name for p in tests.glob("check_*.py"))
+    render_dir = tree / "host" / "render"
+    present += sorted(p.name for p in render_dir.glob("check_*.py"))
+    present = sorted(set(present))
     # --only a,b runs a subset: a full run is longer than one tool call, and a harness that can only run whole is a
     # harness nobody can check in halves.
     only = None
