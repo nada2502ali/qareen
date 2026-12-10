@@ -42,6 +42,10 @@ const char *hb_app_hidden_surface(void);
 
 /* Q613 closed: the page turn, one level above the body's handoff. A page registers what "next page" means for it; a page that
  * registers nothing does not turn, and a handler that returns false is a page refusing in the open. */
+/* Q705: the ring leaves the focused object for the page's first action - the same handoff Q704 gave the keypad, asked
+ * from the input layer on a rotary board's press edge, where LVGL's encoder path sends no event at all for a scrollable
+ * focus (lv_indev.c:908-917). Returns true when the ring moved. */
+bool hb_app_forward_press(void);
 void hb_app_set_page_turn(bool (*fn)(int dir));
 bool hb_app_page_turn(int dir);
 #ifdef HB_HOST_BUILD

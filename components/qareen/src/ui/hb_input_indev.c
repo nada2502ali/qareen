@@ -190,6 +190,17 @@ static bool ring_at_edge(int dir)
     return lv_group_get_obj_by_index(g, dir > 0 ? n - 1 : 0) == f;
 }
 
+/* Q705: the toolkit's own question, asked before the press is handed to it - see the call site. */
+static bool encoder_press_would_vanish(void)
+{
+    lv_group_t *g = hb_ui_group();
+    lv_obj_t *f = g ? lv_group_get_focused(g) : NULL;
+    if (f == NULL) return false;
+    if (lv_group_get_editing(g)) return false;
+    if (lv_obj_is_editable(f)) return false;
+    return lv_obj_has_flag(f, LV_OBJ_FLAG_SCROLLABLE);
+}
+
 static void encoder_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
 {
     (void)indev;
@@ -220,7 +231,29 @@ static void encoder_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
      * The guard asks whether a keypad indev exists on this board, so the press is the encoder's own exactly where
      * nothing else can carry it. */
     const bool key_owned_elsewhere = key && s_keypad != NULL;
-    data->state = (o->pressed && !key_owned_elsewhere) ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+    /* Q705: a press LVGL will not take is answered here instead of vanishing. lv_indev.c's encoder press path (the
+     * LV_KEY_ENTER branch, lv_indev.c:908-917) asks whether the focused object is editable or scrollable and, when it is
+     * and the group is not editing, sends no event at all: no PRESSED, no KEY, no CLICKED. Every app page's body is
+     * scrollable by construction, so on a rotary board the first press of every page died inside the toolkit. The two
+     * facts are asked here rather than assumed, so this cannot drift from the toolkit's own condition. */
+    /* The edge, not the level: the reader reports the switch as a state, so a press held across polls must move the
+     * ring once and not once per poll.
+     *
+     * And only on a board where nothing else carries the press: `s_keypad == NULL`, the same ownership question Q554
+     * settled for the press itself, not "this poll carried no key". A board with both readers reports the same physical
+     * press to each of them on separate polls, so asking per-poll meant the ring moved here and the keypad's own KEY
+     * event then landed on the action it had just reached - one press, two effects, and on the cardputer the page
+     * navigated. Where a keypad indev exists, Q704's KEY event is the whole answer and this one stays out of it. */
+    static bool s_enc_press_seen;
+    const bool enc_press = o->pressed && s_keypad == NULL;
+    bool press_spent = false;
+    if (enc_press && !s_enc_press_seen && encoder_press_would_vanish()) press_spent = hb_app_forward_press();
+    s_enc_press_seen = enc_press;
+    /* One press, one effect. The press that moved the ring is spent here, so the toolkit is told the switch is up: were
+     * it told PRESSED, LVGL would press the button the ring had just reached and then click it on release, and a single
+     * press would both choose and fire the page's first action - a person could never pick one. On the keypad the same
+     * press moves the ring and nothing else, and the two boards must not differ in what one press means. */
+    data->state = (o->pressed && !key_owned_elsewhere && !press_spent) ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
     if (o->pressed && !key_owned_elsewhere) data->continue_reading = false;
     /* The hold is the encoder's own press and nothing else: where a keypad indev owns the press, the keyboard's own
      * BACK key is the way back and this gesture must not fire from the same press. */

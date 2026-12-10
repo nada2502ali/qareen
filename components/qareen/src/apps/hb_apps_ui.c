@@ -682,30 +682,56 @@ static void page_actions_join(lv_obj_t *body)
  *
  * One handler, on the body, not one per page: every app page builds its body through here, so a page cannot be the
  * one that forgot. */
-static void body_key_cb(lv_event_t *e)
+/* The handoff itself, from whatever object is holding the ring to the page's first action. Two callers reach it and
+ * they must not be two rules: the keypad's KEY event (body_key_cb, below) and the rotary board's press edge
+ * (hb_app_forward_press, called from the input layer). */
+static bool forward_to_action(lv_obj_t *from)
 {
-    if (lv_event_get_key(e) != LV_KEY_ENTER) return;
     lv_group_t *g = hb_ui_group();
-    lv_obj_t *body = lv_event_get_target(e);
-    if (g == NULL || body == NULL) return;
+    if (g == NULL || from == NULL) return false;
     const uint32_t n = lv_group_get_obj_count(g);
     uint32_t at = n;
     for (uint32_t i = 0; i < n; i++)
-        if (lv_group_get_obj_by_index(g, i) == body) { at = i; break; }
-    if (at == n) return;
+        if (lv_group_get_obj_by_index(g, i) == from) { at = i; break; }
+    if (at == n) return false;
     lv_obj_t *pick = NULL;
     lv_obj_t *first_before = NULL;
     for (uint32_t k = 1; k <= n; k++) {
         const uint32_t i = (at + k) % n;
         lv_obj_t *o = lv_group_get_obj_by_index(g, i);
-        if (o == NULL || o == body) continue;
+        if (o == NULL || o == from) continue;
         if (!lv_obj_has_flag(o, LV_OBJ_FLAG_CLICKABLE)) continue;
         if (o == hb_ui_back_object()) { if (pick == NULL) pick = o; continue; }
         if (i > at) { pick = o; break; }           /* the first action after the body */
         if (first_before == NULL) first_before = o; /* the page's rows before it, if it has none after */
     }
     if (pick == NULL) pick = first_before;
-    if (pick != NULL) lv_group_focus_obj(pick);
+    if (pick == NULL) return false;
+    lv_group_focus_obj(pick);
+    return true;
+}
+
+static void body_key_cb(lv_event_t *e)
+{
+    if (lv_event_get_key(e) != LV_KEY_ENTER) return;
+    (void)forward_to_action(lv_event_get_target(e));
+}
+
+/* Q705: the same handoff, asked from the input layer, for the board the KEY event never reaches.
+ *
+ * lv_indev.c's encoder press path (the LV_KEY_ENTER branch, lv_indev.c:908-917) asks whether the focused object is
+ * editable or scrollable and, when it is and the group is not editing, sends NO event at all - not PRESSED, not KEY,
+ * not CLICKED. An app page's body is scrollable by construction, because it is the thing that scrolls, so on a rotary
+ * board the ring resting on the body at open meant the first press on every app page was swallowed inside the toolkit
+ * before any of our code ran. Q704's handler could not reach it: it listens for the KEY event that is never sent.
+ *
+ * So the press is answered here, on its own edge, with the rule Q704 gave the keypad: the ring leaves the body and
+ * lands on the page's first action. Same function, so a rotary board and a keypad board cannot drift apart. */
+bool hb_app_forward_press(void)
+{
+    lv_group_t *g = hb_ui_group();
+    lv_obj_t *f = g ? lv_group_get_focused(g) : NULL;
+    return forward_to_action(f);
 }
 
 static void body_make_reachable(lv_obj_t *body)
