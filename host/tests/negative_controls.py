@@ -706,6 +706,12 @@ def copy_tree(tree, dest):
     gen = pathlib.Path(tree) / "build/esp-idf/qareen/gen"
     if gen.is_dir():
         shutil.copytree(gen, dest / "build/esp-idf/qareen/gen")
+    else:
+        # Silent when it was missing: the copy then failed deep inside a checker's compile with an undeclared
+        # identifier, which reads as "the checker is broken" when the truth is "the tree has no generated header".
+        # The header is a build artefact that a clean tree or a moved build/ does not have, so say which path.
+        raise SystemExit("tree has no generated harness header at %s: run `make -s render` in the tree first, "
+                         "the copies cannot build without it" % gen)
 
 
 def build_harness(dest):
@@ -718,7 +724,9 @@ def build_harness(dest):
     r = subprocess.run(["make", "-s", "render"], cwd=str(dest / "host" / "render"),
                        env=dict(os.environ, HB_ALLOW_DIRTY="1"), capture_output=True, text=True)
     if r.returncode != 0:
-        raise SystemExit("plant copy cannot build its harness: %s" % (r.stderr or r.stdout)[-400:])
+        # A plant that stops the harness compiling is not a control: the checker never ran, so the control did not
+        # run. The runner names the plant and carries on; it must not read as the checker failing to catch it.
+        raise PlantIneffective("plant copy cannot build its harness: %s" % (r.stderr or r.stdout)[-400:])
 
 
 # Directories this run made, so a run that is killed still takes them with it: timeout sends SIGTERM, and a killed
