@@ -3876,6 +3876,14 @@ already draws rather than against a new one.
 drives it. A second interaction model for one board is the per-board exception the four-page split was kept global to
 avoid.
 
+**The hazard this mapping accepts, named rather than discovered later.** GPIO0 is the strapping pin. A reset that
+lands while BOOT is held - a brownout on battery, a watchdog, a hand that resets it - puts the chip in download mode,
+and the symptom is a dark screen that a power cycle does not clear because the ROM is waiting for a flash tool. The
+back gesture is therefore the one gesture that can leave the device looking dead. Accepted for the ergonomics of a
+two-button board, with two mitigations: the long-press threshold for BOOT is set at the short end of the range, because
+the window in which a reset can catch a held button is the window the button is held; and docs/FLASHING.md carries the
+recovery written for a person holding the device - press RST and let go of BOOT.
+
 **What this does not claim.** No board was in hand: the mapping is compile-verified and frame-verified only, and the
 long-press timing is a number chosen in the driver, not measured on hardware. The debounce and the repeat for a held
 move are the encoder driver's, reused rather than invented.

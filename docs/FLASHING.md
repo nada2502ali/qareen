@@ -95,3 +95,16 @@ A fatal error occurred: Failed to read a valid ELF header from .../build/qareen.
 
 which reads like a toolchain or linker fault and is neither: the source is fine and the ELF is empty. `rm -f
 build/qareen.elf` and build again. The same applies to `build/qareen.bin` when a binary step was cut off mid-write.
+
+## The screen stays dark after holding the back button through a reset
+
+On the T-Display-S3 the back gesture is a long press of BOOT, and BOOT is GPIO0 - the strapping pin. If the board
+resets while that button is held (a brownout on battery, a watchdog, or a hand that resets it), the chip comes up in
+download mode instead of running the firmware. The symptom is a dark screen that a power cycle does not fix, because
+the ROM is waiting for a flash tool.
+
+Press RST and let go of BOOT. If that does not clear it, hold BOOT, tap RST, release BOOT - that is the same download
+sequence, and `esptool.py chip_id` will answer. Then flash again.
+
+This is a property of the board, not a fault in the firmware. D141 records it as a known hazard accepted for the
+ergonomics of a two-button device.
