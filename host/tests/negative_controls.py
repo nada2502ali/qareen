@@ -56,6 +56,16 @@ def _sub(root, rel, old, new, count=1):
     p.write_text(s.replace(old, new, count), encoding="utf-8")
 
 
+def break_srcset(root):
+    """A source in neither list, which is the shape the third list exists for.
+
+    check_srcset compares the device set in CMakeLists.txt with what the host build prints, and a file in neither was
+    invisible to that comparison: hb_baseline.c sat in neither while every suite and the device build were green
+    (Q357). The plant writes such a file and the checker finds it by walking the tree, so nothing needs to build."""
+    (root / "components/qareen/src/hb_plant_ghost.c").write_text(
+        "/* planted: a source in neither the device list nor the host build */\n", encoding="utf-8")
+
+
 def break_record_width(root):
     """A second argument list, which is the shape the row was written on.
 
@@ -738,6 +748,7 @@ CONTROLS = {
     "check_short.py": {"fix": None, "break": break_short_field, "build": True,
                        "frames": {"boards": ["t-embed"], "args": ["{board}", "{out}"]}},
     "check_timefmt.py": {"fix": None, "break": break_timefmt},
+    "check_srcset.py": {"fix": None, "break": break_srcset},
     "check_seal_key.py": {"fix": None, "break": break_seal_key},
     "check_proofs_can_fail.py": {"fix": None, "break": break_proofs_can_fail},
     "check_terminal_record.py": {"fix": None, "break": [break_terminal_filed_name, break_terminal_no_boot], "build": True},
