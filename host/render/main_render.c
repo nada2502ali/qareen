@@ -364,13 +364,19 @@ static const char *const W_CAPS_GATED[] = { "ASSET RECON", "GATED", NULL };
 static const char *s_home_expect[10];
 static const char *const *expect_home(void)
 {
-    size_t n = 0;
-    for (size_t i = 0; i < hb_app_count() && n + 2 < sizeof s_home_expect / sizeof s_home_expect[0]; i++) {
+    /* How many cards the page holds is the panel's answer, not four: a 240x135 panel has room for two
+     * rows of nothing, so its launcher draws two cards a page and asking it for four would fail it for
+     * doing the right thing. The launcher publishes the number it drew, and this asks for that many. */
+    size_t want = hb_screen_home_per_page();
+    if (want < 1) want = 1;
+    if (want > 4) want = 4;
+    size_t n = 0, cards = 0;
+    for (size_t i = 0; i < hb_app_count() && cards < want && n + 2 < sizeof s_home_expect / sizeof s_home_expect[0]; i++) {
         const hb_app_t *a = hb_app_at(i);
         if (!a || !hb_caps_app_available(a->id)) continue;
         s_home_expect[n++] = a->name;
         if (a->summary) s_home_expect[n++] = a->summary;
-        if (n + 2 >= sizeof s_home_expect / sizeof s_home_expect[0]) break;
+        cards++;
     }
     s_home_expect[n] = NULL;
     return s_home_expect;
