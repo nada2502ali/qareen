@@ -134,8 +134,21 @@ static bool scroll_focused(int dir)
     const int32_t left = dir > 0 ? lv_obj_get_scroll_bottom(f) : lv_obj_get_scroll_top(f);
     if (left <= 0) return false;
     const int32_t by = left < step ? left : step;
-    lv_obj_scroll_by(f, 0, dir > 0 ? by : -by, LV_ANIM_OFF);
-    return true;
+    /* Q617: two defects in four lines, and the probe's own numbers carried both of them.
+     *
+     * The sign was the wrong way round. A press on NEXT scrolled the content DOWN - past its own top edge - and
+     * lv_obj_scroll_by() does not clamp, so the offset ran away: -11, -22, -220 on the fixture. lv_obj_get_scroll_bottom()
+     * is measured from that offset, so every press that overshot added its own step back to the distance remaining, the
+     * body always reported more below it, and the key never reached the focus machinery. That is why no page in the tree
+     * saturated and why the handoff could not be shown: the scroll was going the wrong way, off the top of the page.
+     *
+     * And the scroll has to be checked, not assumed. A body that will not move has nothing left to give, whatever its
+     * extents say - the fixture's body reports 22 px of content below the fold and accepts 2 - so the offset is read
+     * back and a press that moved nothing hands off to the focus. A page whose extents and whose behaviour disagree
+     * then steps the focus instead of swallowing the key forever. */
+    const int32_t was = lv_obj_get_scroll_y(f);
+    lv_obj_scroll_by(f, 0, dir > 0 ? -by : by, LV_ANIM_OFF);
+    return lv_obj_get_scroll_y(f) != was;
 }
 
 static void encoder_read_cb(lv_indev_t *indev, lv_indev_data_t *data)

@@ -17480,3 +17480,27 @@ they must not be confused:
 The condition that goes with it: a body that scrolls must show that it scrolls. A scroll with nothing on the glass
 saying so is the 1106 px again - the content is reachable and the page still lies about it. `check_scrollbar` is the
 check for that, and it is a condition of the reach fix, not a separate nicety.
+
+## Rule 22 - an extent is a claim about where the content ends, and the offset is a claim about where it went
+
+The fixture built to prove the scroll handoff showed both halves of the defect at once. A press on NEXT scrolled the
+content the wrong way, up past its own top edge, and `lv_obj_scroll_by()` does not clamp, so the offset ran away: -11,
+-22, -220 over twenty presses. `lv_obj_get_scroll_bottom()` is measured from that offset, so every press that overshot
+added its own step back to the distance remaining. The body always reported more below it, and the key never reached
+the focus machinery. The probe's line carried the number and it was read as a scroll, because an offset away from the
+content and an offset into it are the same field with opposite signs.
+
+Then, with the direction right, the same body reported 22 px of content below the fold and accepted 2. The record said
+8. Three numbers, three questions: the record counts the rows it placed, the getter counts the children's coordinates
+against the box, and the object's own behaviour is the only one a person feels. So a press that reports a scroll reads
+the offset back: what the object did is the measurement, and the extents are evidence about it, not the answer. A probe
+line that says `scrolled=yes` says which way, because the sign is half the fact.
+
+## Rule 23 - a plant runs with the render allowed to draw from a dirty tree, and the report says so
+
+A plant is a deliberate defect in the tree, and the tree is therefore dirty, and the render refuses a dirty tree - "this
+binary is not the commit it would name" - so a plant that does not set `HB_ALLOW_DIRTY=1` renders nothing at all. The
+first attempt at the reach plant did exactly that: five boards reported "wrote no frames" and forty debt lines reported
+themselves as no longer inert. It failed loudly rather than green, which is the right direction, but a plant read
+without noticing that is a red about the wrong thing - the same trap as a verdict line that names the other question,
+one layer out.
