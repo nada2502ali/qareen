@@ -639,13 +639,35 @@ void hb_appbox_fit_rows(lv_obj_t *box)
     for (uint32_t i = 0; i < lv_obj_get_child_count(c->body); i++) {
         lv_obj_t *k = lv_obj_get_child(c->body, (int32_t)i);
         if (!k || !lv_obj_has_flag(k, LV_OBJ_FLAG_USER_4)) continue;
-        const int32_t pitch = hb_app_row_h() + (int32_t)lv_obj_get_style_pad_row(k, 0);
-        if (pitch <= 0) continue;
+        /* The pitch is the list's own, never the toolkit's: hb_app_row_h() is a one-line
+         * row, and the Wi-Fi results list draws two-line rows, so a pitch read from the
+         * toolkit set a 24 px window over 36 px rows and the row's second line was cut
+         * through the middle. Two rows give the pitch; a single row gives it with the
+         * list's own gap. */
+        const int32_t gap = (int32_t)lv_obj_get_style_pad_row(k, 0);
+        int32_t pitch = 0;
+        const uint32_t nk = lv_obj_get_child_count(k);
+        if (nk >= 2) {
+            lv_area_t a0, a1;
+            lv_obj_get_coords(lv_obj_get_child(k, 0), &a0);
+            lv_obj_get_coords(lv_obj_get_child(k, 1), &a1);
+            pitch = (int32_t)a1.y1 - (int32_t)a0.y1;
+        }
+        if (pitch <= 0) {
+            const int32_t rh = nk ? (int32_t)lv_obj_get_height(lv_obj_get_child(k, 0))
+                                  : (int32_t)hb_app_row_h();
+            pitch = rh + gap;
+        }
+        if (pitch <= gap) continue;
         lv_area_t ka;
         lv_obj_get_coords(k, &ka);
         const int32_t room = (int32_t)bc.y2 - (int32_t)ka.y1 + 1;
-        if (room < pitch) continue;
-        const int32_t want = (room / pitch) * pitch;
+        /* Whole rows, counted as the rows that fit rather than as the room divided by a
+         * pitch: n rows occupy n*pitch - gap, and dividing the room by the pitch loses a
+         * row every time the room is between those two numbers. */
+        if (room < pitch - gap) continue;
+        const int32_t rows = (room + gap) / pitch;
+        const int32_t want = rows * pitch - gap;
         if (want == (int32_t)lv_obj_get_height(k)) continue;
         lv_obj_set_flex_grow(k, 0);
         lv_obj_set_height(k, (lv_coord_t)want);
