@@ -217,6 +217,15 @@ static void render(void)
      * every install looked exactly like a device waiting for its first. The row leads, because it is the
      * reason nothing below it will work, and it carries the store's own sentence, which names where the
      * fix lives. */
+    /* A case the device will not file into outranks the trust state and sits above it: both rules want their sentence
+     * first, and the one that says the record is not being written is the worse news. This row was below the trust
+     * sentences for one render and check_rostate refused it on four of five boards - the row at y220 on a body that
+     * ends above it - which is the guard doing its job. */
+    if (!hb_evidence_case()[0])
+        hb_app_note(s_body, "No case has been opened, so what is recorded here is not yet filed under one.",
+                    HB_C_WARN);
+    else if (hb_evidence_case_readonly(NULL, 0))
+        hb_app_row(s_body, "Case state", "read-only", HB_C_WARN);
     /* The state of the device comes first: at the top of the body, directly under the badge, above every number on
      * the page. A person opening this screen is asking one question - is my device set up, and is anything wrong
      * with it - and the numbers below are the evidence for the answer, not the answer itself.
@@ -292,17 +301,6 @@ static void render(void)
                                 "If that card is not yours, wipe this device and set it up again.", HB_C_TXT2);
         }
     }
-    /* The case state's position depends on its value. A healthy case is an identity row like the rest, wherever the
-     * block ends up. A case the device will not file into is not an identity row: it goes above everything, so it is
-     * on the page without scrolling, because a refusal that has to be found is not a refusal. Same rule for the
-     * "no case has been opened" state in item 33 - it is written once, in docs/PLAN/ITEM-5-CHAIN-VERIFY.md. */
-    /* Position depends on value (docs/PLAN/ITEM-5-CHAIN-VERIFY.md): a state that says the case is not usable is at
-     * the top of the page, above every identity row, so it is there without scrolling. */
-    if (!hb_evidence_case()[0])
-        hb_app_note(s_body, "No case has been opened, so what is recorded here is not yet filed under one.",
-                    HB_C_WARN);
-    else if (hb_evidence_case_readonly(NULL, 0))
-        hb_app_row(s_body, "Case state", "read-only", HB_C_WARN);
     if (hb_ui_header_in_box()) hb_app_row(s_body, "Record", hb_ui_app_axes_values(), HB_C_TXT2);
     hb_app_row(s_body, "Bound", hb_scope_mode_str(), HB_C_TXT2);
     {
