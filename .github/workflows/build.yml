@@ -13,6 +13,16 @@ on:
     tags: [ 'v*' ]
   workflow_dispatch:
 
+# The build job runs inside the ESP-IDF container, where the checkout is owned by a different uid than the
+# user the container runs as, so git refuses to read it: "dubious ownership in repository at
+# '/__w/qareen/qareen'". The version stamp then cannot name the commit, hb_build.h is never written, and
+# CMake stops at components/qareen/CMakeLists.txt:13 with "no hb_build.h". This marks the workspace safe for
+# every job in this workflow, through the environment git reads itself, so no step can forget it.
+env:
+  GIT_CONFIG_COUNT: 1
+  GIT_CONFIG_KEY_0: safe.directory
+  GIT_CONFIG_VALUE_0: '*'
+
 jobs:
   build:
     runs-on: ubuntu-22.04
@@ -31,7 +41,7 @@ jobs:
           - mb: 4
             extra: "sdkconfig.4mb"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Version stamp
         shell: bash

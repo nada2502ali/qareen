@@ -152,9 +152,37 @@ static void test_q417_zero_target(void)
     }
 }
 
+/* Q654: every authority is one bit, and no two share a bit. The gate intersects an authority with an
+ * effect's row, so a value with extra bits set still intersects and still allows - which is why the
+ * mutation run found HB_AUTH_MANAGEMENT_TOKEN = -1u << 1 surviving every vector above. Nothing here
+ * asked what the constants are, only what the gate decided. */
+static void test_authority_is_one_bit(void)
+{
+    const struct { const char *name; uint32_t v; } a[] = {
+        { "management_token", HB_AUTH_MANAGEMENT_TOKEN },
+        { "passive",          HB_AUTH_PASSIVE },
+        { "presence",         HB_AUTH_PRESENCE },
+    };
+    uint32_t seen = 0;
+    for (size_t i = 0; i < sizeof a / sizeof a[0]; i++) {
+        checks++;
+        if (a[i].v == 0 || (a[i].v & (a[i].v - 1)) != 0) {
+            failures++;
+            printf("FAIL authority %s is not a single bit: 0x%08x\n", a[i].name, (unsigned)a[i].v);
+        }
+        if (a[i].v & seen) {
+            failures++;
+            printf("FAIL authority %s shares a bit with another authority: 0x%08x\n",
+                   a[i].name, (unsigned)a[i].v);
+        }
+        seen |= a[i].v;
+    }
+}
+
 int main(void)
 {
     test_q417_zero_target();
+    test_authority_is_one_bit();
     hb_gate_inputs_t in = full();
     expect("scoped app, everything granted", hb_gate_eval(HB_EFFECT_SCOPED_APP, &in), HB_GATE_ALLOW);
     // Sub-GHz transmit is a refused row now, so the gate refuses it on a fully

@@ -4,7 +4,7 @@
 
 A handheld security platform for ESP32-S3 boards. It has never run on hardware.
 
-- **Sees the air.** Wi-Fi and BLE by channel, address and signal. It listens and sends nothing.
+- **Sees the air, and joins it.** Wi-Fi access points and BLE devices by channel, address and signal. Wi-Fi can join a network you name, or run its own access point, and transmit on either; BLE listens. Nothing transmits until a person starts it.
 - **Counts attacks in progress.** Beacon and deauthentication frames, from traffic already there.
 - **Asks for a scope first.** A named target, a window and a confirmation before anything active. Anything outside it is refused and counted.
 - **Writes a record.** Hash-linked pages on the card, checkable later. It shows a page was not altered. It does not show who wrote it.

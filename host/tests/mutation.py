@@ -169,7 +169,11 @@ def main():
         hdr.write_text(target.read_text())
         base_ok, base_obj, base_exe, base_why = build(suite, sources, inc, work)
     if not base_ok:
-        print("mutation: the suite does not build against the baseline")
+        # Q654: this printed its own sentence and dropped base_why, so the CI job said "the suite does
+        # not build against the baseline" and nothing else, and the compiler's message - the only thing
+        # that says why - was thrown away. An instrument that reports its verdict instead of its child's
+        # sentence cannot be acted on.
+        print("mutation: the suite does not build against the baseline: %s" % (base_why,))
         return 1
     base_hash = objhash(base_obj if base_obj else base_exe)
     run = subprocess.run([str(base_exe)], capture_output=True)

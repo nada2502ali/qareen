@@ -24,6 +24,33 @@ testing networks you are allowed to test. That is the whole of it.
 - It is not an excuse. Owning a tool that can transmit is not permission to
   transmit at somebody else's network.
 
+## What the firmware refuses
+
+Nine of the thirty rows in the claim register are refusals rather than gaps.
+Eight of them are the capabilities that would make this a weapon instead of a
+tool, and the ninth is a time anchor this firmware does not have:
+
+- **Jamming.** Nothing in the tree blocks, deafens or overpowers another radio.
+- **Deauthentication.** No frame is sent to knock a client off a network.
+- **Credential capture.** No fake login page, no password capture, and nothing
+  that pretends to be a person, a company or a network you did not set up.
+- **Flooding.** No beacon, probe or authentication flood, and no message spam.
+  Airtime is shared with devices that never agreed to be part of a test.
+- **Sub-GHz transmit, NFC write and IR transmit.** None of them has a path in
+  this build: the sub-GHz app says so on its own screen, the NFC write is absent
+  and the IR transmit row is drawn disabled.
+
+Wi-Fi is the one radio here that transmits, and only when a person starts it: it
+can join a network you name, or run its own access point, and it transmits on
+either. BLE listens. Nothing in this firmware transmits until a person asks for
+it, and the app that can says which mode it is in.
+
+None of them is behind a setting, a licence key or a permission, and no scope
+unlocks one. The gate returns a refusal before it looks at a scope, a token or
+a grant, and the path that would do the work is either absent from the tree or
+returns without sending. Each refused row and its reason is in
+`docs/CLAIMS.md`.
+
 ## Your responsibility as the operator
 
 You are responsible for where you point it and what you do with it. In most
@@ -46,4 +73,4 @@ If you build one and hand it to somebody, this page goes with it.
 
 This page is a plain statement of intent, not legal advice, and it is not a
 substitute for a lawyer in your jurisdiction. The legal background this project
-worked from is recorded in the decision record (`docs/DECISIONS.md`).
+worked from, with its own limits stated, is in `docs/RESEARCH/18-egypt-authorisation-and-licensing.md`.
