@@ -1,5 +1,11 @@
 #include "hb_theme.h"
 
+/* The faces tools/gen_font.py writes: Montserrat at the two sizes the sheet uses and LVGL
+ * does not ship. Declared here rather than in a header because nothing outside this file
+ * chooses a face - that is the rule the rest of the tree follows too. */
+extern const lv_font_t hb_font_montserrat_7;
+extern const lv_font_t hb_font_montserrat_5;
+
 /* One face for the whole UI: Montserrat. The 5x7 pixel faces this file used to declare
  * are gone - they drew 5 and S, 0 and O, 8 and B, 6 and b as the same shape at every size
  * they exist in, and a number read at a glance cannot be a coin toss against a letter
@@ -17,6 +23,13 @@ const lv_font_t *hb_font_for_cell(uint8_t cell_h)
     // every size they exist in, and a number the user reads at a glance cannot
     // be a coin toss against a letter (G1 in check_layout.py measures it).
     switch (cell_h) {
+    /* Two faces the tree generates for itself, because LVGL ships none at either size and the
+     * approved sheet draws the launcher's card at 7.2 px and its line at 4.6 px. They are built
+     * by tools/gen_font.py from the same Montserrat the rest of the UI uses, and committed as
+     * src/ui/fonts/lv_font_montserrat_7.c and _5.c, so a size the sheet names is a face the
+     * build actually has rather than the nearest one it happens to ship. */
+    case 5:  return &hb_font_montserrat_5;
+    case 7:  return &hb_font_montserrat_7;
     case 8:  return &lv_font_montserrat_10;
     case 10: return &lv_font_montserrat_12;
     case 12: return &lv_font_montserrat_14;

@@ -1,4 +1,5 @@
 #include "hb_widgets.h"
+#include "hb_icons_sheet.h"
 #include "hb_bootfault.h"
 #include "hb_strip_fit.h"
 #include "hb_toolkit.h"
@@ -103,6 +104,25 @@ void hb_px_blit(lv_layer_t *layer, const lv_area_t *box, const uint32_t *rows,
             x += run;
         }
     }
+}
+
+/* A glyph from the approved sheet's own icon set, at the size the sheet draws it (42 px), in the
+ * colour the caller asks for. The masks come from src/ui/hb_icons_sheet.c, generated from the
+ * sheet's path data; this is only the object and the tint. A key the sheet has no glyph for draws
+ * nothing and returns NULL - the caller must not substitute a shape, because an icon that means
+ * something else is worse than an old icon. */
+lv_obj_t *hb_sheet_glyph(lv_obj_t *parent, const char *key, uint32_t color)
+{
+    const hb_sheet_icon_t *ic = hb_sheet_icon(key);
+    if (!ic || !ic->img) return NULL;
+    lv_obj_t *o = lv_image_create(parent);
+    if (!o) return NULL;
+    lv_image_set_src(o, ic->img);
+    lv_obj_clear_flag(o, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_clear_flag(o, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_image_recolor(o, lv_color_hex(color), 0);
+    lv_obj_set_style_image_recolor_opa(o, LV_OPA_COVER, 0);
+    return o;
 }
 
 /* The wide-row blit: byte rows, most significant bit first, one pixel per pixel. No scaling here - a

@@ -12,6 +12,11 @@ typedef enum {
 
 hb_icon_t hb_icon_from_key(const char *key);
 lv_obj_t *hb_icon(lv_obj_t *parent, hb_icon_t icon, int size, uint32_t color);
+/* A glyph from the approved sheet's icon set at the size the sheet draws it, in the colour asked
+ * for. NULL when the sheet has no glyph under that registry key: the caller draws nothing rather
+ * than a substitute. The masks are generated (tools/gen_sheet_icons.py) from the sheet's own path
+ * data, so this is the sheet's drawing and not a lookalike from another icon set. */
+lv_obj_t *hb_sheet_glyph(lv_obj_t *parent, const char *key, uint32_t color);
 /* The narrow blitter: one uint32_t per row, so it stops at 32 px, at 1x or 2x and never a fractional scale.
  * Icons, the mark and the toolkit tiles all go through it. The wide rows - a picture 210 px across - go through
  * hb_px_blit_bytes below, which takes bytes per row instead of words; the two are the same run-length loop at
