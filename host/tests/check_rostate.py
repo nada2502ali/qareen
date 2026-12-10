@@ -31,7 +31,9 @@ def panels():
 
 def frame(board, w, h, ro, nocase=False):
     with tempfile.TemporaryDirectory() as out:
-        env = dict(os.environ, BOARD_ID=board, HB_OUT_DIR=out, HB_SIZE=f"{w}x{h}")
+        # HB_BOARD is what the render reads (hb_profile_by_id); BOARD_ID was the sweep's name for it and
+        # the render never looked at it, so five boards were five sizes of one fallback profile.
+        env = dict(os.environ, BOARD_ID=board, HB_BOARD=board, HB_OUT_DIR=out, HB_SIZE=f"{w}x{h}")
         if ro:
             env["HB_EVIDENCE_READONLY"] = "1"
         else:
@@ -42,11 +44,27 @@ def frame(board, w, h, ro, nocase=False):
             env.pop("HB_EVIDENCE_NOCASE", None)
         r = subprocess.run([str(RENDER / "render"), "mission"], env=env, capture_output=True, text=True)
         if r.returncode != 0:
-            return None, f"the harness refused to draw it ({r.returncode}): {r.stdout[-200:]}"
+            # The child's own sentence, verbatim, before anything of ours. This said only "the harness
+            # refused to draw it (3)" while the binary had said it was older than a source it compiles -
+            # a stale binary went unnoticed for a whole gate set because the checker summarised instead
+            # of quoting. A checker that prints its guess where its child spoke is the same defect as a
+            # frame that does not say which board it drew.
+            said = [ln for ln in (r.stdout + r.stderr).splitlines() if ln.strip()]
+            head = said[0] if said else "(the child printed nothing)"
+            tail = said[-1] if len(said) > 1 else ""
+            return None, (f"the harness exited {r.returncode}; it said: {head!r}"
+                          + (f" ... {tail!r}" if tail else ""))
         files = glob.glob(out + "/*mission-center.layout")
         if not files:
             return None, "no mission-center layout was written"
-        return json.load(open(files[0])), None
+        layout = json.load(open(files[0]))
+        # The frame records the board it drew. Ask for cardputer and get a frame that says t-deck and the
+        # board was never tested, however the count reads.
+        drew = layout.get("board")
+        if drew != board:
+            return None, (f"asked for {board}, the frame records {drew!r} - this check did not draw the "
+                          f"board it names")
+        return layout, None
 
 
 def main():
