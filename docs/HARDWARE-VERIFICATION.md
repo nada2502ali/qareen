@@ -139,6 +139,18 @@ some. A fast turn that silently counts as one detent is a fail.
 
 ---
 
+## The 4 MB build - the measured image size on the smallest part
+
+Not a hardware entry: this one is measured, on a compiler. `sdkconfig.4mb` plus `partitions_4mb.csv` builds the tree
+for a 4 MB part, and the result is **1,738,832 bytes** (build4/qareen.bin, safe-S3 profile, 4 MB flash, A/B table with
+2,031,616-byte slots). Against the smallest board's slot that is 292,784 bytes of headroom today and 30,640 after the
+262,144-byte growth budget the image-fit gate refuses on.
+
+What this is not: a build of S3_supermini_madara. The tree carries no pin map for that board, so the build uses the
+generic safe profile with no panel driver, and the real board's image will differ by its drivers - the T-Embed CC1101
+build is 1,738,816 bytes, 16 smaller. The number that closes the question is the board's own build, which needs its
+pin map.
+
 ## Q644 - every input-path row in the register is a harness frame, not a board proof
 
 **Why this is here rather than in the closed rows.** The lock took no input (Q635, closed), hold through the indev (Q582, closed),

@@ -1,0 +1,7 @@
+# The 4 MB build: the smallest board's flash size and partition table, with the safe profile because the tree
+# carries no pin map for S3_supermini_madara yet. Used only to measure an image size against a 4 MB part.
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+CONFIG_ESPTOOLPY_FLASHSIZE="4MB"
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions_4mb.csv"
+CONFIG_HB_BOARD_SAFE_S3=y
