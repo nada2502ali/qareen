@@ -1034,9 +1034,15 @@ static void scene_handoff(lv_obj_t *parent)
      * workspace it now builds in: the body cannot be taller than the page that holds it, and asking for more than the
      * region has is how the fixture's frame failed on the one board where the region is smallest. */
     const int avail = hb_ui_workspace_height();
+    lv_obj_t *p = hb_app_panel(parent, "HANDOFF", (int16_t)(avail > 0 ? avail : row * 3));
+    /* The body is sized from the panel's own content area, not from the workspace: the panel spends its title
+     * row and its padding inside the same box, so a body as tall as the workspace put its bottom 5 px past the
+     * region's bottom and the fixture exited 4 on the board with the least room. */
+    lv_obj_update_layout(p);
+    int inner = (int)lv_obj_get_content_height(p);
+    if (inner <= 0) inner = avail > 0 ? avail : row * 3;
     int body_h = row * 3 - 8;
-    if (avail > 0 && body_h > avail) body_h = avail;
-    lv_obj_t *p = hb_app_panel(parent, "HANDOFF", (int16_t)body_h);
+    if (body_h > inner) body_h = inner;
     lv_obj_t *b = hb_app_body_h(p, (int16_t)body_h);
     hb_app_row(b, "Row one", "1", HB_C_TXT);
     hb_app_row(b, "Row two", "2", HB_C_TXT);
@@ -1058,8 +1064,11 @@ static void scene_body_only(lv_obj_t *parent)
     /* The body is the whole page - that is the fixture: a group that holds nothing else. So its height is the
      * workspace's, and three rows inside it is the overflow the scroll claim needs. */
     const int avail = hb_ui_workspace_height();
-    const int body_h = (avail > 0) ? avail : row * 3;
-    lv_obj_t *p = hb_app_panel(parent, "BODY ONLY", (int16_t)body_h);
+    lv_obj_t *p = hb_app_panel(parent, "BODY ONLY", (int16_t)(avail > 0 ? avail : row * 3));
+    lv_obj_update_layout(p);
+    int inner = (int)lv_obj_get_content_height(p);
+    if (inner <= 0) inner = (avail > 0) ? avail : row * 3;
+    const int body_h = inner;
     lv_obj_t *b = hb_app_body_h(p, (int16_t)body_h);
     hb_app_row(b, "Row one", "1", HB_C_TXT);
     hb_app_row(b, "Row two", "2", HB_C_TXT);
