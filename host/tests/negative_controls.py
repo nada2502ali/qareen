@@ -489,26 +489,27 @@ def break_rostate(root):
 
 def break_typed_gate(root):
     """The reader's cache keyed on the millisecond tick again (the N9 defect): the second indev lands on a later
-    tick than the first, polls again and gets nothing. The gate is a render run, so the copy is rebuilt."""
+    tick than the first, polls again and gets nothing. The gate is a render run, so the copy is rebuilt.
+
+    Only poll_once itself is replaced. The first version sliced from poll_once to encoder_read_cb, which is 150 lines
+    and holds scroll_focused, ring_at_edge and the HOLD arc as well - the plant deleted functions the rest of the file
+    calls, so the copy could not compile and the control raised instead of going red (Q679, Q681)."""
     rel = "components/qareen/src/ui/hb_input_indev.c"
     p = root / rel
     s = p.read_text(encoding="utf-8")
     a = s.index("static const hb_reader_out_t *poll_once(int who)")
-    b = s.index("static void encoder_read_cb")
+    b = s.index("\n}\n", a) + 3
     s = s[:a] + (
-        "static uint32_t s_last_tick;\n"
-        "static const hb_reader_out_t *poll_once(int who)\n{\n    (void)who;\n"
+        "static const hb_reader_out_t *poll_once(int who)\n"
+        "{\n    (void)who;\n    static uint32_t s_last_tick;\n"
         "    const uint32_t now = lv_tick_get();\n"
         "    if (!s_last_valid || now != s_last_tick) {\n"
         "        hb_input_state_t st;\n        hb_hal_input_poll(&st);\n        hb_reader_map(&st, &s_last);\n"
-        "        s_last_tick = now;\n        s_last_valid = true;\n    }\n    return &s_last;\n}\n\n"
-        # The host-only block between the two anchors declares s_last_enc_state and its accessor; the first version
-        # of this plant replaced that region without it, so the copy did not compile and the control raised instead
-        # of going red.
         "#ifdef HB_HOST_BUILD\n"
-        "static int s_last_enc_state;\n"
-        "int hb_input_indev_last_enc_state(void) { return s_last_enc_state; }\n"
-        "#endif\n\n") + s[b:]
+        "        if (s_last.key != HB_RK_NONE || s_last.ticks != 0) s_delivered++;\n"
+        "#endif\n"
+        "        s_last_tick = now;\n        s_last_valid = true;\n    }\n"
+        "    s_seen[who] = true;\n    return &s_last;\n}\n") + s[b:]
     p.write_text(s, encoding="utf-8")
     _rebuild_render(root)
 
