@@ -213,4 +213,4 @@ Q622 | feature | medium | the serial input backend reads the native USB CDC port
 Q629 | defect | small | the Wi-Fi Lab page draws the same mode word twice in one row, once boxed and once at the end of the line
 Q630 | defect | small | the copy gate could not see a word drawn in a badge, because the record files those words as rects and the gate read only the text list
 Q631 | defect | small | the launcher's state badge cannot carry UNPROVEN and draws a truncated UNPROV on every board; the fix is badge width, a layout decision on the sheet
-Q633 | defect | small | the terminal's caret is LVGL's own cursor bar in an empty field and reads as a stray mark; the fix is a widget style decision, not copy
+Q633 | defect | small | the terminal's caret is LVGL's own cursor bar in an empty field and reads as a stray mark, and the placeholder under it changes with the field's width, giving the narrow board the less useful sentence; both are widget and copy decisions that close when the empty field says one thing on every board
