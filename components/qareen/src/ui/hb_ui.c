@@ -205,6 +205,20 @@ static void back_in_group_set(lv_obj_t *o)
     s_back_in_group = o != NULL;
 }
 
+/* The page's own back control: a visible back control on the screen that is neither chrome chevron. Walked rather
+ * than looked up through one parent, because a sheet page is built on the screen above the app's own page, and asking
+ * the app page alone found only the header chevron the page was hiding. */
+static lv_obj_t *page_own_back(lv_obj_t *root, lv_obj_t *a, lv_obj_t *b)
+{
+    if (!root) return NULL;
+    if (lv_obj_has_flag(root, HB_BACK_TAG) && lv_obj_is_visible(root) && root != a && root != b) return root;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(root); i++) {
+        lv_obj_t *f = page_own_back(lv_obj_get_child(root, (int32_t)i), a, b);
+        if (f) return f;
+    }
+    return NULL;
+}
+
 static void back_follow_page(lv_obj_t *page)
 {
     /* A page that draws its own back control is the page's back. The chrome's chevron would be a second control for
@@ -212,9 +226,8 @@ static void back_follow_page(lv_obj_t *page)
      * because the page is built while the app opens and the shell shows its chrome afterwards, so a hide asked for by
      * the page was undone a moment later. The rule is asked of the page here, where every page passes, instead of
      * being a hide call each page has to place at the right moment: what a page draws decides, not when it asked. */
-    lv_obj_t *own = page ? tagged_back(page) : NULL;
-    const bool own_is_chrome = !own || own == tagged_back(s_bar) || own == tagged_back(s_app_header);
-    const bool page_has_back = !own_is_chrome;
+    lv_obj_t *own = page ? page_own_back(page, tagged_back(s_bar), tagged_back(s_app_header)) : NULL;
+    const bool page_has_back = own != NULL;
     if (s_bar) {
         lv_obj_t *sb = tagged_back(s_bar);
         if (sb) {
@@ -222,10 +235,16 @@ static void back_follow_page(lv_obj_t *page)
             else lv_obj_clear_flag(sb, LV_OBJ_FLAG_HIDDEN);
         }
     }
+    /* The page header's chevron is chrome too, and on a page that draws its own back row it is a second control for
+     * the same job. It is hidden here rather than left to the page's own chrome hide, because showing the app page
+     * clears the hidden flag on the page it shows, which is what put the chevron back on the BLE frame. */
+    lv_obj_t *hc = tagged_back(s_app_header);
     if (page_has_back) {
+        if (hc && hc != own) lv_obj_add_flag(hc, LV_OBJ_FLAG_HIDDEN);
         back_in_group_set(own);
         return;
     }
+    if (hc) lv_obj_clear_flag(hc, LV_OBJ_FLAG_HIDDEN);
     /* Q638: the back the group holds is whichever one the person can actually see. On the boards with a page header
      * that is the header's chevron; on the boards without one the shell's back is the strip chevron, and it used to
      * stay out of the group, so a press could not land on it and the drawn control was one that does not work. */
@@ -1974,4 +1993,13 @@ void hb_ui_mark_back(lv_obj_t *o, const char *where)
     if (!o) return;
     lv_obj_add_flag(o, HB_BACK_TAG);
     lv_obj_set_user_data(o, (void *)(where ? where : ""));
+    /* A page that marks its own back control has taken the job, so the chrome's chevrons go: two controls for one job
+     * on one glass is what check_back fails on, and the BLE page showed it - the page is built while the app opens,
+     * the shell shows its chrome a moment afterwards, and the hide the page asked for was undone. The rule sits here,
+     * where every page that draws its own control passes, instead of in each page's build order. back_follow_page
+     * puts the chrome back when the page it shows does not carry one of its own. */
+    lv_obj_t *sb = s_bar ? tagged_back(s_bar) : NULL;
+    if (sb && sb != o) lv_obj_add_flag(sb, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_t *hc = tagged_back(s_app_header);
+    if (hc && hc != o) lv_obj_add_flag(hc, LV_OBJ_FLAG_HIDDEN);
 }
