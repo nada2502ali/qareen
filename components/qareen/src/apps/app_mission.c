@@ -378,8 +378,8 @@ static void render(void)
 
     /* The answer to a press, on whatever page the press happened on. The action bar is on every page, so TOKEN can be
      * pressed from any of them, and the notes lived on the owner page only for one build - which meant a press from
-     * STATE, COUNTS, RECORD or CAVEAT drew nothing at all, the dead end Q478 closed coming back one page over. */
-    /* Q478 closed: a refused install used to answer with a log line and a redraw, so the person tapping
+     * STATE, COUNTS, RECORD or CAVEAT drew nothing at all, the dead end Q478 names coming back one page over. */
+    /* Q478: a refused install used to answer with a log line and a redraw, so the person tapping
      * Install saw the identical screen whether the token was refused or nothing happened. A
      * failure with no sentence and no action is a dead end; this one says what happened and what
      * to do next, and it clears when an install succeeds. */
