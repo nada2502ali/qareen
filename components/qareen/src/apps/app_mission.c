@@ -4,6 +4,7 @@
 #include "hb_hal.h"
 #include "hb_evidence.h"
 #include "hb_gate.h"
+#include "hb_effect.h"
 #include "hb_trust.h"
 #include "hb_sys.h"
 #include "hb_config.h"
@@ -500,6 +501,7 @@ typedef struct {
     const char *case_id;
     unsigned records;
     unsigned refusals;
+    unsigned effects;
     const char *scope_id;
     const char *operator_name;
     const char *token_id;
@@ -513,12 +515,14 @@ static size_t note_build(char *out, size_t cap, const hb_mission_observed_t *o)
                            "case: %s\n"
                            "records in the chain: %u\n"
                            "gate refusals so far: %u\n"
+                           "effects recorded: %u\n"
                            "scope: %s\n"
                            "operator: %s\n"
                            "token: %s\n"
                            "conduct: not stated - this record carries what the device observed; a claim about what "
                            "the operator did is the operator's to make\n",
                            o->case_id && o->case_id[0] ? o->case_id : "none", o->records, o->refusals,
+                           o->effects,
                            o->scope_id && o->scope_id[0] ? o->scope_id : "none",
                            o->operator_name && o->operator_name[0] ? o->operator_name : "none",
                            o->token_id && o->token_id[0] ? o->token_id : "none");
@@ -541,6 +545,7 @@ static void evidence_cb(lv_event_t *e)
         .case_id = hb_evidence_case(),
         .records = (unsigned)hb_evidence_count(),
         .refusals = (unsigned)hb_gate_refusals(),
+        .effects = (unsigned)hb_effect_recorded_count(),
         .scope_id = sc ? sc->id : "",
         .operator_name = sc ? sc->operator_name : "",
         .token_id = sc ? sc->token_id : "",

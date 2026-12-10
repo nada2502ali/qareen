@@ -139,26 +139,26 @@ some. A fast turn that silently counts as one detent is a fail.
 
 ---
 
-## The 4 MB build - the measured image size on the smallest part
+## The 4 MB class - the measured image size on a 4 MB part
 
 Not a hardware entry: this one is measured, on a compiler. `sdkconfig.4mb` plus `partitions_4mb.csv` builds the tree
-for a 4 MB part, and the result is **1,738,832 bytes** - and this number is the safe-S3 profile with no panel driver, not the madara build
-(build4/qareen.bin, 4 MB flash, A/B table with 2,031,616-byte slots). Against the smallest board's slot that is
-292,784 bytes of headroom today, and 30,640 bytes of headroom after the 262,144-byte growth budget the image-fit gate
-refuses on - the second number is what is left once the budget is spent, not headroom in its own right. Both are to
-be replaced with the board's own figures when its pin map lands and the board build runs.
+for a 4 MB part - A/B, no storage volume, two slots of 2,031,616 bytes - and the result is **1,738,880 bytes**
+(build4/qareen.bin). That leaves 292,736 bytes of headroom today, and 30,592 bytes of headroom after the
+262,144-byte growth budget the image-fit gate refuses on; the second number is what is left once the budget is
+spent, not headroom in its own right.
 
-What this is not: a build of S3_supermini_madara, because the tree carries no pin map for that board - the number is
-the generic safe profile, and the board's own build is the one that closes the question.
+**What this is not.** It is not a build of the board the table calls `S3_supermini_madara`, and the number must not be
+read as one. It is the 4 MB class, built with the generic safe-S3 profile and no panel driver, and it says what a
+4 MB A/B device has room for. The board's own build needs a pin map that the hardware cannot currently supply: see
+Q650 for the conflict, and the two figures above are to be replaced with the board's own when that is settled.
 
-The vendor source, cited the way the T-Embed manifest cites its own: `eakse/ESP32S3_SUPERMINI_PINOUT`,
-`src/ESP32S3_SUPERMINI_PINOUT.h` at commit `a94ed13e73ba958b9ee5d21956c083481f51f938` (2025-10-02), which states it is
-based on espboards.dev/esp32/esp32-s3-super-mini. What that file contains is the finding: it is a list of pins to
-avoid - strapping (3, 45, 46), the flash and PSRAM lines (9-14, 33-38, 47, 48) and JTAG (39-41) - and nothing else.
-The board carries no panel, no encoder, no keypad and no I2C device of its own, so a Qareen profile for it is the
-safe profile plus that avoid-list, not a pin map of peripherals that do not exist. The board's identity as the
-ESP32-S3 SuperMini is the one thing not yet established from a source in this tree, and it is why no manifest has
-been written: a guessed profile ships, an absent one blocks the build.
+**What the numbers are attributed to.** The flash size and the vendor partition table behind the 4 MB row come from
+BruceDevices/firmware at commit `2b6ba4d`: `boards/S3_supermini_madara/S3_supermini_madara.ini`, verified
+byte-identical by sha256 against the research copy, with `custom_4Mb_full.csv` at the repo root at the same commit.
+So the figures are attributed to a file. The hardware is not: "Madara" appears twice in that tree - the DEVICE_NAME
+line and a commented environment list at platformio.ini:98 - with no vendor link, no board README and no board JSON,
+and the pin assignment in that ini contradicts the module pinout (Q650). A number attributed to a file whose board
+cannot be identified is a 4 MB number, not that board's number.
 
 ## Q644 - every input-path row in the register is a harness frame, not a board proof
 

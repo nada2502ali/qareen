@@ -20,6 +20,10 @@ void hb_effect_proof_set(hb_effect_proof_t *p, bool proved, const char *kind, co
 
 /* Q448 closed: the body of the record, as a pure function over the fields. Compiled on the host as well as the
  * device, so a suite can assert what a record says field by field instead of grepping the call sites. */
+/* How many outcome records this boot has written; the mission page's record carries it. Defined here so the
+ * writer below can count, and read by the page through hb_effect_recorded_count(). */
+static uint32_t s_recorded;
+
 static uint32_t s_drops[HB_EFFECT_DROP_COUNT];
 
 uint32_t hb_effect_record_drops(hb_effect_drop_t why)
@@ -138,9 +142,16 @@ static hb_result_t write_record(hb_effect_t e, uint32_t target_ip_be, const char
         HB_LOGE("effect", "outcome record not written: %s", hb_result_name(r));
         return r;
     }
+    s_recorded++;
     return HB_OK;
 }
 #endif
+
+/* How many outcome records this boot has actually written. The mission page's record carries it, because "what
+ * the device observed" includes what it did, and a reader counting effects in the chain should not have to take the
+ * page's word for the number. A duplicate (the same bytes already recorded) is not a second record and is not
+ * counted. */
+uint32_t hb_effect_recorded_count(void) { return s_recorded; }
 
 /* Q146: an action that happened WITHOUT passing the gate - the recovery console's restart,
  * which exists for the case where the device cannot verify itself and therefore has no gate

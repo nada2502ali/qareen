@@ -5,7 +5,11 @@ The press used to write "operator note: passive survey, no active testing perfor
 cannot know that: a person who transmitted could press it afterwards and the trail would say, with the standing of
 a record the device wrote, that they did not. The record now carries the case, how many records the chain holds,
 how many refusals the gate has answered, and which scope and operator the token names - and says plainly that it
-makes no claim about conduct.
+makes no claim about conduct, and - the 2026-12-10 decision - it carries the scope id in force, the effects this
+device has recorded, and the count of denied actions.
+
+The effects count reads zero in the harness: there is no card there, so no outcome record is written, and a zero
+that says so is the true number rather than a placeholder.
 
 This reads the body the page handed to the writer, through the harness, and asserts on that body. The bytes on a
 card are the writer's business and are covered by host/tests/test_evidence.c.
@@ -18,7 +22,8 @@ import sys
 ROOT = os.environ.get("QAREEN_ROOT", ".")
 RENDER = os.path.join(ROOT, "host/render/render")
 BANNED = ["passive survey", "no active testing", "operator note:", "did not transmit", "no testing performed"]
-WANTED = ["observed by this device", "case:", "records in the chain:", "gate refusals so far:", "conduct: not stated"]
+WANTED = ["observed by this device", "case:", "records in the chain:", "gate refusals so far:",
+          "effects recorded:", "conduct: not stated"]
 problems = []
 
 
