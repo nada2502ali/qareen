@@ -286,6 +286,25 @@ def break_repaint(root):
     _sub(root, "components/qareen/src/ui/hb_input_indev.c", "    data->enc_diff = o->ticks;", "    data->enc_diff = 0;")
 
 
+def break_proofs_can_fail(root):
+    """A closed row whose proof command names a script that cannot come back red: a script with no exit path but
+    zero, and a close that cites it."""
+    (root / "host/tests/plant_always_zero.py").write_text('print("ok")\n', encoding="utf-8")
+    c = root / "docs/AUDIT/closes.tsv"
+    c.write_text(c.read_text(encoding="utf-8") + "9999\tabc1234\ta planted row\tfixed\tpython3 host/tests/plant_always_zero.py\thost only\t-\trule\n",
+                 encoding="utf-8")
+
+
+def break_terminal_filed_name(root):
+    """The terminal's records filed under another name than 'terminal'."""
+    _sub(root, "components/qareen/src/apps/app_terminal.c", 'hb_evidence_write("terminal", rec', 'hb_evidence_write("termx", rec')
+
+
+def break_terminal_no_boot(root):
+    """The boot id dropped from the record, so two boots' first runs are the same bytes."""
+    _sub(root, "components/qareen/src/apps/app_terminal.c", "(boot %08lx, uptime", "(bt %08lx, uptime")
+
+
 def break_auth_record(root):
     """The authorisation record's write result discarded (the count-before-append row2)."""
     _sub(root, "components/qareen/src/core/hb_app.c",
@@ -663,6 +682,8 @@ CONTROLS = {
     "check_rostate.py": {"fix": None, "break": break_rostate},
     "check_lock_back.py": {"fix": None, "break": break_lock_back},
     "check_web_refusals.py": {"fix": None, "break": break_web_refusals},
+    "check_proofs_can_fail.py": {"fix": None, "break": break_proofs_can_fail},
+    "check_terminal_record.py": {"fix": None, "break": [break_terminal_filed_name, break_terminal_no_boot], "build": True},
     "check_app_list.py": {"fix": None, "break": break_app_list},
     "check_doc_counts.py": {"fix": None, "break": break_doc_counts},
     "check_boot_steps.py": {"fix": None, "break": [break_boot_literal, break_boot_print]},
