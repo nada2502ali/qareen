@@ -2726,8 +2726,25 @@ int main(int argc, char **argv)
                 if (SCENES[i].app[0] == '\x01') {
                     if (SCENES[i].app[1] == 'h') scene_handoff();
                     else scene_body_only();
+                    /* Rule 30, the owner's clause: a fixture must assert that it opened the scene it names. Both
+                     * fixtures build a body, so a fixture with no body after its own build did not build. */
+                    if (hb_app_body_last() == NULL) {
+                        printf("FAIL scene '%s' names a fixture and built no body - the page on the frame is not the "
+                               "page the line will name\n", SCENES[i].name);
+                        failed++;
+                    }
                 }
-                else hb_ui_open_app(SCENES[i].app);
+                else {
+                    hb_ui_open_app(SCENES[i].app);
+                    /* Rule 30: a scene that names an app has to be the page that app opened. A name no app answers
+                     * leaves the previous page up, and the frame then reports that page under this scene's name - which
+                     * is exactly how 91-body-only measured the home screen for two runs. */
+                    if (strcmp(hb_ui_current_app(), SCENES[i].app) != 0) {
+                        printf("FAIL scene '%s' names app '%s' and the page that drew is '%s'\n", SCENES[i].name,
+                               SCENES[i].app, hb_ui_current_app());
+                        failed++;
+                    }
+                }
             }
             /* Q460 closed: the control surface is created once the page it types into exists, so the keys are not eaten by
              * the transition that opens it. The surface is the one the board's manifest declares, read from the
