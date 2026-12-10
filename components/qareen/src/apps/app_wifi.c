@@ -1,5 +1,6 @@
 #include <stdlib.h>
 #include "hb_apps.h"
+#include "hb_perm.h"
 #include "hb_hal.h"
 #include "hb_effect_id.h"
 #include "hb_task.h"
@@ -382,7 +383,11 @@ static void chart_cb(lv_event_t *e)
 
 static lv_obj_t *view(lv_obj_t *parent)
 {
-    s_box = hb_appbox_begin(parent, mode_chip(), "wifi");
+    /* The scope slot says what this app may touch, which is the permission it declares
+     * (HB_PERM_NET_READ, app_wifi.c:517), not what the radio is doing - the mode lives in
+     * the state label, which hb_appbox draws on every panel. Passing mode_chip() here drew
+     * the same word in two slots on a wide row (Q629, closed). */
+    s_box = hb_appbox_begin(parent, hb_perm_name(HB_PERM_NET_READ), "wifi");
     lv_obj_t *body = hb_appbox_body(s_box);
 
     // The chart sits at the top of the content region and can be switched off

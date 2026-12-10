@@ -328,7 +328,7 @@ static inline const char *hb_claim_axes(const hb_claim_t *c, char *buf, size_t n
          *
          * And the decision line is drawn only where it says something the state chip does not: the chip already
          * names the state (UNPROVEN, REFUSED, ...), so a page whose decision word is the same word printed the fact
-         * twice, which is the shape Q629 is about. Where the two differ - a GATED decision under an UNPROVEN chip -
+         * twice, which is the shape Q629 (closed) is about. Where the two differ - a GATED decision under an UNPROVEN chip -
          * the line earns its place and stays. */
         const char *chip = hb_cap_state_name(hb_claim_state(c));
         const char *dec = hb_decision_name(c->decision);

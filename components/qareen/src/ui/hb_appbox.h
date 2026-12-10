@@ -83,6 +83,8 @@ void hb_appbox_set_value(lv_obj_t *box, const char *key, const char *value);
 const char *hb_appbox_get_value(lv_obj_t *box, const char *key);
 const char *hb_appbox_get_state(lv_obj_t *box);
 const char *hb_appbox_get_footer(lv_obj_t *box);
+/* The word in the scope slot (Q629, closed): what the box may touch, never what it is doing. */
+const char *hb_appbox_get_scope(lv_obj_t *box);
 /* The box the last app built, and its n-th option row, so a harness can press one. */
 lv_obj_t *hb_appbox_current(void);
 lv_obj_t *hb_appbox_option(lv_obj_t *box, uint8_t i);

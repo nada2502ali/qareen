@@ -17,6 +17,11 @@ static lv_obj_t *s_last_box;
 
 typedef struct {
     lv_obj_t *box, *strip, *strip2, *body, *opts, *counter, *footer, *state;
+    /* Q629 (closed): the strip has two slots that mean different things - the scope chip says
+     * what the box may touch, the state label says what it is doing now. They are
+     * kept apart here so the fit rule can drop the scope and never the state. */
+    lv_obj_t *scope_chip, *axes;
+    const char *scope_text;
     int32_t box_h, opts_h, strip_h;
     uint8_t n_rules;
     uint8_t row_h;
@@ -194,6 +199,7 @@ lv_obj_t *hb_appbox_begin(lv_obj_t *parent, const char *scope, const char *icon_
      * page header (a 135 px Cardputer) the strip is the only place the name, the
      * claim and the three axes can live, so it carries them and takes two lines.
      * One owner per fact, chosen by panel. */
+    c->scope_text = scope;
     const bool in_box = hb_ui_header_in_box();
     const lv_font_t *f_micro = hb_font_for_cell(g.face->micro.cell_h);
     const lv_font_t *f_body = hb_font_for_cell(g.face->body.cell_h);
@@ -233,7 +239,7 @@ lv_obj_t *hb_appbox_begin(lv_obj_t *parent, const char *scope, const char *icon_
          * half said. A measured budget is what keeps it on. */
         int32_t used = 0;
         if (scope && scope[0]) {
-            chip(r1, scope, HB_C_TXT2, HB_C_LINE, f_micro, (lv_coord_t)lh_body);
+            c->scope_chip = chip(r1, scope, HB_C_TXT2, HB_C_LINE, f_micro, (lv_coord_t)lh_body);
             used += text_width(scope, f_micro) + 10 + 4;
         }
         chip(r1, hb_ui_app_chip_text(), hb_ui_app_chip_color(), hb_ui_app_chip_color(), f_micro,
@@ -241,6 +247,17 @@ lv_obj_t *hb_appbox_begin(lv_obj_t *parent, const char *scope, const char *icon_
         used += text_width(hb_ui_app_chip_text(), f_micro) + 10 + 4;
         const int32_t row_w = (int32_t)W - 2 * (int32_t)(pad + 1) - 4;
         int32_t title_w = row_w - used;
+        /* The name is the one fact on this line a person cannot infer from the others, so
+         * the scope chip gives way before the name is cut: a box that reads "Wi-Fi ..." to
+         * say what it may touch has traded the subject for the qualifier (Q629, closed). */
+        if (c->scope_chip) {
+            const int32_t need = text_width(hb_ui_app_title_text(), f_micro);
+            if (title_w < need && title_w < row_w - 24) {
+                lv_obj_add_flag(c->scope_chip, LV_OBJ_FLAG_HIDDEN);
+                used -= text_width(scope, f_micro) + 10 + 4;
+                title_w = row_w - used;
+            }
+        }
         if (title_w < 24) title_w = 24;
         lv_obj_t *title = hb_label(r1, hb_ui_app_title_text(), HB_C_TXT, f_micro);
         lv_obj_set_width(title, (lv_coord_t)title_w);
@@ -280,7 +297,12 @@ lv_obj_t *hb_appbox_begin(lv_obj_t *parent, const char *scope, const char *icon_
          * the footer (READY / SCANNING), so nothing is hidden by dropping it here. */
         c->state = hb_label(r2, "", HB_C_TXT2, f_micro);
         lv_obj_set_style_pad_left(c->state, 4, 0);
-        if (hb_ui_header_in_box()) lv_obj_add_flag(c->state, LV_OBJ_FLAG_HIDDEN);
+        c->axes = ax;
+        /* The state label is not hidden on this branch. It used to be, on the reading
+         * that the box's own chip said the same thing - and it did, because the app
+         * had put its mode in the scope slot. With the scope slot carrying scope, the
+         * state is the only place the mode is said, so it stays and the scope is what
+         * gives way when the row cannot hold both (Q629, closed). */
     } else {
         lv_obj_set_flex_flow(strip, LV_FLEX_FLOW_ROW);
         lv_obj_set_flex_align(strip, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
@@ -289,7 +311,7 @@ lv_obj_t *hb_appbox_begin(lv_obj_t *parent, const char *scope, const char *icon_
         if (icon_key && icon_key[0])
             hb_icon(strip, hb_icon_from_key(icon_key), small ? 8 : 16, HB_C_TXT2);
 
-        if (scope && scope[0]) chip(strip, scope, HB_C_TXT2, HB_C_LINE, f_micro, (lv_coord_t)strip_h - 2);
+        if (scope && scope[0]) c->scope_chip = chip(strip, scope, HB_C_TXT2, HB_C_LINE, f_micro, (lv_coord_t)strip_h - 2);
 
         /* Fixture data says so on the frame. A value that came from a test
          * harness and a value that came from a radio look identical on a screen,
@@ -300,9 +322,10 @@ lv_obj_t *hb_appbox_begin(lv_obj_t *parent, const char *scope, const char *icon_
 
         c->state = hb_label(strip, "", HB_C_TXT2, f_micro);
         lv_obj_set_style_pad_left(c->state, 4, 0);
-        // 170 px holds an icon, a scope chip and one word; a second word is what
-        // pushed the strip into itself, so on a narrow panel the state goes first.
-        if (W < 240) lv_obj_add_flag(c->state, LV_OBJ_FLAG_HIDDEN);
+        // The state used to go first on a narrow panel. It is the mode, and a lab that
+        // does not say it is only listening is worse than one that does not say what it
+        // may touch, so the scope chip is the one that gives way now - by measurement,
+        // in strip_fit, not by a width comparison here (Q629, closed).
     }
 
     /* Two rules are chrome, and on a 135 px panel two rules plus their gaps are
@@ -678,10 +701,53 @@ const char *hb_appbox_get_state(lv_obj_t *box)
     return (c && c->state) ? lv_label_get_text(c->state) : "";
 }
 
+/* What the box says it may touch, for the frame record: the slot's own word, not a
+ * drawing of it, so a check can read the slot on every board (Q629, closed). */
+const char *hb_appbox_get_scope(lv_obj_t *box)
+{
+    box_ctx_t *c = ctx_of(box);
+    return (c && c->scope_text) ? c->scope_text : "";
+}
+
 const char *hb_appbox_get_footer(lv_obj_t *box)
 {
     box_ctx_t *c = ctx_of(box);
     return (c && c->footer) ? lv_label_get_text(c->footer) : "";
+}
+
+/* Q629 (closed): the scope gives way, the mode does not.
+ *
+ * The strip has two slots: the scope chip (what the box may touch - LOCAL, Network read)
+ * and the state label (what it is doing now - RX ONLY, STA). They were one slot's worth of
+ * room and the app had filled both with its mode, so the mode was drawn twice where the
+ * row was wide and once where the row was narrow. The rule written here is the one that
+ * replaces both width tests: measure the two against the row they are drawn in, and if
+ * they do not fit together the scope chip is hidden. A lab that does not say it is only
+ * listening is worse than one that does not say what it may touch, so the mode is the fact
+ * that stays, on every panel. */
+static void strip_fit(box_ctx_t *c)
+{
+    if (!c || !c->state) return;
+    const char *st = lv_label_get_text(c->state);
+    if (!st || !st[0]) return;
+    const lv_font_t *f = lv_obj_get_style_text_font(c->state, 0);
+    const int32_t state_w = text_width(st, f);
+    lv_obj_clear_flag(c->state, LV_OBJ_FLAG_HIDDEN);
+    if (c->axes) {
+        /* The two-line strip: the axes takes what the mode leaves. It is a share of the
+         * row measured against the mode, not 82% chosen once. */
+        const int32_t avail = (int32_t)lv_obj_get_content_width(c->axes) +
+                              (int32_t)lv_obj_get_width(c->axes);
+        int32_t ax_w = avail - state_w - 6;
+        if (ax_w < 24) ax_w = 24;
+        lv_obj_set_width(c->axes, (lv_coord_t)ax_w);
+        return;
+    }
+    if (!c->scope_chip) return;
+    const int32_t avail = (int32_t)lv_obj_get_content_width(c->strip);
+    int32_t need = (int32_t)lv_obj_get_width(c->scope_chip) + 4 + state_w;
+    if (need > avail) lv_obj_add_flag(c->scope_chip, LV_OBJ_FLAG_HIDDEN);
+    else lv_obj_clear_flag(c->scope_chip, LV_OBJ_FLAG_HIDDEN);
 }
 
 void hb_appbox_set_state(lv_obj_t *box, const char *text, uint32_t color)
@@ -690,6 +756,8 @@ void hb_appbox_set_state(lv_obj_t *box, const char *text, uint32_t color)
     if (!c || !c->state) return;
     lv_label_set_text(c->state, text ? text : "");
     lv_obj_set_style_text_color(c->state, hb_hex(color), 0);
+    lv_obj_update_layout(c->box);
+    strip_fit(c);
 }
 
 int hb_appbox_height(lv_obj_t *box)

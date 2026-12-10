@@ -3,7 +3,7 @@
 
 The page said "RX ONLY" and "Passive: listen only" over a Join option that associates and transmits. A sentence the
 device cannot support, next to the control that falsifies it, is worse than no sentence: it is the page telling the
-operator they transmitted nothing. Q629: the short footer form restated the chip in other words and dropped the
+operator they transmitted nothing. Q629 (closed): the short footer form restated the chip in other words and dropped the
 fact the long sentence carried, so the listening state is pinned on the fact ("nothing sent") and not on the restatement.
 
 This reads the frame twice, through the harness's own fixtures: once as a device that has only listened, once as a
