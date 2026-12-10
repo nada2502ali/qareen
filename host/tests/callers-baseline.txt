@@ -13,7 +13,6 @@ hb_size_class_for  components/qareen/boards/hb_board_profile.c  no caller found 
 hb_size_class_name  components/qareen/boards/hb_board_profile.c  no caller found at the gate's first run
 hb_hal_host_unused  components/qareen/interfaces/hb_hal_host.c  found by the one-line-body parser fix (Q257); not yet wired or deleted
 hb_hal_input_serial_counts  components/qareen/interfaces/hb_hal_input_serial.c  the three counters the serial suite reads (Q622); a frame reads them once a board declares the serial surface
-hb_hal_input_serial_feed  components/qareen/interfaces/hb_hal_input_serial.c  the seam host/tests/test_serial_input.c and the harness feed bytes through (Q622); a device build fills the same ring from the USB CDC task
 hb_hal_pin_free  components/qareen/interfaces/hb_hal_pins.c  no caller found at the gate's first run
 hb_hal_pin_release  components/qareen/interfaces/hb_hal_pins.c  no caller found at the gate's first run
 hb_hal_pin_role_exists  components/qareen/interfaces/hb_hal_pins.c  no caller found at the gate's first run
