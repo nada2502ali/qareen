@@ -455,7 +455,7 @@ void hb_screen_home_build(lv_obj_t *parent)
          * The page number stays because it is useful; the input name is the part that has to be true. */
         const char *tw = hb_sheet_turn_word();
         const bool no_reader = strstr(tw, "NONE") != NULL;
-        if (s_pages < 2 || no_reader) snprintf(turn, sizeof turn, "%s", "TURN NONE");
+        if (s_pages < 2 || no_reader) snprintf(turn, sizeof turn, "%s", "NONE");
         else snprintf(turn, sizeof turn, "%s PAGE %u", tw[0] == 'A' ? "ARROWS" : "TURN",
                       (unsigned)((s_page + 1) % s_pages + 1));
         const char *acts[3] = { "NO BACK", "PRESS OPEN", turn };
@@ -531,13 +531,15 @@ const char *hb_sheet_turn_word(void)
     /* The board's declaration, not the reader that exists at this instant: a page is built before the input device is
      * attached, so asking the reader here answered "none" on every board and every footer would have said TURN. */
     const hb_board_profile_t *p = hb_profile_active();
-    if (!p) return "TURN MOVE";
+    /* One word, the input's name and nothing else: a footer cell says TURN, ARROWS or NONE, and what the
+     * input does with it belongs in the middle cell or the label above. */
+    if (!p) return "TURN";
     switch (p->input) {
     case HB_INPUT_ENCODER:
-    case HB_INPUT_TRACKBALL:       return "TURN MOVE";      /* the rotary reader: a detent, or a roll */
+    case HB_INPUT_TRACKBALL:       return "TURN";      /* the rotary reader: a detent, or a roll */
     case HB_INPUT_KEYBOARD_I2C:
-    case HB_INPUT_KEYBOARD_MATRIX: return "ARROWS MOVE";    /* the keypad reader: NEXT and PREV are the arrow keys */
-    default:                       return "TURN NONE";      /* no reader on this board, so nothing turns the ring */
+    case HB_INPUT_KEYBOARD_MATRIX: return "ARROWS";    /* the keypad reader: NEXT and PREV are the arrow keys */
+    default:                       return "NONE";      /* no reader on this board, so nothing turns the ring */
     }
 }
 int hb_sheet_head_h(void) { return LC_HEAD_H + 2; }
