@@ -32,6 +32,18 @@ the firmware has to become, and a screen that cannot be drawn this way because
 the tree lacks the capability says so on its own glass rather than changing the
 drawing.
 
+## The law this sheet is drawn under
+
+An element's size is fixed by what a person can read on the device, not by how much room the panel has. Text does not
+get smaller to fit a smaller screen, icons do not shrink, and padding does not collapse. What changes from panel to
+panel is how many pages a set of elements takes: a 240x135 panel gets more pages, not denser ones, and a 320x240 panel
+gets fewer, with the extra width going to the card rather than to the type. The count line on every screen states that
+truth, and it is derived from the panel it is drawn on rather than typed into the drawing. This holds for all
+thirty-five screens and for every screen added after them, and it is the rule most likely to be broken first by
+whoever draws screen thirty-six. The app pages will hit it harder than the launcher: Wi-Fi at sixteen objects on
+240x135 is not a page but a set of pages, so that screen is drawn on the Cardputer first, because a page that works on
+the smallest panel works on the others and the reverse is how a page gets drawn three times.
+
 ## Where the tree deviates, and why
 
 One line each. A screen that cannot be drawn exactly as the sheet draws it says so here, with the reason, rather
