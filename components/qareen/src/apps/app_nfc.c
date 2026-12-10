@@ -220,6 +220,10 @@ static void page_fill(void)
         if (g) lv_group_add_obj(g, back);
     }
 
+    /* The ring starts on the press, not on the way out: the page has one thing a press does, and a person who presses
+     * without turning first should poll, not leave. The back row is still in the group and one turn away. */
+    if (g) lv_group_focus_obj(poll);
+
     /* The sheet's footer is EXIT / PRESS NONE / TURN. The press is named because it does something; the turn is dead
      * on a page with nothing but two rows and one press on it, so it says so. */
     const char *acts[3] = { "END = BACK", "PRESS POLL", "TURN NONE" };
