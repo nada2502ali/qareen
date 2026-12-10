@@ -47,27 +47,36 @@ jobs:
         # disagree. site/stamp.py refuses anything that is not a version, which is what keeps a
         # manual dispatch on a branch from stamping "main" into a release page.
         #
-        # One board today, because one board profile is in the firmware. A second board is a row
-        # in site/boards.json, a manifest beside it, and one more fetch here: site/README.md.
+        # The classes fetched are the ones site/boards.json declares, so a new board adds a row and a
+        # manifest and no fetch here: site/README.md.
         run: |
           set -euo pipefail
-          board=t-embed-cc1101
-          dest="site/boards/$board"
+          ver=""
+          assets="$(mktemp -d)"
           if [ "${GITHUB_REF_TYPE:-}" = "tag" ]; then
             ver="${GITHUB_REF_NAME#v}"
-            # A bare curl failure reads as a broken download. The usual cause is that the build
-            # workflow has not published this tag's release yet, so name that instead of the file.
-            if ! curl -fsSL -o "$dest/qareen-factory.bin" \
-              "${{ github.server_url }}/${{ github.repository }}/releases/download/${GITHUB_REF_NAME}/qareen-factory.bin"; then
-              echo "::error::there is no qareen-factory.bin at release ${GITHUB_REF_NAME}. The build workflow publishes that release, so this run came before build finished or build failed. Re-run this workflow once the release exists."
-              exit 1
-            fi
-            test -s "$dest/qareen-factory.bin"
-            python3 site/stamp.py "$dest/manifest.json" "$ver"
+            # One image per flash class, because the partition table is compiled in: the release
+            # carries qareen-factory-16mb.bin, -8mb.bin and -4mb.bin, and site/boards.json says which
+            # class each board is. deploy_map.py then places each board's own image and refuses a file
+            # whose header names a different class. Fetching one board's image here and copying it for
+            # the rest is how a 16 MB image would reach an 8 MB board: the two differ by sixteen bytes.
+            for mb in $(python3 -c 'import json;print(" ".join(sorted({str(b["flash_mb"]) for b in json.load(open("site/boards.json"))["boards"] if b.get("status")=="available"}, key=int)))'); do
+              # A bare curl failure reads as a broken download. The usual cause is that the build
+              # workflow has not published this tag's release yet, so name that instead of the file.
+              if ! curl -fsSL -o "$assets/qareen-factory-${mb}mb.bin" \
+                "${{ github.server_url }}/${{ github.repository }}/releases/download/${GITHUB_REF_NAME}/qareen-factory-${mb}mb.bin"; then
+                echo "::error::there is no qareen-factory-${mb}mb.bin at release ${GITHUB_REF_NAME}. The build workflow publishes one image per flash class with that tag, so this run came before build finished or build failed. Re-run this workflow once the release exists."
+                exit 1
+              fi
+            done
+            python3 site/deploy_map.py "$assets" "$ver"
+            # stamp.py refuses a version that is not one, which is what keeps a manual dispatch on a
+            # branch from stamping "main" into a release page.
+            for m in site/boards/*/manifest.json; do python3 site/stamp.py "$m" "$ver"; done
           else
             echo "::warning::not a tag: publishing with the manifest's own version and no image beside it."
           fi
-          ls -l "$dest"
+          ls -l site/boards/*/
 
       - uses: actions/upload-pages-artifact@v3
         with:

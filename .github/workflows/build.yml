@@ -71,14 +71,26 @@ jobs:
             --flash_mode dio --flash_freq 80m --flash_size ${{ matrix.mb }}MB @flash_args
           ls -l qareen-factory-${{ matrix.mb }}mb.bin qareen.bin
 
+      - name: Name every image for the flash class it is for
+        shell: bash
+        # Three rows build the same board for three partition tables, and each row wrote qareen.bin,
+        # bootloader.bin and partition-table.bin under those names. The release job then had three
+        # files called qareen.bin in one directory: the tag's first publish uploaded one and stopped
+        # with "Not Found ... delete-a-release-asset", because it tried to replace a duplicate the
+        # API had never been given. A class is part of an image's name here, not a folder nobody sees.
+        run: |
+          mkdir -p dist
+          mb=${{ matrix.mb }}
+          cp build/qareen-factory-${mb}mb.bin "dist/qareen-factory-${mb}mb.bin"
+          cp build/qareen.bin "dist/qareen-${mb}mb.bin"
+          cp build/bootloader/bootloader.bin "dist/bootloader-${mb}mb.bin"
+          cp build/partition_table/partition-table.bin "dist/partition-table-${mb}mb.bin"
+          ls -l dist
+
       - uses: actions/upload-artifact@v4
         with:
           name: qareen-${{ env.QAREEN_VER }}-${{ matrix.mb }}mb
-          path: |
-            build/qareen-factory-${{ matrix.mb }}mb.bin
-            build/qareen.bin
-            build/bootloader/bootloader.bin
-            build/partition_table/partition-table.bin
+          path: dist/*.bin
 
   release:
     needs: build
