@@ -734,12 +734,17 @@ static void strip_fit(box_ctx_t *c)
     const int32_t state_w = text_width(st, f);
     lv_obj_clear_flag(c->state, LV_OBJ_FLAG_HIDDEN);
     if (c->axes) {
-        /* The two-line strip: the axes takes what the mode leaves. It is a share of the
-         * row measured against the mode, not 82% chosen once. */
-        const int32_t avail = (int32_t)lv_obj_get_content_width(c->axes) +
-                              (int32_t)lv_obj_get_width(c->axes);
+        /* The two-line strip: the axes takes what the mode leaves. It is a share of the row
+         * measured against the mode, not 82% chosen once. The row is the axes label's own
+         * parent - measuring the label against itself gives its current width plus its
+         * current width, which is how the first version of this set a 17 000 px label. */
+        lv_obj_t *row = lv_obj_get_parent(c->axes);
+        if (!row) return;
+        const int32_t avail = (int32_t)lv_obj_get_content_width(row);
+        if (avail <= 0) return;
         int32_t ax_w = avail - state_w - 6;
         if (ax_w < 24) ax_w = 24;
+        if (ax_w > avail) ax_w = avail;
         lv_obj_set_width(c->axes, (lv_coord_t)ax_w);
         return;
     }
