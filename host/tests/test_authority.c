@@ -81,7 +81,7 @@ int main(void)
           eval(HB_EFFECT_SCOPED_APP, HB_AUTH_SCOPE_TOKEN) == HB_GATE_ALLOW);
     check("the management token is accepted on the card write",
           eval(HB_EFFECT_CARD_WRITE, HB_AUTH_MANAGEMENT_TOKEN) == HB_GATE_ALLOW);
-    /* Q591: the card write's set is presence and the management token (D140). An engagement's token no
+    /* Q591 closed: the card write's set is presence and the management token (D140). An engagement's token no
      * longer reaches it, and this fires if it is ever put back without the decision being reopened. */
     check("the scope token is refused on the card write, whose set is presence and the management token",
           eval(HB_EFFECT_CARD_WRITE, HB_AUTH_SCOPE_TOKEN) == HB_GATE_REFUSED_AUTHORITY);
@@ -112,7 +112,7 @@ int main(void)
         check("the same inputs with a scope token are refused as the wrong authority for this effect",
               hb_gate_eval(HB_EFFECT_CARD_WRITE, &in) == HB_GATE_REFUSED_AUTHORITY);
     }
-    /* 6b. Q591: presence is the card write's other authority, and it is two facts rather than one -
+    /* 6b. Q591 closed: presence is the card write's other authority, and it is two facts rather than one -
      * proved presence allows the press, a claim with nothing proved is refused. One plant per authority, so
      * neither branch of the disjunction is assumed. */
     {
@@ -175,7 +175,7 @@ int main(void)
         in.authority = HB_AUTH_SCOPE_TOKEN;
         check("the same empty device is still refused a scoped app",
               hb_gate_eval(HB_EFFECT_SCOPED_APP, &in) == HB_GATE_REFUSED_SCOPE);
-        /* Q591: the card write takes presence, so a scope token is refused as the wrong authority. */
+        /* Q591 closed: the card write takes presence, so a scope token is refused as the wrong authority. */
         check("and is still refused the card write",
               hb_gate_eval(HB_EFFECT_CARD_WRITE, &in) == HB_GATE_REFUSED_AUTHORITY);
 

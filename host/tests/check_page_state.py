@@ -102,26 +102,66 @@ def check_axes(board):
 
 
 def check_install(board):
-    """Q482 closed: the first press names the file it would install, the second is the confirmation of that name."""
-    env = dict(os.environ)
-    env["HB_TRUST_SEED"] = "trusted"
-    os.environ["HB_TRUST_SEED"] = "trusted"
-    try:
-        out = run(board, ["installprobe"])
-    finally:
-        os.environ.pop("HB_TRUST_SEED", None)
-    if out is None:
-        return
-    if "token button: found" not in out:
-        fails.append("%s: the mission page drew no TOKEN button with a card mounted" % board)
-        return
-    first = line(out, "press 1:")
-    second = line(out, "press 2:")
-    if first and ("names_the_file=yes" not in first or "refused=yes" in first):
-        fails.append("%s: the first press installed without naming the file it installs: %s" % (board, first.strip()))
-    if second and "refused=yes" not in second:
-        fails.append("%s: the second press did not reach the install after the name was confirmed: %s"
-                     % (board, second.strip()))
+    """Q482 closed, Q591 closed: the first press names the file it would install, the second is the confirmation.
+
+    What this reads, and why it changed: it used to read the page's labels after each press, which cannot tell a
+    refusal from a successful install from a page that navigated away - and it held the button handle it found
+    before the loop, so the second press landed on an object the page had already thrown away. It now reads the
+    outcome: whether the press reached the verifier (only the verifier writes hb_scope_last_refusal()) and how many
+    times the gate refused. Both directions are measured, because a press that never reaches the gate looks like a
+    pass on the allow case and like nothing at all on the refusal case.
+    """
+    import re
+    pattern = re.compile(r"press (\d): button=(\w+) named=(\w+) verifier='([^']*)' gate_refused=(\d+) owner_said=(\w+)")
+
+    def presses(extra):
+        for k, v in extra.items():
+            os.environ[k] = v
+        try:
+            out = run(board, ["installprobe"])
+        finally:
+            for k in extra:
+                os.environ.pop(k, None)
+        if out is None:
+            return None
+        if "token button: found" not in out:
+            fails.append("%s: the mission page drew no TOKEN button with a card mounted" % board)
+            return None
+        found = {}
+        for ln in out.splitlines():
+            m = pattern.match(ln)
+            if m:
+                found[int(m.group(1))] = {"button": m.group(2), "named": m.group(3),
+                                          "verifier": m.group(4), "gate_refused": int(m.group(5)),
+                                          "owner_said": m.group(6)}
+        if len(found) != 2:
+            fails.append("%s: the probe reported %d press(es), not 2" % (board, len(found)))
+            return None
+        return found
+
+    # The allow direction: a provisioned device with presence proved and the card write's capability granted.
+    allow = presses({"HB_TRUST_SEED": "trusted", "HB_PRESENCE": "1"})
+    if allow:
+        if allow[1]["named"] != "yes":
+            fails.append("%s: the first press did not name the file it installs: %r" % (board, allow[1]))
+        if allow[2]["gate_refused"] != 0:
+            fails.append("%s: with presence proved the gate refused the second press %d time(s): %r"
+                         % (board, allow[2]["gate_refused"], allow[2]))
+        if not allow[2]["verifier"]:
+            fails.append("%s: with presence proved the second press never reached the verifier: %r"
+                         % (board, allow[2]))
+
+    # The refusal direction: the same device with no presence. The press must be refused by the gate, must not
+    # reach the verifier, and the screen must say why in the device's own words.
+    deny = presses({"HB_TRUST_SEED": "trusted"})
+    if deny:
+        if deny[2]["gate_refused"] < 1:
+            fails.append("%s: with no presence the gate refused the second press 0 times, so the press never "
+                         "reached it: %r" % (board, deny[2]))
+        if deny[2]["verifier"]:
+            fails.append("%s: with no presence the press still reached the verifier: %r" % (board, deny[2]))
+        if deny[2]["owner_said"] != "yes":
+            fails.append("%s: the refusal was not drawn in words a person can read: %r" % (board, deny[2]))
 
 
 PRESS_BOARDS = {"t-embed-cc1101": True, "t-deck": False, "cardputer": False}

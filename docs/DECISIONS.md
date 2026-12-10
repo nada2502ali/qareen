@@ -3830,7 +3830,7 @@ cannot be at the device.
 
 ## D140 - an effect may accept more than one authority, and the record has to say which one it was
 
-Q591: on a device with an owner the card copy accepted a token signed by the trusted key and the press asked
+Q591 closed: on a device with an owner the card copy accepted a token signed by the trusted key and the press asked
 for nothing, while the web path asked for the management token. CARD_WRITE's set is now
 {presence, management_token}: presence because the owner is standing at the device, the management token because an
 operator on a browser cannot prove presence, and the two entry points are named here so nobody later assumes one of
@@ -3849,4 +3849,11 @@ authority - CARD_WRITE has a presence plant and a token plant, not one plant and
 **Presence is not a skeleton key.** It skips the scope and the token, which it has neither of, and it does not skip
 the register, the image, the target check or the capability bits - a card write still needs the NFC bit. It is placed
 after those stages for that reason, and a presence claim with nothing proved is refused at the authority stage.
+
+**The probe that measured it had to be fixed first.** The install probe held the button handle it found before the
+loop and read the page's labels after each press, so a page that rebuilt itself left the second press on a thrown-away
+object - and a refusal, a successful install and a page that navigated away all read the same. It now re-finds the
+button on every press and reports the outcome: whether the press reached the verifier (only the verifier writes
+hb_scope_last_refusal()) and how many times the gate refused. Both directions are measured, because a press that never
+reaches the gate looks like a pass on the allow case and like nothing at all on the refusal case.
 

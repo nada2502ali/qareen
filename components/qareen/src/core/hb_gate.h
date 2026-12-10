@@ -38,7 +38,7 @@ typedef enum {
      * and only an effect that declares it accepts it, so offering it anywhere else is the wrong authority,
      * refused by the same row of the table that accepts the other two. */
     HB_AUTH_PASSIVE = 1u << 2,
-    /* Q591: the person at the device, proved by the lock rather than claimed - the same proof the
+    /* Q591 closed: the person at the device, proved by the lock rather than claimed - the same proof the
      * console's own writes rest on. It is a fourth bit rather than HB_AUTH_NONE because an effect may accept
      * it beside a credential, and HB_AUTH_NONE is 0: a mask cannot say "presence or the management token".
      * A disjunction is only safe because the record names which one allowed the action, so an auditor
@@ -358,7 +358,7 @@ static inline hb_gate_decision_t hb_gate_eval(hb_effect_t e, const hb_gate_input
             return HB_GATE_ALLOW;
         }
         if ((accepted & (uint32_t)in->authority) == 0) return HB_GATE_REFUSED_AUTHORITY;
-        /* Q591: a presence claim is checked against the lock rather than believed from the caller (method
+        /* Q591 closed: a presence claim is checked against the lock rather than believed from the caller (method
          * rule 9) - a claim with nothing proved is refused by the same rule that refuses a token of the wrong
          * kind. The allow is not returned here: presence carries no scope and no token, but it is not a skeleton
          * key either, so the capability bits below are still applied to it. */
@@ -384,7 +384,7 @@ static inline hb_gate_decision_t hb_gate_eval(hb_effect_t e, const hb_gate_input
      * answer, rather than one interface file deciding for them. */
     if (in->authority == HB_AUTH_PASSIVE) return HB_GATE_ALLOW;
 
-    /* Q591: the person at the device is the owner saying yes, so a presence effect needs no scope and no
+    /* Q591 closed: the person at the device is the owner saying yes, so a presence effect needs no scope and no
      * token. It is placed after the register, the image, the target check and the authority row, and before the
      * capability bits, which it does not bypass - a card write still needs the NFC bit. */
     if (in->authority == HB_AUTH_PRESENCE) {

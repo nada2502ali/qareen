@@ -2213,14 +2213,30 @@ int main(int argc, char **argv)
         lv_obj_t *btn = hb_app_mission_token_button();
         printf("token button: %s%s\n", btn ? "found" : "MISSING",
                btn ? (lv_obj_has_flag(btn, LV_OBJ_FLAG_CLICKABLE) ? " clickable" : " NOT clickable") : "");
-        for (int press = 1; btn && press <= 2; press++) {
-            lv_obj_send_event(btn, LV_EVENT_CLICKED, NULL);
+        /* Q591 closed: what this probe reads, and why it changed. It used to hold the button handle it found before the
+         * loop and read the page's labels after each press - so a page that rebuilt itself left the second press on
+         * a thrown-away object, and a refusal, a successful install and a page that navigated away all read the
+         * same. It re-finds the button on every press, and it reports the OUTCOME: whether the press reached the
+         * verifier at all (hb_scope_last_refusal(), which only the verifier writes), and how many times the gate
+         * refused (hb_gate_refusals(), which a press that never got that far increments). The page's own sentence
+         * is printed beside them, because the refusal has to be readable - but it is not what the press is judged
+         * by. */
+        /* The card write needs the NFC bit, and a probe that models an owner at the device models the device where
+         * the bit was granted - without it the allow direction is refused for a reason that has nothing to do with
+         * the press. */
+        if (getenv("HB_PRESENCE")) hb_perm_grant(HB_PERM_HW_NFC);
+        for (int press = 1; press <= 2; press++) {
+            lv_obj_t *b = hb_app_mission_token_button();
+            const unsigned long refusals_before = (unsigned long)hb_gate_refusals();
+            if (b) lv_obj_send_event(b, LV_EVENT_CLICKED, NULL);
             settle(260);
+            const char *verifier = hb_scope_last_refusal();
+            const unsigned long refusals_after = (unsigned long)hb_gate_refusals();
             const char *named = find_text_containing(lv_screen_active(), "Press TOKEN again");
-            const char *refused = find_text_containing(lv_screen_active(), "Token refused");
-            const char *nocard = find_text_containing(lv_screen_active(), "No token on the card");
-            printf("press %d: names_the_file=%s refused=%s no_card=%s\n", press,
-                   named ? "yes" : "no", refused ? "yes" : "no", nocard ? "yes" : "no");
+            const char *owner = find_text_containing(lv_screen_active(), "has an owner");
+            printf("press %d: button=%s named=%s verifier='%s' gate_refused=%ld owner_said=%s\n", press,
+                   b ? "found" : "MISSING", named ? "yes" : "no", verifier ? verifier : "",
+                   (long)(refusals_after - refusals_before), owner ? "yes" : "no");
             if (getenv("HB_INSTALL_DUMP")) dump_labels(lv_screen_active(), 0);
         }
         return 0;

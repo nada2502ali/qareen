@@ -19,7 +19,7 @@ static void expect(const char *what, hb_gate_decision_t got, hb_gate_decision_t 
     }
 }
 
-/* Q591: the card write's set is presence and the management token, so a fixture that offers a scope token
+/* Q591 closed: the card write's set is presence and the management token, so a fixture that offers a scope token
  * is asking it with the wrong authority. This gives an effect the authority its own row declares. */
 static hb_gate_inputs_t offering(hb_gate_inputs_t in, hb_effect_t e)
 {
@@ -214,7 +214,7 @@ int main(void)
     in = full();
     in.perms = HB_PERM_STORAGE_R | HB_PERM_STORAGE_W;
     expect("ir tx without HW_IR", hb_gate_eval(HB_EFFECT_IR_TX, &in), HB_GATE_REFUSED_PERM);
-    /* Q591: the card write takes presence, so the fixture offers presence to reach the capability stage. */
+    /* Q591 closed: the card write takes presence, so the fixture offers presence to reach the capability stage. */
     {
         hb_gate_inputs_t c = offering(in, HB_EFFECT_CARD_WRITE);
         expect("card write without HW_NFC", hb_gate_eval(HB_EFFECT_CARD_WRITE, &c), HB_GATE_REFUSED_PERM);
@@ -235,7 +235,7 @@ int main(void)
     expect("source-flashed, card write, presence and bit granted",
            hb_gate_eval(HB_EFFECT_CARD_WRITE, &in), HB_GATE_ALLOW);
     /* The scope rule is measured on an effect that takes a scope: presence is a complete answer where an effect
-     * declares it, so the card write cannot show this stage any more (Q591). */
+     * declares it, so the card write cannot show this stage any more (Q591 closed). */
     in = full();
     in.boot = HB_BOOT_ABSENT;
     in.scope_confirmed = false;
