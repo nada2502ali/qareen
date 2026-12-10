@@ -80,6 +80,14 @@ static void stop_csi(void)
     s_running = false;
 }
 
+static void gone_cb(lv_event_t *e)
+{
+    lv_obj_t *o = lv_event_get_target(e);
+    if (o == s_state) s_state = NULL;
+    if (o == s_read) s_read = NULL;
+    if (o == s_spark) s_spark = NULL;
+}
+
 static void tick_cb(lv_timer_t *t)
 {
     (void)t;
@@ -140,6 +148,13 @@ static lv_obj_t *view(lv_obj_t *parent)
     lv_coord_t sw = lv_obj_get_content_width(body);
     if (sw <= 0) sw = lv_display_get_horizontal_resolution(lv_obj_get_display(body)) - 40;
     s_spark = hb_spark(body, (uint16_t)sw, 40, 0, 127);
+    /* Q616: the timer's pointers must not outlive the labels they name. root_deleted_cb fires when the page's root is
+     * destroyed, and a page that is rebuilt under a press frees its rows without destroying the root - the 500 ms tick
+     * then wrote through a label that was gone (a crash the driven probe found on this page, and the same shape on
+     * device). Each object clears its own pointer when it dies, so no path has to remember. */
+    lv_obj_add_event_cb(s_state, gone_cb, LV_EVENT_DELETE, NULL);
+    lv_obj_add_event_cb(s_read, gone_cb, LV_EVENT_DELETE, NULL);
+    lv_obj_add_event_cb(s_spark, gone_cb, LV_EVENT_DELETE, NULL);
     hb_app_note(body, "Receive only. The metric is the mean deviation of the subcarrier amplitudes: a shape, not a "
                        "measurement. The threshold is uncalibrated until it is set in a still room on a real board, so "
                        "treat 'motion' as 'the channel changed', and nothing more.", HB_C_TXT2);

@@ -2509,7 +2509,19 @@ int main(int argc, char **argv)
              * declares - the stub's keys come from HB_TYPE, where '\t' is HB_KEY_NEXT - and prints the page's own
              * scroll offset before and after. A page that hides content and does not move under a press is a page
              * whose content no input can reach, whatever the manifest says. */
-            if (getenv("HB_DRIVE")) {
+            /* Q616: a page with no group has nothing a press can be delivered to, and the probe used to die on it -
+             * eight scenes on signal 11, because lv_group_get_focused(NULL) is a dereference and the group is NULL on
+             * every page that never built one. A probe that crashes has no verdict to give, and the missing group is
+             * the finding, not an accident: it is reported as its own line. */
+            if (getenv("HB_DRIVE") && hb_ui_group() == NULL) {
+                FILE *df = fopen("/tmp/hb-render/drive.txt", "a");
+                if (df) {
+                    fprintf(df, "drive|scene=%s|board=%s|key=next|n=%s|before=0|after=0|what=nothing(no group)|scrolled=no|page=unknown|focus=no|focus_visible=no|g=0|fy=0|bodyh=-1\n",
+                            SCENES[i].name, getenv("HB_BOARD") ? getenv("HB_BOARD") : "?", getenv("HB_DRIVE"));
+                    fclose(df);
+                }
+            }
+            else if (getenv("HB_DRIVE")) {
                 const int n = atoi(getenv("HB_DRIVE"));
                 char keys[64];
                 int k = 0;
@@ -2528,7 +2540,14 @@ int main(int argc, char **argv)
                 for (int t = 0; t < n * 12 + 40; t++) { lv_tick_inc(10); lv_timer_handler(); }
                 const int after = hb_app_scroll_px();
                 lv_obj_t *f = lv_group_get_focused(hb_ui_group());
-                const uint32_t h1 = page_body ? visible_text_hash(page_body, 0) : 0;
+                /* Q616: the body captured before the presses is not guaranteed to be alive after them - a press that
+                 * rebuilds a page frees the body it was drawn into, and hashing that pointer is the probe dying on
+                 * freed memory (six of the eight scenes that failed this way). The page's identity after the presses
+                 * comes from whatever body the page has now, and a body that was destroyed and replaced is itself the
+                 * page turning. */
+                lv_obj_t *pb1 = hb_app_body_last();
+                const bool body_died = page_body != NULL && !lv_obj_is_valid(page_body);
+                const uint32_t h1 = pb1 ? visible_text_hash(pb1, 0) : 0;
                 /* Four outcomes, and "nothing happened" is the only failure: a press that leaves the page and a press
                  * that does nothing are opposite results, and a line that reports only the offset calls them the same
                  * thing. */
@@ -2536,16 +2555,15 @@ int main(int argc, char **argv)
                 const bool focus_moved = f != NULL && f != f0;
                 bool focus_visible = false;
                 if (f) {
-                    lv_area_t a;
+                    lv_area_t a, b;
                     lv_obj_get_coords(f, &a);
-                    const int32_t top = hb_app_body_last() ? lv_obj_get_coords(hb_app_body_last(), &a), lv_area_get_height(&a) : 0;
-                    lv_obj_get_coords(f, &a);
-                    focus_visible = a.y1 >= 0 && a.y2 <= (int32_t)lv_display_get_vertical_resolution(NULL) && top >= 0;
+                    const int32_t body_h = pb1 ? (lv_obj_get_coords(pb1, &b), lv_area_get_height(&b)) : 0;
+                    focus_visible = a.y1 >= 0 && a.y2 <= (int32_t)lv_display_get_vertical_resolution(NULL) && body_h >= 0;
                 }
                 /* Where a page has no measured body there is no page identity to compare, and the status strip's
                  * clock would answer "changed" on every scene: that is reported as unknown, not as a page turn. */
-                const bool page_known = page_body != NULL;
-                const bool page_changed = page_known && h1 != h0;
+                const bool page_known = pb1 != NULL;
+                const bool page_changed = page_known && (body_died || pb1 != page_body || h1 != h0);
                 const char *what = scrolled ? "scrolled" : page_changed ? "page" : focus_moved ? "focus"
                                  : (page_known ? "nothing" : "nothing(no body)");
                 /* A file, not stdout: a scene's stdout is not the harness's to write to, and a probe line that

@@ -184,6 +184,14 @@ static void stop_monitor(void)
     s_monitoring = false;
 }
 
+/* Q616: the list this page draws into must not outlive the list. The poll timer fires every 600 ms and refresh()
+ * guards on a NULL s_list, not a freed one - a press that rebuilds the page frees the list, and the next poll wrote
+ * through the stale pointer (a crash the driven probe found on the defense page, and the same shape on device). */
+static void list_deleted_cb(lv_event_t *e)
+{
+    if (lv_event_get_target(e) == s_list) s_list = NULL;
+}
+
 static void refresh(void)
 {
 #ifdef HB_HOST_BUILD
@@ -341,6 +349,7 @@ static lv_obj_t *view(lv_obj_t *parent)
     lv_obj_t *body = hb_app_body_h(p, body_h);
     lv_obj_set_style_pad_row(body, 2, 0);
     s_list = body;
+    lv_obj_add_event_cb(s_list, list_deleted_cb, LV_EVENT_DELETE, NULL);
     lv_obj_move_to_index(p, 0);
     s_poll = lv_timer_create(poll_cb, 600, NULL);
     refresh();

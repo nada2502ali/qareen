@@ -367,12 +367,29 @@ const char *hb_app_fit_note(void) { return s_fit_note; }
  *
  * hb_app_hidden_px() is that measurement, under its own name: how much of the page's content sits below the
  * fold. A number that says "this page needs 266 px it does not have" belongs in the sweep. */
-int hb_app_scroll_px(void) { return s_body ? (int)lv_obj_get_scroll_y(s_body) : 0; }
+/* Q616: the record's pointer to the body must not outlive the body. The harness asked the frame for its body, the
+ * scene changed the page, the old container was freed, and the pointer went on naming freed memory - eight scenes died
+ * on signal 11 under the driven probe, which is a probe that cannot report a verdict on the pages it crashes on. The
+ * pointer is cleared by the object's own delete, so no caller has to remember, and the getter checks the object is still
+ * alive for the window between a delete and the callback. */
+static void body_deleted_cb(lv_event_t *e)
+{
+    if (lv_event_get_target(e) == s_body) s_body = NULL;
+}
+
+static void track_body(lv_obj_t *o)
+{
+    if (!o || o == s_body) return;
+    s_body = o;
+    lv_obj_add_event_cb(o, body_deleted_cb, LV_EVENT_DELETE, NULL);
+}
+
+int hb_app_scroll_px(void) { return (s_body && lv_obj_is_valid(s_body)) ? (int)lv_obj_get_scroll_y(s_body) : 0; }
 #ifdef HB_HOST_BUILD
 /* Q397: the body this page was fitted into, for the frame harness by name. A search for "the region
  * with the most overflow" finds a page section in one frame and the body in another; the harness
  * needs the body it is a frame of, not the one that happens to overflow most. */
-lv_obj_t *hb_app_body_last(void) { return s_body; }
+lv_obj_t *hb_app_body_last(void) { return (s_body && lv_obj_is_valid(s_body)) ? s_body : NULL; }
 #endif
 int hb_app_hidden_px(void) { return s_hidden_px; }
 const char *hb_app_hidden_surface(void) { return s_hidden_surface; }
@@ -590,7 +607,7 @@ static void measure_column(lv_obj_t *body, int32_t limit, int32_t gap,
 void hb_app_measure_overflow(lv_obj_t *container)
 {
     if (!container) return;
-    s_body = container;
+    track_body(container);
     lv_obj_update_layout(container);
     const int32_t limit = lv_obj_get_height(container);
     const int32_t gap = (int32_t)lv_obj_get_style_pad_row(container, 0);
@@ -615,7 +632,7 @@ void hb_app_measure_overflow(lv_obj_t *container)
 void hb_app_body_fit(lv_obj_t *body)
 {
     /* Q397: the record asks this body for its drawn offset at frame time. */
-    s_body = body;
+    track_body(body);
     /* A scrolling body ends wherever its height ended, which is usually halfway
      * through a row: the row below the last whole one is drawn as its top half,
      * sliced through the glyphs, and reads as a defect rather than as "more
