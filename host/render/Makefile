@@ -241,6 +241,7 @@ GATES := \
   negative-controls-a="python3 ../tests/negative_controls.py ../.. --part 1/2" \
   negative-controls-b="python3 ../tests/negative_controls.py ../.. --part 2/2" \
   sweep="$(MAKE) -s sweep" \
+  input-model="QAREEN_ROOT=../.. python3 ../tests/check_input_model.py --render" \
   ui-copy="$(MAKE) -s sweep >/dev/null 2>&1; python3 ../tests/check_ui_copy.py"
 
 # A suite that declares libs: mbedcrypto needs two things that can each be absent: the vendored tree it

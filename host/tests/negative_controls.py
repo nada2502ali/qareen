@@ -416,6 +416,18 @@ def break_bar_field(root):
     _sub(root, "host/render/main_render.c", '],\\"bar\\":[', '],\\"br\\":[')
 
 
+def break_input_model(root):
+    """The settings page draws one model on every board: input_model_name() answers "encoder" whatever the manifest
+    says. A constant is the plant that matters, because the page's mapping and the checker's table are two copies of
+    the same fact - a plant that changed both would prove nothing."""
+    _sub(root, "components/qareen/src/ui/screen_settings.c",
+         '    case HB_INPUT_ENCODER:         return "encoder";',
+         '    case HB_INPUT_ENCODER:         return "encoder";\n    default:                       return "encoder";')
+    _sub(root, "components/qareen/src/ui/screen_settings.c",
+         '    default:                       return "none";',
+         '    default:                       return "";')
+
+
 def break_ui_copy(root):
     """A settings row draws a source file name: the label "Firmware" becomes "screen_settings.c".
 
@@ -822,6 +834,7 @@ CONTROLS = {
     "check_rostate.py": {"fix": None, "break": break_rostate},
     "check_lock_back.py": {"fix": None, "break": break_lock_back},
     "check_web_refusals.py": {"fix": None, "break": break_web_refusals},
+    "check_input_model.py": {"fix": None, "break": break_input_model, "build": True},
     "check_scrollbar.py": {"fix": None, "break": break_scrollbar, "build": True,
                            "frames": {"boards": ["t-embed"], "args": ["{out}"]}},
     "check_rows.py": {"fix": None, "break": break_rows_field, "build": True,

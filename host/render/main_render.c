@@ -1793,6 +1793,10 @@ int main(int argc, char **argv)
     setenv("TZ", "UTC", 1);
     tzset();
     hb_time_init();
+    /* The board this run draws is the one HB_BOARD names, and it is the board every page should report. The
+     * harness never called hb_hal_init(), so the active profile was the safe one: the settings page said the
+     * input model was "none" on an encoder board while the panel around it was the board's own size. */
+    hb_profile_select(getenv("HB_BOARD"));
     hb_sys_init();
     hb_sys_tick();
     /* Q280/Q268: a frame of a synced device, for check_time_surfaces.py. The device learns this from

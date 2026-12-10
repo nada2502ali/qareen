@@ -135,6 +135,9 @@ static inline int hb_adc1_channel_for_pin(int pin)
 }
 
 void hb_profile_init(void);
+/* Choose the profile this run is drawing, by manifest id. The harness is the caller: it renders a board it was
+ * told to draw, so the board is the one HB_BOARD names rather than the one this binary was built for. */
+void hb_profile_select(const char *id);
 const hb_board_profile_t *hb_profile_active(void);
 const hb_board_profile_t *hb_profile_by_id(const char *id);
 const hb_board_profile_t *hb_profile_built(void);

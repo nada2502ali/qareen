@@ -58,6 +58,16 @@ const char *hb_size_class_name(hb_size_class_t c)
     }
 }
 
+/* The active profile, chosen rather than assumed. The render harness draws a board it was told to draw, and every
+ * page that reads hb_profile_active() - the input model, the size class, the pin claims - was reporting the safe
+ * profile instead, so a settings page on an encoder board said "none" while the panel around it was the board's.
+ * One owner: the harness names the board once, here, and nothing downstream keeps a second copy. */
+void hb_profile_select(const char *id)
+{
+    const hb_board_profile_t *p = id && id[0] ? hb_profile_by_id(id) : NULL;
+    if (p) { s_active = p; s_built = p; }
+}
+
 void hb_profile_init(void)
 {
     s_built = built_profile();

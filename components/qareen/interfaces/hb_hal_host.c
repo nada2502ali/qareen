@@ -19,6 +19,13 @@ void hb_hal_init(void)
      * instead of a second, hand-written list that drifted from it (Q82). */
     hb_hal_pin_reset();
     hb_profile_init();
+    /* HB_BOARD names the board this run draws, and it is the board every page should report. Without this the
+     * active profile stayed the safe one and the input model on the settings page was the host's - "none" on an
+     * encoder board. */
+    {
+        const char *want = getenv("HB_BOARD");
+        if (want && want[0]) hb_profile_select(want);
+    }
     hb_board_claim_pins(hb_profile_active());
 }
 
