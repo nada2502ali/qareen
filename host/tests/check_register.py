@@ -130,6 +130,21 @@ def main():
     if gen.returncode != 0:
         print("check_register: gen_register.py failed: %s" % (gen.stderr or gen.stdout).strip())
         return 1
+    # The CLAIMS summary line is the same defect one document over: a tally typed beside the rows it counts. It is
+    # written by gen_claims.py, and a file whose line the generator had to correct was typed.
+    claims_before = (AUDIT.parent / "CLAIMS.md").read_text(encoding="utf-8")
+    gc = subprocess.run([sys.executable, str(AUDIT / "gen_claims.py")], capture_output=True, text=True)
+    if gc.returncode != 0:
+        print("check_register: gen_claims.py failed: %s" % (gc.stderr or gc.stdout).strip())
+        return 1
+    claims_after = (AUDIT.parent / "CLAIMS.md").read_text(encoding="utf-8")
+    if claims_before != claims_after:
+        bad = 1
+        was = [l for l in claims_before.splitlines() if l[:1].isdigit() and " claims: " in l]
+        now = [l for l in claims_after.splitlines() if l[:1].isdigit() and " claims: " in l]
+        print("check_register: the CLAIMS summary line said %r and its rows say %r; it is written from the rows, so a "
+              "hand-typed one is a count nothing can fail on"
+              % (was[0] if was else "", now[0] if now else ""))
     header_after = (AUDIT / "register-open.txt").read_text(encoding="utf-8").splitlines()
     header_after = header_after[1] if len(header_after) > 1 else ""
     if header_before != header_after:
