@@ -55,6 +55,7 @@
 #define LC_ICON_GAP   8   /* .qr-card2 { gap: 8px } */
 #define LC_NAME_GAP   1   /* .qr-cb { gap: 1px } */
 #define LC_COLS       2
+#define LC_LIST_GAP   2  /* the gap between rows of the list variant */
 #define LC_CARD_MIN_W 77  /* the card's width on the panel the sheet was drawn on: (170 - 2*5 - 4) / 2 */
 #define LC_COUNT_PB   2   /* .qr-note { padding: 0 1px 2px } */
 
@@ -297,7 +298,7 @@ void hb_screen_home_build(lv_obj_t *parent)
      * stretching one. 240 wide holds two (the next would be 77 px short), 320 holds three. */
     int16_t cols = (int16_t)((W - 2 * LC_MARGIN + LC_GAP) / (LC_CARD_MIN_W + LC_GAP));
     if (cols < LC_COLS) cols = LC_COLS;
-    const int16_t card_w = (int16_t)((W - 2 * LC_MARGIN - (cols - 1) * LC_GAP) / cols);
+    const int16_t card_w1 = (int16_t)((W - 2 * LC_MARGIN - (cols - 1) * LC_GAP) / cols); (void)card_w1;
     /* The sheet fixes four cards on a 170x320 panel. A panel that is shorter decides how many rows
      * of the sheet's card it can hold, and the count line then tells the truth about the page
      * count - the launcher does not draw four cards into a space that holds two and let them
@@ -307,10 +308,17 @@ void hb_screen_home_build(lv_obj_t *parent)
      * card without its glyph (the Cardputer, until its list variant is drawn). */
     const int16_t rows_full = (int16_t)((grid_h + LC_GAP) / (LC_CARD_MIN_FULL + LC_GAP));
     const bool room_for_icon = rows_full >= 1;
-    int16_t rows = room_for_icon ? rows_full : (int16_t)((grid_h + LC_GAP) / (LC_CARD_MIN_COMPACT + LC_GAP));
+    /* A panel too short for one whole card draws the same card as a row: the name and its line on one
+     * line, in the same two faces, the same colours and the same selection paint. Nothing shrinks; the
+     * panel simply holds fewer rows, and the list has more pages. */
+    const bool list = !room_for_icon;
+    const int16_t gap = list ? LC_LIST_GAP : LC_GAP;
+    int16_t rows = list ? (int16_t)((grid_h + gap) / (nf->line_height + 3 + gap)) : rows_full;
     if (rows < 1) rows = 1;
-    if (rows > 2) rows = 2;
-    const int16_t card_h = (int16_t)((grid_h - (rows - 1) * LC_GAP) / rows);
+    if (rows > 2 && !list) rows = 2;
+    if (list) cols = 1;
+    const int16_t card_w2 = list ? (int16_t)(W - 2 * LC_MARGIN) : (int16_t)((W - 2 * LC_MARGIN - (cols - 1) * LC_GAP) / cols);
+    const int16_t card_h = (int16_t)((grid_h - (rows - 1) * gap) / rows);
 
     const uint16_t per_page = (uint16_t)(cols * rows);
     s_per_page = per_page;
@@ -333,6 +341,7 @@ void hb_screen_home_build(lv_obj_t *parent)
         lv_obj_set_pos(l, LC_MARGIN, sect_y);
     }
 
+    const int16_t card_w = card_w2;
     const int16_t pad_v = room_for_icon ? LC_CARD_PAD_V : 4;
     const int16_t inner_w = (int16_t)(card_w - 2 - 2 * LC_CARD_PAD_H);
     const int16_t inner_h = (int16_t)(card_h - 2 - 2 * pad_v);
@@ -360,8 +369,8 @@ void hb_screen_home_build(lv_obj_t *parent)
         lv_obj_t *c = lv_obj_create(parent);
         lv_obj_remove_style_all(c);
         lv_obj_set_size(c, card_w, card_h);
-        lv_obj_set_pos(c, (lv_coord_t)(LC_MARGIN + (drawn % cols) * (card_w + LC_GAP)),
-                       (lv_coord_t)(grid_top + (drawn / cols) * (card_h + LC_GAP)));
+        lv_obj_set_pos(c, (lv_coord_t)(LC_MARGIN + (drawn % cols) * (card_w + gap)),
+                       (lv_coord_t)(grid_top + (drawn / cols) * (card_h + gap)));
         lv_obj_clear_flag(c, LV_OBJ_FLAG_SCROLLABLE);
         lv_obj_add_flag(c, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_set_style_pad_all(c, 0, 0);
@@ -381,14 +390,25 @@ void hb_screen_home_build(lv_obj_t *parent)
         const int16_t desc_y = (int16_t)(name_y + nf->line_height + LC_NAME_GAP);
 
         cc->name = hb_label(c, a->name, HB_C_TXT, nf);
-        lv_obj_set_pos(cc->name, LC_CARD_PAD_H, name_y);
-        lv_obj_set_size(cc->name, inner_w, nf->line_height);
-        lv_label_set_long_mode(cc->name, LV_LABEL_LONG_DOT);
-
         cc->desc = hb_label(c, line, HB_C_TXT2, df);
-        lv_obj_set_pos(cc->desc, LC_CARD_PAD_H, desc_y);
-        lv_obj_set_size(cc->desc, inner_w, (lv_coord_t)(nlines * df->line_height));
-        lv_label_set_long_mode(cc->desc, LV_LABEL_LONG_WRAP);
+        if (list) {
+            /* One line: the name, then its line in the small face, cut with dots when the row is full. */
+            const int16_t nw = (int16_t)(hb_text_w(a->name, nf) + 1);
+            const int16_t dx = (int16_t)(LC_CARD_PAD_H + nw + 6);
+            lv_obj_set_pos(cc->name, LC_CARD_PAD_H, (lv_coord_t)((card_h - 2 - nf->line_height) / 2));
+            lv_obj_set_size(cc->name, nw, nf->line_height);
+            lv_label_set_long_mode(cc->name, LV_LABEL_LONG_CLIP);
+            lv_obj_set_pos(cc->desc, dx, (lv_coord_t)((card_h - 2 - df->line_height) / 2));
+            lv_obj_set_size(cc->desc, (lv_coord_t)(card_w - 2 - dx - LC_CARD_PAD_H + 2), df->line_height);
+            lv_label_set_long_mode(cc->desc, LV_LABEL_LONG_DOT);
+        } else {
+            lv_obj_set_pos(cc->name, LC_CARD_PAD_H, name_y);
+            lv_obj_set_size(cc->name, inner_w, nf->line_height);
+            lv_label_set_long_mode(cc->name, LV_LABEL_LONG_DOT);
+            lv_obj_set_pos(cc->desc, LC_CARD_PAD_H, desc_y);
+            lv_obj_set_size(cc->desc, inner_w, (lv_coord_t)(nlines * df->line_height));
+            lv_label_set_long_mode(cc->desc, LV_LABEL_LONG_WRAP);
+        }
 
         lv_obj_add_event_cb(c, card_click_cb, LV_EVENT_CLICKED, (void *)a->id);
         lv_obj_add_event_cb(c, card_focus_cb, LV_EVENT_FOCUSED, cc);
