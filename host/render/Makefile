@@ -319,6 +319,7 @@ tests: $(GEN_DIR)/hb_build.h
 	[ $$skipped -eq 0 ] || printf 'tests: %d suite(s) skipped - a skip is a missing dependency, not evidence, and this run is not a pass because of it\n' $$skipped; \
 	printf 'tests: suites %d of %d ran, %d failed, %d skipped; failed:%s\n' \
 	  "$$ran" "$$total" "$$failed" "$$skipped" "$$bad"; \
+	python3 ../tests/runlist.py --excluded-summary; \
 	exit $$rc
 
 # The register page is generated, so a hand edit to it is a defect and the check
