@@ -292,7 +292,7 @@ void hb_lock_ui_focus(void)
 
 /* The pad's state, so a check can assert what a person would see rather than that some pixels
  * changed: the digits, and which one the cursor is on. A repaint of a highlight is not a digit
- * turning, and 155 pixels cannot tell the two apart (Q635's own lesson, one level down). */
+ * turning, and 155 pixels cannot tell the two apart (Q635, closed) - the lesson one level down. */
 void hb_lock_ui_state(char *digits, size_t n, int *cur)
 {
     if (digits && n) {
