@@ -42,7 +42,12 @@ def frame(board, w, h, ro, nocase=False):
             env.pop("HB_EVIDENCE_NOCASE", None)
         r = subprocess.run([str(RENDER / "render"), "mission"], env=env, capture_output=True, text=True)
         if r.returncode != 0:
-            return None, f"the harness refused to draw it ({r.returncode}): {r.stdout[-200:]}"
+            # The harness writes its refusal to stderr, so a reader of stdout got "(3): " and nothing after
+            # it - the check reported that the board was refused and not one word of why, which is the shape
+            # this register keeps recording: an instrument paraphrasing its child instead of printing what
+            # the child said. Both streams now, stderr first.
+            said = (r.stderr.strip() or r.stdout.strip() or "it said nothing on either stream")
+            return None, f"the harness refused to draw it ({r.returncode}): {said[-400:]}"
         files = glob.glob(out + "/*mission-center.layout")
         if not files:
             return None, "no mission-center layout was written"

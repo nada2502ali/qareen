@@ -152,6 +152,7 @@ GATES := \
   back="python3 check_back.py --selftest" \
   effects="python3 check_effects.py --selftest" \
   render="$(MAKE) -s render" \
+  suites="$(MAKE) -s suites" \
   bars="sh check_bars.sh" \
   stubs="python3 ../tests/check_stubs.py" \
   hooks="python3 ../tests/check_hooks.py" \
@@ -316,6 +317,7 @@ tests: $(GEN_DIR)/hb_build.h
 	[ -n "$$gfailed" ] || gfailed=" none"; \
 	[ -n "$$bad" ] || bad=" none"; \
 	printf 'tests: gates %d of %d ok; failed:%s\n' "$$gok" "$$gtotal" "$$gfailed"; \
+	printf 'tests: this set is %d gates, one more than the commit before this one - the suite run joined it, because a green set never ran a suite and one had not linked since the PN532 driver landed (Q676)\n' "$$gtotal"; \
 	[ $$skipped -eq 0 ] || printf 'tests: %d suite(s) skipped - a skip is a missing dependency, not evidence, and this run is not a pass because of it\n' $$skipped; \
 	printf 'tests: suites %d of %d ran, %d failed, %d skipped; failed:%s\n' \
 	  "$$ran" "$$total" "$$failed" "$$skipped" "$$bad"; \
