@@ -236,6 +236,14 @@ def break_web_token_transport(root):
     _sub(root, rel, old, '    const char *nc_probe = hb_query_key_value(r->uri, "token");\n' + old)
 
 
+def break_web_refusals(root):
+    """Q220 put back: the permission refusal answers 401 again, so a correct token with the transfer switch off is
+    told its credentials were wrong and lands in the attack count's status. One line in the wrapper."""
+    _sub(root, "components/qareen/src/net/hb_web.c",
+         'return refuse(r, "403 Forbidden", why, &s_refused_perm);',
+         'return refuse(r, "401 Unauthorized", why, &s_refused_perm);')
+
+
 def break_auth_record(root):
     """The authorisation record's write result discarded (the count-before-append row2)."""
     _sub(root, "components/qareen/src/core/hb_app.c",
@@ -610,6 +618,7 @@ CONTROLS = {
     "check_guard_order.py": {"fix": None, "break": break_guard_order},
     "check_rostate.py": {"fix": None, "break": break_rostate},
     "check_lock_back.py": {"fix": None, "break": break_lock_back},
+    "check_web_refusals.py": {"fix": None, "break": break_web_refusals},
     "check_token_display.py": {"fix": None, "break": break_token_display},
     "check_auth_record.py": {"fix": None, "break": break_auth_record},
     "check_chain_reload.py": {"fix": None, "break": break_chain_reload},
