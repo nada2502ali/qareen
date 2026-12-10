@@ -48,11 +48,11 @@ DRIVE = pathlib.Path("/tmp/hb-render/drive.txt")
 # its absence from this list is the statement that it is not being claimed. The list is one per input
 # kind the tree has (encoder, keypad, touch) so the check covers the gesture paths that differ.
 BOARDS = ["t-embed-cc1101", "t-embed", "t-deck", "cardputer", "t-display-s3"]
-SCENE = "02-wifi-lab"
+SCENE = "wifi"
 PRESSES = 3
 
 
-def run(board, swallowed):
+def run(board, swallowed, page=None):
     """One render run. Returns the drivehash line and the drive line as dicts."""
     if DRIVE.exists():
         DRIVE.unlink()
@@ -63,7 +63,7 @@ def run(board, swallowed):
         env["HB_DRIVE_KEY"] = ""
     else:
         env.pop("HB_DRIVE_KEY", None)
-    out = subprocess.run(["./render", "drivehash", SCENE], cwd=RENDER, env=env,
+    out = subprocess.run(["./render", "drivehash", page or SCENE], cwd=RENDER, env=env,
                          capture_output=True, text=True, timeout=180)
     line = ""
     for l in out.stdout.splitlines():
@@ -126,6 +126,73 @@ def check_board(board, want_swallowed):
     return fails
 
 
+LOCK = "lock"
+# The gesture a person makes to open the lock on a board whose only input is a knob: turn, press,
+# turn, press. Detent is '>', press is '\n' in the harness's alphabet.
+LOCK_SEQ = ">\n>\n>\n>\n>"
+
+
+def lock_runs(board):
+    """The three runs the lock fix is judged by: control, detent, press.
+
+    Control first: with nothing delivered the frame must not move, or a "changed" below means nothing.
+    Then a detent alone, which is what the knob sends and what the lock used to swallow, then the press
+    that submits. Before the fix the detent run read 0 of 54400 on t-embed-cc1101 - the board this is
+    built for, whose only input is that knob.
+    """
+    fails = []
+    control, _cdrive = run(board, swallowed=True, page=LOCK)
+    if control.get("px_diff") != "0":
+        fails.append(f"{board} lock: the control run moved {control.get('px_diff')} pixels with no input "
+                     f"delivered - the lock animates on its own, so no run below means anything")
+        return fails
+    detent, ddrive = run_seq(board, ">" * PRESSES, LOCK)
+    if ddrive.get("input") != "encoder":
+        # No knob on this board: the turn half of the lock is not a gesture it has. Its own control above
+        # is the whole claim this check can make for it.
+        return fails
+    got, want = delivered(ddrive)
+    if got != want or want <= 0:
+        fails.append(f"{board} lock: the detent never reached the input device (delivered={got}/{want})")
+        return fails
+    if int(detent.get("px_diff", "0") or 0) <= 0:
+        fails.append(f"{board} lock: a detent moved nothing ({detent.get('px_diff')} pixels) - the knob "
+                     f"cannot turn a digit, and it is the only input this board has")
+    pin, pdrive = run_seq(board, LOCK_SEQ, LOCK)
+    pgot, pwant = delivered(pdrive)
+    if pgot != pwant or pwant <= 0:
+        fails.append(f"{board} lock: the turn-press sequence never reached the input device "
+                     f"(delivered={pgot}/{pwant})")
+    elif int(pin.get("px_diff", "0") or 0) <= 0:
+        fails.append(f"{board} lock: turn-press-turn-press moved nothing ({pin.get('px_diff')} pixels)")
+    return fails
+
+
+def run_seq(board, seq, page):
+    """One render run with an explicit key sequence (HB_DRIVE_SEQ)."""
+    if DRIVE.exists():
+        DRIVE.unlink()
+    env = dict(os.environ)
+    env.update({"HB_BOARD": board, "HB_FAKE_APS": "1", "HB_DRIVE": str(len(seq)),
+                "HB_DRIVE_SEQ": seq})
+    env.pop("HB_DRIVE_KEY", None)
+    out = subprocess.run(["./render", "drivehash", page], cwd=RENDER, env=env,
+                         capture_output=True, text=True, timeout=180)
+    line = ""
+    for l in out.stdout.splitlines():
+        if l.startswith("drivehash|"):
+            line = l
+    fields = dict(p.split("=", 1) for p in line.split("|")[1:] if "=" in p) if line else {}
+    drive = {}
+    if DRIVE.exists():
+        last = DRIVE.read_text(encoding="utf-8").strip().splitlines()
+        if last:
+            drive = dict(p.split("=", 1) for p in last[-1].split("|")[1:] if "=" in p)
+    if not fields:
+        fields["error"] = (out.stderr or out.stdout).strip().splitlines()[-1:] or ["no drivehash line"]
+    return fields, drive
+
+
 def main():
     selftest = "--selftest" in sys.argv[1:]
     boards = BOARDS[:1] if selftest else BOARDS
@@ -135,6 +202,7 @@ def main():
         # swallowed control must read silence.
         fails += check_board(b, want_swallowed=False)
         fails += check_board(b, want_swallowed=True)
+        fails += lock_runs(b)
         if selftest:
             # And the clause the parent asked for: the same assertions must refuse a press that never
             # arrives. Run the swallowed press through the delivered clause and require a failure.
