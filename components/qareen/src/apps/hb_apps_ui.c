@@ -812,14 +812,6 @@ void hb_app_body_fit(lv_obj_t *body)
             s_padded_px = rest;
         }
         lv_obj_update_layout(body);
-        /* Q617: the record's hidden count is taken against the height the body ENDED at, not the height it was
-         * granted. The fit cuts the body back to its last whole row two statements above, so a page granted 58 px and
-         * cut to 44 recorded 8 px hidden while 22 px of it were below the fold - the fixture's own numbers, and the
-         * record disagreeing with the body it describes. The behaviour is the measurement; the record derives. */
-        {
-            const int32_t final_avail = clip_avail(lv_obj_get_height(body));
-            s_hidden_px = (total > final_avail) ? (int)(total - final_avail) : 0;
-        }
         /* Q397: a drag stops where the finger left it; the body settles on a line. */
         lv_obj_add_event_cb(body, body_scroll_end, LV_EVENT_SCROLL_END, NULL);
         body_make_reachable(body);
