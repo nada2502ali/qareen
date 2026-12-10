@@ -944,7 +944,12 @@ def run_checker(tree, name):
         out = tempfile.mkdtemp(prefix="ncf-")
         MADE.append(out)
         for board in frames["boards"]:
-            renv = dict(os.environ, HB_BOARD=board, HB_FAKE_APS="1", HB_ALLOW_DIRTY="1", HB_OUT_DIR=out)
+            # One directory per board. A shared one let the second board's render overwrite the first's records under
+            # the same scene names, so a checker whose debt file names two boards saw one board's frames and failed on
+            # the other's lines - the copy was measuring a directory, not a board.
+            bout = pathlib.Path(out) / board
+            bout.mkdir(parents=True, exist_ok=True)
+            renv = dict(os.environ, HB_BOARD=board, HB_FAKE_APS="1", HB_ALLOW_DIRTY="1", HB_OUT_DIR=str(bout))
             r = subprocess.run(["./render"] + frames.get("render", []), capture_output=True, text=True, env=renv,
                                cwd=str(tree / "host" / "render"), timeout=300)
             if r.returncode != 0:

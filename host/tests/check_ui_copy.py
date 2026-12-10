@@ -31,6 +31,10 @@ DEBT = os.path.join(HERE, "ui-copy-debt.txt")
 # side read the same shared directory - whatever the last render of any tree left there - which is the shape the
 # frames mechanism exists to remove.
 RECORDS = os.path.join(os.environ.get("HB_OUT_DIR", "/tmp/hb-render"), "*.layout")
+# A control renders each board into its own subdirectory, so one board's frames cannot overwrite another's; the sweep
+# writes them flat. Both shapes are read, because a checker that only understood one would report the other's frames as
+# missing.
+RECORDS_BOARD = os.path.join(os.environ.get("HB_OUT_DIR", "/tmp/hb-render"), "*", "*.layout")
 
 # Source identifiers and placeholder forms. Deliberately no product words.
 PATTERNS = [
@@ -83,7 +87,7 @@ def violations(records):
 
 def main():
     write = "--write" in sys.argv
-    records = glob.glob(RECORDS)
+    records = glob.glob(RECORDS) + glob.glob(RECORDS_BOARD)
     if not records:
         print("check_ui_copy: no frame records under %s - a checker that reads frames must be given frames" % RECORDS)
         return 1
