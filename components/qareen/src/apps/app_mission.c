@@ -630,6 +630,16 @@ static lv_obj_t *view(lv_obj_t *parent)
 #endif
     char ttl[24];
     page_title(ttl, sizeof ttl);
+    /* A compact panel drops the page's own title line, so on that board the counter moves into the top bar, where the
+     * app's name sits: "Mission 2/5" says the same thing the title line says on the boards that have one. The shell
+     * field is opt-in, so no other app's title changes. */
+    if (compact && !s_first_use) {
+        char top[32];
+        snprintf(top, sizeof top, "Mission %d/%d", (int)s_page + 1, (int)MP_N);
+        hb_ui_set_app_title(top);
+    } else {
+        hb_ui_set_app_title(NULL);
+    }
     lv_obj_t *p = hb_app_panel(parent, (compact || s_first_use) ? NULL : ttl, body_h);
     /* The title line is the navigation: it says which page this is and how many there are, and it is the thing the
      * key handler rewrites when a press moves. A page you cannot see you are on is a page you cannot leave. */

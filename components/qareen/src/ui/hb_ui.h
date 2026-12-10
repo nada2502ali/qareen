@@ -8,6 +8,8 @@ void hb_ui_rebuild_home(void);   /* Q574: rebuild the launcher after a page turn
 void hb_ui_boot(void);
 void hb_ui_show_home(void);
 void hb_ui_open_app(const char *id);
+/* A screen may replace the top bar's app name with its own string; unset by default, so every app keeps its name. */
+void hb_ui_set_app_title(const char *s);
 int hb_ui_app_region(void);
 int hb_ui_app_region_max(void);
 void hb_ui_show_settings(void);

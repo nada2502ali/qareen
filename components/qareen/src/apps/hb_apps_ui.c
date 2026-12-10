@@ -529,7 +529,22 @@ static int32_t clip_avail(int32_t limit)
         const int32_t room = pb.y2 - bb.y1 + 1;
         if (room > 0 && room < avail) { avail = room; surface = "panel"; }
     }
-    if (!strcmp(surface, "body") && lv_obj_has_flag(s_body, LV_OBJ_FLAG_SCROLLABLE) &&
+    /* The action bar's strip. A body that runs under the bar is clipped by the bar, and the strip is not a surface a
+     * person can reach: scrolling inside the body does not bring the text out from under it. So the bar is measured
+     * like the panel - and when it is the tighter box the surface stays "body", because a body that cannot show its
+     * content is a defect whether or not it scrolls. On the frames of this commit the bar sits below the panel on all
+     * five boards and this branch does not fire; it is measured rather than assumed for the page that sizes its own
+     * panel, which is the shape Q599 found. */
+    if (s_bar && lv_obj_is_valid(s_bar)) {
+        lv_area_t rb, bb;
+        lv_obj_get_coords(s_bar, &rb);
+        lv_obj_get_coords(s_body, &bb);
+        const int32_t room = rb.y1 - bb.y1;
+        if (room > 0 && room < avail) { avail = room; surface = "body"; }
+    }
+    /* Only a body that is itself the tighter box earns the scroll name: the content is reachable by scrolling the
+     * surface that clips it, which is the one case where a hidden count is a fact rather than a loss. */
+    if (!strcmp(surface, "body") && avail == limit && lv_obj_has_flag(s_body, LV_OBJ_FLAG_SCROLLABLE) &&
         (lv_obj_get_scroll_dir(s_body) & LV_DIR_VER)) {
         surface = "body-scroll";
     }

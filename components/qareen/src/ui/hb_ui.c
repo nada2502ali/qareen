@@ -27,6 +27,8 @@ static bool s_caps_detail;      // the register page is showing one claim, not t
 static lv_obj_t *s_recovery;
 static lv_group_t *s_group;
 static lv_obj_t *s_app_title, *s_app_chip, *s_app_axes, *s_app_workspace, *s_app_actions, *s_app_activity;
+/* Set by a screen that wants its own string in the top bar instead of the app's name; NULL means the app's name. */
+static const char *s_app_title_override;
 static lv_obj_t *s_hdr_row1, *s_hdr_row2, *s_hdr_axrow;
 static int s_activity_lines;
 static lv_obj_t *s_app_header;
@@ -1194,6 +1196,9 @@ void hb_ui_open_app(const char *id)
 
     snprintf(s_cur_app, sizeof(s_cur_app), "%s", id);
     hb_app_set_foreground(id);
+    /* A title override belongs to the screen that set it, so opening an app clears it before the view runs: a page
+     * that wants one sets it again in its own view, and no app inherits another's. */
+    s_app_title_override = NULL;
     lv_label_set_text(s_app_title, app->name);
     // The chip carries the capability state, not the category. A reader takes a
     // badge for a verdict, and "LAB" beside a screen the register calls PROVEN is
@@ -1316,6 +1321,23 @@ bool hb_ui_header_in_box(void) { return header_variant() == HDR_NONE; }
 const char *hb_ui_app_title_text(void)
 {
     return s_app_title ? lv_label_get_text(s_app_title) : "";
+}
+
+/* The top bar's app name is the shell's, and a screen may replace it with its own string. The field is opt-in and
+ * unset by default, so every app that never calls this keeps its name and no view has to know the shell has a field:
+ * one function here, not a title argument in twelve views. A multi-page screen is the case that needs it - on a
+ * compact panel the page's own title line is dropped (hb_app_panel), and the counter that says which page you are on
+ * would otherwise have nowhere to live on that board. */
+void hb_ui_set_app_title(const char *s)
+{
+    s_app_title_override = (s && s[0]) ? s : NULL;
+    if (!s_app_title) return;
+    if (s_app_title_override) {
+        lv_label_set_text(s_app_title, s_app_title_override);
+    } else {
+        const hb_app_t *a = s_cur_app[0] ? hb_app_find(s_cur_app) : NULL;
+        lv_label_set_text(s_app_title, a ? a->name : "");
+    }
 }
 
 /* Q262: what did not fit, drawn beside the claim chip - the one place a page already says what it is and how
