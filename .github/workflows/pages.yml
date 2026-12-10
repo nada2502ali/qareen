@@ -90,6 +90,23 @@ jobs:
               exit 1
             fi
           done
+          # The release's own metadata, written by the release job and carried as an asset, so the
+          # page's date and checksums come from the release rather than from a file in the tree. Its
+          # version is checked against the tag the images came from: a release.json describing another
+          # version would put one release's notes beside another release's image.
+          if ! curl -fsSL -H "Authorization: Bearer ${{ github.token }}" \
+            -o site/release.json "${{ github.server_url }}/${{ github.repository }}/releases/download/${tag}/release.json"; then
+            echo "::warning::release $tag has no release.json asset, so the page will say the date and every checksum are not published. The build workflow writes it from the images it built, so this release was published before that step existed; the next tag carries one."
+            printf '{"version": "%s", "date": null, "notes": [], "files": {}}\n' "$ver" > site/release.json
+          fi
+          python3 - "$ver" <<'PY'
+          import json, sys
+          ver = sys.argv[1]
+          got = json.load(open("site/release.json"))
+          if got.get("version") != ver:
+              sys.exit("release.json says version %r but the images came from %r" % (got.get("version"), ver))
+          print("release.json: version %s, %d board(s) with a checksum" % (ver, len(got.get("files") or {})))
+          PY
           python3 site/deploy_map.py "$assets" "$ver"
           # stamp.py refuses a version that is not one, so a number that is not a version cannot reach
           # the page the installer reads.

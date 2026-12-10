@@ -56,6 +56,7 @@
     sumVersion: $("sum-version"),
     sumSize: $("sum-size"),
     sumSha: $("sum-sha"),
+    sumImageLine: $("sum-image-line"),
     sumDate: $("sum-date"),
     sumNotes: $("sum-notes")
   };
@@ -119,12 +120,16 @@
 
   /* --- the release's own metadata ---------------------------------------
    * site/release.json carries what a release has and the manifest cannot say:
-   * the date it was cut, the notes for that version, and the size and SHA-256
-   * of each file. Keyed by the file name the manifest names, and also by its
-   * path, so either way of writing it works.
+   * the date it was cut, the notes for that version, and the SHA-256 of each
+   * image. Keyed by the board it belongs to, because every board's image is a
+   * different file and one board's checksum on another board's row would be a
+   * claim about a file the person is not about to write. The file name and the
+   * path are still accepted so a hand-written release.json keeps working.
    */
-  function fileMeta(path) {
-    if (!RELEASE || !RELEASE.files || !path) return null;
+  function fileMeta(boardId, path) {
+    if (!RELEASE || !RELEASE.files) return null;
+    if (boardId && RELEASE.files[boardId]) return RELEASE.files[boardId];
+    if (!path) return null;
     if (RELEASE.files[path]) return RELEASE.files[path];
     var base = String(path).split("/").pop();
     return RELEASE.files[base] || null;
@@ -244,14 +249,21 @@
    */
   function renderSummary(board, manifest, path) {
     var version = (manifest && manifest.version) || "unversioned";
-    var meta = fileMeta(path);
+    var meta = fileMeta(board.id, path);
     els.summary.hidden = false;
     els.sumBoard.textContent = board.name;
     els.sumVersion.textContent = version;
     els.sumSize.textContent = "checking the server\u2026";
     els.sumSize.className = "summary-value";
-    els.sumSha.textContent = (meta && meta.sha256) || "not published";
+    // Absence is stated for the board it is true of. A checksum borrowed from another board
+    // would be a claim about a file the person is not about to write.
+    els.sumSha.textContent = (meta && meta.sha256) || "not published for this board";
     els.sumDate.textContent = (RELEASE && RELEASE.date) || "not published";
+    if (els.sumImageLine) {
+      els.sumImageLine.textContent = (meta && meta.sha256)
+        ? "This board's image is the one the release published: the SHA-256 above is that file's, and the size on the right is measured from this server."
+        : "No checksum is published for this board's image, so this page cannot show that the file you would write is the one that was built.";
+    }
     renderNotes(version);
   }
 

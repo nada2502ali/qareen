@@ -103,13 +103,53 @@ jobs:
       # which is the only thing that makes a tag end in a deployed site without a click.
       actions: write
     steps:
+      # The board table is what says which flash class each board is, so the metadata written below
+      # can name a board rather than an image. It is read from main, which is where the site is
+      # published from, so the two cannot disagree about which board takes which class.
+      - uses: actions/checkout@v5
+        with:
+          ref: main
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
+      - name: Write the release metadata the page reads
+        # site/release.json is written here, from the images this run built, and travels as a release
+        # asset. It used to be a static file in the tree with an empty "files" and a null date, so the
+        # confirmation panel said "not published" beside a version it could read. Keyed by board id:
+        # every board's image is a different file, and one board's checksum on another board's row is
+        # a claim about a file the person is not about to write.
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, pathlib, subprocess
+          boards = json.load(open("site/boards.json"))["boards"]
+          by_name = {}
+          for f in pathlib.Path("artifacts").rglob("*.bin"):
+              by_name.setdefault(f.name, f)
+          files = {}
+          for b in boards:
+              if b.get("status") != "available":
+                  continue
+              name = "qareen-factory-%dmb.bin" % b["flash_mb"]
+              f = by_name.get(name)
+              if f is None:
+                  print("release.json: no %s for %s, so it gets no checksum" % (name, b["id"]))
+                  continue
+              files[b["id"]] = {"bytes": f.stat().st_size,
+                                "sha256": hashlib.sha256(f.read_bytes()).hexdigest()}
+          tag = "${GITHUB_REF_NAME}"
+          ver = tag[1:] if tag.startswith("v") else tag
+          date = subprocess.run(["date", "-u", "+%Y-%m-%d"], capture_output=True, text=True).stdout.strip()
+          out = {"version": ver, "date": date, "notes": [], "files": files}
+          pathlib.Path("site/release.json").write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")
+          print(pathlib.Path("site/release.json").read_text())
+          PY
       - name: Publish the release assets
         uses: softprops/action-gh-release@v2
         with:
-          files: artifacts/**/*.bin
+          files: |
+            artifacts/**/*.bin
+            site/release.json
           body: |
             Built by the `build` workflow from `${{ github.sha }}` with the pinned
             ESP-IDF v5.5.6.
