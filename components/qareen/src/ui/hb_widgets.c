@@ -1068,8 +1068,13 @@ lv_obj_t *hb_button(lv_obj_t *parent, const char *text, uint32_t color,
     lv_obj_set_size(b, LV_SIZE_CONTENT, 34);
     lv_obj_set_style_bg_color(b, hb_hex(color), 0);
     lv_obj_set_style_bg_opa(b, LV_OPA_20, 0);
-    lv_obj_set_style_border_width(b, 1, 0);
+    /* An accent outline means one thing in this tree: focus. The label keeps the accent so a primary action still
+     * reads as primary; the outline is drawn only while the dial is on it, so a button that is not selected cannot be
+     * mistaken for the selected thing on a page that also holds a focused row or a focused back control. */
+    lv_obj_set_style_border_width(b, 0, 0);
     lv_obj_set_style_border_color(b, hb_hex(color), 0);
+    lv_obj_set_style_border_width(b, 1, LV_STATE_FOCUSED);
+    lv_obj_set_style_border_color(b, hb_hex(color), LV_STATE_FOCUSED);
     lv_obj_set_style_radius(b, 8, 0);
     lv_obj_set_style_pad_hor(b, 14, 0);
     lv_obj_clear_flag(b, LV_OBJ_FLAG_SCROLLABLE);
@@ -1092,8 +1097,11 @@ lv_obj_t *hb_button_sm(lv_obj_t *parent, const char *text, uint32_t color,
     lv_obj_set_size(b, LV_SIZE_CONTENT, (lv_coord_t)(f->line_height + 6));
     lv_obj_set_style_bg_color(b, hb_hex(color), 0);
     lv_obj_set_style_bg_opa(b, LV_OPA_20, 0);
-    lv_obj_set_style_border_width(b, 1, 0);
+    /* Same rule as hb_button: the outline is focus, the label carries the colour. */
+    lv_obj_set_style_border_width(b, 0, 0);
     lv_obj_set_style_border_color(b, hb_hex(color), 0);
+    lv_obj_set_style_border_width(b, 1, LV_STATE_FOCUSED);
+    lv_obj_set_style_border_color(b, hb_hex(color), LV_STATE_FOCUSED);
     lv_obj_set_style_radius(b, 6, 0);
     lv_obj_set_style_pad_hor(b, 1, 0);
     lv_obj_set_style_pad_ver(b, 0, 0);

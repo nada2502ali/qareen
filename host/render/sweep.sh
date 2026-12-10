@@ -235,6 +235,14 @@ for b in $BOARDS; do
     printf '%s\n' "$cb" | head -4
     echo "FAIL $b: the record has no usable bar field"; fail=$((fail+1))
   fi
+  # A string that runs past its box in a container nothing can scroll is a sentence no one can finish: check_string_fit
+  # cannot see it, because the string fits its label and it is the container that clips it.
+  if cc=$(python3 check_clip.py "$b" /tmp/hb-render); then
+    echo "$cc"
+  else
+    printf '%s\n' "$cc" | head -4
+    echo "FAIL $b: the clipping check"; fail=$((fail+1))
+  fi
   # Item 10: one on-glass back control on every application page, in the same place on that board.
   if ck=$(python3 check_back.py "$b" /tmp/hb-render); then
     echo "$ck"
