@@ -393,7 +393,14 @@ lv_obj_t *hb_status_bar(lv_obj_t *parent)
     if (hb_hal_simulated() && !hb_hal_strip_tag_hidden()) {
         sim = lv_obj_create(right);
         lv_obj_remove_style_all(sim);
-        lv_obj_set_size(sim, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+        /* Measured, not LV_SIZE_CONTENT. A content-sized box has no area until a layout pass has run,
+         * and the frame record asks this object whether it is visible: an object with no area answers
+         * no, so the record said the badge was not drawn on 225 frames that plainly showed it. The
+         * size is the word's own width plus the sheet's 2 px of padding, read from the face it draws
+         * with, so the record and the glass are answering about the same box. */
+        lv_point_t bsz;
+        lv_txt_get_size(&bsz, "SIMULATED", mf, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+        lv_obj_set_size(sim, (lv_coord_t)(bsz.x + 4), (lv_coord_t)mf->line_height);
         lv_obj_clear_flag(sim, LV_OBJ_FLAG_SCROLLABLE);
         lv_obj_clear_flag(sim, LV_OBJ_FLAG_CLICKABLE);
         lv_obj_set_style_bg_opa(sim, LV_OPA_COVER, 0);
@@ -705,12 +712,21 @@ const char *hb_status_bar_note_drawn(void) { return s_note_drawn; }
 
 bool hb_status_bar_tag_bound(void) { return s_strip_tag_bound; }
 
+/* An object is on the glass when it, and every one of its ancestors, is unhidden, and it has an area.
+ * LVGL's own lv_obj_is_visible() answers only about the object's own flag and its box against the
+ * screen, so a badge inside a strip the scene had hidden - the boot scenes and the lock page hide the
+ * whole bar - reported itself visible, and the frame record claimed a tag that was not on the glass.
+ * The record and the drawing now ask the same question of the same object. */
+static bool on_the_glass(const lv_obj_t *o)
+{
+    for (const lv_obj_t *p = o; p; p = lv_obj_get_parent(p))
+        if (lv_obj_has_flag(p, LV_OBJ_FLAG_HIDDEN)) return false;
+    return lv_obj_is_visible(o);
+}
+
 bool hb_status_bar_tag_shown(void)
 {
-    /* Visible through its ancestors, not by its own flag: the boot scenes and the lock page hide the whole strip,
-     * and a tag that reports itself shown inside a hidden bar is the same defect as a sink that reports itself
-     * bound while drawing nothing. */
-    return s_strip_sim && lv_obj_is_visible(s_strip_sim);
+    return s_strip_sim && on_the_glass(s_strip_sim);
 }
 
 void hb_status_bar_note(const char *text)

@@ -278,27 +278,19 @@ void hb_screen_home_build(lv_obj_t *parent)
     }
     s_total = avail;
 
-    /* --- status strip: the one component, not a copy of it. The sheet's strip is drawn by
-     * hb_status_bar() and refreshed from the system state and the scope, so the launcher shows the
-     * same bar as every other page instead of a second drawing of the same thing that can drift. */
-    {
-        lv_obj_t *strip = hb_status_bar(parent);
-        if (strip) {
-            lv_obj_set_pos(strip, 0, 0);
-            hb_status_bar_refresh(strip);
-        }
-    }
+    /* No strip here: the shell draws the one hb_status_bar() and this page starts below it, so the
+     * launcher and the app pages are the same bar rather than two drawings of it. */
 
     /* --- head: the mark, where you are, what this page is, and which page of how many */
     char pos[12];
     snprintf(pos, sizeof pos, "%u/%u", (unsigned)(s_page + 1), (unsigned)s_pages);
-    head_build(parent, &g, LC_STATUS_H + 1, "QAREEN > HOME", "APPS", pos);
+    head_build(parent, &g, 1, "QAREEN > HOME", "APPS", pos);
 
     const lv_font_t *sf = hb_font_for_cell(5);   /* the sheet's 4.2 to 5 px type */
     const lv_font_t *nf = hb_font_for_cell(7);   /* .qr-ct { font-size: 7.2px } */
     const lv_font_t *df = hb_font_for_cell(5);   /* .qr-cd { font-size: 4.6px } */
 
-    const int16_t body_top = (int16_t)(LC_STATUS_H + 1 + LC_HEAD_H + 1);
+    const int16_t body_top = (int16_t)(1 + LC_HEAD_H + 1);
     const int16_t foot_y = (int16_t)(H - LC_FOOT_H);
     const int16_t sect_y = (int16_t)(body_top + LC_PAD_T);
     const int16_t count_y = (int16_t)(foot_y - LC_PAD_B - sf->line_height);

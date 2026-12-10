@@ -96,6 +96,12 @@ static void hide_all_pages(void)
     pages_all(p);
     for (int i = 0; i < HB_UI_PAGE_COUNT; i++)
         if (p[i]) lv_obj_add_flag(p[i], LV_OBJ_FLAG_HIDDEN);
+    /* The strip goes with them. A full-bleed scene - the boot page, the lock overlay, the recovery
+     * page - is drawn over the whole panel, so a strip left visible underneath is a strip nobody can
+     * see; the frame record reads whether the badge is on the glass, and it can only answer that
+     * honestly if the scene that covers the screen says so here. This is the same fact the drawing
+     * uses, not a parallel flag: an object is on the glass when it and its ancestors are unhidden. */
+    if (s_bar) lv_obj_add_flag(s_bar, LV_OBJ_FLAG_HIDDEN);
 }
 
 /* Item 10: is there an on-glass back control on the page this frame shows, and where. The app header's icon is
@@ -238,8 +244,12 @@ static void page_show(lv_obj_t *page)
     // they are rebuilt the same way.
     bool home = (page == s_home);
     if (s_bar) {
-        if (home) lv_obj_add_flag(s_bar, LV_OBJ_FLAG_HIDDEN);
-        else lv_obj_clear_flag(s_bar, LV_OBJ_FLAG_HIDDEN);
+        /* The strip is one component and every page carries it, the launcher included: the launcher
+         * used to hide this one and draw its own, which meant two strip objects in the tree and a
+         * singleton that pointed at whichever was built last. The page below starts at the strip's
+         * height instead. */
+        (void)home;
+        lv_obj_clear_flag(s_bar, LV_OBJ_FLAG_HIDDEN);
     }
     if (s_content) {
         if (home) lv_obj_add_flag(s_content, LV_OBJ_FLAG_HIDDEN);
@@ -1528,8 +1538,9 @@ void hb_ui_init(void)
 
     s_home = lv_obj_create(s_root);
     lv_obj_remove_style_all(s_home);
-    lv_obj_set_size(s_home, lv_pct(100), lv_pct(100));
-    lv_obj_set_pos(s_home, 0, 0);
+    lv_obj_set_size(s_home, lv_pct(100),
+                    (lv_coord_t)(lv_display_get_vertical_resolution(NULL) - status_h));
+    lv_obj_set_pos(s_home, 0, (lv_coord_t)status_h);
     hb_screen_home_build(s_home);
 
     s_app = lv_obj_create(s_content);
