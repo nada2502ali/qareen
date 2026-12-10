@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Q593: a string a screen draws has to fit the surface that draws it, and the chip's compiler was the only thing
+"""Q593 closed: a string a screen draws has to fit the surface that draws it, and the chip's compiler was the only thing
 saying so.
 
 The card press's refusal was 136 bytes written into a 128-byte note. The host suites could not have seen it - they
