@@ -128,6 +128,10 @@ for b in $BOARDS; do
     echo "FAIL $b: launcher status strip pixels"
     fail=$((fail+1))
   fi
+  if ! python3 check_cards.py /tmp/hb-render/01-launcher.layout; then
+    echo "FAIL $b: launcher card boxes overlap"
+    fail=$((fail+1))
+  fi
   for f in /tmp/hb-render/*.layout; do
     [ -e "$f" ] || continue
     check "$b $(basename "$f" .layout)" "$f" "${f%.layout}.ppm"

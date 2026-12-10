@@ -453,3 +453,18 @@ uint16_t hb_screen_home_tiles(void) { return s_tiles; }
 uint16_t hb_screen_home_total(void) { return s_total; }
 uint16_t hb_screen_home_per_page(void) { return s_per_page; }
 const char *hb_screen_home_more_key(void) { return s_more_key; }
+
+/* The launcher's cards as drawn: for card i, the box of its card, its glyph, its name and its line, in screen
+ * pixels, so a checker can ask whether anything inside a card lies on anything else. kind: 0 card, 1 icon,
+ * 2 name, 3 line. Returns false when there is no such object (a card drawn without a glyph has no icon). */
+bool hb_screen_home_card_box(int i, int kind, int *x1, int *y1, int *x2, int *y2)
+{
+    if (i < 0 || i >= (int)s_ncards) return false;
+    lv_obj_t *o = kind == 0 ? s_cards[i].card : kind == 1 ? s_cards[i].icon : kind == 2 ? s_cards[i].name : s_cards[i].desc;
+    if (!o) return false;
+    lv_area_t a;
+    lv_obj_get_coords(o, &a);
+    *x1 = a.x1; *y1 = a.y1; *x2 = a.x2; *y2 = a.y2;
+    return true;
+}
+int hb_screen_home_card_count(void) { return s_ncards; }

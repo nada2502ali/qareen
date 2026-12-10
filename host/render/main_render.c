@@ -818,6 +818,18 @@ static void dump(const char *name)
         }
         /* Item 10: the on-glass back control, counted and placed, so "one Back, always visible" is a fact a
          * checker reads rather than a claim about a comment. */
+        fprintf(j, "],\"cards\":[");
+        for (int ci = 0, cn = hb_screen_home_card_count(); ci < cn; ci++) {
+            fprintf(j, "%s{", ci ? "," : "");
+            static const char *const kn[4] = { "card", "icon", "name", "line" };
+            for (int k = 0, first = 1; k < 4; k++) {
+                int a, b, c, d;
+                if (!hb_screen_home_card_box(ci, k, &a, &b, &c, &d)) continue;
+                fprintf(j, "%s\"%s\":[%d,%d,%d,%d]", first ? "" : ",", kn[k], a, b, c, d);
+                first = 0;
+            }
+            fprintf(j, "}");
+        }
         fprintf(j, "],\"back\":{\"count\":%d,\"in_group\":%d,\"where\":\"", hb_ui_back_controls(), group_back_members());
         json_esc(j, hb_ui_back_where());
         fprintf(j, "\"},\"budget\":{\"status\":%d,\"header\":%d,\"actions\":%d,"
