@@ -315,7 +315,7 @@ static void render(void)
      * from what hb_trust_offer wrote when it accepted, not from a second copy. It matters because trust on first
      * use means the first person to hold an unprovisioned device owns it, and nothing at the press can change that -
      * so the honest thing is to tell the person what they are looking at. */
-    if (hb_trust_state() != HB_TRUST_UNPROVISIONED && !hb_lock_is_set()) {
+    if (hb_trust_state() == HB_TRUST_TRUSTED && !hb_lock_is_set()) {
         const char *fp = hb_trust_fingerprint();
         char shortfp[10] = "";
         if (fp && strlen(fp) >= 8) snprintf(shortfp, sizeof shortfp, "%.4s-%.4s", fp, fp + 4);

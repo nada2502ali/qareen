@@ -14,7 +14,8 @@ the literal parts plus one character for each conversion - so a string that cann
 filled in is a failure, and one that might fit is left to the compiler on the device build.
 
 What this cannot see: a buffer whose size is not a literal in the same file, a string assembled by strcat, or a
-surface that clips rather than truncating. It is a floor, and a floor that fails on the source is worth more than a
+surface that clips rather than truncating. A clipping surface is not a fit problem, it is a design problem, and
+clipping is only acceptable if the clipped text is never the thing that carries the meaning. It is a floor, and a floor that fails on the source is worth more than a
 device build nobody runs.
 """
 import os
