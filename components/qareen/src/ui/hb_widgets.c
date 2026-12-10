@@ -971,10 +971,23 @@ void hb_chip_set_text(lv_obj_t *chip, const char *text)
  * descriptor was invalidated under it and the next read dereferenced null. The send is deferred to LVGL's own "after
  * this event" mechanism instead, and the object is checked there because a page teardown between the press and the
  * callback leaves the pointer dead - that is the press-then-teardown path, not a defensive guess. */
+/* Q702: the two answers this path can give are counted, not printed. "The guard fired" is a state the register points
+ * at, so the driven record carries it and a checker can assert it: one send after a press that completes, one drop
+ * after a press whose page was torn down in the window. A state observable only by adding a print is a state no gate
+ * can hold. */
+static unsigned s_click_sent, s_click_dropped;
+
+void hb_button_click_counts(unsigned *sent, unsigned *dropped)
+{
+    if (sent) *sent = s_click_sent;
+    if (dropped) *dropped = s_click_dropped;
+}
+
 static void button_click_deferred(void *obj)
 {
     lv_obj_t *b = (lv_obj_t *)obj;
-    if (!b || !lv_obj_is_valid(b)) return;     /* the page went away in the window: the press has nowhere to land */
+    if (!b || !lv_obj_is_valid(b)) { s_click_dropped++; return; }
+    s_click_sent++;
     lv_obj_send_event(b, LV_EVENT_CLICKED, NULL);
 }
 
