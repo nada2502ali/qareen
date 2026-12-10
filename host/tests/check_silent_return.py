@@ -82,6 +82,23 @@ BENIGN = [
      "if (hb_hal_radio_acquire(\"ble-lab\", HB_RADIO_BLE, HB_EFFECT_RADIO_RX, 0, &s_lease) != HB_OK) {",
      "REAL - Q352 instance five, open. A refused radio acquire sets s_dirty and returns; the page then redraws and "
      "states a scan state the device never reached, with no trace of the refusal. Leaves this list with Q352"),
+    ("components/qareen/src/ui/hb_widgets.c",
+     "if (!b || !lv_obj_is_valid(b)) { s_click_dropped++; return; }",
+     "the object the click belonged to is already gone: there is nothing left to act on, and the drop is counted in "
+     "s_click_dropped - the counter is the state change, and it is what a later probe reads"),
+    ("components/qareen/src/ui/hb_widgets.c",
+     "if (lv_event_get_key(e) != LV_KEY_ENTER) return;",
+     "a key handler that acts on ENTER alone is not refusing the other keys: they belong to the group and to the focus, "
+     "and returning is how they reach it - the handler has no opinion about them to report"),
+    ("components/qareen/src/apps/hb_apps_ui.c",
+     "if (!lv_obj_is_valid(bar)) return;",
+     "a page that built no bar has no actions to join, and a bar freed with its page has nothing to join either: the "
+     "join is about a bar that exists, and there is no page left to complain to"),
+    ("components/qareen/src/apps/hb_apps_ui.c",
+     "if (lv_event_get_key(e) != LV_KEY_ENTER) return;",
+     "Q704's body handler acts on ENTER and nothing else, and the same is true of Q705's caller: every other key is the "
+     "group's, and returning leaves it there rather than swallowing it"),
+
 ]
 
 
