@@ -3,7 +3,8 @@
 
 The page said "RX ONLY" and "Passive: listen only" over a Join option that associates and transmits. A sentence the
 device cannot support, next to the control that falsifies it, is worse than no sentence: it is the page telling the
-operator they transmitted nothing.
+operator they transmitted nothing. Q629: the short footer form restated the chip in other words and dropped the
+fact the long sentence carried, so the listening state is pinned on the fact ("nothing sent") and not on the restatement.
 
 This reads the frame twice, through the harness's own fixtures: once as a device that has only listened, once as a
 device that has joined (HB_FAKE_JOINED=1, which says nothing about whether a join succeeds on a board - it is the
@@ -39,7 +40,7 @@ def main():
     joined = labels(True)
     if not listening or not joined:
         problems.append("the harness returned no labels for one of the two states")
-    for want in ("RX ONLY", "Passive: listen only"):
+    for want in ("RX ONLY", "nothing sent"):
         if want not in listening:
             problems.append("a device that has only listened does not say '%s'" % want)
     for bad in ("STA: associated", "Joined: this device transmits."):
@@ -49,7 +50,7 @@ def main():
         problems.append("a joined device does not show STA as its mode")
     if "STA: associated" not in joined:
         problems.append("a joined device does not say 'STA: associated'")
-    for bad in ("RX ONLY", "Passive: listen only", "Passive scan. Nothing is transmitted."):
+    for bad in ("RX ONLY", "nothing sent", "Passive scan. Nothing is transmitted."):
         if bad in joined:
             problems.append("a joined device still says '%s' - it transmits" % bad)
     if problems:

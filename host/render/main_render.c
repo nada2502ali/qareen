@@ -256,8 +256,11 @@ extern const char *hb_app_mission_note(void);
 static const char *const W_WIFI[]    = { "Scan", NULL };
 /* The lab page states the radio's mode twice on purpose: the chip names it in the radio's own word and the footer
  * says the consequence. The footer used to fall back to "Passive: listen only" when the long sentence did not fit,
- * which restated the chip and dropped the fact, so the frame is pinned on the fact, not on the chip (Q629 closed). */
-static const char *const W_WIFI_LAB[] = { "RX ONLY", "nothing sent", NULL };
+ * which restated the chip and dropped the fact, so the footer is pinned by check_wifi_mode.py on the fact, not on the chip (Q629).
+ * The footer is not in this list because its words change with the panel: the long sentence draws on t-deck and cardputer
+ * and the short one on the boards without the width for it, so a list holding either would be red on the other boards.
+ * What every board draws is the chip. */
+static const char *const W_WIFI_LAB[] = { "RX ONLY", NULL };
 /* The page's title is no longer guaranteed: a compact panel drops it (hb_app_panel), so the expectation is a
  * row the page always carries - the reading it exists to show. */
 static const char *const W_SENSORS[] = { "Temperature", NULL };

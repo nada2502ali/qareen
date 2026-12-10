@@ -406,8 +406,8 @@ def break_wifi_mode(root):
          'static const char *mode_chip(void) { return hb_netmgr_joined() ? "STA" : "RX ONLY"; }',
          'static const char *mode_chip(void) { return "RX ONLY"; }')
     _sub(root, "components/qareen/src/apps/app_wifi.c",
-         'static const char *mode_detail(void) { return hb_netmgr_joined() ? "STA: associated" : "Passive: listen only"; }',
-         'static const char *mode_detail(void) { return "Passive: listen only"; }')
+         'static const char *mode_detail(void) { return hb_netmgr_joined() ? "STA: associated" : "nothing sent"; }',
+         'static const char *mode_detail(void) { return "nothing sent"; }')
 
 
 def break_perm_scope(root):
