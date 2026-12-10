@@ -32,8 +32,8 @@ uint32_t hb_perm_granted(void) { return 0xFFFFFFFFu; }
 /* The scope and the token are the REAL ones, linked from the tree: no token is installed, so the scope answers
  * false - the device with no engagement the defect was found on. */
 hb_clock_t hb_time_clock(void) { return HB_CLOCK_UNSET; }
-bool hb_crypto_verify_msg(const void *k, size_t kn, const void *m, size_t mn, const void *s, size_t sn)
-{ (void)k; (void)kn; (void)m; (void)mn; (void)s; (void)sn; return false; }
+hb_result_t hb_crypto_verify_msg(const void *m, size_t mn, const uint8_t *sig, size_t sn, uint32_t key_id)
+{ (void)m; (void)mn; (void)sig; (void)sn; (void)key_id; return HB_ERR; }
 
 hb_result_t hb_evidence_write(const char *k, const void *b, size_t n) { (void)k; (void)b; (void)n; return HB_OK; }
 void hb_event_publish_simple(int e, int a, int b) { (void)e; (void)a; (void)b; }
