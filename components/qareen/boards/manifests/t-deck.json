@@ -1,7 +1,7 @@
 {
-  "id": "\"t-deck\"",
-  "name": "\"LilyGo T-Deck\"",
-  "doc": "\"wiki.lilygo.cc t-deck Pin Mapping\"",
+  "id": "t-deck",
+  "name": "LilyGo T-Deck",
+  "doc": "wiki.lilygo.cc t-deck Pin Mapping",
   "panel_bus": "HB_PANEL_ST7789_SPI",
   "width": "320",
   "height": "240",
@@ -40,5 +40,5 @@
   "kb_in_n": 0,
   "kb_i2c_addr": 85,
   "kb_int": 46,
-  "keys_doc": "\"wiki.lilygo.cc T-Deck quick start: keyboard MCU at I2C 0x55 on SDA 18 / SCL 8, interrupt GPIO46 (read 2026-12-07)\""
+  "keys_doc": "wiki.lilygo.cc T-Deck quick start: keyboard MCU at I2C 0x55 on SDA 18 / SCL 8, interrupt GPIO46 (read 2026-12-07)"
 }

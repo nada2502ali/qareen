@@ -46,7 +46,7 @@ def boards():
             m = json.load(f)
         if int(str(m.get("width", "0"))) <= 0 or int(str(m.get("height", "0"))) <= 0:
             continue
-        out.append(str(m.get("id", n[:-5])).strip('"'))
+        out.append(str(m.get("id", n[:-5])))
     return out
 
 

@@ -1,7 +1,7 @@
 {
-  "id": "\"t-embed\"",
-  "name": "\"LilyGo T-Embed\"",
-  "doc": "\"LilyGo/T-Embed examples/factory/pin_config.h (main branch, read 2026-12-07)\"",
+  "id": "t-embed",
+  "name": "LilyGo T-Embed",
+  "doc": "LilyGo/T-Embed examples/factory/pin_config.h (main branch, read 2026-12-07)",
   "panel_bus": "HB_PANEL_ST7789_SPI",
   "width": "170",
   "height": "320",

@@ -103,7 +103,7 @@ def manifest_boards(problems):
         except (OSError, ValueError) as e:
             problems.append("%s: cannot be read as JSON (%s)" % (f.relative_to(ROOT), e))
             continue
-        bid = str(fields.get("id", "")).strip().strip('"')
+        bid = str(fields.get("id", "")).strip()
         if not bid:
             problems.append("%s: no id field - the manifest names no board, so the table row it produces is "
                             "selected by nothing" % f.relative_to(ROOT))
@@ -149,9 +149,9 @@ def caps_rows(problems):
 
 def has_panel(fields):
     """Does this manifest describe a panel the harness could draw?"""
-    bus = str(fields.get("panel_bus", "")).strip().strip('"')
-    w = str(fields.get("width", "0")).strip().strip('"')
-    h = str(fields.get("height", "0")).strip().strip('"')
+    bus = str(fields.get("panel_bus", "")).strip()
+    w = str(fields.get("width", "0")).strip()
+    h = str(fields.get("height", "0")).strip()
     return bus != "HB_PANEL_NONE" and w not in ("0", "") and h not in ("0", "")
 
 
@@ -213,7 +213,7 @@ def main():
     for b in sorted(mf_set - caps_set):
         stem, fields = boards[b]
         if not has_panel(fields):
-            excused.append("%s (%s)" % (b, str(fields.get("doc", "")).strip().strip('"') or "no panel"))
+            excused.append("%s (%s)" % (b, str(fields.get("doc", "")).strip() or "no panel"))
             continue
         problems.append("%s: no s_host row for '%s' - the harness cannot draw that board, and before Q232 it drew a "
                         "t-deck frame under the name instead" % (CAPS_C.relative_to(ROOT), b))

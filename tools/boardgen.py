@@ -29,11 +29,28 @@ def load():
     return out
 
 
+TEXT_FIELDS = {"id", "name", "doc", "keys_doc"}
+
+
 def emit_field(key, value, indent="        "):
-    # Any list in a manifest is an array initialiser in the profile, not just the
-    # panel's data pins: the keyboard's select and read lines are lists too.
+    # A manifest holds plain JSON now: a string is a C string literal, quoted and escaped here rather than in
+    # the file. The manifests used to carry their own C literals ("\"cardputer\""), which put the quoting in two
+    # places at once and made every reader strip quotes before comparing.
     if isinstance(value, list):
-        return "%s.%s = { %s }," % (indent, key, ", ".join(str(v) for v in value))
+        # A pin list is numbers; a list of names would be strings. Both are C initialisers, so a member that is
+        # a number stays bare and anything else is quoted here.
+        def member(v):
+            if isinstance(v, str):
+                return v if v.lstrip("-").isdigit() else json.dumps(v)
+            return str(v)
+        return "%s.%s = { %s }," % (indent, key, ", ".join(member(v) for v in value))
+    if isinstance(value, str):
+        # Only the free-text fields are C strings. Everything else in a manifest was, and still is, a C
+        # expression - a macro such as HB_PANEL_ST7789_SPI, a number, or a device list - and quoting those
+        # would turn a macro into a string.
+        if key in TEXT_FIELDS:
+            return "%s.%s = %s," % (indent, key, json.dumps(value))
+        return "%s.%s = %s," % (indent, key, value)
     return "%s.%s = %s," % (indent, key, value)
 
 
@@ -55,21 +72,20 @@ def render(boards):
     # disagree. The hand-written chain named table positions and had every branch on the wrong board, and
     # it had no branch at all for HB_BOARD_SAFE_S3 - the one option whose purpose is "no panel, no radios"
     # fell through to the last row of the table. The safe entry is named here rather than indexed.
-    # The manifests carry their C literals quoted ("cardputer"), so compare the unquoted id.
-    safe = [i for i, f in enumerate(boards) if str(f.get("id", "")).strip('"') == "safe-s3"]
+    safe = [i for i, f in enumerate(boards) if str(f.get("id", "")) == "safe-s3"]
     if not safe:
         sys.exit("boardgen: no manifest with id \"safe-s3\"; the fallback profile must be a real board file")
     lines.append("")
     lines.append("#define HB_SAFE_PROFILE_INDEX %d   /* %s */"
-                 % (safe[0], str(boards[safe[0]]["id"]).strip('"')))
+                 % (safe[0], str(boards[safe[0]]["id"])))
     lines.append("")
     lines.append("static const hb_board_profile_t *built_profile(void)")
     lines.append("{")
     for i, fields in enumerate(boards):
-        bid = str(fields["id"]).strip('"')
+        bid = str(fields["id"])
         lines.append("%s CONFIG_HB_BOARD_%s" % ("#if" if i == 0 else "#elif",
                                                 bid.upper().replace("-", "_")))
-        lines.append("    return &s_profiles[%d];   /* %s */" % (i, str(fields["id"]).strip('"')))
+        lines.append("    return &s_profiles[%d];   /* %s */" % (i, str(fields["id"])))
     lines.append("#else")
     lines.append("    /* No board symbol at all is not \"some board\": it is the safe profile, by name. */")
     lines.append("    return &s_profiles[HB_SAFE_PROFILE_INDEX];")
