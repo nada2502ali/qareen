@@ -5,6 +5,9 @@
 #include "hb_evidence.h"
 #include "hb_gate.h"
 #include "hb_trust.h"
+#include <time.h>
+#include "hb_config.h"
+#include "hb_lock.h"
 #include "hb_token.h"
 #include "hb_log.h"
 #include <stdio.h>
@@ -306,6 +309,31 @@ static void render(void)
         char ask[128];
         snprintf(ask, sizeof ask, "Install %s? Press TOKEN again to confirm.", s_install_pending);
         hb_app_note(s_body, ask, HB_C_WARN);
+    }
+    /* Q590: a device provisioned on first use says so, until an owner exists - which is the moment a PIN is set.
+     * The sentence is the register's, rendered here rather than invented here, and the date and the key are read
+     * from what hb_trust_offer wrote when it accepted, not from a second copy. It matters because trust on first
+     * use means the first person to hold an unprovisioned device owns it, and nothing at the press can change that -
+     * so the honest thing is to tell the person what they are looking at. */
+    if (hb_trust_state() != HB_TRUST_UNPROVISIONED && !hb_lock_is_set()) {
+        const char *fp = hb_trust_fingerprint();
+        char shortfp[10] = "";
+        if (fp && strlen(fp) >= 8) snprintf(shortfp, sizeof shortfp, "%.4s-%.4s", fp, fp + 4);
+        const int32_t when = hb_config_get_i32("trust.when", 0);
+        char line[160];
+        if (when > 0) {
+            const time_t t = (time_t)when;
+            struct tm tmv;
+            gmtime_r(&t, &tmv);
+            char day[24];
+            strftime(day, sizeof day, "%d %b %Y", &tmv);
+            snprintf(line, sizeof line, "NO OWNER YET: provisioned on first use, %s, key %s.", day, shortfp);
+        } else {
+            snprintf(line, sizeof line, "NO OWNER YET: provisioned on first use, key %s.", shortfp);
+        }
+        hb_app_note(s_body, line, HB_C_WARN);
+        hb_app_note(s_body, "This key was trusted because it came on the card you inserted. "
+                            "If that card is not yours, wipe this device and set it up again.", HB_C_TXT2);
     }
     hb_app_note(s_body, MISSION_NOTE, HB_C_TXT2);
 }

@@ -76,6 +76,7 @@ const char *hb_trust_first_use_sentence(void)
 #include "hb_evidence.h"
 #include "hb_hal.h"
 #include "hb_log.h"
+#include "hb_time.h"
 #include <dirent.h>
 #include <errno.h>
 #include <stdio.h>
@@ -240,6 +241,10 @@ static hb_result_t store(const char *pem, const char *fp, uint32_t key_id)
     hb_config_set_str("trust.pem", pem);
     hb_config_set_str("trust.fp", fp);
     hb_config_set_str("trust.id", idbuf);
+    /* Q590: when this device was taken on first use. Stored because the sentence a person reads on a device with no
+     * owner has to say the date, and a page cannot invent it. Zero when the clock was not disciplined, and the page
+     * then says so by leaving the date out rather than printing 1970. */
+    hb_config_set_i32("trust.when", (int32_t)hb_time_unix());
     char rb[900] = "";
     hb_config_get_str("trust.pem", rb, sizeof rb, "");
     if (strcmp(rb, pem) != 0) {

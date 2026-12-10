@@ -925,6 +925,9 @@ static const scene_t SCENES[] = {
     { "02-wifi-lab",      "wifi",      0, 0, NULL },
     { "03-defense-center","defense",   0, 0, NULL },
     { "04-mission-center","mission",   0, 0, NULL },
+    /* Q590: the same page on a device that was provisioned on first use and has no owner yet - a trusted key and no
+     * PIN. The line it must draw is the register's sentence, and this is the frame that proves it draws. */
+    { "04-mission-no-owner","mission", 0, 0, NULL, 0, NULL, "HB_TRUST_SEED=trusted" },
     { "05-scope-denied",  "recon",     0, 0, NULL },
     { "06-terminal",      "terminal",  0, 0, NULL },
     /* Q460 closed: the terminal with a word typed into it, through the reader and the indev a device uses. HB_TYPE is the
