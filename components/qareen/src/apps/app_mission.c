@@ -3,6 +3,7 @@
 #include "hb_scope.h"
 #include "hb_hal.h"
 #include "hb_evidence.h"
+#include "hb_gate.h"
 #include "hb_trust.h"
 #include "hb_token.h"
 #include "hb_log.h"
@@ -346,6 +347,18 @@ static void install_cb(lv_event_t *e)
         return;
     }
     s_install_pending[0] = 0;
+    /* Q591 closed: on a device that has an owner the card press asks for something. Presence is the owner
+     * standing at the device - the PIN was entered and the window has not lapsed - and the management token is
+     * the route for an operator who is not at the device, which is the transfer page's. The press is refused
+     * with what is missing rather than with "failed", because a refusal nobody can read is one people work
+     * around. On a fresh device there is no owner to ask, and that press stays open above. */
+    if (hb_gate_check(HB_EFFECT_CARD_WRITE, HB_AUTH_PRESENCE) != HB_GATE_ALLOW) {
+        snprintf(s_install_refused, sizeof s_install_refused,
+                 "Token not installed: this device has an owner and nobody proved they were at it. "
+                 "Enter the PIN on this device, or use the transfer page.");
+        render();
+        return;
+    }
     hb_result_t r = hb_scope_install_token_file(path);
     if (r != HB_OK) {
         HB_LOGW("mission", "token refused: %s", hb_scope_last_refusal());

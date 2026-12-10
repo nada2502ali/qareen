@@ -81,8 +81,10 @@ int main(void)
           eval(HB_EFFECT_SCOPED_APP, HB_AUTH_SCOPE_TOKEN) == HB_GATE_ALLOW);
     check("the management token is accepted on the card write",
           eval(HB_EFFECT_CARD_WRITE, HB_AUTH_MANAGEMENT_TOKEN) == HB_GATE_ALLOW);
-    check("the scope token is accepted on the card write too",
-          eval(HB_EFFECT_CARD_WRITE, HB_AUTH_SCOPE_TOKEN) == HB_GATE_ALLOW);
+    /* Q591 closed: the card write's set is presence and the management token (D140). An engagement's token no
+     * longer reaches it, and this fires if it is ever put back without the decision being reopened. */
+    check("the scope token is refused on the card write, whose set is presence and the management token",
+          eval(HB_EFFECT_CARD_WRITE, HB_AUTH_SCOPE_TOKEN) == HB_GATE_REFUSED_AUTHORITY);
 
     /* 5. The authority refusal is a distinct fact from "no scope": with no scope and the wrong authority,
      * the authority is what the record says. */
@@ -107,9 +109,33 @@ int main(void)
         check("the management token allows the card write with no scope, no token and no capability bits",
               hb_gate_eval(HB_EFFECT_CARD_WRITE, &in) == HB_GATE_ALLOW);
         in.authority = HB_AUTH_SCOPE_TOKEN;
-        check("the same inputs with a scope token are refused, so the authority is what decided",
-              hb_gate_eval(HB_EFFECT_CARD_WRITE, &in) == HB_GATE_REFUSED_SCOPE);
+        check("the same inputs with a scope token are refused as the wrong authority for this effect",
+              hb_gate_eval(HB_EFFECT_CARD_WRITE, &in) == HB_GATE_REFUSED_AUTHORITY);
     }
+    /* 6b. Q591 closed: presence is the card write's other authority, and it is two facts rather than one -
+     * proved presence allows the press, a claim with nothing proved is refused. One plant per authority, so
+     * neither branch of the disjunction is assumed. */
+    {
+        hb_gate_inputs_t in = full(HB_AUTH_PRESENCE);
+        in.presence = true;
+        check("presence proved allows the card write with no scope, no token and no capability bits",
+              hb_gate_eval(HB_EFFECT_CARD_WRITE, &in) == HB_GATE_ALLOW);
+        in.presence = false;
+        check("presence claimed with nothing proved is refused as an authority, not believed",
+              hb_gate_eval(HB_EFFECT_CARD_WRITE, &in) == HB_GATE_REFUSED_AUTHORITY);
+        /* The token branch again, with no presence: the web path's case, where a browser cannot prove presence. */
+        in = full(HB_AUTH_MANAGEMENT_TOKEN);
+        in.presence = false;
+        check("the management token allows the card write with no presence, which is the web path's case",
+              hb_gate_eval(HB_EFFECT_CARD_WRITE, &in) == HB_GATE_ALLOW);
+        check("the record can tell the two apart, so a disjunction does not disappear into a yes",
+              strcmp(hb_gate_authority_name(HB_AUTH_PRESENCE),
+                     hb_gate_authority_name(HB_AUTH_MANAGEMENT_TOKEN)) != 0);
+        check("every effect that accepts more than one authority declares them by name, not by a default",
+              hb_gate_effect_authorities(HB_EFFECT_CARD_WRITE)
+                  == (uint32_t)(HB_AUTH_PRESENCE | HB_AUTH_MANAGEMENT_TOKEN));
+    }
+
     /* 7. The record names the authority, so the chain can answer which of the two allowed an action. */
     {
         char rec[HB_GATE_REC_CAP];
@@ -149,8 +175,9 @@ int main(void)
         in.authority = HB_AUTH_SCOPE_TOKEN;
         check("the same empty device is still refused a scoped app",
               hb_gate_eval(HB_EFFECT_SCOPED_APP, &in) == HB_GATE_REFUSED_SCOPE);
+        /* Q591 closed: the card write takes presence, so a scope token is refused as the wrong authority. */
         check("and is still refused the card write",
-              hb_gate_eval(HB_EFFECT_CARD_WRITE, &in) == HB_GATE_REFUSED_SCOPE);
+              hb_gate_eval(HB_EFFECT_CARD_WRITE, &in) == HB_GATE_REFUSED_AUTHORITY);
 
         /* The class is not a skeleton key: it is accepted only where it is declared. */
         in.authority = HB_AUTH_PASSIVE;

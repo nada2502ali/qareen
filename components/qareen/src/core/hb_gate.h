@@ -38,6 +38,12 @@ typedef enum {
      * and only an effect that declares it accepts it, so offering it anywhere else is the wrong authority,
      * refused by the same row of the table that accepts the other two. */
     HB_AUTH_PASSIVE = 1u << 2,
+    /* Q591 closed: the person at the device, proved by the lock rather than claimed - the same proof the
+     * console's own writes rest on. It is a fourth bit rather than HB_AUTH_NONE because an effect may accept
+     * it beside a credential, and HB_AUTH_NONE is 0: a mask cannot say "presence or the management token".
+     * A disjunction is only safe because the record names which one allowed the action, so an auditor
+     * counting card writes by authority can see whether the token path has quietly become the only path. */
+    HB_AUTH_PRESENCE = 1u << 3,
 } hb_authority_t;
 
 /* Which authorities each effect accepts, as data with one row per effect. HB_EFFECT_AUTH_ROWS is counted
@@ -49,7 +55,7 @@ typedef enum {
 #define HB_EFFECT_AUTH_LIST(X)                                          \
     X(SCOPED_APP,    HB_AUTH_SCOPE_TOKEN)                               \
     X(RADIO_TX,      HB_AUTH_SCOPE_TOKEN)                               \
-    X(CARD_WRITE,    HB_AUTH_SCOPE_TOKEN | HB_AUTH_MANAGEMENT_TOKEN)    \
+    X(CARD_WRITE,    HB_AUTH_PRESENCE | HB_AUTH_MANAGEMENT_TOKEN)      \
     X(IR_TX,         HB_AUTH_SCOPE_TOKEN)                               \
     X(ERASE,         HB_AUTH_SCOPE_TOKEN)                               \
     X(DEAUTH,        HB_AUTH_NONE)                                      \
@@ -75,6 +81,7 @@ static inline const char *hb_gate_authority_name(hb_authority_t a)
     case HB_AUTH_SCOPE_TOKEN:      return "scope_token";
     case HB_AUTH_MANAGEMENT_TOKEN: return "management_token";
     case HB_AUTH_PASSIVE:          return "passive";
+    case HB_AUTH_PRESENCE:         return "presence";
     case HB_AUTH_NONE:             return "none";
     default:                       return "unknown";
     }
@@ -351,6 +358,11 @@ static inline hb_gate_decision_t hb_gate_eval(hb_effect_t e, const hb_gate_input
             return HB_GATE_ALLOW;
         }
         if ((accepted & (uint32_t)in->authority) == 0) return HB_GATE_REFUSED_AUTHORITY;
+        /* Q591 closed: a presence claim is checked against the lock rather than believed from the caller (method
+         * rule 9) - a claim with nothing proved is refused by the same rule that refuses a token of the wrong
+         * kind. The allow is not returned here: presence carries no scope and no token, but it is not a skeleton
+         * key either, so the capability bits below are still applied to it. */
+        if (in->authority == HB_AUTH_PRESENCE && !in->presence) return HB_GATE_REFUSED_AUTHORITY;
     }
 
     /* Q353 closed: the management token is the operator's own credential, presented to the device and checked
@@ -371,6 +383,15 @@ static inline hb_gate_decision_t hb_gate_eval(hb_effect_t e, const hb_gate_input
      * it. One place decides: the five apps that take a radio ask the gate at acquisition and are told this
      * answer, rather than one interface file deciding for them. */
     if (in->authority == HB_AUTH_PASSIVE) return HB_GATE_ALLOW;
+
+    /* Q591 closed: the person at the device is the owner saying yes, so a presence effect needs no scope and no
+     * token. It is placed after the register, the image, the target check and the authority row, and before the
+     * capability bits, which it does not bypass - a card write still needs the NFC bit. */
+    if (in->authority == HB_AUTH_PRESENCE) {
+        const uint32_t need = hb_gate_effect_perm(e);
+        if (need && (in->perms & need) != need) return HB_GATE_REFUSED_PERM;
+        return HB_GATE_ALLOW;
+    }
 
     if (!in->scope_active || !in->scope_confirmed) return HB_GATE_REFUSED_SCOPE;
 

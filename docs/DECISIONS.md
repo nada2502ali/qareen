@@ -3827,3 +3827,26 @@ Cost to reverse: a console write on a device with an owner now requires presence
 engagement, so a remote operator with a token and no one at the device can no longer change the device's own
 settings. That is the point, and the card copy's management-token path stays open for the case where the operator
 cannot be at the device.
+
+## D140 - an effect may accept more than one authority, and the record has to say which one it was
+
+Q591 closed: on a device with an owner the card copy accepted a token signed by the trusted key and the press asked
+for nothing, while the web path asked for the management token. CARD_WRITE's set is now
+{presence, management_token}: presence because the owner is standing at the device, the management token because an
+operator on a browser cannot prove presence, and the two entry points are named here so nobody later assumes one of
+them.
+
+The scope token is out of the set. It was in it because the card write used to be reached by an engagement; no caller
+in the tree offers it, and an authority nothing uses is a branch nobody measures.
+
+**Why a disjunction is allowed at all**: a policy that says "either" has a weaker branch, and the weaker branch is the
+one everyone takes. It is safe here only because the record names which authority allowed the action, so an auditor
+counting card writes by authority can see whether the token path has quietly become the only path. A disjunction that
+disappears into a yes is how the original defect happened. Three conditions, held from here on: every
+multi-authority effect lists its set explicitly in the table, the set is justified here, and there is one plant per
+authority - CARD_WRITE has a presence plant and a token plant, not one plant and an assumption.
+
+**Presence is not a skeleton key.** It skips the scope and the token, which it has neither of, and it does not skip
+the register, the image, the target check or the capability bits - a card write still needs the NFC bit. It is placed
+after those stages for that reason, and a presence claim with nothing proved is refused at the authority stage.
+

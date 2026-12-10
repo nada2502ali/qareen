@@ -19,6 +19,16 @@ static void expect(const char *what, hb_gate_decision_t got, hb_gate_decision_t 
     }
 }
 
+/* Q591 closed: the card write's set is presence and the management token, so a fixture that offers a scope token
+ * is asking it with the wrong authority. This gives an effect the authority its own row declares. */
+static hb_gate_inputs_t offering(hb_gate_inputs_t in, hb_effect_t e)
+{
+    const uint32_t m = hb_gate_effect_authorities(e);
+    if (m == 0) { in.authority = HB_AUTH_NONE; in.presence = true; }
+    else if (m & HB_AUTH_PRESENCE) { in.authority = HB_AUTH_PRESENCE; in.presence = true; }
+    return in;
+}
+
 static hb_gate_inputs_t full(void)
 {
     hb_gate_inputs_t in;
@@ -52,16 +62,12 @@ static void test_q417_zero_target(void)
             HB_EFFECT_GPIO_DRIVE, HB_EFFECT_CONSOLE_WRITE, HB_EFFECT_BASELINE_SET,
         };
         for (unsigned i = 0; i < sizeof local / sizeof local[0]; i++) {
-            hb_gate_inputs_t l = full();
+            hb_gate_inputs_t l = offering(full(), local[i]);
             l.target_named = false;
             /* Q589 closed: CONSOLE_WRITE and BASELINE_SET take presence, so the state in which their target
              * check is reached is the caller offering no token and a device with presence proved.
              * Without that they are refused at the authority stage and this row would be measuring
              * the wrong stage. */
-            if (hb_gate_effect_authorities(local[i]) == 0) {
-                l.authority = HB_AUTH_NONE;
-                l.presence = true;
-            }
             char what[96];
             snprintf(what, sizeof what, "Q417 %s with no target is not refused for the target",
                      hb_gate_effect_name(local[i]));
@@ -156,7 +162,10 @@ int main(void)
     // first; if it ever passes, the ordering has moved.
     expect("radio tx, everything granted", hb_gate_eval(HB_EFFECT_RADIO_TX, &in),
            HB_GATE_REFUSED_REGISTER);
-    expect("card write, everything granted", hb_gate_eval(HB_EFFECT_CARD_WRITE, &in), HB_GATE_ALLOW);
+    {
+        hb_gate_inputs_t c = offering(in, HB_EFFECT_CARD_WRITE);
+        expect("card write, everything granted", hb_gate_eval(HB_EFFECT_CARD_WRITE, &c), HB_GATE_ALLOW);
+    }
 
     // A class the register refuses is refused even here.
     expect("deauth on a fully authorised device", hb_gate_eval(HB_EFFECT_DEAUTH, &in),
@@ -205,7 +214,11 @@ int main(void)
     in = full();
     in.perms = HB_PERM_STORAGE_R | HB_PERM_STORAGE_W;
     expect("ir tx without HW_IR", hb_gate_eval(HB_EFFECT_IR_TX, &in), HB_GATE_REFUSED_PERM);
-    expect("card write without HW_NFC", hb_gate_eval(HB_EFFECT_CARD_WRITE, &in), HB_GATE_REFUSED_PERM);
+    /* Q591 closed: the card write takes presence, so the fixture offers presence to reach the capability stage. */
+    {
+        hb_gate_inputs_t c = offering(in, HB_EFFECT_CARD_WRITE);
+        expect("card write without HW_NFC", hb_gate_eval(HB_EFFECT_CARD_WRITE, &c), HB_GATE_REFUSED_PERM);
+    }
     expect("erase without SYS_ADMIN", hb_gate_eval(HB_EFFECT_ERASE, &in), HB_GATE_REFUSED_PERM);
     // An effect with no bit of its own still needs the scope.
     expect("scoped app without any bit", hb_gate_eval(HB_EFFECT_SCOPED_APP, &in), HB_GATE_ALLOW);
@@ -217,12 +230,16 @@ int main(void)
 
     // A board flashed from source: no manifest, which is not a failure and must
     // not read as a pass either. It passes the image test and still needs a scope.
+    in = offering(full(), HB_EFFECT_CARD_WRITE);
+    in.boot = HB_BOOT_ABSENT;
+    expect("source-flashed, card write, presence and bit granted",
+           hb_gate_eval(HB_EFFECT_CARD_WRITE, &in), HB_GATE_ALLOW);
+    /* The scope rule is measured on an effect that takes a scope: presence is a complete answer where an effect
+     * declares it, so the card write cannot show this stage any more (Q591 closed). */
     in = full();
     in.boot = HB_BOOT_ABSENT;
-    expect("source-flashed, card write, scope and bit granted",
-           hb_gate_eval(HB_EFFECT_CARD_WRITE, &in), HB_GATE_ALLOW);
     in.scope_confirmed = false;
-    expect("source-flashed, no confirmed scope", hb_gate_eval(HB_EFFECT_CARD_WRITE, &in),
+    expect("source-flashed, no confirmed scope", hb_gate_eval(HB_EFFECT_SCOPED_APP, &in),
            HB_GATE_REFUSED_SCOPE);
 
     // Every effect names a claim or says it has none, and every name is a word.

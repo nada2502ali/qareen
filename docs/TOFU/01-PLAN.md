@@ -1,4 +1,4 @@
-# Q590 and Q591 - the two halves of the card copy
+# Q590 and Q591 closed - the two halves of the card copy
 
 The parent's reading: the two devices are different devices, and the honesty is in saying which is which rather than
 in a press that proves nothing.
@@ -9,7 +9,9 @@ in a press that proves nothing.
 
     NO OWNER YET
     This device was provisioned on first use, 10 Dec 2026.
-    Key 7A3F-21C9. Compare it with the card in your hand.
+    Key 7A3F-21C9.
+  This key was trusted because it came on the card you inserted.
+  If that card is not yours, wipe this device and set it up again.
 
 - Eight hex, grouped four and four: the fingerprint's job is to be read out loud and compared with a card, and 64 hex
   is not.
@@ -27,7 +29,7 @@ it leaves your hands" in the flashing guide.
 
 **Not building**: the confirmation code. It proves the holder read the screen on the device the holder is holding.
 
-## Q591 - a provisioned device's card press asks for something
+## Q591 closed - a provisioned device's card press asks for something
 
 **The gap**: with a trusted key, the card copy accepts a token the key signed and the press asks for nothing, while the
 web path asks for the management token. One factor where the device has a PIN and an owner who could consent.
