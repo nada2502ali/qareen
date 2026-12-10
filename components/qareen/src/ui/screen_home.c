@@ -179,7 +179,7 @@ static uint8_t wrap_lines(const char *s, const lv_font_t *f, int16_t w)
 static void head_build(lv_obj_t *parent, const hb_geo_out_t *g, int16_t y, const char *crumb, const char *title,
                        const char *pos)
 {
-    const lv_font_t *mf = hb_font_for_cell(5);
+    const lv_font_t *mf = hb_font_for_cell(7);
     const lv_font_t *tf = hb_font_for_cell(8);
     const int16_t text_h = (int16_t)(mf->line_height + tf->line_height);
     const int16_t top = (int16_t)(y + (LC_HEAD_H - text_h) / 2);
@@ -209,7 +209,7 @@ static void head_build(lv_obj_t *parent, const hb_geo_out_t *g, int16_t y, const
 static void footer_build(lv_obj_t *parent, const hb_geo_out_t *g, int16_t y, int16_t h,
                          const char *const *acts, const uint32_t *cols, uint8_t n)
 {
-    const lv_font_t *mf = hb_font_for_cell(5);
+    const lv_font_t *mf = hb_font_for_cell(7);
     lv_obj_t *bar = lv_obj_create(parent);
     lv_obj_remove_style_all(bar);
     lv_obj_set_size(bar, g->w, h);
@@ -284,9 +284,9 @@ void hb_screen_home_build(lv_obj_t *parent)
 
     /* --- head: the mark, where you are, what this page is, and which page of how many */
 
-    const lv_font_t *sf = hb_font_for_cell(5);   /* the sheet's 4.2 to 5 px type */
-    const lv_font_t *nf = hb_font_for_cell(7);   /* .qr-ct { font-size: 7.2px } */
-    const lv_font_t *df = hb_font_for_cell(5);   /* .qr-cd { font-size: 4.6px } */
+    const lv_font_t *sf = hb_font_for_cell(7);   /* the sheet's 4.2 to 5 px type */
+    const lv_font_t *nf = hb_font_for_cell(8);   /* .qr-ct { font-size: 7.2px } */
+    const lv_font_t *df = hb_font_for_cell(7);   /* .qr-cd { font-size: 4.6px } */
 
     const int16_t body_top = (int16_t)(1 + LC_HEAD_H + 1);
     const int16_t foot_y = (int16_t)(H - LC_FOOT_H);
@@ -298,7 +298,7 @@ void hb_screen_home_build(lv_obj_t *parent)
      * stretching one. 240 wide holds two (the next would be 77 px short), 320 holds three. */
     int16_t cols = (int16_t)((W - 2 * LC_MARGIN + LC_GAP) / (LC_CARD_MIN_W + LC_GAP));
     if (cols < LC_COLS) cols = LC_COLS;
-    const int16_t card_w1 = (int16_t)((W - 2 * LC_MARGIN - (cols - 1) * LC_GAP) / cols); (void)card_w1;
+    const int16_t card_w1 = (int16_t)((W - 2 * LC_MARGIN - (cols - 1) * LC_GAP) / cols); 
     /* The sheet fixes four cards on a 170x320 panel. A panel that is shorter decides how many rows
      * of the sheet's card it can hold, and the count line then tells the truth about the page
      * count - the launcher does not draw four cards into a space that holds two and let them
@@ -306,7 +306,18 @@ void hb_screen_home_build(lv_obj_t *parent)
     /* Whole sheet cards first: the glyph is 42 px on every panel, so a panel that holds one row of them
      * draws one row and has more pages. Only a panel too short for even one whole card falls back to the
      * card without its glyph (the Cardputer, until its list variant is drawn). */
-    const int16_t rows_full = (int16_t)((grid_h + LC_GAP) / (LC_CARD_MIN_FULL + LC_GAP));
+    /* The card holds the tallest line any app on this board has, at the face's own size, so a page never
+     * dots a line out and the card is the same height on every page. */
+    uint8_t maxl = 1;
+    for (size_t i = 0; i < hb_app_count(); i++) {
+        const hb_app_t *a = hb_app_at(i);
+        if (!a || !hb_caps_app_available(a->id) || !a->summary) continue;
+        const uint8_t l = wrap_lines(a->summary, df, (int16_t)(card_w1 - 2 - 2 * LC_CARD_PAD_H));
+        if (l > maxl) maxl = l;
+    }
+    const int16_t card_min_full = (int16_t)(LC_ICON_PX + LC_ICON_GAP + nf->line_height + LC_NAME_GAP +
+                                            maxl * df->line_height + 2 * LC_CARD_PAD_V + 2);
+    const int16_t rows_full = (int16_t)((grid_h + LC_GAP) / (card_min_full + LC_GAP));
     const bool room_for_icon = rows_full >= 1;
     /* A panel too short for one whole card draws the same card as a row: the name and its line on one
      * line, in the same two faces, the same colours and the same selection paint. Nothing shrinks; the
@@ -453,7 +464,7 @@ void hb_screen_home_build(lv_obj_t *parent)
         static char turn[20];
         snprintf(turn, sizeof turn, "TURN PAGE %u", (unsigned)((s_page + 1) % s_pages + 1));
         const char *acts[3] = { "NO BACK", "PRESS OPEN", turn };
-        const uint32_t cols[3] = { 0x4D5549, HB_C_BLUE, HB_C_TXT2 };
+        const uint32_t cols[3] = { HB_C_DISABLED, HB_C_BLUE, HB_C_TXT2 };
         footer_build(parent, &g, foot_y, LC_FOOT_H, acts, cols, 3);
         snprintf(s_more_key, sizeof s_more_key, "%s", s_pages > 1 ? "TURN" : "");
     }

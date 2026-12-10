@@ -517,7 +517,7 @@ static void page_fill(void)
     lv_obj_clean(s_page);
     lv_obj_update_layout(s_page);
     const int16_t W = (int16_t)lv_obj_get_width(s_page), H = (int16_t)lv_obj_get_height(s_page);
-    const lv_font_t *nf = hb_font_for_cell(7), *df = hb_font_for_cell(5);
+    const lv_font_t *nf = hb_font_for_cell(8), *df = hb_font_for_cell(7);
     const int16_t M = 5, head_h = (int16_t)hb_sheet_head_h(), foot_h = (int16_t)hb_sheet_foot_h();
     hb_sheet_head(s_page, W, 1, "QAREEN > RADIO > WI-FI", "NETWORKS FOUND", NULL);
     char sect[40];

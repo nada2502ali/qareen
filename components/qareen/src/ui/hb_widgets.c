@@ -308,7 +308,7 @@ static lv_coord_t strip_owner_width(const lv_font_t *f);
 lv_obj_t *hb_status_bar(lv_obj_t *parent)
 {
     const hb_fonts_t *f = hb_fonts();
-    const lv_font_t *mf = hb_font_for_cell(5);   /* the sheet's 4.6 px strip type */
+    const lv_font_t *mf = hb_font_for_cell(7);   /* 9 px line box: the 5 px face was below the legibility floor (check_text.py) */
     lv_obj_t *bar = lv_obj_create(parent);
     s_strip_overlap = 0;   /* a new bar answers for itself, not for the screen it replaced */
     s_fit_shed = 0;        /* and it starts with nothing shed: the mask describes one bar */
