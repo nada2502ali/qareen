@@ -220,18 +220,36 @@ void hb_display_attach_group(lv_group_t *g) { hb_input_indev_attach_group(g); }
  * can show a character that arrived through the same reader and the same indev the device uses, instead of a
  * field a fixture wrote into. A frame of a typed character is worth nothing if the typing went round the path
  * that was broken. */
+#include "hb_hal_input_serial.h"
+
 static const char *s_type;
+static const char *s_serial_keys;   /* Q622: the serial reader's own feed, so the path proved is the serial path */
 static size_t s_type_i;
 static bool s_down;
 
-void hb_hal_input_init(void) { s_type = getenv("HB_TYPE"); s_type_i = 0; s_down = false; }
+void hb_hal_input_init(void)
+{
+    s_type = getenv("HB_TYPE");
+    s_type_i = 0;
+    s_down = false;
+    s_serial_keys = getenv("HB_SERIAL_KEYS");
+    if (s_serial_keys && s_serial_keys[0]) {
+        hb_hal_input_serial_init();
+        hb_hal_input_serial_feed(s_serial_keys, strlen(s_serial_keys));
+    }
+}
 /* The hold probe presses a key too, and it sets no HB_TYPE: input is present when the harness has been given
  * something to feed it, by typing or by holding. */
-bool hb_hal_input_present(void) { return (s_type && s_type[0]) || getenv("HB_HOLD_PRESS_MS") != NULL; }
+bool hb_hal_input_present(void)
+{
+    if (s_serial_keys && s_serial_keys[0]) return hb_hal_input_serial_present();
+    return (s_type && s_type[0]) || getenv("HB_HOLD_PRESS_MS") != NULL;
+}
 void hb_hal_input_poll(hb_input_state_t *out)
 {
     if (!out) return;
     memset(out, 0, sizeof *out);
+    if (s_serial_keys && s_serial_keys[0]) { hb_hal_input_serial_poll(out); return; }
     /* N9: on the device a poll is an I2C read and takes real time, so the tick moves while it runs. HB_POLL_COST_MS
      * lets the harness say how long; without it the host poll is instant and the two indevs always agree on
      * the tick, which is the one condition under which the reader's cache cannot fail. */
