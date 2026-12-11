@@ -5,7 +5,7 @@
  * flat list of the strings a screen intends to draw, with the path each one came from, so a difference can be
  * named by where it lives rather than by counting.
  *
- * Read from the ui/sheet-launcher branch, never from main: the sheet is the UI agent's work and this tree does not
+ * Read from main: the sheet is on main now, and the ui/sheet-launcher branch was deleted once it was merged
  * carry it. Run it from a checkout that has that branch:
  *
  *   git show main:docs/DESIGN/sheet/src/screens.ts > /tmp/sheet/screens.ts
@@ -18,7 +18,7 @@ import { resolve } from 'node:path';
 
 const target = process.argv[2];
 if (!target) {
-    console.error('extract: give the path to screens.ts (from the ui/sheet-launcher branch)');
+    console.error('extract: give the path to screens.ts (git show main:docs/DESIGN/sheet/src/screens.ts)');
     process.exit(2);
 }
 const mod: any = await import(pathToFileURL(resolve(target)).href);
