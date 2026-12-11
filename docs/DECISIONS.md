@@ -3994,3 +3994,25 @@ without bound, and a red for a commit nobody is looking at is worth less than a 
 Not claimed: that any proof is slow because of its bound; the 600 s default is a ceiling picked to be well above a
 healthy proof, not a measurement. cbmc is not installed on the development box, so the timeout path was exercised
 against a stand-in command, not against cbmc itself.
+
+## 2026-12-11 - a page may not use a verb about the device, nor offer an input it cannot take
+
+Nothing on a page may use a verb about the device's state unless the device is in that state, and nothing on a page may
+offer an input the device cannot take. Both are the same rule seen from two sides: the page describes what is true now,
+or it says what it can do.
+
+Three times it has been needed:
+
+- **TURN TUNE** was drawn on the radio page while no scan held the radio, so the row offered a verb the device was not in a
+  position to perform.
+- **TUNED TO 433** was a gauge drawing a trace over nothing - a reading presented as a measurement before anything had
+  measured.
+- **The terminal's field on a rotary board** (Q722) was a text box nothing could fill: a rotary encoder delivers a
+  character's press as PRESSED on the editable field, so every character ran the help command and the field stayed empty.
+  The page now asks the input layer whether a character can arrive (`hb_input_can_type`), not whether the board has a
+  keyboard, because the answer changes the day a serial, USB or BLE keyboard backend lands and the page must not change
+  with it. Where no character can arrive, the field is not drawn; a row that says what the board does stands in its place
+  and a press on it lists the commands.
+
+The test of whether the question was asked in the right place is that the answer can change without the page being
+edited. A page that asks the board asks the wrong layer.
