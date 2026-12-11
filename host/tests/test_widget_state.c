@@ -1,4 +1,4 @@
-// deps: ../../components/qareen/src/core/hb_log.c ../../components/qareen/src/core/hb_bootfault.c ../../components/qareen/src/ui/hb_widgets.c ../../components/qareen/src/ui/hb_theme.c ../../components/qareen/src/ui/hb_icons_sheet.c ../../components/qareen/boards/hb_board_profile.c ../../components/qareen/src/ui/fonts/lv_font_montserrat_5.c ../../components/qareen/src/ui/fonts/lv_font_montserrat_7.c ../tests/stub_hal.c ../tests/stub_ui.c
+// deps: ../../components/qareen/src/core/hb_log.c ../../components/qareen/src/core/hb_bootfault.c ../../components/qareen/src/ui/hb_widgets.c ../../components/qareen/src/ui/hb_theme.c ../../components/qareen/src/ui/hb_icons_sheet.c ../../components/qareen/boards/hb_board_profile.c ../../components/qareen/src/ui/fonts/lv_font_montserrat_5.c ../../components/qareen/src/ui/fonts/lv_font_montserrat_7.c ../../components/qareen/src/ui/fonts/lv_font_hb_12.c ../../components/qareen/src/ui/fonts/lv_font_hb_14.c ../tests/stub_hal.c ../tests/stub_ui.c
 // libs: lvgl
 // Item 7: a suite that reads widget state back through LVGL, on the same display the frames are drawn through.
 //
