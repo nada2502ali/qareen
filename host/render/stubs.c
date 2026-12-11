@@ -503,12 +503,16 @@ const char *hb_netmgr_ip(void) { return "--"; }
 // The device half of the boot check reads the card. The harness has no card, so
 // it reports the state a board flashed from source would have, and the recovery
 // frames are driven by the explicit state the scene passes in.
+#ifndef HB_HOST_CRYPTO
+/* Q763: the crypto build links hb_boottrust_card.c, which answers both of these with the real check over the harness's
+ * own card. The stub stays for every other build, where the plain harness must keep drawing an unprovisioned board. */
 hb_boot_state_t hb_boot_trust_check(void) { return HB_BOOT_ABSENT; }
 hb_boot_state_t hb_boot_trust_state(char *why, size_t wn)
 {
     if (why && wn) snprintf(why, wn, "%s", "no manifest on this device");
     return HB_BOOT_ABSENT;
 }
+#endif
 
 // No network and no clock in the harness. The clock is unset, so a token that needs
 // a wall window cannot install, which is what the product does on a device that has

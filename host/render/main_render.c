@@ -2378,6 +2378,18 @@ int main(int argc, char **argv)
     // able to say which state it is in on every board, so each frame is rendered
     // at every board profile and each declares its own bands.
     if (argc > 2 && !strcmp(argv[1], "bootanim")) return proto_bootanim(argv[2]);
+    if (argc > 1 && !strcmp(argv[1], "bootprobe")) {
+        /* Q763: the boot check's verdict, printed rather than drawn. The harness produces the state either way - a
+         * plain build stubs the check to ABSENT, render-crypto runs the real one - and until this existed nobody could
+         * read which state a run was in without looking at a picture. It prints the state name and the reason, so a
+         * fixture run can say VERIFIED and a plain run can say ABSENT in the same words the device would use. */
+        char why[192] = "";
+        const hb_boot_state_t st = hb_boot_trust_check();
+        hb_boot_trust_state(why, sizeof why);
+        printf("bootprobe|state: %s\n", hb_boot_state_name(st));
+        printf("bootprobe|why: %s\n", why);
+        return st == HB_BOOT_VERIFIED ? 0 : (st == HB_BOOT_UNVERIFIABLE ? 2 : 3);
+    }
     if (argc > 1 && !strcmp(argv[1], "recovery")) {
         // The reason line is composed from the board this frame is rendered on,
         // so a t-deck frame cannot show a t-embed manifest and call it verified.
