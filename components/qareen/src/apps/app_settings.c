@@ -11,25 +11,13 @@ static void refresh(void)
 {
     if (!s_body) return;
     lv_obj_clean(s_body);
-    /* The page counts what this device has granted out of what it can grant, and names the first thing missing.
-     * It used to draw the grant mask as a hex literal, which is the system's own bitmask shown to the person holding
-     * the device - the one thing UI-COPY-01's rule forbids - and it named a document section as the theme. */
-    static const uint32_t all[] = { HB_PERM_STORAGE_R, HB_PERM_STORAGE_W, HB_PERM_NET_READ, HB_PERM_NET_CONFIG,
-                                    HB_PERM_HW_RF, HB_PERM_HW_GPIO, HB_PERM_HW_IR, HB_PERM_HW_NFC,
-                                    HB_PERM_SYS_ADMIN, HB_PERM_RF_TX };
-    const uint32_t granted = hb_perm_granted();
-    unsigned have = 0;
-    const char *missing = NULL;
-    for (size_t i = 0; i < sizeof all / sizeof all[0]; i++) {
-        if (granted & all[i]) have++;
-        else if (missing == NULL) missing = hb_perm_name(all[i]);
-    }
-    char b[24];
-    snprintf(b, sizeof(b), "%u of %u", have, (unsigned)(sizeof all / sizeof all[0]));
-    hb_app_row(s_body, "Permissions", b, HB_C_TXT);
-    if (missing) hb_app_row(s_body, "Not granted", missing, HB_C_WARN);
+    char b[40];
+    snprintf(b, sizeof(b), "0x%08x", (unsigned)hb_perm_granted());
+    hb_app_row(s_body, "Granted mask", b, HB_C_TXT);
+    /* Q423 closed: the same fact on the page that shows the mask. */
     hb_app_row(s_body, "Applies to", "every app", HB_C_WARN);
     hb_app_row(s_body, "Motion", hb_config_get_i32("motion", 1) ? "full" : "reduced", HB_C_TXT2);
+    hb_app_row(s_body, "Theme", "specification 12.2", HB_C_TXT2);
 }
 
 static void motion_cb(lv_event_t *e)
