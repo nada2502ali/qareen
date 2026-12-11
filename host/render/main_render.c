@@ -2386,6 +2386,8 @@ int main(int argc, char **argv)
         char why[192] = "";
         const hb_boot_state_t st = hb_boot_trust_check();
         hb_boot_trust_state(why, sizeof why);
+        printf("bootprobe|root: %s\n", hb_hal_storage_root());
+        printf("bootprobe|mounted: %d\n", (int)hb_hal_storage_mounted());
         printf("bootprobe|state: %s\n", hb_boot_state_name(st));
         printf("bootprobe|why: %s\n", why);
         return st == HB_BOOT_VERIFIED ? 0 : (st == HB_BOOT_UNVERIFIABLE ? 2 : 3);
