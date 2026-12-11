@@ -3188,9 +3188,11 @@ int main(int argc, char **argv)
         /* Q552 closed on the same path: with an application page up, the back control is in the cycle, so a press on it
          * must leave the page - on the encoder board through the press itself, not through a sent CLICKED. */
         if (argc > 2 && !strcmp(argv[2], "back") && hb_ui_back_object()) {
-            /* A second press: HB_TYPE is one press per init, so the stub is asked again for the next one. */
-            hb_hal_input_init();
+            /* Q771: the second press is asked for AFTER the back control holds the focus. It used to be asked for first,
+             * so the press was delivered on the next poll with whatever held the focus at that moment - on a keypad board
+             * that was the page the first press had just opened, and by the time back was focused the script was empty. */
             lv_group_focus_obj(hb_ui_back_object());
+            hb_hal_input_init();
             printf("presspath|back focused, in cycle=%s\n", hb_ui_back_in_group() ? "yes" : "no");
             for (int i = 0; i < 80; i++) { lv_tick_inc(10); lv_timer_handler(); }
             printf("presspath|page after press on back='%s'\n", hb_ui_current_app());

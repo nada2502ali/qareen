@@ -285,7 +285,21 @@ static void keypad_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
         if (ring_at_edge(-1) && hb_app_page_turn(-1)) return;
         data->key = LV_KEY_PREV;
         break;
-    case HB_RK_ENTER: data->key = LV_KEY_ENTER;     break;
+    case HB_RK_ENTER:
+        data->key = LV_KEY_ENTER;
+#ifdef HB_HOST_BUILD
+        /* Q771 probe: the key this callback returns, the group's focused object, and whether that object is the back
+         * control - with the file each answer comes from, because "which file is implicated" decides whether this is a
+         * harness row or a product one. Host only; it comes out when the row closes. */
+        {
+            lv_group_t *gp = hb_ui_group();
+            lv_obj_t *fo = gp ? lv_group_get_focused(gp) : NULL;
+            fprintf(stderr, "keypadprobe|key=LV_KEY_ENTER|%s:%d|group=%p|focused=%p|is_back=%d|state=%d\n",
+                    __FILE__, __LINE__, (void *)gp, (void *)fo,
+                    (fo && fo == hb_ui_back_object()) ? 1 : 0, (int)data->state);
+        }
+#endif
+        break;
     case HB_RK_BACK:  data->key = LV_KEY_BACKSPACE; break;
     /* The arrows are the one key kind the keypad path forwards to the focused object as a key event
      * (lv_group_send_data, lv_indev.c:790-800). NEXT and PREV above are consumed for focus movement before
