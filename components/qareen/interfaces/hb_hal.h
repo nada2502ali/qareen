@@ -199,6 +199,9 @@ const char *hb_hal_capture_owner(void);
 uint32_t hb_hal_capture_refusals(void);
 hb_radio_mode_t hb_hal_radio_mode(void);
 const char *hb_hal_radio_owner(void);
+/* Q777: why the last acquire was refused, in the gate's own words, so a page can say what happened instead of inventing
+ * a reason. NULL when nothing has been refused since boot. */
+const char *hb_hal_radio_refusal(void);
 /* Refusals since boot: a shared bus that answers "not found" is usually this. */
 uint32_t hb_hal_radio_refusals(void);
 

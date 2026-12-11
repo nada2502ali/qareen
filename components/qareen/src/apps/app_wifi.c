@@ -161,7 +161,7 @@ static void work(void *arg)
          * the gate had already logged was buried under a second line that said the wrong thing. Busy is busy; anything
          * else is named by the code that refused it. */
         if (ar == HB_ERR_BUSY) HB_LOGW("wifi", "radio busy: %s", hb_hal_radio_owner());
-        else HB_LOGI("wifi", "radio refused: %s", hb_result_name(ar));
+        else HB_LOGI("wifi", "%s", hb_hal_radio_refusal() ? hb_hal_radio_refusal() : hb_result_name(ar));
         s_dirty = true;
         s_busy = false;
         s_completed = true;

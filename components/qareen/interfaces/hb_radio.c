@@ -152,6 +152,10 @@ static lease_slot_t *free_slot(void)
     return NULL;
 }
 
+static const char *s_last_refusal;
+
+const char *hb_hal_radio_refusal(void) { return s_last_refusal; }
+
 hb_result_t hb_hal_radio_acquire(const char *owner, hb_radio_mode_t mode, hb_effect_t effect,
                                  uint32_t target_ip_be, hb_lease_t *out)
 {
@@ -182,6 +186,7 @@ hb_result_t hb_hal_radio_acquire(const char *owner, hb_radio_mode_t mode, hb_eff
         const hb_authority_t offered =
             (effect == HB_EFFECT_RADIO_RX) ? HB_AUTH_PASSIVE : HB_AUTH_SCOPE_TOKEN;
         const hb_gate_decision_t d = hb_gate_check_target(effect, target_ip_be, offered);
+        s_last_refusal = (d != HB_GATE_ALLOW) ? hb_gate_decision_name(d) : NULL;
         if (d != HB_GATE_ALLOW) {
             s_refusals++;
             HB_LOGW("radio", "%s refused: %s", owner, hb_gate_decision_name(d));
