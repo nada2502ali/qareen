@@ -2577,6 +2577,32 @@ int main(int argc, char **argv)
         return 0;
     }
 
+    // "holdtile [turns]": Q724's probe. A hold on the launcher opens the tile under the ring, and the only way to
+    // see it is to put the ring on a tile first: on a fresh launcher the ring rests on the footer object, and a hold
+    // there opens nothing. That is why the two probes written for this defect before this one read the page
+    // unchanged on the broken tree and on both fixes - they were measuring a hold with nothing under the ring.
+    // The page identity is printed after the hold and after the frames in which a deferred click would land.
+    if (argc > 1 && !strcmp(argv[1], "holdtile")) {
+        const int turns = argc > 2 ? atoi(argv[2]) : 1;
+        const char *board = getenv("HB_BOARD") ? getenv("HB_BOARD") : "?";
+        settle(200);
+        printf("holdtile|board=%s|before=%s\n", board, hb_ui_current_app()[0] ? hb_ui_current_app() : "(launcher)");
+        for (int i = 0; i < turns; i++) { hb_stub_rt_key('>'); settle(120); }
+        lv_obj_t *f = hb_ui_group() ? lv_group_get_focused(hb_ui_group()) : NULL;
+        printf("holdtile|turns=%d|ring_on=%s|page=%s\n", turns, f && hb_tile_label(f) ? hb_tile_label(f) : "(none)",
+               hb_ui_current_app()[0] ? hb_ui_current_app() : "(launcher)");
+        hb_stub_rt_hold(900);
+        for (int t = 0; t < 6; t++) {
+            settle(500);
+            printf("holdtile|t+%d|page=%s\n", (t + 1) / 2,
+                   hb_ui_current_app()[0] ? hb_ui_current_app() : "(launcher)");
+        }
+        printf("holdtile|after_hold|page=%s|opened=%s\n",
+               hb_ui_current_app()[0] ? hb_ui_current_app() : "(launcher)",
+               hb_ui_current_app()[0] ? "yes" : "no");
+        return 0;
+    }
+
     // "rowfmt": every value a row can receive, through the same setters the apps
     // use, including the two that are easiest to get wrong: a pointer into a
     // buffer the caller overwrites, and a pointer that was never written at all.
