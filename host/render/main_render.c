@@ -819,8 +819,8 @@ static void dump(const char *name)
          * under test. */
         /* Q762/Q763: a frame that does not say which device state it drew is the same defect as a frame with no board id.
      * The gate renders the pages that need a verified device twice and this is how each frame says which one it is. */
-    fprintf(j, "\"device_state\":\"%s\",", getenv("HB_FRAME_STATE") ? getenv("HB_FRAME_STATE") : "unstated");
-    fprintf(j, "{\"commit\":\"%s\",\"board\":\"%s\",\"w\":%d,\"h\":%d,\"page\":\"%s\",\"shell\":\"%s\",\"note\":\"",
+    fprintf(j, "{\"device_state\":\"%s\",", getenv("HB_FRAME_STATE") ? getenv("HB_FRAME_STATE") : "unstated");
+    fprintf(j, "\"commit\":\"%s\",\"board\":\"%s\",\"w\":%d,\"h\":%d,\"page\":\"%s\",\"shell\":\"%s\",\"note\":\"",
                 commit, 
                 bid ? bid : "", W, H, hb_ui_current_app()[0] ? hb_ui_current_app() : "home", s_shell);
         json_esc(j, hb_app_fit_note());
