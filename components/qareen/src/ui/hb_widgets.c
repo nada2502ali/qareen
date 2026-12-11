@@ -331,7 +331,10 @@ lv_obj_t *hb_status_bar(lv_obj_t *parent)
     lv_obj_set_size(left, LV_SIZE_CONTENT, HB_STRIP_H);
     lv_obj_set_pos(left, HB_STRIP_PAD, 0);
     lv_obj_set_flex_flow(left, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(left, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_flex_align(left, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+    /* Q710: the drawing puts the strip text on its first row; the bar is 13 px of content with the rule under it, so a
+     * pixel of top padding is the difference between the text sitting at the top and sitting on the rule. */
+    lv_obj_set_style_pad_top(left, 1, 0);
     lv_obj_set_style_pad_column(left, 3, 0);
     lv_obj_set_user_data(left, (void *)"left");
     lv_obj_clear_flag(left, LV_OBJ_FLAG_SCROLLABLE);

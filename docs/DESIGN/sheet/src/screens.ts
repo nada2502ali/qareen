@@ -592,14 +592,14 @@ export const screens: Screen[] = [
     diffs: [
       { band: 'title', what: 'the title and the breadcrumb are larger on the page than in this drawing',
         ruling: 'the page draws the real type; the drawing is smaller than the real type, so the drawing is what is wrong' },
-      { band: 'footer', what: 'each cell has a leading glyph in this drawing and none on the page',
-        ruling: 'the words already name the gesture, and a leading icon per cell costs a 170 px panel the width the label needs' },
+      { band: 'footer', what: 'each cell has a leading glyph in this drawing and none on the page, and without it the labels sit 1 px lower',
+        ruling: 'the words already name the gesture, and a leading icon per cell costs a 170 px panel the width the label needs; the row is centred in its cell, so dropping the glyph moves the label, not the row' },
       { band: 'body', what: 'the help line wraps to two rows here and fits one in this drawing',
         ruling: 'the same cause as the title: the real type is larger, so the line is longer than the drawing has room for' },
       { band: 'header', what: 'this drawing prints 04:18 and a frame with no time source prints --:--',
         ruling: 'a state difference, not a design one: the same page draws the time when it has a clock' },
-      { band: 'header', what: 'the strip rule is 2 px lower on the page than in this drawing, across the full width',
-        ruling: 'not yet explained: the strip is measured from the panel, and the drawing from a mock' },
+      { band: 'header', what: 'the strip words are wider and heavier than in this drawing',
+        ruling: 'the same ruling as the title: the page draws the real type and the drawing is a mock of it' },
     ],
     body: {
       k: 'console',
