@@ -15,6 +15,8 @@ static hb_task_t s_task;
 static hb_lease_t s_lease;
 static bool s_held;
 static volatile bool s_dirty, s_busy;
+/* Q725: see app_wifi.c - a scan that finished is not a crash. */
+static volatile bool s_completed;
 static lv_obj_t *s_list;
 static lv_timer_t *s_poll;
 
@@ -23,15 +25,17 @@ static lv_timer_t *s_poll;
 static void task_exited(hb_task_t *t, void *ctx)
 {
     (void)ctx;
-    if (!t->cancel) hb_app_note_crash("ble");
+    if (!t->cancel && !s_completed) hb_app_note_crash("ble");
 }
 
 static void work(void *arg)
 {
     (void)arg;
+    s_completed = false;
     if (hb_hal_radio_acquire("ble-lab", HB_RADIO_BLE, HB_EFFECT_RADIO_RX, 0, &s_lease) != HB_OK) {
         s_dirty = true;
         s_busy = false;
+        s_completed = true;
         return;
     }
     s_held = true;
@@ -40,6 +44,7 @@ static void work(void *arg)
     if (s_held) { hb_hal_radio_release(&s_lease); s_held = false; }
     s_dirty = true;
     s_busy = false;
+    s_completed = true;
 }
 
 static void refresh(void)

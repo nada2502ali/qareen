@@ -24,6 +24,10 @@ static hb_task_t s_task;
 static hb_lease_t s_lease;
 static bool s_held;
 static volatile bool s_dirty, s_busy;
+/* Q725: the exit hook reads this. A scan that ran its whole dwell ends normally, and the hook used to
+ * call that a crash - the app was restarted under the operator after every completed scan. The hook
+ * now notes a crash only for a body that returned without saying what happened to it. */
+static volatile bool s_completed;
 /* Q401 closed: the stop the operator asked for is a request, not an outcome. The worker clears both when
  * it has actually finished, which is when the lease goes back and the screen may say IDLE. */
 static volatile bool s_stopping, s_shown_busy;
@@ -138,16 +142,18 @@ static void task_window(uint32_t ms, void *ctx)
 static void task_exited(hb_task_t *t, void *ctx)
 {
     (void)ctx;
-    if (!t->cancel) hb_app_note_crash("wifi");
+    if (!t->cancel && !s_completed) hb_app_note_crash("wifi");
 }
 
 static void work(void *arg)
 {
     (void)arg;
+    s_completed = false;
     if (hb_hal_radio_acquire("wifi-lab", HB_RADIO_SCAN, HB_EFFECT_RADIO_RX, 0, &s_lease) != HB_OK) {
         HB_LOGW("wifi", "radio busy: %s", hb_hal_radio_owner());
         s_dirty = true;
         s_busy = false;
+        s_completed = true;
         return;
     }
     s_held = true;
@@ -167,6 +173,7 @@ static void work(void *arg)
     s_stopping = false;
     s_dirty = true;
     s_busy = false;
+    s_completed = true;
 }
 
 // Sort and filter are applied to a copy, so the scan result keeps its own order

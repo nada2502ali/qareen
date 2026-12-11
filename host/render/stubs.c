@@ -206,10 +206,29 @@ size_t hb_evidence_count(void) { return s_ev_count; }
 static hb_result_t s_task_start = HB_OK;
 void stub_task_set_start_result(hb_result_t r) { s_task_start = r; }
 hb_result_t hb_task_start(hb_task_t *t, const char *n, void (*fn)(void *), void *a, uint32_t st, int pr)
-{ (void)t; (void)n; (void)fn; (void)a; (void)st; (void)pr; return s_task_start; }
+{
+    /* Q725: the body used to never run here, so a page that waits for its worker to finish waited for
+     * ever - app_wifi sat in STOPPING and took no input, on the one page a person opens second. The
+     * board runs the body once and calls the exit hook when it returns; this does the same, in order,
+     * so the frame after a start is the frame after a finished task and not a page mid-flight. A scene
+     * that asks for a failed start still gets one, and no body runs for it. */
+    (void)st; (void)pr;
+    if (!t || !fn) return HB_ERR_ARG;
+    if (s_task_start != HB_OK) return s_task_start;
+    if (t->running) return HB_ERR_STATE;
+    memset(t->name, 0, sizeof(t->name));
+    snprintf(t->name, sizeof(t->name), "%s", n ? n : "task");
+    t->cancel = false;
+    t->progress = 0;
+    t->running = true;
+    fn(a);
+    if (t->on_exit) t->on_exit(t, t->exit_ctx);
+    hb_task_finish(t);
+    return HB_OK;
+}
 void hb_task_cancel(hb_task_t *t) { (void)t; }
 void hb_task_set_exit(hb_task_t *t, hb_task_exit_fn cb, void *ctx) { (void)t; (void)cb; (void)ctx; }
-bool hb_task_should_stop(hb_task_t *t) { (void)t; return true; }
+bool hb_task_should_stop(hb_task_t *t) { return t && t->cancel; }
 void hb_task_finish(hb_task_t *t) { (void)t; }
 
 // ---- display (the harness owns its own display; the UI still calls this) -----
