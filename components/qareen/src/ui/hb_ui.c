@@ -1838,7 +1838,17 @@ lv_group_t *hb_ui_group(void) { return s_group; }
 const char *hb_ui_current_app(void) { return s_cur_app; }
 
 // ------------------------------------------------------- shared app chrome
-static void back_cb(lv_event_t *e) { (void)e; hb_ui_back(); }
+static void back_cb(lv_event_t *e)
+{
+    /* Q771 probe: the back control's handler entry, so "the press never arrived" and "the handler ran and did not
+     * navigate" are two different prints rather than two theories. Host only, and it comes out when the row closes. */
+#ifdef HB_HOST_BUILD
+    fprintf(stderr, "backprobe|handler entered|event=%d|page=%s\n",
+            (int)lv_event_get_code(e), hb_ui_current_app()[0] ? hb_ui_current_app() : "(none)");
+#endif
+    (void)e;
+    hb_ui_back();
+}
 
 lv_obj_t *hb_ui_header(lv_obj_t *parent, const char *title, const char *chip, uint32_t chip_color,
                        lv_obj_t **out_title, lv_obj_t **out_chip, lv_obj_t **out_axes)

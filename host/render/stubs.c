@@ -417,6 +417,15 @@ void hb_hal_input_poll(hb_input_state_t *out)
     if (s_type_i >= strlen(s_type)) return;
     const char c = s_type[s_type_i++];
     s_down = true;
+    /* Q771 probe: the key this stub decided, printed where the decision is made rather than where the struct is still
+     * empty. Host only, and it comes out when the row closes. */
+#ifdef HB_HOST_BUILD
+    {
+        static int s_n;
+        fprintf(stderr, "inputprobe|typed '%c' at index %zu of %zu\n", c, s_type_i - 1, strlen(s_type));
+        (void)s_n;
+    }
+#endif
     stub_key_from_char(c, out);
 }
 
