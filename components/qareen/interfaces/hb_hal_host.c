@@ -7,6 +7,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include <stdio.h>
+#include <sys/stat.h>
 
 static hb_board_t s_b;
 static hb_module_t s_m[4];
@@ -313,7 +314,17 @@ const char *hb_hal_storage_root(void)
     const char *fail = getenv("HB_STORAGE_FAIL");
     if (fail && !strcmp(fail, "write")) { return "/dev/null/hb-card-unwritable"; }
     const char *r = getenv("HB_STORAGE_ROOT");
-    return (r && r[0]) ? r : "/storage";
+    /* Q708: the host default was "/storage", the device path. Nothing can create it as an unprivileged process, so every
+     * open under it failed - hb_log wrote <root>/logs/system.log, could not make <root>, took the WARN line "the log file
+     * could not be opened", and the harness refused the frame for logging. The pages whose whole subject is a refusal drew
+     * nothing, and three gates read that as page failures. The host root is now a directory this file makes and returns,
+     * which is the one place that answers where the card is: hb_log, hb_trust's case captures and hb_console's inbox all
+     * call this function and none of them build a path of their own. HB_STORAGE_ROOT still overrides it, and
+     * HB_STORAGE_FAIL=write still returns a root inside /dev/null so the refusal stays for a card that genuinely refuses. */
+    static const char *host_root = "/tmp/hb-host-card";
+    const char *root = (r && r[0]) ? r : host_root;
+    if (strcmp(root, host_root) == 0) mkdir(host_root, 0777);
+    return root;
 }
 bool hb_hal_storage_alias(const char *dir, const char *name, char *out, size_t n)
 {
