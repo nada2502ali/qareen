@@ -4034,3 +4034,20 @@ can still put the ring on its body and must not be the one that feels broken.
 
 Tested: sweep 315 frames, 0 failed; `hold`, `operable` and `page-state` green with it. The two gates red at this head
 (`editing`, `terminal-record`) are red without it, and are filed as Q726 and Q727.
+
+## 2026-12-11 - what the settings page says instead of a bitmask, and no document references on glass
+
+Two copy decisions, both the owner's, taken against the UI-COPY-01 rule that a user-facing screen names nothing
+from the source:
+
+- **The permissions row counts what the app asked for, not what the system holds.** `app_settings.c` drew
+  `0x%08x` of `hb_perm_granted()` under the label "Granted mask", which is the system's internal bitmask shown to
+  the person holding the device. The row becomes "Permissions" with a value of the form "3 of 4", and when
+  something is missing a detail line names it - "not granted: write". The question a person has is whether this
+  app got everything it wanted, not what the total grant mask is, and "3 of 4" fits a 170 px panel.
+- **"specification 12.2" goes.** A document section reference is a note to us, not a theme name. The Theme row
+  keeps a real value if the theme has a name to show; if it has nothing to say to the operator, the row goes and
+  the page is one row shorter.
+
+Both are two-line changes at one site; neither is landed yet. Recorded here so the copy pass does not have to
+re-derive them.
