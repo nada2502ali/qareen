@@ -17,6 +17,12 @@ on:
 # on a box with no root; this job reproduces it, it did not produce it.
 # Q682: one run per ref, newest wins. Twelve runs sat in_progress on a hung proof and nine more queued behind them,
 # so nothing new could start. A red for a commit nobody is looking at is worth less than a green for the one they are.
+#
+# Q800: every step that runs a command runs it through .github/ci/step.sh, which keeps the command, its
+# output and its exit code, and every job ends with a failure summary that writes the failing command's own
+# last lines to the run summary. Until this existed, a red in this workflow was unreadable from outside the
+# web UI - the log endpoint answers "Must have admin rights" - so a reader could see that a job failed and
+# never which command or why, which is a check that looks like one.
 concurrency:
   group: gates-${{ github.ref }}
   cancel-in-progress: true
@@ -27,10 +33,12 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
-      - run: sudo apt-get update && sudo apt-get install -y gcc make python3-pip
+      - name: the toolchain the host gates need
+        run: bash .github/ci/step.sh host-toolchain "sudo apt-get update && sudo apt-get install -y gcc make python3-pip"
       # pattern needs zig, and without it the target used to print "skipped" and exit 0,
       # so the one gate that catches uninitialised stack reads never ran in CI).
-      - run: pip3 install --user ziglang
+      - name: zig, for the pattern build
+        run: bash .github/ci/step.sh host-zig "pip3 install --user ziglang"
       # Q662: this job never vendored, so every suite that declares `libs: mbedcrypto` or `libs: lvgl`
       # printed SKIPPED, the runner counts a skip as rc=1, and the job was red by construction - 39 of 77
       # suites, on every run since it was written. The two vendored trees are cached by version, which is
@@ -42,32 +50,42 @@ jobs:
             components/lvgl
             host/vendor/mbedtls
           key: vendor-lvgl-9.2.2-mbedtls-3.6.7
-      - run: cd host/render && make vendor && make lvgl-archive && make mbedcrypto
-      - run: cd host/render && make render && make warn && make radio && make pin && make tests && make lifecycle && make pattern && make sweep && make applayer
+      - name: vendor the two trees the suites link
+        run: bash .github/ci/step.sh host-vendor "cd host/render && make vendor && make lvgl-archive && make mbedcrypto"
+      - name: the host gate set
+        run: bash .github/ci/step.sh host-gates "cd host/render && make render && make warn && make radio && make pin && make tests && make lifecycle && make pattern && make sweep && make applayer"
       # every CBMC harness accounted for, and every step asserting its own bound
-      - run: python3 host/tests/check_cbmc.py
+      - name: every CBMC harness accounted for
+        run: bash .github/ci/step.sh host-cbmc "python3 host/tests/check_cbmc.py"
+      - name: what failed, in the failing command's own words
+        if: failure()
+        run: bash .github/ci/failure-summary.sh
 
   cbmc:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
-      - run: sudo apt-get update && sudo apt-get install -y cbmc
+      - name: cbmc
+        run: bash .github/ci/step.sh cbmc-toolchain "sudo apt-get update && sudo apt-get install -y cbmc"
       # One command, because this job used to carry its own copy of every proof and the copy had drifted:
       # --unwind 12 against a 30-row claim table, --unwind 4 on fill_proof, and no interfaces/ on the include
       # path, so this job could not pass whatever the tree did. run.sh derives its bounds from the tables and
       # is the version that runs locally before a push. The two things only a runner does are still here.
       - name: every proof, as run.sh defines it
-        run: sh host/tests/cbmc/run.sh
+        run: bash .github/ci/step.sh cbmc-proofs "sh host/tests/cbmc/run.sh"
       # F1a read green for a week while proving nothing, because CBMC zero-initializes static objects and the
       # refusal block was unreachable. These plants are the reason we know it bites now; if --nondet-static is
       # ever dropped, they pass and this step fails.
       - name: the proof fails when the refusal it forbids is weakened
-        run: sh host/tests/cbmc/plants/fill_plants.sh
+        run: bash .github/ci/step.sh cbmc-fill-plants "sh host/tests/cbmc/plants/fill_plants.sh"
       # Q353 closed: same reason, for the authority input. Deleting the check, weakening it to the empty case, and
       # moving it ahead of the register each have to turn authority.c red.
       - name: the authority proof fails when the check it measures is weakened
-        run: sh host/tests/cbmc/plants/authority_plants.sh
+        run: bash .github/ci/step.sh cbmc-authority-plants "sh host/tests/cbmc/plants/authority_plants.sh"
+      - name: what failed, in the failing command's own words
+        if: failure()
+        run: bash .github/ci/failure-summary.sh
 
   mutation:
     runs-on: ubuntu-latest
@@ -80,33 +98,47 @@ jobs:
     #
     # Q655 asked for the score to rise before this became blocking. At 6bce6293 it is 100% on both targets
     # measured locally - hb_token.c 22 of 22 killed with 12 equivalent and 26 that do not compile, hb_gate.h
-    # 4 of 4 with 1 equivalent - so the premise for the exemption is gone. It stays advisory for exactly one
-    # run: this is the first run in which the tool executes at all, and a blocking job whose first real
-    # execution is also its first green is not evidence. It goes blocking in the commit after that run.
+    # 4 of 4 with 1 equivalent - so the premise for the exemption is gone. It stays advisory until a run in
+    # which the tool executes comes back green: the first run that executed it failed, and a blocking job
+    # whose first real execution is also its first green is not evidence.
     continue-on-error: true
     steps:
       - uses: actions/checkout@v5
-      - run: sudo apt-get update && sudo apt-get install -y gcc make python3-pip
+      - name: the toolchain the mutation runner needs
+        run: bash .github/ci/step.sh mutation-toolchain "sudo apt-get update && sudo apt-get install -y gcc make python3-pip"
       # Q603: the mutation score asks whether a suite can tell a changed program from the original. It was
       # reachable from nothing, so no score it produced could be dated. It is slow, so it lives here and not in
       # the fast set; `make mutation` is the same command locally and records the commit it ran against.
-      - run: pip3 install --user universalmutator
+      - name: universalmutator
+        run: bash .github/ci/step.sh mutation-install "pip3 install --user universalmutator"
       # The script lands in ~/.local/bin, which is not on PATH in this image: the target's guard then
       # reports the tool missing and the job fails without mutating a line.
-      - run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: put the mutate script on PATH
+        run: bash .github/ci/step.sh mutation-path 'echo "$HOME/.local/bin" >> "$GITHUB_PATH"'
       # Q663's comment stood here and pre-excused a red X on the grounds that the job had never been green.
       # That was true and it was the wrong thing to write down: the job had never been green because it had
       # never run the tool, and a note telling a reader to ignore the X hid that for as long as it stood.
-      - run: cd host/render && make mutation
+      - name: mutation, both targets
+        run: bash .github/ci/step.sh mutation "cd host/render && make mutation"
+      - name: what failed, in the failing command's own words
+        if: failure()
+        run: bash .github/ci/failure-summary.sh
 
   fuzz:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
-      - run: sudo apt-get update && sudo apt-get install -y clang
-      - run: clang -g -O1 -fsanitize=fuzzer,address,undefined -Icomponents/qareen/src/core host/tests/fuzz/rsn_fuzz.c components/qareen/src/core/hb_rsn.c -o /tmp/rsn_fuzz
-      - run: /tmp/rsn_fuzz host/tests/fuzz/corpus/rsn -max_total_time=60 -max_len=512 -use_value_profile=1
-      - run: clang -g -O1 -fsanitize=fuzzer,address,undefined -Icomponents/qareen/src/core host/tests/fuzz/proto_fuzz.c components/qareen/src/core/hb_proto.c -o /tmp/proto_fuzz
-      - run: /tmp/proto_fuzz -max_total_time=60 -max_len=512
-
+      - name: clang
+        run: bash .github/ci/step.sh fuzz-toolchain "sudo apt-get update && sudo apt-get install -y clang"
+      - name: build the rsn fuzzer
+        run: bash .github/ci/step.sh fuzz-rsn-build "clang -g -O1 -fsanitize=fuzzer,address,undefined -Icomponents/qareen/src/core host/tests/fuzz/rsn_fuzz.c components/qareen/src/core/hb_rsn.c -o /tmp/rsn_fuzz"
+      - name: fuzz rsn for a minute
+        run: bash .github/ci/step.sh fuzz-rsn "/tmp/rsn_fuzz host/tests/fuzz/corpus/rsn -max_total_time=60 -max_len=512 -use_value_profile=1"
+      - name: build the proto fuzzer
+        run: bash .github/ci/step.sh fuzz-proto-build "clang -g -O1 -fsanitize=fuzzer,address,undefined -Icomponents/qareen/src/core host/tests/fuzz/proto_fuzz.c components/qareen/src/core/hb_proto.c -o /tmp/proto_fuzz"
+      - name: fuzz proto for a minute
+        run: bash .github/ci/step.sh fuzz-proto "/tmp/proto_fuzz -max_total_time=60 -max_len=512"
+      - name: what failed, in the failing command's own words
+        if: failure()
+        run: bash .github/ci/failure-summary.sh
