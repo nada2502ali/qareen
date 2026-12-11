@@ -254,7 +254,13 @@ static lv_obj_t *view(lv_obj_t *parent)
      * were a result is the same defect as a gauge drawing a trace over nothing (TURN TUNE, TUNED TO 433). The note is
      * gone from both; what a person reads about permissions is the line the dispatcher writes when it refuses a command
      * ("permission denied: <name> needs 0x..."), which is a statement about a check that did run. */
-    const char *title = "SHELL";
+    /* Q706 copy: no panel title at all. It said "SHELL - permission checked" on wide panels and "SHELL" on narrow ones,
+     * and the first was a check reported before it had run - the same shape as a gauge drawing a trace over nothing
+     * (TURN TUNE, TUNED TO 433). Shortening it to "SHELL" made the title a cut label on the 240 px panels, where the
+     * label's box starts two pixels above the panel's content box; that clip predates this change and is the panel
+     * layout's, not the page's, so the page stops drawing a title it does not need. The app header above already says
+     * "Terminal", and the permission claim now lives only in the line the dispatcher writes when it refuses a command. */
+    const char *title = NULL;
     lv_obj_t *p = hb_app_panel(parent, title, body_h);
     lv_obj_t *body = hb_app_body_h(p, body_h);
     lv_obj_set_flex_flow(body, LV_FLEX_FLOW_COLUMN);
