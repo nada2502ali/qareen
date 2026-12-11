@@ -586,14 +586,11 @@ export const screens: Screen[] = [
   {
     n: 22, name: 'Console', crumb: 'QAREEN > SYSTEM > TERMINAL', title: 'TYPE A COMMAND', back: true,
     scope: 'NO SCOPE', scopeOn: false, clock: '09:18', batt: 77, field: 'none',
-    note: 'The sheet used a bug message as a screen body. This is the terminal page the build has, app_terminal.c, reached from the terminal tile on home, drawn as this panel can drive it: the t-embed has no keyboard, so the field is filled by turning to a command and pressing RUN, and the page shows the command that ran and what came back. A board with a keyboard types into the same field and presses the same key, so the picker is what this board gets and not typing taken away from the boards that have it. A command that cannot run says why in the console instead of pretending it did. The tree\'s own page is SHELL in app_terminal.c, an app reached from the terminal tile on home; this sheet names it for what you do there and files it under SYSTEM, which is a change of name and of route, and this is the line that says so. The numbers and the case id in the two replies are this run\'s, printed in the tree\'s own shapes, not a captured session.',
+    note: 'The transcript on this page is the shell own output, not a session written for the drawing: help prints the seven commands the dispatcher carries - help, status, apps, hw, radio, scope, logs - and the page prints the help text at open rather than running the command, because a run writes an evidence record and a log line, and a frame that logs is a frame hiding something - the run happens when the operator presses, and that one is recorded. The sheet used to draw RUN radio and RUN verify with a case id under them; verify, claims, lock and time are commands nobody has written, so they came off the page and into the terminal system row where a first command set is designed and permissioned before it is drawn. The row at the bottom is the one control and it says what it does: a turn moves the selection and names it, a press runs it. No identifier from a command is printed here - the scope and logs commands print token ids and tags, and those need the copy rule applied before they are drawn on a page. The sheet names this page SYSTEM and TERMINAL; the tree files the app as SHELL, which is a change of name and of route that this line records.',
     body: {
       k: 'console',
       lines: [
-        { t: 'RUN help' }, { t: 'help radio verify claims lock time' },
-        { t: 'RUN radio' }, { t: `radio: wi-fi, ${REFUSALS} refusals, 0 forged releases, 0 blind window(s)` },
-        { t: 'RUN verify' },
-        { t: 'case C-04A1: chain ok, UNVERIFIED (records agree; no signed head, so nothing says this device wrote them)' },
+        { t: 'commands: help status apps hw radio scope logs' },
         { t: 'TURN TO PICK A COMMAND - PRESS RUN', ac: true },
       ],
     },

@@ -9,6 +9,7 @@
 #include "hb_event.h"
 #include "hb_evidence.h"
 #include "hb_ui.h"
+#include "hb_screens.h"
 #include <stdio.h>
 #include <stdarg.h>
 #include <string.h>
@@ -18,6 +19,47 @@
 #define OUT_MAX 1600
 static char s_buf[OUT_MAX];
 static lv_obj_t *s_out;
+static lv_obj_t *s_tx;
+static int16_t s_tx_h, s_tx_w;
+static lv_obj_t *s_page;
+static lv_obj_t *s_pick;
+static int s_sel;
+static char s_prompt[80];
+
+/* The transcript is drawn one label per line, because the sheet's console is a list of lines and a comparator that
+ * reads the panel sees what a person sees: one line, one string. */
+static int transcript_lines(void)
+{
+    if (!s_tx) return;
+    lv_obj_clean(s_tx);
+    const lv_font_t *df = hb_font_for_cell(7);
+    const int16_t w = s_tx_w > 0 ? s_tx_w : (int16_t)lv_obj_get_width(s_tx);
+    const int16_t h = s_tx_h > 0 ? s_tx_h : (int16_t)lv_obj_get_height(s_tx);
+    int16_t y = 0;
+    char line[128];
+    size_t i = 0;
+    /* Measured, not counted: a line that wraps takes two rows on the glass, and a count of source lines put the pick
+     * row on top of the second one. */
+    while (s_buf[i] && y < h) {
+        size_t n = 0;
+        while (s_buf[i] && s_buf[i] != '\n' && n < sizeof line - 1) line[n++] = s_buf[i++];
+        if (s_buf[i] == '\n') i++;
+        line[n] = 0;
+        if (!n) continue;
+        lv_obj_t *l = hb_label(s_tx, line, HB_C_TXT2, df);
+        lv_obj_set_pos(l, 0, y);
+        lv_obj_set_width(l, w);
+        lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
+        /* The height a wrapped line will take, asked of the text rather than of the object: the object has not been
+         * laid out yet, and its height at this point is one row whatever the text does. */
+        lv_point_t sz = { 0, 0 };
+        lv_txt_get_size(&sz, line, df, 0, 0, (lv_coord_t)w, LV_TEXT_FLAG_NONE);
+        int16_t hh = (int16_t)sz.y;
+        if (hh < df->line_height) hh = df->line_height;
+        y = (int16_t)(y + hh);
+    }
+    return y;
+}
 
 static void out(const char *fmt, ...)
 {
@@ -27,7 +69,7 @@ static void out(const char *fmt, ...)
     va_start(ap, fmt);
     vsnprintf(s_buf + used, OUT_MAX - used - 1, fmt, ap);
     va_end(ap);
-    if (s_out) lv_label_set_text(s_out, s_buf);
+    (void)transcript_lines();
 }
 
 static void cmd_help(void)
@@ -199,79 +241,132 @@ static void in_ready_cb(lv_event_t *e)
     lv_textarea_set_text(ta, "");
 }
 
+/* The sheet's console page (docs/DESIGN/sheet, screen 22 Console).
+ *
+ * The sheet's own transcript named a shell this tree does not have - verify, claims, lock and time are four commands
+ * nobody wrote - so the page draws the tree's seven and the sheet was corrected to them. The rule that produced that:
+ * where the sheet names something the tree does not have, the page draws what the tree has, the sheet is corrected to
+ * match, and the missing thing becomes a register row.
+ *
+ * One control, and it says what it does: the row at the bottom reads TURN TO PICK A COMMAND - PRESS RUN, a turn moves
+ * the selection and names it, and a press runs it through the same dispatcher an operator would use, so every run is
+ * in the evidence chain. The transcript is the dispatcher's own output, never a paraphrase: help prints what help
+ * prints. */
+
+static void prompt_update(void)
+{
+    if (!s_pick) return;
+    if (s_prompt[0]) lv_label_set_text(s_pick, s_prompt);
+}
+
+static void run_selected(void)
+{
+    const char *name = CMDS[s_sel].name;
+    out("RUN %s\n", name);
+    run(name);
+    snprintf(s_prompt, sizeof s_prompt, "TURN TO PICK A COMMAND - PRESS RUN");
+    prompt_update();
+}
+
+static void pick_key_cb(lv_event_t *e)
+{
+    const uint32_t k = lv_event_get_key(e);
+    if (k == LV_KEY_ENTER) { run_selected(); return; }
+    if (k == LV_KEY_LEFT || k == LV_KEY_PREV || k == LV_KEY_RIGHT || k == LV_KEY_NEXT) {
+        const int dir = (k == LV_KEY_RIGHT || k == LV_KEY_NEXT) ? 1 : -1;
+        s_sel = (int)((s_sel + dir + (int)NCMDS) % (int)NCMDS);
+        snprintf(s_prompt, sizeof s_prompt, "RUN %s - PRESS RUN", CMDS[s_sel].name);
+        prompt_update();
+    }
+}
+
+/* A press is a press, and a character is not one. The indev sends CLICKED after a key it delivers to the focused
+ * object, so a person typing into a board with a keyboard ran the selected command once per character: the typed
+ * scene ran help five times and filled the case record. A click that follows a key is that key's release, and the
+ * key path has already acted on it. */
+static void pick_click_cb(lv_event_t *e)
+{
+    (void)e;
+    /* A key's release is delivered as a click, so a person typing on a board with a keyboard ran the selected command
+     * once per character: the typed scene ran help and filled the case record. On a keypad or encoder board the press
+     * arrives as ENTER in pick_key_cb; a click that reaches here is a finger. */
+    lv_indev_t *in = lv_indev_active();
+    if (in && lv_indev_get_type(in) != LV_INDEV_TYPE_POINTER) return;
+    run_selected();
+}
+
+static void page_fill(void)
+{
+    if (!s_page) return;
+    lv_obj_clean(s_page);
+    lv_obj_update_layout(s_page);
+    const int16_t W = (int16_t)lv_obj_get_width(s_page), H = (int16_t)lv_obj_get_height(s_page);
+    const lv_font_t *df = hb_font_for_cell(7);
+    const int16_t M = 5, head_h = (int16_t)hb_sheet_head_h(), foot_h = (int16_t)hb_sheet_foot_h();
+    const int16_t foot_y = (int16_t)(H - foot_h);
+    hb_sheet_head(s_page, W, 1, "QAREEN > SYSTEM > TERMINAL", "TYPE A COMMAND", NULL, df);
+
+    /* The transcript is the shell's own words, one label per line, in the sheet's dim ink: it is the page's record
+     * and the pick row is the page's control, so the record does not compete with the one thing to press. */
+    const int16_t out_top = (int16_t)(head_h + 4);
+    const int16_t out_h = (int16_t)(foot_y - 3 - out_top);
+    s_tx = lv_obj_create(s_page);
+    lv_obj_remove_style_all(s_tx);
+    lv_obj_set_pos(s_tx, M, out_top);
+    lv_obj_set_size(s_tx, (lv_coord_t)(W - 2 * M), out_h);
+    s_tx_w = (int16_t)(W - 2 * M);
+    s_tx_h = out_h;
+    lv_obj_clear_flag(s_tx, LV_OBJ_FLAG_SCROLLABLE);
+    s_out = s_tx;
+    const int16_t tx_bottom = transcript_lines();
+
+    /* The sheet draws the prompt directly under the transcript, in the accent, not pinned to the bottom of the panel:
+     * it is the next line of the console, and a control at the foot of a page that has four lines of output is a
+     * control three quarters of a screen away from what it acts on. */
+    const int16_t pick_h = (int16_t)(df->line_height + 2);
+    int16_t pick_y = (int16_t)(out_top + tx_bottom + 2);
+    if (pick_y + pick_h > foot_y - 2) pick_y = (int16_t)(foot_y - 2 - pick_h);
+    lv_obj_t *pick = lv_obj_create(s_page);
+    lv_obj_remove_style_all(pick);
+    lv_obj_set_size(pick, (lv_coord_t)(W - 2 * M), pick_h);
+    lv_obj_set_pos(pick, M, pick_y);
+    lv_obj_clear_flag(pick, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(pick, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_t *pl = hb_label(pick, s_prompt, HB_C_BLUE, df);
+    lv_obj_set_pos(pl, 0, 0);
+    s_pick = pl;
+    lv_obj_add_event_cb(pick, pick_click_cb, LV_EVENT_CLICKED, NULL);
+    lv_obj_add_event_cb(pick, pick_key_cb, LV_EVENT_KEY, NULL);
+    lv_group_t *g = hb_ui_group();
+    if (g) { lv_group_add_obj(g, pick); lv_group_focus_obj(pick); lv_group_set_editing(g, true); }
+
+    const char *acts[3] = { hb_sheet_back_word(), "PRESS RUN", "TURN CMD" };
+    const uint32_t cols[3] = { HB_C_TXT2, HB_C_BLUE, HB_C_TXT2 };
+    hb_sheet_footer_back(s_page, W, foot_y, acts, cols, 3, df);
+}
+
 static lv_obj_t *view(lv_obj_t *parent)
 {
-    // Heights from the region the page will get (D93), the same shape as the app views. The bar is built first and
-    // measured, not assumed, and the output takes what the bar leaves and scrolls, because the output is the app.
-    /* Q537: seven chips did not fit the bar on any panel this product claims - 113 px too wide on a 170 px panel and
-     * 17 px on the 240 px one - and the bar's own rule never ran on this page, so the shipped page broke it on four
-     * boards. The chips are a convenience and the input line is the app (Q460 closed), so the bar keeps the one chip that
-     * names the rest: the help command lists all seven, and each command is typed in the field. */
-    lv_obj_t *bar = hb_app_bar(parent);
-    hb_button_sm(bar, "COMMANDS", HB_C_BLUE, help_cb, NULL);
-    lv_obj_update_layout(bar);
-    int body_h = hb_app_body_for((int)lv_obj_get_height(bar));
-    /* A body that cannot hold the output row and the field together has no room for a bar as well: the field is the
-     * app, and a bar that costs the field its row is the wrong trade. */
-    if (body_h < 40) {
-        lv_obj_del(bar);
-        bar = NULL;
-        body_h = hb_app_body_for(0);
-    }
-    /* Q537: measured only where the bar stays - a page that drops its bar has no bar to be too wide. */
-    if (bar) hb_app_bar_check(bar);
-    /* The field is the first row of the body and the output takes the rest: on the 240x135 panel the body is two
-     * rows, and a field aligned to the bottom of the panel drew over the panel's own header - the frame read
-     * "HB SHELL" with "hello" through it. In the body, the two rows cannot overlap whatever the panel does. */
-    const int in_h = 22;
-    /* The output lives in the panel and the field sits at the bottom of the page, under it: the body is fitted to
-     * what the bar leaves, and a field created inside that body after the fit is a field below the fold, which is how
-     * the first version drew nothing at all. A sibling of the panel is always on the page. */
-    /* The panel header carries the permission note, but on the 240x135 panel a long header wraps to three rows and
-     * leaves the body 22 px - a shell with no room to say anything. Narrow panels get the short name. */
-    const char *title = lv_obj_get_width(parent) < 300 ? "SHELL" : "SHELL - permission checked";
-    lv_obj_t *p = hb_app_panel(parent, title, body_h);
-    lv_obj_t *body = hb_app_body_h(p, body_h);
-    lv_obj_set_flex_flow(body, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_style_pad_row(body, 2, 0);
-    lv_obj_move_to_index(p, 0);
-    s_out = lv_label_create(body);
-    lv_obj_set_width(s_out, lv_pct(100));
-    lv_label_set_long_mode(s_out, LV_LABEL_LONG_WRAP);
-    hb_theme_label(s_out, HB_C_CYAN, hb_fonts()->f_xs);
-    s_in = lv_textarea_create(body);
-    lv_obj_set_size(s_in, lv_pct(100), in_h);
-    lv_textarea_set_one_line(s_in, true);
-    /* Where the compact layout drops the panel header the permission note has no row, so it goes where the operator
-     * meets it: the placeholder, shown while the field is empty and gone the moment they type. */
-    lv_textarea_set_placeholder_text(s_in, lv_obj_get_width(parent) < 300 ? "> permission checked"
-                                                                         : "type a command");
-    lv_textarea_set_max_length(s_in, 40);
-    lv_obj_set_style_text_font(s_in, hb_fonts()->f_xs, 0);
-    lv_obj_set_style_text_color(s_in, lv_color_hex(HB_C_TXT), 0);
-    /* A textarea's own padding is what made the field 32 px tall on a body of 31: zero padding and a row's height
-     * is a field that sits in the row the output leaves. */
-    lv_obj_set_style_pad_all(s_in, 0, 0);
-    lv_obj_set_style_bg_opa(s_in, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_border_side(s_in, LV_BORDER_SIDE_BOTTOM, 0);
-    lv_obj_add_event_cb(s_in, in_ready_cb, LV_EVENT_READY, NULL);
-    lv_group_add_obj(hb_ui_group(), s_in);
-    /* Q706: the page is deleted when it is left, so the pointers into it are stale before this build starts. They are
-     * cleared here, before out() is called, or the first line of the transcript writes into freed memory. */
+    (void)parent;
+    hb_ui_app_chrome_hide(true);
+    hb_ui_declare_back_place("footer");
+    /* Q706: the page is hosted by the shell, so leaving it deletes it and its control leaves the ring with it. The
+     * console page is the page that made the rule necessary: built beside the shell, nothing ever deleted it. */
+    s_page = hb_ui_page_begin();
+    /* The page opens by running help, through the dispatcher, so the record of that run exists and the transcript on
+     * the glass is the shell's own words rather than a list typed into the page. */
+    /* The page is deleted when it is left, so every pointer into it is stale before this build starts. */
+    s_tx = NULL;
+    s_pick = NULL;
     s_out = NULL;
-    s_in = NULL;
     s_buf[0] = 0;
-    out("QAREEN shell");
-    hb_app_body_fit(body);
-    /* Focus last, after every other object that the panel and the bar add, and put the group in edit mode: a keypad
-     * indev navigates a group by default and only hands characters to the focused object while the group is editing,
-     * which is why a character could arrive and go nowhere. */
-    lv_group_focus_obj(s_in);
-    lv_group_set_editing(hb_ui_group(), true);
-    /* Q706: the page is hosted, so the shell deletes it when it is left. Without this the field and the output label
-     * stayed in the input group and the focus went nowhere: three objects of a page that is not on the glass. */
-    hb_ui_page_register(p);
-    return p;
+    s_sel = 0;
+    snprintf(s_prompt, sizeof s_prompt, "TURN TO PICK A COMMAND - PRESS RUN");
+    /* The transcript is filled before the page is laid out: the pick row sits under the transcript, and a layout that
+     * ran first put it at the top of an empty page and then drew the text over it. */
+    cmd_help();
+    page_fill();
+    return s_page;
 }
 
 static const hb_app_t APP = {
