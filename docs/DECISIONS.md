@@ -4092,3 +4092,20 @@ firmware until the PIN is hashed.
 
 This is a rule about this device, not a note about this screen: no page draws a PIN digit, a passphrase character or
 a key's own bytes as characters. A page that needs to show that something was entered shows how many, not what.
+
+## 2026-12-11 - a gate may never rank an unknown as safer than a known
+
+The state, found while answering where a running-image digest would come from: the gate refuses on the boot state, and the
+device path supplies no running-image digest, so a provisioned board reports UNVERIFIABLE and refuses every gated effect
+while a board with no manifest reports ABSENT and is allowed. The security machinery is dead on exactly the boards that
+were set up for it and open on the ones that were not. Nobody designed that. It fell out of a NULL digest meeting a gate
+that treats "could not check" as worse than "nothing to check".
+
+Ruled: an unknown is never the safe side of a decision. Where a check could not run, the answer is the cautious one and it
+says why - not the permissive one, and not silently. The same rule as a green that was never measured: a verdict nobody
+measured is not a pass, and a check that could not run is not a device with nothing to check. Both are "I do not know", and
+"I do not know" never opens a door.
+
+This is a rule about gates and about screens. A page that cannot answer draws unmeasured rather than OK; a gate that cannot
+verify refuses rather than allows; and where the refusal is worse for the owner than the permission would have been, that is
+a decision for them to make with the trade in front of them, not a default that silence picks.

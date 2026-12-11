@@ -15,6 +15,25 @@ never change.
 
 # The queue: what the firmware needs next, in the order it should be done
 
+## Added 2026-12-11, behind the sheet work
+
+Two items that Q732 turned from a hole into a plan. Neither jumps the sheet loop; they are here so they have a size and an
+order rather than being rediscovered.
+
+- **Item 75 - a producer for the running image's digest.** State: open. Two HAL functions (the running app image's size,
+  and a chunked read of the running app partition) and one SHA-256 pass at boot, compared with the manifest's image_hash
+  through the hb_manifest_check_image() that already exists. Device side is esp_partition_find_first on the app partition
+  plus esp_partition_read, the pattern hb_hal_storage.c already uses for the data volume; host side is a .bin named by an
+  environment variable so the path is frame-verifiable and a test can plant a wrong image. The hash runs before the UI
+  draws and the verdict is cached, so no page ever has to say "measuring". The boot cost is a measurement to take on a
+  board, not a number to guess, and it is the number that decides whether the page needs a waiting state at all.
+- **Item 76 - a signer for the manifest.** State: open. Hash the .bin, fill image_hash and image_size, sign with the
+  manifest key, emit manifest.bin and manifest.sig. Nothing in the tree builds a manifest outside host/tests/test_crypto,
+  so today no real image can be provisioned at all. Small tool; it has to live where the release image is built.
+
+The eFuse question (Secure Boot v2) is not an item. It is irreversible on the owner's hardware, the standing rule forbids
+it, and it goes to him as a decision with its trade against a working hash path once items 75 and 76 work - not before.
+
 Ordered 2026-12-08 against the tree at `7aa811e` (the archive that carries Q279's write-up on top of Q302 closed); the state
 below is the head at `dba5098`. Line numbers in the audit were read against the earlier commit, so a hash in this
 file names the tree a claim came from, not the head. Two items closed while this was being written and are marked in
