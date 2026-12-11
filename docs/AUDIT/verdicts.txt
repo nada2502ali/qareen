@@ -288,3 +288,5 @@ Q745 | defect | medium | the host CI job is red by construction and has never be
 Q746 | defect | medium | mutation has no recorded green run at all: docs/AUDIT/mutation-last-run.txt is written only on a green run and has never existed in the tree
 Q747 | defect | large | twenty-one of sixty-five registered controls have no control at all, which is the whole cap, so the cap has stopped limiting and started hiding
 Q748 | defect | small | the set pays for the frame sweep twice: the sweep gate runs make -s sweep and ui-copy's own line runs make -s sweep again before it reads the frames
+Q749 | defect | medium | t-embed-cc1101's manifest declares HB_DEV_FUEL_GAUGE and the tree has no vendor constant for it, so the device has no pin to declare
+Q750 | defect | medium | the copy gate reads texts on the glass that are not facts about the device: a clipped verdict and a placeholder where a value belongs
