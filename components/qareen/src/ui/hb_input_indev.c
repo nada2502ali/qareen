@@ -119,10 +119,6 @@ static bool press_owned_elsewhere(bool key_owned_elsewhere)
 
 /* One tick of the gesture. Called from the encoder's read callback, which LVGL runs once per tick, so the press is
  * timed by the same clock the indev uses. */
-/* Q724: set when a press has been read as a hold, cleared when the switch is released. A press spent as a gesture
- * must not also press whatever the gesture rebuilt the page into. */
-static bool s_hold_spent;
-
 static void hold_tick(bool pressed, bool owned_elsewhere)
 {
     const uint32_t now = lv_tick_get();
@@ -139,17 +135,9 @@ static void hold_tick(bool pressed, bool owned_elsewhere)
 #endif
     if (done) {
         hold_arc_hide();
-        /* Q724: the press that became a hold is spent, and it stays spent until the switch is let go. hb_ui_back()
-         * rebuilds the page, and the reader used to report the same press as PRESSED on the way out of this very
-         * callback - so LVGL pressed the object the rebuild had just put under the ring, and clicked it when the
-         * physical release arrived a hundred milliseconds later. That is why a hold on the launcher opened the
-         * first tile of the new launcher and not the tile the ring was on, and why resetting the indev at this
-         * moment did not help: the reset cleared the old object and the next line pressed the new one. */
-        s_hold_spent = true;
         hb_ui_back();
         return;
     }
-    if (!pressed) s_hold_spent = false;   /* the physical press is over; the next one is a press again */
     if (s_hold.pressed && !owned_elsewhere) hold_arc_show(hb_hold_held(&s_hold, now));
     else hold_arc_hide();
 }
@@ -266,8 +254,7 @@ static void encoder_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
      * it told PRESSED, LVGL would press the button the ring had just reached and then click it on release, and a single
      * press would both choose and fire the page's first action - a person could never pick one. On the keypad the same
      * press moves the ring and nothing else, and the two boards must not differ in what one press means. */
-    data->state = (o->pressed && !key_owned_elsewhere && !press_spent && !s_hold_spent) ? LV_INDEV_STATE_PRESSED
-                                                                                     : LV_INDEV_STATE_RELEASED;
+    data->state = (o->pressed && !key_owned_elsewhere && !press_spent) ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
     if (o->pressed && !key_owned_elsewhere) data->continue_reading = false;
     /* The hold is the encoder's own press and nothing else: where a keypad indev owns the press, the keyboard's own
      * BACK key is the way back and this gesture must not fire from the same press. */
