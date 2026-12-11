@@ -28,13 +28,71 @@ if (!Array.isArray(screens) || screens.length === 0) {
     process.exit(2);
 }
 
+/* Every body kind the sheet's source can carry, with every field it can hold. A kind or a field that is not
+ * here stops the extractor instead of being skipped: four fields were dropped by this file in one morning
+ * (note, tries, wait and the keypad's error line), and each drop made the page look wrong for drawing
+ * something right. A silent skip is the defect; this table is the fix, and it fails loudly when the sheet
+ * grows a field. */
+const BODY_FIELDS: Record<string, string[]> = {
+    big: ['glyph', 'k', 'lines', 'rows', 'word'],
+    boot: ['k', 'line', 'lineWarn', 'steps'],
+    chain: ['broken', 'from', 'gap', 'head', 'k', 'records', 'state', 'total', 'why'],
+    console: ['k', 'lines'],
+    files: ['frac', 'k', 'rows', 'total', 'used'],
+    gauge: ['bnd', 'frac', 'hi', 'k', 'label', 'lo', 'red', 'rows', 'unit', 'value'],
+    grid: ['count', 'end', 'items', 'k', 'sect', 'sectAr'],
+    hex: ['bnd', 'caption', 'hi', 'k', 'lines', 'rows'],
+    journal: ['entries', 'k', 'note', 'rows', 'status'],
+    keypad: ['err', 'filled', 'focus', 'k', 'keys', 'note', 'of', 'tries', 'wait'],
+    list: ['k', 'note', 'rows'],
+    permit: ['by', 'covers', 'exp', 'frac', 'k', 'line', 'rows', 'state'],
+    scanrun: ['elapsed', 'found', 'k', 'rows', 'unit'],
+    scope: ['allowed', 'blocked', 'exp', 'frac', 'inside', 'k', 'keyId', 'operator', 'outside', 'permitId'],
+    spectrum: ['bnd', 'caption', 'freq', 'k', 'noTrace', 'peak', 'threshold'],
+    stats: ['big', 'cap', 'desc', 'k', 'legend', 'name', 'rows', 'unit'],
+    trace: ['k', 'rows', 'sub', 'word'],
+    trust: ['digest', 'fp', 'from', 'k', 'keyId', 'rows'],
+};
+
+/* Some bodies draw their fields in an order the source does not list them in, and the sheet's own picture is the
+ * authority for where a field sits. The keypad draws the tries count and the lockout rule above its keys and its
+ * note below them; emitting source order reported the page's correct layout as a moved pair. A kind that needs an
+ * order goes here with the reason, and a kind that draws nothing unusual does not. */
+const DRAWN_ORDER: Record<string, string[]> = {
+    keypad: ['tries', 'wait', 'keys', 'note', 'err'],
+};
+
+const checkBody = (v: any, path: string) => {
+    const kind = v.k;
+    const known = BODY_FIELDS[kind];
+    if (!known) {
+        console.error(`extract: ${path} is body kind '${kind}', which this extractor does not know. ` +
+            `Add its fields to BODY_FIELDS and say which of them are drawn.`);
+        process.exit(1);
+    }
+    for (const k of Object.keys(v)) {
+        if (!known.includes(k)) {
+            console.error(`extract: ${path} (kind '${kind}') carries field '${k}', which this extractor does ` +
+                `not know. Add it to BODY_FIELDS and to DRAWN if a person reads it.`);
+            process.exit(1);
+        }
+    }
+};
+
 const out = screens.map((s: any) => {
     const strings: { path: string; text: string }[] = [];
+    /* The scope cell is drawn in the strip at the top of the panel, above the crumb, so it comes first in the
+     * order a person reads - the sheet's own picture puts it there even though its source lists it after the
+     * title. Emitting it in source order reported the page's correct layout as a moved pair. */
+    if (s.scope) strings.push({ path: 'scope', text: s.scope });
     const walk = (v: any, p: string, depth: number) => {
         if (depth > 6 || v == null) return;
         if (typeof v === 'string') {
             // `name` is the sheet's own label for the screen and `note` is prose to us: neither is drawn.
-            if (p === 'note' || p.endsWith('.note') || p === 'name') return;
+            // Only the screen's own `note` is prose to us. A body's `note` is drawn - the lock's
+            // "TURN A DIGIT - PRESS TO SET" is on the panel in the sheet's own PNG - and dropping it by
+            // suffix made the page's correct line read as a string the sheet does not have.
+            if (p === 'note' || p === 'name' || p === 'scope') return;
             // Only the keys that carry text a person reads. The composition also names icons, a body kind and a
             // field, and those are structure: 'hold', 'caret', 'turn', 'big', 'nfc', 'ac' were being reported as
             // strings the page failed to draw, which inflated every screen's count and hid the real differences.
@@ -43,7 +101,7 @@ const out = screens.map((s: any) => {
                                    'caption', 'value', 'unit', 'label', 'sub', 'word', 'line', 'pos', 'legend',
                                    'note', 'state', 'keys', 'name', 'big', 'status', 'desc', 'cap', 'why', 'gap', 'lines',
                                    'allowed', 'permitId', 'keyId', 'operator', 'exp', 'head', 'fp', 'digest',
-                                   'filled', 'of', 'dropped', 'heard', 'zero', 'total', 'records', 'count']);
+                                   'tries', 'wait', 'err', 'dropped', 'heard', 'zero', 'total', 'records', 'count']);
             if (!DRAWN.has(leaf)) return;
             // A footer's `state` is 'ac' or 'dim' - a colour, not a word anyone reads.
             if (leaf === 'state' && p.startsWith('foot[')) return;
@@ -56,6 +114,13 @@ const out = screens.map((s: any) => {
             // row's first string in the order a person reads. Emitting it here, rather than after the walk, is what
             // keeps the order reading about the panel instead of about how the extractor happened to traverse.
             if ('ref' in v) strings.push({ path: (p ? `${p}.` : '') + 'ref.chip', text: 'REFUSED' });
+            if (typeof v.k === 'string') checkBody(v, p || 'screen');
+            const order = typeof v.k === 'string' ? DRAWN_ORDER[v.k] : undefined;
+            if (order) {
+                for (const f of order) if (f in v) walk(v[f], p ? `${p}.${f}` : f, depth + 1);
+                for (const k of Object.keys(v)) if (!order.includes(k)) walk(v[k], p ? `${p}.${k}` : k, depth + 1);
+                return;
+            }
             for (const k of Object.keys(v)) walk(v[k], p ? `${p}.${k}` : k, depth + 1);
         }
     };

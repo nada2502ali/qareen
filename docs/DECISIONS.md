@@ -4078,3 +4078,17 @@ Ruled: the sheet takes ASCII. `>` and `-` are the set's own characters from here
 comparator scores them literally - which is what makes every breadcrumb line read as a difference until the sheet
 catches up. If a future build has flash to spare, the decision is reopened by rebuilding the font, not by drawing
 characters the font cannot carry.
+
+## 2026-12-11 - no digit on the glass
+
+The lock page used to draw four bordered boxes holding the digits as they were entered. The sheet draws four dots
+and a keypad. The difference is not decoration: a digit drawn on the panel is a PIN someone reads over a shoulder,
+and the console is a device people use standing up in a room.
+
+Ruled: the lock page draws dots, one per digit, filled once its digit is set and ringed where the cursor is. The
+digits are never drawn as characters. The keypad's accent marks the key carrying the digit under the cursor, which
+is the only key whose highlight means anything while a knob is turning a digit, and the digit itself stays in the
+firmware until the PIN is hashed.
+
+This is a rule about this device, not a note about this screen: no page draws a PIN digit, a passphrase character or
+a key's own bytes as characters. A page that needs to show that something was entered shows how many, not what.
