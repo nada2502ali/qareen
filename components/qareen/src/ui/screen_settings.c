@@ -171,237 +171,189 @@ static void token_reveal_cb(lv_event_t *e)
     hb_ui_refresh_settings();
 }
 
+/* ---- Q715: the page on the sheet's template ---------------------------------------------------------------
+ *
+ * The sheet draws this page with the shared head, a list of rows and the shared footer. The page that was here drew the
+ * old application box: its own title, cards, and a footer made of buttons. The rows are now the sheet's rows - the name,
+ * the line under it and the value against the right edge - and the chrome is the template's, so this page cannot drift
+ * from the other pages the sheet draws.
+ *
+ * What the page says is the tree's, not the drawing's. The drawing lists six preferences; five of them (country, buzzer,
+ * brightness, sleep) have nothing behind them in this firmware - there is no country source, no band table, no buzzer, no
+ * brightness level and no idle timer - so the page does not print a row for a control that does not exist. The two the
+ * tree does have, the console PIN and the log ring, are here. The rest of the page is what the device actually holds:
+ * the permission mask, the management surface, and the system facts.
+ *
+ * Q707: the page's rows leave the input ring when the page is hidden. They used to be added at build and never taken out,
+ * so the ring on the launcher held nine objects nobody could see and a press could land on one of them. The build adds a
+ * row to the ring only while the page is up (s_in_group), and page_show() calls the pair below on every transition.
+ */
+static lv_obj_t *s_focus[24];
+static int s_focus_n;
+static bool s_in_group;
+
+static void remember(lv_obj_t *row)
+{
+    if (s_focus_n < (int)(sizeof s_focus / sizeof s_focus[0])) s_focus[s_focus_n++] = row;
+    lv_group_t *g = hb_ui_group();
+    if (g && s_in_group) lv_group_add_obj(g, row);
+}
+
+void hb_settings_group_enter(void)
+{
+    if (s_in_group) return;
+    s_in_group = true;
+    lv_group_t *g = hb_ui_group();
+    if (!g) return;
+    for (int i = 0; i < s_focus_n; i++)
+        if (s_focus[i] && lv_obj_is_valid(s_focus[i])) lv_group_add_obj(g, s_focus[i]);
+}
+
+void hb_settings_group_leave(void)
+{
+    if (!s_in_group) return;
+    s_in_group = false;
+    lv_group_t *g = hb_ui_group();
+    if (!g) return;
+    for (int i = 0; i < s_focus_n; i++)
+        if (s_focus[i] && lv_obj_is_valid(s_focus[i])) lv_group_remove_obj(s_focus[i]);
+}
+
+static void perm_switch_cb(lv_event_t *e)
+{
+    uint32_t bit = (uint32_t)(uintptr_t)lv_event_get_user_data(e);
+    if (hb_perm_check(bit)) hb_perm_revoke(bit);
+    else hb_perm_grant(bit);
+    hb_log_write(HB_LOG_INFO, "settings", "permission 0x%x now %s", (unsigned)bit,
+                 hb_perm_check(bit) ? "granted" : "revoked");
+}
+
 void hb_screen_settings_build(lv_obj_t *parent)
 {
-    const hb_fonts_t *f = hb_fonts();
     const hb_sys_state_t *st = hb_sys_state();
-    lv_obj_set_style_pad_all(parent, 14, 0);
-    lv_obj_set_flex_flow(parent, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_style_pad_row(parent, 10, 0);
-    lv_obj_set_scroll_dir(parent, LV_DIR_VER);
-    lv_obj_set_scrollbar_mode(parent, LV_SCROLLBAR_MODE_AUTO);
-    /* The bar the mode asks for, drawn to the size the other pages use. AUTO alone drew LVGL's default
-     * bar: the width and colour were never set here, so a page 833 px taller than its panel had a bar
-     * nobody could see. */
-    lv_obj_set_style_width(parent, 4, LV_PART_SCROLLBAR);
-    lv_obj_set_style_bg_color(parent, hb_hex(HB_C_TXT2), LV_PART_SCROLLBAR);
-    lv_obj_set_style_bg_opa(parent, LV_OPA_70, LV_PART_SCROLLBAR);
-    lv_obj_set_style_radius(parent, 0, LV_PART_SCROLLBAR);
+    char b[48];
+    s_focus_n = 0;
 
-    hb_label(parent, "SETTINGS", HB_C_TXT, f->f_xl);
+    hb_sheet_page_t pg;
+    hb_sheet_page_begin(&pg, parent, "QAREEN > SYSTEM > SETTINGS", "SETTINGS", NULL);
+    lv_obj_t *body = pg.body;
 
-    // The register is one tap from here, because the settings page is where an
-    // operator looks for what the device will and will not do. It is a row, not a
-    // row with a button in it: the label and the button were content-sized inside
-    // a 240 px row and the two strings were drawn into the same box.
+    /* The two preferences the tree can back. The console PIN is the lock the whole device already uses; the log ring is
+     * a fixed 160 entries, which is the fact the row prints. */
     {
-        lv_obj_t *row = hb_app_row(parent, "CAPABILITIES", "OPEN >", HB_C_BLUE);
-        lv_obj_add_flag(row, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_add_event_cb(row, caps_open_cb, LV_EVENT_CLICKED, NULL);
-    }
-
-    lv_obj_t *cols = lv_obj_create(parent);
-    lv_obj_remove_style_all(cols);
-    lv_obj_set_size(cols, lv_pct(100), LV_SIZE_CONTENT);
-    // The three cards stack instead of sitting in a row (Q42, D108). A row of
-    // 245 px cards needs 735 px of width, so on every board narrower than that the
-    // second and third columns sat off the panel with no way to reach them: the
-    // page scrolls vertically and only vertically. Stacked, each card takes the
-    // page width, the page grows downwards, and the reader scrolls like every
-    // other page. The row also asked a 320 px board to fit two 245 px cards.
-    lv_obj_set_flex_flow(cols, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_style_pad_row(cols, 10, 0);
-    lv_obj_clear_flag(cols, LV_OBJ_FLAG_SCROLLABLE);
-
-    // permissions column
-    lv_obj_t *p = hb_card(cols, lv_pct(100), 250, false);
-    lv_obj_set_style_pad_all(p, 8, 0);
-    /* The card's children stack in a column. They did not: the label, the sentence below and the rows each sat at
-     * the card's top-left corner, and the rows were pushed down by a hard 22 px - so the sentence, three lines once
-     * it wraps, was drawn through the heading above it and through the first row of the mask (Q-settings T11, four
-     * boards). A column makes the gap a consequence of what is in it rather than a number that was right for one
-     * panel. */
-    lv_obj_set_flex_flow(p, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_style_pad_row(p, 6, 0);
-    lv_obj_clear_flag(p, LV_OBJ_FLAG_SCROLLABLE);
-    hb_label(p, "PERMISSIONS", HB_C_TXT2, f->f_xs);
-    /* Q423 closed: one mask for the whole device. The screen listed the bits as if a grant belonged to the application
-     * that asked for it, and hb_perm holds a single mask that hb_gate_eval reads for every effect: a grant to one
-     * app is a grant to all of them. Until the mask carries an owner, the screen says so where the bits are, and
-     * the Settings page repeats it - a person granting GPIO should not have to find this out from the gate's
-     * source. */
-    lv_obj_t *wide = hb_label(p, "One mask for the whole device: a grant here applies to every application that asks for it.",
-                              HB_C_WARN, f->f_xs);
-    /* Wrapped to the card, not to its text: the sentence is 523 px on one line and this panel is 170. */
-    lv_label_set_long_mode(wide, LV_LABEL_LONG_WRAP);
-    lv_obj_set_width(wide, lv_pct(100));
-    lv_obj_t *pcol = lv_obj_create(p);
-    lv_obj_remove_style_all(pcol);
-    lv_obj_set_size(pcol, lv_pct(100), LV_SIZE_CONTENT);
-    lv_obj_set_flex_flow(pcol, LV_FLEX_FLOW_COLUMN);
-    lv_obj_clear_flag(pcol, LV_OBJ_FLAG_SCROLLABLE);
-    add_perm(pcol, HB_PERM_NET_READ);
-    add_perm(pcol, HB_PERM_STORAGE_W);
-    add_perm(pcol, HB_PERM_HW_GPIO);
-    add_perm(pcol, HB_PERM_HW_NFC);
-    add_perm(pcol, HB_PERM_RF_TX);
-    // The bit the console's administrative commands ask for. Without a row here it
-    // could never be granted from any surface, so every console write was refused
-    // for the life of the device, including the recovery path for a forgotten PIN.
-    add_perm(pcol, HB_PERM_SYS_ADMIN);
-
-    // management column: off by default, and the token is only readable on the
-    // device itself.
-    lv_obj_t *mg = hb_card(cols, lv_pct(100), 250, false);
-    lv_obj_set_style_pad_all(mg, 12, 0);
-    hb_label(mg, "MANAGEMENT", HB_C_TXT2, f->f_xs);
-    lv_obj_t *mcol = lv_obj_create(mg);
-    lv_obj_remove_style_all(mcol);
-    lv_obj_set_size(mcol, lv_pct(100), LV_SIZE_CONTENT);
-    lv_obj_align(mcol, LV_ALIGN_TOP_LEFT, 0, 22);
-    lv_obj_set_flex_flow(mcol, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_style_pad_row(mcol, 6, 0);
-    lv_obj_clear_flag(mcol, LV_OBJ_FLAG_SCROLLABLE);
-    {
-        lv_obj_t *row = lv_obj_create(mcol);
-        lv_obj_remove_style_all(row);
-        lv_obj_set_size(row, lv_pct(100), 26);
-        lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
-        lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-        hb_label(row, "Access point", HB_C_TXT, f->f_sm);
-        hb_button(row, hb_netmgr_ap_running() ? "ON" : "OFF",
-                  hb_netmgr_ap_running() ? HB_C_OK : HB_C_DISABLED, ap_toggle, NULL);
+        const bool pinset = hb_lock_is_set();
+        lv_obj_t *r = hb_sheet_row(body, "CONSOLE PIN", "4 digits, on device", pinset ? "PIN SET" : "NOT SET",
+                                   pinset ? HB_C_OK : HB_C_WARN, !pinset);
+        if (!pinset) {
+            lv_obj_add_flag(r, LV_OBJ_FLAG_CLICKABLE);
+            lv_obj_add_event_cb(r, lock_set_cb, LV_EVENT_CLICKED, NULL);
+            remember(r);
+        }
     }
     {
-        lv_obj_t *row = lv_obj_create(mcol);
-        lv_obj_remove_style_all(row);
-        lv_obj_set_size(row, lv_pct(100), 26);
-        lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
-        lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-        hb_label(row, "File transfer", HB_C_TXT, f->f_sm);
-        hb_button(row, hb_netmgr_xfer_enabled() ? "ON" : "OFF",
-                  hb_netmgr_xfer_enabled() ? HB_C_WARN : HB_C_DISABLED, xfer_toggle, NULL);
+        /* Q314: the storage row names what happened, not just yes/no, and this one names the ring's own size from the
+         * macro rather than a typed number. */
+        snprintf(b, sizeof b, "The log ring, %d entries", HB_LOG_RING);
+        hb_sheet_row(body, "HOW MUCH IS KEPT", b, NULL, HB_C_TXT2, false);
+    }
+    {
+        lv_obj_t *r = hb_sheet_row(body, "CAPABILITIES", "What this device claims, row by row", "OPEN", HB_C_BLUE, true);
+        lv_obj_add_flag(r, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(r, caps_open_cb, LV_EVENT_CLICKED, NULL);
+        remember(r);
+    }
+
+    hb_sheet_section(body, "PERMISSIONS");
+    {
+        /* Q423: one mask for the whole device. A person granting GPIO should not have to find this out from the gate's
+         * source, so the page says it where the bits are. */
+        lv_obj_t *w = hb_label(body, "One mask for the whole device: a grant here applies to every application that "
+                                     "asks for it.", HB_C_WARN, hb_font_for_cell(5));
+        lv_label_set_long_mode(w, LV_LABEL_LONG_WRAP);
+        lv_obj_set_width(w, lv_pct(100));
+        lv_obj_set_style_pad_left(w, 2, 0);
+        lv_obj_set_style_pad_bottom(w, 2, 0);
+    }
+    static const uint32_t BITS[] = {
+        HB_PERM_NET_READ, HB_PERM_STORAGE_W, HB_PERM_HW_GPIO, HB_PERM_HW_NFC, HB_PERM_RF_TX, HB_PERM_SYS_ADMIN,
+    };
+    for (size_t i = 0; i < sizeof BITS / sizeof BITS[0]; i++) {
+        lv_obj_t *r = hb_sheet_row_switch(body, hb_perm_name(BITS[i]), NULL, hb_perm_check(BITS[i]),
+                                          perm_switch_cb, (void *)(uintptr_t)BITS[i]);
+        remember(r);
+    }
+
+    hb_sheet_section(body, "MANAGEMENT");
+    {
+        lv_obj_t *r = hb_sheet_row_switch(body, "Access point", "Off by default", hb_netmgr_ap_running(), ap_toggle, NULL);
+        remember(r);
+    }
+    {
+        lv_obj_t *r = hb_sheet_row_switch(body, "File transfer", "Off by default", hb_netmgr_xfer_enabled(), xfer_toggle, NULL);
+        remember(r);
     }
     if (hb_netmgr_ap_running()) {
-        hb_kv_row(mcol, "SSID", hb_netmgr_ap_ssid(), HB_C_TXT);
-        hb_kv_row(mcol, "Pass", hb_netmgr_ap_pass(), HB_C_TXT);
-        hb_kv_row(mcol, "Token", token_row_text(), HB_C_TXT);
-        {
-            lv_obj_t *row = lv_obj_create(mcol);
-            lv_obj_remove_style_all(row);
-            lv_obj_set_size(row, lv_pct(100), 26);
-            lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
-            lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
-                                  LV_FLEX_ALIGN_CENTER);
-            hb_label(row, "Management token", HB_C_TXT2, f->f_xs);
-            hb_button(row, s_token_shown ? "Hide" : "Reveal", HB_C_WARN, token_reveal_cb, NULL);
-        }
+        hb_sheet_row(body, "SSID", NULL, hb_netmgr_ap_ssid(), HB_C_TXT, false);
+        hb_sheet_row(body, "Pass", NULL, hb_netmgr_ap_pass(), HB_C_TXT, false);
+        hb_sheet_row(body, "Token", NULL, token_row_text(), HB_C_TXT, false);
+        lv_obj_t *r = hb_sheet_row(body, "Management token", "Per device, permanent", s_token_shown ? "HIDE" : "REVEAL",
+                                   HB_C_WARN, true);
+        lv_obj_add_flag(r, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(r, token_reveal_cb, LV_EVENT_CLICKED, NULL);
+        remember(r);
     } else {
-        hb_kv_row(mcol, "State", "off: nothing listens", HB_C_TXT2);
+        hb_sheet_row(body, "State", NULL, "off: nothing listens", HB_C_TXT2, false);
     }
 
-    /* The system card was a fixed 250 px box with scrolling cleared and a column inside it sized to its
-     * own content. The column kept growing as rows were added and the card kept clipping: the newest row
-     * was drawn, was inside the column, and was cut in half by the card's bottom edge, with no scroll to
-     * reach the rest. A box that clips its own content cannot be checked by counting rows, only by
-     * looking at the glass, so the card now takes the height of what it holds. */
-    lv_obj_t *s = hb_card(cols, lv_pct(100), LV_SIZE_CONTENT, false);
-    lv_obj_set_style_pad_all(s, 12, 0);
-    /* A content-sized card whose column is placed by an offset cannot size itself: the card asks the
-     * column how tall it is, the column is asked to fit inside the card, and the layout resolves by
-     * clamping the column to what is left of a card that has no height yet. The column then clipped its
-     * own last row. The title and the rows are a flow now, so each box takes the height of the one it
-     * holds and nothing has to be guessed. */
-    lv_obj_set_flex_flow(s, LV_FLEX_FLOW_COLUMN);
-    lv_obj_clear_flag(s, LV_OBJ_FLAG_SCROLLABLE);
-    hb_label(s, "SYSTEM", HB_C_TXT2, f->f_xs);
-    lv_obj_t *scol = lv_obj_create(s);
-    lv_obj_remove_style_all(scol);
-    lv_obj_set_size(scol, lv_pct(100), LV_SIZE_CONTENT);
-    lv_obj_set_flex_flow(scol, LV_FLEX_FLOW_COLUMN);
-    lv_obj_clear_flag(scol, LV_OBJ_FLAG_SCROLLABLE);
-    char b[40];
-    hb_kv_row(scol, "Board", st->board, HB_C_TXT);
-    hb_kv_row(scol, "Control", input_model_name((hb_input_kind_t)st->input_kind), HB_C_TXT);
-    hb_kv_row(scol, "Gestures", input_gestures((hb_input_kind_t)st->input_kind), HB_C_TXT2);
-    hb_kv_row(scol, "Pointer", "none: no touch panel", HB_C_TXT2);
-    /* Q268: the row asked the state whether there was a time and answered "--" when there was not, while the
-     * strip asked hb_sys_time_str() and drew whatever the RTC held. Two surfaces, two answers, one frame. The
-     * row now asks the same function, which is the one place that decides what a defensible time is. */
-    hb_kv_row(scol, "Clock", hb_sys_time_str(),
-              st->clock_set ? HB_C_TXT : HB_C_DISABLED);
-    hb_kv_row(scol, "Time source", st->clock_src, st->clock_set ? HB_C_TXT2 : HB_C_WARN);
-    snprintf(b, sizeof(b), "%lu KB", (unsigned long)st->heap_low_kb);
-    hb_kv_row(scol, "Heap low", b, st->heap_low_kb < 40 ? HB_C_WARN : HB_C_TXT2);
-    if (st->psram_total_kb)
-        snprintf(b, sizeof(b), "%lu KB", (unsigned long)st->psram_total_kb);
-    else
-        snprintf(b, sizeof(b), "absent");
-    hb_kv_row(scol, "PSRAM", b, st->psram_total_kb ? HB_C_TXT2 : HB_C_WARN);
-    /* Q314: this row read "no PIN" with nothing to tap. The SET PIN screen existed, was drawn and
-     * was swept, and no person could reach it - every PIN on every unit came from the console. The
-     * row carries the door now: a SET button while there is no PIN, and the state when there is. */
-    {
-        lv_obj_t *lrow = lv_obj_create(scol);
-        lv_obj_remove_style_all(lrow);
-        lv_obj_set_size(lrow, lv_pct(100), 26);
-        lv_obj_set_flex_flow(lrow, LV_FLEX_FLOW_ROW);
-        lv_obj_set_flex_align(lrow, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-        hb_label(lrow, "Device lock", HB_C_TXT2, f->f_sm);
-        if (hb_lock_is_set()) hb_label(lrow, "PIN set", HB_C_OK, f->f_sm);
-        else hb_button(lrow, "SET", HB_C_CYAN, lock_set_cb, NULL);
-    }
-    /* The build number belongs where a person looks for it, two presses from the launcher, on the page about
-     * the device - and this card is the one place it costs no other information anything, because the card now
-     * takes the height of what it holds. It is read from the macro: a typed version is a string that lies the
-     * first time the firmware is bumped. */
-    hb_kv_row(scol, "Firmware", HB_FW_VERSION, HB_C_TXT2);
-    hb_kv_row(scol, "Profile", st->profile, HB_C_TXT);
-    hb_kv_row(scol, "Device", st->device_id, HB_C_TXT);
-    snprintf(b, sizeof(b), "%u s", (unsigned)st->uptime_s);
-    hb_kv_row(scol, "Uptime", b, HB_C_TXT);
-    // The storage row names what happened, not just yes/no: a volume that was
-    // formatted as blank and one that was refused are different facts, and the
-    // person needs the second one to know their evidence is not being written.
+    hb_sheet_section(body, "SYSTEM");
+    hb_sheet_row(body, "Board", NULL, st->board, HB_C_TXT, false);
+    hb_sheet_row(body, "Control", NULL, input_model_name((hb_input_kind_t)st->input_kind), HB_C_TXT, false);
+    hb_sheet_row(body, "Gestures", NULL, input_gestures((hb_input_kind_t)st->input_kind), HB_C_TXT2, false);
+    hb_sheet_row(body, "Pointer", NULL, "none: no touch panel", HB_C_TXT2, false);
+    /* Q268: the row asks the same function the strip asks, so two surfaces cannot give one frame two answers. */
+    hb_sheet_row(body, "Clock", NULL, hb_sys_time_str(), st->clock_set ? HB_C_TXT : HB_C_DISABLED, false);
+    hb_sheet_row(body, "Time source", NULL, st->clock_src, st->clock_set ? HB_C_TXT2 : HB_C_WARN, false);
+    snprintf(b, sizeof b, "%lu KB", (unsigned long)st->heap_low_kb);
+    hb_sheet_row(body, "Heap low", NULL, b, st->heap_low_kb < 40 ? HB_C_WARN : HB_C_TXT2, false);
+    if (st->psram_total_kb) snprintf(b, sizeof b, "%lu KB", (unsigned long)st->psram_total_kb);
+    else snprintf(b, sizeof b, "absent");
+    hb_sheet_row(body, "PSRAM", NULL, b, st->psram_total_kb ? HB_C_TXT2 : HB_C_WARN, false);
+    hb_sheet_row(body, "Firmware", NULL, HB_FW_VERSION, HB_C_TXT2, false);
+    hb_sheet_row(body, "Profile", NULL, st->profile, HB_C_TXT, false);
+    hb_sheet_row(body, "Device", NULL, st->device_id, HB_C_TXT, false);
+    snprintf(b, sizeof b, "%u s", (unsigned)st->uptime_s);
+    hb_sheet_row(body, "Uptime", NULL, b, HB_C_TXT, false);
     {
         const hb_storage_state_t ss = hb_hal_storage_state();
         const bool ok = ss == HB_STORAGE_MOUNTED;
-        hb_kv_row(scol, "Storage", hb_storage_state_name(ss),
-                  ok ? HB_C_OK : (ss == HB_STORAGE_DAMAGED ? HB_C_DANGER : HB_C_WARN));
+        hb_sheet_row(body, "Storage", NULL, hb_storage_state_name(ss),
+                     ok ? HB_C_OK : (ss == HB_STORAGE_DAMAGED ? HB_C_DANGER : HB_C_WARN), false);
     }
-    // Read the queue's own counters: a hardcoded zero here would be a stat with
-    // no source, which is the defect this screen exists to avoid.
-    snprintf(b, sizeof(b), "%lu of %lu", (unsigned long)hb_event_dropped(),
-             (unsigned long)hb_event_published());
-    hb_kv_row(scol, "Events dropped", b, hb_event_dropped() ? HB_C_WARN : HB_C_TXT);
-
-    /* 11f: the capture path counts every frame it refused because it did not check out, and
-     * hb_hal_capture_forgeries() was the only reader and nothing called it - so the tree counted
-     * forgeries and told nobody, which looks like detection and is not. The row says what the
-     * number counts rather than printing a bare integer: a frame refused as forged is a frame the
-     * radio would not pass on, and the operator can see that nothing got through. */
+    snprintf(b, sizeof b, "%lu of %lu", (unsigned long)hb_event_dropped(), (unsigned long)hb_event_published());
+    hb_sheet_row(body, "Events dropped", NULL, b, hb_event_dropped() ? HB_C_WARN : HB_C_TXT, false);
     {
         uint32_t forged = hb_hal_capture_forgeries();
-        /* Fixture: the harness cannot run a capture, so a frame of a nonzero count needs a hook. */
         const char *ff = getenv("HB_SETTINGS_FORGED");
         if (ff != NULL) forged = (uint32_t)strtoul(ff, NULL, 10);
         if (forged == 0) {
-            hb_kv_row(scol, "Capture check", "no frame refused as forged", HB_C_TXT);
+            hb_sheet_row(body, "Capture check", NULL, "no frame refused as forged", HB_C_TXT, false);
         } else {
-            snprintf(b, sizeof(b), "%lu refused as forged", (unsigned long)forged);
-            hb_kv_row(scol, "Capture check", b, HB_C_WARN);
+            snprintf(b, sizeof b, "%lu refused as forged", (unsigned long)forged);
+            hb_sheet_row(body, "Capture check", NULL, b, HB_C_WARN, false);
         }
     }
 
-    // A content-sized label grows to its text, not to its card: this string is
-    // 478 px wide and the card is 291 px on a 320 px board, so it ran off the
-    // panel and off the page. Wrapped inside the card it costs a second line and
-    // stays readable at 170 px, which is the narrowest panel we ship (Q42).
-    lv_obj_t *about = hb_card(parent, lv_pct(100), LV_SIZE_CONTENT, false);
-    lv_obj_set_style_pad_all(about, 12, 0);
-    lv_obj_t *ver = hb_label(about,
-        "Qareen 1.0.0 - ESP32-S3 build - palette and layout per specification sections 12-13",
-        HB_C_TXT2, f->f_xs);
-    lv_obj_set_width(ver, lv_pct(100));
-    lv_label_set_long_mode(ver, LV_LABEL_LONG_WRAP);
+    /* The build number's page is this one, and the sentence that says what the build is sits at the foot of it. */
+    {
+        lv_obj_t *ver = hb_label(body, "Qareen 1.0.0 - ESP32-S3 build - palette and layout per specification sections 12-13",
+                                 HB_C_TXT2, hb_font_for_cell(7));
+        lv_obj_set_width(ver, lv_pct(100));
+        lv_label_set_long_mode(ver, LV_LABEL_LONG_WRAP);
+        lv_obj_set_style_pad_left(ver, 2, 0);
+        lv_obj_set_style_pad_top(ver, 4, 0);
+    }
+
+    const char *acts[3] = { hb_sheet_back_word(), "PRESS SET", hb_sheet_turn_word() };
+    const uint32_t cols[3] = { HB_C_TXT2, HB_C_BLUE, HB_C_TXT2 };
+    hb_sheet_page_foot(&pg, acts, cols, 3);
 }

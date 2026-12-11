@@ -2135,10 +2135,22 @@ static int teardown_check(const char *real_app)
         if (g) { lv_group_add_obj(g, row); lv_group_focus_obj(row); }
         settle(200);
     }
-    /* Narrower than the rule should read, and the reason is named here rather than in a message: the wide version -
-     * every member of the ring is on the glass - cannot hold while Q707 is open, because the settings page keeps nine of
-     * its rows in the group while the page is hidden. When Q707 closes, the wide assertion goes in with it, in the same
-     * change, not as a later idea. */
+    /* Q707 closed, and the wide assertion went in with it: every member of the ring is on the glass. It could not hold
+     * while the settings page kept its rows in the group after it was hidden - a turn on the launcher could land on one
+     * of them - so the page now takes them out when it is hidden and puts them back when it is shown. */
+    {
+        const uint32_t members = g ? lv_group_get_obj_count(g) : 0;
+        int offglass = 0;
+        for (uint32_t i = 0; i < members; i++) {
+            lv_obj_t *o = lv_group_get_obj_by_index(g, i);
+            if (o && !focus_visible(o)) offglass++;
+        }
+        if (offglass) {
+            printf("FAIL teardown '%s': %d member(s) of the ring are not on the glass after the page was left\n",
+                   what, offglass);
+            fails++;
+        }
+    }
     /* The page's own members, named before it is left: a pointer list, compared afterwards without dereferencing
      * anything the page may have freed. A launcher rebuild makes the ring's identity useless here - the tiles are new
      * objects - so the question is asked of the page, which is what the rule is about. */
@@ -3726,6 +3738,42 @@ int main(int argc, char **argv)
     }
 
     int failed = run_scenes(false);
+    /* Q707 closed: the settings page's rows join the ring while the page is up and leave it when the page is hidden,
+     * and nothing off the glass stays in the ring. Measured on the page itself, both directions: the ring is longer with
+     * the page up than after it is left, and every member is on the glass in both states. */
+    {
+        lv_group_t *g = hb_ui_group();
+        hb_ui_show_home();
+        settle(120);
+        const uint32_t base = g ? lv_group_get_obj_count(g) : 0;
+        hb_ui_show_settings();
+        settle(220);
+        const uint32_t with_page = g ? lv_group_get_obj_count(g) : 0;
+        hb_ui_show_home();
+        settle(220);
+        const uint32_t after = g ? lv_group_get_obj_count(g) : 0;
+        int offglass = 0;
+        const uint32_t members = g ? lv_group_get_obj_count(g) : 0;
+        for (uint32_t i = 0; i < members; i++) {
+            lv_obj_t *o = lv_group_get_obj_by_index(g, i);
+            if (o && !focus_visible(o)) offglass++;
+        }
+        printf("settings ring: %u on the launcher, %u with the page up, %u after leaving it, %d off the glass\n",
+               (unsigned)base, (unsigned)with_page, (unsigned)after, offglass);
+        if (with_page <= base) {
+            printf("FAIL settings ring: the page added nothing to the ring while it was up\n");
+            failed++;
+        }
+        if (after != base) {
+            printf("FAIL settings ring: %u member(s) of the page stayed in the ring after it was hidden\n",
+                   (unsigned)(after - base));
+            failed++;
+        }
+        if (offglass) {
+            printf("FAIL settings ring: %d member(s) of the ring are not on the glass\n", offglass);
+            failed++;
+        }
+    }
     /* Q704: every run answers the teardown rule, on a real page and on the shape itself. */
     failed += teardown_run("terminal");
     failed += teardown_run(NULL);

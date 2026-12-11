@@ -62,6 +62,9 @@ const char *hb_perm_name(uint32_t b)
     case HB_PERM_HW_GPIO: return "GPIO";
     case HB_PERM_HW_NFC: return "NFC reader";
     case HB_PERM_RF_TX: return "Radio transmit";
+    /* Q715: the stub was missing this case, so a frame of the settings page drew "?" where the product names the
+     * permission "System admin". A stub that answers differently from the product is a frame that cannot be read. */
+    case HB_PERM_SYS_ADMIN: return "System admin";
     default: return "?";
     }
 }

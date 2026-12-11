@@ -584,3 +584,182 @@ const char *hb_sheet_back_word(void)
 }
 int hb_sheet_head_h(void) { return LC_HEAD_H + 2; }
 int hb_sheet_foot_h(void) { return LC_FOOT_H; }
+
+/* ---- Q715: the sheet page, once --------------------------------------------------------------------------------
+ *
+ * Eleven pages in this tree draw the old application box: a chevron, a title, a bordered panel of rows. The sheet draws
+ * a head, a body and a footer on every one of them, and writing that head eleven times is how the eleventh ends up
+ * different from the first for no reason anyone can name later. So the chrome is here and a page supplies its words.
+ *
+ * The body is a scrolling column between the head and the footer, laid out from both ends: the head's height and the
+ * footer's are measured, and the region is what is left. A page never computes a y of its own.
+ */
+static int16_t s_sheet_w;   /* the page width the last begin() measured, so a row can place its value column */
+static lv_obj_t *s_sheet_page;   /* the page the template is drawing into, so a rebuild replaces it rather than stacking */
+
+void hb_sheet_page_begin(hb_sheet_page_t *pg, lv_obj_t *parent, const char *crumb, const char *title, const char *pos)
+{
+    /* The page the sheet draws is its own object on the screen, at the line the drawing starts its page on (HB_STRIP_H),
+     * not a child of the shell's content box: the content box begins under the board's status band, which is taller than
+     * the drawing's strip, so a page built inside it draws its head lower than the drawing on every page. The hosted
+     * page is the one the application pages already use - it is removed at the start of the next transition - so a
+     * rebuild removes the one it drew before. */
+    (void)parent;
+    if (s_sheet_page) { lv_obj_del(s_sheet_page); s_sheet_page = NULL; }
+    lv_obj_t *page = hb_ui_page_begin();
+    if (!page) return;
+    s_sheet_page = page;
+    /* Measured from the display, not from the page: a page that was created in this call has not been laid out yet, and
+     * lv_obj_get_width() on it answers 0 - which sized the head's labels to nothing and drew an empty head. */
+    const int16_t W = (int16_t)lv_display_get_horizontal_resolution(NULL);
+    const int16_t H = (int16_t)(lv_display_get_vertical_resolution(NULL) - HB_STRIP_H);
+    lv_obj_set_size(page, W, H);
+    const lv_font_t *df = hb_font_for_cell(7);
+    const int16_t head_h = (int16_t)hb_sheet_head_h(), foot_h = (int16_t)hb_sheet_foot_h();
+    s_sheet_w = W;
+    hb_sheet_head(page, W, 1, crumb, title, pos, df);
+    const int16_t top = (int16_t)(head_h + 1);
+    const int16_t bot = (int16_t)(H - foot_h - 1);
+    pg->page = page; pg->w = W; pg->h = H;
+    pg->body_y = top;
+    pg->body_h = (int16_t)(bot > top ? bot - top : 0);
+    lv_obj_t *b = lv_obj_create(page);
+    lv_obj_remove_style_all(b);
+    lv_obj_set_pos(b, 0, top);
+    lv_obj_set_size(b, W, pg->body_h);
+    lv_obj_set_flex_flow(b, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(b, 2, 0);
+    lv_obj_set_style_pad_left(b, 5, 0);
+    lv_obj_set_style_pad_right(b, 5, 0);
+    lv_obj_set_style_pad_top(b, 2, 0);
+    lv_obj_clear_flag(b, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scroll_dir(b, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(b, LV_SCROLLBAR_MODE_AUTO);
+    /* The bar the mode asks for, drawn to the width the other pages use: AUTO alone draws LVGL's default bar, which
+     * on this panel is a bar nobody can see. */
+    lv_obj_set_style_width(b, 4, LV_PART_SCROLLBAR);
+    lv_obj_set_style_bg_color(b, hb_hex(HB_C_TXT2), LV_PART_SCROLLBAR);
+    lv_obj_set_style_bg_opa(b, LV_OPA_70, LV_PART_SCROLLBAR);
+    lv_obj_set_style_radius(b, 0, LV_PART_SCROLLBAR);
+    pg->body = b;
+}
+
+void hb_sheet_page_foot(hb_sheet_page_t *pg, const char *const *acts, const uint32_t *cols, uint8_t n)
+{
+    if (!pg || !pg->page) return;
+    hb_sheet_footer_back(pg->page, pg->w, (int16_t)(pg->h - hb_sheet_foot_h()), acts, cols, n, hb_font_for_cell(7));
+}
+
+lv_obj_t *hb_sheet_section(lv_obj_t *body, const char *t)
+{
+    lv_obj_t *l = hb_label(body, t, HB_C_TXT2, hb_font_for_cell(5));
+    lv_obj_set_style_pad_top(l, 6, 0);
+    lv_obj_set_style_pad_left(l, 2, 0);
+    return l;
+}
+
+/* The row's plate is page_row's fill, the same one the sheet's pages already use: the focused ink is inherited from
+ * that fill, so a row without it draws dark text on a dark background. */
+/* The drawing's list row is not a card: the name, the line under it and the value, with a hairline between rows. The
+ * plate is transparent at rest and takes the accent when the ring is on it, and the row's ink flips with it - a focused
+ * row whose labels stayed light would be light on light. */
+static void sheet_row_focus_cb(lv_event_t *e)
+{
+    const lv_event_code_t c = lv_event_get_code(e);
+    if (c != LV_EVENT_FOCUSED && c != LV_EVENT_DEFOCUSED) return;
+    lv_obj_t *r = lv_event_get_target(e);
+    const bool on = (c == LV_EVENT_FOCUSED);
+    const uint32_t n = lv_obj_get_child_count(r);
+    for (uint32_t i = 0; i < n; i++) {
+        lv_obj_t *ch = lv_obj_get_child(r, i);
+        if (!lv_obj_check_type(ch, &lv_label_class)) continue;
+        /* The children are built in a fixed order - name, detail, value, caret - so the ink each one returns to is
+         * known here rather than stored. */
+        uint32_t col = HB_C_TXT;
+        if (i == 1) col = HB_C_TXT2;
+        else if (i == 3) col = HB_C_BLUE;
+        else if (i == 2) col = (uint32_t)(uintptr_t)lv_obj_get_user_data(ch);
+        lv_obj_set_style_text_color(ch, hb_hex(on ? HB_C_BG : col), 0);
+    }
+}
+
+static lv_obj_t *sheet_row_plate(lv_obj_t *body, int16_t h)
+{
+    lv_obj_t *r = lv_obj_create(body);
+    lv_obj_remove_style_all(r);
+    lv_obj_set_size(r, lv_pct(100), h);
+    lv_obj_clear_flag(r, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_bg_opa(r, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(r, 1, 0);
+    lv_obj_set_style_border_side(r, LV_BORDER_SIDE_BOTTOM, 0);
+    lv_obj_set_style_border_color(r, hb_hex(HB_C_LINE), 0);
+    lv_obj_set_style_bg_color(r, hb_hex(HB_C_BLUE), LV_STATE_FOCUSED);
+    lv_obj_set_style_bg_opa(r, LV_OPA_COVER, LV_STATE_FOCUSED);
+    lv_obj_set_style_border_color(r, hb_hex(HB_C_BLUE), LV_STATE_FOCUSED);
+    lv_obj_add_event_cb(r, sheet_row_focus_cb, LV_EVENT_FOCUSED, NULL);
+    lv_obj_add_event_cb(r, sheet_row_focus_cb, LV_EVENT_DEFOCUSED, NULL);
+    return r;
+}
+
+lv_obj_t *hb_sheet_row(lv_obj_t *body, const char *t, const char *d, const char *v, uint32_t vcol, bool chev)
+{
+    const lv_font_t *nf = hb_font_for_cell(7), *df = hb_font_for_cell(5);
+    const int16_t h = (int16_t)(nf->line_height + (d ? df->line_height : 0) + 6);
+    lv_obj_t *r = sheet_row_plate(body, h);
+    lv_obj_t *lab = hb_label(r, t, HB_C_TXT, nf);
+    lv_obj_set_pos(lab, 5, 3);
+    if (d) {
+        lv_obj_t *dl = hb_label(r, d, HB_C_TXT2, df);
+        lv_obj_set_pos(dl, 5, (lv_coord_t)(3 + nf->line_height));
+    }
+    if (v) {
+        const int16_t vw = (int16_t)hb_text_w(v, df);
+        const int16_t x = (int16_t)(s_sheet_w - 10 - 5 - vw);
+        lv_obj_t *vl = hb_label(r, v, vcol, df);
+        lv_obj_set_user_data(vl, (void *)(uintptr_t)vcol);
+        lv_obj_set_pos(vl, x, (lv_coord_t)((h - 2 - df->line_height) / 2));
+        if (chev) {
+            lv_obj_t *c = hb_label(r, ">", HB_C_BLUE, df);
+            lv_obj_set_pos(c, (lv_coord_t)(x - 8), (lv_coord_t)((h - 2 - df->line_height) / 2));
+        }
+    }
+    return r;
+}
+
+lv_obj_t *hb_sheet_row_switch(lv_obj_t *body, const char *t, const char *d, bool on, lv_event_cb_t cb, void *ud)
+{
+    const lv_font_t *nf = hb_font_for_cell(7), *df = hb_font_for_cell(5);
+    const int16_t h = (int16_t)(nf->line_height + (d ? df->line_height : 0) + 6);
+    lv_obj_t *r = sheet_row_plate(body, h);
+    lv_obj_add_flag(r, LV_OBJ_FLAG_CLICKABLE);
+    if (cb) lv_obj_add_event_cb(r, cb, LV_EVENT_CLICKED, ud);
+    lv_obj_t *lab = hb_label(r, t, HB_C_TXT, nf);
+    lv_obj_set_pos(lab, 5, 3);
+    if (d) {
+        lv_obj_t *dl = hb_label(r, d, HB_C_TXT2, df);
+        lv_obj_set_pos(dl, 5, (lv_coord_t)(3 + nf->line_height));
+    }
+    /* The drawing's switch: a pill with the knob at the end it is on. A word would be a second way to say the same
+     * thing and the sheet draws the switch, so the switch is what the row carries. */
+    const int16_t pw = 22, ph = 10;
+    lv_obj_t *pill = lv_obj_create(r);
+    lv_obj_remove_style_all(pill);
+    lv_obj_set_size(pill, pw, ph);
+    lv_obj_set_pos(pill, (lv_coord_t)(s_sheet_w - 10 - 5 - pw), (lv_coord_t)((h - 2 - ph) / 2));
+    lv_obj_clear_flag(pill, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_radius(pill, (lv_coord_t)(ph / 2), 0);
+    lv_obj_set_style_border_width(pill, 1, 0);
+    lv_obj_set_style_border_color(pill, hb_hex(on ? HB_C_OK : HB_C_DISABLED), 0);
+    lv_obj_set_style_bg_color(pill, hb_hex(on ? HB_C_OK : HB_C_BG2), 0);
+    lv_obj_set_style_bg_opa(pill, LV_OPA_COVER, 0);
+    lv_obj_t *knob = lv_obj_create(r);
+    lv_obj_remove_style_all(knob);
+    lv_obj_set_size(knob, (lv_coord_t)(ph - 4), (lv_coord_t)(ph - 4));
+    lv_obj_set_pos(knob, (lv_coord_t)(s_sheet_w - 10 - 5 - pw + (on ? pw - ph + 2 : 2)),
+                   (lv_coord_t)((h - 2 - ph) / 2 + 2));
+    lv_obj_clear_flag(knob, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_radius(knob, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(knob, hb_hex(on ? HB_C_BG : HB_C_TXT2), 0);
+    lv_obj_set_style_bg_opa(knob, LV_OPA_COVER, 0);
+    return r;
+}

@@ -388,6 +388,9 @@ static void page_show(lv_obj_t *page)
      * place every entry goes through - the launcher's row, the return from the lock overlay - so the rule
      * is written once and no caller has to remember it. */
     if (page == s_settings) hb_settings_forget_reveal();
+    /* Q707: the ring carries this page's rows only while this page is the one on the glass. */
+    if (page == s_settings) hb_settings_group_enter();
+    else hb_settings_group_leave();
     /* Edit mode belongs to the page that asked for it. The terminal puts the shared group in edit mode so its
      * input field takes characters, and nothing took it back: an encoder in an editing group changes the
      * focused object's value instead of moving focus, so after one visit to the terminal the dial stopped
@@ -700,7 +703,7 @@ void hb_ui_show_settings(void)
     /* Q706: the page that is leaving is removed before this one is shown. */
     hosted_end();
     page_show(s_settings);
-    hb_ui_snap_page(s_settings);
+    hb_ui_refresh_settings();
 }
 
 // The recovery page is not one of the app pages: it exists only when the boot
@@ -1815,7 +1818,8 @@ void hb_ui_init(void)
     lv_obj_remove_style_all(s_settings);
     lv_obj_set_size(s_settings, lv_pct(100), lv_pct(100));
     lv_obj_add_flag(s_settings, LV_OBJ_FLAG_HIDDEN);
-    hb_screen_settings_build(s_settings);
+    /* Q715: the page is built when it is shown, not at boot. It draws on a hosted sheet page above the screen, and a
+     * page built here would be drawn over the launcher before anyone opened it. */
 
     s_caps = lv_obj_create(s_content);
     lv_obj_remove_style_all(s_caps);
