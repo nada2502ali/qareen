@@ -8,8 +8,13 @@ static uint32_t s_granted;
 
 void hb_perm_init(void)
 {
-    s_granted = (uint32_t)hb_config_get_i32(KEY, (int32_t)(HB_PERM_STORAGE_R | HB_PERM_STORAGE_W | HB_PERM_NET_READ));
-    HB_LOGI("perm", "granted mask 0x%08x", (unsigned)s_granted);
+    /* Q734: this defaulted to storage read, storage write and network read, so a config store that would not answer - and
+     * a device that had never been asked - both started with three permissions nobody granted. The store cannot tell
+     * "never granted" from "could not read" (hb_config_get_i32 answers its default in both cases), and until it can, the
+     * default has to be the narrowest grant the device can run with: nothing. A device that does less until its store
+     * answers is doing the right thing; a device that does more is the failure this row was filed for. */
+    s_granted = (uint32_t)hb_config_get_i32(KEY, 0);
+    HB_LOGI("perm", "granted mask 0x%08x%s", (unsigned)s_granted, s_granted ? "" : " (nothing granted)");
 }
 
 uint32_t hb_perm_granted(void) { return s_granted; }

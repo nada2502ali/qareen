@@ -2,7 +2,7 @@
 # Columns: id <TAB> module <TAB> path (symbol@file) <TAB> on-unknown <TAB> direction <TAB> register <TAB> note
 # direction is allow, deny or unmeasured. "allow" is a defect by definition - the system's answer to "I do not know"
 # must never be "proceed" - so every allow row carries the register row that owns it.
-S01	perm	hb_perm_init@components/qareen/src/core/hb_perm.c	config store will not answer	allow	Q734	the default is storage read, storage write and network read already granted
+S01	perm	hb_perm_init@components/qareen/src/core/hb_perm.c	config store will not answer	deny	Q734	the default is nothing granted: a device that does less until its store answers is doing the right thing
 S02	perm	hb_perm_granted@components/qareen/src/core/hb_perm.c	no permission has been granted	deny		an ungranted capability refuses, which is the safe side
 S03	config	hb_config_get_str@components/qareen/src/core/hb_config.c	key absent or store unreadable	default		the caller chooses the default; the rows below are the callers that matter
 S04	lock	hb_lock_is_set@components/qareen/src/core/hb_lock.c	PIN store unreadable	deny	Q735	unreadable is its own state: the device asks for a PIN it cannot check rather than opening, and says so
