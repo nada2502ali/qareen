@@ -154,8 +154,14 @@ static void work(void *arg)
 {
     (void)arg;
     s_completed = false;
-    if (hb_hal_radio_acquire("wifi-lab", HB_RADIO_SCAN, HB_EFFECT_RADIO_RX, 0, &s_lease) != HB_OK) {
-        HB_LOGW("wifi", "radio busy: %s", hb_hal_radio_owner());
+    const hb_result_t ar = hb_hal_radio_acquire("wifi-lab", HB_RADIO_SCAN, HB_EFFECT_RADIO_RX, 0, &s_lease);
+    if (ar != HB_OK) {
+        /* Q777: every failure was reported as "radio busy" with the owner's name - and a gate refusal has no owner, so
+         * the page said a radio was busy when the truth was that the device would not let it have one, and the reason
+         * the gate had already logged was buried under a second line that said the wrong thing. Busy is busy; anything
+         * else is named by the code that refused it. */
+        if (ar == HB_ERR_BUSY) HB_LOGW("wifi", "radio busy: %s", hb_hal_radio_owner());
+        else HB_LOGI("wifi", "radio refused: %s", hb_result_name(ar));
         s_dirty = true;
         s_busy = false;
         s_completed = true;

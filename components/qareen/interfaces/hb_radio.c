@@ -157,6 +157,18 @@ hb_result_t hb_hal_radio_acquire(const char *owner, hb_radio_mode_t mode, hb_eff
 {
     if (!owner || !owner[0] || !out) return HB_ERR_ARG;
     *out = HB_LEASE_NONE;
+#ifdef HB_HOST_BUILD
+    /* Q777 probe: who is asking, who holds the radio now, and how many times this owner has asked - so "the page asks
+     * twice" and "a lease was left behind" are two different prints. Host only; it comes out when the row closes. */
+    {
+        static int s_asks;
+        const char *holder = "(free)";
+        for (uint32_t i = 0; i < HB_LEASE_SLOTS; i++)
+            if (s_slots[i].live) holder = s_slots[i].owner;
+        fprintf(stderr, "radioprobe|ask=%d|owner=%s|holder=%s|effect=%s\n",
+                ++s_asks, owner, holder, hb_gate_effect_name(effect));
+    }
+#endif
     /* Q417/Q447: every effect is decided where the radio is taken. A refusal ends it here, so nothing runs
      * on a radio the gate did not allow, and the record is written by the gate rather than by this file.
      *
