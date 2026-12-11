@@ -2591,11 +2591,16 @@ int main(int argc, char **argv)
         printf("holdtile|board=%s|before=%s\n", board, hb_ui_current_app()[0] ? hb_ui_current_app() : "(launcher)");
         for (int i = 0; i < turns; i++) { hb_stub_rt_key('>'); settle(120); }
         lv_obj_t *f = hb_ui_group() ? lv_group_get_focused(hb_ui_group()) : NULL;
-        printf("holdtile|turns=%d|ring_on=%s|page=%s\n", turns, f && hb_tile_label(f) ? hb_tile_label(f) : "(none)",
+        printf("holdtile|turns=%d|step_ms=%d|ring_on=%s|page=%s\n", turns, argc > 3 ? atoi(argv[3]) : 10, turns, f && hb_tile_label(f) ? hb_tile_label(f) : "(none)",
                hb_ui_current_app()[0] ? hb_ui_current_app() : "(launcher)");
         hb_stub_rt_hold(900);
-        for (int t = 0; t < 6; t++) {
-            settle(500);
+        /* The module's frame loop is coarse - about ten frames a second in a browser tab - so the 800 ms back and the
+         * 900 ms release land in the same frame there and in separate frames here. The step is the whole question this
+         * probe exists to ask: at 10 ms the deletion is processed before the release and the click is dropped; at the
+         * module's own step the two arrive together. */
+        const int step = argc > 3 ? atoi(argv[3]) : 10;
+        for (int t = 0; t < (step >= 100 ? 6 : 6); t++) {
+            settle(step >= 100 ? step * 5 : 500);
             printf("holdtile|t+%d|page=%s\n", (t + 1) / 2,
                    hb_ui_current_app()[0] ? hb_ui_current_app() : "(launcher)");
         }
