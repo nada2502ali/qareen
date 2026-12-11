@@ -59,12 +59,13 @@ def main():
     if not boards:
         print("check_rostate: no board manifest declares a panel size - nothing to render")
         return 1
-    bad, checked = 0, 0
+    bad, checked, refused = 0, 0, 0
     for board, w, h in boards:
         ro, err = frame(board, w, h, True)
         if err:
             print(f"check_rostate {board}: {err}")
             bad += 1
+            refused += 1
             continue
         runs = [t for t in ro["texts"] if t["t"] == ROW]
         if not runs:
@@ -104,10 +105,18 @@ def main():
         checked += 1
         print(f"check_rostate {board}: read-only row at y {runs[0]['y1']}..{runs[0]['y2']} and the no-case sentence "
               f"at y {notes[0]['y1']}, both visible; neither when healthy")
-    if not checked:
-        print("check_rostate: no board was checked - an empty set is a failure")
+    # Q709: three outcomes, three sentences. A checker that asked nothing, a checker whose child refused to answer,
+    # and a checker that read every board are different facts, and "no board was checked - an empty set is a failure"
+    # reported the first when it was the second. Every "N boards checked" number in the project passes through this
+    # shape, so the refusal is named as a refusal, with the child's own sentence above it.
+    if not checked and refused == len(boards):
+        print(f"check_rostate: every board was asked and every one refused to answer ({refused} of {len(boards)}) - "
+              "this is a refusal, not an empty set: the frames above say what each board said")
         return 1
-    print(f"check_rostate: {checked} of {len(boards)} boards")
+    if not checked:
+        print(f"check_rostate: no board was drawn - asked {len(boards)}, refused {refused}, drawn 0")
+        return 1
+    print(f"check_rostate: {checked} of {len(boards)} boards drawn, {refused} refused")
     return 1 if bad else 0
 
 
