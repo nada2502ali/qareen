@@ -256,19 +256,25 @@ int main(void)
     in = full();
     expect("effect out of range", hb_gate_eval(HB_EFFECT__COUNT, &in), HB_GATE_REFUSED_PERM);
 
-    // A board flashed from source: no manifest, which is not a failure and must
-    // not read as a pass either. It passes the image test and still needs a scope.
+    // A board flashed from source has no manifest. Q732: an absent manifest is refused on the same line as a
+    // manifest that could not be read - "there is nothing to check" is not safer than "I could not check it", and
+    // the gate used to rank the unknown as the safe side. This assertion used to expect HB_GATE_ALLOW: the suite
+    // had encoded the defect, and now it encodes the fix. The old expectation was the hole written down as a
+    // requirement, and the row that records it is Q732.
     in = offering(full(), HB_EFFECT_CARD_WRITE);
     in.boot = HB_BOOT_ABSENT;
-    expect("source-flashed, card write, presence and bit granted",
-           hb_gate_eval(HB_EFFECT_CARD_WRITE, &in), HB_GATE_ALLOW);
+    expect("source-flashed, card write, presence and bit granted, Q732 refuses",
+           hb_gate_eval(HB_EFFECT_CARD_WRITE, &in), HB_GATE_REFUSED_IMAGE_UNVERIFIED);
     /* The scope rule is measured on an effect that takes a scope: presence is a complete answer where an effect
      * declares it, so the card write cannot show this stage any more (Q591 closed). */
     in = full();
     in.boot = HB_BOOT_ABSENT;
     in.scope_confirmed = false;
-    expect("source-flashed, no confirmed scope", hb_gate_eval(HB_EFFECT_SCOPED_APP, &in),
-           HB_GATE_REFUSED_SCOPE);
+    /* Q732 again, and it shows the order of the stages: the image is asked first, so an absent manifest now
+     * answers here before the scope rule is reached. The refusal is the same one as the case above, and the scope
+     * rule is measured on a board whose image did verify. */
+    expect("source-flashed, no confirmed scope, Q732 refuses at the image",
+           hb_gate_eval(HB_EFFECT_SCOPED_APP, &in), HB_GATE_REFUSED_IMAGE_UNVERIFIED);
 
     // Every effect names a claim or says it has none, and every name is a word.
     for (unsigned e = 0; e < (unsigned)HB_EFFECT__COUNT; e++) {
