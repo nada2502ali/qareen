@@ -249,13 +249,17 @@ static void collect_texts(lv_obj_t *o, FILE *j, int *count, int depth, lv_area_t
  * missing when the page was right not to draw it. The expectation is now the sentence the page itself drew for the
  * state it is in, read from the app rather than copied here, and the sentence the other state would have drawn is
  * asserted absent in that state's own words. Neither state stands in for the other, and no assertion is dropped. */
-static const char *const W_MISSION_UNPROVISIONED_WORDS[] = { "No key has been trusted on this device.", NULL };
-static const char *const W_MISSION_TRUSTED_WORDS[] = { "Trusted key", NULL };
+/* Q789: the mission page's own words, read from the app rather than copied here. */
+static const char *s_mission_unprovisioned[2];
+static const char *s_mission_trusted[2];
 static const char *s_mission_expect[2];
 static const char *s_mission_absent[3];
 #ifdef HB_HOST_BUILD
 extern const char *hb_app_mission_trust_line(void);
 extern hb_trust_state_t hb_app_mission_trust_state(void);
+extern const char *const *hb_app_mission_row_words(int page);
+extern const char *hb_app_mission_unprovisioned_words(void);
+extern const char *hb_app_mission_trusted_prefix(void);
 #endif
 static const char *const *mission_state_expect(void)
 {
@@ -263,7 +267,7 @@ static const char *const *mission_state_expect(void)
     if (drawn == NULL || !drawn[0]) {
         /* The page drew no trust sentence at all, which is the defect this list exists to catch: the expectation is
          * the unprovisioned sentence, so a page that says nothing about its state fails rather than passes empty. */
-        s_mission_expect[0] = W_MISSION_UNPROVISIONED_WORDS[0];
+        s_mission_expect[0] = hb_app_mission_unprovisioned_words();
         s_mission_expect[1] = NULL;
         return s_mission_expect;
     }
@@ -274,25 +278,30 @@ static const char *const *mission_state_expect(void)
 static const char *const *mission_state_absent(void)
 {
     hb_trust_state_t ts = hb_app_mission_trust_state();
+    s_mission_unprovisioned[0] = hb_app_mission_unprovisioned_words();
+    s_mission_unprovisioned[1] = NULL;
+    s_mission_trusted[0] = hb_app_mission_trusted_prefix();
+    s_mission_trusted[1] = NULL;
     if (ts == HB_TRUST_TRUSTED) {
-        s_mission_absent[0] = W_MISSION_UNPROVISIONED_WORDS[0];
+        s_mission_absent[0] = s_mission_unprovisioned[0];
         s_mission_absent[1] = NULL;
         return s_mission_absent;
     }
     if (ts == HB_TRUST_UNPROVISIONED) {
-        s_mission_absent[0] = W_MISSION_TRUSTED_WORDS[0];
+        s_mission_absent[0] = s_mission_trusted[0];
         s_mission_absent[1] = NULL;
         return s_mission_absent;
     }
     /* A refusal state draws its own sentence: neither of the other two belongs on that page. */
-    s_mission_absent[0] = W_MISSION_UNPROVISIONED_WORDS[0];
-    s_mission_absent[1] = W_MISSION_TRUSTED_WORDS[0];
+    s_mission_absent[0] = s_mission_unprovisioned[0];
+    s_mission_absent[1] = s_mission_trusted[0];
     s_mission_absent[2] = NULL;
     return s_mission_absent;
 }
-static const char *const W_MISSION_COUNTS[] = { "Bound", "Expiry", "Out of scope", "Gate refusals", NULL };
-static const char *const W_MISSION_RECORD[] = { "Case", "Artifacts", "Name", NULL };
-static const char *const W_MISSION_OWNER[] = { "Target", "Token", "Operator", NULL };
+/* Q789: the mission pages' row words come from app_mission.c, which is where they are drawn from. */
+#define W_MISSION_COUNTS hb_app_mission_row_words(1)
+#define W_MISSION_RECORD hb_app_mission_row_words(2)
+#define W_MISSION_OWNER  hb_app_mission_row_words(3)
 /* The caveat page carries one string, and it is the app's own: the expectation is read from app_mission.c rather
  * than copied here, where it would be a second structure holding one fact (rule 13). */
 static const char *s_caveat[2];
@@ -314,15 +323,24 @@ static const char *const W_SENSORS[] = { "Temperature", NULL };
 // The recovery page carries the same three facts on every board whatever state
 // it is in: which state, what that means, and what to do next. The frame name
 // says which of the three it is.
-static const char *const W_REC_VERIFIED[] = {
-    "VERIFIED", "This image is signed for this board.",
-    "Nothing to do. Any key opens the launcher.", NULL };
-static const char *const W_REC_ABSENT[] = {
-    "NO MANIFEST", "This board carries no update manifest.",
-    "Any key opens the launcher.", NULL };
-static const char *const W_REC_REFUSED[] = {
-    "MANIFEST REFUSED", "The manifest on this board is not valid for this image.",
-    "Flash a signed image for this board.", NULL };
+/* Q789: the recovery page's three lines for each state, read from screen_recovery.c's own copy table. */
+static const char *s_rec[4];
+#ifdef HB_HOST_BUILD
+extern const char *hb_screen_recovery_word(hb_boot_state_t st);
+extern const char *hb_screen_recovery_meaning(hb_boot_state_t st);
+extern const char *hb_screen_recovery_action(hb_boot_state_t st);
+#endif
+static const char *const *recovery_words(hb_boot_state_t st)
+{
+    s_rec[0] = hb_screen_recovery_word(st);
+    s_rec[1] = hb_screen_recovery_meaning(st);
+    s_rec[2] = hb_screen_recovery_action(st);
+    s_rec[3] = NULL;
+    return s_rec;
+}
+#define W_REC_VERIFIED recovery_words(HB_BOOT_VERIFIED)
+#define W_REC_ABSENT   recovery_words(HB_BOOT_ABSENT)
+#define W_REC_REFUSED  recovery_words(HB_BOOT_REFUSED)
 
 /* Q233: the sentence each refusal page must show. E1 asserts it is on the frame, so a page that stops
  * drawing its reason fails the sweep instead of quietly rendering a bare REFUSED chip. */

@@ -245,6 +245,14 @@ static bool mission_page_turn(int dir)
  * page body so the frame's expectation and the page read the same lines - an expectation that resolved the state
  * differently from the page would assert one state's row against another state's frame, which is the defect the
  * sweep was reporting as a missing row. */
+/* Q789: the words these pages draw live here, once. The harness's expectation reads them from this file instead of
+ * carrying its own copy - a copy drifts from the page silently, and the copy wins the argument because it is the copy
+ * that runs. The draw sites below use these same constants, so there is nothing to drift from. */
+static const char *const ROW_COUNTS[] = { "Bound", "Expiry", "Out of scope", "Gate refusals", NULL };
+static const char *const ROW_RECORD[] = { "Case", "Artifacts", "Name", NULL };
+static const char *const ROW_OWNER[]  = { "Target", "Token", "Operator", NULL };
+static const char *const TRUST_UNPROVISIONED = "No key has been trusted on this device.";
+static const char *const TRUST_TRUSTED_PREFIX = "Trusted key";
 static char s_trust_line[192];
 static hb_trust_state_t mission_trust_state(void)
 {
@@ -309,7 +317,7 @@ static void render(void)
              * says UNPROVEN and this says what that means. Two notes and not a row, for the same reason the
              * refusal is a note - a row ellipsises, and this is the sentence the page exists to say. */
             hb_app_note(s_body, "NOT SET UP YET", HB_C_WARN);
-            hb_app_note(s_body, "No key has been trusted on this device.", HB_C_TXT2);
+            hb_app_note(s_body, TRUST_UNPROVISIONED, HB_C_TXT2);
             snprintf(s_trust_line, sizeof s_trust_line, "%s", "No key has been trusted on this device.");
         }
         if (ts == HB_TRUST_TRUSTED) {
@@ -319,7 +327,7 @@ static void render(void)
              * the start and says it is the start - enough to compare, not enough to fake. A note rather than
              * a row: a row ellipsises, and a fingerprint cut off mid-hex is worse than none. */
             char line[112];
-            snprintf(line, sizeof line, "Trusted key %lu, fingerprint starts %.8s",
+            snprintf(line, sizeof line, "%s %lu, fingerprint starts %.8s", TRUST_TRUSTED_PREFIX,
                      (unsigned long)hb_trust_key_id(), hb_trust_fingerprint());
             hb_app_note(s_body, line, HB_C_TXT2);
             snprintf(s_trust_line, sizeof s_trust_line, "%s", line);
@@ -328,30 +336,30 @@ static void render(void)
 
     /* ---- COUNTS: what the authority is bounded by, and what it has refused. ---------------------------- */
     if (s_page == MP_COUNTS) {
-        hb_app_row(s_body, "Bound", hb_scope_mode_str(), HB_C_TXT2);
+        hb_app_row(s_body, ROW_COUNTS[0], hb_scope_mode_str(), HB_C_TXT2);
         {
             char ex[48];
             hb_scope_expiry_value(ex, sizeof ex);
             if (narrow && !hb_scope_active()) snprintf(ex, sizeof ex, "none");
-            hb_app_row(s_body, "Expiry", ex, HB_C_TXT2);
+            hb_app_row(s_body, ROW_COUNTS[1], ex, HB_C_TXT2);
         }
         snprintf(b, sizeof(b), "%lu", (unsigned long)hb_scope_denied());
-        hb_app_row(s_body, "Out of scope", b,
+        hb_app_row(s_body, ROW_COUNTS[2], b,
                    hb_scope_denied() ? HB_C_WARN : HB_C_TXT2);
         /* Q267 closed: the count the recon page's note promised, on the page that installs the scope - the one that
          * renders. hb_gate_refusals() had no reader on any surface: the sentence said "the refusal is counted"
          * and nothing showed the number. */
         snprintf(b, sizeof(b), "%lu", (unsigned long)hb_gate_refusals());
-        hb_app_row(s_body, "Gate refusals", b, hb_gate_refusals() ? HB_C_WARN : HB_C_TXT2);
+        hb_app_row(s_body, ROW_COUNTS[3], b, hb_gate_refusals() ? HB_C_WARN : HB_C_TXT2);
     }
 
     /* ---- RECORD: what has been written down, and under which case. ------------------------------------- */
     if (s_page == MP_RECORD) {
-        hb_app_row(s_body, "Case", hb_evidence_case(), HB_C_TXT2);
+        hb_app_row(s_body, ROW_RECORD[0], hb_evidence_case(), HB_C_TXT2);
         /* The read-only row is not here: an unhealthy case puts its state on the first page, above this one. */
         snprintf(b, sizeof(b), "%u", (unsigned)hb_evidence_count());
-        hb_app_row(s_body, "Artifacts", b, HB_C_TXT2);
-        hb_app_row(s_body, "Name", hb_scope_active() ? sc->name : "-", HB_C_TXT2);
+        hb_app_row(s_body, ROW_RECORD[1], b, HB_C_TXT2);
+        hb_app_row(s_body, ROW_RECORD[2], hb_scope_active() ? sc->name : "-", HB_C_TXT2);
     }
 
     /* ---- OWNER: who is acting, and on what. ----------------------------------------------------------- */
@@ -361,12 +369,12 @@ static void render(void)
          * rest already shorten on the same card, and the verdict (the scope id) stays. */
         hb_app_row(s_body, narrow ? "Scope" : "Assessment", hb_scope_active() ? sc->id : "none",
                    hb_scope_active() ? HB_C_TXT : HB_C_DISABLED);
-        hb_app_row(s_body, "Target", hb_scope_active() ? sc->cidr : "-", HB_C_TXT2);
+        hb_app_row(s_body, ROW_OWNER[0], hb_scope_active() ? sc->cidr : "-", HB_C_TXT2);
         // The token id is the row, not a yes/no: "confirmed" is a state a reader has
         // to take on trust, and the id is the thing the evidence records carry.
-        hb_app_row(s_body, "Token", sc->token_installed ? sc->token_id : "none",
+        hb_app_row(s_body, ROW_OWNER[1], sc->token_installed ? sc->token_id : "none",
                    hb_scope_confirmed() ? HB_C_OK : HB_C_WARN);
-        hb_app_row(s_body, "Operator", sc->token_installed ? sc->operator_name : "-", HB_C_TXT2);
+        hb_app_row(s_body, ROW_OWNER[2], sc->token_installed ? sc->operator_name : "-", HB_C_TXT2);
         /* Q213 closed: this row was labelled "Expiry" and drew the mode string, so the answer to "when does my
          * authority end" was "session cap". Two rows now, because they are two facts: the bound is what
          * kind of limit it is (and whether the instant can be trusted), the expiry is the instant. */
@@ -746,6 +754,13 @@ const char *hb_app_mission_note(void) { return MISSION_NOTE; }
 /* Q780: the sentence the state block drew, and the state it drew it for. The frame's expectation is read from here
  * rather than copied into the harness, so the page and its check cannot drift into asserting different states. */
 const char *hb_app_mission_trust_line(void) { return s_trust_line[0] ? s_trust_line : NULL; }
+/* Q789: the rows and the two trust words, read from this file rather than copied into the harness. */
+const char *const *hb_app_mission_row_words(int page)
+{
+    return page == 1 ? ROW_COUNTS : page == 2 ? ROW_RECORD : ROW_OWNER;
+}
+const char *hb_app_mission_unprovisioned_words(void) { return TRUST_UNPROVISIONED; }
+const char *hb_app_mission_trusted_prefix(void) { return TRUST_TRUSTED_PREFIX; }
 hb_trust_state_t hb_app_mission_trust_state(void) { return mission_trust_state(); }
 #endif
 

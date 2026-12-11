@@ -20,6 +20,16 @@ typedef struct {
     uint32_t color;
 } rec_copy_t;
 
+static rec_copy_t copy_for(hb_boot_state_t st);
+
+#ifdef HB_HOST_BUILD
+/* Q789: the harness's expectation for the recovery frames is read from here, so the words on the glass and the words a
+ * checker asks for cannot drift apart. */
+const char *hb_screen_recovery_word(hb_boot_state_t st) { return copy_for(st).word; }
+const char *hb_screen_recovery_meaning(hb_boot_state_t st) { return copy_for(st).meaning; }
+const char *hb_screen_recovery_action(hb_boot_state_t st) { return copy_for(st).action; }
+#endif
+
 static rec_copy_t copy_for(hb_boot_state_t st)
 {
     switch (st) {
