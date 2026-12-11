@@ -83,7 +83,7 @@ MBED_LIB := $(MBED_BUILD)/library/libmbedcrypto.a
 # stay unable to show a provisioned board, and the frames it draws must not change because a fixture exists.
 SRC_BOOT := ../../components/qareen/src/core/hb_boottrust_card.c ../../components/qareen/src/core/hb_manifest.c ../../components/qareen/src/core/hb_boottrust.c
 OBJC := $(patsubst %.c,objc/%.o,$(notdir $(SRC_LVGL) $(SRC_HB) ../../components/qareen/src/core/hb_crypto.c $(SRC_BOOT) $(SRC_HOST)))
-CFLAGS_CRYPTO := $(CFLAGS) -DHB_HOST_CRYPTO -I$(MBED_BUILD)/include -I$(MBED_SRC)/include
+CFLAGS_CRYPTO := $(CFLAGS) -DHB_HOST_CRYPTO $(CRYPTO_EXTRA_DEFS) -I$(MBED_BUILD)/include -I$(MBED_SRC)/include
 
 render-crypto: $(OBJC) $(MBED_LIB)
 	$(CC) -o render-crypto $(OBJC) $(MBED_LIB) -lm

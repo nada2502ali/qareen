@@ -559,9 +559,19 @@ static void seed_trust(void)
                 mkdir(dir, 0755);
                 snprintf(dir, sizeof dir, "%s/cases/case-1", hb_hal_storage_root());
                 mkdir(dir, 0755);
+                /* Q763: the record goes where chain_scan looks. It was written to cases/case-1/ while the scan reads
+                 * cases/<id>/captures/, so the store parsed but the chain never found its own key, trust_decide answered
+                 * something other than TRUSTED, and hb_trust_init cleared the PEM - which is why a seeded store still
+                 * answered "this device holds no key to check it". */
+                snprintf(dir, sizeof dir, "%s/cases/case-1/captures", hb_hal_storage_root());
+                mkdir(dir, 0755);
                 snprintf(path, sizeof path, "%s/trust-key-fixture-%s.txt", dir, fp);
                 FILE *cf = fopen(path, "w");
                 if (cf != NULL) { fprintf(cf, "fingerprint %s\n", fp); fclose(cf); }
+                /* Q763: chain_scan reads the case id from the config store and answers "no card" when it is unset -
+                 * not "empty chain". Without this line a seeded store was judged as a card that cannot be read, and
+                 * hb_trust_init cleared the PEM, so every store-only reading collapsed to "this device holds no key". */
+                hb_config_set_str("case", "case-1");
                 hb_config_set_str("trust.pem", pem);
                 hb_config_set_str("trust.fp", fp);
                 hb_config_set_str("trust.id", id && id[0] ? id : "1");
