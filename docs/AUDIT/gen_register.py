@@ -12,6 +12,19 @@ three files, and a number that cannot be counted reads "unknown" rather than a f
 A close is a line in closes.tsv. The words used in any narrative - "closed",
 "read-verified", "fixed as described" - have no effect on the count, which is why
 three variants of that word produced three different wrong counts in one day.
+
+Adding a row takes three commits, not two, and the refusal in the middle is not a bug:
+
+  1. the row in register-open.txt (and its verdict in verdicts.txt), committed;
+  2. the open-count line in register-open.txt's own header, which this script rewrites
+     from the rows, committed;
+  3. docs/REGISTER.md and docs/AUDIT/MANIFEST.txt, written here and committed.
+
+The script rewrites that header before it checks whether the tree is clean, so on the
+run after step 1 it refuses with "dirty tree: register-open.txt" and the file it names
+is the header line it just corrected. Read the refusal as step 2, commit that line, and
+run it again. Anyone who reads it as a broken tool loses an hour and some confidence in
+the seal, which is the opposite of what the seal is for.
 """
 import pathlib
 import re
