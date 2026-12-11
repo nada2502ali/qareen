@@ -158,6 +158,12 @@ const out = screens.map((s: any) => {
             // keeps the order reading about the panel instead of about how the extractor happened to traverse.
             if ('ref' in v) strings.push({ path: (p ? `${p}.` : '') + 'ref.chip', text: 'REFUSED' });
             if (typeof v.k === 'string') { checkBody(v, p || 'screen'); curKind = v.k; }
+            /* A boot step's state is a colour in the source and a word on the panel: the sheet's own picture prints
+             * NOT MEASURED against a warn row and MEASURED against an ok one, and the source carries only the colour.
+             * The picture wins, so the word is emitted here the same way the REFUSED chip is. */
+            if (curKind === 'boot' && typeof v.s === 'string' && typeof v.t === 'string') {
+                strings.push({ path: (p ? `${p}.` : '') + 'verdict', text: v.s === 'ok' ? 'MEASURED' : 'NOT MEASURED' });
+            }
             const order = typeof v.k === 'string' ? DRAWN_ORDER[v.k] : undefined;
             if (order) {
                 for (const f of order) if (f in v) walk(v[f], p ? `${p}.${f}` : f, depth + 1);
