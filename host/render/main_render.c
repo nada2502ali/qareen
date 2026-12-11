@@ -2132,6 +2132,10 @@ static int teardown_check(const char *real_app)
         if (g) { lv_group_add_obj(g, row); lv_group_focus_obj(row); }
         settle(200);
     }
+    /* Narrower than the rule should read, and the reason is named here rather than in a message: the wide version -
+     * every member of the ring is on the glass - cannot hold while Q707 is open, because the settings page keeps nine of
+     * its rows in the group while the page is hidden. When Q707 closes, the wide assertion goes in with it, in the same
+     * change, not as a later idea. */
     /* The page's own members, named before it is left: a pointer list, compared afterwards without dereferencing
      * anything the page may have freed. A launcher rebuild makes the ring's identity useless here - the tiles are new
      * objects - so the question is asked of the page, which is what the rule is about. */

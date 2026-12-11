@@ -374,9 +374,9 @@ bool hb_ui_is_back(const lv_obj_t *o) { return o != NULL && lv_obj_has_flag(o, H
 
 static void page_show(lv_obj_t *page)
 {
-    /* Q706: a hosted page belongs to the page that is being left, not to the shell. Showing one of the shell's own
-     * pages removes every hosted page first, and that is the only removal a hosted page has. */
-    if (page == s_home || page == s_app || page == s_settings || page == s_caps) hosted_end();
+    /* Q706: hosted pages are removed at the start of a transition, not here. A page is hosted while the page that
+     * opened it is being built, and page_show() runs after that build - deleting it here removed the page that had
+     * just been drawn (the BLE page registered and was deleted in the same call, and the frame after it was empty). */
     /* Entering Settings is a new visit, and a revealed credential does not survive it. This is the one
      * place every entry goes through - the launcher's row, the return from the lock overlay - so the rule
      * is written once and no caller has to remember it. */
@@ -493,6 +493,8 @@ void hb_ui_show_home(void)
     if (s_recovery) lv_obj_add_flag(s_recovery, LV_OBJ_FLAG_HIDDEN);
     s_cur_app[0] = 0;
     s_caps_detail = false;
+    /* Q706: a hosted page belongs to the page that is being left. */
+    hosted_end();
     if (s_app) group_drop_below(s_app);
     page_show(s_home);
     /* Q706: the ring comes back with the launcher, not only the cursor. Opening an app drops the hidden tiles out of
@@ -666,6 +668,8 @@ void hb_ui_snap_page(lv_obj_t *page)
 
 void hb_ui_show_caps(void)
 {
+    /* Q706: the page that is leaving is removed before this one is shown. */
+    hosted_end();
     if (!s_caps) return;
     s_caps_detail = false;
     lv_obj_clean(s_caps);
@@ -686,6 +690,8 @@ void hb_ui_show_claim(const char *claim_id)
 
 void hb_ui_show_settings(void)
 {
+    /* Q706: the page that is leaving is removed before this one is shown. */
+    hosted_end();
     page_show(s_settings);
     hb_ui_snap_page(s_settings);
 }
@@ -1324,6 +1330,8 @@ void hb_ui_open_app(const char *id)
 
     /* One page, one note: reset before anything is built. The surface that draws it binds itself during the
      * view - the app box, in the slot the state word uses on a panel with no header band. */
+    /* Q706: the page being left is removed before the new one is built. */
+    hosted_end();
     hb_app_fit_reset();
     hb_status_bar_note("");
 
@@ -1486,7 +1494,11 @@ void hb_ui_open_app(const char *id)
     page_show(s_app);
     lv_obj_update_layout(s_app);
     hb_app_page_bar_forget();     /* the bar of the page that is leaving is not this page's */
-    if (app->view) app->view(s_app_workspace);
+    lv_obj_t *vpage = app->view ? app->view(s_app_workspace) : NULL;
+    /* Q706: a view that puts its page on the active screen instead of in the workspace it was handed has no owner. The
+     * shell hosts that page, so leaving the application deletes it and its rows leave the ring with it. This is the
+     * net under the pages that draw themselves; a page that calls hb_ui_page_begin() is already hosted. */
+    if (vpage && lv_obj_get_parent(vpage) == lv_screen_active()) hb_ui_page_register(vpage);
     lv_obj_update_layout(s_app_workspace);
     fit_boxes(s_app_workspace);
 
