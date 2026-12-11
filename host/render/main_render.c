@@ -3627,6 +3627,68 @@ int main(int argc, char **argv)
         return (differ || ff || fr) ? 1 : 0;
     }
 
+    /* Q711: a label can be laid out, marked visible in the record, and not draw. The page that found it is a one-line
+     * row with a name, a caret and a value; this asks the same question with nothing else on the screen, in four
+     * shapes, and reads the framebuffer rather than the record - because the record is the thing under suspicion. */
+    if (argc > 1 && !strcmp(argv[1], "rowprobe")) {
+        lv_obj_t *g_page = hb_ui_page_begin();
+        if (!g_page) { printf("rowprobe: no page to build in\n"); return 1; }
+        const lv_font_t *df = hb_font_for_cell(7), *nf = hb_font_for_cell(8);
+        const uint32_t *fb = hb_host_display_fb();
+        int fails = 0;
+        for (int variant = 0; variant < 6; variant++) {
+            lv_obj_clean(g_page);
+            lv_group_t *grp = hb_ui_group();
+            if (grp) {
+                for (uint32_t i = lv_group_get_obj_count(grp); i > 0; i--) {
+                    lv_obj_t *o = lv_group_get_obj_by_index(grp, i - 1);
+                    if (o) lv_group_remove_obj(o);
+                }
+            }
+            const int16_t h = (variant == 2) ? 58 : (int16_t)(nf->line_height + 8);
+            lv_obj_t *row = lv_obj_create(g_page);
+            lv_obj_remove_style_all(row);
+            lv_obj_set_size(row, 160, h);
+            lv_obj_set_pos(row, 5, 100);
+            lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
+            lv_obj_add_flag(row, LV_OBJ_FLAG_CLICKABLE);
+            lv_obj_set_style_border_width(row, 1, 0);
+            lv_obj_set_style_border_color(row, hb_hex(HB_C_LINE), 0);
+            lv_obj_t *name = NULL, *caret = NULL;
+            if (variant == 1) {                      /* the caret first, the name second */
+                caret = lv_label_create(row); lv_label_set_text(caret, ">"); lv_obj_set_pos(caret, 120, 4);
+                name = lv_label_create(row); lv_label_set_text(name, "TAG POLL"); lv_obj_set_pos(name, 4, 4);
+            } else {                                 /* the name first, the caret last */
+                name = lv_label_create(row); lv_label_set_text(name, "TAG POLL"); lv_obj_set_pos(name, 4, 4);
+                caret = lv_label_create(row); lv_label_set_text(caret, ">"); lv_obj_set_pos(caret, 120, 4);
+            }
+            if (variant >= 4) {
+                /* the themed helper the page uses, on the same row: the only difference left between the fixture and
+                 * the page that failed */
+                lv_obj_del(name);
+                name = hb_label(row, "TAG POLL", HB_C_TXT, nf);
+                lv_obj_set_pos(name, 4, 4);
+            }
+            lv_obj_set_style_text_color(name, lv_color_hex(HB_C_TXT), 0);
+            lv_obj_set_style_text_color(caret, lv_color_hex(HB_C_BLUE), 0);
+            if (variant != 3 && grp) { lv_group_add_obj(grp, row); lv_group_focus_obj(row); }
+            settle(120);
+            lv_obj_update_layout(g_page);
+            lv_area_t ra, na;
+            lv_obj_get_coords(row, &ra);
+            lv_obj_get_coords(name, &na);
+            int ink = 0;
+            for (int y = na.y1; y <= na.y2; y++)
+                for (int x = na.x1; x <= na.x2; x++)
+                    if (x >= 0 && x < W && y >= 0 && y < H && (fb[y * W + x] & 0x00FFFFFF) != (HB_C_BG & 0x00FFFFFF)) ink++;
+            printf("rowprobe %d: row %d..%d (h %d), name box %d,%d..%d,%d visible=%s, ink pixels in it %d\n",
+                   variant, (int)ra.y1, (int)ra.y2, (int)lv_obj_get_height(row), (int)na.x1, (int)na.y1,
+                   (int)na.x2, (int)na.y2, lv_obj_is_visible(name) ? "yes" : "no", ink);
+            if (ink == 0) fails++;
+        }
+        return fails ? 1 : 0;
+    }
+
     // "focus N": drive the launcher the way an encoder does - LVGL's own key
     // path, the same one the indev calls - so the frames prove that a person can
     // move the cursor and open an app, not merely that a tile was drawn.
