@@ -38,7 +38,8 @@ function Head({ s }: { s: Screen }) {
             <div className="qr-title">{s.title}</div>
         </div>
         {s.pos && <div className="qr-pos">{s.pos}</div>}
-        {s.back && <div className="qr-bk">{PILL}</div>}
+        {/* The way back is the footer's first cell, once, everywhere: a pill in the head repeated the same gesture on
+            a panel too narrow to hold both it and the crumb. */}
     </div>;
 }
 

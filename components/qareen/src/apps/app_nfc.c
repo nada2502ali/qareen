@@ -226,7 +226,7 @@ static void page_fill(void)
     lv_obj_add_flag(rr, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(rr, poll_cb, LV_EVENT_CLICKED, NULL);
     lv_obj_add_event_cb(rr, poll_key_cb, LV_EVENT_KEY, NULL);
-    lv_obj_t *rlab = hb_label(rr, "READER", HB_C_TXT, nf);
+    lv_obj_t *rlab = hb_label(rr, "TAG POLL", HB_C_TXT, nf);
     lv_obj_set_pos(rlab, 5, 2);
     lv_obj_t *rval = hb_label(rr, present ? "PN532 - PRESENT" : "NO PART ON THIS BOARD", HB_C_TXT2, df);
     lv_obj_set_pos(rval, 5, (lv_coord_t)(2 + nf->line_height));

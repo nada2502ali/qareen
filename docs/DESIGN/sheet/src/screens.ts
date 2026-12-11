@@ -408,11 +408,11 @@ export const screens: Screen[] = [
   {
     n: 10, name: 'NFC: the reader and what it cannot do', crumb: 'QAREEN > RADIO > NFC', title: 'NFC READER', back: true,
     scope: 'NO SCOPE', scopeOn: false, clock: '09:21', batt: 74, field: 'none',
-    note: 'The app reports whether the reader answered, and says what it cannot do in the same breath. The part is on the board and answers a probe; the poll itself is written - it sends the command and reads the answer, and the code separates an empty field, a reader that did not answer and a frame that was not the answer - but no card has ever answered one on a board, so the page says written and not measured rather than drawing a tag it has never seen. Emulation is not implemented, and the page states that rather than leaving it to be found by pressing. The one press is the poll, because it is the one thing on this page a person can honestly make the device do.',
+    note: 'The app reports whether the reader answered, and says what it cannot do in the same breath. The part is on the board and answers a probe; the poll itself is written - it sends the command and reads the answer, and the code separates an empty field, a reader that did not answer and a frame that was not the answer - but no card has ever answered one on a board, so the page says written and not measured rather than drawing a tag it has never seen. Emulation is not implemented, and the page states that rather than leaving it to be found by pressing. The one press is the poll, because it is the one thing on this page a person can honestly make the device do, and the row the press runs is named for the action - TAG POLL - with the reader state under it, so the footer cell PRESS POLL names a row that exists.',
     body: { k: 'big', glyph: 'nfc', word: 'READER ANSWERED', lines: ['THE PN532 ANSWERED THE PROBE.', 'NOTHING IS READ FROM IT IN THIS BUILD.'], rows: [
       { ref: { l1: 'THE POLL IS WRITTEN, NOT RUN ON A READER', l2: 'IT SENDS AND READS - NO CARD HAS ANSWERED' } },
       { ref: { l1: 'EMULATION IS NOT IMPLEMENTED', l2: 'NOTHING IS WRITTEN FOR IT YET' } },
-      { t: 'READER', v: 'PN532 - PRESENT' },
+      { t: 'TAG POLL', v: 'PN532 - PRESENT' },
     ] },
     foot: [EXIT, { icon: 'caret', label: 'PRESS POLL', state: 'ac' }, TURN],
   },
@@ -779,6 +779,18 @@ export const screens: Screen[] = [
       footer naming the row instead of a gesture.
    Anything else that differs is a mismatch, including a different word inside a row,
    a missing row, a moved element, and a page that draws where the sheet says nothing. */
+/* Which family each board is, as the manifests declare it: t-embed and t-embed-cc1101 carry the encoder, t-deck and
+ * Cardputer a keyboard, and t-display-s3 declares HB_INPUT_SERIAL - no knob and no key - so it is the 'none' family and
+ * its NO BACK and NONE cells are the truth rather than a mismatch. */
+export const BOARD_FAMILY: Record<string, keyof typeof BACK_WORDS> = {
+    't-embed': 'encoder',
+    't-embed-cc1101': 'encoder',
+    't-deck': 'keyboard',
+    'cardputer': 'keyboard',
+    't-display-s3': 'none',
+    'safe-s3': 'none',
+};
+
 export const PER_BOARD_EXPECTED = {
     backCell: (family: string) => BACK_WORDS[family] ?? BACK_WORDS.none,
     turnCell: (input: 'encoder' | 'trackball' | 'keyboard' | 'none') =>
