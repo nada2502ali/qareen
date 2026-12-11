@@ -1,4 +1,5 @@
 #include "hb_boottrust.h"
+#include "hb_hal_image.h"
 #include "hb_manifest.h"
 #include "hb_hal.h"
 #include "hb_log.h"
@@ -105,13 +106,14 @@ hb_boot_state_t hb_boot_trust_check(void)
                 }
             }
         }
-        /* Q416 closed: the running image's digest would go here, and nothing on this device measures it yet -
-         * reading the app partition and hashing it at every boot is a design decision (which partition, what
-         * it costs on a 1.7 MB image, and what the device does when the read fails) rather than a line. NULL
-         * makes the state UNVERIFIABLE with that reason, which is what the tree can honestly say today. */
+        /* Q416 closed, and Q553/Q732 with it: the running image's digest comes from hb_hal_image_digest(), and a caller
+         * that cannot get one passes NULL - which the eval answers as UNVERIFIABLE, never as a pass. "I could not read
+         * the image" and "the image matches" stay two different sentences. */
+        uint8_t running[32];
+        const bool measured = hb_hal_image_digest(running);
         s_state = hb_boot_trust_eval(man, mlen, sr == READ_MISSING ? NULL : sig,
                                      sr == READ_MISSING ? 0 : siglen,
-                                     profile, NULL, s_why, sizeof s_why);
+                                     profile, measured ? running : NULL, s_why, sizeof s_why);
     }
     if (s_state == HB_BOOT_VERIFIED) HB_LOGI("boot", "manifest %s", s_why);
     else if (s_state == HB_BOOT_ABSENT) HB_LOGW("boot", "manifest absent: %s", s_why);

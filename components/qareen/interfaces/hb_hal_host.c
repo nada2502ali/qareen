@@ -379,3 +379,30 @@ uint32_t hb_hal_board_psram_total_kb(void) { return 0; }
 #else
 int hb_hal_host_unused(void) { return 0; }
 #endif
+
+/* The running image, for the host: the file named by HB_IMAGE_BIN, hashed with the same SHA-256 the device uses. A harness
+ * that can name an image can present a provisioned board, which is the state the boot check is about; a harness that
+ * cannot answers false and the eval answers UNVERIFIABLE, which is also true. */
+#include "hb_hal_image.h"
+#include "hb_crypto.h"
+bool hb_hal_image_digest(uint8_t out[32])
+{
+    const char *path = getenv("HB_IMAGE_BIN");
+    if (!path || !path[0] || !out) return false;
+    FILE *f = fopen(path, "rb");
+    if (!f) return false;
+    if (fseek(f, 0, SEEK_END) != 0) { fclose(f); return false; }
+    const long n = ftell(f);
+    if (n <= 0) { fclose(f); return false; }
+    rewind(f);
+    /* The image is small enough to hold for a hash and the host has the memory for it; the device reads its partition in
+     * chunks instead (hb_hal_image.c), because there the image is the running one and there is no heap to spare. */
+    uint8_t *buf = malloc((size_t)n);
+    if (!buf) { fclose(f); return false; }
+    const size_t got = fread(buf, 1, (size_t)n, f);
+    bool ok = (got == (size_t)n) && !ferror(f);
+    fclose(f);
+    if (ok) ok = hb_sha256(buf, got, out) == HB_OK;
+    free(buf);
+    return ok;
+}
