@@ -4016,3 +4016,21 @@ Three times it has been needed:
 
 The test of whether the question was asked in the right place is that the answer can change without the page being
 edited. A page that asks the board asks the wrong layer.
+
+## 2026-12-11 - a page opens with the ring on its first action, not on its body
+
+Ten of the in-build pages name a press as the page's first action while the page opens with the ring on its body, and on a
+rotary board that press is the one LVGL's encoder path swallows when the focused object is scrollable - which every app body
+is. The sheet therefore assumed an input the board does not deliver, and the owner met it as a press that does nothing.
+
+The NFC page never had the problem, and it is the example the convention is taken from: it opens with the ring already on
+its first action. Every page built through `hb_app_panel()` now does the same, in one place - `page_actions_join()`, after the
+page's actions have joined the group and before the first frame is drawn. The body is still the page's first row for reading
+and a turn reaches it; it is simply not where the ring starts.
+
+What this does not do: it does not make a press on the body do something. That is the safety net in the input layer
+(`hb_app_forward_press()` on the rotary press edge, `body_key_cb` on the keypad), and it stays, because a page written later
+can still put the ring on its body and must not be the one that feels broken.
+
+Tested: sweep 315 frames, 0 failed; `hold`, `operable` and `page-state` green with it. The two gates red at this head
+(`editing`, `terminal-record`) are red without it, and are filed as Q726 and Q727.
