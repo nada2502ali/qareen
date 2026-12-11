@@ -52,6 +52,18 @@ def tree_id():
     if not head:
         return "no-git"
     return head + ("+dirty" if dirty else "")
+# Gates that are run and reported but do not block a merge, with the reason each one is in here and what would
+# take it out. A permanent red in the blocking set teaches everyone to ignore red; a red that is hidden teaches
+# them the same thing more slowly. So these still run, still print their own line, and are counted separately in
+# the summary - a green number must not be able to absorb them.
+QUARANTINE = {
+    # Q726: the gate's own line says its subject cannot move ("with the reset off terminal reads '0'"). It comes
+    # back when it reads a value that can move, proved by going red on a planted editing defect.
+    "editing": "Q726 - its subject cannot move; returns when it can",
+    # Q742: documentation drift, not firmware: rows that were closed are still cited as live. It is a pass over
+    # the register, not a fix, and it was paused by the owner. It comes back when the pass is run.
+    "citations": "Q742 - closed rows cited as live; returns after the citations pass",
+}
 KILLED = (124, 137, -9, -15)
 
 # Q716: the set printed nothing at all when it was killed at 110 seconds, and the reason was not that it had
@@ -74,6 +86,7 @@ def _cut_short(signum, frame):  # noqa: ARG001
     g = [c["name"] for c in counted if c["state"] == "green"]
     f_ = [c["name"] for c in counted if c["state"] == "FAILED"]
     u = [c["name"] for c in counted if c["state"] == "UNRUN"]
+    q = [c["name"] for c in counted if c["state"] == "QUARANTINED"]
     notrun = [n for n, _ in part if n not in done]
     print("gates: the run was stopped by signal %d before it finished. It read %d of %d: %d green, %d failed, "
           "%d UNRUN, %d not reached%s%s - a partial reading that names itself, not a silence"
@@ -177,6 +190,8 @@ def main():
         finally:
             _CURRENT["proc"] = None
         state = "green" if rc == 0 else ("UNRUN" if rc in KILLED or (rc == 2 and "DIRTY" in out) else "FAILED")
+        if state == "FAILED" and name in QUARANTINE:
+            state = "QUARANTINED"
         done[name] = {"name": name, "state": state, "last": last_line(out), "tree": here}
         if resume is not None:
             with resume.open("a") as f:
@@ -187,14 +202,42 @@ def main():
     g = [c["name"] for c in counted if c["state"] == "green"]
     f_ = [c["name"] for c in counted if c["state"] == "FAILED"]
     u = [c["name"] for c in counted if c["state"] == "UNRUN"]
+    q = [c["name"] for c in counted if c["state"] == "QUARANTINED"]
     notrun = [n for n, _ in part if n not in done]
     # The read count is in the summary line itself, not only in the partial-run message: a green claim has to state how
     # many gates were actually read, because "gates green" gets quoted and "44 of 110" does not.
-    print("gates: %d in the set, at tree %s; READ %d of %d; %d green, %d failed, %d UNRUN, %d not reached%s"
-          % (len(part), here, len(g) + len(f_) + len(u), len(part), len(g), len(f_), len(u), len(notrun),
+    print("gates: %d in the set, at tree %s; READ %d of %d; %d green, %d failed, %d quarantined, %d UNRUN, "
+          "%d not reached%s"
+          % (len(part), here, len(g) + len(f_) + len(u) + len(q), len(part), len(g), len(f_), len(q), len(u),
+             len(notrun),
              ((" - failed: " + ", ".join(f_)) if f_ else "")
+             + ((" - quarantined: " + ", ".join("%s (%s)" % (n, QUARANTINE[n]) for n in q)) if q else "")
              + ((" - UNRUN: " + ", ".join(u)) if u else "")
              + ((" - not reached: " + ", ".join(notrun)) if notrun else "")))
+    if resume is not None:
+        # The set is the whole set, not the part this call happened to take. A run finished across several commands
+        # has one closing line, and it states how much of the whole it read - because "55 of 55" was true of a half
+        # and was read as true of the set. The exit code follows the whole set for the same reason.
+        names = [n for n, _ in gates]
+        whole = [done[n] for n in names if n in done]
+        wg = [c["name"] for c in whole if c["state"] == "green"]
+        wf = [c["name"] for c in whole if c["state"] == "FAILED"]
+        wu = [c["name"] for c in whole if c["state"] == "UNRUN"]
+        wq = [c["name"] for c in whole if c["state"] == "QUARANTINED"]
+        wnot = [n for n in names if n not in done]
+        print("gates: THE WHOLE SET, at tree %s; READ %d of %d; %d green, %d failed, %d quarantined, %d UNRUN, "
+              "%d not reached%s"
+              % (here, len(wg) + len(wf) + len(wu) + len(wq), len(names), len(wg), len(wf), len(wq), len(wu),
+                 len(wnot),
+                 ((" - failed: " + ", ".join(wf)) if wf else "")
+                 + ((" - quarantined: " + ", ".join("%s (%s)" % (n, QUARANTINE[n]) for n in wq)) if wq else "")
+                 + ((" - UNRUN: " + ", ".join(wu)) if wu else "")
+                 + ((" - not reached: " + ", ".join(wnot)) if wnot else "")))
+        if wf:
+            return 1
+        if wu or wnot:
+            return 2
+        return 0
     if f_:
         return 1
     if u or notrun:

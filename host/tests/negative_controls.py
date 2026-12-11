@@ -1281,9 +1281,13 @@ def main():
         if "would take" not in why:
             print("FAIL reasoned   %-34s has no path: say what it would take to make it provable" % n)
             bad = 1
-    if len(UNCONTROLLED) > UNCONTROLLED_CAP:
-        print("FAIL uncontrolled list holds %d entries, over its %d - it may not grow"
-              % (len(UNCONTROLLED), UNCONTROLLED_CAP))
+    # The ceiling decides what blocks the run. It must not decide what gets counted: a list printed as "cap 21" while
+    # it holds twenty-five reads as a list of twenty-one, and the reader never learns the difference. So the overage is
+    # its own number, said out loud, whether or not the run is blocked by it.
+    over = max(0, len(UNCONTROLLED) - UNCONTROLLED_CAP)
+    if over:
+        print("FAIL uncontrolled list holds %d entries, %d over its ceiling of %d - it may not grow"
+              % (len(UNCONTROLLED), over, UNCONTROLLED_CAP))
         bad = 1
 
     # One copy for the whole run, reset between plants. A tree with uncommitted changes cannot be reset to the state
@@ -1397,9 +1401,10 @@ def main():
                 print("CONTROL FAILS   %-34s green-on-tree rc=%d; red-on-plant rc=%d" % (name, g.returncode, r.returncode))
                 bad = 1
             shutil.rmtree(d, ignore_errors=True)
-    print("negative_controls: %d registered, %d without a control (naked, cap %d), %d reasoned, %s"
-          % (len(CONTROLS), len(UNCONTROLLED), UNCONTROLLED_CAP, len(REASONED),
-             "all hold" if bad == 0 else "not all hold"))
+    print("negative_controls: %d registered, %d without a control (naked, cap %d%s), %d reasoned, %s"
+          % (len(CONTROLS), len(UNCONTROLLED), UNCONTROLLED_CAP,
+             (" - %d over the ceiling, and counted" % over) if over else ", not at it",
+             len(REASONED), "all hold" if bad == 0 else "not all hold"))
     return bad
 
 
