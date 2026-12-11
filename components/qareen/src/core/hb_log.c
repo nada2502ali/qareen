@@ -228,7 +228,11 @@ void hb_log_write(hb_log_level_t lvl, const char *tag, const char *fmt, ...)
             }
         }
         if (!s_blocked) {
-            if (!s_file) {
+            /* Q708: the path is empty until hb_log_init names it, and a write that arrives before that tried to open "" -
+             * which failed, pushed "the log file could not be opened" into the ring, and left a line with tag "log" that no
+             * frame is allowed to draw. The page whose subject was a refusal then drew nothing, and three gates read that as
+             * a page failure. Before the path is named there is no file to open and nothing is lost: init opens it. */
+            if (!s_file && HB_LOG_FILE[0] != 0) {
                 /* Q296: "a" is write-only, and the seeding below reads the file to count its lines - fgetc failed
                  * at once and the line count seeded to 0, so a device booting with yesterday's log reported its
                  * bytes and a handful of lines. The pair looked plausible, which is why it survived. "a+" reads.
