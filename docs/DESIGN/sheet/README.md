@@ -138,6 +138,6 @@ than changing the drawing quietly.
   names the input and nothing else, one word - TURN, ARROWS or NONE. The sheet spelled it TURN MOVE and TURN NONE, which
   welded a verb about what the input does onto the name of the input, and told a board with arrow keys that it had a
   knob. The verb belongs in the middle cell or the label above. The firmware follows the same rule through one helper
-  (`hb_sheet_turn_word()`), so the tree and this document now say the same thing. The PNGs beside this file were drawn
-  from the older source and still carry the two-word cells; they are re-rendered from this source before the sheet goes
-  back to him.
+  (`hb_sheet_turn_word()`), so the tree and this document now say the same thing. All 35 PNGs beside this file were
+  re-rendered from this source on 11 Dec 2026, at the panel's own 170 x 320, so the pictures and the source agree cell
+  for cell.
