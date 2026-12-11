@@ -54,9 +54,16 @@ BENIGN = [
     ("components/qareen/src/ui/hb_input_indev.c",
      "if (!hb_hal_input_present()) return;",
      "an init on a board with no input device creates no input device; nothing a person asked for was abandoned"),
-    ("components/qareen/src/ui/screen_home.c",
-     "if (!hb_tile_opens(lv_event_get_target(e))) return;",
-     "a tap on a tile that opens no page is not an abandoned action"),
+    # The launcher's tile-open line went in 3b058448 ("the launcher drawn to the approved sheet"); its baseline entry was
+    # left behind and this checker has been reporting it as stale since. Retired here rather than deleted quietly.
+    ("components/qareen/src/ui/hb_ui.c",
+     "if (hc && hc != own) lv_obj_add_flag(hc, LV_OBJ_FLAG_HIDDEN);",
+     "the return four lines below it comes after back_in_group_set(own): the other header's chevron is hidden and this "
+     "page's chevron is the one the group holds, so nothing was abandoned - the two calls are the whole of the work"),
+    ("components/qareen/src/ui/hb_ui.c",
+     "if (!b || !lv_obj_is_visible(b)) b = s_bar ? tagged_back(s_bar) : NULL;",
+     "a page with no visible back gives the group NULL before it returns, so the state says there is no back to press "
+     "rather than leaving the group pointing at one nobody can see"),
     ("components/qareen/src/ui/hb_ui.c",
      "if (s_cur_page != s_home || !s_home) return;",
      "a page turn on a launcher that is not the page showing rebuilds nothing: the press can only come from a MORE "
