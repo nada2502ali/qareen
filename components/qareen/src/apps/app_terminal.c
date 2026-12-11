@@ -340,8 +340,10 @@ static lv_obj_t *view(lv_obj_t *parent)
     s_sel = 0;
     snprintf(s_prompt, sizeof s_prompt, "TURN TO PICK A COMMAND - PRESS RUN");
     page_fill();
-    out("RUN help\n");
-    run("help");
+    /* The page opens by naming what the shell can do, and it prints help's own text rather than running the command:
+     * a run writes an evidence record and a log line, and a frame that logs is a frame hiding something. The commands
+     * run when an operator presses, through the dispatcher, and that run is recorded then. */
+    cmd_help();
     return s_page;
 }
 
