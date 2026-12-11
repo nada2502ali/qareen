@@ -85,16 +85,32 @@ def build(suite, sources, include_dir, work, mutant_text=None, mutated=None):
         except subprocess.TimeoutExpired:
             return False, None, None, "build timeout"
         if r.returncode != 0:
-            return False, None, None, "does not compile"
+            return False, None, None, "does not compile: %s" % _cc_says(r)
         objs.append(str(obj))
     exe = work / "suite"
     link = ["cc", "-o", str(exe)] + objs + ["-lm"]
     try:
-        if subprocess.run(link, capture_output=True, timeout=BUILD_TIMEOUT).returncode != 0:
-            return False, None, None, "does not link"
+        rl = subprocess.run(link, capture_output=True, timeout=BUILD_TIMEOUT)
+        if rl.returncode != 0:
+            return False, None, None, "does not link: %s" % _cc_says(rl)
     except subprocess.TimeoutExpired:
         return False, None, None, "build timeout"
     return True, mutant_obj, exe, None
+
+
+def _cc_says(r):
+    """The compiler's own words, joined, so a failure names what the compiler objected to.
+
+    build() used to answer "does not compile" and nothing else, and the caller printed that verdict as
+    the whole reason: in CI the baseline failed and the annotation said only that it did not compile,
+    with the one line that says why thrown away (Q654, again). The last three lines are enough for a
+    missing header, an unknown type or a bad flag, and they fit in an annotation.
+    """
+    for stream in (r.stderr, r.stdout):
+        text = (stream or b"").decode("utf-8", "replace").strip()
+        if text:
+            return " | ".join(text.splitlines()[-3:])
+    return "and the compiler printed nothing"
 
 
 ORIGINAL = []
