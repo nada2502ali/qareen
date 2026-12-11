@@ -594,9 +594,3 @@ clean:
 # every panel we claim. It missed cardputer and t-display-s3, and it named t-watch-s3, which has no
 # manifest. The list is derived from the manifests now, so a board added to the product is asserted by
 # construction rather than by someone remembering to edit this line.
-
-# The module build (sim/build.sh) asks this Makefile for the source and include lists rather than keeping a second
-# copy of them: a list that can drift is a module built from a different tree than the one the gates read.
-print-module-src:
-	@echo "SRC $(SRC_LVGL) $(SRC_HB) $(SRC_HOST)"
-	@echo "INCS $(HOST_INCS) -I$(GEN_DIR)"

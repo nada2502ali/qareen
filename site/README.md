@@ -168,24 +168,3 @@ for a page that writes firmware to a device: a change at the CDN would reach thi
 commit here. Vendoring is a follow-up, and it needs the built bundle committed under
 `site/vendor/` with its licence.
 
-## The simulator's modules
-
-`sim.html` and `sim.js` drive five WebAssembly modules, one per board, in `site/sim/`. Each module is a
-build of this firmware: the harness that draws every frame the gates check, plus `sim/qareen_sim.c`, which
-is the entry point the page calls. `sim/build.sh` produces them, and it takes its source and include lists
-from `host/render/Makefile` rather than keeping a second copy of them.
-
-Two things are true of this set and were not true of the set it replaced:
-
-- **It is reproducible.** `./sim/build.sh` builds all five from the checked-out tree. The set that was
-  published before this one was built by a script that exists nowhere in the tree or in its history, and
-  the entry point that defined the ten exports the page calls was not in the tree either, so those files
-  could not be rebuilt and carried no commit id.
-- **It names its tree.** Every module carries the commit it was built from, and answers with it:
-  `m.UTF8ToString(m._qareen_build())` returns `8334faec720e`, or the same with `-dirty` appended when the
-  working tree had uncommitted changes. A module that cannot name the tree it came from cannot be checked
-  against anything.
-
-The new modules do not reproduce the shipped ones byte for byte, and they are not meant to: the shipped
-set is unverifiable, this set is reproducible from the commit named above. Re-cut the published bundle from
-this set, not from the old files.
