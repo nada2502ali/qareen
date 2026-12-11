@@ -290,3 +290,4 @@ Q747 | defect | large | twenty-one of sixty-five registered controls have no con
 Q748 | defect | small | the set pays for the frame sweep twice: the sweep gate runs make -s sweep and ui-copy's own line runs make -s sweep again before it reads the frames
 Q749 | defect | medium | t-embed-cc1101's manifest declares HB_DEV_FUEL_GAUGE and the tree has no vendor constant for it, so the device has no pin to declare
 Q750 | defect | medium | the copy gate reads texts on the glass that are not facts about the device: a clipped verdict and a placeholder where a value belongs
+Q751 | defect | medium | the sheet specifies four characters the fonts in the tree cannot draw, and nothing checked it until a frame showed a box
