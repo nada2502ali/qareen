@@ -27,9 +27,21 @@ SHEET = ROOT / "docs/DESIGN/sheet/src/screens.ts"
 FONT_DIRS = (ROOT / "components/lvgl/src/font", ROOT / "components/qareen/src/ui/fonts")
 
 
+NOTE = re.compile(r"""note:\s*(['"])(?:\\.|(?!\1).)*\1""", re.S)
+
+
 def sheet_strings():
-    """Every string literal the sheet names, with the line it is on."""
+    """Every string literal the sheet draws, with the line it is on.
+
+    The sheet carries two kinds of string: the ones a page draws - name, crumb, title, scope, the rows, the
+    lines, the footer - and the note that explains the screen to a reader. Only the first kind has to be
+    drawable, and a check that demanded a glyph for an em dash inside a note would be switched off by the
+    first person who found it noisy, and then it would stop catching the middle dot. So the notes are taken
+    out of the text before the literals are read, by key rather than by length: a drawn label is never a
+    paragraph, but deciding that by length is a guess, and deciding it by the field it sits in is a fact.
+    """
     text = SHEET.read_text(encoding="utf-8", errors="replace")
+    text = NOTE.sub(lambda m: m.group(0).split(":")[0] + ": ''", text)
     out = []
     for m in re.finditer(r"""(['"])((?:\\.|(?!\1).)*)\1""", text):
         s = m.group(2)
