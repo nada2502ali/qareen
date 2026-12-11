@@ -44,9 +44,23 @@ hidden = 0
 skipped = 0
 bad = []
 for b in boards:
+    # Q777: the page this gate measures takes the radio, and a radio effect on a device that cannot check its image is
+    # refused by design (Q732) - so the frame was refused before the strip was drawn and the gate reported the refusal as
+    # a broken bar. The board is provisioned the way the bars gate provisions it: the crypto binary and a manifest for
+    # that board, so the page draws and the strip is what is measured.
+    root = '/tmp/hb-owner-' + b
+    subprocess.run(['rm', '-rf', root], check=False)
+    plan = subprocess.run([sys.executable, os.path.join(HERE, '..', 'tools', 'manifest_fixture.py'),
+                           '--root', root, '--target', b], capture_output=True, text=True)
+    prov = {}
+    for ln in plan.stdout.splitlines():
+        if '=' in ln:
+            k, v = ln.split('=', 1)
+            prov[k.strip()] = v.strip()
+    bin_ = os.path.join(RENDER, 'render-crypto') if os.path.exists(os.path.join(RENDER, 'render-crypto')) else BIN
     env = dict(os.environ, HB_BOARD=b, HB_FAKE_APS='1', HB_STRIP_ORDER_CHECK='1',
-               HB_FIT_FORCE='BAR 12PX', HB_ALLOW_DIRTY='1')
-    out = subprocess.run([BIN, '03-defense-center'], cwd=RENDER, env=env, capture_output=True, text=True)
+               HB_FIT_FORCE='BAR 12PX', HB_ALLOW_DIRTY='1', **prov)
+    out = subprocess.run([bin_, '03-defense-center'], cwd=RENDER, env=env, capture_output=True, text=True)
     if out.returncode != 0:
         bad.append((b, 'render exited %d: %s' % (out.returncode, (out.stderr.strip().splitlines() or [''])[-1])))
         continue

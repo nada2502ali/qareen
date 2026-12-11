@@ -220,6 +220,9 @@ hb_result_t hb_hal_radio_acquire(const char *owner, hb_radio_mode_t mode, hb_eff
                 blind_close_all();
             }
             slot->live = true;
+#ifdef HB_HOST_BUILD
+            fprintf(stderr, "leaseprobe|take|slot=%d|owner=%s\n", (int)(slot - s_slots), owner);
+#endif
             slot->gen = s_gen;
             slot->tag = s_tag_next++;
             snprintf(slot->owner, sizeof slot->owner, "%s", owner);
@@ -266,6 +269,9 @@ hb_result_t hb_hal_radio_release(const hb_lease_t *lease)
                 first_live() ? first_live()->owner : "-");
         r = HB_ERR_BUSY;
     } else {
+#ifdef HB_HOST_BUILD
+        fprintf(stderr, "leaseprobe|release|slot=%d|owner=%s\n", (int)(hit - s_slots), hit->owner);
+#endif
         hit->live = false;
         if (live_count() == 0) {
             s_mode = HB_RADIO_IDLE;

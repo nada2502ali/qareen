@@ -153,10 +153,15 @@ static void frame_cb(const uint8_t *f, int len, int8_t rssi)
 static hb_result_t start_monitor(void)
 {
     if (s_monitoring) return HB_OK;
-    if (hb_hal_radio_acquire("defense", HB_RADIO_MONITOR, HB_EFFECT_RADIO_RX, 0, &s_lease) != HB_OK) {
-        HB_LOGW("defense", "radio busy: %s", hb_hal_radio_owner());
-        char what[64];
-        snprintf(what, sizeof(what), "the radio, held by %s", hb_hal_radio_owner());
+    const hb_result_t ar = hb_hal_radio_acquire("defense", HB_RADIO_MONITOR, HB_EFFECT_RADIO_RX, 0, &s_lease);
+    if (ar != HB_OK) {
+        /* Q777: every failure was reported as "the radio, held by <nobody>" - a gate refusal has no holder, so the page
+         * accused an owner that did not exist and dropped the reason the gate had given. Busy names the holder;
+         * anything else says what the gate decided, in the gate's words. */
+        char what[96];
+        if (ar == HB_ERR_BUSY) snprintf(what, sizeof(what), "the radio, held by %s", hb_hal_radio_owner());
+        else snprintf(what, sizeof(what), "%s", hb_hal_radio_refusal() ? hb_hal_radio_refusal() : hb_result_name(ar));
+        HB_LOGW("defense", "%s", what);
         return hb_app_refuse(what);
     }
     s_deauth = s_beacon = s_frames = s_twin = 0;

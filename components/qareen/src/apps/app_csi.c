@@ -48,9 +48,12 @@ static void csi_cb(const int8_t *buf, uint16_t len, int8_t rssi)
 static hb_result_t start_csi(void)
 {
     if (s_running) return HB_OK;
-    if (hb_hal_radio_acquire("csi", HB_RADIO_MONITOR, HB_EFFECT_RADIO_RX, 0, &s_lease) != HB_OK) {
-        char what[64];
-        snprintf(what, sizeof(what), "the radio, held by %s", hb_hal_radio_owner());
+    const hb_result_t ar = hb_hal_radio_acquire("csi", HB_RADIO_MONITOR, HB_EFFECT_RADIO_RX, 0, &s_lease);
+    if (ar != HB_OK) {
+        /* Q777: same as the defense page - a refusal has no holder, so it is reported in the gate's words. */
+        char what[96];
+        if (ar == HB_ERR_BUSY) snprintf(what, sizeof(what), "the radio, held by %s", hb_hal_radio_owner());
+        else snprintf(what, sizeof(what), "%s", hb_hal_radio_refusal() ? hb_hal_radio_refusal() : hb_result_name(ar));
         return hb_app_refuse(what);
     }
     s_held = true;
