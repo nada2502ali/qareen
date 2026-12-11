@@ -65,6 +65,12 @@ CASES = [
     # The same press with a token that verifies but does not cover this effect: refused,
     # and the row does not move. Without this, the case above would pass on a gate that
     # allows everything a signed token touches.
+    # Q725: the Wi-Fi page has to be answerable after a scan. The host's task stub runs the body once, so a
+    # scan that has finished says there is nothing to stop and the page goes back to IDLE. Before the fix the
+    # page sat in STOPPING for ever and took no input - the state a person reached by pressing Scan and Stop.
+    dict(name="a finished scan leaves the Wi-Fi page answerable", app="wifi", options="0,3",
+         env={}, build="render", token=None, states=["SCANNING", "IDLE"],
+         footers=["scanning for 3 s", "nothing to stop"], levels=None, same=None),
     dict(name="a token that does not cover the drive refuses it", options="4",
          env={"HB_FREE_PINS": "1"}, build="render-crypto", token=("2", 3600),
          states=["REFUSED"], footers=["refused: the token does not cover this action"],
@@ -113,7 +119,7 @@ def run(case):
         if not tok:
             return None, "", None
         e["HB_SCOPE_TOKEN"] = tok
-    out = subprocess.run([binary, "appcall", "gpio", case["options"]],
+    out = subprocess.run([binary, "appcall", case.get("app", "gpio"), case["options"]],
                          capture_output=True, text=True, env=e)
     raw = out.stdout + out.stderr
     if tok:
