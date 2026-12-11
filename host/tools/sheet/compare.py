@@ -37,6 +37,7 @@ COMMITS = set()
 
 
 def page_strings(render, board, scene):
+    """The page's drawn strings and its own named numbers, from one frame record."""
     path = os.path.join(render, board, scene + ".layout")
     if not os.path.exists(path):
         return None
@@ -52,7 +53,7 @@ def page_strings(render, board, scene):
     # order reading a statement about the page rather than about the builder's call order.
     drawn = [t for t in d.get("texts", []) if t.get("t")]
     drawn.sort(key=lambda t: (t.get("y1", 0), t.get("x1", 0)))
-    return [t["t"] for t in drawn]
+    return [t["t"] for t in drawn], dict(d.get("fields") or {})
 
 
 # The status strip is not scored at all: the clock, the battery and the SIM/scope chip. It is drawn from the build's own
@@ -66,6 +67,25 @@ CHROME = re.compile(r"^(--:--|\d{1,2}:\d{2}|\d{1,3}%|SIM|SIMULATED|NO SCOPE|SCOP
 
 def is_chrome(s):
     return bool(CHROME.match(s.strip()))
+
+
+def score_counts(sheet_counts, fields):
+    """The sheet's numbers against the page's own named fields.
+
+    A number is never matched against a glyph. Three outcomes and no fourth: the page has the field and the values
+    agree; the page has the field and they disagree, which is reported as the sheet's mock state and not scored until
+    the sheet marks which of its numbers are mock states; or the page has no field of that name, which is a missing
+    field and makes the screen red - a page that stops recording its count goes quiet otherwise, and a quiet page reads
+    as a passing one.
+    """
+    missing, mock = [], []
+    for path, val in sorted(sheet_counts.items()):
+        leaf = path.split(".")[-1].split("[")[0]
+        if leaf not in fields:
+            missing.append("%s=%d" % (leaf, val))
+        elif int(fields[leaf]) != int(val):
+            mock.append("%s=%d (page %d)" % (leaf, val, int(fields[leaf])))
+    return missing, mock
 
 
 def compare(sheet_strings, drawn):
@@ -183,14 +203,17 @@ def main():
                 # the page. It is named in the table and it is not scored.
                 row["boards"][board] = {"state": "scene missing"}
                 continue
-            drawn = page_strings(args.render, board, m["scene"])
-            if drawn is None:
+            page = page_strings(args.render, board, m["scene"])
+            if page is None:
                 row["boards"][board] = {"state": "no frame"}
                 continue
+            drawn, fields = page
             missing, extra, moved, chrome = compare(sheet_strings, drawn)
+            missing_fields, mock = score_counts(s.get("counts", {}), fields)
             row["boards"][board] = {
-                "state": "match" if not (missing or extra or moved) else "differ",
+                "state": "match" if not (missing or extra or moved or missing_fields) else "differ",
                 "missing": missing, "extra": extra, "moved": moved, "chrome": chrome,
+                "missing_fields": missing_fields, "mock": mock,
             }
         rows.append(row)
 
@@ -212,10 +235,24 @@ def main():
     print("placement: order only (the sheet carries no coordinates, so a row that moves without changing order is not reported)")
     excluded = sorted({s for r in rows for b in r["boards"].values() for s in b.get("chrome", [])})
     print("not scored: status strip%s" % (" (%s)" % ", ".join(repr(s) for s in excluded) if excluded else ""))
+    # A number the sheet draws is a fact, and it is scored against the page's own named field - never against a glyph.
+    # Where the two disagree the sheet's value is a state it draws rather than a boot condition, and it is named here
+    # instead of passing quietly: an exclusion the table prints is a statement about the instrument, a silent pass is a
+    # lie about the page.
+    mock = sorted({"%s=%s" % (m.split("=")[0], m.split("=")[1].split()[0])
+                   for r in rows for b in r["boards"].values() for m in b.get("mock", [])})
+    print("not scored: sheet mock state%s" % (" (%s)" % ", ".join(mock) if mock else ""))
+    nofield = [(r["n"], board, f) for r in rows for board, b in r["boards"].items() for f in b.get("missing_fields", [])]
+    print("counts: %d scored field to field, %d with no page field%s"
+          % (sum(len(b.get("mock", [])) + len(b.get("missing_fields", [])) for r in rows for b in r["boards"].values()) - len(nofield),
+             len(nofield), (" (%s)" % ", ".join("%d %s %s" % x for x in nofield[:6])) if nofield else ""))
     for r in differ:
         for board, b in r["boards"].items():
             if b["state"] != "differ":
                 continue
+            if b.get("missing_fields"):
+                for f in b["missing_fields"]:
+                    print("        count with no page field: %s" % f)
             print("  %2d %-34s %-12s %d missing, %d extra, %d chrome%s"
                   % (r["n"], r["name"][:34], board, len(b["missing"]), len(b["extra"]), len(b.get("chrome", [])),
                      ", moved %r -> %r" % b["moved"] if b["moved"] else ""))

@@ -81,12 +81,20 @@ const checkBody = (v: any, path: string) => {
 
 const out = screens.map((s: any) => {
     const strings: { path: string; text: string }[] = [];
+    /* A number the sheet carries is a fact, not a decoration: four dots of which two are filled. It is not a string,
+     * and matching it against a '2' drawn anywhere on the panel matched it against a different number - the lock's
+     * keypad key '2' scored the sheet's filled=2 as present. Numbers are collected by path and compared against the
+     * page's own named fields, never against glyphs. */
+    const counts: Record<string, number> = {};
     /* The scope cell is drawn in the strip at the top of the panel, above the crumb, so it comes first in the
      * order a person reads - the sheet's own picture puts it there even though its source lists it after the
      * title. Emitting it in source order reported the page's correct layout as a moved pair. */
     if (s.scope) strings.push({ path: 'scope', text: s.scope });
     const walk = (v: any, p: string, depth: number) => {
         if (depth > 6 || v == null) return;
+        /* Only the body's own numbers: the screen index, the clock and the battery are not the composition, and the
+         * clock and battery are the status strip's, which is not scored at all. */
+        if (typeof v === 'number') { if (p.startsWith('body.') && Number.isInteger(v)) counts[p] = v; return; }
         if (typeof v === 'string') {
             // `name` is the sheet's own label for the screen and `note` is prose to us: neither is drawn.
             // Only the screen's own `note` is prose to us. A body's `note` is drawn - the lock's
@@ -129,6 +137,6 @@ const out = screens.map((s: any) => {
      * source: App.tsx prints a fixed 'REFUSED' chip on every row that carries a `ref`, and the head pill prints PILL for
      * every screen with `back`. Without these the extractor reported the sheet as not drawing three strings that are on
      * the panel in the sheet's own PNG, and the page was scored for drawing them. */
-    return { n: s.n, name: s.name, plan: !!s.plan, refused: !!s.refused, strings };
+    return { n: s.n, name: s.name, plan: !!s.plan, refused: !!s.refused, strings, counts };
 });
 console.log(JSON.stringify(out, null, 1));
