@@ -19,7 +19,7 @@
   "wr": "8",
   "rd": "9",
   "input": "HB_INPUT_SERIAL",
-  "devices": "HB_DEV_SD",
+  "devices": "HB_DEV_SD | HB_DEV_BATTERY",
   "i2c_sda": "18",
   "i2c_scl": "17",
   "sd_cs": "-1",

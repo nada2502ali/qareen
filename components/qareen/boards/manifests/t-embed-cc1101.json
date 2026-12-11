@@ -21,7 +21,7 @@
   "in_b": "5",
   "in_key": "0",
   "user_key": "6",
-  "devices": "HB_DEV_CC1101 | HB_DEV_PN532 | HB_DEV_IR | HB_DEV_ENCODER | HB_DEV_SD | HB_DEV_BATTERY",
+  "devices": "HB_DEV_CC1101 | HB_DEV_PN532 | HB_DEV_IR | HB_DEV_ENCODER | HB_DEV_SD",
   "radio_cs": "12",
   "radio_irq": "3",
   "radio_sw0": "48",
@@ -33,5 +33,6 @@
   "sd_miso": "10",
   "sd_sclk": "11",
   "pwr_en": "15",
-  "batt_adc": "-1"
+  "ir_tx": "2",
+  "ir_rx": "1"
 }
