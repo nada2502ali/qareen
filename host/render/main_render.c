@@ -533,6 +533,43 @@ static void note_source(const char *dir)
  * hold a PEM. The key is synthetic and the frame record carries the fixture name. */
 static void seed_trust(void)
 {
+    /* Q763, the provisioned fixture: the harness boots a board that trusts a key it was given, so the boot check can
+     * reach a verdict instead of always answering "unmeasured". The key is the one host/tools/manifest_fixture.py
+     * generated; the public half is read from the file the planter printed, the fingerprint is the one it printed
+     * beside it, and the chain gets the record line so hb_trust counts the store as parsed and named rather than as a
+     * store the chain has never heard of (Q620). Nothing here decides anything the gate would: hb_boot_trust_eval and
+     * hb_manifest_verify both run for real, over bytes this file only placed. */
+    {
+        const char *pem_path = getenv("HB_FIXTURE_TRUST_PEM");
+        const char *fp = getenv("HB_FIXTURE_TRUST_FP");
+        const char *id = getenv("HB_FIXTURE_TRUST_ID");
+        if (pem_path && pem_path[0] && fp && fp[0]) {
+            char pem[4096];
+            size_t n = 0;
+            FILE *pf = fopen(pem_path, "rb");
+            if (pf != NULL) {
+                n = fread(pem, 1, sizeof pem - 1, pf);
+                fclose(pf);
+            }
+            if (n > 0) {
+                pem[n] = 0;
+                char dir[256], path[384];
+                mkdir(hb_hal_storage_root(), 0755);
+                snprintf(dir, sizeof dir, "%s/cases", hb_hal_storage_root());
+                mkdir(dir, 0755);
+                snprintf(dir, sizeof dir, "%s/cases/case-1", hb_hal_storage_root());
+                mkdir(dir, 0755);
+                snprintf(path, sizeof path, "%s/trust-key-fixture-%s.txt", dir, fp);
+                FILE *cf = fopen(path, "w");
+                if (cf != NULL) { fprintf(cf, "fingerprint %s\n", fp); fclose(cf); }
+                hb_config_set_str("trust.pem", pem);
+                hb_config_set_str("trust.fp", fp);
+                hb_config_set_str("trust.id", id && id[0] ? id : "1");
+                hb_trust_init();
+                return;
+            }
+        }
+    }
     const char *want = getenv("HB_TRUST_SEED");
     if (want == NULL) return;
     /* Q620 closed: the Dec 8 gap's fourth case, loss. The chain records a key and the store holds none, which is the state the mission
