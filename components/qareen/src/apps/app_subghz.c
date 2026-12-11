@@ -107,7 +107,9 @@ static int16_t boundary(lv_obj_t *page, int16_t x, int16_t w, int16_t y, const l
 {
     const char *band = present ? "MODULE DETECTED - NO RECEIVE PATH IN THIS BUILD"
                                : "NO MODULE ON THIS BOARD - NOTHING TO TUNE";
-    const uint32_t col = present ? HB_C_WARN : HB_C_TXT2;
+    /* Q713: the drawing draws this line in the page's dim ink inside its band; the page drew it as an alert. The
+     * sentence says what the build cannot do, which is a fact about the page, not a fault happening now. */
+    const uint32_t col = HB_C_TXT2;
     const char *cut = strstr(band, " - ");
     if (cut && hb_text_w(band, df) > w) {
         char l1[64];
@@ -152,7 +154,7 @@ static void band_fill(void)
     const lv_font_t *bf = tall ? hb_font_for_cell(16) : nf;
     char freq[20];
     snprintf(freq, sizeof freq, "%.3f MHz", (double)SUBGHZ_TUNE_MHZ);
-    lv_obj_t *pk = hb_label(s_band, "PEAK --", HB_C_TXT, bf);
+    lv_obj_t *pk = hb_label(s_band, "--", HB_C_TXT, df);   /* Q713: the drawing draws the dashes, not the word */
     lv_obj_set_pos(pk, M, y);
     lv_obj_t *fq = hb_label(s_band, freq, HB_C_BLUE, df);
     lv_obj_set_pos(fq, (lv_coord_t)(W - M - hb_text_w(freq, df)),
@@ -183,8 +185,9 @@ static void band_fill(void)
     lv_obj_remove_style_all(frame);
     lv_obj_set_pos(frame, M, plot_top);
     lv_obj_set_size(frame, plot_w, plot_h);
-    lv_obj_set_style_border_width(frame, 1, 0);
-    lv_obj_set_style_border_color(frame, hb_hex(HB_C_LINE), 0);
+    /* Q713: the drawing has no frame round the plot - the three rules and the dashed threshold are the picture. A
+     * border round them made a box the trace would be read inside, which the drawing does not ask for. */
+    lv_obj_set_style_border_width(frame, 0, 0);
     lv_obj_clear_flag(frame, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
 
     const int16_t in_x = (int16_t)(M + 1), in_w = (int16_t)(plot_w - 2), in_y = (int16_t)(plot_top + 1);

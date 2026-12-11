@@ -391,6 +391,17 @@ export const screens: Screen[] = [
     n: 8, name: 'Sub-GHz: the band and the rule', crumb: 'QAREEN > RADIO > SUB-GHZ', title: 'THE 433 BAND', back: true,
     scope: 'LAB SCOPE', scopeOn: true, clock: '09:15', batt: 80, field: 'raster',
     note: 'The app is in the build and the module is in the board; the receive path is not written, and that is the first line on the page, above the axis. So the page draws what exists and nothing else: the frequency axis of the part, which runs 300 to 928 MHz, and the threshold rule the operator sets. There is no trace, because a trace is a measurement and nothing here measured anything, and a curve drawn where nothing was read is the same fault as a counter for listeners that do not exist. The head carries the tuned frequency and no level: the peak is -- and stays -- until there is a path to fill it. When that path is written the trace appears in this same frame and nothing else about the page changes. Nothing on the page is pressed: with no trace there is no peak to hold, so the footer offers the tune and nothing else.',
+    /* Q713: every difference between this drawing and the page, with the ruling that allows it. */
+    diffs: [
+      { band: 'header', what: 'the strip words are wider and heavier than in this drawing',
+        ruling: 'the page draws the real type and the drawing is a mock of it' },
+      { band: 'title', what: 'the title is larger on the page than in this drawing',
+        ruling: 'the same: the real type is larger than the mock type' },
+      { band: 'body', what: 'the module line wraps to two rows here and fits one in the drawing, the text rows sit a row or two lower, and the dashed threshold sits on the page measured percentage of the plot',
+        ruling: 'the first two are the same type ruling; the threshold is drawn from the plot height the page measures, not from the drawing pixels' },
+      { band: 'footer', what: 'each cell has a leading glyph in this drawing and none on the page, and the row sits 5 px higher on the page',
+        ruling: 'the words already name the gesture, and a leading icon per cell costs a 170 px panel the width the label needs; the row is placed from the panel foot' },
+    ],
     body: { k: 'spectrum', peak: '--', freq: '433.920', threshold: 0.34, caption: '300 - 433 - 868 - 928 MHz', noTrace: true, bnd: 'MODULE DETECTED - NO RECEIVE PATH IN THIS BUILD' },
     foot: [EXIT, { icon: 'none', label: 'NO RECEIVE', state: 'dim' }, { icon: 'turn', label: 'TURN TUNE' }],
   },
