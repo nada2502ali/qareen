@@ -22,6 +22,7 @@ are printed at the end where a reader looks for the total.
 """
 import json
 import pathlib
+import signal
 import subprocess
 import sys
 
@@ -53,6 +54,34 @@ def tree_id():
     return head + ("+dirty" if dirty else "")
 KILLED = (124, 137, -9, -15)
 
+# Q716: the set printed nothing at all when it was killed at 110 seconds, and the reason was not that it had
+# nothing to say - it prints a line per gate as it goes. Piped to a file or a tail, Python's stdout is block
+# buffered, so everything it had printed was still in a buffer when SIGTERM arrived. A run that is cut short
+# has to leave the reading it already made: line buffering so every line is out as it happens, and a handler
+# that prints the summary and names the gates it did not reach before it goes.
+_CURRENT = {"proc": None, "part": [], "done": {}}
+
+
+def _cut_short(signum, frame):  # noqa: ARG001
+    proc = _CURRENT.get("proc")
+    if proc is not None and proc.poll() is None:
+        try:
+            proc.terminate()
+        except OSError:
+            pass
+    part, done = _CURRENT.get("part") or [], _CURRENT.get("done") or {}
+    counted = [done[n] for n, _ in part if n in done]
+    g = [c["name"] for c in counted if c["state"] == "green"]
+    f_ = [c["name"] for c in counted if c["state"] == "FAILED"]
+    u = [c["name"] for c in counted if c["state"] == "UNRUN"]
+    notrun = [n for n, _ in part if n not in done]
+    print("gates: the run was stopped by signal %d before it finished. It read %d of %d: %d green, %d failed, "
+          "%d UNRUN, %d not reached%s%s - a partial reading that names itself, not a silence"
+          % (signum, len(counted), len(part), len(g), len(f_), len(u), len(notrun),
+             ((" - failed: " + ", ".join(f_)) if f_ else ""),
+             ((" - not reached: " + ", ".join(notrun)) if notrun else "")), flush=True)
+    raise SystemExit(2)
+
 
 def last_line(text, limit=110):
     for line in reversed([l.strip() for l in text.splitlines() if l.strip()]):
@@ -61,6 +90,9 @@ def last_line(text, limit=110):
 
 
 def main():
+    sys.stdout.reconfigure(line_buffering=True)
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(sig, _cut_short)
     args = sys.argv[1:]
     half, only, timeout, resume = None, None, 900, None
     if "--half" in args:
@@ -123,22 +155,33 @@ def main():
             print("gates: %d earlier result(s) carried over in %s" % (len(carried), resume))
         print("gates: recording against tree %s in %s" % (here, resume))
     green, failed, unrun = [], [], []
+    _CURRENT["part"], _CURRENT["done"] = part, done
     for name, cmd in part:
         if name in done:
             continue
         try:
-            r = subprocess.run(["sh", "-c", cmd], cwd=str(RUN_CWD), capture_output=True, text=True,
-                               timeout=timeout)
-            rc, out = r.returncode, (r.stdout or "") + (r.stderr or "")
-        except subprocess.TimeoutExpired as e:
-            rc = 124
-            out = (e.stdout or b"").decode("utf-8", "replace") if isinstance(e.stdout, bytes) else (e.stdout or "")
+            proc = subprocess.Popen(["sh", "-c", cmd], cwd=str(RUN_CWD), stdout=subprocess.PIPE,
+                                    stderr=subprocess.STDOUT, text=True)
+            _CURRENT["proc"] = proc
+            try:
+                o, _ = proc.communicate(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                o, _ = proc.communicate()
+                rc = 124
+                out = o or ""
+            else:
+                rc, out = proc.returncode, (o or "")
+        except OSError as e:
+            rc, out = 126, str(e)
+        finally:
+            _CURRENT["proc"] = None
         state = "green" if rc == 0 else ("UNRUN" if rc in KILLED or (rc == 2 and "DIRTY" in out) else "FAILED")
         done[name] = {"name": name, "state": state, "last": last_line(out), "tree": here}
         if resume is not None:
             with resume.open("a") as f:
                 f.write(json.dumps(done[name]) + "\n")
-        print("gate %-22s %-7s %s" % (name, state, last_line(out)))
+        print("gate %-22s %-7s %s" % (name, state, last_line(out)), flush=True)
 
     counted = [done[n] for n, _ in part if n in done]
     g = [c["name"] for c in counted if c["state"] == "green"]
