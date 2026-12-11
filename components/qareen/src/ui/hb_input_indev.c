@@ -316,7 +316,17 @@ static void keypad_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
     /* A printable character goes to the focused widget as itself: that is what makes a field a field. */
     case HB_RK_CHAR:  data->key = (uint32_t)(unsigned char)o->ch; break;
     case HB_RK_NONE:
-    default: return;
+    default:
+#ifdef HB_HOST_BUILD
+        /* Q771 probe: the object LVGL is aiming at, beside the object the back handler is attached to. */
+        {
+            lv_obj_t *act = lv_indev_get_active_obj();
+            fprintf(stderr, "aimprobe|t=%u|released=%d|active_obj=%p|back_obj=%p|same=%d\n",
+                    (unsigned)lv_tick_get(), (int)o->released, (void *)act, (void *)hb_ui_back_object(),
+                    (act && act == hb_ui_back_object()) ? 1 : 0);
+        }
+#endif
+        return;
     }
     data->state = LV_INDEV_STATE_PRESSED;
 }
