@@ -72,8 +72,12 @@ void hb_screen_recovery_build(lv_obj_t *parent, hb_boot_state_t st, const char *
     lv_obj_t *col = lv_obj_create(parent);
     lv_obj_remove_style_all(col);
     lv_obj_set_size(col, lv_pct(100), lv_pct(100));
-    lv_obj_set_style_pad_all(col, m, 0);
-    lv_obj_set_style_pad_row(col, (h < 200) ? 3 : 8, 0);
+    /* Q781: on the 240x135 panel the column ran 8 px past the page and the last line - the one that says what to do -
+     * was cut by 4 px. The type and the words are not what gives way here: the vertical margin and the gaps between the
+     * four blocks do. Measured on the cardputer frame: the four line boxes need 122 px and the panel offers 127. */
+    lv_obj_set_style_pad_hor(col, m, 0);
+    lv_obj_set_style_pad_ver(col, (h < 200) ? 4 : m, 0);
+    lv_obj_set_style_pad_row(col, (h < 200) ? 0 : 8, 0);
     lv_obj_set_flex_flow(col, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(col, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
     lv_obj_clear_flag(col, LV_OBJ_FLAG_SCROLLABLE);

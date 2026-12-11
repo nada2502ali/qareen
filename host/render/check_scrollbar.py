@@ -20,7 +20,13 @@ import json
 import sys
 from pathlib import Path
 
-OVERFLOW_ROWS = 2     # content below the fold, counted in the container's own line box, not in pixels
+# Content below the fold, counted in the container's own line box, not in pixels. Q781: this was two rows, and the
+# measurement says that is above the smallest real overflow in the set. Across the sweep at 352373a6 the largest positive
+# scroll_bottom on a container that draws no bar is 10 px (the cardputer recovery page, whose note is clipped and whose
+# page cannot scroll), and the smallest that draws one is 24 px (08-capabilities-gated on the t-deck, whose last paragraph
+# is a line and a half below the fold and whose bar is LVGL's own proportion for it: 193*193/(193+24) = 172 rows). One
+# line box sits between the noise and the fact.
+OVERFLOW_ROWS = 1
 BAR_MIN_ROWS = 6      # shorter than this is a panel edge or a box side, not a scrollbar thumb
 MIN_THUMB_ROWS = 8    # the floor LVGL clamps a thumb to, measured: a 31 px box with 170 px under it draws 8
 BAR_COLUMNS = 2       # the shipped bar is 2 px wide

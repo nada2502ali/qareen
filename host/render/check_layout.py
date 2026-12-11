@@ -439,9 +439,14 @@ def check_frame(d, name, board):
                 fail(out, name, "T1", f"'{s}' ends on the last row (y2={y2}, H={H})")
 
         # T3: the visible part of a cut label must be a whole number of lines.
+        # Q781: a clip within one pixel of a whole line is whole. The line box carries more room than the glyphs do - the
+        # app row's box is 18 px and the ink inside it 13 - so one pixel at the fold cannot cut a glyph, and the two
+        # harness fixtures on the 240x135 panel drew a row 17 px tall for exactly that reason: their body's viewport is
+        # one row plus the body's own padding. A half line is still red - the negative for this rule is 11 px of a 16 px
+        # box, and the cardputer recovery page's 50 of 54 was red on the frame that lost its last line.
         if lh and vy2 < y2:
             vis = vy2 - vy1 + 1
-            if vis > 0 and vis % lh:
+            if vis > 0 and (vis % lh) and (lh - (vis % lh)) > 1:
                 fail(out, name, "T3", f"'{s}' visible {vis}px is not whole {lh}px lines")
 
         # T5: a missing glyph draws LVGL's fallback box.

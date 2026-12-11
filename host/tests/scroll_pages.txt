@@ -10,6 +10,7 @@
 04-mission-counts | four counts on a body that holds three rows on the 170 px and 240 px boards: the fourth is one scroll away, measured at 22 px
 04-mission-owner | four identity rows on a body that holds three rows on the 170 px and 240 px boards: the fourth is one scroll away, measured at 22 px
 04-mission-caveat | one paragraph, 150 px of it in a 75 px body on the 170 px boards: the note is one scroll, and it is the page
+04-mission-record | three rows and the action bar on a body that holds two rows on the 240x135 board: the third row is one scroll away, measured at 24 px (Q781)
 03-defense-center | the defense page's note is longer than its body, measured at 167 px on the 170 px boards: reachable, and silent until the paragraph path was measured (Q608 closed)
 app-defense | the defense app reached through the launcher: the same note and the same 167 px, its own scene (Q608 closed)
 10-csi-motion | a spectrum trace: the trace is longer than the panel by design
