@@ -233,14 +233,20 @@ static void page_fill(void)
     lv_obj_add_flag(rr, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(rr, poll_cb, LV_EVENT_CLICKED, NULL);
     lv_obj_add_event_cb(rr, poll_key_cb, LV_EVENT_KEY, NULL);
-    /* The reader's row keeps the shape it had: the label, the value under it, and the accent bar while it holds the
-     * ring. The drawing draws it as one line with the value against the right edge; two attempts at that shape drew the
-     * row empty on t-embed (its focused ink is inherited from the bar and goes dark on a transparent background), so
-     * the row is left as it is and the difference is named in Q711 rather than half-built. */
+    /* Q711: built the way the gauge page builds its own row - page_row's fill, and the labels centred in it - with
+     * the drawing's arrangement: the name on the left, the caret and the value against the right edge. The three
+     * earlier attempts took the fill away, and the row's focused ink is inherited from that fill's style, so the text
+     * went dark on dark. The fill stays; what moves is the arrangement. */
     lv_obj_t *rlab = hb_label(rr, "TAG POLL", HB_C_TXT, nf);
-    lv_obj_set_pos(rlab, 5, 2);
-    lv_obj_t *rval = hb_label(rr, present ? "PN532 - PRESENT" : "NO PART ON THIS BOARD", HB_C_TXT2, df);
-    lv_obj_set_pos(rval, 5, (lv_coord_t)(2 + nf->line_height));
+    lv_obj_set_pos(rlab, 5, (lv_coord_t)((rr_h - 2 - nf->line_height) / 2));
+    const char *rvs = present ? "PN532 - PRESENT" : "NO PART ON THIS BOARD";
+    const int16_t rv_w = (int16_t)hb_text_w(rvs, df);
+    lv_obj_t *rval = hb_label(rr, rvs, HB_C_TXT2, df);
+    lv_obj_set_pos(rval, (lv_coord_t)(W - 2 * M - 5 - rv_w),
+                   (lv_coord_t)((rr_h - 2 - df->line_height) / 2));
+    lv_obj_t *caret = hb_label(rr, ">", HB_C_BLUE, df);
+    lv_obj_set_pos(caret, (lv_coord_t)(W - 2 * M - 5 - rv_w - 8),
+                   (lv_coord_t)((rr_h - 2 - df->line_height) / 2));
     s_rr_lab = rlab; s_rr_val = rval;
     lv_obj_add_event_cb(rr, rr_focus_cb, LV_EVENT_FOCUSED, NULL);
     lv_obj_add_event_cb(rr, rr_focus_cb, LV_EVENT_DEFOCUSED, NULL);

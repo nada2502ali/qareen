@@ -420,6 +420,19 @@ export const screens: Screen[] = [
     n: 10, name: 'NFC: the reader and what it cannot do', crumb: 'QAREEN > RADIO > NFC', title: 'NFC READER', back: true,
     scope: 'NO SCOPE', scopeOn: false, clock: '09:21', batt: 74, field: 'none',
     note: 'The app reports whether the reader answered, and says what it cannot do in the same breath. The part is on the board and answers a probe; the poll itself is written - it sends the command and reads the answer, and the code separates an empty field, a reader that did not answer and a frame that was not the answer - but no card has ever answered one on a board, so the page says written and not measured rather than drawing a tag it has never seen. Emulation is not implemented, and the page states that rather than leaving it to be found by pressing. The one press is the poll, because it is the one thing on this page a person can honestly make the device do, and the row the press runs is named for the action - TAG POLL - with the reader state under it, so the footer cell PRESS POLL names a row that exists.',
+    /* Q711: every difference between this drawing and the page, with the ruling that allows it. */
+    diffs: [
+      { band: 'header', what: 'the strip words are wider and heavier than in this drawing',
+        ruling: 'the page draws the real type and the drawing is a mock of it' },
+      { band: 'title', what: 'the title is larger on the page than in this drawing',
+        ruling: 'the same: the real type is larger than the mock type' },
+      { band: 'body', what: 'the help line and the refusal sentences wrap onto more rows here than in the drawing',
+        ruling: 'the same type ruling: the real face is wider, so the same words take more rows' },
+      { band: 'body', what: 'the reader row is filled with the accent because it holds the ring; the drawing draws it as a plain row with a caret',
+        ruling: 'a state difference: the drawing is the row at rest, the page is the row with the cursor on it' },
+      { band: 'footer', what: 'each cell has a leading glyph in this drawing and none on the page, and the row sits 4 px higher on the page',
+        ruling: 'the words already name the gesture, and a leading icon per cell costs a 170 px panel the width the label needs; the row is placed from the panel foot' },
+    ],
     body: { k: 'big', glyph: 'nfc', word: 'READER ANSWERED', lines: ['THE PN532 ANSWERED THE PROBE.', 'NOTHING IS READ FROM IT IN THIS BUILD.'], rows: [
       { ref: { l1: 'THE POLL IS WRITTEN, NOT RUN ON A READER', l2: 'IT SENDS AND READS - NO CARD HAS ANSWERED' } },
       { ref: { l1: 'EMULATION IS NOT IMPLEMENTED', l2: 'NOTHING IS WRITTEN FOR IT YET' } },
