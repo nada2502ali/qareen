@@ -8,7 +8,7 @@
  * Read from the ui/sheet-launcher branch, never from main: the sheet is the UI agent's work and this tree does not
  * carry it. Run it from a checkout that has that branch:
  *
- *   git show origin/ui/sheet-launcher:docs/DESIGN/sheet/src/screens.ts > /tmp/sheet/screens.ts
+ *   git show main:docs/DESIGN/sheet/src/screens.ts > /tmp/sheet/screens.ts
  *   node --experimental-strip-types host/tools/sheet/extract.mts /tmp/sheet/screens.ts > /tmp/sheet/spec.json
  *
  * The long `note` prose is dropped: it is a note to us about the screen, not something the screen draws.
