@@ -268,6 +268,12 @@ static void keypad_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
 {
     (void)indev;
     const hb_reader_out_t *o = poll_once(WHO_KEYPAD);
+#ifdef HB_HOST_BUILD
+    /* Q771 probe: every entry, not only the press case, with the tick - so "never entered" and "entered and saw
+     * nothing" are two different prints. Host only; it comes out when the row closes. */
+    fprintf(stderr, "keypadevent|entered|t=%u|key=%d|indev=%p\n",
+            (unsigned)lv_tick_get(), (int)o->key, (void *)indev);
+#endif
     data->continue_reading = false;
     data->key = 0;
     data->state = LV_INDEV_STATE_RELEASED;
