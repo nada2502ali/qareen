@@ -12,6 +12,7 @@
 #include <stddef.h>
 #include "hb_types.h"
 #include "hb_scope.h"
+#include "hb_config.h"
 
 /* The handle is a void pointer here rather than SemaphoreHandle_t: this file does not include
  * the FreeRTOS headers, and C checks these against their declarations only at the call site,
