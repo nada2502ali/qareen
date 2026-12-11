@@ -365,6 +365,31 @@ int main(void)
                hb_token_peek_key_id(hb2, hn, &id), HB_TOKEN_ERR_FORMAT);
     }
 
+    /* Q793: every status code's sentence. The mutation run on this file left 24 mutants alive and every one of them was
+     * in hb_token_status_name() - the switch that turns a code into the words a page shows. A suite that never reads that
+     * function accepts a token that refuses with an empty line, which is the one thing a refusal may not do. */
+    {
+        static const struct { hb_token_status_t code; const char *says; } SAYS[] = {
+            { HB_TOKEN_OK,          "authorised" },
+            { HB_TOKEN_ERR_FORMAT,  "not a token" },
+            { HB_TOKEN_ERR_KEY,     "signed by a key this device does not hold" },
+            { HB_TOKEN_ERR_SIG,     "signature does not verify" },
+            { HB_TOKEN_ERR_CLOCK,   "no trusted clock, so an expiry cannot be checked" },
+            { HB_TOKEN_ERR_NOT_YET, "not valid yet" },
+            { HB_TOKEN_ERR_EXPIRED, "expired" },
+            { HB_TOKEN_ERR_SCOPE,   "scope refused" },
+            { HB_TOKEN_ERR_EFFECT,  "this token does not cover that action" },
+            { HB_TOKEN_ERR_TARGET,  "target outside the scope this token names" },
+        };
+        for (size_t i = 0; i < sizeof SAYS / sizeof SAYS[0]; i++) {
+            const char *got = hb_token_status_name(SAYS[i].code);
+            expect(SAYS[i].says, got != NULL && strcmp(got, SAYS[i].says) == 0, 1);
+        }
+        /* A code the enum does not name still says something: the default arm is the one a future code lands on. */
+        const char *dflt = hb_token_status_name((hb_token_status_t)9999);
+        expect("a code the enum does not name still says something", dflt != NULL && dflt[0] != 0, 1);
+    }
+
     printf("%d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;
 }
