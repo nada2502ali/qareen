@@ -50,12 +50,13 @@ def page_strings(render, board, scene):
     return [t.get("t", "") for t in d.get("texts", []) if t.get("t")]
 
 
-# The status strip is not scored at all. It is drawn from the build's own state rather than from the sheet's composition:
-# the simulator says SIMULATED where a device says NO SCOPE, an unsynced clock says --:-- where the sheet drew a time, and
-# the battery is whatever the stub reports. The exclusion is named in every table rather than kept as an expected-difference
+# The status strip is not scored at all: the clock, the battery and the SIM/scope chip. It is drawn from the build's own
+# state rather than from the sheet's composition - the simulator says SIMULATED where a device says NO SCOPE, an unsynced
+# clock says --:-- where the sheet drew a time, and the battery is whatever the stub reports. Nothing else is excluded:
+# a page's own honesty chip (UNPROVEN) stays scored, because the sheet not having it is a real difference. The exclusion is named in every table rather than kept as an expected-difference
 # list, because a named exclusion is a statement about the instrument and an entry in an expected list is a statement about
 # the page - and the two get confused the first time somebody wants a red to go away.
-CHROME = re.compile(r"^(--:--|\d{1,2}:\d{2}|\d{1,3}%|SIM|SIMULATED|NO SCOPE|SCOPE|UNPROVEN|UNPROV)$")
+CHROME = re.compile(r"^(--:--|\d{1,2}:\d{2}|\d{1,3}%|SIM|SIMULATED|NO SCOPE|SCOPE)$")
 
 
 def is_chrome(s):
