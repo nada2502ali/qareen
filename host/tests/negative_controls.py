@@ -1401,9 +1401,18 @@ def main():
                 print("CONTROL FAILS   %-34s green-on-tree rc=%d; red-on-plant rc=%d" % (name, g.returncode, r.returncode))
                 bad = 1
             shutil.rmtree(d, ignore_errors=True)
-    print("negative_controls: %d registered, %d without a control (naked, cap %d%s), %d reasoned, %s"
-          % (len(CONTROLS), len(UNCONTROLLED), UNCONTROLLED_CAP,
-             (" - %d over the ceiling, and counted" % over) if over else ", not at it",
+    # What the headroom is, said as it is. The first version of this line read "not at it" at 21 of a permitted 21,
+    # because the comparison is > and the ceiling is the first number that breaks. That was the code telling the truth
+    # and the sentence lying: there is no headroom at the ceiling, and a reader who takes "not at it" away from this
+    # line believes in room that the next naked control spends. Same defect as the cap hiding the count, one layer up.
+    if len(UNCONTROLLED) > UNCONTROLLED_CAP:
+        head = "%d over the ceiling, and counted" % over
+    elif len(UNCONTROLLED) == UNCONTROLLED_CAP:
+        head = "at the ceiling, no headroom"
+    else:
+        head = "%d below the ceiling" % (UNCONTROLLED_CAP - len(UNCONTROLLED))
+    print("negative_controls: %d registered, %d without a control (naked, cap %d - %s), %d reasoned, %s"
+          % (len(CONTROLS), len(UNCONTROLLED), UNCONTROLLED_CAP, head,
              len(REASONED), "all hold" if bad == 0 else "not all hold"))
     return bad
 
