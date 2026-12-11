@@ -45,8 +45,9 @@ PATTERNS = [
     (re.compile(r"\b[a-z][a-z0-9_]*\(\)"), "a call shape"),
     # A file name with a code extension, and a lower-case identifier with an underscore: the two shapes a source
     # path and a symbol take when neither carries the hb_ prefix. The extension list is closed on purpose - an open
-    # one would flag "e.g." and a page is allowed to write that.
-    (re.compile(r"\b[a-z][a-z0-9_]*\.(?:c|h|md|json|tsv|py|txt|bin|js|mts)\b"), "a source path"),
+    # one would flag "e.g." and a page is allowed to write that; .txt and .bin are left out because the Files
+    # page lists the files on the card and a listing of data files is content, not a source path.
+    (re.compile(r"\b[a-z][a-z0-9_]*\.(?:c|h|md|json|tsv|py|js|mts)\b"), "a source path"),
     (re.compile(r"\b[a-z][a-z0-9]*_[a-z0-9_]+\b"), "a symbol name"),
     (re.compile(r"\bQ\d{2,}\b"), "a register number"),
     # a capability row id (C17, C31): the register's own number, and the glass is not the register.
