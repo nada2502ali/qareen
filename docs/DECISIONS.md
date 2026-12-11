@@ -4109,3 +4109,19 @@ measured is not a pass, and a check that could not run is not a device with noth
 This is a rule about gates and about screens. A page that cannot answer draws unmeasured rather than OK; a gate that cannot
 verify refuses rather than allows; and where the refusal is worse for the owner than the permission would have been, that is
 a decision for them to make with the trade in front of them, not a default that silence picks.
+
+## 2026-12-11 - a boot line describes the state, never the cause
+
+The first draft of screen 1's SOFTWARE line was "the board never checks its own software". It is true today and it is a
+sentence about the firmware, so it becomes false the day a running-image digest exists - and a boot screen that has to be
+edited to stop lying was lying. The same shape applies to every line on that screen.
+
+Ruled: a line on the start-up check describes the state and its consequence. The cause belongs in the register, where it can
+change without a page being rebuilt. So SOFTWARE reads "software not measured" / "so this says unmeasured, not verified",
+and the fact that nothing measures the image lives in Q553, Q730 and Q732 where it can be closed.
+
+Two lines on that screen are copy decisions with their reasoning, and they are the model for the rest: SETTINGS says
+"settings could not be read" and names what the device runs on instead, because a store that cannot be read leaves the
+permissions at their default and that default is a grant (Q734); PIN SET says "the PIN store did not answer" / "the console
+runs unlocked until it does", which is the most unpleasant line on the screen and is the only place the owner would find out.
+Neither is softened later without this paragraph being answered first.
