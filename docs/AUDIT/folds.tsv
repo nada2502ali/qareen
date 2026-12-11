@@ -1,3 +1,4 @@
 437	Q417	2026-12-08 15:23	folded into Q417 by the owner; the finding lives there and the citation in interfaces/hb_radio.c is being changed to Q417
 161	duplicate of Q124, withdrawn
 508	Q374	2026-12-09 02:08	written tonight from the commissioner's report that sta_ssid is set at hb_netmgr.c:157 and cleared at :165 and read nowhere; Q374 already holds the same finding with the consequence stated (the join is RAM-only, the accessors have no caller, so a join does not survive a reboot and no surface says so), and two rows for one key is two records of one claim
+791	Q789	2026-12-12 00:03	folded into Q789 by the owner's instruction: one rule, not two rows. Q791 is the same class as Q789 - a checker keeping its own copy of a fact another thing owns - and the two read as one sentence in Q789
