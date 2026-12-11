@@ -26,16 +26,21 @@ proof() {   # name, expected (ok|fail), command...
     name=$1; want=$2; shift 2
     # A proof that hangs must fail with its own name. Without a bound it held a runner for the platform's six hours,
     # twelve of them held the queue at once, and "still running" read the same as "never finished".
+    # The clock is printed with every proof, because a timeout is set from a measurement and this is the
+    # only place the proofs run. A number chosen from a wish is the same defect as a bound chosen from a
+    # wish, and the timeout that hid fill_proof behind "TIMED OUT after 600s" had no measurement behind it.
+    t0=$(date +%s)
     rc=0; out=$(timeout "$PROOF_TIMEOUT" "$@" 2>&1) || rc=$?
+    t1=$(date +%s); took=$((t1 - t0))
     if [ "$rc" -eq 124 ]; then
         fail=$((fail + 1)); printf 'cbmc %-16s TIMED OUT after %ss, not proved and not refuted\n' "$name" "$PROOF_TIMEOUT"
         return 0
     fi
     if [ "$rc" -eq 0 ]; then got=ok; else got=fail; fi
     if [ "$got" = "$want" ]; then
-        pass=$((pass + 1)); printf 'cbmc %-16s %s (as expected)\n' "$name" "$got"
+        pass=$((pass + 1)); printf 'cbmc %-16s %s (as expected) in %ss\n' "$name" "$got" "$took"
     else
-        fail=$((fail + 1)); printf 'cbmc %-16s %s, expected %s\n' "$name" "$got" "$want"
+        fail=$((fail + 1)); printf 'cbmc %-16s %s, expected %s, in %ss\n' "$name" "$got" "$want" "$took"
         echo "$out" | grep -E "FAILURE|PARSING ERROR|error:" | head -5
     fi
 }
