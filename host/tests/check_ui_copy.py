@@ -43,6 +43,11 @@ PATTERNS = [
     # reads are single tokens with no underscore - FAT, SD, BLE, GPS, AP, SSID, MAC - so this cannot catch one.
     (re.compile(r"\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b"), "a source identifier"),
     (re.compile(r"\b[a-z][a-z0-9_]*\(\)"), "a call shape"),
+    # A file name with a code extension, and a lower-case identifier with an underscore: the two shapes a source
+    # path and a symbol take when neither carries the hb_ prefix. The extension list is closed on purpose - an open
+    # one would flag "e.g." and a page is allowed to write that.
+    (re.compile(r"\b[a-z][a-z0-9_]*\.(?:c|h|md|json|tsv|py|txt|bin|js|mts)\b"), "a source path"),
+    (re.compile(r"\b[a-z][a-z0-9]*_[a-z0-9_]+\b"), "a symbol name"),
     (re.compile(r"\bQ\d{2,}\b"), "a register number"),
     # a capability row id (C17, C31): the register's own number, and the glass is not the register.
     (re.compile(r"\bC\d{2,3}\b"), "a register number"),
