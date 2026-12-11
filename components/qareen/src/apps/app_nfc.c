@@ -196,23 +196,30 @@ static void page_fill(void)
     int16_t roff[3];
     int16_t total = 0;
     for (int i = 0; i < 2; i++) {
-        lv_obj_t *r = page_row(s_page, (lv_coord_t)(W - 2 * M), 40);
+        /* Q711: the drawing's refusal is a two-column list - the word in a fixed column on the left, the line and
+         * its detail beside it - not a bordered card per refusal. A card reads as an object to choose; the refusal is
+         * a fact about the reader, and the word is what marks it. */
+        lv_obj_t *r = lv_obj_create(s_page);
+        lv_obj_remove_style_all(r);
+        lv_obj_set_size(r, (lv_coord_t)(W - 2 * M), 40);
         lv_obj_set_pos(r, M, 0);
+        lv_obj_clear_flag(r, LV_OBJ_FLAG_SCROLLABLE);
+        const int16_t tagw = 40;
         lv_obj_t *tag = hb_label(r, "REFUSED", HB_C_TXT2, df);
-        lv_obj_set_pos(tag, 4, 2);
+        lv_obj_set_pos(tag, 0, 2);
         lv_obj_t *a = hb_label(r, ref_l1[i], HB_C_TXT, df);
-        lv_obj_set_pos(a, 4, (lv_coord_t)(2 + df->line_height));
-        lv_obj_set_width(a, avail);
+        lv_obj_set_pos(a, tagw, 2);
+        lv_obj_set_width(a, (lv_coord_t)(avail - tagw));
         lv_label_set_long_mode(a, LV_LABEL_LONG_WRAP);
         lv_obj_update_layout(a);
         const int16_t a_h = (int16_t)lv_obj_get_height(a);
         lv_obj_t *b = hb_label(r, ref_l2[i], HB_C_TXT2, df);
-        lv_obj_set_pos(b, 4, (lv_coord_t)(2 + df->line_height + a_h));
-        lv_obj_set_width(b, avail);
+        lv_obj_set_pos(b, tagw, (lv_coord_t)(2 + a_h));
+        lv_obj_set_width(b, (lv_coord_t)(avail - tagw));
         lv_label_set_long_mode(b, LV_LABEL_LONG_WRAP);
         lv_obj_update_layout(b);
         const int16_t b_h = (int16_t)lv_obj_get_height(b);
-        const int16_t h = (int16_t)(2 + df->line_height + a_h + b_h + 2);
+        const int16_t h = (int16_t)(2 + a_h + b_h + 4);
         lv_obj_set_height(r, h);
         roff[i] = total;
         total = (int16_t)(total + h + 2);
@@ -226,6 +233,10 @@ static void page_fill(void)
     lv_obj_add_flag(rr, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(rr, poll_cb, LV_EVENT_CLICKED, NULL);
     lv_obj_add_event_cb(rr, poll_key_cb, LV_EVENT_KEY, NULL);
+    /* The reader's row keeps the shape it had: the label, the value under it, and the accent bar while it holds the
+     * ring. The drawing draws it as one line with the value against the right edge; two attempts at that shape drew the
+     * row empty on t-embed (its focused ink is inherited from the bar and goes dark on a transparent background), so
+     * the row is left as it is and the difference is named in Q711 rather than half-built. */
     lv_obj_t *rlab = hb_label(rr, "TAG POLL", HB_C_TXT, nf);
     lv_obj_set_pos(rlab, 5, 2);
     lv_obj_t *rval = hb_label(rr, present ? "PN532 - PRESENT" : "NO PART ON THIS BOARD", HB_C_TXT2, df);
@@ -257,7 +268,11 @@ static void page_fill(void)
     const int16_t st_h = (int16_t)((rows ? ry : rows_top) - 6 - st_top);
     const int16_t glyph = (tall && st_h >= (int16_t)(need_min + 4 + 17 + 2)) ? 17 : 0;
     const int16_t need = (int16_t)(need_min + (glyph ? glyph + 2 : 0));
-    int16_t wy = (int16_t)(st_top + (st_h > need ? (st_h - need) / 2 : 0));
+    /* Q711: the drawing anchors the state block below the head, at its own 33 px, and leaves the gap between it and
+     * the rows empty. Centring it in whatever the rows left put the glyph and the word 32 px lower than the drawing
+     * - the block moved with the rows rather than with the page. */
+    int16_t wy = (int16_t)(st_top + (tall ? 5 : 0));
+    if (wy + need > (int16_t)((rows ? ry : rows_top) - 4)) wy = (int16_t)(st_top + (st_h > need ? (st_h - need) / 2 : 0));
     if (glyph) {
         lv_obj_t *g = hb_icon(s_page, HB_ICON_NFC, glyph, HB_C_TXT2);
         lv_obj_set_pos(g, M, wy);
