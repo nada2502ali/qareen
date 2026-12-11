@@ -9,6 +9,7 @@ SRC_HB := $(filter-out ../../components/qareen/src/ui/hb_display.c,$(wildcard ..
           ../../components/qareen/src/core/hb_bootid.c ../../components/qareen/src/core/hb_bootline.c ../../components/qareen/src/core/hb_sys.c ../../components/qareen/src/core/hb_time.c ../../components/qareen/src/core/hb_log.c ../../components/qareen/src/core/hb_app.c ../../components/qareen/src/core/hb_scope.c ../../components/qareen/src/core/hb_gate.c ../../components/qareen/src/core/hb_gate_record.c ../../components/qareen/src/core/hb_token.c ../../components/qareen/src/core/hb_trust.c ../../components/qareen/src/core/hb_scanwin.c ../../components/qareen/src/core/hb_event.c ../../components/qareen/src/core/hb_effect.c ../../components/qareen/src/core/hb_claim.c ../../components/qareen/src/core/hb_claims.c ../../components/qareen/src/core/hb_ckpt.c ../../components/qareen/src/core/hb_rsn.c ../../components/qareen/src/core/hb_caps.c ../../components/qareen/src/core/hb_detect.c ../../components/qareen/src/core/hb_findings.c ../../components/qareen/src/core/hb_baseline.c ../../components/qareen/src/core/hb_bootfault.c ../../components/qareen/src/core/hb_pinmap.c ../../components/qareen/src/core/hb_gauge.c ../../components/qareen/src/core/hb_seal_key_names.c \
           ../../components/qareen/src/core/hb_pn532.c ../../components/qareen/interfaces/hb_hal_input_serial.c ../../components/qareen/interfaces/hb_hal_host.c ../../components/qareen/interfaces/hb_hal_pins.c ../../components/qareen/interfaces/hb_board_claims.c ../../components/qareen/interfaces/hb_radio.c ../../components/qareen/boards/hb_board_profile.c
 SRC_HOST := stubs.c stubs_time.c stub_sha256.c main_render.c ../../host/port/rtos_host.c ../../host/port/hb_host_display.c
+SRC_BOOT := ../../components/qareen/src/core/hb_boottrust_card.c ../../components/qareen/src/core/hb_manifest.c ../../components/qareen/src/core/hb_boottrust.c
 OBJ := $(patsubst %.c,obj/%.o,$(notdir $(SRC_LVGL) $(SRC_HB) $(SRC_HOST)))
 vpath %.c $(if $(wildcard $(LVGL_SRC_DIR)),$(shell find $(LVGL_SRC_DIR) -type d)) ../../host/port ../../components/qareen/src/ui ../../components/qareen/src/ui/fonts ../../components/qareen/src/apps ../../components/qareen/src/core ../../components/qareen/interfaces ../../components/qareen/boards .
 
@@ -81,7 +82,6 @@ MBED_LIB := $(MBED_BUILD)/library/libmbedcrypto.a
 # Q763: the crypto build carries the real boot check as well as the real verifier, so a manifest the harness's own card
 # holds is read and judged by the code the device runs. It is here and not in SRC_HB on purpose - the plain build must
 # stay unable to show a provisioned board, and the frames it draws must not change because a fixture exists.
-SRC_BOOT := ../../components/qareen/src/core/hb_boottrust_card.c ../../components/qareen/src/core/hb_manifest.c ../../components/qareen/src/core/hb_boottrust.c
 OBJC := $(patsubst %.c,objc/%.o,$(notdir $(SRC_LVGL) $(SRC_HB) ../../components/qareen/src/core/hb_crypto.c $(SRC_BOOT) $(SRC_HOST)))
 CFLAGS_CRYPTO := $(CFLAGS) -DHB_HOST_CRYPTO $(CRYPTO_EXTRA_DEFS) -I$(MBED_BUILD)/include -I$(MBED_SRC)/include
 

@@ -2393,6 +2393,9 @@ int main(int argc, char **argv)
          * plain build stubs the check to ABSENT, render-crypto runs the real one - and until this existed nobody could
          * read which state a run was in without looking at a picture. It prints the state name and the reason, so a
          * fixture run can say VERIFIED and a plain run can say ABSENT in the same words the device would use. */
+        /* Q763: the probe is the crypto build's, because the verdict needs the real crypto stack. The plain build has a
+         * stubbed hash and no hb_crypto at all, so the block is compiled only where the answer can be real. */
+#ifdef HB_HOST_CRYPTO
         char why[192] = "";
         const hb_boot_state_t st = hb_boot_trust_check();
         hb_boot_trust_state(why, sizeof why);
@@ -2401,6 +2404,10 @@ int main(int argc, char **argv)
         printf("bootprobe|state: %s\n", hb_boot_state_name(st));
         printf("bootprobe|why: %s\n", why);
         return st == HB_BOOT_VERIFIED ? 0 : (st == HB_BOOT_UNVERIFIABLE ? 2 : 3);
+#else
+        printf("bootprobe: this build has no crypto stack, so there is no verdict to print\n");
+        return 3;
+#endif
     }
     if (argc > 1 && !strcmp(argv[1], "recovery")) {
         // The reason line is composed from the board this frame is rendered on,
