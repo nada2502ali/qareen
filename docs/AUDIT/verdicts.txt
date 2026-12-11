@@ -309,4 +309,3 @@ Q775 | defect | small | the CC1101 manifest declares a battery and an IR device 
 Q776 | defect | large | the back control cannot be pressed on a keypad board because something takes the focus back before the press is read
 Q778 | defect | medium | a manifest may omit a field every sibling carries, so the generator names the gap loudly but nothing requires the gap to close
 Q789 | rule | medium | 20 expectation lists in the harness hold their own copy of the page's words, and a copy drifts from the page silently
-Q790 | defect | small | the axes band prints NONE on four radio pages of t-display-s3 and its verdict on the same pages of t-embed, which has the same panel

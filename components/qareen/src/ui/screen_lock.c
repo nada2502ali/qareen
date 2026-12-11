@@ -263,7 +263,7 @@ static void build(lv_obj_t *parent, bool set_mode)
      * that has arrow keys. A board with no reader has nothing to turn, so it says only what the press does. */
     const char *tw = hb_sheet_turn_word();
     char hint[40];
-    if (strstr(tw, "NONE")) snprintf(hint, sizeof hint, "%s", "PRESS TO MOVE");
+    if (strstr(tw, "NO TURN")) snprintf(hint, sizeof hint, "%s", "PRESS TO MOVE");
     else snprintf(hint, sizeof hint, "%s, PRESS TO MOVE", tw);
     s_pad.msg = hb_label(card, hint, HB_C_TXT2, f->f_xs);
     lv_obj_set_width(s_pad.msg, lv_pct(100));

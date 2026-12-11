@@ -454,7 +454,7 @@ void hb_screen_home_build(lv_obj_t *parent)
          * its cell says ARROWS, and a launcher with one page has nothing to turn and says so instead of "TURN PAGE 1".
          * The page number stays because it is useful; the input name is the part that has to be true. */
         const char *tw = hb_sheet_turn_word();
-        const bool no_reader = strstr(tw, "NONE") != NULL;
+        const bool no_reader = strstr(tw, "NO TURN") != NULL;
         /* Q770: this cell said "NONE" when there was nothing to turn, which is the placeholder the copy gate refuses -
          * and the comment above this block already settled the rule for the same word in the cell beside it. A launcher
          * with one page, or a board with no rotary reader, says which page it is and no verb it cannot honour. */
@@ -542,7 +542,11 @@ const char *hb_sheet_turn_word(void)
     case HB_INPUT_TRACKBALL:       return "TURN";      /* the rotary reader: a detent, or a roll */
     case HB_INPUT_KEYBOARD_I2C:
     case HB_INPUT_KEYBOARD_MATRIX: return "ARROWS";    /* the keypad reader: NEXT and PREV are the arrow keys */
-    default:                       return "NONE";      /* no reader on this board, so nothing turns the ring */
+    /* Q790: the cell said NONE, which claims an observation the device did not make - "I looked and saw nothing" -
+     * where the truth is that this board cannot look. The sheet already has the word for an absent capability: the
+     * back control's own family says NO BACK (BACK_WORDS above) and the sub-GHz page says NO RECEIVE, so a board with
+     * nothing to turn says NO TURN. Every caller prints the same word because every caller asks this function. */
+    default:                       return "NO TURN";   /* no reader on this board, so nothing turns the ring */
     }
 }
 int hb_sheet_head_h(void) { return LC_HEAD_H + 2; }
