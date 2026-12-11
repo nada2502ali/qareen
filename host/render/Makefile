@@ -262,7 +262,8 @@ GATES := \
   ui-copy="$(MAKE) -s sweep >/dev/null 2>&1; python3 ../tests/check_ui_copy.py" \
   sheet-compare="python3 ../tools/sheet/compare.py --selftest" \
   failure-directions="python3 ../tests/check_failure_directions.py" \
-  board-pins="python3 ../tests/check_board_pins_complete.py"
+  board-pins="python3 ../tests/check_board_pins_complete.py" \
+  sheet-glyphs="python3 ../tests/check_sheet_glyphs.py"
 
 # A suite that declares libs: mbedcrypto needs two things that can each be absent: the vendored tree it
 # includes from, and the archive built out of it. Either absence is a SKIP with its own sentence, never a
