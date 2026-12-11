@@ -41,7 +41,7 @@ const out = screens.map((s: any) => {
             const leaf = p.split('.').pop()!.replace(/\[\d+\]$/, '');
             const DRAWN = new Set(['t', 'd', 'v', 'l1', 'l2', 'title', 'crumb', 'scope', 'sect', 'sectAr',
                                    'caption', 'value', 'unit', 'label', 'sub', 'word', 'line', 'pos', 'legend',
-                                   'note', 'state', 'keys', 'name', 'big', 'status', 'desc', 'cap', 'why', 'gap',
+                                   'note', 'state', 'keys', 'name', 'big', 'status', 'desc', 'cap', 'why', 'gap', 'lines',
                                    'allowed', 'permitId', 'keyId', 'operator', 'exp', 'head', 'fp', 'digest',
                                    'filled', 'of', 'dropped', 'heard', 'zero', 'total', 'records', 'count']);
             if (!DRAWN.has(leaf)) return;
@@ -54,6 +54,14 @@ const out = screens.map((s: any) => {
         if (typeof v === 'object') for (const k of Object.keys(v)) walk(v[k], p ? `${p}.${k}` : k, depth + 1);
     };
     walk(s, '', 0);
+    /* Two strings are drawn by the sheet's renderer rather than by the screen it renders, and the picture wins over the
+     * source: App.tsx prints a fixed 'REFUSED' chip on every row that carries a `ref`, and the head pill prints PILL for
+     * every screen with `back`. Without these the extractor reported the sheet as not drawing three strings that are on
+     * the panel in the sheet's own PNG, and the page was scored for drawing them. */
+    const count = (re: RegExp, s2: string) => (s2.match(re) || []).length;
+    const raw = JSON.stringify(s);
+    for (let i = 0; i < count(/"ref"\s*:/g, raw); i++) strings.push({ path: `ref[${i}].chip`, text: 'REFUSED' });
+    if (s.back) strings.push({ path: 'head.pill', text: mod.PILL });
     return { n: s.n, name: s.name, plan: !!s.plan, refused: !!s.refused, strings };
 });
 console.log(JSON.stringify(out, null, 1));
