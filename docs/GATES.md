@@ -455,7 +455,14 @@ What to watch for instead: the version where the artifact really is missing. The
 red, or the artifact list is empty, or the name is not `github-pages`. Those are the tree's and they are
 worth a row.
 
-## The sim's recipe is in the tree (2026-12-10)
+## The sim's recipe is in the tree (2026-12-10) - and the sim is gone (2026-12-11)
+
+**This section is a record of an instrument that no longer exists.** The simulator was removed on 2026-12-11 at the
+owner's instruction, in commit f38f62ce, together with the page, the five modules, `sim/build.sh` and
+`sim/qareen_sim.c`. Nothing below can be run; it is kept because it records what the build did and how it named its
+tree, which is the part worth copying if a browser view of the firmware is ever wanted again. The harness in
+`host/render` and the gates that read its frames are untouched by that removal and are how every screen here is
+measured.
 
 The gap this section used to describe is closed, and its shape is worth keeping because it was the kind that
 hides: `site/sim/` held five modules and `site/sim.js` drove them, but the build script (`build.sh`, named in
