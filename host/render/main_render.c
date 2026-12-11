@@ -809,7 +809,15 @@ static void dump(const char *name)
         json_esc(j, hb_ui_app_axes_want());
         /* Q629 (closed): the scope slot's own word. The slot means what the box may touch, and a
          * check that reads it here can say so on every board without reading pixels. */
-        fprintf(j, "\",\"scope\":\"");
+        /* The page's numbers, by name: the sheet's counts are compared field to field against these, and a
+         * count with no field here is reported as a missing field rather than passed. */
+        fprintf(j, "\",\"fields\":{");
+        for (int fi = 0, fn = hb_ui_field_count(); fi < fn; fi++) {
+            fprintf(j, "%s\"", fi ? "," : "");
+            json_esc(j, hb_ui_field_key(fi));
+            fprintf(j, "\":%d", hb_ui_field_value(fi));
+        }
+        fprintf(j, "},\"scope\":\"");
         json_esc(j, hb_appbox_get_scope(hb_appbox_current()));
         /* The user key's state in the record: a press the harness makes has to be visible
          * somewhere a check can read it, or "pressable" is a claim about code no one ran. */
