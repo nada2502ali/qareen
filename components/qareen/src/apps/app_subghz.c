@@ -453,7 +453,9 @@ static lv_obj_t *view(lv_obj_t *parent)
     (void)parent;
     /* The sheet's pages cover the app's own chrome: their heads are the only header, as on the Wi-Fi and BLE pages. */
     hb_ui_app_chrome_hide(true);
-    hb_ui_declare_back_place((lv_display_get_vertical_resolution(NULL) - HB_STRIP_H) >= 200 ? "row" : "");
+    /* Q713: the way back is the footer's exit cell on every panel now - the page has no BACK row on either surface,
+     * so the declaration names the footer rather than the row it used to draw. */
+    hb_ui_declare_back_place("footer");
     s_band = page_new();
     s_gauge = page_new();
     lv_obj_add_flag(s_gauge, LV_OBJ_FLAG_HIDDEN);
