@@ -122,6 +122,8 @@ body { background: var(--ds-page); }
   margin: 0 5px 2px; padding: 1.6px 4px; border: 1px dashed #3a4a33; border-radius: 3px;
   font-size: 3.4px; letter-spacing: .1em; color: #8e9a89; }
 .qr-planl b { color: #cfd8c6; font-weight: 800; }
+.qr-planl.qr-refused { border-color: #6b2a22; color: #c9a49c; }
+.qr-planl.qr-refused b { color: #e8907f; }
 .qr-planb { display: flex; align-items: center; gap: 3px; margin: 0 1px 3px; padding: 2px 4px;
   border: 1px dashed #3a4a33; border-radius: 3px; font-size: 3.6px; letter-spacing: .1em; color: #8e9a89; }
 .qr-planb b { color: #cfd8c6; font-weight: 800; }

@@ -67,6 +67,9 @@ export type Screen = {
   pos?: string;
   back: boolean;
   plan?: boolean;
+  /* Refused, not planned: a screen the set has decided not to build. Kept in the
+   * set so the decision is visible instead of the screen quietly disappearing. */
+  refused?: boolean;
   scope: string;
   scopeOn: boolean;
   clock: string;
@@ -517,7 +520,7 @@ export const screens: Screen[] = [
     foot: [EXIT, { icon: 'caret', label: 'PRESS CANCEL', state: 'ac' }, { icon: 'turn', label: 'TURN TO START' }],
   },
   {
-    n: 18, plan: true, name: 'Stopped', crumb: 'QAREEN › STOPPED', title: 'IT STOPPED', back: false,
+    n: 18, refused: true, name: 'Stopped', crumb: 'QAREEN › STOPPED', title: 'IT STOPPED', back: false,
     scope: 'NO SCOPE', scopeOn: false, clock: '09:21', batt: 74, field: 'raster',
     note: 'A fault is a big state with the code kept, because the code is the only evidence the operator can carry back, and the code is a row rather than a sentence in the middle of the state: an owner holding this board is not being asked to read a hex address, and the person who is will look for a row. It does not invent a build date beside it, and it does not offer a row that does nothing.',
     body: {

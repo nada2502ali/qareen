@@ -149,3 +149,9 @@ than changing the drawing quietly.
   "STORAGE FAIL / runs on, saves nothing / switch it off and on to retry / launcher opens next", a different page with a
   different sentence. Marking them plan keeps the design intent and stops the document claiming a page the build does
   not have.
+
+- **18 Stopped, REFUSED.** Not planned: a screen marked plan is a screen the set intends to build, and this one is not.
+  A full panel whose only action is PRESS REBOOT is a dead end given a page, which is the complaint he made at 15:49
+  stated as a design. The honest version of that state is the one the tree already has: the boot's fail beat keeps the
+  device running and says what it saves and what it does not. The frame stays in the set with a REFUSED badge rather
+  than disappearing, because a screen that quietly vanishes teaches nothing and this sheet is called no lies.

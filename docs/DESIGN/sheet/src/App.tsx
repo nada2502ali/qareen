@@ -462,6 +462,7 @@ function Device({ s }: { s: Screen }) {
         <StatusBar s={s} />
         <Head s={s} />
         {s.plan && <div className="qr-planl"><b>PLANNED</b><span>NOT IN THIS BUILD</span></div>}
+        {s.refused && <div className="qr-planl qr-refused"><b>REFUSED</b><span>NOT BUILT, AND NOT INTENDED</span></div>}
         <BodyView b={s.body} />
         <Footer foot={s.foot} />
     </div>;
@@ -635,8 +636,11 @@ const COVERAGE: { sim: string; crumb: string; ours: string; state: 'covered' | '
 ];
 
 // The two numbers the sheet quotes anywhere, cut from the table itself.
+/* One marker decides "the tree has this page": a plan screen and a refused screen are both
+ * drawn and neither is built, so both answer no here. */
+const notInBuild = (s: Screen) => Boolean(s.plan || s.refused);
 const COV_DRAWN = COVERAGE.filter((r) => r.screen).length;
-const COV_BUILT = COVERAGE.filter((r) => r.screen && !screens[r.screen - 1].plan).length;
+const COV_BUILT = COVERAGE.filter((r) => r.screen && !notInBuild(screens[r.screen - 1])).length;
 const PLANNED_NAMES = screens.filter((s) => s.plan).map((s) => s.name.toLowerCase());
 
 const NOT_IN_TREE = [
@@ -647,14 +651,14 @@ const NOT_IN_TREE = [
 
 function Coverage() {
     const drawn = COVERAGE.filter((r) => r.screen).length;
-    const built = COVERAGE.filter((r) => r.screen && !screens[r.screen - 1].plan).length;
+    const built = COVERAGE.filter((r) => r.screen && !notInBuild(screens[r.screen - 1])).length;
     const missing = COVERAGE.length - drawn;
     return <div className="qr-cov">
         <p className="qr-covlead">Thirty-four screens in the simulation he sent, walked one by one from its own navigation, against this set. Where ours answers the same job with a different object, the row says how. Where ours has nothing, the row says so rather than pretending the gap is a design decision. Two columns do the work COVERED was doing badly: <b>Drawn</b> means this sheet has a screen for the job, and <b>Built</b> means the tree has that page. Built is not typed in by hand: it is read from the same PLANNED marker the screens themselves carry, so a drawing cannot be counted as coverage again. Of the {COVERAGE.length} rows, {built} are built, {drawn} are drawn, and {missing} are missing; {drawn - built} of the drawn rows are pages this proposal asks for and the firmware does not have. One rule was applied to every screen in the set and is stated here rather than assumed: where an action cannot succeed today, the screen says so in a sentence and the footer carries no press for it.</p>
         <div className="qr-covhead"><span>In the simulation</span><span>Here</span><span>Drawn</span><span>Built</span><span>Relation</span></div>
         {COVERAGE.map((r) => {
             const d = !!r.screen;
-            const b = d && !screens[r.screen! - 1].plan;
+            const b = d && !notInBuild(screens[r.screen! - 1]);
             return <div className={`qr-covr ${r.state}`} key={r.sim + r.crumb}>
                 <div className="qr-covname"><b>{r.sim}</b><span>{r.crumb}</span></div>
                 <div className="qr-covours">{r.ours}</div>
