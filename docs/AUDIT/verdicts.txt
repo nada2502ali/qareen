@@ -303,3 +303,4 @@ Q760 | gap | medium | TRUST A KEY is a capability the sheet draws with no regist
 Q761 | gap | medium | PERMIT SCOPE is a capability the sheet draws with no register row behind it
 Q762 | defect | large | the harness has only ever drawn a device whose gated effects are allowed, because the gate used to allow an unknown, so twenty pages of frames were never proof that the allowed path works
 Q763 | gap | large | nothing signs a manifest and nothing produces a digest, so the boot check cannot return a verdict on any board - and that pair is the dependency that decides whether twenty pages can be drawn on a real device state
+Q764 | defect | large | the signer and the verifier have never been checked against each other, and the first signature ever made for this device does not verify
