@@ -2142,6 +2142,13 @@ int main(int argc, char **argv)
 {
     if (!check_binary_is_fresh()) return 3;
     seed_trust();
+#ifdef HB_HOST_CRYPTO
+    /* Q766/Q768: the page's gate asks hb_boot_trust_state(), which answers UNCHECKED until something runs the check - and
+     * nothing in the render path ever did, so every gated effect was decided on a state the device had not computed. The
+     * device runs this at boot before any page; the harness now does the same, in the same order, before the first frame.
+     */
+    hb_boot_trust_check();
+#endif
     /* Q393: a state the harness cannot produce is a branch no frame draws - third time today. HB_FORCE_BOOT_FAULT=1
      * sets the note the boot screen reads, so the READY row can be rendered and measured on every board. */
     if (getenv("HB_FORCE_BOOT_FAULT")) {
