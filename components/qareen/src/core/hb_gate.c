@@ -225,12 +225,6 @@ hb_gate_decision_t hb_gate_check_target(hb_effect_t e, uint32_t target_ip_be,
         .presence = hb_lock_presence_proved(HB_LOCK_PRESENCE_WINDOW_MS),
     };
     hb_gate_decision_t d = hb_gate_eval(e, &in);
-#ifdef HB_HOST_BUILD
-    /* Q766/Q768 probe: the four facts that say whether the gate is being asked the question we think it is. Host only,
-     * and temporary - it comes out when the row closes. */
-    fprintf(stderr, "gateprobe|effect=%s|boot=%d|%s:%d|verdict=%s\n",
-            hb_gate_effect_name(e), (int)in.boot, __FILE__, __LINE__, hb_gate_decision_name(d));
-#endif
     if (d != HB_GATE_ALLOW) {
         // The reason is logged, not just the verdict: a refusal nobody can
         // explain is indistinguishable from a bug.
