@@ -1,4 +1,5 @@
 #include "hb_input_indev.h"
+#include "hb_hal_input_serial.h"
 #include "hb_reader.h"
 #include "hb_board_profile.h"
 #include "hb_hal.h"
@@ -332,6 +333,17 @@ void hb_input_indev_init_for(const hb_board_profile_t *p)
 
 /* Which reader is driving the frame, for the record. A frame that was typed into says so, and a check can hold a
  * keyboard board to the keypad path rather than to whatever the harness happened to create. */
+bool hb_input_can_type(void)
+{
+    /* Built-in keys are one source - asked of the profile, not of the indev pointer, because a page can be built before
+     * the indevs exist (the harness builds one, opens a page and creates the reader after it). A serial keyboard backend
+     * is the other, and it is asked rather than assumed: when the USB and BLE backends land they answer here too, and no
+     * page changes. */
+    if (board_has_keys(hb_profile_active())) return true;
+    if (hb_hal_input_serial_present()) return true;
+    return false;
+}
+
 const char *hb_input_indev_kind(void)
 {
     if (s_keypad) return "keypad";

@@ -1151,7 +1151,11 @@ static const scene_t SCENES[] = {
     { "06-terminal",      "terminal",  0, 0, NULL },
     /* Q460 closed: the terminal with a word typed into it, through the reader and the indev a device uses. HB_TYPE is the
      * keys a person would press, one per poll; the surface is the one the board's manifest declares. */
+    /* Q722: the typed scene is the page on a board where a character can arrive. The commands scene is the same page on
+     * a board where none can: the row that says what the board does instead of a field nothing can fill. Both are in the
+     * set, so the sweep shows both shapes rather than one scene being skipped and the gap read as a pass. */
     { "06-terminal-typed","terminal",  0, 0, NULL, 0, NULL, "HB_TYPE=hello" },
+    { "06-terminal-commands","terminal", 0, 0, NULL, 0, NULL, NULL },
     { "07-settings",      NULL,        1, 0, NULL },
     { "08-capabilities",  NULL,        0, 0, "list" },
     { "08-capabilities-refused", NULL, 0, 0, "C17" },

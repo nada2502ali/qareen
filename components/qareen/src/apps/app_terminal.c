@@ -6,6 +6,7 @@
 #include "hb_perm.h"
 #include "hb_caps.h"
 #include "hb_app.h"
+#include "hb_input_indev.h"
 #include "hb_event.h"
 #include "hb_evidence.h"
 #include "hb_ui.h"
@@ -180,6 +181,8 @@ static void help_cb(lv_event_t *e) { (void)e; run("help"); }
  * when the page opens, and Enter runs what it holds through the same dispatcher the chips use - so a typed command
  * is the same command, with the same permission check, as a pressed one. */
 static lv_obj_t *s_in;
+/* Q722: the row that stands in the field's place on a board where no character can arrive. */
+static lv_obj_t *s_row;
 
 /* The harness drives the field a person types into, so the record the dispatcher writes is measured from the
  * page's own act rather than from a string in the source. */
@@ -270,24 +273,41 @@ static lv_obj_t *view(lv_obj_t *parent)
     lv_obj_set_width(s_out, lv_pct(100));
     lv_label_set_long_mode(s_out, LV_LABEL_LONG_WRAP);
     hb_theme_label(s_out, HB_C_CYAN, hb_fonts()->f_xs);
-    s_in = lv_textarea_create(body);
-    lv_obj_set_size(s_in, lv_pct(100), in_h);
-    lv_textarea_set_one_line(s_in, true);
-    /* Q706 copy: the placeholder says what the field is for. It used to promise a check on narrow panels ("permission
-     * checked") before anything had been typed, and on wide ones it already said this. One string on every width now. */
-    lv_textarea_set_placeholder_text(s_in, "type a command");
-    lv_textarea_set_max_length(s_in, 40);
-    lv_obj_set_style_text_font(s_in, hb_fonts()->f_xs, 0);
-    lv_obj_set_style_text_color(s_in, lv_color_hex(HB_C_TXT), 0);
-    /* A textarea's own padding is what made the field 32 px tall on a body of 31: zero padding and a row's height
-     * is a field that sits in the row the output leaves. */
-    lv_obj_set_style_pad_all(s_in, 0, 0);
-    lv_obj_set_style_bg_opa(s_in, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_border_side(s_in, LV_BORDER_SIDE_BOTTOM, 0);
-    lv_obj_add_event_cb(s_in, in_ready_cb, LV_EVENT_READY, NULL);
-    /* Q706: the rotary boards' press arrives as PRESSED, never as READY, so the same rule is installed for it. */
-    lv_obj_add_event_cb(s_in, in_press_cb, LV_EVENT_PRESSED, NULL);
-    lv_group_add_obj(hb_ui_group(), s_in);
+    /* Q722: a page must not draw an affordance the device cannot fulfil. A rotary board delivers a character's press
+     * as PRESSED on the field, so the field never filled and every character ran the help command instead - ten help
+     * lines in one frame on t-embed-cc1101, t-embed and t-display-s3, and a field that read "" after typing "hello".
+     * The question is the input layer's (hb_input_can_type), not the board's, so the day a serial, USB or BLE keyboard
+     * backend answers yes this page draws the field again with no edit here. */
+    if (hb_input_can_type()) {
+        s_in = lv_textarea_create(body);
+        lv_obj_set_size(s_in, lv_pct(100), in_h);
+        lv_textarea_set_one_line(s_in, true);
+        /* Q706 copy: the placeholder says what the field is for. It used to promise a check on narrow panels ("permission
+         * checked") before anything had been typed, and on wide ones it already said this. One string on every width now. */
+        lv_textarea_set_placeholder_text(s_in, "type a command");
+        lv_textarea_set_max_length(s_in, 40);
+        lv_obj_set_style_text_font(s_in, hb_fonts()->f_xs, 0);
+        lv_obj_set_style_text_color(s_in, lv_color_hex(HB_C_TXT), 0);
+        /* A textarea's own padding is what made the field 32 px tall on a body of 31: zero padding and a row's height
+         * is a field that sits in the row the output leaves. */
+        lv_obj_set_style_pad_all(s_in, 0, 0);
+        lv_obj_set_style_bg_opa(s_in, LV_OPA_TRANSP, 0);
+        lv_obj_set_style_border_side(s_in, LV_BORDER_SIDE_BOTTOM, 0);
+        lv_obj_add_event_cb(s_in, in_ready_cb, LV_EVENT_READY, NULL);
+        /* Q706: the rotary boards' press arrives as PRESSED, never as READY, so the same rule is installed for it. */
+        lv_obj_add_event_cb(s_in, in_press_cb, LV_EVENT_PRESSED, NULL);
+        lv_group_add_obj(hb_ui_group(), s_in);
+    } else {
+        /* What the board can do, in the row the field would have taken, and a press on it lists the commands: a
+         * press that does nothing is what Q706 closed, and it stays closed on every board. */
+        s_in = NULL;
+        s_row = hb_button(body, "list commands", HB_C_BLUE, help_cb, NULL);
+        /* The row is the page's whole input on this board, so it takes the width the field would have had rather than
+         * the width its own words need: a button wider than the panel is a row that runs off the glass. */
+        if (s_row) lv_obj_set_width(s_row, lv_pct(100));
+        if (s_row) lv_group_add_obj(hb_ui_group(), s_row);
+    }
+
     s_buf[0] = 0;
     /* Q706: the opening line ends with a newline, because the next thing written to this buffer is whatever a press
      * runs: the first frame after a press read "QAREEN shellcommands:", the page's own line glued to the command's. */
@@ -296,8 +316,12 @@ static lv_obj_t *view(lv_obj_t *parent)
     /* Focus last, after every other object that the panel and the bar add, and put the group in edit mode: a keypad
      * indev navigates a group by default and only hands characters to the focused object while the group is editing,
      * which is why a character could arrive and go nowhere. */
-    lv_group_focus_obj(s_in);
-    lv_group_set_editing(hb_ui_group(), true);
+    if (s_in) {
+        lv_group_focus_obj(s_in);
+        lv_group_set_editing(hb_ui_group(), true);
+    } else if (s_row) {
+        lv_group_focus_obj(s_row);
+    }
     return p;
 }
 

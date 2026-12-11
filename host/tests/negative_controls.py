@@ -1153,6 +1153,18 @@ def tree_is_clean(tree):
     return r.returncode == 0 and not r.stdout.strip()
 
 
+def tree_dirt(tree):
+    """Q720: a refusal has to say what it refused on. "DIRTY, no control ran" named a state and not a cause, and the
+    cause was one line of porcelain away - a file a killed run had left behind reads exactly like a tree somebody was
+    editing, and the next run then refuses on damage the previous one did."""
+    r = subprocess.run(["git", "-C", str(tree), "status", "--porcelain"], capture_output=True, text=True)
+    lines = [l for l in (r.stdout or "").splitlines() if l.strip()]
+    if not lines:
+        return "(git said the tree is dirty and listed nothing)"
+    shown = "; ".join(l.strip() for l in lines[:6])
+    return shown + (" ... and %d more" % (len(lines) - 6) if len(lines) > 6 else "")
+
+
 def main():
     # Q716, one layer down: this checker prints a line per control as it holds, and piped to a file those lines sat in
     # a buffer - a run that exited 2 saying the tree was dirty reached its reader as an exit code with no sentence at
@@ -1170,7 +1182,8 @@ def main():
     # of its own so a runner can report UNRUN rather than green. Nothing below this line runs on a dirty tree,
     # including the registry count, so a DIRTY run cannot be read as a statement about the controls.
     if not tree_is_clean(tree):
-        print("negative_controls: DIRTY - the tree has uncommitted changes, so no control ran. A plant test on an "
+        print("negative_controls: DIRTY - %s. No control ran. A plant test on an" % tree_dirt(tree))
+        print("negative_controls: the tree has uncommitted changes, so no control ran. A plant test on an "
               "uncommitted tree measures something other than what is committed, and this gate is the one thing "
               "that says whether a green number is worth anything. Commit first; exit 2 means UNRUN, not passed "
               "and not failed.")

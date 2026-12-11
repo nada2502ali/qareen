@@ -12,6 +12,10 @@ void hb_input_indev_init(void);
 void hb_input_indev_init_for(const hb_board_profile_t *p);
 void hb_input_indev_attach_group(lv_group_t *g);
 const char *hb_input_indev_kind(void);
+/* Q722: can a character reach a page on this device? Not "does the board have a keyboard": the same board gains a text
+ * source the moment a serial, USB or BLE keyboard backend is present, so a page that asked the board would keep drawing a
+ * field nothing can fill. The question is the input layer's and it is asked every time a page is built. */
+bool hb_input_can_type(void);
 #ifdef HB_HOST_BUILD
 /* Rule 27: inputs the reader took, against the inputs the harness asked for. A short count is a silence, and a
  * silence must never be reported as "the press did nothing". */
