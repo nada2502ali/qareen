@@ -107,8 +107,10 @@ const NETWORKS = [
   { t: 'PRINTER', d: 'CH 6 · OPEN', v: '-90 dBm', rssi: 0.16, off: true },
   { t: 'ANDROIDAP', d: 'CH 8 · WPA2', v: '-92 dBm', rssi: 0.12, off: true },
 ];
-// Six rows and the BACK row fit the panel, so six to a page and the second page
-// carries the five that are left. The list is sorted by signal, strongest first, and
+// Six rows fit the panel, so six to a page and the second page carries the five
+// that are left. The back row is gone from every page: the footer already names HOLD
+// as the way back, and a row that repeats a gesture the footer names is a row spent
+// on nothing on a panel where the row budget is what binds. The list is sorted by signal, strongest first, and
 // says so on the panel: an order the screen does not name is an order the reader
 // has to guess, and a row order that means nothing is the same as no order at all.
 const AP_PER_PAGE = 6;
@@ -249,8 +251,8 @@ export const CLAIMS: Row[] = [
   { t: 'PIN-6 BUTTON', d: 'hb_hal.h — no second-button read', v: 'ABSENT/UNTESTED', state: 'bad' },
 ];
 const claimCount = (w: string) => CLAIMS.filter((c) => (c.v || '').startsWith(w)).length;
-// Eight rows and the BACK row are what the panel holds without shrinking the line
-// under the name, and the position in the head is worked out from the same slice.
+// Eight rows are what the panel holds without shrinking the line under the name, and
+// the position in the head is worked out from the same slice.
 const CLAIMS_PAGE = paged(CLAIMS, 8, 1);
 
 // The board profile's own list of what the board carries. The count on the page
@@ -366,7 +368,6 @@ export const screens: Screen[] = [
       note: `STRONGEST FIRST · ${AP.span} OF ${AP.of}`,
       rows: [
         ...AP.rows.map((n, i) => ({ t: n.t, d: n.d, v: n.v, rssi: n.rssi, on: i === 0, off: (n as { off?: boolean }).off, chev: true })),
-        { t: 'BACK', v: 'MAIN', icon: 'back', pin: true },
       ],
     },
     foot: [EXIT, { icon: 'caret', label: 'PRESS JOIN', state: 'ac' }, TURN],
@@ -382,7 +383,6 @@ export const screens: Screen[] = [
         { t: 'SENSORTAG', d: 'ADVERTISING · 0A:7F', v: '-78 dBm', rssi: 0.42 },
         { t: 'AIRTAG', d: 'ADVERTISING · 44:C1', v: '-82 dBm', rssi: 0.3 },
         { t: 'STOP THE SCAN', d: 'One press. The list stays.', v: 'STOP', icon: 'caret', pin: true, on: true },
-        { t: 'BACK', v: 'MAIN', icon: 'back', pin: true },
       ],
     },
     foot: [EXIT, { icon: 'caret', label: 'PRESS STOP', state: 'ac' }, TURN],
@@ -442,7 +442,6 @@ export const screens: Screen[] = [
       { t: 'GPIO 6', d: 'CLAIMED · THE BUTTON ON SW3', v: '--' },
       { t: 'GPIO 8', d: 'CLAIMED · SCREEN', v: '--' },
       { t: 'GPIO 9', d: 'CLAIMED · RADIO', v: '--' },
-      { t: 'BACK', v: 'MAIN', icon: 'back', pin: true },
     ] },
     foot: [EXIT, { icon: 'caret', label: 'PRESS DRIVE', state: 'ac' }, TURN],
   },
@@ -457,7 +456,6 @@ export const screens: Screen[] = [
       { t: 'INA219', v: 'no driver: INA219', state: 'warn' },
       { t: 'ADS1115', v: 'no driver: ADS1115', state: 'warn' },
       { t: 'BH1750', v: 'no driver: BH1750', state: 'warn' },
-      { t: 'BACK', v: 'MAIN', icon: 'back', pin: true },
     ] },
     foot: [EXIT, { icon: 'caret', label: 'PRESS READ NOW', state: 'ac' }, TURN],
   },
@@ -472,7 +470,6 @@ export const screens: Screen[] = [
         { t: 'RADIO', v: 'RECEIVE ONLY' },
         { t: 'LEASE', v: 'DEFENCE' },
         { t: 'RULES', v: `${DEFENCE_RULES}` },
-        { t: 'BACK', v: 'MAIN', icon: 'back', pin: true },
       ] },
     foot: [EXIT, { icon: 'none', label: 'NO PRESS', state: 'dim' }, TURN],
   },
@@ -545,7 +542,6 @@ export const screens: Screen[] = [
       { t: '10.0.0.21', d: 'IN SCOPE · PMT·7D2B', v: 'ANSWERED' },
       { ref: { l1: '10.0.1.4 IS OUTSIDE THE SCOPE', l2: 'NO RESULT UNTIL IT IS IN THE PERMIT' } },
       { ref: { l1: '10.0.1.9 IS OUTSIDE THE SCOPE', l2: 'NO RESULT UNTIL IT IS IN THE PERMIT' } },
-      { t: 'BACK', v: 'MAIN', icon: 'back', pin: true },
     ] },
     foot: [EXIT, { icon: 'caret', label: 'PRESS CHECK', state: 'ac' }, TURN],
   },
@@ -562,7 +558,6 @@ export const screens: Screen[] = [
         { t: 'manifest.txt', d: 'TXT · 08:44', v: '412 B', icon: 'card', chev: true },
         { t: 'dump-1209.bin', d: 'BIN · 09:11', v: '318 K', icon: 'chip', chev: true },
         { t: "THE DEVICE'S STORAGE", d: '3,904 KB · MOUNTED AT BOOT', v: 'FAT', icon: 'chip' },
-        { t: 'BACK', v: 'MAIN', icon: 'back', pin: true },
       ],
     },
     foot: [EXIT, { icon: 'caret', label: 'PRESS OPEN', state: 'ac' }, TURN],
@@ -584,7 +579,6 @@ export const screens: Screen[] = [
       rows: [
         { t: 'PERSISTENCE', d: 'lines from here land on the volume', v: 'ON', icon: 'folder', state: 'warn', on: true },
         { t: 'CLEAR THE LOG', d: 'Two presses: the second empties it', v: '2 PRESSES', icon: 'alert', state: 'warn' },
-        { t: 'BACK', v: 'SYSTEM', icon: 'back', pin: true },
       ],
     },
     foot: [EXIT, { icon: 'caret', label: 'PRESS OPEN', state: 'ac' }, { icon: 'turn', label: 'TURN PAGE 2' }],
@@ -618,7 +612,6 @@ export const screens: Screen[] = [
         { t: 'BRIGHTNESS', d: 'Panel', v: '70%', icon: 'eye' },
         { t: 'SLEEP', d: 'Idle timeout', v: '30 S', icon: 'hold' },
         { t: 'HOW MUCH IS KEPT', d: 'The log ring', v: 'NORMAL', icon: 'logs' },
-        { t: 'BACK', v: 'MAIN', icon: 'back', pin: true },
       ],
     },
     foot: [EXIT, { icon: 'caret', label: 'PRESS SET', state: 'ac' }, TURN],
@@ -645,7 +638,6 @@ export const screens: Screen[] = [
       rows: [
         { t: 'REJECT', d: 'The token stays untrusted', v: 'DROP', icon: 'back', on: true },
         { t: 'TRUST THIS KEY', d: 'Writes the chain first. Nothing checks the software.', v: 'TRUST', icon: 'finger', chev: true },
-        { t: 'BACK', v: 'MAIN', icon: 'back', pin: true },
       ],
     },
     foot: [EXIT, { icon: 'caret', label: 'PRESS REJECT', state: 'ac' }, { icon: 'turn', label: 'TURN TO TRUST' }],
@@ -660,7 +652,6 @@ export const screens: Screen[] = [
       rows: [
         { t: 'DISMISS', d: 'Keeps the old key', v: 'BACK', icon: 'back', on: true },
         { t: 'OPEN THE TRUST OFFER', d: 'Shows the new key to compare. Nothing changes here.', v: 'OPEN', icon: 'finger', chev: true },
-        { t: 'BACK', v: 'MAIN', icon: 'back', pin: true },
       ],
     },
     foot: [EXIT, { icon: 'caret', label: 'PRESS DISMISS', state: 'ac' }, { icon: 'turn', label: 'TURN TO OPEN' }],
@@ -700,7 +691,6 @@ export const screens: Screen[] = [
       rows: [
         { t: 'KEEP IT', d: 'The token still works until it expires', v: 'KEEP', icon: 'row', on: true },
         { t: 'REVOKE NOW', d: 'Two presses: the first arms it, the second revokes', v: '2 PRESSES', icon: 'lock' },
-        { t: 'BACK', v: 'MAIN', icon: 'back', pin: true },
       ],
     },
     foot: [EXIT, { icon: 'caret', label: 'PRESS KEEP', state: 'ac' }, { icon: 'turn', label: 'TURN TO REVOKE' }],
@@ -724,7 +714,6 @@ export const screens: Screen[] = [
       lines: ['THE BOARD NEVER CHECKS ITS OWN SOFTWARE.', 'THE ONLY CHECK AT START LOOKS AT THE FILE LIST, NOT AT THE RUNNING IMAGE.', 'SO THIS SAYS UNMEASURED, NOT VERIFIED.'],
       rows: [
         { t: 'CHECK THE FILE LIST', d: 'What start-up can do', v: 'RUN', icon: 'chip', on: true },
-        { t: 'BACK', v: 'MAIN', icon: 'back', pin: true },
       ],
     },
     foot: [EXIT, { icon: 'caret', label: 'PRESS CHECK', state: 'ac' }, TURN],
@@ -733,7 +722,7 @@ export const screens: Screen[] = [
     n: 32, plan: true, name: 'The claims register', crumb: 'QAREEN › SYSTEM › CLAIMS', title: 'CLAIMS REGISTER', pos: `1/${CLAIMS_PAGE.total}`, back: true,
     scope: 'NO SCOPE', scopeOn: false, clock: '09:31', batt: 67, field: 'none',
     note: 'The honesty rule this set is built on needs a machine behind it, and this is the page: one row per capability, and two fields beside it, what the code has and what a test has named. No row prints a single word that can be read as proof. The first field names the file the call lives in, or says the file has no such call, and a claim that could not name its file would not be in this register. The second field is UNTESTED on every row, because no test names any of them, and the page prints that instead of leaving it out.',
-    body: { k: 'list', note: `${CLAIMS.length} CLAIMS · ${claimCount('PRESENT')} PRESENT · ${claimCount('PARTLY')} PARTLY · ${claimCount('ABSENT')} ABSENT · 0 TESTED`, rows: [...CLAIMS_PAGE.rows, { t: 'BACK', v: 'MAIN', icon: 'back', pin: true }] },
+    body: { k: 'list', note: `${CLAIMS.length} CLAIMS · ${claimCount('PRESENT')} PRESENT · ${claimCount('PARTLY')} PARTLY · ${claimCount('ABSENT')} ABSENT · 0 TESTED`, rows: [...CLAIMS_PAGE.rows] },
     foot: [EXIT, { icon: 'none', label: 'PRESS NONE', state: 'dim' }, TURN],
   },
   {
@@ -747,7 +736,6 @@ export const screens: Screen[] = [
       { t: 'IMAGE', d: 'Never hashed on the device', v: 'UNMEASURED', state: 'warn' },
       { t: 'STORAGE', d: 'The partition Files browses', v: '1,214 / 3,904 KB' },
       { t: 'APPS', d: 'Registered at HEAD', v: '16' },
-      { t: 'BACK', v: 'MAIN', icon: 'back', pin: true },
     ] },
     foot: [EXIT, { icon: 'none', label: 'PRESS NONE', state: 'dim' }, TURN],
   },
@@ -761,7 +749,6 @@ export const screens: Screen[] = [
       { t: 'BLE', d: 'Asked for the radio', v: 'QUEUED', state: 'warn' },
       { t: 'KEEP WAITING', d: 'The queue drains when the mission stops', v: 'KEEP', on: true },
       { t: 'TAKE IT NOW', d: 'Two presses: the mission stops first', v: '2 PRESSES' },
-      { t: 'BACK', v: 'MAIN', icon: 'back', pin: true },
     ] },
     foot: [EXIT, { icon: 'caret', label: 'PRESS KEEP', state: 'ac' }, TURN],
   },
@@ -769,7 +756,7 @@ export const screens: Screen[] = [
     n: 35, plan: true, name: 'Board and modules', crumb: 'QAREEN › BOARD', title: 'BOARD & MODULES', back: true,
     scope: 'NO SCOPE', scopeOn: false, clock: '09:33', batt: 66, field: 'none',
     note: 'The board\'s own list of what it carries, and beside each part what this build can do with it. The parts are the profile\'s, not a wish: the encoder is the one control the whole input model rests on, the radio is the CC1101 the sub-GHz pages tune, the NFC part is the one whose poll errors, the IR part has no driver, the sensor bus answers on two of its six chips, the storage slot is declared with nothing behind it, and the battery is declared with nothing reading its charge. This is the page the NFC refusal rests on: a screen that says the part is there and the poll errors is only honest if the board\'s list agrees with it, and a declared part with no driver says so by name, which is the difference between hardware that is absent and hardware this build cannot reach.',
-    body: { k: 'list', note: `DECLARED BY THE BOARD PROFILE · ${PARTS.length} PARTS`, rows: [...PARTS, { t: 'BACK', v: 'MAIN', icon: 'back', pin: true }] },
+    body: { k: 'list', note: `DECLARED BY THE BOARD PROFILE · ${PARTS.length} PARTS`, rows: [...PARTS] },
     foot: [EXIT, { icon: 'none', label: 'PRESS NONE', state: 'dim' }, TURN],
   },
 ];

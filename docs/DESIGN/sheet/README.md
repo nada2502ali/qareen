@@ -152,3 +152,17 @@ than changing the drawing quietly.
   different sentence. Marking them plan keeps the design intent and stops the document claiming a page the build does
   not have.
 
+- **Every list, no BACK row.** On the owner's instruction, and it is a rule rather than a one-off: a page whose footer
+  already names HOLD as the way back does not also draw a BACK row. A row that repeats a gesture the footer names is a
+  row spent on nothing, and the row budget is the binding constraint on a 170 x 320 panel - removing them puts Pins,
+  the densest list in the set, at eight rows and 176 px, which is exactly what Settings fits in. Seventeen rows are
+  gone across the set. The exception is a board with no HOLD gesture: there the row is the only way back, so it stays
+  and the footer names the row instead. The sheet is drawn for the encoder family, whose footer reads HOLD = BACK, so
+  every BACK row here was redundant; the per-board case is the firmware's to draw, and it is named here rather than
+  left implicit.
+
+- **What NOT IN THIS BUILD means.** It marks what this build does not include. The unmarked screens are what the build
+  is meant to include - they are the set's intent, not a claim that a page exists today. Whether a given screen exists
+  right now is a separate question, answered by the comparison table against the tree and not by this page. The flag
+  reads that way from today: at the time of writing, one of the unmarked screens is built to the sheet and the rest
+  are still to come.
