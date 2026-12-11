@@ -64,7 +64,6 @@ const out = screens.map((s: any) => {
      * source: App.tsx prints a fixed 'REFUSED' chip on every row that carries a `ref`, and the head pill prints PILL for
      * every screen with `back`. Without these the extractor reported the sheet as not drawing three strings that are on
      * the panel in the sheet's own PNG, and the page was scored for drawing them. */
-    if (s.back) strings.push({ path: 'head.pill', text: mod.PILL });
     return { n: s.n, name: s.name, plan: !!s.plan, refused: !!s.refused, strings };
 });
 console.log(JSON.stringify(out, null, 1));
