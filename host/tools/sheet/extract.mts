@@ -1,0 +1,46 @@
+/* The sheet's own record, extracted from its source rather than its pictures.
+ *
+ * docs/DESIGN/sheet/src/screens.ts is a typed module: every screen carries its number, name, crumb, title, scope,
+ * clock, battery, its body (a union of compositions) and its footer. The comparator's first half is this file - a
+ * flat list of the strings a screen intends to draw, with the path each one came from, so a difference can be
+ * named by where it lives rather than by counting.
+ *
+ * Read from the ui/sheet-launcher branch, never from main: the sheet is the UI agent's work and this tree does not
+ * carry it. Run it from a checkout that has that branch:
+ *
+ *   git show origin/ui/sheet-launcher:docs/DESIGN/sheet/src/screens.ts > /tmp/sheet/screens.ts
+ *   node --experimental-strip-types host/tools/sheet/extract.mts /tmp/sheet/screens.ts > /tmp/sheet/spec.json
+ *
+ * The long `note` prose is dropped: it is a note to us about the screen, not something the screen draws.
+ */
+import { pathToFileURL } from 'node:url';
+import { resolve } from 'node:path';
+
+const target = process.argv[2];
+if (!target) {
+    console.error('extract: give the path to screens.ts (from the ui/sheet-launcher branch)');
+    process.exit(2);
+}
+const mod: any = await import(pathToFileURL(resolve(target)).href);
+const screens = mod.screens;
+if (!Array.isArray(screens) || screens.length === 0) {
+    console.error('extract: that file exports no screens array');
+    process.exit(2);
+}
+
+const out = screens.map((s: any) => {
+    const strings: { path: string; text: string }[] = [];
+    const walk = (v: any, p: string, depth: number) => {
+        if (depth > 6 || v == null) return;
+        if (typeof v === 'string') {
+            if (p === 'note' || p.endsWith('.note')) return;
+            strings.push({ path: p, text: v });
+            return;
+        }
+        if (Array.isArray(v)) { v.forEach((x, i) => walk(x, `${p}[${i}]`, depth + 1)); return; }
+        if (typeof v === 'object') for (const k of Object.keys(v)) walk(v[k], p ? `${p}.${k}` : k, depth + 1);
+    };
+    walk(s, '', 0);
+    return { n: s.n, name: s.name, plan: !!s.plan, refused: !!s.refused, strings };
+});
+console.log(JSON.stringify(out, null, 1));
