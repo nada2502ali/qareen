@@ -867,6 +867,19 @@ between them is what changed, because the audit turned up design work that no ph
 
 ## The instruments that lied this week
 
+- **A count matched against a glyph that meant something else.** The sheet's lock screen carries `filled: 2` of four
+  dots, and the comparator scored it as present because the page's keypad happened to draw a key labelled `2`. Two
+  numbers that mean different things, counted as one. Fixed by recording the page's own numbers as named fields in the
+  frame record and comparing field to field; a sheet count with no page field is now red rather than absent, so a page
+  that stops recording its count cannot go quiet and read as passing.
+- **A file copied between two trees that are not the same file.** The renderer's `main_render.c` on `main` and on
+  `ui/sheet-launcher` are different variants: the branch carries scenes (the gauge cases among them) that main does
+  not. Carrying a change across by copying the whole file replaced the branch's renderer with main's, and the sweep
+  then failed `check_gauge` with "0 of 8 cases came back" - which reads as eight broken cases and was really a binary
+  that no longer contained the scene. The number collapsing to zero was the tell. The rule: carry a change as a hunk
+  applied to the target file, never as a file copied over it, and when a count goes to zero or to all-of-them, suspect
+  the instrument before the subject.
+
 Every one of these produced a reading that was wrong in the same direction - it said the product was fine - and each
 one is written down so the next probe is asked the question it cannot answer instead of the one it can.
 
