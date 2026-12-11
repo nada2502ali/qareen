@@ -62,6 +62,27 @@ const DRAWN_ORDER: Record<string, string[]> = {
     keypad: ['tries', 'wait', 'keys', 'note', 'err'],
 };
 
+/* Which numbers in a body are values a person reads, and which are drawing parameters. A blanket "every integer in a
+ * body is a count" put the hex dump's `hi: [2, 5]` into the count list - it is where the accent blocks sit on the
+ * rows, which the sheet's own picture shows as three lit bytes and no digits at all - and the page was then scored
+ * red for not recording a number that is not a value. A kind or a field that carries an integer and is in neither
+ * table stops the extractor, so a number can never be skipped in silence. */
+const COUNT_FIELDS: Record<string, string[]> = {
+    // The lock's four dots: how many are filled, how many there are, and which key the cursor is on.
+    keypad: ['filled', 'of', 'focus'],
+    // The logbook's chain summary: how many records the chain holds, how many are broken, and the first one.
+    chain: ['broken', 'from', 'total'],
+};
+
+const NONCOUNT_FIELDS: Record<string, string[]> = {
+    // The hex dump's highlight: row and column of the accent blocks. Drawn, never printed.
+    hex: ['hi'],
+};
+
+/* The body kind the walk is inside, so a number can be classified by the composition it belongs to rather than by
+ * its path - the path names keys, and the kind is not one of them. */
+let curKind = '';
+
 const checkBody = (v: any, path: string) => {
     const kind = v.k;
     const known = BODY_FIELDS[kind];
@@ -94,7 +115,21 @@ const out = screens.map((s: any) => {
         if (depth > 6 || v == null) return;
         /* Only the body's own numbers: the screen index, the clock and the battery are not the composition, and the
          * clock and battery are the status strip's, which is not scored at all. */
-        if (typeof v === 'number') { if (p.startsWith('body.') && Number.isInteger(v)) counts[p] = v; return; }
+        if (typeof v === 'number') {
+            const leaf0 = p.split('.').pop()!.replace(/\[\d+\]$/, '');
+            if (p.startsWith('body.') && Number.isInteger(v)) {
+                const kind = curKind;
+                if ((COUNT_FIELDS[kind] || []).includes(leaf0)) counts[p] = v;
+                else if ((NONCOUNT_FIELDS[kind] || []).includes(leaf0)) { /* a drawing parameter, named above */ }
+                else {
+                    console.error(`extract: ${p} is the integer ${v} in body kind '${kind}', and this extractor does not ` +
+                        `know whether it is a value a person reads or a drawing parameter. Add it to COUNT_FIELDS or ` +
+                        `NONCOUNT_FIELDS with the reason.`);
+                    process.exit(1);
+                }
+            }
+            return;
+        }
         if (typeof v === 'string') {
             // `name` is the sheet's own label for the screen and `note` is prose to us: neither is drawn.
             // Only the screen's own `note` is prose to us. A body's `note` is drawn - the lock's
@@ -122,7 +157,7 @@ const out = screens.map((s: any) => {
             // row's first string in the order a person reads. Emitting it here, rather than after the walk, is what
             // keeps the order reading about the panel instead of about how the extractor happened to traverse.
             if ('ref' in v) strings.push({ path: (p ? `${p}.` : '') + 'ref.chip', text: 'REFUSED' });
-            if (typeof v.k === 'string') checkBody(v, p || 'screen');
+            if (typeof v.k === 'string') { checkBody(v, p || 'screen'); curKind = v.k; }
             const order = typeof v.k === 'string' ? DRAWN_ORDER[v.k] : undefined;
             if (order) {
                 for (const f of order) if (f in v) walk(v[f], p ? `${p}.${f}` : f, depth + 1);
