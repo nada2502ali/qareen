@@ -59,8 +59,9 @@
   "n": 9,
   "name": "Sub-GHz: tuned to 433",
   "scene": "app-subghz",
-  "basis": "same page, tuned state: no separate scene",
-  "confident": false
+  "basis": "settled by the owner: the tuned state deserves its own frame; scored as scene missing, not as a fidelity failure",
+  "confident": true,
+  "skip_scoring": true
  },
  {
   "n": 10,
@@ -108,8 +109,8 @@
   "n": 16,
   "name": "What the board reports",
   "scene": "app-monitor",
-  "basis": "monitor page - proposed, the name does not settle it",
-  "confident": false
+  "basis": "settled by the owner",
+  "confident": true
  },
  {
   "n": 17,
@@ -143,8 +144,8 @@
   "n": 21,
   "name": "What got written",
   "scene": "app-logs",
-  "basis": "proposed: the log page, not settled by the name",
-  "confident": false
+  "basis": "settled by the owner",
+  "confident": true
  },
  {
   "n": 22,
@@ -178,8 +179,8 @@
   "n": 26,
   "name": "A different key",
   "scene": null,
-  "basis": "proposed: app-settings draws a key row; not settled",
-  "confident": false
+  "basis": "rejected by the owner: a trust screen, not the settings page",
+  "confident": true
  },
  {
   "n": 27,
@@ -191,16 +192,16 @@
  {
   "n": 28,
   "name": "The logbook",
-  "scene": "app-logs",
-  "basis": "proposed: the log page",
-  "confident": false
+  "scene": null,
+  "basis": "rejected by the owner: 21 already has app-logs, and one page cannot evidence two screens",
+  "confident": true
  },
  {
   "n": 29,
   "name": "Who may write",
-  "scene": "08-capabilities",
-  "basis": "proposed: the capabilities list",
-  "confident": false
+  "scene": "08-capabilities-gated",
+  "basis": "settled by the owner on the detail scene; gated chosen over refused because the row is about who may write, and the gated page names the token and permission it needs",
+  "confident": true
  },
  {
   "n": 30,
@@ -213,15 +214,15 @@
   "n": 31,
   "name": "Is the software untouched",
   "scene": "recovery-verified",
-  "basis": "proposed: the recovery verification",
-  "confident": false
+  "basis": "settled by the owner",
+  "confident": true
  },
  {
   "n": 32,
   "name": "The claims register",
   "scene": "08-capabilities",
-  "basis": "proposed: the capabilities list",
-  "confident": false
+  "basis": "settled by the owner on the list scene; 29 must stay on the detail scene for the one-to-one rule",
+  "confident": true
  },
  {
   "n": 33,

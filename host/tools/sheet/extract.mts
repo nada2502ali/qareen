@@ -33,7 +33,8 @@ const out = screens.map((s: any) => {
     const walk = (v: any, p: string, depth: number) => {
         if (depth > 6 || v == null) return;
         if (typeof v === 'string') {
-            if (p === 'note' || p.endsWith('.note')) return;
+            // `name` is the sheet's own label for the screen and `note` is prose to us: neither is drawn.
+            if (p === 'note' || p.endsWith('.note') || p === 'name') return;
             strings.push({ path: p, text: v });
             return;
         }
