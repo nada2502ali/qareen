@@ -23,7 +23,11 @@ DEVICE_PINS = {
     "HB_DEV_SX1262": ["radio_cs", "radio_busy", "radio_rst", "radio_dio1"],
     "HB_DEV_PN532": ["i2c_sda", "i2c_scl"],
     "HB_DEV_IR": ["ir_tx", "ir_rx"],
+    # SD depends on the transport the board declares: an SPI card needs a chip select and the three bus lines, an SDMMC
+    # card needs a command line, a clock and its data lines and has no chip select at all. Requiring the SPI set from
+    # every board was making the T-Display-S3 look broken for being wired the way it is wired (Q775).
     "HB_DEV_SD": ["sd_cs", "sd_mosi", "sd_miso", "sd_sclk"],
+    "HB_DEV_SD_SDMMC": ["sd_cmd", "sd_clk", "sd_d0"],
     "HB_DEV_BATTERY": ["batt_adc"],
     "HB_DEV_FUEL_GAUGE": ["i2c_sda", "i2c_scl"],
     "HB_DEV_KEYBOARD": ["kb_sel", "kb_in", "kb_int", "kb_sel_n", "kb_in_n"],
@@ -37,7 +41,10 @@ DEVICE_PINS = {
 # the documentation fields that are not pins at all.
 NON_DEVICE = {"cs", "dc", "sclk", "mosi", "rst", "bl", "user_key", "pwr_en", "radio_sw0", "radio_sw1",
               "swap_xy", "mirror_x", "mirror_y", "invert", "no_reset", "i2c_sda", "i2c_scl", "kb_i2c_addr",
-              "data", "rd", "wr", "keys_doc"}
+              "data", "rd", "wr", "keys_doc", "sd_transport", "sd_cmd", "sd_clk", "sd_d0"}
+
+
+DEVICE_PINS_FIELDS = {p for pins in DEVICE_PINS.values() for p in pins}
 
 
 def main():
@@ -54,6 +61,8 @@ def main():
             if dev in ("HB_DEV_NONE", "0"):
                 continue
             want = DEVICE_PINS.get(dev)
+            if dev == "HB_DEV_SD" and str(m.get("sd_transport", "")).strip() == "sdmmc":
+                want = DEVICE_PINS["HB_DEV_SD_SDMMC"]
             if want is None:
                 print("check_board_pins_complete: %s declares %s, which this check has no pin fields for - add it to "
                       "DEVICE_PINS rather than letting it pass unseen" % (f.name, dev))
@@ -65,8 +74,15 @@ def main():
                 bad += 1
         owned = set()
         for dev in devices:
+            if dev == "HB_DEV_SD" and str(m.get("sd_transport", "")).strip() == "sdmmc":
+                owned.update(DEVICE_PINS["HB_DEV_SD_SDMMC"])
+                continue
             owned.update(DEVICE_PINS.get(dev, []))
         for k in keys:
+            # Q775: a field present with -1 is a pin this board says it does not have, not a claim about a device - the
+            # safe board carries "sd_cs": "-1" precisely to say there is no card. Only a pin with a value is a claim.
+            if k in DEVICE_PINS_FIELDS and str(m[k]).strip() in ("", "-1"):
+                continue
             if k in NON_DEVICE or k in ("id", "name", "doc", "panel_bus", "width", "height", "input", "devices"):
                 continue
             if k not in owned:

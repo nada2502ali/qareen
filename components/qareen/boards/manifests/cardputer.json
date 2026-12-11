@@ -17,7 +17,7 @@
   "rst": "33",
   "bl": "38",
   "input": "HB_INPUT_KEYBOARD_MATRIX",
-  "devices": "HB_DEV_KEYBOARD | HB_DEV_IR | HB_DEV_SD | HB_DEV_BATTERY",
+  "devices": "HB_DEV_KEYBOARD | HB_DEV_SD | HB_DEV_BATTERY",
   "i2c_sda": "2",
   "i2c_scl": "1",
   "sd_cs": "12",

@@ -22,7 +22,6 @@
   "devices": "HB_DEV_SD | HB_DEV_BATTERY",
   "i2c_sda": "18",
   "i2c_scl": "17",
-  "sd_cs": "-1",
   "pwr_en": "15",
   "batt_adc": "4",
   "data": [
@@ -34,5 +33,9 @@
     "46",
     "47",
     "48"
-  ]
+  ],
+  "sd_transport": "sdmmc",
+  "sd_cmd": "13",
+  "sd_clk": "11",
+  "sd_d0": "12"
 }
