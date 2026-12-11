@@ -4063,3 +4063,18 @@ operator can act on it, on the app's own page, not on a summary screen with no r
 The rule this leaves behind: a summary row that needs a second line to be true is the wrong row for that panel.
 Two lines of copy are a layout change on a 170 px panel, not a copy change, and the check that caught it is doing
 exactly the job it was written for.
+
+## 2026-12-11 - the sheet takes ASCII for the breadcrumb separator and the middle dot
+
+The sheet draws breadcrumbs as `QAREEN › RADIO › NFC` and pairs as `PN532 · PRESENT`; the pages draw `>` and `-`. The
+question was whether the pages adopt the sheet's glyphs, and it turned on whether the built font carries them.
+
+Measured, not assumed: the four Montserrat sizes the theme uses (10, 12, 14 and 16, `hb_theme.c:20-27`) carry 62
+codepoints each - the ASCII range - and neither U+203A (the chevron) nor U+00B7 (the middle dot) is among them. So
+adopting the sheet's glyphs means rebuilding the font, and the smallest board projects about 30 KB of headroom:
+flash spent on two punctuation marks is flash not spent on a feature.
+
+Ruled: the sheet takes ASCII. `>` and `-` are the set's own characters from here, for all 35 screens, and the
+comparator scores them literally - which is what makes every breadcrumb line read as a difference until the sheet
+catches up. If a future build has flash to spare, the decision is reopened by rebuilding the font, not by drawing
+characters the font cannot carry.

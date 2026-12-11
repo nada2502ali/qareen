@@ -17,6 +17,7 @@ are different problems.
     python3 host/tools/sheet/compare.py --spec /tmp/sheet/spec.json --render /tmp/hb-render --board t-embed
 """
 import argparse
+import re
 import json
 import os
 import sys
@@ -49,12 +50,26 @@ def page_strings(render, board, scene):
     return [t.get("t", "") for t in d.get("texts", []) if t.get("t")]
 
 
+# The status strip is not scored at all. It is drawn from the build's own state rather than from the sheet's composition:
+# the simulator says SIMULATED where a device says NO SCOPE, an unsynced clock says --:-- where the sheet drew a time, and
+# the battery is whatever the stub reports. The exclusion is named in every table rather than kept as an expected-difference
+# list, because a named exclusion is a statement about the instrument and an entry in an expected list is a statement about
+# the page - and the two get confused the first time somebody wants a red to go away.
+CHROME = re.compile(r"^(--:--|\d{1,2}:\d{2}|\d{1,3}%|SIM|SIMULATED|NO SCOPE|SCOPE|UNPROVEN|UNPROV)$")
+
+
+def is_chrome(s):
+    return bool(CHROME.match(s.strip()))
+
+
 def compare(sheet_strings, drawn):
     """The three readings, as lists of strings rather than counts."""
     drawn_set = set(drawn)
     sheet_set = set(sheet_strings)
-    missing = [s for s in sheet_strings if s not in drawn_set]
-    extra = [s for s in drawn if s not in sheet_set]
+    missing = [s for s in sheet_strings if s not in drawn_set and not is_chrome(s)]
+    extra = [s for s in drawn if s not in sheet_set and not is_chrome(s)]
+    chrome = [s for s in sheet_strings if s not in drawn_set and is_chrome(s)] + \
+             [s for s in drawn if s not in sheet_set and is_chrome(s)]
     # Order: the sheet's own order is the order it lists them; the page's is the order it drew them. A pair whose
     # relative order differs is an element that moved, and naming the pair is more use than a distance.
     moved = None
@@ -64,7 +79,7 @@ def compare(sheet_strings, drawn):
         if common_sheet[i] != common_page[i]:
             moved = (common_sheet[i], common_page[i])
             break
-    return missing, extra, moved
+    return missing, extra, moved, chrome
 
 
 def selftest():
@@ -80,25 +95,25 @@ def selftest():
     sheet = ["ALPHA", "BRAVO", "CHARLIE"]
     page = ["ALPHA", "BRAVO", "CHARLIE"]
 
-    missing, extra, moved = compare(sheet, page)
+    missing, extra, moved, _chrome = compare(sheet, page)
     if missing or extra or moved:
         print("selftest: an identical pair was reported as different: %r %r %r" % (missing, extra, moved))
         fail = 1
 
     planted_sheet = ["ALPHA", "BRAVO", "CHARLIE-Z"]
-    missing, extra, moved = compare(planted_sheet, page)
+    missing, extra, moved, _chrome = compare(planted_sheet, page)
     if "CHARLIE-Z" not in missing or "CHARLIE" not in extra:
         print("selftest: a string planted in the sheet was not named in both directions: %r %r" % (missing, extra))
         fail = 1
 
     planted_page = ["ALPHA", "BRAVO", "CHARLIE-Q"]
-    missing, extra, moved = compare(sheet, planted_page)
+    missing, extra, moved, _chrome = compare(sheet, planted_page)
     if "CHARLIE" not in missing or "CHARLIE-Q" not in extra:
         print("selftest: a string planted in the page was not named in both directions: %r %r" % (missing, extra))
         fail = 1
 
     reordered = ["BRAVO", "ALPHA", "CHARLIE"]
-    missing, extra, moved = compare(sheet, reordered)
+    missing, extra, moved, _chrome = compare(sheet, reordered)
     if moved is None:
         print("selftest: a moved pair was not named")
         fail = 1
@@ -151,10 +166,10 @@ def main():
             if drawn is None:
                 row["boards"][board] = {"state": "no frame"}
                 continue
-            missing, extra, moved = compare(sheet_strings, drawn)
+            missing, extra, moved, chrome = compare(sheet_strings, drawn)
             row["boards"][board] = {
                 "state": "match" if not (missing or extra or moved) else "differ",
-                "missing": missing, "extra": extra, "moved": moved,
+                "missing": missing, "extra": extra, "moved": moved, "chrome": chrome,
             }
         rows.append(row)
 
@@ -174,12 +189,14 @@ def main():
           % (len(rows), len(same), len(differ), len(nopage), len(gap), ", ".join(boards),
              ", ".join(sorted(c[:8] for c in COMMITS)) or "no commit stamped"))
     print("placement: order only (the sheet carries no coordinates, so a row that moves without changing order is not reported)")
+    excluded = sorted({s for r in rows for b in r["boards"].values() for s in b.get("chrome", [])})
+    print("not scored: status strip%s" % (" (%s)" % ", ".join(repr(s) for s in excluded) if excluded else ""))
     for r in differ:
         for board, b in r["boards"].items():
             if b["state"] != "differ":
                 continue
-            print("  %2d %-34s %-12s %d missing, %d extra%s"
-                  % (r["n"], r["name"][:34], board, len(b["missing"]), len(b["extra"]),
+            print("  %2d %-34s %-12s %d missing, %d extra, %d chrome%s"
+                  % (r["n"], r["name"][:34], board, len(b["missing"]), len(b["extra"]), len(b.get("chrome", [])),
                      ", moved %r -> %r" % b["moved"] if b["moved"] else ""))
             for s in b["missing"][:3]:
                 print("        sheet has, page does not: %r" % s)
