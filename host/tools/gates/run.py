@@ -188,8 +188,10 @@ def main():
     f_ = [c["name"] for c in counted if c["state"] == "FAILED"]
     u = [c["name"] for c in counted if c["state"] == "UNRUN"]
     notrun = [n for n, _ in part if n not in done]
-    print("gates: %d in the set, at tree %s; %d green, %d failed, %d UNRUN, %d not reached%s"
-          % (len(part), here, len(g), len(f_), len(u), len(notrun),
+    # The read count is in the summary line itself, not only in the partial-run message: a green claim has to state how
+    # many gates were actually read, because "gates green" gets quoted and "44 of 110" does not.
+    print("gates: %d in the set, at tree %s; READ %d of %d; %d green, %d failed, %d UNRUN, %d not reached%s"
+          % (len(part), here, len(g) + len(f_) + len(u), len(part), len(g), len(f_), len(u), len(notrun),
              ((" - failed: " + ", ".join(f_)) if f_ else "")
              + ((" - UNRUN: " + ", ".join(u)) if u else "")
              + ((" - not reached: " + ", ".join(notrun)) if notrun else "")))

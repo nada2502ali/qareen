@@ -4125,3 +4125,13 @@ Two lines on that screen are copy decisions with their reasoning, and they are t
 permissions at their default and that default is a grant (Q734); PIN SET says "the PIN store did not answer" / "the console
 runs unlocked until it does", which is the most unpleasant line on the screen and is the only place the owner would find out.
 Neither is softened later without this paragraph being answered first.
+
+## 2026-12-11 - a red callers gate is the checker being right
+
+Two temptations, both wrong, and both of them showed up in one commit. Adding a function whose only caller is on another
+branch left three definitions with no caller: the fix is to land the caller or leave the function with the branch that uses
+it, not to write a call site so a checker goes quiet. An invented caller is a lie a grep cannot catch, and an API on a branch
+with no user on main is a second copy waiting to drift.
+
+Ruled: a definition lives where its caller lives. When the callers gate is red, the answer is one of those two, never a
+placeholder call and never an entry on a baseline list.

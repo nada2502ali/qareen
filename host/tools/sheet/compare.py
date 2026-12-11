@@ -36,6 +36,9 @@ def load(path, what):
 COMMITS = set()
 
 
+HAS_FIELDS = False
+
+
 def page_strings(render, board, scene):
     """The page's drawn strings and its own named numbers, from one frame record."""
     path = os.path.join(render, board, scene + ".layout")
@@ -53,6 +56,9 @@ def page_strings(render, board, scene):
     # order reading a statement about the page rather than about the builder's call order.
     drawn = [t for t in d.get("texts", []) if t.get("t")]
     drawn.sort(key=lambda t: (t.get("y1", 0), t.get("x1", 0)))
+    global HAS_FIELDS
+    if "fields" in d:
+        HAS_FIELDS = True
     return [t["t"] for t in drawn], dict(d.get("fields") or {})
 
 
@@ -187,6 +193,7 @@ def main():
     boards = args.board or ["t-embed", "t-display-s3"]
 
     rows = []
+    counts_unscored = []
     for m in mapping:
         n = m["n"]
         s = spec.get(n)
@@ -209,7 +216,14 @@ def main():
                 continue
             drawn, fields = page
             missing, extra, moved, chrome = compare(sheet_strings, drawn)
-            missing_fields, mock = score_counts(s.get("counts", {}), fields)
+            # A tree that carries no page-field block cannot answer any count, and reporting every count as a missing
+            # field would turn "this instrument cannot see" into "the page does not have it" - a full column of red that
+            # means nothing, produced by the tool rather than by the tree. The counts are refused, in words, instead.
+            if s.get("counts") and not fields and not HAS_FIELDS:
+                missing_fields, mock = [], []
+                counts_unscored.append("no page-field block in this tree's records")
+            else:
+                missing_fields, mock = score_counts(s.get("counts", {}), fields)
             row["boards"][board] = {
                 "state": "match" if not (missing or extra or moved or missing_fields) else "differ",
                 "missing": missing, "extra": extra, "moved": moved, "chrome": chrome,
@@ -243,6 +257,9 @@ def main():
                    for r in rows for b in r["boards"].values() for m in b.get("mock", [])})
     print("not scored: sheet mock state%s" % (" (%s)" % ", ".join(mock) if mock else ""))
     nofield = [(r["n"], board, f) for r in rows for board, b in r["boards"].items() for f in b.get("missing_fields", [])]
+    if counts_unscored:
+        print("counts: NOT SCORED - %s. The sheet carries counts this tree cannot answer, and every one of them would "
+              "read as a missing field; the tree, not the page, is what is missing here." % counts_unscored[0])
     print("counts: %d scored field to field, %d with no page field%s"
           % (sum(len(b.get("mock", [])) + len(b.get("missing_fields", [])) for r in rows for b in r["boards"].values()) - len(nofield),
              len(nofield), (" (%s)" % ", ".join("%d %s %s" % x for x in nofield[:6])) if nofield else ""))
