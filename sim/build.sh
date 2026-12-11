@@ -43,8 +43,21 @@ fi
 # The commit this module comes from, and whether the tree was dirty when it was built. Both are baked in, so a
 # module can always answer what it is: qareen_build() returns this string.
 id=$(git rev-parse --short=12 HEAD 2>/dev/null || echo unknown)
-if [ -n "$(git status --porcelain 2>/dev/null)" ]; then
-    id="$id-dirty"
+# Q707: the stamp says which commit the module is a build of, and a module built from a tree with changes in it is not a
+# build of any commit. It used to say so by appending -dirty and shipping anyway, which is how 8334faec720e-dirty reached
+# the published site: this script's own outputs under site/sim make the tree dirty, so the second build in a row was always
+# stamped dirty and committed with the rest. Two things, separated: a tree dirty only in the paths this script writes is not
+# a dirty build and is stamped clean; a tree dirty anywhere the module is built from is refused, naming the files.
+own_outputs=":(exclude)site/sim"
+dirty=$(git status --porcelain -- . "$own_outputs" 2>/dev/null)
+if [ -n "$dirty" ]; then
+    {
+        echo "build.sh: refusing to build - this tree has changes the module would be built from:"
+        printf '%s\n' "$dirty" | sed 's/^/  /'
+        echo "  A module built here would claim to be $id and would not be. Commit, stash, or build from a clean worktree."
+        echo "  Only site/sim, the files this script writes, is allowed to be modified."
+    } >&2
+    exit 2
 fi
 
 # The native renderer's main() is not the module's entry point; sim/qareen_sim.c is. Everything else is shared, so
