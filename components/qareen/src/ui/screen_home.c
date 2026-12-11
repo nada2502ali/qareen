@@ -597,6 +597,16 @@ int hb_sheet_foot_h(void) { return LC_FOOT_H; }
 static int16_t s_sheet_w;   /* the page width the last begin() measured, so a row can place its value column */
 static lv_obj_t *s_sheet_page;   /* the page the template is drawing into, so a rebuild replaces it rather than stacking */
 
+/* The list's pitch: every row and every section is this tall, and the body region is a whole number of them. The drawing's
+ * list is a column of equal rows, and a region that ends mid-row draws a line of text cut in half at the fold - which is
+ * what the layout check fails as "visible 1px is not whole 9px lines". Equal rows and a rounded region mean the fold
+ * always lands between two rows. */
+static int16_t sheet_row_h(void)
+{
+    return (int16_t)(hb_font_for_cell(7)->line_height + hb_font_for_cell(5)->line_height + 8);
+}
+static int16_t sheet_pitch(void) { return (int16_t)(sheet_row_h() + 2); }
+
 /* The page can be deleted by the shell as well as by the next build - it is a hosted page, and a transition removes it -
  * so the pointer above is cleared when the object goes, not only when this file replaces it. Without that, the next
  * build deleted a page that was already gone. */
@@ -632,6 +642,8 @@ void hb_sheet_page_begin(hb_sheet_page_t *pg, lv_obj_t *parent, const char *crum
     pg->page = page; pg->w = W; pg->h = H;
     pg->body_y = top;
     pg->body_h = (int16_t)(bot > top ? bot - top : 0);
+    /* Rounded down to the list's pitch, so no row is ever cut by the region's bottom edge. */
+    if (pg->body_h > sheet_pitch()) pg->body_h = (int16_t)((pg->body_h / sheet_pitch()) * sheet_pitch());
     lv_obj_t *b = lv_obj_create(page);
     lv_obj_remove_style_all(b);
     lv_obj_set_pos(b, 0, top);
@@ -665,10 +677,13 @@ void hb_sheet_page_foot(hb_sheet_page_t *pg, const char *const *acts, const uint
 
 lv_obj_t *hb_sheet_section(lv_obj_t *body, const char *t)
 {
-    lv_obj_t *l = hb_label(body, t, HB_C_TXT2, hb_font_for_cell(5));
-    lv_obj_set_style_pad_top(l, 6, 0);
-    lv_obj_set_style_pad_left(l, 2, 0);
-    return l;
+    lv_obj_t *box = lv_obj_create(body);
+    lv_obj_remove_style_all(box);
+    lv_obj_set_size(box, lv_pct(100), sheet_row_h());
+    lv_obj_clear_flag(box, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_t *l = hb_label(box, t, HB_C_TXT2, hb_font_for_cell(5));
+    lv_obj_set_pos(l, 2, (lv_coord_t)(sheet_row_h() - 2 - hb_font_for_cell(5)->line_height));
+    return box;
 }
 
 /* The row's plate is page_row's fill, the same one the sheet's pages already use: the focused ink is inherited from
@@ -720,19 +735,14 @@ lv_obj_t *hb_sheet_row(lv_obj_t *body, const char *t, const char *d, const char 
     /* The row's height comes from the labels LVGL actually laid out, not from the fonts' line heights: a panel whose
      * face is taller than its nominal cell drew the line under the name clipped by the row, which is a sentence cut in
      * half rather than a row that is a few pixels short. */
-    lv_obj_t *r = sheet_row_plate(body, (int16_t)(nf->line_height + (d ? df->line_height : 0) + 8));
+    const int16_t h = sheet_row_h();
+    lv_obj_t *r = sheet_row_plate(body, h);
     lv_obj_t *lab = hb_label(r, t, HB_C_TXT, nf);
     lv_obj_set_pos(lab, 5, 2);
-    lv_obj_update_layout(lab);
-    const int16_t name_h = (int16_t)lv_obj_get_height(lab);
-    int16_t h = (int16_t)(name_h + 6);
     if (d) {
         lv_obj_t *dl = hb_label(r, d, HB_C_TXT2, df);
-        lv_obj_set_pos(dl, 5, (lv_coord_t)(2 + name_h));
-        lv_obj_update_layout(dl);
-        h = (int16_t)(2 + name_h + lv_obj_get_height(dl) + 4);
+        lv_obj_set_pos(dl, 5, (lv_coord_t)(2 + nf->line_height));
     }
-    lv_obj_set_height(r, h);
     if (v) {
         const int16_t vw = (int16_t)hb_text_w(v, df);
         const int16_t x = (int16_t)(s_sheet_w - 10 - 5 - vw);
@@ -750,21 +760,16 @@ lv_obj_t *hb_sheet_row(lv_obj_t *body, const char *t, const char *d, const char 
 lv_obj_t *hb_sheet_row_switch(lv_obj_t *body, const char *t, const char *d, bool on, lv_event_cb_t cb, void *ud)
 {
     const lv_font_t *nf = hb_font_for_cell(7), *df = hb_font_for_cell(5);
-    lv_obj_t *r = sheet_row_plate(body, (int16_t)(nf->line_height + (d ? df->line_height : 0) + 8));
+    const int16_t h = sheet_row_h();
+    lv_obj_t *r = sheet_row_plate(body, h);
     lv_obj_add_flag(r, LV_OBJ_FLAG_CLICKABLE);
     if (cb) lv_obj_add_event_cb(r, cb, LV_EVENT_CLICKED, ud);
     lv_obj_t *lab = hb_label(r, t, HB_C_TXT, nf);
     lv_obj_set_pos(lab, 5, 2);
-    lv_obj_update_layout(lab);
-    const int16_t name_h = (int16_t)lv_obj_get_height(lab);
-    int16_t h = (int16_t)(name_h + 6);
     if (d) {
         lv_obj_t *dl = hb_label(r, d, HB_C_TXT2, df);
-        lv_obj_set_pos(dl, 5, (lv_coord_t)(2 + name_h));
-        lv_obj_update_layout(dl);
-        h = (int16_t)(2 + name_h + lv_obj_get_height(dl) + 4);
+        lv_obj_set_pos(dl, 5, (lv_coord_t)(2 + nf->line_height));
     }
-    lv_obj_set_height(r, h);
     /* The drawing's switch: a pill with the knob at the end it is on. A word would be a second way to say the same
      * thing and the sheet draws the switch, so the switch is what the row carries. */
     const int16_t pw = 22, ph = 10;
