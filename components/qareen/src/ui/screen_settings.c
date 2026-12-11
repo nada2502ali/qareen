@@ -246,12 +246,9 @@ void hb_screen_settings_build(lv_obj_t *parent)
          * was drawn and was swept while no person could reach it. The value is the tree's own words for the lock's
          * state, and the press is a SET that opens the pad. */
         const bool pinset = hb_lock_is_set();
-        lv_obj_t *r = hb_sheet_row(body, "CONSOLE PIN", "4 digits, on device", pinset ? "PIN set" : NULL,
-                                   HB_C_OK, !pinset);
+        lv_obj_t *r = hb_sheet_row(body, "CONSOLE PIN", "4 digits, on device", pinset ? "PIN set" : "SET",
+                                   pinset ? HB_C_OK : HB_C_CYAN, !pinset);
         if (!pinset) {
-            lv_obj_t *set = hb_label(r, "SET", HB_C_CYAN, hb_font_for_cell(5));
-            lv_obj_set_pos(set, (lv_coord_t)(hb_sheet_page_width() - 10 - 5 - hb_text_w("SET", hb_font_for_cell(5))),
-                           (lv_coord_t)((lv_obj_get_height(r) - 2 - hb_font_for_cell(5)->line_height) / 2));
             lv_obj_add_flag(r, LV_OBJ_FLAG_CLICKABLE);
             lv_obj_add_event_cb(r, lock_set_cb, LV_EVENT_CLICKED, NULL);
             remember(r);
