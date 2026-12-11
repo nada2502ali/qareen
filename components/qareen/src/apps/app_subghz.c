@@ -217,9 +217,17 @@ static void band_fill(void)
         lv_obj_set_pos(cpl, M, cap_y);
     }
 
-    /* Q713: the drawing has no BACK row on this page - the footer's exit cell names the gesture and is the page's
-     * back, and a row saying the same thing is the second control the owner's rule forbids. */
-    (void)row_y;
+    if (tall) {
+        lv_obj_t *back = page_row(s_band, plot_w, row_h);
+        lv_obj_set_pos(back, M, row_y);
+        lv_obj_add_flag(back, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_t *blb = hb_label(back, "BACK", HB_C_TXT, nf);
+        lv_obj_set_pos(blb, 5, (lv_coord_t)((row_h - 2 - nf->line_height) / 2));
+        lv_obj_add_event_cb(back, back_cb, LV_EVENT_CLICKED, NULL);
+        hb_ui_mark_back(back, "row");
+        lv_group_t *g = hb_ui_group();
+        if (g) lv_group_add_obj(g, back);
+    }
 
     /* The sheet's footer for this page is EXIT / NO RECEIVE / TURN TUNE. TURN TUNE would promise a tune this build
      * cannot perform - there is no call that sets the part - and a footer is read as instructions, so the cell says
@@ -395,8 +403,16 @@ static void gauge_fill(void)
         if (s_on_gauge) lv_group_focus_obj(sr);
     }
 
-    /* Q713: no BACK row on the gauge either: the footer's exit cell is the back. */
-    (void)back_y;
+    if (tall) {
+        lv_obj_t *back = page_row(s_gauge, (lv_coord_t)(W - 2 * M), row_h);
+        lv_obj_set_pos(back, M, back_y);
+        lv_obj_add_flag(back, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_t *blb = hb_label(back, "BACK", HB_C_TXT, nf);
+        lv_obj_set_pos(blb, 5, (lv_coord_t)((row_h - 2 - nf->line_height) / 2));
+        lv_obj_add_event_cb(back, back_cb, LV_EVENT_CLICKED, NULL);
+        hb_ui_mark_back(back, "row");
+        if (g) lv_group_add_obj(g, back);
+    }
 
     /* The sheet's footer for this page is EXIT / NO SEND / TURN TUNE. NO SEND stays: this app has no transmit path
      * and the sheet says so. The press cell names the press the page actually has - the step row - and the turn cell

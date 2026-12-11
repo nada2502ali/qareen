@@ -3636,7 +3636,7 @@ int main(int argc, char **argv)
         const lv_font_t *df = hb_font_for_cell(7), *nf = hb_font_for_cell(8);
         const uint32_t *fb = hb_host_display_fb();
         int fails = 0;
-        for (int variant = 0; variant < 7; variant++) {
+        for (int variant = 0; variant < 6; variant++) {
             lv_obj_clean(g_page);
             lv_group_t *grp = hb_ui_group();
             if (grp) {
@@ -3649,9 +3649,7 @@ int main(int argc, char **argv)
             lv_obj_t *row = lv_obj_create(g_page);
             lv_obj_remove_style_all(row);
             lv_obj_set_size(row, 160, h);
-            const int16_t foot_h = (int16_t)hb_sheet_foot_h();
-            const int16_t row_y = (variant == 6) ? (int16_t)(H - foot_h - 22) : 100;
-            lv_obj_set_pos(row, 5, row_y);
+            lv_obj_set_pos(row, 5, 100);
             lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
             lv_obj_add_flag(row, LV_OBJ_FLAG_CLICKABLE);
             lv_obj_set_style_border_width(row, 1, 0);
@@ -3674,13 +3672,6 @@ int main(int argc, char **argv)
             lv_obj_set_style_text_color(name, lv_color_hex(HB_C_TXT), 0);
             lv_obj_set_style_text_color(caret, lv_color_hex(HB_C_BLUE), 0);
             if (variant != 3 && grp) { lv_group_add_obj(grp, row); lv_group_focus_obj(row); }
-            if (variant == 6) {
-                /* the page's own composition: the sheet footer drawn under the row, which is the one thing the six
-                 * earlier variants did not have */
-                const char *acts[3] = { hb_sheet_back_word(), "PRESS POLL", hb_sheet_turn_word() };
-                const uint32_t cols[3] = { HB_C_TXT2, HB_C_BLUE, HB_C_TXT2 };
-                hb_sheet_footer_back(g_page, 170, (int16_t)(H - foot_h), acts, cols, 3, df);
-            }
             settle(120);
             lv_obj_update_layout(g_page);
             lv_area_t ra, na;
