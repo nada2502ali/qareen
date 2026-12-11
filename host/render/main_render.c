@@ -2717,6 +2717,23 @@ int main(int argc, char **argv)
         if (a->perms) hb_perm_grant(a->perms);
         lv_group_t *g = hb_ui_group();
         printf("group objects before: %u\n", (unsigned)lv_group_get_obj_count(g));
+        if (getenv("HB_BACKFOCUS_LIST")) {
+            const unsigned nb = lv_group_get_obj_count(g);
+            for (unsigned i = 0; i < nb; i++) {
+                lv_obj_t *o = lv_group_get_obj_by_index(g, i);
+                if (!o) continue;
+                lv_area_t a;
+                lv_obj_get_coords(o, &a);
+                const char *txt = "";
+                if (lv_obj_check_type(o, &lv_label_class)) txt = lv_label_get_text(o);
+                else if (lv_obj_get_child_count(o) > 0) {
+                    lv_obj_t *c0 = lv_obj_get_child(o, 0);
+                    if (c0 && lv_obj_check_type(c0, &lv_label_class)) txt = lv_label_get_text(c0);
+                }
+                printf("before[%u] visible=%d at %d,%d..%d,%d '%s'\n", i, (int)focus_visible(o),
+                       (int)a.x1, (int)a.y1, (int)a.x2, (int)a.y2, txt ? txt : "");
+            }
+        }
         hb_ui_open_app(argv[2]);
         settle(400);
         printf("page after open: '%s'\n", hb_ui_current_app());
@@ -2734,6 +2751,21 @@ int main(int argc, char **argv)
                 if (o && focus_visible(o)) visible++;
             }
             printf("group after back: %u objects, %u visible\n", total, visible);
+            /* Q711: the sentence above says the page that was left is still in the cycle, which is an inference from
+             * two numbers. HB_BACKFOCUS_LIST prints what the cycle actually holds, so the claim is made from the
+             * objects and not from the count. */
+            if (getenv("HB_BACKFOCUS_LIST")) {
+                for (unsigned i = 0; i < total; i++) {
+                    lv_obj_t *o = lv_group_get_obj_by_index(g, i);
+                    if (!o) continue;
+                    lv_area_t a;
+                    lv_obj_get_coords(o, &a);
+                    printf("group[%u] visible=%d at %d,%d..%d,%d clickable=%d scrollable=%d\n", i,
+                           (int)focus_visible(o), (int)a.x1, (int)a.y1, (int)a.x2, (int)a.y2,
+                           (int)lv_obj_has_flag(o, LV_OBJ_FLAG_CLICKABLE),
+                           (int)lv_obj_has_flag(o, LV_OBJ_FLAG_SCROLLABLE));
+                }
+            }
         }
         /* What the encoder's click does to whatever holds the focus. A press on the launcher opens a
          * tile; a press on a row of the page that was left is the same event delivered to a widget on a
