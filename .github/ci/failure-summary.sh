@@ -35,8 +35,15 @@ tail80=$(tail -80 "$last")
 # workflow command from stdout, so these go to stdout and not into the summary file.
 esc() { printf '%s' "$1" | sed -e 's/%/%25/g' -e 's/\r//g'; }
 echo "::error::step $name exited $rc running: $(esc "$cmd")"
+# The last lines are the end of the story; the line that says why is often much earlier, so every
+# line the log marks as an error goes out too. Eight annotations is what a reader can take, and the
+# two sets together have been enough for every failure so far - when they are not, this is the place
+# to widen, not the place to guess.
 tail -8 "$last" | while IFS= read -r line; do
   [ -n "$line" ] || continue
+  echo "::error::$(esc "$line")"
+done
+grep -nE '(error:|Error [0-9]|FAILED|failed:|undefined reference)' "$last" | head -6 | while IFS= read -r line; do
   echo "::error::$(esc "$line")"
 done
 
