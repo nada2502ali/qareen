@@ -49,6 +49,12 @@ def main():
     ap.add_argument("--target", default="t-embed-cc1101")
     ap.add_argument("--key-id", type=int, default=1)   # HB_KEY_MANIFEST_DEV
     ap.add_argument("--image-bytes", type=int, default=4096)
+    # The tree already carries a test key for exactly this job (host/tests/fixtures/test-only-manifest-signing.key.pem),
+    # and a fixture that generates a new key tests the store's ability to carry one rather than the boot check. Use the
+    # key the tree has unless a fresh one is asked for.
+    _tree_key = pathlib.Path(__file__).resolve().parents[2] / "host/tests/fixtures/test-only-manifest-signing.key.pem"
+    ap.add_argument("--key", default=str(_tree_key),
+                    help="a PEM private key to sign with; --generate makes a new one")
     a = ap.parse_args()
 
     try:
@@ -69,7 +75,11 @@ def main():
     man = encode(a.target, digest, a.image_bytes, a.key_id)
     (root / "manifest.bin").write_bytes(man)
 
-    key = ec.generate_private_key(ec.SECP256R1())
+    key_path = pathlib.Path(a.key)
+    if a.key and key_path.exists():
+        key = serialization.load_pem_private_key(key_path.read_bytes(), password=None)
+    else:
+        key = ec.generate_private_key(ec.SECP256R1())
     (root / "fixture-key.pem").write_bytes(key.private_bytes(
         encoding=serialization.Encoding.PEM,
         format=serialization.PrivateFormat.PKCS8,
