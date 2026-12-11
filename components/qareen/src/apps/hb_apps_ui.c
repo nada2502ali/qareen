@@ -731,7 +731,12 @@ bool hb_app_forward_press(void)
 {
     lv_group_t *g = hb_ui_group();
     lv_obj_t *f = g ? lv_group_get_focused(g) : NULL;
-    return forward_to_action(f);
+    if (forward_to_action(f)) return true;
+    /* Q715: nothing on the page took the press. A page that has no clickable member still answers it - the terminal
+     * does, with the commands list - so a press is never silent (Q706) and never needs a row drawn only to be pressed. */
+    const hb_app_t *a = hb_app_find(hb_ui_current_app());
+    if (a && a->press) return a->press();
+    return false;
 }
 
 static void body_make_reachable(lv_obj_t *body)

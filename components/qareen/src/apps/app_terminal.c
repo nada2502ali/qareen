@@ -181,8 +181,6 @@ static void help_cb(lv_event_t *e) { (void)e; run("help"); }
  * when the page opens, and Enter runs what it holds through the same dispatcher the chips use - so a typed command
  * is the same command, with the same permission check, as a pressed one. */
 static lv_obj_t *s_in;
-/* Q722: the row that stands in the field's place on a board where no character can arrive. */
-static lv_obj_t *s_row;
 
 /* The harness drives the field a person types into, so the record the dispatcher writes is measured from the
  * page's own act rather than from a string in the source. */
@@ -269,7 +267,20 @@ static lv_obj_t *view(lv_obj_t *parent)
     lv_obj_set_flex_flow(body, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(body, 2, 0);
     lv_obj_move_to_index(p, 0);
-    s_out = lv_label_create(body);
+    /* Q715: the output is a region, not a label in the column. A label in a flex column takes its content's height, so
+     * the box was 255 px (17 lines) inside a body that showed 68 of them, the cut fell mid-line, and whatever came after
+     * it was pushed below the fold. The region takes the space the rest of the page leaves and scrolls inside it, so a
+     * hundred lines of output cannot push anything out again. */
+    lv_obj_t *outbox = lv_obj_create(body);
+    lv_obj_remove_style_all(outbox);
+    lv_obj_set_width(outbox, lv_pct(100));
+    lv_obj_set_flex_grow(outbox, 1);
+    lv_obj_set_flex_flow(outbox, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_all(outbox, 0, 0);
+    lv_obj_add_flag(outbox, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scroll_dir(outbox, LV_DIR_VER);
+    lv_obj_set_style_bg_opa(outbox, LV_OPA_TRANSP, 0);
+    s_out = lv_label_create(outbox);
     lv_obj_set_width(s_out, lv_pct(100));
     lv_label_set_long_mode(s_out, LV_LABEL_LONG_WRAP);
     hb_theme_label(s_out, HB_C_CYAN, hb_fonts()->f_xs);
@@ -300,12 +311,35 @@ static lv_obj_t *view(lv_obj_t *parent)
     } else {
         /* What the board can do, in the row the field would have taken, and a press on it lists the commands: a
          * press that does nothing is what Q706 closed, and it stays closed on every board. */
+        /* No row: a control that exists only to be pressed is a control that can end up below the fold, which is what
+         * this page did. The page answers the press itself (APP.press), and this line says what the input is. It is a
+         * label, so it can never be an unreachable control, and it costs the output one line instead of a row. */
+        /* No row and no footer line. Measured: the body on the 170 px panels is 68 px, a footer that says what the input
+         * is wraps to two lines there (30 px) and leaves 12 px of output - under one line, which is the chrome defect
+         * named in Q715's row rather than something to round away. The bar's COMMANDS chip is already on the page and is
+         * reachable, and the press is answered by APP.press, so nothing is lost by not spending the line. */
         s_in = NULL;
-        s_row = hb_button(body, "list commands", HB_C_BLUE, help_cb, NULL);
-        /* The row is the page's whole input on this board, so it takes the width the field would have had rather than
-         * the width its own words need: a button wider than the panel is a row that runs off the glass. */
-        if (s_row) lv_obj_set_width(s_row, lv_pct(100));
-        if (s_row) lv_group_add_obj(hb_ui_group(), s_row);
+    }
+
+    /* Q715: the region's height is derived from the box it lives in, in whole lines, before the fit measures the page.
+     * Measured the other way round the fit saw a region flexed to its content (255 px of label in a 68 px body),
+     * recorded the body as having drawn no row, and the number it wrote described a page that was never drawn. */
+    {
+        const int32_t lh = hb_fonts()->f_xs->line_height;
+        const int32_t gap = (int32_t)lv_obj_get_style_pad_row(body, 0);
+        const int32_t kids = s_in ? 2 : 1;
+        lv_obj_update_layout(body);
+        const int32_t inner = (int32_t)lv_obj_get_height(body)
+                              - (int32_t)lv_obj_get_style_pad_top(body, 0)
+                              - (int32_t)lv_obj_get_style_pad_bottom(body, 0);
+        const int32_t room = inner - (s_in ? in_h : 0) - gap * kids;
+        /* A region that cannot show one whole line of its own output is a panel with too much chrome above it, and the
+         * frame says so instead of the arithmetic rounding it to nothing and the page drawing an empty box. */
+        const int32_t whole = lh > 0 && room >= lh ? (room / lh) * lh : (room > 0 ? room : 0);
+        lv_obj_set_flex_grow(outbox, 1);
+        lv_obj_set_size(outbox, lv_pct(100), (lv_coord_t)whole);
+        lv_obj_set_style_max_height(outbox, (lv_coord_t)whole, 0);
+        lv_obj_update_layout(body);
     }
 
     s_buf[0] = 0;
@@ -319,13 +353,22 @@ static lv_obj_t *view(lv_obj_t *parent)
     if (s_in) {
         lv_group_focus_obj(s_in);
         lv_group_set_editing(hb_ui_group(), true);
-    } else if (s_row) {
-        lv_group_focus_obj(s_row);
     }
     return p;
 }
 
+/* Q715: what a press on this page does when it reached no control - the terminal's own answer, which is the command
+ * list. It is the same dispatcher the field and the chip use, so the press is permission-checked and logged like any
+ * other command. */
+static bool terminal_press(void)
+{
+    if (s_in) return false;   /* a board with a field answers presses through the field */
+    run("help");
+    return true;
+}
+
 static const hb_app_t APP = {
+    .press = terminal_press,
     .id = "terminal", .name = "Terminal", .summary = "HB shell with permission-checked commands",
     .cat = HB_CAT_SYSTEM, .perms = HB_PERM_SYS_ADMIN, .icon = "terminal", .view = view,
 };

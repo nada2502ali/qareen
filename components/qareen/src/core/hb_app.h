@@ -16,6 +16,10 @@ typedef struct hb_app {
     void (*stop)(void);
     void (*tick)(uint32_t dt_ms);
     lv_obj_t *(*view)(lv_obj_t *parent);   // builds the application screen
+    /* Q715: a press that reached no action on this page. A page with no clickable member - the terminal on a board
+     * where no character can arrive - still has to answer a press, and the answer is the page's own. Returns true when
+     * it did something, so the input layer can say a press was answered rather than swallowed. */
+    bool (*press)(void);
 } hb_app_t;
 
 hb_result_t hb_app_register(const hb_app_t *app);
