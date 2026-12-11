@@ -100,6 +100,15 @@ static hb_log_entry_t *ring_push_locked(hb_log_level_t lvl, const char *tag, con
 
 void hb_log_init(void)
 {
+    /* Q708: init is where the path is named, so it is where the directory that holds it is made. The writer makes it on
+     * every attempt too (Q579), but a clear that arrives before the first write opened "w" under a directory that did not
+     * exist yet, so the first frame of a run truncated nothing and said it had. */
+    {
+        const char *root = hb_hal_storage_root();
+        char dir[192];
+        snprintf(dir, sizeof dir, "%s/logs", root);
+        mkdir(dir, 0777);
+    }
     snprintf(s_log_file, sizeof s_log_file, "%s/logs/system.log", hb_hal_storage_root());
     snprintf(s_log_file1, sizeof s_log_file1, "%s.1", s_log_file);
     s_lock = xSemaphoreCreateMutex();

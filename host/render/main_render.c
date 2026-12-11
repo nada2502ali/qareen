@@ -1571,6 +1571,10 @@ static void focus_report(const char *what, lv_obj_t *f)
  * with the harness failed with "preparing /tmp/hb-auth-record-card failed" and "no temp root" - an environmental
  * failure that reads exactly like a code failure. The volume is removed at exit now, so a run leaves nothing behind. */
 static char s_card_root[96];
+/* Q708: the scene loop forks, and a child inherits both this string and the atexit handler that removes it - so the
+ * first scene to exit deleted the volume the next scene was about to log into, and every later open under it failed
+ * with ENOENT. The tree belongs to the process that made it. */
+static pid_t s_card_owner;
 
 static void remove_tree(const char *path)
 {
@@ -1588,13 +1592,17 @@ static void remove_tree(const char *path)
     remove(path);
 }
 
-static void remove_card_root(void) { if (s_card_root[0] != 0) remove_tree(s_card_root); }
+static void remove_card_root(void)
+{
+    if (s_card_root[0] != 0 && getpid() == s_card_owner) remove_tree(s_card_root);
+}
 
 static void give_the_harness_a_volume(void)
 {
     const char *set = getenv("HB_STORAGE_ROOT");
     if (set != NULL && set[0] != 0) return;
     snprintf(s_card_root, sizeof s_card_root, "/tmp/hb-render-card-%ld", (long)getpid());
+    s_card_owner = getpid();
     mkdir(s_card_root, 0777);
     setenv("HB_STORAGE_ROOT", s_card_root, 1);
     atexit(remove_card_root);
