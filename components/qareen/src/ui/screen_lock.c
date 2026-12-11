@@ -48,6 +48,11 @@ static void paint(pad_t *p)
         lv_obj_set_style_border_color(p->dot[i], lv_color_hex(at ? HB_C_CYAN : HB_C_LINE), 0);
         lv_obj_set_style_border_width(p->dot[i], at ? 2 : 1, 0);
     }
+    /* The page's own numbers, recorded so a comparator can compare a count with a count: the dots filled and
+     * the dots there are. Drawing them and leaving the record silent is how a '2' in the sheet came to be
+     * matched by the keypad's key '2'. */
+    hb_ui_field_num("filled", (int)p->cur);
+    hb_ui_field_num("of", DIGITS);
     const int fk = (p->d[p->cur] == 0) ? 10 : (int)(p->d[p->cur] - 1);
     for (int i = 0; i < 12; i++) {
         if (!p->key[i]) continue;
@@ -198,6 +203,7 @@ static const char *hold_off_word(void)
 static void build(lv_obj_t *parent, bool set_mode)
 {
     const hb_fonts_t *f = hb_fonts();
+    hb_ui_field_clear();
     memset(&s_pad, 0, sizeof s_pad);
     s_pad.set_mode = set_mode;
 
