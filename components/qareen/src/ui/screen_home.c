@@ -455,7 +455,10 @@ void hb_screen_home_build(lv_obj_t *parent)
          * The page number stays because it is useful; the input name is the part that has to be true. */
         const char *tw = hb_sheet_turn_word();
         const bool no_reader = strstr(tw, "NONE") != NULL;
-        if (s_pages < 2 || no_reader) snprintf(turn, sizeof turn, "%s", "NONE");
+        /* Q770: this cell said "NONE" when there was nothing to turn, which is the placeholder the copy gate refuses -
+         * and the comment above this block already settled the rule for the same word in the cell beside it. A launcher
+         * with one page, or a board with no rotary reader, says which page it is and no verb it cannot honour. */
+        if (s_pages < 2 || no_reader) snprintf(turn, sizeof turn, "PAGE %u", (unsigned)(s_page + 1));
         else snprintf(turn, sizeof turn, "%s PAGE %u", tw[0] == 'A' ? "ARROWS" : "TURN",
                       (unsigned)((s_page + 1) % s_pages + 1));
         const char *acts[3] = { "NO BACK", "PRESS OPEN", turn };

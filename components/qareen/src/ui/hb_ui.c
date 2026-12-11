@@ -1148,11 +1148,16 @@ static void set_axes_line(const hb_claim_t *cl)
         /* Two facts and a separator: "OBSERVED NONE  CONFIRM NONE  BUILT" read as one sentence and was cut
          * before it said anything. The build decision is not a per-case count - the verdict chip above the
          * line carries it - and two counters with a separator cannot be read as a phrase. */
+        /* Q770: the branch above stopped saying "NONE" to a person and this one did not - the 240 px panel showed
+         * "OBSERVED NONE / CONFIRM NONE" on two frames, which is the form that was never filled in rather than the
+         * verdict. The names stay the register's words; the screen says what the person is looking at. */
+        const char *ev = hb_evidence_name(cl->evidence);
+        const char *cf = hb_confirm_name(cl->confirm);
+        const char *ev_say = strcmp(ev, "NONE") ? ev : "NOTHING";
+        const char *cf_say = strcmp(cf, "NONE") ? cf : "NOT CONFIRMED";
         snprintf(s_axes_full_buf, sizeof s_axes_full_buf,
-                 "OBSERVED %s / CONFIRM %s",
-                 hb_evidence_name(cl->evidence), hb_confirm_name(cl->confirm));
-        snprintf(s_axes_fold_buf, sizeof s_axes_fold_buf, "OBS %s / CF %s",
-                 hb_evidence_name(cl->evidence), hb_confirm_name(cl->confirm));
+                 "OBSERVED %s / CONFIRM %s", ev_say, cf_say);
+        snprintf(s_axes_fold_buf, sizeof s_axes_fold_buf, "OBS %s / CF %s", ev_say, cf_say);
     }
     s_axes_full = s_axes_full_buf;
     s_axes_fold = s_axes_fold_buf;
