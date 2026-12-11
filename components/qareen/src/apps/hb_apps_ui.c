@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include "hb_toolkit.h"
 #include "hb_ui.h"
+#include "hb_screens.h"
 #include "hb_theme.h"
 #include <string.h>
 
@@ -358,7 +359,16 @@ static int s_fit_more;
 static bool (*s_page_turn)(int dir);
 
 void hb_app_set_page_turn(bool (*fn)(int dir)) { s_page_turn = fn; }
-bool hb_app_page_turn(int dir) { return s_page_turn ? s_page_turn(dir) : false; }
+bool hb_app_page_turn(int dir)
+{
+    if (s_page_turn) return s_page_turn(dir);
+    /* The launcher is not an app page and it pages: four cards a page, and a turn on the
+     * last card is the turn. The check is the page's own name, so an app page that has no
+     * turn of its own still refuses rather than paging the menu underneath it. */
+    const char *cur = hb_ui_current_app();
+    if (cur && cur[0] && !strcmp(cur, "home")) return hb_screen_home_turn(dir) != 0;
+    return false;
+}
 
 void hb_app_fit_reset(void)
 {

@@ -12,6 +12,11 @@ typedef enum {
 
 hb_icon_t hb_icon_from_key(const char *key);
 lv_obj_t *hb_icon(lv_obj_t *parent, hb_icon_t icon, int size, uint32_t color);
+/* A glyph from the approved sheet's icon set at the size the sheet draws it, in the colour asked
+ * for. NULL when the sheet has no glyph under that registry key: the caller draws nothing rather
+ * than a substitute. The masks are generated (tools/gen_sheet_icons.py) from the sheet's own path
+ * data, so this is the sheet's drawing and not a lookalike from another icon set. */
+lv_obj_t *hb_sheet_glyph(lv_obj_t *parent, const char *key, uint32_t color);
 /* The narrow blitter: one uint32_t per row, so it stops at 32 px, at 1x or 2x and never a fractional scale.
  * Icons, the mark and the toolkit tiles all go through it. The wide rows - a picture 210 px across - go through
  * hb_px_blit_bytes below, which takes bytes per row instead of words; the two are the same run-length loop at
@@ -24,8 +29,8 @@ void hb_px_blit(lv_layer_t *layer, const lv_area_t *box, const uint32_t *rows,
  * could not be drawn. */
 void hb_px_blit_bytes(lv_layer_t *layer, const lv_area_t *box, const uint8_t *rows,
                       int w, int h, uint32_t color);
-/* Nearest grid for a key: the 16 grid when one exists, else the 24 grid. */
-const hb_px_icon_t *hb_px_icon(const char *key, int size, uint8_t *scale);
+/* Nearest grid for a key: the 16 grid when one exists, else the 24 grid. Used only by hb_icon()
+ * in hb_widgets.c now that the launcher draws the sheet's own glyphs instead of the pixel set. */
 /* The accent to draw on this frame, from the active board's palette (hb_pal_signal when the board names none):
  * the accent on a clean frame, paper on an alert one. The mark and the boot picture both ask here, so they
  * cannot disagree about what an alert frame looks like. hb_mark_frame_t is in hb_mark.h. */

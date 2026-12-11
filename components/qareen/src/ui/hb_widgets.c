@@ -1,4 +1,5 @@
 #include "hb_widgets.h"
+#include "hb_icons_sheet.h"
 #include "hb_bootfault.h"
 #include "hb_strip_fit.h"
 #include "hb_toolkit.h"
@@ -7,6 +8,8 @@
 #include "hb_theme.h"
 #include "hb_versions.h"
 #include "hb_sys.h"
+#include "hb_scope.h"
+#include "hb_board_profile.h"
 #include "hb_ui.h"
 #include "hb_log.h"
 #include "hb_icons_px.h"
@@ -106,6 +109,25 @@ void hb_px_blit(lv_layer_t *layer, const lv_area_t *box, const uint32_t *rows,
     }
 }
 
+/* A glyph from the approved sheet's own icon set, at the size the sheet draws it (42 px), in the
+ * colour the caller asks for. The masks come from src/ui/hb_icons_sheet.c, generated from the
+ * sheet's path data; this is only the object and the tint. A key the sheet has no glyph for draws
+ * nothing and returns NULL - the caller must not substitute a shape, because an icon that means
+ * something else is worse than an old icon. */
+lv_obj_t *hb_sheet_glyph(lv_obj_t *parent, const char *key, uint32_t color)
+{
+    const hb_sheet_icon_t *ic = hb_sheet_icon(key);
+    if (!ic || !ic->img) return NULL;
+    lv_obj_t *o = lv_image_create(parent);
+    if (!o) return NULL;
+    lv_image_set_src(o, ic->img);
+    lv_obj_clear_flag(o, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_clear_flag(o, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_image_recolor(o, lv_color_hex(color), 0);
+    lv_obj_set_style_image_recolor_opa(o, LV_OPA_COVER, 0);
+    return o;
+}
+
 /* The wide-row blit: byte rows, most significant bit first, one pixel per pixel. No scaling here - a
  * picture that needs a size is packed at that size, so the draw path never has to guess what a scale meant
  * for a 1-bit edge. The pixel and run questions live in hb_pxrow.h so a suite can prove the two places a
@@ -137,7 +159,7 @@ void hb_px_blit_bytes(lv_layer_t *layer, const lv_area_t *box, const uint8_t *ro
     }
 }
 
-const hb_px_icon_t *hb_px_icon(const char *key, int size, uint8_t *scale)
+static const hb_px_icon_t *hb_px_icon(const char *key, int size, uint8_t *scale)
 {
     uint8_t s = 1;
     const hb_px_icon_t *px = NULL;
@@ -226,15 +248,11 @@ uint32_t hb_mark_edge(hb_mark_frame_t frame)
 
 lv_obj_t *hb_logo(lv_obj_t *parent, int size, uint32_t fill, uint32_t edge)
 {
-    // Nearest grid at 1x, or 32 at 2x for the sizes between: the mark is never
-    // resampled to a fraction, so a stroke stays one pixel.
-    const hb_logo_t *lg = NULL;
-    uint8_t scale = 1;
-    uint8_t want = (uint8_t)(size >= 32 ? 32 : size >= 24 ? 24 : 16);
-    if (size >= 48) { want = 32; scale = 2; }
-    for (size_t i = 0; i < HB_LOGO_COUNT; i++)
-        if (hb_logos[i].w == want) lg = &hb_logos[i];
-    if (!lg) return NULL;
+    // One grid - the sheet's own 9x13 head instance - at an integer scale: the mark is never
+    // resampled to a fraction, so a stroke stays one pixel. MONOLITH is gone: the sheet draws a
+    // ghost, and two marks in one product is one mark too many.
+    const hb_logo_t *lg = &hb_logos[0];
+    const uint8_t scale = HB_MARK_SCALE_FOR(size);
     lv_obj_t *o = lv_obj_create(parent);
     lv_obj_remove_style_all(o);
     lv_obj_set_size(o, lg->w * scale, lg->h * scale);
@@ -291,68 +309,128 @@ static lv_coord_t strip_owner_width(const lv_font_t *f);
 lv_obj_t *hb_status_bar(lv_obj_t *parent)
 {
     const hb_fonts_t *f = hb_fonts();
+    const lv_font_t *mf = hb_font_for_cell(5);   /* the sheet's 4.6 px strip type */
     lv_obj_t *bar = lv_obj_create(parent);
     s_strip_overlap = 0;   /* a new bar answers for itself, not for the screen it replaced */
     s_fit_shed = 0;        /* and it starts with nothing shed: the mask describes one bar */
     lv_obj_remove_style_all(bar);
-    lv_obj_set_size(bar, lv_pct(100), 34);
-    lv_obj_set_style_bg_color(bar, hb_hex(HB_C_BG2), 0);
+    lv_obj_set_size(bar, lv_pct(100), HB_STRIP_H);
+    lv_obj_set_style_bg_color(bar, hb_hex(0x050605), 0);
     lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, 0);
-    lv_obj_set_style_pad_hor(bar, 14, 0);
-    lv_obj_set_flex_flow(bar, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(bar, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_border_width(bar, 1, 0);
+    lv_obj_set_style_border_side(bar, LV_BORDER_SIDE_BOTTOM, 0);
+    lv_obj_set_style_border_color(bar, hb_hex(HB_C_LINE), 0);
+    lv_obj_set_style_pad_all(bar, 0, 0);
     lv_obj_clear_flag(bar, LV_OBJ_FLAG_SCROLLABLE);
 
+    /* The sheet's left cluster: the scope's dot and its word. The dot is never the only signal - the
+     * word beside it says the same thing - because colour alone fails a reader who cannot see the
+     * difference between the accent and the line. */
     lv_obj_t *left = lv_obj_create(bar);
     lv_obj_remove_style_all(left);
-    lv_obj_set_size(left, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_size(left, LV_SIZE_CONTENT, HB_STRIP_H);
+    lv_obj_set_pos(left, HB_STRIP_PAD, 0);
     lv_obj_set_flex_flow(left, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(left, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_column(left, 8, 0);
+    lv_obj_set_style_pad_column(left, 3, 0);
     lv_obj_set_user_data(left, (void *)"left");
-    /* The mark is the whole brand in the strip: the mark and the wordmark are the same claim - this is a
-     * Qareen - and one of them is enough. Measured: the left cluster was 139 px of mark, wordmark and version
-     * chip against a right cluster of 213 px, so the widest board was 60 px over and the 170 px boards 220 px
-     * over - and the wordmark was paid for by the percentage, the storage tag and the glyphs an operator
-     * actually reads.
-     *
-     * The version chip was tried here again and taken out again, measured: as the first shed step it drew on
-     * no board at all, because the t-deck's bar already holds a card, two radio glyphs, a charge, a percentage
-     * and the time. A piece of chrome that can only appear when something else is sacrificed is not chrome, it
-     * is a debt; the build number lives in the Settings system card, which is the page about the device. */
-    lv_obj_t *logo = hb_logo(left, 16, HB_C_TXT2, hb_mark_edge(HB_MARK_CLEAN));
-    lv_obj_set_user_data(logo, (void *)"logo");
-    /* The fixture tag lives here, in the one element every page carries, because
-     * a tag that lives inside a panel is a tag the next app forgets. Ten apps
-     * draw values from the host HAL and only two of them had a panel that
-     * remembered to say so; a reader took "CC1101 ready" for a measurement. It is
-     * never shed by the loop below: a bar that drops the tag when it is crowded
-     * has kept the wrong fact. */
-    /* Q261: the fixture tag is 46 px, and on every board narrow enough to matter that is the difference
-     * between the wordmark drawing and being shed - so the wordmark drew on a device and in none of the 220
-     * frames. HB_STRIP_NO_SIM=1 draws the bar without the tag, which is the bar a device shows; the tag is
-     * still what the host frames carry by default, because a fixture frame must say it is one. This knob
-     * suppresses the tag only: it does not touch hb_hal_simulated(), which ten apps use to decide whether
-     * their own values are measured, and a harness that flipped that would have them claim fixture readings
-     * as measurements. */
-    lv_obj_t *sim = NULL;
-    if (hb_hal_simulated() && !hb_hal_strip_tag_hidden()) {
-        sim = hb_chip(left, "SIM", HB_C_WARN);
-        s_strip_sim = sim;   /* Q286 closed: the tag the note takes the place of when the panel has room for one of them */
-        s_strip_tag_bound = true;   /* the frame is a fixture frame and carries its tag, unless the note displaces it */
-        lv_obj_set_style_bg_opa(sim, LV_OPA_TRANSP, 0);
-        lv_obj_set_style_border_width(sim, 1, 0);
-        lv_obj_set_style_border_color(sim, hb_hex(HB_C_WARN), 0);
+    lv_obj_clear_flag(left, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t *dot = lv_obj_create(left);
+    lv_obj_remove_style_all(dot);
+    lv_obj_set_size(dot, 4, 4);
+    lv_obj_clear_flag(dot, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_style_radius(dot, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_opa(dot, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(dot, hb_hex(HB_C_LINE), 0);
+    lv_obj_set_user_data(dot, (void *)"dot");
+
+    lv_obj_t *scope = hb_label(left, "NO SCOPE", HB_C_TXT2, mf);
+    lv_obj_set_user_data(scope, (void *)"scope");
+
+    /* The radio owner's mark. It is not on the sheet, and it is here because a device that keeps a
+     * timestamped record may not hide which module is holding the 2.4 GHz radio while it records.
+     * It is absent whenever no radio is held, which is every state the sheet draws, and it is the
+     * first thing the fit gives up. */
+    lv_obj_t *owner_mark = hb_label(left, "", HB_C_TXT2, mf);
+    lv_obj_set_user_data(owner_mark, (void *)"owner");
+    lv_obj_set_width(owner_mark, strip_owner_width(mf));
+    lv_obj_set_style_text_align(owner_mark, LV_TEXT_ALIGN_CENTER, 0);
+    {
+        const char *own = hb_hal_radio_owner();
+        if (!own || !own[0]) lv_obj_add_flag(owner_mark, LV_OBJ_FLAG_HIDDEN);
     }
 
-    /* Q286 closed: the note that says what did not fit lives here, beside the fixture tag, because the strip is the
-     * one element every page carries - the same argument the tag makes two paragraphs up. The header band does
-     * not exist on a 135 px panel and a page that builds no app box has no second line either, so a note drawn
-     * in either place was a state that did not draw on the panel it was owed for. It is never shed: a bar that
-     * drops the fact when it is crowded has kept the wrong fact, and the shed order below gives up the glyphs
-     * first. */
-    s_strip_note = hb_chip(left, "", HB_C_WARN);
+    /* The right cluster is placed, not flexed: as a flex child it was once laid out at a negative
+     * width with its children a hundred pixels to its left, so nothing in it was ever drawn. One
+     * pass places every item from the strip's right edge, and the last child created is the
+     * rightmost - so the order below is the sheet's order, right to left. */
+    lv_obj_t *right = lv_obj_create(bar);
+    lv_obj_remove_style_all(right);
+    lv_obj_set_size(right, lv_pct(100), HB_STRIP_H);
+    lv_obj_add_flag(right, LV_OBJ_FLAG_IGNORE_LAYOUT);
+    lv_obj_set_pos(right, 0, 0);
+    lv_obj_clear_flag(right, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_pad_column(right, 4, 0);
+    lv_obj_set_style_pad_right(right, HB_STRIP_PAD, 0);
+    lv_obj_add_flag(right, LV_OBJ_FLAG_USER_1);   // marker for refresh
+    lv_obj_set_user_data(right, (void *)"right");
+
+    /* WHAT THE BADGE MEANS, and what it does not.
+     *
+     * This SIMULATED badge is about the pixels: this frame was drawn by a host build against a HAL
+     * that is a fixture, so every value in it came from a fixture and not from a board. It is drawn
+     * exactly as the sheet draws it, and it is absent in a device build, because a device's pixels
+     * came from a device.
+     *
+     * It is NOT the register's SIMULATED. The register's evidence axis (hb_claims.h: NONE,
+     * SIMULATED, ON HARDWARE) is a statement about one capability - this code has been exercised
+     * against the harness and never on a board - and it is drawn against that claim, on the page
+     * that makes it. Two subjects, two scopes: the badge is about where the frame came from, the
+     * register row is about what has been proven. They are never summed into one tag, and a reader
+     * must never be able to take this badge as a verdict on the device's honesty.
+     */
+    lv_obj_t *sim = NULL;
+    if (hb_hal_simulated() && !hb_hal_strip_tag_hidden()) {
+        sim = lv_obj_create(right);
+        lv_obj_remove_style_all(sim);
+        /* Measured, not LV_SIZE_CONTENT. A content-sized box has no area until a layout pass has run,
+         * and the frame record asks this object whether it is visible: an object with no area answers
+         * no, so the record said the badge was not drawn on 225 frames that plainly showed it. The
+         * size is the word's own width plus the sheet's 2 px of padding, read from the face it draws
+         * with, so the record and the glass are answering about the same box. */
+        lv_point_t bsz;
+        lv_txt_get_size(&bsz, "SIMULATED", mf, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+        lv_obj_set_size(sim, (lv_coord_t)(bsz.x + 4), (lv_coord_t)mf->line_height);
+        lv_obj_clear_flag(sim, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_clear_flag(sim, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_set_style_bg_opa(sim, LV_OPA_COVER, 0);
+        lv_obj_set_style_bg_color(sim, hb_hex(HB_C_BLUE), 0);
+        lv_obj_set_style_radius(sim, 2, 0);
+        lv_obj_set_style_pad_hor(sim, 2, 0);
+        lv_obj_set_style_pad_ver(sim, 0, 0);
+        lv_obj_t *sl = hb_label(sim, "SIMULATED", 0x0D1403, mf);
+        lv_obj_set_style_text_letter_space(sl, 0, 0);
+        lv_obj_set_user_data(sim, (void *)"sim");
+        s_strip_sim = sim;   /* the tag the note takes the place of when the panel holds one of them */
+        s_strip_tag_bound = true;
+    }
+
+    /* The note that says what did not fit, and the fault that stopped a boot, live here because the
+     * strip is the one element every page carries. Neither is on the sheet, and neither draws on any
+     * of the sheet's screens: they appear only in states the sheet never draws. A bar that drops
+     * the fact when it is crowded has kept the wrong fact. */
+    s_strip_note = hb_chip(right, "", HB_C_WARN);
     lv_obj_set_user_data(s_strip_note, (void *)"fit");
+    /* The chip is built for a 34 px band: 18 px tall, with the label set in the 15 px face. In the
+     * sheet's 13 px strip that is a line of text with two pixels cut off it, which is what the row
+     * check caught on every panel. The note is strip furniture now, so it takes the strip's face and
+     * a height that is the whole line. */
+    {
+        lv_obj_set_height(s_strip_note, (lv_coord_t)(mf->line_height + 2));
+        lv_obj_t *nl = lv_obj_get_child(s_strip_note, 0);
+        if (nl) lv_obj_set_style_text_font(nl, mf, 0);
+    }
     lv_obj_set_style_bg_opa(s_strip_note, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(s_strip_note, 1, 0);
     lv_obj_set_style_border_color(s_strip_note, hb_hex(HB_C_WARN), 0);
@@ -364,64 +442,49 @@ lv_obj_t *hb_status_bar(lv_obj_t *parent)
         lv_obj_clear_flag(s_strip_note, LV_OBJ_FLAG_HIDDEN);
     }
 
-    /* The right cluster is placed, not flexed: as a flex child it was laid out at 226..225 - a negative
-     * width - with its children a hundred pixels to its left, so the clock and the battery were never drawn
-     * on any board. One pass places every item from the strip's right edge. */
-    lv_obj_t *right = lv_obj_create(bar);
-    lv_obj_remove_style_all(right);
-    lv_obj_set_size(right, lv_pct(100), lv_pct(100));
-    lv_obj_add_flag(right, LV_OBJ_FLAG_IGNORE_LAYOUT);
-    lv_obj_set_pos(right, 0, 0);
-    lv_obj_clear_flag(right, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_style_pad_column(right, 10, 0);
-    lv_obj_add_flag(right, LV_OBJ_FLAG_USER_1);   // marker for refresh
-    lv_obj_set_user_data(right, (void *)"right");
-
-    lv_obj_t *clock = hb_label(right, "--:--", HB_C_TXT, f->f_sm);
+    lv_obj_t *clock = hb_label(right, "--:--", HB_C_TXT2, mf);
     lv_obj_set_user_data(clock, (void *)"clock");
-    /* A clock is always a time: its width is the width of "00:00", never the width of whatever it holds. */
+    /* A clock is always a time: its width is the width of "00:00", never the width of whatever it
+     * holds, so the items beside it never shift when the time appears. */
     {
         lv_point_t wsz;
-        lv_txt_get_size(&wsz, "00:00", f->f_sm, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+        lv_txt_get_size(&wsz, "00:00", mf, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
         lv_obj_set_width(clock, wsz.x);
     }
-    /* The radio owner gets its own mark instead of overwriting the clock. One 2.4 GHz module is shared by
-     * Wi-Fi and BLE in time slices and no screen may imply both are covered - but a device that keeps a
-     * timestamped record may not hide its clock while something is being recorded. Sized for the wider of
-     * the two words it can hold, so the items beside it never shift when a scan starts. */
-    lv_obj_t *owner_mark = hb_label(right, "", HB_C_TXT2, f->f_xs);
-    lv_obj_set_user_data(owner_mark, (void *)"owner");
-    lv_obj_set_width(owner_mark, strip_owner_width(f->f_xs));
-    lv_obj_set_style_text_align(owner_mark, LV_TEXT_ALIGN_CENTER, 0);
-    /* Hidden until a radio is held: an empty mark is a blank the strip cannot afford, and the shed loop
-     * measures what it can see - a blank that takes 22 px and a gap is the difference between drawing the
-     * battery and hiding it. */
-    {
-        const char *own = hb_hal_radio_owner();
-        if (!own || !own[0]) lv_obj_add_flag(owner_mark, LV_OBJ_FLAG_HIDDEN);
-    }
-    lv_obj_t *wifi_i = hb_icon(right, HB_ICON_WIFI, 24, HB_C_CYAN);
-    lv_obj_t *ble_i = hb_icon(right, HB_ICON_BLE, 24, HB_C_BLUE);
-    lv_obj_t *bat = hb_icon(right, HB_ICON_BATTERY, 24, HB_C_OK);
-    lv_obj_t *pct = hb_label(right, "100%", HB_C_TXT2, f->f_xs);
-    lv_obj_t *fat = hb_label(right, "FAT", HB_C_TXT2, f->f_xs);
-    /* Every item is tagged with what it is, and the refresh finds them by the tag. It used to find them by
-     * position - child 0 the clock, 1 and 2 the Wi-Fi and BLE glyphs - so inserting one item shifted every
-     * other one and the bar wrote the battery percentage into the clock. Two places agreeing about a
-     * position rather than about an item is the fault this whole night has been made of. */
-    lv_obj_set_user_data(wifi_i, (void *)"wifi");
-    lv_obj_set_user_data(ble_i, (void *)"ble");
-    lv_obj_set_user_data(bat, (void *)"battery");
+
+    /* The sheet's battery: a 13 x 6 shell with a 1 px wall and the charge drawn inside it. The shell
+     * is the same box whether or not there is a reading - what changes is whether the fill and the
+     * number are there, which is the difference between a device with an empty battery and a device
+     * that cannot measure one. */
+    lv_obj_t *shell = lv_obj_create(right);
+    lv_obj_remove_style_all(shell);
+    lv_obj_set_size(shell, 13, 6);
+    lv_obj_clear_flag(shell, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_clear_flag(shell, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_style_border_width(shell, 1, 0);
+    lv_obj_set_style_border_color(shell, hb_hex(0x59614F), 0);
+    lv_obj_set_style_radius(shell, 2, 0);
+    lv_obj_set_style_pad_all(shell, 1, 0);
+    lv_obj_set_user_data(shell, (void *)"battery");
+    lv_obj_t *fill = lv_obj_create(shell);
+    lv_obj_remove_style_all(fill);
+    lv_obj_set_size(fill, 0, 2);
+    lv_obj_set_pos(fill, 0, 0);
+    lv_obj_clear_flag(fill, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_clear_flag(fill, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_style_bg_opa(fill, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(fill, hb_hex(HB_C_BLUE), 0);
+    lv_obj_set_user_data(fill, (void *)"charge");
+
+    lv_obj_t *pct = hb_label(right, "--", HB_C_TXT2, mf);
     lv_obj_set_user_data(pct, (void *)"pct");
-    lv_obj_set_user_data(fat, (void *)"fat");
+
     s_strip_bar = bar;
     strip_fit(bar);
     strip_place(bar, right);
     return bar;
 }
 
-/* Find a strip item by the tag it was created with. NULL when the tag is missing, and the caller says so
- * out loud: a lookup that quietly returns child 0 writes the wrong value into the wrong box. */
 static lv_obj_t *strip_item(lv_obj_t *right, const char *tag)
 {
     if (!right || !tag) return NULL;
@@ -484,14 +547,14 @@ struct strip_step { const char *tag; bool compact; };
  * and the bar is measured again, so the table is one table and not a copy in each pass. */
 static const struct strip_step k_strip_steps[] = {
         { "pct",     false },
-        { "logo",    false },
-        { "fat",     false },
         /* Q265 closed: bluetooth goes before wifi. The two glyphs say different things - one is the radio the
          * device's own work runs on, the other is a paired link - and the old order kept the link and gave up
          * the radio, so a bar that was short by one glyph showed the least consequential one and hid the
          * state the page is about. */
-        { "ble",     false },
-        { "wifi",    false },
+        /* The two radio glyphs and the storage tag are not in this bar any more: at 13 px a 24 px
+         * icon cannot draw, and the sheet's strip does not carry them. Which module holds the 2.4 GHz
+         * radio is still said here, by the owner's mark; the storage type lives where the card is
+         * opened. A shed step for an item the bar does not have is a budget line that lies. */
         { "owner",   true  },
         { "owner",   false },
         { "battery", false },
@@ -659,12 +722,21 @@ const char *hb_status_bar_note_drawn(void) { return s_note_drawn; }
 
 bool hb_status_bar_tag_bound(void) { return s_strip_tag_bound; }
 
+/* An object is on the glass when it, and every one of its ancestors, is unhidden, and it has an area.
+ * LVGL's own lv_obj_is_visible() answers only about the object's own flag and its box against the
+ * screen, so a badge inside a strip the scene had hidden - the boot scenes and the lock page hide the
+ * whole bar - reported itself visible, and the frame record claimed a tag that was not on the glass.
+ * The record and the drawing now ask the same question of the same object. */
+static bool on_the_glass(const lv_obj_t *o)
+{
+    for (const lv_obj_t *p = o; p; p = lv_obj_get_parent(p))
+        if (lv_obj_has_flag(p, LV_OBJ_FLAG_HIDDEN)) return false;
+    return lv_obj_is_visible(o);
+}
+
 bool hb_status_bar_tag_shown(void)
 {
-    /* Visible through its ancestors, not by its own flag: the boot scenes and the lock page hide the whole strip,
-     * and a tag that reports itself shown inside a hidden bar is the same defect as a sink that reports itself
-     * bound while drawing nothing. */
-    return s_strip_sim && lv_obj_is_visible(s_strip_sim);
+    return s_strip_sim && on_the_glass(s_strip_sim);
 }
 
 void hb_status_bar_note(const char *text)
@@ -717,7 +789,10 @@ static void strip_place_x(lv_obj_t *bar, lv_obj_t *right, bool report)
     /* The cluster spans the bar's content area, so its right edge is its own width: using the display
      * width here put the last item on the panel's last pixel instead of the strip's padding. */
     const lv_coord_t gap = lv_obj_get_style_pad_column(right, 0);
-    lv_coord_t x = lv_obj_get_width(right)
+    /* The sheet's strip is padded 5 px at each end (.qr-sb { padding: 0 5px }), so the cluster's right
+     * edge is the bar's width less that padding - not the bar's last pixel, which put the charge
+     * against the glass. */
+    lv_coord_t x = lv_obj_get_width(right) - lv_obj_get_style_pad_right(right, 0)
 #ifdef HB_HOST_BUILD
                    - hb_hal_strip_reserve_px()   /* harness only: no symbol and no branch in a device image */
 #endif
@@ -730,7 +805,7 @@ static void strip_place_x(lv_obj_t *bar, lv_obj_t *right, bool report)
         const lv_coord_t w = lv_obj_get_width(c);
         if (w <= 0) continue;
         x -= w;
-        lv_obj_set_pos(c, x, (lv_coord_t)((34 - lv_obj_get_height(c)) / 2));
+        lv_obj_set_pos(c, x, (lv_coord_t)((HB_STRIP_H - lv_obj_get_height(c)) / 2));
         x -= gap;
         placed_any = true;
     }
@@ -778,77 +853,102 @@ void hb_status_bar_refresh(lv_obj_t *bar)
 {
     if (!bar) return;
     const hb_sys_state_t *st = hb_sys_state();
-    /* Q561: by tag, not by position. Every other function in this file finds the cluster with strip_item() and the
-     * comment three functions up states that finding an object by position is the fault the whole night was made of;
-     * this one asked for child 1 and would have written the clock into whatever sat there next. */
+    /* Q561: by tag, not by position. Finding an object by position is the fault the whole night was
+     * made of: this one asked for child 1 and would have written the clock into whatever sat there
+     * next. */
     lv_obj_t *right = strip_item(bar, "right");
-    if (!right) return;
+    lv_obj_t *left = strip_item(bar, "left");
+    if (!right || !left) return;
     lv_obj_t *c_clock = strip_item(right, "clock");
-    lv_obj_t *c_wifi = strip_item(right, "wifi");
-    lv_obj_t *c_ble = strip_item(right, "ble");
     lv_obj_t *c_bat = strip_item(right, "battery");
     lv_obj_t *c_pct = strip_item(right, "pct");
-    lv_obj_t *c_fat = strip_item(right, "fat");
-    if (!c_clock || !c_wifi || !c_ble || !c_bat || !c_pct || !c_fat) {
-        HB_LOGE("status", "the strip is missing an item (%s%s%s%s%s%s) - nothing is updated rather than "
+    lv_obj_t *c_scope = strip_item(left, "scope");
+    lv_obj_t *c_dot = strip_item(left, "dot");
+    if (!c_clock || !c_bat || !c_pct || !c_scope || !c_dot) {
+        HB_LOGE("status", "the strip is missing an item (%s%s%s%s%s) - nothing is updated rather than "
                 "something updated in the wrong box",
-                c_clock ? "" : " clock", c_wifi ? "" : " wifi", c_ble ? "" : " ble",
-                c_bat ? "" : " battery", c_pct ? "" : " pct", c_fat ? "" : " fat");
+                c_clock ? "" : " clock", c_bat ? "" : " battery", c_pct ? "" : " pct",
+                c_scope ? "" : " scope", c_dot ? "" : " dot");
         return;
     }
-    // One 2.4 GHz module is shared by Wi-Fi and BLE in time slices, so the bar
-    // names whichever one holds it. No screen may imply both are covered.
+
+    /* The scope, in the same three words the launcher used when the strip lived in screen_home: the
+     * range when one is confirmed, the wait when one is asked for and not yet confirmed, and NO SCOPE
+     * when there is none. The dot is the accent only when a scope is in force, and the word says the
+     * same thing in a form a reader who cannot see the colour can read. */
+    {
+        const hb_scope_t *sc = hb_scope_current();
+        bool on = false;
+        if (hb_scope_confirmed() && sc) {
+            char tmp[32];
+            snprintf(tmp, sizeof tmp, "%.20s", sc->cidr);
+            lv_label_set_text(c_scope, tmp);
+            on = true;
+        } else if (hb_scope_active()) {
+            lv_label_set_text(c_scope, "AWAITING CONFIRM");
+            on = true;
+        } else {
+            lv_label_set_text(c_scope, "NO SCOPE");
+        }
+        lv_obj_set_style_bg_color(c_dot, hb_hex(on ? HB_C_BLUE : HB_C_LINE), 0);
+        lv_obj_set_style_text_color(c_scope, hb_hex(on ? HB_C_TXT : HB_C_TXT2), 0);
+    }
+
     const char *owner = hb_hal_radio_owner();
     lv_label_set_text(c_clock, hb_sys_time_str());
-    /* A clock that cannot defend a time is not information: it takes the dim colour the other dead items
-     * use, so the strip and the settings row tell the same story in the same frame. */
+    /* A clock that cannot defend a time is not information: it takes the dim colour the other dead
+     * items use, so the strip and the settings row tell the same story in the same frame. hb_sys
+     * answers "--:--" until SNTP has synced, and no board here has a clock part that could answer
+     * sooner - the ESP32-S3's own RTC keeps time only while it is powered. */
     lv_obj_set_style_text_color(c_clock, lv_color_hex(st->clock_set ? HB_C_TXT : HB_C_TXT2), 0);
-    lv_obj_t *c_owner = strip_item(right, "owner");
+
+    lv_obj_t *c_owner = strip_item(left, "owner");
     if (c_owner) {
-        /* The mode the radio layer reports, not a prefix of the owner string: the owners are "ble-lab",
-         * "nfc-lab", "wifi-lab", "csi" and "defense", so the old test named "wifi" while the BLE lab, the
-         * NFC lab and Defense all held the radio - an indicator that exists to stop a screen implying the
-         * wrong radio, stating the wrong one. */
         const char *word = (owner && owner[0])
                                ? hb_radio_mode_name((hb_radio_mode_t)hb_hal_radio_mode())
                                : "";
-        /* A mark the fit shrank to one letter stays one letter: the fit made that choice about the panel,
-         * and a refresh that wrote the word back would undo it and push the battery off the strip. */
+        /* A mark the fit shrank to one letter stays one letter: the fit made that choice about the
+         * panel, and a refresh that wrote the word back would undo it and push the clock off. */
         if (lv_obj_has_flag(c_owner, LV_OBJ_FLAG_USER_3)) {
             char one[2] = { word[0] ? word[0] : 0, 0 };
             lv_label_set_text(c_owner, one);
         } else {
             lv_label_set_text(c_owner, word);
         }
-        /* An empty mark is a blank the strip cannot afford: on the cardputer its 22 px and its gap are the
-         * difference between drawing the battery and hiding it. */
         if (owner && owner[0]) lv_obj_clear_flag(c_owner, LV_OBJ_FLAG_HIDDEN);
         else lv_obj_add_flag(c_owner, LV_OBJ_FLAG_HIDDEN);
     }
-    lv_obj_set_style_text_color(c_wifi, hb_hex(st->wifi_up ? HB_C_CYAN : HB_C_DISABLED), 0);
-    lv_obj_set_style_text_color(c_ble, hb_hex(st->bt_up ? HB_C_BLUE : HB_C_DISABLED), 0);
-    lv_obj_set_style_text_color(c_bat,
-                                hb_hex(st->battery_pct > 30 ? HB_C_OK : (st->battery_pct > 15 ? HB_C_WARN : HB_C_DANGER)), 0);
+
+    /* The charge: two conditions, because they are two different facts and only one of them is the
+     * HAL's. The profile knows whether the board has a battery at all, and the HAL knows whether
+     * anything answered. A host build's HAL answers with a literal and calls it MEASURED, which is
+     * how a frame came to draw 78% on a board with no way to read one; asking the profile first
+     * means that figure cannot reach the glass on any board, whatever a stub returns.
+     *
+     * The empty state is the shell with no fill and "--" beside it. The board HAS a battery - the
+     * T-Embed CC1101 has a fuel gauge on I2C at 0x55 and a charger at 0x6B - and the tree has no
+     * driver for either yet, so what the glass says is "a battery, unread", not "no battery". */
+    const hb_board_profile_t *bp = hb_profile_active();
+    const bool has_batt = bp && (bp->devices & HB_DEV_BATTERY);
+    const bool measured = has_batt && st->battery_src == HB_SRC_MEASURED;
     char raw[12], b[16];   /* %d of a wild int is 10 digits plus '%' plus NUL */
     snprintf(raw, sizeof(raw), "%d%%", st->battery_pct);
-    lv_label_set_text(c_pct, hb_stat_fmt(st->battery_src, raw, b, sizeof b));
-    /* A storage tag with no card behind it is not a fact: "--" in the strip is a dash where the bar has
-     * nothing to say, and on a panel with room to spare that is worse than not drawing it. The tag is
-     * drawn when there is a card, and hidden - which is also what takes it out of the fit's budget. */
-    if (st->sd_ok) {
-        lv_label_set_text(c_fat, "FAT");
-        lv_obj_set_style_text_color(c_fat, hb_hex(HB_C_TXT2), 0);
-        lv_obj_clear_flag(c_fat, LV_OBJ_FLAG_HIDDEN);
-    } else {
-        lv_obj_add_flag(c_fat, LV_OBJ_FLAG_HIDDEN);
+    lv_label_set_text(c_pct, measured ? hb_stat_fmt(st->battery_src, raw, b, sizeof b) : "--");
+    lv_obj_t *c_fill = strip_item(c_bat, "charge");
+    if (c_fill) {
+        /* The shell's inside is 9 x 2 px: 13 less two walls and two pixels of padding. */
+        int w = 0;
+        if (measured) {
+            w = (9 * (int)st->battery_pct + 50) / 100;
+            if (w < 1 && st->battery_pct) w = 1;
+            if (w > 9) w = 9;
+        }
+        lv_obj_set_size(c_fill, w, 2);
+        if (w) lv_obj_clear_flag(c_fill, LV_OBJ_FLAG_HIDDEN);
+        else lv_obj_add_flag(c_fill, LV_OBJ_FLAG_HIDDEN);
     }
-    /* Q260: the temperature slot is gone, not hidden. Written from the state and moved to just before the
-     * battery in the shed order, it drew on none of the five boards: on the cardputer and the three 170 px
-     * boards the bar has room for the clock and the icons, and on t-deck the version chip takes the last of
-     * it. A slot that draws nowhere is dead UI however live its refresh is, and a shed step that never fires
-     * is a budget line that lies. The reading is still in the system state and the monitor app shows it in
-     * detail, where there is room to say what it is.
-     */
+    /* Q260: the temperature slot is gone, not hidden: a slot that draws nowhere is dead UI however
+     * live its refresh is. The reading is in the system state and the monitor app shows it. */
     strip_fit(bar);          /* a reading that arrived since the bar was built can change what fits */
     strip_place(bar, right);
 }
@@ -1029,8 +1129,13 @@ lv_obj_t *hb_button(lv_obj_t *parent, const char *text, uint32_t color,
     lv_obj_set_size(b, LV_SIZE_CONTENT, 34);
     lv_obj_set_style_bg_color(b, hb_hex(color), 0);
     lv_obj_set_style_bg_opa(b, LV_OPA_20, 0);
-    lv_obj_set_style_border_width(b, 1, 0);
+    /* An accent outline means one thing in this tree: focus. The label keeps the accent so a primary action still
+     * reads as primary; the outline is drawn only while the dial is on it, so a button that is not selected cannot be
+     * mistaken for the selected thing on a page that also holds a focused row or a focused back control. */
+    lv_obj_set_style_border_width(b, 0, 0);
     lv_obj_set_style_border_color(b, hb_hex(color), 0);
+    lv_obj_set_style_border_width(b, 1, LV_STATE_FOCUSED);
+    lv_obj_set_style_border_color(b, hb_hex(color), LV_STATE_FOCUSED);
     lv_obj_set_style_radius(b, 8, 0);
     lv_obj_set_style_pad_hor(b, 14, 0);
     lv_obj_clear_flag(b, LV_OBJ_FLAG_SCROLLABLE);
@@ -1064,8 +1169,11 @@ lv_obj_t *hb_button_sm(lv_obj_t *parent, const char *text, uint32_t color,
     lv_obj_set_size(b, LV_SIZE_CONTENT, (lv_coord_t)(f->line_height + 6));
     lv_obj_set_style_bg_color(b, hb_hex(color), 0);
     lv_obj_set_style_bg_opa(b, LV_OPA_20, 0);
-    lv_obj_set_style_border_width(b, 1, 0);
+    /* Same rule as hb_button: the outline is focus, the label carries the colour. */
+    lv_obj_set_style_border_width(b, 0, 0);
     lv_obj_set_style_border_color(b, hb_hex(color), 0);
+    lv_obj_set_style_border_width(b, 1, LV_STATE_FOCUSED);
+    lv_obj_set_style_border_color(b, hb_hex(color), LV_STATE_FOCUSED);
     lv_obj_set_style_radius(b, 6, 0);
     lv_obj_set_style_pad_hor(b, 1, 0);
     lv_obj_set_style_pad_ver(b, 0, 0);

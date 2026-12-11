@@ -34,6 +34,7 @@
 #include "hb_widgets.h"
 #include "hb_bootanim.h"
 #include "hb_caps.h"
+#include "hb_gauge.h"
 #include "hb_lock.h"
 #include "hb_netmgr.h"
 #include "hb_screens.h"
@@ -353,9 +354,39 @@ static const char *const W_CAPS_LIST[] = { "CAPABILITIES", "REFUSED", NULL };
 static const char *const W_CAPS_REFUSED[] = { "DEAUTH", "REFUSED", "WHAT IT NEEDS", NULL };
 static const char *const W_CAPS_GATED[] = { "ASSET RECON", "GATED", NULL };
 
+/* The launcher draws four cards, and each card's name and line are the registry's own fields. The
+ * expectation is therefore read out of the registry instead of copied here: a card that stops drawing
+ * its app's line fails the sweep, and a rename in the registry cannot leave a stale copy of the string
+ * in the checker (rule 13). Which four depends on the board - the launcher only draws apps the board
+ * admits - so the list is the first four admitted, which is what the 01-launcher scene renders. The
+ * page arithmetic (the section line, the count line, the footer's page number) is not here: those are
+ * numbers the drive probe already reads back through hb_screen_home_*, and a copy of them here would
+ * be a second structure holding the same fact. */
+static const char *s_home_expect[10];
+static const char *const *expect_home(void)
+{
+    /* How many cards the page holds is the panel's answer, not four: a 240x135 panel has room for two
+     * rows of nothing, so its launcher draws two cards a page and asking it for four would fail it for
+     * doing the right thing. The launcher publishes the number it drew, and this asks for that many. */
+    size_t want = hb_screen_home_per_page();
+    if (want < 1) want = 1;
+    if (want > 4) want = 4;
+    size_t n = 0, cards = 0;
+    for (size_t i = 0; i < hb_app_count() && cards < want && n + 2 < sizeof s_home_expect / sizeof s_home_expect[0]; i++) {
+        const hb_app_t *a = hb_app_at(i);
+        if (!a || !hb_caps_app_available(a->id)) continue;
+        s_home_expect[n++] = a->name;
+        if (a->summary) s_home_expect[n++] = a->summary;
+        cards++;
+    }
+    s_home_expect[n] = NULL;
+    return s_home_expect;
+}
+
 static const char *const *expect_for(const char *name, const char *app)
 {
     if (name) {
+        if (!strcmp(name, "01-launcher")) return expect_home();
         if (strstr(name, "capabilities-refused")) return W_CAPS_REFUSED;
         if (strstr(name, "capabilities-gated")) return W_CAPS_GATED;
         if (strstr(name, "capabilities")) return W_CAPS_LIST;
@@ -788,8 +819,22 @@ static void dump(const char *name)
         }
         /* Item 10: the on-glass back control, counted and placed, so "one Back, always visible" is a fact a
          * checker reads rather than a claim about a comment. */
+        fprintf(j, "],\"cards\":[");
+        for (int ci = 0, cn = hb_screen_home_card_count(); ci < cn; ci++) {
+            fprintf(j, "%s{", ci ? "," : "");
+            static const char *const kn[4] = { "card", "icon", "name", "line" };
+            for (int k = 0, first = 1; k < 4; k++) {
+                int a, b, c, d;
+                if (!hb_screen_home_card_box(ci, k, &a, &b, &c, &d)) continue;
+                fprintf(j, "%s\"%s\":[%d,%d,%d,%d]", first ? "" : ",", kn[k], a, b, c, d);
+                first = 0;
+            }
+            fprintf(j, "}");
+        }
         fprintf(j, "],\"back\":{\"count\":%d,\"in_group\":%d,\"where\":\"", hb_ui_back_controls(), group_back_members());
         json_esc(j, hb_ui_back_where());
+        fprintf(j, "\",\"declared\":\"");
+        json_esc(j, hb_ui_back_declared());
         fprintf(j, "\"},\"budget\":{\"status\":%d,\"header\":%d,\"actions\":%d,"
                    "\"activity\":%d,\"content\":%d},"
                    "\"rows\":{\"max\":%d,\"drawn\":%d,\"total\":%d,\"paragraph\":%s},"
@@ -2246,6 +2291,26 @@ int main(int argc, char **argv)
         printf("\n");
         return 0;
     }
+    /* The gauge's arithmetic, driven with planted bytes: a board's I2C read cannot run here, but "is this a charge
+     * at all" can, and that is the half that must refuse a stub. */
+    if (argc > 1 && !strcmp(argv[1], "gauge")) {
+        static const struct { const char *what; uint8_t b[2]; } cases[] = {
+            { "real-78",    { 78, 0 } },
+            { "real-100",   { 100, 0 } },
+            { "soc-101",    { 101, 0 } },
+            { "soc-255",    { 255, 1 } },
+            { "volt-4100",  { 0x04, 0x10 } },
+            { "volt-3200",  { 0x80, 0x0C } },
+            { "volt-9000",  { 0x28, 0x23 } },
+            { "keyboard-0", { 0, 0 } },
+        };
+        for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
+            const int soc = hb_gauge_decode_soc(cases[i].b), mv = hb_gauge_decode_mv(cases[i].b);
+            printf("%s soc=%d soc_ok=%d mv=%d mv_ok=%d\n", cases[i].what, soc, hb_gauge_soc_ok(soc), mv,
+                   hb_gauge_mv_ok(mv));
+        }
+        return 0;
+    }
     if (argc > 1 && !strcmp(argv[1], "glyphs")) {
         static const char *SET = "0123456789OIlSBZGbgqo";
         hb_geo_out_t gg;
@@ -2509,6 +2574,32 @@ int main(int argc, char **argv)
             if (getenv("HB_GEOM")) geom_tree(lv_screen_active(), 0);
             snprintf(name, sizeof name, "app-%s-results", argv[2]);
             dump(name);
+        }
+        /* Q638: the shell's back on a panel with no page header is the strip chevron. This drives the dial onto it
+         * and presses it, so the focus ring and the page the press lands on are frames and not a claim. */
+        if (getenv("HB_BACK_DRIVE")) {
+            lv_group_t *g = hb_ui_group();
+            lv_obj_t *back = NULL;
+            for (uint32_t i = 0; g && i < lv_group_get_obj_count(g); i++) {
+                lv_obj_t *o = lv_group_get_obj_by_index(g, i);
+                if (o && hb_ui_is_back(o)) { back = o; break; }
+            }
+            if (!back) { fprintf(stderr, "render: %s: no back control in the group\n", argv[2]); exit(3); }
+            lv_group_focus_obj(back);
+            settle(300);
+            printf("back box x=%d y=%d w=%d h=%d focused=%s\n", (int)lv_obj_get_x(back), (int)lv_obj_get_y(back),
+                   (int)lv_obj_get_width(back), (int)lv_obj_get_height(back),
+                   g && lv_group_get_focused(g) == back ? "this" : "another");
+            snprintf(name, sizeof name, "app-%s-backfocus", argv[2]);
+            dump(name);
+            /* The indev delivers this exact event on a press: lv_indev.c:857 sends LV_EVENT_CLICKED to the focused
+             * object when ENTER is released, so sending it here is what the board's SELECT does, not a shortcut
+             * around it. lv_group_send_data alone only sends LV_EVENT_KEY, which an image has nothing to do with. */
+            lv_obj_send_event(back, LV_EVENT_CLICKED, NULL);
+            settle(400);
+            snprintf(name, sizeof name, "app-%s-backpress", argv[2]);
+            dump(name);
+            printf("app %s: after the back press the page is '%s'\n", argv[2], hb_ui_current_app());
         }
         /* Q616: the app pages get the driven line too. They were outside the probe while it lived in the shell scene
          * loop, which is how fifty-three app rows were written into a debt file with no line that could ever close
@@ -2852,7 +2943,8 @@ int main(int argc, char **argv)
     if (argc > 1 && !strcmp(argv[1], "homepages")) {
         lv_obj_t *box = lv_obj_create(lv_screen_active());
         lv_obj_remove_style_all(box);
-        lv_obj_set_size(box, lv_pct(100), lv_pct(100));
+        lv_obj_set_size(box, lv_pct(100), H - HB_STRIP_H);
+        lv_obj_set_y(box, HB_STRIP_H);
         hb_screen_home_build(box);
         printf("homepages page=%u pages=%u tiles=%u total=%u per_page=%u more_key=%s\n",
                (unsigned)hb_screen_home_page(), (unsigned)hb_screen_home_pages(),
@@ -2864,7 +2956,8 @@ int main(int argc, char **argv)
     if (argc > 1 && !strcmp(argv[1], "homebuild")) {
         lv_obj_t *box = lv_obj_create(lv_screen_active());
         lv_obj_remove_style_all(box);
-        lv_obj_set_size(box, lv_pct(100), lv_pct(100));
+        lv_obj_set_size(box, lv_pct(100), H - HB_STRIP_H);
+        lv_obj_set_y(box, HB_STRIP_H);
         hb_screen_home_build(box);
         lv_obj_t *first = hb_screen_home_first();
         printf("first build: first=%p valid=%d\n", (void *)first, first ? (int)lv_obj_is_valid(first) : 0);

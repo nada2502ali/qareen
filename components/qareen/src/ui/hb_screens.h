@@ -12,6 +12,20 @@ uint16_t hb_screen_home_tiles(void);
 uint16_t hb_screen_home_total(void);
 uint16_t hb_screen_home_per_page(void);
 const char *hb_screen_home_more_key(void);
+bool hb_screen_home_card_box(int i, int kind, int *x1, int *y1, int *x2, int *y2);
+int hb_screen_home_card_count(void);
+/* The sheet's head and footer as the launcher draws them, for the app pages built the sheet's way. */
+void hb_sheet_head(lv_obj_t *parent, int16_t w, int16_t y, const char *crumb, const char *title, const char *pos,
+                    const lv_font_t *mf);
+void hb_sheet_footer(lv_obj_t *parent, int16_t w, int16_t y, const char *const *acts, const uint32_t *cols, uint8_t n,
+                     const lv_font_t *mf);
+/* The footer cell that says what a turn does, named for the control the board carries: a knob turns, a keyboard's
+ * arrows step. A page that says TURN on a board with no knob sends a person looking for one. */
+const char *hb_sheet_turn_word(void);
+int hb_sheet_head_h(void);
+int hb_sheet_foot_h(void);
+/* The page the turn reaches when the ring is on the last card, 1 when it moved. */
+int hb_screen_home_turn(int dir);
 /* The device lock: verify mode, or set mode which asks for the PIN twice. */
 void hb_screen_lock_build(lv_obj_t *parent, bool set_mode);
 void hb_lock_ui_key(uint32_t key);

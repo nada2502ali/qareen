@@ -17,14 +17,14 @@ and `lv_image_dsc_t` for icons. Everything else in the table goes.
 | `lv_obj_update_layout()` / `lv_obj_get_self_height()` to find a block height | `hb_measure()` | the block height is computed from the face metrics before anything is drawn |
 | `lv_obj_set_style_bg_color` / `text_color` / `border_color` per object | the palette struct, read in the draw handler | six tokens, one accent, no per-object colour |
 | `lv_label_create` + `lv_obj_set_style_text_font` + `text_opa` | `lv_label_create` with the face row from `hb_faces[cls]`; dim is a colour | type is a row in a table, never a size |
-| `lv_btn_create` / `lv_list_add_btn` / `lv_table_add_cell_ctrl` | `hb_tile()` for launcher cells, `hb_row()` for lists | a row is drawn, not a widget with states |
-| `LV_STATE_PRESSED` / `LV_STATE_CHECKED` + `lv_obj_add_style` | the `inverse` flag in `hb_tile()` / `hb_row()`: fill ink, text paper, 2 px accent at the leading edge | selection is one picture, no style stack |
+| `lv_btn_create` / `lv_list_add_btn` / `lv_table_add_cell_ctrl` | `hb_card()` and `hb_sheet_glyph()` for launcher cards, `hb_row()` for lists | a row is drawn, not a widget with states |
+| `LV_STATE_PRESSED` / `LV_STATE_CHECKED` + `lv_obj_add_style` | the `inverse` flag in `hb_row()` and the selected card's fill in `screen_home.c`: fill ink, text paper, 2 px accent at the leading edge | selection is one picture, no style stack |
 | `lv_bar_create` + `lv_bar_set_value` | `hb_progress()` | 1 px track, real percentage, no rounded cap |
 | `lv_chart_create(LV_CHART_TYPE_BAR)` + series + `lv_chart_set_range` | `hb_bars()`, `hb_waterfall()` | one bar per sample, width from the panel, peak in accent |
 | `lv_tileview_create` / `lv_obj_set_scroll_dir` / `lv_obj_scroll_by` | `hb_scroll()` | a 2 px track and a dim thumb, drawn only when the list overflows |
 | `lv_msgbox_create()` or a centred modal `lv_obj` + `lv_anim` fade | `hb_dialog()` | bottom sheet below L, framed box at L and up, scanline knockout behind, no fade |
 | `lv_timer_create()` for refresh and blink, `lv_anim_start()` for fades | nothing: redraw when data changes. The intro's 1 Hz cursor is the only timed element | no frame is spent on a picture that did not change |
-| `lv_obj_add_event_cb(LV_EVENT_KEY / CLICKED)` per screen | one `lv_group` per screen; `hb_footer()` renders the hints from the same group | navigation written once for encoder, keyboard and trackball |
+| `lv_obj_add_event_cb(LV_EVENT_KEY / CLICKED)` per screen | one `lv_group` per screen; the launcher's own footer band renders the hints from the same group | navigation written once for encoder, keyboard and trackball |
 | `lv_img_create` + `lv_img_set_src` on a scaled PNG | the bytes in `hb_icons.h` as a 1 bpp `lv_image_dsc_t`, at 1x or 2x | 8x8 icons, no scaler, no asset pipeline |
 | `lv_obj_set_style_bg_grad_color` / `bg_grad_dir` / any alpha value | nothing | two-tone panel; dim is a colour, not an opacity |
 

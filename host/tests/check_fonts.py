@@ -62,6 +62,21 @@ def sdk_font_sizes():
     return enabled
 
 
+def generated_sizes():
+    """Montserrat sizes this tree builds for itself: src/ui/fonts/lv_font_montserrat_<n>.c must both
+    exist and define hb_font_montserrat_<n>, because a file named for a size that defines a different
+    symbol is a face the theme links to nothing."""
+    sizes = set()
+    for f in (ROOT / "components/qareen/src/ui/fonts").glob("lv_font_montserrat_*.c"):
+        m = re.match(r"lv_font_montserrat_(\d+)\.c$", f.name)
+        if not m:
+            continue
+        n = int(m.group(1))
+        if ("const lv_font_t hb_font_montserrat_%d" % n) in f.read_text():
+            sizes.add(n)
+    return sizes
+
+
 def named_sizes(text):
     return {int(m) for m in re.findall(r"montserrat_(\d+)", text, re.I)}
 
@@ -111,10 +126,21 @@ def main():
                     bad += 1
                     break
     enabled = sdk_font_sizes()
+    generated = generated_sizes()
     for size in sorted(named_sizes(theme_text())):
-        if size not in enabled:
-            print("check_fonts: hb_theme.c uses Montserrat %d, sdkconfig disables it" % size)
-            bad += 1
+        if size in enabled:
+            continue
+        # A size LVGL does not ship can still be a face this tree builds for itself: the launcher needs
+        # 7 px and 5 px because the approved sheet sets its card at 7.2 px and 4.6 px, and LVGL's
+        # built-in set has neither. That is allowed only when the face actually exists as a generated
+        # file and the theme names its symbol - a doc naming a size nothing compiles is the fault this
+        # check was written for, and it stays a fault whether the face would have come from LVGL or
+        # from tools/gen_font.py.
+        if size in generated:
+            continue
+        print("check_fonts: hb_theme.c uses Montserrat %d, and neither sdkconfig enables it nor "
+              "src/ui/fonts/ defines it" % size)
+        bad += 1
     if not bad:
         print("check_fonts: the docs name only linked families (%s); every size the theme uses is enabled"
               % ", ".join(sorted(linked)))

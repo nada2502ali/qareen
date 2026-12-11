@@ -110,6 +110,16 @@ static void hide_all_pages(void)
 #define HB_BACK_TAG LV_OBJ_FLAG_USER_2
 static void back_cb(lv_event_t *e);
 
+/* The ring is shown by the control's own focus events, so there is never a mark on a control that does not hold the
+ * focus, and never a focused control with no mark. */
+static void back_focus_cb(lv_event_t *e)
+{
+    lv_obj_t *ring = (lv_obj_t *)lv_event_get_user_data(e);
+    if (!ring) return;
+    if (lv_event_get_code(e) == LV_EVENT_FOCUSED) lv_obj_clear_flag(ring, LV_OBJ_FLAG_HIDDEN);
+    else lv_obj_add_flag(ring, LV_OBJ_FLAG_HIDDEN);
+}
+
 /* Item 10: the one place a back control is built, so the container can differ by panel while the control, its
  * callback and what the record says about it stay the same. */
 static lv_obj_t *hb_ui_back_control(lv_obj_t *parent, int size, const char *where)
@@ -120,6 +130,24 @@ static lv_obj_t *hb_ui_back_control(lv_obj_t *parent, int size, const char *wher
     lv_obj_add_event_cb(b, back_cb, LV_EVENT_CLICKED, NULL);
     lv_obj_add_flag(b, HB_BACK_TAG);
     lv_obj_set_user_data(b, (void *)(where ? where : ""));
+    /* The focus state has to be visible on the frame, and it has to hug the control. A border on the icon itself
+     * draws around the icon's box, which on the strip is 24 px tall inside a 13 px bar and sits at y -5, so its
+     * top edge is off the screen and what a person sees is two vertical accent lines flanking the bar. The ring is
+     * its own small object inside the visible part of the icon instead: it is shown when the control takes focus
+     * and hidden when it loses it, so exactly one mark is on the glass and it is on the control. */
+    lv_obj_t *ring = lv_obj_create(b);
+    lv_obj_remove_style_all(ring);
+    lv_obj_set_size(ring, 15, 11);
+    lv_obj_set_pos(ring, 4, 6);
+    lv_obj_clear_flag(ring, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_clear_flag(ring, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_border_width(ring, 1, 0);
+    lv_obj_set_style_border_color(ring, hb_hex(HB_C_BLUE), 0);
+    lv_obj_set_style_bg_opa(ring, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_radius(ring, 2, 0);
+    lv_obj_add_flag(ring, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_event_cb(b, back_focus_cb, LV_EVENT_FOCUSED, ring);
+    lv_obj_add_event_cb(b, back_focus_cb, LV_EVENT_DEFOCUSED, ring);
     return b;
 }
 
@@ -153,6 +181,10 @@ const char *hb_ui_back_where(void)
  * other control; on the launcher and the other pages it stays out of the cycle, where a Back that goes
  * nowhere would only be one more stop. */
 static bool s_back_in_group;
+/* A page that asked for the app chrome to be hidden keeps it hidden while it is the page on screen: showing a page
+ * clears its hidden flag, and that is what put the BLE app's own header and body under the sheet's page. */
+static bool s_chrome_hidden;
+static lv_obj_t *s_back_obj;   /* the control the group holds, whichever one it is */
 
 static lv_obj_t *tagged_back(lv_obj_t *root)
 {
@@ -165,17 +197,79 @@ static lv_obj_t *tagged_back(lv_obj_t *root)
     return NULL;
 }
 
-static void back_follow_page(lv_obj_t *page)
+static void back_in_group_set(lv_obj_t *o)
 {
     lv_group_t *g = hb_ui_group();
     if (!g) return;
+    if (s_back_obj == o) return;
+    if (s_back_obj && lv_obj_get_group(s_back_obj) == g) lv_group_remove_obj(s_back_obj);
+    s_back_obj = o;
+    if (o && lv_obj_get_group(o) != g) lv_group_add_obj(g, o);
+    s_back_in_group = o != NULL;
+}
+
+/* The page's own back control: a visible back control on the screen that is neither chrome chevron. Walked rather
+ * than looked up through one parent, because a sheet page is built on the screen above the app's own page, and asking
+ * the app page alone found only the header chevron the page was hiding. */
+static lv_obj_t *page_own_back(lv_obj_t *root, lv_obj_t *a, lv_obj_t *b)
+{
+    if (!root) return NULL;
+    if (lv_obj_has_flag(root, HB_BACK_TAG) && lv_obj_is_visible(root) && root != a && root != b) return root;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(root); i++) {
+        lv_obj_t *f = page_own_back(lv_obj_get_child(root, (int32_t)i), a, b);
+        if (f) return f;
+    }
+    return NULL;
+}
+
+static void back_follow_page(lv_obj_t *page)
+{
+    /* A page that draws its own back control is the page's back. The chrome's chevron would be a second control for
+     * the same job on the same glass, and two of them is what check_back fails on - the BLE page showed exactly that,
+     * because the page is built while the app opens and the shell shows its chrome afterwards, so a hide asked for by
+     * the page was undone a moment later. The rule is asked of the page here, where every page passes, instead of
+     * being a hide call each page has to place at the right moment: what a page draws decides, not when it asked. */
+    lv_obj_t *own = page ? page_own_back(page, tagged_back(s_bar), tagged_back(s_app_header)) : NULL;
+    /* A sheet page covers the whole panel, so it is built on the screen above the app's own page rather than inside
+     * it. Walking the app page alone therefore found nothing on a page that draws its own back row, and the strip
+     * chevron the page had just hidden came back on the frame as a second control: the sub-GHz page counted two, the
+     * BLE page one, and the difference was only that the BLE page happened to redraw itself once more after this ran.
+     * When the page on screen is the app, the whole screen is the app's frame, so look there before deciding the page
+     * has no back of its own. The other pages are hidden by the time this runs, and the walk asks for a visible
+     * control, so a hidden page's back cannot be mistaken for this one's. */
+    if (!own && page == s_app) own = page_own_back(lv_screen_active(), tagged_back(s_bar), tagged_back(s_app_header));
+    const bool page_has_back = own != NULL;
+    if (s_bar) {
+        lv_obj_t *sb = tagged_back(s_bar);
+        if (sb) {
+            if (page == s_home || page_has_back) lv_obj_add_flag(sb, LV_OBJ_FLAG_HIDDEN);
+            else lv_obj_clear_flag(sb, LV_OBJ_FLAG_HIDDEN);
+        }
+    }
+    /* The page header's chevron is chrome too, and on a page that draws its own back row it is a second control for
+     * the same job. It is hidden here rather than left to the page's own chrome hide, because showing the app page
+     * clears the hidden flag on the page it shows, which is what put the chevron back on the BLE frame. */
+    lv_obj_t *hc = tagged_back(s_app_header);
+    if (page_has_back) {
+        if (hc && hc != own) lv_obj_add_flag(hc, LV_OBJ_FLAG_HIDDEN);
+        back_in_group_set(own);
+        return;
+    }
+    if (hc) lv_obj_clear_flag(hc, LV_OBJ_FLAG_HIDDEN);
+    /* Q638: the back the group holds is whichever one the person can actually see. On the boards with a page header
+     * that is the header's chevron; on the boards without one the shell's back is the strip chevron, and it used to
+     * stay out of the group, so a press could not land on it and the drawn control was one that does not work. */
     lv_obj_t *b = tagged_back(s_app_header);
-    if (!b) return;
+    if (!b || !lv_obj_is_visible(b)) b = s_bar ? tagged_back(s_bar) : NULL;
+    if (!b) { back_in_group_set(NULL); return; }
     if (page == s_app) {
-        if (!s_back_in_group) { lv_group_add_obj(g, b); s_back_in_group = true; }
-    } else if (s_back_in_group) {
-        lv_group_remove_obj(b);
-        s_back_in_group = false;
+        /* Membership is asked of the object, not remembered in a flag: a page that rebuilds its header after the
+         * shell has shown it makes a new chevron, and a flag that said "already in" left that new control outside
+         * the group. Measured on app-recon, the one page in the tree that rebuilt its header: the control was
+         * drawn at 'header' and no press could land on it. */
+        back_in_group_set(b);
+    } else {
+        back_in_group_set(NULL);
     }
 }
 
@@ -191,6 +285,28 @@ bool hb_ui_back_in_group(void) { return s_back_in_group; }
 bool hb_ui_is_back(const lv_obj_t *o) { return o != NULL && lv_obj_has_flag(o, HB_BACK_TAG); }
 
 static void group_drop_below(lv_obj_t *page);
+/* Q524 closed's other half. The rule above drops the page that is being left; this one drops what is not on the glass
+ * at all, which is what the launcher's tiles were on every app page: twelve objects under a hidden page, first in the
+ * ring, so a turn walked rows nobody could see before it reached the page's own first object. The sheet's pages do not
+ * hang off s_app - they are built on the screen, beside it - so no ancestry test can tell the launcher's tiles from
+ * theirs; visibility can. It also decides the page turn: the shell hands a turn up only when the ring is on the
+ * group's edge, and with twelve invisible members ahead of it, it never was. The driven line said so: five presses on
+ * the Sub-GHz page, seq=f,f,f,f,f, turned=0. */
+static void group_drop_hidden(void)
+{
+    lv_group_t *g = hb_ui_group();
+    if (!g) return;
+    for (uint32_t i = lv_group_get_obj_count(g); i > 0; i--) {
+        lv_obj_t *o = lv_group_get_obj_by_index(g, i - 1);
+        if (!o) continue;
+        bool hidden = false;
+        for (lv_obj_t *q = o; q; q = lv_obj_get_parent(q)) {
+            if (lv_obj_has_flag(q, LV_OBJ_FLAG_HIDDEN)) { hidden = true; break; }
+        }
+        if (hidden) lv_group_remove_obj(o);
+    }
+}
+
 static void page_join_members(lv_obj_t *page);
 
 static void page_show(lv_obj_t *page)
@@ -214,10 +330,14 @@ static void page_show(lv_obj_t *page)
     for (int i = 0; i < HB_UI_PAGE_COUNT; i++) {
         if (!pages[i]) continue;
         if (pages[i] == page) {
-            lv_obj_clear_flag(pages[i], LV_OBJ_FLAG_HIDDEN);
-            /* Q711: the page being shown takes its objects back into the cycle, after they were given up when it was
-             * hidden. The order is the build's own, which is the order the group held them in before. */
-            page_join_members(pages[i]);
+            /* A page that hid the app chrome keeps it hidden: the sheet's page is drawn above the app's own page,
+             * and showing the app page again would put its header and body back underneath it. */
+            if (!(pages[i] == s_app && s_chrome_hidden)) {
+                lv_obj_clear_flag(pages[i], LV_OBJ_FLAG_HIDDEN);
+                /* Q711: the page being shown takes its objects back into the cycle, after they were given up when it
+                 * was hidden. The order is the build's own, which is the order the group held them in before. */
+                page_join_members(pages[i]);
+            }
             lv_obj_set_style_opa(pages[i], LV_OPA_TRANSP, 0);
             lv_obj_set_style_translate_x(pages[i], 18, 0);
             lv_anim_t a;
@@ -247,8 +367,12 @@ static void page_show(lv_obj_t *page)
     // they are rebuilt the same way.
     bool home = (page == s_home);
     if (s_bar) {
-        if (home) lv_obj_add_flag(s_bar, LV_OBJ_FLAG_HIDDEN);
-        else lv_obj_clear_flag(s_bar, LV_OBJ_FLAG_HIDDEN);
+        /* The strip is one component and every page carries it, the launcher included: the launcher
+         * used to hide this one and draw its own, which meant two strip objects in the tree and a
+         * singleton that pointed at whichever was built last. The page below starts at the strip's
+         * height instead. */
+        (void)home;
+        lv_obj_clear_flag(s_bar, LV_OBJ_FLAG_HIDDEN);
     }
     if (s_content) {
         if (home) lv_obj_add_flag(s_content, LV_OBJ_FLAG_HIDDEN);
@@ -1337,6 +1461,12 @@ void hb_ui_open_app(const char *id)
      * forty-four frames are 22 px short of the record's three rows, and this draws "BODY 22PX" for each. */
     hb_status_bar_note(hb_app_fit_note());
     page_show(s_app);
+    /* Q524 closed's other half. Leaving by Home dropped the page's rows out of the group; entering an app kept the
+     * launcher's tiles in it, so the ring walked twelve objects nobody could see before it reached the page's first
+     * one, and a page turn - which the shell hands up only when the ring is on the group's edge - could never happen
+     * on any app page. The driven line read it exactly: three presses on the Sub-GHz page, seq=f,f,f over the
+     * launcher's tiles, turned=0, with the page's own anchor still unvisited. The page that is up owns the ring. */
+    group_drop_hidden();
     /* Q614: the body is what a press scrolls, and everything above this line can move the focus after the body's own fit
      * asked for it - the header's back control, the box fitter, the give-back loop's relayout. This is the last moment
      * anything on the page moves, so the body's claim is the one that stands. */
@@ -1574,8 +1704,13 @@ void hb_ui_init(void)
 
     s_home = lv_obj_create(s_root);
     lv_obj_remove_style_all(s_home);
-    lv_obj_set_size(s_home, lv_pct(100), lv_pct(100));
-    lv_obj_set_pos(s_home, 0, 0);
+    /* The launcher starts below the strip, and the strip's height is the strip's own constant rather
+     * than page_budget()'s status: the budget describes a content page's chrome, and the launcher is
+     * the one page that draws its own bands. Read from the budget it came back 0 and the page covered
+     * the strip it was supposed to sit under. */
+    lv_obj_set_size(s_home, lv_pct(100),
+                    (lv_coord_t)(lv_display_get_vertical_resolution(NULL) - HB_STRIP_H));
+    lv_obj_set_pos(s_home, 0, HB_STRIP_H);
     hb_screen_home_build(s_home);
 
     s_app = lv_obj_create(s_content);
@@ -1645,6 +1780,11 @@ void hb_ui_boot(void)
     // boot footer's rows, so two pages were on the screen at once. The lock screen
     // hides the launcher the same way; the boot page must too.
     hide_all_pages();
+    /* The boot page covers the whole panel, so the strip goes with the pages: a strip left visible
+     * underneath is a strip nobody can see, and the frame record reads whether the badge is on the
+     * glass. Hiding it here - in the scene that covers it - keeps that fact the same one the drawing
+     * uses. The launcher and the app pages clear it in page_show(). */
+    if (s_bar) lv_obj_add_flag(s_bar, LV_OBJ_FLAG_HIDDEN);
     hb_screen_boot_build(boot);
 }
 
@@ -1893,4 +2033,54 @@ lv_obj_t *hb_ui_activity(lv_obj_t *parent)
     lv_obj_set_flex_flow(act, LV_FLEX_FLOW_COLUMN);
     lv_obj_clear_flag(act, LV_OBJ_FLAG_SCROLLABLE);
     return act;
+}
+
+/* An app that draws the sheet's own page over the whole panel (the Wi-Fi networks page) takes the shell's app
+ * header and strips out of the frame while it is up, so the frame holds one drawing of the page and not two
+ * on top of each other. Showing it again puts them back. */
+static const char *s_back_declared = "";
+/* The place a page says its back control is, when it is not the shell's own (header or status row). The record
+ * carries it beside where the control actually is, so a check can tell a control the page put where it said from
+ * one that is somewhere it did not declare. Cleared when the page gives the shell's chrome back. */
+void hb_ui_declare_back_place(const char *where) { s_back_declared = where ? where : ""; }
+const char *hb_ui_back_declared(void) { return s_back_declared; }
+
+void hb_ui_app_chrome_hide(bool hide)
+{
+    s_chrome_hidden = hide;
+    if (!hide) s_back_declared = "";
+    if (!s_app) return;
+    if (hide) lv_obj_add_flag(s_app, LV_OBJ_FLAG_HIDDEN);
+    else lv_obj_clear_flag(s_app, LV_OBJ_FLAG_HIDDEN);
+    /* The strip's chevron is chrome too, on the panels whose app page has no header of its own. A page that hides
+     * the chrome and draws its own back row must not leave that chevron behind: two back controls on one page is
+     * what check_back fails on, and the second one is the chrome the page said it was hiding. Restoring the chrome
+     * restores the chevron under the same rule back_follow_page uses: never on the launcher, which is the root. */
+    if (s_bar) {
+        lv_obj_t *sb = tagged_back(s_bar);
+        if (sb) {
+            /* Restoring the chrome restores the chevron; a return to the launcher goes through page_show, which
+             * hides it under the rule it already had. */
+            if (hide) lv_obj_add_flag(sb, LV_OBJ_FLAG_HIDDEN);
+            else lv_obj_clear_flag(sb, LV_OBJ_FLAG_HIDDEN);
+        }
+    }
+}
+
+/* A page drawn the sheet's way carries its back control as the last row of its list. The row is the control: it
+ * is tagged like the header's, so the record counts it and a harness can find it, and `where` names the place. */
+void hb_ui_mark_back(lv_obj_t *o, const char *where)
+{
+    if (!o) return;
+    lv_obj_add_flag(o, HB_BACK_TAG);
+    lv_obj_set_user_data(o, (void *)(where ? where : ""));
+    /* A page that marks its own back control has taken the job, so the chrome's chevrons go: two controls for one job
+     * on one glass is what check_back fails on, and the BLE page showed it - the page is built while the app opens,
+     * the shell shows its chrome a moment afterwards, and the hide the page asked for was undone. The rule sits here,
+     * where every page that draws its own control passes, instead of in each page's build order. back_follow_page
+     * puts the chrome back when the page it shows does not carry one of its own. */
+    lv_obj_t *sb = s_bar ? tagged_back(s_bar) : NULL;
+    if (sb && sb != o) lv_obj_add_flag(sb, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_t *hc = tagged_back(s_app_header);
+    if (hc && hc != o) lv_obj_add_flag(hc, LV_OBJ_FLAG_HIDDEN);
 }

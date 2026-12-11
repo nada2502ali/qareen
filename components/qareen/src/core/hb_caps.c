@@ -45,7 +45,7 @@ static const hb_caps_t s_host[] = {
     /* Q232: this row was missing, so the sweep's manifest list named t-embed-cc1101 and the harness
      * quietly answered with s_host[0] - a t-deck frame, 320x240, filed under a 170x320 board's name.
      * Every frame that board ever had was a picture of a different panel. */
-    { "t-embed-cc1101", HB_DEV_CC1101 | HB_DEV_PN532 | HB_DEV_IR | HB_DEV_ENCODER | HB_DEV_SD | HB_DEV_BATTERY, 170, 320 },
+    { "t-embed-cc1101", HB_DEV_CC1101 | HB_DEV_PN532 | HB_DEV_IR | HB_DEV_ENCODER | HB_DEV_SD | HB_DEV_BATTERY | HB_DEV_FUEL_GAUGE, 170, 320 },
 };
 const hb_caps_t *hb_caps_active(void)
 {

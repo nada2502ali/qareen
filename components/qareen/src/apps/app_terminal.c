@@ -369,7 +369,7 @@ static bool terminal_press(void)
 
 static const hb_app_t APP = {
     .press = terminal_press,
-    .id = "terminal", .name = "Terminal", .summary = "HB shell with permission-checked commands",
+    .id = "terminal", .name = "Console", .summary = "HB shell with permission-checked commands",
     .cat = HB_CAT_SYSTEM, .perms = HB_PERM_SYS_ADMIN, .icon = "terminal", .view = view,
 };
 

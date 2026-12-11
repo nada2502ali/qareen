@@ -37,7 +37,6 @@ void hb_geo(uint16_t w, uint16_t h, hb_geo_out_t *out);
  * 2 px margin, and recompute everything that depends on it. Icons in this tree
  * are drawn on a coarser grid than the class box, and a glyph bigger than its
  * box is what pushed labels into icons (D3). Call before laying out a grid. */
-void hb_geo_fit_icons(hb_geo_out_t *g, uint16_t glyph_px);
 
 /* Rows the content band actually allows for `count` cells. */
 uint16_t hb_geo_rows(const hb_geo_out_t *g, uint16_t count);
@@ -100,27 +99,17 @@ typedef struct {
     bool locked;           /* unopenable for a reason outside the register */
 } hb_tile_cfg_t;
 
-lv_obj_t *hb_tile(lv_obj_t *parent, const hb_geo_out_t *g, const hb_tile_cfg_t *cfg);
-bool hb_tile_opens(lv_obj_t *tile);
 const char *hb_tile_label(lv_obj_t *tile);
 /* Measured height of one tile: the class cell height, or taller when the icon
  * for this key is a 24 grid and the class asks for 16. The grid pitch comes
  * from this, so tiles cannot overlap the row below. */
-uint16_t hb_tile_height(const hb_geo_out_t *g, const char *icon);
 
 /* Pillar rail. Icons only below L; icons plus names from L. */
-lv_obj_t *hb_rail(lv_obj_t *parent, const hb_geo_out_t *g, const char *const *names,
-                  const char *const *icons, uint8_t n, uint8_t active);
 
 /* Status band. The battery figure carries its provenance like any other stat,
  * and the storage tag is drawn only when a volume is actually mounted. The tag
  * says FAT, not SD: the mount is the internal flash partition and there is no
  * SD driver in the tree (B6). */
-lv_obj_t *hb_header(lv_obj_t *parent, const hb_geo_out_t *g, const char *id,
-                    const char *scope, uint8_t battery, hb_stat_src_t battery_src,
-                    bool storage_ok);
-lv_obj_t *hb_footer(lv_obj_t *parent, const hb_geo_out_t *g, const char *const *keys,
-                    const char *const *acts, uint8_t n);
 
 /* Bar column: one bar per slot, scaled to the largest value in the set, with the
  * selected slot in the accent. Values are copied, so the caller keeps its own
@@ -138,4 +127,3 @@ void hb_spark_clear(lv_obj_t *obj);
 // marking the cut. Returns true when it had to shorten. One implementation, because a
 // second truncation loop in a second file measured the full string on every pass and ran
 // the text to nothing (Q45).
-bool hb_text_fit(char *dst, size_t dst_n, const char *src, int max_px, const lv_font_t *f);

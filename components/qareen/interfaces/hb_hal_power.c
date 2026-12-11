@@ -1,7 +1,11 @@
 #include "hb_hal.h"
 #include "hb_board_pins.h"
 #include "hb_board_profile.h"
+#include "../src/core/hb_gauge.h"
 #include "../src/core/hb_log.h"
+#ifndef HB_SIM_NO_ADC
+#include "driver/i2c.h"
+#endif
 #ifndef HB_SIM_NO_ADC
 #include "esp_adc/adc_oneshot.h"
 #include "driver/temperature_sensor.h"
@@ -16,6 +20,45 @@ static temperature_sensor_handle_t s_ts;
 // forever. With the flag, battery and die temperature report "no hardware",
 // which is what the emulator is. The shipped build never defines it.
 
+/* The BQ27220 fuel gauge, read only: standard command 0x2C for StateOfCharge and 0x08 for Voltage. Nothing is
+ * written to the part, and the charger at 0x6B is not touched - a gauge is a measurement, and a charger is a
+ * control this tree has no business driving to draw a number on a strip. Two registers are read rather than one so
+ * that a device that is not a BQ27220 (the T-Deck's keyboard controller also answers at 0x55) fails the voltage
+ * range instead of returning a plausible-looking percentage. */
+#define BQ27220_ADDR 0x55
+#define BQ27220_SOC  0x2C
+#define BQ27220_VOLT 0x08
+
+#ifdef HB_SIM_NO_ADC
+static hb_result_t gauge_read(int *pct)
+{
+    (void)pct;
+    return HB_ERR_NO_HW;   /* the emulator has no I2C bus: it is not a board with a gauge on it */
+}
+#else
+static hb_result_t gauge_word(uint8_t cmd, uint8_t b[2])
+{
+    if (i2c_master_write_to_device(HB_I2C_PORT, BQ27220_ADDR, &cmd, 1, pdMS_TO_TICKS(50)) != ESP_OK)
+        return HB_ERR_NO_HW;
+    if (i2c_master_read_from_device(HB_I2C_PORT, BQ27220_ADDR, b, 2, pdMS_TO_TICKS(50)) != ESP_OK)
+        return HB_ERR_NO_HW;
+    return HB_OK;
+}
+
+static hb_result_t gauge_read(int *pct)
+{
+    uint8_t soc[2], mv[2];
+    if (gauge_word(BQ27220_SOC, soc) != HB_OK) return HB_ERR_NO_HW;
+    if (gauge_word(BQ27220_VOLT, mv) != HB_OK) return HB_ERR_NO_HW;
+    const int v = hb_gauge_decode_mv(mv);
+    if (!hb_gauge_mv_ok(v)) return HB_ERR_NO_HW;          /* not a gauge, or a gauge that cannot see a battery */
+    const int s = hb_gauge_decode_soc(soc);
+    if (!hb_gauge_soc_ok(s)) return HB_ERR_NO_HW;         /* a number outside 0..100 is not a charge */
+    *pct = s;
+    return HB_OK;
+}
+#endif
+
 hb_result_t hb_hal_power_battery(int *pct, bool *charging)
 {
     if (!pct || !charging) return HB_ERR_ARG;
@@ -23,6 +66,11 @@ hb_result_t hb_hal_power_battery(int *pct, bool *charging)
 #ifdef HB_SIM_NO_ADC
     return HB_ERR_NO_HW;
 #else
+    /* The profile says which part answers for the battery. A board that declares a gauge is read from the gauge;
+     * a board with a divider is read from the divider; a board with neither reports no hardware, and the strip
+     * keeps its empty shell and "--" rather than a number nothing measured. */
+    const hb_board_profile_t *bp0 = hb_profile_active();
+    if (bp0 && (bp0->devices & HB_DEV_FUEL_GAUGE)) return gauge_read(pct);
     if (!s_adc) {
         /* The channel comes from the board, not from this file. A profile with no
          * battery divider (-1) reports no hardware instead of reading an unrelated

@@ -113,7 +113,7 @@ nothing in the build could notice.
 | Launcher | `src/ui/screen_home.c` : `hb_screen_home_build()`, `hb_screen_home_first()` |
 | Lock | `src/ui/screen_lock.c` : `hb_screen_lock_build()`, `hb_lock_ui_key()` |
 | Settings screen | `src/ui/screen_settings.c` : `hb_screen_settings_build()` |
-| Layout toolkit | `src/ui/hb_toolkit.c` : `hb_geo()`, `hb_header()`, `hb_footer()`, `hb_row()`, `hb_lay_add()`, `hb_text_w()` |
+| Layout toolkit | `src/ui/hb_toolkit.c` : `hb_geo()`, `hb_measure()`, `hb_row()`, `hb_lay_add()`, `hb_text_w()`; the launcher draws its own band, head, grid and footer to the approved sheet |
 | Widgets | `src/ui/hb_widgets.c` : `hb_icon()`, `hb_logo()`, `hb_status_bar()`, `hb_card()`, `hb_chip()`, `hb_button()`, `hb_kv_row()`, `hb_px_blit()` |
 | Theme and fonts | `src/ui/hb_theme.c` : `hb_font_for_cell()`, `hb_geo_for()`, `hb_theme_init()`; bitmap fonts in `src/ui/hb_font_*.c` |
 | App screen helpers | `src/apps/hb_apps_ui.c` : `hb_app_panel()`, `hb_app_row()`, `hb_app_note()` |

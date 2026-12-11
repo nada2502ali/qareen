@@ -365,7 +365,7 @@ static void stop(void)
 }
 
 static const hb_app_t APP = {
-    .id = "defense", .name = "Defense Center", .summary = "Rogue-AP and deauth watch on what this radio hears",
+    .id = "defense", .name = "Defence", .summary = "Rogue-AP and deauth watch on what this radio hears",
     .cat = HB_CAT_DEFENSIVE, .perms = HB_PERM_NET_READ, .icon = "defense",
     .start = start, .stop = stop, .view = view,
 };

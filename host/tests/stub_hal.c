@@ -190,3 +190,10 @@ hb_result_t hb_config_set_str(const char *k, const char *v)
 }
 
 hb_result_t hb_config_set_bool(const char *k, bool v) { return hb_config_set_str(k, v ? "1" : "0"); }
+
+/* The board profile asks the HAL whether this board has PSRAM, and a suite that links the profile module has to answer.
+ * False and 0 is the honest answer for a host that has none: the profile then reports the board's declared PSRAM as not
+ * present, which is what the render harness already tells it. Stubbing here rather than leaving the profile module out
+ * keeps the real profile code in the suite - the widget's question is answered by the code that ships, not by a stub. */
+bool hb_hal_board_psram_present(void) { return false; }
+uint32_t hb_hal_board_psram_total_kb(void) { return 0; }

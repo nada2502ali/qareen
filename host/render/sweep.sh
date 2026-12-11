@@ -27,6 +27,9 @@ python3 check_layout.py --selftest || exit 1
 # An empty file under our own component is a named error rather than a mystery: see check_empty.py. It runs before
 # any frame is checked, because a shadowed header changes what the binary is.
 python3 ../tests/check_empty.py || exit 1
+# The fuel gauge's decode, before any frame: a board's I2C read cannot run here, but the bounds that stop a stub from
+# closing the battery row can, and a row closed by a plausible number is the defect this check exists for.
+python3 ../tests/check_gauge.py || exit 1
 
 # a closed finding: the staleness test asks the build, not the clock. `make -q render` answers 0 only when the binary is
 # newer than every source and header it is built from - headers included, which the old test never looked at.
@@ -128,6 +131,23 @@ for b in $BOARDS; do
       echo "FAIL $b: scene $s wrote no frame"; fail=$((fail+1))
     fi
   done
+  # This regression needs the framebuffer, not the renderer's description of its widgets.
+  if ! python3 check_strip.py "$BO"/01-launcher.ppm; then
+    echo "FAIL $b: launcher status strip pixels"
+    fail=$((fail+1))
+  fi
+  # Legibility is read from the glass: face size, ink against its own background, and cut strings.
+  for t in 01-launcher; do
+    [ -e "$BO/$t.layout" ] || continue
+    if ! python3 check_text.py --board "$b" "$BO/$t.layout"; then
+      echo "FAIL $b: $t text legibility"
+      fail=$((fail+1))
+    fi
+  done
+  if ! python3 check_cards.py "$BO"/01-launcher.layout; then
+    echo "FAIL $b: launcher card boxes overlap"
+    fail=$((fail+1))
+  fi
   for f in "$BO"/*.layout; do
     [ -e "$f" ] || continue
     check "$b $(basename "$f" .layout)" "$f" "${f%.layout}.ppm"
@@ -148,6 +168,9 @@ for b in $BOARDS; do
       [ -e "$f" ] || continue
       check "$b $(basename "$f" .layout)" "$f" "${f%.layout}.ppm"
     done
+    if [ "$a" = wifi ] && ! python3 check_text.py --board "$b" "$BO"/app-wifi-results.layout; then
+      echo "FAIL $b: app-wifi-results text legibility"; fail=$((fail+1))
+    fi
   done
   for x in $EXTRA; do
     HB_BOARD=$b HB_FAKE_APS=1 HB_OUT_DIR="$BO" ./render "$x" >/dev/null 2>&1 || { echo "FAIL $b $x: render exited non-zero"; fail=$((fail+1)); }
@@ -219,6 +242,14 @@ for b in $BOARDS; do
   else
     printf '%s\n' "$cb" | head -4
     echo "FAIL $b: the record has no usable bar field"; fail=$((fail+1))
+  fi
+  # A string that runs past its box in a container nothing can scroll is a sentence no one can finish: check_string_fit
+  # cannot see it, because the string fits its label and it is the container that clips it.
+  if cc=$(python3 check_clip.py "$b" "$BO"); then
+    echo "$cc"
+  else
+    printf '%s\n' "$cc" | head -4
+    echo "FAIL $b: the clipping check"; fail=$((fail+1))
   fi
   # Item 10: one on-glass back control on every application page, in the same place on that board.
   if ck=$(python3 check_back.py "$b" "$BO"); then
