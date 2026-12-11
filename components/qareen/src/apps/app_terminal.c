@@ -30,7 +30,7 @@ static char s_prompt[80];
  * reads the panel sees what a person sees: one line, one string. */
 static int transcript_lines(void)
 {
-    if (!s_tx) return;
+    if (!s_tx) return 0;
     lv_obj_clean(s_tx);
     const lv_font_t *df = hb_font_for_cell(7);
     const int16_t w = s_tx_w > 0 ? s_tx_w : (int16_t)lv_obj_get_width(s_tx);
