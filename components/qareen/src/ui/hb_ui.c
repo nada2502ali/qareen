@@ -379,6 +379,8 @@ bool hb_ui_is_back(const lv_obj_t *o) { return o != NULL && lv_obj_has_flag(o, H
 
 static void page_show(lv_obj_t *page)
 {
+    /* Q712: the lock's word is the lock's. Every other page says what the scope says. */
+    if (page != s_lock) hb_status_bar_word(NULL);
     /* Q706: hosted pages are removed at the start of a transition, not here. A page is hosted while the page that
      * opened it is being built, and page_show() runs after that build - deleting it here removed the page that had
      * just been drawn (the BLE page registered and was deleted in the same call, and the frame after it was empty). */
@@ -1895,7 +1897,10 @@ void hb_ui_show_lock(bool set_mode)
     /* Q706: the overlay has no background of its own, so a hosted page left on the screen would read through it. */
     hosted_end();
     if (s_caps) lv_obj_add_flag(s_caps, LV_OBJ_FLAG_HIDDEN);
-    if (s_bar) lv_obj_add_flag(s_bar, LV_OBJ_FLAG_HIDDEN);
+    /* Q712: the strip stays, and it says LOCKED. The sheet draws the lock under the shell's own strip with the word
+     * where the scope sits; hiding the strip and drawing a chip in its place was a second strip. */
+    if (s_bar) lv_obj_clear_flag(s_bar, LV_OBJ_FLAG_HIDDEN);
+    hb_status_bar_word("LOCKED");
     /* Only the Settings row asks for set mode, so set mode means it came from there. */
     s_lock_from_settings = set_mode;
     hb_screen_lock_build(s_lock, set_mode);

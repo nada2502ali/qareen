@@ -299,6 +299,10 @@ static char s_note_drawn[40];
 /* Q282 closed: the steps whose item was missing, so the line is said once and a frame check can see it. */
 static unsigned s_shed_missing;
 static lv_obj_t *s_strip_sim;   /* the SIM tag, which the note displaces on a panel too narrow for both */
+/* Q712: the one page that puts its own word in the strip. The lock covers the shell, and the sheet draws the strip
+ * with LOCKED where the scope word sits, so the page says so through the strip rather than drawing a second chip over
+ * it. NULL means the scope's own three words. */
+static const char *s_strip_word;
 /* Q286 closed: the tag is the picture's only mark that the frame is a fixture, and the note can take its place on a
  * 170 px panel. The fact it stood for moves to the record, where a crowded bar cannot drop it: the tag becomes a
  * convenience rather than the only evidence. */
@@ -895,6 +899,11 @@ void hb_status_bar_refresh(lv_obj_t *bar)
         }
         lv_obj_set_style_bg_color(c_dot, hb_hex(on ? HB_C_BLUE : HB_C_LINE), 0);
         lv_obj_set_style_text_color(c_scope, hb_hex(on ? HB_C_TXT : HB_C_TXT2), 0);
+        if (s_strip_word) {
+            lv_label_set_text(c_scope, s_strip_word);
+            lv_obj_set_style_bg_color(c_dot, hb_hex(HB_C_LINE), 0);
+            lv_obj_set_style_text_color(c_scope, hb_hex(HB_C_TXT2), 0);
+        }
     }
 
     const char *owner = hb_hal_radio_owner();
@@ -1271,3 +1280,9 @@ lv_obj_t *hb_gauge(lv_obj_t *parent, int w, const char *label, const char *value
     return c;
 }
 
+/* Q712: the strip's left word, for the one page that replaces the scope with its own state. */
+void hb_status_bar_word(const char *word)
+{
+    s_strip_word = (word && word[0]) ? word : NULL;
+    if (s_strip_bar) hb_status_bar_refresh(s_strip_bar);
+}

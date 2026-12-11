@@ -227,35 +227,47 @@ static void build(lv_obj_t *parent, bool set_mode)
 
     /* Set mode is a different question from the verify screen and says so in the title, which is where a
      * person looks to know whether they are choosing a PIN or typing one. */
-    /* The sheet puts the scope cell in the strip at the top left, and this page covers the shell's strip, so it
-     * draws its own: LOCKED, unlit, because no scope is in force while the console is locked. */
-    const int16_t chip_h = 14;
-    {
-        lv_obj_t *chip = lv_obj_create(parent);
-        lv_obj_remove_style_all(chip);
-        lv_obj_set_size(chip, 52, chip_h);
-        lv_obj_set_pos(chip, M, 1);
-        lv_obj_set_style_radius(chip, 2, 0);
-        lv_obj_set_style_bg_color(chip, lv_color_hex(HB_C_BG2), 0);
-        lv_obj_set_style_bg_opa(chip, LV_OPA_COVER, 0);
-        lv_obj_set_style_border_color(chip, lv_color_hex(HB_C_LINE), 0);
-        lv_obj_set_style_border_width(chip, 1, 0);
-        lv_obj_clear_flag(chip, LV_OBJ_FLAG_SCROLLABLE);
-        lv_obj_t *cdot = lv_obj_create(chip);
-        lv_obj_remove_style_all(cdot);
-        lv_obj_set_size(cdot, 6, 6);
-        lv_obj_set_pos(cdot, 5, (lv_coord_t)((chip_h - 6) / 2));
-        lv_obj_set_style_radius(cdot, LV_RADIUS_CIRCLE, 0);
-        lv_obj_set_style_bg_color(cdot, lv_color_hex(HB_C_LINE), 0);
-        lv_obj_set_style_bg_opa(cdot, LV_OPA_COVER, 0);
-        lv_obj_clear_flag(cdot, LV_OBJ_FLAG_SCROLLABLE);
-        lv_obj_t *cl = hb_label(chip, "LOCKED", HB_C_TXT2, sf);
-        lv_obj_set_pos(cl, 15, 2);
-    }
+    /* Q712: the sheet draws this page under the shell's own strip, with the strip's word reading LOCKED and a dashed
+     * rule band under the head. The page used to draw its own LOCKED chip over a hidden strip, which was a second
+     * strip on the same glass; the word is the strip's now (hb_ui_show_lock sets it), so the page starts at the head.
+     */
+    const int16_t chip_h = 0;
 
     hb_sheet_head(parent, W, (int16_t)(chip_h + 3), "QAREEN > LOCK", set_mode ? "SET PIN" : "ENTER PIN", NULL, df);
 
-    int16_t y = (int16_t)(head_h + chip_h + 6);
+    /* Q712: the drawing's dashed rule band, with its two ends. A dashed border is not a thing LVGL draws, so the
+     * band is a row of short segments on the top and bottom edges - which is what the drawing's dashes are - with the
+     * two words inside it. The words are the drawing's own: this build does not enforce a PIN rule, and a page that
+     * stayed silent about it would be the page pretending. */
+    int16_t band_y = (int16_t)(head_h + 12);
+    const int16_t band_h = 14;
+    {
+        const uint32_t ink = HB_C_LINE;
+        for (int16_t x = M; x < (int16_t)(W - M); x = (int16_t)(x + 5)) {
+            lv_obj_t *d1 = lv_obj_create(parent);
+            lv_obj_remove_style_all(d1);
+            lv_obj_set_size(d1, 3, 1);
+            lv_obj_set_pos(d1, x, band_y);
+            lv_obj_set_style_bg_color(d1, hb_hex(ink), 0);
+            lv_obj_set_style_bg_opa(d1, LV_OPA_COVER, 0);
+            lv_obj_clear_flag(d1, LV_OBJ_FLAG_SCROLLABLE);
+            lv_obj_t *d2 = lv_obj_create(parent);
+            lv_obj_remove_style_all(d2);
+            lv_obj_set_size(d2, 3, 1);
+            lv_obj_set_pos(d2, x, (lv_coord_t)(band_y + band_h - 1));
+            lv_obj_set_style_bg_color(d2, hb_hex(ink), 0);
+            lv_obj_set_style_bg_opa(d2, LV_OPA_COVER, 0);
+            lv_obj_clear_flag(d2, LV_OBJ_FLAG_SCROLLABLE);
+        }
+        lv_obj_t *bl = hb_label(parent, "PIN RULE", HB_C_TXT2, sf);
+        lv_obj_set_pos(bl, M + 4, (lv_coord_t)(band_y + 3));
+        lv_obj_t *br = hb_label(parent, "NOT ON THIS BUILD", HB_C_TXT2, sf);
+        lv_point_t bsz = { 0, 0 };
+        lv_txt_get_size(&bsz, "NOT ON THIS BUILD", sf, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+        lv_obj_set_pos(br, (lv_coord_t)(W - M - 4 - bsz.x), (lv_coord_t)(band_y + 3));
+    }
+
+    int16_t y = (int16_t)(head_h + chip_h + 6 + band_h + 4);
 
     /* The four dots: one per digit, filled once its digit is set, ringed where the cursor is. The digits
      * themselves are never drawn - a digit on the glass is a PIN someone reads over a shoulder. */

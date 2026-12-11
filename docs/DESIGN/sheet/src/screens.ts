@@ -631,6 +631,17 @@ export const screens: Screen[] = [
     n: 24, plan: true, name: 'Lock', crumb: 'QAREEN > LOCK', title: 'ENTER PIN', back: false,
     scope: 'LOCKED', scopeOn: false, clock: '09:19', batt: 76, field: 'radar',
     note: 'A keypad, not a row that says PIN. Four drawn dots, a grid of keys with the focused one in the accent, and the one screen in the set where HOLD does nothing, which its footer cell says out loud. The tries line is here as well as on the wrong-PIN page: the count and the lockout rule are properties of the lock, not of the mistake, and a rule a user only meets after failing is a rule they meet too late.',
+    /* Q712: every difference between this drawing and the page, with the ruling that allows it. */
+    diffs: [
+      { band: 'header', what: 'the strip words are wider and heavier than in this drawing',
+        ruling: 'the page draws the real type and the drawing is a mock of it' },
+      { band: 'title', what: 'the title is larger on the page than in this drawing',
+        ruling: 'the same: the real type is larger than the mock type' },
+      { band: 'body', what: 'this drawing shows two dots filled and the key 5 lit; the page shows the cursor on the first dot and lights the 0 key',
+        ruling: 'a state difference: the drawing is a mock of a PIN half entered, the page is the pad at rest' },
+      { band: 'footer', what: 'each cell has a leading glyph in this drawing and none on the page, and the row sits 4 px higher on the page',
+        ruling: 'the words already name the gesture, and a leading icon per cell costs a 170 px panel the width the label needs; the row is placed from the panel foot' },
+    ],
     body: {
       k: 'keypad', filled: 2, of: 4, keys: ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'CLR', '0', 'OK'], focus: 4,
       note: 'TURN A DIGIT - PRESS TO SET',
