@@ -39,8 +39,12 @@ const lv_font_t *hb_font_for_cell(uint8_t cell_h)
     case 12: return &lv_font_montserrat_14;
     case 14: return &lv_font_montserrat_16;
     case 23: return &lv_font_montserrat_24;
-    case 30: return &lv_font_montserrat_28;
-    case 60: return &lv_font_montserrat_28;
+    /* Q785: cell 30 and 60 asked for montserrat_28, which no page reads - the boot wordmark is the only caller and it
+     * steps 14, 23, 30, 60 by panel class. Dropping the face to 24 on the two 320-wide panels takes 37,249 bytes of
+     * flash off a 4 MB board that is 22,384 bytes over its app partition, and the wordmark keeps its step above the
+     * mark: it is still two steps larger than the small panels' face. */
+    case 30: return &lv_font_montserrat_24;
+    case 60: return &lv_font_montserrat_24;
     default: return &lv_font_montserrat_14;
     }
 }
@@ -61,7 +65,9 @@ void hb_theme_init(void)
     s_f.f_md  = &lv_font_hb_14;
     s_f.f_lg  = &lv_font_montserrat_16;
     s_f.f_xl  = &lv_font_montserrat_24;
-    s_f.f_xxl = &lv_font_montserrat_28;
+    /* Q785: f_xxl had no reader in the tree and its only effect was to keep a 37,249-byte face in the image. It is the
+     * same face as f_xl now, so a future page that reaches for it gets type the build actually draws. */
+    s_f.f_xxl = &lv_font_montserrat_24;
 
     // SIGNAL draws no boxes: a cell is paper plus one hairline rule under it, and
     // the single accent marks only the active thing.
