@@ -3264,6 +3264,9 @@ int main(int argc, char **argv)
                 lv_tick_inc(10); lv_timer_handler();
             }
             printf("presspath|page after press on back='%s'\n", hb_ui_current_app());
+            /* Q776: the press leaves a frame behind, so the page it reached is evidence and not only a line of text.
+             * A press that reports the right page and draws the wrong one is the class this project keeps finding. */
+            dump("presspath-back");
         }
         return 0;
     }

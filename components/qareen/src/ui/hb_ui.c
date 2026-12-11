@@ -274,9 +274,20 @@ static void back_follow_page(lv_obj_t *page)
 }
 
 /* Q552 closed: the control and whether it is in the cycle, so a harness can focus it the way a knob would and a
- * checker can ask the question without knowing the tag. */
-lv_obj_t *hb_ui_back_object(void) { return tagged_back(s_app_header); }
-bool hb_ui_back_in_group(void) { return s_back_in_group; }
+ * checker can ask the question without knowing the tag.
+ *
+ * Q776: the answer is the control the cycle holds, not the header's chevron. On a page that draws its own back row the
+ * chevron is hidden and the page's control is the one in the group, so a caller asking for "the back control" was handed
+ * an object no press can reach - and lv_group_focus_obj on an object outside the group does nothing at all, which is
+ * why a press aimed at back left the page where it was on the keypad boards while the same press won the race on the
+ * rotary ones. The flag beside it was remembered rather than asked, so it could say "in the group" about a control that
+ * was not: both answer from the object now. */
+lv_obj_t *hb_ui_back_object(void) { return s_back_obj ? s_back_obj : tagged_back(s_app_header); }
+bool hb_ui_back_in_group(void)
+{
+    lv_group_t *g = hb_ui_group();
+    return g != NULL && s_back_obj != NULL && lv_obj_get_group(s_back_obj) == g;
+}
 
 /* Q614: whether an object is a back control. The reach rule compares the objects a press can reach with the chrome on
  * the page, and it can only compare like with like: a back control that is drawn but not in the group is not one of the

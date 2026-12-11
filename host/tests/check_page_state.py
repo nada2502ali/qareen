@@ -190,10 +190,13 @@ def check_install(board):
             fails.append("%s: the refusal was not drawn in words a person can read: %r" % (board, deny[2]))
 
 
-PRESS_BOARDS = {"t-embed-cc1101": True, "t-deck": False, "cardputer": False}
+# Q776: which indev reports the press is a fact the probe prints, not a table this checker keeps. The table said the
+# rotary board's encoder owns the press, and the probe - which types a script, so the harness registers a keypad indev on
+# every board - reported the keypad every time: the expectation held its own copy of a fact the instrument already
+# reports, which is the class Q789 is open for. The guard asks the probe.
 
 
-def check_press(board, encoder_owns):
+def check_press(board, _unused=None):
     """Q554 closed: the switch's press must reach the focused widget on every board, and reach it once."""
     # The press itself comes from the HAL's own poll surface: one switch press, the fields poll_surface sets.
     os.environ["HB_TYPE"] = "\n"
@@ -227,7 +230,9 @@ def check_press(board, encoder_owns):
         fails.append("%s: the tile's event census does not show the CLICKED the open came from: %s"
                      % (board, census.strip()))
     got = fields.get("encoder_reported_press")
-    want = "yes" if encoder_owns else "no"
+    ind = line(out, "presspath|indev=")
+    owns = bool(ind and ind.split("=", 1)[1].strip() == "encoder")
+    want = "yes" if owns else "no"
     if got != want:
         fails.append("%s: the encoder indev reported a press: %s, expected %s - the guard must ask whether a keypad "
                      "indev exists on this board" % (board, got, want))
@@ -242,8 +247,8 @@ def main():
         check_homebuild(board)
         check_axes(board)
         check_install(board)
-    for board, encoder_owns in PRESS_BOARDS.items():
-        check_press(board, encoder_owns)
+    for board in BOARDS:
+        check_press(board)
     if fails:
         for f in fails:
             print("  FAIL " + f)
