@@ -20,9 +20,15 @@ if [ "$rc" -ne 0 ] || [ -z "$APPS" ]; then
     sed -n '1,3p' /tmp/hb-bars-apps.err
     exit 1
 fi
+prov_root=/tmp/hb-bars-provisioned
+rm -rf "$prov_root"
+prov_env=$(python3 ../tools/manifest_fixture.py --root "$prov_root" --target t-embed-cc1101 2>/dev/null) || {
+    echo "bars: the fixture could not be planted, so the provisioned state was never drawn"; exit 1; }
+eval "$prov_env"
+prov_pem=$HB_FIXTURE_TRUST_PEM; prov_fp=$HB_FIXTURE_TRUST_FP; prov_id=$HB_FIXTURE_TRUST_ID
 out=/tmp/hb-bars-gate
 rm -rf "$out"; mkdir -p "$out"
-pages=0; refused=0; skipped=""
+pages=0; refused=0; skipped=""; expected=0; prov_refused=0; prov_pages=0
 for b in $BOARDS; do
     man=../../components/qareen/boards/manifests/$b.json
     if ! grep -qE '"width": *"[1-9]' "$man" 2>/dev/null || ! grep -qE '"height": *"[1-9]' "$man" 2>/dev/null; then
@@ -32,9 +38,25 @@ for b in $BOARDS; do
     fi
     for a in $APPS; do
         pages=$((pages + 1))
-        if ! err=$(HB_BOARD=$b HB_FAKE_APS=1 HB_OUT_DIR=$out/$b-$a ./render app "$a" 2>&1 >/dev/null); then
-            refused=$((refused + 1))
-            printf 'FAIL %s app %s: %s\n' "$b" "$a" "$(printf '%s\n' "$err" | grep -v '^[[:space:]]*$' | tail -1)"
+        # Q762/Q763: two states, and each frame's record names the one it drew.
+        # Unprovisioned: a page may refuse because the device could not check the image it booted, and that refusal is
+        # the frame a device in that state really shows. Any other refusal is a failure.
+        if ! err=$(HB_FRAME_STATE=unprovisioned HB_BOARD=$b HB_FAKE_APS=1 HB_OUT_DIR=$out/$b-$a ./render app "$a" 2>&1 >/dev/null); then
+            last=$(printf '%s\n' "$err" | grep -v '^[[:space:]]*$' | tail -1)
+            case "$last" in
+                *"could not check the image it booted"*) expected=$((expected + 1)) ;;
+                *) refused=$((refused + 1)); printf 'FAIL %s app %s (unprovisioned): %s\n' "$b" "$a" "$last" ;;
+            esac
+        fi
+        # Provisioned: the same page with a manifest and a key the store holds, through the binary that can verify.
+        if [ -x ./render-crypto ]; then
+            prov_pages=$((prov_pages + 1))
+            if ! perr=$(HB_FRAME_STATE=provisioned-fixture HB_STORAGE_ROOT=$prov_root HB_IMAGE_BIN=$prov_root/fixture-image.bin \
+                        HB_FIXTURE_TRUST_PEM=$prov_pem HB_FIXTURE_TRUST_FP=$prov_fp HB_FIXTURE_TRUST_ID=$prov_id \
+                        HB_BOARD=$b HB_FAKE_APS=1 HB_OUT_DIR=$out/$b-$a-provisioned ./render-crypto app "$a" 2>&1 >/dev/null); then
+                prov_refused=$((prov_refused + 1))
+                printf 'FAIL %s app %s (provisioned): %s\n' "$b" "$a" "$(printf '%s\n' "$perr" | grep -v '^[[:space:]]*$' | tail -1)"
+            fi
         fi
     done
 done
@@ -43,8 +65,12 @@ if [ "$pages" -eq 0 ]; then
     exit 1
 fi
 ns=$(printf '%s' "$skipped" | wc -w)
-if [ "$refused" -ne 0 ]; then
-    printf 'bars: %d of %d pages refused, %d skipped:%s\n' "$refused" "$pages" "$ns" "${skipped:- none}"
+if [ "$prov_pages" -eq 0 ]; then
+    echo "bars: no provisioned pages measured - the crypto binary was not built, so the verified state was never drawn"
+    exit 1
+fi
+if [ "$refused" -ne 0 ] || [ "$prov_refused" -ne 0 ]; then
+    printf 'bars: %d of %d pages refused unprovisioned, %d refused provisioned (of %d), %d expected refusals in the unprovisioned state (device could not check its image), %d skipped:%s\n' "$refused" "$pages" "$prov_refused" "$prov_pages" "$expected" "$ns" "${skipped:- none}"
     exit 1
 fi
 printf 'bars: %d pages on %d boards, 0 refused, %d skipped:%s\n' "$pages" "$(printf '%s' "$BOARDS" | wc -w)" "$ns" "${skipped:- none}"
