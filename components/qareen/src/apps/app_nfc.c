@@ -286,7 +286,7 @@ static lv_obj_t *view(lv_obj_t *parent)
 {
     (void)parent;
     hb_ui_app_chrome_hide(true);
-    hb_ui_declare_back_place((lv_display_get_vertical_resolution(NULL) - HB_STRIP_H) >= 200 ? "row" : "");
+    hb_ui_declare_back_place("header");   // the head pill is the way back on every panel this page draws on
     s_page = lv_obj_create(lv_screen_active());
     lv_obj_remove_style_all(s_page);
     lv_obj_set_pos(s_page, 0, HB_STRIP_H);
