@@ -2397,6 +2397,26 @@ int main(int argc, char **argv)
         hb_ui_show_settings();
         settle(200);
         printf("token|entry=%s\n", hb_settings_token_row_text());
+        /* Q711: what the cycle holds while the settings page is the page on the glass - the other half of the reading
+         * that says a hidden page gives its rows back. A page whose rows are not in the cycle here cannot be driven by
+         * the encoder at all, which is the risk of taking them out when the page is hidden. */
+        if (getenv("HB_SETTINGS_LIST")) {
+            lv_group_t *g = hb_ui_group();
+            const unsigned total = lv_group_get_obj_count(g);
+            unsigned visible = 0;
+            for (unsigned i = 0; i < total; i++) {
+                lv_obj_t *o = lv_group_get_obj_by_index(g, i);
+                if (o && focus_visible(o)) visible++;
+            }
+            printf("settings|group=%u visible=%u\n", total, visible);
+            for (unsigned i = 0; i < total; i++) {
+                lv_obj_t *o = lv_group_get_obj_by_index(g, i);
+                if (!o || focus_visible(o)) continue;
+                lv_area_t a;
+                lv_obj_get_coords(o, &a);
+                printf("settings|hidden[%u] at %d,%d..%d,%d\n", i, (int)a.x1, (int)a.y1, (int)a.x2, (int)a.y2);
+            }
+        }
         lv_obj_t *rev = find_clickable_with_text(lv_screen_active(), "Reveal");
         printf("token|button=%s\n", rev ? "found" : "missing");
         if (rev) lv_obj_send_event(rev, LV_EVENT_CLICKED, NULL);

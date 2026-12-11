@@ -190,6 +190,9 @@ bool hb_ui_back_in_group(void) { return s_back_in_group; }
  * one. This is the predicate the frame record uses to count the chrome that is actually in the cycle. */
 bool hb_ui_is_back(const lv_obj_t *o) { return o != NULL && lv_obj_has_flag(o, HB_BACK_TAG); }
 
+static void group_drop_below(lv_obj_t *page);
+static void page_join_members(lv_obj_t *page);
+
 static void page_show(lv_obj_t *page)
 {
     /* Entering Settings is a new visit, and a revealed credential does not survive it. This is the one
@@ -212,6 +215,9 @@ static void page_show(lv_obj_t *page)
         if (!pages[i]) continue;
         if (pages[i] == page) {
             lv_obj_clear_flag(pages[i], LV_OBJ_FLAG_HIDDEN);
+            /* Q711: the page being shown takes its objects back into the cycle, after they were given up when it was
+             * hidden. The order is the build's own, which is the order the group held them in before. */
+            page_join_members(pages[i]);
             lv_obj_set_style_opa(pages[i], LV_OPA_TRANSP, 0);
             lv_obj_set_style_translate_x(pages[i], 18, 0);
             lv_anim_t a;
@@ -230,6 +236,9 @@ static void page_show(lv_obj_t *page)
             lv_anim_start(&b);
         } else {
             lv_obj_add_flag(pages[i], LV_OBJ_FLAG_HIDDEN);
+            /* Q711: a page nobody can see is not a page the encoder can reach. This is the same rule Q524 gave the app
+             * page's Back, applied to every page at the one moment a page stops being the one on the glass. */
+            if (pages[i] != s_home) group_drop_below(pages[i]);
         }
     }
     // The launcher now draws its own header, pillar rail and footer through the
@@ -262,6 +271,28 @@ static void group_drop_below(lv_obj_t *page)
         for (lv_obj_t *p = o; p; p = lv_obj_get_parent(p)) {
             if (p == page) { lv_group_remove_obj(o); break; }
         }
+    }
+}
+
+/* Q711: a page that is built while it is hidden puts its buttons into the input group anyway, and the group is what the
+ * encoder and the keypad walk. s_settings is created, marked HIDDEN and then built (hb_ui_init), so from boot the cycle
+ * held eight ON/OFF toggles and a SET button that no person could see - a press on the launcher could land on a settings
+ * row behind it. The count said so on every board (13 objects, 4 visible, identical for every app opened and closed) and
+ * the membership is now the page's own visibility: a page that is hidden gives its objects back to the cycle, and a page
+ * that is shown takes them, in the order the build made them. App pages are left alone - hb_apps_ui owns their order and
+ * puts the body before the page's actions, which a tree walk would not reproduce. */
+static void page_join_members(lv_obj_t *page)
+{
+    lv_group_t *g = hb_ui_group();
+    /* The launcher is built while it is visible and its build owns its membership: joining its chrome here would put the
+     * header and footer into the cycle for the first time, which is a different change from the one this is for. */
+    if (!g || !page || page == s_app || page == s_home) return;
+    const uint32_t n = lv_obj_get_child_count(page);
+    for (uint32_t i = 0; i < n; i++) {
+        lv_obj_t *c = lv_obj_get_child(page, (int32_t)i);
+        if (!c || lv_obj_has_flag(c, LV_OBJ_FLAG_HIDDEN)) continue;
+        if (lv_obj_has_flag(c, LV_OBJ_FLAG_CLICKABLE) && lv_obj_get_group(c) == NULL) lv_group_add_obj(g, c);
+        page_join_members(c);
     }
 }
 
