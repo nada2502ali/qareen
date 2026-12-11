@@ -537,11 +537,16 @@ void hb_screen_boot_build(lv_obj_t *parent)
         hb_fit_line(ready, sizeof ready, narrow_panel ? ready_narrow : ready_full, lw, fonts->f_xs);
         s_footer[0] = hb_label(parent, ready, HB_C_CYAN, fonts->f_xs);
     }
-    lv_obj_align(s_footer[0], LV_ALIGN_BOTTOM_LEFT, m, -2 * (f->micro.cell_h + 2));
+    /* Q779: the two footer lines were spaced by the micro cell height, which is smaller than the line height of the font
+     * they are drawn in - so on every board "READY  no scope" and the line under it occupied the same pixels, text over
+     * text on the fourth boot beat. The spacing is the font's own line height now, with the same 2 px the pair had, so
+     * the two lines cannot be closer than the type is tall whatever the panel. */
+    const int foot_line = fonts->f_xs->line_height + 2;
+    lv_obj_align(s_footer[0], LV_ALIGN_BOTTOM_LEFT, m, -foot_line);
     char second_fit[96];
     hb_fit_line(second_fit, sizeof second_fit, second, lw, fonts->f_xs);
     s_footer[1] = hb_label(parent, second_fit, HB_C_TXT2, fonts->f_xs);
-    lv_obj_align(s_footer[1], LV_ALIGN_BOTTOM_LEFT, m, -(f->micro.cell_h + 1));
+    lv_obj_align(s_footer[1], LV_ALIGN_BOTTOM_LEFT, m, 0);
     s_footer[2] = NULL;
 
     /* Q451 closed: the fail frame, built once and shown only at stage 5 (design 2.3). Top to bottom: the mark in ink on
