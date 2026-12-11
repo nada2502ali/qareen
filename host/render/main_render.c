@@ -1199,6 +1199,9 @@ static const scene_t SCENES[] = {
      * keys a person would press, one per poll; the surface is the one the board's manifest declares. */
     { "06-terminal-typed","terminal",  0, 0, NULL, 0, NULL, "HB_TYPE=hello" },
     { "07-settings",      NULL,        1, 0, NULL },
+    /* Q708: one scene with the card full. It is a real device state - a volume with no room is what the log's floor
+     * and the storage row are for - and the refusal copy for it should be exercised rather than assumed. */
+    { "07-settings-cardfull", NULL, 1, 0, NULL, 0, NULL, "HB_STORAGE_FULL=1" },
     { "08-capabilities",  NULL,        0, 0, "list" },
     { "08-capabilities-refused", NULL, 0, 0, "C17" },
     { "08-capabilities-gated",   NULL, 0, 0, "C31" },
@@ -2219,6 +2222,185 @@ static int teardown_run(const char *app)
     int st = 0;
     waitpid(pid, &st, 0);
     return (WIFEXITED(st) && WEXITSTATUS(st) == 0) ? 0 : 1;
+}
+
+/* Q708: the card a scene starts from.
+ *
+ * The volume is one per render process and every scene's child inherited it, so what one scene wrote the next one
+ * read: the terminal scene's five command runs filled the case record and every later scene found a device with no
+ * manifest and no writable volume. The suite's verdict depended on the order of its own table, which makes it a
+ * coincidence rather than a gate. Every scene now starts from the same card: the volume is wiped, the harness seeds
+ * it again, and the device state is re-read from it. */
+static void card_reset(void)
+{
+    if (s_card_root[0] == 0) return;          /* the caller named a volume: it is theirs, not ours */
+    remove_tree(s_card_root);
+    mkdir(s_card_root, 0777);
+    seed_trust();
+    hb_sys_reread();
+}
+
+/* Q708: the frame a scene drew, written where a second run can be compared with it. */
+static void order_note(const char *scene, uint32_t hash)
+{
+    const char *path = getenv("HB_ORDER_FILE");
+    if (path == NULL || path[0] == 0) return;
+    FILE *f = fopen(path, "a");
+    if (!f) return;
+    fprintf(f, "%s %08x\n", scene, (unsigned)hash);
+    fclose(f);
+}
+
+/* One scene, in its own process so a crash in one screen still leaves the others rendered. */
+static int scene_one(size_t i)
+{
+    int failed = 0;
+    pid_t pid = fork();
+    if (pid == 0) {
+        /* The knob has to be in the environment before the device state is read, and the harness reads it once
+         * in the parent, so a scene that only set the variable here would draw the state it inherited. hb_sys_init
+         * is a full re-read of every figure, so the child asks again and the frame is a frame of the state the
+         * scene names. */
+        /* Q708: every scene starts from a declared card. The card is one per render process and every scene's child
+     * inherited it, so one scene's writes could break the next one's device - which is exactly how the eight refused
+     * scenes read as page bugs. The child wipes the volume and re-seeds what the harness seeds, so the device a scene
+     * draws is the device it names, whatever ran before it. */
+    card_reset();
+    if (SCENES[i].knob) {
+            /* NAME=VALUE pairs, comma separated, so one scene can name more than one state. */
+            char knobs[128];
+            snprintf(knobs, sizeof knobs, "%s", SCENES[i].knob);
+            for (char *k = strtok(knobs, ","); k; k = strtok(NULL, ",")) {
+                char *eq = strchr(k, '=');
+                if (eq) { *eq = 0; setenv(k, eq + 1, 1); }
+                else setenv(k, "1", 1);
+            }
+        }
+        /* Q598 closed: the parent read the device before the fork, and the knob above was set after that read, so the
+         * child asks again - every figure, past the 1 Hz throttle - before it draws. Without this a scene that
+         * names a state the parent was not in draws the parent's state: 07-settings-nostorage drew the strip's
+         * FAT tag while the record said storage absent. */
+        hb_sys_reread();
+        if (SCENES[i].intro) {
+            if (SCENES[i].fixture) setenv("HB_BOOT_FAIL", SCENES[i].fixture, 1);
+            hb_ui_boot();
+            settle(150);
+            hb_screen_boot_force_stage(SCENES[i].intro);
+            settle(250);
+        } else if (SCENES[i].caps) {
+            if (!strcmp(SCENES[i].caps, "list")) hb_ui_show_caps();
+            else hb_ui_show_claim(SCENES[i].caps);
+        } else if (SCENES[i].settings) hb_ui_show_settings();
+        else if (SCENES[i].app) {
+            if (SCENES[i].force) {
+                char code[16];
+                snprintf(code, sizeof code, "%d", SCENES[i].force);
+                setenv("HB_FORCE_REFUSAL", code, 1);
+            }
+            if (SCENES[i].app[0] == '\x01') {
+                /* Q626 closed: the fixture builds where an app's view builds. Built on the screen root it
+                 * drew over the page already up, so the frame held the home screen's MORE cell and the
+                 * fixture's row value in the same pixels, and 90-body-handoff's group held five objects
+                 * rather than the body. A frame with two pages in it is evidence about neither. */
+                lv_obj_t *ws = hb_ui_app_page_begin();
+                if (!ws) {
+                    printf("FAIL scene '%s' names a fixture and the app page has no workspace to build in\n",
+                           SCENES[i].name);
+                    failed++;
+                } else if (SCENES[i].app[1] == 'h') scene_handoff(ws);
+                else scene_body_only(ws);
+                /* Rule 30, the owner's clause: a fixture must assert that it opened the scene it names. Both
+                 * fixtures build a body, so a fixture with no body after its own build did not build. */
+                if (hb_app_body_last() == NULL) {
+                    printf("FAIL scene '%s' names a fixture and built no body - the page on the frame is not the "
+                           "page the line will name\n", SCENES[i].name);
+                    failed++;
+                }
+            }
+            else {
+                hb_ui_open_app(SCENES[i].app);
+                /* Rule 30: a scene that names an app has to be the page that app opened. A name no app answers
+                 * leaves the previous page up, and the frame then reports that page under this scene's name - which
+                 * is exactly how 91-body-only measured the home screen for two runs. */
+                if (strcmp(hb_ui_current_app(), SCENES[i].app) != 0) {
+                    printf("FAIL scene '%s' names app '%s' and the page that drew is '%s'\n", SCENES[i].name,
+                           SCENES[i].app, hb_ui_current_app());
+                    failed++;
+                }
+            }
+        }
+        /* Q460 closed: the control surface is created once the page it types into exists, so the keys are not eaten by
+         * the transition that opens it. The surface is the one the board's manifest declares, read from the
+         * generated table: the harness is built for the safe profile and told which board it is drawing, so a
+         * second copy of the manifests here would be the drift this tree keeps fixing. */
+        if (getenv("HB_TYPE")) {
+            hb_input_indev_init_for(hb_profile_by_id(getenv("HB_BOARD")));
+            hb_input_indev_attach_group(hb_ui_group());
+        }
+        // With the chart fixture on, give the signal trace a few polls to fill.
+        settle(getenv("HB_FAKE_APS") ? 2600 : 600);
+        if (getenv("HB_DRIVE")) drive_probe(SCENES[i].name);
+        /* A fixture is not an application frame, and the record has to say so: 90-body-handoff and 91-body-only
+         * are built by this harness and by no app, and one of them exists precisely because the product cannot
+         * show a page with no chrome. Filed as "app", the record made check_back demand a back control on the two
+         * pages that were built to have none - five boards failing on one fixture defect. The kind is the
+         * harness's fact, not the checker's guess. */
+        s_shell = (SCENES[i].app && SCENES[i].app[0] == '\x01') ? "fixture"
+                 : SCENES[i].app ? "app"
+                 : SCENES[i].intro ? "boot"
+                 : SCENES[i].settings ? "settings"
+                 : SCENES[i].caps ? "caps" : "launcher";
+        /* HB_GEOM: the box tree behind a scene's frame, for the question a frame record cannot answer - which box
+         * clips what. The app path has had it since Q457; a scene that is a frame of a page needs the same view. */
+        if (getenv("HB_GEOM")) {
+            geom_tree(lv_screen_active(), 0);
+            /* The app page lives on its own screen, so the tree above is the launcher's. The body and the panel
+             * around it are the boxes a frame's hidden count is measured against, and only their numbers say
+             * which one clips. */
+            lv_obj_t *bd = hb_app_body_last();
+            if (bd) {
+                lv_area_t ba, pa;
+                lv_obj_get_coords(bd, &ba);
+                lv_obj_get_coords(lv_obj_get_parent(bd), &pa);
+                fprintf(stderr, "geom: panel %d..%d body %d..%d (h %d) first %d hidden %d surface %s\n",
+                        (int)pa.y1, (int)pa.y2, (int)ba.y1, (int)ba.y2, (int)lv_obj_get_height(bd),
+                        (int)lv_obj_get_height(lv_obj_get_child(bd, 0)), hb_app_hidden_px(),
+                        hb_app_hidden_surface());
+            }
+        }
+        dump(SCENES[i].name);
+    /* Q708: the frame's own hash, so two runs of the same scene can be compared as pictures rather than as
+     * descriptions of pictures. The order check reads it; every other run leaves the file unset. */
+    order_note(SCENES[i].name, fb_hash());
+        _exit(0);
+    }
+    int st = 0;
+    waitpid(pid, &st, 0);
+    /* Q256: the child's exit status is its report, and the sweep reads this process's. dump() refuses a
+     * frame with exit(3) - a normal exit - so WIFEXITED alone counted a refused frame as a rendered one,
+     * and a crash printed to stdout, which the sweep discards. Eight frames went missing from an armed
+     * run and no line said so. Both go to stderr now, with the scene and its code, and the run fails. */
+    if (!WIFEXITED(st)) {
+        fprintf(stderr, "scene %s: died on signal %d\n", SCENES[i].name, WTERMSIG(st));
+        failed++;
+    } else if (WEXITSTATUS(st) != 0) {
+        fprintf(stderr, "scene %s: exited %d\n", SCENES[i].name, WEXITSTATUS(st));
+        failed++;
+    }
+    return failed;
+}
+
+/* Q708: the whole table, forwards or backwards. Backwards is how the order check asks whether the suite's verdict
+ * depends on the order of the table it just ran. */
+static int run_scenes(bool reverse)
+{
+    const size_t n = sizeof(SCENES) / sizeof(SCENES[0]);
+    int failed = 0;
+    for (size_t k = 0; k < n; k++) {
+        const size_t i = reverse ? (n - 1 - k) : k;
+        failed += scene_one(i);
+    }
+    return failed;
 }
 
 int main(int argc, char **argv)
@@ -3405,6 +3587,46 @@ int main(int argc, char **argv)
         return 0;
     }
 
+    /* Q708: the suite must not depend on the order of its own table. The same scenes run forwards and backwards, and
+     * each scene's frame is compared with the frame the same scene drew the other way round: a suite whose verdict
+     * depends on the order is a coincidence, not a gate. */
+    if (argc > 1 && !strcmp(argv[1], "order")) {
+        char fwd[300], rev[300];
+        snprintf(fwd, sizeof fwd, "%s/order-fwd.txt", out_dir());
+        snprintf(rev, sizeof rev, "%s/order-rev.txt", out_dir());
+        remove(fwd);
+        remove(rev);
+        setenv("HB_ORDER_FILE", fwd, 1);
+        const int ff = run_scenes(false);
+        setenv("HB_ORDER_FILE", rev, 1);
+        const int fr = run_scenes(true);
+        unsetenv("HB_ORDER_FILE");
+        char fh[64][2][64];
+        int nf = 0;
+        FILE *a = fopen(fwd, "r");
+        if (a) { while (nf < 64 && fscanf(a, "%63s %63s", fh[nf][0], fh[nf][1]) == 2) nf++; fclose(a); }
+        char rh[64][2][64];
+        int nr = 0;
+        FILE *b = fopen(rev, "r");
+        if (b) { while (nr < 64 && fscanf(b, "%63s %63s", rh[nr][0], rh[nr][1]) == 2) nr++; fclose(b); }
+        int differ = 0, same = 0;
+        for (int i = 0; i < nf; i++) {
+            const char *other = NULL;
+            for (int k = 0; k < nr; k++) if (!strcmp(rh[k][0], fh[i][0])) { other = rh[k][1]; break; }
+            if (other == NULL) {
+                printf("order: scene '%s' drew a frame forwards and none backwards\n", fh[i][0]);
+                differ++;
+            } else if (strcmp(other, fh[i][1]) != 0) {
+                printf("order: scene '%s' drew %s forwards and %s backwards - the suite depends on its own order\n",
+                       fh[i][0], fh[i][1], other);
+                differ++;
+            } else same++;
+        }
+        printf("order: %d scene(s) compared, %d agree, %d differ (forward run %d failed, reversed run %d failed)\n",
+               nf, same, differ, ff, fr);
+        return (differ || ff || fr) ? 1 : 0;
+    }
+
     // "focus N": drive the launcher the way an encoder does - LVGL's own key
     // path, the same one the indev calls - so the frames prove that a person can
     // move the cursor and open an app, not merely that a tile was drawn.
@@ -3441,135 +3663,7 @@ int main(int argc, char **argv)
         return 0;
     }
 
-    // Each scene runs in its own process so a crash in one screen still leaves
-    // the others rendered.
-    int failed = 0;
-    for (size_t i = 0; i < sizeof(SCENES) / sizeof(SCENES[0]); i++) {
-        pid_t pid = fork();
-        if (pid == 0) {
-            /* The knob has to be in the environment before the device state is read, and the harness reads it once
-             * in the parent, so a scene that only set the variable here would draw the state it inherited. hb_sys_init
-             * is a full re-read of every figure, so the child asks again and the frame is a frame of the state the
-             * scene names. */
-            if (SCENES[i].knob) {
-                /* NAME=VALUE pairs, comma separated, so one scene can name more than one state. */
-                char knobs[128];
-                snprintf(knobs, sizeof knobs, "%s", SCENES[i].knob);
-                for (char *k = strtok(knobs, ","); k; k = strtok(NULL, ",")) {
-                    char *eq = strchr(k, '=');
-                    if (eq) { *eq = 0; setenv(k, eq + 1, 1); }
-                    else setenv(k, "1", 1);
-                }
-            }
-            /* Q598 closed: the parent read the device before the fork, and the knob above was set after that read, so the
-             * child asks again - every figure, past the 1 Hz throttle - before it draws. Without this a scene that
-             * names a state the parent was not in draws the parent's state: 07-settings-nostorage drew the strip's
-             * FAT tag while the record said storage absent. */
-            hb_sys_reread();
-            if (SCENES[i].intro) {
-                if (SCENES[i].fixture) setenv("HB_BOOT_FAIL", SCENES[i].fixture, 1);
-                hb_ui_boot();
-                settle(150);
-                hb_screen_boot_force_stage(SCENES[i].intro);
-                settle(250);
-            } else if (SCENES[i].caps) {
-                if (!strcmp(SCENES[i].caps, "list")) hb_ui_show_caps();
-                else hb_ui_show_claim(SCENES[i].caps);
-            } else if (SCENES[i].settings) hb_ui_show_settings();
-            else if (SCENES[i].app) {
-                if (SCENES[i].force) {
-                    char code[16];
-                    snprintf(code, sizeof code, "%d", SCENES[i].force);
-                    setenv("HB_FORCE_REFUSAL", code, 1);
-                }
-                if (SCENES[i].app[0] == '\x01') {
-                    /* Q626 closed: the fixture builds where an app's view builds. Built on the screen root it
-                     * drew over the page already up, so the frame held the home screen's MORE cell and the
-                     * fixture's row value in the same pixels, and 90-body-handoff's group held five objects
-                     * rather than the body. A frame with two pages in it is evidence about neither. */
-                    lv_obj_t *ws = hb_ui_app_page_begin();
-                    if (!ws) {
-                        printf("FAIL scene '%s' names a fixture and the app page has no workspace to build in\n",
-                               SCENES[i].name);
-                        failed++;
-                    } else if (SCENES[i].app[1] == 'h') scene_handoff(ws);
-                    else scene_body_only(ws);
-                    /* Rule 30, the owner's clause: a fixture must assert that it opened the scene it names. Both
-                     * fixtures build a body, so a fixture with no body after its own build did not build. */
-                    if (hb_app_body_last() == NULL) {
-                        printf("FAIL scene '%s' names a fixture and built no body - the page on the frame is not the "
-                               "page the line will name\n", SCENES[i].name);
-                        failed++;
-                    }
-                }
-                else {
-                    hb_ui_open_app(SCENES[i].app);
-                    /* Rule 30: a scene that names an app has to be the page that app opened. A name no app answers
-                     * leaves the previous page up, and the frame then reports that page under this scene's name - which
-                     * is exactly how 91-body-only measured the home screen for two runs. */
-                    if (strcmp(hb_ui_current_app(), SCENES[i].app) != 0) {
-                        printf("FAIL scene '%s' names app '%s' and the page that drew is '%s'\n", SCENES[i].name,
-                               SCENES[i].app, hb_ui_current_app());
-                        failed++;
-                    }
-                }
-            }
-            /* Q460 closed: the control surface is created once the page it types into exists, so the keys are not eaten by
-             * the transition that opens it. The surface is the one the board's manifest declares, read from the
-             * generated table: the harness is built for the safe profile and told which board it is drawing, so a
-             * second copy of the manifests here would be the drift this tree keeps fixing. */
-            if (getenv("HB_TYPE")) {
-                hb_input_indev_init_for(hb_profile_by_id(getenv("HB_BOARD")));
-                hb_input_indev_attach_group(hb_ui_group());
-            }
-            // With the chart fixture on, give the signal trace a few polls to fill.
-            settle(getenv("HB_FAKE_APS") ? 2600 : 600);
-            if (getenv("HB_DRIVE")) drive_probe(SCENES[i].name);
-            /* A fixture is not an application frame, and the record has to say so: 90-body-handoff and 91-body-only
-             * are built by this harness and by no app, and one of them exists precisely because the product cannot
-             * show a page with no chrome. Filed as "app", the record made check_back demand a back control on the two
-             * pages that were built to have none - five boards failing on one fixture defect. The kind is the
-             * harness's fact, not the checker's guess. */
-            s_shell = (SCENES[i].app && SCENES[i].app[0] == '\x01') ? "fixture"
-                     : SCENES[i].app ? "app"
-                     : SCENES[i].intro ? "boot"
-                     : SCENES[i].settings ? "settings"
-                     : SCENES[i].caps ? "caps" : "launcher";
-            /* HB_GEOM: the box tree behind a scene's frame, for the question a frame record cannot answer - which box
-             * clips what. The app path has had it since Q457; a scene that is a frame of a page needs the same view. */
-            if (getenv("HB_GEOM")) {
-                geom_tree(lv_screen_active(), 0);
-                /* The app page lives on its own screen, so the tree above is the launcher's. The body and the panel
-                 * around it are the boxes a frame's hidden count is measured against, and only their numbers say
-                 * which one clips. */
-                lv_obj_t *bd = hb_app_body_last();
-                if (bd) {
-                    lv_area_t ba, pa;
-                    lv_obj_get_coords(bd, &ba);
-                    lv_obj_get_coords(lv_obj_get_parent(bd), &pa);
-                    fprintf(stderr, "geom: panel %d..%d body %d..%d (h %d) first %d hidden %d surface %s\n",
-                            (int)pa.y1, (int)pa.y2, (int)ba.y1, (int)ba.y2, (int)lv_obj_get_height(bd),
-                            (int)lv_obj_get_height(lv_obj_get_child(bd, 0)), hb_app_hidden_px(),
-                            hb_app_hidden_surface());
-                }
-            }
-            dump(SCENES[i].name);
-            _exit(0);
-        }
-        int st = 0;
-        waitpid(pid, &st, 0);
-        /* Q256: the child's exit status is its report, and the sweep reads this process's. dump() refuses a
-         * frame with exit(3) - a normal exit - so WIFEXITED alone counted a refused frame as a rendered one,
-         * and a crash printed to stdout, which the sweep discards. Eight frames went missing from an armed
-         * run and no line said so. Both go to stderr now, with the scene and its code, and the run fails. */
-        if (!WIFEXITED(st)) {
-            fprintf(stderr, "scene %s: died on signal %d\n", SCENES[i].name, WTERMSIG(st));
-            failed++;
-        } else if (WEXITSTATUS(st) != 0) {
-            fprintf(stderr, "scene %s: exited %d\n", SCENES[i].name, WEXITSTATUS(st));
-            failed++;
-        }
-    }
+    int failed = run_scenes(false);
     /* Q704: every run answers the teardown rule, on a real page and on the shape itself. */
     failed += teardown_run("terminal");
     failed += teardown_run(NULL);
