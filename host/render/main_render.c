@@ -2577,11 +2577,13 @@ int main(int argc, char **argv)
         return 0;
     }
 
-    // "holdtile [turns]": Q724's probe. A hold on the launcher opens the tile under the ring, and the only way to
-    // see it is to put the ring on a tile first: on a fresh launcher the ring rests on the footer object, and a hold
-    // there opens nothing. That is why the two probes written for this defect before this one read the page
-    // unchanged on the broken tree and on both fixes - they were measuring a hold with nothing under the ring.
-    // The page identity is printed after the hold and after the frames in which a deferred click would land.
+    // "holdtile [turns]": Q724's probe, written the way the defect needs to be asked - a detent first, so the ring is
+    // on a tile and not on the footer object, then the hold, then the page identity over the frames in which a
+    // deferred click would land. What it reads at 0f90e46f on t-embed-cc1101: ring_on=Wi-Fi Lab, and the page is the
+    // launcher after the hold and stays the launcher. So the harness does NOT reproduce what the browser showed, and
+    // it is not for want of asking the right question: site/sim.js holdStart calls _qareen_hold, which calls
+    // hb_stub_rt_hold - the same stub call this probe makes. Q724 stays open on that contradiction rather than on a
+    // mechanism nobody has read.
     if (argc > 1 && !strcmp(argv[1], "holdtile")) {
         const int turns = argc > 2 ? atoi(argv[2]) : 1;
         const char *board = getenv("HB_BOARD") ? getenv("HB_BOARD") : "?";
