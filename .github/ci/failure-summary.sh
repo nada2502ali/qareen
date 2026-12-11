@@ -1,33 +1,57 @@
 #!/usr/bin/env bash
-# Write the failing command's own last lines to the run summary.
+# Write the failing command's own last lines where a reader can actually find them.
 #
-# Not a sentence about what went wrong: the command, its exit code, and its output, because the
-# point of the summary is to make a red readable without the log endpoint, which this repository
-# does not have access to. The step that failed is the last one that wrote a file.
+# Not a sentence about what went wrong: the command, its exit code, and the command's own output.
+#
+# Two destinations, because they are readable by different things. $GITHUB_STEP_SUMMARY is the run
+# summary a person sees in the browser. The `::error::` lines become check-run annotations, which are
+# the only part of a failure this repository can be read from through the API without admin rights -
+# the log endpoint answers "Must have admin rights to Repository" and the annotation used to carry an
+# exit code and nothing else (Q800). A summary alone was written first and the red stayed unreadable
+# from the API, which is the same defect one layer in.
 set -u
 summary=${GITHUB_STEP_SUMMARY:-/dev/stdout}
 shopt -s nullglob
 files=(/tmp/ci-*.log)
+
+if [ ${#files[@]} -eq 0 ]; then
+  echo "::error::no step wrote an output file, so whatever failed failed before it ran a wrapped command"
+  {
+    echo "### what failed"
+    echo
+    echo "No step wrote an output file, so whatever failed failed before it ran a wrapped command"
+    echo "(an action, a setup step, or a command that could not start)."
+  } >> "$summary"
+  exit 0
+fi
+
+last=$(ls -t "${files[@]}" | head -1)
+name=${last#/tmp/ci-}; name=${name%.log}
+rc=$(cat "/tmp/ci-$name.rc" 2>/dev/null || echo "not recorded")
+cmd=$(head -1 "$last")
+tail80=$(tail -80 "$last")
+
+# The annotations: the command and its exit code first, then the lines it ended with. GitHub renders a
+# workflow command from stdout, so these go to stdout and not into the summary file.
+esc() { printf '%s' "$1" | sed -e 's/%/%25/g' -e 's/\r//g'; }
+echo "::error::step $name exited $rc running: $(esc "$cmd")"
+tail -8 "$last" | while IFS= read -r line; do
+  [ -n "$line" ] || continue
+  echo "::error::$(esc "$line")"
+done
+
 {
   echo "### what failed"
   echo
-  if [ ${#files[@]} -eq 0 ]; then
-    echo "No step wrote an output file, so whatever failed failed before it ran a wrapped command"
-    echo "(an action, a setup step, or a command that could not start)."
-    exit 0
-  fi
-  last=$(ls -t "${files[@]}" | head -1)
-  name=${last#/tmp/ci-}; name=${name%.log}
-  rc=$(cat "/tmp/ci-$name.rc" 2>/dev/null || echo "not recorded")
   echo "Step: \`$name\`  Exit code: \`$rc\`"
   echo
   echo "The command, from the step's own first line:"
   echo '```'
-  head -1 "$last"
+  echo "$cmd"
   echo '```'
   echo "Its own last 80 lines:"
   echo '```'
-  tail -80 "$last"
+  echo "$tail80"
   echo '```'
   # The mutation target records the commit and the time it ran green; on a failure the file holds
   # whatever the last green run wrote, which is worth showing beside the failure rather than instead.
