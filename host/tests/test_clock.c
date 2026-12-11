@@ -1,4 +1,4 @@
-// deps: ../../components/qareen/src/core/hb_sys.c ../../components/qareen/src/core/hb_time.c ../../components/qareen/src/core/hb_log.c ../tests/stub_config_ram.c ../../components/qareen/boards/hb_board_profile.c ../../components/qareen/interfaces/hb_hal_host.c ../../components/qareen/interfaces/hb_hal_pins.c ../../components/qareen/interfaces/hb_board_claims.c ../../components/qareen/interfaces/hb_radio.c ../../components/qareen/src/core/hb_pn532.c ../render/stubs_time.c
+// deps: ../../components/qareen/src/core/hb_sys.c ../../components/qareen/src/core/hb_time.c ../../components/qareen/src/core/hb_log.c ../tests/stub_config_ram.c ../../components/qareen/boards/hb_board_profile.c ../../components/qareen/interfaces/hb_hal_host.c ../../components/qareen/interfaces/hb_hal_pins.c ../../components/qareen/interfaces/hb_board_claims.c ../../components/qareen/interfaces/hb_radio.c ../../components/qareen/src/core/hb_pn532.c ../render/stubs_time.c ../render/stub_sha256.c
 // Q280: the clock's rule, on the host, where it had never run.
 //
 // hb_sys.c and hb_time.c were both excluded from the host build, so nothing that ran ever decided
@@ -78,13 +78,13 @@ int main(void)
     hb_time_poll(true);
     qshim_set_sync_status(SNTP_SYNC_STATUS_COMPLETED);
     hb_time_poll(true);
-    /* hb_sys_tick() is throttled to ~1 Hz (hb_sys.c:68) and hb_sys_init() ticks once, so the
-     * state is only refreshed by a tick that actually runs. A suite that ticks twice in a row
-     * reads the state init left behind, which is how this check first failed for the wrong
-     * reason. Wait past the window rather than paper over it. */
-    struct timespec nap = { 1, 100 * 1000 * 1000 };
-    nanosleep(&nap, NULL);
-    hb_sys_tick();
+    /* hb_sys_tick() is throttled to ~1 Hz (hb_sys.c:68) and hb_sys_init() ticks once, so a second tick reads
+     * the state init left behind. This suite used to sleep 1.1 s to get past the window, and that never worked:
+     * esp_timer_get_time() in this build does not follow wall time, so the throttle could not expire however
+     * long the suite waited, and the check read clock_set=0 while hb_time_clock() was already SNTP - it failed
+     * on every run since the digest producer broke the link that hid it. hb_sys_reread() is the function that
+     * means "read every figure again now", which is what this check wants; nothing here depends on a wall clock. */
+    hb_sys_reread();
     check("the sync state is reachable", hb_time_clock() == HB_CLOCK_SNTP, true);
     check("a synced clock draws a time", strcmp(hb_sys_time_str(), "--:--") != 0, true);
     check("a synced clock draws the pinned time", strcmp(hb_sys_time_str(), "14:07") == 0, true);

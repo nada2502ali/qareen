@@ -27,9 +27,21 @@ HERE = pathlib.Path(__file__).resolve().parent
 RENDER = HERE.parent / "render" / "render"
 
 
-def probe():
+# Q722: the terminal page draws its input field only where the input layer can type (hb_input_can_type()), because
+# on a rotary board a character's press was delivered to the field and the field never filled. So there is no single
+# board on which both halves of this check can be read: the refusal needs a field to type into, and a board that has
+# one is a board with keys or a serial keyboard. The probe runs twice - on cardputer, which can type, and on
+# t-embed-cc1101, which cannot - and each run is asked only what its board can answer. The check used to run once,
+# on the default board, and read "the probe could not find the input field" as a failure of the page; it was the
+# probe asking a board without keys for an affordance the page is right not to draw.
+TYPING_BOARD = "cardputer"
+SILENT_BOARD = "t-embed-cc1101"
+
+
+def probe(board):
     env = dict(os.environ)
     env.pop("HB_ALLOW_DIRTY", None)
+    env["HB_BOARD"] = board
     p = subprocess.run([str(RENDER), "shellprobe"], capture_output=True, text=True, cwd=str(RENDER.parent),
                        env=env, timeout=120)
     return p.returncode, p.stdout + p.stderr
@@ -41,7 +53,7 @@ def main():
         print("check_terminal_record: FAIL there is no render binary - run make render; a check that runs "
               "nothing is not a pass")
         return 1
-    rc, out = probe()
+    rc, out = probe(TYPING_BOARD)
     if verbose:
         print(out)
     fails = []
@@ -72,6 +84,20 @@ def main():
     names = set(re.findall(r"^shellprobe\|(?:run|refused) file='([^']*)'", out, re.M))
     if names and names != {"terminal"}:
         fails.append(f"the records were filed under {sorted(names)}, not under 'terminal'")
+    # The other direction: a board whose input layer cannot type must not draw the field, and the chip must still
+    # file its record. A page that offers an input the device cannot fulfil is the defect Q722 closed.
+    src, sout = probe(SILENT_BOARD)
+    if verbose:
+        print(sout)
+    if src != 0:
+        fails.append(f"the probe on {SILENT_BOARD} exited {src} - the silent board's page was never reached")
+    elif not re.search(r"^shellprobe\|input field: MISSING$", sout, re.M):
+        fails.append(f"the terminal page draws an input field on {SILENT_BOARD}, where the input layer cannot "
+                     f"type - Q722 says a page does not offer an affordance the device cannot fulfil")
+    if src == 0 and not re.search(r"^shellprobe\|run body: ", sout, re.M):
+        fails.append(f"the chip's press reached no record on {SILENT_BOARD} - the field is correctly absent there, "
+                     f"so the chip is the only way to run a command and it must still be recorded")
+
     if fails:
         for f in fails:
             print(f"check_terminal_record: FAIL {f}")

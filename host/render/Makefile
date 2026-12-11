@@ -7,7 +7,7 @@ SRC_LVGL := $(if $(wildcard $(LVGL_SRC_DIR)),$(shell find $(LVGL_SRC_DIR) -name 
 SRC_HB := $(filter-out ../../components/qareen/src/ui/hb_display.c,$(wildcard ../../components/qareen/src/ui/*.c)) $(wildcard ../../components/qareen/src/apps/*.c) \
           ../../components/qareen/src/core/hb_bootid.c ../../components/qareen/src/core/hb_bootline.c ../../components/qareen/src/core/hb_sys.c ../../components/qareen/src/core/hb_time.c ../../components/qareen/src/core/hb_log.c ../../components/qareen/src/core/hb_app.c ../../components/qareen/src/core/hb_scope.c ../../components/qareen/src/core/hb_gate.c ../../components/qareen/src/core/hb_gate_record.c ../../components/qareen/src/core/hb_token.c ../../components/qareen/src/core/hb_trust.c ../../components/qareen/src/core/hb_scanwin.c ../../components/qareen/src/core/hb_event.c ../../components/qareen/src/core/hb_effect.c ../../components/qareen/src/core/hb_claim.c ../../components/qareen/src/core/hb_claims.c ../../components/qareen/src/core/hb_ckpt.c ../../components/qareen/src/core/hb_rsn.c ../../components/qareen/src/core/hb_caps.c ../../components/qareen/src/core/hb_detect.c ../../components/qareen/src/core/hb_findings.c ../../components/qareen/src/core/hb_baseline.c ../../components/qareen/src/core/hb_bootfault.c ../../components/qareen/src/core/hb_pinmap.c ../../components/qareen/src/core/hb_seal_key_names.c \
           ../../components/qareen/src/core/hb_pn532.c ../../components/qareen/interfaces/hb_hal_input_serial.c ../../components/qareen/interfaces/hb_hal_host.c ../../components/qareen/interfaces/hb_hal_pins.c ../../components/qareen/interfaces/hb_board_claims.c ../../components/qareen/interfaces/hb_radio.c ../../components/qareen/boards/hb_board_profile.c
-SRC_HOST := stubs.c stubs_time.c main_render.c ../../host/port/rtos_host.c ../../host/port/hb_host_display.c
+SRC_HOST := stubs.c stubs_time.c stub_sha256.c main_render.c ../../host/port/rtos_host.c ../../host/port/hb_host_display.c
 OBJ := $(patsubst %.c,obj/%.o,$(notdir $(SRC_LVGL) $(SRC_HB) $(SRC_HOST)))
 vpath %.c $(if $(wildcard $(LVGL_SRC_DIR)),$(shell find $(LVGL_SRC_DIR) -type d)) ../../host/port ../../components/qareen/src/ui ../../components/qareen/src/apps ../../components/qareen/src/core ../../components/qareen/interfaces ../../components/qareen/boards .
 
@@ -259,7 +259,8 @@ GATES := \
   input-model="QAREEN_ROOT=../.. python3 ../tests/check_input_model.py" \
   ui-copy="$(MAKE) -s sweep >/dev/null 2>&1; python3 ../tests/check_ui_copy.py" \
   sheet-compare="python3 ../tools/sheet/compare.py --selftest" \
-  failure-directions="python3 ../tests/check_failure_directions.py"
+  failure-directions="python3 ../tests/check_failure_directions.py" \
+  board-pins="python3 ../tests/check_board_pins_complete.py"
 
 # A suite that declares libs: mbedcrypto needs two things that can each be absent: the vendored tree it
 # includes from, and the archive built out of it. Either absence is a SKIP with its own sentence, never a
