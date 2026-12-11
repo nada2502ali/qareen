@@ -4051,3 +4051,15 @@ from the source:
 
 Both are two-line changes at one site; neither is landed yet. Recorded here so the copy pass does not have to
 re-derive them.
+
+## 2026-12-11 - on a narrow panel a summary row carries a value and nothing else
+
+The settings page had one row of room to spare and not two: adding "Not granted: <name>" under the permissions row
+put the body 2 px past its box on the three 170 px panels and the scrollbar check refused it - "the container at
+[20, 159, 147, 194] has -2 px below its box and draws a bar 29 rows tall" on a body of 26 rows. So the permissions
+row carries the count in its value and nothing else: "Permissions 3 of 4". What is missing is said where the
+operator can act on it, on the app's own page, not on a summary screen with no room to explain it.
+
+The rule this leaves behind: a summary row that needs a second line to be true is the wrong row for that panel.
+Two lines of copy are a layout change on a 170 px panel, not a copy change, and the check that caught it is doing
+exactly the job it was written for.
