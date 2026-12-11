@@ -249,9 +249,12 @@ static lv_obj_t *view(lv_obj_t *parent)
     /* The output lives in the panel and the field sits at the bottom of the page, under it: the body is fitted to
      * what the bar leaves, and a field created inside that body after the fit is a field below the fold, which is how
      * the first version drew nothing at all. A sibling of the panel is always on the page. */
-    /* The panel header carries the permission note, but on the 240x135 panel a long header wraps to three rows and
-     * leaves the body 22 px - a shell with no room to say anything. Narrow panels get the short name. */
-    const char *title = lv_obj_get_width(parent) < 300 ? "SHELL" : "SHELL - permission checked";
+    /* Q706 copy: the header said "SHELL - permission checked" on wide panels and the empty field said the same on narrow
+     * ones, and neither was true yet - nothing had run, so no check had happened. A title that reports a check as if it
+     * were a result is the same defect as a gauge drawing a trace over nothing (TURN TUNE, TUNED TO 433). The note is
+     * gone from both; what a person reads about permissions is the line the dispatcher writes when it refuses a command
+     * ("permission denied: <name> needs 0x..."), which is a statement about a check that did run. */
+    const char *title = "SHELL";
     lv_obj_t *p = hb_app_panel(parent, title, body_h);
     lv_obj_t *body = hb_app_body_h(p, body_h);
     lv_obj_set_flex_flow(body, LV_FLEX_FLOW_COLUMN);
@@ -264,10 +267,9 @@ static lv_obj_t *view(lv_obj_t *parent)
     s_in = lv_textarea_create(body);
     lv_obj_set_size(s_in, lv_pct(100), in_h);
     lv_textarea_set_one_line(s_in, true);
-    /* Where the compact layout drops the panel header the permission note has no row, so it goes where the operator
-     * meets it: the placeholder, shown while the field is empty and gone the moment they type. */
-    lv_textarea_set_placeholder_text(s_in, lv_obj_get_width(parent) < 300 ? "> permission checked"
-                                                                         : "type a command");
+    /* Q706 copy: the placeholder says what the field is for. It used to promise a check on narrow panels ("permission
+     * checked") before anything had been typed, and on wide ones it already said this. One string on every width now. */
+    lv_textarea_set_placeholder_text(s_in, "type a command");
     lv_textarea_set_max_length(s_in, 40);
     lv_obj_set_style_text_font(s_in, hb_fonts()->f_xs, 0);
     lv_obj_set_style_text_color(s_in, lv_color_hex(HB_C_TXT), 0);
