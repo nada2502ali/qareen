@@ -226,8 +226,6 @@ export const CLAIMS: Row[] = [
   { t: 'SUB-GHZ RECEIVE', d: 'hb_hal.h — no receive call', v: 'ABSENT/UNTESTED', state: 'bad' },
   { t: 'SUB-GHZ SEND', d: 'hb_hal.h — no transmit call', v: 'ABSENT/UNTESTED', state: 'bad' },
   { t: 'NFC READ', d: 'hb_hal.h · hb_hal_nfc_poll', v: 'PARTLY/UNTESTED', state: 'warn' },
-  { t: 'NFC EMULATE', d: 'hb_hal.h — no emulate call', v: 'ABSENT/UNTESTED', state: 'bad' },
-  { t: 'IR CAPTURE', d: 'hb_hal.h — no capture call', v: 'ABSENT/UNTESTED', state: 'bad' },
   { t: 'IR SEND', d: 'hb_hal.h · hb_hal_ir_send_nec', v: 'PARTLY/UNTESTED', state: 'warn' },
   { t: 'GPIO DRIVE', d: 'hb_hal.h · hb_hal_gpio_write', v: 'PRESENT/UNTESTED' },
   { t: 'SENSOR READ', d: 'app_sensors.c', v: 'PARTLY/UNTESTED', state: 'warn' },
