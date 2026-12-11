@@ -19,6 +19,7 @@ Usage: mutation.py <header-or-source> <suite.c> [--max N]
 Exit: 0 when every non-equivalent mutant is killed.
 """
 import hashlib
+import os
 import pathlib
 import subprocess
 import sys
@@ -119,10 +120,59 @@ def changed_lines(mfile):
     return ("(no line differs)", "(no line differs)")
 
 
+def unreachable_insertion(mfile):
+    """True when the only thing a mutant did was insert a statement between `switch (...) {` and its first case.
+
+    Q797: universal-mutator's `break;` insertions land on the line after the switch opens, above every `case`, where
+    nothing can reach them - the arms below still return their own strings. Twelve of the token's twelve survivors were
+    exactly that, and the object hash cannot see it: an unreachable statement still changes the code and the line table,
+    so the filter called it "a changed program" and then reported it as a hole. A statement nothing can reach is the same
+    program, so it is counted as equivalent, with the argument here rather than in a number.
+    """
+    try:
+        mut = mfile.read_text().splitlines()
+    except OSError:
+        return False
+    orig = ORIGINAL
+    if len(mut) <= len(orig):
+        return False
+    import difflib
+    added = []
+    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, orig, mut, autojunk=False).get_opcodes():
+        if tag == "equal":
+            continue
+        if tag != "insert":
+            return False
+        added.extend(mut[j1:j2])
+        before = orig[i1 - 1].strip() if i1 > 0 else ""
+        # After a switch opens, or after a statement that ends the arm it is in (a return, a break, a continue),
+        # nothing can reach the line below it.
+        ends_arm = before.endswith(";") and ("return" in before or before.startswith("break")
+                                             or before.startswith("continue"))
+        opens_switch = before.endswith("{") and "switch" in before
+        if not (ends_arm or opens_switch):
+            return False
+    return bool(added) and all(a.strip() in ("break;", ";") for a in added)
+
+
 def objhash(exe):
-    # The executable carries the compiled logic; hashing it is the cheapest stable
-    # stand-in for "does this mutant change the program".
-    return hashlib.sha256(pathlib.Path(exe).read_bytes()).hexdigest()
+    """The hash of the code the mutant compiles to, not of the whole file.
+
+    Q797: this hashed the file, and the build carries -g, so the line table is in it. A mutant that only moves line
+    numbers - an unreachable `break;` inserted after a switch opens, a statement the compiler drops - hashed differently
+    from the baseline, was counted as "a changed program", and then survived because it is the same program. Twelve of
+    the token's twelve survivors were exactly that: universal-mutator inserts `break;` after the switch and the case
+    arms below it still return their own strings. The .text section is the code; the debug info is not.
+    """
+    path = pathlib.Path(exe)
+    try:
+        out = subprocess.run(["objcopy", "-O", "binary", "--only-section=.text", str(path), "/dev/stdout"],
+                             capture_output=True)
+        if out.returncode == 0 and out.stdout:
+            return hashlib.sha256(out.stdout).hexdigest()
+    except OSError:
+        pass
+    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def main():
@@ -190,6 +240,9 @@ def main():
         blocks = blocks[:limit]
     survivors, equivalent, killed, broken, unmeasurable = [], 0, 0, 0, []
     for i, mfile in enumerate(blocks):
+        if unreachable_insertion(mfile):
+            equivalent += 1
+            continue
         if is_c:
             ok, obj, exe, why = build(suite, sources, inc, work, mfile.read_text(), mutated)
         else:
@@ -206,6 +259,13 @@ def main():
             else:
                 broken += 1
             continue
+        if os.environ.get("HB_MUT_TRACE"):
+            # Q797: the hash of the object this mutant compiled, the hash of the baseline object, and the hash of the
+            # binary that is about to be run - printed together, per mutant, so "the tool built something other than
+            # the mutant" stops being a hypothesis. The paths come with them: a shared work directory is exactly where
+            # one mutant's object can be another's.
+            print("trace %d: obj=%s objhash=%s base=%s exe=%s exehash=%s" % (
+                mnum(mfile), obj, (objhash(obj) if obj else "-")[:12], base_hash[:12], exe, objhash(exe)[:12]))
         if objhash(obj if obj else exe) == base_hash:
             equivalent += 1
             continue

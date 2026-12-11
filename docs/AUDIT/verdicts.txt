@@ -307,4 +307,3 @@ Q768 | defect | large | the gate allows a device whose boot check has not run, b
 Q772 | rule | large | a checker reads stale frames when its render was refused, and reports them as the current picture
 Q775 | defect | small | the CC1101 manifest declares a battery and an IR device it carries no pins for, and the board's pin map is not in the tree
 Q778 | defect | medium | a manifest may omit a field every sibling carries, so the generator names the gap loudly but nothing requires the gap to close
-Q793 | defect | medium | the token suite kills 22 of the 34 mutants that change the binary; twelve break arms of the status-name switch still pass it

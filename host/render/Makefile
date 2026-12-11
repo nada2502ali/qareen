@@ -506,7 +506,7 @@ mutation:
 	@command -v mutate >/dev/null 2>&1 || { echo "mutation: universalmutator is not installed (pip3 install universalmutator); nothing was mutated, so this is not a pass"; exit 1; }
 	@python3 ../tests/mutation.py ../../components/qareen/src/core/hb_gate.h ../tests/test_gate.c --max 60
 	@python3 ../tests/mutation.py ../../components/qareen/src/core/hb_token.c ../tests/test_token.c --max 60
-	@printf 'mutation: ran green at %s on %s\n' "$$(git -C ../.. rev-parse --short HEAD)" "$$(date -u +%%Y-%%m-%%dT%%H:%%M:%%SZ)" > ../../docs/AUDIT/mutation-last-run.txt
+	@printf 'mutation: ran green at %s on %s\n' "$$(git -C ../.. rev-parse --short HEAD)" "$$(date -u +%Y-%m-%dT%H:%M:%SZ)" > ../../docs/AUDIT/mutation-last-run.txt
 	@cat ../../docs/AUDIT/mutation-last-run.txt
 
 # An uninitialised stack read is invisible until the stack happens to hold a bad
