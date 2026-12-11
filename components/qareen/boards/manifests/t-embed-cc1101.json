@@ -34,5 +34,6 @@
   "sd_sclk": "11",
   "pwr_en": "15",
   "ir_tx": "2",
-  "ir_rx": "1"
+  "ir_rx": "1",
+  "batt_adc": "-1"
 }

@@ -167,6 +167,7 @@ static const hb_board_profile_t s_profiles[] = {
         .pwr_en = 15,
         .ir_tx = 2,
         .ir_rx = 1,
+        .batt_adc = -1,
     },
     {
         .id = "t-embed",
