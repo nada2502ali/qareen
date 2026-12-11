@@ -866,8 +866,15 @@ static void dump(const char *name)
             for (size_t i = 0; i < lc; i++) {
                 hb_log_entry_t e;
                 if (!hb_log_get(i, &e)) continue;
+                /* Q708: the terminal scene's whole subject is a shell that ran a command, and the shell writes
+                 * "run <name>" when it does. That line was invisible while every open under the card root failed -
+                 * the frame was refused for the log WARN instead - and the first frame to log into a working volume
+                 * was refused for the product line the frame exists to show. Allowed for that scene only, so a
+                 * shell line anywhere else is still a frame hiding something. */
+                const bool shell_is_the_subject = strncmp(name, "06-terminal", 11) == 0;
                 const bool subject = !strcmp(e.tag, "app") || !strcmp(e.tag, "gate") ||
-                                     !strcmp(e.tag, "defense") || !strcmp(e.tag, "csi");
+                                     !strcmp(e.tag, "defense") || !strcmp(e.tag, "csi") ||
+                                     (shell_is_the_subject && !strcmp(e.tag, "shell"));
                 if (subject) continue;
                 fprintf(stderr, "render: %s logged %s %s: %s - a frame that logs is a frame hiding something\n",
                         name, e.tag, e.lvl == HB_LOG_ERROR ? "error" : "line", e.msg);
