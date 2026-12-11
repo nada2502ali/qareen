@@ -22,15 +22,16 @@ if [ "$rc" -ne 0 ] || [ -z "$APPS" ]; then
 fi
 prov_root=/tmp/hb-bars-provisioned
 rm -rf "$prov_root"
-prov_env=$(python3 ../tools/manifest_fixture.py --root "$prov_root" --target t-embed-cc1101 2>/dev/null) || {
-    echo "bars: the fixture could not be planted, so the provisioned state was never drawn"; exit 1; }
-eval "$prov_env"
-prov_pem=$HB_FIXTURE_TRUST_PEM; prov_fp=$HB_FIXTURE_TRUST_FP; prov_id=$HB_FIXTURE_TRUST_ID
 out=/tmp/hb-bars-gate
 rm -rf "$out"; mkdir -p "$out"
 pages=0; refused=0; skipped=""; expected=0; prov_refused=0; prov_pages=0
 for b in $BOARDS; do
     man=../../components/qareen/boards/manifests/$b.json
+    # Q766: the manifest names the board it was signed for, so the fixture is planted per board - one root for all boards
+    # refused four of them as "manifest names another device", which was the gate reading the fixture's board, not the page.
+    prov_env=$(python3 ../tools/manifest_fixture.py --root "$prov_root-$b" --target "$b" 2>/dev/null) || {
+        echo "bars: the fixture could not be planted for $b, so the provisioned state was never drawn"; exit 1; }
+    ( eval "$prov_env" )
     if ! grep -qE '"width": *"[1-9]' "$man" 2>/dev/null || ! grep -qE '"height": *"[1-9]' "$man" 2>/dev/null; then
         echo "bars: skipped $b - its manifest declares no panel size, so it has no page to measure"
         skipped="$skipped $b"
@@ -51,8 +52,8 @@ for b in $BOARDS; do
         # Provisioned: the same page with a manifest and a key the store holds, through the binary that can verify.
         if [ -x ./render-crypto ]; then
             prov_pages=$((prov_pages + 1))
-            if ! perr=$(HB_FRAME_STATE=provisioned-fixture HB_STORAGE_ROOT=$prov_root HB_IMAGE_BIN=$prov_root/fixture-image.bin \
-                        HB_FIXTURE_TRUST_PEM=$prov_pem HB_FIXTURE_TRUST_FP=$prov_fp HB_FIXTURE_TRUST_ID=$prov_id \
+            if ! perr=$(HB_FRAME_STATE=provisioned-fixture HB_STORAGE_ROOT=$prov_root-$b HB_IMAGE_BIN=$prov_root-$b/fixture-image.bin \
+                        HB_FIXTURE_TRUST_PEM=$prov_root-$b/fixture-key.pub.pem HB_FIXTURE_TRUST_FP=$(printf '%s' "$prov_env" | sed -n 's/^HB_FIXTURE_TRUST_FP=//p') HB_FIXTURE_TRUST_ID=$(printf '%s' "$prov_env" | sed -n 's/^HB_FIXTURE_TRUST_ID=//p') \
                         HB_BOARD=$b HB_FAKE_APS=1 HB_OUT_DIR=$out/$b-$a-provisioned ./render-crypto app "$a" 2>&1 >/dev/null); then
                 prov_refused=$((prov_refused + 1))
                 printf 'FAIL %s app %s (provisioned): %s\n' "$b" "$a" "$(printf '%s\n' "$perr" | grep -v '^[[:space:]]*$' | tail -1)"

@@ -33,7 +33,13 @@ void hb_hal_init(void)
 const hb_board_t *hb_hal_board(void)
 {
     snprintf(s_b.name, sizeof(s_b.name), "ESP32-S3 (host render)");
-    snprintf(s_b.profile, sizeof(s_b.profile), "field-kit");
+    /* Q766: this said "field-kit" for every run, so every board-specific frame in the sweep was one board under several
+     * names - the board the gate compared a manifest against was never the board HB_BOARD named. The active profile is
+     * what hb_hal_init() and hb_profile_select() set from HB_BOARD, and it is what the pages already report. */
+    {
+        const hb_board_profile_t *act = hb_profile_active();
+        snprintf(s_b.profile, sizeof(s_b.profile), "%s", act && act->id ? act->id : "field-kit");
+    }
     snprintf(s_b.device_id, sizeof(s_b.device_id), "QR-0A1B2C");
     s_b.known = true;
     return &s_b;

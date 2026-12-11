@@ -2142,13 +2142,6 @@ int main(int argc, char **argv)
 {
     if (!check_binary_is_fresh()) return 3;
     seed_trust();
-#ifdef HB_HOST_CRYPTO
-    /* Q766/Q768: the page's gate asks hb_boot_trust_state(), which answers UNCHECKED until something runs the check - and
-     * nothing in the render path ever did, so every gated effect was decided on a state the device had not computed. The
-     * device runs this at boot before any page; the harness now does the same, in the same order, before the first frame.
-     */
-    hb_boot_trust_check();
-#endif
     /* Q393: a state the harness cannot produce is a branch no frame draws - third time today. HB_FORCE_BOOT_FAULT=1
      * sets the note the boot screen reads, so the READY row can be rendered and measured on every board. */
     if (getenv("HB_FORCE_BOOT_FAULT")) {
@@ -2165,6 +2158,14 @@ int main(int argc, char **argv)
      * harness never called hb_hal_init(), so the active profile was the safe one: the settings page said the
      * input model was "none" on an encoder board while the panel around it was the board's own size. */
     hb_profile_select(getenv("HB_BOARD"));
+#ifdef HB_HOST_CRYPTO
+    /* Q766/Q768: the page's gate asks hb_boot_trust_state(), which answers UNCHECKED until something runs the check - and
+     * nothing in the render path ever did, so every gated effect was decided on a state the device had not computed. It
+     * runs after the board is selected, because the manifest names a board and the check compares against the running
+     * one: run before this line it compared every manifest against the safe profile and refused them as another device.
+     */
+    hb_boot_trust_check();
+#endif
     hb_sys_init();
     hb_sys_tick();
     /* Q280/Q268: a frame of a synced device, for check_time_surfaces.py. The device learns this from
@@ -2406,6 +2407,9 @@ int main(int argc, char **argv)
         /* Q763: the probe is the crypto build's, because the verdict needs the real crypto stack. The plain build has a
          * stubbed hash and no hb_crypto at all, so the block is compiled only where the answer can be real. */
 #ifdef HB_HOST_CRYPTO
+        /* Q766: the probe answers for the board it was asked about, so it selects that board before it asks - the same
+         * order the page path uses, and the reason the probe said "this board is field-kit" whatever HB_BOARD named. */
+        hb_profile_select(getenv("HB_BOARD"));
         char why[192] = "";
         const hb_boot_state_t st = hb_boot_trust_check();
         hb_boot_trust_state(why, sizeof why);
