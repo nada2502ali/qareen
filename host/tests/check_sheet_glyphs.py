@@ -52,18 +52,26 @@ def sheet_strings():
 
 
 def font_codepoints(path):
-    """The codepoints a generated LVGL font carries: its ranges plus its sparse lists."""
+    """The codepoints a generated LVGL font carries: its contiguous ranges plus its sparse lists.
+
+    The sparse lists hold offsets from their cmap's range_start, not absolute codepoints - LVGL's built-ins start
+    theirs at 176 and write 0xef51 for a symbol at U+EF71. Reading them as absolute would report every symbol as
+    missing, and a check that reports what it has failed to parse is the instrument lying about the tree.
+    """
     text = path.read_text(encoding="utf-8", errors="replace")
     cps = set()
     for start, length in re.findall(r"range_start = (\d+), \.range_length = (\d+)", text):
         start, length = int(start), int(length)
-        # A range over the whole plane is a sparse list's frame, not 63k real glyphs: only ranges of a
-        # sane width are read as contiguous, the rest come from the lists below.
         if length <= 512:
             cps |= set(range(start, start + length))
-    for block in re.findall(r"unicode_list_\d+\[\] = \{(.*?)\};", text, re.S):
-        for cp in re.findall(r"0x([0-9a-fA-F]+)", block):
-            cps.add(int(cp, 16))
+    for m in re.finditer(r"range_start = (\d+), \.range_length = \d+, \.glyph_id_start = \d+,\s*\n\s*"
+                         r"\.unicode_list = unicode_list_(\d+)", text):
+        start, idx = int(m.group(1)), m.group(2)
+        blk = re.search(r"unicode_list_%s\[\] = \{(.*?)\};" % idx, text, re.S)
+        if not blk:
+            continue
+        for off in re.findall(r"0x([0-9a-fA-F]+)", blk.group(1)):
+            cps.add(start + int(off, 16))
     return cps
 
 
