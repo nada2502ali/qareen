@@ -217,17 +217,9 @@ static void band_fill(void)
         lv_obj_set_pos(cpl, M, cap_y);
     }
 
-    if (tall) {
-        lv_obj_t *back = page_row(s_band, plot_w, row_h);
-        lv_obj_set_pos(back, M, row_y);
-        lv_obj_add_flag(back, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_t *blb = hb_label(back, "BACK", HB_C_TXT, nf);
-        lv_obj_set_pos(blb, 5, (lv_coord_t)((row_h - 2 - nf->line_height) / 2));
-        lv_obj_add_event_cb(back, back_cb, LV_EVENT_CLICKED, NULL);
-        hb_ui_mark_back(back, "row");
-        lv_group_t *g = hb_ui_group();
-        if (g) lv_group_add_obj(g, back);
-    }
+    /* Q713: the drawing has no BACK row here. The footer's exit cell is the page's back - hb_sheet_footer_back marks it
+     * and wires it - so a row saying the same thing was a second control for one job. */
+    (void)row_y;
 
     /* The sheet's footer for this page is EXIT / NO RECEIVE / TURN TUNE. TURN TUNE would promise a tune this build
      * cannot perform - there is no call that sets the part - and a footer is read as instructions, so the cell says
@@ -235,7 +227,7 @@ static void band_fill(void)
      * saying there is nothing on this page to press, because there is not. */
     const char *acts[3] = { hb_sheet_back_word(), "NO RECEIVE", hb_sheet_turn_word() };
     const uint32_t cols[3] = { HB_C_TXT2, HB_C_TXT2, HB_C_TXT2 };
-    hb_sheet_footer(s_band, W, foot_y, acts, cols, 3, df);
+    hb_sheet_footer_back(s_band, W, foot_y, acts, cols, 3, df);
 
     /* Page one's whole body is a frame and nothing on it can take the ring, so the page itself is what the ring
      * holds: a 1 px object that draws nothing, so the turn has an edge object to be handed up from. It is rebuilt
@@ -403,23 +395,15 @@ static void gauge_fill(void)
         if (s_on_gauge) lv_group_focus_obj(sr);
     }
 
-    if (tall) {
-        lv_obj_t *back = page_row(s_gauge, (lv_coord_t)(W - 2 * M), row_h);
-        lv_obj_set_pos(back, M, back_y);
-        lv_obj_add_flag(back, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_t *blb = hb_label(back, "BACK", HB_C_TXT, nf);
-        lv_obj_set_pos(blb, 5, (lv_coord_t)((row_h - 2 - nf->line_height) / 2));
-        lv_obj_add_event_cb(back, back_cb, LV_EVENT_CLICKED, NULL);
-        hb_ui_mark_back(back, "row");
-        if (g) lv_group_add_obj(g, back);
-    }
+    /* Q713: no BACK row on the gauge either; the footer's exit cell is the back. */
+    (void)back_y;
 
     /* The sheet's footer for this page is EXIT / NO SEND / TURN TUNE. NO SEND stays: this app has no transmit path
      * and the sheet says so. The press cell names the press the page actually has - the step row - and the turn cell
      * says what the turn does here, which is move the ring. */
     const char *acts[3] = { hb_sheet_back_word(), "PRESS CHANGE", hb_sheet_turn_word() };
     const uint32_t cols[3] = { HB_C_TXT2, HB_C_BLUE, HB_C_TXT2 };
-    hb_sheet_footer(s_gauge, W, foot_y, acts, cols, 3, df);
+    hb_sheet_footer_back(s_gauge, W, foot_y, acts, cols, 3, df);
 }
 
 /* ---------------------------------------------------------------- routing between the two pages */
