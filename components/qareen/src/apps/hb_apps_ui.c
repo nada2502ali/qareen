@@ -660,17 +660,22 @@ static void measure_column(lv_obj_t *body, int32_t limit, int32_t gap,
  * scrolls it; once it cannot, the press moves the focus as it always has, so a page can be read to the bottom and then
  * stepped onto the row under it. Nothing is ever trapped inside a body. */
 static void page_actions_join(lv_obj_t *body);
+static bool forward_to_action(lv_obj_t *from);
 
 /* The page's actions join after its rows, once, from the bar this build made. The pointer is consumed: a page that
  * builds no bar joins nothing, which is the truth about it. */
 static void page_actions_join(lv_obj_t *body)
 {
-    (void)body;
     lv_obj_t *bar = s_bar;
     s_bar = NULL;
     if (!bar) return;
     if (!lv_obj_is_valid(bar)) return;
     hb_actions_join_group(bar);
+    /* The convention, taken from the NFC page: a page opens with the ring on its first action, not on its body. A page
+     * that opens on the body asks a person to press something that does nothing yet, and on a rotary board that press
+     * is the one the toolkit swallows. The body is still the page's first row for reading and a turn reaches it. */
+    lv_group_t *g = hb_ui_group();
+    if (g && body && lv_group_get_focused(g) == body) forward_to_action(body);
 }
 
 /* Q704: a press on the body is not a silent no-op. The body keeps the ring on open, because a page should read from
