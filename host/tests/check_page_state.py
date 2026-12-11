@@ -24,11 +24,37 @@ BOARDS = ("t-embed-cc1101", "t-deck")
 fails = []
 
 
+_FIXTURES = {}
+
+
+def _provision(board):
+    """Q771: a gated press on a device that cannot prove its image is refused - by design, Q732 - so a checker that drives
+    a press on the plain harness is asking an unprovisioned device to allow a gated effect and reading the refusal as a
+    defect. The press path runs in the crypto binary with a manifest and a key the store holds, per board, so the device
+    the press is measured on is one that has checked itself."""
+    if board in _FIXTURES:
+        return _FIXTURES[board]
+    root = "/tmp/hb-page-state-" + board
+    subprocess.run(["rm", "-rf", root], check=False)
+    plan = subprocess.run([sys.executable, os.path.join(HERE, "..", "tools", "manifest_fixture.py"),
+                           "--root", root, "--target", board], capture_output=True, text=True)
+    env = {}
+    for ln in plan.stdout.splitlines():
+        if "=" in ln:
+            k, v = ln.split("=", 1)
+            env[k.strip()] = v.strip()
+    _FIXTURES[board] = env
+    return env
+
+
 def run(board, args):
     env = dict(os.environ)
     env["HB_BOARD"] = board
     env.setdefault("HB_ALLOW_DIRTY", "1")
-    p = subprocess.run(["./render"] + args, cwd=RENDER_DIR, env=env, capture_output=True, text=True, timeout=300)
+    prov = _provision(board)
+    env.update(prov)
+    binary = "./render-crypto" if os.path.exists(os.path.join(RENDER_DIR, "render-crypto")) else "./render"
+    p = subprocess.run([binary] + args, cwd=RENDER_DIR, env=env, capture_output=True, text=True, timeout=300)
     if p.returncode != 0:
         fails.append("%s: ./render %s exited %d: %s" % (board, " ".join(args), p.returncode, p.stderr.strip()[:200]))
         return None
