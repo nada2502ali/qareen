@@ -542,5 +542,18 @@ const char *hb_sheet_turn_word(void)
     default:                       return "NONE";      /* no reader on this board, so nothing turns the ring */
     }
 }
+
+const char *hb_sheet_back_word(void)
+{
+    const hb_board_profile_t *p = hb_profile_active();
+    if (!p) return "HOLD BACK";
+    switch (p->input) {
+    case HB_INPUT_ENCODER:
+    case HB_INPUT_TRACKBALL:       return "HOLD BACK";     /* the knob holds */
+    case HB_INPUT_KEYBOARD_I2C:
+    case HB_INPUT_KEYBOARD_MATRIX: return "ESC BACK";      /* the keyboard has a key for it */
+    default:                       return "NO BACK";       /* no gesture and no key, so the page must draw a row */
+    }
+}
 int hb_sheet_head_h(void) { return LC_HEAD_H + 2; }
 int hb_sheet_foot_h(void) { return LC_FOOT_H; }

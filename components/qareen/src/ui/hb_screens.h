@@ -22,6 +22,10 @@ void hb_sheet_footer(lv_obj_t *parent, int16_t w, int16_t y, const char *const *
 /* The footer cell that says what a turn does, named for the control the board carries: a knob turns, a keyboard's
  * arrows step. A page that says TURN on a board with no knob sends a person looking for one. */
 const char *hb_sheet_turn_word(void);
+/* The footer's exit cell: the gesture that goes back on this board, one phrase, from the board's family and not from
+ * whatever reader happens to be attached. Same shape as the turn word, and the same three-way split the sheet's
+ * BACK_WORDS carries: HOLD BACK where there is a knob, ESC BACK on a keyboard, NO BACK where there is neither. */
+const char *hb_sheet_back_word(void);
 int hb_sheet_head_h(void);
 int hb_sheet_foot_h(void);
 /* The page the turn reaches when the ring is on the last card, 1 when it moved. */

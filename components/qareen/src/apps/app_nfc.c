@@ -28,6 +28,7 @@
 #define NFC_STATE_NOPATH 5
 
 static lv_obj_t *s_page;
+static lv_obj_t *s_rr_lab, *s_rr_val;
 static int s_state = NFC_STATE_PROBE;
 static char s_uid[40];
 
@@ -118,10 +119,28 @@ static void state_words(const char **word, const char **l1, const char **l2, uin
     default:
         *word = "READER ANSWERED";
         *l1 = "THE PN532 ANSWERED THE PROBE.";
-        *l2 = "NO CARD HAS BEEN READ IN THIS BUILD.";
+        *l2 = "NOTHING IS READ FROM IT IN THIS BUILD.";
         *col = HB_C_TXT;
         break;
     }
+}
+
+/* A press arrives as LV_KEY_ENTER on a keypad board and as a click on one with a pointer; the reader's row answers
+ * both, so the one control the page draws is reachable the same way on every board. */
+/* The reader's row is the page's one action, so it opens with the ring on it, and the accent plate it gets then needs
+ * its words dark. The colours follow the plate, not the row type. */
+static void rr_focus_cb(lv_event_t *e)
+{
+    const lv_event_code_t c = lv_event_get_code(e);
+    if (c != LV_EVENT_FOCUSED && c != LV_EVENT_DEFOCUSED) return;
+    const bool on = (c == LV_EVENT_FOCUSED);
+    if (s_rr_lab) lv_obj_set_style_text_color(s_rr_lab, hb_hex(on ? HB_C_BG : HB_C_TXT), 0);
+    if (s_rr_val) lv_obj_set_style_text_color(s_rr_val, hb_hex(on ? HB_C_BG : HB_C_TXT2), 0);
+}
+
+static void poll_key_cb(lv_event_t *e)
+{
+    if (lv_event_get_key(e) == LV_KEY_ENTER) poll_cb(e);
 }
 
 static void page_fill(void)
@@ -145,10 +164,10 @@ static void page_fill(void)
 
     /* The rows that take a press sit flush above the footer, and the state above them: the sheet's own order, and the
      * page is laid out from the footer up so the row is never pushed under the fold. */
-    const int16_t row_h = (int16_t)(nf->line_height + (tall ? 8 : 6));
-    const int16_t poll_y = (int16_t)(foot_y - 3 - row_h);
-    const int16_t back_y = (int16_t)(tall ? poll_y - 2 - row_h : -1);
-    const int16_t rows_top = (int16_t)((tall ? back_y : poll_y) - 3);
+    /* The rows sit flush above the footer and the state above them: the sheet's own order, laid out from the footer up
+     * so a row is never pushed under the fold. There is no press row and no back row: the press is the reader's row,
+     * and the way back is the gesture the footer names. */
+    const int16_t rows_top = (int16_t)(foot_y - 3);
 
     /* The state's smallest honest height: the word and the two sentences, no glyph. The glyph, then the rows, are
      * given only what is left after it, and a panel that cannot hold both keeps the word and the sentences and drops
@@ -156,36 +175,93 @@ static void page_fill(void)
      * 240 px panel the word box is 28 px and the three rows plus the two presses leave exactly 60 for the state, which
      * is the word and its two sentences with 10 px to spare and no room for the glyph. */
     const int16_t need_min = (int16_t)(wf->line_height + 2 * df->line_height + 4);
-    const int16_t ref_h = (int16_t)(nf->line_height + df->line_height + 4);
-    const int16_t ref_all = (int16_t)(3 * ref_h + 4);
-    const bool rows = tall && ((rows_top - 6) - (head_h + 3)) >= (int16_t)(need_min + 4 + ref_all);
-    const int16_t rows_h = rows ? ref_all : 0;
-    const int16_t ry = (int16_t)(rows_top - rows_h);
-    static const char *const l1s[3] = { "TAG POLL", "EMULATION", "READER" };
-    char v2[3][40];
-    snprintf(v2[0], sizeof v2[0], "%s", "WRITTEN - NEVER RUN ON A READER");
-    snprintf(v2[1], sizeof v2[1], "%s", "NOT IMPLEMENTED");
-    snprintf(v2[2], sizeof v2[2], "%s", present ? "PN532 - PRESENT" : "NO PART ON THIS BOARD");
-    for (int i = 0; rows && i < 3; i++) {
-        lv_obj_t *r = page_row(s_page, (lv_coord_t)(W - 2 * M), ref_h);
-        lv_obj_set_pos(r, M, (lv_coord_t)(ry + i * (ref_h + 2)));
-        lv_obj_t *a = hb_label(r, l1s[i], HB_C_TXT, nf);
-        lv_obj_set_pos(a, 5, 2);
-        lv_obj_t *b = hb_label(r, v2[i], HB_C_TXT2, df);
-        lv_obj_set_pos(b, 5, (lv_coord_t)(2 + nf->line_height));
+    /* The sheet's three rows, word for word: two refusals in the refusal shape (a fixed REFUSED tag on the left, the
+     * line and its detail stacked beside it) and the reader's own fact. The poll is not a row here any more: the sheet
+     * gives it one control, and a page that offers the same action twice is two things to aim at for one answer. */
+    static const char *const ref_l1[2] = {
+        "THE POLL IS WRITTEN, NOT RUN ON A READER",
+        "EMULATION IS NOT IMPLEMENTED",
+    };
+    static const char *const ref_l2[2] = {
+        "IT SENDS AND READS - NO CARD HAS ANSWERED",
+        "NOTHING IS WRITTEN FOR IT YET",
+    };
+    /* Every row is measured as it is built, not predicted: the tag line, then each sentence in as many lines as the
+     * label actually takes at the row's inner width. A sentence that does not fit is wrapped, never clipped - a sentence
+     * cut at the edge is a sentence the page did not say - and the row's height comes from the labels LVGL laid out, so
+     * two wrapped sentences cannot land on top of each other. The rows are built at y=0 and moved down as a block once
+     * their total is known. */
+    const int16_t avail = (int16_t)(W - 2 * M - 8);
+    lv_obj_t *rowobj[3];
+    int16_t roff[3];
+    int16_t total = 0;
+    for (int i = 0; i < 2; i++) {
+        lv_obj_t *r = page_row(s_page, (lv_coord_t)(W - 2 * M), 40);
+        lv_obj_set_pos(r, M, 0);
+        lv_obj_t *tag = hb_label(r, "REFUSED", HB_C_TXT2, df);
+        lv_obj_set_pos(tag, 4, 2);
+        lv_obj_t *a = hb_label(r, ref_l1[i], HB_C_TXT, df);
+        lv_obj_set_pos(a, 4, (lv_coord_t)(2 + df->line_height));
+        lv_obj_set_width(a, avail);
+        lv_label_set_long_mode(a, LV_LABEL_LONG_WRAP);
+        lv_obj_update_layout(a);
+        const int16_t a_h = (int16_t)lv_obj_get_height(a);
+        lv_obj_t *b = hb_label(r, ref_l2[i], HB_C_TXT2, df);
+        lv_obj_set_pos(b, 4, (lv_coord_t)(2 + df->line_height + a_h));
+        lv_obj_set_width(b, avail);
+        lv_label_set_long_mode(b, LV_LABEL_LONG_WRAP);
+        lv_obj_update_layout(b);
+        const int16_t b_h = (int16_t)lv_obj_get_height(b);
+        const int16_t h = (int16_t)(2 + df->line_height + a_h + b_h + 2);
+        lv_obj_set_height(r, h);
+        roff[i] = total;
+        total = (int16_t)(total + h + 2);
+        rowobj[i] = r;
+    }
+    /* The reader's own row is the one control: the poll is an act on the reader, and pressing the row that names the
+     * part is the shortest honest path to it. */
+    const int16_t rr_h = (int16_t)(nf->line_height + df->line_height + 6);
+    lv_obj_t *rr = page_row(s_page, (lv_coord_t)(W - 2 * M), rr_h);
+    lv_obj_set_pos(rr, M, 0);
+    lv_obj_add_flag(rr, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(rr, poll_cb, LV_EVENT_CLICKED, NULL);
+    lv_obj_add_event_cb(rr, poll_key_cb, LV_EVENT_KEY, NULL);
+    lv_obj_t *rlab = hb_label(rr, "READER", HB_C_TXT, nf);
+    lv_obj_set_pos(rlab, 5, 2);
+    lv_obj_t *rval = hb_label(rr, present ? "PN532 - PRESENT" : "NO PART ON THIS BOARD", HB_C_TXT2, df);
+    lv_obj_set_pos(rval, 5, (lv_coord_t)(2 + nf->line_height));
+    s_rr_lab = rlab; s_rr_val = rval;
+    lv_obj_add_event_cb(rr, rr_focus_cb, LV_EVENT_FOCUSED, NULL);
+    lv_obj_add_event_cb(rr, rr_focus_cb, LV_EVENT_DEFOCUSED, NULL);
+    roff[2] = total;
+    total = (int16_t)(total + rr_h);
+    rowobj[2] = rr;
+
+    const bool rows = tall && ((rows_top - 6) - (head_h + 3)) >= (int16_t)(need_min + 4 + total);
+    const int16_t ry = (int16_t)(rows_top - (rows ? total : 0));
+    for (int i = 0; i < 3; i++) {
+        if (rows) {
+            lv_obj_set_pos(rowobj[i], M, (lv_coord_t)(ry + roff[i]));
+            if (i == 2) {
+                lv_group_t *grp = hb_ui_group();
+                if (grp) lv_group_add_obj(grp, rowobj[i]);
+            }
+        } else {
+            lv_obj_add_flag(rowobj[i], LV_OBJ_FLAG_HIDDEN);
+        }
     }
 
     /* The state: the glyph, the word, and the two sentences that say what the word means. It sits above the rows and
      * takes what height is left, so the page reads from the answer down to what it can do. */
     const int16_t st_top = (int16_t)(head_h + 3);
-    const int16_t st_h = (int16_t)((tall ? ry : poll_y) - 6 - st_top);
+    const int16_t st_h = (int16_t)((rows ? ry : rows_top) - 6 - st_top);
     const int16_t glyph = (tall && st_h >= (int16_t)(need_min + 4 + 17 + 2)) ? 17 : 0;
     const int16_t need = (int16_t)(need_min + (glyph ? glyph + 2 : 0));
     int16_t wy = (int16_t)(st_top + (st_h > need ? (st_h - need) / 2 : 0));
     if (glyph) {
         lv_obj_t *g = hb_icon(s_page, HB_ICON_NFC, glyph, HB_C_TXT2);
         lv_obj_set_pos(g, M, wy);
-        wy = (int16_t)(wy + glyph + 2);
+        wy = (int16_t)(wy + glyph + 4);
     }
     lv_obj_t *wl = hb_label(s_page, word, col, wf);
     lv_obj_set_pos(wl, M, wy);
@@ -194,39 +270,14 @@ static void page_fill(void)
     lv_obj_t *a2 = hb_label(s_page, l2, HB_C_TXT2, df);
     lv_obj_set_pos(a2, M, (lv_coord_t)(wy + wf->line_height + 2 + df->line_height + 1));
 
-    /* The one press: the poll. The sheet's footer reads PRESS NONE because the sheet was drawn when the poll errored
-     * unconditionally; the poll path exists now, so the press is the poll and every answer it can give has a sentence
-     * on this page. */
-    lv_obj_t *poll = page_row(s_page, (lv_coord_t)(W - 2 * M), row_h);
-    lv_obj_set_pos(poll, M, poll_y);
-    lv_obj_add_flag(poll, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_t *pl = hb_label(poll, "POLL THE FIELD", HB_C_TXT, nf);
-    lv_obj_set_pos(pl, 5, (lv_coord_t)((row_h - 2 - nf->line_height) / 2));
-    lv_obj_t *pv = hb_label(poll, "POLL", HB_C_BLUE, nf);
-    lv_obj_set_pos(pv, (lv_coord_t)(W - 2 * M - 5 - hb_text_w("POLL", nf)),
-                   (lv_coord_t)((row_h - 2 - nf->line_height) / 2));
-    lv_obj_add_event_cb(poll, poll_cb, LV_EVENT_CLICKED, NULL);
+    /* The ring starts on the one thing a press does: the reader's row. A person who presses without turning first
+     * polls, which is the action the footer names. */
     lv_group_t *g = hb_ui_group();
-    if (g) lv_group_add_obj(g, poll);
-
-    if (tall) {
-        lv_obj_t *back = page_row(s_page, (lv_coord_t)(W - 2 * M), row_h);
-        lv_obj_set_pos(back, M, back_y);
-        lv_obj_add_flag(back, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_t *blb = hb_label(back, "BACK", HB_C_TXT, nf);
-        lv_obj_set_pos(blb, 5, (lv_coord_t)((row_h - 2 - nf->line_height) / 2));
-        lv_obj_add_event_cb(back, back_cb, LV_EVENT_CLICKED, NULL);
-        hb_ui_mark_back(back, "row");
-        if (g) lv_group_add_obj(g, back);
-    }
-
-    /* The ring starts on the press, not on the way out: the page has one thing a press does, and a person who presses
-     * without turning first should poll, not leave. The back row is still in the group and one turn away. */
-    if (g) lv_group_focus_obj(poll);
+    if (g && rr) lv_group_focus_obj(rr);
 
     /* The sheet's footer is EXIT / PRESS NONE / TURN. The press is named because it does something; the turn is dead
      * on a page with nothing but two rows and one press on it, so it says so. */
-    const char *acts[3] = { "END = BACK", "PRESS POLL", hb_sheet_turn_word() };
+    const char *acts[3] = { hb_sheet_back_word(), "PRESS POLL", hb_sheet_turn_word() };
     const uint32_t cols[3] = { HB_C_TXT2, HB_C_BLUE, HB_C_TXT2 };
     hb_sheet_footer(s_page, W, foot_y, acts, cols, 3, df);
 }
