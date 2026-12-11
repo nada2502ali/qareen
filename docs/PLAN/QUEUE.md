@@ -865,6 +865,36 @@ between them is what changed, because the audit turned up design work that no ph
 
 ---
 
+## The instruments that lied this week
+
+Every one of these produced a reading that was wrong in the same direction - it said the product was fine - and each
+one is written down so the next probe is asked the question it cannot answer instead of the one it can.
+
+- **A probe that reads the page before the deferred click lands.** The two probes written for the hold read the page
+  identity immediately after the gesture and saw the launcher, which is what a working hold looks like. The click
+  arrives a couple of seconds later. A reading taken before the thing it is reading about cannot fail.
+- **A probe that does not set up the state the defect needs.** The same two probes held the knob on a fresh launcher,
+  where the ring rests on the footer object and a hold opens nothing at all. With one detent first - ring provably on
+  a tile - the browser opens an app. The probe was not wrong about the launcher; it was asking about a place where the
+  defect has nothing to land on.
+- **A measurement taken on a page reached by the gesture under test.** Hold back was being used to return to the
+  launcher between readings, so a tile opened underneath and the next reading was of a page nobody had chosen. This is
+  why the launcher-turn reading of 08:05 was wrong twice over.
+- **A gate that counts its own input and passes at zero.** Covered by Q716 and Q709; named here because it is the same
+  failure in the tooling rather than in a probe.
+- **A probe built on a stub that cannot interleave two events the way the board does.** The hold probe now drives a
+  detent, reads across the deferred click, and still sees the page unchanged, while the browser opens the first tile.
+  The stub is not missing the event - hb_input_indev.c's encoder_read_cb maps `pressed` going false to
+  LV_INDEV_STATE_RELEASED and LVGL clicks on that, so a release-edge click is representable in the harness. What the
+  harness cannot yet do is interleave a page rebuild with a press in flight: hb_ui_back() on the launcher rebuilds it
+  while the press is still down, the harness processes the deletion before the release and LVGL drops the click, and
+  the module processes the release after the rebuild so the click lands on the first tile of the new launcher. This is
+  the first of the five where the instrument lied by construction rather than because the operator asked the wrong
+  question, and it means a probe for this class has to drive frames in the module's order, not merely drive the same
+  input.
+
+---
+
 ## How this queue stays true
 
 The queue is worth nothing if it is a snapshot. New findings are landing faster than they did this morning, and the
