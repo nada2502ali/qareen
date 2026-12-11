@@ -1,0 +1,17 @@
+# Every failure path in the security layer, and which way it falls when the input is unknown.
+# Columns: id <TAB> module <TAB> path (symbol@file) <TAB> on-unknown <TAB> direction <TAB> register <TAB> note
+# direction is allow, deny or unmeasured. "allow" is a defect by definition - the system's answer to "I do not know"
+# must never be "proceed" - so every allow row carries the register row that owns it.
+S01	perm	hb_perm_init@components/qareen/src/core/hb_perm.c	config store will not answer	allow	Q734	the default is storage read, storage write and network read already granted
+S02	perm	hb_perm_granted@components/qareen/src/core/hb_perm.c	no permission has been granted	deny		an ungranted capability refuses, which is the safe side
+S03	config	hb_config_get_str@components/qareen/src/core/hb_config.c	key absent or store unreadable	default		the caller chooses the default; the rows below are the callers that matter
+S04	lock	hb_lock_is_set@components/qareen/src/core/hb_lock.c	PIN store unreadable	allow	Q735	empty hash and salt read as "no PIN", so the console is unlocked
+S05	trust	hb_trust_fingerprint@components/qareen/src/core/hb_trust.c	trust store unreadable	deny		an empty fingerprint trusts nothing
+S06	gate	hb_gate_eval@components/qareen/src/core/hb_gate.h	boot state UNVERIFIABLE	deny		"could not check the image" refuses
+S07	gate	hb_gate_eval@components/qareen/src/core/hb_gate.h	no manifest at all (ABSENT)	allow	Q732	a board with nothing to check is allowed where a board that could not check is refused
+S08	gate	hb_gate_eval@components/qareen/src/core/hb_gate.h	the authorisation could not be recorded	deny		HB_GATE_REFUSED_UNRECORDED
+S09	manifest	hb_boot_trust_check@components/qareen/src/core/hb_boottrust_card.c	no running-image digest	unmeasured	Q553	both call sites pass NULL, so the honest verdict is unmeasured
+S10	manifest	hb_boot_trust_check@components/qareen/src/core/hb_boottrust_card.c	storage not mounted, manifest unread	unmeasured	Q96	UNCHECKED, which the gate allows - the same inversion as S07 and it is Q96's open policy question
+S11	evidence	hb_evidence_write@components/qareen/src/core/hb_evidence.c	the chain cannot be written	deny		the gate refuses an action it cannot record
+S12	scope	hb_scope_active@components/qareen/src/core/hb_scope.c	no scope token installed	deny		a scoped app does not launch without one
+S13	clock	hb_time_clock@components/qareen/src/core/hb_time.c	no clock ever set	unmeasured	Q270	a token with a wall window cannot install, and records carry no time
