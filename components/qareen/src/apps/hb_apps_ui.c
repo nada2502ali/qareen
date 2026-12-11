@@ -4,6 +4,7 @@
 #include <stdarg.h>
 #include <stdlib.h>
 #include <stdio.h>
+#include "hb_toolkit.h"
 #include "hb_ui.h"
 #include "hb_theme.h"
 #include <string.h>
@@ -736,6 +737,15 @@ bool hb_app_forward_press(void)
 {
     lv_group_t *g = hb_ui_group();
     lv_obj_t *f = g ? lv_group_get_focused(g) : NULL;
+    /* Q724's instrument: one line every time the page-level press runs, naming the page, the object the ring was on
+     * and what it handed to. A hold that opens a tile should never produce this line; a press that falls through the
+     * toolkit should always produce it. Printed unconditionally because it fires once per press, not once per frame,
+     * and a flag nobody turns on is a flag that reads as silence. */
+#ifdef QAREEN_SIM_TRACE
+    fprintf(stderr, "pagepress|page=%s|focus=%s\n",
+            hb_ui_current_app()[0] ? hb_ui_current_app() : "(launcher)",
+            f && hb_tile_label(f) ? hb_tile_label(f) : "(none)");
+#endif
     if (forward_to_action(f)) return true;
     /* Q715: nothing on the page took the press. A page that has no clickable member still answers it - the terminal
      * does, with the commands list - so a press is never silent (Q706) and never needs a row drawn only to be pressed. */

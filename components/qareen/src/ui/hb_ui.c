@@ -550,6 +550,11 @@ bool hb_ui_lock_is_up(void) { return s_lock != NULL; }
 
 void hb_ui_back(void)
 {
+    /* Q724's instrument, the other half: a hold that goes back says so, and a hold that opens a tile instead is
+     * visible by the absence of this line. */
+#ifdef QAREEN_SIM_TRACE
+    fprintf(stderr, "back|page=%s\n", s_cur_app[0] ? s_cur_app : "(launcher)");
+#endif
     /* Q581 closed with the wrong predicate. The guard it added asked hb_lock_is_set() - "a PIN exists in NVS" -
      * which is true on every page once a person sets a PIN, so back returned early everywhere: inside a running app,
      * on the capability list, and for the HOLD gesture that reaches this function. A user who set a PIN could not

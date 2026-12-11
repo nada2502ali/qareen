@@ -82,7 +82,7 @@ for b in $boards; do
     # -sSINGLE_FILE: one .js per board, the shape the site loads. A sibling .wasm is a second request and a second
     # thing that can be missing from a deploy, and the page names one file.
     emcc $sources ../../sim/qareen_sim.c $incs \
-        -O1 -DHB_HOST_BUILD -DHB_PIN_TIMER -DLV_CONF_INCLUDE_SIMPLE \
+        -O1 -DHB_HOST_BUILD -DHB_PIN_TIMER -DQAREEN_SIM_TRACE -DLV_CONF_INCLUDE_SIMPLE \
         -DHB_SIM_BOARD="\"$b\"" -DQAREEN_BUILD_ID="\"$id\"" \
         --no-entry -sMODULARIZE=1 -sEXPORT_NAME=createQareen \
         -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=1048576 -sSINGLE_FILE=1 \
