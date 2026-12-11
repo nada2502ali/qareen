@@ -3192,7 +3192,11 @@ int main(int argc, char **argv)
              * so the press was delivered on the next poll with whatever held the focus at that moment - on a keypad board
              * that was the page the first press had just opened, and by the time back was focused the script was empty. */
             lv_group_focus_obj(hb_ui_back_object());
-            hb_hal_input_init();
+            /* Q771: the press is placed through the stub's runtime feed, which is read before the typed script, so it
+             * arrives on the next poll - after the focus change - instead of being eaten by the page the first press
+             * opened. hb_hal_input_init() re-feeds the same typed script and cannot place a press at a chosen moment. */
+            hb_stub_rt_on();
+            hb_stub_rt_key('\n');
             printf("presspath|back focused, in cycle=%s\n", hb_ui_back_in_group() ? "yes" : "no");
             for (int i = 0; i < 80; i++) { lv_tick_inc(10); lv_timer_handler(); }
             printf("presspath|page after press on back='%s'\n", hb_ui_current_app());
