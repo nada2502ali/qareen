@@ -101,13 +101,3 @@ void hb_ui_show_lock(bool set_mode);
 
 /* Rebuild the settings page in place after a toggle. */
 void hb_ui_refresh_settings(void);
-
-/* The page's own numbers, recorded as fields rather than left to be read off the glyphs. A count the sheet draws
- * as a value - four dots of which two are filled - is a fact the page either has or does not, and a comparator
- * that matched it against any '2' on the panel matched a number against a different number. A page that records
- * nothing is a page whose count cannot be checked: a missing field, not a pass. */
-void hb_ui_field_clear(void);
-void hb_ui_field_num(const char *key, int v);
-int hb_ui_field_count(void);
-const char *hb_ui_field_key(int i);
-int hb_ui_field_value(int i);

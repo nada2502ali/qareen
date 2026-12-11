@@ -9,6 +9,7 @@
 #include "hb_versions.h"
 #include "hb_sys.h"
 #include "hb_boottrust.h"
+#include "hb_lock.h"
 #include "hb_claims.h"
 #include "hb_effect.h"
 
@@ -91,6 +92,11 @@ static void info(bool recovery)
            (unsigned)st->ram_pct, (unsigned long)st->ram_free_kb, (unsigned long)st->heap_low_kb);
     printf("clock      %s (%s)\n", st->clock_set ? hb_sys_time_str() : "--", st->clock_src);
     printf("storage    %s\n", st->sd_ok ? "mounted" : "unavailable");
+    /* Q735: the lock's state, in the three words it actually has. A store that will not read is not "no PIN" - it is a
+     * device asking for a PIN it cannot check, and a console that printed "none" there would tell an operator the console
+     * was open when it was not, or the reverse. */
+    printf("lock       %s\n", hb_lock_store_unreadable() ? "store unreadable, asking for a PIN it cannot check"
+                                                         : (hb_lock_is_set() ? "PIN set" : "none"));
     printf("claims     %u proven, %u unproven, %u unverified, %u refused\n",
            (unsigned)hb_claim_count_state(HB_CAP_PROVEN), (unsigned)hb_claim_count_state(HB_CAP_UNPROVEN),
            (unsigned)hb_claim_count_state(HB_CAP_UNVERIFIED), (unsigned)hb_claim_count_state(HB_CAP_REFUSED));
