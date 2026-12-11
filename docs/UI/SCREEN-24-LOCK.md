@@ -60,3 +60,31 @@ the file and stays true after the rebuild.
 
 The lock is not a secret-keeping screen and this plan does not claim it is: the PIN is held only
 long enough to hash it, as the file already says.
+
+## Prerequisites found in the tree (so the rebuild is assembly, not invention)
+
+- `hb_sheet_head(parent, w, y, crumb, title, pos, font)` - exported from `screen_home.c`,
+  declared in `hb_screens.h`. The same head every app page draws (`app_nfc.c:157` and the rest),
+  so the lock's crumb and title come from the shared builder and not from a new one.
+- `hb_sheet_footer(parent, w, y, acts, cols, n, ...)` and `hb_sheet_footer_back(...)` - the same
+  file, with `hb_sheet_foot_h()` for the height. The three cells (`HOLD OFF` dim, `PRESS SET`,
+  `TURN DIGIT`) are this builder's normal call with the first cell dimmed.
+- What is not in the tree: nothing. The frame exists; the lock page simply does not use it. That
+  is why this screen is a rebuild rather than a new capability.
+
+## Layout budget on the 170x320 panel
+
+Head at y = 1, footer height from `hb_sheet_foot_h()`, body between them: four dots (one row),
+the 3x4 keypad (four rows), the note, the tries line and the lockout line. The keypad cell size
+comes from the body width the same way the launcher's grid does, not from a fixed pixel, so the
+same code lands correctly on 240x320, 320x240 and the Cardputer's 240x135 - where the pad falls
+back to the same compact rows the file already has for short panels, and the rebuild must keep
+that path working rather than assume 170x320.
+
+## Order of work in the next step
+
+1. Replace the card and the four digit boxes with the head, the dots, the keypad grid, the note,
+   the tries and lockout lines, and the footer.
+2. Keep `handle_key`, `submit`, `paint`, the edit-mode leak fix and the Q448 record exactly as
+   they are, with `paint` repainting dots and the keypad's focus instead of boxes.
+3. Build on every board, sweep, and compare screen 24 alone.
