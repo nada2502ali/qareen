@@ -40,7 +40,10 @@ def frame(board, w, h, ro, nocase=False):
             env["HB_EVIDENCE_NOCASE"] = "1"
         else:
             env.pop("HB_EVIDENCE_NOCASE", None)
-        r = subprocess.run([str(RENDER / "render"), "mission"], env=env, capture_output=True, text=True)
+        # Q769: this asked for a scene called "mission" and got the whole sweep, because the render ignored the name. The
+        # scene that writes the mission-centre frame is 04-mission-center, and a named scene now renders alone - so the
+        # name has to be the scene's, not the app's.
+        r = subprocess.run([str(RENDER / "render"), "04-mission-center"], env=env, capture_output=True, text=True)
         if r.returncode != 0:
             # The harness writes its refusal to stderr, so a reader of stdout got "(3): " and nothing after
             # it - the check reported that the board was refused and not one word of why, which is the shape
