@@ -100,6 +100,18 @@ def reseal():
     is half an artefact. This was a separate command somebody had to remember to run after this one, and the
     register was regenerated without it: the page and the ledger were correct and check_register stayed red,
     while the line every report quoted was this script's own count of rows (Q686)."""
+    # A seal that names a commit the tree is not at is a seal nobody can check, and "remember to regenerate after the
+    # commit" is a rule that gets broken the first time somebody is in a hurry - which is how the register gate went red
+    # while the page and the ledger were both correct. A refusal is a rule that cannot be broken.
+    st = subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain"], capture_output=True, text=True)
+    if st.returncode != 0:
+        sys.stderr.write("gen_register: cannot read the tree's status, so the seal cannot name a commit it is measured at\n")
+        return 1
+    if st.stdout.strip():
+        sys.stderr.write("gen_register: refusing to seal a dirty tree. Commit the rows first, then regenerate, so the seal\n"
+                         "names the commit the ledger was measured at. Dirty files: %s\n"
+                         % ", ".join(l[3:] for l in st.stdout.splitlines()[:6]))
+        return 1
     r = subprocess.run([sys.executable, str(AUDIT / "gen_manifest.py")], capture_output=True, text=True)
     sys.stdout.write(r.stdout)
     if r.returncode != 0:
