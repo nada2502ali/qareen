@@ -19,8 +19,11 @@ typedef struct {
     uint8_t stage;          // set mode: 0 = first entry, 1 = confirm
     char first[DIGITS + 1];
     bool set_mode;
-    lv_obj_t *box[DIGITS];
-    lv_obj_t *lab[DIGITS];
+    lv_obj_t *dot[DIGITS];
+    lv_obj_t *key[12];
+    lv_obj_t *klab[12];
+    lv_obj_t *note;
+    lv_obj_t *tries;
     lv_obj_t *msg;
 } pad_t;
 
@@ -28,14 +31,30 @@ static pad_t s_pad;
 static lv_obj_t *s_page;
 static lv_obj_t *s_padobj;
 
+static const char *const KEY_TEXT[12] = { "1", "2", "3", "4", "5", "6", "7", "8", "9", "CLR", "0", "OK" };
+
+/* The sheet draws four dots and a keypad, not four boxes holding digits: a digit on the glass is a PIN someone
+ * reads over a shoulder. A dot is filled once its digit is set and the cursor's dot is the one with the ring.
+ * The keypad's accent is the key carrying the digit under the cursor, because that is the only key whose
+ * highlight means anything while a knob is turning a digit. */
 static void paint(pad_t *p)
 {
     for (int i = 0; i < DIGITS; i++) {
-        char b[2] = { (char)('0' + p->d[i]), 0 };
-        lv_label_set_text(p->lab[i], b);
-        bool at = (i == p->cur);
-        lv_obj_set_style_border_color(p->box[i], lv_color_hex(at ? HB_C_CYAN : HB_C_LINE), 0);
-        lv_obj_set_style_border_width(p->box[i], at ? 2 : 1, 0);
+        const bool set = (i < p->cur);
+        const bool at = (i == p->cur);
+        if (!p->dot[i]) continue;
+        lv_obj_set_style_bg_color(p->dot[i], lv_color_hex(set ? HB_C_TXT : HB_C_BG2), 0);
+        lv_obj_set_style_bg_opa(p->dot[i], LV_OPA_COVER, 0);
+        lv_obj_set_style_border_color(p->dot[i], lv_color_hex(at ? HB_C_CYAN : HB_C_LINE), 0);
+        lv_obj_set_style_border_width(p->dot[i], at ? 2 : 1, 0);
+    }
+    const int fk = (p->d[p->cur] == 0) ? 10 : (int)(p->d[p->cur] - 1);
+    for (int i = 0; i < 12; i++) {
+        if (!p->key[i]) continue;
+        const bool on = (i == fk);
+        lv_obj_set_style_bg_color(p->key[i], lv_color_hex(on ? HB_C_CYAN : HB_C_BG2), 0);
+        lv_obj_set_style_bg_opa(p->key[i], LV_OPA_COVER, 0);
+        if (p->klab[i]) lv_obj_set_style_text_color(p->klab[i], hb_hex(on ? HB_C_BG : HB_C_TXT), 0);
     }
 }
 
@@ -95,11 +114,13 @@ static void submit(void)
 
     if (!p->set_mode) {
         uint32_t wait = hb_lock_wait_s();
-        if (wait) { lv_label_set_text_fmt(p->msg, "WAIT %u S", (unsigned)wait); return; }
+        if (wait) { lv_obj_clear_flag(p->msg, LV_OBJ_FLAG_HIDDEN);
+        lv_label_set_text_fmt(p->msg, "WAIT %u S", (unsigned)wait); return; }
         if (hb_lock_verify(pin)) {
             hb_ui_unlock_done();
             return;
         }
+        lv_obj_clear_flag(p->msg, LV_OBJ_FLAG_HIDDEN);
         lv_label_set_text_fmt(p->msg, "WRONG PIN, %u LEFT", (unsigned)hb_lock_tries_left());
         memset(p->d, 0, sizeof p->d);
         p->cur = 0;
@@ -112,11 +133,13 @@ static void submit(void)
         p->stage = 1;
         memset(p->d, 0, sizeof p->d);
         p->cur = 0;
+        lv_obj_clear_flag(p->msg, LV_OBJ_FLAG_HIDDEN);
         lv_label_set_text(p->msg, "ENTER IT AGAIN");
         paint(p);
         return;
     }
     if (strcmp(p->first, pin) != 0) {
+        lv_obj_clear_flag(p->msg, LV_OBJ_FLAG_HIDDEN);
         lv_label_set_text(p->msg, "DID NOT MATCH, START AGAIN");
         p->stage = 0;
         memset(p->d, 0, sizeof p->d);
@@ -141,11 +164,35 @@ static void submit(void)
         hb_effect_proof_set(&proof, false, "no-gate", HB_NOGATE_LOCAL_DEVICE);
         hb_effect_record_ungated(HB_EFFECT_LOCK_SET, 0, "ui:lock-set", HB_OK, &proof);
         memset(p->first, 0, sizeof p->first);
+        lv_obj_clear_flag(p->msg, LV_OBJ_FLAG_HIDDEN);
         lv_label_set_text(p->msg, "PIN SET");
         hb_ui_unlock_done();
     } else {
+        lv_obj_clear_flag(p->msg, LV_OBJ_FLAG_HIDDEN);
         lv_label_set_text(p->msg, "PIN REFUSED");
     }
+}
+
+/* One centred line of the small face, drawn at a given y. Every line on this page is one of these, so the
+ * page cannot grow a second way of placing text. */
+static lv_obj_t *page_line(lv_obj_t *parent, const char *txt, uint32_t col, const lv_font_t *ft,
+                           int16_t w, int16_t m, int16_t y)
+{
+    lv_obj_t *l = hb_label(parent, txt, col, ft);
+    lv_obj_set_width(l, (lv_coord_t)(w - 2 * m));
+    lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_pos(l, m, y);
+    return l;
+}
+
+/* The dim cell that says the hold does nothing here, named for the control the board actually carries: a page
+ * that says HOLD on a board with no knob sends a person looking for one. */
+static const char *hold_off_word(void)
+{
+    const char *back = hb_sheet_back_word();
+    if (!strcmp(back, "HOLD BACK")) return "HOLD OFF";
+    if (!strcmp(back, "ESC BACK")) return "ESC OFF";
+    return "NO HOLD";
 }
 
 static void build(lv_obj_t *parent, bool set_mode)
@@ -154,139 +201,180 @@ static void build(lv_obj_t *parent, bool set_mode)
     memset(&s_pad, 0, sizeof s_pad);
     s_pad.set_mode = set_mode;
 
-    // 400 px is the widest this card ever wants to be, not the width it always
-    // gets: centred on a 320 px panel it hung 40 px off each side and every line
-    // inside it went with it (Q42). It takes the panel width when the panel is
-    // narrower than 400.
-    /* The height was a fixed 250 px, and on the cardputer's 240x135 panel a 250 px card centred at -10
-     * starts at y = -68: the title and the line that says what the PIN does were laid out above the top of
-     * the panel, and SCROLLABLE was cleared, so nothing could bring them back. The operator saw the digit
-     * boxes and never saw what he was being asked to type. The card takes the height of what it holds now,
-     * with the panel as a ceiling, and scrolls rather than clipping its own title off the top if the
-     * content ever exceeds the ceiling. */
-    lv_obj_t *card = hb_card(parent, 400, LV_SIZE_CONTENT, false);
-    bool tight = false;
+    /* The parent has not been laid out yet at build time, so ask the display when it answers zero: a width of 0
+     * puts every row at 0 and the page reads as blank rather than as wrong. */
+    lv_obj_update_layout(parent);
+    int16_t W = (int16_t)lv_obj_get_width(parent);
+    int16_t H = (int16_t)lv_obj_get_height(parent);
+    if (W <= 0) W = (int16_t)lv_display_get_horizontal_resolution(lv_obj_get_display(parent));
+    if (H <= 0) H = (int16_t)lv_display_get_vertical_resolution(lv_obj_get_display(parent));
+
+    const lv_font_t *df = hb_font_for_cell(7), *sf = hb_font_for_cell(5);
+    const int16_t M = 5;
+    const int16_t head_h = (int16_t)hb_sheet_head_h();
+    const int16_t foot_y = (int16_t)(H - hb_sheet_foot_h());
+    /* A panel under 200 px cannot carry four rows of keys and still keep the sentences that make the screen
+     * honest. It draws the compact path - the dots, the note, the tries line and the lockout rule - and the
+     * keypad is recorded as a per-board difference with that reason. Nothing is squeezed to fit. */
+    const bool compact = (H < 200);
+
+    /* Set mode is a different question from the verify screen and says so in the title, which is where a
+     * person looks to know whether they are choosing a PIN or typing one. */
+    /* The sheet puts the scope cell in the strip at the top left, and this page covers the shell's strip, so it
+     * draws its own: LOCKED, unlit, because no scope is in force while the console is locked. */
+    const int16_t chip_h = 14;
     {
-        // The parent has not been laid out yet at build time, so ask the display,
-        // not the parent, for the width: lv_obj_get_content_width() answers 0 here.
-        const lv_coord_t pw = lv_display_get_horizontal_resolution(lv_obj_get_display(parent)) - 8;
-        if (pw > 0 && pw < 400) lv_obj_set_width(card, pw);
-        const lv_coord_t ph = lv_display_get_vertical_resolution(lv_obj_get_display(parent)) - 8;
-        if (ph > 0) lv_obj_set_style_max_height(card, ph, 0);
-        /* A 135 px panel has 127 px for a card whose rows want 155: the title, the line that says what the
-         * PIN does, the four digit boxes and the line that says how to work them. The padding and the gaps
-         * are what a short panel can give up, and giving them up is what keeps every row whole instead of
-         * cutting the boxes at the card's edge. Measured on the cardputer frame: 8 + 26 + 4 + 29 + 4 + 26 +
-         * 4 + 14 + 8 = 123 px, against 127 available. */
-        if (ph > 0 && ph < 170) {
-            lv_obj_align(card, LV_ALIGN_CENTER, 0, 0);
-            /* An explicit height here, not LV_SIZE_CONTENT: the content-sized card measured its column
-             * before the digit row had laid itself out and came out short, so the boxes were still cut. On a
-             * short panel the card takes the panel's own height and the rows inside it are the compact
-             * ones. */
-            lv_obj_set_height(card, ph);
-            tight = true;
+        lv_obj_t *chip = lv_obj_create(parent);
+        lv_obj_remove_style_all(chip);
+        lv_obj_set_size(chip, 52, chip_h);
+        lv_obj_set_pos(chip, M, 1);
+        lv_obj_set_style_radius(chip, 2, 0);
+        lv_obj_set_style_bg_color(chip, lv_color_hex(HB_C_BG2), 0);
+        lv_obj_set_style_bg_opa(chip, LV_OPA_COVER, 0);
+        lv_obj_set_style_border_color(chip, lv_color_hex(HB_C_LINE), 0);
+        lv_obj_set_style_border_width(chip, 1, 0);
+        lv_obj_clear_flag(chip, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_t *cdot = lv_obj_create(chip);
+        lv_obj_remove_style_all(cdot);
+        lv_obj_set_size(cdot, 6, 6);
+        lv_obj_set_pos(cdot, 5, (lv_coord_t)((chip_h - 6) / 2));
+        lv_obj_set_style_radius(cdot, LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_bg_color(cdot, lv_color_hex(HB_C_LINE), 0);
+        lv_obj_set_style_bg_opa(cdot, LV_OPA_COVER, 0);
+        lv_obj_clear_flag(cdot, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_t *cl = hb_label(chip, "LOCKED", HB_C_TXT2, sf);
+        lv_obj_set_pos(cl, 15, 2);
+    }
+
+    hb_sheet_head(parent, W, (int16_t)(chip_h + 3), "QAREEN > LOCK", set_mode ? "SET PIN" : "ENTER PIN", NULL, df);
+
+    int16_t y = (int16_t)(head_h + chip_h + 6);
+
+    /* The four dots: one per digit, filled once its digit is set, ringed where the cursor is. The digits
+     * themselves are never drawn - a digit on the glass is a PIN someone reads over a shoulder. */
+    {
+        const int16_t d = 10, gap = 8;
+        const int16_t total = (int16_t)(DIGITS * d + (DIGITS - 1) * gap);
+        const int16_t x0 = (int16_t)((W - total) / 2);
+        for (int i = 0; i < DIGITS; i++) {
+            lv_obj_t *o = lv_obj_create(parent);
+            lv_obj_remove_style_all(o);
+            lv_obj_set_size(o, d, d);
+            lv_obj_set_pos(o, (lv_coord_t)(x0 + i * (d + gap)), y);
+            lv_obj_set_style_radius(o, LV_RADIUS_CIRCLE, 0);
+            lv_obj_set_style_bg_color(o, lv_color_hex(HB_C_BG2), 0);
+            lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
+            lv_obj_set_style_border_color(o, lv_color_hex(HB_C_LINE), 0);
+            lv_obj_set_style_border_width(o, 1, 0);
+            lv_obj_clear_flag(o, LV_OBJ_FLAG_SCROLLABLE);
+            s_pad.dot[i] = o;
         }
-    }
-    // A real surface, so the screen reads as a card and not as floating text.
-    lv_obj_set_style_bg_color(card, lv_color_hex(HB_C_BG2), 0);
-    lv_obj_set_style_bg_opa(card, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_color(card, lv_color_hex(HB_C_LINE), 0);
-    lv_obj_set_style_border_width(card, 1, 0);
-    /* The -10 px is a nudge on a panel with room to spare. On a short panel it is the difference between a
-     * card that starts inside the screen and one that starts above it, so the compact card sits at 0. */
-    lv_obj_align(card, LV_ALIGN_CENTER, 0, tight ? 0 : -10);
-    /* The padding is set here and not earlier because these are the lines that own it: a compact value
-     * written above them was overwritten by the board-with-room value, which is how the card still came out
-     * 20 px taller than the panel it was capped to. */
-    lv_obj_set_style_pad_all(card, tight ? 6 : 18, 0);
-    // A column, so nothing overlaps the title: the labels size themselves and the
-    // card lays them out.
-    lv_obj_set_flex_flow(card, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_flex_align(card, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_row(card, tight ? 3 : 8, 0);
-    lv_obj_set_scroll_dir(card, LV_DIR_VER);
-    lv_obj_set_scrollbar_mode(card, LV_SCROLLBAR_MODE_AUTO);
-    /* The bar is styled here as well as enabled. AUTO with no LV_PART_SCROLLBAR style draws whatever LVGL's
-     * default is, which on this theme is nothing a person can see: the container can scroll and looks complete.
-     * The four lines below are the ones the settings page and the capability list already use, so a bar on this
-     * screen is the product's bar and not a default nobody chose. Measured before this: the card does not
-     * overflow on any of the five panels (scroll bottom 0 or negative, scroll top 0), so no bar appears today -
-     * the style is what makes the day it does overflow visible instead of silent. */
-    lv_obj_set_style_width(card, 4, LV_PART_SCROLLBAR);
-    lv_obj_set_style_bg_color(card, hb_hex(HB_C_TXT2), LV_PART_SCROLLBAR);
-    lv_obj_set_style_bg_opa(card, LV_OPA_70, LV_PART_SCROLLBAR);
-    lv_obj_set_style_radius(card, 0, LV_PART_SCROLLBAR);
-
-    lv_obj_t *t1 = hb_label(card, set_mode ? "SET PIN" : "LOCKED", HB_C_TXT, f->f_xl);
-    lv_obj_set_width(t1, lv_pct(100));
-    lv_obj_set_style_text_align(t1, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_t *t2 = hb_label(card, set_mode ? "Four digits, entered twice. It locks this screen, not the flash."
-                                           : hb_lock_claim(), HB_C_TXT2, f->f_xs);
-    lv_obj_set_width(t2, lv_pct(100));
-    lv_obj_set_style_text_align(t2, LV_TEXT_ALIGN_CENTER, 0);
-
-    lv_obj_t *row = lv_obj_create(card);
-    lv_obj_remove_style_all(row);
-    lv_obj_set_size(row, LV_SIZE_CONTENT, tight ? 34 : 62);
-    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
-    lv_obj_set_style_pad_column(row, 10, 0);
-    lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
-
-    /* The keys are as wide as the card can hold, not a flat 50 px: four of them
-     * with three gaps need 230 px and a 170 px panel leaves 126 inside the card,
-     * so the first and last digit sat off the panel at x=-13 and x=167 (Q42). */
-    lv_coord_t cw = lv_obj_get_width(card) - 36;   // the card's 18 px pad, both sides
-    if (cw <= 0) cw = lv_display_get_horizontal_resolution(lv_obj_get_display(card)) - 44;
-    lv_coord_t bw = (cw - 3 * 10) / DIGITS;
-    if (bw > 50) bw = 50;
-    if (bw < 20) bw = 20;
-    for (int i = 0; i < DIGITS; i++) {
-        lv_obj_t *b = lv_obj_create(row);
-        lv_obj_remove_style_all(b);
-        /* The box is the tallest thing on the card, so on a short panel it is where the height is: 58 px of
-         * box plus a title, a hint and an instruction is 147 px on a screen that has 127, and the boxes were
-         * the rows that ran off the bottom. The digit is the large face on a board with room and the medium
-         * one here, which keeps the box at 34 px and every row whole. */
-        lv_obj_set_size(b, bw, tight ? 34 : 58);
-        lv_obj_set_style_bg_color(b, lv_color_hex(HB_C_BG2), 0);
-        lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
-        lv_obj_set_style_border_color(b, lv_color_hex(HB_C_LINE), 0);
-        lv_obj_set_style_border_width(b, 1, 0);
-        lv_obj_t *l = hb_label(b, "0", HB_C_TXT, tight ? f->f_lg : f->f_xl);
-        lv_obj_center(l);
-        s_pad.box[i] = b;
-        s_pad.lab[i] = l;
+        y = (int16_t)(y + d + 6);
     }
 
-    /* The input's name, then the verb: "TURN A DIGIT" welded a verb onto the input and claimed a knob on a board
-     * that has arrow keys. A board with no reader has nothing to turn, so it says only what the press does. */
-    const char *tw = hb_sheet_turn_word();
-    char hint[40];
-    if (strstr(tw, "NONE")) snprintf(hint, sizeof hint, "%s", "PRESS TO MOVE");
-    else snprintf(hint, sizeof hint, "%s, PRESS TO MOVE", tw);
-    s_pad.msg = hb_label(card, hint, HB_C_TXT2, f->f_xs);
-    lv_obj_set_width(s_pad.msg, lv_pct(100));
+    /* The count and the rule sit above the keys, on one line, the count at the left and the rule at the
+     * right: they are properties of the lock and not of the mistake, so a person meets them before failing
+     * rather than after. Set mode leaves them out, because they say what failing costs and a person choosing
+     * a PIN for the first time is not the one they are about. */
+    if (!set_mode) {
+        char b[40];
+        snprintf(b, sizeof b, "%u OF %u TRIES LEFT", (unsigned)hb_lock_tries_left(), (unsigned)HB_LOCK_MAX_TRIES);
+        /* Half the width each: two labels that both claim the full width draw in the same pixels, and a
+         * checker that compares boxes rather than glyphs is right to refuse it. */
+        const int16_t half = (int16_t)((W - 2 * M) / 2);
+        s_pad.tries = hb_label(parent, b, HB_C_TXT2, sf);
+        lv_obj_set_width(s_pad.tries, half);
+        lv_obj_set_pos(s_pad.tries, M, y);
+        /* The ladder's first step is 30 s and it doubles from there (hb_lock.c); the line states the first step
+         * because that is the one a person meets first. */
+        /* Right-aligned inside the full width rather than placed by its own width: the label has not been laid
+         * out at build time, so asking it for a width answered 0 and put it off the panel. */
+        lv_obj_t *w = hb_label(parent, "AT 0 THE CONSOLE LOCKS 30 S", HB_C_TXT2, sf);
+        lv_obj_set_width(w, half);
+        lv_obj_set_style_text_align(w, LV_TEXT_ALIGN_RIGHT, 0);
+        lv_obj_set_pos(w, (lv_coord_t)(M + half), y);
+        y = (int16_t)(y + sf->line_height + 2);
+    }
+
+    /* The lines under the keys are measured from the font, not guessed: the font's line box is taller than
+     * its ink, and a guessed height is how a row lands under the footer. */
+    const int16_t lines_h = (int16_t)(2 * sf->line_height + 2);
+
+    if (!compact) {
+        const int16_t gw = (int16_t)(W - 2 * M);
+        const int16_t gap = 3;
+        const int16_t cw = (int16_t)((gw - 2 * gap) / 3);
+        int16_t ch = (int16_t)((foot_y - 3 - lines_h - y - 3 * gap) / 4);
+        if (ch < 12) ch = 12;
+        for (int i = 0; i < 12; i++) {
+            const int r = i / 3, c = i % 3;
+            lv_obj_t *k = lv_obj_create(parent);
+            lv_obj_remove_style_all(k);
+            lv_obj_set_size(k, cw, ch);
+            lv_obj_set_pos(k, (lv_coord_t)(M + c * (cw + gap)), (lv_coord_t)(y + r * (ch + gap)));
+            lv_obj_set_style_bg_color(k, lv_color_hex(HB_C_BG2), 0);
+            lv_obj_set_style_bg_opa(k, LV_OPA_COVER, 0);
+            lv_obj_set_style_border_color(k, lv_color_hex(HB_C_LINE), 0);
+            lv_obj_set_style_border_width(k, 1, 0);
+            lv_obj_clear_flag(k, LV_OBJ_FLAG_SCROLLABLE);
+            lv_obj_t *l = hb_label(k, KEY_TEXT[i], HB_C_TXT, sf);
+            lv_obj_center(l);
+            s_pad.key[i] = k;
+            s_pad.klab[i] = l;
+        }
+        y = (int16_t)(y + 4 * ch + 3 * gap + 4);
+    }
+
+    /* What a wrong PIN or a lockout has to say, on its own line above the note. It is hidden until there is
+     * something to say: an empty label is a line the page draws with nothing on it. */
+    s_pad.msg = hb_label(parent, "", HB_C_WARN, sf);
+    lv_obj_set_width(s_pad.msg, (lv_coord_t)(W - 2 * M));
     lv_obj_set_style_text_align(s_pad.msg, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_pos(s_pad.msg, M, y);
+    lv_obj_add_flag(s_pad.msg, LV_OBJ_FLAG_HIDDEN);
+    y = (int16_t)(y + sf->line_height + 1);
 
-    // One object takes the keys: the pad itself. It joins the focus group and
-    // holds focus while the screen is up.
-    // A transparent catch-all over the digit row: it takes the keys so the knob
-    // does not have to be over a particular box.
-    s_padobj = lv_obj_create(card);
+    /* Set mode keeps the sentence that says what this PIN does and does not protect, in the slot the verify
+     * screen gives its note: the two are the same line of the page and a person only reads one of them. */
+    if (!set_mode) {
+        s_pad.note = page_line(parent, "TURN A DIGIT - PRESS TO SET", HB_C_TXT2, sf, W, M, y);
+        y = (int16_t)(y + sf->line_height);
+    } else {
+        /* Set mode is a different screen from the one the sheet draws, and it keeps the sentence that says what
+         * this PIN does and does not protect. Its box is two whole lines because the sentence wraps to two. */
+        lv_obj_t *c = page_line(parent, "Four digits, entered twice. It locks this screen, not the flash.",
+                                HB_C_TXT2, sf, W, M, y);
+        lv_obj_set_height(c, (lv_coord_t)(2 * sf->line_height));
+    }
+
+    /* The footer: the hold says it does nothing here, the press is what sets a digit, the turn is what changes
+     * it. The middle cell is the only live one, and the colour says so. */
+    {
+        char turn_cell[24];
+        const char *tw = hb_sheet_turn_word();
+        if (!strcmp(tw, "NONE")) snprintf(turn_cell, sizeof turn_cell, "%s", tw);
+        else snprintf(turn_cell, sizeof turn_cell, "%s DIGIT", tw);
+        const char *acts[3] = { hold_off_word(), "PRESS SET", turn_cell };
+        const uint32_t cols[3] = { HB_C_TXT2, HB_C_BLUE, HB_C_TXT2 };
+        hb_sheet_footer(parent, W, foot_y, acts, cols, 3, df);
+    }
+
+    /* One object takes the keys: the pad itself. It joins the focus group and holds focus while the screen is
+     * up. It is placed over the pad's own area rather than over the whole page, so a press is the pad's press. */
+    s_padobj = lv_obj_create(parent);
     lv_obj_remove_style_all(s_padobj);
-    lv_obj_set_size(s_padobj, 240, 62);
-    lv_obj_add_flag(s_padobj, LV_OBJ_FLAG_IGNORE_LAYOUT);
+    lv_obj_set_size(s_padobj, (lv_coord_t)(W - 2 * M), (lv_coord_t)(foot_y - head_h - 4));
+    lv_obj_set_pos(s_padobj, M, (lv_coord_t)(head_h + 2));
     lv_obj_add_flag(s_padobj, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_clear_flag(s_padobj, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_event_cb(s_padobj, key_cb, LV_EVENT_KEY, &s_pad);
     lv_obj_add_event_cb(s_padobj, click_cb, LV_EVENT_CLICKED, &s_pad);
 
     lv_group_t *g = hb_ui_group();
     if (g) { lv_group_add_obj(g, s_padobj); lv_group_focus_obj(s_padobj); }
-    /* The focused object gets the detent before the group does: in edit mode LVGL sends a turn to the
-     * focused object as LEFT/RIGHT instead of moving the focus, which is what a four-digit pad with one
-     * object in the group needs. Cleared when the pad is deleted, so the next page keeps its own
-     * navigation. */
+    /* The focused object gets the detent before the group does: in edit mode LVGL sends a turn to the focused
+     * object as LEFT/RIGHT instead of moving the focus, which is what a four-digit pad with one object in the
+     * group needs. Cleared when the pad is deleted, so the next page keeps its own navigation. */
     if (g) lv_group_set_editing(g, true);
     lv_obj_add_event_cb(s_padobj, pad_delete_cb, LV_EVENT_DELETE, NULL);
     paint(&s_pad);
