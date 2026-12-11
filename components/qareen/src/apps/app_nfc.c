@@ -154,7 +154,7 @@ static void page_fill(void)
     const int16_t foot_y = (int16_t)(H - foot_h);
     const bool tall = H >= 200;
     const lv_font_t *wf = tall ? hb_font_for_cell(16) : nf;
-    hb_sheet_head_back(s_page, W, 1, "QAREEN > RADIO > NFC", "NFC READER", hb_sheet_back_word(), df);
+    hb_sheet_head(s_page, W, 1, "QAREEN > RADIO > NFC", "NFC READER", NULL, df);
 
     const bool present = hb_hal_nfc_present();
     if (s_state == NFC_STATE_PROBE && !present) s_state = NFC_STATE_NONE;
@@ -279,14 +279,14 @@ static void page_fill(void)
      * on a page with nothing but two rows and one press on it, so it says so. */
     const char *acts[3] = { hb_sheet_back_word(), "PRESS POLL", hb_sheet_turn_word() };
     const uint32_t cols[3] = { HB_C_TXT2, HB_C_BLUE, HB_C_TXT2 };
-    hb_sheet_footer(s_page, W, foot_y, acts, cols, 3, df);
+    hb_sheet_footer_back(s_page, W, foot_y, acts, cols, 3, df);
 }
 
 static lv_obj_t *view(lv_obj_t *parent)
 {
     (void)parent;
     hb_ui_app_chrome_hide(true);
-    hb_ui_declare_back_place("header");   // the head pill is the way back on every panel this page draws on
+    hb_ui_declare_back_place("footer");   // the footer's exit cell is the way back: it names the gesture and it is live
     s_page = lv_obj_create(lv_screen_active());
     lv_obj_remove_style_all(s_page);
     lv_obj_set_pos(s_page, 0, HB_STRIP_H);

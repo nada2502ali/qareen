@@ -205,8 +205,16 @@ static void head_build(lv_obj_t *parent, const hb_geo_out_t *g, int16_t y, const
  * does on THIS page rather than what the gesture is called. The sheet puts a 6 px glyph before each
  * label; at 6 px a 1.7 unit stroke is four tenths of a pixel, so the glyphs are left out and the
  * words carry the meaning, which they already do. */
+/* The head pill's press: the same one thing every back control does. */
+static void sheet_back_cb(lv_event_t *e)
+{
+    (void)e;
+    hb_ui_back();
+}
+
 static void footer_build(lv_obj_t *parent, const hb_geo_out_t *g, int16_t y, int16_t h,
-                         const char *const *acts, const uint32_t *cols, uint8_t n, const lv_font_t *mf)
+                         const char *const *acts, const uint32_t *cols, uint8_t n, const lv_font_t *mf,
+                         lv_obj_t **first_cell)
 {
     lv_obj_t *bar = lv_obj_create(parent);
     lv_obj_remove_style_all(bar);
@@ -223,6 +231,7 @@ static void footer_build(lv_obj_t *parent, const hb_geo_out_t *g, int16_t y, int
     for (uint8_t i = 0; i < n; i++) {
         const int16_t w = (uint8_t)(i + 1) == n ? (int16_t)(g->w - cw * (n - 1)) : cw;
         lv_obj_t *cell = lv_obj_create(bar);
+        if (i == 0 && first_cell) *first_cell = cell;
         lv_obj_remove_style_all(cell);
         lv_obj_set_size(cell, w, h);
         lv_obj_set_pos(cell, (lv_coord_t)(i * cw), 0);
@@ -237,6 +246,24 @@ static void footer_build(lv_obj_t *parent, const hb_geo_out_t *g, int16_t y, int
         lv_obj_t *l = hb_label(cell, acts[i], cols[i], mf);
         lv_obj_set_pos(l, (lv_coord_t)((w - lw) / 2), (lv_coord_t)((h - mf->line_height) / 2));
     }
+}
+
+/* The sheet's footer with its exit cell as the page's way back. The sheet draws the gesture in two places - the head's
+ * pill and the footer's first cell - and on the narrow panel both cannot be drawn in the firmware's smallest type, so
+ * the cell is the control: it already names the gesture, it is where a person looks for it, and making it live costs
+ * the crumb none of its width. */
+void hb_sheet_footer_back(lv_obj_t *parent, int16_t w, int16_t y, const char *const *acts, const uint32_t *cols,
+                          uint8_t n, const lv_font_t *mf)
+{
+    hb_geo_out_t g;
+    memset(&g, 0, sizeof g);
+    g.w = (uint16_t)w;
+    lv_obj_t *cell = NULL;
+    footer_build(parent, &g, y, LC_FOOT_H, acts, cols, n, mf, &cell);
+    if (!cell) return;
+    lv_obj_add_flag(cell, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(cell, sheet_back_cb, LV_EVENT_CLICKED, NULL);
+    hb_ui_mark_back(cell, "footer");
 }
 
 void hb_screen_home_build(lv_obj_t *parent)
@@ -460,7 +487,7 @@ void hb_screen_home_build(lv_obj_t *parent)
                       (unsigned)((s_page + 1) % s_pages + 1));
         const char *acts[3] = { "NO BACK", "PRESS OPEN", turn };
         const uint32_t cols[3] = { HB_C_DISABLED, HB_C_BLUE, HB_C_TXT2 };
-        footer_build(parent, &g, foot_y, LC_FOOT_H, acts, cols, 3, hb_font_for_cell(5));
+        footer_build(parent, &g, foot_y, LC_FOOT_H, acts, cols, 3, hb_font_for_cell(5), NULL);
         snprintf(s_more_key, sizeof s_more_key, "%s", s_pages > 1 ? "TURN" : "");
     }
 }
@@ -514,13 +541,6 @@ void hb_sheet_head(lv_obj_t *parent, int16_t w, int16_t y, const char *crumb, co
     g.w = (uint16_t)w;
     head_build(parent, &g, y, crumb, title, pos, mf);
 }
-/* The head pill's press: the same one thing every back control does. */
-static void sheet_back_cb(lv_event_t *e)
-{
-    (void)e;
-    hb_ui_back();
-}
-
 /* The sheet's head with its way back drawn in it: the same head, with the crumb and the title given the width that is
  * left once the pill has its own, and a clickable pill naming the gesture this board actually has. Every page in the
  * set needs one, because the sheet removed the BACK row everywhere the footer names a hold - a page with no back
@@ -555,7 +575,7 @@ void hb_sheet_footer(lv_obj_t *parent, int16_t w, int16_t y, const char *const *
     hb_geo_out_t g;
     memset(&g, 0, sizeof g);
     g.w = (uint16_t)w;
-    footer_build(parent, &g, y, LC_FOOT_H, acts, cols, n, mf);
+    footer_build(parent, &g, y, LC_FOOT_H, acts, cols, n, mf, NULL);
 }
 /* One place decides what the turn cell says, so no page has to know what input its board carries. The input device is
  * the fact, not the board name: hb_input_indev_kind() answers from the reader that was actually created, which is what
