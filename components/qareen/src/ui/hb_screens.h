@@ -45,6 +45,8 @@ typedef struct {
 void hb_sheet_page_begin(hb_sheet_page_t *pg, lv_obj_t *parent, const char *crumb, const char *title, const char *pos);
 /* Closes it: the footer, its exit cell live and marked as the page's back. */
 void hb_sheet_page_foot(hb_sheet_page_t *pg, const char *const *acts, const uint32_t *cols, uint8_t n);
+/* The width the page is drawn at, for a row that places its own value cell. */
+int16_t hb_sheet_page_width(void);
 /* A section word above a group of rows (PERMISSIONS, MANAGEMENT, SYSTEM). */
 lv_obj_t *hb_sheet_section(lv_obj_t *body, const char *t);
 /* One row of the sheet's list: the name, the line under it, and the value against the right edge. chev draws the

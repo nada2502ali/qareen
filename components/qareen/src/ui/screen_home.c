@@ -597,6 +597,14 @@ int hb_sheet_foot_h(void) { return LC_FOOT_H; }
 static int16_t s_sheet_w;   /* the page width the last begin() measured, so a row can place its value column */
 static lv_obj_t *s_sheet_page;   /* the page the template is drawing into, so a rebuild replaces it rather than stacking */
 
+/* The page can be deleted by the shell as well as by the next build - it is a hosted page, and a transition removes it -
+ * so the pointer above is cleared when the object goes, not only when this file replaces it. Without that, the next
+ * build deleted a page that was already gone. */
+static void sheet_page_deleted_cb(lv_event_t *e)
+{
+    if (lv_event_get_target(e) == s_sheet_page) s_sheet_page = NULL;
+}
+
 void hb_sheet_page_begin(hb_sheet_page_t *pg, lv_obj_t *parent, const char *crumb, const char *title, const char *pos)
 {
     /* The page the sheet draws is its own object on the screen, at the line the drawing starts its page on (HB_STRIP_H),
@@ -609,6 +617,7 @@ void hb_sheet_page_begin(hb_sheet_page_t *pg, lv_obj_t *parent, const char *crum
     lv_obj_t *page = hb_ui_page_begin();
     if (!page) return;
     s_sheet_page = page;
+    lv_obj_add_event_cb(page, sheet_page_deleted_cb, LV_EVENT_DELETE, NULL);
     /* Measured from the display, not from the page: a page that was created in this call has not been laid out yet, and
      * lv_obj_get_width() on it answers 0 - which sized the head's labels to nothing and drew an empty head. */
     const int16_t W = (int16_t)lv_display_get_horizontal_resolution(NULL);
@@ -632,7 +641,9 @@ void hb_sheet_page_begin(hb_sheet_page_t *pg, lv_obj_t *parent, const char *crum
     lv_obj_set_style_pad_left(b, 5, 0);
     lv_obj_set_style_pad_right(b, 5, 0);
     lv_obj_set_style_pad_top(b, 2, 0);
-    lv_obj_clear_flag(b, LV_OBJ_FLAG_SCROLLABLE);
+    /* The region scrolls: clearing LV_OBJ_FLAG_SCROLLABLE here is what left a page 330 px taller than its box with no
+     * bar and no way to reach the rest of it. */
+    lv_obj_add_flag(b, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_scroll_dir(b, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(b, LV_SCROLLBAR_MODE_AUTO);
     /* The bar the mode asks for, drawn to the width the other pages use: AUTO alone draws LVGL's default bar, which
@@ -643,6 +654,8 @@ void hb_sheet_page_begin(hb_sheet_page_t *pg, lv_obj_t *parent, const char *crum
     lv_obj_set_style_radius(b, 0, LV_PART_SCROLLBAR);
     pg->body = b;
 }
+
+int16_t hb_sheet_page_width(void) { return s_sheet_w; }
 
 void hb_sheet_page_foot(hb_sheet_page_t *pg, const char *const *acts, const uint32_t *cols, uint8_t n)
 {
