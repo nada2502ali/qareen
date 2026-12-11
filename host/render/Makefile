@@ -518,17 +518,16 @@ mutation:
 # so instead of passing silently.
 ZIG ?= $(shell python3 -c "import ziglang,os;print(os.path.join(os.path.dirname(ziglang.__file__),'zig'))" 2>/dev/null)
 
-pattern:
+pattern: render-crypto
 	@test -n "$(ZIG)" || { 	  if [ -n "$$CI" ]; then 	    echo "pattern: no zig installed and CI is set - this gate catches uninitialised"; 	    echo "pattern: stack reads and cannot be skipped silently in CI (Q108)"; exit 1; 	  else echo "pattern: no zig installed, skipped (pip install ziglang)"; exit 0; fi; }
 	@mkdir -p obj-pattern
+# Q792: the pattern build is a crypto build. The plain build cannot check an image, so on a provisioned board it still
+# refuses the radio pages, the refusal is logged, and a frame that logs fails - the gate was measuring a device that
+# could not check itself. Same sources, same pattern flag, the verifier the device runs.
 	@set -e; for f in $(SRC_HB); do \
-	  $(ZIG) cc -O1 -g -ftrivial-auto-var-init=pattern -DHB_HOST_BUILD -DLV_CONF_INCLUDE_SIMPLE $(HOST_INCS) -c $$f -o obj-pattern/$$(basename $$f .c).o; done
-	@$(ZIG) cc -o render-pattern $(filter-out $(patsubst %.c,obj/%.o,$(notdir $(SRC_HB))),$(OBJ)) obj-pattern/*.o -lm
-	@set -e; for a in $$(./render apps); do \
-	  ./render-pattern app $$a >/dev/null || { echo "pattern: app $$a died under -ftrivial-auto-var-init=pattern"; exit 1; }; done
-	@./render-pattern rowfmt | tail -1
-	@./render-pattern lifecycle wifi | tail -1
-	@echo "pattern: every automatic variable filled, 11 apps and the lifecycle are clean"
+	  $(ZIG) cc -O1 -g -ftrivial-auto-var-init=pattern -DHB_HOST_BUILD -DHB_HOST_CRYPTO $(CRYPTO_EXTRA_DEFS) -I$(MBED_BUILD)/include -I$(MBED_SRC)/include -DLV_CONF_INCLUDE_SIMPLE $(HOST_INCS) -c $$f -o obj-pattern/$$(basename $$f .c).o; done
+	@$(ZIG) cc -o render-pattern $(filter-out $(patsubst %.c,objc/%.o,$(notdir $(SRC_HB))),$(OBJC)) obj-pattern/*.o $(MBED_LIB) -lm
+	@sh pattern.sh
 
 # The launch path itself: launch, relaunch while running, Home, launch again.
 # A second timer or a radio Home did not give back fails here.
