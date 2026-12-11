@@ -54,6 +54,7 @@ static void paint(pad_t *p)
     hb_ui_field_num("filled", (int)p->cur);
     hb_ui_field_num("of", DIGITS);
     const int fk = (p->d[p->cur] == 0) ? 10 : (int)(p->d[p->cur] - 1);
+    hb_ui_field_num("focus", fk);
     for (int i = 0; i < 12; i++) {
         if (!p->key[i]) continue;
         const bool on = (i == fk);

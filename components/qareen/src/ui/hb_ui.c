@@ -2046,3 +2046,26 @@ void hb_ui_mark_back(lv_obj_t *o, const char *where)
     lv_obj_t *hc = tagged_back(s_app_header);
     if (hc && hc != o) lv_obj_add_flag(hc, LV_OBJ_FLAG_HIDDEN);
 }
+
+/* --- the page's own numbers ------------------------------------------------------------------------- */
+#define HB_UI_FIELDS_MAX 8
+typedef struct { char key[16]; int v; } hb_ui_field_t;
+static hb_ui_field_t s_fields[HB_UI_FIELDS_MAX];
+static int s_field_n;
+
+void hb_ui_field_clear(void) { s_field_n = 0; }
+
+void hb_ui_field_num(const char *key, int v)
+{
+    if (!key || !key[0]) return;
+    for (int i = 0; i < s_field_n; i++)
+        if (!strcmp(s_fields[i].key, key)) { s_fields[i].v = v; return; }
+    if (s_field_n >= HB_UI_FIELDS_MAX) return;
+    snprintf(s_fields[s_field_n].key, sizeof s_fields[0].key, "%s", key);
+    s_fields[s_field_n].v = v;
+    s_field_n++;
+}
+
+int hb_ui_field_count(void) { return s_field_n; }
+const char *hb_ui_field_key(int i) { return (i >= 0 && i < s_field_n) ? s_fields[i].key : ""; }
+int hb_ui_field_value(int i) { return (i >= 0 && i < s_field_n) ? s_fields[i].v : 0; }
