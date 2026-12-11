@@ -155,6 +155,27 @@ static void page_fill(void)
     const bool tall = H >= 200;
     const lv_font_t *wf = tall ? hb_font_for_cell(16) : nf;
     hb_sheet_head(s_page, W, 1, "QAREEN > RADIO > NFC", "NFC READER", NULL, df);
+    /* The way back, drawn where the sheet draws it: the head's own pill, naming the gesture this board actually has.
+     * It is the page's back control - the sheet has no BACK row here, and a page with no back control at all is the
+     * dead end this whole rebuild exists to end. */
+    {
+        const char *bw = hb_sheet_back_word();
+        const int16_t bw_w = (int16_t)(hb_text_w(bw, df) + 8);
+        const int16_t ph = (int16_t)(df->line_height + 4);
+        lv_obj_t *pill = lv_obj_create(s_page);
+        lv_obj_remove_style_all(pill);
+        lv_obj_set_size(pill, bw_w, ph);
+        lv_obj_set_pos(pill, (lv_coord_t)(W - M - bw_w), (lv_coord_t)(1 + (hb_sheet_head_h() - ph) / 2));
+        lv_obj_clear_flag(pill, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_add_flag(pill, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_set_style_radius(pill, 3, 0);
+        lv_obj_set_style_border_width(pill, 1, 0);
+        lv_obj_set_style_border_color(pill, hb_hex(HB_C_LINE), 0);
+        lv_obj_t *bl = hb_label(pill, bw, HB_C_TXT2, df);
+        lv_obj_center(bl);
+        lv_obj_add_event_cb(pill, back_cb, LV_EVENT_CLICKED, NULL);
+        hb_ui_mark_back(pill, "header");
+    }
 
     const bool present = hb_hal_nfc_present();
     if (s_state == NFC_STATE_PROBE && !present) s_state = NFC_STATE_NONE;
