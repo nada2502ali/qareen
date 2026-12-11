@@ -166,3 +166,9 @@ than changing the drawing quietly.
   right now is a separate question, answered by the comparison table against the tree and not by this page. The flag
   reads that way from today: at the time of writing, one of the unmarked screens is built to the sheet and the rest
   are still to come.
+
+- **What a board may differ in.** The sheet is drawn once, for the encoder family, so a board that is not that family
+  differs on purpose. `PER_BOARD_EXPECTED` in the source names the only three differences that are expected: the footer's
+  back cell (from `BACK_WORDS[family]`), the footer's input cell (TURN, ARROWS or NONE), and the BACK row, which exists
+  only on a board with no hold gesture. Everything else that differs is a mismatch. This exists so a comparison marks
+  those three rather than counting them red on every keypad board.

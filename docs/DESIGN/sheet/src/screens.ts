@@ -760,3 +760,28 @@ export const screens: Screen[] = [
     foot: [EXIT, { icon: 'none', label: 'PRESS NONE', state: 'dim' }, TURN],
   },
 ];
+
+/* ------------------------------------------------------- per-board expectations
+   The sheet is drawn once, for one family: FAMILY above. A board that is not that
+   family differs on purpose, and the comparator has to mark those differences as
+   expected rather than count them as mismatches, or every keypad board reads red
+   forever and the table stops meaning anything.
+
+   Three differences are expected, and only these three:
+   1. the footer's back cell - the pill and its label come from BACK_WORDS[family],
+      so a keypad board says ESC BACK where this sheet says HOLD BACK;
+   2. the footer's input cell - TURN on a rotary board, ARROWS on a keypad one,
+      NONE where there is no reader (hb_sheet_turn_word() is the firmware's copy of
+      this rule, and the two must agree);
+   3. the BACK row - a page whose footer names a hold already has its way back, so
+      the row is gone from this sheet; on a board whose family has no hold gesture
+      the row is the only way back and its presence there is expected, with the
+      footer naming the row instead of a gesture.
+   Anything else that differs is a mismatch, including a different word inside a row,
+   a missing row, a moved element, and a page that draws where the sheet says nothing. */
+export const PER_BOARD_EXPECTED = {
+    backCell: (family: string) => BACK_WORDS[family] ?? BACK_WORDS.none,
+    turnCell: (input: 'encoder' | 'trackball' | 'keyboard' | 'none') =>
+        input === 'encoder' || input === 'trackball' ? 'TURN' : input === 'keyboard' ? 'ARROWS' : 'NONE',
+    backRowOnlyWhenNoHold: (family: string) => family === 'none',
+} as const;
