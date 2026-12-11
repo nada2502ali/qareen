@@ -122,10 +122,12 @@ than changing the drawing quietly.
   answer (hb_pn532.c), so the row reads TAG POLL / WRITTEN - NEVER RUN ON A READER, which is what claim row C14 says.
   No card is drawn and none is claimed, because nothing in this tree has run the poll against a reader.
 
-- **10 NFC reader, the press.** The sheet's footer reads PRESS NONE, because the sheet was drawn when the poll errored
-  unconditionally. The poll path exists, so the page has one press - POLL THE FIELD - and the footer names it. Every
-  answer it can give has a sentence on the page: a card read with its UID, an empty field, a reader that did not
-  answer, a board with no part. The empty field is a sentence and not an empty list.
+- **10 NFC reader, the press.** The sheet's footer now reads PRESS POLL, and the page's refusal row with it: the poll
+  is written - it sends the command and reads the answer, and the code separates an empty field, a reader that did not
+  answer and a frame that was not the answer - but no card has answered one on a board, so the row says written and not
+  measured. It used to say the poll was not implemented over a detail line saying the poll answered, which was both a
+  contradiction and stale: the poll errored unconditionally when the sheet was drawn. Every answer the page can give has
+  a sentence: a card read with its UID, an empty field, a reader that did not answer, a board with no part.
 
 - **10 NFC reader, what a short panel keeps.** The state block, the glyph and the three reference rows are placed by
   measurement, not by a board list: the word and its two sentences come first, the glyph is drawn only if what is left
@@ -150,8 +152,3 @@ than changing the drawing quietly.
   different sentence. Marking them plan keeps the design intent and stops the document claiming a page the build does
   not have.
 
-- **18 Stopped, REFUSED.** Not planned: a screen marked plan is a screen the set intends to build, and this one is not.
-  A full panel whose only action is PRESS REBOOT is a dead end given a page, which is the complaint he made at 15:49
-  stated as a design. The honest version of that state is the one the tree already has: the boot's fail beat keeps the
-  device running and says what it saves and what it does not. The frame stays in the set with a REFUSED badge rather
-  than disappearing, because a screen that quietly vanishes teaches nothing and this sheet is called no lies.

@@ -408,13 +408,13 @@ export const screens: Screen[] = [
   {
     n: 10, name: 'NFC: the reader and what it cannot do', crumb: 'QAREEN › RADIO › NFC', title: 'NFC READER', back: true,
     scope: 'NO SCOPE', scopeOn: false, clock: '09:21', batt: 74, field: 'none',
-    note: 'The app reports whether the reader answered, and says what it cannot do in the same breath. That is the whole page, and it is the honest shape of a feature that is half built: the part is on the board and answers a probe, the poll returns an error unconditionally, so no identifier is read and the success branch is dead code. Drawing a tag here would be drawing the branch that cannot run. Emulation is not implemented either, and the page states it rather than leaving it to be found by pressing. There is no press on this page because there is nothing the press could honestly do.',
+    note: 'The app reports whether the reader answered, and says what it cannot do in the same breath. The part is on the board and answers a probe; the poll itself is written - it sends the command and reads the answer, and the code separates an empty field, a reader that did not answer and a frame that was not the answer - but no card has ever answered one on a board, so the page says written and not measured rather than drawing a tag it has never seen. Emulation is not implemented, and the page states that rather than leaving it to be found by pressing. The one press is the poll, because it is the one thing on this page a person can honestly make the device do.',
     body: { k: 'big', glyph: 'nfc', word: 'READER ANSWERED', lines: ['THE PN532 ANSWERED THE PROBE.', 'NOTHING IS READ FROM IT IN THIS BUILD.'], rows: [
-      { ref: { l1: 'TAG POLL IS NOT IMPLEMENTED', l2: 'THE POLL ERRORS · NO TAG IS READ' } },
+      { ref: { l1: 'THE POLL IS WRITTEN, NOT RUN ON A READER', l2: 'IT SENDS AND READS · NO CARD HAS ANSWERED' } },
       { ref: { l1: 'EMULATION IS NOT IMPLEMENTED', l2: 'NOTHING IS WRITTEN FOR IT YET' } },
       { t: 'READER', v: 'PN532 · PRESENT' },
     ] },
-    foot: [EXIT, { icon: 'caret', label: 'PRESS NONE', state: 'dim' }, TURN],
+    foot: [EXIT, { icon: 'caret', label: 'PRESS POLL', state: 'ac' }, TURN],
   },
   {
     n: 11, name: 'Infrared: a code to send', crumb: 'QAREEN › RADIO › INFRARED', title: 'REMOTE CODES', back: true,
@@ -520,7 +520,7 @@ export const screens: Screen[] = [
     foot: [EXIT, { icon: 'caret', label: 'PRESS CANCEL', state: 'ac' }, { icon: 'turn', label: 'TURN TO START' }],
   },
   {
-    n: 18, refused: true, name: 'Stopped', crumb: 'QAREEN › STOPPED', title: 'IT STOPPED', back: false,
+    n: 18, plan: true, name: 'Stopped', crumb: 'QAREEN › STOPPED', title: 'IT STOPPED', back: false,
     scope: 'NO SCOPE', scopeOn: false, clock: '09:21', batt: 74, field: 'raster',
     note: 'A fault is a big state with the code kept, because the code is the only evidence the operator can carry back, and the code is a row rather than a sentence in the middle of the state: an owner holding this board is not being asked to read a hex address, and the person who is will look for a row. It does not invent a build date beside it, and it does not offer a row that does nothing.',
     body: {
