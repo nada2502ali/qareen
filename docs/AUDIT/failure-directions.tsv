@@ -5,7 +5,7 @@
 S01	perm	hb_perm_init@components/qareen/src/core/hb_perm.c	config store will not answer	allow	Q734	the default is storage read, storage write and network read already granted
 S02	perm	hb_perm_granted@components/qareen/src/core/hb_perm.c	no permission has been granted	deny		an ungranted capability refuses, which is the safe side
 S03	config	hb_config_get_str@components/qareen/src/core/hb_config.c	key absent or store unreadable	default		the caller chooses the default; the rows below are the callers that matter
-S04	lock	hb_lock_is_set@components/qareen/src/core/hb_lock.c	PIN store unreadable	allow	Q735	empty hash and salt read as "no PIN", so the console is unlocked
+S04	lock	hb_lock_is_set@components/qareen/src/core/hb_lock.c	PIN store unreadable	deny	Q735	unreadable is its own state: the device asks for a PIN it cannot check rather than opening, and says so
 S05	trust	hb_trust_fingerprint@components/qareen/src/core/hb_trust.c	trust store unreadable	deny		an empty fingerprint trusts nothing
 S06	gate	hb_gate_eval@components/qareen/src/core/hb_gate.h	boot state UNVERIFIABLE	deny		"could not check the image" refuses
 S07	gate	hb_gate_eval@components/qareen/src/core/hb_gate.h	no manifest at all (ABSENT)	allow	Q732	a board with nothing to check is allowed where a board that could not check is refused

@@ -7,6 +7,7 @@
 #include <string.h>
 
 static bool s_set;
+static bool s_store_unreadable;
 static bool s_loaded;
 static uint8_t s_tries;
 static uint8_t s_rounds;      // lockout rounds since the last correct PIN
@@ -81,8 +82,14 @@ static void state_load(void)
 void hb_lock_init(void)
 {
     char h[65];
-    hb_config_get_str("lock_hash", h, sizeof(h), "");
-    s_set = h[0] != 0;
+    /* Q735: a store that will not read used to be the same state as a PIN never set, so a failure to read the lock
+     * left the console unlocked and looked exactly like a device nobody had locked. Unreadable is its own state and
+     * it denies: the device asks for a PIN it cannot check rather than opening. The verification refuses with the
+     * reason, and the lock page and the console say which state they are in, because a device that cannot tell its
+     * owner why it is asking is a device that looks broken. */
+    const hb_result_t r = hb_config_get_str("lock_hash", h, sizeof(h), "");
+    s_store_unreadable = (r != HB_OK);
+    s_set = s_store_unreadable ? true : (h[0] != 0);
     state_load();
     s_loaded = true;
 }
@@ -96,6 +103,9 @@ static void ensure_loaded(void)
 }
 
 bool hb_lock_is_set(void) { ensure_loaded(); return s_set; }
+
+/* The state behind "is a PIN set", for a page or a console line that has to say which of the three it is. */
+bool hb_lock_store_unreadable(void) { ensure_loaded(); return s_store_unreadable; }
 
 /* Q386 closed: the console's lock read-back proofs read the RAM flag the PIN write had just assigned, so they
  * could only confirm themselves - a store that accepted the write and kept nothing left the record green and the

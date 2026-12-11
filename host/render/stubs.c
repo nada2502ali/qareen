@@ -111,6 +111,10 @@ hb_result_t hb_config_set_i32(const char *k, int32_t v) { if (!strcmp(k, "motion
 hb_result_t hb_config_set_bool(const char *k, bool v) { return cfg_store(k, v ? "1" : "0"); }
 hb_result_t hb_config_get_str(const char *k, char *o, size_t n, const char *d)
 {
+    /* Q735: the harness can present a store that will not read, because the lock's unreadable state is a state a row
+     * is about and a state nobody can frame is a state nobody has looked at. */
+    const char *nu = getenv("HB_CONFIG_UNREADABLE");
+    if (nu && nu[0] && strcmp(nu, "0") != 0) { snprintf(o, n, "%s", d ? d : ""); return HB_ERR_NO_HW; }
     const char *v = cfg_lookup(k);
     snprintf(o, n, "%s", v ? v : (d ? d : ""));
     return HB_OK;

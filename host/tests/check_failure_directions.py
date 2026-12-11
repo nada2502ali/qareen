@@ -73,7 +73,9 @@ def main():
     if bad:
         return 1
     allows = [r[0] for r in rows if r[4] == "allow"]
-    print("check_failure_directions: %d rows over %d modules, %d fall to allow and every one has an owner (%s)"
+    print("check_failure_directions: %d rows over %d modules, %d fall to allow and every one has an owner (%s). "
+          "Green means every module states its posture and every stated path is real and owned - NOT that every path "
+          "inside a module has been reviewed; a new path in a module that already has a row is a reading of the diff."
           % (len(rows), len(MODULES), len(allows), ", ".join(allows) or "none"))
     return 0
 

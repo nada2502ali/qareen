@@ -19,6 +19,9 @@
 
 void hb_lock_init(void);
 bool hb_lock_is_set(void);
+/* Q735: the PIN store could not be read, which is not the same state as no PIN set - it denies, and the pages that
+ * ask say which state they are in. */
+bool hb_lock_store_unreadable(void);
 /* Q386 closed: the RAM flag above is what the running device believes; this is what the store holds. A
  * read-back proof asks the second question, because the first one is answered by the write that is being
  * proved. */
