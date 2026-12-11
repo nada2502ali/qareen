@@ -19,8 +19,8 @@ void hb_sheet_head(lv_obj_t *parent, int16_t w, int16_t y, const char *crumb, co
                     const lv_font_t *mf);
 void hb_sheet_footer(lv_obj_t *parent, int16_t w, int16_t y, const char *const *acts, const uint32_t *cols, uint8_t n,
                      const lv_font_t *mf);
-void hb_sheet_head_back(lv_obj_t *parent, int16_t w, int16_t y, const char *crumb, const char *title,
-                        const char *back_word, const lv_font_t *mf);
+/* The same footer with its exit cell live and marked as the page's back control: the cell already names the gesture, and
+ * on the narrow panel it is the only place both the gesture and the crumb fit. */
 void hb_sheet_footer_back(lv_obj_t *parent, int16_t w, int16_t y, const char *const *acts, const uint32_t *cols,
                           uint8_t n, const lv_font_t *mf);
 /* The footer cell that says what a turn does, named for the control the board carries: a knob turns, a keyboard's
