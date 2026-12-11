@@ -6,7 +6,7 @@ source comment or a docs line and have no row anywhere, so a reader who looks it
 nothing while the code says the finding is tracked. That is worse than no citation, because
 it reads as tracking.
 
-Three things are checked, and each one has a failing direction:
+Five things are checked, and each one has a failing direction:
 
 1. A Q-number cited anywhere in the tree that has no row in the ledger and is not in
    docs/AUDIT/untracked-baseline.txt fails, naming the file and line. The baseline holds the
@@ -16,6 +16,16 @@ Three things are checked, and each one has a failing direction:
    list that nobody prunes becomes the new place where numbers go to be forgotten.
 3. docs/REGISTER.md must equal what docs/AUDIT/gen_register.py produces, so a hand edit is a
    defect rather than a second source of truth.
+4. The last commit's message may not claim a state the tree does not have: a number it says is
+   closed needs a row in closes.tsv, and a number it says was filed needs a row anywhere in the
+   ledger. A message is the one artefact of a commit nothing else reads, and on 2026-12-11 one
+   said a row was filed that had no row and another was closed while its close still carried a
+   draft's words (Q798). With no git this rule says so and checks nothing; the other four still
+   hold.
+5. The close path is all-or-nothing (docs/AUDIT/close_row.py --selftest): a refused close and a
+   write that fails partway must leave all three files byte-identical, and the same session that
+   produced Q798 is why. A close touches closes.tsv, register-open.txt and verdicts.txt, and two
+   of the three is a tree that says two things at once.
 
 A tree with no citations at all fails too: 0 of 0 is not a pass.
 """
@@ -30,6 +40,32 @@ PAGE = ROOT / "docs/REGISTER.md"
 SKIP_DIRS = {".git", "build", "obj", "node_modules", "vendor", "AUDIT"}
 SKIP_FILES = {PAGE}
 Q = re.compile(r"\bQ(\d{1,3})\b")
+
+
+def last_commit_claims(root):
+    """(number, kind) for each claim the last commit's message makes about a ledger row.
+
+    kind is "closed" or "filed". The message is read, then the claim is checked against the files:
+    a message is the one artefact of a commit that nothing else verifies, and on 2026-12-11 one
+    claimed a row was filed that had no row anywhere while another was called closed with its close
+    still carrying a draft's words (Q798). Returns (None, reason) when git cannot name the commit.
+    """
+    try:
+        r = subprocess.run(["git", "log", "-1", "--format=%B"], cwd=str(root),
+                           capture_output=True, text=True, timeout=20)
+    except (OSError, subprocess.SubprocessError):
+        return None, "no git here, so the last commit's claims were not checked"
+    if r.returncode != 0:
+        return None, ("git could not name the last commit (%s), so its claims were not checked"
+                      % r.stderr.strip()[:60])
+    out = []
+    for m in re.finditer(r"\bQ(\d{1,3})\b", r.stdout):
+        tail = r.stdout[m.end():m.end() + 60].lower()
+        if re.match(r"[\s,;:.\-]*(is |was )?(closed|closes|closing)\b", tail):
+            out.append((int(m.group(1)), "closed"))
+        elif re.match(r"[\s,;:.\-]*(is |was )?(filed|opened|added)\b", tail):
+            out.append((int(m.group(1)), "filed"))
+    return out, None
 
 
 def ledger():
@@ -326,6 +362,39 @@ def main():
                 bad = 1
                 print("check_register: %s does not match the manifest - it has changed since the drop was "
                       "sealed, so this tree holds files from two different regenerations" % name)
+    # Rule 4: what the last commit said, against what the files hold. The claim is read from the
+    # message and checked against the ledger, never the other way round: the message is a claim, the
+    # files are the state, and the commit that follows this check is the one a reader will quote.
+    claims, why = last_commit_claims(ROOT)
+    if why:
+        print("check_register: %s" % why)
+    elif claims:
+        agree = 0
+        for n, kind in claims:
+            if kind == "closed" and n in closed_ids:
+                agree += 1
+            elif kind == "filed" and n in (closed_ids | open_ids | folded):
+                agree += 1
+            elif kind == "closed":
+                bad = 1
+                print("check_register: the last commit says Q%d is closed and closes.tsv has no row for it - a "
+                      "message may not claim a state the tree does not have" % n)
+            else:
+                bad = 1
+                print("check_register: the last commit says Q%d was filed and no ledger row holds it - a message "
+                      "may not claim a state the tree does not have" % n)
+        print("check_register: the last commit claims %s; %d of %d agree with the files"
+              % (", ".join("Q%d %s" % (n, k) for n, k in claims), agree, len(claims)))
+    # Rule 5: the close path itself. Its selftest is run here rather than as a gate of its own so the
+    # register's rules stay one set with one command behind them.
+    cp = subprocess.run([sys.executable, str(AUDIT / "close_row.py"), "--selftest"],
+                        capture_output=True, text=True, timeout=120)
+    line = [l for l in (cp.stdout or "").splitlines() if l.startswith("close_row selftest: ") and " of " in l]
+    print("check_register: the close path - %s" % (line[0].split(": ", 1)[1] if line else "no summary line"))
+    if cp.returncode != 0:
+        bad = 1
+        print("check_register: the close path does not land all-or-nothing: %s"
+              % ((cp.stdout or cp.stderr or "no output").strip().splitlines()[-1]))
     print("check_register: closed by - %d fixed, %d already-gone + guard, %d unmarked (before Q%d)"
           % (kinds["fixed"], kinds["already-gone + guard"], kinds["unmarked"] - len(before), marker))
     print("check_register: proof - %d rule, %d frame, %d read, %d none, %d folded, %d dropped (%d rows)"

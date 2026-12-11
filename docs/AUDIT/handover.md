@@ -24,6 +24,15 @@ it asks the owner, or it names the row that stops it. The same session closed Q7
 consequences: the back control it handed out was an object the focus cycle did not hold, LVGL ignored focusing it, a
 remembered flag said it was in the cycle, and two product callers were misled by the same answer.
 
+One more instrument failed in that session, and it failed in the register itself (Q798). The close path wrote its three
+files one at a time, so a script that asserted on its second row left a number out of the open register with no new
+close naming it, and the commit message said both rows were closed. check_register printed the citation gap and the
+unmarked close; the report read only its last line and called it green. Two rules came out of it, and both are enforced
+rather than written down: a commit message may not claim a state the tree does not have, and the claim is checked
+against the files (`check_register.py` rule 4, which reads the last commit's message and refuses a row it says was filed
+or closed that the ledger does not hold); and a close lands in all three files or in none of them
+(`docs/AUDIT/close_row.py`, whose selftest refuses a partial write and is run by rule 5 of the same check).
+
 ## Building and checking
 
     # device build (ESP-IDF v5.5.6)
