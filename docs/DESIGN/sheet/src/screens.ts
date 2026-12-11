@@ -602,15 +602,15 @@ export const screens: Screen[] = [
   {
     n: 23, name: 'Settings', crumb: 'QAREEN › SYSTEM › SETTINGS', title: 'SETTINGS', back: true,
     scope: 'NO SCOPE', scopeOn: false, clock: '09:19', batt: 76, field: 'grid',
-    note: 'A switch looks like a switch: the on rows carry a ticked box, the off rows an empty one, and every row shows a value the device can read. There is no COPY row, because this board has no clipboard.',
+    note: 'A switch looks like a switch, and a value the tree cannot read is not drawn as a switch at all. Five of these six settings have nothing behind them in the firmware: there is no country source and no band table, no buzzer, no brightness level, no idle timer and no console PIN distinct from the lock, so those five print the device own words for missing data and carry the warn state the rest of the set uses for the same fact. Only the last row has something behind it. Country gets the most care of the five: no band table means no legal claim, and printing a country here would be a statement about radio legality that nothing in the tree can support. There is no COPY row, because this board has no clipboard.',
     body: {
       k: 'list',
       rows: [
-        { t: 'COUNTRY', d: 'Which bands are legal here', v: 'EGYPT', check: true, on: true },
-        { t: 'BUZZER', d: 'Key clicks', v: 'OFF', check: false },
-        { t: 'CONSOLE PIN', d: '4 digits, on device', v: 'SET', check: true },
-        { t: 'BRIGHTNESS', d: 'Panel', v: '70%', icon: 'eye' },
-        { t: 'SLEEP', d: 'Idle timeout', v: '30 S', icon: 'hold' },
+        { t: 'COUNTRY', d: 'Which bands are legal here', v: 'NOT SET', state: 'warn' },
+        { t: 'BUZZER', d: 'Key clicks', v: 'NOT SET', state: 'warn' },
+        { t: 'CONSOLE PIN', d: '4 digits, on device', v: 'NOT SET', state: 'warn' },
+        { t: 'BRIGHTNESS', d: 'Panel', v: 'NOT SET', state: 'warn', icon: 'eye' },
+        { t: 'SLEEP', d: 'Idle timeout', v: 'NOT SET', state: 'warn', icon: 'hold' },
         { t: 'HOW MUCH IS KEPT', d: 'The log ring', v: 'NORMAL', icon: 'logs' },
       ],
     },
