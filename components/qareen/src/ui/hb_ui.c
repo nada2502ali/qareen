@@ -142,6 +142,11 @@ void hb_ui_page_register(lv_obj_t *page)
     s_hosted[s_hosted_n++] = page;
 }
 
+/* A hosted page is removed at the start of a transition, never after a build. The first cut of this deleted them from
+ * page_show(), which runs after the page has been built: the BLE page registered and was deleted in the same call, its
+ * frame came out empty on three boards, and three apps looked broken. Every removal site is an entry point that is
+ * about to leave a page - open_app, show_home, settings, caps, the lock overlay and boot - and none of them is a
+ * drawing function. */
 lv_obj_t *hb_ui_page_begin(void)
 {
     lv_obj_t *pg = lv_obj_create(lv_screen_active());

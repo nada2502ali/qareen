@@ -97,7 +97,7 @@ for b in $BOARDS; do
   man=../../components/qareen/boards/manifests/$b.json
   BOARD_ID=$b
   if ! grep -qE '"width": *"[1-9]' "$man" 2>/dev/null || ! grep -qE '"height": *"[1-9]' "$man" 2>/dev/null; then
-    echo "sweep: SKIP $b - its manifest declares no panel size, so there is no frame to render"
+    echo "sweep: $b NOT APPLICABLE - its manifest declares no panel size, so it has no frames to render"
     skipped="$skipped $b"
     continue
   fi
@@ -559,6 +559,9 @@ utf8_note=""
 if [ "$utf8_skipped" -gt 0 ]; then
   utf8_note=" (utf8 check not run on $utf8_skipped board(s) - the config file it reads is not in this tree)"
 fi
-echo "sweep: $n frames, $fail failed${skipped:+ (skipped:$skipped - no panel size in the manifest)}${utf8_note} (render built $(date -r ./render '+%Y-%m-%dT%H:%M:%S'), newest source ${NEWEST:-none})"
+# Q709: a board with no panel is not applicable, which is a different thing from a board whose frames were left out.
+# The count says what was rendered and what could not be, so neither has to be inferred from the other.
+rendered_boards=$(( $(echo $BOARDS | wc -w) - $(echo $skipped | wc -w) ))
+echo "sweep: $n frames, $fail failed (rendered: $rendered_boards board(s)${skipped:+; not applicable, no panel:$skipped})${utf8_note} (render built $(date -r ./render '+%Y-%m-%dT%H:%M:%S'), newest source ${NEWEST:-none})"
 [ "$xfail" -eq 0 ] || echo "sweep: $xfail time check(s) failed"
 [ "$fail" -eq 0 ] && [ "$xfail" -eq 0 ] || exit 1
