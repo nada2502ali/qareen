@@ -717,14 +717,22 @@ static lv_obj_t *sheet_row_plate(lv_obj_t *body, int16_t h)
 lv_obj_t *hb_sheet_row(lv_obj_t *body, const char *t, const char *d, const char *v, uint32_t vcol, bool chev)
 {
     const lv_font_t *nf = hb_font_for_cell(7), *df = hb_font_for_cell(5);
-    const int16_t h = (int16_t)(nf->line_height + (d ? df->line_height : 0) + 6);
-    lv_obj_t *r = sheet_row_plate(body, h);
+    /* The row's height comes from the labels LVGL actually laid out, not from the fonts' line heights: a panel whose
+     * face is taller than its nominal cell drew the line under the name clipped by the row, which is a sentence cut in
+     * half rather than a row that is a few pixels short. */
+    lv_obj_t *r = sheet_row_plate(body, (int16_t)(nf->line_height + (d ? df->line_height : 0) + 8));
     lv_obj_t *lab = hb_label(r, t, HB_C_TXT, nf);
-    lv_obj_set_pos(lab, 5, 3);
+    lv_obj_set_pos(lab, 5, 2);
+    lv_obj_update_layout(lab);
+    const int16_t name_h = (int16_t)lv_obj_get_height(lab);
+    int16_t h = (int16_t)(name_h + 6);
     if (d) {
         lv_obj_t *dl = hb_label(r, d, HB_C_TXT2, df);
-        lv_obj_set_pos(dl, 5, (lv_coord_t)(3 + nf->line_height));
+        lv_obj_set_pos(dl, 5, (lv_coord_t)(2 + name_h));
+        lv_obj_update_layout(dl);
+        h = (int16_t)(2 + name_h + lv_obj_get_height(dl) + 4);
     }
+    lv_obj_set_height(r, h);
     if (v) {
         const int16_t vw = (int16_t)hb_text_w(v, df);
         const int16_t x = (int16_t)(s_sheet_w - 10 - 5 - vw);
@@ -742,16 +750,21 @@ lv_obj_t *hb_sheet_row(lv_obj_t *body, const char *t, const char *d, const char 
 lv_obj_t *hb_sheet_row_switch(lv_obj_t *body, const char *t, const char *d, bool on, lv_event_cb_t cb, void *ud)
 {
     const lv_font_t *nf = hb_font_for_cell(7), *df = hb_font_for_cell(5);
-    const int16_t h = (int16_t)(nf->line_height + (d ? df->line_height : 0) + 6);
-    lv_obj_t *r = sheet_row_plate(body, h);
+    lv_obj_t *r = sheet_row_plate(body, (int16_t)(nf->line_height + (d ? df->line_height : 0) + 8));
     lv_obj_add_flag(r, LV_OBJ_FLAG_CLICKABLE);
     if (cb) lv_obj_add_event_cb(r, cb, LV_EVENT_CLICKED, ud);
     lv_obj_t *lab = hb_label(r, t, HB_C_TXT, nf);
-    lv_obj_set_pos(lab, 5, 3);
+    lv_obj_set_pos(lab, 5, 2);
+    lv_obj_update_layout(lab);
+    const int16_t name_h = (int16_t)lv_obj_get_height(lab);
+    int16_t h = (int16_t)(name_h + 6);
     if (d) {
         lv_obj_t *dl = hb_label(r, d, HB_C_TXT2, df);
-        lv_obj_set_pos(dl, 5, (lv_coord_t)(3 + nf->line_height));
+        lv_obj_set_pos(dl, 5, (lv_coord_t)(2 + name_h));
+        lv_obj_update_layout(dl);
+        h = (int16_t)(2 + name_h + lv_obj_get_height(dl) + 4);
     }
+    lv_obj_set_height(r, h);
     /* The drawing's switch: a pill with the knob at the end it is on. A word would be a second way to say the same
      * thing and the sheet draws the switch, so the switch is what the row carries. */
     const int16_t pw = 22, ph = 10;
