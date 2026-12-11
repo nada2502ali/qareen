@@ -35,6 +35,7 @@ Exit 1 on any diagnostic, on a compiler that is missing, on a flags file that is
 on a scan that finds no device-only source at all.
 """
 import glob
+import json
 import os
 import re
 import subprocess
@@ -144,11 +145,52 @@ def find_cc():
     return hits[-1] if hits else None
 
 
+def flags_from_compile_commands():
+    """The device build's own flags, from build/compile_commands.json.
+
+    Q794: host/tests/device-flags.txt used to be committed, and it carried one machine's absolute paths - the tree's
+    and the toolchain's - into a public repository. The flags are a build artifact, not source: they are read from the
+    build that produced them here, and the committed copy is gone. A tree with no device build has no flags, and this
+    gate then says NOT RUN rather than passing by compiling nothing.
+    """
+    path = os.path.join(ROOT, "build", "compile_commands.json")
+    if not os.path.exists(path):
+        return None
+    try:
+        entries = json.load(open(path, encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    cmd = None
+    for e in entries:
+        f = e.get("file") or ""
+        if os.path.normpath(f).startswith(os.path.normpath(os.path.join(ROOT, "components/qareen"))):
+            cmd = e.get("command") or " ".join(e.get("arguments") or [])
+            break
+    if not cmd:
+        return None
+    defs, incs, flags = [], [], []
+    for tok in cmd.split():
+        if tok.startswith("-D"):
+            defs.append(tok)
+        elif tok.startswith("-I"):
+            incs.append(tok)
+        elif tok.startswith("-o") or tok == "-c" or tok.endswith(".c") or "/" in tok and not tok.startswith("-"):
+            continue
+        elif tok.startswith("-"):
+            flags.append(tok)
+    return {"C_DEFINES": " ".join(defs), "C_INCLUDES": " ".join(incs), "C_FLAGS": " ".join(flags),
+            "C_TARGET_FLAGS": ""}
+
+
 def main():
-    for path in (MAKE, FLAGS):
-        if not os.path.exists(path):
-            print("check_device_compile: %s is missing - this gate would pass by compiling nothing" % path)
-            return 1
+    if not os.path.exists(MAKE):
+        print("check_device_compile: %s is missing - this gate would pass by compiling nothing" % MAKE)
+        return 1
+    if not os.path.exists(FLAGS) and flags_from_compile_commands() is None:
+        print("check_device_compile: NOT RUN - no device build in this tree (build/compile_commands.json is "
+              "absent) and no committed flag set, so the device-only sources cannot be compiled with the flags "
+              "the device build uses. A gate with no result is a failure, not a pass.")
+        return 2
     cc = find_cc()
     if not cc or not os.path.exists(cc):
         print("check_device_compile: no ESP-IDF compiler (QAREEN_IDF_CC unset and none under "
@@ -167,7 +209,7 @@ def main():
     if not device_only:
         print("check_device_compile: no device-only source found - the scan looked at %s" % QAREEN)
         return 1
-    f = read_flags()
+    f = read_flags() if os.path.exists(FLAGS) else flags_from_compile_commands()
     # The flags file holds a shell's spelling, so \" inside a -D is a quote for the compiler and not a
     # character to pass through. This list is handed to the compiler without a shell, so the escapes go.
     base = [t.replace('\\"', '"') for t in
