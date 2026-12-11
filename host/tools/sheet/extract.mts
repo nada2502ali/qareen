@@ -35,6 +35,18 @@ const out = screens.map((s: any) => {
         if (typeof v === 'string') {
             // `name` is the sheet's own label for the screen and `note` is prose to us: neither is drawn.
             if (p === 'note' || p.endsWith('.note') || p === 'name') return;
+            // Only the keys that carry text a person reads. The composition also names icons, a body kind and a
+            // field, and those are structure: 'hold', 'caret', 'turn', 'big', 'nfc', 'ac' were being reported as
+            // strings the page failed to draw, which inflated every screen's count and hid the real differences.
+            const leaf = p.split('.').pop()!.replace(/\[\d+\]$/, '');
+            const DRAWN = new Set(['t', 'd', 'v', 'l1', 'l2', 'title', 'crumb', 'scope', 'sect', 'sectAr',
+                                   'caption', 'value', 'unit', 'label', 'sub', 'word', 'line', 'pos', 'legend',
+                                   'note', 'state', 'keys', 'name', 'big', 'status', 'desc', 'cap', 'why', 'gap',
+                                   'allowed', 'permitId', 'keyId', 'operator', 'exp', 'head', 'fp', 'digest',
+                                   'filled', 'of', 'dropped', 'heard', 'zero', 'total', 'records', 'count']);
+            if (!DRAWN.has(leaf)) return;
+            // A footer's `state` is 'ac' or 'dim' - a colour, not a word anyone reads.
+            if (leaf === 'state' && p.startsWith('foot[')) return;
             strings.push({ path: p, text: v });
             return;
         }
