@@ -220,7 +220,7 @@ hb_result_t hb_crypto_sign(const void *msg, size_t len, const char *priv_pem,
         fprintf(stderr, "crypto: the private key could not be parsed\n");
 #endif
         mbedtls_pk_free(&pk);
-        return HB_ERR_CRYPTO;
+        return HB_ERR_CRYPTO_KEY;
     }
     hb_rng_t rng;
     rng_start(&rng);
@@ -234,7 +234,8 @@ hb_result_t hb_crypto_sign(const void *msg, size_t len, const char *priv_pem,
 #ifdef HB_HOST_BUILD
     if (rc != 0) fprintf(stderr, "crypto: the signature could not be made (rng %s)\n", rng_ok ? "seeded" : "did not seed");
 #endif
-    return rc == 0 ? HB_OK : HB_ERR_CRYPTO;
+    if (!rng_ok) return HB_ERR_CRYPTO_RNG;
+    return rc == 0 ? HB_OK : HB_ERR_CRYPTO_SIGN;
 }
 
 hb_result_t hb_crypto_sign_rsa(const void *msg, size_t len, const char *priv_pem,
@@ -249,7 +250,7 @@ hb_result_t hb_crypto_sign_rsa(const void *msg, size_t len, const char *priv_pem
     if (mbedtls_pk_parse_key(&pk, (const unsigned char *)priv_pem, strlen(priv_pem) + 1,
                              NULL, 0, NULL, NULL) != 0) {
         mbedtls_pk_free(&pk);
-        return HB_ERR_CRYPTO;
+        return HB_ERR_CRYPTO_KEY;
     }
     hb_rng_t rng;
     rng_start(&rng);
@@ -257,9 +258,11 @@ hb_result_t hb_crypto_sign_rsa(const void *msg, size_t len, const char *priv_pem
     if (rng.ok)
         rc = mbedtls_pk_sign_ext(MBEDTLS_PK_RSASSA_PSS, &pk, MBEDTLS_MD_SHA256, hash, HB_SHA256_LEN,
                                  sig, *siglen, siglen, mbedtls_ctr_drbg_random, &rng.drbg);
+    const bool rng_ok = rng.ok;
     rng_stop(&rng);
     mbedtls_pk_free(&pk);
-    return rc == 0 ? HB_OK : HB_ERR_CRYPTO;
+    if (!rng_ok) return HB_ERR_CRYPTO_RNG;
+    return rc == 0 ? HB_OK : HB_ERR_CRYPTO_SIGN;
 }
 
 const char *hb_crypto_strerror(hb_result_t r)
@@ -275,6 +278,9 @@ const char *hb_crypto_strerror(hb_result_t r)
     case HB_ERR_CHAIN_BROKEN: return "evidence chain does not link";
     case HB_ERR_CHAIN_ORDER: return "evidence chain records are out of order";
     case HB_ERR_CRYPTO: return "crypto backend failure";
+    case HB_ERR_CRYPTO_KEY: return "the private key could not be parsed";
+    case HB_ERR_CRYPTO_SIGN: return "the signature could not be made";
+    case HB_ERR_CRYPTO_RNG: return "the random source did not start";
     default: return "unexpected failure";
     }
 }

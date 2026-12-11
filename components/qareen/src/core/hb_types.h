@@ -74,6 +74,17 @@ typedef enum {
     HB_ERR_CHAIN_BROKEN = -26,
     HB_ERR_CHAIN_ORDER = -27,
     HB_ERR_CRYPTO = -28,
+    /* Q764/Q765: hb_crypto_sign answered HB_ERR_CRYPTO both when the private key would not parse and when the
+     * signature would not be made, so a caller could not tell a key it could not read from a signature it could
+     * not produce - and the first manifest signature this project ever made failed with "crypto backend failure"
+     * and no way to say which half. Two codes, one cause each. No caller tested for HB_ERR_CRYPTO (they test for
+     * HB_OK), so nothing that worked before changes behaviour. */
+    HB_ERR_CRYPTO_KEY = -57,
+    HB_ERR_CRYPTO_SIGN = -58,
+    /* Q765: the third cause inside the same call - the random source a signature needs did not start, so no signature
+     * was attempted at all. A suite binary without entropy will always fail this way, and it must say so rather than
+     * report a signature it never tried to make. */
+    HB_ERR_CRYPTO_RNG = -59,
     /* a capture file that is not one this encoder could have written, whose bytes do not hash
      * to the hash they carry, or whose fields do not fit the buffer */
     HB_ERR_CAP_FORMAT = -30,
@@ -164,6 +175,9 @@ static inline const char *hb_result_name(hb_result_t r)
     case HB_ERR_CHAIN_BROKEN:        return "the chain does not recompute";
     case HB_ERR_CHAIN_ORDER:         return "the records are out of order";
     case HB_ERR_CRYPTO:              return "crypto failed";
+    case HB_ERR_CRYPTO_KEY:          return "the private key could not be parsed";
+    case HB_ERR_CRYPTO_SIGN:         return "the signature could not be made";
+    case HB_ERR_CRYPTO_RNG:          return "the random source did not start";
     case HB_ERR_CAP_FORMAT:          return "not a capture this encoder could have written";
     case HB_ERR_CAP_HASH:            return "the bytes do not hash to the hash they carry";
     case HB_ERR_CARD_READ:           return "the card could not be read";
