@@ -51,16 +51,19 @@ const out = screens.map((s: any) => {
             return;
         }
         if (Array.isArray(v)) { v.forEach((x, i) => walk(x, `${p}[${i}]`, depth + 1)); return; }
-        if (typeof v === 'object') for (const k of Object.keys(v)) walk(v[k], p ? `${p}.${k}` : k, depth + 1);
+        if (typeof v === 'object') {
+            // A row that carries a `ref` draws the fixed REFUSED chip to the left of its own text, so the chip is the
+            // row's first string in the order a person reads. Emitting it here, rather than after the walk, is what
+            // keeps the order reading about the panel instead of about how the extractor happened to traverse.
+            if ('ref' in v) strings.push({ path: (p ? `${p}.` : '') + 'ref.chip', text: 'REFUSED' });
+            for (const k of Object.keys(v)) walk(v[k], p ? `${p}.${k}` : k, depth + 1);
+        }
     };
     walk(s, '', 0);
     /* Two strings are drawn by the sheet's renderer rather than by the screen it renders, and the picture wins over the
      * source: App.tsx prints a fixed 'REFUSED' chip on every row that carries a `ref`, and the head pill prints PILL for
      * every screen with `back`. Without these the extractor reported the sheet as not drawing three strings that are on
      * the panel in the sheet's own PNG, and the page was scored for drawing them. */
-    const count = (re: RegExp, s2: string) => (s2.match(re) || []).length;
-    const raw = JSON.stringify(s);
-    for (let i = 0; i < count(/"ref"\s*:/g, raw); i++) strings.push({ path: `ref[${i}].chip`, text: 'REFUSED' });
     if (s.back) strings.push({ path: 'head.pill', text: mod.PILL });
     return { n: s.n, name: s.name, plan: !!s.plan, refused: !!s.refused, strings };
 });

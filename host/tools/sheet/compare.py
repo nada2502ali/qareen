@@ -47,7 +47,12 @@ def page_strings(render, board, scene):
     # a comparison touches disagree, the comparison is refused rather than reported.
     if d.get("commit"):
         COMMITS.add(d["commit"])
-    return [t.get("t", "") for t in d.get("texts", []) if t.get("t")]
+    # The record's texts are in the order the objects were made, not the order they sit on the panel: the NFC page
+    # builds its rows before its big word and draws the word above them. Sorting by the placed box is what makes the
+    # order reading a statement about the page rather than about the builder's call order.
+    drawn = [t for t in d.get("texts", []) if t.get("t")]
+    drawn.sort(key=lambda t: (t.get("y1", 0), t.get("x1", 0)))
+    return [t["t"] for t in drawn]
 
 
 # The status strip is not scored at all: the clock, the battery and the SIM/scope chip. It is drawn from the build's own
