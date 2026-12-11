@@ -2118,11 +2118,10 @@ static int teardown_check(const char *real_app)
     } else {
         hb_ui_app_chrome_hide(true);
         hb_ui_declare_back_place("footer");
-        lv_obj_t *pg = lv_obj_create(lv_screen_active());
-        lv_obj_remove_style_all(pg);
-        lv_obj_set_size(pg, lv_display_get_horizontal_resolution(NULL),
-                        lv_display_get_vertical_resolution(NULL));
-        lv_obj_clear_flag(pg, LV_OBJ_FLAG_SCROLLABLE);
+        /* The fixture is built the sanctioned way: a page placed on the active screen is hosted by the shell, and the
+         * shell is what removes it. A fixture that built itself beside the helper would be asserting a shape no page
+         * is allowed to have. */
+        lv_obj_t *pg = hb_ui_page_begin();
         lv_obj_t *row = lv_obj_create(pg);
         lv_obj_remove_style_all(row);
         lv_obj_set_size(row, lv_pct(80), 18);
@@ -2133,27 +2132,45 @@ static int teardown_check(const char *real_app)
         if (g) { lv_group_add_obj(g, row); lv_group_focus_obj(row); }
         settle(200);
     }
+    /* The page's own members, named before it is left: a pointer list, compared afterwards without dereferencing
+     * anything the page may have freed. A launcher rebuild makes the ring's identity useless here - the tiles are new
+     * objects - so the question is asked of the page, which is what the rule is about. */
+    lv_obj_t *page = hb_ui_hosted_page(0);
+    lv_obj_t *mine[32];
+    int nmine = 0;
+    if (g && page) {
+        for (uint32_t i = 0; i < lv_group_get_obj_count(g) && nmine < 32; i++) {
+            lv_obj_t *o = lv_group_get_obj_by_index(g, i);
+            if (!o) continue;
+            for (lv_obj_t *p = o; p; p = lv_obj_get_parent(p)) {
+                if (p == page) { mine[nmine++] = o; break; }
+            }
+        }
+    }
     /* Leave it the way a person does. */
     hb_ui_back();
     settle(250);
+    lv_obj_t *f = g ? lv_group_get_focused(g) : NULL;
     int left = 0;
+    bool focus_mine = false;
     if (g) {
         for (uint32_t i = 0; i < lv_group_get_obj_count(g); i++) {
             lv_obj_t *o = lv_group_get_obj_by_index(g, i);
-            if (!o) continue;
-            bool known = false;
-            for (int j = 0; j < nwas; j++) if (was[j] == o) { known = true; break; }
-            if (!known) left++;
+            for (int j = 0; j < nmine; j++) if (mine[j] == o) left++;
         }
     }
-    lv_obj_t *f = g ? lv_group_get_focused(g) : NULL;
-    bool focus_was_known = false;
-    for (int j = 0; j < nwas; j++) if (was[j] == f) { focus_was_known = true; break; }
-    if (left) {
-        printf("FAIL teardown '%s': %d object(s) the page added are still in the ring after it was left\n", what, left);
+    for (int j = 0; j < nmine; j++) if (mine[j] == f) focus_mine = true;
+    if (hb_ui_hosted_pages() != 0) {
+        printf("FAIL teardown '%s': the page the shell hosted is still alive after it was left (%d)\n",
+               what, hb_ui_hosted_pages());
         fails++;
     }
-    if (f && !focus_was_known) {
+    if (left) {
+        printf("FAIL teardown '%s': %d object(s) the page added are still in the ring after it was left\n",
+               what, left);
+        fails++;
+    }
+    if (focus_mine) {
         printf("FAIL teardown '%s': the focus is still on an object the page added\n", what);
         fails++;
     }
@@ -2163,6 +2180,11 @@ static int teardown_check(const char *real_app)
         fails++;
     }
     /* The cost downstream, named on the page that causes it: the next page cannot open. */
+    if (hb_ui_unregistered_pages() != 0) {
+        printf("FAIL teardown '%s': %d page(s) on the active screen were never hosted, so the shell had to remove them\n",
+               what, hb_ui_unregistered_pages());
+        fails++;
+    }
     hb_ui_open_app("terminal");
     settle(250);
     if (strcmp(hb_ui_current_app(), "terminal") != 0) {
@@ -2170,8 +2192,8 @@ static int teardown_check(const char *real_app)
         fails++;
     }
     if (!fails)
-        printf("teardown '%s': the ring is as it was (%d before, %u after), the focus is on the glass, and the next page opened\n",
-               what, nwas, (unsigned)(g ? lv_group_get_obj_count(g) : 0));
+        printf("teardown '%s': the page was removed, the ring is all on the glass, the focus is on a visible object, and the next page opened\n",
+               what);
     else
         printf("teardown '%s': the ring held %d objects before the page and %u after it was left\n",
                what, nwas, (unsigned)(g ? lv_group_get_obj_count(g) : 0));

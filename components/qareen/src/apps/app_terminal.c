@@ -256,6 +256,10 @@ static lv_obj_t *view(lv_obj_t *parent)
     lv_obj_set_style_border_side(s_in, LV_BORDER_SIDE_BOTTOM, 0);
     lv_obj_add_event_cb(s_in, in_ready_cb, LV_EVENT_READY, NULL);
     lv_group_add_obj(hb_ui_group(), s_in);
+    /* Q706: the page is deleted when it is left, so the pointers into it are stale before this build starts. They are
+     * cleared here, before out() is called, or the first line of the transcript writes into freed memory. */
+    s_out = NULL;
+    s_in = NULL;
     s_buf[0] = 0;
     out("QAREEN shell");
     hb_app_body_fit(body);
@@ -264,6 +268,9 @@ static lv_obj_t *view(lv_obj_t *parent)
      * which is why a character could arrive and go nowhere. */
     lv_group_focus_obj(s_in);
     lv_group_set_editing(hb_ui_group(), true);
+    /* Q706: the page is hosted, so the shell deletes it when it is left. Without this the field and the output label
+     * stayed in the input group and the focus went nowhere: three objects of a page that is not on the glass. */
+    hb_ui_page_register(p);
     return p;
 }
 
