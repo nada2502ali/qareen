@@ -514,6 +514,41 @@ void hb_sheet_head(lv_obj_t *parent, int16_t w, int16_t y, const char *crumb, co
     g.w = (uint16_t)w;
     head_build(parent, &g, y, crumb, title, pos, mf);
 }
+/* The head pill's press: the same one thing every back control does. */
+static void sheet_back_cb(lv_event_t *e)
+{
+    (void)e;
+    hb_ui_back();
+}
+
+/* The sheet's head with its way back drawn in it: the same head, with the crumb and the title given the width that is
+ * left once the pill has its own, and a clickable pill naming the gesture this board actually has. Every page in the
+ * set needs one, because the sheet removed the BACK row everywhere the footer names a hold - a page with no back
+ * control at all is the dead end this rebuild exists to end, so the control moved into the head rather than vanishing. */
+void hb_sheet_head_back(lv_obj_t *parent, int16_t w, int16_t y, const char *crumb, const char *title,
+                        const char *back_word, const lv_font_t *mf)
+{
+    const int16_t pw = (int16_t)(hb_text_w(back_word, mf) + 8);
+    hb_geo_out_t g;
+    memset(&g, 0, sizeof g);
+    g.w = (uint16_t)(w - pw - 6);
+    head_build(parent, &g, y, crumb, title, NULL, mf);
+    const int16_t ph = (int16_t)(mf->line_height + 4);
+    lv_obj_t *pill = lv_obj_create(parent);
+    lv_obj_remove_style_all(pill);
+    lv_obj_set_size(pill, pw, ph);
+    lv_obj_set_pos(pill, (lv_coord_t)(w - pw - LC_MARGIN), (lv_coord_t)(y + (LC_HEAD_H - ph) / 2));
+    lv_obj_clear_flag(pill, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(pill, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_style_radius(pill, 3, 0);
+    lv_obj_set_style_border_width(pill, 1, 0);
+    lv_obj_set_style_border_color(pill, hb_hex(HB_C_LINE), 0);
+    lv_obj_t *bl = hb_label(pill, back_word, HB_C_TXT2, mf);
+    lv_obj_center(bl);
+    lv_obj_add_event_cb(pill, sheet_back_cb, LV_EVENT_CLICKED, NULL);
+    hb_ui_mark_back(pill, "header");
+}
+
 void hb_sheet_footer(lv_obj_t *parent, int16_t w, int16_t y, const char *const *acts, const uint32_t *cols, uint8_t n,
                      const lv_font_t *mf)
 {
