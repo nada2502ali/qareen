@@ -141,3 +141,11 @@ than changing the drawing quietly.
   (`hb_sheet_turn_word()`), so the tree and this document now say the same thing. All 35 PNGs beside this file were
   re-rendered from this source on 11 Dec 2026, at the panel's own 170 x 320, so the pictures and the source agree cell
   for cell.
+
+- **17 Confirm and 18 Stopped, marked NOT IN THIS BUILD.** Both are drawn and neither is built, and the sheet used to
+  say nothing on them while saying "NOT IN THIS BUILD" on the twelve plan screens. The tree's own terms: there is no
+  REBOOT string anywhere in `components/`, no STOPPED string, and no confirm page - the only confirm in the tree is the
+  lock's second PIN entry and the trust first-use sentence. `00-intro-fail` is not the stopped page either: it draws
+  "STORAGE FAIL / runs on, saves nothing / switch it off and on to retry / launcher opens next", a different page with a
+  different sentence. Marking them plan keeps the design intent and stops the document claiming a page the build does
+  not have.

@@ -503,7 +503,7 @@ export const screens: Screen[] = [
     foot: [EXIT, { icon: 'none', label: 'NO PRESS', state: 'dim' }, TURN],
   },
   {
-    n: 17, name: 'Confirm', crumb: 'QAREEN › MISSIONS › START', title: 'START THE SWEEP?', back: true,
+    n: 17, plan: true, name: 'Confirm', crumb: 'QAREEN › MISSIONS › START', title: 'START THE SWEEP?', back: true,
     scope: 'LAB SCOPE', scopeOn: true, clock: '09:20', batt: 75, field: 'radar',
     note: 'One action, one word: the title asks START THE SWEEP, the word under the glyph is START, and the row is START THE SWEEP. The rule for which row the hand lands on is stated once, in the input model, and this screen follows it rather than arguing with it: the lit row is the one that changes nothing, so CANCEL is lit and START THE SWEEP is one turn away. An earlier revision lit the start row and argued that listening is harmless, which put the sheet on both sides of the same rule: the coverage table said the safe row is the one the hand lands on while this page said the opposite. A stray press now cancels. The three lines above the rows carry the consequence before the hand moves: it listens, it lasts ten minutes, it sends nothing. The footer names the lit row, so the press cannot be read as the other one.',
     body: {
@@ -517,7 +517,7 @@ export const screens: Screen[] = [
     foot: [EXIT, { icon: 'caret', label: 'PRESS CANCEL', state: 'ac' }, { icon: 'turn', label: 'TURN TO START' }],
   },
   {
-    n: 18, name: 'Stopped', crumb: 'QAREEN › STOPPED', title: 'IT STOPPED', back: false,
+    n: 18, plan: true, name: 'Stopped', crumb: 'QAREEN › STOPPED', title: 'IT STOPPED', back: false,
     scope: 'NO SCOPE', scopeOn: false, clock: '09:21', batt: 74, field: 'raster',
     note: 'A fault is a big state with the code kept, because the code is the only evidence the operator can carry back, and the code is a row rather than a sentence in the middle of the state: an owner holding this board is not being asked to read a hex address, and the person who is will look for a row. It does not invent a build date beside it, and it does not offer a row that does nothing.',
     body: {
