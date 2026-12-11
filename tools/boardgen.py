@@ -29,7 +29,7 @@ def load():
     return out
 
 
-TEXT_FIELDS = {"id", "name", "doc", "keys_doc"}
+TEXT_FIELDS = {"id", "name", "doc", "keys_doc", "sd_transport"}
 
 
 def emit_field(key, value, indent="        "):

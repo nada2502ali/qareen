@@ -107,6 +107,13 @@ typedef struct {
     uint32_t devices;
     int16_t radio_cs, radio_irq, radio_busy, radio_rst, radio_dio1, radio_sw0, radio_sw1;
     int16_t i2c_sda, i2c_scl, sd_cs, sd_mosi, sd_miso, sd_sclk, pwr_en, batt_adc;
+    /* Q775: how the card is wired. An SPI card needs a chip select and the three bus lines; an SDMMC card has a command
+     * line, a clock and its data lines and no chip select at all. The board says which; the firmware still implements
+     * only SPI, so a board that declares sdmmc reports SD as unavailable rather than present and broken. */
+    const char *sd_transport;
+    int16_t sd_cmd, sd_clk, sd_d0;
+    /* Q775: the infrared pair the pin map names - a transmit line and a receive line, -1 on a board with neither. */
+    int16_t ir_tx, ir_rx;
 
     // A keyboard, where the board has one. Two shapes, because the boards use two:
     // a 74HC138 matrix (three select lines into the decoder, the decoder's outputs
