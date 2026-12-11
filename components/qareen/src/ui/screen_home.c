@@ -642,8 +642,12 @@ void hb_sheet_page_begin(hb_sheet_page_t *pg, lv_obj_t *parent, const char *crum
     pg->page = page; pg->w = W; pg->h = H;
     pg->body_y = top;
     pg->body_h = (int16_t)(bot > top ? bot - top : 0);
-    /* Rounded down to the list's pitch, so no row is ever cut by the region's bottom edge. */
-    if (pg->body_h > sheet_pitch()) pg->body_h = (int16_t)((pg->body_h / sheet_pitch()) * sheet_pitch());
+    /* Rounded down to the list's pitch, so no row is ever cut by the region's bottom edge - and measured from the top
+     * padding, because the first row starts inside it: rounding the box alone left the last row two pixels short of it. */
+    if (pg->body_h > (int16_t)(2 + sheet_pitch())) {
+        const int16_t rows_fit = (int16_t)((pg->body_h - 2) / sheet_pitch());
+        pg->body_h = (int16_t)(2 + rows_fit * sheet_pitch());
+    }
     lv_obj_t *b = lv_obj_create(page);
     lv_obj_remove_style_all(b);
     lv_obj_set_pos(b, 0, top);
