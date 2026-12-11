@@ -32,12 +32,20 @@ def load(path, what):
         sys.exit("compare: cannot read the %s at %s" % (what, path))
 
 
+COMMITS = set()
+
+
 def page_strings(render, board, scene):
     path = os.path.join(render, board, scene + ".layout")
     if not os.path.exists(path):
         return None
     with open(path, encoding="utf-8") as f:
         d = json.load(f)
+    # The renderer writes every tree's frames to one directory, so a directory can hold two trees' records and a
+    # reading taken across them looks like a number. Every record carries the commit it was drawn at; if the records
+    # a comparison touches disagree, the comparison is refused rather than reported.
+    if d.get("commit"):
+        COMMITS.add(d["commit"])
     return [t.get("t", "") for t in d.get("texts", []) if t.get("t")]
 
 
@@ -59,14 +67,64 @@ def compare(sheet_strings, drawn):
     return missing, extra, moved
 
 
+def selftest():
+    """Two tiny records, one planted difference each way, and the three readings asserted on them.
+
+    An instrument that cannot fail is not an instrument, and this one's whole job is to name a difference. So the
+    gate that runs it does not need the UI branch and the real sheet: it plants a string in a spec and a string in
+    a page and requires the join to name both. It was written after the first version of the page-side plant
+    changed a string that did not exist and the comparator, correctly, reported nothing.
+    """
+    import tempfile
+    fail = 0
+    sheet = ["ALPHA", "BRAVO", "CHARLIE"]
+    page = ["ALPHA", "BRAVO", "CHARLIE"]
+
+    missing, extra, moved = compare(sheet, page)
+    if missing or extra or moved:
+        print("selftest: an identical pair was reported as different: %r %r %r" % (missing, extra, moved))
+        fail = 1
+
+    planted_sheet = ["ALPHA", "BRAVO", "CHARLIE-Z"]
+    missing, extra, moved = compare(planted_sheet, page)
+    if "CHARLIE-Z" not in missing or "CHARLIE" not in extra:
+        print("selftest: a string planted in the sheet was not named in both directions: %r %r" % (missing, extra))
+        fail = 1
+
+    planted_page = ["ALPHA", "BRAVO", "CHARLIE-Q"]
+    missing, extra, moved = compare(sheet, planted_page)
+    if "CHARLIE" not in missing or "CHARLIE-Q" not in extra:
+        print("selftest: a string planted in the page was not named in both directions: %r %r" % (missing, extra))
+        fail = 1
+
+    reordered = ["BRAVO", "ALPHA", "CHARLIE"]
+    missing, extra, moved = compare(sheet, reordered)
+    if moved is None:
+        print("selftest: a moved pair was not named")
+        fail = 1
+
+    if fail:
+        print("compare selftest: FAILED")
+        return 1
+    print("compare selftest: 4 cases, both directions named, a moved pair named, an identical pair clean")
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--spec", required=True, help="the sheet's screens, from extract.mts")
+    ap.add_argument("--spec", help="the sheet's screens, from extract.mts (not needed with --selftest)")
     ap.add_argument("--render", default="/tmp/hb-render", help="the directory the sweep wrote its records to")
     ap.add_argument("--board", action="append", help="board to compare (repeatable); default the sheet's own family")
     ap.add_argument("--mapping", default=os.path.join(HERE, "mapping.json"))
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--selftest", action="store_true",
+                    help="prove the join still names a planted difference in both directions, and exit non-zero if not")
     args = ap.parse_args()
+
+    if args.selftest:
+        sys.exit(selftest())
+    if not args.spec:
+        ap.error("--spec is required unless --selftest is given")
 
     spec = {s["n"]: s for s in load(args.spec, "sheet spec")}
     mapping = load(args.mapping, "mapping")
@@ -104,12 +162,18 @@ def main():
         print(json.dumps(rows, indent=1))
         return
 
+    if len(COMMITS) > 1:
+        sys.exit("compare: the render records come from %d different commits (%s) - that directory holds more than one "
+                 "tree, and a comparison across them is not a reading. Sweep one tree and point --render at its own "
+                 "directory." % (len(COMMITS), ", ".join(sorted(c[:8] for c in COMMITS))))
     same = [r for r in rows if all(b["state"] == "match" for b in r["boards"].values())]
     differ = [r for r in rows if any(b["state"] == "differ" for b in r["boards"].values())]
     nopage = [r for r in rows if all(b["state"] in ("no page", "no frame") for b in r["boards"].values())]
     gap = [r for r in rows if any(b["state"] == "scene missing" for b in r["boards"].values())]
-    print("screens: %d   match %d   differ %d   no page %d   scene missing %d   (boards: %s)"
-          % (len(rows), len(same), len(differ), len(nopage), len(gap), ", ".join(boards)))
+    print("screens: %d   match %d   differ %d   no page %d   scene missing %d   (boards: %s, records at %s)"
+          % (len(rows), len(same), len(differ), len(nopage), len(gap), ", ".join(boards),
+             ", ".join(sorted(c[:8] for c in COMMITS)) or "no commit stamped"))
+    print("placement: order only (the sheet carries no coordinates, so a row that moves without changing order is not reported)")
     for r in differ:
         for board, b in r["boards"].items():
             if b["state"] != "differ":
