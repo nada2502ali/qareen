@@ -45,6 +45,7 @@ RULES = [
     "E3  a row the page expects in full was shortened by the toolkit (Q233)",
     "E4  the status band carries the whole verdict, not a shortened one",
     "E5  a row's label is the string on it that may not be cut",
+    "E6  a string the frame's own state says it does not draw is not on the page (Q780)",
     "B1  a frame asked for a board is bound to that board's manifest, and the manifest declares a panel",
     "B2  the frame's size is that board's panel size, and the report names that board",
 ]
@@ -232,6 +233,15 @@ def selftest():
     neg["E4"] = d
     d = base(); d["texts"][0]["src"] = "handshake-lab.pcapng"; d["texts"][0]["t"] = "handshake-l..."
     neg["E5"] = d
+    # Q780: a provisioned frame that says it draws the trusted key and carries the unprovisioned sentence too.
+    d = base(); d["device_state"] = "provisioned-fixture"
+    d["texts"][0]["t"] = "Trusted key 1, fingerprint starts 9f2c4e1a"
+    d["expect"] = ["Trusted key 1, fingerprint starts 9f2c4e1a"]
+    d["expect_absent"] = ["No key has been trusted on this device."]
+    d["texts"].append({"t": "No key has been trusted on this device.", "tr": 0, "x1": 10, "y1": 60, "x2": 200,
+                       "y2": 74, "tw": 190, "lm": 1, "sh": 14, "lh": 14, "v": 1, "sc": 1, "miss": 0,
+                       "px1": 0, "py1": 32, "px2": 319, "py2": 200, "psc": 0, "vy1": 60, "vy2": 74})
+    neg["E6"] = d
     d = base()
     neg["B1"] = d       # checked against a board with no manifest, below
     d = base(); d["w"] = 100; d["h"] = 100
@@ -486,6 +496,20 @@ def check_frame(d, name, board):
                  f"label '{hit[0][:32]}' is shortened; the page expects '{w[:32]}' in full")
             continue
         fail(out, name, "E1", f"expected '{w[:32]}' is not on the page")
+
+    # E6: the frame's state says which sentence it draws, and the sentence another state would draw must not be
+    # there. Q780: the sweep asserted the unprovisioned sentence on a provisioned device and the row was correctly
+    # absent - the expectation was wrong, not the page. A state's expectation now carries both halves, and this is
+    # the half that reads the one it does not draw.
+    for w in (d.get("expect_absent") or []):
+        if not w:
+            continue
+        hit = sorted(h for h in have if h == w or label_matches(h, w))
+        if hit:
+            state = d.get("device_state") or "unstated"
+            drawn = ((d.get("expect") or [""])[0] or "")[:32]
+            fail(out, name, "E6",
+                 f"in state '{state}' the page draws '{drawn}', so '{w[:32]}' must not be on it, and it is")
 
     # E4: the status band carries the claim's verdict in one line, and a band that
     # has been shortened has lost the word it exists to show - "OBSERVED NONE

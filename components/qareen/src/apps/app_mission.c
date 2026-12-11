@@ -241,6 +241,27 @@ static bool mission_page_turn(int dir)
     return true;
 }
 
+/* Q780: the trust state the page is about to draw, resolved once. The harness override lives here rather than in the
+ * page body so the frame's expectation and the page read the same lines - an expectation that resolved the state
+ * differently from the page would assert one state's row against another state's frame, which is the defect the
+ * sweep was reporting as a missing row. */
+static char s_trust_line[192];
+static hb_trust_state_t mission_trust_state(void)
+{
+    hb_trust_state_t ts = hb_trust_state();
+#ifdef HB_HOST_BUILD
+    /* Fixture, labelled as one: the harness cannot lose a card or corrupt a store, so the three
+     * refusing states are named here to be drawn. */
+    const char *fs = getenv("HB_TRUST_STATE");
+    if (fs != NULL) {
+        if (strcmp(fs, "lost") == 0) ts = HB_TRUST_LOST;
+        else if (strcmp(fs, "corrupt") == 0) ts = HB_TRUST_CORRUPT;
+        else if (strcmp(fs, "no_card") == 0) ts = HB_TRUST_NO_CARD;
+    }
+#endif
+    return ts;
+}
+
 static void render(void)
 {
     if (!s_body) return;
@@ -268,17 +289,8 @@ static void render(void)
          * the next page are the evidence for the answer, not the answer itself.
          *
          * One state, one sentence, chosen by the same positive enumeration the condition uses (rule 11). */
-        hb_trust_state_t ts = hb_trust_state();
-#ifdef HB_HOST_BUILD
-        /* Fixture, labelled as one: the harness cannot lose a card or corrupt a store, so the three
-         * refusing states are named here to be drawn. */
-        const char *fs = getenv("HB_TRUST_STATE");
-        if (fs != NULL) {
-            if (strcmp(fs, "lost") == 0) ts = HB_TRUST_LOST;
-            else if (strcmp(fs, "corrupt") == 0) ts = HB_TRUST_CORRUPT;
-            else if (strcmp(fs, "no_card") == 0) ts = HB_TRUST_NO_CARD;
-        }
-#endif
+        hb_trust_state_t ts = mission_trust_state();
+        s_trust_line[0] = 0;
         if (ts == HB_TRUST_LOST || ts == HB_TRUST_CORRUPT || ts == HB_TRUST_NO_CARD) {
             const char *why = hb_trust_refusal(ts);
             if (why != NULL) {
@@ -290,6 +302,7 @@ static void render(void)
                 if (nm[0] >= 'a' && nm[0] <= 'z') nm[0] = (char)(nm[0] - 32);
                 snprintf(line, sizeof line, "%s: %s", nm, why);
                 hb_app_note(s_body, line, HB_C_DANGER);
+                snprintf(s_trust_line, sizeof s_trust_line, "%s", line);
             }
         } else if (ts == HB_TRUST_UNPROVISIONED) {
             /* The first of the three states, and the one a device is in when it is handed to somebody: the badge
@@ -297,6 +310,7 @@ static void render(void)
              * refusal is a note - a row ellipsises, and this is the sentence the page exists to say. */
             hb_app_note(s_body, "NOT SET UP YET", HB_C_WARN);
             hb_app_note(s_body, "No key has been trusted on this device.", HB_C_TXT2);
+            snprintf(s_trust_line, sizeof s_trust_line, "%s", "No key has been trusted on this device.");
         }
         if (ts == HB_TRUST_TRUSTED) {
             /* 11n/11o: the key the device trusts had no reader on any surface. The operator's question is
@@ -308,6 +322,7 @@ static void render(void)
             snprintf(line, sizeof line, "Trusted key %lu, fingerprint starts %.8s",
                      (unsigned long)hb_trust_key_id(), hb_trust_fingerprint());
             hb_app_note(s_body, line, HB_C_TXT2);
+            snprintf(s_trust_line, sizeof s_trust_line, "%s", line);
         }
     }
 
@@ -727,6 +742,11 @@ static const hb_app_t APP = {
 /* The harness asserts the caveat page carries the note. The note is this file's string, so the expectation is read
  * from here rather than copied into the frame table, where it would be a second structure holding one fact. */
 const char *hb_app_mission_note(void) { return MISSION_NOTE; }
+
+/* Q780: the sentence the state block drew, and the state it drew it for. The frame's expectation is read from here
+ * rather than copied into the harness, so the page and its check cannot drift into asserting different states. */
+const char *hb_app_mission_trust_line(void) { return s_trust_line[0] ? s_trust_line : NULL; }
+hb_trust_state_t hb_app_mission_trust_state(void) { return mission_trust_state(); }
 #endif
 
 void hb_app_mission_register(void) { hb_app_register(&APP); }

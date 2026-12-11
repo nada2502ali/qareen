@@ -244,7 +244,52 @@ static void collect_texts(lv_obj_t *o, FILE *j, int *count, int depth, lv_area_t
  *
  * The counter in the title ("STATE 1/5") is not in these lists: a compact panel drops its title (hb_app_panel),
  * and the cardputer is compact, so asking for it would be asking a page for something it is right not to draw. */
-static const char *const W_MISSION_STATE[] = { "No key has been trusted on this device.", NULL };
+/* Q780: the first page's state block draws one sentence, and which sentence depends on whether the device trusts a
+ * key - so one list for the page asserted the unprovisioned sentence on a provisioned device and reported the row as
+ * missing when the page was right not to draw it. The expectation is now the sentence the page itself drew for the
+ * state it is in, read from the app rather than copied here, and the sentence the other state would have drawn is
+ * asserted absent in that state's own words. Neither state stands in for the other, and no assertion is dropped. */
+static const char *const W_MISSION_UNPROVISIONED_WORDS[] = { "No key has been trusted on this device.", NULL };
+static const char *const W_MISSION_TRUSTED_WORDS[] = { "Trusted key", NULL };
+static const char *s_mission_expect[2];
+static const char *s_mission_absent[3];
+#ifdef HB_HOST_BUILD
+extern const char *hb_app_mission_trust_line(void);
+extern hb_trust_state_t hb_app_mission_trust_state(void);
+#endif
+static const char *const *mission_state_expect(void)
+{
+    const char *drawn = hb_app_mission_trust_line();
+    if (drawn == NULL || !drawn[0]) {
+        /* The page drew no trust sentence at all, which is the defect this list exists to catch: the expectation is
+         * the unprovisioned sentence, so a page that says nothing about its state fails rather than passes empty. */
+        s_mission_expect[0] = W_MISSION_UNPROVISIONED_WORDS[0];
+        s_mission_expect[1] = NULL;
+        return s_mission_expect;
+    }
+    s_mission_expect[0] = drawn;
+    s_mission_expect[1] = NULL;
+    return s_mission_expect;
+}
+static const char *const *mission_state_absent(void)
+{
+    hb_trust_state_t ts = hb_app_mission_trust_state();
+    if (ts == HB_TRUST_TRUSTED) {
+        s_mission_absent[0] = W_MISSION_UNPROVISIONED_WORDS[0];
+        s_mission_absent[1] = NULL;
+        return s_mission_absent;
+    }
+    if (ts == HB_TRUST_UNPROVISIONED) {
+        s_mission_absent[0] = W_MISSION_TRUSTED_WORDS[0];
+        s_mission_absent[1] = NULL;
+        return s_mission_absent;
+    }
+    /* A refusal state draws its own sentence: neither of the other two belongs on that page. */
+    s_mission_absent[0] = W_MISSION_UNPROVISIONED_WORDS[0];
+    s_mission_absent[1] = W_MISSION_TRUSTED_WORDS[0];
+    s_mission_absent[2] = NULL;
+    return s_mission_absent;
+}
 static const char *const W_MISSION_COUNTS[] = { "Bound", "Expiry", "Out of scope", "Gate refusals", NULL };
 static const char *const W_MISSION_RECORD[] = { "Case", "Artifacts", "Name", NULL };
 static const char *const W_MISSION_OWNER[] = { "Target", "Token", "Operator", NULL };
@@ -383,6 +428,18 @@ static const char *const *expect_home(void)
     return s_home_expect;
 }
 
+/* Q780: the half of a state's expectation that says what that state does not draw. Kept beside expect_for so the two
+ * are chosen by the same condition and cannot describe different states. */
+static const char *const *absent_for(const char *name, const char *app)
+{
+    if (name && (strstr(name, "mission-caveat") || strstr(name, "mission-counts") ||
+                 strstr(name, "mission-record") || strstr(name, "mission-owner")))
+        return NULL;
+    if (!app || !app[0]) return NULL;
+    if (!strcmp(app, "mission")) return mission_state_absent();
+    return NULL;
+}
+
 static const char *const *expect_for(const char *name, const char *app)
 {
     if (name) {
@@ -414,7 +471,7 @@ static const char *const *expect_for(const char *name, const char *app)
     if (name && strstr(name, "mission-owner"))  return W_MISSION_OWNER;
     if (!app || !app[0]) return NULL;
     /* 04-mission-state, 04-mission-center and the launcher-reached page are the first page: the state of the device. */
-    if (!strcmp(app, "mission")) return W_MISSION_STATE;
+    if (!strcmp(app, "mission")) return mission_state_expect();
     if (!strcmp(app, "wifi")) return W_WIFI;
     if (!strcmp(app, "sensors")) return W_SENSORS;
     return NULL;
@@ -912,6 +969,11 @@ static void dump(const char *name)
         fprintf(j, ",\"expect\":[");
         const char *const *want = expect_for(name, hb_ui_current_app());
         for (int i = 0; want && want[i]; i++) fprintf(j, "%s\"%s\"", i ? "," : "", want[i]);
+        /* Q780: the strings this frame's state says are not drawn. A state's expectation that only lists what it
+         * draws lets the other state's sentence appear beside it and still pass. */
+        fprintf(j, "],\"expect_absent\":[");
+        const char *const *not_want = absent_for(name, hb_ui_current_app());
+        for (int i = 0; not_want && not_want[i]; i++) fprintf(j, "%s\"%s\"", i ? "," : "", not_want[i]);
         fprintf(j, "]}\n");
         fclose(j);
     }
