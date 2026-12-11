@@ -13,6 +13,7 @@
  * The framebuffer: `site/sim.js` reads it as four bytes per pixel, R then G then B. LVGL's 32-bit pixel here is a
  * uint32 0xAARRGGBB, so the module publishes a converted copy rather than a pointer into the harness's buffer. The
  * conversion is in one place, and it is the page's blit - not the shipped modules - that defines the order. */
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -27,6 +28,7 @@
 #include "hb_time.h"
 #include "hb_log.h"
 #include "hb_input_indev.h"
+#include "hb_hal.h"
 #include "stubs.h"
 
 #ifndef HB_SIM_BOARD
@@ -147,6 +149,14 @@ void qareen_hold(int ms)
 void qareen_user_key(int down)
 {
     hb_stub_rt_user_key(down != 0);
+    /* TEMPORARY PROBE (removed in the next commit): what the HAL hands the reader for a user-key press. */
+    {
+        hb_input_state_t st;
+        hb_hal_input_poll(&st);
+        printf("userkey|down=%d|key=%d|ticks=%d|pressed=%d|user_key=%d|user_key_edge=%d\n",
+               down, (int)st.key, (int)st.ticks, (int)st.pressed, (int)st.user_key, (int)st.user_key_edge);
+        fflush(stdout);
+    }
 }
 
 /* The tree this module was built from. A module that cannot name it cannot be checked against anything. */
