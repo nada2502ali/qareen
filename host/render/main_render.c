@@ -2077,6 +2077,124 @@ static void drive_probe(const char *scene)
     probe_group_line(scene);
 }
 
+/* Q704: what a page owes the page behind it.
+ *
+ * The owner's rule, written where every run has to answer it: a page placed on the active screen with a focused row in
+ * its own group must leave no focused object, and no member of its own, in the input group when it is left. A page that
+ * keeps one is a page the next screen inherits - the ring moves through something nobody can see, and the first press
+ * is eaten by the page behind.
+ *
+ * The check builds the shape itself, the way a page that draws itself on the screen root does, and then asks the two
+ * questions the eight refused scenes asked from the other end: is the ring back on the glass, and does the next
+ * application still open. Run against a real page as well, so the rule is asserted on the tree and not only on the
+ * fixture.
+ *
+ * A harness fixture, labelled as one: no app builds this page. */
+static int teardown_check(const char *real_app)
+{
+    const char *what = real_app ? real_app : "a page on the active screen with a focused row";
+    lv_group_t *g = hb_ui_group();
+    int fails = 0;
+    hb_ui_show_home();
+    settle(150);
+    /* The ring as it stands before the page opens. Anything in it afterwards that is not in this list is something the
+     * page left behind, whether the page meant to or not. */
+    lv_obj_t *was[64];
+    int nwas = 0;
+    if (g) {
+        for (uint32_t i = 0; i < lv_group_get_obj_count(g) && nwas < 64; i++) {
+            lv_obj_t *o = lv_group_get_obj_by_index(g, i);
+            if (o) was[nwas++] = o;
+        }
+    }
+    if (real_app) {
+        hb_ui_open_app(real_app);
+        settle(250);
+        if (strcmp(hb_ui_current_app(), real_app) != 0) {
+            printf("teardown '%s': the page did not open ('%s'), so the rule was not asserted on it\n",
+                   what, hb_ui_current_app());
+            return 0;
+        }
+    } else {
+        hb_ui_app_chrome_hide(true);
+        hb_ui_declare_back_place("footer");
+        lv_obj_t *pg = lv_obj_create(lv_screen_active());
+        lv_obj_remove_style_all(pg);
+        lv_obj_set_size(pg, lv_display_get_horizontal_resolution(NULL),
+                        lv_display_get_vertical_resolution(NULL));
+        lv_obj_clear_flag(pg, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_t *row = lv_obj_create(pg);
+        lv_obj_remove_style_all(row);
+        lv_obj_set_size(row, lv_pct(80), 18);
+        lv_obj_set_pos(row, 4, 40);
+        lv_obj_add_flag(row, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_t *l = lv_label_create(row);
+        lv_label_set_text(l, "A ROW OF ITS OWN");
+        if (g) { lv_group_add_obj(g, row); lv_group_focus_obj(row); }
+        settle(200);
+    }
+    /* Leave it the way a person does. */
+    hb_ui_back();
+    settle(250);
+    int left = 0;
+    if (g) {
+        for (uint32_t i = 0; i < lv_group_get_obj_count(g); i++) {
+            lv_obj_t *o = lv_group_get_obj_by_index(g, i);
+            if (!o) continue;
+            bool known = false;
+            for (int j = 0; j < nwas; j++) if (was[j] == o) { known = true; break; }
+            if (!known) left++;
+        }
+    }
+    lv_obj_t *f = g ? lv_group_get_focused(g) : NULL;
+    bool focus_was_known = false;
+    for (int j = 0; j < nwas; j++) if (was[j] == f) { focus_was_known = true; break; }
+    if (left) {
+        printf("FAIL teardown '%s': %d object(s) the page added are still in the ring after it was left\n", what, left);
+        fails++;
+    }
+    if (f && !focus_was_known) {
+        printf("FAIL teardown '%s': the focus is still on an object the page added\n", what);
+        fails++;
+    }
+    if (!f || !lv_obj_is_visible(f)) {
+        printf("FAIL teardown '%s': after the page was left the focus is %s\n", what,
+               f ? "on an object that is not on the glass" : "nowhere");
+        fails++;
+    }
+    /* The cost downstream, named on the page that causes it: the next page cannot open. */
+    hb_ui_open_app("terminal");
+    settle(250);
+    if (strcmp(hb_ui_current_app(), "terminal") != 0) {
+        printf("FAIL teardown '%s': the next page did not open after it ('%s')\n", what, hb_ui_current_app());
+        fails++;
+    }
+    if (!fails)
+        printf("teardown '%s': the ring is as it was (%d before, %u after), the focus is on the glass, and the next page opened\n",
+               what, nwas, (unsigned)(g ? lv_group_get_obj_count(g) : 0));
+    else
+        printf("teardown '%s': the ring held %d objects before the page and %u after it was left\n",
+               what, nwas, (unsigned)(g ? lv_group_get_obj_count(g) : 0));
+    hb_ui_show_home();
+    settle(100);
+    return fails;
+}
+
+/* Each rule is asserted in its own process, the way a scene is: the check presses back and opens another page, so it
+ * cannot share a ring with whatever ran before it and still say anything about the page it names. */
+static int teardown_run(const char *app)
+{
+    pid_t pid = fork();
+    if (pid == 0) {
+        const int f = teardown_check(app);
+        fflush(stdout);
+        _exit(f ? 1 : 0);
+    }
+    int st = 0;
+    waitpid(pid, &st, 0);
+    return (WIFEXITED(st) && WEXITSTATUS(st) == 0) ? 0 : 1;
+}
+
 int main(int argc, char **argv)
 {
     if (!check_binary_is_fresh()) return 3;
@@ -3264,6 +3382,12 @@ int main(int argc, char **argv)
     // "focus N": drive the launcher the way an encoder does - LVGL's own key
     // path, the same one the indev calls - so the frames prove that a person can
     // move the cursor and open an app, not merely that a tile was drawn.
+    /* Q704: the teardown rule on its own, for a run that asks only this question. */
+    if (argc > 1 && !strcmp(argv[1], "teardown")) {
+        int f = teardown_run("terminal") + teardown_run(NULL);
+        return f ? 1 : 0;
+    }
+
     if (argc > 1 && !strcmp(argv[1], "focus")) {
         int n = argc > 2 ? atoi(argv[2]) : 0;
         lv_group_t *g = hb_ui_group();
@@ -3420,6 +3544,9 @@ int main(int argc, char **argv)
             failed++;
         }
     }
+    /* Q704: every run answers the teardown rule, on a real page and on the shape itself. */
+    failed += teardown_run("terminal");
+    failed += teardown_run(NULL);
     if (failed) {
         fprintf(stderr, "scenes: %d of %zu failed\n", failed, sizeof(SCENES) / sizeof(SCENES[0]));
         return 1;
