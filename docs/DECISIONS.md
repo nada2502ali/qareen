@@ -4148,3 +4148,19 @@ now the requirement rather than a description of what it happens to do.
 
 A future module that would send a frame at someone does not get built. If someone asks for one, the answer is this
 paragraph, and the answer does not depend on how the request is framed.
+
+## 2026-12-11 - a branch is one fix or one screen, and it dies when it lands
+
+The repository reached eleven branches in a day, six of them merged and forgotten, and the owner went to look at it and
+found a week of work that existed in one sandbox and nowhere else. Two failures in one: branches nobody could name the
+purpose of, and work that lived only where nobody could fetch it.
+
+Ruled:
+
+- A branch exists for one fix or one screen. Its name says which: `fix/<row>`, `screen/<n>`, `harness/<what>`. A branch
+  that needs "and also" in its description is two branches.
+- It is deleted when it is merged. Merged and still present is the default state this rule exists to prevent.
+- Unmerged work lives no longer than a week without a register row saying what it is waiting for. `khawf/attack-foundation`
+  is the example that survived this long because nothing named it.
+- Work is pushed at every point where it would be reported, not at the end of a stretch. A sandbox is not durable and a
+  bundle that was never sent is a day of work with one copy.
