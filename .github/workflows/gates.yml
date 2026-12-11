@@ -96,12 +96,11 @@ jobs:
     # mutation number this project quoted before that came from a local run. The step below is the fix and
     # it is checked by the job actually running the tool.
     #
-    # Q655 asked for the score to rise before this became blocking. At 6bce6293 it is 100% on both targets
-    # measured locally - hb_token.c 22 of 22 killed with 12 equivalent and 26 that do not compile, hb_gate.h
-    # 4 of 4 with 1 equivalent - so the premise for the exemption is gone. It stays advisory until a run in
-    # which the tool executes comes back green: the first run that executed it failed, and a blocking job
-    # whose first real execution is also its first green is not evidence.
-    continue-on-error: true
+    # Q655 asked for the score to rise before this became blocking, and Q798 found that the job had never
+    # run the tool at all. It is blocking from 22405783, on the first run that measured anything:
+    # https://github.com/nada2502ali/qareen/actions/runs/48899631682 - mutation SUCCESS, both targets green,
+    # in the same run where host and cbmc were red. A job that is green because it did not run is what this
+    # exemption produced for a day, and an exemption is not needed by a job that measures.
     steps:
       - uses: actions/checkout@v5
       - name: the toolchain the mutation runner needs
