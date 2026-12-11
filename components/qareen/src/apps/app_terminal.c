@@ -185,19 +185,41 @@ static lv_obj_t *s_in;
  * page's own act rather than from a string in the source. */
 lv_obj_t *hb_app_terminal_input(void) { return s_in; }
 
-static void in_ready_cb(lv_event_t *e)
+/* What the field holds, run through the same dispatcher the chips use. Empty text runs nothing. */
+static bool run_field(lv_obj_t *ta)
 {
-    lv_obj_t *ta = lv_event_get_target(e);
     const char *txt = lv_textarea_get_text(ta);
-    if (txt && txt[0]) {
-        char name[32];
-        snprintf(name, sizeof name, "%s", txt);
-        /* A trailing space and its arguments are the command's business; the dispatcher matches the name. */
-        for (char *c = name; *c; c++) if (*c == ' ') { *c = 0; break; }
-        run(name);
-    }
-    lv_textarea_set_text(ta, "");
+    if (!txt || !txt[0]) return false;
+    char name[32];
+    snprintf(name, sizeof name, "%s", txt);
+    /* A trailing space and its arguments are the command's business; the dispatcher matches the name. */
+    for (char *c = name; *c; c++) if (*c == ' ') { *c = 0; break; }
+    run(name);
+    return true;
 }
+
+/* Q706: a press on the terminal did nothing, on every board, and the terminal is the page a person pokes at first.
+ * The ring rests on the input line - it has to, because that is where a character goes - and the field is editable,
+ * so LVGL's encoder path sends it PRESSED (lv_indev.c's LV_KEY_ENTER branch takes the editable case and presses) and a
+ * textarea with no keyboard behind it answers a press with nothing. On a keypad board the key reaches the field and
+ * the field sends READY on ENTER, but READY over an empty field cleared it and ran nothing: the same silence, reached
+ * by the other path. Both now end in the rule Q704 gave the app body: a press that has nothing to run hands the ring
+ * to the page's first action, and a press over a typed command runs it. */
+static void press_field(lv_obj_t *ta)
+{
+    if (run_field(ta)) { lv_textarea_set_text(ta, ""); return; }
+    /* An empty field runs the page's first action, which is the one chip on the bar: COMMANDS, whose own handler runs
+     * the help command through the same permission-checked dispatcher. Done as the action's effect rather than by
+     * handing the ring over, and that is a decision taken on evidence: the handoff was tried first and measured on the
+     * four boards, and it put the ring on the chip while the toolkit's own release then clicked it in the same press on
+     * a rotary board (one press, two effects), and on a keypad board the second press walked the ring past the chip and
+     * out of the app - a frame read "app terminal: page 'wifi'" after two presses. Running the action keeps the ring on
+     * the field, where a character goes, and still means a press is never silent. */
+    run("help");
+}
+
+static void in_press_cb(lv_event_t *e) { press_field(lv_event_get_target(e)); }
+static void in_ready_cb(lv_event_t *e) { press_field(lv_event_get_target(e)); }
 
 static lv_obj_t *view(lv_obj_t *parent)
 {
@@ -255,9 +277,13 @@ static lv_obj_t *view(lv_obj_t *parent)
     lv_obj_set_style_bg_opa(s_in, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_side(s_in, LV_BORDER_SIDE_BOTTOM, 0);
     lv_obj_add_event_cb(s_in, in_ready_cb, LV_EVENT_READY, NULL);
+    /* Q706: the rotary boards' press arrives as PRESSED, never as READY, so the same rule is installed for it. */
+    lv_obj_add_event_cb(s_in, in_press_cb, LV_EVENT_PRESSED, NULL);
     lv_group_add_obj(hb_ui_group(), s_in);
     s_buf[0] = 0;
-    out("QAREEN shell");
+    /* Q706: the opening line ends with a newline, because the next thing written to this buffer is whatever a press
+     * runs: the first frame after a press read "QAREEN shellcommands:", the page's own line glued to the command's. */
+    out("QAREEN shell\n");
     hb_app_body_fit(body);
     /* Focus last, after every other object that the panel and the bar add, and put the group in edit mode: a keypad
      * indev navigates a group by default and only hands characters to the focused object while the group is editing,
