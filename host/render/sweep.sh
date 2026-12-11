@@ -170,7 +170,7 @@ for b in $BOARDS; do
   # row its own state draws and that the other state's row is not on it. Neither state stands in for the other, and the
   # sweep no longer measures a provisioned device against an unprovisioned expectation.
   UB="$OUT/$b-unprovisioned"
-  rm -rf "$UB"; mkdir -p "$UB"
+  rm -rf "$UB"; mkdir -p "$UB/store"
   for s in $MISSION_SCENES; do
     if ! HB_FRAME_STATE=unprovisioned HB_STORAGE_ROOT="$UB/store" HB_BOARD=$b HB_FAKE_APS=1 HB_OUT_DIR="$UB" \
          env -u HB_IMAGE_BIN -u HB_FIXTURE_TRUST_PEM -u HB_FIXTURE_TRUST_FP -u HB_FIXTURE_TRUST_ID -u HB_TRUST_STATE \
