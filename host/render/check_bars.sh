@@ -44,7 +44,10 @@ for b in $BOARDS; do
         # the frame a device in that state really shows. Any other refusal is a failure.
         if ! err=$(HB_FRAME_STATE=unprovisioned HB_BOARD=$b HB_FAKE_APS=1 HB_OUT_DIR=$out/$b-$a ./render app "$a" 2>&1 >/dev/null); then
             last=$(printf '%s\n' "$err" | grep -v '^[[:space:]]*$' | tail -1)
-            case "$last" in
+            # Q777: the expected refusal is looked for in the whole of what the render said, not in one line of it. The
+            # page logs its own line first and the gate logs the reason second, so a match on the first line read a
+            # correct refusal as a defect - and a match on the last line missed it the moment the page's line moved.
+            case "$err" in
                 *"could not check the image it booted"*) expected=$((expected + 1)) ;;
                 *) refused=$((refused + 1)); printf 'FAIL %s app %s (unprovisioned): %s\n' "$b" "$a" "$last" ;;
             esac
