@@ -3469,10 +3469,25 @@ int main(int argc, char **argv)
         return 0;
     }
 
+    /* Q769: a caller that names a scene got the whole sweep. check_input_model.py runs "./render 07-settings" for each
+     * board and reads the frame; the name was ignored, all 32 scenes rendered, and the exit code carried whichever other
+     * scene failed - so the checker was told "the render for cardputer 07-settings exited 1" about a scene that had
+     * drawn correctly. A named scene now renders alone, and the sweep is what you get when no scene is named. */
+    const char *only = (argc > 1 && argv[1][0] != '-') ? argv[1] : NULL;
+    if (only) {
+        bool known = false;
+        for (size_t i = 0; i < sizeof(SCENES) / sizeof(SCENES[0]); i++)
+            if (!strcmp(SCENES[i].name, only)) { known = true; break; }
+        if (!known) {
+            fprintf(stderr, "render: no scene named %s; ./render scenes lists them\n", only);
+            return 2;
+        }
+    }
     // Each scene runs in its own process so a crash in one screen still leaves
     // the others rendered.
     int failed = 0;
     for (size_t i = 0; i < sizeof(SCENES) / sizeof(SCENES[0]); i++) {
+        if (only && strcmp(SCENES[i].name, only)) continue;
         pid_t pid = fork();
         if (pid == 0) {
             /* The knob has to be in the environment before the device state is read, and the harness reads it once
