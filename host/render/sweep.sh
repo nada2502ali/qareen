@@ -67,6 +67,9 @@ REQUIRED_SCENES="00-intro-1 00-intro-2 00-intro-3 00-intro-4 00-intro-fail 01-la
 03-defense-center 04-mission-center 04-mission-state 04-mission-counts 04-mission-record 04-mission-owner 04-mission-caveat 05-scope-denied 06-terminal 07-settings 08-capabilities
 08-capabilities-refused 08-capabilities-gated 10-csi-motion 05-refuse-register 05-refuse-image
 05-refuse-unverified 05-refuse-scope"
+# Q780: the mission screen's first page draws one sentence in each trust state. These are the scenes that carry it,
+# rendered twice below - once on the provisioned board and once with no key at all.
+MISSION_SCENES="04-mission-center 04-mission-state 04-mission-counts 04-mission-record 04-mission-owner 04-mission-caveat"
 for want in $REQUIRED_SCENES; do
   case " $SCENES " in
     *" $want "*) ;;
@@ -79,6 +82,21 @@ EXTRA="recovery lock"
 fail=0; n=0; utf8_skipped=0; short_total=0; rows_total=0; bar_total=0; nonapp_total=0
 OUT=${HB_SWEEP_OUT:-/tmp/hb-render}
 mkdir -p "$OUT"
+
+# Q777/Q780: a page that takes the radio is allowed only on a device that checked its own image, so a check that renders
+# such a page provisions the board it is measuring - that board's own manifest, through the binary that can verify. One
+# place, because a check that provisions one board and renders another measures a mismatch: the Q266 and fitnote checks
+# below inherited the last board's store and were refused on every board for that reason.
+provision_board() { # provision_board <board> <root>; exports the fixture for the renders that follow
+  rm -rf "$2"
+  prov_env=$(python3 ../tools/manifest_fixture.py --root "$2" --target "$1" 2>/dev/null) || return 1
+  export HB_STORAGE_ROOT="$2"
+  export HB_IMAGE_BIN="$2/fixture-image.bin"
+  export HB_FIXTURE_TRUST_PEM=$(printf '%s\n' "$prov_env" | sed -n 's/^HB_FIXTURE_TRUST_PEM=//p')
+  export HB_FIXTURE_TRUST_FP=$(printf '%s\n' "$prov_env" | sed -n 's/^HB_FIXTURE_TRUST_FP=//p')
+  export HB_FIXTURE_TRUST_ID=$(printf '%s\n' "$prov_env" | sed -n 's/^HB_FIXTURE_TRUST_ID=//p')
+  return 0
+}
 
 check() { # check <label> <layout> <ppm>
   n=$((n+1))
@@ -101,17 +119,14 @@ for b in $BOARDS; do
   # (Q732) - so the sweep was reporting the refusal as "a strip check refused this board's bar" on every board. The board
   # is provisioned with its own manifest through the binary that can verify, the same way the bars gate and the owner gate
   # provision theirs, so what the sweep measures is a device that has checked itself.
-  if [ -x ./render-crypto ]; then
-    prov_root=/tmp/hb-sweep-provisioned-$b
-    rm -rf "$prov_root"
-    prov_env=$(python3 ../tools/manifest_fixture.py --root "$prov_root" --target "$b" 2>/dev/null) || {
-      echo "FAIL $b: the fixture could not be planted, so no provisioned frame can be measured"; fail=$((fail+1)); continue; }
-    export HB_STORAGE_ROOT="$prov_root"
-    export HB_IMAGE_BIN="$prov_root/fixture-image.bin"
-    HB_FIXTURE_TRUST_PEM=$(printf '%s\n' "$prov_env" | sed -n 's/^HB_FIXTURE_TRUST_PEM=//p'); export HB_FIXTURE_TRUST_PEM
-    HB_FIXTURE_TRUST_FP=$(printf '%s\n' "$prov_env" | sed -n 's/^HB_FIXTURE_TRUST_FP=//p'); export HB_FIXTURE_TRUST_FP
-    HB_FIXTURE_TRUST_ID=$(printf '%s\n' "$prov_env" | sed -n 's/^HB_FIXTURE_TRUST_ID=//p'); export HB_FIXTURE_TRUST_ID
+  if [ -x ./render-crypto ] && ! provision_board "$b" "/tmp/hb-sweep-provisioned-$b"; then
+    echo "FAIL $b: the fixture could not be planted, so no provisioned frame can be measured"; fail=$((fail+1)); continue
   fi
+  # Q762/Q763: the frame says which device state it drew, so a checker never has to guess it from the frame's contents.
+  # Provisioned here means the board holds a manifest and a key it checked; the mission pass below says unprovisioned
+  # for the same scenes on the same board.
+  frame_state=unprovisioned
+  [ -x ./render-crypto ] && frame_state=provisioned-fixture
   man=../../components/qareen/boards/manifests/$b.json
   BOARD_ID=$b
   if ! grep -qE '"width": *"[1-9]' "$man" 2>/dev/null || ! grep -qE '"height": *"[1-9]' "$man" 2>/dev/null; then
@@ -141,13 +156,31 @@ for b in $BOARDS; do
   fi
   rm -f "$BO"/*.layout "$BO"/*.ppm "$BO"/frames.txt
   before=$n
-  if ! HB_BOARD=$b HB_FAKE_APS=1 HB_OUT_DIR="$BO" "$RENDER" >/dev/null 2>&1; then
+  if ! HB_FRAME_STATE=$frame_state HB_BOARD=$b HB_FAKE_APS=1 HB_OUT_DIR="$BO" "$RENDER" >/dev/null 2>&1; then
     echo "FAIL $b: render exited non-zero"; fail=$((fail+1)); continue
   fi
   for s in $SCENES; do
     if [ ! -e ""$BO"/$s.layout" ]; then
       echo "FAIL $b: scene $s wrote no frame"; fail=$((fail+1))
     fi
+  done
+  # Q780: the mission first page is the page a person opens to see whether their device checked itself, and it draws one
+  # sentence in each trust state - the unprovisioned one, or the key the device trusts. The board above was provisioned,
+  # so these scenes are rendered a second time with no key at all, into a store of their own, and each frame asserts the
+  # row its own state draws and that the other state's row is not on it. Neither state stands in for the other, and the
+  # sweep no longer measures a provisioned device against an unprovisioned expectation.
+  UB="$OUT/$b-unprovisioned"
+  rm -rf "$UB"; mkdir -p "$UB"
+  for s in $MISSION_SCENES; do
+    if ! HB_FRAME_STATE=unprovisioned HB_STORAGE_ROOT="$UB/store" HB_BOARD=$b HB_FAKE_APS=1 HB_OUT_DIR="$UB" \
+         env -u HB_IMAGE_BIN -u HB_FIXTURE_TRUST_PEM -u HB_FIXTURE_TRUST_FP -u HB_FIXTURE_TRUST_ID -u HB_TRUST_STATE \
+         "$RENDER" "$s" >/dev/null 2>&1; then
+      echo "FAIL $b $s (no key): render exited non-zero"; fail=$((fail+1)); continue
+    fi
+    if [ ! -e "$UB/$s.layout" ]; then
+      echo "FAIL $b $s (no key): wrote no frame"; fail=$((fail+1)); continue
+    fi
+    check "$b $s (no key)" "$UB/$s.layout" "$UB/$s.ppm"
   done
   # This regression needs the framebuffer, not the renderer's description of its widgets.
   if ! python3 check_strip.py "$BO"/01-launcher.ppm; then
@@ -450,6 +483,9 @@ for b in $BOARDS; do
     continue
   fi
   n=$((n+1))
+  if [ -x ./render-crypto ] && ! provision_board "$b" "/tmp/hb-q266-prov-$b"; then
+    echo "FAIL $b: Q266 closed the fixture could not be planted"; fail=$((fail+1)); continue
+  fi
   if ! HB_BOARD=$b HB_STRIP_NO_SIM=1 HB_OUT_DIR=/tmp/hb-q266 "$RENDER" 03-defense-center >/dev/null 2>&1; then
     echo "FAIL $b: Q266 closed the device-state bar frame was refused"; fail=$((fail+1)); continue
   fi
@@ -516,6 +552,9 @@ for b in $BOARDS; do
   # Q291: app wifi carries no note of its own on any board (scroll 0, no bar, no label cut, no lost source), so
   # the forced note is the only note on the frame. On app mission the old fixture proved nothing about the
   # forcing path: the page carried a note without the knob.
+  if [ -x ./render-crypto ] && ! provision_board "$b" "/tmp/hb-fitnote-prov-$b"; then
+    echo "FAIL $b fitnote: the fixture could not be planted"; fail=$((fail+1)); continue
+  fi
   if ! HB_OUT_DIR=/tmp/hb-fitnote HB_BOARD=$b HB_FIT_FORCE="BAR 12PX" "$RENDER" app wifi >/dev/null 2>&1; then
     echo "FAIL $b fitnote: render exited non-zero"; fail=$((fail+1)); continue
   fi
