@@ -1154,6 +1154,10 @@ def tree_is_clean(tree):
 
 
 def main():
+    # Q716, one layer down: this checker prints a line per control as it holds, and piped to a file those lines sat in
+    # a buffer - a run that exited 2 saying the tree was dirty reached its reader as an exit code with no sentence at
+    # all. Every line is out as it happens, so a cut-short or refusing run leaves the reading it made.
+    sys.stdout.reconfigure(line_buffering=True)
     if len(sys.argv) < 2 or not os.path.isdir(sys.argv[1]):
         sys.exit("usage: negative_controls.py <tree> [--list]")
     tree = pathlib.Path(sys.argv[1]).resolve()
