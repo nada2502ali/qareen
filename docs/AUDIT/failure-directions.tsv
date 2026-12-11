@@ -8,7 +8,7 @@ S03	config	hb_config_get_str@components/qareen/src/core/hb_config.c	key absent o
 S04	lock	hb_lock_is_set@components/qareen/src/core/hb_lock.c	PIN store unreadable	deny	Q735	unreadable is its own state: the device asks for a PIN it cannot check rather than opening, and says so
 S05	trust	hb_trust_fingerprint@components/qareen/src/core/hb_trust.c	trust store unreadable	deny		an empty fingerprint trusts nothing
 S06	gate	hb_gate_eval@components/qareen/src/core/hb_gate.h	boot state UNVERIFIABLE	deny		"could not check the image" refuses
-S07	gate	hb_gate_eval@components/qareen/src/core/hb_gate.h	no manifest at all (ABSENT)	allow	Q732	a board with nothing to check is allowed where a board that could not check is refused
+S07	gate	hb_gate_eval@components/qareen/src/core/hb_gate.h	no manifest at all (ABSENT)	deny	Q732	a board that carries no manifest cannot prove what it runs either, and it is refused on the same line
 S08	gate	hb_gate_eval@components/qareen/src/core/hb_gate.h	the authorisation could not be recorded	deny		HB_GATE_REFUSED_UNRECORDED
 S09	manifest	hb_boot_trust_check@components/qareen/src/core/hb_boottrust_card.c	no running-image digest	unmeasured	Q553	both call sites pass NULL, so the honest verdict is unmeasured
 S10	manifest	hb_boot_trust_check@components/qareen/src/core/hb_boottrust_card.c	storage not mounted, manifest unread	unmeasured	Q96	UNCHECKED, which the gate allows - the same inversion as S07 and it is Q96's open policy question

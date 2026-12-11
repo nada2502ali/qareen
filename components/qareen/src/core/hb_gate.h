@@ -337,6 +337,11 @@ static inline hb_gate_decision_t hb_gate_eval(hb_effect_t e, const hb_gate_input
      * gated effects stay refused either way, and the boot page is where the
      * difference between "wrong" and "cannot check" is told to the person. */
     if (in->boot == HB_BOOT_REFUSED) return HB_GATE_REFUSED_IMAGE;
+    /* Q732: a board with no manifest used to be allowed where a board that could not check its image was refused - the
+     * unknown sorted as safer than the known, which is the inversion this gate exists to prevent. A board that carries no
+     * manifest cannot prove what it runs either, and it is refused on the same line. A development board that needs gated
+     * effects gets a provisioned manifest; it does not get a hole. */
+    if (in->boot == HB_BOOT_ABSENT) return HB_GATE_REFUSED_IMAGE_UNVERIFIED;
     if (in->boot == HB_BOOT_UNVERIFIABLE) return HB_GATE_REFUSED_IMAGE_UNVERIFIED;
 
     /* Q353 closed: the authority the caller offers has to be one this effect accepts, and the accepted set is
