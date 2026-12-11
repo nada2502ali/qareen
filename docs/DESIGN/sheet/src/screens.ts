@@ -587,6 +587,20 @@ export const screens: Screen[] = [
     n: 22, name: 'Console', crumb: 'QAREEN > SYSTEM > TERMINAL', title: 'TYPE A COMMAND', back: true,
     scope: 'NO SCOPE', scopeOn: false, clock: '09:18', batt: 77, field: 'none',
     note: 'The transcript on this page is the shell own output, not a session written for the drawing: help prints the seven commands the dispatcher carries - help, status, apps, hw, radio, scope, logs - and the page prints the help text at open rather than running the command, because a run writes an evidence record and a log line, and a frame that logs is a frame hiding something - the run happens when the operator presses, and that one is recorded. The sheet used to draw RUN radio and RUN verify with a case id under them; verify, claims, lock and time are commands nobody has written, so they came off the page and into the terminal system row where a first command set is designed and permissioned before it is drawn. The row at the bottom is the one control and it says what it does: a turn moves the selection and names it, a press runs it. No identifier from a command is printed here - the scope and logs commands print token ids and tags, and those need the copy rule applied before they are drawn on a page. The sheet names this page SYSTEM and TERMINAL; the tree files the app as SHELL, which is a change of name and of route that this line records. The footer cells on this drawing carry a leading glyph each; the tree draws none, and that is the ruling rather than a gap - HOLD, PRESS and TURN already name the gesture in words, and on a 170 px panel a leading icon per cell spends width the label needs. The status bar here shows 04:18; the tree draws the clock in that slot and prints --:-- when the frame has no time source, so this drawing is a device with a clock and the tree is a frame without one. The type in this drawing is smaller than the type the page draws: the face the tree draws is the real one, so where this drawing is smaller the drawing is what is wrong, and it is corrected here rather than the page being shrunk to match it.',
+    /* Q710: every difference between this drawing and the page, one line each, with the ruling that allows it.
+     * A band whose difference is not named here is a defect, and check_sheet.py fails it whatever its percentage. */
+    diffs: [
+      { band: 'title', what: 'the title and the breadcrumb are larger on the page than in this drawing',
+        ruling: 'the page draws the real type; the drawing is smaller than the real type, so the drawing is what is wrong' },
+      { band: 'footer', what: 'each cell has a leading glyph in this drawing and none on the page',
+        ruling: 'the words already name the gesture, and a leading icon per cell costs a 170 px panel the width the label needs' },
+      { band: 'body', what: 'the help line wraps to two rows here and fits one in this drawing',
+        ruling: 'the same cause as the title: the real type is larger, so the line is longer than the drawing has room for' },
+      { band: 'header', what: 'this drawing prints 04:18 and a frame with no time source prints --:--',
+        ruling: 'a state difference, not a design one: the same page draws the time when it has a clock' },
+      { band: 'header', what: 'the strip rule is 2 px lower on the page than in this drawing, across the full width',
+        ruling: 'not yet explained: the strip is measured from the panel, and the drawing from a mock' },
+    ],
     body: {
       k: 'console',
       lines: [

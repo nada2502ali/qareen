@@ -52,7 +52,10 @@ def main():
     ap.add_argument("--sheet", required=True)
     ap.add_argument("--bands", default="header:0-24,title:24-50,body:50-296,footer:296-320")
     ap.add_argument("--tol", type=int, default=3)
-    ap.add_argument("--pct", type=float, default=20.0)
+    ap.add_argument("--pct", type=float, default=20.0, help="diagnostic only; the gate is the named differences")
+    ap.add_argument("--screens", help="screens.ts, to read the named differences beside the screen")
+    ap.add_argument("--n", type=int, help="the screen number whose named differences apply")
+    ap.add_argument("--noise", type=float, default=1.0, help="a band with no named difference must be at or below this")
     a = ap.parse_args()
     f = load(a.frame); s = load(a.sheet)
     if f.size != s.size:
@@ -61,7 +64,24 @@ def main():
     fp, sp = f.load(), s.load()
     fbg = bg_of(f)
     sbg = bg_of(s)
+    named = {}
+    unexplained_bands = set()
+    if a.screens and a.n is not None:
+        txt = open(a.screens, encoding="utf-8").read()
+        start = txt.index(f"n: {a.n},")
+        end = txt.index("\n  },", start)
+        seg = txt[start:end]
+        import re
+        for m in re.finditer(r"band:\s*'([^']+)'[^}]*ruling:\s*'([^']*)'", seg):
+            band = m.group(1)
+            # One unexplained difference in a band is enough: the band does not pass because its other entries do.
+            if "not yet explained" in m.group(2):
+                named.pop(band, None)
+                unexplained_bands.add(band)
+            elif band not in unexplained_bands:
+                named[band] = True
     out = 0
+    unexplained = 0
     for band in a.bands.split(","):
         name, rng = band.split(":")
         y1, y2 = (int(v) for v in rng.split("-"))
@@ -77,12 +97,16 @@ def main():
         off = None
         if fi[0] is not None and si[0] is not None:
             off = fi[0] - si[0]
-        ok = share <= a.pct and (off is None or abs(off) <= a.tol)
+        explained = name in named
+        ok = explained or share <= a.noise
         if not ok:
             out += 1
+            if not explained:
+                unexplained += 1
         print(f"sheet {name}: {share:5.1f}% pixels differ, ink starts frame {fi[0]} sheet {si[0]}"
-              f"{'' if off is None else f' (off {off:+d} px)'} - {'within' if ok else 'OUT'}")
-    print(f"sheet: {len(a.bands.split(','))} band(s), {len(a.bands.split(',')) - out} within tolerance, {out} out")
+              f"{'' if off is None else f' (off {off:+d} px)'} - "
+              f"{'named' if explained else ('noise' if ok else 'UNEXPLAINED')}")
+    print(f"sheet: {len(a.bands.split(','))} band(s), {unexplained} unexplained")
     return 1 if out else 0
 
 if __name__ == "__main__":
