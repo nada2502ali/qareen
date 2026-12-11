@@ -265,13 +265,9 @@ static void encoder_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
          * launcher that opened the tile under the ring three seconds after the back gesture, and on a page it pressed
          * whatever held focus behind the page change. The press is taken back here: the switch is reported up, and the
          * indev is told to wait for the real release so LVGL sends no CLICKED for a press it no longer owns. */
-        /* lv_indev_reset drops the object the indev has pressed and the press it was timing, so the release that
-         * follows finds nothing to click; wait_release keeps it from picking up anything else until the switch is
-         * really up. Reporting the switch as released is what makes the rest of this press a non-event. */
-        lv_indev_reset(indev, NULL);
-        lv_indev_wait_release(indev);
         data->state = LV_INDEV_STATE_RELEASED;
         data->continue_reading = false;
+        lv_indev_wait_release(indev);
     }
 #ifdef HB_HOST_BUILD
     if (data->state == LV_INDEV_STATE_PRESSED) s_last_enc_state = 1;
