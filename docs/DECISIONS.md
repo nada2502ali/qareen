@@ -4135,3 +4135,16 @@ with no user on main is a second copy waiting to drift.
 
 Ruled: a definition lives where its caller lives. When the callers gate is red, the answer is one of those two, never a
 placeholder call and never an entry on a baseline list.
+
+## 2026-12-11 - no offensive capability, ever
+
+The owner's answer, after asking whether the device has a firewall and hearing that it does not: the countermeasures are
+defence, defence stays, and the firmware is not something that attacks - it watches and defends.
+
+Ruled, as a standing rule rather than a preference: this firmware never sends a frame at a target. No deauth injection, no
+jamming, no beacon flooding, no association attacks, nothing that transmits for the purpose of affecting another device.
+The detection modules count, draw and record what they see and never transmit in response - the defence app's own shape is
+now the requirement rather than a description of what it happens to do.
+
+A future module that would send a frame at someone does not get built. If someone asks for one, the answer is this
+paragraph, and the answer does not depend on how the request is framed.
