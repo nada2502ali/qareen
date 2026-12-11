@@ -1,0 +1,247 @@
+[
+ {
+  "n": 1,
+  "name": "Start-up check",
+  "scene": "00-intro-fail",
+  "basis": "boot screen, failing state",
+  "confident": true
+ },
+ {
+  "n": 2,
+  "name": "Launcher, page 1 of 4",
+  "scene": "01-launcher",
+  "basis": "launcher",
+  "confident": true
+ },
+ {
+  "n": 3,
+  "name": "Launcher, page 2 of 4",
+  "scene": null,
+  "basis": "no scene draws launcher page 2",
+  "confident": false
+ },
+ {
+  "n": 4,
+  "name": "Launcher, page 3 of 4",
+  "scene": null,
+  "basis": "no scene draws launcher page 3",
+  "confident": false
+ },
+ {
+  "n": 5,
+  "name": "Launcher, page 4 of 4",
+  "scene": null,
+  "basis": "no scene draws launcher page 4",
+  "confident": false
+ },
+ {
+  "n": 6,
+  "name": "Wi-Fi: networks found",
+  "scene": "app-wifi-results",
+  "basis": "wifi page with results",
+  "confident": true
+ },
+ {
+  "n": 7,
+  "name": "BLE: advertisers nearby",
+  "scene": "app-ble",
+  "basis": "ble page",
+  "confident": true
+ },
+ {
+  "n": 8,
+  "name": "Sub-GHz: the band and the rule",
+  "scene": "app-subghz",
+  "basis": "subghz page",
+  "confident": true
+ },
+ {
+  "n": 9,
+  "name": "Sub-GHz: tuned to 433",
+  "scene": "app-subghz",
+  "basis": "same page, tuned state: no separate scene",
+  "confident": false
+ },
+ {
+  "n": 10,
+  "name": "NFC: the reader and what it cannot",
+  "scene": "app-nfc",
+  "basis": "nfc page",
+  "confident": true
+ },
+ {
+  "n": 11,
+  "name": "Infrared: a code to send",
+  "scene": "app-ir",
+  "basis": "ir page",
+  "confident": true
+ },
+ {
+  "n": 12,
+  "name": "Pins: what is claimed",
+  "scene": "app-gpio",
+  "basis": "gpio page",
+  "confident": true
+ },
+ {
+  "n": 13,
+  "name": "Sensors: what answers on the bus",
+  "scene": "app-sensors",
+  "basis": "sensors page",
+  "confident": true
+ },
+ {
+  "n": 14,
+  "name": "Defence: what the watch runs",
+  "scene": "03-defense-center",
+  "basis": "defense page",
+  "confident": true
+ },
+ {
+  "n": 15,
+  "name": "Movement from Wi-Fi echoes",
+  "scene": "10-csi-motion",
+  "basis": "csi page",
+  "confident": true
+ },
+ {
+  "n": 16,
+  "name": "What the board reports",
+  "scene": "app-monitor",
+  "basis": "monitor page - proposed, the name does not settle it",
+  "confident": false
+ },
+ {
+  "n": 17,
+  "name": "Confirm",
+  "scene": null,
+  "basis": "no surface in the tree",
+  "confident": false
+ },
+ {
+  "n": 18,
+  "name": "Stopped",
+  "scene": null,
+  "basis": "no surface in the tree",
+  "confident": false
+ },
+ {
+  "n": 19,
+  "name": "Asset recon: a target against the",
+  "scene": "app-recon",
+  "basis": "recon page",
+  "confident": true
+ },
+ {
+  "n": 20,
+  "name": "Files: the volume it is on",
+  "scene": "app-files",
+  "basis": "files page",
+  "confident": true
+ },
+ {
+  "n": 21,
+  "name": "What got written",
+  "scene": "app-logs",
+  "basis": "proposed: the log page, not settled by the name",
+  "confident": false
+ },
+ {
+  "n": 22,
+  "name": "Console",
+  "scene": "06-terminal",
+  "basis": "terminal page",
+  "confident": true
+ },
+ {
+  "n": 23,
+  "name": "Settings",
+  "scene": "07-settings",
+  "basis": "settings page",
+  "confident": true
+ },
+ {
+  "n": 24,
+  "name": "Lock",
+  "scene": "lock",
+  "basis": "lock page",
+  "confident": true
+ },
+ {
+  "n": 25,
+  "name": "Trust a key",
+  "scene": null,
+  "basis": "no scene draws a trust-key page",
+  "confident": false
+ },
+ {
+  "n": 26,
+  "name": "A different key",
+  "scene": null,
+  "basis": "proposed: app-settings draws a key row; not settled",
+  "confident": false
+ },
+ {
+  "n": 27,
+  "name": "The permit",
+  "scene": null,
+  "basis": "no scene draws a permit page",
+  "confident": false
+ },
+ {
+  "n": 28,
+  "name": "The logbook",
+  "scene": "app-logs",
+  "basis": "proposed: the log page",
+  "confident": false
+ },
+ {
+  "n": 29,
+  "name": "Who may write",
+  "scene": "08-capabilities",
+  "basis": "proposed: the capabilities list",
+  "confident": false
+ },
+ {
+  "n": 30,
+  "name": "Wrong PIN",
+  "scene": "lockset-entry",
+  "basis": "the lock's keypad entry",
+  "confident": true
+ },
+ {
+  "n": 31,
+  "name": "Is the software untouched",
+  "scene": "recovery-verified",
+  "basis": "proposed: the recovery verification",
+  "confident": false
+ },
+ {
+  "n": 32,
+  "name": "The claims register",
+  "scene": "08-capabilities",
+  "basis": "proposed: the capabilities list",
+  "confident": false
+ },
+ {
+  "n": 33,
+  "name": "About",
+  "scene": null,
+  "basis": "no scene draws an about page",
+  "confident": false
+ },
+ {
+  "n": 34,
+  "name": "Radio busy",
+  "scene": null,
+  "basis": "no scene draws it",
+  "confident": false
+ },
+ {
+  "n": 35,
+  "name": "Board and modules",
+  "scene": null,
+  "basis": "proposed: app-settings shows a board row; not settled",
+  "confident": false
+ }
+]
