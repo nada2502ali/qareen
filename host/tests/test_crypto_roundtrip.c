@@ -1,3 +1,6 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 // deps: ../../components/qareen/src/core/hb_crypto.c ../../components/qareen/src/core/hb_log.c
 // libs: mbedcrypto
 // The signer and the verifier must agree, and until this suite existed nothing checked that they do: the fixture's
@@ -27,11 +30,17 @@ const char *hb_hal_storage_root(void) { return "/tmp/hb-crypto-roundtrip-card"; 
 
 static int s_fail;
 
-static const char *TEST_KEY_PRIVATE =
-    "-----BEGIN EC PRIVATE KEY-----\nMHcCAQEEICh2WSI9wD2C+UGLI852XRNosGA1rgon5aW0uek37bmNoAoGCCqGSM49\nAwEHoUQDQgAEQJ72g7eYWS/gCg8Nso13t+Zg5swbPQtftcf0c3uJj5KlcoFn82Kr\nd5U2bzrXkASnxQ+enhpVnZ6KwZGqR4KnzA==\n-----END EC PRIVATE KEY-----\n";
+/* Q764: the key is the one the tree already carries and that test_crypto signs with, read from the fixtures
+ * directory rather than typed into this file. The first version embedded a PEM by hand and the signer refused it, and
+ * because hb_crypto_sign answered one code for "the key will not parse" and "the signature will not be made" there was
+ * no way to tell which. Reading the file removes the transcription; the public half is the development key the build
+ * carries, which is the pair test_crypto already proves agrees. */
+#include "hb_keys.h"
 
-static const char *TEST_KEY_PUBLIC =
-    "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE3Hv3h+vVYC9xekBoJsYwdsvFf7aI\nu3Q+jFyWuumNaHdrlU3mSxXwGplxpfUbk7YmfM/eFkZ6djg4/g5grN6H8Q==\n-----END PUBLIC KEY-----\n";
+static char s_priv[2048];
+static const char *TEST_KEY_PRIVATE = s_priv;
+
+static const char *TEST_KEY_PUBLIC = HB_KEY_MANIFEST_DEV_PEM;
 
 #define TEST_KEY_ID 1u
 
@@ -43,10 +52,40 @@ static const char *test_key_source(uint32_t *key_id)
 
 int main(void)
 {
+    {
+        /* The suite runs from host/render, so the fixtures are "../tests/fixtures" (what test_crypto uses);
+         * the tree-relative path is tried second so the same binary works from either directory. */
+        const char *dir = getenv("HB_FIXTURES");
+        char path[512];
+        FILE *f = NULL;
+        if (dir && dir[0]) {
+            snprintf(path, sizeof path, "%s/test-only-manifest-signing.key.pem", dir);
+            f = fopen(path, "rb");
+        }
+        if (f == NULL) {
+            snprintf(path, sizeof path, "../tests/fixtures/test-only-manifest-signing.key.pem");
+            f = fopen(path, "rb");
+        }
+        if (f == NULL) {
+            snprintf(path, sizeof path, "host/tests/fixtures/test-only-manifest-signing.key.pem");
+            f = fopen(path, "rb");
+        }
+        size_t n = f ? fread(s_priv, 1, sizeof s_priv - 1, f) : 0;
+        if (f) fclose(f);
+        if (n == 0) {
+            printf("FAIL could not read %s: the suite will not invent a key\n", path);
+            printf("test_crypto_roundtrip: 1 failed\n");
+            return 1;
+        }
+        s_priv[n] = 0;
+    }
     const char *msg = "a manifest, in bytes, signed once and verified once";
     const size_t len = strlen(msg);
     uint8_t sig[128];
-    size_t siglen = 0;
+    /* mbedtls_pk_sign reads *siglen as the size of the buffer it is given, so it is the capacity on the way in and
+     * the length on the way out. Starting at 0 told the signer it had nowhere to write, and the signer said so as
+     * "the signature could not be made" - which is the code doing its job, on a bug in this file. */
+    size_t siglen = sizeof sig;
 
     hb_crypto_set_key_source(test_key_source);
 
