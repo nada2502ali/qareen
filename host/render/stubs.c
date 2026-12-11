@@ -534,25 +534,6 @@ hb_result_t hb_crypto_verify_msg(const void *msg, size_t len, const uint8_t *sig
 }
 #endif
 
-#ifndef HB_HOST_CRYPTO
-// hb_trust.c links into the plain harness so the first-use screen can be rendered, and it needs a
-// hash for a fingerprint and the seam its verifiers read. Neither exists without a crypto stack.
-// The hash is deterministic, so a frame is stable, and a fingerprint drawn from this stub is a
-// fixture rather than a digest of a key: the harness badge on the frame says so.
-hb_result_t hb_sha256(const void *data, size_t len, uint8_t out[32])
-{
-    const uint8_t *p = (const uint8_t *)data;
-    uint32_t acc = 2166136261u;
-    for (size_t i = 0; i < len; i++) { acc ^= p[i]; acc *= 16777619u; }
-    for (int i = 0; i < 32; i++) { out[i] = (uint8_t)(acc >> ((i % 4) * 8)); acc = acc * 1664525u + 1013904223u; }
-    return HB_OK;
-}
-
-void hb_crypto_set_key_source(const char *(*src)(uint32_t *key_id))
-{
-    (void)src;
-}
-#endif
 
 /* Q586 closed: presence, as the harness's own state. The gate branches on it - a presence effect is allowed only when
  * the device can prove presence - so the harness has to be able to enter that state rather than be told the
