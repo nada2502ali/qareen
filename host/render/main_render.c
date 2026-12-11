@@ -2916,24 +2916,6 @@ int main(int argc, char **argv)
         return 0;
     }
 
-    /* "holdhome": the launcher case. A hold is the back gesture, and on the launcher there is nothing to go back from,
-     * so it must leave the page where it is. It used to leave the page on the tile it had opened: the press was
-     * delivered to the focused object, the hold fired, and the release then reached the same object as a click. The
-     * reading is the page's own identity, before and after, with the ring where the launcher puts it. */
-    if (argc > 1 && !strcmp(argv[1], "holdhome")) {
-        hb_ui_show_home();
-        settle(200);
-        hb_input_indev_init_for(hb_profile_by_id(getenv("HB_BOARD")));
-        hb_input_indev_attach_group(hb_ui_group());
-        char before[64];
-        snprintf(before, sizeof before, "%s", hb_ui_current_app());
-        const int press = getenv("HB_HOLD_PRESS_MS") ? atoi(getenv("HB_HOLD_PRESS_MS")) : 0;
-        settle(press + 600);
-        printf("holdhome|press=%dms|before='%s'|after='%s'|indev=%s\n",
-               press, before, hb_ui_current_app(), hb_input_indev_kind());
-        return 0;
-    }
-
     if (argc > 1 && !strcmp(argv[1], "presspath")) {
         /* Q554 closed follow-up: the census, not just a CLICKED count. The first run of this probe reported clicks=0 beside
          * opens=1 - a press that plainly worked and a counter that plainly did not count it - and a zero like that

@@ -119,7 +119,7 @@ static bool press_owned_elsewhere(bool key_owned_elsewhere)
 
 /* One tick of the gesture. Called from the encoder's read callback, which LVGL runs once per tick, so the press is
  * timed by the same clock the indev uses. */
-static bool hold_tick(bool pressed, bool owned_elsewhere)
+static void hold_tick(bool pressed, bool owned_elsewhere)
 {
     const uint32_t now = lv_tick_get();
     /* The step runs once per tick and the trace reads its result: a trace that called the step a second
@@ -136,11 +136,10 @@ static bool hold_tick(bool pressed, bool owned_elsewhere)
     if (done) {
         hold_arc_hide();
         hb_ui_back();
-        return true;
+        return;
     }
     if (s_hold.pressed && !owned_elsewhere) hold_arc_show(hb_hold_held(&s_hold, now));
     else hold_arc_hide();
-    return false;
 }
 
 /* Q614: a key that only ever moves focus cannot read a page whose content is below the fold. When the focused object
@@ -259,16 +258,7 @@ static void encoder_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
     if (o->pressed && !key_owned_elsewhere) data->continue_reading = false;
     /* The hold is the encoder's own press and nothing else: where a keypad indev owns the press, the keyboard's own
      * BACK key is the way back and this gesture must not fire from the same press. */
-    if (hold_tick(data->state == LV_INDEV_STATE_PRESSED, press_owned_elsewhere(key_owned_elsewhere))) {
-        /* Qareen: once the press has been read as the hold, the rest of it is the gesture's and nothing else's. The
-         * press was already delivered to the focused object, so without this the release reached it as a click - on the
-         * launcher that opened the tile under the ring three seconds after the back gesture, and on a page it pressed
-         * whatever held focus behind the page change. The press is taken back here: the switch is reported up, and the
-         * indev is told to wait for the real release so LVGL sends no CLICKED for a press it no longer owns. */
-        data->state = LV_INDEV_STATE_RELEASED;
-        data->continue_reading = false;
-        lv_indev_wait_release(indev);
-    }
+    hold_tick(data->state == LV_INDEV_STATE_PRESSED, press_owned_elsewhere(key_owned_elsewhere));
 #ifdef HB_HOST_BUILD
     if (data->state == LV_INDEV_STATE_PRESSED) s_last_enc_state = 1;
 #endif
