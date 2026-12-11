@@ -72,12 +72,17 @@ jobs:
   mutation:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # Q655: advisory, not blocking, and the reason is a number rather than a preference. hb_gate.h is
-    # green (4 of 4 killed). hb_token.c is not: 24 of 34 measurable mutants survive, score 29%, because
-    # test_token.c checks the decisions the verifier reaches and barely observes what it prints or which
-    # branch it took. A blocking gate that is red on arrival is a gate people learn to ignore - the
-    # target's own comment says so - so this job reports while Q655 is open, and it goes back to blocking
-    # when the token suite can tell a changed verifier from the original.
+    # Q798: this job never measured anything. `pip3 install --user` puts the mutate script in
+    # ~/.local/bin, which Actions does not put on PATH, so the target's own guard fired - "universalmutator
+    # is not installed ... this is not a pass" - and the job failed two seconds after it started. Every
+    # mutation number this project quoted before that came from a local run. The step below is the fix and
+    # it is checked by the job actually running the tool.
+    #
+    # Q655 asked for the score to rise before this became blocking. At 6bce6293 it is 100% on both targets
+    # measured locally - hb_token.c 22 of 22 killed with 12 equivalent and 26 that do not compile, hb_gate.h
+    # 4 of 4 with 1 equivalent - so the premise for the exemption is gone. It stays advisory for exactly one
+    # run: this is the first run in which the tool executes at all, and a blocking job whose first real
+    # execution is also its first green is not evidence. It goes blocking in the commit after that run.
     continue-on-error: true
     steps:
       - uses: actions/checkout@v5
@@ -86,13 +91,12 @@ jobs:
       # reachable from nothing, so no score it produced could be dated. It is slow, so it lives here and not in
       # the fast set; `make mutation` is the same command locally and records the commit it ran against.
       - run: pip3 install --user universalmutator
-      # Q663: this job is expected RED and has never been green. Two reasons, both live: the mutation
-      # runner needs universalmutator and the baseline build has failed on recent commits, and the score it
-      # would print is 29% on hb_token.c (Q655) - the suite that decides whether a token authorises an
-      # effect cannot tell most changed verifiers from the original. It stays non-blocking because a
-      # blocking check at 29% would be a check nobody could land past, and it stays in the file because
-      # deleting it would make the number invisible. It becomes blocking when Q655 closes. If you are
-      # reading a red X here, that is this comment and not a regression.
+      # The script lands in ~/.local/bin, which is not on PATH in this image: the target's guard then
+      # reports the tool missing and the job fails without mutating a line.
+      - run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      # Q663's comment stood here and pre-excused a red X on the grounds that the job had never been green.
+      # That was true and it was the wrong thing to write down: the job had never been green because it had
+      # never run the tool, and a note telling a reader to ignore the X hid that for as long as it stood.
       - run: cd host/render && make mutation
 
   fuzz:
