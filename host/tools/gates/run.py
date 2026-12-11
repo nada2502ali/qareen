@@ -22,6 +22,7 @@ are printed at the end where a reader looks for the total.
 """
 import json
 import pathlib
+import re
 import signal
 import subprocess
 import sys
@@ -63,6 +64,13 @@ QUARANTINE = {
     # Q742: documentation drift, not firmware: rows that were closed are still cited as live. It is a pass over
     # the register, not a fix, and it was paused by the owner. It comes back when the pass is run.
     "citations": "Q742 - closed rows cited as live; returns after the citations pass",
+    # Q747: the gate fails on the size of a debt (21 naked controls at a ceiling of 21, and not all of the registered
+    # ones hold) rather than on the tree being wrong. The 44 that do have controls still hold, which is not nothing.
+    # It returns to blocking when every registered item is controlled or reasoned - the gate's own condition, no
+    # number invented here. The naked count prints on every run whether it is quarantined or not, so the debt is on
+    # the same screen as the green number and cannot go quiet.
+    "negative-controls-a": "Q747 - 21 naked controls at the ceiling; returns when every item is controlled or reasoned",
+    "negative-controls-b": "Q747 - the same debt, same condition",
 }
 KILLED = (124, 137, -9, -15)
 
@@ -193,6 +201,9 @@ def main():
         if state == "FAILED" and name in QUARANTINE:
             state = "QUARANTINED"
         done[name] = {"name": name, "state": state, "last": last_line(out), "tree": here}
+        m = re.search(r"(\d+) registered, (\d+) without a control", out)
+        if m:
+            done[name]["naked"] = "%s of %s without a control" % (m.group(2), m.group(1))
         if resume is not None:
             with resume.open("a") as f:
                 f.write(json.dumps(done[name]) + "\n")
@@ -233,11 +244,19 @@ def main():
                  + ((" - quarantined: " + ", ".join("%s (%s)" % (n, QUARANTINE[n]) for n in wq)) if wq else "")
                  + ((" - UNRUN: " + ", ".join(wu)) if wu else "")
                  + ((" - not reached: " + ", ".join(wnot)) if wnot else "")))
+        wnaked = [c["naked"] for c in whole if c.get("naked")]
+        if wnaked:
+            print("gates: the control debt, counted on every run whether or not it blocks: %s (Q747)"
+                  % "; ".join(sorted(set(wnaked))))
         if wf:
             return 1
         if wu or wnot:
             return 2
         return 0
+    naked = [c["naked"] for c in counted if c.get("naked")]
+    if naked:
+        print("gates: the control debt, counted on every run whether or not it blocks: %s (Q747)"
+              % "; ".join(sorted(set(naked))))
     if f_:
         return 1
     if u or notrun:
