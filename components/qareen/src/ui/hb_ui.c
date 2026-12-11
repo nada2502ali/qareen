@@ -296,6 +296,9 @@ static void group_drop_hidden(void)
 {
     lv_group_t *g = hb_ui_group();
     if (!g) return;
+#ifdef HB_HOST_BUILD
+    fprintf(stderr, "hiddenprobe|enter|n=%u\n", (unsigned)lv_group_get_obj_count(g));
+#endif
     for (uint32_t i = lv_group_get_obj_count(g); i > 0; i--) {
         lv_obj_t *o = lv_group_get_obj_by_index(g, i - 1);
         if (!o) continue;
@@ -303,7 +306,12 @@ static void group_drop_hidden(void)
         for (lv_obj_t *q = o; q; q = lv_obj_get_parent(q)) {
             if (lv_obj_has_flag(q, LV_OBJ_FLAG_HIDDEN)) { hidden = true; break; }
         }
-        if (hidden) lv_group_remove_obj(o);
+        if (hidden) {
+#ifdef HB_HOST_BUILD
+            fprintf(stderr, "hiddenprobe|removing|obj=%p\n", (void *)o);
+#endif
+            lv_group_remove_obj(o);
+        }
     }
 }
 
@@ -459,6 +467,22 @@ void hb_ui_show_home(void)
      * names a tile of the current build, which is why it is read here and not kept. */
     lv_obj_t *first = hb_screen_home_first();
     lv_group_t *g = hb_ui_group();
+    /* Q776: the launcher's tiles are taken out of the cycle while an app page is up - group_drop_hidden removes every
+     * object with a hidden ancestor, and the launcher is hidden behind the page - and nothing put them back, because the
+     * launcher's build owns its membership and the build does not run again. So Back landed on a launcher with an empty
+     * ring: on a knob-only board the knob had nothing to turn and the person had no visible place to be. The tiles come
+     * back with the page, in the order the launcher made them. */
+    if (first && g) {
+        lv_obj_t *holder = lv_obj_get_parent(first);
+        if (holder) {
+            const uint32_t n = lv_obj_get_child_count(holder);
+            for (uint32_t i = 0; i < n; i++) {
+                lv_obj_t *c = lv_obj_get_child(holder, (int32_t)i);
+                if (!c || lv_obj_has_flag(c, LV_OBJ_FLAG_HIDDEN)) continue;
+                if (lv_obj_has_flag(c, LV_OBJ_FLAG_CLICKABLE) && lv_obj_get_group(c) == NULL) lv_group_add_obj(g, c);
+            }
+        }
+    }
 #ifdef HB_HOST_BUILD
     fprintf(stderr, "dropprobe|after_drop|n=%u|first=%p|in_group=%d\n",
             g ? (unsigned)lv_group_get_obj_count(g) : 0u, (void *)first,
