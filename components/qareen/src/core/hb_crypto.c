@@ -212,6 +212,13 @@ hb_result_t hb_crypto_sign(const void *msg, size_t len, const char *priv_pem,
     mbedtls_pk_init(&pk);
     if (mbedtls_pk_parse_key(&pk, (const unsigned char *)priv_pem, strlen(priv_pem) + 1,
                              NULL, 0, NULL, NULL) != 0) {
+        /* Q764: this and the sign failure below both returned HB_ERR_CRYPTO, so a caller could not tell a key it could
+         * not read from a signature it could not make - and the first signature this project ever made failed with
+         * "crypto backend failure" and no way to say which half. The log line is the difference; the return code stays
+         * as it was so no caller changes behaviour because a message got better. */
+#ifdef HB_HOST_BUILD
+        fprintf(stderr, "crypto: the private key could not be parsed\n");
+#endif
         mbedtls_pk_free(&pk);
         return HB_ERR_CRYPTO;
     }
@@ -221,8 +228,12 @@ hb_result_t hb_crypto_sign(const void *msg, size_t len, const char *priv_pem,
     if (rng.ok)
         rc = mbedtls_pk_sign(&pk, MBEDTLS_MD_SHA256, hash, HB_SHA256_LEN, sig, *siglen, siglen,
                              mbedtls_ctr_drbg_random, &rng.drbg);
+    const bool rng_ok = rng.ok;
     rng_stop(&rng);
     mbedtls_pk_free(&pk);
+#ifdef HB_HOST_BUILD
+    if (rc != 0) fprintf(stderr, "crypto: the signature could not be made (rng %s)\n", rng_ok ? "seeded" : "did not seed");
+#endif
     return rc == 0 ? HB_OK : HB_ERR_CRYPTO;
 }
 
