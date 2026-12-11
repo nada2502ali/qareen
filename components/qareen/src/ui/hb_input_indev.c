@@ -119,13 +119,6 @@ static bool press_owned_elsewhere(bool key_owned_elsewhere)
 
 /* One tick of the gesture. Called from the encoder's read callback, which LVGL runs once per tick, so the press is
  * timed by the same clock the indev uses. */
-/* The rebuild a completed hold asks for, run on the next frame instead of inside the input callback. */
-static void back_deferred(void *unused)
-{
-    (void)unused;
-    hb_ui_back();
-}
-
 static void hold_tick(bool pressed, bool owned_elsewhere)
 {
     const uint32_t now = lv_tick_get();
@@ -142,11 +135,7 @@ static void hold_tick(bool pressed, bool owned_elsewhere)
 #endif
     if (done) {
         hold_arc_hide();
-        /* LVGL's own rule is that a callback does not delete or rebuild the objects it is running inside, and hb_ui_back()
-         * rebuilds the page. Deferring the rebuild to the next frame is the fix a reviewer would name, and it is the class
-         * rather than the instance: the gesture is spent on the page that existed when it started, and the page that
-         * replaces it is built after the input reader has finished with the old one. */
-        lv_async_call(back_deferred, NULL);
+        hb_ui_back();
         return;
     }
     if (s_hold.pressed && !owned_elsewhere) hold_arc_show(hb_hold_held(&s_hold, now));
