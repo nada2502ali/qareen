@@ -85,7 +85,7 @@ MBED_LIB := $(MBED_BUILD)/library/libmbedcrypto.a
 OBJC := $(patsubst %.c,objc/%.o,$(notdir $(SRC_LVGL) $(SRC_HB) ../../components/qareen/src/core/hb_crypto.c $(SRC_BOOT) $(SRC_HOST)))
 CFLAGS_CRYPTO := $(CFLAGS) -DHB_HOST_CRYPTO $(CRYPTO_EXTRA_DEFS) -I$(MBED_BUILD)/include -I$(MBED_SRC)/include
 
-render-crypto: $(OBJC) $(MBED_LIB)
+render-crypto: $(OBJC) $(MBED_LIB) $(TREE_SRC) $(GEN_DIR)/hb_build.h
 	$(CC) -o render-crypto $(OBJC) $(MBED_LIB) -lm
 
 # Q642: a third build, with the real hb_lock.c and the real verifier in it, so a PIN can be set and

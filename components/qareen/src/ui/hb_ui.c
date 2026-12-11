@@ -296,9 +296,6 @@ static void group_drop_hidden(void)
 {
     lv_group_t *g = hb_ui_group();
     if (!g) return;
-#ifdef HB_HOST_BUILD
-    fprintf(stderr, "hiddenprobe|enter|n=%u\n", (unsigned)lv_group_get_obj_count(g));
-#endif
     for (uint32_t i = lv_group_get_obj_count(g); i > 0; i--) {
         lv_obj_t *o = lv_group_get_obj_by_index(g, i - 1);
         if (!o) continue;
@@ -307,9 +304,6 @@ static void group_drop_hidden(void)
             if (lv_obj_has_flag(q, LV_OBJ_FLAG_HIDDEN)) { hidden = true; break; }
         }
         if (hidden) {
-#ifdef HB_HOST_BUILD
-            fprintf(stderr, "hiddenprobe|removing|obj=%p\n", (void *)o);
-#endif
             lv_group_remove_obj(o);
         }
     }
@@ -397,27 +391,11 @@ static void group_drop_below(lv_obj_t *page)
 {
     lv_group_t *g = hb_ui_group();
     if (!g || !page) return;
-#ifdef HB_HOST_BUILD
-    /* Q776 probe: what the drop actually takes, with pointers, not only the count. */
-    fprintf(stderr, "dropprobe|before|n=%u|page=%p|home=%p\n", (unsigned)lv_group_get_obj_count(g), (void *)page, (void *)s_home);
-    for (uint32_t i = 0; i < lv_group_get_obj_count(g); i++) {
-        lv_obj_t *o = lv_group_get_obj_by_index(g, (int32_t)i);
-        bool under_home = false, under_page = false;
-        for (lv_obj_t *q = o; q; q = lv_obj_get_parent(q)) {
-            if (q == s_home) under_home = true;
-            if (q == page) under_page = true;
-        }
-        fprintf(stderr, "dropprobe|obj=%p|home=%d|page=%d\n", (void *)o, under_home ? 1 : 0, under_page ? 1 : 0);
-    }
-#endif
     for (uint32_t i = lv_group_get_obj_count(g); i > 0; i--) {
         lv_obj_t *o = lv_group_get_obj_by_index(g, i - 1);
         if (!o) continue;
         for (lv_obj_t *p = o; p; p = lv_obj_get_parent(p)) {
             if (p == page) {
-#ifdef HB_HOST_BUILD
-                fprintf(stderr, "dropprobe|removing|obj=%p|under=%p\n", (void *)o, (void *)page);
-#endif
                 lv_group_remove_obj(o); break;
             }
         }
@@ -483,11 +461,6 @@ void hb_ui_show_home(void)
             }
         }
     }
-#ifdef HB_HOST_BUILD
-    fprintf(stderr, "dropprobe|after_drop|n=%u|first=%p|in_group=%d\n",
-            g ? (unsigned)lv_group_get_obj_count(g) : 0u, (void *)first,
-            (first && g && lv_obj_get_group(first) == g) ? 1 : 0);
-#endif
     if (first && g) {
         /* Focusing leaves the group in navigation mode, which is what this wants - except that page_show() has just
          * decided the editing flag (and the harness can hold it on with HB_UI_KEEP_EDITING to prove the reset is what
@@ -1889,10 +1862,6 @@ static void back_cb(lv_event_t *e)
 {
     /* Q771 probe: the back control's handler entry, so "the press never arrived" and "the handler ran and did not
      * navigate" are two different prints rather than two theories. Host only, and it comes out when the row closes. */
-#ifdef HB_HOST_BUILD
-    fprintf(stderr, "backprobe|handler entered|event=%d|page=%s\n",
-            (int)lv_event_get_code(e), hb_ui_current_app()[0] ? hb_ui_current_app() : "(none)");
-#endif
     (void)e;
     hb_ui_back();
 }

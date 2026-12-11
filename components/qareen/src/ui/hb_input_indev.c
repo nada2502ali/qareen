@@ -268,12 +268,6 @@ static void keypad_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
 {
     (void)indev;
     const hb_reader_out_t *o = poll_once(WHO_KEYPAD);
-#ifdef HB_HOST_BUILD
-    /* Q771 probe: every entry, not only the press case, with the tick - so "never entered" and "entered and saw
-     * nothing" are two different prints. Host only; it comes out when the row closes. */
-    fprintf(stderr, "keypadevent|entered|t=%u|key=%d|indev=%p\n",
-            (unsigned)lv_tick_get(), (int)o->key, (void *)indev);
-#endif
     data->continue_reading = false;
     data->key = 0;
     data->state = LV_INDEV_STATE_RELEASED;
@@ -293,18 +287,6 @@ static void keypad_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
         break;
     case HB_RK_ENTER:
         data->key = LV_KEY_ENTER;
-#ifdef HB_HOST_BUILD
-        /* Q771 probe: the key this callback returns, the group's focused object, and whether that object is the back
-         * control - with the file each answer comes from, because "which file is implicated" decides whether this is a
-         * harness row or a product one. Host only; it comes out when the row closes. */
-        {
-            lv_group_t *gp = hb_ui_group();
-            lv_obj_t *fo = gp ? lv_group_get_focused(gp) : NULL;
-            fprintf(stderr, "keypadprobe|key=LV_KEY_ENTER|%s:%d|group=%p|focused=%p|is_back=%d|state=%d\n",
-                    __FILE__, __LINE__, (void *)gp, (void *)fo,
-                    (fo && fo == hb_ui_back_object()) ? 1 : 0, (int)data->state);
-        }
-#endif
         break;
     case HB_RK_BACK:  data->key = LV_KEY_BACKSPACE; break;
     /* The arrows are the one key kind the keypad path forwards to the focused object as a key event
@@ -317,15 +299,6 @@ static void keypad_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
     case HB_RK_CHAR:  data->key = (uint32_t)(unsigned char)o->ch; break;
     case HB_RK_NONE:
     default:
-#ifdef HB_HOST_BUILD
-        /* Q771 probe: the object LVGL is aiming at, beside the object the back handler is attached to. */
-        {
-            lv_obj_t *act = lv_indev_get_active_obj();
-            fprintf(stderr, "aimprobe|t=%u|released=%d|active_obj=%p|back_obj=%p|same=%d\n",
-                    (unsigned)lv_tick_get(), (int)o->released, (void *)act, (void *)hb_ui_back_object(),
-                    (act && act == hb_ui_back_object()) ? 1 : 0);
-        }
-#endif
         return;
     }
     data->state = LV_INDEV_STATE_PRESSED;

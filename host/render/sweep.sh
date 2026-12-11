@@ -37,7 +37,7 @@ python3 ../tests/check_gauge.py || exit 1
 # refused a sweep of frames it could not have changed, and the honest response to that refusal was to touch the
 # binary. This one fails when it should: change a source the binary is built from and `make -q` answers 1.
 if ! make -q render 2>/dev/null; then
-  echo "sweep: ./render is out of date with the sources it is built from - run 'make render' first"
+  echo "sweep: "$RENDER" is out of date with the sources it is built from - run 'make render' first"
   exit 1
 fi
 
@@ -47,10 +47,13 @@ BOARDS=$(cd ../../components/qareen/boards/manifests && ls *.json 2>/dev/null | 
 # the renderer's table" and the real condition arrived 22 lines later, after the operator had been told the
 # wrong cause. The exit status is the fact that separates "the table is missing a scene" from "there is no
 # table", and it is the only place the two can be told apart.
-APPS_RAW=$(./render apps 2>/tmp/hb-sweep-apps.err); APPS_RC=$?
-SCENES_RAW=$(./render scenes 2>/tmp/hb-sweep-scenes.err); SCENES_RC=$?
+# Q777: the sweep drives the binary that can verify, so the radio pages it measures are allowed rather than refused.
+RENDER=./render
+[ -x ./render-crypto ] && RENDER=./render-crypto
+APPS_RAW=$("$RENDER" apps 2>/tmp/hb-sweep-apps.err); APPS_RC=$?
+SCENES_RAW=$("$RENDER" scenes 2>/tmp/hb-sweep-scenes.err); SCENES_RC=$?
 if [ "$APPS_RC" -ne 0 ] || [ "$SCENES_RC" -ne 0 ] || [ -z "$APPS_RAW" ] || [ -z "$SCENES_RAW" ]; then
-  echo "FAIL: the renderer could not answer its own tables - ./render apps exited $APPS_RC, ./render scenes exited $SCENES_RC, so no scene can be compared"
+  echo "FAIL: the renderer could not answer its own tables - "$RENDER" apps exited $APPS_RC, "$RENDER" scenes exited $SCENES_RC, so no scene can be compared"
   exit 1
 fi
 # Q300: the frames a board is expected to write come from the renderer's own tables, not from a constant in this
@@ -94,6 +97,21 @@ for b in $BOARDS; do
   # them, so a checker run after the sweep can no longer see only the board that happened to be last.
   BO=$OUT/$b
   mkdir -p "$BO"
+  # Q777: the radio pages take the radio, and a radio effect on a device that cannot check its image is refused by design
+  # (Q732) - so the sweep was reporting the refusal as "a strip check refused this board's bar" on every board. The board
+  # is provisioned with its own manifest through the binary that can verify, the same way the bars gate and the owner gate
+  # provision theirs, so what the sweep measures is a device that has checked itself.
+  if [ -x ./render-crypto ]; then
+    prov_root=/tmp/hb-sweep-provisioned-$b
+    rm -rf "$prov_root"
+    prov_env=$(python3 ../tools/manifest_fixture.py --root "$prov_root" --target "$b" 2>/dev/null) || {
+      echo "FAIL $b: the fixture could not be planted, so no provisioned frame can be measured"; fail=$((fail+1)); continue; }
+    export HB_STORAGE_ROOT="$prov_root"
+    export HB_IMAGE_BIN="$prov_root/fixture-image.bin"
+    HB_FIXTURE_TRUST_PEM=$(printf '%s\n' "$prov_env" | sed -n 's/^HB_FIXTURE_TRUST_PEM=//p'); export HB_FIXTURE_TRUST_PEM
+    HB_FIXTURE_TRUST_FP=$(printf '%s\n' "$prov_env" | sed -n 's/^HB_FIXTURE_TRUST_FP=//p'); export HB_FIXTURE_TRUST_FP
+    HB_FIXTURE_TRUST_ID=$(printf '%s\n' "$prov_env" | sed -n 's/^HB_FIXTURE_TRUST_ID=//p'); export HB_FIXTURE_TRUST_ID
+  fi
   man=../../components/qareen/boards/manifests/$b.json
   BOARD_ID=$b
   if ! grep -qE '"width": *"[1-9]' "$man" 2>/dev/null || ! grep -qE '"height": *"[1-9]' "$man" 2>/dev/null; then
@@ -110,7 +128,7 @@ for b in $BOARDS; do
   # fixture below: with the body condition narrowed (Q286 closed) no page in the tree loses anything, so the only honest
   # way to put a note in front of the shed loop is to ask for one.
   strip_out=/tmp/hb-strip-$b.out
-  if ! HB_BOARD=$b HB_FAKE_APS=1 HB_STRIP_ORDER_CHECK=1 HB_FIT_FORCE="BAR 12PX" HB_OUT_DIR="$BO" ./render 03-defense-center >"$strip_out" 2>/tmp/hb-strip-$b.err; then
+  if ! HB_BOARD=$b HB_FAKE_APS=1 HB_STRIP_ORDER_CHECK=1 HB_FIT_FORCE="BAR 12PX" HB_OUT_DIR="$BO" "$RENDER" 03-defense-center >"$strip_out" 2>/tmp/hb-strip-$b.err; then
     head -2 /tmp/hb-strip-$b.err | sed 's/^/  /'
     echo "FAIL $b: a strip check refused this board's bar"
     fail=$((fail+1))
@@ -123,7 +141,7 @@ for b in $BOARDS; do
   fi
   rm -f "$BO"/*.layout "$BO"/*.ppm "$BO"/frames.txt
   before=$n
-  if ! HB_BOARD=$b HB_FAKE_APS=1 HB_OUT_DIR="$BO" ./render >/dev/null 2>&1; then
+  if ! HB_BOARD=$b HB_FAKE_APS=1 HB_OUT_DIR="$BO" "$RENDER" >/dev/null 2>&1; then
     echo "FAIL $b: render exited non-zero"; fail=$((fail+1)); continue
   fi
   for s in $SCENES; do
@@ -157,7 +175,7 @@ for b in $BOARDS; do
     # the status bar's overlap check left the sweep reporting "211 frames, 0 failed", because the expected
     # count is the frames on disk and a frame that was never written is not on disk. The renderer's exit
     # status is the only thing that says a frame was refused, so it is checked.
-    HB_BOARD=$b HB_FAKE_APS=1 HB_OUT_DIR="$BO" ./render app "$a" >/dev/null 2>&1 || { echo "FAIL $b app $a: render exited non-zero"; fail=$((fail+1)); }
+    HB_BOARD=$b HB_FAKE_APS=1 HB_OUT_DIR="$BO" "$RENDER" app "$a" >/dev/null 2>&1 || { echo "FAIL $b app $a: render exited non-zero"; fail=$((fail+1)); }
     # Q300: the exit status covers a frame that was refused; it cannot see one that was never asked for.
     if [ ! -e ""$BO"/app-$a.layout" ]; then
       echo "FAIL $b app $a: wrote no frame"; fail=$((fail+1))
@@ -173,7 +191,7 @@ for b in $BOARDS; do
     fi
   done
   for x in $EXTRA; do
-    HB_BOARD=$b HB_FAKE_APS=1 HB_OUT_DIR="$BO" ./render "$x" >/dev/null 2>&1 || { echo "FAIL $b $x: render exited non-zero"; fail=$((fail+1)); }
+    HB_BOARD=$b HB_FAKE_APS=1 HB_OUT_DIR="$BO" "$RENDER" "$x" >/dev/null 2>&1 || { echo "FAIL $b $x: render exited non-zero"; fail=$((fail+1)); }
     for f in "$BO"/$x*.layout; do
       [ -e "$f" ] || continue
       check "$b $(basename "$f" .layout)" "$f" "${f%.layout}.ppm"
@@ -195,7 +213,7 @@ for b in $BOARDS; do
   # Q314: the PIN is set from the glass. The harness presses the Settings row's own button and enters
   # four digits twice through the pad's own key path; the flow reports what it found, and a missing
   # button or a row that does not change is a failure here rather than a frame that looks fine.
-  if ! lout=$(HB_BOARD=$b HB_FAKE_APS=1 HB_OUT_DIR="$BO" ./render lockset 2>&1); then
+  if ! lout=$(HB_BOARD=$b HB_FAKE_APS=1 HB_OUT_DIR="$BO" "$RENDER" lockset 2>&1); then
     printf '%s\n' "$lout" | head -3
     echo "FAIL $b lockset: render exited non-zero"; fail=$((fail+1))
   else
@@ -271,9 +289,9 @@ for b in $BOARDS; do
     continue
   fi
   ok=1
-  HB_BOARD=$b HB_SYS_SRC=unavailable HB_OUT_DIR=/tmp/hb-q302/u-$b ./render app monitor >/dev/null 2>&1 || ok=0
-  HB_BOARD=$b HB_SYS_SRC=declared    HB_OUT_DIR=/tmp/hb-q302/d-$b ./render app monitor >/dev/null 2>&1 || ok=0
-  HB_BOARD=$b                        HB_OUT_DIR=/tmp/hb-q302/m-$b ./render app monitor >/dev/null 2>&1 || ok=0
+  HB_BOARD=$b HB_SYS_SRC=unavailable HB_OUT_DIR=/tmp/hb-q302/u-$b "$RENDER" app monitor >/dev/null 2>&1 || ok=0
+  HB_BOARD=$b HB_SYS_SRC=declared    HB_OUT_DIR=/tmp/hb-q302/d-$b "$RENDER" app monitor >/dev/null 2>&1 || ok=0
+  HB_BOARD=$b                        HB_OUT_DIR=/tmp/hb-q302/m-$b "$RENDER" app monitor >/dev/null 2>&1 || ok=0
   if [ "$ok" -ne 1 ]; then
     echo "FAIL $b: Q302 closed a monitor frame was refused"; fail=$((fail+1)); continue
   fi
@@ -379,9 +397,9 @@ for b in $BOARDS; do
   fi
   n=$((n+3))
   ok=1
-  HB_BOARD=$b HB_OUT_DIR=/tmp/hb-q303/many ./render app files >/dev/null 2>&1 || ok=0
-  HB_BOARD=$b HB_FILES_FEW=1 HB_OUT_DIR=/tmp/hb-q303/few ./render app files >/dev/null 2>&1 || ok=0
-  HB_BOARD=$b HB_FILES_NEST=1 HB_OUT_DIR=/tmp/hb-q303/nest ./render app files >/dev/null 2>&1 || ok=0
+  HB_BOARD=$b HB_OUT_DIR=/tmp/hb-q303/many "$RENDER" app files >/dev/null 2>&1 || ok=0
+  HB_BOARD=$b HB_FILES_FEW=1 HB_OUT_DIR=/tmp/hb-q303/few "$RENDER" app files >/dev/null 2>&1 || ok=0
+  HB_BOARD=$b HB_FILES_NEST=1 HB_OUT_DIR=/tmp/hb-q303/nest "$RENDER" app files >/dev/null 2>&1 || ok=0
   if [ "$ok" = 0 ]; then
     echo "FAIL $b: Q303 closed a files frame was refused"; fail=$((fail+1))
   elif ! python3 check_more.py "$b" /tmp/hb-q303/many/app-files.layout \
@@ -400,7 +418,7 @@ for b in $BOARDS; do
     continue
   fi
   n=$((n+1))
-  HB_BOARD=$b HB_FILES_UTF8=1 HB_OUT_DIR=/tmp/hb-utf8 ./render app files > "/tmp/hb-utf8/$b.log" 2>&1; urc=$?
+  HB_BOARD=$b HB_FILES_UTF8=1 HB_OUT_DIR=/tmp/hb-utf8 "$RENDER" app files > "/tmp/hb-utf8/$b.log" 2>&1; urc=$?
   # No ui line at all: the row for a name the face cannot draw shows the entry's type and number, so the face
   # is never asked to draw a character it does not carry. Before that row existed this frame logged the
   # codepoint and the renderer refused it, which is the red this block was written on.
@@ -432,7 +450,7 @@ for b in $BOARDS; do
     continue
   fi
   n=$((n+1))
-  if ! HB_BOARD=$b HB_STRIP_NO_SIM=1 HB_OUT_DIR=/tmp/hb-q266 ./render 03-defense-center >/dev/null 2>&1; then
+  if ! HB_BOARD=$b HB_STRIP_NO_SIM=1 HB_OUT_DIR=/tmp/hb-q266 "$RENDER" 03-defense-center >/dev/null 2>&1; then
     echo "FAIL $b: Q266 closed the device-state bar frame was refused"; fail=$((fail+1)); continue
   fi
   python3 - "$b" <<'Q266 closed' || fail=$((fail+1))
@@ -460,7 +478,7 @@ for b in $BOARDS; do
     continue
   fi
   n=$((n+1))
-  if ! HB_BOARD=$b HB_STORAGE_STATE=formatted HB_OUT_DIR=/tmp/hb-q299 ./render 07-settings >/dev/null 2>&1; then
+  if ! HB_BOARD=$b HB_STORAGE_STATE=formatted HB_OUT_DIR=/tmp/hb-q299 "$RENDER" 07-settings >/dev/null 2>&1; then
     echo "FAIL $b: Q299 closed the formatted-storage settings frame was refused"; fail=$((fail+1)); continue
   fi
   python3 - "$b" <<'Q299 closed' || fail=$((fail+1))
@@ -498,7 +516,7 @@ for b in $BOARDS; do
   # Q291: app wifi carries no note of its own on any board (scroll 0, no bar, no label cut, no lost source), so
   # the forced note is the only note on the frame. On app mission the old fixture proved nothing about the
   # forcing path: the page carried a note without the knob.
-  if ! HB_OUT_DIR=/tmp/hb-fitnote HB_BOARD=$b HB_FIT_FORCE="BAR 12PX" ./render app wifi >/dev/null 2>&1; then
+  if ! HB_OUT_DIR=/tmp/hb-fitnote HB_BOARD=$b HB_FIT_FORCE="BAR 12PX" "$RENDER" app wifi >/dev/null 2>&1; then
     echo "FAIL $b fitnote: render exited non-zero"; fail=$((fail+1)); continue
   fi
   if [ ! -e /tmp/hb-fitnote/app-wifi.layout ]; then
@@ -524,7 +542,7 @@ done
 # caller from deciding for itself what a defensible time is. Counted apart from the frames so that a
 # failure is named as itself rather than folded into a frame count.
 xfail=0
-python3 check_time_surfaces.py --render ./render || xfail=$((xfail+1))
+python3 check_time_surfaces.py --render "$RENDER" || xfail=$((xfail+1))
 python3 check_timefmt.py --root ../.. || xfail=$((xfail+1))
 
 # A run that checked nothing is a failure, not a pass: that is what this script
@@ -559,6 +577,6 @@ utf8_note=""
 if [ "$utf8_skipped" -gt 0 ]; then
   utf8_note=" (utf8 check not run on $utf8_skipped board(s) - the config file it reads is not in this tree)"
 fi
-echo "sweep: $n frames, $fail failed${skipped:+ (skipped:$skipped - no panel size in the manifest)}${utf8_note} (render built $(date -r ./render '+%Y-%m-%dT%H:%M:%S'), newest source ${NEWEST:-none})"
+echo "sweep: $n frames, $fail failed${skipped:+ (skipped:$skipped - no panel size in the manifest)}${utf8_note} (render built $(date -r "$RENDER" '+%Y-%m-%dT%H:%M:%S'), newest source ${NEWEST:-none})"
 [ "$xfail" -eq 0 ] || echo "sweep: $xfail time check(s) failed"
 [ "$fail" -eq 0 ] && [ "$xfail" -eq 0 ] || exit 1

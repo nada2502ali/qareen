@@ -3200,10 +3200,6 @@ int main(int argc, char **argv)
             printf("presspath|back focused, in cycle=%s\n", hb_ui_back_in_group() ? "yes" : "no");
             for (int i = 0; i < 80; i++) {
                 lv_tick_inc(10); lv_timer_handler();
-#ifdef HB_HOST_BUILD
-                /* Q771 probe: the window itself, so a silent callback can be told apart from a window that never ran. */
-                if (i % 20 == 0) fprintf(stderr, "presswindow|i=%d|t=%u\n", i, (unsigned)lv_tick_get());
-#endif
             }
             printf("presspath|page after press on back='%s'\n", hb_ui_current_app());
         }
