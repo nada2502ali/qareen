@@ -64,21 +64,36 @@ def is_chrome(s):
 
 
 def compare(sheet_strings, drawn):
-    """The three readings, as lists of strings rather than counts."""
-    drawn_set = set(drawn)
-    sheet_set = set(sheet_strings)
-    missing = [s for s in sheet_strings if s not in drawn_set and not is_chrome(s)]
-    extra = [s for s in drawn if s not in sheet_set and not is_chrome(s)]
-    chrome = [s for s in sheet_strings if s not in drawn_set and is_chrome(s)] + \
-             [s for s in drawn if s not in sheet_set and is_chrome(s)]
-    # Order: the sheet's own order is the order it lists them; the page's is the order it drew them. A pair whose
-    # relative order differs is an element that moved, and naming the pair is more use than a distance.
+    """The three readings, as lists of strings rather than counts.
+
+    Multiset, not set: a control the sheet draws twice and the page draws once is a difference, and a set comparison
+    hides exactly that. It is the one question the strings can answer about the sheet drawing something twice.
+    """
+    from collections import Counter
+    sheet_c = Counter(sheet_strings)
+    page_c = Counter(drawn)
+    missing = []
+    for s, n in sheet_c.items():
+        if is_chrome(s):
+            continue
+        for _ in range(max(0, n - page_c.get(s, 0))):
+            missing.append(s)
+    extra = []
+    for s, n in page_c.items():
+        if is_chrome(s):
+            continue
+        for _ in range(max(0, n - sheet_c.get(s, 0))):
+            extra.append(s)
+    chrome = [s for s in sheet_c if is_chrome(s) and sheet_c[s] > page_c.get(s, 0)] + \
+             [s for s in page_c if is_chrome(s) and page_c[s] > sheet_c.get(s, 0)]
+    # Order, with the status strip left out of both sides: the strip sits above the head on the page and nowhere in the
+    # sheet's composition, so including it reports a moved pair on every screen.
+    sheet_seq = [s for s in sheet_strings if not is_chrome(s) and s in page_c]
+    page_seq = [s for s in drawn if not is_chrome(s) and s in sheet_c]
     moved = None
-    common_sheet = [s for s in sheet_strings if s in drawn_set]
-    common_page = [s for s in drawn if s in sheet_set]
-    for i in range(min(len(common_sheet), len(common_page))):
-        if common_sheet[i] != common_page[i]:
-            moved = (common_sheet[i], common_page[i])
+    for i in range(min(len(sheet_seq), len(page_seq))):
+        if sheet_seq[i] != page_seq[i]:
+            moved = (sheet_seq[i], page_seq[i])
             break
     return missing, extra, moved, chrome
 
