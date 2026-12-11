@@ -278,3 +278,5 @@ Q734 | defect | medium | a config store that cannot be read answers with storage
 Q736 | defect | medium | a config read answers its default both for a key that was never written and for a store that would not answer, so no caller can tell a real value from a fallback
 Q737 | defect | medium | the file server binds every interface, so a device joined to a network answers HTTP on it with only a token in front
 Q738 | defect | small | the access point's password and token are stored in the config store in plain text, readable by anyone who can read the flash
+Q739 | defect | medium | the manifests declare devices with no pin fields and carry pin fields with no declared device - seven cases across six boards
+Q740 | defect | large | the T-Embed CC1101 manifest named the nRF24 chip select and enable as the radio's, and the microphone clock as the SD card's; the radio pins were live faults and no gate could have caught them
