@@ -382,9 +382,17 @@ int hb_hal_host_unused(void) { return 0; }
 
 /* The running image, for the host: the file named by HB_IMAGE_BIN, hashed with the same SHA-256 the device uses. A harness
  * that can name an image can present a provisioned board, which is the state the boot check is about; a harness that
- * cannot answers false and the eval answers UNVERIFIABLE, which is also true. */
+ * cannot answers false and the eval answers UNVERIFIABLE, which is also true.
+ *
+ * Host only, and that is a build fact rather than a comment: the device reads its own partition in hb_hal_image.c and
+ * has no fopen, no getenv and no malloc to spare. This block sat outside the file's HB_HOST_BUILD guard and broke the
+ * device build - "implicit declaration of function 'getenv'" at the first line of it - while every host build and every
+ * suite stayed green, because nothing in the host set compiles this file without HB_HOST_BUILD. */
+#ifdef HB_HOST_BUILD
 #include "hb_hal_image.h"
 #include "hb_crypto.h"
+#include <stdio.h>
+#include <stdlib.h>
 bool hb_hal_image_digest(uint8_t out[32])
 {
     const char *path = getenv("HB_IMAGE_BIN");
@@ -406,3 +414,7 @@ bool hb_hal_image_digest(uint8_t out[32])
     free(buf);
     return ok;
 }
+#else
+/* The device's digest is hb_hal_image.c's, over its own partition. A device binary that asks this file for one is a
+ * link error rather than a false answer, which is the louder of the two. */
+#endif
