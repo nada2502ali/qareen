@@ -171,6 +171,7 @@ for b in $BOARDS; do
   # sweep no longer measures a provisioned device against an unprovisioned expectation.
   UB="$OUT/$b-unprovisioned"
   rm -rf "$UB"; mkdir -p "$UB/store"
+  n_before_ub=$n
   for s in $MISSION_SCENES; do
     if ! HB_FRAME_STATE=unprovisioned HB_STORAGE_ROOT="$UB/store" HB_BOARD=$b HB_FAKE_APS=1 HB_OUT_DIR="$UB" \
          env -u HB_IMAGE_BIN -u HB_FIXTURE_TRUST_PEM -u HB_FIXTURE_TRUST_FP -u HB_FIXTURE_TRUST_ID -u HB_TRUST_STATE \
@@ -182,6 +183,10 @@ for b in $BOARDS; do
     fi
     check "$b $s (no key)" "$UB/$s.layout" "$UB/$s.ppm"
   done
+  # The no-key frames are checked here but they are not the frames the renderer listed in this board's frames.txt, which
+  # counts one render pass. The comparison below subtracts them so the two populations stay separate rather than the
+  # sweep reporting a board that wrote 56 frames and "checked 62".
+  ub_checked=$((n - n_before_ub))
   # This regression needs the framebuffer, not the renderer's description of its widgets.
   if ! python3 check_strip.py "$BO"/01-launcher.ppm; then
     echo "FAIL $b: launcher status strip pixels"
@@ -408,7 +413,7 @@ done
   fi
   # What the renderer says it wrote for this board, against what was checked here.
   wb=$(wc -l < "$BO"/frames.txt 2>/dev/null || echo 0)
-  cb=$((n - before))
+  cb=$((n - before - ub_checked))
   if [ "$wb" -ne "$cb" ]; then
     echo "FAIL $b: the renderer wrote $wb frames, this script checked $cb"; fail=$((fail+1))
   fi
