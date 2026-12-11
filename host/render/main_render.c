@@ -308,17 +308,46 @@ static const char *s_caveat[2];
 #ifdef HB_HOST_BUILD
 extern const char *hb_app_mission_note(void);
 #endif
-static const char *const W_WIFI[]    = { "Scan", NULL };
+static const char *s_wifi[2];
+#ifdef HB_HOST_BUILD
+extern const char *hb_app_wifi_scan_row(void);
+extern const char *hb_app_wifi_mode_chip(void);
+extern const char *hb_caps_title(void);
+extern const char *hb_caps_section_refused(void);
+extern const char *hb_caps_section_gated(void);
+extern const char *hb_caps_section_needs(void);
+extern const char *hb_ui_refusal_sentence(hb_result_t r);
+#endif
+static const char *const *wifi_row(void) { s_wifi[0] = hb_app_wifi_scan_row(); s_wifi[1] = NULL; return s_wifi; }
+#define W_WIFI wifi_row()
 /* The lab page states the radio's mode twice on purpose: the chip names it in the radio's own word and the footer
  * says the consequence. The footer used to fall back to "Passive: listen only" when the long sentence did not fit,
  * which restated the chip and dropped the fact, so the footer is pinned by check_wifi_mode.py on the fact, not on the chip (Q629, closed).
  * The footer is not in this list because its words change with the panel: the long sentence draws on t-deck and cardputer
  * and the short one on the boards without the width for it, so a list holding either would be red on the other boards.
  * What every board draws is the chip. */
-static const char *const W_WIFI_LAB[] = { "RX ONLY", NULL };
+static const char *s_wifi_mode[2];
+static const char *const *wifi_mode(void) { s_wifi_mode[0] = hb_app_wifi_mode_chip(); s_wifi_mode[1] = NULL; return s_wifi_mode; }
+#define W_WIFI_LAB wifi_mode()
 /* The page's title is no longer guaranteed: a compact panel drops it (hb_app_panel), so the expectation is a
  * row the page always carries - the reading it exists to show. */
-static const char *const W_SENSORS[] = { "Temperature", NULL };
+/* Q789: the sensors page's row label is the HAL's own, so the expectation reads the HAL - the page does not own the
+ * word and neither does this file. A board whose sensor stub answers nothing has no row to expect, and the page says so
+ * in its own note. */
+static const char *s_sensor[2];
+static const char *const *sensor_row(void)
+{
+    char label[24] = "", unit[8] = "";
+    float v = 0;
+    if (hb_hal_sensor_count() > 0 &&
+        hb_hal_sensor_read(0, label, sizeof label, &v, unit, sizeof unit) == HB_OK && label[0]) {
+        s_sensor[0] = label;
+        s_sensor[1] = NULL;
+        return s_sensor;
+    }
+    return NULL;
+}
+#define W_SENSORS sensor_row()
 
 // The recovery page carries the same three facts on every board whatever state
 // it is in: which state, what that means, and what to do next. The frame name
@@ -344,12 +373,28 @@ static const char *const *recovery_words(hb_boot_state_t st)
 
 /* Q233: the sentence each refusal page must show. E1 asserts it is on the frame, so a page that stops
  * drawing its reason fails the sweep instead of quietly rendering a bare REFUSED chip. */
-static const char *const W_REF_REGISTER[] = { "register refuses this class", NULL };
-static const char *const W_REF_IMAGE[] = { "manifest disowns the running image", NULL };
-static const char *const W_REF_UNVERIFIED[] = { "could not verify its own image", NULL };
-static const char *const W_REF_SCOPE[] = { "only runs inside a scope", NULL };
-static const char *const W_REF_TOKEN[] = { "token in force does not cover", NULL };
-static const char *const W_REF_PERM[] = { "Grant the permissions it declares", NULL };
+/* Q789: the scenes carry their own refusal code, so the sentence a refusal frame must show is read from hb_ui by that
+ * code rather than copied into a list here. */
+static int scene_force(const char *name);
+
+/* Q789: each refusal frame's sentence is the one hb_ui draws for that scene's own refusal code. */
+static const char *s_ref[2];
+static const char *const *refusal_words(const char *name)
+{
+    /* A scene's refusal code is the same number the page is handed through HB_FORCE_REFUSAL, and the codes are
+     * negative enum values (HB_ERR_REGISTER is -10), so zero is the only "no code" this can see. */
+    const int code = scene_force(name);
+    if (code == 0) return NULL;
+    s_ref[0] = hb_ui_refusal_sentence((hb_result_t)code);
+    s_ref[1] = NULL;
+    return s_ref;
+}
+#define W_REF_REGISTER  refusal_words("05-refuse-register")
+#define W_REF_IMAGE     refusal_words("05-refuse-image")
+#define W_REF_UNVERIFIED refusal_words("05-refuse-unverified")
+#define W_REF_SCOPE     refusal_words("05-refuse-scope")
+#define W_REF_TOKEN     refusal_words("05-refuse-token")
+#define W_REF_PERM      refusal_words("05-refuse-perm")
 
 /* Q612: how many objects a key or an encoder turn can reach on the page that is up. The group is global and holds
  * objects from pages that are hidden, and a hidden page's rows are not reachable (Q524 closed), so the count is the
@@ -413,9 +458,35 @@ static uint32_t visible_text_hash(lv_obj_t *o, uint32_t h)
     return h;
 }
 
-static const char *const W_CAPS_LIST[] = { "CAPABILITIES", "REFUSED", NULL };
-static const char *const W_CAPS_REFUSED[] = { "DEAUTH", "REFUSED", "WHAT IT NEEDS", NULL };
-static const char *const W_CAPS_GATED[] = { "ASSET RECON", "GATED", NULL };
+/* Q789: the capabilities page's words come from screen_caps.c and the claim table, which own them. */
+static const char *s_caps[4];
+static const char *const *caps_list(void)
+{
+    s_caps[0] = hb_caps_title();
+    s_caps[1] = hb_caps_section_refused();
+    s_caps[2] = NULL;
+    return s_caps;
+}
+static const char *const *caps_refused(void)
+{
+    const hb_claim_t *c = hb_claim_by_id("C17");
+    s_caps[0] = c ? c->text : "";
+    s_caps[1] = hb_caps_section_refused();
+    s_caps[2] = hb_caps_section_needs();
+    s_caps[3] = NULL;
+    return s_caps;
+}
+static const char *const *caps_gated(void)
+{
+    const hb_claim_t *c = hb_claim_by_id("C31");
+    s_caps[0] = c ? c->text : "";
+    s_caps[1] = hb_caps_section_gated();
+    s_caps[2] = NULL;
+    return s_caps;
+}
+#define W_CAPS_LIST caps_list()
+#define W_CAPS_REFUSED caps_refused()
+#define W_CAPS_GATED caps_gated()
 
 /* The launcher draws four cards, and each card's name and line are the registry's own fields. The
  * expectation is therefore read out of the registry instead of copied here: a card that stops drawing
@@ -1072,6 +1143,8 @@ static void dump(const char *name)
  * pages stopped drawing. They are scenes now, each with the code that produces it. */
 typedef struct { const char *name; const char *app; int settings; int intro; const char *caps; int force; const char *fixture; const char *knob; } scene_t;
 
+
+
 /* A page with nothing in it is a page no check can see. app_logs, app_files, app_wifi and app_ble draw
  * their empty state in the sweep because the harness has no entries, no files and no radio, so the rules
  * that read a row's label have structure and nothing to look at - and a filename that eats its extension
@@ -1344,6 +1417,16 @@ static const scene_t SCENES[] = {
     { "05-refuse-token",      "recon", 0, 0, NULL, -13 },
     { "05-refuse-perm",       "recon", 0, 0, NULL, -2 },
 };
+/* Q789: a scene's own refusal code, asked of the table rather than remembered in a second list. */
+static int scene_force(const char *name)
+{
+    if (!name) return 0;
+    for (size_t i = 0; i < sizeof(SCENES) / sizeof(SCENES[0]); i++) {
+        if (SCENES[i].name && strcmp(SCENES[i].name, name) == 0) return SCENES[i].force;
+    }
+    return 0;
+}
+
 
 // ---------------------------------------------------------------- checks
 // Two assertions that catch the class of bug that shipped an invisible mark:

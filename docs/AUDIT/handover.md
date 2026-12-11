@@ -9,6 +9,21 @@ This is the state of the tree on `main` at the commit that carries this line, wr
 
 **Read this first:** nothing in this tree has run on hardware. Every claim below is compile-verified or render-verified, and the two are labelled. Where a fact can only come from a board, it is listed under *Fragile places* as unverified rather than stated.
 
+## What the last session found, in one place
+
+Two pages were wrong in the 2026-12-11 session and seven instruments were. The pages were Q779 (the boot screen's
+status line and the line under it drawn in the same pixels on every board) and Q781 (the recovery page's action line cut
+on the 240x135 panel); both were things a person would have seen on the glass. The instruments were Q780 (the mission
+expectation that did not know which trust state it was asserting), Q782 (the scrollbar threshold set above the smallest
+real overflow), Q783 (a one-pixel clip counted as a half-drawn line), Q784 (a page that scrolls on one board and was
+missing from `scroll_pages.txt`), Q786 (two checks measuring a board against another board's store), Q787 (a no-key pass
+pointed at a store directory that did not exist) and Q788 (a frame count over two populations). Every one of the seven
+would have shipped a red that meant nothing or a green that meant nothing. The rule they produced is Q789: no check may
+keep its own copy of a fact another thing owns - not the page's words, not the device's input, not the board's manifest;
+it asks the owner, or it names the row that stops it. The same session closed Q776, where one wrong accessor had five
+consequences: the back control it handed out was an object the focus cycle did not hold, LVGL ignored focusing it, a
+remembered flag said it was in the cycle, and two product callers were misled by the same answer.
+
 ## Building and checking
 
     # device build (ESP-IDF v5.5.6)

@@ -1149,6 +1149,37 @@ static void set_axes_text(const char *s)
     axes_draw(page_budget(cur_actions_used()).axes_rows);
 }
 
+/* Q789: the sentence a refusal draws. One place, so a checker reads the words the page would draw instead of a copy of
+ * them, and a page that changes its sentence cannot leave a checker asserting the old one. */
+const char *hb_ui_refusal_sentence(hb_result_t r)
+{
+    return r == HB_ERR_REGISTER ? "The register refuses this class of application. No permission changes that."
+            : r == HB_ERR_IMAGE
+            ? "This device's manifest disowns the running image. Flash the signed build, then start it again."
+            : r == HB_ERR_IMAGE_UNVERIFIED
+            ? "The device could not verify its own image, so it will not run this. Check the manifest."
+            : r == HB_ERR_TOKEN
+            ? "The scope token in force does not cover this application. Install one that does."
+            : r == HB_ERR_PAYLOAD
+            ? "The device could not build this application's record. Nothing is wrong with the card or the permissions."
+            : r == HB_ERR_SCOPE
+            ? "This application only runs inside a scope a signed token authorises. Install one in Mission Center."
+            : r == HB_ERR_UNRECORDED
+            ? "The device could not write the authorisation record. Check the card, then start it again."
+            : r == HB_ERR_PERM
+            ? "Grant the permissions it declares in Settings, then start it again."
+            : r == HB_ERR_STATE
+            ? "Arm it first: this application asks for a confirmation before it runs."
+            /* Q391 closed: the sentence names the resource and who holds it when the hook gave one. When it did not,
+             * the line above is the axes facts, and a body sentence pointing at them would be pointing at
+             * nothing - so the fallback sentence stands on its own. */
+            : r == HB_ERR_RESOURCE
+            ? (hb_app_refusal()[0]
+               ? "The line above names what it could not get, and who has it."
+               : "The device could not give it what it needs to start. Wait for the application holding it, then start it again.")
+            : "It cannot start on this board.";
+}
+
 static void set_axes_line(const hb_claim_t *cl)
 {
     if (!s_app_axes) return;
@@ -1370,32 +1401,10 @@ void hb_ui_open_app(const char *id)
         // Each refusal says the thing that actually refused it. The old pair told
         // an operator to grant permissions when the app was simply not armed,
         // which sends them to the wrong screen and leaves the real cause unstated.
-        const char *why = r == HB_ERR_REGISTER
-            ? "The register refuses this class of application. No permission changes that."
-            : r == HB_ERR_IMAGE
-            ? "This device's manifest disowns the running image. Flash the signed build, then start it again."
-            : r == HB_ERR_IMAGE_UNVERIFIED
-            ? "The device could not verify its own image, so it will not run this. Check the manifest."
-            : r == HB_ERR_TOKEN
-            ? "The scope token in force does not cover this application. Install one that does."
-            : r == HB_ERR_PAYLOAD
-            ? "The device could not build this application's record. Nothing is wrong with the card or the permissions."
-            : r == HB_ERR_SCOPE
-            ? "This application only runs inside a scope a signed token authorises. Install one in Mission Center."
-            : r == HB_ERR_UNRECORDED
-            ? "The device could not write the authorisation record. Check the card, then start it again."
-            : r == HB_ERR_PERM
-            ? "Grant the permissions it declares in Settings, then start it again."
-            : r == HB_ERR_STATE
-            ? "Arm it first: this application asks for a confirmation before it runs."
-            /* Q391 closed: the sentence names the resource and who holds it when the hook gave one. When it did not,
-             * the line above is the axes facts, and a body sentence pointing at them would be pointing at
-             * nothing - so the fallback sentence stands on its own. */
-            : r == HB_ERR_RESOURCE
-            ? (hb_app_refusal()[0]
-               ? "The line above names what it could not get, and who has it."
-               : "The device could not give it what it needs to start. Wait for the application holding it, then start it again.")
-            : "It cannot start on this board.";
+        /* Q789: the sentence a refusal draws, in one function, so the harness's expectation for each refusal frame is
+         * read from here instead of carrying six copies of these words. */
+        const char *why = hb_ui_refusal_sentence(r);
+
         // hb_app_note measures its own wrapped height from the line box. As a raw
         // label this sentence resolved to zero height on a short board and the
         // page showed REFUSED with nothing under it.

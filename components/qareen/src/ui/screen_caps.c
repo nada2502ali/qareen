@@ -49,6 +49,19 @@ static void page_init(lv_obj_t *parent)
     lv_obj_set_style_radius(parent, 0, LV_PART_SCROLLBAR);
 }
 
+/* Q789: this page's own words, once each. The draw sites below and the harness's expectation use these, so there is
+ * nothing for a copy to drift from. */
+static const char *const CAPS_TITLE = "CAPABILITIES";
+static const char *const SEC_REFUSED = "REFUSED";
+static const char *const SEC_GATED = "GATED";
+static const char *const SEC_NEEDS = "WHAT IT NEEDS";
+#ifdef HB_HOST_BUILD
+const char *hb_caps_title(void) { return CAPS_TITLE; }
+const char *hb_caps_section_refused(void) { return SEC_REFUSED; }
+const char *hb_caps_section_gated(void) { return SEC_GATED; }
+const char *hb_caps_section_needs(void) { return SEC_NEEDS; }
+#endif
+
 static void section(lv_obj_t *parent, const char *text)
 {
     lv_obj_t *l = hb_label(parent, text, HB_C_TXT2, hb_fonts()->f_xs);
@@ -163,7 +176,7 @@ void hb_screen_caps_build(lv_obj_t *parent)
         lv_obj_set_flex_flow(t, LV_FLEX_FLOW_ROW);
         lv_obj_set_flex_align(t, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_END);
         lv_obj_clear_flag(t, LV_OBJ_FLAG_SCROLLABLE);
-        hb_label(t, "CAPABILITIES", HB_C_TXT, hb_fonts()->f_lg);
+        hb_label(t, CAPS_TITLE, HB_C_TXT, hb_fonts()->f_lg);
         char n[16];
         snprintf(n, sizeof n, "%u", (unsigned)HB_CLAIM_COUNT);
         hb_label(t, n, HB_C_TXT2, hb_fonts()->f_sm);
@@ -193,11 +206,11 @@ void hb_screen_caps_build(lv_obj_t *parent)
 
     const bool two = list_needs_two_lines(parent);
 
-    section(parent, "REFUSED");
+    section(parent, SEC_REFUSED);
     for (uint32_t i = 0; i < HB_CLAIM_COUNT; i++)
         if (hb_claims[i].decision == HB_DEC_REFUSED) claim_row(parent, &hb_claims[i], two);
 
-    section(parent, "GATED");
+    section(parent, SEC_GATED);
     for (uint32_t i = 0; i < HB_CLAIM_COUNT; i++)
         if (hb_claims[i].decision == HB_DEC_GATED) claim_row(parent, &hb_claims[i], two);
 
@@ -273,7 +286,7 @@ void hb_screen_caps_detail_build(lv_obj_t *parent, const hb_claim_t *c)
         hb_app_note(parent, axes, HB_C_TXT2);
     }
 
-    section(parent, "WHAT IT NEEDS");
+    section(parent, SEC_NEEDS);
     hb_app_note(parent, c->needs, HB_C_TXT);
 
     section(parent, "WHY");

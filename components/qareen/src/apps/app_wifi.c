@@ -62,7 +62,14 @@ static uint8_t s_mode;   /* 0 options, 1 access point list */
  * scan transmits nothing; a join associates and transmits. The page said "RX ONLY" and "nothing sent" in
  * both states, over a Join option that associates - a sentence the device could not support, next to the control
  * that falsified it. */
-static const char *mode_chip(void) { return hb_netmgr_joined() ? "STA" : "RX ONLY"; }
+/* Q789: the page's own words for the two things the harness expects of it. */
+static const char *const WIFI_SCAN_ROW = "Scan";
+static const char *const WIFI_MODE_PASSIVE = "RX ONLY";
+static const char *mode_chip(void) { return hb_netmgr_joined() ? "STA" : WIFI_MODE_PASSIVE; }
+#ifdef HB_HOST_BUILD
+const char *hb_app_wifi_scan_row(void) { return WIFI_SCAN_ROW; }
+const char *hb_app_wifi_mode_chip(void) { return mode_chip(); }
+#endif
 static uint32_t mode_colour(void) { return hb_netmgr_joined() ? HB_C_OK : HB_C_TXT2; }
 static const char *mode_line(void)
 {
@@ -481,7 +488,7 @@ static void show_options(void)
     s_mode = 0;
     hb_appbox_body_show(s_box, false);
     const hb_opt_t opts[] = {
-        { "Scan",    "run",                        HB_OPT_ACTION,  scan_cb,    NULL },
+        { WIFI_SCAN_ROW, "run",                   HB_OPT_ACTION,  scan_cb,    NULL },
         { "Results", s_results,                    HB_OPT_ACTION,  results_cb, NULL },
         { "Join",    "selected",                   HB_OPT_ACTION,  join_cb,    NULL },
         { "Stop",    "cancel",                     HB_OPT_ACTION,  stop_cb,    NULL },
