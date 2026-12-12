@@ -11,6 +11,7 @@
  * A test that listed five boards would have passed through all of that. This one reads the options out of
  * main/Kconfig.projbuild, so an option with no branch is a failure by construction. */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <ctype.h>
 #include "hb_board_profile.h"
@@ -51,8 +52,16 @@ int main(void)
             check("profile ids are unique", strcmp(s_profiles[i].id, s_profiles[j].id) != 0);
 
     /* Every option in the projbuild, and the branch that answers it. */
-    FILE *k = fopen("../../main/Kconfig.projbuild", "r");
+    /* The path is stated, not inherited from the directory this binary was started in (Q822): HB_REPO_ROOT is the
+     * repository root, set by the runner; the relative path is only what a developer running it by hand from the build
+     * directory gets. */
+    char kpath[600];
+    const char *repo = getenv("HB_REPO_ROOT");
+    if (repo && *repo) snprintf(kpath, sizeof kpath, "%s/main/Kconfig.projbuild", repo);
+    else snprintf(kpath, sizeof kpath, "../../main/Kconfig.projbuild");
+    FILE *k = fopen(kpath, "r");
     check("main/Kconfig.projbuild opens", k != NULL);
+    if (!k) printf("  looked for it at %s\n", kpath);
     char options[16][48];
     int nopt = 0;
     if (k) {
@@ -69,7 +78,10 @@ int main(void)
     check("the projbuild offers at least one board", nopt > 0);
 
     /* The generated selector: option -> index, as written. */
-    FILE *g = fopen("../../components/qareen/boards/hb_manifest_gen.c", "r");
+    char gpath[600];
+    if (repo && *repo) snprintf(gpath, sizeof gpath, "%s/components/qareen/boards/hb_manifest_gen.c", repo);
+    else snprintf(gpath, sizeof gpath, "../../components/qareen/boards/hb_manifest_gen.c");
+    FILE *g = fopen(gpath, "r");
     check("the generated table opens", g != NULL);
     char bopt[16][48];
     int bidx[16], nb = 0, else_safe = 0, have_safe_define = 0;

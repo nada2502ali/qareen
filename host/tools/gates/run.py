@@ -115,6 +115,14 @@ def _cut_short_inner(signum, frame):  # noqa: ARG001
         except OSError:
             pass
     part, done = _CURRENT.get("part") or [], _CURRENT.get("done") or {}
+    # Every failure, by name, with its own output - printed after the summary so a red is readable without the resume
+    # file, and in the same order for the same tree, whatever order the failures came in (Q823).
+    for n, _ in part:
+        c = done.get(n)
+        if c and c["state"] == "FAILED" and not explain_on:
+            print("\nfailed gate %s (exit %s): %s" % (n, c.get("rc"), c.get("cmd")), flush=True)
+            print(c.get("out", "").rstrip(), flush=True)
+
     counted = [done[n] for n, _ in part if n in done]
     g = [c["name"] for c in counted if c["state"] == "green"]
     f_ = [c["name"] for c in counted if c["state"] == "FAILED"]
@@ -255,7 +263,7 @@ def main():
         try:
             proc = subprocess.Popen(["sh", "-c", cmd], cwd=str(RUN_CWD), stdout=subprocess.PIPE,
                                     stderr=subprocess.STDOUT, text=True,
-                                    env=dict(os.environ, HB_FIXTURES=str(FIXTURES)))
+                                    env=dict(os.environ, HB_FIXTURES=str(FIXTURES), HB_REPO_ROOT=str(ROOT)))
             _CURRENT["proc"] = proc
             try:
                 o, _ = proc.communicate(timeout=timeout)
@@ -273,7 +281,10 @@ def main():
         state = "green" if rc == 0 else ("UNRUN" if rc in KILLED or (rc == 2 and "DIRTY" in out) else "FAILED")
         if state == "FAILED" and name in QUARANTINE:
             state = "QUARANTINED"
-        done[name] = {"name": name, "state": state, "last": last_line(out), "tree": here}
+        # The gate's own output is kept, not only its last line. A record that keeps the last line turns a failure into
+        # a name and a sentence, and the sentence is usually the summary the gate prints after the reason (Q823).
+        done[name] = {"name": name, "state": state, "last": last_line(out), "tree": here,
+                      "rc": rc, "cmd": cmd, "out": out[-6000:]}
         m = re.search(r"(\d+) registered, (\d+) without a control", out)
         if m:
             done[name]["naked"] = "%s of %s without a control" % (m.group(2), m.group(1))
