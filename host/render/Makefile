@@ -19,6 +19,14 @@ HOST_INCS := -I../../build/esp-idf/qareen/gen -I. -I../port/include -I../../comp
 # Item 6: the build header, generated outside the tree into the directory device-compile looks in by default, so the
 # gates, the suites and the render binary all read the same file.
 GEN_DIR := ../../build/esp-idf/qareen/gen
+
+# Q828: one render directory per tree, exported to every recipe. The gates and the sweep used to read and write
+# /tmp/hb-render, so a set that ran after a render from an earlier commit read that render's frames and reported them
+# against this tree - "310 frame(s) read, 5 text(s) carrying a source identifier" on a tree that carried none. The
+# directory is keyed by the commit the tree is at, so a frame from another tree cannot be found here at all, and the
+# sweep and the gates in one run are pointed at the same one by construction rather than by both happening to agree.
+HB_OUT_DIR ?= /tmp/hb-render-$(shell git rev-parse --short HEAD 2>/dev/null || echo no-git)
+export HB_OUT_DIR
 # Item 7: the LVGL objects this build already produced, archived for the suites that read widget state back. The list is
 # derived from SRC_LVGL rather than a glob over obj/, because obj/ also holds main_render.o and the stubs - a suite
 # linking those gets two mains and duplicate symbols, which is a link error rather than a wrong answer.
@@ -276,7 +284,7 @@ GATES := \
   negative-controls-b="python3 ../tests/negative_controls.py ../.. --part 2/2" \
   sweep="$(MAKE) -s sweep" \
   input-model="QAREEN_ROOT=../.. python3 ../tests/check_input_model.py" \
-  ui-copy="$(MAKE) -s sweep >/dev/null 2>&1; python3 ../tests/check_ui_copy.py" \
+  ui-copy="$(MAKE) -s sweep >/dev/null 2>&1; HB_OUT_DIR=$(HB_OUT_DIR) python3 ../tests/check_ui_copy.py" \
   sheet-compare="python3 ../tools/sheet/compare.py --selftest" \
   failure-directions="python3 ../tests/check_failure_directions.py" \
   board-pins="python3 ../tests/check_board_pins_complete.py" \
@@ -284,7 +292,7 @@ GATES := \
   strict-compile="python3 ../tests/check_strict_compile.py" \
   gate-explain="python3 ../tests/check_gate_explain.py" \
   absence-names="python3 ../tests/check_absence_names.py" \
-  refusal-reason="$(MAKE) -s sweep >/dev/null 2>&1; python3 ../tests/check_refusal_reason.py"
+  refusal-reason="$(MAKE) -s sweep >/dev/null 2>&1; HB_OUT_DIR=$(HB_OUT_DIR) python3 ../tests/check_refusal_reason.py"
 
 # A suite that declares libs: mbedcrypto needs two things that can each be absent: the vendored tree it
 # includes from, and the archive built out of it. Either absence is a SKIP with its own sentence, never a
