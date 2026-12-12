@@ -111,11 +111,15 @@ objl/%.o: %.c
 	@mkdir -p objl
 	$(CC) $(CFLAGS_LOCK) -c $< -o $@
 
-objc/%.o: %.c
+objc/%.o: %.c $(GEN_DIR)/hb_build.h
 	@mkdir -p objc
 	$(CC) $(CFLAGS_CRYPTO) -c $< -o $@
 
-obj/%.o: %.c | $(GEN_DIR)/hb_build.h
+# The version header is a real prerequisite, not an order-only one. Order-only meant a change to the commit the
+# binary was compiled from never rebuilt the object that records it, so a frame could be stamped with a commit it
+# was not built from - and the frame record then said "unknown" and check_frames called the frame evidence for
+# nothing. A header that says which tree the binary is must force that binary's objects to rebuild when it moves.
+obj/%.o: %.c $(GEN_DIR)/hb_build.h
 	@mkdir -p obj
 	$(CC) $(CFLAGS) -c $< -o $@
 
