@@ -4264,3 +4264,21 @@ that box is a change to what the caption is, and the check is allowed to notice 
 The same rule, from the other side, is why the frame record carries the code a refusal page explained and not only the
 sentence it drew: a check on the words can be satisfied by the words, and a check on the decision can only be satisfied by
 the decision.
+
+## 2026-12-12 - when a shared path changes, every reader of it is a consumer
+
+The gate runner began handing each check its own output directory per tree in `HB_OUT_DIR`, and the render began
+honouring it. Four checks and the render's own drive probe kept a fixed `/tmp/hb-render`, and none of them appeared in
+that diff. In CI the result was four red gates that each reported a clean nothing: app-scope "saw nothing", input-paths
+counted 0 events, repaint printed "delivered=-1/-1 - the press never reached the input device" and then, from a stale log,
+"THE CONTROL HAS DRIFTED - the swallowed press moved the page body" on a page that had not drifted. Every one of those
+sentences was true about the path and false about the tree, and one of them was close to being filed as a product finding.
+
+Ruled: a path, directory or environment variable that more than one program reads is an interface, and changing it is not
+done when the writer is fixed. Before the change lands, every reader of it is named and read - by search over the tree,
+not by waiting for a red to introduce them - and the list goes in the commit message. A red that arrives after such a
+change is a consumer nobody listed, not evidence about the product, and it is diagnosed as a path first: the question is
+"where did this check look", not "what is wrong with the page", until the first has an answer.
+
+The same rule covers the second half: a check that finds nothing where it looked must say so and fail. A zero it did not
+measure, printed as a count, is the shape that let four consumers go unnoticed for a day.
