@@ -10,6 +10,7 @@
 // entry the ring says it is.
 #include <stdio.h>
 #include <string.h>
+#include <sys/stat.h>
 #include "hb_log.h"
 #include "hb_hal.h"
 #include "freertos/FreeRTOS.h"
@@ -31,6 +32,23 @@ static void check(const char *name, bool got, bool want)
 
 int main(void)
 {
+    /* Q821: this suite inherited the card it ran on. On a runner the directory was fresh, so hb_log_init created it,
+     * the open that starts persistence pushed its own entry, and three writes left a count of four; on the development
+     * box an older log made init take the append path and the ring started empty. The suite now makes the state it
+     * assumes - a card with a log file already in it, which is what a device that has run once looks like - instead of
+     * finding it on one box and not the other. */
+    {
+        const char *root = hb_hal_storage_root();
+        char dir[128], file[256];
+        if (root && root[0]) {
+            snprintf(dir, sizeof dir, "%s/logs", root);
+            mkdir(root, 0777);
+            mkdir(dir, 0777);
+            snprintf(file, sizeof file, "%s/system.log", dir);
+            FILE *t = fopen(file, "w");
+            if (t) fclose(t);
+        }
+    }
     hb_log_init();
     check("init takes nothing", s_takes == 0, true);
 
