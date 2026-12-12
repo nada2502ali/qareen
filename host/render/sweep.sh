@@ -193,10 +193,15 @@ for b in $BOARDS; do
   # exit, so a single scene that failed its own rule took every other frame's readings with it - the same shape as a
   # check that hides the checks after it. The renderer's own line names which scene failed; the frames that were
   # written are still checked below, and the scene that wrote none is caught by the loop under this.
-  HB_FRAME_STATE=$frame_state HB_BOARD=$b HB_FAKE_APS=1 HB_OUT_DIR="$BO" "$RENDER" >/dev/null 2>&1
+  HB_FRAME_STATE=$frame_state HB_BOARD=$b HB_FAKE_APS=1 HB_OUT_DIR="$BO" "$RENDER" >"$BO/render.out" 2>&1
   render_rc=$?
   if [ "$render_rc" -ne 0 ]; then
-    echo "FAIL $b: render exited $render_rc (a scene failed its own rule and is named above); the scenes that wrote a frame are still read"
+    # The failing case's own words belong in the report. This was >/dev/null, so a scene that failed said so only as an
+    # exit code and the next reader had to guess between the candidates - the same defect as a gate that passes on a
+    # stale build, one layer down.
+    echo "FAIL $b: render exited $render_rc; the renderer's own lines for it:"
+    grep -E "^(render:|scene |FAIL )" "$BO/render.out" | sed 's/^/    /' | head -12
+    echo "FAIL $b: the scenes that wrote a frame are still read"
     fail=$((fail+1))
   fi
   for s in $SCENES; do
@@ -215,8 +220,10 @@ for b in $BOARDS; do
   for s in $MISSION_SCENES; do
     if ! HB_FRAME_STATE=unprovisioned HB_STORAGE_ROOT="$UB/store" HB_BOARD=$b HB_FAKE_APS=1 HB_OUT_DIR="$UB" \
          env -u HB_IMAGE_BIN -u HB_FIXTURE_TRUST_PEM -u HB_FIXTURE_TRUST_FP -u HB_FIXTURE_TRUST_ID -u HB_TRUST_STATE \
-         "$RENDER" "$s" >/dev/null 2>&1; then
-      echo "FAIL $b $s (no key): render exited non-zero"; fail=$((fail+1)); continue
+         "$RENDER" "$s" >"$UB/$s.render.out" 2>&1; then
+      echo "FAIL $b $s (no key): render exited non-zero; its own lines:"
+      grep -E "^(render:|scene |FAIL )" "$UB/$s.render.out" | sed 's/^/    /' | head -8
+      fail=$((fail+1)); continue
     fi
     if [ ! -e "$UB/$s.layout" ]; then
       echo "FAIL $b $s (no key): wrote no frame"; fail=$((fail+1)); continue
