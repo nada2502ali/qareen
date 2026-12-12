@@ -145,3 +145,31 @@ So the answer to "which is it" is neither of the two candidates that were open: 
 and the cadence was not the problem - the probe simply had not run long enough to see a release. The limitation written
 above stands corrected in the same place it was written, because a limit that turns out to be a loop bound must not stay in
 the record as a property of the harness.
+
+## The fix, and the three cases on a clean tree
+
+The rule in its wider form: **when the object under a press changes - destroyed, replaced, or the ring moved to a
+different object - the press is cancelled.** Two halves, both needed, both landed:
+
+- `hb_input_indev_cancel_press()`: clears the toolkit's pressed object **and** calls `lv_indev_wait_release()` on the
+  device that was being processed, so it takes no further input until the physical key comes up. That second call is the
+  one that stops a RELEASED/CLICKED pair reaching an object that never saw a PRESSED - the census on the first card
+  showed `released=1 clicked=1 pressed=0`, which is exactly that pair.
+- Called from the focus move in `hb_ui_show_home()` (only when the ring is moving to a different object) and from both
+  rebuild sites, `hb_ui_rebuild_home()` and the crash/permission tick.
+
+Three earlier attempts were ruled out by the poll trace, not by argument: `lv_indev_reset()` alone; that plus
+`lv_indev_stop_processing()` for the cycle; and spending the press in the reader for the read the gesture fired in. Each
+left the pair arriving.
+
+Verified on a clean tree at `840d695d`+:
+
+| case | instrument | result |
+| --- | --- | --- |
+| the defect | `HB_PARK=1 HB_HOLD_PRESS_MS=900 ./render holdclass` | exit 0 on t-embed, t-display-s3 and t-embed-cc1101, `after=''`; the first card receives `focused=1 pressed=0 released=0 clicked=0`. Before the fix the same command exited 1 with `DEFECT: 'wifi' opened from a press on a card that was not the first` |
+| the ordinary press | `HB_HOLD_PRESS_MS=100 ./render presspath` | `clicks=1 opens=1 page='wifi'` - the card the ring was on, with PRESSED, RELEASED and CLICKED all delivered to it |
+| the legitimate hold | `host/render/hold_proof.sh` | 4 cases pass: a short press holds, a 900 ms hold goes back, the lock holds both ways |
+
+The keypad boards are not this case: the hold gesture is the encoder's press and nothing else, so on t-deck and cardputer
+`HB_HOLD_PRESS_MS` is a KEY press on the focused card and the card opening is the correct behaviour. The probe says so on
+those boards instead of failing them.
