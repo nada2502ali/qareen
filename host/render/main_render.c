@@ -1159,7 +1159,33 @@ static void dump(const char *name)
 /* Q200/Q233: force is an hb_result_t the refusal page must draw. The six refusal frames were made by
  * hand with HB_FORCE_REFUSAL in the environment, which is not a scene, so nothing failed if one of those
  * pages stopped drawing. They are scenes now, each with the code that produces it. */
-typedef struct { const char *name; const char *app; int settings; int intro; const char *caps; int force; const char *fixture; const char *knob; } scene_t;
+/* Press a comma-separated list of option rows on the appbox that is up, by the label a person reads. Two callers and
+ * one implementation: the `app <id>` command presses rows to reach a surface, and a scene presses rows to reach a state
+ * - the refused scan is a state that only exists after a press. A row that is not on the surface is a failure of the
+ * fixture, named with the scene and the row, because a press that lands nowhere renders the state before it and reads
+ * as the state after it. */
+static void press_rows(const char *list, const char *who)
+{
+    char buf[96];
+    snprintf(buf, sizeof buf, "%s", list);
+    for (char *tok = strtok(buf, ","); tok; tok = strtok(NULL, ",")) {
+        lv_obj_t *box = hb_appbox_current();
+        lv_obj_t *opt = NULL;
+        for (uint8_t i = 0; box && hb_appbox_option(box, i); i++) {
+            lv_obj_t *o = hb_appbox_option(box, i);
+            const char *lab = hb_tile_label(o);
+            if (lab && !strcmp(lab, tok)) { opt = o; break; }
+        }
+        if (!opt) {
+            fprintf(stderr, "render: %s: the fixture row '%s' is not on this surface\n", who, tok);
+            exit(3);
+        }
+        lv_obj_send_event(opt, LV_EVENT_CLICKED, NULL);
+        settle(400);
+    }
+}
+
+typedef struct { const char *name; const char *app; int settings; int intro; const char *caps; int force; const char *fixture; const char *knob; const char *press; } scene_t;
 
 
 
@@ -1406,6 +1432,9 @@ static const scene_t SCENES[] = {
      * the home page paints its tiles into a canvas and records no strings at all, which is a gap of its own. */
     { "07-settings-nostorage", NULL, 1, 0, NULL, 0, NULL, "HB_NO_STORAGE" },
     { "02-wifi-lab",      "wifi",      0, 0, NULL },
+    /* Item 9b: the scan is refused because another app holds the radio, which is the state the footer's refusal exists
+     * for. The hold and the press are both the harness's own fixtures, and the record says fixture:true. */
+    { "02-wifi-refused",  "wifi",      0, 0, NULL, 0, NULL, "HB_HOLD_RADIO=defense:monitor,HB_FAKE_APS=1", "Scan" },
     { "03-defense-center","defense",   0, 0, NULL },
     { "04-mission-center","mission",   0, 0, NULL },
     /* The mission screen is five pages, and each one is a frame: a page nothing renders is a page whose overflow
@@ -2500,20 +2529,8 @@ int main(int argc, char **argv)
      * draws while a scan owns the radio. The owners and modes are the real ones the apps pass; this is the
      * harness's own fixture, the same kind as the SIM tag, and it is the only way a host frame reaches the
      * state the strip is most likely to get wrong. */
-    {
-        const char *hold = getenv("HB_HOLD_RADIO");
-        if (hold && *hold) {
-            char who[32] = "";
-            char what[16] = "";
-            if (sscanf(hold, "%31[^:]:%15s", who, what) == 2) {
-                hb_radio_mode_t m = HB_RADIO_IDLE;
-                for (int k = 0; k < HB_RADIO__COUNT; k++)
-                    if (strcmp(hb_radio_mode_name((hb_radio_mode_t)k), what) == 0) m = (hb_radio_mode_t)k;
-                hb_result_t r = hb_hal_radio_acquire(who, m, HB_EFFECT_RADIO_RX, 0, &s_hold_lease);
-                printf("hold: %s holds the radio as %s (%d)\n", who, what, (int)r);
-            }
-        }
-    }
+    /* Q9b: the hold is taken in the scene's own process, below, so a scene can name it. Taking it here held it for
+     * the whole sweep and only for the process that forks, which is why no scene could reach a radio-busy state. */
     /* HB_RADIO_RELEASE=1 with HB_HOLD_RADIO: the radio is released and the strip ticks once more, so a
      * frame shows the strip after the crowd has passed. It is the fixture that proves the fit undoes its own
      * shedding: before Q259 the percentage, the brand, the logo, the version and the two radio glyphs stayed
@@ -2841,21 +2858,7 @@ int main(int argc, char **argv)
         if (press) {
             char list[64];
             snprintf(list, sizeof list, "%s", press);
-            for (char *tok = strtok(list, ","); tok; tok = strtok(NULL, ",")) {
-                lv_obj_t *box = hb_appbox_current();
-                lv_obj_t *opt = NULL;
-                for (uint8_t i = 0; box && hb_appbox_option(box, i); i++) {
-                    lv_obj_t *o = hb_appbox_option(box, i);
-                    const char *lab = hb_tile_label(o);
-                    if (lab && !strcmp(lab, tok)) { opt = o; break; }
-                }
-                if (!opt) {
-                    fprintf(stderr, "render: %s: the fixture row '%s' is not on this surface\n", argv[2], tok);
-                    exit(3);
-                }
-                lv_obj_send_event(opt, LV_EVENT_CLICKED, NULL);
-                settle(400);
-            }
+            press_rows(press, argv[2]);
             if (getenv("HB_GEOM")) geom_tree(lv_screen_active(), 0);
             snprintf(name, sizeof name, "app-%s-results", argv[2]);
             dump(name);
@@ -3829,6 +3832,22 @@ int main(int argc, char **argv)
              * child asks again - every figure, past the 1 Hz throttle - before it draws. Without this a scene that
              * names a state the parent was not in draws the parent's state: 07-settings-nostorage drew the strip's
              * FAT tag while the record said storage absent. */
+            /* A scene that names HB_HOLD_RADIO takes the radio for its own frame, after its knobs are in the
+             * environment and before the page that reads the radio is built. */
+            {
+                const char *hold = getenv("HB_HOLD_RADIO");
+                if (hold && *hold) {
+                    char who[32] = "";
+                    char what[16] = "";
+                    if (sscanf(hold, "%31[^:]:%15s", who, what) == 2) {
+                        hb_radio_mode_t m = HB_RADIO_IDLE;
+                        for (int k = 0; k < HB_RADIO__COUNT; k++)
+                            if (strcmp(hb_radio_mode_name((hb_radio_mode_t)k), what) == 0) m = (hb_radio_mode_t)k;
+                        hb_result_t r = hb_hal_radio_acquire(who, m, HB_EFFECT_RADIO_RX, 0, &s_hold_lease);
+                        printf("hold: %s holds the radio as %s (%d)\n", who, what, (int)r);
+                    }
+                }
+            }
             hb_sys_reread();
             if (SCENES[i].intro) {
                 if (SCENES[i].fixture) setenv("HB_BOOT_FAIL", SCENES[i].fixture, 1);
@@ -3878,6 +3897,9 @@ int main(int argc, char **argv)
                     }
                 }
             }
+            /* A scene that names rows presses them here, on the page it just opened, so a state that only exists after a
+             * press is a frame of its own. */
+            if (SCENES[i].press) press_rows(SCENES[i].press, SCENES[i].name);
             /* Q460 closed: the control surface is created once the page it types into exists, so the keys are not eaten by
              * the transition that opens it. The surface is the one the board's manifest declares, read from the
              * generated table: the harness is built for the safe profile and told which board it is drawing, so a
