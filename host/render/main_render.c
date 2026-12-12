@@ -3321,6 +3321,42 @@ int main(int argc, char **argv)
         return 0;
     }
 
+    if (argc > 1 && !strcmp(argv[1], "holdclass")) {
+        /* The hold class, case 1: a press held down on a launcher tile while the launcher rebuilds inside the press's
+         * own dispatch. The ring is parked on a tile that is not the first, the hold fires hb_ui_back() at HB_HOLD_MS,
+         * hb_ui_show_home() cleans and rebuilds the launcher while the input device still holds the pressed tile, and
+         * the release then lands on whatever took that tile's place. On the unfixed tree the first tile opens, which is
+         * the page nobody pressed. The probe names the tile it parked on and the page that is up afterwards, so a
+         * wrong park reads as a wrong park rather than as the defect. */
+        const int park = getenv("HB_PARK") ? atoi(getenv("HB_PARK")) : 1;
+        hb_ui_show_home();
+        settle(200);
+        hb_input_indev_init_for(hb_profile_by_id(getenv("HB_BOARD")));
+        hb_input_indev_attach_group(hb_ui_group());
+        lv_group_t *g = hb_ui_group();
+        const uint32_t members = lv_group_get_obj_count(g);
+        lv_obj_t *tgt = members > (uint32_t)park ? lv_group_get_obj_by_index(g, park) : NULL;
+        char parked[64];
+        snprintf(parked, sizeof parked, "%s", tgt ? hb_tile_label(tgt) : "none");
+        if (tgt) lv_group_focus_obj(tgt);
+        settle(200);
+        /* What the group actually holds, by index and label. The first run of this probe parked on index 1 and printed
+         * parked='' on every index, because none of the group's four members is a tile by hb_tile_label() - the ring
+         * was never on a tile, so the case could not happen and its silence said nothing about the tree. A probe that
+         * cannot name where it parked reports the park, not the defect. */
+        for (uint32_t i = 0; i < members; i++) {
+            lv_obj_t *m = lv_group_get_obj_by_index(g, i);
+            const char *lab = m ? hb_tile_label(m) : NULL;
+            printf("holdclass|member %u '%s'\n", (unsigned)i, lab && lab[0] ? lab : "(not a tile)");
+        }
+        printf("holdclass|board=%s|members=%u|park=%d|parked='%s'|before='%s'\n",
+               getenv("HB_BOARD") ? getenv("HB_BOARD") : "?", (unsigned)members, park, parked, hb_ui_current_app());
+        /* Past HB_HOLD_MS, so the gesture fires, the launcher rebuilds under the press, and the release lands after. */
+        settle(1400);
+        printf("holdclass|after='%s'|indev=%s\n", hb_ui_current_app(), hb_input_indev_kind());
+        return 0;
+    }
+
     if (argc > 1 && !strcmp(argv[1], "presspath")) {
         /* Q554 closed follow-up: the census, not just a CLICKED count. The first run of this probe reported clicks=0 beside
          * opens=1 - a press that plainly worked and a counter that plainly did not count it - and a zero like that
