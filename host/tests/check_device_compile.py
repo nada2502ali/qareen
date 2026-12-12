@@ -35,6 +35,7 @@ Exit 1 on any diagnostic, on a compiler that is missing, on a flags file that is
 on a scan that finds no device-only source at all.
 """
 import glob
+import shutil
 import json
 import os
 import re
@@ -145,6 +146,12 @@ def resolve(base, root):
 def find_cc():
     if os.environ.get("QAREEN_IDF_CC"):
         return os.environ["QAREEN_IDF_CC"]
+    # Q819: the two places this looked were a variable and one directory under the home. In the ESP-IDF container the
+    # compiler is neither: it is on PATH after export.sh, which is what the build and the gate step both source. A
+    # gate that cannot find the toolchain the build just used reports the tree as unable to build what it built.
+    on_path = shutil.which("xtensa-esp32s3-elf-gcc")
+    if on_path:
+        return on_path
     hits = sorted(glob.glob(os.path.expanduser(
         "~/.espressif/tools/xtensa-esp-elf/*/xtensa-esp-elf/bin/xtensa-esp32s3-elf-gcc")))
     return hits[-1] if hits else None
@@ -201,8 +208,9 @@ def main():
         return 2
     cc = find_cc()
     if not cc or not os.path.exists(cc):
-        print("check_device_compile: no ESP-IDF compiler (QAREEN_IDF_CC unset and none under "
-              "~/.espressif) - the device-only sources cannot be compiled, so this gate fails")
+        print("check_device_compile: no ESP-IDF compiler - QAREEN_IDF_CC is unset, xtensa-esp32s3-elf-gcc is not on "
+              "PATH (%s), and there is none under ~/.espressif/tools - so the device-only sources cannot be compiled "
+              "and this gate fails" % (os.environ.get("PATH", "")[:80]))
         return 1
     host = host_sources()
     if host is None:
