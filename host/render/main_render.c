@@ -3008,6 +3008,36 @@ int main(int argc, char **argv)
     // "apps": the registry, one id per line. The sweep used to carry a hand-written
     // list of sixteen app ids; this is what makes the list derived, so an app that
     // is registered and never rendered cannot hide.
+    /* "scroller": the page's scroll region, measured - its height, its content height, and whether LVGL reports it
+     * scrollable. Q833's counter guessed at this from content_height and got the cardputer wrong; this is the number. */
+    if (argc > 1 && !strcmp(argv[1], "scroller")) {
+        hb_ui_show_settings();
+        settle(400);
+        /* The settings page is its own object, not the active screen - the walk starts where the page is. */
+        lv_obj_t *scr = hb_ui_settings_page();
+        lv_obj_t *best = NULL;
+        int32_t best_over = 0;
+        lv_obj_t *stack[512];
+        int sp = 0;
+        if (scr) stack[sp++] = scr;
+        while (sp > 0) {
+            lv_obj_t *o = stack[--sp];
+            if (!o) continue;
+            const int32_t hgt = lv_obj_get_height(o);
+            const int32_t ch = lv_obj_get_content_height(o);
+            if (lv_obj_has_flag(o, LV_OBJ_FLAG_SCROLLABLE) && hgt > 0 && ch - hgt > best_over) {
+                best_over = ch - hgt; best = o;
+            }
+            uint32_t c = lv_obj_get_child_count(o);
+            for (uint32_t i = 0; i < c && sp < 511; i++) stack[sp++] = lv_obj_get_child(o, (int32_t)i);
+        }
+        printf("scroller|board=%s|%dx%d|found=%s|h=%d|content_h=%d|scrollable=%s|over=%d\n",
+               getenv("HB_BOARD") ? getenv("HB_BOARD") : "?", W, H, best ? "yes" : "no",
+               best ? (int)lv_obj_get_height(best) : -1, best ? (int)lv_obj_get_content_height(best) : -1,
+               best && lv_obj_has_flag(best, LV_OBJ_FLAG_SCROLLABLE) ? "yes" : "no", (int)best_over);
+        return 0;
+    }
+
     /* "settingscall <ap|xfer>": press one of the settings page's two switches through its own callback and read back the
      * refusal the page drew, from the label on the page rather than from the variable behind it. */
     if (argc > 2 && !strcmp(argv[1], "settingscall")) {
