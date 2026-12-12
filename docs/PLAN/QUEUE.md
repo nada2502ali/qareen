@@ -2,7 +2,7 @@
 
 **Which question this answers:** what to do next, and why in that order. The roadmap is `docs/PLAN/MASTER.md`; `docs/PLAN/QUEUE-FOUR-PHASES.md` is a record of the replaced ordering.
 
-74 items: 43 closed, 2 partly done, 29 open, counted from the **State:** line on each item below, at c29fd445.
+74 items: 44 closed, 2 partly done, 28 open, counted from the **State:** line on each item below, at 1cab6cf9.
 
 Register: generated from the ledger under `docs/AUDIT` by `gen_register.py`, and `check_register.py` refuses a hand
 edit to it. Its counts are the ledger's and are not these. The two sets are different things and are not added
@@ -285,7 +285,7 @@ what the packet is reworking.
 whether it fits is a check that cannot fail, and it is the one item in this band that the GUI session and the audit
 both point at. Q307, the value-column row kept closed below, was the same defect from the other side. Late cost: every new string on
 every new page is a silent shortening until the gate exists.
-**9a. Two radio owners on one band, because the glyphs never read the owner (C04).** `tree` **State:** closed on a reading at `b7ccb957` - the subject is gone.
+**9a. Two radio owners on one band, because the glyphs never read the owner (C04).** `tree` **Done on a reading at `b7ccb957`: the subject is gone.** **State:** closed @ b7ccb957.
 `hb_widgets.c:730-731` colours the Wi-Fi and BLE glyphs from `st->wifi_up` and `st->bt_up` and never from the owner,
 so a band holding `monitor` draws the BLE glyph lit beside it, and a band holding `ble` keeps the Wi-Fi glyph lit. The
 research sweep found both directions: four frames of 88 (`t-deck/03-defense-center`, `t-deck/10-csi-motion`,
