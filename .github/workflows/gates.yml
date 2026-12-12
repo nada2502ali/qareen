@@ -29,10 +29,21 @@ concurrency:
 
 jobs:
   host:
+    # Q825: two gates in this job measure an artifact this job does not make. image-fit reads build/qareen.bin and
+    # says so in its own words - "there is no build/qareen.bin to measure - run the device build first" - and the
+    # device build is a different job. Q799 wrote that sentence down and answered it by creating device-build, but
+    # never connected the two, so the job that measures the image still could not see one. A job that measures an
+    # artifact depends on the job that builds it; the artifact is downloaded before the gates run.
+    needs: device-build
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
+      - name: the image the host gates measure, from the job that built it
+        uses: actions/download-artifact@v4
+        with:
+          name: qareen-bin
+          path: build
       - name: the toolchain the host gates need
         run: bash .github/ci/step.sh host-toolchain "sudo apt-get update && sudo apt-get install -y gcc make python3-pip"
       # pattern needs zig, and without it the target used to print "skipped" and exit 0,
@@ -52,8 +63,14 @@ jobs:
           key: vendor-lvgl-9.2.2-mbedtls-3.6.7
       - name: vendor the two trees the suites link
         run: bash .github/ci/step.sh host-vendor "cd host/render && make vendor && make lvgl-archive && make mbedcrypto"
+      # Q825: render-crypto is the build that carries the real boot check, and the two gates that draw the verified
+      # state - bars and owner - need it. The chain built the plain render and ran the whole gate set before the two
+      # targets that build render-crypto (pattern, applayer), so in CI bars said "the crypto binary was not built, so
+      # the verified state was never drawn" and owner said every board's render exited 1. Locally both read green at
+      # the same head with render-crypto present: bars 80 pages on 6 boards 0 refused, owner 5 of 5 boards. The build
+      # now comes before the gates that read it.
       - name: the host gate set
-        run: bash .github/ci/step.sh host-gates "cd host/render && make render && make warn && make radio && make pin && make tests && make lifecycle && make pattern && make sweep && make applayer"
+        run: bash .github/ci/step.sh host-gates "cd host/render && make render && make render-crypto && make warn && make radio && make pin && make tests && make lifecycle && make pattern && make sweep && make applayer"
       # every CBMC harness accounted for, and every step asserting its own bound
       - name: every CBMC harness accounted for
         run: bash .github/ci/step.sh host-cbmc "python3 host/tests/check_cbmc.py"
@@ -174,6 +191,15 @@ jobs:
       # write, so the next reader sees the shape of the directory rather than a sentence about it.
       - name: the build wrote the file the gate reads
         run: bash .github/ci/step.sh device-artifact 'bash .github/ci/device-artifact.sh'
+      # Q825: the image itself, for the job that measures it. The artifact is asserted rather than assumed, because a
+      # green step that did not produce the file is the defect Q811 wrote down, and a missing upload would fail the
+      # host job two jobs away from its cause.
+      - name: the image, for the host job that measures it
+        uses: actions/upload-artifact@v4
+        with:
+          name: qareen-bin
+          path: build/qareen.bin
+          if-no-files-found: error
       # Q816: the gate got past the flags and stopped at the next thing it needs - "no ESP-IDF compiler
       # (QAREEN_IDF_CC unset and none under ~/.espressif)" - because the step ran outside the environment idf.py
       # exported. The compiler is in the image; the step has to ask for it the same way the build does.
