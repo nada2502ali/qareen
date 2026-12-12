@@ -46,9 +46,18 @@ The browser is the only thing that has ever seen this, and a browser is not in t
 - send the press, then **pump frames** so the rebuild happens inside the press's dispatch, then send the release;
 - read which page is up afterwards, and the ring's position on the launcher.
 
-The existing probe cannot do the middle step: it delivers one `LV_EVENT_KEY` per step, so the rebuild and the release
-are processed in one pass, and the deletion is handled before the release is ever sent - which is why the earlier probe
-built for this row could not see the defect. The probe needs a press and a release split across pumped frames.
+The middle step is not the gap it first looked like, and this paragraph is the correction: the harness's input stub
+already holds a press across polls. `HB_HOLD_PRESS_MS` (`host/render/stubs.c`) keeps a press down for that many
+milliseconds of harness time, one poll being 10 ms, and `host/render/hold_proof.sh` already runs the sustained gesture in
+four cases through `./render hold` - a 200 ms press does not go back, a 900 ms hold does and changes the frame, the
+gesture refuses while the lock is set, and `hb_ui_back()` itself leaves a running app. So a press that outlives a frame is
+expressible today, and cases 2 and 3 have instruments already.
+
+What is still missing is the interleaving: the held press has to be on a **launcher tile** while a **rebuild runs inside
+the press's own dispatch**, and then the release has to be read for which page is up. `HB_DRIVE_TEARDOWN` is the closest
+existing shape - it registers a teardown callback so the page dies inside the press's dispatch - but nothing yet holds a
+press on a tile across a `hb_screen_home_build()` and then reads the page that the release landed on. That is the piece
+the probe needs, and it is smaller than a new input mode.
 
 **Failure direction, on the unfixed tree:** ring parked on BLE Lab, press Back, pump, release - the page that is up is
 Wi-Fi Lab. **After the fix:** the launcher is up, the ring is where the launcher put it, and no app started.
