@@ -130,7 +130,7 @@ def explain(name, cmd, rc, out, limit_ctx=30, limit_tail=40):
     total = len(lines)
     marker = None
     for i, l in enumerate(lines):
-        if re.search(r"(error:|Error [0-9]|FAILED|failed:|undefined reference|cannot find|out of memory|Killed|Traceback)", l):
+        if re.search(r"(error:|Error [0-9]|FAILED|FAIL |failed:|undefined reference|cannot find|out of memory|Killed|Traceback)", l):
             marker = i + 1
             break
     print("      %s failed (exit %s); its own words:" % (name, rc), flush=True)

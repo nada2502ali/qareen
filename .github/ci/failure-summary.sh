@@ -44,7 +44,7 @@ esc() { printf '%s' "$1" | sed -e 's/%/%25/g' -e 's/\r//g'; }
 join() { awk 'NR > 1 { printf "%%0A" } { printf "%s", $0 }'; }
 
 # 1. The context around the first failure marker: this is the one that usually holds the reason.
-marker=$(grep -nE '(error:|Error [0-9]|FAILED|failed:|undefined reference|cannot find|out of memory|Killed)' "$last" | head -1 | cut -d: -f1)
+marker=$(grep -nE '(error:|Error [0-9]|FAILED|FAIL |failed:|undefined reference|cannot find|out of memory|Killed)' "$last" | head -1 | cut -d: -f1)
 if [ -n "$marker" ]; then
   from=$((marker - 30)); [ "$from" -lt 1 ] && from=1
   to=$((marker + 5))
@@ -64,10 +64,10 @@ fi
 echo "::error::step $name exited $rc running: $(esc "$cmd")"
 
 # 4. The lines the log marks as errors, one per annotation, at most four.
-grep -nE '(error:|Error [0-9]|FAILED|failed:|undefined reference|cannot find|out of memory|Killed)' "$last" | head -4 | while IFS= read -r line; do
+grep -nE '(error:|Error [0-9]|FAILED|FAIL |failed:|undefined reference|cannot find|out of memory|Killed)' "$last" | head -4 | while IFS= read -r line; do
   echo "::error::$(esc "$line")"
 done
-echo "::error::(4 failure-marker lines shown above at most, out of $(grep -cE '(error:|Error [0-9]|FAILED|failed:|undefined reference|cannot find|out of memory|Killed)' "$last" || true) in $total lines)"
+echo "::error::(4 failure-marker lines shown above at most, out of $(grep -cE '(error:|Error [0-9]|FAILED|FAIL |failed:|undefined reference|cannot find|out of memory|Killed)' "$last" || true) in $total lines)"
 
 {
   echo "### what failed"
