@@ -297,6 +297,26 @@ static inline const char *hb_gate_effect_key(hb_effect_t e)
     }
 }
 
+/* The same decision, short enough for a one-line footer on a 170 px panel. It lives here, beside the long name, for
+ * the reason item 9b settled: a surface that keeps its own table of short names shadows the gate's, and drifts the
+ * first time a decision is added - a screen saying something the gate stopped saying. One table, one place to add a
+ * decision. Measured at 15 px of line: the longest of these is 19 characters, ~112 px, inside the 146 px box. */
+static inline const char *hb_gate_decision_short(hb_gate_decision_t d)
+{
+    switch (d) {
+    case HB_GATE_ALLOW:            return "allowed";
+    case HB_GATE_REFUSED_REGISTER: return "not in the register";
+    case HB_GATE_REFUSED_IMAGE:    return "image disowned";
+    case HB_GATE_REFUSED_IMAGE_UNVERIFIED: return "image not verified";
+    case HB_GATE_REFUSED_SCOPE:    return "no scope";
+    case HB_GATE_REFUSED_TOKEN:    return "token refused";
+    case HB_GATE_REFUSED_PERM:     return "no permission";
+    case HB_GATE_REFUSED_AUTHORITY: return "wrong authority";
+    case HB_GATE_REFUSED_UNRECORDED: return "not recorded";
+    default:                       return "refused";
+    }
+}
+
 static inline const char *hb_gate_decision_name(hb_gate_decision_t d)
 {
     switch (d) {

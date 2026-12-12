@@ -202,6 +202,11 @@ const char *hb_hal_radio_owner(void);
 /* Q777: why the last acquire was refused, in the gate's own words, so a page can say what happened instead of inventing
  * a reason. NULL when nothing has been refused since boot. */
 const char *hb_hal_radio_refusal(void);
+/* The decision behind the last refusal, as the gate's own enum, so a surface can say it short from the gate's table
+ * (hb_gate_decision_short) instead of keeping a second table of its own. 0 is HB_GATE_ALLOW: nothing refused. Typed as
+ * int because this interface header is below the gate and does not include it; the implementation in hb_radio.c
+ * returns the enum, and every caller passes it straight to the gate's two name functions. */
+int hb_hal_radio_refusal_decision(void);
 /* Refusals since boot: a shared bus that answers "not found" is usually this. */
 uint32_t hb_hal_radio_refusals(void);
 

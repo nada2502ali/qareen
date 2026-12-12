@@ -51,7 +51,6 @@ static size_t s_view_n;
 /* The refusal a scan can produce, in the footer's two forms. The short form is written out, not cut from the long
  * one: a refusal that ends in dots looks like it said something, and a panel whose sentence does not fit prints the
  * short form instead (item 9b, decision 2026-12-12). */
-static const char *const REFUSE_GATE_NARROW = "radio refused";
 static char s_refuse_wide[64];
 /* The short form names the holder, not the fact: "radio busy" tells a person it cannot, "held by defense" tells them
  * what to do about it. Dynamic for the same reason the wide form is - the owner is the app that has the radio. */
@@ -192,6 +191,9 @@ static void work(void *arg)
             const char *why = hb_hal_radio_refusal();
             HB_LOGI("wifi", "%s", why ? why : hb_result_name(ar));
             snprintf(s_refuse_wide, sizeof s_refuse_wide, "refused: %s", why ? why : hb_result_name(ar));
+            /* The gate's own short name for the decision it made, not a second table kept here. */
+            snprintf(s_refuse_narrow, sizeof s_refuse_narrow, "%s",
+                     hb_gate_decision_short((hb_gate_decision_t)hb_hal_radio_refusal_decision()));
             s_refuse_busy = false;
         }
         /* Item 9b: this was a log line and nothing else, so a refused scan redrew the page at IDLE with no reason on
@@ -330,7 +332,7 @@ static void poll_cb(lv_timer_t *t)
         s_refuse_pending = false;
         if (s_box) {
             hb_appbox_footer2(s_box, s_refuse_wide,
-                              s_refuse_busy ? s_refuse_narrow : REFUSE_GATE_NARROW, HB_C_WARN);
+                              s_refuse_narrow, HB_C_WARN);
         }
     }
 }
