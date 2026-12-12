@@ -143,7 +143,7 @@ def _cut_short_inner(signum, frame):  # noqa: ARG001
     u = [c["name"] for c in counted if c["state"] == "UNRUN"]
     q = [c["name"] for c in counted if c["state"] == "QUARANTINED"]
     notrun = [n for n, _ in part if n not in done]
-    print("gates: the run was stopped by signal %d before it finished. It read %d of %d: %d green, %d failed, "
+    print("FAILED: gates: the run was stopped by signal %d before it finished. It read %d of %d: %d green, %d failed, "
           "%d UNRUN, %d not reached%s%s - a partial reading that names itself, not a silence"
           % (signum, len(counted), len(part), len(g), len(f_), len(u), len(notrun),
              ((" - failed: " + ", ".join(f_)) if f_ else ""),
@@ -335,10 +335,15 @@ def main():
     notrun = [n for n, _ in part if n not in done]
     # The read count is in the summary line itself, not only in the partial-run message: a green claim has to state how
     # many gates were actually read, because "gates green" gets quoted and "44 of 110" does not.
-    print("gates: %d in the set, at tree %s; READ %d of %d; %d green, %d failed, %d quarantined, %d UNRUN, "
+    # The label is what an annotation can see. A line that only says "gates:" is invisible from outside the runner, and
+    # the annotation is the only reading available without admin rights - so a set that did not finish says FAILED, and
+    # a set that read everything says gates. Without this, "the set ran out of time" and "a gate failed" looked the same
+    # from outside for four rounds (Q742's neighbour, the host job).
+    finished = not notrun and not u and not f_
+    print("%s %d in the set, at tree %s; READ %d of %d; %d green, %d failed, %d quarantined, %d UNRUN, "
           "%d not reached%s"
-          % (len(part), here, len(g) + len(f_) + len(u) + len(q), len(part), len(g), len(f_), len(q), len(u),
-             len(notrun),
+          % ("gates:" if finished else "FAILED: gates:", len(part), here, len(g) + len(f_) + len(u) + len(q),
+             len(part), len(g), len(f_), len(q), len(u), len(notrun),
              ((" - failed: " + ", ".join(f_)) if f_ else "")
              + ((" - quarantined: " + ", ".join("%s (%s)" % (n, QUARANTINE[n]) for n in q)) if q else "")
              + ((" - UNRUN: " + ", ".join(u)) if u else "")
