@@ -19,6 +19,9 @@ bool hb_input_can_type(void);
 #ifdef HB_HOST_BUILD
 /* Rule 27: inputs the reader took, against the inputs the harness asked for. A short count is a silence, and a
  * silence must never be reported as "the press did nothing". */
+/* End the press in flight: the toolkit's pressed object is cleared, and the device is told to wait for a real release
+ * before it acts again - which is what stops a RELEASED/CLICKED pair reaching an object that never saw a press (Q724). */
+void hb_input_indev_cancel_press(void);
 int hb_input_indev_delivered(void);
 void hb_input_indev_delivered_reset(void);
 #endif

@@ -3373,6 +3373,12 @@ int main(int argc, char **argv)
         extern int hb_input_indev_last_state(void);
         extern unsigned long hb_input_indev_reads(void);
         const bool trace = getenv("HB_PARK_TRACE") != NULL;
+        /* The census, on the card the ring is about to land on: which event reaches it, and when. The three attempts at
+         * cancelling the press all failed on this row, so the next question is not what to cancel but what the card
+         * actually receives (Q724). */
+        static ev_census_t hc_census;
+        lv_obj_t *card0 = hb_screen_home_first();
+        if (card0) lv_obj_add_event_cb(card0, census_cb, LV_EVENT_ALL, &hc_census);
         lv_obj_t *was = lv_group_get_focused(hb_ui_group());
         int was_state = -1;
         /* The stub's hold counts polls, not milliseconds, and the indev reads on its own period, so a 900 ms hold is
@@ -3396,6 +3402,10 @@ int main(int argc, char **argv)
         const char *after = hb_ui_current_app();
         printf("holdclass|after='%s'|indev=%s|reads=%lu\n", after, hb_input_indev_kind(),
                hb_input_indev_reads());
+        printf("holdclass|the first card received: clicked=%d pressed=%d short_clicked=%d long_pressed=%d "
+               "released=%d key=%d focused=%d other=%d, last=%s\n", hc_census.clicked, hc_census.pressed,
+               hc_census.short_clicked, hc_census.long_pressed, hc_census.released, hc_census.key,
+               hc_census.focused, hc_census.other, hc_census.last ? ev_name(hc_census.last) : "none");
         if (after[0]) {
             /* The defect, dated: the press was on a card that is not the first, the ring moved to the first card under
              * it, and the release opened that card's app. Exit 1 so this can be a gate line rather than a printout

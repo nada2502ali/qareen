@@ -10,6 +10,7 @@
 #include "hb_screens.h"
 #include "hb_display.h"
 #include "hb_lock.h"
+#include "hb_input_indev.h"
 #include "hb_claims.h"
 #include "hb_config.h"
 #include <stdio.h>
@@ -479,6 +480,9 @@ void hb_ui_show_home(void)
          * the editing gate measures). The flag is put back as page_show left it, so the focus does not silently
          * become a second reset that gate cannot see. */
         const bool editing = lv_group_get_editing(g);
+        /* The ring moves to the first card. A press still down is bound to the card it started on, so it ends here
+         * rather than arriving on the card the ring lands on as a RELEASED/CLICKED pair with no PRESSED before it. */
+        if (lv_group_get_focused(g) != first) hb_input_indev_cancel_press();
         lv_group_focus_obj(first);
         if (editing) lv_group_set_editing(g, true);
     }

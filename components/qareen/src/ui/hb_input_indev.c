@@ -61,6 +61,18 @@ static const hb_reader_out_t *poll_once(int who)
 #ifdef HB_HOST_BUILD
 /* What the encoder indev last reported, so a probe can say which way the press travelled instead of inferring it
  * from the frame. */
+static bool s_press_spent;
+
+void hb_input_indev_cancel_press(void)
+{
+    lv_indev_t *act = lv_indev_get_act();
+    lv_indev_reset(NULL, NULL);
+    if (act) {
+        lv_indev_wait_release(act);
+    }
+    s_press_spent = true;
+}
+
 static int s_last_enc_state;
 int hb_input_indev_last_enc_state(void) { return s_last_enc_state; }
 #ifdef HB_HOST_BUILD
@@ -258,6 +270,7 @@ static void encoder_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
      * event then landed on the action it had just reached - one press, two effects, and on the cardputer the page
      * navigated. Where a keypad indev exists, Q704's KEY event is the whole answer and this one stays out of it. */
     static bool s_enc_press_seen;
+    if (!o->pressed) s_press_spent = false;
     const bool enc_press = o->pressed && s_keypad == NULL;
     bool press_spent = false;
     if (enc_press && !s_enc_press_seen && encoder_press_would_vanish()) press_spent = hb_app_forward_press();
@@ -266,7 +279,8 @@ static void encoder_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
      * it told PRESSED, LVGL would press the button the ring had just reached and then click it on release, and a single
      * press would both choose and fire the page's first action - a person could never pick one. On the keypad the same
      * press moves the ring and nothing else, and the two boards must not differ in what one press means. */
-    data->state = (o->pressed && !key_owned_elsewhere && !press_spent) ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+    data->state = (o->pressed && !key_owned_elsewhere && !press_spent && !s_press_spent) ? LV_INDEV_STATE_PRESSED
+                                                                                          : LV_INDEV_STATE_RELEASED;
     if (o->pressed && !key_owned_elsewhere) data->continue_reading = false;
     /* The hold is the encoder's own press and nothing else: where a keypad indev owns the press, the keyboard's own
      * BACK key is the way back and this gesture must not fire from the same press. */
