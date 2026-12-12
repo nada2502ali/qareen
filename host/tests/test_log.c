@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "hb_log.h"
+#include "hb_hal.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 
@@ -34,7 +35,20 @@ int main(void)
     check("init takes nothing", s_takes == 0, true);
 
     for (int i = 1; i <= 3; i++) hb_log_write(HB_LOG_INFO, "t", "m%d", i);
+
     check("a write takes the lock", s_takes == 3 && s_gives == 3, true);
+
+    /* Q817: this suite failed on a CI runner and passed on the development box, and its output said only which checks
+     * failed - nothing about what it saw. The snapshot is taken here, after the counter check and before the readers
+     * that take the lock themselves, and printed at the end, so a red from this suite answers itself in one line
+     * instead of costing another run: the storage root it resolved, the ring's count and newest sequence, the lock
+     * counters, and whether persistence is on. */
+    const char *diag_root = hb_hal_storage_root();
+    const size_t diag_count = hb_log_count();
+    hb_log_entry_t diag_newest;
+    const bool diag_got = hb_log_get(0, &diag_newest);
+    const unsigned diag_seq = diag_got ? (unsigned)diag_newest.seq : 0u;
+    const int diag_takes = s_takes, diag_gives = s_gives;
 
     // A reader must take the lock: this is the defect, stated as a number.
     int before = s_takes;
@@ -78,6 +92,9 @@ int main(void)
     check("clear empties the ring", hb_log_count() == 0, true);
     check("an emptied ring refuses a read", hb_log_get(0, &e), false);
 
+    printf("test_log: root=%s count=%zu newest=%d seq=%u takes=%d gives=%d persist=%d\n",
+           diag_root ? diag_root : "(null)", diag_count, (int)diag_got, diag_seq, diag_takes, diag_gives,
+           (int)hb_log_persist_enabled());
     printf("%d passed, %d failed\n", s_pass, s_fail);
     return s_fail ? 1 : 0;
 }
