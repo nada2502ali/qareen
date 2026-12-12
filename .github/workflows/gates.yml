@@ -23,9 +23,13 @@ on:
 # last lines to the run summary. Until this existed, a red in this workflow was unreadable from outside the
 # web UI - the log endpoint answers "Must have admin rights" - so a reader could see that a job failed and
 # never which command or why, which is a check that looks like one.
+# A run on main is the record: it is the reading anybody quotes, and a newer push cancelling it destroys the
+# measurement rather than saving time. So a push to main lets the run in flight finish, and only a branch's run is
+# cancelled by its own next push. This is not a speed setting - it is the difference between a measurement and a
+# measurement that a later push can erase.
 concurrency:
   group: gates-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   host:
