@@ -538,3 +538,23 @@ What still holds while they are parked: the naked count prints on every run whet
 badge counts these three in its set. `host/tests/check_readme_quarantine.py` (gate `readme-quarantine`) holds this table,
 the README sentence and the runner's `QUARANTINE` / `QUARANTINE_SINCE` together, so a gate cannot be parked in one place
 and stay invisible in another.
+
+## The harness's precondition, and what a local frame count is worth
+
+A plain `make -C host/render sweep` on this box fails 11 of 30 frames and 2 of 32 scenes, and the sentence is
+"refused: this device could not check the image it booted - no manifest on this device". It fails the same way at
+6d98ce6c, the commit the gates workflow called green, and it fails the same way with the harness's card directory moved
+aside. So it is not the tree and it is not that directory's existence: the harness's boot-trust precondition cannot be
+met on this box, and every scene that needs a gated effect logs a refusal.
+
+What that means for evidence, written here rather than carried:
+
+- **A local sweep count is not evidence.** Any frame number quoted from a local sweep is unproven until the precondition
+  is seeded, because the scenes that need it cannot draw and the ones that do are drawn under a device state no board
+  produces.
+- **The CI gate set is the standing evidence for anything frame-derived.** Those are gates that can fail and did: the
+  set line at 6d98ce6c reads 118 of 120 read, 115 green, 0 failed, 3 quarantined.
+- **The mechanism is the same one the app layer had** (Q828's neighbour, the applayer precondition): a harness that needs
+  a precondition and does not state it produces a red that everyone learns to read past. The fix is to seed the card the
+  way `host/tools/manifest_fixture.py` seeds the applayer case - a real image, a real manifest, the real evaluation - or
+  to drive the scenes that need gating from the build that can verify. Not written yet; the row is open.
