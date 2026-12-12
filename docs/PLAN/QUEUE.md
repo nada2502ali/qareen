@@ -2,7 +2,7 @@
 
 **Which question this answers:** what to do next, and why in that order. The roadmap is `docs/PLAN/MASTER.md`; `docs/PLAN/QUEUE-FOUR-PHASES.md` is a record of the replaced ordering.
 
-74 items: 44 closed, 2 partly done, 28 open, counted from the **State:** line on each item below, at 94e3f100.
+75 items: 44 closed, 2 partly done, 29 open, counted from the **State:** line on each item below, at f8dc31f9.
 
 Register: generated from the ledger under `docs/AUDIT` by `gen_register.py`, and `check_register.py` refuses a hand
 edit to it. Its counts are the ledger's and are not these. The two sets are different things and are not added
@@ -1179,3 +1179,17 @@ that is a band nobody filled have to be separated by measuring the frames the sw
 number. That measurement is this row's work, and until it exists the rule would either fire on every frame or on none.
 *Why here:* the build's own instruments band, next to row 42: a checker that lives nowhere does not run, and 11v's band
 was the kind of thing the frame checker exists to catch.
+
+**46. A run hands its checks a directory it created and named, and the check says what it found there.** `tree` **State:** open.
+Four times in one night the same shape turned up: something exists and is not looked for where it lives. The sweep
+drives `./render-crypto` while its staleness guard asked `make -q render`, so 350 frames were written by a binary built
+before the change and reported as current. A hand run read `/tmp/hb-render/t-embed`, three hours old and not the
+sweep's output at all, and told a confident truth about another commit's frames. The provenance to catch the second is
+now written by the renderer (`HEAD` beside `frames.txt`, holding the build's commit) and printed by
+`check_hidden_content`, but the directory question is bigger than that file: the sweep writes to
+`${HB_SWEEP_OUT:-${HB_OUT_DIR:-/tmp/hb-render}}`, the runner hands gates a directory keyed by tree, and two of the
+five frame readers build their own (`/tmp/hb-hc`, `/tmp/hb-applayer-provisioned`). The rule this row exists to make
+true: a run hands its checks a directory it created and named for that run, the check prints the head and the time it
+found there, and a directory that cannot say either is refused rather than read.
+*Why here:* the instruments decide whether every frame number in this document means anything, and the two patterns
+that already do it right are in the tree to copy.
