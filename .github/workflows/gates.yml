@@ -226,7 +226,7 @@ jobs:
           name: qareen-bin
           path: build/qareen.bin
           if-no-files-found: error
-      # Q816: the gate got past the flags and stopped at the next thing it needs - "no ESP-IDF compiler
+      # The device-build gate got past the flags and stopped at the next thing it needs - "no ESP-IDF compiler
       # (QAREEN_IDF_CC unset and none under ~/.espressif)" - because the step ran outside the environment idf.py
       # exported. The compiler is in the image; the step has to ask for it the same way the build does.
       - name: the gate that needs a device build, now that there is one

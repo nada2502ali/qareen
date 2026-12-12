@@ -4282,3 +4282,34 @@ change is a consumer nobody listed, not evidence about the product, and it is di
 
 The same rule covers the second half: a check that finds nothing where it looked must say so and fail. A zero it did not
 measure, printed as a count, is the shape that let four consumers go unnoticed for a day.
+
+## 2026-12-12 - a saturated value is a wrong reading that looks like a right one
+
+`hb_lock_presence_age_for_test()` moved a stored timestamp into the past so a suite could watch the presence window
+lapse without waiting two minutes. The window is 120 s and a suite has been alive for milliseconds, so `now - 121000`
+saturated at 1 ms: "lapsed two minutes ago" became "verified just now". The suite that asks for a lapsed presence then
+passed alone and failed inside the full set, on the same tree, depending on which clock stub it happened to link
+against.
+
+Ruled: a seam, stub or helper that is handed a value it cannot represent must refuse it, not substitute the nearest one
+it can. A clamped value is indistinguishable from a correct one at the call site, so it produces a passing test and a
+wrong reading - the same failure as a cancelled run read as a completed one, or an annotation read as a log. The presence
+seam now records the age it was given, and the two functions that end a real verification clear it.
+
+## 2026-12-12 - provenance outranks a count, and a cap that tracks the debt is not a cap
+
+The citations gate wants every closed row cited in the tree written as closed. There are 71 such rows across 165 sites in
+61 files, all of them written before the convention existed. Marking them mechanically takes the finding to zero in one
+script run and destroys the blame on all 165 lines, in a repository whose argument is that the audit trail is the
+product.
+
+Ruled: the debt is recorded in `docs/AUDIT/closed-cited-baseline.txt` and the past is left alone. The cap is 71 and it is
+a ratchet - it may go down, and a change that needs it to go up is a decision recorded here with its reason, never a
+number edited in a file. A citation of a closed row that is not on the list fails the gate immediately, so the debt
+cannot spread to new rows. The checker prints the debt and the cap on every run, because "no findings" and "the debt is
+parked here" must not look the same to a reader.
+
+Two things were fixed rather than grandfathered, because they were not debt: the checker named only the first 200
+characters of a finding's sites, so the line a reader was told to fix was sometimes not the line that made the number a
+finding; and a hyphen was accepted as a closed marker, so a gate's own description ("Q742 - closed rows cited as live")
+was read as a false claim about the ledger.

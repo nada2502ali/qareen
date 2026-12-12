@@ -30,7 +30,10 @@ EXTS = (".c", ".h", ".py", ".sh", ".md", ".txt", ".json", ".cmake", ".yml")
 # the ruling accepts: the code still names the row it exists for, and the reader is not sent to an open row that
 # is not there. The word is a claim about closes.tsv, so it is checked against it in both directions: a closed row
 # cited plainly is a hazard, and a row that is not closed cited as closed is a false claim about the ledger.
-CITE = re.compile(r"\bQ(\d+)\b(\s*[\(\[\]):,;.-]*\s*(?i:closed)\b)?")
+# The three accepted forms are "Q552 closed", "Q552 (closed)" and "Q552, closed". A hyphen is not one of them:
+# "Q742 - closed rows cited as live" is a description of a gate, not a claim that Q742 is closed, and reading
+# the dash as a separator made the checker accuse the tree of a false statement about the ledger.
+CITE = re.compile(r"\bQ(\d+)\b(\s*[\(\[\]):,;.]*\s*(?i:closed)\b)?")
 
 
 def numbers(path, column=0):
@@ -151,7 +154,18 @@ def main():
             break
     else:
         closed_base, closed_base_path = set(), ""
-    CLOSED_BASE_CAP = 55
+    # The debt is 71 rows, recorded in docs/AUDIT/closed-cited-baseline.txt on the owner's ruling: those citations
+    # predate the convention and are left unmarked on purpose, because a script rewriting 165 lines across 61 files
+    # would destroy the blame on every one of them, and this repository's audit trail is the product. The cap is a
+    # ratchet: it may go down, and a change that needs it to go up is a decision recorded in DECISIONS with its
+    # reason, not a number edited here. A citation of a closed row that is NOT in the baseline fails immediately, so
+    # the debt cannot grow while the past is left alone.
+    #
+    # The hole, named rather than papered over: the baseline is per NUMBER, so a new site that cites a number already
+    # on the list is not a finding. It is the price of not keying the debt to file:line, which any edit above a line
+    # would break. What it means in practice is that the ratchet stops the debt spreading to new rows, not that every
+    # new citation of an old row is caught.
+    CLOSED_BASE_CAP = 71
     if not closed_base_path:
         print("check_citations: FAIL no closed-cited baseline - every closed row cited as live is a finding "
               "and nothing grandfathers the existing ones")
@@ -172,6 +186,10 @@ def main():
         for n in closed_stale:
             print("check_citations: FAIL baseline entry Q%d no longer cites a closed row - delete the entry, "
                   "or the baseline becomes a place the hazard retires into" % n)
+        # Printed on every run, whether or not there is a finding: "no findings" and "the debt is parked here" must
+        # not look the same to a reader.
+        print("check_citations: closed-cited debt %d of %d - ratchet down only; a citation of a closed row that is "
+              "not on this list fails" % (len(closed_base), CLOSED_BASE_CAP))
         if len(closed_base) > CLOSED_BASE_CAP:
             print("check_citations: FAIL the closed-cited baseline holds %d entries, over its %d - it may "
                   "not grow" % (len(closed_base), CLOSED_BASE_CAP))

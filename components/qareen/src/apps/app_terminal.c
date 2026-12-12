@@ -310,7 +310,7 @@ static lv_obj_t *view(lv_obj_t *parent)
         lv_group_add_obj(hb_ui_group(), s_in);
     } else {
         /* What the board can do, in the row the field would have taken, and a press on it lists the commands: a
-         * press that does nothing is what Q706 closed, and it stays closed on every board. */
+         * press that does nothing is what Q706 is about, and it stays answered on every board. */
         /* No row: a control that exists only to be pressed is a control that can end up below the fold, which is what
          * this page did. The page answers the press itself (APP.press), and this line says what the input is. It is a
          * label, so it can never be an unreachable control, and it costs the output one line instead of a row. */
