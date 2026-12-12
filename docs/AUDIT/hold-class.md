@@ -55,3 +55,21 @@ Wi-Fi Lab. **After the fix:** the launcher is up, the ring is where the launcher
 
 The probe is written and proved red on the current tree before the fix lands. A fix whose instrument was written after it
 is a fix nobody can say was needed.
+
+## The three cases the probe must carry
+
+A rule that cancels presses in flight can over-cancel, so one case is not a probe. All three go through the same missing
+capability - a key held down across pumped frames - and differ only in what happens while it is down.
+
+1. **The defect.** Ring parked on BLE Lab, press Back, pump so the rebuild happens in the press's dispatch, release. On
+   the unfixed tree Wi-Fi Lab is up, which is the first tile. After the fix the launcher is up and no app started.
+2. **The ordinary press.** A tap on a tile still opens that tile. A fix that silences the press it was meant to protect
+   has moved the row rather than closed it, and this is the case that says so.
+3. **The legitimate long press.** A hold that does not trigger a rebuild still completes. The tree has this gesture:
+   `components/qareen/src/ui/hb_hold.h` times it from the raw pressed state, `HB_HOLD_MS` is 800 ms, and the reader in
+   `hb_input_indev.c` drives it with `hb_hold_step()` plus the arc on the top layer. `hb_hold_step()` is a pure function
+   of `(pressed, now_ms, owned_elsewhere)`, so the gesture is already measurable without a panel: the suite side of case 3
+   is a suite over that function. What is *not* yet expressible is the same gesture through the frame probe, because the
+   probe cannot hold a key across frames - the same gap as cases 1 and 2. If that capability lands, all three are
+   frame-level cases; if it does not, case 3 is a suite over `hb_hold_step()` and a frame case only for the arc, and that
+   limit is stated rather than assumed.
