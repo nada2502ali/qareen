@@ -477,7 +477,7 @@ which is already keyed by effect and already answers "what does this effect need
 writing, as asked.
 *Why here:* it is an effect the gate only pretends to decide (item 11) on the one path where a file arriving over the
 network becomes something an operator installs, and it is error class, not a feature.
-**11c. The arm step, and the install that proves a trusted key end to end.** `tree` **State:** open.
+**11c. The arm step, and the install that proves a trusted key end to end.** `tree` **Done at `c29fd445`, both halves.** **State:** closed @ c29fd445.
 `hb_app_arm()` exists, `hb_app_launch()` does not require it, and nothing calls it: the confirmation step the product
 promises in its own words is prose. The fix is a caller, not a deletion - an ARM control on Recon, launch requiring
 armed for a gated app, and disarm on launch, on END and on the scope ending.
