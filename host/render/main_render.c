@@ -2927,7 +2927,10 @@ int main(int argc, char **argv)
             lv_obj_t *opt = hb_appbox_option(box, (uint8_t)atoi(tok));
             if (!opt) { printf("appcall: no option %s\n", tok); return 1; }
             lv_obj_send_event(opt, LV_EVENT_CLICKED, NULL);
-            settle(300);
+            /* HB_APPCALL_SETTLE: how long a press is given to reach its own outcome. A press that starts a task
+             * reads "scanning" at 300 ms and its refusal a moment later, so a case about the refusal would read the
+             * state before the refusal existed. */
+            settle(getenv("HB_APPCALL_SETTLE") ? (uint32_t)atoi(getenv("HB_APPCALL_SETTLE")) : 300);
             printf("after|state=%s|footer=%s|%s=%s\n", hb_appbox_get_state(box),
                    hb_appbox_get_footer(box), row, hb_appbox_get_value(box, row));
         }

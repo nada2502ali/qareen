@@ -40,6 +40,18 @@ KEY = os.path.join(HERE, "fixtures", "test-only-manifest-signing.key.pem")
 # None, expected states (one per press), footer prefixes (one per press), expected Level
 # row ([before] + one per press, or None), and two presses that must agree.
 CASES = [
+    # Item 9b: a refused scan says why, in the footer. The radio is held by another owner for the run, so the real
+    # arbiter refuses the acquire - the same refusal a person gets when another app has the radio - and the page's own
+    # footer carries it. The control below presses the same row with the radio free and must NOT say refused: without
+    # it this case would pass on a page that printed "refused" for every press.
+    dict(name="a refused scan says why in the footer", app="wifi", options="0",
+         env={"HB_HOLD_RADIO": "defense:monitor", "HB_FAKE_APS": "1", "HB_APPCALL_SETTLE": "1500"},
+         build="render-crypto", token=None,
+         states=["RX ONLY"], footers=["refused: the radio is held by defense"], levels=None, same=None),
+    dict(name="control: the same press with the radio free says nothing of the kind", app="wifi", options="0",
+         env={"HB_FAKE_APS": "1", "HB_APPCALL_SETTLE": "1500"},
+         build="render-crypto", token=None,
+         states=["RX ONLY"], footers=["Passive scan. Nothing is transmitted."], levels=None, same=None),
     # The subject is "no token, so no drive" - not crypto. It runs on the crypto build because the plain one has no
     # hash to measure an image with, so it refuses a step earlier and the case would read as a token verdict when the
     # device had not got as far as tokens.
