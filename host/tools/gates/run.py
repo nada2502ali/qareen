@@ -115,6 +115,12 @@ def _cut_short(signum, frame):  # noqa: ARG001
     raise SystemExit(0)
 
 
+# Set once from main(). The signal handler reads it, and a handler cannot see main()'s locals: it raised
+# NameError('explain_on') and the summary was lost exactly when it was needed - on the run that was cut short (Q676's
+# second half: a summary that only prints on a clean finish reports nothing about the runs that went wrong).
+explain_on = True
+
+
 def _cut_short_inner(signum, frame):  # noqa: ARG001
     proc = _CURRENT.get("proc")
     if proc is not None and proc.poll() is None:
@@ -195,6 +201,7 @@ def main():
         signal.signal(sig, _cut_short)
     args = sys.argv[1:]
     half, only, timeout, resume = None, None, 900, None
+    global explain_on
     explain_on = "--quiet-explain" not in args
     if "--quiet-explain" in args:
         args = [a for a in args if a != "--quiet-explain"]
