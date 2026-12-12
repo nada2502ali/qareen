@@ -317,7 +317,10 @@ static void scan_cb(lv_event_t *e)
     if (started != HB_OK) {
         s_busy = false;
         hb_appbox_set_state(s_box, "IDLE", HB_C_TXT2);
-        say(started == HB_ERR_STATE ? "a scan is already running" : "no memory for the scan task",
+        /* UI-COPY-01: "a scan is already running" was elided to "a scan is already runn..." on three of the five
+         * boards, because the strip note is one line and shares its width with the clock and the SIM tag. The same
+         * fact in the words this file already uses four lines above fits every panel. */
+        say(started == HB_ERR_STATE ? "scan already running" : "no memory for the scan task",
             HB_C_WARN);
     }
 }
