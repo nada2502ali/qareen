@@ -144,19 +144,23 @@ jobs:
       GIT_CONFIG_COUNT: 1
       GIT_CONFIG_KEY_0: safe.directory
       GIT_CONFIG_VALUE_0: '*'
+      # Where compile_commands.json comes from. The gate reads it; idf.py writes it only when CMake is told to,
+      # and an environment variable covers a reconfigure as well as the command line.
+      CMAKE_EXPORT_COMPILE_COMMANDS: 'ON'
     steps:
       - uses: actions/checkout@v5
       - name: the toolchain is in the image (a distinct red from a build that fails)
         run: bash .github/ci/step.sh device-toolchain '. "$IDF_PATH/export.sh" && idf.py --version'
-      # The image is the toolchain, so what is worth caching is the build: the managed components and the
-      # object tree. Keyed by the two files that decide what gets compiled.
+      # Q809: the build directory is NOT cached. It was, and the first run of this job restored a configured build
+      # tree from before the flag below existed, so CMake never reconfigured, idf.py exited 0 after three minutes of
+      # incremental work, and no compile_commands.json was written - the job then refused with "no device build in
+      # this tree", which was true of the file and false of the build. A cold device build here is about three
+      # minutes; a cache that makes a green step mean "nothing was configured" is not worth three minutes.
       - uses: actions/cache@v4
         with:
-          path: |
-            build
-            ~/.espressif
-          key: device-build-${{ hashFiles('sdkconfig', 'sdkconfig.defaults', 'components/**/CMakeLists.txt', 'main/**') }}
-          restore-keys: device-build-
+          path: ~/.espressif
+          key: espressif-tools-${{ hashFiles('sdkconfig', 'sdkconfig.defaults') }}
+          restore-keys: espressif-tools-
       - name: the version stamp the component refuses to build without
         run: bash .github/ci/step.sh device-stamp 'QAREEN_VER=${GITHUB_REF_NAME}-${GITHUB_SHA::7} python3 host/tests/gen_build.py --out build/gen && echo "HB_GEN_INCLUDE=$PWD/build/gen" >> "$GITHUB_ENV"'
       # The gate reads build/compile_commands.json and idf.py does not write it unless CMake is told to: the
