@@ -258,6 +258,7 @@ GATES := \
   result-codes="QAREEN_ROOT=../.. python3 ../tests/check_result_codes.py" \
   codes="QAREEN_ROOT=../.. python3 ../tests/check_codes.py" \
   gate-coverage="QAREEN_ROOT=../.. python3 ../tests/check_gate_coverage.py ../.." \
+  verdicts="python3 ../tests/check_verdicts.py" \
   empty="QAREEN_ROOT=../.. python3 ../tests/check_empty.py" \
   fonts="QAREEN_ROOT=../.. python3 ../tests/check_fonts.py" \
   guard_order="QAREEN_ROOT=../.. python3 ../tests/check_guard_order.py" \

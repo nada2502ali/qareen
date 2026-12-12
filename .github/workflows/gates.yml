@@ -28,8 +28,14 @@ on:
 # cancelled by its own next push. This is not a speed setting - it is the difference between a measurement and a
 # measurement that a later push can erase.
 concurrency:
-  group: gates-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  # One group per commit, and nothing cancels anything. `cancel-in-progress` governs a run that is already in flight,
+  # and it was already false on main - but what actually killed the runs on the evening of 2026-12-12 was a QUEUED run
+  # being replaced: GitHub drops a pending run in the same group when a newer one is queued, and five pushes in a
+  # session left four commits with no verdict and nothing saying so. A group per SHA means no two runs ever compete, so
+  # a push cannot erase the measurement of the commit before it. Minutes are not the product here; a verdict per commit
+  # is, and a cheaper job is the answer if minutes ever matter.
+  group: gates-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
 
 jobs:
   host:
@@ -93,6 +99,10 @@ jobs:
         # They are read there. The skip is in the environment rather than in a command line so each target gets it.
         env:
           GATES_RUN: --all --skip device-build,device-compile --resume /tmp/hb-gates.jsonl
+          # The verdicts gate asks GitHub whether each recent commit on main got a device-build verdict, so it needs a
+          # token here. It exits 2 with NOT RUN anywhere it has none - a local run shows it as UNRUN, which is the
+          # honest answer to "was the device build verified" on a box that cannot ask.
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash .github/ci/each.sh tests lifecycle pattern sweep applayer
       # A green run's reading has to be retrievable too. Annotations are the only part of a run this repository can read
       # without admin rights, and a green run annotates nothing - so the badge said "passing" and the count behind it was
