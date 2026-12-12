@@ -75,7 +75,7 @@ def main():
 
     tstart = next((i for i, l in enumerate(lines) if re.search(r"static bool token_ok\(", l)), None)
     if tstart is None:
-        print("check_web_tokens: token_ok() not found - nothing was measured")
+        print("check_web_tokens: token_ok() not found in %s - nothing was measured" % SRC)
         return 1
     tend = body_of(lines, tstart)
     tbody = lines[tstart:tend + 1]

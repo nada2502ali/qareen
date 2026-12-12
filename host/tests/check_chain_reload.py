@@ -65,7 +65,8 @@ def main():
         return 1
     begin = [s for s in spans(lines) if s[0] == "hb_evidence_case_begin"]
     if not begin:
-        print("check_chain_reload: hb_evidence_case_begin() not found - nothing was measured")
+        print("check_chain_reload: hb_evidence_case_begin() not found in %s - nothing was measured"
+              % SRC)
         return 1
     name, start, end = begin[0]
     owner, where = name, start

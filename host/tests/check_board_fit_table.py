@@ -93,8 +93,9 @@ def compare(drows, dab, trows, tab):
 def main():
     selftest = "--selftest" in sys.argv[1:]
     if not DOC.exists() or not TABLE.exists():
-        print("check_board_fit_table: FAIL the doc or the machine table is missing - the gate's numbers have no "
-              "source to be checked against")
+        print("check_board_fit_table: FAIL a source is missing - the doc at %s or the machine table at %s - and the "
+              "gate's numbers have no source to be checked against (doc there: %s, table there: %s)"
+              % (DOC, TABLE, DOC.exists(), TABLE.exists()))
         return 1
     text = DOC.read_text(encoding="utf-8")
     drows, dab = doc_rows(text), doc_ab(text)
