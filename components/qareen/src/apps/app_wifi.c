@@ -51,9 +51,11 @@ static size_t s_view_n;
 /* The refusal a scan can produce, in the footer's two forms. The short form is written out, not cut from the long
  * one: a refusal that ends in dots looks like it said something, and a panel whose sentence does not fit prints the
  * short form instead (item 9b, decision 2026-12-12). */
-static const char *const REFUSE_BUSY_NARROW = "radio busy";
 static const char *const REFUSE_GATE_NARROW = "radio refused";
 static char s_refuse_wide[64];
+/* The short form names the holder, not the fact: "radio busy" tells a person it cannot, "held by defense" tells them
+ * what to do about it. Dynamic for the same reason the wide form is - the owner is the app that has the radio. */
+static char s_refuse_narrow[40];
 static volatile bool s_refuse_pending, s_refuse_busy;
 
 static uint8_t s_sort;   /* 0 RSSI, 1 SSID, 2 channel */
@@ -181,6 +183,10 @@ static void work(void *arg)
         if (ar == HB_ERR_BUSY) {
             HB_LOGW("wifi", "radio busy: %s", hb_hal_radio_owner());
             snprintf(s_refuse_wide, sizeof s_refuse_wide, "refused: the radio is held by %s", hb_hal_radio_owner());
+            /* 16 characters of owner: the 170x320 footer's box is 146 px and "held by " is 47 of them, so the
+             * longest name that still fits whole is about 16. A longer one is cut here rather than elided by the
+             * label, because a cut name is still the name and dots are not. */
+            snprintf(s_refuse_narrow, sizeof s_refuse_narrow, "held by %.16s", hb_hal_radio_owner());
             s_refuse_busy = true;
         } else {
             const char *why = hb_hal_radio_refusal();
@@ -324,7 +330,7 @@ static void poll_cb(lv_timer_t *t)
         s_refuse_pending = false;
         if (s_box) {
             hb_appbox_footer2(s_box, s_refuse_wide,
-                              s_refuse_busy ? REFUSE_BUSY_NARROW : REFUSE_GATE_NARROW, HB_C_WARN);
+                              s_refuse_busy ? s_refuse_narrow : REFUSE_GATE_NARROW, HB_C_WARN);
         }
     }
 }

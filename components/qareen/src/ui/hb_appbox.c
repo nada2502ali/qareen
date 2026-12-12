@@ -674,6 +674,10 @@ void hb_appbox_fit_rows(lv_obj_t *box)
     }
 }
 
+/* The footer has one writer at a time, and the newest answer is the one on the glass. Two writers reach it in this
+ * tree - the press handler that answers, and an app's own task recording a refusal for the next tick - so an app that
+ * keeps a refusal pending must drop it when a press writes its own sentence, or the older fact lands on top of the
+ * newer one (item 9b: a refused scan's footer overwrote "nothing to stop" from the press after it). */
 void hb_appbox_footer(lv_obj_t *box, const char *text, uint32_t color)
 {
     box_ctx_t *c = ctx_of(box);
