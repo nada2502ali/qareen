@@ -152,6 +152,24 @@ def _cut_short_inner(signum, frame):  # noqa: ARG001
     raise SystemExit(2)
 
 
+def unrun_str(counted, names):
+    """The UNRUN list with the evidence that tells a kill from a refusal to run.
+
+    Written once because it was written twice: the partial-run line carried each gate's exit code and peak memory and
+    the resume line - the one CI always takes, since the workflow passes --resume - printed the names alone. So the
+    instrumentation added for the negative-controls halves was proved on a branch the CI does not take, and the run at
+    214c929d read "UNRUN: negative-controls-a, negative-controls-b" with no exit code and no peak, which is exactly the
+    reading it existed to provide. 137 is a kill, 124 a timeout, 2 with DIRTY a checker refusing an uncommitted tree.
+    """
+    out = []
+    for n in names:
+        c = next((c for c in counted if c["name"] == n), None)
+        rc = c["rc"] if c else "?"
+        peak = c.get("peak_kb") if c else None
+        out.append("%s (exit %s%s)" % (n, rc, ", peak %d MB" % (peak // 1024) if peak else ""))
+    return ", ".join(out)
+
+
 def last_line(text, limit=110):
     for line in reversed([l.strip() for l in text.splitlines() if l.strip()]):
         return line[:limit]
@@ -354,11 +372,7 @@ def main():
              len(part), len(g), len(f_), len(q), len(u), len(notrun),
              ((" - failed: " + ", ".join(f_)) if f_ else "")
              + ((" - quarantined: " + ", ".join("%s (%s)" % (n, QUARANTINE[n]) for n in q)) if q else "")
-             + ((" - UNRUN: " + ", ".join(
-                 "%s (exit %s%s)" % (n, next((c["rc"] for c in counted if c["name"] == n), "?"),
-                                     ", peak %d MB" % (next((c["peak_kb"] for c in counted if c["name"] == n), 0) // 1024)
-                                     if next((c["peak_kb"] for c in counted if c["name"] == n), None) else "")
-                 for n in u)) if u else "")
+             + ((" - UNRUN: " + unrun_str(counted, u)) if u else "")
              + ((" - not reached: " + ", ".join(notrun)) if notrun else "")))
     if resume is not None:
         # The set is the whole set, not the part this call happened to take. A run finished across several commands
@@ -380,7 +394,7 @@ def main():
                  len(wnot),
                  ((" - failed: " + ", ".join(wf)) if wf else "")
                  + ((" - quarantined: " + ", ".join("%s (%s)" % (n, QUARANTINE[n]) for n in wq)) if wq else "")
-                 + ((" - UNRUN: " + ", ".join(wu)) if wu else "")
+                 + ((" - UNRUN: " + unrun_str(whole, wu)) if wu else "")
                  + ((" - not reached: " + ", ".join(wnot)) if wnot else "")))
         wnaked = [c["naked"] for c in whole if c.get("naked")]
         if wnaked:
