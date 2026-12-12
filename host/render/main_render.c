@@ -849,6 +849,9 @@ static int s_frame_bs, s_frame_bh, s_frame_ba, s_frame_bt, s_frame_bc;
 static bool footer_is_a_refusal(const char *foot)
 {
     if (!foot || !foot[0]) return false;
+    /* Three shapes, all the product's own: the gate's long sentence, which starts "refused: "; the wide form an app
+     * writes, which starts the same way; and the short form, which is the gate's short name or "held by <owner>". */
+    if (strncmp(foot, "refused: ", 9) == 0) return true;
     if (strncmp(foot, "held by ", 8) == 0) return true;
     for (int d = HB_GATE_REFUSED_REGISTER; d <= HB_GATE_REFUSED_UNRECORDED; d++)
         if (strcmp(foot, hb_gate_decision_short((hb_gate_decision_t)d)) == 0) return true;
