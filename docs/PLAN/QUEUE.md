@@ -2,7 +2,7 @@
 
 **Which question this answers:** what to do next, and why in that order. The roadmap is `docs/PLAN/MASTER.md`; `docs/PLAN/QUEUE-FOUR-PHASES.md` is a record of the replaced ordering.
 
-74 items: 43 closed, 2 partly done, 29 open, counted from the **State:** line on each item below, at e952ab74.
+74 items: 43 closed, 2 partly done, 29 open, counted from the **State:** line on each item below, at f5b58e60.
 
 Register: generated from the ledger under `docs/AUDIT` by `gen_register.py`, and `check_register.py` refuses a hand
 edit to it. Its counts are the ledger's and are not these. The two sets are different things and are not added
