@@ -98,7 +98,14 @@ echo "::error::step $name exited $rc running: $(esc "$cmd")"
 grep -nE '(error:|Error [0-9]|FAILED|FAIL |failed:|undefined reference|cannot find|out of memory|Killed)' "$last" | head -3 | while IFS= read -r line; do
   echo "::error::$(esc "$line")"
 done
-echo "::error::(3 failure-marker lines shown above at most, out of $(grep -cE '(error:|Error [0-9]|FAILED|FAIL |failed:|undefined reference|cannot find|out of memory|Killed)' "$last" || true) in $total lines; one slot of the ten is kept for the gate summary line, which is emitted first and never dropped)"
+markers=$(grep -cE '(error:|Error [0-9]|FAILED|FAIL |failed:|undefined reference|cannot find|out of memory|Killed)' "$last" || true)
+if [ "$markers" -eq 0 ]; then
+  # "3 shown at most, out of 0" is a sentence that contradicts itself, and a reader spends a round deciding which half
+  # to believe. Zero is its own sentence, and it is the one that says the failing command printed no marker at all.
+  echo "::error::(no failure-marker lines in the failing command's $total lines; one slot of the ten is kept for the gate summary line, which is emitted first and never dropped)"
+else
+  echo "::error::(3 failure-marker lines shown above at most, out of $markers in $total lines; one slot of the ten is kept for the gate summary line, which is emitted first and never dropped)"
+fi
 
 {
   echo "### what failed"

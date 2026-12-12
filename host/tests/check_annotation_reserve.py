@@ -37,6 +37,10 @@ DEFAULT_SCRIPT = ROOT / ".github" / "ci" / "failure-summary.sh"
 GATE_LINE = ("FAILED: gates: 3 in the set, at tree ffffffff; READ 3 of 3; 1 green, 1 failed, 0 quarantined, "
              "1 UNRUN, 0 not reached - UNRUN: fixture-gate (exit 42, peak 7 MB)")
 
+QUIET_LOG = """$ cd host/render && make applayer
+applayer: 6 cases, 26 checks, 0 failed
+"""
+
 TARGET_LOG = """$ cd host/render && make applayer
 FAIL a fixture case: press 1 state is 'REFUSED', want 'DRIVEN'
 FAIL a fixture case: press 1 footer is 'fixture footer', want 'another footer'
@@ -50,7 +54,7 @@ make: *** [Makefile:540: applayer] Error 1
 """
 
 
-def write_fixtures(log_dir, with_gate_line):
+def write_fixtures(log_dir, with_gate_line, markers=True):
     log_dir.mkdir(parents=True, exist_ok=True)
     for f in list(log_dir.glob("ci-*")):
         f.unlink()
@@ -60,7 +64,7 @@ def write_fixtures(log_dir, with_gate_line):
         tests.write_text("$ cd host/render && make tests\n" + GATE_LINE + "\nmake: *** [Makefile:333: tests] Error 1\n")
         (log_dir / "ci-tests.rc").write_text("2\n")
         old = os.path.getmtime(tests) - 120
-    (log_dir / "ci-target-applayer.log").write_text(TARGET_LOG)
+    (log_dir / "ci-target-applayer.log").write_text(TARGET_LOG if markers else QUIET_LOG)
     (log_dir / "ci-target-applayer.rc").write_text("2\n")
     if with_gate_line:
         os.utime(tests, (old, old))
@@ -127,6 +131,14 @@ def main():
            "with no gate line in any log the first annotation does not say so; it reads %r" % ann2[0][:200])
         ok("did not reach" in ann2[0],
            "the absence annotation does not distinguish 'never reached the line' from 'the line was dropped': %r" % ann2[0][:200])
+        # Direction three: a failing command that printed no marker says so, instead of "3 shown at most, out of 0".
+        write_fixtures(log_dir, with_gate_line=True, markers=False)
+        ann3, _ = run_script(script, log_dir)
+        ok(any("no failure-marker lines" in ln for ln in ann3),
+           "a failing command with no marker lines does not get the zero sentence; annotations were %r"
+           % [ln[:120] for ln in ann3])
+        ok(not any("out of 0 in" in ln for ln in ann3),
+           "the count line still contradicts itself: %r" % [ln[:160] for ln in ann3 if "out of 0" in ln])
     finally:
         if own_dir:
             shutil.rmtree(log_dir, ignore_errors=True)

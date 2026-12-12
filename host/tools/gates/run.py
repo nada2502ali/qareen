@@ -387,7 +387,13 @@ def main():
         # things: 137 is a kill (the CI negative-controls halves die this way), 2 with DIRTY is a checker refusing an
         # uncommitted tree. A reader who cannot tell them apart spends a round decoding a red instead of acting on it.
         wq = [c["name"] for c in whole if c["state"] == "QUARANTINED"]
-        wnot = [n for n in names if n not in done]
+        # "not reached" is the phrase that tells a reader the reading is incomplete, so it belongs to a run that stopped
+        # early and not to a gate this job never runs on purpose. device-compile and device-build are excluded in
+        # GATES_RUN because they belong to the job that holds the ESP-IDF image; the run at 214c929d listed them beside
+        # a truncated set's absences, which is one word for two facts - the same defect as "killed" and "declined"
+        # sharing UNRUN before it was split.
+        wskip = [n for n in names if n in skip and n not in done]
+        wnot = [n for n in names if n not in done and n not in skip]
         print("gates: THE WHOLE SET, at tree %s; READ %d of %d; %d green, %d failed, %d quarantined, %d UNRUN, "
               "%d not reached%s"
               % (here, len(wg) + len(wf) + len(wu) + len(wq), len(names), len(wg), len(wf), len(wq), len(wu),
@@ -395,7 +401,8 @@ def main():
                  ((" - failed: " + ", ".join(wf)) if wf else "")
                  + ((" - quarantined: " + ", ".join("%s (%s)" % (n, QUARANTINE[n]) for n in wq)) if wq else "")
                  + ((" - UNRUN: " + unrun_str(whole, wu)) if wu else "")
-                 + ((" - not reached: " + ", ".join(wnot)) if wnot else "")))
+                 + ((" - not reached: " + ", ".join(wnot)) if wnot else "")
+                 + ((" - not this job: " + ", ".join(wskip)) if wskip else "")))
         wnaked = [c["naked"] for c in whole if c.get("naked")]
         if wnaked:
             print("gates: the control debt, counted on every run whether or not it blocks: %s (Q747)"
