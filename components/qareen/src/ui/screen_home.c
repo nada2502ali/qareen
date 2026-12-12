@@ -50,7 +50,7 @@
 #define LC_GAP        4   /* .qr-cards { gap: 4px; margin: 4px 0 } */
 #define LC_GRID_MY    4
 #define LC_CARD_PAD_V 8   /* .qr-card2 { padding: 8px 6px } */
-#define LC_CARD_PAD_H 6
+#define LC_CARD_PAD_H 8   /* UI-COPY-01: a margin bigger than the type, not equal to it */
 #define LC_ICON_PX   42   /* .qr-card2 .qr-cic { width: 42px; height: 42px } */
 #define LC_ICON_GAP   8   /* .qr-card2 { gap: 8px } */
 #define LC_NAME_GAP   1   /* .qr-cb { gap: 1px } */
@@ -282,9 +282,13 @@ void hb_screen_home_build(lv_obj_t *parent)
 
     /* --- head: the mark, where you are, what this page is, and which page of how many */
 
-    const lv_font_t *sf = hb_font_for_cell(5);   /* the sheet's 4.2 to 5 px type */
+    const lv_font_t *sf = hb_font_for_cell(5);   /* the sheet's 4.2 to 5 px type: labels, hints, the count line */
     const lv_font_t *nf = hb_font_for_cell(7);   /* .qr-ct { font-size: 7.2px } */
-    const lv_font_t *df = hb_font_for_cell(5);   /* .qr-cd { font-size: 4.6px } */
+    /* UI-COPY-01 item 4: the card body was drawn in the 5 px face, and at that size the face's own advances fall
+     * apart on the glass - "Discovery" renders with a gap inside the word - and a body line that cannot be read is
+     * not a small body line, it is no body line. It is the 7 px face now, which is what the sheet asks for a card's
+     * text and what the reviewer could read. */
+    const lv_font_t *df = hb_font_for_cell(7);   /* .qr-cd, at the size a person can read */
 
     const int16_t body_top = (int16_t)(1 + LC_HEAD_H + 1);
     const int16_t foot_y = (int16_t)(H - LC_FOOT_H);
@@ -437,11 +441,11 @@ void hb_screen_home_build(lv_obj_t *parent)
          * hold "PAGE 99 OF 99 - 999 APPS - END OF GRID" does not fit forty. */
         char line[64];
         if (s_page + 1 == s_pages && s_pages > 1)
-            snprintf(line, sizeof line, "PAGE %u OF %u - %u APPS - END OF GRID",
-                     (unsigned)(s_page + 1), (unsigned)s_pages, (unsigned)avail);
+            snprintf(line, sizeof line, "PAGE %u OF %u - END OF GRID",
+                     (unsigned)(s_page + 1), (unsigned)s_pages);
         else
-            snprintf(line, sizeof line, "PAGE %u OF %u - %u APPS",
-                     (unsigned)(s_page + 1), (unsigned)s_pages, (unsigned)avail);
+            snprintf(line, sizeof line, "PAGE %u OF %u",
+                     (unsigned)(s_page + 1), (unsigned)s_pages);
         lv_obj_t *l = hb_label(parent, line, HB_C_TXT2, sf);
         lv_obj_set_pos(l, LC_MARGIN, count_y);
     }
