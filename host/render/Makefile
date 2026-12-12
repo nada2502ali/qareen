@@ -308,7 +308,8 @@ GATES := \
   gate-explain="python3 ../tests/check_gate_explain.py" \
   absence-names="python3 ../tests/check_absence_names.py" \
   hold-class="QAREEN_ROOT=../.. python3 ../tests/check_hold_class.py" \
-  refusal-reason="$(MAKE) -s sweep >/dev/null 2>&1; python3 ../tests/check_refusal_reason.py"
+  refusal-reason="$(MAKE) -s sweep >/dev/null 2>&1; python3 ../tests/check_refusal_reason.py" \
+  annotation-reserve="python3 ../tests/check_annotation_reserve.py"
 
 # A suite that declares libs: mbedcrypto needs two things that can each be absent: the vendored tree it
 # includes from, and the archive built out of it. Either absence is a SKIP with its own sentence, never a

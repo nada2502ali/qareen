@@ -19,7 +19,10 @@
 set -u
 summary=${GITHUB_STEP_SUMMARY:-/dev/stdout}
 shopt -s nullglob
-files=(/tmp/ci-*.log)
+# CI_LOG_DIR exists so this script can be run over fixtures: a check that proves the reservation holds has to hand it
+# logs it made, and a script that can only read /tmp can only be tested against whatever /tmp happens to hold.
+log_dir=${CI_LOG_DIR:-/tmp}
+files=($log_dir/ci-*.log)
 
 if [ ${#files[@]} -eq 0 ]; then
   echo "::error::no step wrote an output file, so whatever failed failed before it ran a wrapped command"
@@ -54,7 +57,7 @@ else
   echo "::error::no gate summary line (\"FAILED: gates: ... READ x of y ...\") appears in any wrapped command's output at all: this run did not reach the line that states what the set read"
 fi
 name=${last#/tmp/ci-}; name=${name%.log}
-rc=$(cat "/tmp/ci-$name.rc" 2>/dev/null || echo "not recorded")
+rc=$(cat "$log_dir/ci-$name.rc" 2>/dev/null || echo "not recorded")
 cmd=$(head -1 "$last")
 total=$(wc -l < "$last")
 
@@ -126,8 +129,8 @@ echo "::error::(3 failure-marker lines shown above at most, out of $(grep -cE '(
   fi
   for f in "${files[@]}"; do
     [ "$f" = "$last" ] && continue
-    other=${f#/tmp/ci-}; other=${other%.log}
-    echo "<details><summary><code>$other</code> - rc $(cat "/tmp/ci-$other.rc" 2>/dev/null || echo '?'), $(wc -l < "$f") lines</summary>"
+    other=${f#$log_dir/ci-}; other=${other%.log}
+    echo "<details><summary><code>$other</code> - rc $(cat "$log_dir/ci-$other.rc" 2>/dev/null || echo '?'), $(wc -l < "$f") lines</summary>"
     echo
     echo '```'
     tail -10 "$f"
