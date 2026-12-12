@@ -196,9 +196,21 @@ hb_result_t hb_app_stop(const char *id)
     if (s->state == HB_APP_STOPPED) return HB_OK;
     if (s->app->stop) s->app->stop();
     s->state = HB_APP_STOPPED;
+    /* An arm is a confirmation for one launch, and a launch consumes it. A stop ends whatever was confirmed, so a
+     * second press cannot reuse it: the operator's confirmation belongs to the run they gave it for. */
+    if (s->armed) { s->armed = false; HB_LOGW("app", "%s disarmed by its stop", id); }
     if (strcmp(s_fg, id) == 0) s_fg[0] = 0;
     HB_LOGI("app", "%s stopped", id);
     return HB_OK;
+}
+
+void hb_app_disarm_all(const char *why)
+{
+    for (size_t i = 0; i < sizeof s_slots / sizeof s_slots[0]; i++) {
+        if (!s_slots[i].app || !s_slots[i].armed) continue;
+        s_slots[i].armed = false;
+        HB_LOGW("app", "%s disarmed: %s", s_slots[i].app->id, why);
+    }
 }
 
 hb_app_state_t hb_app_state(const char *id)

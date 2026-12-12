@@ -32,6 +32,9 @@ hb_result_t hb_app_refuse(const char *what);   // a start hook names the resourc
                                                // HB_ERR_RESOURCE; the manager keeps it for the refusal page
 const char *hb_app_refusal(void);              // the sentence for the refusal page, "" when the last launch worked
 hb_result_t hb_app_arm(const char *id);      // confirmation step for gated apps
+/* Every armed app loses its confirmation. Called when the thing the confirmation was given for ends - the scope, or the
+ * app - so an arm cannot outlive its reason. */
+void hb_app_disarm_all(const char *why);
 bool hb_app_is_armed(const char *id);
 hb_app_state_t hb_app_state(const char *id);
 const char *hb_app_foreground(void);

@@ -1,6 +1,7 @@
 #include "hb_apps.h"
 #include "hb_scope.h"
 #include "hb_hal.h"
+#include "hb_log.h"
 #include <stdio.h>
 
 static lv_obj_t *s_body;
@@ -21,12 +22,22 @@ static void render(void)
         bool ok = hb_scope_allows(ip[i]);
         hb_app_row(s_body, cand[i], ok ? "in scope" : "refused", ok ? HB_C_OK : HB_C_DANGER);
     }
+    hb_app_row(s_body, "Confirmation", hb_app_is_armed("recon") ? "ARMED - ONE LAUNCH" : "not armed",
+               hb_app_is_armed("recon") ? HB_C_OK : HB_C_TXT2);
     hb_app_note(s_body, "Active enumeration is phase 2. What exists today is the gate: a target outside the "
                         "confirmed scope is refused before any socket is opened, and the refusal is counted in "
                         "Mission Center, on the page that installs the scope.", HB_C_TXT2);
 }
 
 static void check_cb(lv_event_t *e) { (void)e; render(); }
+
+static void arm_cb(lv_event_t *e)
+{
+    (void)e;
+    const hb_result_t r = hb_app_arm("recon");
+    HB_LOGW("recon", "arm %s", r == HB_OK ? "taken" : "refused");
+    render();
+}
 
 static lv_obj_t *view(lv_obj_t *parent)
 {
@@ -35,6 +46,11 @@ static lv_obj_t *view(lv_obj_t *parent)
     // The bar is built first so its height is measured, not assumed: a bar sized
     // to a number is a number the body was then sized around.
     lv_obj_t *bar = hb_app_bar(parent);
+    /* The arm control. hb_app_launch() has refused an unarmed app since the confirmation step was written, and nothing
+     * in the tree called hb_app_arm() - so the confirmation the product promises in its own words was prose, and this
+     * page could not be launched at all. One press gives the confirmation for one launch; the app disarms itself when it
+     * launches, when it stops, and when the scope it was given for ends. */
+    hb_button(bar, "ARM", HB_C_WARN, arm_cb, NULL);
     hb_button(bar, "EVALUATE", HB_C_BLUE, check_cb, NULL);
     lv_obj_update_layout(bar);
     /* Q537: the bar's own rule, asked of every page that builds one. It ran on this page only while it was
