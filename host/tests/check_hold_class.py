@@ -27,6 +27,15 @@ def main():
         env = dict(os.environ, HB_BOARD=board, HB_PARK="1", HB_HOLD_PRESS_MS="900", HB_ALLOW_DIRTY="1")
         env.pop("HB_PARK_TRACE", None)
         out = subprocess.run([RENDER, "holdclass"], env=env, capture_output=True, text=True, timeout=300)
+        # A binary that refused to run is not a board that opened a page. The render says why on stderr ("this binary
+        # is older than a source it compiles", "the tree has uncommitted source changes"); without this the gate read
+        # that refusal as "3 board(s) opened a page ('?')", which is a red about the tree when the fault was a stale
+        # binary. A gate that cannot get a fresh binary says so.
+        why = (out.stderr or "").strip().splitlines()
+        if out.returncode not in (0, 1) or (why and "render:" in why[-1]):
+            print("check_hold_class: NOT RUN on %s - %s" % (board, why[-1] if why else "the render refused, exit %d"
+                                                            % out.returncode))
+            return 1
         after = ""
         for line in out.stdout.splitlines():
             if line.startswith("holdclass|after=") and "after='" in line:
