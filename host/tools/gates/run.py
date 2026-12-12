@@ -347,7 +347,12 @@ def main():
             _CURRENT["proc"] = None
         mem_after = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
         peak_kb = mem_after if mem_after > mem_before else None
-        state = "green" if rc == 0 else ("UNRUN" if rc in KILLED or (rc == 2 and "DIRTY" in out) else "FAILED")
+        # A checker that declines to run and says so by name is UNRUN, not FAILED: "it declined to run" is this
+        # runner's own definition of the bucket, and DIRTY was one instance of it rather than the general rule. A gate
+        # that needs something this box does not have - a token, a build, a network - says NOT RUN in its own words and
+        # lands here; a gate that ran and found a defect still lands in FAILED.
+        declines = rc == 2 and ("DIRTY" in out or "NOT RUN" in out)
+        state = "green" if rc == 0 else ("UNRUN" if rc in KILLED or declines else "FAILED")
         if state == "FAILED" and name in QUARANTINE:
             state = "QUARANTINED"
         # The gate's own output is kept, not only its last line. A record that keeps the last line turns a failure into
