@@ -40,6 +40,14 @@ KEY = os.path.join(HERE, "fixtures", "test-only-manifest-signing.key.pem")
 # None, expected states (one per press), footer prefixes (one per press), expected Level
 # row ([before] + one per press, or None), and two presses that must agree.
 CASES = [
+    # Item 9b: the settings page's two switches answer a refused press with a note row. The note is read from the label
+    # the page drew, not from the variable behind it, and the second case presses nothing so the count can be shown to
+    # be zero on a page that says nothing - an instrument proved only to count is not proved.
+    dict(name="a refused settings toggle draws a note", settings="ap", options=None, env={},
+         build="render-crypto", token=None, states=None, footers=["refused: this effect does not accept that authority"],
+         levels=None, same=None),
+    dict(name="control: no press, no note", settings="none", options=None, env={},
+         build="render-crypto", token=None, states=None, footers=[], levels=None, same=None),
     # Item 9b: a refused scan says why, in the footer. The radio is held by another owner for the run, so the real
     # arbiter refuses the acquire - the same refusal a person gets when another app has the radio - and the page's own
     # footer carries it. The control below presses the same row with the radio free and must NOT say refused: without
@@ -171,13 +179,20 @@ def run(case):
         if not tok:
             return None, "", None
         e["HB_SCOPE_TOKEN"] = tok
-    out = subprocess.run([binary, "appcall", case.get("app", "gpio"), case["options"]],
-                         capture_output=True, text=True, env=e)
+    if case.get("settings"):
+        argv = [binary, "settingscall", case["settings"]]
+    else:
+        argv = [binary, "appcall", case.get("app", "gpio"), case["options"]]
+    out = subprocess.run(argv, capture_output=True, text=True, env=e)
     raw = out.stdout + out.stderr
     if tok:
         os.unlink(tok)
     if out.returncode != 0:
         return None, raw, None
+    if case.get("settings"):
+        # One line, read from the page: the note the settings page drew after the press.
+        notes = [ln[len("note|"):] for ln in out.stdout.splitlines() if ln.startswith("note|")]
+        return (None, notes), raw, None
     before, afters, token_line = None, [], None
     for line in out.stdout.splitlines():
         if line.startswith("before|"):

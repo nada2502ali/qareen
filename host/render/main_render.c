@@ -2390,6 +2390,21 @@ static void drive_probe(const char *scene)
     probe_group_line(scene);
 }
 
+/* The labels on a page whose text begins "refused", wherever they are in its tree: the note row sits inside the
+ * management card inside the columns. */
+static int settings_notes(lv_obj_t *o, int depth, bool all)
+{
+    if (!o || depth > 10) return 0;
+    int n = 0;
+    /* lv_label_get_text, not hb_tile_label: the tile accessor answers for the launcher's tiles and returns "" for every
+     * other label, so a walk built on it counted 103 empty strings and reported the page as saying nothing. */
+    const char *t = lv_obj_check_type(o, &lv_label_class) ? lv_label_get_text(o) : NULL;
+    if (t && t[0] && (all || strncmp(t, "refused", 7) == 0)) { printf(all ? "label|%s\n" : "note|%s\n", t); n++; }
+    uint32_t c = lv_obj_get_child_count(o);
+    for (uint32_t i = 0; i < c; i++) n += settings_notes(lv_obj_get_child(o, (int32_t)i), depth + 1, all);
+    return n;
+}
+
 int main(int argc, char **argv)
 {
     if (!check_binary_is_fresh()) return 3;
@@ -2963,6 +2978,19 @@ int main(int argc, char **argv)
     // "apps": the registry, one id per line. The sweep used to carry a hand-written
     // list of sixteen app ids; this is what makes the list derived, so an app that
     // is registered and never rendered cannot hide.
+    /* "settingscall <ap|xfer>": press one of the settings page's two switches through its own callback and read back the
+     * refusal the page drew, from the label on the page rather than from the variable behind it. */
+    if (argc > 2 && !strcmp(argv[1], "settingscall")) {
+        hb_ui_show_settings();
+        settle(400);
+        /* "none" presses nothing: the control that proves the count can be zero on a page that says nothing. */
+        if (strcmp(argv[2], "none") != 0) { hb_ui_settings_press(argv[2]); settle(400); }
+        lv_obj_t *pg = hb_ui_settings_page();
+        const int found = settings_notes(pg, 0, getenv("HB_DUMP_LABELS") != NULL);
+        printf("settingscall|%s|notes=%d|page=%s\n", argv[2], found, pg ? "found" : "null");
+        return 0;
+    }
+
     if (argc > 1 && !strcmp(argv[1], "apps")) {
         for (size_t i = 0; i < hb_app_count(); i++) {
             const hb_app_t *a = hb_app_at(i);

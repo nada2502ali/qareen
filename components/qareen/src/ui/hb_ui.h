@@ -13,6 +13,12 @@ void hb_ui_set_app_title(const char *s);
 int hb_ui_app_region(void);
 int hb_ui_app_region_max(void);
 void hb_ui_show_settings(void);
+#ifdef HB_HOST_BUILD
+/* The settings page object, and a way to press one of its two switches through the callback the button calls. A page
+ * whose only press path is a finger has no instrument, and a note row nothing reads back is a surface that rots. */
+lv_obj_t *hb_ui_settings_page(void);
+void hb_ui_settings_press(const char *what);
+#endif
 /* The capability register: the list, and the detail page for one claim. */
 void hb_ui_show_caps(void);
 /* End a scrolling page's visible box on a whole row or a whole line, so the frame

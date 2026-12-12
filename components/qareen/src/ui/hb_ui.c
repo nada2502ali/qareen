@@ -660,6 +660,10 @@ void hb_ui_show_settings(void)
     hb_ui_snap_page(s_settings);
 }
 
+#ifdef HB_HOST_BUILD
+lv_obj_t *hb_ui_settings_page(void) { return s_settings; }
+#endif
+
 // The recovery page is not one of the app pages: it exists only when the boot
 // decision was not verified, it is built fresh each time so the reason is the
 // one the verifier just gave, and any key or tap leaves it for the launcher.
