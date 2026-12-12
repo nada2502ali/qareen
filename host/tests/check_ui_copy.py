@@ -48,7 +48,7 @@ PATTERNS = [
     # path and a symbol take when neither carries the hb_ prefix. The extension list is closed on purpose - an open
     # one would flag "e.g." and a page is allowed to write that; .txt and .bin are left out because the Files
     # page lists the files on the card and a listing of data files is content, not a source path.
-    (re.compile(r"\b[a-z][a-z0-9_]*\.(?:c|h|md|json|tsv|py|js|mts)\b"), "a source path"),
+    (re.compile(r"\b[a-z][a-z0-9_]*\.(?:c|h|md|json|tsv|py|js|mts)\b"), "a source path"),  # SOURCE_PATH below
     (re.compile(r"\b[a-z][a-z0-9]*_[a-z0-9_]+\b"), "a symbol name"),
     (re.compile(r"\bQ\d{2,}\b"), "a register number"),
     # a capability row id (C17, C31): the register's own number, and the glass is not the register.
@@ -66,6 +66,12 @@ PATTERNS = [
 # prefix and no call shape, so nothing but this rule can be what fails it.
 FILE_NAME = (re.compile(r"\b[\w-]+\.(?:c|h|py|md|json|txt|sh)\b"), "a file name")
 FILE_LIST_SCENES = ("app-files",)
+# The same exemption, applied to the second pattern that describes the same thing. The files page drew
+# "scope-token.json" - a file the card holds - and the source-path rule called it a source path, so the gate was red on
+# a page whose whole job is to print file names (CI at a6f5f958, app-files on t-deck and cardputer). A name with a code
+# extension on a file list is content; the hb_ prefix, the symbol shape, the register numbers and the rest stay live on
+# that page, and every pattern stays live on every other page.
+SOURCE_PATH_LABEL = "a source path"
 
 # The harness captions itself, and a frame is allowed to say so.
 ALLOW = {"SIM"}
@@ -101,7 +107,11 @@ def violations(records):
                     out.append((scene, board, t, "the same word twice in a row"))
                     break
             else:
-                for rx, why in (PATTERNS if scene in FILE_LIST_SCENES else PATTERNS + [FILE_NAME]):
+                rules = [pr for pr in PATTERNS
+                         if not (scene in FILE_LIST_SCENES and pr[1] == SOURCE_PATH_LABEL)]
+                if scene not in FILE_LIST_SCENES:
+                    rules = rules + [FILE_NAME]
+                for rx, why in rules:
                     if rx.search(t):
                         out.append((scene, board, t, why))
                         break
