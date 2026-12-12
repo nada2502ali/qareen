@@ -46,6 +46,10 @@ done
 grep -nE '(error:|Error [0-9]|FAILED|failed:|undefined reference)' "$last" | head -6 | while IFS= read -r line; do
   echo "::error::$(esc "$line")"
 done
+# A compiler diagnostic spans several lines - the caret, the source line, the note - and the eight-line tail
+# can start in the middle of it. So the last forty lines go out as one annotation, with the newlines escaped,
+# which is the only way to keep a diagnostic together in a channel that has one line per message.
+echo "::error::last 40 lines: $(tail -40 "$last" | sed -e 's/%/%25/g' -e 's/\r//g' | awk 'NR > 1 { printf "%%0A" } { printf "%s", $0 }')"
 
 {
   echo "### what failed"

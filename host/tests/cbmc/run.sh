@@ -19,7 +19,7 @@ IFACES=$ROOT/components/qareen/interfaces
 BOARDS=$ROOT/components/qareen/boards
 CLAIMS=$(grep -c 'X("C' "$CORE/hb_claims.h")
 UNWIND=$((CLAIMS + 2))
-pass=0; fail=0
+pass=0; fail=0; skipped=0
 PROOF_TIMEOUT=${PROOF_TIMEOUT:-600}   # seconds per proof; override in the environment
 
 proof() {   # name, expected (ok|fail), command...
@@ -68,10 +68,22 @@ proof authority      ok   cbmc authority.c -I"$CORE" --function main --unwinding
 # `__CPROVER_assume(g_verify != HB_TOKEN_OK)` had no satisfying path: every assertion in the refusal branch
 # was vacuously true. Deleting the refusal, writing s_scope.token_installed inside the refusal, and writing
 # it at function entry all stayed green. With this flag the block is reachable and all three plants fail.
-proof fill_proof     ok   cbmc fill/fill_proof.c "$CORE/hb_gate.c" fill/stubs.c -I"$CORE" -Ifill/stub -I"$IFACES" -I"$BOARDS" -DHB_HOST_BUILD --function main --unwind 96 --unwinding-assertions --nondet-static
+# Q802: fill_proof is a pre-release proof, not a CI proof, and the number says why. With the ceiling raised
+# to 3600s the cbmc job was still running it when the job hit its own 45-minute limit, so it did not finish
+# in forty-five minutes on a runner - a proof nobody can wait for is a proof nobody runs. PROOF_SLOW=1 runs
+# it. The line below is printed either way, so a green set never quietly means eight proofs when seven ran.
+if [ "${PROOF_SLOW:-0}" = 1 ]; then
+    proof fill_proof     ok   cbmc fill/fill_proof.c "$CORE/hb_gate.c" fill/stubs.c -I"$CORE" -Ifill/stub -I"$IFACES" -I"$BOARDS" -DHB_HOST_BUILD --function main --unwind 96 --unwinding-assertions --nondet-static
+else
+    skipped=$((skipped + 1))
+    printf 'cbmc %-16s NOT RUN here - a pre-release proof (Q802): it did not finish in 45 minutes on a runner; PROOF_SLOW=1 runs it\n' fill_proof
+fi
 proof gate_tip       ok   cbmc fill/gate_tip.c -I"$CORE" --function main --unwind 64 --unwinding-assertions
 # Inverted on purpose: Q96 is open, so W3 must still find the counterexample. The day it stops is news.
 proof w3_counterexample fail cbmc fill/w3.c "$CORE/hb_gate.c" fill/stubs.c -I"$CORE" -Ifill/stub -I"$IFACES" -I"$BOARDS" -DHB_HOST_BUILD --function main --unwind 4 --unwinding-assertions
 
 echo "cbmc: $pass of $((pass + fail)) proofs in the expected direction ($CLAIMS claims, unwind $UNWIND)"
+if [ "$skipped" -gt 0 ]; then
+    echo "cbmc: $skipped proof(s) not run here - named above, a pre-release proof and not a pass"
+fi
 [ "$fail" -eq 0 ]

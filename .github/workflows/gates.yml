@@ -72,13 +72,12 @@ jobs:
       # --unwind 12 against a 30-row claim table, --unwind 4 on fill_proof, and no interfaces/ on the include
       # path, so this job could not pass whatever the tree did. run.sh derives its bounds from the tables and
       # is the version that runs locally before a push. The two things only a runner does are still here.
-      # Q802: fill_proof TIMED OUT after 600s on a runner, and 600 was a number with no measurement behind it.
-      # This run measures: the ceiling is high enough that the proof finishes or clearly cannot, and run.sh
-      # prints every proof's own elapsed seconds. The next commit sets the timeout to that measurement plus
-      # half of it again, or takes fill_proof out of CI. A ceiling used for one measurement is not a setting.
+      # Q802: fill_proof was reported TIMED OUT after 600s, and 600 was a number with no measurement behind it.
+      # Measured once with a 3600s ceiling: it was still running when the job hit its own 45-minute limit, so it
+      # does not fit a CI budget and it left CI. run.sh names it as not run here and PROOF_SLOW=1 runs it before a
+      # release. The other proofs run at the default 600s and print their own elapsed seconds, which is the number
+      # any future timeout is set from.
       - name: every proof, as run.sh defines it
-        env:
-          PROOF_TIMEOUT: 3600
         run: bash .github/ci/step.sh cbmc-proofs "sh host/tests/cbmc/run.sh"
       # F1a read green for a week while proving nothing, because CBMC zero-initializes static objects and the
       # refusal block was unreachable. These plants are the reason we know it bites now; if --nondet-static is
