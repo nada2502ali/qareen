@@ -317,6 +317,10 @@ extern const char *hb_caps_section_refused(void);
 extern const char *hb_caps_section_gated(void);
 extern const char *hb_caps_section_needs(void);
 extern const char *hb_ui_refusal_sentence(hb_result_t r);
+/* Q830: the code the refusal page explained, and the sentence that code maps to. A record carrying both is a record a
+ * check can hold the glass to: the page's sentence is chosen from the code, and if it is chosen from anything else the
+ * two disagree on the frame. */
+extern hb_result_t hb_ui_refusal_code(void);
 #endif
 static const char *const *wifi_row(void) { s_wifi[0] = hb_app_wifi_scan_row(); s_wifi[1] = NULL; return s_wifi; }
 #define W_WIFI wifi_row()
@@ -1055,6 +1059,14 @@ static void dump(const char *name)
         /* The user key's state in the record: a press the harness makes has to be visible
          * somewhere a check can read it, or "pressable" is a claim about code no one ran. */
         fprintf(j, "\",\"user_key\":%s", hb_hal_user_key_down() ? "true" : "false");
+        {
+            const hb_result_t rc = hb_ui_refusal_code();
+            if (rc != HB_OK) {
+                fprintf(j, ",\"refusal_code\":%d,\"refusal_expect\":\"", (int)rc);
+                json_esc(j, hb_ui_refusal_sentence(rc));
+                fprintf(j, "\"");
+            }
+        }
         fprintf(j, ",\"expect\":[");
         const char *const *want = expect_for(name, hb_ui_current_app());
         for (int i = 0; want && want[i]; i++) fprintf(j, "%s\"%s\"", i ? "," : "", want[i]);

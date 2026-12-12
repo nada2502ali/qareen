@@ -1152,6 +1152,10 @@ static void set_axes_text(const char *s)
 
 /* Q789: the sentence a refusal draws. One place, so a checker reads the words the page would draw instead of a copy of
  * them, and a page that changes its sentence cannot leave a checker asserting the old one. */
+static hb_result_t s_refusal_code;
+
+hb_result_t hb_ui_refusal_code(void) { return s_refusal_code; }
+
 const char *hb_ui_refusal_sentence(hb_result_t r)
 {
     return r == HB_ERR_REGISTER ? "The register refuses this class of application. No permission changes that."
@@ -1365,6 +1369,10 @@ void hb_ui_open_app(const char *id)
         // launch was refused.
         hb_chip_set_text(s_app_chip, "REFUSED");
         s_app_chip_col = HB_C_WARN;
+        /* Q830: the code this page is explaining, kept where the frame record can read it. The page's sentence is
+         * chosen from this code and nothing else, and a record that carries the code is a record a check can hold the
+         * sentence to. */
+        s_refusal_code = r;
         lv_obj_set_style_bg_color(s_app_chip, hb_hex(s_app_chip_col), 0);
         lv_obj_clear_flag(s_app_chip, LV_OBJ_FLAG_HIDDEN);
         {

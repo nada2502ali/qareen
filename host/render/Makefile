@@ -283,7 +283,8 @@ GATES := \
   sheet-glyphs="python3 ../tests/check_sheet_glyphs.py" \
   strict-compile="python3 ../tests/check_strict_compile.py" \
   gate-explain="python3 ../tests/check_gate_explain.py" \
-  absence-names="python3 ../tests/check_absence_names.py"
+  absence-names="python3 ../tests/check_absence_names.py" \
+  refusal-reason="$(MAKE) -s sweep >/dev/null 2>&1; python3 ../tests/check_refusal_reason.py"
 
 # A suite that declares libs: mbedcrypto needs two things that can each be absent: the vendored tree it
 # includes from, and the archive built out of it. Either absence is a SKIP with its own sentence, never a
