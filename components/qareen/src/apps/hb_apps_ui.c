@@ -1152,7 +1152,12 @@ lv_obj_t *hb_app_row(lv_obj_t *parent, const char *left, const char *right, uint
     // Both cells are content-sized inside a space-between row, so a long name
     // used to be laid out into its own value: two strings in one box. The name
     // shortens with a dot instead.
-    lv_obj_t *l = hb_label(r, left, HB_C_TXT, hb_fonts()->f_sm);
+    /* A row's name can be a network named in Arabic. The face is chosen from the string and the text is set through the
+     * path LVGL shapes on; a Latin name gets the face it already had and the same bytes, so nothing Latin moves. The row's
+     * height above is still measured on the Latin face - an Arabic name is one line either way, and the row's height is
+     * a property of the list, not of one string in it. */
+    const lv_font_t *lf = hb_font_for_text(left, hb_fonts()->f_sm);
+    lv_obj_t *l = hb_label_shaped(r, left, HB_C_TXT, lf);
     lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
     row_src_note(l, left);
     /* A pixel width, not a percentage: a percentage is only a number once the
