@@ -3031,6 +3031,7 @@ int main(int argc, char **argv)
             uint32_t c = lv_obj_get_child_count(o);
             for (uint32_t i = 0; i < c && sp < 511; i++) stack[sp++] = lv_obj_get_child(o, (int32_t)i);
         }
+        if (getenv("HB_GEOM")) geom_tree(scr, 0);
         printf("scroller|board=%s|%dx%d|found=%s|h=%d|content_h=%d|scrollable=%s|over=%d\n",
                getenv("HB_BOARD") ? getenv("HB_BOARD") : "?", W, H, best ? "yes" : "no",
                best ? (int)lv_obj_get_height(best) : -1, best ? (int)lv_obj_get_content_height(best) : -1,
