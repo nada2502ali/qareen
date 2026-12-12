@@ -4177,3 +4177,23 @@ whether that path existed. Where it cannot print one - because the thing is a se
 name - it says it could not. Absence is the one claim that is indistinguishable from a real absence, so it is the one
 claim that has to carry its own evidence. A path printed beside the word is the difference between "it is not there" and
 "my search was wrong", and only one of those is a fact about the tree.
+
+## 2026-12-12 - a suite that cannot state what it assumes passes or fails on where it runs
+
+`test_log` failed four checks in CI and passed every one of them here, on one binary. It called `hb_log_init()` on
+`/tmp/hb-tests-card`, which the suite never made: on this box an earlier run had left the directory behind, so the ring
+opened on someone else's card; on a fresh CI runner the open failed and every check after it measured that failure. Both
+answers were worthless. The green was not evidence the log worked, and the red was not evidence it was broken (Q821).
+
+Ruled: a suite creates the state it assumes before it asserts anything about it. A directory, a log, a config file, a
+counter, a cache - if a run could leave it behind, the suite makes it or removes it first, and says so in the code. The
+rule is not about `/tmp`; it is about the difference between a result and a coincidence. A suite that inherits its
+starting state is not testing the product, it is testing the box it happened to land on, and the same binary will give
+two answers and no information.
+
+Swept at Q822: 81 suites, 32 of them touch a file, a directory or an environment variable. 25 remove and remake their
+root with `rm -rf && mkdir -p`, one makes a fresh `mkdtemp` per run, `test_log` was the 27th and is fixed, and the
+remaining six only read - repo sources, fixtures, or a knob. Same class, one layer out: four suites opened
+`../tests/fixtures` and one `../../main/Kconfig.projbuild` relative to the working directory, so they too passed on the
+directory they were started in. The runner now sets `HB_FIXTURES` to an absolute path, which every suite already
+honoured as an override, and states it rather than inheriting it from `cwd`.

@@ -38,6 +38,12 @@ import split_gates  # noqa: E402  the one owner of how the set is cut
 
 RUN_CWD = ROOT / "host" / "render"
 
+# Where the fixtures are, stated rather than inherited. Four suites open "../tests/fixtures" and one opens
+# "../../main/Kconfig.projbuild", so a suite that reads a fixture was passing or failing on the directory it was started
+# in and on nothing else. Every suite already honours HB_FIXTURES as an override; the runner sets it, so the path is the
+# same from any working directory (Q822).
+FIXTURES = ROOT / "host" / "tests" / "fixtures"
+
 
 def tree_id():
     """What the number belongs to.
@@ -248,7 +254,8 @@ def main():
             continue
         try:
             proc = subprocess.Popen(["sh", "-c", cmd], cwd=str(RUN_CWD), stdout=subprocess.PIPE,
-                                    stderr=subprocess.STDOUT, text=True)
+                                    stderr=subprocess.STDOUT, text=True,
+                                    env=dict(os.environ, HB_FIXTURES=str(FIXTURES)))
             _CURRENT["proc"] = proc
             try:
                 o, _ = proc.communicate(timeout=timeout)
