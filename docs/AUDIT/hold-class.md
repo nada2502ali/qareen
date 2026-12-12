@@ -87,3 +87,26 @@ capability - a key held down across pumped frames - and differ only in what happ
    probe cannot hold a key across frames - the same gap as cases 1 and 2. If that capability lands, all three are
    frame-level cases; if it does not, case 3 is a suite over `hb_hold_step()` and a frame case only for the arc, and that
    limit is stated rather than assumed.
+
+## What the probe has established, and the limit it hit
+
+The park works: `./render holdclass` with `HB_PARK=1` on t-embed focuses the launcher's first card and moves the ring one
+step, and the trace shows the ring arriving at the first card at about 640 ms **while the press is still down** - which is
+the launcher's focus move under a press, seen from the harness.
+
+The case still does not reproduce: with a hold of 900, 1500 and 3000 ms the page afterwards is still the launcher and no app
+opens. So on this harness the release does not land on the first card.
+
+The trace cannot yet say **why**, and the reason is an instrument limit rather than a result: the only press-state accessor
+the harness exposes is `hb_input_indev_last_enc_state()`, and it is a latch - it is set when a press arrives and never
+cleared - so the trace's `press=` column reads 1 for the whole run whatever the stub did. Until the probe can read the
+indev's live state (or the stub's own press counter) per poll, the two candidates cannot be told apart:
+
+- LVGL's own object deletion already cancels the press in the harness path, in which case the module's cadence is what has
+  to be reproduced; or
+- the harness's poll cadence lets the release arrive before the focus move is processed, which is the ordering problem this
+  row hit once before.
+
+This is the second time this row has hidden behind exactly this gap, so it is written down rather than worked around: **the
+harness cannot currently reproduce a defect the glass shows**, and that limitation is part of the row until a probe reads
+the press state poll by poll.

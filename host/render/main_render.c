@@ -3365,8 +3365,27 @@ int main(int argc, char **argv)
         }
         printf("holdclass|board=%s|members=%u|park=%d|parked='%s'|before='%s'\n",
                getenv("HB_BOARD") ? getenv("HB_BOARD") : "?", (unsigned)members, park, parked, hb_ui_current_app());
-        /* Past HB_HOLD_MS, so the gesture fires, the launcher rebuilds under the press, and the release lands after. */
-        settle(1400);
+        /* Past HB_HOLD_MS, so the gesture fires and the ring moves to the first card under the press, and the release
+         * lands after it. HB_PARK_TRACE prints the poll where the ring moved and the poll where the press ended, because
+         * "the release landed on the first card" is a claim about one poll and a probe that only prints the page
+         * afterwards cannot tell a release that landed there from one that was cancelled before it got there. */
+        extern int hb_input_indev_last_enc_state(void);
+        const bool trace = getenv("HB_PARK_TRACE") != NULL;
+        lv_obj_t *was = lv_group_get_focused(hb_ui_group());
+        int was_state = -1;
+        for (int t = 0; t < 140; t++) {
+            lv_tick_inc(10);
+            lv_timer_handler();
+            lv_obj_t *now = lv_group_get_focused(hb_ui_group());
+            const int st = hb_input_indev_last_enc_state();
+            if (trace && (now != was || st != was_state || t % 20 == 0)) {
+                printf("holdclass|t=%dms focused %s press=%d page='%s'\n", (t + 1) * 10,
+                       now && now == hb_screen_home_first() ? "the first card" : "a card that is not the first",
+                       st, hb_ui_current_app());
+            }
+            was = now;
+            was_state = st;
+        }
         printf("holdclass|after='%s'|indev=%s\n", hb_ui_current_app(), hb_input_indev_kind());
         return 0;
     }
