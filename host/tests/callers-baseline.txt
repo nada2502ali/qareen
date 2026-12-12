@@ -21,9 +21,7 @@ hb_panel_backlight  components/qareen/interfaces/hb_panel.c  no caller found at 
 hb_hal_capture_owner  components/qareen/interfaces/hb_radio.c  found by the one-line-body parser fix (Q257); not yet wired or deleted
 hb_app_panel_chrome  components/qareen/src/apps/hb_apps_ui.c  no caller found at the gate's first run
 hb_app_region_h  components/qareen/src/apps/hb_apps_ui.c  found by the one-line-body parser fix (Q257); not yet wired or deleted
-hb_app_arm  components/qareen/src/core/hb_app.c  no caller found at the gate's first run
 hb_app_crashes  components/qareen/src/core/hb_app.c  found by the one-line-body parser fix (Q257); not yet wired or deleted
-hb_app_is_armed  components/qareen/src/core/hb_app.c  no caller found at the gate's first run
 hb_baseline_set  components/qareen/src/core/hb_baseline.c  row 11r decided: the baseline is a constant for the boot until a scan surface calls this (hb_baseline.h says so)
 hb_caps_has  components/qareen/src/core/hb_caps.c  no caller found at the gate's first run
 hb_caps_hidden_count  components/qareen/src/core/hb_caps.c  no caller found at the gate's first run

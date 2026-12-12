@@ -494,6 +494,9 @@ static void end_yes_cb(lv_event_t *e)
     (void)e;
     s_confirm_end = false;
     hb_scope_end();
+    /* The confirmation a gated app was given was given for that scope. Closed, it is a confirmation for nothing, and an
+     * app armed before the scope ended must not launch into the next one on it. */
+    hb_app_disarm_all("the scope it was armed for ended");
     render();
 }
 

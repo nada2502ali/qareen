@@ -34,9 +34,15 @@ static hb_scope_t s_scope;
 const hb_scope_t *hb_scope_current(void) { return &s_scope; }
 bool hb_scope_confirmed(void) { return true; }
 uint32_t hb_boot_id(void) { return 7; }
-bool hb_evidence_write(const char *p, const void *d, size_t n) { (void)p; (void)d; (void)n; return true; }
-bool hb_evidence_ready(void) { return true; }
-void hb_event_publish_simple(hb_event_t e, uint32_t a, uint32_t b) { (void)e; (void)a; (void)b; }
+hb_result_t hb_evidence_write(const char *name, const void *data, size_t len, const char *source,
+                              char *out_sha, size_t sha_len)
+{
+    (void)name; (void)data; (void)len; (void)source;
+    if (out_sha != NULL && sha_len > 2) { out_sha[0] = 'a'; out_sha[1] = 'b'; out_sha[2] = '\0'; }
+    return HB_OK;
+}
+hb_result_t hb_event_publish_simple(hb_ev_type_t t, uint32_t a, uint32_t b) { (void)t; (void)a; (void)b; return HB_OK; }
+int64_t esp_timer_get_time(void) { return 0; }
 
 static int s_starts;
 static hb_result_t start(void) { s_starts++; return HB_OK; }
@@ -44,15 +50,15 @@ static void stop(void) { }
 
 /* The subject: an app that asks for confirmation, which is what Recon is. */
 static const hb_app_t s_gated = {
-    .id = "test-gated", .name = "Gated", .cat = HB_CAT_PASSIVE,
-    .perms = 0, .needs_scope = false, .needs_confirm = true,
-    .start = start, .stop = stop,
+    .id = "test-gated", .name = "Gated", .summary = "", .cat = (hb_app_cat_t)0,
+    .perms = 0, .needs_scope = false, .needs_confirm = true, .icon = "",
+    .start = start, .stop = stop, .tick = NULL, .view = NULL,
 };
 /* And one that does not, so a rule that armed everything would be visible here. */
 static const hb_app_t s_plain = {
-    .id = "test-plain", .name = "Plain", .cat = HB_CAT_PASSIVE,
-    .perms = 0, .needs_scope = false, .needs_confirm = false,
-    .start = start, .stop = stop,
+    .id = "test-plain", .name = "Plain", .summary = "", .cat = (hb_app_cat_t)0,
+    .perms = 0, .needs_scope = false, .needs_confirm = false, .icon = "",
+    .start = start, .stop = stop, .tick = NULL, .view = NULL,
 };
 
 int main(void)

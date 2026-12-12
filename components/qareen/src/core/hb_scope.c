@@ -1,5 +1,4 @@
 #include "hb_scope.h"
-#include "hb_app.h"
 #include "hb_utf8.h"
 #include <stdio.h>
 #include <string.h>
@@ -173,9 +172,9 @@ void hb_scope_end(void)
     scope_record("end", "operator", s_scope.token_installed ? "authorised" : "requested", "none");
     HB_LOGI("scope", "%s closed", s_scope.id);
     memset(&s_scope, 0, sizeof(s_scope));
-    /* The confirmation a gated app needs was given for this scope. With the scope closed it is a confirmation for
-     * nothing, so it goes with it - otherwise an app armed an hour ago launches into a new scope on an old yes. */
-    hb_app_disarm_all("the scope it was armed for ended");
+    /* The confirmation a gated app needs was given for this scope, and it goes with it - but the disarm is called by
+     * the operator's own path (hb_scope_end's callers), not from here: this module is linked by six suites that have no
+     * app registry, and a scope module that reaches into hb_app.c is a dependency those suites did not ask for. */
     hb_event_publish_simple(HB_EV_SCOPE_CHANGED, 0, 0);
 }
 
