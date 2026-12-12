@@ -271,7 +271,8 @@ GATES := \
   failure-directions="python3 ../tests/check_failure_directions.py" \
   board-pins="python3 ../tests/check_board_pins_complete.py" \
   sheet-glyphs="python3 ../tests/check_sheet_glyphs.py" \
-  strict-compile="python3 ../tests/check_strict_compile.py"
+  strict-compile="python3 ../tests/check_strict_compile.py" \
+  gate-explain="python3 ../tests/check_gate_explain.py"
 
 # A suite that declares libs: mbedcrypto needs two things that can each be absent: the vendored tree it
 # includes from, and the archive built out of it. Either absence is a SKIP with its own sentence, never a

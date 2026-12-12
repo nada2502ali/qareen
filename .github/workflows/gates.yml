@@ -128,6 +128,44 @@ jobs:
         if: failure()
         run: bash .github/ci/failure-summary.sh
 
+
+  # Q799: three of the host job's four reds were "there is no device build in CI" - image-fit had no
+  # build/qareen.bin to measure, bars had no crypto binary to draw the verified state from, and the
+  # device-compile gate refuses with exit 2 when build/compile_commands.json is absent. A workflow that
+  # complains it cannot measure the device, in a job that never builds it, is a red that names its own gap
+  # and nothing else. This job builds it with the pinned image the release uses, and the two failure modes
+  # are kept apart on purpose: a toolchain that is not there and a build that does not compile are different
+  # reds, and a reader must not have to guess which one they are looking at.
+  device-build:
+    runs-on: ubuntu-22.04
+    container: espressif/idf:v5.5.6
+    timeout-minutes: 45
+    env:
+      GIT_CONFIG_COUNT: 1
+      GIT_CONFIG_KEY_0: safe.directory
+      GIT_CONFIG_VALUE_0: '*'
+    steps:
+      - uses: actions/checkout@v5
+      - name: the toolchain is in the image (a distinct red from a build that fails)
+        run: bash .github/ci/step.sh device-toolchain '. "$IDF_PATH/export.sh" && idf.py --version'
+      # The image is the toolchain, so what is worth caching is the build: the managed components and the
+      # object tree. Keyed by the two files that decide what gets compiled.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            build
+            ~/.espressif
+          key: device-build-${{ hashFiles('sdkconfig', 'sdkconfig.defaults', 'components/**/CMakeLists.txt', 'main/**') }}
+          restore-keys: device-build-
+      - name: the version stamp the component refuses to build without
+        run: bash .github/ci/step.sh device-stamp 'QAREEN_VER=${GITHUB_REF_NAME}-${GITHUB_SHA::7} python3 host/tests/gen_build.py --out build/gen && echo "HB_GEN_INCLUDE=$PWD/build/gen" >> "$GITHUB_ENV"'
+      - name: the device build, which is where compile_commands.json comes from
+        run: bash .github/ci/step.sh device-build '. "$IDF_PATH/export.sh" && idf.py -B build build'
+      - name: the gate that needs a device build, now that there is one
+        run: bash .github/ci/step.sh device-compile 'cd host/render && QAREEN_ROOT=../.. python3 ../tests/check_device_compile.py'
+      - name: what failed, in the failing command's own words
+        if: failure()
+        run: bash .github/ci/failure-summary.sh
   fuzz:
     runs-on: ubuntu-latest
     timeout-minutes: 15

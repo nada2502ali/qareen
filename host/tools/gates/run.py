@@ -19,6 +19,9 @@ are printed at the end where a reader looks for the total.
     python3 host/tools/gates/run.py --half a
     python3 host/tools/gates/run.py --all --timeout 900
     python3 host/tools/gates/run.py --only srcset,callers
+
+--quiet-explain prints the one-line verdicts only. It exists so check_gate_explain.py can prove that what
+this script prints about a failure cannot change what it decides about one.
 """
 import json
 import pathlib
@@ -110,12 +113,53 @@ def last_line(text, limit=110):
     return "(no output)"
 
 
+def explain(name, cmd, rc, out, limit_ctx=30, limit_tail=40):
+    """A failing gate's own words, in the order that reads: the reason, then the end, then what ran.
+
+    The line above this is one line - the gate's last - and it was all a CI annotation ever carried, so a
+    failing suite inside a nested make printed "make[1]: *** [Makefile:289: suites] Error 2" and the
+    compiler's message never reached a reader (Q806). Same defect as the CI annotations one layer down:
+    the channel showed the verdict and dropped the reason.
+
+    Three parts, and each says what it left out:
+      1. the lines around the FIRST failure marker, because the reason comes before the verdict;
+      2. the last lines, because the end of the story is where a tool usually says what it gave up on;
+      3. the command and its exit code, because a reader has to be able to run it again.
+    """
+    lines = [l for l in out.splitlines()]
+    total = len(lines)
+    marker = None
+    for i, l in enumerate(lines):
+        if re.search(r"(error:|Error [0-9]|FAILED|failed:|undefined reference|cannot find|out of memory|Killed|Traceback)", l):
+            marker = i + 1
+            break
+    print("      %s failed (exit %s); its own words:" % (name, rc), flush=True)
+    if marker:
+        a = max(1, marker - limit_ctx)
+        b = min(total, marker + 5)
+        print("      lines %d-%d of %d, around the first failure marker at line %d (%d after it not shown):"
+              % (a, b, total, marker, total - b), flush=True)
+        for l in lines[a - 1:b]:
+            print("        %s" % l, flush=True)
+    if total > limit_tail:
+        print("      last %d of %d lines (%d dropped):" % (limit_tail, total, total - limit_tail), flush=True)
+    else:
+        print("      all %d lines:" % total, flush=True)
+    for l in lines[-limit_tail:]:
+        print("        %s" % l, flush=True)
+    print("      command: %s" % cmd, flush=True)
+    print("      exit: %s" % rc, flush=True)
+
+
 def main():
     sys.stdout.reconfigure(line_buffering=True)
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, _cut_short)
     args = sys.argv[1:]
     half, only, timeout, resume = None, None, 900, None
+    explain_on = "--quiet-explain" not in args
+    if "--quiet-explain" in args:
+        args = [a for a in args if a != "--quiet-explain"]
     if "--half" in args:
         half = args[args.index("--half") + 1]
     skip = set()
@@ -208,6 +252,8 @@ def main():
             with resume.open("a") as f:
                 f.write(json.dumps(done[name]) + "\n")
         print("gate %-22s %-7s %s" % (name, state, last_line(out)), flush=True)
+        if state == "FAILED" and explain_on:
+            explain(name, cmd, rc, out)
 
     counted = [done[n] for n, _ in part if n in done]
     g = [c["name"] for c in counted if c["state"] == "green"]

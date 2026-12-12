@@ -40,6 +40,11 @@ completeness, exactly as a count over the wrong population does. And a number th
 from a measurement taken where that check runs - fill_proof's 600-second timeout was never questioned because CBMC is
 not installed on the development box, so the only place the proofs ran was the place the number was chosen (Q802).
 
+And the sharpest one of the night, which belongs with them: a check that passes because it never finished is worse than no
+check, because it counts. The cbmc plant scripts called cbmc with no bound, and in the authority script a timeout landed in
+the else branch that is the "fail" it expects, so a hang could have read as a passing plant (Q805). Every call in those
+scripts is bounded now, every plant prints its own elapsed seconds, and a timeout is the script's own failure.
+
 ## Building and checking
 
     # device build (ESP-IDF v5.5.6)
