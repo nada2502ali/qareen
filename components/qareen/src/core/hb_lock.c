@@ -245,19 +245,42 @@ uint32_t hb_lock_wait_s(void)
 
 /* The presence window, in milliseconds since the last PIN that verified. */
 static uint64_t s_presence_ms;
-void hb_lock_presence_note(void) { s_presence_ms = (uint64_t)(esp_timer_get_time() / 1000); }
-void hb_lock_presence_clear(void) { s_presence_ms = 0; }
+#ifdef HB_HOST_BUILD
+static uint32_t s_presence_age_for_test;
+#endif
+void hb_lock_presence_note(void)
+{
+    s_presence_ms = (uint64_t)(esp_timer_get_time() / 1000);
+#ifdef HB_HOST_BUILD
+    /* A real verification ends whatever age the seam was holding, or the next case would be judged against a state the
+     * tree is no longer in. */
+    s_presence_age_for_test = 0;
+#endif
+}
+void hb_lock_presence_clear(void)
+{
+    s_presence_ms = 0;
+#ifdef HB_HOST_BUILD
+    s_presence_age_for_test = 0;
+#endif
+}
 #ifdef HB_HOST_BUILD
 /* A host seam, named and commented: the window is the device's, and a suite cannot wait two minutes to watch it
- * lapse. This moves the stored verification into the past; nothing else in the file reads it. */
+ * lapse. It records the AGE rather than moving a timestamp into the past, because the old shape could not express an
+ * age older than the process's own uptime: with the window at 120 s and a suite that has run for milliseconds, the
+ * subtraction saturated at 1 ms and "lapsed two minutes ago" silently became "verified just now". The suite that asks
+ * for a lapsed presence then passed or failed depending on the clock stub it was linked against, not on the tree
+ * (test_gate_presence passed alone and failed inside the full set). */
 void hb_lock_presence_age_for_test(uint32_t ms)
 {
-    const uint64_t now = (uint64_t)(esp_timer_get_time() / 1000);
-    s_presence_ms = (now > (uint64_t)ms) ? now - (uint64_t)ms : 1;
+    s_presence_age_for_test = ms ? ms : 1;
 }
 #endif
 bool hb_lock_presence_proved(uint32_t window_ms)
 {
+#ifdef HB_HOST_BUILD
+    if (s_presence_age_for_test != 0) return s_presence_age_for_test <= window_ms;
+#endif
     if (s_presence_ms == 0) return false;
     const uint64_t now = (uint64_t)(esp_timer_get_time() / 1000);
     return now >= s_presence_ms && now - s_presence_ms <= (uint64_t)window_ms;
