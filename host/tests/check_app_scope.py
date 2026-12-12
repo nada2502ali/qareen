@@ -21,7 +21,7 @@ import sys
 ROOT = os.environ.get("QAREEN_ROOT", ".")
 RENDER = os.path.join(ROOT, "host/render/render")
 MANIFESTS = os.path.join(ROOT, "components/qareen/boards/manifests")
-OUT = "/tmp/hb-render"
+OUT = os.environ.get("HB_OUT_DIR", "/tmp/hb-render")
 
 
 def scope_vocabulary():
@@ -58,6 +58,9 @@ def apps():
 def main():
     if not os.path.exists(RENDER):
         sys.exit("check_app_scope: NOT RUN - %s is missing (build it first)" % RENDER)
+    if not os.path.isdir(OUT):
+        sys.exit("check_app_scope: NOT RUN - the frame directory %s does not exist; the sweep that writes it did not "
+                 "run for this tree" % OUT)
     vocab = scope_vocabulary()
     if not vocab:
         sys.exit("check_app_scope: NOT RUN - no scope vocabulary could be read from the tree")
@@ -68,7 +71,10 @@ def main():
             env = dict(os.environ, HB_BOARD=b, HB_ALLOW_DIRTY="1", HB_FAKE_APS="1")
             subprocess.run([RENDER, "app", app], env=env, capture_output=True, text=True, timeout=180)
             path = os.path.join(OUT, "app-%s.layout" % app)
+            # A page the render was asked for and wrote no record of is a failure, not a page to skip: skipping it is
+            # how this check came to report "no frame carried a scope word" as if nothing were wrong with the tree.
             if not os.path.exists(path):
+                problems.append("%s %s: the render wrote no layout record at %s" % (b, app, path))
                 continue
             d = json.load(open(path, encoding="utf-8"))
             scope = (d.get("scope") or "").strip()
@@ -84,7 +90,8 @@ def main():
                 if n != 1:
                     problems.append("%s %s: the mode is drawn %d times, want exactly 1 - %r" % (b, app, n, texts))
     if seen == 0:
-        print("check_app_scope: NOT RUN - no frame carried a scope word, so this check saw nothing")
+        print("check_app_scope: NOT RUN - %s holds no layout record carrying a scope word, so this check saw "
+              "nothing" % OUT)
         return 1
     if problems:
         print("check_app_scope: %d violation(s) over %d scoped page(s)" % (len(problems), seen))

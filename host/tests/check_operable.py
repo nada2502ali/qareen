@@ -27,7 +27,7 @@ ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.environ.get("QAR
                        os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 MANIFESTS = os.path.join(ROOT, "components", "qareen", "boards", "manifests")
 RENDER = os.path.join(ROOT, "host", "render")
-FRAMES = "/tmp/hb-render"
+FRAMES = os.environ.get("HB_OUT_DIR", "/tmp/hb-render")
 DEBT = os.path.join(ROOT, "host", "tests", "operable_debt.txt")
 
 

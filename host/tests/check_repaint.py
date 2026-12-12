@@ -42,7 +42,7 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 RENDER = ROOT / "host" / "render"
-DRIVE = pathlib.Path("/tmp/hb-render/drive.txt")
+DRIVE = pathlib.Path(os.environ.get("HB_OUT_DIR", "/tmp/hb-render")) / "drive.txt"
 
 # The boards are named rather than discovered: a board with no input cannot repaint on a press, and
 # its absence from this list is the statement that it is not being claimed. The list is one per input
@@ -82,7 +82,13 @@ def run(board, swallowed, page=None):
 
 def delivered(drive):
     m = re.match(r"^(\d+)/(\d+)$", drive.get("delivered", ""))
-    return (int(m.group(1)), int(m.group(2))) if m else (-1, -1)
+    if not m:
+        # A drive log with no delivered field is not a measurement of zero deliveries, it is a run that recorded
+        # nothing - and (-1, -1) below is what that looked like from here: "the press never reached the input device"
+        # was printed for a board whose press had never been asked for (CI at 9ffc415a, t-embed-cc1101).
+        sys.exit("check_repaint: NOT RUN - %s carries no delivered field, so no press was recorded and nothing below "
+                 "is evidence about a repaint" % DRIVE)
+    return int(m.group(1)), int(m.group(2))
 
 
 def check_board(board, want_swallowed):

@@ -28,7 +28,7 @@ ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.environ.get("QAR
                        os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 MANIFESTS = os.path.join(ROOT, "components", "qareen", "boards", "manifests")
 RENDER = os.path.join(ROOT, "host", "render")
-DRIVE = "/tmp/hb-render/drive.txt"
+DRIVE = os.path.join(os.environ.get("HB_OUT_DIR", "/tmp/hb-render"), "drive.txt")
 DEBT = os.path.join(ROOT, "host", "tests", "input_paths_debt.txt")
 SCENE = "90-body-handoff"
 N = 5
@@ -146,6 +146,14 @@ def main():
     stale = [k for k in known if k not in still]
     for k in stale:
         print("  stale debt line: %s %s - it no longer swallows; remove the line" % (k[0], k[1]))
+    missing = sum(1 for ln in lines if ln.endswith("no line"))
+    if missing == len(lines):
+        # Every event came back with no line at all: the render wrote no drive log where this check looked, which is
+        # a check that saw nothing, not a tree with no navigation. It reported "0 acted, 0 swallowed" for that
+        # (CI at 9ffc415a).
+        print("check_input_paths: NOT RUN - the render wrote no drive log at %s, so this check saw no navigation "
+              "events at all" % DRIVE)
+        return 1
     print("check_input_paths: %d navigation events acted, %d swallowed and named, %d swallowed without a reason%s"
           % (ok, len(named), len(unnamed), ", dirty:true" if dirty() else ""))
     if unnamed or bad or stale:
