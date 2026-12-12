@@ -105,6 +105,9 @@ static const char *const AUTO_NAME[] = { "off", "15 s", "60 s" };
 
 static void say(const char *text, uint32_t color)
 {
+    /* A press that answers answers last: a refusal a scan recorded and tick() has not drawn yet must not land on top
+     * of the sentence this press just put there. The newest answer is the one on the glass. */
+    s_refuse_pending = false;
     hb_appbox_set_footer(s_box, text, color);
 }
 
