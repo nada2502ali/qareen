@@ -87,6 +87,21 @@ _CURRENT = {"proc": None, "part": [], "done": {}}
 
 
 def _cut_short(signum, frame):  # noqa: ARG001
+    # Q818: a signal can arrive while this process is inside a print - and with a failing gate's explanation the
+    # prints got long enough that it did - and then the handler's own print re-enters the buffered writer and dies
+    # with "reentrant call inside <_io.BufferedWriter>", losing the summary it exists to print. The summary is built
+    # as a string and written with os.write, which does not re-enter the buffer.
+    try:
+        _cut_short_inner(signum, frame)
+    except Exception as e:  # a handler that raises loses the reading it was called to print
+        try:
+            os.write(2, ("gates: the summary could not be printed (%s); the partial reading above stands\n" % e).encode())
+        except OSError:
+            pass
+    raise SystemExit(0)
+
+
+def _cut_short_inner(signum, frame):  # noqa: ARG001
     proc = _CURRENT.get("proc")
     if proc is not None and proc.poll() is None:
         try:
