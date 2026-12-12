@@ -23,6 +23,7 @@ import glob
 import json
 import os
 import re
+import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -124,6 +125,30 @@ def main():
     if not records:
         print("check_ui_copy: no frame records under %s - a checker that reads frames must be given frames" % RECORDS)
         return 1
+    # Q828: a frame is evidence for the tree it was drawn from and no other. This gate read 310 records from the shared
+    # directory, five of them drawn before a copy fix in the same working session, and reported the tree as carrying
+    # what an earlier render had left. Records from another commit are dropped by name and counted out loud, and a run
+    # that has none of its own says so instead of measuring someone else's frames.
+    head = subprocess.run(["git", "-C", str(HERE), "rev-parse", "--short", "HEAD"],
+                          capture_output=True, text=True).stdout.strip()
+    mine, other = [], {}
+    for path in records:
+        try:
+            c = json.load(open(path)).get("commit") or "unknown"
+        except (OSError, ValueError):
+            c = "unreadable"
+        if head and c.startswith(head):
+            mine.append(path)
+        else:
+            other[c] = other.get(c, 0) + 1
+    if other:
+        print("check_ui_copy: %d record(s) dropped - drawn from a commit this tree is not (%s)"
+              % (sum(other.values()), ", ".join("%s x%d" % (k, v) for k, v in sorted(other.items()))))
+    if not mine:
+        print("check_ui_copy: no frame record was drawn from %s - render this tree before asking it about its copy"
+              % (head or "this tree"))
+        return 1
+    records = mine
     found = violations(records)
     key = lambda v: "%s@%s | %s" % (v[0], v[1], v[2])
     have = {key(v): v for v in found}
