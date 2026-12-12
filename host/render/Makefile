@@ -147,24 +147,27 @@ TEST_SRC := $(shell python3 ../tests/runlist.py --files)
 # rebuild" straight after a successful build - which the sweep reads as a stale binary and refuses to render a frame.
 # HEAD, not .git/index: the index moves on every git command - a status, a diff - so a rule keyed on it re-runs and marks
 # the header updated forever, which is the same defect as FORCE. The dirty flag is read whenever the commit moves.
-# The commit, not only the pointer to it: .git/HEAD holds "ref: refs/heads/main" and does not change when a commit
-# lands, so a rule keyed on it never re-ran and the header kept naming the commit before the last one - a frame
-# stamped with a commit it was not built from. The branch ref file does change on every commit, and the wildcard
-# keeps a detached HEAD or a packed ref from turning into a missing prerequisite.
-BRANCH := $(shell git -C ../.. rev-parse --abbrev-ref HEAD 2>/dev/null)
-REFDEP := $(wildcard ../../.git/refs/heads/$(BRANCH))
-# Regenerating on every make made the header newer than the binary that was just linked, so the sweep refused with "out of
-# date with the sources it is built from" on a tree that had just been built - a build that is never up to date is the
-# same defect from the other side. The rule depends on the ref file again; the worktree/packed-ref case that made this
-# miss a commit is named in Q831 rather than papered over.
-# The recipe stamps the file it is named after. gen_build writes the header and, when the commit has not moved, leaves it
-# alone - but the stamp itself was never updated, so it stayed older than .git/HEAD forever and every `make -q render`
-# answered "out of date" on a tree that had just been built. That is what the sweep's staleness test then reported, with
-# an empty name where the binary should have been: a build that can never be up to date (Q831).
-$(GEN_DIR)/hb_build.stamp: ../../.git/HEAD $(REFDEP)
-	@python3 ../tests/gen_build.py --out $(GEN_DIR) --stamp $@ >/dev/null
-	@touch $@
-$(GEN_DIR)/hb_build.h: $(GEN_DIR)/hb_build.stamp
+# The version header carries the commit it was built from. Two earlier shapes failed here: a rule keyed on .git/HEAD
+# never re-ran, because HEAD holds "ref: refs/heads/main" and does not change when a commit lands, so the header kept
+# naming the commit before the last one; a rule that regenerated on every make left the header newer than the binary
+# just linked, so `make -q render` never answered 0 and the sweep refused a tree that had just been built (Q831).
+#
+# So the header's prerequisite is the file the commit is actually recorded in - the branch ref, or .git/HEAD when it is
+# detached, resolved through git so a worktree or a packed ref gives the right path. When the commit moves that file is
+# newer than the header and the recipe runs; when it does not, make sees the header as up to date and answers 0. The
+# recipe writes to a scratch directory and copies only when the content differs, so rebuilding the same commit never
+# moves the header and never drags the objects behind it. When the ref moved but the commit did not (a checkout of the
+# same commit rewrites HEAD), the header is given the ref's own timestamp instead of a new one, so the tree still
+# answers 0 without a rebuild rather than sitting permanently out of date. The path is empty when there is no git directory at all (a
+# source tarball), and the header is then built once and left alone.
+GIT_STAMP := $(shell cd ../.. && f=$$(git rev-parse --absolute-git-dir 2>/dev/null)/$$(git symbolic-ref -q HEAD 2>/dev/null || echo HEAD); [ -f "$$f" ] && echo "$$f")
+$(GEN_DIR)/hb_build.h: $(GIT_STAMP)
+	@mkdir -p $(GEN_DIR)
+	@python3 ../tests/gen_build.py --out $(GEN_DIR)/.new >/dev/null
+	@if ! cmp -s $(GEN_DIR)/.new/hb_build.h $@; then \
+	   cp $(GEN_DIR)/.new/hb_build.h $@; echo "version-header: the commit moved to $$(sed -n 's/.*HB_BUILD_COMMIT *"\([^"]*\)".*/\1/p' $@)"; \
+	 elif [ -n "$(GIT_STAMP)" ]; then touch -r $(GIT_STAMP) $@; fi
+	@rm -rf $(GEN_DIR)/.new
 TEST_INCS := -I$(GEN_DIR) -I../port/include -I../../components/qareen -I../../components/qareen/src/core -I../../components/qareen/src/ui -I../../components/qareen/src/net -I../../components/qareen/interfaces -I../../components/qareen/boards
 
 # Q203: this loop used to stop at the first suite that did not build, so a broken suite near

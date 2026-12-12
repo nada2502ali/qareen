@@ -37,7 +37,22 @@ python3 ../tests/check_gauge.py || exit 1
 # refused a sweep of frames it could not have changed, and the honest response to that refusal was to touch the
 # binary. This one fails when it should: change a source the binary is built from and `make -q` answers 1.
 if ! make -q render 2>/dev/null; then
-  echo "sweep: "$RENDER" is out of date with the sources it is built from - run 'make render' first"
+  # Q831: this sentence used to print an empty string where the binary belongs, so an operator was told that a file
+  # with no name was out of date. Make already knows which prerequisite is newer than which target; ask it, and print
+  # the pair with both times. When it cannot name one, refuse to print the sentence at all rather than print it with a
+  # hole in it and a guess in place of the reason.
+  pairs=$(make -d -q render 2>&1 | sed -n "s/.*rerequisite [\`']\([^']*\)' is newer than target [\`']\([^']*\)'.*/\1|\2/p")
+  # A source or a header is the change an operator can act on, so that pair is preferred over an object make is only
+  # rebuilding because something above it moved.
+  pair=$(printf '%s\n' "$pairs" | grep -E '^[^|]*\.(c|h)\|' | head -1)
+  [ -n "$pair" ] || pair=$(printf '%s\n' "$pairs" | head -1)
+  newer=${pair%%|*}
+  target=${pair#*|}
+  if [ -n "$newer" ] && [ -n "$target" ] && [ "$newer" != "$target" ]; then
+    echo "sweep: render ($(stat -c %y render 2>/dev/null | cut -d. -f1)) is out of date: $target ($(stat -c %y "$target" 2>/dev/null | cut -d. -f1)) is older than $newer ($(stat -c %y "$newer" 2>/dev/null | cut -d. -f1)) - run 'make render' first"
+  else
+    echo "sweep: make -q render says this tree is out of date and make -d named no pair; run 'make -d -q render' for the reason, then 'make render'"
+  fi
   exit 1
 fi
 
