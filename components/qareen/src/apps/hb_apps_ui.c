@@ -1092,7 +1092,11 @@ static bool row_would_stack(lv_obj_t *parent, const char *left, const char *righ
     if (s_rows_stacked >= 0) return s_rows_stacked != 0;
     if (!left || !right) return false;
     lv_point_t nsz, vsz;
-    lv_txt_get_size(&nsz, left, hb_fonts()->f_sm, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    /* Measured on the face the name is drawn with, not on the Latin one: whether the pair fits is decided by the width
+     * the glyphs actually take, and an Arabic name measured on a Latin face is a measurement of a string that is not on
+     * the page. */
+    const lv_font_t *lf = hb_font_for_text(left, hb_fonts()->f_sm);
+    lv_txt_get_size(&nsz, left, lf, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
     lv_txt_get_size(&vsz, right, hb_fonts()->f_sm, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
     return (nsz.x + vsz.x + 8) > row_avail(parent);
 }
@@ -1143,8 +1147,11 @@ lv_obj_t *hb_app_row(lv_obj_t *parent, const char *left, const char *right, uint
          * the key hung 2 px above it while the value hung 1 px below (Q42). Ask
          * the text how tall it is at the width the row will have. */
         lv_point_t wrapped;
-        lv_txt_get_size(&wrapped, left, hb_fonts()->f_sm, 0, 0, avail, LV_TEXT_FLAG_NONE);
-        rh = (lv_coord_t)(wrapped.y + hb_fonts()->f_sm->line_height + 4);
+        lv_txt_get_size(&wrapped, left, lf, 0, 0, avail, LV_TEXT_FLAG_NONE);
+        rh = (lv_coord_t)(wrapped.y + lf->line_height + 4);
+        /* The value's line is under the name in this shape, and the Arabic face makes the name taller than the value's
+         * 9 px line: a row that counted only the name left the value outside it (T2 on 'CH 6 - WPA2-PSK'). */
+        if ((lv_coord_t)(hb_fonts()->f_sm->line_height + 4) > rh) rh = (lv_coord_t)(hb_fonts()->f_sm->line_height + 4);
     }
     lv_obj_set_size(r, lv_pct(100), rh);
     lv_obj_set_flex_flow(r, stacked ? LV_FLEX_FLOW_COLUMN : LV_FLEX_FLOW_ROW);
