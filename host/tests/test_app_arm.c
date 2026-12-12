@@ -44,8 +44,9 @@ hb_result_t hb_evidence_write(const char *name, const void *data, size_t len, co
 hb_result_t hb_event_publish_simple(hb_ev_type_t t, uint32_t a, uint32_t b) { (void)t; (void)a; (void)b; return HB_OK; }
 int64_t esp_timer_get_time(void) { return 0; }
 
-static int s_starts;
+static int s_starts, s_starts_plain;
 static hb_result_t start(void) { s_starts++; return HB_OK; }
+static hb_result_t start_plain(void) { s_starts_plain++; return HB_OK; }
 static void stop(void) { }
 
 /* The subject: an app that asks for confirmation, which is what Recon is. */
@@ -58,7 +59,7 @@ static const hb_app_t s_gated = {
 static const hb_app_t s_plain = {
     .id = "test-plain", .name = "Plain", .summary = "", .cat = (hb_app_cat_t)0,
     .perms = 0, .needs_scope = false, .needs_confirm = false, .icon = "",
-    .start = start, .stop = stop, .tick = NULL, .view = NULL,
+    .start = start_plain, .stop = stop, .tick = NULL, .view = NULL,
 };
 
 int main(void)
@@ -74,7 +75,8 @@ int main(void)
     check("and it is still not armed", !hb_app_is_armed("test-gated"));
 
     /* An app that does not ask for confirmation is unaffected by the rule. */
-    check("an app that asks for no confirmation still launches", hb_app_launch("test-plain") == HB_OK);
+    check("an app that asks for no confirmation still launches",
+          hb_app_launch("test-plain") == HB_OK && s_starts_plain == 1 && s_starts == 0);
     hb_app_stop("test-plain");
 
     /* 2. The arm lets the next launch through. */
