@@ -47,37 +47,49 @@ run() {
 
 plant() { cp "$CORE/hb_gate.h" "$tmp/hb_gate.h"; }
 
+# Q807: every plant has to change the header, and says so when it does not. On 2026-12-12 all three of these
+# sed patterns matched nothing - the check had been rewritten from `if (accepted != 0 && ...)` to
+# `if ((accepted & ...) == 0)` and the plants were never updated - so the "planted" header was the real header,
+# the proof verified, and the plant printed "ok (EXPECTED fail)": a plant that cannot bite, reading as a red
+# the tree could not explain. `must_change` is the guard: identical text after the edit is the script's failure.
+must_change() {
+    if cmp -s "$CORE/hb_gate.h" "$tmp/hb_gate.h"; then
+        printf 'plant %-34s CHANGED NOTHING - the pattern no longer matches the header, so this plant cannot bite\n' "$1"
+        exit 1
+    fi
+}
+
 # 0. Unplanted: the real header has to be green, or the plants below prove nothing.
 plant
 run "none (the real header)" ok
 
 # 1. The check deleted: the authority input is ignored entirely.
 plant
-sed -i 's|if (accepted != 0 \&\& (accepted \& (uint32_t)in->authority) == 0) return HB_GATE_REFUSED_AUTHORITY;|(void)accepted;|' "$tmp/hb_gate.h"
+sed -i 's|if ((accepted & (uint32_t)in->authority) == 0) return HB_GATE_REFUSED_AUTHORITY;|(void)accepted;|' "$tmp/hb_gate.h"
+must_change "authority check deleted"
 run "authority check deleted" fail
 
 # 2. Weakened to the empty case only: the wrong non-empty authority falls through to the scope.
 plant
-sed -i 's|if (accepted != 0 \&\& (accepted \& (uint32_t)in->authority) == 0) return HB_GATE_REFUSED_AUTHORITY;|if (accepted != 0 \&\& in->authority == HB_AUTH_NONE) return HB_GATE_REFUSED_AUTHORITY;|' "$tmp/hb_gate.h"
+sed -i 's|if ((accepted & (uint32_t)in->authority) == 0) return HB_GATE_REFUSED_AUTHORITY;|if (in->authority == HB_AUTH_NONE) return HB_GATE_REFUSED_AUTHORITY;|' "$tmp/hb_gate.h"
+must_change "weakened to the empty authority"
 run "weakened to the empty authority" fail
 
 # 3. Moved ahead of the register: a class the product refuses is reported as an authority refusal instead.
 plant
-python3 - "$tmp/hb_gate.h" <<'PY'
+python3 - "$tmp/hb_gate.h" <<'PY2'
 import sys
 p = sys.argv[1]
 s = open(p).read()
-block = """    {
-        const uint32_t accepted = hb_gate_effect_authorities(e);
-        if (accepted != 0 && (accepted & (uint32_t)in->authority) == 0) return HB_GATE_REFUSED_AUTHORITY;
-    }
-"""
+block = "        if ((accepted & (uint32_t)in->authority) == 0) return HB_GATE_REFUSED_AUTHORITY;\n"
 reg = "    if (cl && cl->decision == HB_DEC_REFUSED) return HB_GATE_REFUSED_REGISTER;\n"
-assert block in s and reg in s
+assert block in s, "the authority check is not where this plant expects it"
+assert reg in s, "the register refusal is not where this plant expects it"
 s = s.replace(block, "", 1)
 s = s.replace(reg, block + reg, 1)
 open(p, "w").write(s)
-PY
+PY2
+must_change "authority check moved before the register"
 run "authority check moved before the register" fail
 
 printf 'authority plants: 3 of 3 red as expected\n'

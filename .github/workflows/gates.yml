@@ -159,8 +159,11 @@ jobs:
           restore-keys: device-build-
       - name: the version stamp the component refuses to build without
         run: bash .github/ci/step.sh device-stamp 'QAREEN_VER=${GITHUB_REF_NAME}-${GITHUB_SHA::7} python3 host/tests/gen_build.py --out build/gen && echo "HB_GEN_INCLUDE=$PWD/build/gen" >> "$GITHUB_ENV"'
+      # The gate reads build/compile_commands.json and idf.py does not write it unless CMake is told to: the
+      # first run of this job built the tree and then refused, "no device build in this tree", which was true
+      # of the file and false of the build.
       - name: the device build, which is where compile_commands.json comes from
-        run: bash .github/ci/step.sh device-build '. "$IDF_PATH/export.sh" && idf.py -B build build'
+        run: bash .github/ci/step.sh device-build '. "$IDF_PATH/export.sh" && idf.py -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON build'
       - name: the gate that needs a device build, now that there is one
         run: bash .github/ci/step.sh device-compile 'cd host/render && QAREEN_ROOT=../.. python3 ../tests/check_device_compile.py'
       - name: what failed, in the failing command's own words
