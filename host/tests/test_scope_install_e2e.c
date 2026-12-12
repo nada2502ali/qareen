@@ -24,6 +24,7 @@
 #include <stdarg.h>
 #include <stdlib.h>
 #include <time.h>
+#include <sys/stat.h>
 #include "hb_scope.h"
 #include "hb_token.h"
 #include "hb_crypto.h"
@@ -34,6 +35,7 @@
 #define KEY_ID 3u
 #define FIXTURE_KEY "../tests/fixtures/test-only-manifest-signing.key.pem"
 #define FIXTURE_PUB "../tests/fixtures/test-only-manifest-signing.pub.pem"
+#define CARD_ROOT "/tmp/hb-e2e-card"
 
 static int s_pass, s_fail;
 static void check(const char *what, bool ok)
@@ -42,11 +44,8 @@ static void check(const char *what, bool ok)
     else { s_fail++; printf("  FAIL %s\n", what); }
 }
 
-/* The device state hb_scope.c reads, stubbed the way the other token suites stub it. The verifier is NOT stubbed. */
-bool hb_perm_check(uint32_t bits) { (void)bits; return true; }
-uint32_t hb_boot_id(void) { return 7; }
-int64_t esp_timer_get_time(void) { return 0; }
-hb_result_t hb_event_publish_simple(hb_ev_type_t t, uint32_t a, uint32_t b) { (void)t; (void)a; (void)b; return HB_OK; }
+/* The device services hb_scope.c calls that a host build cannot have: a record path and an event bus. Both are inputs,
+ * not logic, and they are the same two test_scope_token replaces. The verifier is NOT stubbed here. */
 hb_result_t hb_evidence_write(const char *name, const void *data, size_t len, const char *source,
                               char *out_sha, size_t sha_len)
 {
@@ -54,11 +53,11 @@ hb_result_t hb_evidence_write(const char *name, const void *data, size_t len, co
     if (out_sha != NULL && sha_len > 2) { out_sha[0] = 'a'; out_sha[1] = 'b'; out_sha[2] = '\0'; }
     return HB_OK;
 }
-/* A disciplined clock, because a wall-window token is refused wherever the window cannot be evaluated - and the point
- * of this suite is the signature, not the clock. */
 static int64_t s_now;
-hb_clock_t hb_time_clock(void) { hb_clock_t c = {0}; c.disciplined = true; c.synced = true; return c; }
-int64_t hb_time_unix(void) { return s_now; }
+/* A disciplined clock, because a wall-window token is refused wherever the window cannot be evaluated - and the point
+ * of this suite is the signature, not the clock. The instant itself comes from stub_hal's hb_time_unix. */
+hb_clock_t hb_time_clock(void) { return HB_CLOCK_SNTP; }
+hb_result_t hb_event_publish_simple(hb_ev_type_t t, uint32_t a, uint32_t b) { (void)t; (void)a; (void)b; return HB_OK; }
 
 static char *slurp(const char *path)
 {
@@ -93,6 +92,7 @@ static size_t mint(uint8_t *b, uint32_t key_id, const char *priv_pem, size_t *si
     put64(b, 112, (long long)s_now + 600);
     put32(b, 120, 0);
     put32(b, 124, key_id);
+    *sig_len = HB_TOKEN_MAX_SIG;
     if (hb_crypto_sign(b, HB_TOKEN_HDR_LEN, priv_pem, b + HB_TOKEN_HDR_LEN + 2, sig_len) != HB_OK) return 0;
     put16(b, HB_TOKEN_HDR_LEN, (uint16_t)*sig_len);
     return HB_TOKEN_HDR_LEN + 2 + *sig_len;
@@ -110,8 +110,12 @@ static bool write_file(const char *path, const uint8_t *b, size_t n)
 int main(void)
 {
     printf("test_scope_install_e2e: a real signature, the device's own verifier, a key from the store\n");
-    hb_log_init();
-    s_now = (int64_t)time(NULL);
+    s_now = hb_time_unix();
+    /* The card the store's chain scan opens. Its root must exist, or the store reads the device as having no card at
+     * all and refuses first use for the wrong reason - which is what the first run of this suite did. A directory of
+     * its own, so no other suite's chain decides what this one sees. */
+    setenv("HB_CARD_ROOT", CARD_ROOT, 1);
+    mkdir(CARD_ROOT, 0755);
 
     const char *priv = FIXTURE_KEY, *pub = FIXTURE_PUB;
     char *priv_pem = slurp(priv), *pub_pem = slurp(pub);
@@ -121,7 +125,10 @@ int main(void)
         return 1;
     }
 
-    /* The store: the key the token names, learned the way the device learns one. */
+    /* The store: the key the token names, learned the way the device learns one. The chain scan needs a case id to
+     * look under, and reads an absent captures directory as an empty chain - so a card with no captures and a case
+     * open is first use, which is the row this suite installs on. */
+    hb_config_set_str("case", "ASM-0001");
     hb_config_set_str("trust.pem", "");
     check("the key is offered to the store", hb_trust_offer(KEY_ID, pub_pem, true) == HB_OK);
     const hb_pubkey_t *keys[4];
@@ -149,7 +156,19 @@ int main(void)
     bad[HB_TOKEN_HDR_LEN + 2 + 4] ^= 0x01u;
     check("the altered token file was written", write_file(path, bad, n));
     check("a token with a changed signature is refused", hb_scope_install_token_file(path) != HB_OK);
+    check("and the refusal is the signature, not something upstream of it",
+          strcmp(hb_scope_last_refusal(), "signature does not verify") == 0);
     check("and the scope stays unconfirmed", !hb_scope_confirmed());
+
+    /* 2b. One byte of the body changed, signature untouched: the signature covers the bytes it was made over, so a
+     * token whose target was edited after signing is the same refusal. This is the check that would pass if the
+     * verifier were a stub that only looked at the signature's shape. */
+    memcpy(bad, blob, n);
+    bad[64] ^= 0x01u;   /* the CIDR, inside the signed range */
+    check("the edited-body token file was written", write_file(path, bad, n));
+    check("a token whose body was edited after signing is refused", hb_scope_install_token_file(path) != HB_OK);
+    check("and that refusal is the signature too", strcmp(hb_scope_last_refusal(), "signature does not verify") == 0);
+    check("and the scope stays unconfirmed after the edit", !hb_scope_confirmed());
 
     /* 3. A key id the store does not hold. */
     size_t siglen2 = 0;
@@ -159,9 +178,14 @@ int main(void)
     check("a token naming a key the store does not hold is refused", hb_scope_install_token_file(path) != HB_OK);
     check("and the scope stays unconfirmed", !hb_scope_confirmed());
     check("and the refusal names the key, not the signature",
-          strstr(hb_scope_last_refusal(), "key") != NULL);
+          strcmp(hb_scope_last_refusal(), "signed by a key this device does not hold") == 0);
 
     remove(path);
+    {
+        char cmd[128];
+        snprintf(cmd, sizeof cmd, "rm -rf %s", CARD_ROOT);
+        if (system(cmd) != 0) printf("  (cleanup: %s was not removed)\n", CARD_ROOT);
+    }
     free(priv_pem); free(pub_pem);
     printf("test_scope_install_e2e: %d passed, %d failed\n", s_pass, s_fail);
     return s_fail ? 1 : 0;
