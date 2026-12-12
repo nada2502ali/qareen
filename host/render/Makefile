@@ -157,8 +157,13 @@ REFDEP := $(wildcard ../../.git/refs/heads/$(BRANCH))
 # date with the sources it is built from" on a tree that had just been built - a build that is never up to date is the
 # same defect from the other side. The rule depends on the ref file again; the worktree/packed-ref case that made this
 # miss a commit is named in Q831 rather than papered over.
+# The recipe stamps the file it is named after. gen_build writes the header and, when the commit has not moved, leaves it
+# alone - but the stamp itself was never updated, so it stayed older than .git/HEAD forever and every `make -q render`
+# answered "out of date" on a tree that had just been built. That is what the sweep's staleness test then reported, with
+# an empty name where the binary should have been: a build that can never be up to date (Q831).
 $(GEN_DIR)/hb_build.stamp: ../../.git/HEAD $(REFDEP)
 	@python3 ../tests/gen_build.py --out $(GEN_DIR) --stamp $@ >/dev/null
+	@touch $@
 $(GEN_DIR)/hb_build.h: $(GEN_DIR)/hb_build.stamp
 TEST_INCS := -I$(GEN_DIR) -I../port/include -I../../components/qareen -I../../components/qareen/src/core -I../../components/qareen/src/ui -I../../components/qareen/src/net -I../../components/qareen/interfaces -I../../components/qareen/boards
 
