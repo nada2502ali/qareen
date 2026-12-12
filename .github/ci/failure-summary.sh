@@ -34,6 +34,10 @@ tail80=$(tail -80 "$last")
 # The annotations: the command and its exit code first, then the lines it ended with. GitHub renders a
 # workflow command from stdout, so these go to stdout and not into the summary file.
 esc() { printf '%s' "$1" | sed -e 's/%/%25/g' -e 's/\r//g'; }
+# First, because GitHub keeps ten annotations per step and drops the rest: a compiler diagnostic spans the
+# caret and the source line and the eight-line tail can start in the middle of it, so the last forty lines
+# go out as one annotation with the newlines escaped, before anything else can take its place.
+echo "::error::last 40 lines: $(tail -40 "$last" | sed -e 's/%/%25/g' -e 's/\r//g' | awk 'NR > 1 { printf "%%0A" } { printf "%s", $0 }')"
 echo "::error::step $name exited $rc running: $(esc "$cmd")"
 # The last lines are the end of the story; the line that says why is often much earlier, so every
 # line the log marks as an error goes out too. Eight annotations is what a reader can take, and the
@@ -43,13 +47,9 @@ tail -8 "$last" | while IFS= read -r line; do
   [ -n "$line" ] || continue
   echo "::error::$(esc "$line")"
 done
-grep -nE '(error:|Error [0-9]|FAILED|failed:|undefined reference)' "$last" | head -6 | while IFS= read -r line; do
+grep -nE '(error:|Error [0-9]|FAILED|failed:|undefined reference)' "$last" | head -4 | while IFS= read -r line; do
   echo "::error::$(esc "$line")"
 done
-# A compiler diagnostic spans several lines - the caret, the source line, the note - and the eight-line tail
-# can start in the middle of it. So the last forty lines go out as one annotation, with the newlines escaped,
-# which is the only way to keep a diagnostic together in a channel that has one line per message.
-echo "::error::last 40 lines: $(tail -40 "$last" | sed -e 's/%/%25/g' -e 's/\r//g' | awk 'NR > 1 { printf "%%0A" } { printf "%s", $0 }')"
 
 {
   echo "### what failed"
