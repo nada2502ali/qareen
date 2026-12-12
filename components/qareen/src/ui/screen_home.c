@@ -325,16 +325,18 @@ void hb_screen_home_build(lv_obj_t *parent)
     if (s_page >= s_pages) s_page = 0;
     const uint16_t first = (uint16_t)(s_page * per_page);
 
-    /* The head's counter reads the page count, so it is drawn once the count is known. */
-    char pos[12];
-    snprintf(pos, sizeof pos, "%u/%u", (unsigned)(s_page + 1), (unsigned)s_pages);
-    head_build(parent, &g, 1, "QAREEN > HOME", "APPS", pos, hb_font_for_cell(5));
+    /* UI-COPY-01: the page count was drawn three times on this screen - "1/5" here, "APPS 1-3" on the section line
+     * and "PAGE 1 OF 5 - 13 APPS" on the count line - and three counts of one thing is three chances to read a
+     * different number. It is drawn once, on the count line below, which is the one that also names the end of the
+     * grid. The head keeps the word APPS and nothing else. */
+    head_build(parent, &g, 1, "QAREEN > HOME", "APPS", "", hb_font_for_cell(5));
 
     /* --- the section line names the range this page holds, cut from the list itself */
     {
         char sect[24];
         const uint16_t last = (uint16_t)(first + per_page < avail ? first + per_page : avail);
-        if (avail) snprintf(sect, sizeof sect, "APPS %u-%u", (unsigned)(first + 1), (unsigned)last);
+        (void)last;
+        if (avail) snprintf(sect, sizeof sect, "APPS");
         else snprintf(sect, sizeof sect, "NO APPS ON THIS BOARD");
         lv_obj_t *l = hb_label(parent, sect, HB_C_BLUE, sf);
         lv_obj_set_pos(l, LC_MARGIN, sect_y);
