@@ -84,7 +84,19 @@ jobs:
         # Q826: two gates in the set cannot run in this job - device-build needs the ESP-IDF image that lives
         # in the device-build job, and device-compile reads build/compile_commands.json, which idf.py writes.
         # They are read there. The skip is stated in the command and printed in the run's own line.
-        run: bash .github/ci/step.sh host-gates "cd host/render && make render && make render-crypto && make warn && make radio && make pin && GATES_RUN='--all --skip device-build,device-compile' make tests && make lifecycle && make pattern && make sweep && make applayer"
+        run: bash .github/ci/step.sh host-gates "cd host/render && make render && make render-crypto && make warn && make radio && make pin && GATES_RUN='--all --skip device-build,device-compile --resume /tmp/hb-gates.jsonl' make tests && make lifecycle && make pattern && make sweep && make applayer"
+      # A red run's reading has to be retrievable. The job log needs admin rights ("Must have admin rights" from the
+      # log endpoint), so the only thing a reader outside the runner sees is the annotation, and the annotation keeps
+      # four markers out of hundreds of lines - which is how "the set did not finish" and "a gate failed" looked
+      # identical for three rounds. The runner writes one record per gate; this uploads them when the job fails, so the
+      # next red says READ x of y and names what was not reached, from the run itself.
+      - name: the gate records, so a red run can be read from outside
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate-records
+          path: /tmp/hb-gates.jsonl
+          if-no-files-found: warn
       # every CBMC harness accounted for, and every step asserting its own bound
       - name: every CBMC harness accounted for
         run: bash .github/ci/step.sh host-cbmc "python3 host/tests/check_cbmc.py"
