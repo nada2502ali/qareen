@@ -1,5 +1,5 @@
 Qareen register - open rows
-measured at the tree named in MANIFEST.txt: 314 open, counted from the rows below, never carried forward
+measured at the tree named in MANIFEST.txt: 315 open, counted from the rows below, never carried forward
 closed: derived, see the method section (a row counts as closed when it carries a close statement in the findings file and is not in the rows above)
 columns: id | status | measured at | proof | row text - proof is one word and says how the row's claim is held: rule (a named check goes red when the behaviour is broken, and it was watched going red), frame (a named frame shows it and the record carries the fact), read (only the source shows it), none (nothing has observed it). Now: 3 rule, 1 frame, 166 read, 1 none.
 a row is a claim in one sentence. A row that has decayed to a filename, a pass reference or a bare number has lost its claim and cannot be closed honestly, because there is nothing to close: it goes back to the pass that produced it and is restated from the check or the code that carries it, or it is marked no recoverable claim with that pass and its date.
