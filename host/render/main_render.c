@@ -868,6 +868,34 @@ static bool footer_is_a_refusal(const char *foot)
     return false;
 }
 
+/* Q833: two numbers, because the two are different facts. `panel` is text past the panel that no scroll region holds -
+ * gone, whatever row owns it. `scroll` is text past the panel inside a region that scrolls - reachable if the region is
+ * declared and its last line can be reached, and the record keeps the app body's own answer for that. A counter that
+ * takes the lowest label and calls everything past the panel "panel" reports a declared, reachable paragraph as lost
+ * content, which is what it did to the defense page. */
+static void page_overflow(lv_obj_t *o, bool in_scroller, int32_t *panel_px, int32_t *scroll_px, int depth)
+{
+    if (!o || depth > 12 || lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN)) return;
+    const int32_t floor_y = (int32_t)H - 1;
+    /* A real scroll region: it may scroll and its content is taller than the object. A label reports SCROLLABLE and
+     * scrolls nothing, so the flag alone would call every text a region. */
+    const bool scrolls = lv_obj_has_flag(o, LV_OBJ_FLAG_SCROLLABLE) &&
+                         lv_obj_get_height(o) > 0 &&
+                         lv_obj_get_content_height(o) > lv_obj_get_height(o);
+    const bool inside = in_scroller || scrolls;
+    if (lv_obj_check_type(o, &lv_label_class)) {
+        lv_area_t a;
+        lv_obj_get_coords(o, &a);
+        const int32_t over = a.y2 > floor_y ? a.y2 - floor_y : 0;
+        if (over > 0) {
+            if (inside) { if (over > *scroll_px) *scroll_px = over; }
+            else if (over > *panel_px) *panel_px = over;
+        }
+    }
+    uint32_t c = lv_obj_get_child_count(o);
+    for (uint32_t i = 0; i < c; i++) page_overflow(lv_obj_get_child(o, (int32_t)i), inside, panel_px, scroll_px, depth + 1);
+}
+
 static void dump(const char *name)
 {
     /* A bar whose buttons do not fit is a render failure, not a second line that takes a row from the
@@ -1001,6 +1029,8 @@ static void dump(const char *name)
          * under test. */
         /* Q762/Q763: a frame that does not say which device state it drew is the same defect as a frame with no board id.
      * The gate renders the pages that need a verified device twice and this is how each frame says which one it is. */
+    int32_t s_panel_px = 0, s_scroll_px = 0;
+    page_overflow(lv_screen_active(), false, &s_panel_px, &s_scroll_px, 0);
     fprintf(j, "{\"device_state\":\"%s\",", getenv("HB_FRAME_STATE") ? getenv("HB_FRAME_STATE") : "unstated");
     fprintf(j, "\"commit\":\"%s\",\"board\":\"%s\",\"w\":%d,\"h\":%d,\"page\":\"%s\",\"shell\":\"%s\",\"note\":\"",
                 commit, 
@@ -1014,7 +1044,10 @@ static void dump(const char *name)
                    "\"continues\":%d,\"storage\":\"%s\",\"input\":\"%s\",",
                 (long)s_built_at, (long)s_newest_src,
                 hb_status_bar_tag_bound() ? "true" : "false",
-                hb_status_bar_tag_shown() ? "true" : "false", s_dirty ? "true" : "false", hb_app_scroll_px(), hb_app_hidden_px(), hb_app_hidden_surface(), s_page_scroll,
+                hb_status_bar_tag_shown() ? "true" : "false", s_dirty ? "true" : "false", hb_app_scroll_px(),
+                (s_panel_px > 0 ? s_panel_px
+                                : (hb_app_hidden_px() > s_scroll_px ? hb_app_hidden_px() : s_scroll_px)),
+                (s_panel_px > 0 ? "panel" : hb_app_hidden_surface()), s_page_scroll,
                 hb_app_short_px(), hb_ui_status_height(), hb_screen_boot_continues(),
                 /* Q455: the device state the frame is a frame of. The strip's FAT tag is drawn from this fact, so a
                  * record that carries it can be held to the glass: absent storage and a FAT tag in the same frame is a
