@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "hb_lock.h"
+#include "hb_log.h"
 
 static int s_pass, s_fail;
 
