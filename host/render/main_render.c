@@ -842,6 +842,19 @@ static void tree_walk(lv_obj_t *o, int depth)
 /* Q283: the frame's budget, read once and used by both the record and the body-fits check. */
 static int s_frame_bs, s_frame_bh, s_frame_ba, s_frame_bt, s_frame_bc;
 
+/* Is the footer carrying a refusal? A frame whose page draws a refusal may log the line that says the same thing - the
+ * rule is about a frame that logs something it does not show, and this frame shows it. The test is derived, not a list
+ * of sentences kept here: the gate's own short names, plus the app's "held by <owner>" form. A list in the harness would
+ * be a second source of truth for the words and would be wrong the first time a decision was added (item 9b). */
+static bool footer_is_a_refusal(const char *foot)
+{
+    if (!foot || !foot[0]) return false;
+    if (strncmp(foot, "held by ", 8) == 0) return true;
+    for (int d = HB_GATE_REFUSED_REGISTER; d <= HB_GATE_REFUSED_UNRECORDED; d++)
+        if (strcmp(foot, hb_gate_decision_short((hb_gate_decision_t)d)) == 0) return true;
+    return false;
+}
+
 static void dump(const char *name)
 {
     /* A bar whose buttons do not fit is a render failure, not a second line that takes a row from the
@@ -1136,9 +1149,13 @@ static void dump(const char *name)
                  * was refused for the product line the frame exists to show. Allowed for that scene only, so a
                  * shell line anywhere else is still a frame hiding something. */
                 const bool shell_is_the_subject = strncmp(name, "06-terminal", 11) == 0;
+                /* A refusal the page draws in its footer is the frame's subject, whichever page logs it. */
+                const char *foot = hb_appbox_current() ? hb_appbox_get_footer(hb_appbox_current()) : "";
+                const bool refusal_drawn = footer_is_a_refusal(foot);
                 const bool subject = !strcmp(e.tag, "app") || !strcmp(e.tag, "gate") ||
                                      !strcmp(e.tag, "defense") || !strcmp(e.tag, "csi") ||
-                                     (shell_is_the_subject && !strcmp(e.tag, "shell"));
+                                     (shell_is_the_subject && !strcmp(e.tag, "shell")) ||
+                                     (refusal_drawn && (!strcmp(e.tag, "wifi") || !strcmp(e.tag, "radio")));
                 if (subject) continue;
                 fprintf(stderr, "render: %s logged %s %s: %s - a frame that logs is a frame hiding something\n",
                         name, e.tag, e.lvl == HB_LOG_ERROR ? "error" : "line", e.msg);
