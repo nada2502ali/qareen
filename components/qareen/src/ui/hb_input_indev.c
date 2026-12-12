@@ -58,9 +58,8 @@ static const hb_reader_out_t *poll_once(int who)
     return &s_last;
 }
 
-#ifdef HB_HOST_BUILD
-/* What the encoder indev last reported, so a probe can say which way the press travelled instead of inferring it
- * from the frame. */
+/* A press the toolkit has ended stays ended until the key comes up. Not host-only: the read callback uses it on every
+ * build, and putting it inside the host block is what broke the device build (CI at d185d191). */
 static bool s_press_spent;
 
 void hb_input_indev_cancel_press(void)
@@ -73,6 +72,9 @@ void hb_input_indev_cancel_press(void)
     s_press_spent = true;
 }
 
+#ifdef HB_HOST_BUILD
+/* What the encoder indev last reported, so a probe can say which way the press travelled instead of inferring it
+ * from the frame. */
 static int s_last_enc_state;
 int hb_input_indev_last_enc_state(void) { return s_last_enc_state; }
 #ifdef HB_HOST_BUILD
