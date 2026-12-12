@@ -40,12 +40,36 @@ def declared():
     return rows
 
 
+def cbmc_invocations(text):
+    """The lines that actually run cbmc, not every line that mentions it.
+
+    "cbmc " as a substring matched two lines that invoke nothing: the host job's own
+    `bash .github/ci/step.sh host-cbmc "python3 host/tests/check_cbmc.py"`, where the word is part of a step name, and
+    a YAML comment that says "... host and cbmc were red". Both were reported as cbmc steps with no
+    --unwinding-assertions, so this check was red at every head and read past, because the step that runs it was
+    skipped behind a failing gate set - a checker whose only findings are about itself is not checking anything.
+    A step name carries the word between a hyphen and a space, and prose carries it in a comment; an invocation has it
+    as a command of its own.
+    """
+    out = []
+    for raw in text.splitlines():
+        line = raw.strip()
+        if line.startswith("#") or re.match(r"-?\s*name:", line):
+            # a step's name is prose, and a step called "how cbmc works" runs nothing
+            continue
+        if " #" in line:
+            line = line.split(" #", 1)[0]
+        if re.search(r"(?<![-_\w])cbmc\s", line):
+            out.append(line)
+    return out
+
+
 def main():
     problems = []
     # shell continuations join a command across lines; a checker that reads line by
     # line would miss half of every step it is checking.
     workflow = WORKFLOW.read_text().replace("\\\n", " ")
-    steps = [l for l in workflow.splitlines() if "cbmc " in l and "apt-get" not in l]
+    steps = [l for l in cbmc_invocations(workflow) if "apt-get" not in l]
     run_names = set()
     for step in steps:
         if "--unwinding-assertions" not in step:
