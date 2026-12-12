@@ -516,3 +516,25 @@ Nothing was loaded in the published page (the bundle has not been re-cut) and no
 The set that ships from here does not reproduce the five files that were published before it. That is
 expected and it is stated in `site/README.md`: the shipped set is unverifiable, this set is reproducible
 from the commit each module names.
+
+## Quarantined gates
+
+Four gates can be parked. They are counted in the set, a parked gate that fails does not fail the run, and the gates
+badge on the README cannot say so on its own - the sentence under the badges says it, and this section says what each one
+is waiting for. A
+quarantine is a debt with a date, not a home: each returns to blocking when the condition in its row is met, and nothing
+here may be extended by editing this table without recording the decision that extends it.
+
+Parked 2026-12-11 (the commits that added the entries: ee025e84 for `editing`, c143ce58 for the two controls halves).
+
+| gate | row | why it is parked | it returns when |
+| --- | --- | --- | --- |
+| `editing` | Q726 | its own line says its subject cannot move ("with the reset off terminal reads '0'"), so it can neither pass nor fail for the reason it was written | it reads a value that can move, proved by going red on a planted editing defect |
+| `negative-controls-a` | Q747 | 21 of 65 registered controls have no control at all, which is exactly the cap, so the cap has stopped limiting and started hiding | every registered item is controlled or reasoned |
+| `negative-controls-b` | Q747 | the same debt, same condition, on the other half of the plants | the same |
+| `citations` | Q742 | closed rows are still cited as live in 165 sites across 61 files, which is a pass over the register and not a firmware defect | the citations pass is run |
+
+What still holds while they are parked: the naked count prints on every run whether or not it blocks, and the gates
+badge counts these three in its set. `host/tests/check_readme_quarantine.py` (gate `readme-quarantine`) holds this table,
+the README sentence and the runner's `QUARANTINE` / `QUARANTINE_SINCE` together, so a gate cannot be parked in one place
+and stay invisible in another.

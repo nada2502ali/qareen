@@ -91,6 +91,17 @@ QUARANTINE = {
     "negative-controls-a": "Q747 - 21 naked controls at the ceiling; returns when every item is controlled or reasoned",
     "negative-controls-b": "Q747 - the same debt, same condition",
 }
+
+# The date each quarantine was parked, because a parked gate is a debt and a debt with no date is a home. All four
+# entries were added on 2026-12-11 (ee025e84 for editing and citations, c143ce58 for the negative-controls pair), read
+# from git rather than remembered. check_readme_quarantine.py holds the README sentence, the GATES.md table and these two dicts together, so a
+# gate cannot be parked here and stay invisible to the reader looking at the badge.
+QUARANTINE_SINCE = {
+    "editing": "2026-12-11",
+    "citations": "2026-12-11",
+    "negative-controls-a": "2026-12-11",
+    "negative-controls-b": "2026-12-11",
+}
 KILLED = (124, 137, -9, -15)
 
 # Q716: the set printed nothing at all when it was killed at 110 seconds, and the reason was not that it had

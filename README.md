@@ -5,6 +5,8 @@
   <a href="https://github.com/nada2502ali/qareen/actions/workflows/gates.yml"><img src="https://github.com/nada2502ali/qareen/actions/workflows/gates.yml/badge.svg" alt="gates workflow status"></a>
 </p>
 
+<p align="center"><sub>Four of the gates are quarantined rather than passing when their rows are red: editing (Q726), citations (Q742), negative-controls-a and negative-controls-b (Q747). All four have been parked since 2026-12-11, so a green gates badge does not mean every gate passed.</sub></p>
+
 # Qareen
 
 A handheld security platform for ESP32-S3 boards. It has never run on hardware.
