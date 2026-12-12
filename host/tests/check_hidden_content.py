@@ -157,6 +157,12 @@ def main():
         for name in sorted(os.listdir(root)):
             if name.endswith(".layout"):
                 files.append(os.path.join(root, name))
+    # Q833: the head each frame set was drawn from, printed on every run. A directory from an older commit is not a
+    # quieter version of this one's frames - it is evidence about another tree, and the reader has to be told.
+    for root in roots():
+        hp = os.path.join(root, "HEAD")
+        head = open(hp, encoding="utf-8").read().strip() if os.path.exists(hp) else "unstated"
+        print("check_hidden_content: frames in %s were drawn at %s" % (root, head))
     for path in files:
         name = os.path.basename(path)
         try:

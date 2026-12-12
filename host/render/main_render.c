@@ -610,6 +610,16 @@ static void manifest_add(const char *name)
     if (!m) return;
     fprintf(m, "%s\n", name);
     fclose(m);
+    /* Q833: the directory says which head it was drawn from, in a file of its own rather than a line in the scene
+     * manifest - a checker that reads frames.txt as a list of scenes must not find a head in it. A hand run against a
+     * directory from an older commit told a confident truth about frames that were not this tree's, and nothing in the
+     * directory said so; now the directory announces it and the checkers print it. */
+    char hpath[320];
+    snprintf(hpath, sizeof hpath, "%s/HEAD", out_dir());
+    FILE *h = fopen(hpath, "w");
+    if (!h) return;
+    fprintf(h, "%s\n", HB_BUILD_COMMIT);
+    fclose(h);
 }
 
 static int s_page_scroll;
