@@ -858,6 +858,35 @@ static bool footer_is_a_refusal(const char *foot)
     return false;
 }
 
+/* How far past the panel the page's own text reaches, from the coordinates the recorder already has. The body's
+ * overflow (hb_app_hidden_px) is the app page's number and it answers 0 for every page that is not an app page - the
+ * settings page reported hidden:0 with its note 549 px down a 320 px panel (Q833). This measures the panel. */
+static int page_hidden_px(void)
+{
+    const int32_t floor_y = (int32_t)H - 1;
+    int32_t lowest = -1;
+    lv_obj_t *scr = lv_screen_active();
+    if (!scr) return 0;
+    lv_obj_t *stack[512];
+    int sp = 0;
+    stack[sp++] = scr;
+    while (sp > 0) {
+        lv_obj_t *o = stack[--sp];
+        if (!o || lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN)) continue;
+        if (lv_obj_check_type(o, &lv_label_class)) {
+            lv_area_t a;
+            lv_obj_get_coords(o, &a);
+            if (a.y2 > lowest) lowest = a.y2;
+        }
+        uint32_t c = lv_obj_get_child_count(o);
+        for (uint32_t i = 0; i < c && sp < 511; i++) {
+            lv_obj_t *kid = lv_obj_get_child(o, (int32_t)i);
+            if (kid) stack[sp++] = kid;
+        }
+    }
+    return lowest > floor_y ? (int)(lowest - floor_y) : 0;
+}
+
 static void dump(const char *name)
 {
     /* A bar whose buttons do not fit is a render failure, not a second line that takes a row from the
@@ -1004,7 +1033,9 @@ static void dump(const char *name)
                    "\"continues\":%d,\"storage\":\"%s\",\"input\":\"%s\",",
                 (long)s_built_at, (long)s_newest_src,
                 hb_status_bar_tag_bound() ? "true" : "false",
-                hb_status_bar_tag_shown() ? "true" : "false", s_dirty ? "true" : "false", hb_app_scroll_px(), hb_app_hidden_px(), hb_app_hidden_surface(), s_page_scroll,
+                hb_status_bar_tag_shown() ? "true" : "false", s_dirty ? "true" : "false", hb_app_scroll_px(),
+                (hb_app_hidden_px() > page_hidden_px() ? hb_app_hidden_px() : page_hidden_px()),
+                (hb_app_hidden_px() >= page_hidden_px() ? hb_app_hidden_surface() : "panel"), s_page_scroll,
                 hb_app_short_px(), hb_ui_status_height(), hb_screen_boot_continues(),
                 /* Q455: the device state the frame is a frame of. The strip's FAT tag is drawn from this fact, so a
                  * record that carries it can be held to the glass: absent storage and a FAT tag in the same frame is a
