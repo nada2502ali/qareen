@@ -74,7 +74,7 @@ ASAN_DIR := obj-asan
 ASAN_OBJ := $(patsubst %.c,$(ASAN_DIR)/%.o,$(notdir $(SRC_LVGL) $(SRC_HB) $(SRC_HOST)))
 ASAN_CFLAGS := $(CFLAGS) -fsanitize=address -fno-omit-frame-pointer
 
-$(ASAN_DIR)/%.o: %.c
+$(ASAN_DIR)/%.o: %.c $(LV_CONF)
 	@mkdir -p $(ASAN_DIR)
 	$(CC) $(ASAN_CFLAGS) -c $< -o $@
 
@@ -128,7 +128,13 @@ objl/%.o: %.c
 	@mkdir -p objl
 	$(CC) $(CFLAGS_LOCK) -c $< -o $@
 
-objc/%.o: %.c $(GEN_DIR)/hb_build.h
+# Every object depends on the LVGL configuration, because every object's behaviour depends on it: turning shaping on or
+# off changes what lv_text does, and a build that does not rebuild for it is a binary that disagrees with its own config.
+# That is not hypothetical - a stale objc/ let the arabic-shape gate pass against a binary compiled with shaping off,
+# which is a gate that can pass on a build nobody made.
+LV_CONF := lv_conf.h
+
+objc/%.o: %.c $(GEN_DIR)/hb_build.h $(LV_CONF)
 	@mkdir -p objc
 	$(CC) $(CFLAGS_CRYPTO) -c $< -o $@
 
@@ -136,7 +142,7 @@ objc/%.o: %.c $(GEN_DIR)/hb_build.h
 # binary was compiled from never rebuilt the object that records it, so a frame could be stamped with a commit it
 # was not built from - and the frame record then said "unknown" and check_frames called the frame evidence for
 # nothing. A header that says which tree the binary is must force that binary's objects to rebuild when it moves.
-obj/%.o: %.c $(GEN_DIR)/hb_build.h
+obj/%.o: %.c $(GEN_DIR)/hb_build.h $(LV_CONF)
 	@mkdir -p obj
 	$(CC) $(CFLAGS) -c $< -o $@
 
@@ -317,7 +323,7 @@ GATES := \
   refusal-reason="rm -rf /tmp/hb-gate-refusal-reason && $(MAKE) -s sweep HB_OUT_DIR=/tmp/hb-gate-refusal-reason >/dev/null 2>&1; HB_OUT_DIR=/tmp/hb-gate-refusal-reason python3 ../tests/check_refusal_reason.py" \
   annotation-reserve="python3 ../tests/check_annotation_reserve.py" \
   readme-quarantine="python3 ../tests/check_readme_quarantine.py" \
-  arabic-shape="python3 ../tests/check_arabic_shape.py"
+  arabic-shape="$(MAKE) -s render-crypto >/dev/null && python3 ../tests/check_arabic_shape.py"
 
 # A suite that declares libs: mbedcrypto needs two things that can each be absent: the vendored tree it
 # includes from, and the archive built out of it. Either absence is a SKIP with its own sentence, never a
