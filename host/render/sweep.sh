@@ -152,6 +152,21 @@ for b in $BOARDS; do
     skipped="$skipped $b"
     continue
   fi
+  # The sweep drives render-crypto (Q777) and render-crypto verifies the image it booted, so it needs an image and a
+  # manifest this device accepts. Nothing provisioned one, so every gated scene answered "refused: this device could
+  # not check the image it booted" and 11 of 30 frames failed locally on a tree CI calls green. The fixture is the one
+  # the applayer case uses (host/tools/manifest_fixture.py), minted per board because a manifest names one board and the
+  # eval refuses one issued for another - the mistake that cost an hour on the app layer. The unprovisioned pass below
+  # unsets these again, so the two states stay two states.
+  if [ "$RENDER" = ./render-crypto ]; then
+    FX=/tmp/hb-sweep-fixture-$b
+    rm -rf "$FX"
+    if ! python3 ../../host/tools/manifest_fixture.py --root "$FX" --target "$b" >"$FX.plan" 2>&1; then
+      echo "FAIL $b: the image fixture could not be minted"; head -3 "$FX.plan" | sed 's/^/  /'
+      fail=$((fail+1)); continue
+    fi
+    eval "$(sed -n 's/^\(HB_[A-Z_]*\)=\(.*\)$/export \1="\2"/p' "$FX.plan")"
+  fi
   # Q265 closed: the shed order is a policy, and no frame reaches its last steps - every board's bar is wide enough
   # to stop at the storage tag. So it is asserted where it can be reached: the bar walked narrower than any
   # board makes it, with the one property the order exists to keep - the bluetooth glyph never survives while
