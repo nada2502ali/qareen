@@ -38,16 +38,21 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      # The queue gate checks that the version header's stamp names a commit this repository has, and the stamp names
+      # the commit the stamp commit was written on - its parent. A depth-1 clone does not contain that commit, so the
+      # gate went red on every push with "does not name a commit this repository has" while the stamp was correct.
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
       - name: the image the host gates measure, from the job that built it
         uses: actions/download-artifact@v4
         with:
           name: qareen-bin
           path: build
       - name: the toolchain the host gates need
-        # Q826: numpy is what check_bootanim.py imports and this job never installed it, so the gate that
+        # Q826: numpy and PIL are what check_bootanim.py imports and this job never installed it, so the gate that
         # measures the boot animation was red on a runner with ModuleNotFoundError while green here.
-        run: bash .github/ci/step.sh host-toolchain "sudo apt-get update && sudo apt-get install -y gcc make python3-pip python3-numpy"
+        run: bash .github/ci/step.sh host-toolchain "sudo apt-get update && sudo apt-get install -y gcc make python3-pip python3-numpy python3-pil"
       # pattern needs zig, and without it the target used to print "skipped" and exit 0,
       # so the one gate that catches uninitialised stack reads never ran in CI).
       - name: zig, for the pattern build
