@@ -160,9 +160,15 @@ def main():
         closed_new = [n for n in closed_but_cited if n not in closed_base]
         closed_stale = sorted(n for n in closed_base if n not in closed_but_cited)
         for n in closed_new:
+            # Every site, one per line. The list used to be cut at 200 characters, so the line a reader was told to
+            # fix was sometimes not the line that made the number a finding: a pass that patched exactly the locations
+            # printed here changed the count by one out of seventy-one. A finding names all of its sites or it does not
+            # name them.
+            sites = [where for where, mk in cited[n] if not mk]
             print("check_citations: FAIL Q%d is closed and cited as live at %s - a closed row is written as "
-                  "closed, so the reader does not have to go and look"
-                  % (n, ", ".join(where for where, mk in cited[n] if not mk)[:200]))
+                  "closed, so the reader does not have to go and look" % (n, sites[0]))
+            for extra in sites[1:]:
+                print("check_citations:      also at %s" % extra)
         for n in closed_stale:
             print("check_citations: FAIL baseline entry Q%d no longer cites a closed row - delete the entry, "
                   "or the baseline becomes a place the hazard retires into" % n)
