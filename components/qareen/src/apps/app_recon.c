@@ -6,6 +6,8 @@
 
 static lv_obj_t *s_body;
 
+static void arm_cb(lv_event_t *e);
+
 static void render(void)
 {
     if (!s_body) return;
