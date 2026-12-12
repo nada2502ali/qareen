@@ -1367,14 +1367,18 @@ void hb_ui_open_app(const char *id)
         lv_obj_set_style_bg_color(s_app_chip, hb_hex(s_app_chip_col), 0);
         lv_obj_clear_flag(s_app_chip, LV_OBJ_FLAG_HIDDEN);
         {
+            /* UI-COPY-01: the fact row carried the gate's own decision name - "refused: this device could not check
+             * the image it booted" - while the body sentence came from the result. Two sources for one reason, so the
+             * two could disagree, and the gate's wording is written for a log. The page prints one reason, from the
+             * result, in the body below; the row says the one thing the page knows for certain. */
             const char *sentence = hb_app_refusal();
+            (void)sentence;
             /* Q375 closed's frame check caught this: with no sentence the line showed the axes facts, and
              * "OBSERVED NONE / CONFIRM NONE" is a claim about what an application saw - on a page for an
              * application that never ran. It is Q352's shape: the absence of a run presented as its result. A
              * refusal page says the one true thing it knows, which is that the application did not start; the
              * axes belong on a page that ran. */
-            if (sentence[0]) set_axes_text(sentence);
-            else set_axes_none();
+            set_axes_none();
         }
         lv_obj_clean(s_app_workspace);
         lv_obj_clean(s_app_activity);
