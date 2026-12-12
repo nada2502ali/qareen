@@ -3335,19 +3335,33 @@ int main(int argc, char **argv)
         hb_input_indev_attach_group(hb_ui_group());
         lv_group_t *g = hb_ui_group();
         const uint32_t members = lv_group_get_obj_count(g);
-        lv_obj_t *tgt = members > (uint32_t)park ? lv_group_get_obj_by_index(g, park) : NULL;
+        /* The park goes through the launcher's own first tile and then the ring, not through a group index: the group's
+         * members are not the tiles (the first shape of this probe parked on index 1 on every board and found no tile
+         * there), and a probe that cannot name where it parked reports the park, not the defect. */
+        lv_obj_t *tgt = hb_screen_home_first();
         char parked[64];
-        snprintf(parked, sizeof parked, "%s", tgt ? hb_tile_label(tgt) : "none");
-        if (tgt) lv_group_focus_obj(tgt);
+        snprintf(parked, sizeof parked, "%s", tgt ? "first card" : "none");
+        if (tgt) {
+            lv_group_focus_obj(tgt);
+            for (int k = 0; k < park; k++) {
+                lv_group_focus_next(g);
+                lv_obj_t *f = lv_group_get_focused(g);
+                const bool first_card = f && f == hb_screen_home_first();
+                printf("holdclass|step %d focused %s\n", k + 1, first_card ? "the first card" : "a card that is not the first");
+                if (f) snprintf(parked, sizeof parked, "%s", first_card ? "first card" : "not the first card");
+            }
+        }
         settle(200);
         /* What the group actually holds, by index and label. The first run of this probe parked on index 1 and printed
          * parked='' on every index, because none of the group's four members is a tile by hb_tile_label() - the ring
          * was never on a tile, so the case could not happen and its silence said nothing about the tree. A probe that
          * cannot name where it parked reports the park, not the defect. */
+        /* hb_tile_label() reads a tile_ctx_t from the object's user data, and the launcher's cards carry their own card
+         * context instead, so it answers "" for a card that is a card. The identity check is against the launcher's own
+         * first tile, which is the fact this case needs: the ring is on a tile, and it is not the first one. */
         for (uint32_t i = 0; i < members; i++) {
             lv_obj_t *m = lv_group_get_obj_by_index(g, i);
-            const char *lab = m ? hb_tile_label(m) : NULL;
-            printf("holdclass|member %u '%s'\n", (unsigned)i, lab && lab[0] ? lab : "(not a tile)");
+            printf("holdclass|member %u %s\n", (unsigned)i, m && m == hb_screen_home_first() ? "is the first card" : "is a group member");
         }
         printf("holdclass|board=%s|members=%u|park=%d|parked='%s'|before='%s'\n",
                getenv("HB_BOARD") ? getenv("HB_BOARD") : "?", (unsigned)members, park, parked, hb_ui_current_app());

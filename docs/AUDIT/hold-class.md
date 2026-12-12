@@ -9,9 +9,14 @@ tile, not the tile the ring was on.
 
 1. The ring is parked on a launcher tile. A press is in flight: LVGL holds the pressed object in the input device's
    `act_obj` and has not sent `LV_EVENT_RELEASED` yet.
-2. The press's own dispatch runs `hb_ui_back()`, which runs `hb_ui_show_home()`. On the launcher that path reaches the
-   rebuild at `components/qareen/src/ui/hb_ui.c:1715` - `if (s_cur_page == s_home && s_home) { lv_obj_clean(s_home);
-   hb_screen_home_build(s_home); }` - and every tile is destroyed, including the one the device is holding.
+2. The press's own dispatch runs `hb_ui_back()`, which runs `hb_ui_show_home()`. Read from the tree, `hb_ui_show_home()`
+   does **not** rebuild the launcher: it shows the page, re-joins the cards the group had dropped while the app page was
+   up (`hb_ui.c:465-474`), and then, at `hb_ui.c:483`, calls `lv_group_focus_obj(first)` - the ring goes to the first
+   card. So the release lands on the first card with no rebuild in the path at all, which is why the probe parked on a
+   card and holding back still has to be measured rather than reasoned about.
+   The rebuild is the other half of the class, and its sites are `hb_ui.c:1715` (the tick, on a crashed app or a denied
+   permission, when the launcher is the current page), `hb_ui_rebuild_home()` (a page turn, `hb_ui.c:1722`) and
+   `hb_ui.c:1797`. Each destroys cards that the device may be holding, and each is a place the press has to be cancelled.
 3. The release arrives at an input device whose pressed object no longer exists. LVGL resolves it against the object now
    under the pointer, or against the new tile that took the old one's place. The launcher that replaced the launcher
    receives a release for a press it never saw, and acts on it: the first tile opens.
