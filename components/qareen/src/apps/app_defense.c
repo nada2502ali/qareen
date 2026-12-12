@@ -162,7 +162,13 @@ static hb_result_t start_monitor(void)
         if (ar == HB_ERR_BUSY) snprintf(what, sizeof(what), "the radio, held by %s", hb_hal_radio_owner());
         else snprintf(what, sizeof(what), "%s", hb_hal_radio_refusal() ? hb_hal_radio_refusal() : hb_result_name(ar));
         HB_LOGW("defense", "%s", what);
-        return hb_app_refuse(what);
+        /* UI-COPY-01: a gate refusal is not a resource refusal. This returned HB_ERR_RESOURCE for both, so a page that
+         * explains the result explained "something else is using it" when the truth was that the device would not
+         * check its own image. Busy keeps the resource code and the holder's name; anything else returns the code the
+         * gate gave, and the page's sentence follows from it. */
+        if (ar == HB_ERR_BUSY) return hb_app_refuse(what);
+        (void)hb_app_refuse(what);
+        return ar;
     }
     s_deauth = s_beacon = s_frames = s_twin = 0;
     hb_findings_reset();

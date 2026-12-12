@@ -1416,7 +1416,7 @@ void hb_ui_open_app(const char *id)
          * hb_app_refuse(). "Close that application" pointed at something the person could not see; this says what is
          * in the way, in the page's own words, and keeps the hook's sentence off the glass. */
         char whybuf[160];
-        if (r == HB_ERR_RESOURCE && hb_app_refusal()[0]) {
+        if (r == HB_ERR_RESOURCE && hb_app_refusal()[0] && strncmp(hb_app_refusal(), "refused:", 8) != 0) {
             const char *what = hb_app_refusal();
             snprintf(whybuf, sizeof whybuf, "%c%s is in use. Close that application, then start this again.",
                      (char)toupper((unsigned char)what[0]), what + 1);
