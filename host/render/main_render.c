@@ -2405,6 +2405,25 @@ static int settings_notes(lv_obj_t *o, int depth, bool all)
     return n;
 }
 
+/* HB_HOLD_RADIO=<owner>:<mode> takes the radio for this process, so a frame or a probe can reach a radio-busy state.
+ * Called from main() before the command dispatch - appcall, settingscall and the hand-run commands all need it - and
+ * again in a scene's own process, because a scene's knobs are set after the fork. It was moved into the scene child
+ * alone when the capability landed, which silently took the hold away from appcall: the refused-scan case then read a
+ * scan that had succeeded, and the footer looked broken when the precondition was. */
+static void hold_radio_from_env(void)
+{
+    const char *hold = getenv("HB_HOLD_RADIO");
+    if (!hold || !*hold) return;
+    char who[32] = "";
+    char what[16] = "";
+    if (sscanf(hold, "%31[^:]:%15s", who, what) != 2) return;
+    hb_radio_mode_t m = HB_RADIO_IDLE;
+    for (int k = 0; k < HB_RADIO__COUNT; k++)
+        if (strcmp(hb_radio_mode_name((hb_radio_mode_t)k), what) == 0) m = (hb_radio_mode_t)k;
+    const hb_result_t r = hb_hal_radio_acquire(who, m, HB_EFFECT_RADIO_RX, 0, &s_hold_lease);
+    printf("hold: %s holds the radio as %s (%d)\n", who, what, (int)r);
+}
+
 int main(int argc, char **argv)
 {
     if (!check_binary_is_fresh()) return 3;
@@ -2564,8 +2583,9 @@ int main(int argc, char **argv)
      * draws while a scan owns the radio. The owners and modes are the real ones the apps pass; this is the
      * harness's own fixture, the same kind as the SIM tag, and it is the only way a host frame reaches the
      * state the strip is most likely to get wrong. */
-    /* Q9b: the hold is taken in the scene's own process, below, so a scene can name it. Taking it here held it for
-     * the whole sweep and only for the process that forks, which is why no scene could reach a radio-busy state. */
+    /* Q9b: the hold is taken here for every command (appcall, settingscall, a hand run), and again in a scene's own
+     * process because a scene's knobs are set after the fork. */
+    hold_radio_from_env();
     /* HB_RADIO_RELEASE=1 with HB_HOLD_RADIO: the radio is released and the strip ticks once more, so a
      * frame shows the strip after the crowd has passed. It is the fixture that proves the fit undoes its own
      * shedding: before Q259 the percentage, the brand, the logo, the version and the two radio glyphs stayed
@@ -3882,20 +3902,7 @@ int main(int argc, char **argv)
              * FAT tag while the record said storage absent. */
             /* A scene that names HB_HOLD_RADIO takes the radio for its own frame, after its knobs are in the
              * environment and before the page that reads the radio is built. */
-            {
-                const char *hold = getenv("HB_HOLD_RADIO");
-                if (hold && *hold) {
-                    char who[32] = "";
-                    char what[16] = "";
-                    if (sscanf(hold, "%31[^:]:%15s", who, what) == 2) {
-                        hb_radio_mode_t m = HB_RADIO_IDLE;
-                        for (int k = 0; k < HB_RADIO__COUNT; k++)
-                            if (strcmp(hb_radio_mode_name((hb_radio_mode_t)k), what) == 0) m = (hb_radio_mode_t)k;
-                        hb_result_t r = hb_hal_radio_acquire(who, m, HB_EFFECT_RADIO_RX, 0, &s_hold_lease);
-                        printf("hold: %s holds the radio as %s (%d)\n", who, what, (int)r);
-                    }
-                }
-            }
+            hold_radio_from_env();
             hb_sys_reread();
             if (SCENES[i].intro) {
                 if (SCENES[i].fixture) setenv("HB_BOOT_FAIL", SCENES[i].fixture, 1);
