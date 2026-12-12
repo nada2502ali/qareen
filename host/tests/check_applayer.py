@@ -48,18 +48,6 @@ CASES = [
          levels=None, same=None),
     dict(name="control: no press, no note", settings="none", options=None, env={},
          build="render-crypto", token=None, states=None, footers=[], levels=None, same=None),
-    # Item 9b: the refused-scan case is written and RED, and it is not in this list while that is true. The page draws
-    # "scanning for 3 s" and never the refusal at 1.5 s or 2.6 s of settle, so the refusal the scan task records is not
-    # reaching the footer through tick() in this path - while the same state renders correctly through the sweep's
-    # 02-wifi-refused scene. Two writers on one surface, and one of them is losing. Written out here rather than
-    # deleted, because the case is right and the code under it is what is wrong:
-    #   dict(name="a refused scan says why in the footer", app="wifi", options="0",
-    #        env={"HB_HOLD_RADIO": "defense:monitor", "HB_FAKE_APS": "1", "HB_APPCALL_SETTLE": "2600"},
-    #        build="render-crypto", token=None,
-    #        states=["RX ONLY"], footers=["refused: the radio is held by defense"], levels=None, same=None),
-    #   dict(name="control: the same press with the radio free says nothing of the kind", app="wifi", options="0",
-    #        env={"HB_FAKE_APS": "1", "HB_APPCALL_SETTLE": "2600"},
-    #        build="render-crypto", token=None, states=["RX ONLY"], footers=["scanning for 3 s"], levels=None, same=None),
     # The subject is "no token, so no drive" - not crypto. It runs on the crypto build because the plain one has no
     # hash to measure an image with, so it refuses a step earlier and the case would read as a token verdict when the
     # device had not got as far as tokens.
@@ -216,6 +204,41 @@ PRECONDITION = ("refused: this device could not check the image", "refused: the 
                 "refused: no manifest on this device")
 
 
+# Cases that are written, run, and expected to fail - counted and visible, never silent. A case kept as a comment above
+# the list is invisible: it does not fail, it does not count, and the next reader sees a green suite and believes it. This
+# is the same shape as the gate quarantine in host/tools/gates/run.py: run it, print its line, count it apart, and give
+# the row that owns the fix and the condition that takes it out.
+QUARANTINE_CASES = {
+    # Item 9b's own defect, found by this case: two writers on the wifi footer, and in the appcall path the refusal the
+    # scan task records never reaches the glass (the page reads "scanning for 3 s" at 1.5 s and at 2.6 s of settle),
+    # while the same state renders correctly through the sweep's 02-wifi-refused scene. Out when one writer and a
+    # defined precedence replace the race.
+    "a refused scan says why in the footer": (
+        dict(name="a refused scan says why in the footer", app="wifi", options="0",
+             env={"HB_HOLD_RADIO": "defense:monitor", "HB_FAKE_APS": "1", "HB_APPCALL_SETTLE": "2600"},
+             build="render-crypto", token=None, states=["RX ONLY"],
+             footers=["refused: the radio is held by defense"], levels=None, same=None),
+        "Q9b-footer-race - the refusal does not reach the footer in the appcall path; out when the footer has one writer"),
+}
+
+
+def run_quarantined():
+    """Run each quarantined case and print what it did. It never adds to the failure count, and it is always printed."""
+    for name, (case, why) in QUARANTINE_CASES.items():
+        got, raw, _ = run(case)
+        ok = False
+        if got and got[1]:
+            ok = all((field(a, "footer") or "").startswith(case["footers"][i])
+                     for i, a in enumerate(got[1]) if i < len(case["footers"]))
+        print("%s %s: %s - %s" % ("ok   " if ok else "QUARANTINED", name,
+                                  "it passes now, take it out of the quarantine" if ok else why,
+                                  "got %r" % ([field(a, "footer") for a in got[1]] if got and got[1] else raw[:200])))
+        if ok:
+            print("FAIL %s: a quarantined case that passes is a quarantine nobody removed" % name)
+            return 1
+    return 0
+
+
 def main():
     global PROV
     failures = checks = 0
@@ -306,7 +329,11 @@ def main():
     if not got or field(got[1][-1], "Level") != "1":
         print("FAIL the control did not reach level 1\n%s" % raw)
         failures += 1
-    print("applayer: %d cases, %d checks, %d failed" % (len(CASES), checks, failures))
+    q_rc = run_quarantined()
+    if q_rc:
+        failures += 1
+    print("applayer: %d cases, %d checks, %d failed, %d quarantined" %
+          (len(CASES), checks, failures, len(QUARANTINE_CASES)))
     return 1 if failures else 0
 
 
