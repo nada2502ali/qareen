@@ -618,9 +618,15 @@ static void page_fill(void)
     lv_obj_set_style_radius(list, 0, LV_PART_SCROLLBAR);
     lv_obj_add_flag(list, LV_OBJ_FLAG_USER_4);
     lv_group_t *grp = hb_ui_group();
+    /* BACK is the first row when it cannot be pinned. It used to be the last row of the list on a panel that holds a
+     * single row, and a taller pitch - the Arabic name's face makes the row 42 px - left it below the fold, so the frame
+     * drew no back control at all and check_back went red on cardputer. First means on the glass, and the networks
+     * scroll after it. */
+    const bool back_first = !pin;
     for (size_t i = 0; i < (pin ? s_view_n : s_view_n + 1); i++) {
-        const bool is_back = !pin && i == s_view_n;
-        lv_obj_t *r = page_row(list, lv_pct(100), row_h, i == (size_t)s_sel);
+        const bool is_back = !pin && (back_first ? i == 0 : i == s_view_n);
+        const size_t ni = back_first ? i - 1 : i;
+        lv_obj_t *r = page_row(list, lv_pct(100), row_h, !is_back && ni == (size_t)s_sel);
         const int16_t iw = (int16_t)(W - 2 * M - 2 - 2 * 5);
         if (is_back) {
             lv_obj_t *l = hb_label(r, "BACK", HB_C_TXT, nf);
@@ -628,7 +634,7 @@ static void page_fill(void)
             lv_obj_add_event_cb(r, page_back_cb, LV_EVENT_CLICKED, NULL);
             hb_ui_mark_back(r, "row");
         } else {
-            const hb_wifi_ap_t *ap = &s_view[i];
+            const hb_wifi_ap_t *ap = &s_view[ni];
             char det[32], val[12];
             snprintf(det, sizeof det, "CH %u - %s", (unsigned)ap->channel, sec_name(ap->auth));
             for (char *q = det; *q; q++) if (*q >= 'a' && *q <= 'z') *q = (char)(*q - 32);
