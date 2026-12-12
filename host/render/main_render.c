@@ -3370,14 +3370,19 @@ int main(int argc, char **argv)
          * "the release landed on the first card" is a claim about one poll and a probe that only prints the page
          * afterwards cannot tell a release that landed there from one that was cancelled before it got there. */
         extern int hb_input_indev_last_enc_state(void);
+        extern int hb_input_indev_last_state(void);
         const bool trace = getenv("HB_PARK_TRACE") != NULL;
         lv_obj_t *was = lv_group_get_focused(hb_ui_group());
         int was_state = -1;
-        for (int t = 0; t < 140; t++) {
+        /* The stub's hold counts polls, not milliseconds, and the indev reads on its own period, so a 900 ms hold is
+         * about 90 reads - several times 900 ms of frames. The loop runs past that on purpose: a loop that ends while
+         * the press is still down cannot see a release at all, and an empty page afterwards would then read as a case
+         * that does not happen. */
+        for (int t = 0; t < 500; t++) {
             lv_tick_inc(10);
             lv_timer_handler();
             lv_obj_t *now = lv_group_get_focused(hb_ui_group());
-            const int st = hb_input_indev_last_enc_state();
+            const int st = hb_input_indev_last_state();
             if (trace && (now != was || st != was_state || t % 20 == 0)) {
                 printf("holdclass|t=%dms focused %s press=%d page='%s'\n", (t + 1) * 10,
                        now && now == hb_screen_home_first() ? "the first card" : "a card that is not the first",

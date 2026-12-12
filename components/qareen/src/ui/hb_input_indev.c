@@ -63,6 +63,14 @@ static const hb_reader_out_t *poll_once(int who)
  * from the frame. */
 static int s_last_enc_state;
 int hb_input_indev_last_enc_state(void) { return s_last_enc_state; }
+#ifdef HB_HOST_BUILD
+/* The live state, per read. hb_input_indev_last_enc_state() above is a latch - set on a press and never cleared - so a
+ * harness that needs to date a release cannot use it: it reads 1 for the rest of the run whatever the stub did. This
+ * accessor reports the state of the most recent read, both directions, so a probe can say which poll the press ended on
+ * (Q724: the harness could see the ring move under a press but not when the press ended, which is the whole question). */
+static int s_last_state;
+int hb_input_indev_last_state(void) { return s_last_state; }
+#endif
 #endif
 
 /* HOLD: the progress arc, and the press it belongs to.
@@ -261,6 +269,9 @@ static void encoder_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
     hold_tick(data->state == LV_INDEV_STATE_PRESSED, press_owned_elsewhere(key_owned_elsewhere));
 #ifdef HB_HOST_BUILD
     if (data->state == LV_INDEV_STATE_PRESSED) s_last_enc_state = 1;
+#ifdef HB_HOST_BUILD
+    s_last_state = (data->state == LV_INDEV_STATE_PRESSED) ? 1 : 0;
+#endif
 #endif
 }
 

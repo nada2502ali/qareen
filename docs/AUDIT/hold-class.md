@@ -110,3 +110,17 @@ indev's live state (or the stub's own press counter) per poll, the two candidate
 This is the second time this row has hidden behind exactly this gap, so it is written down rather than worked around: **the
 harness cannot currently reproduce a defect the glass shows**, and that limitation is part of the row until a probe reads
 the press state poll by poll.
+
+### The release cannot be dated yet, and the reason is the stub's own hold
+
+With a live state accessor (`hb_input_indev_last_state()`, host builds only, reporting the state of the most recent read
+rather than latching on a press) the trace reads PRESSED on every poll from 10 ms to 2810 ms with `HB_HOLD_PRESS_MS=900`,
+and to 5 s of frames in a longer loop. So under this probe's own pump the stub's sustained press never ends, which means
+the press the case is about is not being released at all inside the run: the release that lands on the first card on the
+glass has no counterpart here.
+
+That is a third candidate, and it is the one the evidence now points at, ahead of the two above: the stub's hold counter
+counts polls and the probe pumps frames, and the two clocks do not meet where the doc assumed they did. The next step is
+to find the poll the stub is counting on (whether the indev read runs once per pumped frame or on its own period) and make
+the probe hold the press for a stated number of reads rather than a number of milliseconds, so the release happens where
+the probe can see it.
