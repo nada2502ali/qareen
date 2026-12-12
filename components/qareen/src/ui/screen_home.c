@@ -329,7 +329,9 @@ void hb_screen_home_build(lv_obj_t *parent)
      * and "PAGE 1 OF 5 - 13 APPS" on the count line - and three counts of one thing is three chances to read a
      * different number. It is drawn once, on the count line below, which is the one that also names the end of the
      * grid. The head keeps the word APPS and nothing else. */
-    head_build(parent, &g, 1, "QAREEN > HOME", "APPS", "", hb_font_for_cell(5));
+    /* The title cell is empty: the section line below already says APPS, and two APPS a line apart is the
+     * same defect as three counts. The breadcrumb says where the page is. */
+    head_build(parent, &g, 1, "QAREEN > HOME", "", "", hb_font_for_cell(5));
 
     /* --- the section line names the range this page holds, cut from the list itself */
     {
