@@ -4197,3 +4197,24 @@ remaining six only read - repo sources, fixtures, or a knob. Same class, one lay
 `../tests/fixtures` and one `../../main/Kconfig.projbuild` relative to the working directory, so they too passed on the
 directory they were started in. The runner now sets `HB_FIXTURES` to an absolute path, which every suite already
 honoured as an override, and states it rather than inheriting it from `cwd`.
+
+## 2026-12-12 - a record that starts from less must say how much less
+
+The runner's resume file is the record of which gates have run at which tree. It has now lost that record twice by two
+different routes. Q688: a second call with `--only` rewrote the file with only the gates it had selected, so the first
+call's gates were gone. Q824: the rewrite kept "records for gates outside the current selection", and for a `--all` run
+every record is inside the selection - so every `--all` run began by writing the file empty and then added to it. The
+count in memory stayed whole while the file held only what that run reached after its own start, and a run killed
+part-way left a file that could not reproduce the reading it had just printed: 56 records against 109 gates read.
+
+The tree id did not cause either. It was the first thing to suspect, because a record made on a dirty tree is discarded
+and that discard is silent unless it prints, and the reading looked exactly like records vanishing. Measured instead of
+argued: boardgen and register, the two gates that write generated artifacts, were run against a clean tree and left it
+clean, their records carried the clean id, and the tree was 0 dirty before and after. A gate that leaves a diff will be
+caught by the id as designed, and its record will not resume, which is the correct behaviour.
+
+Ruled: the rewrite merges. Records read at the start are written back unchanged, a gate that runs again appends a later
+record that supersedes the earlier one, and every run prints how many records it carried and how many of the set it
+already holds, by number. A run that starts from a short file says so rather than printing a line that looks whole. This
+is the same rule as the truncated report and the absence that must name its path, one layer down: the file is a record,
+and a record that cannot state how complete it is, is not one.
