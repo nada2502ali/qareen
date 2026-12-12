@@ -48,6 +48,16 @@ CASES = [
          levels=None, same=None),
     dict(name="control: no press, no note", settings="none", options=None, env={},
          build="render-crypto", token=None, states=None, footers=[], levels=None, same=None),
+    # Item 9b: a refused scan says why, in the footer. The radio is held for the run (HB_HOLD_RADIO, which main() takes
+    # for every command), so the real arbiter refuses the acquire and the page's footer carries it. The control presses
+    # the same row with the radio free and must NOT say refused.
+    dict(name="a refused scan says why in the footer", app="wifi", options="0",
+         env={"HB_HOLD_RADIO": "defense:monitor", "HB_FAKE_APS": "1", "HB_APPCALL_SETTLE": "2600"},
+         build="render-crypto", token=None,
+         states=["RX ONLY"], footers=["refused: the radio is held by defense"], levels=None, same=None),
+    dict(name="control: the same press with the radio free says nothing of the kind", app="wifi", options="0",
+         env={"HB_FAKE_APS": "1", "HB_APPCALL_SETTLE": "2600"},
+         build="render-crypto", token=None, states=["RX ONLY"], footers=["scanning for 3 s"], levels=None, same=None),
     # The subject is "no token, so no drive" - not crypto. It runs on the crypto build because the plain one has no
     # hash to measure an image with, so it refuses a step earlier and the case would read as a token verdict when the
     # device had not got as far as tokens.
@@ -207,19 +217,9 @@ PRECONDITION = ("refused: this device could not check the image", "refused: the 
 # Cases that are written, run, and expected to fail - counted and visible, never silent. A case kept as a comment above
 # the list is invisible: it does not fail, it does not count, and the next reader sees a green suite and believes it. This
 # is the same shape as the gate quarantine in host/tools/gates/run.py: run it, print its line, count it apart, and give
-# the row that owns the fix and the condition that takes it out.
-QUARANTINE_CASES = {
-    # Item 9b's own defect, found by this case: two writers on the wifi footer, and in the appcall path the refusal the
-    # scan task records never reaches the glass (the page reads "scanning for 3 s" at 1.5 s and at 2.6 s of settle),
-    # while the same state renders correctly through the sweep's 02-wifi-refused scene. Out when one writer and a
-    # defined precedence replace the race.
-    "a refused scan says why in the footer": (
-        dict(name="a refused scan says why in the footer", app="wifi", options="0",
-             env={"HB_HOLD_RADIO": "defense:monitor", "HB_FAKE_APS": "1", "HB_APPCALL_SETTLE": "2600"},
-             build="render-crypto", token=None, states=["RX ONLY"],
-             footers=["refused: the radio is held by defense"], levels=None, same=None),
-        "Q9b-footer-race - the refusal does not reach the footer in the appcall path; out when the footer has one writer"),
-}
+# the row that owns the fix and the condition that takes it out. Empty today: the refused-scan case came out when the
+# radio hold it needs was given back to appcall.
+QUARANTINE_CASES = {}
 
 
 def run_quarantined():
