@@ -4,6 +4,7 @@
 #include "hb_hal.h"
 #include "hb_log.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <errno.h>
 
@@ -114,6 +115,10 @@ hb_boot_state_t hb_boot_trust_check(void)
         s_state = hb_boot_trust_eval(man, mlen, sr == READ_MISSING ? NULL : sig,
                                      sr == READ_MISSING ? 0 : siglen,
                                      profile, measured ? running : NULL, s_why, sizeof s_why);
+        if (getenv("HB_IMAGE_TRACE")) {
+            fprintf(stderr, "boot|root=%s|manifest=%zu byte(s)|sig=%zu byte(s)|state=%d|why=%s\n",
+                    root, mlen, siglen, (int)s_state, s_why);
+        }
     }
     if (s_state == HB_BOOT_VERIFIED) HB_LOGI("boot", "manifest %s", s_why);
     else if (s_state == HB_BOOT_ABSENT) HB_LOGW("boot", "manifest absent: %s", s_why);

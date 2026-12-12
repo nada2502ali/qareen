@@ -402,6 +402,13 @@ int hb_hal_host_unused(void) { return 0; }
 bool hb_hal_image_digest(uint8_t out[32])
 {
     const char *path = getenv("HB_IMAGE_BIN");
+    /* The trace exists because a verdict that is identical for three different inputs is not choosing wrongly, it is not
+     * receiving the input: print what the environment gave, what was read, and what came back, so "the value never
+     * arrived" can be told from "the value arrived and was judged". Host builds only, off unless asked. */
+    const bool trace = getenv("HB_IMAGE_TRACE") != NULL;
+    if (trace) {
+        fprintf(stderr, "image|HB_IMAGE_BIN=%s|out=%s\n", path ? path : "(unset)", out ? "yes" : "no");
+    }
     if (!path || !path[0] || !out) return false;
     FILE *f = fopen(path, "rb");
     if (!f) return false;
@@ -417,6 +424,14 @@ bool hb_hal_image_digest(uint8_t out[32])
     bool ok = (got == (size_t)n) && !ferror(f);
     fclose(f);
     if (ok) ok = hb_sha256(buf, got, out) == HB_OK;
+    if (trace) {
+        fprintf(stderr, "image|read %zu byte(s)|sha=%s|ok=%d\n", got, ok ? "computed" : "failed", ok ? 1 : 0);
+        if (ok) {
+            fprintf(stderr, "image|digest=");
+            for (int i = 0; i < 32; i++) fprintf(stderr, "%02x", out[i]);
+            fprintf(stderr, "\n");
+        }
+    }
     free(buf);
     return ok;
 }

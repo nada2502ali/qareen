@@ -97,6 +97,10 @@ def ensure_mint():
     return True
 
 
+# The board the app path reports itself as, and so the board the fixture's manifest must name.
+BOARD = "safe-s3"
+
+
 def provision():
     """The precondition every granted case needs: an image this device can verify.
 
@@ -110,8 +114,12 @@ def provision():
     """
     root = os.path.join(tempfile.gettempdir(), "hb-applayer-provisioned")
     subprocess.run(["rm", "-rf", root], check=False)
+    # The manifest names a board, and the eval refuses one issued for another: the first attempt here minted a t-deck
+    # manifest while the app path runs as safe-s3, and the refusal read "the manifest disowns this image" - the right
+    # verdict for the wrong reason, and indistinguishable from a digest mismatch until the eval's own why string was
+    # printed ("manifest names t-deck, this board is safe-s3"). BOARD is the board the cases drive.
     plan = subprocess.run([sys.executable, os.path.join(HERE, "..", "tools", "manifest_fixture.py"),
-                           "--root", root, "--target", "t-deck"], capture_output=True, text=True)
+                           "--root", root, "--target", BOARD], capture_output=True, text=True)
     prov = {}
     for ln in plan.stdout.splitlines():
         if "=" in ln:
