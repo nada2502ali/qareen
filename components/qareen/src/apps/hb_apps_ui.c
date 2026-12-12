@@ -1159,9 +1159,10 @@ lv_obj_t *hb_app_row(lv_obj_t *parent, const char *left, const char *right, uint
     // used to be laid out into its own value: two strings in one box. The name
     // shortens with a dot instead.
     /* A row's name can be a network named in Arabic. The face is chosen from the string and the text is set through the
-     * path LVGL shapes on; a Latin name gets the face it already had and the same bytes, so nothing Latin moves. The row's
-     * height above is still measured on the Latin face - an Arabic name is one line either way, and the row's height is
-     * a property of the list, not of one string in it. */
+     * path LVGL shapes on; a Latin name gets the face it already had and the same bytes, so nothing Latin moves. The row
+     * grows for that face above, and hb_app_row_h() - the one-line height the box sizes a list with - still answers for
+     * the Latin face, so a list that holds an Arabic row is still pitched for Latin rows: that is the open half of T2 and
+     * the reason the name still leaves its row. */
     lv_obj_t *l = hb_label_shaped(r, left, HB_C_TXT, lf);
     lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
     row_src_note(l, left);
