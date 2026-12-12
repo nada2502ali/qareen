@@ -19,7 +19,8 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-OUT = os.environ.get("HB_OUT_DIR", "/tmp/hb-render")
+# Q828: no default - see check_ui_copy.py. The directory has to be the one this run rendered into.
+OUT = os.environ.get("HB_OUT_DIR", "")
 RECORDS = sorted(glob.glob(os.path.join(OUT, "*.layout")) + glob.glob(os.path.join(OUT, "*", "*.layout")))
 RESOURCE = -15   # HB_ERR_RESOURCE: the one code whose sentence carries a name from outside the table
 
@@ -30,6 +31,10 @@ def head():
 
 
 def main():
+    if not OUT:
+        print("check_refusal_reason: HB_OUT_DIR is not set - this check reads the frames one run wrote, and a default "
+              "directory is another run's frames (Q828)")
+        return 1
     if not RECORDS:
         print("check_refusal_reason: no frame records under %s - a check that reads frames must be given frames" % OUT)
         return 1

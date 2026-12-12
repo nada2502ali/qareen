@@ -21,7 +21,10 @@ import sys
 ROOT = os.environ.get("QAREEN_ROOT", ".")
 RENDER = os.path.join(ROOT, "host/render/render")
 MANIFESTS = os.path.join(ROOT, "components/qareen/boards/manifests")
-OUT = os.environ.get("HB_OUT_DIR", "/tmp/hb-render")
+# Q828: no default. "/tmp/hb-render" is a directory some earlier run wrote, and a check that reads it reports on that
+# run while looking like a check of this one. The gate names the directory it rendered into; a person running the
+# checker by hand sets HB_OUT_DIR to the same one.
+OUT = os.environ.get("HB_OUT_DIR", "")
 
 
 def scope_vocabulary():
@@ -58,6 +61,9 @@ def apps():
 def main():
     if not os.path.exists(RENDER):
         sys.exit("check_app_scope: NOT RUN - %s is missing (build it first)" % RENDER)
+    if not OUT:
+        sys.exit("check_app_scope: NOT RUN - HB_OUT_DIR is not set, so there is no directory this run rendered into "
+                 "to read (Q828)")
     if not os.path.isdir(OUT):
         sys.exit("check_app_scope: NOT RUN - the frame directory %s does not exist; the sweep that writes it did not "
                  "run for this tree" % OUT)

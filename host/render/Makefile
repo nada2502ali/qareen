@@ -20,11 +20,17 @@ HOST_INCS := -I../../build/esp-idf/qareen/gen -I. -I../port/include -I../../comp
 # gates, the suites and the render binary all read the same file.
 GEN_DIR := ../../build/esp-idf/qareen/gen
 
-# Q828: one render directory per tree, exported to every recipe. The gates and the sweep used to read and write
-# /tmp/hb-render, so a set that ran after a render from an earlier commit read that render's frames and reported them
-# against this tree - "310 frame(s) read, 5 text(s) carrying a source identifier" on a tree that carried none. The
-# directory is keyed by the commit the tree is at, so a frame from another tree cannot be found here at all, and the
-# sweep and the gates in one run are pointed at the same one by construction rather than by both happening to agree.
+# Q828, twice over. First the directory was /tmp/hb-render for everything, so a gate that ran after a render from
+# another commit read that render's frames and reported them against this tree. Keying it by commit fixed that and left
+# the second half: two gates in one commit still shared one directory, so a gate read frames an earlier gate's render had
+# written - "310 frame(s) read, 5 text(s) carrying a source identifier" and rostate's "every board refused to answer
+# (5 of 5)" on a tree that carried neither.
+#
+# The rule now: a gate that reads frames names its own directory and clears it before it renders (see ui-copy and
+# refusal-reason below, and hidden-content, which always did), and no checker falls back to a directory it did not
+# create - check_ui_copy, check_refusal_reason, check_app_scope, check_input_paths and check_operable all refuse an
+# unset HB_OUT_DIR with a NOT RUN sentence instead of reading /tmp/hb-render. This default is for a person running the
+# render by hand, and for the sweep itself.
 HB_OUT_DIR ?= /tmp/hb-render-$(shell git rev-parse --short HEAD 2>/dev/null || echo no-git)
 export HB_OUT_DIR
 # Item 7: the LVGL objects this build already produced, archived for the suites that read widget state back. The list is
@@ -299,7 +305,7 @@ GATES := \
   negative-controls-b="python3 ../tests/negative_controls.py ../.. --part 2/2" \
   sweep="$(MAKE) -s sweep" \
   input-model="QAREEN_ROOT=../.. python3 ../tests/check_input_model.py" \
-  ui-copy="$(MAKE) -s sweep >/dev/null 2>&1; python3 ../tests/check_ui_copy.py" \
+  ui-copy="rm -rf /tmp/hb-gate-ui-copy && $(MAKE) -s sweep HB_OUT_DIR=/tmp/hb-gate-ui-copy >/dev/null 2>&1; HB_OUT_DIR=/tmp/hb-gate-ui-copy python3 ../tests/check_ui_copy.py" \
   sheet-compare="python3 ../tools/sheet/compare.py --selftest" \
   failure-directions="python3 ../tests/check_failure_directions.py" \
   board-pins="python3 ../tests/check_board_pins_complete.py" \
@@ -308,7 +314,7 @@ GATES := \
   gate-explain="python3 ../tests/check_gate_explain.py" \
   absence-names="python3 ../tests/check_absence_names.py" \
   hold-class="QAREEN_ROOT=../.. python3 ../tests/check_hold_class.py" \
-  refusal-reason="$(MAKE) -s sweep >/dev/null 2>&1; python3 ../tests/check_refusal_reason.py" \
+  refusal-reason="rm -rf /tmp/hb-gate-refusal-reason && $(MAKE) -s sweep HB_OUT_DIR=/tmp/hb-gate-refusal-reason >/dev/null 2>&1; HB_OUT_DIR=/tmp/hb-gate-refusal-reason python3 ../tests/check_refusal_reason.py" \
   annotation-reserve="python3 ../tests/check_annotation_reserve.py" \
   readme-quarantine="python3 ../tests/check_readme_quarantine.py"
 

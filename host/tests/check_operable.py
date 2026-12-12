@@ -27,7 +27,8 @@ ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.environ.get("QAR
                        os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 MANIFESTS = os.path.join(ROOT, "components", "qareen", "boards", "manifests")
 RENDER = os.path.join(ROOT, "host", "render")
-FRAMES = os.environ.get("HB_OUT_DIR", "/tmp/hb-render")
+# Q828: no default - see check_app_scope.py. The frames have to be the ones this run rendered.
+FRAMES = os.environ.get("HB_OUT_DIR", "")
 DEBT = os.path.join(ROOT, "host", "tests", "operable_debt.txt")
 
 
@@ -128,6 +129,10 @@ def reach_problems(scene, bid, d):
 
 
 def main():
+    if not FRAMES:
+        print("check_operable: NOT RUN - HB_OUT_DIR is not set, so there is no directory this run rendered into to "
+              "read (Q828)")
+        return 1
     known, malformed = debt()
     rknown, rbad = reach_debt()
     malformed = malformed + ["reach_debt.txt line is not `scene@board | row | close condition`: " + ln for ln in rbad]

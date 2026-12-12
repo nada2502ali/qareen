@@ -31,11 +31,14 @@ DEBT = os.path.join(HERE, "ui-copy-debt.txt")
 # A control renders into a directory of its own and points the checker at it. Hard-coded, the green side and the red
 # side read the same shared directory - whatever the last render of any tree left there - which is the shape the
 # frames mechanism exists to remove.
-RECORDS = os.path.join(os.environ.get("HB_OUT_DIR", "/tmp/hb-render"), "*.layout")
+# Q828: no default. A check that reads frames must be told which run's frames it is reading, because the fallback
+# "/tmp/hb-render" is a directory somebody else's render wrote and a green from it is a green for another run.
+OUT_DIR = os.environ.get("HB_OUT_DIR", "")
+RECORDS = os.path.join(OUT_DIR, "*.layout")
 # A control renders each board into its own subdirectory, so one board's frames cannot overwrite another's; the sweep
 # writes them flat. Both shapes are read, because a checker that only understood one would report the other's frames as
 # missing.
-RECORDS_BOARD = os.path.join(os.environ.get("HB_OUT_DIR", "/tmp/hb-render"), "*", "*.layout")
+RECORDS_BOARD = os.path.join(OUT_DIR, "*", "*.layout")
 
 # Source identifiers and placeholder forms. Deliberately no product words.
 PATTERNS = [
@@ -119,6 +122,10 @@ def violations(records):
 
 
 def main():
+    if not OUT_DIR:
+        print("check_ui_copy: HB_OUT_DIR is not set - this check reads the frames one run wrote, and a default directory "
+              "is another run's frames (Q828)")
+        return 1
     write = "--write" in sys.argv
     # One population, named. Globbing both shapes at once read the per-board set AND whatever flat render a previous
     # run had left in the shared directory: 275 records over five boards plus 48 stale ones read as 323, a count no

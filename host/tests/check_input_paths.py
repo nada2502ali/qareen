@@ -28,7 +28,9 @@ ROOT = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.environ.get("QAR
                        os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 MANIFESTS = os.path.join(ROOT, "components", "qareen", "boards", "manifests")
 RENDER = os.path.join(ROOT, "host", "render")
-DRIVE = os.path.join(os.environ.get("HB_OUT_DIR", "/tmp/hb-render"), "drive.txt")
+# Q828: no default - see check_app_scope.py. The drive log has to be the one this run's render wrote.
+OUT = os.environ.get("HB_OUT_DIR", "")
+DRIVE = os.path.join(OUT, "drive.txt") if OUT else ""
 DEBT = os.path.join(ROOT, "host", "tests", "input_paths_debt.txt")
 SCENE = "90-body-handoff"
 N = 5
@@ -151,6 +153,10 @@ def main():
         # Every event came back with no line at all: the render wrote no drive log where this check looked, which is
         # a check that saw nothing, not a tree with no navigation. It reported "0 acted, 0 swallowed" for that
         # (CI at 9ffc415a).
+        if not OUT:
+            print("check_input_paths: NOT RUN - HB_OUT_DIR is not set, so there is no directory this run rendered "
+                  "into to read (Q828)")
+            return 1
         print("check_input_paths: NOT RUN - the render wrote no drive log at %s, so this check saw no navigation "
               "events at all" % DRIVE)
         return 1
