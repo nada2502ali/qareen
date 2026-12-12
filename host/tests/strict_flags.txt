@@ -1,0 +1,12 @@
+# The warnings the CI compiler turns into errors, one per line. This file is the one owner: the gate
+# host/tests/check_strict_compile.py reads it, and the CI host job runs that gate through the gate set, so
+# local and CI cannot disagree about what an error is without this file changing (Q804).
+#
+# Q801 and Q803 were the same defect one day apart - a suite calling a function no header in scope declared.
+# gcc 11 warns, the CI compiler errors, so the suite built here and the host job was red there.
+-Werror=implicit-function-declaration
+-Werror=implicit-int
+-Werror=incompatible-pointer-types
+-Werror=int-conversion
+-Werror=return-mismatch
+-Werror=declaration-missing-parameter-type

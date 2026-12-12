@@ -154,6 +154,9 @@ TEST_INCS := -I$(GEN_DIR) -I../port/include -I../../components/qareen -I../../co
 # negative-controls is one checker in two halves: a full run is 41 plants over one work copy and measured
 # 129 s, longer than a single gate runs for here, so the gate names the halves. --only refuses a name that is
 # not registered, because a typo used to run nothing and report all hold.
+# Q804: the last gate compiles every suite with the warnings the CI compiler turns into errors, from one flag
+# list (host/tests/strict_flags.txt). Q801 and Q803 were both a suite calling a function no header declared:
+# gcc 11 warns, the CI compiler errors, so the suite built here and the host job was red there.
 GATES := \
   srcset="python3 check_srcset.py" \
   callers="python3 ../tests/check_callers.py" \
@@ -267,7 +270,8 @@ GATES := \
   sheet-compare="python3 ../tools/sheet/compare.py --selftest" \
   failure-directions="python3 ../tests/check_failure_directions.py" \
   board-pins="python3 ../tests/check_board_pins_complete.py" \
-  sheet-glyphs="python3 ../tests/check_sheet_glyphs.py"
+  sheet-glyphs="python3 ../tests/check_sheet_glyphs.py" \
+  strict-compile="python3 ../tests/check_strict_compile.py"
 
 # A suite that declares libs: mbedcrypto needs two things that can each be absent: the vendored tree it
 # includes from, and the archive built out of it. Either absence is a SKIP with its own sentence, never a
