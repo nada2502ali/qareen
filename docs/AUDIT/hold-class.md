@@ -1,0 +1,57 @@
+# The hold class: a rebuild while a press is in flight
+
+**Which question this answers:** what the defect is, where it lives in the tree, why the fix belongs in the rebuild path
+rather than in the page that was caught, and what instrument has to exist before the fix can be called done. Row: Q724,
+open, unproven. Found on a board by holding Back with the ring parked on BLE Lab: Wi-Fi Lab opened, which is the first
+tile, not the tile the ring was on.
+
+## What happens
+
+1. The ring is parked on a launcher tile. A press is in flight: LVGL holds the pressed object in the input device's
+   `act_obj` and has not sent `LV_EVENT_RELEASED` yet.
+2. The press's own dispatch runs `hb_ui_back()`, which runs `hb_ui_show_home()`. On the launcher that path reaches the
+   rebuild at `components/qareen/src/ui/hb_ui.c:1715` - `if (s_cur_page == s_home && s_home) { lv_obj_clean(s_home);
+   hb_screen_home_build(s_home); }` - and every tile is destroyed, including the one the device is holding.
+3. The release arrives at an input device whose pressed object no longer exists. LVGL resolves it against the object now
+   under the pointer, or against the new tile that took the old one's place. The launcher that replaced the launcher
+   receives a release for a press it never saw, and acts on it: the first tile opens.
+
+Hold is only how this was found. Hold is the one input that keeps a press down across a rebuild, so it is the input that
+makes the window wide enough to see. A tap has the same window and it is shorter.
+
+## Why the fix is not in the launcher
+
+A guard in the launcher - "do not rebuild while pressed" - covers the launcher and leaves every other page that rebuilds
+in a press's dispatch with the same hole, and the next page to grow a rebuild will not know this exists. The rule belongs
+where the destruction happens, once, so a page cannot forget it.
+
+## The rule
+
+**A rebuild that destroys widgets must first cancel any press in flight.** Before a page is cleaned or a subtree is
+destroyed, the input device's press state is reset, so no release can be delivered to a replacement that never saw the
+press. The mechanism is in the vendored LVGL and does not need a patch to it: `lv_indev_reset(lv_indev_t *, lv_obj_t *)`
+in `components/lvgl/src/indev/lv_indev.h:230` clears the device's pressed object, and with a NULL object it sends no
+release to anything.
+
+The call site is the rebuild path, not each caller: `hb_ui.c:1715` and the two other `hb_screen_home_build` sites
+(`hb_ui.c:1726`, `hb_ui.c:1797`) go through one helper that resets the press and then rebuilds, so a fourth site cannot
+be written without it.
+
+## The instrument, which comes first
+
+The browser is the only thing that has ever seen this, and a browser is not in the set. The probe must:
+
+- park the ring on a named tile (not the first one) through the harness's own step sequence (`HB_DRIVE_SEQ`, names
+  `next`/`prev`/`enter`/`back`);
+- send the press, then **pump frames** so the rebuild happens inside the press's dispatch, then send the release;
+- read which page is up afterwards, and the ring's position on the launcher.
+
+The existing probe cannot do the middle step: it delivers one `LV_EVENT_KEY` per step, so the rebuild and the release
+are processed in one pass, and the deletion is handled before the release is ever sent - which is why the earlier probe
+built for this row could not see the defect. The probe needs a press and a release split across pumped frames.
+
+**Failure direction, on the unfixed tree:** ring parked on BLE Lab, press Back, pump, release - the page that is up is
+Wi-Fi Lab. **After the fix:** the launcher is up, the ring is where the launcher put it, and no app started.
+
+The probe is written and proved red on the current tree before the fix lands. A fix whose instrument was written after it
+is a fix nobody can say was needed.
