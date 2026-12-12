@@ -345,7 +345,7 @@ void hb_screen_home_build(lv_obj_t *parent)
         char sect[24];
         const uint16_t last = (uint16_t)(first + per_page < avail ? first + per_page : avail);
         (void)last;
-        if (avail) snprintf(sect, sizeof sect, "APPS");
+        if (avail) snprintf(sect, sizeof sect, "%u APPS", (unsigned)avail);
         else snprintf(sect, sizeof sect, "NO APPS ON THIS BOARD");
         lv_obj_t *l = hb_label(parent, sect, HB_C_BLUE, sf);
         lv_obj_set_pos(l, LC_MARGIN, sect_y);
@@ -469,10 +469,15 @@ void hb_screen_home_build(lv_obj_t *parent)
         /* Q770: this cell said "NONE" when there was nothing to turn, which is the placeholder the copy gate refuses -
          * and the comment above this block already settled the rule for the same word in the cell beside it. A launcher
          * with one page, or a board with no rotary reader, says which page it is and no verb it cannot honour. */
-        if (s_pages < 2 || no_reader) snprintf(turn, sizeof turn, "PAGE %u", (unsigned)(s_page + 1));
-        else snprintf(turn, sizeof turn, "%s PAGE %u", tw[0] == 'A' ? "ARROWS" : "TURN",
-                      (unsigned)((s_page + 1) % s_pages + 1));
-        const char *acts[3] = { "NO BACK", "PRESS OPEN", turn };
+        /* UI-COPY-01: the cells are one grammatical form - a verb and its object - or they are empty. The first
+         * cell says nothing because the launcher has nowhere to go back to: "NO BACK" stated the absence again and
+         * read as "there is no back here" rather than as a key, and every word that fit either repeated that or
+         * claimed something untrue. An empty cell at a fixed position says the key does nothing here without a
+         * sentence, and the cells do not move between pages. The page number came out of this cell too: the count
+         * line above already says which page of how many. */
+        if (s_pages < 2 || no_reader) snprintf(turn, sizeof turn, "%s", "");
+        else snprintf(turn, sizeof turn, "%s PAGE", tw[0] == 'A' ? "PRESS ARROWS" : "TURN PAGE");
+        const char *acts[3] = { "", "PRESS OPEN", turn };
         const uint32_t cols[3] = { HB_C_DISABLED, HB_C_BLUE, HB_C_TXT2 };
         footer_build(parent, &g, foot_y, LC_FOOT_H, acts, cols, 3, hb_font_for_cell(5));
         snprintf(s_more_key, sizeof s_more_key, "%s", s_pages > 1 ? "TURN" : "");

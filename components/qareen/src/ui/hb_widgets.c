@@ -404,12 +404,16 @@ lv_obj_t *hb_status_bar(lv_obj_t *parent)
         lv_obj_set_size(sim, (lv_coord_t)(bsz.x + 4), (lv_coord_t)mf->line_height);
         lv_obj_clear_flag(sim, LV_OBJ_FLAG_SCROLLABLE);
         lv_obj_clear_flag(sim, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_set_style_bg_opa(sim, LV_OPA_COVER, 0);
-        lv_obj_set_style_bg_color(sim, hb_hex(HB_C_BLUE), 0);
-        lv_obj_set_style_radius(sim, 2, 0);
+        /* UI-COPY-01: the badge was a solid blue block in the corner the eye lands on first - the loudest thing on
+         * every frame, brighter than the selected card. A caption that outshouts the content is a caption doing the
+         * wrong job, and the word is what carries the meaning, not the block behind it. It now reads like the rest of
+         * the status bar: no background, the strip's own dim text. The words stay, because a host frame with no
+         * caption is a frame pretending to be glass. */
+        lv_obj_set_style_bg_opa(sim, LV_OPA_TRANSP, 0);
+        lv_obj_set_style_radius(sim, 0, 0);
         lv_obj_set_style_pad_hor(sim, 2, 0);
         lv_obj_set_style_pad_ver(sim, 0, 0);
-        lv_obj_t *sl = hb_label(sim, "SIMULATED", 0x0D1403, mf);
+        lv_obj_t *sl = hb_label(sim, "SIMULATED", HB_C_TXT2, mf);
         lv_obj_set_style_text_letter_space(sl, 0, 0);
         lv_obj_set_user_data(sim, (void *)"sim");
         s_strip_sim = sim;   /* the tag the note takes the place of when the panel holds one of them */
