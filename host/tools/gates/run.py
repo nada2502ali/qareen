@@ -44,6 +44,14 @@ RUN_CWD = ROOT / "host" / "render"
 # same from any working directory (Q822).
 FIXTURES = ROOT / "host" / "tests" / "fixtures"
 
+# Q828: the frames a gate reads are the frames this run drew. Every gate is handed one directory, keyed by the tree, so a
+# render from another commit cannot be found here and the sweep inside a gate writes where the gate reads. Before this the
+# gates read /tmp/hb-render, whatever had last written it, and reported another run's frames against this tree.
+def run_out_dir(here):
+    d = pathlib.Path("/tmp/hb-render-%s" % here.replace("+", "-"))
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
 
 def tree_id():
     """What the number belongs to.
@@ -279,7 +287,8 @@ def main():
         try:
             proc = subprocess.Popen(["sh", "-c", cmd], cwd=str(RUN_CWD), stdout=subprocess.PIPE,
                                     stderr=subprocess.STDOUT, text=True,
-                                    env=dict(os.environ, HB_FIXTURES=str(FIXTURES), HB_REPO_ROOT=str(ROOT)))
+                                    env=dict(os.environ, HB_FIXTURES=str(FIXTURES), HB_REPO_ROOT=str(ROOT),
+                                             HB_OUT_DIR=str(run_out_dir(here))))
             _CURRENT["proc"] = proc
             try:
                 o, _ = proc.communicate(timeout=timeout)

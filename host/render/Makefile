@@ -284,7 +284,7 @@ GATES := \
   negative-controls-b="python3 ../tests/negative_controls.py ../.. --part 2/2" \
   sweep="$(MAKE) -s sweep" \
   input-model="QAREEN_ROOT=../.. python3 ../tests/check_input_model.py" \
-  ui-copy="$(MAKE) -s sweep >/dev/null 2>&1; HB_OUT_DIR=$(HB_OUT_DIR) python3 ../tests/check_ui_copy.py" \
+  ui-copy="$(MAKE) -s sweep >/dev/null 2>&1; python3 ../tests/check_ui_copy.py" \
   sheet-compare="python3 ../tools/sheet/compare.py --selftest" \
   failure-directions="python3 ../tests/check_failure_directions.py" \
   board-pins="python3 ../tests/check_board_pins_complete.py" \
@@ -292,7 +292,7 @@ GATES := \
   strict-compile="python3 ../tests/check_strict_compile.py" \
   gate-explain="python3 ../tests/check_gate_explain.py" \
   absence-names="python3 ../tests/check_absence_names.py" \
-  refusal-reason="$(MAKE) -s sweep >/dev/null 2>&1; HB_OUT_DIR=$(HB_OUT_DIR) python3 ../tests/check_refusal_reason.py"
+  refusal-reason="$(MAKE) -s sweep >/dev/null 2>&1; python3 ../tests/check_refusal_reason.py"
 
 # A suite that declares libs: mbedcrypto needs two things that can each be absent: the vendored tree it
 # includes from, and the archive built out of it. Either absence is a SKIP with its own sentence, never a
