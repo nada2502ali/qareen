@@ -1119,8 +1119,14 @@ lv_obj_t *hb_app_row(lv_obj_t *parent, const char *left, const char *right, uint
     /* A row is the line box of its own font plus the air around it, so a row
      * never slices the glyphs it holds and never spends pixels a paragraph on
      * the same page needs. It used to be a flat 26. */
+    /* The row is as tall as the tallest face it draws. It used to be the Latin face plus air, capped at 26, which is
+     * right for every Latin row and cuts an Arabic one: that face is 24 px of line where the pixel faces are 8 to 12, so
+     * the name left its row above and below (T2) and was cut inside it (T13). The cap stays for the Latin face, because
+     * the cap is what keeps a Latin list dense; a face taller than the cap is a row that has to grow. */
+    const lv_font_t *lf = hb_font_for_text(left, hb_fonts()->f_sm);
     lv_coord_t rh = (lv_coord_t)(hb_fonts()->f_sm->line_height + 6);
     if (rh > 26) rh = 26;
+    if (lf->line_height + 6 > rh) rh = (lv_coord_t)(lf->line_height + 6);
     /* Two strings in one line only work when both fit in it. On a 170 px board a
      * name and its value do not ("State" beside "MONITORING"), and the row used to
      * squeeze the name until it wrapped inside a row one line high. Measured here,
@@ -1156,7 +1162,6 @@ lv_obj_t *hb_app_row(lv_obj_t *parent, const char *left, const char *right, uint
      * path LVGL shapes on; a Latin name gets the face it already had and the same bytes, so nothing Latin moves. The row's
      * height above is still measured on the Latin face - an Arabic name is one line either way, and the row's height is
      * a property of the list, not of one string in it. */
-    const lv_font_t *lf = hb_font_for_text(left, hb_fonts()->f_sm);
     lv_obj_t *l = hb_label_shaped(r, left, HB_C_TXT, lf);
     lv_label_set_long_mode(l, LV_LABEL_LONG_DOT);
     row_src_note(l, left);
