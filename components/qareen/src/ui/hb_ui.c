@@ -1716,7 +1716,11 @@ static void tick_cb(lv_timer_t *t)
             hb_ui_refresh_settings();
         }
         if (bits & ((1u << HB_EV_APP_CRASHED) | (1u << HB_EV_PERM_DENIED))) {
-            if (s_cur_page == s_home && s_home) { lv_obj_clean(s_home); hb_screen_home_build(s_home); }
+            if (s_cur_page == s_home && s_home) {
+                hb_input_indev_cancel_press();
+                lv_obj_clean(s_home);
+                hb_screen_home_build(s_home);
+            }
         }
     }
 }
@@ -1726,6 +1730,9 @@ static void tick_cb(lv_timer_t *t)
 void hb_ui_rebuild_home(void)
 {
     if (s_cur_page != s_home || !s_home) return;
+    /* The destruction half of the same rule: a page turn rebuilds the launcher and puts the ring on the first card, and a
+     * press still down is bound to the card that started it (Q724). */
+    hb_input_indev_cancel_press();
     lv_obj_clean(s_home);
     hb_screen_home_build(s_home);
 }
