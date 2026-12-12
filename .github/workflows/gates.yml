@@ -168,6 +168,12 @@ jobs:
       # of the file and false of the build.
       - name: the device build, which is where compile_commands.json comes from
         run: bash .github/ci/step.sh device-build '. "$IDF_PATH/export.sh" && idf.py -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON build'
+      # Q811: the build step was green twice and the file the gate reads was not there either time, and a green
+      # step that did not produce the artifact is the same defect as a plant whose edit matched nothing. The
+      # artifact is asserted at the step that is supposed to make it, and the failure prints what the build did
+      # write, so the next reader sees the shape of the directory rather than a sentence about it.
+      - name: the build wrote the file the gate reads
+        run: bash .github/ci/step.sh device-artifact 'test -f build/compile_commands.json || { echo "the device build did not write build/compile_commands.json; what it did write:"; ls -la build | head -30; exit 1; }'
       - name: the gate that needs a device build, now that there is one
         run: bash .github/ci/step.sh device-compile 'cd host/render && QAREEN_ROOT=../.. python3 ../tests/check_device_compile.py'
       - name: what failed, in the failing command's own words

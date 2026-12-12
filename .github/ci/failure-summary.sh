@@ -44,7 +44,11 @@ esc() { printf '%s' "$1" | sed -e 's/%/%25/g' -e 's/\r//g'; }
 join() { awk 'NR > 1 { printf "%%0A" } { printf "%s", $0 }'; }
 
 # 1. The context around the first failure marker: this is the one that usually holds the reason.
-marker=$(grep -nE '(error:|Error [0-9]|FAILED|FAIL |failed:|undefined reference|cannot find|out of memory|Killed)' "$last" | head -1 | cut -d: -f1)
+# The first marker of any kind is often the runner's own summary, printed after the output it summarises, so the
+# window is centred on the first line that is the tool's own words - an error: line or a suite's FAIL line - and
+# only falls back to any marker when there is none.
+marker=$(grep -nE '(error:|FAIL )' "$last" | head -1 | cut -d: -f1)
+[ -n "$marker" ] || marker=$(grep -nE '(Error [0-9]|FAILED|failed:|undefined reference|cannot find|out of memory|Killed)' "$last" | head -1 | cut -d: -f1)
 if [ -n "$marker" ]; then
   from=$((marker - 30)); [ "$from" -lt 1 ] && from=1
   to=$((marker + 5))
