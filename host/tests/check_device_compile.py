@@ -46,7 +46,12 @@ import tempfile
 # the host Makefile writes /tmp/hb-gen, and neither is in the tree. See this file's header for the rule.
 GEN_REL = os.path.join("build", "esp-idf", "qareen", "gen")
 
-ROOT = os.environ.get("QAREEN_ROOT", ".")
+# Q812: ROOT was used exactly as the environment gave it, so with QAREEN_ROOT=../.. every path built from it was
+# relative to the process's working directory and every entry in compile_commands.json - which are absolute - was
+# compared against "../..". The comparison never matched, the flags were read as "no device source in the file",
+# and the gate reported "build/compile_commands.json is absent" with a ten-megabyte file sitting in the tree it
+# had just failed to read. Resolved once, here, so nothing downstream has to remember to.
+ROOT = os.path.abspath(os.environ.get("QAREEN_ROOT", "."))
 HERE = os.path.dirname(os.path.abspath(__file__))
 MAKE = os.path.join(ROOT, "host/render/Makefile")
 FLAGS = os.path.join(HERE, "device-flags.txt")
@@ -155,19 +160,20 @@ def flags_from_compile_commands():
     """
     path = os.path.join(ROOT, "build", "compile_commands.json")
     if not os.path.exists(path):
-        return None
+        return None, "%s does not exist" % path
     try:
         entries = json.load(open(path, encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
+    except (OSError, ValueError) as e:
+        return None, "%s could not be read as JSON (%s)" % (path, e)
+    want = os.path.join(ROOT, "components/qareen")
     cmd = None
     for e in entries:
         f = e.get("file") or ""
-        if os.path.normpath(f).startswith(os.path.normpath(os.path.join(ROOT, "components/qareen"))):
+        if os.path.abspath(f).startswith(want):
             cmd = e.get("command") or " ".join(e.get("arguments") or [])
             break
     if not cmd:
-        return None
+        return None, "%s holds %d entries and none of them compiles a source under %s" % (path, len(entries), want)
     defs, incs, flags = [], [], []
     for tok in cmd.split():
         if tok.startswith("-D"):
@@ -179,17 +185,19 @@ def flags_from_compile_commands():
         elif tok.startswith("-"):
             flags.append(tok)
     return {"C_DEFINES": " ".join(defs), "C_INCLUDES": " ".join(incs), "C_FLAGS": " ".join(flags),
-            "C_TARGET_FLAGS": ""}
+            "C_TARGET_FLAGS": ""}, None
 
 
 def main():
     if not os.path.exists(MAKE):
         print("check_device_compile: %s is missing - this gate would pass by compiling nothing" % MAKE)
         return 1
-    if not os.path.exists(FLAGS) and flags_from_compile_commands() is None:
-        print("check_device_compile: NOT RUN - no device build in this tree (build/compile_commands.json is "
-              "absent) and no committed flag set, so the device-only sources cannot be compiled with the flags "
-              "the device build uses. A gate with no result is a failure, not a pass.")
+    flags, why = flags_from_compile_commands()
+    if not os.path.exists(FLAGS) and flags is None:
+        # Q812: this used to say the file was absent whatever had gone wrong, and a ten-megabyte file that had
+        # just been built sat in the tree while the gate told a reader it was not there. The reason is printed.
+        print("check_device_compile: NOT RUN - the device build's flags could not be read: %s. A gate with no "
+              "result is a failure, not a pass." % why)
         return 2
     cc = find_cc()
     if not cc or not os.path.exists(cc):
@@ -209,7 +217,7 @@ def main():
     if not device_only:
         print("check_device_compile: no device-only source found - the scan looked at %s" % QAREEN)
         return 1
-    f = read_flags() if os.path.exists(FLAGS) else flags_from_compile_commands()
+    f = read_flags() if os.path.exists(FLAGS) else flags
     # The flags file holds a shell's spelling, so \" inside a -D is a quote for the compiler and not a
     # character to pass through. This list is handed to the compiler without a shell, so the escapes go.
     base = [t.replace('\\"', '"') for t in

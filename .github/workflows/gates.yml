@@ -173,7 +173,7 @@ jobs:
       # artifact is asserted at the step that is supposed to make it, and the failure prints what the build did
       # write, so the next reader sees the shape of the directory rather than a sentence about it.
       - name: the build wrote the file the gate reads
-        run: bash .github/ci/step.sh device-artifact 'test -f build/compile_commands.json || { echo "the device build did not write build/compile_commands.json; what it did write:"; ls -la build | head -30; exit 1; }'
+        run: bash .github/ci/step.sh device-artifact 'bash .github/ci/device-artifact.sh'
       - name: the gate that needs a device build, now that there is one
         run: bash .github/ci/step.sh device-compile 'cd host/render && QAREEN_ROOT=../.. python3 ../tests/check_device_compile.py'
       - name: what failed, in the failing command's own words
