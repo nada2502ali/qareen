@@ -1038,7 +1038,7 @@ static void dump(const char *name)
                 hb_status_bar_tag_bound() ? "true" : "false",
                 hb_status_bar_tag_shown() ? "true" : "false", s_dirty ? "true" : "false", hb_app_scroll_px(),
                 (hb_app_hidden_px() > page_hidden_px() ? hb_app_hidden_px() : page_hidden_px()),
-                (hb_app_hidden_px() >= page_hidden_px() ? hb_app_hidden_surface() : "panel"), s_page_scroll,
+                (hb_app_hidden_px() >= page_hidden_px() ? hb_app_hidden_surface() : "page"), s_page_scroll,
                 hb_app_short_px(), hb_ui_status_height(), hb_screen_boot_continues(),
                 /* Q455: the device state the frame is a frame of. The strip's FAT tag is drawn from this fact, so a
                  * record that carries it can be held to the glass: absent storage and a FAT tag in the same frame is a
