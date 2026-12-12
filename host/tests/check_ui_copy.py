@@ -91,10 +91,19 @@ def violations(records):
         for t in texts:
             if not t or t in ALLOW:
                 continue
-            for rx, why in (PATTERNS if scene in FILE_LIST_SCENES else PATTERNS + [FILE_NAME]):
-                if rx.search(t):
-                    out.append((scene, board, t, why))
+            # A word twice in a row. The shape that got through: a cell whose template ended in PAGE was handed a
+            # string that already ended in PAGE, and the frame read "TURN PAGE PAGE" while every literal still fitted
+            # its surface - which is the limit of a fit check and the reason this one is about the words (Q827).
+            words = t.split()
+            for a, b in zip(words, words[1:]):
+                if a.strip(".,:;!?").lower() == b.strip(".,:;!?").lower():
+                    out.append((scene, board, t, "the same word twice in a row"))
                     break
+            else:
+                for rx, why in (PATTERNS if scene in FILE_LIST_SCENES else PATTERNS + [FILE_NAME]):
+                    if rx.search(t):
+                        out.append((scene, board, t, why))
+                        break
     return out
 
 

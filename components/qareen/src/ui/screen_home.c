@@ -476,7 +476,7 @@ void hb_screen_home_build(lv_obj_t *parent)
          * sentence, and the cells do not move between pages. The page number came out of this cell too: the count
          * line above already says which page of how many. */
         if (s_pages < 2 || no_reader) snprintf(turn, sizeof turn, "%s", "");
-        else snprintf(turn, sizeof turn, "%s PAGE", tw[0] == 'A' ? "PRESS ARROWS" : "TURN PAGE");
+        else snprintf(turn, sizeof turn, "%s", tw[0] == 'A' ? "PRESS ARROWS" : "TURN PAGE");
         const char *acts[3] = { "", "PRESS OPEN", turn };
         const uint32_t cols[3] = { HB_C_DISABLED, HB_C_BLUE, HB_C_TXT2 };
         footer_build(parent, &g, foot_y, LC_FOOT_H, acts, cols, 3, hb_font_for_cell(5));

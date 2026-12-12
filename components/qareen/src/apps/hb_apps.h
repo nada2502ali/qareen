@@ -79,3 +79,5 @@ lv_obj_t *hb_app_row(lv_obj_t *parent, const char *left, const char *right, uint
  * with what the toolkit drew: a row label is the one string that may not be cut. */
 const char *hb_app_row_label_src(const lv_obj_t *o);
 lv_obj_t *hb_app_note(lv_obj_t *parent, const char *text, uint32_t color);
+/* The same note in a chosen face; it measures its height from that face. */
+lv_obj_t *hb_app_note_face(lv_obj_t *parent, const char *text, uint32_t color, const lv_font_t *face);

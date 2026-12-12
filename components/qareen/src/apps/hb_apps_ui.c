@@ -1218,7 +1218,16 @@ lv_obj_t *hb_app_row(lv_obj_t *parent, const char *left, const char *right, uint
 
 lv_obj_t *hb_app_note(lv_obj_t *parent, const char *text, uint32_t color)
 {
-    lv_obj_t *l = hb_label(parent, text, color, hb_fonts()->f_xs);
+    return hb_app_note_face(parent, text, color, hb_fonts()->f_xs);
+}
+
+/* The same paragraph in a face the caller chooses. A note that is the whole page - a refusal's one reason - has to be
+ * set in the face a person reads a sentence at, and it still measures its own height from the face it is drawn in,
+ * which is the part a caller cannot do from outside (UI-COPY-01). */
+lv_obj_t *hb_app_note_face(lv_obj_t *parent, const char *text, uint32_t color, const lv_font_t *face)
+{
+    if (!face) face = hb_fonts()->f_xs;
+    lv_obj_t *l = hb_label(parent, text, color, face);
     // The width has to be a number before the height can be measured, and a
     // percentage is only a number once the parent has been laid out. The refusal
     // page adds its sentence before that, so a percentage measured zero there and
@@ -1234,7 +1243,7 @@ lv_obj_t *hb_app_note(lv_obj_t *parent, const char *text, uint32_t color)
      * rounded up to whole lines so the last one is never half drawn. Measured,
      * never written. */
     lv_obj_update_layout(l);
-    const lv_coord_t lh = hb_fonts()->f_xs->line_height;
+    const lv_coord_t lh = face->line_height;
     lv_coord_t need = lv_obj_get_self_height(l);
     if (need < lh) need = lh;
     lv_obj_set_height(l, (lv_coord_t)(((need + lh - 1) / lh) * lh));

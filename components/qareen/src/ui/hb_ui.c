@@ -1419,7 +1419,9 @@ void hb_ui_open_app(const char *id)
         // its content, so the sentence is measurable and visible whatever height
         // the empty page's workspace happens to have resolved to at this point.
         lv_obj_t *card = hb_card(s_app_workspace, lv_pct(100), LV_SIZE_CONTENT, false);
-        hb_app_note(card, why, HB_C_TXT2);
+        /* UI-COPY-01: the one reason a refused page has to give was set in the smallest face the tree has, in a
+         * strip at the top of an otherwise empty page. It is the headline of this page and it is set as one. */
+        hb_app_note_face(card, why, HB_C_TXT2, hb_fonts()->f_sm);
         const page_budget_t rb = page_budget(cur_actions_used());
         apply_budget(&rb);
         fit_workspace(s_app_workspace, &rb);
