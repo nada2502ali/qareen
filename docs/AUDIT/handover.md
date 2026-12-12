@@ -45,6 +45,12 @@ check, because it counts. The cbmc plant scripts called cbmc with no bound, and 
 the else branch that is the "fail" it expects, so a hang could have read as a passing plant (Q805). Every call in those
 scripts is bounded now, every plant prints its own elapsed seconds, and a timeout is the script's own failure.
 
+Two notes for whoever runs the set from a sandbox next. The gate set takes longer than one tool call allows, and a
+detached child is killed when the call returns - `nohup ... &` starts a run that dies with the shell that made it. What
+works is `run.py --all --resume /tmp/hb-gates.jsonl` in successive calls: each one records what it finished against the
+tree, the next continues, and the last prints the whole-set line from the recorded results. And a signal that arrives
+while the runner is printing used to lose the partial reading it exists to print; Q818 made that handler safe.
+
 ## Building and checking
 
     # device build (ESP-IDF v5.5.6)

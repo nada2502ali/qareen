@@ -330,6 +330,8 @@ tests: $(GEN_DIR)/hb_build.h
 	  out=$$(timeout $(GATE_TIMEOUT) /tmp/hb-tests/$$(basename $$t .c) 2>&1); st=$$?; \
 	  if [ $$st -ne 0 ]; then \
 	    echo "suite $$(basename $$t .c): FAILED  $$(printf '%s\n' "$$out" | grep -E 'FAIL|failures|failed' | head -3 | tr '\n' ' ')"; \
+	    echo "suite $$(basename $$t .c): what it printed, in full - a failed suite's own output is the only thing that can say why, and this line used to keep its first three failures and drop the rest:"; \
+	    printf '%s\n' "$$out" | sed 's/^/    /'; \
 	    failed=$$((failed+1)); bad="$$bad $$(basename $$t .c)"; \
 	  else \
 	    echo "suite $$(basename $$t .c): ok  $$(printf '%s\n' "$$out" | tail -1)"; \
