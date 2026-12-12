@@ -678,7 +678,20 @@ void hb_appbox_footer(lv_obj_t *box, const char *text, uint32_t color)
 {
     box_ctx_t *c = ctx_of(box);
     if (!c || !c->footer) return;
-    lv_label_set_text(c->footer, text ? text : "");
+    const char *t = text ? text : "";
+    /* A footer can carry a network name, and a network can be named in Arabic. The face and the setter are chosen from
+     * the string: lv_label_set_text stores the bytes as they came, so an Arabic footer drawn that way shows isolated
+     * letters rather than words. A Latin footer gets the face it already had and the same bytes, and the two setters
+     * draw those identically - so nothing Latin changes.
+     *
+     * The footer's height follows the face it is given, because the Arabic face is 24 px of line where the pixel faces
+     * are 8 to 12: a fixed height would cut the letters in half, and the box's own layout divides what is left, so the
+     * rows give way rather than the sentence being clipped. */
+    const lv_font_t *f = hb_font_for_text(t, lv_obj_get_style_text_font(c->footer, 0));
+    lv_obj_set_style_text_font(c->footer, f, 0);
+    if (lv_obj_get_height(c->footer) != f->line_height) lv_obj_set_height(c->footer, f->line_height);
+    if (hb_text_is_arabic(t)) lv_label_set_text_fmt(c->footer, "%s", t);
+    else lv_label_set_text(c->footer, t);
     lv_obj_set_style_text_color(c->footer, hb_hex(color), 0);
 }
 
