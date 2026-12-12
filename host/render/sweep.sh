@@ -80,7 +80,10 @@ done
 EXTRA="recovery lock"
 
 fail=0; n=0; utf8_skipped=0; short_total=0; rows_total=0; bar_total=0; nonapp_total=0
-OUT=${HB_SWEEP_OUT:-/tmp/hb-render}
+# Q828: the sweep writes where the run's gates read. HB_OUT_DIR is the directory the runner hands every gate, keyed by
+# the tree; the sweep had its own variable and its own default, so a set could read an empty directory while the
+# sweep wrote a full one somewhere else.
+OUT=${HB_SWEEP_OUT:-${HB_OUT_DIR:-/tmp/hb-render}}
 mkdir -p "$OUT"
 
 # Q777/Q780: a page that takes the radio is allowed only on a device that checked its own image, so a check that renders
