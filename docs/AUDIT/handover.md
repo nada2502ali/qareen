@@ -33,6 +33,13 @@ against the files (`check_register.py` rule 4, which reads the last commit's mes
 or closed that the ledger does not hold); and a close lands in all three files or in none of them
 (`docs/AUDIT/close_row.py`, whose selftest refuses a partial write and is run by rule 5 of the same check).
 
+Two more rules came out of the CI work, and they are the same shape as the ones above. GitHub keeps ten annotations
+per step and drops the rest without saying so, so the CI failure summary carries the useful annotation first and
+every annotation it writes says how many lines it left out: a channel that truncates silently lies about
+completeness, exactly as a count over the wrong population does. And a number that a check is set from has to come
+from a measurement taken where that check runs - fill_proof's 600-second timeout was never questioned because CBMC is
+not installed on the development box, so the only place the proofs ran was the place the number was chosen (Q802).
+
 ## Building and checking
 
     # device build (ESP-IDF v5.5.6)

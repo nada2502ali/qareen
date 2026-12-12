@@ -34,10 +34,20 @@ tail80=$(tail -80 "$last")
 # The annotations: the command and its exit code first, then the lines it ended with. GitHub renders a
 # workflow command from stdout, so these go to stdout and not into the summary file.
 esc() { printf '%s' "$1" | sed -e 's/%/%25/g' -e 's/\r//g'; }
-# First, because GitHub keeps ten annotations per step and drops the rest: a compiler diagnostic spans the
-# caret and the source line and the eight-line tail can start in the middle of it, so the last forty lines
-# go out as one annotation with the newlines escaped, before anything else can take its place.
-echo "::error::last 40 lines: $(tail -40 "$last" | sed -e 's/%/%25/g' -e 's/\r//g' | awk 'NR > 1 { printf "%%0A" } { printf "%s", $0 }')"
+# First, because GitHub keeps ten annotations per step and drops the rest silently: a compiler diagnostic
+# spans the caret and the source line and the eight-line tail can start in the middle of it, so the last
+# forty lines go out as one annotation with the newlines escaped, before anything else can take its place.
+#
+# The count of what was left out is part of the message. A truncating channel that does not say it truncated
+# is a channel that lies about completeness, which is the same defect as a count over the wrong population or
+# a report that read only the last line (Q800). Every annotation written here says how many lines it dropped.
+total=$(wc -l < "$last")
+wide=$(tail -40 "$last" | sed -e 's/%/%25/g' -e 's/\r//g' | awk 'NR > 1 { printf "%%0A" } { printf "%s", $0 }')
+if [ "$total" -gt 40 ]; then
+  echo "::error::last 40 of $total lines ($((total - 40)) dropped, and this step keeps 10 annotations so the others below are cut too): $wide"
+else
+  echo "::error::all $total lines of the failing step: $wide"
+fi
 echo "::error::step $name exited $rc running: $(esc "$cmd")"
 # The last lines are the end of the story; the line that says why is often much earlier, so every
 # line the log marks as an error goes out too. Eight annotations is what a reader can take, and the
@@ -47,6 +57,7 @@ tail -8 "$last" | while IFS= read -r line; do
   [ -n "$line" ] || continue
   echo "::error::$(esc "$line")"
 done
+echo "::error::(8 lines of $total shown one per annotation above; the wide one at the top carries 40)"
 grep -nE '(error:|Error [0-9]|FAILED|failed:|undefined reference)' "$last" | head -4 | while IFS= read -r line; do
   echo "::error::$(esc "$line")"
 done
