@@ -268,8 +268,14 @@ def main():
     green, failed, unrun = [], [], []
     _CURRENT["part"], _CURRENT["done"] = part, done
     for name, cmd in part:
-        if name in done:
+        # Only a green earns the skip. A recorded failure is re-run every time: a red that cannot be cleared by fixing
+        # its cause turns the file into a place failures go to die, which is the same defect as a green that means
+        # nothing. The skip exists to make the resume cheap, and cheap is the wrong trade for a red.
+        if name in done and done[name]["state"] == "green":
             continue
+        if name in done:
+            print("gate %-22s re-run: its last record is %s, and only a green is skipped"
+                  % (name, done[name]["state"]), flush=True)
         try:
             proc = subprocess.Popen(["sh", "-c", cmd], cwd=str(RUN_CWD), stdout=subprocess.PIPE,
                                     stderr=subprocess.STDOUT, text=True,
