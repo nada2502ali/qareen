@@ -576,8 +576,17 @@ static void page_fill(void)
     const int16_t top = (int16_t)(sect_y + df->line_height + 4);
     const int16_t foot_y = (int16_t)(H - foot_h);
     const int16_t area_h = (int16_t)(foot_y - 3 - top);
-    const int16_t two_h = (int16_t)(nf->line_height + 1 + df->line_height + 2 * 3 + 2);
-    const int16_t one_h = (int16_t)(nf->line_height + 3);
+    /* The list's rows are pitched for the tallest name face it will draw. A network can be named in Arabic, and the
+     * Arabic face is 24 px of line where the Latin one is 9: a list pitched for Latin drew that name outside its row
+     * above and below, and cut it (T2/T13 on the results frame). The pitch is one number for the list because a list of
+     * uneven rows is not a list, so one Arabic name pitches the page - and the Latin rows in it keep their own face and
+     * simply have more air. */
+    const lv_font_t *nface = nf;
+    for (size_t i = 0; i < s_view_n; i++) {
+        if (hb_text_is_arabic(s_view[i].ssid)) { nface = hb_font_for_text(s_view[i].ssid, nf); break; }
+    }
+    const int16_t two_h = (int16_t)(nface->line_height + 1 + df->line_height + 2 * 3 + 2);
+    const int16_t one_h = (int16_t)(nface->line_height + 3);
     const bool two = area_h >= 3 * (two_h + 2);
     const int16_t row_h = two ? two_h : one_h;
     const int16_t gap = 2;
