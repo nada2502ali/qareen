@@ -211,6 +211,11 @@ void hb_screen_settings_build(lv_obj_t *parent)
     lv_obj_set_style_radius(parent, 0, LV_PART_SCROLLBAR);
 
     hb_label(parent, "SETTINGS", HB_C_TXT, f->f_xl);
+    /* Q834: the refusal goes at the top of the page, not under the switch that produced it. Under the switch it was in
+     * the right place and on nobody's screen: the management card sits below the fold on both small panels (the note at
+     * y 549 on a 320 px panel, y 499 on a 135 px one), so a person who tapped a switch and got nothing was told nothing.
+     * Here it is the first thing under the title, and it is gone the next time a tap works. */
+    if (s_refuse[0]) hb_app_note(parent, s_refuse, HB_C_WARN);
 
     // The register is one tap from here, because the settings page is where an
     // operator looks for what the device will and will not do. It is a row, not a
@@ -304,7 +309,6 @@ void hb_screen_settings_build(lv_obj_t *parent)
         hb_button(row, hb_netmgr_xfer_enabled() ? "ON" : "OFF",
                   hb_netmgr_xfer_enabled() ? HB_C_WARN : HB_C_DISABLED, xfer_toggle, NULL);
     }
-    if (s_refuse[0]) hb_app_note(mcol, s_refuse, HB_C_WARN);
     if (hb_netmgr_ap_running()) {
         hb_kv_row(mcol, "SSID", hb_netmgr_ap_ssid(), HB_C_TXT);
         hb_kv_row(mcol, "Pass", hb_netmgr_ap_pass(), HB_C_TXT);
