@@ -1432,13 +1432,17 @@ void hb_ui_open_app(const char *id)
         lv_obj_t *card = hb_card(s_app_workspace, lv_pct(100), LV_SIZE_CONTENT, false);
         /* UI-COPY-01: the one reason a refused page has to give was set in the smallest face the tree has, in a
          * strip at the top of an otherwise empty page. It is the headline of this page and it is set as one. */
-        hb_app_note_face(card, why, HB_C_TXT2, hb_fonts()->f_sm);
+        lv_obj_t *why_note = hb_app_note_face(card, why, HB_C_TXT2, hb_fonts()->f_sm);
         /* UI-COPY-01: what it did not do. A refusal page said what happened and stopped, leaving two thirds of the
          * page empty and the person to work out whether anything had been started, granted or written. Nothing was:
          * the page exists because the application never ran. One dim line under the reason says so, in the words a
          * person would use, and it is true of every refusal on this page because the only way to reach it is a start
          * that returned before the application had a page. */
-        hb_app_note_face(card, "Nothing was started, and nothing was changed.", HB_C_DISABLED, hb_fonts()->f_xs);
+        lv_obj_t *did_note = hb_app_note_face(card, "Nothing was started, and nothing was changed.",
+                                              HB_C_DISABLED, hb_fonts()->f_xs);
+        /* A note measures itself and sits at the card's origin, so a second one lands on top of the first. It is
+         * placed under it by the first one's own height, not by a number typed here. */
+        lv_obj_align_to(did_note, why_note, LV_ALIGN_OUT_BOTTOM_LEFT, 0, 4);
         const page_budget_t rb = page_budget(cur_actions_used());
         apply_budget(&rb);
         fit_workspace(s_app_workspace, &rb);
