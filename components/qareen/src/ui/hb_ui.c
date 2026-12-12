@@ -1,3 +1,4 @@
+#include <ctype.h>
 #include "hb_ui.h"
 #include "hb_event.h"
 #include "hb_apps.h"
@@ -1411,6 +1412,16 @@ void hb_ui_open_app(const char *id)
         /* Q789: the sentence a refusal draws, in one function, so the harness's expectation for each refusal frame is
          * read from here instead of carrying six copies of these words. */
         const char *why = hb_ui_refusal_sentence(r);
+        /* UI-COPY-01: for a resource refusal the page can name the thing, because the start hook named it through
+         * hb_app_refuse(). "Close that application" pointed at something the person could not see; this says what is
+         * in the way, in the page's own words, and keeps the hook's sentence off the glass. */
+        char whybuf[160];
+        if (r == HB_ERR_RESOURCE && hb_app_refusal()[0]) {
+            const char *what = hb_app_refusal();
+            snprintf(whybuf, sizeof whybuf, "%c%s is in use. Close that application, then start this again.",
+                     (char)toupper((unsigned char)what[0]), what + 1);
+            why = whybuf;
+        }
 
         // hb_app_note measures its own wrapped height from the line box. As a raw
         // label this sentence resolved to zero height on a short board and the

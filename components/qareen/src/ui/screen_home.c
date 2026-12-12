@@ -348,6 +348,9 @@ void hb_screen_home_build(lv_obj_t *parent)
         if (avail) snprintf(sect, sizeof sect, "%u APPS", (unsigned)avail);
         else snprintf(sect, sizeof sect, "NO APPS ON THIS BOARD");
         lv_obj_t *l = hb_label(parent, sect, HB_C_BLUE, sf);
+        /* UI-COPY-01: at this size the face's space is about a pixel, so a count read welded to its noun. The
+         * tracking belongs in the style, not in a double space inside the literal. */
+        lv_obj_set_style_text_letter_space(l, 1, 0);
         lv_obj_set_pos(l, LC_MARGIN, sect_y);
     }
 
