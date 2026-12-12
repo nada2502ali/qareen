@@ -1175,7 +1175,10 @@ const char *hb_ui_refusal_sentence(hb_result_t r)
              * nothing - so the fallback sentence stands on its own. */
             : r == HB_ERR_RESOURCE
             ? (hb_app_refusal()[0]
-               ? "The line above names what it could not get, and who has it."
+               /* UI-COPY-01: this read "The line above names what it could not get, and who has it" - a sentence about
+                * the page, addressed to nobody, printed at the moment a person has just been told no. The line above
+                * already names the resource and the application holding it; the body's job is the thing to do. */
+               ? "Close that application, then start this again."
                : "The device could not give it what it needs to start. Wait for the application holding it, then start it again.")
             : "It cannot start on this board.";
 }

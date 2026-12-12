@@ -139,7 +139,13 @@ TEST_SRC := $(shell python3 ../tests/runlist.py --files)
 # rebuild" straight after a successful build - which the sweep reads as a stale binary and refuses to render a frame.
 # HEAD, not .git/index: the index moves on every git command - a status, a diff - so a rule keyed on it re-runs and marks
 # the header updated forever, which is the same defect as FORCE. The dirty flag is read whenever the commit moves.
-$(GEN_DIR)/hb_build.stamp: ../../.git/HEAD
+# The commit, not only the pointer to it: .git/HEAD holds "ref: refs/heads/main" and does not change when a commit
+# lands, so a rule keyed on it never re-ran and the header kept naming the commit before the last one - a frame
+# stamped with a commit it was not built from. The branch ref file does change on every commit, and the wildcard
+# keeps a detached HEAD or a packed ref from turning into a missing prerequisite.
+BRANCH := $(shell git -C ../.. rev-parse --abbrev-ref HEAD 2>/dev/null)
+REFDEP := $(wildcard ../../.git/refs/heads/$(BRANCH))
+$(GEN_DIR)/hb_build.stamp: ../../.git/HEAD $(REFDEP)
 	@python3 ../tests/gen_build.py --out $(GEN_DIR) --stamp $@ >/dev/null
 $(GEN_DIR)/hb_build.h: $(GEN_DIR)/hb_build.stamp
 TEST_INCS := -I$(GEN_DIR) -I../port/include -I../../components/qareen -I../../components/qareen/src/core -I../../components/qareen/src/ui -I../../components/qareen/src/net -I../../components/qareen/interfaces -I../../components/qareen/boards
