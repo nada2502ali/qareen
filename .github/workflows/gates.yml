@@ -94,6 +94,12 @@ jobs:
         env:
           GATES_RUN: --all --skip device-build,device-compile --resume /tmp/hb-gates.jsonl
         run: bash .github/ci/each.sh tests lifecycle pattern sweep applayer
+      # A green run's reading has to be retrievable too. Annotations are the only part of a run this repository can read
+      # without admin rights, and a green run annotates nothing - so the badge said "passing" and the count behind it was
+      # unreachable. This runs either way and puts the gate line in as a notice, which does not fail the step.
+      - name: what the gate set measured, on a passing run too
+        if: always()
+        run: bash .github/ci/gate-notice.sh
       # A red run's reading has to be retrievable. The job log needs admin rights ("Must have admin rights" from the
       # log endpoint), so the only thing a reader outside the runner sees is the annotation, and the annotation keeps
       # four markers out of hundreds of lines - which is how "the set did not finish" and "a gate failed" looked
