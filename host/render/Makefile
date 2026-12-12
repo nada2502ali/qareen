@@ -330,7 +330,11 @@ suites:
 # lines that ran rather than of the set (Q676). GATES_RUN= is the suites-only path.
 GATES_RUN ?= --all
 
-tests: $(GEN_DIR)/hb_build.h
+# The gate set reads frames that only the sweep writes, and the CI step used to express that ordering in a shell
+# `&&` chain: `make tests && ... && make sweep`. So every frame-reading gate ran before any frame existed, in a job where
+# the order lived in one line of gates.yml and nowhere the build could see it. The dependency is here now: `make tests`
+# cannot start until the run directory it consumes has been written, and reordering the step cannot break it.
+tests: $(GEN_DIR)/hb_build.h sweep
 	@rc=0; \
 	if [ -n '$(GATES_RUN)' ]; then python3 ../../host/tools/gates/run.py $(GATES_RUN) --timeout $(GATE_TIMEOUT) || rc=1; fi; \
 	mkdir -p /tmp/hb-tests; \
