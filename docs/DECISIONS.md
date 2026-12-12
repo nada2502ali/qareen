@@ -4246,3 +4246,21 @@ that did, and it prints that path when it reports.
 This is the same rule as the absence that must name its path and the record that must say how complete it is, seen from
 the side of the input rather than the output: a check that cannot say where its evidence came from has not measured
 anything, whatever it printed.
+
+## 2026-12-12 - a check proves a thing by what it does, not by how it looks
+
+The status strip's pixel check proved the SIMULATED caption was drawn by counting the accent pixels of the block behind
+it. The copy pass made the caption quieter - the words stayed, the accent block became a surface - and the check went red
+on a badge that was plainly on the glass, with the message "the badge is not drawn". Nothing was wrong with the frame; the
+check was measuring a property the design was free to change for taste, and it did, and the check called it a defect.
+
+Ruled: a check proves a thing by what it does, or by a property the design cannot change for taste. A colour, a fill, an
+accent, a font weight, a corner radius - any of those is a style decision, and a check that rests on one will fail the day
+somebody makes the thing quieter, prettier or more consistent, and it will fail in the direction that wastes a night: a red
+on a correct tree, which teaches the next person to distrust the gate rather than read it. The strip check now counts the
+caption's own box in the surface colour, which is the thing the design keeps so the caption has a body; a future change to
+that box is a change to what the caption is, and the check is allowed to notice it.
+
+The same rule, from the other side, is why the frame record carries the code a refusal page explained and not only the
+sentence it drew: a check on the words can be satisfied by the words, and a check on the decision can only be satisfied by
+the decision.
