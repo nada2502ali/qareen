@@ -347,17 +347,30 @@ def main():
             _CURRENT["proc"] = None
         mem_after = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
         peak_kb = mem_after if mem_after > mem_before else None
-        # A checker that declines to run and says so by name is UNRUN, not FAILED: "it declined to run" is this
-        # runner's own definition of the bucket, and DIRTY was one instance of it rather than the general rule. A gate
-        # that needs something this box does not have - a token, a build, a network - says NOT RUN in its own words and
-        # lands here; a gate that ran and found a defect still lands in FAILED.
-        declines = rc == 2 and ("DIRTY" in out or "NOT RUN" in out)
+        # UNRUN is for a capability THIS MACHINE DOES NOT HAVE. FAILED is for a capability THIS RUN WAS SUPPOSED TO
+        # HAVE. That is the whole rule, and it is written here because the next person will otherwise make UNRUN the
+        # easy way out of a red.
+        #
+        # A checker that declines to run and says NOT RUN is the first kind: a token, a build, a network that this box
+        # does not carry. A developer on a plane has made no claim about CI, so a local run does not fail for it - it
+        # says UNRUN beside the gate and passes. In CI the same message is FAILED, because the token exists there by
+        # construction and its absence is a broken workflow, not a missing capability: a gate that cannot check the one
+        # thing it exists to check must never be the quiet one.
+        #
+        # DIRTY is neither: the tree could not be measured because it has uncommitted work, which is a state of this
+        # checkout and not a missing capability, so it keeps failing the run wherever it happens.
+        dirty = rc == 2 and "DIRTY" in out
+        capability = rc == 2 and "NOT RUN" in out
+        declines = rc == 2 and (dirty or capability)
         state = "green" if rc == 0 else ("UNRUN" if rc in KILLED or declines else "FAILED")
+        if capability and os.environ.get("GITHUB_ACTIONS"):
+            state = "FAILED"
         if state == "FAILED" and name in QUARANTINE:
             state = "QUARANTINED"
         # The gate's own output is kept, not only its last line. A record that keeps the last line turns a failure into
         # a name and a sentence, and the sentence is usually the summary the gate prints after the reason (Q823).
-        done[name] = {"name": name, "state": state, "peak_kb": peak_kb, "last": last_line(out), "tree": here,
+        done[name] = {"name": name, "state": state, "capability": capability, "peak_kb": peak_kb,
+                      "last": last_line(out), "tree": here,
                       "rc": rc, "cmd": cmd, "out": out[-6000:]}
         m = re.search(r"(\d+) registered, (\d+) without a control", out)
         if m:
@@ -381,7 +394,8 @@ def main():
     # the annotation is the only reading available without admin rights - so a set that did not finish says FAILED, and
     # a set that read everything says gates. Without this, "the set ran out of time" and "a gate failed" looked the same
     # from outside for four rounds (Q742's neighbour, the host job).
-    finished = not notrun and not u and not f_
+    hard_unrun = [c["name"] for c in counted if c["state"] == "UNRUN" and not c.get("capability")]
+    finished = not notrun and not hard_unrun and not f_
     print("%s %d in the set, at tree %s; READ %d of %d; %d green, %d failed, %d quarantined, %d UNRUN, "
           "%d not reached%s"
           % ("gates:" if finished else "FAILED: gates:", len(part), here, len(g) + len(f_) + len(u) + len(q),
@@ -399,6 +413,7 @@ def main():
         wg = [c["name"] for c in whole if c["state"] == "green"]
         wf = [c["name"] for c in whole if c["state"] == "FAILED"]
         wu = [c["name"] for c in whole if c["state"] == "UNRUN"]
+        wu_hard = [c["name"] for c in whole if c["state"] == "UNRUN" and not c.get("capability")]
         # An UNRUN gate carries its exit code into the summary. "killed" and "declined" were one word for two different
         # things: 137 is a kill (the CI negative-controls halves die this way), 2 with DIRTY is a checker refusing an
         # uncommitted tree. A reader who cannot tell them apart spends a round decoding a red instead of acting on it.
@@ -425,7 +440,7 @@ def main():
                   % "; ".join(sorted(set(wnaked))))
         if wf:
             return 1
-        if wu or wnot:
+        if wu_hard or wnot:
             return 2
         return 0
     naked = [c["naked"] for c in counted if c.get("naked")]
@@ -434,7 +449,7 @@ def main():
               % "; ".join(sorted(set(naked))))
     if f_:
         return 1
-    if u or notrun:
+    if hard_unrun or notrun:
         return 2
     return 0
 
