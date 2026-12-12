@@ -24,6 +24,7 @@ are printed at the end where a reader looks for the total.
 this script prints about a failure cannot change what it decides about one.
 """
 import json
+import os
 import pathlib
 import re
 import signal
@@ -178,6 +179,12 @@ def main():
         resume = pathlib.Path(args[args.index("--resume") + 1])
 
     gates = split_gates.gates()
+    # Q815: check_gate_explain needs a gate that fails, to compare what the runner decides with what it prints, and
+    # for a while device-compile was the only one that failed in this tree - so when it was fixed the selftest went
+    # red for having nothing to compare, which is the right refusal and the wrong dependency. With this variable set
+    # the set carries one gate that fails on purpose, and the comparison no longer depends on the tree having a red.
+    if os.environ.get("QAREEN_GATES_SELFTEST"):
+        gates = gates + [("selftest-fail", "sh -c 'echo selftest: this gate fails on purpose; exit 1'")]
     if half in ("a", "b"):
         cut = (len(gates) + 1) // 2
         part = gates[:cut] if half == "a" else gates[cut:]

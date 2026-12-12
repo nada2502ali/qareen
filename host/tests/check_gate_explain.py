@@ -20,13 +20,14 @@ import sys
 
 ROOT = pathlib.Path(os.environ.get("QAREEN_ROOT") or pathlib.Path(__file__).resolve().parents[2]).resolve()
 RUNNER = ROOT / "host/tools/gates/run.py"
-SUBSET = "empty,fonts,device-compile"
+SUBSET = "empty,fonts,selftest-fail"  # selftest-fail is added by the runner when QAREEN_GATES_SELFTEST is set
 VERDICT = re.compile(r"^gate (\S+)\s+(green|FAILED|QUARANTINED|UNRUN)\b", re.M)
 
 
 def verdicts(extra):
+    env = dict(os.environ, QAREEN_GATES_SELFTEST="1")
     r = subprocess.run([sys.executable, str(RUNNER), "--only", SUBSET] + extra,
-                       capture_output=True, text=True, cwd=str(ROOT))
+                       capture_output=True, text=True, cwd=str(ROOT), env=env)
     out = r.stdout + r.stderr
     got = {m.group(1): m.group(2) for m in VERDICT.finditer(out)}
     return got, out

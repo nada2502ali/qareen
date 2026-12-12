@@ -174,8 +174,11 @@ jobs:
       # write, so the next reader sees the shape of the directory rather than a sentence about it.
       - name: the build wrote the file the gate reads
         run: bash .github/ci/step.sh device-artifact 'bash .github/ci/device-artifact.sh'
+      # Q816: the gate got past the flags and stopped at the next thing it needs - "no ESP-IDF compiler
+      # (QAREEN_IDF_CC unset and none under ~/.espressif)" - because the step ran outside the environment idf.py
+      # exported. The compiler is in the image; the step has to ask for it the same way the build does.
       - name: the gate that needs a device build, now that there is one
-        run: bash .github/ci/step.sh device-compile 'cd host/render && QAREEN_ROOT=../.. python3 ../tests/check_device_compile.py'
+        run: bash .github/ci/step.sh device-compile '. "$IDF_PATH/export.sh" && cd host/render && QAREEN_ROOT=../.. python3 ../tests/check_device_compile.py'
       - name: what failed, in the failing command's own words
         if: failure()
         run: bash .github/ci/failure-summary.sh
