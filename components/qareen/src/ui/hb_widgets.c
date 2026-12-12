@@ -409,8 +409,12 @@ lv_obj_t *hb_status_bar(lv_obj_t *parent)
          * wrong job, and the word is what carries the meaning, not the block behind it. It now reads like the rest of
          * the status bar: no background, the strip's own dim text. The words stay, because a host frame with no
          * caption is a frame pretending to be glass. */
-        lv_obj_set_style_bg_opa(sim, LV_OPA_TRANSP, 0);
-        lv_obj_set_style_radius(sim, 0, 0);
+        /* A surface, not the accent: the caption keeps a box of its own - a check that proves the badge is drawn needs
+         * something on the glass to find, and a word alone on a background is invisible to a pixel reader - but the box
+         * is the same colour as every other surface on the panel instead of the accent that marks active things. */
+        lv_obj_set_style_bg_opa(sim, LV_OPA_COVER, 0);
+        lv_obj_set_style_bg_color(sim, hb_hex(HB_C_SURF2), 0);
+        lv_obj_set_style_radius(sim, 2, 0);
         lv_obj_set_style_pad_hor(sim, 2, 0);
         lv_obj_set_style_pad_ver(sim, 0, 0);
         lv_obj_t *sl = hb_label(sim, "SIMULATED", HB_C_TXT2, mf);

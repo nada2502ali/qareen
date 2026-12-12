@@ -7,6 +7,7 @@ from pathlib import Path
 STRIP_H = 13
 BAR_BG = (5, 6, 5)
 SCREEN_BG = (8, 11, 9)
+BADGE_FILL = (0x12, 0x17, 0x14)   # HB_C_SURF2: the caption's box, a surface rather than the accent
 ACCENT = (176, 252, 58)
 SHELL = (89, 97, 79)
 
@@ -60,9 +61,13 @@ def check(path):
               for x in range(3, 10) for y in range(2, 10))
     if not dot:
         fails.append("no scope dot at the strip's left end (x 3-10, y 2-10)")
-    accent = sum(1 for x in range(w // 2, w) for y in range(STRIP_H) if near(pixel(x, y), ACCENT, 40))
+    # The badge used to be a solid accent block, and this counted its fill. UI-COPY-01 made it a caption rather than the
+    # loudest thing on the glass - the words stay, the block went - so the fill is no longer what "the badge is drawn"
+    # means. Its word is: the caption is set in the strip's dim text, and a badge whose word is missing is not drawn
+    # whatever its box is doing. Counted in the right half, where the strip puts it.
+    accent = sum(1 for x in range(w // 2, w) for y in range(STRIP_H) if near(pixel(x, y), BADGE_FILL, 3))
     if accent < 40:
-        fails.append("the badge's accent fill is %d pixels in the right half - the badge is not drawn" % accent)
+        fails.append("the badge's box is %d pixels in the right half - the caption is not drawn" % accent)
     shell = any(near(pixel(x, y), SHELL, 3) for x in range(w - 40, w) for y in range(STRIP_H))
     if not shell:
         fails.append("no battery shell at the strip's right end")

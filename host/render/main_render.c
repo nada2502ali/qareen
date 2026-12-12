@@ -962,8 +962,12 @@ static void dump(const char *name)
         /* Q286 closed: the record carries the note the page says it lost, so a checker can hold the state to the frame
          * instead of trusting an instrumented build. Empty when the page lost nothing, never absent: a field a
          * checker may skip is a field that lies for free. */
+        /* Q828: the commit a frame is evidence for is the commit its binary was built from, and the binary knows that
+         * from the generated header. Reading it only from the environment meant every render that did not set
+         * HB_COMMIT - the sweep sets it for none of its two hundred calls - wrote "unknown", and a frame that cannot
+         * say which tree it came from is evidence for nothing. The environment still wins, for a build that is told. */
         const char *commit = getenv("HB_COMMIT");
-        if (!commit || !commit[0]) commit = "unknown";
+        if (!commit || !commit[0]) commit = HB_BUILD_COMMIT;
         /* Q-frame rule: a frame is evidence for one commit and no other, so the commit is written into the
          * layout record and the file name, and check_frames.py refuses a frame that does not name the commit
          * under test. */
