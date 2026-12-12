@@ -4218,3 +4218,31 @@ record that supersedes the earlier one, and every run prints how many records it
 already holds, by number. A run that starts from a short file says so rather than printing a line that looks whole. This
 is the same rule as the truncated report and the absence that must name its path, one layer down: the file is a record,
 and a record that cannot state how complete it is, is not one.
+
+## 2026-12-12 - no check may read state it did not create in this run
+
+Four times tonight an answer depended on what ran before it, and each was fixed as its own defect before anyone wrote the
+rule they are instances of:
+
+- Q821: `test_log` opened a card directory the suite never made. On the development box an earlier run had left it there,
+  so the ring opened on someone else's card; on a fresh runner the open failed and every check after it measured that
+  failure. One binary, two answers, neither about the product.
+- The runner's own kills: a call cut short left a render card under `/tmp` with no process behind it, and the `scratch`
+  gate then failed on the runner's mess. The instrument manufactured the inherited state that its own gate correctly
+  refused.
+- Q824: the resume file was rewritten at the start of every `--all` run with the records *outside* the current selection -
+  which for `--all` is none of them - so the file held only what the run added after its own start and a killed run could
+  not reproduce the reading it had printed.
+- Q828: `ui-copy` and `rostate` read one shared render directory, so a six-gate check after a copy change came back red on
+  frames an earlier render had written - "310 frame(s) read, 5 text(s) carrying a source identifier" - while the same
+  gates read green against a set rendered in this run, and `rostate` read "5 of 5 boards drawn, 0 refused" on its own
+  after reading "every board refused to answer" inside the set.
+
+Ruled: no check may read state it did not create in this run, and no record may be trusted to describe a run it did not
+come from. Each run makes the state it asserts about - its own directory, its own card, its own file - and a record says
+which run it belongs to or it is not evidence. Where a check cannot make the state itself, it takes the path from the run
+that did, and it prints that path when it reports.
+
+This is the same rule as the absence that must name its path and the record that must say how complete it is, seen from
+the side of the input rather than the output: a check that cannot say where its evidence came from has not measured
+anything, whatever it printed.
