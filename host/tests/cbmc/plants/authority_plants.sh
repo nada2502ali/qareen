@@ -23,14 +23,21 @@ trap 'rm -rf "$tmp"' EXIT
 # $1 = name, $2 = expected (ok|fail). Runs cbmc against the copy of hb_gate.h first on the include path.
 run() {
     name=$1; want=$2
-    if out=$(cbmc "$CBMC_DIR/authority.c" -I"$tmp" -I"$CORE" -DHB_HOST_BUILD \
-        --function main --unwinding-assertions 2>&1); then
-        got=ok
-    else
-        got=fail
+    # Q805: bounded, like the fill plants. An unbounded cbmc call in a plant is a runner held hostage by a proof
+    # nobody asked to run, and a plant that does not finish proved nothing.
+    t0=$(date +%s)
+    rc=0
+    rc=0
+    out=$(timeout "${PROOF_TIMEOUT:-600}" cbmc "$CBMC_DIR/authority.c" -I"$tmp" -I"$CORE" -DHB_HOST_BUILD \
+        --function main --unwinding-assertions 2>&1) || rc=$?
+    t1=$(date +%s); took=$((t1 - t0))
+    if [ "$rc" -eq 124 ]; then
+        printf 'plant %-34s TIMED OUT after %ss - it proved nothing, so this is a failure\n' "$name" "${PROOF_TIMEOUT:-600}"
+        exit 1
     fi
+    if [ "$rc" -eq 0 ]; then got=ok; else got=fail; fi
     if [ "$got" = "$want" ]; then
-        printf 'plant %-34s %s (as expected)\n' "$name" "$got"
+        printf 'plant %-34s %s (as expected) in %ss\n' "$name" "$got" "$took"
     else
         printf 'plant %-34s %s (EXPECTED %s)\n' "$name" "$got" "$want"
         printf '%s\n' "$out" | grep -E 'FAILURE' | head -4
