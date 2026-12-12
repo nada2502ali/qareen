@@ -40,8 +40,11 @@ KEY = os.path.join(HERE, "fixtures", "test-only-manifest-signing.key.pem")
 # None, expected states (one per press), footer prefixes (one per press), expected Level
 # row ([before] + one per press, or None), and two presses that must agree.
 CASES = [
+    # The subject is "no token, so no drive" - not crypto. It runs on the crypto build because the plain one has no
+    # hash to measure an image with, so it refuses a step earlier and the case would read as a token verdict when the
+    # device had not got as far as tokens.
     dict(name="a refused drive leaves the level row alone", options="4",
-         env={"HB_FREE_PINS": "1"}, build="render", token=None,
+         env={"HB_FREE_PINS": "1"}, build="render-crypto", token=None,
          states=["REFUSED"], footers=["refused: no valid scope token"],
          levels=None, same=("before", 0)),
     dict(name="a failed read leaves the last good level in place", options="5,5",
