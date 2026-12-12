@@ -12,5 +12,10 @@
 #define LV_FONT_MONTSERRAT_20 1
 #define LV_FONT_MONTSERRAT_24 1
 #define LV_FONT_MONTSERRAT_28 1
+/* Arabic, for the same reason the device has it: a check that cannot draw a shaped string cannot check one. The
+ * direction is detected per string, so a Latin label is unaffected and an Arabic one is reordered. */
+#define LV_USE_BIDI 1
+#define LV_BIDI_DIR_AUTO 1
+#define LV_USE_ARABIC_PERSIAN_CHARS 1
 #define LV_USE_SNAPSHOT 1
 #endif

@@ -82,7 +82,10 @@ size_t hb_hal_wifi_results(hb_wifi_ap_t *o, size_t m)
 {
     if (!o || !m || !getenv("HB_FAKE_APS")) return 0;
     static const struct { const char *ssid; uint8_t ch, auth; int8_t rssi; } F[] = {
-        { "lab-net", 1, 3, -48 }, { "lab-net", 6, 3, -61 }, { "guest", 1, 0, -72 },
+        /* One network named in Arabic, because that is what a scan looks like in most of the world and because the
+         * frame that proves the shaping has to come from the product's own list rather than a demo label. The bytes are
+         * UTF-8 for "shabaka" (network), written as escapes so this file stays ASCII. */
+        { "lab-net", 1, 3, -48 }, { "\xd8\xb4\xd8\xa8\xd9\x83\xd8\xa9", 6, 3, -61 }, { "guest", 1, 0, -72 },
         { "printer", 6, 3, -80 }, { "neighbour-2", 11, 3, -85 }, { "cafe", 9, 0, -90 },
     };
     size_t n = sizeof F / sizeof F[0];

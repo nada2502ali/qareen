@@ -58,6 +58,15 @@ const lv_font_t *hb_font_for_cell(uint8_t cell_h);
  * shape, which check_layout.py measures and fails (G1). Montserrat's digits are
  * distinct, so numbers that are read at a glance use it. */
 const lv_font_t *hb_font_num(uint8_t cell_h);
+
+/* The face for a string that may be Arabic. Arabic letters are written in forms that depend on their neighbours, and
+ * LVGL shapes them only when the text is set through the formatted path (lv_text_set_text_vfmt), which needs a face that
+ * carries the presentation forms - lv_font_hb_ar_14 does, from Noto Naskh Arabic, see docs/ARABIC.md. A string with no
+ * Arabic codepoint gets the face the caller asked for, so nothing Latin changes. */
+const lv_font_t *hb_font_for_text(const char *s, const lv_font_t *latin);
+
+/* True when the string carries a codepoint in the Arabic block, so a caller can decide before it builds the widget. */
+bool hb_text_is_arabic(const char *s);
 void hb_theme_card(lv_obj_t *obj, bool selected);
 void hb_theme_label(lv_obj_t *label, uint32_t color, const lv_font_t *font);
 lv_color_t hb_hex(uint32_t rgb);

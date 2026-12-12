@@ -49,6 +49,25 @@ const lv_font_t *hb_font_for_cell(uint8_t cell_h)
     }
 }
 
+LV_FONT_DECLARE(lv_font_hb_ar_14);
+
+bool hb_text_is_arabic(const char *s)
+{
+    if (!s) return false;
+    /* UTF-8: the Arabic block starts at U+0600, which is 0xD8 0x80 in UTF-8. Every Arabic codepoint in the block this
+     * face carries begins with 0xD8, 0xD9 or 0xDA, and no ASCII byte does, so this reads the lead byte rather than
+     * decoding: a decoder here would be a second implementation of something the shaping code already does. */
+    for (const unsigned char *p = (const unsigned char *)s; *p; p++) {
+        if (*p >= 0xD8 && *p <= 0xDA) return true;
+    }
+    return false;
+}
+
+const lv_font_t *hb_font_for_text(const char *s, const lv_font_t *latin)
+{
+    return hb_text_is_arabic(s) ? &lv_font_hb_ar_14 : latin;
+}
+
 const lv_font_t *hb_font_num(uint8_t cell_h)
 {
     if (cell_h >= 22) return &lv_font_montserrat_24;

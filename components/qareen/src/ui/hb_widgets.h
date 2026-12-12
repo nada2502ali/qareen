@@ -66,6 +66,11 @@ lv_obj_t *hb_card(lv_obj_t *parent, int w, int h, bool selected);
 lv_obj_t *hb_chip(lv_obj_t *parent, const char *text, uint32_t color);
 void hb_chip_set_text(lv_obj_t *chip, const char *text);
 lv_obj_t *hb_label(lv_obj_t *parent, const char *text, uint32_t color, const lv_font_t *font);
+
+/* The same label, but set through the formatted path, which is the only one LVGL shapes: lv_label_set_text stores the
+ * bytes as they came and an Arabic string then draws as isolated letters. Use this for any string that may be Arabic;
+ * for a Latin string the two are identical. */
+lv_obj_t *hb_label_shaped(lv_obj_t *parent, const char *text, uint32_t color, const lv_font_t *font);
 /* The string as it will be drawn: shortened by measurement, with a visible mark.
  * A line the box cuts is a screen that looks complete and is not. */
 void hb_fit_line(char *out, size_t cap, const char *in, int32_t max_w, const lv_font_t *font);

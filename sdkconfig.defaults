@@ -48,3 +48,7 @@ CONFIG_SPIRAM_IGNORE_NOTFOUND=y
 # the heap cost is per open file, and the stack cost is per call on a task whose stack is sized.
 CONFIG_FATFS_LFN_HEAP=y
 # CONFIG_FATFS_LFN_NONE is not set
+# Arabic: shaped text, not unjoined forms. See docs/ARABIC.md.
+CONFIG_LV_USE_BIDI=y
+CONFIG_LV_BIDI_DIR_AUTO=y
+CONFIG_LV_USE_ARABIC_PERSIAN_CHARS=y

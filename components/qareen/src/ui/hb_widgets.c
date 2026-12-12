@@ -976,6 +976,18 @@ lv_obj_t *hb_label(lv_obj_t *parent, const char *text, uint32_t color, const lv_
     return l;
 }
 
+lv_obj_t *hb_label_shaped(lv_obj_t *parent, const char *text, uint32_t color, const lv_font_t *font)
+{
+    lv_obj_t *l = lv_label_create(parent);
+    const lv_font_t *f = font ? font : hb_fonts()->f_sm;
+    /* The format string is "%s" and the text is the argument: a string carrying a % is data here, never a format. */
+    lv_label_set_text_fmt(l, "%s", text ? text : "");
+    hb_theme_label(l, color, f);
+    const uint32_t miss = hb_text_first_missing(f, text);
+    if (miss) HB_LOGW("ui", "face has no glyph for U+%04X in '%s'", (unsigned)miss, text ? text : "");
+    return l;
+}
+
 lv_obj_t *hb_card(lv_obj_t *parent, int w, int h, bool selected)
 {
     lv_obj_t *c = lv_obj_create(parent);

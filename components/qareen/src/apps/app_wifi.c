@@ -627,23 +627,29 @@ static void page_fill(void)
             const int16_t vw = (int16_t)(hb_text_w(val, df) + 1);
             const int16_t barsw = 14;
             const int16_t right = (int16_t)(vw + 4 + barsw);
-            lv_obj_t *nm = hb_label(r, ap->ssid[0] ? ap->ssid : "<hidden>", HB_C_TXT, nf);
+            /* A network can be named in Arabic. The row is drawn on the face the string needs and through the path
+             * LVGL shapes on, so what the person sees is joined letters rather than isolated ones - the Latin rows are
+             * untouched, because hb_font_for_text hands back the face they already had and the formatted path draws a
+             * Latin string byte for byte. See docs/ARABIC.md. */
+            const char *nm_txt = ap->ssid[0] ? ap->ssid : "<hidden>";
+            const lv_font_t *nm_f = hb_font_for_text(nm_txt, nf);
+            lv_obj_t *nm = hb_label_shaped(r, nm_txt, HB_C_TXT, nm_f);
             lv_obj_t *dt = hb_label(r, det, HB_C_TXT2, df);
             if (two) {
-                const int16_t y0 = (int16_t)((row_h - 2 - (nf->line_height + 1 + df->line_height)) / 2);
+                const int16_t y0 = (int16_t)((row_h - 2 - (nm_f->line_height + 1 + df->line_height)) / 2);
                 lv_obj_set_pos(nm, 5, y0);
-                lv_obj_set_size(nm, (lv_coord_t)(iw - right - 3), nf->line_height);
+                lv_obj_set_size(nm, (lv_coord_t)(iw - right - 3), nm_f->line_height);
                 lv_label_set_long_mode(nm, LV_LABEL_LONG_DOT);
-                lv_obj_set_pos(dt, 5, (lv_coord_t)(y0 + nf->line_height + 1));
+                lv_obj_set_pos(dt, 5, (lv_coord_t)(y0 + nm_f->line_height + 1));
                 lv_obj_set_size(dt, (lv_coord_t)(iw - right - 3), df->line_height);
                 lv_label_set_long_mode(dt, LV_LABEL_LONG_DOT);
             } else {
                 const int16_t dw = (int16_t)(hb_text_w(det, df) + 1);
                 const int16_t nw_max = (int16_t)(iw - right - dw - 12);
-                const int16_t nw = (int16_t)(hb_text_w(ap->ssid[0] ? ap->ssid : "<hidden>", nf) + 1);
+                const int16_t nw = (int16_t)(hb_text_w(nm_txt, nm_f) + 1);
                 const int16_t use = nw < nw_max ? nw : nw_max;
-                lv_obj_set_pos(nm, 5, (lv_coord_t)((row_h - 2 - nf->line_height) / 2));
-                lv_obj_set_size(nm, use, nf->line_height);
+                lv_obj_set_pos(nm, 5, (lv_coord_t)((row_h - 2 - nm_f->line_height) / 2));
+                lv_obj_set_size(nm, use, nm_f->line_height);
                 lv_label_set_long_mode(nm, LV_LABEL_LONG_DOT);
                 lv_obj_set_pos(dt, (lv_coord_t)(5 + use + 6), (lv_coord_t)((row_h - 2 - df->line_height) / 2));
                 lv_obj_set_size(dt, dw, df->line_height);
