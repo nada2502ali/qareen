@@ -50,8 +50,10 @@ join() { awk 'NR > 1 { printf "%%0A" } { printf "%s", $0 }'; }
 marker=$(grep -nE '(error:|FAIL )' "$last" | head -1 | cut -d: -f1)
 [ -n "$marker" ] || marker=$(grep -nE '(Error [0-9]|FAILED|failed:|undefined reference|cannot find|out of memory|Killed)' "$last" | head -1 | cut -d: -f1)
 if [ -n "$marker" ]; then
+  # Forty after the marker, not five: a suite's failure is a block of lines - four FAILs and then whatever the suite
+  # chose to print about them - and a five-line window ends before the part that explains it (Q820).
   from=$((marker - 30)); [ "$from" -lt 1 ] && from=1
-  to=$((marker + 5))
+  to=$((marker + 40))
   ctx=$(sed -n "${from},${to}p" "$last" | sed -e 's/%/%25/g' -e 's/\r//g' | join)
   echo "::error::lines $from-$to of $total, around the first failure marker at line $marker ($((total - to)) lines after it not shown here): $ctx"
 fi

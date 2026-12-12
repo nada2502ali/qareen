@@ -152,7 +152,7 @@ def explain(name, cmd, rc, out, limit_ctx=30, limit_tail=40):
     print("      %s failed (exit %s); its own words:" % (name, rc), flush=True)
     if marker:
         a = max(1, marker - limit_ctx)
-        b = min(total, marker + 5)
+        b = min(total, marker + 40)  # Q820: five lines after the marker ended before a suite said what it saw
         print("      lines %d-%d of %d, around the first failure marker at line %d (%d after it not shown):"
               % (a, b, total, marker, total - b), flush=True)
         for l in lines[a - 1:b]:
