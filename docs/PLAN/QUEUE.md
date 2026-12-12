@@ -2,7 +2,7 @@
 
 **Which question this answers:** what to do next, and why in that order. The roadmap is `docs/PLAN/MASTER.md`; `docs/PLAN/QUEUE-FOUR-PHASES.md` is a record of the replaced ordering.
 
-74 items: 42 closed, 2 partly done, 30 open, counted from the **State:** line on each item below, at 1a16292f.
+74 items: 43 closed, 2 partly done, 29 open, counted from the **State:** line on each item below, at b7ccb957.
 
 Register: generated from the ledger under `docs/AUDIT` by `gen_register.py`, and `check_register.py` refuses a hand
 edit to it. Its counts are the ledger's and are not these. The two sets are different things and are not added
@@ -285,7 +285,7 @@ what the packet is reworking.
 whether it fits is a check that cannot fail, and it is the one item in this band that the GUI session and the audit
 both point at. Q307, the value-column row kept closed below, was the same defect from the other side. Late cost: every new string on
 every new page is a silent shortening until the gate exists.
-**9a. Two radio owners on one band, because the glyphs never read the owner (C04).** `tree` **State:** open.
+**9a. Two radio owners on one band, because the glyphs never read the owner (C04).** `tree` **State:** closed on a reading at `b7ccb957` - the subject is gone.
 `hb_widgets.c:730-731` colours the Wi-Fi and BLE glyphs from `st->wifi_up` and `st->bt_up` and never from the owner,
 so a band holding `monitor` draws the BLE glyph lit beside it, and a band holding `ble` keeps the Wi-Fi glyph lit. The
 research sweep found both directions: four frames of 88 (`t-deck/03-defense-center`, `t-deck/10-csi-motion`,
@@ -301,6 +301,15 @@ stronger sentence, because the owner mark itself is hidden whenever nothing hold
 idle frame are otherwise indistinguishable at a glance.
 *Why here:* it is a screen that says something untrue about the radio, it is one conditional, and it is what makes
 the C04 row provable rather than weaker-worded.
+
+*Closed 2026-12-12 on a reading, not on the conditional.* The item's subject does not exist in this tree: the two radio
+glyphs were removed from the status bar, and the bar's own shed table says so in its comment - "at 13 px a 24 px icon
+cannot draw, and the sheet's strip does not carry them. Which module holds the 2.4 GHz radio is still said here, by the
+owner's mark". Read from frames drawn at `b7ccb957` with the provisioned fixture: `t-deck/03-defense-center` and
+`t-deck/10-csi-motion` both carry `monitor` in the strip as the owner mark and no glyph beside it, so the frame this item
+described - an owner word beside two lit glyphs - cannot be drawn. What the item was right about survives as a different
+frame: on the three 170x320 boards the fit hides the owner mark, so a held radio draws no owner at all, and that is item
+31's ground, not a conditional here. The register row's wording is unchanged by this and stays open on that sentence.
 **9b. One way for a refusal to reach the glass, because three paths drop it (Q351, Q352, and Q353 closed's sibling).** **State:** open.
 `tree`, and the shape is `him`
 Three paths decide something and tell nobody:
