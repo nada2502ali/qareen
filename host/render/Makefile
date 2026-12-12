@@ -153,7 +153,13 @@ TEST_SRC := $(shell python3 ../tests/runlist.py --files)
 # keeps a detached HEAD or a packed ref from turning into a missing prerequisite.
 BRANCH := $(shell git -C ../.. rev-parse --abbrev-ref HEAD 2>/dev/null)
 REFDEP := $(wildcard ../../.git/refs/heads/$(BRANCH))
-$(GEN_DIR)/hb_build.stamp: ../../.git/HEAD $(REFDEP)
+# The stamp runs every make and gen_build writes the header only when its content changes, so the header's mtime moves
+# exactly when the commit does. The file-based dependencies were wrong twice over: .git/HEAD does not change on a commit,
+# and the branch ref file is absent in a worktree with packed refs, so the wildcard above could be empty and the header
+# kept naming a commit five back while the frames said so (Q831).
+$(GEN_DIR)/hb_build.stamp: FORCE
+.PHONY: FORCE
+FORCE:
 	@python3 ../tests/gen_build.py --out $(GEN_DIR) --stamp $@ >/dev/null
 $(GEN_DIR)/hb_build.h: $(GEN_DIR)/hb_build.stamp
 TEST_INCS := -I$(GEN_DIR) -I../port/include -I../../components/qareen -I../../components/qareen/src/core -I../../components/qareen/src/ui -I../../components/qareen/src/net -I../../components/qareen/interfaces -I../../components/qareen/boards
