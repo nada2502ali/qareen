@@ -27,6 +27,7 @@ import json
 import os
 import pathlib
 import re
+import resource
 import signal
 import subprocess
 import sys
@@ -297,6 +298,11 @@ def main():
                                     env=dict(os.environ, HB_FIXTURES=str(FIXTURES), HB_REPO_ROOT=str(ROOT),
                                              HB_OUT_DIR=str(run_out_dir(here))))
             _CURRENT["proc"] = proc
+            # Peak memory of the child and everything it spawned, as a high-water mark. A gate that is killed has no
+            # exit code of its own that says why, so the number that separates "ran out of memory" from "was killed for
+            # time" has to be recorded at the only moment it exists. ru_maxrss is a high-water mark over all children,
+            # so it is reported only when this gate set a new one.
+            mem_before = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
             try:
                 o, _ = proc.communicate(timeout=timeout)
             except subprocess.TimeoutExpired:
@@ -310,12 +316,14 @@ def main():
             rc, out = 126, str(e)
         finally:
             _CURRENT["proc"] = None
+        mem_after = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
+        peak_kb = mem_after if mem_after > mem_before else None
         state = "green" if rc == 0 else ("UNRUN" if rc in KILLED or (rc == 2 and "DIRTY" in out) else "FAILED")
         if state == "FAILED" and name in QUARANTINE:
             state = "QUARANTINED"
         # The gate's own output is kept, not only its last line. A record that keeps the last line turns a failure into
         # a name and a sentence, and the sentence is usually the summary the gate prints after the reason (Q823).
-        done[name] = {"name": name, "state": state, "last": last_line(out), "tree": here,
+        done[name] = {"name": name, "state": state, "peak_kb": peak_kb, "last": last_line(out), "tree": here,
                       "rc": rc, "cmd": cmd, "out": out[-6000:]}
         m = re.search(r"(\d+) registered, (\d+) without a control", out)
         if m:
@@ -346,7 +354,11 @@ def main():
              len(part), len(g), len(f_), len(q), len(u), len(notrun),
              ((" - failed: " + ", ".join(f_)) if f_ else "")
              + ((" - quarantined: " + ", ".join("%s (%s)" % (n, QUARANTINE[n]) for n in q)) if q else "")
-             + ((" - UNRUN: " + ", ".join(u)) if u else "")
+             + ((" - UNRUN: " + ", ".join(
+                 "%s (exit %s%s)" % (n, next((c["rc"] for c in counted if c["name"] == n), "?"),
+                                     ", peak %d MB" % (next((c["peak_kb"] for c in counted if c["name"] == n), 0) // 1024)
+                                     if next((c["peak_kb"] for c in counted if c["name"] == n), None) else "")
+                 for n in u)) if u else "")
              + ((" - not reached: " + ", ".join(notrun)) if notrun else "")))
     if resume is not None:
         # The set is the whole set, not the part this call happened to take. A run finished across several commands
@@ -357,6 +369,9 @@ def main():
         wg = [c["name"] for c in whole if c["state"] == "green"]
         wf = [c["name"] for c in whole if c["state"] == "FAILED"]
         wu = [c["name"] for c in whole if c["state"] == "UNRUN"]
+        # An UNRUN gate carries its exit code into the summary. "killed" and "declined" were one word for two different
+        # things: 137 is a kill (the CI negative-controls halves die this way), 2 with DIRTY is a checker refusing an
+        # uncommitted tree. A reader who cannot tell them apart spends a round decoding a red instead of acting on it.
         wq = [c["name"] for c in whole if c["state"] == "QUARANTINED"]
         wnot = [n for n in names if n not in done]
         print("gates: THE WHOLE SET, at tree %s; READ %d of %d; %d green, %d failed, %d quarantined, %d UNRUN, "
