@@ -451,7 +451,11 @@ def check_frame(d, name, board):
 
         # T5: a missing glyph draws LVGL's fallback box.
         if t.get("miss"):
-            fail(out, name, "T5", f"'{s}' draws {t['miss']} codepoint(s) the face lacks")
+            # The record carries the first missing codepoint's value, not a tally. This printed it as a count -
+            # "draws 65207 codepoint(s) the face lacks" for a six-letter word - and 65207 is U+FEB7, an Arabic
+            # presentation form. A codepoint printed as a count reads like a finding about sixty-five thousand
+            # missing glyphs, which is the same defect as any other number that does not name what it counted.
+            fail(out, name, "T5", f"'{s}' draws U+{int(t['miss']):04X}, a codepoint the face lacks")
 
         # A4: a label that must fit on one line and does not. A wrapping label
         # (lm 0) is wider than its box by design, and a shortened one fits by

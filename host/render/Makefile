@@ -316,7 +316,8 @@ GATES := \
   hold-class="QAREEN_ROOT=../.. python3 ../tests/check_hold_class.py" \
   refusal-reason="rm -rf /tmp/hb-gate-refusal-reason && $(MAKE) -s sweep HB_OUT_DIR=/tmp/hb-gate-refusal-reason >/dev/null 2>&1; HB_OUT_DIR=/tmp/hb-gate-refusal-reason python3 ../tests/check_refusal_reason.py" \
   annotation-reserve="python3 ../tests/check_annotation_reserve.py" \
-  readme-quarantine="python3 ../tests/check_readme_quarantine.py"
+  readme-quarantine="python3 ../tests/check_readme_quarantine.py" \
+  arabic-shape="python3 ../tests/check_arabic_shape.py"
 
 # A suite that declares libs: mbedcrypto needs two things that can each be absent: the vendored tree it
 # includes from, and the archive built out of it. Either absence is a SKIP with its own sentence, never a
