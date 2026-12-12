@@ -48,6 +48,14 @@ static uint8_t s_chan[13];
 static hb_wifi_ap_t s_view[24];
 static size_t s_view_n;
 
+/* The refusal a scan can produce, in the footer's two forms. The short form is written out, not cut from the long
+ * one: a refusal that ends in dots looks like it said something, and a panel whose sentence does not fit prints the
+ * short form instead (item 9b, decision 2026-12-12). */
+static const char *const REFUSE_BUSY_NARROW = "radio busy";
+static const char *const REFUSE_GATE_NARROW = "radio refused";
+static char s_refuse_wide[64];
+static volatile bool s_refuse_pending, s_refuse_busy;
+
 static uint8_t s_sort;   /* 0 RSSI, 1 SSID, 2 channel */
 static uint8_t s_show;   /* 0 all, 1 open only, 2 secured only */
 static uint8_t s_dwell;  /* 0 3 s, 1 6 s, 2 12 s */
@@ -167,8 +175,20 @@ static void work(void *arg)
          * the page said a radio was busy when the truth was that the device would not let it have one, and the reason
          * the gate had already logged was buried under a second line that said the wrong thing. Busy is busy; anything
          * else is named by the code that refused it. */
-        if (ar == HB_ERR_BUSY) HB_LOGW("wifi", "radio busy: %s", hb_hal_radio_owner());
-        else HB_LOGI("wifi", "%s", hb_hal_radio_refusal() ? hb_hal_radio_refusal() : hb_result_name(ar));
+        if (ar == HB_ERR_BUSY) {
+            HB_LOGW("wifi", "radio busy: %s", hb_hal_radio_owner());
+            snprintf(s_refuse_wide, sizeof s_refuse_wide, "refused: the radio is held by %s", hb_hal_radio_owner());
+            s_refuse_busy = true;
+        } else {
+            const char *why = hb_hal_radio_refusal();
+            HB_LOGI("wifi", "%s", why ? why : hb_result_name(ar));
+            snprintf(s_refuse_wide, sizeof s_refuse_wide, "refused: %s", why ? why : hb_result_name(ar));
+            s_refuse_busy = false;
+        }
+        /* Item 9b: this was a log line and nothing else, so a refused scan redrew the page at IDLE with no reason on
+         * it. The work runs on a task and the footer is a widget, so the task records what happened and tick(), which
+         * is the UI thread, draws it. */
+        s_refuse_pending = true;
         s_dirty = true;
         s_busy = false;
         s_completed = true;
@@ -296,6 +316,14 @@ static void poll_cb(lv_timer_t *t)
         }
     }
     if (s_dirty) { s_dirty = false; refresh(); }
+    /* Drawn here rather than from the scan task: the footer is a widget and the task is not the UI thread. */
+    if (s_refuse_pending) {
+        s_refuse_pending = false;
+        if (s_box) {
+            hb_appbox_footer2(s_box, s_refuse_wide,
+                              s_refuse_busy ? REFUSE_BUSY_NARROW : REFUSE_GATE_NARROW, HB_C_WARN);
+        }
+    }
 }
 
 // --- options -------------------------------------------------------------
@@ -304,6 +332,7 @@ static void scan_cb(lv_event_t *e)
 {
     (void)e;
     if (s_busy) { say("scan already running", HB_C_WARN); return; }
+    s_refuse_pending = false;
     s_busy = true;
     char b[64];
     snprintf(b, sizeof(b), "scanning for %u s", DWELL_MS[s_dwell] / 1000);

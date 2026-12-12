@@ -85,6 +85,10 @@ typedef enum {
      * was attempted at all. A suite binary without entropy will always fail this way, and it must say so rather than
      * report a signature it never tried to make. */
     HB_ERR_CRYPTO_RNG = -59,
+    /* Item 9b: the management access point came up and the file server did not. It used to share HB_ERR_STATE with
+     * every other way the AP-on effect could fail, so the toggle said "failed" and nothing said which half - and the
+     * two halves are different repairs (the radio, or the web server). */
+    HB_ERR_WEB = -60,
     /* a capture file that is not one this encoder could have written, whose bytes do not hash
      * to the hash they carry, or whose fields do not fit the buffer */
     HB_ERR_CAP_FORMAT = -30,
@@ -178,6 +182,7 @@ static inline const char *hb_result_name(hb_result_t r)
     case HB_ERR_CRYPTO_KEY:          return "the private key could not be parsed";
     case HB_ERR_CRYPTO_SIGN:         return "the signature could not be made";
     case HB_ERR_CRYPTO_RNG:          return "the random source did not start";
+    case HB_ERR_WEB:                 return "the file server did not start";
     case HB_ERR_CAP_FORMAT:          return "not a capture this encoder could have written";
     case HB_ERR_CAP_HASH:            return "the bytes do not hash to the hash they carry";
     case HB_ERR_CARD_READ:           return "the card could not be read";

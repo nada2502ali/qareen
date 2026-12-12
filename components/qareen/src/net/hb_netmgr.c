@@ -200,11 +200,33 @@ const char *hb_netmgr_ip(void) { return s_ip; }
 hb_result_t hb_netmgr_effect_ap_on(void *ctx, hb_effect_proof_t *p)
 {
     (void)ctx;
-    const hb_result_t r = (hb_netmgr_ap_start() == HB_OK && hb_web_start() == HB_OK) ? HB_OK : HB_ERR_STATE;
+    /* Two causes, two codes. This was `(ap_start() == HB_OK && web_start() == HB_OK) ? HB_OK : HB_ERR_STATE`, so a
+     * radio held by another app, a boot with no access secrets, a driver that never came up and a file server that
+     * would not start all arrived at the surface as one number - and a surface cannot print a reason that was
+     * destroyed before it arrived (item 9b). The access point's own failures already have their own codes
+     * (HB_ERR_BUSY names the holder, HB_ERR_STATE the missing secrets, whatever the driver answered), so they are
+     * returned as they are; the file server failing is HB_ERR_WEB, its own code, because it is a different repair. */
+    const hb_result_t ap = hb_netmgr_ap_start();
     char v[48];
+    if (ap != HB_OK) {
+        snprintf(v, sizeof v, "ap_running=%d", hb_netmgr_ap_running() ? 1 : 0);
+        hb_effect_proof_set(p, false, "read-back", v);
+        return ap;
+    }
+    const hb_result_t web = hb_web_start();
+    if (web != HB_OK) {
+        /* A half-applied effect is not an effect. The access point came up and the file server did not, so the device
+         * would serve nothing while the toggle read ON and the record said ap_running=1 - a failure that leaves the
+         * thing it failed to do half done. The AP is given back before the failure is returned, and the proof carries
+         * the read-back that shows it went down. */
+        hb_netmgr_ap_stop();
+        snprintf(v, sizeof v, "ap_running=%d", hb_netmgr_ap_running() ? 1 : 0);
+        hb_effect_proof_set(p, false, "read-back", v);
+        return HB_ERR_WEB;
+    }
     snprintf(v, sizeof v, "ap_running=%d", hb_netmgr_ap_running() ? 1 : 0);
-    hb_effect_proof_set(p, r == HB_OK && hb_netmgr_ap_running(), "read-back", v);
-    return r;
+    hb_effect_proof_set(p, hb_netmgr_ap_running(), "read-back", v);
+    return HB_OK;
 }
 
 hb_result_t hb_netmgr_effect_ap_off(void *ctx, hb_effect_proof_t *p)

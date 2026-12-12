@@ -188,6 +188,13 @@ void hb_effect_record(hb_effect_t e, uint32_t target_ip_be, const char *source,
         HB_LOGI("effect", "%s: %d, unproved", hb_gate_effect_name(e), (int)result);
 }
 
+/* The proof the last gated run produced. The console prints the effect's own words for what it observed when the
+ * body failed - `scope <file>` with a bad token used to print "failed (-8)" while the verifier's sentence sat in this
+ * proof (item 9b). A copy, not a pointer into a stack frame, and it is only valid until the next run: a caller reads
+ * it in the same breath as the call that wrote it, which is the only thing a surface ever does with it. */
+static hb_effect_proof_t s_last_proof;
+const hb_effect_proof_t *hb_effect_last_proof(void) { return &s_last_proof; }
+
 hb_result_t hb_effect_run_gated(hb_effect_t e, uint32_t target_ip_be, hb_authority_t authority,
                                 const char *source, hb_effect_body_fn body, void *ctx,
                                 hb_gate_decision_t *out_decision)
@@ -202,6 +209,7 @@ hb_result_t hb_effect_run_gated(hb_effect_t e, uint32_t target_ip_be, hb_authori
     hb_effect_proof_t proof;
     memset(&proof, 0, sizeof proof);
     const hb_result_t r = body(ctx, &proof);
+    s_last_proof = proof;
     hb_effect_record(e, target_ip_be, source, r, &proof);
     return r;
 }

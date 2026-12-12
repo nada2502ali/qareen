@@ -265,10 +265,20 @@ static bool console_write_effect(const char *name, hb_effect_t eff, hb_authority
     const hb_result_t r = hb_effect_run_gated(eff, 0, authority, source, body, ctx, &d);
 #endif
     if (d != HB_GATE_ALLOW) {
-        printf("refused: %s\n", hb_gate_decision_name(d));
+        /* The decision name is already the sentence the operator reads ("refused: no valid scope token"), and this
+         * prefixed a second "refused: " onto it. Item 9b: one refusal, said once. */
+        printf("%s\n", hb_gate_decision_name(d));
         return false;
     }
-    if (r != HB_OK) { printf("%s: failed (%d)\n", name, (int)r); return false; }
+    if (r != HB_OK) {
+        /* Item 9b: this printed "<name>: failed (<code>)", so `scope <file>` with a bad token printed a number while
+         * the verifier's sentence - "signature does not verify" - sat in the proof the effect had already been given.
+         * The proof's value is the body's own words for what it observed, so it is what the operator reads. */
+        const hb_effect_proof_t *pf = hb_effect_last_proof();
+        if (pf != NULL && pf->value[0] != 0) printf("%s: failed (%d): %s\n", name, (int)r, pf->value);
+        else printf("%s: failed (%d): %s\n", name, (int)r, hb_result_name(r));
+        return false;
+    }
     return true;
 }
 
@@ -487,7 +497,14 @@ static void run(char *line)
         if (!hb_lock_is_set()) { s_unlocked = true; printf("no PIN is set: the writes are open\n"); return; }
         if (!arg || !arg[0]) { printf("usage: unlock <pin>\n"); return; }
         if (hb_lock_verify(arg)) { s_unlocked = true; printf("unlocked: the writes below are available for this session\n"); }
-        else printf("refused: that is not the PIN (or the lockout is running)\n");
+        else {
+            /* Item 9b: "that is not the PIN (or the lockout is running)" tells the person two things and so tells them
+             * nothing. The wait is already computable, so the sentence says which state the device is in - a wrong PIN
+             * with tries left, or a lockout with a number of seconds on it. */
+            const uint32_t wait = hb_lock_wait_s();
+            if (wait) printf("refused: the lockout is running, %lu more second(s)\n", (unsigned long)wait);
+            else printf("refused: that is not the PIN (%u tries left)\n", (unsigned)hb_lock_tries_left());
+        }
         return;
     }
     if (!strcmp(line, "checkpoint")) {

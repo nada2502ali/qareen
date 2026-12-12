@@ -101,12 +101,25 @@ static void add_perm(lv_obj_t *col, uint32_t bit)
  * authorisation, no record and no permission check, while the console refused the
  * same action without a token. They now run the same gated effect the console
  * runs, with the same body and the same read-back proof (Q09). */
+/* Item 9b: this logged and refreshed, so the two switches on this page moved nothing and said nothing - the operator
+ * tapped Access point, the chip stayed OFF, and the page did not say why. The page has no footer to put a line in, so
+ * the refusal is a note under the switches; the next tap that works clears it, so it cannot outlive the state it
+ * describes. The gate's decision name is already a sentence ("refused: no valid scope token"), so it is not given a
+ * second "refused" on the way out. */
+static char s_refuse[128];
 static void run_gated(const char *source, hb_effect_body_fn body)
 {
     hb_gate_decision_t d = HB_GATE_ALLOW;
     const hb_result_t r = hb_effect_run_gated(HB_EFFECT_CONSOLE_WRITE, 0, HB_AUTH_NONE, source, body, NULL, &d);
-    if (d != HB_GATE_ALLOW) HB_LOGW("settings", "%s refused: %s", source, hb_gate_decision_name(d));
-    else if (r != HB_OK) HB_LOGW("settings", "%s failed (%d)", source, (int)r);
+    if (d != HB_GATE_ALLOW) {
+        HB_LOGW("settings", "%s refused: %s", source, hb_gate_decision_name(d));
+        snprintf(s_refuse, sizeof s_refuse, "%s", hb_gate_decision_name(d));
+    } else if (r != HB_OK) {
+        HB_LOGW("settings", "%s failed (%d)", source, (int)r);
+        snprintf(s_refuse, sizeof s_refuse, "refused: %s", hb_result_name(r));
+    } else {
+        s_refuse[0] = 0;
+    }
     hb_ui_refresh_settings();
 }
 
@@ -282,6 +295,7 @@ void hb_screen_settings_build(lv_obj_t *parent)
         hb_button(row, hb_netmgr_xfer_enabled() ? "ON" : "OFF",
                   hb_netmgr_xfer_enabled() ? HB_C_WARN : HB_C_DISABLED, xfer_toggle, NULL);
     }
+    if (s_refuse[0]) hb_app_note(mcol, s_refuse, HB_C_WARN);
     if (hb_netmgr_ap_running()) {
         hb_kv_row(mcol, "SSID", hb_netmgr_ap_ssid(), HB_C_TXT);
         hb_kv_row(mcol, "Pass", hb_netmgr_ap_pass(), HB_C_TXT);

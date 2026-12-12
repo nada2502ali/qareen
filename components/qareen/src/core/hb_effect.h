@@ -110,6 +110,10 @@ hb_result_t hb_effect_run_gated(hb_effect_t e, uint32_t target_ip_be, hb_authori
                                 const char *source, hb_effect_body_fn body, void *ctx,
                                 hb_gate_decision_t *out_decision);
 
+/* What the last gated run's body observed, in the body's own words. For a surface that has to say why a body failed:
+ * a return code is not a reason. Valid until the next run; read it in the same breath as the call. */
+const hb_effect_proof_t *hb_effect_last_proof(void);
+
 // Record an outcome for an effect whose gate was asked elsewhere (the IR front
 // end gates itself at the hardware boundary). No gate call, no second decision.
 // The same record for an action that did NOT pass the gate, with "gated":false. Only for

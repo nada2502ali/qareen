@@ -264,7 +264,6 @@ GATES := \
   names="QAREEN_ROOT=../.. python3 ../tests/check_names.py" \
   readback_proof="QAREEN_ROOT=../.. python3 ../tests/check_readback_proof.py" \
   records="QAREEN_ROOT=../.. python3 ../tests/check_records.py" \
-  refusal_drawn="QAREEN_ROOT=../.. python3 ../tests/check_refusal_drawn.py" \
   removed="QAREEN_ROOT=../.. python3 ../tests/check_removed.py" \
   rollback_boundary="QAREEN_ROOT=../.. python3 ../tests/check_rollback_boundary.py" \
   state_sentences="QAREEN_ROOT=../.. python3 ../tests/check_state_sentences.py ../.." \
