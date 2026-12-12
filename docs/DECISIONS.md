@@ -4164,3 +4164,16 @@ Ruled:
   is the example that survived this long because nothing named it.
 - Work is pushed at every point where it would be reported, not at the end of a stretch. A sandbox is not durable and a
   bundle that was never sent is a day of work with one copy.
+
+## 2026-12-12 - a check that reports a thing absent must show what it looked at
+
+`check_device_compile` printed "build/compile_commands.json is absent" for two CI runs and every local set while a
+ten-megabyte file sat in the tree: `ROOT` was used exactly as `QAREEN_ROOT` gave it (`../..`), so every path it built was
+relative to the working directory and every entry in the file was absolute. Nothing matched, and the gate reported the
+one thing it had not tested - absence (Q812).
+
+Ruled: a check that says "absent", "missing", "not found" or "no such" prints the exact path or pattern it tested, and
+whether that path existed. Where it cannot print one - because the thing is a set, or a shape, or something it did not
+name - it says it could not. Absence is the one claim that is indistinguishable from a real absence, so it is the one
+claim that has to carry its own evidence. A path printed beside the word is the difference between "it is not there" and
+"my search was wrong", and only one of those is a fact about the tree.
