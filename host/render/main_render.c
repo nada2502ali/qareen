@@ -2077,6 +2077,22 @@ static void drive_key_watch_cb(lv_event_t *e)
 }
 
 static int s_drive_target = -1;
+
+/* Q828: the drive log is one of the run's outputs, and the run's output directory is HB_OUT_DIR - the directory the
+ * gate runner hands every check for this tree. This was a fixed /tmp/hb-render, so the probe wrote one tree's presses
+ * into a shared path while the check that reads them looked in the run's own directory and found nothing: repaint
+ * printed "delivered=-1/-1 - the press never reached the input device" about presses it had never seen (CI at
+ * 9ffc415a). The default keeps a bare run working without the runner. */
+static FILE *drive_log_open(void)
+{
+    const char *dir = getenv("HB_OUT_DIR");
+    char path[512];
+    if (dir == NULL || dir[0] == '\0') {
+        dir = "/tmp/hb-render";
+    }
+    snprintf(path, sizeof path, "%s/drive.txt", dir);
+    return fopen(path, "a");
+}
 static void drive_teardown_cb(lv_event_t *e)
 {
     (void)e;
@@ -2086,7 +2102,7 @@ static void drive_teardown_cb(lv_event_t *e)
 static void drive_probe(const char *scene)
 {
     if (hb_ui_group() == NULL) {
-        FILE *df = fopen("/tmp/hb-render/drive.txt", "a");
+        FILE *df = drive_log_open();
         if (df) {
             fprintf(df, "drive|scene=%s|board=%s|key=none|n=%s|before=0|after=0|what=nothing(no group)|scrolled=no|page=unknown|focus=no|focus_visible=no|g=0|fy=0|bodyh=-1\n",
                     scene, getenv("HB_BOARD") ? getenv("HB_BOARD") : "?", getenv("HB_DRIVE"));
@@ -2298,7 +2314,7 @@ static void drive_probe(const char *scene)
      * lands nowhere is worse than no probe. One line per run, appended. */
     unsigned cs = 0, cd = 0;
     hb_button_click_counts(&cs, &cd);
-    FILE *df = fopen("/tmp/hb-render/drive.txt", "a");
+    FILE *df = drive_log_open();
     if (df) {
         fprintf(df, "drive|scene=%s|board=%s|input=%s|delivered=%d/%d|key=%s|keys=%s|teardown=%s|tgt=%d|keyto=%d|keyev=%u|n=%d|fy0=%d|before=%d|after=%d|what=%s|scrolled=%s|page=%s|focus=%s|focus_visible=%s|g=%d|fy=%d|bodyh=%d|seq=%s|moved=%d|stepped=%d|turned=%d|idle=%d|ring=%s|clicks_sent=%u|clicks_dropped=%u\n",
                 scene, getenv("HB_BOARD") ? getenv("HB_BOARD") : "?",
