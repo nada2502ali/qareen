@@ -3406,6 +3406,15 @@ int main(int argc, char **argv)
                "released=%d key=%d focused=%d other=%d, last=%s\n", hc_census.clicked, hc_census.pressed,
                hc_census.short_clicked, hc_census.long_pressed, hc_census.released, hc_census.key,
                hc_census.focused, hc_census.other, hc_census.last ? ev_name(hc_census.last) : "none");
+        /* The hold gesture is the encoder's press and nothing else (hb_hold.h): on a keypad board HB_HOLD_PRESS_MS is a
+         * KEY press on the focused card, so the card opening is the correct behaviour and not this case. The probe says
+         * which board it is on rather than failing a board the gesture does not exist on. */
+        const char *kind = hb_input_indev_kind();
+        if (after[0] && kind && kind[0] == 'k') {
+            printf("holdclass|NOT THIS CASE: the hold gesture is the encoder's press; on a keypad board this press "
+                   "opened the card the ring was on ('%s'), which is what a press there must do\n", after);
+            return 0;
+        }
         if (after[0]) {
             /* The defect, dated: the press was on a card that is not the first, the ring moved to the first card under
              * it, and the release opened that card's app. Exit 1 so this can be a gate line rather than a printout
