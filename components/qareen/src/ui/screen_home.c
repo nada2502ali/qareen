@@ -335,7 +335,10 @@ void hb_screen_home_build(lv_obj_t *parent)
      * grid. The head keeps the word APPS and nothing else. */
     /* The title cell is empty: the section line below already says APPS, and two APPS a line apart is the
      * same defect as three counts. The breadcrumb says where the page is. */
-    head_build(parent, &g, 1, "QAREEN > HOME", "", "", hb_font_for_cell(5));
+    /* UI-COPY-01: the breadcrumb was drawn in the 5 px face, where this face's ">" renders as a "+" - a separator
+     * that reads as a control. The 7 px face draws it as a chevron, and the line is legible at the size a person
+     * reads a header at. */
+    head_build(parent, &g, 1, "QAREEN > HOME", "", "", hb_font_for_cell(7));
 
     /* --- the section line names the range this page holds, cut from the list itself */
     {
