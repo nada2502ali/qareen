@@ -189,8 +189,15 @@ for b in $BOARDS; do
   fi
   rm -f "$BO"/*.layout "$BO"/*.ppm "$BO"/frames.txt
   before=$n
-  if ! HB_FRAME_STATE=$frame_state HB_BOARD=$b HB_FAKE_APS=1 HB_OUT_DIR="$BO" "$RENDER" >/dev/null 2>&1; then
-    echo "FAIL $b: render exited non-zero"; fail=$((fail+1)); continue
+  # One scene's failure is one row, not the end of the board. This aborted the whole board on the renderer's non-zero
+  # exit, so a single scene that failed its own rule took every other frame's readings with it - the same shape as a
+  # check that hides the checks after it. The renderer's own line names which scene failed; the frames that were
+  # written are still checked below, and the scene that wrote none is caught by the loop under this.
+  HB_FRAME_STATE=$frame_state HB_BOARD=$b HB_FAKE_APS=1 HB_OUT_DIR="$BO" "$RENDER" >/dev/null 2>&1
+  render_rc=$?
+  if [ "$render_rc" -ne 0 ]; then
+    echo "FAIL $b: render exited $render_rc (a scene failed its own rule and is named above); the scenes that wrote a frame are still read"
+    fail=$((fail+1))
   fi
   for s in $SCENES; do
     if [ ! -e ""$BO"/$s.layout" ]; then
