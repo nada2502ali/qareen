@@ -3007,6 +3007,10 @@ int main(int argc, char **argv)
         if (strcmp(argv[2], "none") != 0) { hb_ui_settings_press(argv[2]); settle(400); }
         lv_obj_t *pg = hb_ui_settings_page();
         const int found = settings_notes(pg, 0, getenv("HB_DUMP_LABELS") != NULL);
+        /* A frame as well as the string: a label read back proves the sentence exists, a frame proves it fits and can be
+         * read on the panel. The note row on a 170x320 is where a sentence goes to die. */
+        s_shell = "settings";
+        dump("07-settings-refused");
         printf("settingscall|%s|notes=%d|page=%s\n", argv[2], found, pg ? "found" : "null");
         return 0;
     }
