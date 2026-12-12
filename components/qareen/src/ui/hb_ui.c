@@ -1433,6 +1433,12 @@ void hb_ui_open_app(const char *id)
         /* UI-COPY-01: the one reason a refused page has to give was set in the smallest face the tree has, in a
          * strip at the top of an otherwise empty page. It is the headline of this page and it is set as one. */
         hb_app_note_face(card, why, HB_C_TXT2, hb_fonts()->f_sm);
+        /* UI-COPY-01: what it did not do. A refusal page said what happened and stopped, leaving two thirds of the
+         * page empty and the person to work out whether anything had been started, granted or written. Nothing was:
+         * the page exists because the application never ran. One dim line under the reason says so, in the words a
+         * person would use, and it is true of every refusal on this page because the only way to reach it is a start
+         * that returned before the application had a page. */
+        hb_app_note_face(card, "Nothing was started, and nothing was changed.", HB_C_DISABLED, hb_fonts()->f_xs);
         const page_budget_t rb = page_budget(cur_actions_used());
         apply_budget(&rb);
         fit_workspace(s_app_workspace, &rb);
