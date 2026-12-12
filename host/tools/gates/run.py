@@ -250,10 +250,20 @@ def main():
         # already ran, and rewriting it empty meant a second call with --only lost the first call's gates: the
         # docstring promises a set finished across several commands, and the closing line then covered only the
         # gates of the last call (Q688).
-        carried = [l for l in keep if json.loads(l).get("name") not in {n for n, _ in part}]
+        # MERGE, never replace. This rewrite used to keep only the records for gates outside the current selection, so
+        # a --all run wrote the file empty at its own start: every record it then made was the only record in it, and a
+        # run killed part-way left the file holding whatever it had reached and nothing of the gates it had read from
+        # the file at the start (Q824). The file is the record of what ran; a run that cannot add to it must not
+        # quietly start from less. Records read here are written back unchanged, and a gate that runs again appends a
+        # later record for the same name, which supersedes the earlier one because the reader takes the last.
+        carried = keep
         resume.write_text("".join(l + "\n" for l in carried))
         if carried:
-            print("gates: %d earlier result(s) carried over in %s" % (len(carried), resume))
+            # How much of the set this run already holds, by number, so a reading that starts from a short file says so
+            # instead of printing a line that looks whole (Q824).
+            print("gates: %d earlier result(s) carried over in %s (%d of %d in the set already read)"
+                  % (len(carried), resume, len({json.loads(l)["name"] for l in carried} & {n for n, _ in part}),
+                     len(part)))
         print("gates: recording against tree %s in %s" % (here, resume))
     green, failed, unrun = [], [], []
     _CURRENT["part"], _CURRENT["done"] = part, done
