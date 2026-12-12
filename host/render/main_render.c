@@ -1177,7 +1177,13 @@ static const char *app_fixture(const char *id)
     /* Scan first, then the Results row. The list is built from the last scan, and a frame that opened the
      * list without one drew rows in some runs and an empty surface in others, depending on whether a timer
      * had fired: a scene that depends on that passes on a fast machine and fails on a slow one. */
-    if (!strcmp(id, "wifi")) { setenv("HB_FAKE_APS", "1", 1); return "Scan,Results"; }
+    /* HB_WIFI_PRESS names the rows to press instead of the default pair, so a frame can be made of the state after
+     * one press and no other: a refused scan is drawn in the footer and the Results press that follows would replace
+     * it with the list's own line. */
+    if (!strcmp(id, "wifi")) {
+        setenv("HB_FAKE_APS", "1", 1);
+        return getenv("HB_WIFI_PRESS") ? getenv("HB_WIFI_PRESS") : "Scan,Results";
+    }
     if (!strcmp(id, "ble")) { setenv("HB_FAKE_BLE", "1", 1); return NULL; }
     if (!strcmp(id, "logs")) {
         hb_log_write(HB_LOG_INFO, "boot", "qareen 1.0.0 started on %s", "cardputer");
