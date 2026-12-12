@@ -124,3 +124,24 @@ counts polls and the probe pumps frames, and the two clocks do not meet where th
 to find the poll the stub is counting on (whether the indev read runs once per pumped frame or on its own period) and make
 the probe hold the press for a stated number of reads rather than a number of milliseconds, so the release happens where
 the probe can see it.
+
+### It reproduces, and the earlier silence was the loop ending too early
+
+`./render holdclass` now reproduces the defect on the current tree, on two boards:
+
+    HB_BOARD=t-embed HB_PARK=1 HB_HOLD_PRESS_MS=900 ./render holdclass
+    holdclass|board=t-embed|members=4|park=1|parked='not the first card'|before=''
+    holdclass|after='wifi'|indev=encoder|reads=130
+    holdclass|DEFECT: 'wifi' opened from a press on a card that was not the first
+
+and the same line on t-display-s3. It exits 1, so it can be a gate line rather than a printout.
+
+The stub's hold counts **reads**, not milliseconds, and the indev reads about every 30 ms of pumped frames, so a
+`HB_HOLD_PRESS_MS=900` hold is 90 reads - about 3.4 s of frames. Every earlier run of this probe stopped between 1.4 and
+2.8 s, before the release existed, so the empty page it printed was the loop's end and not the tree's behaviour. The read
+counter is what settled it: `reads=21` when the ring moved at 640 ms, `reads=91` when the press ended at 3440 ms.
+
+So the answer to "which is it" is neither of the two candidates that were open: LVGL does not cancel the press in this path,
+and the cadence was not the problem - the probe simply had not run long enough to see a release. The limitation written
+above stands corrected in the same place it was written, because a limit that turns out to be a loop bound must not stay in
+the record as a property of the harness.

@@ -3371,6 +3371,7 @@ int main(int argc, char **argv)
          * afterwards cannot tell a release that landed there from one that was cancelled before it got there. */
         extern int hb_input_indev_last_enc_state(void);
         extern int hb_input_indev_last_state(void);
+        extern unsigned long hb_input_indev_reads(void);
         const bool trace = getenv("HB_PARK_TRACE") != NULL;
         lv_obj_t *was = lv_group_get_focused(hb_ui_group());
         int was_state = -1;
@@ -3384,14 +3385,24 @@ int main(int argc, char **argv)
             lv_obj_t *now = lv_group_get_focused(hb_ui_group());
             const int st = hb_input_indev_last_state();
             if (trace && (now != was || st != was_state || t % 20 == 0)) {
-                printf("holdclass|t=%dms focused %s press=%d page='%s'\n", (t + 1) * 10,
+                printf("holdclass|t=%dms reads=%lu focused %s press=%d page='%s'\n", (t + 1) * 10,
+                       hb_input_indev_reads(),
                        now && now == hb_screen_home_first() ? "the first card" : "a card that is not the first",
                        st, hb_ui_current_app());
             }
             was = now;
             was_state = st;
         }
-        printf("holdclass|after='%s'|indev=%s\n", hb_ui_current_app(), hb_input_indev_kind());
+        const char *after = hb_ui_current_app();
+        printf("holdclass|after='%s'|indev=%s|reads=%lu\n", after, hb_input_indev_kind(),
+               hb_input_indev_reads());
+        if (after[0]) {
+            /* The defect, dated: the press was on a card that is not the first, the ring moved to the first card under
+             * it, and the release opened that card's app. Exit 1 so this can be a gate line rather than a printout
+             * somebody has to read. */
+            printf("holdclass|DEFECT: '%s' opened from a press on a card that was not the first\n", after);
+            return 1;
+        }
         return 0;
     }
 

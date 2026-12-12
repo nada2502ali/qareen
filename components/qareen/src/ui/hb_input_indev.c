@@ -69,7 +69,11 @@ int hb_input_indev_last_enc_state(void) { return s_last_enc_state; }
  * accessor reports the state of the most recent read, both directions, so a probe can say which poll the press ended on
  * (Q724: the harness could see the ring move under a press but not when the press ended, which is the whole question). */
 static int s_last_state;
+static unsigned long s_reads;
 int hb_input_indev_last_state(void) { return s_last_state; }
+/* How many reads have happened at all. A state that never changes can be a press that never ends or a reader that
+ * stopped reading, and those are different defects: this counter is what tells them apart. */
+unsigned long hb_input_indev_reads(void) { return s_reads; }
 #endif
 #endif
 
@@ -271,6 +275,7 @@ static void encoder_read_cb(lv_indev_t *indev, lv_indev_data_t *data)
     if (data->state == LV_INDEV_STATE_PRESSED) s_last_enc_state = 1;
 #ifdef HB_HOST_BUILD
     s_last_state = (data->state == LV_INDEV_STATE_PRESSED) ? 1 : 0;
+    s_reads++;
 #endif
 #endif
 }
