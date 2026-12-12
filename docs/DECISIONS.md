@@ -4313,3 +4313,21 @@ Two things were fixed rather than grandfathered, because they were not debt: the
 characters of a finding's sites, so the line a reader was told to fix was sometimes not the line that made the number a
 finding; and a hyphen was accepted as a closed marker, so a gate's own description ("Q742 - closed rows cited as live")
 was read as a false claim about the ledger.
+
+## 2026-12-12 - an instrument that caps its own output must reserve the line that says what it measured
+
+The host job's failure summary writes at most four failure markers into the ten annotations GitHub keeps per step, taken
+in the order they appear in one log. On the run at f1f6720a that meant the annotations carried seven applayer failures
+and not the gate set's own line - "FAILED: gates: 116 in the set ... READ 116 of 116 ... 2 UNRUN" - which lived in a
+different target's log and described the whole step. The cap did not hide a detail; it hid the reading, and the row it
+was needed for (negative-controls-a/-b) stayed open because of it.
+
+Ruled: the line that states what the step measured is emitted first and always, and the per-target reasons fill whatever
+is left of the cap - three markers instead of four, one slot reserved. When no such line exists in any wrapped command's
+output, that absence is itself announced in the same first annotation, so a run that never reached the line and a run
+whose line was dropped cannot look alike.
+
+The general rule, for every instrument in this tree: a limit on how much an instrument may say must never become a limit
+on what can be known. A cap reserves space for the line that describes the measurement, or it is a way of hiding the
+reading while appearing to report it. Same family as the truncated site list and the four-marker annotation that started
+the day.

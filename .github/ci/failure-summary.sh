@@ -33,6 +33,26 @@ if [ ${#files[@]} -eq 0 ]; then
 fi
 
 last=$(ls -t "${files[@]}" | head -1)
+
+# The line that describes the whole step, found before anything else and emitted first.
+#
+# This step runs several commands (each.sh runs five targets), each writing its own log, and the summary used to be
+# written from the newest one alone - so on the run at f1f6720a the gate set's own line, "FAILED: gates: 116 in the set,
+# at tree ...; READ 116 of 116; ... 2 UNRUN", sat in an earlier target's log, was never annotated, and the annotations
+# read as seven applayer failures with nothing saying what the set had measured. A cap on how much a step may say must
+# never be the reason the line saying what it measured is the one that goes.
+GATE_LINE_RE='FAILED: gates:|gates: [0-9]+ in the set|READ [0-9]+ of [0-9]+'
+gate_line=""
+gate_src=""
+for f in $(ls -tr "${files[@]}"); do
+  hit=$(grep -E "$GATE_LINE_RE" "$f" | tail -1)
+  if [ -n "$hit" ]; then gate_line=$hit; gate_src=${f#/tmp/ci-}; gate_src=${gate_src%.log}; fi
+done
+if [ -n "$gate_line" ]; then
+  echo "::error::what the gate set measured, from the $gate_src step's own output: $(printf '%s' "$gate_line" | sed -e 's/%/%25/g' -e 's/\r//g')"
+else
+  echo "::error::no gate summary line (\"FAILED: gates: ... READ x of y ...\") appears in any wrapped command's output at all: this run did not reach the line that states what the set read"
+fi
 name=${last#/tmp/ci-}; name=${name%.log}
 rc=$(cat "/tmp/ci-$name.rc" 2>/dev/null || echo "not recorded")
 cmd=$(head -1 "$last")
@@ -69,11 +89,13 @@ fi
 # 3. What failed, and the command that did it.
 echo "::error::step $name exited $rc running: $(esc "$cmd")"
 
-# 4. The lines the log marks as errors, one per annotation, at most four.
-grep -nE '(error:|Error [0-9]|FAILED|FAIL |failed:|undefined reference|cannot find|out of memory|Killed)' "$last" | head -4 | while IFS= read -r line; do
+# 4. The lines the log marks as errors, one per annotation, at most three - three and not four, because one of the ten
+# annotations this channel keeps is now spent on the gate summary line above, and a cap that fills every slot with
+# whatever came first is how the line that describes the step got dropped in the first place.
+grep -nE '(error:|Error [0-9]|FAILED|FAIL |failed:|undefined reference|cannot find|out of memory|Killed)' "$last" | head -3 | while IFS= read -r line; do
   echo "::error::$(esc "$line")"
 done
-echo "::error::(4 failure-marker lines shown above at most, out of $(grep -cE '(error:|Error [0-9]|FAILED|FAIL |failed:|undefined reference|cannot find|out of memory|Killed)' "$last" || true) in $total lines)"
+echo "::error::(3 failure-marker lines shown above at most, out of $(grep -cE '(error:|Error [0-9]|FAILED|FAIL |failed:|undefined reference|cannot find|out of memory|Killed)' "$last" || true) in $total lines; one slot of the ten is kept for the gate summary line, which is emitted first and never dropped)"
 
 {
   echo "### what failed"
