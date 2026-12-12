@@ -1,0 +1,168 @@
+// deps: ../../components/qareen/src/core/hb_scope.c ../../components/qareen/src/core/hb_token.c ../../components/qareen/src/core/hb_crypto.c ../../components/qareen/src/core/hb_trust.c ../tests/stub_hal.c ../tests/stub_log.c
+// libs: mbedcrypto
+// The install, end to end: a real ECDSA P-256 signature over a real token, verified by the device's own verifier with a
+// key that came from the trust store.
+//
+// Every other token suite on this host stubs hb_crypto_verify_msg - test_scope_token uses a 32-bit FNV of the header,
+// and says so - because pulling a crypto stack into a host build is a cost. The cost of not pulling it is that the path
+// the device actually runs was never walked: hb_crypto_keys() to hb_crypto_verify_msg() to hb_scope_install_token_file(),
+// with mbedtls doing the arithmetic. This suite pays the cost, which is the decision the queue item asked for: it links
+// hb_crypto.c and hb_trust.c and mbedcrypto, and it stubs none of them.
+//
+// A path that is only proved to accept is half-proved, so there are two refusals here as well as the acceptance:
+//
+//   1. a token signed by the development key, with that key's public half in the store, installs and confirms the scope
+//   2. the same token with one byte of the signature changed is refused, and the scope stays unconfirmed
+//   3. the same token naming a key id the store does not hold is refused with the key-unknown status, and the scope stays
+//      unconfirmed
+//
+// The private key is the repository's test-only manifest key (host/tests/fixtures), which exists for exactly this: it is
+// named test-only in its own filename and its README, and no device build carries it.
+#include <stdio.h>
+#include <string.h>
+#include <stdbool.h>
+#include <stdarg.h>
+#include <stdlib.h>
+#include <time.h>
+#include "hb_scope.h"
+#include "hb_token.h"
+#include "hb_crypto.h"
+#include "hb_trust.h"
+#include "hb_config.h"
+#include "hb_log.h"
+
+#define KEY_ID 3u
+#define FIXTURE_KEY "../tests/fixtures/test-only-manifest-signing.key.pem"
+#define FIXTURE_PUB "../tests/fixtures/test-only-manifest-signing.pub.pem"
+
+static int s_pass, s_fail;
+static void check(const char *what, bool ok)
+{
+    if (ok) s_pass++;
+    else { s_fail++; printf("  FAIL %s\n", what); }
+}
+
+/* The device state hb_scope.c reads, stubbed the way the other token suites stub it. The verifier is NOT stubbed. */
+bool hb_perm_check(uint32_t bits) { (void)bits; return true; }
+uint32_t hb_boot_id(void) { return 7; }
+int64_t esp_timer_get_time(void) { return 0; }
+hb_result_t hb_event_publish_simple(hb_ev_type_t t, uint32_t a, uint32_t b) { (void)t; (void)a; (void)b; return HB_OK; }
+hb_result_t hb_evidence_write(const char *name, const void *data, size_t len, const char *source,
+                              char *out_sha, size_t sha_len)
+{
+    (void)name; (void)data; (void)len; (void)source;
+    if (out_sha != NULL && sha_len > 2) { out_sha[0] = 'a'; out_sha[1] = 'b'; out_sha[2] = '\0'; }
+    return HB_OK;
+}
+/* A disciplined clock, because a wall-window token is refused wherever the window cannot be evaluated - and the point
+ * of this suite is the signature, not the clock. */
+static int64_t s_now;
+hb_clock_t hb_time_clock(void) { hb_clock_t c = {0}; c.disciplined = true; c.synced = true; return c; }
+int64_t hb_time_unix(void) { return s_now; }
+
+static char *slurp(const char *path)
+{
+    FILE *f = fopen(path, "rb");
+    if (!f) return NULL;
+    fseek(f, 0, SEEK_END); long n = ftell(f); fseek(f, 0, SEEK_SET);
+    char *buf = malloc((size_t)n + 1);
+    if (!buf || fread(buf, 1, (size_t)n, f) != (size_t)n) { free(buf); fclose(f); return NULL; }
+    buf[n] = 0; fclose(f);
+    return buf;
+}
+
+static void put16(uint8_t *b, size_t at, uint16_t v) { b[at] = (uint8_t)(v & 0xff); b[at + 1] = (uint8_t)(v >> 8); }
+static void put32(uint8_t *b, size_t at, uint32_t v) { for (int i = 0; i < 4; i++) b[at + i] = (uint8_t)((v >> (8 * i)) & 0xff); }
+static void put64(uint8_t *b, size_t at, long long v) { for (int i = 0; i < 8; i++) b[at + i] = (uint8_t)(((unsigned long long)v >> (8 * i)) & 0xff); }
+
+/* One token, signed with the development key. `key_id` is what the token names; the caller decides what the store holds. */
+static size_t mint(uint8_t *b, uint32_t key_id, const char *priv_pem, size_t *sig_len)
+{
+    memset(b, 0, HB_TOKEN_MAX_LEN);
+    memcpy(b, HB_TOKEN_MAGIC, 4);
+    b[4] = HB_TOKEN_VERSION;
+    b[5] = 0;
+    put16(b, 6, HB_TOKEN_BODY_LEN);
+    put64(b, 8, 4242);
+    snprintf((char *)b + 16, 24, "%s", "operator");
+    snprintf((char *)b + 40, 24, "%s", "lab");
+    snprintf((char *)b + 64, 20, "%s", "192.168.1.0/24");
+    snprintf((char *)b + 84, 16, "%s", "ASM-0001");
+    put32(b, 100, 1u << HB_EFFECT_GPIO_DRIVE);
+    put64(b, 104, (long long)s_now - 60);
+    put64(b, 112, (long long)s_now + 600);
+    put32(b, 120, 0);
+    put32(b, 124, key_id);
+    if (hb_crypto_sign(b, HB_TOKEN_HDR_LEN, priv_pem, b + HB_TOKEN_HDR_LEN + 2, sig_len) != HB_OK) return 0;
+    put16(b, HB_TOKEN_HDR_LEN, (uint16_t)*sig_len);
+    return HB_TOKEN_HDR_LEN + 2 + *sig_len;
+}
+
+static bool write_file(const char *path, const uint8_t *b, size_t n)
+{
+    FILE *f = fopen(path, "wb");
+    if (!f) return false;
+    const bool ok = fwrite(b, 1, n, f) == n;
+    fclose(f);
+    return ok;
+}
+
+int main(void)
+{
+    printf("test_scope_install_e2e: a real signature, the device's own verifier, a key from the store\n");
+    hb_log_init();
+    s_now = (int64_t)time(NULL);
+
+    const char *priv = FIXTURE_KEY, *pub = FIXTURE_PUB;
+    char *priv_pem = slurp(priv), *pub_pem = slurp(pub);
+    if (!priv_pem || !pub_pem) {
+        printf("  FAIL the test-only signing key is not readable at %s / %s\n", priv, pub);
+        printf("test_scope_install_e2e: %d passed, %d failed\n", s_pass, s_fail + 1);
+        return 1;
+    }
+
+    /* The store: the key the token names, learned the way the device learns one. */
+    hb_config_set_str("trust.pem", "");
+    check("the key is offered to the store", hb_trust_offer(KEY_ID, pub_pem, true) == HB_OK);
+    const hb_pubkey_t *keys[4];
+    const size_t nk = hb_crypto_keys(keys, 4);
+    check("and the verifier reads it back out of the store", nk >= 1 && keys[0] && keys[0]->key_id == KEY_ID);
+
+    uint8_t blob[HB_TOKEN_MAX_LEN];
+    size_t siglen = 0;
+    const size_t n = mint(blob, KEY_ID, priv_pem, &siglen);
+    check("a token was minted and signed", n > HB_TOKEN_HDR_LEN + 2 && siglen > 8);
+
+    /* 1. Accepted. */
+    const char *path = "/tmp/hb-e2e-token.bin";
+    check("the token file was written", write_file(path, blob, n));
+    const hb_result_t r = hb_scope_install_token_file(path);
+    check("a token signed by a key the store holds installs", r == HB_OK);
+    check("and the scope is confirmed", hb_scope_confirmed());
+    const hb_scope_t *sc = hb_scope_current();
+    check("and the scope carries the token's own target", sc && strcmp(sc->cidr, "192.168.1.0/24") == 0);
+    hb_scope_end();
+
+    /* 2. One byte of the signature changed. */
+    uint8_t bad[HB_TOKEN_MAX_LEN];
+    memcpy(bad, blob, n);
+    bad[HB_TOKEN_HDR_LEN + 2 + 4] ^= 0x01u;
+    check("the altered token file was written", write_file(path, bad, n));
+    check("a token with a changed signature is refused", hb_scope_install_token_file(path) != HB_OK);
+    check("and the scope stays unconfirmed", !hb_scope_confirmed());
+
+    /* 3. A key id the store does not hold. */
+    size_t siglen2 = 0;
+    const size_t n2 = mint(bad, 99u, priv_pem, &siglen2);
+    check("a token naming an unknown key was minted", n2 > HB_TOKEN_HDR_LEN + 2);
+    check("the unknown-key token file was written", write_file(path, bad, n2));
+    check("a token naming a key the store does not hold is refused", hb_scope_install_token_file(path) != HB_OK);
+    check("and the scope stays unconfirmed", !hb_scope_confirmed());
+    check("and the refusal names the key, not the signature",
+          strstr(hb_scope_last_refusal(), "key") != NULL);
+
+    remove(path);
+    free(priv_pem); free(pub_pem);
+    printf("test_scope_install_e2e: %d passed, %d failed\n", s_pass, s_fail);
+    return s_fail ? 1 : 0;
+}
