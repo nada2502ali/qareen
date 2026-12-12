@@ -97,6 +97,31 @@ def ensure_mint():
     return True
 
 
+def provision():
+    """The precondition every granted case needs: an image this device can verify.
+
+    A drive is refused before the scope-token decision if the device cannot check the image it booted, so on a harness
+    with no image every granted case reported a verdict about the token decision it had never reached - seven sentences
+    that read as token failures and were the precondition missing. The fixture already exists for the strip-owner gate
+    (host/tools/manifest_fixture.py: an ECDSA P-256 test key, a deterministic image, the canonical manifest and its DER
+    signature), and main_render.c's seed_trust plants the public key when HB_FIXTURE_TRUST_PEM is set, so the real
+    evaluation and the real verify run over bytes the fixture only placed. One fixture, reused, rather than a second one
+    that would drift from it.
+    """
+    root = os.path.join(tempfile.gettempdir(), "hb-applayer-provisioned")
+    subprocess.run(["rm", "-rf", root], check=False)
+    plan = subprocess.run([sys.executable, os.path.join(HERE, "..", "tools", "manifest_fixture.py"),
+                           "--root", root, "--target", "t-deck"], capture_output=True, text=True)
+    prov = {}
+    for ln in plan.stdout.splitlines():
+        if "=" in ln:
+            k, v = ln.split("=", 1)
+            prov[k.strip()] = v.strip()
+    if not prov:
+        print("FAIL the image fixture produced nothing: %s%s" % (plan.stdout[-400:], plan.stderr[-400:]))
+    return prov
+
+
 def mint(spec):
     """Mint a token that verifies on the device's own path. Fails the run if it cannot."""
     effects, cap = spec
@@ -109,9 +134,13 @@ def mint(spec):
     return out
 
 
+PROV = {}
+
+
 def run(case):
     binary = RENDER_CRYPTO if case["build"] == "render-crypto" else RENDER
     e = dict(os.environ)
+    e.update(PROV)
     e.update(case["env"])
     tok = None
     if case["token"]:
@@ -142,12 +171,22 @@ def field(line, name):
     return m.group(1) if m else None
 
 
+# The sentences the gate says when it could not get as far as the decision a case is about. A case that reaches one of
+# these has not tested its subject: it must say so in its own words, not report the precondition's failure as a verdict
+# about the token decision (seven sentences did exactly that, and the chain hid them for as long as it did).
+PRECONDITION = ("refused: this device could not check the image", "refused: the manifest disowns this image",
+                "refused: no manifest on this device")
+
+
 def main():
+    global PROV
     failures = checks = 0
+    PROV = provision()
     if any(c["token"] for c in CASES) and not ensure_mint():
         return 1
     for case in CASES:
         name = case["name"]
+        _precondition_checked = False
         got, raw, token_line = run(case)
         if case["token"]:
             # A token that did not install would make the granted-drive case assert the
@@ -163,6 +202,20 @@ def main():
             failures += 1
             continue
         before, afters = got
+        # The precondition, as its own check and before any verdict about the subject: if the gate could not get past
+        # the image it is not reporting on the token decision at all.
+        for i, a in enumerate(afters):
+            foot = (field(a, "footer") or "").lower()
+            if any(foot.startswith(pre) for pre in PRECONDITION):
+                checks += 1
+                print("FAIL %s: precondition not met before press %d - %r. The harness could not present an image this "
+                      "device verifies, so this case never reached the %s it is about"
+                      % (name, i + 1, field(a, "footer"), "decision" if case["token"] else "behaviour"))
+                failures += 1
+                _precondition_checked = True
+                break
+        if _precondition_checked:
+            continue
         for i, want in enumerate(case["states"]):
             checks += 1
             if field(afters[i], "state") != want:
