@@ -1,9 +1,11 @@
 <img src="assets/banner.png" alt="Qareen: a horned ghost lit in green above a band of circuit traces, the word Qareen and the line portable security platform" width="100%">
 
 <p align="center">
-  <a href="https://github.com/nada2502ali/qareen/actions/workflows/build.yml"><img src="https://github.com/nada2502ali/qareen/actions/workflows/build.yml/badge.svg" alt="build workflow status"></a>
-  <a href="https://github.com/nada2502ali/qareen/actions/workflows/gates.yml"><img src="https://github.com/nada2502ali/qareen/actions/workflows/gates.yml/badge.svg" alt="gates workflow status"></a>
+  <a href="https://github.com/nada2502ali/qareen/actions/workflows/gates.yml"><img src="https://github.com/nada2502ali/qareen/actions/workflows/gates.yml/badge.svg" alt="the gate set, on every push to main"></a>
+  <a href="https://github.com/nada2502ali/qareen/actions/workflows/build.yml"><img src="https://github.com/nada2502ali/qareen/actions/workflows/build.yml/badge.svg" alt="the firmware build, on a release tag"></a>
 </p>
+
+<p align="center"><sub>The first badge is the gate set, which runs on every push to main and builds the firmware in its device-build job. The second is the firmware build, which runs only when a release tag is cut, so it reads "no status" between releases.</sub></p>
 
 <p align="center"><sub>Four of the gates are quarantined rather than passing when their rows are red: editing (Q726), citations (Q742), negative-controls-a and negative-controls-b (Q747). All four have been parked since 2026-12-11, so a green gates badge does not mean every gate passed.</sub></p>
 

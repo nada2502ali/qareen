@@ -72,6 +72,19 @@ def main():
     ok(want in words, "the README sentence does not say %r for %d quarantined gates; it reads %r"
        % (want, len(quarantine), line[:160]))
 
+    # The sentence under the badges describes two badges in order, so the order is part of the claim: the first badge is
+    # the one that moves on every push, and a reader who is told "the first badge is the gate set" must find it there.
+    badges = re.findall(r"actions/workflows/([A-Za-z0-9_.-]+)/badge\.svg", readme)
+    ok(len(badges) >= 2, "README.md carries %d badge(s); the sentence under them describes two" % len(badges))
+    if len(badges) >= 2:
+        ok(badges[0] == "gates.yml",
+           "the first badge points at %r and the sentence calls the first badge the gate set" % badges[0])
+        ok(badges[1] == "build.yml",
+           "the second badge points at %r and the sentence calls the second badge the firmware build" % badges[1])
+        for b in badges[:2]:
+            ok((ROOT / ".github" / "workflows" / b).exists(),
+               "README.md points a badge at %r and no such workflow exists" % b)
+
     # And the same three in the table a reader reaches when they want the conditions.
     gates = GATES.read_text()
     ok("## Quarantined gates" in gates, "docs/GATES.md has no section recording the quarantined gates")
