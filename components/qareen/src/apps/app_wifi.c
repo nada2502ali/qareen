@@ -52,6 +52,11 @@ static size_t s_view_n;
  * one: a refusal that ends in dots looks like it said something, and a panel whose sentence does not fit prints the
  * short form instead (item 9b, decision 2026-12-12). */
 static char s_refuse_wide[64];
+/* Precedence, defined rather than raced: every press that answers a person bumps s_press_seq, and a refusal records the
+ * sequence it was recorded under. tick() draws the refusal only when no press has answered since - so the press that
+ * started the scan is overruled by the refusal it produced, and a press that answers after the refusal wins. One rule,
+ * two writers, no ordering to get lucky about. */
+static volatile unsigned s_press_seq, s_refuse_seq;
 /* The short form names the holder, not the fact: "radio busy" tells a person it cannot, "held by defense" tells them
  * what to do about it. Dynamic for the same reason the wide form is - the owner is the app that has the radio. */
 static char s_refuse_narrow[40];
@@ -106,9 +111,7 @@ static const char *const AUTO_NAME[] = { "off", "15 s", "60 s" };
 
 static void say(const char *text, uint32_t color)
 {
-    /* A press that answers answers last: a refusal a scan recorded and tick() has not drawn yet must not land on top
-     * of the sentence this press just put there. The newest answer is the one on the glass. */
-    s_refuse_pending = false;
+    s_press_seq++;
     hb_appbox_set_footer(s_box, text, color);
 }
 
@@ -200,6 +203,7 @@ static void work(void *arg)
          * it. The work runs on a task and the footer is a widget, so the task records what happened and tick(), which
          * is the UI thread, draws it. */
         s_refuse_pending = true;
+        s_refuse_seq = s_press_seq;
         s_dirty = true;
         s_busy = false;
         s_completed = true;
@@ -328,7 +332,7 @@ static void poll_cb(lv_timer_t *t)
     }
     if (s_dirty) { s_dirty = false; refresh(); }
     /* Drawn here rather than from the scan task: the footer is a widget and the task is not the UI thread. */
-    if (s_refuse_pending) {
+    if (s_refuse_pending && s_refuse_seq == s_press_seq) {
         s_refuse_pending = false;
         if (s_box) {
             hb_appbox_footer2(s_box, s_refuse_wide,
@@ -343,7 +347,6 @@ static void scan_cb(lv_event_t *e)
 {
     (void)e;
     if (s_busy) { say("scan already running", HB_C_WARN); return; }
-    s_refuse_pending = false;
     s_busy = true;
     char b[64];
     snprintf(b, sizeof(b), "scanning for %u s", DWELL_MS[s_dwell] / 1000);
