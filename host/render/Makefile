@@ -54,7 +54,10 @@ lvgl-archive: render
 	@rm -f $(LVGL_ARCHIVE)
 	ar rcs $(LVGL_ARCHIVE) $(LVGL_OBJ)
 
-render: $(OBJ) $(TREE_SRC) $(GEN_DIR)/hb_build.h
+# Both binaries, because several gates read whichever of the two exists and they prefer render-crypto: a tree where
+# `make render` left render-crypto from an older source reads red on gates that are looking at a stale picture, and the
+# reading then depends on which command somebody happened to run last. One command, one fresh pair.
+render: render-crypto $(OBJ) $(TREE_SRC) $(GEN_DIR)/hb_build.h
 	$(CC) -o render $(OBJ) -lm
 
 # The same harness with AddressSanitizer, in objects of its own. A crash hunt without one costs a run per guess, and the
