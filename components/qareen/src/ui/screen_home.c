@@ -3,6 +3,7 @@
 #include "hb_toolkit.h"
 #include "hb_theme.h"
 #include "hb_app.h"
+#include "hb_apps.h"
 #include "hb_sys.h"
 #include "hb_widgets.h"
 #include "hb_icons_sheet.h"
@@ -725,6 +726,11 @@ void hb_sheet_page_foot(hb_sheet_page_t *pg, const char *const *acts, const uint
         if (sum > pad && sum < limit) lv_obj_set_height(pg->body, (lv_coord_t)sum);
     }
     hb_sheet_footer_back(pg->page, pg->w, (int16_t)(pg->h - hb_sheet_foot_h()), acts, cols, n, hb_font_for_cell(7));
+    /* The region is instrumented once, in the same place for both page families: the sheet body is the body the probe
+     * reads, so a driven line can say what the body did on this page and how much of it sits below the fold. Without
+     * this the sheet pages were the one family the harness could not measure - the launcher and Settings hid hundreds of
+     * pixels and no line in any record said so. See docs/DESIGN/SCROLL-REGION.md. */
+    hb_app_measure_overflow(pg->body);
 }
 
 lv_obj_t *hb_sheet_section(lv_obj_t *body, const char *t)
