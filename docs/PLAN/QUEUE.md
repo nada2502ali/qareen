@@ -2,7 +2,7 @@
 
 **Which question this answers:** what to do next, and why in that order. The roadmap is `docs/PLAN/MASTER.md`; `docs/PLAN/QUEUE-FOUR-PHASES.md` is a record of the replaced ordering.
 
-80 items: 46 closed, 2 partly done, 32 open, counted from the **State:** line on each item below, at 6e37516f.
+81 items: 46 closed, 2 partly done, 33 open, counted from the **State:** line on each item below, at d5fc2256.
 
 Register: generated from the ledger under `docs/AUDIT` by `gen_register.py`, and `check_register.py` refuses a hand
 edit to it. Its counts are the ledger's and are not these. The two sets are different things and are not added
@@ -1326,3 +1326,19 @@ and exits non-zero when a shared file has added lines the branch has not seen an
 ported, or superseded with the reason. With its negative control: a plant that drops one line from a branch's copy of
 one file makes the check fail naming that file and that line, and restoring the line makes it pass. A check that only
 prints a table is a report, and the queue has enough of those.
+
+**80. A frame can hold two texts in one space and the sweep reads zero failed.** `tree` **State:** open. Found while
+porting Q834's refusal notice onto the sheet page. The strip was drawn at the content area's origin and the page's head
+is drawn inside that area, so on `t-display-s3` the sentence covered the title, and after it was moved the body's own
+first rows - `CONSOLE PIN` and `4 digits, on device` - were legible through it. On `cardputer` the short form and the
+`CONSOLE PIN` label occupied the same pixels. The sweep over those frames read "315 frames, 0 failed".
+
+The reason it could: the layout rules measure a row's label against the row's box, and a band against the panel's
+capacity, and a page against its budget. Nothing on the frame compares one object's box with another's. Two texts in
+one space is a defect a person sees in a second and no rule in the set can see at all, which makes it the shape of
+defect that a green sweep is worst at.
+
+*What it closes on:* a rule that reads the rectangles the frame record already carries and fails when two text objects
+overlap on the glass, naming both objects and the rectangle they share. With its negative control: a plant that draws
+one label over another makes the rule fail naming both, and the frame it was planted from passes when the plant is
+removed. A rule that only reports overlaps is a report; this one has to be a gate line in `GATES`.
