@@ -360,7 +360,16 @@ static void page_fill(void)
     int16_t pick_y = (int16_t)(out_top + tx_bottom + 2);
     const int16_t pick_limit = (int16_t)((types ? field_y - 2 : foot_y - 2) - pick_h);
     if (pick_y > pick_limit) pick_y = pick_limit;
-    lv_obj_t *pick = lv_obj_create(s_page);
+    /* The pick row is the rotary path. On a board that types it is a second control saying the gesture the field
+     * already carries, and its prompt is drawn where the transcript's lines are - the frame after a typed command
+     * showed the two texts in one space. It is built only where the turn is the control. */
+    lv_obj_t *pick = types ? NULL : lv_obj_create(s_page);
+    if (!pick) {
+        const char *acts[3] = { hb_sheet_back_word(), "PRESS RUN", "TURN CMD" };
+        const uint32_t cols[3] = { HB_C_TXT2, HB_C_BLUE, HB_C_TXT2 };
+        hb_sheet_footer_back(s_page, W, foot_y, acts, cols, 3, df);
+        return;
+    }
     lv_obj_remove_style_all(pick);
     lv_obj_set_size(pick, (lv_coord_t)(W - 2 * M), pick_h);
     lv_obj_set_pos(pick, M, pick_y);
