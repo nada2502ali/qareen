@@ -828,7 +828,7 @@ static int hb_app_body_below_px(lv_obj_t *body)
     return below > 0 ? (int)below : 0;
 }
 
-void hb_app_measure_overflow(lv_obj_t *container)
+static void measure_overflow(lv_obj_t *container, bool reach)
 {
     if (!container) return;
     track_body(container);
@@ -851,9 +851,17 @@ void hb_app_measure_overflow(lv_obj_t *container)
     s_hidden_px = hb_app_body_below_px(container);
     s_rows_drawn = (int)fit;
     s_rows_total = (int)vis;
+    if (!reach) return;
     body_make_reachable(container);
     page_actions_join(container);
 }
+
+/* Q611: the same measurement, with the reachability left to the page. The sheet's body is measured at the foot of every
+ * page, and on Settings the ring belongs to the rows (Q707): handing the body the focus there scrolled it under the
+ * person and cut the section label at the fold to 2 px, which T3 read on three t-deck frames. A page that wants the body
+ * focusable asks for it; measuring a page must not move it. */
+void hb_app_measure_overflow_only(lv_obj_t *container) { measure_overflow(container, false); }
+void hb_app_measure_overflow(lv_obj_t *container) { measure_overflow(container, true); }
 
 /* Q614: the page's body is the thing a press scrolls, so it has to be the focused object once the page is built. A page
  * builds its header, its body and its bar in an order of its own choosing, and one of them can take the focus after the

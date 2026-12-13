@@ -730,7 +730,7 @@ void hb_sheet_page_foot(hb_sheet_page_t *pg, const char *const *acts, const uint
      * reads, so a driven line can say what the body did on this page and how much of it sits below the fold. Without
      * this the sheet pages were the one family the harness could not measure - the launcher and Settings hid hundreds of
      * pixels and no line in any record said so. See docs/DESIGN/SCROLL-REGION.md. */
-    hb_app_measure_overflow(pg->body);
+    hb_app_measure_overflow_only(pg->body);
 }
 
 lv_obj_t *hb_sheet_section(lv_obj_t *body, const char *t)
