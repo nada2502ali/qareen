@@ -2,7 +2,7 @@
 
 **Which question this answers:** what to do next, and why in that order. The roadmap is `docs/PLAN/MASTER.md`; `docs/PLAN/QUEUE-FOUR-PHASES.md` is a record of the replaced ordering.
 
-75 items: 45 closed, 2 partly done, 28 open, counted from the **State:** line on each item below, at 25ed5a71.
+75 items: 45 closed, 2 partly done, 28 open, counted from the **State:** line on each item below, at ae319e9f.
 
 Register: generated from the ledger under `docs/AUDIT` by `gen_register.py`, and `check_register.py` refuses a hand
 edit to it. Its counts are the ledger's and are not these. The two sets are different things and are not added
@@ -1205,7 +1205,7 @@ records, NOT RUNs 54 for too few rows, and reports **93 entries** - every one of
 16 px of ink, on 36 pages across the boards (mission, wifi, defense). That is a real band on the glass and it is what is
 left of this item: fix the object that gives that label two lines of height for one line of text, then wire check_bands
 as a gate (it is red on the tree today, so it cannot be wired before the fix and must not be quarantined around it).
-The fix is planned in `docs/PLAN/ITEM-45.md`: the axes text decided once in the budget, the band height following
+The fix is planned in `docs/ITEM-45.md`: the axes text decided once in the budget, the band height following
 that answer, and one re-take against the measured width if the layout disagrees - at most once, with a second
 mismatch a named failure. E4's frames stay as the regression beside the 21 px control.
 
