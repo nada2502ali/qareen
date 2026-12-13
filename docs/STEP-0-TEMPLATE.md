@@ -1,0 +1,46 @@
+# Step 0: the page template, and the one rule that holds it off main
+
+**State:** the branch exists on the remote (`ui/sheet-page-template` at `9c0d4624`) and does not merge into main. The
+plan's own rule is that it lands when the fold rule is green on every board, and it is not: twelve frames fail one rule,
+on three boards.
+
+## What the branch holds
+
+`git diff --stat main...ui/sheet-page-template`: 62 files, 2153 insertions, 805 deletions. The page template itself is in
+`host/render/main_render.c` (+617), with `host/render/check_sheet.py` new (+113), the sheet's own `screens.ts` and
+`style.css` corrected (+424/+2), `sweep.sh` (+7) and `stubs.c` (+3). Its three commits are Q715's: the body region's
+height rounded from its top padding so the last whole row ends on its own edge, one row of headroom so the row that would
+end on the fold is never the one it cuts, and the on-row fill and lit check so a switch shows its state once.
+
+## The rule that fails, measured
+
+Reproduced on the branch in this tree at `9c0d4624`: `make -s render`, then `make -s sweep HB_OUT_DIR=...` gives
+**315 frames, 12 failed**, and every one of the twelve is the same rule and the same row:
+
+    07-settings: T3: 'NFC reader' visible 6px is not whole 9px lines
+
+Twelve frames: 07-settings, 07-settings-cardfull and 07-settings-nostorage on t-display-s3, t-embed and
+t-embed-cc1101, plus lockset-done on t-display-s3. So it is not one board - it is the settings page on the three
+boards that are not the widest, and the row that ends on the fold is the NFC reader row, cut at 6 px of a 9 px line.
+
+T3 is the rule that says a visible part of a row is a whole number of line boxes: a row cut by the fold shows 6 px of a
+9 px line, which reads as a smeared half-glyph rather than as "there is more below". The branch's own second commit was
+written for exactly this and does not reach it on these three boards.
+
+## What closes it
+
+The template's body region must end on a row boundary on every board whose panel is shorter than the content - the same
+invariant the branch's `Q715` commits describe, applied where the body height is rounded, not at the one row that
+happens to land on the fold. The proof is the sweep's own line: 0 failed of 315 with T3 declared and emitted, on all five
+boards with a panel. The frame is the second proof, and the row's exception list in `check_layout` is not a place to put
+this: a named exception here would excuse every page converted through the template.
+
+## How to work it
+
+1. `git checkout ui/sheet-page-template` in this tree (the build is not worktree-friendly: `make -s render` in a
+   `git worktree` fails on "No rule to make target '../../.git/HEAD'", which the stamp rule needs - a second small defect
+   worth a row of its own).
+2. `cd host/render && make -s render && make -s sweep HB_OUT_DIR=/tmp/tpls`, then read the T3 lines.
+3. The body height is rounded in the template's own builder; find where, and round to the line box rather than to the
+   padding, so the last visible row is whole on every panel.
+4. Back to main, and land the branch only when the sweep reads 0 failed.
