@@ -20,6 +20,12 @@ Adding a row takes three commits, not two, and the refusal in the middle is not 
      from the rows, committed;
   3. docs/REGISTER.md and docs/AUDIT/MANIFEST.txt, written here and committed.
 
+Quote the numbers from this generator, never from a file you counted yourself. Every report this audit produced on the
+morning of 2026-12-13 carried "1 untracked" because that figure was read off the baseline file's line count, while the
+register's own count was 137 - one number, two readings, and the wrong one quoted for hours. And a count that changes
+between two reports with no stated cause is itself a finding: say what moved it, or say you do not know. A number that
+drifts while nobody asks why is the same defect as a check that cannot fail, one layer up.
+
 The script rewrites that header before it checks whether the tree is clean, so on the
 run after step 1 it refuses with "dirty tree: register-open.txt" and the file it names
 is the header line it just corrected. Read the refusal as step 2, commit that line, and
