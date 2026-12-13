@@ -4351,3 +4351,6 @@ immediately by another - a fix to a red - the second waits for the first's run.
 **What not to do.** Do not widen `check_verdicts` to accept a missing run, and do not re-push to "clear" a red it
 reports: the missing verdicts age out of the window the checker reads as new commits arrive, and the gate stays as
 strict as it is. A gate whose answer can be changed by pushing again is a gate that measures the pushing.
+
+**The consequence, measured 2026-12-14.** Five commits pushed before this rule existed (0c5ab3e1, 54bae04e, 754ee6c4, fb6ab5ab, 6ca2fb9a) carry no `device-build` run, and `verdicts` reads the last twenty commits on main, so it is red at every head until those five leave the window - seventeen more pushes. That red is a debt about the history, not a defect in the head: no head could have been green while they sit there. Q847 carries the design that would end it, and it is not to be touched while the window is dirty.
+
