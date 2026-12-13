@@ -796,6 +796,15 @@ typedef struct {
 
 static const char *s_axes_full;   // the words
 static const char *s_axes_fold;   // the abbreviations, used only when they fit and the words do not
+/* Item 45: one decision, one answer. s_axes_chosen is what the band draws, decided in the budget from the same
+ * arithmetic that sizes the rows, so the words and the height come from one answer instead of two. The draw path
+ * decides nothing; where the measured width or the rows disagree with the budget it corrects the decision ONCE
+ * (s_axes_corrected, cleared when the words change), and a disagreement that survives that is a named failure rather
+ * than another pass. */
+static const char *s_axes_chosen;
+static bool s_axes_corrected;
+static bool s_axes_correcting;
+static bool s_axes_force_fold;
 
 /* The rows the axes line needs at the width the panel actually offers. Measured,
  * not assumed: the same words need one row on a 320 px panel, two on a 240 px
@@ -875,9 +884,25 @@ static page_budget_t page_budget(bool actions_used)
             const int32_t fr = axes_rows_needed(s_axes_fold);
             if (fr <= axes_cap) { b.axes_folded = true; r = fr; }
         }
+        /* Item 45: the width the row will give the label is part of the same decision as the rows. Before this the
+         * budget sized the band from the FULL words and the draw path then folded to the short ones because they were
+         * laid out narrower than the estimate - a two-row band holding one row of ink, on 36 pages. The estimate is the
+         * same three constants axes_rows_needed wraps against, so the words and the height come from one answer. */
+        if (!b.axes_folded && s_axes_fold && s_axes_fold[0]) {
+            const int32_t avail_w = (int32_t)lv_display_get_horizontal_resolution(NULL)
+                                    - 2 * HB_AXES_PAD_H - HB_AXES_GAP - HB_AXES_SPACER_W;
+            lv_point_t nat;
+            lv_txt_get_size(&nat, s_axes_full, hb_fonts()->f_xs, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+            if (avail_w > 0 && nat.x > avail_w) {
+                b.axes_folded = true;
+                r = axes_rows_needed(s_axes_fold);
+            }
+        }
         b.axes_rows = r > axes_cap ? axes_cap : r;
+        s_axes_chosen = b.axes_folded ? s_axes_fold : s_axes_full;
     } else {
         b.axes_rows = 0;
+        s_axes_chosen = s_axes_full;
     }
     b.header   = (v == HDR_NONE) ? 0 : header_metrics(v, b.axes_rows).total;
     b.activity_lines = HB_ACTIVITY_LINES_MAX;
@@ -1085,6 +1110,8 @@ static const char *s_axes_want = "";
 const char *hb_ui_app_axes_want(void) { return s_axes_want; }
 
 
+static void header_apply(const page_budget_t *b);   /* item 45: the correction re-derives the band's heights */
+
 static void axes_draw(int32_t rows)
 {
     if (!s_app_axes) return;
@@ -1106,15 +1133,49 @@ static void axes_draw(int32_t rows)
     const int32_t drawn_w = (laid.x2 > laid.x1) ? (int32_t)(laid.x2 - laid.x1 + 1) : 0;
     const int32_t asked = (int32_t)lv_obj_get_width(s_app_axes);
     const int32_t have = (drawn_w > 0 && drawn_w < asked) ? drawn_w : asked;
+    /* Item 45: the decision was taken in the budget and this path draws it. What is left here is what the budget cannot
+     * know - the width the label was laid out in and the rows it actually got - and it is used once, to correct the
+     * decision. Three facts decide it, all measured here:
+     *   rows == 0     the give-up order took the line away on this panel, and the label is drawn in the row it built
+     *                 anyway: the short words are the only honest answer, and the full ones come back dotted (E4).
+     *   need > rows   the words do not fit the rows they were given: fold, and the band follows the fold.
+     *   need < rows   the words need fewer rows than the band reserved: the band is taller than its ink, which is this
+     *                 item, so the band gives the difference back to the content region. */
+    const int32_t lh = hb_fonts()->f_xs->line_height;
+    const char *want = s_axes_chosen ? s_axes_chosen : s_axes_full_buf;
     lv_point_t nat;
-    lv_txt_get_size(&nat, s_axes_full_buf, hb_fonts()->f_xs, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-    const bool width_ok = have <= 0 || nat.x <= have;
-    const bool full_fits = width_ok && axes_rows_needed(s_axes_full_buf) <= rows;
-    /* A header that gave the line no rows still draws the label in the row it built - rows is a budget number, not the
-     * box - so a fold that fits the width is the honest choice there too. Without this the full words were chosen and
-     * drawn shortened, and the band ended "CONFIR..." in the one place the verdict appears. */
-    const bool fold_fits = s_axes_fold_buf[0] && (rows <= 0 || axes_rows_needed(s_axes_fold_buf) <= rows);
-    const char *t = (!full_fits && fold_fits) ? s_axes_fold_buf : s_axes_full_buf;
+    lv_txt_get_size(&nat, want, hb_fonts()->f_xs, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    int32_t need = rows;
+    if (have > 0) {
+        lv_point_t sz;
+        lv_txt_get_size(&sz, want, hb_fonts()->f_xs, 0, 0, have, LV_TEXT_FLAG_NONE);
+        need = (sz.y + lh - 1) / lh;
+        if (need < 1) need = 1;
+    }
+    if (rows <= 0 && s_axes_fold_buf[0] && want != s_axes_fold_buf) {
+        want = s_axes_fold_buf;   /* no rows for the line: the short words, and no dot */
+        need = 1;
+    } else if (need > rows && !s_axes_force_fold && s_axes_fold_buf[0] && want != s_axes_fold_buf) {
+        s_axes_force_fold = true;
+        s_axes_corrected = true;
+        s_axes_correcting = true;
+        const page_budget_t nb = page_budget(cur_actions_used());
+        header_apply(&nb);
+        if (s_app_workspace && nb.content > 0) lv_obj_set_height(s_app_workspace, (lv_coord_t)nb.content);
+        s_axes_correcting = false;
+        want = s_axes_chosen ? s_axes_chosen : s_axes_fold_buf;
+    } else if (need < rows && !s_axes_correcting && rows > 0) {
+        const lv_coord_t give = (lv_coord_t)((rows - need) * lh);
+        if (s_app_axes) lv_obj_set_height(s_app_axes, (lv_coord_t)(need * lh));
+        if (s_hdr_axrow) lv_obj_set_height(s_hdr_axrow, (lv_coord_t)(need * lh));
+        if (s_app_header) lv_obj_set_height(s_app_header, (lv_coord_t)(lv_obj_get_height(s_app_header) - give));
+        if (s_app_workspace) lv_obj_set_height(s_app_workspace, (lv_coord_t)(lv_obj_get_height(s_app_workspace) + give));
+        lv_obj_update_layout(s_app);
+    } else if (need > rows && s_axes_force_fold && !s_axes_correcting) {
+        hb_log_write(HB_LOG_WARN, "axes", "the band's words do not fit the row after one correction: %d row(s) "
+                     "needed, %d given, %d px wide", (int)need, (int)rows, (int)have);
+    }
+    const char *t = want;
     s_axes_want = t;
     if (strcmp(lv_label_get_text(s_app_axes), t) == 0) return;
     lv_label_set_text(s_app_axes, t);
@@ -1199,6 +1260,8 @@ const char *hb_ui_refusal_sentence(hb_result_t r)
 static void set_axes_line(const hb_claim_t *cl)
 {
     if (!s_app_axes) return;
+    s_axes_corrected = false;
+    s_axes_force_fold = false;
     if (!cl) {
         snprintf(s_axes_full_buf, sizeof s_axes_full_buf, "NO CAPABILITY CLAIM");
         snprintf(s_axes_fold_buf, sizeof s_axes_fold_buf, "NO CLAIM");
