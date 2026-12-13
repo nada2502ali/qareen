@@ -4331,3 +4331,23 @@ The general rule, for every instrument in this tree: a limit on how much an inst
 on what can be known. A cap reserves space for the line that describes the measurement, or it is a way of hiding the
 reading while appearing to report it. Same family as the truncated site list and the four-marker annotation that started
 the day.
+
+## D142 - a push is one push: a queued run is dropped when a newer one enters the same group
+
+**What happens.** GitHub keeps one queued run per concurrency group and drops the queued one when a newer run enters the
+group. `cancel-in-progress: false` does not prevent it: it stops a *running* job from being cancelled, not a *queued*
+one from being replaced. So five pushes in ten minutes leave commits with no run at all, and a commit with no run was
+never measured - which is the exact silence `check_verdicts` exists to catch, and why it counts a missing
+`device-build` run as a failure rather than a blank.
+
+**Measured on 2026-12-13.** Five commits on main from a burst of pushes carried no `device-build` run at all -
+`6ca2fb9a`, `fb6ab5ab`, `754ee6c4`, `54bae04e`, `0c5ab3e1` - while the commits on either side of them did. The host
+job was red for it, and the gate was right: the tree was fine and the record was not.
+
+**What to do instead.** One push, then wait for that commit's run to conclude and read its verdict, then the next
+push. A batch of commits that belong together goes in one push rather than several. When a push has to be followed
+immediately by another - a fix to a red - the second waits for the first's run.
+
+**What not to do.** Do not widen `check_verdicts` to accept a missing run, and do not re-push to "clear" a red it
+reports: the missing verdicts age out of the window the checker reads as new commits arrive, and the gate stays as
+strict as it is. A gate whose answer can be changed by pushing again is a gate that measures the pushing.
