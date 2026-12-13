@@ -927,7 +927,9 @@ static void page_hidden_walk(lv_obj_t *o, lv_obj_t *top, int *lost, int *reach, 
                     *lost += over;
                     *unproved += 1;
                 }
-                lv_obj_scroll_by(sc, 0, y0 - lv_obj_get_scroll_y(sc), LV_ANIM_OFF);
+                /* Restore by absolute offset, not by a delta: a delta is applied against a scroll the layout may have
+                 * already clamped, and a frame drawn after this walk must show the page where it found it. */
+                lv_obj_scroll_to_y(sc, y0, LV_ANIM_OFF);
                 lv_obj_update_layout(sc);
             }
         }
