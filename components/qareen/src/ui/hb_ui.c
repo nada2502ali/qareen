@@ -1889,7 +1889,6 @@ void hb_ui_boot(void)
 }
 
 void hb_ui_tick(void) { tick_cb(NULL); }
-void hb_ui_settings_notice(const char *text);
 
 /* Q834: the refusal note, pinned. It used to be the first child of the scrolling page, so a person who had scrolled to
  * the management card and pressed a switch either saw the sentence (and lost their place) or kept their place (and never
