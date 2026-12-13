@@ -1,7 +1,9 @@
 # Item 45: the axes band, and the fix
 
-**State:** planned, not written. The measurement and the rule are in the tree (`host/render/check_bands.py`, red at 93
-entries); the fix below is not.
+**State:** closed at `1867a021`. The rule is `host/render/check_bands.py` (the `bands` gate) and the fix is in
+`components/qareen/src/ui/hb_ui.c`. After it: the sweep reads 350 frames 0 failed, the rule reads 0 bands over 315
+records (261 judged, 54 NOT RUN for population), and the suites read 83 of 83. The section below is the plan as it was
+written before the work; "Attempted and reverted" records the first try and why it broke E4.
 
 ## The defect, in two sentences
 
