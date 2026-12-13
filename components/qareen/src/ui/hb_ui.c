@@ -1944,12 +1944,23 @@ const char *hb_ui_settings_notice_text(void)
  * frame 07-settings-refused showed it covering "SETTINGS". The strip's top goes to the body's top, so it is on the
  * glass wherever the body has been scrolled to and the page is not pushed down, which is the same rule main's page
  * keeps with the strip above its scroller. */
-void hb_ui_settings_notice_at(lv_obj_t *anchor_obj, const char *text, const char *short_text)
+void hb_ui_settings_notice_at(lv_obj_t *anchor_obj, const char *text, const char *short_text, int band_h)
 {
     hb_ui_settings_notice(text, short_text);
-    if (!s_notice || !anchor_obj || lv_obj_has_flag(s_notice, LV_OBJ_FLAG_HIDDEN)) return;
+    if (!s_notice || !anchor_obj) return;
+    lv_obj_update_layout(s_notice);
+    /* The band is the notice's own space, so the sentence has to fit it: the long form is used when it fits, and the
+     * short form when it does not, rather than letting the strip grow into the body it is meant to leave alone. */
+    if (band_h > 0 && lv_obj_get_height(s_notice) > band_h && short_text && short_text[0]) {
+        lv_label_set_long_mode(s_notice_label, LV_LABEL_LONG_CLIP);
+        lv_obj_set_height(s_notice_label, band_h - 4);
+        lv_label_set_text(s_notice_label, short_text);
+        lv_obj_set_height(s_notice, band_h);
+        lv_obj_update_layout(s_notice);
+    }
     lv_obj_update_layout(anchor_obj);
-    lv_obj_align_to(s_notice, anchor_obj, LV_ALIGN_TOP_MID, 0, 0);
+    /* Its bottom on the body's top: the band above the body, not over it. */
+    lv_obj_align_to(s_notice, anchor_obj, LV_ALIGN_OUT_TOP_MID, 0, 0);
     lv_obj_move_foreground(s_notice);
 }
 

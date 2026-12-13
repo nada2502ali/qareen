@@ -284,7 +284,6 @@ void hb_screen_settings_build(lv_obj_t *parent)
     lv_obj_t *body = pg.body;
     /* Q834: the refusal is the pinned strip above the scroller, so it is on the glass wherever the page has been
      * scrolled to, and it does not push the page down. */
-    hb_ui_settings_notice_at(body, s_refuse[0] ? s_refuse : NULL, s_refuse_short[0] ? s_refuse_short : NULL);
 
     /* The two preferences the tree can back. The console PIN is the lock the whole device already uses; the log ring is
      * a fixed 160 entries, which is the fact the row prints. */
@@ -407,4 +406,15 @@ void hb_screen_settings_build(lv_obj_t *parent)
     const char *acts[3] = { hb_sheet_back_word(), "PRESS SET", hb_sheet_turn_word() };
     const uint32_t cols[3] = { HB_C_TXT2, HB_C_BLUE, HB_C_TXT2 };
     hb_sheet_page_foot(&pg, acts, cols, 3);
+    /* Q834: the notice gets its own band, reserved whether or not it says anything - an empty band when there is
+     * nothing to say - so a refusal never lands on the page the person is reading and the body never jumps by a row
+     * when one appears. The band is taken out of the body after the foot has measured it, because the foot's own
+     * height comes from the children the body holds. */
+    {
+        const int notice_band = 26;
+        lv_obj_set_y(body, lv_obj_get_y(body) + notice_band);
+        lv_obj_set_height(body, lv_obj_get_height(body) - notice_band);
+        hb_ui_settings_notice_at(body, s_refuse[0] ? s_refuse : NULL, s_refuse_short[0] ? s_refuse_short : NULL,
+                                 notice_band);
+    }
 }
