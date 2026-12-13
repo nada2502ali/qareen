@@ -1,4 +1,5 @@
 #include "hb_apps.h"
+#include "hb_widgets.h"
 #include "hb_config.h"
 #include "hb_perm.h"
 #include <stdio.h>
@@ -18,7 +19,12 @@ static void refresh(void)
     /* Q423: the mask is device-wide, in the words the settings page uses, so two surfaces cannot describe one mask
      * in two ways. This is copy that is true on its own account - "applies to every app" leaves out who holds the
      * grant - and it is what the check reads, not copy written to satisfy a grep. */
-    hb_app_row(s_body, "One mask for the whole device", "device-wide", HB_C_WARN);
+    /* Q423: the sentence the screen page uses, wrapped rather than set as a row - a row key of this length does not fit
+     * a 135 px panel, and the renderer refuses the frame rather than cutting it. */
+    lv_obj_t *w = hb_label(s_body, "One mask for the whole device: a grant here applies to every app.", HB_C_WARN,
+                           hb_font_for_cell(5));
+    lv_label_set_long_mode(w, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(w, lv_pct(100));
     hb_app_row(s_body, "Applies to", "every app", HB_C_WARN);
     hb_app_row(s_body, "Motion", hb_config_get_i32("motion", 1) ? "full" : "reduced", HB_C_TXT2);
     hb_app_row(s_body, "Theme", "specification 12.2", HB_C_TXT2);
