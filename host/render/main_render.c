@@ -642,6 +642,9 @@ static void manifest_add(const char *name)
             pclose(d);
         }
         fprintf(h, "tree %s%s\n", head[0] ? head : "unknown", dirty ? " dirty" : " clean");
+        /* Item 46: the time is NOT stamped here. The renderer's process clock is the harness's fake one - it answered
+         * 1970-01-01T14:07 for a frame drawn this morning - and a wrong timestamp is worse than none. The checker reads
+         * the time from the file system, which is the one clock the harness does not own. */
     }
     fclose(h);
 }
