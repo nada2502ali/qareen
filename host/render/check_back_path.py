@@ -91,15 +91,20 @@ for b in boards():
     if fx is None:
         sys.exit(1)
     fixture[b] = fx
+    # One directory per board. Five boards in one flat directory meant each board's frames overwrote the last, and the
+    # reading loop below then read the last board's frame under each board's name - 85 rows that were 17 frames counted
+    # five times, which is a number about one board wearing five labels.
+    board_dir = OUT / b
+    board_dir.mkdir(parents=True, exist_ok=True)
     for a in apps():
-        env = dict(os.environ, HB_BOARD=b, HB_FAKE_APS="1", HB_ALLOW_DIRTY="1", HB_OUT_DIR=str(OUT), **fx)
+        env = dict(os.environ, HB_BOARD=b, HB_FAKE_APS="1", HB_ALLOW_DIRTY="1", HB_OUT_DIR=str(board_dir), **fx)
         r = subprocess.run([BIN, "app", a], env=env, capture_output=True)
         if r.returncode:
             drawn_bad.append("%s %s: the renderer exited %d" % (b, a, r.returncode))
-framedir.describe(str(OUT))
+framedir.describe_set(str(OUT))
 for b in boards():
     for a in apps():
-        for p in sorted(glob.glob(os.path.join(str(OUT), "app-%s*.layout" % a))):
+        for p in sorted(glob.glob(os.path.join(str(OUT), b, "app-%s*.layout" % a))):
             if p.endswith(("-backfocus.layout", "-backpress.layout")):
                 continue
             d = json.load(open(p))
