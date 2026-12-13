@@ -154,11 +154,10 @@ not when the pages look right in a screenshot.
 
 **Step 0. The page template.** The head, the body region, the footer and the row primitives, written once
 and used by every page. Built and measured on one page, on the branch `ui/sheet-page-template` at
-`9c0d4624`, pushed to the remote so a reader can fetch and build it. It is not landed, because the sweep it must pass fails twelve frames, all of them on one rule and
-one row: 07-settings, 07-settings-cardfull and 07-settings-nostorage on t-display-s3, t-embed and t-embed-cc1101,
-plus lockset-done on t-display-s3, where the NFC reader row is cut at 6 px of a 9 px line (T3). It lands when
-that rule is green on every board, not before: a template that fails on three boards fails on every page
-converted through it.
+`9c0d4624`, and it landed on main at `ef87d528`, where the sweep reads 350 frames, 0 failed on the five boards
+that have a panel. The rule it failed before it landed was T3, the cut label: the body's height was rounded to a
+row pitch, the settings page's cards are three heights, so the fold cut a row on three boards. The body now ends
+on its last whole child, measured, and the twelve frames are green.
 *Depends on* nothing. *Proved by* the render sweep on five boards and the sheet comparator on the one page.
 
 **Step 1. The app pages, converted.** The sixteen app pages become fills against the template: which rows,
