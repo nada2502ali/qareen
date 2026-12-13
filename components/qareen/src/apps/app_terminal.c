@@ -382,7 +382,11 @@ static void page_fill(void)
         lv_obj_t *pl = hb_label(pick, s_prompt, HB_C_BLUE, df);
         /* Placed by the chip's own width rather than by a number: the first placement guessed 40 px and the two texts
          * drew in the same pixels, which the layout rule T11 caught on five boards. */
-        lv_obj_align_to(pl, cl, LV_ALIGN_OUT_RIGHT_MID, 4, 0);
+        /* On a panel too narrow for both, the chip is the control and the footer already says what a press does:
+         * the prompt beside it ran off the panel (T2, T4, T13 on t-display-s3), and a sentence that leaves the panel
+         * is not a sentence. */
+        if (W >= 240) lv_obj_align_to(pl, cl, LV_ALIGN_OUT_RIGHT_MID, 4, 0);
+        else lv_obj_add_flag(pl, LV_OBJ_FLAG_HIDDEN);
         s_pick = pl;
         lv_obj_add_event_cb(pick, pick_click_cb, LV_EVENT_CLICKED, NULL);
         lv_obj_add_event_cb(pick, pick_key_cb, LV_EVENT_KEY, NULL);
