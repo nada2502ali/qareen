@@ -286,6 +286,20 @@ int main(void)
     }
 
     {
+        /* Item 9b's third sentence: a body that fails prints the proof's own words. The fixture is the key the inbox
+         * does not have - the proof says "inbox/trust.pem is missing or empty, nothing replaced", which cannot coincide
+         * with the result's name, so the line tells the two paths apart. */
+        (void)console_says("unlock 1234");
+        /* The suite's own inbox has a key, so the failure needs the key gone: the fixture is the absence of the file,
+         * which is the state a device with no trust anchor is in. */
+        (void)remove("/tmp/hb-console-gate/inbox/trust.pem");
+        const char *nokey = console_says("trust replace 1 the fixture has no key");
+        printf("  (a failed body printed: %s", nokey[0] ? nokey : "(nothing)\n");
+        check("a failed body prints the proof's own sentence",
+              strstr(nokey, "inbox/trust.pem is missing or empty") != NULL, true);
+    }
+
+    {
         /* Copied, because console_says() answers from one static buffer: the second call overwrote the first and the
          * comparison below read the same sentence twice. */
         char said[1024];
