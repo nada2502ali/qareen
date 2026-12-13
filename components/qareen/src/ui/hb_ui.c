@@ -1703,6 +1703,8 @@ static void tick_cb(lv_timer_t *t)
     hb_status_bar_refresh(s_bar);
     hb_app_tick(200);
     if (s_cur_app[0]) hb_ui_activity_refresh();
+    /* Q834: the pinned refusal stops being news on its own, and one place decides when. */
+    if (s_cur_page == s_settings) hb_settings_notice_tick();
     if (s_ev_stale) {
         const uint32_t bits = s_ev_stale;
         s_ev_stale = 0;

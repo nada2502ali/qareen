@@ -102,12 +102,45 @@ static void add_perm(lv_obj_t *col, uint32_t bit)
  * authorisation, no record and no permission check, while the console refused the
  * same action without a token. They now run the same gated effect the console
  * runs, with the same body and the same read-back proof (Q09). */
+/* Q834: the refusal sentence, kept here so the pinned strip and the six-second expiry read one string. The gate's
+ * decision name is already a sentence beginning "refused:", so it is not given a second one on the way out. */
+static char s_refuse[128];
+/* Q834: the short form, for a panel where the long sentence would take a third of the glass. */
+static char s_refuse_short[96];
+/* Q834: when the sentence stops being news - six seconds, or the next tap that works. */
+static uint32_t s_refuse_until;
 static void run_gated(const char *source, hb_effect_body_fn body)
 {
     hb_gate_decision_t d = HB_GATE_ALLOW;
     const hb_result_t r = hb_effect_run_gated(HB_EFFECT_CONSOLE_WRITE, 0, HB_AUTH_NONE, source, body, NULL, &d);
-    if (d != HB_GATE_ALLOW) HB_LOGW("settings", "%s refused: %s", source, hb_gate_decision_name(d));
-    else if (r != HB_OK) HB_LOGW("settings", "%s failed (%d)", source, (int)r);
+    if (d != HB_GATE_ALLOW) {
+        HB_LOGW("settings", "%s %s", source, hb_gate_decision_name(d));
+        snprintf(s_refuse, sizeof s_refuse, "%s", hb_gate_decision_name(d));
+        snprintf(s_refuse_short, sizeof s_refuse_short, "%s", hb_gate_decision_short(d));
+        s_refuse_until = lv_tick_get() + 6000;
+    } else if (r != HB_OK) {
+        HB_LOGW("settings", "%s failed (%d)", source, (int)r);
+        snprintf(s_refuse, sizeof s_refuse, "refused: %s", hb_result_name(r));
+        snprintf(s_refuse_short, sizeof s_refuse_short, "refused: %s", hb_result_name(r));
+        s_refuse_until = lv_tick_get() + 6000;
+    } else {
+        s_refuse[0] = 0;
+        s_refuse_short[0] = 0;
+        s_refuse_until = 0;
+    }
+    hb_ui_refresh_settings();
+}
+
+
+/* Q834: the page's tick asks whether the sentence has stopped being news. One place decides, so the strip and the
+ * string cannot disagree about whether there is a refusal to show. */
+void hb_settings_notice_tick(void)
+{
+    if (!s_refuse[0] || s_refuse_until == 0) return;
+    if ((int32_t)(lv_tick_get() - s_refuse_until) < 0) return;
+    s_refuse[0] = 0;
+    s_refuse_short[0] = 0;
+    s_refuse_until = 0;
     hb_ui_refresh_settings();
 }
 
@@ -238,6 +271,9 @@ void hb_screen_settings_build(lv_obj_t *parent)
     hb_sheet_page_t pg;
     hb_sheet_page_begin(&pg, parent, "QAREEN > SYSTEM > SETTINGS", "SETTINGS", NULL);
     lv_obj_t *body = pg.body;
+    /* Q834: the refusal is the pinned strip above the scroller, so it is on the glass wherever the page has been
+     * scrolled to, and it does not push the page down. */
+    hb_ui_settings_notice(s_refuse[0] ? s_refuse : NULL, s_refuse_short[0] ? s_refuse_short : NULL);
 
     /* The two preferences the tree can back. The console PIN is the lock the whole device already uses; the log ring is
      * a fixed 160 entries, which is the fact the row prints. */

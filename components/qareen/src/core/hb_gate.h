@@ -458,3 +458,19 @@ hb_gate_decision_t hb_gate_check_target(hb_effect_t e, uint32_t target_ip_be,
                                         hb_authority_t authority);
 hb_gate_decision_t hb_gate_check(hb_effect_t e, hb_authority_t authority);
 uint32_t hb_gate_refusals(void);
+
+static inline const char *hb_gate_decision_short(hb_gate_decision_t d)
+{
+    switch (d) {
+    case HB_GATE_ALLOW:            return "allowed";
+    case HB_GATE_REFUSED_REGISTER: return "not in the register";
+    case HB_GATE_REFUSED_IMAGE:    return "image disowned";
+    case HB_GATE_REFUSED_IMAGE_UNVERIFIED: return "image not verified";
+    case HB_GATE_REFUSED_SCOPE:    return "no scope";
+    case HB_GATE_REFUSED_TOKEN:    return "token refused";
+    case HB_GATE_REFUSED_PERM:     return "no permission";
+    case HB_GATE_REFUSED_AUTHORITY: return "wrong authority";
+    case HB_GATE_REFUSED_UNRECORDED: return "not recorded";
+    default:                       return "refused";
+    }
+}
