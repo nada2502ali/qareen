@@ -1,3 +1,4 @@
+// deps: ../../components/qareen/src/core/hb_fmt.c
 /* Q843: the fixed-point formatter agrees with the float formatter it replaces, at the sample points.
  *
  * The device links newlib's nano format, which has no %f, so the four readouts that used one now go through
