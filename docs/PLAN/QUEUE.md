@@ -1205,6 +1205,9 @@ records, NOT RUNs 54 for too few rows, and reports **93 entries** - every one of
 16 px of ink, on 36 pages across the boards (mission, wifi, defense). That is a real band on the glass and it is what is
 left of this item: fix the object that gives that label two lines of height for one line of text, then wire check_bands
 as a gate (it is red on the tree today, so it cannot be wired before the fix and must not be quarantined around it).
+The fix is planned in `docs/PLAN/ITEM-45.md`: the axes text decided once in the budget, the band height following
+that answer, and one re-take against the measured width if the layout disagrees - at most once, with a second
+mismatch a named failure. E4's frames stay as the regression beside the 21 px control.
 
 **46. A run hands its checks a directory it created and named, and the check says what it found there.** `tree` **State:** open.
 Four times in one night the same shape turned up: something exists and is not looked for where it lives. The sweep
