@@ -35,6 +35,10 @@ void hb_lock_ui_state(char *digits, size_t n, int *cur);
  * leaves the group with nothing focused and every turn delivered to nobody ((Q635, closed)). */
 void hb_lock_ui_focus(void);
 void hb_screen_settings_build(lv_obj_t *parent);
+/* Q834: the notice expires on its own, and the tick that runs the page asks it whether its time is up. */
+void hb_settings_notice_tick(void);
+/* Q834: the pinned notice above the settings scroller. NULL or an empty string hides it. */
+void hb_ui_settings_notice(const char *text);
 
 /* the token row's sentence, made checkable: the token row reads a mask, the tap reveals it for this visit, and
  * leaving the page puts the mask back. The getter is the row's own text, so a check compares what the

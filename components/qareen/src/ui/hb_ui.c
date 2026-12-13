@@ -1711,6 +1711,8 @@ static void tick_cb(lv_timer_t *t)
     hb_status_bar_refresh(s_bar);
     hb_app_tick(200);
     if (s_cur_app[0]) hb_ui_activity_refresh();
+    /* Q834: the notice goes on its own after a few seconds, and the page is rebuilt so the strip disappears with it. */
+    if (s_cur_page == s_settings) hb_settings_notice_tick();
     if (s_ev_stale) {
         const uint32_t bits = s_ev_stale;
         s_ev_stale = 0;
@@ -1887,6 +1889,46 @@ void hb_ui_boot(void)
 }
 
 void hb_ui_tick(void) { tick_cb(NULL); }
+void hb_ui_settings_notice(const char *text);
+
+/* Q834: the refusal note, pinned. It used to be the first child of the scrolling page, so a person who had scrolled to
+ * the management card and pressed a switch either saw the sentence (and lost their place) or kept their place (and never
+ * saw it). It is now a strip in the content area, ABOVE the scroller and not part of it: the page keeps its position and
+ * the sentence is on the glass over it. The strip is an overlay - it does not take height from the page, so the page the
+ * person was reading is not pushed down - and its height comes from the panel rather than from the sentence, because a
+ * three-line banner is most of a 240x135. */
+static lv_obj_t *s_notice, *s_notice_label;
+
+void hb_ui_settings_notice(const char *text)
+{
+    if (!s_content) return;
+    if (!text || !text[0]) {
+        if (s_notice) lv_obj_add_flag(s_notice, LV_OBJ_FLAG_HIDDEN);
+        return;
+    }
+    const bool short_panel = lv_obj_get_height(s_content) > 0 && lv_obj_get_height(s_content) < 160;
+    if (s_notice == NULL) {
+        s_notice = lv_obj_create(s_content);
+        lv_obj_remove_style_all(s_notice);
+        lv_obj_set_width(s_notice, lv_pct(100));
+        lv_obj_set_style_bg_color(s_notice, hb_hex(HB_C_WARN), 0);
+        lv_obj_set_style_bg_opa(s_notice, LV_OPA_COVER, 0);
+        s_notice_label = lv_label_create(s_notice);
+        lv_obj_set_width(s_notice_label, lv_pct(100));
+    }
+    lv_obj_set_pos(s_notice, 0, 0);
+    /* The height comes from the panel. On the 240x135 the strip is one line with a dot, because two lines of this face
+     * are a fifth of the panel; on the tall boards it wraps to two. The label is given the strip's own content height so
+     * the short form ends in a dot rather than a clipped line. */
+    lv_obj_set_style_pad_all(s_notice, short_panel ? 2 : 4, 0);
+    lv_obj_set_height(s_notice, short_panel ? 26 : 44);
+    lv_obj_set_height(s_notice_label, short_panel ? 22 : LV_SIZE_CONTENT);
+    lv_label_set_long_mode(s_notice_label, short_panel ? LV_LABEL_LONG_DOT : LV_LABEL_LONG_WRAP);
+    lv_label_set_text(s_notice_label, text);
+    lv_obj_clear_flag(s_notice, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_move_foreground(s_notice);
+    lv_obj_update_layout(s_notice);
+}
 
 void hb_ui_refresh_settings(void)
 {

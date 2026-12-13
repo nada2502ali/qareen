@@ -3335,12 +3335,23 @@ int main(int argc, char **argv)
                    (int)lv_obj_get_scroll_y(pg0), lv_obj_get_scroll_y(pg0) == y_before ? "yes" : "no");
         }
         lv_obj_t *pg = hb_ui_settings_page();
-        const int found = settings_notes(pg, 0, getenv("HB_DUMP_LABELS") != NULL);
+        /* Q834: the sentence is no longer a child of the page - it is the strip pinned above the scroller - so the
+         * instrument walks the content area the page sits in, or it would report "no sentence" for the page that is
+         * showing one. */
+        const int found = settings_notes(pg ? lv_obj_get_parent(pg) : NULL, 0, getenv("HB_DUMP_LABELS") != NULL);
         /* A frame as well as the string: a label read back proves the sentence exists, a frame proves it fits and can be
          * read on the panel. The note row on a 170x320 is where a sentence goes to die. */
         s_shell = "settings";
         dump("07-settings-refused");
         printf("settingscall|%s|notes=%d|page=%s\n", argv[2], found, pg ? "found" : "null");
+        if (argc > 3 && pg0 != NULL) {
+            /* Q834: the notice gone, the page at the same offset and its full height again - the second half of the
+             * proof, because a strip that stayed would be covering the page the person was reading. */
+            hb_ui_settings_notice(NULL);
+            lv_obj_update_layout(pg0);
+            printf("dismissed|scroll=%d|notice=%s\n", (int)lv_obj_get_scroll_y(pg0), "gone");
+            dump("08-settings-notice-gone");
+        }
         if (argc > 3 && pg0 != NULL) {
             /* The control, after the frame: a page that keeps its position must still let go of it. If the rebuild
              * pinned the offset, this is where it shows - the same page, the same run, moved by the person. */
