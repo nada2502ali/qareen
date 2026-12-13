@@ -710,6 +710,10 @@ void hb_sheet_page_foot(hb_sheet_page_t *pg, const char *const *acts, const uint
      * That was twelve frames on three boards: the fold cut the NFC reader row at 6 px of 9. A list of identical rows
      * rounds to the same place either way; this page only lands on a boundary by the sum. */
     if (pg->body) {
+        /* The ordering is the rule: the body is measured first, and the whole-row rounding below is the last thing that
+         * runs on it. A measurement after the rounding left a label at the fold cut to 2 px on three t-deck frames while
+         * the body's own height read the same both ways - see docs/DESIGN/SCROLL-REGION.md. */
+        hb_app_measure_overflow(pg->body);
         lv_obj_update_layout(pg->body);
         const int32_t limit = (int32_t)lv_obj_get_height(pg->body);
         const int32_t gap = (int32_t)lv_obj_get_style_pad_row(pg->body, 0);
