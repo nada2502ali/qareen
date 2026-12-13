@@ -16,6 +16,11 @@ import re, sys, pathlib
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 QUEUE = ROOT / "docs/PLAN/QUEUE.md"
 HDR = re.compile(r"^\*\*(\d+)([a-z]?)\.", re.M)
+# Q842: an item written as a bullet ("- **Item 75 - ...** State: open.") is invisible to HDR and to STATE, so it sits
+# outside the header's count and outside the monotone order check - a hole an item can land in and be counted by
+# nothing. Items 75, 76 and 77 were in it until 2026-12-13. This pattern makes the hole a failure instead: an item in
+# that shape is named, and the selftest plants one to prove the rule can fire.
+BULLET = re.compile(r"^-\s*\*\*Item\s+(\d+)\s*-\s", re.M)
 STATE = re.compile(r"\*\*State:\*\* (closed|partly|open)")
 HEADER = re.compile(r"^(\d+) items: (\d+) closed, (\d+) partly done, (\d+) open,", re.M)
 # The commit the counts were taken at. The header said "at ced4346" while the count it described was taken two
@@ -58,13 +63,12 @@ def stamp_problem(text, states):
     return ("ok", None)
 
 
-def main():
-    text = QUEUE.read_text()
+def check(text, stamp_check=True):
+    """(problems, skipped, (items, closed, partly, open)) for a queue document."""
     lines = text.split("\n")
     heads = [(i, HDR.match(l)) for i, l in enumerate(lines) if HDR.match(l)]
     if not heads:
-        print("check_queue: no items found - the item heading shape changed")
-        return 1
+        return ["no items found - the item heading shape changed"], 0, (0, 0, 0, 0)
 
     keys, problems = [], []
     for n, (i, m) in enumerate(heads):
@@ -77,6 +81,10 @@ def main():
             if st.group(1) == "closed" and not re.search(r"closed @ [0-9a-f]{7,}", block.split("\n")[0]):
                 problems.append("item %s%s is closed without a commit" % (m.group(1), m.group(2)))
         keys.append((int(m.group(1)), m.group(2)))
+
+    for m in BULLET.finditer(text):
+        problems.append("item %s is written in the added-items shape, which the counters and the order check do not "
+                        "read - write it as '**%s. ...** **State:** ...' in the numbered list" % (m.group(1), m.group(1)))
 
     for a, b in zip(keys, keys[1:]):
         if b < a:
@@ -98,20 +106,48 @@ def main():
             problems.append("the header says %s, the items say %s" % (got, want))
 
     skipped = 0
-    kind, sp = stamp_problem(text, (len(states), closed, partly, open_))
-    if kind == "problem":
-        problems.append(sp)
-    elif kind == "skip":
-        skipped += 1
-        print("check_queue: skipped: %s" % sp)
+    if stamp_check:
+        kind, sp = stamp_problem(text, (len(states), closed, partly, open_))
+        if kind == "problem":
+            problems.append(sp)
+        elif kind == "skip":
+            skipped += 1
+            print("check_queue: skipped: %s" % sp)
+    return problems, skipped, (len(states), closed, partly, open_)
 
+
+def selftest():
+    """Both directions: a clean numbered queue passes, and a planted bullet item fails and is named."""
+    head = ("# q\n\n1 items: 1 closed, 0 partly done, 0 open, counted from the **State:** line on each item below, "
+            "at deadbeef.\n\n**1. A thing.** `tree` **State:** closed @ deadbeef.\n")
+    planted = head + "\n- **Item 2 - a planted bullet.** State: open.\n"
+    clean, _, _ = check(head, stamp_check=False)
+    bad, _, _ = check(planted, stamp_check=False)
+    fails = []
+    if clean:
+        fails.append("a clean numbered queue reported %d problem(s): %s" % (len(clean), clean[0]))
+    if not any("added-items shape" in p and "item 2" in p for p in bad):
+        fails.append("a planted bullet item was not reported and named")
+    for f in fails:
+        print("check_queue selftest: FAIL - " + f)
+        return 1
+    print("check_queue selftest: 2 cases - the numbered queue clean, the planted bullet named")
+    return 0
+
+
+def main():
+    if "--selftest" in sys.argv[1:]:
+        return selftest()
+    text = QUEUE.read_text()
+    problems, skipped, counts = check(text)
+    n, closed, partly, open_ = counts
     if problems:
         print("check_queue: the queue's own accounting does not hold:")
         for p in problems:
             print("  " + p)
         return 1
     print("check_queue: %d items, %d closed, %d partly done, %d open - the header matches the item lines, "
-          "%d skipped" % (len(states), closed, partly, open_, skipped))
+          "%d skipped" % (n, closed, partly, open_, skipped))
     return 0
 
 if __name__ == "__main__":

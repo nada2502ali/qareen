@@ -17,95 +17,14 @@ never change.
 
 ## Added 2026-12-13, behind the sheet work
 
-- **Item 77 - the hold class, under a gate: a driver for `./render holdclass`.** State: open.
-`./render holdclass` is the probe behind Q638's pixel measurement and it is not a gate. Run bare it prints
-`indev=none|reads=0` and `the first card received: clicked=0 pressed=0 ... last=none`: no input device is read, so
-nothing is delivered, and every line it prints is true of a harness with no knob. A probe that cannot fail is not an
-instrument, and one outside the set is not read at all - the same shape as the back-path audit before it was wired.
-
-What the probe measures, and it is worth a gate: the ring is parked on a launcher card that is not the first, a press is
-held past HB_HOLD_MS so the hold fires `hb_ui_back()`, the launcher cleans and rebuilds itself inside the press's own
-dispatch, and the release then lands on whatever took that card's place. On the unfixed tree the first tile opens - the
-page nobody pressed - and the probe names the tile it parked on and the page that is up afterwards, so a wrong park reads
-as a wrong park rather than as the defect.
-
-The step: a driver that delivers the press, the hold and the release through the harness's own indev on every board with
-a panel, so the probe's own lines become evidence; then a checker that asserts the class - the first card receives the
-hold, and the page afterwards is the page the press began on - and a gate line for it in GATES.
-
-**The proof is both directions, the same test every other gate in this set carries.** Green on the tree; with the fix
-planted out - the launcher rebuilding inside the press's own dispatch - the checker exits non-zero and names the page
-that opened instead of the pressed one. A plant that cannot make it fail means the driver is not delivering the press,
-and the gate is a line that reads green over nothing.
-
-*Why here and not earlier:* the driver and the checker are new harness surface, and the queue's own rule puts them
-behind the sheet work rather than ahead of it. Nothing else waits on this item; Q638 stays open until the class is
-measured rather than described.
+The item added here is now in the numbered list at 77, so the header counts it and the order check reads it.
 
 ## Added 2026-12-11, behind the sheet work
 
+The two items added here are now in the numbered list at 75 and 76, for the same reason.
+
 Two items that Q732 turned from a hole into a plan. Neither jumps the sheet loop; they are here so they have a size and an
 order rather than being rediscovered.
-
-- **Item 75 - a producer for the running image's digest.** State: open. Two HAL functions (the running app image's size,
-  and a chunked read of the running app partition) and one SHA-256 pass at boot, compared with the manifest's image_hash
-  through the hb_manifest_check_image() that already exists. Device side is esp_partition_find_first on the app partition
-  plus esp_partition_read, the pattern hb_hal_storage.c already uses for the data volume; host side is a .bin named by an
-  environment variable so the path is frame-verifiable and a test can plant a wrong image. The hash runs before the UI
-  draws and the verdict is cached, so no page ever has to say "measuring". The boot cost is a measurement to take on a
-  board, not a number to guess, and it is the number that decides whether the page needs a waiting state at all.
-- **Item 76 - a signer for the manifest.** State: open. Hash the .bin, fill image_hash and image_size, sign with the
-  manifest key, emit manifest.bin and manifest.sig. Nothing in the tree builds a manifest outside host/tests/test_crypto,
-  so today no real image can be provisioned at all. Small tool; it has to live where the release image is built.
-
-The eFuse question (Secure Boot v2) is not an item. It is irreversible on the owner's hardware, the standing rule forbids
-it, and it goes to him as a decision with its trade against a working hash path once items 75 and 76 work - not before.
-
-Ordered 2026-12-08 against the tree at `7aa811e` (the archive that carries Q279's write-up on top of Q302 closed); the state
-below is the head at `dba5098`. Line numbers in the audit were read against the earlier commit, so a hash in this
-file names the tree a claim came from, not the head. Two items closed while this was being written and are marked in
-place rather than deleted: item 1 at `5ae318e`, and Q307 at `d630462`.
-
-This replaces the four-phase queue that used to live at this path; that document is kept at
-`docs/PLAN/QUEUE-FOUR-PHASES.md`, and its rule for choosing a fix (write the candidates, compare them on the same
-four criteria, record the losers) still governs every item below.
-
-The queue is not a list of defects. It carries four kinds of work that were living in different places: the audit's
-open rows, the design work the audit says is not a defect, the features the firmware does not have, and the three
-things he asked for this morning (the comparison, the evaluation, the GUI/UX session). The GUI/UX session came back
-with 88 rendered frames and the harness's own layout record; its findings are item 9 and band 3.
-
-**Where the defect base stands.** The register holds 159 open rows at `a7e2313`, counted from the audit's ledger
-and mirrored in `docs/AUDIT/register-open.txt`. An earlier version of this paragraph said the register was down to
-twelve open at `fef49e7` and that the rest of the base was closed and evidenced; that sentence was false when it
-was written and it is false now. The table below is not the state of the base: it names the few rows the bands in
-this queue depend on.
-
-| row | state | what it is |
-| --- | --- | --- |
-| a closed finding | narrowed, not closed | the decision is proved; the path from a state hide to the glass is not, and its own plant did not reproduce |
-| Q279 | open, hardware | every log line is `fprintf` then `fflush` inside the mutex, on the same card the record needs; unmeasured on a card |
-| Q303 closed | residual | the files page is measured in both directions; Defense and Terminal have the count row but no fixture fills their lists, so two of the three surfaces have no frame |
-| Q282 closed, Q299 closed | verification owed | open because the auditor has not re-read them yet, not because they are believed wrong |
-| bare archive | 15 of 20 suites | until `make vendor` runs; loud and therefore honest, and it belongs in the docs as the first step after a fresh unpack |
-| the two gate holes the evaluation found | already in the queue | E3 and E5 asking about a row where the thing on screen is a tile (item 9), and the intro frames being byte-identical in the harness (the note in band 3) |
-| Q307 | closed at `d630462` | the stat row that wrapped out of its column; the head asserts the value column in all three source states on every board, and the auditor's own doctor of the box makes `check_layout` fire. Item 10, kept in place |
-
-Everything else in the register is closed and evidenced. The audit is still reading faces nobody has read, so this
-list will grow; the queue is built so new rows land in a band rather than at the top by default.
-
-**The three tests that set the order.**
-
-1. **Does it make the work after it cheaper?** A gate beats a check, a rule beats a fix, a boundary decided early
-   beats one retrofitted, and a harness that can see beats a frame that has to be looked at. The layout rule for the
-   135 px panel stops the next twenty pages from each being their own finding; the record's identity spine is
-   cheaper now than after the station and the signature exist.
-2. **Does it need him, or a card?** Then it goes to its own band and holds nothing else. Those two bands are at the
-   bottom, and nothing above them waits on them except where the dependency is real and named.
-3. **Does it protect a claim the device already makes?** A device that writes the word "record" has to be able to
-   prove what it recorded. That is why the record work outranks the feature work.
-
----
 
 ## The queue
 
@@ -1283,3 +1202,89 @@ gets the binary and the fixture instead of leaving the tree: `render-crypto` is 
 binary, which is how it lied), each board's own image fixture is planted through `manifest_fixture.py` as the sweep does,
 and it runs as the `back-path` gate - 85 app frames on 5 boards, every page one back control, with `app-recon` named as
 the reach exception Q638 owns. Nothing on this item is open now.
+
+**75. A producer for the running image's digest.** `tree` **State:** open. Two HAL functions (the running app image's size,
+  and a chunked read of the running app partition) and one SHA-256 pass at boot, compared with the manifest's image_hash
+  through the hb_manifest_check_image() that already exists. Device side is esp_partition_find_first on the app partition
+  plus esp_partition_read, the pattern hb_hal_storage.c already uses for the data volume; host side is a .bin named by an
+  environment variable so the path is frame-verifiable and a test can plant a wrong image. The hash runs before the UI
+  draws and the verdict is cached, so no page ever has to say "measuring". The boot cost is a measurement to take on a
+  board, not a number to guess, and it is the number that decides whether the page needs a waiting state at all.
+
+**76. A signer for the manifest.** `tree` **State:** open. Hash the .bin, fill image_hash and image_size, sign with the
+  manifest key, emit manifest.bin and manifest.sig. Nothing in the tree builds a manifest outside host/tests/test_crypto,
+  so today no real image can be provisioned at all. Small tool; it has to live where the release image is built.
+
+The eFuse question (Secure Boot v2) is not an item. It is irreversible on the owner's hardware, the standing rule forbids
+it, and it goes to him as a decision with its trade against a working hash path once items 75 and 76 work - not before.
+
+Ordered 2026-12-08 against the tree at `7aa811e` (the archive that carries Q279's write-up on top of Q302 closed); the state
+below is the head at `dba5098`. Line numbers in the audit were read against the earlier commit, so a hash in this
+file names the tree a claim came from, not the head. Two items closed while this was being written and are marked in
+place rather than deleted: item 1 at `5ae318e`, and Q307 at `d630462`.
+
+This replaces the four-phase queue that used to live at this path; that document is kept at
+`docs/PLAN/QUEUE-FOUR-PHASES.md`, and its rule for choosing a fix (write the candidates, compare them on the same
+four criteria, record the losers) still governs every item below.
+
+The queue is not a list of defects. It carries four kinds of work that were living in different places: the audit's
+open rows, the design work the audit says is not a defect, the features the firmware does not have, and the three
+things he asked for this morning (the comparison, the evaluation, the GUI/UX session). The GUI/UX session came back
+with 88 rendered frames and the harness's own layout record; its findings are item 9 and band 3.
+
+**Where the defect base stands.** The register holds 159 open rows at `a7e2313`, counted from the audit's ledger
+and mirrored in `docs/AUDIT/register-open.txt`. An earlier version of this paragraph said the register was down to
+twelve open at `fef49e7` and that the rest of the base was closed and evidenced; that sentence was false when it
+was written and it is false now. The table below is not the state of the base: it names the few rows the bands in
+this queue depend on.
+
+| row | state | what it is |
+| --- | --- | --- |
+| a closed finding | narrowed, not closed | the decision is proved; the path from a state hide to the glass is not, and its own plant did not reproduce |
+| Q279 | open, hardware | every log line is `fprintf` then `fflush` inside the mutex, on the same card the record needs; unmeasured on a card |
+| Q303 closed | residual | the files page is measured in both directions; Defense and Terminal have the count row but no fixture fills their lists, so two of the three surfaces have no frame |
+| Q282 closed, Q299 closed | verification owed | open because the auditor has not re-read them yet, not because they are believed wrong |
+| bare archive | 15 of 20 suites | until `make vendor` runs; loud and therefore honest, and it belongs in the docs as the first step after a fresh unpack |
+| the two gate holes the evaluation found | already in the queue | E3 and E5 asking about a row where the thing on screen is a tile (item 9), and the intro frames being byte-identical in the harness (the note in band 3) |
+| Q307 | closed at `d630462` | the stat row that wrapped out of its column; the head asserts the value column in all three source states on every board, and the auditor's own doctor of the box makes `check_layout` fire. Item 10, kept in place |
+
+Everything else in the register is closed and evidenced. The audit is still reading faces nobody has read, so this
+list will grow; the queue is built so new rows land in a band rather than at the top by default.
+
+**The three tests that set the order.**
+
+1. **Does it make the work after it cheaper?** A gate beats a check, a rule beats a fix, a boundary decided early
+   beats one retrofitted, and a harness that can see beats a frame that has to be looked at. The layout rule for the
+   135 px panel stops the next twenty pages from each being their own finding; the record's identity spine is
+   cheaper now than after the station and the signature exist.
+2. **Does it need him, or a card?** Then it goes to its own band and holds nothing else. Those two bands are at the
+   bottom, and nothing above them waits on them except where the dependency is real and named.
+3. **Does it protect a claim the device already makes?** A device that writes the word "record" has to be able to
+   prove what it recorded. That is why the record work outranks the feature work.
+
+---
+
+**77. The hold class, under a gate: a driver for `./render holdclass`.** `tree` **State:** open.
+`./render holdclass` is the probe behind Q638's pixel measurement and it is not a gate. Run bare it prints
+`indev=none|reads=0` and `the first card received: clicked=0 pressed=0 ... last=none`: no input device is read, so
+nothing is delivered, and every line it prints is true of a harness with no knob. A probe that cannot fail is not an
+instrument, and one outside the set is not read at all - the same shape as the back-path audit before it was wired.
+
+What the probe measures, and it is worth a gate: the ring is parked on a launcher card that is not the first, a press is
+held past HB_HOLD_MS so the hold fires `hb_ui_back()`, the launcher cleans and rebuilds itself inside the press's own
+dispatch, and the release then lands on whatever took that card's place. On the unfixed tree the first tile opens - the
+page nobody pressed - and the probe names the tile it parked on and the page that is up afterwards, so a wrong park reads
+as a wrong park rather than as the defect.
+
+The step: a driver that delivers the press, the hold and the release through the harness's own indev on every board with
+a panel, so the probe's own lines become evidence; then a checker that asserts the class - the first card receives the
+hold, and the page afterwards is the page the press began on - and a gate line for it in GATES.
+
+**The proof is both directions, the same test every other gate in this set carries.** Green on the tree; with the fix
+planted out - the launcher rebuilding inside the press's own dispatch - the checker exits non-zero and names the page
+that opened instead of the pressed one. A plant that cannot make it fail means the driver is not delivering the press,
+and the gate is a line that reads green over nothing.
+
+*Why here and not earlier:* the driver and the checker are new harness surface, and the queue's own rule puts them
+behind the sheet work rather than ahead of it. Nothing else waits on this item; Q638 stays open until the class is
+measured rather than described.

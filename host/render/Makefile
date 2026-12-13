@@ -245,7 +245,7 @@ GATES := \
   boot-steps="QAREEN_ROOT=../.. python3 ../tests/check_boot_steps.py" \
   app-list="QAREEN_ROOT=../.. python3 ../tests/check_app_list.py" \
   caps="python3 ../tests/check_caps.py" \
-  queue="python3 ../tests/check_queue.py" \
+  queue="python3 ../tests/check_queue.py --selftest && python3 ../tests/check_queue.py" \
   release="python3 ../tests/check_release.py" \
   tests="python3 ../tests/check_tests.py" \
   lock-back="python3 check_lock_back.py" \
