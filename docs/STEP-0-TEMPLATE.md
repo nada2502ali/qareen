@@ -66,6 +66,18 @@ nothing when `07-settings` renders, and `screen_settings.c` builds the page thro
 `hb_app_body_fit()`. The fix therefore belongs in the template's page/body builder, where the rows are placed, and the
 next step is that function's height arithmetic rather than the app body's.
 
+**And the arithmetic is the defect.** `hb_sheet_page_begin()` (`screen_home.c:643-655`, the branch's own Q715 commit)
+rounds the body's height to `sheet_pitch()` - `sheet_row_h() + 2` - and keeps one row of headroom. That is right for a
+list of identical rows and wrong for this page: the settings page's cards are not one pitch. The frame's own card boxes
+start at 49, 51, 77 ... with bottoms at 74, 100, 126, 152, because a section header, a switch row and a two-line row are
+three different heights. A body rounded to a single pitch therefore cannot land on a card boundary on this page at all,
+which is why the edge sits at 258 with a card at 251..274 and why twelve frames stayed red through every pitch-rounding
+attempt.
+
+The fix: round the body's height to the sum of the heights of the children it actually holds (plus the row gap), the way
+`hb_app_body_fit()` does for an app body, rather than to a fixed pitch. On a page of identical rows the two agree; on this
+page only the measured sum lands the edge on a card boundary.
+
 ## How to work it
 
 1. `git checkout ui/sheet-page-template` in this tree (the build is not worktree-friendly: `make -s render` in a
