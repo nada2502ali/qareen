@@ -65,6 +65,20 @@ That is why one panel drops rows and another clips them.
 * The created-object check: every object a page creates is in the record the layout rules read, so a
   second unstyled object stacked over a page (the terminal's white box) cannot pass unseen.
 
+## What the sweep cannot see, and why it stayed green
+
+The sweep drives one press from a fresh page every time, so it never crosses a rebuild. A page that
+rebuilds while it is being turned and loses its body is invisible to the sweep by construction: each
+frame it makes starts from a page that has just been built, and that page has a body. This is not a
+mistake in the sweep; it is a different instrument for a different question. The driven probe is the
+one that crosses a rebuild, and it is the one that found the cardputer settings page walking twenty
+rows to y=297 on a 135 px panel with a body pointer of NULL at the end of the drive - the "bodyh=2"
+in that line was the probe's fallback for a body that no longer existed, not a body 2 px tall.
+
+Two measured facts from that run, on cardputer: the settings sheet body is 28 px in a page 121 px
+tall (the head and the footer have the rest - a chrome defect on that panel by the floor below), and
+the body the probe was given at the end of the drive no longer existed.
+
 ## What is not in this document
 
 No second scroll region, no second probe, no per-page row arithmetic. A page that needs its own head
