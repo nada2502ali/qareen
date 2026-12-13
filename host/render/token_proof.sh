@@ -16,7 +16,10 @@ out=$(HB_FAKE_APS=1 ./render token 2>&1) || {
 }
 printf '%s\n' "$out" | sed 's/^/  /'
 entry=$(printf '%s\n' "$out" | sed -n 's/^token|entry=//p')
-button=$(printf '%s\n' "$out" | sed -n 's/^token|button=//p')
+# The page draws the row's value in the sheet's upper case. This line used to want one spelling, so a page that
+# draws REVEAL read as a page with no button at all while the tap it would have taken revealed the token. The
+# word the page draws is what is searched for, and the tap line below is what says the tap did anything.
+button=$(printf '%s\n' "$out" | sed -n 's/^token|button_upper=//p')
 tap=$(printf '%s\n' "$out" | sed -n 's/^token|tap=//p')
 back=$(printf '%s\n' "$out" | sed -n 's/^token|back=//p')
 
