@@ -109,7 +109,7 @@ static void add_perm(lv_obj_t *col, uint32_t bit)
 static char s_refuse[128];
 /* Q834: the notice's short form, from the same source the footer takes its narrow form from - a refusal that ends in
  * dots looks like it said something. The wide boards carry the long sentence because they have the room. */
-static char s_refuse_short[64];
+static char s_refuse_short[96];
 /* Q834: when the sentence stops being news. The strip that shows it is pinned over the page, and it goes on its own
  * after six seconds or on the next tap that works - a notice that stays until something else happens is furniture. */
 static uint32_t s_refuse_until;
