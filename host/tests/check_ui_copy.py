@@ -142,6 +142,9 @@ def main():
     if not records:
         print("check_ui_copy: no frame records under %s - a checker that reads frames must be given frames" % RECORDS)
         return 1
+    # Item 46: the directory says which tree it is evidence about and when it was written, or it is not read.
+    import framedir
+    framedir.describe_set(OUT_DIR)
     # Q828: a frame is evidence for the tree it was drawn from and no other. This gate read 310 records from the shared
     # directory, five of them drawn before a copy fix in the same working session, and reported the tree as carrying
     # what an earlier render had left. Records from another commit are dropped by name and counted out loud, and a run

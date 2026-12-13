@@ -50,6 +50,9 @@ def main() -> int:
     if not layouts:
         print(f"check_frames: no layout records in {d}")
         return 1
+    # Item 46: the directory says which tree it is evidence about and when it was written.
+    import framedir
+    framedir.describe_set(str(d))
     bad = []
     for p in layouts:
         try:

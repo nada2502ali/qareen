@@ -39,3 +39,12 @@ def describe(root):
     when = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(max(stamps)))
     print("frames in %s were drawn at %s, written %s" % (root, head, when))
     return head, when
+
+
+def describe_set(root):
+    """A run's directory, flat or one per board: describe whichever it is, and return the heads it found."""
+    subs = sorted(p for p in glob.glob(os.path.join(root, "*"))
+                  if os.path.isdir(p) and os.path.exists(os.path.join(p, "HEAD")))
+    if subs:
+        return [describe(p) for p in subs]
+    return [describe(root)]

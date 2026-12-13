@@ -38,6 +38,9 @@ def main():
     if not RECORDS:
         print("check_refusal_reason: no frame records under %s - a check that reads frames must be given frames" % OUT)
         return 1
+    # Item 46: which tree, and when. A directory that cannot say either is refused rather than read.
+    import framedir
+    framedir.describe_set(OUT)
     h = head()
     seen = dropped = 0
     bad = 0

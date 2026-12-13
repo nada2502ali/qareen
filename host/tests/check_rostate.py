@@ -54,6 +54,9 @@ def frame(board, w, h, ro, nocase=False):
         files = glob.glob(out + "/*mission-center.layout")
         if not files:
             return None, "no mission-center layout was written"
+        # Item 46: the directory says which tree it is evidence about and when it was written.
+        import framedir
+        framedir.describe(out)
         return json.load(open(files[0])), None
 
 

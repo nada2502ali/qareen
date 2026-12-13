@@ -67,6 +67,10 @@ def render(out_dir):
         return None
     r = subprocess.run([str(binary), "app", "wifi"], env=e, capture_output=True, text=True)
     rec = pathlib.Path(out_dir) / "app-wifi-results.layout"
+    if r.returncode == 0 and rec.exists():
+        # Item 46: the directory says which tree it is evidence about and when it was written.
+        import framedir
+        framedir.describe(str(out_dir))
     if r.returncode != 0 or not rec.exists():
         said = (r.stderr.strip() or r.stdout.strip() or "it said nothing on either stream")
         print("FAIL the wifi results frame was not drawn (exit %d): %s" % (r.returncode, said[-500:]))

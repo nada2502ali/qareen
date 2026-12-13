@@ -22,6 +22,7 @@ ROOT = os.path.abspath(_ARGS[0] if _ARGS else os.environ.get("QAREEN_ROOT") or
                        os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 MANIFESTS = os.path.join(ROOT, "components", "qareen", "boards", "manifests")
 FRAMES = os.environ.get("HB_FRAMES", "/tmp/hb-render")
+_DESCRIBED = []   # item 46: the directory is described once, not per record
 
 # The manifest enum to the words the page draws. One table, here, because the page's own mapping is what is under
 # test: a second copy in the checker that agreed with a wrong page would pass.
@@ -38,6 +39,10 @@ POINTER = "none: no touch panel"
 
 def records():
     """The frame set: one directory per board when the sweep wrote it, the flat directory otherwise."""
+    if not _DESCRIBED:
+        import framedir
+        framedir.describe_set(FRAMES)
+        _DESCRIBED.append(1)
     per_board = glob.glob(os.path.join(FRAMES, "*", "*.layout"))
     if per_board:
         return sorted(per_board)

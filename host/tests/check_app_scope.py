@@ -70,6 +70,9 @@ def main():
     vocab = scope_vocabulary()
     if not vocab:
         sys.exit("check_app_scope: NOT RUN - no scope vocabulary could be read from the tree")
+    # Item 46: the directory says which tree it is evidence about and when it was written.
+    import framedir
+    framedir.describe_set(OUT)
     problems = []
     seen = 0
     for b in boards():

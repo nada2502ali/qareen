@@ -133,6 +133,9 @@ def main():
         print("check_operable: NOT RUN - HB_OUT_DIR is not set, so there is no directory this run rendered into to "
               "read (Q828)")
         return 1
+    # Item 46: which tree, and when.
+    import framedir
+    framedir.describe_set(FRAMES)
     known, malformed = debt()
     rknown, rbad = reach_debt()
     malformed = malformed + ["reach_debt.txt line is not `scene@board | row | close condition`: " + ln for ln in rbad]
