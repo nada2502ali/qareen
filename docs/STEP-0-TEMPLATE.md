@@ -43,6 +43,26 @@ on cardputer and t-deck, because a body shortened by up to 8 px no longer shows 
 The twelve T3 frames were unchanged by it. So the cut is not the body's outer height: it is inside the row, or the fold
 is not the body's bottom edge. Reverted, nothing of it is in the tree.
 
+## The diagnosis, measured from the failing frame
+
+From the branch's own sweep record (t-display-s3 07-settings; t-embed and t-embed-cc1101 carry the same numbers):
+
+    panel 170x320, budget status 32 / header 75 / activity 66 / content 147
+    the body's clip edge, read off every label inside it:  vy2 = 258
+    the row that straddles it:  card y 251..274 (24 px), its label y 253..261, lh 9
+    visible part of that label: 258 - 253 + 1 = 6 px of a 9 px line   -> T3
+
+So it is not a row that is too tall and not the body's outer height: it is a **phase**. The body's bottom edge lands 5 px
+into a line box, and every label below it records `vy1 > vy2` (invisible), which is why only the one row is named. For T3
+the edge has to fall on the label grid - at or above 253, or at or below 262 - and a height rounded to a multiple of the
+line height moves the edge by 0..8 px from an arbitrary phase, which is why the reverted attempt left all twelve red.
+
+Where the alignment belongs: `hb_apps_ui.c`'s `body_fit()` already does it for the scrolling case - the body's height
+becomes the sum of the whole rows that fit and the rest of the room goes to the panel's bottom padding - and the
+paragraph branch does its own line arithmetic. The settings page reaches neither: its edge sits at 258 with `content 147`
+from a body top of 107, so the height in force is not a whole-row sum. The next measurement is which of `body_fit()`'s
+exits this page takes; the fix is to make that exit land the edge on the row grid rather than to add a fourth rounding.
+
 ## How to work it
 
 1. `git checkout ui/sheet-page-template` in this tree (the build is not worktree-friendly: `make -s render` in a
