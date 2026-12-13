@@ -868,6 +868,81 @@ static bool footer_is_a_refusal(const char *foot)
     return false;
 }
 
+/* Q833: the page's hidden content, on two surfaces, with the proof that separates them.
+ *
+ * The first counter asked the app body how much it hid and nothing else, so a page that is not an app page reported
+ * zero however far its content ran past the panel. The second asked lv_obj_get_content_height() whether the content was
+ * taller than the box - and that call's name promises the children's height while it returns the content AREA, height
+ * minus padding, so the test was arithmetically incapable of firing and found nothing on the settings page, which
+ * scrolls 1238 px inside a 75 px box. This function's name promises the children's height and returns the area; the
+ * children's union is the only honest measure.
+ *
+ * So: every visible label, against the box it is actually clipped by - the nearest ancestor that scrolls vertically,
+ * or the screen when there is none. Inside a region that scrolls, the label is not lost: the region is driven to its
+ * end and the label is read again, so "reachable" is a measurement and not an assertion that the region scrolls.
+ * Outside one there is nothing to drive, and the overflow is gone.
+ *
+ * The numbers are separate because the rule is two-part: page_hidden_scroll is overflow inside a region that scrolls
+ * (a fact to declare, in host/tests/scroll_pages.txt, with this drive as its proof), and page_hidden_lost is overflow
+ * nothing can bring back (a defect, whatever row owns it). */
+static lv_obj_t *scroll_ancestor(lv_obj_t *o)
+{
+    for (lv_obj_t *p = lv_obj_get_parent(o); p != NULL; p = lv_obj_get_parent(p)) {
+        if (lv_obj_has_flag(p, LV_OBJ_FLAG_SCROLLABLE) && (lv_obj_get_scroll_dir(p) & LV_DIR_VER)) return p;
+    }
+    return NULL;
+}
+
+static int shown_under(lv_obj_t *o, lv_obj_t *top)
+{
+    for (lv_obj_t *p = o; p != NULL; p = lv_obj_get_parent(p)) {
+        if (lv_obj_has_flag(p, LV_OBJ_FLAG_HIDDEN)) return 0;
+        if (p == top) break;
+    }
+    return 1;
+}
+
+static void page_hidden_walk(lv_obj_t *o, lv_obj_t *top, int *lost, int *reach, int *unproved)
+{
+    if (o == NULL || !shown_under(o, top)) return;
+    if (lv_obj_check_type(o, &lv_label_class)) {
+        lv_area_t lb, win;
+        lv_obj_get_coords(o, &lb);
+        lv_obj_t *sc = scroll_ancestor(o);
+        lv_obj_get_coords(sc ? sc : top, &win);
+        if (lb.y2 > win.y2) {
+            const int over = (int)(lb.y2 - win.y2);
+            if (sc == NULL) {
+                *lost += over;
+            } else {
+                const int32_t y0 = lv_obj_get_scroll_y(sc);
+                lv_obj_scroll_by(sc, 0, -(over + 8), LV_ANIM_OFF);
+                lv_obj_update_layout(sc);
+                lv_area_t after, win2;
+                lv_obj_get_coords(o, &after);
+                lv_obj_get_coords(sc, &win2);
+                if (after.y2 <= win2.y2) {
+                    *reach += over;
+                } else {
+                    *lost += over;
+                    *unproved += 1;
+                }
+                lv_obj_scroll_by(sc, 0, y0 - lv_obj_get_scroll_y(sc), LV_ANIM_OFF);
+                lv_obj_update_layout(sc);
+            }
+        }
+    }
+    const uint32_t n = lv_obj_get_child_count(o);
+    for (uint32_t i = 0; i < n; i++) page_hidden_walk(lv_obj_get_child(o, (int32_t)i), top, lost, reach, unproved);
+}
+
+static void plant_unscrollable(lv_obj_t *o)
+{
+    lv_obj_clear_flag(o, LV_OBJ_FLAG_SCROLLABLE);
+    const uint32_t n = lv_obj_get_child_count(o);
+    for (uint32_t i = 0; i < n; i++) plant_unscrollable(lv_obj_get_child(o, (int32_t)i));
+}
+
 static void dump(const char *name)
 {
     /* A bar whose buttons do not fit is a render failure, not a second line that takes a row from the
@@ -1024,6 +1099,18 @@ static void dump(const char *name)
                 /* Q460 closed: the reader that drove the frame. A frame showing a typed character has to say it was typed
                  * through the keypad path, or the picture proves a field was set and not that a person could type. */
                 hb_input_indev_kind());
+        /* Q833: the page-wide measurement, beside the body's own number rather than instead of it - the body number is
+         * what hidden_debt.txt's ceilings were counted in, and a new counter does not get to redefine an old one. */
+        {
+            int p_lost = 0, p_reach = 0, p_unproved = 0;
+            /* The plant: an instrument that cannot go red is not an instrument, and this one answers "nothing is lost"
+             * on every page rendered so far. HB_PLANT_NO_SCROLL clears every region's scrollable flag before the walk,
+             * which is the defect shape the counter exists to catch - content past the box with nothing that can bring
+             * it back. A run with it set must report page_hidden_lost > 0 or the counter is measuring itself. */
+            if (getenv("HB_PLANT_NO_SCROLL")) plant_unscrollable(lv_screen_active());
+            page_hidden_walk(lv_screen_active(), lv_screen_active(), &p_lost, &p_reach, &p_unproved);
+            fprintf(j, "\"page_hidden_lost\":%d,\"page_hidden_scroll\":%d,\"page_hidden_unproved\":%d,", p_lost, p_reach, p_unproved);
+        }
         fprintf(j, "\"chrome\":{\"top\":%d,\"bottom\":%d},\"n\":%u,\"rects\":[",
                 hb_ui_status_height(), hb_ui_activity_height(), (unsigned)n);
         for (uint16_t i = 0; i < n; i++) {
