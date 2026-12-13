@@ -14,10 +14,22 @@ Usage: check_back_path.py            (every board with a panel, every app the re
 import glob
 import json
 import os
+import pathlib
+import shutil
 import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "tests"))
+import framedir  # noqa: E402  item 46: the one place a frame directory comes from
+
+# Item 46: this audit rendered into /tmp/hb-render - a directory some other run wrote - and deleted the app frames it
+# found there first, which on a machine running two sets is another run's evidence deleted and this run's frames read
+# without either saying which tree they came from. It now renders into a directory it creates and names under the one
+# the run handed it, prints that directory's head and write time, and reads only what it wrote.
+OUT = pathlib.Path(framedir.handed("HB_OUT_DIR")) / "backpath"
+shutil.rmtree(OUT, ignore_errors=True)
+OUT.mkdir(parents=True, exist_ok=True)
 
 
 def boards():
@@ -33,20 +45,19 @@ def apps():
     return subprocess.run(["./render", "apps"], capture_output=True, text=True, check=True).stdout.split()
 
 
-# The frames this audit reads are the ones it just rendered: a stale frame from another run (the drive hook's
-# back-press frame is the launcher, and would be read as an app page with no back) is not evidence about a page.
-for stale in glob.glob("/tmp/hb-render/app-*.layout") + glob.glob("/tmp/hb-render/app-*.ppm"):
-    os.remove(stale)
-
+# The frames this audit reads are the ones it just rendered, in the directory it created above: a stale frame from
+# another run is not evidence about a page, and neither is a frame whose directory cannot say which tree drew it.
 rows, drawn_bad, reach_bad = [], [], []
 for b in boards():
     for a in apps():
-        env = dict(os.environ, HB_BOARD=b, HB_FAKE_APS="1", HB_ALLOW_DIRTY="1")
+        env = dict(os.environ, HB_BOARD=b, HB_FAKE_APS="1", HB_ALLOW_DIRTY="1", HB_OUT_DIR=str(OUT))
         r = subprocess.run(["./render", "app", a], env=env, capture_output=True)
         if r.returncode:
             drawn_bad.append("%s %s: the renderer exited %d" % (b, a, r.returncode))
-            continue
-        for p in sorted(glob.glob("/tmp/hb-render/app-%s*.layout" % a)):
+framedir.describe(str(OUT))
+for b in boards():
+    for a in apps():
+        for p in sorted(glob.glob(os.path.join(str(OUT), "app-%s*.layout" % a))):
             if p.endswith(("-backfocus.layout", "-backpress.layout")):
                 continue
             d = json.load(open(p))

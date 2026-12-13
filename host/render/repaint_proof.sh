@@ -7,10 +7,14 @@
 # fail is a number, not an instrument.
 set -u
 cd "$(dirname "$0")"
-# The frames this probe writes are not the sweep's, and a gate that reads frames must read the ones it
-# wrote: leaving drivehash-*.layout in the shared directory made check_ui_copy read a probe frame as a
-# screen and report a source identifier on it.
-rm -f /tmp/hb-render/drivehash-*.layout /tmp/hb-render/drivehash-*.ppm
+# Item 46: the probe writes into $HB_OUT_DIR/repaint, a directory it creates and names itself, and the two cleanup
+# lines that used to sit here are gone. They named /tmp/hb-render while the probe wrote into the directory the runner
+# handed it, so under the runner they deleted nothing and left the probe's drivehash frames where check_ui_copy reads
+# screens - a cleanup that succeeds on nothing and a wrong reading that looks clean. A delete is not needed for a
+# directory the probe owns, and a delete nobody can see working is not evidence that anything was cleaned.
+if [ -z "${HB_OUT_DIR:-}" ]; then
+  echo "NOT RUN: HB_OUT_DIR is not set - this probe writes its frames where the run points it, and a directory named here would be another run's"
+  exit 2
+fi
 QAREEN_ROOT=../.. python3 ../tests/check_repaint.py || exit 1
 QAREEN_ROOT=../.. python3 ../tests/check_repaint.py --selftest || exit 1
-rm -f /tmp/hb-render/drivehash-*.layout /tmp/hb-render/drivehash-*.ppm

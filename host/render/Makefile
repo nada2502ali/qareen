@@ -215,6 +215,7 @@ GATES := \
   status-buffer="QAREEN_ROOT=../.. python3 ../tests/check_status_buffer.py" \
   string-fit="QAREEN_ROOT=../.. python3 ../tests/check_string_fit.py" \
   hidden-content="make -s render >/dev/null 2>&1 && rm -rf /tmp/hb-hc && mkdir -p /tmp/hb-hc && HB_OUT_DIR=/tmp/hb-hc HB_BOARD=t-embed HB_FAKE_APS=1 ./render >/dev/null 2>&1 && HB_BOARD=t-embed ./render apps | xargs -I{} env HB_OUT_DIR=/tmp/hb-hc HB_BOARD=t-embed HB_FAKE_APS=1 ./render app {} >/dev/null 2>&1; QAREEN_ROOT=../.. HB_FRAMES=/tmp/hb-hc python3 ../tests/check_hidden_content.py && rm -f /tmp/hb-hc/*.layout /tmp/hb-hc/*.ppm /tmp/hb-hc/frames.txt && HB_OUT_DIR=/tmp/hb-hc HB_BOARD=t-display-s3 HB_FAKE_APS=1 ./render >/dev/null 2>&1 && HB_BOARD=t-display-s3 ./render apps | xargs -I{} env HB_OUT_DIR=/tmp/hb-hc HB_BOARD=t-display-s3 HB_FAKE_APS=1 ./render app {} >/dev/null 2>&1; QAREEN_ROOT=../.. HB_FRAMES=/tmp/hb-hc python3 ../tests/check_hidden_content.py" \
+  frame-dirs="python3 ../tests/check_frame_dirs.py --selftest && python3 ../tests/check_frame_dirs.py" \
   rows="python3 check_rows.py --selftest" \
   bar="python3 check_bar.py --selftest" \
   back="python3 check_back.py --selftest" \

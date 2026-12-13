@@ -1203,11 +1203,27 @@ found there, and a directory that cannot say either is refused rather than read.
 *Why here:* the instruments decide whether every frame number in this document means anything, and the two patterns
 that already do it right are in the tree to copy.
 
-**Where it stands.** `host/tests/framedir.py` is the one place now: it reads the directory's HEAD and the newest frame's
-write time and prints both, and it refuses a directory with frames and no HEAD, or a HEAD and no frames. The time comes
-from the file system because the renderer's own clock is the harness's fake one - it stamped 1970-01-01T14:07 for a
-frame drawn on 2026-12-13, so a stamped time would have been a lie in the record. `check_hidden_content` uses it. Still
-reading frames without saying which tree or when: `check_ui_copy`, `check_refusal_reason`, `check_app_scope`,
-`check_arabic_shape`, `check_input_model`, `check_operable`, `check_rostate`, `check_frames` and `check_back`. They each
-carry their own head logic - some the tree's head, some the record's commit - so wiring them to one module is a change
-per reader, not one edit.
+**Where it stands.** `host/tests/framedir.py` is the one place now: `describe()` reads the directory's HEAD and the
+newest frame's write time and prints both, `handed()` returns the directory the run gave the check or prints NOT RUN, and
+it refuses a directory with frames and no HEAD, or a HEAD and no frames. The time comes from the file system because the
+renderer's own clock is the harness's fake one - it stamped 1970-01-01T14:07 for a frame drawn on 2026-12-13, so a
+stamped time would have been a lie in the record.
+
+Ten readers go through it: `check_hidden_content`, `check_ui_copy`, `check_refusal_reason`, `check_app_scope`,
+`check_operable`, `check_input_model`, `check_frames`, `check_rostate`, `check_arabic_shape` and `check_back` (which
+exempts its own selftest by `HB_BACK_SELFTEST`). The five that still named a directory of their own are fixed:
+`check_repaint` and `check_back_path` now render into a directory they create under the one the run handed them
+(`$HB_OUT_DIR/repaint`, `$HB_OUT_DIR/backpath`), `check_hidden_content` and `check_input_model` have no literal default
+(an unset `HB_FRAMES` means `check_input_model` draws its own set, which it already did), and `repaint_proof.sh` no
+longer deletes from `/tmp/hb-render` - its two cleanup lines were deleting from a directory the probe did not write into,
+so under the runner they deleted nothing and left the probe's frames where `check_ui_copy` reads screens.
+
+`host/tests/check_frame_dirs.py` is the gate that holds both directions: a file that reads frames may not name one
+(19 readers read, counted), and a gate command or shell wrapper may not delete inside a `/tmp` directory it does not
+create or hand to a writer (122 gate commands, 9 shell files). Its `--selftest` plants both shapes and requires both
+reported; run against the pre-fix files from 4dfb5343 it names 11 defects, including all five lines above.
+
+**Still open on this item.** `host/render/check_back_path.py` is run by nothing in the tree, and run by hand it exits 6
+on three apps per board (`ble`, `defense`, `csi`) because it provisions no image fixture - the sweep's `provision_board`
+is what those apps need. Its directory half is fixed; whether it becomes a gate is a separate question about its cost
+and its fixture.

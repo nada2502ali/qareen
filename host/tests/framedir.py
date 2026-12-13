@@ -33,6 +33,22 @@ def _refuse(msg):
     sys.exit(1)
 
 
+def handed(var="HB_OUT_DIR"):
+    """The directory this run handed the check, or NOT RUN when it handed none.
+
+    A reader has no default. A literal fallback names a directory some other run wrote, and a green read from it is a
+    green for that run - the same defect this module exists to end, arriving through the check instead of the renderer.
+    The runner sets HB_OUT_DIR per tree (host/tools/gates/run.py:run_out_dir); a person runs the gate command, which
+    hands the reader the same variable.
+    """
+    d = os.environ.get(var)
+    if not d:
+        _not_run("%s is not set, so this check has not been handed the directory this run drew its frames in. A "
+                 "directory named inside the check is another run's; run it the way the gate does, or set %s to the "
+                 "directory a sweep wrote for this tree." % (var, var))
+    return d
+
+
 def describe(root):
     if not os.path.isdir(root):
         _not_run("%s does not exist - the run that writes it did not run for this tree" % root)

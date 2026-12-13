@@ -21,7 +21,9 @@ _ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 ROOT = os.path.abspath(_ARGS[0] if _ARGS else os.environ.get("QAREEN_ROOT") or
                        os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 MANIFESTS = os.path.join(ROOT, "components", "qareen", "boards", "manifests")
-FRAMES = os.environ.get("HB_FRAMES", "/tmp/hb-render")
+# Item 46: no default directory. An unset HB_FRAMES means this run draws its own set (render_set below), which is
+# a directory it creates and names; a literal fallback here read /tmp/hb-render, whatever the last sweep left there.
+FRAMES = os.environ.get("HB_FRAMES", "")
 _DESCRIBED = []   # item 46: the directory is described once, not per record
 
 # The manifest enum to the words the page draws. One table, here, because the page's own mapping is what is under

@@ -38,7 +38,8 @@ if not os.path.isdir(os.path.join(ROOT, "components", "qareen", "boards", "manif
     print("check_hidden_content: QAREEN_ROOT=%s has no components/qareen/boards/manifests - the root is wrong, so the "
           "board set would be empty and every frame would be checked against nothing. Refusing to run." % ROOT)
     sys.exit(2)
-FRAMES = os.environ.get("HB_FRAMES", "/tmp/hb-render")
+import framedir  # noqa: E402  item 46: a frame directory is handed to the check, never named in it
+FRAMES = framedir.handed("HB_FRAMES")
 DEBT = os.path.join(ROOT, "host", "tests", "hidden_debt.txt")
 
 

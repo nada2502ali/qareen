@@ -42,7 +42,15 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 RENDER = ROOT / "host" / "render"
-DRIVE = pathlib.Path(os.environ.get("HB_OUT_DIR", "/tmp/hb-render")) / "drive.txt"
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import framedir  # noqa: E402  item 46: the one place a frame directory comes from
+
+# Item 46: the probe used to write into the run's directory and the wrapper's cleanup named /tmp/hb-render, so under
+# the runner the delete removed nothing and the probe's drivehash frames were left where another gate reads screens -
+# a wrong reading that looked clean. The probe now writes into a directory it creates and names under the one the run
+# handed it, so nothing of the sweep's is in it and nothing of the probe's is left for a reader.
+PROBE = pathlib.Path(framedir.handed("HB_OUT_DIR")) / "repaint"
+DRIVE = PROBE / "drive.txt"
 
 # The boards are named rather than discovered: a board with no input cannot repaint on a press, and
 # its absence from this list is the statement that it is not being claimed. The list is one per input
@@ -56,8 +64,9 @@ def run(board, swallowed, page=None):
     """One render run. Returns the drivehash line and the drive line as dicts."""
     if DRIVE.exists():
         DRIVE.unlink()
+    PROBE.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ)
-    env.update({"HB_BOARD": board, "HB_FAKE_APS": "1", "HB_DRIVE": str(PRESSES)})
+    env.update({"HB_BOARD": board, "HB_FAKE_APS": "1", "HB_DRIVE": str(PRESSES), "HB_OUT_DIR": str(PROBE)})
     if swallowed:
         # An empty key: the probe builds its key string from this, gets NULs, and nothing is delivered.
         env["HB_DRIVE_KEY"] = ""
