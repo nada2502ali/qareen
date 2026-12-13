@@ -297,6 +297,10 @@ int main(void)
         printf("  (a failed body printed: %s", nokey[0] ? nokey : "(nothing)\n");
         check("a failed body prints the proof's own sentence",
               strstr(nokey, "inbox/trust.pem is missing or empty") != NULL, true);
+        /* Q837: and the line says which of the two reasons it printed, so a proof value that happens to equal the
+         * result's name is still distinguishable from the fallback. */
+        check("and the line says the reason came from the proof", strstr(nokey, "[proof]") != NULL, true);
+        check("not from the code's name", strstr(nokey, "[code]") == NULL, true);
     }
 
     {

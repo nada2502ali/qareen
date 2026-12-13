@@ -274,9 +274,13 @@ static bool console_write_effect(const char *name, hb_effect_t eff, hb_authority
         /* Item 9b: this printed "<name>: failed (<code>)", so `scope <file>` with a bad token printed a number while
          * the verifier's sentence - "signature does not verify" - sat in the proof the effect had already been given.
          * The proof's value is the body's own words for what it observed, so it is what the operator reads. */
+        /* Q837: the line says which of the two reasons it printed. Without the marker the output is the same whether
+         * the console reached the effect's own proof or fell back to the result's name, and where the two coincide - a
+         * body whose proof value is the word "failed" and a result whose name is the same word - neither a person nor a
+         * check can tell them apart. "[proof]" is the effect's read-back; "[code]" is the fallback. */
         const hb_effect_proof_t *pf = hb_effect_last_proof();
-        if (pf != NULL && pf->value[0] != 0) printf("%s: failed (%d): %s\n", name, (int)r, pf->value);
-        else printf("%s: failed (%d): %s\n", name, (int)r, hb_result_name(r));
+        if (pf != NULL && pf->value[0] != 0) printf("%s: failed (%d): %s [proof]\n", name, (int)r, pf->value);
+        else printf("%s: failed (%d): %s [code]\n", name, (int)r, hb_result_name(r));
         return false;
     }
     return true;
