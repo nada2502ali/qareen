@@ -560,3 +560,14 @@ What that means for evidence, written here rather than carried:
   a precondition and does not state it produces a red that everyone learns to read past. The fix is to seed the card the
   way `host/tools/manifest_fixture.py` seeds the applayer case - a real image, a real manifest, the real evaluation - or
   to drive the scenes that need gating from the build that can verify. Not written yet; the row is open.
+
+## A red that appears after a change: run the base with the same command
+
+A red that shows up after a change is not evidence about the change until the commit before it has been run the same
+way. Two runs on your own binary cannot tell you what the base did, and two green runs on a build that already carries
+the defect prove nothing about it - the comparison has to be against another tree.
+
+Measured on 2026-12-13: `make -s sweep` reported `350 frames, 0 failed` at ae8c1fba and `350 frames, 129 failed` at
+8642eb5f, a commit that changed one file. The two runs before that A/B were both on 8642eb5f's own binary and both read
+green, and the "the rects are identical" check compared that binary with itself. `git checkout <base>` in the same tree,
+run the same command, and say in the report that the base was run and what it printed.
