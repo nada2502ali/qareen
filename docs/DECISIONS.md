@@ -2460,7 +2460,7 @@ commit dirty.
    `<workdir>/graph/qareen`, and build_layer.py normalises the id prefix to `qareen::`. regen.sh
    now runs its two determinism passes in differently named workdirs, so the fix is exercised by
    the gate on every run rather than trusted from a research run.
-2. Scope: components/ host/ tools/ sim/. Counts and the cost of the decision are in docs/GATES.md.
+2. Scope: components/ host/ tools/. Counts and the cost of the decision are in docs/GATES.md.
 3. verify.sh and who.sh came back as four scripts: env.sh, cpg.sh, callers.sh, verify-tip.sh.
    env.sh is the precondition the pipeline sources and it stops at the first missing piece, which
    is right for a pipeline and wrong for someone provisioning a box, so check-tools.sh keeps its

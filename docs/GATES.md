@@ -46,7 +46,7 @@ is run in two calls, and the second call finishes it. A warm build is about twen
 and graphify 0.9.110 (exits 2 with the install recipe and names each missing one); refuses a
 pipeline that calls `graphify extract`, the non-deterministic path; archives the tip with the
 same exclusions the auditor's archive uses, defined once in make-archive.sh; keeps only
-components/, host/, tools/ and sim/ from that archive; runs the pipeline twice in differently
+components/, host/ and tools/ from that archive; runs the pipeline twice in differently
 named workdirs and fails unless the five artifacts are byte-identical; fails when joern parsed
 fewer than 60% of the tracked .c files; then copies graph.json, merged.json, features.json and
 FEATURES.md into graphify-out/.
@@ -456,68 +456,6 @@ GitHub's handoff teaches the register to lie, and it costs a run to prove again.
 What to watch for instead: the version where the artifact really is missing. Then either the upload step is
 red, or the artifact list is empty, or the name is not `github-pages`. Those are the tree's and they are
 worth a row.
-
-## The sim's recipe is in the tree (2026-12-10) - and the sim is gone (2026-12-11)
-
-**This section is a record of an instrument that no longer exists.** The simulator was removed on 2026-12-11 at the
-owner's instruction, in commit f38f62ce, together with the page, the five modules, `sim/build.sh` and
-`sim/qareen_sim.c`. Nothing below can be run; it is kept because it records what the build did and how it named its
-tree, which is the part worth copying if a browser view of the firmware is ever wanted again. The harness in
-`host/render` and the gates that read its frames are untouched by that removal and are how every screen here is
-measured.
-
-The gap this section used to describe is closed, and its shape is worth keeping because it was the kind that
-hides: `site/sim/` held five modules and `site/sim.js` drove them, but the build script (`build.sh`, named in
-sim.js's first line) existed nowhere in the tree or its history, and **no `.c` file defined the ten functions
-the page calls**. The modules were a binary artifact with no commit id, so no tree state could be tied to them.
-
-What is in the tree now:
-
-- `sim/qareen_sim.c` - the entry point. It is the harness that draws every frame the gates check
-  (`hb_host_display_init`, `hb_ui_init`, the firmware's own `hb_ui_boot`) plus the exports `site/sim.js`
-  calls: `qareen_init`, `qareen_boot`, `qareen_tick`, `qareen_fb`, `qareen_page`, `qareen_key`,
-  `qareen_key_down`, `qareen_key_up`, `qareen_hold`, `qareen_user_key`, and `qareen_build` (the commit id).
-- `sim/build.sh` - one module per board, `-DHB_SIM_BOARD` compiled in so a module can only be the board it
-  names, `-DQAREEN_BUILD_ID` compiled in so it can always say which tree it came from. The source and
-  include lists come from `host/render/Makefile`'s `print-module-src` target rather than a second copy: a
-  list that can drift is a module built from a different tree than the one the gates read.
-- `host/render/stubs.c` - the harness's input, with the value arriving at runtime (`hb_stub_rt_*`) instead
-  of from the environment. Same alphabet, same reader, same indev: the sim drives the firmware's own input
-  path, not a path written for the browser.
-
-Two facts that took a build to learn, both now in the code's own comments:
-
-- The harness owns the display, so it owns the input device. `hb_display.c` is not compiled in the host
-  build, so `hb_input_indev_init()` is the module's call to make. Without it the module draws a device with
-  no controls and every press lands nowhere, and the frame looks perfect.
-- `site/sim.js` reads the framebuffer as four bytes per pixel, R then G then B. LVGL's 32-bit pixel here is
-  a uint32 `0xAARRGGBB`, so the module publishes a converted copy. The page's blit defines the order, not
-  the shipped modules.
-
-What was proven, and what was not. All five modules build (`./sim/build.sh`, 1,121,759 bytes each,
-`-sSINGLE_FILE=1`). Each one loads, boots past its boot screen and answers `qareen_page()`, and each was
-driven with the page's own sequence - `init(w,h)`, `boot()`, 400 ticks of 16 ms, then a knob press held past
-one poll - which opened `wifi` on every board. Each module's wifi frame was then compared with the native
-renderer's `app wifi` frame for the same board:
-
-| board | panel | pixels differing | where |
-| --- | --- | --- | --- |
-| t-embed-cc1101 | 170x320 | 61 of 54,400 | one counter in the body |
-| t-embed | 170x320 | 61 of 54,400 | one counter in the body |
-| t-display-s3 | 170x320 | 61 of 54,400 | one counter in the body |
-| t-deck | 320x240 | 61 of 76,800 | one counter in the body |
-| cardputer | 240x135 | 61 of 32,400 | one counter in the body |
-
-The differing pixels are one numeric counter in the body - "6 found" in the native frame against "0 found" in
-the module, which is the harness's stub scan result and nothing the module can have - and the status band is
-identical on every board. Frames: `sim-<board>-wifi.png` beside `native-<board>-wifi.png`, the pair stacked
-for cardputer in `sim-vs-native-stack.png`.
-
-Nothing was loaded in the published page (the bundle has not been re-cut) and nothing has run on hardware.
-
-The set that ships from here does not reproduce the five files that were published before it. That is
-expected and it is stated in `site/README.md`: the shipped set is unverifiable, this set is reproducible
-from the commit each module names.
 
 ## Quarantined gates
 

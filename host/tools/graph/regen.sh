@@ -4,7 +4,7 @@
 #
 # Three properties this script exists to guarantee, in the order they can go wrong:
 #
-# 1. Scope. The CPG is built from components/ host/ tools/ sim/ and nothing else. On the full
+# 1. Scope. The CPG is built from components/ host/ and tools/, and nothing else. On the full
 #    tree 715 of 3897 nodes were docs/ and 97 .github/, all of them leaves with no call edges,
 #    which dilutes the one question the graph is for - who calls what across files. tools/ stays
 #    because build-time relationships are real relationships. The cost: the prose that explains
@@ -27,7 +27,7 @@ set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(git -C "$HERE" rev-parse --show-toplevel)
 W=${GRAPH_WORK:-/tmp/qareen-graph}
-SCOPE_DIRS="components host tools sim"
+SCOPE_DIRS="components host tools"
 # Measured on 116db38: 82 of 119 .c files parsed (69%). The floor is below that, not at it, so a
 # file that stops parsing is caught without making every commit depend on today's exact count.
 COVERAGE_MIN=${GRAPH_COVERAGE_MIN:-60}
