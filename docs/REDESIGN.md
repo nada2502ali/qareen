@@ -16,7 +16,7 @@ instruction was a full redesign and restructuring, then later, on the same day: 
 with Qareen's identity, drawn icons and no emoji, plain English on the glass.
 
 Since then the work has gone into three things: the approved sheet, now at 35 screens at the real 170x320
-(the start-up check, 4 launcher pages, 18 app pages, 12 planned); the gate set, 123 commands that check what the tree draws
+(the start-up check, 4 launcher pages, 18 app pages, 12 planned); the gate set, the commands listed in `docs/GATES.md`, which check what the tree draws
 rather than what it says; and the copy, so a screen says what the device does in words you do not have to
 be an engineer to read.
 
@@ -102,6 +102,13 @@ The device has one knob. What each gesture does, on every page:
 | hold, 800 ms | leaves the page, one step back | the footer's left cell: HOLD BACK |
 | hold, while a field has focus | does nothing: the field owns the press | the field itself, which shows it is being typed into |
 
+**The hold's number, and why it is 800 and not 600.** Two numbers exist in this project and they are not the
+same fact. The input driver reports its own long press at 600 ms. The sheet asks for 800 ms, and gives its
+reason in its own words: a widget using the driver's event would otherwise fire on the same tick as the back,
+and which of the two won would depend on delivery order rather than on a decision. The firmware's
+`HB_HOLD_MS` is 800 (`hb_hold.h:23`), so the tree and the sheet already agree. Nothing moves here, and the
+reason is recorded so that the next person to see 600 in the driver does not "fix" it back.
+
 Two things the plan settles rather than leaves open:
 
 - **The button on pin 6.** The board has a button on GPIO 6 (SW3). The firmware has never read it, no page
@@ -174,9 +181,10 @@ than shape, and each is its own step with its own evidence.
 real refresh, the battery reading and the card cannot. That step is written as a list of measurements with
 what each one is allowed to change if it comes back different.
 
-What the gate set can prove, and what it cannot: the 123 commands draw every page on five boards, compare
+What the gate set can prove, and what it cannot: its commands draw every page on five boards, compare
 each to the sheet, check the words, the layout, the back control and the teardown rule, and refuse a page
-that claims what the tree does not hold. None of them can prove a press on a real knob. Any plan that
+that claims what the tree does not hold. The count moves whenever a gate lands, so it is not written
+here: read it from `docs/GATES.md`, which is the list itself. None of them can prove a press on a real knob. Any plan that
 promises otherwise is promising a check the set cannot make.
 
 ## 5. Where the sheet and the tree disagree today, and which one moves
