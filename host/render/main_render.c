@@ -1389,7 +1389,13 @@ static void dump(const char *name)
                 /* A refusal the page draws in its footer is the frame's subject, whichever page logs it. */
                 const char *foot = hb_appbox_current() ? hb_appbox_get_footer(hb_appbox_current()) : "";
                 const bool refusal_drawn = footer_is_a_refusal(foot);
+                /* Q834: the settings page's refusal note is drawn from the same line it logs, so on that page the
+                 * line IS the subject - a frame of the note that refused to draw because the note was written would be
+                 * the rule eating its own evidence. Scoped to the two settings frames, so a settings line anywhere else
+                 * is still a frame hiding something. */
+                const bool settings_is_the_subject = strncmp(name, "07-settings", 11) == 0;
                 const bool subject = !strcmp(e.tag, "app") || !strcmp(e.tag, "gate") ||
+                                     (settings_is_the_subject && !strcmp(e.tag, "settings")) ||
                                      !strcmp(e.tag, "defense") || !strcmp(e.tag, "csi") ||
                                      (shell_is_the_subject && !strcmp(e.tag, "shell")) ||
                                      (refusal_drawn && (!strcmp(e.tag, "wifi") || !strcmp(e.tag, "radio")));
@@ -3309,8 +3315,25 @@ int main(int argc, char **argv)
     if (argc > 2 && !strcmp(argv[1], "settingscall")) {
         hb_ui_show_settings();
         settle(400);
+        /* Q834's second half: a page scrolled before the press must still be where the person left it after the
+         * rebuild, so the sentence the press produced is on the glass. The offset is an argument because a fixed one
+         * would only ever test the page at one position. */
+        lv_obj_t *pg0 = hb_ui_settings_page();
+        int32_t y_before = 0;
+        if (argc > 3 && pg0 != NULL) {
+            lv_obj_update_layout(pg0);
+            lv_obj_scroll_to_y(pg0, atoi(argv[3]), LV_ANIM_OFF);
+            lv_obj_update_layout(pg0);
+            settle(200);
+            y_before = lv_obj_get_scroll_y(pg0);
+        }
         /* "none" presses nothing: the control that proves the count can be zero on a page that says nothing. */
         if (strcmp(argv[2], "none") != 0) { hb_ui_settings_press(argv[2]); settle(400); }
+        if (argc > 3 && pg0 != NULL) {
+            lv_obj_update_layout(pg0);
+            printf("rebuild|scroll_before=%d|scroll_after=%d|kept=%s\n", (int)y_before,
+                   (int)lv_obj_get_scroll_y(pg0), lv_obj_get_scroll_y(pg0) == y_before ? "yes" : "no");
+        }
         lv_obj_t *pg = hb_ui_settings_page();
         const int found = settings_notes(pg, 0, getenv("HB_DUMP_LABELS") != NULL);
         /* A frame as well as the string: a label read back proves the sentence exists, a frame proves it fits and can be
@@ -3318,6 +3341,16 @@ int main(int argc, char **argv)
         s_shell = "settings";
         dump("07-settings-refused");
         printf("settingscall|%s|notes=%d|page=%s\n", argv[2], found, pg ? "found" : "null");
+        if (argc > 3 && pg0 != NULL) {
+            /* The control, after the frame: a page that keeps its position must still let go of it. If the rebuild
+             * pinned the offset, this is where it shows - the same page, the same run, moved by the person. */
+            lv_obj_scroll_to_y(pg0, 0, LV_ANIM_OFF);
+            lv_obj_update_layout(pg0);
+            const int32_t moved = lv_obj_get_scroll_y(pg0);
+            printf("control|scroll_to=0|read=%d|moved=%s\n", (int)moved, moved == 0 ? "yes" : "no");
+            lv_obj_scroll_to_y(pg0, (int32_t)atoi(argv[3]), LV_ANIM_OFF);
+            lv_obj_update_layout(pg0);
+        }
         return 0;
     }
 

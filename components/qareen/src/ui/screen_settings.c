@@ -112,7 +112,9 @@ static void run_gated(const char *source, hb_effect_body_fn body)
     hb_gate_decision_t d = HB_GATE_ALLOW;
     const hb_result_t r = hb_effect_run_gated(HB_EFFECT_CONSOLE_WRITE, 0, HB_AUTH_NONE, source, body, NULL, &d);
     if (d != HB_GATE_ALLOW) {
-        HB_LOGW("settings", "%s refused: %s", source, hb_gate_decision_name(d));
+        /* The decision's own name is already a sentence beginning "refused:", so the log line carried it twice -
+         * "ap-on refused: refused: the manifest disowns this image". One refusal, one word for it. */
+        HB_LOGW("settings", "%s %s", source, hb_gate_decision_name(d));
         snprintf(s_refuse, sizeof s_refuse, "%s", hb_gate_decision_name(d));
     } else if (r != HB_OK) {
         HB_LOGW("settings", "%s failed (%d)", source, (int)r);

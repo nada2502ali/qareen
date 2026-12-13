@@ -1891,9 +1891,20 @@ void hb_ui_tick(void) { tick_cb(NULL); }
 void hb_ui_refresh_settings(void)
 {
     if (!s_settings) return;
+    /* Q834: the rebuild put the page back at the top, so a person who had scrolled to the management card, tapped a
+     * switch and waited for the sentence that says what happened was thrown to the top of the page and never saw it.
+     * The position belongs to the page, not to the widget that happens to hold the rows: read it before the clean,
+     * put it back after the build. The layout is updated first, because a scroll set before the new rows are laid out
+     * is clamped against the old height. */
+    const int32_t y = lv_obj_get_scroll_y(s_settings);
     lv_obj_clean(s_settings);
     hb_screen_settings_build(s_settings);
     hb_ui_snap_page(s_settings);
+    if (y > 0) {
+        lv_obj_update_layout(s_settings);
+        lv_obj_scroll_to_y(s_settings, y, LV_ANIM_OFF);
+        lv_obj_update_layout(s_settings);
+    }
 }
 
 void hb_ui_show_lock(bool set_mode)
