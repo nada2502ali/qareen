@@ -60,8 +60,11 @@ line height moves the edge by 0..8 px from an arbitrary phase, which is why the 
 Where the alignment belongs: `hb_apps_ui.c`'s `body_fit()` already does it for the scrolling case - the body's height
 becomes the sum of the whole rows that fit and the rest of the room goes to the panel's bottom padding - and the
 paragraph branch does its own line arithmetic. The settings page reaches neither: its edge sits at 258 with `content 147`
-from a body top of 107, so the height in force is not a whole-row sum. The next measurement is which of `body_fit()`'s
-exits this page takes; the fix is to make that exit land the edge on the row grid rather than to add a fourth rounding.
+from a body top of 107, so the height in force is not a whole-row sum. **Which builder owns the edge, measured:** not `body_fit()`. A probe on that function (a printf on its exits) prints
+nothing when `07-settings` renders, and `screen_settings.c` builds the page through the template's own builder -
+`hb_sheet_row()` into `pg.body` from a page grammar - so the edge at 258 is set by that builder and not by
+`hb_app_body_fit()`. The fix therefore belongs in the template's page/body builder, where the rows are placed, and the
+next step is that function's height arithmetic rather than the app body's.
 
 ## How to work it
 
