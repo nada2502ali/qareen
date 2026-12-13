@@ -1898,7 +1898,7 @@ void hb_ui_tick(void) { tick_cb(NULL); }
  * three-line banner is most of a 240x135. */
 static lv_obj_t *s_notice, *s_notice_label;
 
-void hb_ui_settings_notice(const char *text)
+void hb_ui_settings_notice(const char *text, const char *short_text)
 {
     if (!s_content) return;
     if (!text || !text[0]) {
@@ -1916,18 +1916,37 @@ void hb_ui_settings_notice(const char *text)
         lv_obj_set_width(s_notice_label, lv_pct(100));
     }
     lv_obj_set_pos(s_notice, 0, 0);
-    /* The height comes from the panel. On the 240x135 the strip is one line with a dot, because two lines of this face
-     * are a fifth of the panel; on the tall boards it wraps to two. The label is given the strip's own content height so
-     * the short form ends in a dot rather than a clipped line. */
+    /* The height comes from the sentence, and the sentence is chosen by what fits: the long form if it fits in a third
+     * of the panel, the short form otherwise. A strip that ends in dots looks like it said something, and one that
+     * clips hides the cut - so neither is allowed to happen silently. */
     lv_obj_set_style_pad_all(s_notice, short_panel ? 2 : 4, 0);
-    lv_obj_set_height(s_notice, short_panel ? 26 : 44);
-    lv_obj_set_height(s_notice_label, short_panel ? 22 : LV_SIZE_CONTENT);
-    lv_label_set_long_mode(s_notice_label, short_panel ? LV_LABEL_LONG_DOT : LV_LABEL_LONG_WRAP);
+    lv_label_set_long_mode(s_notice_label, LV_LABEL_LONG_WRAP);
+    lv_obj_set_height(s_notice_label, LV_SIZE_CONTENT);
     lv_label_set_text(s_notice_label, text);
+    lv_obj_set_height(s_notice, LV_SIZE_CONTENT);
+    lv_obj_update_layout(s_notice);
+    const int32_t cap = lv_obj_get_height(s_content) / 3;
+    if (lv_obj_get_height(s_notice) > cap && short_text && short_text[0]) {
+        lv_label_set_long_mode(s_notice_label, LV_LABEL_LONG_CLIP);
+        lv_obj_set_height(s_notice_label, 22);
+        lv_label_set_text(s_notice_label, short_text);
+        lv_obj_set_height(s_notice, 26);
+        lv_obj_update_layout(s_notice);
+    }
     lv_obj_clear_flag(s_notice, LV_OBJ_FLAG_HIDDEN);
     lv_obj_move_foreground(s_notice);
     lv_obj_update_layout(s_notice);
 }
+
+#ifdef HB_HOST_BUILD
+/* Q834: the harness reads the notice from the object that holds it. A walk for labels starting "refused" counted the
+ * long sentence and not the short one, and reported a page that was showing its refusal as saying nothing. */
+const char *hb_ui_settings_notice_text(void)
+{
+    if (!s_notice || lv_obj_has_flag(s_notice, LV_OBJ_FLAG_HIDDEN)) return NULL;
+    return s_notice_label ? lv_label_get_text(s_notice_label) : NULL;
+}
+#endif
 
 void hb_ui_refresh_settings(void)
 {

@@ -107,6 +107,9 @@ static void add_perm(lv_obj_t *col, uint32_t bit)
  * describes. The gate's decision name is already a sentence ("refused: no valid scope token"), so it is not given a
  * second "refused" on the way out. */
 static char s_refuse[128];
+/* Q834: the notice's short form, from the same source the footer takes its narrow form from - a refusal that ends in
+ * dots looks like it said something. The wide boards carry the long sentence because they have the room. */
+static char s_refuse_short[64];
 /* Q834: when the sentence stops being news. The strip that shows it is pinned over the page, and it goes on its own
  * after six seconds or on the next tap that works - a notice that stays until something else happens is furniture. */
 static uint32_t s_refuse_until;
@@ -119,13 +122,16 @@ static void run_gated(const char *source, hb_effect_body_fn body)
          * "ap-on refused: refused: the manifest disowns this image". One refusal, one word for it. */
         HB_LOGW("settings", "%s %s", source, hb_gate_decision_name(d));
         snprintf(s_refuse, sizeof s_refuse, "%s", hb_gate_decision_name(d));
+        snprintf(s_refuse_short, sizeof s_refuse_short, "%s", hb_gate_decision_short(d));
         s_refuse_until = lv_tick_get() + 6000;
     } else if (r != HB_OK) {
         HB_LOGW("settings", "%s failed (%d)", source, (int)r);
         snprintf(s_refuse, sizeof s_refuse, "refused: %s", hb_result_name(r));
+        snprintf(s_refuse_short, sizeof s_refuse_short, "refused: %s", hb_result_name(r));
         s_refuse_until = lv_tick_get() + 6000;
     } else {
         s_refuse[0] = 0;
+        s_refuse_short[0] = 0;
         s_refuse_until = 0;
     }
     hb_ui_refresh_settings();
@@ -183,6 +189,7 @@ void hb_settings_notice_tick(void)
     if (!s_refuse[0] || s_refuse_until == 0) return;
     if ((int32_t)(lv_tick_get() - s_refuse_until) < 0) return;
     s_refuse[0] = 0;
+    s_refuse_short[0] = 0;
     s_refuse_until = 0;
     hb_ui_refresh_settings();
 }
@@ -236,7 +243,7 @@ void hb_screen_settings_build(lv_obj_t *parent)
      * Here it is the first thing under the title, and it is gone the next time a tap works. */
     /* Q834: the sentence is not a child of this page any more - it is the pinned strip above the scroller, so it is on
      * the glass wherever the page has been scrolled to, and it does not push the page down. */
-    hb_ui_settings_notice(s_refuse[0] ? s_refuse : NULL);
+    hb_ui_settings_notice(s_refuse[0] ? s_refuse : NULL, s_refuse_short[0] ? s_refuse_short : NULL);
 
     // The register is one tap from here, because the settings page is where an
     // operator looks for what the device will and will not do. It is a row, not a
