@@ -312,9 +312,16 @@ static void page_fill(void)
     hb_sheet_head(s_page, W, 1, "QAREEN > SYSTEM > TERMINAL", types ? "TYPE A COMMAND" : "PICK A COMMAND", NULL, df);
 
     /* The transcript is the shell's own words, one label per line, in the sheet's dim ink: it is the page's record
-     * and the pick row is the page's control, so the record does not compete with the one thing to press. */
+     * and the pick row is the page's control, so the record does not compete with the one thing to press.
+     *
+     * The field is part of the page's flow, not something placed over it: on a board with a keyboard its height comes
+     * out of the body before the body is measured, the same way the notice band takes its row out of the settings body.
+     * Two earlier attempts positioned it after the fact and the frame showed its lower edge through the footer both
+     * times - a child of a page that lays its children out is placed by the flow or not at all. */
     const int16_t out_top = (int16_t)(head_h + 4);
-    const int16_t out_h = (int16_t)(foot_y - 3 - out_top);
+    const int16_t field_h = types ? (int16_t)(df->line_height + 10) : 0;
+    const int16_t field_y = (int16_t)(foot_y - 3 - field_h);
+    const int16_t out_h = (int16_t)((types ? field_y - 2 : foot_y - 3) - out_top);
     s_tx = lv_obj_create(s_page);
     lv_obj_remove_style_all(s_tx);
     lv_obj_set_pos(s_tx, M, out_top);
@@ -325,29 +332,24 @@ static void page_fill(void)
     s_out = s_tx;
     const int16_t tx_bottom = transcript_lines();
 
-    /* The sheet draws the prompt directly under the transcript, in the accent, not pinned to the bottom of the panel:
-     * it is the next line of the console, and a control at the foot of a page that has four lines of output is a
-     * control three quarters of a screen away from what it acts on. */
-    /* The field comes back on the boards that have a keyboard. The sheet page dropped it, which took a capability
-     * away from two boards rather than redrawing them: a person on a keyboard could type a command and now could only
-     * turn to one. It sits under the transcript and above the pick row, and it runs through the same dispatcher. */
-    int16_t field_h = 0;
     if (types) {
-        /* The textarea draws a border and its own padding outside the height it is given, so the box is placed by its
-         * border rather than by its content: the first placement put its lower edge through the footer. */
-        field_h = (int16_t)(df->line_height + 8);
+        /* The field the sheet page dropped, back on the boards that can type into it. It runs through the same
+         * dispatcher as the pick row: one act, one record, whichever control produced it. */
         s_in = lv_textarea_create(s_page);
+        lv_obj_set_pos(s_in, M, field_y);
         lv_obj_set_size(s_in, (lv_coord_t)(W - 2 * M), field_h);
-        /* Aligned by its own box rather than placed by an arithmetic offset: the textarea carries a border and padding
-         * outside the height it is given, and the first two placements put its lower edge through the footer. */
-        lv_obj_align(s_in, LV_ALIGN_BOTTOM_LEFT, M, (lv_coord_t)(-(foot_h + 6)));
         lv_textarea_set_one_line(s_in, true);
         lv_textarea_set_placeholder_text(s_in, "command");
         lv_obj_add_event_cb(s_in, in_ready_cb, LV_EVENT_READY, NULL);
     }
+
+    /* The sheet draws the prompt directly under the transcript, in the accent, not pinned to the bottom of the panel:
+     * it is the next line of the console, and a control at the foot of a page that has four lines of output is a
+     * control three quarters of a screen away from what it acts on. */
     const int16_t pick_h = (int16_t)(df->line_height + 2);
     int16_t pick_y = (int16_t)(out_top + tx_bottom + 2);
-    if (pick_y + pick_h > foot_y - 2) pick_y = (int16_t)(foot_y - 2 - pick_h);
+    const int16_t pick_limit = (int16_t)((types ? field_y - 2 : foot_y - 2) - pick_h);
+    if (pick_y > pick_limit) pick_y = pick_limit;
     lv_obj_t *pick = lv_obj_create(s_page);
     lv_obj_remove_style_all(pick);
     lv_obj_set_size(pick, (lv_coord_t)(W - 2 * M), pick_h);
@@ -360,7 +362,15 @@ static void page_fill(void)
     lv_obj_add_event_cb(pick, pick_click_cb, LV_EVENT_CLICKED, NULL);
     lv_obj_add_event_cb(pick, pick_key_cb, LV_EVENT_KEY, NULL);
     lv_group_t *g = hb_ui_group();
-    if (g) { lv_group_add_obj(g, pick); lv_group_focus_obj(pick); lv_group_set_editing(g, true); }
+    if (g) {
+        lv_group_add_obj(g, pick);
+        /* On a board that types, the field is the page's control and takes the ring: a field a turn cannot reach
+         * is a field nobody can type in, which is what the harness read as "field=(no field)" on all three
+         * boards. The pick row stays in the group behind it as the second stop. */
+        if (types && s_in) lv_group_focus_obj(s_in);
+        else lv_group_focus_obj(pick);
+        lv_group_set_editing(g, true);
+    }
 
     const char *acts[3] = { hb_sheet_back_word(), "PRESS RUN", "TURN CMD" };
     const uint32_t cols[3] = { HB_C_TXT2, HB_C_BLUE, HB_C_TXT2 };
