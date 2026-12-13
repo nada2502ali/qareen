@@ -186,6 +186,29 @@ def main():
         hidden = d.get("hidden", 0)
         surface = d.get("hidden_surface")
         page = d.get("page", "")
+        # Q833: the page-wide measurement, beside the body's own number and not instead of it. Two surfaces, and the
+        # rule is two-part: overflow inside a region that scrolls is a fact to declare, proved by the drive the renderer
+        # ran to reach the last label it clipped; overflow outside one is a defect and no declaration can cover it.
+        plost = d.get("page_hidden_lost")
+        pscroll = d.get("page_hidden_scroll")
+        punproved = d.get("page_hidden_unproved")
+        if plost is None or pscroll is None or punproved is None:
+            problems.append("%s: the record carries no page-wide hidden measurement - a counter that reads only the app "
+                            "body is blind to every page that is not an app page (Q833)" % scene)
+        else:
+            if plost > 0:
+                problems.append("%s: %d px of the page's own content sits past the box with nothing that scrolls it "
+                                "back, on a %dx%d display (page '%s')" % (scene, plost, d.get("w", 0), d.get("h", 0), page))
+            if punproved > 0:
+                problems.append("%s: %d label(s) were still cut after the region was driven to its last one - the drive "
+                                "did not reach them, so they are lost (page '%s')" % (scene, punproved, page))
+            if pscroll > 0:
+                if scene not in scroll_named:
+                    problems.append("%s: scrolls by %d px on %s and is not named in host/tests/scroll_pages.txt - a page "
+                                    "that hides content behind a scroll has to be a fact in the record (page '%s')"
+                                    % (scene, pscroll, board, page))
+                else:
+                    seen_scroll.add(scene)
         if surface is None:
             problems.append("%s: the record does not say which surface it measured - a count without a surface is a "
                             "number with no subject (Q599)" % scene)

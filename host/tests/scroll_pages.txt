@@ -28,3 +28,15 @@ app-settings | a settings list
 08-capabilities-refused | one claim page with its refusal named: 91 px below the fold on the cardputer and nothing on the 320 px boards (Q611)
 90-body-handoff | the fixture that exists to run out of scroll: three rows in a body the page can hold, so the presses land on the end and step onto the ring row - the handoff the owner asked to see. Re-measured after Q626 closed on a single-page frame: one press scrolls the body 24 px on all five boards (seq +24), the ring left on the body
 91-body-only | the fifth harness case (Q617): five rows in a body the page can hold with the group narrowed to the body alone (g=1), so the presses scroll to the end and then have nowhere to put the ring - the state 'nothing left to press', which no page in the tree can produce and the register could not describe. Re-measured after Q626 closed on a single-page frame: one press scrolls 24 px on all five boards, and the group still holds the body alone
+07-settings | the settings page's own body: the management card and the refusal note sit below the fold - 1216 px of travel on t-display-s3 and t-embed-cc1101, 1184 on cardputer and t-embed, 960 on t-deck - and the drive reached the last label it clipped (Q833/Q834)
+07-settings-nostorage | the same page with no card in the store: the same numbers on the same five boards, proved by the same driven scroll
+lockset-done | the lock screen's confirmation page runs past its body: 1216 px on t-display-s3 and t-embed-cc1101, 1184 on cardputer and t-embed, 960 on t-deck, reached by the drive
+app-wifi-results | the scan results list: 192 px of travel on cardputer and t-deck, 96 on the other three, reached by the drive
+05-refuse-image | one row 32 px past the body on the cardputer, reached by the drive
+05-refuse-scope | the same 32 px on the cardputer, reached by the same drive
+05-scope-denied | the same 32 px on the cardputer, reached by the same drive
+06-terminal | one row 32 px past the body on the cardputer, reached by the drive
+06-terminal-commands | the same 32 px on the cardputer, reached by the same drive
+06-terminal-typed | the same 32 px on the cardputer, reached by the same drive
+app-recon | one row 32 px past the body on the cardputer, reached by the drive
+app-terminal | one row 32 px past the body on the cardputer, reached by the drive - the page where clipped-and-unreachable was the original bug, so this rests on the driven proof and not on the flag
