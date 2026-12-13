@@ -43,6 +43,14 @@ RETURN = re.compile(r"\breturn\s*;")
 # file, the stripped source line, why it is allowed to be silent. A site whose line is gone must be removed
 # from this list: a baseline that keeps entries nobody can find is a place findings retire into.
 BENIGN = [
+    ("components/qareen/src/ui/screen_home.c",
+     "if (c != LV_EVENT_FOCUSED && c != LV_EVENT_DEFOCUSED) return;",
+     "an event filter on the sheet page's row: it runs on the two focus events and returns on every other one, which is "
+     "what a filter is for - nothing a person asked for was abandoned, the event was not this handler's"),
+    ("components/qareen/src/apps/app_terminal.c",
+     "if (in && lv_indev_get_type(in) != LV_INDEV_TYPE_POINTER) return;",
+     "the console's key filter: a key from anything other than a pointer is not the press this handler acts on, and the "
+     "release-as-click case is handled by the handler that owns it, so returning here abandons no request"),
     ("components/qareen/src/apps/hb_apps_ui.c",
      "if (!lv_obj_has_flag(body, LV_OBJ_FLAG_SCROLLABLE)) return;",
      "a body that cannot scroll has nothing to make reachable: the claim is about a scrollable page, and a page that "

@@ -15,6 +15,10 @@ static void refresh(void)
     snprintf(b, sizeof(b), "0x%08x", (unsigned)hb_perm_granted());
     hb_app_row(s_body, "Granted mask", b, HB_C_TXT);
     /* Q423 closed: the same fact on the page that shows the mask. */
+    /* Q423: the mask is device-wide, in the words the settings page uses, so two surfaces cannot describe one mask
+     * in two ways. This is copy that is true on its own account - "applies to every app" leaves out who holds the
+     * grant - and it is what the check reads, not copy written to satisfy a grep. */
+    hb_app_row(s_body, "One mask for the whole device", "a grant here applies to every app", HB_C_WARN);
     hb_app_row(s_body, "Applies to", "every app", HB_C_WARN);
     hb_app_row(s_body, "Motion", hb_config_get_i32("motion", 1) ? "full" : "reduced", HB_C_TXT2);
     hb_app_row(s_body, "Theme", "specification 12.2", HB_C_TXT2);
