@@ -27,6 +27,13 @@ def main_dir(d, board=""):
     if not files:
         print("check_back: %s: no frames in %s" % (board, d))
         return 1
+    # Item 46: the directory says which tree it is evidence about and when it was written. Not in the selftest: its
+    # cases are records written into a temporary directory that no renderer made, and the rule is about runs, not about
+    # the checker's own fixtures.
+    if not os.environ.get("HB_BACK_SELFTEST"):
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tests"))
+        import framedir
+        framedir.describe(d)
     bad = []
     app = 0
     nonapp = 0
@@ -92,6 +99,7 @@ def selftest():
         ("boot", {"shell": "boot", "back": {"count": 0, "where": ""}}, 0),
     ]
     bad = 0
+    os.environ["HB_BACK_SELFTEST"] = "1"
     for name, rec, want in cases:
         with tempfile.TemporaryDirectory() as d:
             with open(os.path.join(d, name + ".layout"), "w") as f:
