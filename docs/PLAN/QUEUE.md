@@ -2,7 +2,7 @@
 
 **Which question this answers:** what to do next, and why in that order. The roadmap is `docs/PLAN/MASTER.md`; `docs/PLAN/QUEUE-FOUR-PHASES.md` is a record of the replaced ordering.
 
-79 items: 46 closed, 2 partly done, 31 open, counted from the **State:** line on each item below, at adaa35bc.
+80 items: 46 closed, 2 partly done, 32 open, counted from the **State:** line on each item below, at 6e37516f.
 
 Register: generated from the ledger under `docs/AUDIT` by `gen_register.py`, and `check_register.py` refuses a hand
 edit to it. Its counts are the ledger's and are not these. The two sets are different things and are not added
@@ -1306,3 +1306,23 @@ claim that needs one of the branch's instruments is a gap on main, not a reason 
 own. So this item closes when each of the branch's harness changes has been either re-expressed on main's structure
 and proved by its own sweep, or shown to be superseded by an instrument main already has, with that reading quoted
 per claim. It does not close on a merge that applies.
+
+**79. A landing does not say how much of main's work the branch has not seen.** `tests` **State:** open. Two long-lived
+branches diverged from `0d50f06f`, and the only reason the second one's losses were found is that somebody counted them
+by hand: `ui/sheet-page-template` carries 59 commits, deletes nothing that the base had, and still has not seen most of
+what main did while it was away.
+
+The measurement, which is cheap and was done with `git diff -U0` and `git show`: for each file that changed on both
+sides since the base, the lines main added (20 characters or more, so braces do not count) and how many of them appear
+in the branch's copy. On `2bcbb9f4` against `ce7ee728`: 17 shared files outside `docs/`, and `host/render/main_render.c`
+62 of 791, `hb_ui.c` 51 of 269, `sweep.sh` 2 of 118, `app_terminal.c` 3 of 112, `app_wifi.c` 2 of 93, `hb_hal_host.c`
+1 of 56, `screen_settings.c` 4 of 55, `screen_home.c` 2 of 43, `stubs.c` 1 of 21, `hb_widgets.c` 5 of 18, and eight
+files at 5 or fewer. Beside it the symbol test: 43 names main has and the branch does not, and zero of them in the
+base, which is what tells a deletion apart from work the branch never saw. `screen_home.c` is why both tests are
+needed: no symbol was lost and five strings were, including `NO TURN` and `PAGE 1 OF 5 - 13 APPS`.
+
+*What it closes on:* a check that takes a branch, a base and the landing's audit document, prints the per-file table,
+and exits non-zero when a shared file has added lines the branch has not seen and the audit records no outcome for it -
+ported, or superseded with the reason. With its negative control: a plant that drops one line from a branch's copy of
+one file makes the check fail naming that file and that line, and restoring the line makes it pass. A check that only
+prints a table is a report, and the queue has enough of those.
