@@ -1189,6 +1189,23 @@ number. That measurement is this row's work, and until it exists the rule would 
 *Why here:* the build's own instruments band, next to row 42: a checker that lives nowhere does not run, and 11v's band
 was the kind of thing the frame checker exists to catch.
 
+**The measurement, and the rule it gave.** At 5e4b75e6571d (315 records, 5,221 text entries) box minus ink is -1 for
+5,084 entries and 0 for 4: green is a box one pixel shorter than its ink. The rest sit in two clusters with nothing
+between them and they are different things. `t-embed` wifi: 'NOTHING SEEN' box 96..127, 31 px for 16 px of ink, every
+other entry on the page 14-18 px - one row twice its siblings' height, a band. `cardputer` home: 'WHAT IT NEEDS' box
+98..119, 21 px for 16 px of ink, and 'WHY' on the same page also 21 px for 16 px - the same padding on every instance of
+the same kind, not a band. So the rule is a property of the page: an entry is red when its box exceeds its ink by more
+than the padding (5 px, the padding cluster) *and* clears that page's median box by 8 px. Two guards: a page under 8
+text entries is NOT RUN for the rule and named, never a pass or a fail; a red names the entry, its box and ink, and the
+page's median with the number of rows it is over.
+
+`host/render/check_bands.py` is that rule, with those two shapes as its selftest (the 31 px row must fire, the 21 px
+headings must not, the two-entry page must be NOT RUN: 3 cases). Run over the sweep at 5e4b75e6571d it judges 261
+records, NOT RUNs 54 for too few rows, and reports **93 entries** - every one of them 'NOTHING SEEN' at box 31 px for
+16 px of ink, on 36 pages across the boards (mission, wifi, defense). That is a real band on the glass and it is what is
+left of this item: fix the object that gives that label two lines of height for one line of text, then wire check_bands
+as a gate (it is red on the tree today, so it cannot be wired before the fix and must not be quarantined around it).
+
 **46. A run hands its checks a directory it created and named, and the check says what it found there.** `tree` **State:** open.
 Four times in one night the same shape turned up: something exists and is not looked for where it lives. The sweep
 drives `./render-crypto` while its staleness guard asked `make -q render`, so 350 frames were written by a binary built
