@@ -323,7 +323,8 @@ static void page_fill(void)
     const int16_t out_top = (int16_t)(head_h + 4);
     const int16_t field_h = types ? (int16_t)(df->line_height + 6) : 0;
     const int16_t field_y = (int16_t)(foot_y - 3 - field_h);
-    const int16_t out_h = (int16_t)((types ? field_y - 2 : foot_y - 3) - out_top);
+    const int16_t pick_h0 = (int16_t)(df->line_height + 2);
+    const int16_t out_h = (int16_t)((types ? field_y - 2 - pick_h0 - 2 : foot_y - 3) - out_top);
     s_tx = lv_obj_create(s_page);
     lv_obj_remove_style_all(s_tx);
     lv_obj_set_pos(s_tx, M, out_top);
@@ -365,8 +366,8 @@ static void page_fill(void)
     /* The pick row is the rotary path. On a board that types it is a second control saying the gesture the field
      * already carries, and its prompt is drawn where the transcript's lines are - the frame after a typed command
      * showed the two texts in one space. It is built only where the turn is the control. */
-    lv_obj_t *pick = NULL;
-    if (!types) {
+    lv_obj_t *pick = lv_obj_create(s_page);
+    {
         pick = lv_obj_create(s_page);
         lv_obj_remove_style_all(pick);
         lv_obj_set_size(pick, (lv_coord_t)(W - 2 * M), pick_h);
