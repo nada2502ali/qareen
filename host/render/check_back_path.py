@@ -32,6 +32,30 @@ shutil.rmtree(OUT, ignore_errors=True)
 OUT.mkdir(parents=True, exist_ok=True)
 
 
+def provision(board):
+    """The board's own image fixture, through the tool the sweep uses.
+
+    Three apps on every board (ble, defense, csi) take a gated effect, and since Q732 a gated effect on a board that
+    cannot check its own image is refused - so without this the audit exited 6 on those three and reported the refusal
+    as a page that draws no back control. The fixture is the same one the sweep plants: a manifest, its signature from
+    a key the harness trusts, and the image its digest names, all verified by the real verifier.
+    """
+    root = str(OUT / ("store-" + board))
+    shutil.rmtree(root, ignore_errors=True)
+    plan = subprocess.run([sys.executable, os.path.join(HERE, "..", "tools", "manifest_fixture.py"),
+                           "--root", root, "--target", board], capture_output=True, text=True)
+    env = {"HB_STORAGE_ROOT": root, "HB_IMAGE_BIN": os.path.join(root, "fixture-image.bin")}
+    for ln in plan.stdout.splitlines():
+        if ln.startswith(("HB_FIXTURE_TRUST_PEM=", "HB_FIXTURE_TRUST_FP=", "HB_FIXTURE_TRUST_ID=")):
+            k, v = ln.split("=", 1)
+            env[k] = v
+    if plan.returncode != 0 or "HB_FIXTURE_TRUST_PEM" not in env:
+        print("back-path audit: the image fixture for %s produced nothing (exit %d): %s"
+              % (board, plan.returncode, (plan.stderr or plan.stdout).strip()[-300:]))
+        return None
+    return env
+
+
 def boards():
     out = []
     for p in sorted(glob.glob(os.path.join(HERE, "../../components/qareen/boards/manifests/*.json"))):
@@ -41,17 +65,35 @@ def boards():
     return out
 
 
+# The binary the sweep provisions for: a gated effect needs a device that can check its own image, and only the crypto
+# build can. sweep.sh guards its own provisioning on the same file existing, so an audit that rendered with the plain
+# binary measured a refusal path and called it a page.
+BIN = "./render-crypto"
+if not os.access(os.path.join(HERE, "render-crypto"), os.X_OK):
+    # Not a fallback to the plain binary: three apps per board take a gated effect, the plain build cannot verify an
+    # image, and every one of those pages would come back a refusal counted as a page with no back control - a green
+    # from the wrong binary is the defect this audit was fixed for.
+    print("NOT RUN: ./render-crypto is not built - this audit renders pages that take a gated effect, and only the "
+          "verifying binary can draw them. Build it: make -C host/render render-crypto")
+    sys.exit(2)
+
+
 def apps():
-    return subprocess.run(["./render", "apps"], capture_output=True, text=True, check=True).stdout.split()
+    return subprocess.run([BIN, "apps"], capture_output=True, text=True, check=True).stdout.split()
 
 
 # The frames this audit reads are the ones it just rendered, in the directory it created above: a stale frame from
 # another run is not evidence about a page, and neither is a frame whose directory cannot say which tree drew it.
 rows, drawn_bad, reach_bad = [], [], []
+fixture = {}
 for b in boards():
+    fx = provision(b)
+    if fx is None:
+        sys.exit(1)
+    fixture[b] = fx
     for a in apps():
-        env = dict(os.environ, HB_BOARD=b, HB_FAKE_APS="1", HB_ALLOW_DIRTY="1", HB_OUT_DIR=str(OUT))
-        r = subprocess.run(["./render", "app", a], env=env, capture_output=True)
+        env = dict(os.environ, HB_BOARD=b, HB_FAKE_APS="1", HB_ALLOW_DIRTY="1", HB_OUT_DIR=str(OUT), **fx)
+        r = subprocess.run([BIN, "app", a], env=env, capture_output=True)
         if r.returncode:
             drawn_bad.append("%s %s: the renderer exited %d" % (b, a, r.returncode))
 framedir.describe(str(OUT))
