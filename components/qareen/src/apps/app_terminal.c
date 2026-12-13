@@ -380,7 +380,9 @@ static void page_fill(void)
         lv_obj_t *cl = hb_label(pick, "COMMANDS", HB_C_TXT2, df);
         lv_obj_set_pos(cl, 0, 0);
         lv_obj_t *pl = hb_label(pick, s_prompt, HB_C_BLUE, df);
-        lv_obj_set_pos(pl, (lv_coord_t)40, 0);
+        /* Placed by the chip's own width rather than by a number: the first placement guessed 40 px and the two texts
+         * drew in the same pixels, which the layout rule T11 caught on five boards. */
+        lv_obj_align_to(pl, cl, LV_ALIGN_OUT_RIGHT_MID, 4, 0);
         s_pick = pl;
         lv_obj_add_event_cb(pick, pick_click_cb, LV_EVENT_CLICKED, NULL);
         lv_obj_add_event_cb(pick, pick_key_cb, LV_EVENT_KEY, NULL);
