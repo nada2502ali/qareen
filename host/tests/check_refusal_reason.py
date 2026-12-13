@@ -36,8 +36,9 @@ def main():
               "directory is another run's frames (Q828)")
         return 1
     if not RECORDS:
-        print("check_refusal_reason: no frame records under %s - a check that reads frames must be given frames" % OUT)
-        return 1
+        print("NOT RUN: check_refusal_reason: no frame records under %s - the sweep that writes them did not run for "
+              "this tree" % OUT)
+        return 2
     # Item 46: which tree, and when. A directory that cannot say either is refused rather than read.
     import framedir
     framedir.describe_set(OUT)

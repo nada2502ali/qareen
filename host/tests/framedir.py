@@ -20,12 +20,30 @@ import sys
 import time
 
 
+def _not_run(msg):
+    """A directory this run was supposed to have and does not: UNRUN, the same word and mechanism as a missing token.
+    Exit 2 with NOT RUN in the words is what the runner reads as 'a capability this machine does not have'."""
+    print("NOT RUN: " + msg)
+    sys.exit(2)
+
+
+def _refuse(msg):
+    """A directory that exists and cannot say what it is: a defect in the run, so a failure and not a skip."""
+    print(msg)
+    sys.exit(1)
+
+
 def describe(root):
+    if not os.path.isdir(root):
+        _not_run("%s does not exist - the run that writes it did not run for this tree" % root)
     hp = os.path.join(root, "HEAD")
     if not os.path.exists(hp):
-        sys.exit("NOT RUN - %s holds frames and no HEAD file, so it cannot say which tree they were drawn from. A "
-                 "directory without a HEAD is evidence about no tree: render into it first, or point the reader at the "
-                 "directory a sweep wrote." % root)
+        frames = glob.glob(os.path.join(root, "*.layout"))
+        if not frames:
+            _not_run("%s holds no frames - the run that writes it did not run for this tree" % root)
+        _refuse("%s holds %d frame(s) and no HEAD file, so it cannot say which tree they were drawn from. A directory "
+                "without a HEAD is evidence about no tree: render into it again, or point the reader at the directory a "
+                "sweep wrote." % (root, len(frames)))
     lines = open(hp, encoding="utf-8").read().strip().splitlines() or [""]
     head = lines[0].strip()
     stamps = []
@@ -35,7 +53,7 @@ def describe(root):
         except OSError:
             pass
     if not stamps:
-        sys.exit("NOT RUN - %s holds a HEAD and no frames, so there is no write time to read" % root)
+        _refuse("%s holds a HEAD and no frames, so there is no write time to read" % root)
     when = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(max(stamps)))
     print("frames in %s were drawn at %s, written %s" % (root, head, when))
     return head, when

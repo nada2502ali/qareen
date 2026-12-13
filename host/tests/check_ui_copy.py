@@ -140,8 +140,9 @@ def main():
     else:
         records, shape = flat, "flat directory"
     if not records:
-        print("check_ui_copy: no frame records under %s - a checker that reads frames must be given frames" % RECORDS)
-        return 1
+        print("NOT RUN: check_ui_copy: no frame records under %s - the sweep that writes them did not run for this "
+              "tree" % RECORDS)
+        return 2
     # Item 46: the directory says which tree it is evidence about and when it was written, or it is not read.
     import framedir
     framedir.describe_set(OUT_DIR)

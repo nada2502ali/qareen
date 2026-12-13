@@ -133,7 +133,9 @@ def main():
         print("check_operable: NOT RUN - HB_OUT_DIR is not set, so there is no directory this run rendered into to "
               "read (Q828)")
         return 1
-    # Item 46: which tree, and when.
+    # Item 46: which tree, and when. A directory this run was supposed to have and does not is UNRUN - the same word
+    # the runner uses for a missing token - so a gate that needs the sweep's output declares the dependency instead of
+    # reporting a red somebody has to recognise.
     import framedir
     framedir.describe_set(FRAMES)
     known, malformed = debt()

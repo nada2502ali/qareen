@@ -65,8 +65,9 @@ def main():
         sys.exit("check_app_scope: NOT RUN - HB_OUT_DIR is not set, so there is no directory this run rendered into "
                  "to read (Q828)")
     if not os.path.isdir(OUT):
-        sys.exit("check_app_scope: NOT RUN - the frame directory %s does not exist; the sweep that writes it did not "
-                 "run for this tree" % OUT)
+        print("NOT RUN: check_app_scope: the frame directory %s does not exist - the sweep that writes it did not run "
+              "for this tree" % OUT)
+        sys.exit(2)
     vocab = scope_vocabulary()
     if not vocab:
         sys.exit("check_app_scope: NOT RUN - no scope vocabulary could be read from the tree")
