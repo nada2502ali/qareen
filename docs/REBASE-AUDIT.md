@@ -95,3 +95,17 @@ scenes against main's inline loop; the refactor, Q704 and Q707 stay in item 78.*
 Not nine applications of a patch, but nine re-expressions, each with a file list, each resolved against main's copy,
 and one sweep at the end quoted over the rebased tree. The audit above is the list; the entries marked *port* are the
 work, and the entries marked *keep main's* are the rule for every conflict that follows.
+
+## app_terminal.c: the one file still at main's version
+
+It is not a conflict to pick a side on. Both sides rewrote the console page. main's side is `view()` with
+`in_press_cb`/`in_ready_cb`, a panel whose title is `NULL` (Q706: a title that says "permission checked" before anything
+has run reports a check as if it were a result), the bar check under Q537, and the field-inside-the-body rule that came
+from a frame reading "HB SHELL" with "hello" through it on a 240x135 panel. The branch's side is the sheet's console
+page: `prompt_update`, `run_selected`, `pick_key_cb`, and the command list the tree actually has, with the turn-and-press
+row that names the selection.
+
+The resolution is the branch's page with main's three decisions carried into it: no title, the bar check where the bar
+stays, and the field in the body rather than as a sibling at the bottom of the page. Then two frames, one on a 240x135
+panel because that is where the overlap was measured, and one on a 320 px panel for the long form of the row. Nothing
+else in the file is in dispute.
