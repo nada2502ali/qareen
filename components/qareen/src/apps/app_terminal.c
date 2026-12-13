@@ -346,6 +346,11 @@ static void page_fill(void)
         lv_textarea_set_one_line(s_in, true);
         lv_textarea_set_placeholder_text(s_in, "command");
         lv_obj_add_event_cb(s_in, in_ready_cb, LV_EVENT_READY, NULL);
+        /* Joined to the ring here, before the pick row, because the shell focuses the group's first member after
+         * a page is shown: adding it later left the ring on the pick row and the field unreachable, which is what
+         * the harness read as "field=(no field)". */
+        lv_group_t *g0 = hb_ui_group();
+        if (g0) lv_group_add_obj(g0, s_in);
     }
 
     /* The sheet draws the prompt directly under the transcript, in the accent, not pinned to the bottom of the panel:
