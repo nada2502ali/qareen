@@ -333,10 +333,14 @@ static void page_fill(void)
      * turn to one. It sits under the transcript and above the pick row, and it runs through the same dispatcher. */
     int16_t field_h = 0;
     if (types) {
-        field_h = (int16_t)(df->line_height + 6);
+        /* The textarea draws a border and its own padding outside the height it is given, so the box is placed by its
+         * border rather than by its content: the first placement put its lower edge through the footer. */
+        field_h = (int16_t)(df->line_height + 8);
         s_in = lv_textarea_create(s_page);
         lv_obj_set_size(s_in, (lv_coord_t)(W - 2 * M), field_h);
-        lv_obj_set_pos(s_in, M, (lv_coord_t)(foot_y - 3 - field_h));
+        /* Aligned by its own box rather than placed by an arithmetic offset: the textarea carries a border and padding
+         * outside the height it is given, and the first two placements put its lower edge through the footer. */
+        lv_obj_align(s_in, LV_ALIGN_BOTTOM_LEFT, M, (lv_coord_t)(-(foot_h + 6)));
         lv_textarea_set_one_line(s_in, true);
         lv_textarea_set_placeholder_text(s_in, "command");
         lv_obj_add_event_cb(s_in, in_ready_cb, LV_EVENT_READY, NULL);
