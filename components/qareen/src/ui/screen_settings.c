@@ -413,7 +413,7 @@ void hb_screen_settings_build(lv_obj_t *parent)
     {
         /* The band is the height the long sentence needs where the panel has the room for it, and one line where it
          * does not: a band sized for a 320 px panel would be a third of a 135 px one. */
-        const int notice_band = lv_disp_get_ver_res(NULL) >= 240 ? 40 : 26;
+        const int notice_band = lv_disp_get_ver_res(NULL) >= 240 ? 48 : 26;
         lv_obj_set_y(body, lv_obj_get_y(body) + notice_band);
         lv_obj_set_height(body, lv_obj_get_height(body) - notice_band);
         hb_ui_settings_notice_at(body, s_refuse[0] ? s_refuse : NULL, s_refuse_short[0] ? s_refuse_short : NULL,
