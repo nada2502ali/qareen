@@ -3599,6 +3599,23 @@ int main(int argc, char **argv)
         for (int i = 0; i < 60; i++) { lv_tick_inc(10); lv_timer_handler(); }
         lv_obj_t *f = lv_group_get_focused(hb_ui_group());
         printf("typed|field=%s\n", f && lv_obj_check_type(f, &lv_textarea_class) ? lv_textarea_get_text(f) : "(no field)");
+        /* "typed <app> <text>": type the text into the field one key at a time through the object's own key event, then
+         * press ENTER, and take the frame. A field read back proves the ring reached it; the frame proves the command
+         * ran and its output is in the transcript. */
+        if (argc > 3 && f && lv_obj_check_type(f, &lv_textarea_class)) {
+            for (const char *c = argv[3]; *c; c++) {
+                uint32_t k = (uint32_t)(unsigned char)*c;
+                lv_obj_send_event(f, LV_EVENT_KEY, &k);
+                lv_tick_inc(10);
+                lv_timer_handler();
+            }
+            printf("typed|typed_in=%s\n", lv_textarea_get_text(f));
+            uint32_t k = LV_KEY_ENTER;
+            lv_obj_send_event(f, LV_EVENT_KEY, &k);
+            settle(400);
+            s_shell = "terminal";
+            dump("app-terminal-typed");
+        }
         return 0;
     }
 
