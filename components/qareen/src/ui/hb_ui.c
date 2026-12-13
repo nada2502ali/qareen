@@ -1939,6 +1939,20 @@ const char *hb_ui_settings_notice_text(void)
 }
 #endif
 
+/* Q834 on the sheet page: the strip is pinned over the page's body rather than at the content area's own origin,
+ * because on this page the head is drawn inside the content area and a strip at 0,0 was drawn over the title - the
+ * frame 07-settings-refused showed it covering "SETTINGS". The strip's top goes to the body's top, so it is on the
+ * glass wherever the body has been scrolled to and the page is not pushed down, which is the same rule main's page
+ * keeps with the strip above its scroller. */
+void hb_ui_settings_notice_at(lv_obj_t *anchor_obj, const char *text, const char *short_text)
+{
+    hb_ui_settings_notice(text, short_text);
+    if (!s_notice || !anchor_obj || lv_obj_has_flag(s_notice, LV_OBJ_FLAG_HIDDEN)) return;
+    lv_obj_update_layout(anchor_obj);
+    lv_obj_align_to(s_notice, anchor_obj, LV_ALIGN_TOP_MID, 0, 0);
+    lv_obj_move_foreground(s_notice);
+}
+
 void hb_ui_refresh_settings(void)
 {
     if (!s_settings) return;

@@ -70,6 +70,8 @@ void hb_settings_group_enter(void);
 void hb_settings_group_leave(void);
 /* Q834: the pinned refusal notice above the settings scroller. NULL or an empty string hides it. */
 void hb_ui_settings_notice(const char *text, const char *short_text);
+/* Q834 on the sheet page: the same strip, pinned over the page's body rather than at the content area's origin. */
+void hb_ui_settings_notice_at(lv_obj_t *anchor_obj, const char *text, const char *short_text);
 void hb_settings_notice_tick(void);
 #ifdef HB_HOST_BUILD
 /* The harness reads the notice from the object that holds it: a scan for labels beginning "refused" missed the short

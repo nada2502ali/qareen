@@ -284,7 +284,7 @@ void hb_screen_settings_build(lv_obj_t *parent)
     lv_obj_t *body = pg.body;
     /* Q834: the refusal is the pinned strip above the scroller, so it is on the glass wherever the page has been
      * scrolled to, and it does not push the page down. */
-    hb_ui_settings_notice(s_refuse[0] ? s_refuse : NULL, s_refuse_short[0] ? s_refuse_short : NULL);
+    hb_ui_settings_notice_at(body, s_refuse[0] ? s_refuse : NULL, s_refuse_short[0] ? s_refuse_short : NULL);
 
     /* The two preferences the tree can back. The console PIN is the lock the whole device already uses; the log ring is
      * a fixed 160 entries, which is the fact the row prints. */
