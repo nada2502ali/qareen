@@ -359,8 +359,9 @@ static void build(lv_obj_t *parent, bool set_mode)
     /* Set mode keeps the sentence that says what this PIN does and does not protect, in the slot the verify
      * screen gives its note: the two are the same line of the page and a person only reads one of them. */
     if (!set_mode) {
-        s_pad.note = page_line(parent, "TURN A DIGIT - PRESS TO SET", HB_C_TXT2, sf, W, M, y);
-        y = (int16_t)(y + sf->line_height);
+        /* No hint line here. The footer names the gesture in its own cells - PRESS SET, and the turn word or NO
+         * TURN - so a line above the rule saying it again is the gesture twice in the place the page puts its
+         * content, and it welded the verb onto an input that may have no turn ("TURN A DIGIT" on a keypad). */
     } else {
         /* Set mode is a different screen from the one the sheet draws, and it keeps the sentence that says what
          * this PIN does and does not protect. Its box is two whole lines because the sentence wraps to two. */
