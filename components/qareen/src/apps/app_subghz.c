@@ -108,7 +108,9 @@ static int16_t boundary(lv_obj_t *page, int16_t x, int16_t w, int16_t y, const l
 {
     const char *band = present ? "MODULE DETECTED - NO RECEIVE PATH IN THIS BUILD"
                                : "NO MODULE ON THIS BOARD - NOTHING TO TUNE";
-    const uint32_t col = present ? HB_C_WARN : HB_C_TXT2;
+    /* Q713: the drawing draws this line in the page's dim ink inside its band; the page drew it as an alert. The
+     * sentence says what the build cannot do, which is a fact about the page, not a fault happening now. */
+    const uint32_t col = HB_C_TXT2;
     const char *cut = strstr(band, " - ");
     if (cut && hb_text_w(band, df) > w) {
         char l1[64];
@@ -154,7 +156,7 @@ static void band_fill(void)
     char freq[20], fnum[12];
     hb_fmt_dec(fnum, sizeof fnum, SUBGHZ_TUNE_MHZ, 3);   /* Q843: no %f on the device */
     snprintf(freq, sizeof freq, "%s MHz", fnum);
-    lv_obj_t *pk = hb_label(s_band, "PEAK --", HB_C_TXT, bf);
+    lv_obj_t *pk = hb_label(s_band, "--", HB_C_TXT, bf);   /* Q713: the drawing draws the dashes, not the word */
     lv_obj_set_pos(pk, M, y);
     lv_obj_t *fq = hb_label(s_band, freq, HB_C_BLUE, df);
     lv_obj_set_pos(fq, (lv_coord_t)(W - M - hb_text_w(freq, df)),
@@ -185,8 +187,9 @@ static void band_fill(void)
     lv_obj_remove_style_all(frame);
     lv_obj_set_pos(frame, M, plot_top);
     lv_obj_set_size(frame, plot_w, plot_h);
-    lv_obj_set_style_border_width(frame, 1, 0);
-    lv_obj_set_style_border_color(frame, hb_hex(HB_C_LINE), 0);
+    /* Q713: the drawing has no frame round the plot - the three rules and the dashed threshold are the picture. A
+     * border round them made a box the trace would be read inside, which the drawing does not ask for. */
+    lv_obj_set_style_border_width(frame, 0, 0);
     lv_obj_clear_flag(frame, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
 
     const int16_t in_x = (int16_t)(M + 1), in_w = (int16_t)(plot_w - 2), in_y = (int16_t)(plot_top + 1);
@@ -219,25 +222,17 @@ static void band_fill(void)
         lv_obj_set_pos(cpl, M, cap_y);
     }
 
-    if (tall) {
-        lv_obj_t *back = page_row(s_band, plot_w, row_h);
-        lv_obj_set_pos(back, M, row_y);
-        lv_obj_add_flag(back, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_t *blb = hb_label(back, "BACK", HB_C_TXT, nf);
-        lv_obj_set_pos(blb, 5, (lv_coord_t)((row_h - 2 - nf->line_height) / 2));
-        lv_obj_add_event_cb(back, back_cb, LV_EVENT_CLICKED, NULL);
-        hb_ui_mark_back(back, "row");
-        lv_group_t *g = hb_ui_group();
-        if (g) lv_group_add_obj(g, back);
-    }
+    /* Q713: the drawing has no BACK row here. The footer's exit cell is the page's back - hb_sheet_footer_back marks it
+     * and wires it - so a row saying the same thing was a second control for one job. */
+    (void)row_y;
 
     /* The sheet's footer for this page is EXIT / NO RECEIVE / TURN TUNE. TURN TUNE would promise a tune this build
      * cannot perform - there is no call that sets the part - and a footer is read as instructions, so the cell says
      * what the turn does here instead: it moves, and on this page it moves to the next one. The press cell keeps
      * saying there is nothing on this page to press, because there is not. */
-    const char *acts[3] = { "END = BACK", "NO RECEIVE", hb_sheet_turn_word() };
+    const char *acts[3] = { hb_sheet_back_word(), "NO RECEIVE", hb_sheet_turn_word() };
     const uint32_t cols[3] = { HB_C_TXT2, HB_C_TXT2, HB_C_TXT2 };
-    hb_sheet_footer(s_band, W, foot_y, acts, cols, 3, df);
+    hb_sheet_footer_back(s_band, W, foot_y, acts, cols, 3, df);
 
     /* Page one's whole body is a frame and nothing on it can take the ring, so the page itself is what the ring
      * holds: a 1 px object that draws nothing, so the turn has an edge object to be handed up from. It is rebuilt
@@ -405,23 +400,15 @@ static void gauge_fill(void)
         if (s_on_gauge) lv_group_focus_obj(sr);
     }
 
-    if (tall) {
-        lv_obj_t *back = page_row(s_gauge, (lv_coord_t)(W - 2 * M), row_h);
-        lv_obj_set_pos(back, M, back_y);
-        lv_obj_add_flag(back, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_t *blb = hb_label(back, "BACK", HB_C_TXT, nf);
-        lv_obj_set_pos(blb, 5, (lv_coord_t)((row_h - 2 - nf->line_height) / 2));
-        lv_obj_add_event_cb(back, back_cb, LV_EVENT_CLICKED, NULL);
-        hb_ui_mark_back(back, "row");
-        if (g) lv_group_add_obj(g, back);
-    }
+    /* Q713: no BACK row on the gauge either; the footer's exit cell is the back. */
+    (void)back_y;
 
     /* The sheet's footer for this page is EXIT / NO SEND / TURN TUNE. NO SEND stays: this app has no transmit path
      * and the sheet says so. The press cell names the press the page actually has - the step row - and the turn cell
      * says what the turn does here, which is move the ring. */
-    const char *acts[3] = { "END = BACK", "PRESS CHANGE", hb_sheet_turn_word() };
+    const char *acts[3] = { hb_sheet_back_word(), "PRESS CHANGE", hb_sheet_turn_word() };
     const uint32_t cols[3] = { HB_C_TXT2, HB_C_BLUE, HB_C_TXT2 };
-    hb_sheet_footer(s_gauge, W, foot_y, acts, cols, 3, df);
+    hb_sheet_footer_back(s_gauge, W, foot_y, acts, cols, 3, df);
 }
 
 /* ---------------------------------------------------------------- routing between the two pages */
@@ -471,7 +458,9 @@ static lv_obj_t *view(lv_obj_t *parent)
     (void)parent;
     /* The sheet's pages cover the app's own chrome: their heads are the only header, as on the Wi-Fi and BLE pages. */
     hb_ui_app_chrome_hide(true);
-    hb_ui_declare_back_place((lv_display_get_vertical_resolution(NULL) - HB_STRIP_H) >= 200 ? "row" : "");
+    /* Q713: the way back is the footer's exit cell on every panel now - the page has no BACK row on either surface,
+     * so the declaration names the footer rather than the row it used to draw. */
+    hb_ui_declare_back_place("footer");
     s_band = page_new();
     s_gauge = page_new();
     lv_obj_add_flag(s_gauge, LV_OBJ_FLAG_HIDDEN);
