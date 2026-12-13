@@ -205,8 +205,16 @@ static void head_build(lv_obj_t *parent, const hb_geo_out_t *g, int16_t y, const
  * does on THIS page rather than what the gesture is called. The sheet puts a 6 px glyph before each
  * label; at 6 px a 1.7 unit stroke is four tenths of a pixel, so the glyphs are left out and the
  * words carry the meaning, which they already do. */
+/* The head pill's press: the same one thing every back control does. */
+static void sheet_back_cb(lv_event_t *e)
+{
+    (void)e;
+    hb_ui_back();
+}
+
 static void footer_build(lv_obj_t *parent, const hb_geo_out_t *g, int16_t y, int16_t h,
-                         const char *const *acts, const uint32_t *cols, uint8_t n, const lv_font_t *mf)
+                         const char *const *acts, const uint32_t *cols, uint8_t n, const lv_font_t *mf,
+                         lv_obj_t **first_cell)
 {
     lv_obj_t *bar = lv_obj_create(parent);
     lv_obj_remove_style_all(bar);
@@ -223,6 +231,7 @@ static void footer_build(lv_obj_t *parent, const hb_geo_out_t *g, int16_t y, int
     for (uint8_t i = 0; i < n; i++) {
         const int16_t w = (uint8_t)(i + 1) == n ? (int16_t)(g->w - cw * (n - 1)) : cw;
         lv_obj_t *cell = lv_obj_create(bar);
+        if (i == 0 && first_cell) *first_cell = cell;
         lv_obj_remove_style_all(cell);
         lv_obj_set_size(cell, w, h);
         lv_obj_set_pos(cell, (lv_coord_t)(i * cw), 0);
@@ -237,6 +246,24 @@ static void footer_build(lv_obj_t *parent, const hb_geo_out_t *g, int16_t y, int
         lv_obj_t *l = hb_label(cell, acts[i], cols[i], mf);
         lv_obj_set_pos(l, (lv_coord_t)((w - lw) / 2), (lv_coord_t)((h - mf->line_height) / 2));
     }
+}
+
+/* The sheet's footer with its exit cell as the page's way back. The sheet draws the gesture in two places - the head's
+ * pill and the footer's first cell - and on the narrow panel both cannot be drawn in the firmware's smallest type, so
+ * the cell is the control: it already names the gesture, it is where a person looks for it, and making it live costs
+ * the crumb none of its width. */
+void hb_sheet_footer_back(lv_obj_t *parent, int16_t w, int16_t y, const char *const *acts, const uint32_t *cols,
+                          uint8_t n, const lv_font_t *mf)
+{
+    hb_geo_out_t g;
+    memset(&g, 0, sizeof g);
+    g.w = (uint16_t)w;
+    lv_obj_t *cell = NULL;
+    footer_build(parent, &g, y, LC_FOOT_H, acts, cols, n, mf, &cell);
+    if (!cell) return;
+    lv_obj_add_flag(cell, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(cell, sheet_back_cb, LV_EVENT_CLICKED, NULL);
+    hb_ui_mark_back(cell, "footer");
 }
 
 void hb_screen_home_build(lv_obj_t *parent)
@@ -482,7 +509,7 @@ void hb_screen_home_build(lv_obj_t *parent)
         else snprintf(turn, sizeof turn, "%s", tw[0] == 'A' ? "PRESS ARROWS" : "TURN PAGE");
         const char *acts[3] = { "", "PRESS OPEN", turn };
         const uint32_t cols[3] = { HB_C_DISABLED, HB_C_BLUE, HB_C_TXT2 };
-        footer_build(parent, &g, foot_y, LC_FOOT_H, acts, cols, 3, hb_font_for_cell(5));
+        footer_build(parent, &g, foot_y, LC_FOOT_H, acts, cols, 3, hb_font_for_cell(5), NULL);
         snprintf(s_more_key, sizeof s_more_key, "%s", s_pages > 1 ? "TURN" : "");
     }
 }
@@ -542,7 +569,7 @@ void hb_sheet_footer(lv_obj_t *parent, int16_t w, int16_t y, const char *const *
     hb_geo_out_t g;
     memset(&g, 0, sizeof g);
     g.w = (uint16_t)w;
-    footer_build(parent, &g, y, LC_FOOT_H, acts, cols, n, mf);
+    footer_build(parent, &g, y, LC_FOOT_H, acts, cols, n, mf, NULL);
 }
 /* One place decides what the turn cell says, so no page has to know what input its board carries. The input device is
  * the fact, not the board name: hb_input_indev_kind() answers from the reader that was actually created, which is what
@@ -568,5 +595,255 @@ const char *hb_sheet_turn_word(void)
     default:                       return "NO TURN";   /* no reader on this board, so nothing turns the ring */
     }
 }
+
+const char *hb_sheet_back_word(void)
+{
+    const hb_board_profile_t *p = hb_profile_active();
+    if (!p) return "HOLD BACK";
+    switch (p->input) {
+    case HB_INPUT_ENCODER:
+    case HB_INPUT_TRACKBALL:       return "HOLD BACK";     /* the knob holds */
+    case HB_INPUT_KEYBOARD_I2C:
+    case HB_INPUT_KEYBOARD_MATRIX: return "ESC BACK";      /* the keyboard has a key for it */
+    default:                       return "NO BACK";       /* no gesture and no key, so the page must draw a row */
+    }
+}
 int hb_sheet_head_h(void) { return LC_HEAD_H + 2; }
 int hb_sheet_foot_h(void) { return LC_FOOT_H; }
+
+/* ---- Q715: the sheet page, once --------------------------------------------------------------------------------
+ *
+ * Eleven pages in this tree draw the old application box: a chevron, a title, a bordered panel of rows. The sheet draws
+ * a head, a body and a footer on every one of them, and writing that head eleven times is how the eleventh ends up
+ * different from the first for no reason anyone can name later. So the chrome is here and a page supplies its words.
+ *
+ * The body is a scrolling column between the head and the footer, laid out from both ends: the head's height and the
+ * footer's are measured, and the region is what is left. A page never computes a y of its own.
+ */
+static int16_t s_sheet_w;   /* the page width the last begin() measured, so a row can place its value column */
+static lv_obj_t *s_sheet_page;   /* the page the template is drawing into, so a rebuild replaces it rather than stacking */
+
+/* The list's pitch: every row and every section is this tall, and the body region is a whole number of them. The drawing's
+ * list is a column of equal rows, and a region that ends mid-row draws a line of text cut in half at the fold - which is
+ * what the layout check fails as "visible 1px is not whole 9px lines". Equal rows and a rounded region mean the fold
+ * always lands between two rows. */
+static int16_t sheet_row_h(void)
+{
+    return (int16_t)(hb_font_for_cell(7)->line_height + hb_font_for_cell(5)->line_height + 8);
+}
+static int16_t sheet_pitch(void) { return (int16_t)(sheet_row_h() + 2); }
+
+/* The page can be deleted by the shell as well as by the next build - it is a hosted page, and a transition removes it -
+ * so the pointer above is cleared when the object goes, not only when this file replaces it. Without that, the next
+ * build deleted a page that was already gone. */
+static void sheet_page_deleted_cb(lv_event_t *e)
+{
+    if (lv_event_get_target(e) == s_sheet_page) s_sheet_page = NULL;
+}
+
+void hb_sheet_page_begin(hb_sheet_page_t *pg, lv_obj_t *parent, const char *crumb, const char *title, const char *pos)
+{
+    /* The page the sheet draws is its own object on the screen, at the line the drawing starts its page on (HB_STRIP_H),
+     * not a child of the shell's content box: the content box begins under the board's status band, which is taller than
+     * the drawing's strip, so a page built inside it draws its head lower than the drawing on every page. The hosted
+     * page is the one the application pages already use - it is removed at the start of the next transition - so a
+     * rebuild removes the one it drew before. */
+    (void)parent;
+    if (s_sheet_page) { lv_obj_del(s_sheet_page); s_sheet_page = NULL; }
+    lv_obj_t *page = hb_ui_page_begin();
+    if (!page) return;
+    s_sheet_page = page;
+    lv_obj_add_event_cb(page, sheet_page_deleted_cb, LV_EVENT_DELETE, NULL);
+    /* Measured from the display, not from the page: a page that was created in this call has not been laid out yet, and
+     * lv_obj_get_width() on it answers 0 - which sized the head's labels to nothing and drew an empty head. */
+    const int16_t W = (int16_t)lv_display_get_horizontal_resolution(NULL);
+    const int16_t H = (int16_t)(lv_display_get_vertical_resolution(NULL) - HB_STRIP_H);
+    lv_obj_set_size(page, W, H);
+    const lv_font_t *df = hb_font_for_cell(7);
+    const int16_t head_h = (int16_t)hb_sheet_head_h(), foot_h = (int16_t)hb_sheet_foot_h();
+    s_sheet_w = W;
+    hb_sheet_head(page, W, 1, crumb, title, pos, df);
+    const int16_t top = (int16_t)(head_h + 1);
+    const int16_t bot = (int16_t)(H - foot_h - 1);
+    pg->page = page; pg->w = W; pg->h = H;
+    pg->body_y = top;
+    pg->body_h = (int16_t)(bot > top ? bot - top : 0);
+    /* Rounded down to the list's pitch, so no row is ever cut by the region's bottom edge - and measured from the top
+     * padding, because the first row starts inside it: rounding the box alone left the last row two pixels short of it. */
+    if (pg->body_h > (int16_t)(2 + sheet_pitch())) {
+        /* One row fewer than fits: the row that would end on the edge is the one the fold cuts on a panel whose face is
+         * taller than its cell, and a list that scrolls costs nothing by ending a row early. */
+        const int16_t rows_fit = (int16_t)(((pg->body_h - 2) / sheet_pitch()) - 1);
+        pg->body_h = (int16_t)(2 + (rows_fit > 0 ? rows_fit : 1) * sheet_pitch());
+    }
+    lv_obj_t *b = lv_obj_create(page);
+    lv_obj_remove_style_all(b);
+    lv_obj_set_pos(b, 0, top);
+    lv_obj_set_size(b, W, pg->body_h);
+    lv_obj_set_flex_flow(b, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(b, 2, 0);
+    lv_obj_set_style_pad_left(b, 5, 0);
+    lv_obj_set_style_pad_right(b, 5, 0);
+    lv_obj_set_style_pad_top(b, 2, 0);
+    /* The region scrolls: clearing LV_OBJ_FLAG_SCROLLABLE here is what left a page 330 px taller than its box with no
+     * bar and no way to reach the rest of it. */
+    lv_obj_add_flag(b, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scroll_dir(b, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(b, LV_SCROLLBAR_MODE_AUTO);
+    /* The bar the mode asks for, drawn to the width the other pages use: AUTO alone draws LVGL's default bar, which
+     * on this panel is a bar nobody can see. */
+    lv_obj_set_style_width(b, 4, LV_PART_SCROLLBAR);
+    lv_obj_set_style_bg_color(b, hb_hex(HB_C_TXT2), LV_PART_SCROLLBAR);
+    lv_obj_set_style_bg_opa(b, LV_OPA_70, LV_PART_SCROLLBAR);
+    lv_obj_set_style_radius(b, 0, LV_PART_SCROLLBAR);
+    pg->body = b;
+}
+
+int16_t hb_sheet_page_width(void) { return s_sheet_w; }
+
+void hb_sheet_page_foot(hb_sheet_page_t *pg, const char *const *acts, const uint32_t *cols, uint8_t n)
+{
+    if (!pg || !pg->page) return;
+    /* T3: the body ends on its last whole child, measured from the children rather than rounded to a pitch. The settings
+     * page's cards are three different heights - a section header, a switch row, a two-line row - so no single pitch can
+     * land the edge on a card boundary there, and an edge that lands inside one shows six pixels of a nine-pixel line.
+     * That was twelve frames on three boards: the fold cut the NFC reader row at 6 px of 9. A list of identical rows
+     * rounds to the same place either way; this page only lands on a boundary by the sum. */
+    if (pg->body) {
+        lv_obj_update_layout(pg->body);
+        const int32_t limit = (int32_t)lv_obj_get_height(pg->body);
+        const int32_t gap = (int32_t)lv_obj_get_style_pad_row(pg->body, 0);
+        const int32_t pad = (int32_t)lv_obj_get_style_pad_top(pg->body, 0);
+        const uint32_t kids = lv_obj_get_child_count(pg->body);
+        int32_t sum = pad;
+        for (uint32_t i = 0; i < kids; i++) {
+            lv_obj_t *c = lv_obj_get_child(pg->body, i);
+            if (!c || lv_obj_has_flag(c, LV_OBJ_FLAG_HIDDEN)) continue;
+            const int32_t add = (int32_t)lv_obj_get_height(c) + (sum > pad ? gap : 0);
+            if (sum + add > limit) break;
+            sum += add;
+        }
+        if (sum > pad && sum < limit) lv_obj_set_height(pg->body, (lv_coord_t)sum);
+    }
+    hb_sheet_footer_back(pg->page, pg->w, (int16_t)(pg->h - hb_sheet_foot_h()), acts, cols, n, hb_font_for_cell(7));
+}
+
+lv_obj_t *hb_sheet_section(lv_obj_t *body, const char *t)
+{
+    lv_obj_t *box = lv_obj_create(body);
+    lv_obj_remove_style_all(box);
+    lv_obj_set_size(box, lv_pct(100), sheet_row_h());
+    lv_obj_clear_flag(box, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_t *l = hb_label(box, t, HB_C_TXT2, hb_font_for_cell(5));
+    lv_obj_set_pos(l, 2, (lv_coord_t)(sheet_row_h() - 2 - hb_font_for_cell(5)->line_height));
+    return box;
+}
+
+/* The row's plate is page_row's fill, the same one the sheet's pages already use: the focused ink is inherited from
+ * that fill, so a row without it draws dark text on a dark background. */
+/* The drawing's list row is not a card: the name, the line under it and the value, with a hairline between rows. The
+ * plate is transparent at rest and takes the accent when the ring is on it, and the row's ink flips with it - a focused
+ * row whose labels stayed light would be light on light. */
+static void sheet_row_focus_cb(lv_event_t *e)
+{
+    const lv_event_code_t c = lv_event_get_code(e);
+    if (c != LV_EVENT_FOCUSED && c != LV_EVENT_DEFOCUSED) return;
+    lv_obj_t *r = lv_event_get_target(e);
+    const bool on = (c == LV_EVENT_FOCUSED);
+    const uint32_t n = lv_obj_get_child_count(r);
+    for (uint32_t i = 0; i < n; i++) {
+        lv_obj_t *ch = lv_obj_get_child(r, i);
+        if (!lv_obj_check_type(ch, &lv_label_class)) continue;
+        /* The children are built in a fixed order - name, detail, value, caret - so the ink each one returns to is
+         * known here rather than stored. */
+        uint32_t col = HB_C_TXT;
+        if (i == 1) col = HB_C_TXT2;
+        else if (i == 3) col = HB_C_BLUE;
+        else if (i == 2) col = (uint32_t)(uintptr_t)lv_obj_get_user_data(ch);
+        lv_obj_set_style_text_color(ch, hb_hex(on ? HB_C_BG : col), 0);
+    }
+}
+
+static lv_obj_t *sheet_row_plate(lv_obj_t *body, int16_t h)
+{
+    lv_obj_t *r = lv_obj_create(body);
+    lv_obj_remove_style_all(r);
+    lv_obj_set_size(r, lv_pct(100), h);
+    lv_obj_clear_flag(r, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_bg_opa(r, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(r, 1, 0);
+    lv_obj_set_style_border_side(r, LV_BORDER_SIDE_BOTTOM, 0);
+    lv_obj_set_style_border_color(r, hb_hex(HB_C_LINE), 0);
+    lv_obj_set_style_bg_color(r, hb_hex(HB_C_BLUE), LV_STATE_FOCUSED);
+    lv_obj_set_style_bg_opa(r, LV_OPA_COVER, LV_STATE_FOCUSED);
+    lv_obj_set_style_border_color(r, hb_hex(HB_C_BLUE), LV_STATE_FOCUSED);
+    lv_obj_add_event_cb(r, sheet_row_focus_cb, LV_EVENT_FOCUSED, NULL);
+    lv_obj_add_event_cb(r, sheet_row_focus_cb, LV_EVENT_DEFOCUSED, NULL);
+    return r;
+}
+
+lv_obj_t *hb_sheet_row(lv_obj_t *body, const char *t, const char *d, const char *v, uint32_t vcol, bool chev)
+{
+    const lv_font_t *nf = hb_font_for_cell(7), *df = hb_font_for_cell(5);
+    /* The row's height comes from the labels LVGL actually laid out, not from the fonts' line heights: a panel whose
+     * face is taller than its nominal cell drew the line under the name clipped by the row, which is a sentence cut in
+     * half rather than a row that is a few pixels short. */
+    const int16_t h = sheet_row_h();
+    lv_obj_t *r = sheet_row_plate(body, h);
+    lv_obj_t *lab = hb_label(r, t, HB_C_TXT, nf);
+    lv_obj_set_pos(lab, 5, 2);
+    if (d) {
+        lv_obj_t *dl = hb_label(r, d, HB_C_TXT2, df);
+        lv_obj_set_pos(dl, 5, (lv_coord_t)(2 + nf->line_height));
+    }
+    if (v) {
+        const int16_t vw = (int16_t)hb_text_w(v, df);
+        const int16_t x = (int16_t)(s_sheet_w - 10 - 5 - vw);
+        lv_obj_t *vl = hb_label(r, v, vcol, df);
+        lv_obj_set_user_data(vl, (void *)(uintptr_t)vcol);
+        lv_obj_set_pos(vl, x, (lv_coord_t)((h - 2 - df->line_height) / 2));
+        if (chev) {
+            lv_obj_t *c = hb_label(r, ">", HB_C_BLUE, df);
+            lv_obj_set_pos(c, (lv_coord_t)(x - 8), (lv_coord_t)((h - 2 - df->line_height) / 2));
+        }
+    }
+    return r;
+}
+
+lv_obj_t *hb_sheet_row_switch(lv_obj_t *body, const char *t, const char *d, bool on, lv_event_cb_t cb, void *ud)
+{
+    const lv_font_t *nf = hb_font_for_cell(7), *df = hb_font_for_cell(5);
+    const int16_t h = sheet_row_h();
+    lv_obj_t *r = sheet_row_plate(body, h);
+    lv_obj_add_flag(r, LV_OBJ_FLAG_CLICKABLE);
+    if (cb) lv_obj_add_event_cb(r, cb, LV_EVENT_CLICKED, ud);
+    lv_obj_t *lab = hb_label(r, t, HB_C_TXT, nf);
+    lv_obj_set_pos(lab, 5, 2);
+    if (d) {
+        lv_obj_t *dl = hb_label(r, d, HB_C_TXT2, df);
+        lv_obj_set_pos(dl, 5, (lv_coord_t)(2 + nf->line_height));
+    }
+    /* The drawing's switch: a pill with the knob at the end it is on. A word would be a second way to say the same
+     * thing and the sheet draws the switch, so the switch is what the row carries. */
+    const int16_t pw = 22, ph = 10;
+    lv_obj_t *pill = lv_obj_create(r);
+    lv_obj_remove_style_all(pill);
+    lv_obj_set_size(pill, pw, ph);
+    lv_obj_set_pos(pill, (lv_coord_t)(s_sheet_w - 10 - 5 - pw), (lv_coord_t)((h - 2 - ph) / 2));
+    lv_obj_clear_flag(pill, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_radius(pill, (lv_coord_t)(ph / 2), 0);
+    lv_obj_set_style_border_width(pill, 1, 0);
+    lv_obj_set_style_border_color(pill, hb_hex(on ? HB_C_OK : HB_C_DISABLED), 0);
+    lv_obj_set_style_bg_color(pill, hb_hex(on ? HB_C_OK : HB_C_BG2), 0);
+    lv_obj_set_style_bg_opa(pill, LV_OPA_COVER, 0);
+    lv_obj_t *knob = lv_obj_create(r);
+    lv_obj_remove_style_all(knob);
+    lv_obj_set_size(knob, (lv_coord_t)(ph - 4), (lv_coord_t)(ph - 4));
+    lv_obj_set_pos(knob, (lv_coord_t)(s_sheet_w - 10 - 5 - pw + (on ? pw - ph + 2 : 2)),
+                   (lv_coord_t)((h - 2 - ph) / 2 + 2));
+    lv_obj_clear_flag(knob, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_radius(knob, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(knob, hb_hex(on ? HB_C_BG : HB_C_TXT2), 0);
+    lv_obj_set_style_bg_opa(knob, LV_OPA_COVER, 0);
+    return r;
+}

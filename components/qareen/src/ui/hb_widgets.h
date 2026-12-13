@@ -39,6 +39,8 @@ lv_obj_t *hb_logo(lv_obj_t *parent, int size, uint32_t fill, uint32_t edge);
 void hb_ctx_free_cb(lv_event_t *e);
 lv_obj_t *hb_status_bar(lv_obj_t *parent);
 void hb_status_bar_refresh(lv_obj_t *bar);
+/* Q712: the strip's left word in place of the scope's, or NULL for the scope's own. */
+void hb_status_bar_word(const char *word);
 /* Pixels the status bar's right cluster starts inside its left one; 0 when the two clear each other. */
 int hb_strip_overlap(void);
 /* Harness hooks for the shed order: re-run the fit at the width the harness asks for, and ask whether an

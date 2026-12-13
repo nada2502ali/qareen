@@ -27,6 +27,7 @@ static bool s_caps_detail;      // the register page is showing one claim, not t
 
 // The recovery page exists only after a boot that was not verified.
 static lv_obj_t *s_recovery;
+static lv_obj_t *s_boot;        // the boot page, so the shell can tell it from a page nobody hosted
 static lv_group_t *s_group;
 static lv_obj_t *s_app_title, *s_app_chip, *s_app_axes, *s_app_workspace, *s_app_actions, *s_app_activity;
 /* Set by a screen that wants its own string in the top bar instead of the app's name; NULL means the app's name. */
@@ -98,6 +99,98 @@ static void hide_all_pages(void)
     pages_all(p);
     for (int i = 0; i < HB_UI_PAGE_COUNT; i++)
         if (p[i]) lv_obj_add_flag(p[i], LV_OBJ_FLAG_HIDDEN);
+}
+
+/* Q706: a page placed on the active screen is hosted, and the shell is the only thing that removes it.
+ *
+ * A sheet page covers the whole panel, so it is built on the screen above the app's own page rather than inside the
+ * workspace the shell hands a view. That page had no owner: nothing deleted it when it was left, so its row stayed in
+ * the input group, the ring walked an object nobody could see, and the next screen inherited both. Two pages had the
+ * shape - the terminal's and the console's - and the cost was measured three screens later: the eight refused scenes,
+ * which are in the register as Q704.
+ *
+ * The rule is one call and one teardown: a page registers here when it is built, the shell deletes every hosted page
+ * before it shows one of its own, and the delete hook is the only way a hosted page is removed - LVGL takes a deleted
+ * object out of its group, so the page's members leave the ring with it. A page that draws itself on the screen and
+ * never registers is not hosted: the shell removes it on the next transition and counts it, so the omission is a
+ * failed run rather than a leak nobody sees. */
+#define HB_UI_HOSTED_MAX 4
+static lv_obj_t *s_hosted[HB_UI_HOSTED_MAX];
+static int s_hosted_n;
+static int s_hosted_refused;
+
+static void hosted_delete_cb(lv_event_t *e)
+{
+    lv_obj_t *o = lv_event_get_target(e);
+    for (int i = 0; i < s_hosted_n; i++) {
+        if (s_hosted[i] == o) { s_hosted[i] = s_hosted[--s_hosted_n]; break; }
+    }
+    /* The page that is leaving may have asked for edit mode, and nothing else takes it back: an encoder in an editing
+     * group changes the focused object's value instead of moving focus, so the dial stops navigating on the next page.
+     * This is the lock's own teardown, applied to every hosted page instead of to one pad. */
+    if (hb_ui_group()) lv_group_set_editing(hb_ui_group(), false);
+}
+
+void hb_ui_page_register(lv_obj_t *page)
+{
+    if (!page) return;
+    for (int i = 0; i < s_hosted_n; i++) if (s_hosted[i] == page) return;
+    if (s_hosted_n >= HB_UI_HOSTED_MAX) {
+        HB_LOGW("ui", "no room to host another page: this one is not hosted");
+        s_hosted_refused++;
+        return;
+    }
+    lv_obj_add_event_cb(page, hosted_delete_cb, LV_EVENT_DELETE, NULL);
+    s_hosted[s_hosted_n++] = page;
+}
+
+/* A hosted page is removed at the start of a transition, never after a build. The first cut of this deleted them from
+ * page_show(), which runs after the page has been built: the BLE page registered and was deleted in the same call, its
+ * frame came out empty on three boards, and three apps looked broken. Every removal site is an entry point that is
+ * about to leave a page - open_app, show_home, settings, caps, the lock overlay and boot - and none of them is a
+ * drawing function. */
+lv_obj_t *hb_ui_page_begin(void)
+{
+    lv_obj_t *pg = lv_obj_create(lv_screen_active());
+    if (!pg) return NULL;
+    lv_obj_remove_style_all(pg);
+    lv_obj_set_pos(pg, 0, HB_STRIP_H);
+    lv_obj_set_size(pg, lv_display_get_horizontal_resolution(NULL),
+                    (lv_coord_t)(lv_display_get_vertical_resolution(NULL) - HB_STRIP_H));
+    lv_obj_clear_flag(pg, LV_OBJ_FLAG_SCROLLABLE);
+    hb_ui_page_register(pg);
+    return pg;
+}
+
+int hb_ui_unregistered_pages(void) { return s_hosted_refused; }
+int hb_ui_hosted_pages(void) { return s_hosted_n; }
+lv_obj_t *hb_ui_hosted_page(int i) { return (i >= 0 && i < s_hosted_n) ? s_hosted[i] : NULL; }
+
+/* Every hosted page goes. Anything else on the screen that is not one of the shell's own is a page the shell was never
+ * told about: it cannot stay, and it is counted, because a page nobody hosted is a page nobody can remove later. */
+static void hosted_end(void)
+{
+    while (s_hosted_n > 0) {
+        lv_obj_t *pg = s_hosted[s_hosted_n - 1];
+        s_hosted_n--;
+        if (pg) lv_obj_del(pg);
+    }
+    lv_obj_t *known[HB_UI_PAGE_COUNT];
+    pages_all(known);
+    lv_obj_t *scr = lv_screen_active();
+    for (uint32_t i = lv_obj_get_child_count(scr); i > 0; i--) {
+        lv_obj_t *c = lv_obj_get_child(scr, (int32_t)(i - 1));
+        if (!c) continue;
+        /* s_content is the column every one of the shell's pages lives in, so it is the shell's even though it is not
+         * in pages_all: a sweep that took it for a page deleted the launcher, the app page and the settings page with
+         * it. */
+        bool mine = (c == s_bar || c == s_content || c == s_lock || c == s_recovery || c == s_boot);
+        for (int k = 0; k < HB_UI_PAGE_COUNT && !mine; k++) if (known[k] == c) mine = true;
+        if (mine) continue;
+        s_hosted_refused++;
+        HB_LOGW("ui", "a page on the active screen was never hosted: removed");
+        lv_obj_del(c);
+    }
 }
 
 /* Item 10: is there an on-glass back control on the page this frame shows, and where. The app header's icon is
@@ -326,10 +419,18 @@ static void page_join_members(lv_obj_t *page);
 
 static void page_show(lv_obj_t *page)
 {
+    /* Q712: the lock's word is the lock's. Every other page says what the scope says. */
+    if (page != s_lock) hb_status_bar_word(NULL);
+    /* Q706: hosted pages are removed at the start of a transition, not here. A page is hosted while the page that
+     * opened it is being built, and page_show() runs after that build - deleting it here removed the page that had
+     * just been drawn (the BLE page registered and was deleted in the same call, and the frame after it was empty). */
     /* Entering Settings is a new visit, and a revealed credential does not survive it. This is the one
      * place every entry goes through - the launcher's row, the return from the lock overlay - so the rule
      * is written once and no caller has to remember it. */
     if (page == s_settings) hb_settings_forget_reveal();
+    /* Q707: the ring carries this page's rows only while this page is the one on the glass. */
+    if (page == s_settings) hb_settings_group_enter();
+    else hb_settings_group_leave();
     /* Edit mode belongs to the page that asked for it. The terminal puts the shared group in edit mode so its
      * input field takes characters, and nothing took it back: an encoder in an editing group changes the
      * focused object's value instead of moving focus, so after one visit to the terminal the dial stopped
@@ -452,8 +553,18 @@ void hb_ui_show_home(void)
     if (s_recovery) lv_obj_add_flag(s_recovery, LV_OBJ_FLAG_HIDDEN);
     s_cur_app[0] = 0;
     s_caps_detail = false;
+    /* Q706: a hosted page belongs to the page that is being left. */
+    hosted_end();
     if (s_app) group_drop_below(s_app);
     page_show(s_home);
+    /* Q706: the ring comes back with the launcher, not only the cursor. Opening an app drops the hidden tiles out of
+     * the group (Q524), so after Back there was no member to focus and the dial moved nothing at all until the
+     * launcher happened to be rebuilt. Asked of the tile the launcher names, rather than remembered in a flag. */
+    {
+        lv_group_t *g0 = hb_ui_group();
+        lv_obj_t *t0 = hb_screen_home_first();
+        if (g0 && t0 && lv_obj_get_group(t0) != g0) hb_ui_rebuild_home();
+    }
     /* Q524 closed: the cursor comes back with the launcher, not with the next turn of the encoder. Q525 closed: the accessor
      * names a tile of the current build, which is why it is read here and not kept. */
     lv_obj_t *first = hb_screen_home_first();
@@ -636,6 +747,8 @@ void hb_ui_snap_page(lv_obj_t *page)
 
 void hb_ui_show_caps(void)
 {
+    /* Q706: the page that is leaving is removed before this one is shown. */
+    hosted_end();
     if (!s_caps) return;
     s_caps_detail = false;
     lv_obj_clean(s_caps);
@@ -656,8 +769,10 @@ void hb_ui_show_claim(const char *claim_id)
 
 void hb_ui_show_settings(void)
 {
+    /* Q706: the page that is leaving is removed before this one is shown. */
+    hosted_end();
     page_show(s_settings);
-    hb_ui_snap_page(s_settings);
+    hb_ui_refresh_settings();
 }
 
 #ifdef HB_HOST_BUILD
@@ -1409,6 +1524,8 @@ void hb_ui_open_app(const char *id)
 
     /* One page, one note: reset before anything is built. The surface that draws it binds itself during the
      * view - the app box, in the slot the state word uses on a panel with no header band. */
+    /* Q706: the page being left is removed before the new one is built. */
+    hosted_end();
     hb_app_fit_reset();
     hb_status_bar_note("");
 
@@ -1579,7 +1696,11 @@ void hb_ui_open_app(const char *id)
     page_show(s_app);
     lv_obj_update_layout(s_app);
     hb_app_page_bar_forget();     /* the bar of the page that is leaving is not this page's */
-    if (app->view) app->view(s_app_workspace);
+    lv_obj_t *vpage = app->view ? app->view(s_app_workspace) : NULL;
+    /* Q706: a view that puts its page on the active screen instead of in the workspace it was handed has no owner. The
+     * shell hosts that page, so leaving the application deletes it and its rows leave the ring with it. This is the
+     * net under the pages that draw themselves; a page that calls hb_ui_page_begin() is already hosted. */
+    if (vpage && lv_obj_get_parent(vpage) == lv_screen_active()) hb_ui_page_register(vpage);
     lv_obj_update_layout(s_app_workspace);
     fit_boxes(s_app_workspace);
 
@@ -1898,7 +2019,8 @@ void hb_ui_init(void)
     lv_obj_remove_style_all(s_settings);
     lv_obj_set_size(s_settings, lv_pct(100), lv_pct(100));
     lv_obj_add_flag(s_settings, LV_OBJ_FLAG_HIDDEN);
-    hb_screen_settings_build(s_settings);
+    /* Q715: the page is built when it is shown, not at boot. It draws on a hosted sheet page above the screen, and a
+     * page built here would be drawn over the launcher before anyone opened it. */
 
     s_caps = lv_obj_create(s_content);
     lv_obj_remove_style_all(s_caps);
@@ -1934,6 +2056,10 @@ void hb_ui_init(void)
 
 void hb_ui_boot(void)
 {
+    /* Q706: a boot page is an overlay the shell owns, and the one it replaces is removed here rather than left under
+     * it: the page it covered was already invisible, so a second boot page was a page nobody could count. */
+    if (s_boot) { lv_obj_del(s_boot); s_boot = NULL; }
+    hosted_end();
     lv_obj_t *boot = lv_obj_create(s_root);
     lv_obj_remove_style_all(boot);
     lv_obj_set_size(boot, lv_pct(100), lv_pct(100));
@@ -1949,6 +2075,7 @@ void hb_ui_boot(void)
      * uses. The launcher and the app pages clear it in page_show(). */
     if (s_bar) lv_obj_add_flag(s_bar, LV_OBJ_FLAG_HIDDEN);
     hb_screen_boot_build(boot);
+    s_boot = boot;
 }
 
 void hb_ui_tick(void) { tick_cb(NULL); }
@@ -2011,6 +2138,26 @@ const char *hb_ui_settings_notice_text(void)
 }
 #endif
 
+void hb_ui_settings_notice_at(lv_obj_t *anchor_obj, const char *text, const char *short_text, int band_h)
+{
+    hb_ui_settings_notice(text, short_text);
+    if (!s_notice || !anchor_obj) return;
+    lv_obj_update_layout(s_notice);
+    /* The band is the notice's own space, so the sentence has to fit it: the long form is used when it fits, and the
+     * short form when it does not, rather than letting the strip grow into the body it is meant to leave alone. */
+    if (band_h > 0 && lv_obj_get_height(s_notice) > band_h && short_text && short_text[0]) {
+        lv_label_set_long_mode(s_notice_label, LV_LABEL_LONG_CLIP);
+        lv_obj_set_height(s_notice_label, band_h - 4);
+        lv_label_set_text(s_notice_label, short_text);
+        lv_obj_set_height(s_notice, band_h);
+        lv_obj_update_layout(s_notice);
+    }
+    lv_obj_update_layout(anchor_obj);
+    /* Its bottom on the body's top: the band above the body, not over it. */
+    lv_obj_align_to(s_notice, anchor_obj, LV_ALIGN_OUT_TOP_MID, 0, 0);
+    lv_obj_move_foreground(s_notice);
+}
+
 void hb_ui_refresh_settings(void)
 {
     if (!s_settings) return;
@@ -2041,8 +2188,13 @@ void hb_ui_show_lock(bool set_mode)
      * is up shows through the card. Opened from Settings it was the settings rows under the keypad -
      * a page a person who has not yet set a PIN should not be reading behind it. */
     hide_all_pages();
+    /* Q706: the overlay has no background of its own, so a hosted page left on the screen would read through it. */
+    hosted_end();
     if (s_caps) lv_obj_add_flag(s_caps, LV_OBJ_FLAG_HIDDEN);
-    if (s_bar) lv_obj_add_flag(s_bar, LV_OBJ_FLAG_HIDDEN);
+    /* Q712: the strip stays, and it says LOCKED. The sheet draws the lock under the shell's own strip with the word
+     * where the scope sits; hiding the strip and drawing a chip in its place was a second strip. */
+    if (s_bar) lv_obj_clear_flag(s_bar, LV_OBJ_FLAG_HIDDEN);
+    hb_status_bar_word("LOCKED");
     /* Only the Settings row asks for set mode, so set mode means it came from there. */
     s_lock_from_settings = set_mode;
     hb_screen_lock_build(s_lock, set_mode);
@@ -2322,3 +2474,26 @@ void hb_ui_mark_back(lv_obj_t *o, const char *where)
     lv_obj_t *hc = tagged_back(s_app_header);
     if (hc && hc != o) lv_obj_add_flag(hc, LV_OBJ_FLAG_HIDDEN);
 }
+
+/* --- the page's own numbers ------------------------------------------------------------------------- */
+#define HB_UI_FIELDS_MAX 8
+typedef struct { char key[16]; int v; } hb_ui_field_t;
+static hb_ui_field_t s_fields[HB_UI_FIELDS_MAX];
+static int s_field_n;
+
+void hb_ui_field_clear(void) { s_field_n = 0; }
+
+void hb_ui_field_num(const char *key, int v)
+{
+    if (!key || !key[0]) return;
+    for (int i = 0; i < s_field_n; i++)
+        if (!strcmp(s_fields[i].key, key)) { s_fields[i].v = v; return; }
+    if (s_field_n >= HB_UI_FIELDS_MAX) return;
+    snprintf(s_fields[s_field_n].key, sizeof s_fields[0].key, "%s", key);
+    s_fields[s_field_n].v = v;
+    s_field_n++;
+}
+
+int hb_ui_field_count(void) { return s_field_n; }
+const char *hb_ui_field_key(int i) { return (i >= 0 && i < s_field_n) ? s_fields[i].key : ""; }
+int hb_ui_field_value(int i) { return (i >= 0 && i < s_field_n) ? s_fields[i].v : 0; }
