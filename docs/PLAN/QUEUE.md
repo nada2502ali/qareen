@@ -1029,6 +1029,11 @@ measurement), and what each costs the band it sits in.
 
 ### Band 3: the GUI/UX session (his third ask)
 
+The plan for this band is `docs/REDESIGN.md` - the page shape, the input model, what is deleted or merged, and the order
+of work with what proves each step. Its opening claims were corrected against this tree before it landed: every
+application page draws exactly one back control, 84 of 85 frames inside the group the dial moves through, with recon on
+four boards as the exception `back-path` reports and Q638 owns.
+
 The session's own numbers, from 88 rendered frames and the harness's layout record, cut this band differently from
 the pattern list: at 240x135 the content area is 89 px, which is four 20 px rows, and the pages are written as if it
 were taller. Where the reference's patterns overlap the four decisions below, these replace them.
@@ -1177,7 +1182,7 @@ as "the tree is clean". Registering it is what this row does; the choice is the 
 *Why here:* it is the build's own instruments band, and a red gate nobody runs is worse than no gate because it reads as
 coverage.
 
-**45. A band can be taller than the ink it draws, and no frame rule says so.** `tree` **State:** open.
+**45. A band can be taller than the ink it draws, and no frame rule says so.** `tree` **Done at `1867a021`.** **State:** closed @ 1867a021.
 Row 11v closed a header that reserved two rows for a line and drew one in them: on the 170x320 panel the axes row was
 34 px holding 15 px of ink, a 19 px band under the pill that read as a design gap rather than a defect. Nothing failed
 on it; it was found by looking at the frame. The numbers the rule needs are already in the record: each text entry in
@@ -1199,15 +1204,15 @@ than the padding (5 px, the padding cluster) *and* clears that page's median box
 text entries is NOT RUN for the rule and named, never a pass or a fail; a red names the entry, its box and ink, and the
 page's median with the number of rows it is over.
 
-`host/render/check_bands.py` is that rule, with those two shapes as its selftest (the 31 px row must fire, the 21 px
+`host/render/check_bands.py` is that rule and the `bands` gate, with those two shapes as its selftest (the 31 px row must fire, the 21 px
 headings must not, the two-entry page must be NOT RUN: 3 cases). Run over the sweep at 5e4b75e6571d it judges 261
 records, NOT RUNs 54 for too few rows, and reports **93 entries** - every one of them 'NOTHING SEEN' at box 31 px for
-16 px of ink, on 36 pages across the boards (mission, wifi, defense). That is a real band on the glass and it is what is
-left of this item: fix the object that gives that label two lines of height for one line of text, then wire check_bands
-as a gate (it is red on the tree today, so it cannot be wired before the fix and must not be quarantined around it).
-The fix is planned in `docs/ITEM-45.md`: the axes text decided once in the budget, the band height following
-that answer, and one re-take against the measured width if the layout disagrees - at most once, with a second
-mismatch a named failure. E4's frames stay as the regression beside the 21 px control.
+16 px of ink, on 36 pages across the boards (mission, wifi, defense). That was a real band on the glass and it is closed at `1867a021`: the axes text is decided once in the budget, the band's
+height follows that answer, and the draw path corrects it once where the measured rows disagree - fold when the words
+need more rows than they got, give the difference back to the content region when they need fewer, and the short words
+when the give-up order took the line away. The first attempt is in `docs/ITEM-45.md` with why it broke E4 on cardputer
+and what that taught. After the fix: the sweep reads 350 frames 0 failed, the rule reads 0 bands over 315 records, and
+the `bands` gate runs it on a sweep of its own.
 
 **46. A run hands its checks a directory it created and named, and the check says what it found there.** `tree` **State:** open.
 Four times in one night the same shape turned up: something exists and is not looked for where it lives. The sweep
