@@ -160,38 +160,9 @@ def main():
     # Q833: the head each frame set was drawn from, printed on every run. A directory from an older commit is not a
     # quieter version of this one's frames - it is evidence about another tree, and the reader has to be told.
     for root in roots():
-        hp = os.path.join(root, "HEAD")
-        # A directory with no HEAD file is evidence about no tree, and reading it anyway produced a false discrepancy on
-        # 2026-12-13: fifty-six frames twelve hours old, read as this commit's, and every one of them "missing" a field
-        # the renderer had been writing all along. A rule in a doc is read after the mistake; this is a refusal.
-        if not os.path.exists(hp):
-            sys.exit("check_hidden_content: NOT RUN - %s holds frames and no HEAD file, so it cannot say which tree they "
-                     "were drawn from. A directory without a HEAD is evidence about no tree: render into it first, or "
-                     "point HB_FRAMES at the directory a sweep wrote." % root)
-        lines = open(hp, encoding="utf-8").read().strip().splitlines() or [""]
-        head = lines[0].strip()
-        # Q833's tail: the second line is the tree the frames were drawn in, and whether it was dirty. Three outcomes:
-        # the same tree and clean is evidence; the same tree and dirty is allowed locally and refused in CI; a
-        # different tree is evidence about another commit and is refused everywhere.
-        tree, dirty = None, False
-        for ln in lines[1:]:
-            f = ln.split()
-            if len(f) >= 2 and f[0] == "tree":
-                tree = f[1]
-                dirty = len(f) > 2 and f[2] == "dirty"
-        if tree:
-            try:
-                import subprocess as _sp
-                under = _sp.check_output(["git", "-C", ROOT, "rev-parse", "--short=12", "HEAD"], text=True).strip()
-            except Exception:
-                under = ""
-            if under and tree != under:
-                problems.append("%s: the frames were drawn in tree %s and this tree is %s - a frame is evidence about "
-                                "one commit and no other" % (root, tree, under))
-            elif dirty and os.environ.get("GITHUB_ACTIONS"):
-                problems.append("%s: the frames were drawn in a dirty tree %s - a dirty frame is a local reading, not a "
-                                "verdict, and this run is in CI" % (root, tree))
-        print("check_hidden_content: frames in %s were drawn at %s" % (root, head))
+        # Item 46: the head and the time, from one place, so every frame reader says the same two things.
+        import framedir
+        framedir.describe(root)
     for path in files:
         name = os.path.basename(path)
         try:

@@ -1193,3 +1193,12 @@ true: a run hands its checks a directory it created and named for that run, the 
 found there, and a directory that cannot say either is refused rather than read.
 *Why here:* the instruments decide whether every frame number in this document means anything, and the two patterns
 that already do it right are in the tree to copy.
+
+**Where it stands.** `host/tests/framedir.py` is the one place now: it reads the directory's HEAD and the newest frame's
+write time and prints both, and it refuses a directory with frames and no HEAD, or a HEAD and no frames. The time comes
+from the file system because the renderer's own clock is the harness's fake one - it stamped 1970-01-01T14:07 for a
+frame drawn on 2026-12-13, so a stamped time would have been a lie in the record. `check_hidden_content` uses it. Still
+reading frames without saying which tree or when: `check_ui_copy`, `check_refusal_reason`, `check_app_scope`,
+`check_arabic_shape`, `check_input_model`, `check_operable`, `check_rostate`, `check_frames` and `check_back`. They each
+carry their own head logic - some the tree's head, some the record's commit - so wiring them to one module is a change
+per reader, not one edit.
