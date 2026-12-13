@@ -3088,6 +3088,13 @@ int main(int argc, char **argv)
         }
         lv_obj_t *rev = find_clickable_with_text(lv_screen_active(), "Reveal");
         printf("token|button=%s\n", rev ? "found" : "missing");
+        /* The page draws the row's value in the sheet's upper case. A finder that wants one spelling and the page
+         * that draws another is a probe reading its own word, so the second search is the same tap under the word
+         * the page actually draws - and the entry line after it is what says whether the tap did anything. */
+        if (!rev) {
+            rev = find_clickable_with_text(lv_screen_active(), "REVEAL");
+            printf("token|button_upper=%s\n", rev ? "found" : "missing");
+        }
         if (rev) lv_obj_send_event(rev, LV_EVENT_CLICKED, NULL);
         settle(200);
         printf("token|tap=%s\n", hb_settings_token_row_text());
