@@ -902,40 +902,145 @@ static int shown_under(lv_obj_t *o, lv_obj_t *top)
     return 1;
 }
 
-static void page_hidden_walk(lv_obj_t *o, lv_obj_t *top, int *lost, int *reach, int *unproved)
+/* Q833: the page's hidden content, on two surfaces, and the number is a DISTANCE the region travels - capped by the
+ * content, not by what the widget says about itself.
+ *
+ * Five arithmetics died before this one, each a number that looked like a number until it was held to a drive:
+ *
+ *   lv_obj_get_content_height() is the content AREA - height minus padding - despite a name that promises the
+ *     children's height, so "content taller than the box" could never be true, and the settings page that scrolls
+ *     1238 px inside a 75 px box reported nothing hidden;
+ *   the sum of per-label overflow is not a distance: two labels clipped by one window are counted twice, and a page
+ *     whose children measure 1238 px reported 31937 px of reachable content;
+ *   lv_obj_get_scroll_bottom() does not agree with what the widget travels: -1284 for a page that travels 1276, 4 for
+ *     a row that travels 12, and an explicit layout update before reading it changes neither;
+ *   a single drive sized by that answer therefore does not reach the end;
+ *   and stepping until the region stops does not terminate at all - three 26 px rows on the settings page move 12 px on
+ *     every drive and were still moving after 512 steps, because the extent LVGL allows is not the content the row
+ *     holds (Q835).
+ *
+ * So the cap is the page's own fact: a region cannot travel further than its children measure. The region is stepped
+ * until every label it clipped is inside its window, or until the travelled distance reaches that union - whichever
+ * comes first - and a region that passes its union, or that has not reached its last label by then, is a named failure
+ * rather than a number nobody can defend. The restore is absolute, because a delta is applied against a scroll the
+ * layout may already have clamped. */
+#define PH_MAX_LABELS 256
+#define PH_MAX_REGIONS 32
+#define PH_STEP 32
+#define PH_MAX_STEPS 4096
+
+typedef struct { lv_obj_t *lab; } ph_label_t;
+typedef struct { lv_obj_t *reg; int32_t y0; lv_area_t win; int union_h; ph_label_t lab[PH_MAX_LABELS]; int n; } ph_region_t;
+
+static ph_region_t s_ph[PH_MAX_REGIONS];
+static int s_ph_n;
+static int s_ph_lost, s_ph_reach, s_ph_unproved, s_ph_ceiling;
+
+static int region_index(lv_obj_t *r)
+{
+    for (int i = 0; i < s_ph_n; i++) if (s_ph[i].reg == r) return i;
+    if (s_ph_n >= PH_MAX_REGIONS) return -1;
+    ph_region_t *p = &s_ph[s_ph_n];
+    memset(p, 0, sizeof *p);
+    p->reg = r;
+    p->y0 = lv_obj_get_scroll_y(r);
+    lv_obj_get_coords(r, &p->win);
+    if (lv_obj_get_child_count(r) > 0) {
+        lv_area_t u;
+        lv_obj_get_coords(lv_obj_get_child(r, 0), &u);
+        for (uint32_t i = 1; i < lv_obj_get_child_count(r); i++) {
+            lv_area_t c;
+            lv_obj_get_coords(lv_obj_get_child(r, (int32_t)i), &c);
+            if (c.y1 < u.y1) u.y1 = c.y1;
+            if (c.y2 > u.y2) u.y2 = c.y2;
+        }
+        p->union_h = (int)(u.y2 - u.y1);
+    }
+    return s_ph_n++;
+}
+
+static void ph_collect(lv_obj_t *o, lv_obj_t *top)
 {
     if (o == NULL || !shown_under(o, top)) return;
     if (lv_obj_check_type(o, &lv_label_class)) {
-        lv_area_t lb, win;
+        lv_area_t lb;
         lv_obj_get_coords(o, &lb);
         lv_obj_t *sc = scroll_ancestor(o);
-        lv_obj_get_coords(sc ? sc : top, &win);
-        if (lb.y2 > win.y2) {
-            const int over = (int)(lb.y2 - win.y2);
-            if (sc == NULL) {
-                *lost += over;
-            } else {
-                const int32_t y0 = lv_obj_get_scroll_y(sc);
-                lv_obj_scroll_by(sc, 0, -(over + 8), LV_ANIM_OFF);
-                lv_obj_update_layout(sc);
-                lv_area_t after, win2;
-                lv_obj_get_coords(o, &after);
-                lv_obj_get_coords(sc, &win2);
-                if (after.y2 <= win2.y2) {
-                    *reach += over;
-                } else {
-                    *lost += over;
-                    *unproved += 1;
-                }
-                /* Restore by absolute offset, not by a delta: a delta is applied against a scroll the layout may have
-                 * already clamped, and a frame drawn after this walk must show the page where it found it. */
-                lv_obj_scroll_to_y(sc, y0, LV_ANIM_OFF);
-                lv_obj_update_layout(sc);
-            }
+        const int idx = region_index(sc ? sc : top);
+        if (idx >= 0 && s_ph[idx].n < PH_MAX_LABELS && lb.y2 > s_ph[idx].win.y2) {
+            s_ph[idx].lab[s_ph[idx].n].lab = o;
+            s_ph[idx].n++;
         }
     }
     const uint32_t n = lv_obj_get_child_count(o);
-    for (uint32_t i = 0; i < n; i++) page_hidden_walk(lv_obj_get_child(o, (int32_t)i), top, lost, reach, unproved);
+    for (uint32_t i = 0; i < n; i++) ph_collect(lv_obj_get_child(o, (int32_t)i), top);
+}
+
+static int ph_still_cut(ph_region_t *p)
+{
+    lv_area_t win;
+    lv_obj_get_coords(p->reg, &win);
+    for (int k = 0; k < p->n; k++) {
+        lv_area_t lb;
+        lv_obj_get_coords(p->lab[k].lab, &lb);
+        if (lb.y2 > win.y2) return 1;
+    }
+    return 0;
+}
+
+static void page_hidden_measure(lv_obj_t *top, int *lost, int *reach, int *unproved, int *ceiling)
+{
+    s_ph_n = 0;
+    s_ph_lost = s_ph_reach = s_ph_unproved = s_ph_ceiling = 0;
+    ph_collect(top, top);
+    for (int i = 0; i < s_ph_n; i++) {
+        ph_region_t *p = &s_ph[i];
+        if (p->n == 0) continue;
+        if (p->reg == top) {
+            /* The screen does not scroll: what runs past it is gone and nothing travels. */
+            for (int k = 0; k < p->n; k++) {
+                lv_area_t lb;
+                lv_obj_get_coords(p->lab[k].lab, &lb);
+                if (lb.y2 > p->win.y2) s_ph_lost += (int)(lb.y2 - p->win.y2);
+            }
+            continue;
+        }
+        /* The end that matters is the last label this region clipped sitting inside its window. The children's union
+         * is a second stop so a region that will not stop cannot run away, but it is not the end itself: a live trace
+         * scrolls content it does not hold as direct children, and holding it to the union refused the monitor page. */
+        int travelled = 0, steps = 0;
+        const int cap = p->union_h > 0 ? p->union_h + PH_STEP : 4096;
+        while (ph_still_cut(p) && travelled < cap) {
+            const int32_t a = lv_obj_get_scroll_y(p->reg);
+            lv_obj_scroll_by(p->reg, 0, -PH_STEP, LV_ANIM_OFF);
+            lv_obj_update_layout(p->reg);
+            const int32_t b = lv_obj_get_scroll_y(p->reg);
+            const int32_t d = b - a;
+            if (d == 0) break;          /* the region will not move: its end, whatever the labels say */
+            travelled += (int)(d < 0 ? -d : d);
+            if (++steps > PH_MAX_STEPS) break;
+        }
+        if (steps > PH_MAX_STEPS) s_ph_ceiling++;
+        s_ph_reach += travelled;
+        if (ph_still_cut(p)) {
+            lv_area_t win2;
+            lv_obj_get_coords(p->reg, &win2);
+            for (int k = 0; k < p->n; k++) {
+                lv_area_t lb;
+                lv_obj_get_coords(p->lab[k].lab, &lb);
+                if (lb.y2 > win2.y2) {
+                    s_ph_lost += (int)(lb.y2 - win2.y2);
+                    s_ph_unproved++;
+                }
+            }
+        }
+        lv_obj_scroll_to_y(p->reg, p->y0, LV_ANIM_OFF);
+        lv_obj_update_layout(p->reg);
+    }
+    *lost = s_ph_lost;
+    *reach = s_ph_reach;
+    *unproved = s_ph_unproved;
+    *ceiling = s_ph_ceiling;
 }
 
 static void plant_unscrollable(lv_obj_t *o)
@@ -1110,7 +1215,13 @@ static void dump(const char *name)
              * which is the defect shape the counter exists to catch - content past the box with nothing that can bring
              * it back. A run with it set must report page_hidden_lost > 0 or the counter is measuring itself. */
             if (getenv("HB_PLANT_NO_SCROLL")) plant_unscrollable(lv_screen_active());
-            page_hidden_walk(lv_screen_active(), lv_screen_active(), &p_lost, &p_reach, &p_unproved);
+            int p_ceiling = 0;
+            page_hidden_measure(lv_screen_active(), &p_lost, &p_reach, &p_unproved, &p_ceiling);
+            if (p_ceiling > 0) {
+                fprintf(stderr, "render: %s: %d scroll region(s) travelled further than their own children measure - "
+                        "the walk cannot say where the end is, so the frame is not evidence\n", name, p_ceiling);
+                exit(3);
+            }
             fprintf(j, "\"page_hidden_lost\":%d,\"page_hidden_scroll\":%d,\"page_hidden_unproved\":%d,", p_lost, p_reach, p_unproved);
         }
         fprintf(j, "\"chrome\":{\"top\":%d,\"bottom\":%d},\"n\":%u,\"rects\":[",
