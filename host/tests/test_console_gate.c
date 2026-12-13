@@ -94,6 +94,32 @@ bool hb_netmgr_xfer_enabled(void) { return false; }
 hb_result_t hb_netmgr_join(const char *ssid, const char *pass) { (void)ssid; (void)pass; return HB_OK; }
 
 
+/* Item 9b: a sentence is checked by reading it. stdout is captured around one console line, so the assertion is about
+ * what the operator would have seen rather than about the branch that produced it. */
+static char s_said[1024];
+static const char *console_says(const char *line)
+{
+    char path[128];
+    snprintf(path, sizeof path, "/tmp/hb-console-said-%ld.txt", (long)getpid());
+    fflush(stdout);
+    const int saved = dup(1);
+    FILE *cap = freopen(path, "w", stdout);
+    if (cap == NULL) { s_said[0] = 0; return s_said; }
+    hb_console_line(line);
+    fflush(stdout);
+    dup2(saved, 1);
+    close(saved);
+    FILE *r = fopen(path, "r");
+    s_said[0] = 0;
+    if (r != NULL) {
+        size_t n = fread(s_said, 1, sizeof s_said - 1, r);
+        s_said[n] = 0;
+        fclose(r);
+    }
+    remove(path);
+    return s_said;
+}
+
 int main(void)
 {
     const char *root = "/tmp/hb-console-gate";
@@ -113,11 +139,12 @@ int main(void)
     hb_console_line("ap on");
     check("locked: ap on is refused", s_ap_on_calls == 0, true);
 
-    /* A wrong PIN does not unlock. */
+    /* A wrong PIN does not unlock - and item 9b's sentence is the thing being checked here, not the effect: the
+     * console used to say "that is not the PIN (or the lockout is running)", which tells the person two things and so
+     * tells them nothing. The sentence is read from what the console printed, by capturing stdout around the line. */
     hb_console_line("unlock 9999");
     hb_console_line("ap on");
     check("a wrong PIN leaves the console locked", s_ap_on_calls == 0, true);
-
     /* Q361 closed: `detect reset` is the one state change that does not pass through the gate, and while the
      * PIN check lived inside console_write_effect() it skipped the PIN with the gate: a serial lead on a
      * locked device cleared the detection tables and the baseline with no presence proof. Negative
@@ -256,6 +283,23 @@ int main(void)
         hb_console_line("lock");
         hb_console_line("ap on");
         check("Q587 closed: a typed lock ends the session", s_ap_on_calls == ap_before + 1, true);
+    }
+
+    {
+        /* Copied, because console_says() answers from one static buffer: the second call overwrote the first and the
+         * comparison below read the same sentence twice. */
+        char said[1024];
+        snprintf(said, sizeof said, "%s", console_says("unlock 0000"));
+        check("a wrong PIN says which state it is: not the PIN", strncmp(said, "refused: that is not the PIN", 28) == 0, true);
+        check("and it says how many tries are left", strstr(said, "tries left") != NULL, true);
+        /* The lockout is the other state, and it is reached by exhausting the tries rather than by waiting: five wrong
+         * verifications put the lock into its wait, and the console must say the wait and not the PIN. */
+        for (int i = 0; i < HB_LOCK_MAX_TRIES; i++) (void)hb_lock_verify("0000");
+        check("the tries are exhausted and the lockout is running", hb_lock_wait_s() > 0, true);
+        const char *waiting = console_says("unlock 0000");
+        check("a lockout says the lockout, not the PIN", strncmp(waiting, "refused: the lockout is running", 31) == 0, true);
+        check("and it says how long", strstr(waiting, "second(s)") != NULL, true);
+        check("the two states are different sentences", strcmp(said, waiting) != 0, true);
     }
 
     printf("test_console_gate: %d checks, %d failures\n", s_pass + s_fail, s_fail);
