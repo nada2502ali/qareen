@@ -153,9 +153,11 @@ Each step names what it depends on and how it is proved. A step is finished when
 not when the pages look right in a screenshot.
 
 **Step 0. The page template.** The head, the body region, the footer and the row primitives, written once
-and used by every page. Built and measured on one page; it is on a branch and it is not landed, because it
-fails one layout rule on one board (a row cut at the fold on t-display-s3). It lands when that board is
-green, not before: a template that fails on one board fails on every page converted through it.
+and used by every page. Built and measured on one page, on the branch `ui/sheet-page-template` at
+`9c0d4624`, which is not on the remote yet and travels as a bundle rather than as something a reader can
+fetch today. It is not landed, because it fails one layout rule on one board (a row cut at the fold on
+t-display-s3). It lands when that board is green, not before: a template that fails on one board fails on
+every page converted through it.
 *Depends on* nothing. *Proved by* the render sweep on five boards and the sheet comparator on the one page.
 
 **Step 1. The app pages, converted.** The sixteen app pages become fills against the template: which rows,
