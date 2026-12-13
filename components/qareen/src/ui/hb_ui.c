@@ -1879,6 +1879,64 @@ void hb_ui_boot(void)
 
 void hb_ui_tick(void) { tick_cb(NULL); }
 
+/* Q834: the refusal note, pinned. It used to be the first child of the scrolling page, so a person who had scrolled to
+ * the management card and pressed a switch either saw the sentence (and lost their place) or kept their place (and never
+ * saw it). It is now a strip in the content area, ABOVE the scroller and not part of it: the page keeps its position and
+ * the sentence is on the glass over it. The strip is an overlay - it does not take height from the page, so the page the
+ * person was reading is not pushed down - and its height comes from the panel rather than from the sentence, because a
+ * three-line banner is most of a 240x135. */
+static lv_obj_t *s_notice, *s_notice_label;
+
+void hb_ui_settings_notice(const char *text, const char *short_text)
+{
+    if (!s_content) return;
+    if (!text || !text[0]) {
+        if (s_notice) lv_obj_add_flag(s_notice, LV_OBJ_FLAG_HIDDEN);
+        return;
+    }
+    const bool short_panel = lv_obj_get_height(s_content) > 0 && lv_obj_get_height(s_content) < 160;
+    if (s_notice == NULL) {
+        s_notice = lv_obj_create(s_content);
+        lv_obj_remove_style_all(s_notice);
+        lv_obj_set_width(s_notice, lv_pct(100));
+        lv_obj_set_style_bg_color(s_notice, hb_hex(HB_C_WARN), 0);
+        lv_obj_set_style_bg_opa(s_notice, LV_OPA_COVER, 0);
+        s_notice_label = lv_label_create(s_notice);
+        lv_obj_set_width(s_notice_label, lv_pct(100));
+    }
+    lv_obj_set_pos(s_notice, 0, 0);
+    /* The height comes from the sentence, and the sentence is chosen by what fits: the long form if it fits in a third
+     * of the panel, the short form otherwise. A strip that ends in dots looks like it said something, and one that
+     * clips hides the cut - so neither is allowed to happen silently. */
+    lv_obj_set_style_pad_all(s_notice, short_panel ? 2 : 4, 0);
+    lv_label_set_long_mode(s_notice_label, LV_LABEL_LONG_WRAP);
+    lv_obj_set_height(s_notice_label, LV_SIZE_CONTENT);
+    lv_label_set_text(s_notice_label, text);
+    lv_obj_set_height(s_notice, LV_SIZE_CONTENT);
+    lv_obj_update_layout(s_notice);
+    const int32_t cap = lv_obj_get_height(s_content) / 3;
+    if (lv_obj_get_height(s_notice) > cap && short_text && short_text[0]) {
+        lv_label_set_long_mode(s_notice_label, LV_LABEL_LONG_CLIP);
+        lv_obj_set_height(s_notice_label, 22);
+        lv_label_set_text(s_notice_label, short_text);
+        lv_obj_set_height(s_notice, 26);
+        lv_obj_update_layout(s_notice);
+    }
+    lv_obj_clear_flag(s_notice, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_move_foreground(s_notice);
+    lv_obj_update_layout(s_notice);
+}
+
+#ifdef HB_HOST_BUILD
+/* Q834: the harness reads the notice from the object that holds it. A walk for labels starting "refused" counted the
+ * long sentence and not the short one, and reported a page that was showing its refusal as saying nothing. */
+const char *hb_ui_settings_notice_text(void)
+{
+    if (!s_notice || lv_obj_has_flag(s_notice, LV_OBJ_FLAG_HIDDEN)) return NULL;
+    return s_notice_label ? lv_label_get_text(s_notice_label) : NULL;
+}
+#endif
+
 void hb_ui_refresh_settings(void)
 {
     if (!s_settings) return;
