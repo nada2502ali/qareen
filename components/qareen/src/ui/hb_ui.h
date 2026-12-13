@@ -35,6 +35,16 @@ void hb_ui_show_recovery(hb_boot_state_t st, const char *why);
 void hb_ui_after_boot(void);
 void hb_ui_back(void);
 void hb_ui_app_chrome_hide(bool hide);
+/* Q706: a page placed on the active screen. Register one you built yourself; page_begin() makes one and registers it.
+ * The shell deletes every hosted page before it shows one of its own, and the delete hook is the only removal there is. */
+lv_obj_t *hb_ui_page_begin(void);
+void hb_ui_page_register(lv_obj_t *page);
+/* Pages the shell found on the screen and was never told about: it removed them, and this count is the evidence. */
+int hb_ui_unregistered_pages(void);
+/* Pages the shell is hosting right now: zero between pages, and anything else is a page that was left alive. */
+int hb_ui_hosted_pages(void);
+/* The page the shell is hosting, for a check that has to name its members. */
+lv_obj_t *hb_ui_hosted_page(int i);
 void hb_ui_mark_back(lv_obj_t *o, const char *where);
 void hb_ui_declare_back_place(const char *where);
 const char *hb_ui_back_declared(void);
@@ -111,3 +121,12 @@ void hb_ui_show_lock(bool set_mode);
 
 /* Rebuild the settings page in place after a toggle. */
 void hb_ui_refresh_settings(void);
+
+/* The page's own numbers, recorded as fields rather than left to be read off the glyphs. A count the sheet draws
+ * as a value - four dots of which two are filled - is a fact the page either has or does not, and a comparator
+ * that matched it against any '2' on the panel matched a number against a different number. */
+void hb_ui_field_clear(void);
+void hb_ui_field_num(const char *key, int v);
+int hb_ui_field_count(void);
+const char *hb_ui_field_key(int i);
+int hb_ui_field_value(int i);

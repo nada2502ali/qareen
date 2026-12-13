@@ -19,11 +19,41 @@ void hb_sheet_head(lv_obj_t *parent, int16_t w, int16_t y, const char *crumb, co
                     const lv_font_t *mf);
 void hb_sheet_footer(lv_obj_t *parent, int16_t w, int16_t y, const char *const *acts, const uint32_t *cols, uint8_t n,
                      const lv_font_t *mf);
+/* The same footer with its exit cell live and marked as the page's back control: the cell already names the gesture, and
+ * on the narrow panel it is the only place both the gesture and the crumb fit. */
+void hb_sheet_footer_back(lv_obj_t *parent, int16_t w, int16_t y, const char *const *acts, const uint32_t *cols,
+                          uint8_t n, const lv_font_t *mf);
 /* The footer cell that says what a turn does, named for the control the board carries: a knob turns, a keyboard's
  * arrows step. A page that says TURN on a board with no knob sends a person looking for one. */
 const char *hb_sheet_turn_word(void);
+/* The footer's exit cell: the gesture that goes back on this board, one phrase, from the board's family and not from
+ * whatever reader happens to be attached. Same shape as the turn word, and the same three-way split the sheet's
+ * BACK_WORDS carries: HOLD BACK where there is a knob, ESC BACK on a keyboard, NO BACK where there is neither. */
+const char *hb_sheet_back_word(void);
 int hb_sheet_head_h(void);
 int hb_sheet_foot_h(void);
+/* Q715: the sheet page, once. The head, the body region and the footer are the same on every page the sheet draws, so
+ * they are built here and a page supplies only what it says. A page that needs its own head is a finding, not a
+ * workaround: nothing below draws a second one. */
+typedef struct {
+    lv_obj_t *page;     /* the page's own object: the head and the footer are children of it */
+    lv_obj_t *body;     /* the scrollable region between them: rows go here, in order */
+    int16_t w, h;       /* the page's box */
+    int16_t body_y, body_h;
+} hb_sheet_page_t;
+/* Opens the page: clears it, draws the sheet's head, and lays the body region between the head and the footer. */
+void hb_sheet_page_begin(hb_sheet_page_t *pg, lv_obj_t *parent, const char *crumb, const char *title, const char *pos);
+/* Closes it: the footer, its exit cell live and marked as the page's back. */
+void hb_sheet_page_foot(hb_sheet_page_t *pg, const char *const *acts, const uint32_t *cols, uint8_t n);
+/* The width the page is drawn at, for a row that places its own value cell. */
+int16_t hb_sheet_page_width(void);
+/* A section word above a group of rows (PERMISSIONS, MANAGEMENT, SYSTEM). */
+lv_obj_t *hb_sheet_section(lv_obj_t *body, const char *t);
+/* One row of the sheet's list: the name, the line under it, and the value against the right edge. chev draws the
+ * caret the drawings put in front of a value that a press acts on. */
+lv_obj_t *hb_sheet_row(lv_obj_t *body, const char *t, const char *d, const char *v, uint32_t vcol, bool chev);
+/* The same row with a switch where the value goes: the drawing's pill, on or off, and the row takes the press. */
+lv_obj_t *hb_sheet_row_switch(lv_obj_t *body, const char *t, const char *d, bool on, lv_event_cb_t cb, void *ud);
 /* The page the turn reaches when the ring is on the last card, 1 when it moved. */
 int hb_screen_home_turn(int dir);
 /* The device lock: verify mode, or set mode which asks for the PIN twice. */
@@ -39,11 +69,18 @@ void hb_screen_settings_build(lv_obj_t *parent);
 void hb_settings_notice_tick(void);
 /* Q834: the pinned notice above the settings scroller. NULL or an empty string hides it. */
 void hb_ui_settings_notice(const char *text, const char *short_text);
+/* Q834 on the sheet page: the strip pinned in its own band above the body, and the harness's way to press a switch. */
+void hb_ui_settings_notice_at(lv_obj_t *anchor_obj, const char *text, const char *short_text, int band_h);
+void hb_ui_settings_press(const char *what);
+
 #ifdef HB_HOST_BUILD
 /* The harness reads the notice from the object that holds it: a scan for labels beginning "refused" missed the short
  * form, which is the form a narrow panel shows. */
 const char *hb_ui_settings_notice_text(void);
 #endif
+/* Q707: the settings page's rows join the input ring while the page is up and leave it when the page is hidden. */
+void hb_settings_group_enter(void);
+void hb_settings_group_leave(void);
 
 /* the token row's sentence, made checkable: the token row reads a mask, the tap reveals it for this visit, and
  * leaving the page puts the mask back. The getter is the row's own text, so a check compares what the
