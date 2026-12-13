@@ -71,7 +71,6 @@ void hb_settings_notice_tick(void);
 void hb_ui_settings_notice(const char *text, const char *short_text);
 /* Q834 on the sheet page: the strip pinned in its own band above the body, and the harness's way to press a switch. */
 void hb_ui_settings_notice_at(lv_obj_t *anchor_obj, const char *text, const char *short_text, int band_h);
-void hb_ui_settings_press(const char *what);
 
 #ifdef HB_HOST_BUILD
 /* The harness reads the notice from the object that holds it: a scan for labels beginning "refused" missed the short
