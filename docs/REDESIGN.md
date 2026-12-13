@@ -154,8 +154,7 @@ not when the pages look right in a screenshot.
 
 **Step 0. The page template.** The head, the body region, the footer and the row primitives, written once
 and used by every page. Built and measured on one page, on the branch `ui/sheet-page-template` at
-`9c0d4624`, which is not on the remote yet and travels as a bundle rather than as something a reader can
-fetch today. It is not landed, because the sweep it must pass fails twelve frames, all of them on one rule and
+`9c0d4624`, pushed to the remote so a reader can fetch and build it. It is not landed, because the sweep it must pass fails twelve frames, all of them on one rule and
 one row: 07-settings, 07-settings-cardfull and 07-settings-nostorage on t-display-s3, t-embed and t-embed-cc1101,
 plus lockset-done on t-display-s3, where the NFC reader row is cut at 6 px of a 9 px line (T3). It lands when
 that rule is green on every board, not before: a template that fails on three boards fails on every page
