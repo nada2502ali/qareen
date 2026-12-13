@@ -366,7 +366,10 @@ static void page_fill(void)
     /* The pick row is the rotary path. On a board that types it is a second control saying the gesture the field
      * already carries, and its prompt is drawn where the transcript's lines are - the frame after a typed command
      * showed the two texts in one space. It is built only where the turn is the control. */
-    lv_obj_t *pick = lv_obj_create(s_page);
+    /* One object, created once: the line above this block used to create a second, unstyled pick row, and a child with
+     * the theme's default background is a white box over the page - the frame on both boards showed it covering the
+     * transcript, and the layout rules read the styled one underneath and passed. */
+    lv_obj_t *pick = NULL;
     {
         pick = lv_obj_create(s_page);
         lv_obj_remove_style_all(pick);
