@@ -3012,9 +3012,14 @@ int main(int argc, char **argv)
      * scrollable. Q833's counter guessed at this from content_height and got the cardputer wrong; this is the number. */
     if (argc > 1 && !strcmp(argv[1], "scroller")) {
         hb_ui_show_settings();
-        settle(400);
+        /* The page is 100% of its content parent, so it is only as tall as that parent has been laid out to. Give the
+         * screen the same warm-up a scene gets before measuring anything. */
+        for (int i = 0; i < 8; i++) { hb_ui_tick(); settle(120); }
         /* The settings page is its own object, not the active screen - the walk starts where the page is. */
         lv_obj_t *scr = hb_ui_settings_page();
+        printf("page|h=%d|hidden=%s|parent_h=%d\n", scr ? (int)lv_obj_get_height(scr) : -1,
+               scr && lv_obj_has_flag(scr, LV_OBJ_FLAG_HIDDEN) ? "yes" : "no",
+               scr && lv_obj_get_parent(scr) ? (int)lv_obj_get_height(lv_obj_get_parent(scr)) : -1);
         lv_obj_t *best = NULL;
         int32_t best_over = 0;
         lv_obj_t *stack[512];
@@ -3025,11 +3030,47 @@ int main(int argc, char **argv)
             if (!o) continue;
             const int32_t hgt = lv_obj_get_height(o);
             const int32_t ch = lv_obj_get_content_height(o);
-            if (lv_obj_has_flag(o, LV_OBJ_FLAG_SCROLLABLE) && hgt > 0 && ch - hgt > best_over) {
+            const bool sc = lv_obj_has_flag(o, LV_OBJ_FLAG_SCROLLABLE);
+            const lv_dir_t dir = lv_obj_get_scroll_dir(o);
+            /* Every box that either scrolls or has content taller than itself: the two shapes the counter has to tell
+             * apart, printed so the answer is read off the objects and not inferred from the frame. */
+            if (sc || ch > hgt) {
+                printf("box|h=%d|content_h=%d|scrollable=%s|dir=%s|children=%u|scroll_y=%d\n",
+                       (int)hgt, (int)ch, sc ? "yes" : "no",
+                       (dir & LV_DIR_VER) ? ((dir & LV_DIR_HOR) ? "both" : "ver") : ((dir & LV_DIR_HOR) ? "hor" : "none"),
+                       (unsigned)lv_obj_get_child_count(o), (int)lv_obj_get_scroll_y(o));
+            }
+            if (sc && hgt > 0 && ch - hgt > best_over) {
                 best_over = ch - hgt; best = o;
             }
             uint32_t c = lv_obj_get_child_count(o);
             for (uint32_t i = 0; i < c && sp < 511; i++) stack[sp++] = lv_obj_get_child(o, (int32_t)i);
+        }
+        /* The page's own scroll extent, measured from the children's boxes rather than from lv_obj_get_content_height:
+         * that call returns the content AREA (height minus padding), so "content taller than the box" can never be true
+         * and the counter built on it could never fire. The children's union is the number the eye sees. */
+        if (scr && lv_obj_get_child_count(scr) > 0) {
+            lv_area_t u;
+            lv_obj_get_coords(lv_obj_get_child(scr, 0), &u);
+            for (uint32_t i = 1; i < lv_obj_get_child_count(scr); i++) {
+                lv_area_t c;
+                lv_obj_get_coords(lv_obj_get_child(scr, (int32_t)i), &c);
+                if (c.y1 < u.y1) u.y1 = c.y1;
+                if (c.y2 > u.y2) u.y2 = c.y2;
+            }
+            const int32_t extent = u.y2 - u.y1;
+            const int32_t page_h = (int32_t)lv_obj_get_height(scr);
+            const int32_t can = (int32_t)lv_obj_get_scroll_bottom(scr);
+            const int32_t before = (int32_t)lv_obj_get_scroll_y(scr);
+            lv_obj_scroll_by(scr, 0, -extent, LV_ANIM_OFF);
+            lv_obj_update_layout(scr);
+            const int32_t after = (int32_t)lv_obj_get_scroll_y(scr);
+            lv_obj_scroll_by(scr, 0, -before - after, LV_ANIM_OFF);
+            lv_obj_update_layout(scr);
+            printf("extent|first_y1=%d|last_y2=%d|children_extent=%d|page_h=%d|over=%d|scroll_bottom=%d|"
+                   "scroll_y=%d|after_full_drive=%d\n",
+                   (int)u.y1, (int)u.y2, (int)extent, (int)page_h, (int)(extent - page_h), (int)can,
+                   (int)before, (int)after);
         }
         if (getenv("HB_GEOM")) geom_tree(scr, 0);
         printf("scroller|board=%s|%dx%d|found=%s|h=%d|content_h=%d|scrollable=%s|over=%d\n",
