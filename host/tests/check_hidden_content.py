@@ -161,7 +161,14 @@ def main():
     # quieter version of this one's frames - it is evidence about another tree, and the reader has to be told.
     for root in roots():
         hp = os.path.join(root, "HEAD")
-        head = open(hp, encoding="utf-8").read().strip() if os.path.exists(hp) else "unstated"
+        # A directory with no HEAD file is evidence about no tree, and reading it anyway produced a false discrepancy on
+        # 2026-12-13: fifty-six frames twelve hours old, read as this commit's, and every one of them "missing" a field
+        # the renderer had been writing all along. A rule in a doc is read after the mistake; this is a refusal.
+        if not os.path.exists(hp):
+            sys.exit("check_hidden_content: NOT RUN - %s holds frames and no HEAD file, so it cannot say which tree they "
+                     "were drawn from. A directory without a HEAD is evidence about no tree: render into it first, or "
+                     "point HB_FRAMES at the directory a sweep wrote." % root)
+        head = open(hp, encoding="utf-8").read().strip()
         print("check_hidden_content: frames in %s were drawn at %s" % (root, head))
     for path in files:
         name = os.path.basename(path)
