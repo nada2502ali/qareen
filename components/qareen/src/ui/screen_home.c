@@ -699,7 +699,6 @@ void hb_sheet_page_begin(hb_sheet_page_t *pg, lv_obj_t *parent, const char *crum
     pg->body = b;
 }
 
-int16_t hb_sheet_page_width(void) { return s_sheet_w; }
 
 void hb_sheet_page_foot(hb_sheet_page_t *pg, const char *const *acts, const uint32_t *cols, uint8_t n)
 {

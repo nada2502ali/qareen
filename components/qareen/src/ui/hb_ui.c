@@ -131,7 +131,7 @@ static void hosted_delete_cb(lv_event_t *e)
     if (hb_ui_group()) lv_group_set_editing(hb_ui_group(), false);
 }
 
-void hb_ui_page_register(lv_obj_t *page)
+static void hb_ui_page_register(lv_obj_t *page)
 {
     if (!page) return;
     for (int i = 0; i < s_hosted_n; i++) if (s_hosted[i] == page) return;
@@ -162,9 +162,6 @@ lv_obj_t *hb_ui_page_begin(void)
     return pg;
 }
 
-int hb_ui_unregistered_pages(void) { return s_hosted_refused; }
-int hb_ui_hosted_pages(void) { return s_hosted_n; }
-lv_obj_t *hb_ui_hosted_page(int i) { return (i >= 0 && i < s_hosted_n) ? s_hosted[i] : NULL; }
 
 /* Every hosted page goes. Anything else on the screen that is not one of the shell's own is a page the shell was never
  * told about: it cannot stay, and it is counted, because a page nobody hosted is a page nobody can remove later. */
@@ -2494,6 +2491,3 @@ void hb_ui_field_num(const char *key, int v)
     s_field_n++;
 }
 
-int hb_ui_field_count(void) { return s_field_n; }
-const char *hb_ui_field_key(int i) { return (i >= 0 && i < s_field_n) ? s_fields[i].key : ""; }
-int hb_ui_field_value(int i) { return (i >= 0 && i < s_field_n) ? s_fields[i].v : 0; }

@@ -9,6 +9,7 @@
 #include "hb_event.h"
 #include "hb_evidence.h"
 #include "hb_ui.h"
+#include "hb_input_indev.h"
 #include "hb_screens.h"
 #include <stdio.h>
 #include <stdarg.h>
@@ -307,8 +308,9 @@ static void page_fill(void)
     /* The head follows the board, the same rule the footer follows. A board with a keyboard types a command, so the
      * sheet's title is true there; a board that only turns picks one, and the head says that instead. The sheet drew
      * one page for two input models, which is the sheet's error and is recorded as a correction to it. */
-    const hb_sys_state_t *st = hb_sys_state();
-    const bool types = st && (st->input_kind == HB_INPUT_KEYBOARD_I2C || st->input_kind == HB_INPUT_KEYBOARD_MATRIX);
+    /* Asked of the input layer rather than read off the profile's enum: hb_input_can_type answers for the board's own
+     * keys and for a serial keyboard, so a page does not have to know which of them a board carries. */
+    const bool types = hb_input_can_type();
     hb_sheet_head(s_page, W, 1, "QAREEN > SYSTEM > TERMINAL", types ? "TYPE A COMMAND" : "PICK A COMMAND", NULL, df);
 
     /* The transcript is the shell's own words, one label per line, in the sheet's dim ink: it is the page's record
