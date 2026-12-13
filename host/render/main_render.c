@@ -919,7 +919,13 @@ static void dump(const char *name)
             for (size_t i = 0; i < lc; i++) {
                 hb_log_entry_t e;
                 if (!hb_log_get(i, &e)) continue;
+                /* Q834: the settings page's refusal note is drawn from the same line it logs, so on that page the
+                 * line IS the subject - a frame of the note that refused to draw because the note was written would be
+                 * the rule eating its own evidence. Scoped to the settings frames, so a settings line anywhere else is
+                 * still a frame hiding something. */
+                const bool settings_is_the_subject = strncmp(name, "07-settings", 11) == 0;
                 const bool subject = !strcmp(e.tag, "app") || !strcmp(e.tag, "gate") ||
+                                     (settings_is_the_subject && !strcmp(e.tag, "settings")) ||
                                      !strcmp(e.tag, "defense") || !strcmp(e.tag, "csi");
                 if (subject) continue;
                 fprintf(stderr, "render: %s logged %s %s: %s - a frame that logs is a frame hiding something\n",
