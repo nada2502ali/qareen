@@ -1287,4 +1287,3 @@ lv_obj_t *hb_gauge(lv_obj_t *parent, int w, const char *label, const char *value
     lv_obj_set_style_radius(bar, 2, LV_PART_INDICATOR);
     return c;
 }
-

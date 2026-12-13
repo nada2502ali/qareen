@@ -1,4 +1,5 @@
 #include "hb_apps.h"
+#include "hb_fmt.h"
 #include "hb_sys.h"
 #include "hb_hal.h"
 #include "hb_event.h"
@@ -39,8 +40,9 @@ static void refresh(void)
         hb_app_rows_fit(s_body, pairs, sizeof pairs / sizeof pairs[0] / 2);
     }
     const hb_sys_state_t *st = hb_sys_state();
-    char b[48];
-    snprintf(b, sizeof(b), "%.1f C", (double)st->cpu_temp_c);
+    char b[48], tnum[12];
+    hb_fmt_dec(tnum, sizeof tnum, st->cpu_temp_c, 1);   /* Q843: no %f on the device */
+    snprintf(b, sizeof(b), "%s C", tnum);
     stat_row("SoC temperature", st->temp_src, b, st->cpu_temp_c > 60 ? HB_C_DANGER : HB_C_TXT);
     // Two rows rather than one long value: "34%  (214 KB free)" does not fit a
     // 240 px row beside its own name, and a value that wraps is a value clipped by

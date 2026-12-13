@@ -52,3 +52,8 @@ CONFIG_FATFS_LFN_HEAP=y
 CONFIG_LV_USE_BIDI=y
 CONFIG_LV_BIDI_DIR_AUTO=y
 CONFIG_LV_USE_ARABIC_PERSIAN_CHARS=y
+
+# Q843: the nano format, because the full newlib format code is ~38 KB of the image and the smallest board is 25392
+# bytes short with the next four changes budgeted. The four readouts that used %f go through hb_fmt_dec() instead
+# (host/tests/test_fmt_dec.c compares it against printf at the sample points), so nothing on the glass loses a digit.
+CONFIG_LIBC_NEWLIB_NANO_FORMAT=y

@@ -1,4 +1,5 @@
 #include "hb_apps.h"
+#include "hb_fmt.h"
 #include "hb_hal.h"
 #include <stdio.h>
 
@@ -18,8 +19,10 @@ static void refresh(void)
         float v = 0;
         hb_result_t r = hb_hal_sensor_read(i, label, sizeof(label), &v, unit, sizeof(unit));
         if (r == HB_OK) {
-            char val[32];
-            snprintf(val, sizeof(val), "%.1f %s", (double)v, unit);
+            char val[32], num[16];
+            /* Q843: fixed-point, because the device links newlib's nano format and has no %f. Same shape on the glass. */
+            hb_fmt_dec(num, sizeof num, v, 1);
+            snprintf(val, sizeof(val), "%s %s", num, unit);
             hb_app_row(s_body, label, val, HB_C_TXT);
         } else if (r == HB_ERR_NO_HW) {
             // The probe found a chip this build has no driver for. Name the chip

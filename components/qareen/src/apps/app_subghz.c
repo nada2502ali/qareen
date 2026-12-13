@@ -1,4 +1,5 @@
 #include "hb_apps.h"
+#include "hb_fmt.h"
 #include "hb_config.h"
 #include "hb_hal.h"
 #include "hb_screens.h"
@@ -150,8 +151,9 @@ static void band_fill(void)
     /* The head of the frame: the peak the trace has not given, and the frequency the part is tuned to. The peak is
      * the big figure and the frequency is the accent one, in the sheet's order and at its weights. */
     const lv_font_t *bf = tall ? hb_font_for_cell(16) : nf;
-    char freq[20];
-    snprintf(freq, sizeof freq, "%.3f MHz", (double)SUBGHZ_TUNE_MHZ);
+    char freq[20], fnum[12];
+    hb_fmt_dec(fnum, sizeof fnum, SUBGHZ_TUNE_MHZ, 3);   /* Q843: no %f on the device */
+    snprintf(freq, sizeof freq, "%s MHz", fnum);
     lv_obj_t *pk = hb_label(s_band, "PEAK --", HB_C_TXT, bf);
     lv_obj_set_pos(pk, M, y);
     lv_obj_t *fq = hb_label(s_band, freq, HB_C_BLUE, df);
@@ -302,7 +304,7 @@ static void gauge_fill(void)
      * is sit under the arc rather than inside it, so the arc's own strokes never cross the words. */
     const lv_font_t *vf = tall ? hb_font_for_cell(16) : nf;
     char val[16], lo[8], hi[8];
-    snprintf(val, sizeof val, "%.2f", (double)SUBGHZ_TUNE_MHZ);
+    hb_fmt_dec(val, sizeof val, SUBGHZ_TUNE_MHZ, 2);   /* Q843: no %f on the device */
     snprintf(lo, sizeof lo, "%d", SUBGHZ_LO_MHZ);
     snprintf(hi, sizeof hi, "%d", SUBGHZ_HI_MHZ);
     const int16_t vw = (int16_t)hb_text_w(val, vf);
