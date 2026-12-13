@@ -2,7 +2,7 @@
 
 **Which question this answers:** what to do next, and why in that order. The roadmap is `docs/PLAN/MASTER.md`; `docs/PLAN/QUEUE-FOUR-PHASES.md` is a record of the replaced ordering.
 
-75 items: 46 closed, 2 partly done, 27 open, counted from the **State:** line on each item below, at 46291bf5.
+76 items: 46 closed, 2 partly done, 28 open, counted from the **State:** line on each item below, at a7b4843e.
 
 Register: generated from the ledger under `docs/AUDIT` by `gen_register.py`, and `check_register.py` refuses a hand
 edit to it. Its counts are the ledger's and are not these. The two sets are different things and are not added
@@ -14,6 +14,33 @@ who finds a comment citing item 26 has to find item 26 here. Blocks move to keep
 never change.
 
 # The queue: what the firmware needs next, in the order it should be done
+
+## Added 2026-12-13, behind the sheet work
+
+**77. The hold class, under a gate: a driver for `./render holdclass`.** `tree` **State:** open.
+`./render holdclass` is the probe behind Q638's pixel measurement and it is not a gate. Run bare it prints
+`indev=none|reads=0` and `the first card received: clicked=0 pressed=0 ... last=none`: no input device is read, so
+nothing is delivered, and every line it prints is true of a harness with no knob. A probe that cannot fail is not an
+instrument, and one outside the set is not read at all - the same shape as the back-path audit before it was wired.
+
+What the probe measures, and it is worth a gate: the ring is parked on a launcher card that is not the first, a press is
+held past HB_HOLD_MS so the hold fires `hb_ui_back()`, the launcher cleans and rebuilds itself inside the press's own
+dispatch, and the release then lands on whatever took that card's place. On the unfixed tree the first tile opens - the
+page nobody pressed - and the probe names the tile it parked on and the page that is up afterwards, so a wrong park reads
+as a wrong park rather than as the defect.
+
+The step: a driver that delivers the press, the hold and the release through the harness's own indev on every board with
+a panel, so the probe's own lines become evidence; then a checker that asserts the class - the first card receives the
+hold, and the page afterwards is the page the press began on - and a gate line for it in GATES.
+
+**The proof is both directions, the same test every other gate in this set carries.** Green on the tree; with the fix
+planted out - the launcher rebuilding inside the press's own dispatch - the checker exits non-zero and names the page
+that opened instead of the pressed one. A plant that cannot make it fail means the driver is not delivering the press,
+and the gate is a line that reads green over nothing.
+
+*Why here and not earlier:* the driver and the checker are new harness surface, and the queue's own rule puts them
+behind the sheet work rather than ahead of it. Nothing else waits on this item; Q638 stays open until the class is
+measured rather than described.
 
 ## Added 2026-12-11, behind the sheet work
 
