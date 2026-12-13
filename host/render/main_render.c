@@ -619,6 +619,30 @@ static void manifest_add(const char *name)
     FILE *h = fopen(hpath, "w");
     if (!h) return;
     fprintf(h, "%s\n", HB_BUILD_COMMIT);
+    /* Q833's tail: two facts, not one. The first line is the commit the BINARY was built from, which is what the
+     * staleness guards want. The second is the tree the frames were drawn in, read from git at render time, with
+     * whether that tree had uncommitted source - because the binary's commit is not the tree's while a change is
+     * uncommitted, and comparing one to the other failed a gate's own frame directory on the first attempt. Three
+     * outcomes follow from having both: same tree and clean, same tree and dirty (allowed locally, refused in CI), or
+     * a different tree, which is evidence about another commit and refused everywhere. */
+    {
+        char head[64] = "";
+        FILE *p = popen("git rev-parse --short=12 HEAD 2>/dev/null", "r");
+        if (p != NULL) {
+            if (fgets(head, sizeof head, p) == NULL) head[0] = 0;
+            pclose(p);
+        }
+        const size_t n = strlen(head);
+        if (n > 0 && head[n - 1] == '\n') head[n - 1] = 0;
+        int dirty = 0;
+        FILE *d = popen("git status --porcelain --untracked-files=no 2>/dev/null", "r");
+        if (d != NULL) {
+            char line[512];
+            while (fgets(line, sizeof line, d) != NULL) { dirty = 1; break; }
+            pclose(d);
+        }
+        fprintf(h, "tree %s%s\n", head[0] ? head : "unknown", dirty ? " dirty" : " clean");
+    }
     fclose(h);
 }
 
