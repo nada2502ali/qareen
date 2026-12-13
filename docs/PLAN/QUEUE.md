@@ -2,7 +2,7 @@
 
 **Which question this answers:** what to do next, and why in that order. The roadmap is `docs/PLAN/MASTER.md`; `docs/PLAN/QUEUE-FOUR-PHASES.md` is a record of the replaced ordering.
 
-78 items: 46 closed, 2 partly done, 30 open, counted from the **State:** line on each item below, at b5e8af76.
+79 items: 46 closed, 2 partly done, 31 open, counted from the **State:** line on each item below, at adaa35bc.
 
 Register: generated from the ledger under `docs/AUDIT` by `gen_register.py`, and `check_register.py` refuses a hand
 edit to it. Its counts are the ledger's and are not these. The two sets are different things and are not added
@@ -1288,3 +1288,21 @@ and the gate is a line that reads green over nothing.
 *Why here and not earlier:* the driver and the checker are new harness surface, and the queue's own rule puts them
 behind the sheet work rather than ahead of it. Nothing else waits on this item; Q638 stays open until the class is
 measured rather than described.
+
+**78. The sheet branch carries a different harness, not a patch on this one.** `tests` **State:** open. The template
+lands by rebasing nine Q715 commits (`fc059ed7..2bcbb9f4`) onto main, and what is left behind is a second harness.
+The merge-base is `0d50f06f`, and `ui/sheet-page-template` carries 59 commits and 62 files since then, +2174/-805.
+
+The shape, measured on the merge attempt at `adaa35bc`: main keeps the sweep loop inline in `main()` and added Q769's
+named-scene filter inside it, while the branch extracted that same loop into `run_scenes(bool reverse)` and calls it
+twice. main has no `run_scenes`; the branch has neither `settings_notes` nor `hold_radio_from_env`; both sides inserted
+their new functions at the same point, which is why the conflict in `host/render/main_render.c` is one 367-line hunk
+and a second of 157. The branch's Q704 `teardown_check` and Q707 settings-ring check appear six times in its copy of
+that file and zero times in main's. `sweep.sh` is the one clean resolution: the branch's Q709 line ("rendered: N
+board(s); not applicable, no panel: X") is the newer intent and is the line that printed the branch's 315 frames.
+
+*Why this is its own item:* two instruments for one claim is the defect this queue has been closing rows about. A
+claim that needs one of the branch's instruments is a gap on main, not a reason to import a second copy beside main's
+own. So this item closes when each of the branch's harness changes has been either re-expressed on main's structure
+and proved by its own sweep, or shown to be superseded by an instrument main already has, with that reading quoted
+per claim. It does not close on a merge that applies.
