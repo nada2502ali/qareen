@@ -304,7 +304,12 @@ static void page_fill(void)
     const lv_font_t *df = hb_font_for_cell(7);
     const int16_t M = 5, head_h = (int16_t)hb_sheet_head_h(), foot_h = (int16_t)hb_sheet_foot_h();
     const int16_t foot_y = (int16_t)(H - foot_h);
-    hb_sheet_head(s_page, W, 1, "QAREEN > SYSTEM > TERMINAL", "TYPE A COMMAND", NULL, df);
+    /* The head follows the board, the same rule the footer follows. A board with a keyboard types a command, so the
+     * sheet's title is true there; a board that only turns picks one, and the head says that instead. The sheet drew
+     * one page for two input models, which is the sheet's error and is recorded as a correction to it. */
+    const hb_sys_state_t *st = hb_sys_state();
+    const bool types = st && (st->input_kind == HB_INPUT_KEYBOARD_I2C || st->input_kind == HB_INPUT_KEYBOARD_MATRIX);
+    hb_sheet_head(s_page, W, 1, "QAREEN > SYSTEM > TERMINAL", types ? "TYPE A COMMAND" : "PICK A COMMAND", NULL, df);
 
     /* The transcript is the shell's own words, one label per line, in the sheet's dim ink: it is the page's record
      * and the pick row is the page's control, so the record does not compete with the one thing to press. */
@@ -323,6 +328,19 @@ static void page_fill(void)
     /* The sheet draws the prompt directly under the transcript, in the accent, not pinned to the bottom of the panel:
      * it is the next line of the console, and a control at the foot of a page that has four lines of output is a
      * control three quarters of a screen away from what it acts on. */
+    /* The field comes back on the boards that have a keyboard. The sheet page dropped it, which took a capability
+     * away from two boards rather than redrawing them: a person on a keyboard could type a command and now could only
+     * turn to one. It sits under the transcript and above the pick row, and it runs through the same dispatcher. */
+    int16_t field_h = 0;
+    if (types) {
+        field_h = (int16_t)(df->line_height + 6);
+        s_in = lv_textarea_create(s_page);
+        lv_obj_set_size(s_in, (lv_coord_t)(W - 2 * M), field_h);
+        lv_obj_set_pos(s_in, M, (lv_coord_t)(foot_y - 3 - field_h));
+        lv_textarea_set_one_line(s_in, true);
+        lv_textarea_set_placeholder_text(s_in, "command");
+        lv_obj_add_event_cb(s_in, in_ready_cb, LV_EVENT_READY, NULL);
+    }
     const int16_t pick_h = (int16_t)(df->line_height + 2);
     int16_t pick_y = (int16_t)(out_top + tx_bottom + 2);
     if (pick_y + pick_h > foot_y - 2) pick_y = (int16_t)(foot_y - 2 - pick_h);
