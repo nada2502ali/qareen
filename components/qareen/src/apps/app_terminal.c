@@ -374,8 +374,13 @@ static void page_fill(void)
         lv_obj_set_pos(pick, M, pick_y);
         lv_obj_clear_flag(pick, LV_OBJ_FLAG_SCROLLABLE);
         lv_obj_add_flag(pick, LV_OBJ_FLAG_CLICKABLE);
+        /* The chip keeps the word main's page gave it. It is how a person and the harness both find the control that
+         * runs the selected command - found by its word rather than by a position - and the prompt that names what a
+         * turn does sits beside it. */
+        lv_obj_t *cl = hb_label(pick, "COMMANDS", HB_C_TXT2, df);
+        lv_obj_set_pos(cl, 0, 0);
         lv_obj_t *pl = hb_label(pick, s_prompt, HB_C_BLUE, df);
-        lv_obj_set_pos(pl, 0, 0);
+        lv_obj_set_pos(pl, (lv_coord_t)40, 0);
         s_pick = pl;
         lv_obj_add_event_cb(pick, pick_click_cb, LV_EVENT_CLICKED, NULL);
         lv_obj_add_event_cb(pick, pick_key_cb, LV_EVENT_KEY, NULL);
