@@ -35,6 +35,14 @@ happens to land on the fold. The proof is the sweep's own line: 0 failed of 315 
 boards with a panel. The frame is the second proof, and the row's exception list in `check_layout` is not a place to put
 this: a named exception here would excuse every page converted through the template.
 
+## One attempt, reverted
+
+Rounding the body's own height to a whole number of line boxes in `hb_apps_ui.c` (`hb_app_body_h`: `h = (h / lh) * lh`)
+made the sweep worse rather than better: 14 failed where the branch reads 12, and the two it added were `hidden content`
+on cardputer and t-deck, because a body shortened by up to 8 px no longer shows content the hidden-content rule requires.
+The twelve T3 frames were unchanged by it. So the cut is not the body's outer height: it is inside the row, or the fold
+is not the body's bottom edge. Reverted, nothing of it is in the tree.
+
 ## How to work it
 
 1. `git checkout ui/sheet-page-template` in this tree (the build is not worktree-friendly: `make -s render` in a
