@@ -3310,6 +3310,54 @@ int main(int argc, char **argv)
         return 0;
     }
 
+    /* "rows": every object on the settings page that LVGL will scroll, with what a drive does to it. Q835 was three
+     * 26 px rows that moved 12 px on every drive and never stopped; this asks the objects, so the claim "the rows no
+     * longer scroll" is a measurement and not a code reading. It has no plant: adding the flag back at run time does not
+     * restore the scroll extent, so the red is the pre-fix source built and run the same way - 4 moving regions before,
+     * 1 after, and the 1 is the page, which scrolls by design. */
+    if (argc > 1 && !strcmp(argv[1], "rows")) {
+        hb_ui_show_settings();
+        settle(400);
+        lv_obj_t *pg = hb_ui_settings_page();
+        int found = 0;
+        if (pg != NULL) {
+            lv_obj_t *st[512];
+            int sp = 0;
+            st[sp++] = pg;
+            while (sp > 0) {
+                lv_obj_t *o = st[--sp];
+                if (lv_obj_has_flag(o, LV_OBJ_FLAG_SCROLLABLE) && (lv_obj_get_scroll_dir(o) & LV_DIR_VER)
+                    && lv_obj_get_child_count(o) > 0) {
+                    int moved = 0;
+                    for (int k = 0; k < 8; k++) {
+                        const int32_t a = lv_obj_get_scroll_y(o);
+                        lv_obj_scroll_by(o, 0, -32, LV_ANIM_OFF);
+                        lv_obj_update_layout(o);
+                        const int32_t b = lv_obj_get_scroll_y(o);
+                        if (b == a) break;
+                        moved += (int)(b < a ? a - b : b - a);
+                    }
+                    if (moved > 0) found++;
+                    {
+                        const char *first = "";
+                        for (uint32_t i = 0; i < lv_obj_get_child_count(o) && i < 3; i++) {
+                            lv_obj_t *c = lv_obj_get_child(o, (int32_t)i);
+                            if (lv_obj_check_type(c, &lv_label_class)) { first = lv_label_get_text(c); break; }
+                        }
+                        printf("row|h=%d|children=%u|moved_in_8_drives=%d|first=%s\n", (int)lv_obj_get_height(o),
+                               (unsigned)lv_obj_get_child_count(o), moved, first);
+                    }
+                    lv_obj_scroll_to_y(o, 0, LV_ANIM_OFF);
+                    lv_obj_update_layout(o);
+                }
+                const uint32_t c = lv_obj_get_child_count(o);
+                for (uint32_t i = 0; i < c && sp < 511; i++) st[sp++] = lv_obj_get_child(o, (int32_t)i);
+            }
+        }
+        printf("rows|board=%s|scrollable_and_moving=%d\n", getenv("HB_BOARD") ? getenv("HB_BOARD") : "?", found);
+        return 0;
+    }
+
     /* "settingscall <ap|xfer>": press one of the settings page's two switches through its own callback and read back the
      * refusal the page drew, from the label on the page rather than from the variable behind it. */
     if (argc > 2 && !strcmp(argv[1], "settingscall")) {

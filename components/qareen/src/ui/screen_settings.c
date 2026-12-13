@@ -321,6 +321,11 @@ void hb_screen_settings_build(lv_obj_t *parent)
         lv_obj_t *row = lv_obj_create(mcol);
         lv_obj_remove_style_all(row);
         lv_obj_set_size(row, lv_pct(100), 26);
+        /* Q835: a 26 px row holding a label and a switch has nothing to scroll, and LVGL makes every object scrollable
+         * by default: the row moved 12 px on every drive and never stopped, so an encoder turn on it scrolled the row
+         * into blank space and kept going. The flag goes, rather than a bound being invented for content that does not
+         * exist. */
+        lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
         lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
         lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
         hb_label(row, "Access point", HB_C_TXT, f->f_sm);
@@ -331,6 +336,11 @@ void hb_screen_settings_build(lv_obj_t *parent)
         lv_obj_t *row = lv_obj_create(mcol);
         lv_obj_remove_style_all(row);
         lv_obj_set_size(row, lv_pct(100), 26);
+        /* Q835: a 26 px row holding a label and a switch has nothing to scroll, and LVGL makes every object scrollable
+         * by default: the row moved 12 px on every drive and never stopped, so an encoder turn on it scrolled the row
+         * into blank space and kept going. The flag goes, rather than a bound being invented for content that does not
+         * exist. */
+        lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
         lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
         lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
         hb_label(row, "File transfer", HB_C_TXT, f->f_sm);
@@ -345,6 +355,7 @@ void hb_screen_settings_build(lv_obj_t *parent)
             lv_obj_t *row = lv_obj_create(mcol);
             lv_obj_remove_style_all(row);
             lv_obj_set_size(row, lv_pct(100), 26);
+            lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);   /* Q835: see the two switch rows above */
             lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
             lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                                   LV_FLEX_ALIGN_CENTER);
@@ -400,6 +411,9 @@ void hb_screen_settings_build(lv_obj_t *parent)
         lv_obj_t *lrow = lv_obj_create(scol);
         lv_obj_remove_style_all(lrow);
         lv_obj_set_size(lrow, lv_pct(100), 26);
+        /* Q835: the fourth row of the same shape, found by the instrument after the first three were fixed - a 26 px
+         * row holding a label and a button has nothing to scroll, and LVGL makes every object scrollable by default. */
+        lv_obj_clear_flag(lrow, LV_OBJ_FLAG_SCROLLABLE);
         lv_obj_set_flex_flow(lrow, LV_FLEX_FLOW_ROW);
         lv_obj_set_flex_align(lrow, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
         hb_label(lrow, "Device lock", HB_C_TXT2, f->f_sm);
