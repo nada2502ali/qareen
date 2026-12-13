@@ -310,7 +310,7 @@ owner's mark". Read from frames drawn at `b7ccb957` with the provisioned fixture
 described - an owner word beside two lit glyphs - cannot be drawn. What the item was right about survives as a different
 frame: on the three 170x320 boards the fit hides the owner mark, so a held radio draws no owner at all, and that is item
 31's ground, not a conditional here. The register row's wording is unchanged by this and stays open on that sentence.
-**9b. One way for a refusal to reach the glass, because three paths drop it (Q351, Q352, and Q353 closed's sibling).** **State:** open.
+**9b. One way for a refusal to reach the glass, because three paths drop it (Q351, Q352, and Q353 closed's sibling).** **State:** closed @ 820b3e6d - Q354 closed on it.
 `tree`, and the shape is `him`
 Three paths decide something and tell nobody:
 - `app_defense.c:141-145` logs "radio busy: <owner>" and returns. On t-embed and cardputer the band carries no owner
@@ -342,6 +342,15 @@ is a person holding the device, the refusal is a log line.* Two more call sites 
 The mechanism has to reach every call site on Q354's list, and the list goes in this item before any code.
 *Why here:* it is the same defect as 9a from the other side - the screen not saying what the device decided - and it
 is three call sites of one missing mechanism rather than three fixes.
+**How it closed.** Every call site on the list answers on the glass, and each answer is held by something that can
+fail: the settings notice (frames 07-settings-refused and 08-settings-notice-gone at scroll 900 on both small boards,
+check_applayer's note case with its no-press control), the wifi footer (check_applayer's footer case with its radio-free
+control, scene 02-wifi-refused), the mission page's six refusal pages (05-refuse-*), the defense page's refusal
+(check_hooks fails a bare code), the console's two unlock states and the sentence a failed body prints
+(test_console_gate, 36 checks, each proved red on the old code first), and the netmgr's two codes with the access point
+given back (test_netmgr_ap, 6 checks, three of them failing on the old branch). Q837 carries the one thing the item
+asked for that is still half held: the console's failure line prints the proof or the name and does not say which.
+
 **10. One Back, always visible, always the same (GUI pattern 6).** `tree` **State:** closed @ 4985099.
 **Closed at `4985099`.** The reference's "last cell" is a placement clause and this document's framing of pattern 6
 is a clarity rule, so the control stayed where the tree already had it: row one of the header, top left, on the four

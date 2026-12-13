@@ -27,7 +27,6 @@ Q348 | defect | small | The recovery document's hazard note is stale: the writer
 Q350 | defect | small | The band lights the radio glyphs from state and never from the owner it names beside them.
 Q351 | defect | small | A refused START is silent on the boards this firmware ships first: the only trace is a log line the operator cannot see.
 Q352 | defect | medium | Five app-level refusals say nothing on the glass, and one of them states a fact the device never looked at: no devices seen, when the radio was busy and nothing was scanned.
-Q354 | defect | large | The class: a refusal the operator cannot see is a log entry, not a refusal. Closes as its instances close.
 Q355 | defect | small | The sweep never sets the radio-held state, so its clean run cannot see the band it renders. A green sweep that cannot reach a feature.
 Q356 | defect | small | A frame can be rendered for a panel no board has, and nothing in the frame or the layout dump marks it as a render with no device behind it.
 Q357 | defect | medium | An effect and its setter exist and are connected to nothing, while the enum's own comment reads as though silencing a detection is recorded.
