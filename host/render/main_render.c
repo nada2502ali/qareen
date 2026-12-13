@@ -2970,6 +2970,25 @@ int main(int argc, char **argv)
     // "scenes": the scene table, one name per line. Q300: the sweep printed its frame count and never compared
     // it, so a scene deleted from the table took its frame with it and the line still read "0 failed". The
     // expectation comes from here, the same place the frames do.
+    /* "settingscall <ap|xfer>": press one of the settings page's switches through its own callback, read the refusal
+     * from the object that holds it rather than from a variable behind it, take the frame, then let six seconds pass
+     * and read it again. Q834's sentence is news and not furniture, so the tick that ends it is the second half of the
+     * claim and is measured here rather than inferred from the code. */
+    if (argc > 2 && !strcmp(argv[1], "settingscall")) {
+        hb_ui_show_settings();
+        settle(400);
+        hb_ui_settings_press(argv[2]);
+        settle(400);
+        const char *notice = hb_ui_settings_notice_text();
+        printf("note|%s\n", notice ? notice : "(none)");
+        s_shell = "settings";
+        dump("07-settings-refused");
+        settle(6200);
+        const char *after = hb_ui_settings_notice_text();
+        printf("expired|after_6s=%s\n", after ? after : "gone");
+        dump("08-settings-notice-gone");
+        return 0;
+    }
     if (argc > 1 && !strcmp(argv[1], "scenes")) {
         for (size_t i = 0; i < sizeof(SCENES) / sizeof(SCENES[0]); i++) printf("%s\n", SCENES[i].name);
         return 0;

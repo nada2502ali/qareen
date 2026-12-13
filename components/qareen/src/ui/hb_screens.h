@@ -75,6 +75,8 @@ void hb_settings_notice_tick(void);
 /* The harness reads the notice from the object that holds it: a scan for labels beginning "refused" missed the short
  * form, which is the form a narrow panel shows. */
 const char *hb_ui_settings_notice_text(void);
+/* Q834: the harness presses a settings switch through the page's own callback. */
+void hb_ui_settings_press(const char *what);
 #endif
 
 /* the token row's sentence, made checkable: the token row reads a mask, the tap reveals it for this visit, and
