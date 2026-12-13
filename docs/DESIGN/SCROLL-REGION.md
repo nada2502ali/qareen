@@ -79,6 +79,27 @@ Two measured facts from that run, on cardputer: the settings sheet body is 28 px
 tall (the head and the footer have the rest - a chrome defect on that panel by the floor below), and
 the body the probe was given at the end of the drive no longer existed.
 
+## One page, one body: the rebuild
+
+A rebuild must keep the body and clean its rows, not delete the body. Deleting it was also what
+guaranteed no stale row survived, so the clean has to be provably complete and the rebuild carries
+two assertions, not one:
+
+* the scroll position survived the rebuild, and
+* the body's row count equals the model's row count after it.
+
+A rebuild that keeps the body and leaves one orphan row is worse than the delete, because it looks
+right and drifts.
+
+The driven proof asks it from the other side: drive past a rebuild, come back, and the position is
+where it was - not merely that the last row is reachable from the top.
+
+Where the defect lives today: the position is read from and restored to the page object
+(hb_ui.c:2167 and 2173-2176), while the rows live in the sheet body, which hb_sheet_page_begin
+ignores its parent to create and deletes at the top of every build (screen_home.c:652-655). That
+delete is the one that cleared the tracked body on cardputer and left the probe reporting on a body
+that no longer existed.
+
 ## What is not in this document
 
 No second scroll region, no second probe, no per-page row arithmetic. A page that needs its own head
