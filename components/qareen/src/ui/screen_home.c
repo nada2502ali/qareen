@@ -678,6 +678,27 @@ int16_t hb_sheet_page_width(void) { return s_sheet_w; }
 void hb_sheet_page_foot(hb_sheet_page_t *pg, const char *const *acts, const uint32_t *cols, uint8_t n)
 {
     if (!pg || !pg->page) return;
+    /* T3: the body ends on its last whole child, measured from the children rather than rounded to a pitch. The settings
+     * page's cards are three different heights - a section header, a switch row, a two-line row - so no single pitch can
+     * land the edge on a card boundary there, and an edge that lands inside one shows six pixels of a nine-pixel line.
+     * That was twelve frames on three boards: the fold cut the NFC reader row at 6 px of 9. A list of identical rows
+     * rounds to the same place either way; this page only lands on a boundary by the sum. */
+    if (pg->body) {
+        lv_obj_update_layout(pg->body);
+        const int32_t limit = (int32_t)lv_obj_get_height(pg->body);
+        const int32_t gap = (int32_t)lv_obj_get_style_pad_row(pg->body, 0);
+        const int32_t pad = (int32_t)lv_obj_get_style_pad_top(pg->body, 0);
+        const uint32_t kids = lv_obj_get_child_count(pg->body);
+        int32_t sum = pad;
+        for (uint32_t i = 0; i < kids; i++) {
+            lv_obj_t *c = lv_obj_get_child(pg->body, i);
+            if (!c || lv_obj_has_flag(c, LV_OBJ_FLAG_HIDDEN)) continue;
+            const int32_t add = (int32_t)lv_obj_get_height(c) + (sum > pad ? gap : 0);
+            if (sum + add > limit) break;
+            sum += add;
+        }
+        if (sum > pad && sum < limit) lv_obj_set_height(pg->body, (lv_coord_t)sum);
+    }
     hb_sheet_footer_back(pg->page, pg->w, (int16_t)(pg->h - hb_sheet_foot_h()), acts, cols, n, hb_font_for_cell(7));
 }
 
