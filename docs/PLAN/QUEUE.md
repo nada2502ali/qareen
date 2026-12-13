@@ -2,7 +2,7 @@
 
 **Which question this answers:** what to do next, and why in that order. The roadmap is `docs/PLAN/MASTER.md`; `docs/PLAN/QUEUE-FOUR-PHASES.md` is a record of the replaced ordering.
 
-76 items: 46 closed, 2 partly done, 28 open, counted from the **State:** line on each item below, at abd25e8c.
+75 items: 46 closed, 2 partly done, 27 open, counted from the **State:** line on each item below, at d6286db4.
 
 Register: generated from the ledger under `docs/AUDIT` by `gen_register.py`, and `check_register.py` refuses a hand
 edit to it. Its counts are the ledger's and are not these. The two sets are different things and are not added
@@ -17,7 +17,7 @@ never change.
 
 ## Added 2026-12-13, behind the sheet work
 
-**77. The hold class, under a gate: a driver for `./render holdclass`.** `tree` **State:** open.
+- **Item 77 - the hold class, under a gate: a driver for `./render holdclass`.** State: open.
 `./render holdclass` is the probe behind Q638's pixel measurement and it is not a gate. Run bare it prints
 `indev=none|reads=0` and `the first card received: clicked=0 pressed=0 ... last=none`: no input device is read, so
 nothing is delivered, and every line it prints is true of a harness with no knob. A probe that cannot fail is not an
