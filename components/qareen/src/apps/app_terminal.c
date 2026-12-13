@@ -319,7 +319,7 @@ static void page_fill(void)
      * Two earlier attempts positioned it after the fact and the frame showed its lower edge through the footer both
      * times - a child of a page that lays its children out is placed by the flow or not at all. */
     const int16_t out_top = (int16_t)(head_h + 4);
-    const int16_t field_h = types ? (int16_t)(df->line_height + 10) : 0;
+    const int16_t field_h = types ? (int16_t)(df->line_height + 6) : 0;
     const int16_t field_y = (int16_t)(foot_y - 3 - field_h);
     const int16_t out_h = (int16_t)((types ? field_y - 2 : foot_y - 3) - out_top);
     s_tx = lv_obj_create(s_page);
@@ -336,6 +336,11 @@ static void page_fill(void)
         /* The field the sheet page dropped, back on the boards that can type into it. It runs through the same
          * dispatcher as the pick row: one act, one record, whichever control produced it. */
         s_in = lv_textarea_create(s_page);
+        /* The textarea's own padding and border sit outside the height it is given, which is what put its lower
+         * edge through the footer in the first frames: the box is set with its padding named, then measured. */
+        lv_obj_set_style_pad_all(s_in, 1, 0);
+        lv_obj_set_style_pad_top(s_in, 2, 0);
+        lv_obj_set_style_border_width(s_in, 1, 0);
         lv_obj_set_pos(s_in, M, field_y);
         lv_obj_set_size(s_in, (lv_coord_t)(W - 2 * M), field_h);
         lv_textarea_set_one_line(s_in, true);
