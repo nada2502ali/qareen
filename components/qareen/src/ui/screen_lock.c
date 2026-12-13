@@ -374,7 +374,10 @@ static void build(lv_obj_t *parent, bool set_mode)
     {
         char turn_cell[24];
         const char *tw = hb_sheet_turn_word();
-        if (!strcmp(tw, "NONE")) snprintf(turn_cell, sizeof turn_cell, "%s", tw);
+        /* Q-sheet: a board with no turn says only that. "NO TURN DIGIT" welds the verb onto an input that has no
+         * turn, which is the defect main fixed on its own hint line; the fix belongs here now that the footer is
+         * where the turn is named. */
+        if (!strcmp(tw, "NONE") || !strcmp(tw, "NO TURN")) snprintf(turn_cell, sizeof turn_cell, "%s", tw);
         else snprintf(turn_cell, sizeof turn_cell, "%s DIGIT", tw);
         const char *acts[3] = { hold_off_word(), "PRESS SET", turn_cell };
         const uint32_t cols[3] = { HB_C_TXT2, HB_C_BLUE, HB_C_TXT2 };
