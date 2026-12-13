@@ -363,35 +363,32 @@ static void page_fill(void)
     /* The pick row is the rotary path. On a board that types it is a second control saying the gesture the field
      * already carries, and its prompt is drawn where the transcript's lines are - the frame after a typed command
      * showed the two texts in one space. It is built only where the turn is the control. */
-    lv_obj_t *pick = types ? NULL : lv_obj_create(s_page);
-    if (!pick) {
-        const char *acts[3] = { hb_sheet_back_word(), "PRESS RUN", "TURN CMD" };
-        const uint32_t cols[3] = { HB_C_TXT2, HB_C_BLUE, HB_C_TXT2 };
-        hb_sheet_footer_back(s_page, W, foot_y, acts, cols, 3, df);
-        return;
+    lv_obj_t *pick = NULL;
+    if (!types) {
+        pick = lv_obj_create(s_page);
+        lv_obj_remove_style_all(pick);
+        lv_obj_set_size(pick, (lv_coord_t)(W - 2 * M), pick_h);
+        lv_obj_set_pos(pick, M, pick_y);
+        lv_obj_clear_flag(pick, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_add_flag(pick, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_t *pl = hb_label(pick, s_prompt, HB_C_BLUE, df);
+        lv_obj_set_pos(pl, 0, 0);
+        s_pick = pl;
+        lv_obj_add_event_cb(pick, pick_click_cb, LV_EVENT_CLICKED, NULL);
+        lv_obj_add_event_cb(pick, pick_key_cb, LV_EVENT_KEY, NULL);
     }
-    lv_obj_remove_style_all(pick);
-    lv_obj_set_size(pick, (lv_coord_t)(W - 2 * M), pick_h);
-    lv_obj_set_pos(pick, M, pick_y);
-    lv_obj_clear_flag(pick, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_add_flag(pick, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_t *pl = hb_label(pick, s_prompt, HB_C_BLUE, df);
-    lv_obj_set_pos(pl, 0, 0);
-    s_pick = pl;
-    lv_obj_add_event_cb(pick, pick_click_cb, LV_EVENT_CLICKED, NULL);
-    lv_obj_add_event_cb(pick, pick_key_cb, LV_EVENT_KEY, NULL);
+    /* The ring: the field where the board types, the pick row where it turns. The field was added to the group when it
+     * was built, and the shell focuses the group's first member after a page is shown, so the two cannot disagree about
+     * which control the person is holding. */
     lv_group_t *g = hb_ui_group();
     if (g) {
-        lv_group_add_obj(g, pick);
-        /* On a board that types, the field is the page's control and takes the ring: a field a turn cannot reach
-         * is a field nobody can type in, which is what the harness read as "field=(no field)" on all three
-         * boards. The pick row stays in the group behind it as the second stop. */
+        if (pick) lv_group_add_obj(g, pick);
         if (types && s_in) lv_group_focus_obj(s_in);
-        else lv_group_focus_obj(pick);
+        else if (pick) lv_group_focus_obj(pick);
         lv_group_set_editing(g, true);
     }
 
-    const char *acts[3] = { hb_sheet_back_word(), "PRESS RUN", "TURN CMD" };
+    const char *acts[3] = { hb_sheet_back_word(), "PRESS RUN", types ? "TYPE CMD" : "TURN CMD" };
     const uint32_t cols[3] = { HB_C_TXT2, HB_C_BLUE, HB_C_TXT2 };
     hb_sheet_footer_back(s_page, W, foot_y, acts, cols, 3, df);
 }
