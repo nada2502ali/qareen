@@ -4354,3 +4354,27 @@ strict as it is. A gate whose answer can be changed by pushing again is a gate t
 
 **The consequence, measured 2026-12-14.** Five commits pushed before this rule existed (0c5ab3e1, 54bae04e, 754ee6c4, fb6ab5ab, 6ca2fb9a) carry no `device-build` run, and `verdicts` reads the last twenty commits on main, so it is red at every head until those five leave the window - seventeen more pushes. That red is a debt about the history, not a defect in the head: no head could have been green while they sit there. Q847 carries the design that would end it, and it is not to be touched while the window is dirty.
 
+## D143 - the body belongs to the page for the page's life, not to one build of it
+
+Decided 2026-12-14, on the cardputer reading where the settings page walked twenty rows off a 135 px
+glass and the probe's body pointer was NULL at the end of the drive. The page object was being
+deleted and rebuilt on every refresh, so the body, the scroll offset, the ring's references and the
+harness's pointer all named a thing that was replaced underneath them.
+
+The container is the page; the children are what change. `hb_sheet_page_begin` therefore keeps the
+page and the body when the build is for the same page, cleans the body's children, and redraws the
+head and the foot. A different page still destroys and builds fresh.
+
+The alternative - keep deleting the body and carry the scroll offset across the delete - was
+rejected: it preserves the one number and leaves every other reference dying silently, which is how
+this arrived as a "bodyh=2" nobody could explain.
+
+Four guards, each proved rather than assumed:
+
+1. Reuse is explicit. The page is kept only when it is the same page for this build - the parent
+   the build was asked for - and never on "some page exists".
+2. The clean is provable. After the clean and before anything is redrawn, the body has zero
+   children, recorded as a fact for the checks to read, not stated in a comment.
+3. The launcher is the risk. It rebuilds on other events too, so it carries its own frames and its
+   own drive, and a change it needs is reported before it is made.
+4. If A needs more than the lifecycle, stop and report rather than fall back to the offset carry.
