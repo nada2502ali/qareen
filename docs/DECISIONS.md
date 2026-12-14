@@ -4417,6 +4417,16 @@ hidden: if it is ever more than a row's worth on some panel, the row will say so
 Expected on cardputer: three whole rows where it has none today; the 320 px panels ten where they
 have eight.
 
+**Rule 2's scope, and the defect it exposed (ruled 2026-12-14 after the cardputer sweep).** Rule 2
+applies to app pages. The lock and the PIN entry are not app pages - they are modal, they have no
+back, and they draw their own head - so they keep whatever head they need; that is a scope, not an
+exception list. Separately, the lock page's own title was drawing inside the strip's band: with rule 2
+in, the sweep read "T11: 'LOCKED' x15-36 y1-7 and 'ENTER PIN' x27-234 y5-15 draw in the same pixels".
+That is a defect rule 2 exposed rather than caused - a page drawing over the strip was always wrong -
+and it is fixed in its own right: the lock page's content starts below the strip, the strip keeps
+saying LOCKED (the state is a different fact from the action), and the proof is the two frames - the
+strip still reading LOCKED, the title under it, no text sharing pixels.
+
 **The scrollbar check, in the frame rather than in the arithmetic.** After rule 2 the cardputer body
 holds three rows of six. The scrollbar must still be drawn, because there is still more below. A third
 row that makes the scrollbar disappear on a page that still hides content would be a worse outcome
