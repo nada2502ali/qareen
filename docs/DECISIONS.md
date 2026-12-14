@@ -4391,9 +4391,12 @@ Four rules, settled:
 1. **No reserved band.** The notice band is drawn only when there is a notice. With nothing to say the
    body takes the space. A band that exists whether or not it has anything to say is a tax every page
    pays for a feature most pages are not using.
-2. **On a panel under 200 px tall the head is one line: the title only.** The breadcrumb moves into the
-   status strip where the strip can hold it and is dropped there where it cannot. Two lines of head on
-   a 121 px page is 28% of the page telling someone where they already are.
+2. **On a panel under 200 px tall the head is one line: the title only, and the breadcrumb is dropped.**
+   Not squeezed, not moved into the status strip: the strip already carries three things on a 135 px
+   line, the title names the page, and the footer's back control plus one press reaches the launcher,
+   which is the whole job a breadcrumb does. A second line of head costs a content row, and a content
+   row is worth more than a repeat of where you are. Above 200 px the head keeps both lines - this is
+   a short-panel rule, not a global one.
 3. **On those panels the notice band, when there is one, is one line** rather than 26 px.
 4. **The floor stays.** A panel that still cannot show its banner plus one content row is a chrome
    defect named on that board, not a layout bent around it.
@@ -4413,6 +4416,11 @@ hidden: if it is ever more than a row's worth on some panel, the row will say so
 
 Expected on cardputer: three whole rows where it has none today; the 320 px panels ten where they
 have eight.
+
+**The scrollbar check, in the frame rather than in the arithmetic.** After rule 2 the cardputer body
+holds three rows of six. The scrollbar must still be drawn, because there is still more below. A third
+row that makes the scrollbar disappear on a page that still hides content would be a worse outcome
+than the gap it replaced.
 
 **Two consequences to check when it lands.** The band appearing and disappearing changes the body's
 height, which feeds the row rounding, which feeds the scroll maximum: a page with a notice and the
