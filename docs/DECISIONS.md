@@ -4435,6 +4435,12 @@ its own copy of it. The fix in each case is the same and it is not a layout nudg
 where the shell's chrome ends, and the copy it drew goes. When a page is converted, the first question
 is what it draws that the shell already draws.
 
+**The fold, ruled 2026-12-14: round whole rows from the top, never clip to a clean edge at the bottom.**
+A half row at the fold is the honest signal that there is more below, and the scrollbar agrees with
+it. Rounding so the edge lands between rows would make the page look finished at a point where it is
+not - the same mistake as the reserved band, and the same as a page printing a count it never got. A
+partial row costs nothing and tells the truth.
+
 **The scrollbar check, in the frame rather than in the arithmetic.** After rule 2 the cardputer body
 holds three rows of six. The scrollbar must still be drawn, because there is still more below. A third
 row that makes the scrollbar disappear on a page that still hides content would be a worse outcome
