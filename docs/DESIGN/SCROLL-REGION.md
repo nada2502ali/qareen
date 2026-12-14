@@ -104,3 +104,16 @@ that no longer existed.
 
 No second scroll region, no second probe, no per-page row arithmetic. A page that needs its own head
 is a finding, not a workaround.
+
+## The seal is mechanical, not remembered (Q849)
+
+The seal slipped twice in one night: a regeneration chain that stopped at its first script, followed
+by a commit of a seal that had not been regenerated. The answer is not a remembered order.
+
+Shape to build: one seal script regenerates all three files (register, verdicts, manifest) and exits
+non-zero if any of them fails; and a check refuses a commit whose seal files are not what a fresh
+regeneration produces. Then a commit that is not a seal cannot be made by anyone, tired or not.
+
+Proven the same way as everything else: a plant that edits a row without regenerating is refused by
+the check, and a regeneration that fails in its second script exits non-zero rather than leaving the
+first two written.
