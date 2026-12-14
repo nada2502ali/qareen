@@ -2533,6 +2533,9 @@ static void drive_probe(const char *scene)
      * did neither, which is a page with nothing left. The three are the whole handoff, and the aggregate hid all three. */
     char seq[192];
     int sl = 0, moved = 0, stepped = 0, seen = 0, turned = 0;
+    /* The largest offset the body reached at any point: a group that wraps makes the offset at the end a mid-walk
+     * number, so reachability is the maximum, not the last. */
+    int max_off = 0;
     lv_obj_t *seen_f = lv_group_get_focused(hb_ui_group());
     /* Q613 closed: the page turn is a third thing a press can do, and without a symbol of its own it reads as idle - five page
      * turns and five presses that did nothing would print the same sequence, which is the collapse rule 26 is about. */
@@ -2546,6 +2549,7 @@ static void drive_probe(const char *scene)
         lv_tick_inc(10);
         lv_timer_handler();
         const int o = hb_app_scroll_px();
+        if (o > max_off) max_off = o;
         lv_obj_t *now_f = lv_group_get_focused(hb_ui_group());
         if (o != seen) {
             if (sl < (int)sizeof seq - 12) sl += snprintf(seq + sl, sizeof seq - sl, "%s%+d", sl ? "," : "", o - seen);
@@ -2614,13 +2618,13 @@ static void drive_probe(const char *scene)
     hb_button_click_counts(&cs, &cd);
     FILE *df = drive_log_open();
     if (df) {
-        fprintf(df, "drive|scene=%s|board=%s|input=%s|delivered=%d/%d|key=%s|keys=%s|teardown=%s|tgt=%d|keyto=%d|keyev=%u|n=%d|fy0=%d|before=%d|after=%d|what=%s|scrolled=%s|page=%s|focus=%s|focus_visible=%s|g=%d|fy=%d|bodyh=%d|seq=%s|moved=%d|stepped=%d|turned=%d|idle=%d|ring=%s|clicks_sent=%u|clicks_dropped=%u\n",
+        fprintf(df, "drive|scene=%s|board=%s|input=%s|delivered=%d/%d|key=%s|keys=%s|teardown=%s|tgt=%d|keyto=%d|keyev=%u|n=%d|fy0=%d|before=%d|after=%d|maxoff=%d|what=%s|scrolled=%s|page=%s|focus=%s|focus_visible=%s|g=%d|fy=%d|bodyh=%d|seq=%s|moved=%d|stepped=%d|turned=%d|idle=%d|ring=%s|clicks_sent=%u|clicks_dropped=%u\n",
                 scene, getenv("HB_BOARD") ? getenv("HB_BOARD") : "?",
                 inkind ? inkind : "none", delivered, n,
                 drive_key == '\t' ? "next" : drive_key == '\n' ? "press" : drive_key == '\b' ? "back"
                 : drive_key == '>' ? "detent" : drive_key == '<' ? "detent-back"
                 : drive_key == '\001' ? "prev" : drive_key == '\002' ? "left" : drive_key == '\003' ? "right" : "char",
-                asked, td ? "built" : kp ? "keypress" : "no", s_drive_target, s_key_owner, s_key_events, n, fy0, before, after, what,
+                asked, td ? "built" : kp ? "keypress" : "no", s_drive_target, s_key_owner, s_key_events, n, fy0, before, after, max_off, what,
                 scrolled ? "yes" : "no", page_known ? (page_changed ? "yes" : "no") : "unknown",
                 focus_moved ? "yes" : "no",
                 focus_visible ? "yes" : "no",
