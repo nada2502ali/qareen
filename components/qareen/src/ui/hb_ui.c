@@ -2101,6 +2101,10 @@ void hb_ui_settings_notice(const char *text, const char *short_text)
         lv_obj_set_style_bg_opa(s_notice, LV_OPA_COVER, 0);
         s_notice_label = lv_label_create(s_notice);
         lv_obj_set_width(s_notice_label, lv_pct(100));
+        /* The face the band is sized from, and the page's own gutter rather than a literal: the sentence was drawn in the
+         * inherited face, larger than the band, and hard against the left edge. */
+        lv_obj_set_style_text_font(s_notice_label, hb_font_for_cell(5), 0);
+        lv_obj_set_style_pad_left(s_notice_label, 5, 0);
     }
     lv_obj_set_pos(s_notice, 0, 0);
     /* The height comes from the sentence, and the sentence is chosen by what fits: the long form if it fits in a third

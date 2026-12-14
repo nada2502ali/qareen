@@ -418,7 +418,11 @@ void hb_screen_settings_build(lv_obj_t *parent)
          * body it left behind. The band is taken out of the body only when there is a notice, and on a panel under
          * 200 px tall it is one line rather than 26 px. */
         const bool has_notice = s_refuse[0] != 0;
-        const int notice_band = !has_notice ? 0 : (lv_disp_get_ver_res(NULL) >= 200 ? 48 : 14);
+        /* D145: the band is the face the notice draws plus its padding, measured from that face, not a constant chosen
+         * on a panel-size rule. The constant left the sentence clipped by the band on the 135 px panel - an orange strip
+         * with a word in it that reads as a designed banner rather than as a defect. */
+        const lv_font_t *nf = hb_font_for_cell(5);
+        const int notice_band = !has_notice ? 0 : (int)(nf->line_height + 6);
         if (notice_band > 0) {
             lv_obj_set_y(body, lv_obj_get_y(body) + notice_band);
             lv_obj_set_height(body, lv_obj_get_height(body) - notice_band);
