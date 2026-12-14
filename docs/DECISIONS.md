@@ -4458,3 +4458,20 @@ with four rows of content on it is the thing to look at, and it goes with the re
 
 The probe must then read body height, body y, max scroll and the band after the same settle, so the
 row adds up on its face and nobody has to do arithmetic to trust it.
+
+## D145 - a position derived from another component's box reads that edge, never a sum that reconstructs it
+
+Decided 2026-12-14 after six instances in one day of the same shape: two things that must agree about a
+number, and only one of them knowing. The terminal's white box, the Wi-Fi page's shell header, the
+lock's head inside the status strip, the lock's tries line, the dots crossed by the band's bottom rule,
+and - a different half of the class - the reserved notice band and the rounding's `- 1`.
+
+The rule: **a position derived from another component's box reads that component's edge or accessor,
+never a sum that reconstructs it.** `band_y + band_h + 4`, not `head_h + 6 + band_h + 4`; the sum has
+to keep agreeing with a number defined somewhere else, and it stops agreeing the moment that number
+moves - which is exactly what happened when the page moved below the strip.
+
+This half of the class cannot be seen by a rectangle check: nothing is drawn twice, something is drawn
+in the wrong amount of space. The other half - objects drawn in the same pixels - is checked by
+generalising T11 from text-against-text to any two drawn rectangles, with exceptions declared as
+ownership ("this rect is inside that one") rather than as per-frame skips.
