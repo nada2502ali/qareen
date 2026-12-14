@@ -224,6 +224,8 @@ static void build(lv_obj_t *parent, bool set_mode)
      * honest. It draws the compact path - the dots, the note, the tries line and the lockout rule - and the
      * keypad is recorded as a per-board difference with that reason. Nothing is squeezed to fit. */
     const bool compact = (H < 200);
+    /* Modal, no back, draws its own head: it keeps both lines on a short panel (D144 rule 2 scope). */
+    hb_sheet_head_keep_two_lines(true);
 
     /* Set mode is a different question from the verify screen and says so in the title, which is where a
      * person looks to know whether they are choosing a PIN or typing one. */

@@ -31,6 +31,8 @@ const char *hb_sheet_turn_word(void);
  * BACK_WORDS carries: HOLD BACK where there is a knob, ESC BACK on a keyboard, NO BACK where there is neither. */
 const char *hb_sheet_back_word(void);
 int hb_sheet_head_h(void);
+/* D144: a modal page that draws its own head (the lock, the PIN entry) keeps both lines on a short panel. */
+void hb_sheet_head_keep_two_lines(bool keep);
 int hb_sheet_foot_h(void);
 /* Q715: the sheet page, once. The head, the body region and the footer are the same on every page the sheet draws, so
  * they are built here and a page supplies only what it says. A page that needs its own head is a finding, not a

@@ -45,7 +45,12 @@
 
 #define LC_HEAD_H    32   /* .qr-head { height: 32px } */
 /* D144: on a panel under 200 px tall the head is one line - the title only, breadcrumb dropped. */
-static bool head_one_line(void) { return lv_disp_get_ver_res(NULL) < 200; }
+/* D144 rule 2: on a panel under 200 px tall an app page's head is one line - the title only, the breadcrumb dropped
+ * rather than squeezed into the status strip. The scope is app pages: a modal page that draws its own head and has no
+ * back keeps both lines, and says so about itself. */
+static bool s_head_two_lines;
+static bool head_one_line(void) { return lv_disp_get_ver_res(NULL) < 200 && !s_head_two_lines; }
+void hb_sheet_head_keep_two_lines(bool keep) { s_head_two_lines = keep; }
 #define LC_FOOT_H    19   /* .qr-ft { height: 19px } */
 #define LC_PAD_T      4   /* .qr-bgrid { padding: 4px 5px 3px } */
 #define LC_PAD_B      3
