@@ -3254,6 +3254,21 @@ int main(int argc, char **argv)
     // is registered and never rendered cannot hide.
     /* "scroller": the page's scroll region, measured - its height, its content height, and whether LVGL reports it
      * scrollable. Q833's counter guessed at this from content_height and got the cardputer wrong; this is the number. */
+    /* "budget": the sheet's chrome budget on this panel, one line. What the head spends, what the foot spends, what the
+     * body gets, and the panel it comes out of - the four numbers a layout trade is decided from, read from the objects
+     * the page is actually built with rather than from the drawing. */
+    if (argc > 1 && !strcmp(argv[1], "budget")) {
+        hb_ui_show_settings();
+        for (int i = 0; i < 8; i++) { hb_ui_tick(); settle(120); }
+        lv_obj_t *body = hb_app_body_last();
+        printf("budget|board=%s|panel_h=%d|strip=%d|page_h=%d|head=%d|foot=%d|body=%d|body_max_scroll=%d\n",
+               getenv("HB_BOARD") ? getenv("HB_BOARD") : "?", H, HB_STRIP_H, H - HB_STRIP_H,
+               hb_sheet_head_h(), hb_sheet_foot_h(),
+               body ? (int)lv_obj_get_height(body) : -1,
+               body ? (int)lv_obj_get_scroll_bottom(body) : -1);
+        return 0;
+    }
+
     if (argc > 1 && !strcmp(argv[1], "scroller")) {
         hb_ui_show_settings();
         /* The page is 100% of its content parent, so it is only as tall as that parent has been laid out to. Give the
