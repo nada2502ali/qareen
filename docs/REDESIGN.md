@@ -228,3 +228,14 @@ It does not promise that the software is finished, and it does not give a percen
 counts move as pages land and a percentage would be a number with no source. It does not promise a gate
 that the gate set cannot make. It does not claim anything about the hardware, because nothing in this tree
 has ever run on a board.
+
+## Order, decided 2026-12-14 (owner-delegated)
+
+1. **The sixteen page conversions first.** Then the security screens, then the queue. A security
+   screen built before the pages it reports on would describe a system still changing shape under it.
+2. **The ten band-2 items stay closed until the sixteen are done.** Each is judged then against the
+   owner's standing rule - improve what exists before adding. The exception: anything that turns out
+   to be a defect rather than an addition is pulled forward and fixed when it is found, because a
+   defect is not an addition.
+
+Both are the kind of decision delegated for this plan; neither is put to the owner.
