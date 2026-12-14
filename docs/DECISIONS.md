@@ -4401,6 +4401,19 @@ Four rules, settled:
 What it should give on cardputer: 121 - 18 head - 19 foot = 84 px of body with nothing to announce,
 68 with a one-line notice, from 2 today.
 
+**The rounding (added the same day, after the residual was named).** The 42 px between the body's
+bottom edge and the foot on a 320 px panel is the template's rounding at screen_home.c:698-703, not an
+object: available 251, body rounded to 2 + 8 x 26 = 210, and the remainder thrown away. The whole-row
+rounding stays - a body that ends mid-glyph shows a half row at the fold - and the `- 1` goes. That
+rule existed so a person could see there was more below; a ring that reaches the end and a scrollbar
+that says so do that job now, and the row it costs is a row a person could have been reading.
+
+The remainder the rounding still throws away is reported in the probe's residual field rather than
+hidden: if it is ever more than a row's worth on some panel, the row will say so.
+
+Expected on cardputer: three whole rows where it has none today; the 320 px panels ten where they
+have eight.
+
 **Rule 2's test.** Moving the breadcrumb into the status strip is a change to a strip every page
 shares. If the breadcrumb does not fit there, it is dropped rather than the strip growing taller: a
 cardputer frame where the title is whole, the strip still reads what it read before, and the body has
