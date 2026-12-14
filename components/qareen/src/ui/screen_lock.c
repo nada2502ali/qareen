@@ -271,7 +271,11 @@ static void build(lv_obj_t *parent, bool set_mode)
         lv_obj_set_pos(br, (lv_coord_t)(W - M - 4 - bsz.x), (lv_coord_t)(band_y + 3));
     }
 
-    int16_t y = (int16_t)(HB_STRIP_H + head_h + chip_h + 6 + band_h + 4);
+    /* Below the band's bottom rule, by its own edge rather than by a sum that has to agree with band_y: the band
+     * is drawn at band_y with band_h, so the row under it starts at band_y + band_h + 4. The old sum put the dots at
+     * 72 while the bottom rule was at 73, so the rule crossed them - the sixth instance today of a number kept in
+     * two places. */
+    int16_t y = (int16_t)(band_y + band_h + 4);
 
     /* The four dots: one per digit, filled once its digit is set, ringed where the cursor is. The digits
      * themselves are never drawn - a digit on the glass is a PIN someone reads over a shoulder. */
