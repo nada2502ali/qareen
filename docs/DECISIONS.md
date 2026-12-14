@@ -4378,3 +4378,28 @@ Four guards, each proved rather than assumed:
 3. The launcher is the risk. It rebuilds on other events too, so it carries its own frames and its
    own drive, and a change it needs is reported before it is made.
 4. If A needs more than the lifecycle, stop and report rather than fall back to the offset carry.
+
+## D144 - the chrome budget: no reserved band, a one-line head on short panels
+
+Decided 2026-12-14 from `./render budget` on five panels and the band named at screen_settings.c:416-419.
+The measurement: cardputer's page is 121 px, head 34, foot 19, notice band 26, body 2. The 320 px panels:
+306, head 34, foot 19, band 48, body 162. The band is reserved whether or not there is anything to say,
+and it is taken out of the body after the foot has measured it.
+
+Four rules, settled:
+
+1. **No reserved band.** The notice band is drawn only when there is a notice. With nothing to say the
+   body takes the space. A band that exists whether or not it has anything to say is a tax every page
+   pays for a feature most pages are not using.
+2. **On a panel under 200 px tall the head is one line: the title only.** The breadcrumb moves into the
+   status strip where the strip can hold it and is dropped there where it cannot. Two lines of head on
+   a 121 px page is 28% of the page telling someone where they already are.
+3. **On those panels the notice band, when there is one, is one line** rather than 26 px.
+4. **The floor stays.** A panel that still cannot show its banner plus one content row is a chrome
+   defect named on that board, not a layout bent around it.
+
+What it should give on cardputer: 121 - 18 head - 19 foot = 84 px of body with nothing to announce,
+68 with a one-line notice, from 2 today.
+
+The probe must then read body height, body y, max scroll and the band after the same settle, so the
+row adds up on its face and nobody has to do arithmetic to trust it.
