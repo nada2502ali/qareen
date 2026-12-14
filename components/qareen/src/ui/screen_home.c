@@ -828,6 +828,13 @@ lv_obj_t *hb_sheet_row(lv_obj_t *body, const char *t, const char *d, const char 
      * half rather than a row that is a few pixels short. */
     const int16_t h = sheet_row_h();
     lv_obj_t *r = sheet_row_plate(body, h);
+    /* The row is a stop the ring can land on, and a row the body is not showing is scrolled into view when it takes
+     * the focus: a list the ring cannot walk is not a list. */
+    {
+        lv_group_t *g = hb_ui_group();
+        if (g) lv_group_add_obj(g, r);
+        lv_obj_add_flag(r, LV_OBJ_FLAG_SCROLL_ON_FOCUS);
+    }
     lv_obj_t *lab = hb_label(r, t, HB_C_TXT, nf);
     lv_obj_set_pos(lab, 5, 2);
     if (d) {
@@ -853,6 +860,13 @@ lv_obj_t *hb_sheet_row_switch(lv_obj_t *body, const char *t, const char *d, bool
     const lv_font_t *nf = hb_font_for_cell(7), *df = hb_font_for_cell(5);
     const int16_t h = sheet_row_h();
     lv_obj_t *r = sheet_row_plate(body, h);
+    /* The row is a stop the ring can land on, and a row the body is not showing is scrolled into view when it takes
+     * the focus: a list the ring cannot walk is not a list. */
+    {
+        lv_group_t *g = hb_ui_group();
+        if (g) lv_group_add_obj(g, r);
+        lv_obj_add_flag(r, LV_OBJ_FLAG_SCROLL_ON_FOCUS);
+    }
     lv_obj_add_flag(r, LV_OBJ_FLAG_CLICKABLE);
     if (cb) lv_obj_add_event_cb(r, cb, LV_EVENT_CLICKED, ud);
     lv_obj_t *lab = hb_label(r, t, HB_C_TXT, nf);

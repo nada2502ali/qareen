@@ -770,10 +770,24 @@ static void body_make_reachable(lv_obj_t *body)
     if (s_hidden_px <= 0 && lv_obj_get_scroll_bottom(body) <= 0) return;
     if (!lv_obj_has_flag(body, LV_OBJ_FLAG_SCROLLABLE)) return;
     if (!(lv_obj_get_scroll_dir(body) & LV_DIR_VER)) return;
-    lv_obj_add_flag(body, LV_OBJ_FLAG_SCROLL_WITH_ARROW);
-    lv_group_t *g = hb_ui_group();
-    if (g && lv_obj_get_group(body) == NULL) lv_group_add_obj(g, body);
-    if (g) lv_group_focus_obj(body);
+    /* The container is a stop of its own only when it holds nothing the ring can land on. A body full of rows is walked
+     * row by row; a body that is one paragraph is walked as itself. Giving both the ring put the focus on the container
+     * and the rows became unreachable: on the cardputer's settings page the ring nudged the body 0, 26, 48 and then left
+     * it, with 787 px of content still below the fold. */
+    bool focusable_child = false;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(body); i++) {
+        lv_obj_t *c = lv_obj_get_child(body, (int32_t)i);
+        if (c && !lv_obj_has_flag(c, LV_OBJ_FLAG_HIDDEN) && lv_obj_has_flag(c, LV_OBJ_FLAG_CLICKABLE)) {
+            focusable_child = true;
+            break;
+        }
+    }
+    if (!focusable_child) {
+        lv_obj_add_flag(body, LV_OBJ_FLAG_SCROLL_WITH_ARROW);
+        lv_group_t *g = hb_ui_group();
+        if (g && lv_obj_get_group(body) == NULL) lv_group_add_obj(g, body);
+        if (g) lv_group_focus_obj(body);
+    }
     /* A body joins the group in more than one place - the fit, a re-fit and the claim - and every one of them is a
      * moment the page's actions must end up after it. The order is asked for again here rather than assumed to have
      * survived the last one. */
