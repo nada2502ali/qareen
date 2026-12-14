@@ -4427,6 +4427,14 @@ and it is fixed in its own right: the lock page's content starts below the strip
 saying LOCKED (the state is a different fact from the action), and the proof is the two frames - the
 strip still reading LOCKED, the title under it, no text sharing pixels.
 
+**The class to watch on the remaining eleven pages: two things drawing where one belongs.** Three
+instances in one day - the terminal's white box over its own transcript, the Wi-Fi page's shell header
+where its sheet head belonged, and the lock page drawing its own LOCKED chip and head inside the
+status strip's band - all the same shape: a page that predates the chrome it now shares, still drawing
+its own copy of it. The fix in each case is the same and it is not a layout nudge: the page starts
+where the shell's chrome ends, and the copy it drew goes. When a page is converted, the first question
+is what it draws that the shell already draws.
+
 **The scrollbar check, in the frame rather than in the arithmetic.** After rule 2 the cardputer body
 holds three rows of six. The scrollbar must still be drawn, because there is still more below. A third
 row that makes the scrollbar disappear on a page that still hides content would be a worse outcome
