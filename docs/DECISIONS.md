@@ -4414,6 +4414,14 @@ hidden: if it is ever more than a row's worth on some panel, the row will say so
 Expected on cardputer: three whole rows where it has none today; the 320 px panels ten where they
 have eight.
 
+**Two consequences to check when it lands.** The band appearing and disappearing changes the body's
+height, which feeds the row rounding, which feeds the scroll maximum: a page with a notice and the
+same page without one will have different row counts. That is correct, so the probe shows both states
+rather than whichever one the fixture builds - one line each. And the one-line head changes what the
+head is, not only how tall it is: if the breadcrumb moves into the status strip, the strip carries
+something it did not carry, on every page, and the frames of pages that were already green are the
+check for that, not only the settings page.
+
 **Rule 2's test.** Moving the breadcrumb into the status strip is a change to a strip every page
 shares. If the breadcrumb does not fit there, it is dropped rather than the strip growing taller: a
 cardputer frame where the title is whole, the strip still reads what it read before, and the body has
