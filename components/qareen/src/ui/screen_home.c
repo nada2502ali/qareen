@@ -622,7 +622,10 @@ int hb_sheet_foot_h(void) { return LC_FOOT_H; }
  * footer's are measured, and the region is what is left. A page never computes a y of its own.
  */
 static int16_t s_sheet_w;   /* the page width the last begin() measured, so a row can place its value column */
-static lv_obj_t *s_sheet_page;   /* the page the template is drawing into, so a rebuild replaces it rather than stacking */
+static lv_obj_t *s_sheet_page;
+static lv_obj_t *s_sheet_parent;
+static lv_obj_t *s_sheet_body;
+static int32_t s_sheet_scroll;   /* the page the template is drawing into, so a rebuild replaces it rather than stacking */
 
 /* The list's pitch: every row and every section is this tall, and the body region is a whole number of them. The drawing's
  * list is a column of equal rows, and a region that ends mid-row draws a line of text cut in half at the fold - which is
@@ -639,7 +642,7 @@ static int16_t sheet_pitch(void) { return (int16_t)(sheet_row_h() + 2); }
  * build deleted a page that was already gone. */
 static void sheet_page_deleted_cb(lv_event_t *e)
 {
-    if (lv_event_get_target(e) == s_sheet_page) s_sheet_page = NULL;
+    if (lv_event_get_target(e) == s_sheet_page) { s_sheet_page = NULL; s_sheet_parent = NULL; s_sheet_body = NULL; }
 }
 
 void hb_sheet_page_begin(hb_sheet_page_t *pg, lv_obj_t *parent, const char *crumb, const char *title, const char *pos)
@@ -649,11 +652,32 @@ void hb_sheet_page_begin(hb_sheet_page_t *pg, lv_obj_t *parent, const char *crum
      * the drawing's strip, so a page built inside it draws its head lower than the drawing on every page. The hosted
      * page is the one the application pages already use - it is removed at the start of the next transition - so a
      * rebuild removes the one it drew before. */
-    (void)parent;
-    if (s_sheet_page) { lv_obj_del(s_sheet_page); s_sheet_page = NULL; }
-    lv_obj_t *page = hb_ui_page_begin();
-    if (!page) return;
+    /* D143: the container is the page and the children are what change. A build for the same page keeps the page and
+     * its body, cleans the rows and redraws the head and the foot; a different page still builds fresh. The condition
+     * is the parent this build was asked for, never "some page exists". */
+    const bool reuse = (s_sheet_page != NULL && lv_obj_is_valid(s_sheet_page) && s_sheet_parent == parent &&
+                        s_sheet_body != NULL && lv_obj_is_valid(s_sheet_body));
+    lv_obj_t *page;
+    if (reuse) {
+        page = s_sheet_page;
+        uint32_t i = 0;
+        while (i < lv_obj_get_child_count(page)) {
+            lv_obj_t *c = lv_obj_get_child(page, (int32_t)i);
+            if (c == s_sheet_body) { i++; continue; }
+            lv_obj_del(c);
+        }
+        s_sheet_scroll = lv_obj_get_scroll_y(s_sheet_body);
+        /* After this the body has no children at all: the whole of what a rebuild changes, and the fact the
+         * orphan-row assertion reads. */
+        lv_obj_clean(s_sheet_body);
+    } else {
+        if (s_sheet_page) { lv_obj_del(s_sheet_page); s_sheet_page = NULL; s_sheet_body = NULL; }
+        page = hb_ui_page_begin();
+        if (!page) return;
+        s_sheet_scroll = 0;
+    }
     s_sheet_page = page;
+    s_sheet_parent = parent;
     lv_obj_add_event_cb(page, sheet_page_deleted_cb, LV_EVENT_DELETE, NULL);
     /* Measured from the display, not from the page: a page that was created in this call has not been laid out yet, and
      * lv_obj_get_width() on it answers 0 - which sized the head's labels to nothing and drew an empty head. */
@@ -677,10 +701,11 @@ void hb_sheet_page_begin(hb_sheet_page_t *pg, lv_obj_t *parent, const char *crum
         const int16_t rows_fit = (int16_t)(((pg->body_h - 2) / sheet_pitch()) - 1);
         pg->body_h = (int16_t)(2 + (rows_fit > 0 ? rows_fit : 1) * sheet_pitch());
     }
-    lv_obj_t *b = lv_obj_create(page);
-    lv_obj_remove_style_all(b);
+    lv_obj_t *b = reuse ? s_sheet_body : lv_obj_create(page);
+    if (!reuse) lv_obj_remove_style_all(b);
     lv_obj_set_pos(b, 0, top);
     lv_obj_set_size(b, W, pg->body_h);
+    s_sheet_body = b;
     lv_obj_set_flex_flow(b, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(b, 2, 0);
     lv_obj_set_style_pad_left(b, 5, 0);
@@ -714,6 +739,15 @@ void hb_sheet_page_foot(hb_sheet_page_t *pg, const char *const *acts, const uint
          * runs on it. A measurement after the rounding left a label at the fold cut to 2 px on three t-deck frames while
          * the body's own height read the same both ways - see docs/DESIGN/SCROLL-REGION.md. */
         hb_app_measure_overflow(pg->body);
+        /* The offset the page was left at goes back on the body, the object that holds the rows and kept its identity
+         * across the rebuild (D143). Restoring it on the page object restored a number on the object that no longer
+         * held them. */
+        if (s_sheet_scroll > 0) {
+            lv_obj_update_layout(pg->body);
+            lv_obj_scroll_to_y(pg->body, s_sheet_scroll, LV_ANIM_OFF);
+            lv_obj_update_layout(pg->body);
+        }
+        s_sheet_scroll = 0;
         lv_obj_update_layout(pg->body);
         const int32_t limit = (int32_t)lv_obj_get_height(pg->body);
         const int32_t gap = (int32_t)lv_obj_get_style_pad_row(pg->body, 0);
