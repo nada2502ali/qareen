@@ -239,3 +239,23 @@ has ever run on a board.
    defect is not an addition.
 
 Both are the kind of decision delegated for this plan; neither is put to the owner.
+
+## The terminal, decided by the owner 2026-12-14 ("تمام نفز" - execute)
+
+The design was read and approved, and these four are decisions rather than proposals:
+
+1. **A hardware handle on the radio before any radio command opens.** The cost is every radio caller,
+   not only the terminal, and that cost is accepted: a code check can be stepped over, a handle cannot.
+2. **The broken-chain rule with its exception, as written:** lock and cancel may run unrecorded,
+   nothing else may.
+3. **The first six commands, all six** - not a subset.
+4. **A grant command never exists.** Not later, not behind a flag, not as an admin path.
+
+Queue position: behind the notice frame and the gate, ahead of the graph instrument fixes. The console
+is the surface the owner named as the one he is afraid of, and the gate is what protects the pages that
+follow it. The first command set still comes back to him for review before any of it is implemented:
+he approved the design, not the code.
+
+The document is at https://files.instinct.com/uzhnisb85ev1-a-terminal-that-cannot-skip-the and it is
+his; the writer agent that produced it is expiring, so a section that needs changing is changed here
+in the plan rather than in that conversation.
