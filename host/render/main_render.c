@@ -3261,10 +3261,18 @@ int main(int argc, char **argv)
         hb_ui_show_settings();
         for (int i = 0; i < 8; i++) { hb_ui_tick(); settle(120); }
         lv_obj_t *body = hb_app_body_last();
-        printf("budget|board=%s|panel_h=%d|strip=%d|page_h=%d|head=%d|foot=%d|body=%d|body_max_scroll=%d\n",
-               getenv("HB_BOARD") ? getenv("HB_BOARD") : "?", H, HB_STRIP_H, H - HB_STRIP_H,
-               hb_sheet_head_h(), hb_sheet_foot_h(),
-               body ? (int)lv_obj_get_height(body) : -1,
+        /* Every number in this row is read after the same settle, and the row adds up on its face:
+         * panel = strip + page, page = head + foot + body + residual, where residual is what the page spends that is not
+         * the head, the foot or the body (the notice band and the page's own padding). A budget that needs arithmetic to
+         * trust is a guess with decimals. */
+        const int page_h = H - HB_STRIP_H;
+        const int head = hb_sheet_head_h(), foot = hb_sheet_foot_h();
+        const int bh = body ? (int)lv_obj_get_height(body) : -1;
+        const int by = body ? (int)lv_obj_get_y(body) : -1;
+        const int resid = bh < 0 ? -1 : page_h - head - foot - bh;
+        printf("budget|board=%s|panel_h=%d|strip=%d|page_h=%d|head=%d|foot=%d|body=%d|body_y=%d|residual=%d"
+               "|body_max_scroll=%d\n",
+               getenv("HB_BOARD") ? getenv("HB_BOARD") : "?", H, HB_STRIP_H, page_h, head, foot, bh, by, resid,
                body ? (int)lv_obj_get_scroll_bottom(body) : -1);
         return 0;
     }
