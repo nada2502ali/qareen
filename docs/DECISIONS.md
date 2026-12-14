@@ -4401,5 +4401,13 @@ Four rules, settled:
 What it should give on cardputer: 121 - 18 head - 19 foot = 84 px of body with nothing to announce,
 68 with a one-line notice, from 2 today.
 
+**Rule 2's test.** Moving the breadcrumb into the status strip is a change to a strip every page
+shares. If the breadcrumb does not fit there, it is dropped rather than the strip growing taller: a
+cardputer frame where the title is whole, the strip still reads what it read before, and the body has
+its 84 px is the test, and a breadcrumb lost on a 135 px panel is not a loss.
+
+**The proof is the frame, not the arithmetic.** 84 px of body is a number; a cardputer settings frame
+with four rows of content on it is the thing to look at, and it goes with the report.
+
 The probe must then read body height, body y, max scroll and the band after the same settle, so the
 row adds up on its face and nobody has to do arithmetic to trust it.
