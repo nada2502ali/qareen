@@ -788,6 +788,30 @@ static void sheet_row_focus_cb(lv_event_t *e)
     if (c != LV_EVENT_FOCUSED && c != LV_EVENT_DEFOCUSED) return;
     lv_obj_t *r = lv_event_get_target(e);
     const bool on = (c == LV_EVENT_FOCUSED);
+    /* The trailing note is not a row and nothing in the ring can land on it, so the last focusable row takes the body to
+     * its maximum: one rule, and the note at the foot becomes readable on a panel too short to show it (D143's floor). */
+    if (on) {
+        lv_obj_t *body = lv_obj_get_parent(r);
+        if (body) {
+            bool later = false;
+            lv_area_t ar;
+            lv_obj_get_coords(r, &ar);
+            const uint32_t n = lv_obj_get_child_count(body);
+            for (uint32_t i = 0; i < n; i++) {
+                lv_obj_t *c2 = lv_obj_get_child(body, (int32_t)i);
+                if (!c2 || c2 == r || lv_obj_has_flag(c2, LV_OBJ_FLAG_HIDDEN)) continue;
+                if (!lv_obj_has_flag(c2, LV_OBJ_FLAG_CLICKABLE)) continue;
+                lv_area_t ac;
+                lv_obj_get_coords(c2, &ac);
+                if (ac.y1 > ar.y1) { later = true; break; }
+            }
+            if (!later) {
+                lv_obj_update_layout(body);
+                lv_obj_scroll_to_y(body, lv_obj_get_scroll_y(body) + lv_obj_get_scroll_bottom(body), LV_ANIM_OFF);
+                lv_obj_update_layout(body);
+            }
+        }
+    }
     const uint32_t n = lv_obj_get_child_count(r);
     for (uint32_t i = 0; i < n; i++) {
         lv_obj_t *ch = lv_obj_get_child(r, i);
