@@ -44,6 +44,8 @@
 /* --- the sheet's geometry, in pixels on a 170x320 panel --------------------- */
 
 #define LC_HEAD_H    32   /* .qr-head { height: 32px } */
+/* D144: on a panel under 200 px tall the head is one line - the title only, breadcrumb dropped. */
+static bool head_one_line(void) { return lv_disp_get_ver_res(NULL) < 200; }
 #define LC_FOOT_H    19   /* .qr-ft { height: 19px } */
 #define LC_PAD_T      4   /* .qr-bgrid { padding: 4px 5px 3px } */
 #define LC_PAD_B      3
@@ -181,20 +183,24 @@ static void head_build(lv_obj_t *parent, const hb_geo_out_t *g, int16_t y, const
                        const char *pos, const lv_font_t *mf)
 {
     const lv_font_t *tf = hb_font_for_cell(8);
-    const int16_t text_h = (int16_t)(mf->line_height + tf->line_height);
-    const int16_t top = (int16_t)(y + (LC_HEAD_H - text_h) / 2);
+    const bool one = head_one_line();
+    const int16_t hh = (int16_t)hb_sheet_head_h();
+    const int16_t text_h = one ? tf->line_height : (int16_t)(mf->line_height + tf->line_height);
+    const int16_t top = (int16_t)(y + (hh - text_h) / 2);
     int16_t x = LC_MARGIN;
     lv_obj_t *mk = hb_logo(parent, 17, HB_C_TXT, HB_C_BLUE);
-    if (mk) lv_obj_set_pos(mk, x, (lv_coord_t)(y + (LC_HEAD_H - 17) / 2));
+    if (mk) lv_obj_set_pos(mk, x, (lv_coord_t)(y + (hh - 17) / 2));
     x = (int16_t)(x + 17 + 5);
     const int16_t right = (int16_t)(LC_MARGIN + (pos ? hb_text_w(pos, mf) + 6 : 0));
     const int16_t w = (int16_t)(g->w - x - right);
-    lv_obj_t *cl = hb_label(parent, crumb, HB_C_TXT2, mf);
-    lv_obj_set_pos(cl, x, top);
-    lv_obj_set_size(cl, w, mf->line_height);
-    lv_label_set_long_mode(cl, LV_LABEL_LONG_DOT);
+    if (!one) {
+        lv_obj_t *cl = hb_label(parent, crumb, HB_C_TXT2, mf);
+        lv_obj_set_pos(cl, x, top);
+        lv_obj_set_size(cl, w, mf->line_height);
+        lv_label_set_long_mode(cl, LV_LABEL_LONG_DOT);
+    }
     lv_obj_t *tl = hb_label(parent, title, HB_C_TXT, tf);
-    lv_obj_set_pos(tl, x, (lv_coord_t)(top + mf->line_height));
+    lv_obj_set_pos(tl, x, (lv_coord_t)(one ? top : (top + mf->line_height)));
     lv_obj_set_size(tl, w, tf->line_height);
     if (pos) {
         lv_obj_t *pl = hb_label(parent, pos, HB_C_BLUE, mf);
@@ -609,7 +615,11 @@ const char *hb_sheet_back_word(void)
     default:                       return "NO BACK";       /* no gesture and no key, so the page must draw a row */
     }
 }
-int hb_sheet_head_h(void) { return LC_HEAD_H + 2; }
+/* D144: on a panel under 200 px tall the head is one line - the title only, and the breadcrumb is dropped rather than
+ * squeezed into the status strip. The strip already carries three things on a 135 px line, the title names the page, and
+ * the footer's back control plus one press reaches the launcher. A second line of head costs a content row, and a content
+ * row is worth more than a repeat of where you are. Above 200 px both lines stay. */
+int hb_sheet_head_h(void) { return head_one_line() ? (int)(hb_font_for_cell(8)->line_height + 4) : LC_HEAD_H + 2; }
 int hb_sheet_foot_h(void) { return LC_FOOT_H; }
 
 /* ---- Q715: the sheet page, once --------------------------------------------------------------------------------
