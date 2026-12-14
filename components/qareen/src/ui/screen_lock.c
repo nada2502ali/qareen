@@ -218,14 +218,16 @@ static void build(lv_obj_t *parent, bool set_mode)
 
     const lv_font_t *df = hb_font_for_cell(7), *sf = hb_font_for_cell(5);
     const int16_t M = 5;
+    /* Modal, no back, draws its own head: it keeps both lines on a short panel (D144 rule 2 scope). Said before the
+     * head is measured, because the measurement is what everything below is placed from - the opt-out stated after it
+     * drew two lines and paid for one. */
+    hb_sheet_head_keep_two_lines(true);
     const int16_t head_h = (int16_t)hb_sheet_head_h();
     const int16_t foot_y = (int16_t)(H - hb_sheet_foot_h());
     /* A panel under 200 px cannot carry four rows of keys and still keep the sentences that make the screen
      * honest. It draws the compact path - the dots, the note, the tries line and the lockout rule - and the
      * keypad is recorded as a per-board difference with that reason. Nothing is squeezed to fit. */
     const bool compact = (H < 200);
-    /* Modal, no back, draws its own head: it keeps both lines on a short panel (D144 rule 2 scope). */
-    hb_sheet_head_keep_two_lines(true);
 
     /* Set mode is a different question from the verify screen and says so in the title, which is where a
      * person looks to know whether they are choosing a PIN or typing one. */
