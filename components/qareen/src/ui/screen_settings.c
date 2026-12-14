@@ -413,10 +413,16 @@ void hb_screen_settings_build(lv_obj_t *parent)
     {
         /* The band is the height the long sentence needs where the panel has the room for it, and one line where it
          * does not: a band sized for a 320 px panel would be a third of a 135 px one. */
-        const int notice_band = lv_disp_get_ver_res(NULL) >= 240 ? 48 : 26;
-        lv_obj_set_y(body, lv_obj_get_y(body) + notice_band);
-        lv_obj_set_height(body, lv_obj_get_height(body) - notice_band);
-        hb_ui_settings_notice_at(body, s_refuse[0] ? s_refuse : NULL, s_refuse_short[0] ? s_refuse_short : NULL,
-                                 notice_band);
+        /* D144: no reserved band. A band that exists whether or not it has anything to say is a tax every page pays
+         * for a feature most pages are not using - on the 135 px panel it was 26 px of a 121 px page, thirteen times the
+         * body it left behind. The band is taken out of the body only when there is a notice, and on a panel under
+         * 200 px tall it is one line rather than 26 px. */
+        const bool has_notice = s_refuse[0] != 0;
+        const int notice_band = !has_notice ? 0 : (lv_disp_get_ver_res(NULL) >= 200 ? 48 : 14);
+        if (notice_band > 0) {
+            lv_obj_set_y(body, lv_obj_get_y(body) + notice_band);
+            lv_obj_set_height(body, lv_obj_get_height(body) - notice_band);
+        }
+        hb_ui_settings_notice_at(body, has_notice ? s_refuse : NULL, (s_refuse_short[0] ? s_refuse_short : NULL), notice_band);
     }
 }

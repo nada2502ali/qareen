@@ -696,9 +696,11 @@ void hb_sheet_page_begin(hb_sheet_page_t *pg, lv_obj_t *parent, const char *crum
     /* Rounded down to the list's pitch, so no row is ever cut by the region's bottom edge - and measured from the top
      * padding, because the first row starts inside it: rounding the box alone left the last row two pixels short of it. */
     if (pg->body_h > (int16_t)(2 + sheet_pitch())) {
-        /* One row fewer than fits: the row that would end on the edge is the one the fold cuts on a panel whose face is
-         * taller than its cell, and a list that scrolls costs nothing by ending a row early. */
-        const int16_t rows_fit = (int16_t)(((pg->body_h - 2) / sheet_pitch()) - 1);
+        /* Every whole row the region can hold, and not one fewer. The `- 1` here gave up a row so a person could see
+         * there was more below; a ring that reaches the end and a scrollbar that says so do that job now, and the row it
+         * cost was a row a person could have been reading (D144). The remainder the rounding still throws away is
+         * reported by ./render budget's residual field, so a panel where it exceeds a row says so. */
+        const int16_t rows_fit = (int16_t)((pg->body_h - 2) / sheet_pitch());
         pg->body_h = (int16_t)(2 + (rows_fit > 0 ? rows_fit : 1) * sheet_pitch());
     }
     lv_obj_t *b = reuse ? s_sheet_body : lv_obj_create(page);
