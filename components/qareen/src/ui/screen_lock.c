@@ -233,13 +233,13 @@ static void build(lv_obj_t *parent, bool set_mode)
      */
     const int16_t chip_h = 0;
 
-    hb_sheet_head(parent, W, (int16_t)(chip_h + 3), "QAREEN > LOCK", set_mode ? "SET PIN" : "ENTER PIN", NULL, df);
+    hb_sheet_head(parent, W, (int16_t)(HB_STRIP_H + chip_h + 3), "QAREEN > LOCK", set_mode ? "SET PIN" : "ENTER PIN", NULL, df);
 
     /* Q712: the drawing's dashed rule band, with its two ends. A dashed border is not a thing LVGL draws, so the
      * band is a row of short segments on the top and bottom edges - which is what the drawing's dashes are - with the
      * two words inside it. The words are the drawing's own: this build does not enforce a PIN rule, and a page that
      * stayed silent about it would be the page pretending. */
-    int16_t band_y = (int16_t)(head_h + 12);
+    int16_t band_y = (int16_t)(HB_STRIP_H + head_h + 12);
     const int16_t band_h = 14;
     {
         const uint32_t ink = HB_C_LINE;
