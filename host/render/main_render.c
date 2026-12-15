@@ -224,6 +224,22 @@ static void collect_texts(lv_obj_t *o, FILE *j, int *count, int depth, lv_area_t
                 fprintf(j, "}");
             }
         }
+    else {
+        /* Q850: every object with a box gets a rect, not only a label. The walk above already visits all of them and this
+         * emission threw away everything that was not text, so no rectangle rule could see a panel, a rule, a dot or a
+         * white box - three of the day's two-things-in-one-space defects lived entirely in that blind spot. The label
+         * fields are untouched, so the existing checks keep filtering on them. */
+        const int32_t bw = (int32_t)(own.x2 - own.x1), bh = (int32_t)(own.y2 - own.y1);
+        if (bw > 0 && bh > 0 && !lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN)) {
+            fprintf(j, "%s{\"o\":1,\"x1\":%d,\"y1\":%d,\"x2\":%d,\"y2\":%d,"
+                       "\"px1\":%d,\"py1\":%d,\"px2\":%d,\"py2\":%d,\"psc\":%d}",
+                    (*count)++ ? "," : "",
+                    (int)own.x1, (int)own.y1, (int)own.x2, (int)own.y2,
+                    (int)parent_box.x1, (int)parent_box.y1, (int)parent_box.x2, (int)parent_box.y2,
+                    lv_obj_has_flag(parent, LV_OBJ_FLAG_SCROLLABLE) ? 1 : 0);
+        }
+    }
+
     }
     uint32_t n = lv_obj_get_child_count(o);
     for (uint32_t i = 0; i < n; i++)
