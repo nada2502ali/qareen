@@ -237,13 +237,16 @@ static void build(lv_obj_t *parent, bool set_mode)
      */
     const int16_t chip_h = 0;
 
-    hb_sheet_head(parent, W, (int16_t)(HB_STRIP_H + chip_h + 3), "QAREEN > LOCK", set_mode ? "SET PIN" : "ENTER PIN", NULL, df);
+    /* The parent is the card, and the card starts under the strip: this page's top is 0, not the strip's
+     * height. The card was the whole panel once, so every offset here carried the strip and the two numbers
+     * had to agree; the strip is not this page's to place. */
+    hb_sheet_head(parent, W, (int16_t)(chip_h + 3), "QAREEN > LOCK", set_mode ? "SET PIN" : "ENTER PIN", NULL, df);
 
     /* Q712: the drawing's dashed rule band, with its two ends. A dashed border is not a thing LVGL draws, so the
      * band is a row of short segments on the top and bottom edges - which is what the drawing's dashes are - with the
      * two words inside it. The words are the drawing's own: this build does not enforce a PIN rule, and a page that
      * stayed silent about it would be the page pretending. */
-    int16_t band_y = (int16_t)(HB_STRIP_H + head_h + 12);
+    int16_t band_y = (int16_t)(head_h + 12);
     const int16_t band_h = 14;
     {
         const uint32_t ink = HB_C_LINE;
@@ -372,10 +375,14 @@ static void build(lv_obj_t *parent, bool set_mode)
          * content, and it welded the verb onto an input that may have no turn ("TURN A DIGIT" on a keypad). */
     } else {
         /* Set mode is a different screen from the one the sheet draws, and it keeps the sentence that says what
-         * this PIN does and does not protect. Its box is two whole lines because the sentence wraps to two. */
+         * this PIN does and does not protect. Its box is the height the sentence takes, measured by the label
+         * itself: it was set to two whole lines on every panel because the sentence wraps to two on the narrow
+         * one, and on the panels where it fits one line the box claimed a line the page never drew - on the tall
+         * ones that extra line reached into the footer band, so the record had the sentence and the footer in the
+         * same pixels while the glass showed the sentence whole. */
         lv_obj_t *c = page_line(parent, "Four digits, entered twice. It locks this screen, not the flash.",
                                 HB_C_TXT2, sf, W, M, y);
-        lv_obj_set_height(c, (lv_coord_t)(2 * sf->line_height));
+        (void)c;
     }
 
     /* The footer: the hold says it does nothing here, the press is what sets a digit, the turn is what changes

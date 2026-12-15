@@ -2230,14 +2230,24 @@ void hb_ui_show_lock(bool set_mode)
     if (s_lock) { lv_obj_delete(s_lock); s_lock = NULL; }
     s_lock = lv_obj_create(s_root);
     lv_obj_remove_style_all(s_lock);
-    lv_obj_set_size(s_lock, lv_pct(100), lv_pct(100));
-    lv_obj_set_pos(s_lock, 0, 0);
+    /* The overlay covers the page column, not the panel. It used to be the whole screen, which put one object
+     * over the status strip and over s_content - the column every page lives in - so the overlap rule counted
+     * the strip's seven cells and every line of the card against two containers that draw nothing. The strip
+     * stays, because it is the shell's and it says LOCKED (Q712); the card starts under it, where the sheet
+     * draws it. */
+    lv_obj_set_pos(s_lock, 0, HB_STRIP_H);
+    lv_obj_set_size(s_lock, lv_pct(100),
+                    (lv_coord_t)(lv_display_get_vertical_resolution(NULL) - HB_STRIP_H));
     /* Every page, not only the launcher: the overlay has no background of its own, so whatever page
      * is up shows through the card. Opened from Settings it was the settings rows under the keypad -
      * a page a person who has not yet set a PIN should not be reading behind it. */
     hide_all_pages();
     /* Q706: the overlay has no background of its own, so a hosted page left on the screen would read through it. */
     hosted_end();
+    /* The column is empty while the card is up - every page in it was hidden on the line above - and a visible
+     * full-panel container with nothing in it is a second box drawn in the same pixels as the card. It is the
+     * shell's own state either way: page_show() decides the column's visibility again on the way out. */
+    if (s_content) lv_obj_add_flag(s_content, LV_OBJ_FLAG_HIDDEN);
     if (s_caps) lv_obj_add_flag(s_caps, LV_OBJ_FLAG_HIDDEN);
     /* Q712: the strip stays, and it says LOCKED. The sheet draws the lock under the shell's own strip with the word
      * where the scope sits; hiding the strip and drawing a chip in its place was a second strip. */
@@ -2251,6 +2261,12 @@ void hb_ui_show_lock(bool set_mode)
 void hb_ui_unlock_done(void)
 {
     if (s_lock) { lv_obj_delete(s_lock); s_lock = NULL; }
+    /* Every way out of the card comes through here: a PIN that verified, a PIN that was set, and the boot path's
+     * own entry. The column was hidden for the card, so it is shown again here rather than left to whichever page
+     * page_show() is about to draw - a page that is not the launcher wants the column visible, and a future exit
+     * that forgets its page_show() must not leave a person on a panel with nothing on it. page_show() still has
+     * the last word: it hides the column again for the launcher, which draws its own bands. */
+    if (s_content) lv_obj_clear_flag(s_content, LV_OBJ_FLAG_HIDDEN);
     if (s_bar) lv_obj_clear_flag(s_bar, LV_OBJ_FLAG_HIDDEN);
     if (s_lock_from_settings) {
         s_lock_from_settings = false;
