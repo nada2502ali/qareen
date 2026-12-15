@@ -1,0 +1,15 @@
+# The containment rule's exceptions: an ownership fact, one line each, "parent kind | child kind | why".
+#
+# A line says that this KIND of child is drawn outside this KIND of parent on purpose, and why - a focus ring drawn
+# inside the row it marks, a scrollbar inside the page it belongs to, the logo inside the head, a pill inside its
+# row. It is never a frame name: an exception keyed on a frame excuses the same defect on every other page that has
+# it, which is how a list of intended overlaps turns into a list of places not to look.
+#
+# The kinds are the record's own ("cls"): label, image, bar, arc, line, table, textarea, switch, roller, dropdown,
+# button, obj, or "frame" for an object whose parent is the screen. A reason under twelve characters is refused,
+# because an exception nobody can read is silence with a comment over it. Past thirty entries the checker stops and
+# says so: at that point the file is describing an overflow, not an ownership fact.
+#
+# Empty on the day the rule landed, and that is the measured answer rather than a placeholder: at f1a8c7c with the
+# container objects in the record, no object left a parent that could not reach it. An entry appears when a page
+# draws one on purpose, and each one is a sentence somebody had to write.

@@ -40,6 +40,7 @@ RULES = [
     "T11 no two drawn text boxes on one frame share pixels (Q457)",
     "T12 a frame whose storage is absent draws no FAT tag (Q455)",
     "T13 a cut label says how the page reaches the rest of it, and the baseline only shrinks (the cut-label row)",
+    "C1  every object with a box lies inside its parent's box (Q851)",
     "A4  a drawn string's measured width fits its box",
     "E1  every string the scene declares it must show is present",
     "E3  a row the page expects in full was shortened by the toolkit (Q233)",
@@ -54,6 +55,42 @@ RULES = [
 # landed the rule and checked in; it can only shrink. A new overflowing page is red the day it is written,
 # and an entry whose page has learned to reach its content must be deleted rather than left to rot.
 BASELINE = Path(__file__).resolve().parent / "layout-baseline.txt"
+
+# C1 (Q851): the containment rule's exceptions. One line each, "parent kind | child kind | why", and the why has
+# to be a reason a person can read. A line is an OWNERSHIP fact - "a focus ring is drawn inside the row it marks" -
+# and never a frame name: an exception keyed on a frame would excuse the same defect everywhere else it appears,
+# which is how an exception list stops being a list of intended overlaps and becomes a list of places not to look.
+# The cap is the owner's: past thirty entries the file is not describing ownership any more, it is describing a
+# layout that overflows, and that is a finding rather than a convention.
+EXCEPTIONS = Path(__file__).resolve().parent / "layout-exceptions.txt"
+EXCEPTION_CAP = 30
+
+# The three numbers every run reports, per frame: what the rule looked at, what it found, and how many findings an
+# ownership fact already accounted for. A rule that reports a violation count with no denominator is the number-
+# with-no-source this project keeps finding, so the object count travels with it.
+STATS = {"objects": 0, "violations": 0, "exceptions": 0}
+
+
+def load_exceptions():
+    """{(parent kind, child kind): reason}, refusing a line that is not an ownership fact."""
+    out = {}
+    try:
+        lines = EXCEPTIONS.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return out
+    for n, line in enumerate(lines, 1):
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = [x.strip() for x in line.split("|")]
+        if len(parts) != 3 or not all(parts) or len(parts[2]) < 12:
+            raise SystemExit("check_layout: %s line %d is not 'parent kind | child kind | why': %r"
+                             % (EXCEPTIONS.name, n, line))
+        out[(parts[0], parts[1])] = parts[2]
+    if len(out) > EXCEPTION_CAP:
+        raise SystemExit("check_layout: %s has %d entries, past the cap of %d - the list is describing an overflow, "
+                         "not an ownership fact" % (EXCEPTIONS.name, len(out), EXCEPTION_CAP))
+    return out
 
 
 def baseline_key(d, name, t):
@@ -118,6 +155,12 @@ def label_matches(have, want):
     if have.endswith("...") or have.endswith("\u2026"):
         return want.startswith(have[:-3].rstrip())
     return False
+
+
+# The negatives whose planted defect is a true finding under a second rule as well, and which rule. Kept to the
+# rules that are deliberately about the same shape at two scopes: T2 (a label outside a parent that cannot scroll)
+# and T13 (a cut label nothing reaches) both plant a box outside its parent, which is what C1 is about.
+ALLOWED_EXTRA = {"T2": {"C1"}, "T13": {"C1"}}
 
 
 def selftest():
@@ -199,9 +242,10 @@ def selftest():
     neg["T9"] = d
     # Q451 closed: a fail frame whose copy promises a device that goes on, against a record that says it stops.
     d = base(); d["continues"] = False
-    d["texts"].append({"t": "FAIL", "v": 1, "x1": 0, "y1": 0, "x2": 10, "y2": 10, "lh": 15, "vy1": 0, "vy2": 10})
+    d["texts"].append({"t": "FAIL", "v": 1, "x1": 0, "y1": 0, "x2": 10, "y2": 10, "lh": 15, "vy1": 0, "vy2": 10,
+                       "px1": 0, "py1": 0, "px2": 319, "py2": 239, "psc": 0, "pd": 0})
     d["texts"].append({"t": "launcher opens next", "v": 1, "x1": 0, "y1": 20, "x2": 10, "y2": 30, "lh": 15,
-                       "vy1": 20, "vy2": 30})
+                       "vy1": 20, "vy2": 30, "px1": 0, "py1": 0, "px2": 319, "py2": 239, "psc": 0, "pd": 0})
     neg["T10"] = d
     # Q457: a frame that passes every other rule with one string drawn over another.
     d = base()
@@ -242,6 +286,12 @@ def selftest():
                        "y2": 74, "tw": 190, "lm": 1, "sh": 14, "lh": 14, "v": 1, "sc": 1, "miss": 0,
                        "px1": 0, "py1": 32, "px2": 319, "py2": 200, "psc": 0, "vy1": 60, "vy2": 74})
     neg["E6"] = d
+    # Q851: one object whose box leaves its parent, in a parent that cannot travel to it.
+    d = base()
+    d["texts"].append({"o": 1, "x1": 0, "y1": 100, "x2": 50, "y2": 220, "v": 1,
+                       "px1": 0, "py1": 32, "px2": 319, "py2": 200, "psc": 0,
+                       "st": 0, "sb": 0, "sl": 0, "sr": 0, "pd": 15, "pi": -1, "cls": "obj"})
+    neg["C1"] = d
     d = base()
     neg["B1"] = d       # checked against a board with no manifest, below
     d = base(); d["w"] = 100; d["h"] = 100
@@ -262,7 +312,11 @@ def selftest():
         board = "no-such-board" if want == "B1" else "t-deck"
         fired = [line.split(": ")[1] for line in check_frame(d, "neg-" + want, board)]
         case(want in fired, "the negative for %s fired %s" % (want, sorted(set(fired)) or "nothing"))
-        extra = sorted(set(fired) - {want})
+        # Two rules can be about the same rectangle: T2 is "a label outside a parent that cannot scroll" and C1 is
+        # "any object outside a parent that cannot travel to it", so a planted label outside its parent is a true
+        # finding under both. That is not a negative firing everything - it is the text rule and the object rule
+        # agreeing about the one case where they overlap, and both are named rather than one being excused.
+        extra = sorted(set(fired) - {want} - ALLOWED_EXTRA.get(want, set()))
         case(not extra, "the negative for %s also fired %s" % (want, extra))
 
     print("check_layout selftest: %d matcher cases, %d rules declared, %d emitted, %d negatives, %d failed"
@@ -281,6 +335,7 @@ def fail(out, name, kind, detail):
 
 def check_frame(d, name, board):
     """Every rule below, over one parsed layout record. Returns the failures."""
+    STATS["objects"] = STATS["violations"] = STATS["exceptions"] = 0
     W, H = int(d["w"]), int(d["h"])
     texts = d.get("texts") or []
 
@@ -405,6 +460,12 @@ def check_frame(d, name, board):
                      f"the report names board {rep!r} and the sweep asked for {board!r}")
 
     for t in texts:
+        # T1, T2, T3, T4, T5 and A4 are TEXT rules and they say so in their own names - "no text box", "no label",
+        # "a drawn string". They were written when the record held labels and nothing else, and the container
+        # objects Q851 put in it are not text: a footer cell that ends on the frame's last row is the panel edge,
+        # not a cut line. C1 below is the rule that reads every object, so these keep their own subject.
+        if t.get("o"):
+            continue
         s = (t.get("t") or "")[:24]
         x1, y1, x2, y2 = t["x1"], t["y1"], t["x2"], t["y2"]
         lh = t.get("lh") or 0
@@ -629,6 +690,50 @@ def check_frame(d, name, board):
                  "'%s' is in the baseline but this page now draws it whole - delete the entry"
                  % k[len(prefix):][:24])
 
+    # C1 (Q851): containment, over every object the record carries and not only the labels.
+    #
+    # The rule the owner set: for every object with a box, the box lies inside its parent's box. Three outcomes.
+    # Inside, fine. Outside where the parent can travel far enough to bring it back, fine - that is the scroll,
+    # and the number it is measured against is the parent's own (lv_obj_get_scroll_*, read at the parent, not
+    # reconstructed from the children's boxes). Outside otherwise, a violation, with the pixels it is out by.
+    #
+    # What makes this different from T2, which has said something like it since the first sweep: T2 reads labels
+    # and stops at any ancestor that scrolls, and it asks a question about text being cut. This reads containers -
+    # the panel, the band, the rule, the dot, the ring - which is the half of the class no text rule could see,
+    # and it asks whether the box is inside its parent at all.
+    DIR_LEFT, DIR_RIGHT, DIR_TOP, DIR_BOTTOM = 0x01, 0x02, 0x04, 0x08
+    exc = load_exceptions()
+    for t in texts:
+        STATS["objects"] += 1
+        x1, y1, x2, y2 = int(t["x1"]), int(t["y1"]), int(t["x2"]), int(t["y2"])
+        px1, py1, px2, py2 = int(t["px1"]), int(t["py1"]), int(t["px2"]), int(t["py2"])
+        if x1 >= px1 and y1 >= py1 and x2 <= px2 and y2 <= py2:
+            continue
+        pd = int(t.get("pd") or 0)
+        reachable = True
+        if x2 > px2 and not ((pd & DIR_RIGHT) and int(t.get("sr") or 0) >= x2 - px2):
+            reachable = False
+        if x1 < px1 and not ((pd & DIR_LEFT) and int(t.get("sl") or 0) >= px1 - x1):
+            reachable = False
+        if y2 > py2 and not ((pd & DIR_BOTTOM) and int(t.get("sb") or 0) >= y2 - py2):
+            reachable = False
+        if y1 < py1 and not ((pd & DIR_TOP) and int(t.get("st") or 0) >= py1 - y1):
+            reachable = False
+        if reachable:
+            continue
+        pi = t.get("pi")
+        pk = "frame" if pi in (None, -1) else (texts[int(pi)].get("cls") or "?")
+        ck = t.get("cls") or "?"
+        if (pk, ck) in exc:
+            STATS["exceptions"] += 1
+            continue
+        STATS["violations"] += 1
+        over = max(px1 - x1, py1 - y1, x2 - px2, y2 - py2)
+        child = (t.get("t") or "").strip()[:28] or ck
+        fail(out, name, "C1",
+             "%s '%s' %d,%d-%d,%d leaves its parent (%s %d,%d-%d,%d) by %dpx and the parent cannot travel there"
+             % (ck, child, x1, y1, x2, y2, pk, px1, py1, px2, py2, over))
+
     return out
 
 
@@ -665,6 +770,11 @@ def main():
         return 0
 
     out = check_frame(d, name, board)
+    # The three numbers, on every frame, pass or fail: what the containment rule looked at, what it found, and how
+    # many findings an ownership fact accounted for. The sweep sums them into its own line, so a run that checked
+    # no objects cannot read as a run that found nothing.
+    print("C: %d objects, %d violations, %d exceptions"
+          % (STATS["objects"], STATS["violations"], STATS["exceptions"]))
     if out:
         print(f"{name}: FAIL: {len(out)} violation(s)")
         for line in out[:20]:

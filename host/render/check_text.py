@@ -60,6 +60,10 @@ def check(layout, board=None):
     notes = []
     below = []
     for t in lay["texts"]:
+        # Q851: the record now carries containers as well as labels, and a container has no text to set in a face.
+        # This check is about the strings on the glass, so it reads the entries that have one.
+        if t.get("o"):
+            continue
         if not t.get("v"):
             continue
         s = t["t"]

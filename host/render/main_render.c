@@ -128,8 +128,28 @@ static const char *reach_override(void)
     return (r && r[0]) ? r : NULL;
 }
 
+/* What kind of object this is, by name. The containment rule has to say WHICH thing left its parent, and a box
+ * with no name is a coordinate nobody can act on - "object 12 overflowed object 7" is not a finding. The class is
+ * asked through lv_obj_check_type, which is public and walks the real class chain, so a widget derived from
+ * lv_obj answers "obj" rather than a name this file invented for it. */
+static const char *obj_kind(lv_obj_t *o)
+{
+    if (lv_obj_check_type(o, &lv_label_class))    return "label";
+    if (lv_obj_check_type(o, &lv_image_class))    return "image";
+    if (lv_obj_check_type(o, &lv_bar_class))      return "bar";
+    if (lv_obj_check_type(o, &lv_arc_class))      return "arc";
+    if (lv_obj_check_type(o, &lv_line_class))     return "line";
+    if (lv_obj_check_type(o, &lv_table_class))    return "table";
+    if (lv_obj_check_type(o, &lv_textarea_class)) return "textarea";
+    if (lv_obj_check_type(o, &lv_switch_class))   return "switch";
+    if (lv_obj_check_type(o, &lv_roller_class))   return "roller";
+    if (lv_obj_check_type(o, &lv_dropdown_class)) return "dropdown";
+    if (lv_obj_check_type(o, &lv_button_class))   return "button";
+    return "obj";
+}
+
 static void collect_texts(lv_obj_t *o, FILE *j, int *count, int depth, lv_area_t clip,
-                          int scroll_mask, lv_area_t parent_box, lv_obj_t *parent)
+                          int scroll_mask, lv_area_t parent_box, lv_obj_t *parent, int parent_index)
 {
     if (!o || depth > 8) return;
     // Visibility is inherited: a label inside a hidden chip is not on the screen,
@@ -158,6 +178,20 @@ static void collect_texts(lv_obj_t *o, FILE *j, int *count, int depth, lv_area_t
     const int scrolls = scroll_mask ||
                         (lv_obj_has_flag(o, LV_OBJ_FLAG_SCROLLABLE) &&
                          (lv_obj_get_scroll_dir(o) & LV_DIR_VER));
+    /* Q851: the parent's own scroll range, read from the parent, for the containment rule. An object that leaves
+     * its parent's box is reachable only if the parent can travel far enough to bring it back, and "far enough" is
+     * a number the parent owns - lv_obj_get_scroll_top/bottom/left/right, the same numbers LVGL's own scrollbar
+     * rule reads. Reconstructing it from the children's boxes is the sum D145 forbids, and it was wrong the first
+     * time this was asked: a region that scrolls is not a region whose children are inside it. */
+    const int p_st = parent ? (int)lv_obj_get_scroll_top(parent)    : 0;
+    const int p_sb = parent ? (int)lv_obj_get_scroll_bottom(parent) : 0;
+    const int p_sl = parent ? (int)lv_obj_get_scroll_left(parent)   : 0;
+    const int p_sr = parent ? (int)lv_obj_get_scroll_right(parent)  : 0;
+    const int p_d  = parent ? (int)lv_obj_get_scroll_dir(parent)    : 0;
+    /* The entry this object will occupy if it emits one. A child names its nearest emitted ancestor, so a rule can
+     * print the parent's kind and box beside the child's rather than leaving a bare rectangle. */
+    const int my_index = *count;
+    int child_parent_index = parent_index;
     if (lv_obj_check_type(o, &lv_label_class)) {
         const char *t = lv_label_get_text(o);
         lv_area_t a;
@@ -197,7 +231,8 @@ static void collect_texts(lv_obj_t *o, FILE *j, int *count, int depth, lv_area_t
                              lm == LV_LABEL_LONG_SCROLL_CIRCULAR) && tw_px > box_px + 1;
             fprintf(j, "\",\"tr\":%d,\"x1\":%d,\"y1\":%d,\"x2\":%d,\"y2\":%d,\"v\":%d,"
                        "\"tw\":%d,\"lm\":%d,\"sh\":%d,\"sc\":%d,\"px1\":%d,\"py1\":%d,\"px2\":%d,\"py2\":%d,\"psc\":%d,\"miss\":%u,"
-                       "\"lh\":%d,\"vy1\":%d,\"vy2\":%d,\"st\":%d,\"sb\":%d,\"reach\":\"%s\"",
+                       "\"lh\":%d,\"vy1\":%d,\"vy2\":%d,\"st\":%d,\"sb\":%d,\"sl\":%d,\"sr\":%d,\"pd\":%d,"
+                       "\"pi\":%d,\"cls\":\"%s\",\"reach\":\"%s\"",
                     cut, (int)a.x1, (int)a.y1, (int)a.x2, (int)a.y2, whole ? 1 : 0,
                     tw_px, (int)lm, (int)lv_obj_get_self_height(o),
                     scrolls ? 1 : 0,
@@ -205,11 +240,13 @@ static void collect_texts(lv_obj_t *o, FILE *j, int *count, int depth, lv_area_t
                     lv_obj_has_flag(parent, LV_OBJ_FLAG_SCROLLABLE) ? 1 : 0,
                     (unsigned)hb_text_first_missing(f, t),
                     f ? (int)f->line_height : 0, (int)vis.y1, (int)vis.y2,
-                    /* The two numbers LVGL's own scrollbar rule reads (lv_obj_scroll.c:480). reach above is a
+                    /* The numbers LVGL's own scrollbar rule reads (lv_obj_scroll.c:480). reach above is a
                      * geometric claim; these say whether the renderer agrees there is anything to scroll. */
-                    (int)lv_obj_get_scroll_top(parent), (int)lv_obj_get_scroll_bottom(parent),
+                    p_st, p_sb, p_sl, p_sr, p_d,
+                    parent_index, obj_kind(o),
                     reach_override() ? reach_override()
                                      : ((whole || !scrolls || vis.y2 >= own.y2) ? "none" : "scroll"));
+            child_parent_index = my_index;
             const char *src = hb_app_row_label_src(o);
             if (src && src[0]) {
                 fprintf(j, ",\"src\":\"");
@@ -224,26 +261,31 @@ static void collect_texts(lv_obj_t *o, FILE *j, int *count, int depth, lv_area_t
                 fprintf(j, "}");
             }
         }
+    }
     else {
-        /* Q850: every object with a box gets a rect, not only a label. The walk above already visits all of them and this
-         * emission threw away everything that was not text, so no rectangle rule could see a panel, a rule, a dot or a
-         * white box - three of the day's two-things-in-one-space defects lived entirely in that blind spot. The label
-         * fields are untouched, so the existing checks keep filtering on them. */
+        /* Q850, as it should have been written. The emission landed on 2026-12-15 with its else bound to the INNER
+         * test - "this label has text" - so it fired for an empty label and never for a container: every frame's
+         * container objects were still thrown away, and the sweep was green because the rule that would have read
+         * them had not been written yet. Measured before the fix: 24 entries carrying "o" across 315 frames, every
+         * one of them an empty label, and no panel, band, dot or rule in any record. Now the else belongs to the
+         * class test, and an empty label emits nothing because it draws nothing. */
         const int32_t bw = (int32_t)(own.x2 - own.x1), bh = (int32_t)(own.y2 - own.y1);
-        if (bw > 0 && bh > 0 && !lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN)) {
-            fprintf(j, "%s{\"o\":1,\"x1\":%d,\"y1\":%d,\"x2\":%d,\"y2\":%d,"
-                       "\"px1\":%d,\"py1\":%d,\"px2\":%d,\"py2\":%d,\"psc\":%d}",
+        if (bw > 0 && bh > 0) {
+            fprintf(j, "%s{\"o\":1,\"x1\":%d,\"y1\":%d,\"x2\":%d,\"y2\":%d,\"v\":%d,"
+                       "\"px1\":%d,\"py1\":%d,\"px2\":%d,\"py2\":%d,\"psc\":%d,"
+                       "\"st\":%d,\"sb\":%d,\"sl\":%d,\"sr\":%d,\"pd\":%d,\"pi\":%d,\"cls\":\"%s\"}",
                     (*count)++ ? "," : "",
-                    (int)own.x1, (int)own.y1, (int)own.x2, (int)own.y2,
+                    (int)own.x1, (int)own.y1, (int)own.x2, (int)own.y2, whole ? 1 : 0,
                     (int)parent_box.x1, (int)parent_box.y1, (int)parent_box.x2, (int)parent_box.y2,
-                    lv_obj_has_flag(parent, LV_OBJ_FLAG_SCROLLABLE) ? 1 : 0);
+                    lv_obj_has_flag(parent, LV_OBJ_FLAG_SCROLLABLE) ? 1 : 0,
+                    p_st, p_sb, p_sl, p_sr, p_d, parent_index, obj_kind(o));
+            child_parent_index = my_index;
         }
     }
 
-    }
     uint32_t n = lv_obj_get_child_count(o);
     for (uint32_t i = 0; i < n; i++)
-        collect_texts(lv_obj_get_child(o, i), j, count, depth + 1, vis, scrolls, own, o);
+        collect_texts(lv_obj_get_child(o, i), j, count, depth + 1, vis, scrolls, own, o, child_parent_index);
 }
 
 // What each page must be able to say, declared beside the frame it belongs to.
@@ -1324,7 +1366,7 @@ static void dump(const char *name)
         lv_area_t screen = { 0, 0, (lv_coord_t)(W - 1), (lv_coord_t)(H - 1) };
         lv_area_t screen_box;
         lv_obj_get_coords(lv_screen_active(), &screen_box);
-        collect_texts(lv_screen_active(), j, &tn, 0, screen, 0, screen_box, lv_screen_active());
+        collect_texts(lv_screen_active(), j, &tn, 0, screen, 0, screen_box, lv_screen_active(), -1);
         fprintf(j, "],\"axes\":\"");
         json_esc(j, hb_ui_app_axes_want());
         /* Q629 (closed): the scope slot's own word. The slot means what the box may touch, and a

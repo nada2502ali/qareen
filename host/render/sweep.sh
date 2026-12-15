@@ -128,6 +128,15 @@ check() { # check <label> <layout> <ppm>
   if ! python3 check_layout.py --board "$BOARD_ID" "$2" "$3" > /tmp/chk.out 2>&1; then
     fail=$((fail+1)); echo "FAIL $1"; sed -n '1,4p' /tmp/chk.out
   fi
+  # Q851: the containment rule's three numbers, summed across the frames rather than printed 350 times. A rule that
+  # reports what it found without what it looked at is the number-with-no-denominator this tree keeps finding, and
+  # a run that checked zero objects has to read as that rather than as a clean frame.
+  c_o=$(sed -n 's/^C: \([0-9]*\) objects,.*/\1/p' /tmp/chk.out | tail -1)
+  c_v=$(sed -n 's/^C: [0-9]* objects, \([0-9]*\) violations,.*/\1/p' /tmp/chk.out | tail -1)
+  c_e=$(sed -n 's/^C: .*\([0-9]*\) exceptions$/\1/p' /tmp/chk.out | tail -1)
+  c_objects=$((c_objects + ${c_o:-0}))
+  c_violations=$((c_violations + ${c_v:-0}))
+  c_exceptions=$((c_exceptions + ${c_e:-0}))
 }
 
 # Q232: a manifest with no panel size cannot be rendered, and the harness used to answer such a board
@@ -135,6 +144,7 @@ check() { # check <label> <layout> <ppm>
 # It is skipped out loud, counted, and named in the pass line, because a board nobody rendered must not
 # look like a board that passed.
 skipped=""
+c_objects=0; c_violations=0; c_exceptions=0
 for b in $BOARDS; do
   # One directory per board, kept after the loop ends: every checker that reads frames reads the set of
   # them, so a checker run after the sweep can no longer see only the board that happened to be last.
@@ -674,6 +684,14 @@ echo "sweep: baseline entries remaining: $base_left"
 utf8_note=""
 if [ "$utf8_skipped" -gt 0 ]; then
   utf8_note=" (utf8 check not run on $utf8_skipped board(s) - the config file it reads is not in this tree)"
+fi
+# Q851: the containment rule's line, beside the frame count rather than folded into it. The denominator is the
+# objects, because "0 violations" over no objects is the clean report this sweep exists to refuse.
+if [ "$c_objects" -eq 0 ]; then
+  echo "FAIL: the containment rule checked no object, so it asserted nothing"
+  fail=$((fail+1))
+else
+  echo "sweep: containment: $c_objects object(s) checked, $c_violations violation(s), $c_exceptions exception(s) applied"
 fi
 echo "sweep: $n frames, $fail failed${skipped:+ (skipped:$skipped - no panel size in the manifest)}${utf8_note} (render built $(date -r "$RENDER" '+%Y-%m-%dT%H:%M:%S'), newest source ${NEWEST:-none})"
 [ "$xfail" -eq 0 ] || echo "sweep: $xfail time check(s) failed"

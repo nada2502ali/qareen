@@ -30,6 +30,8 @@ def listrows(d):
     a page that was right."""
     out = []
     for t in rows(d):
+        if t.get("o"):
+            continue          # Q851: a container is page furniture, not a row
         txt = t["t"]
         if t.get("src") or txt.endswith("shown") or txt in ("This folder", "Subfolder"):
             out.append(t)

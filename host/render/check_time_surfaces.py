@@ -59,6 +59,8 @@ def strip_label(d):
     marker. The band is what the layout says it is, not a number guessed here."""
     band = d.get("status_h", 32)
     for t in d["texts"]:
+        if t.get("o"):
+            continue          # Q851: a container carries no text, and the strip's clock is a label
         if t["y2"] <= band and (TIME.match(t["t"]) or MARKER.match(t["t"])):
             return t
     return None
@@ -66,7 +68,7 @@ def strip_label(d):
 
 def clock_row(d):
     """The value drawn beside the settings row whose label is 'Clock'."""
-    key = next((t for t in d["texts"] if t["t"] == "Clock"), None)
+    key = next((t for t in d["texts"] if not t.get("o") and t["t"] == "Clock"), None)
     if key is None:
         return None
     for t in d["texts"]:
@@ -92,7 +94,8 @@ def main():
         d, err = frame(render, board, outdir, snp=False)
         if d is None:
             print("FAIL %s: %s" % (board, err)); fails += 1; continue
-        drawn = [(t["t"], t["x1"], t["y1"]) for t in d["texts"] if TIME.match(t["t"])]
+        # Q851: the record carries containers as well as labels now; only a label can draw a time.
+        drawn = [(t["t"], t["x1"], t["y1"]) for t in d["texts"] if not t.get("o") and TIME.match(t.get("t") or "")]
         if drawn:
             print("FAIL %s unsynced: a time is drawn where the device has none: %s" %
                   (board, ", ".join("%r at %d,%d" % x for x in drawn)))
