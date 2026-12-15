@@ -558,7 +558,6 @@ void hb_screen_boot_build(lv_obj_t *parent)
     const int band_h = lh_xs + 3;
     const int band_y = rule_y + 6;
     const int band_w = (int)lv_display_get_horizontal_resolution(lv_obj_get_display(parent)) - 2 * m;
-    const int band_txt_y = band_y + (band_h - lh_xs + 1) / 2;
     s_mark_fail = hb_logo(parent, mark_px, HB_C_TXT, HB_C_TXT);
     if (s_mark_fail) lv_obj_align(s_mark_fail, LV_ALIGN_TOP_LEFT, m, y);
     s_fail_band = lv_obj_create(parent);
@@ -569,10 +568,15 @@ void hb_screen_boot_build(lv_obj_t *parent)
     lv_obj_align(s_fail_band, LV_ALIGN_TOP_LEFT, m, band_y);
     /* The step name and FAIL are the band's own text, in paper on the alert fill, at the same inset from each end,
      * so the band reads as one row and not as a label with a word near it. */
-    s_fail_step = hb_label(parent, "", HB_C_BG, fonts->f_xs);
-    lv_obj_align(s_fail_step, LV_ALIGN_TOP_LEFT, m + 4, band_txt_y);
-    s_fail_tag = hb_label(parent, "FAIL", HB_C_BG, fonts->f_xs);
-    lv_obj_align(s_fail_tag, LV_ALIGN_TOP_RIGHT, -(m + 4), band_txt_y);
+    /* The band's two words are the band's own children, not two labels placed over it from the page. They were
+     * siblings of the fill they sit on, so the record had the band and each word in the same pixels - the same
+     * shape as a label over a row it does not belong to. Their offsets are the band's own inset, so the glass is
+     * unchanged: 4 px from each end, and the same half-leading inside the fill. */
+    const int band_inset_y = (band_h - lh_xs + 1) / 2;
+    s_fail_step = hb_label(s_fail_band, "", HB_C_BG, fonts->f_xs);
+    lv_obj_align(s_fail_step, LV_ALIGN_TOP_LEFT, 4, band_inset_y);
+    s_fail_tag = hb_label(s_fail_band, "FAIL", HB_C_BG, fonts->f_xs);
+    lv_obj_align(s_fail_tag, LV_ALIGN_TOP_RIGHT, -4, band_inset_y);
     /* Line 1 in dim says what the failure means, line 2 in ink says what to do. */
     const int l1_y = band_y + band_h + 4;
     s_fail_l1 = hb_label(parent, "", HB_C_TXT2, fonts->f_xs);
