@@ -280,6 +280,13 @@ void hb_screen_settings_build(lv_obj_t *parent)
     s_focus_n = 0;
 
     hb_sheet_page_t pg;
+    /* D146: the notice is built before the page so the page can give it a row, and the row is the band's own height
+     * rather than a constant that has to keep agreeing with it. A page with nothing to say reserves nothing. */
+    {
+        const bool has_notice0 = s_refuse[0] != 0;
+        hb_ui_settings_notice(has_notice0 ? s_refuse : NULL, (s_refuse_short[0] ? s_refuse_short : NULL));
+        hb_sheet_page_reserve(hb_ui_settings_notice_height());
+    }
     hb_sheet_page_begin(&pg, parent, "QAREEN > SYSTEM > SETTINGS", "SETTINGS", NULL);
     lv_obj_t *body = pg.body;
     /* Q834: the refusal is the pinned strip above the scroller, so it is on the glass wherever the page has been
@@ -421,12 +428,11 @@ void hb_screen_settings_build(lv_obj_t *parent)
         /* D145: the band is the face the notice draws plus its padding, measured from that face, not a constant chosen
          * on a panel-size rule. The constant left the sentence clipped by the band on the 135 px panel - an orange strip
          * with a word in it that reads as a designed banner rather than as a defect. */
-        const lv_font_t *nf = hb_font_for_cell(5);
-        const int notice_band = !has_notice ? 0 : (int)(nf->line_height + 6);
-        if (notice_band > 0) {
-            lv_obj_set_y(body, lv_obj_get_y(body) + notice_band);
-            lv_obj_set_height(body, lv_obj_get_height(body) - notice_band);
-        }
-        hb_ui_settings_notice_at(body, has_notice ? s_refuse : NULL, (s_refuse_short[0] ? s_refuse_short : NULL), notice_band);
+        /* D146: the body gives up the band's own height, read from the band after it is built - not a sum that has to
+         * keep agreeing with the padding and the face the band draws with. */
+        /* D146: the row was taken by the page, so there is nothing to take out of the body here - the body already
+         * starts where the band's row ends and its height is still whole rows. The band is placed in its row. */
+        hb_ui_settings_notice_at(body, has_notice ? s_refuse : NULL, (s_refuse_short[0] ? s_refuse_short : NULL),
+                                 hb_ui_settings_notice_height());
     }
 }

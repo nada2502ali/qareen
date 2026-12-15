@@ -4489,3 +4489,43 @@ This half of the class cannot be seen by a rectangle check: nothing is drawn twi
 in the wrong amount of space. The other half - objects drawn in the same pixels - is checked by
 generalising T11 from text-against-text to any two drawn rectangles, with exceptions declared as
 ownership ("this rect is inside that one") rather than as per-frame skips.
+
+## D146 - the band between the head and the body is a row of the page, and its height is its own
+
+Decided 2026-12-15, after C1's first run found the notice band 2 px outside the content area it belongs to on
+the frame that had never been in a sweep (`07-settings-refused`, cardputer): the band was `0,32-239,42` and its
+parent `0,34-239,134`.
+
+Three attempts, and the first two are the reason the third is structural rather than a fourth constant.
+
+1. **Reserve the band's own height, placement unchanged** (the page gave up `face + 6` = 13 px while the band drew
+   `face + 2 x pad` = 11). Measured: the band went from 2 px outside to **4 px outside**. Reading one of the two
+   numbers correctly moved the defect rather than removing it.
+2. **Place the band at the top of the container it is inside, and reserve its height.** Cardputer went green and
+   t-embed went red: the band landed at y34 and drew over the page title - `T11: 'refused: this device cou
+   x4-165 y38-44 and SETTINGS x27-164 y31-41 draw in the same pixels` - because on that board the head sits above
+   the content area's top edge. The container was not the page.
+3. **The row.** The band is a child of the page host (the body's parent, the box that holds the head and the body),
+   the page reserves a row between the head and the body, and that row is taken out of the page's height **before**
+   the body is rounded to whole rows.
+
+What that fixes, in one change and with one owner each:
+
+- **Placement** reads the container the band is drawn in - the page host - instead of an anchor computed from the
+  body, so the band is inside the box that holds it on both boards.
+- **Size** reads the band (`hb_ui_settings_notice_height()`), not a sum that has to keep agreeing with the face and
+  the padding the band draws with.
+- **The fold** reads the row: the body's height is rounded to whole rows after the row is taken, so the notice state
+  no longer ends on 2 px of a 7 px line (the T3 sliver the first notice frame reported). Taking the reserve out of
+  the body afterwards could never have done this: the rounding had already happened.
+- **D144 rule 1 still holds**: with nothing to say the row is zero and the body takes the space.
+
+The general sentence, which is D145's third form with a fourth instance behind it: **a band whose position is
+computed from one component and whose size is computed from another has two owners, and reading either one
+correctly does not place it.** The placement has to read the container, the size has to read the band, and the
+space between them has to be taken before the layout that rounds it.
+
+Measured after: cardputer and t-embed notice frames both clean (C1 0 violations, no T3, no T11, no T13), the sweep
+at 355 frames with 20 failed - all 20 the glyph in its row (Q851's finding), none of them the notice - and
+`07-settings.ppm` byte-identical to before the change on both boards (`f1173b23...`, `fefd894a...`), so a page with
+no notice is the picture it was.

@@ -2094,7 +2094,11 @@ void hb_ui_settings_notice(const char *text, const char *short_text)
     }
     const bool short_panel = lv_obj_get_height(s_content) > 0 && lv_obj_get_height(s_content) < 160;
     if (s_notice == NULL) {
-        s_notice = lv_obj_create(s_content);
+        /* D146: the band belongs to the page, not to the shell column the page sits in. s_content starts below the
+         * strip and above the page's head, so a band parented to it can only be placed either outside its own parent
+         * (the 2 px C1 reported) or on top of the head (the title collision the second attempt produced). The page
+         * host - the body's own parent - is the box that actually holds the head, the body and now the band. */
+        s_notice = lv_obj_create(lv_obj_get_parent(s_content));
         lv_obj_remove_style_all(s_notice);
         lv_obj_set_width(s_notice, lv_pct(100));
         lv_obj_set_style_bg_color(s_notice, hb_hex(HB_C_WARN), 0);
@@ -2138,6 +2142,15 @@ const char *hb_ui_settings_notice_text(void)
     return s_notice_label ? lv_label_get_text(s_notice_label) : NULL;
 }
 #endif
+
+/* D146: how tall the band is, asked of the band. The page reserves exactly this many pixels for it, so the two numbers
+ * cannot disagree. They did on the 135 px panel: the page reserved the face plus six (13) while the band drew the face
+ * plus its two-pixel padding (11). */
+int hb_ui_settings_notice_height(void)
+{
+    if (!s_notice || lv_obj_has_flag(s_notice, LV_OBJ_FLAG_HIDDEN)) return 0;
+    return (int)lv_obj_get_height(s_notice);
+}
 
 void hb_ui_settings_notice_at(lv_obj_t *anchor_obj, const char *text, const char *short_text, int band_h)
 {

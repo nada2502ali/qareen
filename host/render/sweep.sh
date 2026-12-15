@@ -242,11 +242,10 @@ for b in $BOARDS; do
   if [ ! -e "$BO/07-settings-refused.layout" ]; then
     echo "FAIL $b: the notice state wrote no frame"; fail=$((fail+1))
   else
-    # The frame is in this board's directory and this script checked it, so it belongs in the list of frames the
-    # renderer wrote - that list is what the count at the end of the board compares against, and a frame that is
-    # checked but not listed makes the two disagree.
+    # The frame is in this board's directory, so the loop below checks it with every other frame - and it belongs in
+    # the list of frames the renderer wrote, because that list is what the board's count is compared against. Adding it
+    # there and checking it here too would count one frame twice, which is how this line first read 59 against 58.
     grep -qx "07-settings-refused" "$BO"/frames.txt 2>/dev/null || echo "07-settings-refused" >> "$BO"/frames.txt
-    check "$b 07-settings-refused" "$BO/07-settings-refused.layout" "$BO/07-settings-refused.ppm"
   fi
   # Q780: the mission first page is the page a person opens to see whether their device checked itself, and it draws one
   # sentence in each trust state - the unprovisioned one, or the key the device trusts. The board above was provisioned,

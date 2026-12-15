@@ -641,6 +641,8 @@ static lv_obj_t *s_sheet_page;
 static lv_obj_t *s_sheet_parent;
 static lv_obj_t *s_sheet_body;
 static int32_t s_sheet_scroll;   /* the page the template is drawing into, so a rebuild replaces it rather than stacking */
+/* D146: the height of the row between the head and the body, set by a page that has something to put in it. */
+static int s_sheet_reserve;
 
 /* The list's pitch: every row and every section is this tall, and the body region is a whole number of them. The drawing's
  * list is a column of equal rows, and a region that ends mid-row draws a line of text cut in half at the fold - which is
@@ -658,6 +660,11 @@ static int16_t sheet_pitch(void) { return (int16_t)(sheet_row_h() + 2); }
 static void sheet_page_deleted_cb(lv_event_t *e)
 {
     if (lv_event_get_target(e) == s_sheet_page) { s_sheet_page = NULL; s_sheet_parent = NULL; s_sheet_body = NULL; }
+}
+
+void hb_sheet_page_reserve(int h)
+{
+    s_sheet_reserve = h > 0 ? h : 0;
 }
 
 void hb_sheet_page_begin(hb_sheet_page_t *pg, lv_obj_t *parent, const char *crumb, const char *title, const char *pos)
@@ -703,7 +710,14 @@ void hb_sheet_page_begin(hb_sheet_page_t *pg, lv_obj_t *parent, const char *crum
     const int16_t head_h = (int16_t)hb_sheet_head_h(), foot_h = (int16_t)hb_sheet_foot_h();
     s_sheet_w = W;
     hb_sheet_head(page, W, 1, crumb, title, pos, df);
-    const int16_t top = (int16_t)(head_h + 1);
+    /* D146: the notice band's row, between the head and the body. It is taken out of the page's height BEFORE the body
+     * is rounded to whole rows, so the row the band occupies is a row the layout knows about: the body starts where the
+     * row ends and its height is still a whole number of rows. Taking it out of the body afterwards left the fold in the
+     * middle of a line - 2 px of a 7 px row on the 135 px panel - which is the sliver T3 reported on the first notice
+     * frame the sweep ever read. Zero when there is nothing to say, so the body gets the space (D144 rule 1). */
+    const int16_t row = (int16_t)s_sheet_reserve;
+    s_sheet_reserve = 0;
+    const int16_t top = (int16_t)(head_h + 1 + row);
     const int16_t bot = (int16_t)(H - foot_h - 1);
     pg->page = page; pg->w = W; pg->h = H;
     pg->body_y = top;
