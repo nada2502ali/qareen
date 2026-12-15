@@ -107,6 +107,9 @@ fail=0; n=0; utf8_skipped=0; short_total=0; rows_total=0; bar_total=0; nonapp_to
 OUT=${HB_SWEEP_OUT:-${HB_OUT_DIR:-/tmp/hb-render}}
 ROOT=$OUT   # the output root, kept before the board loop reassigns OUT: the frames live under ROOT
 mkdir -p "$OUT"
+FRAME_LIST="$ROOT/.checked-frames"
+: > "$FRAME_LIST" || exit 1
+rm -rf "$ROOT/probes"
 
 # Q777/Q780: a page that takes the radio is allowed only on a device that checked its own image, so a check that renders
 # such a page provisions the board it is measuring - that board's own manifest, through the binary that can verify. One
@@ -123,8 +126,13 @@ provision_board() { # provision_board <board> <root>; exports the fixture for th
   return 0
 }
 
-check() { # check <label> <layout> <ppm>
+frame() { # record the image counted by a standard or special-case check
   n=$((n+1))
+  printf "%s\n" "${1#"$ROOT/"}" >> "$FRAME_LIST"
+}
+
+check() { # check <label> <layout> <ppm>
+  frame "$3"
   if ! python3 check_layout.py --board "$BOARD_ID" "$2" "$3" > /tmp/chk.out 2>&1; then
     fail=$((fail+1)); echo "FAIL $1"; sed -n '1,4p' /tmp/chk.out
   fi
@@ -162,11 +170,6 @@ for b in $BOARDS; do
   if [ -x ./render-crypto ] && ! provision_board "$b" "/tmp/hb-sweep-provisioned-$b"; then
     echo "FAIL $b: the fixture could not be planted, so no provisioned frame can be measured"; fail=$((fail+1)); continue
   fi
-  # Q762/Q763: the frame says which device state it drew, so a checker never has to guess it from the frame's contents.
-  # Provisioned here means the board holds a manifest and a key it checked; the mission pass below says unprovisioned
-  # for the same scenes on the same board.
-  frame_state=unprovisioned
-  [ -x ./render-crypto ] && frame_state=provisioned-fixture
   man=../../components/qareen/boards/manifests/$b.json
   BOARD_ID=$b
   if ! grep -qE '"width": *"[1-9]' "$man" 2>/dev/null || ! grep -qE '"height": *"[1-9]' "$man" 2>/dev/null; then
@@ -215,7 +218,7 @@ for b in $BOARDS; do
   # exit, so a single scene that failed its own rule took every other frame's readings with it - the same shape as a
   # check that hides the checks after it. The renderer's own line names which scene failed; the frames that were
   # written are still checked below, and the scene that wrote none is caught by the loop under this.
-  HB_FRAME_STATE=$frame_state HB_BOARD=$b HB_FAKE_APS=1 HB_OUT_DIR="$BO" "$RENDER" >"$BO/render.out" 2>&1
+  HB_BOARD=$b HB_FAKE_APS=1 HB_OUT_DIR="$BO" "$RENDER" >"$BO/render.out" 2>&1
   render_rc=$?
   if [ "$render_rc" -ne 0 ]; then
     # The failing case's own words belong in the report. This was >/dev/null, so a scene that failed said so only as an
@@ -261,7 +264,7 @@ for b in $BOARDS; do
   rm -rf "$UB"; mkdir -p "$UB/store"
   n_before_ub=$n
   for s in $MISSION_SCENES; do
-    if ! HB_FRAME_STATE=unprovisioned HB_STORAGE_ROOT="$UB/store" HB_BOARD=$b HB_FAKE_APS=1 HB_OUT_DIR="$UB" \
+    if ! HB_STORAGE_ROOT="$UB/store" HB_BOARD=$b HB_FAKE_APS=1 HB_OUT_DIR="$UB" \
          env -u HB_IMAGE_BIN -u HB_FIXTURE_TRUST_PEM -u HB_FIXTURE_TRUST_FP -u HB_FIXTURE_TRUST_ID -u HB_TRUST_STATE \
          "$RENDER" "$s" >"$UB/$s.render.out" 2>&1; then
       echo "FAIL $b $s (no key): render exited non-zero; its own lines:"
@@ -517,21 +520,22 @@ done
 # nothing. Q305 review added the case a flat fixture could not see: three entries at the top, one of them a
 # folder of twenty, so the page's own listing has nothing to say and the nested one has plenty - and the
 # nested row must not take the top of the page. Three frames per board, all from the tree, all asserted.
-rm -rf /tmp/hb-q303; mkdir -p /tmp/hb-q303/many /tmp/hb-q303/few /tmp/hb-q303/nest
 for b in $BOARDS; do
   man=../../components/qareen/boards/manifests/$b.json
   if ! grep -qE '"width": *"[1-9]' "$man" 2>/dev/null || ! grep -qE '"height": *"[1-9]' "$man" 2>/dev/null; then
     continue
   fi
-  n=$((n+3))
+  probe="$ROOT/probes/$b/files"
+  mkdir -p "$probe" "$probe/many" "$probe/few" "$probe/nest" || exit 1
+  for variant in many few nest; do frame "$probe/$variant/app-files.ppm"; done
   ok=1
-  HB_BOARD=$b HB_OUT_DIR=/tmp/hb-q303/many "$RENDER" app files >/dev/null 2>&1 || ok=0
-  HB_BOARD=$b HB_FILES_FEW=1 HB_OUT_DIR=/tmp/hb-q303/few "$RENDER" app files >/dev/null 2>&1 || ok=0
-  HB_BOARD=$b HB_FILES_NEST=1 HB_OUT_DIR=/tmp/hb-q303/nest "$RENDER" app files >/dev/null 2>&1 || ok=0
+  HB_BOARD=$b HB_OUT_DIR="$probe/many" "$RENDER" app files >/dev/null 2>&1 || ok=0
+  HB_BOARD=$b HB_FILES_FEW=1 HB_OUT_DIR="$probe/few" "$RENDER" app files >/dev/null 2>&1 || ok=0
+  HB_BOARD=$b HB_FILES_NEST=1 HB_OUT_DIR="$probe/nest" "$RENDER" app files >/dev/null 2>&1 || ok=0
   if [ "$ok" = 0 ]; then
     echo "FAIL $b: Q303 closed a files frame was refused"; fail=$((fail+1))
-  elif ! python3 check_more.py "$b" /tmp/hb-q303/many/app-files.layout \
-       /tmp/hb-q303/few/app-files.layout /tmp/hb-q303/nest/app-files.layout; then
+  elif ! python3 check_more.py "$b" "$probe/many/app-files.layout" \
+       "$probe/few/app-files.layout" "$probe/nest/app-files.layout"; then
     fail=$((fail+1))
   fi
 done
@@ -539,22 +543,23 @@ done
 # A name the page cannot shorten is not the end of the listing (check_utf8names.py). The fixture puts a long
 # Arabic name second with three entries created behind it: the label must be cut on a character boundary, the
 # three entries must still be on the frame, and both configs must select the UTF-8 API encoding.
-rm -rf /tmp/hb-utf8; mkdir -p /tmp/hb-utf8
 for b in $BOARDS; do
   man=../../components/qareen/boards/manifests/$b.json
   if ! grep -qE '"width": *"[1-9]' "$man" 2>/dev/null || ! grep -qE '"height": *"[1-9]' "$man" 2>/dev/null; then
     continue
   fi
-  n=$((n+1))
-  HB_BOARD=$b HB_FILES_UTF8=1 HB_OUT_DIR=/tmp/hb-utf8 "$RENDER" app files > "/tmp/hb-utf8/$b.log" 2>&1; urc=$?
+  probe="$ROOT/probes/$b/utf8"
+  mkdir -p "$probe" || exit 1
+  frame "$probe/app-files.ppm"
+  HB_BOARD=$b HB_FILES_UTF8=1 HB_OUT_DIR="$probe" "$RENDER" app files > "$probe/$b.log" 2>&1; urc=$?
   # No ui line at all: the row for a name the face cannot draw shows the entry's type and number, so the face
   # is never asked to draw a character it does not carry. Before that row existed this frame logged the
   # codepoint and the renderer refused it, which is the red this block was written on.
-  uilog=$(grep -c '^log .* ui:' "/tmp/hb-utf8/$b.log" 2>/dev/null || true)
+  uilog=$(grep -c '^log .* ui:' "$probe/$b.log" 2>/dev/null || true)
   if [ "$urc" = 0 ] && [ "$uilog" = 0 ]; then
     # Exit 3 is the checker saying it did not run - a config file it needs is not in this tree - and a skip is
     # counted as a skip, named in the pass line, rather than as a board that failed for a file no code can add.
-    python3 check_utf8names.py "$b" /tmp/hb-utf8/app-files.layout
+    python3 check_utf8names.py "$b" "$probe/app-files.layout"
     urc2=$?
     if [ "$urc2" = 3 ]; then
       utf8_skipped=$((utf8_skipped+1))
@@ -571,23 +576,24 @@ done
 # nothing turned it, so the bar a device actually shows had no frame on any board. Both states are rendered here,
 # and the record says which one the board drew: fixture_tag is true where the tag survived the note and false
 # where the note displaced it, and the device-state frame must have neither the text nor the claim.
-rm -rf /tmp/hb-q266; mkdir -p /tmp/hb-q266
 for b in $BOARDS; do
   man=../../components/qareen/boards/manifests/$b.json
   if ! grep -qE '"width": *"[1-9]' "$man" 2>/dev/null || ! grep -qE '"height": *"[1-9]' "$man" 2>/dev/null; then
     continue
   fi
-  n=$((n+1))
+  probe="$ROOT/probes/$b/strip"
+  mkdir -p "$probe" || exit 1
+  frame "$probe/03-defense-center.ppm"
   if [ -x ./render-crypto ] && ! provision_board "$b" "/tmp/hb-q266-prov-$b"; then
     echo "FAIL $b: Q266 closed the fixture could not be planted"; fail=$((fail+1)); continue
   fi
-  if ! HB_BOARD=$b HB_STRIP_NO_SIM=1 HB_OUT_DIR=/tmp/hb-q266 "$RENDER" 03-defense-center >/dev/null 2>&1; then
+  if ! HB_BOARD=$b HB_STRIP_NO_SIM=1 HB_OUT_DIR="$probe" "$RENDER" 03-defense-center >/dev/null 2>&1; then
     echo "FAIL $b: Q266 closed the device-state bar frame was refused"; fail=$((fail+1)); continue
   fi
-  python3 - "$b" <<'Q266 closed' || fail=$((fail+1))
+  python3 - "$b" "$probe" <<'Q266 closed' || fail=$((fail+1))
 import json, sys
 b = sys.argv[1]
-d = json.load(open("/tmp/hb-q266/03-defense-center.layout"))
+d = json.load(open(sys.argv[2] + "/03-defense-center.layout"))
 bad = []
 if any((t.get("t") or "") == "SIM" for t in d.get("texts") or []):
     bad.append("the device-state bar still draws the SIM tag")
@@ -602,20 +608,21 @@ done
 # Q299 closed: the key/value row splits itself by measurement. The value used to take 36% of the row whatever it had to
 # say, so the longest storage state - the one only the formatted state produces - took five lines in a 42 px box
 # on the 170 px panels. This renders that state on every board and holds the value to at most two lines.
-rm -rf /tmp/hb-q299; mkdir -p /tmp/hb-q299
 for b in $BOARDS; do
   man=../../components/qareen/boards/manifests/$b.json
   if ! grep -qE '"width": *"[1-9]' "$man" 2>/dev/null || ! grep -qE '"height": *"[1-9]' "$man" 2>/dev/null; then
     continue
   fi
-  n=$((n+1))
-  if ! HB_BOARD=$b HB_STORAGE_STATE=formatted HB_OUT_DIR=/tmp/hb-q299 "$RENDER" 07-settings >/dev/null 2>&1; then
+  probe="$ROOT/probes/$b/storage"
+  mkdir -p "$probe" || exit 1
+  frame "$probe/07-settings.ppm"
+  if ! HB_BOARD=$b HB_STORAGE_STATE=formatted HB_OUT_DIR="$probe" "$RENDER" 07-settings >/dev/null 2>&1; then
     echo "FAIL $b: Q299 closed the formatted-storage settings frame was refused"; fail=$((fail+1)); continue
   fi
-  python3 - "$b" <<'Q299 closed' || fail=$((fail+1))
+  python3 - "$b" "$probe" <<'Q299 closed' || fail=$((fail+1))
 import json, sys
 b = sys.argv[1]
-d = json.load(open("/tmp/hb-q299/07-settings.layout"))
+d = json.load(open(sys.argv[2] + "/07-settings.layout"))
 ts = d.get("texts") or []
 val = None
 for i, t in enumerate(ts):
@@ -643,29 +650,30 @@ for b in $BOARDS; do
   if ! grep -qE '"width": *"[1-9]' "$man" 2>/dev/null || ! grep -qE '"height": *"[1-9]' "$man" 2>/dev/null; then
     continue
   fi
-  rm -rf /tmp/hb-fitnote; mkdir -p /tmp/hb-fitnote
+  probe="$ROOT/probes/$b/fitnote"
+  mkdir -p "$probe" || exit 1
   # Q291: app wifi carries no note of its own on any board (scroll 0, no bar, no label cut, no lost source), so
   # the forced note is the only note on the frame. On app mission the old fixture proved nothing about the
   # forcing path: the page carried a note without the knob.
   if [ -x ./render-crypto ] && ! provision_board "$b" "/tmp/hb-fitnote-prov-$b"; then
     echo "FAIL $b fitnote: the fixture could not be planted"; fail=$((fail+1)); continue
   fi
-  if ! HB_OUT_DIR=/tmp/hb-fitnote HB_BOARD=$b HB_FIT_FORCE="BAR 12PX" "$RENDER" app wifi >/dev/null 2>&1; then
+  if ! HB_OUT_DIR="$probe" HB_BOARD=$b HB_FIT_FORCE="BAR 12PX" "$RENDER" app wifi >/dev/null 2>&1; then
     echo "FAIL $b fitnote: render exited non-zero"; fail=$((fail+1)); continue
   fi
-  if [ ! -e /tmp/hb-fitnote/app-wifi.layout ]; then
+  if [ ! -e "$probe/app-wifi.layout" ]; then
     echo "FAIL $b fitnote: the fixture wrote no frame"; fail=$((fail+1)); continue
   fi
-  n=$((n+1))
-  if ! python3 check_layout.py --board "$b" /tmp/hb-fitnote/app-wifi.layout /tmp/hb-fitnote/app-wifi.ppm > /tmp/chk.out 2>&1; then
+  frame "$probe/app-wifi.ppm"
+  if ! python3 check_layout.py --board "$b" "$probe/app-wifi.layout" "$probe/app-wifi.ppm" > /tmp/chk.out 2>&1; then
     fail=$((fail+1)); echo "FAIL $b fitnote"; sed -n '1,4p' /tmp/chk.out
   fi
-  if ! grep -qE '"note":"[^"]' /tmp/hb-fitnote/app-wifi.layout; then
+  if ! grep -qE '"note":"[^"]' "$probe/app-wifi.layout"; then
     fail=$((fail+1)); echo "FAIL $b fitnote: the record does not carry the note it forced"
   fi
   # Q294: the forced frame is a harness frame too, and the record has to say so - with the tag shown or
   # displaced, the fact that it is a fixture frame is not the tag's to keep.
-  if ! grep -q '"fixture":true' /tmp/hb-fitnote/app-wifi.layout; then
+  if ! grep -q '"fixture":true' "$probe/app-wifi.layout"; then
     fail=$((fail+1)); echo "FAIL $b fitnote: the forced frame does not say it is a harness frame"
   fi
 done
@@ -721,15 +729,6 @@ else
 fi
 echo "sweep: $n frames, $fail failed${skipped:+ (skipped:$skipped - no panel size in the manifest)}${utf8_note} (render built $(date -r "$RENDER" '+%Y-%m-%dT%H:%M:%S'), newest source ${NEWEST:-none})"
 [ "$xfail" -eq 0 ] || echo "sweep: $xfail time check(s) failed"
+# Compare the exact frame inventory, not every file that happens to survive on disk.
+python3 frame_manifest.py "$ROOT" "$FRAME_LIST" "$n" || exit 1
 [ "$fail" -eq 0 ] && [ "$xfail" -eq 0 ] || exit 1
-
-# Q850: every frame is hashed and the hashes are kept, so the next run can compare all of them against this one without
-# keeping a second set of pictures. 193 KB a frame is 66 MB a run; a manifest is a few kilobytes and it is auditable
-# later, which the pictures on disk are not once they are gone. The comparison runs against the previous manifest after
-# the frames are rendered and before the manifest is replaced: a hash that does not match is a frame that moved.
-if [ -f "$ROOT/frames.sha256" ]; then
-    moved=$(cd "$ROOT" && sha256sum -c frames.sha256 2>/dev/null | grep -c 'FAILED' || true)
-    echo "sweep: $moved frame(s) differ from the last run's manifest"
-fi
-# The frames land in per-board directories, so the manifest is built from a walk rather than a glob in $OUT.
-(cd "$ROOT" && find . -name '*.ppm' -print0 | sort -z | xargs -0 -r sha256sum | sed 's|\./||' > frames.sha256) || true

@@ -4586,3 +4586,21 @@ that a reader would take as a clean result. The containment line's own guard alr
 - that guard is why the first defect could not pass as a pass once the rule existed; the second was caught because
 the two numbers disagreed in the same line, and it will be caught earlier next time by the same rule: when a parse
 produces nothing, the sweep says the parse failed rather than printing zero.
+
+## D150 - a render proves what the host actually ran
+
+The renderer links `host/render/stubs.c` for `hb_task_start`. That implementation calls the worker inline before
+returning. The host RTOS pump is for tests that link the production task implementation, not the renderer. An
+allowed Wi-Fi action calls the host scan stub; only then can the host HAL return its six synthetic entries. The
+frame proves a gated UI action and a list populated by the host fixture. It proves neither six RF observations
+nor asynchronous timing, cancellation, or scheduling on a board. Do not add a pump to explain this frame.
+
+Keep `render-crypto` as the sweep default: image verification works against a signed host fixture, while plain
+render has no verifier and both are host executables, not flash images. Each frame records the trust-store state
+and the observed boot verdict separately. A trusted key does not imply a verified image. Recovery fixture frames
+also identify the recovery case they draw without claiming that it was the actual boot verdict.
+
+Use the sweep's counted image paths as its manifest inventory. The previous manifest omitted 35 of 355 frames:
+seven probes per board on five boards were written outside its root, some to paths reused by the next board.
+Compare matching paths and report additions and removals separately. A complete set can still contain failed
+layout checks; missing or duplicate frames cannot replace the comparison baseline.

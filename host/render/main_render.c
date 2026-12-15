@@ -713,6 +713,7 @@ static int s_page_scroll;
  * the page name. Only an application page has something to go back to, and hb_ui_current_app() reports "home" for
  * pages drawn inside an application shell, so the page name cannot answer this. */
 static const char *s_shell = "launcher";
+static const char *s_recovery_fixture;
 
 /* Q397: the page's own scroll region, chosen by what a scroll region is - an object whose content
  * is taller than the object. Neither "the first thing that scrolls" nor "the first with children"
@@ -1267,9 +1268,24 @@ static void dump(const char *name)
         /* Q-frame rule: a frame is evidence for one commit and no other, so the commit is written into the
          * layout record and the file name, and check_frames.py refuses a frame that does not name the commit
          * under test. */
-        /* Q762/Q763: a frame that does not say which device state it drew is the same defect as a frame with no board id.
-     * The gate renders the pages that need a verified device twice and this is how each frame says which one it is. */
-    fprintf(j, "{\"device_state\":\"%s\",", getenv("HB_FRAME_STATE") ? getenv("HB_FRAME_STATE") : "unstated");
+        /* Record trust and boot separately: a provisioned store does not prove the running image. */
+        const char *device_state = "unknown";
+        switch (hb_trust_state()) {
+        case HB_TRUST_TRUSTED: device_state = "provisioned-fixture"; break;
+        case HB_TRUST_UNPROVISIONED: device_state = "unprovisioned"; break;
+        case HB_TRUST_LOST: device_state = "key-lost"; break;
+        case HB_TRUST_CORRUPT: device_state = "store-corrupt"; break;
+        case HB_TRUST_NO_CARD: device_state = "no-card"; break;
+        }
+#ifdef HB_HOST_CRYPTO
+        const char *boot_state = hb_boot_state_name(hb_boot_trust_state(NULL, 0));
+#else
+        /* The plain render links an absent-manifest stub rather than a verifier. */
+        const char *boot_state = "absent";
+#endif
+        fprintf(j, "{\"device_state\":\"%s\",\"boot_state\":\"%s\",", device_state, boot_state);
+        if (s_recovery_fixture)
+            fprintf(j, "\"recovery_fixture\":\"%s\",", s_recovery_fixture);
     fprintf(j, "\"commit\":\"%s\",\"board\":\"%s\",\"w\":%d,\"h\":%d,\"page\":\"%s\",\"shell\":\"%s\",\"note\":\"",
                 commit, 
                 bid ? bid : "", W, H, hb_ui_current_app()[0] ? hb_ui_current_app() : "home", s_shell);
@@ -3018,7 +3034,9 @@ int main(int argc, char **argv)
         for (size_t i = 0; i < sizeof cases / sizeof cases[0]; i++) {
             hb_ui_show_recovery(cases[i].st, cases[i].why);
             settle(200);
+            s_recovery_fixture = cases[i].name;
             dump(cases[i].name);
+            s_recovery_fixture = NULL;
         }
         return 0;
     }
