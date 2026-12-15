@@ -677,3 +677,13 @@ fi
 echo "sweep: $n frames, $fail failed${skipped:+ (skipped:$skipped - no panel size in the manifest)}${utf8_note} (render built $(date -r "$RENDER" '+%Y-%m-%dT%H:%M:%S'), newest source ${NEWEST:-none})"
 [ "$xfail" -eq 0 ] || echo "sweep: $xfail time check(s) failed"
 [ "$fail" -eq 0 ] && [ "$xfail" -eq 0 ] || exit 1
+
+# Q850: every frame is hashed and the hashes are kept, so the next run can compare all of them against this one without
+# keeping a second set of pictures. 193 KB a frame is 66 MB a run; a manifest is a few kilobytes and it is auditable
+# later, which the pictures on disk are not once they are gone. The comparison runs against the previous manifest after
+# the frames are rendered and before the manifest is replaced: a hash that does not match is a frame that moved.
+if [ -f "$OUT/frames.sha256" ]; then
+    moved=$(cd "$OUT" && sha256sum -c frames.sha256 2>/dev/null | grep -c 'FAILED' || true)
+    echo "sweep: $moved frame(s) differ from the last run's manifest"
+fi
+(cd "$OUT" && sha256sum ./*.ppm 2>/dev/null | sed 's|\./||' > frames.sha256) || true
