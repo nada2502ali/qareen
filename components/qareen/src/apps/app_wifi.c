@@ -47,6 +47,11 @@ static uint8_t s_chan[13];
  * to the position it had in a scan that has since been re-sorted. */
 static hb_wifi_ap_t s_view[24];
 static size_t s_view_n;
+/* Q853: when the table behind s_view was filled, in lv_tick milliseconds, 0 for never. The row that prints the count
+ * has to print when the count was taken - "6 found" on a page whose last scan was refused is a number with no time on
+ * it, and a person reads it as a fresh one. Read from the scan that filled the table, never from the clock at draw
+ * time, or it would say "now" forever. */
+static uint32_t s_scan_at;
 
 /* The refusal a scan can produce, in the footer's two forms. The short form is written out, not cut from the long
  * one: a refusal that ends in dots looks like it said something, and a panel whose sentence does not fit prints the
@@ -227,6 +232,9 @@ static void work(void *arg)
     s_dirty = true;
     s_busy = false;
     s_completed = true;
+    /* The scan that filled the table, recorded where the table was filled. A refused start returns above this line and
+     * leaves the time of the last scan that did run, which is the honest answer to "how old is this count". */
+    s_scan_at = lv_tick_get();
 }
 
 // Sort and filter are applied to a copy, so the scan result keeps its own order
@@ -300,7 +308,16 @@ static void refresh(void)
 
     // The options surface carries the count, so a scan that finished while the
     // list was open still says how much it found when the options come back.
-    snprintf(s_results, sizeof s_results, "%u found", (unsigned)s_view_n);
+    /* Q853: the count carries the time it was taken, and a page that has never scanned says so rather than printing a
+     * zero - "0 found" and "never looked" are different facts and this row had one form for both. */
+    if (s_scan_at == 0) {
+        snprintf(s_results, sizeof s_results, "%u found, no scan", (unsigned)s_view_n);
+    } else {
+        const uint32_t age_s = (uint32_t)((lv_tick_get() - s_scan_at) / 1000u);
+        if (age_s < 60u) snprintf(s_results, sizeof s_results, "%u found %us", (unsigned)s_view_n, (unsigned)age_s);
+        else if (age_s < 3600u) snprintf(s_results, sizeof s_results, "%u found %um", (unsigned)s_view_n, (unsigned)(age_s / 60u));
+        else snprintf(s_results, sizeof s_results, "%u found %uh", (unsigned)s_view_n, (unsigned)(age_s / 3600u));
+    }
     if (s_mode == 0) hb_appbox_set_value(s_box, "Results", s_results);
     if (s_page) page_fill();
 }
