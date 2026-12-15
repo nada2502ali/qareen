@@ -133,7 +133,12 @@ check() { # check <label> <layout> <ppm>
   # a run that checked zero objects has to read as that rather than as a clean frame.
   c_o=$(sed -n 's/^C: \([0-9]*\) objects,.*/\1/p' /tmp/chk.out | tail -1)
   c_v=$(sed -n 's/^C: [0-9]* objects, \([0-9]*\) violations,.*/\1/p' /tmp/chk.out | tail -1)
-  c_e=$(sed -n 's/^C: .*\([0-9]*\) exceptions$/\1/p' /tmp/chk.out | tail -1)
+  # The line grew a fourth number (the objects carrying a declared role), and this pattern was anchored to the end of
+  # it - so the exceptions read 0 while the checker was applying 905. A parse that cannot see its number reports zero,
+  # which is the number that looks like nothing to do.
+  c_e=$(sed -n 's/^C: [0-9]* objects, [0-9]* violations, \([0-9]*\) exceptions.*/\1/p' /tmp/chk.out | tail -1)
+  c_r=$(sed -n 's/^C: .*, \([0-9]*\) with a role.*/\1/p' /tmp/chk.out | tail -1)
+  c_roles=$((c_roles + ${c_r:-0}))
   c_objects=$((c_objects + ${c_o:-0}))
   c_violations=$((c_violations + ${c_v:-0}))
   c_exceptions=$((c_exceptions + ${c_e:-0}))
@@ -144,7 +149,7 @@ check() { # check <label> <layout> <ppm>
 # It is skipped out loud, counted, and named in the pass line, because a board nobody rendered must not
 # look like a board that passed.
 skipped=""
-c_objects=0; c_violations=0; c_exceptions=0
+c_objects=0; c_violations=0; c_exceptions=0; c_roles=0
 for b in $BOARDS; do
   # One directory per board, kept after the loop ends: every checker that reads frames reads the set of
   # them, so a checker run after the sweep can no longer see only the board that happened to be last.
@@ -712,7 +717,7 @@ if [ "$c_objects" -eq 0 ]; then
   echo "FAIL: the containment rule checked no object, so it asserted nothing"
   fail=$((fail+1))
 else
-  echo "sweep: containment: $c_objects object(s) checked, $c_violations violation(s), $c_exceptions exception(s) applied"
+  echo "sweep: containment: $c_objects object(s) checked, $c_violations violation(s), $c_exceptions exception(s) applied, $c_roles object(s) with a declared role"
 fi
 echo "sweep: $n frames, $fail failed${skipped:+ (skipped:$skipped - no panel size in the manifest)}${utf8_note} (render built $(date -r "$RENDER" '+%Y-%m-%dT%H:%M:%S'), newest source ${NEWEST:-none})"
 [ "$xfail" -eq 0 ] || echo "sweep: $xfail time check(s) failed"
