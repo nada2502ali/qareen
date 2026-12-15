@@ -4477,6 +4477,14 @@ never a sum that reconstructs it.** `band_y + band_h + 4`, not `head_h + 6 + ban
 to keep agreeing with a number defined somewhere else, and it stops agreeing the moment that number
 moves - which is exactly what happened when the page moved below the strip.
 
+**The third form of the same sentence, added 2026-12-15: a name reassigned in a loop is not a
+location.** Anything reading it after the loop reads the last iteration rather than the thing it
+names. Three instances, three files: `head_h` read by the lock's cursor after the opt-out changed what
+the head would draw; the band's height and the notice's face; and the sweep's `$OUT`, reassigned per
+board, read by the manifest block added later - which wrote a 0-byte manifest and looked correct on its
+own. A grep for a name assigned twice in one file finds the shape cheaply: `hold_proof.sh` assigns
+`after`, `frame` and `out` twice, `repaint_proof.sh` assigns `QAREEN_ROOT` twice.
+
 This half of the class cannot be seen by a rectangle check: nothing is drawn twice, something is drawn
 in the wrong amount of space. The other half - objects drawn in the same pixels - is checked by
 generalising T11 from text-against-text to any two drawn rectangles, with exceptions declared as
