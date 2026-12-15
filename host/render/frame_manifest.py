@@ -4,7 +4,10 @@ import hashlib
 import json
 from collections import Counter
 from pathlib import Path
+import re
+import shutil
 import sys
+from tempfile import TemporaryDirectory
 
 
 def run(root, inventory, expected):
@@ -24,6 +27,8 @@ def run(root, inventory, expected):
 
     current = {}
     states = Counter()
+    sources = {}
+    old_names = {}
     for name in sorted(entries):
         rel = Path(name)
         if rel.is_absolute() or ".." in rel.parts or rel.suffix != ".ppm":
@@ -40,8 +45,40 @@ def run(root, inventory, expected):
         states[device] += 1
         recovery = record.get("recovery_fixture")
         note = f", recovery fixture={recovery}" if recovery is not None else ""
-        print(f"frame: {name} [{device}; boot={boot}{note}]")
-        current[name] = hashlib.sha256(ppm.read_bytes()).hexdigest()
+        board = record.get("board")
+        # Probe variants and recovery overrides are separate scenes, even when they
+        # start with the same app. Do not let the exported basenames collide.
+        if len(rel.parts) < 2 or not isinstance(board, str):
+            raise ValueError(f"{name}: missing board or scene")
+        variant = rel.parts[2:-1] if rel.parts[0] == "probes" else ()
+        fields = (board, *variant, rel.stem, device, boot)
+        if not all(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]*", field) for field in fields):
+            raise ValueError(f"{name}: invalid board, scene or state for filename")
+        exported = "evidence/frames/" + "__".join(fields) + ".ppm"
+        if exported in current:
+            raise ValueError(f"{name}: evidence name also used by {sources[exported]}")
+        print(f"frame: {exported} [{device}; boot={boot}{note}]")
+        current[exported] = hashlib.sha256(ppm.read_bytes()).hexdigest()
+        sources[exported] = ppm
+        old_names[name] = exported
+
+    # On the first run after adopting state-bearing names, compare each old
+    # input path against its renamed evidence file rather than counting renames
+    # as changes to the image. On later runs a different state is a different frame.
+    baseline = {old_names.get(name, name): digest for name, digest in baseline.items()}
+    evidence = root / "evidence"
+    evidence.mkdir(exist_ok=True)
+    with TemporaryDirectory(prefix=".frames-", dir=evidence) as staging:
+        staged = Path(staging) / "frames"
+        staged.mkdir()
+        for exported, ppm in sources.items():
+            file = staged / Path(exported).name
+            shutil.copyfile(ppm, file)
+            shutil.copyfile(ppm.with_suffix(".layout"), file.with_suffix(".layout"))
+        dest = evidence / "frames"
+        if dest.exists():
+            dest.rename(Path(staging) / "previous")
+        staged.rename(dest)
 
     print("sweep: frame states: " + ", ".join(f"{n} {state}" for state, n in sorted(states.items()))
           + f" ({len(current)} of {expected} frames, 0 unstated)")
