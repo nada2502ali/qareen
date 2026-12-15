@@ -2125,6 +2125,16 @@ void hb_ui_tick(void) { tick_cb(NULL); }
  * three-line banner is most of a 240x135. */
 static lv_obj_t *s_notice, *s_notice_label;
 
+/* The band lives in the page it labels (see hb_ui_settings_notice_at), so the page's deletion takes the band with it
+ * and the pointers the shell keeps have to go too: a band measured after the tree lost it would report the height of
+ * an object nobody can see. */
+static void notice_deleted_cb(lv_event_t *e)
+{
+    if (lv_event_get_target(e) != s_notice) return;
+    s_notice = NULL;
+    s_notice_label = NULL;
+}
+
 void hb_ui_settings_notice(const char *text, const char *short_text)
 {
     if (!s_content) return;
@@ -2143,6 +2153,7 @@ void hb_ui_settings_notice(const char *text, const char *short_text)
         lv_obj_set_width(s_notice, lv_pct(100));
         lv_obj_set_style_bg_color(s_notice, hb_hex(HB_C_WARN), 0);
         lv_obj_set_style_bg_opa(s_notice, LV_OPA_COVER, 0);
+        lv_obj_add_event_cb(s_notice, notice_deleted_cb, LV_EVENT_DELETE, NULL);
         s_notice_label = lv_label_create(s_notice);
         lv_obj_set_width(s_notice_label, lv_pct(100));
         /* The face the band is sized from, and the page's own gutter rather than a literal: the sentence was drawn in the
@@ -2206,6 +2217,13 @@ void hb_ui_settings_notice_at(lv_obj_t *anchor_obj, const char *text, const char
         lv_obj_set_height(s_notice, band_h);
         lv_obj_update_layout(s_notice);
     }
+    /* D146 says the band belongs to the page, and here it becomes the page's child: as a child of the screen it was a
+     * sibling of the column and of the page, so the record had the band, and the sentence in it, drawn in the same
+     * pixels as two containers that hold the page - four findings on every board, on the refusal scene only. The page
+     * exists by now (this runs from the build, after the page and its body), and the alignment below puts the band
+     * back on the body's top edge, so it is in the same place on the glass. */
+    lv_obj_t *page = lv_obj_get_parent(anchor_obj);
+    if (page && lv_obj_get_parent(s_notice) != page) lv_obj_set_parent(s_notice, page);
     lv_obj_update_layout(anchor_obj);
     /* Its bottom on the body's top: the band above the body, not over it. */
     lv_obj_align_to(s_notice, anchor_obj, LV_ALIGN_OUT_TOP_MID, 0, 0);
