@@ -4529,3 +4529,11 @@ Measured after: cardputer and t-embed notice frames both clean (C1 0 violations,
 at 355 frames with 20 failed - all 20 the glyph in its row (Q851's finding), none of them the notice - and
 `07-settings.ppm` byte-identical to before the change on both boards (`f1173b23...`, `fefd894a...`), so a page with
 no notice is the picture it was.
+
+**The second instance, found the same day by C1's first run (the app box's strip).** The strip was sized from two
+line heights (`line_body + line_micro` = 20 px on the dense panels) and then drew an icon whose box is 24, because
+`hb_icon` scales to the panel and a 12 px glyph at scale 2 is not 12. The icon sat 1 px above and 2 px below the
+strip that owns it, on wifi and gpio on every board - 20 frames. The fix is the same sentence with the content as
+the owner: the strip's height is read from its children's boxes after they exist, before the box's division uses
+it. Measured after: 355 frames, 0 failed, 0 violations, 0 exceptions, and 16 app frames changed pixels - the strip
+growing 4 px is a visible change and the manifest says so rather than the sweep passing quietly.

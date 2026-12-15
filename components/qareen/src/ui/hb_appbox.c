@@ -328,6 +328,30 @@ lv_obj_t *hb_appbox_begin(lv_obj_t *parent, const char *scope, const char *icon_
         // in strip_fit, not by a width comparison here (Q629, closed).
     }
 
+    /* D146: the strip's height is its own content's, read after the content exists. The face-and-line arithmetic sized
+     * it at 20 px on the dense panels while the icon it draws is 24 - hb_icon scales to the panel, and a 12 px glyph at
+     * scale 2 is not 12 - so the icon's box sat 1 px above and 2 px below the strip that owns it, on wifi and gpio on
+     * every board. C1 found that on its first run. The number that has to agree is read from the thing that sets it,
+     * which is the same rule the notice band's row follows: a declared height and a drawn content that disagree is one
+     * defect with two owners, and the owner is the content. */
+    {
+        lv_obj_update_layout(strip);
+        lv_coord_t need = (lv_coord_t)c->strip_h;
+        for (uint32_t i = 0; i < lv_obj_get_child_count(strip); i++) {
+            lv_obj_t *ch = lv_obj_get_child(strip, (int32_t)i);
+            if (ch == NULL || lv_obj_has_flag(ch, LV_OBJ_FLAG_HIDDEN)) continue;
+            lv_area_t a;
+            lv_obj_get_coords(ch, &a);
+            const lv_coord_t h = (lv_coord_t)(a.y2 - a.y1 + 1);
+            if (h > need) need = h;
+        }
+        if (need > (lv_coord_t)c->strip_h) {
+            c->strip_h = (int32_t)need;
+            lv_obj_set_height(strip, need);
+            lv_obj_update_layout(strip);
+        }
+    }
+
     /* Two rules are chrome, and on a 135 px panel two rules plus their gaps are
      * a quarter of an option row. The box's own border already separates the
      * strip from the options, so the rules go where height is scarce. */
