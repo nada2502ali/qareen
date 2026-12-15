@@ -955,6 +955,40 @@ static bool footer_is_a_refusal(const char *foot)
     return false;
 }
 
+/* The BLE sheet does not use an appbox footer. Match the logged gate
+ * decision to its own short text on a label inside the visible clip. */
+static bool visible_refusal_label(lv_obj_t *o, const char *word, lv_area_t clip)
+{
+    if (!o || lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN)) return false;
+    lv_area_t own;
+    lv_obj_get_coords(o, &own);
+    if ((own.x1 >= clip.x1 && own.y1 >= clip.y1 && own.x2 <= clip.x2 && own.y2 <= clip.y2)
+        && lv_obj_check_type(o, &lv_label_class) && !strcmp(lv_label_get_text(o), word))
+        return true;
+    if (own.x1 > clip.x1) clip.x1 = own.x1;
+    if (own.y1 > clip.y1) clip.y1 = own.y1;
+    if (own.x2 < clip.x2) clip.x2 = own.x2;
+    if (own.y2 < clip.y2) clip.y2 = own.y2;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++)
+        if (visible_refusal_label(lv_obj_get_child(o, (int32_t)i), word, clip)) return true;
+    return false;
+}
+
+static bool ble_refusal_is_drawn(const char *scene, const hb_log_entry_t *entry)
+{
+    const char *prefix = "ble-lab refused: ";
+    if (strcmp(scene, "app-ble") || strcmp(entry->tag, "radio") ||
+        strncmp(entry->msg, prefix, strlen(prefix))) return false;
+    for (int d = HB_GATE_REFUSED_REGISTER; d <= HB_GATE_REFUSED_UNRECORDED; d++) {
+        const hb_gate_decision_t decision = (hb_gate_decision_t)d;
+        if (!strcmp(entry->msg + strlen(prefix), hb_gate_decision_name(decision))) {
+            const lv_area_t clip = {0, 0, W - 1, H - 1};
+            return visible_refusal_label(lv_screen_active(), hb_gate_decision_short(decision), clip);
+        }
+    }
+    return false;
+}
+
 /* Q833: the page's hidden content, on two surfaces, with the proof that separates them.
  *
  * The first counter asked the app body how much it hid and nothing else, so a page that is not an app page reported
@@ -1473,6 +1507,7 @@ static void dump(const char *name)
                  * is still a frame hiding something. */
                 const bool settings_is_the_subject = strncmp(name, "07-settings", 11) == 0;
                 const bool subject = !strcmp(e.tag, "app") || !strcmp(e.tag, "gate") ||
+                                     ble_refusal_is_drawn(name, &e) ||
                                      (settings_is_the_subject && !strcmp(e.tag, "settings")) ||
                                      !strcmp(e.tag, "defense") || !strcmp(e.tag, "csi") ||
                                      (shell_is_the_subject && !strcmp(e.tag, "shell")) ||

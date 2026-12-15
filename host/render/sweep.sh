@@ -721,6 +721,19 @@ if [ "$RENDER" = ./render-crypto ]; then
     done
     python3 check_wifi_scan_pair.py "$b" "$allowed/app-wifi-results.layout" "$denied/app-wifi-results.layout" \
       || fail=$((fail+1))
+
+    # BLE opens on the passive scan. The verified frame above is the ordinary app
+    # frame; repeat that opening without a trusted image to check the refusal.
+    ble_denied="$ROOT/probes/$b/ble-scan"
+    mkdir -p "$ble_denied/store" || exit 1
+    if ! env -u HB_IMAGE_BIN -u HB_FIXTURE_TRUST_PEM -u HB_FIXTURE_TRUST_FP -u HB_FIXTURE_TRUST_ID \
+         -u HB_TRUST_STATE -u HB_TRUST_SEED HB_STORAGE_ROOT="$ble_denied/store" \
+         HB_BOARD=$b HB_OUT_DIR="$ble_denied" "$RENDER" app ble >"$ble_denied/renderer.log" 2>&1; then
+      echo "FAIL $b BLE pair: unprovisioned render failed"; fail=$((fail+1)); continue
+    fi
+    check "$b BLE (absent)" "$ble_denied/app-ble.layout" "$ble_denied/app-ble.ppm"
+    python3 check_ble_scan_pair.py "$b" "$ROOT/$b/app-ble.layout" "$ble_denied/app-ble.layout" \
+      || fail=$((fail+1))
   done
 else
   echo "sweep: Wi-Fi boot-state pair NOT RUN: the plain renderer cannot verify an image"

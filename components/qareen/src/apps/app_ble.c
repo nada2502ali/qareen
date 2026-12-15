@@ -1,6 +1,7 @@
 #include "hb_apps.h"
 #include "hb_hal.h"
 #include "hb_effect_id.h"
+#include "hb_gate.h"
 #include "hb_task.h"
 #include "hb_app.h"
 #include "hb_screens.h"
@@ -32,6 +33,8 @@ static lv_obj_t *s_page;
 static uint32_t s_started_ms;   /* when the running scan started, for the elapsed words */
 static uint32_t s_last_ms;      /* how long the last finished scan ran */
 static bool s_ran_once;
+/* A display fact only. The strings are static and the worker never touches LVGL. */
+static const char *volatile s_scan_refusal;
 
 /* Q400: a task that ended is not a task that crashed. Asked on the way out, and it reads the
  * cancel flag: a stop the operator asked for raises nothing. */
@@ -45,7 +48,11 @@ static void work(void *arg)
 {
     (void)arg;
     s_completed = false;
-    if (hb_hal_radio_acquire("ble-lab", HB_RADIO_BLE, HB_EFFECT_RADIO_RX, 0, &s_lease) != HB_OK) {
+    const hb_result_t acquired = hb_hal_radio_acquire("ble-lab", HB_RADIO_BLE, HB_EFFECT_RADIO_RX, 0, &s_lease);
+    if (acquired != HB_OK) {
+        s_scan_refusal = acquired == HB_ERR_PERM
+            ? hb_gate_decision_short((hb_gate_decision_t)hb_hal_radio_refusal_decision())
+            : acquired == HB_ERR_BUSY ? "radio busy" : "Scan did not start";
         s_dirty = true;
         s_busy = false;
         s_completed = true;
@@ -53,10 +60,11 @@ static void work(void *arg)
     }
     s_held = true;
     size_t n = 0;
-    hb_hal_ble_scan(8000, &n);
+    const hb_result_t scanned = hb_hal_ble_scan(8000, &n);
     if (s_held) { hb_hal_radio_release(&s_lease); s_held = false; }
     s_last_ms = lv_tick_elaps(s_started_ms);
-    s_ran_once = true;
+    s_ran_once = scanned == HB_OK;
+    if (!s_ran_once) s_scan_refusal = "Scan failed";
     s_dirty = true;
     s_busy = false;
     s_completed = true;
@@ -104,12 +112,16 @@ static void scan_cb(lv_event_t *e)
 {
     (void)e;
     if (s_busy) return;
+    s_scan_refusal = NULL;
     s_busy = true;
     s_started_ms = lv_tick_get();
     /* The result is read: a refused start used to leave the page scanning forever, because the app set its own flag
      * and never asked whether the task existed (Q12). */
     hb_task_set_exit(&s_task, task_exited, NULL);
-    if (hb_task_start(&s_task, "ble_scan", work, NULL, 6144, 4) != HB_OK) s_busy = false;
+    if (hb_task_start(&s_task, "ble_scan", work, NULL, 6144, 4) != HB_OK) {
+        s_scan_refusal = "Scan did not start";
+        s_busy = false;
+    }
     s_dirty = true;
 }
 
@@ -138,7 +150,12 @@ static void page_fill(void)
     hb_sheet_head(s_page, W, 1, "QAREEN > RADIO > BLE", "ADVERTISERS NEARBY", NULL, df);
 
     hb_ble_dev_t d[24];
-    const size_t n = hb_hal_ble_results(d, 24);
+    const bool busy = s_busy;
+    const char *refusal = s_scan_refusal;
+    /* A readable table is not proof of a completed scan. In particular the
+     * host fixture can supply rows even when the boot gate refused the action. */
+    const bool show_results = !busy && !refusal && s_ran_once;
+    const size_t n = show_results ? hb_hal_ble_results(d, 24) : 0;
 
     /* The figure the sheet puts at the top: the count, because the count is what a person wants from a scan, with
      * the time written under it as words so the only colon clock on the panel is the one in the status row. */
@@ -150,10 +167,13 @@ static void page_fill(void)
      * the line beside its words: nothing on the page is smaller than the words around it, and the page keeps a row to
      * show. Recorded as a named exception in docs/DESIGN/sheet/README.md with that reason. */
     const lv_font_t *bf = (H >= 200) ? hb_font_for_cell(16) : nf;
-    lv_obj_t *fl = hb_label(s_page, found, s_busy ? HB_C_OK : HB_C_TXT, bf);
-    lv_obj_set_pos(fl, M, (lv_coord_t)(head_h + 2));
-    lv_obj_t *wl = hb_label(s_page, words, HB_C_TXT2, df);
-    lv_obj_set_pos(wl, (lv_coord_t)(M + hb_text_w(found, bf) + 6), (lv_coord_t)(head_h + 2 + bf->line_height - df->line_height));
+    if (show_results) {
+        lv_obj_t *fl = hb_label(s_page, found, HB_C_TXT, bf);
+        lv_obj_set_pos(fl, M, (lv_coord_t)(head_h + 2));
+    }
+    lv_obj_t *wl = hb_label(s_page, refusal ? refusal : words, refusal ? HB_C_WARN : HB_C_TXT2, df);
+    const int16_t words_x = show_results ? (int16_t)(M + hb_text_w(found, bf) + 6) : M;
+    lv_obj_set_pos(wl, words_x, (lv_coord_t)(head_h + 2 + bf->line_height - df->line_height));
     const int16_t top = (int16_t)(head_h + 2 + bf->line_height + 4);
     const int16_t foot_y = (int16_t)(H - foot_h);
     const int16_t area_h = (int16_t)(foot_y - 3 - top);
@@ -249,9 +269,9 @@ static void page_fill(void)
     }
     /* A scan that found nothing says so where the rows would be, in the same words the app used before this page
      * existed, rather than leaving an empty box that reads as a list still loading. */
-    if (!n && dev_rows > 0) {
+    if (show_results && !n && dev_rows > 0) {
         lv_obj_t *r = page_row(list, lv_pct(100), row_h);
-        lv_obj_t *l = hb_label(r, s_busy ? "Scanning..." : "No devices seen yet.", HB_C_TXT2, df);
+        lv_obj_t *l = hb_label(r, "No devices seen yet.", HB_C_TXT2, df);
         lv_obj_set_pos(l, 5, (lv_coord_t)((row_h - 2 - df->line_height) / 2));
     }
 
