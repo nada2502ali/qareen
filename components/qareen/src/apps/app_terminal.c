@@ -334,6 +334,12 @@ static void page_fill(void)
     lv_obj_clear_flag(s_tx, LV_OBJ_FLAG_SCROLLABLE);
     s_out = s_tx;
     const int16_t tx_bottom = transcript_lines();
+    /* The box the lines live in was the whole area the page could give it, while the lines themselves end at
+     * tx_bottom. The pick row is drawn under the last line, which put it inside a box that holds nothing there, so
+     * the record had the box and the row - and the row's two words - in the same pixels on every board. The box
+     * ends where its lines do, which is what it draws; the lines are placed from the box's own top and the fitting
+     * above still measures against the area the page gave (s_tx_h), so nothing on the glass moves. */
+    if (tx_bottom < out_h) lv_obj_set_height(s_tx, (lv_coord_t)tx_bottom);
 
     if (types) {
         /* The field the sheet page dropped, back on the boards that can type into it. It runs through the same
@@ -348,6 +354,14 @@ static void page_fill(void)
         lv_obj_set_size(s_in, (lv_coord_t)(W - 2 * M), field_h);
         lv_textarea_set_one_line(s_in, true);
         lv_textarea_set_placeholder_text(s_in, "command");
+        /* The field's own box is taller than the height it is handed: the widget adds its padding and border to the
+         * one-line minimum, and on the boards that type its lower edge ran into the footer band - the native frame
+         * showed the field's bottom border cut off by the band. The overrun is the widget's, so it is measured here
+         * and the field is moved up by it instead of the page keeping a second number that has to agree with the
+         * widget's arithmetic. Nothing about the field's height, text or events changes. */
+        lv_obj_update_layout(s_in);
+        const int16_t over = (int16_t)(lv_obj_get_y(s_in) + lv_obj_get_height(s_in) - (foot_y - 2));
+        if (over > 0) lv_obj_set_y(s_in, (lv_coord_t)(lv_obj_get_y(s_in) - over));
         lv_obj_add_event_cb(s_in, in_ready_cb, LV_EVENT_READY, NULL);
         /* Joined to the ring here, before the pick row, because the shell focuses the group's first member after
          * a page is shown: adding it later left the ring on the pick row and the field unreachable, which is what
