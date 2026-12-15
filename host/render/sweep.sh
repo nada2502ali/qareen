@@ -105,6 +105,7 @@ fail=0; n=0; utf8_skipped=0; short_total=0; rows_total=0; bar_total=0; nonapp_to
 # the tree; the sweep had its own variable and its own default, so a set could read an empty directory while the
 # sweep wrote a full one somewhere else.
 OUT=${HB_SWEEP_OUT:-${HB_OUT_DIR:-/tmp/hb-render}}
+ROOT=$OUT   # the output root, kept before the board loop reassigns OUT: the frames live under ROOT
 mkdir -p "$OUT"
 
 # Q777/Q780: a page that takes the radio is allowed only on a device that checked its own image, so a check that renders
@@ -682,9 +683,9 @@ echo "sweep: $n frames, $fail failed${skipped:+ (skipped:$skipped - no panel siz
 # keeping a second set of pictures. 193 KB a frame is 66 MB a run; a manifest is a few kilobytes and it is auditable
 # later, which the pictures on disk are not once they are gone. The comparison runs against the previous manifest after
 # the frames are rendered and before the manifest is replaced: a hash that does not match is a frame that moved.
-if [ -f "$OUT/frames.sha256" ]; then
-    moved=$(cd "$OUT" && sha256sum -c frames.sha256 2>/dev/null | grep -c 'FAILED' || true)
+if [ -f "$ROOT/frames.sha256" ]; then
+    moved=$(cd "$ROOT" && sha256sum -c frames.sha256 2>/dev/null | grep -c 'FAILED' || true)
     echo "sweep: $moved frame(s) differ from the last run's manifest"
 fi
 # The frames land in per-board directories, so the manifest is built from a walk rather than a glob in $OUT.
-(cd "$OUT" && find . -name '*.ppm' -print0 | sort -z | xargs -0 -r sha256sum | sed 's|\./||' > frames.sha256) || true
+(cd "$ROOT" && find . -name '*.ppm' -print0 | sort -z | xargs -0 -r sha256sum | sed 's|\./||' > frames.sha256) || true
