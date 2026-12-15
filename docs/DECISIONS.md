@@ -4568,3 +4568,21 @@ page-sized layers drawn as siblings (437) - which is the same construction habit
 siblings instead of nesting them. That is not noise and it is not a missing role; it is a question for the owner,
 because a "surface" role broad enough to excuse it would excuse almost any pair of rectangles, and nesting the
 pages is a layout change across every screen.
+
+## D148 - an instrument that reports nothing has not reported zero
+
+Decided 2026-12-15, the third instrument defect of the week and the second that lied by reporting nothing.
+
+- **The record's rect emission** (c7e14894) emitted no container for months of frames: its `else` bound to the
+  inner "this label has text" test, so 24 entries carrying `o` across 315 frames were all empty labels, and every
+  panel, band, dot and rule was thrown away. The sweep was green because no rule read them yet.
+- **The sweep's parse of the containment line** read `0 exception(s) applied` while the checker applied 905,
+  because the line grew a fourth number (the objects carrying a role) and the pattern was anchored to the end of
+  the line.
+
+The rule, in one sentence: **a count that is produced by parsing is an instrument, and an instrument that cannot
+see its number must say so rather than print the number that means nothing to do.** Both of these printed a zero
+that a reader would take as a clean result. The containment line's own guard already refuses to report zero objects
+- that guard is why the first defect could not pass as a pass once the rule existed; the second was caught because
+the two numbers disagreed in the same line, and it will be caught earlier next time by the same rule: when a parse
+produces nothing, the sweep says the parse failed rather than printing zero.
