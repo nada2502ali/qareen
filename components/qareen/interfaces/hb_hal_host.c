@@ -65,7 +65,11 @@ hb_cap_t hb_hal_wifi_state(void) { return HB_CAP_READY; }
 hb_result_t hb_hal_radio_wifi_mode(const char *o, int m) { (void)o; (void)m; return HB_OK; }
 hb_result_t hb_hal_radio_wifi_start(const char *o) { (void)o; return HB_OK; }
 hb_result_t hb_hal_radio_wifi_stop(const char *o) { (void)o; return HB_OK; }
-hb_result_t hb_hal_wifi_scan(uint32_t t, size_t *c) { (void)t; if (c) *c = 0; return HB_OK; }
+/* Q853: a scan has to have run before the fixture answers with anything. A stub that hands back six access points
+ * before anything scanned produces a state the device cannot reach - a count on a page whose scan was refused - and
+ * that is the fifth fixture this project has found fabricating rather than enabling. */
+static int s_fake_scanned;
+hb_result_t hb_hal_wifi_scan(uint32_t t, size_t *c) { (void)t; s_fake_scanned = 1; if (c) *c = 0; return HB_OK; }
 // A fixture for checking the chart, not a simulation mode: the default host path
 // has no radio and must show the true empty state, so this only answers when
 // HB_FAKE_APS is set in the environment. RSSI varies per call so a signal trace
@@ -80,7 +84,7 @@ int hb_hal_strip_reserve_px(void)
 }
 size_t hb_hal_wifi_results(hb_wifi_ap_t *o, size_t m)
 {
-    if (!o || !m || !getenv("HB_FAKE_APS")) return 0;
+    if (!o || !m || !getenv("HB_FAKE_APS") || !s_fake_scanned) return 0;
     static const struct { const char *ssid; uint8_t ch, auth; int8_t rssi; } F[] = {
         /* One network named in Arabic, because that is what a scan looks like in most of the world and because the
          * frame that proves the shaping has to come from the product's own list rather than a demo label. The bytes are

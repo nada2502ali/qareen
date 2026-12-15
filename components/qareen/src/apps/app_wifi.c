@@ -311,7 +311,10 @@ static void refresh(void)
     /* Q853: the count carries the time it was taken, and a page that has never scanned says so rather than printing a
      * zero - "0 found" and "never looked" are different facts and this row had one form for both. */
     if (s_scan_at == 0) {
-        snprintf(s_results, sizeof s_results, "%u found, no scan", (unsigned)s_view_n);
+        /* No count at all before a scan: the number has no meaning yet, and a row that shows one invites the reader to
+         * wonder what it counts. "0 found" and "never looked" are different facts; so are "6 found" and "nothing has
+         * looked yet". */
+        snprintf(s_results, sizeof s_results, "no scan yet");
     } else {
         const uint32_t age_s = (uint32_t)((lv_tick_get() - s_scan_at) / 1000u);
         if (age_s < 60u) snprintf(s_results, sizeof s_results, "%u found %us", (unsigned)s_view_n, (unsigned)age_s);
