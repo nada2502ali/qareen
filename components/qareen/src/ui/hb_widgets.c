@@ -341,6 +341,7 @@ lv_obj_t *hb_status_bar(lv_obj_t *parent)
     lv_obj_set_style_pad_top(left, 1, 0);
     lv_obj_set_style_pad_column(left, 3, 0);
     lv_obj_set_user_data(left, (void *)"left");
+    hb_ui_role(left, "strip-cell");
     lv_obj_clear_flag(left, LV_OBJ_FLAG_SCROLLABLE);
 
     lv_obj_t *dot = lv_obj_create(left);
@@ -351,9 +352,11 @@ lv_obj_t *hb_status_bar(lv_obj_t *parent)
     lv_obj_set_style_bg_opa(dot, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(dot, hb_hex(HB_C_LINE), 0);
     lv_obj_set_user_data(dot, (void *)"dot");
+    hb_ui_role(dot, "strip-cell");
 
     lv_obj_t *scope = hb_label(left, "NO SCOPE", HB_C_TXT2, mf);
     lv_obj_set_user_data(scope, (void *)"scope");
+    hb_ui_role(scope, "strip-cell");
 
     /* The radio owner's mark. It is not on the sheet, and it is here because a device that keeps a
      * timestamped record may not hide which module is holding the 2.4 GHz radio while it records.
@@ -361,6 +364,7 @@ lv_obj_t *hb_status_bar(lv_obj_t *parent)
      * first thing the fit gives up. */
     lv_obj_t *owner_mark = hb_label(left, "", HB_C_TXT2, mf);
     lv_obj_set_user_data(owner_mark, (void *)"owner");
+    hb_ui_role(owner_mark, "strip-cell");
     lv_obj_set_width(owner_mark, strip_owner_width(mf));
     lv_obj_set_style_text_align(owner_mark, LV_TEXT_ALIGN_CENTER, 0);
     {
@@ -382,6 +386,7 @@ lv_obj_t *hb_status_bar(lv_obj_t *parent)
     lv_obj_set_style_pad_right(right, HB_STRIP_PAD, 0);
     lv_obj_add_flag(right, LV_OBJ_FLAG_USER_1);   // marker for refresh
     lv_obj_set_user_data(right, (void *)"right");
+    hb_ui_role(right, "strip-cell");
 
     /* WHAT THE BADGE MEANS, and what it does not.
      *

@@ -4537,3 +4537,34 @@ strip that owns it, on wifi and gpio on every board - 20 frames. The fix is the 
 the owner: the strip's height is read from its children's boxes after they exist, before the box's division uses
 it. Measured after: 355 frames, 0 failed, 0 violations, 0 exceptions, and 16 app frames changed pixels - the strip
 growing 4 px is a visible change and the manifest says so rather than the sweep passing quietly.
+
+## D147 - an exception keyed on a role, because a class describes the kit and a frame describes a place
+
+Decided 2026-12-15, after the overlap rule's first run found 3,628 overlaps in 285 of 320 frames and the first
+shape it printed was the status strip: `obj 'obj' x8-68 y0-13 and obj 'obj' x3-239 y0-13 draw in the same pixels`.
+The strip is built as several cells at the strip's own box, drawn over one another, so "two objects in the same
+pixels" is how the strip is constructed rather than a defect on it.
+
+The sentence, and it arrived three times today from three directions: **an exception keyed on a class describes the
+widget kit, an exception keyed on a frame describes a place not to look, and only an exception keyed on a declared
+role describes the object.** The notice band (D146) and the app box's strip (D146, second instance) were the first
+two arrivals: each was a number with two owners, and the fix in each was to name the thing that owns it rather than
+to widen a rule.
+
+What a role is, and what it is not:
+
+- **Declared where the object is created**, in the page code (`hb_ui_role(o, "strip-cell")`), and read by the
+  record. A role assigned by the checker would be a skip wearing a name.
+- **Narrow by construction.** Each role names the parent kind it is legal under (`ROLES` in check_layout.py:
+  `strip-cell` is legal under an `obj`). An object wearing a role under the wrong parent is a finding of its own
+  (C3), so a role cannot be attached to anything anywhere.
+- **Read in the exception file with `@`**: `obj | @strip-cell | why` reads "an object with this role, under this
+  kind of parent, is where it belongs". It answers both rectangle rules - containment and overlap - because it is
+  one ownership fact.
+
+Measured on the day it landed: 3,628 overlaps before the vocabulary, 2,723 after, with 905 excused by one line and
+1,145 objects carrying the role. The remainder is two shapes - a box and its label drawn as siblings (454) and two
+page-sized layers drawn as siblings (437) - which is the same construction habit: the tree stacks surfaces as
+siblings instead of nesting them. That is not noise and it is not a missing role; it is a question for the owner,
+because a "surface" role broad enough to excuse it would excuse almost any pair of rectangles, and nesting the
+pages is a layout change across every screen.

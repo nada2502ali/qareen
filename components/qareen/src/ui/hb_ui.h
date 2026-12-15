@@ -38,6 +38,10 @@ void hb_ui_app_chrome_hide(bool hide);
 /* Q706: a page placed on the active screen. Register one you built yourself; page_begin() makes one and registers it.
  * The shell deletes every hosted page before it shows one of its own, and the delete hook is the only removal there is. */
 lv_obj_t *hb_ui_page_begin(void);
+/* D147: what an object is, declared where it is created and read by the record. A role is a fact about the object, not
+ * a skip the checker grants itself. */
+void hb_ui_role(lv_obj_t *o, const char *role);
+const char *hb_ui_role_of(const lv_obj_t *o);
 /* Pages the shell found on the screen and was never told about: it removed them, and this count is the evidence. */
 /* Pages the shell is hosting right now: zero between pages, and anything else is a page that was left alive. */
 /* The page the shell is hosting, for a check that has to name its members. */

@@ -13,3 +13,4 @@
 # Empty on the day the rule landed, and that is the measured answer rather than a placeholder: at f1a8c7c with the
 # container objects in the record, no object left a parent that could not reach it. An entry appears when a page
 # draws one on purpose, and each one is a sentence somebody had to write.
+obj | @strip-cell | the status strip draws its cells over one another in one band: the scope, the state, the clock and the battery are separate objects at the strip's own box, and that layering is how the strip is built

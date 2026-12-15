@@ -149,6 +149,32 @@ static void hb_ui_page_register(lv_obj_t *page)
  * frame came out empty on three boards, and three apps looked broken. Every removal site is an entry point that is
  * about to leave a page - open_app, show_home, settings, caps, the lock overlay and boot - and none of them is a
  * drawing function. */
+/* D147: the role an object plays, declared where the object is created. An exception keyed on a class describes the
+ * widget kit ("obj inside obj" excuses everything), and one keyed on a frame describes a place not to look; only a
+ * declared role describes the object. The table is small and it fails safe: a role that cannot be recorded is a role
+ * the rules do not see, which reads as a finding rather than as a pass. */
+#define HB_ROLE_MAX 192
+static struct { lv_obj_t *o; const char *role; } s_roles[HB_ROLE_MAX];
+static int s_role_n;
+
+void hb_ui_role(lv_obj_t *o, const char *role)
+{
+    if (!o || !role || !role[0]) return;
+    for (int i = 0; i < s_role_n; i++) {
+        if (s_roles[i].o == o) { s_roles[i].role = role; return; }
+    }
+    if (s_role_n < HB_ROLE_MAX) { s_roles[s_role_n].o = o; s_roles[s_role_n].role = role; s_role_n++; }
+}
+
+const char *hb_ui_role_of(const lv_obj_t *o)
+{
+    if (!o) return NULL;
+    for (int i = 0; i < s_role_n; i++) {
+        if (s_roles[i].o == o) return s_roles[i].role;
+    }
+    return NULL;
+}
+
 lv_obj_t *hb_ui_page_begin(void)
 {
     lv_obj_t *pg = lv_obj_create(lv_screen_active());

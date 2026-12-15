@@ -41,6 +41,8 @@ RULES = [
     "T12 a frame whose storage is absent draws no FAT tag (Q455)",
     "T13 a cut label says how the page reaches the rest of it, and the baseline only shrinks (the cut-label row)",
     "C1  every object with a box lies inside its parent's box (Q851)",
+    "C2  no two drawn objects that are not ancestor and child share pixels (Q851)",
+    "C3  a declared role is a known role, used under the parent kind it names (Q851)",
     "A4  a drawn string's measured width fits its box",
     "E1  every string the scene declares it must show is present",
     "E3  a row the page expects in full was shortened by the toolkit (Q233)",
@@ -68,7 +70,16 @@ EXCEPTION_CAP = 30
 # The three numbers every run reports, per frame: what the rule looked at, what it found, and how many findings an
 # ownership fact already accounted for. A rule that reports a violation count with no denominator is the number-
 # with-no-source this project keeps finding, so the object count travels with it.
-STATS = {"objects": 0, "violations": 0, "exceptions": 0}
+STATS = {"objects": 0, "violations": 0, "exceptions": 0, "roles": {}}
+
+# D147: the role vocabulary. A role says what an object IS - "strip-cell" is a cell of the status strip - and each one
+# names the parent kind it is legal under, so a role cannot be attached to anything anywhere: an object wearing a role
+# outside its parent is a finding of its own (C3). That is what keeps a role from becoming the escape hatch the class
+# exception was. The exception file may key a line on a role with "@", as in "obj | @strip-cell | why", which reads as
+# "an object with this role, under this kind of parent, is where it belongs".
+ROLES = {
+    "strip-cell": "obj",     # a cell of the status strip, drawn over the strip in one band
+}
 
 
 def load_exceptions():
@@ -160,7 +171,7 @@ def label_matches(have, want):
 # The negatives whose planted defect is a true finding under a second rule as well, and which rule. Kept to the
 # rules that are deliberately about the same shape at two scopes: T2 (a label outside a parent that cannot scroll)
 # and T13 (a cut label nothing reaches) both plant a box outside its parent, which is what C1 is about.
-ALLOWED_EXTRA = {"T2": {"C1"}, "T13": {"C1"}}
+ALLOWED_EXTRA = {"T2": {"C1"}, "T13": {"C1"}, "T11": {"C2"}}
 
 
 def selftest():
@@ -292,6 +303,22 @@ def selftest():
                        "px1": 0, "py1": 32, "px2": 319, "py2": 200, "psc": 0,
                        "st": 0, "sb": 0, "sl": 0, "sr": 0, "pd": 15, "pi": -1, "cls": "obj"})
     neg["C1"] = d
+    # Q851: two objects that are neither ancestor nor child, drawn in the same pixels.
+    d = base()
+    d["texts"].append({"o": 1, "x1": 20, "y1": 60, "x2": 120, "y2": 90, "v": 1,
+                       "px1": 0, "py1": 32, "px2": 319, "py2": 200, "psc": 0,
+                       "st": 0, "sb": 0, "sl": 0, "sr": 0, "pd": 15, "pi": -1, "cls": "obj"})
+    d["texts"].append({"o": 1, "x1": 80, "y1": 70, "x2": 180, "y2": 100, "v": 1,
+                       "px1": 0, "py1": 32, "px2": 319, "py2": 200, "psc": 0,
+                       "st": 0, "sb": 0, "sl": 0, "sr": 0, "pd": 15, "pi": -1, "cls": "obj"})
+    neg["C2"] = d
+    # D147: a role the vocabulary does not know.
+    d = base()
+    d["texts"].append({"o": 1, "x1": 20, "y1": 60, "x2": 40, "y2": 80, "v": 1,
+                       "px1": 0, "py1": 32, "px2": 319, "py2": 200, "psc": 0,
+                       "st": 0, "sb": 0, "sl": 0, "sr": 0, "pd": 15, "pi": -1, "cls": "obj",
+                       "role": "a-role-nobody-declared"})
+    neg["C3"] = d
     d = base()
     neg["B1"] = d       # checked against a board with no manifest, below
     d = base(); d["w"] = 100; d["h"] = 100
@@ -336,6 +363,7 @@ def fail(out, name, kind, detail):
 def check_frame(d, name, board):
     """Every rule below, over one parsed layout record. Returns the failures."""
     STATS["objects"] = STATS["violations"] = STATS["exceptions"] = 0
+    STATS["roles"] = {}
     W, H = int(d["w"]), int(d["h"])
     texts = d.get("texts") or []
 
@@ -724,7 +752,8 @@ def check_frame(d, name, board):
         pi = t.get("pi")
         pk = "frame" if pi in (None, -1) else (texts[int(pi)].get("cls") or "?")
         ck = t.get("cls") or "?"
-        if (pk, ck) in exc:
+        role = t.get("role") or ""
+        if (pk, ck) in exc or (pk, "@" + role) in exc:
             STATS["exceptions"] += 1
             continue
         STATS["violations"] += 1
@@ -733,6 +762,67 @@ def check_frame(d, name, board):
         fail(out, name, "C1",
              "%s '%s' %d,%d-%d,%d leaves its parent (%s %d,%d-%d,%d) by %dpx and the parent cannot travel there"
              % (ck, child, x1, y1, x2, y2, pk, px1, py1, px2, py2, over))
+
+    # C3 (Q851/D147): a role is a fact only if it is a known role used where it belongs.
+    for t in texts:
+        role = t.get("role") or ""
+        if not role:
+            continue
+        STATS["roles"][role] = STATS["roles"].get(role, 0) + 1
+        if role not in ROLES:
+            STATS["violations"] += 1
+            fail(out, name, "C3", "an object carries the role %r, which is not a role this checker knows" % role)
+            continue
+        pi = t.get("pi")
+        pk = "frame" if pi in (None, -1) else (texts[int(pi)].get("cls") or "?")
+        if pk != ROLES[role]:
+            STATS["violations"] += 1
+            fail(out, name, "C3", "the role %r is legal under a %s and this one is under a %s"
+                 % (role, ROLES[role], pk))
+
+    # C2 (Q851): the other half of the rectangle class - two objects drawn in the same pixels, generalised from T11's
+    # text-against-text to any two drawn rectangles. A child inside its parent is containment, not overlap, so a pair is
+    # skipped when either is an ancestor of the other; both boxes must be wholly visible, because a box clipped out of
+    # view is not drawn and T2/T3/T13 own the clipping. The exception list is shared with C1 and a line may name a role
+    # ("obj | @strip-cell | why"), which is what makes the list describe objects rather than the widget kit.
+    parent_of = {}
+    for i, t in enumerate(texts):
+        pi = t.get("pi")
+        parent_of[i] = int(pi) if pi is not None and int(pi) >= 0 else -1
+
+    def ancestor(a, b):
+        p = parent_of.get(b, -1)
+        seen = 0
+        while p >= 0 and seen < 32:
+            if p == a:
+                return True
+            p = parent_of.get(p, -1)
+            seen += 1
+        return False
+
+    vis = [(i, t) for i, t in enumerate(texts) if t.get("v")]
+    for x in range(len(vis)):
+        i, a = vis[x]
+        ax1, ay1, ax2, ay2 = int(a["x1"]), int(a["y1"]), int(a["x2"]), int(a["y2"])
+        for y in range(x + 1, len(vis)):
+            j, b = vis[y]
+            bx1, by1, bx2, by2 = int(b["x1"]), int(b["y1"]), int(b["x2"]), int(b["y2"])
+            if not (ax1 < bx2 - 1 and bx1 < ax2 - 1 and ay1 < by2 - 1 and by1 < ay2 - 1):
+                continue
+            if ancestor(i, j) or ancestor(j, i):
+                continue
+            ak, bk = (a.get("cls") or "?"), (b.get("cls") or "?")
+            ar, br = (a.get("role") or ""), (b.get("role") or "")
+            if (ak, bk) in exc or (bk, ak) in exc or \
+               (bk, "@" + ar) in exc or (ak, "@" + br) in exc:
+                STATS["exceptions"] += 1
+                continue
+            STATS["violations"] += 1
+            an = (a.get("t") or "").strip()[:24] or (ar or ak)
+            bn = (b.get("t") or "").strip()[:24] or (br or bk)
+            fail(out, name, "C2",
+                 "%s '%s' x%d-%d y%d-%d and %s '%s' x%d-%d y%d-%d draw in the same pixels"
+                 % (ak, an, ax1, ax2, ay1, ay2, bk, bn, bx1, bx2, by1, by2))
 
     return out
 
@@ -773,8 +863,8 @@ def main():
     # The three numbers, on every frame, pass or fail: what the containment rule looked at, what it found, and how
     # many findings an ownership fact accounted for. The sweep sums them into its own line, so a run that checked
     # no objects cannot read as a run that found nothing.
-    print("C: %d objects, %d violations, %d exceptions"
-          % (STATS["objects"], STATS["violations"], STATS["exceptions"]))
+    print("C: %d objects, %d violations, %d exceptions, %d with a role"
+          % (STATS["objects"], STATS["violations"], STATS["exceptions"], sum(STATS["roles"].values())))
     if out:
         print(f"{name}: FAIL: {len(out)} violation(s)")
         for line in out[:20]:
