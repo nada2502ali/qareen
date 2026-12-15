@@ -34,6 +34,7 @@ static volatile bool s_completed;
 /* Q401 closed: the stop the operator asked for is a request, not an outcome. The worker clears both when
  * it has actually finished, which is when the lease goes back and the screen may say IDLE. */
 static volatile bool s_stopping, s_shown_busy;
+static bool s_scan_progress_footer;
 static lv_obj_t *s_box, *s_list, *s_bars, *s_chart_row;
 static lv_timer_t *s_poll, *s_auto_timer;
 static void refresh(void);
@@ -117,7 +118,14 @@ static const char *const AUTO_NAME[] = { "off", "15 s", "60 s" };
 static void say(const char *text, uint32_t color)
 {
     s_press_seq++;
+    s_scan_progress_footer = false;
     hb_appbox_set_footer(s_box, text, color);
+}
+
+static void say_scan_progress(const char *text, uint32_t color)
+{
+    say(text, color);
+    s_scan_progress_footer = true;
 }
 
 // The auth field is the driver's enumeration, not ours. Names for the ones a
@@ -332,10 +340,11 @@ static void poll_cb(lv_timer_t *t)
      * has been asked for, and IDLE only after the worker has released the radio and cleared the
      * busy flag. The stop button used to set IDLE itself, one press after a scan it had not
      * stopped. */
+    const bool busy = s_busy;
     if (s_box) {
         /* Q422 closed: the chip is the mode, not a constant. A join that lands while the page is open moves it. */
-        if (!s_busy) hb_appbox_set_state(s_box, mode_chip(), mode_colour());
-        if (s_busy) {
+        if (!busy) hb_appbox_set_state(s_box, mode_chip(), mode_colour());
+        if (busy) {
             if (!s_shown_busy || s_stopping) {
                 hb_appbox_set_state(s_box, s_stopping ? "STOPPING" : "SCANNING", HB_C_WARN);
                 s_shown_busy = true;
@@ -349,6 +358,10 @@ static void poll_cb(lv_timer_t *t)
             hb_appbox_set_state(s_box, crashes ? st : "IDLE", crashes ? HB_C_DANGER : HB_C_TXT2);
             s_shown_busy = false;
         }
+    }
+    if (!busy && s_scan_progress_footer) {
+        s_scan_progress_footer = false;
+        if (s_box) hb_appbox_footer2(s_box, mode_line(), mode_detail(), mode_colour());
     }
     if (s_dirty) { s_dirty = false; refresh(); }
     /* Drawn here rather than from the scan task: the footer is a widget and the task is not the UI thread. */
@@ -366,13 +379,13 @@ static void poll_cb(lv_timer_t *t)
 static void scan_cb(lv_event_t *e)
 {
     (void)e;
-    if (s_busy) { say("scan already running", HB_C_WARN); return; }
+    if (s_busy) { say_scan_progress("scan already running", HB_C_WARN); return; }
     s_busy = true;
     char b[64];
     snprintf(b, sizeof(b), "scanning for %u s", DWELL_MS[s_dwell] / 1000);
     hb_appbox_set_state(s_box, "SCANNING", HB_C_WARN);
     s_shown_busy = true;
-    say(b, HB_C_TXT2);
+    say_scan_progress(b, HB_C_TXT2);
     /* A refused start used to leave the page SCANNING forever, because the caller
      * set its own busy flag and never read the result (Q12). */
     hb_task_set_exit(&s_task, task_exited, NULL);
@@ -422,7 +435,7 @@ static void stop_cb(lv_event_t *e)
     hb_task_cancel(&s_task);
     s_stopping = true;
     hb_appbox_set_state(s_box, "STOPPING", HB_C_WARN);
-    say("stopping: radio released when the scan ends", HB_C_TXT2);
+    say_scan_progress("stopping: radio released when the scan ends", HB_C_TXT2);
 }
 
 static void auto_cb(lv_timer_t *t)
@@ -567,6 +580,7 @@ static void show_options(void)
         { "Mode",    mode_option(),                HB_OPT_READOUT, NULL,       NULL },
     };
     hb_appbox_options(s_box, opts, (uint8_t)(sizeof opts / sizeof opts[0]));
+    s_scan_progress_footer = false;
     hb_appbox_footer2(s_box, mode_line(), mode_detail(), mode_colour());
 }
 

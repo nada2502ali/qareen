@@ -690,6 +690,42 @@ for b in $BOARDS; do
   fi
 done
 
+# Drive the same passive Scan press in the two boot states. Unlike the results-list
+# frame, these leave the Results row and the scan status visible together.
+if [ "$RENDER" = ./render-crypto ]; then
+  for b in $BOARDS; do
+    man=../../components/qareen/boards/manifests/$b.json
+    BOARD_ID=$b
+    if ! grep -qE '"width": *"[1-9]' "$man" || ! grep -qE '"height": *"[1-9]' "$man"; then
+      continue
+    fi
+    pair="$ROOT/probes/$b/wifi-scan"
+    allowed="$pair/verified"
+    denied="$pair/absent"
+    mkdir -p "$allowed" "$denied/store" || exit 1
+    if ! provision_board "$b" "$allowed/store"; then
+      echo "FAIL $b Wi-Fi scan pair: the fixture could not be planted"; fail=$((fail+1)); continue
+    fi
+    if ! HB_BOARD=$b HB_WIFI_PRESS=Scan HB_OUT_DIR="$allowed" \
+         "$RENDER" app wifi >"$allowed/renderer.log" 2>&1; then
+      echo "FAIL $b Wi-Fi scan pair: verified render failed"; fail=$((fail+1)); continue
+    fi
+    if ! env -u HB_IMAGE_BIN -u HB_FIXTURE_TRUST_PEM -u HB_FIXTURE_TRUST_FP -u HB_FIXTURE_TRUST_ID \
+         -u HB_TRUST_STATE -u HB_TRUST_SEED HB_STORAGE_ROOT="$denied/store" \
+         HB_BOARD=$b HB_WIFI_PRESS=Scan HB_OUT_DIR="$denied" \
+         "$RENDER" app wifi >"$denied/renderer.log" 2>&1; then
+      echo "FAIL $b Wi-Fi scan pair: unprovisioned render failed"; fail=$((fail+1)); continue
+    fi
+    for output in "$allowed" "$denied"; do
+      check "$b Wi-Fi Scan ($(basename "$output"))" "$output/app-wifi-results.layout" "$output/app-wifi-results.ppm"
+    done
+    python3 check_wifi_scan_pair.py "$b" "$allowed/app-wifi-results.layout" "$denied/app-wifi-results.layout" \
+      || fail=$((fail+1))
+  done
+else
+  echo "sweep: Wi-Fi boot-state pair NOT RUN: the plain renderer cannot verify an image"
+fi
+
 # Two checks the frame sweep cannot make. The surfaces check reads the drawn text of the status
 # strip and the settings Clock row and fails when they disagree about whether the device has a time,
 # or when a time is drawn at all before the clock has synced (Q268). The format check keeps the next
