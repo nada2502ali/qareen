@@ -686,4 +686,5 @@ if [ -f "$OUT/frames.sha256" ]; then
     moved=$(cd "$OUT" && sha256sum -c frames.sha256 2>/dev/null | grep -c 'FAILED' || true)
     echo "sweep: $moved frame(s) differ from the last run's manifest"
 fi
-(cd "$OUT" && sha256sum ./*.ppm 2>/dev/null | sed 's|\./||' > frames.sha256) || true
+# The frames land in per-board directories, so the manifest is built from a walk rather than a glob in $OUT.
+(cd "$OUT" && find . -name '*.ppm' -print0 | sort -z | xargs -0 -r sha256sum | sed 's|\./||' > frames.sha256) || true
