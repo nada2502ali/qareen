@@ -177,12 +177,15 @@ const char *hb_ui_role_of(const lv_obj_t *o)
 
 lv_obj_t *hb_ui_page_begin(void)
 {
-    lv_obj_t *pg = lv_obj_create(lv_screen_active());
+    /* D149: a page is a child of the page host, not a sibling of it on the screen. It used to be created on the
+     * screen at the strip's height, which made it a second full-panel container next to s_content - and the overlap
+     * rule's biggest finding, 437 pairs a frame, was those two stacked over each other. */
+    lv_obj_t *host = s_content ? s_content : lv_screen_active();
+    lv_obj_t *pg = lv_obj_create(host);
     if (!pg) return NULL;
     lv_obj_remove_style_all(pg);
-    lv_obj_set_pos(pg, 0, HB_STRIP_H);
-    lv_obj_set_size(pg, lv_display_get_horizontal_resolution(NULL),
-                    (lv_coord_t)(lv_display_get_vertical_resolution(NULL) - HB_STRIP_H));
+    lv_obj_set_pos(pg, 0, 0);
+    lv_obj_set_size(pg, lv_pct(100), lv_pct(100));
     lv_obj_clear_flag(pg, LV_OBJ_FLAG_SCROLLABLE);
     hb_ui_page_register(pg);
     return pg;
@@ -1995,7 +1998,12 @@ void hb_ui_init(void)
     // because the percentage is a tagged value. That is how the content box came
     // to be 158 px on a 240 px panel while the code read as if it subtracted the
     // status bar.
-    const int32_t status_h = page_budget(false).status;
+    /* D149: one container, not two. s_content is the page host: it starts at the strip's own drawn height and it
+     * holds the pages, so there is no second container to disagree with it about where content starts. The number it
+     * used to be placed by was page_budget().status - 34 px - while the strip draws 13, and the 21 px between them was
+     * a band no page could use and every page paid for: the notice band's three failed attempts, the glyph and the
+     * fold all sat in that gap. The strip's height is the truth because it is the only one of the two that is drawn. */
+    const int32_t status_h = HB_STRIP_H;
     lv_obj_set_size(s_content, lv_pct(100),
                     (lv_coord_t)(lv_display_get_vertical_resolution(NULL) - status_h));
     lv_obj_align(s_content, LV_ALIGN_TOP_MID, 0, (lv_coord_t)status_h);
