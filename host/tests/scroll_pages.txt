@@ -40,3 +40,4 @@ app-wifi-results | the scan results list: 192 px of travel on cardputer and t-de
 06-terminal-typed | the same 32 px on the cardputer, reached by the same drive
 app-recon | one row 32 px past the body on the cardputer, reached by the drive
 app-terminal | one row 32 px past the body on the cardputer, reached by the drive - the page where clipped-and-unreachable was the original bug, so this rests on the driven proof and not on the flag
+07-settings-refused | the settings page is longer than every panel, and the notice band takes its own height out of the body first: the rest is one scroll (Q852)

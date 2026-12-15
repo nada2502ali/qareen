@@ -226,6 +226,28 @@ for b in $BOARDS; do
       echo "FAIL $b: scene $s wrote no frame"; fail=$((fail+1))
     fi
   done
+  # Q852: the notice state. `settingscall ap` presses the settings page's access-point switch through the page's own
+  # callback; on a device that has not checked its image the gate refuses, and the page draws its notice band. That
+  # frame is written as 07-settings-refused and it was in NO sweep: the notice has been unchecked on every board since
+  # the band landed, and when C1 first read it the band was 2 px outside the space it belongs to. It is rendered and
+  # checked here like any other frame, in a store of its own with no fixture, because a provisioned device would allow
+  # the press and draw no notice at all.
+  NB="$BO/notice"
+  rm -rf "$NB"; mkdir -p "$NB/store"
+  if ! env -u HB_IMAGE_BIN -u HB_FIXTURE_TRUST_PEM -u HB_FIXTURE_TRUST_FP -u HB_FIXTURE_TRUST_ID -u HB_TRUST_STATE \
+       HB_BOARD=$b HB_FAKE_APS=1 HB_STORAGE_ROOT="$NB/store" HB_OUT_DIR="$BO" \
+       "$RENDER" settingscall ap >"$BO/07-settings-refused.render.out" 2>&1; then
+    echo "FAIL $b: settingscall ap exited non-zero - the notice state was not rendered"; fail=$((fail+1))
+  fi
+  if [ ! -e "$BO/07-settings-refused.layout" ]; then
+    echo "FAIL $b: the notice state wrote no frame"; fail=$((fail+1))
+  else
+    # The frame is in this board's directory and this script checked it, so it belongs in the list of frames the
+    # renderer wrote - that list is what the count at the end of the board compares against, and a frame that is
+    # checked but not listed makes the two disagree.
+    grep -qx "07-settings-refused" "$BO"/frames.txt 2>/dev/null || echo "07-settings-refused" >> "$BO"/frames.txt
+    check "$b 07-settings-refused" "$BO/07-settings-refused.layout" "$BO/07-settings-refused.ppm"
+  fi
   # Q780: the mission first page is the page a person opens to see whether their device checked itself, and it draws one
   # sentence in each trust state - the unprovisioned one, or the key the device trusts. The board above was provisioned,
   # so these scenes are rendered a second time with no key at all, into a store of their own, and each frame asserts the
