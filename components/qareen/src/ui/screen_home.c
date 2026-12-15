@@ -943,11 +943,19 @@ lv_obj_t *hb_sheet_row_switch(lv_obj_t *body, const char *t, const char *d, bool
     lv_obj_set_style_border_color(pill, hb_hex(on ? HB_C_OK : HB_C_DISABLED), 0);
     lv_obj_set_style_bg_color(pill, hb_hex(on ? HB_C_OK : HB_C_BG2), 0);
     lv_obj_set_style_bg_opa(pill, LV_OPA_COVER, 0);
-    lv_obj_t *knob = lv_obj_create(r);
+    /* The track's corners are round and the knob is its child now: without this the pill's corner clip cuts the
+     * knob's own edge, which is a pixel the switch did not lose when the knob was the pill's neighbour. */
+    lv_obj_add_flag(pill, LV_OBJ_FLAG_OVERFLOW_VISIBLE);
+    /* The knob is the pill's own child, not its neighbour: it is drawn inside the track it travels along, and as a
+     * sibling of it the record had the two boxes in the same pixels on every row - the knob is the only thing inside
+     * the pill, so its offsets are the pill's own 2 px inset from the end the switch is on. Nothing about the row's
+     * press changes: the row carries the click and neither the pill nor the knob is clickable or in the ring. */
+    lv_obj_t *knob = lv_obj_create(pill);
     lv_obj_remove_style_all(knob);
     lv_obj_set_size(knob, (lv_coord_t)(ph - 4), (lv_coord_t)(ph - 4));
-    lv_obj_set_pos(knob, (lv_coord_t)(s_sheet_w - 10 - 5 - pw + (on ? pw - ph + 2 : 2)),
-                   (lv_coord_t)((h - 2 - ph) / 2 + 2));
+    /* The pill's border is one pixel and a child is placed inside it, so the knob's own offsets are the pill's
+     * inset less that pixel: the same place on the glass the knob had when it was the pill's neighbour. */
+    lv_obj_set_pos(knob, (lv_coord_t)((on ? pw - ph + 2 : 2) - 1), 1);
     lv_obj_clear_flag(knob, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_style_radius(knob, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_bg_color(knob, hb_hex(on ? HB_C_BG : HB_C_TXT2), 0);

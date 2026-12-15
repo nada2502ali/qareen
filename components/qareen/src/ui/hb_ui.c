@@ -2048,7 +2048,13 @@ void hb_ui_init(void)
 
     s_settings = lv_obj_create(s_content);
     lv_obj_remove_style_all(s_settings);
-    lv_obj_set_size(s_settings, lv_pct(100), lv_pct(100));
+    /* The settings page's objects are the sheet page the build creates inside the column (hb_sheet_page_begin):
+     * the rows are that page's children, and this container holds nothing and draws nothing. It kept the column's
+     * own rectangle anyway, so the record had two identical full-page boxes side by side and every row of the page
+     * beside an empty twin - 45 findings on a tall board, all of them that pair. This object is the token that says
+     * which page is current; a token that draws nothing claims no pixels. page_show() still shows and hides it, and
+     * the rows keep the parent they already had. */
+    lv_obj_set_size(s_settings, 0, 0);
     lv_obj_add_flag(s_settings, LV_OBJ_FLAG_HIDDEN);
     /* Q715: the page is built when it is shown, not at boot. It draws on a hosted sheet page above the screen, and a
      * page built here would be drawn over the launcher before anyone opened it. */
