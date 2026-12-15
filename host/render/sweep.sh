@@ -527,6 +527,10 @@ for b in $BOARDS; do
   fi
   probe="$ROOT/probes/$b/files"
   mkdir -p "$probe" "$probe/many" "$probe/few" "$probe/nest" || exit 1
+  # Give this board its own image and store rather than inheriting the last board's fixture.
+  if [ "$RENDER" = ./render-crypto ] && ! provision_board "$b" "$probe/store"; then
+    echo "FAIL $b files: the fixture could not be planted"; fail=$((fail+1)); continue
+  fi
   for variant in many few nest; do frame "$probe/$variant/app-files.ppm"; done
   ok=1
   HB_BOARD=$b HB_OUT_DIR="$probe/many" "$RENDER" app files >/dev/null 2>&1 || ok=0
@@ -550,6 +554,10 @@ for b in $BOARDS; do
   fi
   probe="$ROOT/probes/$b/utf8"
   mkdir -p "$probe" || exit 1
+  # Give this board its own image and store rather than inheriting the last board's fixture.
+  if [ "$RENDER" = ./render-crypto ] && ! provision_board "$b" "$probe/store"; then
+    echo "FAIL $b utf8: the fixture could not be planted"; fail=$((fail+1)); continue
+  fi
   frame "$probe/app-files.ppm"
   HB_BOARD=$b HB_FILES_UTF8=1 HB_OUT_DIR="$probe" "$RENDER" app files > "$probe/$b.log" 2>&1; urc=$?
   # No ui line at all: the row for a name the face cannot draw shows the entry's type and number, so the face
@@ -615,6 +623,10 @@ for b in $BOARDS; do
   fi
   probe="$ROOT/probes/$b/storage"
   mkdir -p "$probe" || exit 1
+  # Give this board its own image and store rather than inheriting the last board's fixture.
+  if [ "$RENDER" = ./render-crypto ] && ! provision_board "$b" "$probe/store"; then
+    echo "FAIL $b storage: the fixture could not be planted"; fail=$((fail+1)); continue
+  fi
   frame "$probe/07-settings.ppm"
   if ! HB_BOARD=$b HB_STORAGE_STATE=formatted HB_OUT_DIR="$probe" "$RENDER" 07-settings >/dev/null 2>&1; then
     echo "FAIL $b: Q299 closed the formatted-storage settings frame was refused"; fail=$((fail+1)); continue
