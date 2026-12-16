@@ -227,6 +227,7 @@ static void page_fill(void)
         lv_obj_set_size(w, (lv_coord_t)(W - 10), say_h);
         lv_obj_set_style_pad_left(w, 2, 0);
         lv_obj_set_style_pad_top(w, 1, 0);
+        hb_sheet_say_note(s_say);
     }
 
     /* The same six rows the box drew, in the same order: what the pin is, what it is set to, and the two actions. */

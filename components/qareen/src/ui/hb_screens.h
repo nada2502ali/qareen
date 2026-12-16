@@ -38,6 +38,11 @@ int hb_sheet_foot_h(void);
  * the body's own top padding gives a row, so the band and a row sit on the same grid and the region below it still
  * rounds to whole rows (D146). A page reserves it with hb_sheet_page_reserve() before opening the page. */
 int hb_sheet_say_h(void);
+/* The sentence a page draws in its band, recorded where the page draws it. A probe that must know what the page is
+ * saying - the frame rule that lets a refusal line through when the page draws that refusal - reads this instead of
+ * guessing from pixels. Cleared when a page opens, so it always belongs to the page on the glass. */
+void hb_sheet_say_note(const char *text);
+const char *hb_sheet_say_note_text(void);
 /* A row that is a fact, not an action: taken out of the ring and made not clickable. Every row is a focus stop and a
  * clickable object by default, which is right for a list a person walks with the ring - but a row with nothing behind it
  * is an affordance that answers nothing, which is the defect the launcher's dead stops were. A page that draws a row it

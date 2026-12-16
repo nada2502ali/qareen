@@ -35,7 +35,12 @@ static volatile bool s_completed;
  * it has actually finished, which is when the lease goes back and the screen may say IDLE. */
 static volatile bool s_stopping, s_shown_busy;
 static bool s_scan_progress_footer;
-static lv_obj_t *s_box, *s_list, *s_bars, *s_chart_row;
+/* The page is the sheet's now: no box, no list widget, no chart strip. What the box's chip, its footer and its value
+ * cells carried is the head's state word, the band's sentence and the rows' values. */
+static lv_obj_t *s_parent;
+static lv_obj_t *s_opt;         /* the app page: the options surface */
+static char s_say[112];         /* the page's answer to the last thing that happened, or empty */
+static uint32_t s_say_col = HB_C_TXT2;
 static lv_timer_t *s_poll, *s_auto_timer;
 static void refresh(void);
 static void show_options(void);
@@ -103,7 +108,6 @@ static const char *mode_line(void)
 static const char *mode_detail(void) { return hb_netmgr_joined() ? "STA: associated" : "nothing sent"; }
 static const char *mode_option(void) { return hb_netmgr_joined() ? "joined (transmits)" : "passive scan"; }
 
-static lv_obj_t *s_body;
 static lv_obj_t *s_page;   /* the sheet's networks page, up while the list surface is showing */
 static void page_fill(void);
 static char s_results[24] = "none yet";
@@ -115,11 +119,17 @@ static const char *const SHOW_NAME[] = { "all", "open only", "secured only" };
 static const char *const DWELL_NAME[] = { "3 s", "6 s", "12 s" };
 static const char *const AUTO_NAME[] = { "off", "15 s", "60 s" };
 
+static void page_fill_opt(void);
+static void results_cb(lv_event_t *e);
+
+/* The page's sentence, in the band above the rows: the slot every converted page puts its answer in. */
 static void say(const char *text, uint32_t color)
 {
     s_press_seq++;
     s_scan_progress_footer = false;
-    hb_appbox_set_footer(s_box, text, color);
+    snprintf(s_say, sizeof s_say, "%s", text ? text : "");
+    s_say_col = color;
+    page_fill_opt();
 }
 
 static void say_scan_progress(const char *text, uint32_t color)
@@ -151,7 +161,6 @@ static void show_picked(void)
     char b[128];
     snprintf(b, sizeof(b), "%s  ch %u  %d dBm  %s", s_picked.ssid[0] ? s_picked.ssid : "<hidden>",
              s_picked.channel, s_picked.rssi, sec_name(s_picked.auth));
-    hb_appbox_set_state(s_box, "SELECTED", HB_C_OK);
     say(b, HB_C_TXT);
 }
 
@@ -264,35 +273,12 @@ static int cmp(const void *pa, const void *pb)
 
 static void refresh(void)
 {
-    if (!s_list) return;
-    lv_obj_clean(s_list);
 
     hb_wifi_ap_t aps[24];
     size_t n = hb_hal_wifi_results(aps, 24);
     s_view_n = 0;
     for (size_t i = 0; i < n && s_view_n < 24; i++) if (keep(&aps[i])) s_view[s_view_n++] = aps[i];
     qsort(s_view, s_view_n, sizeof s_view[0], cmp);
-
-    if (s_view_n == 0) {
-        hb_app_note(s_list, s_busy ? "Scanning..." : "No access points match this view.",
-                    HB_C_TXT2);
-    }
-    for (size_t i = 0; i < s_view_n; i++) {
-        char right[26];
-        snprintf(right, sizeof(right), "ch %u   %d dBm", s_view[i].channel, s_view[i].rssi);
-        uint32_t col = s_view[i].rssi > -60 ? HB_C_OK : s_view[i].rssi > -75 ? HB_C_WARN : HB_C_DANGER;
-        lv_obj_t *row = hb_app_row(s_list, s_view[i].ssid[0] ? s_view[i].ssid : "<hidden>", right, col);
-        if (row) {
-            lv_obj_add_flag(row, LV_OBJ_FLAG_CLICKABLE);
-            lv_obj_add_event_cb(row, pick_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i);
-            if ((int)i == s_sel) lv_obj_set_style_bg_color(row, hb_hex(HB_C_BG2), 0);
-        }
-    }
-
-    /* The box sizes this list to whole rows of the body's content box (hb_appbox_fit_rows): a list cannot
-     * round itself against a panel it is not the clipper of, and the height it ends up with is decided by
-     * the box's layout, not by this refresh. */
-    hb_appbox_fit_rows(s_box);
 
     // Channel occupancy: how many access points sit on each of the thirteen
     // 2.4 GHz channels, with the selected one in the accent.
@@ -301,10 +287,6 @@ static void refresh(void)
         uint8_t ch = aps[i].channel;
         if (ch >= 1 && ch <= 13) s_chan[ch - 1]++;
     }
-    if (s_bars)
-        hb_bars_set(s_bars, s_chan, 13,
-                    (s_sel >= 0 && s_picked.channel >= 1 && s_picked.channel <= 13)
-                        ? (int8_t)(s_picked.channel - 1) : -1);
 
     // With nothing picked, follow the strongest access point in view: the trace
     // is live from the first scan instead of waiting for someone to turn a knob.
@@ -329,48 +311,46 @@ static void refresh(void)
         else if (age_s < 3600u) snprintf(s_results, sizeof s_results, "%u found %um", (unsigned)s_view_n, (unsigned)(age_s / 60u));
         else snprintf(s_results, sizeof s_results, "%u found %uh", (unsigned)s_view_n, (unsigned)(age_s / 3600u));
     }
-    if (s_mode == 0) hb_appbox_set_value(s_box, "Results", s_results);
     if (s_page) page_fill();
+    else if (s_opt) page_fill_opt();
+}
+
+static const char *state_word(void)
+{
+    /* One word for the state the page is in, the sheet's shape for it. The box drew the same fact into a chip; the words
+     * are the box's own. The mode (RX ONLY / STA) is a row of its own, because it is a fact about the radio rather than a
+     * state of this page. */
+    if (s_busy) return s_stopping ? "STOPPING" : "SCANNING";
+    if (hb_app_crashes_for("wifi")) return "FAILED";
+    return "IDLE";
 }
 
 static void poll_cb(lv_timer_t *t)
 {
     (void)t;
-    /* The box state follows the task, not the button: SCANNING while it runs, STOPPING once a stop
-     * has been asked for, and IDLE only after the worker has released the radio and cleared the
-     * busy flag. The stop button used to set IDLE itself, one press after a scan it had not
-     * stopped. */
-    const bool busy = s_busy;
-    if (s_box) {
-        /* Q422 closed: the chip is the mode, not a constant. A join that lands while the page is open moves it. */
-        if (!busy) hb_appbox_set_state(s_box, mode_chip(), mode_colour());
-        if (busy) {
-            if (!s_shown_busy || s_stopping) {
-                hb_appbox_set_state(s_box, s_stopping ? "STOPPING" : "SCANNING", HB_C_WARN);
-                s_shown_busy = true;
-            }
-        } else if (s_shown_busy) {
-            /* Q400: how many times this app has ended without being asked to. A second crash leaves
-             * it FAILED in the manager, and this is the surface that says so. */
-            const uint32_t crashes = hb_app_crashes_for("wifi");
-            char st[24];
-            if (crashes) snprintf(st, sizeof st, "FAILED x%lu", (unsigned long)crashes);
-            hb_appbox_set_state(s_box, crashes ? st : "IDLE", crashes ? HB_C_DANGER : HB_C_TXT2);
-            s_shown_busy = false;
+    /* The page follows the task, not the button: SCANNING while it runs, STOPPING once a stop has been asked for, and
+     * IDLE only after the worker has released the radio and cleared the busy flag. The word and the sentence are one
+     * build, so they cannot disagree about which state they are showing. */
+    static const char *shown_word;
+    const char *now = state_word();
+    if (shown_word != now) {
+        shown_word = now;
+        s_shown_busy = s_busy;
+        if (!s_busy && s_scan_progress_footer) {
+            s_scan_progress_footer = false;
+            snprintf(s_say, sizeof s_say, "%s", mode_line());
+            s_say_col = mode_colour();
         }
-    }
-    if (!busy && s_scan_progress_footer) {
-        s_scan_progress_footer = false;
-        if (s_box) hb_appbox_footer2(s_box, mode_line(), mode_detail(), mode_colour());
+        if (s_opt) page_fill_opt();
     }
     if (s_dirty) { s_dirty = false; refresh(); }
-    /* Drawn here rather than from the scan task: the footer is a widget and the task is not the UI thread. */
+    /* Drawn here rather than from the scan task: the band is a widget and the task is not the UI thread. */
     if (s_refuse_pending && s_refuse_seq == s_press_seq) {
         s_refuse_pending = false;
-        if (s_box) {
-            hb_appbox_footer2(s_box, s_refuse_wide,
-                              s_refuse_narrow, HB_C_WARN);
-        }
+        const bool narrow = lv_display_get_horizontal_resolution(NULL) < 220;
+        snprintf(s_say, sizeof s_say, "%s", narrow ? s_refuse_narrow : s_refuse_wide);
+        s_say_col = HB_C_WARN;
+        if (s_opt) page_fill_opt();
     }
 }
 
@@ -383,7 +363,6 @@ static void scan_cb(lv_event_t *e)
     s_busy = true;
     char b[64];
     snprintf(b, sizeof(b), "scanning for %u s", DWELL_MS[s_dwell] / 1000);
-    hb_appbox_set_state(s_box, "SCANNING", HB_C_WARN);
     s_shown_busy = true;
     say_scan_progress(b, HB_C_TXT2);
     /* A refused start used to leave the page SCANNING forever, because the caller
@@ -392,7 +371,6 @@ static void scan_cb(lv_event_t *e)
     const hb_result_t started = hb_task_start(&s_task, "wifi_scan", work, NULL, 6144, 4);
     if (started != HB_OK) {
         s_busy = false;
-        hb_appbox_set_state(s_box, "IDLE", HB_C_TXT2);
         /* UI-COPY-01: "a scan is already running" was elided to "a scan is already runn..." on three of the five
          * boards, because the strip note is one line and shares its width with the clock and the SIM tag. The same
          * fact in the words this file already uses four lines above fits every panel. */
@@ -434,7 +412,6 @@ static void stop_cb(lv_event_t *e)
      * could not support while the radio was still listening. */
     hb_task_cancel(&s_task);
     s_stopping = true;
-    hb_appbox_set_state(s_box, "STOPPING", HB_C_WARN);
     say_scan_progress("stopping: radio released when the scan ends", HB_C_TXT2);
 }
 
@@ -467,7 +444,7 @@ static void cycle_cb(lv_event_t *e)
     if (v == &s_show)  { s_show = (uint8_t)((s_show + 1) % 3);   key = "Show";  val = SHOW_NAME[s_show]; }
     if (v == &s_dwell) { s_dwell = (uint8_t)((s_dwell + 1) % 3); key = "Dwell"; val = DWELL_NAME[s_dwell]; }
     if (v == &s_auto)  { s_auto = (uint8_t)((s_auto + 1) % 3);   key = "Auto";  val = AUTO_NAME[s_auto]; }
-    if (key) hb_appbox_set_value(s_box, key, val);
+    (void)key; (void)val;   /* the rows read their values from the state these set, so there is no cell to write */
     if (v == &s_auto) auto_arm();
     s_sel = -1;
     refresh();
@@ -477,75 +454,90 @@ static void chart_cb(lv_event_t *e)
 {
     (void)e;
     s_chart_on = !s_chart_on;
-    if (s_chart_row) {
-        if (s_chart_on) lv_obj_clear_flag(s_chart_row, LV_OBJ_FLAG_HIDDEN);
-        else lv_obj_add_flag(s_chart_row, LV_OBJ_FLAG_HIDDEN);
-    }
-    hb_appbox_set_value(s_box, "Chart", s_chart_on ? "on" : "off");
-    hb_appbox_fit_rows(s_box);   /* the chart just took or gave 24 px of the list */
     say(s_chart_on ? "channel chart shown" : "channel chart hidden", HB_C_TXT2);
+}
+
+/* The options surface: the sheet's page, one row per option. The eleven rows are the box's eleven options in the box's
+ * order and with the box's words; the two that cannot be done here say so on their own row, as they did. */
+static void page_fill_opt(void)
+{
+    if (!s_parent) return;
+    const int16_t W = (int16_t)lv_display_get_horizontal_resolution(NULL);
+    const int16_t H = (int16_t)(lv_display_get_vertical_resolution(NULL) - HB_STRIP_H);
+    const lv_font_t *df = hb_font_for_cell(7);
+    const int16_t foot_h = (int16_t)hb_sheet_foot_h();
+    const int16_t foot_y = (int16_t)(H - foot_h);
+
+    /* The band carries the page's sentence: what just happened if anything did, otherwise the sentence about the radio
+     * the box kept in its footer. */
+    const char *line = s_say[0] ? s_say : mode_line();
+    const uint32_t line_col = s_say[0] ? s_say_col : mode_colour();
+    int16_t band_h = 0;
+    {
+        lv_point_t sz;
+        lv_txt_get_size(&sz, line, hb_font_for_cell(5), 0, 0, (lv_coord_t)(W - 14), LV_TEXT_FLAG_NONE);
+        band_h = (int16_t)(sz.y + 5);
+        const int16_t one = (int16_t)hb_sheet_say_h();
+        if (band_h < one) band_h = one;
+    }
+    hb_sheet_page_reserve(band_h);
+
+    hb_sheet_page_t pg;
+    hb_sheet_page_begin(&pg, s_parent, "QAREEN > RADIO > WI-FI", "WI-FI", state_word());
+    s_opt = pg.page;
+    lv_obj_t *body = pg.body;
+
+    {
+        lv_obj_t *b = hb_label(pg.page, line, line_col, hb_font_for_cell(5));
+        lv_label_set_long_mode(b, LV_LABEL_LONG_WRAP);
+        lv_obj_set_pos(b, 5, (lv_coord_t)(pg.body_y - band_h));
+        lv_obj_set_size(b, (lv_coord_t)(W - 10), band_h);
+        lv_obj_set_style_pad_left(b, 2, 0);
+        lv_obj_set_style_pad_top(b, 1, 0);
+        hb_sheet_say_note(line);
+    }
+
+    struct row { const char *t; const char *v; uint32_t col; lv_event_cb_t cb; void *ud; bool inert; };
+    const struct row rows[] = {
+        { WIFI_SCAN_ROW, "run",                    HB_C_BLUE, scan_cb,     NULL,     false },
+        { "Results",  s_results,                HB_C_BLUE, results_cb,  NULL,     false },
+        { "Join",     "selected",               HB_C_BLUE, join_cb,     NULL,     false },
+        { "Stop",     "cancel",                 HB_C_BLUE, stop_cb,     NULL,     false },
+        { "Sort",     SORT_NAME[s_sort],        HB_C_TXT2, cycle_cb,    &s_sort,  false },
+        { "Show",     SHOW_NAME[s_show],        HB_C_TXT2, cycle_cb,    &s_show,  false },
+        { "Dwell",    DWELL_NAME[s_dwell],      HB_C_TXT2, cycle_cb,    &s_dwell, false },
+        { "Auto",     AUTO_NAME[s_auto],        HB_C_TXT2, cycle_cb,    &s_auto,  false },
+        { "Chart",    s_chart_on ? "on" : "off", HB_C_TXT2, chart_cb,   NULL,     false },
+        { "Band",     "2.4 GHz",                HB_C_TXT2, NULL,        NULL,     true  },
+        { "Mode",     mode_option(),            HB_C_TXT2, NULL,        NULL,     true  },
+    };
+    for (size_t i = 0; i < sizeof rows / sizeof rows[0]; i++) {
+        lv_obj_t *r = hb_sheet_row(body, rows[i].t, NULL, rows[i].v, rows[i].col, !rows[i].inert);
+        if (!r) continue;
+        if (rows[i].inert) { hb_sheet_row_inert(r); continue; }
+        lv_obj_add_flag(r, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(r, rows[i].cb, LV_EVENT_CLICKED, rows[i].ud);
+    }
+
+    {
+        const char *acts[2] = { hb_sheet_back_word(), hb_sheet_turn_word() };
+        const uint32_t cols[2] = { HB_C_TXT2, HB_C_TXT2 };
+        hb_sheet_footer(pg.page, W, foot_y, acts, cols, 2, df);
+    }
 }
 
 static lv_obj_t *view(lv_obj_t *parent)
 {
-    /* The scope slot says what this app may touch, which is the permission it declares
-     * (HB_PERM_NET_READ, app_wifi.c:517), not what the radio is doing - the mode lives in
-     * the state label, which hb_appbox draws on every panel. Passing mode_chip() here drew
-     * the same word in two slots on a wide row (Q629, closed). */
-    s_box = hb_appbox_begin(parent, hb_perm_name(HB_PERM_NET_READ), "wifi");
-    lv_obj_t *body = hb_appbox_body(s_box);
-
-    // The chart sits at the top of the content region and can be switched off
-    // from the options surface. Hidden, not deleted: the list keeps the room.
-    /* On a short panel the chart is the first thing to go: a 22 px bar strip
-     * with the access point list squeezed under it shows neither. The option
-     * still exists, so it is a default and not a removal. */
-    if (hb_appbox_height(s_box) < 90) s_chart_on = false;
-
-    s_chart_row = lv_obj_create(body);
-    lv_obj_remove_style_all(s_chart_row);
-    lv_obj_set_size(s_chart_row, lv_pct(100), 22);
-    lv_obj_clear_flag(s_chart_row, LV_OBJ_FLAG_SCROLLABLE);
-    const lv_coord_t w = lv_display_get_horizontal_resolution(NULL) - 26;
-    s_bars = hb_bars(s_chart_row, (uint16_t)(w > 60 ? w : 60), 18);
-    lv_obj_align(s_bars, LV_ALIGN_LEFT_MID, 0, 0);
-    /* A 22 px chart in a body that only got 20 px is a chart drawn over the
-     * list. When the content region is too short for both, the list wins: it
-     * carries the scan result, the chart only illustrates it. */
-    if (!s_chart_on || lv_obj_get_height(body) < 44)
-        lv_obj_add_flag(s_chart_row, LV_OBJ_FLAG_HIDDEN);
-
-    s_list = lv_obj_create(body);
-    lv_obj_remove_style_all(s_list);
-    lv_obj_set_width(s_list, lv_pct(100));
-    lv_obj_set_flex_grow(s_list, 1);
-    lv_obj_set_height(s_list, lv_pct(100));
-    lv_obj_set_flex_flow(s_list, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_style_pad_row(s_list, 2, 0);
-    lv_obj_set_scroll_dir(s_list, LV_DIR_VER);
-    lv_obj_add_flag(s_list, LV_OBJ_FLAG_USER_4);   /* a row list: the box gives it whole rows */
-
-    s_body = body;
-    hb_appbox_set_state(s_box, "IDLE", HB_C_TXT2);
-    /* Fixture: the state a stop puts the page in until the task has ended has to be a frame
-     * somebody looked at, and the harness is the only place that can produce it. */
-    /* Fixture: the state a second crash leaves the page in, so the sentence is a frame. */
-    if (getenv("HB_WIFI_CRASHED")) hb_appbox_set_state(s_box, "FAILED x2", HB_C_DANGER);
-    if (getenv("HB_WIFI_STOPPING")) {
-        s_busy = true;
-        s_stopping = true;
-        s_shown_busy = true;
-        hb_appbox_set_state(s_box, "STOPPING", HB_C_WARN);
-    }
-    show_options();
-    /* After show_options(), which sets the page's own footer: the sentence the stop button leaves
-     * behind is the one a person reads while the radio is still theirs. */
-    if (getenv("HB_WIFI_STOPPING"))
-        hb_appbox_set_footer(s_box, "stopping: radio released when the scan ends", HB_C_TXT2);
-
+    /* The sheet's page is the whole surface: its head is the page's only header, and the box that drew the head, the
+     * chip, the footer and the value cells is gone. */
+    hb_ui_app_chrome_hide(true);
+    hb_ui_declare_back_place((lv_display_get_vertical_resolution(NULL) - HB_STRIP_H) >= 200 ? "row" : "");
+    s_parent = parent;
+    s_opt = NULL;
+    page_fill_opt();
     s_poll = lv_timer_create(poll_cb, 400, NULL);
     refresh();
-    return s_box;
+    return s_opt;
 }
 
 static void results_cb(lv_event_t *e)
@@ -565,23 +557,8 @@ static void back_cb(lv_event_t *e)
 static void show_options(void)
 {
     s_mode = 0;
-    hb_appbox_body_show(s_box, false);
-    const hb_opt_t opts[] = {
-        { WIFI_SCAN_ROW, "run",                   HB_OPT_ACTION,  scan_cb,    NULL },
-        { "Results", s_results,                    HB_OPT_ACTION,  results_cb, NULL },
-        { "Join",    "selected",                   HB_OPT_ACTION,  join_cb,    NULL },
-        { "Stop",    "cancel",                     HB_OPT_ACTION,  stop_cb,    NULL },
-        { "Sort",    SORT_NAME[s_sort],            HB_OPT_CHOICE,  cycle_cb,   &s_sort },
-        { "Show",    SHOW_NAME[s_show],            HB_OPT_CHOICE,  cycle_cb,   &s_show },
-        { "Dwell",   DWELL_NAME[s_dwell],          HB_OPT_CHOICE,  cycle_cb,   &s_dwell },
-        { "Auto",    AUTO_NAME[s_auto],            HB_OPT_CHOICE,  cycle_cb,   &s_auto },
-        { "Chart",   s_chart_on ? "on" : "off",    HB_OPT_TOGGLE,  chart_cb,   NULL },
-        { "Band",    "2.4 GHz",                    HB_OPT_READOUT, NULL,       NULL },
-        { "Mode",    mode_option(),                HB_OPT_READOUT, NULL,       NULL },
-    };
-    hb_appbox_options(s_box, opts, (uint8_t)(sizeof opts / sizeof opts[0]));
-    s_scan_progress_footer = false;
-    hb_appbox_footer2(s_box, mode_line(), mode_detail(), mode_colour());
+    if (s_opt) lv_obj_clear_flag(s_opt, LV_OBJ_FLAG_HIDDEN);
+    page_fill_opt();
 }
 
 /* ---- the sheet's networks page (docs/DESIGN/sheet/06-wi-fi-networks-found.png) ----
@@ -593,12 +570,7 @@ static void page_back_cb(lv_event_t *e)
 {
     (void)e;
     if (s_page) { lv_obj_delete(s_page); s_page = NULL; }
-    hb_ui_app_chrome_hide(false);
-    if (s_box) {
-        lv_obj_clear_flag(s_box, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_t *par = lv_obj_get_parent(s_box);
-        if (par) lv_obj_add_flag(par, LV_OBJ_FLAG_SCROLLABLE);
-    }
+    hb_ui_declare_back_place((lv_display_get_vertical_resolution(NULL) - HB_STRIP_H) >= 200 ? "row" : "");
     show_options();
 }
 
@@ -643,7 +615,9 @@ static void page_fill(void)
     const int16_t W = (int16_t)lv_obj_get_width(s_page), H = (int16_t)lv_obj_get_height(s_page);
     const lv_font_t *nf = hb_font_for_cell(8), *df = hb_font_for_cell(7);
     const int16_t M = 5, head_h = (int16_t)hb_sheet_head_h(), foot_h = (int16_t)hb_sheet_foot_h();
-    hb_sheet_head(s_page, W, 1, "QAREEN > RADIO > WI-FI", "NETWORKS FOUND", NULL, df);
+    /* The head word is the app's state, the same word the options page carries: a scan can be running while this list is
+     * up, and a list with no word on it was the one gap the five hand-drawn pages all had. */
+    hb_sheet_head(s_page, W, 1, "QAREEN > RADIO > WI-FI", "NETWORKS FOUND", state_word(), df);
     char sect[40];
     snprintf(sect, sizeof sect, "%s - %u NETWORK%s", s_sort == 0 ? "STRONGEST FIRST" : s_sort == 1 ? "A TO Z" : "BY CHANNEL",
              (unsigned)s_view_n, s_view_n == 1 ? "" : "S");
@@ -773,9 +747,11 @@ static void page_fill(void)
         hb_ui_mark_back(back, "row");
         if (grp) lv_group_add_obj(grp, back);
     }
-    const char *acts[3] = { hb_sheet_back_word(), "PRESS SELECT", hb_sheet_turn_word() };
-    const uint32_t cols[3] = { HB_C_TXT2, HB_C_BLUE, HB_C_TXT2 };
-    hb_sheet_footer(s_page, W, foot_y, acts, cols, 3, df);
+    /* Two cells, like every converted page. The middle cell said PRESS SELECT, which names the control rather than an
+     * action: selecting is what pressing a row does, and the row is where it is done. */
+    const char *acts[2] = { hb_sheet_back_word(), hb_sheet_turn_word() };
+    const uint32_t cols[2] = { HB_C_TXT2, HB_C_TXT2 };
+    hb_sheet_footer(s_page, W, foot_y, acts, cols, 2, df);
 }
 
 /* The access point list is the sheet's networks page, built over the box and in place of it. */
@@ -788,19 +764,14 @@ static void page_deleted(lv_event_t *e)
 
 static void show_list(void)
 {
-    if (!s_body || !s_box) return;
     s_mode = 1;
-    lv_obj_t *par = lv_obj_get_parent(s_box);
-    lv_obj_add_flag(s_box, LV_OBJ_FLAG_HIDDEN);
-    /* The page sits over the workspace's padding; the workspace must not grow a scroll bar of its own for it. */
-    lv_obj_clear_flag(par, LV_OBJ_FLAG_SCROLLABLE);
+    /* The options page goes off the glass while the networks page is up. It used to be the box that was hidden; the box
+     * is gone, and a page left visible under another is a frame with two pages in it - 83 findings on the first frame
+     * this scene drew. */
+    if (s_opt) lv_obj_add_flag(s_opt, LV_OBJ_FLAG_HIDDEN);
     if (s_page) lv_obj_delete(s_page);
-    /* The page is a child of the screen, not of the app's workspace: the workspace clips its children to its own
-     * box, which starts below the strip, and the sheet's page starts under it. stop() deletes it with the app. */
-    hb_ui_app_chrome_hide(true);
-    hb_ui_declare_back_place("row");
-    /* The networks page is the column's child, not the screen's: same rectangle, one container instead of two
-     * (D149). The shell deletes a hosted page at a transition before stop() runs, so the pointer goes with it. */
+    /* The networks page is the column's child, not the screen's: same rectangle, one container instead of two (D149).
+     * The shell deletes a hosted page at a transition before stop() runs, so the pointer goes with it. */
     s_page = hb_ui_page_begin();
     if (!s_page) return;
     lv_obj_add_event_cb(s_page, page_deleted, LV_EVENT_DELETE, NULL);
@@ -820,8 +791,8 @@ static void stop(void)
     if (s_poll) { lv_timer_delete(s_poll); s_poll = NULL; }
     if (s_auto_timer) { lv_timer_delete(s_auto_timer); s_auto_timer = NULL; }
     if (s_page) { lv_obj_delete(s_page); s_page = NULL; hb_ui_app_chrome_hide(false); }
-    s_box = s_list = s_bars = s_chart_row = NULL;
-    s_body = NULL;
+    s_parent = NULL;
+    s_opt = NULL;
     s_mode = 0;
     s_sel = -1;
 }

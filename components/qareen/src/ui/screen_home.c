@@ -695,6 +695,11 @@ int hb_sheet_pitch(void) { return (int)sheet_pitch(); }
 
 lv_obj_t *hb_sheet_body(void) { return s_sheet_body; }
 
+static char s_sheet_say[128];
+
+void hb_sheet_say_note(const char *text) { snprintf(s_sheet_say, sizeof s_sheet_say, "%s", text ? text : ""); }
+const char *hb_sheet_say_note_text(void) { return s_sheet_say; }
+
 int hb_sheet_say_h(void)
 {
     /* Measured from the font the band is drawn in, not a constant: the narrow panels carry a smaller face, and a band
@@ -733,6 +738,7 @@ void hb_sheet_page_begin(hb_sheet_page_t *pg, lv_obj_t *parent, const char *crum
         if (!page) return;
         s_sheet_scroll = 0;
     }
+    s_sheet_say[0] = 0;
     s_sheet_page = page;
     s_sheet_parent = parent;
     lv_obj_add_event_cb(page, sheet_page_deleted_cb, LV_EVENT_DELETE, NULL);

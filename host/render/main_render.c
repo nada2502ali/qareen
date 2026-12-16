@@ -1607,7 +1607,9 @@ static void dump(const char *name)
                 const bool shell_is_the_subject = strncmp(name, "06-terminal", 11) == 0;
                 /* A refusal the page draws in its footer is the frame's subject, whichever page logs it. */
                 const char *foot = hb_appbox_current() ? hb_appbox_get_footer(hb_appbox_current()) : "";
-                const bool refusal_drawn = footer_is_a_refusal(foot);
+                /* A page on the sheet idiom has no footer text: its refusal is the sentence in its band, recorded where
+                 * the page draws it. Without this the wifi refusal frame was refused for the line that IS its subject. */
+                const bool refusal_drawn = footer_is_a_refusal(foot) || footer_is_a_refusal(hb_sheet_say_note_text());
                 /* Q834: the settings page's refusal note is drawn from the same line it logs, so on that page the
                  * line IS the subject - a frame of the note that refused to draw because the note was written would be
                  * the rule eating its own evidence. Scoped to the two settings frames, so a settings line anywhere else
@@ -1986,6 +1988,9 @@ static const scene_t SCENES[] = {
     /* The three pages that had no scene at all: every claim about "sixteen pages, every one with a frame" was nearly
      * true, and these are the three it was short by. The state each one opens in, plus the one press ble has that
      * changes the page. */
+    /* The networks page: the app's second surface, reached by the Results row, and the page whose head had no state
+     * word and whose footer carried a hint instead of a second cell. */
+    { "35-wifi-networks", "wifi",      0, 0, NULL, 0, NULL, "HB_FAKE_APS=1", "Scan,Results" },
     { "30-ble",           "ble",       0, 0, NULL, 0, NULL, "HB_FAKE_APS=1" },
     { "31-ble-stopped",   "ble",       0, 0, NULL, 0, NULL, "HB_FAKE_APS=1", "STOP THE SCAN" },
     { "32-subghz",        "subghz",    0, 0, NULL },

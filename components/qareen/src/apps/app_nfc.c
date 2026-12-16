@@ -189,6 +189,7 @@ static void page_fill(void)
         lv_obj_set_size(b, (lv_coord_t)(W - 10), band_h);
         lv_obj_set_style_pad_left(b, 2, 0);
         lv_obj_set_style_pad_top(b, 1, 0);
+        hb_sheet_say_note(l1);
     }
 
     /* The three facts, then the one thing a press does. A fact is a row, not a button: the rows the box drew had a
