@@ -1983,6 +1983,13 @@ static const scene_t SCENES[] = {
     /* Files: the states the page can be in are the walk's, not the page's - a truncated listing, a complete one, a
      * nested folder with its own count, names the face cannot draw, and a card that is not mounted. One scene each, so a
      * state that only exists on a card nobody has is still a frame. */
+    /* The three pages that had no scene at all: every claim about "sixteen pages, every one with a frame" was nearly
+     * true, and these are the three it was short by. The state each one opens in, plus the one press ble has that
+     * changes the page. */
+    { "30-ble",           "ble",       0, 0, NULL, 0, NULL, "HB_FAKE_APS=1" },
+    { "31-ble-stopped",   "ble",       0, 0, NULL, 0, NULL, "HB_FAKE_APS=1", "STOP THE SCAN" },
+    { "32-subghz",        "subghz",    0, 0, NULL },
+    { "33-nfc",           "nfc",       0, 0, NULL },
     { "22-files",         "files",     0, 0, NULL, 0, NULL, "HB_SCENE_FIXTURE=1" },
     { "23-files-few",     "files",     0, 0, NULL, 0, NULL, "HB_SCENE_FIXTURE=1,HB_FILES_FEW=1" },
     { "24-files-nest",    "files",     0, 0, NULL, 0, NULL, "HB_SCENE_FIXTURE=1,HB_FILES_NEST=1" },
