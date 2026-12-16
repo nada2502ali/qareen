@@ -27,8 +27,9 @@ static void page_fill(void)
     /* Every number the page shows gets a row, and the two status lines go first: they were once appended after nine log
      * rows on a panel that shows four, so the two lines that say whether the card is being written were the two nobody
      * could reach. */
-    hb_sheet_row(body, "PERSIST", "Whether lines reach the card", hb_log_state_word(),
-                 hb_log_open_failures() ? HB_C_WARN : HB_C_TXT2, false);
+    /* The persist state is the head's chip and the action row's value, so it does not get a status row of its own: on a
+     * panel that shows four rows, a third statement of one fact spends a slot the page needs. What the head cannot say
+     * is why it is not persisting - the state word is the card's answer - so the open-failure row stays. */
     snprintf(b, sizeof(b), "%lu", (unsigned long)hb_log_dropped());
     hb_sheet_row(body, "DROPPED", "Lines the ring had no room for", b,
                  hb_log_dropped() ? HB_C_WARN : HB_C_TXT2, false);
