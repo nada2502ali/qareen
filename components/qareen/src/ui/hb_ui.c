@@ -2461,6 +2461,12 @@ lv_obj_t *hb_ui_workspace(lv_obj_t *parent)
     const lv_coord_t dh = lv_display_get_vertical_resolution(lv_obj_get_display(parent));
     const bool tight = shortp || dh <= 240;
     lv_obj_set_style_pad_all(w, shortp ? 4 : (tight ? 6 : 8), 0);
+    /* The bottom padding is not content. Left in, a page whose panel fills the workspace reports the pad as
+     * something below the fold and draws a scrollbar for it: measured at 32bd641, recon and mission both read
+     * scroll_bottom 6 on the workspace while mission's body could not scroll at all (maxoff 0), so the six was
+     * the workspace's own arithmetic and not either page's content. The bar a person saw there described six
+     * pixels of padding, and the rows that really scroll - recon's body, 132 px - draw their own. */
+    lv_obj_set_style_pad_bottom(w, 0, 0);
     lv_obj_set_style_pad_row(w, shortp ? 2 : (tight ? 6 : 10), 0);
     lv_obj_set_flex_flow(w, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_scroll_dir(w, LV_DIR_VER);
