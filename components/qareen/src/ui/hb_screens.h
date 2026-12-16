@@ -34,6 +34,10 @@ int hb_sheet_head_h(void);
 /* D144: a modal page that draws its own head (the lock, the PIN entry) keeps both lines on a short panel. */
 void hb_sheet_head_keep_two_lines(bool keep);
 int hb_sheet_foot_h(void);
+/* The band above the body for a page that has one line to say before its rows: one line of the small font plus the air
+ * the body's own top padding gives a row, so the band and a row sit on the same grid and the region below it still
+ * rounds to whole rows (D146). A page reserves it with hb_sheet_page_reserve() before opening the page. */
+int hb_sheet_say_h(void);
 /* Q715: the sheet page, once. The head, the body region and the footer are the same on every page the sheet draws, so
  * they are built here and a page supplies only what it says. A page that needs its own head is a finding, not a
  * workaround: nothing below draws a second one. */

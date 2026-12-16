@@ -194,19 +194,28 @@ static void page_fill(void)
     const int16_t foot_y = (int16_t)(H - foot_h);
     const bool free_pin = s_pin >= 0;
 
+    /* What the page just did goes first, above the rows: a sentence under six rows is a sentence nobody reads, and
+     * after a press it is the page's answer - the same rule the logs page carries for its status lines.
+     *
+     * It goes in the sheet's notice band, not in the body. As a body child it was a 13 px object in a list whose pitch
+     * is 24, so it pushed the last row past the region's bottom edge: the READ row lost its bottom 9 px on the read and
+     * refused frames. The band is reserved before the body is measured (D146), so the region is rounded to whole rows
+     * after the line has been paid for, and the rows keep their pitch - the page pays for its answer, not the row
+     * under it. */
+    const int16_t say_h = s_say[0] ? (int16_t)hb_sheet_say_h() : 0;
+    if (say_h) hb_sheet_page_reserve(say_h);
     hb_sheet_page_t pg;
     hb_sheet_page_begin(&pg, s_parent, "QAREEN > LAB > GPIO", "GPIO", s_state);
     s_page = pg.page;
     lv_obj_t *body = pg.body;
 
-    /* What the page just did goes first, above the rows: a sentence under six rows is a sentence nobody reads, and
-     * after a press it is the page's answer - the same rule the logs page carries for its status lines. */
-    if (s_say[0]) {
-        lv_obj_t *w = hb_label(body, s_say, s_say_col, hb_font_for_cell(5));
+    if (say_h) {
+        lv_obj_t *w = hb_label(pg.page, s_say, s_say_col, hb_font_for_cell(5));
         lv_label_set_long_mode(w, LV_LABEL_LONG_WRAP);
-        lv_obj_set_width(w, lv_pct(100));
+        lv_obj_set_pos(w, 5, (lv_coord_t)(pg.body_y - say_h));
+        lv_obj_set_size(w, (lv_coord_t)(W - 10), say_h);
         lv_obj_set_style_pad_left(w, 2, 0);
-        lv_obj_set_style_pad_bottom(w, 2, 0);
+        lv_obj_set_style_pad_top(w, 1, 0);
     }
 
     /* The same six rows the box drew, in the same order: what the pin is, what it is set to, and the two actions. */

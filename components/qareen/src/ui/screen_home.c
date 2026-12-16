@@ -675,6 +675,13 @@ void hb_sheet_page_reserve(int h)
     s_sheet_reserve = h > 0 ? h : 0;
 }
 
+int hb_sheet_say_h(void)
+{
+    /* Measured from the font the band is drawn in, not a constant: the narrow panels carry a smaller face, and a band
+     * sized for the t-deck's is a band that leaves a sliver of a line on the 135 px panel. */
+    return (int)lv_font_get_line_height(hb_font_for_cell(5)) + 5;
+}
+
 void hb_sheet_page_begin(hb_sheet_page_t *pg, lv_obj_t *parent, const char *crumb, const char *title, const char *pos)
 {
     /* The page the sheet draws is its own object on the screen, at the line the drawing starts its page on (HB_STRIP_H),
