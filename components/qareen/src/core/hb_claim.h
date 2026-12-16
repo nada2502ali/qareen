@@ -11,7 +11,7 @@ typedef enum {
     HB_CLAIM_LOW,           // one rule fired
     HB_CLAIM_MEDIUM,        // two independent rules fired
     HB_CLAIM_FACT,          // an observed fact, e.g. a frame that was read
-} hb_claim_t;
+} hb_detect_claim_t;
 
-hb_claim_t hb_claim_from_rules(int independent_rules, bool fact_rule);
-const char *hb_claim_label(hb_claim_t c);
+hb_detect_claim_t hb_claim_from_rules(int independent_rules, bool fact_rule);
+const char *hb_claim_label(hb_detect_claim_t c);
