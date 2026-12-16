@@ -3,6 +3,8 @@
 #include "hb_effect_id.h"
 #include "hb_toolkit.h"
 #include "hb_theme.h"
+#include "hb_screens.h"
+#include "hb_ui.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -68,6 +70,8 @@ static hb_result_t start_csi(void)
     return HB_OK;
 }
 
+static void toggle_cb(lv_event_t *e);
+
 static void root_deleted_cb(lv_event_t *e)
 {
     (void)e;
@@ -111,10 +115,96 @@ static void tick_cb(lv_timer_t *t)
     if (s_state) { lv_label_set_text(s_state, state); lv_obj_set_style_text_color(s_state, hb_hex(col), 0); }
     if (s_read) {
         char b[64];
-        snprintf(b, sizeof(b), "%u pkts   metric %u   baseline %u", (unsigned)s_pkts, (unsigned)m, (unsigned)s_base);
+        /* Short enough for the row's value slot: the long form ("%u pkts   metric %u   baseline %u") ran 306 px in a
+         * 230 px slot and check_layout read it as a value drawn outside its row and off the page. The three numbers are
+         * the same three; the words around them move to the row's description. */
+        snprintf(b, sizeof(b), "%u p / m%u / b%u", (unsigned)s_pkts, (unsigned)m, (unsigned)s_base);
         lv_label_set_text(s_read, b);
     }
     if (s_spark && s_running && s_pkts) hb_spark_push(s_spark, (int8_t)(m > 127 ? 127 : m));
+}
+
+static lv_obj_t *s_page;
+static lv_obj_t *s_parent;
+
+static void page_deleted_cb(lv_event_t *e) { (void)e; s_page = NULL; }
+
+/* The state word for the sheet's head: the same three answers the row used to carry, in the slot the sheet puts a
+ * page's state in. The row keeps the sentence; the head carries the word. */
+static const char *state_word(void)
+{
+    if (!s_running) return "STOPPED";
+    if (s_pkts == 0) return "NO FRAMES";
+    return "RUNNING";
+}
+
+static void page_fill(void)
+{
+    const int16_t W = (int16_t)lv_display_get_horizontal_resolution(NULL);
+    const int16_t H = (int16_t)(lv_display_get_vertical_resolution(NULL) - HB_STRIP_H);
+    const lv_font_t *df = hb_font_for_cell(7);
+    const int16_t foot_h = (int16_t)hb_sheet_foot_h();
+    const int16_t foot_y = (int16_t)(H - foot_h);
+
+    s_state = s_read = s_spark = NULL;
+    hb_sheet_page_t pg;
+    hb_sheet_page_begin(&pg, s_parent, "QAREEN > DEFENSE > MOVEMENT", "MOVEMENT", state_word());
+    s_page = pg.page;
+    lv_obj_t *body = pg.body;
+
+    /* What it reads, and what it has read. Both are labels the 500 ms tick writes; each clears its own pointer when it
+     * dies, so a rebuild under a press cannot leave the tick writing into a freed object (Q15, Q616). */
+    {
+        lv_obj_t *r = hb_sheet_row(body, "STATE", "Whether the channel is still, changed, or silent",
+                                   s_running ? (s_pkts ? "READING" : "NO FRAMES") : "STOPPED",
+                                   s_running ? (s_pkts ? HB_C_OK : HB_C_WARN) : HB_C_DISABLED, false);
+        s_state = r ? lv_obj_get_child(r, 1) : NULL;
+        if (s_state) lv_obj_add_event_cb(s_state, gone_cb, LV_EVENT_DELETE, NULL);
+    }
+    {
+        lv_obj_t *r = hb_sheet_row(body, "READING", "packets / metric / baseline", "--", HB_C_TXT2, false);
+        s_read = r ? lv_obj_get_child(r, 1) : NULL;
+        if (s_read) lv_obj_add_event_cb(s_read, gone_cb, LV_EVENT_DELETE, NULL);
+    }
+
+    /* The trace, as wide as the body it sits in: a chart wider than its box is a chart drawn over the edge. */
+    {
+        lv_coord_t sw = lv_obj_get_content_width(body);
+        if (sw <= 0) sw = W - 40;
+        s_spark = hb_spark(body, (uint16_t)sw, 40, 0, 127);
+        if (s_spark) {
+            lv_obj_add_event_cb(s_spark, gone_cb, LV_EVENT_DELETE, NULL);
+            if (s_running && s_pkts) hb_spark_push(s_spark, (int8_t)(s_metric > 127 ? 127 : s_metric));
+        }
+    }
+
+    /* The press is a row, the sheet's shape for an action; the footer carries words about gestures. */
+    {
+        lv_obj_t *t = hb_sheet_row(body, "START / STOP", "Takes the radio for receive only", s_running ? "STOP" : "START",
+                                   s_running ? HB_C_WARN : HB_C_OK, true);
+        if (t) {
+            lv_obj_add_flag(t, LV_OBJ_FLAG_CLICKABLE);
+            lv_obj_add_event_cb(t, toggle_cb, LV_EVENT_CLICKED, NULL);
+        }
+    }
+
+    {
+        lv_obj_t *w = hb_label(body, "Receive only. The metric is the mean deviation of the subcarrier amplitudes: a "
+                                     "shape, not a measurement. The threshold is uncalibrated until it is set in a still "
+                                     "room on a real board, so treat 'motion' as 'the channel changed', and nothing more.",
+                               HB_C_TXT2, hb_font_for_cell(5));
+        lv_label_set_long_mode(w, LV_LABEL_LONG_WRAP);
+        lv_obj_set_width(w, lv_pct(100));
+        lv_obj_set_style_pad_left(w, 2, 0);
+        lv_obj_set_style_pad_top(w, 2, 0);
+    }
+
+    {
+        const char *acts[2] = { hb_sheet_back_word(), hb_sheet_turn_word() };
+        const uint32_t cols[2] = { HB_C_TXT2, HB_C_TXT2 };
+        hb_sheet_footer(pg.page, W, foot_y, acts, cols, 2, df);
+    }
+    (void)H;
 }
 
 static void toggle_cb(lv_event_t *e)
@@ -122,56 +212,21 @@ static void toggle_cb(lv_event_t *e)
     (void)e;
     if (s_running) stop_csi();
     else start_csi();
+    page_fill();
 }
 
 static lv_obj_t *view(lv_obj_t *parent)
 {
-    // Heights from the region (D93), the app_ble shape. The chart and the caveat
-    // live in the list rather than above it: on a 240x240 board three stacked
-    // blocks pushed the button off the page, and a button nobody can reach is a
-    // feature nobody has.
-    lv_obj_t *bar = hb_app_bar(parent);
-    hb_button(bar, "START / STOP", HB_C_OK, toggle_cb, NULL);
-    lv_obj_update_layout(bar);
-    /* Q537: the bar's own rule, asked of every page that builds one. It ran on this page only while it was
-     * called from one file, so a bar that did not fit shipped on every other page and no gate could see it. */
-    hb_app_bar_check(bar);
-    const int body_h = hb_app_body_for((int)lv_obj_get_height(bar));
-    lv_obj_t *p = hb_app_panel(parent, "CSI MOTION", body_h);
-    lv_obj_t *body = hb_app_body_h(p, body_h);
-    lv_obj_set_style_pad_row(body, 4, 0);
-    lv_obj_move_to_index(p, 0);
-
-    s_state = hb_app_row(body, "State", "stopped", HB_C_DISABLED);
-    s_state = lv_obj_get_child(s_state, 1);
-    s_read = hb_app_row(body, "Reading", "--", HB_C_TXT2);
-    s_read = lv_obj_get_child(s_read, 1);
-    // As wide as the body it sits in, measured, not the 700 px the panel used to
-    // clip: a chart wider than its box is a chart drawn over the edge.
-    lv_coord_t sw = lv_obj_get_content_width(body);
-    if (sw <= 0) sw = lv_display_get_horizontal_resolution(lv_obj_get_display(body)) - 40;
-    s_spark = hb_spark(body, (uint16_t)sw, 40, 0, 127);
-    /* Q616: the timer's pointers must not outlive the labels they name. root_deleted_cb fires when the page's root is
-     * destroyed, and a page that is rebuilt under a press frees its rows without destroying the root - the 500 ms tick
-     * then wrote through a label that was gone (a crash the driven probe found on this page, and the same shape on
-     * device). Each object clears its own pointer when it dies, so no path has to remember. */
-    lv_obj_add_event_cb(s_state, gone_cb, LV_EVENT_DELETE, NULL);
-    lv_obj_add_event_cb(s_read, gone_cb, LV_EVENT_DELETE, NULL);
-    lv_obj_add_event_cb(s_spark, gone_cb, LV_EVENT_DELETE, NULL);
-    hb_app_note(body, "Receive only. The metric is the mean deviation of the subcarrier amplitudes: a shape, not a "
-                       "measurement. The threshold is uncalibrated until it is set in a still room on a real board, so "
-                       "treat 'motion' as 'the channel changed', and nothing more.", HB_C_TXT2);
-
-    /* One timer, whatever the number of visits: a second view() replaces the first
-     * timer instead of adding another. */
-    if (s_tick) { lv_timer_delete(s_tick); s_tick = NULL; }
-    s_tick = lv_timer_create(tick_cb, 500, NULL);
-    /* And a path that never reaches stop() still cleans up: the timer dies with
-     * the page it writes to. */
+    /* The sheet's page covers the app's own chrome: its head is the only header. page_fill builds the page through
+     * hb_sheet_page_begin, so this returns that page rather than drawing a second one around it. */
+    hb_ui_app_chrome_hide(true);
+    hb_ui_declare_back_place((lv_display_get_vertical_resolution(NULL) - HB_STRIP_H) >= 200 ? "row" : "");
+    s_parent = parent;
     lv_obj_add_event_cb(parent, root_deleted_cb, LV_EVENT_DELETE, NULL);
-    (void)s_base_lab;
-    hb_app_body_fit(body);
-    return body;
+    if (s_tick) { lv_timer_delete(s_tick); s_tick = NULL; }
+    page_fill();
+    s_tick = lv_timer_create(tick_cb, 500, NULL);
+    return s_page;
 }
 
 static hb_result_t start(void) { return start_csi(); }
