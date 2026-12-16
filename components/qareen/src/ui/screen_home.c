@@ -821,12 +821,63 @@ lv_obj_t *hb_sheet_section(lv_obj_t *body, const char *t)
 /* The drawing's list row is not a card: the name, the line under it and the value, with a hairline between rows. The
  * plate is transparent at rest and takes the accent when the ring is on it, and the row's ink flips with it - a focused
  * row whose labels stayed light would be light on light. */
+/* Every label in a row takes the page's ink while the row is focused, because the focus fill is the accent and the
+ * muted colours were chosen against the dark page. Called from the focus callback and once at build time: a row can be
+ * focused before its labels exist (lv_group_add_obj focuses the group's first object at the top of hb_sheet_row). */
+static void row_focus_ink(lv_obj_t *r, bool on)
+{
+    if (!r) return;
+    const uint32_t n = lv_obj_get_child_count(r);
+    for (uint32_t i = 0; i < n; i++) {
+        lv_obj_t *c = lv_obj_get_child(r, (int32_t)i);
+        if (!c || !lv_obj_check_type(c, &lv_label_class)) continue;
+        if (on) {
+            if (!lv_obj_get_user_data(c)) {
+                const lv_color_t own = lv_obj_get_style_text_color(c, 0);
+                lv_obj_set_user_data(c, (void *)(uintptr_t)lv_color_to_u32(own));
+            }
+            lv_obj_set_style_text_color(c, hb_hex(HB_C_BG), 0);
+        } else if (lv_obj_get_user_data(c)) {
+            lv_obj_set_style_text_color(c, lv_color_hex((uint32_t)(uintptr_t)lv_obj_get_user_data(c)), 0);
+        }
+    }
+}
+
 static void sheet_row_focus_cb(lv_event_t *e)
 {
     const lv_event_code_t c = lv_event_get_code(e);
     if (c != LV_EVENT_FOCUSED && c != LV_EVENT_DEFOCUSED) return;
     lv_obj_t *r = lv_event_get_target(e);
     const bool on = (c == LV_EVENT_FOCUSED);
+    /* The value's colour was chosen against the page's dark background, and the focus state fills the row with the
+     * accent: a muted value on that fill is barely readable, and every converted row with a value has the problem the
+     * moment it takes the focus. The row carries the value's own colour in the label's user data, so the focus state
+     * swaps it for the ink the name uses and the defocus puts it back. */
+    row_focus_ink(r, on);
+    if (0) {
+        lv_obj_t *v = hb_sheet_row_value(r);
+        if (v) {
+            const uint32_t own = (uint32_t)(uintptr_t)lv_obj_get_user_data(v);
+            lv_obj_set_style_text_color(v, hb_hex(on ? HB_C_BG : own), 0);
+        }
+        /* The description too: it is the muted colour for the page's dark background, and the focus fill is the accent.
+         * Every label in the row takes the ink while the row is focused, which is what makes the row one object on the
+         * glass rather than a fill with text of three different contrasts on it. */
+        const uint32_t n = lv_obj_get_child_count(r);
+        for (uint32_t i = 0; i < n; i++) {
+            lv_obj_t *c = lv_obj_get_child(r, (int32_t)i);
+            if (!c || !lv_obj_check_type(c, &lv_label_class) || c == v) continue;
+            if (on) {
+                if (!lv_obj_get_user_data(c)) {
+                    const lv_color_t own = lv_obj_get_style_text_color(c, 0);
+                    lv_obj_set_user_data(c, (void *)(uintptr_t)lv_color_to_u32(own));
+                }
+                lv_obj_set_style_text_color(c, hb_hex(HB_C_BG), 0);
+            } else if (lv_obj_get_user_data(c)) {
+                lv_obj_set_style_text_color(c, lv_color_hex((uint32_t)(uintptr_t)lv_obj_get_user_data(c)), 0);
+            }
+        }
+    }
     /* The trailing note is not a row and nothing in the ring can land on it, so the last focusable row takes the body to
      * its maximum: one rule, and the note at the foot becomes readable on a panel too short to show it (D143's floor). */
     if (on) {
@@ -934,6 +985,10 @@ lv_obj_t *hb_sheet_row(lv_obj_t *body, const char *t, const char *d, const char 
         const lv_coord_t need = (lv_coord_t)(bottom + 2);
         if (need > h) lv_obj_set_height(r, need);
     }
+    /* A row can already be focused when its labels are made: lv_group_add_obj runs at the top of this function and the
+     * group focuses its first object there, so the focus callback ran with no value to colour. The state is applied once
+     * the labels exist, which is the same rule the callback applies on every later focus. */
+    if (lv_obj_has_state(r, LV_STATE_FOCUSED)) row_focus_ink(r, true);
     return r;
 }
 
