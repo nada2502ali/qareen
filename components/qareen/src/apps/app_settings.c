@@ -2,11 +2,17 @@
 #include "hb_widgets.h"
 #include "hb_config.h"
 #include "hb_perm.h"
+#include "hb_screens.h"
+#include "hb_ui.h"
 #include <stdio.h>
 
 extern void hb_ui_show_settings(void);
 
 static lv_obj_t *s_body;
+static lv_obj_t *s_page;
+static lv_obj_t *s_parent;
+
+static void page_fill(void);
 
 static void refresh(void)
 {
@@ -14,7 +20,7 @@ static void refresh(void)
     lv_obj_clean(s_body);
     char b[40];
     snprintf(b, sizeof(b), "0x%08x", (unsigned)hb_perm_granted());
-    hb_app_row(s_body, "Granted mask", b, HB_C_TXT);
+    hb_sheet_row(s_body, "Granted mask", NULL, b, HB_C_TXT, false);
     /* Q423 closed: the same fact on the page that shows the mask. */
     /* Q423: the mask is device-wide, in the words the settings page uses, so two surfaces cannot describe one mask
      * in two ways. This is copy that is true on its own account - "applies to every app" leaves out who holds the
@@ -25,9 +31,10 @@ static void refresh(void)
                            hb_font_for_cell(5));
     lv_label_set_long_mode(w, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(w, lv_pct(100));
-    hb_app_row(s_body, "Applies to", "every app", HB_C_WARN);
-    hb_app_row(s_body, "Motion", hb_config_get_i32("motion", 1) ? "full" : "reduced", HB_C_TXT2);
-    hb_app_row(s_body, "Theme", "specification 12.2", HB_C_TXT2);
+    hb_sheet_row(s_body, "Applies to", NULL, "every app", HB_C_WARN, false);
+    /* The motion state is the head's chip and the action row's value, so it does not get a status row of its own - the
+     * rule the logs page settled: on a panel that shows five rows, a third statement of one fact spends a slot. */
+    hb_sheet_row(s_body, "Theme", NULL, "specification 12.2", HB_C_TXT2, false);
 }
 
 static void motion_cb(lv_event_t *e)
@@ -35,35 +42,50 @@ static void motion_cb(lv_event_t *e)
     (void)e;
     int32_t v = hb_config_get_i32("motion", 1);
     hb_config_set_i32("motion", v ? 0 : 1);
-    refresh();
+    page_fill();
 }
 
 static void open_cb(lv_event_t *e) { (void)e; hb_ui_show_settings(); }
 
+static void page_fill(void)
+{
+    const int16_t W = (int16_t)lv_display_get_horizontal_resolution(NULL);
+    const int16_t H = (int16_t)(lv_display_get_vertical_resolution(NULL) - HB_STRIP_H);
+    const lv_font_t *df = hb_font_for_cell(7);
+    const int16_t foot_h = (int16_t)hb_sheet_foot_h();
+    const int16_t foot_y = (int16_t)(H - foot_h);
+
+    hb_sheet_page_t pg;
+    hb_sheet_page_begin(&pg, s_parent, "QAREEN > SYSTEM > PREFERENCES", "PREFERENCES",
+                        hb_config_get_i32("motion", 1) ? "FULL MOTION" : "REDUCED MOTION");
+    s_page = pg.page;
+    s_body = pg.body;
+    refresh();
+    {
+        /* The two presses the bar carried are rows now, the sheet's shape for an action. */
+        lv_obj_t *m = hb_sheet_row(s_body, "MOTION", "Full or reduced animation",
+                                   hb_config_get_i32("motion", 1) ? "FULL - PRESS TO REDUCE" : "REDUCED - PRESS FOR FULL",
+                                   HB_C_BLUE, true);
+        if (m) { lv_obj_add_flag(m, LV_OBJ_FLAG_CLICKABLE); lv_obj_add_event_cb(m, motion_cb, LV_EVENT_CLICKED, NULL); }
+        const bool narrow = W < 220;
+        lv_obj_t *o = hb_sheet_row(s_body, "ALL SETTINGS", "The device's own settings page",
+                                   narrow ? "OPEN" : "OPEN", HB_C_CYAN, true);
+        if (o) { lv_obj_add_flag(o, LV_OBJ_FLAG_CLICKABLE); lv_obj_add_event_cb(o, open_cb, LV_EVENT_CLICKED, NULL); }
+    }
+    {
+        const char *acts[2] = { hb_sheet_back_word(), hb_sheet_turn_word() };
+        const uint32_t cols[2] = { HB_C_TXT2, HB_C_TXT2 };
+        hb_sheet_footer(pg.page, W, foot_y, acts, cols, 2, df);
+    }
+}
+
 static lv_obj_t *view(lv_obj_t *parent)
 {
-    // Heights from the region (D93). The bar is built first so its height is measured, not assumed.
-    /* Q537: two f_sm buttons were 34 px wider than the bar on a 170 px panel, and the wrap hid it. The micro variant
-     * leaves the full word 17 px over on that panel and fits it on the 240 px one, so the narrow board keeps the
-     * short word the rest of the UI uses for the same move ('OPEN >' on the settings row). Measured, not typed:
-     * check_bars.sh renders this page on every panel and refuses a bar that does not fit. */
-    lv_obj_t *bar = hb_app_bar(parent);
-    hb_button_sm(bar, "MOTION", HB_C_BLUE, motion_cb, NULL);
-    const int dw = (int)lv_display_get_horizontal_resolution(lv_obj_get_display(parent));
-    hb_button_sm(bar, dw < 220 ? "OPEN" : "ALL SETTINGS", HB_C_CYAN, open_cb, NULL);
-    lv_obj_update_layout(bar);
-    /* Q537: the bar's own rule, asked of every page that builds one. It ran on this page only while it was
-     * called from one file, so a bar that did not fit shipped on every other page and no gate could see it. */
-    hb_app_bar_check(bar);
-    const int body_h = hb_app_body_for((int)lv_obj_get_height(bar));
-    lv_obj_t *p = hb_app_panel(parent, "PREFERENCES", body_h);
-    lv_obj_t *body = hb_app_body_h(p, body_h);
-    lv_obj_set_flex_flow(body, LV_FLEX_FLOW_COLUMN);
-    s_body = body;
-    lv_obj_move_to_index(p, 0);
-    refresh();
-    hb_app_body_fit(body);
-    return body;
+    hb_ui_app_chrome_hide(true);
+    hb_ui_declare_back_place((lv_display_get_vertical_resolution(NULL) - HB_STRIP_H) >= 200 ? "row" : "");
+    s_parent = parent;
+    page_fill();
+    return s_page;
 }
 
 static const hb_app_t APP = {

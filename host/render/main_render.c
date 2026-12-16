@@ -1951,6 +1951,9 @@ static const scene_t SCENES[] = {
     { "14-logs",          "logs",      0, 0, NULL },
     { "15-sensors",       "sensors",   0, 0, NULL },
     { "16-monitor",       "monitor",   0, 0, NULL },
+    /* The launcher page called "settings", which is not the settings screen (07-settings): this one is the app whose
+     * bar opens it. Named for what it draws so the two do not read as one page in a sweep listing. */
+    { "17-preferences",   "settings",  0, 0, NULL },
     /* One scene per refusal reason the gate can produce, in the order hb_gate.h lists them. */
     { "05-refuse-register",   "recon", 0, 0, NULL, -10 },
     { "05-refuse-image",      "recon", 0, 0, NULL, -11 },
