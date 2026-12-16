@@ -408,6 +408,10 @@ static void build(lv_obj_t *parent, bool set_mode)
     lv_obj_set_pos(s_padobj, M, (lv_coord_t)(head_h + 2));
     lv_obj_add_flag(s_padobj, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_clear_flag(s_padobj, LV_OBJ_FLAG_SCROLLABLE);
+    /* D150: the pad's catcher is a hit-area, not a box drawn over the page: it takes the keys and paints nothing
+     * (no style at all, so no background, border, shadow or outline, and no draw event). The role says which job it
+     * does; the record proves the second half, and a hit-area that paints is a finding. */
+    hb_ui_role(s_padobj, "hit-area");
     lv_obj_add_event_cb(s_padobj, key_cb, LV_EVENT_KEY, &s_pad);
     lv_obj_add_event_cb(s_padobj, click_cb, LV_EVENT_CLICKED, &s_pad);
 

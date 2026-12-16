@@ -17,6 +17,9 @@
 #include <sys/stat.h>
 #include "hb_sys.h"
 #include "lvgl.h"
+/* The filter a callback was installed for lives in the event descriptor, which LVGL keeps private. Reading it is
+ * the difference between "this object has no draw callback" as a fact and as a guess (D150). */
+#include "src/misc/lv_event_private.h"
 #include "hb_host_display.h"
 #include "hb_appbox.h"
 #include "hb_token.h"
@@ -148,6 +151,62 @@ static const char *obj_kind(lv_obj_t *o)
     return "obj";
 }
 
+/* D150: whether an object paints anything at all, read from the object at render time as a conjunction that fails
+ * closed. Five facts, each one a way an object can put ink on the glass: a draw event of any kind installed on it (a
+ * callback filtered to LV_EVENT_ALL counts, because it receives the draw events too), a background opacity that is
+ * not transparent, and a border, shadow or outline width that is not zero. The record names which of the five failed,
+ * so a reader can see why an object counted as painting rather than taking a boolean on trust. A label carries no
+ * "pt" at all: its class draws its text, so it always paints, and an absent record is read as painting.
+ *
+ * One arm is read and never exercised in this tree: shadow width. No object here sets a shadow, so every record reads
+ * sw 0 and the arm has never been seen to fail. It is kept because an object with a shadow paints, and a reader should
+ * not take the arm's presence as evidence that it was tested. How often each arm fires is a measurement of one tree at
+ * one moment, so it belongs in a report with its date and not in this comment, where it would go stale in place. */
+static int event_paints(lv_obj_t *o)
+{
+    uint32_t n = lv_obj_get_event_count(o);
+    for (uint32_t i = 0; i < n; i++) {
+        lv_event_dsc_t *dsc = lv_obj_get_event_dsc(o, i);
+        if (!dsc) return 1;
+        uint32_t f = dsc->filter & ~(uint32_t)LV_EVENT_PREPROCESS;
+        if (f == (uint32_t)LV_EVENT_ALL) return 1;
+        switch ((lv_event_code_t)f) {
+        case LV_EVENT_COVER_CHECK:
+        case LV_EVENT_REFR_EXT_DRAW_SIZE:
+        case LV_EVENT_DRAW_MAIN_BEGIN:
+        case LV_EVENT_DRAW_MAIN:
+        case LV_EVENT_DRAW_MAIN_END:
+        case LV_EVENT_DRAW_POST_BEGIN:
+        case LV_EVENT_DRAW_POST:
+        case LV_EVENT_DRAW_POST_END:
+        case LV_EVENT_DRAW_TASK_ADDED:
+            return 1;
+        default:
+            break;
+        }
+    }
+    return 0;
+}
+
+static void emit_paint_facts(lv_obj_t *o, FILE *j)
+{
+    const int draw = event_paints(o);
+    const int opa  = lv_obj_get_style_bg_opa(o, LV_PART_MAIN) != LV_OPA_TRANSP;
+    const int bw   = lv_obj_get_style_border_width(o, LV_PART_MAIN) != 0;
+    const int sw   = lv_obj_get_style_shadow_width(o, LV_PART_MAIN) != 0;
+    const int ow   = lv_obj_get_style_outline_width(o, LV_PART_MAIN) != 0;
+    const int paints = draw || opa || bw || sw || ow;
+    fprintf(j, ",\"pt\":{\"draw\":%d,\"opa\":%d,\"bw\":%d,\"sw\":%d,\"ow\":%d,\"paints\":%d,\"why\":\"",
+            draw, opa, bw, sw, ow, paints);
+    const char *sep = "";
+    if (draw) { fprintf(j, "%sdraw", sep); sep = ","; }
+    if (opa)  { fprintf(j, "%sopa", sep);  sep = ","; }
+    if (bw)   { fprintf(j, "%sbw", sep);   sep = ","; }
+    if (sw)   { fprintf(j, "%ssw", sep);   sep = ","; }
+    if (ow)   { fprintf(j, "%sow", sep); }
+    fprintf(j, "\"}");
+}
+
 static void collect_texts(lv_obj_t *o, FILE *j, int *count, int depth, lv_area_t clip,
                           int scroll_mask, lv_area_t parent_box, lv_obj_t *parent, int parent_index)
 {
@@ -273,13 +332,15 @@ static void collect_texts(lv_obj_t *o, FILE *j, int *count, int depth, lv_area_t
         if (bw > 0 && bh > 0) {
             fprintf(j, "%s{\"o\":1,\"x1\":%d,\"y1\":%d,\"x2\":%d,\"y2\":%d,\"v\":%d,"
                        "\"px1\":%d,\"py1\":%d,\"px2\":%d,\"py2\":%d,\"psc\":%d,"
-                       "\"st\":%d,\"sb\":%d,\"sl\":%d,\"sr\":%d,\"pd\":%d,\"pi\":%d,\"cls\":\"%s\",\"role\":\"%s\"}",
+                       "\"st\":%d,\"sb\":%d,\"sl\":%d,\"sr\":%d,\"pd\":%d,\"pi\":%d,\"cls\":\"%s\",\"role\":\"%s\"",
                     (*count)++ ? "," : "",
                     (int)own.x1, (int)own.y1, (int)own.x2, (int)own.y2, whole ? 1 : 0,
                     (int)parent_box.x1, (int)parent_box.y1, (int)parent_box.x2, (int)parent_box.y2,
                     lv_obj_has_flag(parent, LV_OBJ_FLAG_SCROLLABLE) ? 1 : 0,
                     p_st, p_sb, p_sl, p_sr, p_d, parent_index, obj_kind(o),
                     hb_ui_role_of(o) ? hb_ui_role_of(o) : "");
+            emit_paint_facts(o, j);
+            fprintf(j, "}");
             child_parent_index = my_index;
         }
     }

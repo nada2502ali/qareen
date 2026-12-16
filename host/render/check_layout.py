@@ -79,7 +79,44 @@ STATS = {"objects": 0, "violations": 0, "exceptions": 0, "roles": {}}
 # "an object with this role, under this kind of parent, is where it belongs".
 ROLES = {
     "strip-cell": "obj",     # a cell of the status strip, drawn over the strip in one band
+    # D150: the object that takes a page's input and paints nothing. It is legal only under a lock-card, and it
+    # excuses a pair only when the record proves it paints nothing (paints_nothing below), so the role names a job
+    # rather than opening a hole: an object that wears it and paints is a finding, and its pairs count again.
+    "hit-area": "obj",
+    "lock-card": "obj",      # the lock page's card: the box a hit-area may be declared inside
 }
+
+
+def paints_nothing(t):
+    """The record's own conjunction, read so that anything missing counts as painting.
+
+    Five facts, each a way an object can put ink on the glass, and the verdict the dumper wrote beside them. A
+    record with no "pt" (a label, which draws its text) is not proved to paint nothing, so it is not skipped.
+
+    One arm is read here and never exercised in this tree: shadow width. No object in the tree sets a shadow, so every
+    record carries sw 0 and the arm has never been seen to fail; it stays because an object with a shadow paints, and
+    a reader should not read its presence as proof that it was tested."""
+    pt = t.get("pt")
+    if not isinstance(pt, dict):
+        return False
+    return (pt.get("draw") == 0 and pt.get("opa") == 0 and pt.get("bw") == 0 and
+            pt.get("sw") == 0 and pt.get("ow") == 0 and pt.get("paints") == 0)
+
+
+def hit_area_under_lock_card(me, other, texts, parent_of):
+    """True when `me` is a hit-area that paints nothing and its parent carries lock-card.
+
+    The role is a claim about one object, so all three facts have to hold on the object itself: the role, the proof
+    it paints nothing, and the card it belongs to. Any other object, under any other parent, is not excused."""
+    t = texts[me]
+    if (t.get("role") or "") != "hit-area":
+        return False
+    if not paints_nothing(t):
+        return False
+    p = parent_of.get(me, -1)
+    if p < 0:
+        return False
+    return (texts[p].get("role") or "") == "lock-card"
 
 
 def load_exceptions():
@@ -331,6 +368,40 @@ def selftest():
     case(all(isinstance(v, str) and len(v.strip()) > 8 for v in INTENDED_OVERLAP.values()),
          "an intended overlap has no reason a person can read: %s"
          % ([k for k, v in INTENDED_OVERLAP.items() if not (isinstance(v, str) and len(v.strip()) > 8)],))
+
+    # D150: the same rectangle is a finding or not depending on three facts about the object, so each one is
+    # planted on its own: a hit-area that paints nothing under a lock-card is the input surface, the same object
+    # with a background is a second box, and the same object under a parent that is not the card belongs to nobody.
+    def hit_frame(paints=False, card_role="lock-card"):
+        d = base()
+        d["texts"].append({"o": 1, "x1": 5, "y1": 58, "x2": 234, "y2": 120, "v": 1,
+                           "px1": 0, "py1": 32, "px2": 319, "py2": 200, "psc": 0,
+                           "st": 0, "sb": 0, "sl": 0, "sr": 0, "pd": 15, "pi": -1, "cls": "obj",
+                           "role": card_role})
+        card = len(d["texts"]) - 1
+        d["texts"].append({"t": "PIN RULE", "tr": 0, "x1": 9, "y1": 63, "x2": 33, "y2": 69, "tw": 24,
+                           "lm": 0, "sh": 7, "lh": 7, "v": 1, "sc": 1, "miss": 0, "px1": 5, "py1": 58,
+                           "px2": 234, "py2": 120, "psc": 0, "vy1": 63, "vy2": 69, "st": 0, "sb": 0,
+                           "sl": 0, "sr": 0, "pd": 15, "pi": card, "cls": "label", "role": "",
+                           "reach": "none"})
+        pt = {"draw": 0, "opa": 0, "bw": 0, "sw": 0, "ow": 0, "paints": 0, "why": ""}
+        if paints:
+            pt = {"draw": 0, "opa": 1, "bw": 0, "sw": 0, "ow": 0, "paints": 1, "why": "opa,"}
+        d["texts"].append({"o": 1, "x1": 6, "y1": 60, "x2": 230, "y2": 118, "v": 1,
+                           "px1": 5, "py1": 58, "px2": 234, "py2": 120, "psc": 0,
+                           "st": 0, "sb": 0, "sl": 0, "sr": 0, "pd": 15, "pi": card, "cls": "obj",
+                           "role": "hit-area", "pt": pt})
+        return d
+
+    def c2(d, name):
+        return [l for l in check_frame(d, name, "t-deck") if ": C2:" in l]
+
+    case(not c2(hit_frame(), "hitarea-ok"),
+         "a hit-area that paints nothing under a lock-card counted as a C2 pair: %s" % (c2(hit_frame(), "x"),))
+    case(c2(hit_frame(paints=True), "hitarea-paints"),
+         "a hit-area that paints was excused")
+    case(c2(hit_frame(card_role=""), "hitarea-nocard"),
+         "a hit-area under a parent that is not the card was excused")
 
     control = check_frame(base(), "control", "t-deck")
     case(not control, "the control frame is not clean: %s" % (control[:3],))
@@ -813,6 +884,11 @@ def check_frame(d, name, board):
                 continue
             ak, bk = (a.get("cls") or "?"), (b.get("cls") or "?")
             ar, br = (a.get("role") or ""), (b.get("role") or "")
+            # D150: a hit-area that paints nothing, under the card it takes input for, is an input surface rather
+            # than a second box drawn over the page. Nothing else is skipped, and the exception file is not used.
+            if hit_area_under_lock_card(i, j, texts, parent_of) or hit_area_under_lock_card(j, i, texts, parent_of):
+                STATS["exceptions"] += 1
+                continue
             if (ak, bk) in exc or (bk, ak) in exc or \
                (bk, "@" + ar) in exc or (ak, "@" + br) in exc:
                 STATS["exceptions"] += 1

@@ -2254,6 +2254,9 @@ void hb_ui_show_lock(bool set_mode)
     if (s_lock) { lv_obj_delete(s_lock); s_lock = NULL; }
     s_lock = lv_obj_create(s_root);
     lv_obj_remove_style_all(s_lock);
+    /* D150: the card is named for what it is, so a hit-area inside it can be told from an object that belongs to
+     * nobody. The role is a fact about this object and the checker reads it as one. */
+    hb_ui_role(s_lock, "lock-card");
     /* The overlay covers the page column, not the panel. It used to be the whole screen, which put one object
      * over the status strip and over s_content - the column every page lives in - so the overlap rule counted
      * the strip's seven cells and every line of the card against two containers that draw nothing. The strip
