@@ -56,6 +56,10 @@ lv_obj_t *hb_sheet_section(lv_obj_t *body, const char *t);
 /* One row of the sheet's list: the name, the line under it, and the value against the right edge. chev draws the
  * caret the drawings put in front of a value that a press acts on. */
 lv_obj_t *hb_sheet_row(lv_obj_t *body, const char *t, const char *d, const char *v, uint32_t vcol, bool chev);
+/* The row's value label: the one that carries the value's colour in its user data. A page that updates a value
+ * after the row is built needs it, because the row's children are name, description and value in that order and
+ * counting them is how a live page wrote its state into the description slot. */
+lv_obj_t *hb_sheet_row_value(lv_obj_t *row);
 /* The same row with a switch where the value goes: the drawing's pill, on or off, and the row takes the press. */
 lv_obj_t *hb_sheet_row_switch(lv_obj_t *body, const char *t, const char *d, bool on, lv_event_cb_t cb, void *ud);
 /* The page the turn reaches when the ring is on the last card, 1 when it moved. */

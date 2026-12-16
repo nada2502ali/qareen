@@ -937,6 +937,17 @@ lv_obj_t *hb_sheet_row(lv_obj_t *body, const char *t, const char *d, const char 
     return r;
 }
 
+lv_obj_t *hb_sheet_row_value(lv_obj_t *row)
+{
+    if (!row) return NULL;
+    const uint32_t n = lv_obj_get_child_count(row);
+    for (uint32_t i = 0; i < n; i++) {
+        lv_obj_t *c = lv_obj_get_child(row, (int32_t)i);
+        if (c && lv_obj_check_type(c, &lv_label_class) && lv_obj_get_user_data(c)) return c;
+    }
+    return NULL;
+}
+
 lv_obj_t *hb_sheet_row_switch(lv_obj_t *body, const char *t, const char *d, bool on, lv_event_cb_t cb, void *ud)
 {
     const lv_font_t *nf = hb_font_for_cell(7), *df = hb_font_for_cell(5);

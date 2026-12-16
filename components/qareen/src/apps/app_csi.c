@@ -95,6 +95,9 @@ static void gone_cb(lv_event_t *e)
     if (o == s_spark) s_spark = NULL;
 }
 
+static void page_fill(void);
+static const char *row_word(uint32_t *col);
+
 static void tick_cb(lv_timer_t *t)
 {
     (void)t;
@@ -105,13 +108,17 @@ static void tick_cb(lv_timer_t *t)
     if (s_base == 0) s_base = m;
     else s_base = (uint16_t)((s_base * 15 + m) / 16);
 
-    const char *state;
-    uint32_t col;
-    if (!s_running) { state = "stopped"; col = HB_C_DISABLED; }
-    else if (s_pkts == 0) { state = "no frames: nothing heard"; col = HB_C_WARN; }
-    else if (s_base > 0 && m > (uint16_t)(s_base * 2) && m > 40) { state = "motion"; col = HB_C_WARN; }
-    else { state = "still"; col = HB_C_OK; }
+    uint32_t col = HB_C_TXT2;
+    const char *state = row_word(&col);
 
+    /* The head's word and the row's are one fact: when the word changes the page is rebuilt so both say the same thing,
+     * and when only the numbers change the two labels are written in place. */
+    static const char *s_shown;
+    if (!s_shown || strcmp(s_shown, state) != 0) {
+        s_shown = state;
+        page_fill();
+        return;
+    }
     if (s_state) { lv_label_set_text(s_state, state); lv_obj_set_style_text_color(s_state, hb_hex(col), 0); }
     if (s_read) {
         char b[64];
@@ -131,11 +138,24 @@ static void page_deleted_cb(lv_event_t *e) { (void)e; s_page = NULL; }
 
 /* The state word for the sheet's head: the same three answers the row used to carry, in the slot the sheet puts a
  * page's state in. The row keeps the sentence; the head carries the word. */
+/* The head's word is the page's own state - is it listening or not - and the row's is what it reads. Two facts, so
+ * they are two words: a head that repeated the row's "still" would say nothing about whether the radio is on. */
 static const char *state_word(void)
 {
-    if (!s_running) return "STOPPED";
-    if (s_pkts == 0) return "NO FRAMES";
-    return "RUNNING";
+    return s_running ? "RUNNING" : "STOPPED";
+}
+
+/* The row's value: the same four answers the tick produces, short enough for the slot, and the colour each one earns.
+ * "No frames yet" is the normal state of a page that has just opened - not a fault - so it takes the tree's unsettled
+ * colour rather than the warning one; motion is the only one that is worth a colour of its own, and it is a shape, not
+ * a fault, so it is the accent and not the danger colour. */
+static const char *row_word(uint32_t *col)
+{
+    if (!s_running) { *col = HB_C_DISABLED; return "STOPPED"; }
+    if (s_pkts == 0) { *col = HB_C_TXT2; return "NO FRAMES YET"; }
+    if (s_base > 0 && s_metric > (uint16_t)(s_base * 2) && s_metric > 40) { *col = HB_C_WARN; return "MOTION"; }
+    *col = HB_C_OK;
+    return "STILL";
 }
 
 static void page_fill(void)
@@ -155,15 +175,18 @@ static void page_fill(void)
     /* What it reads, and what it has read. Both are labels the 500 ms tick writes; each clears its own pointer when it
      * dies, so a rebuild under a press cannot leave the tick writing into a freed object (Q15, Q616). */
     {
-        lv_obj_t *r = hb_sheet_row(body, "STATE", "Whether the channel is still, changed, or silent",
-                                   s_running ? (s_pkts ? "READING" : "NO FRAMES") : "STOPPED",
-                                   s_running ? (s_pkts ? HB_C_OK : HB_C_WARN) : HB_C_DISABLED, false);
-        s_state = r ? lv_obj_get_child(r, 1) : NULL;
+        uint32_t col = HB_C_TXT2;
+        const char *w = row_word(&col);
+        lv_obj_t *r = hb_sheet_row(body, "STATE", "Whether the channel is still, changed, or silent", w, col, false);
+        /* The value label, not the child at index 1: the row's children are name, description, value, and counting
+         * them wrote the live state into the description slot - which is how "no frames: nothing heard" appeared
+         * where the sentence belongs, at the left, in the warning colour. */
+        s_state = hb_sheet_row_value(r);
         if (s_state) lv_obj_add_event_cb(s_state, gone_cb, LV_EVENT_DELETE, NULL);
     }
     {
         lv_obj_t *r = hb_sheet_row(body, "READING", "packets / metric / baseline", "--", HB_C_TXT2, false);
-        s_read = r ? lv_obj_get_child(r, 1) : NULL;
+        s_read = hb_sheet_row_value(r);
         if (s_read) lv_obj_add_event_cb(s_read, gone_cb, LV_EVENT_DELETE, NULL);
     }
 
