@@ -2707,7 +2707,9 @@ static void drive_probe(const char *scene)
         }
     }
     hb_input_indev_delivered_reset();
-    const int before = hb_app_scroll_px();
+    /* A converted page's body is the sheet's, not hb_app_body_last(), so the probe reads both: without this it reported
+     * maxoff 0 and what=nothing on a page whose body scrolls 208 px. */
+    const int before = hb_app_scroll_px() + hb_sheet_scroll_px();
     lv_obj_t *f0 = lv_group_get_focused(hb_ui_group());
     /* Q614: where the focus was before the first press. A page that claims its body at build time and loses it again to
      * its own header reads the same as a page that never claimed it, unless the line says which. */
@@ -2738,7 +2740,7 @@ static void drive_probe(const char *scene)
     for (int t = 0; t < ticks; t++) {
         lv_tick_inc(10);
         lv_timer_handler();
-        const int o = hb_app_scroll_px();
+        const int o = hb_app_scroll_px() + hb_sheet_scroll_px();
         if (o > max_off) max_off = o;
         lv_obj_t *now_f = lv_group_get_focused(hb_ui_group());
         if (o != seen) {
@@ -2762,7 +2764,7 @@ static void drive_probe(const char *scene)
         }
     }
     const int idle = n - moved - stepped - turned;
-    const int after = hb_app_scroll_px();
+    const int after = hb_app_scroll_px() + hb_sheet_scroll_px();
     lv_obj_t *f = lv_group_get_focused(hb_ui_group());
     /* Q616: the body captured before the presses is not guaranteed to be alive after them - a press that
      * rebuilds a page frees the body it was drawn into, and hashing that pointer is the probe dying on

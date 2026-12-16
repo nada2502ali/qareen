@@ -45,6 +45,8 @@ typedef struct {
 } hb_sheet_page_t;
 /* Opens the page: clears it, draws the sheet's head, and lays the body region between the head and the footer. */
 void hb_sheet_page_reserve(int h);
+/* The sheet body's scroll offset, so a probe can see a converted page move. */
+int hb_sheet_scroll_px(void);
 void hb_sheet_page_begin(hb_sheet_page_t *pg, lv_obj_t *parent, const char *crumb, const char *title, const char *pos);
 /* Closes it: the footer, its exit cell live and marked as the page's back. */
 void hb_sheet_page_foot(hb_sheet_page_t *pg, const char *const *acts, const uint32_t *cols, uint8_t n);
