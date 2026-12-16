@@ -1942,6 +1942,10 @@ static const scene_t SCENES[] = {
     { "08-capabilities-refused", NULL, 0, 0, "C17" },
     { "08-capabilities-gated",   NULL, 0, 0, "C31" },
     { "10-csi-motion",    "csi",       0, 0, NULL },
+    /* Recon's own page, which had no scene at all: every recon entry below is a refusal reason, so the page a scope
+     * opens had never been drawn on any board. It takes a scope to open - the app declares needs_scope - so it is drawn
+     * with the harness's fixture token and the frame says scope=fixture. */
+    { "12-recon-scope",   "recon",     0, 0, NULL, 0, NULL, "HB_ARM=recon" },
     /* One scene per refusal reason the gate can produce, in the order hb_gate.h lists them. */
     { "05-refuse-register",   "recon", 0, 0, NULL, -10 },
     { "05-refuse-image",      "recon", 0, 0, NULL, -11 },
@@ -4584,6 +4588,10 @@ int main(int argc, char **argv)
             /* A scene that names HB_HOLD_RADIO takes the radio for its own frame, after its knobs are in the
              * environment and before the page that reads the radio is built. */
             hold_radio_from_env();
+            /* An app whose launch needs the operator's confirmation cannot be drawn without it, and the frame that
+             * would prove the page exists is the frame that has to carry the arming. HB_ARM names the app; the
+             * arming is the app's own call, not a bypass of it. */
+            if (getenv("HB_ARM")) hb_app_arm(getenv("HB_ARM"));
             hb_sys_reread();
             /* A frame drawn with the harness's scope key says so, and says it before the frame exists. The key is a
              * credential: a frame that carries its authority without naming it cannot be told from one that got its
