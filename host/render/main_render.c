@@ -1644,6 +1644,28 @@ static void dump(const char *name)
  * - the refused scan is a state that only exists after a press. A row that is not on the surface is a failure of the
  * fixture, named with the scene and the row, because a press that lands nowhere renders the state before it and reads
  * as the state after it. */
+/* A converted page has no app box: its rows are the sheet's, and the press probe only knew how to find an option. So
+ * every converted page's actions were unpressable in a frame - the states they produce had no picture, which is the
+ * bar this work is held to. This finds a sheet row by the text of its first label and clicks it, the same way a person
+ * presses the row: the row itself is the target, not the label. */
+static lv_obj_t *find_sheet_row(lv_obj_t *o, const char *text, int depth)
+{
+    if (!o || depth > 8) return NULL;
+    const uint32_t n = lv_obj_get_child_count(o);
+    if (n > 0) {
+        lv_obj_t *first = lv_obj_get_child(o, 0);
+        if (first && lv_obj_check_type(first, &lv_label_class)) {
+            const char *t = lv_label_get_text(first);
+            if (t && !strcmp(t, text) && lv_obj_has_flag(o, LV_OBJ_FLAG_CLICKABLE)) return o;
+        }
+    }
+    for (uint32_t i = 0; i < n; i++) {
+        lv_obj_t *hit = find_sheet_row(lv_obj_get_child(o, (int32_t)i), text, depth + 1);
+        if (hit) return hit;
+    }
+    return NULL;
+}
+
 static void press_rows(const char *list, const char *who)
 {
     char buf[96];
@@ -1656,6 +1678,7 @@ static void press_rows(const char *list, const char *who)
             const char *lab = hb_tile_label(o);
             if (lab && !strcmp(lab, tok)) { opt = o; break; }
         }
+        if (!opt) opt = find_sheet_row(lv_screen_active(), tok, 0);
         if (!opt) {
             fprintf(stderr, "render: %s: the fixture row '%s' is not on this surface\n", who, tok);
             exit(3);
@@ -1954,6 +1977,14 @@ static const scene_t SCENES[] = {
     /* The launcher page called "settings", which is not the settings screen (07-settings): this one is the app whose
      * bar opens it. Named for what it draws so the two do not read as one page in a sweep listing. */
     { "17-preferences",   "settings",  0, 0, NULL },
+    { "18-gpio",          "gpio",      0, 0, NULL },
+    /* The page's other state: a board with a pin to claim. HB_FREE_PINS is the harness knob the HAL already carries for
+     * this, and without a scene that sets it the Drive and Read rows are only ever drawn locked. */
+    { "19-gpio-idle",     "gpio",      0, 0, NULL, 0, NULL, "HB_FREE_PINS=1" },
+    /* And the states a press produces: a read, and a drive the gate refuses because the fixture token carries no
+     * GPIO_DRIVE bit. A page whose actions have never been pressed in a frame is a page whose answers are untested. */
+    { "20-gpio-read",     "gpio",      0, 0, NULL, 0, NULL, "HB_FREE_PINS=1", "READ" },
+    { "21-gpio-refused",  "gpio",      0, 0, NULL, 0, NULL, "HB_FREE_PINS=1", "DRIVE" },
     /* One scene per refusal reason the gate can produce, in the order hb_gate.h lists them. */
     { "05-refuse-register",   "recon", 0, 0, NULL, -10 },
     { "05-refuse-image",      "recon", 0, 0, NULL, -11 },
