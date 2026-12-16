@@ -440,13 +440,25 @@ static bool subghz_page_turn(int dir)
     return true;
 }
 
+/* Both of this app's pages are the column's children, not the screen's: same rectangle, one container (D149). The
+ * shell deletes a hosted page at a transition before stop() runs, so each page clears its own pointer as it goes. */
+static void band_deleted(lv_event_t *e)
+{
+    if (lv_event_get_target(e) != s_band) return;
+    s_band = NULL;
+    s_band_focus = NULL;
+}
+
+static void gauge_deleted(lv_event_t *e)
+{
+    if (lv_event_get_target(e) != s_gauge) return;
+    s_gauge = NULL;
+}
+
 static lv_obj_t *page_new(void)
 {
-    lv_obj_t *p = lv_obj_create(lv_screen_active());
-    lv_obj_remove_style_all(p);
-    lv_obj_set_pos(p, 0, HB_STRIP_H);
-    lv_obj_set_size(p, (lv_coord_t)lv_display_get_horizontal_resolution(NULL),
-                    (lv_coord_t)(lv_display_get_vertical_resolution(NULL) - HB_STRIP_H));
+    lv_obj_t *p = hb_ui_page_begin();
+    if (!p) return NULL;
     lv_obj_clear_flag(p, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_style_bg_color(p, hb_hex(HB_C_BG), 0);
     lv_obj_set_style_bg_opa(p, LV_OPA_COVER, 0);
@@ -462,7 +474,9 @@ static lv_obj_t *view(lv_obj_t *parent)
      * so the declaration names the footer rather than the row it used to draw. */
     hb_ui_declare_back_place("footer");
     s_band = page_new();
+    if (s_band) lv_obj_add_event_cb(s_band, band_deleted, LV_EVENT_DELETE, NULL);
     s_gauge = page_new();
+    if (s_gauge) lv_obj_add_event_cb(s_gauge, gauge_deleted, LV_EVENT_DELETE, NULL);
     lv_obj_add_flag(s_gauge, LV_OBJ_FLAG_HIDDEN);
     /* The route between the pages. The shell calls this when the ring is on the page's edge object, which is the one
      * place a turn can be decided: a widget never sees the key. */

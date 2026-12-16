@@ -231,16 +231,22 @@ static void page_fill(void)
     hb_sheet_footer(s_page, W, foot_y, acts, cols, 3, df);
 }
 
+/* The shell deletes a hosted page at a transition before this app's stop() runs, so the pointer goes with it. */
+static void page_deleted(lv_event_t *e)
+{
+    if (lv_event_get_target(e) != s_page) return;
+    s_page = NULL;
+}
+
 static lv_obj_t *view(lv_obj_t *parent)
 {
     (void)parent;
     hb_ui_app_chrome_hide(true);
     hb_ui_declare_back_place((lv_display_get_vertical_resolution(NULL) - HB_STRIP_H) >= 200 ? "row" : "");
-    s_page = lv_obj_create(lv_screen_active());
-    lv_obj_remove_style_all(s_page);
-    lv_obj_set_pos(s_page, 0, HB_STRIP_H);
-    lv_obj_set_size(s_page, (lv_coord_t)lv_display_get_horizontal_resolution(NULL),
-                    (lv_coord_t)(lv_display_get_vertical_resolution(NULL) - HB_STRIP_H));
+    /* The column's child, not the screen's: same rectangle, one container instead of two (D149). */
+    s_page = hb_ui_page_begin();
+    if (!s_page) return NULL;
+    lv_obj_add_event_cb(s_page, page_deleted, LV_EVENT_DELETE, NULL);
     lv_obj_clear_flag(s_page, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_style_bg_color(s_page, hb_hex(HB_C_BG), 0);
     lv_obj_set_style_bg_opa(s_page, LV_OPA_COVER, 0);

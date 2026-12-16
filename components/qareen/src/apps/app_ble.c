@@ -355,6 +355,14 @@ static void poll_cb(lv_timer_t *t)
     }
 }
 
+/* The shell deletes a hosted page at a transition (the lock overlay, another app, Home) before this app's stop()
+ * runs, so the pointer the page's own stop() would free has to go with it. */
+static void page_deleted(lv_event_t *e)
+{
+    if (lv_event_get_target(e) != s_page) return;
+    s_page = NULL;
+}
+
 static lv_obj_t *view(lv_obj_t *parent)
 {
     (void)parent;
@@ -363,11 +371,12 @@ static lv_obj_t *view(lv_obj_t *parent)
     /* This page draws the sheet's own BACK row, so it declares where its one back control is: the rule that a board
      * keeps one back place is about the shell's chevron, and a page that replaces the shell's back says so. */
     hb_ui_declare_back_place("row");
-    s_page = lv_obj_create(lv_screen_active());
-    lv_obj_remove_style_all(s_page);
-    lv_obj_set_pos(s_page, 0, HB_STRIP_H);
-    lv_obj_set_size(s_page, (lv_coord_t)lv_display_get_horizontal_resolution(NULL),
-                    (lv_coord_t)(lv_display_get_vertical_resolution(NULL) - HB_STRIP_H));
+    /* The page is the column's child, not the screen's: it covers the same rectangle (the column starts under the
+     * strip), and as a child of the column it is inside the shell's page host instead of beside it - one container,
+     * not two boxes drawn in the same pixels (D149). */
+    s_page = hb_ui_page_begin();
+    if (!s_page) return NULL;
+    lv_obj_add_event_cb(s_page, page_deleted, LV_EVENT_DELETE, NULL);
     lv_obj_clear_flag(s_page, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_style_bg_color(s_page, hb_hex(HB_C_BG), 0);
     lv_obj_set_style_bg_opa(s_page, LV_OPA_COVER, 0);
