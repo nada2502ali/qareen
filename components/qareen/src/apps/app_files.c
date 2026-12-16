@@ -172,7 +172,10 @@ static void page_fill(void)
     /* The action is a row, the sheet's shape for one, and it is the first row on every state: a page whose only action
      * moves with the listing is a page a person has to hunt on. */
     {
-        lv_obj_t *r = hb_sheet_row(body, "REFRESH", "Read the card again", "PRESS", HB_C_BLUE, true);
+        /* The line under REFRESH says what the press does to the card, so it is not drawn when there is no card: "Read
+         * the card again" over a NO CARD page is a row describing something that is not there. The row keeps its title
+         * and its PRESS value; the sheet draws a row with no description on every page that has nothing to add. */
+        lv_obj_t *r = hb_sheet_row(body, "REFRESH", mounted ? "Read the card again" : NULL, "PRESS", HB_C_BLUE, true);
         if (r) { lv_obj_add_flag(r, LV_OBJ_FLAG_CLICKABLE); lv_obj_add_event_cb(r, refresh_cb, LV_EVENT_CLICKED, NULL); }
     }
     if (!mounted) {
@@ -195,7 +198,10 @@ static void page_fill(void)
          * rather than guess the card is damaged. Above the entries, because a line under a list that scrolls is a line
          * nobody reads, and a body too short to hold a note and a row says it in the row instead (NO NAME). */
         if (s_hidden && s_body_px >= 3 * hb_sheet_pitch()) {
-            lv_obj_t *note = hb_label(body, "No name: type and size.", HB_C_WARN, hb_font_for_cell(5));
+            /* A sentence, like the other sentences on this page: the fragment named the two things a row carries
+             * without saying that they are what the row carries instead of a name. */
+            lv_obj_t *note = hb_label(body, "No name: this build shows the type and size.", HB_C_WARN,
+                                      hb_font_for_cell(5));
             lv_label_set_long_mode(note, LV_LABEL_LONG_WRAP);
             lv_obj_set_width(note, lv_pct(100));
             lv_obj_set_style_pad_left(note, 2, 0);

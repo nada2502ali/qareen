@@ -1988,6 +1988,9 @@ static const scene_t SCENES[] = {
     { "24-files-nest",    "files",     0, 0, NULL, 0, NULL, "HB_SCENE_FIXTURE=1,HB_FILES_NEST=1" },
     { "25-files-utf8",    "files",     0, 0, NULL, 0, NULL, "HB_SCENE_FIXTURE=1,HB_FILES_UTF8=1" },
     { "26-files-nostorage","files",    0, 0, NULL, 0, NULL, "HB_NO_STORAGE" },
+    /* The one action row on this page pressed in a frame: the listing's own refresh, after which the count row and the
+     * entries have to be the same ones a fresh page draws. */
+    { "29-files-refresh", "files",     0, 0, NULL, 0, NULL, "HB_SCENE_FIXTURE=1", "REFRESH" },
     /* The two presses that had a frame only from the app command, whose strip is drawn before the app's own state and
      * reads NO SCOPE on every page: these are the same states as scenes, where the strip is the one a person sees. */
     { "27-sensors-read",  "sensors",   0, 0, NULL, 0, NULL, NULL, "READ NOW" },
