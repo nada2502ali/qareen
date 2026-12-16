@@ -41,7 +41,11 @@ static void render(void)
     const uint8_t ip[3][4] = { {192,168,1,10}, {192,168,1,254}, {10,0,0,5} };
     for (int i = 0; i < 3; i++) {
         bool ok = hb_scope_allows(ip[i]);
-        hb_app_row(s_body, cand[i], ok ? "in scope" : "refused", ok ? HB_C_OK : HB_C_DANGER);
+        /* The row says why, in the row. "refused" is a verdict with no reason in it: a person reading two red
+         * words cannot tell an address outside the scope from one that was never tried or could not be reached,
+         * and the answer was only ever in the log. The gate refuses on the scope and nothing else, so the word
+         * the row carries is the scope's own. */
+        hb_app_row(s_body, cand[i], ok ? "in scope" : "out of scope", ok ? HB_C_OK : HB_C_DANGER);
     }
     hb_app_note(s_body, "Active enumeration is phase 2. What exists today is the gate: a target outside the "
                         "confirmed scope is refused before any socket is opened, and the refusal is counted in "
