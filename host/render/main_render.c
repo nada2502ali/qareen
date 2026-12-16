@@ -4657,6 +4657,19 @@ int main(int argc, char **argv)
                             (int)pa.y1, (int)pa.y2, (int)ba.y1, (int)ba.y2, (int)lv_obj_get_height(bd),
                             (int)lv_obj_get_height(lv_obj_get_child(bd, 0)), hb_app_hidden_px(),
                             hb_app_hidden_surface());
+                    /* Every ancestor of the body, with what it can scroll and how far: a bar is drawn by one of
+                     * these boxes, and until the line says which one can move, "there is a bar" and "there is
+                     * something below" are two different claims that look identical on a frame. scroll_bottom is
+                     * positive when content extends past the box and negative when the box has room to spare, so
+                     * a box with nothing below reads negative here and a bar drawn over it is telling a story. */
+                    for (lv_obj_t *a = bd; a && a != lv_screen_active(); a = lv_obj_get_parent(a)) {
+                        lv_area_t ar;
+                        lv_obj_get_coords(a, &ar);
+                        fprintf(stderr, "geom-scroll: box %d..%d h %d scroll_top %d scroll_bottom %d scrollable %s\n",
+                                (int)ar.y1, (int)ar.y2, (int)lv_area_get_height(&ar),
+                                (int)lv_obj_get_scroll_top(a), (int)lv_obj_get_scroll_bottom(a),
+                                lv_obj_has_flag(a, LV_OBJ_FLAG_SCROLLABLE) ? "yes" : "no");
+                    }
                 }
             }
             dump(SCENES[i].name);
