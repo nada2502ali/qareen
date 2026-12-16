@@ -9,9 +9,20 @@
 #include "esp_sntp.h"
 
 static size_t s_total = 320u * 1024u, s_free = 180u * 1024u, s_low = 96u * 1024u;
+/* The two pools are two pools. This ignored `caps` and answered the same figure for INTERNAL and for SPIRAM, so the
+ * monitor page drew "RAM free 180 KB" and "PSRAM free 180 KB" - two rows fed from one number, and a PSRAM figure an S3
+ * with megabytes of it does not produce. A frame that shows a state which cannot exist teaches the wrong thing to
+ * whoever reads it next, and this frame is the evidence for that page. */
+static size_t s_psram_total = 4096u * 1024u, s_psram_free = 3712u * 1024u;
 void qshim_set_heap(size_t t, size_t f, size_t l) { s_total = t; s_free = f; s_low = l; }
-size_t heap_caps_get_total_size(int caps) { (void)caps; return s_total; }
-size_t heap_caps_get_free_size(int caps) { (void)caps; return s_free; }
+size_t heap_caps_get_total_size(int caps)
+{
+    return (caps & MALLOC_CAP_SPIRAM) ? s_psram_total : s_total;
+}
+size_t heap_caps_get_free_size(int caps)
+{
+    return (caps & MALLOC_CAP_SPIRAM) ? s_psram_free : s_free;
+}
 size_t heap_caps_get_minimum_free_size(int caps) { (void)caps; return s_low; }
 
 static int s_sync = SNTP_SYNC_STATUS_RESET;
