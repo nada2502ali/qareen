@@ -311,7 +311,18 @@ static void page_fill(void)
     /* Asked of the input layer rather than read off the profile's enum: hb_input_can_type answers for the board's own
      * keys and for a serial keyboard, so a page does not have to know which of them a board carries. */
     const bool types = hb_input_can_type();
-    hb_sheet_head(s_page, W, 1, "QAREEN > SYSTEM > TERMINAL", types ? "TYPE A COMMAND" : "PICK A COMMAND", NULL, df);
+    /* The title slot carried a sentence. The sentence is the band now, and the head carries the one word this page can
+     * honestly claim: which input model the board gives it. That is the fact the sentence was about, and it is the only
+     * thing about this page that is a state rather than a record. */
+    hb_sheet_head(s_page, W, 1, "QAREEN > SYSTEM > TERMINAL", "CONSOLE", types ? "KEYBOARD" : "ENCODER", df);
+    /* The sentence that was the title, in the band above the transcript: what the page asks of a person, and nothing
+     * about what has been run. */
+    const int16_t band_h = (int16_t)(df->line_height + 4);
+    {
+        lv_obj_t *b = hb_label(s_page, types ? "TYPE A COMMAND" : "PICK A COMMAND", HB_C_TXT2, df);
+        lv_obj_set_pos(b, 5, (lv_coord_t)(head_h + 2));
+        hb_sheet_say_note(types ? "TYPE A COMMAND" : "PICK A COMMAND");
+    }
 
     /* The transcript is the shell's own words, one label per line, in the sheet's dim ink: it is the page's record
      * and the pick row is the page's control, so the record does not compete with the one thing to press.
@@ -320,7 +331,7 @@ static void page_fill(void)
      * out of the body before the body is measured, the same way the notice band takes its row out of the settings body.
      * Two earlier attempts positioned it after the fact and the frame showed its lower edge through the footer both
      * times - a child of a page that lays its children out is placed by the flow or not at all. */
-    const int16_t out_top = (int16_t)(head_h + 4);
+    const int16_t out_top = (int16_t)(head_h + 4 + band_h);
     const int16_t field_h = types ? (int16_t)(df->line_height + 6) : 0;
     const int16_t field_y = (int16_t)(foot_y - 3 - field_h);
     const int16_t pick_h0 = (int16_t)(df->line_height + 2);
@@ -419,9 +430,11 @@ static void page_fill(void)
         lv_group_set_editing(g, true);
     }
 
-    const char *acts[3] = { hb_sheet_back_word(), "PRESS RUN", types ? "TYPE CMD" : "TURN CMD" };
-    const uint32_t cols[3] = { HB_C_TXT2, HB_C_BLUE, HB_C_TXT2 };
-    hb_sheet_footer_back(s_page, W, foot_y, acts, cols, 3, df);
+    /* Two cells. PRESS RUN named the pick row, which is on the page and is where the press is done; the turn cell said
+     * what a turn does, which the turn word says. */
+    const char *acts[2] = { hb_sheet_back_word(), hb_sheet_turn_word() };
+    const uint32_t cols[2] = { HB_C_TXT2, HB_C_TXT2 };
+    hb_sheet_footer_back(s_page, W, foot_y, acts, cols, 2, df);
 }
 
 static lv_obj_t *view(lv_obj_t *parent)
