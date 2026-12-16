@@ -18,8 +18,13 @@ static void head_word(char *b, size_t n)
 }
 
 static void refresh(void);
+static void page_fill(void);
 
-static void refresh_cb(lv_event_t *e) { (void)e; refresh(); }
+/* A press rebuilds the page, not just the list. refresh() cleans the body and redraws the readings, and the READ NOW
+ * row is added after it - so a press that called refresh() deleted the row that was pressed and drew a page with no way
+ * to read again. The frame the press probe produced after this row was converted is the evidence: READ NOW, its line
+ * and its chevron were gone from the page the press left behind. */
+static void refresh_cb(lv_event_t *e) { (void)e; page_fill(); }
 
 static void refresh(void)
 {

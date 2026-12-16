@@ -58,7 +58,12 @@ static void refresh(void)
     hb_sheet_row(s_body, "Events dropped", NULL, b, hb_event_dropped() ? HB_C_WARN : HB_C_TXT2, false);
 }
 
-static void refresh_cb(lv_event_t *e) { (void)e; refresh(); }
+static void page_fill(void);
+
+/* The same press defect the sensors page carried: refresh() cleans the body and redraws the readings, and REFRESH is
+ * added after it, so pressing it deleted the row and left a page that could not be refreshed twice. A press rebuilds
+ * the page instead. */
+static void refresh_cb(lv_event_t *e) { (void)e; page_fill(); }
 
 static void page_fill(void)
 {
