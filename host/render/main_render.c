@@ -1946,6 +1946,8 @@ static const scene_t SCENES[] = {
      * opens had never been drawn on any board. It takes a scope to open - the app declares needs_scope - so it is drawn
      * with the harness's fixture token and the frame says scope=fixture. */
     { "12-recon-scope",   "recon",     0, 0, NULL, 0, NULL, "HB_ARM=recon" },
+    /* The pages that had no scene of their own: a converted page with no frame is a page the sweep cannot read. */
+    { "13-ir",            "ir",        0, 0, NULL },
     /* One scene per refusal reason the gate can produce, in the order hb_gate.h lists them. */
     { "05-refuse-register",   "recon", 0, 0, NULL, -10 },
     { "05-refuse-image",      "recon", 0, 0, NULL, -11 },
@@ -4617,6 +4619,12 @@ int main(int argc, char **argv)
                 else hb_ui_show_claim(SCENES[i].caps);
             } else if (SCENES[i].settings) hb_ui_show_settings();
             else if (SCENES[i].app) {
+                /* The permissions the app declares, for the frame: a scene is a picture of a page that was allowed to
+                 * open, and an app refused its own permission draws a refusal page under the scene's name. */
+                {
+                    const hb_app_t *sa = hb_app_find(SCENES[i].app);
+                    if (sa && sa->perms) hb_perm_grant(sa->perms);
+                }
                 if (SCENES[i].force) {
                     char code[16];
                     snprintf(code, sizeof code, "%d", SCENES[i].force);
