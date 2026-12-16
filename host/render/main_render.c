@@ -370,6 +370,12 @@ static void collect_texts(lv_obj_t *o, FILE *j, int *count, int depth, lv_area_t
  * state it is in, read from the app rather than copied here, and the sentence the other state would have drawn is
  * asserted absent in that state's own words. Neither state stands in for the other, and no assertion is dropped. */
 /* Q789: the mission page's own words, read from the app rather than copied here. */
+/* What authorised this frame, for the record. The strip tells a person and this tells a program, and both say the
+ * same thing: a frame drawn under the harness's fixture key is a fixture frame, and a record that named only the
+ * scope would let a reader assume the stronger claim. NULL means no token was installed, which is a different
+ * statement from "a token with an empty scope". */
+static const char *s_authority_source;
+static char s_authority_scope[64];
 static const char *s_mission_unprovisioned[2];
 static const char *s_mission_trusted[2];
 static const char *s_mission_expect[2];
@@ -1485,9 +1491,22 @@ static void dump(const char *name)
          * check that reads it here can say so on every board without reading pixels. */
         fprintf(j, "\",\"scope\":\"");
         json_esc(j, hb_appbox_get_scope(hb_appbox_current()));
+        fprintf(j, "\"");
+        /* The authority this frame was drawn under, as a field rather than only as drawn text: the source is the
+         * claim that matters (a fixture key is not an operator's), and the scope is what that authority allowed.
+         * null, not empty, when there was no token - absent and empty are different answers. */
+        if (s_authority_source) {
+            fprintf(j, ",\"authority\":{\"source\":\"");
+            json_esc(j, s_authority_source);
+            fprintf(j, "\",\"scope\":\"");
+            json_esc(j, s_authority_scope);
+            fprintf(j, "\"}");
+        } else {
+            fprintf(j, ",\"authority\":null");
+        }
         /* The user key's state in the record: a press the harness makes has to be visible
          * somewhere a check can read it, or "pressable" is a claim about code no one ran. */
-        fprintf(j, "\",\"user_key\":%s", hb_hal_user_key_down() ? "true" : "false");
+        fprintf(j, ",\"user_key\":%s", hb_hal_user_key_down() ? "true" : "false");
         {
             const hb_result_t rc = hb_ui_refusal_code();
             if (rc != HB_OK) {
@@ -4542,8 +4561,11 @@ int main(int argc, char **argv)
              * authority some other way, and the record is the only place that difference can live. Opt-in, because a
              * page that reads NO SCOPE and a page that reads a range are two different pages and both get drawn. */
             if (getenv("HB_SCOPE_TOKEN")) {
-                if (install_scope_token(getenv("HB_SCOPE_TOKEN")))
+                if (install_scope_token(getenv("HB_SCOPE_TOKEN"))) {
                     printf("scope=fixture|scene=%s|file=%s\n", SCENES[i].name, getenv("HB_SCOPE_TOKEN"));
+                    s_authority_source = "fixture";
+                    snprintf(s_authority_scope, sizeof s_authority_scope, "%s", hb_scope_current()->cidr);
+                }
                 else
                     printf("scope=none|scene=%s|refused=%s\n", SCENES[i].name, hb_scope_last_refusal());
             }
