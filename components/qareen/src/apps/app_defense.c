@@ -6,6 +6,8 @@
 #include "hb_rsn.h"
 #include "hb_detect.h"
 #include "hb_findings.h"
+#include "hb_screens.h"
+#include "hb_ui.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -203,6 +205,22 @@ static void list_deleted_cb(lv_event_t *e)
     if (lv_event_get_target(e) == s_list) s_list = NULL;
 }
 
+/* The page's two primitives, in the sheet's shapes. Same arguments as the ones they replace, so the twenty call sites
+ * below are the same statements: a row is name and value, and a note is a wrapped line under them. */
+static lv_obj_t *drow(lv_obj_t *body, const char *t, const char *v, uint32_t col)
+{
+    return hb_sheet_row(body, t, NULL, v, col, false);
+}
+
+static void dnote(lv_obj_t *body, const char *t, uint32_t col)
+{
+    lv_obj_t *w = hb_label(body, t, col, hb_font_for_cell(5));
+    lv_label_set_long_mode(w, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(w, lv_pct(100));
+    lv_obj_set_style_pad_left(w, 2, 0);
+    lv_obj_set_style_pad_bottom(w, 2, 0);
+}
+
 static void refresh(void)
 {
 #ifdef HB_HOST_BUILD
@@ -214,7 +232,7 @@ static void refresh(void)
     if (!s_list) return;
     lv_obj_clean(s_list);
     // Re-added on every rebuild: the caveat is part of the list, not decoration.
-    hb_app_note(s_list, DEFENSE_NOTE, HB_C_TXT2);
+    dnote(s_list, DEFENSE_NOTE, HB_C_TXT2);
     char b[40];
     // Liveness before anything else: a monitor that has heard nothing is not a
     // quiet network, it is an unproven one, and it must not look healthy.
@@ -229,17 +247,17 @@ static void refresh(void)
     if (!s_monitoring) snprintf(b, sizeof(b), "stopped");
     else if (s_idle_polls >= 2) snprintf(b, sizeof(b), "MONITORING, NO FRAMES");
     else snprintf(b, sizeof(b), "MONITORING");
-    hb_app_row(s_list, "State", b, !s_monitoring ? HB_C_DISABLED : (s_idle_polls >= 2 ? HB_C_WARN : HB_C_OK));
+    drow(s_list, "State", b, !s_monitoring ? HB_C_DISABLED : (s_idle_polls >= 2 ? HB_C_WARN : HB_C_OK));
     // Frames and our own drops on one row: the count is only worth reading next
     // to what this callback threw away to keep it.
     uint32_t cap_frames = 0, cap_drops = 0;
     hb_hal_wifi_capture_stats(&cap_frames, &cap_drops);
     snprintf(b, sizeof(b), "%lu  (%lu dropped)", (unsigned long)s_frames, (unsigned long)cap_drops);
-    hb_app_row(s_list, "Frames seen", b, cap_drops ? HB_C_WARN : HB_C_TXT);
+    drow(s_list, "Frames seen", b, cap_drops ? HB_C_WARN : HB_C_TXT);
     snprintf(b, sizeof(b), "%lu", (unsigned long)s_beacon);
-    hb_app_row(s_list, "Beacons", b, HB_C_TXT);
+    drow(s_list, "Beacons", b, HB_C_TXT);
     snprintf(b, sizeof(b), "%lu", (unsigned long)s_deauth);
-    hb_app_row(s_list, "Deauth / disassoc", b, s_deauth ? HB_C_DANGER : HB_C_TXT);
+    drow(s_list, "Deauth / disassoc", b, s_deauth ? HB_C_DANGER : HB_C_TXT);
     /* Q418 closed: the rules, not a summary of four of them. "Rules fired" carries the denominator, so an empty list
      * below cannot read as "this device detects nothing": it reads as none of the seven having fired yet. */
     {
@@ -247,9 +265,9 @@ static void refresh(void)
         for (int r = 0; r < HB_RULE_COUNT; r++)
             if (hb_findings_count_rule((hb_rule_t)r)) fired++;
         snprintf(b, sizeof(b), "%u of %u", fired, (unsigned)HB_RULE_COUNT);
-        hb_app_row(s_list, "Rules fired", b, fired ? HB_C_WARN : HB_C_TXT2);
+        drow(s_list, "Rules fired", b, fired ? HB_C_WARN : HB_C_TXT2);
         snprintf(b, sizeof(b), "%lu", (unsigned long)hb_findings_total());
-        hb_app_row(s_list, "Findings", b, hb_findings_total() ? HB_C_WARN : HB_C_TXT2);
+        drow(s_list, "Findings", b, hb_findings_total() ? HB_C_WARN : HB_C_TXT2);
         for (int r = 0; r < HB_RULE_COUNT; r++) {
             const uint32_t n = hb_findings_count_rule((hb_rule_t)r);
             if (!n) continue;
@@ -260,7 +278,7 @@ static void refresh(void)
                 snprintf(b, sizeof(b), "%lu  %.12s", (unsigned long)n, latest.ssid);
             else
                 snprintf(b, sizeof(b), "%lu", (unsigned long)n);
-            hb_app_row(s_list, hb_rule_name((hb_rule_t)r), b, HB_C_WARN);
+            drow(s_list, hb_rule_name((hb_rule_t)r), b, HB_C_WARN);
         }
         hb_finding_t newest[1];
         if (hb_findings_list(newest, 1) == 1) {
@@ -268,14 +286,14 @@ static void refresh(void)
             snprintf(line, sizeof line, "Newest: %s on '%s' - %lu frame(s) in %lu ms.",
                      hb_rule_name(newest[0].rule), newest[0].ssid[0] ? newest[0].ssid : "a hidden network",
                      (unsigned long)newest[0].count, (unsigned long)newest[0].window_ms);
-            hb_app_note(s_list, line, HB_C_TXT2);
+            dnote(s_list, line, HB_C_TXT2);
         }
         if (hb_findings_dropped()) {
             char note[128];
             snprintf(note, sizeof note,
                      "Detail for %lu finding(s) was dropped to keep the store small; the counts above are exact.",
                      (unsigned long)hb_findings_dropped());
-            hb_app_note(s_list, note, HB_C_TXT2);
+            dnote(s_list, note, HB_C_TXT2);
         }
     }
     // What this network makes visible. PMF required means a forged deauth is
@@ -289,20 +307,20 @@ static void refresh(void)
         else if (s_pmf_capable) { pmf = "capable"; pmf_col = HB_C_TXT2; }
         else { pmf = "none seen"; pmf_col = HB_C_TXT2; }
     }
-    hb_app_row(s_list, "PMF", pmf, pmf_col);
+    drow(s_list, "PMF", pmf, pmf_col);
 
     /* Q267 closed: the two refusal counters the radio layer keeps had no reader on any page. They are the record of
      * the arbiter refusing a second feature the radio it is already serving, and of the radio refusing an
      * operation outright - both facts this page is about. */
     snprintf(b, sizeof(b), "%lu refused", (unsigned long)hb_hal_capture_refusals());
-    hb_app_row(s_list, "Capture", b, hb_hal_capture_refusals() ? HB_C_WARN : HB_C_TXT2);
+    drow(s_list, "Capture", b, hb_hal_capture_refusals() ? HB_C_WARN : HB_C_TXT2);
     snprintf(b, sizeof(b), "%lu refused", (unsigned long)hb_hal_radio_refusals());
-    hb_app_row(s_list, "Radio", b, hb_hal_radio_refusals() ? HB_C_WARN : HB_C_TXT2);
+    drow(s_list, "Radio", b, hb_hal_radio_refusals() ? HB_C_WARN : HB_C_TXT2);
 
     if (s_monitoring && s_frames == 0)
-        hb_app_row(s_list, "Claim", "not verified: no frames", HB_C_DISABLED);
+        drow(s_list, "Claim", "not verified: no frames", HB_C_DISABLED);
     else
-        hb_app_row(s_list, "Claim", hb_claim_label(hb_claim_from_rules(s_deauth > 0 ? 1 : 0, s_deauth > 0)),
+        drow(s_list, "Claim", hb_claim_label(hb_claim_from_rules(s_deauth > 0 ? 1 : 0, s_deauth > 0)),
                    s_deauth ? HB_C_WARN : HB_C_DISABLED);
     /* Q397: every rule carries a false-positive caveat and nothing drew it - the detector could be shown with
      * the caveat built and never with it read, on a device that sells honest records. Drawn only for a rule whose
@@ -311,30 +329,32 @@ static void refresh(void)
     if (s_deauth > 0) {
         char fp[200];
         snprintf(fp, sizeof fp, "Deauth: also %s.", hb_rule_false_positives(HB_RULE_DEAUTH));
-        hb_app_note(s_list, fp, HB_C_TXT2);
+        dnote(s_list, fp, HB_C_TXT2);
     }
     if (s_twin > 0) {
         char fp[200];
         snprintf(fp, sizeof fp, "Second BSSID: also %s.", hb_rule_false_positives(HB_RULE_TWIN_BSSID));
-        hb_app_note(s_list, fp, HB_C_TXT2);
+        dnote(s_list, fp, HB_C_TXT2);
     }
 
     // Per-BSS frame counts. Not an association list: it is what was heard.
     for (int i = 0; i < s_nbss && i < 3; i++) {
         snprintf(b, sizeof(b), "%02x:%02x %u frames", s_bss[i].bssid[4], s_bss[i].bssid[5],
                  (unsigned)s_bss[i].n);
-        hb_app_row(s_list, "BSS seen", b, HB_C_TXT2);
+        drow(s_list, "BSS seen", b, HB_C_TXT2);
     }
     /* Q303 closed: three rows of up to eight, and the page said nothing about the five it left out.
      * Q305 review: two lists on one page, so each count is drawn where its own rows end and names them; the row
      * no longer moves to the top, where it described the list underneath it. */
     hb_app_list_more(s_list, "More BSS", s_nbss < 3 ? s_nbss : 3, s_nbss);
     for (int i = 0; i < s_nssid && i < 3; i++)
-        hb_app_row(s_list, s_ssid[i], "beacon", HB_C_TXT2);
+        drow(s_list, s_ssid[i], "beacon", HB_C_TXT2);
     hb_app_list_more(s_list, "More SSIDs", s_nssid < 3 ? s_nssid : 3, s_nssid);
 }
 
 static void poll_cb(lv_timer_t *t) { (void)t; refresh(); }
+
+static void page_fill(void);
 
 static void toggle_cb(lv_event_t *e)
 {
@@ -344,28 +364,49 @@ static void toggle_cb(lv_event_t *e)
     refresh();
 }
 
+/* The sheet's page, and the body its rows go into. refresh() cleans s_list and fills it, so the poll rebuilds the rows
+ * and leaves the head alone; a word that changes rebuilds the page so the head follows. */
+static lv_obj_t *s_page;
+static lv_obj_t *s_parent;
+
+static const char *page_word(void)
+{
+    if (!s_monitoring) return "STOPPED";
+    return s_idle_polls >= 2 ? "QUIET" : "WATCHING";
+}
+
+static void page_fill(void)
+{
+    const int16_t W = (int16_t)lv_display_get_horizontal_resolution(NULL);
+    const int16_t H = (int16_t)(lv_display_get_vertical_resolution(NULL) - HB_STRIP_H);
+    const lv_font_t *df = hb_font_for_cell(7);
+    const int16_t foot_h = (int16_t)hb_sheet_foot_h();
+    const int16_t foot_y = (int16_t)(H - foot_h);
+
+    hb_sheet_page_t pg;
+    hb_sheet_page_begin(&pg, s_parent, "QAREEN > DEFENSE > WATCH", "WIRELESS DEFENSE", page_word());
+    s_page = pg.page;
+    s_list = pg.body;
+    lv_obj_add_event_cb(s_list, list_deleted_cb, LV_EVENT_DELETE, NULL);
+    refresh();
+    {
+        const char *acts[2] = { hb_sheet_back_word(), hb_sheet_turn_word() };
+        const uint32_t cols[2] = { HB_C_TXT2, HB_C_TXT2 };
+        hb_sheet_footer(pg.page, W, foot_y, acts, cols, 2, df);
+    }
+}
+
 static lv_obj_t *view(lv_obj_t *parent)
 {
-    // Heights from the region (D93). The note lives in the body, not beside it:
-    // it runs to nine lines on a 170 px board, which left no room for the rows or
-    // the bar. Inside the scroll it stays readable and the button stays on screen.
-    lv_obj_t *bar = hb_app_bar(parent);
-    hb_button(bar, "START / STOP", HB_C_OK, toggle_cb, NULL);
-    lv_obj_update_layout(bar);
-    /* Q537: the bar's own rule, asked of every page that builds one. It ran on this page only while it was
-     * called from one file, so a bar that did not fit shipped on every other page and no gate could see it. */
-    hb_app_bar_check(bar);
-    const int body_h = hb_app_body_for((int)lv_obj_get_height(bar));
-    lv_obj_t *p = hb_app_panel(parent, "WIRELESS DEFENSE", body_h);
-    lv_obj_t *body = hb_app_body_h(p, body_h);
-    lv_obj_set_style_pad_row(body, 2, 0);
-    s_list = body;
-    lv_obj_add_event_cb(s_list, list_deleted_cb, LV_EVENT_DELETE, NULL);
-    lv_obj_move_to_index(p, 0);
+    /* The sheet's page covers the app's own chrome: its head is the only header. page_fill builds it through
+     * hb_sheet_page_begin, so this returns that page rather than drawing a second one around it. */
+    hb_ui_app_chrome_hide(true);
+    hb_ui_declare_back_place((lv_display_get_vertical_resolution(NULL) - HB_STRIP_H) >= 200 ? "row" : "");
+    s_parent = parent;
+    if (s_poll) { lv_timer_del(s_poll); s_poll = NULL; }
+    page_fill();
     s_poll = lv_timer_create(poll_cb, 600, NULL);
-    refresh();
-    hb_app_body_fit(body);
-    return body;
+    return s_page;
 }
 
 static hb_result_t start(void) { return start_monitor(); }
