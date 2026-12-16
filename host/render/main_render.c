@@ -1948,6 +1948,7 @@ static const scene_t SCENES[] = {
     { "12-recon-scope",   "recon",     0, 0, NULL, 0, NULL, "HB_ARM=recon" },
     /* The pages that had no scene of their own: a converted page with no frame is a page the sweep cannot read. */
     { "13-ir",            "ir",        0, 0, NULL },
+    { "14-logs",          "logs",      0, 0, NULL },
     /* One scene per refusal reason the gate can produce, in the order hb_gate.h lists them. */
     { "05-refuse-register",   "recon", 0, 0, NULL, -10 },
     { "05-refuse-image",      "recon", 0, 0, NULL, -11 },

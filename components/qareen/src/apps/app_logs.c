@@ -1,41 +1,76 @@
 #include "hb_apps.h"
 #include "hb_log.h"
+#include "hb_screens.h"
+#include "hb_ui.h"
 #include <stdio.h>
 
-static lv_obj_t *s_body;
+static lv_obj_t *s_page;
+static lv_obj_t *s_parent;
+static void toggle_cb(lv_event_t *e);
+static void clear_cb(lv_event_t *e);
 
-static void refresh(void)
+static void page_fill(void)
 {
-    if (!s_body) return;
-    lv_obj_clean(s_body);
-    /* Q276: the status lines go first. They were appended after nine log rows, and on a 135 px panel the body
-     * shows four: the two lines that say whether the card is being written and what it holds were the two nobody
-     * could reach without scrolling. A status line below the fold is not a status line. */
+    const int16_t W = (int16_t)lv_display_get_horizontal_resolution(NULL);
+    const int16_t H = (int16_t)(lv_display_get_vertical_resolution(NULL) - HB_STRIP_H);
+    const lv_font_t *df = hb_font_for_cell(7);
+    const int16_t foot_h = (int16_t)hb_sheet_foot_h();
+    const int16_t foot_y = (int16_t)(H - foot_h);
     char b[64];
-    /* a closed finding: "on" is the card's answer. The page used to read the setting and the space floor, so a log whose
-     * file could not be opened said "persist: on" while every line went nowhere. */
-    const char *state = hb_log_state_word();
-    snprintf(b, sizeof(b), "persist: %s   dropped: %lu",
-             state, (unsigned long)hb_log_dropped());
-    hb_app_note(s_body, b, hb_log_open_failures() ? HB_C_WARN : HB_C_TXT2);
+
+    hb_sheet_page_t pg;
+    hb_sheet_page_begin(&pg, s_parent, "QAREEN > SYSTEM > LOG", "SYSTEM LOG",
+                        hb_log_persist_enabled() ? "PERSIST ON" : "PERSIST OFF");
+    s_page = pg.page;
+    lv_obj_t *body = pg.body;
+
+    /* Every number the page shows gets a row, and the two status lines go first: they were once appended after nine log
+     * rows on a panel that shows four, so the two lines that say whether the card is being written were the two nobody
+     * could reach. */
+    hb_sheet_row(body, "PERSIST", "Whether lines reach the card", hb_log_state_word(),
+                 hb_log_open_failures() ? HB_C_WARN : HB_C_TXT2, false);
+    snprintf(b, sizeof(b), "%lu", (unsigned long)hb_log_dropped());
+    hb_sheet_row(body, "DROPPED", "Lines the ring had no room for", b,
+                 hb_log_dropped() ? HB_C_WARN : HB_C_TXT2, false);
+    snprintf(b, sizeof(b), "%lu B, %lu lines", (unsigned long)hb_log_file_bytes(),
+             (unsigned long)hb_log_file_lines());
+    hb_sheet_row(body, "VOLUME", "What the file holds", b, HB_C_TXT2, false);
     if (hb_log_open_failures()) {
-        snprintf(b, sizeof(b), "open failed: %lu time%s", (unsigned long)hb_log_open_failures(),
+        snprintf(b, sizeof(b), "%lu time%s", (unsigned long)hb_log_open_failures(),
                  hb_log_open_failures() == 1 ? "" : "s");
-        hb_app_note(s_body, b, HB_C_WARN);
+        hb_sheet_row(body, "OPEN FAILED", "The file could not be opened", b, HB_C_WARN, false);
     }
-    char c[64];
-    snprintf(c, sizeof(c), "volume: %lu B, %lu lines",
-             (unsigned long)hb_log_file_bytes(), (unsigned long)hb_log_file_lines());
-    hb_app_note(s_body, c, HB_C_TXT2);
+
+    /* The two actions are rows, the sheet's shape for a press. */
+    {
+        lv_obj_t *t = hb_sheet_row(body, "PERSIST", "Turn the write path on or off",
+                                   hb_log_persist_enabled() ? "ON - PRESS TO STOP" : "OFF - PRESS TO START",
+                                   HB_C_BLUE, true);
+        if (t) { lv_obj_add_flag(t, LV_OBJ_FLAG_CLICKABLE); lv_obj_add_event_cb(t, toggle_cb, LV_EVENT_CLICKED, NULL); }
+    }
+    {
+        lv_obj_t *c = hb_sheet_row(body, "CLEAR", "Empty the ring", "PRESS", HB_C_TXT2, true);
+        if (c) { lv_obj_add_flag(c, LV_OBJ_FLAG_CLICKABLE); lv_obj_add_event_cb(c, clear_cb, LV_EVENT_CLICKED, NULL); }
+    }
+
+    /* The entries themselves are paragraphs, not rows - a tag and a message of up to sixty characters is a paragraph,
+     * and no shortening makes a paragraph a row. */
     for (size_t i = 0; i < 9; i++) {
         hb_log_entry_t e;
         if (!hb_log_get(i, &e)) break;
         char right[80];
         snprintf(right, sizeof(right), "%.10s %.60s", e.tag, e.msg);
-        uint32_t col = e.lvl == HB_LOG_ERROR ? HB_C_DANGER : e.lvl == HB_LOG_WARN ? HB_C_WARN : HB_C_TXT2;
-        /* A log line is a paragraph: a tag and a message of up to 60 characters in a row's label slot was a
-         * wrong widget rather than a wrong label, and no shortening can make a paragraph a row. */
-        hb_app_note(s_body, right, col);
+        const uint32_t col = e.lvl == HB_LOG_ERROR ? HB_C_DANGER : e.lvl == HB_LOG_WARN ? HB_C_WARN : HB_C_TXT2;
+        lv_obj_t *w = hb_label(body, right, col, hb_font_for_cell(5));
+        lv_label_set_long_mode(w, LV_LABEL_LONG_WRAP);
+        lv_obj_set_width(w, lv_pct(100));
+        lv_obj_set_style_pad_left(w, 2, 0);
+    }
+
+    {
+        const char *acts[2] = { hb_sheet_back_word(), hb_sheet_turn_word() };
+        const uint32_t cols[2] = { HB_C_TXT2, HB_C_TXT2 };
+        hb_sheet_footer(pg.page, W, foot_y, acts, cols, 2, df);
     }
 }
 
@@ -43,36 +78,18 @@ static void toggle_cb(lv_event_t *e)
 {
     (void)e;
     hb_log_set_persist(!hb_log_persist_enabled());
-    refresh();
+    page_fill();
 }
 
-static void clear_cb(lv_event_t *e) { (void)e; hb_log_clear(); refresh(); }
+static void clear_cb(lv_event_t *e) { (void)e; hb_log_clear(); page_fill(); }
 
 static lv_obj_t *view(lv_obj_t *parent)
 {
-    // Heights from the region (D93), the app_ble shape: the body takes what the
-    // bar leaves and scrolls inside it.
-    // The bar is built first so its height is measured, not assumed.
-    /* Q537: two f_sm buttons were 38 px wider than the bar on a 170 px panel, and the wrap hid it. The micro
-     * variant is the same shape one row tall, which is what the terminal and the mission bar already use where
-     * the words have to fit a narrow panel. */
-    lv_obj_t *bar = hb_app_bar(parent);
-    hb_button_sm(bar, "PERSIST", HB_C_BLUE, toggle_cb, NULL);
-    hb_button_sm(bar, "CLEAR", HB_C_TXT2, clear_cb, NULL);
-    lv_obj_update_layout(bar);
-    /* Q537: the bar's own rule, asked of every page that builds one. It ran on this page only while it was
-     * called from one file, so a bar that did not fit shipped on every other page and no gate could see it. */
-    hb_app_bar_check(bar);
-    const int body_h = hb_app_body_for((int)lv_obj_get_height(bar));
-    lv_obj_t *p = hb_app_panel(parent, "SYSTEM LOG", body_h);
-    lv_obj_t *body = hb_app_body_h(p, body_h);
-    lv_obj_set_flex_flow(body, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_style_pad_row(body, 1, 0);
-    s_body = body;
-    lv_obj_move_to_index(p, 0);
-    refresh();
-    hb_app_body_fit(body);
-    return body;
+    hb_ui_app_chrome_hide(true);
+    hb_ui_declare_back_place((lv_display_get_vertical_resolution(NULL) - HB_STRIP_H) >= 200 ? "row" : "");
+    s_parent = parent;
+    page_fill();
+    return s_page;
 }
 
 static const hb_app_t APP = {
