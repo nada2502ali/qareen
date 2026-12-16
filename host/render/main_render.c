@@ -1990,6 +1990,8 @@ static const scene_t SCENES[] = {
     { "31-ble-stopped",   "ble",       0, 0, NULL, 0, NULL, "HB_FAKE_APS=1", "STOP THE SCAN" },
     { "32-subghz",        "subghz",    0, 0, NULL },
     { "33-nfc",           "nfc",       0, 0, NULL },
+    /* The page's one action pressed: the poll, and the state it lands in. */
+    { "34-nfc-poll",      "nfc",       0, 0, NULL, 0, NULL, NULL, "POLL THE FIELD" },
     { "22-files",         "files",     0, 0, NULL, 0, NULL, "HB_SCENE_FIXTURE=1" },
     { "23-files-few",     "files",     0, 0, NULL, 0, NULL, "HB_SCENE_FIXTURE=1,HB_FILES_FEW=1" },
     { "24-files-nest",    "files",     0, 0, NULL, 0, NULL, "HB_SCENE_FIXTURE=1,HB_FILES_NEST=1" },
