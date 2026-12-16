@@ -1950,6 +1950,7 @@ static const scene_t SCENES[] = {
     { "13-ir",            "ir",        0, 0, NULL },
     { "14-logs",          "logs",      0, 0, NULL },
     { "15-sensors",       "sensors",   0, 0, NULL },
+    { "16-monitor",       "monitor",   0, 0, NULL },
     /* One scene per refusal reason the gate can produce, in the order hb_gate.h lists them. */
     { "05-refuse-register",   "recon", 0, 0, NULL, -10 },
     { "05-refuse-image",      "recon", 0, 0, NULL, -11 },

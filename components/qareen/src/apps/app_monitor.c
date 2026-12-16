@@ -3,9 +3,13 @@
 #include "hb_sys.h"
 #include "hb_hal.h"
 #include "hb_event.h"
+#include "hb_screens.h"
+#include "hb_ui.h"
 #include <stdio.h>
 
 static lv_obj_t *s_body;
+static lv_obj_t *s_page;
+static lv_obj_t *s_parent;
 
 /* Q302 closed: every figure on this page goes through hb_stat_fmt, so a value the HAL could not read is drawn as --
  * and a value that came from the board profile is marked ~. The page used to print the number whatever its
@@ -14,8 +18,8 @@ static lv_obj_t *s_body;
 static void stat_row(const char *label, hb_stat_src_t src, const char *value, uint32_t colour)
 {
     char f[48];
-    hb_app_row(s_body, label, hb_stat_fmt(src, value, f, sizeof f),
-               src == HB_SRC_MEASURED ? colour : HB_C_TXT2);
+    hb_sheet_row(s_body, label, NULL, hb_stat_fmt(src, value, f, sizeof f),
+                 src == HB_SRC_MEASURED ? colour : HB_C_TXT2, false);
 }
 
 static void refresh(void)
@@ -26,19 +30,9 @@ static void refresh(void)
      * panel "SoC temperature" put its value underneath while "RAM free" kept it beside - same page, same row
      * type, two shapes. The widest value each row can draw is what the decision is made from, not the value it
      * happens to hold now, so a page cannot change shape between refreshes. */
-    {
-        static const char *const pairs[] = {
-            "SoC temperature", "~000.0 C",
-            "Internal RAM",    "~000%",
-            "RAM free",        "~000000 KB",
-            "PSRAM free",      "~000000 KB",
-            "Storage used",    "~000%",
-            "Uptime",          "~0000000 s",
-            "Radio",           "~sub-ghz / owner",
-            "Events dropped",  "~0000",
-        };
-        hb_app_rows_fit(s_body, pairs, sizeof pairs / sizeof pairs[0] / 2);
-    }
+    /* Q306's table is gone with the rows it shaped: it existed because each app row decided alone whether its pair
+     * fitted and the page drew two shapes for one row type. A sheet row puts the value at the right edge or not at all,
+     * so there is one shape to choose. */
     const hb_sys_state_t *st = hb_sys_state();
     char b[48], tnum[12];
     hb_fmt_dec(tnum, sizeof tnum, st->cpu_temp_c, 1);   /* Q843: no %f on the device */
@@ -56,38 +50,49 @@ static void refresh(void)
     snprintf(b, sizeof(b), "%d%%", st->storage_pct);
     stat_row("Storage used", st->storage_src, b, HB_C_TXT2);
     snprintf(b, sizeof(b), "%lu s", (unsigned long)st->uptime_s);
-    hb_app_row(s_body, "Uptime", b, HB_C_TXT2);
+    hb_sheet_row(s_body, "Uptime", NULL, b, HB_C_TXT2, false);
     snprintf(b, sizeof(b), "%s%s%s", hb_radio_mode_name((hb_radio_mode_t)hb_hal_radio_mode()),
              hb_hal_radio_owner()[0] ? " / " : "", hb_hal_radio_owner());
-    hb_app_row(s_body, "Radio", b, HB_C_TXT2);
+    hb_sheet_row(s_body, "Radio", NULL, b, HB_C_TXT2, false);
     snprintf(b, sizeof(b), "%lu", (unsigned long)hb_event_dropped());
-    hb_app_row(s_body, "Events dropped", b, hb_event_dropped() ? HB_C_WARN : HB_C_TXT2);
+    hb_sheet_row(s_body, "Events dropped", NULL, b, hb_event_dropped() ? HB_C_WARN : HB_C_TXT2, false);
 }
 
 static void refresh_cb(lv_event_t *e) { (void)e; refresh(); }
 
+static void page_fill(void)
+{
+    const int16_t W = (int16_t)lv_display_get_horizontal_resolution(NULL);
+    const int16_t H = (int16_t)(lv_display_get_vertical_resolution(NULL) - HB_STRIP_H);
+    const lv_font_t *df = hb_font_for_cell(7);
+    const int16_t foot_h = (int16_t)hb_sheet_foot_h();
+    const int16_t foot_y = (int16_t)(H - foot_h);
+    const hb_sys_state_t *st = hb_sys_state();
+
+    hb_sheet_page_t pg;
+    hb_sheet_page_begin(&pg, s_parent, "QAREEN > SYSTEM > MONITOR", "SYSTEM",
+                        st->cpu_temp_c > 60 ? "HOT" : "NOMINAL");
+    s_page = pg.page;
+    s_body = pg.body;
+    refresh();
+    {
+        lv_obj_t *r = hb_sheet_row(s_body, "REFRESH", "Read every figure again", "PRESS", HB_C_BLUE, true);
+        if (r) { lv_obj_add_flag(r, LV_OBJ_FLAG_CLICKABLE); lv_obj_add_event_cb(r, refresh_cb, LV_EVENT_CLICKED, NULL); }
+    }
+    {
+        const char *acts[2] = { hb_sheet_back_word(), hb_sheet_turn_word() };
+        const uint32_t cols[2] = { HB_C_TXT2, HB_C_TXT2 };
+        hb_sheet_footer(pg.page, W, foot_y, acts, cols, 2, df);
+    }
+}
+
 static lv_obj_t *view(lv_obj_t *parent)
 {
-    // Heights from the region (D93), the app_ble shape: the body takes what the
-    // bar leaves and scrolls, instead of a number measured on one board.
-    // The bar is built first so its height is measured, not assumed: a bar sized
-    // to a number is a number the body was then sized around.
-    lv_obj_t *bar = hb_app_bar(parent);
-    hb_button(bar, "REFRESH", HB_C_BLUE, refresh_cb, NULL);
-    lv_obj_update_layout(bar);
-    /* Q537: the bar's own rule, asked of every page that builds one. It ran on this page only while it was
-     * called from one file, so a bar that did not fit shipped on every other page and no gate could see it. */
-    hb_app_bar_check(bar);
-    const int body_h = hb_app_body_for((int)lv_obj_get_height(bar));
-    lv_obj_t *p = hb_app_panel(parent, "SYSTEM", body_h);
-    lv_obj_t *body = hb_app_body_h(p, body_h);
-    lv_obj_set_flex_flow(body, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_style_pad_row(body, 1, 0);
-    s_body = body;
-    lv_obj_move_to_index(p, 0);
-    refresh();
-    hb_app_body_fit(body);
-    return body;
+    hb_ui_app_chrome_hide(true);
+    hb_ui_declare_back_place((lv_display_get_vertical_resolution(NULL) - HB_STRIP_H) >= 200 ? "row" : "");
+    s_parent = parent;
+    page_fill();
+    return s_page;
 }
 
 static const hb_app_t APP = {
