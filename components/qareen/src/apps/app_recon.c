@@ -14,6 +14,25 @@ static void render(void)
     lv_obj_clean(s_body);
     const hb_scope_t *sc = hb_scope_current();
     hb_app_row(s_body, "Scope", sc->cidr, hb_scope_confirmed() ? HB_C_OK : HB_C_WARN);
+    /* The arm control is this row, not a button on the bar: the bar carries the page's back control and the check that
+     * holds every page to one back control went red on cardputer the moment a second button appeared there. A row that
+     * can be pressed is the shape the rest of the tree uses for a page action, and it keeps the bar as it was.
+     *
+     * hb_app_launch() has refused an unarmed app since the confirmation step was written, and nothing called
+     * hb_app_arm() - so the confirmation the product promises in its own words was prose and this page could not be
+     * launched at all. One press gives the confirmation for one launch; the app disarms itself when it launches, when it
+     * stops, and when the scope it was given for ends.
+     *
+     * The row sits above the candidates, not below them. On a 320x240 board the page holds six rows, four fit, and the
+     * arm control was the fifth - so on the page whose whole subject is the confirmation step, the control that does the
+     * confirming was below the fold and reachable only by scrolling with a rotary knob. Measured at 538ba66: rows max 4,
+     * drawn 3, total 6, the Confirmation row drawn with v:0. */
+    lv_obj_t *conf = hb_app_row(s_body, "Confirmation", hb_app_is_armed("recon") ? "ARMED - ONE LAUNCH" : "PRESS TO ARM",
+                                hb_app_is_armed("recon") ? HB_C_OK : HB_C_WARN);
+    if (conf) {
+        lv_obj_add_flag(conf, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(conf, arm_cb, LV_EVENT_CLICKED, NULL);
+    }
     // demonstrate the gate against three candidate targets
     const char *cand[3] = { "192.168.1.10", "192.168.1.254", "10.0.0.5" };
     // Four bytes each, in the order they go on the wire. The literals used to be
@@ -23,20 +42,6 @@ static void render(void)
     for (int i = 0; i < 3; i++) {
         bool ok = hb_scope_allows(ip[i]);
         hb_app_row(s_body, cand[i], ok ? "in scope" : "refused", ok ? HB_C_OK : HB_C_DANGER);
-    }
-    /* The arm control is this row, not a button on the bar: the bar carries the page's back control and the check that
-     * holds every page to one back control went red on cardputer the moment a second button appeared there. A row that
-     * can be pressed is the shape the rest of the tree uses for a page action, and it keeps the bar as it was.
-     *
-     * hb_app_launch() has refused an unarmed app since the confirmation step was written, and nothing called
-     * hb_app_arm() - so the confirmation the product promises in its own words was prose and this page could not be
-     * launched at all. One press gives the confirmation for one launch; the app disarms itself when it launches, when it
-     * stops, and when the scope it was given for ends. */
-    lv_obj_t *conf = hb_app_row(s_body, "Confirmation", hb_app_is_armed("recon") ? "ARMED - ONE LAUNCH" : "PRESS TO ARM",
-                                hb_app_is_armed("recon") ? HB_C_OK : HB_C_WARN);
-    if (conf) {
-        lv_obj_add_flag(conf, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_add_event_cb(conf, arm_cb, LV_EVENT_CLICKED, NULL);
     }
     hb_app_note(s_body, "Active enumeration is phase 2. What exists today is the gate: a target outside the "
                         "confirmed scope is refused before any socket is opened, and the refusal is counted in "
