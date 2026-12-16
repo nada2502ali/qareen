@@ -185,7 +185,13 @@ static void page_fill(void)
     if (glyph) {
         lv_obj_t *g = hb_icon(s_page, HB_ICON_NFC, glyph, HB_C_TXT2);
         lv_obj_set_pos(g, M, wy);
-        wy = (int16_t)(wy + glyph + 2);
+        /* The icon's box is taller than the glyph it draws - the widget's own inset is part of the box - so the word
+         * starts under the box the widget reports rather than under the size asked for. With the nominal size the
+         * word's box reached back into the icon's and the record had the two drawn in the same pixels. */
+        lv_obj_update_layout(g);
+        lv_area_t ga = { 0, 0, 0, 0 };
+        lv_obj_get_coords(g, &ga);
+        wy = (int16_t)(wy + (int16_t)(ga.y2 - ga.y1 + 1) + 2);
     }
     lv_obj_t *wl = hb_label(s_page, word, col, wf);
     lv_obj_set_pos(wl, M, wy);

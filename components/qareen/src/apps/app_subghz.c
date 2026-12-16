@@ -205,14 +205,21 @@ static void band_fill(void)
     const char *nt = "NO TRACE";
     const int16_t above_h = (int16_t)(th_y - in_y);
     const int16_t nt_y = (int16_t)(in_y + (above_h - nf->line_height) / 2);
-    lv_obj_t *ntl = hb_label(s_band, nt, HB_C_TXT2, nf);
-    lv_obj_set_pos(ntl, (lv_coord_t)(M + (plot_w - hb_text_w(nt, nf)) / 2), nt_y);
+    /* The words are the frame's own children, not two labels placed over it from the page: they are read inside the
+     * picture, and as the page's labels the record had them and the frame in the same pixels on every board. Their
+     * offsets are the frame's own, so the glass is unchanged. */
+    lv_obj_t *ntl = hb_label(frame, nt, HB_C_TXT2, nf);
+    lv_obj_set_pos(ntl, (lv_coord_t)((plot_w - hb_text_w(nt, nf)) / 2), (lv_coord_t)(nt_y - plot_top));
     if (in_h >= 44) {
         const char *nm = "NOTHING WAS MEASURED";
-        lv_obj_t *nml = hb_label(s_band, nm, HB_C_TXT2, df);
-        lv_obj_set_pos(nml, (lv_coord_t)(M + (plot_w - hb_text_w(nm, df)) / 2),
-                       (lv_coord_t)(nt_y + nf->line_height + 1));
+        lv_obj_t *nml = hb_label(frame, nm, HB_C_TXT2, df);
+        lv_obj_set_pos(nml, (lv_coord_t)((plot_w - hb_text_w(nm, df)) / 2),
+                       (lv_coord_t)(nt_y + nf->line_height + 1 - plot_top));
     }
+    /* The grid and the rule inside the frame are the page's, drawn after the frame was made, so as the frame's children
+     * the words would be drawn under them - on a short panel a rule crosses the words. The frame itself paints nothing
+     * (no style at all), so bringing it forward lifts the words over the drawing and changes no other pixel. */
+    lv_obj_move_foreground(frame);
 
     /* The band the part covers, under the frame: the CC1101's own limits, not a reading. */
     if (cap_y > 0) {
