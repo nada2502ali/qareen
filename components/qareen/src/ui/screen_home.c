@@ -894,6 +894,10 @@ lv_obj_t *hb_sheet_row(lv_obj_t *body, const char *t, const char *d, const char 
     lv_obj_set_pos(lab, 5, 2);
     if (d) {
         lv_obj_t *dl = hb_label(r, d, HB_C_TXT2, df);
+        /* The face's line height is not its ink's height: montserrat_5 is 7 px tall on a 2 px base line, and a label
+         * boxed to the line height cut the bottom row off every glyph - measured on 12-recon-scope and again on
+         * 07-settings, where the same two-line row is drawn. The box gets the line plus the face's own descent. */
+        lv_obj_set_height(dl, (lv_coord_t)(df->line_height + df->base_line));
         lv_obj_set_pos(dl, 5, (lv_coord_t)(2 + nf->line_height));
     }
     if (v) {
@@ -906,6 +910,22 @@ lv_obj_t *hb_sheet_row(lv_obj_t *body, const char *t, const char *d, const char 
             lv_obj_t *c = hb_label(r, ">", HB_C_BLUE, df);
             lv_obj_set_pos(c, (lv_coord_t)(x - 8), (lv_coord_t)((h - 2 - df->line_height) / 2));
         }
+    }
+    /* The row's height is what it contains, not the two line heights it was built from: a row is a container, and a
+     * container smaller than its content clips - the rule the notice band and the workspace both had to learn. The
+     * lowest edge of any child plus the row's own 2 px, and the row is never shorter than the one-line form it was
+     * asked for, so a row with no description keeps its old height. */
+    {
+        lv_obj_update_layout(r);
+        lv_coord_t bottom = 0;
+        for (uint32_t i = 0; i < lv_obj_get_child_count(r); i++) {
+            lv_obj_t *c = lv_obj_get_child(r, (int32_t)i);
+            if (!c || lv_obj_has_flag(c, LV_OBJ_FLAG_HIDDEN)) continue;
+            const lv_coord_t b = lv_obj_get_y(c) + lv_obj_get_height(c);
+            if (b > bottom) bottom = b;
+        }
+        const lv_coord_t need = (lv_coord_t)(bottom + 2);
+        if (need > h) lv_obj_set_height(r, need);
     }
     return r;
 }
@@ -928,6 +948,10 @@ lv_obj_t *hb_sheet_row_switch(lv_obj_t *body, const char *t, const char *d, bool
     lv_obj_set_pos(lab, 5, 2);
     if (d) {
         lv_obj_t *dl = hb_label(r, d, HB_C_TXT2, df);
+        /* The face's line height is not its ink's height: montserrat_5 is 7 px tall on a 2 px base line, and a label
+         * boxed to the line height cut the bottom row off every glyph - measured on 12-recon-scope and again on
+         * 07-settings, where the same two-line row is drawn. The box gets the line plus the face's own descent. */
+        lv_obj_set_height(dl, (lv_coord_t)(df->line_height + df->base_line));
         lv_obj_set_pos(dl, 5, (lv_coord_t)(2 + nf->line_height));
     }
     /* The drawing's switch: a pill with the knob at the end it is on. A word would be a second way to say the same
