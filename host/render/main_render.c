@@ -3416,7 +3416,10 @@ int main(int argc, char **argv)
         // (05-scope-denied) and is not what an app-box frame is showing.
         const hb_app_t *a = hb_app_find(argv[2]);
         if (a && a->perms) { hb_perm_grant(a->perms); printf("app %s: granted 0x%08x for this frame\n", argv[2], (unsigned)a->perms); }
-        const char *press = app_fixture(argv[2]);
+        /* HB_PRESS_ROW is the sweep's knob: one row, by the label a person reads, on any app page - so a page's
+         * actions can be pressed in a frame without a scene apiece, and a page whose rows are not pressable says so
+         * instead of rendering the state before the press and reading as the state after it. */
+        const char *press = getenv("HB_PRESS_ROW") ? getenv("HB_PRESS_ROW") : app_fixture(argv[2]);
         hb_ui_open_app(argv[2]);
         settle(400);
         if (getenv("HB_GEOM")) geom_tree(lv_screen_active(), 0);
@@ -3433,7 +3436,7 @@ int main(int argc, char **argv)
             snprintf(list, sizeof list, "%s", press);
             press_rows(press, argv[2]);
             if (getenv("HB_GEOM")) geom_tree(lv_screen_active(), 0);
-            snprintf(name, sizeof name, "app-%s-results", argv[2]);
+            snprintf(name, sizeof name, getenv("HB_PRESS_ROW") ? "app-%s-press" : "app-%s-results", argv[2]);
             dump(name);
         }
         /* Q638: the shell's back on a panel with no page header is the strip chevron. This drives the dial onto it
