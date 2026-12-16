@@ -905,7 +905,6 @@ lv_obj_t *hb_sheet_row(lv_obj_t *body, const char *t, const char *d, const char 
         /* The face's line height is not its ink's height: montserrat_5 is 7 px tall on a 2 px base line, and a label
          * boxed to the line height cut the bottom row off every glyph - measured on 12-recon-scope and again on
          * 07-settings, where the same two-line row is drawn. The box gets the line plus the face's own descent. */
-        lv_obj_set_height(dl, (lv_coord_t)(df->line_height + df->base_line));
         lv_obj_set_pos(dl, 5, (lv_coord_t)(2 + nf->line_height));
     }
     if (v) {
@@ -959,7 +958,6 @@ lv_obj_t *hb_sheet_row_switch(lv_obj_t *body, const char *t, const char *d, bool
         /* The face's line height is not its ink's height: montserrat_5 is 7 px tall on a 2 px base line, and a label
          * boxed to the line height cut the bottom row off every glyph - measured on 12-recon-scope and again on
          * 07-settings, where the same two-line row is drawn. The box gets the line plus the face's own descent. */
-        lv_obj_set_height(dl, (lv_coord_t)(df->line_height + df->base_line));
         lv_obj_set_pos(dl, 5, (lv_coord_t)(2 + nf->line_height));
     }
     /* The drawing's switch: a pill with the knob at the end it is on. A word would be a second way to say the same
