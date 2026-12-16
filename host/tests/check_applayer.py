@@ -55,9 +55,18 @@ CASES = [
          env={"HB_HOLD_RADIO": "defense:monitor", "HB_FAKE_APS": "1", "HB_APPCALL_SETTLE": "2600"},
          build="render-crypto", token=None,
          states=["RX ONLY"], footers=["refused: the radio is held by defense"], levels=None, same=None),
+    # Read while the scan is running, not after it. The harness scan under HB_FAKE_APS completes in under 400 ms
+    # (measured 2026-12-16: SCANNING at 100 ms, IDLE at 400 ms), and since 14c14e6 the footer follows the state, so a
+    # 2600 ms settle reads the finished page and not the press. The assertion is about the press, so it is made here.
     dict(name="control: the same press with the radio free says nothing of the kind", app="wifi", options="0",
-         env={"HB_FAKE_APS": "1", "HB_APPCALL_SETTLE": "2600"},
-         build="render-crypto", token=None, states=["RX ONLY"], footers=["scanning for 3 s"], levels=None, same=None),
+         env={"HB_FAKE_APS": "1", "HB_APPCALL_SETTLE": "100"},
+         build="render-crypto", token=None, states=["SCANNING"], footers=["scanning for 3 s"], levels=None, same=None),
+    # And the other half of the same press: the scan finishes and the copy follows it back. This is what 14c14e6 was
+    # for, and it is the state the 2600 ms settle used to read.
+    dict(name="the same press, read after the scan finishes, says the passive line again", app="wifi", options="0",
+         env={"HB_FAKE_APS": "1", "HB_APPCALL_SETTLE": "1000"},
+         build="render-crypto", token=None, states=["RX ONLY"], footers=["Passive scan. Nothing is transmitted."],
+         levels=None, same=None),
     # The subject is "no token, so no drive" - not crypto. It runs on the crypto build because the plain one has no
     # hash to measure an image with, so it refuses a step earlier and the case would read as a token verdict when the
     # device had not got as far as tokens.
