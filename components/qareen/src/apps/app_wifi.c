@@ -738,15 +738,9 @@ static void page_fill(void)
         lv_obj_add_event_cb(r, page_row_focus_cb, LV_EVENT_FOCUSED, NULL);
         if (grp) lv_group_add_obj(grp, r);
     }
-    if (pin) {
-        lv_obj_t *back = page_row(s_page, (lv_coord_t)(W - 2 * M), row_h, false);
-        lv_obj_set_pos(back, M, (lv_coord_t)(top + net_rows * (row_h + gap)));
-        lv_obj_t *l = hb_label(back, "BACK", HB_C_TXT, nf);
-        lv_obj_set_pos(l, 5, (lv_coord_t)((row_h - 2 - nf->line_height) / 2));
-        lv_obj_add_event_cb(back, page_back_cb, LV_EVENT_CLICKED, NULL);
-        hb_ui_mark_back(back, "row");
-        if (grp) lv_group_add_obj(grp, back);
-    }
+    /* No BACK row: the footer's HOLD BACK is the page's back control, the same answer nfc gives. The row and the cell
+     * said the same gesture twice, and the pinned row was there because the list scrolls - which is what the footer cell
+     * is for. */
     /* Two cells, like every converted page. The middle cell said PRESS SELECT, which names the control rather than an
      * action: selecting is what pressing a row does, and the row is where it is done. */
     const char *acts[2] = { hb_sheet_back_word(), hb_sheet_turn_word() };

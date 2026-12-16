@@ -74,30 +74,6 @@ static uint8_t bars_for(int8_t rssi) { return rssi >= -60 ? 4 : rssi >= -70 ? 3 
 
 /* One row of the page, whether it is a device, the STOP row or the pinned BACK: same paint, same border, same
  * focus colour, so the three cannot drift apart. */
-static lv_obj_t *page_row(lv_obj_t *parent, lv_coord_t w, int16_t h)
-{
-    lv_obj_t *r = lv_obj_create(parent);
-    lv_obj_remove_style_all(r);
-    lv_obj_set_size(r, w, h);
-    lv_obj_clear_flag(r, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_style_bg_color(r, hb_hex(HB_C_BG2), 0);
-    lv_obj_set_style_bg_opa(r, LV_OPA_COVER, 0);
-    lv_obj_set_style_radius(r, 4, 0);
-    lv_obj_set_style_border_width(r, 1, 0);
-    lv_obj_set_style_border_color(r, hb_hex(HB_C_LINE), 0);
-    lv_obj_set_style_bg_color(r, hb_hex(HB_C_BLUE), LV_STATE_FOCUSED);
-    lv_obj_set_style_border_color(r, hb_hex(HB_C_BLUE), LV_STATE_FOCUSED);
-    return r;
-}
-
-static void page_row_focus_cb(lv_event_t *e) { lv_obj_scroll_to_view(lv_event_get_target(e), LV_ANIM_OFF); }
-
-static void page_back_cb(lv_event_t *e)
-{
-    (void)e;
-    hb_ui_back();
-}
-
 static void stop_cb(lv_event_t *e)
 {
     (void)e;
@@ -139,206 +115,111 @@ static void elapsed_words(char *out, size_t cap)
     else snprintf(out, cap, "NOT SCANNED YET");
 }
 
+static lv_obj_t *s_parent;
+static lv_obj_t *s_stop_row;   /* the one row a press acts on, so a rebuild can put the ring back on it */
+
+/* The head's word for the state the page is in: the words the count line and the refusal already used, shortened to the
+ * slot the other pages fill. */
+static const char *state_word_ble(void)
+{
+    if (s_busy) return "SCANNING";
+    if (s_scan_refusal) return "REFUSED";
+    if (s_ran_once) return "IDLE";
+    return "NOT SCANNED";
+}
+
 static void page_fill(void)
 {
-    if (!s_page) return;
-    lv_obj_clean(s_page);
-    lv_obj_update_layout(s_page);
-    const int16_t W = (int16_t)lv_obj_get_width(s_page), H = (int16_t)lv_obj_get_height(s_page);
-    const lv_font_t *nf = hb_font_for_cell(8), *df = hb_font_for_cell(7);
-    const int16_t M = 5, head_h = (int16_t)hb_sheet_head_h(), foot_h = (int16_t)hb_sheet_foot_h();
-    hb_sheet_head(s_page, W, 1, "QAREEN > RADIO > BLE", "ADVERTISERS NEARBY", NULL, df);
+    if (!s_parent) return;
+    const int16_t W = (int16_t)lv_display_get_horizontal_resolution(NULL);
+    const int16_t H = (int16_t)(lv_display_get_vertical_resolution(NULL) - HB_STRIP_H);
+    const lv_font_t *df = hb_font_for_cell(7);
+    const int16_t foot_h = (int16_t)hb_sheet_foot_h();
+    const int16_t foot_y = (int16_t)(H - foot_h);
 
     hb_ble_dev_t d[24];
     const bool busy = s_busy;
     const char *refusal = s_scan_refusal;
-    /* A readable table is not proof of a completed scan. In particular the
-     * host fixture can supply rows even when the boot gate refused the action. */
+    /* A readable table is not proof of a completed scan. In particular the host fixture can supply rows even when the
+     * boot gate refused the action. */
     const bool show_results = !busy && !refusal && s_ran_once;
     const size_t n = show_results ? hb_hal_ble_results(d, 24) : 0;
 
-    /* The figure the sheet puts at the top: the count, because the count is what a person wants from a scan, with
-     * the time written under it as words so the only colon clock on the panel is the one in the status row. */
-    char found[8], words[24];
-    snprintf(found, sizeof found, "%u", (unsigned)n);
+    /* The page's sentence: the refusal if the scan was refused, otherwise the words the page has always put under the
+     * count. The count itself is a row, because it is a number and a number gets a row. */
+    char words[24];
     elapsed_words(words, sizeof words);
-    /* The count is drawn large where the panel can afford it. On a 135 px panel the large face takes the height a
-     * device row needs and leaves the page with no row at all, so there the count is drawn in the row's own face on
-     * the line beside its words: nothing on the page is smaller than the words around it, and the page keeps a row to
-     * show. Recorded as a named exception in docs/DESIGN/sheet/README.md with that reason. */
-    const lv_font_t *bf = (H >= 200) ? hb_font_for_cell(16) : nf;
-    if (show_results) {
-        lv_obj_t *fl = hb_label(s_page, found, HB_C_TXT, bf);
-        lv_obj_set_pos(fl, M, (lv_coord_t)(head_h + 2));
+    const char *line = refusal ? refusal : words;
+    const uint32_t line_col = refusal ? HB_C_WARN : HB_C_TXT2;
+    int16_t band_h = 0;
+    {
+        lv_point_t sz;
+        lv_txt_get_size(&sz, line, hb_font_for_cell(5), 0, 0, (lv_coord_t)(W - 14), LV_TEXT_FLAG_NONE);
+        band_h = (int16_t)(sz.y + 5);
+        const int16_t one = (int16_t)hb_sheet_say_h();
+        if (band_h < one) band_h = one;
     }
-    lv_obj_t *wl = hb_label(s_page, refusal ? refusal : words, refusal ? HB_C_WARN : HB_C_TXT2, df);
-    const int16_t words_x = show_results ? (int16_t)(M + hb_text_w(found, bf) + 6) : M;
-    lv_obj_set_pos(wl, words_x, (lv_coord_t)(head_h + 2 + bf->line_height - df->line_height));
-    const int16_t top = (int16_t)(head_h + 2 + bf->line_height + 4);
-    const int16_t foot_y = (int16_t)(H - foot_h);
-    const int16_t area_h = (int16_t)(foot_y - 3 - top);
-    const int16_t two_h = (int16_t)(nf->line_height + 1 + df->line_height + 2 * 3 + 2);
-    const int16_t one_h = (int16_t)(nf->line_height + 3);
-    const bool two = area_h >= 3 * (two_h + 2);
-    int16_t row_h = two ? two_h : one_h;
-    const int16_t gap = 2;
-    /* Rows the panel holds. STOP and BACK are pinned below the list only when the panel holds both of them and at
-     * least one device; on a panel too short for that they end the list instead, so a back control exists on every
-     * panel rather than on the tall ones only. Same rule as the Wi-Fi networks page's BACK row, same reason: a
-     * control that is not on the glass is not a control. */
-    const int16_t min_h = row_h;
-    /* Laid out from the footer up, because that is where the page has to end: the two rows that take a press sit
-     * flush above the footer, and the list gets whatever is left between the figure and them. Laid out from the top
-     * down, the device rows took the panel on the Cardputer and STOP and BACK were drawn below the footer, which is
-     * a row nobody can see. When there is not room for a pinned row and a device row, the two press rows end the
-     * list instead, so a back control exists on every panel. */
-    const int16_t pin_h = min_h;
-    const int16_t stop_y = (int16_t)(foot_y - 3 - 2 * pin_h - gap);
-    const int16_t list_h = (int16_t)(stop_y - gap - top);
-    const bool pin = list_h >= min_h;
-    const int16_t area_for_rows = pin ? list_h : (int16_t)(foot_y - 3 - top);
-    const int16_t whole = (int16_t)((area_for_rows + gap) / (min_h + gap));
-    const int16_t fit_h = whole > 0 ? (int16_t)((area_for_rows - gap * (whole - 1)) / whole) : min_h;
-    row_h = fit_h > min_h ? fit_h : min_h;
-    const int16_t dev_rows = pin ? whole : (int16_t)(whole >= 2 ? whole - 2 : 0);
+    hb_sheet_page_reserve(band_h);
 
-    lv_obj_t *list = lv_obj_create(s_page);
-    lv_obj_remove_style_all(list);
-    lv_obj_set_pos(list, M, top);
-    lv_obj_set_size(list, (lv_coord_t)(W - M), (lv_coord_t)((pin ? dev_rows : dev_rows + 2) * (row_h + gap) - gap));
-    lv_obj_set_style_pad_right(list, 5, 0);
-    lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_style_pad_row(list, gap, 0);
-    lv_obj_set_scroll_dir(list, LV_DIR_VER);
-    /* The sheet draws no overflow state, so the tree's rule for a scrollable container governs: 4 px of the dim
-     * colour at 70%, AUTO so it appears only when the list really holds more than the panel shows. Named as an
-     * exception in docs/DESIGN/sheet/README.md with that reason. */
-    lv_obj_set_scrollbar_mode(list, LV_SCROLLBAR_MODE_AUTO);
-    lv_obj_set_style_width(list, 4, LV_PART_SCROLLBAR);
-    lv_obj_set_style_bg_color(list, hb_hex(HB_C_TXT2), LV_PART_SCROLLBAR);
-    lv_obj_set_style_bg_opa(list, LV_OPA_70, LV_PART_SCROLLBAR);
-    lv_obj_set_style_radius(list, 0, LV_PART_SCROLLBAR);
-    lv_obj_add_flag(list, LV_OBJ_FLAG_USER_4);
+    hb_sheet_page_t pg;
+    hb_sheet_page_begin(&pg, s_parent, "QAREEN > RADIO > BLE", "ADVERTISERS NEARBY", state_word_ble());
+    s_page = pg.page;
+    lv_obj_t *body = pg.body;
 
-    lv_group_t *grp = hb_ui_group();
-    for (size_t i = 0; i < n && i < (size_t)dev_rows; i++) {
-        lv_obj_t *r = page_row(list, lv_pct(100), row_h);
+    {
+        lv_obj_t *b = hb_label(pg.page, line, line_col, hb_font_for_cell(5));
+        lv_label_set_long_mode(b, LV_LABEL_LONG_WRAP);
+        lv_obj_set_pos(b, 5, (lv_coord_t)(pg.body_y - band_h));
+        lv_obj_set_size(b, (lv_coord_t)(W - 10), band_h);
+        lv_obj_set_style_pad_left(b, 2, 0);
+        lv_obj_set_style_pad_top(b, 1, 0);
+        hb_sheet_say_note(line);
+    }
+
+    /* The count. Drawn only once a scan has completed: a zero before the first scan is a measurement nobody took. */
+    if (show_results) {
+        char found[8];
+        snprintf(found, sizeof found, "%u", (unsigned)n);
+        hb_sheet_row_static(body, "FOUND", NULL, found, n ? HB_C_OK : HB_C_TXT2, false);
+    }
+    /* One row per advertiser. The row carries the two facts the scan returned - who and how loud - and the address
+     * prefix under the name. The four-bar meter the hand-drawn row carried is gone: a sheet row has no meter, and the
+     * dBm beside it is the same fact in a number a person can compare. */
+    for (size_t i = 0; i < n && i < 24; i++) {
         char det[32], val[12];
         snprintf(det, sizeof det, "ADVERTISING - %02X:%02X", d[i].addr[0], d[i].addr[1]);
         snprintf(val, sizeof val, "%d dBm", (int)d[i].rssi);
-        const int16_t iw = (int16_t)(W - 2 * M - 2 - 2 * 5);
-        const int16_t vw = (int16_t)(hb_text_w(val, df) + 1);
-        const int16_t barsw = 14;
-        const int16_t right = (int16_t)(vw + 4 + barsw);
-        const char *nm_txt = d[i].name[0] ? d[i].name : "unknown device";
-        lv_obj_t *nm = hb_label(r, nm_txt, HB_C_TXT, nf);
-        lv_obj_t *dt = hb_label(r, det, HB_C_TXT2, df);
-        if (two) {
-            const int16_t y0 = (int16_t)((row_h - 2 - (nf->line_height + 1 + df->line_height)) / 2);
-            lv_obj_set_pos(nm, 5, y0);
-            lv_obj_set_size(nm, (lv_coord_t)(iw - right - 3), nf->line_height);
-            lv_label_set_long_mode(nm, LV_LABEL_LONG_DOT);
-            lv_obj_set_pos(dt, 5, (lv_coord_t)(y0 + nf->line_height + 1));
-            lv_obj_set_size(dt, (lv_coord_t)(iw - right - 3), df->line_height);
-            lv_label_set_long_mode(dt, LV_LABEL_LONG_DOT);
-        } else {
-            const int16_t dw = (int16_t)(hb_text_w(det, df) + 1);
-            const int16_t nw_max = (int16_t)(iw - right - dw - 12);
-            const int16_t nw = (int16_t)(hb_text_w(nm_txt, nf) + 1);
-            const int16_t use = nw < nw_max ? nw : nw_max;
-            lv_obj_set_pos(nm, 5, (lv_coord_t)((row_h - 2 - nf->line_height) / 2));
-            lv_obj_set_size(nm, use, nf->line_height);
-            lv_label_set_long_mode(nm, LV_LABEL_LONG_DOT);
-            lv_obj_set_pos(dt, (lv_coord_t)(5 + use + 6), (lv_coord_t)((row_h - 2 - df->line_height) / 2));
-            lv_obj_set_size(dt, dw, df->line_height);
-        }
-        lv_obj_t *vl = hb_label(r, val, HB_C_TXT2, df);
-        lv_obj_set_pos(vl, (lv_coord_t)(iw + 5 - vw), (lv_coord_t)((row_h - 2 - df->line_height) / 2));
-        const uint8_t nb = bars_for(d[i].rssi);
-        for (uint8_t k = 0; k < 4; k++) {
-            lv_obj_t *b = lv_obj_create(r);
-            lv_obj_remove_style_all(b);
-            const int16_t bh = (int16_t)(3 + 2 * k);
-            lv_obj_set_size(b, 2, bh);
-            lv_obj_clear_flag(b, LV_OBJ_FLAG_CLICKABLE);
-            lv_obj_set_pos(b, (lv_coord_t)(iw + 5 - right + k * 3), (lv_coord_t)((row_h - 2 + 9) / 2 - bh));
-            lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
-            lv_obj_set_style_bg_color(b, hb_hex(k < nb ? HB_C_OK : HB_C_LINE), 0);
-        }
-        lv_obj_add_event_cb(r, page_row_focus_cb, LV_EVENT_FOCUSED, NULL);
+        const uint32_t col = d[i].rssi > -60 ? HB_C_OK : d[i].rssi > -75 ? HB_C_WARN : HB_C_DANGER;
+        hb_sheet_row_static(body, d[i].name[0] ? d[i].name : "unknown device", det, val, col, false);
     }
     /* A scan that found nothing says so where the rows would be, in the same words the app used before this page
      * existed, rather than leaving an empty box that reads as a list still loading. */
-    if (show_results && !n && dev_rows > 0) {
-        lv_obj_t *r = page_row(list, lv_pct(100), row_h);
-        lv_obj_t *l = hb_label(r, "No devices seen yet.", HB_C_TXT2, df);
-        lv_obj_set_pos(l, 5, (lv_coord_t)((row_h - 2 - df->line_height) / 2));
+    if (show_results && !n) hb_sheet_row_static(body, "No devices seen yet.", NULL, "", HB_C_TXT2, false);
+
+    /* The one press on the page. It stays on the glass whatever the scan found, because it is how a person stops one. */
+    s_stop_row = hb_sheet_row(body, "STOP THE SCAN", NULL, "STOP", s_busy ? HB_C_BLUE : HB_C_TXT2, true);
+    if (s_stop_row) {
+        lv_obj_add_flag(s_stop_row, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(s_stop_row, stop_cb, LV_EVENT_CLICKED, NULL);
     }
 
-    /* STOP and BACK, the two rows that take a press. Pinned below the list when the panel holds them both and a
-     * device; otherwise they end the list, where the ring reaches them by turning. */
-    if (!pin) {
-        lv_obj_t *st = page_row(list, lv_pct(100), row_h);
-        lv_obj_add_flag(st, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_t *l = hb_label(st, "STOP THE SCAN", HB_C_TXT, nf);
-        lv_obj_set_pos(l, 5, (lv_coord_t)((row_h - 2 - nf->line_height) / 2));
-        lv_obj_t *v = hb_label(st, "STOP", s_busy ? HB_C_BLUE : HB_C_TXT2, df);
-        lv_obj_set_pos(v, (lv_coord_t)(W - 2 * M - 2 - 5 - hb_text_w("STOP", df)), (lv_coord_t)((row_h - 2 - df->line_height) / 2));
-        lv_obj_add_event_cb(st, stop_cb, LV_EVENT_CLICKED, NULL);
-        lv_obj_add_event_cb(st, page_row_focus_cb, LV_EVENT_FOCUSED, NULL);
-        if (grp) lv_group_add_obj(grp, st);
-        lv_obj_t *bk = page_row(list, lv_pct(100), row_h);
-        lv_obj_add_flag(bk, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_t *bl = hb_label(bk, "BACK", HB_C_TXT, nf);
-        lv_obj_set_pos(bl, 5, (lv_coord_t)((row_h - 2 - nf->line_height) / 2));
-        lv_obj_add_event_cb(bk, page_back_cb, LV_EVENT_CLICKED, NULL);
-        lv_obj_add_event_cb(bk, page_row_focus_cb, LV_EVENT_FOCUSED, NULL);
-        hb_ui_mark_back(bk, "row");
-        if (grp) lv_group_add_obj(grp, bk);
+    {
+        const char *acts[2] = { hb_sheet_back_word(), hb_sheet_turn_word() };
+        const uint32_t cols[2] = { HB_C_TXT2, HB_C_TXT2 };
+        hb_sheet_footer(pg.page, W, foot_y, acts, cols, 2, df);
     }
-    const int16_t pin_y = stop_y;
-    if (pin) {
-        lv_obj_t *st = page_row(s_page, (lv_coord_t)(W - 2 * M), pin_h);
-        lv_obj_set_pos(st, M, pin_y);
-        lv_obj_add_flag(st, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_t *l = hb_label(st, "STOP THE SCAN", HB_C_TXT, nf);
-        lv_obj_set_pos(l, 5, (lv_coord_t)((row_h - 2 - nf->line_height) / 2));
-        lv_obj_t *v = hb_label(st, "STOP", s_busy ? HB_C_BLUE : HB_C_TXT2, df);
-        lv_obj_set_pos(v, (lv_coord_t)(W - 2 * M - 2 - 5 - hb_text_w("STOP", df)), (lv_coord_t)((row_h - 2 - df->line_height) / 2));
-        lv_obj_add_event_cb(st, stop_cb, LV_EVENT_CLICKED, NULL);
-        if (grp) lv_group_add_obj(grp, st);
-    }
-    if (pin) {
-        lv_obj_t *back = page_row(s_page, (lv_coord_t)(W - 2 * M), pin_h);
-        lv_obj_set_pos(back, M, (lv_coord_t)(pin_y + pin_h + gap));
-        lv_obj_add_flag(back, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_t *l = hb_label(back, "BACK", HB_C_TXT, nf);
-        lv_obj_set_pos(l, 5, (lv_coord_t)((row_h - 2 - nf->line_height) / 2));
-        lv_obj_add_event_cb(back, page_back_cb, LV_EVENT_CLICKED, NULL);
-        hb_ui_mark_back(back, "row");
-        if (grp) lv_group_add_obj(grp, back);
-    }
-    /* Device rows are not in the group: the page has no press for them, so the dial does not stop on a row whose
-     * press would do nothing. The footer's middle cell says what the press does, which is why it reads SELECT and
-     * not the sheet's STOP while the ring is on the BACK row. */
-    const char *acts[3] = { hb_sheet_back_word(), "PRESS SELECT", hb_sheet_turn_word() };
-    const uint32_t cols[3] = { HB_C_TXT2, HB_C_BLUE, HB_C_TXT2 };
-    hb_sheet_footer(s_page, W, foot_y, acts, cols, 3, df);
 }
 
 static void refresh(void)
 {
-    if (!s_page) return;
-    /* The ring is rebuilt with the page, so the row it was on is found again by index: the list is the same list in
-     * the same order, and a rebuild that lost the ring would drop the dial to the strip on every poll. */
+    if (!s_parent) return;
+    /* The ring is rebuilt with the page, so the row it was on is put back after the rebuild: the page is redrawn once a
+     * second while a scan runs, and a rebuild that dropped the dial would send it back to the top of the page every
+     * second. */
     lv_group_t *grp = hb_ui_group();
-    lv_obj_t *focused = grp ? lv_group_get_focused(grp) : NULL;
-    const int32_t idx = focused ? lv_obj_get_index(focused) : -1;
+    const bool was_stop = grp && s_stop_row && lv_group_get_focused(grp) == s_stop_row;
     page_fill();
-    if (grp && idx >= 0 && lv_obj_get_child_count(s_page) > 0) {
-        lv_obj_t *want = lv_obj_get_child(s_page, (int32_t)idx);
-        if (want) lv_group_focus_obj(want);
-    }
+    if (was_stop && grp && s_stop_row) lv_group_focus_obj(s_stop_row);
 }
 
 static void poll_cb(lv_timer_t *t)
@@ -355,31 +236,13 @@ static void poll_cb(lv_timer_t *t)
     }
 }
 
-/* The shell deletes a hosted page at a transition (the lock overlay, another app, Home) before this app's stop()
- * runs, so the pointer the page's own stop() would free has to go with it. */
-static void page_deleted(lv_event_t *e)
-{
-    if (lv_event_get_target(e) != s_page) return;
-    s_page = NULL;
-}
-
 static lv_obj_t *view(lv_obj_t *parent)
 {
-    (void)parent;
-    /* The sheet's page covers the app's own chrome: its head is the only header, as on the Wi-Fi networks page. */
     hb_ui_app_chrome_hide(true);
-    /* This page draws the sheet's own BACK row, so it declares where its one back control is: the rule that a board
-     * keeps one back place is about the shell's chevron, and a page that replaces the shell's back says so. */
-    hb_ui_declare_back_place("row");
-    /* The page is the column's child, not the screen's: it covers the same rectangle (the column starts under the
-     * strip), and as a child of the column it is inside the shell's page host instead of beside it - one container,
-     * not two boxes drawn in the same pixels (D149). */
-    s_page = hb_ui_page_begin();
-    if (!s_page) return NULL;
-    lv_obj_add_event_cb(s_page, page_deleted, LV_EVENT_DELETE, NULL);
-    lv_obj_clear_flag(s_page, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_style_bg_color(s_page, hb_hex(HB_C_BG), 0);
-    lv_obj_set_style_bg_opa(s_page, LV_OPA_COVER, 0);
+    hb_ui_declare_back_place((lv_display_get_vertical_resolution(NULL) - HB_STRIP_H) >= 200 ? "row" : "");
+    s_parent = parent;
+    s_page = NULL;
+    s_stop_row = NULL;
     s_poll = lv_timer_create(poll_cb, 400, NULL);
     /* The page opens on a scan: a list page that waits for a press shows an empty panel on a radio that can answer
      * now, and the sheet's frame is a scan that is running. */
@@ -392,7 +255,9 @@ static void stop(void)
 {
     hb_task_cancel(&s_task);
     if (s_poll) { lv_timer_del(s_poll); s_poll = NULL; }
-    if (s_page) { lv_obj_delete(s_page); s_page = NULL; }
+    s_parent = NULL;
+    s_page = NULL;
+    s_stop_row = NULL;
     hb_ui_app_chrome_hide(false);
 }
 
