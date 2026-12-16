@@ -500,7 +500,7 @@ static void page_show(lv_obj_t *page)
             lv_obj_add_flag(pages[i], LV_OBJ_FLAG_HIDDEN);
             /* Q711: a page nobody can see is not a page the encoder can reach. This is the same rule Q524 gave the app
              * page's Back, applied to every page at the one moment a page stops being the one on the glass. */
-            if (pages[i] != s_home) group_drop_below(pages[i]);
+            group_drop_below(pages[i]);
         }
     }
     // The launcher now draws its own header, pillar rail and footer through the
