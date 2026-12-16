@@ -1678,7 +1678,10 @@ static void press_rows(const char *list, const char *who)
             const char *lab = hb_tile_label(o);
             if (lab && !strcmp(lab, tok)) { opt = o; break; }
         }
-        if (!opt) opt = find_sheet_row(lv_screen_active(), tok, 0);
+        /* The page's rows, not the page's chrome: a container in the app box's header is clickable and carries one
+         * label, so a label match on the screen pressed the box's own state chip and the app closed. A row lives in the
+         * body - the sheet's, or the box's - and that is where the probe looks. */
+        if (!opt) opt = find_sheet_row(hb_sheet_body() ? hb_sheet_body() : (box ? hb_appbox_body(box) : lv_screen_active()), tok, 0);
         if (!opt) {
             fprintf(stderr, "render: %s: the fixture row '%s' is not on this surface\n", who, tok);
             exit(3);
@@ -1977,6 +1980,14 @@ static const scene_t SCENES[] = {
     /* The launcher page called "settings", which is not the settings screen (07-settings): this one is the app whose
      * bar opens it. Named for what it draws so the two do not read as one page in a sweep listing. */
     { "17-preferences",   "settings",  0, 0, NULL },
+    /* Files: the states the page can be in are the walk's, not the page's - a truncated listing, a complete one, a
+     * nested folder with its own count, names the face cannot draw, and a card that is not mounted. One scene each, so a
+     * state that only exists on a card nobody has is still a frame. */
+    { "22-files",         "files",     0, 0, NULL, 0, NULL, "HB_SCENE_FIXTURE=1" },
+    { "23-files-few",     "files",     0, 0, NULL, 0, NULL, "HB_SCENE_FIXTURE=1,HB_FILES_FEW=1" },
+    { "24-files-nest",    "files",     0, 0, NULL, 0, NULL, "HB_SCENE_FIXTURE=1,HB_FILES_NEST=1" },
+    { "25-files-utf8",    "files",     0, 0, NULL, 0, NULL, "HB_SCENE_FIXTURE=1,HB_FILES_UTF8=1" },
+    { "26-files-nostorage","files",    0, 0, NULL, 0, NULL, "HB_NO_STORAGE" },
     { "18-gpio",          "gpio",      0, 0, NULL },
     /* The page's other state: a board with a pin to claim. HB_FREE_PINS is the harness knob the HAL already carries for
      * this, and without a scene that sets it the Drive and Read rows are only ever drawn locked. */
@@ -4691,6 +4702,10 @@ int main(int argc, char **argv)
                     }
                 }
                 else {
+                    /* HB_SCENE_FIXTURE asks for the app's fixture content in a scene, the way the `app` command gets it.
+                     * A scene that renders a listing or a log needs content to draw, and without this the pages whose
+                     * content is the fixture could only be framed by the command, which is not what the sweep reads. */
+                    if (getenv("HB_SCENE_FIXTURE")) app_fixture(SCENES[i].app);
                     hb_ui_open_app(SCENES[i].app);
                     /* Rule 30: a scene that names an app has to be the page that app opened. A name no app answers
                      * leaves the previous page up, and the frame then reports that page under this scene's name - which

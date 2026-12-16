@@ -1,6 +1,8 @@
 #include "hb_apps.h"
 #include "hb_hal.h"
 #include "hb_widgets.h"
+#include "hb_screens.h"
+#include "hb_ui.h"
 #include <stdio.h>
 #include <dirent.h>
 #include <sys/stat.h>
@@ -13,12 +15,17 @@
 #endif
 
 static lv_obj_t *s_body;
-/* Rows whose name this face cannot draw, counted in the walk that draws them: the note under the list is drawn
+static lv_obj_t *s_page;
+static lv_obj_t *s_parent;
+/* Rows whose name this face cannot draw, counted in the walk that draws them: the note above the list is drawn
  * from the same count the rows came from, so the two cannot disagree. */
 static unsigned s_hidden;
 /* The height the page gave the body, from the same call that sized it: the object's own height is its content,
  * not the window a person sees, so a note sized against it would always believe there is room. */
 static int s_body_px;
+/* What the walk found, so the page can say it: the listing's own count row and the empty state are drawn from the
+ * walk's numbers rather than from a second pass over the directory. */
+static int s_shown, s_total;
 
 /* A name on the card can be NAME_MAX bytes. The fit loop appends "..." and the extension to it, so the
  * buffer has to hold a whole name plus those: it was 64, which meant a long name lost the extension - the
@@ -61,7 +68,7 @@ static void list_dir(const char *path, int depth)
     if (!d) {
         /* Q303 closed: this file draws "Storage is not mounted." for the unmounted case and drew nothing at all for a
          * directory it could not open, which on this page is indistinguishable from an empty folder. */
-        hb_app_row(s_body, "Folder", "cannot be opened", HB_C_WARN);
+        hb_sheet_row_static(s_body, "Folder", NULL, "cannot be opened", HB_C_WARN, false);
         return;
     }
     struct dirent *e;
@@ -115,13 +122,13 @@ static void list_dir(const char *path, int depth)
             if (!seq) seq = s_hidden;   /* no alias to read: the row still gets a number of its own */
             /* A body one row tall cannot afford a note above the rows: the note would be the page and the
              * rows would be behind a scroll. There the row says it itself, and no row is spent on saying it. */
-            const char *mark = (s_body_px < 3 * hb_app_row_h()) ? "NO NAME " : "";
+            const char *mark = (s_body_px < 3 * hb_sheet_pitch()) ? "NO NAME " : "";
             if (ext[0]) snprintf(label, sizeof label, "%s#%u .%s", mark, seq, ext);
             else snprintf(label, sizeof label, "%s#%u", mark, seq);
         } else {
             fit_name(e->d_name, box, label, sizeof label);
         }
-        hb_app_row(s_body, label, right, is_dir ? HB_C_BLUE : HB_C_TXT2);
+        hb_sheet_row_static(s_body, label, NULL, right, is_dir ? HB_C_BLUE : HB_C_TXT2, false);
         if (is_dir && depth < 1) list_dir(full, depth + 1);
         shown++;
     }
@@ -129,56 +136,101 @@ static void list_dir(const char *path, int depth)
     /* Q305 review: the page's own listing owns the top of the page; a nested folder's count is drawn where that
      * folder's rows end, under a subject that says which list it belongs to. Both used to be one call that moved
      * itself to index 0, so the nested row outranked the page's own. */
-    if (depth == 0) hb_app_list_more_top(s_body, "This folder", shown, total);
-    else hb_app_list_more(s_body, "Subfolder", shown, total);
-    /* One line, and only when it is true: a person who sees a type and a size with no name deserves to know
-     * why rather than guess the card is damaged. */
-    if (depth == 0 && s_hidden && s_body_px >= 3 * hb_app_row_h()) {
-        /* At the top of the body, where the rows are: a line under a list that scrolls is a line nobody reads,
-         * and this one is the only thing telling a person why the row above has no name. */
-        lv_obj_t *note = hb_app_note(s_body, "No name: type and size.",
-                                     HB_C_WARN);
-        if (note) lv_obj_move_to_index(note, 0);
+    /* The page's own listing owns the top of the page and a nested folder's count is drawn where that folder's rows
+     * end, under a subject that says which list it belongs to - the same rule the box's two calls carried, in the
+     * sheet's rows. A count row is drawn only when it is true (shown < total), so a complete list says nothing. */
+    if (depth == 0) { s_shown = shown; s_total = total; }
+    else if (shown < total) {
+        char val[40];
+        snprintf(val, sizeof val, "%d of %d shown", shown, total);
+        hb_sheet_row_static(s_body, "Subfolder", NULL, val, HB_C_WARN, false);
     }
 }
 
-static void refresh(void)
+static void list_dir(const char *path, int depth);
+static void page_fill(void);
+static void refresh_cb(lv_event_t *e);
+
+static void page_fill(void)
 {
-    if (!s_body) return;
-    lv_obj_clean(s_body);
+    const int16_t W = (int16_t)lv_display_get_horizontal_resolution(NULL);
+    const int16_t H = (int16_t)(lv_display_get_vertical_resolution(NULL) - HB_STRIP_H);
+    const lv_font_t *df = hb_font_for_cell(7);
+    const int16_t foot_h = (int16_t)hb_sheet_foot_h();
+    const int16_t foot_y = (int16_t)(H - foot_h);
+    const bool mounted = hb_hal_storage_mounted();
+
+    hb_sheet_page_t pg;
+    hb_sheet_page_begin(&pg, s_parent, "QAREEN > SYSTEM > FILES", "FILES", mounted ? "MOUNTED" : "NO CARD");
+    s_page = pg.page;
+    lv_obj_t *body = pg.body;
+    s_body = body;
+    s_body_px = pg.body_h;
     s_hidden = 0;
-    if (!hb_hal_storage_mounted()) {
-        hb_app_note(s_body, "Storage is not mounted.", HB_C_WARN);
-        return;
+    s_shown = s_total = 0;
+
+    /* The action is a row, the sheet's shape for one, and it is the first row on every state: a page whose only action
+     * moves with the listing is a page a person has to hunt on. */
+    {
+        lv_obj_t *r = hb_sheet_row(body, "REFRESH", "Read the card again", "PRESS", HB_C_BLUE, true);
+        if (r) { lv_obj_add_flag(r, LV_OBJ_FLAG_CLICKABLE); lv_obj_add_event_cb(r, refresh_cb, LV_EVENT_CLICKED, NULL); }
     }
-    list_dir(hb_hal_storage_root(), 0);
+    if (!mounted) {
+        /* Q303: the unmounted card is a sentence, not an empty list that reads as a page that failed to load. */
+        lv_obj_t *w = hb_label(body, "Storage is not mounted.", HB_C_WARN, hb_font_for_cell(5));
+        lv_label_set_long_mode(w, LV_LABEL_LONG_WRAP);
+        lv_obj_set_width(w, lv_pct(100));
+        lv_obj_set_style_pad_left(w, 2, 0);
+    } else {
+        list_dir(hb_hal_storage_root(), 0);
+        int at = 1;   /* after REFRESH: the count and the note sit above the entries, not above the action */
+        if (s_shown < s_total) {
+            char val[40];
+            snprintf(val, sizeof val, "%d of %d shown", s_shown, s_total);
+            lv_obj_t *c = hb_sheet_row_static(body, "This folder", NULL, val, HB_C_WARN, false);
+            if (c) lv_obj_move_to_index(c, at);
+            at++;
+        }
+        /* One line, and only when it is true: a person who sees a type and a size with no name deserves to know why
+         * rather than guess the card is damaged. Above the entries, because a line under a list that scrolls is a line
+         * nobody reads, and a body too short to hold a note and a row says it in the row instead (NO NAME). */
+        if (s_hidden && s_body_px >= 3 * hb_sheet_pitch()) {
+            lv_obj_t *note = hb_label(body, "No name: type and size.", HB_C_WARN, hb_font_for_cell(5));
+            lv_label_set_long_mode(note, LV_LABEL_LONG_WRAP);
+            lv_obj_set_width(note, lv_pct(100));
+            lv_obj_set_style_pad_left(note, 2, 0);
+            lv_obj_move_to_index(note, at);
+        }
+        if (!s_total) {
+            /* An empty card and a page that failed to load look the same on a list with no rows: this is the one
+             * sentence the box never drew, and it is the page's own empty state. */
+            lv_obj_t *w = hb_label(body, "This folder is empty.", HB_C_TXT2, hb_font_for_cell(5));
+            lv_label_set_long_mode(w, LV_LABEL_LONG_WRAP);
+            lv_obj_set_width(w, lv_pct(100));
+            lv_obj_set_style_pad_left(w, 2, 0);
+        }
+    }
+
+    {
+        const char *acts[2] = { hb_sheet_back_word(), hb_sheet_turn_word() };
+        const uint32_t cols[2] = { HB_C_TXT2, HB_C_TXT2 };
+        hb_sheet_footer(pg.page, W, foot_y, acts, cols, 2, df);
+    }
 }
 
-static void refresh_cb(lv_event_t *e) { (void)e; refresh(); }
+static void refresh_cb(lv_event_t *e) { (void)e; page_fill(); }
 
 static lv_obj_t *view(lv_obj_t *parent)
 {
-    // Heights from the region (D93), the app_ble shape: the body takes what the
-    // bar leaves and scrolls, instead of a number measured on one board.
-    // The bar is built first so its height is measured, not assumed: a bar sized
-    // to a number is a number the body was then sized around.
-    lv_obj_t *bar = hb_app_bar(parent);
-    hb_button(bar, "REFRESH", HB_C_BLUE, refresh_cb, NULL);
-    lv_obj_update_layout(bar);
-    /* Q537: the bar's own rule, asked of every page that builds one. It ran on this page only while it was
-     * called from one file, so a bar that did not fit shipped on every other page and no gate could see it. */
-    hb_app_bar_check(bar);
-    const int body_h = hb_app_body_for((int)lv_obj_get_height(bar));
-    s_body_px = body_h;
-    lv_obj_t *p = hb_app_panel(parent, "STORAGE", body_h);
-    lv_obj_t *body = hb_app_body_h(p, body_h);
-    lv_obj_set_flex_flow(body, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_style_pad_row(body, 1, 0);
-    s_body = body;
-    lv_obj_move_to_index(p, 0);
-    refresh();
-    hb_app_body_fit(body);
-    return body;
+    /* The sheet's page is the whole surface: its head is the page's only header, and the box's panel and bar are gone
+     * with it. The walk, the name fitting and the count rule are the box's, unchanged - what changed is where the words
+     * go. */
+    hb_ui_app_chrome_hide(true);
+    hb_ui_declare_back_place((lv_display_get_vertical_resolution(NULL) - HB_STRIP_H) >= 200 ? "row" : "");
+    s_parent = parent;
+    s_page = NULL;
+    page_fill();
+    return s_page;
 }
 
 static const hb_app_t APP = {
