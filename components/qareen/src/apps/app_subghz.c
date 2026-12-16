@@ -145,9 +145,11 @@ static void band_fill(void)
      * over. Neither panel is shrunk to suit the other: the frame grows with the glass, and what a short panel cannot
      * hold is named in docs/DESIGN/sheet/README.md rather than set in a smaller face. */
     const bool tall = H >= 200;
-    hb_sheet_head(s_band, W, 1, "QAREEN > RADIO > SUB-GHZ", "THE 433 BAND", NULL, df);
-
     const bool present = hb_hal_subghz_present();
+    /* The head carries the state the footer's middle cell used to: NO RECEIVE when the part is there and this build has
+     * no path to it, NO MODULE when there is no part at all. */
+    hb_sheet_head(s_band, W, 1, "QAREEN > RADIO > SUB-GHZ", "THE 433 BAND", present ? "NO RECEIVE" : "NO MODULE", df);
+
     int16_t y = boundary(s_band, M, (int16_t)(W - 2 * M), (int16_t)(head_h + 3), df, present);
 
     /* The head of the frame: the peak the trace has not given, and the frequency the part is tuned to. The peak is
@@ -233,13 +235,11 @@ static void band_fill(void)
      * and wires it - so a row saying the same thing was a second control for one job. */
     (void)row_y;
 
-    /* The sheet's footer for this page is EXIT / NO RECEIVE / TURN TUNE. TURN TUNE would promise a tune this build
-     * cannot perform - there is no call that sets the part - and a footer is read as instructions, so the cell says
-     * what the turn does here instead: it moves, and on this page it moves to the next one. The press cell keeps
-     * saying there is nothing on this page to press, because there is not. */
-    const char *acts[3] = { hb_sheet_back_word(), "NO RECEIVE", hb_sheet_turn_word() };
-    const uint32_t cols[3] = { HB_C_TXT2, HB_C_TXT2, HB_C_TXT2 };
-    hb_sheet_footer_back(s_band, W, foot_y, acts, cols, 3, df);
+    /* Two cells, like every converted page. The middle one said NO RECEIVE, which is the page's state and is in the head
+     * now; TURN TUNE would promise a tune this build cannot perform, and the turn cell already says what the turn does. */
+    const char *acts[2] = { hb_sheet_back_word(), hb_sheet_turn_word() };
+    const uint32_t cols[2] = { HB_C_TXT2, HB_C_TXT2 };
+    hb_sheet_footer_back(s_band, W, foot_y, acts, cols, 2, df);
 
     /* Page one's whole body is a frame and nothing on it can take the ring, so the page itself is what the ring
      * holds: a 1 px object that draws nothing, so the turn has an edge object to be handed up from. It is rebuilt
@@ -284,7 +284,9 @@ static void gauge_fill(void)
     /* The sheet titles this page TUNED TO 433, and eight lines under the title the page says the part has not been
      * set. The title is the largest claim on the glass, so it names the page instead of asserting a state the build
      * cannot reach: THE 433 GAUGE, the way page one is THE 433 BAND. Named in docs/DESIGN/sheet/README.md. */
-    hb_sheet_head(s_gauge, W, 1, "QAREEN > RADIO > 433 MHZ", "THE 433 GAUGE", NULL, df);
+    /* The state this page can honestly claim: this build has no transmit path, which is what the footer's NO SEND said
+     * and what the head says now. */
+    hb_sheet_head(s_gauge, W, 1, "QAREEN > RADIO > 433 MHZ", "THE 433 GAUGE", "NO SEND", df);
 
     const bool present = hb_hal_subghz_present();
     int16_t y = boundary(s_gauge, M, (int16_t)(W - 2 * M), (int16_t)(head_h + 3), df, present);
@@ -410,12 +412,11 @@ static void gauge_fill(void)
     /* Q713: no BACK row on the gauge either; the footer's exit cell is the back. */
     (void)back_y;
 
-    /* The sheet's footer for this page is EXIT / NO SEND / TURN TUNE. NO SEND stays: this app has no transmit path
-     * and the sheet says so. The press cell names the press the page actually has - the step row - and the turn cell
-     * says what the turn does here, which is move the ring. */
-    const char *acts[3] = { hb_sheet_back_word(), "PRESS CHANGE", hb_sheet_turn_word() };
-    const uint32_t cols[3] = { HB_C_TXT2, HB_C_BLUE, HB_C_TXT2 };
-    hb_sheet_footer_back(s_gauge, W, foot_y, acts, cols, 3, df);
+    /* Two cells. NO SEND is the head's word now; PRESS CHANGE named the step row, which is on the page and is where the
+     * press is done. */
+    const char *acts[2] = { hb_sheet_back_word(), hb_sheet_turn_word() };
+    const uint32_t cols[2] = { HB_C_TXT2, HB_C_TXT2 };
+    hb_sheet_footer_back(s_gauge, W, foot_y, acts, cols, 2, df);
 }
 
 /* ---------------------------------------------------------------- routing between the two pages */

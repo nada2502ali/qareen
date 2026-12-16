@@ -184,7 +184,12 @@ static void page_fill(void)
     }
     /* One row per advertiser. The row carries the two facts the scan returned - who and how loud - and the address
      * prefix under the name. The four-bar meter the hand-drawn row carried is gone: a sheet row has no meter, and the
-     * dBm beside it is the same fact in a number a person can compare. */
+     * dBm beside it is the same fact in a number a person can compare.
+     *
+     * OPEN, for the next pass: the Wi-Fi networks page (app_wifi.c, page_fill) still draws that meter beside the same
+     * dBm, because that page kept its own drawing for the shaped names. Two lists that both show signal strength will
+     * disagree the first time both have entries - one with bars, one without. The answer is a meter as a widget above
+     * the rows on both pages, or neither; it is not to be settled by giving this page a meter back inside its rows. */
     for (size_t i = 0; i < n && i < 24; i++) {
         char det[32], val[12];
         snprintf(det, sizeof det, "ADVERTISING - %02X:%02X", d[i].addr[0], d[i].addr[1]);

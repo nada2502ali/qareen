@@ -584,8 +584,9 @@ static void page_pick_cb(lv_event_t *e)
 
 static uint8_t bars_for(int8_t rssi) { return rssi >= -60 ? 4 : rssi >= -70 ? 3 : rssi >= -80 ? 2 : 1; }
 
-/* One row of the networks page, whether it is a network or the pinned BACK: same paint, same border, same
- * focus colour, so the two cannot drift apart. */
+/* One row of the networks page: same paint, same border, same focus colour as every row on the page, so the two cannot
+ * drift apart. The four bars at its right are the one thing on this page a sheet row cannot carry - see the OPEN note in
+ * app_ble.c, where the same fact is drawn as a number only. */
 static lv_obj_t *page_row(lv_obj_t *parent, lv_coord_t w, int16_t h, bool selected)
 {
     lv_obj_t *r = lv_obj_create(parent);
