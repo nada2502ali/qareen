@@ -40,10 +40,16 @@ import sys
 
 AUDIT = pathlib.Path(__file__).resolve().parent
 
-def _dest(name):
-    """The directory QAREEN_AUDIT_OUT names, or beside this script. See gen_verdicts.py for why."""
+def _dest(name, in_place=None):
+    """The directory QAREEN_AUDIT_OUT names, or the file's own path in the tree.
+
+    The page is docs/REGISTER.md, one level up from this directory, and a name resolved beside this script would put it
+    at docs/AUDIT/REGISTER.md - which is where the first version of this wrote it, while check_register compared
+    docs/REGISTER.md and the old check never compared the bytes at all. See gen_verdicts.py for the variable."""
     d = os.environ.get("QAREEN_AUDIT_OUT")
-    return (pathlib.Path(d) / name) if d else (AUDIT / name)
+    if d:
+        return pathlib.Path(d) / name
+    return in_place if in_place is not None else (AUDIT / name)
 
 
 def _sealed():
@@ -237,7 +243,7 @@ def main():
         print("gen_register: docs/REGISTER.md is current (%d open, %d closed, %d untracked)"
               % (len(open_rows), len(closed), len(base)))
         return reseal()
-    _dest("REGISTER.md").write_text(text, encoding="utf-8")
+    _dest("REGISTER.md", OUT).write_text(text, encoding="utf-8")
     print("gen_register: wrote docs/REGISTER.md (%d open, %d closed, %d untracked)"
           % (len(open_rows), len(closed), len(base)))
     return reseal()
