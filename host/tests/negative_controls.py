@@ -534,6 +534,23 @@ def break_register(root):
     _sub(root, rel, "static bool s_persist;", "static bool s_persist;  /* " + "Q" + "998" + " */")
 
 
+def break_register_header(root):
+    """The open register's header count typed rather than written from the rows: one more than the rows number it sits
+    above. The checker must refuse it AND must not repair it - a check that rewrites the count it is checking answers
+    its own question, which is what it did until this control existed: it wrote the three headers it was comparing and
+    then reported a file that already agreed with its rows, so the drift it exists for was invisible."""
+    p = root / "docs/AUDIT/register-open.txt"
+    lines = p.read_text(encoding="utf-8").splitlines(True)
+    if len(lines) < 2 or "open, counted from the rows below" not in lines[1]:
+        raise PlantIneffective("the register header line moved: %r" % (lines[1][:80] if len(lines) > 1 else ""))
+    m = re.search(r": (\d+) open,", lines[1])
+    if not m:
+        raise PlantIneffective("no count in the register header: %r" % lines[1][:80])
+    n = int(m.group(1))
+    lines[1] = lines[1].replace("%d open," % n, "%d open," % (n + 1), 1)
+    p.write_text("".join(lines), encoding="utf-8")
+
+
 def break_rollback_boundary(root):
     """The sentence beside the count comparison softened, so a reader meets a claim the device cannot keep."""
     _sub(root, "components/qareen/src/core/hb_evidence.c",
@@ -834,7 +851,7 @@ CONTROLS = {
     "check_page_state.py": {"fix": None, "break": break_page_state_back, "build": True},
     "check_mission_note.py": {"fix": None, "build": True,
                               "break": [break_mission_note_conduct, break_mission_note_records]},
-    "check_register.py": {"fix": None, "break": break_register},
+    "check_register.py": {"fix": None, "break": [break_register, break_register_header]},
     "check_rollback_boundary.py": {"fix": None, "break": break_rollback_boundary},
     "check_debris.py": {"fix": None, "break": break_debris},
     "check_fields.py": {"fix": None, "break": break_fields},

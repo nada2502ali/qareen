@@ -29,10 +29,12 @@ Five things are checked, and each one has a failing direction:
 
 A tree with no citations at all fails too: 0 of 0 is not a pass.
 """
+import os
 import pathlib
 import re
 import subprocess
 import sys
+import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 AUDIT = ROOT / "docs/AUDIT"
@@ -142,38 +144,48 @@ def main():
         bad = 1
         print("check_register: %s now have ledger rows and must leave untracked-baseline.txt"
               % ", ".join("Q%d" % n for n in stale))
+    # Every generator below is asked for its output in a temporary directory (QAREEN_AUDIT_OUT), and the comparison is
+    # between what it produced and what is on disk. The generators used to be run against the tree, so the check that
+    # exists to report a stale count repaired it first and then reported a file that already agreed with its rows: the
+    # instrument answered its own question, and the drift it was written for was invisible. Nothing here writes to a
+    # register file, ever - a check that repairs what it measures cannot fail on it.
+    outdir = tempfile.mkdtemp(prefix="qareen-audit-")
+    gen_env = dict(os.environ, QAREEN_AUDIT_OUT=outdir)
     before = (AUDIT / "verdicts.txt").read_text(encoding="utf-8")
-    gv = subprocess.run([sys.executable, str(AUDIT / "gen_verdicts.py")], capture_output=True, text=True)
+    gv = subprocess.run([sys.executable, str(AUDIT / "gen_verdicts.py")], capture_output=True, text=True,
+                        env=gen_env)
     if gv.returncode != 0:
         print("check_register: gen_verdicts.py failed: %s" % (gv.stderr or gv.stdout).strip())
         return 1
-    after = (AUDIT / "verdicts.txt").read_text(encoding="utf-8")
+    after = (pathlib.Path(outdir) / "verdicts.txt").read_text(encoding="utf-8")
     # The verdicts header carries counts, not a commit stamp: the stamp moved to MANIFEST.txt with the hashes,
     # because a stamp inside a sealed file changes with every commit and the seal then only verifies on the
     # commit it was sealed on. So the compare is exact - a count that disagrees fails, and nothing is normalised.
     if before != after:
         bad = 1
-        print("check_register: the verdicts header disagreed with its rows and was regenerated; "
-              "a hand-typed tally in a checkable file is a count nothing can fail on")
-    else:
-        (AUDIT / "verdicts.txt").write_text(before, encoding="utf-8")
+        was = before.splitlines()[1] if len(before.splitlines()) > 1 else ""
+        now = after.splitlines()[1] if len(after.splitlines()) > 1 else ""
+        print("check_register: verdicts.txt says %r and its rows say %r; the header is written from the rows, so a "
+              "hand-typed one is a count nothing can fail on. Nothing was rewritten - run "
+              "docs/AUDIT/gen_verdicts.py and commit the result" % (was, now))
     # The open register's second line is a count about the rows below it, so gen_register writes it. If the file on
     # disk carried a different number, someone typed it, and the page and the ledger were then two counts of one thing
     # taken at different moments - the exact state that read 225, 224 and 233 on 2026-12-10.
     header_before = (AUDIT / "register-open.txt").read_text(encoding="utf-8").splitlines()
     header_before = header_before[1] if len(header_before) > 1 else ""
-    gen = subprocess.run([sys.executable, str(AUDIT / "gen_register.py")], capture_output=True, text=True)
+    gen = subprocess.run([sys.executable, str(AUDIT / "gen_register.py")], capture_output=True, text=True,
+                         env=gen_env)
     if gen.returncode != 0:
         print("check_register: gen_register.py failed: %s" % (gen.stderr or gen.stdout).strip())
         return 1
     # The CLAIMS summary line is the same defect one document over: a tally typed beside the rows it counts. It is
     # written by gen_claims.py, and a file whose line the generator had to correct was typed.
     claims_before = (AUDIT.parent / "CLAIMS.md").read_text(encoding="utf-8")
-    gc = subprocess.run([sys.executable, str(AUDIT / "gen_claims.py")], capture_output=True, text=True)
+    gc = subprocess.run([sys.executable, str(AUDIT / "gen_claims.py")], capture_output=True, text=True, env=gen_env)
     if gc.returncode != 0:
         print("check_register: gen_claims.py failed: %s" % (gc.stderr or gc.stdout).strip())
         return 1
-    claims_after = (AUDIT.parent / "CLAIMS.md").read_text(encoding="utf-8")
+    claims_after = (pathlib.Path(outdir) / "CLAIMS.md").read_text(encoding="utf-8")
     if claims_before != claims_after:
         bad = 1
         was = [l for l in claims_before.splitlines() if l[:1].isdigit() and " claims: " in l]
@@ -181,17 +193,24 @@ def main():
         print("check_register: the CLAIMS summary line said %r and its rows say %r; it is written from the rows, so a "
               "hand-typed one is a count nothing can fail on"
               % (was[0] if was else "", now[0] if now else ""))
-    header_after = (AUDIT / "register-open.txt").read_text(encoding="utf-8").splitlines()
-    header_after = header_after[1] if len(header_after) > 1 else ""
+    generated = pathlib.Path(outdir) / "register-open.txt"
+    header_after = generated.read_text(encoding="utf-8").splitlines() if generated.exists() else []
+    header_after = header_after[1] if len(header_after) > 1 else header_before
     if header_before != header_after:
         bad = 1
-        print("check_register: the open register's header said %r and its rows number %r; the header is written from "
-              "the rows, so a hand-typed one is a count nothing can fail on"
+        print("check_register: register-open.txt says %r and its rows number %r; the header is written from the rows, "
+              "so a hand-typed one is a count nothing can fail on. Nothing was rewritten - run "
+              "docs/AUDIT/gen_register.py and commit the result"
               % (header_before.split(":")[-1].split(",")[0], header_after.split(":")[-1].split(",")[0]))
-    if "is current" not in gen.stdout:
+    page_now = (pathlib.Path(outdir) / "REGISTER.md")
+    if page_now.exists() and page_now.read_text(encoding="utf-8") != PAGE.read_text(encoding="utf-8"):
         bad = 1
-        print("check_register: docs/REGISTER.md did not match the ledger and was regenerated; "
-              "a hand edit to a generated page is a defect")
+        print("check_register: docs/REGISTER.md does not match the ledger; a hand edit to a generated page is a "
+              "defect, and nothing was regenerated - run docs/AUDIT/gen_register.py and commit the result")
+    elif "is current" not in gen.stdout:
+        bad = 1
+        print("check_register: gen_register.py did not report the page as current: %s"
+              % (gen.stderr or gen.stdout).strip()[:200])
     # The proof column: every row says how its claim is held, one word, and a row that says "read" is a
     # claim only the source supports. That count is the size of the hole, so it is printed every run.
     WORDS = ("rule", "frame", "read", "none", "folded", "dropped")

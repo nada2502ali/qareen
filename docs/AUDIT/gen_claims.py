@@ -6,6 +6,7 @@ rows it counts is a derived number: if it is typed, it is a guess that only look
 reader comparing it with the register's open count has no way to tell which number moved. This counts the rows and
 writes the line; check_register.py refuses a file whose line it had to correct.
 """
+import os
 import re
 import sys
 from pathlib import Path
@@ -46,10 +47,16 @@ def main():
         print("gen_claims: no summary line to write", file=sys.stderr)
         return 1
     if lines[idx] == line:
+        d = os.environ.get("QAREEN_AUDIT_OUT")
+        if d:
+            (Path(d) / "CLAIMS.md").write_text("\n".join(lines) + ("\n" if text.endswith("\n") else ""),
+                                               encoding="utf-8")
         print("gen_claims: is current - %s" % line)
         return 0
     lines[idx] = line
-    DOC.write_text("\n".join(lines) + ("\n" if text.endswith("\n") else ""), encoding="utf-8")
+    d = os.environ.get("QAREEN_AUDIT_OUT")
+    dest = (Path(d) / "CLAIMS.md") if d else DOC
+    dest.write_text("\n".join(lines) + ("\n" if text.endswith("\n") else ""), encoding="utf-8")
     print("gen_claims: wrote %s" % line)
     return 0
 

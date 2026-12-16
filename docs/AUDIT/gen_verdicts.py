@@ -9,12 +9,24 @@ check is worse than no stamp.
 A hand-typed tally in a checkable file is a count nothing can fail on, which is the same
 defect as a page that printed "140 open, 0 closed" from a generated figure.
 """
+import os
 import pathlib
 import re
 import subprocess
 import sys
 
 AUDIT = pathlib.Path(__file__).resolve().parent
+ROOT_DIR = AUDIT.parents[1]
+
+
+def _dest(name):
+    """Where an output goes: the directory QAREEN_AUDIT_OUT names, or beside this script.
+
+    check_register.py runs these generators to compare their output with the tree, and a generator that repairs the
+    file it is comparing against is the instrument answering its own question. With the variable set, the output lands
+    in a temporary directory and the repository is never written."""
+    d = os.environ.get("QAREEN_AUDIT_OUT")
+    return (pathlib.Path(d) / name) if d else (AUDIT / name)
 ROOT = AUDIT.parents[1]
 PATH = AUDIT / "verdicts.txt"
 
@@ -71,9 +83,16 @@ def main():
     ]
     new = "\n".join(header + rows) + "\n"
     if new == text:
+        # A checker asks this script for the file it would write, so the file is written wherever it is asked for
+        # even when the one on disk already agrees: QAREEN_AUDIT_OUT is the directory, and the repository is not
+        # touched when it is set. Without it this script writes in place, which is what a person regenerating the
+        # ledger wants.
+        if os.environ.get("QAREEN_AUDIT_OUT"):
+            _dest("verdicts.txt").write_text(new, encoding="utf-8")
         print("gen_verdicts: the header matches its rows (%d rows)" % len(rows))
         return 0
-    PATH.write_text(new, encoding="utf-8")
+    dest = _dest("verdicts.txt")
+    dest.write_text(new, encoding="utf-8")
     print("gen_verdicts: rewrote the header from %d rows" % len(rows))
     return 0
 

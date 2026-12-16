@@ -32,12 +32,23 @@ is the header line it just corrected. Read the refusal as step 2, commit that li
 run it again. Anyone who reads it as a broken tool loses an hour and some confidence in
 the seal, which is the opposite of what the seal is for.
 """
+import os
 import pathlib
 import re
 import subprocess
 import sys
 
 AUDIT = pathlib.Path(__file__).resolve().parent
+
+def _dest(name):
+    """The directory QAREEN_AUDIT_OUT names, or beside this script. See gen_verdicts.py for why."""
+    d = os.environ.get("QAREEN_AUDIT_OUT")
+    return (pathlib.Path(d) / name) if d else (AUDIT / name)
+
+
+def _sealed():
+    """Whether this run may write the seal: a run into a temporary directory is a comparison, not a regeneration."""
+    return not os.environ.get("QAREEN_AUDIT_OUT")
 ROOT = AUDIT.parents[1]
 OUT = ROOT / "docs/REGISTER.md"
 
@@ -110,11 +121,19 @@ def write_header(count):
         return None
     was = lines[1]
     lines[1] = want
-    p.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    _dest("register-open.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
     return was
 
 
 def reseal():
+    """Write MANIFEST.txt, or leave it alone when this run is a comparison."""
+    if not _sealed():
+        print("gen_register: a comparison run does not reseal the drop")
+        return 0
+    return _reseal()
+
+
+def _reseal():
     """Write MANIFEST.txt, because a drop is six files and their hashes and a written drop that is not resealed
     is half an artefact. This was a separate command somebody had to remember to run after this one, and the
     register was regenerated without it: the page and the ledger were correct and check_register stayed red,
@@ -218,7 +237,7 @@ def main():
         print("gen_register: docs/REGISTER.md is current (%d open, %d closed, %d untracked)"
               % (len(open_rows), len(closed), len(base)))
         return reseal()
-    OUT.write_text(text, encoding="utf-8")
+    _dest("REGISTER.md").write_text(text, encoding="utf-8")
     print("gen_register: wrote docs/REGISTER.md (%d open, %d closed, %d untracked)"
           % (len(open_rows), len(closed), len(base)))
     return reseal()
