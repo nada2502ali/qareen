@@ -367,6 +367,16 @@ static void collect_texts(lv_obj_t *o, FILE *j, int *count, int depth, lv_area_t
                     p_st, p_sb, p_sl, p_sr, p_d, parent_index, obj_kind(o),
                     hb_ui_role_of(o) ? hb_ui_role_of(o) : "");
             emit_paint_facts(o, j);
+            /* The arc's inner content region: the box its own stroke leaves for whatever the page draws inside it. A
+             * gauge puts its value, its unit and its two ends inside its arc, and that is the widget's design rather
+             * than two boxes fighting for pixels - so the region is declared here, from the widget's own stroke width,
+             * and the overlap rule reads it in place of the bounding box. Same rule as reading a component's edge
+             * instead of a sum that reconstructs it. */
+            if (lv_obj_check_type(o, &lv_arc_class)) {
+                const int32_t aw = (int32_t)lv_obj_get_style_arc_width(o, LV_PART_MAIN);
+                fprintf(j, ",\"inner\":[%d,%d,%d,%d]",
+                        (int)(own.x1 + aw), (int)(own.y1 + aw), (int)(own.x2 - aw), (int)(own.y2 - aw));
+            }
             fprintf(j, "}");
             child_parent_index = my_index;
         }

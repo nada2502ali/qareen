@@ -861,6 +861,15 @@ def check_frame(d, name, board):
         pi = t.get("pi")
         parent_of[i] = int(pi) if pi is not None and int(pi) >= 0 else -1
 
+    def arc_holds(arc, other):
+        """True when the arc's declared inner region contains the other object's whole box."""
+        inner = arc.get("inner")
+        if not inner or (arc.get("cls") or "") != "arc":
+            return False
+        ix1, iy1, ix2, iy2 = (int(v) for v in inner)
+        return (int(other["x1"]) >= ix1 and int(other["y1"]) >= iy1 and
+                int(other["x2"]) <= ix2 and int(other["y2"]) <= iy2)
+
     def ancestor(a, b):
         p = parent_of.get(b, -1)
         seen = 0
@@ -881,6 +890,13 @@ def check_frame(d, name, board):
             if not (ax1 < bx2 - 1 and bx1 < ax2 - 1 and ay1 < by2 - 1 and by1 < ay2 - 1):
                 continue
             if ancestor(i, j) or ancestor(j, i):
+                continue
+            # An arc declares the region its own stroke leaves free. What a page draws inside that region is the
+            # widget's design - a gauge writes its value, its unit and its two ends there - so the pair is not two
+            # boxes fighting for the same pixels. The region is read from the widget, not reconstructed from its
+            # bounding box and not silenced with an exception.
+            if arc_holds(a, b) or arc_holds(b, a):
+                STATS["exceptions"] += 1
                 continue
             ak, bk = (a.get("cls") or "?"), (b.get("cls") or "?")
             ar, br = (a.get("role") or ""), (b.get("role") or "")
