@@ -202,7 +202,18 @@ static void page_fill(void)
      * refused frames. The band is reserved before the body is measured (D146), so the region is rounded to whole rows
      * after the line has been paid for, and the rows keep their pitch - the page pays for its answer, not the row
      * under it. */
-    const int16_t say_h = s_say[0] ? (int16_t)hb_sheet_say_h() : 0;
+    int16_t say_h = 0;
+    if (s_say[0]) {
+        /* The band is as tall as the sentence needs, measured at the width it will be drawn at, and never shorter than
+         * one line: the no-pin sentence names the holder and is longer than the line the other states say, and a band
+         * sized for one line cut it. The body still rounds to whole rows below it, so a two-line band costs the page a
+         * row's worth of list rather than cutting the last row. */
+        lv_point_t sz;
+        lv_txt_get_size(&sz, s_say, hb_font_for_cell(5), 0, 0, (lv_coord_t)(W - 14), LV_TEXT_FLAG_NONE);
+        say_h = (int16_t)(sz.y + 5);
+        const int16_t one = (int16_t)hb_sheet_say_h();
+        if (say_h < one) say_h = one;
+    }
     if (say_h) hb_sheet_page_reserve(say_h);
     hb_sheet_page_t pg;
     hb_sheet_page_begin(&pg, s_parent, "QAREEN > LAB > GPIO", "GPIO", s_state);
@@ -224,24 +235,26 @@ static void page_fill(void)
                                    free_pin ? s_pinval : "none free",
                                    free_pin ? HB_C_BLUE : HB_C_WARN, free_pin);
         if (r && free_pin) { lv_obj_add_flag(r, LV_OBJ_FLAG_CLICKABLE); lv_obj_add_event_cb(r, pin_cb, LV_EVENT_CLICKED, NULL); }
+        else hb_sheet_row_inert(r);
     }
-    if (!free_pin) {
-        hb_sheet_row(body, "HELD BY", "The board owns the pins this build can claim", s_held, HB_C_WARN, false);
-    }
-    hb_sheet_row(body, "DIRECTION", "An output while driving, an input while reading",
-                 free_pin ? "action" : "locked", free_pin ? HB_C_TXT2 : HB_C_DISABLED, false);
-    hb_sheet_row(body, "PULL", "Not exposed by this build", "locked", HB_C_DISABLED, false);
-    hb_sheet_row(body, "LEVEL", "What the page last drove or read", free_pin ? (s_level ? "1" : "0") : "locked",
-                 free_pin ? HB_C_TXT : HB_C_DISABLED, false);
+    /* Three rows that are facts about the pin, not things to press: out of the ring, so the ring stops only where a
+     * press does something. They were clickable by default - every row is - and a press on them answered nothing. */
+    hb_sheet_row_static(body, "DIRECTION", "An output while driving, an input while reading",
+                        free_pin ? "action" : "locked", free_pin ? HB_C_TXT2 : HB_C_DISABLED, false);
+    hb_sheet_row_static(body, "PULL", "Not exposed by this build", "locked", HB_C_DISABLED, false);
+    hb_sheet_row_static(body, "LEVEL", "What the page last drove or read", free_pin ? (s_level ? "1" : "0") : "locked",
+                        free_pin ? HB_C_TXT : HB_C_DISABLED, false);
     {
         lv_obj_t *d = hb_sheet_row(body, "DRIVE", "Move the pin, inside the gate", free_pin ? "toggle" : "locked",
                                    free_pin ? HB_C_BLUE : HB_C_DISABLED, free_pin);
         if (d && free_pin) { lv_obj_add_flag(d, LV_OBJ_FLAG_CLICKABLE); lv_obj_add_event_cb(d, drive_cb, LV_EVENT_CLICKED, NULL); }
+        else hb_sheet_row_inert(d);
     }
     {
         lv_obj_t *r = hb_sheet_row(body, "READ", "Sample the pin and show what it says", free_pin ? "sample" : "locked",
                                    free_pin ? HB_C_BLUE : HB_C_DISABLED, free_pin);
         if (r && free_pin) { lv_obj_add_flag(r, LV_OBJ_FLAG_CLICKABLE); lv_obj_add_event_cb(r, read_cb, LV_EVENT_CLICKED, NULL); }
+        else hb_sheet_row_inert(r);
     }
 
     {
@@ -270,9 +283,16 @@ static lv_obj_t *view(lv_obj_t *parent)
         const int n = hb_hal_pin_claimed_list(pins, own, 8);
         snprintf(s_pinval, sizeof s_pinval, "none free");
         snprintf(s_held, sizeof s_held, "%s", own[0] ? own[0] : "the board");
-        snprintf(s_why, sizeof s_why, "No free pin: %.24s and %d others belong to the board.",
-                 own[0] ? own[0] : "the header", n > 1 ? n - 1 : 0);
-        say2("No free pin on this board.", "No free pin", HB_C_WARN);
+        /* One holder is the common case, and the sentence the box carried read "and 0 others belong to the board" for
+         * it. Now that this sentence is the page's only explanation, it has to be true in both cases: his own wording
+         * for the many, his own wording from the refused claim for the one. */
+        if (n > 1) snprintf(s_why, sizeof s_why, "No free pin: %.24s and %d others belong to the board.",
+                            own[0] ? own[0] : "the header", n - 1);
+        else snprintf(s_why, sizeof s_why, "No free pin: %.24s holds the rest.", own[0] ? own[0] : "the board");
+        /* The sentence that names the holder is the band, which is where every other state puts its explanation: the
+         * page had a HELD BY row for it and seven rows where the other states have six, so the last row paid for the
+         * seventh. Rows stay six in every state now and the sentence does the varying. */
+        say2(s_why, "No free pin", HB_C_WARN);
         set_state("NO PIN", HB_C_WARN);
         return s_page;
     }

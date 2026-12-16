@@ -18,7 +18,7 @@ static lv_obj_t *s_parent;
 static void stat_row(const char *label, hb_stat_src_t src, const char *value, uint32_t colour)
 {
     char f[48];
-    hb_sheet_row(s_body, label, NULL, hb_stat_fmt(src, value, f, sizeof f),
+    hb_sheet_row_static(s_body, label, NULL, hb_stat_fmt(src, value, f, sizeof f),
                  src == HB_SRC_MEASURED ? colour : HB_C_TXT2, false);
 }
 
@@ -50,12 +50,12 @@ static void refresh(void)
     snprintf(b, sizeof(b), "%d%%", st->storage_pct);
     stat_row("Storage used", st->storage_src, b, HB_C_TXT2);
     snprintf(b, sizeof(b), "%lu s", (unsigned long)st->uptime_s);
-    hb_sheet_row(s_body, "Uptime", NULL, b, HB_C_TXT2, false);
+    hb_sheet_row_static(s_body, "Uptime", NULL, b, HB_C_TXT2, false);
     snprintf(b, sizeof(b), "%s%s%s", hb_radio_mode_name((hb_radio_mode_t)hb_hal_radio_mode()),
              hb_hal_radio_owner()[0] ? " / " : "", hb_hal_radio_owner());
-    hb_sheet_row(s_body, "Radio", NULL, b, HB_C_TXT2, false);
+    hb_sheet_row_static(s_body, "Radio", NULL, b, HB_C_TXT2, false);
     snprintf(b, sizeof(b), "%lu", (unsigned long)hb_event_dropped());
-    hb_sheet_row(s_body, "Events dropped", NULL, b, hb_event_dropped() ? HB_C_WARN : HB_C_TXT2, false);
+    hb_sheet_row_static(s_body, "Events dropped", NULL, b, hb_event_dropped() ? HB_C_WARN : HB_C_TXT2, false);
 }
 
 static void page_fill(void);

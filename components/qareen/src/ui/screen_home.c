@@ -675,6 +675,26 @@ void hb_sheet_page_reserve(int h)
     s_sheet_reserve = h > 0 ? h : 0;
 }
 
+void hb_sheet_row_inert(lv_obj_t *row)
+{
+    if (!row) return;
+    lv_group_t *g = hb_ui_group();
+    if (g) lv_group_remove_obj(row);
+    lv_obj_clear_flag(row, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLL_ON_FOCUS);
+}
+
+lv_obj_t *hb_sheet_row_static(lv_obj_t *body, const char *t, const char *d, const char *v, uint32_t vcol, bool chev)
+{
+    lv_obj_t *r = hb_sheet_row(body, t, d, v, vcol, chev);
+    hb_sheet_row_inert(r);
+    return r;
+}
+
+int hb_sheet_pitch(void) { return (int)sheet_pitch(); }
+
+lv_obj_t *hb_sheet_body(void) { return s_sheet_body; }
+
 int hb_sheet_say_h(void)
 {
     /* Measured from the font the band is drawn in, not a constant: the narrow panels carry a smaller face, and a band

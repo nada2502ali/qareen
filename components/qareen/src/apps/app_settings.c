@@ -20,7 +20,7 @@ static void refresh(void)
     lv_obj_clean(s_body);
     char b[40];
     snprintf(b, sizeof(b), "0x%08x", (unsigned)hb_perm_granted());
-    hb_sheet_row(s_body, "Granted mask", NULL, b, HB_C_TXT, false);
+    hb_sheet_row_static(s_body, "Granted mask", NULL, b, HB_C_TXT, false);
     /* Q423 closed: the same fact on the page that shows the mask. */
     /* Q423: the mask is device-wide, in the words the settings page uses, so two surfaces cannot describe one mask
      * in two ways. This is copy that is true on its own account - "applies to every app" leaves out who holds the
@@ -31,10 +31,10 @@ static void refresh(void)
                            hb_font_for_cell(5));
     lv_label_set_long_mode(w, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(w, lv_pct(100));
-    hb_sheet_row(s_body, "Applies to", NULL, "every app", HB_C_WARN, false);
+    hb_sheet_row_static(s_body, "Applies to", NULL, "every app", HB_C_WARN, false);
     /* The motion state is the head's chip and the action row's value, so it does not get a status row of its own - the
      * rule the logs page settled: on a panel that shows five rows, a third statement of one fact spends a slot. */
-    hb_sheet_row(s_body, "Theme", NULL, "specification 12.2", HB_C_TXT2, false);
+    hb_sheet_row_static(s_body, "Theme", NULL, "specification 12.2", HB_C_TXT2, false);
 }
 
 static void motion_cb(lv_event_t *e)

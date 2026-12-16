@@ -38,6 +38,18 @@ int hb_sheet_foot_h(void);
  * the body's own top padding gives a row, so the band and a row sit on the same grid and the region below it still
  * rounds to whole rows (D146). A page reserves it with hb_sheet_page_reserve() before opening the page. */
 int hb_sheet_say_h(void);
+/* A row that is a fact, not an action: taken out of the ring and made not clickable. Every row is a focus stop and a
+ * clickable object by default, which is right for a list a person walks with the ring - but a row with nothing behind it
+ * is an affordance that answers nothing, which is the defect the launcher's dead stops were. A page that draws a row it
+ * has not wired calls this on it. */
+void hb_sheet_row_inert(lv_obj_t *row);
+/* The same row, inert: for the rows a page builds in one expression and never wires. */
+lv_obj_t *hb_sheet_row_static(lv_obj_t *body, const char *t, const char *d, const char *v, uint32_t vcol, bool chev);
+/* The list's pitch: one row and the air under it. A page that decides how much it can show needs the same number the
+ * region was rounded with, not a guess from a row's measured height. */
+int hb_sheet_pitch(void);
+/* The body the sheet's rows live in, so a probe presses rows where rows are and not the page's chrome. */
+lv_obj_t *hb_sheet_body(void);
 /* Q715: the sheet page, once. The head, the body region and the footer are the same on every page the sheet draws, so
  * they are built here and a page supplies only what it says. A page that needs its own head is a finding, not a
  * workaround: nothing below draws a second one. */

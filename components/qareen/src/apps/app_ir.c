@@ -23,10 +23,10 @@ static void page_fill(lv_obj_t *parent)
     s_page = pg.page;
     lv_obj_t *body = pg.body;
 
-    hb_sheet_row(body, "FRONT END", "Whether this board carries the receiver", s_present ? "detected" : "not present",
+    hb_sheet_row_static(body, "FRONT END", "Whether this board carries the receiver", s_present ? "detected" : "not present",
                  s_present ? HB_C_OK : HB_C_WARN, false);
-    hb_sheet_row(body, "CAPTURE", "Reading a remote's frames", "driver pending", HB_C_DISABLED, false);
-    hb_sheet_row(body, "TRANSMIT", "Sending a frame", "driver pending", HB_C_DISABLED, false);
+    hb_sheet_row_static(body, "CAPTURE", "Reading a remote's frames", "driver pending", HB_C_DISABLED, false);
+    hb_sheet_row_static(body, "TRANSMIT", "Sending a frame", "driver pending", HB_C_DISABLED, false);
 
     {
         lv_obj_t *w = hb_label(body, "The HAL answers honestly rather than inventing a remote or a capture. The RMT "

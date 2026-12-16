@@ -31,15 +31,15 @@ static void page_fill(void)
      * panel that shows four rows, a third statement of one fact spends a slot the page needs. What the head cannot say
      * is why it is not persisting - the state word is the card's answer - so the open-failure row stays. */
     snprintf(b, sizeof(b), "%lu", (unsigned long)hb_log_dropped());
-    hb_sheet_row(body, "DROPPED", "Lines the ring had no room for", b,
+    hb_sheet_row_static(body, "DROPPED", "Lines the ring had no room for", b,
                  hb_log_dropped() ? HB_C_WARN : HB_C_TXT2, false);
     snprintf(b, sizeof(b), "%lu B, %lu lines", (unsigned long)hb_log_file_bytes(),
              (unsigned long)hb_log_file_lines());
-    hb_sheet_row(body, "VOLUME", "What the file holds", b, HB_C_TXT2, false);
+    hb_sheet_row_static(body, "VOLUME", "What the file holds", b, HB_C_TXT2, false);
     if (hb_log_open_failures()) {
         snprintf(b, sizeof(b), "%lu time%s", (unsigned long)hb_log_open_failures(),
                  hb_log_open_failures() == 1 ? "" : "s");
-        hb_sheet_row(body, "OPEN FAILED", "The file could not be opened", b, HB_C_WARN, false);
+        hb_sheet_row_static(body, "OPEN FAILED", "The file could not be opened", b, HB_C_WARN, false);
     }
 
     /* The two actions are rows, the sheet's shape for a press. */

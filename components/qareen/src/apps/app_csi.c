@@ -177,7 +177,7 @@ static void page_fill(void)
     {
         uint32_t col = HB_C_TXT2;
         const char *w = row_word(&col);
-        lv_obj_t *r = hb_sheet_row(body, "STATE", "Whether the channel is still, changed, or silent", w, col, false);
+        lv_obj_t *r = hb_sheet_row_static(body, "STATE", "Whether the channel is still, changed, or silent", w, col, false);
         /* The value label, not the child at index 1: the row's children are name, description, value, and counting
          * them wrote the live state into the description slot - which is how "no frames: nothing heard" appeared
          * where the sentence belongs, at the left, in the warning colour. */
@@ -185,7 +185,7 @@ static void page_fill(void)
         if (s_state) lv_obj_add_event_cb(s_state, gone_cb, LV_EVENT_DELETE, NULL);
     }
     {
-        lv_obj_t *r = hb_sheet_row(body, "READING", "packets / metric / baseline", "--", HB_C_TXT2, false);
+        lv_obj_t *r = hb_sheet_row_static(body, "READING", "packets / metric / baseline", "--", HB_C_TXT2, false);
         s_read = hb_sheet_row_value(r);
         if (s_read) lv_obj_add_event_cb(s_read, gone_cb, LV_EVENT_DELETE, NULL);
     }
