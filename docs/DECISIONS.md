@@ -4604,3 +4604,19 @@ Use the sweep's counted image paths as its manifest inventory. The previous mani
 seven probes per board on five boards were written outside its root, some to paths reused by the next board.
 Compare matching paths and report additions and removals separately. A complete set can still contain failed
 layout checks; missing or duplicate frames cannot replace the comparison baseline.
+
+## D151 - the badge says the state, the line says what would change it
+
+A page that shows both a state badge in its header and an axes line under it is saying one thing twice. Recon does
+it today: "UNPROVEN" in the title row and "NOTHING SEEN / NOT CONFIRMED" beneath it. Two words for one fact teach a
+person to read neither, and deleting one of them loses a fact the other does not carry.
+
+So they divide the work. The badge names the state the page is in, in the vocabulary the rest of the tree already
+uses for it. The line names what would make that state stop being true - the evidence, the act, or the person's
+decision that would move the page on. Where the page cannot know what would change it, the line says that, in the
+page's own words; an honest "this page cannot tell you what would prove it" is a better line than a second copy of
+the badge.
+
+Apply it page by page, during that page's conversion, with the frame that shows the two reading differently. Not as
+one rewrite of the shared axes line: that line is drawn for every page, and a single commit to it moves a hundred
+frames at once with nobody having looked at them - the shape of change this tree has paid for before.
