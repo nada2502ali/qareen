@@ -4537,6 +4537,16 @@ int main(int argc, char **argv)
              * environment and before the page that reads the radio is built. */
             hold_radio_from_env();
             hb_sys_reread();
+            /* A frame drawn with the harness's scope key says so, and says it before the frame exists. The key is a
+             * credential: a frame that carries its authority without naming it cannot be told from one that got its
+             * authority some other way, and the record is the only place that difference can live. Opt-in, because a
+             * page that reads NO SCOPE and a page that reads a range are two different pages and both get drawn. */
+            if (getenv("HB_SCOPE_TOKEN")) {
+                if (install_scope_token(getenv("HB_SCOPE_TOKEN")))
+                    printf("scope=fixture|scene=%s|file=%s\n", SCENES[i].name, getenv("HB_SCOPE_TOKEN"));
+                else
+                    printf("scope=none|scene=%s|refused=%s\n", SCENES[i].name, hb_scope_last_refusal());
+            }
             if (SCENES[i].intro) {
                 if (SCENES[i].fixture) setenv("HB_BOOT_FAIL", SCENES[i].fixture, 1);
                 hb_ui_boot();
