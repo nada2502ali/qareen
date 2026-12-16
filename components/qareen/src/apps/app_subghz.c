@@ -306,12 +306,10 @@ static void gauge_fill(void)
     /* The gauge: the part's own range as the arc, and the set frequency as the accent part of it. Nothing here is a
      * reading - the arc is the band, the accent is where the dial was put. The number and the line that says what it
      * is sit under the arc rather than inside it, so the arc's own strokes never cross the words. */
-    const lv_font_t *vf = tall ? hb_font_for_cell(16) : nf;
     char val[16], lo[8], hi[8];
     hb_fmt_dec(val, sizeof val, SUBGHZ_TUNE_MHZ, 2);   /* Q843: no %f on the device */
     snprintf(lo, sizeof lo, "%d", SUBGHZ_LO_MHZ);
     snprintf(hi, sizeof hi, "%d", SUBGHZ_HI_MHZ);
-    const int16_t vw = (int16_t)hb_text_w(val, vf);
     const int16_t uw = (int16_t)hb_text_w("MHz", df);
     /* The caption names the value and no action: nothing has set the part, so nothing here may read as though it
      * had. NOMINAL is the frequency this build is for, and the line under the gauge says the part is not there yet. */
@@ -324,6 +322,15 @@ static void gauge_fill(void)
         if (room > (W - 2 * M)) room = (int16_t)(W - 2 * M);
         const int16_t arc_d = room > 40 ? room : 40;
         const int16_t arc_x = (int16_t)(M + ((W - 2 * M) - arc_d) / 2);
+        /* The region the stroke leaves, and the one fact this page has to respect: the number and its unit have to fit
+         * inside it or the arc's own ink crosses the words. When they do not, the number steps down a face - the value
+         * is what is too big for the arc, so the value is what changes; the region is not widened to hide it and the arc
+         * is not grown past the height the page has. */
+        const int16_t aw = 6;
+        const int16_t in_x = (int16_t)(arc_x + aw), in_y = (int16_t)(g_top + aw);
+        const int16_t in_w = (int16_t)(arc_d - 2 * aw), in_h = (int16_t)(arc_d - 2 * aw);
+        const lv_font_t *vf = tall ? hb_font_for_cell(16) : nf;
+        const int16_t vw = (int16_t)hb_text_w(val, vf);
         lv_obj_t *arc = lv_arc_create(s_gauge);
         lv_obj_set_size(arc, arc_d, arc_d);
         lv_obj_set_pos(arc, arc_x, g_top);
@@ -341,21 +348,23 @@ static void gauge_fill(void)
             (int32_t)(((SUBGHZ_TUNE_MHZ - SUBGHZ_LO_MHZ) / (SUBGHZ_HI_MHZ - SUBGHZ_LO_MHZ)) * 1000.0f);
         lv_arc_set_value(arc, frac);
         lv_obj_t *lol = hb_label(s_gauge, lo, HB_C_TXT2, df);
-        lv_obj_set_pos(lol, (lv_coord_t)(arc_x + 2), (lv_coord_t)(g_top + arc_d - df->line_height - 2));
+        lv_obj_set_pos(lol, (lv_coord_t)(in_x + 1), (lv_coord_t)(in_y + in_h - df->line_height));
         lv_obj_t *hil = hb_label(s_gauge, hi, HB_C_TXT2, df);
-        lv_obj_set_pos(hil, (lv_coord_t)(arc_x + arc_d - 2 - hb_text_w(hi, df)),
-                       (lv_coord_t)(g_top + arc_d - df->line_height - 2));
-        /* The number in the middle of the arc, in one block: value, unit, then the words that say what it is. */
-        const int16_t block_h = (int16_t)(vf->line_height + df->line_height + 1);
-        const int16_t by = (int16_t)(g_top + (arc_d - block_h) / 2);
-        const int16_t bx = (int16_t)(arc_x + (arc_d - (vw + 4 + uw)) / 2);
+        lv_obj_set_pos(hil, (lv_coord_t)(in_x + in_w - 1 - hb_text_w(hi, df)),
+                       (lv_coord_t)(in_y + in_h - df->line_height));
+        /* The number in the middle of the arc, in one block: value, then the unit under it, then the words that say
+         * what it is. The unit sat beside the value and the pair measured 64 px against the 60 the stroke leaves, so it
+         * went under the number rather than the number going down a face: the value is what the page is for, and the
+         * region is what the arc actually leaves free. */
+        const int16_t block_h = (int16_t)(vf->line_height + 2 * df->line_height + 2);
+        const int16_t by = (int16_t)(in_y + (in_h - block_h) / 2);
         lv_obj_t *vl = hb_label(s_gauge, val, HB_C_TXT, vf);
-        lv_obj_set_pos(vl, bx, by);
+        lv_obj_set_pos(vl, (lv_coord_t)(in_x + (in_w - vw) / 2), by);
         lv_obj_t *ul = hb_label(s_gauge, "MHz", HB_C_BLUE, df);
-        lv_obj_set_pos(ul, (lv_coord_t)(bx + vw + 4), (lv_coord_t)(by + vf->line_height - df->line_height));
+        lv_obj_set_pos(ul, (lv_coord_t)(in_x + (in_w - uw) / 2), (lv_coord_t)(by + vf->line_height));
         lv_obj_t *sl = hb_label(s_gauge, set, HB_C_TXT2, df);
-        lv_obj_set_pos(sl, (lv_coord_t)(arc_x + (arc_d - hb_text_w(set, df)) / 2),
-                       (lv_coord_t)(by + vf->line_height + 1));
+        lv_obj_set_pos(sl, (lv_coord_t)(in_x + (in_w - hb_text_w(set, df)) / 2),
+                       (lv_coord_t)(by + vf->line_height + df->line_height + 1));
         lv_obj_t *nl = hb_label(s_gauge, nt, HB_C_TXT2, df);
         lv_obj_set_pos(nl, (lv_coord_t)(M + ((W - 2 * M) - hb_text_w(nt, df)) / 2),
                        (lv_coord_t)(g_top + arc_d + 2));
@@ -364,6 +373,10 @@ static void gauge_fill(void)
          * about twenty pixels between them. The number is set on one line there, with the words that say what it is
          * beside it, and no arc and no band rule at all. Named in docs/DESIGN/sheet/README.md like the rest. */
         const int16_t vx = M;
+        /* The short panel draws the number on one line with the words beside it, in the row face: there is no arc here,
+         * so nothing to fit inside one. */
+        const lv_font_t *vf = nf;
+        const int16_t vw = (int16_t)hb_text_w(val, vf);
         lv_obj_t *vl = hb_label(s_gauge, val, HB_C_TXT, vf);
         lv_obj_set_pos(vl, vx, g_top);
         lv_obj_t *ul = hb_label(s_gauge, "MHz", HB_C_BLUE, df);
