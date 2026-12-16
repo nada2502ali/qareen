@@ -2,6 +2,8 @@
 #include "hb_hal.h"
 #include "hb_effect.h"
 #include "hb_appbox.h"
+#include "hb_screens.h"
+#include "hb_ui.h"
 #include <stdio.h>
 
 /* GPIO, built on the app box. This is the small-options case on purpose: five
@@ -9,6 +11,13 @@
  * the pin is visible at once on every board, and nothing is a menu away. */
 
 static lv_obj_t *s_box;
+static lv_obj_t *s_page;
+static lv_obj_t *s_parent;
+static char s_state[24] = "IDLE";
+static uint32_t s_state_col = HB_C_TXT2;
+static char s_say[96] = "";
+static uint32_t s_say_col = HB_C_TXT2;
+static void page_fill(void);
 static int s_pin = 5;
 static int s_level;
 
@@ -26,23 +35,36 @@ static char s_pinval[24];
 static char s_held[16];
 static char s_why[96];
 
+/* The sheet's equivalents of the box's three setters. The page is rebuilt on every change, which is what the box did
+ * by repainting the row it owned; the difference is that the head, the rows and the line under them are one build, so
+ * they cannot disagree about which state they are showing. */
 static void say(const char *text, uint32_t color)
 {
-    hb_appbox_set_footer(s_box, text, color);
+    snprintf(s_say, sizeof s_say, "%s", text);
+    s_say_col = color;
+    page_fill();
+}
+
+static void set_state(const char *word, uint32_t color)
+{
+    snprintf(s_state, sizeof s_state, "%s", word);
+    s_state_col = color;
+    page_fill();
 }
 
 /* The same, with a short form for the narrow panel: a sentence has to end, and
  * the box measures which of the two fits rather than cutting one to "...". */
 static void say2(const char *wide, const char *narrow, uint32_t color)
 {
-    hb_appbox_footer2(s_box, wide, narrow, color);
+    const bool narrow_board = lv_display_get_horizontal_resolution(NULL) < 220;
+    snprintf(s_say, sizeof s_say, "%s", narrow_board ? narrow : wide);
+    s_say_col = color;
+    page_fill();
 }
 
 static void set_level_text(void)
 {
-    char b[16];
-    snprintf(b, sizeof(b), "%d", s_level);
-    hb_appbox_set_value(s_box, "Level", b);
+    page_fill();
 }
 
 /* Take the next claimable role, giving back the one we hold. A refused claim
@@ -75,7 +97,6 @@ static void pin_cb(lv_event_t *e)
         return;
     }
     snprintf(s_pinval, sizeof s_pinval, "GPIO %d", s_pin);
-    hb_appbox_set_value(s_box, "Pin", s_pinval);
     // The level shown belongs to the pin that was read, so changing the pin
     // clears it rather than leaving the previous pin's value on screen under a
     // new pin's name.
@@ -117,7 +138,7 @@ static void drive_cb(lv_event_t *e)
     const hb_result_t r = hb_effect_run_gated(HB_EFFECT_GPIO_DRIVE, 0, HB_AUTH_SCOPE_TOKEN, "gpio", body_drive, NULL, &d);
     if (d != HB_GATE_ALLOW) {
         say(hb_gate_decision_name(d), HB_C_WARN);
-        hb_appbox_set_state(s_box, "REFUSED", HB_C_WARN);
+        set_state("REFUSED", HB_C_WARN);
         return;
     }
     /* The gate allowed it, so the intent is committed: s_level is what this press
@@ -131,7 +152,7 @@ static void drive_cb(lv_event_t *e)
     snprintf(b, sizeof(b), "GPIO %d driven %s", s_pin, s_level ? "high" : "low");
     say(r == HB_OK ? b : "Driven, but the pin did not read back",
         r == HB_OK ? HB_C_OK : HB_C_WARN);
-    hb_appbox_set_state(s_box, "DRIVEN", HB_C_OK);
+    set_state("DRIVEN", HB_C_OK);
 }
 
 static void read_cb(lv_event_t *e)
@@ -147,13 +168,13 @@ static void read_cb(lv_event_t *e)
      * the same fact (Q81). */
     if (s_pin < 0 || hb_hal_gpio_config(s_pin, false) != HB_OK) {
         say2("No pin to read: this board exposes none.", "No pin", HB_C_WARN);
-        hb_appbox_set_state(s_box, "NO PIN", HB_C_WARN);
+        set_state("NO PIN", HB_C_WARN);
         return;
     }
     const hb_result_t rr = hb_hal_gpio_read(s_pin, &lvl);
     if (rr != HB_OK) {
         say2("Read failed: the pin did not answer.", "read failed", HB_C_DANGER);
-        hb_appbox_set_state(s_box, "FAILED", HB_C_DANGER);
+        set_state("FAILED", HB_C_DANGER);
         return;
     }
     s_level = lvl;
@@ -161,16 +182,77 @@ static void read_cb(lv_event_t *e)
     char b[64];
     snprintf(b, sizeof(b), "GPIO %d reads %d", s_pin, lvl);
     say(b, HB_C_TXT);
-    hb_appbox_set_state(s_box, "READ", HB_C_TXT);
+    set_state("READ", HB_C_TXT);
+}
+
+static void page_fill(void)
+{
+    const int16_t W = (int16_t)lv_display_get_horizontal_resolution(NULL);
+    const int16_t H = (int16_t)(lv_display_get_vertical_resolution(NULL) - HB_STRIP_H);
+    const lv_font_t *df = hb_font_for_cell(7);
+    const int16_t foot_h = (int16_t)hb_sheet_foot_h();
+    const int16_t foot_y = (int16_t)(H - foot_h);
+    const bool free_pin = s_pin >= 0;
+
+    hb_sheet_page_t pg;
+    hb_sheet_page_begin(&pg, s_parent, "QAREEN > LAB > GPIO", "GPIO", s_state);
+    s_page = pg.page;
+    lv_obj_t *body = pg.body;
+
+    /* What the page just did goes first, above the rows: a sentence under six rows is a sentence nobody reads, and
+     * after a press it is the page's answer - the same rule the logs page carries for its status lines. */
+    if (s_say[0]) {
+        lv_obj_t *w = hb_label(body, s_say, s_say_col, hb_font_for_cell(5));
+        lv_label_set_long_mode(w, LV_LABEL_LONG_WRAP);
+        lv_obj_set_width(w, lv_pct(100));
+        lv_obj_set_style_pad_left(w, 2, 0);
+        lv_obj_set_style_pad_bottom(w, 2, 0);
+    }
+
+    /* The same six rows the box drew, in the same order: what the pin is, what it is set to, and the two actions. */
+    {
+        lv_obj_t *r = hb_sheet_row(body, "PIN", free_pin ? "The role this page holds" : "Nothing free to hold",
+                                   free_pin ? s_pinval : "none free",
+                                   free_pin ? HB_C_BLUE : HB_C_WARN, free_pin);
+        if (r && free_pin) { lv_obj_add_flag(r, LV_OBJ_FLAG_CLICKABLE); lv_obj_add_event_cb(r, pin_cb, LV_EVENT_CLICKED, NULL); }
+    }
+    if (!free_pin) {
+        hb_sheet_row(body, "HELD BY", "The board owns the pins this build can claim", s_held, HB_C_WARN, false);
+    }
+    hb_sheet_row(body, "DIRECTION", "An output while driving, an input while reading",
+                 free_pin ? "action" : "locked", free_pin ? HB_C_TXT2 : HB_C_DISABLED, false);
+    hb_sheet_row(body, "PULL", "Not exposed by this build", "locked", HB_C_DISABLED, false);
+    hb_sheet_row(body, "LEVEL", "What the page last drove or read", free_pin ? (s_level ? "1" : "0") : "locked",
+                 free_pin ? HB_C_TXT : HB_C_DISABLED, false);
+    {
+        lv_obj_t *d = hb_sheet_row(body, "DRIVE", "Move the pin, inside the gate", free_pin ? "toggle" : "locked",
+                                   free_pin ? HB_C_BLUE : HB_C_DISABLED, free_pin);
+        if (d && free_pin) { lv_obj_add_flag(d, LV_OBJ_FLAG_CLICKABLE); lv_obj_add_event_cb(d, drive_cb, LV_EVENT_CLICKED, NULL); }
+    }
+    {
+        lv_obj_t *r = hb_sheet_row(body, "READ", "Sample the pin and show what it says", free_pin ? "sample" : "locked",
+                                   free_pin ? HB_C_BLUE : HB_C_DISABLED, free_pin);
+        if (r && free_pin) { lv_obj_add_flag(r, LV_OBJ_FLAG_CLICKABLE); lv_obj_add_event_cb(r, read_cb, LV_EVENT_CLICKED, NULL); }
+    }
+
+    {
+        const char *acts[2] = { hb_sheet_back_word(), hb_sheet_turn_word() };
+        const uint32_t cols[2] = { HB_C_TXT2, HB_C_TXT2 };
+        hb_sheet_footer(pg.page, W, foot_y, acts, cols, 2, df);
+    }
 }
 
 static lv_obj_t *view(lv_obj_t *parent)
 {
-    s_box = hb_appbox_begin(parent, "LOCAL", "gpio");
+    /* The sheet's page covers the app's own chrome: its head is the only header. The box is not built any more - the
+     * page is the whole surface - but the callbacks keep their shape and the logic that decides what to say is the
+     * same logic, now writing into the page's own state. */
+    hb_ui_app_chrome_hide(true);
+    hb_ui_declare_back_place((lv_display_get_vertical_resolution(NULL) - HB_STRIP_H) >= 200 ? "row" : "");
+    s_parent = parent;
+    s_page = NULL;
+    page_fill();
 
-    /* A board with no claimable pin says so, and names what holds the pins it
-     * does have: on a cyberdeck that is the difference between a dead feature and
-     * a feature the reader can understand. */
     s_role_i = -1;
     s_pin = -1;
     if (!claim_next()) {
@@ -178,42 +260,17 @@ static lv_obj_t *view(lv_obj_t *parent)
         const char *own[8] = { NULL };
         const int n = hb_hal_pin_claimed_list(pins, own, 8);
         snprintf(s_pinval, sizeof s_pinval, "none free");
-        /* The holder's name is copied into this frame's own buffer: an option
-         * holds a pointer, and a pointer into the pin table is one more thing the
-         * box has to still be able to read when it draws. */
         snprintf(s_held, sizeof s_held, "%s", own[0] ? own[0] : "the board");
-        /* The same six rows as the working page, with the pin named as absent.
-         * A different shape here would be a second layout to keep correct, and the
-         * box is built for one shape. */
-        const hb_opt_t none[] = {
-            { "Pin",       "none free", HB_OPT_READOUT, NULL, NULL },
-            { "Held by",   s_held,      HB_OPT_READOUT, NULL, NULL },
-            { "Direction", "locked", HB_OPT_READOUT, NULL, NULL },
-            { "Pull",      "locked", HB_OPT_LOCKED,  NULL, NULL },
-            { "Drive",     "locked", HB_OPT_LOCKED,  NULL, NULL },
-            { "Read",      "locked", HB_OPT_LOCKED,  NULL, NULL },
-        };
-        hb_appbox_options(s_box, none, (uint8_t)(sizeof none / sizeof none[0]));
-        hb_appbox_set_state(s_box, "NO PIN", HB_C_WARN);
         snprintf(s_why, sizeof s_why, "No free pin: %.24s and %d others belong to the board.",
                  own[0] ? own[0] : "the header", n > 1 ? n - 1 : 0);
         say2("No free pin on this board.", "No free pin", HB_C_WARN);
-        return s_box;
+        set_state("NO PIN", HB_C_WARN);
+        return s_page;
     }
     snprintf(s_pinval, sizeof s_pinval, "GPIO %d", s_pin);
-
-    const hb_opt_t opts[] = {
-        { "Pin",       s_pinval,            HB_OPT_CHOICE,  pin_cb,  NULL },
-        { "Direction", "action",           HB_OPT_READOUT, NULL,    NULL },
-        { "Pull",      "locked",       HB_OPT_LOCKED,  NULL,    NULL },
-        { "Level",     "0",                   HB_OPT_READOUT, NULL,    NULL },
-        { "Drive",     "toggle",              HB_OPT_ACTION,  drive_cb, NULL },
-        { "Read",      "sample",              HB_OPT_ACTION,  read_cb,  NULL },
-    };
-    hb_appbox_options(s_box, opts, (uint8_t)(sizeof opts / sizeof opts[0]));
-    hb_appbox_set_state(s_box, "IDLE", HB_C_TXT2);
     say2("Idle: nothing driven, nothing read.", "Idle; nothing driven", HB_C_TXT2);
-    return s_box;
+    set_state("IDLE", HB_C_TXT2);
+    return s_page;
 }
 
 static void stop(void)
