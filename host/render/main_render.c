@@ -207,6 +207,30 @@ static void emit_paint_facts(lv_obj_t *o, FILE *j)
     fprintf(j, "\"}");
 }
 
+/* The ink a face actually produces for a string: the union of its glyph boxes around the baseline, which is not the
+ * font's line height. montserrat_5 is 7 px on a 2 px base line and a label boxed to the line height cut the bottom row
+ * off every glyph, on two pages, and no record said so. Written per label so a check can compare the drawn box with the
+ * ink without parsing a font file and without a renderer. */
+static int text_ink_h(const lv_font_t *f, const char *t, int *out_top, int *out_bottom)
+{
+    if (out_top) *out_top = 0;
+    if (out_bottom) *out_bottom = 0;
+    if (!f || !t) return 0;
+    int top = 0, bottom = 0, seen = 0;
+    for (const char *q = t; *q; q++) {
+        lv_font_glyph_dsc_t d;
+        if (!lv_font_get_glyph_dsc(f, &d, (uint32_t)(unsigned char)*q, 0)) continue;
+        if (d.box_h == 0) continue;
+        const int g_top = d.ofs_y, g_bot = d.ofs_y + d.box_h;
+        if (!seen || g_top < top) top = g_top;
+        if (!seen || g_bot > bottom) bottom = g_bot;
+        seen = 1;
+    }
+    if (out_top) *out_top = seen ? top : 0;
+    if (out_bottom) *out_bottom = seen ? bottom : 0;
+    return seen ? bottom - top : 0;
+}
+
 static void collect_texts(lv_obj_t *o, FILE *j, int *count, int depth, lv_area_t clip,
                           int scroll_mask, lv_area_t parent_box, lv_obj_t *parent, int parent_index)
 {
@@ -288,9 +312,11 @@ static void collect_texts(lv_obj_t *o, FILE *j, int *count, int depth, lv_area_t
             const lv_label_long_mode_t lm = lv_label_get_long_mode(o);
             const int cut = (lm == LV_LABEL_LONG_DOT || lm == LV_LABEL_LONG_SCROLL ||
                              lm == LV_LABEL_LONG_SCROLL_CIRCULAR) && tw_px > box_px + 1;
+            int ink_top = 0, ink_bot = 0;
+            const int ink_h = text_ink_h(f, t, &ink_top, &ink_bot);
             fprintf(j, "\",\"tr\":%d,\"x1\":%d,\"y1\":%d,\"x2\":%d,\"y2\":%d,\"v\":%d,"
                        "\"tw\":%d,\"lm\":%d,\"sh\":%d,\"sc\":%d,\"px1\":%d,\"py1\":%d,\"px2\":%d,\"py2\":%d,\"psc\":%d,\"miss\":%u,"
-                       "\"lh\":%d,\"vy1\":%d,\"vy2\":%d,\"st\":%d,\"sb\":%d,\"sl\":%d,\"sr\":%d,\"pd\":%d,"
+                       "\"lh\":%d,\"ink\":%d,\"it\":%d,\"ib\":%d,\"bl\":%d,\"vy1\":%d,\"vy2\":%d,\"st\":%d,\"sb\":%d,\"sl\":%d,\"sr\":%d,\"pd\":%d,"
                        "\"pi\":%d,\"cls\":\"%s\",\"role\":\"%s\",\"reach\":\"%s\"",
                     cut, (int)a.x1, (int)a.y1, (int)a.x2, (int)a.y2, whole ? 1 : 0,
                     tw_px, (int)lm, (int)lv_obj_get_self_height(o),
@@ -298,7 +324,8 @@ static void collect_texts(lv_obj_t *o, FILE *j, int *count, int depth, lv_area_t
                     (int)parent_box.x1, (int)parent_box.y1, (int)parent_box.x2, (int)parent_box.y2,
                     lv_obj_has_flag(parent, LV_OBJ_FLAG_SCROLLABLE) ? 1 : 0,
                     (unsigned)hb_text_first_missing(f, t),
-                    f ? (int)f->line_height : 0, (int)vis.y1, (int)vis.y2,
+                    f ? (int)f->line_height : 0, ink_h, ink_top, ink_bot, f ? (int)f->base_line : 0,
+                    (int)vis.y1, (int)vis.y2,
                     /* The numbers LVGL's own scrollbar rule reads (lv_obj_scroll.c:480). reach above is a
                      * geometric claim; these say whether the renderer agrees there is anything to scroll. */
                     p_st, p_sb, p_sl, p_sr, p_d,
