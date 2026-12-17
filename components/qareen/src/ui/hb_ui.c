@@ -520,6 +520,12 @@ static void page_show(lv_obj_t *page)
         if (home) lv_obj_add_flag(s_content, LV_OBJ_FLAG_HIDDEN);
         else lv_obj_clear_flag(s_content, LV_OBJ_FLAG_HIDDEN);
     }
+    /* The page's back control is chosen when the page is on the glass, not while it is being built: a page built from
+     * the launcher is a child of a content container that is still hidden, so the control it drew was not visible yet
+     * when back_follow_page looked above, and the group kept the chrome chevron the page had just hidden - the Wi-Fi,
+     * BLE and recon pages recorded one drawn back control at "footer" and in_group 0 on all five boards. The container
+     * is visible by the line above, so the same question has the page's own answer now. */
+    back_follow_page(page);
 }
 
 /* Q524 closed: a page nobody can see is not a page the encoder can reach. The launcher's tiles go into the group when the
