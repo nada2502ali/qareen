@@ -6,8 +6,6 @@
 #include "hb_ui.h"
 #include <stdio.h>
 
-extern void hb_ui_show_settings(void);
-
 static lv_obj_t *s_body;
 static lv_obj_t *s_page;
 static lv_obj_t *s_parent;
