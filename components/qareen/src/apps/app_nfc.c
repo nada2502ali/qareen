@@ -209,7 +209,7 @@ static void page_fill(void)
     {
         const char *acts[2] = { hb_sheet_back_word(), hb_sheet_turn_word() };
         const uint32_t cols[2] = { HB_C_TXT2, HB_C_TXT2 };
-        hb_sheet_footer(pg.page, W, foot_y, acts, cols, 2, df);
+        hb_sheet_footer_back(pg.page, W, foot_y, acts, cols, 2, df);
     }
 }
 
@@ -223,7 +223,7 @@ static void page_deleted(lv_event_t *e)
 static lv_obj_t *view(lv_obj_t *parent)
 {
     hb_ui_app_chrome_hide(true);
-    hb_ui_declare_back_place((lv_display_get_vertical_resolution(NULL) - HB_STRIP_H) >= 200 ? "row" : "");
+    hb_ui_declare_back_place("footer");
     s_parent = parent;
     s_page = NULL;
     page_fill();

@@ -35,7 +35,13 @@ DEBT = os.path.join(ROOT, "host", "tests", "input_paths_debt.txt")
 SCENE = "90-body-handoff"
 N = 5
 # The two events that move a person inside a page, then the two that are reported only.
-NAV = [("next", "\t"), ("detent", ">")]
+#
+# "next" is the board's own forward step, not a raw NEXT key: the probe translates the name to what the board carries
+# (a detent on a rotary board, the NEXT key on a keypad one), and a raw '\t' handed to an encoder board is an event no
+# person on it can produce - the reader takes it and the encoder path has no case for it, so the line read
+# "delivered 5/5, nothing" on t-embed, t-embed-cc1101 and t-display-s3 for a key those boards do not have. Q622's
+# register row says the same for the serial board: its arrows carry both vocabularies, and a tab is a character.
+NAV = [("next", "next"), ("detent", ">")]
 REPORTED = [("press", "\n"), ("back", "\b")]
 
 

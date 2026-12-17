@@ -522,7 +522,7 @@ static void page_fill_opt(void)
     {
         const char *acts[2] = { hb_sheet_back_word(), hb_sheet_turn_word() };
         const uint32_t cols[2] = { HB_C_TXT2, HB_C_TXT2 };
-        hb_sheet_footer(pg.page, W, foot_y, acts, cols, 2, df);
+        hb_sheet_footer_back(pg.page, W, foot_y, acts, cols, 2, df);
     }
 }
 
@@ -531,7 +531,7 @@ static lv_obj_t *view(lv_obj_t *parent)
     /* The sheet's page is the whole surface: its head is the page's only header, and the box that drew the head, the
      * chip, the footer and the value cells is gone. */
     hb_ui_app_chrome_hide(true);
-    hb_ui_declare_back_place((lv_display_get_vertical_resolution(NULL) - HB_STRIP_H) >= 200 ? "row" : "");
+    hb_ui_declare_back_place("footer");
     s_parent = parent;
     s_opt = NULL;
     page_fill_opt();
@@ -570,7 +570,7 @@ static void page_back_cb(lv_event_t *e)
 {
     (void)e;
     if (s_page) { lv_obj_delete(s_page); s_page = NULL; }
-    hb_ui_declare_back_place((lv_display_get_vertical_resolution(NULL) - HB_STRIP_H) >= 200 ? "row" : "");
+    hb_ui_declare_back_place("footer");
     show_options();
 }
 
@@ -739,9 +739,23 @@ static void page_fill(void)
         lv_obj_add_event_cb(r, page_row_focus_cb, LV_EVENT_FOCUSED, NULL);
         if (grp) lv_group_add_obj(grp, r);
     }
-    /* No BACK row: the footer's HOLD BACK is the page's back control, the same answer nfc gives. The row and the cell
-     * said the same gesture twice, and the pinned row was there because the list scrolls - which is what the footer cell
-     * is for. */
+    /* The row the list gave up is the page's BACK, and it is drawn under the list rather than inside it. The list
+     * scrolls, so a BACK row in it goes below the fold on any panel that cannot hold every network - and a back control
+     * that is not on the glass is the thing check_back exists to catch. The list already stopped one row short of the
+     * area for it (net_rows above), so the row lands in space that was being left empty: this page draws 0 back
+     * controls on every board until it is drawn here. On a panel that holds a single row there is nothing to give up,
+     * so BACK is the list's first row instead, and this one is not drawn. The footer below is words about gestures; it
+     * is not the control, and it must not become one - the cell would take the person out of the app instead of back to
+     * the options page this list sits on. */
+    if (pin) {
+        lv_obj_t *r = page_row(s_page, (lv_coord_t)(W - 2 * M), row_h, false);
+        lv_obj_set_pos(r, M, (lv_coord_t)(top + net_rows * (row_h + gap)));
+        lv_obj_t *l = hb_label(r, "BACK", HB_C_TXT, nf);
+        lv_obj_set_pos(l, 5, (lv_coord_t)((row_h - 2 - nf->line_height) / 2));
+        lv_obj_add_event_cb(r, page_back_cb, LV_EVENT_CLICKED, NULL);
+        hb_ui_mark_back(r, "row");
+        if (grp) lv_group_add_obj(grp, r);
+    }
     /* Two cells, like every converted page. The middle cell said PRESS SELECT, which names the control rather than an
      * action: selecting is what pressing a row does, and the row is where it is done. */
     const char *acts[2] = { hb_sheet_back_word(), hb_sheet_turn_word() };
@@ -760,6 +774,9 @@ static void page_deleted(lv_event_t *e)
 static void show_list(void)
 {
     s_mode = 1;
+    /* This page's back is the row it draws under the list, not the footer cell, and the record has to say so: the
+     * declaration is set here because this surface is opened from the options page, whose own back is the footer. */
+    hb_ui_declare_back_place("row");
     /* The options page goes off the glass while the networks page is up. It used to be the box that was hidden; the box
      * is gone, and a page left visible under another is a frame with two pages in it - 83 findings on the first frame
      * this scene drew. */
