@@ -2587,7 +2587,7 @@ void hb_ui_mark_back(lv_obj_t *o, const char *where)
      * press. The control that was just marked is the one the page has now, so it is the one the group holds, under
      * the same rule back_follow_page applies when a page is shown. Asked only while an application is up: the
      * launcher's footer is marked too, and the root has nowhere to go back to. */
-    if (s_cur_app[0] && lv_obj_is_visible(o)) back_in_group_set(o);
+    if (s_cur_app[0]) back_in_group_set(o);
 }
 
 /* --- the page's own numbers ------------------------------------------------------------------------- */
