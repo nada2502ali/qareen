@@ -933,8 +933,15 @@ static void sheet_row_focus_cb(lv_event_t *e)
         }
     }
     /* The trailing note is not a row and nothing in the ring can land on it, so the last focusable row takes the body to
-     * its maximum: one rule, and the note at the foot becomes readable on a panel too short to show it (D143's floor). */
-    if (on) {
+     * its maximum: one rule, and the note at the foot becomes readable on a panel too short to show it (D143's floor).
+     *
+     * A person turning onto that row is the rule's subject, and a page focusing its own row is not. The BLE page rebuilds
+     * itself on a poll and puts the ring back on its stop row afterwards; the Wi-Fi page's poll redraws its page and the
+     * action row is the only member of an empty group as it is built, so it takes the focus by itself. Both are the page
+     * talking to itself in the middle of a build, and both scrolled the body to its end before the frame was drawn - 26
+     * frames at one point, every label above the top edge. The input device is the fact that separates them: a turn or a
+     * press has one active while its event is dispatched, and a call from code has none. */
+    if (on && lv_indev_get_act() != NULL) {
         lv_obj_t *body = lv_obj_get_parent(r);
         if (body) {
             bool later = false;
