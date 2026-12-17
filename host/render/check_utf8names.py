@@ -63,7 +63,10 @@ def main():
     # The page has to say why the row has no name, and where it says it depends on the body: a line above the
     # rows when there is room for one and a row still visible under it, and the row's own marker when there is
     # not. Either is the page telling the truth; neither is silence.
-    note = "No name: type and size."
+    # The page's sentence, in the page's own words. It read "No name: type and size." until the row was taught to
+    # say what it does show, and the sentence grew with it ("this build shows the type and size"); the check holds
+    # the sentence a person reads, so it moved with the page rather than being loosened to a prefix.
+    note = "No name: this build shows the type and size."
     says_why = any(t == note for t in texts) or any(t.startswith("NO NAME ") for t in texts)
     if not says_why:
         bad.append("the page does not say why the row has no name")
