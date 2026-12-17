@@ -56,3 +56,9 @@ app-wifi-results | the scan results list: 192 px of travel on cardputer and t-de
 app-recon | one row 32 px past the body on the cardputer, reached by the drive
 app-terminal | one row 32 px past the body on the cardputer, reached by the drive - the page where clipped-and-unreachable was the original bug, so this rests on the driven proof and not on the flag
 07-settings-refused | the settings page is longer than every panel, and the notice band takes its own height out of the body first: the rest is one scroll (Q852)
+13-ir | the IR page on the 135 px panel is one row taller than the body: 32 px, reached by the drive
+14-logs | the log ring is longer than every panel, and on the 135 px one the rest is 64 px of scroll
+17-preferences | the settings page is longer than every panel, and the 135 px one hides 64 px of rows
+19-gpio-idle | the GPIO page's rows are longer than the 135 px panel by 96 px, reached by the drive
+20-gpio-read | the same page after a read: 96 px below the fold on the 135 px panel
+21-gpio-refused | the same page after a refused press: 96 px below the fold on the 135 px panel
