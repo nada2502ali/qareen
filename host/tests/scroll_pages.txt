@@ -17,6 +17,15 @@ app-defense | the defense app reached through the launcher: the same note and th
 app-ble | the scan list
 app-csi | a spectrum trace
 app-files | a file list
+app-wifi | the Wi-Fi options page: eight setting rows on a body that holds six on the cardputer and fewer on the 170 px boards - 224 px of travel on the cardputer, 128 on t-deck, 64 on t-display-s3, t-embed and t-embed-cc1101
+02-wifi-lab | the same page as a scene, with a scan running: the same 224/128/64 px on the same boards
+02-wifi-refused | the same page with the scan refused by another app's hold: the same 224/128/64 px
+35-wifi-networks | the networks page as a scene, reached by Scan then Results: 160 px on the cardputer, 192 on t-deck, 96 on the three 170 px boards (the same page app-wifi-results draws by the app command)
+22-files | the files page as a scene: 352 px on the cardputer, 256 on t-deck, 192 on the three 170 px boards
+23-files-few | the same page with a short listing: 32 px on the cardputer and nothing on the other four, which hold the whole list
+24-files-nest | the same page in a nested folder, with its own count row: 416 px on the cardputer, 352 on t-deck, 256 on the three 170 px boards
+25-files-utf8 | the same page with names the face cannot draw, each entry taking two lines: 64 px on the cardputer and nothing on the other four
+29-files-refresh | the same page after the REFRESH row is pressed: 352 px on the cardputer, 256 on t-deck, 192 on the three 170 px boards
 app-ir | a code list
 app-logs | the log viewer
 app-mission | the mission screen reached through the launcher: its first page (STATE), the same body as 04-mission-center
