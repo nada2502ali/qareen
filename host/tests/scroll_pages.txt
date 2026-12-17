@@ -62,3 +62,5 @@ app-terminal | one row 32 px past the body on the cardputer, reached by the driv
 19-gpio-idle | the GPIO page's rows are longer than the 135 px panel by 96 px, reached by the drive
 20-gpio-read | the same page after a read: 96 px below the fold on the 135 px panel
 21-gpio-refused | the same page after a refused press: 96 px below the fold on the 135 px panel
+30-ble | the BLE page on the 135 px panel is one row taller than its body: the count and the empty state fill it, and the stop row is 32 px below the fold
+31-ble-stopped | the same page after the scan is stopped, the same 32 px below the fold on the 135 px panel
