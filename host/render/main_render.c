@@ -1432,7 +1432,14 @@ static void dump(const char *name)
                    "\"continues\":%d,\"storage\":\"%s\",\"input\":\"%s\",",
                 (long)s_built_at, (long)s_newest_src,
                 hb_status_bar_tag_bound() ? "true" : "false",
-                hb_status_bar_tag_shown() ? "true" : "false", s_dirty ? "true" : "false", hb_app_scroll_px(), hb_app_hidden_px(), hb_app_hidden_surface(), s_page_scroll,
+                hb_status_bar_tag_shown() ? "true" : "false", s_dirty ? "true" : "false", hb_app_scroll_px(),
+                /* The hidden measurement belongs to the body the harness last tracked, and with the lock page up that
+                 * body is the page underneath it: lockset-entry reported 735 px of hidden content, which is the settings
+                 * page's own scroll (32 rows, three drawn) measured under a lock screen that fits its panel. The frame is
+                 * a frame of the lock page, so it says what the lock page hides - nothing - and the lock page's own
+                 * overflow is still held by the geometry rules, which read its boxes on the glass. */
+                hb_ui_lock_is_up() ? 0 : hb_app_hidden_px(),
+                hb_ui_lock_is_up() ? "none" : hb_app_hidden_surface(), s_page_scroll,
                 hb_app_short_px(), hb_ui_status_height(), hb_screen_boot_continues(),
                 /* Q455: the device state the frame is a frame of. The strip's FAT tag is drawn from this fact, so a
                  * record that carries it can be held to the glass: absent storage and a FAT tag in the same frame is a
