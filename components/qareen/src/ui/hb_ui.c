@@ -529,8 +529,10 @@ static void page_show(lv_obj_t *page)
      * the launcher is a child of a content container that is still hidden, so the control it drew was not visible yet
      * when back_follow_page looked above, and the group kept the chrome chevron the page had just hidden - the Wi-Fi,
      * BLE and recon pages recorded one drawn back control at "footer" and in_group 0 on all five boards. The container
-     * is visible by the line above, so the same question has the page's own answer now. */
-    back_follow_page(page);
+     * is visible by the line above, so the same question has the page's own answer now. Asked of the application page
+     * only: the other pages' membership is settled by their own builds, and re-asking for the launcher moved the ring
+     * onto its footer cell and shifted what every scene after it drew. */
+    if (page == s_app) back_follow_page(page);
 }
 
 /* Q524 closed: a page nobody can see is not a page the encoder can reach. The launcher's tiles go into the group when the
