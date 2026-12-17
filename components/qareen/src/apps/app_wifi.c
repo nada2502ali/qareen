@@ -330,14 +330,19 @@ static void poll_cb(lv_timer_t *t)
      * build, so they cannot disagree about which state they are showing. */
     static const char *shown_word;
     const char *now = state_word();
-    if (shown_word != now) {
-        shown_word = now;
-        s_shown_busy = s_busy;
-        if (!s_busy && s_scan_progress_footer) {
-            s_scan_progress_footer = false;
-            snprintf(s_say, sizeof s_say, "%s", mode_line());
-            s_say_col = mode_colour();
-        }
+    const bool word_moved = (shown_word != now);
+    shown_word = now;
+    if (word_moved) s_shown_busy = s_busy;
+    /* The sentence follows the work, not the word. A scan that starts and finishes inside one poll interval (the
+     * harness fixture takes under 400 ms, the interval is 400) never shows SCANNING, so a clear keyed on the state
+     * word moving never ran: the band said "scanning for 3 s" over a Results row that already read "6 found 0s".
+     * The band is cleared whenever the work is over and the band is still carrying its progress. */
+    if (!s_busy && s_scan_progress_footer) {
+        s_scan_progress_footer = false;
+        snprintf(s_say, sizeof s_say, "%s", mode_line());
+        s_say_col = mode_colour();
+        if (s_opt) page_fill_opt();
+    } else if (word_moved) {
         if (s_opt) page_fill_opt();
     }
     if (s_dirty) { s_dirty = false; refresh(); }
