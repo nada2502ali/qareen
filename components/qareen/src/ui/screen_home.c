@@ -668,6 +668,11 @@ static void sheet_page_deleted_cb(lv_event_t *e)
 /* The sheet body's scroll offset, for the harness: a converted page's body is not hb_app_body_last(), so
  * hb_app_scroll_px() answered 0 on a page that scrolls and the drive probe reported "nothing" for presses that had
  * moved the page. Same shape as that accessor, same validity check. */
+bool hb_sheet_page_up(void)
+{
+    return s_sheet_page != NULL && lv_obj_is_valid(s_sheet_page);
+}
+
 int hb_sheet_scroll_px(void)
 {
     return (s_sheet_body && lv_obj_is_valid(s_sheet_body)) ? (int)lv_obj_get_scroll_y(s_sheet_body) : 0;

@@ -1432,7 +1432,12 @@ static void dump(const char *name)
                    "\"continues\":%d,\"storage\":\"%s\",\"input\":\"%s\",",
                 (long)s_built_at, (long)s_newest_src,
                 hb_status_bar_tag_bound() ? "true" : "false",
-                hb_status_bar_tag_shown() ? "true" : "false", s_dirty ? "true" : "false", hb_app_scroll_px(),
+                hb_status_bar_tag_shown() ? "true" : "false", s_dirty ? "true" : "false",
+                /* The offset the page is actually drawn at. hb_app_scroll_px() is the application box's body and the
+                 * sheet pages do not use it: a sheet page drawn at its end reported scroll 0, so the record said the
+                 * page was at the top while the glass showed it 24 px down, and T13 called its first row "cut with
+                 * nothing reaching it" on a page a person can scroll back to (cardputer 30-ble, 31-ble-stopped). */
+                hb_sheet_page_up() ? hb_sheet_scroll_px() : hb_app_scroll_px(),
                 /* The hidden measurement belongs to the body the harness last tracked, and with the lock page up that
                  * body is the page underneath it: lockset-entry reported 735 px of hidden content, which is the settings
                  * page's own scroll (32 rows, three drawn) measured under a lock screen that fits its panel. The frame is
