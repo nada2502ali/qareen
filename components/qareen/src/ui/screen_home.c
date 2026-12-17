@@ -673,6 +673,13 @@ int hb_sheet_scroll_px(void)
     return (s_sheet_body && lv_obj_is_valid(s_sheet_body)) ? (int)lv_obj_get_scroll_y(s_sheet_body) : 0;
 }
 
+/* The band's height, reserved before the page is built. MEASURED, 2026-12-17, on the cardputer (240x135) with the
+ * BLE page, the page whose band is the one a failure was blamed on: the reserve is 12 px on the fresh build AND on
+ * the rebuild, and the body lands at page y 28 (abs 42) both times. An earlier report of the two failing BLE frames
+ * said the reserve "resolved to about 1 px rather than the band's 16"; that was wrong, and it is contradicted here
+ * rather than only in a later commit message, because nobody reads the history to find out a number in it was wrong.
+ * The BLE frames' real fault is that the body's children carry absolute coords 24 px above their body's box while the
+ * body reports scroll 0 - not this reserve. */
 void hb_sheet_page_reserve(int h)
 {
     s_sheet_reserve = h > 0 ? h : 0;
