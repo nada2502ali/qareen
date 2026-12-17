@@ -322,6 +322,11 @@ static void back_in_group_set(lv_obj_t *o)
 {
     lv_group_t *g = hb_ui_group();
     if (!g) return;
+    /* The control a page redraws is a new object every time, and the one held here is the one the redraw deleted: a
+     * pointer to freed memory answers lv_obj_get_group() with whatever the freed block still holds. Asked, not assumed,
+     * because the Wi-Fi page's poll rebuild is exactly that case and it crashed the renderer once the page started
+     * holding its own back control. */
+    if (s_back_obj && !lv_obj_is_valid(s_back_obj)) s_back_obj = NULL;
     if (s_back_obj == o) return;
     if (s_back_obj && lv_obj_get_group(s_back_obj) == g) lv_group_remove_obj(s_back_obj);
     s_back_obj = o;
