@@ -26,6 +26,12 @@ app-wifi | the Wi-Fi options page: eight setting rows on a body that holds six o
 24-files-nest | the same page in a nested folder, with its own count row: 416 px on the cardputer, 352 on t-deck, 256 on the three 170 px boards
 25-files-utf8 | the same page with names the face cannot draw, each entry taking two lines: 64 px on the cardputer and nothing on the other four
 29-files-refresh | the same page after the REFRESH row is pressed: 352 px on the cardputer, 256 on t-deck, 192 on the three 170 px boards
+16-monitor | the monitor page as a scene: four readings on a body the 240x135 and 320x240 panels cannot hold - 160 px on the cardputer, 96 on t-deck, nothing on the three 170 px boards
+28-monitor-refresh | the same page after its REFRESH row is pressed: the same 160/96 px on the same two boards
+18-gpio | the GPIO page as a scene, with a free pin: 96 px on the cardputer and nothing on the other four
+33-nfc | the NFC page as a scene: 64 px on the cardputer and nothing on the other four
+34-nfc-poll | the same page after its POLL row is pressed: the same 64 px on the cardputer
+app-gpio | the GPIO page reached through the launcher: 96 px on the cardputer and nothing on the other four
 app-ir | a code list
 app-logs | the log viewer
 app-mission | the mission screen reached through the launcher: its first page (STATE), the same body as 04-mission-center
