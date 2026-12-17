@@ -332,6 +332,7 @@ static void back_in_group_set(lv_obj_t *o)
     s_back_obj = o;
     if (o && lv_obj_get_group(o) != g) lv_group_add_obj(g, o);
     s_back_in_group = o != NULL;
+
 }
 
 /* The page's own back control: a visible back control on the screen that is neither chrome chevron. Walked rather

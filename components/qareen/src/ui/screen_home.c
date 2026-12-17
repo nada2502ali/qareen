@@ -264,6 +264,8 @@ static void footer_build(lv_obj_t *parent, const hb_geo_out_t *g, int16_t y, int
  * pill and the footer's first cell - and on the narrow panel both cannot be drawn in the firmware's smallest type, so
  * the cell is the control: it already names the gesture, it is where a person looks for it, and making it live costs
  * the crumb none of its width. */
+static void sheet_body_offset_restore(void);
+
 void hb_sheet_footer_back(lv_obj_t *parent, int16_t w, int16_t y, const char *const *acts, const uint32_t *cols,
                           uint8_t n, const lv_font_t *mf)
 {
@@ -276,6 +278,7 @@ void hb_sheet_footer_back(lv_obj_t *parent, int16_t w, int16_t y, const char *co
     lv_obj_add_flag(cell, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(cell, sheet_back_cb, LV_EVENT_CLICKED, NULL);
     hb_ui_mark_back(cell, "footer");
+    sheet_body_offset_restore();
 }
 
 void hb_screen_home_build(lv_obj_t *parent)
@@ -694,6 +697,24 @@ lv_obj_t *hb_sheet_row_static(lv_obj_t *body, const char *t, const char *d, cons
 int hb_sheet_pitch(void) { return (int)sheet_pitch(); }
 
 lv_obj_t *hb_sheet_body(void) { return s_sheet_body; }
+
+/* The body's offset survives the build that draws the page's footer. A page rebuilt in place cleans its rows and builds
+ * them again, and on a panel where the only thing the ring can land on is the page's one action, that row is the first
+ * member of an empty group - so it takes the focus as it is built, sheet_row_focus_cb's last-row rule scrolls the body
+ * to its maximum, and the page is drawn already scrolled to its end with nothing left below the fold. Measured on
+ * app-monitor's cardputer frame: page_hidden_scroll 160 before this rule, 0 after it, and every label above the top
+ * edge of the panel. hb_sheet_page_foot restores the offset for the pages that call it; these pages draw their own
+ * footer, so the same rule sits at the end of the build they do have. The offset is the one hb_sheet_page_begin
+ * captured: a fresh page restores 0, and a rebuild restores where the person left it (D143). */
+static void sheet_body_offset_restore(void)
+{
+    if (s_sheet_body && lv_obj_is_valid(s_sheet_body)) {
+        lv_obj_update_layout(s_sheet_body);
+        lv_obj_scroll_to_y(s_sheet_body, s_sheet_scroll, LV_ANIM_OFF);
+        lv_obj_update_layout(s_sheet_body);
+    }
+    s_sheet_scroll = 0;
+}
 
 static char s_sheet_say[128];
 
