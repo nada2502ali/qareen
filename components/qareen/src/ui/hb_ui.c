@@ -2570,6 +2570,13 @@ void hb_ui_mark_back(lv_obj_t *o, const char *where)
     if (sb && sb != o) lv_obj_add_flag(sb, LV_OBJ_FLAG_HIDDEN);
     lv_obj_t *hc = tagged_back(s_app_header);
     if (hc && hc != o) lv_obj_add_flag(hc, LV_OBJ_FLAG_HIDDEN);
+    /* A page that redraws itself builds a new control every time, and the group went on holding the one the redraw
+     * deleted: the Wi-Fi and BLE pages poll and rebuild, and the record counted a drawn back control that no press
+     * could reach - in_group 0 on app-wifi and app-ble on all five boards, and on recon, which rebuilds on its own
+     * press. The control that was just marked is the one the page has now, so it is the one the group holds, under
+     * the same rule back_follow_page applies when a page is shown. Asked only while an application is up: the
+     * launcher's footer is marked too, and the root has nowhere to go back to. */
+    if (s_cur_app[0] && lv_obj_is_visible(o)) back_in_group_set(o);
 }
 
 /* --- the page's own numbers ------------------------------------------------------------------------- */
