@@ -224,7 +224,21 @@ static void refresh(void)
     lv_group_t *grp = hb_ui_group();
     const bool was_stop = grp && s_stop_row && lv_group_get_focused(grp) == s_stop_row;
     page_fill();
-    if (was_stop && grp && s_stop_row) lv_group_focus_obj(s_stop_row);
+    if (was_stop && grp && s_stop_row) {
+        /* Putting the ring back where the person left it is not a request to move the page. LVGL answers a focus change
+         * by animating the body to bring the focused row into view, and this page rebuilds itself once a second while a
+         * scan runs: the page was drawn at its end, 24 px down, with its first row above the body's own top edge, on the
+         * 135 px panel (cardputer 30-ble, 31-ble-stopped). The ring is restored, and the offset the page was at is
+         * restored with it, animation cancelled so the two cannot disagree. */
+        lv_obj_t *body = lv_obj_get_parent(s_stop_row);
+        const int32_t keep = body ? lv_obj_get_scroll_y(body) : 0;
+        lv_group_focus_obj(s_stop_row);
+        if (body) {
+            lv_anim_del(body, NULL);
+            lv_obj_scroll_to_y(body, keep, LV_ANIM_OFF);
+            lv_obj_update_layout(body);
+        }
+    }
 }
 
 static void poll_cb(lv_timer_t *t)
