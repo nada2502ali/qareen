@@ -11,11 +11,26 @@ def read(path):
 
 
 def results(frame):
-    rects = frame["rects"]
-    for name, value in zip(rects, rects[1:]):
-        if name["what"] == "row.label" and name["t"] == "Results" and value["what"] == "row.value":
-            if 0 <= value["y1"] <= value["y2"] < frame["h"] and not value.get("tr"):
-                return value["t"]
+    """The value beside the Results row, read from the frame's texts.
+
+    This used to read frame["rects"] and look for a row.label followed by a row.value. The sheet does not
+    register row rects - the list is empty on every frame it draws - so the pair check could not see the
+    row at all and reported the value as None on a page that was drawing it ("6 found 0s"). The texts are
+    what the page draws, whatever drew them, so the value is the text that starts to the right of the
+    label's box and whose line overlaps it.
+    """
+    texts = [t for t in frame.get("texts") or [] if (t.get("t") or "").strip()]
+    for label in texts:
+        if label["t"] != "Results":
+            continue
+        for value in texts:
+            if value is label or value["x1"] < label["x2"] - 1:
+                continue
+            if value["y2"] < label["y1"] or value["y1"] > label["y2"] + 4:
+                continue
+            if not 0 <= value["y1"] <= value["y2"] < frame["h"]:
+                continue
+            return value["t"]
     return None
 
 
