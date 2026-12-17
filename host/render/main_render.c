@@ -474,7 +474,6 @@ extern const char *hb_app_mission_note(void);
 static const char *s_wifi[2];
 #ifdef HB_HOST_BUILD
 extern const char *hb_app_wifi_scan_row(void);
-extern const char *hb_app_wifi_mode_chip(void);
 extern const char *hb_caps_title(void);
 extern const char *hb_caps_section_refused(void);
 extern const char *hb_caps_section_gated(void);
@@ -489,15 +488,12 @@ extern hb_result_t hb_ui_refusal_code(void);
 #endif
 static const char *const *wifi_row(void) { s_wifi[0] = hb_app_wifi_scan_row(); s_wifi[1] = NULL; return s_wifi; }
 #define W_WIFI wifi_row()
-/* The lab page states the radio's mode twice on purpose: the chip names it in the radio's own word and the footer
- * says the consequence. The footer used to fall back to "Passive: listen only" when the long sentence did not fit,
- * which restated the chip and dropped the fact, so the footer is pinned by check_wifi_mode.py on the fact, not on the chip (Q629, closed).
- * The footer is not in this list because its words change with the panel: the long sentence draws on t-deck and cardputer
- * and the short one on the boards without the width for it, so a list holding either would be red on the other boards.
- * What every board draws is the chip. */
-static const char *s_wifi_mode[2];
-static const char *const *wifi_mode(void) { s_wifi_mode[0] = hb_app_wifi_mode_chip(); s_wifi_mode[1] = NULL; return s_wifi_mode; }
-#define W_WIFI_LAB wifi_mode()
+/* The networks page lists what the scan found, in the order the page names in its own words above the rows. The scene
+ * used to expect the options page's Scan row, which this page is right not to draw, and before that the lab page's
+ * expectation was the box's mode chip ("RX ONLY"): the sheet states the mode as a row and the consequence in the band,
+ * so the chip was a string the product no longer drew anywhere and an accessor existed only to feed it. Both are gone
+ * with this line: an expectation is a statement about the page a person reads. */
+static const char *const s_networks_expect[] = { "STRONGEST FIRST", NULL };
 /* The page's title is no longer guaranteed: a compact panel drops it (hb_app_panel), so the expectation is a
  * row the page always carries - the reading it exists to show. */
 /* Q789: the sensors page's row label is the HAL's own, so the expectation reads the HAL - the page does not own the
@@ -714,7 +710,7 @@ static const char *const *expect_for(const char *name, const char *app)
         if (strstr(name, "refuse-scope")) return W_REF_SCOPE;
         if (strstr(name, "refuse-token")) return W_REF_TOKEN;
         if (strstr(name, "refuse-perm")) return W_REF_PERM;
-        if (strstr(name, "wifi-lab")) return W_WIFI_LAB;
+        if (!strcmp(name, "35-wifi-networks")) return s_networks_expect;
     }
     /* A surface behind an option row has its own contents: the Wi-Fi list is not the options page, and
      * asking it for the options page's rows is asking a page for something it is right not to draw. */

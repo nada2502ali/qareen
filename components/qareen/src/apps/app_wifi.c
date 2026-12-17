@@ -89,11 +89,8 @@ static uint8_t s_mode;   /* 0 options, 1 access point list */
  * that falsified it. */
 /* Q789: the page's own words for the two things the harness expects of it. */
 static const char *const WIFI_SCAN_ROW = "Scan";
-static const char *const WIFI_MODE_PASSIVE = "RX ONLY";
-static const char *mode_chip(void) { return hb_netmgr_joined() ? "STA" : WIFI_MODE_PASSIVE; }
 #ifdef HB_HOST_BUILD
 const char *hb_app_wifi_scan_row(void) { return WIFI_SCAN_ROW; }
-const char *hb_app_wifi_mode_chip(void) { return mode_chip(); }
 #endif
 static uint32_t mode_colour(void) { return hb_netmgr_joined() ? HB_C_OK : HB_C_TXT2; }
 static const char *mode_line(void)
