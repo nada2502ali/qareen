@@ -1,20 +1,27 @@
 # Qareen partition table (8 MB flash) - the Cardputer class.
 #
 # Same shape as the 16 MB and 4 MB tables: A/B (D36) needs two app slots and D59 forbids a single
-# factory partition, so the app pair takes the part. Two slots of 0x3F0000 = 4,128,768 bytes, which is
-# the figure docs/QAREEN-BOARD-FIT-01.md gives for an 8 MB board and the one check_image_fit.py
-# refuses against; the two are compared by check_board_fit_table.py so they cannot drift.
+# factory partition. What is different here is the storage volume: the first 8 MB table filled the
+# part exactly with two 0x3F0000 slots and had nowhere left for one, so a Cardputer flashed with it
+# booted with no volume to mount - no Files app, and "EVIDENCE OFF" on the boot screen every time,
+# because the evidence store opens a case on that volume. An evidence device that cannot keep its
+# evidence is not a device with a caveat, it is the product not working, so the slots are cut to what
+# the image needs instead of to what the part has:
 #
-# What that costs, stated here because it is not obvious from the numbers: at the doc's figure the two
-# slots fill an 8 MB part (0x20000 + 2 x 0x3F0000 = 0x800000 exactly), so there is no storage volume
-# on this class, exactly as there is none on the 4 MB table. A board flashed with this table can run
-# the firmware and cannot write the evidence record to a card-backed FAT partition, which is the same
-# limitation the 4 MB class already carries and the reason the 16 MB class is the one to offer first.
+#   two slots of 0x300000 = 3,145,728 bytes each, against a 1,886,640-byte factory image at v0.5.1,
+#   which leaves 1.26 MB of headroom per slot for growth, and a storage volume of 0x1E0000
+#   (1,966,080 bytes) at 0x620000.
+#
+# The 8 MB figure in docs/QAREEN-BOARD-FIT-01.md is this number and check_image_fit.py refuses an
+# image that does not fit it; the two are compared by check_board_fit_table.py so they cannot drift.
+# The app partitions start at 0x20000 because flash encryption and secure boot both want a 64 KB
+# aligned app offset.
 #
 # name,     type, subtype,  offset,    size,      flags
 nvs,        data, nvs,      0x9000,    0x6000,
 otadata,    data, ota,      0xf000,    0x2000,
 phy_init,   data, phy,      0x11000,   0x1000,
 ds_key,     data, 0x40,     0x12000,   0x1000,
-ota_0,      app,  ota_0,    0x20000,   0x3F0000,
-ota_1,      app,  ota_1,    0x410000,  0x3F0000,
+ota_0,      app,  ota_0,    0x20000,   0x300000,
+ota_1,      app,  ota_1,    0x320000,  0x300000,
+storage,    data, fat,      0x620000,  0x1E0000,  encrypted,

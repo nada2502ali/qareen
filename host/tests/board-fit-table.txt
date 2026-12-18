@@ -1,7 +1,7 @@
 # The board fit table the image-fit gate reads, extracted from docs/QAREEN-BOARD-FIT-01.md.
 # board | flash bytes | vendor app partition bytes | declared or inferred | the vendor table it came from |
 # Qareen's own app partition per flash size (A/B, D36; no factory, D59). The operative number:
-# app 4MB=2031616 8MB=4128768 16MB=6291456
+# app 4MB=2031616 8MB=3145728 16MB=6291456
 # The doc and this file are compared by check_board_fit_table.py on every pair: if they disagree, the gate fails.
 
 S3_supermini_madara | 4194304 | 3932160 | declared | custom_4Mb_full.csv
