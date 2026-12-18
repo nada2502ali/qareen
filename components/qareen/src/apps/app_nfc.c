@@ -62,6 +62,9 @@ static void poll_cb(lv_event_t *e)
     (void)e;
     s_uid[0] = '\0';
     hb_lease_t lease;
+    /* The arbiter's way back: this poll is the only NFC holder, so a live lease in its name before this one is a
+     * poll that ended without giving the radio back. */
+    hb_hal_radio_reclaim("nfc-lab", "an NFC poll of this app ended without giving the radio back");
     if (hb_hal_radio_acquire("nfc-lab", HB_RADIO_NFC, HB_EFFECT_RADIO_RX, 0, &lease) != HB_OK) {
         s_state = NFC_STATE_MUTE;
         snprintf(s_uid, sizeof s_uid, "%s", hb_hal_radio_owner());
@@ -69,7 +72,8 @@ static void poll_cb(lv_event_t *e)
     }
     char uid[40] = "";
     const hb_result_t r = hb_hal_nfc_poll(uid, sizeof uid);
-    hb_hal_radio_release(&lease);
+    bool held = true;
+    hb_hal_radio_give_back(&lease, &held, "nfc-lab");
     if (r == HB_OK) {
         s_state = NFC_STATE_CARD;
         snprintf(s_uid, sizeof s_uid, "%s", uid);

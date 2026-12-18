@@ -267,6 +267,81 @@ hb_result_t hb_hal_radio_release(const hb_lease_t *lease)
     return r;
 }
 
+/* Caller holds the lock. Every lease this owner holds goes back, and the answer is how many did. A holder can
+ * hold more than one - a join made while the access point is up nests a second slot for the same owner and mode
+ * - and a stop that spent only the first left the rest with no caller left to release them (audit item 3). */
+static uint32_t release_owner_locked(const char *owner)
+{
+    uint32_t n = 0;
+    for (uint32_t i = 0; i < HB_LEASE_SLOTS; i++) {
+        if (!s_slots[i].live || strcmp(s_slots[i].owner, owner) != 0) continue;
+        s_slots[i].live = false;
+        n++;
+    }
+    if (n && live_count() == 0) {
+        s_mode = HB_RADIO_IDLE;
+        blind_close_all();
+    }
+    return n;
+}
+
+uint32_t hb_hal_radio_release_owner(const char *owner)
+{
+    if (!owner || !owner[0]) return 0;
+    lock_init();
+    if (xSemaphoreTake(s_lock, pdMS_TO_TICKS(50)) != pdTRUE) {
+        if (xSemaphoreTake(s_lock, pdMS_TO_TICKS(50)) != pdTRUE) {
+            HB_LOGE("radio", "release: lock busy, %s keeps every lease it holds", owner);
+            return 0;
+        }
+    }
+    const uint32_t n = release_owner_locked(owner);
+    xSemaphoreGive(s_lock);
+    if (n) HB_LOGI("radio", "%s gave back %lu lease%s", owner, (unsigned long)n, n == 1 ? "" : "s");
+    return n;
+}
+
+/* The way back for a lease nobody can give back: the worker that took it is gone, so the slot would hold the
+ * radio until a reboot, and the next run of the same app would nest a second slot on top of it and succeed -
+ * which is exactly how a leaked slot stays hidden until all eight are gone (the audit's reclaimer). Counted
+ * apart from a release, because the holder did not release it, and apart from a forgery, because nothing was
+ * presented that this arbiter did not grant. */
+uint32_t hb_hal_radio_reclaim(const char *owner, const char *why)
+{
+    if (!owner || !owner[0]) return 0;
+    lock_init();
+    if (xSemaphoreTake(s_lock, pdMS_TO_TICKS(50)) != pdTRUE) {
+        if (xSemaphoreTake(s_lock, pdMS_TO_TICKS(50)) != pdTRUE) {
+            HB_LOGE("radio", "reclaim: lock busy, %s keeps the leases it holds", owner);
+            return 0;
+        }
+    }
+    const uint32_t n = release_owner_locked(owner);
+    xSemaphoreGive(s_lock);
+    if (n) {
+        HB_LOGW("radio", "%s held %lu lease%s nothing could give back (%s): reclaimed",
+                owner, (unsigned long)n, n == 1 ? "" : "s", why && why[0] ? why : "-");
+    }
+    return n;
+}
+
+hb_result_t hb_hal_radio_give_back(hb_lease_t *lease, bool *held, const char *who)
+{
+    if (!lease || !held) return HB_ERR_ARG;
+    const hb_result_t r = hb_hal_radio_release(lease);
+    if (r == HB_OK) {
+        *held = false;
+        return HB_OK;
+    }
+    /* The arbiter would not take it back, so the radio is still held and the app has to keep saying so. The old
+     * shape cleared the app's flag whatever the answer was, which is the one place a stuck lease could have been
+     * noticed and was not (audit item 4). */
+    *held = true;
+    HB_LOGE("radio", "%s could not give the radio back (%s): it stays held",
+            who && who[0] ? who : "?", hb_result_name(r));
+    return r;
+}
+
 void hb_hal_radio_kill(const char *reason)
 {
     lock_init();
@@ -424,9 +499,10 @@ static bool owner_holds(const char *owner)
     return h && strcmp(h->owner, owner) == 0;
 }
 
-hb_result_t hb_hal_radio_wifi_mode(const char *owner, int wifi_mode)
+hb_result_t hb_hal_radio_wifi_mode(const char *owner, int wifi_mode, hb_lease_t *out)
 {
-    if (!owner) return HB_ERR_ARG;
+    if (!owner || !out) return HB_ERR_ARG;
+    *out = HB_LEASE_NONE;
     hb_lease_t lease;
     const hb_result_t a = hb_hal_radio_acquire(owner, HB_RADIO_WIFI, HB_EFFECT_RADIO_RX, 0, &lease);
     if (a != HB_OK) return a;
@@ -434,6 +510,7 @@ hb_result_t hb_hal_radio_wifi_mode(const char *owner, int wifi_mode)
         hb_hal_radio_release(&lease);
         return HB_ERR;
     }
+    *out = lease;
     return HB_OK;
 }
 
@@ -453,13 +530,10 @@ hb_result_t hb_hal_radio_wifi_stop(const char *owner)
 {
     if (!owner_holds(owner)) return HB_ERR_BUSY;
     esp_wifi_stop();
-    /* The stop is the holder's, so its lease is the one to spend. The holder is the
-     * only live lease by construction, so releasing it here is the same act. */
-    lease_slot_t *h = first_live();
-    if (h) {
-        hb_lease_t lease = { h->gen, (uint16_t)(h - s_slots), (uint16_t)(h->tag & 0xFFFFu) };
-        hb_hal_radio_release(&lease);
-    }
+    /* The driver stops here and the leases are the holder's own bookkeeping, given back with
+     * hb_hal_radio_release_owner(). This function used to guess: it released the first live slot, on the premise
+     * that the holder was the only live lease by construction - which a join made while the access point was up
+     * made false, and the second slot was then left with no caller able to release it (audit item 3). */
     return HB_OK;
 }
 #endif  // !HB_HOST_BUILD

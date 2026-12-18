@@ -50,6 +50,8 @@ static void csi_cb(const int8_t *buf, uint16_t len, int8_t rssi)
 static hb_result_t start_csi(void)
 {
     if (s_running) return HB_OK;
+    /* The arbiter's way back, as on the defense page. */
+    hb_hal_radio_reclaim("csi", "a capture run of this app ended without giving the radio back");
     const hb_result_t ar = hb_hal_radio_acquire("csi", HB_RADIO_MONITOR, HB_EFFECT_RADIO_RX, 0, &s_lease);
     if (ar != HB_OK) {
         /* Q777: same as the defense page - a refusal has no holder, so it is reported in the gate's words. */
@@ -60,7 +62,7 @@ static hb_result_t start_csi(void)
     }
     s_held = true;
     if (hb_hal_wifi_csi("csi", true, csi_cb) != HB_OK) {
-        if (s_held) { hb_hal_radio_release(&s_lease); s_held = false; }
+        if (s_held) hb_hal_radio_give_back(&s_lease, &s_held, "csi");
         return hb_app_refuse("the channel-state interface, which would not open");
     }
     s_pkts = 0;
@@ -83,7 +85,7 @@ static void stop_csi(void)
 {
     if (!s_running) return;
     hb_hal_wifi_csi("csi", false, NULL);
-    if (s_held) { hb_hal_radio_release(&s_lease); s_held = false; }
+    if (s_held) hb_hal_radio_give_back(&s_lease, &s_held, "csi");
     s_running = false;
 }
 

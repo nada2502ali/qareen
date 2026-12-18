@@ -62,7 +62,14 @@ hb_cap_t hb_hal_wifi_state(void) { return HB_CAP_READY; }
 // The radio arbiter is the device's own hb_radio.c, compiled into the harness. A
 // stubbed "always OK" arbiter made the lifecycle scene's radio assertions vacuous,
 // and a capture arbiter that exists only on the device cannot be tested at all.
-hb_result_t hb_hal_radio_wifi_mode(const char *o, int m) { (void)o; (void)m; return HB_OK; }
+/* The mode call hands back the lease it was granted (18 Dec audit, item 1). This HAL has no driver, so it grants
+ * none: the harness's netmgr is a stub, and nothing in the harness asks this for a lease. */
+hb_result_t hb_hal_radio_wifi_mode(const char *o, int m, hb_lease_t *out)
+{
+    (void)o; (void)m;
+    if (out) *out = HB_LEASE_NONE;
+    return HB_OK;
+}
 hb_result_t hb_hal_radio_wifi_start(const char *o) { (void)o; return HB_OK; }
 hb_result_t hb_hal_radio_wifi_stop(const char *o) { (void)o; return HB_OK; }
 /* Q853: a scan has to have run before the fixture answers with anything. A stub that hands back six access points

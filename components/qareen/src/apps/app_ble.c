@@ -48,6 +48,9 @@ static void work(void *arg)
 {
     (void)arg;
     s_completed = false;
+    /* The arbiter's way back, as in app_wifi: a live lease in this app's name here is a previous run's, and
+     * nesting a new slot on top of it is how a leak stays hidden. */
+    hb_hal_radio_reclaim("ble-lab", "a scan of this app ended without giving the radio back");
     const hb_result_t acquired = hb_hal_radio_acquire("ble-lab", HB_RADIO_BLE, HB_EFFECT_RADIO_RX, 0, &s_lease);
     if (acquired != HB_OK) {
         s_scan_refusal = acquired == HB_ERR_PERM
@@ -61,7 +64,8 @@ static void work(void *arg)
     s_held = true;
     size_t n = 0;
     const hb_result_t scanned = hb_hal_ble_scan(8000, &n);
-    if (s_held) { hb_hal_radio_release(&s_lease); s_held = false; }
+    /* The answer is read: a release the arbiter refuses leaves s_held true (audit item 4). */
+    if (s_held) hb_hal_radio_give_back(&s_lease, &s_held, "ble-lab");
     s_last_ms = lv_tick_elaps(s_started_ms);
     s_ran_once = scanned == HB_OK;
     if (!s_ran_once) s_scan_refusal = "Scan failed";

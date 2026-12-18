@@ -13,6 +13,11 @@
 
 static char s_ssid[24], s_pass[20], s_token[20];
 static bool s_ap, s_joined, s_xfer, s_wifi_ok;
+/* The audit of 18 Dec, item 1: the mode call takes a lease and used to throw the handle away, so nothing in this
+ * file could give it back and a successful join held the radio for the rest of the boot. The access point keeps
+ * its lease for as long as it is serving; the join is an operation and gives its lease back when the association
+ * has been asked for. */
+static hb_lease_t s_ap_lease;
 static char s_ip[16] = "--";
 
 static void gen_hex(char *out, size_t bytes, const char *alphabet)
@@ -97,20 +102,25 @@ hb_result_t hb_netmgr_ap_start(void)
                        "the point they are minted) - restart the device");
         return HB_ERR_STATE;
     }
-    if (hb_hal_radio_wifi_mode("netmgr", WIFI_MODE_APSTA) != HB_OK) {
+    const hb_result_t mr = hb_hal_radio_wifi_mode("netmgr", WIFI_MODE_APSTA, &s_ap_lease);
+    if (mr != HB_OK) {
         HB_LOGE("net", "AP refused: the radio is held by %s", hb_hal_radio_owner());
         return HB_ERR_BUSY;
     }
     /* A failed configuration write after a successful acquire leaves the radio held by
      * an AP that never started, so the acquire is given back on this path (Q105). */
+    bool held = true;
     if (hb_hal_wifi_ap_config(s_ssid, s_pass, 6, 1) != HB_OK) {
-        hb_hal_radio_wifi_stop("netmgr");
+        hb_hal_radio_give_back(&s_ap_lease, &held, "netmgr");
         return HB_ERR;
     }
     /* The driver is already started when the HAL initialised it, and starting it
-     * again reports ESP_ERR_WIFI_STATE, which is not a failure here. */
+     * again reports ESP_ERR_WIFI_STATE, which is not a failure here. A start that
+     * fails is a lease given back: this path used to return with the radio still
+     * held by an access point that never came up (audit item 2). */
     if (hb_hal_radio_wifi_start("netmgr") != HB_OK) {
         HB_LOGE("net", "AP start failed: the radio is not ours to start");
+        hb_hal_radio_give_back(&s_ap_lease, &held, "netmgr");
         return HB_ERR;
     }
     s_ap = true;
@@ -121,7 +131,11 @@ hb_result_t hb_netmgr_ap_start(void)
 void hb_netmgr_ap_stop(void)
 {
     if (!s_ap) return;
+    /* Every lease this owner holds, not the first live slot: a join made while the access point was up nests a
+     * second one, and a stop that spent one of two left the other with no caller left to release it (audit
+     * item 3). The driver stop is the arbiter's own call, which is where the same rule lives. */
     hb_hal_radio_wifi_stop("netmgr");
+    hb_hal_radio_release_owner("netmgr");
     s_ap = false;
     HB_LOGI("net", "management AP down");
 }
@@ -161,17 +175,27 @@ hb_result_t hb_netmgr_join(const char *ssid, const char *pass)
 hb_result_t hb_netmgr_join_bssid(const char *ssid, const char *pass, const uint8_t bssid[6])
 {
     if (!ssid || !ssid[0]) return HB_ERR_ARG;
-    if (hb_hal_radio_wifi_mode("netmgr", s_ap ? WIFI_MODE_APSTA : WIFI_MODE_STA) != HB_OK) {
+    hb_lease_t lease;
+    if (hb_hal_radio_wifi_mode("netmgr", s_ap ? WIFI_MODE_APSTA : WIFI_MODE_STA, &lease) != HB_OK) {
         HB_LOGW("net", "join refused: the radio is held by %s", hb_hal_radio_owner());
         return HB_ERR_BUSY;
     }
+    /* Every path out of this function gives the lease back: the join is an operation, not a hold. It used to
+     * return on the successful path with the lease still in the arbiter and no handle anywhere in the tree, so
+     * every later radio use was refused until the device was rebooted (audit item 1); and the two failure paths
+     * returned without giving it back at all (audit item 2). */
+    bool held = true;
     /* Same reason as the AP path: a failed configuration write must not leave the radio
      * held by a join that never happened (Q105). */
     if (hb_hal_wifi_sta_config(ssid, pass, bssid) != HB_OK) {
-        hb_hal_radio_wifi_stop("netmgr");
+        hb_hal_radio_give_back(&lease, &held, "netmgr");
         return HB_ERR;
     }
-    if (hb_hal_radio_wifi_start("netmgr") != HB_OK) return HB_ERR;
+    if (hb_hal_radio_wifi_start("netmgr") != HB_OK) {
+        hb_hal_radio_give_back(&lease, &held, "netmgr");
+        return HB_ERR;
+    }
+    hb_hal_radio_give_back(&lease, &held, "netmgr");
     hb_config_set_str("sta_ssid", ssid);
     s_joined = true;
     HB_LOGI("net", "joining %s (%02x:%02x:%02x:%02x:%02x:%02x)", ssid,

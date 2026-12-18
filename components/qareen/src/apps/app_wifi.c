@@ -195,6 +195,11 @@ static void work(void *arg)
 {
     (void)arg;
     s_completed = false;
+    /* The audit of 18 Dec: the arbiter's way back. A lease in this app's name that is still live here belongs to a
+     * run that is over - this worker has not asked for one yet, and a second worker of this app cannot exist
+     * because hb_task_start refuses while the first is running. Without this the next run nested a second slot on
+     * top of the leaked one and succeeded, which is how a leaked lease hides until all eight are gone. */
+    hb_hal_radio_reclaim("wifi-lab", "a scan of this app ended without giving the radio back");
     const hb_result_t ar = hb_hal_radio_acquire("wifi-lab", HB_RADIO_SCAN, HB_EFFECT_RADIO_RX, 0, &s_lease);
     if (ar != HB_OK) {
         /* Q777: every failure was reported as "radio busy" with the owner's name - and a gate refusal has no owner, so
@@ -241,7 +246,9 @@ static void work(void *arg)
     /* The worker is the only releaser. The stop button used to release the lease from the UI thread
      * while this function was still inside the scan, and clear the busy flag so a second scan could
      * start over the first: two owners of one lease, which is the shape Q407 was about. */
-    if (s_held) { hb_hal_radio_release(&s_lease); s_held = false; }
+    /* The answer is read now: a release the arbiter would not take back leaves s_held true, so the page cannot
+     * say this scan let go of a radio the arbiter still has (audit item 4). */
+    if (s_held) hb_hal_radio_give_back(&s_lease, &s_held, "wifi-lab");
     s_stopping = false;
     s_dirty = true;
     s_busy = false;

@@ -148,6 +148,23 @@ typedef struct {
 hb_result_t hb_hal_radio_acquire(const char *owner, hb_radio_mode_t mode, hb_effect_t effect,
                                  uint32_t target_ip_be, hb_lease_t *out);
 hb_result_t hb_hal_radio_release(const hb_lease_t *lease);
+/* The 18 Dec audit, items 1-4. Three calls, one rule each, and the rule is that the arbiter's own bookkeeping
+ * must always be able to reach zero again without a reboot.
+ *
+ * hb_hal_radio_give_back() is the one way an app returns a radio it took. It answers what the arbiter answered,
+ * and it leaves *held true when the arbiter would not take the lease back - a release that failed was discarded
+ * at every call site and the app went on believing it had let go of a radio the arbiter still had.
+ *
+ * hb_hal_radio_release_owner() is a holder's own act: every lease that owner holds goes back, not whichever slot
+ * happens to be first. A join made while the access point is up nests a second lease, and a stop that spent one
+ * of two left the other with no caller left to release it.
+ *
+ * hb_hal_radio_reclaim() is the way back for a lease whose worker is gone. It is not a release by the holder -
+ * the holder does not exist - so it is counted apart from both a release and a forgery, and it logs the reason
+ * it was given. */
+hb_result_t hb_hal_radio_give_back(hb_lease_t *lease, bool *held, const char *who);
+uint32_t hb_hal_radio_release_owner(const char *owner);
+uint32_t hb_hal_radio_reclaim(const char *owner, const char *why);
 
 /* The kill switch outranks every lease: it bumps the generation, so every lease held
  * anywhere in the tree is stale at once, drops the radio and the capture to idle and
@@ -231,7 +248,10 @@ hb_result_t hb_hal_pin_claim_role(hb_pin_role_t role, const char *owner, int *pi
 hb_result_t hb_hal_pin_release_role(hb_pin_role_t role, const char *owner);
 bool hb_hal_pin_role_exists(hb_pin_role_t role);
 
-hb_result_t hb_hal_radio_wifi_mode(const char *owner, int wifi_mode);
+/* The mode call takes a lease and hands it back, because the code that took it is the only code that knows when
+ * the work it took it for is over. It used to throw the handle away, so nothing could give the lease back and a
+ * successful join held the radio for the rest of the boot. */
+hb_result_t hb_hal_radio_wifi_mode(const char *owner, int wifi_mode, hb_lease_t *out);
 hb_result_t hb_hal_radio_wifi_start(const char *owner);
 hb_result_t hb_hal_radio_wifi_stop(const char *owner);
 hb_result_t hb_hal_wifi_scan(uint32_t timeout_ms, size_t *count);

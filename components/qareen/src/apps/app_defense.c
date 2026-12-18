@@ -155,6 +155,9 @@ static void frame_cb(const uint8_t *f, int len, int8_t rssi)
 static hb_result_t start_monitor(void)
 {
     if (s_monitoring) return HB_OK;
+    /* The arbiter's way back: a lease in this app's name before this start asked for one belongs to a run that is
+     * over, and leaving it would make the next acquire nest a slot on top of it. */
+    hb_hal_radio_reclaim("defense", "a monitor run of this app ended without giving the radio back");
     const hb_result_t ar = hb_hal_radio_acquire("defense", HB_RADIO_MONITOR, HB_EFFECT_RADIO_RX, 0, &s_lease);
     if (ar != HB_OK) {
         /* Q777: every failure was reported as "the radio, held by <nobody>" - a gate refusal has no holder, so the page
@@ -181,7 +184,7 @@ static hb_result_t start_monitor(void)
     s_idle_polls = 0;
     s_held = true;
     if (hb_hal_wifi_promiscuous("defense", true, frame_cb) != HB_OK) {
-        if (s_held) { hb_hal_radio_release(&s_lease); s_held = false; }
+        if (s_held) hb_hal_radio_give_back(&s_lease, &s_held, "defense");
         return hb_app_refuse("the monitor interface, which would not go into promiscuous mode");
     }
     s_monitoring = true;
@@ -193,7 +196,7 @@ static void stop_monitor(void)
 {
     if (!s_monitoring) return;
     hb_hal_wifi_promiscuous("defense", false, NULL);
-    if (s_held) { hb_hal_radio_release(&s_lease); s_held = false; }
+    if (s_held) hb_hal_radio_give_back(&s_lease, &s_held, "defense");
     s_monitoring = false;
 }
 

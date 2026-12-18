@@ -132,6 +132,50 @@ int main(void)
     check("the first window was not touched by the boot close",
           hb_hal_radio_blind_get(0, &w) && !w.unknown_end && w.end_ms == 9000);
 
+    /* ---- the 18 Dec audit, items 3 and 4 and the reclaimer ----------------------------------------
+     * Item 3: a stop gave back one lease of two. A join made while the access point is up nests a second slot for
+     * the same owner and mode, and hb_hal_radio_wifi_stop spent only the first - so the second was left with no
+     * caller able to release it. The rule is now "every lease this owner holds", and it is the same sweep the
+     * reclaimer uses.
+     *
+     * Item 4: both apps dropped the release's answer and cleared their own flag anyway, so the app believed it had
+     * let go of a radio the arbiter still had. hb_hal_radio_give_back() is the one way an app gives a lease back,
+     * and the flag it is given stays up when the arbiter refuses. */
+    hb_hal_radio_rearm();
+    hb_lease_t one = HB_LEASE_NONE, two = HB_LEASE_NONE;
+    check("a nested acquire by one owner is granted",
+          hb_hal_radio_acquire("netmgr", HB_RADIO_WIFI, HB_EFFECT_RADIO_RX, 0, &one) == HB_OK &&
+          hb_hal_radio_acquire("netmgr", HB_RADIO_WIFI, HB_EFFECT_RADIO_RX, 0, &two) == HB_OK);
+    check("and the arbiter holds both", hb_hal_radio_release_owner("netmgr") == 2);
+    check("so the radio is free again", hb_hal_radio_owner()[0] == 0 && hb_hal_radio_mode() == HB_RADIO_IDLE);
+    check("and a second stop has nothing left to give back", hb_hal_radio_release_owner("netmgr") == 0);
+
+    /* A release the arbiter refuses leaves the app's own flag up: this is the answer that used to be discarded. */
+    check("a lease is granted", hb_hal_radio_acquire("wifi-lab", HB_RADIO_SCAN, HB_EFFECT_RADIO_RX, 0, &one) == HB_OK);
+    bool held = true;
+    check("giving it back once works", hb_hal_radio_give_back(&one, &held, "wifi-lab") == HB_OK && !held);
+    check("giving the spent lease back again is refused",
+          hb_hal_radio_give_back(&one, &held, "wifi-lab") == HB_ERR_BUSY);
+    check("and the app is told it still holds a radio it does not", held);
+
+    /* The reclaimer: a lease in an owner's name whose worker is gone is freed, counted apart from a forgery, and
+     * logged with the reason it was given. Without it the next run of the same app nested a slot on top of the
+     * leaked one and succeeded, so the leak stayed invisible until all eight slots were gone. */
+    const uint32_t before_forgeries = hb_hal_radio_forgeries();
+    check("an app leaks a lease", hb_hal_radio_acquire("ble-lab", HB_RADIO_BLE, HB_EFFECT_RADIO_RX, 0, &one) == HB_OK);
+    check("another app holds the radio, so the leak is not visible from a refusal alone",
+          hb_hal_radio_owner() != NULL && strcmp(hb_hal_radio_owner(), "ble-lab") == 0);
+    check("the next run reclaims its own name", hb_hal_radio_reclaim("ble-lab", "the scan that took it is gone") == 1);
+    check("and the radio is free", hb_hal_radio_owner()[0] == 0);
+    check("and it is not counted as a forgery", hb_hal_radio_forgeries() == before_forgeries);
+    check("a reclaim of a name that holds nothing frees nothing",
+          hb_hal_radio_reclaim("ble-lab", "nothing to reclaim") == 0);
+    check("and it does not touch another owner's lease",
+          hb_hal_radio_acquire("csi", HB_RADIO_MONITOR, HB_EFFECT_RADIO_RX, 0, &two) == HB_OK &&
+          hb_hal_radio_reclaim("ble-lab", "not csi") == 0 &&
+          strcmp(hb_hal_radio_owner(), "csi") == 0);
+    check("the untouched lease still releases", hb_hal_radio_release(&two) == HB_OK);
+
     printf("%d passed, %d failed\n", s_pass, s_fail);
     return s_fail ? 1 : 0;
 }
