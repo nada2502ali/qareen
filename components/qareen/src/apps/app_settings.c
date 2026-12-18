@@ -32,7 +32,11 @@ static void refresh(void)
     hb_sheet_row_static(s_body, "Applies to", NULL, "every app", HB_C_WARN, false);
     /* The motion state is the head's chip and the action row's value, so it does not get a status row of its own - the
      * rule the logs page settled: on a panel that shows five rows, a third statement of one fact spends a slot. */
-    hb_sheet_row_static(s_body, "Theme", NULL, "specification 12.2", HB_C_TXT2, false);
+    /* 2026-12-18: the owner kept the row and gave it a value instead of a document reference. "specification 12.2"
+     * was a note to us - a section of the design document - and it read as a theme name to the person holding
+     * the device. The theme is monochrome at 12.2, which is what the row now says (docs/DECISIONS.md, 2026-12-11,
+     * kept the row only if it had a real value; this is that value). */
+    hb_sheet_row_static(s_body, "Theme", NULL, "monochrome, 12.2", HB_C_TXT2, false);
 }
 
 static void motion_cb(lv_event_t *e)
@@ -54,8 +58,19 @@ static void page_fill(void)
     const int16_t foot_y = (int16_t)(H - foot_h);
 
     hb_sheet_page_t pg;
-    hb_sheet_page_begin(&pg, s_parent, "QAREEN > SYSTEM > PREFERENCES", "PREFERENCES",
-                        hb_config_get_i32("motion", 1) ? "FULL MOTION" : "REDUCED MOTION");
+    /* 2026-12-18: the owner's copy decision. The page is the device's settings, and the header says so; "PREFERENCES"
+     * named a category of the app's own making and left the two words the page is reached by ("settings") off the
+     * screen that carries them. The action row below was already "ALL SETTINGS"; the header was the half that disagreed
+     * with it. */
+    /* The head's chip and its title share one line's width, and "DEVICE SETTINGS" is 92 px at the title face: with
+     * "FULL MOTION" (51 px) beside it the title's box is 80 px on a 170 px panel, so the title wrapped to a second
+     * line and the box cut it - the frame read "DEVICE" and stopped. The chip is a state, not a name, and the MOTION
+     * row below spells the state out in full; on a narrow panel it keeps the word and gives up the noun. Measured on
+     * t-embed-cc1101: box 113 px for a 92 px title. */
+    const bool narrow = W < 220;
+    const bool motion = hb_config_get_i32("motion", 1) != 0;
+    const char *pos = motion ? (narrow ? "FULL" : "FULL MOTION") : (narrow ? "REDUCED" : "REDUCED MOTION");
+    hb_sheet_page_begin(&pg, s_parent, "QAREEN > SYSTEM > DEVICE SETTINGS", "DEVICE SETTINGS", pos);
     s_page = pg.page;
     s_body = pg.body;
     refresh();
@@ -65,7 +80,6 @@ static void page_fill(void)
                                    hb_config_get_i32("motion", 1) ? "FULL - PRESS TO REDUCE" : "REDUCED - PRESS FOR FULL",
                                    HB_C_BLUE, true);
         if (m) { lv_obj_add_flag(m, LV_OBJ_FLAG_CLICKABLE); lv_obj_add_event_cb(m, motion_cb, LV_EVENT_CLICKED, NULL); }
-        const bool narrow = W < 220;
         lv_obj_t *o = hb_sheet_row(s_body, "ALL SETTINGS", "The device's own settings page",
                                    narrow ? "OPEN" : "OPEN", HB_C_CYAN, true);
         if (o) { lv_obj_add_flag(o, LV_OBJ_FLAG_CLICKABLE); lv_obj_add_event_cb(o, open_cb, LV_EVENT_CLICKED, NULL); }
