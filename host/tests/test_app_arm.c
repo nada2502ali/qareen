@@ -62,6 +62,10 @@ int64_t esp_timer_get_time(void) { return 0; }
 
 static int s_starts, s_starts_plain, s_starts_scoped;
 static hb_result_t start(void) { s_starts++; return HB_OK; }
+/* An app whose start hook refuses, which is what a radio held by another app looks like from the manager. */
+static int s_starts_refused;
+static hb_result_t s_refused_result = HB_ERR_BUSY;
+static hb_result_t start_refused(void) { s_starts_refused++; return s_refused_result; }
 static hb_result_t start_plain(void) { s_starts_plain++; return HB_OK; }
 static hb_result_t start_scoped(void) { s_starts_scoped++; return HB_OK; }
 static void stop(void) { }
@@ -71,6 +75,12 @@ static const hb_app_t s_gated = {
     .id = "test-gated", .name = "Gated", .summary = "", .cat = (hb_app_cat_t)0,
     .perms = 0, .needs_scope = false, .needs_confirm = true, .icon = "",
     .start = start, .stop = stop, .tick = NULL, .view = NULL,
+};
+/* And one that asks for confirmation and then refuses to start. */
+static const hb_app_t s_refusing = {
+    .id = "test-refusing", .name = "Refusing", .summary = "", .cat = (hb_app_cat_t)0,
+    .perms = 0, .needs_scope = false, .needs_confirm = true, .icon = "",
+    .start = start_refused, .stop = stop, .tick = NULL, .view = NULL,
 };
 /* And one that does not, so a rule that armed everything would be visible here. */
 static const hb_app_t s_plain = {
@@ -138,6 +148,16 @@ int main(void)
     hb_app_stop("test-gated");
     check("a stop disarms", !hb_app_is_armed("test-gated"));
     check("so the next launch is refused again", hb_app_launch("test-gated") == HB_ERR_STATE);
+
+    /* 4c. The 18 Dec audit, item 15: a start that refused for a reason the operator can act on keeps the arm, and the
+     * run that finally starts is the one that spends it. The old order cleared the arm before the hook ran. */
+    check("the refusing app registers", hb_app_register(&s_refusing) == HB_OK);
+    check("it can be armed", hb_app_arm("test-refusing") == HB_OK && hb_app_is_armed("test-refusing"));
+    check("a start that refuses says so", hb_app_launch("test-refusing") == HB_ERR_BUSY && s_starts_refused == 1);
+    check("and the arm survives it, because nothing started", hb_app_is_armed("test-refusing"));
+    s_refused_result = HB_OK;
+    check("the second attempt starts without arming again", hb_app_launch("test-refusing") == HB_OK);
+    check("and that launch is the one that spends the arm", !hb_app_is_armed("test-refusing"));
 
     /* 4b. And so does the scope ending: the confirmation was given for that scope. */
     hb_app_arm("test-gated");

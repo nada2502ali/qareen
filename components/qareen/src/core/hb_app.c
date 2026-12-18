@@ -120,7 +120,13 @@ hb_result_t hb_app_launch(const char *id)
         HB_LOGW("app", "%s denied: not armed", id);
         return HB_ERR_STATE;
     }
-    s->armed = false;   // a confirmation covers one launch
+    /* The 18 Dec audit, item 15: this cleared the confirmation before the start hook ran, so a launch the hook then
+     * refused (a busy radio, a page that would not open) spent an arm for a run that never happened, and the operator
+     * had to arm again for the same attempt. The arm is spent by a run, and a run begins when the hook returns HB_OK;
+     * the clear is below it. Which failures keep the arm, and which spend it, is the whole of the rule:
+     *   keep  - a gate, permission or unarmed refusal above (they return before this line), and a start hook that
+     *           returned anything but HB_OK, because the operator is still standing there and nothing started;
+     *   spend - a launch that started (below), hb_app_stop(), and hb_app_disarm_all(), which is the session ending. */
 
     // An offensive action is only reachable with a recorded authorisation. The
     // scope, the app and the confirmation go into the evidence trail before the
@@ -190,6 +196,7 @@ hb_result_t hb_app_launch(const char *id)
         }
     }
     s_refusal[0] = 0;
+    s->armed = false;   // the run this confirmation was given for, and only that run, spends it
     s->state = HB_APP_RUNNING;
     HB_LOGI("app", "%s started", id);
     return HB_OK;
