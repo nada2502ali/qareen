@@ -110,6 +110,34 @@ int main(void)
     check("a second launch of a running app says so rather than starting it again",
           hb_app_launch("test-ok") == HB_ERR_STATE && s_starts == 1);
 
+    /* The 18 Dec audit, item 19: a duplicate id and a full table both answered out of memory, and the sentence said
+     * so. A duplicate is a registration written twice; a full table is a build with more apps than the table holds.
+     * Two faults, two codes, and each sentence is the one that repairs it. */
+    check("registering an id twice is wrong state, not out of memory",
+          hb_app_register(&working) == HB_ERR_STATE);
+
+    {
+        static hb_app_t many[HB_MAX_APPS];
+        static char ids[HB_MAX_APPS][10];
+        int filled = 0;
+        hb_result_t last = HB_OK;
+        for (int i = 0; i < HB_MAX_APPS; i++) {
+            snprintf(ids[i], sizeof ids[i], "fill-%d", i);
+            many[i] = working;
+            many[i].id = ids[i];
+            many[i].start = NULL;
+            last = hb_app_register(&many[i]);
+            if (last != HB_OK) break;
+            filled++;
+        }
+        check("the table fills to its declared size and then says out of memory", last == HB_ERR_NOMEM);
+        check("and it took the apps it had room for", filled > 0 && hb_app_count() == HB_MAX_APPS);
+        /* The fault item 19 names: with the table full, a duplicate id took the out-of-memory branch first, so the
+         * operator was told the table was full when the real answer was that this app was already registered. */
+        check("a duplicate on a full table is still wrong state, not out of memory",
+              hb_app_register(&working) == HB_ERR_STATE);
+    }
+
     printf("test_app_start: %d checks, %d failures\n", s_pass + s_fail, s_fail);
     return s_fail ? 1 : 0;
 }

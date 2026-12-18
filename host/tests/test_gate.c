@@ -252,9 +252,11 @@ int main(void)
     expect("scoped app without any bit", hb_gate_eval(HB_EFFECT_SCOPED_APP, &in), HB_GATE_ALLOW);
 
     // Missing or impossible inputs never pass.
-    expect("no inputs", hb_gate_eval(HB_EFFECT_SCOPED_APP, NULL), HB_GATE_REFUSED_PERM);
+    /* Item 18 of the 18 Dec audit: these two are programming errors, not permissions, and the permission sentence
+     * sends an operator to a screen that cannot fix either. */
+    expect("no inputs", hb_gate_eval(HB_EFFECT_SCOPED_APP, NULL), HB_GATE_REFUSED_PROGRAM);
     in = full();
-    expect("effect out of range", hb_gate_eval(HB_EFFECT__COUNT, &in), HB_GATE_REFUSED_PERM);
+    expect("effect out of range", hb_gate_eval(HB_EFFECT__COUNT, &in), HB_GATE_REFUSED_PROGRAM);
 
     // A board flashed from source has no manifest. Q732: an absent manifest is refused on the same line as a
     // manifest that could not be read - "there is nothing to check" is not safer than "I could not check it", and

@@ -117,6 +117,10 @@ typedef enum {
      * and for the effects whose record IS the engagement's product, the unrecorded one has
      * to be refused rather than announced. */
     HB_GATE_REFUSED_UNRECORDED,
+    /* The 18 Dec audit, item 18: a null input and an effect id outside this build's enum are programming errors, and
+     * they were answered with the permission decision - whose sentence sends the operator to a screen that cannot
+     * help them. Appended, so no existing decision changes value. */
+    HB_GATE_REFUSED_PROGRAM,
 } hb_gate_decision_t;
 
 typedef struct {
@@ -313,6 +317,7 @@ static inline const char *hb_gate_decision_short(hb_gate_decision_t d)
     case HB_GATE_REFUSED_PERM:     return "no permission";
     case HB_GATE_REFUSED_AUTHORITY: return "wrong authority";
     case HB_GATE_REFUSED_UNRECORDED: return "not recorded";
+    case HB_GATE_REFUSED_PROGRAM:   return "bad effect id";
     default:                       return "refused";
     }
 }
@@ -330,6 +335,7 @@ static inline const char *hb_gate_decision_name(hb_gate_decision_t d)
     case HB_GATE_REFUSED_PERM:     return "refused: capability not granted - grant it in Settings > Permissions";
     case HB_GATE_REFUSED_AUTHORITY: return "refused: this effect does not accept that authority";
     case HB_GATE_REFUSED_UNRECORDED: return "refused: the authorisation could not be recorded";
+    case HB_GATE_REFUSED_PROGRAM:  return "refused: this build has no such effect - a programming error, not a permission";
     default:                       return "refused";
     }
 }
@@ -341,8 +347,8 @@ static inline const char *hb_gate_decision_name(hb_gate_decision_t d)
 // line a property of the build rather than of the operator's discipline.
 static inline hb_gate_decision_t hb_gate_eval(hb_effect_t e, const hb_gate_inputs_t *in)
 {
-    if (!in) return HB_GATE_REFUSED_PERM;
-    if ((unsigned)e >= (unsigned)HB_EFFECT__COUNT) return HB_GATE_REFUSED_PERM;
+    if (!in) return HB_GATE_REFUSED_PROGRAM;
+    if ((unsigned)e >= (unsigned)HB_EFFECT__COUNT) return HB_GATE_REFUSED_PROGRAM;
 
     const char *cid = hb_gate_effect_claim(e);
     const hb_claim_t *cl = cid ? hb_claim_by_id(cid) : NULL;

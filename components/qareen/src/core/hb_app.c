@@ -26,9 +26,15 @@ static uint32_t s_crashes;
 
 hb_result_t hb_app_register(const hb_app_t *app)
 {
-    if (!app || !app->id || s_count >= HB_MAX_APPS) return HB_ERR_NOMEM;
+    /* The 18 Dec audit, item 19: a duplicate id and a full table both answered out of memory, and the sentence said
+     * so. They are different faults with different repairs - one is a registration written twice, the other is a
+     * build with more apps than the table holds - so a duplicate is wrong state. */
+    if (!app || !app->id) return HB_ERR_ARG;
+    /* The duplicate is looked for first, on purpose: a full table is where the old order sent a duplicate to the
+     * out-of-memory branch, so the one case that names the defect is the one a capacity check ahead of it hides. */
     for (size_t i = 0; i < s_count; i++)
         if (strcmp(s_slots[i].app->id, app->id) == 0) return HB_ERR_STATE;
+    if (s_count >= HB_MAX_APPS) return HB_ERR_NOMEM;
     s_slots[s_count++] = (slot_t){ .app = app, .state = HB_APP_STOPPED };
     return HB_OK;
 }
