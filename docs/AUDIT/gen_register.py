@@ -190,6 +190,12 @@ def main():
     out.append("  %d of those %d carry all five fields (commit, check, assertion, command, tree sha); "
                "the rest carry what was recorded, and a field nobody recorded reads `unknown`."
                % (full, len(closed)))
+    # The page says what it counts and what it does not. Fourteen audit items were fixed in code in one day across
+    # twenty commits and this count moved by two rows, because the audit's items are not rows here: a reader who
+    # takes the number for the state of the work concludes the tree is idle while it is being rebuilt. The line is
+    # generated, so a hand edit to it is refused by check_register the same way a hand edit to the counts is.
+    out.append("- **what this count is:** the register's own. A row is a claim about the tree; work that ships "
+               "without a row does not move this number, so it is not the state of the work.")
     out.append("- **what a close has to cover:** the close statement is a claim about behaviour and takes the same "
                "evidence as the finding. The token-reveal row closed saying the reveal \"re-masks on leaving\" and no line "
                "cleared it, so it is open again, and another row stayed open for four commits after its offender was gone. A "
