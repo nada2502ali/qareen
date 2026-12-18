@@ -790,7 +790,11 @@ static void stop(void)
     hb_task_cancel(&s_task);
     if (s_poll) { lv_timer_delete(s_poll); s_poll = NULL; }
     if (s_auto_timer) { lv_timer_delete(s_auto_timer); s_auto_timer = NULL; }
-    if (s_page) { lv_obj_delete(s_page); s_page = NULL; hb_ui_app_chrome_hide(false); }
+    /* The 18 Dec audit, item 14: the chrome was shown again only when the networks page had been opened, so a person
+     * who left Wi-Fi without opening Results left the shell's app chrome hidden and a back declaration for a control
+     * that was no longer up - which the next page inherited. app_ble clears both unconditionally; this does too. */
+    if (s_page) { lv_obj_delete(s_page); s_page = NULL; }
+    hb_ui_app_chrome_hide(false);
     s_parent = NULL;
     s_opt = NULL;
     s_mode = 0;
