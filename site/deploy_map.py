@@ -35,7 +35,7 @@ def main(argv):
         return 2
     assets, version = Path(argv[1]), argv[2]
     boards = json.loads((ROOT / "boards.json").read_text(encoding="utf-8"))["boards"]
-    # One board, one image. A manifest with no board behind it is a page that names an image it does not have: the tree
+    # One image per board. A manifest with no board behind it is a page that names an image it does not have: the tree
     # carried site/boards/<id>/manifest.json for every board the firmware knows while boards.json named one, so a
     # visitor who opened /boards/t-deck/manifest.json got a manifest whose qareen-factory.bin is a 404 - five boards
     # claiming an image that does not exist. A manifest directory boards.json does not name is refused here, before

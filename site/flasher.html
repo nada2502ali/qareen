@@ -37,9 +37,13 @@
     </figure>
 
     <div class="flash-head">
-      <h1>Flash Qareen on the <span class="nw">LilyGo T-Embed CC1101</span></h1>
-      <p class="board-fact">The image is built for the LilyGo T-Embed CC1101. No other board in the
-        tree has a build or a test.</p>
+      <h1>Flash Qareen on <span class="nw">your board</span></h1>
+      <p class="board-fact">Pick the board in your hand. Each image is built for one board profile,
+        and the page names what that board cannot do before you write anything.</p>
+      <div class="board-pick-wrap" id="board-pick-wrap" hidden>
+        <label class="board-pick-label" for="board-pick">Board</label>
+        <select class="board-pick" id="board-pick"></select>
+      </div>
       <p class="hint" id="board-note"></p>
       <p class="status-line">No Qareen image has run on hardware; every build is compile-verified
         only.</p>

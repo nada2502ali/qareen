@@ -1,9 +1,11 @@
 /* Qareen install page.
  *
- * One board, one image. The page names the board in the heading and again in
- * the summary that sits directly above the write button, so the board is on
- * screen before anything is clicked. There is no picker: site/boards.json
- * carries the one board the published image was built for, and the page reads
+ * One image per board. site/boards.json carries one row per board the release
+ * publishes an image for, and the page names the chosen board in the picker and
+ * again in the summary that sits directly above the write button, so the board
+ * is on screen before anything is clicked. A board's own sentence about what it
+ * cannot do is on the page too, because a person who finds that out after
+ * flashing has been told the wrong thing by omission. The page reads
  * that entry rather than offering a choice it cannot honour.
  *
  * What it prints as the version, the size and the checksum comes from one
@@ -37,6 +39,8 @@
   var $ = function (id) { return document.getElementById(id); };
 
   var els = {
+    boardPick: $("board-pick"),
+    boardPickWrap: $("board-pick-wrap"),
     boardLine: $("board-line"),
     boardNote: $("board-note"),
     downloadModes: $("download-modes"),
@@ -181,10 +185,20 @@
     if (HAS_SERIAL && SECURE) {
       var button = el("esp-web-install-button");
       button.setAttribute("manifest", board.manifest);
-      button.innerHTML =
-        '<button slot="activate">Write the image to the T-Embed CC1101</button>' +
-        '<span slot="unsupported">This browser cannot flash a board. Use Chrome or Edge on a desktop.</span>' +
-        '<span slot="not-allowed">This page has to be served over HTTPS to reach the serial port.</span>';
+      /* The board's name, from boards.json, as text: the label used to say T-Embed CC1101 whatever board the
+       * page was writing to, which is the same defect as a manifest naming another board's image. */
+      var activate = el("button");
+      activate.setAttribute("slot", "activate");
+      activate.textContent = "Write the image to " + board.name;
+      var unsupported = el("span");
+      unsupported.setAttribute("slot", "unsupported");
+      unsupported.textContent = "This browser cannot flash a board. Use Chrome or Edge on a desktop.";
+      var notAllowed = el("span");
+      notAllowed.setAttribute("slot", "not-allowed");
+      notAllowed.textContent = "This page has to be served over HTTPS to reach the serial port.";
+      button.appendChild(activate);
+      button.appendChild(unsupported);
+      button.appendChild(notAllowed);
       els.slot.appendChild(button);
       if (firstUrl) {
         var beside = el("p", null, "beside");
@@ -382,6 +396,28 @@
         els.boardNote.textContent = "";
         renderNoImage(boards[0]);
         return;
+      }
+
+      /* The picker. One available board is not a choice, so the control is hidden rather than shown with a
+       * single option - and it is never shown offering a board whose image is missing, because boards.json only
+       * carries status "available" for a board the release has an image for (deploy_map.py refuses the rest). */
+      if (els.boardPick) {
+        clear(els.boardPick);
+        available.forEach(function (b) {
+          var o = document.createElement("option");
+          o.value = b.id;
+          o.textContent = b.name;
+          els.boardPick.appendChild(o);
+        });
+        els.boardPick.value = available[0].id;
+        if (els.boardPickWrap) els.boardPickWrap.hidden = available.length < 2;
+        els.boardPick.addEventListener("change", function () {
+          var chosen = available.filter(function (b) { return b.id === els.boardPick.value; })[0];
+          if (!chosen) return;
+          BOARD = chosen;
+          renderBoardFacts(chosen);
+          renderAvailable(chosen);
+        });
       }
 
       BOARD = available[0];

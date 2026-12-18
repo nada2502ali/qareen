@@ -80,11 +80,11 @@ at. And no state of this page is a dead end: every row always has a real choice,
 release buttons say they are empty rather than being silently missing, and when the image is not on
 the server the notice says so and points at the by-hand path.
 
-What is ours is the identity: the ghost, the sheet's three colours, the mono. The line under the
-board row is not written for any one board: it counts the boards in the chosen board's flash class
-from `boards.json`, so the four 16 MB rows say that one image serves this board and the other three
-in the class, naming them, and a class of one says that the board takes an image of its own. A
-board's own sentence is appended from its `note_fact` entry.
+What is ours is the identity: the ghost, the sheet's three colours, the mono. The page carries one
+row per board the release publishes an image for, from `boards.json`, and a picker that offers only
+those rows: a board whose image is missing cannot be chosen because it is not `available`, and
+`deploy_map.py` refuses to publish a row it has no image for. The board's own sentence about what it
+cannot do is on the page before anything is clicked.
 
 ## Flash classes, not board names
 
@@ -114,7 +114,7 @@ The reverse is refused: a `boards/<id>/manifest.json` that no row in `boards.jso
 published, because it is a page naming an image it does not have. Five of them shipped once - one
 per board the firmware knows - and every one was a live manifest whose `qareen-factory.bin` answered
 404. `site/deploy_map.py` refuses them before the upload and `host/tests/check_deploy_map.py` holds
-the refusal with a case of its own. One board, one image.
+the refusal with a case of its own. One image per board, and a row for every image.
 
 ## Adding a board
 
