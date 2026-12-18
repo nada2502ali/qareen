@@ -77,6 +77,23 @@ def main(argv):
                 fails.append("a %d MB asset carrying a %d MB header was accepted" % (mb, wrong[0]))
             elif "header" not in (r.stderr or ""):
                 fails.append("the refusal for a %d MB mismatch did not name the header" % mb)
+
+        # A manifest directory that boards.json does not name is a board with no image, and five of them shipped: each
+        # was a live manifest whose qareen-factory.bin answered 404. The refusal is the rule, so it gets its own case
+        # rather than riding on the class check.
+        stray = SITE / "boards" / "zz-not-a-board"
+        stray.mkdir()
+        try:
+            (stray / "manifest.json").write_text(
+                json.dumps({"name": "Qareen (no such board)", "version": "0.0.0", "builds": []}) + "\n",
+                encoding="utf-8")
+            r = run(good)
+            if r.returncode == 0:
+                fails.append("a manifest directory no board names was published beside an image")
+            elif "no board" not in (r.stderr or ""):
+                fails.append("the refusal for a stray manifest did not name the board table")
+        finally:
+            shutil.rmtree(stray, ignore_errors=True)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 

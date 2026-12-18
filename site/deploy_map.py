@@ -35,6 +35,21 @@ def main(argv):
         return 2
     assets, version = Path(argv[1]), argv[2]
     boards = json.loads((ROOT / "boards.json").read_text(encoding="utf-8"))["boards"]
+    # One board, one image. A manifest with no board behind it is a page that names an image it does not have: the tree
+    # carried site/boards/<id>/manifest.json for every board the firmware knows while boards.json named one, so a
+    # visitor who opened /boards/t-deck/manifest.json got a manifest whose qareen-factory.bin is a 404 - five boards
+    # claiming an image that does not exist. A manifest directory boards.json does not name is refused here, before
+    # anything is published, and the tree keeps one board per image it actually has.
+    claimed = {str(Path(b["manifest"]).parent) for b in boards if b.get("manifest")}
+    stray = sorted(p.name for p in (ROOT / "boards").iterdir()
+                   if p.is_dir() and ("boards/" + p.name) not in claimed)
+    if stray:
+        for name in stray:
+            print("::error::boards/%s/manifest.json has no board in boards.json and no image beside it"
+                  % name, file=sys.stderr)
+        print("deploy_map: refusing to publish %d manifest(s) that no board names - one board, one image"
+              % len(stray), file=sys.stderr)
+        return 1
     placed, missing = [], []
     for b in boards:
         if b.get("status") != "available":

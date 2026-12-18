@@ -110,6 +110,12 @@ For a board to move to available, three things have to exist:
 Then the deploy step has to put the image next to each manifest. Today the workflow fetches one
 asset; a per-board fetch is a loop over the available boards in `boards.json`.
 
+The reverse is refused: a `boards/<id>/manifest.json` that no row in `boards.json` names is not
+published, because it is a page naming an image it does not have. Five of them shipped once - one
+per board the firmware knows - and every one was a live manifest whose `qareen-factory.bin` answered
+404. `site/deploy_map.py` refuses them before the upload and `host/tests/check_deploy_map.py` holds
+the refusal with a case of its own. One board, one image.
+
 ## Adding a board
 
 1. Add the row to `boards.json` with `id`, `maker`, `name`, `short`, `panel`, `claims`, `profile`,
