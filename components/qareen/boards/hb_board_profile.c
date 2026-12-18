@@ -136,6 +136,17 @@ void hb_profile_report_found(uint32_t found)
     // A board that does not answer for what it claims runs the safe profile:
     // no radios, no panel claims. A headless boot beats a device that reports
     // hardware it cannot drive.
+    //
+    // What that costs the person holding it, because this line reads like a log
+    // entry and is not one: the safe profile has no panel driver, so
+    // hb_display_init() keeps its 800x480 defaults, builds the whole UI at that
+    // size and flushes it into buffers no panel reads. The screen is black and it
+    // is drawing - "a screen that cannot be seen", not "no display" (that
+    // sentence, in qareen.c, only prints when the draw buffer itself fails). The
+    // only witness is the console over USB. So a probe that answers for the wrong
+    // part is the difference between a device and a dark one, which is why the
+    // T-Deck's missing SX1262 probe was a board that never booted rather than a
+    // row in a register.
     HB_LOGW("board", "%s missing devices 0x%x, running safe profile",
             s_built ? s_built->id : "?", (unsigned)s_missing);
     /* Not-found lands on the profile that claims nothing. It used to land on the last entry in the

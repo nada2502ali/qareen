@@ -292,6 +292,7 @@ GATES := \
   debris="QAREEN_ROOT=../.. python3 ../tests/check_debris.py" \
   board-manifest="QAREEN_ROOT=../.. python3 ../tests/check_board_manifest.py" \
   board-one-table="python3 ../tests/check_board_one_table.py --selftest && QAREEN_ROOT=../.. python3 ../tests/check_board_one_table.py" \
+  probe-mask="python3 ../tests/check_probe_mask.py --selftest && QAREEN_ROOT=../.. python3 ../tests/check_probe_mask.py" \
   boardgen="python3 ../../tools/boardgen.py --check" \
   excluded-compiles="sh check_excluded_compiles.sh" \
   log-reserve="sh ../tests/log-reserve/probe.sh ../.." \
@@ -533,6 +534,12 @@ board-manifest:
 board-one-table:
 	@python3 ../tests/check_board_one_table.py --selftest
 	@QAREEN_ROOT=../.. python3 ../tests/check_board_one_table.py
+
+# Every device the boot may fail a board for has a probe that can set it, and the CC1101 read asks the board's claim
+# before it reads a register at the radio's chip select (the T-Deck's chip select belongs to an SX1262).
+probe-mask:
+	@python3 ../tests/check_probe_mask.py --selftest
+	@QAREEN_ROOT=../.. python3 ../tests/check_probe_mask.py
 
 debris:
 	@QAREEN_ROOT=../.. python3 ../tests/check_debris.py

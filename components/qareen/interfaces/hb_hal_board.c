@@ -16,7 +16,9 @@ static hb_board_t s_board;
 static hb_module_t s_mods[12];
 static size_t s_nmods;
 static bool s_i2c_ok, s_spi_ok;
-static spi_device_handle_t s_cc1101;
+/* The radio's SPI device. One handle for whichever part the board's radio_cs belongs to: the probe adds it
+ * once and both readers use it. It was named for one part, which read as a fact about the chip and was only a pin. */
+static spi_device_handle_t s_radio;
 
 static bool i2c_probe(uint8_t addr)
 {
@@ -45,13 +47,34 @@ static void add_mod(const char *id, const char *label, const char *detail, hb_bu
 
 static uint8_t cc1101_read_reg(uint8_t reg)
 {
-    if (!s_cc1101) return 0;
+    if (!s_radio) return 0;
     uint8_t tx[2] = { (uint8_t)(0x80 | reg), 0x00 };
     uint8_t rx[2] = { 0, 0 };
     spi_transaction_t t = { .length = 16 * 8 / 8, .tx_buffer = tx, .rx_buffer = rx };
     t.length = 16;
-    if (spi_device_transmit(s_cc1101, &t) != ESP_OK) return 0;
+    if (spi_device_transmit(s_radio, &t) != ESP_OK) return 0;
     return rx[1];
+}
+
+/* The SX1262's answer, one opcode: GetStatus (0xC0) returns one byte whose low nibble is the chip mode.
+ *
+ * The T-Deck is the one board that claims this part and nothing in the tree could ask it anything, so the board could
+ * not confirm itself: it claims an SX1262, HB_DEV_PROBE_MASK says an SX1262 is a claim the boot must answer for, and
+ * no probe ever set the bit. The board fell to the safe profile on every boot and drew nothing.
+ *
+ * The pass band is the honest weak point and it is stated rather than hidden: STBY_RC(2) through TX(6) are the modes
+ * this part reports when it is answering, and 0x0 / 0xF are a MISO line stuck low or high. A part that answers with
+ * something else is not an SX1262, but which of 2..6 a real T-Deck reports at boot is unmeasured - there is no board
+ * here - so a T-Deck that fails this probe is a question for the board, not a proof that the part is absent. */
+static uint8_t sx1262_get_status(uint8_t *out)
+{
+    if (!s_radio || !out) return 0;
+    uint8_t tx[2] = { 0xC0, 0x00 };
+    uint8_t rx[2] = { 0, 0 };
+    spi_transaction_t t = { .length = 16, .tx_buffer = tx, .rx_buffer = rx };
+    if (spi_device_transmit(s_radio, &t) != ESP_OK) return 0;
+    *out = rx[1];
+    return 1;
 }
 
 
@@ -144,21 +167,34 @@ hb_result_t hb_hal_rescan(void)
     if (bme) add_mod("env", "BME280", "temp / humidity / pressure", HB_BUS_I2C, 0x76);
     if (sht) add_mod("env2", "SHT3x", "temp / humidity", HB_BUS_I2C, 0x44);
 
-    bool cc1101 = false;
+    /* One chip select, one part: the manifest's radio_cs is whichever radio the board declares, and hb_radio_is_cc1101
+     * answers which probe may read there. Two probes on one pin is how the T-Deck came to measure an SX1262 and call
+     * the answer a CC1101 (item 6). */
     if (s_spi_ok && bp->radio_cs >= 0) {
-        if (!s_cc1101) {
+        if (!s_radio) {
             spi_device_interface_config_t dev = {
                 .clock_speed_hz = 1000000, .mode = 0, .spics_io_num = bp->radio_cs, .queue_size = 1,
             };
-            spi_bus_add_device(HB_SPI_HOST, &dev, &s_cc1101);
+            spi_bus_add_device(HB_SPI_HOST, &dev, &s_radio);
         }
-        uint8_t ver = cc1101_read_reg(0x31);   // VERSION
-        cc1101 = (ver >= 0x04 && ver <= 0x24);
-        if (cc1101) {
-            char d[40];
-            snprintf(d, sizeof(d), "CC1101 rev 0x%02x", ver);
-            add_mod("rf", "CC1101 Sub-GHz", d, HB_BUS_SPI, 0);
-            found |= HB_DEV_CC1101;
+        if (hb_radio_is_cc1101(bp->devices)) {
+            uint8_t ver = cc1101_read_reg(0x31);   // VERSION
+            if (ver >= 0x04 && ver <= 0x24) {
+                char d[40];
+                snprintf(d, sizeof(d), "CC1101 rev 0x%02x", ver);
+                add_mod("rf", "CC1101 Sub-GHz", d, HB_BUS_SPI, 0);
+                found |= HB_DEV_CC1101;
+            }
+        } else if ((bp->devices & HB_DEV_SX1262) != 0) {
+            uint8_t st = 0;
+            if (sx1262_get_status(&st) && (st & 0x0F) >= 0x02 && (st & 0x0F) <= 0x06) {
+                char d[40];
+                snprintf(d, sizeof(d), "status 0x%02x, no driver", st);
+                /* Its own module id: hb_hal_subghz_present() looks for "rf" and speaks about the CC1101, and a part
+                 * that answered is not a receive path. The module list is what answered on the bus. */
+                add_mod("rf1262", "SX1262 LoRa", d, HB_BUS_SPI, 0);
+                found |= HB_DEV_SX1262;
+            }
         }
     }
 

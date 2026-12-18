@@ -80,6 +80,23 @@ typedef enum {
  * is really on those boards - and the gap is Q452, registered by the audit. */
 #define HB_DEV_PROBE_MASK (HB_DEV_CC1101 | HB_DEV_SX1262 | HB_DEV_PN532)
 
+/* Which chip the radio's chip select belongs to, from the board's own claim.
+ *
+ * A manifest carries one radio_cs, and on the T-Deck that pin is the SX1262's chip select. The CC1101 probe reads a
+ * VERSION register at radio_cs and accepts 0x04-0x24, so on that board it measured "a plausible byte came back" from
+ * a different chip: whatever the SX1262 answers to an opcode it does not know. Nothing was exploitable - the T-Deck
+ * never confirmed for the reason item 5 is about, so the false CC1101 never reached a page - but the day the SX1262
+ * probe lands, the same read would have given the T-Deck a sub-GHz radio it does not have, and the terminal's
+ * sub-GHz commands ask this question through hb_hal_subghz_present(), which looks for the module the CC1101 probe
+ * registers. So the probe asks the claim first: a board that names an SX1262 has no CC1101 at that pin.
+ *
+ * Both bits is a manifest this function cannot resolve - one chip select, two chips - and it answers no rather than
+ * picking one. */
+static inline bool hb_radio_is_cc1101(uint32_t devices)
+{
+    return (devices & HB_DEV_CC1101) != 0 && (devices & HB_DEV_SX1262) == 0;
+}
+
 typedef struct {
     const char *id;
     const char *name;
