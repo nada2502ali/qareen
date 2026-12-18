@@ -182,6 +182,10 @@ jobs:
             The site at https://nada2502ali.github.io/qareen/ fetches the class each board declares
             and refuses an image whose header names another class.
 
+            Compile-verified only. No Qareen image has run on Qareen hardware
+            yet. `docs/CLAIMS.md` says which features are UNPROVEN and which are
+            REFUSED; read it before you believe a feature list.
+
       - name: Read the published assets back and compare them to the metadata
         # Q664: the v0.4.1 release published a release.json whose version was the literal text
         # "${GITHUB_REF_NAME}", because the writer passed its body through a quoted heredoc and the
@@ -248,11 +252,54 @@ jobs:
                 "asset the API serves" % (tag, len(files), ver, sha))
           PY
 
+
       - name: Ask the site to publish this release
+        # This step was `run: gh workflow run pages.yml --ref main`, and the three lines above it - the last
+        # paragraph of the release body - were indented into that plain scalar, so the script the runner
+        # executed was the command followed by a paragraph of prose. gh dispatched the run (50262100071,
+        # dispatched by github-actions[bot] at 09:01:21Z) and then bash tried to execute the sentence after it
+        # and exited 127: a step red for a reason that had nothing to do with what it was for, in a release
+        # whose body was also missing its last paragraph. Both are fixed here - the paragraph is back in the
+        # body, and the dispatch no longer depends on a CLI being installed.
+        #
+        # The dispatch is necessary, not belt and braces: the pages run that the push to main triggers starts
+        # before this release exists, so it reads the previous one. On 2026-12-18 that run (50261365718)
+        # failed at "Read the newest release" because the newest was v0.4.1 with a stale metadata asset. So:
+        # dispatch through the REST API with this job's own token and require the API's 204, which is its
+        # answer for an accepted dispatch. A refusal fails the run by name; nothing retries over one.
+        #
+        # It does not wait for the run it starts. A wait could not be exercised against the real API from
+        # outside CI, and a second instrument nobody has run is what this step just stopped being. The pages
+        # run carries its own live verification and its own line; this step's job is to make sure it exists.
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run pages.yml --ref main
-
-            Compile-verified only. No Qareen image has run on Qareen hardware
-            yet. `docs/CLAIMS.md` says which features are UNPROVEN and which are
-            REFUSED; read it before you believe a feature list.
+        run: |
+          set -euo pipefail
+          python3 - "${{ github.api_url }}" "${{ github.repository }}" "${{ github.ref_name }}" <<'PY'
+          import json, os, sys, urllib.error, urllib.request
+          api, repo, tag = sys.argv[1], sys.argv[2], sys.argv[3]
+          token = os.environ["GH_TOKEN"]
+          url = "%s/repos/%s/actions/workflows/pages.yml/dispatches" % (api, repo)
+          req = urllib.request.Request(
+              url, data=json.dumps({"ref": "main"}).encode(), method="POST",
+              headers={"Authorization": "Bearer " + token,
+                       "Accept": "application/vnd.github+json",
+                       "X-GitHub-Api-Version": "2022-11-28",
+                       "Content-Type": "application/json"})
+          try:
+              with urllib.request.urlopen(req, timeout=60) as r:
+                  status = r.status
+          except urllib.error.HTTPError as e:
+              status, body = e.code, e.read().decode("utf-8", "replace")
+              why = {401: "the token was rejected",
+                     403: "the token may not start another workflow (this job needs actions: write)",
+                     404: "pages.yml is not on main, or the token cannot see it",
+                     422: "the ref or the request body was refused"}.get(status, "the API refused it")
+              sys.exit("::error::the pages dispatch answered HTTP %d (%s): %s - the site was NOT republished "
+                       "for %s" % (status, why, body[:400], tag))
+          if status != 204:
+              sys.exit("::error::the pages dispatch answered HTTP %d, not the 204 the API documents for an "
+                       "accepted dispatch, so the site is not known to be republished for %s" % (status, tag))
+          print("pages: dispatch accepted (HTTP 204) on main for %s" % tag)
+          print("pages: the run it starts is at https://github.com/%s/actions/workflows/pages.yml" % repo)
+          PY
