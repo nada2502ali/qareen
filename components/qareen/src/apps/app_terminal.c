@@ -215,8 +215,6 @@ static void run(const char *name)
 
 /* Q537: the one chip the terminal's bar carries. It goes through the same dispatcher as a typed command, so it is
  * the help command - permission checked and logged like any other - rather than a second path to the same text. */
-static void help_cb(lv_event_t *e) { (void)e; run("help"); }
-
 /* Q460 closed: the page said "type a command below" and there was nothing to type in. Every command was a chip on the
  * bar, the reader had no field to hand a character to, and a keyboard board could not put one anywhere: a terminal
  * with no input line is a list of buttons wearing a shell's copy. The line is one row, in the micro face, focused

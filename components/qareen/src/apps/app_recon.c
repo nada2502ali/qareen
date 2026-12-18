@@ -124,8 +124,6 @@ static void arm_cb(lv_event_t *e)
     page_fill();
 }
 
-static void page_deleted(lv_event_t *e) { (void)e; s_page = NULL; }
-
 static lv_obj_t *view(lv_obj_t *parent)
 {
     /* The sheet's page covers the app's own chrome: its head is the only header, as on the Wi-Fi and BLE pages. The

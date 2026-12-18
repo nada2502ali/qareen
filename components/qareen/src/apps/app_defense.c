@@ -359,14 +359,6 @@ static void poll_cb(lv_timer_t *t) { (void)t; refresh(); }
 
 static void page_fill(void);
 
-static void toggle_cb(lv_event_t *e)
-{
-    (void)e;
-    if (s_monitoring) stop_monitor();
-    else start_monitor();
-    refresh();
-}
-
 /* The sheet's page, and the body its rows go into. refresh() cleans s_list and fills it, so the poll rebuilds the rows
  * and leaves the head alone; a word that changes rebuilds the page so the head follows. */
 static lv_obj_t *s_page;

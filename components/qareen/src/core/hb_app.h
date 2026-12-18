@@ -41,6 +41,7 @@ const char *hb_app_foreground(void);
 void hb_app_set_foreground(const char *id);
 void hb_app_tick(uint32_t dt_ms);
 uint32_t hb_app_crashes(void);
-uint32_t hb_app_crashes_for(const char *id);   // 0 for an app this build does not have
+/* The per-app accessor went with the audit's item 16: the page's FAILED word now follows hb_app_state(), and
+ * nothing else read a per-app count. A count with no consumer is the shape this tree keeps finding. */
 void hb_app_note_crash(const char *id);
 const char *hb_cat_name(hb_app_cat_t c);

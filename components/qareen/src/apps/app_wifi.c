@@ -102,7 +102,6 @@ static const char *mode_line(void)
  * short form and it repeated the chip in other words, so the panel with the least
  * room lost "Nothing is transmitted" and kept a restatement of "RX ONLY". A footer
  * earns its line by saying what the chip does not. */
-static const char *mode_detail(void) { return hb_netmgr_joined() ? "STA: associated" : "nothing sent"; }
 static const char *mode_option(void) { return hb_netmgr_joined() ? "joined (transmits)" : "passive scan"; }
 
 static lv_obj_t *s_page;   /* the sheet's networks page, up while the list surface is showing */
@@ -151,24 +150,6 @@ static const char *sec_name(uint8_t a)
     case 8: return "WPA3-ENT";
     default: return "other";
     }
-}
-
-static void show_picked(void)
-{
-    char b[128];
-    snprintf(b, sizeof(b), "%s  ch %u  %d dBm  %s", s_picked.ssid[0] ? s_picked.ssid : "<hidden>",
-             s_picked.channel, s_picked.rssi, sec_name(s_picked.auth));
-    say(b, HB_C_TXT);
-}
-
-static void pick_cb(lv_event_t *e)
-{
-    int i = (int)(intptr_t)lv_event_get_user_data(e);
-    if (i < 0 || (size_t)i >= s_view_n) return;
-    s_sel = i;
-    s_picked = s_view[i];
-    show_picked();
-    refresh();
 }
 
 /* The two things the window loop needs, and the reason the loop lives in core: the stop test and
@@ -557,12 +538,6 @@ static void results_cb(lv_event_t *e)
 {
     (void)e;
     show_list();
-}
-
-static void back_cb(lv_event_t *e)
-{
-    (void)e;
-    show_options();
 }
 
 /* The options surface. Every row is one fact or one control, and the count in the

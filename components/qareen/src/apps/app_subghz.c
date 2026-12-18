@@ -43,12 +43,6 @@ static lv_obj_t *s_band_focus;       /* the page-one object the group holds so a
 static lv_obj_t *s_step_row;         /* the gauge's one pressable row */
 static bool s_on_gauge;
 
-static void back_cb(lv_event_t *e)
-{
-    (void)e;
-    hb_ui_back();
-}
-
 static int32_t step_ms(void)
 {
     int32_t v = hb_config_get_i32(SUBGHZ_STEP_KEY, 40);

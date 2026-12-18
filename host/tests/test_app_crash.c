@@ -91,7 +91,6 @@ int main(void)
     check("the exit callback counted a crash", hb_app_crashes() == 1);
     check("the app was restarted once", s_starts == 2);
     check("one crash does not leave it failed", hb_app_state("crashy") != HB_APP_FAILED);
-    check("the per-app count is what the page reads", hb_app_crashes_for("crashy") == 1);
 
     hb_rtos_reset();
     hb_task_set_exit(&s_task, exited, NULL);
@@ -108,10 +107,8 @@ int main(void)
         hb_task_start(&s_task, "t", body_cancelled, NULL, 2048, 4);
         hb_rtos_pump(4);
         check("a cancelled task raises no crash", hb_app_crashes() == before);
-        check("and the count for the app did not move", hb_app_crashes_for("crashy") == 2);
     }
 
-    check("an app this build does not have counts nothing", hb_app_crashes_for("nope") == 0);
 
     /* One crash of an app that owns a task restarts it, and the restarted worker really starts. Before the fix the
      * restart's start hook got HB_ERR_STATE from hb_task_start, because the crashing task still read as running. */

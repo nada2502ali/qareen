@@ -33,28 +33,6 @@ static char s_uid[40];
 
 static void page_fill(void);
 
-static void back_cb(lv_event_t *e)
-{
-    (void)e;
-    hb_ui_back();
-}
-
-static lv_obj_t *page_row(lv_obj_t *parent, lv_coord_t w, int16_t h)
-{
-    lv_obj_t *r = lv_obj_create(parent);
-    lv_obj_remove_style_all(r);
-    lv_obj_set_size(r, w, h);
-    lv_obj_clear_flag(r, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_style_bg_color(r, hb_hex(HB_C_BG2), 0);
-    lv_obj_set_style_bg_opa(r, LV_OPA_COVER, 0);
-    lv_obj_set_style_radius(r, 4, 0);
-    lv_obj_set_style_border_width(r, 1, 0);
-    lv_obj_set_style_border_color(r, hb_hex(HB_C_LINE), 0);
-    lv_obj_set_style_bg_color(r, hb_hex(HB_C_BLUE), LV_STATE_FOCUSED);
-    lv_obj_set_style_border_color(r, hb_hex(HB_C_BLUE), LV_STATE_FOCUSED);
-    return r;
-}
-
 /* The poll, and the sentence each answer earns. The bus is claimed for the duration and a refusal is shown rather
  * than swallowed: "not found" with no explanation is how a bus collision looks to a person. */
 static void poll_cb(lv_event_t *e)
@@ -218,12 +196,6 @@ static void page_fill(void)
 }
 
 /* The shell deletes a hosted page at a transition before this app's stop() runs, so the pointer goes with it. */
-static void page_deleted(lv_event_t *e)
-{
-    if (lv_event_get_target(e) != s_page) return;
-    s_page = NULL;
-}
-
 static lv_obj_t *view(lv_obj_t *parent)
 {
     hb_ui_app_chrome_hide(true);

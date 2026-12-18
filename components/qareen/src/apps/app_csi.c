@@ -136,8 +136,6 @@ static void tick_cb(lv_timer_t *t)
 static lv_obj_t *s_page;
 static lv_obj_t *s_parent;
 
-static void page_deleted_cb(lv_event_t *e) { (void)e; s_page = NULL; }
-
 /* The state word for the sheet's head: the same three answers the row used to carry, in the slot the sheet puts a
  * page's state in. The row keeps the sentence; the head carries the word. */
 /* The head's word is the page's own state - is it listening or not - and the row's is what it reads. Two facts, so

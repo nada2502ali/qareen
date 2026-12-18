@@ -32,7 +32,6 @@ static volatile bool s_dirty, s_busy;
 static volatile bool s_stopping;
 /* Q725: see app_wifi.c - a scan that finished is not a crash. */
 static volatile bool s_completed;
-static lv_obj_t *s_list;
 static lv_timer_t *s_poll;
 static lv_obj_t *s_page;
 static uint32_t s_started_ms;   /* when the running scan started, for the elapsed words */
@@ -80,8 +79,6 @@ static void work(void *arg)
     s_stopping = false;   /* the stop the operator asked for is over when the worker says so, not when it was pressed */
     s_completed = true;
 }
-
-static uint8_t bars_for(int8_t rssi) { return rssi >= -60 ? 4 : rssi >= -70 ? 3 : rssi >= -80 ? 2 : 1; }
 
 /* One row of the page, whether it is a device, the STOP row or the pinned BACK: same paint, same border, same
  * focus colour, so the three cannot drift apart. */
