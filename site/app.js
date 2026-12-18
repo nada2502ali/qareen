@@ -51,6 +51,7 @@
     summary: $("summary"),
     sumBoard: $("sum-board"),
     sumVersion: $("sum-version"),
+    sumCommit: $("sum-commit"),
     sumSize: $("sum-size"),
     sumSha: $("sum-sha"),
     sumImageLine: $("sum-image-line"),
@@ -211,6 +212,12 @@
     els.summary.hidden = false;
     els.sumBoard.textContent = board.name;
     els.sumVersion.textContent = state.version || "not published";
+    // The revision the image was built from. A version alone is a number two builds can share; the
+    // commit is what a person checks against the repository, and the page prints it or says it is
+    // not published rather than leaving a plausible version standing on its own.
+    var commit = (RELEASE && RELEASE.commit) || null;
+    els.sumCommit.textContent = commit ? commit.slice(0, 12) : "not published";
+    els.sumCommit.className = commit ? "summary-value" : "summary-value missing";
     els.sumSize.textContent = state.size === null ? "not published" : bytes(state.size);
     els.sumSize.className = state.size === null
       ? "summary-value missing" : "summary-value";
@@ -220,7 +227,9 @@
       els.sumImageLine.textContent = state.verified
         ? "These are the release's own numbers for the file this page fetches: " +
           state.size + " bytes, and the SHA-256 above. The checksum was taken from the same " +
-          "asset the browser downloads."
+          "asset the browser downloads." +
+          (commit ? "" : " The release names no commit, so the image cannot be tied to a " +
+            "revision of the source.")
         : "This page cannot verify what it would write: " + state.reason +
           ". Nothing here is a guess: a value it cannot tie to the published file reads as not " +
           "published.";
