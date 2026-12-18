@@ -10,14 +10,24 @@ static void task_entry(void *p)
     tramp_t t = *(tramp_t *)p;
     free(p);
     t.fn(t.arg);
-    /* Before the task goes, after the body: the one moment where the flags still say whether this
-     * ended because it was asked to or because something went wrong. */
-    if (t.owner->on_exit) t.owner->on_exit(t.owner, t.owner->exit_ctx);
     /* Q401 closed: hb_task_finish() had no caller while this function cleared the same two fields by hand,
      * so the one function that says "this task is over" was the one nothing called. The row's verdict
      * asked for the loop to poll the cancel flag - app_wifi's stop predicate does, and test_scanwin
-     * walks it - and for the task to be finished through the accessor rather than around it. */
+     * walks it - and for the task to be finished through the accessor rather than around it.
+     *
+     * The 18 Dec audit, item 8: this ran after the exit callback, so when the callback fired the task still
+     * read as running. hb_app_note_crash() restarts the app from that callback, the restart's start hook asks
+     * for a task, and hb_task_start refused it because this one had not finished - so the documented
+     * "restart once" could not restart an app that owns a task, which is every radio app. Finished first: the
+     * flag is down before anybody is told, and a restart from the callback gets a clean start.
+     *
+     * That order fixes a second fault the audit did not name, and the two are worth telling apart because a
+     * fix that only made the restart succeed would leave this one standing: a callback that starts a new task
+     * on the same hb_task_t would have had the new task's running flag cleared by THIS task's finish on the
+     * way out, so the app would be running with a worker the manager believed had ended. Nothing may clear
+     * the flag after the callback has run. */
     hb_task_finish(t.owner);
+    if (t.owner->on_exit) t.owner->on_exit(t.owner, t.owner->exit_ctx);
     vTaskDelete(NULL);
 }
 

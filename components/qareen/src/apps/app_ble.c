@@ -25,6 +25,11 @@ static hb_task_t s_task;
 static hb_lease_t s_lease;
 static bool s_held;
 static volatile bool s_dirty, s_busy;
+/* The 18 Dec audit, item 13: a stop is a request, not an outcome. The flag used to drop the moment the row was pressed,
+ * while the worker was still inside its eight-second scan and still held the radio - so the page drew "LAST SCAN n S"
+ * over a scan that was running, and the next Scan press answered "Scan did not start" about a scan that had never
+ * stopped. Wi-Fi already keeps the flag until the worker clears it; this is the same rule. */
+static volatile bool s_stopping;
 /* Q725: see app_wifi.c - a scan that finished is not a crash. */
 static volatile bool s_completed;
 static lv_obj_t *s_list;
@@ -48,6 +53,7 @@ static void work(void *arg)
 {
     (void)arg;
     s_completed = false;
+    s_scan_refusal = NULL;
     /* The arbiter's way back, as in app_wifi: a live lease in this app's name here is a previous run's, and
      * nesting a new slot on top of it is how a leak stays hidden. */
     hb_hal_radio_reclaim("ble-lab", "a scan of this app ended without giving the radio back");
@@ -71,6 +77,7 @@ static void work(void *arg)
     if (!s_ran_once) s_scan_refusal = "Scan failed";
     s_dirty = true;
     s_busy = false;
+    s_stopping = false;   /* the stop the operator asked for is over when the worker says so, not when it was pressed */
     s_completed = true;
 }
 
@@ -83,15 +90,19 @@ static void stop_cb(lv_event_t *e)
     (void)e;
     /* Cancel only, here as in Wi-Fi: the worker holds the lease and is the one that gives it back. A stop from the
      * page cancels the scan; the list stays on the glass, which is what the row promises. */
+    if (!s_busy) return;
     hb_task_cancel(&s_task);
-    s_busy = false;
+    s_stopping = true;
+    s_scan_refusal = "stopping: radio released when the scan ends";
     s_dirty = true;
 }
 
 static void scan_cb(lv_event_t *e)
 {
     (void)e;
-    if (s_busy) return;
+    /* A press while a scan is running says so in Wi-Fi's words rather than falling through to the refusal a failed
+     * start writes - "Scan did not start" was a sentence about a scan that was already going. */
+    if (s_busy) { s_scan_refusal = "scan already running"; s_dirty = true; return; }
     s_scan_refusal = NULL;
     s_busy = true;
     s_started_ms = lv_tick_get();
@@ -126,7 +137,7 @@ static lv_obj_t *s_stop_row;   /* the one row a press acts on, so a rebuild can 
  * slot the other pages fill. */
 static const char *state_word_ble(void)
 {
-    if (s_busy) return "SCANNING";
+    if (s_busy) return s_stopping ? "STOPPING" : "SCANNING";
     if (s_scan_refusal) return "REFUSED";
     if (s_ran_once) return "IDLE";
     return "NOT SCANNED";

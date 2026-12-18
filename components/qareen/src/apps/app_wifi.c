@@ -325,7 +325,11 @@ static const char *state_word(void)
      * are the box's own. The mode (RX ONLY / STA) is a row of its own, because it is a fact about the radio rather than a
      * state of this page. */
     if (s_busy) return s_stopping ? "STOPPING" : "SCANNING";
-    if (hb_app_crashes_for("wifi")) return "FAILED";
+    /* The 18 Dec audit, item 16: this read a crash counter that never resets, so one crash marked the page FAILED for
+     * the rest of the boot - including while a later scan was finishing normally. The word follows the manager's
+     * state: FAILED is what hb_app_state() says after the restart was spent, and a device that recovered says IDLE
+     * because it is up. */
+    if (hb_app_state("wifi") == HB_APP_FAILED) return "FAILED";
     return "IDLE";
 }
 

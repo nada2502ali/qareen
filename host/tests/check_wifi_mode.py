@@ -52,17 +52,23 @@ def main():
         return 1
     if not listening or not joined:
         problems.append("the harness returned no labels for one of the two states")
-    for want in ("RX ONLY", "nothing sent"):
+    # The page's own words, not the box's. This gate used to hold "RX ONLY", "nothing sent" and "STA: associated"
+    # against the page - three strings it stopped saying when the mode became a row whose value is "passive scan" /
+    # "joined (transmits)" and the band carried the sentence. A copy gate pinned to a retired surface is the same
+    # failure as a frame expectation pinned to it: it reports the page as wrong for having been replaced.
+    for want in ("Passive scan. Nothing is transmitted.", "passive scan"):
         if want not in listening:
             problems.append("a device that has only listened does not say '%s'" % want)
-    for bad in ("STA: associated", "Joined: this device transmits."):
+    for bad in ("Joined: this device transmits.", "joined (transmits)"):
         if bad in listening:
             problems.append("a device that has not joined says '%s'" % bad)
-    if "STA" not in joined:
-        problems.append("a joined device does not show STA as its mode")
-    if "STA: associated" not in joined:
-        problems.append("a joined device does not say 'STA: associated'")
-    for bad in ("RX ONLY", "nothing sent", "Passive scan. Nothing is transmitted."):
+    if "Mode" not in listening:
+        problems.append("the mode is not a row on the page")
+    if "joined (transmits)" not in joined:
+        problems.append("a joined device does not show its mode as 'joined (transmits)'")
+    if "Joined: this device transmits." not in joined:
+        problems.append("a joined device does not say 'Joined: this device transmits.'")
+    for bad in ("Passive scan. Nothing is transmitted.", "passive scan"):
         if bad in joined:
             problems.append("a joined device still says '%s' - it transmits" % bad)
     if problems:

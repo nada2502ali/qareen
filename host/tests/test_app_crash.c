@@ -54,6 +54,24 @@ static void exited(hb_task_t *t, void *ctx)
     if (!t->cancel) hb_app_note_crash("crashy");
 }
 
+/* The 18 Dec audit, item 8: a start hook that owns a task. Every radio app does, and the suite's own hooks only
+ * count, which is why the defect survived a green run. */
+static hb_task_t s_owned;
+static int s_owned_starts;
+static hb_result_t s_owned_start_result;
+static void body_returns_owned(void *arg) { (void)arg; }
+static hb_result_t owned_start(void)
+{
+    s_owned_starts++;
+    s_owned_start_result = hb_task_start(&s_owned, "owned", body_returns_owned, NULL, 2048, 4);
+    return s_owned_start_result;
+}
+static void owned_exited(hb_task_t *t, void *ctx)
+{
+    (void)ctx;
+    if (!t->cancel) hb_app_note_crash("owner");
+}
+
 int main(void)
 {
     static const hb_app_t APP = {
@@ -94,6 +112,27 @@ int main(void)
     }
 
     check("an app this build does not have counts nothing", hb_app_crashes_for("nope") == 0);
+
+    /* One crash of an app that owns a task restarts it, and the restarted worker really starts. Before the fix the
+     * restart's start hook got HB_ERR_STATE from hb_task_start, because the crashing task still read as running. */
+    {
+        static const hb_app_t OWNER = {
+            .id = "owner", .name = "Owner", .summary = "test", .cat = HB_CAT_LAB,
+            .perms = 0, .icon = "wifi", .start = owned_start,
+        };
+        hb_app_register(&OWNER);
+        hb_rtos_reset();
+        check("an app that owns a task launches", hb_app_launch("owner") == HB_OK && s_owned_starts == 1);
+        check("and its task is running", s_owned.running);
+        hb_task_set_exit(&s_owned, owned_exited, NULL);
+        hb_rtos_pump(4);
+        check("one crash restarts it", s_owned_starts == 2);
+        /* The question is what the restart's start hook got, not what the page says afterwards: this pump also runs
+         * the body the restart created, so the host reaches a second crash in one call where a device would not. */
+        check("and the restart's start hook got a task, rather than HB_ERR_STATE from the one still finishing",
+              s_owned_start_result == HB_OK);
+        hb_task_finish(&s_owned);
+    }
 
     printf("%d checks, %d failures\n", checks, failures);
     return failures ? 1 : 0;
