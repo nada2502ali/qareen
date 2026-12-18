@@ -345,6 +345,43 @@ int main(void)
         }
         if (s_fail) printf("  (state now: %s, refusal: %s)\n", hb_trust_state_name(hb_trust_state()),
                            hb_trust_last_refusal());
+        /* The 18 Dec audit, item 11: four keys are written and the old proof read one of them back, so a store that
+         * kept the key and dropped the fingerprint or the key id reported the device as trusting a key it could not
+         * name - and the next boot read a trusted key with neither. A store that drops every write cannot show this,
+         * because the key itself never lands and the old read-back refuses for the wrong reason; the stub drops one
+         * named key instead, which is what a partition filling after the first write does. */
+        static const char *const DROPPED[] = { "trust.fp", "trust.id", "trust.when" };
+        for (size_t i = 0; i < sizeof DROPPED / sizeof DROPPED[0]; i++) {
+            hb_config_set_str("trust.pem", "");
+            hb_config_set_str("trust.fp", "");
+            hb_config_set_str("trust.id", "");
+            hb_config_set_i32("trust.when", 0);
+            card_clear();
+            hb_trust_init();
+            stub_config_drop_writes_for(DROPPED[i]);
+            check("a key whose store dropped one of its four values is refused",
+                  hb_trust_offer(7, "PEM-A", true) != HB_OK);
+            check("and the device does not report it trusted", hb_trust_state() != HB_TRUST_TRUSTED);
+            stub_config_drop_writes_for("");
+        }
+        hb_config_set_str("trust.pem", "");
+        hb_config_set_str("trust.fp", "");
+        hb_config_set_str("trust.id", "");
+        hb_config_set_i32("trust.when", 0);
+        card_clear();
+        hb_trust_init();
+        check("and a store that keeps all four accepts the same key", hb_trust_offer(7, "PEM-A", true) == HB_OK);
+        check("and the device reports it trusted", hb_trust_state() == HB_TRUST_TRUSTED);
+
+        /* The rows below stage their own unprovisioned device; this block leaves all four keys written, so it puts
+         * the store back to the shape they expect rather than letting the next row start from a trusted device. */
+        hb_config_set_str("trust.pem", "");
+        hb_config_set_str("trust.fp", "");
+        hb_config_set_str("trust.id", "");
+        hb_config_set_i32("trust.when", 0);
+        card_clear();
+        hb_trust_init();
+
         test_restart_keeps_the_key();
         snprintf(cmd, sizeof cmd, "rm -rf '%s/cases/case-1'", root);
         if (system(cmd) != 0) { printf("  FAIL could not clean the temp root\n"); s_fail++; }

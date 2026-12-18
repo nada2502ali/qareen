@@ -139,6 +139,16 @@ bool hb_config_get_bool(const char *k, bool def)
 static bool s_drop_writes;
 void stub_config_drop_writes(bool on) { s_drop_writes = on; }
 
+/* The 18 Dec audit, item 11: the fault is not "the store keeps nothing", it is "the store kept the first write and
+ * dropped a later one" - a partition that filled after the key landed. A store that drops every write cannot show
+ * it, because then the first write fails too and the old single read-back refused for the wrong reason. This drops
+ * one named key's writes and answers HB_OK, which is the shape a four-key write has to survive. */
+static char s_drop_key[32];
+void stub_config_drop_writes_for(const char *key)
+{
+    snprintf(s_drop_key, sizeof s_drop_key, "%s", key ? key : "");
+}
+
 int32_t hb_config_get_i32(const char *k, int32_t def)
 {
     char v[128];
@@ -178,6 +188,7 @@ hb_result_t hb_config_set_str(const char *k, const char *v)
     if (stub_config_fail_set_str_at && ++s_set_str_calls == stub_config_fail_set_str_at)
         return HB_ERR_NOMEM;
     if (s_drop_writes) return HB_OK;
+    if (s_drop_key[0] && k && strcmp(s_drop_key, k) == 0) return HB_OK;
     for (int i = 0; i < STUB_CFG_SLOTS; i++)
         if (s_cfg[i].used && strcmp(s_cfg[i].k, k) == 0) { snprintf(s_cfg[i].v, sizeof s_cfg[i].v, "%s", v); return HB_OK; }
     for (int i = 0; i < STUB_CFG_SLOTS; i++)

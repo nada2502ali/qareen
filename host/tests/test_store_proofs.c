@@ -37,6 +37,7 @@ void hb_event_publish_simple(int e, int a, int b) { (void)e; (void)a; (void)b; }
  * warning rather than a check. */
 void stub_config_erase(void);
 void stub_config_drop_writes(bool on);
+void stub_config_drop_writes_for(const char *key);
 
 static int s_pass, s_fail;
 static void check(const char *name, bool got, bool want)
@@ -174,8 +175,27 @@ int main(void)
           hb_trust_offer(1, "-----BEGIN PUBLIC KEY-----\nAA\n-----END PUBLIC KEY-----\n", true) != HB_OK, true);
     check("and the device does not report it trusted", hb_trust_state() != HB_TRUST_TRUSTED, true);
     stub_config_drop_writes(false);
-    hb_trust_init();
+
+    /* The fault the row is actually about: the store takes the key and drops one of the other three, which is what a
+     * partition that fills after the first write does. The old proof read the key back, found it, and reported the
+     * device as trusting a key it could not name - no fingerprint, no key id, and the next boot reading the same. */
+    static const char *const DROPPED[] = { "trust.fp", "trust.id", "trust.when" };
+    for (size_t i = 0; i < sizeof DROPPED / sizeof DROPPED[0]; i++) {
+        stub_config_erase();
+        stub_config_drop_writes_for(DROPPED[i]);
+        hb_trust_init();
+        check("a key whose store dropped one of its four values is refused",
+              hb_trust_offer(1, "-----BEGIN PUBLIC KEY-----\nAA\n-----END PUBLIC KEY-----\n", true) != HB_OK, true);
+        check("and the device does not report it trusted", hb_trust_state() != HB_TRUST_TRUSTED, true);
+        stub_config_drop_writes_for("");
+    }
     stub_config_erase();
+    hb_trust_init();
+    check("and with a store that keeps all four the key is accepted",
+          hb_trust_offer(1, "-----BEGIN PUBLIC KEY-----\nAA\n-----END PUBLIC KEY-----\n", true) == HB_OK, true);
+    check("and the device reports it trusted", hb_trust_state() == HB_TRUST_TRUSTED, true);
+    stub_config_erase();
+    hb_trust_init();
 
     printf("test_store_proofs: %d checks, %d failures\n", s_pass + s_fail, s_fail);
     return s_fail ? 1 : 0;
