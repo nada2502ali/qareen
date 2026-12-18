@@ -951,10 +951,16 @@ void hb_status_bar_refresh(lv_obj_t *bar)
      * means that figure cannot reach the glass on any board, whatever a stub returns.
      *
      * The empty state is the shell with no fill and "--" beside it. The board HAS a battery - the
-     * T-Embed CC1101 has a fuel gauge on I2C at 0x55 and a charger at 0x6B - and the tree has no
-     * driver for either yet, so what the glass says is "a battery, unread", not "no battery". */
+     * T-Embed CC1101 has a fuel gauge on I2C at 0x55 and a charger at 0x6B - so what the glass says is
+     * "a battery, unread", not "no battery".
+     *
+     * Two bits mean "this board has a battery", because the board says which part answers for it: a
+     * divider (HB_DEV_BATTERY) or a fuel gauge (HB_DEV_FUEL_GAUGE, hb_hal_power.c). Testing only the
+     * first withheld the cell on the one board that declares a gauge, so a manifest could name the
+     * part and the strip would still draw no battery - the same defect as a second table, one layer
+     * down: the UI keeping its own idea of what a battery is. */
     const hb_board_profile_t *bp = hb_profile_active();
-    const bool has_batt = bp && (bp->devices & HB_DEV_BATTERY);
+    const bool has_batt = bp && (bp->devices & (HB_DEV_BATTERY | HB_DEV_FUEL_GAUGE));
     const bool measured = has_batt && st->battery_src == HB_SRC_MEASURED;
     char raw[12], b[16];   /* %d of a wild int is 10 digits plus '%' plus NUL */
     snprintf(raw, sizeof(raw), "%d%%", st->battery_pct);

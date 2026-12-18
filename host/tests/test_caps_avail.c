@@ -1,4 +1,4 @@
-// deps: ../../components/qareen/src/core/hb_caps.c ../tests/stub_hal.c
+// deps: ../../components/qareen/src/core/hb_caps.c ../../components/qareen/boards/hb_board_profile.c ../../components/qareen/src/core/hb_log.c ../tests/stub_hal.c
 /* The Files app against the storage the firmware actually has.
  *
  * Why this file exists: hb_caps.c answered availability for "files" from the manifest's HB_DEV_SD bit. That bit is

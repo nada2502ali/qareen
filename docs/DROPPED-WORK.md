@@ -137,7 +137,7 @@ owed). So the queue's dropped work is waiting on him or on hardware, not on the 
 - Q334 (improvement): the mutation suite never asserts a refusal string
 - Q335 (improvement): the CBMC harnesses sit outside the compile gate
 - Q342 (improvement): sub-GHz capability names SX1262 where the profile has none PARTIAL at this tree: the gate now names HB_DEV_CC1101 (hb_caps.c:14), so the Sub-GHz Lab i
-- Q343 (improvement): s_host is the harness's board table, not the device's
+- Q343 (improvement): s_host is the harness's board table, not the device's CLOSED: the table is deleted and the harness answers from the generated profile table (check_board_one_table.py holds it)
 - Q344 (improvement): hidden networks are switched off in the scan config
 - Q345 (improvement): three figures in CLAIMS/C05 that the tree contradicts
 - Q346 (improvement): RECOVERY lists 7 of the 14 console commands

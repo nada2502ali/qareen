@@ -30,35 +30,48 @@ static const struct { const char *id; uint32_t needs; } s_needs[] = {
 };
 
 #ifdef HB_HOST_BUILD
-// The render harness has no board, so it is told which one to pretend to be.
-// This is the only place a board capability set comes from anywhere but a probe.
-static const hb_caps_t s_host[] = {
-    { "t-deck",         HB_DEV_SX1262 | HB_DEV_SD | HB_DEV_BATTERY | HB_DEV_KEYBOARD | HB_DEV_TRACKBALL, 320, 240 },
-    { "t-display-s3",   HB_DEV_SD, 170, 320 },
-    // Not a supported target (D97): there is no pin map for this board anywhere in
-    // the tree, so it has no manifest and no input. The row stays because the render
-    // harness draws 240x240 frames and that is the only layout evidence we have for
-    // a panel that size. A person cannot operate a t-watch-s3 with this firmware.
-    { "t-watch-s3",     HB_DEV_BATTERY, 240, 240 },
-    { "cardputer",      HB_DEV_KEYBOARD | HB_DEV_IR | HB_DEV_SD | HB_DEV_BATTERY, 240, 135 },
-    { "t-embed",        HB_DEV_ENCODER | HB_DEV_SD | HB_DEV_BATTERY, 170, 320 },
-    /* Q232: this row was missing, so the sweep's manifest list named t-embed-cc1101 and the harness
-     * quietly answered with s_host[0] - a t-deck frame, 320x240, filed under a 170x320 board's name.
-     * Every frame that board ever had was a picture of a different panel. */
-    { "t-embed-cc1101", HB_DEV_CC1101 | HB_DEV_PN532 | HB_DEV_IR | HB_DEV_ENCODER | HB_DEV_SD | HB_DEV_BATTERY | HB_DEV_FUEL_GAUGE, 170, 320 },
-};
+/* One table, and it is the generated one: boardgen.py writes s_profiles from the manifests, and the harness asks
+ * that table which board it is drawing. There used to be a second table here, s_host[], carrying a board id, a
+ * device bitmask and a panel size per row, and it had drifted from the manifests in four of its six rows:
+ *
+ *   - it gave the Cardputer HB_DEV_IR, and no manifest declares an IR part on that board;
+ *   - it gave the T-Embed CC1101 HB_DEV_BATTERY and HB_DEV_FUEL_GAUGE, which the manifest did not declare yet even
+ *     though the vendor names a BQ27220 gauge on the I2C bus (docs/BOARD_PINS_SOURCES.md);
+ *   - it withheld the HB_DEV_BATTERY the T-Display S3's manifest does declare;
+ *   - it carried t-watch-s3, a row with no manifest, no pin map and no input anywhere in the tree.
+ *
+ * The drift is not symmetric, and that is why copying one table into the other was never the fix: on the CC1101
+ * board the harness was AHEAD of the manifest and on the Cardputer it was behind, so either direction of copy
+ * deletes a true row or invents a part. Two owners of one fact disagree again the next time either is edited; the
+ * answer is one owner, and it is the file a board already is.
+ *
+ * The board is named by HB_BOARD and resolved through hb_profile_by_id() - the same table the device build selects
+ * from, and the same one the harness already uses for the panel size, the input model and the pin claims
+ * (hb_profile_select, main_render.c). An id that is not in the table stops the run: a harness that quietly
+ * substitutes another panel renders a frame about a device nobody asked for (Q232).
+ */
 const hb_caps_t *hb_caps_active(void)
 {
+    static hb_caps_t s_caps;
     const char *b = getenv("HB_BOARD");
     if (!b || !*b) b = "t-deck";
-    for (size_t i = 0; i < sizeof(s_host) / sizeof(s_host[0]); i++)
-        if (strcmp(s_host[i].board, b) == 0) return &s_host[i];
-    /* Q232: this returned s_host[0] - t-deck - for any id it did not find, so a typo in a generated
-     * board list rendered a t-deck frame and every gate passed on a panel nobody had asked for. A
-     * harness that quietly substitutes a different device is the same class as a sweep that runs a
-     * stale binary: the pass is about something other than what the run claims. */
-    fprintf(stderr, "hb_caps: unknown board '%s' - the harness will not substitute another panel\n", b);
-    exit(2);
+    const hb_board_profile_t *p = hb_profile_by_id(b);
+    if (!p) {
+        /* Q232: this used to answer with s_host[0] - t-deck - for any id it did not find, so a typo in a
+         * generated board list rendered a t-deck frame and every gate passed on a panel nobody had asked for. A
+         * harness that quietly substitutes a different device is the same class as a sweep that runs a stale
+         * binary: the pass is about something other than what the run claims. */
+        fprintf(stderr, "hb_caps: unknown board '%s' - the harness will not substitute another panel\n", b);
+        exit(2);
+    }
+    /* The profile is selected here as well as in main_render.c, so a caller that asks for capabilities before the
+     * renderer names its board cannot get one board's devices beside another board's panel. */
+    hb_profile_select(b);
+    s_caps.board = p->id;
+    s_caps.devices = p->devices;
+    s_caps.width = p->width;
+    s_caps.height = p->height;
+    return &s_caps;
 }
 #else
 static hb_caps_t s_caps;

@@ -291,6 +291,7 @@ GATES := \
   start-hooks-selftest="python3 ../tests/check_start_hooks.py --selftest" \
   debris="QAREEN_ROOT=../.. python3 ../tests/check_debris.py" \
   board-manifest="QAREEN_ROOT=../.. python3 ../tests/check_board_manifest.py" \
+  board-one-table="python3 ../tests/check_board_one_table.py --selftest && QAREEN_ROOT=../.. python3 ../tests/check_board_one_table.py" \
   boardgen="python3 ../../tools/boardgen.py --check" \
   excluded-compiles="sh check_excluded_compiles.sh" \
   log-reserve="sh ../tests/log-reserve/probe.sh ../.." \
@@ -526,6 +527,12 @@ codes:
 # path in the script, so a new empty file under our own component is always a finding.
 board-manifest:
 	@QAREEN_ROOT=../.. python3 ../tests/check_board_manifest.py
+
+# The harness answers a board's capabilities from the generated table, and no C file keeps a second one.
+# The plant is the point: a drifted row must be refused by name, because the last one passed every gate.
+board-one-table:
+	@python3 ../tests/check_board_one_table.py --selftest
+	@QAREEN_ROOT=../.. python3 ../tests/check_board_one_table.py
 
 debris:
 	@QAREEN_ROOT=../.. python3 ../tests/check_debris.py

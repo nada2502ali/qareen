@@ -14,8 +14,11 @@ What was taken from it:
   `ir_tx` and `ir_rx` in the manifest.
 - Battery: there is no battery ADC pin on this variant. The battery is `BQ27220` (fuel gauge, I2C 0x55) and `BQ25896`
   (charger, I2C 0x6B), both on the main I2C bus. So `batt_adc` was the wrong mechanism rather than a missing pin, and
-  `HB_DEV_BATTERY` is no longer declared for this board. The firmware has no fuel-gauge device type yet, so the board's
-  battery is unsupported rather than mis-declared, and that is a product gap, not a manifest gap.
+  `HB_DEV_BATTERY` is not declared for this board. What the board does declare is `HB_DEV_FUEL_GAUGE`: the device type
+  exists now (`hb_hal_power.c` reads command 0x2C for state of charge and 0x08 for voltage, and rejects a reading whose
+  voltage is outside a cell's range - which is also what keeps the T-Deck's keyboard controller at the same address
+  from answering as a battery), so the manifest names it and the battery row on this board is read from the gauge
+  rather than left unsupported. Nothing here has been measured on the part.
 - GPIO4, which a secondary source gives as this variant's battery sense, is the rotary encoder's A phase in the pin map
   (`ENCODER_INA`). The secondary source was wrong and the vendor's own table says so.
 

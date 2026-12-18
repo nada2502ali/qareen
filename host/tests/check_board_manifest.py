@@ -14,16 +14,19 @@ fail anything - it renders, builds and ships as something else:
   components/qareen/boards/hb_manifest_gen.c
                                    the generated profile table and the selector that maps a CONFIG symbol
                                    to a table row; a wrong index here builds a firmware for another panel
-  components/qareen/src/core/hb_caps.c  s_host[], the panel the render harness pretends to be
 
-The history this encodes: Q232 is in the tree as a comment - s_host had no t-embed-cc1101 row, the
-harness answered with s_host[0], and every frame that board ever had was a picture of a t-deck. A
-list that is one board short is not a style problem; it is a measurement of a panel nobody asked for.
+The history this encodes: Q232 is in the tree as a comment - the harness had no t-embed-cc1101 row,
+answered with its first row, and every frame that board ever had was a picture of a t-deck. A list
+that is one board short is not a style problem; it is a measurement of a panel nobody asked for.
 
-Two exceptions are read from the tree rather than typed here, so neither can drift:
-  - a manifest with HB_PANEL_NONE (or a zero panel size) is the safe profile, which has no panel to
-    draw and therefore needs no s_host row; the check names it and quotes its own doc line;
-  - an s_host row with no manifest is allowed only when it is named in NOT_A_TARGET with a reason.
+There used to be a fourth list here, s_host[] in hb_caps.c, and this check compared its *membership*
+with the manifests. Membership was the weaker half of the question: the same table carried a device
+bitmask and a panel size per board, and those had drifted in four of six rows while this check passed.
+s_host[] is gone - the harness reads the generated table, and check_board_one_table.py is what keeps it
+gone - so there is no fourth list left to compare here.
+
+One exception is read from the tree rather than typed here, so it cannot drift: a manifest with
+HB_PANEL_NONE (or a zero panel size) is the safe profile, which has no panel to draw.
 
 What it cannot see, stated rather than implied: it reads lists, not behaviour. It does not prove the
 firmware selects the right profile at runtime, that a pin map is correct, or that a manifest's
@@ -41,15 +44,6 @@ ROOT = Path(os.environ.get("QAREEN_ROOT") or Path(__file__).resolve().parents[2]
 KCONFIG = ROOT / "main/Kconfig.projbuild"
 MANIFEST_DIR = ROOT / "components/qareen/boards/manifests"
 GEN_C = ROOT / "components/qareen/boards/hb_manifest_gen.c"
-CAPS_C = ROOT / "components/qareen/src/core/hb_caps.c"
-
-# A board the harness can draw that is not a target, with the reason it is allowed to exist. The reason
-# is required: an exception nobody can read is silence with a comment over it.
-NOT_A_TARGET = {
-    "t-watch-s3": "D97: no pin map and no input for this board anywhere in the tree; the row exists only "
-                  "because the harness draws 240x240 frames and that is the layout evidence for a panel "
-                  "that size. A person cannot operate a t-watch-s3 with this firmware",
-}
 
 
 def read(path):
@@ -136,17 +130,6 @@ def generated_table(problems):
     return order, [(s, int(n), c) for s, n, c in chain], (int(safe.group(1)) if safe else None), rel
 
 
-def caps_rows(problems):
-    """The boards the render harness can pretend to be."""
-    text = read(CAPS_C)
-    m = re.search(r"s_host\[\]\s*=\s*\{(.*?)\n\};", text, re.S)
-    if not m:
-        problems.append("%s: no s_host[] table - the harness has no board list this check can read"
-                        % CAPS_C.relative_to(ROOT))
-        return []
-    return re.findall(r'\{\s*"([^"]+)"\s*,', m.group(1))
-
-
 def has_panel(fields):
     """Does this manifest describe a panel the harness could draw?"""
     bus = str(fields.get("panel_bus", "")).strip()
@@ -160,7 +143,6 @@ def main():
     kc, default = kconfig_boards(problems)
     boards, order = manifest_boards(problems)
     table, chain, safe_idx, rel_gen = generated_table(problems)
-    caps = caps_rows(problems)
 
     kc_set, mf_set = set(kc), set(boards)
 
@@ -209,33 +191,21 @@ def main():
                         "symbol ships as some other panel"
                         % (rel_gen, safe_idx, table[safe_idx] if safe_idx < len(table) else "past the end of the table"))
 
-    caps_set, excused = set(caps), []
-    for b in sorted(mf_set - caps_set):
+    excused = []
+    for b in sorted(mf_set):
         stem, fields = boards[b]
         if not has_panel(fields):
             excused.append("%s (%s)" % (b, str(fields.get("doc", "")).strip() or "no panel"))
-            continue
-        problems.append("%s: no s_host row for '%s' - the harness cannot draw that board, and before Q232 it drew a "
-                        "t-deck frame under the name instead" % (CAPS_C.relative_to(ROOT), b))
-    for b in sorted(caps_set - mf_set):
-        if b not in NOT_A_TARGET:
-            problems.append("%s: s_host row '%s' is not a manifest and not a documented non-target - either the "
-                            "manifest is missing or the row is a board nobody declared"
-                            % (CAPS_C.relative_to(ROOT), b))
-        elif not NOT_A_TARGET[b].strip():
-            problems.append("%s: s_host row '%s' is excused with a blank reason" % (CAPS_C.relative_to(ROOT), b))
 
     if problems:
         print("check_board_manifest: %d violation(s)" % len(problems))
         for p in problems:
             print("  " + p)
         return 1
-    print("check_board_manifest: %d boards agree across %s, %s, %s and s_host[] (default %s, safe index %d)"
+    print("check_board_manifest: %d boards agree across %s, %s and %s (default %s, safe index %d)"
           % (len(boards), KCONFIG.relative_to(ROOT), MANIFEST_DIR.relative_to(ROOT), rel_gen, default, safe_idx))
     for e in excused:
-        print("  no s_host row required: %s - its manifest declares no panel" % e)
-    for b in sorted(caps_set - mf_set):
-        print("  s_host row with no manifest, allowed: %s - %s" % (b, NOT_A_TARGET[b].split(":")[0]))
+        print("  no panel to draw: %s - its manifest declares no panel" % e)
     return 0
 
 

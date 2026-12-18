@@ -1,5 +1,5 @@
 Qareen register - open rows
-measured at the tree named in MANIFEST.txt: 333 open, counted from the rows below, never carried forward
+measured at the tree named in MANIFEST.txt: 332 open, counted from the rows below, never carried forward
 closed: derived, see the method section (a row counts as closed when it carries a close statement in the findings file and is not in the rows above)
 columns: id | status | measured at | proof | row text - proof is one word and says how the row's claim is held: rule (a named check goes red when the behaviour is broken, and it was watched going red), frame (a named frame shows it and the record carries the fact), read (only the source shows it), none (nothing has observed it). Now: 3 rule, 1 frame, 166 read, 1 none.
 a row is a claim in one sentence. A row that has decayed to a filename, a pass reference or a bare number has lost its claim and cannot be closed honestly, because there is nothing to close: it goes back to the pass that produced it and is restated from the check or the code that carries it, or it is marked no recoverable claim with that pass and its date.
@@ -28,7 +28,6 @@ Q333 | open | unreachable@f5413be | read | hb_console_line is written and has no
 Q334 | open | read@unknown | read | the mutation suite never asserts a refusal string
 Q335 | open | read@f5413be | read | the CBMC harnesses sit outside the compile gate
 Q342 | open | measured@unknown | read | sub-GHz capability names SX1262 where the profile has none PARTIAL at this tree: the gate now names HB_DEV_CC1101 (hb_caps.c:14), so the Sub-GHz Lab is listed where the chip it reads exists and hidden where it does not; C12's needs sentence and docs/PLAN/QUEUE.md item 24 are corrected to say the module is detected and there is no receive path. Still open on the rest of the row: the host HAL registers rf, nfc and env2 on every board unconditionally, and no test asserts hidden-on-cardputer / listed-on-t-embed
-Q343 | open | measured@unknown | read | s_host is the harness's board table, not the device's
 Q344 | open | read@unknown | read | hidden networks are switched off in the scan config
 Q345 | open | measured@f5413be | read | three figures in CLAIMS/C05 that the tree contradicts
 Q346 | open | measured@f5413be | read | RECOVERY lists 7 of the 14 console commands
