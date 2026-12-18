@@ -79,17 +79,20 @@ jobs:
           echo "publishing release $tag as version $ver"
           echo "QAREEN_VERSION=$ver" >> "$GITHUB_ENV"
 
-          # One image per flash class, because the partition table is compiled in: the release carries
-          # qareen-factory-16mb.bin, -8mb.bin and -4mb.bin, and site/boards.json says which class each
-          # board is. deploy_map.py places each board's own image and refuses a file whose header names
-          # a different class. Fetching one board's image and copying it for the rest is how a 16 MB
-          # image would reach an 8 MB board: the two differ by sixteen bytes.
+          # The partition table is compiled in, so an image is only ever right for one board: the two
+          # differ by sixteen bytes in the merged file and neither works on the other part. deploy_map.py
+          # places each board's own image and refuses a file whose header names a different class, which
+          # is the check that survives a mislabelled file.
           assets="$(mktemp -d)"
-          for mb in $(python3 -c 'import json;print(" ".join(sorted({str(b["flash_mb"]) for b in json.load(open("site/boards.json"))["boards"] if b.get("status")=="available"}, key=int)))'); do
-            name="qareen-factory-${mb}mb.bin"
+          # One image per board, and the board is the name: the release publishes qareen-factory-<id>.bin, and
+          # the flash class it was built for is a fact in the file's own header that deploy_map.py checks. A
+          # class in the name was how one 16 MB image came to stand for whichever board the committed sdkconfig
+          # happened to bind, so the name is no longer asked to carry it.
+          for id in $(python3 -c 'import json;print(" ".join(sorted(b["id"] for b in json.load(open("site/boards.json"))["boards"] if b.get("status")=="available")))'); do
+            name="qareen-factory-${id}.bin"
             url="${{ github.server_url }}/${{ github.repository }}/releases/download/${tag}/${name}"
             if ! curl -fsSL -H "Authorization: Bearer ${{ github.token }}" -o "$assets/$name" "$url"; then
-              echo "::error::release $tag has no $name (asked $url). The build workflow publishes one image per flash class for every v tag, so this release is incomplete and the site is not published."
+              echo "::error::release $tag has no $name (asked $url). The build workflow publishes one image per board for every v tag, so this release is incomplete and the site is not published."
               exit 1
             fi
           done
@@ -141,7 +144,7 @@ jobs:
               bad.append("it names boards %s and boards.json offers %s"
                          % (sorted(files), sorted(b["id"] for b in boards)))
           for b in boards:
-              img = assets / ("qareen-factory-%dmb.bin" % b["flash_mb"])
+              img = assets / ("qareen-factory-%s.bin" % b["id"])
               if not img.exists():
                   bad.append("%s: no image was downloaded for it" % b["id"])
                   continue

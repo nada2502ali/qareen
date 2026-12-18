@@ -143,16 +143,39 @@ jobs:
           by_name = {}
           for f in pathlib.Path("artifacts").rglob("*.bin"):
               by_name.setdefault(f.name, f)
+          # The board is in the asset name and the flash class is in the file's own header. The build matrix
+          # still produces one image per class, so the class-named file is the source; what proves it is the
+          # right image for this board is the header it carries, not the word in its name - a 16 MB image
+          # named for a class was how one file came to stand for whichever board the committed sdkconfig
+          # happened to bind. The renamed copy is what the release publishes and what the site serves.
+          FLASH_MB = {0x0: 1, 0x1: 2, 0x2: 4, 0x3: 8, 0x4: 16, 0x5: 32, 0x6: 64, 0x7: 128}
+          out_dir = pathlib.Path("publish")
+          out_dir.mkdir(exist_ok=True)
           files, missing = {}, []
           for b in boards:
-              name = "qareen-factory-%dmb.bin" % b["flash_mb"]
-              f = by_name.get(name)
+              src_name = "qareen-factory-%dmb.bin" % b["flash_mb"]
+              f = by_name.get(src_name)
               if f is None:
                   missing.append("%s: no %s in this run, so the release would offer a board with no "
-                                 "image for its own flash class" % (b["id"], name))
+                                 "image for its own flash class" % (b["id"], src_name))
                   continue
-              files[b["id"]] = {"bytes": f.stat().st_size,
-                                "sha256": hashlib.sha256(f.read_bytes()).hexdigest()}
+              head = f.open("rb").read(4)
+              got = FLASH_MB.get(head[3] >> 4) if len(head) == 4 and head[0] == 0xE9 else None
+              if got != b["flash_mb"]:
+                  missing.append("%s: %s carries a %s MB header, not %d MB - the image is for another class"
+                                 % (b["id"], src_name, got if got else "no", b["flash_mb"]))
+                  continue
+              dest = out_dir / ("qareen-factory-%s.bin" % b["id"])
+              dest.write_bytes(f.read_bytes())
+              files[b["id"]] = {"bytes": dest.stat().st_size,
+                                "sha256": hashlib.sha256(dest.read_bytes()).hexdigest()}
+          # The pieces that are not a board's image stay named for their class: the OTA image, the bootloader
+          # and the partition table are the same file for every board in that class, and a person flashing one
+          # by hand reads the class, not the board.
+          for f in pathlib.Path("artifacts").rglob("*.bin"):
+              if f.name.startswith("qareen-factory-"):
+                  continue
+              (out_dir / f.name).write_bytes(f.read_bytes())
           if missing:
               for line in missing:
                   print("::error::release.json: " + line, file=sys.stderr)
@@ -166,7 +189,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            artifacts/**/*.bin
+            publish/*.bin
             site/release.json
           body: |
             Built by the `build` workflow from `${{ github.sha }}` with the pinned
@@ -175,8 +198,10 @@ jobs:
             Every image is named for the flash class it is for, because the partition table is
             compiled in and the classes are not interchangeable:
 
-            - `qareen-factory-<N>mb.bin`: the merged image for an N MB part. Flash it at offset 0.
-            - `qareen-<N>mb.bin`: the OTA application image for the same class.
+            - `qareen-factory-<board>.bin`: the merged image for that board. Flash it at offset 0. The flash
+              class is in the file's own header, not in its name, and the site refuses an image whose header
+              names another class.
+            - `qareen-<N>mb.bin`: the OTA application image for the N MB class.
             - `bootloader-<N>mb.bin`, `partition-table-<N>mb.bin`: the pieces, for a manual flash.
 
             The site at https://nada2502ali.github.io/qareen/ fetches the class each board declares
@@ -230,7 +255,7 @@ jobs:
               bad.append("names boards %s; boards.json offers %s"
                          % (sorted(files), sorted(b["id"] for b in boards)))
           for b in boards:
-              name = "qareen-factory-%dmb.bin" % b["flash_mb"]
+              name = "qareen-factory-%s.bin" % b["id"]
               if name not in assets:
                   bad.append("%s: the release carries no %s" % (b["id"], name))
                   continue

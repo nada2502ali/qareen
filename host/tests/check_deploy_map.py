@@ -45,8 +45,10 @@ def main(argv):
     try:
         good = tmp / "good"
         good.mkdir()
-        for mb in classes:
-            (good / ("qareen-factory-%dmb.bin" % mb)).write_bytes(header(mb))
+        # One file per board, named for the board: that is the name deploy_map.py looks for now. The class is
+        # in the header, which is the fact the next case attacks.
+        for b in avail:
+            (good / ("qareen-factory-%s.bin" % b["id"])).write_bytes(header(b["flash_mb"]))
         r = run(good)
         if r.returncode != 0:
             fails.append("a correct set of images was refused: %s" % (r.stderr or r.stdout).strip())
@@ -56,27 +58,29 @@ def main(argv):
             if placed.exists():
                 (placed.parent / "qareen-factory.bin").unlink(missing_ok=True)
 
-        for mb in classes:
-            bad = tmp / ("bad%d" % mb)
+        # Each board's own file, carrying another class's header: the name is right and the bytes are not, which
+        # is the case the header check exists for. A tree with one flash class had no second class to borrow a
+        # header from, so this case was once skipped entirely and a deploy_map.py with the comparison deleted
+        # still passed (Q693). Any other class will do: the fixture writes the header itself.
+        for b in avail:
+            mb = b["flash_mb"]
+            bad = tmp / ("bad-%s" % b["id"])
             bad.mkdir()
-            for other in classes:
-                (bad / ("qareen-factory-%dmb.bin" % other)).write_bytes(
-                    header(mb if other == mb else other))
-            # the image named for this class carries another class's header
-            # A tree with one flash class had no second class to borrow a header from, so the refusal case was
-            # skipped entirely and a deploy_map.py with the comparison deleted still passed (Q693). Any other class
-            # will do: the fixture writes the header itself.
+            for other in avail:
+                (bad / ("qareen-factory-%s.bin" % other["id"])).write_bytes(
+                    header(mb if other["id"] == b["id"] else other["flash_mb"]))
             wrong = [c for c in classes if c != mb] or [16 if mb != 16 else 8]
-            (bad / ("qareen-factory-%dmb.bin" % mb)).write_bytes(header(wrong[0]))
+            (bad / ("qareen-factory-%s.bin" % b["id"])).write_bytes(header(wrong[0]))
             r = run(bad)
-            for b in avail:
-                placed = SITE / b.get("manifest", "missing")
+            for other in avail:
+                placed = SITE / other.get("manifest", "missing")
                 if placed.exists():
                     (placed.parent / "qareen-factory.bin").unlink(missing_ok=True)
             if r.returncode == 0:
-                fails.append("a %d MB asset carrying a %d MB header was accepted" % (mb, wrong[0]))
+                fails.append("%s: a %d MB asset carrying a %d MB header was accepted"
+                             % (b["id"], mb, wrong[0]))
             elif "header" not in (r.stderr or ""):
-                fails.append("the refusal for a %d MB mismatch did not name the header" % mb)
+                fails.append("%s: the refusal for a %d MB mismatch did not name the header" % (b["id"], mb))
 
         # A manifest directory that boards.json does not name is a board with no image, and five of them shipped: each
         # was a live manifest whose qareen-factory.bin answered 404. The refusal is the rule, so it gets its own case
@@ -101,7 +105,7 @@ def main(argv):
         for f in fails:
             print("check_deploy_map: " + f)
         return 1
-    print("check_deploy_map: %d board(s) over %d flash class(es); a right image is placed and a "
+    print("check_deploy_map: %d board(s) over %d flash class(es); every board's own file is placed and a "
           "wrong-class header is refused by name" % (len(avail), len(classes)))
     return 0
 

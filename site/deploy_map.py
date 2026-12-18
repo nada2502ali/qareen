@@ -58,9 +58,12 @@ def main(argv):
         if not mb:
             missing.append("%s: no flash class declared in boards.json" % b["id"])
             continue
-        src = assets / ("qareen-factory-%dmb.bin" % mb)
+        # The image is named for the board, not for the flash class: a class in the name let one 16 MB file
+        # stand for whichever board the committed sdkconfig happened to bind. The class is still checked, one
+        # line down, against the header the file carries.
+        src = assets / ("qareen-factory-%s.bin" % b["id"])
         if not src.exists() or src.stat().st_size == 0:
-            missing.append("%s: no image for its %d MB class (%s)" % (b["id"], mb, src.name))
+            missing.append("%s: no image named for it (%s)" % (b["id"], src.name))
             continue
         got = header_class(src)
         if got != mb:
