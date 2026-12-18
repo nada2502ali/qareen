@@ -35,6 +35,12 @@ build4/
 # tree, and the file that ships has to be the file the release names.
 site/boards/*/qareen-factory.bin
 
+# The page's numbers are the release's numbers. site/release.json is written by the release
+# job from the images it publishes and copied here by the deploy, after the deploy has hashed
+# the bytes it downloaded against it. A copy in the tree was a third opinion: it said 0.4.0
+# with an empty "files" while the page it shipped beside said something else.
+site/release.json
+
 # Working notes and audit write-ups. They are the author's, kept on disk and out of the
 # repository: a visitor needs the register, the decision record and the docs, not the
 # per-item study/plan/review trail that produced them.

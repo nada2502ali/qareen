@@ -15,7 +15,7 @@ site/
   assets/icon-180.png              the tab icon, the same mark on the sheet's ground
   assets/banner.png                the owner's delivered banner; the hero on both pages
   boards.json                      the board table the flasher renders
-  release.json                     the release's own metadata: date, notes, file sizes, SHA-256
+  release.json                     written at deploy from the release: version, commit, date, sizes, SHA-256
   boards/<board>/manifest.json     ESP Web Tools manifest per board
   boards/<board>/qareen-factory.bin  fetched from the release at deploy, never committed
   stamp.py                         writes the release version into a manifest at deploy
@@ -128,23 +128,36 @@ the refusal with a case of its own. One board, one image.
 ## What a release has to publish
 
 The manifest can say the version, the chip family and the files. It cannot say when the release was
-cut, what changed in it, or what the image's checksum is. Those live in `site/release.json`:
+cut, what changed in it, or what the image's checksum is. Those live in `release.json`:
 
 ```json
 {
-  "version": "0.4.0",
-  "date": "2026-12-10",
+  "version": "0.5.0",
+  "tag": "v0.5.0",
+  "commit": "8d64d0b58e740ea4ba574663ae03439fcae1740f",
+  "date": "2026-12-18",
   "notes": ["one line per change", "written for a reader, not a changelog bot"],
-  "files": { "qareen-factory.bin": { "bytes": 1738880, "sha256": "..." } }
+  "files": { "t-embed-cc1101": { "bytes": 1870400, "sha256": "..." } }
 }
 ```
 
-The page reads it beside the manifest: `date` and `notes` fill the confirmation panel, and `files`
-gives the checksum for the file the installer will fetch. A value that is not published is shown as
-`not published`, never left blank, and if `release.json` names a different version from the manifest
-the page says so instead of quietly showing the wrong release's notes. `bytes` is not used for the
-size on the page: that is measured with a HEAD request against the file the manifest names, because
-the size of the thing on the server is the fact that matters.
+It has one writer: the release job in `build.yml`, which writes it from the images it just built and
+publishes it as an asset of the release it describes. The deploy fetches it, hashes the images it
+downloaded against the rows in it, and copies it to `site/release.json` unchanged - it does not
+write a second opinion. A release whose metadata disagrees with its own bytes (a version that is not
+the tag, no commit, a board with no image, an image that hashes to something else) is refused by
+name, with the fix in the message, and nothing is published.
+
+The page reads it beside the manifest: `commit`, `date` and `notes` fill the confirmation panel, and
+`files` gives the checksum for the file the installer will fetch. A value that is not published is
+shown as `not published`, never left blank, and if `release.json` names a different version from the
+manifest the page says so instead of quietly showing the wrong release's notes. `bytes` is not used
+for the size on the page: that is measured with a HEAD request against the file the manifest names,
+because the size of the thing on the server is the fact that matters.
+
+`site/verify_live.py` is the same check from outside: it fetches the published site, follows the
+manifest to the bytes, hashes them, and compares the result with the number the page prints. The
+deploy runs it against the live URL after it publishes, and fails the run on a mismatch.
 
 ## The version on the page
 

@@ -57,6 +57,8 @@ jobs:
         # site/release.json's own copy of a number. A site that opens with no image beside its
         # manifest cannot flash, and a stranger who clicks it concludes the project is broken rather
         # than unfinished - so a missing release stops the deploy here, naming what it looked for.
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           api="${{ github.api_url }}/repos/${{ github.repository }}/releases?per_page=20"
@@ -75,6 +77,7 @@ jobs:
           fi
           ver="${tag#v}"
           echo "publishing release $tag as version $ver"
+          echo "QAREEN_VERSION=$ver" >> "$GITHUB_ENV"
 
           # One image per flash class, because the partition table is compiled in: the release carries
           # qareen-factory-16mb.bin, -8mb.bin and -4mb.bin, and site/boards.json says which class each
@@ -100,26 +103,61 @@ jobs:
             "${{ github.api_url }}/repos/${{ github.repository }}/releases/tags/${tag}") || {
             echo "::error::could not read release ${tag} at ${{ github.api_url }}/repos/${{ github.repository }}/releases/tags/${tag}"; exit 1; }
           printf '%s' "$reljson" > /tmp/release.json
+          # The page's numbers are the release's numbers. This used to rebuild release.json here, from the bytes
+          # this run downloaded - which made the site's copy right and the release's copy still wrong, and left
+          # two writers of one set of numbers. Now the release writes it once, this step proves it describes the
+          # bytes that were downloaded, and the site publishes it unchanged. A release whose metadata disagrees
+          # with its own bytes is refused by name, with the fix in the message, rather than papered over: that is
+          # how v0.4.1 shipped a placeholder version and five boards with no image.
           python3 - "$ver" "$assets" <<'PY'
-          import hashlib, json, pathlib, sys
+          import hashlib, json, os, pathlib, re, sys, urllib.request
           ver, assets = sys.argv[1], pathlib.Path(sys.argv[2])
+          token = os.environ.get("GH_TOKEN", "")
           rel = json.load(open("/tmp/release.json"))
-          boards = json.load(open("site/boards.json"))["boards"]
-          files = {}
+          boards = [b for b in json.load(open("site/boards.json"))["boards"]
+                    if b.get("status") == "available"]
+          fix = ("fix: cut the release again from the build workflow, which writes this file from the images it "
+                 "publishes - or delete the stale asset with `gh release delete-asset %s release.json`"
+                 % rel.get("tag_name"))
+          asset = next((a for a in (rel.get("assets") or []) if a.get("name") == "release.json"), None)
+          if asset is None:
+              sys.exit("release %s publishes no release.json, so the page has no version, size or checksum to "
+                       "print beside the image. %s" % (rel.get("tag_name"), fix))
+          req = urllib.request.Request(asset["url"], headers={"Authorization": "Bearer " + token,
+                                                             "Accept": "application/octet-stream"})
+          with urllib.request.urlopen(req, timeout=120) as r:
+              raw = r.read()
+          try:
+              meta = json.loads(raw)
+          except ValueError as e:
+              sys.exit("release %s: its release.json is not JSON (%s). %s" % (rel.get("tag_name"), e, fix))
+          bad = []
+          if meta.get("version") != ver:
+              bad.append("its version is %r, the tag is %r" % (meta.get("version"), ver))
+          if not re.fullmatch(r"[0-9a-f]{40}", str(meta.get("commit") or "")):
+              bad.append("it names no commit, so the image it describes cannot be tied to a revision")
+          files = meta.get("files") or {}
+          if set(files) != {b["id"] for b in boards}:
+              bad.append("it names boards %s and boards.json offers %s"
+                         % (sorted(files), sorted(b["id"] for b in boards)))
           for b in boards:
-              if b.get("status") != "available":
-                  continue
               img = assets / ("qareen-factory-%dmb.bin" % b["flash_mb"])
               if not img.exists():
-                  print("release.json: %s has no image, so it gets no checksum" % b["id"])
+                  bad.append("%s: no image was downloaded for it" % b["id"])
                   continue
-              files[b["id"]] = {"bytes": img.stat().st_size,
-                                "sha256": hashlib.sha256(img.read_bytes()).hexdigest()}
-          date = (rel.get("published_at") or rel.get("created_at") or "")[:10] or None
-          out = {"version": ver, "date": date, "notes": [], "files": files}
-          pathlib.Path("site/release.json").write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")
-          print("release.json: version %s, date %s, %d board(s) with a checksum"
-                % (ver, date, len(files)))
+              got = {"bytes": img.stat().st_size, "sha256": hashlib.sha256(img.read_bytes()).hexdigest()}
+              row = files.get(b["id"]) or {}
+              if got != {"bytes": row.get("bytes"), "sha256": row.get("sha256")}:
+                  bad.append("%s: the image the release serves is %d bytes / %s, its metadata says %s / %s"
+                             % (b["id"], got["bytes"], got["sha256"], row.get("bytes"), row.get("sha256")))
+          if bad:
+              for line in bad:
+                  print("::error::release %s: %s" % (rel.get("tag_name"), line), file=sys.stderr)
+              sys.exit("the site is not published from a release that disagrees with its own bytes. " + fix)
+          pathlib.Path("site/release.json").write_bytes(raw)
+          print("release.json: copied from %s unchanged - version %s, commit %s, %d board(s), each checksum "
+                "checked against the bytes downloaded beside it"
+                % (rel.get("tag_name"), ver, meta["commit"], len(files)))
           PY
           python3 site/deploy_map.py "$assets" "$ver"
           # stamp.py refuses a version that is not one, so a number that is not a version cannot reach
@@ -132,3 +170,14 @@ jobs:
           path: site
       - id: deploy
         uses: actions/deploy-pages@v4
+
+      - name: Check the published site the way a stranger would
+        # The deploy's own checks are claims about the artifact it uploaded. This is the check of the thing a
+        # person gets: the live URL, the release metadata it serves, the manifest that metadata describes, the
+        # bytes the manifest names, and the hash of those bytes against the number the page will print. It runs
+        # after the deploy on purpose - Pages serves a new deployment a minute or so later, so it retries before
+        # it calls a mismatch, and a mismatch fails the run instead of sitting on the page for a week.
+        run: |
+          set -euo pipefail
+          python3 site/verify_live.py --base "${{ steps.deploy.outputs.page_url }}" \
+            --expect-version "$QAREEN_VERSION" --retries 15 --delay 10

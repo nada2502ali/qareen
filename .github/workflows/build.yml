@@ -118,32 +118,47 @@ jobs:
         # confirmation panel said "not published" beside a version it could read. Keyed by board id:
         # every board's image is a different file, and one board's checksum on another board's row is
         # a claim about a file the person is not about to write.
+        #
+        # Three things are checked here rather than left to the reader, because each of them shipped
+        # wrong once: the version is a version and not a shell variable that was never expanded (Q664),
+        # the board named in each row has an image for its own flash class in this run, and the file
+        # names exactly the boards that have one. A board with no image in its row is a board the page
+        # cannot verify; a row with no board is an image the page would never offer.
         run: |
           set -euo pipefail
-          python3 - "$GITHUB_REF_NAME" <<'PY'
-          import hashlib, json, pathlib, subprocess, sys
-          boards = json.load(open("site/boards.json"))["boards"]
-          by_name = {}
-          for f in pathlib.Path("artifacts").rglob("*.bin"):
-              by_name.setdefault(f.name, f)
-          files = {}
-          for b in boards:
-              if b.get("status") != "available":
-                  continue
-              name = "qareen-factory-%dmb.bin" % b["flash_mb"]
-              f = by_name.get(name)
-              if f is None:
-                  print("release.json: no %s for %s, so it gets no checksum" % (name, b["id"]))
-                  continue
-              files[b["id"]] = {"bytes": f.stat().st_size,
-                                "sha256": hashlib.sha256(f.read_bytes()).hexdigest()}
+          python3 - "$GITHUB_REF_NAME" "$GITHUB_SHA" <<'PY'
+          import hashlib, json, pathlib, re, subprocess, sys
+          tag, sha = sys.argv[1], sys.argv[2]
+          ver = tag[1:] if tag.startswith("v") else tag
           # The tag arrives as an argument: a heredoc quoted with 'PY' passes its body through
           # without shell expansion, so a ${GITHUB_REF_NAME} written in here reached this script as
           # those literal characters and the release published a version string of "${GITHUB_REF_NAME}".
-          tag = sys.argv[1]
-          ver = tag[1:] if tag.startswith("v") else tag
+          if not re.fullmatch(r"\d+\.\d+\.\d+([.-][0-9A-Za-z.-]+)?", ver):
+              sys.exit("release.json: %r is not a version; the page would print it as one" % ver)
+          if not re.fullmatch(r"[0-9a-f]{40}", sha or ""):
+              sys.exit("release.json: %r is not a commit; a version that names no revision is a number "
+                       "a person cannot check" % sha)
+          boards = [b for b in json.load(open("site/boards.json"))["boards"]
+                    if b.get("status") == "available"]
+          by_name = {}
+          for f in pathlib.Path("artifacts").rglob("*.bin"):
+              by_name.setdefault(f.name, f)
+          files, missing = {}, []
+          for b in boards:
+              name = "qareen-factory-%dmb.bin" % b["flash_mb"]
+              f = by_name.get(name)
+              if f is None:
+                  missing.append("%s: no %s in this run, so the release would offer a board with no "
+                                 "image for its own flash class" % (b["id"], name))
+                  continue
+              files[b["id"]] = {"bytes": f.stat().st_size,
+                                "sha256": hashlib.sha256(f.read_bytes()).hexdigest()}
+          if missing:
+              for line in missing:
+                  print("::error::release.json: " + line, file=sys.stderr)
+              sys.exit("release.json: refusing to publish metadata that names a board with no image")
           date = subprocess.run(["date", "-u", "+%Y-%m-%d"], capture_output=True, text=True).stdout.strip()
-          out = {"version": ver, "date": date, "notes": [], "files": files}
+          out = {"version": ver, "tag": tag, "commit": sha, "date": date, "notes": [], "files": files}
           pathlib.Path("site/release.json").write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")
           print(pathlib.Path("site/release.json").read_text())
           PY
@@ -166,6 +181,72 @@ jobs:
 
             The site at https://nada2502ali.github.io/qareen/ fetches the class each board declares
             and refuses an image whose header names another class.
+
+      - name: Read the published assets back and compare them to the metadata
+        # Q664: the v0.4.1 release published a release.json whose version was the literal text
+        # "${GITHUB_REF_NAME}", because the writer passed its body through a quoted heredoc and the
+        # substitution never happened. The tree fixed the writer; nothing read the result back, so the
+        # asset stayed wrong on a published release. This step downloads the assets the API serves -
+        # the metadata and every image it names - hashes them, and compares them to the tag, to the
+        # commit and to each other. A release whose own metadata does not describe its own bytes is
+        # not a release a page can publish from, and this is where that is found: before the site is
+        # asked to publish, not by a person holding a board.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 - "${{ github.api_url }}" "${{ github.repository }}" "${{ github.ref_name }}" "$GITHUB_SHA" <<'PY'
+          import hashlib, json, os, sys, urllib.request
+          api, repo, tag, sha = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+          ver = tag[1:] if tag.startswith("v") else tag
+          token = os.environ["GH_TOKEN"]
+
+          def fetch(url, accept):
+              req = urllib.request.Request(url, headers={"Authorization": "Bearer " + token,
+                                                         "Accept": accept})
+              with urllib.request.urlopen(req, timeout=120) as r:
+                  return r.read()
+
+          rel = json.loads(fetch("%s/repos/%s/releases/tags/%s" % (api, repo, tag),
+                                 "application/vnd.github+json"))
+          assets = {a["name"]: a for a in rel.get("assets", [])}
+          if "release.json" not in assets:
+              sys.exit("read-back: release %s published no release.json, so the page has no numbers to "
+                       "print beside the image" % tag)
+          meta = json.loads(fetch(assets["release.json"]["url"], "application/octet-stream"))
+          bad = []
+          if meta.get("version") != ver:
+              bad.append("version is %r, the tag is %r" % (meta.get("version"), ver))
+          if meta.get("commit") != sha:
+              bad.append("commit is %r, this run built %r" % (meta.get("commit"), sha))
+          files = meta.get("files") or {}
+          boards = [b for b in json.load(open("site/boards.json"))["boards"]
+                    if b.get("status") == "available"]
+          if set(files) != {b["id"] for b in boards}:
+              bad.append("names boards %s; boards.json offers %s"
+                         % (sorted(files), sorted(b["id"] for b in boards)))
+          for b in boards:
+              name = "qareen-factory-%dmb.bin" % b["flash_mb"]
+              if name not in assets:
+                  bad.append("%s: the release carries no %s" % (b["id"], name))
+                  continue
+              body = fetch(assets[name]["url"], "application/octet-stream")
+              got = {"bytes": len(body), "sha256": hashlib.sha256(body).hexdigest()}
+              row = files.get(b["id"]) or {}
+              if got != {"bytes": row.get("bytes"), "sha256": row.get("sha256")}:
+                  bad.append("%s: %s hashes to %s (%d bytes), the metadata says %s (%s bytes)"
+                             % (b["id"], name, got["sha256"], got["bytes"], row.get("sha256"),
+                                row.get("bytes")))
+              else:
+                  print("read-back: %s %s %d bytes %s" % (b["id"], name, got["bytes"], got["sha256"]))
+          if bad:
+              for line in bad:
+                  print("::error::read-back: " + line, file=sys.stderr)
+              sys.exit("read-back: the published release does not describe its own bytes; the site is "
+                       "not asked to publish from it")
+          print("read-back: %s describes %d board(s), version %s, commit %s, every image hashed from the "
+                "asset the API serves" % (tag, len(files), ver, sha))
+          PY
 
       - name: Ask the site to publish this release
         env:
