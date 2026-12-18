@@ -32,9 +32,16 @@ bool hb_perm_check(uint32_t mask) { return (s_granted & mask) == mask; }
 
 hb_result_t hb_perm_grant(uint32_t mask)
 {
-    uint32_t before = s_granted;
-    s_granted |= mask;
-    hb_config_set_i32(KEY, (int32_t)s_granted);
+    const uint32_t before = s_granted;
+    const uint32_t want = s_granted | mask;
+    /* Audit item 9: the store's answer was dropped and the mask moved anyway, so a refused write left the switch on
+     * the glass and the grant gone after a reboot, with the caller told it worked. The store is written first and the
+     * mask moves only when the store holds it. */
+    if (hb_config_set_i32_proven(KEY, (int32_t)want) != HB_OK) {
+        HB_LOGE("perm", "grant 0x%08x did not reach the store: the mask is unchanged", (unsigned)mask);
+        return HB_ERR;
+    }
+    s_granted = want;
     perm_changed(before);
     if (s_granted != before)
         HB_LOGI("perm", "granted 0x%08x -> 0x%08x", (unsigned)mask, (unsigned)s_granted);
@@ -44,8 +51,12 @@ hb_result_t hb_perm_grant(uint32_t mask)
 hb_result_t hb_perm_revoke(uint32_t mask)
 {
     const uint32_t before = s_granted;
-    s_granted &= ~mask;
-    hb_config_set_i32(KEY, (int32_t)s_granted);
+    const uint32_t want = s_granted & ~mask;
+    if (hb_config_set_i32_proven(KEY, (int32_t)want) != HB_OK) {
+        HB_LOGE("perm", "revoke 0x%08x did not reach the store: the mask is unchanged", (unsigned)mask);
+        return HB_ERR;
+    }
+    s_granted = want;
     perm_changed(before);
     /* A log line that says "revoked" about a bit that was already clear is a claim about an
      * event that did not happen; a reader auditing the log would count a revocation twice. */
@@ -59,8 +70,11 @@ hb_result_t hb_perm_revoke(uint32_t mask)
 void hb_perm_revoke_all(void)
 {
     const uint32_t before = s_granted;
+    if (hb_config_set_i32_proven(KEY, 0) != HB_OK) {
+        HB_LOGE("perm", "revoke-all did not reach the store: the mask is unchanged");
+        return;
+    }
     s_granted = 0;
-    hb_config_set_i32(KEY, 0);
     perm_changed(before);
     if (before) HB_LOGW("perm", "all permissions revoked (0x%08x)", (unsigned)before);
     else HB_LOGI("perm", "revoke-all changed nothing: nothing was granted");

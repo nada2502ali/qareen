@@ -1,4 +1,5 @@
 #include "hb_apps.h"
+#include "hb_log.h"
 #include "hb_fmt.h"
 #include "hb_config.h"
 #include "hb_hal.h"
@@ -265,7 +266,9 @@ static void step_cb(lv_event_t *e)
     (void)e;
     int32_t v = step_ms();
     v = v == 20 ? 40 : v == 40 ? 80 : v == 80 ? 160 : 20;
-    hb_config_set_i32(SUBGHZ_STEP_KEY, v);
+    /* Audit item 10: proven, so the row cannot show a step the store did not take. */
+    if (hb_config_set_i32_proven(SUBGHZ_STEP_KEY, v) != HB_OK)
+        HB_LOGW("subghz", "the step row did not reach the store: it stays %ld ms", (long)step_ms());
     gauge_fill();
 }
 

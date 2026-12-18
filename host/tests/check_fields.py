@@ -56,7 +56,10 @@ def nvs_written(src):
 
     NVS is where a field lives when nobody formats a record: a key set through hb_config_set_* and never read back is
     as invisible as a JSON key, and it is the shape that produced the dead SSID."""
-    pat = r'hb_config_set_(str|i32|u32|bool)\([^)]*\)'
+    # The 18 Dec audit added hb_config_set_*_proven() - the same write with the store read back - so a write site
+    # that proves itself is still a write site. Without this the five keys moved onto the proven form read as fields
+    # nobody writes, which is the inventory going blind to a refactor rather than a field going missing.
+    pat = r'hb_config_set_(str|i32|u32|bool)(_proven)?\([^)]*\)'
     out = subprocess.run(["grep", "-rn", "--include=*.c", "-oE", pat, src],
                          capture_output=True, text=True)
     keys = {}

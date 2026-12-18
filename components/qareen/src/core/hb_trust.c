@@ -238,18 +238,20 @@ static hb_result_t store(const char *pem, const char *fp, uint32_t key_id)
 {
     char idbuf[16];
     snprintf(idbuf, sizeof idbuf, "%lu", (unsigned long)key_id);
-    hb_config_set_str("trust.pem", pem);
-    hb_config_set_str("trust.fp", fp);
-    hb_config_set_str("trust.id", idbuf);
     /* Q590: when this device was taken on first use. Stored because the sentence a person reads on a device with no
      * owner has to say the date, and a page cannot invent it. Zero when the clock was not disciplined, and the page
      * then says so by leaving the date out rather than printing 1970. */
-    hb_config_set_i32("trust.when", (int32_t)hb_time_unix());
-    char rb[900] = "";
-    hb_config_get_str("trust.pem", rb, sizeof rb, "");
-    if (strcmp(rb, pem) != 0) {
+    /* Audit item 11: four keys are written and the old proof read one of them back, so a partition that filled after
+     * the first write reported a key trusted with no fingerprint and no key id stored - and the next boot read a
+     * trusted key with neither. Every write is proved, and the key is accepted only when all four are held. */
+    const hb_result_t w1 = hb_config_set_str_proven("trust.pem", pem);
+    const hb_result_t w2 = hb_config_set_str_proven("trust.fp", fp);
+    const hb_result_t w3 = hb_config_set_str_proven("trust.id", idbuf);
+    const int32_t when = (int32_t)hb_time_unix();
+    const hb_result_t w4 = hb_config_set_i32_proven("trust.when", when);
+    if (w1 != HB_OK || w2 != HB_OK || w3 != HB_OK || w4 != HB_OK) {
         s_state = HB_TRUST_CORRUPT;
-        refuse("refused: the trust store did not keep the key that was written to it. The store is corrupt; "
+        refuse("refused: the trust store did not keep every value written to it. The store is corrupt; "
                "replace the trusted key from Settings or the console.");
         return HB_ERR;
     }

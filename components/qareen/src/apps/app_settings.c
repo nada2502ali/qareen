@@ -1,4 +1,5 @@
 #include "hb_apps.h"
+#include "hb_log.h"
 #include "hb_widgets.h"
 #include "hb_config.h"
 #include "hb_perm.h"
@@ -42,8 +43,11 @@ static void refresh(void)
 static void motion_cb(lv_event_t *e)
 {
     (void)e;
-    int32_t v = hb_config_get_i32("motion", 1);
-    hb_config_set_i32("motion", v ? 0 : 1);
+    const int32_t v = hb_config_get_i32("motion", 1);
+    /* Audit item 10: the row showed the new value whatever the store did. The write is proven now, so a store that
+     * refuses it leaves the row reading the value the store actually holds. */
+    if (hb_config_set_i32_proven("motion", v ? 0 : 1) != HB_OK)
+        HB_LOGW("settings", "the motion row did not reach the store: it stays %s", v ? "on" : "off");
     page_fill();
 }
 

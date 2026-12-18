@@ -127,6 +127,56 @@ int main(void)
     check("transfer: nor a stored off", hb_netmgr_xfer_stored(false), false);
     stub_config_drop_writes(false);
 
+    /* Audit item 9: the permission layer wrote the mask to the store, dropped the answer and returned success. A
+     * store that accepts the write and keeps nothing left the switch on the glass and the grant gone at the next
+     * boot, with the caller told it worked. The mask must not move when the store did not take it. */
+    stub_config_erase();
+    hb_perm_revoke_all();
+    stub_config_drop_writes(true);
+    check("a grant the store drops is not reported as done", hb_perm_grant(HB_PERM_NET_READ) != HB_OK, true);
+    check("and the mask did not move", hb_perm_check(HB_PERM_NET_READ), false);
+    stub_config_drop_writes(false);
+    check("with the store working the grant is done", hb_perm_grant(HB_PERM_NET_READ) == HB_OK, true);
+    check("and the mask moved", hb_perm_check(HB_PERM_NET_READ), true);
+    check("and the store holds it", hb_config_get_i32("perm_mask", 0) == (int32_t)HB_PERM_NET_READ, true);
+    stub_config_drop_writes(true);
+    check("a revoke the store drops is not reported as done", hb_perm_revoke(HB_PERM_NET_READ) != HB_OK, true);
+    check("and the grant is still there", hb_perm_check(HB_PERM_NET_READ), true);
+    check("a revoke-all the store drops is not reported as done",
+          (hb_perm_revoke_all(), hb_perm_check(HB_PERM_NET_READ)), true);
+    stub_config_drop_writes(false);
+    hb_perm_revoke_all();
+    check("and with the store working it is cleared", hb_perm_check(HB_PERM_NET_READ), false);
+
+    /* Audit items 10 and 11 ask the same question of one key each, and the rule is the same function: a value the
+     * store did not keep is not a value that was written. */
+    stub_config_erase();
+    stub_config_drop_writes(true);
+    check("a bool the store drops is not a proven write",
+          hb_config_set_bool_proven("motion", false) != HB_OK, true);
+    check("a string the store drops is not a proven write",
+          hb_config_set_str_proven("trust.fp", "AA:BB") != HB_OK, true);
+    check("an int the store drops is not a proven write",
+          hb_config_set_i32_proven("trust.when", 7) != HB_OK, true);
+    stub_config_drop_writes(false);
+    check("and each of them is one when the store keeps it",
+          hb_config_set_bool_proven("motion", false) == HB_OK &&
+          hb_config_set_str_proven("trust.fp", "AA:BB") == HB_OK &&
+          hb_config_set_i32_proven("trust.when", 7) == HB_OK, true);
+
+    /* Audit item 11: four keys are written and the old proof read one of them back, so a store that kept the key
+     * and dropped the fingerprint and the key id reported the device as trusting a key it could not name. The
+     * state must not move to trusted unless the store holds all four. */
+    stub_config_erase();
+    hb_trust_init();
+    stub_config_drop_writes(true);
+    check("a key offered to a store that drops the write is refused",
+          hb_trust_offer(1, "-----BEGIN PUBLIC KEY-----\nAA\n-----END PUBLIC KEY-----\n", true) != HB_OK, true);
+    check("and the device does not report it trusted", hb_trust_state() != HB_TRUST_TRUSTED, true);
+    stub_config_drop_writes(false);
+    hb_trust_init();
+    stub_config_erase();
+
     printf("test_store_proofs: %d checks, %d failures\n", s_pass + s_fail, s_fail);
     return s_fail ? 1 : 0;
 }
