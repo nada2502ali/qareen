@@ -160,6 +160,9 @@ void stub_evidence_set_digest(const char *hex) { snprintf(s_ev_digest, sizeof s_
 
 hb_result_t hb_evidence_init(void) { return HB_OK; }
 hb_result_t hb_evidence_case_begin(const char *a, const char *b) { (void)a; (void)b; return HB_OK; }
+/* The trust path begins the case it records its first key into when none is open. The renderer has no card, so
+ * the open succeeds and nothing is written: the harness is measuring what a page draws, not what a card keeps. */
+hb_result_t hb_evidence_case_new(const char *name) { (void)name; return HB_OK; }
 const char *hb_evidence_case(void)
 {
     /* The harness hook for the other state the case can be in: HB_EVIDENCE_NOCASE=1 renders the pages as a device
