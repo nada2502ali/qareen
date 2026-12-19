@@ -246,7 +246,7 @@ GATES := \
   app-list="QAREEN_ROOT=../.. python3 ../tests/check_app_list.py" \
   caps="python3 ../tests/check_caps.py" \
   queue="python3 ../tests/check_queue.py --selftest && python3 ../tests/check_queue.py" \
-  release="python3 ../tests/check_release.py" \
+  release="python3 ../tests/check_release.py --selftest && python3 ../tests/check_release.py" \
   tests="python3 ../tests/check_tests.py" \
   lock-back="python3 check_lock_back.py" \
   console="python3 ../tests/check_console.py" \
@@ -261,7 +261,7 @@ GATES := \
   result-codes="QAREEN_ROOT=../.. python3 ../tests/check_result_codes.py" \
   codes="QAREEN_ROOT=../.. python3 ../tests/check_codes.py" \
   gate-coverage="QAREEN_ROOT=../.. python3 ../tests/check_gate_coverage.py ../.." \
-  verdicts="python3 ../tests/check_verdicts.py" \
+  verdicts="python3 ../tests/check_verdicts.py --selftest && python3 ../tests/check_verdicts.py" \
   empty="QAREEN_ROOT=../.. python3 ../tests/check_empty.py" \
   fonts="QAREEN_ROOT=../.. python3 ../tests/check_fonts.py" \
   guard_order="QAREEN_ROOT=../.. python3 ../tests/check_guard_order.py" \

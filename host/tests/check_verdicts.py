@@ -12,6 +12,18 @@ its conclusion is a verdict (success or failure). That is deliberately not "a ru
 this had one check run on it, named `deploy`, which says nothing about whether the firmware compiles. A run that
 exists and says nothing about the device is the silence this gate is for.
 
+**Which commits that applies to (amended 2026-12-19).** It applied to every commit in the window, which asked a
+question its evidence cannot answer: a commit that changes only docs, the register, the site or a board manifest
+cannot break a device build, so requiring a verdict for it kept the gate red on commits that had nothing to verify -
+and a red with no subject teaches a reader to skip the line. The rule is now the one it always meant: a commit that
+changes something the device build compiles or reads - source, headers, sdkconfig fragments, partitions, CMake or the
+workflow that runs the build - must carry a verdict. The classification is one function (`needs_run`) and it is
+tested in both directions by `--selftest`, which plants a .c path and a .md path and asserts the answer flips.
+
+Two things keep this from becoming a gate that silently excuses. It prints every commit it excused, by sha, with the
+number, so an excused commit is visible in the output rather than absent from it; and a window in which nothing needs
+a run is an error, not a pass, because a classification that excuses everything is a broken classification.
+
 The facts come from the commit's own check-runs endpoint, never from a regex over the runs list - a pattern spanning
 that JSON matches fields across two objects and produces a verdict out of two different runs, which is how a false
 "completed success" was nearly reported by hand before this file existed.
@@ -20,7 +32,7 @@ Without a token there is nothing to read, and this exits 2 with NOT RUN in its o
 a gate that cannot reach GitHub must not look green. It therefore shows as UNRUN in a local run, which is the honest
 answer to "was the device build verified for this commit" on a box that cannot ask.
 
-Usage: check_verdicts.py [--commits N] [--repo owner/name]
+Usage: check_verdicts.py [--commits N] [--repo owner/name] [--selftest]
 Env: GITHUB_TOKEN or GH_TOKEN, GITHUB_REPOSITORY.
 """
 import json
@@ -32,6 +44,57 @@ import urllib.request
 API = "https://api.github.com"
 WANT_JOB = "device-build"
 VERDICTS = ("success", "failure")
+
+# Paths the device build compiles or reads. Everything here is a reason a commit needs a verdict; everything not
+# here is a reason it does not. Written as one function so there is one owner of the answer.
+COMPILED_SUFFIXES = (".c", ".h", ".hpp", ".hxx", ".cpp", ".cc", ".cxx", ".s", ".S")
+COMPILED_NAMES = ("CMakeLists.txt", "idf_component.yml")
+COMPILED_PREFIXES = ("sdkconfig", ".github/workflows/")
+COMPILED_SUFFIX_EXTRA = (".cmake",)
+
+
+def needs_run(paths):
+    """True when a commit touching these paths could change what a device build produces or reads."""
+    for path in paths:
+        name = path.rsplit("/", 1)[-1]
+        if path.endswith(COMPILED_SUFFIXES) or path.endswith(COMPILED_SUFFIX_EXTRA):
+            return True
+        if name in COMPILED_NAMES or name.startswith("Kconfig"):
+            return True
+        # Every partition table, not the one whose name was in the list first: the 8 MB class is
+        # partitions_8mb.csv, and a rule that named partitions.csv excused the commit that changed it.
+        if name.startswith("partitions") and name.endswith(".csv"):
+            return True
+        if name.startswith(COMPILED_PREFIXES) or path.startswith(COMPILED_PREFIXES):
+            return True
+    return False
+
+
+def selftest():
+    """The classification, both ways. A gate that excuses is only honest if its excuse can be shown to flip."""
+    cases = [
+        (["components/qareen/src/net/hb_netmgr.c"], True, "a source file"),
+        (["components/qareen/interfaces/hb_hal.h"], True, "a header"),
+        (["sdkconfig.t-deck"], True, "a board's sdkconfig fragment"),
+        (["partitions.csv"], True, "the partition table"),
+        (["partitions_8mb.csv"], True, "a second partition table"),
+        (["CMakeLists.txt"], True, "a build file"),
+        ([".github/workflows/build.yml"], True, "the workflow that runs the build"),
+        (["docs/DECISIONS.md"], False, "a decision record"),
+        (["docs/AUDIT/REGISTER.md"], False, "the register"),
+        (["site/boards.json"], False, "the site"),
+        (["components/qareen/boards/manifests/t-deck.json"], False, "a board manifest"),
+        (["README.md", "docs/GATES.md"], False, "two documents"),
+        (["docs/DECISIONS.md", "components/qareen/src/ui/hb_ui.c"], True, "a document and a source file"),
+    ]
+    bad = 0
+    for paths, want, what in cases:
+        got = needs_run(paths)
+        ok = got == want
+        print("  %-40s %-34s %s" % (what, "needs a run" if want else "excused", "ok" if ok else "FAIL"))
+        bad += 0 if ok else 1
+    print("check_verdicts selftest: %d case(s), %d failed" % (len(cases), bad))
+    return 1 if bad else 0
 
 
 def not_run(why):
@@ -51,6 +114,8 @@ def get(url, token):
 
 
 def main(argv):
+    if "--selftest" in argv:
+        return selftest()
     repo = os.environ.get("GITHUB_REPOSITORY", "nada2502ali/qareen")
     commits = 20
     i = 1
@@ -73,7 +138,18 @@ def main(argv):
         return not_run("the GitHub API could not be read (%s), so no verdict was read" % e)
 
     missing = []
+    excused = []
+    needed = 0
     for sha in shas:
+        try:
+            detail = get("%s/repos/%s/commits/%s" % (API, repo, sha), token)
+            paths = [f.get("filename", "") for f in detail.get("files", [])]
+        except (urllib.error.URLError, urllib.error.HTTPError, OSError) as e:
+            return not_run("the files a commit touched could not be read for %s (%s)" % (sha[:8], e))
+        if not needs_run(paths):
+            excused.append(sha[:8])
+            continue
+        needed += 1
         try:
             runs = get("%s/repos/%s/commits/%s/check-runs?per_page=100" % (API, repo, sha), token)
         except (urllib.error.URLError, urllib.error.HTTPError, OSError) as e:
@@ -90,17 +166,23 @@ def main(argv):
         elif job.get("conclusion") not in VERDICTS:
             missing.append((sha, "%s concluded %s, which is not a verdict" % (WANT_JOB, job.get("conclusion"))))
 
+    if needed == 0:
+        print("check_verdicts: none of the last %d commit(s) on %s changes anything a device build compiles - "
+              "the classification is wrong, not the product" % (len(shas), repo))
+        return 1
     if missing:
-        print("check_verdicts: %d of the last %d commit(s) on %s have no device-build verdict:" %
-              (len(missing), len(shas), repo))
+        print("check_verdicts: %d of the last %d commit(s) on %s change what a device build compiles and have no "
+              "device-build verdict:" % (len(missing), len(shas), repo))
         for sha, why in missing:
             print("  %s  %s" % (sha[:8], why))
         print("check_verdicts: a commit with no verdict is not a commit that passed - dispatch the gates workflow on "
               "that SHA, or fix why its run never concluded")
         return 1
 
-    print("check_verdicts: %d of the last %d commit(s) on %s carry a %s verdict" %
-          (len(shas), len(shas), repo, WANT_JOB))
+    print("check_verdicts: %d of the last %d commit(s) on %s change what a device build compiles and carry a %s "
+          "verdict; %d excused as docs, register, site or manifest%s" %
+          (needed, len(shas), repo, WANT_JOB, len(excused),
+           (": " + ", ".join(excused)) if excused else ""))
     return 0
 
 
