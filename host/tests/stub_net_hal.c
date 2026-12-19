@@ -53,8 +53,11 @@ hb_result_t hb_hal_radio_wifi_mode(const char *owner, int wifi_mode, hb_lease_t 
     return HB_OK;
 }
 
-hb_result_t hb_hal_radio_wifi_start(const char *owner) { s_owner = owner; return s_start; }
-hb_result_t hb_hal_radio_wifi_stop(const char *owner) { (void)owner; s_owner = "none"; return HB_OK; }
+/* The driver calls take a lease now (D152). This harness has no arbiter, so it cannot check one: what the suite
+ * measures is whether netmgr starts the access point and whether a failed start gives the radio back, so the stub
+ * answers with the configured result and keeps the owner name it reports for the status line. */
+hb_result_t hb_hal_radio_wifi_start(const hb_lease_t *lease) { (void)lease; s_owner = "netmgr"; return s_start; }
+hb_result_t hb_hal_radio_wifi_stop(const hb_lease_t *lease) { (void)lease; s_owner = "none"; return HB_OK; }
 
 /* The one release the arbiter would take, and it takes it once: a second copy of a lease is a forgery on the device,
  * and a stub that accepted it would let a double release read as two successful ones. */
