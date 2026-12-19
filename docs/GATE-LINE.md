@@ -56,6 +56,21 @@ hidden: the line below is a set of single-gate readings taken in sequence, not o
 
 `suites` was read separately in the same session and is green: "87 of 87 ran, 0 failed, 0 skipped".
 
+## What the audit did not prove, and why
+
+The audit's 23 items were each classified from the commit that carries it, not from a summary. Fifteen have a named case that failed before the fix and passes now; those are rows in the register, and each close names its case. The other eight do not, and the register holds no row for them, because a row counts what a check holds:
+
+- `7`: a format string. The one suite that can drive console lines has the real gate in the way, so the case cannot go red without changing that suite's shape.
+- `10`: a deliberate guard. No test distinguishes it, and no case was invented that would pass either way.
+- `12`: a hardware premise. The IR page is an LVGL translation unit no host suite links; it was checked as pixels, not measured.
+- `13`, `14`, `16`: page states the render harness cannot produce. See below.
+- `17`: a comment. No case by nature.
+- `23`: a shape, not a failure. The record's name is a stem the writer replaces with a digest.
+
+### The three the harness cannot reach
+
+Items `13` (the BLE page says the scan is over while the scan runs), `14` (leaving Wi-Fi leaves the next page's chrome hidden) and `16` (the Wi-Fi page says FAILED for the rest of the boot) are each a state no page can be drawn in today: `app_ble` and `app_wifi` are LVGL translation units that no host suite links, and the render harness draws one page at a time, so a page that inherits the previous page's hidden flag has no frame. Making the harness able to enter those three states, a scan running while the page says over, a page opened after one that hid the chrome, and a boot with a crash counter set, is what turns three unproven items into measured ones. It needs no hardware.
+
 ## What this line does not say
 
 It does not say the tree is green. It says which gates were read, what each answered, and which were
