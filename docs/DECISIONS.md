@@ -4587,6 +4587,29 @@ that a reader would take as a clean result. The containment line's own guard alr
 the two numbers disagreed in the same line, and it will be caught earlier next time by the same rule: when a parse
 produces nothing, the sweep says the parse failed rather than printing zero.
 
+## D149 - one container, not two: the page host is the page
+
+Decided 2026-12-15 (64f86e0a). Four sites cite this decision in the code - `hb_ui.c:180` and `:2015`,
+`app_wifi.c:773`, `app_subghz.c:461` - and the entry was not in this file: the number was cited from the day the
+change landed and nothing here said what it decided. It is written here from the commit that made the change and
+from those four comments, and it is placed in its number's place rather than at the end, so the ledger reads in
+order.
+
+The record said it plainly: a page container inside `s_content` holding nothing, and the page host as a sibling on
+the screen holding the head and the body. Two containers, one of them empty, and the 21 px between them is what
+every page had been paying for - the notice band's three failed attempts, the glyph and the fold all sat in that gap.
+
+`s_content` is the page host now: it starts at the strip's own drawn height (`HB_STRIP_H`, 13) instead of
+`page_budget().status` (34), and a page is created as its child at 0,0 rather than as a sibling on the screen. The
+strip's height is the truth because it is the only one of the two numbers that is drawn.
+
+Measured at the change: t-embed 07-settings has its three containers at 14 instead of 34, 34 and 14, and the frame
+is byte-identical (f1173b236fda before and after); cardputer app-wifi moved its content up 20 px, which is the band
+it had been paying to a container that held nothing; no page lost a row (check_short reported the same 17 frames on
+the cardputer and 0 on the other boards, and no T3 sliver appeared); the overlap count fell from 2,723 to 1,960 with
+the same 905 exceptions, so 763 of the remaining overlaps were the template stacking its two halves. What was left is
+per-page work: 323 object/object and 300 object/label pairs, each page done when its own violations are gone.
+
 ## D150 - a render proves what the host actually ran
 
 The renderer links `host/render/stubs.c` for `hb_task_start`. That implementation calls the worker inline before
