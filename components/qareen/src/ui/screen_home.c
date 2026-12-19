@@ -184,9 +184,15 @@ static uint8_t wrap_lines(const char *s, const lv_font_t *f, int16_t w)
 
 /* The sheet's head: the mark, the crumb over the title, and the page counter on the right. Its
  * crumb is 4.2 px and its title 8 px; the tree's faces are 5 and 8. */
+/* The head's position word, kept so a surface that is not the page can read what the page says. The harness's appcall
+ * used to read the retired app box for this; with the box gone the word has to come from the one place that draws it. */
+static char s_head_word[24];
+const char *hb_sheet_head_word(void) { return s_head_word; }
+
 static void head_build(lv_obj_t *parent, const hb_geo_out_t *g, int16_t y, const char *crumb, const char *title,
                        const char *pos, const lv_font_t *mf)
 {
+    snprintf(s_head_word, sizeof s_head_word, "%s", pos ? pos : "");
     const lv_font_t *tf = hb_font_for_cell(8);
     const bool one = head_one_line();
     const int16_t hh = (int16_t)hb_sheet_head_h();

@@ -31,6 +31,9 @@ const char *hb_sheet_turn_word(void);
  * BACK_WORDS carries: HOLD BACK where there is a knob, ESC BACK on a keyboard, NO BACK where there is neither. */
 const char *hb_sheet_back_word(void);
 int hb_sheet_head_h(void);
+/* The word the head carries at its right: the page's state, as the page last drew it. Read by the harness's appcall,
+ * which used to read the retired app box for the same fact. */
+const char *hb_sheet_head_word(void);
 /* D144: a modal page that draws its own head (the lock, the PIN entry) keeps both lines on a short panel. */
 void hb_sheet_head_keep_two_lines(bool keep);
 int hb_sheet_foot_h(void);

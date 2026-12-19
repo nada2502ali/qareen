@@ -2986,6 +2986,40 @@ static void hold_radio_from_env(void)
     printf("hold: %s holds the radio as %s (%d)\n", who, what, (int)r);
 }
 
+/* The sheet's rows, read the way a person reads them: a row's title is its first label and its value is the label
+ * hb_sheet_row_value() answers. These replace the retired app box's accessors, which appcall used to read. */
+static const char *sheet_row_title(lv_obj_t *r)
+{
+    if (!r) return NULL;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(r); i++) {
+        lv_obj_t *c = lv_obj_get_child(r, (int32_t)i);
+        if (c && lv_obj_check_type(c, &lv_label_class)) return lv_label_get_text(c);
+    }
+    return NULL;
+}
+
+static lv_obj_t *sheet_row_by_index(lv_obj_t *body, int want)
+{
+    for (int32_t i = 0, n = 0; i < (int32_t)lv_obj_get_child_count(body); i++) {
+        lv_obj_t *r = lv_obj_get_child(body, i);
+        if (!sheet_row_title(r)) continue;
+        if (n++ == want) return r;
+    }
+    return NULL;
+}
+
+static const char *sheet_row_value_text(lv_obj_t *body, const char *title)
+{
+    for (int32_t i = 0; i < (int32_t)lv_obj_get_child_count(body); i++) {
+        lv_obj_t *r = lv_obj_get_child(body, i);
+        const char *t = sheet_row_title(r);
+        if (!t || strcmp(t, title) != 0) continue;
+        lv_obj_t *v = hb_sheet_row_value(r);
+        return v ? lv_label_get_text(v) : "";
+    }
+    return "";
+}
+
 int main(int argc, char **argv)
 {
     if (!check_binary_is_fresh()) return 3;
@@ -3544,27 +3578,35 @@ int main(int argc, char **argv)
         if (getenv("HB_SCOPE_TOKEN")) install_scope_token(getenv("HB_SCOPE_TOKEN"));
         hb_ui_open_app(argv[2]);
         settle(400);
-        lv_obj_t *box = hb_appbox_current();
-        if (!box) { printf("appcall: %s built no box\n", argv[2]); return 1; }
-        const char *row = getenv("HB_ROW") ? getenv("HB_ROW") : "Level";
-        printf("before|state=%s|footer=%s|%s=%s\n", hb_appbox_get_state(box),
-               hb_appbox_get_footer(box), row, hb_appbox_get_value(box, row));
-        for (uint8_t i = 0; hb_appbox_option(box, i); i++)
-            printf("option|%u|%s\n", i, hb_tile_label(hb_appbox_option(box, i)));
+        /* The 18 Dec audit, item 22: this read the retired app box, and every page has been built on the sheet since
+         * the redesign - so appcall answered "built no box" for every app and the app-layer cases below it measured
+         * nothing. The surface it reads now is the one the pages draw: the sheet's body for the rows, the head for the
+         * page's state word, and the band for the sentence the page says about what just happened. */
+        lv_obj_t *body = hb_sheet_body();
+        if (!body) { printf("appcall: %s built no sheet page\n", argv[2]); return 1; }
+        const char *row = getenv("HB_ROW") ? getenv("HB_ROW") : "LEVEL";
+        const char *foot = hb_sheet_say_note_text() ? hb_sheet_say_note_text() : "";
+        printf("before|state=%s|footer=%s|%s=%s\n", hb_sheet_head_word(), foot, row, sheet_row_value_text(body, row));
+        for (int32_t i = 0, n = 0; i < (int32_t)lv_obj_get_child_count(body); i++) {
+            lv_obj_t *r = lv_obj_get_child(body, i);
+            const char *t = sheet_row_title(r);
+            if (t) printf("option|%d|%s\n", n++, t);
+        }
         // A comma-separated list presses several options in order, so a case can set
         // a value and then exercise the path that must not overwrite it.
         char list[64];
         snprintf(list, sizeof list, "%s", argv[3]);
         for (char *tok = strtok(list, ","); tok; tok = strtok(NULL, ",")) {
-            lv_obj_t *opt = hb_appbox_option(box, (uint8_t)atoi(tok));
+            lv_obj_t *opt = sheet_row_by_index(body, atoi(tok));
             if (!opt) { printf("appcall: no option %s\n", tok); return 1; }
             lv_obj_send_event(opt, LV_EVENT_CLICKED, NULL);
             /* HB_APPCALL_SETTLE: how long a press is given to reach its own outcome. A press that starts a task
              * reads "scanning" at 300 ms and its refusal a moment later, so a case about the refusal would read the
              * state before the refusal existed. */
             settle(getenv("HB_APPCALL_SETTLE") ? (uint32_t)atoi(getenv("HB_APPCALL_SETTLE")) : 300);
-            printf("after|state=%s|footer=%s|%s=%s\n", hb_appbox_get_state(box),
-                   hb_appbox_get_footer(box), row, hb_appbox_get_value(box, row));
+            const char *f2 = hb_sheet_say_note_text() ? hb_sheet_say_note_text() : "";
+            printf("after|state=%s|footer=%s|%s=%s\n", hb_sheet_head_word(), f2, row,
+                   sheet_row_value_text(hb_sheet_body() ? hb_sheet_body() : body, row));
         }
         return 0;
     }

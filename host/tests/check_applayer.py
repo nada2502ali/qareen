@@ -54,7 +54,7 @@ CASES = [
     dict(name="a refused scan says why in the footer", app="wifi", options="0",
          env={"HB_HOLD_RADIO": "defense:monitor", "HB_FAKE_APS": "1", "HB_APPCALL_SETTLE": "2600"},
          build="render-crypto", token=None,
-         states=["RX ONLY"], footers=["refused: the radio is held by defense"], levels=None, same=None),
+         states=["IDLE"], footers=["refused: the radio is held by defense"], levels=None, same=None),
     # Read while the scan is running, not after it. The harness scan under HB_FAKE_APS completes in under 400 ms
     # (measured 2026-12-16: SCANNING at 100 ms, IDLE at 400 ms), and since 14c14e6 the footer follows the state, so a
     # 2600 ms settle reads the finished page and not the press. The assertion is about the press, so it is made here.
@@ -65,7 +65,7 @@ CASES = [
     # for, and it is the state the 2600 ms settle used to read.
     dict(name="the same press, read after the scan finishes, says the passive line again", app="wifi", options="0",
          env={"HB_FAKE_APS": "1", "HB_APPCALL_SETTLE": "1000"},
-         build="render-crypto", token=None, states=["RX ONLY"], footers=["Passive scan. Nothing is transmitted."],
+         build="render-crypto", token=None, states=["IDLE"], footers=["Passive scan. Nothing is transmitted."],
          levels=None, same=None),
     # The subject is "no token, so no drive" - not crypto. It runs on the crypto build because the plain one has no
     # hash to measure an image with, so it refuses a step earlier and the case would read as a token verdict when the
@@ -312,7 +312,7 @@ def main():
                       % (name, i + 1, field(afters[i], "footer"), want_footer))
                 failures += 1
         if case["levels"]:
-            seen = [field(before, "Level")] + [field(a, "Level") for a in afters]
+            seen = [field(before, "LEVEL")] + [field(a, "LEVEL") for a in afters]
             checks += 1
             if seen != case["levels"]:
                 print("FAIL %s: the level row read %r, want %r"
@@ -320,8 +320,8 @@ def main():
                 failures += 1
         if case["same"]:
             a, b = case["same"]
-            la = field(before, "Level") if a == "before" else field(afters[a], "Level")
-            lb = field(afters[b], "Level")
+            la = field(before, "LEVEL") if a == "before" else field(afters[a], "LEVEL")
+            lb = field(afters[b], "LEVEL")
             checks += 1
             if la != lb:
                 print("FAIL %s: the level row moved from %r to %r on a path that must"
@@ -335,7 +335,7 @@ def main():
                            build="render", token=None, states=["READ"],
                            footers=["GPIO"], levels=None, same=None))
     checks += 1
-    if not got or field(got[1][-1], "Level") != "1":
+    if not got or field(got[1][-1], "LEVEL") != "1":
         print("FAIL the control did not reach level 1\n%s" % raw)
         failures += 1
     q_rc = run_quarantined()
