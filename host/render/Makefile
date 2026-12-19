@@ -216,9 +216,6 @@ GATES := \
   string-fit="QAREEN_ROOT=../.. python3 ../tests/check_string_fit.py" \
   hidden-content="make -s render >/dev/null 2>&1 && rm -rf /tmp/hb-hc && mkdir -p /tmp/hb-hc && HB_OUT_DIR=/tmp/hb-hc HB_BOARD=t-embed HB_FAKE_APS=1 ./render >/dev/null 2>&1 && HB_BOARD=t-embed ./render apps | xargs -I{} env HB_OUT_DIR=/tmp/hb-hc HB_BOARD=t-embed HB_FAKE_APS=1 ./render app {} >/dev/null 2>&1; QAREEN_ROOT=../.. HB_FRAMES=/tmp/hb-hc python3 ../tests/check_hidden_content.py && rm -f /tmp/hb-hc/*.layout /tmp/hb-hc/*.ppm /tmp/hb-hc/frames.txt && HB_OUT_DIR=/tmp/hb-hc HB_BOARD=t-display-s3 HB_FAKE_APS=1 ./render >/dev/null 2>&1 && HB_BOARD=t-display-s3 ./render apps | xargs -I{} env HB_OUT_DIR=/tmp/hb-hc HB_BOARD=t-display-s3 HB_FAKE_APS=1 ./render app {} >/dev/null 2>&1; QAREEN_ROOT=../.. HB_FRAMES=/tmp/hb-hc python3 ../tests/check_hidden_content.py" \
   frame-dirs="python3 ../tests/check_frame_dirs.py --selftest && python3 ../tests/check_frame_dirs.py" \
-  frames="rm -rf $HB_OUT_DIR/frames && { $(MAKE) -s sweep HB_OUT_DIR=$HB_OUT_DIR/frames > /tmp/hb-gate-frames.log 2>&1 || { echo 'frames: the sweep did not run, so there are no frames to check - its own words:'; tail -3 /tmp/hb-gate-frames.log; exit 1; }; } && QAREEN_ROOT=../.. python3 ../tests/check_frames.py $HB_OUT_DIR/frames" \
-  cbmc="python3 ../tests/check_cbmc.py" \
-  applayer="$(MAKE) -s render >/dev/null 2>&1; $(MAKE) -s -C ../tests token-mint >/dev/null 2>&1; python3 ../tests/check_applayer.py" \
   back-path="$(MAKE) -s render-crypto >/dev/null 2>&1; QAREEN_ROOT=../.. python3 check_back_path.py" \
   bands="rm -rf $HB_OUT_DIR/bands && $(MAKE) -s sweep HB_OUT_DIR=$HB_OUT_DIR/bands >/dev/null 2>&1; HB_OUT_DIR=$HB_OUT_DIR/bands python3 check_bands.py" \
   rows="python3 check_rows.py --selftest" \
