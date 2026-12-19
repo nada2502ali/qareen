@@ -13,6 +13,7 @@
 #include "hb_config.h"
 #include "hb_hal.h"
 #include "hb_crypto.h"
+#include "stub_hal.h"
 #include <stdlib.h>
 
 /* The store's chain writer, stubbed so its failure can be provoked and so the record it writes

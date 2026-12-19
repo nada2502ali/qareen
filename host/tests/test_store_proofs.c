@@ -32,12 +32,8 @@ void hb_event_publish_simple(int e, int a, int b) { (void)e; (void)a; (void)b; }
 #include "hb_ckpt.h"
 #include "hb_chain.h"
 #include "hb_detect.h"
+#include "stub_hal.h"
 
-/* The config stub's own helpers (stub_hal.c): no header carries them, and an implicit declaration is a
- * warning rather than a check. */
-void stub_config_erase(void);
-void stub_config_drop_writes(bool on);
-void stub_config_drop_writes_for(const char *key);
 
 static int s_pass, s_fail;
 static void check(const char *name, bool got, bool want)

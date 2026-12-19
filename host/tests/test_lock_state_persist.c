@@ -14,10 +14,9 @@
 #include "hb_lock.h"
 #include "hb_types.h"
 #include "hb_config.h"
+#include "stub_hal.h"
 
-void stub_config_erase(void);
 
-extern int stub_config_fail_set_i32_at;
 
 static int s_pass, s_fail;
 static void check(const char *name, bool got, bool want)

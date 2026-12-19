@@ -13,6 +13,7 @@
 #include <sys/stat.h>
 #include "hb_evidence.h"
 #include "hb_crypto.h"
+#include "stub_hal.h"
 
 static int s_pass, s_fail;
 static void check(const char *what, bool ok)
