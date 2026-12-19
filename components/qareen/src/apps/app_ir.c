@@ -18,19 +18,26 @@ static void page_fill(lv_obj_t *parent)
     const int16_t foot_y = (int16_t)(H - foot_h);
 
     s_present = hb_hal_ir_present();
+    /* The 18 Dec audit, item 12: this page said "not present" and the head word "NO FRONT END" from a constant false,
+     * on the one board whose manifest claims an IR part - so it told the operator their hardware was missing when the
+     * truth is that this build has no driver for it. Those are different repairs and only one of them is the device's
+     * fault. Nothing probed the part, so the page may not say whether it is there; what it can say is what is missing
+     * here, which is the driver. */
     hb_sheet_page_t pg;
-    hb_sheet_page_begin(&pg, parent, "QAREEN > RADIO > IR", "INFRARED", s_present ? "FRONT END" : "NO FRONT END");
+    hb_sheet_page_begin(&pg, parent, "QAREEN > RADIO > IR", "INFRARED", s_present ? "FRONT END" : "NO DRIVER");
     s_page = pg.page;
     lv_obj_t *body = pg.body;
 
-    hb_sheet_row_static(body, "FRONT END", "Whether this board carries the receiver", s_present ? "detected" : "not present",
-                 s_present ? HB_C_OK : HB_C_WARN, false);
+    hb_sheet_row_static(body, "FRONT END", "Whether this build can use the receiver",
+                 s_present ? "detected" : "no driver in this build",
+                 s_present ? HB_C_OK : HB_C_DISABLED, false);
     hb_sheet_row_static(body, "CAPTURE", "Reading a remote's frames", "driver pending", HB_C_DISABLED, false);
     hb_sheet_row_static(body, "TRANSMIT", "Sending a frame", "driver pending", HB_C_DISABLED, false);
 
     {
-        lv_obj_t *w = hb_label(body, "The HAL answers honestly rather than inventing a remote or a capture. The RMT "
-                                     "encoder lands with the hardware bench test.", HB_C_TXT2, hb_font_for_cell(5));
+        lv_obj_t *w = hb_label(body, "Nothing has probed the receiver, so this page does not say whether the board "
+                                     "carries one. What is missing is the driver: the RMT encoder lands with the "
+                                     "hardware bench test.", HB_C_TXT2, hb_font_for_cell(5));
         lv_label_set_long_mode(w, LV_LABEL_LONG_WRAP);
         lv_obj_set_width(w, lv_pct(100));
         lv_obj_set_style_pad_left(w, 2, 0);
