@@ -20,3 +20,12 @@ lv_obj_t *hb_ui_back_object(void) { return NULL; }
  * which should tell the widget the answer); that is a row, not this file. */
 bool hb_scope_active(void) { return false; }
 bool hb_scope_confirmed(void) { return false; }
+
+/* The widget tags each object it builds with the role the frame record reads - "row", "chip", "gauge" - through
+ * hb_ui_role(), and asks it back through hb_ui_role_of(). A suite with no shell has no record to feed, so the tag is
+ * kept here and answered back: the widget's own act, which is what this suite measures, and not the shell's. Linking
+ * hb_ui.c for it was tried and refused by the link: the shell pulls the settings, caps and recovery screens, which
+ * collide with this file's other answers and turn a widget suite into an integration suite by link line. */
+static const char *s_role_last;
+void hb_ui_role(lv_obj_t *o, const char *role) { (void)o; s_role_last = role; }
+const char *hb_ui_role_of(const lv_obj_t *o) { (void)o; return s_role_last; }
