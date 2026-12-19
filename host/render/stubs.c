@@ -153,7 +153,6 @@ int xSemaphoreGive(SemaphoreHandle_t m) { (void)m; return pdTRUE; }
 static size_t s_ev_count;
 static hb_result_t s_ev_write = HB_OK;
 static char s_ev_digest[65] = "deadbeef";
-static bool s_ev_case_opened;
 
 void stub_evidence_set_count(size_t n) { s_ev_count = n; }
 void stub_evidence_set_write_result(hb_result_t r) { s_ev_write = r; }
@@ -161,16 +160,6 @@ void stub_evidence_set_digest(const char *hex) { snprintf(s_ev_digest, sizeof s_
 
 hb_result_t hb_evidence_init(void) { return HB_OK; }
 hb_result_t hb_evidence_case_begin(const char *a, const char *b) { (void)a; (void)b; return HB_OK; }
-/* The first trust offer opens a case when the device has none (D-trust first use). The harness has to answer that
- * call or the render does not link; it names the case it opened so a frame taken afterwards reads like a device
- * that has just taken its first key, and it says nothing about the card, which is the writer's business. */
-hb_result_t hb_evidence_case_new(const char *name)
-{
-    (void)name;
-    s_ev_case_opened = true;
-    return HB_OK;
-}
-bool stub_evidence_case_opened(void) { return s_ev_case_opened; }
 const char *hb_evidence_case(void)
 {
     /* The harness hook for the other state the case can be in: HB_EVIDENCE_NOCASE=1 renders the pages as a device
