@@ -457,7 +457,15 @@ static void run(char *line)
     if (!strcmp(line, "claims")) { claims(); return; }
     /* Q407: the kill switch has to be reachable by the person holding the device, or it is a
      * function only a test can call. Kill is the safety direction and needs no permission; rearm
-     * hands the radio back to features that asked for it, so it is behind the console lock. */
+     * hands the radio back to features that asked for it, so it is behind the console lock.
+     *
+     * Neither takes a lease, and that is a decision rather than an omission. `radio kill` is the
+     * safety direction: a kill that needed the holder's consent would not be a kill switch, and the
+     * holder whose lease is the problem is exactly who would be asked. `radio rearm` hands the radio
+     * back to whoever asks next; it grants nothing and drives no driver call, so a lease for it would
+     * be a lease this arbiter never granted to a real holder - the thing the gate in hb_radio.c
+     * refuses. The console therefore holds no slot, and `radio` with no argument reads the state
+     * without touching the radio. */
     if (!strcmp(line, "radio")) {
         if (arg && !strncmp(arg, "kill", 4)) {
             const char *why = (arg[4] == ' ') ? arg + 5 : "console";

@@ -252,8 +252,8 @@ bool hb_hal_pin_role_exists(hb_pin_role_t role);
  * the work it took it for is over. It used to throw the handle away, so nothing could give the lease back and a
  * successful join held the radio for the rest of the boot. */
 hb_result_t hb_hal_radio_wifi_mode(const char *owner, int wifi_mode, hb_lease_t *out);
-hb_result_t hb_hal_radio_wifi_start(const char *owner);
-hb_result_t hb_hal_radio_wifi_stop(const char *owner);
+hb_result_t hb_hal_radio_wifi_start(const hb_lease_t *lease);
+hb_result_t hb_hal_radio_wifi_stop(const hb_lease_t *lease);
 hb_result_t hb_hal_wifi_scan(uint32_t timeout_ms, size_t *count);
 size_t hb_hal_wifi_results(hb_wifi_ap_t *out, size_t max);
 // Passive monitoring: frames go to the callback, nothing is transmitted.

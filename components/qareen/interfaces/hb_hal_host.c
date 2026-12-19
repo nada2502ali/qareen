@@ -62,16 +62,11 @@ hb_cap_t hb_hal_wifi_state(void) { return HB_CAP_READY; }
 // The radio arbiter is the device's own hb_radio.c, compiled into the harness. A
 // stubbed "always OK" arbiter made the lifecycle scene's radio assertions vacuous,
 // and a capture arbiter that exists only on the device cannot be tested at all.
-/* The mode call hands back the lease it was granted (18 Dec audit, item 1). This HAL has no driver, so it grants
- * none: the harness's netmgr is a stub, and nothing in the harness asks this for a lease. */
-hb_result_t hb_hal_radio_wifi_mode(const char *o, int m, hb_lease_t *out)
-{
-    (void)o; (void)m;
-    if (out) *out = HB_LEASE_NONE;
-    return HB_OK;
-}
-hb_result_t hb_hal_radio_wifi_start(const char *o) { (void)o; return HB_OK; }
-hb_result_t hb_hal_radio_wifi_stop(const char *o) { (void)o; return HB_OK; }
+/* The mode, start and stop calls used to be stubbed here as "always OK, no lease granted". They are the arbiter's
+ * own now: hb_radio.c compiles them on the host too, behind the driver seam, so that the gate deciding whether a
+ * caller may touch the driver can be held by a suite instead of only by the device (D152). A stub here would answer
+ * for a rule this file does not own - and two definitions of the same call is a link error, which is how this was
+ * found. */
 /* Q853: a scan has to have run before the fixture answers with anything. A stub that hands back six access points
  * before anything scanned produces a state the device cannot reach - a count on a page whose scan was refused - and
  * that is the fifth fixture this project has found fabricating rather than enabling. */

@@ -4620,3 +4620,35 @@ the badge.
 Apply it page by page, during that page's conversion, with the frame that shows the two reading differently. Not as
 one rewrite of the shared axes line: that line is drawn for every page, and a single commit to it moves a hundred
 frames at once with nobody having looked at them - the shape of change this tree has paid for before.
+
+## D152 - the driver gate takes a lease, and the two consoles hold different command sets
+
+The owner decided on 10 December that the radio takes a hardware handle before any radio command opens, "because a
+code check can be stepped over and a handle cannot". Q407 made the handle real for `hb_hal_radio_release()` and left
+the driver path where it was: `hb_hal_radio_wifi_start()` and `_stop()` decided by comparing the live slot's owner
+string with the string they were handed, so any caller that spelled the holder's name drove the radio stack while
+holding nothing. On 19 December he named that as the bypass his decision was meant to close.
+
+So `wifi_start` and `wifi_stop` take a `const hb_lease_t *` and check it the way release does - the slot is live, the
+generation matches, the tag matches. The owner string stays for the log line, read from the slot the lease names
+rather than from the caller's word. Two console actions reach the radio with no lease on purpose: `radio kill` is the
+safety direction, and a kill that needed the consent of the thing it kills is not a kill switch; `radio rearm` grants
+nothing and drives no driver call, so a lease for it would be a lease the arbiter never granted to a holder. Both are
+recorded in `hb_console.c` beside the actions, so the exception is a decision a reader can find.
+
+The gate also moved out of the device-only block. It used to sit inside `#ifndef HB_HOST_BUILD`, which is why the one
+rule in the arbiter that was wrong was also the one rule no host suite could reach. The three driver calls now go
+through one seam that succeeds and counts on the host, and `host/tests/test_radio_wifi_gate.c` holds the gate: the case
+he named (the holder's name and no lease is refused) plus a spent, a forged and a superseded lease, and the same for
+stop. It fails four cases on the pre-fix gate and passes on this one.
+
+**The six and the seven are not the same list.** On 14 December he approved "the first six commands, all six" from the
+terminal design. Those six are console words, read line by line in `hb_console.c`: `verify`, `head`, `claims`,
+`manifest`, `lock`, `perm revoke-all` - the commands that only read or only take authority away. The terminal page
+registers seven words of its own (`app_terminal.c:156`): `help`, `status`, `apps`, `hw`, `radio`, `scope`, `logs`.
+That table is older than the design - it is in the tree's first commit - and it is a different dispatcher: five of its
+seven (`help`, `status`, `apps`, `hw`, `logs`) are not console words at all, and the two that are (`radio`, `scope`)
+are console words the design held out of the first set: `radio` until the handle exists, and `scope` on hold because it
+moves where the radios may operate, which is the legal boundary rather than a screen. So none of the seven is one of his six, and no count of the seven answers the six: the design
+governs the console, the page's list governs the page, and a future command registry has to replace both rather than
+extend either.

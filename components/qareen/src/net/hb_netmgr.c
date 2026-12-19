@@ -118,7 +118,7 @@ hb_result_t hb_netmgr_ap_start(void)
      * again reports ESP_ERR_WIFI_STATE, which is not a failure here. A start that
      * fails is a lease given back: this path used to return with the radio still
      * held by an access point that never came up (audit item 2). */
-    if (hb_hal_radio_wifi_start("netmgr") != HB_OK) {
+    if (hb_hal_radio_wifi_start(&s_ap_lease) != HB_OK) {
         HB_LOGE("net", "AP start failed: the radio is not ours to start");
         hb_hal_radio_give_back(&s_ap_lease, &held, "netmgr");
         return HB_ERR;
@@ -134,7 +134,7 @@ void hb_netmgr_ap_stop(void)
     /* Every lease this owner holds, not the first live slot: a join made while the access point was up nests a
      * second one, and a stop that spent one of two left the other with no caller left to release it (audit
      * item 3). The driver stop is the arbiter's own call, which is where the same rule lives. */
-    hb_hal_radio_wifi_stop("netmgr");
+    hb_hal_radio_wifi_stop(&s_ap_lease);
     hb_hal_radio_release_owner("netmgr");
     s_ap = false;
     HB_LOGI("net", "management AP down");
@@ -191,7 +191,9 @@ hb_result_t hb_netmgr_join_bssid(const char *ssid, const char *pass, const uint8
         hb_hal_radio_give_back(&lease, &held, "netmgr");
         return HB_ERR;
     }
-    if (hb_hal_radio_wifi_start("netmgr") != HB_OK) {
+    /* The join's own lease, not the access point's: this start is the join's operation, and the lease it presents is
+     * the one it took one line above and gives back one line below. */
+    if (hb_hal_radio_wifi_start(&lease) != HB_OK) {
         hb_hal_radio_give_back(&lease, &held, "netmgr");
         return HB_ERR;
     }

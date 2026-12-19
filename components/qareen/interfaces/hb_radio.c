@@ -75,6 +75,27 @@ static uint32_t now_ms(void) { return hb_host_now_ms; }
 static uint32_t now_ms(void) { return (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS); }
 #endif
 
+/* The driver, behind one seam. Before this, the three Wi-Fi calls sat inside `#ifndef HB_HOST_BUILD` along with
+ * the functions that make them, so the gate that decides whether a caller may start the driver was the one rule in
+ * the arbiter no host suite could reach - and it was the rule that was wrong (it compared owner names). The seam
+ * keeps the decision on the host where a suite can hold it, and leaves the device calling esp_wifi exactly as it did.
+ * hb_host_wifi_driver_calls counts the calls the seam made, so a suite can say "refused, and the driver was never
+ * reached" rather than only "refused". */
+#ifdef HB_HOST_BUILD
+/* The host has no esp_err_t. Only the seam uses one, so the type lives with the seam. */
+typedef int esp_err_t;
+#define ESP_OK 0
+#define ESP_ERR_WIFI_STATE 0x103
+uint32_t hb_host_wifi_driver_calls;
+static esp_err_t drv_set_mode(int m) { (void)m; hb_host_wifi_driver_calls++; return ESP_OK; }
+static esp_err_t drv_start(void) { hb_host_wifi_driver_calls++; return ESP_OK; }
+static void drv_stop(void) { hb_host_wifi_driver_calls++; }
+#else
+static esp_err_t drv_set_mode(int m) { return esp_wifi_set_mode((wifi_mode_t)m); }
+static esp_err_t drv_start(void) { return esp_wifi_start(); }
+static void drv_stop(void) { esp_wifi_stop(); }
+#endif
+
 static void lock_init(void)
 {
     if (!s_lock) s_lock = xSemaphoreCreateMutex();
@@ -489,14 +510,21 @@ uint32_t hb_hal_radio_refusals(void) { return s_refusals; }
  * so joining a network from the console or the Wi-Fi page changed the mode under
  * a defense capture that still believed it owned the radio, and later scans were
  * told "radio busy: defense" by an arbiter that had never heard of the join (N2).
- * These three require that `owner` holds the radio; the mode change takes
- * ownership when the radio is free and refuses when it is not. */
-#ifndef HB_HOST_BUILD
-static bool owner_holds(const char *owner)
+ * The mode change takes ownership when the radio is free and refuses when it is
+ * not. Start and stop take a lease, not an owner name: see lease_live(). */
+/* A lease, not an owner name. owner_holds() compared the live slot's owner string with the string it was given, so
+ * any caller that passed the right name started Wi-Fi without holding anything - a code check the owner said could be
+ * stepped over, standing where he asked for a handle that cannot be ("a hardware handle on the radio before any radio
+ * command opens"). This is the check release already makes: the slot is live, the generation matches and the tag
+ * matches, so a lease that was spent, forged or never granted here does not open the driver. The owner name stays for
+ * the log line, read from the slot the lease names rather than from the caller's word. */
+static bool lease_live(const hb_lease_t *lease, lease_slot_t **out)
 {
-    if (!owner) return false;
-    const lease_slot_t *h = first_live();
-    return h && strcmp(h->owner, owner) == 0;
+    if (!lease || lease->slot >= HB_LEASE_SLOTS) return false;
+    lease_slot_t *s = &s_slots[lease->slot];
+    if (!s->live || s->gen != lease->gen || (uint16_t)(s->tag & 0xFFFFu) != lease->tag) return false;
+    if (out) *out = s;
+    return true;
 }
 
 hb_result_t hb_hal_radio_wifi_mode(const char *owner, int wifi_mode, hb_lease_t *out)
@@ -506,7 +534,7 @@ hb_result_t hb_hal_radio_wifi_mode(const char *owner, int wifi_mode, hb_lease_t 
     hb_lease_t lease;
     const hb_result_t a = hb_hal_radio_acquire(owner, HB_RADIO_WIFI, HB_EFFECT_RADIO_RX, 0, &lease);
     if (a != HB_OK) return a;
-    if (esp_wifi_set_mode((wifi_mode_t)wifi_mode) != ESP_OK) {
+    if (drv_set_mode(wifi_mode) != ESP_OK) {
         hb_hal_radio_release(&lease);
         return HB_ERR;
     }
@@ -514,26 +542,47 @@ hb_result_t hb_hal_radio_wifi_mode(const char *owner, int wifi_mode, hb_lease_t 
     return HB_OK;
 }
 
-hb_result_t hb_hal_radio_wifi_start(const char *owner)
+hb_result_t hb_hal_radio_wifi_start(const hb_lease_t *lease)
 {
-    if (!owner_holds(owner)) {
+    lock_init();
+    if (xSemaphoreTake(s_lock, pdMS_TO_TICKS(50)) != pdTRUE) return HB_ERR_BUSY;
+    lease_slot_t *held = NULL;
+    const bool ours = lease_live(lease, &held);
+    if (!ours) {
         s_refusals++;
-        HB_LOGW("radio", "%s asked to start wifi without the radio", owner ? owner : "?");
+        const lease_slot_t *h = first_live();
+        HB_LOGW("radio", "start refused: the lease presented is not one this arbiter holds live (radio held by %s)",
+                h ? h->owner : "nobody");
+        xSemaphoreGive(s_lock);
         return HB_ERR_BUSY;
     }
+    HB_LOGI("radio", "wifi start for %s", held->owner);
+    xSemaphoreGive(s_lock);
     /* Already started is not a failure: the HAL brings the driver up at boot. */
-    const esp_err_t st = esp_wifi_start();
+    const esp_err_t st = drv_start();
     return (st == ESP_OK || st == ESP_ERR_WIFI_STATE) ? HB_OK : HB_ERR;
 }
 
-hb_result_t hb_hal_radio_wifi_stop(const char *owner)
+hb_result_t hb_hal_radio_wifi_stop(const hb_lease_t *lease)
 {
-    if (!owner_holds(owner)) return HB_ERR_BUSY;
-    esp_wifi_stop();
+    lock_init();
+    if (xSemaphoreTake(s_lock, pdMS_TO_TICKS(50)) != pdTRUE) return HB_ERR_BUSY;
+    lease_slot_t *held = NULL;
+    const bool ours = lease_live(lease, &held);
+    if (!ours) {
+        s_refusals++;
+        const lease_slot_t *h = first_live();
+        HB_LOGW("radio", "stop refused: the lease presented is not one this arbiter holds live (radio held by %s)",
+                h ? h->owner : "nobody");
+        xSemaphoreGive(s_lock);
+        return HB_ERR_BUSY;
+    }
+    HB_LOGI("radio", "wifi stop for %s", held->owner);
+    xSemaphoreGive(s_lock);
+    drv_stop();
     /* The driver stops here and the leases are the holder's own bookkeeping, given back with
      * hb_hal_radio_release_owner(). This function used to guess: it released the first live slot, on the premise
      * that the holder was the only live lease by construction - which a join made while the access point was up
      * made false, and the second slot was then left with no caller able to release it (audit item 3). */
     return HB_OK;
 }
-#endif  // !HB_HOST_BUILD
