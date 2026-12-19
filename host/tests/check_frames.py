@@ -47,12 +47,22 @@ def main() -> int:
                 accept.append(r.stdout.strip())
         want = accept[0]
     layouts = sorted(d.glob("*.layout"))
+    # A sweep writes one directory per board under the render root. Before this, the gate that wires this
+    # checker had to name each board, which is the kind of list that goes stale when a board is added; a
+    # root that holds board directories is read as the set of them (19 Dec).
+    boards = []
+    if not layouts and d.is_dir():
+        boards = sorted(sub for sub in d.iterdir() if sub.is_dir() and any(sub.glob("*.layout")))
+        layouts = [p for sub in boards for p in sorted(sub.glob("*.layout"))]
     if not layouts:
         print(f"check_frames: no layout records in {d}")
         return 1
+    if boards:
+        print("check_frames: %d board director%s under %s" % (len(boards), "y" if len(boards) == 1 else "ies", d))
     # Item 46: the directory says which tree it is evidence about and when it was written.
     import framedir
-    framedir.describe_set(str(d))
+    for sub in (boards or [d]):
+        framedir.describe_set(str(sub))
     bad = []
     for p in layouts:
         try:
