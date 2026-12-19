@@ -95,13 +95,8 @@ bool hb_ui_back_in_group(void);
 bool hb_ui_is_back(const lv_obj_t *o);
 /* The one builder for an on-glass back control, wherever the panel puts it. */
 const char *hb_ui_back_where(void);
-const char *hb_ui_app_title_text(void);
-/* The band's two counters as values only ("NONE / NONE"), for the panels that have no band. */
-const char *hb_ui_app_chip_text(void);
-const char *hb_ui_app_axes_text(void);
 /* The same line before the toolkit shortened it; the frame checker needs both. */
 const char *hb_ui_app_axes_want(void);
-uint32_t hb_ui_app_chip_color(void);
 lv_obj_t *hb_ui_workspace(lv_obj_t *parent);
 /* Q626 closed: the page an app's view builds into, emptied, and the app page put on screen. A harness
  * fixture that built on the screen root drew over whatever page was already up, so its frame held two

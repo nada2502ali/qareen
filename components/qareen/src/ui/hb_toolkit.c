@@ -283,83 +283,10 @@ static void row_draw_cb(lv_event_t *e)
     }
 }
 
-lv_obj_t *hb_row(lv_obj_t *parent, const hb_geo_out_t *g, const char *label,
-                 const char *value, bool inverse, int w)
-{
-    lv_obj_t *o = lv_obj_create(parent);
-    lv_obj_remove_style_all(o);
-    /* A row is the cell plus its padding, and never less than the font's line
-     * box plus two: sized to the cell alone it clipped the glyph tops and
-     * bottoms, and sized to the line box plus six it wasted four pixels of a
-     * 135 px panel per row. The floor is the line box; the density is the cell. */
-    {
-        int32_t rh = (int32_t)g->face->body.cell_h + 6;
-        const int32_t lh = (int32_t)hb_font_for_cell(g->face->body.cell_h)->line_height + 2;
-        if (rh < lh) rh = lh;
-        lv_obj_set_size(o, w, (lv_coord_t)rh);
-    }
-    lv_obj_clear_flag(o, LV_OBJ_FLAG_SCROLLABLE);
-    row_ctx_t *c = (row_ctx_t *)lv_malloc(sizeof *c);
-    if (!c) { lv_obj_delete(o); return NULL; }
-    snprintf(c->label, sizeof c->label, "%s", label ? label : "");
-    snprintf(c->value, sizeof c->value, "%s", value ? value : "");
-    c->lf = hb_font_for_cell(g->face->body.cell_h);
-    c->vf = hb_font_for_cell(g->face->micro.cell_h);
-    c->fg = inverse ? HB_C_BG : HB_C_TXT;
-    c->fg2 = inverse ? HB_C_BG : HB_C_TXT2;
-    c->inverse = inverse;
-    lv_obj_add_event_cb(o, row_draw_cb, LV_EVENT_DRAW_MAIN, c);
-    lv_obj_add_event_cb(o, hb_ctx_free_cb, LV_EVENT_DELETE, c);
-    // The context is the row's user data as well as its event data, because
-    // hb_row_set_value and hb_row_set_inverse look it up that way. They were
-    // written to read user data and the row never set it, so both setters were
-    // silent no-ops: a live value updated nothing and no one could tell from
-    // the code, which is why the app box is the first caller that noticed.
-    lv_obj_set_user_data(o, c);
-    return o;
-}
-
-void hb_row_set_value(lv_obj_t *row, const char *value)
-{
-    if (!row) return;
-    row_ctx_t *c = (row_ctx_t *)lv_obj_get_user_data(row);
-    if (!c) return;
-    snprintf(c->value, sizeof c->value, "%s", value ? value : "");
-    lv_obj_invalidate(row);
-}
-
 /* What the row actually says. Reading the row back is how a test asserts what the
  * screen shows rather than what the code intended to show: the two came apart in
  * app_gpio, where a refused drive still printed "Level 1" (Q80). The pointer is the
  * row's own buffer, valid until the next set on that row. */
-const char *hb_row_get_value(lv_obj_t *row)
-{
-    if (!row) return "";
-    row_ctx_t *c = (row_ctx_t *)lv_obj_get_user_data(row);
-    return c ? c->value : "";
-}
-
-void hb_row_set_inverse(lv_obj_t *row, bool inverse)
-{
-    if (!row) return;
-    row_ctx_t *c = (row_ctx_t *)lv_obj_get_user_data(row);
-    if (!c) return;
-    c->inverse = inverse;
-    c->fg = inverse ? HB_C_BG : HB_C_TXT;
-    c->fg2 = inverse ? HB_C_BG : HB_C_TXT2;
-    lv_obj_invalidate(row);
-}
-
-void hb_row_set_colors(lv_obj_t *row, uint32_t fg, uint32_t fg2)
-{
-    if (!row) return;
-    row_ctx_t *c = (row_ctx_t *)lv_obj_get_user_data(row);
-    if (!c) return;
-    c->fg = fg;
-    c->fg2 = fg2;
-    lv_obj_invalidate(row);
-}
-
 // ---------------------------------------------------------------- header
 // Status band: the device on the left, the scope on the right, the battery in
 // the far corner. Fields are dropped by width rather than truncated, so a small

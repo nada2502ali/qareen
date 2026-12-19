@@ -1832,9 +1832,11 @@ int hb_ui_workspace_height(void)
 
 bool hb_ui_header_in_box(void) { return header_variant() == HDR_NONE; }
 
-const char *hb_ui_app_title_text(void)
+int hb_ui_activity_height(void)
 {
-    return s_app_title ? lv_label_get_text(s_app_title) : "";
+    if (!s_app_activity) return 0;
+    if (lv_obj_has_flag(s_app_activity, LV_OBJ_FLAG_HIDDEN)) return 0;
+    return (int)lv_obj_get_height(s_app_activity);
 }
 
 /* The top bar's app name is the shell's, and a screen may replace it with its own string. The field is opt-in and
@@ -1859,26 +1861,6 @@ void hb_ui_set_app_title(const char *s)
  * and a chip that does not fit is a fact that leaves the screen silently, which is the defect this state
  * exists to end. The short form is tried second, and a note that fits in neither is not drawn - the frame
  * record still carries it, and the panel that has the room is named in the commit. */
-const char *hb_ui_app_chip_text(void)
-{
-    lv_obj_t *l = s_app_chip ? lv_obj_get_child(s_app_chip, 0) : NULL;
-    return l ? lv_label_get_text(l) : "";
-}
-
-const char *hb_ui_app_axes_text(void)
-{
-    return s_app_axes ? lv_label_get_text(s_app_axes) : "";
-}
-
-uint32_t hb_ui_app_chip_color(void) { return s_app_chip_col; }
-
-int hb_ui_activity_height(void)
-{
-    if (!s_app_activity) return 0;
-    if (lv_obj_has_flag(s_app_activity, LV_OBJ_FLAG_HIDDEN)) return 0;
-    return (int)lv_obj_get_height(s_app_activity);
-}
-
 void hb_ui_activity_refresh(void)
 {
     if (!s_app_activity) return;

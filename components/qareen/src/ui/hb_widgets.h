@@ -10,7 +10,6 @@ typedef enum {
     HB_ICON_SHIELD, HB_ICON_BATTERY, HB_ICON_CLOCK, HB_ICON_CHIP, HB_ICON_BACK,
 } hb_icon_t;
 
-hb_icon_t hb_icon_from_key(const char *key);
 lv_obj_t *hb_icon(lv_obj_t *parent, hb_icon_t icon, int size, uint32_t color);
 /* A glyph from the approved sheet's icon set at the size the sheet draws it, in the colour asked
  * for. NULL when the sheet has no glyph under that registry key: the caller draws nothing rather

@@ -71,20 +71,9 @@ const hb_lay_rect_t *hb_lay_all(uint16_t *n);
 
 /* Draw primitives. Each is one lv_obj with a DRAW_MAIN handler: no widget
  * class is instantiated, which is the rule the design system sets.
- * Written: hb_row, hb_header, hb_footer, hb_tile, hb_rail.
+ * Written: hb_header, hb_footer, hb_tile, hb_rail.
  * Still to be written: hb_progress, hb_bars, hb_waterfall, hb_scroll,
  * hb_detail, hb_readout, hb_dialog, hb_intro, hb_toast. */
-lv_obj_t *hb_row(lv_obj_t *parent, const hb_geo_out_t *g, const char *label,
-                 const char *value, bool inverse, int w);
-void hb_row_set_value(lv_obj_t *row, const char *value);
-/* The value the row is drawing right now, for a test that asserts the screen and
- * not the variable behind it. Valid until that row is set again. */
-const char *hb_row_get_value(lv_obj_t *row);
-void hb_row_set_inverse(lv_obj_t *row, bool inverse);
-/* Per-row colours, for a surface that uses colour to carry a control kind. The
- * defaults are the launcher's; a row that is dim, alert or accent says so here
- * rather than by drawing itself a second time. */
-void hb_row_set_colors(lv_obj_t *row, uint32_t fg, uint32_t fg2);
 
 /* One launcher cell. `claim_id` is an id from the claim register; the state of
  * that claim is drawn in the sub-line, and a REFUSED claim makes the tile
