@@ -79,7 +79,7 @@ for ft in features:
         for api,args in RES.get(k,()):
             r=classify(api,args)
             if r: rd[r]=min(rd.get(r,99),d)
-    ui=sorted({n for (f,n),d in depth.items() if d<=2 and (mod(f).startswith('ui/') or re.search(r'_(screen|card|panel|view|list|draw|box)$',n)) and re.search(r'^(hb_ui|hb_widgets|hb_theme|hb_appbox|hb_toolkit|screen)',n)})
+    ui=sorted({n for (f,n),d in depth.items() if d<=2 and (mod(f).startswith('ui/') or re.search(r'_(screen|card|panel|view|list|draw|box)$',n)) and re.search(r'^(hb_ui|hb_widgets|hb_theme|hb_toolkit|screen)',n)})
     out[ft['id']]={'name':ft['name'],'own':ft['file'],'module_depth':md,'resources':rd,
         'files':sorted({f for f,_ in depth}),'funcs':len(depth),'screens':ui}
 json.dump(out,open(os.path.join(DUMP,'features.json'),'w'),indent=1)
@@ -88,6 +88,6 @@ for fid,v in sorted(out.items(),key=lambda x:-len(x[1]['files'])):
     print('%-9s %-15s %4d %4d | %s'%(fid,v['name'][:15],len(v['files']),v['funcs'],
         ', '.join('%s@%d'%(r,d) for r,d in sorted(v['resources'].items(),key=lambda x:(x[1],x[0])))))
 print('\n%-22s %s'%('module','features reaching it (depth)'))
-for key in ['interfaces/hb_hal_board.c','interfaces/hb_hal_wifi.c','interfaces/hb_radio.c','interfaces/hb_hal_input.c','interfaces/hb_hal_power.c','interfaces/hb_hal_storage.c','ui/hb_ui.c','ui/hb_theme.c','ui/hb_widgets.c','ui/hb_appbox.c','ui/hb_toolkit.c','core/hb_app.c','core/hb_gate.c','core/hb_effect.c','core/hb_log.c','core/hb_evidence.c','core/hb_scope.c','core/hb_claim.c','net/hb_netmgr.c','core/hb_config.c','core/hb_task.c']:
+for key in ['interfaces/hb_hal_board.c','interfaces/hb_hal_wifi.c','interfaces/hb_radio.c','interfaces/hb_hal_input.c','interfaces/hb_hal_power.c','interfaces/hb_hal_storage.c','ui/hb_ui.c','ui/hb_theme.c','ui/hb_widgets.c','ui/hb_toolkit.c','core/hb_app.c','core/hb_gate.c','core/hb_effect.c','core/hb_log.c','core/hb_evidence.c','core/hb_scope.c','core/hb_claim.c','net/hb_netmgr.c','core/hb_config.c','core/hb_task.c']:
     u=sorted([(v['module_depth'][key],f) for f,v in out.items() if key in v['module_depth']])
     print('  %-24s %2d  %s'%(key,len(u),' '.join('%s@%d'%(f,d) for d,f in u)))

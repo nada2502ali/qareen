@@ -22,6 +22,5 @@ for a in $(./render apps); do
   ./render-pattern app "$a" >/dev/null || { echo "pattern: app $a died under -ftrivial-auto-var-init=pattern"; exit 1; }
 done
 [ "$n" -gt 0 ] || { echo "pattern: the renderer named no applications, so this gate ran nothing"; exit 1; }
-./render-pattern rowfmt | tail -1
 ./render-pattern lifecycle wifi | tail -1
 echo "pattern: every automatic variable filled, $n apps and the lifecycle are clean on $BOARD"

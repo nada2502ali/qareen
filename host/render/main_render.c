@@ -21,7 +21,6 @@
  * the difference between "this object has no draw callback" as a fact and as a guess (D150). */
 #include "src/misc/lv_event_private.h"
 #include "hb_host_display.h"
-#include "hb_appbox.h"
 #include "hb_token.h"
 #include "hb_scope.h"
 #include "hb_hal.h"
@@ -1532,11 +1531,10 @@ static void dump(const char *name)
         collect_texts(lv_screen_active(), j, &tn, 0, screen, 0, screen_box, lv_screen_active(), -1);
         fprintf(j, "],\"axes\":\"");
         json_esc(j, hb_ui_app_axes_want());
-        /* Q629 (closed): the scope slot's own word. The slot means what the box may touch, and a
-         * check that reads it here can say so on every board without reading pixels. */
-        fprintf(j, "\",\"scope\":\"");
-        json_esc(j, hb_appbox_get_scope(hb_appbox_current()));
-        fprintf(j, "\"");
+        /* Q629 (closed) retired with the box: the scope slot was the box's, and no page on the sheet carries one.
+         * The field stays, empty on every page, so a reader of an older record sees the slot gone rather than
+         * absent - and an empty slot is not a word nothing draws. */
+        fprintf(j, "\",\"scope\":\"\"");
         /* The authority this frame was drawn under, as a field rather than only as drawn text: the source is the
          * claim that matters (a fixture key is not an operator's), and the scope is what that authority allowed.
          * null, not empty, when there was no token - absent and empty are different answers. */
@@ -1624,10 +1622,10 @@ static void dump(const char *name)
                  * shell line anywhere else is still a frame hiding something. */
                 const bool shell_is_the_subject = strncmp(name, "06-terminal", 11) == 0;
                 /* A refusal the page draws in its footer is the frame's subject, whichever page logs it. */
-                const char *foot = hb_appbox_current() ? hb_appbox_get_footer(hb_appbox_current()) : "";
+
                 /* A page on the sheet idiom has no footer text: its refusal is the sentence in its band, recorded where
                  * the page draws it. Without this the wifi refusal frame was refused for the line that IS its subject. */
-                const bool refusal_drawn = footer_is_a_refusal(foot) || footer_is_a_refusal(hb_sheet_say_note_text());
+                const bool refusal_drawn = footer_is_a_refusal(hb_sheet_say_note_text());
                 /* Q834: the settings page's refusal note is drawn from the same line it logs, so on that page the
                  * line IS the subject - a frame of the note that refused to draw because the note was written would be
                  * the rule eating its own evidence. Scoped to the two settings frames, so a settings line anywhere else
@@ -1691,17 +1689,10 @@ static void press_rows(const char *list, const char *who)
     char buf[96];
     snprintf(buf, sizeof buf, "%s", list);
     for (char *tok = strtok(buf, ","); tok; tok = strtok(NULL, ",")) {
-        lv_obj_t *box = hb_appbox_current();
-        lv_obj_t *opt = NULL;
-        for (uint8_t i = 0; box && hb_appbox_option(box, i); i++) {
-            lv_obj_t *o = hb_appbox_option(box, i);
-            const char *lab = hb_tile_label(o);
-            if (lab && !strcmp(lab, tok)) { opt = o; break; }
-        }
-        /* The page's rows, not the page's chrome: a container in the app box's header is clickable and carries one
-         * label, so a label match on the screen pressed the box's own state chip and the app closed. A row lives in the
-         * body - the sheet's, or the box's - and that is where the probe looks. */
-        if (!opt) opt = find_sheet_row(hb_sheet_body() ? hb_sheet_body() : (box ? hb_appbox_body(box) : lv_screen_active()), tok, 0);
+        /* The page's rows, not the page's chrome: a container in a page's header is clickable and carries one label,
+         * so a label match on the screen pressed a page's own state chip and the app closed. A row lives in the
+         * sheet's body, and that is where the probe looks. The box's option list is gone with the box. */
+        lv_obj_t *opt = find_sheet_row(hb_sheet_body() ? hb_sheet_body() : lv_screen_active(), tok, 0);
         if (!opt) {
             fprintf(stderr, "render: %s: the fixture row '%s' is not on this surface\n", who, tok);
             exit(3);
@@ -3863,69 +3854,6 @@ int main(int argc, char **argv)
                hb_ui_current_app()[0] ? hb_ui_current_app() : "(launcher)",
                hb_ui_current_app()[0] ? "yes" : "no");
         return 0;
-    }
-
-    // "rowfmt": every value a row can receive, through the same setters the apps
-    // use, including the two that are easiest to get wrong: a pointer into a
-    // buffer the caller overwrites, and a pointer that was never written at all.
-    // The rows are drawn by the toolkit's own paint path rather than as labels, so
-    // the assertion here is that the surface survives - and under `make pattern`
-    // every automatic variable is filled with 0xAA, which turns "kept a dangling
-    // pointer" into a crash instead of a wrong pixel.
-    if (argc > 1 && !strcmp(argv[1], "rowfmt")) {
-        int fail = 0;
-        lv_obj_t *scr = lv_obj_create(lv_screen_active());
-        lv_obj_set_size(scr, 320, 240);
-        lv_obj_update_layout(scr);
-        lv_obj_t *box = hb_appbox_begin(scr, "LOCAL", "chip");
-        lv_obj_set_size(box, 320, 240);
-        lv_obj_update_layout(box);
-        static const hb_opt_t rows[] = {
-            { "Readout", "start", HB_OPT_READOUT, NULL, NULL },
-            { "Choice",  "a",     HB_OPT_CHOICE,  NULL, NULL },
-            { "Toggle",  "on",    HB_OPT_TOGGLE,  NULL, NULL },
-            { "Locked",  "why",   HB_OPT_LOCKED,  NULL, NULL },
-            { "Action",  "run",   HB_OPT_ACTION,  NULL, NULL },
-        };
-        hb_appbox_options(box, rows, 5);
-        lv_obj_update_layout(box);
-        settle(100);
-        const int h0 = hb_appbox_height(box);
-
-        char tmp[64];
-        snprintf(tmp, sizeof tmp, "A1");
-        hb_appbox_set_value(box, "Readout", tmp);
-        snprintf(tmp, sizeof tmp, "B2-overwritten");     // the buffer moves on
-        settle(50);
-        hb_appbox_set_value(box, "Readout", NULL);       // never written
-        settle(50);
-        hb_appbox_set_value(box, "Readout", "");         // empty
-        settle(50);
-        char wide[200];
-        memset(wide, 'x', sizeof wide - 1);
-        wide[sizeof wide - 1] = 0;
-        hb_appbox_set_value(box, "Readout", wide);       // wider than any cell
-        settle(50);
-        hb_appbox_set_value(box, "no such row", "value"); // key that is not there
-        hb_appbox_set_value(box, NULL, "value");          // no key at all
-        hb_appbox_set_footer(box, NULL, HB_C_TXT2);
-        hb_appbox_footer(box, wide, HB_C_TXT2);
-        settle(50);
-
-        char ftmp[64];
-        snprintf(ftmp, sizeof ftmp, "F1");
-        hb_appbox_footer(box, ftmp, HB_C_TXT2);
-        snprintf(ftmp, sizeof ftmp, "F2-overwritten");
-        settle(50);
-
-        if (hb_appbox_height(box) != h0) {
-            printf("  FAIL: the box changed height while values were set\n"); fail++;
-        }
-        if (!tree_has_text(box, "LOCAL")) {
-            printf("  FAIL: the identity strip lost its text\n"); fail++;
-        }
-        printf("rowfmt: %d failed (box %d px, seven setters, no crash)\n", fail, h0);
-        return fail ? 1 : 0;
     }
 
     // "lifecycle [id] [radio-owner]": the launch path itself, not a picture of it.

@@ -32,7 +32,7 @@ idf_component_register(
     "src/apps/app_ble.c" "src/apps/app_ir.c" "src/apps/app_nfc.c" "src/apps/app_subghz.c"
     "src/apps/app_gpio.c" "src/apps/app_sensors.c" "src/apps/app_files.c" "src/apps/app_settings.c"
     "src/apps/app_logs.c" "src/apps/app_monitor.c" "src/apps/app_defense.c" "src/apps/app_mission.c"
-    "src/apps/app_recon.c" "src/apps/app_terminal.c" "src/apps/app_csi.c" "src/ui/hb_toolkit.c" "src/ui/hb_appbox.c" "src/core/hb_claims.c"
+    "src/apps/app_recon.c" "src/apps/app_terminal.c" "src/apps/app_csi.c" "src/ui/hb_toolkit.c" "src/core/hb_claims.c"
   INCLUDE_DIRS "src" "src/core" "${HB_GEN_INCLUDE}" "src/ui" "src/apps" "src/net" "interfaces" "boards"
   REQUIRES efuse lvgl mbedtls nvs_flash esp_wifi esp_timer driver esp_driver_usb_serial_jtag esp_adc esp_lcd fatfs vfs app_update json esp_http_server esp_netif esp_psram
   PRIV_REQUIRES bt

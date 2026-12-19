@@ -1,7 +1,6 @@
 #include "hb_apps.h"
 #include "hb_hal.h"
 #include "hb_effect.h"
-#include "hb_appbox.h"
 #include "hb_screens.h"
 #include "hb_ui.h"
 #include <stdio.h>

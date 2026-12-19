@@ -1,16 +1,14 @@
 #!/usr/bin/env python3
-"""Q629 (closed): the box's scope slot says scope, on every board.
+"""Q629 (closed): the Wi-Fi lab states its mode once, on every board.
 
-The identity strip has two slots that mean different things: the scope chip says what the box
-may touch, the state label says what it is doing now. The Wi-Fi lab filled both with its mode,
-so a wide row drew "RX ONLY" twice and a narrow row drew it once, from a different slot. The
-fix keeps one meaning per slot; this check is what keeps it that way.
+The identity strip had two slots that meant different things: the scope chip said what the page may touch, the
+state label said what it is doing now. The Wi-Fi lab filled both with its mode, so a wide row drew "RX ONLY"
+twice and a narrow row drew it once, from a different slot.
 
-It reads the frame record, not the pixels: every app page on every board, and the scope word
-the box reports for its own slot. What that slot may say is read from the tree - the permission
-names in hb_perm.c plus the one hand-written scope word the GPIO box uses - rather than copied
-here, so a second vocabulary cannot grow in this file. It also states the other half of the rule
-for the page that had the defect: the mode is drawn exactly once on every board.
+The scope slot was the box's own, and the box is gone (audit item 22): no page on the sheet carries a scope chip,
+so the half of this check that read the slot's word retired with it, and the frame record's "scope" field is empty
+on every page. What survives is the half that still has a subject - the mode drawn exactly once - and it is still
+read from the frame record, not from pixels.
 """
 import json
 import os
@@ -27,23 +25,18 @@ MANIFESTS = os.path.join(ROOT, "components/qareen/boards/manifests")
 OUT = os.environ.get("HB_OUT_DIR", "")
 
 
-def scope_vocabulary():
-    """What the slot may say, read from the sources that produce it."""
-    words = set()
-    perm = os.path.join(ROOT, "components/qareen/src/core/hb_perm.c")
-    src = open(perm, encoding="utf-8").read()
-    for m in re.finditer(r'return\s+"([^"]+)"', src):
-        words.add(m.group(1))
-    # The hand-written scope words passed by apps. Read them off the call sites rather than
-    # listing them here: a second list in a checker is a second owner of the same fact.
-    apps = os.path.join(ROOT, "components/qareen/src/apps")
-    for name in sorted(os.listdir(apps)):
-        if not name.endswith(".c"):
-            continue
-        text = open(os.path.join(apps, name), encoding="utf-8").read()
-        for m in re.finditer(r'hb_appbox_begin\([^,]+,\s*"([^"]+)"', text):
-            words.add(m.group(1))
-    return words
+def mode_words():
+    """The words the Wi-Fi page draws for its mode, read from the page rather than copied here.
+
+    Q629 was one meaning per slot; the slot is now the sheet's Mode row, whose word is mode_option()'s. A literal
+    in this file would be a second owner of the page's words, and the retired "RX ONLY" is exactly how that goes
+    wrong: it was the box's chip and no page on the sheet draws it.
+    """
+    src = open(os.path.join(ROOT, "components/qareen/src/apps/app_wifi.c"), encoding="utf-8").read()
+    m = re.search(r"static const char \*mode_option\(void\)\s*\{([^\n]*)\}", src)
+    if not m:
+        return set()
+    return set(re.findall(r'"([^"]+)"', m.group(1)))
 
 
 def boards():
@@ -68,12 +61,12 @@ def main():
         print("NOT RUN: check_app_scope: the frame directory %s does not exist - the sweep that writes it did not run "
               "for this tree" % OUT)
         sys.exit(2)
-    vocab = scope_vocabulary()
-    if not vocab:
-        sys.exit("check_app_scope: NOT RUN - no scope vocabulary could be read from the tree")
     # Item 46: the directory says which tree it is evidence about and when it was written.
     import framedir
     framedir.describe_set(OUT)
+    words = mode_words()
+    if not words:
+        sys.exit("check_app_scope: NOT RUN - no mode word could be read from app_wifi.c")
     problems = []
     seen = 0
     for b in boards():
@@ -82,34 +75,29 @@ def main():
             subprocess.run([RENDER, "app", app], env=env, capture_output=True, text=True, timeout=180)
             path = os.path.join(OUT, "app-%s.layout" % app)
             # A page the render was asked for and wrote no record of is a failure, not a page to skip: skipping it is
-            # how this check came to report "no frame carried a scope word" as if nothing were wrong with the tree.
+            # how this check came to report "no frame carried a scope word" as if nothing were wrong with the tree,
+            # and now that the scope word is gone from every frame the same skip would report nothing at all.
             if not os.path.exists(path):
                 problems.append("%s %s: the render wrote no layout record at %s" % (b, app, path))
                 continue
             d = json.load(open(path, encoding="utf-8"))
-            scope = (d.get("scope") or "").strip()
-            if not scope:
-                continue
             seen += 1
-            if scope not in vocab:
-                problems.append("%s %s: the scope slot says '%s', which is not a scope word the tree produces"
-                                % (b, app, scope))
             texts = [t.get("t") or "" for t in d.get("texts", [])]
             if app == "wifi":
-                n = sum(1 for t in texts if t == "RX ONLY")
+                n = sum(1 for t in texts if t in words)
                 if n != 1:
                     problems.append("%s %s: the mode is drawn %d times, want exactly 1 - %r" % (b, app, n, texts))
     if seen == 0:
-        print("check_app_scope: NOT RUN - %s holds no layout record carrying a scope word, so this check saw "
+        print("check_app_scope: NOT RUN - %s holds no layout record for any app, so this check saw "
               "nothing" % OUT)
         return 1
     if problems:
-        print("check_app_scope: %d violation(s) over %d scoped page(s)" % (len(problems), seen))
+        print("check_app_scope: %d violation(s) over %d page(s)" % (len(problems), seen))
         for p in problems:
             print("  " + p)
         return 1
-    print("check_app_scope: %d scoped page(s) over %d board(s); every scope word is one the tree produces, "
-          "and the Wi-Fi lab states its mode once" % (seen, len(boards())))
+    print("check_app_scope: %d page(s) over %d board(s); the Wi-Fi lab states its mode once on every one"
+          % (seen, len(boards())))
     return 0
 
 

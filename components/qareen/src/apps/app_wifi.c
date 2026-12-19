@@ -9,7 +9,6 @@
 #include "hb_log.h"
 #include "hb_netmgr.h"
 #include "hb_toolkit.h"
-#include "hb_appbox.h"
 #include "hb_theme.h"
 #include "hb_screens.h"
 #include "hb_ui.h"

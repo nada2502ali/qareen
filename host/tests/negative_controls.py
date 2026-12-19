@@ -358,8 +358,8 @@ def break_scratch(root):
 def break_app_scope(root):
     """Q629 put back: the Wi-Fi lab fills the scope slot with its mode, so 'RX ONLY' is drawn in two slots and the
     scope slot says a word the tree's scope vocabulary does not produce."""
-    _sub(root, "components/qareen/src/apps/app_wifi.c", 'hb_appbox_begin(parent, hb_perm_name(HB_PERM_NET_READ), "wifi")',
-         'hb_appbox_begin(parent, mode_chip(), "wifi")')
+    _sub(root, "components/qareen/src/apps/app_wifi.c", '"QAREEN > RADIO > WI-FI", "WI-FI", state_word())',
+         '"QAREEN > RADIO > WI-FI", mode_option(), state_word())')
 
 
 def break_repaint(root):

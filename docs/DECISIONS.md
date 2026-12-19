@@ -1607,6 +1607,11 @@ cell. The rows are drawn by the toolkit's paint path rather than as labels, so t
 scene asserts that the surface survives (height unchanged, identity strip intact, no
 crash) and relies on `make pattern` to turn a kept dangling pointer into a fault.
 
+**Superseded 19 Dec 2026 (audit item 22).** The scene died with the box, and its coverage
+died with it rather than moving: every setter it drove was the box's own, so a row setter
+that only the box used was coverage of the box. The page path is proved by the appcall
+cases in `check_applayer` instead, which drive the sheet's rows through the same apps.
+
 ## D113 - Q82: the pin numbers have one owner, and the host claims the board's own pins
 
 `boards/hb_board_pins.h` carried ten `HB_PIN_*` macros under the instruction
