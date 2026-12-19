@@ -163,6 +163,42 @@
 
   /* --- the install control --------------------------------------------- */
 
+  /* Nothing chosen yet.
+   *
+   * The page used to open on the first row of boards.json, so it pre-named a board the visitor may not be holding.
+   * Flashing the wrong image is the one mistake this page exists to prevent, and a default is the page making that
+   * mistake easy: with four boards it would be wrong for three of them. With more than one board nothing is chosen
+   * until the person chooses - no board name, no note, no numbers, and a button that says what to do rather than
+   * one that is merely disabled. With exactly one board it selects itself, because there is nothing to choose. */
+  function renderUnchosen() {
+    els.boardLine.innerHTML = "";
+    els.boardNote.textContent = "";
+    /* The confirm block is the last thing that showed a board's numbers, so it goes rather than staying with the
+     * previous board's size and checksum under a page that names no board. */
+    els.summary.hidden = true;
+    clear(els.parts);
+    clear(els.downloadModes);
+    els.version.textContent = "not chosen";
+    /* The release tab is about the release, not the board: it keeps the published version whether or not a board
+     * is chosen, and it is filled from the metadata that is read in parallel with the board list. */
+    els.relVersion.textContent = (RELEASE && RELEASE.version) || "not published";
+    releaseReady.then(function () {
+      els.relVersion.textContent = (RELEASE && RELEASE.version) || "not published";
+    });
+    els.chip.textContent = "ESP32-S3";
+    els.imageState.textContent = "no board chosen";
+    els.artefact.textContent = "No board is chosen, so there is no image to name. " +
+      "Pick the board in your hand above; docs/FLASHING.md has the esptool line if you would rather write " +
+      "the image by hand.";
+    clear(els.slot);
+    var b = el("button", "Choose your board first");
+    b.type = "button";
+    b.disabled = true;
+    els.slot.appendChild(b);
+    els.slot.appendChild(el("p", "The image has to be the one built for the board in your hand, so this " +
+      "page will not offer one until it knows which board that is.", "beside"));
+  }
+
   function renderBlocked(reason) {
     clear(els.slot);
     var b = el("button", "Write the image");
@@ -403,26 +439,41 @@
        * carries status "available" for a board the release has an image for (deploy_map.py refuses the rest). */
       if (els.boardPick) {
         clear(els.boardPick);
+        if (available.length > 1) {
+          /* A placeholder, selected and not choosable, so the control opens on "Choose your board" rather than on
+           * whichever row happens to be first. */
+          var ph = document.createElement("option");
+          ph.value = "";
+          ph.textContent = "Choose your board";
+          ph.disabled = true;
+          ph.selected = true;
+          els.boardPick.appendChild(ph);
+        }
         available.forEach(function (b) {
           var o = document.createElement("option");
           o.value = b.id;
           o.textContent = b.name;
           els.boardPick.appendChild(o);
         });
-        els.boardPick.value = available[0].id;
         if (els.boardPickWrap) els.boardPickWrap.hidden = available.length < 2;
         els.boardPick.addEventListener("change", function () {
           var chosen = available.filter(function (b) { return b.id === els.boardPick.value; })[0];
-          if (!chosen) return;
+          if (!chosen) { renderUnchosen(); return; }
           BOARD = chosen;
           renderBoardFacts(chosen);
           renderAvailable(chosen);
         });
       }
 
-      BOARD = available[0];
-      renderBoardFacts(BOARD);
-      renderAvailable(BOARD);
+      if (available.length === 1) {
+        BOARD = available[0];
+        if (els.boardPick) els.boardPick.value = BOARD.id;
+        renderBoardFacts(BOARD);
+        renderAvailable(BOARD);
+      } else {
+        if (els.boardPick) els.boardPick.value = "";
+        renderUnchosen();
+      }
     })
     .catch(function (err) {
       els.boardLine.textContent = "site/boards.json could not be read (" + err.message + ").";

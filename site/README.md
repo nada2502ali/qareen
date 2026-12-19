@@ -67,8 +67,8 @@ The order is his: header, hero, instructions panel, release, manufacturer, board
 and the nav folds to a button on a phone. Four things are taken from it: the per-board download-mode
 lines, because that is where people get stuck; a version shown as a control before the button,
 because "flash" with no version is not a decision anyone can make; the unsupported-browser message in
-the button's own slots; and the manufacturer-then-board picker, so the list stays short as boards are
-added.
+the button's own slots; and one board control that offers exactly the boards the release publishes an
+image for.
 
 Three things are done differently. The page confirms before it writes: a panel above the button
 names the board, the version, the size of the image measured on the server, its published checksum,
@@ -86,24 +86,26 @@ those rows: a board whose image is missing cannot be chosen because it is not `a
 `deploy_map.py` refuses to publish a row it has no image for. The board's own sentence about what it
 cannot do is on the page before anything is clicked.
 
-## Flash classes, not board names
+## One image per board, and a class per image
 
-The partition table is compiled in, so what runs on a board is decided by its flash size, not by its
-name. One 16 MB image serves every 16 MB board, and the board itself is picked at boot by probe, with
-the safe profile as the fallback.
+The partition table is compiled in, so an image is only valid for the flash size it was built for. The
+board profile is compiled in too - panel, pins, which parts the board claims - so two boards of the
+same flash size do not share an image either. An earlier pipeline built one image per class and named
+it for the class, which meant one 16 MB file stood for whichever board the committed sdkconfig happened
+to bind; that is why the names are per board now and the class is read from the image's own header.
+docs/BOARD-IMAGES.md is the contract, and it names which boards need a build and which are a rename.
 
-Six boards are in the picker, in three classes: the T-Embed CC1101, T-Embed, T-Deck and T-Display S3
-are the same 16 MB build under four probes; the M5Stack Cardputer takes an 8 MB image, whose
-partition table has no storage volume, so the evidence record cannot be written to a card on it; and
-the generic ESP32-S3 row is the 4 MB safe profile, which draws nothing on screen by design.
+Each board has its own sdkconfig fragment (`sdkconfig.<board>`), and the fragment sets the flash size,
+the partition table, the board symbol and nothing else.
 
-A board that is not in one of those classes cannot take an image. A board appears in the picker only
-when the release carries an image built for its own flash class; the deploy step refuses a board
-whose class has no image rather than handing it the nearest one.
+A board appears in the picker only when the release carries an image built for it, and the deploy step
+refuses a board with no image, or one whose image header names another class, rather than handing it
+the nearest one. The 4 MB class has no board: safe-s3 is the image-fit measurement and never appears
+in `boards.json`.
 
 For a board to move to available, three things have to exist:
 
-1. A merged factory image in the release, built for the board's own flash class.
+1. A merged factory image in the release, built for that board.
 2. A manifest at `site/boards/<board>/manifest.json` naming that image.
 3. A row in `site/boards.json` with `status: available`, `flash_mb` set, and a manifest path.
 
