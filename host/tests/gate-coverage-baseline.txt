@@ -1,6 +1,12 @@
 # Q534: checkers that run in no gate, each with the row that wires it. The list may only shrink: a checker that
 # gains a gate entry must be pruned here, and a checker in neither the gate list nor this file fails the gate.
 # Format: <name>  <reason, and the row that closes it>
-check_applayer.py  red at e10573a2 on 10 of its 11 cases, and the cause is the tree rather than the build: every case drives the app box and no page builds one since item 22 deleted the old template - the checker's own words are 'appcall: gpio built no box'. The cases have to move to the page path before it joins the set, which is what item 22's condition asked of the coverage it removed. The earlier reason here, that it needs host/render/render which an extracted archive does not carry, is no longer true: the gate runner builds render and the applayer target does too. Row Q534
+#
+# Each entry says which set it is in, because "not in the set" and "in the set and failing" are two very
+# different silences and a reader cannot tell them apart from a name alone: every entry here is in no set - it
+# runs only by hand, through host/tests/<name> - and the reason says whether that is because it is red on a
+# defect, or because the thing it needs is not in the push set. An entry whose reason has not been tested is
+# worse than no entry, because it says "this is handled" in a voice nobody questions: each line carries the date
+# and the command that last proved it.
 check_log_window.py  Q533: the logs page claims persistence and the device states no window a power cut loses. Checked 2026-12-19 at 1a716dde with `QAREEN_ROOT=../.. python3 host/tests/check_log_window.py`: 1 failing, "hb_log.c: no loss-window sentence", app_logs.c ok - the reason is true and the red is the row's, so it stays out until Q533 closes
 check_prints.py  Q534: 57 printf call(s) outside the three files that print by design (53 when this line was written; checked 2026-12-19 at 1a716dde with `python3 host/tests/check_prints.py`, exit 1); which of them are legitimate is a decision, not a fix

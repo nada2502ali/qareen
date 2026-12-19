@@ -218,6 +218,7 @@ GATES := \
   frame-dirs="python3 ../tests/check_frame_dirs.py --selftest && python3 ../tests/check_frame_dirs.py" \
   frames="rm -rf $HB_OUT_DIR/frames && { $(MAKE) -s sweep HB_OUT_DIR=$HB_OUT_DIR/frames > /tmp/hb-gate-frames.log 2>&1 || { echo 'frames: the sweep did not run, so there are no frames to check - its own words:'; tail -3 /tmp/hb-gate-frames.log; exit 1; }; } && QAREEN_ROOT=../.. python3 ../tests/check_frames.py $HB_OUT_DIR/frames" \
   cbmc="python3 ../tests/check_cbmc.py" \
+  applayer="$(MAKE) -s render >/dev/null 2>&1; $(MAKE) -s -C ../tests token-mint >/dev/null 2>&1; python3 ../tests/check_applayer.py" \
   back-path="$(MAKE) -s render-crypto >/dev/null 2>&1; QAREEN_ROOT=../.. python3 check_back_path.py" \
   bands="rm -rf $HB_OUT_DIR/bands && $(MAKE) -s sweep HB_OUT_DIR=$HB_OUT_DIR/bands >/dev/null 2>&1; HB_OUT_DIR=$HB_OUT_DIR/bands python3 check_bands.py" \
   rows="python3 check_rows.py --selftest" \
