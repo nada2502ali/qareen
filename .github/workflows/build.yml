@@ -6,8 +6,13 @@ name: build
 # also publishes the merged factory image and the OTA application image as release assets, so nobody
 # needs a local toolchain to get a binary.
 #
-# One board today, because one board profile is in the firmware. A matrix row is
-# added when that board's profile exists and has been rendered, not before.
+# One row per flash class, and the board is a compile-time choice, not a boot-time one: built_profile()
+# in components/qareen/boards/hb_manifest_gen.c returns the profile its CONFIG_HB_BOARD_* symbol names, and
+# hb_profile_init() binds it at boot. So an image is for one board as well as one class, and a class row is
+# a board row only while one board wants that class. Two boards are offered today: t-embed-cc1101 on the
+# committed default (16 MB) and cardputer on sdkconfig.8mb. t-embed and t-deck both want 16 MB, so each
+# needs its own fragment and its own row before it can be offered - the 16 MB image built here is the
+# T-Embed CC1101, and offering it as another board's image is the defect docs/BOARD-IMAGES.md exists to end.
 on:
   push:
     tags: [ 'v*' ]
@@ -27,9 +32,11 @@ jobs:
   build:
     runs-on: ubuntu-22.04
     container: espressif/idf:v5.5.6
-    # One row per flash class the tree can build. The partition table is compiled in, so a class is
-    # what an image is for - 16 MB and 8 MB differ by sixteen bytes in the merged file and neither
-    # works on the other part. A class appears here only when its table exists in the tree.
+    # One row per flash class the tree can build, and one board behind each row: the partition table is
+    # compiled in, so a class is what an image is for - 16 MB and 8 MB differ by sixteen bytes in the
+    # merged file and neither works on the other part - and the board profile is compiled in with it, so
+    # the row's fragment selects the board as well as the class. A class appears here only when its table
+    # exists in the tree, and a board appears only when a fragment names it.
     strategy:
       fail-fast: false
       matrix:
