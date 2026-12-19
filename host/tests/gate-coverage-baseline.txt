@@ -1,7 +1,7 @@
 # Q534: checkers that run in no gate, each with the row that wires it. The list may only shrink: a checker that
 # gains a gate entry must be pruned here, and a checker in neither the gate list nor this file fails the gate.
 # Format: <name>  <reason, and the row that closes it>
-check_applayer.py  needs host/render/render, which an extracted archive does not carry; wire it behind a build, row Q534
+check_applayer.py  red at e10573a2 on 10 of its 11 cases, and the cause is the tree rather than the build: every case drives the app box and no page builds one since item 22 deleted the old template - the checker's own words are 'appcall: gpio built no box'. The cases have to move to the page path before it joins the set, which is what item 22's condition asked of the coverage it removed. The earlier reason here, that it needs host/render/render which an extracted archive does not carry, is no longer true: the gate runner builds render and the applayer target does too. Row Q534
 check_cbmc.py  gate_symbolic.c and radio.c are run by no cbmc step and are not declared in NOT-PROOFS; the two declarations are the decision, row Q534
 check_frames.py  takes a frame directory, which only the sweep produces, and the sweep is not in the push set (row 42)
 check_log_window.py  Q533: the logs page claims persistence and the device states no window a power cut loses
