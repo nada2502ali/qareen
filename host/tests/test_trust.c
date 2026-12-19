@@ -167,11 +167,13 @@ static void test_restart_keeps_the_key(void)
     }
 
     /* A key past what the store can hold is refused, not half stored and reported as trusted. The
-     * limit here is the store's own, 2048 in the suite's config stub. */
+     * limit here is the store's own, HB_CONFIG_STR_MAX (2048) - so the key has to be longer than that,
+     * and this one used to be 1970 bytes: it was refused only because the prover read back into 128,
+     * which made the check pass for the wrong reason for as long as the buffer was wrong. */
     {
-        static char big[2400];
+        static char big[3200];
         int n = snprintf(big, sizeof big, "-----BEGIN PUBLIC KEY-----\n");
-        for (int i = 0; i < 30; i++)
+        for (int i = 0; i < 45; i++)
             n += snprintf(big + n, sizeof big - (size_t)n,
                           "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA0Z3VS5JJcds3xfn/ygWq\n");
         snprintf(big + n, sizeof big - (size_t)n, "-----END PUBLIC KEY-----\n");

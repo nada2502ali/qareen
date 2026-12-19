@@ -27,12 +27,24 @@ static inline hb_result_t hb_config_set_bool_proven(const char *key, bool val)
     return hb_config_get_bool(key, !val) == val ? HB_OK : HB_ERR;
 }
 
-/* The default is NULL on purpose: a key the store never got answers HB_ERR rather than the caller's own string. */
+/* The largest string the store is asked to hold. A value past it is an argument the caller made, not a store
+ * that failed: the two must not arrive as the same answer. */
+#define HB_CONFIG_STR_MAX 2048
+
+/* The default is NULL on purpose: a key the store never got answers HB_ERR rather than the caller's own string.
+ *
+ * The read-back buffer is sized from the value, not fixed: a 128-byte one made every real signing key (~450
+ * bytes) read back truncated, compare unequal, and be reported as a store that kept nothing - the store had it
+ * whole, and the device then told the operator its trust store was corrupt and to replace a key it never had.
+ * The stub's 128 was fixed and this one was not, which is how the row that exists to catch exactly this stayed
+ * red for weeks while everyone agreed it was somebody else's. */
 static inline hb_result_t hb_config_set_str_proven(const char *key, const char *val)
 {
     if (!val) return HB_ERR_ARG;
+    const size_t n = strlen(val);
+    if (n + 1 > HB_CONFIG_STR_MAX) return HB_ERR_ARG;
     if (hb_config_set_str(key, val) != HB_OK) return HB_ERR;
-    char back[128];
-    if (hb_config_get_str(key, back, sizeof back, NULL) != HB_OK) return HB_ERR;
+    char back[HB_CONFIG_STR_MAX];
+    if (hb_config_get_str(key, back, n + 1, NULL) != HB_OK) return HB_ERR;
     return strcmp(back, val) == 0 ? HB_OK : HB_ERR;
 }

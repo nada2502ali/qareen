@@ -167,6 +167,20 @@ int main(void)
     check("an int the store drops is not a proven write",
           hb_config_set_i32_proven("trust.when", 7) != HB_OK, true);
     stub_config_drop_writes(false);
+    /* A value longer than the read-back buffer is the case that matters: the store keeps it whole and the proof
+     * has to say so. A fixed 128 here read a real signing key back truncated and reported the store corrupt. */
+    {
+        static char big[200 + 1];
+        memset(big, 'A', 200);
+        big[200] = 0;
+        check("a 200-byte value is a proven write when the store keeps it",
+              hb_config_set_str_proven("trust.pem", big) == HB_OK, true);
+        static char huge[3000 + 1];
+        memset(huge, 'A', 3000);
+        huge[3000] = 0;
+        check("a value past the store's limit is refused as an argument, not as a corrupt store",
+              hb_config_set_str_proven("trust.pem", huge) == HB_ERR_ARG, true);
+    }
     check("and each of them is one when the store keeps it",
           hb_config_set_bool_proven("motion", false) == HB_OK &&
           hb_config_set_str_proven("trust.fp", "AA:BB") == HB_OK &&
