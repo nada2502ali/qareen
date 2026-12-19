@@ -27,6 +27,18 @@ void stub_config_drop_writes_for(const char *key);
  * record on the card, and a record on the card with no key in NVS. */
 static bool s_chain_fails;
 static int s_chain_writes;
+
+/* The two calls hb_trust.c makes on the evidence module: the first offer opens the case it records into. This
+ * suite tests the trust store, not the evidence module - it already stubs the writer for the same reason - so the
+ * case is whatever this stub says it is, and beginning one always succeeds. */
+static char s_stub_case[64];
+const char *hb_evidence_case(void) { return s_stub_case; }
+hb_result_t hb_evidence_case_new(const char *name)
+{
+    (void)name;
+    snprintf(s_stub_case, sizeof s_stub_case, "%s", "CASE-FIRST-USE");
+    return HB_OK;
+}
 hb_result_t hb_evidence_write(const char *name, const void *d, size_t n, const char *src, char *sha, size_t shan)
 {
     (void)src; (void)sha; (void)shan;

@@ -35,6 +35,17 @@ void hb_event_publish_simple(int e, int a, int b) { (void)e; (void)a; (void)b; }
 #include "stub_hal.h"
 
 
+/* Audit item 11, second reading: "refused" is not the assertion. A negative check that compares against HB_OK
+ * alone is satisfied by a missing card exactly as well as by the dropped write it was written for - and this
+ * suite was, for a while: the trust record could not be written at all, so every refusal below was the card's
+ * and the four-key logic could have been deleted without turning one of them red. Each refusal now names the
+ * sentence it must carry. */
+static bool refused_with(const char *want)
+{
+    const char *why = hb_trust_last_refusal();
+    return why && want && strstr(why, want) != NULL;
+}
+
 static int s_pass, s_fail;
 static void check(const char *name, bool got, bool want)
 {
@@ -161,14 +172,31 @@ int main(void)
           hb_config_set_str_proven("trust.fp", "AA:BB") == HB_OK &&
           hb_config_set_i32_proven("trust.when", 7) == HB_OK, true);
 
+    /* Each iteration erases the store, and the store holds the case counter: without clearing the card too, the
+     * next offer opens case 00000000-0001 again and files the same trust-key-<fp>.txt into it, which the writer
+     * refuses as ALREADY_RECORDED - a true refusal about a card this suite made stale, not the fault under test.
+     * cases/ itself stays: the formatted volume carries it, and hb_evidence_case_begin mkdirs only the case
+     * directory under it, so removing the parent makes the open fail for a reason that is the fixture's. */
+    #define CARD_CLEAR() do { \
+        char _c[160]; \
+        snprintf(_c, sizeof _c, "rm -rf %s/cases/* %s/chain", root, root); \
+        if (system(_c) != 0) { printf("cannot clear %s\n", root); return 1; } \
+    } while (0)
+
     /* Audit item 11: four keys are written and the old proof read one of them back, so a store that kept the key
      * and dropped the fingerprint and the key id reported the device as trusting a key it could not name. The
      * state must not move to trusted unless the store holds all four. */
     stub_config_erase();
+    CARD_CLEAR();
+    hb_evidence_init();   /* forget the case whose directory the clear removed, as a reboot would */
     hb_trust_init();
     stub_config_drop_writes(true);
-    check("a key offered to a store that drops the write is refused",
-          hb_trust_offer(1, "-----BEGIN PUBLIC KEY-----\nAA\n-----END PUBLIC KEY-----\n", true) != HB_OK, true);
+    /* The case opens and its package lands on the card; what the store drops is the four trust values, so the
+     * refusal names them. Measured, not assumed: with every write dropped the offer is refused at store(), and
+     * the case sentence is only for a store that cannot keep the case. */
+    check("a key offered to a store that drops the write is refused for the store, not for anything else",
+          hb_trust_offer(1, "-----BEGIN PUBLIC KEY-----\nAA\n-----END PUBLIC KEY-----\n", true) != HB_OK &&
+          refused_with("did not keep every value"), true);
     check("and the device does not report it trusted", hb_trust_state() != HB_TRUST_TRUSTED, true);
     stub_config_drop_writes(false);
 
@@ -178,17 +206,25 @@ int main(void)
     static const char *const DROPPED[] = { "trust.fp", "trust.id", "trust.when" };
     for (size_t i = 0; i < sizeof DROPPED / sizeof DROPPED[0]; i++) {
         stub_config_erase();
+        CARD_CLEAR();
+        hb_evidence_init();
         stub_config_drop_writes_for(DROPPED[i]);
         hb_trust_init();
-        check("a key whose store dropped one of its four values is refused",
-              hb_trust_offer(1, "-----BEGIN PUBLIC KEY-----\nAA\n-----END PUBLIC KEY-----\n", true) != HB_OK, true);
+        check("a key whose store dropped one of its four values is refused for that reason",
+              hb_trust_offer(1, "-----BEGIN PUBLIC KEY-----\nAA\n-----END PUBLIC KEY-----\n", true) != HB_OK &&
+              refused_with("did not keep every value"), true);
         check("and the device does not report it trusted", hb_trust_state() != HB_TRUST_TRUSTED, true);
         stub_config_drop_writes_for("");
     }
     stub_config_erase();
+    CARD_CLEAR();
+    hb_evidence_init();
     hb_trust_init();
-    check("and with a store that keeps all four the key is accepted",
-          hb_trust_offer(1, "-----BEGIN PUBLIC KEY-----\nAA\n-----END PUBLIC KEY-----\n", true) == HB_OK, true);
+    {
+        const hb_result_t r = hb_trust_offer(1, "-----BEGIN PUBLIC KEY-----\nAA\n-----END PUBLIC KEY-----\n", true);
+        if (r != HB_OK) printf("  the offer was refused: %s\n", hb_trust_last_refusal() ? hb_trust_last_refusal() : "(no sentence)");
+        check("and with a store that keeps all four the key is accepted", r == HB_OK, true);
+    }
     check("and the device reports it trusted", hb_trust_state() == HB_TRUST_TRUSTED, true);
     stub_config_erase();
     hb_trust_init();

@@ -118,7 +118,17 @@ static bool chain_scan(const char *want_fp, bool *any, bool *this_one)
     *this_one = false;
     char caseid[64] = "";
     hb_config_get_str("case", caseid, sizeof caseid, "");
-    if (!caseid[0]) return false;
+    if (!caseid[0]) {
+        /* A device nobody has begun a case on has recorded nothing yet, which is not the same fact as a card that
+         * cannot be read - and reading it as the second one refused first use on a brand new device with "insert
+         * that card" while the card was in the slot. Q435's repair below sits after this point, so it never
+         * applied to a device with no case id at all: the fix was made for the case that had a case and not for
+         * the one that had none. The card is unreadable only when its root cannot be opened. */
+        DIR *root = opendir(hb_hal_storage_root());
+        if (!root) return false;
+        closedir(root);
+        return true;
+    }
     char dir[192];
     snprintf(dir, sizeof dir, "%s/cases/%s/captures", hb_hal_storage_root(), caseid);
     DIR *d = opendir(dir);
@@ -288,6 +298,22 @@ hb_result_t hb_trust_offer(uint32_t key_id, const char *pem, bool confirmed)
     } else {
         refuse(hb_trust_refusal(s_state));
         return HB_ERR_STATE;
+    }
+    /* A trust record belongs to a case, and a device that has just been taken out of its box has none. The first
+     * offer begins one, named for what it is, and records that it did so as that case's first entry: without this
+     * the first use of a new device could not be recorded at all, and an owner could not provision their own
+     * device from a page. No case is opened at boot, because a case is an operator's act and a device that opens
+     * one silently records into a case nobody named. */
+    if (!hb_evidence_case()[0]) {
+        char name[64];
+        snprintf(name, sizeof name, "first use %ld", (long)hb_time_unix());
+        if (hb_evidence_case_new(name) != HB_OK) {
+            /* The case is opened here and the store may drop it - a store that keeps nothing, or one that is
+             * full. "No case could be opened" would be false in that case: one was opened, and it did not
+             * persist. The sentence says the fact the code knows, and no more than it knows. */
+            refuse("refused: the case could not be recorded, so nothing was trusted");
+            return HB_ERR;
+        }
     }
     if (record(fp, NULL, key_id, NULL) != HB_OK) return HB_ERR;
     return store(pem, fp, key_id);
