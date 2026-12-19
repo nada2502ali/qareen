@@ -189,7 +189,29 @@ const char *stub_evidence_last_name(void) { return s_ev_name; }
 
 hb_result_t hb_evidence_write(const char *f, const void *d, size_t l, const char *s, char *o, size_t on)
 {
-    snprintf(s_ev_name, sizeof s_ev_name, "%s", f ? f : "");
+    /* The real writer (hb_evidence.c) names the artifact from the digest of the bytes it is handed: the stem up to
+     * its first dot, then "-<16 hex>.json". So two different records never share a name, and identical bytes are
+     * one record rather than two. This stub used to echo the stem, which made a page that names its record
+     * correctly look as though it named it twice - check_mission_note read the second press as overwriting the
+     * first, and the page was right both times.
+     *
+     * What it models: the name, the digest it hands back, the count, and the refusal codes.
+     * What it still does not: the case directory and metadata file on the card, the chain append, and the
+     * already-recorded answer for identical bytes. */
+    uint8_t dig[HB_SHA256_LEN];
+    char hex[65];
+    if (hb_sha256(d, l, dig) == HB_OK) {
+        for (size_t i = 0; i < HB_SHA256_LEN; i++) snprintf(hex + i * 2, 3, "%02x", dig[i]);
+    } else {
+        hex[0] = 0;
+    }
+    {
+        char stem[64];
+        snprintf(stem, sizeof stem, "%s", f ? f : "");
+        char *dot = strchr(stem, '.');
+        if (dot) *dot = 0;
+        snprintf(s_ev_name, sizeof s_ev_name, "%s-%.16s.json", stem, hex);
+    }
     if (d && l) {
         const size_t n = l < sizeof s_ev_body - 1 ? l : sizeof s_ev_body - 1;
         memcpy(s_ev_body, d, n);
@@ -198,7 +220,7 @@ hb_result_t hb_evidence_write(const char *f, const void *d, size_t l, const char
         s_ev_body[0] = 0;
     }
     (void)s;
-    if (o && on) snprintf(o, on, "%s", s_ev_digest);
+    if (o && on) snprintf(o, on, "%s", hex[0] ? hex : s_ev_digest);
     if (s_ev_write != HB_OK) return s_ev_write;
     s_ev_count++;
     return HB_OK;
