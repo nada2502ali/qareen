@@ -68,7 +68,13 @@ PATTERNS = [
 # The rule stays live everywhere else, and the control plants screen_settings.c in a settings row, a name with no hb_
 # prefix and no call shape, so nothing but this rule can be what fails it.
 FILE_NAME = (re.compile(r"\b[\w-]+\.(?:c|h|py|md|json|txt|sh)\b"), "a file name")
-FILE_LIST_SCENES = ("app-files",)
+# Q702 named one scene, and the scene it named was retired with the sheet: the Files pages are 22-files,
+# 23-files-few, 24-files-nest, 25-files-utf8 and 26-files-nostorage, so the exemption stopped applying to the only
+# pages it was written for and the gate read 113 file names as source paths on 445 frames at 1fa7fc8b. The list is
+# the sheet's own scene names, written out rather than matched by substring: "files" in a name is not the claim, the
+# page being a file list is, and a new page is a decision somebody makes here.
+FILE_LIST_SCENES = ("app-files", "22-files", "23-files-few", "24-files-nest", "25-files-utf8", "26-files-nostorage",
+                     "29-files-refresh")
 # The same exemption, applied to the second pattern that describes the same thing. The files page drew
 # "scope-token.json" - a file the card holds - and the source-path rule called it a source path, so the gate was red on
 # a page whose whole job is to print file names (CI at a6f5f958, app-files on t-deck and cardputer). A name with a code
