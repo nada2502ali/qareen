@@ -4680,3 +4680,36 @@ are console words the design held out of the first set: `radio` until the handle
 moves where the radios may operate, which is the legal boundary rather than a screen. So none of the seven is one of his six, and no count of the seven answers the six: the design
 governs the console, the page's list governs the page, and a future command registry has to replace both rather than
 extend either.
+
+## D153 - a red that everybody agrees is somebody else's becomes permanent by agreement
+
+Two suites were red in this tree for weeks and every reading of the tree was correct about
+them. test_store_proofs read 40 checks and 2 failures: a fresh device could not record its
+first trust record, so it could not trust a key at all. test_trust read 68 passed and 1
+failed: "a key of real length is accepted at first use", because the proof of a string write
+read the value back into 128 bytes and reported a store that kept nothing while the store had
+it whole. Both were real defects in the product. Both shipped.
+
+Neither was hidden. Each was measured, each was named in a report, and each was attributed to
+a different cause by the person reading it - the fixture, the stub, somebody else's change -
+and the attribution was never re-tested. That is what made them permanent: a red nobody owns
+stays red while every agent that looks at it concludes, correctly and briefly, that it is not
+theirs.
+
+Two things about where they lived, and the second is the rule:
+- They were in `suites`, one of the six gates that a reading of "120 of 126" never reached. A
+  reading that cannot cover the whole set should say so, and the gates it does cover first
+  should be the ones that run tests, because a reading that misses those is a reading of the
+  paperwork.
+- A baseline entry with an untested reason is worse than no baseline, because it says "this is
+  handled" in a voice nobody questions. Five entries were tried at HEAD: three reasons were
+  false and their checkers joined the set, one described a state the checker never reported,
+  and one carried a number that had been wrong for long enough to teach a reader not to trust
+  the file.
+
+The rule: a red is owned by whoever reads it. "Not this change" is a measurement, not a
+conclusion - it says the change did not cause it, and says nothing about whether it is a
+defect. Before a red is left standing, the person who saw it says what it is: a defect with a
+row, a decision with a row, or a fixture that cannot reach the state it asserts, with the
+evidence for that third answer. A red left unattributed is a red that will still be there
+next month, and by then everyone will agree it is somebody else's.
