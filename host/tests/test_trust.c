@@ -16,15 +16,15 @@
 #include "stub_hal.h"
 #include <stdlib.h>
 
-/* The store's chain writer, stubbed so its failure can be provoked and so the record it writes
- * lands as a file in the temp root the scan reads. The store itself is the real one; only the
- * card side is a fixture, which is what makes the loss row reachable: a key in NVS with no
- * record on the card, and a record on the card with no key in NVS. */
 /* stub_hal.c defines this and test_store_proofs.c declares it; this suite calls it too (the dropped-write
  * row), and a call with no declaration is what strict-compile was red on - the CI compiler refuses it and this
  * one only warns. */
 void stub_config_drop_writes_for(const char *key);
 
+/* The store's chain writer, stubbed so its failure can be provoked and so the record it writes
+ * lands as a file in the temp root the scan reads. The store itself is the real one; only the
+ * card side is a fixture, which is what makes the loss row reachable: a key in NVS with no
+ * record on the card, and a record on the card with no key in NVS. */
 static bool s_chain_fails;
 static int s_chain_writes;
 hb_result_t hb_evidence_write(const char *name, const void *d, size_t n, const char *src, char *sha, size_t shan)
