@@ -41,11 +41,22 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - mb: 16
+          - board: t-embed-cc1101
+            mb: 16
             extra: ""
-          - mb: 8
+          - board: cardputer
+            mb: 8
             extra: "sdkconfig.8mb"
-          - mb: 4
+          - board: t-embed
+            mb: 16
+            extra: "sdkconfig.t-embed"
+          - board: t-deck
+            mb: 16
+            extra: "sdkconfig.t-deck"
+          # safe-s3 wants 4 MB and no board is offered on it: it is the image-fit measurement, it never appears
+          # in boards.json, and its row stays for that reason rather than because a device needs it.
+          - board: safe-s3
+            mb: 4
             extra: "sdkconfig.4mb"
     steps:
       - uses: actions/checkout@v5
@@ -74,9 +85,9 @@ jobs:
           fi
           cd build
           python -m esptool --chip esp32s3 merge_bin \
-            -o qareen-factory-${{ matrix.mb }}mb.bin \
+            -o qareen-factory-${{ matrix.board }}.bin \
             --flash_mode dio --flash_freq 80m --flash_size ${{ matrix.mb }}MB @flash_args
-          ls -l qareen-factory-${{ matrix.mb }}mb.bin qareen.bin
+          ls -l qareen-factory-${{ matrix.board }}.bin qareen.bin
 
       - name: Name every image for the flash class it is for
         shell: bash
@@ -87,16 +98,17 @@ jobs:
         # API had never been given. A class is part of an image's name here, not a folder nobody sees.
         run: |
           mkdir -p dist
+          board=${{ matrix.board }}
           mb=${{ matrix.mb }}
-          cp build/qareen-factory-${mb}mb.bin "dist/qareen-factory-${mb}mb.bin"
-          cp build/qareen.bin "dist/qareen-${mb}mb.bin"
-          cp build/bootloader/bootloader.bin "dist/bootloader-${mb}mb.bin"
-          cp build/partition_table/partition-table.bin "dist/partition-table-${mb}mb.bin"
+          cp build/qareen-factory-${board}.bin "dist/qareen-factory-${board}.bin"
+          cp build/qareen.bin "dist/qareen-${board}.bin"
+          cp build/bootloader/bootloader.bin "dist/bootloader-${board}.bin"
+          cp build/partition_table/partition-table.bin "dist/partition-table-${board}.bin"
           ls -l dist
 
       - uses: actions/upload-artifact@v4
         with:
-          name: qareen-${{ env.QAREEN_VER }}-${{ matrix.mb }}mb
+          name: qareen-${{ env.QAREEN_VER }}-${{ matrix.board }}
           path: dist/*.bin
 
   release:
@@ -150,17 +162,17 @@ jobs:
           by_name = {}
           for f in pathlib.Path("artifacts").rglob("*.bin"):
               by_name.setdefault(f.name, f)
-          # The board is in the asset name and the flash class is in the file's own header. The build matrix
-          # still produces one image per class, so the class-named file is the source; what proves it is the
-          # right image for this board is the header it carries, not the word in its name - a 16 MB image
-          # named for a class was how one file came to stand for whichever board the committed sdkconfig
-          # happened to bind. The renamed copy is what the release publishes and what the site serves.
+          # The board is in the asset name and the flash class is in the file's own header. The matrix builds
+          # one row per board, so the file arrives already named for it; what proves it is the right image is
+          # the header it carries, not the word in its name - a 16 MB image named for a class was how one file
+          # came to stand for whichever board the committed sdkconfig happened to bind. The copy made here is
+          # what the release publishes and what the site serves.
           FLASH_MB = {0x0: 1, 0x1: 2, 0x2: 4, 0x3: 8, 0x4: 16, 0x5: 32, 0x6: 64, 0x7: 128}
           out_dir = pathlib.Path("publish")
           out_dir.mkdir(exist_ok=True)
           files, missing = {}, []
           for b in boards:
-              src_name = "qareen-factory-%dmb.bin" % b["flash_mb"]
+              src_name = "qareen-factory-%s.bin" % b["id"]
               f = by_name.get(src_name)
               if f is None:
                   missing.append("%s: no %s in this run, so the release would offer a board with no "

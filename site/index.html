@@ -79,9 +79,10 @@
     <div class="wrap">
       <h2>Flash Qareen from the browser.</h2>
       <p class="lede">WebSerial, no toolchain, no drivers beyond the USB serial one. One image per
-        board - the LilyGo T-Embed CC1101 and the M5Stack Cardputer have one each - and a page that
-        names the board it would write to, says what that board cannot do, and shows you the size and
-        checksum of the file before it writes anything.</p>
+        board, and the board in the image is the one that was compiled: a flash class is not a board, and
+        the page refuses a file whose own header names another class. It names the board it would write
+        to, says what that board cannot do, and shows you the size and checksum of the file before it
+        writes anything.</p>
       <a class="button" href="flasher.html">Open the flasher</a>
     </div>
   </section>

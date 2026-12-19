@@ -1,0 +1,9 @@
+# The T-Deck: 16 MB, the default partition table, and the board symbol that decides the profile. It is the same
+# flash class as the T-Embed and the T-Embed CC1101 and a different board, which is why the image is named for
+# the board: one 16 MB file cannot stand for three boards.
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_ESPTOOLPY_FLASHSIZE="16MB"
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+CONFIG_HB_BOARD_T_DECK=y
+# CONFIG_HB_BOARD_T_EMBED_CC1101 is not set

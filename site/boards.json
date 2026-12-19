@@ -1,7 +1,7 @@
 {
   "site": "Qareen install",
-  "updated": "2026-12-18",
-  "note": "Two boards have an image: the LilyGo T-Embed CC1101 and the M5Stack Cardputer, each built for its own profile and its own flash class. No image has run on hardware. The page names the board it writes to before anything is clicked, and it says what that board cannot do.",
+  "updated": "2026-12-19",
+  "note": "Four boards have an image: the LilyGo T-Embed CC1101, the M5Stack Cardputer, the LilyGo T-Embed and the LilyGo T-Deck. Each image is built for one board and one flash class, and the site refuses an image whose own header names another class. No image has run on Qareen hardware.",
   "boards": [
     {
       "id": "t-embed-cc1101",
@@ -30,6 +30,34 @@
       "note": "8 MB flash, 240x135 panel, a 56-key matrix keyboard and no radio at all: the Sub-GHz, NFC and IR apps are not on this board because the parts are not. The evidence volume is 1.9 MB, so the record is kept on the device rather than on a card.",
       "download_mode": "Hold the side button (G0), tap RESET, release the button.",
       "flash_mb": 8
+    },
+    {
+      "id": "t-embed",
+      "maker": "LilyGo",
+      "name": "LilyGo T-Embed",
+      "short": "T-Embed",
+      "panel": "ST7789 170x320",
+      "claims": "encoder, SD, battery",
+      "profile": "CONFIG_HB_BOARD_T_EMBED",
+      "status": "available",
+      "manifest": "boards/t-embed/manifest.json",
+      "note": "16 MB flash, 170x320 panel, rotary encoder, SD and a battery divider - and no radio of any kind: the Sub-GHz, NFC and IR apps are not on this board because the parts are not. It is the board without the radio, and its image is a different build from the T-Embed CC1101's, not the same file.",
+      "download_mode": "Hold BOOT, tap RESET, release BOOT. The vendor's own procedure for this board has not been read into the tree, so this is the ESP32-S3 sequence and not a sourced one.",
+      "flash_mb": 16
+    },
+    {
+      "id": "t-deck",
+      "maker": "LilyGo",
+      "name": "LilyGo T-Deck",
+      "short": "T-Deck",
+      "panel": "ST7789 320x240",
+      "claims": "SX1262, trackball, I2C keyboard, SD, battery",
+      "profile": "CONFIG_HB_BOARD_T_DECK",
+      "status": "available",
+      "manifest": "boards/t-deck/manifest.json",
+      "note": "16 MB flash, 320x240 panel, a trackball, an I2C keyboard at 0x55 and an SX1262. The radio answers the probe and has no driver, so there is no Sub-GHz app on this board yet; the trackball and the keyboard are written and have never run on hardware, so a page here boots to something it cannot yet be driven with by hand.",
+      "download_mode": "Hold BOOT, tap RESET, release BOOT. The vendor's own procedure for this board has not been read into the tree, so this is the ESP32-S3 sequence and not a sourced one.",
+      "flash_mb": 16
     }
   ]
 }
