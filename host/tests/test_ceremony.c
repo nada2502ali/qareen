@@ -41,6 +41,11 @@ hb_result_t hb_evidence_write(const char *f, const void *d, size_t l, const char
     return HB_OK;
 }
 
+/* The first trust offer asks whether a case exists and opens one when it does not. This suite does not link the
+ * evidence module, so it answers both, in the shape the harness answers them: a device that has a case. */
+const char *hb_evidence_case(void) { return "CASE-0001"; }
+hb_result_t hb_evidence_case_new(const char *name) { (void)name; return HB_OK; }
+
 static void check(const char *what, bool ok)
 {
     checks++;

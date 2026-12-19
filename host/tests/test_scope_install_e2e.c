@@ -53,6 +53,11 @@ hb_result_t hb_evidence_write(const char *name, const void *data, size_t len, co
     if (out_sha != NULL && sha_len > 2) { out_sha[0] = 'a'; out_sha[1] = 'b'; out_sha[2] = '\0'; }
     return HB_OK;
 }
+
+/* The first trust offer asks whether a case exists and opens one when it does not. This suite does not link the
+ * evidence module, so it answers both, in the shape the harness answers them: a device that has a case. */
+const char *hb_evidence_case(void) { return "CASE-0001"; }
+hb_result_t hb_evidence_case_new(const char *name) { (void)name; return HB_OK; }
 static int64_t s_now;
 /* A disciplined clock, because a wall-window token is refused wherever the window cannot be evaluated - and the point
  * of this suite is the signature, not the clock. The instant itself comes from stub_hal's hb_time_unix. */
