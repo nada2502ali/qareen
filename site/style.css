@@ -624,6 +624,20 @@ pre code { padding: 0; }
 @media (max-width: 900px) {
   .blocks { grid-template-columns: minmax(0, 1fr); gap: var(--s4); }
   .flash-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "howto" "flow"; gap: var(--s4); }
+
+  /* One column: the action comes before its justification. The button is what the page is for and the numbers
+     are why it is safe, so on a phone the button goes first and the evidence under it. Done with order, not by
+     moving markup, so the DOM keeps the reading order a screen reader gets.
+     The button lives inside the Confirm section and order cannot lift it out of its parent, so the closest
+     arrangement is: button first inside Confirm, Confirm before the release tabs. The tabs are a control with one
+     live choice and nothing to decide, which is why they are the thing that ends up last. */
+  .flow { display: flex; flex-direction: column; }
+  #step-confirm { order: 1; display: flex; flex-direction: column; }
+  #step-confirm #install-slot { order: 1; }
+  #step-confirm #summary { order: 2; }
+  #step-confirm #preflight { order: 3; }
+  #step-release { order: 2; }
+  .flow > details { order: 3; }
 }
 
 @media (max-width: 700px) {
