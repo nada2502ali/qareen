@@ -211,24 +211,23 @@ jobs:
             publish/*.bin
             site/release.json
           body: |
-            Built by the `build` workflow from `${{ github.sha }}` with the pinned
-            ESP-IDF v5.5.6.
+            Four boards are offered, t-embed-cc1101, cardputer, t-embed and t-deck, one image per board,
+            and the page will not offer one until it knows the board.
 
-            Every image is named for the flash class it is for, because the partition table is
-            compiled in and the classes are not interchangeable:
+            A fresh T-Embed can take its first token from a page instead of only from the console, because
+            the first trust offer opens the case it needs and records the key into it.
 
-            - `qareen-factory-<board>.bin`: the merged image for that board. Flash it at offset 0. The flash
-              class is in the file's own header, not in its name, and the site refuses an image whose header
-              names another class.
-            - `qareen-<N>mb.bin`: the OTA application image for the N MB class.
-            - `bootloader-<N>mb.bin`, `partition-table-<N>mb.bin`: the pieces, for a manual flash.
+            The device can now store a real signing key, where before it refused every one of them and
+            blamed the store.
 
-            The site at https://nada2502ali.github.io/qareen/ fetches the class each board declares
-            and refuses an image whose header names another class.
+            The biggest find of the audit was not a defect in the firmware but a checker measuring a surface
+            the tree had deleted, and the number that proved it was a check count going from 5 to 34.
 
-            Compile-verified only. No Qareen image has run on Qareen hardware
-            yet. `docs/CLAIMS.md` says which features are UNPROVEN and which are
-            REFUSED; read it before you believe a feature list.
+            Nothing has run on hardware. Every claim in this release is about code, and the T-Deck's SX1262
+            has no driver, so its page boots to something it cannot yet be driven with by hand.
+
+            The gate line: 121 of 129 read at bcfc707a, 111 green, with the eight not read named in
+            docs/GATE-LINE.md. Not a green set: the gates that were read, and the gates that were not.
 
       - name: Read the published assets back and compare them to the metadata
         # Q664: the v0.4.1 release published a release.json whose version was the literal text
@@ -303,8 +302,8 @@ jobs:
         # executed was the command followed by a paragraph of prose. gh dispatched the run (50262100071,
         # dispatched by github-actions[bot] at 09:01:21Z) and then bash tried to execute the sentence after it
         # and exited 127: a step red for a reason that had nothing to do with what it was for, in a release
-        # whose body was also missing its last paragraph. Both are fixed here - the paragraph is back in the
-        # body, and the dispatch no longer depends on a CLI being installed.
+        # whose body was also missing its last paragraph. Both are fixed here - the body is a plain block scalar
+        # again, and the dispatch no longer depends on a CLI being installed.
         #
         # The dispatch is necessary, not belt and braces: the pages run that the push to main triggers starts
         # before this release exists, so it reads the previous one. On 2026-12-18 that run (50261365718)
