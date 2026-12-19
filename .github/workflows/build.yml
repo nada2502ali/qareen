@@ -210,6 +210,10 @@ jobs:
           files: |
             publish/*.bin
             site/release.json
+          # THIS BODY IS EVERY RELEASE'S BODY. Nothing here reads the tag's message or a file: whatever
+          # stands below is published verbatim as the notes of the next tag as well, so v0.6.2 would
+          # ship v0.6.1's six lines under a new version number unless this block is edited before the
+          # tag is cut. Edit it with each release, or move the notes to a file the tag names.
           body: |
             Four boards are offered, t-embed-cc1101, cardputer, t-embed and t-deck, one image per board,
             and the page will not offer one until it knows the board.
