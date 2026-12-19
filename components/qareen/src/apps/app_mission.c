@@ -587,8 +587,12 @@ static void evidence_cb(lv_event_t *e)
     }
     /* One record per press, and each names its own moment: the body changes when the observation does, so the
      * store's "already recorded" answer now means what it says. */
+    /* The 18 Dec audit, item 23: this was "observed-%04u.txt" with the record count plus one in the hole - a number
+     * rebuilt from another component's counter, in a name the writer does not use as a number at all: it is a stem,
+     * and the real name is derived from the digest. A stem that claims to be a count is a number that can disagree
+     * with the thing it describes and nobody would see it. The stem names the kind of record and nothing else. */
     char fname[32];
-    snprintf(fname, sizeof fname, "observed-%04u.txt", (unsigned)hb_evidence_count() + 1);
+    snprintf(fname, sizeof fname, "observed.txt");
     const hb_result_t r = hb_evidence_write(fname, note, n, "mission", sha, sizeof(sha));
     HB_LOGI("mission", "evidence write: %s", hb_result_name(r));
     s_last_ok = (r == HB_OK || r == HB_ERR_ALREADY_RECORDED);

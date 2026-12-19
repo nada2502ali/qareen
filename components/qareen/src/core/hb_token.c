@@ -160,9 +160,15 @@ hb_token_status_t hb_token_covers(const hb_token_t *t, hb_effect_t e,
 
     // A target of zero means the effect does not name one (a card write, an IR
     // frame, an app launch). A named target has to fall inside the scope the token
-    // names. Q417: this skip is only safe because the gate refuses a network-bearing
-    // effect that names no target (hb_gate_effect_needs_target); the rule lives there,
-    // once, rather than being repeated here where the effect kind is not known.
+    // names.
+    //
+    // The 18 Dec audit, item 17: this comment used to say the skip was safe because the gate refuses a
+    // network-bearing effect that names no target, naming hb_gate_effect_needs_target() as the guard. That
+    // classifier exists and is total, but the gate does not call it, and the gate has no field recording whether a
+    // target was named - so the guard this comment promised was not there, and the next reader would have trusted
+    // it. What is true: nothing is exploitable today because every effect that needs a target is refused by the
+    // register before the token is consulted, and host/tests/test_gate.c asserts that coupling. If an allowed
+    // effect that needs a target is ever added, the coupling fails there rather than being caught here.
     if (target_ip_be && (target_ip_be & t->mask_be) != t->net_be) return HB_TOKEN_ERR_TARGET;
     return HB_TOKEN_OK;
 }

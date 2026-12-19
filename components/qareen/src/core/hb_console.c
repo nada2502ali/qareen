@@ -629,7 +629,10 @@ static void run(char *line)
         while (*rest == ' ') rest++;
         if (!*rest) { printf("usage: detect forget <ssid>\n"); return; }
         char ssid[33];
-        snprintf(ssid, sizeof ssid, "%32s", rest);
+        /* The 18 Dec audit, item 7: "%32s" is a MINIMUM width in printf, so the name was padded to 32 characters with
+         * leading spaces and never matched the entry it named - the operator read "failed: no such entry" about an entry
+         * that was there. In scanf the same spec is a maximum; here the maximum is what was meant. */
+        snprintf(ssid, sizeof ssid, "%.32s", rest);
         hb_baseline_change_t c = { .ssid = ssid, .sec = 0, .bssid = NULL, .forget = true };
         if (console_write_effect("detect-forget", HB_EFFECT_BASELINE_SET, HB_AUTH_SCOPE_TOKEN, hb_baseline_body, &c))
             printf("forgot %.32s; recorded\n", ssid);
