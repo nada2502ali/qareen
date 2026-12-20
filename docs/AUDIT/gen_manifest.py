@@ -22,12 +22,17 @@ FILES = ["register-open.txt", "../REGISTER.md", "verdicts.txt", "closes.tsv", "f
 # the writer had, not the tree the reader holds, so a stamp carried through a rebase or a patch names a commit that is
 # in no clone: MANIFEST.txt said "measured at 6fa93fa1" on 2026-12-20 and no repository holds that commit. The tree a
 # reader holds is the one this file arrives in, and `sha256sum -c MANIFEST.txt` is the check that holds it.
-HEADER = ("# these hashes describe the tree this file is committed in: verify with "
-          "`sha256sum -c MANIFEST.txt` in this directory")
+HEADER = ["# these hashes describe the tree this file is committed in: verify with "
+          "`sha256sum -c MANIFEST.txt` in this directory",
+          # The rows' anchors are commits, and a shallow fetch hides them: on 2026-12-20 a 382-commit shallow clone
+          # read 71 of the 83 distinct anchors as missing, and the full history of 2,504 commits read one.
+          "# A row's measured@ anchor is a commit in this repository, so a shallow or depth-limited fetch reads "
+          "anchors as missing when they are not: on 2026-12-20 a 382-commit shallow clone read 71 of 83 missing, "
+          "the full history of 2,504 commits read one."]
 
 
 def main():
-    out = [HEADER]
+    out = list(HEADER)
     for name in FILES:
         p = (HERE / name).resolve()
         if not p.exists():
