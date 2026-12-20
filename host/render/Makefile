@@ -98,13 +98,18 @@ MBED_VERSION ?= 3.6.7
 MBED_SRC ?= ../../host/vendor/mbedtls
 MBED_BUILD ?= /tmp/hb-mbed-$(notdir $(abspath $(MBED_SRC)))
 MBED_LIB := $(MBED_BUILD)/library/libmbedcrypto.a
+# The header a fresh clone lacks, and the URL its rule fetches. Declared here, beside MBED_SRC, because a
+# rule's prerequisites are expanded where the rule is read - a definition further down would leave the
+# crypto objects with no such prerequisite at all.
+MBED_HDR := $(MBED_SRC)/include/mbedtls/sha256.h
+MBED_URL := https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-$(MBED_VERSION)/mbedtls-$(MBED_VERSION).tar.bz2
 # Q763: the crypto build carries the real boot check as well as the real verifier, so a manifest the harness's own card
 # holds is read and judged by the code the device runs. It is here and not in SRC_HB on purpose - the plain build must
 # stay unable to show a provisioned board, and the frames it draws must not change because a fixture exists.
 OBJC := $(patsubst %.c,objc/%.o,$(notdir $(SRC_LVGL) $(SRC_HB) ../../components/qareen/src/core/hb_crypto.c $(SRC_BOOT) $(SRC_HOST)))
 CFLAGS_CRYPTO := $(CFLAGS) -DHB_HOST_CRYPTO $(CRYPTO_EXTRA_DEFS) -I$(MBED_BUILD)/include -I$(MBED_SRC)/include
 
-render-crypto: $(OBJC) $(MBED_LIB) $(TREE_SRC) $(GEN_DIR)/hb_build.h | vendor
+render-crypto: $(OBJC) $(MBED_LIB) $(TREE_SRC) $(GEN_DIR)/hb_build.h
 	$(CC) -o render-crypto $(OBJC) $(MBED_LIB) -lm
 
 # Q642: a third build, with the real hb_lock.c and the real verifier in it, so a PIN can be set and
@@ -137,10 +142,12 @@ objl/%.o: %.c
 LV_CONF := lv_conf.h
 
 # A stranger clones this repo and types `make render`. host/vendor/ is not tracked, so the first thing they
-# met was a compiler error about mbedtls/pk.h, from an object they never asked for. The vendor target is an
-# order-only prerequisite here: it fetches the vendored mbedtls once and does nothing after that (two test -d),
-# so one command produces a binary on a machine with network and cmake, and no command names a path on one machine.
-objc/%.o: %.c $(GEN_DIR)/hb_build.h $(LV_CONF) | vendor
+# met was a compiler error about mbedtls/pk.h, from an object they never asked for. The header is a real
+# prerequisite with a rule that fetches the tree when it is missing, so one command produces a binary and
+# no command names a path on one machine. It is a file and not the phony vendor target for a reason worth
+# keeping: a phony prerequisite makes render-crypto out of date forever, and the sweep's stale-binary guard
+# reads `make -q render-crypto` - so the fix for a fresh clone would have made every sweep refuse.
+objc/%.o: %.c $(GEN_DIR)/hb_build.h $(LV_CONF) $(MBED_HDR)
 	@mkdir -p objc
 	$(CC) $(CFLAGS_CRYPTO) -c $< -o $@
 
@@ -490,6 +497,33 @@ boardgen:
 # render harness - the app-layer cases included - fails to build until this runs. The
 # version is the one the tree is built against (components/lvgl/lv_version.h: 9.2.2).
 LVGL_VERSION ?= 9.2.2
+# The one thing a fresh clone lacks. A file target with a rule, so make can say whether it is there
+# without being told that something needs rebuilding every time.
+
+$(MBED_HDR):
+	@url="$(MBED_URL)"; \
+	echo "vendor: fetching mbedtls v$(MBED_VERSION) into $(MBED_SRC) from $$url"; \
+	mkdir -p /tmp/mbed-dl ../../host/vendor; \
+	curl -sSLf "$$url" -o /tmp/mbed-dl/mbedtls.tar.bz2 || { \
+	  echo "vendor: could not download mbedtls v$(MBED_VERSION) from $$url (curl exit $$?). The renderer needs its"; \
+	  echo "vendor: headers and they are not in this checkout. Three ways forward, in order of how little they cost:"; \
+	  echo "vendor:   1. give this machine network for one fetch and run the same command again;"; \
+	  echo "vendor:   2. put an mbedtls $(MBED_VERSION) tree at $(MBED_SRC) yourself (the release tarball, not the git tag"; \
+	  echo "vendor:      archive - the tag archive has no framework/ and mbedtls 3.6 will not configure without it);"; \
+	  echo "vendor:   3. point MBED_SRC at a checkout that already has one, e.g. an ESP-IDF tree:"; \
+	  echo "vendor:      make -C host/render render MBED_SRC=$$HOME/esp/esp-idf/components/mbedtls/mbedtls"; \
+	  echo "vendor: Nothing else in the build needs the network."; \
+	  exit 1; }; \
+	tar xjf /tmp/mbed-dl/mbedtls.tar.bz2 -C /tmp/mbed-dl || { \
+	  echo "vendor: the download completed but would not extract (tar exit $$?). A truncated or HTML response looks"; \
+	  echo "vendor: like this. Delete /tmp/mbed-dl/mbedtls.tar.bz2 and run the same command again."; \
+	  exit 1; }; \
+	mv /tmp/mbed-dl/mbedtls-$(MBED_VERSION) "$(MBED_SRC)" || { \
+	  echo "vendor: the archive extracted but /tmp/mbed-dl/mbedtls-$(MBED_VERSION) is not there, so the download was"; \
+	  echo "vendor: not the release tarball it should be. Remove /tmp/mbed-dl and run the same command again."; \
+	  exit 1; }; \
+	echo "vendor: $(MBED_SRC) present (mbedtls $(MBED_VERSION))"
+
 vendor:
 	@test -d ../../components/lvgl || { \
 	  echo "vendor: fetching LVGL v$(LVGL_VERSION) into components/lvgl"; \
