@@ -20,6 +20,8 @@ app-files | a file list
 app-wifi | the Wi-Fi options page: eight setting rows on a body that holds six on the cardputer and fewer on the 170 px boards - 224 px of travel on the cardputer, 128 on t-deck, 64 on t-display-s3, t-embed and t-embed-cc1101
 02-wifi-lab | the same page as a scene, with a scan running: the same 224/128/64 px on the same boards
 02-wifi-refused | the same page with the scan refused by another app's hold: the same 224/128/64 px
+state-16-crash-restarted | the same Wi-Fi page as a state scene, one crash recorded: the same 224/128/64 px
+state-16-crash-spent | the same Wi-Fi page as a state scene, both restarts spent: the same 224/128/64 px
 35-wifi-networks | the networks page as a scene, reached by Scan then Results: 160 px on the cardputer, 192 on t-deck, 96 on the three 170 px boards (the same page app-wifi-results draws by the app command)
 22-files | the files page as a scene: 352 px on the cardputer, 256 on t-deck, 192 on the three 170 px boards
 23-files-few | the same page with a short listing: 32 px on the cardputer and nothing on the other four, which hold the whole list
