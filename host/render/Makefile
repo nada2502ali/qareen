@@ -83,9 +83,11 @@ render-asan: $(ASAN_OBJ) $(GEN_DIR)/hb_build.h
 
 # A second build of the same harness with the real signature verifier linked in, so a
 # signed token can install and the ALLOW branch of a gated effect can be pressed on a
-# host. Same sources, separate objects: the plain build must stay buildable without the
-# mbedtls tree (a bare archive has no ESP-IDF), and it must stay unable to show an
-# authorised scope, which is why the stub verifier lives behind #ifndef HB_HOST_CRYPTO.
+# host. Same sources, separate objects: the plain build's own objects do not link mbedtls and it
+# must stay unable to show an authorised scope, which is why the stub verifier lives behind
+# #ifndef HB_HOST_CRYPTO. It is not free of the tree, though, and the sentence here used to say it
+# was: `render` builds `render-crypto` first because the sweep drives it, so the vendored mbedtls
+# headers are needed to make a renderer at all. That is what the order-only vendor below is for.
 # mbedtls is vendored for the same reason LVGL is: a Makefile that ships must not name a
 # path on one machine. The default is the vendored tree `make vendor` fetches; the version
 # is the one the device build links (the ESP-IDF tree's include/mbedtls/version.h reports
@@ -102,7 +104,7 @@ MBED_LIB := $(MBED_BUILD)/library/libmbedcrypto.a
 OBJC := $(patsubst %.c,objc/%.o,$(notdir $(SRC_LVGL) $(SRC_HB) ../../components/qareen/src/core/hb_crypto.c $(SRC_BOOT) $(SRC_HOST)))
 CFLAGS_CRYPTO := $(CFLAGS) -DHB_HOST_CRYPTO $(CRYPTO_EXTRA_DEFS) -I$(MBED_BUILD)/include -I$(MBED_SRC)/include
 
-render-crypto: $(OBJC) $(MBED_LIB) $(TREE_SRC) $(GEN_DIR)/hb_build.h
+render-crypto: $(OBJC) $(MBED_LIB) $(TREE_SRC) $(GEN_DIR)/hb_build.h | vendor
 	$(CC) -o render-crypto $(OBJC) $(MBED_LIB) -lm
 
 # Q642: a third build, with the real hb_lock.c and the real verifier in it, so a PIN can be set and
@@ -134,7 +136,11 @@ objl/%.o: %.c
 # which is a gate that can pass on a build nobody made.
 LV_CONF := lv_conf.h
 
-objc/%.o: %.c $(GEN_DIR)/hb_build.h $(LV_CONF)
+# A stranger clones this repo and types `make render`. host/vendor/ is not tracked, so the first thing they
+# met was a compiler error about mbedtls/pk.h, from an object they never asked for. The vendor target is an
+# order-only prerequisite here: it fetches the vendored mbedtls once and does nothing after that (two test -d),
+# so one command produces a binary on a machine with network and cmake, and no command names a path on one machine.
+objc/%.o: %.c $(GEN_DIR)/hb_build.h $(LV_CONF) | vendor
 	@mkdir -p objc
 	$(CC) $(CFLAGS_CRYPTO) -c $< -o $@
 
