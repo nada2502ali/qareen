@@ -15,6 +15,11 @@ three variants of that word produced three different wrong counts in one day.
 
 Adding a row takes three commits, not two, and the refusal in the middle is not a bug:
 
+  The number comes from `python3 docs/AUDIT/gen_register.py --next-id`, which reads every file that
+  can hold one. Do not read register-open.txt for it: on 2026-12-20 a row was numbered Q858 from
+  that file's last line while 858 to 873 had been filed as closes the night before, so the number
+  was free in the one file somebody read and taken in the ledger.
+
   1. the row in register-open.txt (and its verdict in verdicts.txt), committed;
   2. the open-count line in register-open.txt's own header, which this script rewrites
      from the rows, committed;
@@ -168,7 +173,47 @@ def _reseal():
     return 0
 
 
+def used_ids():
+    """Every number this ledger has ever used, read from all four files that can hold one.
+
+    The next row's number is not the highest in register-open.txt. That file ended at Q857 on 2026-12-20
+    while Q858 to Q873 were closes filed the night before, so a row numbered from it was free in the one
+    file somebody read and taken in the ledger - and the gate refused it, correctly, one commit later.
+    A numbering rule that needs two files read is a rule that gets got wrong, so it is computed here.
+    """
+    ids = set()
+
+    def add(m):
+        if m:
+            ids.add(int(m.group(1)))
+
+    for line in (AUDIT / "register-open.txt").read_text(encoding="utf-8").splitlines():
+        add(re.match(r"^Q(\d+) \|", line))
+    for line in (AUDIT / "closes.tsv").read_text(encoding="utf-8").splitlines():
+        add(re.match(r"^(\d+)\t", line))
+    folds = AUDIT / "folds.tsv"
+    if folds.exists():
+        for line in folds.read_text(encoding="utf-8").splitlines():
+            for field in line.split("\t")[:2]:
+                add(re.match(r"^Q?(\d+)$", field.strip()))
+    ever = AUDIT / "ids-all.txt"
+    if ever.exists():
+        for token in ever.read_text(encoding="utf-8").split():
+            if token.isdigit():
+                ids.add(int(token))
+    return ids
+
+
+def next_id():
+    """The lowest number this ledger has not used, which is the highest used plus one."""
+    return max(used_ids()) + 1
+
+
 def main():
+    if "--next-id" in sys.argv[1:]:
+        print(next_id())
+        return 0
+
     open_rows = rows(AUDIT / "register-open.txt")
     closed = close_rows()
     base = baseline()
