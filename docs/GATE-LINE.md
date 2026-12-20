@@ -58,18 +58,32 @@ hidden: the line below is a set of single-gate readings taken in sequence, not o
 
 ## What the audit did not prove, and why
 
-The audit's 23 items were each classified from the commit that carries it, not from a summary. Fifteen have a named case that failed before the fix and passes now; those are rows in the register, and each close names its case. The other eight do not, and the register holds no row for them, because a row counts what a check holds:
+The audit's 23 items were each classified from the commit that carries it, not from a summary. Fifteen have a named case that failed before the fix and passes now; those are rows in the register, and each close names its case. The other five do not, and the register holds no row for them, because a row counts what a check holds:
 
 - `7`: a format string. The one suite that can drive console lines has the real gate in the way, so the case cannot go red without changing that suite's shape.
 - `10`: a deliberate guard. No test distinguishes it, and no case was invented that would pass either way.
 - `12`: a hardware premise. The IR page is an LVGL translation unit no host suite links; it was checked as pixels, not measured.
-- `13`, `14`, `16`: page states the render harness cannot produce. See below.
+- `13`, `14`, `16`: page states the render harness could not produce. See below - it can now, and each has a frame
+  and a gate line.
 - `17`: a comment. No case by nature.
 - `23`: a shape, not a failure. The record's name is a stem the writer replaces with a digest.
 
-### The three the harness cannot reach
+### The three the harness could not reach, and now can
 
-Items `13` (the BLE page says the scan is over while the scan runs), `14` (leaving Wi-Fi leaves the next page's chrome hidden) and `16` (the Wi-Fi page says FAILED for the rest of the boot) are each a state no page can be drawn in today: `app_ble` and `app_wifi` are LVGL translation units that no host suite links, and the render harness draws one page at a time, so a page that inherits the previous page's hidden flag has no frame. Making the harness able to enter those three states, a scan running while the page says over, a page opened after one that hid the chrome, and a boot with a crash counter set, is what turns three unproven items into measured ones. It needs no hardware.
+Items `13` (the BLE page says the scan is over while the scan runs), `14` (leaving Wi-Fi leaves the next page's chrome hidden) and `16` (the Wi-Fi page says FAILED for the rest of the boot) were each a state no page could be drawn in: `app_ble` and `app_wifi` are LVGL translation units that no host suite links, and the render harness drew one page at a time, so a page that inherits the previous page's hidden flag had no frame.
+
+The harness can enter them now, and the frames exist. A table of states in `host/render/main_render.c` names each one and the product's own path into it - a row pressed, a page left, a crash the manager recorded - and a scene that names a state enters it, so the sweep renders all four on every board and `page-states` reads them:
+
+| item | scene | the state | before the fix | now |
+| --- | --- | --- | --- | --- |
+| `13` | `state-13-ble-scan-stopping` | a BLE scan in flight with the stop row pressed | `SCANNING`, `SCANNING` | `STOPPING` and "stopping: radio released when the scan ends" |
+| `14` | `state-14-page-after-hidden-chrome` | the launcher, after Wi-Fi's page hid the chrome and was left | chrome hidden, back declared `footer` | chrome shown, nothing declared |
+| `16` | `state-16-crash-restarted` | one crash, the manager's restart spent, the app up | `FAILED` | `IDLE` |
+| `16` | `state-16-crash-spent` | both restarts spent, the app `FAILED` | `FAILED` | `FAILED` (the control) |
+
+The before column was measured on `a1bb7563^` with the same entries hand-added to that tree's harness, so it is a reading of the pre-fix code and not of a reverted copy of it. The fourth row is the control: without it, "never say FAILED" would pass the third.
+
+None of the three sets a page flag from the harness. The one thing added to reach item `13` is `HB_TASK_INFLIGHT`, which leaves a started task inside its body - where a board's worker is for the eight seconds its scan takes - because the stub's habit of running every worker to completion is exactly why a scan in flight could not exist at draw time. A state that needed hardware to enter would still be unprovable here and would be named as such rather than faked.
 
 ## What this line does not say
 

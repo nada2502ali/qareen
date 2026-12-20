@@ -2528,6 +2528,11 @@ static const char *s_back_declared = "";
 void hb_ui_declare_back_place(const char *where) { s_back_declared = where ? where : ""; }
 const char *hb_ui_back_declared(void) { return s_back_declared; }
 
+/* The flag itself, readable, because the state it names is the one a page can inherit and the audit's item 14 was
+ * invisible without it: a frame of the next page is a picture, and "the chrome was still hidden" is a fact the record
+ * has to carry. The setter is above the pages that use it; this is the same fact for a reader. */
+bool hb_ui_app_chrome_hidden(void) { return s_chrome_hidden; }
+
 void hb_ui_app_chrome_hide(bool hide)
 {
     s_chrome_hidden = hide;

@@ -250,6 +250,14 @@ hb_result_t hb_task_start(hb_task_t *t, const char *n, void (*fn)(void *), void 
     t->cancel = false;
     t->progress = 0;
     t->running = true;
+    /* docs/GATE-LINE.md, item 13: the state is a page with a worker inside a scan that has not come back. Q725 made
+     * this stub run the body to completion before the page is drawn - right for a page that waits for its worker,
+     * and the reason no frame could be a frame of a scan in flight: a running task never existed at draw time.
+     * HB_TASK_INFLIGHT is that state and only that state. The task is started and the body has not returned, which is
+     * where a board's worker is for the eight seconds its scan takes; the exit hook is not called because the worker
+     * has not exited. Nothing is skipped and no page flag is set from here: the page reads its own flags, so what the
+     * frame shows is the product's path and not the harness's idea of it. */
+    if (getenv("HB_TASK_INFLIGHT")) return HB_OK;
     fn(a);
     if (t->on_exit) t->on_exit(t, t->exit_ctx);
     hb_task_finish(t);

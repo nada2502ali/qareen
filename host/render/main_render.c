@@ -1471,6 +1471,10 @@ static void dump(const char *name)
             }
             fprintf(j, "\"page_hidden_lost\":%d,\"page_hidden_scroll\":%d,\"page_hidden_unproved\":%d,", p_lost, p_reach, p_unproved);
         }
+        /* The shell's chrome, by the flag rather than by the heights: a page that hid it and a page that never asked
+         * for it can measure the same, and the difference is the state the audit's item 14 was about - the next page
+         * inheriting it. Recorded on every frame so a checker reads the state and not a proxy for it. */
+        fprintf(j, "\"chrome_hidden\":%d,", hb_ui_app_chrome_hidden() ? 1 : 0);
         fprintf(j, "\"chrome\":{\"top\":%d,\"bottom\":%d},\"n\":%u,\"rects\":[",
                 hb_ui_status_height(), hb_ui_activity_height(), (unsigned)n);
         for (uint16_t i = 0; i < n; i++) {
@@ -1702,7 +1706,10 @@ static void press_rows(const char *list, const char *who)
     }
 }
 
-typedef struct { const char *name; const char *app; int settings; int intro; const char *caps; int force; const char *fixture; const char *knob; const char *press; } scene_t;
+/* The last column names a state from the STATES table below instead of a page to open: docs/GATE-LINE.md's
+ * "the three the harness cannot reach" are page states no scene could draw, and a state that no frame can show
+ * is a state nobody has looked at. A scene that names one enters it, and the frame is what the page drew after. */
+typedef struct { const char *name; const char *app; int settings; int intro; const char *caps; int force; const char *fixture; const char *knob; const char *press; const char *state; } scene_t;
 
 
 
@@ -1923,6 +1930,95 @@ static void scene_body_only(lv_obj_t *parent)
     }
 }
 
+/* docs/GATE-LINE.md, "The three the harness cannot reach": items 13, 14 and 16 are each a page state no frame
+ * could be a frame of, because this harness draws one page at a time and its task stub runs a worker to completion
+ * before the page exists. A state nobody can draw is a state nobody has looked at, so this is the harness being told
+ * to enter one: a row per state, the product's own path into it, and the sentence a person would be looking at.
+ *
+ * The row is the mechanism and it is deliberately not a switch per item. A fourth state is a row here, and the entry
+ * is whatever drives the product into it - a row pressed, a page left, a crash the manager recorded. What it is not is
+ * a framework: no order, no teardown, no state machine, and no page flag set by hand. None of these three sets a flag
+ * the page reads, which is why a frame from here is a frame of a device in that state and not of the harness's idea of
+ * it. What it cannot reach is a state that needs hardware to get into, and a state that cannot be entered honestly is
+ * left unproven rather than faked. */
+typedef struct {
+    const char *name;        /* the scene's name, listed by `render scenes` */
+    const char *kind;        /* the record's kind for the frame: an app page, or the launcher a page was left for */
+    const char *on_device;   /* what a person is looking at when a device is in this state */
+    void (*enter)(void);
+} page_state_t;
+
+/* The permissions the app declares, the same grant the `app` command makes: a frame of a page is a frame of a page
+ * that was allowed to open, and a permission refusal is its own scene. */
+static void frame_open_app(const char *id)
+{
+    const hb_app_t *a = hb_app_find(id);
+    if (a && a->perms) hb_perm_grant(a->perms);
+    hb_ui_open_app(id);
+    settle(400);
+}
+
+/* Item 13: a scan running when the stop row is pressed. The BLE page starts its scan as it opens, and with the task
+ * left in flight the worker is inside hb_hal_ble_scan - eight seconds on a board - so this is the instant between the
+ * request and the worker's answer, which is the instant the page used to call "LAST SCAN n S" over a live scan. */
+static void enter_ble_stopping(void)
+{
+    setenv("HB_TASK_INFLIGHT", "1", 1);
+    app_fixture("ble");
+    frame_open_app("ble");
+    press_rows("STOP THE SCAN", "state-13-ble-scan-stopping");
+    settle(200);
+    printf("state ble-stopping|page=\"%s\"\n", hb_ui_current_app());
+}
+
+/* Item 14: a page drawn after one that hid the shell's chrome. Wi-Fi's page hides it in its view; a person who leaves
+ * for the launcher without opening Results is the case the audit found, and what the launcher inherits is the state. */
+static void enter_after_hidden_chrome(void)
+{
+    frame_open_app("wifi");
+    const bool hidden_up = hb_ui_app_chrome_hidden();
+    hb_ui_show_home();
+    settle(400);
+    printf("state after-hidden-chrome|chrome_hidden_with_page_up=%d|chrome_hidden_after_home=%d|back_declared=\"%s\"|page=\"%s\"\n",
+           (int)hidden_up, (int)hb_ui_app_chrome_hidden(), hb_ui_back_declared(), hb_ui_current_app());
+}
+
+/* Item 16: a boot with a crash recorded, told to the manager the way a failed worker's exit hook tells it -
+ * hb_app_note_crash, not a flag set here. Once: the restart was spent and the app is up, which is the state the page
+ * called FAILED for the rest of the boot. Twice: both restarts spent and the app FAILED, which the page must still say
+ * - that row is the control, because "never say FAILED" would otherwise pass the first one. */
+static void enter_crash_restarted(void)
+{
+    frame_open_app("wifi");
+    hb_app_note_crash("wifi");
+    settle(800);
+    printf("state crash-restarted|crashes=%u|app_state=%d\n", (unsigned)hb_app_crashes(), (int)hb_app_state("wifi"));
+}
+
+static void enter_crash_spent(void)
+{
+    frame_open_app("wifi");
+    hb_app_note_crash("wifi");
+    hb_app_note_crash("wifi");
+    settle(800);
+    printf("state crash-spent|crashes=%u|app_state=%d\n", (unsigned)hb_app_crashes(), (int)hb_app_state("wifi"));
+}
+
+static const page_state_t STATES[] = {
+    { "ble-stopping",        "app",      "a BLE scan running after the stop row was pressed",        enter_ble_stopping },
+    { "after-hidden-chrome", "launcher", "the launcher, after Wi-Fi's page hid the chrome and was left", enter_after_hidden_chrome },
+    { "crash-restarted",     "app",      "Wi-Fi's page, one crash recorded and the app restarted",    enter_crash_restarted },
+    { "crash-spent",         "app",      "Wi-Fi's page, both restarts spent and the app FAILED",      enter_crash_spent },
+};
+
+static const page_state_t *find_page_state(const char *name)
+{
+    if (!name) return NULL;
+    for (size_t i = 0; i < sizeof STATES / sizeof STATES[0]; i++)
+        if (!strcmp(STATES[i].name, name)) return &STATES[i];
+    return NULL;
+}
+
 static const scene_t SCENES[] = {
     /* Q614: the saturating fixture page, first in the table so its line is easy to find. */
     { "90-body-handoff",  "\x01handoff", 0, 0, NULL },
@@ -1930,6 +2026,13 @@ static const scene_t SCENES[] = {
      * so the tag byte was never 0x01 and this scene opened no page at all - it drew the home screen and the probe
      * reported the home screen's group. "\x01handoff" was safe only because h is not a hex digit. */
     { "91-body-only",     "\x01" "bodyonly", 0, 0, NULL },
+    /* docs/GATE-LINE.md's three unreachable states and the control that keeps the third fix honest. A scene that names
+     * a state enters it through the STATES table instead of opening a page, and the sweep renders it on every board
+     * like any other scene - so a page that stops drawing its state is a changed frame, not a claim. */
+    { "state-13-ble-scan-stopping",        NULL, 0, 0, NULL, 0, NULL, NULL, NULL, "ble-stopping" },
+    { "state-14-page-after-hidden-chrome", NULL, 0, 0, NULL, 0, NULL, NULL, NULL, "after-hidden-chrome" },
+    { "state-16-crash-restarted",          NULL, 0, 0, NULL, 0, NULL, NULL, NULL, "crash-restarted" },
+    { "state-16-crash-spent",              NULL, 0, 0, NULL, 0, NULL, NULL, NULL, "crash-spent" },
     { "00-intro-1",       NULL,        0, 1, NULL },
     { "00-intro-2",       NULL,        0, 2, NULL },
     { "00-intro-3",       NULL,        0, 3, NULL },
@@ -4671,7 +4774,17 @@ int main(int argc, char **argv)
                 else
                     printf("scope=none|scene=%s|refused=%s\n", SCENES[i].name, hb_scope_last_refusal());
             }
-            if (SCENES[i].intro) {
+            if (SCENES[i].state) {
+                const page_state_t *ps = find_page_state(SCENES[i].state);
+                if (!ps) {
+                    printf("FAIL scene '%s' names state '%s' and the harness has no row for it\n",
+                           SCENES[i].name, SCENES[i].state);
+                    failed++;
+                } else {
+                    printf("state entered|scene=%s|on_device=\"%s\"\n", ps->name, ps->on_device);
+                    ps->enter();
+                }
+            } else if (SCENES[i].intro) {
                 if (SCENES[i].fixture) setenv("HB_BOOT_FAIL", SCENES[i].fixture, 1);
                 hb_ui_boot();
                 settle(150);
@@ -4748,7 +4861,8 @@ int main(int argc, char **argv)
              * show a page with no chrome. Filed as "app", the record made check_back demand a back control on the two
              * pages that were built to have none - five boards failing on one fixture defect. The kind is the
              * harness's fact, not the checker's guess. */
-            s_shell = (SCENES[i].app && SCENES[i].app[0] == '\x01') ? "fixture"
+            s_shell = SCENES[i].state ? (find_page_state(SCENES[i].state) ? find_page_state(SCENES[i].state)->kind : "launcher")
+                     : (SCENES[i].app && SCENES[i].app[0] == '\x01') ? "fixture"
                      : SCENES[i].app ? "app"
                      : SCENES[i].intro ? "boot"
                      : SCENES[i].settings ? "settings"

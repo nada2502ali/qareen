@@ -35,6 +35,8 @@ void hb_ui_show_recovery(hb_boot_state_t st, const char *why);
 void hb_ui_after_boot(void);
 void hb_ui_back(void);
 void hb_ui_app_chrome_hide(bool hide);
+/* Whether the shell's chrome is hidden for the page that is up - the fact item 14 was about. */
+bool hb_ui_app_chrome_hidden(void);
 /* Q706: a page placed on the active screen. Register one you built yourself; page_begin() makes one and registers it.
  * The shell deletes every hosted page before it shows one of its own, and the delete hook is the only removal there is. */
 lv_obj_t *hb_ui_page_begin(void);
