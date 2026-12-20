@@ -1,4 +1,4 @@
-# measured at 6fa93fa1
+# these hashes describe the tree this file is committed in: verify with `sha256sum -c MANIFEST.txt` in this directory
 9f700bfe9ce6fc8c6baad417be0f6637e46be0313af262aea8c8b208dbbb8cce  register-open.txt
 719483b5f91ffa2860cca6cc029e01548da90b3694dd06e41a34c1b6520cc27a  ../REGISTER.md
 556b582617ec6fea9f37ef80f81d8d05ac647a2ac5b066d1c19cd235280cf1c6  verdicts.txt

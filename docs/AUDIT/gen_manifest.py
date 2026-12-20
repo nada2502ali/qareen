@@ -8,10 +8,7 @@ else's commit. The manifest makes the set checkable at the source: check_registe
 hashes and fails on a missing file or a file that has moved since the manifest was written.
 """
 import hashlib
-import os
 import pathlib
-import re
-import subprocess
 import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -20,28 +17,17 @@ HERE = pathlib.Path(__file__).resolve().parent
 FILES = ["register-open.txt", "../REGISTER.md", "verdicts.txt", "closes.tsv", "folds.tsv", "ids-all.txt"]
 
 
-def tree():
-    """The tree this drop was measured at: the commit when the tree has one, else QAREEN_MEASURED_AT, else unknown."""
-    """The commit the drop was sealed in, or unknown in a tree with no .git.
-
-    The provenance of a drop belongs beside its hashes, not inside one of the sealed files: a stamp inside a
-    sealed file changes with every commit, so the seal only verifies on the commit it was sealed on, and the
-    next commit turns the gate red over one line that says nothing about the content.
-    """
-    env = os.environ.get("QAREEN_MEASURED_AT", "").strip()
-    if env:
-        return env
-    try:
-        out = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=HERE,
-                             capture_output=True, text=True)
-    except OSError:
-        return "unknown"
-    sha = out.stdout.strip()
-    return sha if out.returncode == 0 and re.fullmatch(r"[0-9a-f]{7,40}", sha) else "unknown"
+# What the seal can say about where it was measured, and the most it can say: the six hashes describe the tree this
+# file is committed in. A commit sha here was the one claim in the seal a reader could not check - it names the tree
+# the writer had, not the tree the reader holds, so a stamp carried through a rebase or a patch names a commit that is
+# in no clone: MANIFEST.txt said "measured at 6fa93fa1" on 2026-12-20 and no repository holds that commit. The tree a
+# reader holds is the one this file arrives in, and `sha256sum -c MANIFEST.txt` is the check that holds it.
+HEADER = ("# these hashes describe the tree this file is committed in: verify with "
+          "`sha256sum -c MANIFEST.txt` in this directory")
 
 
 def main():
-    out = ["# measured at %s" % tree()]
+    out = [HEADER]
     for name in FILES:
         p = (HERE / name).resolve()
         if not p.exists():
@@ -50,19 +36,16 @@ def main():
         h = hashlib.sha256(p.read_bytes()).hexdigest()
         out.append("%s  %s" % (h, name))
     man = HERE / "MANIFEST.txt"
-    body = "\n".join(out[1:]) + "\n"
-    if man.exists():
-        # Idempotent when the six files have not moved. The stamp names the commit these hashes were sealed at, so
-        # rewriting it on every run moved it to whatever HEAD happened to be - and check_register.py regenerates the
-        # register as part of its own check, so every check left MANIFEST.txt modified and the control runner then
-        # refused the tree as DIRTY (Q687). The hashes are what is verified; the stamp only says where they were
-        # sealed, and it is only rewritten when they change.
-        kept = [l for l in man.read_text(encoding="utf-8").splitlines() if not l.startswith("#")]
-        if "\n".join(kept) + "\n" == body:
-            print("gen_manifest: %d files hashed, unchanged since %s" % (len(FILES), out[0][2:]))
-            return 0
-    man.write_text("\n".join(out) + "\n", encoding="utf-8")
-    print("gen_manifest: %d files hashed, sealed at the commit above" % len(FILES))
+    text = "\n".join(out) + "\n"
+    # Idempotent when nothing has moved: the whole file is compared, not only the hashes. Rewriting it on every run
+    # left it modified after every check - check_register.py regenerates the register as part of its own check - and
+    # the control runner then refused the tree as DIRTY (Q687). Nothing in this file changes with HEAD now, so a run
+    # that changes nothing writes nothing.
+    if man.exists() and man.read_text(encoding="utf-8") == text:
+        print("gen_manifest: %d files hashed, unchanged" % len(FILES))
+        return 0
+    man.write_text(text, encoding="utf-8")
+    print("gen_manifest: %d files hashed, sealed" % len(FILES))
     return 0
 
 

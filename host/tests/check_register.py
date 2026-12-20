@@ -368,7 +368,19 @@ def main():
         print("check_register: docs/AUDIT/MANIFEST.txt is missing - the six files of a drop cannot be shown to "
               "belong together without it")
     else:
-        for line in man.read_text(encoding="utf-8").splitlines():
+        # A seal that names a commit is the one claim in it a reader cannot check. The hashes are checkable by anyone
+        # with the clone and sha256sum; a sha names the tree the writer had, not the tree the reader holds, so a stamp
+        # carried through a rebase or a patch names a commit that is in no clone - MANIFEST.txt said
+        # "measured at 6fa93fa1" on 2026-12-20 and no repository held that commit. Refused here, before the hashes,
+        # so the seal cannot come back to naming a tree it cannot show.
+        man_lines = man.read_text(encoding="utf-8").splitlines()
+        stamps = [l for l in man_lines if l.startswith("#") and re.search(r"\bmeasured at\b", l)]
+        if stamps:
+            bad = 1
+            print("check_register: MANIFEST.txt names a commit (%s) - a reader cannot check that: the six hashes "
+                  "describe the tree this file is committed in, and a stamp names the tree the writer had, so a "
+                  "rebase or a patch leaves it naming a commit in no clone" % stamps[0].lstrip("# "))
+        for line in man_lines:
             if not line.strip() or line.startswith("#"):
                 continue
             h, name = line.split("  ", 1)

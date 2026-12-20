@@ -154,15 +154,15 @@ def _reseal():
     # while the page and the ledger were both correct. A refusal is a rule that cannot be broken.
     st = subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain"], capture_output=True, text=True)
     if st.returncode != 0:
-        sys.stderr.write("gen_register: cannot read the tree's status, so the seal cannot name a commit it is measured at\n")
+        sys.stderr.write("gen_register: cannot read the tree's status, so the seal cannot be shown to describe a commit\n")
         return 1
     # The files this script and its seal write are not a dirty tree: refusing on them would make the check that runs
     # this script fail for the tree being exactly what the script produced. Anything else uncommitted is a refusal.
     OWN = {"docs/REGISTER.md", "docs/AUDIT/MANIFEST.txt", "docs/AUDIT/verdicts.txt"}
     dirty = [l[3:] for l in st.stdout.splitlines() if l[3:] not in OWN]
     if dirty:
-        sys.stderr.write("gen_register: refusing to seal a dirty tree. Commit the rows first, then regenerate, so the seal\n"
-                         "names the commit the ledger was measured at. Dirty files: %s\n"
+        sys.stderr.write("gen_register: refusing to seal a dirty tree. Commit the rows first, then regenerate, so the six\n"
+                         "hashes describe a commit a reader can fetch. Dirty files: %s\n"
                          % ", ".join(dirty[:6]))
         return 1
     r = subprocess.run([sys.executable, str(AUDIT / "gen_manifest.py")], capture_output=True, text=True)
