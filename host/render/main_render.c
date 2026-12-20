@@ -4733,6 +4733,13 @@ int main(int argc, char **argv)
     int failed = 0;
     for (size_t i = 0; i < sizeof(SCENES) / sizeof(SCENES[0]); i++) {
         if (only && strcmp(SCENES[i].name, only)) continue;
+        /* Q: a scene's own stdout was discarded. The child leaves with _exit(0) below, which does not flush
+         * stdio, so every line a scene printed disappeared when the harness's output was a pipe - and a checker
+         * reading a scene's evidence read nothing, which is why check_wifi_mode.py reads the `app` command
+         * instead of a scene. The parent flushes before the fork so the children do not each inherit and re-emit
+         * the parent's buffer, and the child flushes before _exit so its own lines are out. _exit stays: this
+         * process must not run the parent's atexit handlers per scene. */
+        fflush(NULL);
         pid_t pid = fork();
         if (pid == 0) {
             /* The knob has to be in the environment before the device state is read, and the harness reads it once
@@ -4899,6 +4906,7 @@ int main(int argc, char **argv)
                 }
             }
             dump(SCENES[i].name);
+            fflush(NULL);
             _exit(0);
         }
         int st = 0;
