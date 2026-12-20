@@ -943,6 +943,10 @@ That is a recommendation, not a finding; the register does not pick for him.
   iButton and 1-Wire (hardware this board does not have), Bad USB over native USB, U2F, Ethernet, and scripting
   (a script runtime is a permission bypass until there is process isolation - D38).
 - **Wi-Fi injection and true monitor mode.** Not available on this part. A hardware limit, not a policy.
+- **Frame proofs a stranger cannot check.** 26 open rows rest on a frame, and no frame is in the clone:
+  `evidence/frames/` is not tracked, so a reader can reproduce a frame by re-rendering the tree but cannot
+  check one the way the seal is checked. Stated as a limit, not planned: making it checkable means committing
+  a frame set with its own manifest and a rule that reads it, and that is a change with its own cost.
 
 ---
 

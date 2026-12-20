@@ -114,7 +114,7 @@ def baseline():
     return [int(l) for l in p.read_text(encoding="utf-8").split() if l.isdigit()]
 
 
-HEADER = "measured at the tree named in MANIFEST.txt: %d open, counted from the rows below, never carried forward"
+HEADER = "measured at the tree sealed by MANIFEST.txt: %d open, counted from the rows below, never carried forward"
 
 
 def write_header(count):
@@ -125,7 +125,7 @@ def write_header(count):
     guess; this writes it, and check_register refuses a file whose header it had to correct."""
     p = AUDIT / "register-open.txt"
     lines = p.read_text(encoding="utf-8").splitlines()
-    if len(lines) < 2 or not lines[1].startswith("measured at the tree named in MANIFEST.txt:"):
+    if len(lines) < 2 or not lines[1].startswith("measured at the tree sealed by MANIFEST.txt:"):
         return None
     want = HEADER % count
     if lines[1] == want:

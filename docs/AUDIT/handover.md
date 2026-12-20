@@ -31,7 +31,10 @@ unmarked close; the report read only its last line and called it green. Two rule
 rather than written down: a commit message may not claim a state the tree does not have, and the claim is checked
 against the files (`check_register.py` rule 4, which reads the last commit's message and refuses a row it says was filed
 or closed that the ledger does not hold); and a close lands in all three files or in none of them
-(`docs/AUDIT/close_row.py`, whose selftest refuses a partial write and is run by rule 5 of the same check).
+(`docs/AUDIT/close_row.py`, whose selftest refuses a partial write and is run by rule 5 of the same check). A close is not finished by that script alone: it removes the row and writes the close, and the counts a
+reader meets are written by the two generators - `gen_register.py` for the page and the open file's header, and
+`gen_verdicts.py` for the verdicts header. Run one and not the other and check_register refuses the tree with a
+header still claiming the old count, which is how the Q486 close was caught on 2026-12-20.
 
 Two more rules came out of the CI work, and they are the same shape as the ones above. GitHub keeps ten annotations
 per step and drops the rest without saying so, so the CI failure summary carries the useful annotation first and
