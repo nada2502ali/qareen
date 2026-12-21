@@ -17,6 +17,12 @@
 #endif
 
 // The receive-only caveat, in the list rather than beside it: it is nine lines on a
+/* A13: the sweep's dwell, in one place. The page's note says "400 ms each" and the hop timer said 600,
+ * so the sentence a person reads about the sweep was not the sweep: the note is the approved copy and it
+ * is what the product claims, so the timer is what moves. Both now come from this number, and the
+ * nfc-style gate `defense-dwell` reads the note's own words and compares them with it. */
+#define DEFENSE_HOP_MS 400
+
 // 170 px board, and the rows and the button need the room it was taking.
 #define DEFENSE_NOTE \
     "Receive only: these are the frames this radio can hear. It cannot see a network " \
@@ -238,7 +244,7 @@ static void hop_channel(void)
     }
 }
 
-/* Q616: the list this page draws into must not outlive the list. The poll timer fires every 600 ms and refresh()
+/* Q616: the list this page draws into must not outlive the list. The poll timer fires every DEFENSE_HOP_MS and refresh()
  * guards on a NULL s_list, not a freed one - a press that rebuilds the page frees the list, and the next poll wrote
  * through the stale pointer (a crash the driven probe found on the defense page, and the same shape on device). */
 static void list_deleted_cb(lv_event_t *e)
@@ -451,7 +457,7 @@ static lv_obj_t *view(lv_obj_t *parent)
     s_parent = parent;
     if (s_poll) { lv_timer_del(s_poll); s_poll = NULL; }
     page_fill();
-    s_poll = lv_timer_create(poll_cb, 600, NULL);
+    s_poll = lv_timer_create(poll_cb, DEFENSE_HOP_MS, NULL);
     return s_page;
 }
 
