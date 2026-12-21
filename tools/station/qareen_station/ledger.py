@@ -51,8 +51,19 @@ def append(path, receipt) -> dict:
     return entry
 
 
+def _kind_of(envelope):
+    return ((envelope or {}).get("message") or {}).get("kind") if isinstance(envelope, dict) else None
+
+
 def verify(path, pub) -> list:
-    """Return a list of problems; empty means the ledger is intact and every receipt in it verifies."""
+    """Return a list of problems; empty means the ledger is intact and every entry verifies.
+
+    An entry is checked as what it says it is. A ledger holds more than receipts now:
+    a provisioning record and a revocation are signed envelopes of their own kinds,
+    and checking them as receipts is how this verifier came to reject the ledger's
+    own revocation entries with "unknown algorithm None".
+    """
+    from . import identity
     problems = []
     prev = GENESIS_PREV
     for i, entry in enumerate(load(path), start=1):
@@ -62,7 +73,14 @@ def verify(path, pub) -> list:
             problems.append("entry %d does not link to the entry before it" % i)
         if entry.get("h") != _entry_hash(entry):
             problems.append("entry %d does not hash to its own h" % i)
-        why = receipt_mod.verify(entry.get("receipt"), pub)
+        env = entry.get("receipt")
+        kind = _kind_of(env)
+        if kind == identity.KIND_PROVISION:
+            why = identity.check(env, pub, identity.KIND_PROVISION)
+        elif kind == identity.KIND_REVOCATION:
+            why = identity.check(env, pub, identity.KIND_REVOCATION)
+        else:
+            why = receipt_mod.verify(env, pub)
         if why:
             problems.append("entry %d: %s" % (i, why))
         prev = entry.get("h")

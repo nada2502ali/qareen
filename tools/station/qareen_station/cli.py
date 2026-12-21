@@ -310,15 +310,25 @@ def main(argv=None):
         key = keys.load_private(args.key, _passphrase(args))
         e = identity.revoke(args.serial, args.at_unix, args.reason, key)
         entry = ledger_mod.append(args.ledger, e)
-        print("revoked  %s from %s" % (args.serial, e["at"]))
+        print("revoked  %s from %s, signed with the station key" % (args.serial,
+                                                                   e["message"]["at"]))
         print("ledger   %s, entry %d" % (args.ledger, entry["seq"]))
         print("a verifier learns of this only from an exported list; nothing is pushed")
         return 0
 
     if args.cmd == "revocations":
         key = keys.load_private(args.key, _passphrase(args))
-        entries = [e["receipt"] for e in ledger_mod.load(args.ledger)
-                   if (e.get("receipt") or {}).get("kind") == "qareen-revocation"]
+        problems = ledger_mod.verify(args.ledger, key.public_key())
+        if problems:
+            sys.stderr.write("refusing to sign a list out of a ledger that does not verify:\n")
+            for why in problems:
+                sys.stderr.write("  %s\n" % why)
+            sys.stderr.write("a list signed over a forged or unsigned revocation is the station "
+                             "vouching for something it never issued\n")
+            return 1
+        entries = [e["receipt"]["message"] for e in ledger_mod.load(args.ledger)
+                   if ((e.get("receipt") or {}).get("message") or {}).get("kind")
+                   == identity.KIND_REVOCATION]
         made = args.made_unix if args.made_unix is not None else int(__import__("time").time())
         lst = identity.revocation_list(entries, made, key)
         with open(args.out, "w") as f:

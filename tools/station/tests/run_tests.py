@@ -517,6 +517,29 @@ def identity_and_revocation(tmp):
           line_status(out, "C19"))
     check("and the report says so", "predates it" in out, "")
 
+    print("  the ledger's own verifier, with a revocation in it")
+    code, out = cli("ledger", "verify", "--ledger", ledger, "--pub", pub)
+    check("the ledger verifies with a signed revocation entry in it", code == 0,
+          out.strip()[-200:])
+
+    print("  a revocation the station did not sign")
+    from qareen_station import ledger as _ledger
+    forged = os.path.join(tmp, "forged-ledger.jsonl")
+    shutil.copy(ledger, forged)
+    _ledger.append(forged, {"v": 1, "kind": "qareen-revocation", "station": "hand-written",
+                            "serial": "DEV-1", "at_unix": 1,
+                            "at": "1970-01-01T00:00:01Z", "reason": "by hand"})
+    code, out = cli("ledger", "verify", "--ledger", forged, "--pub", pub)
+    check("the ledger verifier catches an entry it did not sign", code == 1, str(code))
+    forged_out = os.path.join(tmp, "forged-list.json")
+    code, out = cli("revocations", "export", "--ledger", forged, "--key", skey,
+                    "--out", forged_out)
+    check("an export out of a ledger holding an unsigned revocation is refused", code == 1,
+          str(code))
+    check("the refusal says the station would be vouching for what it never issued",
+          "never issued" in out, out.strip()[-220:])
+    check("and no list was written", not os.path.exists(forged_out))
+
     lst_early = os.path.join(tmp, "revocations-early.json")
     ledger2 = os.path.join(tmp, "s4ledger2.jsonl")
     code, out = cli("revoke", "--serial", "QR-0A1B2C", "--at-unix", "1767224000",

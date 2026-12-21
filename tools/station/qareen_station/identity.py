@@ -29,6 +29,7 @@ from .canon import canon
 VERSION = 1
 KIND_PROVISION = "qareen-provision"
 KIND_CERT = "qareen-device-cert"
+KIND_REVOCATION = "qareen-revocation"
 KIND_REVOCATIONS = "qareen-revocations"
 
 
@@ -157,15 +158,25 @@ def certificate(record, issued_unix, station_key):
 # -- revocation -----------------------------------------------------------
 
 def revoke(serial, at_unix, reason, station_key, station_fp=None):
-    return {
+    """A revocation is signed when it is written, not when it is exported.
+
+    The ledger entry and the exported list used to be the only two halves of this,
+    and only the list was signed: anything that could write the ledger file could
+    make the station put its signature on a revocation it never issued. The
+    signature now sits on the record itself, so the export signs a list of records
+    that each already carry the station's word.
+    """
+    fp = station_fp or keys.fingerprint(station_key.public_key())
+    msg = {
         "v": VERSION,
-        "kind": "qareen-revocation",
-        "station": station_fp or keys.fingerprint(station_key.public_key()),
+        "kind": KIND_REVOCATION,
+        "station": fp,
         "serial": serial,
         "at_unix": int(at_unix),
         "at": _now(at_unix),
         "reason": reason,
     }
+    return _envelope(station_key, msg)
 
 
 def revocation_list(entries, made_unix, station_key):
