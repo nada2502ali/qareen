@@ -66,7 +66,9 @@ typedef enum {
     X(CONSOLE_WRITE, HB_AUTH_NONE)                               \
     X(LOCK_SET,      HB_AUTH_NONE)                                      \
     X(BASELINE_SET,  HB_AUTH_SCOPE_TOKEN)                               \
-    X(RADIO_RX,      HB_AUTH_PASSIVE)
+    X(RADIO_RX,      HB_AUTH_PASSIVE)                                   \
+    X(WIFI_JOIN,     HB_AUTH_SCOPE_TOKEN)                               \
+    X(WIFI_AP,       HB_AUTH_SCOPE_TOKEN)
 
 #define HB_EFFECT_AUTH_ROW(name, auth) +1
 enum { HB_EFFECT_AUTH_ROWS = 0 HB_EFFECT_AUTH_LIST(HB_EFFECT_AUTH_ROW) };
@@ -164,6 +166,11 @@ _Static_assert(HB_EFFECT_AUTH_ROWS == (int)HB_EFFECT__COUNT,
  *   can name a target and a CIDR cannot describe one. Classifying it network-bearing would refuse every
  *   launch with the no-target sentence, and the fix for that would be a target parameter on the launch:
  *   a feature added to make the label true, which is the wrong direction.
+ * - WIFI_JOIN and WIFI_AP are NOT network-bearing for this rule's purpose: the target the scope
+ *   compares is a network address, and what these name is an SSID or a BSSID, which a CIDR cannot
+ *   describe. Classifying them network-bearing would refuse every join with the no-target sentence and
+ *   the fix would be a fake address parameter - a feature added to make the label true, which is the
+ *   direction this comment already warns about. Their bound is the capability bit and the scope token.
  * - CARD_WRITE is NOT network-bearing even though a remote client reaches it. What reaches it is the
  *   transfer page, guarded by the management token, and the card the write lands on has no address. The
  *   token is what guards it; the scope would have nothing to compare.
@@ -194,7 +201,9 @@ _Static_assert(HB_EFFECT_AUTH_ROWS == (int)HB_EFFECT__COUNT,
     X(CONSOLE_WRITE, false)                                             \
     X(LOCK_SET,      false)                                             \
     X(BASELINE_SET,  false)                                             \
-    X(RADIO_RX,      false)
+    X(RADIO_RX,      false)                                             \
+    X(WIFI_JOIN,     false)                                             \
+    X(WIFI_AP,       false)
 
 /* Total on purpose: one row per effect, counted and asserted against the enum, so an effect added to the enum
  * without a decision here does not compile. The list is what the coupling in host/tests/test_gate.c reads, and a
@@ -227,6 +236,8 @@ static inline const char *hb_gate_effect_claim(hb_effect_t e)
     case HB_EFFECT_JAM:          return "C18";
     case HB_EFFECT_CRED_CAPTURE: return "C19";
     case HB_EFFECT_FLOOD:        return "C22";
+    case HB_EFFECT_WIFI_JOIN:    return "C36";
+    case HB_EFFECT_WIFI_AP:      return "C37";
     default:                     return NULL;
     }
 }
@@ -251,6 +262,11 @@ static inline uint32_t hb_gate_effect_perm(hb_effect_t e)
     // a forgotten PIN: nothing in the UI could grant that bit, so `lock clear`
     // was refused for the life of the device (Q04 closed).
     case HB_EFFECT_LOCK_SET:      return HB_PERM_HW_GPIO;
+    /* Joining a network and running one are network configuration, not radio transmit: the device is
+     * acting as a client or a host on a network that exists, not putting energy on a band. The operator
+     * grants HB_PERM_NET_CONFIG once and both are available; without it the refusal names this bit. */
+    case HB_EFFECT_WIFI_JOIN:     return HB_PERM_NET_CONFIG;
+    case HB_EFFECT_WIFI_AP:       return HB_PERM_NET_CONFIG;
     default:                   return 0;
     }
 }
@@ -272,6 +288,8 @@ static inline const char *hb_gate_effect_name(hb_effect_t e)
     case HB_EFFECT_LOCK_SET:      return "lock change";
     case HB_EFFECT_BASELINE_SET:  return "baseline change";
     case HB_EFFECT_RADIO_RX:      return "radio receive";
+    case HB_EFFECT_WIFI_JOIN:     return "wifi join";
+    case HB_EFFECT_WIFI_AP:       return "wifi access point";
     default:                    return "?";
     }
 }
@@ -298,6 +316,8 @@ static inline const char *hb_gate_effect_key(hb_effect_t e)
     case HB_EFFECT_LOCK_SET:      return "lock_set";
     case HB_EFFECT_BASELINE_SET:  return "baseline_set";
     case HB_EFFECT_RADIO_RX:      return "radio_rx";
+    case HB_EFFECT_WIFI_JOIN:     return "wifi_join";
+    case HB_EFFECT_WIFI_AP:       return "wifi_ap";
     default:                    return "unknown";
     }
 }

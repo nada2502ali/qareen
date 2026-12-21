@@ -37,8 +37,10 @@ State is derived from the three axes; PROVEN requires evidence ON HARDWARE with 
 | C33 | EVENT LOG | UNPROVEN | NONE | NONE | BUILT | none | Logs | HB_PERM_STORAGE_R; the ring itself lives in RAM | hb_log_write() keeps a bounded ring and hb_log_get() reads it. Nothing in the log leaves the device. |
 | C34 | CONSOLE | UNPROVEN | NONE | NONE | BUILT | none | Console | a serial line on UART0: the console starts at boot, before any grant | hb_console_start() runs a compiled-in command set - the one `help` prints, and the set the console's own dispatch answers, held together by check_console.py - from boot. No shell escape, no loaded binary. |
 | C35 | SETTINGS | UNPROVEN | NONE | NONE | BUILT | none | Settings | nothing beyond the device | hb_config_set_*() writes preferences to NVS and the screen reads them back through the same calls. |
+| C36 | WI-FI JOIN | UNPROVEN | NONE | NONE | GATED | none | no app | HB_PERM_NET_CONFIG, which an operator grants, and a scope token that covers the join | hb_netmgr_join_bssid() asks the gate for HB_EFFECT_WIFI_JOIN and gives the radio back on every path. The device associates with a network the operator named - it is a client of a network that already exists, not a transmitter, which is why the row is not C13. Nothing has run it on a board, so the association is never read back. |
+| C37 | WI-FI ACCESS POINT | UNPROVEN | NONE | NONE | GATED | none | no app | HB_PERM_NET_CONFIG, which an operator grants, and a scope token that covers the access point | hb_netmgr_ap_start() asks the gate for HB_EFFECT_WIFI_AP and returns the gate's own decision, so a refusal names the bit to grant instead of blaming a busy radio. The access point is how the file-transfer page is reached, so this row is the door the transfer page stands behind; it is off until an operator grants the bit, and the console is the path that installs the first token. |
 
 Every row above is drawn on the Capabilities screen. A row with no app
 is a state the header or the boot path reports rather than an app's badge.
 
-30 claims: 0 proven, 21 unproven, 0 unverified, 0 refused, 9 absent.
+32 claims: 0 proven, 23 unproven, 0 unverified, 0 refused, 9 absent.

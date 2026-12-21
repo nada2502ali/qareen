@@ -527,7 +527,7 @@ static bool lease_live(const hb_lease_t *lease, lease_slot_t **out)
     return true;
 }
 
-hb_result_t hb_hal_radio_wifi_mode(const char *owner, int wifi_mode, hb_lease_t *out)
+hb_result_t hb_hal_radio_wifi_mode(const char *owner, hb_effect_t effect, int wifi_mode, hb_lease_t *out)
 {
     if (!owner || !out) return HB_ERR_ARG;
     *out = HB_LEASE_NONE;
@@ -540,7 +540,11 @@ hb_result_t hb_hal_radio_wifi_mode(const char *owner, int wifi_mode, hb_lease_t 
      * the opposite of what the radio did, which is the defect this project exists to
      * not have. The gate is asked with the effect the call actually has, inside the
      * arbiter, before any lease is handed out. */
-    const hb_result_t a = hb_hal_radio_acquire(owner, HB_RADIO_WIFI, HB_EFFECT_RADIO_TX, 0, &lease);
+    /* The effect is the one the caller named. It used to be HB_EFFECT_RADIO_TX for every mode change, which
+     * mapped to C13 and C13 refuses unconditionally - so Join, the management AP and the file transfer page
+     * were all dead, and the page told the operator to install a token that cannot change a register
+     * refusal. A join and an access point are not transmissions; they have their own rows now. */
+    const hb_result_t a = hb_hal_radio_acquire(owner, HB_RADIO_WIFI, effect, 0, &lease);
     if (a != HB_OK) return a;
     if (drv_set_mode(wifi_mode) != ESP_OK) {
         hb_hal_radio_release(&lease);

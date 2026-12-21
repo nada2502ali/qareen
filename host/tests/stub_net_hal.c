@@ -41,7 +41,7 @@ int s_leases_out;      /* grants made */
 int s_leases_back;     /* grants given back through hb_hal_radio_release/give_back */
 void stub_net_hal_reset_leases(void) { s_leases_out = 0; s_leases_back = 0; s_gen = 1; }
 
-hb_result_t hb_hal_radio_wifi_mode(const char *owner, int wifi_mode, hb_lease_t *out)
+hb_result_t hb_hal_radio_wifi_mode(const char *owner, hb_effect_t effect, int wifi_mode, hb_lease_t *out)
 {
     (void)wifi_mode;
     s_owner = owner;

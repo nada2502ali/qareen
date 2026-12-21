@@ -93,6 +93,8 @@ static void test_q417_zero_target(void)
             { HB_EFFECT_LOCK_SET,     false },  // this device's PIN
             { HB_EFFECT_BASELINE_SET, false },  // what this device will alert on
             { HB_EFFECT_RADIO_RX,     false },  // listening: the five acquiring apps, no target to name
+            { HB_EFFECT_WIFI_JOIN,    false },  // an SSID or a BSSID: a CIDR cannot describe one
+            { HB_EFFECT_WIFI_AP,      false },  // the network this device runs, named by its own settings
         };
         const unsigned n = (unsigned)(sizeof rows / sizeof rows[0]);
         checks++;
@@ -193,6 +195,17 @@ int main(void)
     {
         hb_gate_inputs_t c = offering(in, HB_EFFECT_CARD_WRITE);
         expect("card write, everything granted", hb_gate_eval(HB_EFFECT_CARD_WRITE, &c), HB_GATE_ALLOW);
+    }
+    /* The defect this change fixes, as a vector. A join and the access point both asked the gate as
+     * HB_EFFECT_RADIO_TX, which maps to C13, and C13 refuses unconditionally - so on a fully authorised
+     * device both were refused by the register, Join and the file-transfer page were dead, and the page
+     * told the operator to install a token that cannot change a register refusal. These two assertions
+     * are the red direction: they fail on the tree before this commit. */
+    {
+        hb_gate_inputs_t j = offering(in, HB_EFFECT_WIFI_JOIN);
+        expect("wifi join, everything granted", hb_gate_eval(HB_EFFECT_WIFI_JOIN, &j), HB_GATE_ALLOW);
+        hb_gate_inputs_t a = offering(in, HB_EFFECT_WIFI_AP);
+        expect("wifi access point, everything granted", hb_gate_eval(HB_EFFECT_WIFI_AP, &a), HB_GATE_ALLOW);
     }
 
     // A class the register refuses is refused even here.

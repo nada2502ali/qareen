@@ -59,5 +59,12 @@ typedef enum hb_effect_e {
      * the decision. The gate decides that; the interface that takes the radio does not decide it for the
      * gate. */
     HB_EFFECT_RADIO_RX,
+    /* A station associating with a network the operator named. Not radio transmit: a join is the device
+     * acting as a client of a network that already exists, which is what inspection needs and what the
+     * management page offers. It has its own row so the record can say which act it was. */
+    HB_EFFECT_WIFI_JOIN,
+    /* The management access point the file-transfer page rides on: the device offering a service on a
+     * network it runs. Its own row and its own bit, because it is a door and doors are counted. */
+    HB_EFFECT_WIFI_AP,
     HB_EFFECT__COUNT
 } hb_effect_t;

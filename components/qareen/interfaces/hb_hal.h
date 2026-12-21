@@ -252,7 +252,10 @@ bool hb_hal_pin_role_exists(hb_pin_role_t role);
 /* The mode call takes a lease and hands it back, because the code that took it is the only code that knows when
  * the work it took it for is over. It used to throw the handle away, so nothing could give the lease back and a
  * successful join held the radio for the rest of the boot. */
-hb_result_t hb_hal_radio_wifi_mode(const char *owner, int wifi_mode, hb_lease_t *out);
+/* The effect is the caller's to name: a mode change is not one act. A station joining a network the
+ * operator chose and the device running its own access point are different acts with different rows,
+ * and borrowing RADIO_TX for both recorded them as a transmission. */
+hb_result_t hb_hal_radio_wifi_mode(const char *owner, hb_effect_t effect, int wifi_mode, hb_lease_t *out);
 hb_result_t hb_hal_radio_wifi_start(const hb_lease_t *lease);
 hb_result_t hb_hal_radio_wifi_stop(const hb_lease_t *lease);
 hb_result_t hb_hal_wifi_scan(uint32_t timeout_ms, size_t *count);

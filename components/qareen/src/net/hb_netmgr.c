@@ -102,8 +102,15 @@ hb_result_t hb_netmgr_ap_start(void)
                        "the point they are minted) - restart the device");
         return HB_ERR_STATE;
     }
-    const hb_result_t mr = hb_hal_radio_wifi_mode("netmgr", WIFI_MODE_APSTA, &s_ap_lease);
+    const hb_result_t mr = hb_hal_radio_wifi_mode("netmgr", HB_EFFECT_WIFI_AP, WIFI_MODE_APSTA, &s_ap_lease);
     if (mr != HB_OK) {
+        /* Two different refusals, and the person is owed the one that happened. A gate refusal used to be
+         * reported as a busy radio with an empty owner name, which sent the operator to a screen that could
+         * not help them: no token changes a permission that was never granted. */
+        if (mr == HB_ERR_PERM) {
+            HB_LOGW("net", "AP refused by the gate: HB_PERM_NET_CONFIG is not granted");
+            return HB_ERR_PERM;
+        }
         HB_LOGE("net", "AP refused: the radio is held by %s", hb_hal_radio_owner());
         return HB_ERR_BUSY;
     }
@@ -176,13 +183,14 @@ hb_result_t hb_netmgr_join_bssid(const char *ssid, const char *pass, const uint8
 {
     if (!ssid || !ssid[0]) return HB_ERR_ARG;
     hb_lease_t lease;
-    const hb_result_t took = hb_hal_radio_wifi_mode("netmgr", s_ap ? WIFI_MODE_APSTA : WIFI_MODE_STA, &lease);
+    const hb_result_t took = hb_hal_radio_wifi_mode("netmgr", HB_EFFECT_WIFI_JOIN,
+                                                    s_ap ? WIFI_MODE_APSTA : WIFI_MODE_STA, &lease);
     if (took != HB_OK) {
         /* Two different refusals, and the person is owed the one that happened: the
-         * gate refused the transmit, or another owner holds the radio. Reporting a
+         * gate refused the join, or another owner holds the radio. Reporting a
          * gate refusal as "busy" sends the operator to the wrong screen. */
         if (took == HB_ERR_PERM) {
-            HB_LOGW("net", "join refused by the gate: a join transmits");
+            HB_LOGW("net", "join refused by the gate: HB_PERM_NET_CONFIG is not granted");
             return HB_ERR_PERM;
         }
         HB_LOGW("net", "join refused: the radio is held by %s", hb_hal_radio_owner());

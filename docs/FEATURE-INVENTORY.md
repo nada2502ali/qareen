@@ -56,7 +56,7 @@ made, and why the decision is what it is. The needs sentence is held to the code
 behind the row - it may only name an input that path actually reads.
 
 <!-- claim-counts:start -->
-30 claims in the register: 21 unproven, 0 unverified, 0 refused, 0 proven. `docs/CLAIMS.md` is the table.
+32 claims in the register: 23 unproven, 0 unverified, 0 refused, 0 proven. `docs/CLAIMS.md` is the table.
 <!-- claim-counts:end -->
 
 The table itself is `docs/CLAIMS.md`, generated from the register by
