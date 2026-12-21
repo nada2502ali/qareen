@@ -88,6 +88,14 @@ jobs:
             -o qareen-factory-${{ matrix.board }}.bin \
             --flash_mode dio --flash_freq 80m --flash_size ${{ matrix.mb }}MB @flash_args
           ls -l qareen-factory-${{ matrix.board }}.bin qareen.bin
+        # A build that reports success and not size tells you the thing compiled and not the thing you asked about.
+        # The total is what has to fit the flash class, so the total is printed, per board, on a line a reader can
+        # diff between two runs.
+        - name: size
+          run: |
+            set -e
+            idf.py -B build size | tee size-${{ matrix.board }}.txt
+            echo "size-total ${{ matrix.board }} $(awk '/^Total image size:/ {print $4}' size-${{ matrix.board }}.txt) bytes"
 
       - name: Name every image for the flash class it is for
         shell: bash
