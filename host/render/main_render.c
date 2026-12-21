@@ -105,6 +105,8 @@ static void geom_tree(lv_obj_t *o, int depth)
 // missing, which no amount of margin checking can: the two defects this was
 // written for were bands that had quietly left the screen while the frame still
 // looked finished.
+static lv_obj_t *scroll_ancestor(lv_obj_t *o);
+
 /* the cut-label row: how a page reaches a label it cut. This used to be a constant "none", justified by a
  * sentence that was false: "the product has no page that scrolls yet". The settings page sets LV_DIR_VER and an
  * active scrollbar on its body, and on a 240 px panel that body is about 830 px tall, so every row below the fold
@@ -309,6 +311,13 @@ static void collect_texts(lv_obj_t *o, FILE *j, int *count, int depth, lv_area_t
             const int tw_px = (int)lv_text_get_width(t, strlen(t), f, 0);
             const int box_px = (int)(a.x2 - a.x1);
             const lv_label_long_mode_t lm = lv_label_get_long_mode(o);
+            /* A label above the window is not content the page has lost: the region that scrolled it out of
+             * view can travel back, and the frame's own offset is what says the page is one a drag moves. The
+             * first scrolled frame this project rendered was a settings sheet at its foot, and every row above
+             * the fold in it read as a cut label nothing reaches - a whole page of violations for a page that
+             * is simply at the bottom of itself. */
+            const lv_obj_t *vsc = scroll_ancestor(o);
+            const int above = vsc != NULL && (int)lv_obj_get_scroll_y((lv_obj_t *)vsc) > 0 && own.y1 < vis.y1;
             const int cut = (lm == LV_LABEL_LONG_DOT || lm == LV_LABEL_LONG_SCROLL ||
                              lm == LV_LABEL_LONG_SCROLL_CIRCULAR) && tw_px > box_px + 1;
             int ink_top = 0, ink_bot = 0;
@@ -330,7 +339,7 @@ static void collect_texts(lv_obj_t *o, FILE *j, int *count, int depth, lv_area_t
                     p_st, p_sb, p_sl, p_sr, p_d,
                     parent_index, obj_kind(o), hb_ui_role_of(o) ? hb_ui_role_of(o) : "",
                     reach_override() ? reach_override()
-                                     : ((whole || !scrolls || vis.y2 >= own.y2) ? "none" : "scroll"));
+                                     : ((whole || (!scrolls && !above) || vis.y2 >= own.y2) ? "none" : "scroll"));
             child_parent_index = my_index;
             const char *src = hb_app_row_label_src(o);
             if (src && src[0]) {
