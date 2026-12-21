@@ -1146,11 +1146,12 @@ static lv_obj_t *find_label_prefix(lv_obj_t *o, const char *prefix)
  * sheet that was 735 px down. */
 static int scrolled_ancestor_y(lv_obj_t *o)
 {
+    /* The offset itself, asked of every ancestor: the flag-and-direction test that says a region scrolls is
+     * not the same question as whether this one has, and the sheet's body answers the second while failing
+     * the first in the walk a label makes from inside its row. */
     for (lv_obj_t *p = lv_obj_get_parent(o); p != NULL; p = lv_obj_get_parent(p)) {
-        if (lv_obj_has_flag(p, LV_OBJ_FLAG_SCROLLABLE) && (lv_obj_get_scroll_dir(p) & LV_DIR_VER)) {
-            const int y = (int)lv_obj_get_scroll_y(p);
-            if (y != 0) return y;
-        }
+        const int y = (int)lv_obj_get_scroll_y(p);
+        if (y != 0) return y;
     }
     return 0;
 }
