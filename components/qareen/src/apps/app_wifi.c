@@ -391,7 +391,12 @@ static void join_cb(lv_event_t *e)
     /* Q422 closed: the access point picked, by BSSID. Joining by SSID alone let the driver choose, so the AP whose signal,
      * channel and security the person was reading was not necessarily the AP they associated with. */
     hb_result_t r = hb_netmgr_join_bssid(s_picked.ssid, NULL, s_picked.bssid);
-    char b[80];
+    /* The size of the page's answer slot, not 80: an SSID is up to 32 bytes and the scope sentence
+     * below is 58 before it, so the longest of the three lines here is 91 with its terminator. At 80
+     * the compiler could see the scope line truncate and the warn gate failed on it - the end of that
+     * sentence is the instruction the person needs, which is the part a truncation would have
+     * dropped. Sizing it to s_say also means the copy into the slot cannot truncate either. */
+    char b[sizeof s_say];
     if (r == HB_OK)
         snprintf(b, sizeof(b), "joining %s %02x:%02x:%02x:%02x:%02x:%02x", s_picked.ssid,
                  s_picked.bssid[0], s_picked.bssid[1], s_picked.bssid[2],
