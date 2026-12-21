@@ -105,6 +105,8 @@ static void geom_tree(lv_obj_t *o, int depth)
 // missing, which no amount of margin checking can: the two defects this was
 // written for were bands that had quietly left the screen while the frame still
 // looked finished.
+static int scrolled_ancestor_y(lv_obj_t *o);
+
 /* the cut-label row: how a page reaches a label it cut. This used to be a constant "none", justified by a
  * sentence that was false: "the product has no page that scrolls yet". The settings page sets LV_DIR_VER and an
  * active scrollbar on its body, and on a 240 px panel that body is about 830 px tall, so every row below the fold
@@ -311,6 +313,19 @@ static void collect_texts(lv_obj_t *o, FILE *j, int *count, int depth, lv_area_t
             const lv_label_long_mode_t lm = lv_label_get_long_mode(o);
             const int cut = (lm == LV_LABEL_LONG_DOT || lm == LV_LABEL_LONG_SCROLL ||
                              lm == LV_LABEL_LONG_SCROLL_CIRCULAR) && tw_px > box_px + 1;
+            /* The reach answer asked one edge, and for a label above the window that edge is an identity: vis is the
+             * intersection of the clip with the label's own box, so a label scrolled off the top has vis.y2 == own.y2
+             * by construction and the test "vis.y2 < own.y2" can never be true for it. Every row the settings sheet
+             * had scrolled past therefore read as "nothing is cut, nothing to reach" - 52 of them in one frame - while
+             * the region that held them had travelled 737 px and could travel back.
+             *
+             * So the question is asked of both edges: a label is reachable when its bottom is cut and the region
+             * scrolls, or when it sits above the window and the page has travelled. One expression, one value: the
+             * answer the rule reads and the string the record carries are this variable. */
+            const int above = own.y1 < vis.y1 && scrolled_ancestor_y(o) > 0;
+            const int cut_bottom = vis.y2 < own.y2;
+            const char *reach_s = reach_override() ? reach_override()
+                                 : ((scrolls && (cut_bottom || above)) ? "scroll" : "none");
             int ink_top = 0, ink_bot = 0;
             const int ink_h = text_ink_h(f, t, &ink_top, &ink_bot);
             fprintf(j, "\",\"tr\":%d,\"x1\":%d,\"y1\":%d,\"x2\":%d,\"y2\":%d,\"v\":%d,"
@@ -329,8 +344,7 @@ static void collect_texts(lv_obj_t *o, FILE *j, int *count, int depth, lv_area_t
                      * geometric claim; these say whether the renderer agrees there is anything to scroll. */
                     p_st, p_sb, p_sl, p_sr, p_d,
                     parent_index, obj_kind(o), hb_ui_role_of(o) ? hb_ui_role_of(o) : "",
-                    reach_override() ? reach_override()
-                                     : ((whole || !scrolls || vis.y2 >= own.y2) ? "none" : "scroll"));
+                    reach_s);
             child_parent_index = my_index;
             const char *src = hb_app_row_label_src(o);
             if (src && src[0]) {
@@ -1111,6 +1125,18 @@ static lv_obj_t *scroll_ancestor(lv_obj_t *o)
         if (lv_obj_has_flag(p, LV_OBJ_FLAG_SCROLLABLE) && (lv_obj_get_scroll_dir(p) & LV_DIR_VER)) return p;
     }
     return NULL;
+}
+
+/* How far up the page has been scrolled, in the first ancestor that has travelled. The flags say what a region
+ * could do; the offset says what it did, and a row above the window of a page that is 737 px down is a row the page
+ * can travel back to. */
+static int scrolled_ancestor_y(lv_obj_t *o)
+{
+    for (lv_obj_t *p = lv_obj_get_parent(o); p != NULL; p = lv_obj_get_parent(p)) {
+        const int y = (int)lv_obj_get_scroll_y(p);
+        if (y != 0) return y;
+    }
+    return 0;
 }
 
 static int shown_under(lv_obj_t *o, lv_obj_t *top)
