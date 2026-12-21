@@ -2,7 +2,7 @@
 
 **Which question this answers:** what to do next, and why in that order. The roadmap is `docs/PLAN/MASTER.md`; `docs/PLAN/QUEUE-FOUR-PHASES.md` is a record of the replaced ordering.
 
-81 items: 46 closed, 2 partly done, 33 open, counted from the **State:** line on each item below, at 0302b75d.
+81 items: 46 closed, 1 partly done, 34 open, counted from the **State:** line on each item below, at 0302b75d.
 
 Register: generated from the ledger under `docs/AUDIT` by `gen_register.py`, and `check_register.py` refuses a hand
 edit to it. Its counts are the ledger's and are not these. The two sets are different things and are not added
@@ -655,7 +655,10 @@ first physical unit, not a defect.
 *Why here:* it is the highest-stakes row in this band because it is irreversible on a unit - eFuse bits cannot be
 cleared, and a device that has been through the ceremony can never take a plaintext UART flash again. Nothing above
 band 5 depends on it; the first board does.
-**14. The provisioning station.** `him` then `tree` **State:** partly - station side complete, three firmware requirements open.
+**14. The provisioning station.** `him` then `tree` **State:** open - there is no station: `tools/station/` is a
+README and one commit that reserved the directory, and no branch carries a station file. What the tree does have is
+the operator's token minter at `host/tools/hb-token-mint.c` and an end-to-end suite that installs a token it signed,
+so the device's verifier is proved and nothing signs but a development key. Whether a station exists is his answer.
 `tools/station/` is a README and nothing else. No end-to-end signed token has been produced anywhere in this
 repository, and the host token vectors use a 32-bit hash as a stand-in for the signature. The device verifies
 (`hb_token_verify` from `hb_scope.c:71`); nothing can sign.
@@ -919,7 +922,7 @@ the register wins and this file is corrected.
 
 | # | the question, in his words | what the code does today | what each answer changes |
 | --- | --- | --- | --- |
-| 14 | does the device get a provisioning station? | `tools/station/` is a README; tokens are verified on the device and signed nowhere; the host vectors use a 32-bit hash stand-in | yes: item 15 (signature on the head) and item 18 (where the key lives) become buildable, and the token path can be shown end to end. no: the token stays a verifier with nothing to verify, and the evidence chain stays recomputable by anyone holding the card |
+| 14 | does the device get a provisioning station? | `tools/station/` is a README and nothing else - no station file exists in the tree or on any branch; a token minter exists at `host/tools/hb-token-mint.c` and `test_scope_install_e2e` installs a token it signed, so the verifier is proved end to end and the signing key is a test key | yes: item 15 (signature on the head) and item 18 (where the key lives) become buildable, and the token path can be shown end to end. no: the token stays a verifier with nothing to verify, and the evidence chain stays recomputable by anyone holding the card |
 | 16 | does a remote write to the card need a scope token? | `/put` needs the management token the device shows on its own screen; `CARD_WRITE` is recorded, with the proof string "ungated: management token" | yes: `CARD_WRITE` is wired as a gate (item 11) and a card write needs an operator, a scope and a window. no: the record says a write happened and cannot say who approved it |
 | 17 | what exactly does the Evidence button record? | one fixed sentence to one fixed filename; a second press answers "already in the case" | it fixes the artifact's kind and fields, and gives item 4 something to read back |
 | 13 | whether the first unit burns the fuses, which is the burn policy | unset; development units stay unencrypted, and the eFuse decision cannot be undone on a unit | it decides whether the provisioning ceremony is a build step or a bench procedure |
