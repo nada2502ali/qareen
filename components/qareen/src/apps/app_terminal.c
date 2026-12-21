@@ -22,7 +22,6 @@ static char s_buf[OUT_MAX];
 #ifdef HB_HOST_BUILD
 /* The transcript, for the host case that proves the tail survives: the buffer is static and the only way a test
  * can read what the terminal kept is to be handed it. */
-const char *hb_terminal_transcript(void) { return s_buf; }
 #endif
 static lv_obj_t *s_out;
 static lv_obj_t *s_tx;

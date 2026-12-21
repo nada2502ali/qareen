@@ -23,7 +23,6 @@ bool hb_app_rows_paragraph(void);
 /* Q306: a page's rows are one shape. hb_app_rows_fit() is asked once, with every pair the page will draw (left,
  * right, left, right, ...), and stacks them all if any pair would not fit side by side. hb_app_rows_shape(-1)
  * hands the decision back to each row. */
-void hb_app_rows_fit(lv_obj_t *parent, const char *const *pairs, size_t n);      // px the body is short of the record's three rows, 0 when it is not
 int hb_app_label_overflow(void);
 void hb_app_bar_check(lv_obj_t *bar);
 int hb_app_body_compact(void);
@@ -60,7 +59,6 @@ void hb_app_body_snap(lv_obj_t *body);
  * rather than rows (the terminal), the row form for bodies; both say nothing when nothing was left out. */
 const char *hb_app_list_more_str(char *buf, size_t n, const char *subject, int shown, int total);
 void hb_app_list_more(lv_obj_t *body, const char *subject, int shown, int total);
-void hb_app_list_more_top(lv_obj_t *body, const char *subject, int shown, int total);
 void hb_app_body_fit(lv_obj_t *body);
 lv_obj_t *hb_app_bar(lv_obj_t *parent);
 /* Item 10: the bar's cells in their order, which is what "Back is the last cell" is a claim about. */

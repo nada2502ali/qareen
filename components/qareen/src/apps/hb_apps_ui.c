@@ -473,11 +473,6 @@ void hb_app_list_more(lv_obj_t *body, const char *subject, int shown, int total)
     more_row(body, subject, shown, total, false);
 }
 
-void hb_app_list_more_top(lv_obj_t *body, const char *subject, int shown, int total)
-{
-    more_row(body, subject, shown, total, true);
-}
-
 static void fit_note(const char *fmt, ...)
 {
     if (s_fit_note[0]) {
@@ -1125,21 +1120,6 @@ static bool row_would_stack(lv_obj_t *parent, const char *left, const char *righ
     lv_txt_get_size(&vsz, right, hb_fonts()->f_sm, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
     return (nsz.x + vsz.x + 8) > row_avail(parent);
 }
-
-void hb_app_rows_fit(lv_obj_t *parent, const char *const *pairs, size_t n)
-{
-    /* Measure with the per-row rule, then fix the answer for the page. Setting the page's answer first would
-     * make every measurement read the answer it was asked to produce - the first version did exactly that and
-     * every page came back inline. */
-    const int was = s_rows_stacked;
-    s_rows_stacked = -1;
-    int stacked = 0;
-    for (size_t i = 0; i + 1 < n * 2; i += 2) {
-        if (row_would_stack(parent, pairs[i], pairs[i + 1])) { stacked = 1; break; }
-    }
-    s_rows_stacked = stacked ? 1 : (was >= 0 ? was : 0);
-}
-
 
 lv_obj_t *hb_app_row(lv_obj_t *parent, const char *left, const char *right, uint32_t color)
 {

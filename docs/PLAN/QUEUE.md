@@ -1029,7 +1029,9 @@ Closed on the replay the row asked for. The fix is `42d82a8` - this row named `a
 commit and not this fix - and its proof had run by hand in a scratch copy. `host/tests/test_log_openfail.c` puts a
 directory where `logs/system.log` goes so every open fails, then asserts the count, the ring's one line, the page's
 word and the recovery. The word was an if-chain inside the Logs page, reachable only through a frame; it is
-`hb_log_state_word()` now, drawn by the page and read by the suite. Red first: with the guard in `hb_log_persisting()`
+`hb_log_state_word()` now, read by the suite - corrected 2026-12-21: this said "drawn by the page", and no page draws
+it, so the function is kept alive by its test alone and the callers gate lists it among the seven with no caller outside
+its own file. Red first: with the guard in `hb_log_persisting()`
 removed, 2 of 10 checks fail - persisting true and the page saying "on" - and 10 of 10 pass with it.
 *Why here:* it is the same shape as the rest of this band - a state the device can be in that no surface reports - and it
 sits behind the format half of 5b rather than in front of it.
