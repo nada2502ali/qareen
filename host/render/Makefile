@@ -329,6 +329,7 @@ GATES := \
   negative-controls-a="python3 ../tests/negative_controls.py ../.. --part 1/2" \
   negative-controls-b="python3 ../tests/negative_controls.py ../.. --part 2/2" \
   sweep="$(MAKE) -s sweep" \
+  frame-manifest="python3 ../tests/check_frame_manifest.py" \
   frames="rm -rf /tmp/hb-gate-frames && $(MAKE) -s sweep HB_OUT_DIR=/tmp/hb-gate-frames >/dev/null 2>&1; QAREEN_ROOT=../.. python3 ../tests/check_frames.py /tmp/hb-gate-frames/t-deck" \
   applayer="$(MAKE) -s render render-crypto >/dev/null 2>&1; $(MAKE) -s -C ../tests token-mint >/dev/null 2>&1; QAREEN_ROOT=../.. python3 ../tests/check_applayer.py" \
   cbmc="QAREEN_ROOT=../.. python3 ../tests/check_cbmc.py" \

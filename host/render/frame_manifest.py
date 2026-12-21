@@ -10,7 +10,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 
-def run(root, inventory, expected):
+def run(root, inventory, expected, update=False):
     entries = inventory.read_text(encoding="utf-8").splitlines()
     counts = Counter(entries)
     if len(entries) != expected or len(counts) != expected:
@@ -20,7 +20,8 @@ def run(root, inventory, expected):
 
     manifest = root / "frames.sha256"
     baseline = {}
-    if manifest.exists():
+    had_baseline = manifest.exists()
+    if had_baseline:
         for line in manifest.read_text(encoding="utf-8").splitlines():
             digest, name = line.split("  ", 1)
             baseline[name] = digest
@@ -84,18 +85,51 @@ def run(root, inventory, expected):
           + f" ({len(current)} of {expected} frames, 0 unstated)")
     common = baseline.keys() & current.keys()
     moved = [name for name in sorted(common) if baseline[name] != current[name]]
+    added = sorted(current.keys() - baseline.keys())
+    removed = sorted(baseline.keys() - current.keys())
     print(f"sweep: manifest: {len(moved)} of {len(common)} matched frames differ, "
-          f"{len(current.keys() - baseline.keys())} added, "
-          f"{len(baseline.keys() - current.keys())} removed, {len(current)} recorded")
+          f"{len(added)} added, {len(removed)} removed, {len(current)} recorded")
     for name in moved:
         print(f"sweep: frame changed: {name}")
-    tmp = manifest.with_suffix(".new")
-    tmp.write_text("".join(f"{digest}  {name}\n" for name, digest in current.items()), encoding="utf-8")
-    tmp.replace(manifest)
+    for name in added:
+        print(f"sweep: frame added: {name}")
+    for name in removed:
+        print(f"sweep: frame removed: {name}")
+
+    # Q: the baseline is not written by the run that measures it. It used to be,
+    # so "0 failed" never meant no frame changed - the changed frame was printed
+    # and then its new hash was written over the old one in the same pass, and the
+    # next run reported zero. A frame that changed is a change somebody has to
+    # accept, so the default run reports it and refuses, and --update is the one
+    # place the baseline moves.
+    changed = bool(moved or added or removed)
+    if not had_baseline:
+        # Adopting a baseline for the first time is not a change against one: a
+        # fresh clone has nothing to compare with, and refusing here would make
+        # the first sweep of every checkout fail.
+        tmp = manifest.with_suffix(".new")
+        tmp.write_text("".join(f"{digest}  {name}\n" for name, digest in current.items()), encoding="utf-8")
+        tmp.replace(manifest)
+        print(f"sweep: manifest: recorded {len(current)} frames; there was no baseline to compare with")
+        return 0
+    if update:
+        tmp = manifest.with_suffix(".new")
+        tmp.write_text("".join(f"{digest}  {name}\n" for name, digest in current.items()), encoding="utf-8")
+        tmp.replace(manifest)
+        print(f"sweep: manifest: baseline updated to {len(current)} frames because --update was given"
+              + (f"; {len(moved)} changed, {len(added)} added, {len(removed)} removed" if changed else ""))
+        return 0
+    if changed:
+        print("sweep: manifest: FAIL - the baseline was not updated. A frame that changed is a change to "
+              "review; run frame_manifest.py --update to accept it, and say so in the commit.")
+        return 1
+    print("sweep: manifest: every recorded frame is byte-identical to the baseline")
+    return 0
 
 
 if __name__ == "__main__":
+    args = [a for a in sys.argv[1:] if a != "--update"]
     try:
-        run(Path(sys.argv[1]), Path(sys.argv[2]), int(sys.argv[3]))
-    except (OSError, ValueError) as e:
+        sys.exit(run(Path(args[0]), Path(args[1]), int(args[2]), update="--update" in sys.argv))
+    except (OSError, ValueError, IndexError) as e:
         sys.exit(f"FAIL: sweep manifest: {e}")
