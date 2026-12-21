@@ -1,0 +1,61 @@
+S4: the label bound to a key, the head signed by the device, and a revocation that
+ends standing without disowning the past. Every line below is the real CLI and the
+exit status a script sees.
+
++ python3 -m qareen_station keygen --out /tmp/s4/keys
+wrote /tmp/s4/keys/station.key.pem (encrypted, 0600) and /tmp/s4/keys/station.pub.pem
+key fingerprint 4837bde4555d64d217bdfe2fbbb869a5bcf7718408a17fc9130f13b35130359d
+this fingerprint is the trust anchor: a verifier needs it out of band, not from the package it is checking.
++ python3 -m qareen_station device-keygen --out /tmp/s4/dev
+wrote /tmp/s4/dev/device.key.pem (0600) and /tmp/s4/dev/device.pub.pem, RSA-3072, a fixture standing in for a provisioned device
++ python3 -m qareen_station fixture /tmp/s4/root --records 3 --device QR-0A1B2C --device-key /tmp/s4/dev
+wrote /tmp/s4/root/cases/CASE-9001, 3 records, head 000d04c8445ec8d2591925ae6ed5d7bb7a72f9081c03a28105d9c6536ed0e3d3
+wrote /tmp/s4/root/cases/CASE-9001/chain.sig (QRCK1, key id 2, signed by the fixture device key)
++ python3 -m qareen_station verify /tmp/s4/root --pub /tmp/s4/keys/station.pub.pem
++ echo 'no certificate: exit 0'
+no certificate: exit 0
++ grep -E '^verdict|C13|C14|C15' /tmp/s4/a.txt
+  C14  a device checkpoint is present and parses                  PASS   QRCK1, key id 2, rsa-pss-sha256, 384-byte signature over this head
+  C13  the device that wrote this case is the one the certificate names SKIP   the input carries the label 'QR-0A1B2C', which is a string from the board: 24 bits readable from the access point and copyable by setting a MAC. No certificate was supplied, so nothing binds that label to a key, and an unbound case is not the same object as a bound one
+  C15  the checkpoint signature verifies under the device key     SKIP   no device certificate in the input: the key the checkpoint names is not here, so there is nothing to check the signature against
+verdict: PASS - no check failed, 12 ran, 8 not run
++ python3 -m qareen_station provision --new-challenge /tmp/s4/challenge.bin
+wrote 32 random bytes to /tmp/s4/challenge.bin
+challenge 7e4d77227ef9c581e29b2c384a0a901432bd4e1f9add0f114b8a8065a977b0f8
+send these bytes to the device; it returns its signature over them
++ python3 -
+the fixture device signed the challenge
+++ printf ab%.0s 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32
++ python3 -m qareen_station provision --serial QR-0A1B2C --device-pub /tmp/s4/dev/device.pub.pem --key-id 2 --challenge-file /tmp/s4/challenge.bin --challenge-sig-file /tmp/s4/challenge.sig --readback-sha256 abababababababababababababababababababababababababababababababab --key /tmp/s4/keys/station.key.pem --ledger /tmp/s4/ledger.jsonl --out /tmp/s4/provision.json --issued-unix 1767225000
+ledger   /tmp/s4/ledger.jsonl, entry 1
+provisioned QR-0A1B2C under key id 2 (rsa-pss-sha256)
+record   /tmp/s4/provision.json
++ python3 -m qareen_station device-cert --record /tmp/s4/provision.json --key /tmp/s4/keys/station.key.pem --out /tmp/s4/cert.json --issued-unix 1767225100
+certificate /tmp/s4/cert.json
+serial      QR-0A1B2C, key id 2, rsa-pss-sha256
++ python3 -m qareen_station verify /tmp/s4/root --pub /tmp/s4/keys/station.pub.pem --device-cert /tmp/s4/cert.json
++ echo 'with the certificate: exit 0'
+with the certificate: exit 0
++ grep -E '^verdict|C13|C14|C15' /tmp/s4/b.txt
+  C13  the device that wrote this case is the one the certificate names PASS   QR-0A1B2C bound to key id 2 (rsa-pss-sha256) by a certificate signed with the station key
+  C14  a device checkpoint is present and parses                  PASS   QRCK1, key id 2, rsa-pss-sha256, 384-byte signature over this head
+  C15  the checkpoint signature verifies under the device key     PASS   rsa-pss-sha256 signature over this head under key id 2
+verdict: PASS - no check failed, 14 ran, 6 not run
++ python3 -m qareen_station revoke --serial QR-0A1B2C --at-unix 1767224000 --reason 'stolen before these records' --key /tmp/s4/keys/station.key.pem --ledger /tmp/s4/ledger.jsonl
+revoked  QR-0A1B2C from 2025-12-31T23:33:20Z
+ledger   /tmp/s4/ledger.jsonl, entry 2
+a verifier learns of this only from an exported list; nothing is pushed
++ python3 -m qareen_station revocations export --ledger /tmp/s4/ledger.jsonl --key /tmp/s4/keys/station.key.pem --out /tmp/s4/revocations.json --made-unix 1767240000
+list     /tmp/s4/revocations.json
+1 revocation(s), made 2026-01-01T04:00:00Z
+hand this to a verifier with --revocations; an offline package cannot learn of a revocation issued after it was sealed
++ python3 -m qareen_station verify /tmp/s4/root --pub /tmp/s4/keys/station.pub.pem --device-cert /tmp/s4/cert.json --revocations /tmp/s4/revocations.json
++ echo 'revoked before the records: exit 1'
+revoked before the records: exit 1
++ grep -E '^verdict|C19' /tmp/s4/c.txt
+  C19  the device was not revoked before the records it wrote     FAIL   QR-0A1B2C was revoked at 2025-12-31T23:33:20Z and 3 record(s) are dated at or after that (the latest at 2026-01-01T00:03:00Z)
+verdict: FAIL - 1 check(s) failed, 15 ran, 5 not run
+
+the suite
+
+  128 passed, 0 failed

@@ -1,0 +1,73 @@
+$ python3 -m qareen_station keygen --out /tmp/s2/keys
+wrote /tmp/s2/keys/station.key.pem (encrypted, 0600) and /tmp/s2/keys/station.pub.pem
+key fingerprint 0fd84df24a77da88886cf0e5b25fc0dcb1b0a5b05d451b043baf81e8bf1f870c
+this fingerprint is the trust anchor: a verifier needs it out of band, not from the package it is checking.
+
+$ python3 -m qareen_station fixture /tmp/s2/case --records 4 --device QR-0A1B2C
+wrote /tmp/s2/case/cases/CASE-9001, 4 records, head e8270e948bea7f0865a1dc07edee32f2509b17e2665a20488da92e17378951a5
+
+$ python3 -m qareen_station checkpoint /tmp/s2/case --key /tmp/s2/keys/station.key.pem \
+      --ledger /tmp/s2/ledger.jsonl --pub /tmp/s2/keys/station.pub.pem --taken-unix 1767226000
+countersigned CASE-9001 at 4 records, head e8270e948bea7f08...
+receipt  /tmp/s2/case/receipts/CASE-9001-4-e8270e948bea7f08.receipt.json
+ledger   /tmp/s2/ledger.jsonl, entry 1, h 3c9088702111ea12...
+station  0fd84df24a77da88886cf0e5b25fc0dcb1b0a5b05d451b043baf81e8bf1f870c
+this receipt records 8 check(s) that did not run: C01, C13, C14, C15, C16, C17, C18, C19
+
+$ python3 -m qareen_station verify /tmp/s2/case --ledger /tmp/s2/ledger.jsonl --pub /tmp/s2/keys/station.pub.pem
+Qareen evidence case: CASE-9001
+input    /tmp/s2/case
+device   QR-0A1B2C
+records  4 in the index
+
+checks that ran
+  C02  case.json present and names this case                      PASS   case CASE-9001, fw 0.4.0-dev
+  C03  index.jsonl parses, n runs 1..N, names are unique and safe PASS   4 records, n 1..4
+  C04  every artifact is present and hashes to its index line     PASS   4 artifacts
+  C05  every artifact has a metadata record that agrees with it   PASS   4 records
+  C06  the chain recomputes from the metadata bytes               PASS   head e8270e948bea7f08...
+  C07  the index length equals the count in the chain state       PASS   4 records
+  C08  the recomputed head equals the head in the chain state     PASS   e8270e948bea7f08...
+  C09  the chain state lives outside the case directory           PASS   /tmp/s2/case/chain/CASE-9001.json
+  C10  no artifact on the card that no index line names           PASS   captures/ holds nothing unlisted
+  C11  no metadata record that no index line names                PASS   metadata/ holds nothing orphaned
+  C12  record fields are well formed and consistent               PASS   4 records
+  C16  the first record's head matches the genesis in the receipt PASS   1a82432d43ccd50e...
+  C17  the station receipt verifies and its count, head and digest match PASS   4 records, receipt taken 2026-01-01T00:06:40Z
+  C18  no receipt in the ledger records a longer or different case for this device PASS   1 receipt(s) for this device, none longer
+
+checks that did not run, and why
+  C01  package manifest hashes match the files                    SKIP   no package: the input is a case directory. S3 adds packages.
+  C13  the input names the device that produced it                SKIP   a case directory carries no device id: nothing in case.json or a metadata record names the device. It arrives with the checkpoint (QRCK1) or the package
+  C14  a device checkpoint is present and parses                  SKIP   no chain.sig in the case directory
+  C15  the checkpoint signature verifies under the device key     SKIP   no device public key in the input: the certificate that carries it arrives in S4
+  C19  the device was not revoked as of the receipt               SKIP   no receipt and no revocation list in the input (S2)
+
+verdict: PASS - no check failed, 14 ran, 5 not run
+this is not a clean pass: 5 check(s) had nothing to run against, listed above.
+exit=0
+
+$ python3 -m qareen_station ledger verify --ledger /tmp/s2/ledger.jsonl --pub /tmp/s2/keys/station.pub.pem
+ledger: OK, 1 receipt(s), chain intact, every signature verifies
+
+$ python3 -m qareen_station ledger list --ledger /tmp/s2/ledger.jsonl
+   1  QR-0A1B2C            CASE-9001       4  e8270e948bea7f08  2026-01-01T00:06:40Z
+
+--- the case comes back shorter: two records where the station signed four
+$ python3 -m qareen_station fixture /tmp/s2/rolled --records 2 --device QR-0A1B2C
+wrote /tmp/s2/rolled/cases/CASE-9001, 2 records, head 049441905b658347f1100224ec07d98c6c081e280da502d6e0f6bc3729eac5ba
+
+$ python3 -m qareen_station verify /tmp/s2/rolled --ledger /tmp/s2/ledger.jsonl --pub /tmp/s2/keys/station.pub.pem
+  C16  the first record's head matches the genesis in the receipt PASS   1a82432d43ccd50e...
+  C17  the station receipt verifies and its count, head and digest match FAIL   the receipt disagrees with the case on count, head, case_digest (4 vs 2)
+  C18  no receipt in the ledger records a longer or different case for this device FAIL   the station signed 4 records for this device, this case has 2
+
+verdict: FAIL - 2 check(s) failed, 14 ran, 5 not run
+exit=1
+
+--- the ledger itself, rewritten: entry 1 edited to claim 99 records
+$ python3 -m qareen_station ledger verify --ledger /tmp/s2/ledger.tampered --pub /tmp/s2/keys/station.pub.pem
+FAIL  entry 1 does not hash to its own h
+FAIL  entry 1: the signature does not verify over these bytes
+ledger: FAIL, 2 problem(s)
+exit=1

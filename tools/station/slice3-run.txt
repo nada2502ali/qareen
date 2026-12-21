@@ -1,0 +1,63 @@
+S3: the bundle a device exports, the reader that refuses what does not match it,
+and the package a third party verifies. Every line below is the real CLI and the
+exit status a script sees.
+
++ python3 -m qareen_station keygen --out /tmp/s3/keys
+wrote /tmp/s3/keys/station.key.pem (encrypted, 0600) and /tmp/s3/keys/station.pub.pem
+key fingerprint 283dc012530c14081bcf1680c1857ab7e3e4a71f6f3aefade76419da16619fe1
+this fingerprint is the trust anchor: a verifier needs it out of band, not from the package it is checking.
++ python3 -m qareen_station fixture /tmp/s3/root --records 3 --device QR-0A1B2C --bundle /tmp/s3/case.qcase
+wrote /tmp/s3/root/cases/CASE-9001, 3 records, head 000d04c8445ec8d2591925ae6ed5d7bb7a72f9081c03a28105d9c6536ed0e3d3
+wrote /tmp/s3/case.qcase (QEXP v2, a fixture standing in for the device's export)
++ python3 -m qareen_station verify /tmp/s3/case.qcase
++ echo 'verify bundle exit 0'
+verify bundle exit 0
++ grep -E '^verdict|C01' /tmp/s3/v1.txt
+  C01  the container is intact and its manifest matches its files PASS   QEXP v2, 9 file(s), 3 records
+verdict: PASS - no check failed, 12 ran, 8 not run
++ python3 -m qareen_station checkpoint /tmp/s3/root --key /tmp/s3/keys/station.key.pem --ledger /tmp/s3/ledger.jsonl --pub /tmp/s3/keys/station.pub.pem --taken-unix 1767226000
+countersigned CASE-9001 at 3 records, head 000d04c8445ec8d2...
+receipt  /tmp/s3/root/receipts/CASE-9001-3-000d04c8445ec8d2.receipt.json
+ledger   /tmp/s3/ledger.jsonl, entry 1, h ea8eadbea00a2c28...
+station  283dc012530c14081bcf1680c1857ab7e3e4a71f6f3aefade76419da16619fe1
+this receipt records 9 check(s) that did not run: C01, C13, C14, C15, C16, C17, C18, C19, C20
++ python3 -m qareen_station package /tmp/s3/case.qcase --ledger /tmp/s3/ledger.jsonl --pub /tmp/s3/keys/station.pub.pem --out /tmp/s3/case.qpkg
+package  /tmp/s3/case.qpkg
+case     CASE-9001, device QR-0A1B2C, 1 receipt(s), 3 records at the newest
+station  283dc012530c14081bcf1680c1857ab7e3e4a71f6f3aefade76419da16619fe1
+a verifier must already hold that fingerprint; the command it runs is
+  qareen-station verify /tmp/s3/case.qpkg --expect-fingerprint 283dc012530c14081bcf1680c1857ab7e3e4a71f6f3aefade76419da16619fe1
++ python3 -m qareen_station verify /tmp/s3/case.qpkg
+refusing to verify a package without the station fingerprint.
+The key inside the package cannot vouch for itself: a package that verifies on its
+own proves only that it is self-consistent. Get the fingerprint out of band (the
+station prints it at keygen, and it belongs on the provisioning record), then run
+again with --expect-fingerprint <hex>.
++ echo 'package without the fingerprint: exit 2'
+package without the fingerprint: exit 2
+++ python3 -c '
+import sys;sys.path.insert(0,'\''.'\'')
+from qareen_station import keys
+print(keys.fingerprint(keys.load_public('\''/tmp/s3/keys/station.pub.pem'\'')))'
++ FP=283dc012530c14081bcf1680c1857ab7e3e4a71f6f3aefade76419da16619fe1
++ python3 -m qareen_station verify /tmp/s3/case.qpkg --expect-fingerprint 283dc012530c14081bcf1680c1857ab7e3e4a71f6f3aefade76419da16619fe1
++ echo 'package with the fingerprint: exit 0'
+package with the fingerprint: exit 0
++ grep -E '^verdict|C01|C17|C18|C20' /tmp/s3/v2.txt
+  C01  the container is intact and its manifest matches its files PASS   package v2, 3 member(s) hashed, QEXP v2, 9 file(s), 3 records
+  C17  the station receipt verifies and its count, head and digest match PASS   3 records, receipt taken 2026-01-01T00:06:40Z
+  C18  no receipt records a longer or different case for this device PASS   1 receipt(s) for this device, none longer
+  C20  the station key is the fingerprint the recipient holds     PASS   283dc012530c1408...
+verdict: PASS - no check failed, 16 ran, 4 not run
++ python3 -m qareen_station verify /tmp/s3/case.qpkg --expect-fingerprint 0000000000000000000000000000000000000000000000000000000000000000
++ echo 'package against another fingerprint: exit 1'
+package against another fingerprint: exit 1
++ grep -E '^verdict|C20' /tmp/s3/v3.txt
+  C20  the station key is the fingerprint the recipient holds     FAIL   the input is signed by 283dc012530c1408, the recipient holds 0000000000000000
+verdict: FAIL - 1 check(s) failed, 16 ran, 4 not run
+
+the suite
+
+  the chain against the firmware's own hb_chain.c
+    ok    hb_chain.c and the station agree on the head
+  96 passed, 0 failed
