@@ -5,23 +5,47 @@ checkpoints of a case and keeps the ledger, and turns a case into a package a
 third party can verify. It is a separate codebase from the firmware and does not
 build, link or modify anything in it.
 
-Status: slices 1, 2 and 3. `verify` runs over a case directory and reports every
-check, including the ones it could not run and why. `checkpoint` countersigns a
-case into a hash-chained ledger, which is what catches a case rolled back to an
-older consistent state where the device cannot see it. The device's own signature
-(C14, C15) needs the device key and is S4; packages are S3; revocation is S4. See
-`docs/VERIFY.md` for the algorithm, the exact bytes, the receipt and ledger
-formats, and test vectors, and `docs/BUNDLE.md` for the export bundle.
+Status: slices 1 to 4, reviewed on 2026-12-21 and fixed against the review. `verify`
+runs over a case directory, a `.qcase` bundle or a package, and reports every check
+including the ones it could not run and why. `checkpoint` countersigns a case into a
+hash-chained ledger, which is what catches a case rolled back to an older consistent
+state where the device cannot see it. `provision`, `device-cert`, `revoke` and
+`revocations export` are the identity half. See `docs/VERIFY.md` for the algorithm,
+the exact bytes, the receipt and ledger formats and test vectors, `docs/BUNDLE.md`
+for the export bundle, `docs/PROVISIONING.md` for the certificate, the provisioning
+record and revocation, and `docs/VERIFIER.md` for the person on the other side of a
+case.
 
 ## Use
 
-    python3 -m qareen_station verify /path/to/case-root
-    python3 -m qareen_station fixture /tmp/case --records 5
+    python3 -m qareen_station keygen --out keys/                   # the station key
+    python3 -m qareen_station fixture /tmp/case --records 5         # a case to test with
+    python3 -m qareen_station verify /path/to/case-root             # a case directory
     python3 -m qareen_station verify case.qcase                     # a device's export
-    python3 -m qareen_station package case.qcase --ledger L --pub station.pub.pem \
+    python3 -m qareen_station checkpoint /path --key keys/station.key.pem \
+        --ledger ledger.jsonl --pub keys/station.pub.pem            # countersign a case
+    python3 -m qareen_station ledger verify --ledger ledger.jsonl \
+        --pub keys/station.pub.pem                                  # check the chain
+    python3 -m qareen_station ledger list --ledger ledger.jsonl
+    python3 -m qareen_station provision --new-challenge ch.bin      # a provisioning ceremony
+    python3 -m qareen_station device-cert --record rec.json --key keys/station.key.pem \
+        --out cert.json                                             # the certificate a verifier holds
+    python3 -m qareen_station revoke --serial QR-0A1B2C --at-unix 1767224000 \
+        --key keys/station.key.pem --ledger ledger.jsonl            # revoke from a date
+    python3 -m qareen_station revocations export --ledger ledger.jsonl \
+        --key keys/station.key.pem --out revocations.json           # the signed list
+    python3 -m qareen_station package case.qcase --ledger L --pub keys/station.pub.pem \
         --out case.qpkg
     python3 -m qareen_station verify case.qpkg --expect-fingerprint <64 hex>
+    python3 -m qareen_station device-keygen --out dev/              # a fixture checkpoint key
     python3 tests/run_tests.py
+
+## The suite's number depends on one environment variable
+
+`QAREEN_FW_SRC` names a firmware checkout. With it, the suite compiles the tree's own
+`hb_ckpt.c` and `hb_chain.c` and checks the station against them: **161 passed**. Without
+it those two cross-checks skip and say so: **150 passed**. Quote the number with the
+variable, or the skip is invisible.
 
 `verify` alone needs nothing beyond the Python standard library, which is
 deliberate: a verifier a third party cannot run is not a verifier. `keygen` and
@@ -29,14 +53,15 @@ deliberate: a verifier a third party cannot run is not a verifier. `keygen` and
 
 ## The suite's number, and what it depends on
 
-    python3 tests/run_tests.py                               # 127 passed, 1 skipped
-    QAREEN_FW_SRC=/path/to/qareen python3 tests/run_tests.py # 128 passed, 0 skipped
+    python3 tests/run_tests.py                               # 150 passed, 0 failed
+    QAREEN_FW_SRC=/path/to/qareen python3 tests/run_tests.py # 161 passed, 0 failed
 
-128 is the number to quote only with a firmware checkout named. Without one the
-suite prints 127 and one skip, and the skip is `tests/chain_xcheck.c`: it compiles
+161 is the number to quote only with a firmware checkout named. Without one the
+suite prints 150 and the cross-checks skip, and they are `tests/ckpt_xcheck.c` and
+`tests/chain_xcheck.c`: the first compiles `hb_ckpt.c` and the second
 `components/qareen/src/core/hb_chain.c` out of that checkout and feeds it the same
-records the Python side hashes, so it can say the station and the firmware agree on
-a head rather than that the station agrees with itself. A copy of the chain code in
+records the Python side hashes, so they can say the station and the firmware agree
+rather than that the station agrees with itself. A copy of the chain code in
 this directory would be a second owner of the rule the cross-check exists to compare
 against, which is why the test is skipped rather than the code duplicated. The default
 path is `/tmp/q/qareen`; set `QAREEN_FW_SRC` to wherever the tree is.
@@ -52,9 +77,14 @@ path is `/tmp/q/qareen`; set `QAREEN_FW_SRC` to wherever the tree is.
     qareen_station/checks.py     the checks, one verdict each
     qareen_station/report.py     the report a person reads and the one a machine reads
     qareen_station/fixtures.py   build a case in the device's layout, for testing
-    qareen_station/cli.py        verify, fixture
+    qareen_station/bundle.py     the QEXP v2 export bundle, and its refusals
+    qareen_station/package.py    the one file a stranger verifies, and the fingerprint rule
+    qareen_station/qrck1.py      the firmware's QRCK v1 checkpoint, read and written
+    qareen_station/identity.py   the provisioning record, the certificate, revocation
+    qareen_station/cli.py        the eleven commands
     tests/run_tests.py           a valid case passes, and every way a case can be
                                  wrong is caught by the check that names it
+    tests/ckpt_xcheck.c          compiles the firmware's own hb_ckpt.c and compares
     tests/chain_xcheck.c         compiles the firmware's own hb_chain.c and compares
     docs/VERIFY.md               the spec, the bytes, the vectors, the checks
     docs/BUNDLE.md               the export bundle and the firmware change it needs
@@ -76,16 +106,15 @@ where each one actually stands, so nobody reads the list above and assumes more:
 | Key custody | **not implemented** as a custody mechanism: the station key is an encrypted file with a passphrase, not a hardware-protected key, and the station-side custody path is still unchosen. |
 | Provisioning records | implemented: `provision`, `device-cert`, challenge and response, a record without a proven signature refused. |
 | Evidence verification | implemented: `verify` over a case directory, a `.qcase` bundle or a package, twenty checks, plus `checkpoint` and the hash-chained ledger. |
-| Revocation | implemented as a record and a signed list: `revoke`, `revocations export`, and the check that separates records before a revocation from records after it. |
+| Revocation | implemented as a signed record and a signed list: `revoke` signs the entry when it is written, `revocations export` verifies the ledger before it signs a list, and C19 separates records before a revocation from records after it. |
 
 So it is three of five, and the two missing are the two the original README put
 first: token signing and key custody. A station that does not sign tokens is not
 yet the thing the device's authorisation model assumes exists.
 
-The status line further up says slices 1 to 3 because that is what it said when it
-was written; the code here goes through slice 4. It was left as it was rather than
-edited, because this directory is a reconstruction and the point of a
-reconstruction is that it can be checked against the original.
+The status line says slices 1 to 4: it said 1 to 3 when the code was written and was
+corrected at review, because a status line a reader meets before the table is not a
+place to leave a stale claim.
 
 The original text of this README, which described an empty reserved directory, is in
 this repository's history on `main`.

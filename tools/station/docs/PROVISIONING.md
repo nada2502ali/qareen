@@ -204,31 +204,39 @@ bundle reader does.
 3. Whether the device can report its key id and protection bits. The design
    document's step 4 needs it and the tree does not do it.
 
-## 8. The checkpoint file: QRCK1
+## 8. The checkpoint file: QRCK version 1
 
-Little endian, written by the device to `cases/<case>/chain.sig`:
+The format is the firmware's. `components/qareen/src/core/hb_ckpt.h` defines it and
+`hb_ckpt_parse` reads it, so the station writes that layout and nothing of its own.
+Little endian:
 
-    0..4    "QRCK1"
-    5       version, 1
-    6..9    key id, u32
-    10..13  algorithm, u32        1 = rsa-pss-sha256, 2 = ecdsa-p256-sha256
-    14..17  signature length, u32
-    18..    signature
-    ..      head, 32 bytes
+    0   magic             4   "QRCK"
+    4   version           1   1
+    5   key id            4   the id of the key the station signed with
+    9   algorithm         1   1 = RSA-3072 with SHA-256
+    10  signature length  2   384 for algorithm 1
+    12  head             32   SHA-256 of the chain head
+    44  signature         n   the station's signature over bytes 0..43
 
-What is signed is the 32-byte head and nothing else: a verifier holding the head from
-the chain state and the device's public key checks it in one step, and a file whose
-head disagrees with the chain state is a mismatch between two things the device
-wrote, which is a finding on its own.
+The signature covers bytes 0 through 43 inclusive, which is everything before the
+signature field.
 
-The tree at head reads a different shape: four bytes of key id, then the signature,
-with no magic and no head (`hb_evidence.c:849-862`, calling
-`hb_evidence_head_verify(s_chain.head, sig, siglen, key_id)`). **That is a firmware
-change this format requires**, and the station refuses the old shape by name rather
-than reading it as a QRCK1 whose magic is missing:
+**What went wrong before this.** The station wrote a layout of its own: a five-byte
+magic `QRCK1`, a u32 algorithm, a u32 signature length, and a signature over the head
+alone. Measured by the review, both directions: the device's parser called the
+station's file version 49 - the ASCII `1` of `QRCK1` - and the station called the
+device's file `b'QRCK\x01', not b'QRCK1'`. Every C14/C15 pass in the suite was over a
+blob the station wrote for itself, which is the failure a suite with both ends in one
+process cannot see.
 
-    bytes 0-4: the checkpoint has no QRCK1 magic. It reads as the pre-QRCK1 shape
-    (a 4-byte key id, here 2, then the signature), which this reader refuses by name
+**The test is the other end.** `tests/ckpt_xcheck.c` compiles the firmware's own
+`hb_ckpt_parse` from `QAREEN_FW_SRC` and runs it over a checkpoint the station wrote,
+and lays a blob out to `hb_ckpt.h` for the station to parse. The old layout is kept in
+the suite as a fixture and asserted to come back `bad_version` with `version 49`.
+
+**Who signs it.** The key that wrote the checkpoint, which for QRCK v1 is the
+station's RSA-3072 checkpoint key, not the device's. C15 verifies under `--ckpt-pub`
+and reports not run without it.
 
 ## 9. What S4 shipped
 

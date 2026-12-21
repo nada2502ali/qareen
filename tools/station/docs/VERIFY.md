@@ -210,13 +210,14 @@ everything.
 | C11 | the records on the card are exactly the records the chain covers |
 | C12 | a record that says when it was taken is not lying about its clock |
 | C13 | the label is bound to a key by a certificate, and the certificate and the case name the same device |
-| C14 | the device stated a head in QRCK1, and it is the head the chain state holds |
-| C15 | the head was signed by the key the certificate binds to that device |
+| C14 | the checkpoint parses as the firmware's QRCK version 1, and its head is the head the chain state holds |
+| C15 | the checkpoint's signature verifies under the checkpoint key (--ckpt-pub), over bytes 0..43 |
 | C16 | a whole-chain replacement is detectable, not only a tail truncation (runs with a receipt) |
 | C17 | the station saw this exact case, at this length, with this head (runs with a receipt and the station key) |
 | C18 | a case rolled back to an older consistent state is visible where the device cannot see it (Q212; runs with the ledger) |
 | C19 | a revoked device's later records stop being accepted, by name, and its earlier ones are not disowned |
 | C20 | the station key is the fingerprint the recipient holds, not a key the input chose for itself |
+| C21 | the key block recorded at provisioning is present, well formed, and the one the certificate carries |
 
 C14 runs whenever the device wrote a checkpoint. C13, C15 and C19 need the device
 certificate and the revocation list (--device-cert, --revocations); without them they
