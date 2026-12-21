@@ -14,6 +14,9 @@ static size_t s_len;
 static uint32_t s_per_rule[HB_RULE_COUNT];
 static uint32_t s_total;
 static uint32_t s_dropped;
+/* The window the dropped detail covered. A count alone says "something was lost"; the range says when, which is the
+ * difference between a summary and a silence. Both are the caller's timestamps, the same unit the ring stores. */
+static uint32_t s_drop_first_ms, s_drop_last_ms;
 
 void hb_findings_reset(void)
 {
@@ -21,6 +24,7 @@ void hb_findings_reset(void)
     memset(s_per_rule, 0, sizeof s_per_rule);
     s_head = s_len = 0;
     s_total = s_dropped = 0;
+    s_drop_first_ms = s_drop_last_ms = 0;
 }
 
 bool hb_findings_add(const hb_finding_t *f, uint32_t ts_ms)
@@ -35,6 +39,9 @@ bool hb_findings_add(const hb_finding_t *f, uint32_t ts_ms)
     if (s_len == HB_FINDINGS_RING) {
         /* The next write lands on the oldest entry, which is what makes room: the head does not move first, or the
          * ring would skip a slot and lose the newest finding instead of the oldest. */
+        const entry_t *old = &s_ring[s_head];
+        if (s_dropped == 0) s_drop_first_ms = old->ts_ms;
+        s_drop_last_ms = old->ts_ms;
         s_dropped++;
         kept = false;
         s_len--;
@@ -53,6 +60,14 @@ uint32_t hb_findings_count_rule(hb_rule_t r)
 }
 
 uint32_t hb_findings_total(void) { return s_total; }
+bool hb_findings_dropped_range(uint32_t *first_ms, uint32_t *last_ms)
+{
+    if (s_dropped == 0) return false;
+    if (first_ms) *first_ms = s_drop_first_ms;
+    if (last_ms) *last_ms = s_drop_last_ms;
+    return true;
+}
+
 uint32_t hb_findings_dropped(void) { return s_dropped; }
 
 size_t hb_findings_list(hb_finding_t *out, size_t max)

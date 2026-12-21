@@ -293,9 +293,16 @@ static void refresh(void)
         }
         if (hb_findings_dropped()) {
             char note[128];
-            snprintf(note, sizeof note,
-                     "Detail for %lu finding(s) was dropped to keep the store small; the counts above are exact.",
-                     (unsigned long)hb_findings_dropped());
+            uint32_t first = 0, last = 0;
+            if (hb_findings_dropped_range(&first, &last))
+                snprintf(note, sizeof note,
+                         "Detail for %lu finding(s), %lu s to %lu s of uptime, was dropped; the counts are exact.",
+                         (unsigned long)hb_findings_dropped(),
+                         (unsigned long)(first / 1000u), (unsigned long)(last / 1000u));
+            else
+                snprintf(note, sizeof note,
+                         "Detail for %lu finding(s) was dropped to keep the store small; the counts above are exact.",
+                         (unsigned long)hb_findings_dropped());
             dnote(s_list, note, HB_C_TXT2);
         }
     }

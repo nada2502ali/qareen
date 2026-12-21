@@ -111,6 +111,10 @@ size_t hb_detect_baseline_list(hb_baseline_entry_t *out, size_t max);
 // is zero most of the time: findings fire on a transition, not on every frame.
 size_t hb_detect_feed(const hb_frame_t *f, hb_finding_t *out, size_t max);
 
+/* The deauth severity for one BSSID, decayed to now_ms: the same number the R1 rule compares against, so a page
+ * that draws it cannot disagree with the rule that fired. HB_SEV_NONE for a BSSID no deauth has been seen from. */
+hb_sev_t hb_detect_deauth_sev(const uint8_t bssid[6], uint32_t now_ms);
+
 // Parse one frame exactly as the radio hands it over and feed the rules. This is
 // the shipped path: the promiscuous callback calls it, so the rules the host
 // suite tests are the rules that run on the device. Before it existed the engine

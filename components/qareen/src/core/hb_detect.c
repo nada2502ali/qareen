@@ -21,6 +21,20 @@
 #define N_PROBE_ALERT 100u
 #define W_TWIN_MS     W_BEACON_MS   // one window for the SSID table and the twin rules
 
+/* How a deauth severity comes back down (Q-logic: the ladder only went up, so a second attack on the same BSSID
+ * was silent for the rest of the boot).
+ *
+ * The severity decays one step per quiet DEAUTH_DECAY_QUIET_MS, measured on the device's own clock - the frame
+ * timestamps the burst counter already uses - and not on a render or a tick: a window that only advances when a
+ * frame draws is not a clock. Two steps from ALERT to none, so a BSSID that went quiet for 20 s is a BSSID with
+ * nothing outstanding, and its next burst is a new finding rather than a suppressed one.
+ *
+ * Why decay rather than a re-arm: the rule and the page's live severity read this one number. A second value
+ * that said "re-armed" would let the record disagree with itself about how bad it is now. */
+#define DEAUTH_DECAY_QUIET_MS  10000u   /* one quiet window per step, the same window the burst counts in */
+#define DEAUTH_DECAY_STEP      1u       /* steps lost per quiet window */
+#define DEAUTH_DECAY_TO_BASELINE 2u     /* ALERT -> WATCH -> none: 20 s of quiet from ALERT, 10 s from WATCH */
+
 #define MAX_BSS     24
 #define MAX_SSID    64
 #define MAX_EVENTS  256
@@ -233,6 +247,32 @@ static bool mac_randomised(const uint8_t mac[6])
 
 static bool mac_eq(const uint8_t a[6], const uint8_t b[6]) { return memcmp(a, b, 6) == 0; }
 
+/* One severity step down per quiet window. The subtraction is unsigned and defined across the wrap, like the burst
+ * window above, so a wrapped clock decays rather than pinning a BSSID at ALERT for the next 49 days. */
+static hb_sev_t deauth_decay(hb_sev_t sev, uint32_t quiet_ms)
+{
+    if (sev == HB_SEV_NONE) return HB_SEV_NONE;
+    const uint32_t steps = (quiet_ms / DEAUTH_DECAY_QUIET_MS) * DEAUTH_DECAY_STEP;
+    if (steps >= (uint32_t)sev) return HB_SEV_NONE;
+    return (hb_sev_t)((uint32_t)sev - steps);
+}
+
+/* The record for one BSSID, if it has one. Read-only: the getter below must not create a slot for a network the
+ * radio has never heard a deauth from. */
+static const deauth_bss_t *deauth_bssid_find(const uint8_t bssid[6])
+{
+    for (size_t i = 0; i < MAX_BSS; i++)
+        if (s_dbss[i].n && mac_eq(s_dbss[i].bssid, bssid)) return &s_dbss[i];
+    return NULL;
+}
+
+hb_sev_t hb_detect_deauth_sev(const uint8_t bssid[6], uint32_t now_ms)
+{
+    const deauth_bss_t *b = deauth_bssid_find(bssid);
+    if (b == NULL) return HB_SEV_NONE;
+    return deauth_decay(b->sev, (uint32_t)(now_ms - b->ts));
+}
+
 static void copy_ssid(char *dst, const hb_frame_t *f)
 {
     size_t l = f->ssid_len > 32 ? 32 : f->ssid_len;
@@ -280,10 +320,15 @@ static size_t rule_deauth(const hb_frame_t *f, hb_finding_t *out, size_t max)
         if (k == ncodes && ncodes < 16) { codes[ncodes] = x->reason; cn[ncodes] = 1; ncodes++; }
     }
 
+    /* The ladder is not a ratchet: a BSSID that has been quiet loses a step per quiet window, so the second
+     * attack on the same network is a second finding. The value compared below is the decayed one, and
+     * hb_detect_deauth_sev() answers with the same number, so the rule and the page cannot disagree. */
+    if (b->ts != 0 && (uint32_t)(now - b->ts) >= DEAUTH_DECAY_QUIET_MS)
+        b->sev = deauth_decay(b->sev, (uint32_t)(now - b->ts));
     hb_sev_t sev = n >= N_DEAUTH_ALERT ? HB_SEV_ALERT : (n >= N_DEAUTH_WATCH ? HB_SEV_WATCH : HB_SEV_NONE);
-    if (sev <= b->sev) { b->n = n; return 0; }   // fire on the way up only
+    if (sev <= b->sev) { b->n = n; b->ts = now; return 0; }   // fire on the way up only
 
-    b->sev = sev; b->n = n;
+    b->sev = sev; b->n = n; b->ts = now;
     hb_finding_t *o = &out[0];
     memset(o, 0, sizeof(*o));
     o->rule = HB_RULE_DEAUTH;

@@ -89,6 +89,56 @@ int main(void)
     }
     CHECK(alerts == 1, "R1: fires once, not on every frame past the threshold");
 
+    // --- R1 decay: a quiet BSSID can report a second attack ------------------
+    /* The ladder used to be a ratchet: once a BSSID reached ALERT, nothing brought it down, so a second attack on
+     * the same network was counted and reported nowhere. The severity now loses a step per quiet 10 s window, and
+     * the rule compares the decayed value - which is also what hb_detect_deauth_sev() answers, so a page drawing
+     * it cannot disagree with the rule that fired. */
+    {
+        const uint8_t x[6] = { 0x10, 0x10, 0x10, 0x10, 0x10, 1 };   /* the BSSID frame() builds */
+        hb_detect_reset();
+        for (int i = 0; i < 20; i++) {
+            frame(&f, HB_FR_DEAUTH, "", HB_SEC_WPA2, 0, 0, HB_PMF_NONE, 1, 6, 100000u + (uint32_t)i * 100u);
+            f.reason = 7;
+            n = hb_detect_feed(&f, out, 8);
+        }
+        CHECK(hb_detect_deauth_sev(x, 102000u) == HB_SEV_ALERT, "R1 decay: a fresh burst leaves X at ALERT");
+        CHECK(hb_detect_deauth_sev(x, 102000u + 10000u) == HB_SEV_WATCH,
+              "R1 decay: one quiet window drops ALERT to WATCH");
+        CHECK(hb_detect_deauth_sev(x, 102000u + 20000u) == HB_SEV_NONE,
+              "R1 decay: two quiet windows return X to baseline");
+        CHECK(hb_detect_deauth_sev(x, 102000u + 20000u + 3600000u) == HB_SEV_NONE,
+              "R1 decay: a long quiet stays at baseline rather than wrapping back up");
+        /* The twenty-minute case: a larger burst after the quiet is a second finding, not a silent count. */
+        const uint32_t t0 = 102000u + 20u * 60u * 1000u;
+        size_t second = 0;
+        for (int i = 0; i < 25; i++) {
+            frame(&f, HB_FR_DEAUTH, "", HB_SEC_WPA2, 0, 0, HB_PMF_NONE, 1, 6, t0 + (uint32_t)i * 100u);
+            f.reason = 7;
+            n = hb_detect_feed(&f, out, 8);
+            for (size_t k = 0; k < n; k++)
+                if (out[k].rule == HB_RULE_DEAUTH && out[k].sev == HB_SEV_ALERT) second++;
+        }
+        CHECK(second == 1, "R1 decay: a second burst twenty minutes later is a second finding");
+        /* And a small burst after the quiet is a fresh WATCH rather than a suppressed one. */
+        hb_detect_reset();
+        for (int i = 0; i < 20; i++) {
+            frame(&f, HB_FR_DEAUTH, "", HB_SEC_WPA2, 0, 0, HB_PMF_NONE, 1, 6, 200000u + (uint32_t)i * 100u);
+            f.reason = 7;
+            n = hb_detect_feed(&f, out, 8);
+        }
+        const uint32_t t1 = 202000u + 20000u;
+        size_t watches = 0;
+        for (int i = 0; i < 6; i++) {
+            frame(&f, HB_FR_DEAUTH, "", HB_SEC_WPA2, 0, 0, HB_PMF_NONE, 1, 6, t1 + (uint32_t)i * 100u);
+            f.reason = 7;
+            n = hb_detect_feed(&f, out, 8);
+            for (size_t k = 0; k < n; k++)
+                if (out[k].rule == HB_RULE_DEAUTH && out[k].sev == HB_SEV_WATCH) watches++;
+        }
+        CHECK(watches == 1, "R1 decay: a small burst after the quiet is a fresh WATCH, not a suppressed one");
+    }
+
     // Window expiry: the burst ages out, a single frame later must not fire.
     frame(&f, HB_FR_DEAUTH, "", HB_SEC_WPA2, 0, 0, HB_PMF_NONE, 1, 6, 30000u);
     n = hb_detect_feed(&f, out, 8);

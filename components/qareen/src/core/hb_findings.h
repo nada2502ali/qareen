@@ -32,6 +32,11 @@ uint32_t hb_findings_total(void);
 /* Findings whose detail the ring could not keep. */
 uint32_t hb_findings_dropped(void);
 
+/* The window those dropped findings covered, in the timestamps the caller passed. False when nothing was dropped.
+ * A page that says "N dropped" without the window tells a person something was lost and not when, which is the
+ * quieter version of the same silence the ring exists to avoid. */
+bool hb_findings_dropped_range(uint32_t *first_ms, uint32_t *last_ms);
+
 /* Newest first. A short buffer lists what fits; it is not an error and it does not overrun. */
 size_t hb_findings_list(hb_finding_t *out, size_t max);
 

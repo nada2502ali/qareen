@@ -61,6 +61,13 @@ int main(void)
     }
     check("the count is exact past the ring", hb_findings_count_rule(HB_RULE_DEAUTH) == HB_FINDINGS_RING + 5);
     check("the drops are counted", hb_findings_dropped() == 5);
+    /* The drop is summarised, not silenced: the count plus the window it covered. Without the range a page can say
+     * that something was lost and not when, which is the quiet version of dropping it. */
+    {
+        uint32_t first = 0, last = 0;
+        const bool have = hb_findings_dropped_range(&first, &last);
+        check("a drop carries the window it covered", have && first == 0 && last == 4);
+    }
     hb_finding_t listed[HB_FINDINGS_RING + 4];
     const size_t n = hb_findings_list(listed, sizeof listed / sizeof listed[0]);
     check("the ring holds only what it can", n == HB_FINDINGS_RING);
