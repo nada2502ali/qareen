@@ -7,14 +7,15 @@ release notes are published for this version" while the release carried six. Not
 now: site/notes/<version>.md, one per release, and the release's own copy of them is whatever
 that file says.
 
-    python3 site/release_notes.py 0.6.1     print the notes as a JSON list
+    python3 host/tests/release_notes.py 0.6.1   print the notes as a JSON list
     from release_notes import load          load("0.6.1") -> list[str] (empty when no file)
 """
 import json
 import pathlib
 import sys
 
-NOTES = pathlib.Path(__file__).resolve().parent / "notes"
+# The notes live with the site they are published on; this reader lives with the build tools.
+NOTES = pathlib.Path(__file__).resolve().parents[2] / "site" / "notes"
 
 
 def load(version, notes_dir=None):

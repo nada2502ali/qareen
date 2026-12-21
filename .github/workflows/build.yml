@@ -204,7 +204,7 @@ jobs:
           # notes are written, and the release publishes what that file says. A version with no file gets
           # an empty list and a body that says so - the page and the release page both then say the truth
           # instead of printing the previous release's paragraphs under a new number.
-          sys.path.insert(0, "site")
+          sys.path.insert(0, "host/tests")
           import release_notes
           notes = release_notes.load(ver)
           if notes:
