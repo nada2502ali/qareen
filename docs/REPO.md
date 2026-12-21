@@ -48,6 +48,24 @@ list here so a pin can be re-checked without reading the code.
   BL 38, RST 33, DC 34, MOSI 35, SCK 36, CS 37; SD 12/14/40/39; keyboard 74HC138
   Y7-Y0 = 7, 6, 5, 4, 3, 15, 13 and A2-A0 = 11, 9, 8; speaker I2S 41/42/43; IR 44.
 
+## A document that looks right is not evidence
+
+The pin maps above were re-checked on 2026-12-21 by opening the vendor's own page for each board. That pass found a
+trap worth writing down, because the next person will hit it too: two M5Stack boards carry almost the same name.
+`docs.m5stack.com/en/core/Cardputer` is the Cardputer - ST7789V2, 240x135, display pins G38 G33 G34 G35 G36 G37.
+`docs.m5stack.com/en/core/Cardputer-Adv` is a different board with a different display row (G8 G9 G41 G46 G43 G42). Both
+pages are laid out identically, both are titled as a Cardputer, and both carry a table that reads as authoritative.
+
+What caught it was not the page and not the prose: it was that the second source disagreed. The manifest had the
+Cardputer's row from the Cardputer page; the Advanced page's row did not match it. A document that looks right cannot
+be told from one that is right by reading it. The only way to tell is a second source that disagrees, and when two
+sources disagree the disagreement is the finding to report, not a discrepancy to smooth over by picking the tidier one.
+
+The same rule decides what a table does with a field it cannot source. `panel_controller` and `psram_mb` are absent
+from the board manifest for every board whose vendor page does not state them, and `docs/BOARD-TABLE.md` prints that
+absence as a word rather than a blank. An absent field is a fact the table states; a plausible number with no citation
+behind it is not a field, and the next reader has no way to tell the two apart once the citation is missing.
+
 ## Deploy key
 
 Status: not created yet. The approved route is a repository-scoped SSH deploy
