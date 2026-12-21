@@ -106,6 +106,12 @@ def _ctx(args):
         ctx.ckpt_pub = keys.load_public(args.ckpt_pub)
     if getattr(args, "receipt", None):
         ctx.receipt = receipt_mod.load(args.receipt)
+    prov = getattr(args, "provision", "")
+    if prov:
+        ctx.provision = identity.load(prov)
+        if ctx.pub is not None:
+            ctx.provision_problem = identity.check(ctx.provision, ctx.pub,
+                                                   identity.KIND_PROVISION)
     cert = getattr(args, "device_cert", "")
     if cert:
         ctx.device_cert = identity.load(cert)
@@ -132,6 +138,8 @@ def main(argv=None):
     v.add_argument("--ledger", default="", help="the station's ledger, to check receipts against")
     v.add_argument("--pub", default="", help="the station's public key")
     v.add_argument("--receipt", default="", help="a single receipt travelling with the case")
+    v.add_argument("--provision", default="",
+                   help="the provisioning record for this unit, to check against the certificate")
     v.add_argument("--ckpt-pub", default="",
                    help="the station's RSA-3072 checkpoint key, to check the head signature")
     v.add_argument("--device-cert", default="", help="the certificate binding the label to a key")
@@ -173,7 +181,8 @@ def main(argv=None):
     pv.add_argument("--algorithm", default="rsa-pss-sha256")
     pv.add_argument("--challenge-file", default="")
     pv.add_argument("--challenge-sig-file", default="")
-    pv.add_argument("--readback-sha256", default="")
+    pv.add_argument("--readback-sha256", default="",
+                    help="sha256 of the key block the device reported back; required")
     pv.add_argument("--key", default="", help="the station's private key")
     pv.add_argument("--ledger", default="")
     pv.add_argument("--out", default="", help="where to write the provisioning record")
@@ -270,6 +279,15 @@ def main(argv=None):
             sys.stderr.write("provision needs --serial --device-pub --challenge-file "
                              "--challenge-sig-file --key --out\n")
             return 2
+        if not args.readback_sha256:
+            sys.stderr.write("refusing to write a provisioning record with no readback: the record "
+                             "is what binds a key to a unit, and a record that does not say what "
+                             "the device reported about its own key block binds nothing\n")
+            return 1
+        rb = args.readback_sha256.strip().lower()
+        if len(rb) != 64 or any(ch not in "0123456789abcdef" for ch in rb):
+            sys.stderr.write("--readback-sha256 takes 64 hex characters, not %r\n" % args.readback_sha256)
+            return 1
         key = keys.load_private(args.key, _passphrase(args))
         pub = keys.load_public(args.device_pub)
         challenge = open(args.challenge_file, "rb").read()

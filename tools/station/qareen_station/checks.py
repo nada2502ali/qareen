@@ -54,6 +54,8 @@ class Ctx:
     device_cert_problem: str = ""
     revocations: dict = None
     revocations_problem: str = ""
+    provision: dict = None
+    provision_problem: str = ""
     ckpt_pub: object = None
     ckpt_pub_path: str = ""
     receipts: list = field(default_factory=list)
@@ -646,10 +648,42 @@ def c20_trust_anchor(case, ctx=None):
     return Check("C20", title, PASS, got[:16] + "...", proves)
 
 
+def c21_key_block(case, ctx=None):
+    title = "the key block the station recorded is the one this unit was bound with"
+    proves = ("the certificate says which key block was read back at provisioning, so a unit "
+              "cannot be bound to a key without one")
+    ctx = ctx or Ctx()
+    if ctx.device_cert is None:
+        return Check("C21", title, SKIP,
+                     "no device certificate in the input, so there is no binding to read the "
+                     "readback out of", proves)
+    if ctx.device_cert_problem:
+        return Check("C21", title, SKIP, "the certificate does not verify (see C13)", proves)
+    rb = (ctx.device_cert.get("message") or {}).get("efuse_readback_sha256")
+    if not rb:
+        return Check("C21", title, FAIL,
+                     "the certificate records no readback: nothing in it says what the device "
+                     "reported about its own key block, so the binding is a label and a key with "
+                     "nothing between them", proves)
+    if len(rb) != 64 or any(ch not in "0123456789abcdef" for ch in rb.lower()):
+        return Check("C21", title, FAIL, "the recorded readback is not a sha256: %r" % rb, proves)
+    if ctx.provision is not None:
+        if ctx.provision_problem:
+            return Check("C21", title, FAIL,
+                         "the provisioning record does not verify: %s" % ctx.provision_problem,
+                         proves)
+        rec_rb = (ctx.provision.get("message") or {}).get("efuse_readback_sha256")
+        if rec_rb != rb:
+            return Check("C21", title, FAIL,
+                         "the record says the key block hashed to %s and the certificate says %s"
+                         % (str(rec_rb)[:16], rb[:16]), proves)
+    return Check("C21", title, PASS, rb[:16] + "...", proves)
+
+
 CHECKS = (c01_package, c02_case_json, c03_index, c04_artifacts, c05_metadata, c06_chain,
           c07_count, c08_head, c09_state_location, c10_unlisted, c11_orphan_metadata,
           c12_fields, c13_device, c14_checkpoint, c15_checkpoint_sig, c16_genesis,
-          c17_receipt, c18_newest, c19_revoked, c20_trust_anchor)
+          c17_receipt, c18_newest, c19_revoked, c20_trust_anchor, c21_key_block)
 
 
 def verify(case, ctx=None) -> Report:

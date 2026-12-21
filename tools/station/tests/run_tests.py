@@ -67,8 +67,8 @@ def main():
         root = fresh(tmp)
         rep = run(root)
         check("verdict is PASS", rep.verdict() == "PASS", rep.verdict())
-        check("11 checks ran, 9 did not", len([c for c in rep.checks if c.status != SKIP]) == 11
-              and len(rep.not_run) == 9,
+        check("11 checks ran, 10 did not", len([c for c in rep.checks if c.status != SKIP]) == 11
+              and len(rep.not_run) == 10,
               "%d/%d" % (len(rep.checks) - len(rep.not_run), len(rep.not_run)))
         check("C01 says a directory has no container to check", status(rep, "C01") == SKIP)
         check("C06 passes", status(rep, "C06") == PASS)
@@ -491,6 +491,7 @@ def identity_and_revocation(tmp):
     code, out = cli("provision", "--serial", "QR-0A1B2C",
                     "--device-pub", os.path.join(dev, "device.pub.pem"),
                     "--key-id", "2", "--challenge-file", ch, "--challenge-sig-file", bad,
+                    "--readback-sha256", "ab" * 32,
                     "--key", skey, "--out", os.path.join(tmp, "never.json"),
                     "--issued-unix", "1767225000")
     check("a claim without a signature is refused", code == 1, str(code))
@@ -550,6 +551,40 @@ def identity_and_revocation(tmp):
     check("records before the revocation stay valid", line_status(out, "C19") == "PASS",
           line_status(out, "C19"))
     check("and the report says so", "predates it" in out, "")
+
+    print("  the key block the station recorded")
+    code, out = cli("verify", root, "--pub", pub, "--device-cert", cert, "--ckpt-pub", ckpt_pub)
+    check("C21 passes on the certificate's readback", line_status(out, "C21") == "PASS",
+          line_status(out, "C21"))
+    code, out = cli("verify", root, "--pub", pub, "--device-cert", cert,
+                    "--provision", rec, "--ckpt-pub", ckpt_pub)
+    check("C21 still passes when the record is supplied too", line_status(out, "C21") == "PASS")
+    other = os.path.join(tmp, "other-provision.json")
+    ch2 = os.path.join(tmp, "challenge2.bin")
+    cli("provision", "--new-challenge", ch2)
+    chb = open(ch2, "rb").read()
+    sig2 = os.path.join(tmp, "challenge2.sig")
+    open(sig2, "wb").write(dk.sign(chb, padding.PSS(mgf=padding.MGF1(hashes.SHA256()),
+                                                    salt_length=hashes.SHA256().digest_size),
+                                   hashes.SHA256()))
+    code, out = cli("provision", "--serial", "QR-0A1B2C",
+                    "--device-pub", os.path.join(dev, "device.pub.pem"), "--key-id", "2",
+                    "--challenge-file", ch2, "--challenge-sig-file", sig2,
+                    "--readback-sha256", "cd" * 32, "--key", skey, "--out", other,
+                    "--issued-unix", "1767225000")
+    check("a second record with a different readback is written", code == 0, out.strip())
+    code, out = cli("verify", root, "--pub", pub, "--device-cert", cert,
+                    "--provision", other, "--ckpt-pub", ckpt_pub)
+    check("C21 fails when the record and the certificate disagree about the key block",
+          line_status(out, "C21") == "FAIL", line_status(out, "C21"))
+    code, out = cli("provision", "--serial", "QR-0A1B2C",
+                    "--device-pub", os.path.join(dev, "device.pub.pem"), "--key-id", "2",
+                    "--challenge-file", ch, "--challenge-sig-file", sigp,
+                    "--key", skey, "--out", os.path.join(tmp, "norb.json"),
+                    "--issued-unix", "1767225000")
+    check("a provisioning record with no readback is refused", code == 1, str(code))
+    check("and the refusal says what such a record binds",
+          "binds nothing" in out, out.strip()[-200:])
 
     print("  the ledger's own verifier, with a revocation in it")
     code, out = cli("ledger", "verify", "--ledger", ledger, "--pub", pub)
