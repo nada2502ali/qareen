@@ -57,8 +57,10 @@ static int s_shortfall;    /* px the record is short of three rows, 0 when it is
 int hb_app_body_compact(void) { return s_compact; }
 /* Q284 closed: the shortfall was computed and read by nothing. It is the number of pixels by which the body is
  * short of the three rows the design says a record gets, so it is the page's own statement that it is
- * showing less than it was built to show. Two readers: the note the page draws (below), and the record the
- * frame carries, which the sweep holds to it. */
+ * showing less than it was built to show. One reader: the record the frame carries, which the sweep holds to
+ * it. This said "two readers: the note the page draws (below)" until 2026-12-21, and the note had already been
+ * removed - the block below says the note is left to the three losses a person cannot reach - so the top of the
+ * file promised a reader that no longer existed. */
 int hb_app_short_px(void) { return s_shortfall; }
 
 /* Item 8: the panel's capacity in rows, and how many rows the body actually drew, both from the arithmetic

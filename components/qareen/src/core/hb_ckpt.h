@@ -67,6 +67,10 @@ typedef struct {
     uint32_t key_id;
     uint8_t algorithm;
     uint16_t sig_len;
+    /* Both point into the buffer handed to hb_ckpt_parse(), not into a copy: the parse copies nothing, so the
+     * lifetime of an hb_ckpt_t is the lifetime of that buffer and not one byte longer. Both current callers use it
+     * inside the buffer's life (hb_evidence.c: the checkpoint write and the head verify), and a third caller that
+     * kept one past its buffer would read whatever is on that stack next. */
     const uint8_t *head;     /* 32 bytes inside the caller's buffer */
     const uint8_t *sig;      /* sig_len bytes inside the caller's buffer */
     size_t total;

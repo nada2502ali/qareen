@@ -170,6 +170,11 @@ hb_token_status_t hb_token_covers(const hb_token_t *t, hb_effect_t e,
     // register before the token is consulted, and host/tests/test_gate.c asserts that coupling. If an allowed
     // effect that needs a target is ever added, the coupling fails there rather than being caught here.
     if (target_ip_be && (target_ip_be & t->mask_be) != t->net_be) return HB_TOKEN_ERR_TARGET;
+    // The wall window above is the only bound this function applies. The session cap is not checked here: it lives
+    // in hb_scope_token_valid() (hb_scope.c), and the gate reaches both by pairing this call with scope_confirmed.
+    // A caller that asks this module directly gets a yes for a token whose cap has run out, so the pairing is the
+    // bound and not this function. One bound, two files, joined by the caller - written down here because the join
+    // is the part a reader cannot see from either side.
     return HB_TOKEN_OK;
 }
 
