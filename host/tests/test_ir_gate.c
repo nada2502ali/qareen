@@ -40,15 +40,13 @@ static int s_fail, s_pass;
 
 int main(void)
 {
-    const hb_ir_target_t target = { .addr = 0x1234, .cmd = 0x56, .repeats = 1 };
-
     /* A monitor holds the radio, lawfully listening. A transmit the gate refuses
      * must not touch that lease, and must report the gate's answer. */
     hb_lease_t held;
     CHECK(hb_hal_radio_acquire("defense", HB_RADIO_MONITOR, HB_EFFECT_RADIO_RX, 0, &held) == HB_OK,
           "the monitor takes the radio");
     s_gate_asked = 0;
-    const hb_result_t refused = hb_hal_ir_send_nec_target(&target);
+    const hb_result_t refused = hb_hal_ir_send_nec(0x1234, 0x56);
     CHECK(s_gate_asked == 1, "the gate was asked while another app holds the radio");
     CHECK(refused == HB_ERR_PERM, "the refusal is the gate's, not the arbiter's");
     CHECK(strcmp(hb_hal_radio_owner(), "defense") == 0, "the monitor still holds the radio");
@@ -56,7 +54,7 @@ int main(void)
     /* With the radio free, a refused transmit leaves nothing held behind it. */
     CHECK(hb_hal_radio_release(&held) == HB_OK, "the monitor gives it back");
     s_gate_asked = 0;
-    CHECK(hb_hal_ir_send_nec_target(&target) == HB_ERR_PERM, "refused with the radio free too");
+    CHECK(hb_hal_ir_send_nec(0x1234, 0x56) == HB_ERR_PERM, "refused with the radio free too");
     CHECK(s_gate_asked == 1, "the gate was asked once");
     CHECK(hb_hal_radio_owner()[0] == '\0', "no lease left behind by a refused transmit");
     CHECK(hb_hal_radio_acquire("csi", HB_RADIO_MONITOR, HB_EFFECT_RADIO_RX, 0, &held) == HB_OK,

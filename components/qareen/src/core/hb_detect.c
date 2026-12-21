@@ -100,107 +100,6 @@ static bool s_probe_fired;
 static bool s_beacon_fired;
 static baseline_t s_base[MAX_BASE];
 static size_t s_base_n;
-static hb_finding_t s_findings[HB_FINDINGS_RETAINED];
-static size_t s_findings_head, s_findings_n;
-static uint32_t s_findings_total, s_findings_overwritten;
-static uint32_t s_rule_counts[HB_RULE_COUNT];
-
-static void retain_findings(const hb_finding_t *found, size_t n)
-{
-    for (size_t i = 0; i < n; i++) {
-        if ((unsigned)found[i].rule < (unsigned)HB_RULE_COUNT &&
-            s_rule_counts[found[i].rule] < UINT32_MAX)
-            s_rule_counts[found[i].rule]++;
-        if (s_findings_n == HB_FINDINGS_RETAINED &&
-            s_findings_overwritten < UINT32_MAX) s_findings_overwritten++;
-        s_findings[s_findings_head % HB_FINDINGS_RETAINED] = found[i];
-        s_findings_head++;
-        if (s_findings_n < HB_FINDINGS_RETAINED) s_findings_n++;
-        if (s_findings_total < UINT32_MAX) s_findings_total++;
-    }
-}
-
-size_t hb_detect_findings(hb_finding_t *out, size_t max)
-{
-    if (!out || max == 0) return 0;
-    const size_t n = s_findings_n < max ? s_findings_n : max;
-    const size_t start = s_findings_head - s_findings_n;
-    for (size_t i = 0; i < n; i++)
-        out[i] = s_findings[(start + i) % HB_FINDINGS_RETAINED];
-    return n;
-}
-
-uint32_t hb_detect_finding_total(void) { return s_findings_total; }
-uint32_t hb_detect_finding_overwritten(void) { return s_findings_overwritten; }
-uint32_t hb_detect_rule_count(hb_rule_t rule)
-{
-    return (unsigned)rule < (unsigned)HB_RULE_COUNT ? s_rule_counts[rule] : 0;
-}
-
-static size_t fmt_append(char *out, size_t cap, size_t used, const char *text)
-{
-    const size_t n = strlen(text);
-    if (out && cap > 0 && used < cap - 1) {
-        const size_t room = cap - 1 - used;
-        const size_t take = n < room ? n : room;
-        memcpy(out + used, text, take);
-        out[used + take] = 0;
-    }
-    return used + n;
-}
-
-static size_t fmt_append_ssid(char *out, size_t cap, size_t used, const char ssid[33])
-{
-    used = fmt_append(out, cap, used, "\"");
-    for (size_t i = 0; i < 32 && ssid[i]; i++) {
-        const unsigned char c = (unsigned char)ssid[i];
-        char one[8];
-        if (c == '"' || c == '\\')
-            snprintf(one, sizeof one, "\\%c", c);
-        else if (c >= 0x20 && c < 0x7f)
-            snprintf(one, sizeof one, "%c", c);
-        else
-            snprintf(one, sizeof one, "\\x%02x", c);
-        used = fmt_append(out, cap, used, one);
-    }
-    return fmt_append(out, cap, used, "\"");
-}
-
-size_t hb_detect_findings_format(char *out, size_t cap)
-{
-    if (out && cap > 0) out[0] = 0;
-    char line[256];
-    snprintf(line, sizeof line,
-             "findings retained=%lu total=%lu overwritten=%lu\n",
-             (unsigned long)s_findings_n,
-             (unsigned long)s_findings_total,
-             (unsigned long)s_findings_overwritten);
-    size_t used = fmt_append(out, cap, 0, line);
-
-    hb_finding_t kept[HB_FINDINGS_RETAINED];
-    const size_t n = hb_detect_findings(kept, HB_FINDINGS_RETAINED);
-    for (size_t i = 0; i < n; i++) {
-        const hb_finding_t *f = &kept[i];
-        snprintf(line, sizeof line,
-                 "rule=%s sev=%s conf=%s count=%lu window_ms=%lu chan=%u "
-                 "other_chan=%u gap_ms=%lu blind=%u bssid=%02x:%02x:%02x:%02x:%02x:%02x ssid=",
-                 hb_rule_name(f->rule), hb_sev_name(f->sev), hb_conf_name(f->conf),
-                 (unsigned long)f->count, (unsigned long)f->window_ms,
-                 (unsigned)f->chan, (unsigned)f->other_chan,
-                 (unsigned long)f->gap_ms, f->blind ? 1u : 0u,
-                 f->bssid[0], f->bssid[1], f->bssid[2],
-                 f->bssid[3], f->bssid[4], f->bssid[5]);
-        used = fmt_append(out, cap, used, line);
-        used = fmt_append_ssid(out, cap, used, f->ssid);
-        snprintf(line, sizeof line, " detail=%u:%u,%u:%u,%u:%u\n",
-                 (unsigned)f->reason_top[0], (unsigned)f->reason_n[0],
-                 (unsigned)f->reason_top[1], (unsigned)f->reason_n[1],
-                 (unsigned)f->reason_top[2], (unsigned)f->reason_n[2]);
-        used = fmt_append(out, cap, used, line);
-    }
-    return used;
-}
-
 void hb_detect_reset(void)
 {
     memset(s_dev, 0, sizeof(s_dev)); s_dev_head = s_dev_n = 0;
@@ -215,10 +114,6 @@ void hb_detect_reset(void)
      * HB_RULE_TWIN_BASELINE stayed armed and unable to fire. The reset resets everything,
      * which is what its name says. */
     memset(s_base, 0, sizeof(s_base)); s_base_n = 0;
-    memset(s_findings, 0, sizeof(s_findings));
-    s_findings_head = s_findings_n = 0;
-    s_findings_total = s_findings_overwritten = 0;
-    memset(s_rule_counts, 0, sizeof(s_rule_counts));
     HB_LOGI("detect", "tables cleared, baseline included");
 }
 
@@ -420,6 +315,10 @@ static const deauth_bss_t *deauth_bssid_find(const uint8_t bssid[6])
     return NULL;
 }
 
+/* Exercised by host/tests/test_detect.c and drawn by nothing yet: this is the page's entry point to the same decay the
+ * rule compares against - one static helper, deauth_decay(), two readers - so a surface that drew a per-BSSID severity
+ * could not disagree with the rule that fired. No surface does: the defence page draws a deauth count, not a severity.
+ * Building one is new surface and his call, not a consequence of this comment. */
 hb_sev_t hb_detect_deauth_sev(const uint8_t bssid[6], uint32_t now_ms)
 {
     const deauth_bss_t *b = deauth_bssid_find(bssid);
@@ -764,7 +663,6 @@ size_t hb_detect_feed(const hb_frame_t *f, hb_finding_t *out, size_t max)
     default:
         return 0;
     }
-    retain_findings(out, n);
     return n;
 }
 

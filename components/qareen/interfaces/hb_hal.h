@@ -330,10 +330,9 @@ uint32_t hb_hal_wifi_csi_count(void);
 // --- ir ----------------------------------------------------------------------
 bool hb_hal_ir_present(void);
 hb_result_t hb_hal_ir_send_nec(uint16_t addr, uint8_t cmd);
-/* The named-target form: a target is a descriptor rather than a raw waveform, so nothing arbitrary crosses the gate.
- * No app calls it yet - Q464 is the row for that - and the receive side that used to sit here came out with nothing at
- * all behind it, not even a suite. */
-hb_result_t hb_hal_ir_send_nec_target(const hb_ir_target_t *target);
+/* The named-target form is internal to the HAL now: hb_hal_ir_send_nec() builds the descriptor and calls it, and no
+ * caller outside the file needs a descriptor of its own. Q464 is the row that gives the transmit an app, and the receive
+ * side that used to sit here came out with nothing at all behind it, not even a suite. */
 
 // --- nfc ---------------------------------------------------------------------
 bool hb_hal_nfc_present(void);

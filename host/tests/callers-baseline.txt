@@ -89,3 +89,4 @@ hb_proto_encode  multi-line definition the gate could not see until its parser w
 hb_crypto_sign_rsa  multi-line definition the gate could not see until its parser was fixed (2026-12-07): same, the RSA path
 hb_crypto_sign  multi-line definition the gate could not see until its parser was fixed (2026-12-07): signing for station tooling; the device holds no private key (Q96)
 hb_chain_verify  multi-line definition the gate could not see until its parser was fixed (2026-12-07): the replay a verifier would use; no device path verifies a chain yet, hb_claims.h says so
+hb_sec_class_of_rsn  components/qareen/src/core/hb_detect.c  live and internal: the twin rule calls it at hb_detect.c:821, and test_detect.c drives it directly for the four class cases, which a static definition could not satisfy. Driving those through the rule means a TWIN_SEC beacon pair per case; until that is written the entry stands rather than the coverage being deleted.

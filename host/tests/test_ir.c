@@ -95,81 +95,12 @@ int main(void)
     CHECK(hb_ir_encode_nec(&t, buf, sizeof(buf) / sizeof(buf[0])) == 0,
           "over-cap target encodes nothing");
 
-    // --- decode round-trip --------------------------------------------------
-    const hb_ir_target_t cases[] = {
-        { .addr = 0x1234, .cmd = 0x56, .repeats = 1 },
-        { .addr = 0x0000, .cmd = 0x00, .repeats = 2 },
-        { .addr = 0xFFFF, .cmd = 0xFF, .repeats = 3 },
-        { .addr = 0x00FF, .cmd = 0xA5, .repeats = 1 },
-    };
-    for (size_t c = 0; c < sizeof(cases) / sizeof(cases[0]); c++) {
-        n = hb_ir_encode_nec(&cases[c], buf, sizeof(buf) / sizeof(buf[0]));
-        hb_ir_target_t out = {0, 0, 0};
-        CHECK(hb_ir_decode_nec(buf, n, &out), "round-trip decodes");
-        CHECK(out.addr == cases[c].addr && out.cmd == cases[c].cmd
-              && out.repeats == cases[c].repeats, "round-trip preserves target");
-    }
-
-    // tolerance: +/-20% jitter still decodes
-    t = (hb_ir_target_t){ .addr = 0x1234, .cmd = 0x56, .repeats = 1 };
-    n = hb_ir_encode_nec(&t, buf, sizeof(buf) / sizeof(buf[0]));
-    for (size_t i = 0; i < n; i++)
-        buf[i] = (i % 2 == 0) ? buf[i] * 6u / 5u : buf[i] * 4u / 5u;
-    hb_ir_target_t out = {0, 0, 0};
-    CHECK(hb_ir_decode_nec(buf, n, &out) && out.addr == 0x1234 && out.cmd == 0x56,
-          "decode tolerates +/-20% jitter");
-
-    // --- decode rejects -----------------------------------------------------
-    n = hb_ir_encode_nec(&t, buf, sizeof(buf) / sizeof(buf[0]));
-    uint32_t corrupt[HB_IR_MAX_DURATIONS];
-    memcpy(corrupt, buf, n * sizeof(uint32_t));
-    // flip first bit of ~cmd (duration 51 is its first space)
-    corrupt[51] = (corrupt[51] == 1690) ? 560 : 1690;
-    CHECK(!hb_ir_decode_nec(corrupt, n, &out), "bad inverse cmd rejected");
-    CHECK(!hb_ir_decode_nec(buf, n - 1, &out), "truncated frame rejected");
-    CHECK(!hb_ir_decode_nec(buf, 0, &out), "empty buffer rejected");
-    CHECK(!hb_ir_decode_nec(NULL, n, &out), "NULL buffer rejected");
-    CHECK(!hb_ir_decode_nec(buf, n, NULL), "NULL out rejected");
-    memcpy(corrupt, buf, n * sizeof(uint32_t));
-    corrupt[0] = 1000;
-    CHECK(!hb_ir_decode_nec(corrupt, n, &out), "bad leader rejected");
-    memcpy(corrupt, buf, n * sizeof(uint32_t));
-    corrupt[3] = 3000;
-    CHECK(!hb_ir_decode_nec(corrupt, n, &out), "ambiguous bit space rejected");
-
-    // --- detector -------------------------------------------------------------
-    hb_ir_detector_t det;
-    memset(&det, 0, sizeof det);
-    CHECK(det.frames == 0 && det.rejected == 0, "detector resets to zero");
-    n = hb_ir_encode_nec(&t, buf, sizeof(buf) / sizeof(buf[0]));
-    CHECK(hb_ir_detector_feed(&det, buf, n), "detector accepts good frame");
-    CHECK(det.frames == 1 && det.rejected == 0, "detector counts frame");
-    CHECK(det.last.addr == 0x1234 && det.last.cmd == 0x56 && det.last.repeats == 1,
-          "detector remembers last");
-    CHECK(!hb_ir_detector_feed(&det, corrupt, n), "detector rejects bad frame");
-    CHECK(det.frames == 1 && det.rejected == 1, "detector counts rejection");
-    CHECK(det.last.addr == 0x1234, "rejection does not overwrite last");
-    memset(&det, 0, sizeof det);
-    CHECK(det.frames == 0 && det.rejected == 0 && det.last.addr == 0,
-          "detector reset clears state");
-    CHECK(!hb_ir_detector_feed(NULL, buf, n), "NULL detector rejected");
-    /* A held button: more repeat codes than the TX cap still decode,
-     * saturating the count, and a trailing idle space is not a refusal. */
-    {
-        uint32_t held[67 + 4 * 6 + 1];
-        hb_ir_target_t one = { .addr = 0x1234, .cmd = 0x56, .repeats = 1 };
-        size_t hn = hb_ir_encode_nec(&one, held, 67);
-        for (int r = 0; r < 6; r++) {
-            held[hn++] = r == 0 ? 43000 : 98190;
-            held[hn++] = 9000; held[hn++] = 2250; held[hn++] = 560;
-        }
-        held[hn++] = 200000;   /* idle */
-        hb_ir_target_t hout;
-        CHECK(hb_ir_decode_nec(held, hn, &hout) && hout.repeats == HB_IR_MAX_REPEATS,
-              "held button decodes with saturated repeats and trailing idle");
-    }
+    /* The decode round-trip, the rejects and the detector went with hb_ir_decode_nec and hb_ir_detector_feed: the
+     * receive path had no entry point left once hb_hal_ir_detect_nec came out, and a decode with no reader is the
+     * drawer this tree keeps emptying. The encoder above is what the transmit path uses. */
 
     // --- describe ---------------------------------------------------------------
+    t = (hb_ir_target_t){ .addr = 0x1234, .cmd = 0x56, .repeats = 1 };
     char text[64];
     hb_ir_target_describe(&t, text, sizeof(text));
     CHECK(strcmp(text, "nec addr=0x1234 cmd=0x56 repeats=1") == 0,

@@ -400,24 +400,19 @@ int main(void)
      * retains the newest findings, counts by rule, and counts overwrites. */
     {
         hb_detect_reset();
+        hb_finding_t last = {0};
         for (int i = 0; i < 150; i++) {
             frame(&f, HB_FR_PROBE_REQ, "", HB_SEC_OPEN, 0, 0, HB_PMF_NONE,
                   (uint8_t)(i & 0xff), 6, 1000u + (uint32_t)i * 10u);
             n = hb_detect_feed(&f, out, 8);
+            if (n) last = out[0];
         }
-        CHECK(hb_detect_rule_count(HB_RULE_PROBE) == 1,
-              "retained: probe flood counted by rule");
-        CHECK(hb_detect_finding_total() == 1, "retained: total counts the finding");
-        hb_finding_t kept[HB_FINDINGS_RETAINED];
-        CHECK(hb_detect_findings(kept, HB_FINDINGS_RETAINED) == 1 &&
-              kept[0].rule == HB_RULE_PROBE && kept[0].chan == 6,
-              "retained: newest finding readable with its channel");
-        CHECK(hb_detect_finding_overwritten() == 0,
-              "retained: nothing overwritten below the ring size");
-        hb_detect_reset();
-        CHECK(hb_detect_finding_total() == 0 &&
-              hb_detect_findings(kept, HB_FINDINGS_RETAINED) == 0,
-              "retained: reset clears the ring and the counts");
+        /* The store lives in hb_findings now (Q418): the engine returns what it decided and the app keeps it, so the
+         * totals, the per-rule counts, the retained list and the drop count are asserted on that API by
+         * host/tests/test_findings.c. What belongs to the engine here is that the finding it returns carries the rule
+         * and the channel it was heard on. */
+        CHECK(last.rule == HB_RULE_PROBE && last.chan == 6,
+              "the returned finding carries the rule and the channel it was heard on");
     }
 
     /* Raw probe requests reach the engine: the shipped path parses subtype 4,
@@ -431,10 +426,12 @@ int main(void)
         fr[10] = 0x02;                                 /* transmitter */
         memset(&fr[16], 0xFF, 6);                      /* broadcast BSSID */
         size_t rn = 0;
-        for (int i = 0; i < 150; i++)
+        int fired = 0;
+        for (int i = 0; i < 150; i++) {
             rn = hb_detect_feed_raw(fr, 24, -50, 11, 1000u + (uint32_t)i * 10u, out, 8);
-        CHECK(hb_detect_rule_count(HB_RULE_PROBE) == 1,
-              "raw probe: a burst through the parser fires R3 once");
+            if (rn) fired++;
+        }
+        CHECK(fired == 1, "raw probe: a burst through the parser fires R3 once");
         CHECK(rn == 0 || out[0].chan == 11,
               "raw probe: the finding carries the swept channel");
     }
@@ -485,39 +482,41 @@ int main(void)
         memcpy(&fr[16], pmf_bss, 6);
         fr[24] = 7;
         size_t found = 0;
-        for (int i = 0; i < 20; i++)
-            found += hb_detect_feed_raw(fr, 26, -50, 11, 2000u + (uint32_t)i * 100u, out, 8);
-        hb_finding_t kept[HB_FINDINGS_RETAINED];
-        const size_t nk = hb_detect_findings(kept, HB_FINDINGS_RETAINED);
-        CHECK(found >= 1 && nk >= 1 && kept[nk - 1].blind &&
-              kept[nk - 1].conf == HB_CONF_NONE,
+        hb_finding_t last = {0};
+        for (int i = 0; i < 20; i++) {
+            const size_t r = hb_detect_feed_raw(fr, 26, -50, 11, 2000u + (uint32_t)i * 100u, out, 8);
+            found += r;
+            if (r) last = out[0];
+        }
+        CHECK(found >= 1 && last.blind && last.conf == HB_CONF_NONE,
               "raw pmf: deauth on a PMF-required BSSID is blind, no confidence");
     }
 
     /* Re-arm after expiry and across the millisecond wrap. */
     {
         hb_detect_reset();
+        int deauth_fired = 0;
         for (int burst = 0; burst < 2; burst++) {
             const uint32_t base = burst ? 40000u : 1000u;
             for (int i = 0; i < 20; i++) {
                 frame(&f, HB_FR_DEAUTH, "", HB_SEC_WPA2, 0, 0, HB_PMF_NONE, 4, 6,
                       base + (uint32_t)i * 100u);
                 f.reason = 7;
-                (void)hb_detect_feed(&f, out, 8);
+                if (hb_detect_feed(&f, out, 8)) deauth_fired++;
             }
         }
-        CHECK(hb_detect_rule_count(HB_RULE_DEAUTH) == 4,
+        CHECK(deauth_fired == 4,
               "rearm: watch and alert fire again for a second deauth burst after expiry");
 
         hb_detect_reset();
         const uint32_t wrap_base = UINT32_MAX - 500u;
+        int wrap_fired = 0;
         for (int i = 0; i < 150; i++) {
             frame(&f, HB_FR_PROBE_REQ, "", HB_SEC_OPEN, 0, 0, HB_PMF_NONE,
                   (uint8_t)i, 1, wrap_base + (uint32_t)i * 10u);
-            (void)hb_detect_feed(&f, out, 8);
+            if (hb_detect_feed(&f, out, 8)) wrap_fired++;
         }
-        CHECK(hb_detect_rule_count(HB_RULE_PROBE) == 1,
-              "wrap: probe burst across millisecond wrap fires once");
+        CHECK(wrap_fired == 1, "wrap: probe burst across millisecond wrap fires once");
     }
 
     /* Baseline re-mark updates one entry instead of consuming the table. */
@@ -538,24 +537,9 @@ int main(void)
               "baseline update: unnamed network refused");
     }
 
-    /* Bounded findings record: full text, explicit truncation, escaped SSID. */
-    {
-        hb_detect_reset();
-        for (int i = 0; i < 150; i++) {
-            frame(&f, HB_FR_PROBE_REQ, "", HB_SEC_OPEN, 0, 0, HB_PMF_NONE,
-                  (uint8_t)i, 11, 1000u + (uint32_t)i * 10u);
-            (void)hb_detect_feed(&f, out, 8);
-        }
-        char rec[512];
-        const size_t need = hb_detect_findings_format(rec, sizeof rec);
-        CHECK(need < sizeof rec && strstr(rec, "findings retained=1 total=1") &&
-              strstr(rec, "rule=probe flood") && strstr(rec, "chan=11"),
-              "findings format: header and retained finding are readable");
-        char tiny[16];
-        const size_t need2 = hb_detect_findings_format(tiny, sizeof tiny);
-        CHECK(need2 == need && tiny[sizeof tiny - 1] == 0,
-              "findings format: truncation reports full size and stays terminated");
-    }
+    /* The bounded findings record and its formatter went with the duplicate store: hb_detect_findings_format() had no
+     * successor, so its assertions die with it rather than being ported to an API that does not print findings. What
+     * the store does print is the defence page's own rows, and those are frames. */
 
 
     /* Review fixes: deauth table ages, twin masking, baseline validation. */

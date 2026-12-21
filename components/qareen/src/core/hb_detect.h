@@ -99,16 +99,11 @@ void hb_detect_reset(void);
  * counts every finding by rule, and counts how many the ring overwrote, so
  * "nothing happened" and "the record rolled over" are different facts. */
 #define HB_FINDINGS_RETAINED 16
-size_t hb_detect_findings(hb_finding_t *out, size_t max);  /* oldest retained first */
-uint32_t hb_detect_finding_total(void);
-uint32_t hb_detect_finding_overwritten(void);
-uint32_t hb_detect_rule_count(hb_rule_t rule);
 
 /* One bounded text form for retained findings, shared by the console and any
  * later gated evidence export. Returns the bytes the full record needs,
  * excluding the NUL; when cap is smaller the output is truncated and still
  * NUL-terminated, so a caller can tell a short buffer from a short record. */
-size_t hb_detect_findings_format(char *out, size_t cap);
 
 // A baseline entry is a network the owner has recorded: the SSID, the security
 // it had, and one BSSID. Storing it is a privacy decision (file 19, 19.6).
@@ -144,6 +139,7 @@ size_t hb_detect_feed(const hb_frame_t *f, hb_finding_t *out, size_t max);
  * decay is tested through it, but the sentence above should not imply a consumer that does not exist. Either a page
  * draws it, or it goes with its tests; that is a decision for whoever next touches the page, not this comment's. */
 hb_sev_t hb_detect_deauth_sev(const uint8_t bssid[6], uint32_t now_ms);
+hb_sec_class_t hb_sec_class_of_rsn(const hb_rsn_info_t *rsn, bool privacy);
 
 // Parse one frame exactly as the radio hands it over and feed the rules. This is
 // the shipped path: the promiscuous callback calls it, so the rules the host
@@ -158,7 +154,6 @@ size_t hb_detect_feed_raw(const uint8_t *f, size_t len, int8_t rssi, uint16_t ch
 hb_sec_class_t hb_sec_class_of(const hb_frame_t *f);
 /* The shipped classifier: RSN facts plus the beacon privacy bit. A NULL RSN
  * means no RSN element was heard, so privacy distinguishes WEP from open. */
-hb_sec_class_t hb_sec_class_of_rsn(const hb_rsn_info_t *rsn, bool privacy);
 bool hb_class_mismatch(hb_sec_class_t a, hb_sec_class_t b, uint16_t chan_a, uint16_t chan_b);
 const char *hb_class_name(hb_sec_class_t c);
 const char *hb_band_name(uint16_t chan);

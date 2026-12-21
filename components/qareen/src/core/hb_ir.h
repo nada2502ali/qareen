@@ -78,21 +78,8 @@ bool hb_ir_target_valid(const hb_ir_target_t *target);
 size_t hb_ir_encode_nec(const hb_ir_target_t *target,
                         uint32_t *durations_us, size_t max);
 
-// Detector mirror of the encoder, shipped with the TX module: decode one
-// full frame plus any trailing repeat codes, +/-25% timing tolerance.
-// Validates the inverse command byte. On success out->repeats is the total
-// frame count seen (1 + repeat codes). Returns false on any mismatch.
-bool hb_ir_decode_nec(const uint32_t *durations_us, size_t n,
-                      hb_ir_target_t *out);
-
-typedef struct {
-    uint32_t frames;     // successfully decoded frames fed
-    uint32_t rejected;   // buffers that did not decode
-    hb_ir_target_t last; // last successfully decoded target
-} hb_ir_detector_t;
-
-bool hb_ir_detector_feed(hb_ir_detector_t *det,
-                         const uint32_t *durations_us, size_t n);
+// The detector that used to sit here - decode a frame, feed a mirror - went with the IR receive HAL in the same change:
+// its only entry point was hb_hal_ir_detect_nec, nothing called that, and the receive path has no app behind it.
 
 // Evidence proof value, e.g. "nec addr=0x1234 cmd=0x56 repeats=1".
 // Always NUL-terminates when n > 0; a NULL/invalid target describes as

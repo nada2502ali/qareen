@@ -43,7 +43,7 @@ static uint32_t now_ms(void)
  * record names an IR transmit as an IR transmit. Asking the gate a second time
  * here would decide the same effect twice and write two records for one call.
  * C15 stays STUB: no board names an IR pin and nothing is emitted. */
-hb_result_t hb_hal_ir_send_nec_target(const hb_ir_target_t *target)
+static hb_result_t hb_hal_ir_send_nec_target(const hb_ir_target_t *target)
 {
     if (!hb_ir_declaration_valid(hb_ir_declaration()) || !hb_ir_target_valid(target))
         return HB_ERR_ARG;
