@@ -13,6 +13,7 @@
 #include <sys/stat.h>
 #include "hb_evidence.h"
 #include "hb_crypto.h"
+#include "hb_record.h"
 #include "stub_hal.h"
 
 static int s_pass, s_fail;
@@ -582,6 +583,55 @@ int main(void)
         check("it does not accuse the record of not hashing", vr != HB_ERR_IMAGE_HASH);
         check("and the sentence names a read failure, not a mismatch",
               strstr(whyr, "could not be read") != NULL && strstr(whyr, "not a hash mismatch") != NULL);
+    }
+
+    /* The record's body names the artifact's digest and the index line names it too, and verify used to read only the
+     * index: a record that named a different artifact verified clean. This forges that record through the record's own
+     * sealing path - accept the real one, change one digit of its digest, seal it again - so the case is reachable from
+     * the public API and needs no hook in the firmware. Without the compare the verdict here is the clean chain; with
+     * it, the record that does not describe its own file. */
+    {
+        check("a case for a forged record begins", hb_evidence_case_begin("CASE-9012", "forged digest") == HB_OK);
+        char sfr[65] = "";
+        const char *fbody = "a record whose own digest will disagree with the artifact\n";
+        check("the record lands",
+              hb_evidence_write("forged.txt", fbody, strlen(fbody), "test", sfr, sizeof sfr) == HB_OK);
+        char mnames[512];
+        check("one metadata file", listdir("CASE-9012", "metadata", mnames, sizeof mnames) == 1);
+        char mp[600];
+        snprintf(mp, sizeof mp, "%s/cases/CASE-9012/metadata/%.200s", root, mnames);
+        check("its metadata is there", exists(mp));
+        static uint8_t sealed[8192], plain[8192], resealed[8192];
+        FILE *f = fopen(mp, "rb");
+        const size_t slen = f ? fread(sealed, 1, sizeof sealed, f) : 0;
+        if (f) fclose(f);
+        size_t plen = 0;
+        uint32_t kid = 0;
+        const hb_record_result_t ar = hb_record_accept(sealed, slen, plain, sizeof plain - 1, &plen, &kid);
+        check("the record opens through the record path", ar == HB_RECORD_OK && plen > 0);
+        if (ar == HB_RECORD_OK) {
+            plain[plen] = 0;
+            char *d = strstr((char *)plain, "\"sha256\":\"");
+            check("the record names a digest", d != NULL);
+            if (d) {
+                char *hex = d + 10;
+                hex[0] = (hex[0] == '0') ? '1' : '0';
+                const hb_record_result_t sr = hb_record_seal(kid, plain, plen, resealed, sizeof resealed);
+                check("it seals again through the record path", sr == HB_RECORD_OK);
+                if (sr == HB_RECORD_OK) {
+                    FILE *w = fopen(mp, "wb");
+                    const size_t wl = hb_record_size(plen);
+                    if (w) { fwrite(resealed, 1, wl, w); fclose(w); }
+                    char whyf[256] = "";
+                    const hb_result_t vf = hb_evidence_verify(whyf, sizeof whyf);
+                    printf("  verify with a record that names another digest: %d (%s) - %s\n",
+                           (int)vf, hb_result_name(vf), whyf);
+                    check("the verifier refuses it", vf == HB_ERR_IMAGE_HASH);
+                    check("and says the record does not match its own digest",
+                          strstr(whyf, "digest its own record names") != NULL);
+                }
+            }
+        }
     }
 
     snprintf(cmd, sizeof cmd, "rm -rf %s", root);
