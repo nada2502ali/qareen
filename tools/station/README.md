@@ -27,6 +27,20 @@ formats, and test vectors, and `docs/BUNDLE.md` for the export bundle.
 deliberate: a verifier a third party cannot run is not a verifier. `keygen` and
 `checkpoint` need `cryptography`.
 
+## The suite's number, and what it depends on
+
+    python3 tests/run_tests.py                               # 127 passed, 1 skipped
+    QAREEN_FW_SRC=/path/to/qareen python3 tests/run_tests.py # 128 passed, 0 skipped
+
+128 is the number to quote only with a firmware checkout named. Without one the
+suite prints 127 and one skip, and the skip is `tests/chain_xcheck.c`: it compiles
+`components/qareen/src/core/hb_chain.c` out of that checkout and feeds it the same
+records the Python side hashes, so it can say the station and the firmware agree on
+a head rather than that the station agrees with itself. A copy of the chain code in
+this directory would be a second owner of the rule the cross-check exists to compare
+against, which is why the test is skipped rather than the code duplicated. The default
+path is `/tmp/q/qareen`; set `QAREEN_FW_SRC` to wherever the tree is.
+
 ## Layout
 
     qareen_station/caseread.py   read the case as the device wrote it
