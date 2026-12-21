@@ -2104,6 +2104,13 @@ static const scene_t SCENES[] = {
     { "06-terminal-typed","terminal",  0, 0, NULL, 0, NULL, "HB_TYPE=hello" },
     { "06-terminal-commands","terminal", 0, 0, NULL, 0, NULL, NULL },
     { "07-settings",      NULL,        1, 0, NULL },
+    /* The settings sheet is longer than the shortest panel and its last line is the build's own version
+     * sentence - the one fact a person reads off the glass, and the one line no frame showed, because every
+     * settings frame captures the top of the sheet. This scene is that page scrolled to its end, so the
+     * sentence has a frame on every board and the 170-wide panel proves the line is not cut there. The
+     * scroll is the page's own region, moved by the knob the sweep already uses, and the frame record
+     * carries the offset it settled at. */
+    { "07-settings-end",  NULL,        1, 0, NULL, 0, NULL, "HB_SCROLL_PX=4000" },
     { "08-capabilities",  NULL,        0, 0, "list" },
     { "08-capabilities-refused", NULL, 0, 0, "C17" },
     { "08-capabilities-gated",   NULL, 0, 0, "C31" },
