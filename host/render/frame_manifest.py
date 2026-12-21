@@ -135,6 +135,16 @@ if __name__ == "__main__":
     # No --update here: this script compares and exits, and frames_accept.py is the only thing that writes the
     # baseline. A flag on the comparing script is one keystroke from a sweep that rewrites its own answer.
     args = sys.argv[1:]
+    # A path that begins with a dash is a flag somebody meant, and this script has none. It used to take the fourth
+    # argument as the manifest path whatever it was, so `--update` was accepted as a filename: the run found no
+    # baseline at a file called --update, wrote a whole manifest into it and exited 0. That is how
+    # check_frame_manifest's control - "the comparing script writes nothing even when handed --update" - passed
+    # while the script was writing, and why host/render/--update existed.
+    for a in args:
+        if a.startswith("-"):
+            sys.exit(f"FAIL: sweep manifest: '{a}' is a flag, and this script has none. The comparing form takes "
+                     f"<root> <inventory> <count> [manifest]; the only thing that writes the baseline is "
+                     f"host/render/frames_accept.py")
     try:
         sys.exit(run(Path(args[0]), Path(args[1]), int(args[2]),
                      manifest_path=args[3] if len(args) > 3 else None))

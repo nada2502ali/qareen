@@ -102,9 +102,20 @@ def main():
 
         # The comparing script must have no way to write. A flag on it is one keystroke from a sweep that answers its
         # own question, which is the defect this whole check exists for.
-        subprocess.run([sys.executable, str(SCRIPT), str(root), str(inventory), "2", "--update"],
-                       capture_output=True, text=True)
-        check(manifest(root) == first, "the comparing script writes nothing even when handed --update")
+        #
+        # This control used to pass while the script was writing. The fourth argument is the manifest path, so
+        # `--update` in that position was taken as a filename: the run found no baseline there, wrote a whole
+        # manifest into a file called --update and exited 0, and the check saw the real baseline unchanged and
+        # called it "writes nothing". It now asserts the refusal, and that nothing appeared at that name.
+        stray = Path("--update")
+        if stray.exists():
+            stray.unlink()
+        r = subprocess.run([sys.executable, str(SCRIPT), str(root), str(inventory), "2", "--update"],
+                           capture_output=True, text=True, cwd=Path.cwd())
+        check(r.returncode != 0, "the comparing script refuses a flag rather than taking it for a path")
+        check("is a flag" in (r.stdout + r.stderr), "and says which argument it refused")
+        check(manifest(root) == first, "and the baseline is unchanged by the attempt")
+        check(not stray.exists(), "and no file appears at the name it was handed")
 
         r = run(root, inventory, 2, update=True)
         check(r.returncode == 0, "the accept target passes")
