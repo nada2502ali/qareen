@@ -23,6 +23,7 @@ static const uint8_t SEED_SAE[] = {
 int main(int argc, char **argv)
 {
     long iters = argc > 1 ? atol(argv[1]) : 200000;
+    if (iters <= 0) { printf("usage: fuzz_rsn [iterations > 0]\n"); return 2; }
     const uint8_t *seeds[3] = { SEED_PSK, SEED_PMF, SEED_SAE };
     size_t lens[3] = { sizeof SEED_PSK, sizeof SEED_PMF, sizeof SEED_SAE };
     uint8_t buf[128];
@@ -44,7 +45,11 @@ int main(int argc, char **argv)
         if (hb_rsn_parse(buf, (int)n, &info)) {
             parsed++;
             // Invariants the parser promises, checked on every accepted element.
-            if (info.pairwise_count > 4 || info.akm_count > 8) {
+            if (info.transition != (info.sae && info.psk) ||
+                (info.pmf_required && !info.pmf_capable) ||
+                ((info.sae && !info.psk) || info.owe) !=
+                    (info.pmf_required && ((info.sae && !info.psk) || info.owe)) ||
+                info.pairwise_count == 0 || info.akm_count == 0) {
                 printf("FAIL invariant at iteration %ld (pc=%u ac=%u)\n", i,
                        (unsigned)info.pairwise_count, (unsigned)info.akm_count);
                 return 1;
