@@ -176,7 +176,15 @@ hb_result_t hb_netmgr_join_bssid(const char *ssid, const char *pass, const uint8
 {
     if (!ssid || !ssid[0]) return HB_ERR_ARG;
     hb_lease_t lease;
-    if (hb_hal_radio_wifi_mode("netmgr", s_ap ? WIFI_MODE_APSTA : WIFI_MODE_STA, &lease) != HB_OK) {
+    const hb_result_t took = hb_hal_radio_wifi_mode("netmgr", s_ap ? WIFI_MODE_APSTA : WIFI_MODE_STA, &lease);
+    if (took != HB_OK) {
+        /* Two different refusals, and the person is owed the one that happened: the
+         * gate refused the transmit, or another owner holds the radio. Reporting a
+         * gate refusal as "busy" sends the operator to the wrong screen. */
+        if (took == HB_ERR_PERM) {
+            HB_LOGW("net", "join refused by the gate: a join transmits");
+            return HB_ERR_PERM;
+        }
         HB_LOGW("net", "join refused: the radio is held by %s", hb_hal_radio_owner());
         return HB_ERR_BUSY;
     }

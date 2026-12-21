@@ -532,7 +532,15 @@ hb_result_t hb_hal_radio_wifi_mode(const char *owner, int wifi_mode, hb_lease_t 
     if (!owner || !out) return HB_ERR_ARG;
     *out = HB_LEASE_NONE;
     hb_lease_t lease;
-    const hb_result_t a = hb_hal_radio_acquire(owner, HB_RADIO_WIFI, HB_EFFECT_RADIO_RX, 0, &lease);
+    /* A Wi-Fi mode change is a transmit, not a receive. STA associates - it sends
+     * authentication and association frames - and an AP beacons; only the monitor
+     * path listens. This asked for HB_EFFECT_RADIO_RX with the passive authority, so
+     * the chain recorded a page-driven Join as "radio_receive / passive" while the
+     * same join typed at the console was gated as a console write: the record said
+     * the opposite of what the radio did, which is the defect this project exists to
+     * not have. The gate is asked with the effect the call actually has, inside the
+     * arbiter, before any lease is handed out. */
+    const hb_result_t a = hb_hal_radio_acquire(owner, HB_RADIO_WIFI, HB_EFFECT_RADIO_TX, 0, &lease);
     if (a != HB_OK) return a;
     if (drv_set_mode(wifi_mode) != ESP_OK) {
         hb_hal_radio_release(&lease);
