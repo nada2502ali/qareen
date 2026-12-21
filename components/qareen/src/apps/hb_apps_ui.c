@@ -121,7 +121,13 @@ int hb_app_body_for(int bar_h)
         s_compact = 1;
     }
     int body = (avail / rh) * rh;
-    if (body < rh) body = rh;
+    /* One row is the floor, but the floor may not be more than the space there is. This said `if (body < rh) body =
+     * rh` and nothing else, so a page with no action bar - where the compact branch above cannot fire, because it
+     * asks for bar_h > 0 - and a region shorter than one row got a body one full row tall in a space that could not
+     * hold it: taller than its region, cut by the panel's own cap, on the 170 px panels in the matrix. A body that
+     * cannot hold a whole row is a body of the space that is left; the row is then cut by the body rather than by
+     * the cap, which is the same loss named in the right place. */
+    if (body < rh) body = (avail < rh) ? (avail > 0 ? avail : 0) : rh;
     /* The capacity this panel holds, in whole rows. It is the body's own height divided by the row height,
      * so it cannot drift from what the body can draw. */
     s_rows_max = rh > 0 ? body / rh : 0;
