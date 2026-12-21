@@ -347,7 +347,20 @@ static void collect_texts(lv_obj_t *o, FILE *j, int *count, int depth, lv_area_t
             /* The edge question, asked inside the page this frame is of: a label above the window is not content
              * the page has lost, because the region that scrolled it out of view can travel back and the frame's
              * own offset says it has. */
+            /* The reach answer asked one edge, and for a label above the window that edge is an identity: vis is the
+             * intersection of the clip with the label's own box, so a label scrolled off the top has vis.y2 == own.y2
+             * by construction and the test "vis.y2 < own.y2" can never be true for it. Every row the settings sheet
+             * had scrolled past therefore read as "nothing is cut, nothing to reach" - 52 of them in one frame - while
+             * the region that held them had travelled 737 px and could travel back.
+             *
+             * So the question is asked of both edges: a label is reachable when its bottom is cut and the region
+             * scrolls, or when it sits above the window and the page has travelled. One expression, one value: the
+             * answer the rule reads and the string the record carries are this variable, so the two halves cannot
+             * disagree. */
             const int above = own.y1 < vis.y1 && scrolled_ancestor_y(o) > 0;
+            const int cut_bottom = vis.y2 < own.y2;
+            const char *reach_s = reach_override() ? reach_override()
+                                 : ((scrolls && (cut_bottom || above)) ? "scroll" : "none");
             int ink_top = 0, ink_bot = 0;
             const int ink_h = text_ink_h(f, t, &ink_top, &ink_bot);
             fprintf(j, "\",\"tr\":%d,\"x1\":%d,\"y1\":%d,\"x2\":%d,\"y2\":%d,\"v\":%d,"
@@ -366,8 +379,7 @@ static void collect_texts(lv_obj_t *o, FILE *j, int *count, int depth, lv_area_t
                      * geometric claim; these say whether the renderer agrees there is anything to scroll. */
                     p_st, p_sb, p_sl, p_sr, p_d,
                     parent_index, obj_kind(o), hb_ui_role_of(o) ? hb_ui_role_of(o) : "",
-                    reach_override() ? reach_override()
-                                     : (((!above && (whole || !scrolls)) || vis.y2 >= own.y2) ? "none" : "scroll"));
+                    reach_s);
             child_parent_index = my_index;
             const char *src = hb_app_row_label_src(o);
             if (src && src[0]) {
