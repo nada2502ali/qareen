@@ -101,6 +101,9 @@ def _ctx(args):
     if getattr(args, "pub", None):
         ctx.pub_path = args.pub
         ctx.pub = keys.load_public(args.pub)
+    if getattr(args, "ckpt_pub", ""):
+        ctx.ckpt_pub_path = args.ckpt_pub
+        ctx.ckpt_pub = keys.load_public(args.ckpt_pub)
     if getattr(args, "receipt", None):
         ctx.receipt = receipt_mod.load(args.receipt)
     cert = getattr(args, "device_cert", "")
@@ -129,6 +132,8 @@ def main(argv=None):
     v.add_argument("--ledger", default="", help="the station's ledger, to check receipts against")
     v.add_argument("--pub", default="", help="the station's public key")
     v.add_argument("--receipt", default="", help="a single receipt travelling with the case")
+    v.add_argument("--ckpt-pub", default="",
+                   help="the station's RSA-3072 checkpoint key, to check the head signature")
     v.add_argument("--device-cert", default="", help="the certificate binding the label to a key")
     v.add_argument("--revocations", default="", help="a signed revocation list")
     v.add_argument("--expect-fingerprint", default="",
@@ -238,11 +243,10 @@ def main(argv=None):
             from . import qrck1
             dk = keys.load_private(os.path.join(args.device_key, "device.key.pem"),
                                    _passphrase(args))
-            sig = keys.sign_rsa_pss(dk, head)
             p = os.path.join(args.path, "cases", args.case, "chain.sig")
             with open(p, "wb") as f:
-                f.write(qrck1.build(head, sig, args.key_id))
-            print("wrote %s (QRCK1, key id %d, signed by the fixture device key)"
+                f.write(qrck1.build(head, dk, args.key_id))
+            print("wrote %s (QRCK v1, key id %d, signed by the fixture checkpoint key)"
                   % (p, args.key_id))
         if args.bundle:
             from .bundle import write_bundle

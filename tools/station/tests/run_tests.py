@@ -201,7 +201,7 @@ def main():
         rep = run(root)
         check("C14 refuses it by name instead of reading it as QRCK1", status(rep, "C14") == FAIL)
         check("and says what it looks like",
-              any("pre-QRCK1 shape" in c.detail for c in rep.checks))
+              any("older shape" in c.detail for c in rep.checks))
         check("C15 says it has no key to check with", status(rep, "C15") == SKIP)
 
         print("a checkpoint that says QRCK1 and holds nothing")
@@ -237,6 +237,9 @@ def main():
 
         print("bundles and packages")
         bundles_and_packages(tmp)
+
+        print("the checkpoint format against the firmware's own hb_ckpt.c")
+        ckpt_xcheck(tmp)
 
         print("the chain against the firmware's own hb_chain.c")
         xcheck(tmp)
@@ -424,12 +427,14 @@ def identity_and_revocation(tmp):
     code, out = cli("fixture", root, "--device", "QR-0A1B2C", "--device-key", dev)
     check("a case with a device-signed head", code == 0, out.strip())
     check("the fixture says the head is signed by a fixture key",
-          "fixture device key" in out, out.strip())
+          "fixture checkpoint key" in out, out.strip())
 
+    ckpt_pub = os.path.join(dev, "device.pub.pem")
     code, out = cli("verify", root, "--pub", pub)
     check("without a certificate the label is not evidence", line_status(out, "C13") == "SKIP")
-    check("the device checkpoint parses", line_status(out, "C14") == "PASS", line_status(out, "C14"))
-    check("and its signature cannot be checked", line_status(out, "C15") == "SKIP")
+    check("the checkpoint parses", line_status(out, "C14") == "PASS", line_status(out, "C14"))
+    check("and without the checkpoint key its signature cannot be checked",
+          line_status(out, "C15") == "SKIP")
 
     print("  the provisioning ceremony")
     ch = os.path.join(tmp, "challenge.bin")
@@ -469,10 +474,10 @@ def identity_and_revocation(tmp):
                     "--issued-unix", "1767225100")
     check("the certificate is issued", code == 0, out.strip())
 
-    code, out = cli("verify", root, "--pub", pub, "--device-cert", cert)
+    code, out = cli("verify", root, "--pub", pub, "--device-cert", cert, "--ckpt-pub", ckpt_pub)
     check("C13 passes: the label is bound to a key", line_status(out, "C13") == "PASS",
           line_status(out, "C13"))
-    check("C15 passes: the head is signed by that key", line_status(out, "C15") == "PASS",
+    check("C15 passes: the head is signed by the checkpoint key", line_status(out, "C15") == "PASS",
           line_status(out, "C15"))
 
     print("  a certificate and a case that disagree")
@@ -494,7 +499,7 @@ def identity_and_revocation(tmp):
     blob = bytearray(open(sp, "rb").read())
     blob[30] ^= 0xFF
     open(sp, "wb").write(bytes(blob))
-    code, out = cli("verify", root2, "--pub", pub, "--device-cert", cert)
+    code, out = cli("verify", root2, "--pub", pub, "--device-cert", cert, "--ckpt-pub", ckpt_pub)
     check("C15 fails on a signature that does not verify", line_status(out, "C15") == "FAIL")
 
     print("  revocation")
@@ -557,6 +562,64 @@ def identity_and_revocation(tmp):
                     "--device-cert", cert, "--revocations", lst_late)
     check("a list that does not verify under the station key fails",
           line_status(out, "C19") == "FAIL")
+
+
+def ckpt_xcheck(tmp):
+    """Both ends, in both directions: the firmware's parser reads what the station
+    writes, and the station reads what this tree's layout produces."""
+    fw = os.environ.get("QAREEN_FW_SRC", "")
+    if not fw:
+        print("  skip  ckpt_xcheck.c: QAREEN_FW_SRC is not set, so there is no other end to compare")
+        return
+    core = os.path.join(fw, "components/qareen/src/core")
+    if not os.path.exists(os.path.join(core, "hb_ckpt.c")):
+        print("  skip  ckpt_xcheck.c: %s has no hb_ckpt.c" % core)
+        return
+    exe = os.path.join(tmp, "ckpt_xcheck")
+    r = subprocess.run(["cc", "-I" + core, os.path.join(HERE, "ckpt_xcheck.c"),
+                        os.path.join(core, "hb_ckpt.c"), "-o", exe],
+                       capture_output=True, text=True)
+    check("the firmware's own hb_ckpt.c compiles against the harness", r.returncode == 0,
+          r.stderr.strip()[:300])
+    if r.returncode != 0:
+        return
+
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from qareen_station import keys as _keys, qrck1
+    key = rsa.generate_private_key(public_exponent=65537, key_size=3072)
+    head = bytes(range(32))
+
+    print("  the station writes, the firmware reads")
+    blob = qrck1.build(head, key, 2)
+    check("a QRCK v1 checkpoint is %d bytes" % qrck1.OFF_SIG + "+384", len(blob) == 428, str(len(blob)))
+    path = os.path.join(tmp, "station.ckpt")
+    open(path, "wb").write(blob)
+    r = subprocess.run([exe, "parse", path], capture_output=True, text=True)
+    check("the firmware's parser accepts it", r.returncode == 0, r.stdout.strip() or r.stderr.strip())
+    check("with the key id the station signed under", "key_id=2" in r.stdout, r.stdout.strip())
+    check("and the head the station put in it", head.hex() in r.stdout, r.stdout.strip())
+
+    print("  the layout this module used to write, through the firmware's parser")
+    old = (b"QRCK1" + struct.pack("<III", 2, 1, 384) + b"\x00" * 384 + head)
+    oldpath = os.path.join(tmp, "old-layout.ckpt")
+    open(oldpath, "wb").write(old)
+    r = subprocess.run([exe, "parse", oldpath], capture_output=True, text=True)
+    check("the firmware refuses the station's old layout by name",
+          "verdict=bad_version" in r.stdout, r.stdout.strip())
+    check("and says the version it read, which was the ASCII 1 of a five-byte magic",
+          "version 49" in r.stdout, r.stdout.strip())
+
+    print("  the firmware's layout, the station reads")
+    fwpath = os.path.join(tmp, "firmware.ckpt")
+    r = subprocess.run([exe, "write", fwpath, head.hex(), "2"], capture_output=True, text=True)
+    check("the harness lays a blob out to hb_ckpt.h", r.returncode == 0, r.stderr.strip())
+    cp, problems = qrck1.parse(open(fwpath, "rb").read())
+    check("the station parses the firmware's layout", not problems, str(problems))
+    check("with the same key id and head",
+          cp and cp["key_id"] == 2 and cp["head"] == head, str(cp and (cp["key_id"], cp["head"].hex())))
+    check("and its zero signature does not verify",
+          qrck1.verify(cp, key.public_key()) != "", "")
 
 
 def rebuild(path, entries, over=None, version=2, hdr_count=None):

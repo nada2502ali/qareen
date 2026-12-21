@@ -54,6 +54,8 @@ class Ctx:
     device_cert_problem: str = ""
     revocations: dict = None
     revocations_problem: str = ""
+    ckpt_pub: object = None
+    ckpt_pub_path: str = ""
     receipts: list = field(default_factory=list)
     container: str = "directory"
     container_problems: list = field(default_factory=list)
@@ -415,48 +417,32 @@ def c14_checkpoint(case, ctx=None):
                      "the checkpoint signs the head %s, the chain state says %s: the device wrote "
                      "both, and they disagree" % (cp["head"].hex()[:16], str(head)[:16]), proves)
     return Check("C14", title, PASS,
-                 "QRCK1, key id %d, %s, %d-byte signature over this head"
-                 % (cp["key_id"], cp["algorithm_name"], len(cp["signature"])), proves)
+                 "QRCK v1, key id %d, %s, %d-byte signature over bytes 0..43"
+                 % (cp["key_id"], cp["algorithm_name"], cp["sig_len"]), proves)
 
 
 def c15_checkpoint_sig(case, ctx=None):
-    title = "the checkpoint signature verifies under the device key"
-    proves = "this device produced these records, so a copy of the card is not evidence from another one"
+    title = "the checkpoint signature verifies under the key that wrote it"
+    proves = ("the head the device holds was signed by a key off the device, so the head is "
+              "somebody's statement and not the card's own")
     ctx = ctx or Ctx()
     if case.chain_sig is None:
         return Check("C15", title, SKIP, "no chain.sig in the case directory", proves)
-    if ctx.device_cert is None:
-        return Check("C15", title, SKIP,
-                     "no device certificate in the input: the key the checkpoint names is not "
-                     "here, so there is nothing to check the signature against", proves)
-    if ctx.device_cert_problem:
-        return Check("C15", title, SKIP,
-                     "the certificate does not verify (see C13), so the key in it is not a key "
-                     "anyone vouched for", proves)
-    from . import identity, qrck1
+    from . import qrck1
     cp, problems = qrck1.parse(case.chain_sig)
     if problems:
         return Check("C15", title, SKIP, "the checkpoint does not parse (see C14)", proves)
-    msg = ctx.device_cert["message"]
-    if cp["key_id"] != msg.get("device_key_id"):
-        return Check("C15", title, FAIL,
-                     "the checkpoint was signed under key id %s and the certificate is for key id "
-                     "%s" % (cp["key_id"], msg.get("device_key_id")), proves)
-    if cp["algorithm_name"] != msg.get("algorithm"):
-        return Check("C15", title, FAIL,
-                     "the checkpoint uses %s and the certificate says the device holds %s"
-                     % (cp["algorithm_name"], msg.get("algorithm")), proves)
-    try:
-        pub = identity.device_public_key(ctx.device_cert)
-    except Exception as e:
-        return Check("C15", title, FAIL, "the certificate's public key does not load: %s" % e,
+    if ctx.ckpt_pub is None:
+        return Check("C15", title, SKIP,
+                     "no checkpoint key in the input (--ckpt-pub): QRCK v1 is signed by the key that "
+                     "wrote it, which is the station's RSA-3072 checkpoint key and not the device's",
                      proves)
-    why = qrck1.verify(cp, pub, cp["head"])
+    why = qrck1.verify(cp, ctx.ckpt_pub)
     if why:
         return Check("C15", title, FAIL, why, proves)
     return Check("C15", title, PASS,
-                 "%s signature over this head under key id %s" % (cp["algorithm_name"], cp["key_id"]),
-                 proves)
+                 "%s signature over bytes 0..43 under key id %d"
+                 % (cp["algorithm_name"], cp["key_id"]), proves)
 
 
 def _messages(case, ctx):
