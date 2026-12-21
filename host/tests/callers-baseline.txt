@@ -21,7 +21,6 @@ hb_panel_backlight  components/qareen/interfaces/hb_panel.c  no caller found at 
 hb_hal_capture_owner  components/qareen/interfaces/hb_radio.c  found by the one-line-body parser fix (Q257); not yet wired or deleted
 hb_app_panel_chrome  components/qareen/src/apps/hb_apps_ui.c  no caller found at the gate's first run
 hb_app_region_h  components/qareen/src/apps/hb_apps_ui.c  found by the one-line-body parser fix (Q257); not yet wired or deleted
-hb_app_crashes  components/qareen/src/core/hb_app.c  found by the one-line-body parser fix (Q257); not yet wired or deleted
 hb_baseline_set  components/qareen/src/core/hb_baseline.c  row 11r decided: the baseline is a constant for the boot until a scan surface calls this (hb_baseline.h says so)
 hb_caps_has  components/qareen/src/core/hb_caps.c  no caller found at the gate's first run
 hb_caps_hidden_count  components/qareen/src/core/hb_caps.c  no caller found at the gate's first run
@@ -59,7 +58,6 @@ hb_record_body_size  components/qareen/src/core/hb_record.c  the reader sizes it
 hb_record_kind  components/qareen/src/core/hb_record.c  called by hb_record_accept in the same file, which the evidence reader calls; this gate counts a caller outside the file
 hb_record_kind_name  components/qareen/src/core/hb_record.c  D137: the reader's kind check; the sentence is named in the refusal hb_record_accept returns and nothing outside this file prints it yet
 hb_record_open  components/qareen/src/core/hb_record.c  called by hb_record_accept in the same file, which is the one reader entry point; this gate counts a caller outside the file
-hb_scope_install_token  components/qareen/src/core/hb_scope.c  no caller found at the gate's first run
 hb_scope_parse_cidr  components/qareen/src/core/hb_scope.c  no caller found at the gate's first run
 hb_scope_token_valid  components/qareen/src/core/hb_scope.c  no caller found at the gate's first run
 hb_seal_key_result_name  components/qareen/src/core/hb_seal_key_names.c  the sentence for a key refusal; the suites assert it and nothing in the shipping tree prints it yet - the line that reports key state is not built, and this goes when it is
