@@ -1,40 +1,77 @@
-# The provisioning station
+# qareen-station
 
-This directory is reserved for the station, which is the machine that holds the key and
-signs things the device can only verify. It is empty on purpose: there is no code here
-yet, and a skeleton that looks runnable would be worse than an empty directory that says
-what it is for.
+The host tool for a Qareen device: it holds the keys, provisions a unit, takes
+checkpoints of a case and keeps the ledger, and turns a case into a package a
+third party can verify. It is a separate codebase from the firmware and does not
+build, link or modify anything in it.
 
-## Why the station exists at all
+Status: slices 1, 2 and 3. `verify` runs over a case directory and reports every
+check, including the ones it could not run and why. `checkpoint` countersigns a
+case into a hash-chained ledger, which is what catches a case rolled back to an
+older consistent state where the device cannot see it. The device's own signature
+(C14, C15) needs the device key and is S4; packages are S3; revocation is S4. See
+`docs/VERIFY.md` for the algorithm, the exact bytes, the receipt and ledger
+formats, and test vectors, and `docs/BUNDLE.md` for the export bundle.
 
-The device must never be able to mint its own authorisation. The signed scope token is
-verified in the firmware (`components/qareen/src/core/hb_token.c`) and signed here, so a
-token that a device accepted is evidence that someone off the device approved that job.
-The same rule covers the evidence head: a device that signs its own evidence can forge it.
+## Use
 
-Design and wire format: `docs/AUTH/scope-token.md`.
-Key lifecycle and provisioning stages: `docs/RESEARCH/06-key-provisioning-lifecycle.md`.
+    python3 -m qareen_station verify /path/to/case-root
+    python3 -m qareen_station fixture /tmp/case --records 5
+    python3 -m qareen_station verify case.qcase                     # a device's export
+    python3 -m qareen_station package case.qcase --ledger L --pub station.pub.pem \
+        --out case.qpkg
+    python3 -m qareen_station verify case.qpkg --expect-fingerprint <64 hex>
+    python3 tests/run_tests.py
 
-## What it will hold, when it is built
+`verify` alone needs nothing beyond the Python standard library, which is
+deliberate: a verifier a third party cannot run is not a verifier. `keygen` and
+`checkpoint` need `cryptography`.
 
-- **Token signing.** Mint a token for a named operator, scope, case, effect set and
-  window, sign it with the station's key, and hand back the bytes the device installs.
-- **Key custody.** The signing key never leaves the station's protection (the decided path
-  is the DS peripheral on the device side; the station's counterpart is not chosen yet).
-- **Provisioning records.** The record written before a unit leaves the station, with its
-  serial and public key fingerprint, so a physical device can be matched to a row.
-- **Evidence verification.** Checking a device's evidence chain against the key it claims.
-- **Revocation.** The list the device would need to refuse a token early, and the path
-  that delivers it. Neither exists yet.
+## Layout
 
-## What it is not
+    qareen_station/caseread.py   read the case as the device wrote it
+    qareen_station/canon.py      canonical bytes: what is signed, and the case digest
+    qareen_station/keys.py       the station key: ECDSA P-256, encrypted at rest
+    qareen_station/receipt.py    the signed statement, and its checks
+    qareen_station/ledger.py     the hash-chained ledger of every receipt
+    qareen_station/chain.py      the hash chain, as hb_chain.c computes it
+    qareen_station/checks.py     the checks, one verdict each
+    qareen_station/report.py     the report a person reads and the one a machine reads
+    qareen_station/fixtures.py   build a case in the device's layout, for testing
+    qareen_station/cli.py        verify, fixture
+    tests/run_tests.py           a valid case passes, and every way a case can be
+                                 wrong is caught by the check that names it
+    tests/chain_xcheck.c         compiles the firmware's own hb_chain.c and compares
+    docs/VERIFY.md               the spec, the bytes, the vectors, the checks
+    docs/BUNDLE.md               the export bundle and the firmware change it needs
 
-Not a server the device phones home to: the device verifies offline and refuses without a
-token. Not part of the firmware build. Not a place to keep a key in a file next to the
-code, which is the failure mode the whole design exists to avoid.
+## What it will hold
 
-## Status
+Token signing (a scope token is verified on the device and signed nowhere today),
+key custody, per-unit provisioning records, checkpoint receipts with a hash-chained
+ledger, case packages, and revocation. Slices 2 to 5 in the plan.
 
-Nothing here is implemented. No end-to-end signed token has been produced anywhere in this
-repository, and the host token vectors use a 32-bit hash as a stand-in for the signature,
-which `host/tests/test_token.c` says in its header.
+## Status against this directory's README, added at reconstruction (2026-12-21)
+
+The README that used to sit here listed five things the station holds. This is
+where each one actually stands, so nobody reads the list above and assumes more:
+
+| from the original README | state |
+| --- | --- |
+| Token signing (mint and sign a scope token for the device) | **not implemented.** Nothing here signs a scope token. |
+| Key custody | **not implemented** as a custody mechanism: the station key is an encrypted file with a passphrase, not a hardware-protected key, and the station-side custody path is still unchosen. |
+| Provisioning records | implemented: `provision`, `device-cert`, challenge and response, a record without a proven signature refused. |
+| Evidence verification | implemented: `verify` over a case directory, a `.qcase` bundle or a package, twenty checks, plus `checkpoint` and the hash-chained ledger. |
+| Revocation | implemented as a record and a signed list: `revoke`, `revocations export`, and the check that separates records before a revocation from records after it. |
+
+So it is three of five, and the two missing are the two the original README put
+first: token signing and key custody. A station that does not sign tokens is not
+yet the thing the device's authorisation model assumes exists.
+
+The status line further up says slices 1 to 3 because that is what it said when it
+was written; the code here goes through slice 4. It was left as it was rather than
+edited, because this directory is a reconstruction and the point of a
+reconstruction is that it can be checked against the original.
+
+The original text of this README, which described an empty reserved directory, is in
+this repository's history on `main`.
