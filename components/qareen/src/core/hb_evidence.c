@@ -1249,6 +1249,29 @@ hb_result_t hb_evidence_verify(char *why, size_t wn)
                 fclose(f);
                 return HB_ERR_CHAIN_BROKEN;
             }
+            body[blen] = 0;
+            /* The record's body names the artifact's digest and the index line names it too: two writers of one fact
+             * and, until now, one reader. Verify trusted the index line for the digest and the record only for its
+             * tag, so a record whose body named a different artifact verified clean - the file was checked against the
+             * index, and the record that is supposed to describe that file was never asked. */
+            {
+                const char *p = strstr((const char *)body, "\"sha256\":\"");
+                if (p == NULL) {
+                    if (why) snprintf(why, wn, "record %u: %s names no artifact digest", (unsigned)n, file);
+                    fclose(f);
+                    return HB_ERR_CHAIN_BROKEN;
+                }
+                char msha[65];
+                size_t i = 0;
+                for (p += 10; *p && *p != '"' && i < sizeof msha - 1; p++) msha[i++] = *p;
+                msha[i] = 0;
+                if (strcmp(msha, got) != 0) {
+                    if (why) snprintf(why, wn,
+                                      "record %u: %s does not match the digest its own record names", (unsigned)n, file);
+                    fclose(f);
+                    return HB_ERR_IMAGE_HASH;
+                }
+            }
         }
         uint8_t next[HB_CHAIN_HASH_LEN];
         hb_result_t r = hb_chain_step(head, n, meta, mlen, next);
