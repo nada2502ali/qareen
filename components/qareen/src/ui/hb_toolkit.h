@@ -72,7 +72,7 @@ const hb_lay_rect_t *hb_lay_all(uint16_t *n);
 /* Draw primitives. Each is one lv_obj with a DRAW_MAIN handler: no widget
  * class is instantiated, which is the rule the design system sets.
  * Written: hb_header, hb_footer, hb_tile, hb_rail.
- * Still to be written: hb_progress, hb_bars, hb_waterfall, hb_scroll,
+ * Still to be written: hb_progress, hb_waterfall, hb_scroll,
  * hb_detail, hb_readout, hb_dialog, hb_intro, hb_toast. */
 
 /* One launcher cell. `claim_id` is an id from the claim register; the state of
@@ -100,11 +100,6 @@ const char *hb_tile_label(lv_obj_t *tile);
  * says FAT, not SD: the mount is the internal flash partition and there is no
  * SD driver in the tree (B6). */
 
-/* Bar column: one bar per slot, scaled to the largest value in the set, with the
- * selected slot in the accent. Values are copied, so the caller keeps its own
- * buffer and updates with hb_bars_set. */
-lv_obj_t *hb_bars(lv_obj_t *parent, uint16_t w, uint16_t h);
-void hb_bars_set(lv_obj_t *obj, const uint8_t *values, uint8_t n, int8_t sel);
 
 /* Signal trace: a ring of RSSI samples drawn as a polyline. Real samples only;
  * the caller pushes one per scan poll. */
