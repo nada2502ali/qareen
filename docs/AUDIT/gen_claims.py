@@ -34,6 +34,24 @@ def counts():
 
 def main():
     rows, tally = counts()
+    # The line the page carries is one total and four parts, and nothing made the parts add up to the total: one
+    # status cell edited to a word this list does not hold left "30 claims: 0 proven, 21 unproven, 0 unverified, 9
+    # refused" - four numbers whose sum is 30 by coincidence, on a page whose whole claim is that every number is
+    # counted. A row whose status this script cannot name is a row it cannot count, so it refuses the file.
+    unknown = []
+    for line in DOC.read_text(encoding="utf-8").splitlines():
+        if not ROW.match(line):
+            continue
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        status = cells[2] if len(cells) > 2 else ""
+        if status not in {w for w, _ in WORDS}:
+            unknown.append(status or "(empty)")
+    if unknown:
+        sys.exit("gen_claims: %d row(s) carry a status this script cannot count (%s) - the four counts below would "
+                 "then not add up to the row total" % (len(unknown), ", ".join(sorted(set(unknown)))))
+    if sum(tally.values()) != rows:
+        sys.exit("gen_claims: the four statuses count %d and the rows count %d - a summary line whose parts do not "
+                 "add up to its total is a hand-typed tally" % (sum(tally.values()), rows))
     line = ("%d claims: %d proven, %d unproven, %d unverified, %d refused."
             % (rows, tally["proven"], tally["unproven"], tally["unverified"], tally["refused"]))
     text = DOC.read_text(encoding="utf-8")

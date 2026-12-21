@@ -216,8 +216,15 @@ def used_ids():
 
 
 def next_id():
-    """The lowest number this ledger has not used, which is the highest used plus one."""
-    return max(used_ids()) + 1
+    """The lowest number this ledger has not used. It used to say "which is the highest used plus one", and those
+    are the same number only when the ledger has no gaps: with Q1..Q10 and Q12 used, the highest plus one is 13 and
+    the lowest unused is 11. The ledger is append-only, so a gap means a row was withdrawn, and reusing its number
+    would put two rows under one id in whatever still remembers the first."""
+    used = used_ids()
+    n = 1
+    while n in used:
+        n += 1
+    return n
 
 
 def main():
@@ -231,6 +238,13 @@ def main():
     write_header(len(open_rows))
     open_ids = {int(l.split("|")[0].strip()[1:]) for l in open_rows}
     closed_ids = {int(f[0]) for f in closed}
+    # The two totals on the page are two file counts, and the status map is built by writing closed over open, so a
+    # row left in both files counted in both totals and read as closed with nothing refusing it. A row is open or it
+    # is closed; the page says so, and this is the check that makes the sentence true.
+    both = sorted(open_ids & closed_ids)
+    if both:
+        sys.exit("gen_register: %s in both register-open.txt and closes.tsv - a row is open or it is closed, and a "
+                 "row in both counts twice and reads as closed" % ", ".join("Q%d" % n for n in both))
     full = sum(1 for f in closed if len(f) >= 6 and "unknown" not in f[1:6])
     out = []
     out.append("Qareen register")
