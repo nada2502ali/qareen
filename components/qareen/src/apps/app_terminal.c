@@ -19,6 +19,11 @@
 // checks it, so the shell is not a way around the application permission model.
 #define OUT_MAX 1600
 static char s_buf[OUT_MAX];
+#ifdef HB_HOST_BUILD
+/* The transcript, for the host case that proves the tail survives: the buffer is static and the only way a test
+ * can read what the terminal kept is to be handed it. */
+const char *hb_terminal_transcript(void) { return s_buf; }
+#endif
 static lv_obj_t *s_out;
 static lv_obj_t *s_tx;
 static int16_t s_tx_h, s_tx_w;
@@ -64,12 +69,27 @@ static int transcript_lines(void)
 
 static void out(const char *fmt, ...)
 {
-    size_t used = strlen(s_buf);
-    if (used + 8 >= OUT_MAX) { s_buf[0] = 0; used = 0; }
+    char line[OUT_MAX];
     va_list ap;
     va_start(ap, fmt);
-    vsnprintf(s_buf + used, OUT_MAX - used - 1, fmt, ap);
+    vsnprintf(line, sizeof line, fmt, ap);
     va_end(ap);
+    size_t used = strlen(s_buf);
+    const size_t need = strlen(line);
+    /* The transcript used to wipe itself when the next line would not fit - a `help`, a `status` and a listing
+     * fill 1600 bytes, so a normal session lost everything it had printed. A terminal drops its oldest lines and
+     * keeps the tail, which is the part a person is reading, and it drops them on a line boundary so no half
+     * line is left at the top. */
+    if (used + need + 1 > OUT_MAX) {
+        size_t drop = used + need + 1 - OUT_MAX;
+        if (drop > used) drop = used;
+        const char *cut = memchr(s_buf + drop, '\n', used - drop);
+        const size_t keep_from = cut ? (size_t)(cut - s_buf) + 1 : used;
+        memmove(s_buf, s_buf + keep_from, used - keep_from + 1);
+        used = strlen(s_buf);
+        if (used + need + 1 > OUT_MAX) { s_buf[0] = 0; used = 0; }   /* one line longer than the whole buffer */
+    }
+    snprintf(s_buf + used, OUT_MAX - used, "%s", line);
     (void)transcript_lines();
 }
 

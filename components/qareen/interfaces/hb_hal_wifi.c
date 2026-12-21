@@ -139,6 +139,12 @@ hb_result_t hb_hal_wifi_scan(uint32_t timeout_ms, size_t *count)
         esp_event_handler_register(WIFI_EVENT, WIFI_EVENT_SCAN_DONE, scan_event_handler, NULL);
         handler_added = true;
     }
+    /* A scan that timed out was stopped, and IDF delivers SCAN_DONE for the stop too: that give lands in s_done
+     * after the timeout path returned, and the next call's take then returns at once and reads the previous
+     * scan's table as if it were this one - the page draws the old count with a fresh age. So the token is
+     * drained before a scan starts, and again on the way out of a timeout, so a late give from the previous
+     * scan cannot be mistaken for this one's. */
+    while (xSemaphoreTake(s_done, 0) == pdTRUE) { }
     s_scan_done = false;
     /* Passive, and this is a product claim rather than a preference. D54 records
      * that the Wi-Fi HAL is receive-only and the README says the same, and an
@@ -155,6 +161,8 @@ hb_result_t hb_hal_wifi_scan(uint32_t timeout_ms, size_t *count)
     if (xSemaphoreTake(s_done, pdMS_TO_TICKS(timeout_ms ? timeout_ms : 12000)) != pdTRUE) {
         HB_LOGW("wifi", "scan timed out");
         esp_wifi_scan_stop();
+        /* Drain what the stop is about to give, so the next call does not take this scan's completion. */
+        while (xSemaphoreTake(s_done, 0) == pdTRUE) { }
         return HB_ERR_BUSY;
     }
 

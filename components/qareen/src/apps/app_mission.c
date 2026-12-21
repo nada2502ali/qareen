@@ -170,20 +170,48 @@ static lv_obj_t *s_token_btn;
  * no press has asked yet. A press installs only the file it named, so the confirmation a person gives is a
  * confirmation of a name they can read rather than of whatever arrived last. */
 static char s_install_pending[64];
+/* The bytes the pending name referred to. A name alone is not the question: the file can be replaced between the
+ * two presses, and then the person confirms one token and a different one is installed. */
+static uint32_t s_install_pending_fp;
 
 /* Which file the press would install: inbox/ first, then tokens/, the same two places the press has always looked,
  * named here once so the note and the install cannot disagree about it. */
-static bool install_candidate(char *path, size_t pn, const char **name)
+/* The file's own fingerprint: its size and an FNV-1a over its bytes. The confirmation a person gives is a
+ * confirmation of these bytes in this place, so a file replaced between the two presses is a different question
+ * rather than the one they answered. */
+static uint32_t token_fingerprint(FILE *f, long *size)
 {
+    uint32_t h = 2166136261u;
+    long n = 0;
+    int c;
+    while ((c = fgetc(f)) != EOF) {
+        h ^= (uint32_t)(unsigned char)c;
+        h *= 16777619u;
+        n++;
+    }
+    if (size) *size = n;
+    return h;
+}
+
+static bool install_candidate(char *path, size_t pn, const char **name, uint32_t *fp)
+{
+    static char rel[32];
     snprintf(path, pn, "%s/inbox/token.qrt", hb_hal_storage_root());
     FILE *f = fopen(path, "rb");
+    snprintf(rel, sizeof rel, "inbox/token.qrt");
     if (!f) {
         snprintf(path, pn, "%s/tokens/token.qrt", hb_hal_storage_root());
         f = fopen(path, "rb");
+        snprintf(rel, sizeof rel, "tokens/token.qrt");
     }
     if (!f) return false;
+    /* The name is the place the file was found, not a constant: a press that named inbox/token.qrt and a press
+     * that found tokens/token.qrt were the same string, so the second answered the first. */
+    long size = 0;
+    const uint32_t h = token_fingerprint(f, &size);
     fclose(f);
-    *name = "token.qrt";
+    if (fp) *fp = h ^ (uint32_t)size;
+    *name = rel;
     return true;
 }
 #ifdef HB_HOST_BUILD
@@ -446,7 +474,8 @@ static void install_cb(lv_event_t *e)
     // card by hand, so both are tried and the second only if the first is absent.
     char path[96];
     const char *name = NULL;
-    if (!install_candidate(path, sizeof path, &name)) {
+    uint32_t fp = 0;
+    if (!install_candidate(path, sizeof path, &name, &fp)) {
         s_install_pending[0] = 0;
         snprintf(s_install_refused, sizeof s_install_refused,
                  "No token on the card: put one in inbox/ or tokens/, then press TOKEN.");
@@ -456,13 +485,15 @@ static void install_cb(lv_event_t *e)
     /* The first press names the file; the second installs the file it named. A different file is a different
      * question, so it replaces the name instead of answering the first one - a confirmation cannot be carried
      * from one token to the next by timing. */
-    if (strcmp(s_install_pending, name) != 0) {
+    if (strcmp(s_install_pending, name) != 0 || s_install_pending_fp != fp) {
         snprintf(s_install_pending, sizeof s_install_pending, "%s", name);
+        s_install_pending_fp = fp;
         s_install_refused[0] = 0;
         render();
         return;
     }
     s_install_pending[0] = 0;
+    s_install_pending_fp = 0;
     /* Q591 closed: on a device that has an owner the card press asks for something. Presence is the owner standing at the
      * device - the PIN was entered and the window has not lapsed - and the management token is the route for an
      * operator who is not at the device, which is the transfer page's. The press is refused with what is missing
