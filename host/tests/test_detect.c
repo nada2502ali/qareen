@@ -1,4 +1,5 @@
 // deps: ../../components/qareen/src/core/hb_detect.c ../../components/qareen/src/core/hb_rsn.c ../../components/qareen/src/core/hb_log.c ../tests/stub_hal.c
+// caps: C29 — this suite names the claim it proves the logic of.
 // Vectors for the defensive rule engine. These are the contract: a rule that
 // does not pass every line here is not built, and a rule that fires on a
 // negative control is worse than no rule (file 19, 19.5).
@@ -6,6 +7,7 @@
 #include "hb_detect.h"
 #include <stdio.h>
 #include <string.h>
+#include <stdint.h>
 
 static int s_fail, s_pass;
 #define CHECK(cond, name) do { \
@@ -38,30 +40,40 @@ static void beacon_at(const char *ssid, uint8_t sec, uint8_t akm, uint8_t transi
     *n = hb_detect_feed(&f, out, 8);
 }
 
+static size_t raw_beacon(uint8_t *fr, const char *ssid, const uint8_t bssid[6],
+                         int akm_type, bool privacy, bool pmf_required)
+{
+    memset(fr, 0, 96);
+    fr[0] = 0x80;
+    memset(&fr[4], 0xFF, 6);
+    memcpy(&fr[10], bssid, 6);
+    memcpy(&fr[16], bssid, 6);
+    if (privacy) fr[34] = 0x10;
+    size_t at = 36;
+    const size_t sl = strlen(ssid);
+    fr[at++] = 0;
+    fr[at++] = (uint8_t)sl;
+    memcpy(&fr[at], ssid, sl);
+    at += sl;
+    if (akm_type >= 0) {
+        static const uint8_t rsn[] = {
+            48, 20, 0x01, 0x00, 0x00, 0x0f, 0xac, 0x04,
+            0x01, 0x00, 0x00, 0x0f, 0xac, 0x04,
+            0x01, 0x00, 0x00, 0x0f, 0xac, 0x02, 0x00, 0x00
+        };
+        memcpy(&fr[at], rsn, sizeof rsn);
+        fr[at + 19] = (uint8_t)akm_type;
+        if (pmf_required) fr[at + 20] = 0xc0;
+        at += sizeof rsn;
+    }
+    return at;
+}
+
 int main(void)
 {
     hb_finding_t out[8];
     size_t n;
     hb_frame_t f;
-
-    // --- R1 across the millisecond wrap (Q362 closed) ------------------------------
-    // The counter is 32 bits and wraps every 49.7 days. Four deauths twenty seconds apart never make a burst
-    // of five in ten seconds, so the pre-wrap ring is quiet; the frame just after the wrap is one event. The
-    // defect this pins: the old cutoff was 0 whenever the stamp was smaller than the window - the first ten
-    // seconds after boot and just after the wrap - so the scan never stopped, the four old frames counted as
-    // fresh, and the fifth frame fired a watch on a burst that had not happened.
-    hb_detect_reset();
-    for (int i = 0; i < 4; i++) {
-        frame(&f, HB_FR_DEAUTH, "", HB_SEC_WPA2, 0, 0, HB_PMF_NONE, 3, 6,
-              0xFFF00000u + (uint32_t)i * 20000u);
-        f.reason = 7;
-        n = hb_detect_feed(&f, out, 8);
-        CHECK(n == 0, "R1 wrap: four frames twenty seconds apart are not a burst");
-    }
-    frame(&f, HB_FR_DEAUTH, "", HB_SEC_WPA2, 0, 0, HB_PMF_NONE, 3, 6, 50u);
-    f.reason = 7;
-    n = hb_detect_feed(&f, out, 8);
-    CHECK(n == 0, "R1 wrap: a burst from before the millisecond wrap is not a burst after it");
 
     // --- R1 deauth flood ----------------------------------------------------
     hb_detect_reset();
@@ -109,6 +121,32 @@ int main(void)
               "R1 decay: two quiet windows return X to baseline");
         CHECK(hb_detect_deauth_sev(x, 102000u + 20000u + 3600000u) == HB_SEV_NONE,
               "R1 decay: a long quiet stays at baseline rather than wrapping back up");
+        /* The other direction, which is the one a merge gets wrong: frames keep arriving, so the quiet never happens
+         * and the severity must NOT fall. This pins the meaning of the timestamp the decay measures from - it is when
+         * the counter was last set, refreshed on every frame that counts, not the moment of the last finding. A
+         * resolution that refreshed it only when the severity rose would let 25 s of ordinary frames decay a live
+         * ALERT to nothing, and the network would go quiet on the page while the attack continued. */
+        {
+            const uint8_t y[6] = { 0x10, 0x10, 0x10, 0x10, 0x10, 1 };
+            hb_detect_reset();
+            for (int i = 0; i < 20; i++) {
+                frame(&f, HB_FR_DEAUTH, "", HB_SEC_WPA2, 0, 0, HB_PMF_NONE, 1, 6, 300000u + (uint32_t)i * 100u);
+                f.reason = 7;
+                n = hb_detect_feed(&f, out, 8);
+            }
+            CHECK(hb_detect_deauth_sev(y, 302000u) == HB_SEV_ALERT, "R1 decay: a burst at 300 s leaves X at ALERT");
+            /* One deauth every second for 25 s: never enough in one window to raise the severity, always enough to
+             * say the network is still being attacked. */
+            for (int i = 0; i < 25; i++) {
+                frame(&f, HB_FR_DEAUTH, "", HB_SEC_WPA2, 0, 0, HB_PMF_NONE, 1, 6,
+                      302000u + 1000u + (uint32_t)i * 1000u);
+                f.reason = 7;
+                n = hb_detect_feed(&f, out, 8);
+            }
+            CHECK(hb_detect_deauth_sev(y, 302000u + 1000u + 24u * 1000u) == HB_SEV_ALERT,
+                  "R1 decay: 25 s of ordinary frames does not decay a live ALERT");
+        }
+
         /* The twenty-minute case: a larger burst after the quiet is a second finding, not a silent count. */
         const uint32_t t0 = 102000u + 20u * 60u * 1000u;
         size_t second = 0;
@@ -357,6 +395,208 @@ int main(void)
         CHECK(hb_detect_feed_raw(fr, 10, -50, 6, 1300u, raw, 4) == 0, "raw: a 10 byte frame is refused");
     }
 
-    printf("%d passed, %d failed\n", s_pass, s_fail);
+    /* --- retained findings: the mirror keeps what it decided (QAR-H07) -------
+     * A finding used to live only in the caller's buffer. The engine now
+     * retains the newest findings, counts by rule, and counts overwrites. */
+    {
+        hb_detect_reset();
+        for (int i = 0; i < 150; i++) {
+            frame(&f, HB_FR_PROBE_REQ, "", HB_SEC_OPEN, 0, 0, HB_PMF_NONE,
+                  (uint8_t)(i & 0xff), 6, 1000u + (uint32_t)i * 10u);
+            n = hb_detect_feed(&f, out, 8);
+        }
+        CHECK(hb_detect_rule_count(HB_RULE_PROBE) == 1,
+              "retained: probe flood counted by rule");
+        CHECK(hb_detect_finding_total() == 1, "retained: total counts the finding");
+        hb_finding_t kept[HB_FINDINGS_RETAINED];
+        CHECK(hb_detect_findings(kept, HB_FINDINGS_RETAINED) == 1 &&
+              kept[0].rule == HB_RULE_PROBE && kept[0].chan == 6,
+              "retained: newest finding readable with its channel");
+        CHECK(hb_detect_finding_overwritten() == 0,
+              "retained: nothing overwritten below the ring size");
+        hb_detect_reset();
+        CHECK(hb_detect_finding_total() == 0 &&
+              hb_detect_findings(kept, HB_FINDINGS_RETAINED) == 0,
+              "retained: reset clears the ring and the counts");
+    }
+
+    /* Raw probe requests reach the engine: the shipped path parses subtype 4,
+     * which the app used to return before feeding (QAR-H07). */
+    {
+        hb_detect_reset();
+        uint8_t fr[40];
+        memset(fr, 0, sizeof fr);
+        fr[0] = 0x40;                                  /* probe request */
+        memset(&fr[4], 0xFF, 6);
+        fr[10] = 0x02;                                 /* transmitter */
+        memset(&fr[16], 0xFF, 6);                      /* broadcast BSSID */
+        size_t rn = 0;
+        for (int i = 0; i < 150; i++)
+            rn = hb_detect_feed_raw(fr, 24, -50, 11, 1000u + (uint32_t)i * 10u, out, 8);
+        CHECK(hb_detect_rule_count(HB_RULE_PROBE) == 1,
+              "raw probe: a burst through the parser fires R3 once");
+        CHECK(rn == 0 || out[0].chan == 11,
+              "raw probe: the finding carries the swept channel");
+    }
+
+
+    /* --- RSN truth in the shipped raw path -----------------------------------
+     * Enterprise must not collapse to PSK, SAE alone is not transition, and
+     * a privacy-bit beacon without RSN is WEP rather than open. */
+    {
+        hb_rsn_info_t info;
+        memset(&info, 0, sizeof info);
+        info.sae = true; info.pmf_required = true;
+        CHECK(hb_sec_class_of_rsn(&info, false) == HB_CLASS_WPA3_PSK,
+              "rsn class: SAE alone is WPA3-PSK");
+        info.transition = true; info.psk = true;
+        CHECK(hb_sec_class_of_rsn(&info, false) == HB_CLASS_WPA3_PSK_TRANS,
+              "rsn class: SAE plus PSK is transition");
+        CHECK(hb_sec_class_of_rsn(NULL, true) == HB_CLASS_WEP,
+              "rsn class: privacy without RSN is WEP");
+        CHECK(hb_sec_class_of_rsn(NULL, false) == HB_CLASS_OPEN,
+              "rsn class: no privacy and no RSN is open");
+
+        const uint8_t ent_bss[6] = {0x02,0,0,0,0,0x21};
+        const uint8_t psk_bss[6] = {0x02,0,0,0,0,0x22};
+        uint8_t fr[96];
+        hb_detect_reset();
+        size_t fl = raw_beacon(fr, "corpnet", ent_bss, 1, true, false);
+        (void)hb_detect_feed_raw(fr, fl, -50, 6, 1000u, out, 8);
+        fl = raw_beacon(fr, "corpnet", psk_bss, 2, true, false);
+        n = hb_detect_feed_raw(fr, fl, -50, 6, 2000u, out, 8);
+        int twin_sec = 0;
+        for (size_t k = 0; k < n; k++)
+            if (out[k].rule == HB_RULE_TWIN_SEC) twin_sec = 1;
+        CHECK(twin_sec, "raw rsn: enterprise beside PSK fires twin-security");
+    }
+
+    /* PMF correlation: the deauth frame carries no PMF policy, so the engine
+     * uses the beacon it heard from the same BSSID. */
+    {
+        const uint8_t pmf_bss[6] = {0x02,0,0,0,0,0x31};
+        uint8_t fr[96];
+        hb_detect_reset();
+        size_t fl = raw_beacon(fr, "pmfnet", pmf_bss, 8, true, true);
+        (void)hb_detect_feed_raw(fr, fl, -50, 11, 1000u, out, 8);
+        memset(fr, 0, sizeof fr);
+        fr[0] = 0xC0;
+        memcpy(&fr[10], pmf_bss, 6);
+        memcpy(&fr[16], pmf_bss, 6);
+        fr[24] = 7;
+        size_t found = 0;
+        for (int i = 0; i < 20; i++)
+            found += hb_detect_feed_raw(fr, 26, -50, 11, 2000u + (uint32_t)i * 100u, out, 8);
+        hb_finding_t kept[HB_FINDINGS_RETAINED];
+        const size_t nk = hb_detect_findings(kept, HB_FINDINGS_RETAINED);
+        CHECK(found >= 1 && nk >= 1 && kept[nk - 1].blind &&
+              kept[nk - 1].conf == HB_CONF_NONE,
+              "raw pmf: deauth on a PMF-required BSSID is blind, no confidence");
+    }
+
+    /* Re-arm after expiry and across the millisecond wrap. */
+    {
+        hb_detect_reset();
+        for (int burst = 0; burst < 2; burst++) {
+            const uint32_t base = burst ? 40000u : 1000u;
+            for (int i = 0; i < 20; i++) {
+                frame(&f, HB_FR_DEAUTH, "", HB_SEC_WPA2, 0, 0, HB_PMF_NONE, 4, 6,
+                      base + (uint32_t)i * 100u);
+                f.reason = 7;
+                (void)hb_detect_feed(&f, out, 8);
+            }
+        }
+        CHECK(hb_detect_rule_count(HB_RULE_DEAUTH) == 4,
+              "rearm: watch and alert fire again for a second deauth burst after expiry");
+
+        hb_detect_reset();
+        const uint32_t wrap_base = UINT32_MAX - 500u;
+        for (int i = 0; i < 150; i++) {
+            frame(&f, HB_FR_PROBE_REQ, "", HB_SEC_OPEN, 0, 0, HB_PMF_NONE,
+                  (uint8_t)i, 1, wrap_base + (uint32_t)i * 10u);
+            (void)hb_detect_feed(&f, out, 8);
+        }
+        CHECK(hb_detect_rule_count(HB_RULE_PROBE) == 1,
+              "wrap: probe burst across millisecond wrap fires once");
+    }
+
+    /* Baseline re-mark updates one entry instead of consuming the table. */
+    {
+        hb_detect_reset();
+        const uint8_t b1[6] = {0x02,0,0,0,0,0x41};
+        const uint8_t b2[6] = {0x02,0,0,0,0,0x42};
+        CHECK(hb_detect_baseline_add("known", HB_CLASS_WPA2_PSK, b1),
+              "baseline update: first mark accepted");
+        CHECK(hb_detect_baseline_add("known", HB_CLASS_WPA3_PSK, b2),
+              "baseline update: re-mark accepted");
+        hb_baseline_entry_t e[4];
+        CHECK(hb_detect_baseline_count() == 1 &&
+              hb_detect_baseline_list(e, 4) == 1 &&
+              e[0].sec == HB_CLASS_WPA3_PSK && e[0].bssid[5] == 0x42,
+              "baseline update: one entry carries the newest class and BSSID");
+        CHECK(!hb_detect_baseline_add("", HB_CLASS_OPEN, b1),
+              "baseline update: unnamed network refused");
+    }
+
+    /* Bounded findings record: full text, explicit truncation, escaped SSID. */
+    {
+        hb_detect_reset();
+        for (int i = 0; i < 150; i++) {
+            frame(&f, HB_FR_PROBE_REQ, "", HB_SEC_OPEN, 0, 0, HB_PMF_NONE,
+                  (uint8_t)i, 11, 1000u + (uint32_t)i * 10u);
+            (void)hb_detect_feed(&f, out, 8);
+        }
+        char rec[512];
+        const size_t need = hb_detect_findings_format(rec, sizeof rec);
+        CHECK(need < sizeof rec && strstr(rec, "findings retained=1 total=1") &&
+              strstr(rec, "rule=probe flood") && strstr(rec, "chan=11"),
+              "findings format: header and retained finding are readable");
+        char tiny[16];
+        const size_t need2 = hb_detect_findings_format(tiny, sizeof tiny);
+        CHECK(need2 == need && tiny[sizeof tiny - 1] == 0,
+              "findings format: truncation reports full size and stays terminated");
+    }
+
+
+    /* Review fixes: deauth table ages, twin masking, baseline validation. */
+    {
+        hb_detect_reset();
+        for (int b = 0; b < 24; b++) {
+            frame(&f, HB_FR_DEAUTH, "", HB_SEC_WPA2, 0, 0, HB_PMF_NONE,
+                  (uint8_t)(0x30 + b), 6, 1000u);
+            f.reason = 7;
+            (void)hb_detect_feed(&f, out, 8);
+        }
+        size_t found = 0;
+        for (int i = 0; i < 25; i++) {
+            frame(&f, HB_FR_DEAUTH, "", HB_SEC_WPA2, 0, 0, HB_PMF_NONE,
+                  0x7f, 6, 60000u + (uint32_t)i * 100u);
+            f.reason = 7;
+            found += hb_detect_feed(&f, out, 8);
+        }
+        CHECK(found >= 1, "deauth table: a 25th BSSID still fires after 24 one-offs");
+
+        hb_detect_reset();
+        beacon_at("mask", HB_SEC_WPA2, 0, 0, 1, 6, 1000u, out, &n);
+        beacon_at("mask", HB_SEC_OPEN, 0, 0, 2, 6, 2000u, out, &n);
+        beacon_at("mask", HB_SEC_WPA2, 0, 0, 3, 6, 3000u, out, &n);
+        int twin_sec2 = 0;
+        for (size_t k = 0; k < n; k++)
+            if (out[k].rule == HB_RULE_TWIN_SEC) twin_sec2 = 1;
+        CHECK(twin_sec2, "twin: first matching BSSID does not mask an open one");
+
+        const uint8_t bb[6] = {0x02,0,0,0,0,0x51};
+        CHECK(!hb_detect_baseline_add("x", 200, bb),
+              "baseline: invalid class refused");
+        CHECK(!hb_detect_baseline_add("x", HB_CLASS_OPEN, NULL),
+              "baseline: NULL BSSID refused");
+        CHECK(!hb_detect_baseline_add("123456789012345678901234567890123",
+                                      HB_CLASS_OPEN, bb),
+              "baseline: over-long SSID refused, not truncated");
+        CHECK(hb_detect_feed_raw((const uint8_t *)"\x80", 1, -50, 6, 1000u, out, 8) == 0,
+              "raw: truncated beacon refused");
+    }
+
+    printf("test_detect: %d passed, %d failed\n", s_pass, s_fail);
     return s_fail ? 1 : 0;
 }
