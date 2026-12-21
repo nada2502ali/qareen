@@ -1,6 +1,6 @@
 # The queue
 
-**Which question this answers:** what to do next, and why in that order. The roadmap is `docs/PLAN/MASTER.md`; `docs/PLAN/QUEUE-FOUR-PHASES.md` is a record of the replaced ordering.
+**Which question this answers:** what to do next, and why in that order. The roadmap is this queue, which is the only ordering the repository holds: the plan documents it was written from were his working notes and left the repository in `6a37803f`.
 
 81 items: 46 closed, 1 partly done, 34 open, counted from the **State:** line on each item below, at a8486293.
 
@@ -71,9 +71,10 @@ here so the two clauses do not get lost the way Q434 closed and Q435 closed did.
 learn to fail silently and have to be found again.
 **Partial work, and where it lives:** an earlier pass at the screen half - a "Chain records" row on the mission
 screen reading "N written, M FAILED" from `hb_effect_record_stats()` - was kept as stash `q219` (`dc23f5d`). An
-unapplied stash is a third state that nothing checks, so it was turned into `docs/PLAN/stash-q219-chain-records.patch`
-and dropped. It is a start on the display only: the counting and the record itself are not written. When this item
-reaches that screen, the patch is either applied as a commit or discarded with the reason - not left as a patch.
+unapplied stash is a third state that nothing checks, so it was turned into a patch and dropped - and that patch was a
+working note, so it is not in the repository either (`6a37803f`). It was a start on the display only: the counting
+and the record itself are not written. When this item reaches that screen, the work is written again as a commit or
+recorded as not done with the reason - the decision is what this item carries, not a file.
 **4. Something on the device reads every field it writes.** `tree` **State:** closed @ 9952795.
 The general rule behind Q302 closed: a field with no reader is a field that stops meaning what its name says and nothing
 notices. The fix is a test that reads each field the writer writes and fails when one has no reader.
@@ -122,8 +123,8 @@ protects the DS key blob, and the standing rule is "do not burn fuses" on any re
 may be burned, and that is his decision, not a defect in the station or in this item.
 **The tree half landed, and the format is ours.** The station's field list recorded an order and no widths, so this
 build defined the format as version 1 - magic QRCK, version, key id, algorithm, signature length, head, signature, 428
-bytes, every width and its reasoning in `docs/PLAN/ITEM-5B-FORMAT.md` - and the reader refuses a version or an
-algorithm it does not know by name rather than parsing it. A station that already writes QRCK1 is then a different
+bytes, every width defined by this build with the reason for it beside the field - and the reader refuses a version or
+an algorithm it does not know by name rather than parsing it. A station that already writes QRCK1 is then a different
 version, not a silent disagreement, and the question to the owner is one line: does the station write this.
 `hb_ckpt.c` parses both shapes; the verifier asks it which one the card holds and keeps the older shape's four
 verdicts, so a card written before this change does not become unreadable; `hb_evidence_checkpoint_write` takes a
@@ -193,8 +194,8 @@ defect - the fit counts pixels and the capacity is nominal, so the comparison wa
 checker's own docstring. The typed three in `floor_px` stopped drawing: the note said "BODY 22PX" on those 16 frames for what the fit's own
 comment calls a design fact, and a body past the capacity scrolls (Q397), so nothing was lost. The number stays in the
 record as the panel's capacity fact and the note is left to the three losses a person cannot reach, whose witness is the
-forced-note frame the Q286 closed block asserts on every board. Closed on the rule itself (`docs/PLAN/PANEL-RULE.md`) and the measurement behind it: the capacity is the body's own
-height divided by the row height and is in the record as `rows.max`, a page past it scrolls (Q397) so nothing is
+forced-note frame the Q286 closed block asserts on every board. Closed on the rule itself - a body past the capacity scrolls, so the note is only for what a person cannot reach - and
+the measurement behind it: the capacity is the body's own height divided by the row height and is in the record as `rows.max`, a page past it scrolls (Q397) so nothing is
 reachable-and-lost, the record carries `rows.total` and `rows.drawn` so the scroll is a number, and the fit note no
 longer draws for the shortfall - the sixteen cardputer frames that said "BODY 22PX" now draw the wifi, bluetooth and
 battery glyphs the note had been displacing. On cardputer the fifteen row bodies build between 2 and 15 rows and
@@ -307,8 +308,7 @@ chrome every page of that panel carries, paid out of the row's left pad. The rec
 `check_back.py` asserts one visible control per application frame and one place per board, and the `back` gate runs
 its self-test. Sweep 275 frames, 0 failed (skip safe-s3); 30 application frames with one control on each of five
 boards, 18 non-application frames each; both plants red at 13 application frames with 0. The amendment to pattern 6 is
-in `docs/UI/REFERENCE-CHECKS.md`; the review is `docs/PLAN/ITEM-10-REVIEW.md`. Mission's first-use refusal cell no
-longer says BACK.
+in `docs/UI/REFERENCE-CHECKS.md`. Mission's first-use refusal cell no longer says BACK.
 No app adds a `BACK` cell; the only `BACK` string in the tree is a launcher tile action, and back today is the
 physical key (encoder press, trackball Esc, keyboard backspace, all mapped to `HB_KEY_BACK` in `hb_hal_input.c`).
 The reference makes this its completion gate for every screen: a screen where Back is not the last cell is not
@@ -323,7 +323,7 @@ record names the authority. Of the three left, none is an ungated capability - `
 register declares refused; `IR_TX` maps to `C15`, which the register declares a stub; `ERASE` names no claim at all.
 So the row is an enum and a gate header that claim to decide twelve effects when three of them are effects the product
 has decided not to perform.
-**The reading taken (`docs/PLAN/ITEM-11-PLAN.md`).** The gate decides effects whose content or target comes from an
+**The reading taken.** The gate decides effects whose content or target comes from an
 authority outside the device; the device's own record-keeping writes (log, evidence, store, baseline) are not effects,
 because gating them would make the device unable to write the record that allowed the write. `CARD_WRITE` therefore
 means a card write whose payload an authority supplied, and the inbox upload is the only such path. `ERASE` leaves the
@@ -539,7 +539,8 @@ reference is not a caller the gate counts. Either the call is inside a path the 
 is a caller and `check_callers` should learn to see it), or it is dead. Read `app_mission.c` first; this is the one of
 the fifteen most likely to be the check's blind spot rather than the tree's.
 
-**11p. Nothing can replace a trusted key.** `tree` **State:** closed @ 8d0cf61. **Closed at `8d0cf61`, on his reading (D131, cost to reverse in the decision).** `trust replace <key id> <reason>` on the console; and `chain_scan` matched a record name the writer never produces (found by linking the real chain; `docs/PLAN/ITEM-11P.md`). Study, plan and review: `docs/PLAN/ITEM-11P.md`. `hb_trust_replace()` (`hb_trust.c:244`) has no
+**11p. Nothing can replace a trusted key.** `tree` **State:** closed @ 8d0cf61. **Closed at `8d0cf61`, on his reading (D131, cost to reverse in the decision).** `trust replace <key id> <reason>` on the console; and `chain_scan` matched a record name the writer never produces (found by linking the real chain). The study, plan and review behind it were working notes and are not in the
+repository (`6a37803f`). `hb_trust_replace()` (`hb_trust.c:244`) has no
 caller, so a key can be trusted once and never rotated. That is either a deliberate limit to be written down in the
 trust module's header, or missing wiring on the trust screen. The answer decides whether the product can rotate a key
 at all.
@@ -602,9 +603,9 @@ runtime one: every effect is decided or declared refused (14 effects, 7 and 7); 
 world-writing HAL call sits in a body gated for its own effect (1 call site, `hb_hal_gpio_write` in `body_drive`, with a
 table the checker owns and an unclassified function failing); and the one file that receives on a socket asks the gate
 before it opens a file for writing (`hb_web.c`, gate 231, write 289). Each rule has its self-test and was shown red on
-the code as it was. Gates 42 of 42, suites 62 of 62, `push.sh` 39 of 39 with the device build clean. The review, with
-what the row found, what the instruments got wrong on the way, and what the rules do not prove, is
-`docs/PLAN/ITEM-11-REVIEW.md`.
+the code as it was. Gates 42 of 42, suites 62 of 62, `push.sh` 39 of 39 with the device build clean. The review that went
+with it - what the row found, what the instruments got wrong on the way, and what the rules do not prove - was a
+working note and is not in the repository (`6a37803f`).
 **12. One plan, one numbering.** `tree` **State:** closed @ 92279d3.
 The planning documents disagree with the tree and with each other: `docs/PHASES.md` still says the input drivers are
 "not written" and they are; `docs/PLAN-MASTER.md` numbers phases 0 to 5 while the four-phase queue numbers four and
@@ -613,7 +614,7 @@ has phase 1 closed; `docs/GATES.md` quotes 17 test suites where the tree now run
 morning that the phases had not moved; part of that is that the documents still read as yesterday.
 *Why here:* it is a half-day, and it is the map every other item is read against. Late cost: he keeps reading a
 status page that is wrong in our favour.
-**Closed at `92279d3`.** `host/tests/gen_docs_counts.py` (gate `doc-counts`, fast set, selftest 5 of 5) derives the suite count `docs/GATES.md` quotes and fails on drift, shown red on a changed number and green on the restored file. The frame count left `docs/UI/REFERENCE-CHECKS.md` because it is a property of a run. `docs/PHASES.md` says the input drivers exist and were never run on a board. The three numbering documents each say which question they answer. What it does not cover is in `docs/PLAN/ITEM-12-REVIEW.md`.
+**Closed at `92279d3`.** `host/tests/gen_docs_counts.py` (gate `doc-counts`, fast set, selftest 5 of 5) derives the suite count `docs/GATES.md` quotes and fails on drift, shown red on a changed number and green on the restored file. The frame count left `docs/UI/REFERENCE-CHECKS.md` because it is a property of a run. `docs/PHASES.md` says the input drivers exist and were never run on a board. The three numbering documents each say which question they answer. What it does not cover was written in a review that was a working note and is not in the repository (`6a37803f`).
 **12a. Ten receive-only detectors, each with a signal it can fail on.** `tree` **State:** open.
 From him: jam detection, channel analysis, dual-band analysis, Wi-Fi spectrum, NRF24 spectrum, sub-GHz spectrum,
 sub-GHz waterfall, sub-GHz listen, AP info, and passive BLE scanning.
@@ -632,7 +633,7 @@ one of these is an effect that will have to declare an authority - adding them f
 the register mapping, because that is the order he gave. Receive-only, so none of them needs a transmit authority;
 several still need a scope to be on, and the plan says which.
 **12b. The device source list is written by hand, so a new file is in no image until someone notices.** `tree` **State:** closed @ fb615b7.
-**Closed at `fb615b7`.** `host/render/check_srcset.py` (behind `make srclist`, which runs first in `make tests`) now walks `src`, `interfaces` and `boards` and requires every `.c` to be named in the CMakeLists `SRCS` block or included by name from a source that is, so a file in neither image fails on the run that adds it. Shown red on a planted `src/core/hb_orphan_probe.c`, naming the file and the two ways out, and green on the tree: 90 `.c` files, 1 compiled inside another (`hb_manifest_gen.c` inside `hb_board_profile.c`), 89 in the device build. There is no exclusion file: nothing needs one today. The study, plan and review are `docs/PLAN/ITEM-12B-STUDY.md`, `-PLAN.md` and `-REVIEW.md`.
+**Closed at `fb615b7`.** `host/render/check_srcset.py` (behind `make srclist`, which runs first in `make tests`) now walks `src`, `interfaces` and `boards` and requires every `.c` to be named in the CMakeLists `SRCS` block or included by name from a source that is, so a file in neither image fails on the run that adds it. Shown red on a planted `src/core/hb_orphan_probe.c`, naming the file and the two ways out, and green on the tree: 90 `.c` files, 1 compiled inside another (`hb_manifest_gen.c` inside `hb_board_profile.c`), 89 in the device build. There is no exclusion file: nothing needs one today. The study, plan and review were working notes and are not in the repository (`6a37803f`).
 `components/qareen/CMakeLists.txt` lists its sources one path at a time, and so does `SRC_HB` in
 `host/render/Makefile`. Q357's writer, `hb_baseline.c`, was added to neither: twenty-seven host suites were green,
 one of them the suite that tests that very file, and the target build was green, because the file was in neither
@@ -646,8 +647,8 @@ lists against each other, so a file added to both and to neither image would sti
 would catch that is the build itself. Plausible completions are a check that every `.c` under `src/` appears in
 CMakeLists.txt or in a reasoned exclusion, and a post-build assertion that the image's object list matches it.
 **13. Whether the first unit burns the fuses.** `him` **State:** closed @ a53c04c.
-**Closed at `a53c04c`: he chose A, the first unit burns nothing.** Recorded as D130 with his reasons: no board exists, so nothing in the tree is evidence for the encrypted options; eFuse bits are one-way; release mode needs the signer (item 14), an over-the-air update path and a recorded key ceremony. D35 and D42 now say they are the release target and name those preconditions, and `docs/RECOVERY.md` says "as it ships" rather than "never", so the two documents no longer contradict each other. Moving a physical unit to B or C is his decision at that time, on that unit. The study is `docs/PLAN/ITEM-13-STUDY.md`.
-Studied at the commit that adds `docs/PLAN/ITEM-13-STUDY.md`: the tree contradicts itself (RECOVERY.md says never; D35, D36, D42 assume yes; the build says no) and the choice is A (burn nothing), B (development-mode encryption and a spare digest) or C (release mode). It waits on his answer and nothing in the tree is changed.
+**Closed at `a53c04c`: he chose A, the first unit burns nothing.** Recorded as D130 with his reasons: no board exists, so nothing in the tree is evidence for the encrypted options; eFuse bits are one-way; release mode needs the signer (item 14), an over-the-air update path and a recorded key ceremony. D35 and D42 now say they are the release target and name those preconditions, and `docs/RECOVERY.md` says "as it ships" rather than "never", so the two documents no longer contradict each other. Moving a physical unit to B or C is his decision at that time, on that unit. The study was a working note and is not in the repository (`6a37803f`).
+It found the tree contradicts itself (RECOVERY.md says never; D35, D36, D42 assume yes; the build says no) and the choice is A (burn nothing), B (development-mode encryption and a spare digest) or C (release mode). It waits on his answer and nothing in the tree is changed.
 `CONFIG_SECURE_BOOT`, flash encryption, NVS encryption and app anti-rollback are all unset at `d630462`, so only the
 SoC capability is on, while the provisioning design assumes the rest; `docs/RECOVERY.md` says outright that secure
 boot and flash encryption are never enabled by this firmware. That is a decision standing between the design and the
@@ -751,7 +752,7 @@ and `typed` is in the fast set; what is not proven is a real keyboard on glass, 
 a card read on first insert with the erase behind a yes, the device recognising its own card, a sealed form, the
 filtered tool library with every refusal recorded. The key-storage question is decided in `docs/DECISIONS.md`
 (eFuse HMAC purpose 8, refused by name when unprovisioned; metadata plaintext while artefacts are sealed) and needs
-code rather than a decision. See `docs/PLAN/ITEM-25.md`. Four questions have to close in `docs/DECISIONS.md` before any code: key storage on a part with no secure
+code rather than a decision. Four questions have to close in `docs/DECISIONS.md` before any code: key storage on a part with no secure
 element (the HMAC eFuse is the answer, with its failure modes written beside it), what happens when the card fills
 mid-write, how the library is signed and updated, and whether the sealed form is our own container or a
 filesystem-level scheme.
@@ -1232,8 +1233,8 @@ below is the head at `dba5098`. Line numbers in the audit were read against the 
 file names the tree a claim came from, not the head. Two items closed while this was being written and are marked in
 place rather than deleted: item 1 at `5ae318e`, and Q307 at `d630462`.
 
-This replaces the four-phase queue that used to live at this path; that document is kept at
-`docs/PLAN/QUEUE-FOUR-PHASES.md`, and its rule for choosing a fix (write the candidates, compare them on the same
+This replaces the four-phase queue that used to live at this path; that document was a working note and is not in the
+repository (`6a37803f`), and its rule for choosing a fix (write the candidates, compare them on the same
 four criteria, record the losers) still governs every item below.
 
 The queue is not a list of defects. It carries four kinds of work that were living in different places: the audit's
