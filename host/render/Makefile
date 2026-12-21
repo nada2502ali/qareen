@@ -222,6 +222,7 @@ GATES := \
   app-scope="QAREEN_ROOT=../.. python3 ../tests/check_app_scope.py" \
   counts="python3 ../tests/gen_counts.py --check" \
   doc-pins="QAREEN_ROOT=../.. python3 ../tests/check_doc_pins.py" \
+  board-table="python3 ../tests/gen_board_table.py --check" \
   doc-counts="python3 ../tests/gen_docs_counts.py --check" \
   doc-count-quotes="QAREEN_ROOT=../.. python3 ../tests/check_doc_counts.py" \
   build-flags="QAREEN_ROOT=../.. python3 ../tests/check_build_flags.py" \
