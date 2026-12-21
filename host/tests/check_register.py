@@ -194,14 +194,24 @@ def main():
               "hand-typed one is a count nothing can fail on"
               % (was[0] if was else "", now[0] if now else ""))
     generated = pathlib.Path(outdir) / "register-open.txt"
-    header_after = generated.read_text(encoding="utf-8").splitlines() if generated.exists() else []
-    header_after = header_after[1] if len(header_after) > 1 else header_before
+    # A comparison against a file the generator did not write is not a comparison: this fell back to the tree's own
+    # line when the output was missing, so a header the generator had skipped compared equal to itself. On 2026-12-20 a
+    # hand-written header and a generator that silently skipped it were both green together because of that fallback.
+    if not generated.exists():
+        bad = 1
+        print("check_register: gen_register.py produced no register-open.txt to compare against, so the header was "
+              "never checked - a comparison against nothing agrees with everything")
+        header_after = header_before
+    else:
+        header_after = generated.read_text(encoding="utf-8").splitlines()
+        header_after = header_after[1] if len(header_after) > 1 else ""
     if header_before != header_after:
         bad = 1
-        print("check_register: register-open.txt says %r and its rows number %r; the header is written from the rows, "
-              "so a hand-typed one is a count nothing can fail on. Nothing was rewritten - run "
-              "docs/AUDIT/gen_register.py and commit the result"
-              % (header_before.split(":")[-1].split(",")[0], header_after.split(":")[-1].split(",")[0]))
+        # Both lines in full: the difference is usually the count, but on 2026-12-20 it was the wording, and a message
+        # that prints only the count read "says ' 332 open' and its rows number ' 332 open'" for two different lines.
+        print("check_register: register-open.txt's header is %r and the generator writes %r; the header is written "
+              "from the rows, so a hand-typed one is a line nothing can fail on. Nothing was rewritten - run "
+              "docs/AUDIT/gen_register.py and commit the result" % (header_before, header_after))
     page_now = (pathlib.Path(outdir) / "REGISTER.md")
     if page_now.exists() and page_now.read_text(encoding="utf-8") != PAGE.read_text(encoding="utf-8"):
         bad = 1

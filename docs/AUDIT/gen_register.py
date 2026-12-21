@@ -124,11 +124,22 @@ def write_header(count):
     the page, the header and a grep each said something different. A number beside its own rows is derived or it is a
     guess; this writes it, and check_register refuses a file whose header it had to correct."""
     p = AUDIT / "register-open.txt"
-    lines = p.read_text(encoding="utf-8").splitlines()
-    if len(lines) < 2 or not lines[1].startswith("measured at the tree sealed by MANIFEST.txt:"):
+    text = p.read_text(encoding="utf-8")
+    lines = text.splitlines()
+    if len(lines) < 2:
         return None
+    # The whole line is compared, not its prefix. A guard that rewrites only a line it recognises reports success on
+    # input it did not read: the wording changed on 2026-12-20 and this function skipped the line, so the file kept the
+    # old sentence and said nothing. The second line of this file is the header - there is nothing else it can be - so
+    # it is written from the rows whenever it differs from them, whatever it currently says.
     want = HEADER % count
     if lines[1] == want:
+        if os.environ.get("QAREEN_AUDIT_OUT"):
+            # A comparison is against the file this generator would write, so it writes one even when the line it
+            # carries is already right. check_register compared the tree against nothing when this file was absent and
+            # read that as agreement, which is how a hand-typed header and a generator that skipped it were both green
+            # at once; gen_verdicts.py writes its file on the same terms for the same reason.
+            _dest("register-open.txt").write_text(text, encoding="utf-8")
         return None
     was = lines[1]
     lines[1] = want
