@@ -594,6 +594,11 @@ int main(void)
      * the public API and needs no hook in the firmware. Without the compare the verdict here is the clean chain; with
      * it, the record that does not describe its own file. */
     {
+        /* Assert the reason, not the refusal. Without the digest compare this record is refused anyway - by the
+         * chain step, with HB_ERR_CHAIN_BROKEN and "the chain does not recompute" - so a case that only asked
+         * whether the verifier refuses it was green on the broken file and green on the fixed one, and the defect
+         * hid behind the right outcome. The two checks below name the verdict and the sentence, and they are what
+         * went red on 40e92e24's hb_evidence.c: 141 passed, 2 failed there, 143 and 0 here. */
         check("a case for a forged record begins", hb_evidence_case_begin("CASE-9012", "forged digest") == HB_OK);
         char sfr[65] = "";
         const char *fbody = "a record whose own digest will disagree with the artifact\n";

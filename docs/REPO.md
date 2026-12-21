@@ -114,7 +114,7 @@ changing anything in the matching area.
 
 ## What the instruments have in common
 
-Five defects this week were one shape: a checker measuring something other than what it claimed to
+Six defects this week were one shape: a checker measuring something other than what it claimed to
 measure. The register header was compared against itself, so a manifest naming a commit nobody could
 fetch passed. The frame diff wrote its own baseline before comparing, so every frame matched. The
 access point was classified as a passive receive, so the radio gate's rule was applied to the wrong
@@ -128,6 +128,15 @@ its bottom edge equals the label's bottom edge by construction. The question cou
 that case at all. Five boards reported 52, 48, 42, 42 and 42 cut labels with reach "none" on one frame;
 after the answer asked both edges, every one of them reads "scroll" and the frame has zero violations,
 with the rule unchanged - HB_REACH=none still fails the same frame by row name.
+
+The sixth is the sharpest, because it produced a right answer nobody had asked for. A record whose body named a
+different artifact verified clean; the compare that refuses it was added, and the case that forges such a record was
+written afterwards. Against the file without the compare the case went red, but the verifier had refused the record
+anyway - "the chain does not recompute" - which is a rejection. A case that asserted only "the verifier refuses it"
+would have been green on the broken file and green on the fixed one, and the defect would have stayed invisible behind
+the right outcome. So the case asserts the reason, not the refusal: `HB_ERR_IMAGE_HASH` and the sentence "does not
+match the digest its own record names", where the old file answers `HB_ERR_CHAIN_BROKEN`. Asserting the reason is what
+turned a refusal that was already happening into evidence that the compare is doing it.
 
 None of these was a bug in the code under test. Each was an instrument that answered a question
 adjacent to the one it was asked, and a green from it meant nothing. So: when a check passes, the
