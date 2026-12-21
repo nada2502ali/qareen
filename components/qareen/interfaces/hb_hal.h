@@ -2,6 +2,7 @@
 #include "hb_types.h"
 #include "hb_effect_id.h"
 #include "hb_board_profile.h"
+#include "hb_ir.h"   /* the IR target and detector the HAL carries */
 
 // Hardware Abstraction Layer. Application and UI code never touch a driver
 // directly; every capability is behind these calls, and every call is allowed
@@ -321,6 +322,12 @@ uint32_t hb_hal_wifi_csi_count(void);
 // --- ir ----------------------------------------------------------------------
 bool hb_hal_ir_present(void);
 hb_result_t hb_hal_ir_send_nec(uint16_t addr, uint8_t cmd);
+/* The named-target form, and the detector that ships with the transmitter: the
+ * app and the two suites use these, and a target is a descriptor rather than a
+ * raw waveform, so nothing arbitrary crosses the gate. */
+hb_result_t hb_hal_ir_send_nec_target(const hb_ir_target_t *target);
+hb_result_t hb_hal_ir_detect_nec(const uint32_t *durations_us, size_t n, hb_ir_target_t *out);
+void hb_hal_ir_detector_snapshot(hb_ir_detector_t *out);
 
 // --- nfc ---------------------------------------------------------------------
 bool hb_hal_nfc_present(void);

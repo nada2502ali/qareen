@@ -222,8 +222,10 @@ hb_result_t hb_hal_wifi_promiscuous(const char *owner, bool on, void (*cb)(const
     (void)cb;
     return on ? cap_take(owner) : cap_drop(owner);
 }
-bool hb_hal_ir_present(void) { return false; }
-hb_result_t hb_hal_ir_send_nec(uint16_t a, uint8_t c) { (void)a; (void)c; return HB_ERR_NO_HW; }
+/* The IR front end is not a host stub: hb_hal_ir.c is compiled into the render and
+ * defines these, because the gate, the lease and the outcome record around a
+ * transmit are the same code on both targets and the branch that added them was
+ * never compiled here. */
 bool hb_hal_nfc_present(void) { return true; }
 /* The harness's scripted chip. With HB_FAKE_NFC_UID unset the host has no reader path and says
  * so, which is what the device says on a board with no driver. Set, the bytes go through the same
