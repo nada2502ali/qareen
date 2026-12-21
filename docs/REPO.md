@@ -86,3 +86,19 @@ changing anything in the matching area.
 - Firmware practice: the four reference firmwares read as behaviour, never copied
   (D62), plus their issue trackers, which is where the failure modes in
   docs/FAILURE-CHECKLIST.md come from.
+
+## What the instruments have in common
+
+Four defects this week were one shape: a checker measuring something other than what it claimed to
+measure. The register header was compared against itself, so a manifest naming a commit nobody could
+fetch passed. The frame diff wrote its own baseline before comparing, so every frame matched. The
+access point was classified as a passive receive, so the radio gate's rule was applied to the wrong
+act. And the cut-label rule counted labels on pages nobody had opened, so a scrolled settings frame
+failed on rows that were not on it.
+
+None of these was a bug in the code under test. Each was an instrument that answered a question
+adjacent to the one it was asked, and a green from it meant nothing. So: when a check passes, the
+first question is what it actually read - the same file it wrote, the same value twice, a class
+nobody chose, a population nobody counted. When a check fails, the first question is whether the
+failure is on the thing the check names. An instrument that cannot fail, or cannot tell two cases
+apart, is not an instrument, and the fix belongs in the instrument - never in the rule's width.
