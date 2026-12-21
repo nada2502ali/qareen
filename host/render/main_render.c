@@ -106,6 +106,7 @@ static void geom_tree(lv_obj_t *o, int depth)
 // written for were bands that had quietly left the screen while the frame still
 // looked finished.
 static lv_obj_t *scroll_ancestor(lv_obj_t *o);
+static int scrolled_ancestor_y(lv_obj_t *o);
 
 /* the cut-label row: how a page reaches a label it cut. This used to be a constant "none", justified by a
  * sentence that was false: "the product has no page that scrolls yet". The settings page sets LV_DIR_VER and an
@@ -316,8 +317,7 @@ static void collect_texts(lv_obj_t *o, FILE *j, int *count, int depth, lv_area_t
              * first scrolled frame this project rendered was a settings sheet at its foot, and every row above
              * the fold in it read as a cut label nothing reaches - a whole page of violations for a page that
              * is simply at the bottom of itself. */
-            const lv_obj_t *vsc = scroll_ancestor(o);
-            const int above = vsc != NULL && (int)lv_obj_get_scroll_y((lv_obj_t *)vsc) > 0 && own.y1 < vis.y1;
+            const int above = own.y1 < vis.y1 && scrolled_ancestor_y(o) > 0;
             const int cut = (lm == LV_LABEL_LONG_DOT || lm == LV_LABEL_LONG_SCROLL ||
                              lm == LV_LABEL_LONG_SCROLL_CIRCULAR) && tw_px > box_px + 1;
             int ink_top = 0, ink_bot = 0;
@@ -1138,6 +1138,21 @@ static lv_obj_t *find_label_prefix(lv_obj_t *o, const char *prefix)
         if (hit != NULL) return hit;
     }
     return NULL;
+}
+
+/* How far up the page has been scrolled, in the nearest ancestor that has travelled. A label above the
+ * window is reachable when something above it can travel back, and the row containers between the label and
+ * the body do not move - asking only the label's nearest scrolling ancestor answered 0 for every row of a
+ * sheet that was 735 px down. */
+static int scrolled_ancestor_y(lv_obj_t *o)
+{
+    for (lv_obj_t *p = lv_obj_get_parent(o); p != NULL; p = lv_obj_get_parent(p)) {
+        if (lv_obj_has_flag(p, LV_OBJ_FLAG_SCROLLABLE) && (lv_obj_get_scroll_dir(p) & LV_DIR_VER)) {
+            const int y = (int)lv_obj_get_scroll_y(p);
+            if (y != 0) return y;
+        }
+    }
+    return 0;
 }
 
 static int shown_under(lv_obj_t *o, lv_obj_t *top)
