@@ -99,6 +99,18 @@ static void aead_tag(const uint8_t key[32],const uint8_t nonce[12],
     poly_tag(&p,tag);
     hb_vault_zeroize(&p,sizeof p);
 }
+#ifdef HB_HOST_BUILD
+/* Test-only, compiled out of firmware: the seal the vault actually uses, exposed so a suite can assert the published
+ * RFC 8439 bytes rather than only that a round trip round-trips. Wrong tag arithmetic round-trips too. It is here rather
+ * than public because a caller that could seal with its own nonce is a caller that can reuse one. */
+void hb_vault_aead_seal_test(const uint8_t key[32], const uint8_t nonce[12],
+                             const uint8_t *aad, size_t aad_len,
+                             const uint8_t *pt, size_t pt_len, uint8_t *ct, uint8_t tag[16]){
+    chacha_xor(key,nonce,1,pt,ct,pt_len);
+    aead_tag(key,nonce,aad,aad_len,ct,pt_len,tag);
+}
+#endif
+
 void hb_vault_zeroize(void *p,size_t n){
     volatile uint8_t *v=(volatile uint8_t*)p;
     while(n--)*v++=0;
