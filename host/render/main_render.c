@@ -57,6 +57,36 @@ static int W = 800, H = 480;
  * is the module's; every read below goes through hb_host_display_fb(). */
 #define s_fb (hb_host_display_fb())
 
+static int page_probe_objects(lv_obj_t *o)
+{
+    int n = 1;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) n += page_probe_objects(lv_obj_get_child(o, i));
+    return n;
+}
+
+/* Labels whose box is entirely above the screen: the rows the scrolled frame reported as cut. */
+static int page_probe_above(lv_obj_t *o, const char **first)
+{
+    int n = 0;
+    if (lv_obj_check_type(o, &lv_label_class)) {
+        lv_area_t a;
+        lv_obj_get_coords(o, &a);
+        const char *t = lv_label_get_text(o);
+        if (a.y2 < 0 && t && t[0]) { if (n == 0 && first && !*first) *first = t; n = 1; }
+    }
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++)
+        n += page_probe_above(lv_obj_get_child(o, i), first);
+    return n;
+}
+
+static int page_probe_labels(lv_obj_t *o)
+{
+    int n = 0;
+    if (lv_obj_check_type(o, &lv_label_class) && !lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN)) n = 1;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) n += page_probe_labels(lv_obj_get_child(o, i));
+    return n;
+}
+
 static void settle(int ms)
 {
     for (int t = 0; t < ms; t += 10) {
@@ -3631,6 +3661,36 @@ int main(int argc, char **argv)
         return 0;
     }
 
+    /* How many object trees the screen holds when the same page is opened again. Two copies of the settings
+     * page in one tree is either a retained page that costs nothing or a leak that grows on every entry, and
+     * the difference is a count, not an opinion: this prints it per round. */
+    if (argc > 1 && !strcmp(argv[1], "pages")) {
+        for (int round = 1; round <= 3; round++) {
+            hb_ui_show_home();
+            settle(200);
+            hb_ui_show_settings();
+            settle(200);
+            /* Scrolled to the foot of the sheet, which is the state the cut-label rule reports on. */
+            {
+                lv_obj_t *ver = find_label_prefix(lv_screen_active(), "Qareen");
+                if (ver != NULL) { lv_obj_scroll_to_view(ver, LV_ANIM_OFF); lv_obj_update_layout(lv_screen_active()); }
+            }
+            lv_obj_t *scr = lv_screen_active();
+            const uint32_t top = lv_obj_get_child_count(scr);
+            printf("round %d: %u top-level children\n", round, (unsigned)top);
+            for (uint32_t i = 0; i < top; i++) {
+                lv_obj_t *c = lv_obj_get_child(scr, i);
+                const char *first = NULL;
+                const int above = page_probe_above(c, &first);
+                printf("  child %u: %d objects, %d visible labels, hidden=%d, above-screen labels=%d",
+                       (unsigned)i, page_probe_objects(c), page_probe_labels(c),
+                       lv_obj_has_flag(c, LV_OBJ_FLAG_HIDDEN) ? 1 : 0, above);
+                if (first) printf(" first='%s'", first);
+                printf("\n");
+            }
+        }
+        return 0;
+    }
     // "lockset": the PIN is set from the glass. The harness presses the Settings row's own button
     // and enters four digits twice through the pad's own key path, the one a knob drives. Nothing
     // here calls hb_ui_show_lock(true): if the button is not on the row the flow reports
