@@ -40,31 +40,35 @@ case.
     python3 -m qareen_station device-keygen --out dev/              # a fixture checkpoint key
     python3 tests/run_tests.py
 
-## The suite's number depends on one environment variable
-
-`QAREEN_FW_SRC` names a firmware checkout. With it, the suite compiles the tree's own
-`hb_ckpt.c` and `hb_chain.c` and checks the station against them: **161 passed**. Without
-it those two cross-checks skip and say so: **150 passed**. Quote the number with the
-variable, or the skip is invisible.
-
 `verify` alone needs nothing beyond the Python standard library, which is
 deliberate: a verifier a third party cannot run is not a verifier. `keygen` and
 `checkpoint` need `cryptography`.
 
 ## The suite's number, and what it depends on
 
-    python3 tests/run_tests.py                               # 150 passed, 0 failed
+    python3 tests/run_tests.py                               # 149 passed, 0 failed, 2 skipped
     QAREEN_FW_SRC=/path/to/qareen python3 tests/run_tests.py # 161 passed, 0 failed
 
-161 is the number to quote only with a firmware checkout named. Without one the
-suite prints 150 and the cross-checks skip, and they are `tests/ckpt_xcheck.c` and
-`tests/chain_xcheck.c`: the first compiles `hb_ckpt.c` and the second
-`components/qareen/src/core/hb_chain.c` out of that checkout and feeds it the same
-records the Python side hashes, so they can say the station and the firmware agree
-rather than that the station agrees with itself. A copy of the chain code in
-this directory would be a second owner of the rule the cross-check exists to compare
-against, which is why the test is skipped rather than the code duplicated. The default
-path is `/tmp/q/qareen`; set `QAREEN_FW_SRC` to wherever the tree is.
+Measured on 2026-12-21, three ways:
+
+| what is on the machine | result |
+| --- | --- |
+| `QAREEN_FW_SRC` naming a firmware checkout | 161 passed, 0 failed, nothing skipped |
+| no variable, a firmware checkout at the default path `/tmp/q/qareen` | 150 passed, 0 failed, 1 skipped (`ckpt_xcheck.c`) |
+| no firmware checkout anywhere | 149 passed, 0 failed, 2 skipped |
+
+Quote 161 only with a firmware checkout named. Without one the suite prints 149 or 150
+depending on whether a checkout happens to sit at `/tmp/q/qareen`: `tests/chain_xcheck.c`
+tries that path when the variable is unset, while `tests/ckpt_xcheck.c` reads only the
+variable, so 150 is the number for a machine that has both. A number that depends on a
+path nobody set is not one a reader can reproduce, which is why all three are here.
+
+The two cross-checks compile the firmware's own code out of that checkout - `hb_ckpt.c`
+for the first and `components/qareen/src/core/hb_chain.c` for the second - and feed it
+the same records the Python side hashes, so they can say the station and the firmware
+agree rather than that the station agrees with itself. A copy of that code in this
+directory would be a second owner of the rule the cross-check exists to compare against,
+which is why the test skips rather than the code being duplicated.
 
 ## Layout
 
