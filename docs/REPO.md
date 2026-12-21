@@ -32,9 +32,10 @@ list here so a pin can be re-checked without reading the code.
   170x320, BL 21, CS 41, DC 16, SCLK 11, MOSI 9, no reset pin; CC1101 CS 12,
   GDO0 3, SW0 48, SW1 47; PN532 at 0x24 on SDA 8 / SCL 18.
 
-  The two radio numbers were wrong in this file until 2026-12-21: it said CS 44
-  and GDO0 43, which are the board's nRF24 chip select and chip enable. The
-  vendor's examples/utilities.h gives BOARD_LORA_CS 12 and BOARD_LORA_IO0 3, the
+  The two radio numbers were wrong in this file until 2026-12-21: it said the
+  radio was on CS 44 and GDO0 43, which are the board's nRF24 chip select and
+  chip enable. The vendor's examples/utilities.h gives BOARD_LORA_CS 12 and
+  BOARD_LORA_IO0 3, the
   board manifest has carried 12 and 3 since 2026-12-11 with that evidence written
   beside them, and this file was the last place still saying otherwise.
 - LilyGo T-Deck: `wiki.lilygo.cc/products/t-deck-series/t-deck`, "Pin Mapping".
