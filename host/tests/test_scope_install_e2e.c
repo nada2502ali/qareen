@@ -175,6 +175,39 @@ int main(void)
     check("and that refusal is the signature too", strcmp(hb_scope_last_refusal(), "signature does not verify") == 0);
     check("and the scope stays unconfirmed after the edit", !hb_scope_confirmed());
 
+    /* 2c. The file cut short, in the three places a length field can lie about: before the body is complete, between
+     * the body and the signature length, and inside the signature. A verifier that reads a length before it has the
+     * bytes is reading past the end of the file it was given, and the first cut is the one a truncated copy of a real
+     * token produces - a card write that stopped half way. */
+    memcpy(bad, blob, n);
+    check("the half-written token file was written", write_file(path, bad, 100));
+    check("a token cut inside its body is refused", hb_scope_install_token_file(path) != HB_OK);
+    check("and the refusal is the format, not the signature",
+          strcmp(hb_scope_last_refusal(), "not a token") == 0);
+    check("and the scope stays unconfirmed after the cut", !hb_scope_confirmed());
+
+    memcpy(bad, blob, n);
+    check("the token file cut before its signature length was written", write_file(path, bad, HB_TOKEN_HDR_LEN + 1));
+    check("a token with no signature length is refused", hb_scope_install_token_file(path) != HB_OK);
+    check("and that refusal is the format too", strcmp(hb_scope_last_refusal(), "not a token") == 0);
+
+    memcpy(bad, blob, n);
+    check("the token file cut inside its signature was written",
+          write_file(path, bad, HB_TOKEN_HDR_LEN + 2 + 10));
+    check("a token whose signature is short of its own length is refused",
+          hb_scope_install_token_file(path) != HB_OK);
+    check("and that refusal is the format as well", strcmp(hb_scope_last_refusal(), "not a token") == 0);
+
+    /* 2d. The body length field changed while the file stays whole: the format's own claim about itself is checked
+     * before the signature, so a token that says its body is 121 bytes is not a token at all. */
+    memcpy(bad, blob, n);
+    bad[6] = (uint8_t)(HB_TOKEN_BODY_LEN + 1);
+    check("the token with a lying body length was written", write_file(path, bad, n));
+    check("a token whose body length the format does not allow is refused",
+          hb_scope_install_token_file(path) != HB_OK);
+    check("and the refusal is the format, before the signature is asked",
+          strcmp(hb_scope_last_refusal(), "not a token") == 0);
+
     /* 3. A key id the store does not hold. */
     size_t siglen2 = 0;
     const size_t n2 = mint(bad, 99u, priv_pem, &siglen2);
