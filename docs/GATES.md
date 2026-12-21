@@ -229,6 +229,26 @@ every report that quotes them: the only observer who can see it is a person look
 mitigation is not a gate, it is the rule that no report may imply a runner-only gate ran - and now that CBMC
 and mutation run locally, the list of runner-only gates is one item long: the fuzzers.
 
+## A push can fail once and then succeed, and that is not a key problem
+
+On 2026-12-21 a push answered `git@github.com: Permission denied (publickey).` and the same command with the same key
+succeeded on a plain retry a minute later; the remote took the commits. So a single `Permission denied (publickey)` is
+not evidence that the deploy key is wrong or gone. Retry once before investigating, and if it fails again, `ssh -v`
+shows which key was offered and whether the server accepted it - the line to look for is `Server accepts key`, which
+distinguishes a server-side refusal from a key that is fine and a connection that was not.
+
+## A negative control must assert the refusal, not the quiet
+
+The frame check handed the comparing script `--update` in its manifest-path parameter to prove the script cannot write,
+then looked at the real baseline, found it unchanged and reported "the comparing script writes nothing even when handed
+--update". The script had written a whole manifest into a file named `--update`, because that parameter is a path and
+the flag was never read as a flag. The control passed for weeks on the accident it exists to catch, and it would have
+kept passing through every future version of that script.
+
+"Nothing changed over there" is not the assertion. The assertion is that the thing was refused: a non-zero exit, a
+message naming what was refused, the state unchanged, and nothing created at the name it was handed. Written that way
+the control goes red on the old script - 19 checks, 3 failed - and green on the fixed one.
+
 ## No state change without a record
 
 An action that changes persistent state either goes through the gate, or it is recorded ungated with a fixed
