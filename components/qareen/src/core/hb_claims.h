@@ -8,6 +8,15 @@
  * entry here. A string that is not in this table does not ship: review rejects
  * it.
  *
+ * A ROW'S PROSE NAMES NO BOARD, NO PIN, NO RADIO PART AND NO FLASH SIZE. needs and
+ * why describe what the app does and what it cannot do; which board carries which
+ * part is the manifest's to say, and the row that draws a board reads it from the
+ * generated profile table. A board fact written in prose here is a second owner of
+ * the manifest, and a second owner drifts - the C15 row said two boards carried an
+ * IR part when one did, and that sentence was drawn on the device's own
+ * Capabilities page. check_claim_prose.py holds the rule mechanically; vague and
+ * true beats specific and wrong on a screen the owner reads.
+ *
  * The state a screen draws is DERIVED, never stored. An entry records three
  * facts instead of a verdict:
  *
@@ -174,16 +183,16 @@ static inline const char *hb_decision_name(hb_decision_t d)
       "HB_PERM_NET_READ, which the BLE Lab declares, and a radio lease", \
       "hb_hal_ble_scan() is passive since D88: it never answers an advertiser, so a device that only replies to a scan request is not seen.")   \
     X("C12", "SUB-GHZ RX",          HB_DEC_STUB, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
-      "a CC1101 on the SPI bus: hb_hal_board probes the chip's VERSION register and reports the module when it answers, and hb_hal_subghz_present() answers that probe - so on a board with a working chip it is true. There is no receive path in this build", \
+      "a sub-GHz radio on the SPI bus: hb_hal_board probes the chip's VERSION register and reports the module when it answers, and hb_hal_subghz_present() answers that probe - so on a board with a working radio it is true. There is no receive path in this build", \
       "the app draws module status and nothing else. No frame path is written, so the claim is the absence of a receiver, not a receive.")   \
     X("C13", "SUB-GHZ TRANSMIT",    HB_DEC_REFUSED, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "nothing reaches it: the register is read before any other input", \
       "radio transmit maps to this row, so hb_gate_eval() returns REFUSED_REGISTER before it looks at a scope, a token or a grant (D54).") \
     X("C14", "NFC READ UID",        HB_DEC_STUB, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
-      "HB_PERM_HW_NFC and a PN532 on the I2C bus: hb_hal_nfc_poll() now sends InListPassiveTarget and parses the answer (hb_pn532.c), so the path exists - and nothing in this tree has run it against a reader, so the read is compile-verified and harness-driven only, which is what keeps the row STUB", \
+      "HB_PERM_HW_NFC and an NFC reader on the I2C bus: hb_hal_nfc_poll() now sends InListPassiveTarget and parses the answer (hb_pn532.c), so the path exists - and nothing in this tree has run it against a reader, so the read is compile-verified and harness-driven only, which is what keeps the row STUB", \
       "the app draws the reader's state, the button, and the uid it read. On the host harness the tag is scripted from HB_FAKE_NFC_UID, so a frame shows the conversation and not a tag on a desk.")   \
     X("C15", "IR TRANSMIT",         HB_DEC_STUB, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
-      "one board carries the part: t-embed-cc1101 declares HB_DEV_IR in its manifest and hb_caps.c gates the IR Lab on that bit. No other manifest gives its board an IR part - the Cardputer does not - and no driver exists on any of them: hb_hal_ir_present() returns a constant false and hb_hal_ir_send_nec() records HB_ERR_NO_HW, so nothing is emitted on any board", \
+      "the board whose manifest declares HB_DEV_IR gets the IR Lab, because hb_caps.c gates it on that bit, and no driver exists on any board: hb_hal_ir_present() returns a constant false and hb_hal_ir_send_nec() records HB_ERR_NO_HW, so nothing is emitted anywhere", \
       "the app draws the Lab and its rows. There is no transmitter path in the tree at all, so the claim is the absence of a driver, not half of one.")   \
     X("C16", "GPIO",                HB_DEC_BUILT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "HB_PERM_HW_GPIO, which the GPIO app declares", \
