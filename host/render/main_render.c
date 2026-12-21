@@ -3252,6 +3252,15 @@ int main(int argc, char **argv)
     if (argc > 1 && !strcmp(argv[1], "geo")) { geo_table(); return 0; }
     /* A2: the NFC page's words for a poll that never happened, so a check can read the sentence. The state
      * numbers are app_nfc.c's own; 6 is NO_RADIO, the state this app is in when the radio could not be taken. */
+    /* A14: a hop the radio refused must not move the page's channel. `hop <next> <ok>` returns the channel
+     * the app holds afterwards, so a check can assert both answers. */
+    if (argc > 3 && !strcmp(argv[1], "hop")) {
+        extern int hb_app_defense_hop_test(int next, int ok);
+        extern unsigned hb_app_defense_hop_errors_test(void);
+        const int ch = hb_app_defense_hop_test(atoi(argv[2]), atoi(argv[3]));
+        printf("channel=%d\nhop_errors=%u\n", ch, hb_app_defense_hop_errors_test());
+        return 0;
+    }
     if (argc > 2 && !strcmp(argv[1], "nfcwords")) {
         extern void hb_app_nfc_words(const char **w, const char **l1, const char **l2, uint32_t *col);
         extern void hb_app_nfc_simulate(const char *what, const char *owner);

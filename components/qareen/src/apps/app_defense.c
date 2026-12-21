@@ -238,15 +238,21 @@ static void stop_monitor(void)
  * narrower than thirteen, and a hop that counts a fixed width spends dwells where this design may not sit. A hop that
  * fails is counted and the sweep moves on - retrying one dead channel stalls it, and a sweep that has stopped moving
  * must not look like one that is running. */
+/* A14: a hop that failed still moved the page's channel, so the app's model of where the radio sits drifted
+ * from the radio - the page named a channel the radio had refused to take, and every later row, severity and
+ * record was drawn about the wrong one. The decision is one function so the harness can drive either answer:
+ * the channel advances when the radio took it and does not when it did not, and the failure is counted. */
+static void hop_result(uint8_t next, bool ok)
+{
+    if (ok) s_channel = next;
+    else s_hop_errors++;
+}
+
 static void hop_channel(void)
 {
     if (!s_monitoring) return;
     const uint8_t next = hb_region_next_channel(hb_region_current(), s_channel);
-    if (hb_hal_wifi_set_channel("defense", next) == HB_OK) s_channel = next;
-    else {
-        s_hop_errors++;
-        s_channel = next;
-    }
+    hop_result(next, hb_hal_wifi_set_channel("defense", next) == HB_OK);
 }
 
 /* Q616: the list this page draws into must not outlive the list. The poll timer fires every DEFENSE_HOP_MS and refresh()
@@ -256,6 +262,23 @@ static void list_deleted_cb(lv_event_t *e)
 {
     if (lv_event_get_target(e) == s_list) s_list = NULL;
 }
+
+#ifdef HB_HOST_BUILD
+/* The harness's way into the hop's decision: give it an answer and read the channel back. Without this the
+ * only way to see the drift is a radio that refuses a channel, which no scene can produce. */
+int hb_app_defense_hop_test(int next, int ok)
+{
+    s_monitoring = true;
+    s_channel = 1;
+    s_hop_errors = 0;
+    hop_result((uint8_t)next, ok != 0);
+    const int out = (int)s_channel;
+    s_monitoring = false;
+    return out;
+}
+
+unsigned hb_app_defense_hop_errors_test(void) { return (unsigned)s_hop_errors; }
+#endif
 
 /* The page's two primitives, in the sheet's shapes. Same arguments as the ones they replace, so the twenty call sites
  * below are the same statements: a row is name and value, and a note is a wrapped line under them. */
