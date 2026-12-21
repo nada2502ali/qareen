@@ -44,5 +44,7 @@
   "kb_in_n": 7,
   "kb_i2c_addr": 0,
   "kb_int": -1,
-  "keys_doc": "docs.m5stack.com Cardputer pin map: 74HC138 A2/A1/A0 on G11/G9/G8, Y7..Y0 read on G7/G6/G5/G4/G3/G15/G13, 56 keys = 8 x 7 (read 2026-12-07)"
+  "keys_doc": "docs.m5stack.com Cardputer pin map: 74HC138 A2/A1/A0 on G11/G9/G8, Y7..Y0 read on G7/G6/G5/G4/G3/G15/G13, 56 keys = 8 x 7 (read 2026-12-07)",
+  "panel_controller": "st7789v2",
+  "src": "panel_controller: docs.m5stack.com/en/core/Cardputer, 'Screen | ST7789V2 @ 1.14 inch, 240 x 135 px'. The same page's ST7789V2 pin table lists one row of GPIOs (G38 G33 G34 G35 G36 G37) whose column order is not readable in the page as fetched, so no pin is claimed from it; the manifest's pins are unchanged."
 }

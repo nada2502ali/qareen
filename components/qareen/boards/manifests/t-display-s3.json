@@ -37,5 +37,7 @@
   "sd_transport": "sdmmc",
   "sd_cmd": "13",
   "sd_clk": "11",
-  "sd_d0": "12"
+  "sd_d0": "12",
+  "psram_mb": 8,
+  "src": "psram_mb: github.com/Xinyuan-LilyGO/T-Display-S3 README table, 'T-Display-S3 | ESP32-S3R8 | 16MB | 8MB(OPI) | 170x320' - the OPI part is why the number is 8 and not a guess."
 }

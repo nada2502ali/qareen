@@ -59,6 +59,10 @@ def render():
         bus = (d.get("panel_bus") or "").replace("HB_PANEL_", "").replace("_SPI", "")
         lines.append(f"- panel: {bus or 'unknown'} {d.get('width')}x{d.get('height')}")
         lines.append(f"- flash: {flash_mb if flash_mb is not None else 'not in the catalogue'} MB")
+        if "psram_mb" in d:
+            lines.append(f"- PSRAM: {d['psram_mb']} MB")
+        if "panel_controller" in d:
+            lines.append(f"- panel controller: {d['panel_controller']}")
         lines.append(f"- input: {(d.get('input') or 'none').replace('HB_INPUT_', '')}")
         lines.append(f"- devices: {(d.get('devices') or '').replace('HB_DEV_', '')}")
         lines.append("")
@@ -67,6 +71,11 @@ def render():
         for label, field in PINS:
             if field in d:
                 lines.append(f"| {label} | {d[field]} |")
+        if d.get("src"):
+            lines.append("")
+            lines.append("Where these facts come from:")
+            for part in str(d["src"]).split(" | "):
+                lines.append(f"- {part}")
         missing = [label for label, field in PINS if field not in d]
         if missing:
             lines.append("")

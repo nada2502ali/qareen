@@ -35,5 +35,8 @@
   "pwr_en": "15",
   "ir_tx": "2",
   "ir_rx": "1",
-  "batt_adc": "-1"
+  "batt_adc": "-1",
+  "panel_controller": "st7789",
+  "psram_mb": 8,
+  "src": "panel_controller and psram_mb: github.com/Xinyuan-LilyGO/T-Embed-CC1101 README, 'Display IC | ST7789 (320x170)' and 'Flash / PSRAM | 16M / 8M'."
 }

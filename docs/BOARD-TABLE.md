@@ -11,6 +11,7 @@ have. Those are different facts and the difference matters to someone holding a 
 
 - panel: ST7789 240x135
 - flash: 8 MB
+- panel controller: st7789v2
 - input: KEYBOARD_MATRIX
 - devices: KEYBOARD | SD | BATTERY
 
@@ -30,6 +31,10 @@ have. Those are different facts and the difference matters to someone holding a 
 | I2C SCL | 1 |
 | power enable | -1 |
 | battery ADC | 10 |
+
+Where these facts come from:
+- panel_controller: docs.m5stack.com/en/core/Cardputer, 'Screen
+- ST7789V2 @ 1.14 inch, 240 x 135 px'. The same page's ST7789V2 pin table lists one row of GPIOs (G38 G33 G34 G35 G36 G37) whose column order is not readable in the page as fetched, so no pin is claimed from it; the manifest's pins are unchanged.
 
 Not in this manifest: radio CS, radio GDO0, radio SW0, radio SW1, radio BUSY, radio RST, radio DIO1, IR TX, IR RX, user key, encoder A, encoder B, encoder key.
 
@@ -88,6 +93,7 @@ Not in this manifest: radio GDO0, radio SW0, radio SW1, IR TX, IR RX.
 
 - panel: ST7789_I80 170x320
 - flash: not in the catalogue MB
+- PSRAM: 8 MB
 - input: SERIAL
 - devices: SD | BATTERY
 
@@ -104,12 +110,21 @@ Not in this manifest: radio GDO0, radio SW0, radio SW1, IR TX, IR RX.
 | power enable | 15 |
 | battery ADC | 4 |
 
+Where these facts come from:
+- psram_mb: github.com/Xinyuan-LilyGO/T-Display-S3 README table, 'T-Display-S3
+- ESP32-S3R8
+- 16MB
+- 8MB(OPI)
+- 170x320' - the OPI part is why the number is 8 and not a guess.
+
 Not in this manifest: SD CS, SD MOSI, SD MISO, SD SCLK, radio CS, radio GDO0, radio SW0, radio SW1, radio BUSY, radio RST, radio DIO1, IR TX, IR RX, user key, encoder A, encoder B, encoder key.
 
 ## LilyGo T-Embed CC1101 (`t-embed-cc1101`)
 
 - panel: ST7789 170x320
 - flash: 16 MB
+- PSRAM: 8 MB
+- panel controller: st7789
 - input: ENCODER
 - devices: CC1101 | PN532 | IR | ENCODER | SD | FUEL_GAUGE
 
@@ -139,6 +154,11 @@ Not in this manifest: SD CS, SD MOSI, SD MISO, SD SCLK, radio CS, radio GDO0, ra
 | encoder A | 4 |
 | encoder B | 5 |
 | encoder key | 0 |
+
+Where these facts come from:
+- panel_controller and psram_mb: github.com/Xinyuan-LilyGO/T-Embed-CC1101 README, 'Display IC
+- ST7789 (320x170)' and 'Flash / PSRAM
+- 16M / 8M'.
 
 Not in this manifest: radio BUSY, radio RST, radio DIO1.
 
