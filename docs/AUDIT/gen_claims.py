@@ -15,7 +15,7 @@ AUDIT = Path(__file__).resolve().parent
 DOC = AUDIT.parent / "CLAIMS.md"
 ROW = re.compile(r"^\|\s*C\d+\s*\|")
 WORDS = [("PROVEN", "proven"), ("UNPROVEN", "unproven"), ("UNVERIFIED", "unverified"), ("REFUSED", "refused"),
-         ("ABSENT", "absent")]
+         ("NOT PRESENT", "absent")]
 
 
 def counts():

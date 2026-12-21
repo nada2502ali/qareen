@@ -18,6 +18,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include <unistd.h>
+#include <time.h>
 #include "hb_evidence.h"
 #include "hb_types.h"
 #include "freertos/FreeRTOS.h"
@@ -41,7 +42,13 @@ int xSemaphoreTake(SemaphoreHandle_t s, uint32_t ticks)
 int xSemaphoreGive(SemaphoreHandle_t s) { pthread_mutex_unlock((pthread_mutex_t *)s); return pdTRUE; }
 
 #define WRITERS 8
-#define TRIES   400
+/* A deadline, not a try count. Eight writers share one lock, so seven of them are retrying almost all
+ * the time; a 400-try budget is roughly 0.8 s of wall clock, and under an unlucky scheduler two writers
+ * spent all of it on HB_ERR_BUSY and the suite reported "every writer got its record in" as failed
+ * while the write path was fine. Measured at 6bd387ad: 1 run in 60 failed that way, 6 of 8 writers
+ * accepted, the chain verifying the 6 records it had and the in-flight peak still 1. The property this
+ * suite exists for is the peak; a slow machine must not turn it red, and a deadline still ends a hang. */
+#define WAIT_S  20
 
 static int s_accepted[WRITERS];
 static int s_refused[WRITERS];
@@ -51,7 +58,8 @@ static void *writer(void *arg)
     const long id = (long)arg;
     char body[96];
     snprintf(body, sizeof body, "record from writer %ld, %d bytes of it\n", id, 40);
-    for (int t = 0; t < TRIES; t++) {
+    const time_t deadline = time(NULL) + WAIT_S;
+    while (time(NULL) < deadline) {
         const hb_result_t r = hb_evidence_write("concurrent.txt", body, strlen(body), "test", NULL, 0);
         if (r == HB_OK) { s_accepted[id]++; return NULL; }
         if (r == HB_ERR_ALREADY_RECORDED) { s_accepted[id]++; return NULL; }
@@ -60,6 +68,9 @@ static void *writer(void *arg)
         s_fail++;
         return NULL;
     }
+    /* The deadline is the failure the budget used to be: a writer that never got in is a real one. */
+    printf("FAIL writer %ld never got its record in within %d s\n", id, WAIT_S);
+    s_fail++;
     return NULL;
 }
 
