@@ -1,4 +1,4 @@
-// deps: ../../components/qareen/src/core/hb_sys.c ../../components/qareen/src/core/hb_time.c ../../components/qareen/src/core/hb_log.c ../tests/stub_config_ram.c ../../components/qareen/boards/hb_board_profile.c ../../components/qareen/interfaces/hb_hal_host.c ../../components/qareen/interfaces/hb_hal_pins.c ../../components/qareen/interfaces/hb_board_claims.c ../../components/qareen/interfaces/hb_radio.c ../../components/qareen/src/core/hb_pn532.c ../render/stubs_time.c ../render/stub_sha256.c
+// deps: ../../components/qareen/src/core/hb_sys.c ../../components/qareen/src/core/hb_time.c ../../components/qareen/src/core/hb_log.c ../tests/stub_config_ram.c ../../components/qareen/boards/hb_board_profile.c ../../components/qareen/interfaces/hb_hal_host.c ../../components/qareen/interfaces/hb_hal_pins.c ../../components/qareen/interfaces/hb_board_claims.c ../../components/qareen/interfaces/hb_radio.c ../../components/qareen/src/core/hb_pn532.c ../render/stubs_time.c ../render/stub_sha256.c ../../components/qareen/src/core/hb_region.c
 // Q280: the clock's rule, on the host, where it had never run.
 //
 // hb_sys.c and hb_time.c were both excluded from the host build, so nothing that ran ever decided
@@ -24,6 +24,9 @@
 SemaphoreHandle_t xSemaphoreCreateMutex(void) { return (SemaphoreHandle_t)1; }
 int xSemaphoreTake(SemaphoreHandle_t s, uint32_t t) { (void)s; (void)t; return pdTRUE; }
 int xSemaphoreGive(SemaphoreHandle_t s) { (void)s; return pdTRUE; }
+/* hb_sys.c asks the board whether it has an IR front end. This suite measures the clock; the IR driver is not linked,
+ * because linking it pulls the effect gate and the IR module behind it for a question about a timestamp. */
+bool hb_hal_ir_present(void) { return false; }
 
 extern void qshim_pin_time(time_t t);
 extern void qshim_set_sync_status(int st);

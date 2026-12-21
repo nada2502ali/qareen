@@ -68,6 +68,20 @@ bool hb_scope_confirmed(void) { return false; }
  * recorded when it did not, not whether a token file verifies - that is hb_scope's own suite. */
 static int s_scope_installs;
 hb_result_t hb_scope_install_token_file(const char *p) { (void)p; s_scope_installs++; return HB_OK; }
+/* The console installs a token from the cable as well as from a file, so its body calls this and the hex writer beside
+ * it. This suite measures the case ledger; the scope writer is not linked, for the same reason hb_token_covers and
+ * hb_perm_revoke_all are faked here. */
+hb_result_t hb_scope_install_token(const uint8_t *blob, size_t len)
+{
+    (void)blob; (void)len;
+    s_scope_installs++;
+    return HB_OK;
+}
+bool hb_scope_hex_append(const char *hex, uint8_t *buf, size_t *len, size_t cap)
+{
+    (void)hex; (void)buf; (void)len; (void)cap;
+    return false;
+}
 const char *hb_scope_last_refusal(void) { return "not a token"; }
 const hb_scope_t *hb_scope_current(void) { static hb_scope_t s; return &s; }
 uint32_t hb_scope_token_effects(void) { return 0; }
