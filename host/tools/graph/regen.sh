@@ -83,3 +83,8 @@ for f in $ARTIFACTS; do
     cp "$W/a/graph/qareen/graphify-out/$f" "$ROOT/graphify-out/$f"
 done
 echo "graph: two runs identical, artifacts copied to graphify-out/ ($(cut -d' ' -f1 "$W/a.sha" | head -1 | cut -c1-12) graph.json)"
+# graphify-out/ is not tracked (commit 3e2c1a79 took it out of the repo), so the age of the map cannot be read
+# from git history for that path - it froze at the commit that untracked it and said "1319 commits behind"
+# forever. This file is the record: the commit the graph was built from and the day it was built, tracked.
+printf '%s %s\n' "$(git -C "$ROOT" rev-parse HEAD)" "$(date +%Y-%m-%d)" > "$HERE/built-at.txt"
+echo "graph: recorded $(cat "$HERE/built-at.txt") in host/tools/graph/built-at.txt"
