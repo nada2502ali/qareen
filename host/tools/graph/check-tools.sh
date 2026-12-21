@@ -23,8 +23,11 @@ fail() { echo "graph: $*" >&2; missing=1; }
 # 1. Joern, at the pinned version.
 if [ ! -x "$JOERN/joern-parse" ]; then
     fail "joern $JOERN_VERSION not found: JOERN is ${JOERN:-unset} (set it to the joern-cli directory holding joern-parse)"
-elif ! "$JOERN/joern-parse" --version 2>&1 | grep -q "$JOERN_VERSION"; then
-    fail "joern at $JOERN is not $JOERN_VERSION: $("$JOERN/joern-parse" --version 2>&1 | head -1)"
+elif ! ls "$JOERN"/lib/*-"$JOERN_VERSION".jar >/dev/null 2>&1; then
+    # joern-parse has no --version flag: on 4.0.703 it answers "Error: Unknown option --version", so the
+    # probe that asked it for one failed a correct install and reported the toolchain as not provisioned.
+    # The version is in the jar names the distribution ships, which is the same fact without a flag.
+    fail "joern at $JOERN is not $JOERN_VERSION: no lib/*-$JOERN_VERSION.jar (found $(ls "$JOERN"/lib/io.joern.*.jar 2>/dev/null | head -1 | xargs -r -n1 basename))"
 fi
 
 # 2. A JDK 17. Joern 4 refuses older ones, so a box with only Java 11 must say so here rather
