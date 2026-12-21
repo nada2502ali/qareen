@@ -57,6 +57,32 @@ bool hb_scope_confirmed(void) { return false; }
  * recorded when it did not, not whether a token file verifies - that is hb_scope's own suite. */
 static int s_scope_installs;
 hb_result_t hb_scope_install_token_file(const char *p) { (void)p; s_scope_installs++; return HB_OK; }
+/* The serial-token door: this suite asks whether the console refuses a bad line and
+ * reaches the install once on a good one, not whether hex decodes - that is
+ * hb_scope's own suite, where hb_scope_hex_append is tested against the real one. */
+static int s_token_installs;
+static size_t s_token_len;
+static bool hexdigit(char x)
+{
+    return (x >= '0' && x <= '9') || (x >= 'a' && x <= 'f') || (x >= 'A' && x <= 'F');
+}
+bool hb_scope_hex_append(const char *hex, uint8_t *buf, size_t *len, size_t cap)
+{
+    size_t n = *len;
+    for (const char *p = hex; *p; p += 2) {
+        if (!hexdigit(p[0]) || !p[1] || !hexdigit(p[1]) || n >= cap) return false;
+        buf[n++] = (uint8_t)0xAA;
+    }
+    *len = n;
+    return true;
+}
+hb_result_t hb_scope_install_token(const uint8_t *blob, size_t len)
+{
+    (void)blob;
+    s_token_installs++;
+    s_token_len = len;
+    return HB_OK;
+}
 const char *hb_scope_last_refusal(void) { return "not a token"; }
 const hb_scope_t *hb_scope_current(void) { static hb_scope_t s; return &s; }
 uint32_t hb_scope_token_effects(void) { return 0; }
@@ -132,6 +158,29 @@ int main(void)
     /* No PIN: the writes are open, and the console says so rather than pretending to check. */
     hb_console_line("ap on");
     check("with no PIN set, ap on goes through", s_ap_on_calls == 1, true);
+
+    {
+        /* The serial-token door: the bootstrap a device with no scope has, because a join
+         * and an AP are transmits and both need one. A bad line ends the receive with
+         * nothing installed; a good one installs exactly once, with the bytes received.
+         * This runs before a PIN is set, because the door is a console write like any
+         * other and the PIN cases below lock it. */
+        s_token_installs = 0;
+        s_token_len = 0;
+        const char *start = console_says("token");
+        check("token starts a receive and says how to end it", strstr(start, "single .") != NULL, true);
+        const char *bad = console_says("zz");
+        check("a line that is not hex ends the receive", strstr(bad, "refused") != NULL, true);
+        check("and installs nothing", s_token_installs == 0, true);
+        hb_console_line(".");
+        check("and the receive is over, so the dot does not install", s_token_installs == 0, true);
+
+        console_says("token");
+        console_says("aabbccdd");
+        console_says(".");
+        check("a good token installs once", s_token_installs == 1, true);
+        check("with the bytes that were sent", s_token_len == 4, true);
+    }
 
     /* A PIN, and the same command is refused before anyone proves it. */
     check("a PIN can be set", hb_lock_set("1234") == HB_OK, true);

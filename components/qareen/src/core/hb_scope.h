@@ -53,6 +53,11 @@ bool hb_scope_confirmed(void);          // active, token installed, and the toke
 bool hb_scope_token_valid(void);        // the token half alone, re-checked on every call
 uint32_t hb_scope_token_effects(void);  // 0 when no token is installed
 const char *hb_scope_last_refusal(void); // why the last install failed, or ""
+/* Append hex digits to a token being received over a line the sender cannot make
+ * binary. Refuses an odd count, a character that is not a hex digit, and anything
+ * that would overrun the cap, and leaves *len untouched when it refuses, so a
+ * half-received token is never installed as if it were whole. */
+bool hb_scope_hex_append(const char *hex, uint8_t *buf, size_t *len, size_t cap);
 // "wall window", "session cap", or "none". The two modes are named differently
 // everywhere they are shown, because they are not the same promise.
 const char *hb_scope_mode_str(void);

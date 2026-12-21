@@ -155,6 +155,45 @@ static hb_result_t body_join(void *ctx, hb_effect_proof_t *p)
     return r;
 }
 
+/* The cable is the one channel a person has before the device can do anything, and
+ * it is the channel they used to flash it. A token arrives here as hex, a line at a
+ * time, because the console is line-based and a token is longer than a line: `token`
+ * starts the receive, hex lines fill it, a line with a single dot ends it. It is not
+ * a file write and must not become one - the destination is the token path, the cap
+ * is what a token can be, and nothing that fails verification is written at all. */
+static uint8_t s_token_rx[HB_TOKEN_MAX_LEN];
+static size_t s_token_rx_len;
+static bool s_token_rx_active;
+
+static hb_result_t body_token_install(void *ctx, hb_effect_proof_t *p)
+{
+    (void)ctx;
+    /* Verified and installed first: a file is a thing the device keeps, and a token
+     * that did not verify is not kept. */
+    const hb_result_t r = hb_scope_install_token(s_token_rx, s_token_rx_len);
+    if (r != HB_OK) {
+        hb_effect_proof_set(p, false, "console-token", hb_scope_last_refusal());
+        return r;
+    }
+    const hb_scope_t *sc = hb_scope_current();
+    char proof[96];
+    snprintf(proof, sizeof proof, "console-serial token %s", sc && sc->token_id[0] ? sc->token_id : "installed");
+    char path[128];
+    snprintf(path, sizeof path, "%s/inbox/token.bin", hb_hal_storage_root());
+    FILE *f = fopen(path, "wb");
+    if (f) {
+        fwrite(s_token_rx, 1, s_token_rx_len, f);
+        fclose(f);
+    } else {
+        /* The scope is open either way; the copy the `scope <file>` command would read
+         * is the part that failed, and the record says which of the two happened. */
+        hb_effect_proof_set(p, true, "console-token", "installed from the serial console; inbox copy not written");
+        return HB_OK;
+    }
+    hb_effect_proof_set(p, true, "console-token", proof);
+    return HB_OK;
+}
+
 /* Q334: the console had no way to open a scope, so its write commands could never succeed on a
  * device - every gated effect needs an active, confirmed scope, and the only door to one is
  * hb_scope_install_token(). The Mission app walks it with a token file from the card; this is the
@@ -411,6 +450,26 @@ static void run(char *line)
     char *arg = strchr(line, ' ');
     if (arg) { *arg = 0; arg++; while (*arg == ' ') arg++; }
 
+    /* Receiving a token over the cable: every line is hex until a line that is a
+     * single dot, and a bad line ends the receive rather than keeping half of it. */
+    if (s_token_rx_active) {
+        if (!strcmp(line, ".")) {
+            s_token_rx_active = false;
+            if (s_token_rx_len == 0) { printf("token: nothing was received\n"); return; }
+            console_write("token", body_token_install, NULL);
+            return;
+        }
+        if (!hb_scope_hex_append(line, s_token_rx, &s_token_rx_len, sizeof s_token_rx)) {
+            s_token_rx_active = false;
+            s_token_rx_len = 0;
+            printf("token: refused - hex only, whole bytes, and at most %u bytes; nothing was installed\n",
+                   (unsigned)sizeof s_token_rx);
+            return;
+        }
+        printf("token: %u of %u bytes\n", (unsigned)s_token_rx_len, (unsigned)sizeof s_token_rx);
+        return;
+    }
+
     // Reads first: they are available in both surfaces and none of them changes
     // anything.
     /* The read-only commands live in their own unit so a suite can run them without linking the
@@ -550,6 +609,17 @@ static void run(char *line)
             printf("trusted key replaced: %s\n", hb_trust_fingerprint());
         else if (ta.reached)
             printf("%s\n", hb_trust_last_refusal());
+        return;
+    }
+    if (!strcmp(line, "token")) {
+        /* The bootstrap the radio cannot provide: a device with no token has no scope,
+         * and a join or an AP is a transmit that needs one - so the way in is the cable,
+         * not the network. Same lock as every other write here (console_pin_ok), same
+         * record path (console_write), and the `scope <file>` door stays for the day the
+         * card path exists. */
+        s_token_rx_len = 0;
+        s_token_rx_active = true;
+        printf("send the token as hex, one line or more; a line with a single . ends it\n");
         return;
     }
     if (!strcmp(line, "scope")) {

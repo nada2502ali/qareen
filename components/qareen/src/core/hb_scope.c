@@ -151,6 +151,29 @@ hb_result_t hb_scope_install_token(const uint8_t *blob, size_t len)
     return HB_OK;
 }
 
+bool hb_scope_hex_append(const char *hex, uint8_t *buf, size_t *len, size_t cap)
+{
+    if (!hex || !buf || !len) return false;
+    size_t n = *len;
+    int hi = -1;
+    for (const char *p = hex; *p; p++) {
+        const char c = *p;
+        int v;
+        if (c >= '0' && c <= '9') v = c - '0';
+        else if (c >= 'a' && c <= 'f') v = c - 'a' + 10;
+        else if (c >= 'A' && c <= 'F') v = c - 'A' + 10;
+        else if (c == ' ' || c == '\t') continue;
+        else return false;
+        if (hi < 0) { hi = v; continue; }
+        if (n >= cap) return false;
+        buf[n++] = (uint8_t)((hi << 4) | v);
+        hi = -1;
+    }
+    if (hi >= 0) return false;   /* an odd digit count is half a byte, not a byte */
+    *len = n;
+    return true;
+}
+
 hb_result_t hb_scope_install_token_file(const char *path)
 {
     if (!path) return HB_ERR_ARG;

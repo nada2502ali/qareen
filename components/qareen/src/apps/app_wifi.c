@@ -396,7 +396,7 @@ static void join_cb(lv_event_t *e)
         /* A join transmits, so the gate decides it with the scoped authority - and a
          * device with no scope for it refuses here rather than at the first frame. The
          * old line printed the raw code, which told the person nothing they could act on. */
-        snprintf(b, sizeof(b), "%s: a join transmits, so it needs a scope this device has not got", s_picked.ssid);
+        snprintf(b, sizeof(b), "%s needs a scope: 'token' on the serial console installs one", s_picked.ssid);
     else snprintf(b, sizeof(b), "cannot join %s (%d)", s_picked.ssid, (int)r);
     say(b, r == HB_OK ? HB_C_OK : HB_C_WARN);
 }
