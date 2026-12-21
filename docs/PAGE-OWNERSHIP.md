@@ -69,8 +69,23 @@ settings page's own rows, inside the scrolled subtree - not a second copy of the
 count after opening the sheet is 16 / 132 / 19 objects, and a run that reports more is a defect on an
 8 MB device with a long uptime.
 
-That measurement also corrects the design: page ownership alone will not clear T13 on this frame,
-because the offending rows are on the page. The open item is in the emit path: for 'CONSOLE PIN' a
-debug print reports own.y1 -703, vis.y1 30, above 1, scrolled 737, whole 0, scrolls 1 - the case the
-reach answer calls "scroll" - and the record still carries "none". Until that is explained, the
-scrolled scene stays on branch `frames/settings-end-2` and off main.
+That measurement also corrected the design: page ownership alone would not clear T13 on this frame,
+because the offending rows are on the page. The defect was in the emit path, and it is fixed: the reach
+answer asked only whether a label's bottom edge was cut, and for a label above the window the visible
+box is the intersection of the clip with the label's own box, so that edge equals the label's own bottom
+edge by construction and the question could not be answered at all. It now asks both edges - cut at the
+bottom, or above the window with the page travelled - and the same frame reports every one of its cut
+labels as "scroll": 52 on the cardputer, 48 on the t-deck, 42 on each of the other three boards, zero
+violations, with the rule unchanged and HB_REACH=none still failing it by row name.
+
+So the settings-foot scene is on main and does not need pg. What pg is still for is the case this page
+describes: a page with no root to name, where the record must carry no identity rather than a guess.
+
+One thing about that frame a reader must know. Its version sentence contains the commit the image was
+built from, so its pixels moved on every commit and no baseline could hold it. The harness now
+substitutes a fixed string (HB_FAKE_VERSION, in the same family as HB_FAKE_APS), the frame record
+carries `version_substituted`, and the check prints beside the frame name that the frame proves the
+sentence is drawn whole and not cut and says nothing about which version shipped. Nothing yet proves
+that the real QAREEN_VER reaches that screen on a device - a frame cannot, for the reason just given -
+and the candidates are a boot log line printing the same string or a host test reading the label's text
+back. That gap is stated here and in the commit rather than implied by a green sweep.

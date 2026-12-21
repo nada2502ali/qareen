@@ -29,8 +29,14 @@ list here so a pin can be re-checked without reading the code.
 
 - LilyGo T-Embed CC1101: `wiki.lilygo.cc/products/t-embed-series/t-embed-cc1101`
   and the `Xinyuan-LilyGO/T-Embed-CC1101` README pin block. Display ST7789
-  170x320, BL 21, CS 41, DC 16, SCLK 11, MOSI 9, no reset pin; CC1101 CS 44,
-  GDO0 43, SW0 48, SW1 47; PN532 at 0x24 on SDA 8 / SCL 18.
+  170x320, BL 21, CS 41, DC 16, SCLK 11, MOSI 9, no reset pin; CC1101 CS 12,
+  GDO0 3, SW0 48, SW1 47; PN532 at 0x24 on SDA 8 / SCL 18.
+
+  The two radio numbers were wrong in this file until 2026-12-21: it said CS 44
+  and GDO0 43, which are the board's nRF24 chip select and chip enable. The
+  vendor's examples/utilities.h gives BOARD_LORA_CS 12 and BOARD_LORA_IO0 3, the
+  board manifest has carried 12 and 3 since 2026-12-11 with that evidence written
+  beside them, and this file was the last place still saying otherwise.
 - LilyGo T-Deck: `wiki.lilygo.cc/products/t-deck-series/t-deck`, "Pin Mapping".
   TFT CS 12, DC 11, BL 42, SPI 40/41/38, SD CS 39, SX1262 CS 9, BUSY 13, RST 17,
   DIO1 45, keyboard INT 46, trackball 3/2/15/1, power enable 10.
@@ -89,12 +95,20 @@ changing anything in the matching area.
 
 ## What the instruments have in common
 
-Four defects this week were one shape: a checker measuring something other than what it claimed to
+Five defects this week were one shape: a checker measuring something other than what it claimed to
 measure. The register header was compared against itself, so a manifest naming a commit nobody could
 fetch passed. The frame diff wrote its own baseline before comparing, so every frame matched. The
 access point was classified as a passive receive, so the radio gate's rule was applied to the wrong
 act. And the cut-label rule counted labels on pages nobody had opened, so a scrolled settings frame
 failed on rows that were not on it.
+
+The fifth is the cleanest, because the geometry made the answer unreachable rather than the code being
+careless: the record's reach answer asked only whether a label's bottom edge was cut, and for a label
+scrolled above the window the visible box is the intersection of the clip with the label's own box, so
+its bottom edge equals the label's bottom edge by construction. The question could not be answered for
+that case at all. Five boards reported 52, 48, 42, 42 and 42 cut labels with reach "none" on one frame;
+after the answer asked both edges, every one of them reads "scroll" and the frame has zero violations,
+with the rule unchanged - HB_REACH=none still fails the same frame by row name.
 
 None of these was a bug in the code under test. Each was an instrument that answered a question
 adjacent to the one it was asked, and a green from it meant nothing. So: when a check passes, the
