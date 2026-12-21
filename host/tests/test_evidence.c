@@ -17,6 +17,9 @@
 #include "stub_hal.h"
 
 static int s_pass, s_fail;
+/* Test-only, compiled into the host build by hb_evidence.c under HB_HOST_BUILD. */
+extern unsigned hb_evidence_index_opens_test;
+
 static void check(const char *what, bool ok)
 {
     if (ok) s_pass++;
@@ -632,6 +635,30 @@ int main(void)
                 }
             }
         }
+    }
+
+    /* One open of index.jsonl, counted. The unlisted-artifact scan used to call a line scan of the index for every
+     * entry in captures/, so with n records one verify opened index.jsonl n+1 times. The count is the proof; a
+     * duration would read as one and not be one. */
+    {
+        check("a case for the index-open count begins",
+              hb_evidence_case_begin("CASE-9016", "index opens") == HB_OK);
+        for (int i = 0; i < 8; i++) {
+            char body[64], s[65];
+            snprintf(body, sizeof body, "record %d for the index-open count\n", i);
+            if (hb_evidence_write("opens.txt", body, strlen(body), "test", s, sizeof s) != HB_OK)
+                printf("  index opens: record %d did not land\n", i);
+        }
+        char l[2048];
+        const int nrec = listdir("CASE-9016", "captures", l, sizeof l);
+        char whyo[256] = "";
+        hb_evidence_index_opens_test = 0;
+        const hb_result_t vo = hb_evidence_verify(whyo, sizeof whyo);
+        printf("  index opens: %d record(s) on the card, %u open(s) of index.jsonl for one verify: %d (%s) - %s\n",
+               nrec, hb_evidence_index_opens_test, (int)vo, hb_result_name(vo), whyo);
+        check("the eight records agree with each other", vo == HB_ERR_CHAIN_UNSIGNED);
+        check("and one verify opened the index once, whatever the record count",
+              hb_evidence_index_opens_test == 1);
     }
 
     snprintf(cmd, sizeof cmd, "rm -rf %s", root);

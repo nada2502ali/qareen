@@ -1088,9 +1088,18 @@ void hb_evidence_chain_head(uint8_t out[HB_CHAIN_HASH_LEN], uint32_t *count)
 /* Does the index name this file? Read the index again for each artifact rather than keeping
  * every name in RAM: a case holds tens of records, and 96 bytes times a few hundred is not
  * worth reserving on a device where the volume is the constraint. */
+#ifdef HB_HOST_BUILD
+/* Test-only, compiled out of firmware: a case counts these rather than timing the verify, because a millisecond number
+ * reads as proof and is not one. */
+unsigned hb_evidence_index_opens_test;
+#endif
+
 static bool index_names_file(const char *ipath, const char *name)
 {
     FILE *f = fopen(ipath, "rb");
+#ifdef HB_HOST_BUILD
+    if (f) hb_evidence_index_opens_test++;
+#endif
     if (!f) return false;
     char line[512], want[128];
     snprintf(want, sizeof want, "\"file\":\"%.96s\"", name);
@@ -1150,6 +1159,9 @@ hb_result_t hb_evidence_verify(char *why, size_t wn)
     char ipath[112];
     snprintf(ipath, sizeof(ipath), "%s/cases/%s/index.jsonl", hb_hal_storage_root(), s_case);
     FILE *f = fopen(ipath, "rb");
+#ifdef HB_HOST_BUILD
+    if (f) hb_evidence_index_opens_test++;
+#endif
     if (!f) {
         /* Q207: this branch used to return HB_OK when the chain count was 0, which is what a
          * deleted case directory looks like from here - so a rolled-back engagement reported the
@@ -1357,12 +1369,29 @@ hb_result_t hb_evidence_verify(char *why, size_t wn)
             struct dirent *ent;
             char first[96] = "";
             uint32_t unlisted = 0;
+            uint32_t oncard = 0;
+            /* The count first. The scan below opens index.jsonl once per file on the card, so a clean card with n
+             * records cost n opens of the index - the ordinary case paying the error case's price. Every index line's
+             * file was hashed above, so if the number of record files in captures/ equals the number of index lines
+             * there is no file there that no record names, and the scan is not run. It runs only when the two
+             * disagree, and then it opens the index per file to say which file it is.
+             * The one shape this cannot see: a hand-written duplicate index line together with a hand-placed
+             * artifact, which keeps the counts equal. Whoever writes that can rewrite every file in the case
+             * consistently, which is the limit this whole check already states - consistency, not authenticity. */
             while ((ent = readdir(d)) != NULL) {
                 if (ent->d_name[0] == '.') continue;
-                if (!hb_store_name_ok(ent->d_name)) continue;   // a temp or junk, not a record
-                if (index_names_file(ipath, ent->d_name)) continue;
-                unlisted++;
-                if (!first[0]) snprintf(first, sizeof first, "%.95s", ent->d_name);
+                if (!hb_store_name_ok(ent->d_name)) continue;
+                oncard++;
+            }
+            if (oncard != n) {
+                rewinddir(d);
+                while ((ent = readdir(d)) != NULL) {
+                    if (ent->d_name[0] == '.') continue;
+                    if (!hb_store_name_ok(ent->d_name)) continue;   // a temp or junk, not a record
+                    if (index_names_file(ipath, ent->d_name)) continue;
+                    unlisted++;
+                    if (!first[0]) snprintf(first, sizeof first, "%.95s", ent->d_name);
+                }
             }
             closedir(d);
             if (unlisted) {
