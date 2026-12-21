@@ -615,6 +615,12 @@ pre { padding: 0; margin: 0 0 var(--s3); overflow-x: auto; }
 
 pre code { padding: 0; }
 
+/* What a successful write looks like, and the way back. Plain, because it is read by somebody whose board
+   just did not come up. */
+.after-write { margin-top: var(--s4); border-top: 1px solid var(--line); padding-top: var(--s3); }
+.after-write h3 { font-size: 15px; margin: 0 0 var(--s2); color: var(--fg); }
+.after-write p { font-size: 14px; line-height: 1.5; color: var(--fg2); margin: 0 0 var(--s2); }
+
 @media (prefers-reduced-motion: no-preference) {
   .choice { transition: background-color .1s linear, border-color .1s linear; }
 }
@@ -625,18 +631,18 @@ pre code { padding: 0; }
   .blocks { grid-template-columns: minmax(0, 1fr); gap: var(--s4); }
   .flash-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "howto" "flow"; gap: var(--s4); }
 
-  /* One column: the action comes before its justification. The button is what the page is for and the numbers
-     are why it is safe, so on a phone the button goes first and the evidence under it. Done with order, not by
-     moving markup, so the DOM keeps the reading order a screen reader gets.
-     The button lives inside the Confirm section and order cannot lift it out of its parent, so the closest
-     arrangement is: button first inside Confirm, Confirm before the release tabs. The tabs are a control with one
-     live choice and nothing to decide, which is why they are the thing that ends up last. */
+  /* One column, in the order a person follows it: which version is being written, then what will be written
+     and the button that writes it, then the evidence. This used to put the button first, on the argument that
+     the action is what the page is for - but on a phone it meant the write button came before the release that
+     configures the write, which is a step order nobody can follow top to bottom. Order only, not markup, so the
+     DOM keeps the reading order a screen reader gets. */
   .flow { display: flex; flex-direction: column; }
-  #step-confirm { order: 1; display: flex; flex-direction: column; }
-  #step-confirm #install-slot { order: 1; }
-  #step-confirm #summary { order: 2; }
+  #step-release { order: 1; }
+  #step-confirm { order: 2; display: flex; flex-direction: column; }
+  #step-confirm #summary { order: 1; }
+  #step-confirm #install-slot { order: 2; }
   #step-confirm #preflight { order: 3; }
-  #step-release { order: 2; }
+  #step-confirm #after-write { order: 4; }
   .flow > details { order: 3; }
 }
 

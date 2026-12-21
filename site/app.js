@@ -60,7 +60,11 @@
     sumSha: $("sum-sha"),
     sumImageLine: $("sum-image-line"),
     sumDate: $("sum-date"),
-    sumNotes: $("sum-notes")
+    sumNotes: $("sum-notes"),
+    flashLine: $("flash-line"),
+    boardTell: $("board-tell"),
+    afterWrite: $("after-write"),
+    releaseLink: $("release-link")
   };
 
   var HAS_SERIAL = "serial" in navigator;
@@ -152,8 +156,18 @@
     clear(els.sumNotes);
     var notes = (RELEASE && RELEASE.notes) || [];
     if (!notes.length) {
-      els.sumNotes.appendChild(el("p",
-        "No release notes are published for this version.", "summary-line"));
+      /* This used to read "No release notes are published for this version" while the
+       * release carried six. The metadata the page reads has an empty notes array, and
+       * the page has no business turning that into a claim about the release: it says
+       * what it knows, which is that it does not show them, and points at them. */
+      var line = el("p", null, "summary-line");
+      line.appendChild(document.createTextNode("This page does not show the release notes. "));
+      var a = el("a", "They are on the release page.", "release-notes-link");
+      a.href = (RELEASE && RELEASE.tag)
+        ? "https://github.com/nada2502ali/qareen/releases/tag/" + RELEASE.tag
+        : "https://github.com/nada2502ali/qareen/releases";
+      line.appendChild(a);
+      els.sumNotes.appendChild(line);
       return;
     }
     var ul = el("ul", null, "summary-notes");
@@ -218,7 +232,11 @@
       return;
     }
 
-    if (HAS_SERIAL && SECURE) {
+    /* The installer decides whether this browser can flash. ESP Web Tools picks its own
+     * path - WebSerial on desktop, WebUSB on Android - and this page used to gate on
+     * "serial" in navigator, which Android does not expose, so a phone was told it could
+     * not flash a board the embedded installer has a path for. */
+    if (SECURE) {
       var button = el("esp-web-install-button");
       button.setAttribute("manifest", board.manifest);
       /* The board's name, from boards.json, as text: the label used to say T-Embed CC1101 whatever board the
@@ -236,11 +254,29 @@
       button.appendChild(unsupported);
       button.appendChild(notAllowed);
       els.slot.appendChild(button);
+      if (els.afterWrite) els.afterWrite.hidden = false;
       if (firstUrl) {
         var beside = el("p", null, "beside");
         beside.appendChild(downloadLink(firstUrl, "or download the .bin"));
         els.slot.appendChild(beside);
       }
+      /* One state, one message. The element's three slots all render when the custom
+       * element never gets defined - a blocked unpkg, an offline network, a CDN outage -
+       * so the page showed the button, "this browser cannot flash" and "this page has to
+       * be served over HTTPS" at once, and the button did nothing. If the element is not
+       * defined shortly after it was asked for, the page says that instead. */
+      var wanted = button;
+      window.setTimeout(function () {
+        if (!window.customElements || window.customElements.get("esp-web-install-button")) return;
+        if (!wanted.parentNode) return;
+        clear(els.slot);
+        els.slot.appendChild(el("p",
+          "The installer did not load. It comes from unpkg.com, and it did not arrive - a blocked " +
+          "CDN or an offline network does that. Reload the page, or write the image by hand with the " +
+          "esptool line under the details below.",
+          "browser-line"));
+        if (firstUrl) els.slot.appendChild(downloadLink(firstUrl, "Download the image (.bin)"));
+      }, 8000);
       return;
     }
 
@@ -294,6 +330,7 @@
     els.boardLine.innerHTML = "";
     els.boardLine.appendChild(el("b", board.name));
     els.boardLine.appendChild(el("span", board.profile, "profile"));
+    if (els.boardTell) els.boardTell.textContent = board.tell || "";
     els.boardNote.textContent = board.note || "";
 
     clear(els.downloadModes);
@@ -325,6 +362,14 @@
         els.version.textContent = state.version || state.manifestVersion || "not published";
         els.relVersion.textContent = state.version || state.manifestVersion || "not published";
         els.chip.textContent = build.chipFamily || "ESP32-S3";
+        /* The flash class is the board's, never the page's: this sentence said 16 MB for
+         * every board until the 8 MB one arrived, and the Cardputer's partition table ends
+         * at exactly 0x800000. Derived from boards.json, which is derived from the manifest. */
+        if (els.flashLine) {
+          els.flashLine.textContent = (typeof board.flash_mb === "number")
+            ? "a " + board.flash_mb + " MB flash layout"
+            : "the flash layout of the board you choose";
+        }
 
         renderSummary(board, state);
 

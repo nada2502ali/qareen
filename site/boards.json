@@ -15,7 +15,8 @@
       "manifest": "boards/t-embed-cc1101/manifest.json",
       "note": "16 MB flash, ST7789 170x320 panel, rotary encoder with a centre press. This is the board the published image was built for.",
       "download_mode": "Hold BOOT (the encoder's centre press), press and release RST, then release BOOT.",
-      "flash_mb": 16
+      "flash_mb": 16,
+      "tell": "How to tell: the case with the sub-GHz antenna, and the radio module on the board. It is the same case as the plain T-Embed - if yours has no radio module inside, it is the T-Embed, not this one."
     },
     {
       "id": "cardputer",
@@ -29,7 +30,8 @@
       "manifest": "boards/cardputer/manifest.json",
       "note": "8 MB flash, 240x135 panel, a 56-key matrix keyboard and no radio at all: the Sub-GHz, NFC and IR apps are not on this board because the parts are not. The evidence volume is 1.9 MB, so the record is kept on the device rather than on a card.",
       "download_mode": "Hold the side button (G0), tap RESET, release the button.",
-      "flash_mb": 8
+      "flash_mb": 8,
+      "tell": "How to tell: the keyboard. This is the only board here with one, and the screen sits above it."
     },
     {
       "id": "t-embed",
@@ -43,7 +45,8 @@
       "manifest": "boards/t-embed/manifest.json",
       "note": "16 MB flash, 170x320 panel, rotary encoder, SD and a battery divider - and no radio of any kind: the Sub-GHz, NFC and IR apps are not on this board because the parts are not. It is the board without the radio, and its image is a different build from the T-Embed CC1101's, not the same file.",
       "download_mode": "Hold BOOT, tap RESET, release BOOT. The vendor's own procedure for this board has not been read into the tree, so this is the ESP32-S3 sequence and not a sourced one.",
-      "flash_mb": 16
+      "flash_mb": 16,
+      "tell": "How to tell: the same case as the T-Embed CC1101, with no radio module inside. If yours has the sub-GHz module, it is the CC1101, and this image is not for it."
     },
     {
       "id": "t-deck",
@@ -57,7 +60,8 @@
       "manifest": "boards/t-deck/manifest.json",
       "note": "16 MB flash, 320x240 panel, a trackball, an I2C keyboard at 0x55 and an SX1262. The radio answers the probe and has no driver, so there is no Sub-GHz app on this board yet; the trackball and the keyboard are written and have never run on hardware, so a page here boots to something it cannot yet be driven with by hand.",
       "download_mode": "Hold BOOT, tap RESET, release BOOT. The vendor's own procedure for this board has not been read into the tree, so this is the ESP32-S3 sequence and not a sourced one.",
-      "flash_mb": 16
+      "flash_mb": 16,
+      "tell": "How to tell: the trackball and the keyboard, on a wider case with a bigger screen."
     }
   ]
 }

@@ -44,6 +44,7 @@
         <label class="board-pick-label" for="board-pick">Board</label>
         <select class="board-pick" id="board-pick"></select>
       </div>
+      <p class="hint" id="board-tell"></p>
       <p class="hint" id="board-note"></p>
       <p class="status-line">No Qareen image has run on hardware; every build is compile-verified
         only.</p>
@@ -70,7 +71,8 @@
             <button class="choice" type="button" disabled>Beta</button>
             <button class="choice" type="button" disabled>Other</button>
           </div>
-          <p class="hint">Beta and Other are empty: nothing is published under either of them.</p>
+          <p class="hint">Beta and Other are empty: nothing is published under either of them.
+            <a id="release-link" href="https://github.com/nada2502ali/qareen/releases">The release notes are on the release page.</a></p>
         </section>
 
         <section class="step" id="step-confirm">
@@ -85,12 +87,24 @@
               <div><dt>Released</dt><dd class="summary-value" id="sum-date">&mdash;</dd></div>
             </dl>
             <p class="summary-line" id="sum-image-line"></p>
-            <p class="summary-warn">Writing erases the board's flash first, so its settings and the
-              card it holds are cleared.</p>
+            <p class="summary-warn">Writing erases the board's internal flash first: its settings, the
+              grants, and the evidence record kept on the device are cleared. A card in the slot is not
+              touched - this build has no card path at all.</p>
             <div id="sum-notes"></div>
           </div>
           <div id="install-slot"></div>
           <p class="notice" id="preflight" hidden></p>
+          <div class="after-write" id="after-write" hidden>
+            <h3>After the write</h3>
+            <p>Press reset. The screen shows a splash for about 1.8 seconds, then the launcher: a grid of
+              apps with the clock in the bar above them.</p>
+            <p>A dark screen, a boot loop, or a launcher that will not take a press is a failure, and it is
+              the likely outcome here - no Qareen image has run on hardware yet. Read
+              <a href="https://github.com/nada2502ali/qareen/blob/main/docs/RECOVERY.md">docs/RECOVERY.md</a>
+              for the way back, and say what happened at
+              <a href="https://github.com/nada2502ali/qareen/issues">the issue tracker</a> so it is on the
+              record rather than in one person's head.</p>
+          </div>
         </section>
 
         <details>
@@ -116,7 +130,7 @@
           <p class="facts">
             The image is the merged factory build: bootloader, partition table and application in one
             pass, starting at offset <b>0x0</b>. The partition table is compiled in, so the image is
-            built for a 16 MB flash layout.
+            built for <span id="flash-line">the flash layout of the board you choose</span>.
           </p>
 
           <p class="facts">By hand, without this page, write the merged image at offset 0:</p>

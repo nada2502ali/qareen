@@ -10,6 +10,7 @@
 #include "hb_log.h"
 #include <stdlib.h>
 #include "hb_ui.h"
+#include "hb_build.h"   /* the commit this image was compiled from: the version line reads it */
 #include "hb_hal.h"
 #include "hb_lock.h"
 #include "hb_netmgr.h"
@@ -402,8 +403,16 @@ void hb_screen_settings_build(lv_obj_t *parent)
 
     /* The build number's page is this one, and the sentence that says what the build is sits at the foot of it. */
     {
-        lv_obj_t *ver = hb_label(body, "Qareen 1.0.0 - ESP32-S3 build - palette and layout per specification sections 12-13",
-                                 HB_C_TXT2, hb_font_for_cell(7));
+        /* The version line is the build's, not a number typed into the screen. It read
+         * "Qareen 1.0.0" while the flasher page had just written 0.6.1, so the first screen a
+         * new owner opened contradicted the page they flashed from - the same defect as a
+         * manifest naming a commit nobody can fetch. HB_BUILD_COMMIT is what this binary was
+         * compiled from, which is the one version fact the image carries. */
+        char vers[160];
+        snprintf(vers, sizeof vers,
+                 "Qareen %s%s - ESP32-S3 build - palette and layout per specification sections 12-13",
+                 HB_BUILD_COMMIT, HB_BUILD_DIRTY ? "-dirty" : "");
+        lv_obj_t *ver = hb_label(body, vers, HB_C_TXT2, hb_font_for_cell(7));
         lv_obj_set_width(ver, lv_pct(100));
         lv_label_set_long_mode(ver, LV_LABEL_LONG_WRAP);
         lv_obj_set_style_pad_left(ver, 2, 0);
