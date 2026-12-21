@@ -94,6 +94,9 @@ static bool near_us(uint32_t v, uint32_t nominal)
     return v >= nominal - nominal / 4u && v <= nominal + nominal / 4u;
 }
 
+/* Exercised by host/tests/test_ir.c, drawn by nothing: the receive side of the IR capability, which waits on the same
+ * row as the transmitter - Q464, "C15 claims an IR transmit the app cannot reach". A test is not a caller, so this
+ * sentence is what says why the function is here rather than in a drawer. */
 bool hb_ir_decode_nec(const uint32_t *durations_us, size_t n,
                       hb_ir_target_t *out)
 {
@@ -144,6 +147,7 @@ bool hb_ir_decode_nec(const uint32_t *durations_us, size_t n,
     return true;
 }
 
+/* Exercised by host/tests/test_ir.c, drawn by nothing - the same row and the same reason as hb_ir_decode_nec above. */
 bool hb_ir_detector_feed(hb_ir_detector_t *det,
                          const uint32_t *durations_us, size_t n)
 {

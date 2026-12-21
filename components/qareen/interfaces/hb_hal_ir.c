@@ -23,7 +23,6 @@ bool hb_hal_ir_present(void) { return false; }
 
 #define HB_IR_MIN_INTERVAL_MS 250u
 static uint32_t s_last_tx_ms;
-static hb_ir_detector_t s_detector;
 
 static uint32_t now_ms(void)
 {
@@ -102,24 +101,12 @@ hb_result_t hb_hal_ir_send_nec_target(const hb_ir_target_t *target)
     return HB_ERR_NO_HW;
 }
 
+/* Q464 is the row this waits on: "C15 claims an IR transmit the app cannot reach". Nothing draws an IR page, so this
+ * function has no caller and C15 stays STUB; the row is what turns it into a capability rather than the function being
+ * kept in the hope that something finds it. */
 hb_result_t hb_hal_ir_send_nec(uint16_t addr, uint8_t cmd)
 {
     const hb_ir_target_t target = { .addr = addr, .cmd = cmd, .repeats = 1 };
     return hb_hal_ir_send_nec_target(&target);
 }
 
-hb_result_t hb_hal_ir_detect_nec(const uint32_t *durations_us, size_t n,
-                                 hb_ir_target_t *out)
-{
-    if (!durations_us || n == 0) return HB_ERR_ARG;
-    hb_ir_target_t decoded;
-    const bool ok = hb_ir_decode_nec(durations_us, n, &decoded);
-    if (!hb_ir_detector_feed(&s_detector, durations_us, n) || !ok) return HB_ERR_ARG;
-    if (out) *out = decoded;
-    return HB_OK;
-}
-
-void hb_hal_ir_detector_snapshot(hb_ir_detector_t *out)
-{
-    if (out) *out = s_detector;
-}
