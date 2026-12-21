@@ -55,8 +55,11 @@ const hb_proto_t *hb_proto_by_id(uint8_t id);
 hb_result_t hb_proto_decode(const hb_proto_t *p, const uint16_t *pulses, size_t n,
                             uint64_t *bits, uint8_t *bit_count);
 
-// The inverse, for the test vectors and for a future replay that stays inside a
-// scope. Writes the pulse train the decoder accepts, so the pair is provably
-// each other's inverse.
+// The inverse of the decoder, and it has one reader: the test vectors. Writes the
+// pulse train the decoder accepts, so the pair is provably each other's inverse -
+// which is the proof that the decoder is right. Nothing in this build encodes a
+// signal in order to send it, and the only callers are host/tests (prop_roundtrip.c
+// and test_crypto.c); a replay path would be the first product caller and is the
+// thing this comment used to invite.
 hb_result_t hb_proto_encode(const hb_proto_t *p, uint64_t bits, uint8_t bit_count,
                             uint16_t *pulses, size_t max, size_t *n);

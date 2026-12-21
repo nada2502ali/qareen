@@ -193,7 +193,7 @@ static inline const char *hb_decision_name(hb_decision_t d)
       "the app draws the reader's state, the button, and the uid it read. On the host harness the tag is scripted from HB_FAKE_NFC_UID, so a frame shows the conversation and not a tag on a desk.")   \
     X("C15", "IR TRANSMIT",         HB_DEC_STUB, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "the board whose manifest declares HB_DEV_IR gets the IR Lab, because hb_caps.c gates it on that bit, and no driver exists on any board: hb_hal_ir_present() returns a constant false and hb_hal_ir_send_nec() records HB_ERR_NO_HW, so nothing is emitted anywhere", \
-      "the app draws the Lab and its rows. There is no transmitter path in the tree at all, so the claim is the absence of a driver, not half of one.")   \
+      "the app draws the Lab and its rows. The transmit path exists - hb_hal_ir_send_nec() builds the pulse train and asks the gate for it - and it ends in HB_ERR_NO_HW on every board because hb_hal_ir_present() is false, so nothing is emitted; the claim is the absence of a driver, not of a path. IR is the only transmit this build carries: the radio does not transmit at all, and the emitter would only when a board carries the part.")   \
     X("C16", "GPIO",                HB_DEC_BUILT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "HB_PERM_HW_GPIO, which the GPIO app declares", \
       "hb_hal_gpio_write() drives one pin and hb_hal_gpio_read() reads it back; the read is what the row shows, not the write.")   \

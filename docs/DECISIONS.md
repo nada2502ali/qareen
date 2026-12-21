@@ -160,6 +160,15 @@ has a contract to enforce.
 No transmit code exists for Sub-GHz, NFC write or IR. The HAL exposes receive paths only. This
 is a build-time absence, not a runtime flag.
 
+Correction, Dec 21: the IR half of that sentence stopped being true when the emitter path
+landed. `hb_hal_ir_send_nec()` builds a pulse train and asks the gate for `HB_EFFECT_IR_TX`,
+so the tree does carry one transmit path; it ends in `HB_ERR_NO_HW` on every board because
+`hb_hal_ir_present()` is false and no board declares a driver for the part. So the accurate
+sentence is: Sub-GHz and NFC write have no transmit code at all, the radio never transmits,
+and IR has a path with no driver behind it. The device transmits in IR and does not transmit
+radio, and any row or document that reads as "this device never transmits" is wrong in one
+direction or the other.
+
 **D31 - Defensive monitoring is receive-only and always on.** (spec review 20)
 Deauth/disassoc counters and beacon-SSID inventory come from passive frames. The screen states
 that it only reports what the radio hears, and the counters reset on radio mode change.
