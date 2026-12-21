@@ -106,7 +106,8 @@ static size_t mint(uint8_t *b, uint32_t key_id, const char *priv_pem, size_t *si
 /* The real signature path, in the shape hb_token_verify wants: the device's own verifier with mbedtls behind it. */
 static hb_token_sig_t real_verify(const uint8_t *msg, size_t len, const uint8_t *sig, size_t siglen, uint32_t key_id)
 {
-    return hb_crypto_verify_msg(msg, len, sig, siglen, key_id) == HB_OK ? HB_TOKEN_OK : HB_TOKEN_ERR_SIG;
+    const hb_result_t r = hb_crypto_verify_msg(msg, len, sig, siglen, key_id);
+    return (r == HB_OK) ? HB_TOKEN_OK : HB_TOKEN_ERR_SIG;
 }
 
 static bool write_file(const char *path, const uint8_t *b, size_t n)
@@ -214,11 +215,13 @@ int main(void)
     check("and the refusal is the format, before the signature is asked",
           strcmp(hb_scope_last_refusal(), "not a token") == 0);
 
-    /* 2e. The verifier's own length check, called directly rather than through the file path. The four cases above
-     * are refused by the file-size guard before hb_token_verify sees them - measured, not assumed: with that guard's
-     * length test removed the four still refuse, so a suite that only wrote files would leave the verifier's own
-     * check unproved. This call is the one the check exists for: a buffer that stops before the signature length
-     * field can be read is not a token, and nothing in it is read as a signature. */
+    /* 2e. The same property through hb_token_verify itself, called directly rather than through the file path, so the
+     * suite does not depend on the file layer refusing first. What a plant measured, and it is worth writing down
+     * because it changes what this case can claim: removing the verifier's first length test (len < HDR + 2) does not
+     * move this case, because the exact-length test after the signature length is read refuses the same buffer. The
+     * first test is what keeps the four reads before it - magic, version, flags, body length - inside the buffer, and
+     * that is a memory-safety property a suite cannot distinguish from the later refusal without reading past an
+     * allocation. So this case proves the refusal; the top length test is proved by reading it. */
     check("hb_token_verify refuses a buffer that ends before its signature length field",
           hb_token_verify(blob, HB_TOKEN_HDR_LEN + 1, real_verify, s_now, HB_CLOCK_SNTP, NULL) == HB_TOKEN_ERR_FORMAT);
 
