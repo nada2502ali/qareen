@@ -25,7 +25,6 @@ VERSION = 1
 
 
 def build_message(case, rep, station_fp, device, taken_unix, case_digest, verdict, strict=False):
-    records = [c for c in rep.checks]
     return {
         "v": VERSION,
         "kind": KIND,
@@ -41,8 +40,9 @@ def build_message(case, rep, station_fp, device, taken_unix, case_digest, verdic
         "taken_unix": int(taken_unix),
         "verdict": verdict,
         "strict": bool(strict),
-        "ran": sorted(c.id for c in records if c.status != "skip"),
-        "not_run": sorted(c.id for c in records if c.status == "skip"),
+        "ran": sorted(c.id for c in rep.checks if c.status not in ("skip", "warn")),
+        "warned": sorted(c.id for c in rep.checks if c.status == "warn"),
+        "not_run": sorted(c.id for c in rep.checks if c.status == "skip"),
     }
 
 

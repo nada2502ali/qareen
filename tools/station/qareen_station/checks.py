@@ -470,31 +470,6 @@ def _newest(messages):
     return max(messages, key=lambda m: (m.get("taken_unix") or 0, m.get("count") or 0))
 
 
-def _messages(case, ctx):
-    """Every receipt this run can judge: supplied, packaged, or found in the ledger."""
-    from . import ledger as ledger_mod
-    from .canon import canon
-    out, seen = [], set()
-    src = []
-    if ctx.receipt:
-        src.append(ctx.receipt.get("message") or {})
-    src.extend((r.get("message") or {}) for r in ctx.receipts)
-    if ctx.ledger:
-        src.extend(ledger_mod.for_device(ctx.ledger, case.device, case.case_id))
-    for m in src:
-        key = canon(m)
-        if key not in seen:
-            seen.add(key)
-            out.append(m)
-    return out
-
-
-def _newest(messages):
-    if not messages:
-        return None
-    return max(messages, key=lambda m: (m.get("taken_unix") or 0, m.get("count") or 0))
-
-
 def c16_genesis(case, ctx=None):
     title = "the first record's head matches the genesis in the receipt"
     proves = "a whole-chain replacement is detectable, not only a tail truncation"
@@ -651,29 +626,6 @@ def _iso(unix):
 
 def c20_trust_anchor(case, ctx=None):
     title = "the station key is the fingerprint the recipient holds"
-    proves = "the case is vouched for by the station the recipient trusts, not by a key the "
-    proves += "package chose for itself"
-    ctx = ctx or Ctx()
-    if not ctx.expect_fingerprint:
-        if ctx.pub is None:
-            return Check("C20", title, SKIP, "no station key and no expected fingerprint", proves)
-        return Check("C20", title, SKIP,
-                     "no expected fingerprint supplied, so the key in the input is taken on its "
-                     "own word; for a package this is refused before the run", proves)
-    from . import keys as keys_mod
-    if ctx.pub is None:
-        return Check("C20", title, FAIL, "no station key in the input to compare", proves)
-    got = keys_mod.fingerprint(ctx.pub)
-    if got != ctx.expect_fingerprint.strip().lower():
-        return Check("C20", title, FAIL,
-                     "the input is signed by %s, the recipient holds %s" % (got[:16],
-                                                                            ctx.expect_fingerprint[:16]),
-                     proves)
-    return Check("C20", title, PASS, got[:16] + "...", proves)
-
-
-def c20_trust_anchor(case, ctx=None):
-    title = "the station key is the fingerprint the recipient holds"
     proves = ("the case is vouched for by the station the recipient trusts, not by a key the "
               "package chose for itself")
     ctx = ctx or Ctx()
@@ -707,8 +659,13 @@ def verify(case, ctx=None) -> Report:
     for fn in CHECKS:
         try:
             rep.checks.append(fn(case, ctx))
-        except Exception as e:  # a check that crashes is a check that did not run
-            rep.checks.append(Check("C??", fn.__name__, SKIP, "the check raised %s: %s" % (type(e).__name__, e)))
+        except Exception as e:
+            # A check that raises is a check that did not pass. Reporting it as "did
+            # not run" let a case that crashed the verifier come back PASS, which is
+            # the failure this tool exists to catch, in the tool itself.
+            cid = fn.__name__.split("_")[0].upper()
+            rep.checks.append(Check(cid, fn.__name__, FAIL,
+                                    "the check raised %s: %s" % (type(e).__name__, e)))
     for status, cid, detail in case.problems:
         rep.checks.insert(0, Check(cid, "input", status, detail))
     return rep

@@ -211,6 +211,20 @@ def main():
         rep = run(root)
         check("C14 fails it: the magic alone is not a checkpoint", status(rep, "C14") == FAIL)
 
+        print("a case.json that is not an object")
+        root = fresh(tmp)
+        p = os.path.join(root, "cases/CASE-9001/case.json")
+        open(p, "w").write("[]")
+        rep = run(root)
+        check("a list case.json fails the check that reads it", status(rep, "C02") == FAIL,
+              status(rep, "C02"))
+        check("and the verdict is FAIL, not PASS with a stray line", rep.verdict() == "FAIL")
+        root = fresh(tmp)
+        open(os.path.join(root, "cases/CASE-9001/case.json"), "w").write("[1]")
+        code, out = cli("verify", root)
+        check("a truthy non-object case.json does not crash the tool", "Traceback" not in out, out[-200:])
+        check("and it exits 1", code == 1, str(code))
+
         print("a path that is not a case")
         rep = run(os.path.join(tmp, "nope"))
         check("the report fails and says why", rep.verdict() == "FAIL"
@@ -310,6 +324,21 @@ def receipts_and_ledger(tmp):
     code, out = cli("ledger", "verify", "--ledger", ledger,
                     "--pub", os.path.join(keys_dir, "station.pub.pem"))
     check("the ledger verifies", code == 0, out.strip())
+
+    print("  the receipt carries the warnings, not only the passes")
+    legacy = os.path.join(tmp, "warned")
+    shutil.rmtree(legacy, ignore_errors=True)
+    os.makedirs(legacy)
+    build_case(legacy, payloads=PAYLOADS, legacy_state=True, device="QR-0A1B2C")
+    wledger = os.path.join(tmp, "warned-ledger.jsonl")
+    wrec = os.path.join(tmp, "warned.receipt.json")
+    code, out = cli("checkpoint", legacy, "--key", os.path.join(keys_dir, "station.key.pem"),
+                    "--ledger", wledger, "--pub", os.path.join(keys_dir, "station.pub.pem"),
+                    "--out", wrec, "--taken-unix", "1767227000")
+    check("a case with a warning is still countersigned", code == 0, out.strip())
+    check("the receipt records the warning it signed over", "C09" in out, out.strip()[-200:])
+    body = json.load(open(wrec))["message"]
+    check("and names it beside ran and not_run", body.get("warned") == ["C09"], str(body.get("warned")))
 
     print("  the case comes back shorter")
     rolled = os.path.join(tmp, "rolled")

@@ -501,6 +501,9 @@ def main(argv=None):
     print("receipt  %s" % out)
     print("ledger   %s, entry %d, h %s..." % (args.ledger, entry["seq"], entry["h"][:16]))
     print("station  %s" % fp)
+    if msg.get("warned"):
+        print("this receipt records %d warning(s): %s"
+              % (len(msg["warned"]), ", ".join(msg["warned"])))
     if msg["not_run"]:
         print("this receipt records %d check(s) that did not run: %s"
               % (len(msg["not_run"]), ", ".join(msg["not_run"])))

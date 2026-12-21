@@ -150,7 +150,7 @@ def load_case(path: str, case_id: str = "") -> Case:
     # A device id supplied with the case rather than read from it. Nothing in the
     # device's own case.json names the device (Q139), so the station takes it from
     # the operator or, for a test, from a plain text file beside cases/.
-    if c.case_json and c.case_json.get("device"):
+    if isinstance(c.case_json, dict) and c.case_json.get("device"):
         c.device = str(c.case_json["device"])
     else:
         try:
