@@ -102,8 +102,10 @@ def run(root, inventory, expected, update=False, manifest_path=None):
     # so "0 failed" never meant no frame changed - the changed frame was printed
     # and then its new hash was written over the old one in the same pass, and the
     # next run reported zero. A frame that changed is a change somebody has to
-    # accept, so the default run reports it and refuses, and --update is the one
-    # place the baseline moves.
+    # accept, so this run reports it and refuses. It has no flag that writes: the
+    # one thing that moves the baseline is host/render/frames_accept.py, which
+    # prints every frame it accepted with the digest it had and the digest it now
+    # has, and which CI never runs. A check that writes is not a check.
     changed = bool(moved or added or removed)
     if not had_baseline:
         # Adopting a baseline for the first time is not a change against one: a
@@ -118,21 +120,23 @@ def run(root, inventory, expected, update=False, manifest_path=None):
         tmp = manifest.with_suffix(".new")
         tmp.write_text("".join(f"{digest}  {name}\n" for name, digest in current.items()), encoding="utf-8")
         tmp.replace(manifest)
-        print(f"sweep: manifest: baseline updated to {len(current)} frames because --update was given"
+        print(f"sweep: manifest: baseline updated to {len(current)} frames because the accept target ran"
               + (f"; {len(moved)} changed, {len(added)} added, {len(removed)} removed" if changed else ""))
         return 0
     if changed:
         print("sweep: manifest: FAIL - the baseline was not updated. A frame that changed is a change to "
-              "review; run frame_manifest.py --update to accept it, and say so in the commit.")
+              "review; run `make frames-accept` to accept it, and say why in the commit.")
         return 1
     print("sweep: manifest: every recorded frame is byte-identical to the baseline")
     return 0
 
 
 if __name__ == "__main__":
-    args = [a for a in sys.argv[1:] if a != "--update"]
+    # No --update here: this script compares and exits, and frames_accept.py is the only thing that writes the
+    # baseline. A flag on the comparing script is one keystroke from a sweep that rewrites its own answer.
+    args = sys.argv[1:]
     try:
-        sys.exit(run(Path(args[0]), Path(args[1]), int(args[2]), update="--update" in sys.argv,
+        sys.exit(run(Path(args[0]), Path(args[1]), int(args[2]),
                      manifest_path=args[3] if len(args) > 3 else None))
     except (OSError, ValueError, IndexError) as e:
         sys.exit(f"FAIL: sweep manifest: {e}")

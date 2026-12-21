@@ -741,5 +741,11 @@ echo "sweep: $n frames, $fail failed${skipped:+ (skipped:$skipped - no panel siz
 # Compare the exact frame inventory, not every file that happens to survive on disk.
 # The baseline is the tree's, not the run's: it is committed, so a change to it is a diff somebody reviews.
 TREE=$(cd "$(dirname "$0")/../.." && pwd)
-python3 frame_manifest.py "$ROOT" "$FRAME_LIST" "$n" "$TREE/host/render/frames.sha256" || exit 1
+# HB_ACCEPT=1 is the accept target's path (make frames-accept) and nothing else sets it: the run that measures the
+# frames is not the run that records them, except when a person says so on purpose and the acceptance is printed.
+if [ "${HB_ACCEPT:-0}" = "1" ]; then
+  python3 frames_accept.py "$ROOT" "$FRAME_LIST" "$n" "$TREE/host/render/frames.sha256" || exit 1
+else
+  python3 frame_manifest.py "$ROOT" "$FRAME_LIST" "$n" "$TREE/host/render/frames.sha256" || exit 1
+fi
 [ "$fail" -eq 0 ] && [ "$xfail" -eq 0 ] || exit 1

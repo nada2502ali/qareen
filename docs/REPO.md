@@ -114,7 +114,7 @@ changing anything in the matching area.
 
 ## What the instruments have in common
 
-Six defects this week were one shape: a checker measuring something other than what it claimed to
+Seven defects this week were one shape: a checker measuring something other than what it claimed to
 measure. The register header was compared against itself, so a manifest naming a commit nobody could
 fetch passed. The frame diff wrote its own baseline before comparing, so every frame matched. The
 access point was classified as a passive receive, so the radio gate's rule was applied to the wrong
@@ -137,6 +137,16 @@ would have been green on the broken file and green on the fixed one, and the def
 the right outcome. So the case asserts the reason, not the refusal: `HB_ERR_IMAGE_HASH` and the sentence "does not
 match the digest its own record names", where the old file answers `HB_ERR_CHAIN_BROKEN`. Asserting the reason is what
 turned a refusal that was already happening into evidence that the compare is doing it.
+
+The seventh is the one every reader misread, and it is why the frame baseline is now a check that cannot write. The
+sweep's last step compared each frame with `frames.sha256` and then wrote the current digests over that file in the same
+pass, so a changed frame was printed once and became the truth. "520 frames, 0 failed" therefore meant "520 frames were
+readable and every other check passed", and said nothing at all about whether a frame had changed - while everyone read
+it as the visual regression guard. It now means both: `frame_manifest.py` compares and exits non-zero on any change and
+has no flag that writes, `make frames-accept` is the only thing that moves the baseline and prints every frame it
+accepted with the digest it had and the digest it now has, and CI runs the comparing form, so a pull request that
+changes pixels carries the re-recorded manifest in its own diff. The rule that came out of it is general: a check that
+writes is not a check.
 
 None of these was a bug in the code under test. Each was an instrument that answered a question
 adjacent to the one it was asked, and a green from it meant nothing. So: when a check passes, the

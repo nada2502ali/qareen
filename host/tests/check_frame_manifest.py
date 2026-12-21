@@ -27,9 +27,12 @@ ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = Path(os.environ.get("HB_FRAME_MANIFEST", ROOT / "host/render/frame_manifest.py"))
 
 failures = []
+checks = 0
 
 
 def check(cond, name):
+    global checks
+    checks += 1
     if not cond:
         failures.append(name)
         print(f"FAIL {name}")
@@ -45,10 +48,16 @@ def frame(root, rel, board, device="unprovisioned", boot="absent"):
     return rel
 
 
+ACCEPT = ROOT / "host/render/frames_accept.py"
+
+
 def run(root, inventory, n, update=False):
-    cmd = [sys.executable, str(SCRIPT), str(root), str(inventory), str(n)]
+    """The comparing form by default. `update` runs frames_accept.py, which is the only thing in the tree that writes
+    the baseline - the comparing script has no flag that does."""
     if update:
-        cmd.append("--update")
+        cmd = [sys.executable, str(ACCEPT), str(root), str(inventory), str(n), str(root / "frames.sha256")]
+    else:
+        cmd = [sys.executable, str(SCRIPT), str(root), str(inventory), str(n)]
     return subprocess.run(cmd, capture_output=True, text=True)
 
 
@@ -75,6 +84,11 @@ def main():
         check("every recorded frame is byte-identical" in r.stdout, "and says so")
 
         ppm = root / names[0]
+        before = manifest(root)
+        # The exported name for cardputer/launcher/a.ppm; the digest the baseline holds for it before the change.
+        old_hash = [l.split("  ")[0] for l in before.splitlines()
+                    if l.split("  ")[1].startswith("evidence/frames/cardputer__") and
+                    l.split("  ")[1].endswith("__a__unprovisioned__absent.ppm")][0]
         data = bytearray(ppm.read_bytes())
         data[-1] = 99
         ppm.write_bytes(bytes(data))
@@ -86,15 +100,24 @@ def main():
         check(manifest(root) == first, "the baseline was NOT overwritten by the run that measured it")
         check(new_hash not in manifest(root), "the new hash is not in the baseline")
 
+        # The comparing script must have no way to write. A flag on it is one keystroke from a sweep that answers its
+        # own question, which is the defect this whole check exists for.
+        subprocess.run([sys.executable, str(SCRIPT), str(root), str(inventory), "2", "--update"],
+                       capture_output=True, text=True)
+        check(manifest(root) == first, "the comparing script writes nothing even when handed --update")
+
         r = run(root, inventory, 2, update=True)
-        check(r.returncode == 0, "--update passes")
-        check(new_hash in manifest(root), "--update is what moves the baseline")
+        check(r.returncode == 0, "the accept target passes")
+        check(new_hash in manifest(root), "the accept target is what moves the baseline")
         check("baseline updated" in r.stdout, "and says the baseline moved")
+        check("frames-accept: changed" in r.stdout, "and prints each frame it accepted")
+        check(old_hash[:16] in r.stdout and new_hash[:16] in r.stdout,
+              "with the digest it had and the digest it now has on the line")
 
         r = run(root, inventory, 2)
         check(r.returncode == 0, "after --update the tree matches its baseline again")
 
-    print(f"check_frame_manifest: {12} checks, {len(failures)} failed")
+    print(f"check_frame_manifest: {checks} checks, {len(failures)} failed")
     return 1 if failures else 0
 
 

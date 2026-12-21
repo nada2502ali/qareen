@@ -704,6 +704,12 @@ pin:
 bootanim-check: render
 	@python3 check_bootanim.py
 
+# The only target that writes host/render/frames.sha256, and it is never run by CI. It prints every frame it
+# accepted with the digest it had and the digest it now has, so a reflexive acceptance leaves a trail; the commit
+# message carries the reason. The comparing form is `make sweep`.
+frames-accept:
+	@$(MAKE) -s sweep HB_ACCEPT=1
+
 sweep: render warn radio pin
 	@./sweep.sh
 
