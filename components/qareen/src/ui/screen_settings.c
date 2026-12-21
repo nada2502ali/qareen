@@ -409,9 +409,20 @@ void hb_screen_settings_build(lv_obj_t *parent)
          * manifest naming a commit nobody can fetch. HB_BUILD_COMMIT is what this binary was
          * compiled from, which is the one version fact the image carries. */
         char vers[160];
+        /* The release when the build knows it, the commit when it does not, and the word for a
+         * build nobody tagged. A device showing a bare hash is honest and unhelpful; a device
+         * showing "1.0.0" because someone typed it is the defect this line was. */
+        char build_ver[80];
+        if (HB_BUILD_VERSION[0])
+            /* The build's own stamp already names the tag and the commit it was cut from, so it is
+             * shown as it is rather than printing a second hash beside it. */
+            snprintf(build_ver, sizeof build_ver, "%s%s", HB_BUILD_VERSION, HB_BUILD_DIRTY ? "-dirty" : "");
+        else
+            snprintf(build_ver, sizeof build_ver, "local build (%.7s%s)", HB_BUILD_COMMIT,
+                     HB_BUILD_DIRTY ? "-dirty" : "");
         snprintf(vers, sizeof vers,
-                 "Qareen %s%s - ESP32-S3 build - palette and layout per specification sections 12-13",
-                 HB_BUILD_COMMIT, HB_BUILD_DIRTY ? "-dirty" : "");
+                 "Qareen %s - ESP32-S3 build - palette and layout per specification sections 12-13",
+                 build_ver);
         lv_obj_t *ver = hb_label(body, vers, HB_C_TXT2, hb_font_for_cell(7));
         lv_obj_set_width(ver, lv_pct(100));
         lv_label_set_long_mode(ver, LV_LABEL_LONG_WRAP);

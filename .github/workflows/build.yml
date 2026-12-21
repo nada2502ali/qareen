@@ -146,7 +146,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 - "$GITHUB_REF_NAME" "$GITHUB_SHA" <<'PY'
-          import hashlib, json, pathlib, re, subprocess, sys
+          import hashlib, json, os, pathlib, re, subprocess, sys
           tag, sha = sys.argv[1], sys.argv[2]
           ver = tag[1:] if tag.startswith("v") else tag
           # The tag arrives as an argument: a heredoc quoted with 'PY' passes its body through
@@ -200,7 +200,24 @@ jobs:
                   print("::error::release.json: " + line, file=sys.stderr)
               sys.exit("release.json: refusing to publish metadata that names a board with no image")
           date = subprocess.run(["date", "-u", "+%Y-%m-%d"], capture_output=True, text=True).stdout.strip()
-          out = {"version": ver, "tag": tag, "commit": sha, "date": date, "notes": [], "files": files}
+          # The notes are the tree's, not this file's: site/notes/<version>.md is the one place a release's
+          # notes are written, and the release publishes what that file says. A version with no file gets
+          # an empty list and a body that says so - the page and the release page both then say the truth
+          # instead of printing the previous release's paragraphs under a new number.
+          sys.path.insert(0, "site")
+          import release_notes
+          notes = release_notes.load(ver)
+          if notes:
+              body = "\n\n".join(notes) + "\n"
+          else:
+              body = ("This release has no notes file in the tree (site/notes/%s.md), so it has no notes.\n"
+                      % ver)
+              print("::warning::release.json: no site/notes/%s.md, publishing this release without notes" % ver)
+          pathlib.Path("publish").mkdir(exist_ok=True)
+          pathlib.Path("publish/notes.md").write_text(body, encoding="utf-8")
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
+              env.write("RELEASE_BODY=publish/notes.md\n")
+          out = {"version": ver, "tag": tag, "commit": sha, "date": date, "notes": notes, "files": files}
           pathlib.Path("site/release.json").write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")
           print(pathlib.Path("site/release.json").read_text())
           PY
@@ -210,28 +227,10 @@ jobs:
           files: |
             publish/*.bin
             site/release.json
-          # THIS BODY IS EVERY RELEASE'S BODY. Nothing here reads the tag's message or a file: whatever
-          # stands below is published verbatim as the notes of the next tag as well, so v0.6.2 would
-          # ship v0.6.1's six lines under a new version number unless this block is edited before the
-          # tag is cut. Edit it with each release, or move the notes to a file the tag names.
-          body: |
-            Four boards are offered, t-embed-cc1101, cardputer, t-embed and t-deck, one image per board,
-            and the page will not offer one until it knows the board.
-
-            A fresh T-Embed can take its first token from a page instead of only from the console, because
-            the first trust offer opens the case it needs and records the key into it.
-
-            The device can now store a real signing key, where before it refused every one of them and
-            blamed the store.
-
-            The biggest find of the audit was not a defect in the firmware but a checker measuring a surface
-            the tree had deleted, and the number that proved it was a check count going from 5 to 34.
-
-            Nothing has run on hardware. Every claim in this release is about code, and the T-Deck's SX1262
-            has no driver, so its page boots to something it cannot yet be driven with by hand.
-
-            The gate line: 121 of 129 read at bcfc707a, 111 green, with the eight not read named in
-            docs/GATE-LINE.md. Not a green set: the gates that were read, and the gates that were not.
+          # The body is the tag's notes file, read from the tree by the step above (site/notes/<version>.md).
+          # It used to stand here as literal text, and that text was published verbatim as every release's
+          # notes: v0.6.2 would have shipped v0.6.1's paragraphs under a new number.
+          body_path: ${{ env.RELEASE_BODY }}
 
       - name: Read the published assets back and compare them to the metadata
         # Q664: the v0.4.1 release published a release.json whose version was the literal text
