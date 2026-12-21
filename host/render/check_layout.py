@@ -955,6 +955,12 @@ def main():
     # The three numbers, on every frame, pass or fail: what the containment rule looked at, what it found, and how
     # many findings an ownership fact accounted for. The sweep sums them into its own line, so a run that checked
     # no objects cannot read as a run that found nothing.
+    # A frame whose settings line reads a version the firmware never produced proves the sentence is drawn whole and
+    # nothing about which version shipped. Said here, beside the frame name, so nobody reads the frame as more.
+    subst = d.get("version_substituted")
+    if subst:
+        print(f"{name}: note: the version line is a harness substitute (HB_FAKE_VERSION={subst}); this frame proves "
+              f"the sentence is drawn whole and not cut, and says nothing about which version shipped")
     print("C: %d objects, %d violations, %d exceptions, %d with a role"
           % (STATS["objects"], STATS["violations"], STATS["exceptions"], sum(STATS["roles"].values())))
     if out:

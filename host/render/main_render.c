@@ -106,6 +106,7 @@ static void geom_tree(lv_obj_t *o, int depth)
 // written for were bands that had quietly left the screen while the frame still
 // looked finished.
 static int scrolled_ancestor_y(lv_obj_t *o);
+static lv_obj_t *find_label_prefix(lv_obj_t *o, const char *prefix);
 
 /* the cut-label row: how a page reaches a label it cut. This used to be a constant "none", justified by a
  * sentence that was false: "the product has no page that scrolls yet". The settings page sets LV_DIR_VER and an
@@ -1127,6 +1128,24 @@ static lv_obj_t *scroll_ancestor(lv_obj_t *o)
     return NULL;
 }
 
+/* The label whose text starts with a prefix, anywhere under this object. Used to bring a named sentence into view:
+ * the version line sits at the foot of the settings sheet, and a frame of it needs the sheet scrolled to where that
+ * line is, on a board whose panel height nobody wrote down here. */
+static lv_obj_t *find_label_prefix(lv_obj_t *o, const char *prefix)
+{
+    if (o == NULL) return NULL;
+    if (lv_obj_check_type(o, &lv_label_class)) {
+        const char *t = lv_label_get_text(o);
+        if (t != NULL && strncmp(t, prefix, strlen(prefix)) == 0) return o;
+    }
+    const uint32_t n = lv_obj_get_child_count(o);
+    for (uint32_t i = 0; i < n; i++) {
+        lv_obj_t *hit = find_label_prefix(lv_obj_get_child(o, i), prefix);
+        if (hit != NULL) return hit;
+    }
+    return NULL;
+}
+
 /* How far up the page has been scrolled, in the first ancestor that has travelled. The flags say what a region
  * could do; the offset says what it did, and a row above the window of a page that is 737 px down is a row the page
  * can travel back to. */
@@ -1374,6 +1393,37 @@ static void dump(const char *name)
                 exit(3);
             }
         }
+        /* A named sentence brought into view, instead of an offset chosen per board: HB_SCROLL_TO=Qareen scrolls the
+         * region that holds the label starting with that text until LVGL has the label inside its window. A pixel
+         * offset was tried first and is wrong: lv_obj_scroll_by does not clamp against a range the region has not
+         * computed, so a fixed 4000 px put the version line at y -3151, a state no finger reaches. Refused when there
+         * is no such label, when the label is in no scrolling region, or when the region does not move. */
+        const char *to = getenv("HB_SCROLL_TO");
+        if (to != NULL && to[0]) {
+            lv_obj_t *hit = find_label_prefix(lv_screen_active(), to);
+            if (hit == NULL) {
+                fprintf(stderr, "render: %s: asked to bring \"%s\" into view and no label starts with it - refusing the frame\n",
+                        name, to);
+                exit(3);
+            }
+            lv_obj_t *sc = scroll_ancestor(hit);
+            if (sc == NULL) {
+                fprintf(stderr, "render: %s: \"%s\" is in no scrolling region, so there is nothing to bring into view - refusing the frame\n",
+                        name, to);
+                exit(3);
+            }
+            lv_area_t b0, b1;
+            lv_obj_get_coords(hit, &b0);
+            lv_obj_scroll_to_view(hit, LV_ANIM_OFF);
+            lv_obj_update_layout(lv_screen_active());
+            lv_obj_get_coords(hit, &b1);
+            s_page_scroll = (int)lv_obj_get_scroll_y(sc);
+            if (b1.y1 == b0.y1) {
+                fprintf(stderr, "render: %s: \"%s\" did not move when the region was asked to show it (y %d, scroll %d) - refusing the frame\n",
+                        name, to, (int)b0.y1, s_page_scroll);
+                exit(3);
+            }
+        }
     }
     // Reset, then force one refresh of the active screen, so the report and the
     // frame describe the same drawing: only the visible screen's boxes.
@@ -1443,6 +1493,16 @@ static void dump(const char *name)
         const char *boot_state = "absent";
 #endif
         fprintf(j, "{\"device_state\":\"%s\",\"boot_state\":\"%s\",", device_state, boot_state);
+        /* A frame whose settings line reads a version the firmware never produced proves the sentence is drawn
+         * whole and nothing about which version shipped. The record says so, so a reader cannot take it for more. */
+        {
+            const char *fv = getenv("HB_FAKE_VERSION");
+            if (fv != NULL && fv[0]) {
+                fprintf(j, "\"version_substituted\":\"");
+                json_esc(j, fv);
+                fprintf(j, "\",");
+            }
+        }
         if (s_recovery_fixture)
             fprintf(j, "\"recovery_fixture\":\"%s\",", s_recovery_fixture);
     fprintf(j, "\"commit\":\"%s\",\"board\":\"%s\",\"w\":%d,\"h\":%d,\"page\":\"%s\",\"shell\":\"%s\",\"note\":\"",
@@ -2104,6 +2164,11 @@ static const scene_t SCENES[] = {
     { "06-terminal-typed","terminal",  0, 0, NULL, 0, NULL, "HB_TYPE=hello" },
     { "06-terminal-commands","terminal", 0, 0, NULL, 0, NULL, NULL },
     { "07-settings",      NULL,        1, 0, NULL },
+    /* The settings sheet is longer than the shortest panel and its last line is the build's own version sentence -
+     * the one fact a person reads off the glass, and the one line no frame showed. HB_SCROLL_TO brings that line into
+     * view; HB_FAKE_VERSION substitutes a fixed string, because the real one contains the commit and a baseline
+     * cannot hold a frame that changes with every commit. The record says the string was substituted. */
+    { "07-settings-end",  NULL,        1, 0, NULL, 0, NULL, "HB_SCROLL_TO=Qareen,HB_FAKE_VERSION=0.6.1 (2504328)" },
     { "08-capabilities",  NULL,        0, 0, "list" },
     { "08-capabilities-refused", NULL, 0, 0, "C17" },
     { "08-capabilities-gated",   NULL, 0, 0, "C31" },

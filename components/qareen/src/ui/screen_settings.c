@@ -413,9 +413,20 @@ void hb_screen_settings_build(lv_obj_t *parent)
          * build nobody tagged. A device showing a bare hash is honest and unhelpful; a device
          * showing "1.0.0" because someone typed it is the defect this line was. */
         char build_ver[80];
-        if (HB_BUILD_VERSION[0])
-            /* The build's own stamp already names the tag and the commit it was cut from, so it is
-             * shown as it is rather than printing a second hash beside it. */
+#ifdef HB_HOST_BUILD
+        /* A frame's baseline cannot hold a string that changes with every commit, and this sentence contains the
+         * commit. So the harness may substitute one for the render - HB_FAKE_VERSION, in the same family as
+         * HB_FAKE_APS - and the frame record says the string was substituted, so the frame proves the sentence is
+         * drawn whole and says nothing about which version shipped. The device has no such variable. */
+        const char *fake_ver = getenv("HB_FAKE_VERSION");
+#else
+        const char *fake_ver = NULL;
+#endif
+        if (fake_ver != NULL && fake_ver[0])
+            snprintf(build_ver, sizeof build_ver, "%s", fake_ver);
+        else if (HB_BUILD_VERSION[0])
+            /* The build's own stamp already names the tag and the commit it was cut from, so it is shown as it is
+             * rather than printing a second hash beside it. */
             snprintf(build_ver, sizeof build_ver, "%s%s", HB_BUILD_VERSION, HB_BUILD_DIRTY ? "-dirty" : "");
         else
             snprintf(build_ver, sizeof build_ver, "local build (%.7s%s)", HB_BUILD_COMMIT,
