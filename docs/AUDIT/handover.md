@@ -7,6 +7,12 @@ aliases: [handover, phase1-handover]
 
 This is the state of the tree on `main` at the commit that carries this line, written for the audit pass and updated with every fix pass (the archive the auditor read was `e1e65e9`): what is here, what each file is for, what the boards are, and where the weak points are. It describes the code, not the plan; the plan is `docs/PLAN/`.
 
+**When an agent stops.** An agent that ends its turn with work still open in front of it says in its last
+message either what the next assignment is or that it has none. It does not end on a hold and leave the
+queue to be discovered by a nightly count: on 2026-12-20 the fixer stopped correctly at the end of the audit
+and nothing was assigned after it, so two half-done items sat untouched for four days while the queue's own
+record was the only thing that knew.
+
 **Read this first:** nothing in this tree has run on hardware. Every claim below is compile-verified or render-verified, and the two are labelled. Where a fact can only come from a board, it is listed under *Fragile places* as unverified rather than stated.
 
 ## What the last session found, in one place

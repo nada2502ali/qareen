@@ -103,6 +103,12 @@ static size_t mint(uint8_t *b, uint32_t key_id, const char *priv_pem, size_t *si
     return HB_TOKEN_HDR_LEN + 2 + *sig_len;
 }
 
+/* The real signature path, in the shape hb_token_verify wants: the device's own verifier with mbedtls behind it. */
+static hb_token_sig_t real_verify(const uint8_t *msg, size_t len, const uint8_t *sig, size_t siglen, uint32_t key_id)
+{
+    return hb_crypto_verify_msg(msg, len, sig, siglen, key_id) == HB_OK ? HB_TOKEN_OK : HB_TOKEN_ERR_SIG;
+}
+
 static bool write_file(const char *path, const uint8_t *b, size_t n)
 {
     FILE *f = fopen(path, "wb");
@@ -207,6 +213,14 @@ int main(void)
           hb_scope_install_token_file(path) != HB_OK);
     check("and the refusal is the format, before the signature is asked",
           strcmp(hb_scope_last_refusal(), "not a token") == 0);
+
+    /* 2e. The verifier's own length check, called directly rather than through the file path. The four cases above
+     * are refused by the file-size guard before hb_token_verify sees them - measured, not assumed: with that guard's
+     * length test removed the four still refuse, so a suite that only wrote files would leave the verifier's own
+     * check unproved. This call is the one the check exists for: a buffer that stops before the signature length
+     * field can be read is not a token, and nothing in it is read as a signature. */
+    check("hb_token_verify refuses a buffer that ends before its signature length field",
+          hb_token_verify(blob, HB_TOKEN_HDR_LEN + 1, real_verify, s_now, HB_CLOCK_SNTP, NULL) == HB_TOKEN_ERR_FORMAT);
 
     /* 3. A key id the store does not hold. */
     size_t siglen2 = 0;
