@@ -183,7 +183,7 @@ static inline const char *hb_decision_name(hb_decision_t d)
       "HB_PERM_HW_NFC and a PN532 on the I2C bus: hb_hal_nfc_poll() now sends InListPassiveTarget and parses the answer (hb_pn532.c), so the path exists - and nothing in this tree has run it against a reader, so the read is compile-verified and harness-driven only, which is what keeps the row STUB", \
       "the app draws the reader's state, the button, and the uid it read. On the host harness the tag is scripted from HB_FAKE_NFC_UID, so a frame shows the conversation and not a tag on a desk.")   \
     X("C15", "IR TRANSMIT",         HB_DEC_STUB, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
-      "two boards carry the part - cardputer and t-embed-cc1101 both declare HB_DEV_IR in their manifests, and hb_caps.c gates the IR Lab on that bit - and no driver exists: hb_hal_ir_present() returns a constant false and hb_hal_ir_send_nec() records HB_ERR_NO_HW, so nothing is emitted on any board", \
+      "one board carries the part: t-embed-cc1101 declares HB_DEV_IR in its manifest and hb_caps.c gates the IR Lab on that bit. No other manifest gives its board an IR part - the Cardputer does not - and no driver exists on any of them: hb_hal_ir_present() returns a constant false and hb_hal_ir_send_nec() records HB_ERR_NO_HW, so nothing is emitted on any board", \
       "the app draws the Lab and its rows. There is no transmitter path in the tree at all, so the claim is the absence of a driver, not half of one.")   \
     X("C16", "GPIO",                HB_DEC_BUILT, HB_EVID_NONE, HB_RB_NONE, 0, NULL, NULL, \
       "HB_PERM_HW_GPIO, which the GPIO app declares", \
